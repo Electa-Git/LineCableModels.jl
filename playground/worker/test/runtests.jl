@@ -67,19 +67,20 @@ playground = normpath(root, "..")
             @test occursin(r"<span class=\"text-plain\"[^>]*>7</span>",
                 String(HTTP.get("$fixture/cells/2", secret).body))
         end
-        @testset "the specimen's plot is a figure of each session's own" begin
+        @testset "the specimen's plot renders for two sessions without an error" begin
             plots = [String(HTTP.get("$presentation/cells/4", secret).body)
                      for session in 1:2]
             @test all(page -> occursin("Earth resistivity ρ", page), plots)
             @test all(page -> occursin("WGLMakie", page), plots)
             @test !any(page -> occursin("--lc-danger", page), plots)
         end
-        @testset "each session gets a canvas probe of its own" begin
+        @testset "the canvas probe renders for two sessions without an error" begin
             probes = [String(HTTP.get("$presentation/cells/5", secret).body)
                       for session in 1:2]
             found = [match(r"data-session-id=\"([^\"]+)\"", page) for page in probes]
             @test all(session -> session !== nothing, found)
             @test found[1].captures[1] != found[2].captures[1]
+            @test !any(page -> occursin("--lc-danger", page), probes)
         end
         @testset "the specimen's first cell is a page of the deck's live frame" begin
             page = String(HTTP.get("$presentation/cells/1", secret).body)
@@ -91,6 +92,19 @@ playground = normpath(root, "..")
             @test HTTP.get("$fixture/cells/1"; status_exception = false).status == 403
             @test HTTP.get("$fixture/cells/1", ["Playground-Secret" => "another"];
                 status_exception = false).status == 403
+        end
+        @testset "an upgrade without the secret is refused" begin
+            session = match(r"init_session\(\"([^\"]+)\"",
+                String(HTTP.get("$fixture/cells/1", secret).body)).captures[1]
+            socket = "$(replace(fixture, "http" => "ws"))/$session"
+            refusal = try
+                HTTP.WebSockets.open(ws -> "admitted", socket)
+            catch error
+                sprint(showerror, error)
+            end
+            @test refusal ==
+                  "websocket closed with status 1002: websocket handshake failed: status 403"
+            @test HTTP.WebSockets.open(ws -> !HTTP.WebSockets.isclosed(ws), socket; headers = secret)
         end
     finally
         for worker in workers
