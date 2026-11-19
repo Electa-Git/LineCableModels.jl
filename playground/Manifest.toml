@@ -78,7 +78,7 @@ uuid = "69de0a69-1ddd-5017-9359-2bf0b02dc9f0"
 version = "3.0.6"
 
 [[deps.Playground]]
-deps = ["HTTP", "quarto_jll"]
+deps = ["HTTP", "JSON", "Random", "quarto_jll"]
 path = "."
 uuid = "baad8455-94f5-408e-8ae4-17dc10b5a512"
 version = "0.1.0"

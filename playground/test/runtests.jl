@@ -60,12 +60,18 @@ root = pkgdir(Playground)
 
             cells = JSON.parse(String(HTTP.get("$address/presentations/specimen/cells.json").body))
             source = read(joinpath(root, "presentations", "specimen", "index.qmd"), String)
-            sources = [cell.captures[1]
-                       for cell in
-                           eachmatch(r"```\{\.julia \.lcm-cell[^}]*\}\n(.*?)\n```"s, source)]
-            @test length(sources) == 5
-            @test [cell["source"] for cell in cells] == sources
-            @test [cell["index"] for cell in cells] == 1:length(sources)
+            blocks = collect(eachmatch(r"```\{\.julia \.lcm-cell([^}]*)\}\n(.*?)\n```"s, source))
+            @test length(blocks) == 5
+            @test [cell["source"] for cell in cells] ==
+                  [block.captures[2] for block in blocks]
+            @test [cell["index"] for cell in cells] == 1:length(blocks)
+            @test [cell["slide"] for cell in cells] ==
+                  [count(heading -> heading.offset < block.offset, eachmatch(r"^## "m, source))
+                   for block in blocks]
+            @test [cell["autorun"] for cell in cells] ==
+                  [occursin("autorun=\"true\"", block.captures[1]) for block in blocks]
+            @test [cell["echo"] for cell in cells] ==
+                  [!occursin("echo=\"false\"", block.captures[1]) for block in blocks]
             frames = [frame.match
                       for frame in
                           eachmatch(r"<iframe [^>]*data-lcm-src=\"live/cells/\d+\"[^>]*>", specimen)]
@@ -162,13 +168,24 @@ root = pkgdir(Playground)
     @testset "julia -m Playground refuses a presentation name the relay cannot carry" begin
         mktempdir(joinpath(root, "presentations"); prefix = "Specimen_") do folder
             touch(joinpath(folder, "index.qmd"))
-            output = IOBuffer()
-            command = `$(Base.julia_cmd()) --project=$root -m Playground --no-render`
-            process = run(pipeline(ignorestatus(command); stdout = output, stderr = output))
+            port, listener = Sockets.listenany(Sockets.localhost, 18094)
+            close(listener)
+            output = Pipe()
+            command = `$(Base.julia_cmd()) --project=$root -m Playground --no-render --port $port`
+            process = run(pipeline(ignorestatus(command); stdout = output, stderr = output); wait = false)
+            close(output.in)
+            reading = @async read(output, String)
+            try
+                timedwait(() -> process_exited(process), 60; pollint = 0.1)
+                @test process_exited(process)
+            finally
+                kill(process)
+                wait(process)
+            end
             @test process.exitcode != 0
             @test occursin(
                 "the presentation '$(basename(folder))' needs a name of lowercase letters, digits and hyphens",
-                String(take!(output)))
+                fetch(reading))
         end
     end
 

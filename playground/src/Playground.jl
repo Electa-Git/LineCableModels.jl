@@ -42,35 +42,35 @@ struct Presentation
     process::Base.Process
     port::Int
     secret::String
-end
 
-function Presentation(name::String)
-    root = pkgdir(@__MODULE__)
-    folder = joinpath(root, "presentations", name)
-    worker = joinpath(root, "worker")
-    project = isfile(joinpath(folder, "Project.toml")) ? folder : worker
-    cells = joinpath(root, "_site", "presentations", name, "cells.json")
-    command = `$(Base.julia_cmd()) --startup-file=no --threads=2,1 --project=$project
-               -m PlaygroundWorker $cells --prefix /presentations/$name/live`
-    secret = bytes2hex(rand(RandomDevice(), UInt8, 32))
-    environment = addenv(
-        command, "JULIA_LOAD_PATH" => "@:$worker:@stdlib", "PLAYGROUND_SECRET" => secret)
-    errors = Pipe()
-    process = open(pipeline(environment; stderr = errors), "r+")
-    close(errors.in)
-    lines = String[]
-    forwarding = @async for line in eachline(errors)
-        println(stderr, name, ": ", line)
-        push!(lines, line)
-        length(lines) > 20 && popfirst!(lines)
+    function Presentation(name::String)
+        root = pkgdir(@__MODULE__)
+        folder = joinpath(root, "presentations", name)
+        worker = joinpath(root, "worker")
+        project = isfile(joinpath(folder, "Project.toml")) ? folder : worker
+        cells = joinpath(root, "_site", "presentations", name, "cells.json")
+        command = `$(Base.julia_cmd()) --startup-file=no --threads=2,1 --project=$project
+                   -m PlaygroundWorker $cells --prefix /presentations/$name/live`
+        secret = bytes2hex(rand(RandomDevice(), UInt8, 32))
+        environment = addenv(
+            command, "JULIA_LOAD_PATH" => "@:$worker:@stdlib", "PLAYGROUND_SECRET" => secret)
+        errors = Pipe()
+        process = open(pipeline(environment; stderr = errors), "r+")
+        close(errors.in)
+        lines = String[]
+        forwarding = @async for line in eachline(errors)
+            println(stderr, name, ": ", line)
+            push!(lines, line)
+            length(lines) > 20 && popfirst!(lines)
+        end
+        line = readline(process)
+        if !startswith(line, "ready ")
+            wait(process)
+            wait(forwarding)
+            error("the process of $name ended before it was ready:\n", join(lines, '\n'))
+        end
+        return new(name, process, parse(Int, line[7:end]), secret)
     end
-    line = readline(process)
-    if !startswith(line, "ready ")
-        wait(process)
-        wait(forwarding)
-        error("the process of $name ended before it was ready:\n", join(lines, '\n'))
-    end
-    return Presentation(name, process, parse(Int, line[7:end]), secret)
 end
 
 """
