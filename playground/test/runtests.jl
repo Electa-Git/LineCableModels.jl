@@ -30,6 +30,11 @@ root = pkgdir(Playground)
             @test occursin("Presentation title", landing)
 
             specimen = String(HTTP.get("$address/presentations/specimen/").body)
+            for name in ("localhost", "127.0.0.1", "[::1]")
+                @test String(HTTP.get(address, ["Host" => "$name:$port"]).body) == landing
+                @test String(HTTP.get("$address/presentations/specimen/", ["Host" => "$name:$port"]).body) ==
+                      specimen
+            end
             slides = split(specimen, "<section ")[2:end]
             slots = Dict(
                 "full-canvas" => 1,
@@ -78,12 +83,14 @@ root = pkgdir(Playground)
             @test length(frames) == length(cells)
             @test !any(frame -> occursin(" src=", frame), frames)
 
+            live = "$address/presentations/specimen/live"
+            @test HTTP.get("$live/cells/1", ["Host" => "other.example:$port"]; status_exception = false).status ==
+                  403
             states = JSON.parse(String(HTTP.get("$address/api/presentations").body))
             @test states["specimen"] == Dict("state" => "stopped", "starts" => 0)
             @test states["starter"] == Dict("state" => "stopped", "starts" => 0)
 
-            live = "$address/presentations/specimen/live"
-            waiting = HTTP.get("$live/cells/1"; status_exception = false)
+            waiting = HTTP.get("$live/cells/1", ["Host" => "127.0.0.1:$port"]; status_exception = false)
             @test waiting.status == 503
             @test occursin("lc-widget-shell", String(copy(waiting.body)))
             @test occursin("Julia starting", String(waiting.body))
@@ -109,7 +116,22 @@ root = pkgdir(Playground)
                 error.message.code
             end
             @test closing == 4404
+            refusal = try
+                HTTP.WebSockets.open(ws -> foreach(identity, ws),
+                    "ws://127.0.0.1:$port/presentations/specimen/live/0";
+                    headers = [
+                        "Host" => "other.example:$port", "Origin" => "http://other.example:$port"])
+                "opened"
+            catch error
+                error.message.reason
+            end
+            @test refusal == "websocket handshake failed: status 403"
 
+            @test HTTP.post("$address/api/presentations/specimen/restart",
+                ["Origin" => "http://other.example"];
+                status_exception = false).status == 403
+            @test JSON.parse(String(HTTP.get("$address/api/presentations").body))["specimen"] ==
+                  Dict("state" => "running", "starts" => 1)
             @test HTTP.post("$address/api/presentations/specimen/restart").status == 202
             @test HTTP.post("$address/api/presentations/unknown/restart"; status_exception = false).status ==
                   404
@@ -135,7 +157,8 @@ root = pkgdir(Playground)
             @test JSON.parse(String(HTTP.get("$address/api/presentations").body))["specimen"] ==
                   Dict("state" => "stopped", "starts" => 2)
 
-            HTTP.post("$address/api/presentations/specimen/restart")
+            @test HTTP.post("$address/api/presentations/specimen/restart", ["Origin" => address]).status ==
+                  202
             timedwait(600; pollint = 1) do
                 JSON.parse(String(HTTP.get("$address/api/presentations").body))["specimen"]["state"] !=
                 "starting"

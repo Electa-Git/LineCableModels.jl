@@ -225,6 +225,14 @@ header `Playground-Secret` of all the requests that it passes on. The process
 refuses the requests without the secret, so that a page of another site cannot
 reach the port where the cells run.
 
+The server answers only the requests whose `Host` is its own address. That is
+the value of `--host` with the port and, when that value is `127.0.0.1`,
+`localhost` or `::1`, each of the three with the port. Every other `Host` gets
+403, and so does a `POST` whose `Origin` is not the server's own. A page of
+another site then reaches no cell under a name of its own and restarts no
+process. With `--host 0.0.0.0` the server answers nothing: to serve other
+machines, `--host` takes this machine's address.
+
 A process ends when the server ends.
 
 ## The browser gate

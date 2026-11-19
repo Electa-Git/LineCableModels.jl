@@ -11,6 +11,11 @@ started. `POST /api/presentations/<name>/restart` ends the process and starts it
 the WebSocket connections under `/presentations/<name>/live/` go to the presentation's process with that prefix
 removed. The first of them starts the process. While the process starts, or after it stopped, they get a page that
 says so and reloads once the process runs.
+
+The server answers only the requests whose `Host` is its own address. That is the value of `--host` with the port
+and, when that value is `127.0.0.1`, `localhost` or `::1`, each of the three with the port. Every other `Host` gets
+403, and so does a `POST` whose `Origin` is not the server's own. With `--host 0.0.0.0` the server answers nothing:
+to serve other machines, `--host` takes this machine's address.
 """
 module Playground
 
@@ -241,8 +246,20 @@ function (@main)(arguments)
             end
         end
     end
+    # Under DNS rebinding, a page of another site reaches this port with its own name in Host. Any page can post a
+    # form to it. The relay adds the secret to what it passes on, so neither gets past this check.
+    addresses = host in ("127.0.0.1", "localhost", "::1") ?
+                ["localhost:$port", "127.0.0.1:$port", "[::1]:$port"] :
+                [occursin(':', host) ? "[$host]:$port" : "$host:$port"]
     try
-        HTTP.listen(router, host, port)
+        HTTP.listen(host, port) do stream
+            request = stream.message
+            request.host in addresses &&
+            (request.method != "POST" ||
+             HTTP.header(request, "Origin") in ("", "http://$(request.host)")) ||
+                return HTTP.streamhandler(_ -> HTTP.Response(403))(stream)
+            return router(stream)
+        end
     finally
         tasks = lock(() -> collect(values(started)), guard)
         waitall(tasks; failfast = false, throw = false)
