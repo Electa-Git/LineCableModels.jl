@@ -20,11 +20,30 @@ playground = normpath(root, "..")
                        stderr = log),
                    "r+") for (project, list, log) in zip([root, specimen], lists, logs)]
     foreach(log -> close(log.in), logs)
-    printed = [@async(read(log, String)) for log in logs]
+    logged = [String[] for log in logs]
+    printed = map(logs, logged) do log, lines
+        @async begin
+            for line in eachline(log; keep = true)
+                push!(lines, line)
+            end
+            join(lines)
+        end
+    end
     try
         addresses = [replace(readline(worker), "ready " => "http://127.0.0.1:")
                      for worker in workers]
         fixture, presentation = addresses
+        # The first page of the fixture comes after the line, since during a run the line goes into that cell's output.
+        @testset "a line that a task of a cell prints after the run reaches the log" begin
+            @test timedwait(() -> "printed after the run\n" in logged[1], 120) == :ok
+            @test occursin(r"<span class=\"text-plain\"[^>]*>2</span>",
+                String(HTTP.get("$fixture/cells/1", secret).body))
+        end
+        @testset "the page of a cell holds the end of its output and its value" begin
+            page = String(HTTP.get("$fixture/cells/4", secret).body)
+            @test occursin("\n99999\n100000\n", page)
+            @test occursin(r"<span class=\"text-plain\"[^>]*>5000050000</span>", page)
+        end
         timedwait(120; pollint = 0.5) do
             occursin("cell 3 fails", String(HTTP.get("$fixture/cells/3", secret).body))
         end
@@ -82,7 +101,22 @@ playground = normpath(root, "..")
     @testset "the worker returns at the end of its input" begin
         @test all(success, workers)
     end
+    @testset "the standard output of the worker holds its ready line and nothing else" begin
+        @test all(worker -> read(worker, String) == "", workers)
+    end
     @testset "the worker logs the version of Bonito it loaded" begin
         @test all(log -> occursin(r"Bonito \d+\.\d+\.\d+", fetch(log)), printed)
+    end
+    @testset "a worker with an empty secret does not start" begin
+        errors = IOBuffer()
+        process = run(pipeline(
+            ignorestatus(addenv(
+                `$(Base.julia_cmd()) --project=$root -m PlaygroundWorker $(lists[1])`,
+                "JULIA_LOAD_PATH" => "@:$root:@stdlib", "PLAYGROUND_SECRET" => ""));
+            stdout = devnull, stderr = errors))
+        @test process.exitcode != 0
+        @test occursin(
+            "the environment variable PLAYGROUND_SECRET is empty, and the worker starts only with a secret",
+            String(take!(errors)))
     end
 end

@@ -1,5 +1,7 @@
 [
   {"index": 1, "slide": 1, "source": "x = 2", "autorun": true, "echo": true},
   {"index": 2, "slide": 1, "source": "println(\"printed by cell 2\")\nfor step in 1:2\n    x += 1\nend\nx + 1", "autorun": true, "echo": true},
-  {"index": 3, "slide": 1, "source": "y = 1\nerror(\"cell 3 fails\")", "autorun": true, "echo": false}
+  {"index": 3, "slide": 1, "source": "y = 1\nerror(\"cell 3 fails\")", "autorun": true, "echo": false},
+  {"index": 4, "slide": 1, "source": "for line in 1:100_000\n    println(line)\nend\nsum(1:100_000)", "autorun": true, "echo": false},
+  {"index": 5, "slide": 1, "source": "@async begin\n    sleep(1)\n    println(\"printed after the run\")\nend;", "autorun": true, "echo": false}
 ]
