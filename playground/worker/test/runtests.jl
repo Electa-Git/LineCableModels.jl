@@ -112,7 +112,7 @@ playground = normpath(root, "..")
             wait(worker)
         end
     end
-    @testset "the worker returns at the end of its input" begin
+    @testset "the worker ends with status 0 at the end of its input" begin
         @test all(success, workers)
     end
     @testset "the standard output of the worker holds its ready line and nothing else" begin
@@ -132,5 +132,32 @@ playground = normpath(root, "..")
         @test occursin(
             "the environment variable PLAYGROUND_SECRET is empty, and the worker starts only with a secret",
             String(take!(errors)))
+    end
+    @testset "a worker whose cell loops ends within 5 s of the end of its input" begin
+        mktempdir(@__DIR__) do folder
+            list = joinpath(folder, "cells.json")
+            write(list,
+                """[{"index": 1, "slide": 1, "source": "@info \\"the cell loops\\"\\nwhile true end",
+                     "autorun": true, "echo": false}]""")
+            log = Pipe()
+            worker = open(
+                pipeline(
+                    addenv(
+                        `$(Base.julia_cmd()) --threads=2,1 --project=$root -m PlaygroundWorker $list --prefix /live`,
+                        "JULIA_LOAD_PATH" => "@:$root:@stdlib", "PLAYGROUND_SECRET" => secret[1][2]);
+                    stderr = log),
+                "r+")
+            close(log.in)
+            try
+                readline(worker)
+                readuntil(log, "the cell loops")
+                close(worker.in)
+                @test timedwait(() -> process_exited(worker), 5) == :ok
+            finally
+                process_exited(worker) || kill(worker, Base.SIGKILL)
+                wait(worker)
+            end
+            @test success(worker)
+        end
     end
 end

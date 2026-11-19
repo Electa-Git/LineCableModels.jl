@@ -8,7 +8,9 @@ under the path `--prefix`. Once the server listens, the worker prints `ready <po
 Bonito it loaded.
 
 After that line, the standard output of the worker is its log, which writes to its error stream. The worker then
-evaluates the cells marked `autorun` in order and returns at the end of its input.
+evaluates the cells marked `autorun` in order. At the end of its input it ends at once with status 0, whatever its
+cells run. The functions that a cell registers with `atexit` do not run. On Linux, the system kills the worker when
+the process that started it ends.
 
 Each browser session that asks for a cell gets its own copy of the cell, with the source of the presentation. The
 value of that copy goes to that session alone. A cell marked `autorun` runs again for the session, and the worker
@@ -73,6 +75,9 @@ function Bonito.jsrender(session::Session, cell::Cell)
 end
 
 function (@main)(arguments)
+    # A loop of a cell that does not allocate stops every other thread once a collection starts. The worker then reads
+    # its input no more. The system ends it whatever its threads do. 1 is PR_SET_PDEATHSIG.
+    Sys.islinux() && ccall(:prctl, Cint, (Cint, Culong), 1, Base.SIGKILL)
     prefix = ""
     position = 2
     while position <= length(arguments)
@@ -173,8 +178,9 @@ function (@main)(arguments)
         cell.autorun && notify(cell.source)
     end
     read(stdin)
-    close(server)
-    return 0
+    # Julia's exit waits until each thread stops at a safepoint. A loop that does not allocate never passes one. The
+    # process ends here without Julia's exit hooks. The system closes its sockets and files.
+    ccall(:_exit, Cvoid, (Cint,), 0)
 end
 
 end

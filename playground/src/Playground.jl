@@ -25,10 +25,14 @@ using quarto_jll: quarto
 The Julia process that evaluates the cells of the presentation `presentations/<name>/` and serves them on
 `127.0.0.1:<port>`. The process runs `PlaygroundWorker` on the presentation's `cells.json`, with the
 presentation's folder as its project when the folder holds a `Project.toml`, and the worker's own project
-otherwise. The constructor returns once the process listens. The process ends when its input closes:
-[`close`](@ref) closes it, and so does the end of this process. Each line that the process writes to its error
-stream appears on this one, prefixed by the name. When the process ends before it listens, the constructor fails
-with the last 20 lines.
+otherwise. The constructor returns once the process listens. Each line that the process writes to its error stream
+appears on this one, prefixed by the name. When the process ends before it listens, the constructor fails with the
+last 20 lines.
+
+The process ends at once when its input closes, whatever its cells run: [`close`](@ref) closes it, and so does the
+end of this process. A loop of a cell that does not allocate can stop the other threads of the process. The process
+then reads its input no more. In that case `close` kills it after 1 s, and on Linux the system kills it when this
+process ends.
 
 The process gets a secret, drawn for it, in the environment variable `PLAYGROUND_SECRET`. It refuses the requests
 whose header `Playground-Secret` does not hold the secret.
@@ -72,11 +76,11 @@ end
 """
     close(presentation::Presentation)
 
-Close the input of the presentation's process and wait for the process to end. After 10 s, kill it.
+Close the input of the presentation's process and wait for the process to end. After 1 s, kill it.
 """
 function Base.close(presentation::Presentation)
     close(presentation.process.in)
-    timedwait(() -> process_exited(presentation.process), 10)
+    timedwait(() -> process_exited(presentation.process), 1)
     process_exited(presentation.process) || kill(presentation.process, Base.SIGKILL)
     wait(presentation.process)
     return

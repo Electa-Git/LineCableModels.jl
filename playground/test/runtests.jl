@@ -139,7 +139,7 @@ root = pkgdir(Playground)
             worker = parse(Int, readchomp(`pgrep -P $(getpid(server))`))
             kill(server)
             wait(server)
-            timedwait(() -> !isdir("/proc/$worker"), 30; pollint = 0.1)
+            timedwait(() -> !isdir("/proc/$worker"), 5; pollint = 0.1)
             @test !isdir("/proc/$worker")
         finally
             kill(server)
@@ -154,7 +154,7 @@ root = pkgdir(Playground)
             @test HTTP.get(cell; status_exception = false).status == 403
             @test HTTP.get(cell, ["Playground-Secret" => presentation.secret]).status == 200
         finally
-            close(presentation)
+            @test @elapsed(close(presentation)) < 5
         end
         @test !isopen(presentation)
     end
