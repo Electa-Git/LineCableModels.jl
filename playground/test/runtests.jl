@@ -221,7 +221,9 @@ root = pkgdir(Playground)
             "julia-engine.qmd" => "lcm-deck: slide 'A slide': a {julia} block runs in Quarto's Julia engine; write a cell as {.julia .lcm-cell}",
             "cell-attribute.qmd" => "lcm-deck: slide 'A slide': a cell takes the attributes autorun and echo; found 'eval'",
             "cell-value.qmd" => "lcm-deck: slide 'A slide': the attribute autorun of a cell is true or false; found 'yes'",
-            "cell-outside-slot.qmd" => "lcm-deck: slide 'A slide': a cell belongs inside a .lcm-slot"
+            "cell-outside-slot.qmd" => "lcm-deck: slide 'A slide': a cell belongs inside a .lcm-slot",
+            "cell-inside-math-note.qmd" => "lcm-deck: slide 'A slide': a cell belongs outside a .lcm-math-note",
+            "cell-inside-speaker-notes.qmd" => "lcm-deck: slide 'A slide': a cell belongs outside the speaker notes"
         ]
         mktempdir(@__DIR__) do folder
             cp(joinpath(root, "_extensions"), joinpath(folder, "_extensions"))

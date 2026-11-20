@@ -1,5 +1,5 @@
-/* Equation explanations: MathJax owns typesetting; Quarto's Popper owns placement.
- * Only explicitly authored terms are interactive. No widget/iframe traversal. */
+/* Equation explanations. MathJax typesets the equations, and Quarto's Popper places the callout.
+ * Only explicitly authored terms are interactive. No iframe traversal. */
 (() => {
   'use strict';
   window.LCMMathNotes = {
@@ -35,7 +35,7 @@
 
       const panel = document.createElement('aside');
       panel.className = 'lcm-math-callout';
-      // Avoid collisions with authored IDs, including on pages with other dialogs.
+      // The callout takes an ID that no other element of the page holds.
       panel.id = 'lcm-math-callout';
       while (document.getElementById(panel.id)) panel.id += '-popup';
       panel.hidden = true;
@@ -132,7 +132,7 @@
             { name: 'flip', options: { boundary: stage, padding: 12,
               fallbackPlacements: ['bottom', 'right', 'left'] } },
             { name: 'preventOverflow', options: { boundary: stage, padding: 12, altAxis: true, tether: false } },
-            // Overlay coordinates stay in CSS pixels; no transformed slide ancestry.
+            // The callout lies outside the scaled slides, so Popper places it in CSS pixels.
             { name: 'computeStyles', options: { gpuAcceleration: false, adaptive: false } },
             { name: 'lcmLeader', enabled: true, phase: 'afterWrite', fn: drawLeader }
           ]
@@ -184,15 +184,15 @@
       listen(document, 'pointerdown', event => {
         if (active && !panel.contains(event.target) && !active.anchor.contains(event.target)) close();
       }, { capture: true });
-      listen(window, 'blur', () => close()); // Includes moving focus into a live iframe.
+      listen(window, 'blur', () => close()); // The window also blurs when a live iframe takes the focus.
       listen(window, 'keydown', event => {
         if (active && event.key === 'Escape') {
           event.preventDefault(); event.stopImmediatePropagation(); close(true);
         }
       }, { capture: true });
       listen(panel, 'keydown', event => {
-        // The dialog is non-modal; Tab may leave it. Presentation keys belong to
-        // its text/links while focused, not to Reveal's document listener.
+        // Tab can leave the dialog, which is not modal. While the focus is inside the dialog,
+        // the keys go to its text and its links and stop before Reveal's listener on the document.
         event.stopPropagation();
       });
       listen(panel, 'focusout', () => queueMicrotask(() => {
@@ -232,8 +232,8 @@
       timer = setTimeout(() => {
         clearTimeout(loadingTimer);
         report('unavailable', 'Equation notes unavailable');
-        // Preserve readable explanations if rendering/dependencies fail. Successful
-        // late MathJax processing can still bind the terms without a reload.
+        // After 15 s, the slide shows the text of each explanation whose term the notes have yet to bind.
+        // A late typeset of MathJax still binds the terms without a reload.
         entries.filter(entry => !entry.anchor).forEach(entry => {
           entry.note.hidden = false;
           entry.note.classList.add('lcm-math-note-fallback');

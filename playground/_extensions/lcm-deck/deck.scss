@@ -124,10 +124,6 @@ html, body {
   padding: var(--lcm-deck-gap); place-content: center; text-align: center;
   box-sizing: border-box; background: var(--lc-panel-bg);
 }
-.lcm-live-placeholder > :is(strong, span, a) { display: block; }
-.lcm-live-placeholder > strong { margin-bottom: 0.5em; color: var(--lc-heading); font-size: 1em; }
-.lcm-live-placeholder > span { margin-bottom: 0.75em; color: var(--lc-muted); font-size: 0.85em; }
-.lcm-live-placeholder > a { font-size: 0.85em; overflow-wrap: anywhere; }
 /* A cell's placeholder is its own source, left-aligned across the frame. */
 .reveal .lcm-live-placeholder:has(> :is(.code-copy-outer-scaffold, div.sourceCode)) {
   grid-template-columns: minmax(0, 1fr); text-align: left;

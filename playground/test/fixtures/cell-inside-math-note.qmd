@@ -1,0 +1,22 @@
+---
+title: A cell in a math note
+format: lcm-deck-revealjs
+---
+
+## A slide
+
+::: {.lcm-layout-full-canvas}
+::: {.lcm-slot}
+$$
+L = \frac{\cssId{impedance-imag}{\Im(Z)}}{\omega}
+$$
+
+::: {.lcm-math-note target="impedance-imag"}
+The imaginary part.
+
+```{.julia .lcm-cell}
+Z = 0.05 + 0.31im
+```
+:::
+:::
+:::

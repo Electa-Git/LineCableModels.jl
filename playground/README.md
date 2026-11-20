@@ -40,7 +40,7 @@ Below each heading, put one named layout with the exact number of direct
 
 | Layout class | Slots | Geometry |
 | --- | ---: | --- |
-| `.lcm-layout-full-canvas` | 1 | one complete working region |
+| `.lcm-layout-full-canvas` | 1 | one region that fills the layout |
 | `.lcm-layout-balanced` | 2 | equal columns |
 | `.lcm-layout-feature-sidebar` | 2 | dominant region plus sidebar |
 | `.lcm-layout-top-split` | 3 | top band over two columns |
@@ -62,10 +62,10 @@ Pandoc can turn them into nested HTML sections.
 - `O` turns the overview on and off.
 - `F` asks Reveal for full screen.
 - `L` turns the red pointer on and off. It is the same red in both themes.
-- `E` opens the PDF preview. A click on **Print / Save PDF** prints the slides, and a click on **Return to slides** goes back.
+- `E` opens the PDF preview, where **Print / Save PDF** prints the slides and **Return to slides** goes back.
 
 The status bar at the bottom reports whether the presentation is ready and
-whether a resize is settling. The pointer leaves the slide where it is. The
+whether a resize has ended. The pointer leaves the slide where it is. The
 theme selector chooses between dark, light and the system's choice. The
 landing page and every presentation share the saved choice.
 
@@ -125,7 +125,8 @@ links, lists, code and inline math. `deck.lua` refuses raw HTML, images, nested
 notes and Markdown headings in a note. Bold text gives a note its title.
 
 The outlined term responds once MathJax has typeset the equation. The footer
-reports whether the equation notes are loading, ready or unavailable. A click
+reports the state of the equation notes: they load, they are ready or they are
+unavailable. A click
 on a term opens its explanation, and a second click closes it. A click on
 another term switches to its explanation. A click outside, Escape, the close
 button, a change of slide and the overview each close the explanation.
@@ -139,8 +140,8 @@ the light and the dark theme. Popper, which Quarto bundles, places it within
 the slide and moves it on resize. The deck adds the term's outline, the line
 to its explanation and the response to clicks and keys. The code of the notes
 is `_extensions/lcm-deck/math-notes.js` and `math-notes.css`, and `deck.lua`
-checks the source of each note. The notes read the typesetting queue of
-MathJax 2, the version that Quarto's Reveal format loads.
+checks the source of each note. The notes join the queue of MathJax 2
+(`MathJax.Hub.Queue`), the version that Quarto's Reveal format loads.
 
 Quarto adds Popper while `citations-hover` or `footnotes-hover` is on, which is
 their default. A presentation that turns both off shows its notes as plain
@@ -148,9 +149,11 @@ text.
 
 The overview, the speaker view, the PDF preview and printing show the equation
 without the outlines and the explanations. Print shows every incremental item.
-A PDF leaves out the text of the explanations. Put on the slide itself
-what the audience needs. When MathJax or Popper is missing, the footer reports
-the notes unavailable and the slide shows the text of each explanation.
+A PDF leaves out the text of the explanations, so write on the slide itself
+what the audience needs.
+
+Without MathJax or Popper, the footer reports the notes unavailable and the
+slide shows the text of each explanation.
 
 The slide **Balanced evidence** of the specimen has two notes.
 
@@ -187,6 +190,8 @@ gets an empty list.
 - an attribute other than `autorun` and `echo`
 - a value other than `true` and `false`
 - a cell outside a `.lcm-slot`
+- a cell inside a `.lcm-math-note`, which leaves its slide when it opens
+- a cell inside the speaker notes, which show in the speaker's window
 
 The slide **Balanced evidence** of the specimen has two cells. The first
 defines `Z`, and the second computes `R` and `L` from it.

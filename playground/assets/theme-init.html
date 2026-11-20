@@ -3,7 +3,6 @@
   "use strict";
 
   const storageKey = "lcm.playground.theme";
-  const legacyStorageKey = "lcm.workbench.theme";
   const validThemes = new Set(["system", "dark", "light"]);
   const systemTheme = window.matchMedia("(prefers-color-scheme: light)");
   let preference = "dark";
@@ -34,15 +33,13 @@
     applyTheme(selected);
     try {
       window.localStorage.setItem(storageKey, preference);
-      window.localStorage.removeItem(legacyStorageKey);
     } catch (_) {
       // Persistence is optional; the active document still follows the choice.
     }
   };
 
   try {
-    const stored = window.localStorage.getItem(storageKey)
-      || window.localStorage.getItem(legacyStorageKey);
+    const stored = window.localStorage.getItem(storageKey);
     if (validTheme(stored)) preference = stored;
   } catch (_) {
     // Storage may be unavailable; keep the deterministic dark default.
@@ -52,11 +49,10 @@
     if (preference === "system") applyTheme("system");
   });
   window.addEventListener("storage", event => {
-    if (![storageKey, legacyStorageKey].includes(event.key)) return;
+    if (event.key !== storageKey) return;
     let stored = null;
     try {
-      stored = window.localStorage.getItem(storageKey)
-        || window.localStorage.getItem(legacyStorageKey);
+      stored = window.localStorage.getItem(storageKey);
     } catch (_) {
       // Fall through to the deterministic dark default.
     }

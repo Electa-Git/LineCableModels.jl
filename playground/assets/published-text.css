@@ -1,11 +1,10 @@
 /*
- * Published documents only: keep mouse selection/copying, but do not paint a
- * browsing caret in read-only prose. Do not load this file in Bonito apps;
- * widgets/workbenches own their selection and caret behavior.
+ * The deck keeps mouse selection and copying, but paints no browsing caret in
+ * read-only text. Only the deck loads this file.
  *
- * control-contract.css restores the caret in editable inputs, textareas, and
- * contenteditable="true". These additional HTML editing modes belong here
- * without changing the existing widget contract.
+ * Editable inputs, textareas and contenteditable="true" take their caret from
+ * the stylesheet of the form controls. This file gives it to the other editable
+ * values of contenteditable.
  */
 html {
   caret-color: transparent;

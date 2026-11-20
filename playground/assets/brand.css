@@ -11,9 +11,8 @@
   --lc-border-soft: #465355;
   --lc-link: #4eb5de;
   --lc-focus: #1abc9c;
-  /* Presentation laser is red in every theme; it is not a theme accent. */
+  /* The laser pointer shows the same red in both themes. */
   --lc-presentation-laser: #ff0000;
-  --lc-strong-text: #ffffff;
   --lc-hover-bg: #32393a;
   --lc-active-bg: #343c3c;
   --lc-disabled: #778080;
@@ -25,7 +24,7 @@
   --lc-danger: #f07178;
   --lc-focus-ring: rgb(78 181 222 / 52%);
 
-  /* Quarto syntax roles share code-theme.css in documents and presentations. */
+  /* The colors of highlighted code, which code-theme.css reads in the deck and in the cells. */
   --lc-code-text: #f8f8f2;
   --lc-code-comment: #a8b0b0;
   --lc-code-keyword: #ffa07a;
@@ -58,7 +57,6 @@
   --lc-border-soft: #c8d0d0;
   --lc-link: #087da7;
   --lc-focus: #07977f;
-  --lc-strong-text: #111718;
   --lc-hover-bg: #d9e2e0;
   --lc-active-bg: #d4dfdd;
   --lc-disabled: #8a9494;

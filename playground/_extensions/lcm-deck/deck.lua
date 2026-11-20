@@ -163,14 +163,14 @@ function Meta(meta)
     scripts = { "deck-init.js", "math-notes.js", "deck-controller.js" },
     stylesheets = { "deck-controller.css", "math-notes.css" },
   })
-  meta["lcm-deck-contract"] = "1"
   return meta
 end
 
 return {
   { Pandoc = annotations },
-  -- A cell is a code block of class lcm-cell inside a .lcm-slot. It becomes a live frame whose placeholder is the
-  -- block itself, and cells.json beside the page lists the cells in the order of the source.
+  -- A cell is a code block of class lcm-cell inside a .lcm-slot, outside the math notes and the speaker notes. It
+  -- becomes a live frame whose placeholder is the block itself, and cells.json beside the page lists the cells in the
+  -- order of the source.
   {
     Pandoc = function(document)
       local cells, slide = {}, 0
@@ -182,6 +182,20 @@ return {
         end
         local on = "slide '" .. title .. "': "
         local engine = on .. "a {julia} block runs in Quarto's Julia engine; write a cell as {.julia .lcm-cell}"
+        -- A math note leaves its slide when it opens, and the speaker notes show in the speaker's window.
+        pandoc.Pandoc({ block }):walk({
+          Div = function(div)
+            for class, place in pairs({ ["lcm-math-note"] = "a .lcm-math-note", notes = "the speaker notes" }) do
+              if has_class(div, class) then
+                div:walk({
+                  CodeBlock = function(code)
+                    if has_class(code, "lcm-cell") then fail(on .. "a cell belongs outside " .. place) end
+                  end,
+                })
+              end
+            end
+          end,
+        })
         document.blocks[index] = pandoc.Pandoc({ block }):walk({
           traverse = "topdown",
           CodeBlock = function(code)
