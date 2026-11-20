@@ -1,4 +1,4 @@
-// Exercise Quarto/Reveal's native fragments. No LCM sequencing controller.
+// The incremental lists of the starter and the specimen show their items as Reveal's own fragments.
 export async function assertIncrementalLists({devtools, baseUrl, evaluate, navigate, waitUntil, assert}) {
   const read = expression => evaluate(devtools, expression);
   async function key(key, code) {

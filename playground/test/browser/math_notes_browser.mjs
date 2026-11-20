@@ -1,4 +1,4 @@
-/* Real-browser contract, shared by the full presentation gate and focused checks. */
+/* The math notes of the specimen's balanced slide, in the browser of the gate. */
 export async function assertMathNotes({ devtools, evaluate, waitUntil, click, setViewport, assert }) {
   const run = expression => evaluate(devtools, expression);
   const wait = (expression, message) => waitUntil(devtools, expression, message, 30000);
@@ -153,5 +153,5 @@ export async function assertMathNotes({ devtools, evaluate, waitUntil, click, se
     [...document.querySelectorAll('.lcm-math-note')].every(note => note.hidden)`),
     'reinitialization leaked callouts or fallback text');
   await run(`document.activeElement?.blur()`);
-  console.log('Equation note browser contract passed: themes, geometry, input, lifecycle, rerender and failure recovery');
+  console.log('The math notes passed: themes, geometry, input, lifecycle, rerender and failure recovery');
 }

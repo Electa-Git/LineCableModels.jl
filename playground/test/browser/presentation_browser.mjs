@@ -4,6 +4,7 @@ import { execSync } from "node:child_process";
 import { writeFile } from "node:fs/promises";
 import { assertMathNotes } from "./math_notes_browser.mjs";
 import { assertIncrementalLists } from "./incremental_lists_browser.mjs";
+import { assertPublishedText } from "./published_text_browser.mjs";
 
 const baseUrl = process.argv[2] ?? "http://127.0.0.1:8080";
 const debuggingUrl = process.argv[3] ?? "http://127.0.0.1:9222";
@@ -228,6 +229,7 @@ try {
     requestAnimationFrame(() => requestAnimationFrame(resolve))))`);
   for (const theme of ["dark", "light"]) {
     await evaluate(devtools, `LineCableModelsTheme.select(${JSON.stringify(theme)})`);
+    await assertPublishedText({ devtools, evaluate, assert }, '#title-slide h1');
     assert(await evaluate(devtools, `(() => {
       const pointer = document.querySelector('.lcm-pointer');
       return getComputedStyle(pointer, '::before').borderTopColor === 'rgb(255, 0, 0)' &&
@@ -579,7 +581,7 @@ try {
         .contentDocument.documentElement);
       return root.getPropertyValue('--lc-bg') === child.getPropertyValue('--lc-bg') &&
         document.documentElement.dataset.lcmResolvedTheme === ${JSON.stringify(theme)};
-    })()`), "deck and live widget use different palettes");
+    })()`), `the frame of the probe does not take the ${theme} background of the deck`);
   }
 
   // Exercise Chrome's real beforeprint/afterprint path, not just synthetic events.
@@ -621,10 +623,18 @@ try {
     'the plot did not draw', coldStart);
   await waitUntil(devtools, `!document.documentElement.classList.contains('lcm-viewport-settling')`,
     'the deck did not settle on the plot');
+  // The screenshot holds the plot's canvas alone, where the frame shows it: not the label, nor the slider.
   const plotBox = await evaluate(devtools, `(() => {
-    const box = ${plotFrame}.getBoundingClientRect();
-    return {x: box.x, y: box.y, width: box.width, height: box.height, scale: 1};
+    const frame = ${plotFrame};
+    const outer = frame.getBoundingClientRect();
+    const canvas = frame.contentDocument.querySelector('canvas').getBoundingClientRect();
+    const left = Math.max(outer.left, outer.left + frame.clientLeft + canvas.left);
+    const top = Math.max(outer.top, outer.top + frame.clientTop + canvas.top);
+    const right = Math.min(outer.right, outer.left + frame.clientLeft + canvas.right);
+    const bottom = Math.min(outer.bottom, outer.top + frame.clientTop + canvas.bottom);
+    return {x: left, y: top, width: right - left, height: bottom - top, scale: 1};
   })()`);
+  assert(plotBox.width > 50 && plotBox.height > 50, `the plot's canvas shows ${plotBox.width} × ${plotBox.height} px`);
   const plotPixels = async () =>
     (await devtools.command("Page.captureScreenshot", { format: "png", clip: plotBox })).data;
   const plotBefore = await plotPixels();
@@ -646,7 +656,8 @@ try {
   const slider = {before: labelBefore,
     after: await evaluate(devtools, `${plotFrame}.contentDocument.querySelector('label').textContent`)};
 
-  // After kill -9 of the process, the deck reports it and its slides still turn. The restart brings the cells back.
+  // After kill -9 of the process, the status bar says so within 5 s, and the slides, the math notes and the laser still
+  // work. The restart starts one process again, and it brings the cells back.
   const worker = `pgrep -P ${serverPid} -f 'PlaygroundWorker .*--prefix /presentations/specimen/live'`;
   const workers = execSync(worker).toString().trim().split("\n");
   assert(workers.length === 1, `the specimen has ${workers.length} processes, not one`);
@@ -654,13 +665,29 @@ try {
   const killedAt = Date.now();
   execSync(`kill -9 ${workers[0]}`);
   await waitUntil(devtools, `${readiness}.includes('Julia stopped')`,
-    'the deck did not report the stopped process', 10_000);
+    'the status bar did not say "Julia stopped" within 5 s of kill -9', 5_000);
   const stoppedAfter = (Date.now() - killedAt) / 1000;
   const slideBefore = await evaluate(devtools, `Reveal.getIndices().h`);
   await evaluate(devtools, `Reveal.next()`);
   assert(await evaluate(devtools, `Reveal.getIndices().h`) === slideBefore + 1,
     'the slides did not turn after the process stopped');
-  await evaluate(devtools, `Reveal.prev()`);
+  await evaluate(devtools, `Reveal.slide(Reveal.getIndices(document.querySelector('#balanced-evidence')).h)`);
+  await click(devtools, '#impedance-imag');
+  await waitUntil(devtools, `!document.querySelector('.lcm-math-callout').hidden &&
+    document.querySelector('.lcm-math-callout').textContent.includes('Imaginary part of impedance')`,
+    'the math note did not open after the process stopped');
+  await click(devtools, '#impedance-imag');
+  await evaluate(devtools, `document.activeElement?.blur()`);
+  for (const laser of [true, false]) {
+    await devtools.command("Input.dispatchKeyEvent", {
+      type: "keyDown", key: "l", code: "KeyL", windowsVirtualKeyCode: 76,
+    });
+    await devtools.command("Input.dispatchKeyEvent", {
+      type: "keyUp", key: "l", code: "KeyL", windowsVirtualKeyCode: 76,
+    });
+    assert(await evaluate(devtools, `document.documentElement.classList.contains('lcm-pointer-enabled')`) === laser,
+      `L did not turn the laser ${laser ? 'on' : 'off'} after the process stopped`);
+  }
   assert(await evaluate(devtools, `[...document.querySelectorAll('.lcm-deck-status button')]
       .some(button => button.textContent === 'Restart Julia' && !button.hidden)`),
     'the stopped process shows no restart button');
@@ -668,13 +695,14 @@ try {
     .find(button => button.textContent === 'Restart Julia').click()`);
   await waitUntil(devtools, `${readiness}.includes('Julia running')`,
     'the restart did not bring the process back', coldStart);
-  const restarted = execSync(worker).toString().trim();
-  assert(restarted !== workers[0], 'the restart kept the killed process');
+  const restarted = execSync(worker).toString().trim().split("\n");
+  assert(restarted.length === 1 && restarted[0] !== workers[0],
+    `after the restart the specimen has the processes ${restarted.join(", ")}; the killed one was ${workers[0]}`);
   await evaluate(devtools, `Reveal.slide(Reveal.getIndices(document.querySelector('#balanced-evidence')).h)`);
   await waitUntil(devtools, `${cellFrame}.contentWindow.__lcmPersistenceToken !== 'before-restart' &&
     ${cellRuns} && !${computed}`, 'the cell did not load again from the restarted process', coldStart);
   await computeR('the restarted cell did not compute R');
-  const restart = {killed: workers[0], restarted, stoppedAfter};
+  const restart = {killed: workers[0], restarted: restarted[0], stoppedAfter};
 
   const audienceReport = {
     coldEntry,
