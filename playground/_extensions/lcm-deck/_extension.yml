@@ -10,7 +10,7 @@ contributes:
         - deck.scss
       css:
         - ../../assets/brand.css
-        - ../../assets/control-contract.css
+        - ../../assets/form-controls.css
         - ../../assets/published-text.css
         - ../../assets/code-theme.css
       include-in-header: ../../assets/theme-init.html

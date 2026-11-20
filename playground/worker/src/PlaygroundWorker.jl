@@ -59,7 +59,7 @@ function Bonito.jsrender(session::Session, cell::Cell)
     shell = DOM.div(
         Asset(joinpath(assets, "brand.css")),
         Asset(joinpath(assets, "code-theme.css")),
-        Asset(joinpath(assets, "control-contract.css")),
+        Asset(joinpath(assets, "form-controls.css")),
         DOM.script(read(joinpath(@__DIR__, "lifecycle.js"), String)),
         DOM.style("body { margin: 0; }"),
         cell.echo ? editor : DOM.span(),

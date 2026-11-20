@@ -254,4 +254,20 @@ root = pkgdir(Playground)
             end
         end
     end
+
+    @testset "no tracked name or line of the playground holds a refused word" begin
+        # The brackets keep the words out of this file's own lines, which the check reads too.
+        refused = r"c[o]ntract|pr[o]venance|b[o]undar"i
+        files = readlines(`git -C $root ls-files`)
+        @test filter(contains(refused), files) == String[]
+        lines = [file => line
+                 for file in files
+                 for line in eachline(joinpath(root, file))
+                 if contains(line, refused)]
+        # Popper's option names the element whose box bounds the math note: geometry.
+        @test lines == [file => line
+               for file in ["_extensions/lcm-deck/math-notes.js"]
+               for line in eachline(joinpath(root, file))
+               if contains(line, r"options: \{ b[o]undary: stage, ")]
+    end
 end
