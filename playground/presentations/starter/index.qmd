@@ -16,7 +16,8 @@ format:
 ::: {.lcm-slot .lcm-slot-panel}
 [CONTEXT]{.lc-eyebrow}
 
-Write ordinary Quarto Markdown here. The named layout owns the geometry.
+Write ordinary Quarto Markdown here. The layout class of the slide,
+`lcm-layout-full-canvas`, places this panel.
 
 ::: {.incremental}
 - State the question.

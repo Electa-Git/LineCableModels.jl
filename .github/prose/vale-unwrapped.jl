@@ -10,10 +10,12 @@
 # `path:line:column:severity:check:message`, and the exit status is the status of Vale.
 # The last line on stderr is the summary sentence of Vale, which counts the inputs.
 #
-# The copy of a Markdown file joins the whole file. The copy of a Julia file joins its
-# docstrings, its `#=` blocks and its runs of `#` comments. Vale reads an input of another
-# kind as it is. A copy has the line count of its input, since each joined line leaves a blank
-# line in its place. The code stays on its lines for the tree-sitter view of Vale.
+# The copy of a Markdown or Quarto file joins the whole file, less its YAML front matter. A
+# line of colons, which opens or closes a div of Pandoc, ends a paragraph and keeps its line.
+# The copy of a Julia file joins its docstrings, its `#=` blocks and its runs of `#` comments.
+# Vale reads an input of another kind as it is. A copy has the line count of its input, since
+# each joined line leaves a blank line in its place. The code stays on its lines for the
+# tree-sitter view of Vale.
 #
 # The copy leaves the body of an admonition as it is, since its indentation under `!!!`
 # makes it code. It also leaves as they are the docstrings that have text on the line of
@@ -26,9 +28,9 @@ using Base.JuliaSyntax: tokenize, kind, @K_str
 
 const FENCE = r"^\s*(```|~~~)"
 # The first line of a block other than a paragraph.
-const BLOCK = r"^\s*(#{1,6}(\s|$)|[-*+]\s|\d+[.)]\s|\||>|!!!|<|\[[^\]]+\]:|\$\$|[=-]+\s*$|\$\(\w+\)\s*$)"
+const BLOCK = r"^\s*(#{1,6}(\s|$)|[-*+]\s|\d+[.)]\s|\||>|!!!|:::|<|\[[^\]]+\]:|\$\$|[=-]+\s*$|\$\(\w+\)\s*$)"
 # The first line of a block that takes no continuation line. List items and quotes take one.
-const CLOSED = r"^\s*(#{1,6}(\s|$)|\||!!!|<|\[[^\]]+\]:|\$\$|[=-]+\s*$|\$\(\w+\)\s*$)"
+const CLOSED = r"^\s*(#{1,6}(\s|$)|\||!!!|:::|<|\[[^\]]+\]:|\$\$|[=-]+\s*$|\$\(\w+\)\s*$)"
 # The text before the opening quotes of a docstring, on their line.
 const DOCOPEN = r"^\s*(@doc\s+)?(raw)?$"
 
@@ -160,8 +162,11 @@ function write_unwrapped(path, copied)
     src = read(path, String)
     lines = String.(split(src, '\n'))
     pieces = [[(1, row, 1)] for row in eachindex(lines)]
-    regions = if endswith(path, ".md")
-        [ProseRegion(collect(eachindex(lines)), copy(lines), fill("", length(lines)))]
+    regions = if endswith(path, ".md") || endswith(path, ".qmd")
+        # The YAML front matter of a page keeps its lines.
+        front = lines[1] == "---" ? something(findnext(==("---"), lines, 2), 0) : 0
+        rows = (front + 1):lastindex(lines)
+        [ProseRegion(collect(rows), lines[rows], fill("", length(rows)))]
     else
         prose_regions(src, copy(lines))
     end
@@ -204,7 +209,7 @@ function main(args)
         for input in inputs
             relative = relpath(abspath(input), pwd())
             startswith(relative, "..") && error("$input is outside the current directory")
-            if endswith(input, ".md") || endswith(input, ".jl")
+            if endswith(input, ".md") || endswith(input, ".qmd") || endswith(input, ".jl")
                 copied = joinpath(mirror, relative)
                 maps[copied] = (relative, write_unwrapped(input, copied))
                 push!(targets, copied)

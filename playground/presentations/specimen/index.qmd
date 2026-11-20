@@ -83,7 +83,7 @@ L = imag(Z) / ω
 ![LineCableModels mark](../../assets/logo.svg){fig-alt="LineCableModels logo"}
 
 The range control must keep its arrow keys. Deck navigation must not steal
-them while the control is focused.
+them while the control has the focus.
 
 <label for="specimen-range">Local visual value</label>
 <input id="specimen-range" type="range" min="0" max="10" value="5">
@@ -121,8 +121,8 @@ end
 [LIVE FRAME]{.lc-eyebrow}
 
 The frame is same-origin, mounted once, and never moved into the deck DOM.
-Changing slides sends lifecycle messages; it does not reconstruct the Bonito
-session.
+A change of slide sends lifecycle messages to the frame. The frame keeps its
+Bonito session.
 
 In the speaker view and in print, the source of the cell takes the place of
 this frame. Only the audience's slide loads the frame and opens its session.
@@ -139,8 +139,9 @@ $Z = R_{dc} + \mathrm{j} \omega \frac{\mu_0}{2 \pi} \ln \frac{2 (h + p)}{r}$.
 ::: {.lcm-slot .lcm-slot-panel}
 [One claim spans the complete width]{.lcm-panel-title}
 
-The author chooses a named layout. The format—not hand-written slide CSS—owns
-the geometry. Advance to reveal the left list, then the right list, in source order.
+The author chooses a layout by its class, here `lcm-layout-top-split`. The
+stylesheet of the deck format, not CSS on the slide, places each panel. Advance
+to reveal the left list, then the right list, in source order.
 :::
 
 ::: {.lcm-slot .lcm-slot-panel}
@@ -170,22 +171,22 @@ the geometry. Advance to reveal the left list, then the right list, in source or
 ::: {.lcm-slot .lcm-slot-panel}
 [R]{.lcm-panel-title}
 
-Self resistance versus frequency.
+Self resistance as a function of frequency.
 :::
 ::: {.lcm-slot .lcm-slot-panel}
 [L]{.lcm-panel-title}
 
-Self inductance versus frequency.
+Self inductance as a function of frequency.
 :::
 ::: {.lcm-slot .lcm-slot-panel}
 [C]{.lcm-panel-title}
 
-Self capacitance versus frequency.
+Self capacitance as a function of frequency.
 :::
 ::: {.lcm-slot .lcm-slot-panel}
 [G]{.lcm-panel-title}
 
-Self conductance versus frequency.
+Self conductance as a function of frequency.
 :::
 :::
 
@@ -201,10 +202,10 @@ Self conductance versus frequency.
 
 The visible artifact is intentionally quiet:
 
-- no decorative gradients;
-- no generic dashboard chrome;
-- no layout animation;
-- no screenshot machinery.
+- no decorative gradients
+- no generic dashboard chrome
+- no layout animation
+- no screenshot machinery
 
 Press **L** to toggle the restrained presentation pointer.
 :::
@@ -214,7 +215,7 @@ Press **L** to toggle the restrained presentation pointer.
 
 ::: {.lcm-layout-full-canvas}
 ::: {.lcm-slot .lcm-slot-panel}
-[Persistent canvas coordinate probe]{.lcm-panel-title}
+[Coordinate probe on a persistent canvas]{.lcm-panel-title}
 
 ```{.julia .lcm-cell autorun="true" echo="false"}
 App() do session
@@ -298,11 +299,11 @@ end
 ::: {.lcm-slot .lcm-slot-panel}
 In the browser, this specimen shows that:
 
-1. resize and fullscreen settle cleanly;
-2. clicks land at the visible coordinates;
-3. live frame identity survives navigation;
-4. focused controls own their keys;
-5. speaker and print modes remain static;
-6. the PDF shows the source of each cell in place of its frame.
+1. resize and fullscreen settle cleanly
+2. a click on the canvas marks the point under the pointer
+3. live frame identity survives navigation
+4. focused controls own their keys
+5. speaker and print modes remain static
+6. the PDF shows the source of each cell in place of its frame
 :::
 :::

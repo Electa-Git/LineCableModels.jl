@@ -231,6 +231,30 @@ if plain list.md | grep -Fq ColonUsage; then
 fi
 unwrapped list.md | grep -Fq 'list.md:1:19:error:Project.ColonUsage:'
 
+# A Quarto page. Its front matter and the lines of its divs keep their lines, and Vale reads no
+# path of an image.
+cat > "$unwrapped_dir/page.qmd" <<'QUARTO'
+---
+title: "A page"
+image: ../../assets/logo.svg
+---
+
+::: {.notes}
+The comparison takes values. A centered
+circle or annulus fills one. A course of wires does not.
+:::
+::: {.panel}
+Text.
+:::
+QUARTO
+if plain page.qmd | grep -Fq StackedAnaphora; then
+    echo 'Vale matched the wrapped paragraph of a Quarto page across its line break.' >&2
+    exit 1
+fi
+unwrapped page.qmd > "$scratch/page.txt"
+grep -Fq 'page.qmd:7:30:error:ai-tells.StackedAnaphora:' "$scratch/page.txt"
+test "$(wc -l < "$scratch/page.txt")" -eq 1
+
 # Vale reads an input of another kind as it is, with the alerts of a plain run.
 printf '<html><body><p>The value has provenance.</p></body></html>\n' > "$unwrapped_dir/page.html"
 test "$(unwrapped page.html | cut -d: -f1-3,5)" = "$(plain page.html | cut -d: -f1-4)"
@@ -338,10 +362,13 @@ printf 'Read and recieve the result.\n' > "$scratch/repository/test/fixtures/ref
 printf 'License CONTRACT\n' > "$scratch/repository/LICENSE"
 printf 'Generated prose.\n' > "$scratch/repository/docs/src/examples/example.md"
 printf '<p>Generated prose.</p>\n' > "$scratch/repository/docs/build/index.html"
-git -C "$scratch/repository" add .gitignore LICENSE
+printf 'Maintained prose.\n' > "$scratch/repository/index.qmd"
+git -C "$scratch/repository" add .gitignore LICENSE index.qmd
 git -C "$scratch/repository" add --force test/fixtures/reference/README.md
 (cd "$scratch/repository" && bash "$root/.github/prose/files.sh" "$scratch/selection")
 grep -Fxq test/fixtures/reference/README.md "$scratch/selection/vale-files.txt"
+grep -Fxq index.qmd "$scratch/selection/vale-files.txt"
+grep -Fxq index.qmd "$scratch/selection/cspell-files.txt"
 grep -Fxq docs/src/examples/example.md "$scratch/selection/cspell-files.txt"
 grep -Fxq docs/build/index.html "$scratch/selection/vale-files.txt"
 if grep -Fxq LICENSE "$scratch/selection/vale-files.txt"; then
