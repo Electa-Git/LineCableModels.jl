@@ -28,7 +28,7 @@
     const active = activeFrames();
     const failed = active.some(frame => frame.dataset.lcmState === 'unavailable');
     const pending = active.filter(frame => !readyFrames.has(frame)).length;
-    readiness.textContent = printView ? 'PDF preview · live views replaced by links' :
+    readiness.textContent = printView ? 'PDF preview · cells shown as their source code' :
       receiver ? 'Presenter preview' : overview ? 'Slide overview' :
       !deck?.isReady() ? 'Loading presentation…' : failed ? 'Live view unavailable' :
       pending ? 'Loading live view…' : settling ? 'Resizing…' : 'Ready';
@@ -106,7 +106,7 @@
 
   function acknowledge(frame) {
     readyFrames.add(frame);
-    clearTimeout(timeouts.get(frame));
+    clearInterval(timeouts.get(frame));
     frame.dataset.lcmState = 'ready';
     frame.parentElement.classList.remove('lcm-live-loading', 'lcm-live-unavailable');
     connectFrame(frame);
@@ -132,8 +132,11 @@
         send(frame, 'lcm:host-ready');
       });
       frame.src = route;
-      timeouts.set(frame, setTimeout(() => {
-        if (readyFrames.has(frame)) return;
+      // Every 15 s without its page, the frame turns unavailable unless the server gives the process as 'starting' or
+      // 'running'. An unavailable frame shows the source of its cell: its route gave no page of the playground.
+      timeouts.set(frame, setInterval(() => {
+        if (readyFrames.has(frame) || julia === 'starting' || julia === 'running') return;
+        clearInterval(timeouts.get(frame));
         frame.dataset.lcmState = 'unavailable';
         frame.parentElement.classList.remove('lcm-live-loading');
         frame.parentElement.classList.add('lcm-live-unavailable');
@@ -348,7 +351,11 @@
         starts = answer.starts;
         julia = answer.state;
         updateStatus();
-      } catch (_) { /* Without the playground's server, the deck does not show a state of Julia. */ }
+      } catch (_) {
+        // Without an answer of the playground's server, the bar does not show a state of Julia or the restart button.
+        julia = '';
+        updateStatus();
+      }
     }, 1000);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });

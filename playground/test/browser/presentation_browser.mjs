@@ -277,6 +277,22 @@ try {
     `Array.from(document.querySelectorAll('iframe[data-lcm-src]')).every(frame => !frame.hasAttribute('src'))`),
     "off-screen live frames were activated eagerly");
 
+  // The cell of the first slide after the title starts the process. Once the process runs, it evaluates the cells
+  // marked autorun, about a minute when cold. A frame entered then waits behind them for its own run, and stays
+  // loading for the whole wait.
+  await evaluate(devtools, `Reveal.slide(1)`);
+  await waitUntil(devtools, `${readiness}.includes('Julia running')`,
+    'the cell of the first slide did not start the process', coldStart);
+  const enteredAt = Date.now();
+  await evaluate(devtools, `Reveal.slide(Reveal.getIndices(document.querySelector('#balanced-evidence')).h)`);
+  await waitUntil(devtools, `(() => {
+    if ([...document.querySelectorAll('#balanced-evidence iframe')].some(frame =>
+      frame.dataset.lcmState === 'unavailable')) throw new Error('a frame of the balanced slide is unavailable ' +
+      (Date.now() - ${enteredAt}) / 1000 + ' s after its entry, while Julia runs');
+    return document.querySelector('[data-lcm-src="live/cells/2"]').dataset.lcmState === 'ready';
+  })()`, 'the frame of cell 2 did not load', coldStart);
+  const coldEntry = { waited: (Date.now() - enteredAt) / 1000 };
+
   const geometry = [];
   for (const [width, height] of [[1280, 720], [1920, 1080], [1280, 1024], [1366, 768], [2560, 1080]]) {
     for (const index of [0, 1, 2, 3, 4, 5, 6, 8]) {
@@ -663,6 +679,7 @@ try {
   const restart = {killed: workers[0], restarted, stoppedAfter};
 
   const audienceReport = {
+    coldEntry,
     geometryChecks: geometry.length,
     viewports: [...new Set(geometry.map(sample =>
       sample.viewport.width + " × " + sample.viewport.height))],
@@ -685,6 +702,10 @@ try {
     await waitUntil(devtools,
       `document.documentElement?.dataset.lcmDeckMode === 'static'`,
       `${mode} did not select static live mode`);
+    if (mode === 'lcm-print') {
+      assert(await evaluate(devtools, readiness) === 'PDF preview · cells shown as their source code',
+        `the status of the print view does not say what its placeholders hold: ${await evaluate(devtools, readiness)}`);
+    }
     const staticResult = await evaluate(devtools, `(() => {
       const frames = Array.from(document.querySelectorAll('.lcm-live-viewport iframe'));
       const placeholders = Array.from(document.querySelectorAll('.lcm-live-placeholder'));
@@ -695,7 +716,7 @@ try {
         visible: placeholders.filter(node => getComputedStyle(node).display !== 'none').length,
       };
     })()`);
-    assert(staticResult.frames > 0, `${mode} contains no live-boundary specimen`);
+    assert(staticResult.frames > 0, `${mode} holds no live frame`);
     assert(staticResult.loaded === 0, `${mode} loaded a live application`);
     assert(staticResult.visible === staticResult.frames, `${mode} did not show every placeholder`);
     assert(await evaluate(devtools, `document.documentElement.dataset.lcmMathNotes === 'static' &&
@@ -773,7 +794,7 @@ try {
     `print grid stretched the heading row: ${JSON.stringify(printStyle.geometry)}`);
   assert(printStyle.geometry.frame.width <= printStyle.geometry.slot.width + 1 &&
     printStyle.geometry.frame.height <= printStyle.geometry.slot.height + 1,
-    `live boundary escaped its print slot: ${JSON.stringify(printStyle.geometry)}`);
+    `the live frame escaped its print slot:${JSON.stringify(printStyle.geometry)}`);
   // Clear emulation. Forcing "screen" also forces screen CSS during printToPDF.
   await devtools.command("Emulation.setEmulatedMedia", { media: "" });
   // Browser preview must also fit smaller screens, not only the large audit viewport.
@@ -790,13 +811,25 @@ try {
       Buffer.from(previewPdf.data, "base64"));
   }
 
+  // Ctrl-C ends the server under the open deck. Then the bar does not show a state of Julia or the restart button.
+  await navigate(devtools, deckUrl);
+  await waitUntil(devtools, `${readiness}.includes('Julia running')`, 'the deck does not show the running process');
+  const endedAt = Date.now();
+  // In a terminal, Ctrl-C sends SIGINT to the server and to the process of the specimen.
+  execSync(`kill -INT ${serverPid} ${execSync(worker).toString().trim()}`);
+  await waitUntil(devtools, `!${readiness}.includes('Julia') && [...document.querySelectorAll('.lcm-deck-status button')]
+    .find(button => button.textContent === 'Restart Julia').hidden`,
+    'the deck names a state of Julia, or shows its restart button, 3 s after Ctrl-C', 3_000);
+  const serverEnded = { clearedAfter: (Date.now() - endedAt) / 1000 };
+
   process.stdout.write(`${JSON.stringify({
     audience: audienceReport,
     overview: overviewResult,
     overviewRestored: restoredOverview,
     printLifecycle,
     printStyle,
-    staticModes: ["view=print", "print-pdf", "lcm-print", "receiver"]
+    staticModes: ["view=print", "print-pdf", "lcm-print", "receiver"],
+    serverEnded
   }, null, 2)}\n`);
 } finally {
   devtools.close();

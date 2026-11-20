@@ -14,8 +14,14 @@ browser_pid=""
 cleanup() {
     status=$?
     if [[ -n "${browser_pid}" ]]; then
-        kill "${browser_pid}" 2>/dev/null || true
+        kill -- "-${browser_pid}" 2>/dev/null || true
         wait "${browser_pid}" 2>/dev/null || true
+        # The other processes of the group end after this one, and write into the profile until then. The loop waits
+        # for them, at most 5 s.
+        for _ in {1..50}; do
+            kill -0 -- "-${browser_pid}" 2>/dev/null || break
+            sleep 0.1
+        done
     fi
     if [[ -n "${server_pid}" ]]; then
         kill "${server_pid}" 2>/dev/null || true
@@ -54,8 +60,9 @@ if [[ -z "${browser}" ]]; then
 fi
 [[ -n "${browser}" ]] || { echo "Chrome/Chromium not found" >&2; exit 1; }
 
-# SwiftShader gives the headless browser the WebGL of the plots.
-"${browser}" --headless=new --use-angle=swiftshader --enable-unsafe-swiftshader --no-first-run \
+# SwiftShader gives the headless browser the WebGL of the plots. Chrome and the processes it starts form a process
+# group of their own, which the cleanup ends.
+setsid "${browser}" --headless=new --use-angle=swiftshader --enable-unsafe-swiftshader --no-first-run \
     --no-default-browser-check --remote-debugging-address=127.0.0.1 \
     --remote-debugging-port="${DEBUG_PORT}" \
     --user-data-dir="${TEST_DIR}/chrome" about:blank \
@@ -90,4 +97,4 @@ for print_path in "${TEST_DIR}/direct-print.pdf" "${TEST_DIR}/preview-print.pdf"
     done
 done
 
-echo "Presentation integration contract passed"
+echo "The specimen passed its browser tests"

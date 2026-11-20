@@ -4,6 +4,7 @@
 Render the Quarto project of this folder and serve its site: the landing page at `/` and each presentation at
 `/presentations/<name>/`. Run it with `julia --project=playground -m Playground`, with the options `--host`
 (default `127.0.0.1`), `--port` (default `8080`) and `--no-render`, which serves the site of the last render.
+Ctrl-C ends the server, and with it the process of each presentation.
 
 Each presentation's cells run in a Julia process of their own, a [`Presentation`](@ref). `GET /api/presentations`
 answers the state of each presentation's process, `stopped`, `starting` or `running`, and how many times it
@@ -99,6 +100,9 @@ Whether the presentation's process runs.
 Base.isopen(presentation::Presentation) = process_running(presentation.process)
 
 function (@main)(arguments)
+    # Under `julia -m`, Ctrl-C throws an InterruptException into whatever task runs, and the server goes on. With this
+    # flag, Ctrl-C ends the process at once, as it ends a script.
+    Base.exit_on_sigint(true)
     host = "127.0.0.1"
     port = 8080
     render = true
