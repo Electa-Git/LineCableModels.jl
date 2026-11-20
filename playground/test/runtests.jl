@@ -165,11 +165,27 @@ root = pkgdir(Playground)
             end
             @test JSON.parse(String(HTTP.get("$address/api/presentations").body))["specimen"]["state"] ==
                   "running"
-            worker = parse(Int, readchomp(`pgrep -P $(getpid(server))`))
+
+            starter = "$address/presentations/starter"
+            @test length(JSON.parse(String(HTTP.get("$starter/cells.json").body))) == 1
+            # The first GET of a cell starts the process.
+            HTTP.get("$starter/live/cells/1"; status_exception = false)
+            timedwait(600; pollint = 1) do
+                JSON.parse(String(HTTP.get("$address/api/presentations").body))["starter"]["state"] !=
+                "starting"
+            end
+            @test JSON.parse(String(HTTP.get("$address/api/presentations").body))["starter"] ==
+                  Dict("state" => "running", "starts" => 1)
+            page = String(HTTP.get("$starter/live/cells/1").body)
+            @test occursin("lc-widget-shell", page)
+            @test !occursin("--lc-danger", page)
+
+            workers = parse.(Int, readlines(`pgrep -P $(getpid(server))`))
+            @test length(workers) == 2
             kill(server)
             wait(server)
-            timedwait(() -> !isdir("/proc/$worker"), 5; pollint = 0.1)
-            @test !isdir("/proc/$worker")
+            timedwait(() -> !any(worker -> isdir("/proc/$worker"), workers), 5; pollint = 0.1)
+            @test !any(worker -> isdir("/proc/$worker"), workers)
         finally
             kill(server)
             wait(server)

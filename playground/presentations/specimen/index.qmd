@@ -1,7 +1,7 @@
 ---
 title: "LCM presentation hostile specimen"
-subtitle: "Controller-only Reveal · real-pixel LCM layouts · persistent live boundaries"
-description: "Eight slides in the six layouts, with equation notes, incremental lists, speaker notes, the laser pointer and the PDF preview."
+subtitle: "Controller-only Reveal · real-pixel LCM layouts · persistent live cells"
+description: "Every layout of the deck, with Julia cells, equation notes, incremental lists, speaker notes, the laser pointer and the PDF preview."
 image: ../../assets/logo.svg
 format:
   lcm-deck-revealjs:
@@ -22,9 +22,9 @@ source code, a raster-independent image, browser controls, and a persistent
 same-origin live route at several projector resolutions.
 
 - Quarto and Pandoc own the source document.
-- Reveal owns navigation, URL state, speaker view, fullscreen, and print hooks.
+- Reveal owns navigation, URL state, speaker view, and fullscreen.
 - LCM layouts own every presentation pixel.
-- Live computation remains behind the playground boundary.
+- The presentation's own Julia process runs its cells.
 
 ```{.julia .lcm-cell autorun="true" echo="false"}
 using WGLMakie, Bonito
@@ -32,8 +32,7 @@ WGLMakie.activate!(resize_to = :parent);
 ```
 
 ::: {.notes}
-This slide exists to expose overflow, scaling, and line-wrapping failures before
-any scientific deck is migrated.
+This slide exists to expose overflow, scaling, and line-wrapping failures.
 :::
 :::
 :::
@@ -119,14 +118,14 @@ end
 :::
 
 ::: {.lcm-slot .lcm-slot-panel}
-[LIVE BOUNDARY]{.lc-eyebrow}
+[LIVE FRAME]{.lc-eyebrow}
 
 The frame is same-origin, mounted once, and never moved into the deck DOM.
 Changing slides sends lifecycle messages; it does not reconstruct the Bonito
 session.
 
-In speaker receivers and print mode this region becomes a link to the
-playground. No duplicate session is created.
+In the speaker view and in print, the source of the cell takes the place of
+this frame. Only the audience's slide loads the frame and opens its session.
 
 The plot is the series impedance of one conductor 10 m above the earth, with
 Deri's complex depth $p = \sqrt{\rho / (\mathrm{j} \omega \mu_0)}$:
@@ -159,8 +158,8 @@ the geometry. Advance to reveal the left list, then the right list, in source or
 
 ::: {.incremental}
 1. Open the presentation.
-2. Navigate without a worker.
-3. Follow the playground link for live work.
+2. Enter a slide with a cell, which starts Julia.
+3. Edit a cell and run it in place.
 :::
 :::
 :::
@@ -205,14 +204,13 @@ The visible artifact is intentionally quiet:
 - no decorative gradients;
 - no generic dashboard chrome;
 - no layout animation;
-- no hidden executable source;
 - no screenshot machinery.
 
 Press **L** to toggle the restrained presentation pointer.
 :::
 :::
 
-## Full-canvas live boundary
+## Full-canvas live cell
 
 ::: {.lcm-layout-full-canvas}
 ::: {.lcm-slot .lcm-slot-panel}
@@ -298,14 +296,13 @@ end
 
 ::: {.lcm-layout-full-canvas}
 ::: {.lcm-slot .lcm-slot-panel}
-The first scientific deck may be migrated only after the automated and manual
-gates for this specimen pass.
+In the browser, this specimen shows that:
 
 1. resize and fullscreen settle cleanly;
 2. clicks land at the visible coordinates;
 3. live frame identity survives navigation;
 4. focused controls own their keys;
 5. speaker and print modes remain static;
-6. PDF contains one linked placeholder per live view.
+6. the PDF shows the source of each cell in place of its frame.
 :::
 :::

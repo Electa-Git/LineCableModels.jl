@@ -7,11 +7,11 @@ import { assertIncrementalLists } from "./incremental_lists_browser.mjs";
 
 const baseUrl = process.argv[2] ?? "http://127.0.0.1:8080";
 const debuggingUrl = process.argv[3] ?? "http://127.0.0.1:9222";
-// The process of the playground's server. Its child that runs PlaygroundWorker evaluates the specimen's cells.
+// The process of the playground's server. Each child of it evaluates the cells of one presentation.
 const serverPid = process.argv[4];
 const deckUrl = `${baseUrl}/presentations/specimen/`;
 // The frames of the probe, of the plot and of the cell that computes R and L, and the status text of the deck.
-const probeFrame = `document.querySelector('#full-canvas-live-boundary iframe')`;
+const probeFrame = `document.querySelector('#full-canvas-live-cell iframe')`;
 const plotFrame = `document.querySelector('#persistent-live-viewport iframe')`;
 const cellFrame = `document.querySelectorAll('#balanced-evidence iframe')[1]`;
 const readiness = `document.querySelector('.lcm-deck-status output').textContent`;
@@ -265,13 +265,11 @@ try {
     document.querySelector('h1.title')?.textContent.includes('LineCableModels playground')`,
     'footer home icon did not navigate to the playground landing page');
   await waitUntil(devtools, `document.querySelector(
-    'a.quarto-grid-link[href*="presentations/specimen/"] output[data-state]')`,
-    'the landing page does not show the state of the specimen\'s process');
-  assert(await evaluate(devtools, `!!document.querySelector('a.quarto-grid-link[href*="presentations/starter/"]') &&
-    !document.querySelector('a.quarto-grid-link[href*="presentations/starter/"] output')`),
-    'the landing page does not list the starter, or shows a state for the starter, which has no cells');
+    'a.quarto-grid-link[href*="presentations/specimen/"] output[data-state]') && document.querySelector(
+    'a.quarto-grid-link[href*="presentations/starter/"] output[data-state]')`,
+    'the landing page does not show the state of the process of the specimen and of the starter');
   await navigate(devtools, deckUrl);
-  await waitUntil(devtools, `document.documentElement.dataset.lcmDeckReady === 'true'`,
+  await waitUntil(devtools, `document.documentElement?.dataset.lcmDeckReady === 'true'`,
     'deck did not initialize after verifying playground navigation');
   assert(await evaluate(devtools,
     `Array.from(document.querySelectorAll('iframe[data-lcm-src]')).every(frame => !frame.hasAttribute('src'))`),
@@ -649,9 +647,9 @@ try {
     after: await evaluate(devtools, `${plotFrame}.contentDocument.querySelector('label').textContent`)};
 
   // After kill -9 of the process, the deck reports it and its slides still turn. The restart brings the cells back.
-  const worker = `pgrep -P ${serverPid} -f PlaygroundWorker`;
+  const worker = `pgrep -P ${serverPid} -f 'PlaygroundWorker .*--prefix /presentations/specimen/live'`;
   const workers = execSync(worker).toString().trim().split("\n");
-  assert(workers.length === 1, `the server runs ${workers.length} worker processes, not the specimen's one`);
+  assert(workers.length === 1, `the specimen has ${workers.length} processes, not one`);
   await evaluate(devtools, `${cellFrame}.contentWindow.__lcmPersistenceToken = 'before-restart'`);
   const killedAt = Date.now();
   execSync(`kill -9 ${workers[0]}`);
@@ -815,8 +813,8 @@ try {
   await navigate(devtools, deckUrl);
   await waitUntil(devtools, `${readiness}.includes('Julia running')`, 'the deck does not show the running process');
   const endedAt = Date.now();
-  // In a terminal, Ctrl-C sends SIGINT to the server and to the process of the specimen.
-  execSync(`kill -INT ${serverPid} ${execSync(worker).toString().trim()}`);
+  // In a terminal, Ctrl-C sends SIGINT to the server and to the process of each presentation.
+  execSync(`kill -INT ${serverPid} $(pgrep -P ${serverPid})`);
   await waitUntil(devtools, `!${readiness}.includes('Julia') && [...document.querySelectorAll('.lcm-deck-status button')]
     .find(button => button.textContent === 'Restart Julia').hidden`,
     'the deck names a state of Julia, or shows its restart button, 3 s after Ctrl-C', 3_000);
