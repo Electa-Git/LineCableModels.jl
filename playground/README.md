@@ -182,7 +182,7 @@ A cell is a fenced code block of class `lcm-cell` inside a layout slot:
 ````markdown
 ::: {.lcm-slot}
 ```{.julia .lcm-cell autorun="true" echo="false"}
-Z = 0.05 + 0.31im
+Z = 0.05 + 0.31im;
 ```
 :::
 ````
@@ -193,11 +193,18 @@ to `deck.lua`. A cell takes two attributes, each `true` or `false`: `autorun`,
 
 `deck.lua` turns each cell into a live frame that loads `live/cells/<n>`
 relative to the page, where `n` counts the cells of the presentation from 1.
-The cell's highlighted source takes the frame's place in the print view, the
-speaker view and the overview. It also shows when the frame's route fails to
-give a playground page within 15 s, while the process neither starts nor runs.
-The status bar then reads `Live view unavailable`. Frames in one panel share
-the height that the panel's other content leaves.
+The frame's placeholder takes its place in the print view, the speaker view
+and the overview. It also shows when the frame's route fails to give a
+playground page within 15 s, while the process neither starts nor runs. The
+status bar then reads `Live view unavailable`. Frames in one panel share the
+height that the panel's other content leaves.
+
+With `echo` true, the placeholder is the cell's highlighted source. With `echo`
+false, the source is absent from the page, and the placeholder reads "The value
+of this cell shows on the live slide." A cell with `echo` false whose source
+ends in `;` has no value to show, so `deck.lua` gives it no frame. It keeps its
+entry in `cells.json`, and the other cells keep their numbers. The process runs
+it when it starts, so it needs `autorun` true.
 
 The frame shows the page of the cell, which the presentation's process serves.
 From the top, the page shows the source in an editor when `echo` is true, a
@@ -211,7 +218,8 @@ the presentation.
 A cell marked `autorun` runs when the process starts, and again for each
 browser session that loads its frame. The frame shows the page once that run
 ends. Each session has a value of its own, and a reloaded frame runs its cell
-again. Any other cell waits for its Run button.
+again. A cell without a frame runs at the start alone. Any other cell waits for
+its Run button.
 
 The cells of a presentation run one at a time, in `Main` and with the soft scope
 of the REPL. The definitions of a cell then hold for every cell that runs after
@@ -242,9 +250,11 @@ gets an empty list.
 - a cell outside a `.lcm-slot`
 - a cell inside a `.lcm-math-note`, which leaves its slide when it opens
 - a cell inside the speaker notes, which show in the speaker's window
+- a cell with `echo` false and a final `;` without `autorun` true, which would
+  never run
 
 The slide **Balanced evidence** of the specimen has two cells. The first
-defines `Z`, and the second computes `R` and `L` from it.
+defines `Z` and has no frame, and the second computes `R` and `L` from it.
 
 ## The process of a presentation
 
@@ -328,12 +338,13 @@ points in it.
 - `kill -9` of the specimen's process, and `Julia stopped` in the status bar within 5 s.
 - The slides, a math note and the laser, which still work without the process.
 - The restart, which leaves one process of the specimen, with a new PID.
-- The PDF preview, `?view=print`, `?print-pdf` and the speaker view's `?receiver`, with each cell's source in place of its frame.
+- The PDF preview, `?view=print`, `?print-pdf` and the speaker view's `?receiver`, with each frame's placeholder in its place.
 - Ctrl-C of the server, which clears the state of Julia and the restart button from the status bar.
 
 Chrome prints two PDFs, one of the slides and one of the PDF preview. Each
-has nine pages. In place of the frame of each cell of `cells.json`, it holds
-the cell's source with the numbers of its lines, once.
+has nine pages. In place of each frame, it holds the first line of the cell's
+source once when `echo` is true, and the placeholder's line otherwise. No line
+of a cell with `echo` false stands in either PDF.
 
 From the folder that holds `playground/`:
 

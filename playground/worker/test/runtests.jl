@@ -1,4 +1,5 @@
 using HTTP: HTTP
+using JSON: JSON
 using Test: @test, @testset
 using quarto_jll: quarto
 
@@ -8,8 +9,14 @@ playground = normpath(root, "..")
 @testset "PlaygroundWorker" begin
     specimen = joinpath(playground, "presentations", "specimen")
     run(pipeline(`$(quarto()) render $(joinpath(specimen, "index.qmd")) -M engine:markdown`; stdout = devnull))
-    lists = [joinpath(@__DIR__, "fixtures", "cells.json"),
-        joinpath(playground, "_site", "presentations", "specimen", "cells.json")]
+    # Cells 1 and 2 of the specimen have no frame, so only the start of the worker runs them. Cell 3 reads the Z of
+    # cell 2. Marked autorun here, it runs before the worker serves its page.
+    cells = JSON.parsefile(joinpath(
+        playground, "_site", "presentations", "specimen", "cells.json"))
+    cells[3]["autorun"] = true
+    folder = mktempdir(@__DIR__)
+    write(joinpath(folder, "cells.json"), JSON.json(cells))
+    lists = [joinpath(@__DIR__, "fixtures", "cells.json"), joinpath(folder, "cells.json")]
     secret = ["Playground-Secret" => "a secret of the test"]
     logs = [Pipe() for list in lists]
     workers = [open(
@@ -82,8 +89,11 @@ playground = normpath(root, "..")
             @test found[1].captures[1] != found[2].captures[1]
             @test !any(page -> occursin("--lc-danger", page), probes)
         end
-        @testset "the specimen's first cell is a page of the deck's live frame" begin
-            page = String(HTTP.get("$presentation/cells/1", secret).body)
+        @testset "the cells without a frame ran at the start, and cell 3 shows R and L from Z in a live frame's page" begin
+            page = String(HTTP.get("$presentation/cells/3", secret).body)
+            # Bonito writes the parentheses and the equal signs as character references.
+            @test occursin("&#40;R &#61; 0.05, L &#61; 0.000986", page)
+            @test !occursin("--lc-danger", page)
             @test occursin("lc-widget-shell", page)
             @test occursin("lcm:child-ready", page)
             @test occursin(r"href=\"/live/assets/[0-9a-f]+-brand\.css\"", page)

@@ -77,20 +77,32 @@ root = pkgdir(Playground)
                   [occursin("autorun=\"true\"", block.captures[1]) for block in blocks]
             @test [cell["echo"] for cell in cells] ==
                   [!occursin("echo=\"false\"", block.captures[1]) for block in blocks]
-            frames = [frame.match
-                      for frame in
-                          eachmatch(r"<iframe [^>]*data-lcm-src=\"live/cells/\d+\"[^>]*>", specimen)]
-            @test length(frames) == length(cells)
-            @test !any(frame -> occursin(" src=", frame), frames)
+            # A cell that hides its source and ends in a semicolon has no value to show, and no frame.
+            frames = collect(eachmatch(r"<iframe [^>]*data-lcm-src=\"live/cells/(\d+)\"[^>]*>", specimen))
+            @test [parse(Int, frame.captures[1]) for frame in frames] == [3, 4, 5]
+            @test !any(frame -> occursin(" src=", frame.match), frames)
+            # The highlighted source of a cell has one line of markup per line of the source. The text of the slides
+            # leaves out the scripts and the style sheets, which the page does not show.
+            text = join(section.match
+            for section in eachmatch(r"<section .*?</section>"s, specimen))
+            text = replace(replace(text, r"<(script|style)\b.*?</\1>"s => ""), r"<[^>]*>" => "")
+            text = replace(text, "&lt;" => "<", "&gt;" => ">",
+                "&quot;" => "\"", "&#39;" => "'", "&amp;" => "&")
+            shown = Set(strip.(split(text, '\n')))
+            @test [line
+                   for cell in cells
+                   if !cell["echo"]
+                   for line in strip.(split(cell["source"], '\n'))
+                   if !isempty(line) && line in shown] == []
 
             live = "$address/presentations/specimen/live"
-            @test HTTP.get("$live/cells/1", ["Host" => "other.example:$port"]; status_exception = false).status ==
+            @test HTTP.get("$live/cells/3", ["Host" => "other.example:$port"]; status_exception = false).status ==
                   403
             states = JSON.parse(String(HTTP.get("$address/api/presentations").body))
             @test states["specimen"] == Dict("state" => "stopped", "starts" => 0)
             @test states["starter"] == Dict("state" => "stopped", "starts" => 0)
 
-            waiting = HTTP.get("$live/cells/1", ["Host" => "127.0.0.1:$port"]; status_exception = false)
+            waiting = HTTP.get("$live/cells/3", ["Host" => "127.0.0.1:$port"]; status_exception = false)
             @test waiting.status == 503
             @test occursin("lc-widget-shell", String(copy(waiting.body)))
             @test occursin("Julia starting", String(waiting.body))
@@ -100,7 +112,7 @@ root = pkgdir(Playground)
                 JSON.parse(String(HTTP.get("$address/api/presentations").body))["specimen"]["state"] !=
                 "starting"
             end
-            page = String(HTTP.get("$live/cells/1").body)
+            page = String(HTTP.get("$live/cells/3").body)
             @test occursin("lc-widget-shell", page)
             @test JSON.parse(String(HTTP.get("$address/api/presentations").body))["specimen"] ==
                   Dict("state" => "running", "starts" => 1)
@@ -151,7 +163,7 @@ root = pkgdir(Playground)
             @test JSON.parse(String(HTTP.get("$address/api/presentations").body))["specimen"]["state"] ==
                   "stopped"
             @test HTTP.get("$address/presentations/specimen/").status == 200
-            stopped = HTTP.get("$live/cells/1"; status_exception = false)
+            stopped = HTTP.get("$live/cells/3"; status_exception = false)
             @test stopped.status == 503
             @test occursin("Julia stopped", String(stopped.body))
             @test JSON.parse(String(HTTP.get("$address/api/presentations").body))["specimen"] ==
@@ -239,7 +251,8 @@ root = pkgdir(Playground)
             "cell-value.qmd" => "lcm-deck: slide 'A slide': the attribute autorun of a cell is true or false; found 'yes'",
             "cell-outside-slot.qmd" => "lcm-deck: slide 'A slide': a cell belongs inside a .lcm-slot",
             "cell-inside-math-note.qmd" => "lcm-deck: slide 'A slide': a cell belongs outside a .lcm-math-note",
-            "cell-inside-speaker-notes.qmd" => "lcm-deck: slide 'A slide': a cell belongs outside the speaker notes"
+            "cell-inside-speaker-notes.qmd" => "lcm-deck: slide 'A slide': a cell belongs outside the speaker notes",
+            "cell-never-runs.qmd" => "lcm-deck: slide 'A slide': a cell with echo=\"false\" and a final ; has no frame, and runs only with autorun=\"true\""
         ]
         mktempdir(@__DIR__) do folder
             cp(joinpath(root, "_extensions"), joinpath(folder, "_extensions"))

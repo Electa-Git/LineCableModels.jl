@@ -124,7 +124,9 @@ html, body {
   padding: var(--lcm-deck-gap); place-content: center; text-align: center;
   box-sizing: border-box; background: var(--lc-panel-bg);
 }
-/* A cell's placeholder is its own source, left-aligned across the frame. */
+/* The placeholder of a cell is its own source, left-aligned across the frame, or, when echo is false, one quiet
+   line. */
+.reveal .lcm-live-placeholder > p { margin: 0; color: var(--lc-muted); font-size: 0.85em; }
 .reveal .lcm-live-placeholder:has(> :is(.code-copy-outer-scaffold, div.sourceCode)) {
   grid-template-columns: minmax(0, 1fr); text-align: left;
 }

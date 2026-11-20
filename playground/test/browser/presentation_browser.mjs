@@ -14,7 +14,7 @@ const deckUrl = `${baseUrl}/presentations/specimen/`;
 // The frames of the probe, of the plot and of the cell that computes R and L, and the status text of the deck.
 const probeFrame = `document.querySelector('#full-canvas-live-cell iframe')`;
 const plotFrame = `document.querySelector('#persistent-live-viewport iframe')`;
-const cellFrame = `document.querySelectorAll('#balanced-evidence iframe')[1]`;
+const cellFrame = `document.querySelector('#balanced-evidence iframe')`;
 const readiness = `document.querySelector('.lcm-deck-status output').textContent`;
 // A cold process loads WGLMakie before the first frame answers: about a minute, longer after a fresh install.
 const coldStart = 600_000;
@@ -277,20 +277,19 @@ try {
     `Array.from(document.querySelectorAll('iframe[data-lcm-src]')).every(frame => !frame.hasAttribute('src'))`),
     "off-screen live frames were activated eagerly");
 
-  // The cell of the first slide after the title starts the process. Once the process runs, it evaluates the cells
-  // marked autorun, about a minute when cold. A frame entered then waits behind them for its own run, and stays
-  // loading for the whole wait.
-  await evaluate(devtools, `Reveal.slide(1)`);
-  await waitUntil(devtools, `${readiness}.includes('Julia running')`,
-    'the cell of the first slide did not start the process', coldStart);
-  const enteredAt = Date.now();
+  // The frame of "Balanced evidence", the first slide that shows a cell, starts the process. Once the process runs,
+  // it evaluates the cells marked autorun, about a minute when cold. The frame of the plot, entered then, waits
+  // behind them for its own run, and stays loading for the whole wait.
   await evaluate(devtools, `Reveal.slide(Reveal.getIndices(document.querySelector('#balanced-evidence')).h)`);
+  await waitUntil(devtools, `${readiness}.includes('Julia running')`,
+    'the frame of the balanced slide did not start the process', coldStart);
+  const enteredAt = Date.now();
+  await evaluate(devtools, `Reveal.slide(Reveal.getIndices(document.querySelector('#persistent-live-viewport')).h)`);
   await waitUntil(devtools, `(() => {
-    if ([...document.querySelectorAll('#balanced-evidence iframe')].some(frame =>
-      frame.dataset.lcmState === 'unavailable')) throw new Error('a frame of the balanced slide is unavailable ' +
+    if (${plotFrame}.dataset.lcmState === 'unavailable') throw new Error('the frame of the plot is unavailable ' +
       (Date.now() - ${enteredAt}) / 1000 + ' s after its entry, while Julia runs');
-    return document.querySelector('[data-lcm-src="live/cells/2"]').dataset.lcmState === 'ready';
-  })()`, 'the frame of cell 2 did not load', coldStart);
+    return ${plotFrame}.dataset.lcmState === 'ready';
+  })()`, 'the frame of the plot did not load', coldStart);
   const coldEntry = { waited: (Date.now() - enteredAt) / 1000 };
 
   const geometry = [];
@@ -729,7 +728,7 @@ try {
       `document.documentElement?.dataset.lcmDeckMode === 'static'`,
       `${mode} did not select static live mode`);
     if (mode === 'lcm-print') {
-      assert(await evaluate(devtools, readiness) === 'PDF preview · cells shown as their source code',
+      assert(await evaluate(devtools, readiness) === 'PDF preview · cells shown without their values',
         `the status of the print view does not say what its placeholders hold: ${await evaluate(devtools, readiness)}`);
     }
     const staticResult = await evaluate(devtools, `(() => {

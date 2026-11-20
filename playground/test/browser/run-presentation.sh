@@ -93,25 +93,45 @@ curl -fsS "http://127.0.0.1:${DEBUG_PORT}/json" >/dev/null 2>&1
 LCM_PRESENTATION_ARTIFACTS="${TEST_DIR}" node "${SCRIPT_DIR}/presentation_browser.mjs" \
     "http://127.0.0.1:${SERVER_PORT}" "http://127.0.0.1:${DEBUG_PORT}" "${server_pid}"
 
-# Each PDF has one page per slide and, in place of each cell's frame, its placeholder: the cell's source with the
-# numbers of its lines. The cells are the only code of the specimen. So a placeholder is a line numbered 1, and it
-# begins with the first line of its cell. Each cell of cells.json has one, and there is no other.
+# Each PDF has one page per slide and, in place of each frame, its placeholder. The frames are those of the rendered
+# page. The placeholder of an echo cell is its source, whose first line stands once in the PDF. The placeholder of a
+# cell that hides its source is the line of the page, which stands once for each such frame. No line of a cell that
+# hides its source stands anywhere, between spaces or the ends of a line.
 for print_path in "${TEST_DIR}/direct-print.pdf" "${TEST_DIR}/preview-print.pdf"; do
     [[ "$(pdfinfo "${print_path}" | awk '/^Pages:/ {print $2}')" == "9" ]]
     pdftotext -layout "${print_path}" - | node -e '
         const fs = require("node:fs");
-        const [cells, name] = [JSON.parse(fs.readFileSync(process.argv[1], "utf8")), process.argv[2]];
-        const placeholders = fs.readFileSync(0, "utf8").split("\n").map(line => line.trimStart())
-            .filter(line => /^1 {2,}\S/.test(line)).map(line => line.replace(/^1 +/, ""));
-        const failures = cells.map(cell => cell.source.trim().split("\n")[0]).flatMap(first => {
-            const count = placeholders.filter(line => line.startsWith(first)).length;
-            return count === 1 ? [] : [`${name} holds the placeholder of the cell "${first}" ${count} times`];
+        const [cells, page, name] = [JSON.parse(fs.readFileSync(process.argv[1], "utf8")),
+            fs.readFileSync(process.argv[2], "utf8"), process.argv[3]];
+        const lines = fs.readFileSync(0, "utf8").split("\n");
+        const count = fragment => lines.reduce((sum, line) => sum + line.split(fragment).length - 1, 0);
+        const frames = [...page.matchAll(
+            /data-lcm-src="live\/cells\/(\d+)"[^>]*><\/iframe><figcaption class="lcm-live-placeholder">\s*(?:<p>([^<]*)<\/p>)?/g)]
+            .map(([, index, quiet]) => ({ cell: cells[Number(index) - 1], quiet }));
+        const failures = frames.filter(frame => frame.cell.echo).flatMap(({ cell }) => {
+            const first = cell.source.trim().split("\n")[0];
+            const found = count(first);
+            return found === 1 ? [] : [`${name} holds the source of the cell "${first}" ${found} times`];
         });
-        if (placeholders.length !== cells.length) failures.push(
-            `${name} holds ${placeholders.length} placeholders for the ${cells.length} cells of cells.json`);
+        const hidden = frames.filter(frame => !frame.cell.echo);
+        hidden.filter(frame => frame.quiet === undefined).forEach(({ cell }) => failures.push(
+            `the page gives cell ${cell.index}, which hides its source, no line in place of its frame`));
+        const quiet = hidden.map(frame => frame.quiet).filter(line => line !== undefined);
+        for (const line of new Set(quiet)) {
+            const [found, expected] = [count(line), quiet.filter(other => other === line).length];
+            if (found !== expected) failures.push(`${name} holds the line "${line}" ${found} times, for ${expected} frames`);
+        }
+        for (const cell of cells.filter(cell => !cell.echo)) {
+            for (const line of cell.source.split("\n").map(line => line.trim()).filter(line => line)) {
+                if (lines.some(text => ` ${text} `.includes(` ${line} `))) {
+                    failures.push(`${name} holds the line "${line}" of cell ${cell.index}, which hides its source`);
+                }
+            }
+        }
         failures.forEach(failure => console.error(failure));
         process.exitCode = failures.length ? 1 : 0;
-    ' "${PLAYGROUND_DIR}/_site/presentations/specimen/cells.json" "${print_path##*/}"
+    ' "${PLAYGROUND_DIR}/_site/presentations/specimen/cells.json" \
+        "${PLAYGROUND_DIR}/_site/presentations/specimen/index.html" "${print_path##*/}"
 done
 
 echo "The specimen passed its browser tests"

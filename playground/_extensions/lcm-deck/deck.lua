@@ -169,8 +169,9 @@ end
 return {
   { Pandoc = annotations },
   -- A cell is a code block of class lcm-cell inside a .lcm-slot, outside the math notes and the speaker notes. It
-  -- becomes a live frame whose placeholder is the block itself, and cells.json beside the page lists the cells in the
-  -- order of the source.
+  -- becomes a live frame whose placeholder is the block itself, or one line when echo is false, and cells.json beside
+  -- the page lists the cells in the order of the source. A cell with echo false and a final ; has no value to show:
+  -- it has no frame, and the process runs it at its start.
   {
     Pandoc = function(document)
       local cells, slide = {}, 0
@@ -218,19 +219,25 @@ return {
                   end
                   options[key] = value
                 end
+                local echo = options.echo == "true"
+                local framed = echo or not code.text:match(";%s*$")
+                if not framed and options.autorun ~= "true" then
+                  fail(on .. 'a cell with echo="false" and a final ; has no frame, and runs only with autorun="true"')
+                end
                 local n = #cells + 1
                 cells[n] = {
                   index = n,
                   slide = slide,
                   source = code.text,
                   autorun = options.autorun == "true",
-                  echo = options.echo == "true",
+                  echo = echo,
                 }
+                if not framed then return {} end
                 return {
                   pandoc.RawBlock("html", string.format(
                     '<figure class="lcm-live-viewport"><iframe class="lc-widget-frame" data-lcm-src="live/cells/%d" ' ..
                     'title="Julia cell %d"></iframe><figcaption class="lcm-live-placeholder">', n, n)),
-                  code,
+                  echo and code or pandoc.Para("The value of this cell shows on the live slide."),
                   pandoc.RawBlock("html", "</figcaption></figure>"),
                 }
               end,

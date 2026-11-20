@@ -66,7 +66,7 @@ click elsewhere, or press Escape to close this explanation.
 Click an outlined equation term to show its explanation.
 
 ```{.julia .lcm-cell autorun="true" echo="false"}
-Z = 0.05 + 0.31im
+Z = 0.05 + 0.31im;
 ```
 
 ```{.julia .lcm-cell}
@@ -124,8 +124,9 @@ The frame is same-origin, mounted once, and never moved into the deck DOM.
 A change of slide sends lifecycle messages to the frame. The frame keeps its
 Bonito session.
 
-In the speaker view and in print, the source of the cell takes the place of
-this frame. Only the audience's slide loads the frame and opens its session.
+The cell hides its source, so in the speaker view and in print one line takes
+the place of this frame. Only the audience's slide loads the frame and opens
+its session.
 
 The plot is the series impedance of one conductor 10 m above the earth, with
 Deri's complex depth $p = \sqrt{\rho / (\mathrm{j} \omega \mu_0)}$:
@@ -159,7 +160,7 @@ to reveal the left list, then the right list, in source order.
 
 ::: {.incremental}
 1. Open the presentation.
-2. Enter a slide with a cell, which starts Julia.
+2. Enter a slide that shows a cell, which starts Julia.
 3. Edit a cell and run it in place.
 :::
 :::
@@ -304,6 +305,6 @@ In the browser, this specimen shows that:
 3. live frame identity survives navigation
 4. focused controls own their keys
 5. speaker and print modes remain static
-6. the PDF shows the source of each cell in place of its frame
+6. the PDF shows, in place of each frame, its cell's source, or one line when the cell hides it
 :::
 :::
