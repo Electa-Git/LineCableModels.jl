@@ -8,7 +8,18 @@ controls, and `assets/` holds the palette.
 
 ## Render and serve
 
-From the folder that holds `playground/`:
+The playground uses three kinds of Julia environment. The server runs in
+`playground/`. The cells run in `playground/worker/` and in the folder of their
+presentation, when that folder has a `Project.toml`. From the folder that holds
+`playground/`, these commands install and precompile the packages of each:
+
+```sh
+for project in playground playground/worker playground/presentations/*/Project.toml; do
+    julia --project="$project" -e 'using Pkg; Pkg.instantiate()'
+done
+```
+
+Then, from the same folder:
 
 ```sh
 julia --project=playground -m Playground
@@ -18,7 +29,7 @@ The command renders the project with the Quarto of `quarto_jll` and serves
 `_site`. The site is then at `http://127.0.0.1:8080/`. The options `--host` and
 `--port` set the address, and `--no-render` serves the site of the last render.
 Every render passes `-M engine:markdown`, which tells Quarto to leave every code
-block as text.
+block as text. Ctrl-C ends the server and the process of each presentation.
 
 ## Start a presentation
 
@@ -64,17 +75,22 @@ Pandoc can turn them into nested HTML sections.
 - `L` turns the red pointer on and off. It is the same red in both themes.
 - `E` opens the PDF preview, where **Print / Save PDF** prints the slides and **Return to slides** goes back.
 
-The status bar at the bottom reports whether the presentation is ready and
-whether a resize has ended. The pointer leaves the slide where it is. The
-theme selector chooses between dark, light and the system's choice. The
-landing page and every presentation share the saved choice.
+The status bar at the bottom reports whether the presentation and the live
+frames of the slide have loaded, and whether a resize has ended. In a
+presentation with cells, the bar also gives the state of the Julia process, as
+in `Ready · Julia running`. The **Restart Julia** button of the bar ends the
+process and starts it again. The overview and the PDF preview hide the button.
+
+The pointer leaves the slide where it is. The theme selector chooses between
+dark, light and the system's choice. The landing page and every presentation
+share the saved choice.
 
 A focused input, select, button or slider keeps its arrow keys. A resize, a
 change of orientation, the overview and full screen each start a short
 settling state. In the overview, a click on a thumbnail selects that slide, and
 `O` or Escape returns to it. The arrow keys move along the overview of Reveal.
-The PDF preview is a separate static page. Its return button reloads the
-presentation at the same slide.
+The PDF preview is a separate static page. Its return button, `E` and Escape
+each reload the presentation at the same slide.
 
 The PDF menu, `E`, `?view=print` and `?print-pdf` all open the same preview.
 It scrolls vertically through fitted 16:9 pages, and printing produces one
@@ -140,8 +156,9 @@ the light and the dark theme. Popper, which Quarto bundles, places it within
 the slide and moves it on resize. The deck adds the term's outline, the line
 to its explanation and the response to clicks and keys. The code of the notes
 is `_extensions/lcm-deck/math-notes.js` and `math-notes.css`, and `deck.lua`
-checks the source of each note. The notes join the queue of MathJax 2
-(`MathJax.Hub.Queue`), the version that Quarto's Reveal format loads.
+checks the source of each note. The notes join the queue
+(`MathJax.Hub.Queue`) of MathJax 2.7.9, which Quarto's Reveal format loads from
+jsDelivr, `cdn.jsdelivr.net`.
 
 Quarto adds Popper while `citations-hover` or `footnotes-hover` is on, which is
 their default. A presentation that turns both off shows its notes as plain
@@ -153,7 +170,8 @@ A PDF leaves out the text of the explanations, so write on the slide itself
 what the audience needs.
 
 Without MathJax or Popper, the footer reports the notes unavailable and the
-slide shows the text of each explanation.
+slide shows the text of each explanation. Without the network, MathJax fails to
+load, and each equation shows as its TeX source.
 
 The slide **Balanced evidence** of the specimen has two notes.
 
@@ -176,8 +194,40 @@ to `deck.lua`. A cell takes two attributes, each `true` or `false`: `autorun`,
 `deck.lua` turns each cell into a live frame that loads `live/cells/<n>`
 relative to the page, where `n` counts the cells of the presentation from 1.
 The cell's highlighted source takes the frame's place in the print view, the
-speaker view and the overview. It also shows when the live view is unavailable.
-Frames in one panel share the height that the panel's other content leaves.
+speaker view and the overview. It also shows when the frame's route fails to
+give a playground page within 15 s, while the process neither starts nor runs.
+The status bar then reads `Live view unavailable`. Frames in one panel share
+the height that the panel's other content leaves.
+
+The frame shows the page of the cell, which the presentation's process serves.
+From the top, the page shows the source in an editor when `echo` is true, a
+**Run** button, the printed output and the value. Run evaluates the source of
+the editor, or the source of the presentation when `echo` is false. An edit
+changes the source of its tab alone, and another tab or a reload shows the
+source of the presentation. Bonito loads the editor, Ace, from jsDelivr.
+Without the network, the page lacks the editor, and Run evaluates the source of
+the presentation.
+
+A cell marked `autorun` runs when the process starts, and again for each
+browser session that loads its frame. The frame shows the page once that run
+ends. Each session has a value of its own, and a reloaded frame runs its cell
+again. Any other cell waits for its Run button.
+
+The cells of a presentation run one at a time, in `Main` and with the soft scope
+of the REPL. The definitions of a cell then hold for every cell that runs after
+it, in every tab.
+
+What a cell writes to its standard output and its standard error shows below
+the button, cut after 1 MiB. When a cell leaves a task behind, what the task
+prints goes to the output of the cell that runs at that moment. Between runs,
+it goes to the server's log, after the name of the presentation. Until a run
+ends, the page shows the previous value. An error replaces the value with its
+message and its stack trace, which ends at the cell's own line.
+
+A Bonito app, a DOM node and a WGLMakie figure are live values, connected to
+the process: their controls change them. Strings show as their text, `nothing`
+as nothing, and any other value by its richest MIME type, from HTML to plain
+text. A final `;` hides the value.
 
 Beside the rendered page, `deck.lua` writes `cells.json`, one entry per cell in
 the order of the source: `index`, `slide`, `source`, `autorun` and `echo`.
@@ -211,18 +261,26 @@ Bonito, its version is the one the worker runs with.
 
 The server answers two requests about the processes:
 
-- `GET /api/presentations` gives each presentation the state of its process:
-  `stopped`, `starting` or `running`.
+- `GET /api/presentations` gives each presentation the state of its process,
+  `stopped`, `starting` or `running`, and its field `starts`.
 - `POST /api/presentations/<name>/restart` ends the presentation's process and
   starts it again.
 
-After a start that failed, the field `error` beside the state gives the message
-and the last lines that the process wrote.
+The field `starts` counts the starts that began: the first one and each
+restart. After a start that failed, the field `error` beside the state gives
+the message and the last lines that the process wrote.
 
 The server passes the HTTP requests and the WebSocket connections under
 `/presentations/<name>/live/` to the presentation's process, with that prefix
 removed. The slides and their frames then share one origin. The first of these
-requests and connections starts the process.
+requests and connections starts the process. After the process stopped, only
+the restart starts it again.
+
+While the process starts, and after it stopped, the server answers these
+requests with a page that says `Julia starting` or `Julia stopped`. That page
+also gives the error of a failed start, and it reloads once the process runs.
+A frame loaded in that time then shows its cell. When `starts` grows, the deck
+loads each of its loaded frames again.
 
 The server draws a secret for each process and puts it in the process's
 environment variable `PLAYGROUND_SECRET`. The server sends the secret in the
@@ -238,12 +296,19 @@ another site then reaches no cell under a name of its own and restarts no
 process. With `--host 0.0.0.0` the server answers nothing: to serve other
 machines, `--host` takes this machine's address.
 
-A process ends when the server ends.
+A process ends at once when its input closes, whatever its cells run. The
+server closes the input at a restart, and the system closes it when the server
+ends. A cell in a loop that does not allocate can block the thread that reads
+the input. A restart then kills the process after 1 s, and on Linux the system
+kills it when the server ends. So a restart stops a cell that runs too long. The
+functions that a cell registers with `atexit` do not run, and the folders that a
+cell creates with `mktempdir()` stay.
 
 ## The browser gate
 
 `test/browser/run-presentation.sh` checks the specimen in Chrome, which Node 24
-drives through the DevTools protocol. The script renders the project and starts
+drives through the DevTools protocol. The script also calls `curl`, and
+`pdfinfo` and `pdftotext` of Poppler. It renders the project and starts
 `Playground` on port 18094. Then it starts a headless Chrome whose DevTools
 listen on port 19334, and `test/browser/presentation_browser.mjs` checks these
 points in it.
@@ -251,6 +316,7 @@ points in it.
 - The incremental lists of the starter and the specimen, forward, back and in print.
 - The landing page, with the state of the process of each presentation that has cells.
 - The theme saved by an earlier visit, the home link and the Tools menu.
+- The title of the first slide, which takes a text selection without a caret, in both themes.
 - The geometry of the six layouts at 1280 × 720, 1920 × 1080, 1280 × 1024, 1366 × 768 and 2560 × 1080.
 - The equation notes in both themes, by clicks and by keys (`math_notes_browser.mjs`).
 - The arrow keys of a focused range control, and `L` outside it.
@@ -259,12 +325,15 @@ points in it.
 - Exact clicks on the canvas probe at two display sizes, and the laser over the frame.
 - A change of theme, in the deck and in the frame.
 - A cell that runs with the definitions of the cell before it, and the slider that draws the plot again.
-- `kill -9` of the specimen's process, the slides that still turn, and the restart.
+- `kill -9` of the specimen's process, and `Julia stopped` in the status bar within 5 s.
+- The slides, a math note and the laser, which still work without the process.
+- The restart, which leaves one process of the specimen, with a new PID.
 - The PDF preview, `?view=print`, `?print-pdf` and the speaker view's `?receiver`, with each cell's source in place of its frame.
+- Ctrl-C of the server, which clears the state of Julia and the restart button from the status bar.
 
 Chrome prints two PDFs, one of the slides and one of the PDF preview. Each
-has nine pages and, in place of each cell's frame, the first line of the
-cell's source.
+has nine pages. In place of the frame of each cell of `cells.json`, it holds
+the cell's source with the numbers of its lines, once.
 
 From the folder that holds `playground/`:
 
@@ -274,6 +343,12 @@ playground/test/browser/run-presentation.sh
 
 The script exits 0 when every check passes. `LCM_PRESENTATION_TEST_PORT` and
 `LCM_PRESENTATION_DEBUG_PORT` set the two ports, and `LCM_BROWSER` names the
-browser. The temporary files go under `TMPDIR`. Chrome puts its socket there
-too, and a long `TMPDIR` makes it fail with "Socket path too long". The first
-start of the specimen's process loads WGLMakie, which takes about a minute.
+browser. The first start of the specimen's process loads WGLMakie, which takes
+about a minute.
+
+The script needs `TMPDIR` and stops without it. The server's log, Chrome's
+profile and the two PDFs go there. The script removes them when it
+ends, with the folder that Chrome makes there for its socket. Chrome stops with
+"Socket path too long" when the path of that socket,
+`$TMPDIR/com.google.Chrome.XXXXXX/SingletonSocket`, passes 107 characters. A
+`TMPDIR` of at most 66 characters works.
