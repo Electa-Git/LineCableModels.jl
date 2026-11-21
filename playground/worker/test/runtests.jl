@@ -40,38 +40,60 @@ playground = normpath(root, "..")
         addresses = [replace(readline(worker), "ready " => "http://127.0.0.1:")
                      for worker in workers]
         fixture, presentation = addresses
+        # The text of a run stands in the pre of the output, inside the spans of its colors: (?:<[^>]+>)* passes them.
         # The first page of the fixture comes after the line, since during a run the line goes into that cell's output.
         @testset "a line that a task of a cell prints after the run reaches the log" begin
             @test timedwait(() -> "printed after the run\n" in logged[1], 120) == :ok
-            @test occursin(r"<span class=\"text-plain\"[^>]*>2</span>",
+            @test occursin(r"<pre[^>]*>(?:<[^>]+>)*2(?:<[^>]+>)*</pre>",
                 String(HTTP.get("$fixture/cells/1", secret).body))
         end
-        @testset "the page of a cell holds the end of its output and its value" begin
+        @testset "the page of a cell holds the end of its output, then its value" begin
             page = String(HTTP.get("$fixture/cells/4", secret).body)
-            @test occursin("\n99999\n100000\n", page)
-            @test occursin(r"<span class=\"text-plain\"[^>]*>5000050000</span>", page)
+            @test occursin("\n99999\n100000\n5000050000", page)
         end
         timedwait(120; pollint = 0.5) do
             occursin("cell 3 fails", String(HTTP.get("$fixture/cells/3", secret).body))
         end
-        pages = [String(HTTP.get("$fixture/cells/$index", secret).body) for index in 1:3]
+        pages = [String(HTTP.get("$fixture/cells/$index", secret).body) for index in 1:9]
 
-        @testset "a value shows" begin
-            @test occursin(r"<span class=\"text-plain\"[^>]*>2</span>", pages[1])
+        @testset "a value shows as the REPL prints it, in the pre of the output" begin
+            @test occursin(r"<pre[^>]*>(?:<[^>]+>)*2(?:<[^>]+>)*</pre>", pages[1])
+            @test !any(page -> occursin("text-plain", page), pages)
         end
         @testset "printed output is captured" begin
             @test occursin("printed by cell 2", pages[2])
         end
         @testset "a definition of cell 1 is read by cell 2" begin
-            @test occursin(r"<span class=\"text-plain\"[^>]*>5</span>", pages[2])
+            @test occursin(r"printed by cell 2\n5(?:<[^>]+>)*</pre>", pages[2])
         end
-        @testset "an error shows its message and the line of the cell" begin
-            @test occursin("cell 3 fails", pages[3])
-            @test occursin("cell 3:2", pages[3])
+        @testset "an error shows ERROR:, its message and the line of the cell, with no frame of the worker" begin
+            @test occursin(
+                r"<span class=\"sgr91\"><span class=\"sgr1\">ERROR: </span></span>cell 3 fails\n", pages[3])
+            @test occursin("<span class=\"sgr90\">   @ cell 3:2</span>", pages[3])
             @test !occursin("PlaygroundWorker.jl", pages[3])
+            @test !occursin("LoadError", pages[3])
+        end
+        @testset "a 2×2 complex matrix shows its summary line and its two aligned rows in the pre" begin
+            @test occursin(
+                r"<pre[^>]*>(?:<[^>]+>)*2×2 Matrix\{ComplexF64\}:\n 0\.05\+0\.31im  0\.01\+0\.12im\n 0\.01\+0\.12im  0\.05\+0\.31im(?:<[^>]+>)*</pre>",
+                pages[6])
+        end
+        @testset "a value with a text/latex form and no text/html form shows its text/plain form" begin
+            @test occursin(r"<pre[^>]*>(?:<[^>]+>)*Formula\(\)(?:<[^>]+>)*</pre>", pages[7])
+            @test !occursin("katex", pages[7])
+        end
+        @testset "what a cell prints, what it logs and its value show in that order, the log as the REPL gives it" begin
+            @test occursin(
+                r"printed first\n<span class=\"sgr36\"><span class=\"sgr1\">\[ Info: </span></span>logged second\n21",
+                pages[8])
+        end
+        @testset "a 100×100 matrix shows the REPL's ellipses within 80 columns, the width before a page gives one" begin
+            text = replace(match(r"<pre[^>]*>(.*?)</pre>"s, pages[9]).captures[1], r"<[^>]+>" => "")
+            @test all(mark -> occursin(mark, text), ["…", "⋮", "⋱"])
+            @test all(line -> textwidth(line) <= 80, split(text, '\n'))
         end
         @testset "a second session runs the cell again" begin
-            @test occursin(r"<span class=\"text-plain\"[^>]*>7</span>",
+            @test occursin(r"printed by cell 2\n7(?:<[^>]+>)*</pre>",
                 String(HTTP.get("$fixture/cells/2", secret).body))
         end
         @testset "the specimen's plot renders for two sessions without an error" begin
@@ -79,7 +101,7 @@ playground = normpath(root, "..")
                      for session in 1:2]
             @test all(page -> occursin("Earth resistivity ρ", page), plots)
             @test all(page -> occursin("WGLMakie", page), plots)
-            @test !any(page -> occursin("--lc-danger", page), plots)
+            @test !any(page -> occursin("ERROR: ", page), plots)
         end
         @testset "the canvas probe renders for two sessions without an error" begin
             probes = [String(HTTP.get("$presentation/cells/5", secret).body)
@@ -87,13 +109,12 @@ playground = normpath(root, "..")
             found = [match(r"data-session-id=\"([^\"]+)\"", page) for page in probes]
             @test all(session -> session !== nothing, found)
             @test found[1].captures[1] != found[2].captures[1]
-            @test !any(page -> occursin("--lc-danger", page), probes)
+            @test !any(page -> occursin("ERROR: ", page), probes)
         end
         @testset "the cells without a frame ran at the start, and cell 3 shows R and L from Z in a live frame's page" begin
             page = String(HTTP.get("$presentation/cells/3", secret).body)
-            # Bonito writes the parentheses and the equal signs as character references.
-            @test occursin("&#40;R &#61; 0.05, L &#61; 0.000986", page)
-            @test !occursin("--lc-danger", page)
+            @test occursin(r"<pre[^>]*>(?:<[^>]+>)*\(R = 0\.05, L = 0\.000986", page)
+            @test !occursin("ERROR: ", page)
             @test occursin("lc-widget-shell", page)
             @test occursin("lcm:child-ready", page)
             @test occursin(r"href=\"/live/assets/[0-9a-f]+-theme\.css\"", page)
@@ -146,8 +167,9 @@ playground = normpath(root, "..")
     @testset "a worker whose cell loops ends within 5 s of the end of its input" begin
         mktempdir(@__DIR__) do folder
             list = joinpath(folder, "cells.json")
+            # The log of a cell goes to its output. The cell writes the line through the global logger, to the log.
             write(list,
-                """[{"index": 1, "slide": 1, "source": "@info \\"the cell loops\\"\\nwhile true end",
+                """[{"index": 1, "slide": 1, "source": "Base.CoreLogging.with_logger(Base.CoreLogging.global_logger()) do\\n    @info \\"the cell loops\\"\\nend\\nwhile true end",
                      "autorun": true, "echo": false}]""")
             log = Pipe()
             worker = open(

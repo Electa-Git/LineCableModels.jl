@@ -295,7 +295,8 @@ try {
   // A cell is one card, in its frame and in its placeholder. At two sizes and in both themes, before the echo cell
   // runs: Lato and JuliaMono load in the deck and in the frames, no element of a frame has a serif face, the source
   // has the size of the code of its slide, the editor shows its four lines with no scrollbar, the colors are the
-  // tokens of the theme, the placeholder has the box of the live card, and no frame has a border.
+  // tokens of the theme, the placeholder has the box of the live card, and no frame has a border. The card shows no
+  // output, and its frame has the height of the card.
   const cellDocument = `${cellFrame}.contentDocument`;
   const selectTheme = theme => evaluate(devtools, `(() => {
     const select = document.querySelector('[data-lcm-theme-selector]');
@@ -355,6 +356,8 @@ try {
       keywordToken: token(page, 'color', '--lc-code-keyword'),
       live: box(card),
       placeholder,
+      output: style(card.querySelector(':scope > output')).display,
+      frameHeight: frame.getBoundingClientRect().height,
       borders: [...document.querySelectorAll('.lcm-live-viewport, .lcm-live-viewport iframe')]
         .filter(node => ['Top', 'Right', 'Bottom', 'Left'].some(side => style(node)['border' + side + 'Width'] !== '0px'))
         .length
@@ -375,7 +378,8 @@ try {
       // Ace draws again at its next frame after a change of size. The assertions below say what did not settle.
       await waitUntil(devtools, `(() => { const s = ${cardSample};
         return s.sourceSize === s.codeSize && s.scroll.every(rest => rest === 0) &&
-          Math.abs(s.live.height - s.placeholder.height) <= 1; })()`, '', 5_000).catch(() => {});
+          Math.abs(s.live.height - s.placeholder.height) <= 1 && Math.abs(s.frameHeight - s.live.height) <= 2;
+      })()`, '', 5_000).catch(() => {});
       const sample = await evaluate(devtools, cardSample);
       const at = `at ${width} × ${height} in the ${theme} theme`;
       assert(sample.serif.length === 0, `elements of a cell's page have a serif face ${at}: ${sample.serif}`);
@@ -393,8 +397,11 @@ try {
       `the placeholder ${JSON.stringify(sample.placeholder)} and the live card ${JSON.stringify(sample.live)} ` +
         `differ ${at}`);
       assert(sample.borders === 0, `${sample.borders} frames have a border ${at}`);
+      assert(sample.output === 'none', `the echo cell shows an output block before its first run ${at}`);
+      assert(Math.abs(sample.frameHeight - sample.live.height) <= 2,
+        `the frame of the echo cell is ${sample.frameHeight} px high and its card ${sample.live.height} px ${at}`);
       cards.push({ viewport: `${width} × ${height}`, theme, size: sample.sourceSize, box: sample.live,
-        source: sample.sourceBackground, keyword: sample.keyword });
+        frame: sample.frameHeight, source: sample.sourceBackground, keyword: sample.keyword });
     }
   }
   assert(cards[0].source !== cards[1].source && cards[0].keyword !== cards[1].keyword,
@@ -433,13 +440,86 @@ try {
       const token = style(probe).backgroundColor;
       probe.remove();
       return { background: style(output).backgroundColor, token,
-        face: style(output.querySelector('.text-plain')).fontFamily.replace(/"/g, '') };
+        face: style(output.querySelector(':scope > pre')).fontFamily.replace(/"/g, '') };
     })()`));
   }
   assert(consoles.every(sample => sample.background === sample.token && sample.face.startsWith('JuliaMono')) &&
     consoles[0].background !== consoles[1].background,
   `the output does not take the console's token of each theme in JuliaMono: ${JSON.stringify(consoles)}`);
-  const card = { cards, consoles };
+
+  // After a run, the frame of the echo cell keeps the height of its card. An edit dims the value, shows the line under
+  // it and gives the control the focus color. During a run of 2 s, the control reads "Running" and the last value
+  // dims. After the run, the line is gone.
+  const ace = `${cellDocument}.querySelector('.ace_editor').env.editor`;
+  const runEcho = `${cellDocument}.querySelector('div.lcm-cell button').click()`;
+  const echoState = `(() => {
+    const page = ${cellDocument};
+    const style = node => page.defaultView.getComputedStyle(node);
+    const card = page.querySelector('div.lcm-cell');
+    const output = card.querySelector(':scope > output');
+    const pre = output.querySelector(':scope > pre');
+    const note = output.querySelector(':scope > p');
+    const control = card.querySelector('button');
+    const probe = page.createElement('span');
+    probe.style.color = 'var(--lc-focus)';
+    page.body.append(probe);
+    const focus = style(probe).color;
+    probe.remove();
+    return {
+      frame: ${cellFrame}.getBoundingClientRect().height, card: card.getBoundingClientRect().height,
+      note: !note.hidden && note.getBoundingClientRect().height > 0, opacity: Number(style(pre).opacity),
+      control: control.firstElementChild.textContent, controlColor: style(control).color, focus,
+      busy: page.querySelector('.lc-widget-shell').getAttribute('aria-busy'), text: pre.innerText,
+      lines: pre.innerText.split('\\n').length,
+      longest: Math.max(...pre.innerText.split('\\n').map(line => [...line].length)),
+      lineHeight: parseFloat(style(pre).lineHeight), height: pre.getBoundingClientRect().height,
+      scrolls: output.scrollHeight > output.clientHeight
+    };
+  })()`;
+  // A press of Shift+Enter that the gate repeated runs the cell once more.
+  await waitUntil(devtools, `${echoState}.busy === 'false'`, 'the runs of Shift+Enter did not end', 30_000);
+  const states = { ran: await evaluate(devtools, echoState) };
+  assert(Math.abs(states.ran.frame - states.ran.card) <= 2 && !states.ran.note && states.ran.opacity === 1 &&
+    states.ran.control === 'Run', `the echo cell after its run: ${JSON.stringify(states.ran)}`);
+  await evaluate(devtools, `${ace}.setValue('sleep(2)\\n' + ${ace}.getValue(), 1)`);
+  await waitUntil(devtools, `${echoState}.note`, 'an edit of the echo cell did not show the line under its value');
+  states.edited = await evaluate(devtools, echoState);
+  assert(states.edited.opacity < 1 && states.edited.controlColor === states.edited.focus,
+    `the edited echo cell does not dim its value or color its control: ${JSON.stringify(states.edited)}`);
+  await evaluate(devtools, runEcho);
+  await waitUntil(devtools, `${echoState}.control === 'Running'`, 'the control does not read Running during a run');
+  states.running = await evaluate(devtools, echoState);
+  assert(states.running.busy === 'true' && states.running.opacity < 1,
+    `the last value does not dim during a run: ${JSON.stringify(states.running)}`);
+  await waitUntil(devtools, `${echoState}.busy === 'false'`, 'the run of 2 s did not end', 30_000);
+  states.after = await evaluate(devtools, echoState);
+  assert(!states.after.note && states.after.opacity === 1 && /\(R = 0\.05/.test(states.after.text) &&
+    states.after.control === 'Run', `the echo cell after the run of its edit: ${JSON.stringify(states.after)}`);
+
+  // At 1280 × 720 the page gives its columns: no line of a 100 × 100 matrix wraps in the output, which scrolls under
+  // the source in a frame no higher than its slot.
+  await setViewport(devtools, 1280, 720);
+  await evaluate(devtools, `${ace}.setValue('reshape(collect(1.0:10_000.0), 100, 100)', 1)`);
+  await evaluate(devtools, runEcho);
+  await waitUntil(devtools, `${echoState}.busy === 'false' && ${echoState}.text.startsWith('100×100')`,
+    'the echo cell did not show the 100 × 100 matrix', 30_000);
+  states.matrix = await evaluate(devtools, echoState);
+  states.matrix.free = await evaluate(devtools, `(() => {
+    const viewport = ${cellFrame}.parentElement;
+    const panel = viewport.parentElement;
+    const style = getComputedStyle(panel);
+    return panel.getBoundingClientRect().bottom - parseFloat(style.paddingBottom) - parseFloat(style.borderBottomWidth) -
+      viewport.getBoundingClientRect().top;
+  })()`);
+  assert(Math.abs(states.matrix.height - states.matrix.lines * states.matrix.lineHeight) <= 1 &&
+    states.matrix.scrolls && Math.abs(states.matrix.frame - states.matrix.free) <= 2,
+  `the 100 × 100 matrix wraps, or its frame passes its slot: ${JSON.stringify({ ...states.matrix, text: '' })}`);
+  await evaluate(devtools, `${ace}.setValue(${JSON.stringify(sourceBefore)}, 1)`);
+  await evaluate(devtools, runEcho);
+  await waitUntil(devtools, `${echoState}.busy === 'false' && /\\(R = 0\\.05/.test(${echoState}.text)`,
+    'the echo cell did not compute R again from its source', 30_000);
+  for (const state of Object.values(states)) state.text = state.text.split('\n')[0];
+  const card = { cards, consoles, states };
 
   const geometry = [];
   for (const [width, height] of [[1280, 720], [1920, 1080], [1280, 1024], [1366, 768], [2560, 1080]]) {
@@ -802,6 +882,33 @@ try {
   const slider = {before: labelBefore,
     after: await evaluate(devtools, `${plotFrame}.contentDocument.querySelector('label').textContent`)};
 
+  // The plot's cell has no card, and its control shows only under the pointer. Its frame takes the free height of its
+  // slot.
+  const plotControl = `${plotFrame}.contentDocument.defaultView.getComputedStyle(
+    ${plotFrame}.contentDocument.querySelector('.lc-widget-shell > button')).opacity`;
+  await devtools.command("Input.dispatchMouseEvent", { type: "mouseMoved", x: 2, y: 2 });
+  const plotCell = await evaluate(devtools, `(() => {
+    const frame = ${plotFrame};
+    const viewport = frame.parentElement;
+    const panel = viewport.parentElement;
+    const previous = viewport.previousElementSibling;
+    const style = getComputedStyle(panel);
+    const box = frame.getBoundingClientRect();
+    return {
+      card: !!frame.contentDocument.querySelector('div.lcm-cell'), control: ${plotControl}, frame: box.height,
+      free: panel.getBoundingClientRect().bottom - parseFloat(style.paddingBottom) -
+        parseFloat(style.borderBottomWidth) - previous.getBoundingClientRect().bottom -
+        parseFloat(getComputedStyle(previous).marginBottom),
+      x: box.x + box.width / 2, y: box.y + box.height / 2
+    };
+  })()`);
+  assert(!plotCell.card && plotCell.control === '0' && Math.abs(plotCell.frame - plotCell.free) <= 2,
+    `the plot's cell shows a card or its control without the pointer, or its frame does not take the free ` +
+    `height of its slot: ${JSON.stringify(plotCell)}`);
+  await devtools.command("Input.dispatchMouseEvent", { type: "mouseMoved", x: plotCell.x, y: plotCell.y });
+  await waitUntil(devtools, `${plotControl} === '1'`, 'the control of the plot does not show under the pointer');
+  await devtools.command("Input.dispatchMouseEvent", { type: "mouseMoved", x: 2, y: 2 });
+
   // After kill -9 of the process, the status bar says so within 5 s, and the slides, the math notes and the laser still
   // work. The restart starts one process again, and it brings the cells back.
   const worker = `pgrep -P ${serverPid} -f 'PlaygroundWorker .*--prefix /presentations/specimen/live'`;
@@ -861,6 +968,7 @@ try {
     card,
     cell,
     slider,
+    plotCell,
     restart,
   };
 

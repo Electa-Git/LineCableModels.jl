@@ -30,24 +30,113 @@ div.lcm-cell,
   white-space: pre-wrap;
 }
 
+/* The source keeps its height, and the output scrolls when the frame is shorter than the card. */
+div.lcm-cell {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
 /* The text layer of the editor adds 4 px on each side. */
 div.lcm-cell > div {
   position: relative;
+  flex: none;
   padding: 11px 10px;
 }
 
 div.lcm-cell > output {
-  display: block;
   padding: 10px 14px;
   overflow: auto;
   background: var(--lc-console-bg);
   border-top: 1px solid var(--lc-border-soft);
 }
 
+/* The output contains the text of the last run, the value that Bonito renders and a line under them. It shows when
+   one of these parts shows. */
+.lc-widget-shell [hidden] {
+  display: none;
+}
+
+.lc-widget-shell output {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  scrollbar-color: var(--lc-scrollbar) var(--lc-console-bg);
+}
+
+.lc-widget-shell output:not(:has(> :not([hidden]))) {
+  display: none;
+}
+
+/* code-theme.css gives every pre the background of code. The text of a run stands on that of the output. */
 .lc-widget-shell output pre {
+  flex: none;
   margin: 0;
+  background: none !important;
   font-family: "JuliaMono", "SFMono-Regular", Consolas, monospace;
   white-space: pre-wrap;
+}
+
+.lc-widget-shell output > p {
+  margin: 4px 0 0;
+  font: 12px/1.3 Lato, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: var(--lc-muted);
+}
+
+/* While the cell runs, and after an edit of its source, the output of the last run dims. */
+.lc-widget-shell[aria-busy="true"] output > :is(pre, div),
+.lc-widget-shell output:has(> p:not([hidden])) > :is(pre, div) {
+  opacity: 0.42;
+}
+
+/* The spans of the text of a run have the colors of the REPL as classes. Each class takes a token of the theme. */
+.lc-widget-shell output pre :is(.sgr30, .sgr37, .sgr97) {
+  color: var(--lc-code-text);
+}
+
+.lc-widget-shell output pre :is(.sgr31, .sgr91) {
+  color: var(--lc-danger);
+}
+
+.lc-widget-shell output pre :is(.sgr32, .sgr92) {
+  color: var(--lc-code-string);
+}
+
+.lc-widget-shell output pre :is(.sgr33, .sgr93) {
+  color: var(--lc-warning);
+}
+
+.lc-widget-shell output pre :is(.sgr34, .sgr94, .sgr36, .sgr96) {
+  color: var(--lc-link);
+}
+
+.lc-widget-shell output pre :is(.sgr35, .sgr95) {
+  color: var(--lc-code-preprocessor);
+}
+
+.lc-widget-shell output pre .sgr90 {
+  color: var(--lc-muted);
+}
+
+.lc-widget-shell output pre .sgr1 {
+  font-weight: 700;
+}
+
+.lc-widget-shell output pre .sgr3 {
+  font-style: italic;
+}
+
+.lc-widget-shell output pre .sgr4 {
+  text-decoration: underline;
+}
+
+.lc-widget-shell output pre .sgr7 {
+  color: var(--lc-console-bg);
+  background: var(--lc-code-text);
+}
+
+.lc-widget-shell output pre .sgr8 {
+  visibility: hidden;
 }
 
 /* The editor has no colors of its own: each token takes the color that code-theme.css gives it in Quarto's block. */
@@ -151,6 +240,39 @@ div.lcm-cell > div > button kbd {
   opacity: 1;
 }
 
+/* After an edit, the control of the card takes the focus color. While the cell runs, its control shows, and a ring
+   that turns takes the place of the triangle. */
+div.lcm-cell:has(> output > p:not([hidden])) > div > button {
+  color: var(--lc-focus);
+  border-color: var(--lc-focus);
+}
+
+.lc-widget-shell[aria-busy="true"] button {
+  color: var(--lc-text);
+  opacity: 1;
+}
+
+.lc-widget-shell[aria-busy="true"] button::before {
+  content: "";
+  box-sizing: border-box;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--lc-border-soft);
+  border-top-color: var(--lc-focus);
+  border-radius: 50%;
+  animation: turn 0.9s linear infinite;
+}
+
+.lc-widget-shell[aria-busy="true"] button kbd {
+  display: none;
+}
+
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 /* The page of a cell fills its frame and sets its text in Lato. The slot shows through its transparent body. */
 :root:has(.lc-widget-shell) {
   font-family: Lato, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -161,22 +283,30 @@ body:has(.lc-widget-shell) {
   margin: 0;
 }
 
+/* A page that shows text has the height of what it holds, up to that of its frame, and its output scrolls beyond. A
+   value that Bonito renders fills the frame. */
 .lc-widget-shell {
   position: relative;
   display: flex;
   flex-direction: column;
+  max-height: 100vh;
+}
+
+.lc-widget-shell > output:has(> div[hidden]) {
+  overflow: auto;
+}
+
+.lc-widget-shell:has(output > div:not([hidden])) {
   height: 100vh;
 }
 
-.lc-widget-shell > output {
-  display: grid;
-  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+.lc-widget-shell:has(output > div:not([hidden])) :is(div.lcm-cell, output) {
   flex: 1 1 0;
-  min-height: 0;
 }
 
-.lc-widget-shell > output > div {
+.lc-widget-shell output > div {
   display: grid;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  flex: 1 1 0;
   min-height: 0;
 }

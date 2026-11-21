@@ -23,16 +23,24 @@ environment variable `PLAYGROUND_SECRET`. It refuses to start when that variable
 The cells run one at a time in `Main`, with the soft scope of the REPL, on the default thread pool.
 
 The page of a cell that shows its source is one card, which `assets/cell.css` draws. The card shows the source in
-an editor, with a Run control in its corner. From the first run on, the printed output follows under a line, then
-the value or the message and trace of its error. The output keeps its first 1 MiB. Shift+Enter in the editor runs
-the cell too.
+an editor, with a Run control in its corner. Shift+Enter in the editor runs the cell too. Under a line, the output
+shows what the last run gave, and nothing before the first run.
 
-The page of a cell that hides its source shows its output and its value without a card. A control in its corner
-runs it again. The text of the page takes the size of the code of the slide around its frame.
+The output is one stream, as the REPL prints it. It contains what the cell prints and logs, in their order. Then
+follows the value as `show` writes it for `text/plain`, or the error with the frames down to the cell's line. Its
+colors become spans, which `assets/cell.css` colors from the tokens of the theme. The stream keeps its first 1 MiB. A value that
+Julia shows as HTML or as an image follows the stream, and Bonito renders it.
 
-A run keeps the previous value until it ends. The new value comes after the whole output. A failure outside the
-cell's code shows as the cell's error and in the log, and the next cell runs. Such a failure comes from the
-forwarding of the output, or from a page that shows the output or the value.
+A run gives the worker the columns of the output at its face and size. Before the page exists, the run of a cell
+marked `autorun` takes 80 columns. While a cell waits in the queue and runs, its control reads "Running" and its
+last output dims. The first bytes of the new output replace the old. A line under the output says when the text of
+the editor differs from the source of the last run.
+
+The page of a cell that hides its source shows its output without a card. A control in its corner runs it again.
+The text of the page takes the size of the code of the slide around its frame.
+
+A failure outside the cell's code shows as the cell's error and in the log, and the next cell runs. Such a failure
+comes from the forwarding of the output, or from a page that shows the output or the value.
 """
 module PlaygroundWorker
 
@@ -48,9 +56,13 @@ struct Cell
     echo::Bool
     output::Observable{String}
     value::Observable{Any}
+    running::Observable{Bool}
+    columns::Observable{Int}
     function Cell(source::String, autorun::Bool, echo::Bool)
+        # 80 columns is Julia's width of an output that is not a terminal. The page gives its own before each run.
         return new(
-            Observable(source), autorun, echo, Observable(""), Observable{Any}(DOM.span()))
+            Observable(source), autorun, echo, Observable(""), Observable{Any}(DOM.span()),
+            Observable(false), Observable(80))
     end
 end
 
@@ -61,12 +73,20 @@ function Bonito.jsrender(session::Session, cell::Cell)
     editor = CodeEditor(
         "julia"; initial_source = cell.source[], theme = "textmate", fontSize = "inherit",
         maxLines = Inf, wrap = true, style = Styles("height" => "$(count('\n', cell.source[]) + 1)lh"))
-    # The card shows its output from the first run on. A cell marked autorun has run when the worker serves its page.
-    output = DOM.output(DOM.pre(cell.output), DOM.div(cell.value);
-        style = cell.echo && !cell.autorun ? "display: none" : "")
-    control = DOM.button("Run", DOM.kbd("⇧⏎"); type = "button", var"aria-keyshortcuts" = "Shift+Enter")
-    content = cell.echo ? [DOM.div(DOM.div(editor, control), output; class = "lcm-cell")] :
-              [DOM.button("↻ Run again"; type = "button"), output]
+    # The output contains the text of the last run with its colors, the value that Bonito renders and a line under
+    # them. Each part shows when it has content, and the output shows when a part shows.
+    output = DOM.output(
+        DOM.pre(map(text -> HTML(Bonito.ansi_to_html(text)), session, cell.output);
+            hidden = map(isempty, session, cell.output)),
+        DOM.div(cell.value; hidden = map(==(DOM.span()), session, cell.value)),
+        DOM.p("Edited since this value"; hidden = true))
+    label = map(running -> running ? "Running" : cell.echo ? "Run" : "↻ Run again", session, cell.running)
+    content = if cell.echo
+        control = DOM.button(label, DOM.kbd("⇧⏎"); type = "button", var"aria-keyshortcuts" = "Shift+Enter")
+        [DOM.div(DOM.div(editor, control), output; class = "lcm-cell")]
+    else
+        [DOM.button(label; type = "button"), output]
+    end
     shell = DOM.div(
         Asset(joinpath(assets, "theme.css")),
         Asset(joinpath(assets, "code-theme.css")),
@@ -74,16 +94,29 @@ function Bonito.jsrender(session::Session, cell::Cell)
         Asset(joinpath(assets, "cell.css")),
         DOM.script(read(joinpath(@__DIR__, "lifecycle.js"), String)),
         content...;
-        class = "lc-widget-shell"
+        class = "lc-widget-shell", var"aria-busy" = cell.running
     )
-    # A run shows the output and evaluates the text of the editor, which holds the source of a hidden cell. The
-    # editor's Shift+Enter runs the cell and does not reach Ace.
+    # A run gives the worker the columns of the output at its face and size. Then it evaluates the text of the editor,
+    # which contains the source of a hidden cell. The editor's Shift+Enter runs the cell and does not reach Ace. The
+    # line under the output shows while the text of the editor differs from the source of the last run.
     Bonito.onload(session, shell,
         js"""shell => {
+            const output = shell.querySelector('output');
+            const [text, value, note] = output.children;
             const run = () => {
-                shell.querySelector('output').style.display = '';
+                const style = getComputedStyle(output);
+                const measure = document.createElement('canvas').getContext('2d');
+                measure.font = getComputedStyle(text).font;
+                const width = output.parentElement.clientWidth - parseFloat(style.paddingLeft) -
+                    parseFloat(style.paddingRight);
+                $(cell.columns).notify(Math.max(1, Math.floor(width / measure.measureText('0').width)));
                 $(cell.source).notify($(editor.onchange).value);
             };
+            const edited = () => {
+                note.hidden = $(editor.onchange).value === $(cell.source).value || (text.hidden && value.hidden);
+            };
+            $(editor.onchange).on(edited);
+            $(cell.source).on(edited);
             shell.querySelector('button').addEventListener('click', run);
             shell.querySelector('.lcm-cell > div')?.addEventListener('keydown', event => {
                 if (event.key !== 'Enter' || !event.shiftKey) return;
@@ -121,17 +154,22 @@ function (@main)(arguments)
         handler = context -> HTTP.header(context.request, "Playground-Secret") == secret ?
                              Bonito.HTTPServer.delegate(context) : HTTP.Response(403))
     queue = Channel{Pair{Int, Cell}}(Inf)
+    # A cell runs from the moment it joins the queue, behind the cells before it, until the worker sets its value.
     for (index, cell) in enumerate(cells)
         on(cell.source) do _
+            cell.running[] = true
             put!(queue, index => cell)
         end
         route!(server,
             "/cells/$index" => App(; title = "Julia cell $index") do
                 shown = Cell(cell.source[], cell.autorun, cell.echo)
-                on(_ -> put!(queue, index => shown), shown.source)
+                on(shown.source) do _
+                    shown.running[] = true
+                    put!(queue, index => shown)
+                end
                 if shown.autorun
                     ran = Base.Event()
-                    on(_ -> notify(ran), shown.value)
+                    on(running -> running || notify(ran), shown.running)
                     notify(shown.source)
                     wait(ran)
                 end
@@ -144,19 +182,27 @@ function (@main)(arguments)
     redirect_stdout(log)
     Threads.@spawn :default for (index, cell) in queue
         try
-            cell.output[] = ""
             pipe = Pipe()
+            # The prints and logs of the cell, then its value or its error, form one stream. The stream has the colors,
+            # the limits and the width of the REPL. The rows are those of an output that is not a terminal.
+            stream = IOContext(pipe, :color => true, :limit => true, :displaysize => (
+                24, cell.columns[]))
+            # The first bytes of a run replace the output of the run before. Until then, the page shows that output.
             forwarding = @async try
                 printed = 0
                 while true
                     bytes = readavailable(pipe)
                     count = min(length(bytes), 1_048_576 - printed)
-                    count > 0 && (cell.output[] *= String(bytes[1:count]))
+                    if count > 0
+                        text = String(bytes[1:count])
+                        cell.output[] = printed == 0 ? text : cell.output[] * text
+                    end
                     count < length(bytes) && printed <= 1_048_576 &&
                         (cell.output[] *= "\n[output truncated after 1 MiB]\n")
                     printed += length(bytes)
                     eof(pipe) && break
                 end
+                printed
             catch error
                 # The pipe has no reader from here on. A print of the cell would wait on a full pipe, and fails at
                 # once on a closed one.
@@ -165,30 +211,55 @@ function (@main)(arguments)
                 rethrow()
             end
             value = try
-                result = redirect_stdout(pipe) do
-                    redirect_stderr(pipe) do
-                        include_string(REPL.softscope, Main, cell.source[], "cell $index")
+                result = redirect_stdout(stream) do
+                    redirect_stderr(stream) do
+                        Base.CoreLogging.with_logger(Base.CoreLogging.ConsoleLogger(stream)) do
+                            include_string(REPL.softscope, Main, cell.source[], "cell $index")
+                        end
                     end
                 end
-                endswith(rstrip(cell.source[]), ";") ? DOM.span() : result
+                # The REPL does not show a value after a final semicolon, or for the value nothing. A value that
+                # Julia shows as HTML or as an image is Bonito's to render. Any other prints as the REPL prints it, at
+                # the end of the stream.
+                if endswith(rstrip(cell.source[]), ";") || result === nothing
+                    DOM.span()
+                elseif any(mime -> Base.invokelatest(showable, mime, result),
+                    MIME.(("text/html", "image/svg+xml", "image/png", "image/jpeg")))
+                    result
+                else
+                    Base.invokelatest(show, stream, MIME"text/plain"(), result)
+                    DOM.span()
+                end
             catch error
+                # The REPL prints the error that `include_string` wraps in a LoadError, and the frames down to the
+                # cell's own line, muted.
                 trace = stacktrace(catch_backtrace())
                 last = findlast(frame -> String(frame.file) == "cell $index", trace)
-                text = sprint(
-                    showerror, error, last === nothing ? empty(trace) : trace[1:last];
-                    context = :limit => true)
-                DOM.pre(text; style = "color: var(--lc-danger)")
+                frames = last === nothing ? empty(trace) : trace[1:last]
+                cause = error isa LoadError ? error.error : error
+                printstyled(stream, "ERROR: "; bold = true, color = :light_red)
+                Base.invokelatest(showerror, stream, cause)
+                printstyled(stream, sprint(Base.show_backtrace, frames); color = :light_black)
+                DOM.span()
             finally
                 close(pipe.in)
                 wait(forwarding)
                 close(pipe.out)
             end
+            fetch(forwarding) == 0 && (cell.output[] = "")
             cell.value[] = value
+            cell.running[] = false
         catch failure
             @error "cell $index failed outside its code" exception = (
                 failure, catch_backtrace())
             try
-                cell.value[] = DOM.pre(sprint(showerror, failure); style = "color: var(--lc-danger)")
+                cell.output[] *= sprint(; context = :color => true) do io
+                    isempty(cell.output[]) || println(io)
+                    printstyled(io, "ERROR: "; bold = true, color = :light_red)
+                    showerror(io, failure)
+                end
+                cell.value[] = DOM.span()
+                cell.running[] = false
             catch failure
                 @error "the page of cell $index cannot show that failure" exception = (
                     failure, catch_backtrace())

@@ -199,8 +199,11 @@ relative to the page, where `n` counts the cells of the presentation from 1.
 The frame's placeholder takes its place in the print view, the speaker view
 and the overview. It also shows when the frame's route fails to give a
 playground page within 15 s, while the process neither starts nor runs. The
-status bar then reads `Live view unavailable`. Frames in one panel share the
-height that the panel's other content leaves.
+status bar then reads `Live view unavailable`.
+
+The frame of a cell that shows text takes the height of its page. At most, it
+takes the height that the panel's other content leaves, and the output scrolls
+beyond it. Frames of values that Bonito renders share the rest of that height.
 
 With `echo` true, the placeholder is the cell's highlighted source. With `echo`
 false, the source is absent from the page, and the placeholder reads "The value
@@ -212,8 +215,8 @@ it when it starts, so it needs `autorun` true.
 The frame shows the page of the cell, which the presentation's process serves.
 The frame draws no border or background of its own. With `echo` true, the page
 is one card. The card shows the source in an editor, with **Run** in its top
-right corner. Once the cell has run, the printed output and the value follow,
-under a line.
+right corner. Under a line, the output shows what the last run gave. Before
+the first run, the card contains the source alone.
 
 Run, or Shift+Enter in the editor, evaluates the source of the editor. An edit
 changes the source of its tab alone, and another tab or a reload shows the
@@ -240,17 +243,33 @@ The cells of a presentation run one at a time, in `Main` and with the soft scope
 of the REPL. The definitions of a cell then hold for every cell that runs after
 it, in every tab.
 
-What a cell writes to its standard output and its standard error shows in its
-output, above the value, cut after 1 MiB. When a cell leaves a task behind,
-what the task prints goes to the output of the cell that runs at that moment.
-Between runs, it goes to the server's log, after the name of the presentation.
-Until a run ends, the page shows the previous value. An error replaces the value with its
-message and its stack trace, which ends at the cell's own line.
+The output of a run is one stream, as the REPL prints it. First comes what the
+cell prints to its standard output and its standard error. What it logs with
+`@info` or `@warn` stands among those lines, in the order it came. Then comes
+the value, as `show` writes it for `text/plain` with the REPL's limits and
+colors, at the width of the output. A string shows in quotes.
 
-A Bonito app, a DOM node and a WGLMakie figure are live values, connected to
-the process: their controls change them. Strings show as their text, `nothing`
-as nothing, and any other value by its richest MIME type, from HTML to plain
-text. A final `;` hides the value.
+After a final `;`, and for the value `nothing`, the output does not show a
+value. An error shows `ERROR:`, the message that `showerror` gives, and the
+frames of the stack down to the cell's own line, muted. The process keeps the
+first 1 MiB of the stream. Its colors take the tokens of the theme.
+
+A value that Julia shows as HTML or as an image follows the stream, and
+Bonito renders it. A Bonito app, a DOM node and a WGLMakie figure are live:
+their controls change them through the process. A value with a LaTeX
+form and without an HTML form shows its plain text.
+
+Each run replaces the output. While a cell waits behind another cell or runs,
+its control reads **Running** beside a ring that turns. Its last output dims
+until the run ends, and the first bytes of the new output replace it. After an
+edit and until the next run, the last output dims as well. The line "Edited
+since this value" then stands under it, and **Run** takes the focus color.
+
+Before each run, the page gives the process the width of its output in
+columns. When a frame loads, the run of its `autorun` cell comes before the
+page, and takes 80 columns. When a cell leaves a task behind, what the task
+prints or logs goes to the output of the cell that runs at that moment. Between
+runs, it goes to the server's log, after the name of the presentation.
 
 Beside the rendered page, `deck.lua` writes `cells.json`, one entry per cell in
 the order of the source: `index`, `slide`, `source`, `autorun` and `echo`.
@@ -347,7 +366,12 @@ points in it.
 - The source of the card at the size of the code of its slide, and its editor with four lines and no scrollbar.
 - The colors of the card, from the tokens of the theme, and its placeholder, in the box of the live card.
 - No border around a frame.
+- The `echo` cell, with its source alone before the first run, and its frame at the height of its card.
 - Shift+Enter in the editor, which runs the cell, and the output in the console's token of each theme.
+- An edit, which dims the value and shows the line under it.
+- A run of 2 s, during which the control reads `Running`.
+- A 100 × 100 matrix, whose lines fit the output at 1280 × 720.
+- The plot's cell without a card, its control under the pointer alone, its frame at the slot's free height.
 - The geometry of the six layouts at 1280 × 720, 1920 × 1080, 1280 × 1024, 1366 × 768 and 2560 × 1080.
 - The equation notes in both themes, by clicks and by keys (`math_notes_browser.mjs`).
 - The arrow keys of a focused range control, and `L` outside it.

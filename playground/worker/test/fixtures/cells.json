@@ -3,5 +3,9 @@
   {"index": 2, "slide": 1, "source": "println(\"printed by cell 2\")\nfor step in 1:2\n    x += 1\nend\nx + 1", "autorun": true, "echo": true},
   {"index": 3, "slide": 1, "source": "y = 1\nerror(\"cell 3 fails\")", "autorun": true, "echo": false},
   {"index": 4, "slide": 1, "source": "for line in 1:100_000\n    println(line)\nend\nsum(1:100_000)", "autorun": true, "echo": false},
-  {"index": 5, "slide": 1, "source": "@async begin\n    sleep(1)\n    println(\"printed after the run\")\nend;", "autorun": true, "echo": false}
+  {"index": 5, "slide": 1, "source": "@async begin\n    sleep(1)\n    println(\"printed after the run\")\nend;", "autorun": true, "echo": false},
+  {"index": 6, "slide": 1, "source": "[0.05+0.31im 0.01+0.12im; 0.01+0.12im 0.05+0.31im]", "autorun": true, "echo": true},
+  {"index": 7, "slide": 1, "source": "struct Formula end\nBase.show(io::IO, ::MIME\"text/latex\", ::Formula) = print(io, \"\\\\alpha\")\nFormula()", "autorun": true, "echo": true},
+  {"index": 8, "slide": 1, "source": "println(\"printed first\")\n@info \"logged second\"\n3 * 7", "autorun": true, "echo": true},
+  {"index": 9, "slide": 1, "source": "reshape(collect(1.0:10_000.0), 100, 100)", "autorun": true, "echo": true}
 ]

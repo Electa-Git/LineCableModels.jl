@@ -87,14 +87,45 @@
     deck?.getRevealElement().classList.toggle('has-dark-background', theme.resolved() === 'dark');
   }
 
+  // A cell's page that shows text gives its frame the height of all its content. In a short frame, the elements that
+  // clip or scroll hide a part of that content. The sum adds those parts to the height of the page. The panel shrinks
+  // the frame to its free height, where the output scrolls. A page whose value Bonito renders keeps the free height,
+  // and so does any other page. So does a frame behind its placeholder, in the overview, in print and in a static view.
+  function fit(frame) {
+    let height = '';
+    try {
+      const shell = frame.contentDocument?.querySelector('.lc-widget-shell');
+      if (usable() && frame.getClientRects().length && shell?.querySelector('output > div[hidden]')) {
+        height = [shell, ...shell.querySelectorAll('div.lcm-cell, output')].reduce(
+          (sum, node) => sum + node.scrollHeight - node.clientHeight, shell.getBoundingClientRect().height) + 'px';
+      }
+    } catch (_) { /* A failed route can leave the frame on another origin. */ }
+    Object.assign(frame.parentElement.style, height ?
+      { flex: '0 1 auto', height, minHeight: '0', maxHeight: '100%' } :
+      { flex: '', height: '', minHeight: '', maxHeight: '' });
+  }
+
   function connectFrame(frame) {
     const child = frame.contentWindow;
+    fit(frame);
     try {
       if (!child?.document.querySelector('.lc-widget-shell')) return;
       if (connections.get(frame)?.document === child.document) return;
       connections.get(frame)?.abort.abort();
       const abort = new child.AbortController();
       connections.set(frame, { document: child.document, abort });
+      // The page says it is ready before the parser reaches its card, and Bonito fills it later. The frame follows
+      // each change of its nodes and of their sizes.
+      const resized = new child.ResizeObserver(() => fit(frame));
+      const follow = () => {
+        child.document.querySelectorAll('.lc-widget-shell, .lc-widget-shell :is(div.lcm-cell, output, output > *)')
+          .forEach(node => resized.observe(node));
+        fit(frame);
+      };
+      const changed = new child.MutationObserver(follow);
+      changed.observe(child.document.documentElement, { subtree: true, childList: true, attributeFilter: ['hidden'] });
+      follow();
+      abort.signal.addEventListener('abort', () => { resized.disconnect(); changed.disconnect(); });
       child.addEventListener('keydown', onKey, { capture: true, signal: abort.signal });
       child.addEventListener('pointermove', event => {
         const box = frame.getBoundingClientRect();
@@ -185,6 +216,7 @@
   function setOverview(active) {
     overview = active;
     root.classList.toggle('lcm-overview-active', active);
+    frames.forEach(fit);
     ++generation;
     clearTimeout(settleTimer);
     settling = false;
@@ -200,6 +232,7 @@
     printing = true;
     previousPrintClass = root.classList.contains('print-pdf');
     root.classList.add('lcm-printing', 'print-pdf', 'lcm-static-live');
+    frames.forEach(fit);
     frames.forEach(frame => send(frame, 'lcm:print-mode', { active: true }));
     updateStatus();
   }
@@ -209,6 +242,7 @@
     root.classList.remove('lcm-printing');
     if (!previousPrintClass) root.classList.remove('print-pdf');
     if (!staticMode) root.classList.remove('lcm-static-live');
+    frames.forEach(fit);
     frames.forEach(frame => send(frame, 'lcm:print-mode', { active: false }));
     settle('afterprint');
     updateStatus();
