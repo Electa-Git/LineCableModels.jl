@@ -292,6 +292,155 @@ try {
   })()`, 'the frame of the plot did not load', coldStart);
   const coldEntry = { waited: (Date.now() - enteredAt) / 1000 };
 
+  // A cell is one card, in its frame and in its placeholder. At two sizes and in both themes, before the echo cell
+  // runs: Lato and JuliaMono load in the deck and in the frames, no element of a frame has a serif face, the source
+  // has the size of the code of its slide, the editor shows its four lines with no scrollbar, the colors are the
+  // tokens of the theme, the placeholder has the box of the live card, and no frame has a border.
+  const cellDocument = `${cellFrame}.contentDocument`;
+  const selectTheme = theme => evaluate(devtools, `(() => {
+    const select = document.querySelector('[data-lcm-theme-selector]');
+    select.value = ${JSON.stringify(theme)}; select.dispatchEvent(new Event('change'));
+  })()`);
+  // A face loads when text uses it, and the deck shows no code while the frame covers the placeholder. Each page asks
+  // for both faces, and each must then hold a loaded face of each family.
+  const faces = `Promise.all([document, ${cellDocument}].flatMap(page =>
+    ['Lato', 'JuliaMono'].map(family => page.fonts.load('1em ' + family)))).then(() =>
+    [document, ${cellDocument}].every(page => ['Lato', 'JuliaMono'].every(family =>
+      page.fonts.check('1em ' + family) &&
+      [...page.fonts].some(face => face.family.replace(/"/g, '') === family && face.status === 'loaded'))))`;
+  const cardSample = `(() => {
+    const style = node => node.ownerDocument.defaultView.getComputedStyle(node);
+    const family = node => style(node).fontFamily.replace(/"/g, '');
+    const token = (page, property, name) => {
+      const probe = page.createElement('span');
+      probe.style[property] = 'var(' + name + ')';
+      page.body.append(probe);
+      const value = style(probe)[property];
+      probe.remove();
+      return value;
+    };
+    const figure = document.querySelector('#balanced-evidence .lcm-live-viewport');
+    const frame = figure.querySelector('iframe');
+    const page = frame.contentDocument;
+    const editor = page.querySelector('.lcm-cell .ace_editor');
+    const card = page.querySelector('div.lcm-cell');
+    const box = node => {
+      const r = node.getBoundingClientRect();
+      const origin = node.ownerDocument === document ? { left: 0, top: 0 } : frame.getBoundingClientRect();
+      return { x: origin.left + r.left, y: origin.top + r.top, width: r.width, height: r.height };
+    };
+    figure.classList.add('lcm-live-loading');
+    const placeholder = box(figure.querySelector('div.sourceCode'));
+    figure.classList.remove('lcm-live-loading');
+    const pages = [...document.querySelectorAll('.lcm-live-viewport iframe')]
+      .map(node => node.contentDocument).filter(other => other?.querySelector('.lc-widget-shell'));
+    return {
+      serif: pages.flatMap(other => [...other.querySelectorAll('*')]
+        .filter(node => !/(sans-serif|monospace)$/.test(family(node))).map(node => node.tagName + ' ' + family(node))),
+      source: family(editor),
+      label: family(${plotFrame}.contentDocument.querySelector('label')),
+      sourceSize: style(editor).fontSize,
+      codeSize: style(figure.querySelector('pre.lcm-cell code')).fontSize,
+      lines: page.querySelectorAll('.ace_line').length,
+      // The scroller of Ace holds two rows more than it shows, and Ace scrolls it by transforms. Every row shows when
+      // the rows of the editor take the height the scroller shows.
+      scroll: [editor.scrollHeight - editor.clientHeight, editor.env.editor.session.getScreenLength() *
+        editor.env.editor.renderer.lineHeight - editor.querySelector('.ace_scroller').clientHeight],
+      scrollbars: [...editor.querySelectorAll('.ace_scrollbar')]
+        .filter(bar => style(bar).display !== 'none' && bar.offsetWidth * bar.offsetHeight > 0).length,
+      sourceBackground: style(card).backgroundColor,
+      editorBackground: style(editor).backgroundColor,
+      codeBackground: token(page, 'backgroundColor', '--lc-code-bg'),
+      keyword: style(page.querySelector('.ace_line .ace_keyword')).color,
+      keywordToken: token(page, 'color', '--lc-code-keyword'),
+      live: box(card),
+      placeholder,
+      borders: [...document.querySelectorAll('.lcm-live-viewport, .lcm-live-viewport iframe')]
+        .filter(node => ['Top', 'Right', 'Bottom', 'Left'].some(side => style(node)['border' + side + 'Width'] !== '0px'))
+        .length
+    };
+  })()`;
+  await evaluate(devtools, `Reveal.slide(Reveal.getIndices(document.querySelector('#balanced-evidence')).h)`);
+  await waitUntil(devtools, `${cellDocument}?.querySelectorAll('.lcm-cell .ace_line').length === 4 &&
+    ${plotFrame}.contentDocument?.querySelector('label')`,
+    'the editor of the echo cell or the plot did not show', coldStart);
+  const cards = [];
+  for (const [width, height] of [[1280, 720], [1920, 1080]]) {
+    await setViewport(devtools, width, height);
+    for (const theme of ['dark', 'light']) {
+      await selectTheme(theme);
+      await waitUntil(devtools, `${cellDocument}.documentElement.dataset.lcmResolvedTheme === '${theme}'`,
+        `the frame of the echo cell did not take the ${theme} theme`);
+      await waitUntil(devtools, faces, `Lato or JuliaMono did not load in the deck or in the frame of the echo cell`);
+      // Ace draws again at its next frame after a change of size. The assertions below say what did not settle.
+      await waitUntil(devtools, `(() => { const s = ${cardSample};
+        return s.sourceSize === s.codeSize && s.scroll.every(rest => rest === 0) &&
+          Math.abs(s.live.height - s.placeholder.height) <= 1; })()`, '', 5_000).catch(() => {});
+      const sample = await evaluate(devtools, cardSample);
+      const at = `at ${width} × ${height} in the ${theme} theme`;
+      assert(sample.serif.length === 0, `elements of a cell's page have a serif face ${at}: ${sample.serif}`);
+      assert(sample.source.startsWith('JuliaMono') && sample.label.startsWith('Lato'),
+        `the source computes to ${sample.source} and the plot's label to ${sample.label} ${at}`);
+      assert(sample.sourceSize === sample.codeSize,
+        `the source has ${sample.sourceSize} and the code of its slide ${sample.codeSize} ${at}`);
+      assert(sample.lines === 4 && sample.scroll.every(rest => rest === 0) && sample.scrollbars === 0,
+        `the editor does not show its four lines without a scrollbar ${at}: ${JSON.stringify(sample)}`);
+      assert(sample.sourceBackground === sample.codeBackground && sample.editorBackground === 'rgba(0, 0, 0, 0)' &&
+        sample.keyword === sample.keywordToken, `the source does not take the tokens of the theme ${at}: ${
+          JSON.stringify(sample)}`);
+      assert(['x', 'y', 'width', 'height'].every(side =>
+        Math.abs(sample.live[side] - sample.placeholder[side]) <= 1),
+      `the placeholder ${JSON.stringify(sample.placeholder)} and the live card ${JSON.stringify(sample.live)} ` +
+        `differ ${at}`);
+      assert(sample.borders === 0, `${sample.borders} frames have a border ${at}`);
+      cards.push({ viewport: `${width} × ${height}`, theme, size: sample.sourceSize, box: sample.live,
+        source: sample.sourceBackground, keyword: sample.keyword });
+    }
+  }
+  assert(cards[0].source !== cards[1].source && cards[0].keyword !== cards[1].keyword,
+    `the colors of the source do not change with the theme selector: ${JSON.stringify(cards)}`);
+
+  // Shift+Enter in the editor runs the cell and leaves its source as it was. The output takes the console's token in
+  // both themes, in JuliaMono.
+  const editorText = `${cellDocument}.querySelector('.ace_editor').env.editor.getValue()`;
+  const sourceBefore = await evaluate(devtools, editorText);
+  const ranR = `/\\(R = 0\\.05/.test(${cellDocument}.querySelector('div.lcm-cell > output').innerText)`;
+  for (const deadline = Date.now() + 60_000; ;) {
+    await evaluate(devtools, `${cellDocument}.querySelector('.ace_text-input').focus()`);
+    for (const type of ['keyDown', 'keyUp']) {
+      await devtools.command("Input.dispatchKeyEvent", { type, modifiers: 8, key: "Enter", code: "Enter",
+        windowsVirtualKeyCode: 13, ...(type === 'keyDown' ? { text: '\r' } : {}) });
+    }
+    // The page takes no key before its session connects. The gate presses Shift+Enter every 5 s until R shows.
+    try { await waitUntil(devtools, ranR, '', 5_000); break; } catch (_) {
+      assert(Date.now() < deadline, 'Shift+Enter in the editor did not run the cell');
+    }
+  }
+  assert(await evaluate(devtools, editorText) === sourceBefore,
+    `Shift+Enter changed the source of the cell to ${JSON.stringify(await evaluate(devtools, editorText))}`);
+  const consoles = [];
+  for (const theme of ['dark', 'light']) {
+    await selectTheme(theme);
+    await waitUntil(devtools, `${cellDocument}.documentElement.dataset.lcmResolvedTheme === '${theme}'`,
+      `the frame of the echo cell did not take the ${theme} theme`);
+    consoles.push(await evaluate(devtools, `(() => {
+      const page = ${cellDocument};
+      const style = node => page.defaultView.getComputedStyle(node);
+      const output = page.querySelector('div.lcm-cell > output');
+      const probe = page.createElement('span');
+      probe.style.backgroundColor = 'var(--lc-console-bg)';
+      page.body.append(probe);
+      const token = style(probe).backgroundColor;
+      probe.remove();
+      return { background: style(output).backgroundColor, token,
+        face: style(output.querySelector('.text-plain')).fontFamily.replace(/"/g, '') };
+    })()`));
+  }
+  assert(consoles.every(sample => sample.background === sample.token && sample.face.startsWith('JuliaMono')) &&
+    consoles[0].background !== consoles[1].background,
+  `the output does not take the console's token of each theme in JuliaMono: ${JSON.stringify(consoles)}`);
+  const card = { cards, consoles };
+
   const geometry = [];
   for (const [width, height] of [[1280, 720], [1920, 1080], [1280, 1024], [1366, 768], [2560, 1080]]) {
     for (const index of [0, 1, 2, 3, 4, 5, 6, 8]) {
@@ -595,12 +744,10 @@ try {
     ${probeFrame}
       .contentWindow.__lcmPersistenceToken === 'retained'`, "Chrome printing did not restore the live session");
 
-  // The Run button of a cell evaluates its source with the definitions of the cell before it.
+  // The Run control of a cell evaluates its source with the definitions of the cell before it.
   const cellText = `${cellFrame}?.contentDocument?.querySelector('.lc-widget-shell')?.innerText ?? ''`;
-  const runCell = `[...${cellFrame}.contentDocument.querySelectorAll('button')]
-    .find(button => button.textContent === 'Run')?.click()`;
-  const cellRuns = `[...(${cellFrame}?.contentDocument?.querySelectorAll('button') ?? [])]
-    .some(button => button.textContent === 'Run')`;
+  const runCell = `${cellFrame}.contentDocument.querySelector('div.lcm-cell button')?.click()`;
+  const cellRuns = `!!${cellFrame}?.contentDocument?.querySelector('div.lcm-cell button')`;
   await evaluate(devtools, `Reveal.slide(Reveal.getIndices(document.querySelector('#balanced-evidence')).h)`);
   const computed = `/\\(R = 0\\.05/.test(${cellText})`;
   // The page drops a click on Run that comes before its session connects. The gate clicks Run every 5 s until R shows.
@@ -711,6 +858,7 @@ try {
     focus: focusAfter,
     persistence: persistentAfter,
     clicks,
+    card,
     cell,
     slider,
     restart,

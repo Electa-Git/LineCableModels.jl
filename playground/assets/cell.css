@@ -1,0 +1,182 @@
+/*
+ * A cell as one card, in the deck and in its frame. In the deck the card is the block that Quarto writes for a cell
+ * that shows its source. In the frame it is div.lcm-cell: the source with its run control and, under a line, the
+ * output. A cell that hides its source has no card: its value fills the frame.
+ */
+
+div.lcm-cell,
+.reveal div.sourceCode:has(> pre.lcm-cell) {
+  margin: 0;
+  overflow: hidden;
+  color: var(--lc-code-text);
+  background: var(--lc-code-bg);
+  border: 1px solid var(--lc-border-soft);
+  border-radius: 6px;
+}
+
+.reveal pre.lcm-cell {
+  border: 0;
+}
+
+/* The editor measures its line in whole pixels, so both forms round the line height. */
+div.lcm-cell,
+.reveal pre.lcm-cell code {
+  font-family: "JuliaMono", "SFMono-Regular", Consolas, monospace;
+  line-height: round(1.55em, 1px);
+}
+
+.reveal pre.lcm-cell code {
+  padding: 11px 14px;
+  white-space: pre-wrap;
+}
+
+/* The text layer of the editor adds 4 px on each side. */
+div.lcm-cell > div {
+  position: relative;
+  padding: 11px 10px;
+}
+
+div.lcm-cell > output {
+  display: block;
+  padding: 10px 14px;
+  overflow: auto;
+  background: var(--lc-console-bg);
+  border-top: 1px solid var(--lc-border-soft);
+}
+
+.lc-widget-shell output pre {
+  margin: 0;
+  font-family: "JuliaMono", "SFMono-Regular", Consolas, monospace;
+  white-space: pre-wrap;
+}
+
+/* The editor has no colors of its own: each token takes the color that code-theme.css gives it in Quarto's block. */
+div.lcm-cell .ace_editor {
+  font-family: inherit;
+  line-height: inherit;
+  color: inherit;
+  background: none;
+}
+
+div.lcm-cell .ace_editor .ace_cursor {
+  color: var(--lc-code-text);
+}
+
+div.lcm-cell .ace_editor:not(.ace_focus) .ace_cursor {
+  opacity: 0;
+}
+
+div.lcm-cell .ace_editor .ace_marker-layer .ace_selection {
+  background: var(--lc-active-bg);
+}
+
+div.lcm-cell .ace_editor .ace_marker-layer :is(.ace_bracket, .ace_selected-word) {
+  background: none;
+  border-color: var(--lc-border);
+}
+
+div.lcm-cell .ace_line span {
+  color: var(--lc-code-text);
+}
+
+div.lcm-cell .ace_line :is(.ace_keyword, .ace_support, .ace_entity.ace_name) {
+  color: var(--lc-code-keyword);
+}
+
+div.lcm-cell .ace_line .ace_keyword.ace_bracket {
+  color: var(--lc-code-text);
+}
+
+div.lcm-cell .ace_line :is(.ace_string, .ace_escape) {
+  color: var(--lc-code-string);
+}
+
+div.lcm-cell .ace_line .ace_numeric {
+  color: var(--lc-code-number);
+}
+
+div.lcm-cell .ace_line .ace_comment {
+  color: var(--lc-code-comment);
+}
+
+div.lcm-cell .ace_line .ace_macro {
+  color: var(--lc-code-preprocessor);
+}
+
+/* The run control is a quiet word in the corner of the source, or of the value of a cell that hides its source. */
+div.lcm-cell > div > button,
+.lc-widget-shell > button {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 10;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 9px 5px 8px;
+  font: 600 12px/1 Lato, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  letter-spacing: 0.02em;
+  color: var(--lc-muted);
+  background: transparent;
+  border: 1px solid var(--lc-border-soft);
+  border-radius: 4px;
+}
+
+:is(div.lcm-cell > div, .lc-widget-shell) > button:is(:hover, :focus-visible) {
+  color: var(--lc-focus);
+  border-color: var(--lc-focus);
+  outline: 0;
+}
+
+div.lcm-cell > div > button::before {
+  content: "";
+  border-left: 7px solid currentColor;
+  border-block: 4.5px solid transparent;
+}
+
+div.lcm-cell > div > button kbd {
+  font: 11px/1 "JuliaMono", "SFMono-Regular", Consolas, monospace;
+  opacity: 0.75;
+}
+
+.lc-widget-shell > button {
+  top: 0;
+  right: 0;
+  padding: 5px 8px;
+  opacity: 0;
+}
+
+.lc-widget-shell:hover > button,
+.lc-widget-shell > button:focus-visible {
+  opacity: 1;
+}
+
+/* The page of a cell fills its frame and sets its text in Lato. The slot shows through its transparent body. */
+:root:has(.lc-widget-shell) {
+  font-family: Lato, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: var(--lc-text);
+}
+
+body:has(.lc-widget-shell) {
+  margin: 0;
+}
+
+.lc-widget-shell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+.lc-widget-shell > output {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.lc-widget-shell > output > div {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  min-height: 0;
+}

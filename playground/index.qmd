@@ -9,7 +9,7 @@ listing:
 format:
   html:
     css:
-      - assets/brand.css
+      - assets/theme.css
       - index.css
     include-in-header: assets/theme-init.html
     page-layout: full

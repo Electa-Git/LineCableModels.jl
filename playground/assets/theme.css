@@ -1,3 +1,7 @@
+/* Lato sets the text and the controls, and JuliaMono sets the code. */
+@import url("https://cdnjs.cloudflare.com/ajax/libs/lato-font/3.0.0/css/lato-font.min.css");
+@import url("https://cdnjs.cloudflare.com/ajax/libs/juliamono/0.050/juliamono.min.css");
+
 :root {
   color-scheme: dark;
   --lc-bg: #1f2424;
@@ -20,6 +24,7 @@
   --lc-option-bg: #202626;
   --lc-option-selected-bg: #314849;
   --lc-code-bg: #1b2020;
+  --lc-console-bg: #141919;
   --lc-warning: #f3bf61;
   --lc-danger: #f07178;
   --lc-focus-ring: rgb(78 181 222 / 52%);
@@ -64,6 +69,7 @@
   --lc-option-bg: #ffffff;
   --lc-option-selected-bg: #cee3df;
   --lc-code-bg: #e5eae9;
+  --lc-console-bg: #eef2f1;
   --lc-warning: #855600;
   --lc-danger: #b4232c;
   --lc-focus-ring: rgb(8 125 167 / 48%);

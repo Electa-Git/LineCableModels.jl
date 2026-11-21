@@ -116,8 +116,8 @@ root = pkgdir(Playground)
             @test occursin("lc-widget-shell", page)
             @test JSON.parse(String(HTTP.get("$address/api/presentations").body))["specimen"] ==
                   Dict("state" => "running", "starts" => 1)
-            brand = match(r"href=\"(/presentations/specimen/live/assets/[0-9a-f]+-brand\.css)\"", page)
-            @test HTTP.get("$address$(brand.captures[1])").status == 200
+            theme = match(r"href=\"(/presentations/specimen/live/assets/[0-9a-f]+-theme\.css)\"", page)
+            @test HTTP.get("$address$(theme.captures[1])").status == 200
             @test HTTP.get("$address/presentations/unknown/live/cells/1"; status_exception = false).status ==
                   404
             closing = try

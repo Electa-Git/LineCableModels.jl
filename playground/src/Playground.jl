@@ -197,8 +197,8 @@ function (@main)(arguments)
                 <meta charset="utf-8">
                 <title>Julia $state</title>
                 <style>
-                $(read(joinpath(root, "assets", "brand.css"), String))
-                body { margin: 0; background: var(--lc-bg); color: var(--lc-muted);
+                $(read(joinpath(root, "assets", "theme.css"), String))
+                body { margin: 0; color: var(--lc-muted);
                        font: 14px/1.4 Lato, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
                 .lc-widget-shell { display: grid; place-content: center; min-height: 100vh; padding: 0 1em; }
                 pre { color: var(--lc-danger); white-space: pre-wrap; }

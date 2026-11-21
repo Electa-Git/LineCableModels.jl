@@ -10,6 +10,12 @@
     ]);
     const counts = Object.create(null);
     const root = document.documentElement;
+    // The text of the page takes the size of the code of the slide, which the deck gives the element of the frame.
+    const takeCodeSize = () => {
+        if (window.frameElement) root.style.fontSize = getComputedStyle(window.frameElement).fontSize;
+    };
+    takeCodeSize();
+    window.addEventListener('lcm:viewport-settled', takeCodeSize);
 
     window.addEventListener('message', event => {
         if (event.source !== window.parent || event.origin !== window.location.origin) return;

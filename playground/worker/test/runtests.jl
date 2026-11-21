@@ -96,7 +96,7 @@ playground = normpath(root, "..")
             @test !occursin("--lc-danger", page)
             @test occursin("lc-widget-shell", page)
             @test occursin("lcm:child-ready", page)
-            @test occursin(r"href=\"/live/assets/[0-9a-f]+-brand\.css\"", page)
+            @test occursin(r"href=\"/live/assets/[0-9a-f]+-theme\.css\"", page)
         end
         @testset "a request without the secret is refused" begin
             @test HTTP.get("$fixture/cells/1"; status_exception = false).status == 403

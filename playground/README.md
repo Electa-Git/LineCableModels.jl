@@ -4,7 +4,10 @@ The playground is a Quarto website of presentations. Each presentation is a
 folder `presentations/<name>/` with an `index.qmd`, and the landing page,
 `index.qmd`, lists them. Reveal supplies the slide controller. The `lcm-deck`
 extension in `_extensions/lcm-deck/` sets the layouts and the presentation
-controls, and `assets/` holds the palette.
+controls, and `assets/` holds the palette. `assets/theme.css` holds the colors
+of the dark and the light theme and loads the two faces, Lato for text and
+JuliaMono for code, from cdnjs, `cdnjs.cloudflare.com`. Without the network,
+the pages show the faces of the system.
 
 ## Render and serve
 
@@ -207,29 +210,41 @@ entry in `cells.json`, and the other cells keep their numbers. The process runs
 it when it starts, so it needs `autorun` true.
 
 The frame shows the page of the cell, which the presentation's process serves.
-From the top, the page shows the source in an editor when `echo` is true, a
-**Run** button, the printed output and the value. Run evaluates the source of
-the editor, or the source of the presentation when `echo` is false. An edit
+The frame draws no border or background of its own. With `echo` true, the page
+is one card. The card shows the source in an editor, with **Run** in its top
+right corner. Once the cell has run, the printed output and the value follow,
+under a line.
+
+Run, or Shift+Enter in the editor, evaluates the source of the editor. An edit
 changes the source of its tab alone, and another tab or a reload shows the
-source of the presentation. Bonito loads the editor, Ace, from jsDelivr.
-Without the network, the page lacks the editor, and Run evaluates the source of
-the presentation.
+source of the presentation. With `echo` false, the output and the value fill
+the frame without a card. **Run again** shows in their corner under the pointer
+and evaluates the source of the presentation.
+
+The source and the output are in JuliaMono, at the size of the code of the
+slide. The card takes its colors from the tokens of the theme. The placeholder
+of a cell with `echo` true is the same card without Run. It shows while the
+frame loads, and the live card takes its place in the same box.
+`assets/cell.css` draws the card in both.
+
+Bonito loads the editor, Ace, from jsDelivr. Without the network, the card
+lacks the editor, and Run evaluates the source of the presentation.
 
 A cell marked `autorun` runs when the process starts, and again for each
 browser session that loads its frame. The frame shows the page once that run
 ends. Each session has a value of its own, and a reloaded frame runs its cell
 again. A cell without a frame runs at the start alone. Any other cell waits for
-its Run button.
+Run.
 
 The cells of a presentation run one at a time, in `Main` and with the soft scope
 of the REPL. The definitions of a cell then hold for every cell that runs after
 it, in every tab.
 
-What a cell writes to its standard output and its standard error shows below
-the button, cut after 1 MiB. When a cell leaves a task behind, what the task
-prints goes to the output of the cell that runs at that moment. Between runs,
-it goes to the server's log, after the name of the presentation. Until a run
-ends, the page shows the previous value. An error replaces the value with its
+What a cell writes to its standard output and its standard error shows in its
+output, above the value, cut after 1 MiB. When a cell leaves a task behind,
+what the task prints goes to the output of the cell that runs at that moment.
+Between runs, it goes to the server's log, after the name of the presentation.
+Until a run ends, the page shows the previous value. An error replaces the value with its
 message and its stack trace, which ends at the cell's own line.
 
 A Bonito app, a DOM node and a WGLMakie figure are live values, connected to
@@ -327,6 +342,12 @@ points in it.
 - The landing page, with the state of the process of each presentation that has cells.
 - The theme saved by an earlier visit, the home link and the Tools menu.
 - The title of the first slide, which takes a text selection without a caret, in both themes.
+- The card of the `echo` cell at 1280 × 720 and 1920 × 1080, in both themes. Lato and JuliaMono load in the deck
+  and in the frames, and no element of a frame has a serif face.
+- The source of the card at the size of the code of its slide, and its editor with four lines and no scrollbar.
+- The colors of the card, from the tokens of the theme, and its placeholder, in the box of the live card.
+- No border around a frame.
+- Shift+Enter in the editor, which runs the cell, and the output in the console's token of each theme.
 - The geometry of the six layouts at 1280 × 720, 1920 × 1080, 1280 × 1024, 1366 × 768 and 2560 × 1080.
 - The equation notes in both themes, by clicks and by keys (`math_notes_browser.mjs`).
 - The arrow keys of a focused range control, and `L` outside it.

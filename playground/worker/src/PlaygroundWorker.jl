@@ -20,10 +20,15 @@ figure.
 The worker answers 403 to the requests whose header `Playground-Secret` does not hold the value of the
 environment variable `PLAYGROUND_SECRET`. It refuses to start when that variable is empty.
 
-The cells run one at a time in `Main`, with the soft scope of the REPL, on the default thread pool. The page of a
-cell shows its source in an editor when `echo` is true, and a button that runs it again. Below them come its
-printed output, capped at 1 MiB, and its value or the message and trace of its error. The page fills its frame,
-and the value takes the height that the editor, the button and the output leave.
+The cells run one at a time in `Main`, with the soft scope of the REPL, on the default thread pool.
+
+The page of a cell that shows its source is one card, which `assets/cell.css` draws. The card shows the source in
+an editor, with a Run control in its corner. From the first run on, the printed output follows under a line, then
+the value or the message and trace of its error. The output keeps its first 1 MiB. Shift+Enter in the editor runs
+the cell too.
+
+The page of a cell that hides its source shows its output and its value without a card. A control in its corner
+runs it again. The text of the page takes the size of the code of the slide around its frame.
 
 A run keeps the previous value until it ends. The new value comes after the whole output. A failure outside the
 cell's code shows as the cell's error and in the log, and the next cell runs. Such a failure comes from the
@@ -31,7 +36,8 @@ forwarding of the output, or from a page that shows the output or the value.
 """
 module PlaygroundWorker
 
-using Bonito: Bonito, App, Asset, Button, CodeEditor, DOM, Observable, Session, on, route!
+using Bonito: Bonito, App, Asset, CodeEditor, DOM, Observable, Session, Styles, on, route!,
+              @js_str
 using HTTP: HTTP
 using JSON: JSON
 using REPL: REPL
@@ -50,27 +56,42 @@ end
 
 function Bonito.jsrender(session::Session, cell::Cell)
     assets = normpath(@__DIR__, "..", "..", "assets")
-    height = 24 * (count('\n', cell.source[]) + 2)
-    editor = CodeEditor("julia"; initial_source = cell.source[], height)
-    button = Button("Run")
-    on(button.value) do _
-        cell.source[] = editor.onchange[]
-    end
+    # The editor takes the height of the lines of the source. Before Ace loads, the unit lh gives it, the line height
+    # of the card. After, maxLines makes Ace set that height at each render.
+    editor = CodeEditor(
+        "julia"; initial_source = cell.source[], theme = "textmate", fontSize = "inherit",
+        maxLines = Inf, wrap = true, style = Styles("height" => "$(count('\n', cell.source[]) + 1)lh"))
+    # The card shows its output from the first run on. A cell marked autorun has run when the worker serves its page.
+    output = DOM.output(DOM.pre(cell.output), DOM.div(cell.value);
+        style = cell.echo && !cell.autorun ? "display: none" : "")
+    control = DOM.button("Run", DOM.kbd("⇧⏎"); type = "button", var"aria-keyshortcuts" = "Shift+Enter")
+    content = cell.echo ? [DOM.div(DOM.div(editor, control), output; class = "lcm-cell")] :
+              [DOM.button("↻ Run again"; type = "button"), output]
     shell = DOM.div(
-        Asset(joinpath(assets, "brand.css")),
+        Asset(joinpath(assets, "theme.css")),
         Asset(joinpath(assets, "code-theme.css")),
         Asset(joinpath(assets, "form-controls.css")),
+        Asset(joinpath(assets, "cell.css")),
         DOM.script(read(joinpath(@__DIR__, "lifecycle.js"), String)),
-        DOM.style("body { margin: 0; }"),
-        cell.echo ? editor : DOM.span(),
-        DOM.div(button),
-        DOM.pre(cell.output; style = "margin: 0"),
-        DOM.div(cell.value;
-            style = "display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); flex: 1 1 0; min-height: 0");
-        class = "lc-widget-shell",
-        style = "display: flex; flex-direction: column; gap: 8px; height: 100vh; box-sizing: border-box; " *
-                "padding: 8px; background: var(--lc-bg); color: var(--lc-text)"
+        content...;
+        class = "lc-widget-shell"
     )
+    # A run shows the output and evaluates the text of the editor, which holds the source of a hidden cell. The
+    # editor's Shift+Enter runs the cell and does not reach Ace.
+    Bonito.onload(session, shell,
+        js"""shell => {
+            const run = () => {
+                shell.querySelector('output').style.display = '';
+                $(cell.source).notify($(editor.onchange).value);
+            };
+            shell.querySelector('button').addEventListener('click', run);
+            shell.querySelector('.lcm-cell > div')?.addEventListener('keydown', event => {
+                if (event.key !== 'Enter' || !event.shiftKey) return;
+                event.preventDefault();
+                event.stopPropagation();
+                run();
+            }, true);
+        }""")
     return Bonito.jsrender(session, shell)
 end
 

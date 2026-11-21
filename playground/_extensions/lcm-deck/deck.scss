@@ -58,11 +58,15 @@ html, body {
 .reveal p { margin: 0 0 0.65em; }
 .reveal ul, .reveal ol { margin: 0.35em 0 0.6em 1.25em; }
 .reveal pre {
-  width: 100%; margin: 0; font-size: 0.78em; box-shadow: none;
+  width: 100%; margin: 0; box-shadow: none;
   border: 1px solid var(--lc-border-soft);
 }
-.reveal pre, .reveal code { color: var(--lc-code-text); background: var(--lc-code-bg); }
-.reveal code { font-family: "JuliaMono", "SFMono-Regular", Consolas, monospace; }
+/* The page of a cell reads the size of the code of its slide from the element of its frame. */
+.reveal pre, .lcm-live-viewport > .lc-widget-frame { font-size: 0.78em; }
+.reveal pre, .reveal code {
+  color: var(--lc-code-text); background: var(--lc-code-bg);
+  font-family: "JuliaMono", "SFMono-Regular", Consolas, monospace;
+}
 .reveal div.sourceCode, .reveal pre.sourceCode, .reveal pre code {
   max-height: none; overflow: visible; box-sizing: border-box;
 }
@@ -109,9 +113,7 @@ html, body {
 .lcm-live-viewport {
   position: relative; display: grid; width: 100%; height: 100%;
   min-width: 0; min-height: 0; margin: 0; overflow: hidden;
-  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
-  background: var(--lc-panel-bg); border: 1px solid var(--lc-border);
-  border-radius: var(--lc-radius); box-sizing: border-box;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr); box-sizing: border-box;
   contain: layout paint; isolation: isolate;
 }
 .lcm-live-viewport > .lc-widget-frame {
@@ -124,11 +126,16 @@ html, body {
   padding: var(--lcm-deck-gap); place-content: center; text-align: center;
   box-sizing: border-box; background: var(--lc-panel-bg);
 }
-/* The placeholder of a cell is its own source, left-aligned across the frame, or, when echo is false, one quiet
-   line. */
+/* The placeholder of a cell is its own source, where the live card stands, or, when echo is false, one quiet line.
+   It keeps the size of the slot, which Quarto reduces in a caption. */
+.reveal .lcm-live-viewport > .lcm-live-placeholder { font-size: 1em; }
 .reveal .lcm-live-placeholder > p { margin: 0; color: var(--lc-muted); font-size: 0.85em; }
 .reveal .lcm-live-placeholder:has(> :is(.code-copy-outer-scaffold, div.sourceCode)) {
-  grid-template-columns: minmax(0, 1fr); text-align: left;
+  grid-template-columns: minmax(0, 1fr); align-content: start; padding: 0; text-align: left;
+}
+/* While its frame loads, a cell that shows its source shows its placeholder, and the live card takes its place. */
+.lcm-live-loading .lcm-live-placeholder:has(> :is(.code-copy-outer-scaffold, div.sourceCode)) {
+  display: grid; z-index: 2;
 }
 .reveal .lcm-live-placeholder > :is(.code-copy-outer-scaffold, div.sourceCode) {
   max-height: 100%; min-height: 0; overflow: auto;
