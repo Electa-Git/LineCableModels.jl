@@ -84,6 +84,8 @@ end
         ("coaxial_circular_strands", :rho_cu, :Y),
         ("coaxial_circular_strands", :mu_steel, :Y),
         ("coaxial_circular_strands", :temperature, :Y),
+        ("coaxial_circular_strands", :r_strand, :Y),
+        ("coaxial_rectangular_strands", :w_strand, :Y),
         ("coaxial_rectangular_strands", :rho_cu, :Y),
         ("coaxial_rectangular_strands", :mu_steel, :Y)))
     formulation = CoaxialFormulation()
@@ -176,19 +178,24 @@ end
         differences = (
             sum(w * p.Z for (p, w) in zip(perturbed, (3 / 2, -2, 1 / 2))) / δ,
             sum(w * p.Y for (p, w) in zip(perturbed, (3 / 2, -2, 1 / 2))) / δ)
-        for (Q, Q0, D) in zip((result.Z, result.Y),
-            (first(perturbed).Z, first(perturbed).Y), differences)
-            scale = maximum(abs(Q0[i, i, k]) for i in axes(Q0, 1) for k in axes(Q0, 3))
-            relative = maximum(
-                abs(ForwardDiff.partials(part(Q[i]))[1] - part(D[i])) / abs(part(D[i]))
-            for i in eachindex(Q)
-            for part in (real, imag)
-            if abs(part(D[i])) * σ > 1e-9 * scale)
-            @test relative <= 1e-5
-        end
+        # The conductor keeps the outline of its fill, so the admittance does not follow
+        # the radius of a wire.
+        Y0 = first(perturbed).Y
+        @test count(abs(part(d)) * σ >
+                    1e-9 *
+                    maximum(abs(Y0[i, i, k]) for i in axes(Y0, 1) for k in axes(Y0, 3))
+        for d in last(differences) for part in (real, imag)) == 0
+        Q, Q0, D = result.Z, first(perturbed).Z, first(differences)
+        scale = maximum(abs(Q0[i, i, k]) for i in axes(Q0, 1) for k in axes(Q0, 3))
+        relative = maximum(
+            abs(ForwardDiff.partials(part(Q[i]))[1] - part(D[i])) / abs(part(D[i]))
+        for i in eachindex(Q)
+        for part in (real, imag)
+        if abs(part(D[i])) * σ > 1e-9 * scale)
+        @test relative <= 1e-5
     end
 
-    @testset "a bare screen has finite permeability and the derivative of its wire radius" begin
+    @testset "a bare screen has finite values and the derivative of its wire radius" begin
         v, σ = 1.0e-3, 1.0e-5
         δ = 1e-5 * v
         source = measurement(v, σ)
@@ -213,17 +220,9 @@ end
                 frequencies = [50.0, 1.0e5])
             compute(problem, CoaxialFormulation())
         end
-        for design in designs[1:3]
-            input = coaxial_input(design)
-            l = only(last(input.dielectric_ranges))
-            @test nominal(input.dielectric_r_in[l]) == nominal(input.dielectric_r_ex[l])
-            # The 20 equal wires share the current equally, each on the helix at 8 mm.
-            N = inv(pitch(Helix(LayRatio(10)), 8.0e-3))
-            μ₁ = input.dielectric_material[l].mu_r
-            r_e = last(input.r_ex)
-            @test isapprox(nominal(last(input.mu_r_ins)),
-                nominal(μ₁ * (1 + 4π^2 * N^2 * r_e^2)); rtol = 1e-14)
-        end
+        # No layer lies around the screen, which is the last part of the cable.
+        @test all(isempty(last(coaxial_input(design).dielectric_ranges))
+        for design in designs[1:3])
         @test all(isfinite(ForwardDiff.value(part(q))) &&
                   isfinite(ForwardDiff.partials(part(q))[1])
         for Q in (results[1].Z, results[1].Y) for q in Q for part in (real, imag))
@@ -275,16 +274,21 @@ end
         differences = (
             sum(w * p.Z for (p, w) in zip(perturbed, (3 / 2, -2, 1 / 2))) / δ,
             sum(w * p.Y for (p, w) in zip(perturbed, (3 / 2, -2, 1 / 2))) / δ)
-        for (Q, Q0, D) in zip((result.Z, result.Y),
-            (first(perturbed).Z, first(perturbed).Y), differences)
-            scale = maximum(abs(Q0[i, i, k]) for i in axes(Q0, 1) for k in axes(Q0, 3))
-            relative = maximum(
-                abs(ForwardDiff.partials(part(Q[i]))[1] - part(D[i])) / abs(part(D[i]))
-            for i in eachindex(Q)
-            for part in (real, imag)
-            if abs(part(D[i])) * σ > 1e-9 * scale)
-            @test relative <= 1e-5
-        end
+        # The conductor keeps the outline of its fill, so the admittance does not follow
+        # the radius of a wire.
+        Y0 = first(perturbed).Y
+        @test count(abs(part(d)) * σ >
+                    1e-9 *
+                    maximum(abs(Y0[i, i, k]) for i in axes(Y0, 1) for k in axes(Y0, 3))
+        for d in last(differences) for part in (real, imag)) == 0
+        Q, Q0, D = result.Z, first(perturbed).Z, first(differences)
+        scale = maximum(abs(Q0[i, i, k]) for i in axes(Q0, 1) for k in axes(Q0, 3))
+        relative = maximum(
+            abs(ForwardDiff.partials(part(Q[i]))[1] - part(D[i])) / abs(part(D[i]))
+        for i in eachindex(Q)
+        for part in (real, imag)
+        if abs(part(D[i])) * σ > 1e-9 * scale)
+        @test relative <= 1e-5
     end
 
     @testset "a wire flush with its fill has finite values and uncertainties" begin

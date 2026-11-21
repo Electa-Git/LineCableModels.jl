@@ -1,38 +1,20 @@
 """
 $(TYPEDSIGNATURES)
 
-Return the cross-section of the one region that stands for a conductor. The conductor has
-the outline `O`, and `inner` is the outline of the part inside it in its stack. Its metal has
-the cross-sections `S`.
+Return the cross-section of the one region that stands for a conductor. It is the outline
+`O` that the conductor declares, such as the container of the fill of a stranded conductor.
+`inner` is the outline of the part inside the conductor in its stack.
 
-Inside a circle, the cross-section is a tube about the center of `O`. It reaches the
-farthest extent of the metal from that center. It begins where the part inside it ends, and
-it is a circle when there is none.
+Inside a circle, the cross-section is the circle `O`. Around a part, it is the annulus
+about the center of `O` that begins where that part ends. Any other outline is the
+cross-section itself.
 
-Any other outline moves inward until it meets the metal. The cross-section is the region
-inside its parallel at the nearest distance from the metal to the outline. Metal that
-touches the outline, within `tolerance` of the extent of `O`, leaves the outline where it
-is, and the cross-section is `O` itself.
-
-# Errors
-
-- Throws `DomainError` where the inward parallel of the outline fails, as
-  `parallel(contour, d)` refuses it. It fails for a nearest distance at or above the radius
-  of a rounded corner of the outline.
+The cross-section does not follow the metal inside the outline. The fill between the wires
+and the fill between the wires and the outline both lie inside it.
 """
-function flatten(O::Circle, ::EmptyBoundary, S::AbstractVector{<:AbstractShape})
-    return Circle(maximum(shape -> support(resolve(inv(O.at), shape)), S), O.at)
-end
-function flatten(O::Circle, inner::Circle, S::AbstractVector{<:AbstractShape})
-    return Annulus(inner.r, maximum(shape -> support(resolve(inv(O.at), shape)), S), O.at)
-end
-function flatten(O::AbstractPrimitive, ::EmptyBoundary, S::AbstractVector{<:AbstractShape})
-    outline = Contour(O)
-    s = minimum(clearance(a, b)[3]
-    for shape in S for a in outline.outer for b in Contour(shape).outer)
-    nominal(s) <= tolerance(support(O)) && return O
-    return ArcPolygon(parallel(outline, -s).outer)
-end
+flatten(O::Circle, ::EmptyBoundary) = O
+flatten(O::Circle, inner::Circle) = Annulus(inner.r, O.r, O.at)
+flatten(O::AbstractPrimitive, ::EmptyBoundary) = O
 
 """
 $(TYPEDSIGNATURES)
@@ -55,8 +37,7 @@ Its geometric mean radius ``g`` follows from
 
 where ``g_i`` is the [`gmr`](@ref) of region ``i``. The cross-section ``S`` of the one
 region is what [`flatten`](@ref) gives the outline `O` outside `inner`. It is a
-circle or an annulus inside a round outline, and any other outline moved inward until it
-meets the metal. The region is
+circle or an annulus inside a round outline, and any other outline itself. The region is
 the [`Region`](@ref) of the cross-section ``S`` with the resistance ``R`` and the geometric
 mean radius ``g``. The method sums the differences
 ``\\log \\operatorname{gmr}(S, 0) - \\log g_i`` and
@@ -106,7 +87,7 @@ function flatten(inner::Union{EmptyBoundary, AbstractShape}, terminal::Terminal,
         tag = only(placed.source.tag
         for placed in pieces if placed.source.material isa CONDUCTOR)
     end
-    return flatten(terminal.name, flatten(O, inner, S), S, media,
+    return flatten(terminal.name, flatten(O, inner), S, media,
         [strand.ℓ for strand in strands], [strand.g for strand in strands],
         [strand.N for strand in strands], tag)
 end
@@ -193,10 +174,9 @@ $(TYPEDSIGNATURES)
 
 Reduce a stack to one region per terminal and per dielectric layer, from the inside out.
 Each terminal becomes one region, as [`flatten`](@ref) of a terminal gives it. A round
-conductor is a tube, and the outline of any other conductor moves inward to its metal. The
-fill of its group beyond it is a layer of its own. The layer has no width where the metal
-ends at the container of the group. A group around a terminal is the conductor of that
-terminal.
+conductor is a circle or a tube, and any other conductor keeps its outline. The fill of its
+group lies inside that region and is no layer. A group around a terminal is the conductor of
+that terminal.
 
 The dielectric parts of a terminal, before its conductive parts or after them, are layers
 of the stack. Any other group is one layer of the composite material of its regions, by
@@ -256,15 +236,15 @@ Reduce a cable design to the flattened stack of its resolved parts.
 """
 flatten(design::CableDesign) = flatten(design.tree)
 
-# A terminal adds its one region to the flattened parts `items`, outside the last of them,
-# then the fill beyond its metal. A terminal over one region does not read the outline
-# inside it.
+# A terminal adds its one region to the flattened parts `items`, outside the last of them.
+# A terminal over one region does not read the outline inside it.
 function flatten(items::Vector{AbstractCablePart}, terminal::Terminal)
     validate(terminal, flatten, items)
-    flat = flatten(isempty(items) ? EmptyBoundary() : boundary(last(items)), terminal,
-        boundary(terminal.part), resolve(NamedTuple[], Placement(0, 0), 1.0, 0.0, terminal))
-    push!(items, flat)
-    return flatten(items, flat, terminal.part)
+    push!(items,
+        flatten(isempty(items) ? EmptyBoundary() : boundary(last(items)), terminal,
+            boundary(terminal.part),
+            resolve(NamedTuple[], Placement(0, 0), 1.0, 0.0, terminal)))
+    return items
 end
 
 # The conductive parts of the stack of a terminal are its conductor. Its dielectric parts
@@ -306,15 +286,15 @@ function validate(terminal::Terminal, ::typeof(flatten), after::Int)
     return terminal
 end
 
-# The conductor of the stack of a terminal adds its one region to `items`, then the fill
-# beyond its metal. `conductor` is the outermost conductive part of the stack, and `strands`
-# lists the conductive regions of the terminal.
+# The conductor of the stack of a terminal adds its one region to `items`. `conductor` is
+# the outermost conductive part of the stack, and `strands` lists the conductive regions of
+# the terminal.
 function flatten(items::Vector{AbstractCablePart}, @nospecialize(terminal::Terminal),
         @nospecialize(conductor::AbstractCablePart), strands::Vector)
-    flat = flatten(isempty(items) ? EmptyBoundary() : boundary(last(items)), terminal,
-        boundary(conductor), strands)
-    push!(items, flat)
-    return flatten(items, flat, conductor)
+    push!(items,
+        flatten(isempty(items) ? EmptyBoundary() : boundary(last(items)), terminal,
+            boundary(conductor), strands))
+    return items
 end
 
 # One region with all the metal of a terminal is its conductor, with the lay of its turns or
@@ -420,36 +400,6 @@ function flatten(::Vector{AbstractCablePart}, part::AbstractCablePart)
         "flatten forms a layer of a stack from a group or a region; " *
         "a $(nameof(typeof(part))) of the stack is neither"))
 end
-
-# The fill of a round group reaches from the tube `core` of its terminal to its container.
-# It is a layer of the stack. Where the metal ends at the container the layer has no width,
-# and its two radii have their own derivatives. A stack ends at its last part, and any other
-# part ends at its metal.
-function flatten(items::Vector{AbstractCablePart}, core::Terminal,
-        group::Group{<:CablePart{
-            <:Region, <:PerforatedShape{<:Real, <:Union{Circle, Annulus}}}})
-    container = group.fill.shape.outer
-    push!(items,
-        Region(group.fill.source.tag,
-            Annulus(r_ex(boundary(core)), r_ex(container), container.at),
-            group.fill.source.material))
-    return items
-end
-
-# The fill of any other group reaches from the outline of its conductor to its container. It
-# is the layer of the nearest distance between the two, which an offset declares.
-function flatten(items::Vector{AbstractCablePart}, core::Terminal,
-        group::Group{<:CablePart{<:Region, <:PerforatedShape}})
-    container = Contour(group.fill.shape.outer)
-    conductor = Contour(boundary(core))
-    s = minimum(clearance(a, b)[3] for a in container.outer for b in conductor.outer)
-    push!(items, Region(group.fill.source.tag, Offset(s), group.fill.source.material))
-    return items
-end
-function flatten(items::Vector{AbstractCablePart}, core::Terminal, stack::Stack)
-    return flatten(items, core, last(stack.items))
-end
-flatten(items::Vector{AbstractCablePart}, ::Terminal, ::AbstractCablePart) = items
 
 """
 $(TYPEDSIGNATURES)

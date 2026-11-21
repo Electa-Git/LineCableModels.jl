@@ -33,34 +33,20 @@ using LineCableModels.Commons: tolerance
               Circle(2e-3, Placement(5e-3, 0))
     end
 
-    @testset "a round outline gives the tube up to the farthest metal" begin
-        wires = [Circle(1e-3, Placement(3e-3cos(θ), 3e-3sin(θ))) for θ in (0:5) .* (π / 3)]
-        tube = flatten(Circle(5e-3), Circle(2e-3), wires)
-        @test [r_in(tube), r_ex(tube)] ≈ [2e-3, 4e-3]
-        solid = flatten(Circle(5e-3), EmptyBoundary(), wires)
-        @test r_in(solid) == 0
-        @test r_ex(solid) ≈ 4e-3
+    @testset "a round outline is the cross-section, from where the part inside it ends" begin
+        tube = flatten(Circle(5e-3), Circle(2e-3))
+        @test [r_in(tube), r_ex(tube)] == [2e-3, 5e-3]
+        @test flatten(Circle(5e-3), EmptyBoundary()) === Circle(5e-3)
         # The tube lies about the center of its outline.
         at = Placement(20e-3, -5e-3)
-        moved = flatten(Circle(5e-3, at), Circle(2e-3, at),
-            [Circle(1e-3, at * wire.at) for wire in wires])
-        @test [r_in(moved), r_ex(moved)] ≈ [2e-3, 4e-3]
+        moved = flatten(Circle(5e-3, at), Circle(2e-3, at))
+        @test [r_in(moved), r_ex(moved)] == [2e-3, 5e-3]
         @test moved.at == at
     end
 
-    # The wires of 1 mm radius lie 1 mm from the short sides of a bar of 10 mm by 5 mm. The
-    # bar moves inward by 1 mm, and the cross-section has 8 mm by 3 mm. Wires that touch
-    # the short sides leave the bar as it is.
-    @testset "any other outline moves inward until it meets the metal" begin
+    @testset "any other outline is the cross-section itself" begin
         bar = Rectangle(10e-3, 5e-3)
-        wires = [Circle(1e-3, Placement(x, 0)) for x in (-3e-3, -1e-3, 1e-3, 3e-3)]
-        inner = flatten(bar, EmptyBoundary(), wires)
-        @test area(inner) ≈ 8e-3 * 3e-3 rtol = 1e-12
-        @test perimeter(inner) ≈ 2 * (8e-3 + 3e-3) rtol = 1e-12
-        reaching = [Circle(1e-3, Placement(x, 0)) for x in (-4e-3, 4e-3)]
-        whole = flatten(bar, EmptyBoundary(), reaching)
-        @test area(whole) ≈ area(bar) rtol = 1e-12
-        @test perimeter(whole) ≈ perimeter(bar) rtol = 1e-12
+        @test flatten(bar, EmptyBoundary()) === bar
     end
 
     @testset "a terminal over one region that is not round is its declaration" begin
@@ -75,25 +61,21 @@ using LineCableModels.Commons: tolerance
         @test flatten(Terminal(:core, bar)) == Terminal(:core, bar)
     end
 
-    # A wire of 5 mm radius lies 5 mm inside a square fill of 20 mm. The square moves
-    # inward by 5 mm to the wire, and the fill beyond it is a layer of 5 mm.
-    @testset "a conductor in a fill that is not round ends at its metal" begin
+    # A wire of 5 mm radius lies 5 mm inside a square fill of 20 mm. The conductor is the
+    # square of the fill, and the fill is no layer.
+    @testset "a conductor in a fill that is not round is the outline of the fill" begin
         square = Rectangle(20.0e-3, 20.0e-3)
         design = build(CableDesign, "square",
             Terminal(:core,
                 Group(Region(:fill, square, polymer), Region(:wire, Circle(5.0e-3), copper))),
             Region(:insulation, Offset(2.0e-3), polymer))
-        core, layer, insulation = flatten(design.tree).items
+        core, insulation = flatten(design.tree).items
         @test core.part.tag == :core
-        inner = core.part.primitive
-        @test area(inner) ≈ 100.0e-6 rtol = 1e-12
-        @test perimeter(inner) ≈ 40.0e-3 rtol = 1e-12
-        # The inner square has the resistance and the geometric mean radius of the wire.
-        @test core.part.material.rho / area(inner) ≈ copper.rho / (π * 5.0e-3^2) rtol = 1e-12
-        @test gmr(inner, core.part.material.mu_r) ≈ gmr(Circle(5.0e-3), 1.0) rtol = 1e-12
+        @test core.part.primitive === square
+        # The square has the resistance and the geometric mean radius of the wire.
+        @test core.part.material.rho / area(square) ≈ copper.rho / (π * 5.0e-3^2) rtol = 1e-12
+        @test gmr(square, core.part.material.mu_r) ≈ gmr(Circle(5.0e-3), 1.0) rtol = 1e-12
         @test core.part.material.alpha ≈ copper.alpha
-        @test (layer.tag, layer.material) == (:fill, polymer)
-        @test layer.primitive.t ≈ 5.0e-3 rtol = 1e-12
         @test insulation == Region(:insulation, Offset(2.0e-3), polymer)
     end
 
@@ -153,7 +135,8 @@ using LineCableModels.Commons: tolerance
 
     # The core of a Milliken cable is one group around seven groups of wires. One group is
     # the round center, and six are segments. The wires of a segment lie on two arcs about
-    # the center of the cable, inside a wedge. A binder of paper lies around the segments.
+    # the center of the cable, inside a wedge. The conductor is the circle of the fill of
+    # paper around the segments.
     @testset "the groups inside a group associate once each, then together" begin
         paper = Material(:insulator, 1.0e12, 3.5)
         a = 1.0e-3
@@ -172,11 +155,9 @@ using LineCableModels.Commons: tolerance
                     Stack(center, Repeat(CircularPattern(6; r = 0), segment)))),
             Region(:insulation, Offset(10.0e-3), polymer))
         @test [(row.name, length(row.regions)) for row in design.terminals] == [(:core, 37)]
-        core, binder, insulation = flatten(design.tree).items
+        core, insulation = flatten(design.tree).items
         region = core.part.part
-        @test [r_in(region.primitive), r_ex(region.primitive)] ≈ [0, 7.7e-3]
-        @test (binder.tag, binder.material) == (:core_fill, paper)
-        @test [r_in(binder.primitive), r_ex(binder.primitive)] ≈ [7.7e-3, 7.9e-3]
+        @test region.primitive === Circle(7.9e-3)
         # The 7 wires of the center come first, then the 5 wires of each segment. Equal
         # wires have conductances in the inverse ratio of their overlengths.
         wires = [placed.shape
@@ -206,14 +187,13 @@ using LineCableModels.Commons: tolerance
         turns = [0; fill(inv(2 * 2a * 12), 6);
                  repeat([fill(inv(2 * 4.7e-3 * 14), 2); fill(inv(2 * 6.7e-3 * 14), 3)], 6)]
         N = sum(G .* turns) / sum(G)
-        @test core.part.helix.dir / pitch(core.part.helix, 7.7e-3) ≈ N rtol = 1e-12
+        @test core.part.helix.dir / pitch(core.part.helix, 7.9e-3) ≈ N rtol = 1e-12
         # The core computes as the solid conductor of that resistance, that geometric mean
         # radius and those turns does.
         solid = build(CableDesign, "solid",
             Terminal(:core,
-                Lay(Helix(LayRatio(1 / (2 * 7.7e-3 * N))),
-                    Region(:core, Circle(7.7e-3), R, exp(log_g), 20, copper.alpha))),
-            Region(:core_fill, Offset(0.2e-3), paper),
+                Lay(Helix(LayRatio(1 / (2 * 7.9e-3 * N))),
+                    Region(:core, Circle(7.9e-3), R, exp(log_g), 20, copper.alpha))),
             Region(:insulation, Offset(10.0e-3), polymer))
         results = map((design, solid)) do cable
             system = build(CableSystem, [cable], [Placement(0.0, -1.0)];
@@ -319,14 +299,18 @@ using LineCableModels.Commons: tolerance
         @test flatten(inside.tree) == flatten(alone.tree) ==
               Stack(Terminal(:core, bar), layer)
         @test flatten(under.tree) == flatten(twice.tree) == flatten(alone.tree)
-        # A group of one wire that fills its tube flattens to that wire. The fill beyond the
-        # wire flattens to the layer that follows the wire in the second cable.
+        # A group of one wire that fills its container flattens to that wire. A wire inside
+        # a wider container flattens to the circle of the container, with the resistance of
+        # the wire.
         wire = Region(:wire, Circle(5e-3), copper)
+        filling = build(CableDesign, "filling",
+            Terminal(:core, Group(Region(:fill, Circle(5e-3), polymer), wire)))
+        @test flatten(filling.tree) == Stack(Terminal(:core, wire))
         grouped = build(CableDesign, "grouped",
             Terminal(:core, Group(Region(:fill, Circle(6e-3), polymer), wire)))
-        apart = build(CableDesign, "apart", Terminal(:core, wire),
-            Region(:fill, Annulus(5e-3, 6e-3), polymer))
-        @test flatten(grouped.tree) == flatten(apart.tree)
+        conductor = only(flatten(grouped.tree).items).part
+        @test conductor.primitive === Circle(6e-3)
+        @test conductor.material.rho / 6e-3^2 ≈ copper.rho / 5e-3^2 rtol = 1e-12
         # One region that fills a container other than a circle flattens to that region too.
         for shape in
             (LineCableModels.Sector(0, 10e-3, 2π / 3, 1e-3, 1.5e-3, Placement(0, 0)),
@@ -394,8 +378,8 @@ using LineCableModels.Commons: tolerance
     end
 
     # Metal of two terminals in contact is one node of the circuit. Wires of radius 1 mm
-    # lie at 2 mm from the center. They touch a container of 3 mm, and a container of
-    # 3.5 mm leaves 0.5 mm of fill around them.
+    # lie at 2 mm from the center, in a container of 3 mm or of 3.5 mm. The conductor is the
+    # circle of its container, and a screen on the container is in contact with it.
     @testset "two terminals of a stack lie apart" begin
         contact = "the terminals :core and :screen are in contact with no dielectric between them"
         screen = Terminal(:screen, Region(:screen, Offset(1.0e-3), copper))
@@ -410,10 +394,8 @@ using LineCableModels.Commons: tolerance
             Repeat(CircularPattern(6; r = 2.0e-3), Region(:wire, Circle(1.0e-3), copper)))
         @test_throws contact flatten(build(CableDesign, "reached",
             Terminal(:core, Group(Region(:core_fill, Circle(3.0e-3), air), strands)), screen))
-        short = flatten(build(CableDesign, "short",
+        @test_throws contact flatten(build(CableDesign, "short",
             Terminal(:core, Group(Region(:core_fill, Circle(3.5e-3), air), strands)), screen))
-        @test [r_in(short.items[2].primitive), r_ex(short.items[2].primitive)] ≈
-              [3.0e-3, 3.5e-3]
         sector = Terminal(:core,
             Region(:core,
                 LineCableModels.Sector(
@@ -437,13 +419,13 @@ using LineCableModels.Commons: tolerance
             Terminal(:sheath, Region(:sheath, Offset(1.0e-3), copper)),
             Region(:jacket, Offset(2.0e-3), polymer))
         flat = flatten(design.tree)
-        core, fill_layer, insulation, sheath, jacket = flat.items
-        @test (core.name, fill_layer.tag, insulation.tag, sheath.name, jacket.tag) ==
-              (:core, :core_fill, :insulation, :sheath, :jacket)
-        # The fill beyond the wires is a layer of air, and the insulation is its annulus.
+        core, insulation, sheath, jacket = flat.items
+        @test (core.name, insulation.tag, sheath.name, jacket.tag) ==
+              (:core, :insulation, :sheath, :jacket)
+        # The wires end 0.5 mm inside the container of their fill. The conductor is the
+        # circle of the container, and the insulation is its annulus.
         tube = core.part.part.primitive
-        @test [r_in(tube), r_ex(tube)] ≈ [0, 7.5e-3]
-        @test [r_in(fill_layer.primitive), r_ex(fill_layer.primitive)] ≈ [7.5e-3, 8.0e-3]
+        @test tube === Circle(8.0e-3)
         @test [r_in(insulation.primitive), r_ex(insulation.primitive)] ≈ [8.0e-3, 11.0e-3]
         # The lay over the region of the core gives the turns of its current. Its helix has
         # the lay length 1 / N. The layers of the interval have the materials of their
@@ -455,7 +437,6 @@ using LineCableModels.Commons: tolerance
                  fill(inv(helix.dir * pitch(helix, radii[2])), 12)]
         N = sum(G .* turns) / sum(G)
         @test core.part.helix.dir / pitch(core.part.helix, r_ex(tube)) ≈ N rtol = 1e-12
-        @test fill_layer.material === air
         @test insulation.material === polymer
         # A tube of one annulus has no turns.
         @test sheath.part.material === copper
@@ -464,11 +445,9 @@ using LineCableModels.Commons: tolerance
         reached = build(CableDesign, "reached",
             Terminal(:core, Group(Region(:core_fill, Circle(7.5e-3), air), strands)),
             Region(:insulation, Offset(3.0e-3), polymer))
-        # Wires that reach the container of their group leave its fill as a layer of no
-        # width.
-        core, flush, insulation = flatten(reached.tree).items
-        @test flush.tag == :core_fill && flush.material === air
-        @test r_in(flush.primitive) ≈ r_ex(flush.primitive) ≈ 7.5e-3
+        # Wires that reach the container of their group give the same two parts.
+        core, insulation = flatten(reached.tree).items
+        @test core.part.part.primitive === Circle(7.5e-3)
 
         nested = build(CableDesign, "nested",
             Stack(Terminal(:core, Region(:wire, Circle(2e-3), copper)),
@@ -497,18 +476,17 @@ using LineCableModels.Commons: tolerance
     end
 
     @testset "a group around a terminal is the conductor of that terminal" begin
-        # A core in a fill is the core with a layer of the fill around it.
+        # A core in a fill is the circle of the fill, with the resistance of the core.
         filled = build(CableDesign, "filled",
-            Group(Region(:core_insulation, Circle(16.0e-3), polymer),
+            Group(Region(:core_fill, Circle(16.0e-3), polymer),
                 Terminal(:core, Region(:core, Circle(10.0e-3), copper))),
+            Region(:insulation, Offset(4.0e-3), polymer),
             Terminal(:screen, Region(:screen, Offset(1.0e-3), copper)))
-        core, layer, screen = flatten(filled.tree).items
+        core, insulation, screen = flatten(filled.tree).items
         @test core.name == :core
-        @test [r_in(core.part.primitive), r_ex(core.part.primitive)] ≈ [0, 10.0e-3]
-        @test core.part.material.rho ≈ copper.rho && core.part.material.mu_r ≈ copper.mu_r
-        @test layer.tag == :core_insulation
-        @test [r_in(layer.primitive), r_ex(layer.primitive)] ≈ [10.0e-3, 16.0e-3]
-        @test screen.part.primitive === Annulus(16.0e-3, 17.0e-3)
+        @test core.part.primitive === Circle(16.0e-3)
+        @test core.part.material.rho / 16.0e-3^2 ≈ copper.rho / 10.0e-3^2 rtol = 1e-12
+        @test screen.part.primitive === Annulus(20.0e-3, 21.0e-3)
         # A fill around a rod and the wires of a terminal gives a tube from the axis.
         courses = [Lay(Helix(LayRatio(12)),
                        Repeat(CircularPattern(n; r = 3.0e-3k),
@@ -555,13 +533,12 @@ using LineCableModels.Commons: tolerance
     @testset "a group about a center lies about that center when flattened" begin
         at = Placement(30e-3, 0)
         design = build(CableDesign, "aside",
-            Group(Region(:core_insulation, Circle(16.0e-3, at), polymer),
+            Group(Region(:core_fill, Circle(16.0e-3, at), polymer),
                 Terminal(:core, Region(:core, Circle(10.0e-3, at), copper))),
             Region(:jacket, Offset(2.0e-3), polymer))
-        @test flatten(design.tree) == Stack(
-            Terminal(:core, Region(:core, Circle(10.0e-3, at), copper)),
-            Region(:core_insulation, Annulus(10.0e-3, 16.0e-3, at), polymer),
-            Region(:jacket, Annulus(16.0e-3, 16.0e-3 + 2.0e-3, at), polymer))
+        core, jacket = flatten(design.tree).items
+        @test core.part.primitive === Circle(16.0e-3, at)
+        @test jacket == Region(:jacket, Annulus(16.0e-3, 16.0e-3 + 2.0e-3, at), polymer)
     end
 
     @testset "a cable of single regions that are not round is its own flattened form" begin

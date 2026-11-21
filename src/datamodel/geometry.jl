@@ -94,7 +94,7 @@ type that they promote to with `Float64`.
 
 - Throws `DomainError` when `ri` is negative or not finite, or when `ro` is not finite or
   lies below `ri` by more than `tolerance(ro)`, on `nominal` values. An annulus whose radii
-  tie has no width, as the fill beyond metal that reaches its container.
+  tie has no width.
 """
 function Annulus(ri::Real, ro::Real, at::Placement)
     T = promote_type(Float64, typeof(ri), typeof(ro), eltype(at))
