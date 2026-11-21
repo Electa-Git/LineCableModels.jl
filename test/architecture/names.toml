@@ -63,7 +63,7 @@ prepositions = ["at"]
 
 [global.verbs]
 validate = "check an input, a computed medium or a result before its consumer uses it; return it unchanged, or throw; warn once where it is computable but questionable"
-resolve = "give a declaration what its context determines: a declared part or layer its geometry against the outline inside it, a shape its place in a frame, a resolved part its rows in the tables of its design, its strands under a terminal and its outermost regions inside a fill, and a flattened part its rows in the coaxial input"
+resolve = "give a declaration what its context determines: a declared part or layer its geometry against the outline inside it, a shape its place in a frame, a resolved part its rows in the tables of its design, its strands under a terminal and its outermost regions inside a fill, the round wires of a strand their pressed outlines in a container that does not hold them, the resolved courses of that strand the places of the pressed wires, and a flattened part its rows in the coaxial input"
 build = "construct a completed object of a type from its declarations"
 compute = "run one computation of a problem by a formulation, on the backend that runs it"
 select = "fit a user's selection to the slot or option key it fills, lifting a Symbol to its type"
@@ -152,7 +152,7 @@ lifts = ["select"]
 
 [register.Commons.public]
 validate = "check an input, a computed medium or a result before its consumer uses it; return it unchanged, or throw; warn once where it is computable but questionable"
-resolve = "give a declaration what its context determines: a declared part or layer its geometry against the outline inside it, a shape its place in a frame, a resolved part its rows in the tables of its design, its strands under a terminal and its outermost regions inside a fill, and a flattened part its rows in the coaxial input"
+resolve = "give a declaration what its context determines: a declared part or layer its geometry against the outline inside it, a shape its place in a frame, a resolved part its rows in the tables of its design, its strands under a terminal and its outermost regions inside a fill, the round wires of a strand their pressed outlines in a container that does not hold them, the resolved courses of that strand the places of the pressed wires, and a flattened part its rows in the coaxial input"
 build = "construct a completed object of a type from its declarations"
 compute = "run one computation of a problem by a formulation, on the backend that runs it"
 select = "fit a user's selection to the slot or option key it fills, lifting a Symbol to its type"
@@ -233,7 +233,7 @@ screen = "a screen layer of a thickness around the part inside it"
 sheath = "a sheath layer of a thickness around the part inside it"
 bedding = "a bedding layer of a thickness around the part inside it"
 jacket = "a jacket layer of a thickness around the part inside it"
-stranded = "a stranded conductor: courses of round wires or rectangular strands on the part inside it, or about the center of the cable, inside an outline that a fill completes"
+stranded = "a stranded conductor: courses of round wires or rectangular strands on the part inside it, or about the center of the cable, inside an outline that a fill completes; round wires that the outline does not hold are pressed into it, each keeping its area"
 wires = "a course of round wires laid on the part inside it, in a fill as thick as the wires; its tag names its role"
 tape = "a tape wound on the part inside it: one or more rectangular strips that a circular pattern bends into sectors of their area"
 trefoil = "the placements of three cables on the vertices of an equilateral triangle at a spacing"

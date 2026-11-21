@@ -1,4 +1,5 @@
 using LineCableModels.DataModel: gmr, EmptyBoundary
+using LineCableModels.BaseGeometry: Contour, gmd
 using LineCableModels.Commons: tolerance
 
 @testset "DataModel flatten" begin
@@ -539,6 +540,57 @@ using LineCableModels.Commons: tolerance
         core, jacket = flatten(design.tree).items
         @test core.part.primitive === Circle(16.0e-3, at)
         @test jacket == Region(:jacket, Annulus(16.0e-3, 16.0e-3 + 2.0e-3, at), polymer)
+    end
+
+    @testset "the wires of a strand that cross their container take pressed outlines" begin
+        aluminum = Material(:conductor, 2.8264e-8, 1, 1, 20, 0.00429)
+        sector = LineCableModels.Sector(
+            0, 10.24e-3, deg2rad(119.0), 1.1e-3 / sind(60), 1.02e-3, Placement(0, 0))
+        a = 1.05e-3
+        core = stranded(aluminum; shape = Circle(a), n = (1, 6, 12), lay = LayRatio(12),
+            boundary = sector, fill = air)
+        design = build(CableDesign, "sector", Terminal(:core, core),
+            Region(:insulation, Offset(1.1e-3), polymer))
+        wires = [placed.shape
+                 for placed in design.regions if placed.source.material === aluminum]
+        @test length(wires) == 19
+        # Each wire keeps its area and lies within the sector. The common region of any two
+        # wires is empty.
+        @test all(wire -> isapprox(area(wire), π * a^2; rtol = 1e-7), wires)
+        @test all(wire -> wire ⊆ sector, wires)
+        @test all(isempty((Contour(wires[i]) ∩ Contour(wires[j])).outer)
+        for i in 1:19 for j in (i + 1):19)
+        # The flattened conductor is the sector. Its metal is 19 round wires at the
+        # centroids of the pressed wires. The lays are those of the round strand. The
+        # central wire lies straight, and the others have the overlength of their lay ratio.
+        region = flatten(design).items[1].part.part
+        @test region.primitive == sector
+        ℓ = sqrt(1 + (π / 12)^2)
+        @test region.material.rho / area(sector) ≈ aluminum.rho / (π * a^2 * (1 + 18 / ℓ)) rtol = 1e-7
+        w = [1; fill(1 / ℓ, 18)] ./ (1 + 18 / ℓ)
+        # Round wires that overlap at their places have the geometric mean distance of
+        # their disks.
+        round = [Circle(a, Placement(centroid(wire)...)) for wire in wires]
+        g = exp(sum(w .^ 2) * log(a * exp(-1 / 4)) +
+                2sum(w[i] * w[j] * log(gmd(round[i], round[j]))
+        for i in 1:19 for j in (i + 1):19))
+        @test gmr(region.primitive, region.material.mu_r) ≈ g rtol = 1e-9
+
+        # The round strand lies unchanged in the circle around it, and a smaller circle
+        # presses it about its center.
+        insulation = Region(:insulation, Offset(1.0e-3), polymer)
+        seven(R) = build(CableDesign, "seven",
+            Terminal(:core,
+                stranded(copper; shape = Circle(a), n = (1, 6), lay = LayRatio(12),
+                    boundary = Circle(R), fill = air)), insulation)
+        @test all(placed -> placed.shape isa Circle, seven(3a).regions[1:7])
+        pressed = [placed.shape for placed in seven(2.8a).regions[1:7]]
+        @test all(wire -> isapprox(area(wire), π * a^2; rtol = 1e-7), pressed)
+        @test hypot(centroid(pressed[1])...) <= 1e-9
+        @test all(hypot(centroid(pressed[k])...) ≈ hypot(centroid(pressed[2])...)
+        for k in 3:7)
+        # Wires of more area than their container do not fit in it.
+        @test_throws DomainError seven(2.5a)
     end
 
     @testset "a cable of single regions that are not round is its own flattened form" begin

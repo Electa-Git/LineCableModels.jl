@@ -290,6 +290,11 @@ course lies on the course inside it, at no offset from its outline. Each course 
 lay and the angle of its first member. A circular pattern bends a rectangular strand into an
 annular sector of the same area, around the part inside its course.
 
+Round wires inside `boundary` keep their form. The group presses round wires that cross
+`boundary` into it, as rolls press a round strand into a sector. Each wire keeps its area
+and the lay of its course. Declare such a strand about the center of its own frame, with no
+part inside it. Its `boundary` is a primitive without a bore.
+
 # Keywords
 
 - `shape`: cross-section of one strand, a circle or a rectangle.
@@ -311,8 +316,9 @@ annular sector of the same area, around the part inside its course.
 # Errors
 
 - Throws `DimensionMismatch` when `lay` or `φ0` gives neither one value nor one per course.
-- Throws `DomainError` when a course does not fit on the course inside it, or when a wire or
-  sector crosses `boundary`.
+- Throws `DomainError` when a course does not fit on the course inside it, or when a
+  rectangular strand crosses `boundary`.
+- Throws `DomainError` when round wires that cross `boundary` have at least its area.
 - Throws `DomainError` when a rectangular strand has no part inside its course to bend
   around.
 """
