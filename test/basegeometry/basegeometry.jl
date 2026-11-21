@@ -1,5 +1,6 @@
 using LineCableModels.BaseGeometry: Segment, Arc, EllipticArc, Curve, Contour, draw,
-                                    clearance, apsides, lowest, vertex, istangent
+                                    clearance, apsides, lowest, vertex, istangent,
+                                    stationary
 
 struct RecordingTarget
     curves::Vector{Union{Segment, Arc}}
@@ -292,6 +293,17 @@ end
         @test all(abs.(q .- (0.0, 5e-3)) .<= 1e-15)
         @test @inferred(clearance(upper, half)) == (q, p, d, t, s)
         @test clearance(Arc(Placement(0, 12e-3, -π), 8e-3, π), upper)[3] == 0
+    end
+
+    @testset "a circle that crosses an elliptic arc twice gives both crossings" begin
+        quarter = EllipticArc(Placement(0, 0), 12e-3, 7e-3, 0, π / 2)
+        circle = Arc(Placement(10e-3, 2.2e-3), 1.3e-3, 2π)
+        crossings = [(s, t) for (s, t, d) in stationary(circle, quarter) if d == 0]
+        @test length(crossings) == 2
+        for (s, t) in crossings
+            @test all(abs.(circle(s) .- quarter(t)) .<= 1e-15)
+        end
+        @test [(t, s) for (s, t, d) in stationary(quarter, circle) if d == 0] == crossings
     end
 
     @testset "the clearance of two elliptic arcs of one ellipse" begin

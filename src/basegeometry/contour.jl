@@ -608,7 +608,10 @@ the arc's ends.
 On a piece inside the arc's angle, the distance to the arc is
 ``\\lvert\\lvert q-O\\rvert-r\\rvert``. There, the piece's nearest apsis about ``O`` gives it
 outside the circle and its farthest apsis inside, each where it lies inside the piece.
-Otherwise `bisect` finds a crossing between them, at ``d=0``.
+Otherwise `bisect` finds a crossing between them, at ``d=0``. It finds one more between
+the nearest apsis and the end of the piece beyond it, where that end lies outside the
+circle. It finds another between the farthest apsis and the end beyond it, where that end
+lies inside.
 """
 function stationary(curve::Arc{S}, other::EllipticArc{T}) where {S, T}
     R = promote_type(S, T)
@@ -663,6 +666,14 @@ function stationary(curve::Arc{S}, other::EllipticArc{T}) where {S, T}
                 argmin(t -> abs(nominal(hypot((other(t) .- O)...) - curve.r)),
                 bisect(t -> nominal(hypot((other(t) .- O)...)) < nominal(curve.r), near, far))
             push!(triples, (apsides(curve, other(t)).near, t, z))
+            for (lo, hi) in ((near, nominal(near) < nominal(far) ? t₁ : t₂),
+                (nominal(near) < nominal(far) ? t₂ : t₁, far))
+                nominal(hypot((other(lo) .- O)...)) < nominal(curve.r) <
+                nominal(hypot((other(hi) .- O)...)) || continue
+                t = argmin(t -> abs(nominal(hypot((other(t) .- O)...) - curve.r)),
+                    bisect(t -> nominal(hypot((other(t) .- O)...)) < nominal(curve.r), lo, hi))
+                push!(triples, (apsides(curve, other(t)).near, t, z))
+            end
         end
     end
     return triples
