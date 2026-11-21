@@ -418,6 +418,7 @@ points in it.
 - The arrow keys of a focused range control, and `L` outside it.
 - A frame that keeps its Bonito session across slides and through the overview.
 - The overview and the PDF preview, opened by real clicks in the menu.
+- The probe's page at two display sizes, which does not scroll and shows the status line and the canvas's bottom edge.
 - Exact clicks on the canvas probe at two display sizes, and the laser over the frame.
 - A change of theme, in the deck and in the frame.
 - A cell that runs with the definitions of the cell before it, and the slider that draws the plot again.

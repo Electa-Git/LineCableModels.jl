@@ -727,6 +727,31 @@ try {
   let clickTarget;
   for (const [width, height] of [[1280, 720], [1920, 1080]]) {
     await setViewport(devtools, width, height);
+    // The status line of the probe shows over its canvas, the page of the probe does not scroll, and the bottom row of
+    // the canvas, where the probe draws its outline, lies within the frame.
+    const probeBox = await evaluate(devtools, `(() => {
+      const page = ${probeFrame}.contentDocument;
+      const root = page.documentElement;
+      const canvas = page.querySelector('.lc-presentation-probe canvas').getBoundingClientRect();
+      const status = page.querySelector('.lc-presentation-probe output');
+      const line = status.getBoundingClientRect();
+      return {
+        status: status.textContent, display: getComputedStyle(status).display,
+        line: [line.left, line.top, line.right, line.bottom],
+        canvas: [canvas.left, canvas.top, canvas.right, canvas.bottom],
+        scroll: [root.scrollWidth - root.clientWidth, root.scrollHeight - root.clientHeight],
+        frame: [root.clientWidth, root.clientHeight]
+      };
+    })()`);
+    const [left, top, right, bottom] = probeBox.canvas;
+    const line = probeBox.line;
+    assert(probeBox.display !== "none" && line[2] > line[0] && line[3] > line[1] &&
+      line[0] >= left && line[1] >= top && line[2] <= right && line[3] <= bottom,
+      `the status line of the probe is not over its canvas at ${width} × ${height}: ${JSON.stringify(probeBox)}`);
+    assert(probeBox.scroll.every(rest => rest === 0),
+      `the page of the probe scrolls at ${width} × ${height}: ${JSON.stringify(probeBox)}`);
+    assert(bottom <= probeBox.frame[1] && right <= probeBox.frame[0],
+      `the canvas of the probe passes its frame at ${width} × ${height}: ${JSON.stringify(probeBox)}`);
     clickTarget = await evaluate(devtools, `(() => {
       const frame = ${probeFrame};
       const frameBox = frame.getBoundingClientRect();
@@ -1029,6 +1054,18 @@ try {
     '.lcm-live-placeholder')].map(node => node.querySelector(':scope output')?.innerText.trim().split('\\n')[0]) })`);
   assert(pdfs.preview.status === 'PDF preview' && pdfs.preview.outputs.every(line => line !== undefined),
     `the preview did not open with every cell at its value: ${JSON.stringify(pdfs.preview)}`);
+  // The image of the probe's canvas lies within the probe, so the outline of the canvas shows on its four sides. The
+  // offsets are those of the layout, before the scale of the page.
+  pdfs.probe = await evaluate(devtools, `(() => {
+    const probe = document.querySelector('#full-canvas-live-cell .lcm-live-placeholder .lc-presentation-probe');
+    const image = probe.querySelector('img');
+    return { box: [probe.clientWidth, probe.clientHeight],
+      image: [image.offsetLeft, image.offsetTop, image.offsetWidth, image.offsetHeight] };
+  })()`);
+  const [imageLeft, imageTop, imageWidth, imageHeight] = pdfs.probe.image;
+  assert(imageLeft >= 0 && imageTop >= 0 && imageLeft + imageWidth <= pdfs.probe.box[0] &&
+    imageTop + imageHeight <= pdfs.probe.box[1],
+    `the image of the probe passes the probe in the preview: ${JSON.stringify(pdfs.probe)}`);
   await print("preview-print.pdf");
   const deckLoaded = devtools.once("Page.loadEventFired");
   for (const type of ["keyDown", "keyUp"]) {
