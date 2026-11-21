@@ -456,22 +456,20 @@ plot(cable_380kv)
 
 ### Segmental core of wires
 
-A core of seven copper wires and six wedges of five wires, each in its own air fill, in a
-paper fill under an insulation.
+A core of 37 copper wires and six segments of 19 wires each, in a paper fill under an
+insulation. The wires of the center are smaller than those of the segments. Each segment is
+a round strand, a central wire with courses of 6 and 12 wires around it. The group presses
+it into its wedge, and each wire keeps the area that it has round.
 
 ```@example gallery
 design = let
     paper = Material(:insulator, 1.0e12, 3.5)
-    a = 1.0e-3
-    center = stranded(copper; shape = Circle(a), n = (1, 6), lay = LayRatio(12),
-        boundary = Circle(3a), fill = air, tag = :center)
-    arcs = [Lay(Helix(LayRatio(14)),
-                Repeat(CircularPattern(n; r, φ0 = -φ, span = 2φ),
-                    Region(:segment_wires, Circle(a), copper)))
-            for (n, r, φ) in ((2, 4.7e-3, 0.25), (3, 6.7e-3, 0.33))]
+    center = stranded(copper; shape = Circle(3.0e-3 / 7), n = (1, 6, 12, 18),
+        lay = LayRatio(12), boundary = Circle(3.0e-3), fill = air, tag = :center)
     wedge = LineCableModels.Sector(
         3.5e-3, 7.7e-3, deg2rad(58), 0, 0.5e-3, Placement(0, 0))
-    segment = Group(Region(:segment_fill, wedge, air), Stack(arcs...))
+    segment = stranded(copper; shape = Circle(0.6e-3), n = (1, 6, 12),
+        lay = LayRatio(14), boundary = wedge, fill = air, φ0 = π / 6, tag = :segment)
     build(CableDesign, "milliken",
         Terminal(:core,
             Group(Region(:core_fill, Circle(7.9e-3), paper),
@@ -641,22 +639,18 @@ plot(design)
 
 ### Stranded sector
 
-An aluminum core of 17 round wires on four arcs in a sector-shaped air fill, under a PVC
-insulation.
+An aluminum core of 19 wires in a sector-shaped air fill, under a PVC insulation. The core
+is a round strand of wires of 1.14 mm in radius, a central wire with courses of 6 and 12
+wires around it. The sector does not leave the wires round, and the group presses them into
+it. Each wire keeps its area. The angle `φ0` turns the round strand in the sector.
 
 ```@example gallery
 design = let
     wedge = LineCableModels.Sector(
         0, 10.24e-3, deg2rad(119.0), 1.1e-3 / sind(60), 1.02e-3, Placement(0, 0))
-    function strands(a)
-        wire = Region(:wires, Circle(a), aluminum)
-        arcs = [Repeat(CircularPattern(n; r, φ0 = -φ, span = 2φ), wire)
-                for (n, r, φ) in (
-            (3, 4.99e-3, 0.594), (5, 7.09e-3, 0.731), (8, 9.19e-3, 0.8029))]
-        return Group(Region(:core_fill, wedge, air),
-            Stack(Repeat(CircularPattern(1; r = 2.89e-3), wire), arcs...))
-    end
-    build(CableDesign, "sector", Terminal(:core, strands(1.05e-3)),
+    core = stranded(aluminum; shape = Circle(1.14e-3), n = (1, 6, 12),
+        lay = LayRatio(12), boundary = wedge, fill = air, φ0 = π / 6, tag = :wires)
+    build(CableDesign, "sector", Terminal(:core, core),
         Region(:insulation, Offset(1.1e-3), pvc))
 end
 plot(design)
@@ -671,17 +665,10 @@ of 30 copper wires and a jacket.
 design = let
     wedge = LineCableModels.Sector(
         0, 10.24e-3, deg2rad(119.0), 1.1e-3 / sind(60), 1.02e-3, Placement(0, 0))
-    function strands(a)
-        wire = Region(:wires, Circle(a), aluminum)
-        arcs = [Repeat(CircularPattern(n; r, φ0 = -φ, span = 2φ), wire)
-                for (n, r, φ) in (
-            (3, 4.99e-3, 0.594), (5, 7.09e-3, 0.731), (8, 9.19e-3, 0.8029))]
-        return Group(Region(:core_fill, wedge, air),
-            Stack(Repeat(CircularPattern(1; r = 2.89e-3), wire), arcs...))
-    end
+    core = stranded(aluminum; shape = Circle(1.14e-3), n = (1, 6, 12),
+        lay = LayRatio(12), boundary = wedge, fill = air, φ0 = π / 6, tag = :wires)
     r_wire, r_center = 0.79e-3, 14.36e-3
-    member = Terminal(:core,
-        Stack(strands(1.05e-3), Region(:insulation, Offset(1.1e-3), pvc)))
+    member = Terminal(:core, Stack(core, Region(:insulation, Offset(1.1e-3), pvc)))
     build(CableDesign, "three_sectors",
         Enclosure(Region(:filler, Circle(r_center - r_wire), pvc),
             cores(member; r = 0, names = (:a, :b, :c))),
