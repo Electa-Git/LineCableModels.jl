@@ -39,6 +39,11 @@ the editor differs from the source of the last run.
 The page of a cell that hides its source shows its output without a card. A control in its corner runs it again.
 The text of the page takes the size of the code of the slide around its frame.
 
+When a print begins, the deck sends the page `lcm:print-mode`. In return, the page sends `lcm:output` with the text of
+its editor when the cell shows its source. The message also contains the output as markup, with an image in place of
+each canvas. Both messages pass within one dispatch, and the deck receives the answer before the print lays out the
+slides.
+
 A failure outside the cell's code shows as the cell's error and in the log, and the next cell runs. Such a failure
 comes from the forwarding of the output, or from a page that shows the output or the value.
 """
@@ -124,6 +129,32 @@ function Bonito.jsrender(session::Session, cell::Cell)
                 event.stopPropagation();
                 run();
             }, true);
+            // When a print begins, the page sends the deck what it shows, within the dispatch of the deck's message.
+            // The answer contains the text of the editor of a cell that shows its source. It also contains the output
+            // as markup that needs no script, with an image of the pixels of each canvas and each input at its value.
+            // An empty output gives an answer without markup.
+            window.addEventListener('lcm:print-mode', event => {
+                if (!event.detail.active) return;
+                const copy = output.cloneNode(true);
+                const canvases = output.querySelectorAll('canvas');
+                copy.querySelectorAll('canvas').forEach((canvas, n) => {
+                    const image = document.createElement('img');
+                    image.src = canvases[n].toDataURL('image/png');
+                    image.style.cssText = 'display: block; width: 100%; height: 100%; object-fit: contain';
+                    canvas.replaceWith(image);
+                });
+                const inputs = output.querySelectorAll('input');
+                copy.querySelectorAll('input').forEach((input, n) => {
+                    input.setAttribute('value', inputs[n].value);
+                    input.toggleAttribute('checked', inputs[n].checked);
+                });
+                copy.querySelectorAll('script, link').forEach(node => node.remove());
+                const html = text.hidden && value.hidden ? '' : copy.outerHTML;
+                window.parent.dispatchEvent(new MessageEvent('message', {
+                    origin: location.origin, source: window, data: {
+                        namespace: 'lcm-deck', type: 'lcm:output',
+                        detail: $(cell.echo) ? { source: $(editor.onchange).value, html } : { html } } }));
+            });
         }""")
     return Bonito.jsrender(session, shell)
 end

@@ -140,6 +140,10 @@ html, body {
 .reveal .lcm-live-placeholder > :is(.code-copy-outer-scaffold, div.sourceCode) {
   max-height: 100%; min-height: 0; overflow: auto;
 }
+/* In print, the output of a cell that hides its source fills the place of its frame. */
+.reveal .lcm-live-placeholder:has(> output) {
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr); padding: 0; place-content: stretch; text-align: left;
+}
 /* Frames in a panel share the height that its other content leaves. */
 .lcm-slot-panel > .lcm-live-viewport { flex: 1 1 0; height: auto; min-height: 4em; }
 .lcm-live-loading .lcm-live-wait { display: grid; color: var(--lc-muted); font-size: 0.85em; }

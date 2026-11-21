@@ -93,18 +93,31 @@ curl -fsS "http://127.0.0.1:${DEBUG_PORT}/json" >/dev/null 2>&1
 LCM_PRESENTATION_ARTIFACTS="${TEST_DIR}" node "${SCRIPT_DIR}/presentation_browser.mjs" \
     "http://127.0.0.1:${SERVER_PORT}" "http://127.0.0.1:${DEBUG_PORT}" "${server_pid}"
 
-# Each PDF has one page per slide and, in place of each frame, its placeholder. The frames are those of the rendered
-# page. The placeholder of an echo cell is its source, whose first line stands once in the PDF. The placeholder of a
-# cell that hides its source is the line of the page, which stands once for each such frame. No line of a cell that
-# hides its source stands anywhere, between spaces or the ends of a line.
-for print_path in "${TEST_DIR}/direct-print.pdf" "${TEST_DIR}/preview-print.pdf"; do
+# Chrome prints three PDFs of the specimen, one page per slide. The first comes from the preview that the deck opens,
+# and the second from the deck that E returns to. In both, the page of "Balanced evidence" holds the source of the echo
+# cell and its value once each. The page of "Persistent live viewport" holds an image of at least 600 px in width and
+# the label of the slider.
+#
+# For the third PDF, a tab without stored answers opens the preview by its address. There the echo cell has its source
+# alone. The line of the page stands once for each frame of a cell that hides its source. In every PDF, the first line
+# of the source of an echo cell stands once. No line of a cell that hides its source stands anywhere, between spaces or
+# the ends of a line.
+for print_path in "${TEST_DIR}/preview-print.pdf" "${TEST_DIR}/direct-print.pdf" "${TEST_DIR}/address-print.pdf"; do
     [[ "$(pdfinfo "${print_path}" | awk '/^Pages:/ {print $2}')" == "9" ]]
-    pdftotext -layout "${print_path}" - | node -e '
+    node -e '
         const fs = require("node:fs");
-        const [cells, page, name] = [JSON.parse(fs.readFileSync(process.argv[1], "utf8")),
+        const { execFileSync } = require("node:child_process");
+        const [cells, page, path] = [JSON.parse(fs.readFileSync(process.argv[1], "utf8")),
             fs.readFileSync(process.argv[2], "utf8"), process.argv[3]];
-        const lines = fs.readFileSync(0, "utf8").split("\n");
-        const count = fragment => lines.reduce((sum, line) => sum + line.split(fragment).length - 1, 0);
+        const name = path.split("/").pop();
+        const pages = execFileSync("pdftotext", ["-layout", path, "-"], { encoding: "utf8" }).split("\f");
+        const lines = pages.join("\n").split("\n");
+        const count = (fragment, text = lines) => text.reduce((sum, line) => sum + line.split(fragment).length - 1, 0);
+        const slide = title => pages.findIndex(text => text.split("\n").some(line => line.trim() === title));
+        // pdfimages lists one image per row: its page, number, type and width, among other columns.
+        const images = execFileSync("pdfimages", ["-list", path], { encoding: "utf8" }).split("\n").slice(2)
+            .map(row => row.trim().split(/\s+/)).filter(row => row[2] === "image")
+            .map(row => ({ page: Number(row[0]) - 1, width: Number(row[3]) }));
         const frames = [...page.matchAll(
             /data-lcm-src="live\/cells\/(\d+)"[^>]*><\/iframe><figcaption class="lcm-live-placeholder">\s*(?:<p>([^<]*)<\/p>)?/g)]
             .map(([, index, quiet]) => ({ cell: cells[Number(index) - 1], quiet }));
@@ -116,11 +129,6 @@ for print_path in "${TEST_DIR}/direct-print.pdf" "${TEST_DIR}/preview-print.pdf"
         const hidden = frames.filter(frame => !frame.cell.echo);
         hidden.filter(frame => frame.quiet === undefined).forEach(({ cell }) => failures.push(
             `the page gives cell ${cell.index}, which hides its source, no line in place of its frame`));
-        const quiet = hidden.map(frame => frame.quiet).filter(line => line !== undefined);
-        for (const line of new Set(quiet)) {
-            const [found, expected] = [count(line), quiet.filter(other => other === line).length];
-            if (found !== expected) failures.push(`${name} holds the line "${line}" ${found} times, for ${expected} frames`);
-        }
         for (const cell of cells.filter(cell => !cell.echo)) {
             for (const line of cell.source.split("\n").map(line => line.trim()).filter(line => line)) {
                 if (lines.some(text => ` ${text} `.includes(` ${line} `))) {
@@ -128,10 +136,36 @@ for print_path in "${TEST_DIR}/direct-print.pdf" "${TEST_DIR}/preview-print.pdf"
                 }
             }
         }
+        const balanced = pages[slide("Balanced evidence")]?.split("\n") ?? [];
+        const value = count("(R = 0.05, L =", balanced);
+        if (name === "address-print.pdf") {
+            if (value !== 0) failures.push(`${name} holds the value of the echo cell ${value} times`);
+            const quiet = hidden.map(frame => frame.quiet).filter(line => line !== undefined);
+            for (const line of new Set(quiet)) {
+                const [found, expected] = [count(line), quiet.filter(other => other === line).length];
+                if (found !== expected) failures.push(`${name} holds the line "${line}" ${found} times, for ${expected} frames`);
+            }
+        } else {
+            for (const [fragment, found] of [["ω = 2π * 50", count("ω = 2π * 50", balanced)], ["(R = 0.05, L =", value]]) {
+                if (found !== 1) failures.push(`the page of "Balanced evidence" in ${name} holds "${fragment}" ${found} times`);
+            }
+            const plot = slide("Persistent live viewport");
+            const widths = images.filter(image => image.page === plot).map(image => image.width);
+            if (!widths.some(width => width >= 600)) {
+                failures.push(`the page of "Persistent live viewport" in ${name} holds images ${widths.length ?
+                    "of " + widths.join(", ") + " px in width" : "none"}, and none of at least 600 px`);
+            }
+            if (!pages[plot]?.includes("Earth resistivity")) {
+                failures.push(`the page of "Persistent live viewport" in ${name} lacks "Earth resistivity"`);
+            }
+        }
+        for (const fragment of ["Bonito.Slider", "WGLMakie.activate!"]) {
+            if (count(fragment)) failures.push(`${name} holds "${fragment}"`);
+        }
         failures.forEach(failure => console.error(failure));
         process.exitCode = failures.length ? 1 : 0;
     ' "${PLAYGROUND_DIR}/_site/presentations/specimen/cells.json" \
-        "${PLAYGROUND_DIR}/_site/presentations/specimen/index.html" "${print_path##*/}"
+        "${PLAYGROUND_DIR}/_site/presentations/specimen/index.html" "${print_path}"
 done
 
 echo "The specimen passed its browser tests"

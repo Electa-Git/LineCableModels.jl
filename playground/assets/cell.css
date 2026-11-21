@@ -44,7 +44,8 @@ div.lcm-cell > div {
   padding: 11px 10px;
 }
 
-div.lcm-cell > output {
+div.lcm-cell > output,
+.reveal div.sourceCode:has(> pre.lcm-cell) > output {
   padding: 10px 14px;
   overflow: auto;
   background: var(--lc-console-bg);
@@ -52,32 +53,35 @@ div.lcm-cell > output {
 }
 
 /* The output contains the text of the last run, the value that Bonito renders and a line under them. It shows when
-   one of these parts shows. */
-.lc-widget-shell [hidden] {
+   one of these parts shows. In print, the placeholder of the cell in the deck shows the same output. The output
+   stands under the source of the card, or in the place of the line. */
+:is(.lc-widget-shell, .lcm-live-placeholder) [hidden] {
   display: none;
 }
 
-.lc-widget-shell output {
+:is(.lc-widget-shell, .lcm-live-placeholder) output {
   display: flex;
   flex-direction: column;
   min-height: 0;
   scrollbar-color: var(--lc-scrollbar) var(--lc-console-bg);
 }
 
-.lc-widget-shell output:not(:has(> :not([hidden]))) {
+:is(.lc-widget-shell, .lcm-live-placeholder) output:not(:has(> :not([hidden]))) {
   display: none;
 }
 
-/* code-theme.css gives every pre the background of code. The text of a run stands on that of the output. */
-.lc-widget-shell output pre {
+/* code-theme.css gives every pre the background of code, and the deck gives it a border. The text of a run stands on
+   the background of the output. */
+:is(.lc-widget-shell, .lcm-live-placeholder) output pre {
   flex: none;
   margin: 0;
+  border: 0;
   background: none !important;
   font-family: "JuliaMono", "SFMono-Regular", Consolas, monospace;
   white-space: pre-wrap;
 }
 
-.lc-widget-shell output > p {
+:is(.lc-widget-shell, .lcm-live-placeholder) output > p {
   margin: 4px 0 0;
   font: 12px/1.3 Lato, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   color: var(--lc-muted);
@@ -85,57 +89,57 @@ div.lcm-cell > output {
 
 /* While the cell runs, and after an edit of its source, the output of the last run dims. */
 .lc-widget-shell[aria-busy="true"] output > :is(pre, div),
-.lc-widget-shell output:has(> p:not([hidden])) > :is(pre, div) {
+:is(.lc-widget-shell, .lcm-live-placeholder) output:has(> p:not([hidden])) > :is(pre, div) {
   opacity: 0.42;
 }
 
 /* The spans of the text of a run have the colors of the REPL as classes. Each class takes a token of the theme. */
-.lc-widget-shell output pre :is(.sgr30, .sgr37, .sgr97) {
+:is(.lc-widget-shell, .lcm-live-placeholder) output pre :is(.sgr30, .sgr37, .sgr97) {
   color: var(--lc-code-text);
 }
 
-.lc-widget-shell output pre :is(.sgr31, .sgr91) {
+:is(.lc-widget-shell, .lcm-live-placeholder) output pre :is(.sgr31, .sgr91) {
   color: var(--lc-danger);
 }
 
-.lc-widget-shell output pre :is(.sgr32, .sgr92) {
+:is(.lc-widget-shell, .lcm-live-placeholder) output pre :is(.sgr32, .sgr92) {
   color: var(--lc-code-string);
 }
 
-.lc-widget-shell output pre :is(.sgr33, .sgr93) {
+:is(.lc-widget-shell, .lcm-live-placeholder) output pre :is(.sgr33, .sgr93) {
   color: var(--lc-warning);
 }
 
-.lc-widget-shell output pre :is(.sgr34, .sgr94, .sgr36, .sgr96) {
+:is(.lc-widget-shell, .lcm-live-placeholder) output pre :is(.sgr34, .sgr94, .sgr36, .sgr96) {
   color: var(--lc-link);
 }
 
-.lc-widget-shell output pre :is(.sgr35, .sgr95) {
+:is(.lc-widget-shell, .lcm-live-placeholder) output pre :is(.sgr35, .sgr95) {
   color: var(--lc-code-preprocessor);
 }
 
-.lc-widget-shell output pre .sgr90 {
+:is(.lc-widget-shell, .lcm-live-placeholder) output pre .sgr90 {
   color: var(--lc-muted);
 }
 
-.lc-widget-shell output pre .sgr1 {
+:is(.lc-widget-shell, .lcm-live-placeholder) output pre .sgr1 {
   font-weight: 700;
 }
 
-.lc-widget-shell output pre .sgr3 {
+:is(.lc-widget-shell, .lcm-live-placeholder) output pre .sgr3 {
   font-style: italic;
 }
 
-.lc-widget-shell output pre .sgr4 {
+:is(.lc-widget-shell, .lcm-live-placeholder) output pre .sgr4 {
   text-decoration: underline;
 }
 
-.lc-widget-shell output pre .sgr7 {
+:is(.lc-widget-shell, .lcm-live-placeholder) output pre .sgr7 {
   color: var(--lc-console-bg);
   background: var(--lc-code-text);
 }
 
-.lc-widget-shell output pre .sgr8 {
+:is(.lc-widget-shell, .lcm-live-placeholder) output pre .sgr8 {
   visibility: hidden;
 }
 
@@ -304,7 +308,7 @@ body:has(.lc-widget-shell) {
   flex: 1 1 0;
 }
 
-.lc-widget-shell output > div {
+:is(.lc-widget-shell, .lcm-live-placeholder) output > div {
   display: grid;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   flex: 1 1 0;

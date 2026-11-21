@@ -16,10 +16,24 @@
   const presentation = location.pathname.match(/\/presentations\/([^/]+)\//)?.[1];
   let julia = '', starts = Infinity;
   let pointerPosition = { x: innerWidth / 2, y: innerHeight / 2 };
+  // The answers of the cells, by the route of each frame. An answer comes from the page of the cell at a print.
+  // Otherwise it comes from the storage of this tab, after the last preview of the presentation. `originals` stores the
+  // content of each placeholder before its first answer.
+  let answers = {};
+  try { answers = JSON.parse(sessionStorage.getItem(presentation) ?? '{}'); } catch (_) { /* The tab keeps none. */ }
+  const originals = new Map();
+  // The number of cells that the deck still brings to their values before it opens the preview.
+  let left = 0;
 
   const slideFrames = slide => slide ? [...slide.querySelectorAll('.lcm-live-viewport iframe')] : [];
-  const send = (frame, type, detail = {}) => frame.contentWindow?.postMessage(
-    { namespace: 'lcm-deck', type, detail }, location.origin);
+  // A frame shows a page of the same origin, whose listeners run within the dispatch of a message. So a page answers
+  // before the deck goes on, and at a print before the browser lays out the slides.
+  const send = (frame, type, detail = {}) => {
+    try {
+      frame.contentWindow?.dispatchEvent(new MessageEvent('message', {
+        origin: location.origin, source: window, data: { namespace: 'lcm-deck', type, detail } }));
+    } catch (_) { /* A failed route can leave the frame on another origin. */ }
+  };
   const activeFrames = () => slideFrames(deck?.getCurrentSlide());
   const usable = () => !overview && !printing && !staticMode;
 
@@ -28,13 +42,16 @@
     const active = activeFrames();
     const failed = active.some(frame => frame.dataset.lcmState === 'unavailable');
     const pending = active.filter(frame => !readyFrames.has(frame)).length;
-    readiness.textContent = printView ? 'PDF preview · cells shown without their values' :
+    const missing = frames.filter(frame => !answers[frame.dataset.lcmSrc]?.html).length;
+    readiness.textContent = printView ? 'PDF preview' + (missing ?
+      ' · ' + missing + ' of ' + frames.length + ' cells shown without their values' : '') :
+      left ? 'Preparing the PDF preview · ' + left + ' of ' + frames.length + ' cells left' :
       receiver ? 'Presenter preview' : overview ? 'Slide overview' :
       !deck?.isReady() ? 'Loading presentation…' : failed ? 'Live view unavailable' :
       pending ? 'Loading live view…' : settling ? 'Resizing…' : 'Ready';
     if (julia) readiness.textContent += ' · Julia ' + julia;
     restartButton.hidden = !julia || !usable();
-    const busy = !deck?.isReady() || (usable() && (pending || settling));
+    const busy = !deck?.isReady() || left > 0 || (usable() && (pending || settling));
     status.dataset.state = failed && usable() ? 'error' : busy ? 'busy' : 'ready';
     laserButton.textContent = 'Laser ' + (laser ? 'on' : 'off') + ' · L';
     laserButton.setAttribute('aria-pressed', String(laser));
@@ -233,6 +250,12 @@
     previousPrintClass = root.classList.contains('print-pdf');
     root.classList.add('lcm-printing', 'print-pdf', 'lcm-static-live');
     frames.forEach(fit);
+    // Each placeholder takes the last answer of its cell. The deck first dispatches each stored answer again as an
+    // `lcm:output` message. Then the page of each loaded cell sends a new answer within the dispatch of
+    // `lcm:print-mode`.
+    frames.filter(frame => answers[frame.dataset.lcmSrc]).forEach(frame => window.dispatchEvent(new MessageEvent(
+      'message', { origin: location.origin, source: frame.contentWindow, data: {
+        namespace: 'lcm-deck', type: 'lcm:output', detail: answers[frame.dataset.lcmSrc] } })));
     frames.forEach(frame => send(frame, 'lcm:print-mode', { active: true }));
     updateStatus();
   }
@@ -242,18 +265,65 @@
     root.classList.remove('lcm-printing');
     if (!previousPrintClass) root.classList.remove('print-pdf');
     if (!staticMode) root.classList.remove('lcm-static-live');
+    // After a print, each placeholder of the deck shows its source or its line again. The preview keeps the values.
+    if (!printView) {
+      originals.forEach((html, placeholder) => { placeholder.innerHTML = html; });
+      originals.clear();
+    }
     frames.forEach(fit);
     frames.forEach(frame => send(frame, 'lcm:print-mode', { active: false }));
     settle('afterprint');
     updateStatus();
   }
 
-  function togglePdf() {
+  async function togglePdf() {
     const url = new URL(location.href);
     url.searchParams.delete('view');
     url.searchParams.delete('print-pdf');
     if (printView) url.searchParams.delete('lcm-print');
     else url.searchParams.set('lcm-print', '');
+    if (!staticMode && presentation && frames.length) {
+      if (left) return;
+      // Before the preview opens, every cell comes to its value. Each frame that the audience has not seen yet loads on
+      // its slide. The deck lays that slide out unseen behind the slide shown, and a figure there takes its size. A
+      // cell with an empty output runs, as a click on its control would run it. The page takes a click only after its
+      // script has loaded, and the deck clicks again every 5 s until the cell runs. A frame whose process has stopped
+      // keeps its placeholder.
+      left = frames.length;
+      if (overview) deck.toggleOverview(false);
+      deck.getSlides().filter(slide => slide !== deck.getCurrentSlide()).forEach(slide => {
+        slide.style.setProperty('display', 'grid', 'important');
+        slide.style.visibility = 'hidden';
+      });
+      deck.getSlides().forEach(activate);
+      const clicks = new Map();
+      const ran = new WeakSet();
+      for (let waiting = frames; waiting.length;) {
+        waiting = waiting.filter(frame => {
+          if (frame.dataset.lcmState === 'unavailable') return false;
+          if (!readyFrames.has(frame)) return true;
+          try {
+            const shell = frame.contentDocument.querySelector('.lc-widget-shell');
+            const output = shell?.querySelector('output');
+            // Until its process runs, the frame shows the page of the server, without an output element.
+            if (!output) return julia === 'starting' || julia === 'running';
+            if (shell.getAttribute('aria-busy') === 'true') ran.add(frame);
+            else if (ran.has(frame) || output.querySelector(':scope > :not([hidden])')) return false;
+            else if (Date.now() - (clicks.get(frame) ?? 0) >= 5000) {
+              shell.querySelector('button').click();
+              clicks.set(frame, Date.now());
+            }
+            return true;
+          } catch (_) { return false; /* A failed route can leave the frame on another origin. */ }
+        });
+        left = waiting.length;
+        updateStatus();
+        if (left) await new Promise(resolve => setTimeout(resolve, 250));
+      }
+      // The deck keeps the answers for this tab, by the name of the presentation, and the preview shows them.
+      frames.forEach(frame => send(frame, 'lcm:print-mode', { active: true }));
+      try { sessionStorage.setItem(presentation, JSON.stringify(answers)); } catch (_) { /* The tab keeps none. */ }
+    }
     location.assign(url);
   }
 
@@ -322,10 +392,24 @@
     window.addEventListener('keydown', onKey, true);
     document.addEventListener('pointermove', event => movePointer(event.clientX, event.clientY), { passive: true });
     window.addEventListener('message', event => {
-      if (event.origin !== location.origin || event.data?.namespace !== 'lcm-deck' ||
-          event.data.type !== 'lcm:child-ready') return;
+      if (event.origin !== location.origin || event.data?.namespace !== 'lcm-deck') return;
       const frame = frames.find(frame => frame.contentWindow === event.source);
-      if (frame) acknowledge(frame);
+      if (!frame) return;
+      if (event.data.type === 'lcm:child-ready') acknowledge(frame);
+      if (event.data.type !== 'lcm:output') return;
+      // An answer contains what the page of a cell shows. For a cell that shows its source, the placeholder keeps its
+      // block and adds the output to it. The block takes the text of the editor when that text differs. For a cell that
+      // hides its source, the output replaces the line. An answer without markup leaves the placeholder as it was.
+      const answer = event.data.detail;
+      const placeholder = frame.nextElementSibling;
+      answers[frame.dataset.lcmSrc] = answer;
+      if (!originals.has(placeholder)) originals.set(placeholder, placeholder.innerHTML);
+      placeholder.innerHTML = originals.get(placeholder);
+      const code = placeholder.querySelector('pre.lcm-cell code');
+      if (code && 'source' in answer && code.textContent !== answer.source) code.textContent = answer.source;
+      if (!answer.html) return;
+      if (code) code.closest('div.sourceCode').insertAdjacentHTML('beforeend', answer.html);
+      else placeholder.innerHTML = answer.html;
     });
     window.addEventListener('lcm:theme-changed', syncTheme);
     window.addEventListener('beforeprint', enterPrint);
@@ -360,9 +444,11 @@
       });
       deck.on('overviewshown', () => setOverview(true));
       deck.on('overviewhidden', () => setOverview(false));
+      // The preview is a print on the screen: each placeholder shows what this tab keeps of its cell.
       if (printView) {
         deck.configure({ keyboard: false, overview: false, controls: false, progress: false });
         window.scrollTo(0, 0);
+        enterPrint();
       }
       syncTheme(); activate(deck.getCurrentSlide()); settle('ready'); updateStatus();
       const attribution = document.querySelector('.reveal > .footer');

@@ -694,24 +694,29 @@ try {
     restoredOverview.retained === "retained" && restoredOverview.aligned,
     `overview exit did not restore the live slide: ${JSON.stringify(restoredOverview)}`);
 
+  // During a print, the placeholder of the probe holds the image of its canvas, which the page gave within the message
+  // of the print. After it, the placeholder holds its line again.
   const printLifecycle = await evaluate(devtools, `(() => {
     window.dispatchEvent(new Event('beforeprint'));
     const frame = ${probeFrame};
     const during = {
       printing: document.documentElement.classList.contains('lcm-printing'),
       hidden: getComputedStyle(frame).display === 'none',
-      placeholder: getComputedStyle(frame.nextElementSibling).display !== 'none'
+      placeholder: getComputedStyle(frame.nextElementSibling).display !== 'none',
+      image: !!frame.nextElementSibling.querySelector('output img[src^="data:image/png"]')
     };
     window.dispatchEvent(new Event('afterprint'));
     return {
       during,
       restored: !document.documentElement.classList.contains('lcm-printing') &&
         !document.documentElement.classList.contains('lcm-static-live') &&
-        frame.contentWindow.__lcmPersistenceToken === 'retained'
+        frame.contentWindow.__lcmPersistenceToken === 'retained' &&
+        !frame.nextElementSibling.querySelector('output') &&
+        frame.nextElementSibling.textContent.includes('The value of this cell shows on the live slide.')
     };
   })()`);
   assert(printLifecycle.during.printing && printLifecycle.during.hidden &&
-    printLifecycle.during.placeholder && printLifecycle.restored,
+    printLifecycle.during.placeholder && printLifecycle.during.image && printLifecycle.restored,
     `browser print lifecycle is not reversible: ${JSON.stringify(printLifecycle)}`);
 
   await waitUntil(devtools,
@@ -813,13 +818,7 @@ try {
   }
 
   // Exercise Chrome's real beforeprint/afterprint path, not just synthetic events.
-  const directPdf = await devtools.command("Page.printToPDF", {
-    printBackground: true, preferCSSPageSize: true,
-  });
-  if (process.env.LCM_PRESENTATION_ARTIFACTS) {
-    await writeFile(process.env.LCM_PRESENTATION_ARTIFACTS + "/direct-print.pdf",
-      Buffer.from(directPdf.data, "base64"));
-  }
+  await devtools.command("Page.printToPDF", { printBackground: true, preferCSSPageSize: true });
   await waitUntil(devtools, `!document.documentElement.classList.contains('lcm-printing') &&
     ${probeFrame}
       .contentWindow.__lcmPersistenceToken === 'retained'`, "Chrome printing did not restore the live session");
@@ -972,21 +971,78 @@ try {
     restart,
   };
 
+  // The deck, opened on its first slide alone, loads no frame. The PDF menu brings every cell to its value before the
+  // preview opens, and the status bar counts the cells down meanwhile. The preview holds each cell's value in its
+  // placeholder. Chrome prints the preview, then the deck that E returns to, whose frames have not loaded and whose
+  // placeholders take the answers that the tab keeps.
+  const pdfs = {};
+  const print = async name => {
+    const pdf = await devtools.command("Page.printToPDF", { printBackground: true, preferCSSPageSize: true });
+    if (process.env.LCM_PRESENTATION_ARTIFACTS) {
+      await writeFile(`${process.env.LCM_PRESENTATION_ARTIFACTS}/${name}`, Buffer.from(pdf.data, "base64"));
+    }
+  };
+  const within = async (event, timeout, message) => {
+    let timer;
+    try {
+      return await Promise.race([event, new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error(message)), timeout);
+      })]);
+    } finally { clearTimeout(timer); }
+  };
+  const firstSlideAlone = `document.documentElement.dataset.lcmDeckReady === 'true' && Reveal.getIndices().h === 0 &&
+    [...document.querySelectorAll('iframe[data-lcm-src]')].every(frame => !frame.hasAttribute('src'))`;
+  await navigate(devtools, deckUrl);
+  await waitUntil(devtools, `${firstSlideAlone} && ${readiness}.includes('Julia running')`,
+    'the deck did not open on its first slide, with no frame loaded and its process running', coldStart);
+  await evaluate(devtools, `(() => {
+    const status = document.querySelector('.lcm-deck-status output');
+    const seen = [];
+    new MutationObserver(() => {
+      if (seen.at(-1) !== status.textContent) seen.push(status.textContent);
+      sessionStorage.setItem('lcm-gate-countdown', JSON.stringify(seen));
+    }).observe(status, { childList: true, characterData: true, subtree: true });
+  })()`);
+  // The cells of a process that has just started reach their values together, once WGLMakie has loaded. The gate holds
+  // back the page of the probe until the status bar gives it as the one cell left.
+  await devtools.command("Fetch.enable", { patterns: [{ urlPattern: probeUrl }] });
+  const probePaused = devtools.once("Fetch.requestPaused");
+  const previewLoaded = devtools.once("Page.loadEventFired");
   await menuAction(devtools, 'togglePdfExport');
+  const pausedProbe = await within(probePaused, coldStart, 'the deck did not load the page of the probe');
+  await waitUntil(devtools, `/· 1 of 3 cells left/.test(${readiness})`,
+    'the status bar did not count down to the one cell held back', coldStart);
+  await devtools.command("Fetch.continueRequest", { requestId: pausedProbe.requestId });
+  await devtools.command("Fetch.disable");
+  await within(previewLoaded, coldStart, 'the PDF menu did not open the preview');
   await waitUntil(devtools, `document.documentElement?.dataset.lcmDeckMode === 'static'`,
     'the actual PDF menu action did not open static preview');
   assert(await evaluate(devtools, `location.search.includes('lcm-print') &&
     !document.querySelector('.pdf-page')`), 'PDF menu invoked competing Reveal pagination');
+  pdfs.countdown = (await evaluate(devtools, `JSON.parse(sessionStorage.getItem('lcm-gate-countdown') ?? '[]')`))
+    .map(text => text.match(/· (\d+) of (\d+) cells left/)).filter(Boolean).map(([, left, all]) => [+left, +all]);
+  assert(pdfs.countdown.length && pdfs.countdown[0][0] === pdfs.countdown[0][1] &&
+    pdfs.countdown.every(([left], n) => n === 0 || left <= pdfs.countdown[n - 1][0]) &&
+    new Set(pdfs.countdown.map(([left]) => left)).size >= 2,
+  `the status bar did not count the cells down before the preview: ${JSON.stringify(pdfs.countdown)}`);
+  pdfs.preview = await evaluate(devtools, `({ status: ${readiness}, outputs: [...document.querySelectorAll(
+    '.lcm-live-placeholder')].map(node => node.querySelector(':scope output')?.innerText.trim().split('\\n')[0]) })`);
+  assert(pdfs.preview.status === 'PDF preview' && pdfs.preview.outputs.every(line => line !== undefined),
+    `the preview did not open with every cell at its value: ${JSON.stringify(pdfs.preview)}`);
+  await print("preview-print.pdf");
+  const deckLoaded = devtools.once("Page.loadEventFired");
+  for (const type of ["keyDown", "keyUp"]) {
+    await devtools.command("Input.dispatchKeyEvent", { type, key: "e", code: "KeyE", windowsVirtualKeyCode: 69 });
+  }
+  await within(deckLoaded, 15_000, 'E did not return from the preview to the deck');
+  await waitUntil(devtools, firstSlideAlone, 'E did not return to the first slide of the deck, with no frame loaded');
+  await print("direct-print.pdf");
 
   for (const mode of ["view=print", "print-pdf", "lcm-print", "receiver"]) {
     await navigate(devtools, `${deckUrl}?${mode}`);
     await waitUntil(devtools,
       `document.documentElement?.dataset.lcmDeckMode === 'static'`,
       `${mode} did not select static live mode`);
-    if (mode === 'lcm-print') {
-      assert(await evaluate(devtools, readiness) === 'PDF preview · cells shown without their values',
-        `the status of the print view does not say what its placeholders hold: ${await evaluate(devtools, readiness)}`);
-    }
     const staticResult = await evaluate(devtools, `(() => {
       const frames = Array.from(document.querySelectorAll('.lcm-live-viewport iframe'));
       const placeholders = Array.from(document.querySelectorAll('.lcm-live-placeholder'));
@@ -1018,7 +1074,13 @@ try {
     }
   }
 
+  // The preview opened by its address, in a tab that keeps no answer, shows the placeholders, and its status says so.
+  await evaluate(devtools, `sessionStorage.clear()`);
   await navigate(devtools, `${deckUrl}?lcm-print`);
+  await waitUntil(devtools, `document.documentElement.dataset.lcmDeckReady === 'true'`, 'the preview did not open');
+  pdfs.address = await evaluate(devtools, readiness);
+  assert(pdfs.address === 'PDF preview · 3 of 3 cells shown without their values',
+    `the status of the preview opened by its address does not say what its placeholders hold: ${pdfs.address}`);
   await devtools.command("Emulation.setEmulatedMedia", { media: "print" });
   const printStyle = await evaluate(devtools, `(() => {
     const resolveColor = token => {
@@ -1084,13 +1146,7 @@ try {
     [...document.querySelectorAll('.slides > section')].every(s =>
       s.getBoundingClientRect().right <= innerWidth && s.getBoundingClientRect().height <= innerHeight - 66)`),
     "PDF preview overflows a 1280px screen");
-  if (process.env.LCM_PRESENTATION_ARTIFACTS) {
-    const previewPdf = await devtools.command("Page.printToPDF", {
-      printBackground: true, preferCSSPageSize: true,
-    });
-    await writeFile(process.env.LCM_PRESENTATION_ARTIFACTS + "/preview-print.pdf",
-      Buffer.from(previewPdf.data, "base64"));
-  }
+  await print("address-print.pdf");
 
   // Ctrl-C ends the server under the open deck. Then the bar does not show a state of Julia or the restart button.
   await navigate(devtools, deckUrl);
@@ -1109,6 +1165,7 @@ try {
     overviewRestored: restoredOverview,
     printLifecycle,
     printStyle,
+    pdfs,
     staticModes: ["view=print", "print-pdf", "lcm-print", "receiver"],
     serverEnded
   }, null, 2)}\n`);

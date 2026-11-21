@@ -76,7 +76,8 @@ Pandoc can turn them into nested HTML sections.
 - `O` turns the overview on and off.
 - `F` asks Reveal for full screen.
 - `L` turns the red pointer on and off. It is the same red in both themes.
-- `E` opens the PDF preview, where **Print / Save PDF** prints the slides and **Return to slides** goes back.
+- `E` brings every cell to its value and opens the PDF preview, where **Print / Save PDF** prints the slides and
+  **Return to slides** goes back.
 
 The status bar at the bottom reports whether the presentation and the live
 frames of the slide have loaded, and whether a resize has ended. In a
@@ -95,9 +96,10 @@ settling state. In the overview, a click on a thumbnail selects that slide, and
 The PDF preview is a separate static page. Its return button, `E` and Escape
 each reload the presentation at the same slide.
 
-The PDF menu, `E`, `?view=print` and `?print-pdf` all open the same preview.
-It scrolls vertically through fitted 16:9 pages, and printing produces one
-16:9 page per slide.
+The PDF menu and `E` open the preview once the cells have their values, and
+`?view=print` and `?print-pdf` open the same preview by its address. It
+scrolls vertically through fitted 16:9 pages, and printing produces one 16:9
+page per slide. [Print](#print) describes the content of a PDF.
 
 ## Incremental lists
 
@@ -196,10 +198,11 @@ to `deck.lua`. A cell takes two attributes, each `true` or `false`: `autorun`,
 
 `deck.lua` turns each cell into a live frame that loads `live/cells/<n>`
 relative to the page, where `n` counts the cells of the presentation from 1.
-The frame's placeholder takes its place in the print view, the speaker view
-and the overview. It also shows when the frame's route fails to give a
-playground page within 15 s, while the process neither starts nor runs. The
-status bar then reads `Live view unavailable`.
+The frame's placeholder takes its place in the speaker view, the overview, the
+PDF preview and print, where it holds what the cell showed. It also shows when
+the frame's route fails to give a playground page within 15 s, while the
+process neither starts nor runs. The status bar then reads `Live view
+unavailable`.
 
 The frame of a cell that shows text takes the height of its page. At most, it
 takes the height that the panel's other content leaves, and the output scrolls
@@ -289,6 +292,44 @@ gets an empty list.
 
 The slide **Balanced evidence** of the specimen has two cells. The first
 defines `Z` and has no frame, and the second computes `R` and `L` from it.
+
+## Print
+
+A PDF shows each cell as the audience saw it. A cell with `echo` true prints
+its card: the source in its editor, then its output. The output of a cell with
+`echo` false takes the place of its frame, without the source.
+
+In the output, the text of a run keeps its colors. A figure becomes an image
+of its canvas at the moment of the print. Bonito apps print as their markup at
+that moment, without the behavior of their controls. Before its first run, a
+cell with `echo` true prints its source. Any other cell prints the line "The
+value of this cell shows on the live slide."
+
+When a print begins, the deck sends each frame the message `lcm:print-mode`.
+In return, the page of the cell sends `lcm:output` within the dispatch of that
+message. This message contains the text of the editor and the output as
+markup, with an image in place of each canvas. During the print, the
+placeholder of the frame shows that output. After it, the placeholder shows its
+source or its line again.
+
+`E` and the PDF menu first bring every cell to its value, and the status bar
+counts the cells left. Each frame that the audience has not seen yet loads on
+its slide. The deck lays that slide out unseen behind the slide shown, and a
+figure there takes its size. A cell with an empty output runs, as a click on
+its control would run it.
+
+The deck then stores the answers in the `sessionStorage` of the tab, under the
+name of the presentation. Next it opens the preview, which shows each answer in
+its placeholder. When the deck prints, a frame that has not loaded takes the
+answer that the tab stores.
+
+The preview opened by its address, in a tab without stored answers, shows the
+placeholders alone. Each cell with `echo` true shows its source, and the others
+show their line. The status bar gives the number of cells shown without their
+values.
+
+A canvas gives its pixels when its context keeps its drawing buffer, as the
+contexts of WGLMakie do. Without that buffer, a WebGL canvas prints empty.
 
 ## The process of a presentation
 
@@ -383,13 +424,25 @@ points in it.
 - `kill -9` of the specimen's process, and `Julia stopped` in the status bar within 5 s.
 - The slides, a math note and the laser, which still work without the process.
 - The restart, which leaves one process of the specimen, with a new PID.
+- The placeholder of the probe, which shows the image of its canvas during a print of the deck, and its line after it.
+- The deck opened on its first slide alone. Its PDF menu counts the cells down to the probe, whose page the gate
+  delays. The preview then opens with every cell at its value.
 - The PDF preview, `?view=print`, `?print-pdf` and the speaker view's `?receiver`, with each frame's placeholder in its place.
+- The preview opened by its address in a tab without stored answers, and its status, which counts the cells without their
+  values.
 - Ctrl-C of the server, which clears the state of Julia and the restart button from the status bar.
 
-Chrome prints two PDFs, one of the slides and one of the PDF preview. Each
-has nine pages. In place of each frame, it holds the first line of the cell's
-source once when `echo` is true, and the placeholder's line otherwise. No line
-of a cell with `echo` false stands in either PDF.
+Chrome prints three PDFs of nine pages. The first comes from the preview that
+the deck opens, and the second from the deck that `E` returns to. In both, the
+page of **Balanced evidence** holds the source of the `echo` cell and its value
+once each. The page of **Persistent live viewport** holds an image of at least
+600 px in width and the label of the slider.
+
+For the third PDF, a tab without stored answers opens the preview by its
+address. There the `echo` cell has no value, and the placeholder's line stands
+once for each frame of a cell with `echo` false. In every PDF, the first line
+of the source of an `echo` cell stands once, and no line of a cell with `echo`
+false stands anywhere.
 
 From the folder that holds `playground/`:
 
@@ -403,7 +456,7 @@ browser. The first start of the specimen's process loads WGLMakie, which takes
 about a minute.
 
 The script needs `TMPDIR` and stops without it. The server's log, Chrome's
-profile and the two PDFs go there. The script removes them when it
+profile and the three PDFs go there. The script removes them when it
 ends, with the folder that Chrome makes there for its socket. Chrome stops with
 "Socket path too long" when the path of that socket,
 `$TMPDIR/com.google.Chrome.XXXXXX/SingletonSocket`, passes 107 characters. A
