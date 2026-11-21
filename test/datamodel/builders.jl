@@ -90,6 +90,11 @@
             Lay(Helix(LayRatio(10)),
                 Repeat(CircularPattern(1; r = Offset(0)),
                     Region(:tape, Rectangle(10.0e-3, 0.1e-3), copper))))
+        @test tape(semicon; w = 23.0e-3, t = 0.5e-3, n = 2, lay = LayRatio(10)) ==
+              Group(Region(:tape_fill, Offset(0.5e-3), Material(:insulator, Inf)),
+            Lay(Helix(LayRatio(10)),
+                Repeat(CircularPattern(2; r = Offset(0)),
+                    Region(:tape, Rectangle(23.0e-3, 0.5e-3), semicon))))
         @test wires(copper; shape = Circle(1.0e-3), n = 12, lay = LayRatio(8)) ==
               Group(Region(:wires_fill, Offset(2.0e-3), Material(:insulator, Inf)),
             Lay(Helix(LayRatio(8)),

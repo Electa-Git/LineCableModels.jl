@@ -125,8 +125,8 @@ The macro [`@assembly`](@ref) places the members listed in its block, each with
   filler of the conductor.
 - [`wires`](@ref): one layer of round wires on a helix, placed directly over the outline
   beneath them and completed by the filler of the layer.
-- [`tape`](@ref): a tape on a helix over the outline beneath it, bent into an annular sector
-  of its area.
+- [`tape`](@ref): strips on a helix over the outline beneath them, each bent into an annular
+  sector of its area.
 - [`rope`](@ref): layers of a stranded conductor or of another part on helices, with the
   filler between them.
 - [`cores`](@ref): equal cores on a circle, each one a terminal with a name of its own.

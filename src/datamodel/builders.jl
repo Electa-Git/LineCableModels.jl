@@ -438,32 +438,35 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Declare a tape of `material` wound on the part inside it. Its cross-section is a rectangle of
-width `w` and thickness `t`. A circular pattern of one member bends it into an annular sector
-of the same area on the outline of that part. A fill completes the layer that the tape
-occupies, as thick as the tape. Its region takes the name `<tag>_fill`.
+Declare a tape of `material` wound on the part inside it, as `n` strips side by side on one
+course. The cross-section of a strip is a rectangle of width `w` and thickness `t`. A circular
+pattern of `n` members bends each strip into an annular sector of the same area on the outline
+of that part. A fill completes the layer that the tape occupies, as thick as the tape. Its
+region takes the name `<tag>_fill`.
 
 # Keywords
 
-- `w`: width of the tape \\[m\\].
+- `w`: width of a strip \\[m\\].
 - `t`: thickness of the tape \\[m\\].
+- `n`: number of strips. Default: 1.
 - `lay`: lay of the tape, as [`Helix`](@ref) takes it.
 - `fill`: material of the fill. Default: an insulator with infinite resistivity and unit
   relative permittivity and permeability.
-- `tag`: name of the region of the tape. Default: `:tape`.
+- `tag`: name of the regions of the strips. Default: `:tape`.
 
 # Returns
 
 - A [`Group`](@ref) of the fill region around the [`Lay`](@ref) of a
-  [`Repeat`](@ref) of one rectangular strand.
+  [`Repeat`](@ref) of the `n` strips.
 
 # Errors
 
-- Throws `DomainError` when the tape does not fit on its course.
+- Throws `DomainError` when the strips do not fit on their course.
 """
-function tape(material::Material; w, t, lay, fill = Material(:insulator, Inf), tag = :tape)
+function tape(material::Material; w, t, n::Integer = 1, lay,
+        fill = Material(:insulator, Inf), tag = :tape)
     course = Lay(Helix(lay),
-        Repeat(CircularPattern(1; r = Offset(0)), Region(tag, Rectangle(w, t), material)))
+        Repeat(CircularPattern(n; r = Offset(0)), Region(tag, Rectangle(w, t), material)))
     return Group(Region(Symbol(tag, "_fill"), Offset(t), fill), course)
 end
 
