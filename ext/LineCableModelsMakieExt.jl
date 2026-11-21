@@ -22,7 +22,7 @@ nearer end. A keyword of `plot` replaces an attribute, as in
 module LineCableModelsMakieExt
 
 using DocStringExtensions: TYPEDSIGNATURES
-using Makie: Makie, Poly, Axis, DataAspect, PlotSpec
+using Makie: Makie, Poly, Axis, PlotSpec
 using GeometryBasics: Point2d, Polygon
 using LineCableModels.Commons: nominal
 using LineCableModels.Materials: Material
@@ -118,23 +118,24 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Return the attributes of the axis of a contour, an `AbstractShape` or a placed region: equal
-scale on both axes.
+Return the attributes of the axis of a contour, an `AbstractShape` or a placed region. The
+axes take equal scale, and the limits widen until the axis fills its place in the figure.
 """
 function Makie.preferred_axis_attributes(
         ::Type{Axis}, ::Union{Contour, AbstractShape, CablePart})
-    return (aspect = DataAspect(),)
+    return (autolimitaspect = 1,)
 end
 
 """
 $(TYPEDSIGNATURES)
 
-Return the attributes of the axis of a cable design or a cable system: equal scale on both
-axes, with the identifier `subject.id` as the title.
+Return the attributes of the axis of a cable design or a cable system, with the identifier
+`subject.id` as the title. The axes take equal scale, and the limits widen until the axis
+fills its place in the figure.
 """
 function Makie.preferred_axis_attributes(
         ::Type{Axis}, subject::Union{CableDesign, CableSystem})
-    return (aspect = DataAspect(), title = subject.id)
+    return (autolimitaspect = 1, title = subject.id)
 end
 
 """

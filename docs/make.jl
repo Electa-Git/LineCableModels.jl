@@ -69,6 +69,7 @@ makedocs(;
         "Examples" => Any["Contents" => "examples.md", examples...],
         "User guide" => Any[
             "Cable data model" => "data-model.md",
+            "Cable gallery" => "gallery.md",
             "Line parameters" => "computing.md",
             "Finite element solver" => "fem.md",
             "Uncertainty quantification" => "uncertainty.md"
