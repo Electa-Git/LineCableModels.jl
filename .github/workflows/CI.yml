@@ -80,6 +80,7 @@ jobs:
             @assert Base.get_extension(LineCableModels, :LineCableModelsMeasurementsExt) === nothing
             @assert Base.get_extension(LineCableModels, :LineCableModelsForwardDiffExt) === nothing
             @assert Base.get_extension(LineCableModels, :LineCableModelsIntervalArithmeticExt) === nothing
+            @assert Base.get_extension(LineCableModels, :LineCableModelsMakieExt) === nothing
             Pkg.add("Measurements")
             using Measurements
             @assert Base.get_extension(LineCableModels, :LineCableModelsMeasurementsExt) !== nothing

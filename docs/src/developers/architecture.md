@@ -43,7 +43,7 @@ backend. A control belongs to whoever makes the approximation it controls.
 
 ## Modules and ownership
 
-The package is six modules in one load order, and four extensions.
+The package is six modules in one load order, and five extensions.
 
 | Module | Owns |
 | --- | --- |
@@ -57,6 +57,7 @@ The package is six modules in one load order, and four extensions.
 | `LineCableModelsMeasurementsExt` | the propagation of input uncertainty: methods only |
 | `LineCableModelsForwardDiffExt` | the derivatives with respect to the inputs: methods only |
 | `LineCableModelsIntervalArithmeticExt` | the enclosures of the Bessel functions on an interval argument: methods only |
+| `LineCableModelsMakieExt` | the drawing of contours, shapes, designs and systems with Makie: methods only |
 
 The formula families are the eight child modules of `Engine`: `InternalImpedance`,
 `InsulationImpedance`, `InsulationAdmittance`, `SemiconAdmittance`, `EarthReturn`, `Shunt`,
@@ -455,6 +456,19 @@ is methods only. It defines `nominal` on an `Interval`, its midpoint, and five m
 SpecialFunctions Bessel functions on an interval argument. Each method goes through the
 conversions of IntervalArithmetic to and from Arb. It defines no name of its own. The test
 tree checks each enclosure against the definition in Arb at 256 bits.
+
+### Plots
+
+Makie and GeometryBasics are the triggers of `LineCableModelsMakieExt`, and a backend of
+Makie, such as CairoMakie, loads both. The extension is methods only, and it defines no name
+of its own. Its methods of `draw` take Makie's plot type `Poly` as the target. A curve gives
+its vertices after its start, and a contour gives a polygon whose interiors are its holes.
+
+Its methods of Makie's `plottype`, `convert_arguments`, `preferred_axis_attributes` and
+`to_color` serve `plot`. It draws a contour, an `AbstractShape`, a placed region, a design or
+a system as filled polygons in the colors of its materials. Both axes have equal scale.
+LineCableModels and Makie both export `Circle`. After `using LineCableModels, CairoMakie`, the
+line `using LineCableModels: Circle` selects the cross-section primitive.
 
 ## Register and lexicon
 

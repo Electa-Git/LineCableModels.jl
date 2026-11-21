@@ -1,0 +1,176 @@
+"""
+    LineCableModelsMakieExt
+
+Draw the cross-section of a cable with Makie. `plot` draws a contour, an `AbstractShape`, a
+placed region, a cable design or a cable system as filled polygons. Each region takes the
+color of its material, and both axes have equal scale. The methods of `draw` take Makie's
+plot type `Poly` as the target. The other methods extend Makie's `plottype`,
+`convert_arguments`, `preferred_axis_attributes` and `to_color`. Coordinates are in \\[m\\].
+
+A segment gives its end as a vertex. An arc or an elliptic arc gives the ends of its chords,
+256 per turn, rounded up. A path joins the vertices of its curves, and a contour becomes a
+polygon whose interiors are its holes. At 256 chords per turn, the area of a circle is 1.0e-4
+below its exact value.
+
+A material takes the color of its class, graded inside the class. The grade of a conductor
+is the logarithm of its resistivity, from 1.72e-8 Ω·m (copper) to 2.5e-7 Ω·m (steel). An
+insulator takes its relative permittivity, from 1 to 10, and a semiconductor the logarithm of
+its resistivity, from 1e-2 Ω·m to 1e4 Ω·m. Outside its range, a value takes the color of the
+nearer end. A keyword of `plot` replaces an attribute, as in
+`plot(design; color = :orange)`.
+"""
+module LineCableModelsMakieExt
+
+using DocStringExtensions: TYPEDSIGNATURES
+using Makie: Makie, Poly, Axis, DataAspect, PlotSpec
+using GeometryBasics: Point2d, Polygon
+using LineCableModels.Commons: nominal
+using LineCableModels.Materials: Material
+import LineCableModels.BaseGeometry: draw
+using LineCableModels.BaseGeometry: Segment, Arc, EllipticArc, Curve, Contour, turn
+using LineCableModels.DataModel: AbstractShape, CablePart, CableDesign, CableSystem
+
+"""
+$(TYPEDSIGNATURES)
+
+Return the vertex of `segment` after its start, for a Makie polygon. It is the end of the
+segment, a `Point2d` of nominal coordinates \\[m\\].
+"""
+draw(::Type{<:Poly}, segment::Segment) = [Point2d(nominal.(segment.q))]
+
+"""
+$(TYPEDSIGNATURES)
+
+Return the vertices of `arc` after its start, for a Makie polygon. They are the ends of its
+``n = \\lceil 256 f \\rceil`` chords, at least one. The fraction of a revolution ``f`` of the
+arc comes from `turn`. Each vertex is a `Point2d` of nominal coordinates \\[m\\].
+"""
+function draw(::Type{<:Poly}, arc::Union{Arc, EllipticArc})
+    n = max(1, ceil(Int, 256 * nominal(turn(arc).fraction)))
+    return [Point2d(nominal.(arc(k / n))) for k in 1:n]
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Return the vertices of the closed `path`, for a Makie polygon. Each curve gives its vertices
+after its start, in path order. The last vertex is the start of the first curve, and no
+vertex repeats. Coordinates are in \\[m\\].
+"""
+function draw(P::Type{<:Poly}, path::AbstractVector{<:Curve})
+    return reduce(vcat, [draw(P, curve) for curve in path])
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Return the `GeometryBasics.Polygon` of `contour`. Its exterior is the vertices of the outer
+path, and its interiors are the vertices of the holes. Coordinates are in \\[m\\].
+"""
+function draw(P::Type{<:Poly}, contour::Contour)
+    return Polygon(draw(P, contour.outer),
+        Vector{Point2d}[draw(P, hole) for hole in contour.holes])
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Return `Poly`, the plot type of a contour, an `AbstractShape`, a placed region, a cable design
+and a cable system. `plot(subject)` draws filled polygons.
+"""
+Makie.plottype(::Union{Contour, AbstractShape, CablePart, CableDesign, CableSystem}) = Poly
+
+"""
+$(TYPEDSIGNATURES)
+
+Return the arguments of the `Poly` plot of a contour or an `AbstractShape`: its one polygon,
+from `draw`. Coordinates are in \\[m\\].
+"""
+function Makie.convert_arguments(P::Type{<:Poly}, subject::Union{Contour, AbstractShape})
+    return (draw(P, subject),)
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Return the `PlotSpec` of the placed region `placed`. Its polygon comes from `draw` and takes
+the color of the region's material. The stroke is black, of width 0.5. Coordinates are in
+\\[m\\].
+"""
+function Makie.convert_arguments(P::Type{<:Poly}, placed::CablePart)
+    return PlotSpec(:Poly, draw(P, placed); color = placed.source.material,
+        strokecolor = :black, strokewidth = 0.5)
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Return the `PlotSpec` of a cable design or a cable system. It holds the polygons of
+`subject.regions` in their order. Each polygon comes from `draw` and takes the color of its
+region's material. The strokes are black, of width 0.5. Coordinates are in \\[m\\].
+"""
+function Makie.convert_arguments(P::Type{<:Poly}, subject::Union{CableDesign, CableSystem})
+    return PlotSpec(:Poly, draw(P, subject);
+        color = [placed.source.material for placed in subject.regions],
+        strokecolor = :black, strokewidth = 0.5)
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Return the attributes of the axis of a contour, an `AbstractShape` or a placed region: equal
+scale on both axes.
+"""
+function Makie.preferred_axis_attributes(
+        ::Type{Axis}, ::Union{Contour, AbstractShape, CablePart})
+    return (aspect = DataAspect(),)
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Return the attributes of the axis of a cable design or a cable system: equal scale on both
+axes, with the identifier `subject.id` as the title.
+"""
+function Makie.preferred_axis_attributes(
+        ::Type{Axis}, subject::Union{CableDesign, CableSystem})
+    return (aspect = DataAspect(), title = subject.id)
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Return the color of a conductor: the colormap of `#C88743`, `#CCBAA1` and `#8C99A8` at the
+logarithm of its resistivity `rho` \\[Ω·m\\], from 1.72e-8 Ω·m to 2.5e-7 Ω·m.
+"""
+function Makie.to_color(material::Material{<:Real, :conductor})
+    return Makie.interpolated_getindex(
+        Makie.to_colormap(["#C88743", "#CCBAA1", "#8C99A8"]),
+        log10(nominal(material.rho)), (log10(1.72e-8), log10(2.5e-7)))
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Return the color of an insulator: the colormap of `#FFFFFF`, `#F8F5E8` and `#EBCF99` at its
+relative permittivity `eps_r` \\[dimensionless\\], from 1 to 10.
+"""
+function Makie.to_color(material::Material{<:Real, :insulator})
+    return Makie.interpolated_getindex(
+        Makie.to_colormap(["#FFFFFF", "#F8F5E8", "#EBCF99"]),
+        nominal(material.eps_r), (1.0, 10.0))
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Return the color of a semiconductor: the colormap of `#596466` and `#997859` at the logarithm
+of its resistivity `rho` \\[Ω·m\\], from 1e-2 Ω·m to 1e4 Ω·m.
+"""
+function Makie.to_color(material::Material{<:Real, :semicon})
+    return Makie.interpolated_getindex(
+        Makie.to_colormap(["#596466", "#997859"]),
+        log10(nominal(material.rho)), (-2.0, 4.0))
+end
+
+end

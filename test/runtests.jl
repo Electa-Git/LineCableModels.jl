@@ -55,6 +55,7 @@ using ForwardDiff
     include("forwarddiff/gmd.jl")
     include("measurements/gmd.jl")
     include("intervals/extension.jl")
+    include("makie/extension.jl")
     include("gmsh/options.jl")
     include("gmsh/model.jl")
     include("gmsh/geometry.jl")

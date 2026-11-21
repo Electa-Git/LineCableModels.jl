@@ -145,6 +145,23 @@ Private = true
 Filter = f -> Base.ispublic(parentmodule(f), nameof(f))
 ```
 
+## Makie extension
+
+```@autodocs
+Modules = [Main.MakieExt]
+Order = [:module, :constant, :type, :function, :macro]
+Public = true
+Private = false
+```
+
+```@autodocs
+Modules = [Main.MakieExt]
+Order = [:type, :function]
+Public = false
+Private = true
+Filter = f -> Base.ispublic(parentmodule(f), nameof(f))
+```
+
 ## Index
 
 ```@index

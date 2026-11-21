@@ -440,3 +440,6 @@ section = "the mesh parameters of a region of a model under the native controls:
 
 # LineCableModelsIntervalArithmeticExt defines no name: its methods extend Commons' nominal and SpecialFunctions' Bessel functions.
 [register.LineCableModelsIntervalArithmeticExt]
+
+# LineCableModelsMakieExt defines no name: its methods extend BaseGeometry's draw and Makie's plottype, convert_arguments, preferred_axis_attributes and to_color.
+[register.LineCableModelsMakieExt]

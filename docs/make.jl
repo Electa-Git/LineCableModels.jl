@@ -1,5 +1,5 @@
 using Documenter, DocumenterCitations, Literate, LineCableModels, Measurements, ForwardDiff,
-      Gmsh, getdp_jll, IntervalArithmetic, Arblib
+      Gmsh, getdp_jll, IntervalArithmetic, Arblib, CairoMakie
 using TOML
 
 const GmshExt = Base.get_extension(LineCableModels, :LineCableModelsGmshExt)
@@ -7,6 +7,7 @@ const MeasurementsExt = Base.get_extension(LineCableModels, :LineCableModelsMeas
 const ForwardDiffExt = Base.get_extension(LineCableModels, :LineCableModelsForwardDiffExt)
 const IntervalArithmeticExt = Base.get_extension(LineCableModels,
     :LineCableModelsIntervalArithmeticExt)
+const MakieExt = Base.get_extension(LineCableModels, :LineCableModelsMakieExt)
 const REPOSITORY_URL = "https://github.com/Electa-Git/LineCableModels.jl"
 const SITE_URL = "https://electa-git.github.io/LineCableModels.jl"
 
@@ -34,7 +35,8 @@ bibliography = CitationBibliography(joinpath(@__DIR__, "src", "bibliography.bib"
 
 makedocs(;
     modules = [
-        LineCableModels, GmshExt, MeasurementsExt, ForwardDiffExt, IntervalArithmeticExt],
+        LineCableModels, GmshExt, MeasurementsExt, ForwardDiffExt, IntervalArithmeticExt,
+        MakieExt],
     authors = join(project["authors"], ", "),
     sitename = "LineCableModels.jl",
     format = Documenter.HTML(;
