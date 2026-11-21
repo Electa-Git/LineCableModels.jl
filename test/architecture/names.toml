@@ -125,8 +125,8 @@ symbols = ["i0m1"]
 [modules.BaseGeometry]
 nouns = ["placement", "segment", "curve", "contour", "area", "centroid", "perimeter", "support",
     "distance", "dimension", "parallel", "clearance", "turn", "direction", "overlap", "vertex",
-    "apsides", "winding", "moment", "parameter", "derivative", "gmd"]
-qualifiers = ["elliptic", "lowest", "stationary", "tangent"]
+    "apsides", "winding", "moment", "parameter", "derivative", "gmd", "diagram"]
+qualifiers = ["elliptic", "lowest", "stationary", "tangent", "power"]
 
 [modules.BaseGeometry.verbs]
 draw = "draw a system, a design, a placed region, a shape, a contour, a path or a curve on a target, in the target's own primitives"
@@ -399,6 +399,7 @@ support = "the radius of a circle about the origin that contains a shape, or the
 distance = "the radius of the largest circle about the origin that a shape does not enter; of a curve, the distance of its nearest point from the origin; of a point or a placement, its distance from the origin"
 dimension = "the distance across the metal of a shape: twice the depth at which the inward parallel of its outline first degenerates; a circle's diameter, an annulus's thickness, a rectangle's smaller side; of a curve, the metal on its left, twice the depth at which its inward parallel degenerates: twice its smallest convex radius, infinite for a segment or a curve that turns away from its left"
 draw = "draw a system, a design, a placed region, a shape, a contour or a path on a target as the curves the target draws, returning what the target made"
+power_diagram = "the cells of the power diagram of sites with weights in a region: for each site, the contour of the points of the region where the squared distance to the site less its weight is the least; the cells of the Voronoi diagram for equal weights, and a contour of an empty path for a site with no cell"
 
 [register.BaseGeometry.private]
 derivative = "the derivative of a curve's position with respect to its parameter"

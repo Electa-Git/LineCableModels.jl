@@ -1,6 +1,6 @@
 using LineCableModels.BaseGeometry: Segment, Arc, EllipticArc, Curve, Contour, draw,
                                     clearance, apsides, lowest, vertex, istangent,
-                                    stationary
+                                    stationary, power_diagram
 
 struct RecordingTarget
     curves::Vector{Union{Segment, Arc}}
@@ -430,6 +430,60 @@ end
         @test !(Arc(Placement(0.0, 0.0), 1.0e-3, 2π) ⊆ contour)
         @test !(Segment((0.0, 3.0e-3), (0.0, 5.0e-3)) ⊆ contour)
         @test !(Arc(Placement(0.0, 0.0), 4.5e-3, 2π) ⊆ contour)
+    end
+
+    @testset "the piece of a curve between two parameters" begin
+        for curve in (Segment((1.0e-3, 2.0e-3), (4.0e-3, -1.0e-3)),
+            Arc(Placement(1.0e-3, -2.0e-3, 0.3), 3.0e-3, -1.2),
+            EllipticArc(Placement(0, 0, 0.2), 4.0e-3, 2.0e-3, 0.1, 1.5, 0.3e-3))
+            piece = @inferred curve(0.25, 0.75)
+            for τ in (0, 0.5, 1)
+                @test all(abs.(piece(τ) .- curve(0.25 + 0.5τ)) .<= 1e-15)
+            end
+        end
+    end
+
+    @testset "the region common to two contours" begin
+        square = Contour(Rectangle(4.0e-3, 4.0e-3))
+        moved = Contour(Rectangle(4.0e-3, 4.0e-3, Placement(2.0e-3, 2.0e-3)))
+        @test area(@inferred(square ∩ moved)) ≈ 4.0e-6 rtol = 1e-12
+        @test area(moved ∩ square) ≈ 4.0e-6 rtol = 1e-12
+        # A circle about the middle of a side leaves half of its disk.
+        @test area(square ∩ Contour(Circle(1.0e-3, Placement(2.0e-3, 0)))) ≈ π * 1.0e-6 / 2 rtol = 1e-12
+        # A region inside the other is the common region, and so is a region with itself.
+        disk = Contour(Circle(1.0e-3))
+        @test area(square ∩ disk) ≈ π * 1.0e-6 rtol = 1e-12
+        @test area(disk ∩ square) ≈ π * 1.0e-6 rtol = 1e-12
+        @test area(square ∩ square) ≈ 16.0e-6 rtol = 1e-12
+        # The circle that touches the four sides is the common region.
+        @test area(square ∩ Contour(Circle(2.0e-3))) ≈ 4π * 1.0e-6 rtol = 1e-12
+        @test isempty((square ∩ Contour(Circle(1.0e-3, Placement(10.0e-3, 0)))).outer)
+        # A bar across the two arms of a U has two regions in common with it.
+        U = Contour(LineCableModels.DataModel.Polygon([(0.0, 0.0), (6.0e-3, 0.0),
+            (6.0e-3, 4.0e-3), (4.0e-3, 4.0e-3), (4.0e-3, 1.0e-3), (2.0e-3, 1.0e-3),
+            (2.0e-3, 4.0e-3), (0.0, 4.0e-3)]))
+        bar = Contour(Rectangle(8.0e-3, 1.0e-3, Placement(3.0e-3, 3.0e-3)))
+        @test_throws DomainError U ∩ bar
+    end
+
+    @testset "the cells of a power diagram" begin
+        # A central wire of radius a and six wires around it lie in the circle of radius
+        # 3a. The cell of the central wire is the hexagon of apothem a.
+        a = 1.0e-3
+        y = [(0.0, 0.0); [(2a * cos(k * π / 3), 2a * sin(k * π / 3)) for k in 0:5]]
+        outline = Contour(Circle(3a))
+        cells = @inferred power_diagram(outline, y, zeros(7))
+        @test area(cells[1]) ≈ 2sqrt(3) * a^2 rtol = 1e-12
+        @test all(area(cells[k]) ≈ area(cells[2]) for k in 3:7)
+        @test sum(area, cells) ≈ area(outline) rtol = 1e-12
+        # The weight w of the central site moves each of its faces outward by w / 4a.
+        heavy = power_diagram(outline, y, [0.4e-6; zeros(6)])
+        @test area(heavy[1]) ≈ 2sqrt(3) * (a + 0.4e-6 / 4a)^2 rtol = 1e-12
+        @test sum(area, heavy) ≈ area(outline) rtol = 1e-12
+        # A site of a weight low enough has no cell.
+        gone = power_diagram(outline, y, [-10.0e-6; zeros(6)])
+        @test isempty(gone[1].outer)
+        @test sum(area, gone[2:end]) ≈ area(outline) rtol = 1e-12
     end
 
     @testset "the directional support of a contour infers in a fresh process" begin
