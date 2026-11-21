@@ -504,25 +504,19 @@ For a circle or annulus `A`, translate `B` to the frame centered on `A` as
 `C = resolve(Placement(-A.at.x, -A.at.y), B)`. Compare ``support(C)≤r_ex(A)+tol``
 and ``distance(C)+tol≥r_in(A)``, each tolerance computed from the radius it compares.
 
-For a rectangle, polygon, ellipse or arc polygon `A`, compare
-``support(B,φ)≤support(A,φ)+tol`` at the outward normal at each end of every curve of
-both contours. A sector takes this test through the arc polygon of its contour. Between
-two consecutive normals both supports are smooth. A ternary search finds the least
-``g(φ)=support(A,φ)-support(B,φ)`` between them, and the test compares it too. This is
-exact for convex `A`.
+For a rectangle, polygon, arc polygon or sector `A`, each curve of the outer path of `B`
+lies within the contour of `A`. That is `⊆` of a curve and a contour. The test is exact
+for any outline of segments and arcs, and a content in a pocket of `A` fails it. An elliptic arc of
+`B` beside an elliptic arc of another ellipse in `A` throws `DomainError`.
+
+For an ellipse `A`, compare ``support(B,φ)≤support(A,φ)+tol`` at the outward normals of
+both contours, one at each end of every curve. Between two consecutive normals both
+supports are smooth. A ternary search finds the least ``g(φ)=support(A,φ)-support(B,φ)`` between
+them, and the test compares it too. The comparison of a support ``x`` \\[m\\] uses the
+tolerance ``√eps(float(x))max(1,x)``.
 
 The arithmetic uses the promoted coordinate type. Decisions and the stop criterion use
-`nominal` values. The comparison of a support ``x`` \\[m\\] uses the tolerance
-``√eps(float(x))max(1,x)``.
-
-A sector also requires ``distance(C)+tol≥A.ri``, with
-`C = resolve(Placement(-A.at.x, -A.at.y), B)` and the tolerance computed from `A.ri`.
-For `A.ri = 0`, this condition holds at once. An annular sector is its convex hull
-without the disk of radius `A.ri` about its center, so the test is exact for it.
-
-An arc polygon uses the support of its convex hull.
-A content in a concave pocket can pass. The design's cover check tests it.
-A perforated `B` uses the directional support of its outer boundary.
+`nominal` values. The outer boundary of a perforated `B` stands for it.
 """
 function Base.issubset(B::AbstractShape, A::Union{Circle, Annulus})
     C = resolve(Placement(-A.at.x, -A.at.y), B)
@@ -530,14 +524,6 @@ function Base.issubset(B::AbstractShape, A::Union{Circle, Annulus})
     inner = nominal(r_in(A))
     return nominal(support(C)) <= outer + tolerance(outer) &&
            nominal(distance(C)) + tolerance(inner) >= inner
-end
-
-function Base.issubset(B::AbstractShape, A::Sector)
-    B ⊆ ArcPolygon(Contour(A).outer) || return false
-    iszero(nominal(A.ri)) && return true
-    C = resolve(Placement(-A.at.x, -A.at.y), B)
-    radius = A.ri
-    return nominal(distance(C)) + tolerance(radius) >= nominal(radius)
 end
 
 """

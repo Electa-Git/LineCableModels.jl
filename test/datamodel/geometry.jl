@@ -688,6 +688,56 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
         @test !(Circle(1.0e-3, Placement(2.5e-3, 0)) ⊆ band)
     end
 
+    @testset "a content in a pocket of its container lies outside it" begin
+        # The notch of this L, 10 mm by 10 mm at its upper right, lies inside its hull.
+        L = Polygon([(0.0, 0.0), (20.0e-3, 0.0), (20.0e-3, 10.0e-3), (10.0e-3, 10.0e-3),
+            (10.0e-3, 20.0e-3), (0.0, 20.0e-3)])
+        @test @inferred(Circle(3.0e-3, Placement(5.0e-3, 5.0e-3)) ⊆ L)
+        @test !(Circle(2.0e-3, Placement(13.0e-3, 13.0e-3)) ⊆ L)
+        @test !(Circle(2.0e-3, Placement(9.0e-3, 9.0e-3)) ⊆ L)
+        # A content that touches its container lies within it.
+        @test Circle(hypot(2.0e-3, 2.0e-3), Placement(8.0e-3, 8.0e-3)) ⊆ L
+        @test Circle(3.0e-3, Placement(3.0e-3, 3.0e-3)) ⊆ L
+        @test L ⊆ L
+        @test Rectangle(20.0e-3, 10.0e-3, Placement(10.0e-3, 5.0e-3)) ⊆ L
+        @test !(Rectangle(20.0e-3 + 2.0e-7, 10.0e-3, Placement(10.0e-3, 5.0e-3)) ⊆ L)
+        # A wire between the inner arc of a segment and the chord of that arc.
+        segment = Sector(5.9e-3, 20.0e-3, deg2rad(58), 0, 0, Placement(0, 0))
+        outline = ArcPolygon(Contour(segment).outer)
+        for (x, inside) in ((5.55e-3, false), (6.2e-3, true), (6.2e-3 - 1.0e-7, false))
+            wire = Circle(0.3e-3, Placement(x, 0))
+            @test (wire ⊆ outline) == inside
+            @test (wire ⊆ segment) == inside
+        end
+        # A design refuses a wire in the notch of its group.
+        air = Material(:insulator, Inf)
+        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
+        inside,
+        pocket = map((Placement(5.0e-3, 5.0e-3), Placement(13.0e-3, 13.0e-3))) do at
+            Terminal(:core,
+                Group(Region(:fill, L, air), Region(:wire, Circle(2.0e-3, at), copper)))
+        end
+        @test build(CableDesign, "wire", inside) isa CableDesign
+        @test_throws DomainError build(CableDesign, "wire", pocket)
+    end
+
+    @testset "an ellipse contains what its outline of elliptic arcs contains" begin
+        E = Ellipse(6.0e-3, 3.0e-3, Placement(1.0e-3, -2.0e-3, 0.4))
+        outline = ArcPolygon(Contour(E).outer)
+        # Each content has its placement in the frame of the ellipse.
+        for (content, inside) in ((Circle(1.0e-3), true),
+            (Circle(1.0e-3, Placement(4.0e-3, 0.0)), true),
+            (Circle(1.0e-3, Placement(5.5e-3, 0.0)), false),
+            (Circle(1.0e-3, Placement(0.0, 2.0e-3)), true),
+            (Circle(1.0e-3, Placement(0.0, 2.0e-3 + 1.0e-7)), false),
+            (Circle(1.0e-3, Placement(9.0e-3, 0.0)), false),
+            (Rectangle(8.0e-3, 4.0e-3), true), (Rectangle(10.0e-3, 4.0e-3), false))
+            B = LineCableModels.resolve(E.at, content)
+            @test (B ⊆ E) == inside
+            @test (B ⊆ outline) == inside
+        end
+    end
+
     # Each distance of the curve geometry runs along the outward normal: positive out of the
     # region, negative into it. A path runs counterclockwise about the region it bounds.
     @testset "a curve's direction and turn" begin

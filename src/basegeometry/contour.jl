@@ -1400,6 +1400,45 @@ end
 """
 $(TYPEDSIGNATURES)
 
+Return `true` when `curve` lies within the region that `contour` bounds, its curves
+included. The curves of `contour` cut `curve` at each parameter of their `stationary` pairs
+with it and at its point nearest each of their ends. Between two crossings a piece of
+`curve` lies wholly inside the region or wholly outside it. The test asks each cut and the
+middle of each piece between two cuts. Such a point passes when it lies in the region, by
+`in`, or on a curve of `contour` within the tolerance ``√eps(x)\\max(1,x)`` of the
+`support` ``x`` of `contour` \\[m\\]. Decisions use `nominal` values.
+
+# Errors
+
+- Throws `DomainError` for an elliptic arc beside an elliptic arc of another ellipse.
+"""
+function Base.issubset(curve::Curve{S}, contour::Contour{T}) where {S, T}
+    R = promote_type(S, T)
+    edges = reduce(vcat, contour.holes; init = contour.outer)
+    reach = support(contour)
+    cuts = sizehint!([zero(R), one(R)], 2 + 3 * length(edges))
+    for edge in edges
+        for (s, _, _) in stationary(curve, edge)
+            push!(cuts, s)
+        end
+        push!(cuts, apsides(curve, edge(0)).near)
+    end
+    sort!(cuts; by = nominal, alg = InsertionSort)
+    return all(eachindex(cuts)) do k
+        all((cuts[k], (cuts[k] + cuts[min(k + 1, end)]) / 2)) do s
+            m = curve(s)
+            m in contour ||
+                any(
+                    edge -> nominal(hypot((edge(apsides(edge, m).near) .- m)...)) <=
+                            tolerance(reach),
+                    edges)
+        end
+    end
+end
+
+"""
+$(TYPEDSIGNATURES)
+
 Return the distance across the region that `contour` bounds \\[m\\]: twice the depth at
 which its inward parallel first degenerates. The distance is the least of three bounds:
 

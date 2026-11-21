@@ -46,7 +46,12 @@ centroid(shape::ArcPolygon) = centroid(Contour(shape))
 perimeter(shape::ArcPolygon) = perimeter(Contour(shape))
 boundary(shape::ArcPolygon) = shape
 
-function Base.issubset(B::AbstractShape, A::Union{Rectangle, Polygon, Ellipse, ArcPolygon})
+function Base.issubset(B::AbstractShape, A::Union{Rectangle, Polygon, ArcPolygon, Sector})
+    container = Contour(A)
+    return all(curve -> curve ⊆ container, Contour(B).outer)
+end
+
+function Base.issubset(B::AbstractShape, A::Ellipse)
     container = Contour(A)
     content = Contour(B)
     normals = sort!(

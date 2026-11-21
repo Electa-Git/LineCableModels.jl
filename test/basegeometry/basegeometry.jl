@@ -402,6 +402,24 @@ end
         @test !istangent(sharp[1], sharp[2])
     end
 
+    @testset "a curve within the region of a contour" begin
+        # A square of 8 mm with a round hole of 2 mm in radius at its center.
+        square = Contour(Rectangle(8.0e-3, 8.0e-3)).outer
+        contour = Contour(square, [Contour(Circle(2.0e-3)).outer])
+        @test @inferred(Segment((-3.0e-3, 3.0e-3), (3.0e-3, 3.0e-3)) ⊆ contour)
+        @test Arc(Placement(0.0, 0.0), 3.0e-3, 2π) ⊆ contour
+        # A curve that touches the curves of the contour or runs along them lies within.
+        @test Segment((-3.0e-3, 2.0e-3), (3.0e-3, 2.0e-3)) ⊆ contour
+        @test Arc(Placement(0.0, 0.0), 2.0e-3, π) ⊆ contour
+        @test square[1] ⊆ contour
+        # It lies outside across the hole, inside the hole and past the square.
+        @test !(Segment((-3.0e-3, 0.0), (3.0e-3, 0.0)) ⊆ contour)
+        @test !(Segment((-3.0e-3, 1.0e-3), (3.0e-3, 1.0e-3)) ⊆ contour)
+        @test !(Arc(Placement(0.0, 0.0), 1.0e-3, 2π) ⊆ contour)
+        @test !(Segment((0.0, 3.0e-3), (0.0, 5.0e-3)) ⊆ contour)
+        @test !(Arc(Placement(0.0, 0.0), 4.5e-3, 2π) ⊆ contour)
+    end
+
     @testset "the directional support of a contour infers in a fresh process" begin
         script = "using LineCableModels; " *
                  "using LineCableModels.BaseGeometry: Contour, support; " *
