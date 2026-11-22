@@ -56,14 +56,14 @@ vflat = "flat"
 nouns = ["commons", "materials", "earth", "data_model", "engine", "material", "formulation",
     "options", "backend", "insulation", "system", "line_length", "terminals",
     "layer", "model", "problem", "label", "base_geometry", "holes",
-    "positions", "arc", "span", "offset", "members"]
-qualifiers = ["cable", "outer", "equivalent"]
+    "positions", "arc", "span", "offset", "members", "diagram"]
+qualifiers = ["cable", "outer", "equivalent", "power"]
 symbols = ["rho", "eps_r", "mu_r", "y", "x", "r_in", "r_ex", "φ", "φ0", "r", "a", "b", "q", "p"]
 prepositions = ["at"]
 
 [global.verbs]
 validate = "check an input, a computed medium or a result before its consumer uses it; return it unchanged, or throw; warn once where it is computable but questionable"
-resolve = "give a declaration what its context determines: a declared part or layer its geometry against the outline inside it, a shape its place in a frame, a resolved part its rows in the tables of its design, its strands under a terminal and its outermost regions inside a fill, the round wires of a strand their pressed outlines in a container that does not hold them, the resolved courses of that strand the places of the pressed wires, and a flattened part its rows in the coaxial input"
+resolve = "give a declaration what its context determines: a declared part or layer its geometry against the outline inside it, a shape its place in a frame, a resolved part its rows in the tables of its design, its strands under a terminal and its outermost regions inside a fill, and a flattened part its rows in the coaxial input"
 build = "construct a completed object of a type from its declarations"
 compute = "run one computation of a problem by a formulation, on the backend that runs it"
 select = "fit a user's selection to the slot or option key it fills, lifting a Symbol to its type"
@@ -89,12 +89,13 @@ nouns = ["shape", "primitive", "circle", "annulus", "rectangle", "sector",
     "designs", "connections", "assembly", "core", "screen", "sheath", "bedding",
     "jacket", "tape", "wires", "spacing", "trefoil", "apex", "fillet",
     "polygon", "ellipse", "vertices", "gmr", "conductor", "angle", "filler", "duct", "rope",
-    "cores", "names"]
+    "cores", "names", "compaction"]
 qualifiers = ["circular", "empty", "perforated", "stranded",
     "layout", "flat", "linear", "solid"]
 symbols = ["ri", "ro", "w", "h", "t", "n", "gap_frac", "dir", "β"]
 
 [modules.DataModel.verbs]
+compact = "press the round wires of a strand into a container by a layout: the wires their pressed outlines in the container, one wire its outline in its cell, and the resolved courses of the strand the places of the pressed wires"
 flatten = "reduce a part to the part that the coaxial model reads, in the same nodes: a design to the flattened stack of its resolved parts; a stack to one region per terminal and per dielectric layer; a terminal to one region with the material that stands for its metal, under the lay that keeps the turns of its current; an enclosure, an assembly or a repeat to itself around its flattened contents; and the outline of a conductor to the cross-section of that one region"
 
 [modules.Engine]
@@ -125,8 +126,8 @@ symbols = ["i0m1"]
 [modules.BaseGeometry]
 nouns = ["placement", "segment", "curve", "contour", "area", "centroid", "perimeter", "support",
     "distance", "dimension", "parallel", "clearance", "turn", "direction", "overlap", "vertex",
-    "apsides", "winding", "moment", "parameter", "derivative", "gmd", "diagram"]
-qualifiers = ["elliptic", "lowest", "stationary", "tangent", "power"]
+    "apsides", "winding", "moment", "parameter", "derivative", "gmd"]
+qualifiers = ["elliptic", "lowest", "stationary", "tangent"]
 
 [modules.BaseGeometry.verbs]
 draw = "draw a system, a design, a placed region, a shape, a contour, a path or a curve on a target, in the target's own primitives"
@@ -152,7 +153,7 @@ lifts = ["select"]
 
 [register.Commons.public]
 validate = "check an input, a computed medium or a result before its consumer uses it; return it unchanged, or throw; warn once where it is computable but questionable"
-resolve = "give a declaration what its context determines: a declared part or layer its geometry against the outline inside it, a shape its place in a frame, a resolved part its rows in the tables of its design, its strands under a terminal and its outermost regions inside a fill, the round wires of a strand their pressed outlines in a container that does not hold them, the resolved courses of that strand the places of the pressed wires, and a flattened part its rows in the coaxial input"
+resolve = "give a declaration what its context determines: a declared part or layer its geometry against the outline inside it, a shape its place in a frame, a resolved part its rows in the tables of its design, its strands under a terminal and its outermost regions inside a fill, and a flattened part its rows in the coaxial input"
 build = "construct a completed object of a type from its declarations"
 compute = "run one computation of a problem by a formulation, on the backend that runs it"
 select = "fit a user's selection to the slot or option key it fills, lifting a Symbol to its type"
@@ -211,6 +212,8 @@ Terminal = "the name that identifies, within its scope, the circuit node of the 
 Repeat = "copies of a part at the placements of a pattern, each copy a scope of its terminals"
 Lay = "the helix that the copies of a repeat follow along the cable, or that gives, at the outer radius of the one region of a flattened conductor, the turns of its current"
 Group = "the primitives of one conductor or of one dielectric layer inside a boundary, with the fill region between them"
+Compaction = "the declaration that a group presses the round wires of its strand into its container, by a layout; the contents of that group, around the wires"
+PowerDiagram = "the layout of pressed wires as the cells of a power diagram of their places in the round strand, each wire keeping its area and its share of the voids"
 Enclosure = "a fill region whose cross-section is a container without the sub-cables inside it"
 CablePart = "a declared region with its resolved cross-section, the leaf of a resolved part"
 Assembly = "sub-cables of different parts, each at its placement in the frame of the part that encloses them"
@@ -233,7 +236,7 @@ screen = "a screen layer of a thickness around the part inside it"
 sheath = "a sheath layer of a thickness around the part inside it"
 bedding = "a bedding layer of a thickness around the part inside it"
 jacket = "a jacket layer of a thickness around the part inside it"
-stranded = "a stranded conductor: courses of round wires or rectangular strands on the part inside it, or about the center of the cable, inside an outline that a fill completes; round wires that the outline does not hold are pressed into it, each keeping its area"
+stranded = "a stranded conductor: courses of round wires or rectangular strands on the part inside it, or about the center of the cable, inside an outline that a fill completes; with a compaction, the group presses its round wires into that outline, each keeping its area"
 wires = "a course of round wires laid on the part inside it, in a fill as thick as the wires; its tag names its role"
 tape = "a tape wound on the part inside it: one or more rectangular strips that a circular pattern bends into sectors of their area"
 trefoil = "the placements of three cables on the vertices of an equilateral triangle at a spacing"
@@ -242,6 +245,7 @@ CONDUCTOR = "the type of a material of the class conductor, in any number type"
 
 [register.DataModel.private]
 EmptyBoundary = "the outline at the center of a cable, before its first part"
+compact = "press the round wires of a strand into a container by a layout: the wires their pressed outlines in the container, one wire its outline in its cell, and the resolved courses of the strand the places of the pressed wires"
 
 [register.Engine.public]
 "ε₀" = "the permittivity of vacuum [F/m]"

@@ -16,9 +16,10 @@ let
     # wires, each course turned by 30°.
     wedge = LineCableModels.Sector(0, R, π / 3, 0, 0.04R, Placement(0, 0))
     segment = Group(Region(:segment_fill, wedge, pe),
-        Stack((Repeat(CircularPattern(n; r = Offset(0), φ0 = π / 6),
-                   Region(:segment, Circle(1.475e-3), aluminum))
-        for n in (1, 6, 12, 18, 24))...))
+        Compaction(PowerDiagram(),
+            Stack((Repeat(CircularPattern(n; r = Offset(0), φ0 = π / 6),
+                       Region(:segment, Circle(1.475e-3), aluminum))
+            for n in (1, 6, 12, 18, 24))...)))
     design = build(CableDesign, "220kv_eaxecew_1x2500_252",
         Terminal(:core,
             Group(Region(:core_fill, Circle(R), pe),

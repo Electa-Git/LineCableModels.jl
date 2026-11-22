@@ -29,6 +29,7 @@ export boundary, r_in, r_ex, placements,
        pitch
 export PerforatedShape, ArcPolygon
 export AbstractCablePart, Region, Stack, Terminal, Repeat, Lay, Group, Enclosure, Assembly
+export Compaction, PowerDiagram
 export CablePart, CableDesign, CableSystem
 export flatten
 public gmr, CONDUCTOR
@@ -40,10 +41,10 @@ include("contour.jl")
 include("placement.jl")
 include("gmd.jl")
 include("parts.jl")
-include("compaction.jl")
 include("design.jl")
 include("system.jl")
 include("flatten.jl")
+include("compaction.jl")
 include("builders.jl")
 
 end

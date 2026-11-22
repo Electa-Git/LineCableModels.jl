@@ -272,7 +272,7 @@
         design = build(CableDesign, "pressed-strand",
             Terminal(:core,
                 stranded(aluminum; shape = Circle(1.14e-3), n = (1, 6, 12),
-                    lay = LayRatio(12), boundary = wedge,
+                    lay = LayRatio(12), boundary = wedge, compaction = PowerDiagram(),
                     fill = Material(:insulator, Inf), φ0 = π / 6, tag = :wires)),
             Region(:insulation, Offset(1.1e-3), Material(:insulator, Inf, 8.0)))
         system = build(CableSystem, [design], [Placement(0, -1)];

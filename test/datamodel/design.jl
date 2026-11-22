@@ -367,13 +367,14 @@ end
                 stranded(copper; shape = Circle(1.0e-3),
                     n = (1, 6), lay = LayRatio(12), boundary = Ellipse(4.0e-3, 3.0e-3))))
         @test only(design.terminals).regions == collect(1:7)
-        # The round wires cross a narrower ellipse. The group presses them into it, and each
-        # keeps its area.
+        # The round wires cross a narrower ellipse. With a compaction, the group presses
+        # them into it, and each keeps its area.
         narrow = Ellipse(4.0e-3, 2.5e-3)
         pressed = build(CableDesign, "pressed_stranded",
             Terminal(:core,
                 stranded(copper; shape = Circle(1.0e-3),
-                    n = (1, 6), lay = LayRatio(12), boundary = narrow)))
+                    n = (1, 6), lay = LayRatio(12), boundary = narrow,
+                    compaction = PowerDiagram())))
         @test only(pressed.terminals).regions == collect(1:7)
         @test all(placed -> placed.shape ⊆ narrow, pressed.regions[1:7])
         @test all(placed -> isapprox(area(placed.shape), π * 1.0e-6; rtol = 1e-7),

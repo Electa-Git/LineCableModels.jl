@@ -290,10 +290,11 @@ course lies on the course inside it, at no offset from its outline. Each course 
 lay and the angle of its first member. A circular pattern bends a rectangular strand into an
 annular sector of the same area, around the part inside its course.
 
-Round wires inside `boundary` keep their form. The group presses round wires that cross
-`boundary` into it, as rolls press a round strand into a sector. Each wire keeps its area
-and the lay of its course. Declare such a strand about the center of its own frame, with no
-part inside it. Its `boundary` is a primitive without a bore.
+The wires lie as their courses place them, within `boundary`. With `compaction`, the group
+presses the round wires of the strand into `boundary` instead, as rolls press a round
+strand into a sector. Each wire keeps its area and the lay of its course. Declare such a
+strand about the center of its own frame, with no part inside it. Its `boundary` is a
+primitive without a bore.
 
 # Keywords
 
@@ -307,30 +308,32 @@ part inside it. Its `boundary` is a primitive without a bore.
 - `φ0`: angle of the first member of every course \\[rad\\], or one angle per course.
   Default: `0`.
 - `tag`: name of the regions of the courses. Default: `:stranded`.
+- `compaction`: layout of the pressed wires, such as [`PowerDiagram`](@ref)`()`. Default:
+  `identity`, which presses nothing.
 
 # Returns
 
 - A [`Group`](@ref) of the fill region around a [`Stack`](@ref) of the [`Lay`](@ref) of
-  each course.
+  each course. With `compaction`, the [`Compaction`](@ref) of that stack is its contents.
 
 # Errors
 
 - Throws `DimensionMismatch` when `lay` or `φ0` gives neither one value nor one per course.
-- Throws `DomainError` when a course does not fit on the course inside it, or when a
-  rectangular strand crosses `boundary`.
-- Throws `DomainError` when round wires that cross `boundary` have at least its area.
+- Throws `DomainError` when a course does not fit on the course inside it, or when a wire
+  or a strand crosses `boundary` and `compaction` presses nothing.
+- Throws `DomainError` when the pressed wires have at least the area of `boundary`.
 - Throws `DomainError` when a rectangular strand has no part inside its course to bend
   around.
 """
 function stranded(material::Material; shape,
         n::Union{Tuple{Vararg{Integer}}, AbstractVector{<:Integer}}, lay, boundary,
-        fill = Material(:insulator, Inf), φ0 = 0, tag = :stranded)
+        fill = Material(:insulator, Inf), φ0 = 0, tag = :stranded, compaction = identity)
     courses = broadcast(n, lay, φ0) do count, ratio, angle
         return Lay(Helix(ratio),
             Repeat(CircularPattern(count; r = Offset(0), φ0 = angle),
                 Region(tag, shape, material)))
     end
-    return Group(Region(Symbol(tag, "_fill"), boundary, fill), Stack(courses...))
+    return Group(Region(Symbol(tag, "_fill"), boundary, fill), compaction(Stack(courses...)))
 end
 
 """

@@ -17,7 +17,8 @@ let
     design = @design "640kV_2000mm2" begin
         @terminal :core begin
             stranded(copper; shape = Circle(r), n = (1, 6, 12, 18, 24),
-                lay = LayRatio(13.0), boundary = Circle(26.9e-3), fill = matrix, tag = :core)
+                lay = LayRatio(13.0), boundary = Circle(26.9e-3), fill = matrix, tag = :core,
+                compaction = PowerDiagram())
         end
         screen(polyacrylate; t = 0.3e-3, tag = :core_semicon_tape_inner)
         screen(semicon1; t = 0.768e-3, tag = :core_semicon_inner)

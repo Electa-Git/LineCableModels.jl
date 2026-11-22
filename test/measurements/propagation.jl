@@ -398,7 +398,8 @@ end
             design = build(CableDesign, "pressed",
                 Terminal(:core,
                     stranded(copper; shape = Circle(a), n = (1, 6), lay = LayRatio(12),
-                        boundary = Circle(R), fill = air)))
+                        boundary = Circle(R), fill = air,
+                        compaction = PowerDiagram())))
             return LineCableModels.flatten(design).items[1].part.part.material.mu_r
         end
         a, R = 1.05e-3, 2.8 * 1.05e-3

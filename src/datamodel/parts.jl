@@ -90,11 +90,15 @@ function resolve(outline::Union{EmptyBoundary, AbstractShape}, region::Region,
 end
 
 # An offset is a distance from the outline of the part before it in its stack, and a first
-# part has none.
+# part has none. The fill of a first group or enclosure is such a region.
 function resolve(::EmptyBoundary, region::Region{<:Offset}, ::Vector{CablePart})
     throw(ArgumentError(
         "the region :$(region.tag) declares an Offset from the outline of the part before it in its stack, " *
         "and a first part has none; a first part declares its cross-section as a primitive, such as a Circle"))
+end
+function resolve(outline::EmptyBoundary, fill::Region{<:Offset}, ::AbstractCablePart,
+        regions::Vector{CablePart})
+    return resolve(outline, fill, regions)
 end
 
 # The placed region with its cross-section in `T`: itself when the cross-section is in `T`,
@@ -453,9 +457,7 @@ outermost regions of its contents, those that lie inside no other content's outl
 design refuses an empty hollow inside such an outline as a gap.
 
 The container is a primitive or a resolved cross-section. Its outline is the outline of the
-group, and `⊆` tests whether each content lies within it. The group presses the round wires
-of a strand that cross the container into it. Each wire takes a cross-section of its own
-area inside the container, flat beside another wire.
+group, and `⊆` tests whether each content lies within it.
 
 $(TYPEDFIELDS)
 """
@@ -505,61 +507,30 @@ function validate(shape::AbstractShape, fill::Region, container::AbstractShape)
     return shape
 end
 
-# The contents of an enclosure lie within its container, each by `validate`. So do the
-# contents of a group other than the round wires of one strand.
-function resolve(container::AbstractShape, shapes::Vector, part::Union{Group, Enclosure})
-    foreach(shape -> validate(shape, part.fill, container), shapes)
-    return shapes
-end
-
 """
 $(TYPEDSIGNATURES)
 
-Resolve the fill of the group or enclosure `part` around its `contents`. The fill takes its
-container minus the contents' outlines. The holes are the outlines of the outermost regions
-of the contents, and the resolved contents say which regions those are. Each region of the
-contents lies within the container, by `⊆`. The placed fill joins `regions` after its
-contents.
-
-A group presses the round wires of a strand that cross the container into it. Their
-regions take the pressed outlines. In the resolved contents each wire is the round wire at
-the centroid of its outline, with its lay of the round strand. The group also presses a
-wire that is a region of its own beside the courses of its strand. A round region alone in
-its group lies within the container.
-
-The contents of an enclosure do not cross its container.
+Resolve the fill of a group or an enclosure around its contents. The fill takes its container
+minus the contents' outlines. The holes are the outlines of the outermost regions of the
+contents, and the resolved contents say which regions those are. Each region of the contents
+lies within the container, by `⊆`. The placed fill joins `regions` after its contents.
 
 # Returns
 
 - The pair of the resolved contents and the outline of the fill.
 """
-function resolve(
-        outline::Union{EmptyBoundary, AbstractShape}, part::Union{Group, Enclosure},
+function resolve(outline::Union{EmptyBoundary, AbstractShape}, fill::Region,
         contents::AbstractCablePart, regions::Vector{CablePart})
-    container = resolve(outline, part.fill.primitive)
+    container = resolve(outline, fill.primitive)
     start = length(regions)
     resolved = resolve(outline, contents, regions)
-    tree = resolved.first
-    if !all(index -> regions[index].shape ⊆ container, (start + 1):length(regions))
-        outlines = resolve(container,
-            [regions[index].shape for index in (start + 1):length(regions)], part)
-        for (k, shape) in enumerate(outlines)
-            regions[start + k] = CablePart(regions[start + k].source, shape)
-        end
-        tree = resolve([centroid(shape) for shape in outlines], tree, part.fill, container)
+    for index in (start + 1):length(regions)
+        validate(regions[index].shape, fill, container)
     end
     holes = [boundary(regions[start + k].shape)
-             for k in findall(resolve(Bool[], tree))]
-    push!(regions, CablePart(part.fill, PerforatedShape(container, holes)))
-    return Pair{AbstractCablePart, AbstractShape}(tree, boundary(container))
-end
-
-# A first group or enclosure has no part before it in its stack. Its fill does not take an
-# offset as its primitive.
-function resolve(outline::EmptyBoundary,
-        part::Union{Group{<:Region{<:Offset}}, Enclosure{<:Region{<:Offset}}},
-        ::AbstractCablePart, regions::Vector{CablePart})
-    return resolve(outline, part.fill, regions)
+             for k in findall(resolve(Bool[], resolved.first))]
+    push!(regions, CablePart(fill, PerforatedShape(container, holes)))
+    return Pair{AbstractCablePart, AbstractShape}(resolved.first, boundary(container))
 end
 
 # A resolved part says which of its regions are outermost, inside no other region of the
@@ -590,13 +561,13 @@ end
 
 function resolve(outline::Union{EmptyBoundary, AbstractShape}, group::Group,
         regions::Vector{CablePart})
-    resolved = resolve(outline, group, group.contents, regions)
+    resolved = resolve(outline, group.fill, group.contents, regions)
     return Pair{AbstractCablePart, AbstractShape}(Group(last(regions), resolved.first), resolved.second)
 end
 
 function resolve(outline::Union{EmptyBoundary, AbstractShape}, enclosure::Enclosure,
         regions::Vector{CablePart})
-    resolved = resolve(outline, enclosure, enclosure.contents, regions)
+    resolved = resolve(outline, enclosure.fill, enclosure.contents, regions)
     return Pair{AbstractCablePart, AbstractShape}(Enclosure(last(regions), resolved.first), resolved.second)
 end
 
