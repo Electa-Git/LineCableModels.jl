@@ -216,7 +216,7 @@ root as `julia --project=docs test/manual/cases/<case>.jl`.
 | `cable_132kv_630mm2_flathor` | three 132 kV cables with a stranded copper core of 630 mm², a screen of 19 copper wires under a copper tape and an aluminum tape under the jacket, 0.5 m apart in a row at 1 m depth | `20261115-031931` |
 | `cable_18kv_1000mm2_trefoil` | three 18 kV cables with a stranded aluminum core of 1000 mm², a screen of 49 copper wires under a copper tape and an aluminum tape under the jacket, in trefoil with 1.1 diameters between centers, about 1 m deep | `20261115-032852` |
 | `cable_380kv_2000mm2_flatver` | three 380 kV cables with a stranded copper core of 2000 mm², a screen of 14 copper wires under a copper tape and an aluminum tape under the jacket, 0.5 m apart in a column from 1 m to 2 m depth | `20261115-034626` |
-| `cable_220kv_milliken_1x2500_252_trefoil` | three 220 kV cables with a segmental aluminum core of 2500 mm², a screen of 65 copper wires and an aluminum foil, in trefoil about 1 m deep | `20261122-131239` |
+| `cable_220kv_milliken_1x2500_252_trefoil` | three 220 kV cables with a segmental aluminum core of 2500 mm², a screen of 65 copper wires and an aluminum foil, in trefoil about 1 m deep | `20261122-164122` |
 | `cable_640kv_2000mm2_bipole` | two 640 kV cables with a stranded copper core of 2000 mm², a lead screen and an aluminum tape, 1 m apart, 1 m deep | `20261122-135131` |
 
 Each stranded core has a central wire and courses of 6, 12, 18 and 24 wires. The courses of 12 and 24 wires start half
