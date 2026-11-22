@@ -716,6 +716,21 @@ using LineCableModels.Commons: tolerance
         ℓ = sqrt(1 + (π / 12)^2)
         @test region.material.rho / area(Circle(2.9a)) ≈
               copper.rho / (π * a^2 * (1 + 6 / ℓ)) rtol = 1e-7
+        # A sector does not contain the central wire where its declaration places it. The
+        # group presses it with the course, as it presses a course of one copy, which the
+        # builder of a strand declares.
+        sector = LineCableModels.Sector(0, 8.0e-3, π / 3, 0, 0.3e-3, Placement(0, 0))
+        centre = Region(:centre, Circle(a), copper)
+        own,
+        copy = map((centre, Repeat(CircularPattern(1; r = Offset(0)), centre))) do first
+            design = build(CableDesign, "pressed",
+                Terminal(:core,
+                    Group(Region(:core_fill, sector, air), Stack(first, course))))
+            [placed.shape for placed in design.regions[1:7]]
+        end
+        @test all(isapprox(area(wire), π * a^2; rtol = 1e-7) for wire in own)
+        @test all(hypot((centroid(u) .- centroid(v))...) <= 1e-9
+        for (u, v) in zip(own, copy))
     end
 
     @testset "an enclosure refuses contents that cross its container" begin

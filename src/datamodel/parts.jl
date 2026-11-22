@@ -746,10 +746,9 @@ end
 # The resolved courses of a strand with each wire where it lies pressed. `places` lists the
 # centroids of the pressed wires, in the order of the regions. A wire keeps the placement of
 # its copy in the round strand, which gives its lay. A repeat of one copy inside it moves
-# the wire from there to its place. `fill` and `container` are those of the group.
+# the wire from there to its place.
 function resolve(places::Vector{<:NTuple{2, Real}},
-        repeat::Repeat{<:AbstractVector{<:Placement}, <:CablePart}, ::Region,
-        ::AbstractShape)
+        repeat::Repeat{<:AbstractVector{<:Placement}, <:CablePart})
     return Stack(AbstractCablePart[Repeat([Placement(at.x, at.y)],
                                        Repeat(
                                            [Placement((popfirst!(places) .-
@@ -758,34 +757,35 @@ function resolve(places::Vector{<:NTuple{2, Real}},
                                    for at in repeat.pattern])
 end
 function resolve(places::Vector{<:NTuple{2, Real}},
-        lay::Lay{<:Helix, <:Repeat{<:AbstractVector{<:Placement}, <:CablePart}},
-        fill::Region, container::AbstractShape)
+        lay::Lay{<:Helix, <:Repeat{<:AbstractVector{<:Placement}, <:CablePart}})
     return Stack(AbstractCablePart[Lay(lay.helix, wire)
-                                   for wire in
-                                       resolve(places, lay.part, fill, container).items])
+                                   for wire in resolve(places, lay.part).items])
 end
-function resolve(places::Vector{<:NTuple{2, Real}}, terminal::Terminal, fill::Region,
-        container::AbstractShape)
-    return Terminal(terminal.name, resolve(places, terminal.part, fill, container))
+function resolve(places::Vector{<:NTuple{2, Real}}, terminal::Terminal)
+    return Terminal(terminal.name, resolve(places, terminal.part))
 end
-function resolve(places::Vector{<:NTuple{2, Real}}, stack::Stack, fill::Region,
-        container::AbstractShape)
-    return Stack(AbstractCablePart[resolve(places, item, fill, container)
-                                   for item in stack.items])
+function resolve(places::Vector{<:NTuple{2, Real}}, stack::Stack)
+    return Stack(AbstractCablePart[resolve(places, item) for item in stack.items])
 end
-# A wire that is a region of its own lies within the container as its declaration places
-# it, by `validate`. Its pattern places a copy of a course, and the declaration this wire.
-# It lies round at its place.
-function resolve(places::Vector{<:NTuple{2, Real}}, wire::CablePart{<:Region, <:Circle},
-        fill::Region, container::AbstractShape)
-    validate(wire.shape, fill, container)
+# A wire that is a region of its own, beside the courses of its strand, lies round at its
+# place.
+function resolve(places::Vector{<:NTuple{2, Real}}, wire::CablePart{<:Region, <:Circle})
     return CablePart(wire.source, Circle(wire.shape.r, Placement(popfirst!(places)...)))
 end
-function resolve(::Vector{<:NTuple{2, Real}}, part::AbstractCablePart, ::Region,
-        ::AbstractShape)
+function resolve(::Vector{<:NTuple{2, Real}}, part::AbstractCablePart)
     throw(DomainError(nameof(typeof(part)),
         "the wires that a group presses into its container are regions and the copies of the courses of a strand; " *
         "a part of another kind must lie within the container"))
+end
+# The contents of a group as a whole. A round region alone in its group is no strand, and it
+# lies within the container, by `validate`.
+function resolve(places::Vector{<:NTuple{2, Real}}, contents::AbstractCablePart, ::Region,
+        ::AbstractShape)
+    return resolve(places, contents)
+end
+function resolve(::Vector{<:NTuple{2, Real}}, wire::CablePart{<:Region, <:Circle},
+        fill::Region, container::AbstractShape)
+    return validate(wire.shape, fill, container)
 end
 
 """
@@ -800,7 +800,8 @@ contents.
 A group presses the round wires of a strand that cross the container into it. Their
 regions take the pressed outlines. In the resolved contents each wire is the round wire at
 the centroid of its outline, with its lay of the round strand. The group also presses a
-wire that is a region of its own, which lies within the container as declared.
+wire that is a region of its own beside the courses of its strand. A round region alone in
+its group lies within the container.
 
 The contents of an enclosure do not cross its container.
 
