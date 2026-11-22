@@ -31,7 +31,7 @@ using .DataModel: AbstractShape, AbstractPrimitive, Circle, Annulus, Rectangle,
                   placements, overlength, pitch, PerforatedShape, ArcPolygon,
                   AbstractCablePart, Region,
                   Stack, Terminal, Repeat, Lay, Group, Enclosure, Assembly, CablePart,
-                  Compaction, PowerDiagram,
+                  Packing, PowerDiagram,
                   CableDesign,
                   CableSystem, flatten, @design, @terminal, @at, @assembly, @system, core,
                   solid, filler, insulation, screen,
@@ -58,7 +58,7 @@ export area, perimeter, centroid, support, distance, boundary, r_in, r_ex, place
        overlength,
        pitch
 export AbstractCablePart, Region, Stack, Terminal, Repeat, Lay, Group, Enclosure, Assembly,
-       Compaction, PowerDiagram,
+       Packing, PowerDiagram,
        CableDesign,
        CableSystem, build
 export @design, @terminal, @at, @assembly, @system, core, solid, filler, insulation, screen,

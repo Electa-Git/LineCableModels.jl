@@ -548,7 +548,7 @@ using LineCableModels.Commons: tolerance
             0, 10.24e-3, deg2rad(119.0), 1.1e-3 / sind(60), 1.02e-3, Placement(0, 0))
         a = 1.05e-3
         core = stranded(aluminum; shape = Circle(a), n = (1, 6, 12), lay = LayRatio(12),
-            boundary = sector, fill = air, compaction = PowerDiagram())
+            boundary = sector, fill = air, packing = PowerDiagram())
         design = build(CableDesign, "sector", Terminal(:core, core),
             Region(:insulation, Offset(1.1e-3), polymer))
         wires = [placed.shape
@@ -576,8 +576,9 @@ using LineCableModels.Commons: tolerance
         for i in 1:19 for j in (i + 1):19))
         @test gmr(region.primitive, region.material.mu_r) ≈ g rtol = 1e-9
 
-        # The round strand lies in the circle around it. A smaller circle refuses it, and
-        # with a compaction presses it about its center.
+        # The round strand lies in the circle around it. In a smaller circle its wires
+        # do not fit round, and a group that packs nothing refuses wires that cross. With
+        # a compaction, the group presses the strand about its center.
         insulation = Region(:insulation, Offset(1.0e-3), polymer)
         seven(R;
             kw...) = build(CableDesign, "seven",
@@ -585,8 +586,10 @@ using LineCableModels.Commons: tolerance
                 stranded(copper; shape = Circle(a), n = (1, 6), lay = LayRatio(12),
                     boundary = Circle(R), fill = air, kw...)), insulation)
         @test seven(3a) isa CableDesign
-        @test_throws "a region inside :stranded_fill must lie within its container" seven(2.8a)
-        seven(R) = seven(R; compaction = PowerDiagram())
+        @test_throws "the wires inside :stranded_fill take no places in its container" seven(2.8a)
+        @test_throws "a region inside :stranded_fill must lie within its container" seven(
+            2.8a; packing = identity)
+        seven(R) = seven(R; packing = PowerDiagram())
         pressed = [placed.shape for placed in seven(2.8a).regions[1:7]]
         @test all(wire -> isapprox(area(wire), π * a^2; rtol = 1e-7), pressed)
         @test hypot(centroid(pressed[1])...) <= 1e-9
@@ -608,7 +611,7 @@ using LineCableModels.Commons: tolerance
         design = build(CableDesign, "pressed",
             Terminal(:core,
                 stranded(copper; shape = Circle(a), n = (1, 6, 12), lay = LayRatio(12),
-                    boundary = container, fill = air, compaction = PowerDiagram())))
+                    boundary = container, fill = air, packing = PowerDiagram())))
         wires = [placed.shape for placed in design.regions[1:19]]
         @test all(wire -> isapprox(area(wire), π * a^2; rtol = 1e-7), wires)
         @test all(wire -> wire ⊆ container, wires)
@@ -622,7 +625,7 @@ using LineCableModels.Commons: tolerance
                 stranded(copper; shape = Circle(a), n = (1, 6, 12), lay = LayRatio(12),
                     boundary = Circle(R), fill = air, kw...)))
         round = nineteen(5a)
-        pressed = nineteen(5a * (1 - 1e-6); compaction = PowerDiagram())
+        pressed = nineteen(5a * (1 - 1e-6); packing = PowerDiagram())
         # The round wires of the outer course cross the smaller circle, and the pressed
         # wires lie within it.
         container = Circle(5a * (1 - 1e-6))
@@ -647,7 +650,7 @@ using LineCableModels.Commons: tolerance
                 Terminal(:core,
                     stranded(copper; shape = Circle(a), n = n, lay = LayRatio(12),
                         boundary = container, fill = air,
-                        compaction = PowerDiagram())))
+                        packing = PowerDiagram())))
             wires = [placed.shape for placed in design.regions[1:(end - 1)]]
             @test length(wires) == sum(n)
             @test all(wire -> isapprox(area(wire), π * a^2; rtol = 1e-7), wires)
@@ -664,7 +667,7 @@ using LineCableModels.Commons: tolerance
             CableDesign, "pressed",
             Terminal(:core,
                 stranded(copper; shape = Circle(a), n = (1, 6, 12), lay = LayRatio(12),
-                    boundary = L, fill = air, compaction = PowerDiagram())))
+                    boundary = L, fill = air, packing = PowerDiagram())))
     end
 
     # A segment around a round center has a bore. A wire of its strand comes to rest in a
@@ -677,7 +680,7 @@ using LineCableModels.Commons: tolerance
         design = build(CableDesign, "pressed",
             Terminal(:core,
                 stranded(copper; shape = Circle(a), n = (1, 6, 12, 18), lay = LayRatio(12),
-                    boundary = container, fill = air, compaction = PowerDiagram())))
+                    boundary = container, fill = air, packing = PowerDiagram())))
         wires = [placed.shape for placed in design.regions[1:37]]
         @test all(wire -> isapprox(area(wire), π * a^2; rtol = 1e-7), wires)
         @test all(wire -> wire ⊆ container, wires)
@@ -690,7 +693,7 @@ using LineCableModels.Commons: tolerance
         design = build(CableDesign, "pressed",
             Terminal(:core,
                 Group(Region(:core_fill, container, air),
-                    Compaction(PowerDiagram(),
+                    Packing(PowerDiagram(),
                         Stack(Region(:centre, Circle(0.8e-3), copper), course(6), course(12))))))
         wires = [placed.shape for placed in design.regions[1:19]]
         @test all(isapprox.(area.(wires), π .* [0.8e-3; fill(0.6e-3, 18)] .^ 2; rtol = 1e-7))
@@ -714,7 +717,7 @@ using LineCableModels.Commons: tolerance
         design = build(CableDesign, "pressed",
             Terminal(:core,
                 Group(Region(:core_fill, Circle(2.9a), air),
-                    Compaction(PowerDiagram(),
+                    Packing(PowerDiagram(),
                         Stack(Region(:centre, Circle(a), copper), course)))))
         @test all(placed -> isapprox(area(placed.shape), π * a^2; rtol = 1e-7),
             design.regions[1:7])
@@ -734,7 +737,7 @@ using LineCableModels.Commons: tolerance
             design = build(CableDesign, "pressed",
                 Terminal(:core,
                     Group(Region(:core_fill, sector, air),
-                        Compaction(PowerDiagram(), Stack(first, course)))))
+                        Packing(PowerDiagram(), Stack(first, course)))))
             [placed.shape for placed in design.regions[1:7]]
         end
         @test all(isapprox(area(wire), π * a^2; rtol = 1e-7) for wire in own)
@@ -748,10 +751,10 @@ using LineCableModels.Commons: tolerance
             CableDesign, "pipe",
             Terminal(:core, Enclosure(Region(:pipe_fill, Circle(10.5e-3), air), wires)))
         # A compaction is the contents of a group, and an enclosure has none.
-        @test_throws "a Compaction is the contents of a Group" build(CableDesign, "pipe",
+        @test_throws "a Packing is the contents of a Group" build(CableDesign, "pipe",
             Terminal(:core,
                 Enclosure(Region(:pipe_fill, Circle(10.5e-3), air),
-                    Compaction(PowerDiagram(), wires))))
+                    Packing(PowerDiagram(), wires))))
     end
 
     @testset "a compaction presses round wires alone" begin
@@ -759,7 +762,120 @@ using LineCableModels.Commons: tolerance
         @test_throws "the compaction inside :core_fill presses round wires" build(
             CableDesign, "bars",
             Terminal(:core,
-                Group(Region(:core_fill, Circle(3.2e-3), air), Compaction(PowerDiagram(), bars))))
+                Group(Region(:core_fill, Circle(3.2e-3), air), Packing(PowerDiagram(), bars))))
+    end
+
+    @testset "the round wires of a strand that cross their container take places in it" begin
+        aluminum = Material(:conductor, 2.8264e-8, 1, 1, 20, 0.00429)
+        sector = LineCableModels.Sector(
+            0, 10.24e-3, deg2rad(119.0), 1.1e-3 / sind(60), 1.02e-3, Placement(0, 0))
+        a = 1.05e-3
+        core = stranded(aluminum; shape = Circle(a), n = (1, 6, 12), lay = LayRatio(12),
+            boundary = sector, fill = air)
+        design = build(CableDesign, "sector", Terminal(:core, core),
+            Region(:insulation, Offset(1.1e-3), polymer))
+        wires = [placed.shape
+                 for placed in design.regions if placed.source.material === aluminum]
+        @test length(wires) == 19
+        # Each wire is a circle of its radius within the sector. The centers of any pair
+        # of wires lie one diameter apart at least.
+        @test all(wire -> wire isa Circle && wire.r == a, wires)
+        @test all(wire -> wire ⊆ sector, wires)
+        @test all(hypot(wires[i].at.x - wires[j].at.x, wires[i].at.y - wires[j].at.y) >= 2a
+        for i in 1:19 for j in (i + 1):19)
+        @test area(design.regions[20].shape) ≈ area(sector) - 19π * a^2 rtol = 1e-9
+        # The flattened conductor is the sector. Its metal is the 19 wires at their
+        # places, with the lays of the round strand.
+        region = flatten(design).items[1].part.part
+        @test region.primitive == sector
+        ℓ = sqrt(1 + (π / 12)^2)
+        @test region.material.rho / area(sector) ≈ aluminum.rho / (π * a^2 * (1 + 18 / ℓ)) rtol = 1e-9
+        w = [1; fill(1 / ℓ, 18)] ./ (1 + 18 / ℓ)
+        g = exp(sum(w .^ 2) * log(a * exp(-1 / 4)) +
+                2sum(w[i] * w[j] * log(gmd(wires[i], wires[j]))
+        for i in 1:19 for j in (i + 1):19))
+        @test gmr(region.primitive, region.material.mu_r) ≈ g rtol = 1e-9
+        # A group that packs nothing refuses the same wires.
+        @test_throws "a region inside :stranded_fill must lie within its container" build(
+            CableDesign, "sector",
+            Terminal(:core,
+                stranded(aluminum; shape = Circle(a), n = (1, 6, 12), lay = LayRatio(12),
+                    boundary = sector, fill = air, packing = identity)))
+    end
+
+    @testset "wires that lie within their container keep their places in a packing" begin
+        strand(;
+            kw...) = build(CableDesign, "strand",
+            Terminal(:core,
+                stranded(copper; shape = Circle(1.5e-3), n = (1, 6, 12, 18),
+                    lay = LayRatio(12), boundary = Circle(10.5e-3), fill = air, kw...)),
+            Region(:insulation, Offset(1.0e-3), polymer))
+        packed, declared = strand(), strand(; packing = identity)
+        @test [placed.shape for placed in packed.regions] ==
+              [placed.shape for placed in declared.regions]
+        @test flatten(packed) == flatten(declared)
+        # The tree of the design shows the `Packing` around the wires.
+        @test packed.tree.items[1].part.contents isa Packing
+        @test packed.tree.items[1].part.contents.part ==
+              declared.tree.items[1].part.contents
+    end
+
+    @testset "a packing places wires of two radii, and regions beside their courses" begin
+        container = Rectangle(6.0e-3, 4.6e-3)
+        course = Lay(Helix(LayRatio(12)),
+            Repeat(CircularPattern(6; r = Offset(0)), Region(:wires, Circle(0.85e-3), copper)))
+        design = build(CableDesign, "packed",
+            Terminal(:core,
+                Group(Region(:core_fill, container, air),
+                    Packing(Stack(Region(:centre, Circle(0.95e-3), copper), course)))))
+        wires = [placed.shape for placed in design.regions[1:7]]
+        @test [wire.r for wire in wires] == [0.95e-3; fill(0.85e-3, 6)]
+        @test all(wire -> wire ⊆ container, wires)
+        @test all(hypot(wires[i].at.x - wires[j].at.x, wires[i].at.y - wires[j].at.y) >=
+                  wires[i].r + wires[j].r
+        for i in 1:7 for j in (i + 1):7)
+        # The central wire lies straight, and the six others have the overlength of their
+        # lay ratio.
+        region = flatten(design).items[1].part.part
+        ℓ = sqrt(1 + (π / 12)^2)
+        @test region.material.rho / area(container) ≈
+              copper.rho / (π * (0.95e-3^2 + 6 * 0.85e-3^2 / ℓ)) rtol = 1e-9
+    end
+
+    @testset "wires that find no places are refused with the radii that fit" begin
+        a = 0.8e-3
+        segment = LineCableModels.Sector(
+            7a + 0.3e-3, 20.0e-3, deg2rad(58.0), 0, a, Placement(0, 0))
+        r = sqrt(0.92 * area(segment) / 61π)
+        wires = [Circle(r);
+                 [Circle(r, Placement(2m * r * cospi(q / 3m), 2m * r * sinpi(q / 3m)))
+                  for m in 1:4 for q in 0:(6m - 1)]]
+        # Wires of 92 % of the area of the segment do not fit round. They lie apart with
+        # radii between 0.9 and 0.95 times theirs, 75 % to 83 % of that area.
+        failure = try
+            LineCableModels.DataModel.pack(Contour(segment), wires)
+        catch error
+            error
+        end
+        @test failure isa DomainError
+        @test 0.9 < failure.val < 0.95
+        @test occursin("They lie apart with radii", failure.msg)
+        # A region whose centroid lies in its bore has no copies of its outline about it.
+        ring = LineCableModels.Sector(10.0e-3, 12.0e-3, π / 2, 0, 0, Placement(0, 0))
+        @test_throws "the centroid of the container lies outside it" LineCableModels.DataModel.pack(
+            Contour(ring), wires[1:7])
+    end
+
+    @testset "a packing moves round wires alone" begin
+        bars = Repeat(CircularPattern(3; r = 3.0e-3), Region(:bars, Rectangle(2.0e-3, 1.0e-3), copper))
+        @test_throws "a region inside :core_fill must lie within its container" build(
+            CableDesign, "bars",
+            Terminal(:core, Group(Region(:core_fill, Circle(3.2e-3), air), Packing(bars))))
+        @test build(CableDesign, "bars",
+            Terminal(:core, Group(Region(:core_fill, Circle(4.2e-3), air), Packing(bars)))) isa
+              CableDesign
+        @test_throws "a Packing is the contents of a Group" build(CableDesign, "bare",
+            Terminal(:core, Packing(Region(:core, Circle(1.0e-3), copper))))
     end
 
     @testset "a cable of single regions that are not round is its own flattened form" begin

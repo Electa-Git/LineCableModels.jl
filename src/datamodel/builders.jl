@@ -290,11 +290,15 @@ course lies on the course inside it, at no offset from its outline. Each course 
 lay and the angle of its first member. A circular pattern bends a rectangular strand into an
 annular sector of the same area, around the part inside its course.
 
-The wires lie as their courses place them, within `boundary`. With `compaction`, the group
-presses the round wires of the strand into `boundary` instead, as rolls press a round
-strand into a sector. Each wire keeps its area and the lay of its course. Declare such a
-strand about the center of its own frame, with no part inside it. Its `boundary` is a
-primitive without a bore.
+The group packs the wires into `boundary`. Wires that lie within `boundary` as their
+courses place them keep their places. Round wires that cross it move to places where no
+wire crosses another wire or `boundary`, each round and of its radius. With the layout
+[`PowerDiagram`](@ref)`()`, the group presses the round wires into `boundary` instead, as
+rolls press a round strand into a sector. Each wire then keeps its area.
+
+A wire that moves keeps the lay of its course. Declare a strand whose wires move about the
+center of its own frame, with no part inside it. Its `boundary` is a primitive without a
+bore.
 
 # Keywords
 
@@ -308,32 +312,35 @@ primitive without a bore.
 - `φ0`: angle of the first member of every course \\[rad\\], or one angle per course.
   Default: `0`.
 - `tag`: name of the regions of the courses. Default: `:stranded`.
-- `compaction`: layout of the pressed wires, such as [`PowerDiagram`](@ref)`()`. Default:
-  `identity`, which presses nothing.
+- `packing`: declaration of how the group places the wires, applied to the courses.
+  Default: [`Packing`](@ref), which keeps each wire round. A layout such as
+  [`PowerDiagram`](@ref)`()` gives the wires other outlines. With `identity` the group moves
+  nothing.
 
 # Returns
 
-- A [`Group`](@ref) of the fill region around a [`Stack`](@ref) of the [`Lay`](@ref) of
-  each course. With `compaction`, the [`Compaction`](@ref) of that stack is its contents.
+- A [`Group`](@ref) of the fill region around the [`Packing`](@ref) of a [`Stack`](@ref)
+  of the [`Lay`](@ref) of each course.
 
 # Errors
 
 - Throws `DimensionMismatch` when `lay` or `φ0` gives neither one value nor one per course.
-- Throws `DomainError` when a course does not fit on the course inside it, or when a wire
-  or a strand crosses `boundary` and `compaction` presses nothing.
+- Throws `DomainError` when a course does not fit on the course inside it.
+- Throws `DomainError` when round wires do not fit in `boundary` at their radii, or when
+  a rectangular strand crosses `boundary`.
 - Throws `DomainError` when the pressed wires have at least the area of `boundary`.
 - Throws `DomainError` when a rectangular strand has no part inside its course to bend
   around.
 """
 function stranded(material::Material; shape,
         n::Union{Tuple{Vararg{Integer}}, AbstractVector{<:Integer}}, lay, boundary,
-        fill = Material(:insulator, Inf), φ0 = 0, tag = :stranded, compaction = identity)
+        fill = Material(:insulator, Inf), φ0 = 0, tag = :stranded, packing = Packing)
     courses = broadcast(n, lay, φ0) do count, ratio, angle
         return Lay(Helix(ratio),
             Repeat(CircularPattern(count; r = Offset(0), φ0 = angle),
                 Region(tag, shape, material)))
     end
-    return Group(Region(Symbol(tag, "_fill"), boundary, fill), compaction(Stack(courses...)))
+    return Group(Region(Symbol(tag, "_fill"), boundary, fill), packing(Stack(courses...)))
 end
 
 """

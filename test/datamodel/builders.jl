@@ -338,7 +338,8 @@
         conductor = stranded(copper; shape = Circle(1.5e-3), n = (1, 6, 12),
             lay = (LayRatio(10), LayRatio(10), LayRatio(12)), boundary = Circle(7.5e-3),
             φ0 = (0, 0, π / 12))
-        @test (conductor.fill, conductor.contents.items) ==
+        @test conductor.contents isa Packing
+        @test (conductor.fill, conductor.contents.part.items) ==
               (Region(:stranded_fill, Circle(7.5e-3), Material(:insulator, Inf)),
             [
                 Lay(Helix(LayRatio(10)),

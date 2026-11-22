@@ -475,7 +475,7 @@ cable_640kv = let
         @terminal :core begin
             stranded(copper; shape = Circle(r), n = (1, 6, 12, 18, 24),
                 lay = LayRatio(13.0), boundary = Circle(26.9e-3), fill = matrix, tag = :core,
-                compaction = PowerDiagram())
+                packing = PowerDiagram())
         end
         screen(polyacrylate; t = 0.3e-3, tag = :core_semicon_tape_inner)
         screen(semicon1; t = 0.768e-3, tag = :core_semicon_inner)
@@ -512,7 +512,7 @@ cable_220kv = let
     R = 31.15e-3 # radius of the core [m]
     wedge = LineCableModels.Sector(0, R, π / 3, 0, 0.04R, Placement(0, 0))
     segment = Group(Region(:segment_fill, wedge, pe),
-        Compaction(PowerDiagram(),
+        Packing(PowerDiagram(),
             Stack((Repeat(CircularPattern(n; r = Offset(0), φ0 = π / 6),
                        Region(:segment, Circle(1.475e-3), aluminum))
             for n in (1, 6, 12, 18, 24))...)))
@@ -553,7 +553,7 @@ design = let
         3.5e-3, 7.7e-3, deg2rad(58), 0, 0.5e-3, Placement(0, 0))
     segment = stranded(copper; shape = Circle(0.6e-3), n = (1, 6, 12),
         lay = LayRatio(14), boundary = wedge, fill = air, φ0 = π / 6, tag = :segment,
-        compaction = PowerDiagram())
+        packing = PowerDiagram())
     build(CableDesign, "milliken",
         Terminal(:core,
             Group(Region(:core_fill, Circle(7.9e-3), paper),
@@ -726,7 +726,7 @@ plot(design)
 An aluminum core of 19 wires in a sector-shaped air fill, under a PVC insulation. The core
 is a round strand of wires of 1.14 mm in radius, a central wire with courses of 6 and 12
 wires around it. The sector does not leave the wires round. With
-`compaction = PowerDiagram()`, the group presses them into it. Each wire keeps its area. The
+`packing = PowerDiagram()`, the group presses them into it. Each wire keeps its area. The
 angle `φ0` turns the round strand in the sector.
 
 ```@example gallery
@@ -735,7 +735,25 @@ design = let
         0, 10.24e-3, deg2rad(119.0), 1.1e-3 / sind(60), 1.02e-3, Placement(0, 0))
     core = stranded(aluminum; shape = Circle(1.14e-3), n = (1, 6, 12),
         lay = LayRatio(12), boundary = wedge, fill = air, φ0 = π / 6, tag = :wires,
-        compaction = PowerDiagram())
+        packing = PowerDiagram())
+    build(CableDesign, "sector", Terminal(:core, core),
+        Region(:insulation, Offset(1.1e-3), pvc))
+end
+plot(design)
+```
+
+### Sector of round wires
+
+The same sector around 19 wires of 1.05 mm in radius. With no `packing`, the group places
+the wires in the sector, and each wire keeps its radius. No wire crosses another wire or
+the sector, and each wire keeps the lay of its course.
+
+```@example gallery
+design = let
+    wedge = LineCableModels.Sector(
+        0, 10.24e-3, deg2rad(119.0), 1.1e-3 / sind(60), 1.02e-3, Placement(0, 0))
+    core = stranded(aluminum; shape = Circle(1.05e-3), n = (1, 6, 12),
+        lay = LayRatio(12), boundary = wedge, fill = air, tag = :wires)
     build(CableDesign, "sector", Terminal(:core, core),
         Region(:insulation, Offset(1.1e-3), pvc))
 end
@@ -753,7 +771,7 @@ design = let
         0, 10.24e-3, deg2rad(119.0), 1.1e-3 / sind(60), 1.02e-3, Placement(0, 0))
     core = stranded(aluminum; shape = Circle(1.14e-3), n = (1, 6, 12),
         lay = LayRatio(12), boundary = wedge, fill = air, φ0 = π / 6, tag = :wires,
-        compaction = PowerDiagram())
+        packing = PowerDiagram())
     r_wire, r_center = 0.79e-3, 14.36e-3
     member = Terminal(:core, Stack(core, Region(:insulation, Offset(1.1e-3), pvc)))
     build(CableDesign, "three_sectors",

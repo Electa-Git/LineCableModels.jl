@@ -18,7 +18,7 @@ using SpecialFunctions: ellipe
 import ..BaseGeometry: Contour, area, perimeter, centroid, support, distance, dimension,
                        draw, istangent, gmd
 using ..BaseGeometry: Placement, Segment, Arc, EllipticArc, Curve, parallel, direction,
-                      apsides, power_diagram
+                      apsides, power_diagram, turn
 
 export AbstractShape, AbstractPrimitive, Circle, Annulus, Rectangle, Offset
 export Sector, Ellipse, Polygon
@@ -29,7 +29,7 @@ export boundary, r_in, r_ex, placements,
        pitch
 export PerforatedShape, ArcPolygon
 export AbstractCablePart, Region, Stack, Terminal, Repeat, Lay, Group, Enclosure, Assembly
-export Compaction, PowerDiagram
+export Packing, PowerDiagram
 export CablePart, CableDesign, CableSystem
 export flatten
 public gmr, CONDUCTOR
@@ -44,6 +44,7 @@ include("parts.jl")
 include("design.jl")
 include("system.jl")
 include("flatten.jl")
+include("packing.jl")
 include("compaction.jl")
 include("builders.jl")
 

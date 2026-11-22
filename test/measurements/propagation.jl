@@ -399,12 +399,35 @@ end
                 Terminal(:core,
                     stranded(copper; shape = Circle(a), n = (1, 6), lay = LayRatio(12),
                         boundary = Circle(R), fill = air,
-                        compaction = PowerDiagram())))
+                        packing = PowerDiagram())))
             return LineCableModels.flatten(design).items[1].part.part.material.mu_r
         end
         a, R = 1.05e-3, 2.8 * 1.05e-3
         # The uncertainty is the derivative times the uncertainty of the radius. Julia
         # 1.12.7 on x86_64 Linux gave relative differences of 1.8e-8 at most against
+        # central differences at h = 1e-5 of the radius.
+        for (f, x) in ((x -> μ(x, R), a), (x -> μ(a, x), R))
+            h = 1e-5 * x
+            @test Measurements.uncertainty(f(measurement(x, 1e-3 * x))) ≈
+                  abs(f(x + h) - f(x - h)) / 2h * 1e-3 * x rtol = 1e-6
+        end
+    end
+
+    @testset "a packed strand at a measured wire radius and a measured container" begin
+        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
+        air = Material(:insulator, Inf)
+        function μ(a, R)
+            sector = LineCableModels.Sector(
+                0, R, deg2rad(119.0), 1.1e-3 / sind(60), 1.02e-3, Placement(0, 0))
+            design = build(CableDesign, "packed",
+                Terminal(:core,
+                    stranded(copper; shape = Circle(a), n = (1, 6, 12), lay = LayRatio(12),
+                        boundary = sector, fill = air)))
+            return LineCableModels.flatten(design).items[1].part.part.material.mu_r
+        end
+        a, R = 1.0e-3, 10.24e-3
+        # The uncertainty is the derivative times the uncertainty of the radius. Julia
+        # 1.12.7 on x86_64 Linux gave relative differences of 4.1e-9 at most against
         # central differences at h = 1e-5 of the radius.
         for (f, x) in ((x -> μ(x, R), a), (x -> μ(a, x), R))
             h = 1e-5 * x

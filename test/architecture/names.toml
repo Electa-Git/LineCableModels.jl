@@ -89,13 +89,14 @@ nouns = ["shape", "primitive", "circle", "annulus", "rectangle", "sector",
     "designs", "connections", "assembly", "core", "screen", "sheath", "bedding",
     "jacket", "tape", "wires", "spacing", "trefoil", "apex", "fillet",
     "polygon", "ellipse", "vertices", "gmr", "conductor", "angle", "filler", "duct", "rope",
-    "cores", "names", "compaction"]
+    "cores", "names", "packing"]
 qualifiers = ["circular", "empty", "perforated", "stranded",
     "layout", "flat", "linear", "solid"]
 symbols = ["ri", "ro", "w", "h", "t", "n", "gap_frac", "dir", "β"]
 
 [modules.DataModel.verbs]
-compact = "press the round wires of a strand into a container by a layout: the wires their pressed outlines in the container, one wire its outline in its cell, and the resolved courses of the strand the places of the pressed wires"
+compact = "press the round wires of a strand into a container: the wires their pressed outlines in the cells of a power diagram, and one wire its outline in its cell"
+pack = "place the wires of a strand inside a container: the wires of a packing their outlines by its layout, round wires their places where no wire crosses another wire or the container, wires at given places their places moved the least that parts them, and the resolved courses of the strand the places of the wires"
 flatten = "reduce a part to the part that the coaxial model reads, in the same nodes: a design to the flattened stack of its resolved parts; a stack to one region per terminal and per dielectric layer; a terminal to one region with the material that stands for its metal, under the lay that keeps the turns of its current; an enclosure, an assembly or a repeat to itself around its flattened contents; and the outline of a conductor to the cross-section of that one region"
 
 [modules.Engine]
@@ -212,8 +213,8 @@ Terminal = "the name that identifies, within its scope, the circuit node of the 
 Repeat = "copies of a part at the placements of a pattern, each copy a scope of its terminals"
 Lay = "the helix that the copies of a repeat follow along the cable, or that gives, at the outer radius of the one region of a flattened conductor, the turns of its current"
 Group = "the primitives of one conductor or of one dielectric layer inside a boundary, with the fill region between them"
-Compaction = "the declaration that a group presses the round wires of its strand into its container, by a layout; the contents of that group, around the wires"
-PowerDiagram = "the layout of pressed wires as the cells of a power diagram of their places in the round strand, each wire keeping its area and its share of the voids"
+Packing = "the declaration that a group places the wires of its strand inside its container: round at places where no wire crosses, or with the outlines that a layout gives; the contents of that group, around the wires"
+PowerDiagram = "the layout of a packing that presses its wires: the cells of a power diagram of their places in the round strand, each wire keeping its area and its share of the voids"
 Enclosure = "a fill region whose cross-section is a container without the sub-cables inside it"
 CablePart = "a declared region with its resolved cross-section, the leaf of a resolved part"
 Assembly = "sub-cables of different parts, each at its placement in the frame of the part that encloses them"
@@ -236,7 +237,7 @@ screen = "a screen layer of a thickness around the part inside it"
 sheath = "a sheath layer of a thickness around the part inside it"
 bedding = "a bedding layer of a thickness around the part inside it"
 jacket = "a jacket layer of a thickness around the part inside it"
-stranded = "a stranded conductor: courses of round wires or rectangular strands on the part inside it, or about the center of the cable, inside an outline that a fill completes; with a compaction, the group presses its round wires into that outline, each keeping its area"
+stranded = "a stranded conductor: courses of round wires or rectangular strands on the part inside it, or about the center of the cable, inside an outline that a fill completes; the group packs the wires into that outline: round wires that cross it take places inside it, and with a power diagram the group presses them, each keeping its area"
 wires = "a course of round wires laid on the part inside it, in a fill as thick as the wires; its tag names its role"
 tape = "a tape wound on the part inside it: one or more rectangular strips that a circular pattern bends into sectors of their area"
 trefoil = "the placements of three cables on the vertices of an equilateral triangle at a spacing"
@@ -245,7 +246,8 @@ CONDUCTOR = "the type of a material of the class conductor, in any number type"
 
 [register.DataModel.private]
 EmptyBoundary = "the outline at the center of a cable, before its first part"
-compact = "press the round wires of a strand into a container by a layout: the wires their pressed outlines in the container, one wire its outline in its cell, and the resolved courses of the strand the places of the pressed wires"
+compact = "press the round wires of a strand into a container: the wires their pressed outlines in the cells of a power diagram, and one wire its outline in its cell"
+pack = "place the wires of a strand inside a container: the wires of a packing their outlines by its layout, round wires their places where no wire crosses another wire or the container, wires at given places their places moved the least that parts them, and the resolved courses of the strand the places of the wires"
 
 [register.Engine.public]
 "ε₀" = "the permittivity of vacuum [F/m]"

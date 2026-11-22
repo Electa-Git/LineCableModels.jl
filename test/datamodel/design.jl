@@ -374,7 +374,7 @@ end
             Terminal(:core,
                 stranded(copper; shape = Circle(1.0e-3),
                     n = (1, 6), lay = LayRatio(12), boundary = narrow,
-                    compaction = PowerDiagram())))
+                    packing = PowerDiagram())))
         @test only(pressed.terminals).regions == collect(1:7)
         @test all(placed -> placed.shape ⊆ narrow, pressed.regions[1:7])
         @test all(placed -> isapprox(area(placed.shape), π * 1.0e-6; rtol = 1e-7),

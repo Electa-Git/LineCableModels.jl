@@ -1,6 +1,6 @@
 # Compaction: the round wires of a strand pressed into the container of their group. A
-# group presses its strand where the declaration says so, by a `Compaction` around the
-# wires. This file has the node, the layouts of pressed wires and every method on them.
+# group presses its strand where the declaration says so, by the layout `PowerDiagram` of
+# the `Packing` around the wires. This file has the layout and the rule that presses.
 
 """
 $(TYPEDEF)
@@ -10,110 +10,22 @@ the round strand. Each wire keeps its area, and takes its share of the voids of 
 strand. A wire is flat beside another wire or a straight side of the container, and round
 elsewhere. `compact` gives the rule.
 
-A layout applied to a part declares the [`Compaction`](@ref) of that part.
+A layout applied to a part declares the [`Packing`](@ref) of that part by this layout.
 """
 struct PowerDiagram
     PowerDiagram() = new()
 end
 
-"""
-$(TYPEDEF)
-
-Declare that a group presses the wires of its strand into its container. The compaction is
-the contents of the [`Group`](@ref), around the round regions and the courses of round
-wires of the strand. The regions of the wires take the pressed outlines that the layout
-gives. In the resolved part each wire is the round wire at the centroid of its outline,
-with its lay of the round strand.
-
-A group without a compaction presses nothing, and its contents lie within its container.
-
-$(TYPEDFIELDS)
-"""
-struct Compaction{L <: PowerDiagram, P <: AbstractCablePart} <: AbstractCablePart
-    "Layout of the pressed wires in the container."
-    layout::L
-    "Wires of the strand: round regions and courses of round wires."
-    part::P
-    function Compaction(layout::L,
-            part::P) where {L <: PowerDiagram, P <: AbstractCablePart}
-        return new{L, P}(layout, part)
-    end
-end
-
-(layout::PowerDiagram)(part::AbstractCablePart) = Compaction(layout, part)
-
-# The fill of the group declares the container, and the compaction is its contents.
-function resolve(::Union{EmptyBoundary, AbstractShape}, ::Compaction, ::Vector{CablePart})
-    throw(ArgumentError(
-        "a Compaction is the contents of a Group, whose fill declares the container of the pressed wires"))
-end
+Packing(::PowerDiagram, part::AbstractCablePart) = Packing{PowerDiagram}(part)
+(layout::PowerDiagram)(part::AbstractCablePart) = Packing(layout, part)
 
 """
 $(TYPEDSIGNATURES)
 
-Resolve a group that presses the wires of its strand into its container. The wires resolve
-as they lie in the round strand, and `compact` gives each its pressed outline by
-the layout of the compaction. The regions of the wires take these outlines. The fill takes
-the container minus the outlines, and joins `regions` after the wires.
-
-# Returns
-
-- The pair of the resolved group and the outline of its fill. Its contents are the
-  compaction of the resolved wires, each round at the centroid of its outline.
-"""
-function resolve(outline::Union{EmptyBoundary, AbstractShape},
-        group::Group{<:Region, <:Compaction}, regions::Vector{CablePart})
-    container = resolve(outline, group.fill.primitive)
-    start = length(regions)
-    wires = resolve(outline, group.contents.part, regions).first
-    outlines = compact(group.contents.layout, container,
-        [regions[index].shape for index in (start + 1):length(regions)], group.fill)
-    for (k, shape) in enumerate(outlines)
-        regions[start + k] = CablePart(regions[start + k].source, shape)
-    end
-    pressed = compact([centroid(shape) for shape in outlines], wires)
-    holes = [boundary(regions[start + k].shape)
-             for k in findall(resolve(Bool[], pressed))]
-    push!(regions, CablePart(group.fill, PerforatedShape(container, holes)))
-    return Pair{AbstractCablePart, AbstractShape}(
-        Group(last(regions), Compaction(group.contents.layout, pressed)),
-        boundary(container))
-end
-
-# A resolved compaction is its wires for the tables of a design, for the strands of a
-# terminal and for the walks of a part.
-function resolve(rows::NamedTuple, scope::Vector{Int}, compaction::Compaction)
-    return resolve(rows, scope, compaction.part)
-end
-function resolve(outermost::Vector{Bool}, compaction::Compaction)
-    resolve(outermost, compaction.part)
-end
-function resolve(strands::Vector, at::Placement, ℓ::Real, N::Real, compaction::Compaction)
-    return resolve(strands, at, ℓ, N, compaction.part)
-end
-boundary(compaction::Compaction) = boundary(compaction.part)
-Base.foreach(f, compaction::Compaction) = foreach(f, compaction.part)
-Base.map(f, compaction::Compaction) = Compaction(compaction.layout, map(f, compaction.part))
-function Base.:(==)(a::Compaction, b::Compaction)
-    return a.layout == b.layout && a.part == b.part
-end
-function Base.hash(compaction::Compaction, h::UInt)
-    return hash(compaction.part, hash(compaction.layout, hash(:Compaction, h)))
-end
-
-# The flattened form of a group of pressed wires is that of the group of its wires, round
-# at their places.
-function flatten(items::Vector{AbstractCablePart}, group::Group{<:CablePart, <:Compaction})
-    return flatten(items, Group(group.fill, group.contents.part))
-end
-
-"""
-$(TYPEDSIGNATURES)
-
-Press the round `wires` of a strand into `container` by the layout `layout`, and return the
-outline of each pressed wire. Each wire keeps its area. The outlines take the number type
-that the container and the wires promote to. `fill` is the fill region of the group, whose
-tag the errors give.
+Press the round `wires` of a strand into `container` by the power diagram of their
+packing, and return the outline of each pressed wire. Each wire keeps its area. The outlines take
+the number type that the container and the wires promote to. `fill` is the fill region of
+the group, whose tag the errors give.
 
 # Errors
 
@@ -124,7 +36,7 @@ tag the errors give.
 - Throws `ArgumentError` for contents other than round wires, and for a container with a
   bore.
 """
-function compact(layout::PowerDiagram,
+function pack(::Packing{PowerDiagram},
         container::Union{Circle, Sector, Ellipse, Rectangle, Polygon, ArcPolygon},
         wires::Vector{<:Circle}, fill::Region)
     T = mapreduce(eltype, promote_type, wires; init = eltype(container))
@@ -136,7 +48,7 @@ function compact(layout::PowerDiagram,
         "its container has $Ω m². Pressed wires keep their area. They fit with radii below " *
         "$(sqrt(Ω / metal)) times theirs, or in a container of more area than theirs"))
     try
-        return compact(layout, outline, discs)
+        return compact(PowerDiagram(), outline, discs)
     catch failure
         failure isa DomainError || rethrow()
         throw(DomainError(fill.tag,
@@ -144,7 +56,8 @@ function compact(layout::PowerDiagram,
     end
 end
 
-function compact(::PowerDiagram, container::AbstractShape, shapes::Vector, fill::Region)
+function pack(::Packing{PowerDiagram}, container::AbstractShape, shapes::Vector,
+        fill::Region)
     throw(ArgumentError(
         "the compaction inside :$(fill.tag) presses round wires into a circle, a sector, an ellipse, a rectangle, " *
         "a polygon or an arc polygon; it has $(length(shapes)) regions of the types " *
@@ -347,39 +260,4 @@ function compact(cell::Contour{T}, wire::Circle{T}) where {T}
         α > eps() || throw(DomainError(rest,
             "a wire does not reach its area about its centroid in its cell"))
     end
-end
-
-# The resolved courses of a strand with each wire where it lies pressed. `places` lists the
-# centroids of the pressed wires, in the order of the regions. A wire keeps the placement of
-# its copy in the round strand, which gives its lay. A repeat of one copy inside it moves
-# the wire from there to its place.
-function compact(places::Vector{<:NTuple{2, Real}},
-        repeat::Repeat{<:AbstractVector{<:Placement}, <:CablePart})
-    return Stack(AbstractCablePart[Repeat([Placement(at.x, at.y)],
-                                       Repeat(
-                                           [Placement((popfirst!(places) .-
-                                                       (at.x, at.y))...)],
-                                           repeat.part))
-                                   for at in repeat.pattern])
-end
-function compact(places::Vector{<:NTuple{2, Real}},
-        lay::Lay{<:Helix, <:Repeat{<:AbstractVector{<:Placement}, <:CablePart}})
-    return Stack(AbstractCablePart[Lay(lay.helix, wire)
-                                   for wire in compact(places, lay.part).items])
-end
-function compact(places::Vector{<:NTuple{2, Real}}, terminal::Terminal)
-    return Terminal(terminal.name, compact(places, terminal.part))
-end
-function compact(places::Vector{<:NTuple{2, Real}}, stack::Stack)
-    return Stack(AbstractCablePart[compact(places, item) for item in stack.items])
-end
-# A wire that is a region of its own, beside the courses of its strand, lies round at its
-# place.
-function compact(places::Vector{<:NTuple{2, Real}}, wire::CablePart{<:Region, <:Circle})
-    return CablePart(wire.source, Circle(wire.shape.r, Placement(popfirst!(places)...)))
-end
-function compact(::Vector{<:NTuple{2, Real}}, part::AbstractCablePart)
-    throw(DomainError(nameof(typeof(part)),
-        "the wires that a group presses into its container are regions and the copies of the courses of a strand; " *
-        "a part of another kind must lie within the container"))
 end
