@@ -452,6 +452,48 @@ end
 plot(cable_380kv)
 ```
 
+### 640 kV cable
+
+A copper core of 61 wires under an insulation of 32 mm, with a lead screen and an aluminum
+tape under the jacket. A circle with a radius of 26.9 mm presses the wires. They fill 90 % of
+it, and each wire keeps the area that it has round.
+
+```@example gallery
+cable_640kv = let
+    aluminum = Material(:conductor, 2.8264e-8, 1.0, 1.000022, 20.0, 0.00429)
+    copper = Material(:conductor, 1.7241e-8, 1.0, 0.999994, 20.0, 0.00393)
+    lead = Material(:conductor, 21.4e-8, 1.0, 0.999983, 20.0, 0.00400)
+    xlpe = Material(:insulator, 1.97e14, 2.5)
+    pe = Material(:insulator, 1.97e14, 2.3)
+    semicon1 = Material(:semicon, 1000.0, 1000.0)
+    semicon2 = Material(:semicon, 500.0, 1000.0)
+    polyacrylate = Material(:semicon, 5.3e3, 32.3)
+    matrix = Material(:insulator, Inf)
+
+    r = 0.0032718537481013924 # radius of a core wire [m]
+    @design "640kV_2000mm2" begin
+        @terminal :core begin
+            stranded(copper; shape = Circle(r), n = (1, 6, 12, 18, 24),
+                lay = LayRatio(13.0), boundary = Circle(26.9e-3), fill = matrix, tag = :core)
+        end
+        screen(polyacrylate; t = 0.3e-3, tag = :core_semicon_tape_inner)
+        screen(semicon1; t = 0.768e-3, tag = :core_semicon_inner)
+        insulation(xlpe; t = 32.0e-3, tag = :core_insulation)
+        screen(semicon2; t = 0.472e-3, tag = :core_semicon_outer)
+        screen(polyacrylate; t = 0.3e-3, tag = :core_semicon_tape_outer)
+        @terminal :sheath begin
+            sheath(lead; t = 3.3e-3, tag = :sheath_lead_screen)
+        end
+        jacket(pe; t = 3.0e-3, tag = :sheath_inner)
+        @terminal :jacket begin
+            sheath(aluminum; t = 0.15e-3, tag = :jacket_aluminum_tape)
+        end
+        jacket(pe; t = 6.05e-3, tag = :jacket_insulation)
+    end
+end
+plot(cable_640kv)
+```
+
 ### 220 kV cable with segments of wires
 
 The [220 kV cable with a segmental core](@ref) with 61 aluminum wires in each segment of its
@@ -1009,6 +1051,19 @@ system = let
     build(CableSystem, fill(cable_220kv, 3), placements;
         connections = [(core = 3k - 2, sheath = 3k - 1, foil = 3k) for k in 1:3],
         id = "cable_220kv_milliken_1x2500_252_trefoil", line_length = 1000.0)
+end
+plot(system)
+```
+
+### `cable_640kv_2000mm2_bipole`
+
+A pair of the [640 kV cable](@ref) at 1 m depth, 1 m apart.
+
+```@example gallery
+system = let
+    build(CableSystem, fill(cable_640kv, 2), [Placement(-0.5, -1.0), Placement(0.5, -1.0)];
+        connections = [(core = 3k - 2, sheath = 3k - 1, jacket = 3k) for k in 1:2],
+        id = "cable_640kv_2000mm2_bipole", line_length = 1000.0)
 end
 plot(system)
 ```

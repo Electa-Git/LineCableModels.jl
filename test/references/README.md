@@ -193,17 +193,17 @@ reaches 0.0614 % in Y24. Both deviations lie within the FEM accuracy level of 1 
 
 ## Cable systems of the case scripts
 
-The files `<case>/problem.jl` declare six more cable systems, and the scripts in `test/manual/cases/` compute them.
-Each script writes `<case>/matrices.csv` in the columns above. Five of them hold `analytical` rows of
+The files `<case>/problem.jl` declare seven more cable systems, and the scripts in `test/manual/cases/` compute them.
+Each script writes `<case>/matrices.csv` in the columns above. Six of them hold `analytical` rows of
 `CoaxialFormulation(bundle = false, kron = false, transposition = false)`
 at the 101 frequencies and `fem` rows of `FEM` with the same options at 11 of them. Each conductor of a cable is a
-terminal of its own. The suite compares the `analytical` rows of the six systems with the package, at 1e-12 of the
+terminal of its own. The suite compares the `analytical` rows of the seven systems with the package, at 1e-12 of the
 largest diagonal entry.
 
 The `fem` rows of `cable_220kv_milliken_1x2500_252_trefoil` stop at the ninth of the 11 frequencies, 251 kHz. The mesh
 of its 1098 pressed wires takes 20 GB there and more than 48 GB at 1.58 MHz.
 
-The sixth, `cable_30kv_630mm2_trefoil`, computes the cables of the example `examples/cable_30kv_630mm2_trefoil.jl` at
+The seventh, `cable_30kv_630mm2_trefoil`, computes the cables of the example `examples/cable_30kv_630mm2_trefoil.jl` at
 the 50 multiples of 50 Hz up to 2500 Hz. Both formulations remove its grounded screens by Kron reduction and transpose its phases.
 Every system lies in earth of 100 Ω·m (εr 10). Each script ran once on this tree, with Gmsh 4.15.2 and
 getdp_jll 3.5.1+0 on x86_64 Linux. The run is the folder of its results under `.linecablemodels/cases/<case>/`. Run each script from the repository
@@ -217,11 +217,20 @@ root as `julia --project=docs test/manual/cases/<case>.jl`.
 | `cable_18kv_1000mm2_trefoil` | three 18 kV cables with a stranded aluminum core of 1000 mm², a screen of 49 copper wires under a copper tape and an aluminum tape under the jacket, in trefoil with 1.1 diameters between centers, about 1 m deep | `20261115-032852` |
 | `cable_380kv_2000mm2_flatver` | three 380 kV cables with a stranded copper core of 2000 mm², a screen of 14 copper wires under a copper tape and an aluminum tape under the jacket, 0.5 m apart in a column from 1 m to 2 m depth | `20261115-034626` |
 | `cable_220kv_milliken_1x2500_252_trefoil` | three 220 kV cables with a segmental aluminum core of 2500 mm², a screen of 65 copper wires and an aluminum foil under the jacket, in trefoil with 1.1 diameters between centers, about 1 m deep | `20261122-131239` |
+| `cable_640kv_2000mm2_bipole` | two 640 kV cables with a stranded copper core of 2000 mm², a lead screen and an aluminum tape, 1 m apart, 1 m deep | `20261122-135131` |
 
 Each stranded core has a central wire and courses of 6, 12, 18 and 24 wires. The courses of 12 and 24 wires start half
-a pitch from the others. The core of `cable_220kv_milliken_1x2500_252_trefoil` is the core of `milliken_solid_segments`
+a pitch from the others.
+
+The core of `cable_220kv_milliken_1x2500_252_trefoil` is the core of `milliken_solid_segments`
 with 61 wires in each of its six segments. The sector of a segment presses its wires, and each wire keeps its area.
 The wires run straight and fill 82 % of the circle of the core.
+
+The core of `cable_640kv_2000mm2_bipole` has the 61 wires of the other stranded cores in a circle with a radius of
+26.9 mm, which presses them. They fill 90 % of it. That diameter, 53.8 mm, gives the nominal 2000 mm² a fill of 88 %.
+Table 20 of the ABB user's guide of XLPE land cable systems (revision 5) gives that fill. Its compacted round
+conductors of 630 mm² and 1000 mm² have diameters of 30.2 mm and 37.9 mm. Its conductors of 2000 mm² have a diameter
+of 54.4 mm.
 
 FEM against the analytical rows gives these maxima of e_Z and e_Y over the FEM frequencies, with the frequency and the
 entry of each maximum and the RMS over the frequencies:
@@ -234,6 +243,7 @@ entry of each maximum and the RMS over the frequencies:
 | `cable_18kv_1000mm2_trefoil` | 9.48 % | 10 MHz, (1,1) | 5.51 % | 86.9 % | 10 MHz, (5,5) | 86.0 % |
 | `cable_380kv_2000mm2_flatver` | 5.59 % | 10 MHz, (4,4) | 3.74 % | 94.9 % | 10 MHz, (2,2) | 94.0 % |
 | `cable_220kv_milliken_1x2500_252_trefoil` | 6.18 % | 251 kHz, (3,3) | 3.95 % | 36.4 % | 251 kHz, (3,3) | 35.8 % |
+| `cable_640kv_2000mm2_bipole` | 7.15 % | 10 MHz, (4,4) | 4.02 % | 0.0424 % | 10 MHz, (2,2) | 0.0294 % |
 
 The coaxial formulation takes a screen of wires with its copper tape as one tube. The tube shields the field between
 the wires. The capacitance of the wires surrounded by the tape stays out of the analytical `Y`, while the FEM
@@ -259,6 +269,9 @@ the cables five diameters apart and straight lays, e_Z is at most 0.998 % in bot
 For `cable_220kv_milliken_1x2500_252_trefoil`, e_Y is the 36 % of `milliken_solid_segments`, whose screen it has. Its
 e_Z of 2.67 % at 0.1 Hz is the lay correction of that screen. From 158 Hz, its e_Z comes from the proximity of the
 cables. With the cables five diameters apart, e_Z is at most 0.749 % at 158 Hz, 1 kHz, 39.8 kHz and 251 kHz.
+
+For `cable_640kv_2000mm2_bipole`, e_Z comes from the lay of the core. With a straight lay in the analytical rows (lay
+ratio 10⁶), e_Z is at most 0.537 %, at 10 MHz in the core. Its RMS is 0.313 %.
 
 For `cable_30kv_630mm2_trefoil`, the script also compares the positive-sequence parameters `z1 = zs - zm` and
 `y1 = ys - ym`. FEM against the analytical rows, the resistance `R1` deviates by +5.57 % at 50 Hz, -12.7 % at 650 Hz and

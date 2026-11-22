@@ -14,13 +14,14 @@
         ("cable_$case" => (bundle = false, kron = false)
         for case in ("30kv_na2xs2y_630mm2_trefoil", "132kv_630mm2_flathor",
             "18kv_1000mm2_trefoil", "380kv_2000mm2_flatver",
-            "220kv_milliken_1x2500_252_trefoil"))...)
+            "220kv_milliken_1x2500_252_trefoil", "640kv_2000mm2_bipole"))...)
     # The cable systems of the case scripts, each declared in its folder of the references.
     cases = [case => include(joinpath(@__DIR__, "..", "references", case, "problem.jl"))
              for case in
                  ("cable_30kv_630mm2_trefoil", "cable_30kv_na2xs2y_630mm2_trefoil",
         "cable_132kv_630mm2_flathor", "cable_18kv_1000mm2_trefoil",
-        "cable_380kv_2000mm2_flatver", "cable_220kv_milliken_1x2500_252_trefoil")]
+        "cable_380kv_2000mm2_flatver", "cable_220kv_milliken_1x2500_252_trefoil",
+        "cable_640kv_2000mm2_bipole")]
 
     @testset "$case against its rows of record" for (case, problem) in
                                                     vcat(REFERENCES, cases)
