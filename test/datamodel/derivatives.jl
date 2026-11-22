@@ -129,8 +129,8 @@ using LineCableModels.DataModel: Sector
     end
 
     # Julia 1.12.7 with ForwardDiff 1.4.7 on x86_64 Linux gave relative differences of at
-    # most 1.2e-8 against central differences at h = 1e-7 of the radius, and of 5.1e-4 at
-    # h = 1e-5: the central difference converges to the derivative as h falls.
+    # most 1.2e-8 against central differences at h = 1e-7 of the radius. At h = 1e-5 they
+    # were 5.1e-4. The central difference converges to the derivative as h falls.
     @testset "a packed strand carries the derivatives of its wires and its container" begin
         copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
         air = Material(:insulator, Inf)
