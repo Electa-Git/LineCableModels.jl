@@ -352,4 +352,30 @@
                     Repeat(CircularPattern(12; r = Offset(0), φ0 = π / 12),
                         Region(:stranded, Circle(1.5e-3), copper)))])
     end
+
+    @testset "a group has terminals of one name" begin
+        # A group is the primitives of one conductor. The terminals inside it share one name.
+        pair = Group(Region(:fill, Circle(10.0e-3), air),
+            Stack(Terminal(:a, Region(:a, Circle(1.0e-3), copper)),
+                Repeat(CircularPattern(6; r = Offset(0)),
+                    Terminal(:b, Region(:b, Circle(1.0e-3), copper)))))
+        @test_throws "ArgumentError: the group :fill holds the terminals [:a, :b]" build(
+            CableDesign, "pair", pair)
+        # The group of each builder inside one terminal. The wires and the tape lie on a core.
+        strand = stranded(copper; shape = Circle(1.5e-3), n = (1, 6), lay = LayRatio(12),
+            boundary = Circle(4.5e-3))
+        for (id, part) in (("stranded", strand),
+            ("rope",
+                rope(strand; n = (1, 6), lay = LayRatio(14), boundary = Circle(13.5e-3))),
+            ("wires",
+                Stack(core(copper; r = 2.0e-3),
+                    wires(copper; shape = Circle(0.5e-3), n = 12, lay = LayRatio(10)))),
+            ("tape",
+                Stack(core(copper; r = 2.0e-3),
+                    tape(copper; w = 2.0e-3, t = 0.1e-3, lay = LayRatio(10)))))
+            design = build(CableDesign, id, Terminal(:core, part))
+            @test design isa CableDesign
+            @test unique(row.name for row in design.terminals) == [:core]
+        end
+    end
 end
