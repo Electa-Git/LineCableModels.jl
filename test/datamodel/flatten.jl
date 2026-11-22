@@ -611,6 +611,23 @@ using LineCableModels.Commons: tolerance
         @test all(wire -> wire ⊆ container, wires)
     end
 
+    @testset "a strand pressed by a millionth of its radius is the round strand" begin
+        a = 1.05e-3
+        nineteen(R) = build(CableDesign, "pressed",
+            Terminal(:core,
+                stranded(copper; shape = Circle(a), n = (1, 6, 12), lay = LayRatio(12),
+                    boundary = Circle(R), fill = air)))
+        round, pressed = nineteen(5a), nineteen(5a * (1 - 1e-6))
+        @test all(placed -> placed.shape isa LineCableModels.DataModel.ArcPolygon,
+            pressed.regions[1:19])
+        # Each wire lies within a hundred thousandth of its radius of its round place.
+        @test all(hypot((centroid(wire.shape) .- centroid(disk.shape))...) <= 1e-5 * a
+        for (wire, disk) in zip(pressed.regions[1:19], round.regions[1:19]))
+        μ = [flatten(design).items[1].part.part.material.mu_r
+             for design in (round, pressed)]
+        @test μ[2] ≈ μ[1] rtol = 1e-5
+    end
+
     @testset "a long container presses the wires of a strand" begin
         a = 0.6e-3
         for (n, container) in (((1, 6, 12), Rectangle(20.0e-3, 2.2e-3)),

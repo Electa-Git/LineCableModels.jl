@@ -578,7 +578,10 @@ least before the step and the least ``T_i``. The largest relative distance of an
 its ``T_i`` falls to ``1-α/2`` of its value or below. The method stops when each area lies
 within ``√eps`` of its ``T_i``.
 
-The method then presses each wire into its cell, from the centroid of the cell.
+The method then presses each wire into its cell. The wire starts at its place ``y_i``
+where that place lies in the cell, and at the centroid of the cell elsewhere. A wire that
+its cell leaves round is so the wire of the round strand. In a circle of little less than
+the radius ``R``, the pressed wires lie near those of the round strand.
 
 # Errors
 
@@ -650,9 +653,10 @@ function resolve(outline::Contour{T}, wires::Vector{Circle{T}}) where {T}
                 "the cells of the wires do not reach their areas"))
         end
     end
-    # A wire starts at the centroid of its cell.
-    return [resolve(cell, Circle(r, Placement(centroid(cell)...)))
-            for (cell, r) in zip(cells, radii)]
+    # A wire starts at its place in the round strand where that place lies in its cell, and
+    # at the centroid of its cell elsewhere.
+    return [resolve(cell, Circle(r, Placement((site in cell ? site : centroid(cell))...)))
+            for (cell, site, r) in zip(cells, y, radii)]
 end
 
 """
