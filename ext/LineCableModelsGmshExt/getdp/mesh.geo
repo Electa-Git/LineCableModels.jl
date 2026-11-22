@@ -153,7 +153,7 @@ EndIf
 FEMAllSurfaces() = {};
 // Conductor contour targets are grouped by size to bound field evaluations.
 FEMContourGroups = 0;
-FEMJunctionVertices() = {}; FEMGradedCurves() = {}; FEMBulkGroups = 0;
+FEMJunctionVertices() = {}; FEMGradedCurves() = {}; FEMBulkGroups = 0; FEMSkinGroups = 0;
 // Budgets belong to this prescription evaluation, including native reparses.
 For patch In {0:FEMAnnularPatches-1}
   For member In {0:1}
@@ -180,9 +180,11 @@ For region In {0:NumPhysicalRegions-1}
     FEMExtent = Min(ConductorSkinDepths*FEMDelta,FEMFraction*FEMWidth);
     If(FEMConductorStrips~{region}) FEMExtent = FEMStripDepth~{region}; EndIf
     FEMFirst = Min(MeshSizeFactor*FEMDelta/ConductorSkinDepthElements,FEMCap);
-    // A region whose layer takes no part of its width has no layers: its bulk is graded.
+    // A region whose layer takes no part of its width has no layers: its bulk is graded
+    // from the skin of its terminal.
     FEMLayers = 0; FEMSide = RegionSize~{region};
-    If(FEMExtent == 0 && FEMDelta < FEMWidth) FEMSide = Min(FEMSide,FEMFirst); EndIf
+    FEMSkinGraded = FEMExtent == 0 && FEMDelta < FEMWidth && FEMFirst < FEMBulk;
+    If(FEMSkinGraded) FEMSide = Min(FEMSide,FEMFirst); EndIf
     If(FEMExtent > 0)
       If(ConductorMeshGrowth == 1)
         FEMLayers = Ceil(FEMExtent/FEMFirst); FEMFirst = FEMExtent/FEMLayers;
@@ -227,8 +229,15 @@ For region In {0:NumPhysicalRegions-1}
       EndIf
     EndFor
     For arc In {0:#FEMRegionCurves~{region}()-1}
-      FEMLocal = Ceil(FEMConductorArcLengths~{region}(arc)/FEMSide)+1;
       FEMCurve = FEMRegionCurves~{region}(arc);
+      // The size field alone spaces a curve of a graded region inside the metal of its
+      // terminal. Its count is the one of the ungraded region, for the targets around it.
+      If(FEMSkinGraded && !FEMConductorSkin~{region}(arc))
+      If(!Exists(FEMCurveNodes~{FEMCurve}))
+        FEMCurveNodes~{FEMCurve} = Ceil(FEMConductorArcLengths~{region}(arc)/RegionSize~{region})+1;
+      EndIf
+      Else
+      FEMLocal = Ceil(FEMConductorArcLengths~{region}(arc)/FEMSide)+1;
       If(FEMConductorArcFractions~{region}(arc) > 0)
         // Allow 64 Float64 ulps when rounding angular interval counts.
         FEMLayerSegments = 0;
@@ -295,6 +304,7 @@ For region In {0:NumPhysicalRegions-1}
       Else Transfinite Curve {FEMCurve} = FEMArcNodes; FEMCurveLaw~{FEMCurve} = 0; EndIf
       FEMCurveNodes~{FEMCurve} = FEMArcNodes;
       FEMContourSize = Min(FEMContourSize,FEMConductorArcLengths~{region}(arc)/(FEMArcNodes-1));
+      EndIf
     EndFor
     FEMLayer = FEMNextField; FEMNextField += 1; Field[FEMLayer] = BoundaryLayer;
     Field[FEMLayer].CurvesList = {FEMRegionCurves~{region}()};
@@ -318,20 +328,20 @@ For region In {0:NumPhysicalRegions-1}
       FEMExcluded() -= {FEMRegionSurfaces~{region}()};
       Field[FEMLayer].ExcludedSurfacesList = {FEMExcluded()}; BoundaryLayer Field = FEMLayer;
     Else Field[FEMLayer].ExcludedSurfacesList = {FEMExcluded()}; EndIf
-    // Without layers, the size grows from the first-layer size on the outline to the bulk
-    // size, by the growth ratio for each element crossed.
-    If(FEMDelta < FEMWidth && FEMExtent == 0 && FEMFirst < FEMBulk)
-      FEMDistance = FEMNextField; FEMNextField += 1; Field[FEMDistance] = Distance;
-      Field[FEMDistance].CurvesList = {FEMRegionCurves~{region}()};
-      Field[FEMDistance].Sampling = Max(100,Ceil(16*FEMWidth/FEMFirst));
-      FEMGraded = FEMNextField; FEMNextField += 1; Field[FEMGraded] = Threshold;
-      Field[FEMGraded].InField = FEMDistance; Field[FEMGraded].SizeMin = FEMFirst;
-      Field[FEMGraded].SizeMax = FEMBulk; Field[FEMGraded].DistMin = 0;
-      Field[FEMGraded].DistMax = 1e300;
-      If(ConductorMeshGrowth > 1) Field[FEMGraded].DistMax = (FEMBulk-FEMFirst)/(ConductorMeshGrowth-1); EndIf
-      FEMField = FEMNextField; FEMNextField += 1; Field[FEMField] = Restrict;
-      Field[FEMField].InField = FEMGraded; Field[FEMField].IncludeBoundary = 1;
-      Field[FEMField].SurfacesList = {FEMRegionSurfaces~{region}()}; FEMBackground() += {FEMField};
+    // Without layers, the size grows from the first-layer size on the skin of the terminal
+    // to the bulk size. The regions of one terminal and of the same sizes share one field.
+    If(FEMSkinGraded)
+      FEMGroup = -1;
+      For group In {0:FEMSkinGroups-1}
+        If(FEMSkinGroupTerminal~{group} == FEMConductorTerminal~{region} && FEMSkinGroupFirst~{group} == FEMFirst && FEMSkinGroupBulk~{group} == FEMBulk) FEMGroup = group; EndIf
+      EndFor
+      If(FEMGroup < 0)
+        FEMGroup = FEMSkinGroups; FEMSkinGroups += 1;
+        FEMSkinGroupTerminal~{FEMGroup} = FEMConductorTerminal~{region};
+        FEMSkinGroupFirst~{FEMGroup} = FEMFirst; FEMSkinGroupBulk~{FEMGroup} = FEMBulk;
+        FEMSkinGroupSurfaces~{FEMGroup}() = {};
+      EndIf
+      FEMSkinGroupSurfaces~{FEMGroup}() += {FEMRegionSurfaces~{region}()};
     EndIf
     // The bulk targets are grouped by size to bound field evaluations.
     FEMGroup = -1;
@@ -349,6 +359,21 @@ For region In {0:NumPhysicalRegions-1}
     FEMConductorDelta~{region} = FEMDelta; FEMConductorFirst~{region} = FEMFirst;
     FEMConductorExtent~{region} = FEMExtent; FEMConductorBulk~{region} = FEMBulk;
   EndIf
+EndFor
+// The size grows with the distance to the skin by the growth ratio for each element crossed.
+For group In {0:FEMSkinGroups-1}
+  terminal = FEMSkinGroupTerminal~{group};
+  FEMDistance = FEMNextField; FEMNextField += 1; Field[FEMDistance] = Distance;
+  Field[FEMDistance].CurvesList = {FEMTerminalSkin~{terminal}()};
+  Field[FEMDistance].Sampling = Max(100,Ceil(16*FEMTerminalSkinLength~{terminal}/FEMSkinGroupFirst~{group}));
+  FEMGraded = FEMNextField; FEMNextField += 1; Field[FEMGraded] = Threshold;
+  Field[FEMGraded].InField = FEMDistance; Field[FEMGraded].SizeMin = FEMSkinGroupFirst~{group};
+  Field[FEMGraded].SizeMax = FEMSkinGroupBulk~{group}; Field[FEMGraded].DistMin = 0;
+  Field[FEMGraded].DistMax = 1e300;
+  If(ConductorMeshGrowth > 1) Field[FEMGraded].DistMax = (FEMSkinGroupBulk~{group}-FEMSkinGroupFirst~{group})/(ConductorMeshGrowth-1); EndIf
+  FEMField = FEMNextField; FEMNextField += 1; Field[FEMField] = Restrict;
+  Field[FEMField].InField = FEMGraded; Field[FEMField].IncludeBoundary = 1;
+  Field[FEMField].SurfacesList = {FEMSkinGroupSurfaces~{group}()}; FEMBackground() += {FEMField};
 EndFor
 For group In {0:FEMBulkGroups-1}
   FEMConstant = FEMNextField; FEMNextField += 1; Field[FEMConstant] = MathEval; Field[FEMConstant].F = Sprintf("%.17g",FEMBulkGroupSize~{group});

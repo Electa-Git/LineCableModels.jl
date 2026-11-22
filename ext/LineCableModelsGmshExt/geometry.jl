@@ -1331,6 +1331,11 @@ Coordinates, radii, thicknesses, arc lengths, and anchor dimensions are in \\[m\
 Angular fractions are dimensionless, and the angular match is in \\[rad\\].
 Numbers use 17 significant digits. Each patch lists the pairs of circular arcs that touch
 inside one another at its arcs' ends, the larger first, with both fractions.
+
+Each terminal lists its skin: the curves around its metal, without those around a void. A
+void is a part of a passive region that the metal of the terminal encloses alone. It
+encloses no current, and no skin forms on its outline. Each conductor region gives its
+terminal and states which of its curves are of that skin.
 """
 function Base.write(path::AbstractString, geometry::Geometry)
     gmsh.model.geo.synchronize()
@@ -1343,6 +1348,21 @@ function Base.write(path::AbstractString, geometry::Geometry)
     terminal_surfaces = [reduce(vcat, geometry.surfaces[terminal.regions]; init = Int[])
                          for terminal in system.terminals]
     cable_curves = [abs.(outline.curves) for outline in geometry.outlines]
+    owner = zeros(Int, length(system.regions))
+    for (t, terminal) in enumerate(system.terminals)
+        owner[terminal.regions] .= t
+    end
+    passive_boundaries = [curves([surface])
+                          for (i, g) in enumerate(model.material)
+                          if !model.materials[g].conductor
+                          for surface in geometry.surfaces[i]]
+    skins = map(terminal_surfaces) do surfaces
+        contour = Set(curves(surfaces))
+        voids = reduce(
+            vcat, filter(boundary -> issubset(boundary, contour), passive_boundaries);
+            init = Int[])
+        return setdiff!(contour, voids)
+    end
     layers = [(shape = region.shape, curves = curves(geometry.surfaces[i]))
               for (i, region) in enumerate(system.regions)
               if model.layer[i]]
@@ -1502,6 +1522,7 @@ function Base.write(path::AbstractString, geometry::Geometry)
             println(io, "FEMConductor~{", i - 1, "} = ", Int(conductor), ";")
             conductor || continue
             println(io, "FEMConductorMaterial~{", i - 1, "} = ", material, ";")
+            println(io, "FEMConductorTerminal~{", i - 1, "} = ", owner[i] - 1, ";")
             owned = [strip for strip in geometry.strips if strip.region == i]
             println(io, "FEMConductorStrips~{", i - 1, "} = ", length(owned), ";")
             if !isempty(owned)
@@ -1519,8 +1540,9 @@ function Base.write(path::AbstractString, geometry::Geometry)
             end
             for (name, entries) in (("ArcLengths", [arc.length for arc in arcs]),
                 ("ArcFractions", [arc.fraction for arc in arcs]),
-                ("LayerThickness", thicknesses), (
-                    "BulkSurfaces", setdiff(surfaces, [strip.surface for strip in owned])))
+                ("LayerThickness", thicknesses),
+                ("Skin", [edge in skins[owner[i]] for edge in edges]),
+                ("BulkSurfaces", setdiff(surfaces, [strip.surface for strip in owned])))
                 numbers = [@sprintf("%.17g", Float64(number)) for number in entries]
                 println(io, "FEMConductor", name, "~{", i - 1, "}() = {",
                     join(numbers, ", "), "};")
@@ -1542,6 +1564,15 @@ function Base.write(path::AbstractString, geometry::Geometry)
             isempty(entities) && continue
             println(io, "Physical Surface(\"", name, "\",", tag, ") = {",
                 join(entities, ","), "};")
+        end
+        for (t, skin) in enumerate(skins)
+            println(
+                io, "FEMTerminalSkin~{", t - 1, "}() = {", join(sort!(collect(skin)), ", "),
+                "};")
+            println(io, "FEMTerminalSkinLength~{", t - 1, "} = ",
+                @sprintf("%.17g",
+                    maximum(turn(geometry.curves[edge]).length for edge in skin)),
+                ";")
         end
         for (t, surfaces) in enumerate(terminal_surfaces)
             groups = (

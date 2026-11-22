@@ -263,8 +263,8 @@
     end
     # The sector presses the 19 wires of a round strand, and each wire keeps its area. At
     # 0.1 Hz, the real part of Z is the direct-current resistance of the 19 wires plus
-    # ωμ₀/8. At 100 kHz the skin depth, 0.27 mm, is below the wire radius, and the mesh of
-    # each wire grows from its outline.
+    # ωμ₀/8. At 100 kHz the skin depth, 0.27 mm, is below the wire radius. The mesh of the
+    # wires then grows from the skin of the strand.
     @testset "a pressed strand meshes and solves" begin
         aluminum = Material(:conductor, 2.8264e-8, 1, 1, 20, 0.00429)
         wedge = LineCableModels.Sector(
@@ -292,13 +292,13 @@
                 targets = [parse.(Float64, split(line)[2:end])
                            for line in filter(startswith("conductor_targets 0"), metadata)]
                 @test length(targets) == 19
-                # Each line gives a wire's skin depth, the first size on its outline, the
-                # depth of its layer, which is zero, and its bulk size.
+                # Each line gives a wire's skin depth and the first size on the skin of
+                # the strand. The depth of its layer, zero, and its bulk size follow.
                 @test all(target -> target[1] < 1.14e-3 && target[3] == 0, targets)
                 @test all(target -> target[2] ≈ target[1] / 6 && target[2] < target[4], targets)
                 # The bound is the references' 1e-6 of the entry's modulus, on the build
                 # of record. That build gave the same digits in a second run.
-                expected = 0.11098428411895762 + 1.0226771410861146im
+                expected = 0.11098400760417128 + 1.0226787905090795im
                 @test abs(result.Z[1, 1, 2] - expected) <= 1e-6 * abs(expected) skip = !recorded
             end
         end

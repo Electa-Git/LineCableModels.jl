@@ -297,9 +297,13 @@ A round wire that its group pressed into a sector or another outline keeps the w
 the targets of its round wire. Its outline has corners and shares faces with the wires
 beside it. Gmsh cannot extrude the graded layer from such an outline, and strips do not
 fit its short faces. When its width ``w`` exceeds ``\delta``, the target inside it grows
-with the distance ``d`` to its outline as ``\min(h, h_1^\ast + (g - 1) d)``. It starts
-from ``h_1^\ast`` on the outline and ends at the target ``h`` of its interior. Each curve
-of its outline takes intervals of at most ``h_1^\ast``.
+with the distance ``d`` to the skin of its terminal as ``\min(h, h_1^\ast + (g - 1) d)``.
+
+The skin is the curves between the metal of the terminal and the materials around it. It
+excludes the faces between two wires of the terminal and the outlines of the voids that
+its metal encloses, which enclose no current. The target starts from ``h_1^\ast`` on the
+skin and ends at the target ``h`` of the interior. Each curve of the skin takes intervals
+of at most ``h_1^\ast``, and the target alone spaces the other curves of the wire.
 
 Sectors, rectangles, polygons and arc polygons use four-sided strips of depth ``e = 0.45 w`` at every frequency. Each curve of each path of the contour
 bounds one strip with the piece of its parallel inside the metal. A straight line joins each
