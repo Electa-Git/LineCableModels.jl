@@ -153,7 +153,7 @@ EndIf
 FEMAllSurfaces() = {};
 // Conductor contour targets are grouped by size to bound field evaluations.
 FEMContourGroups = 0;
-FEMJunctionVertices() = {}; FEMGradedCurves() = {};
+FEMJunctionVertices() = {}; FEMGradedCurves() = {}; FEMBulkGroups = 0;
 // Budgets belong to this prescription evaluation, including native reparses.
 For patch In {0:FEMAnnularPatches-1}
   For member In {0:1}
@@ -333,9 +333,16 @@ For region In {0:NumPhysicalRegions-1}
       Field[FEMField].InField = FEMGraded; Field[FEMField].IncludeBoundary = 1;
       Field[FEMField].SurfacesList = {FEMRegionSurfaces~{region}()}; FEMBackground() += {FEMField};
     EndIf
-    FEMConstant = FEMNextField; FEMNextField += 1; Field[FEMConstant] = MathEval; Field[FEMConstant].F = Sprintf("%.17g",FEMBulk);
-    FEMField = FEMNextField; FEMNextField += 1; Field[FEMField] = Restrict; Field[FEMField].InField = FEMConstant;
-    Field[FEMField].SurfacesList = {FEMConductorBulkSurfaces~{region}()}; FEMBackground() += {FEMField};
+    // The bulk targets are grouped by size to bound field evaluations.
+    FEMGroup = -1;
+    For group In {0:FEMBulkGroups-1}
+      If(FEMBulkGroupSize~{group} == FEMBulk) FEMGroup = group; EndIf
+    EndFor
+    If(FEMGroup < 0)
+      FEMGroup = FEMBulkGroups; FEMBulkGroups += 1;
+      FEMBulkGroupSize~{FEMGroup} = FEMBulk; FEMBulkGroupSurfaces~{FEMGroup}() = {};
+    EndIf
+    FEMBulkGroupSurfaces~{FEMGroup}() += {FEMConductorBulkSurfaces~{region}()};
     // The strips of the region take its layer count on their spokes.
     FEMConductorLayers~{region} = FEMLayers;
     // These passive constants are also retained for mesh-parity inspection.
@@ -343,17 +350,22 @@ For region In {0:NumPhysicalRegions-1}
     FEMConductorExtent~{region} = FEMExtent; FEMConductorBulk~{region} = FEMBulk;
   EndIf
 EndFor
+For group In {0:FEMBulkGroups-1}
+  FEMConstant = FEMNextField; FEMNextField += 1; Field[FEMConstant] = MathEval; Field[FEMConstant].F = Sprintf("%.17g",FEMBulkGroupSize~{group});
+  FEMField = FEMNextField; FEMNextField += 1; Field[FEMField] = Restrict; Field[FEMField].InField = FEMConstant;
+  Field[FEMField].SurfacesList = {FEMBulkGroupSurfaces~{group}()}; FEMBackground() += {FEMField};
+EndFor
 // Complete corner grading after every conductor has contributed its vertices.
-FEMVisitedCurves() = {FEMGradedCurves()};
+// A flag for each visited curve: a list would be searched once for each curve.
+For member In {0:#FEMGradedCurves()-1}
+  FEMCurve = FEMGradedCurves(member); FEMCurveVisited~{FEMCurve} = 1;
+EndFor
 For region In {0:NumPhysicalRegions-1}
   If(FEMConductor~{region})
     For arc In {0:#FEMRegionCurves~{region}()-1}
-      FEMCurve = FEMRegionCurves~{region}(arc); FEMRecorded = 0;
-      For member In {0:#FEMVisitedCurves()-1}
-        If(FEMVisitedCurves(member) == FEMCurve) FEMRecorded = 1; EndIf
-      EndFor
+      FEMCurve = FEMRegionCurves~{region}(arc); FEMRecorded = Exists(FEMCurveVisited~{FEMCurve});
       If(!FEMRecorded)
-        FEMVisitedCurves() += {FEMCurve};
+        FEMCurveVisited~{FEMCurve} = 1;
         FEMLength = FEMConductorArcLengths~{region}(arc);
         FEMIntervals = FEMCurveNodes~{FEMCurve}-1; FEMSpacing = FEMLength/FEMIntervals;
         FEMEnds() = Boundary{ Curve{FEMCurve}; };
