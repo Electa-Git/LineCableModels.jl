@@ -281,21 +281,11 @@
             frequencies = [0.1, 1.0e5])
         mktempdir() do folder
             cd(folder) do
-                result = compute(problem, FEM(); keep_run_directory = true)
+                result = compute(problem, FEM())
                 @test size(result.Z) == (1, 1, 2)
                 resistance = 2.8264e-8 / (19 * π * 1.14e-3^2) +
                              2π * 0.1 * LineCableModels.μ₀ / 8
                 @test abs(real(result.Z[1, 1, 1]) / resistance - 1) <= 2e-3
-                retained = only(readdir(
-                    joinpath(folder, ".linecablemodels", "fem", "pressed-strand"); join = true))
-                metadata = readlines(joinpath(retained, "logs", "mesh-0002-metadata.txt"))
-                targets = [parse.(Float64, split(line)[2:end])
-                           for line in filter(startswith("conductor_targets 0"), metadata)]
-                @test length(targets) == 19
-                # Each line gives a wire's skin depth and the first size on the skin of
-                # the strand. The depth of its layer, zero, and its bulk size follow.
-                @test all(target -> target[1] < 1.14e-3 && target[3] == 0, targets)
-                @test all(target -> target[2] ≈ target[1] / 6 && target[2] < target[4], targets)
                 # The bound is the references' 1e-6 of the entry's modulus, on the build
                 # of record. That build gave the same digits in a second run.
                 expected = 0.11098400760417128 + 1.0226787905090795im

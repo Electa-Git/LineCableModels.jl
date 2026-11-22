@@ -598,6 +598,75 @@ using LineCableModels.Commons: tolerance
         @test all(wire -> isapprox(area(wire), π * a^2; rtol = 1e-7), tight)
     end
 
+    @testset "a circle of 0.99 of the round strand presses wires of $(1000a) mm" for a in
+                                                                                     (
+        0.5e-3, 1.0e-3, 1.05e-3, 1.2e-3)
+        container = Circle(0.99 * 5a)
+        design = build(CableDesign, "pressed",
+            Terminal(:core,
+                stranded(copper; shape = Circle(a), n = (1, 6, 12), lay = LayRatio(12),
+                    boundary = container, fill = air)))
+        wires = [placed.shape for placed in design.regions[1:19]]
+        @test all(wire -> isapprox(area(wire), π * a^2; rtol = 1e-7), wires)
+        @test all(wire -> wire ⊆ container, wires)
+    end
+
+    @testset "a long container presses the wires of a strand" begin
+        a = 0.6e-3
+        for (n, container) in (((1, 6, 12), Rectangle(20.0e-3, 2.2e-3)),
+            ((1, 6, 12),
+                LineCableModels.Sector(0, 20.0e-3, deg2rad(15), 0, 0.2e-3, Placement(0, 0))),
+            ((1, 6),
+                LineCableModels.Sector(0, 8.0e-3, deg2rad(30), 0, 0.3e-3, Placement(0, 0))))
+            design = build(CableDesign, "pressed",
+                Terminal(:core,
+                    stranded(copper; shape = Circle(a), n = n, lay = LayRatio(12),
+                        boundary = container, fill = air)))
+            wires = [placed.shape for placed in design.regions[1:(end - 1)]]
+            @test length(wires) == sum(n)
+            @test all(wire -> isapprox(area(wire), π * a^2; rtol = 1e-7), wires)
+            @test all(wire -> wire ⊆ container, wires)
+            @test all(isempty((Contour(wires[i]) ∩ Contour(wires[j])).outer)
+            for i in eachindex(wires) for j in (i + 1):lastindex(wires))
+        end
+        # A cell of a wire in an L is several regions, and the error gives the tag of
+        # the fill.
+        L = LineCableModels.DataModel.Polygon([
+            (0.0, 0.0), (12.0e-3, 0.0), (12.0e-3, 3.0e-3),
+            (3.0e-3, 3.0e-3), (3.0e-3, 12.0e-3), (0.0, 12.0e-3)])
+        @test_throws "the wires inside :stranded_fill take no pressed outlines" build(
+            CableDesign, "pressed",
+            Terminal(:core,
+                stranded(copper; shape = Circle(a), n = (1, 6, 12), lay = LayRatio(12),
+                    boundary = L, fill = air)))
+    end
+
+    @testset "a group presses a central wire that is a region of its own" begin
+        a = 1.0e-3
+        course = Lay(Helix(LayRatio(12)),
+            Repeat(CircularPattern(6; r = Offset(0)), Region(:wires, Circle(a), copper)))
+        design = build(CableDesign, "pressed",
+            Terminal(:core,
+                Group(Region(:core_fill, Circle(2.9a), air),
+                    Stack(Region(:centre, Circle(a), copper), course))))
+        @test all(placed -> isapprox(area(placed.shape), π * a^2; rtol = 1e-7),
+            design.regions[1:7])
+        # The central wire lies straight, and the six others have the overlength of their
+        # lay ratio.
+        region = flatten(design).items[1].part.part
+        ℓ = sqrt(1 + (π / 12)^2)
+        @test region.material.rho / area(Circle(2.9a)) ≈
+              copper.rho / (π * a^2 * (1 + 6 / ℓ)) rtol = 1e-7
+    end
+
+    @testset "an enclosure refuses contents that cross its container" begin
+        @test_throws "a region inside :pipe_fill must lie within its container" build(
+            CableDesign, "pipe",
+            Terminal(:core,
+                Enclosure(Region(:pipe_fill, Circle(10.5e-3), air),
+                    Repeat(CircularPattern(3; r = 6.0e-3), Region(:wires, Circle(5.0e-3), copper)))))
+    end
+
     @testset "a cable of single regions that are not round is its own flattened form" begin
         aluminum = Material(:conductor, 2.8264e-8, 1, 1, 20, 0.00429)
         sector = LineCableModels.Sector(

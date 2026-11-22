@@ -486,6 +486,25 @@ end
         @test sum(area, gone[2:end]) ≈ area(outline) rtol = 1e-12
     end
 
+    @testset "a point on the chord of an arc lies in the region of its circle" begin
+        # The circle has a radius of 5 mm, and the vertical line at -3 mm crosses it at
+        # ±4 mm. On that line, the point at -2 mm lies on the chord of a quarter of the
+        # circle. That quarter turns half a revolution about the point.
+        disk = Contour(Circle(5.0e-3))
+        @test all(x -> (x, -2.0e-3) in disk, (
+            prevfloat(-3.0e-3), -3.0e-3, nextfloat(-3.0e-3)))
+        # A central wire has courses of 6 and 12 wires around it. In the circle around
+        # them, their cells have faces on that line. The central cell is the hexagon of
+        # apothem a.
+        a = 1.0e-3
+        y = [(0.0, 0.0);
+             [(2a * L * cos(k * π / 3L), 2a * L * sin(k * π / 3L)) for L in 1:2
+              for k in 0:(6L - 1)]]
+        cells = power_diagram(Contour(Circle(5a)), y, fill(a^2, 19))
+        @test area(cells[1]) ≈ 2sqrt(3) * a^2 rtol = 1e-12
+        @test sum(area, cells) ≈ π * (5a)^2 rtol = 1e-12
+    end
+
     @testset "the directional support of a contour infers in a fresh process" begin
         script = "using LineCableModels; " *
                  "using LineCableModels.BaseGeometry: Contour, support; " *

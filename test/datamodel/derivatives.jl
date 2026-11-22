@@ -1,4 +1,4 @@
-using LineCableModels.BaseGeometry: Contour
+using LineCableModels.BaseGeometry: Contour, Arc, parameter, power_diagram
 using LineCableModels.DataModel: Sector
 
 @testset "DataModel derivatives" begin
@@ -90,6 +90,40 @@ using LineCableModels.DataModel: Sector
                 @test abs(ForwardDiff.partials(part(zr))[1] / part(difference) - 1) <= 1e-9
                 @test ForwardDiff.partials(part(zx))[1] == 0
             end
+        end
+    end
+
+    @testset "the parameter of an arc at its start has the derivative of the angle" begin
+        arc = Arc(Placement(0.0, 0.0, 3π / 2), 5.0e-3, π / 4)
+        @test ForwardDiff.derivative(θ -> parameter(arc, θ), 3π / 2) ≈ 4 / π rtol = 1e-15
+    end
+
+    @testset "a cell with a face through the origin has finite derivatives" begin
+        cells = power_diagram(Contour(Circle(ForwardDiff.Dual(3.0e-3, 1.0))),
+            [(ForwardDiff.Dual(x, 0.0), ForwardDiff.Dual(0.0, 0.0))
+             for x in (-1.0e-3, 1.0e-3)],
+            fill(ForwardDiff.Dual(0.0, 0.0), 2))
+        @test all(ForwardDiff.partials(area(cell))[1] ≈ π * 3.0e-3 for cell in cells)
+    end
+
+    # Julia 1.12.7 with ForwardDiff 1.4.7 on x86_64 Linux gave relative differences of at
+    # most 5.0e-9 against central differences at h = 1e-5 of the radius.
+    @testset "a pressed strand carries the derivatives of its wires and its container" begin
+        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
+        air = Material(:insulator, Inf)
+        # The relative permeability of the flattened strand reads the places of the
+        # pressed wires.
+        function μ(a, R)
+            design = build(CableDesign, "pressed",
+                Terminal(:core,
+                    stranded(copper; shape = Circle(a), n = (1, 6), lay = LayRatio(12),
+                        boundary = Circle(R), fill = air)))
+            return LineCableModels.flatten(design).items[1].part.part.material.mu_r
+        end
+        a, R = 1.05e-3, 2.8 * 1.05e-3
+        for (f, x) in ((x -> μ(x, R), a), (x -> μ(a, x), R))
+            h = 1e-5 * x
+            @test ForwardDiff.derivative(f, x) ≈ (f(x + h) - f(x - h)) / 2h rtol = 1e-6
         end
     end
 end

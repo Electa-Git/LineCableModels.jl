@@ -391,6 +391,25 @@ end
         end
     end
 
+    @testset "a pressed strand at a measured wire radius and a measured container" begin
+        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
+        air = Material(:insulator, Inf)
+        function μ(a, R)
+            design = build(CableDesign, "pressed",
+                Terminal(:core,
+                    stranded(copper; shape = Circle(a), n = (1, 6), lay = LayRatio(12),
+                        boundary = Circle(R), fill = air)))
+            return LineCableModels.flatten(design).items[1].part.part.material.mu_r
+        end
+        a, R = 1.05e-3, 2.8 * 1.05e-3
+        # The uncertainty is the derivative times the uncertainty of the radius.
+        for (f, x) in ((x -> μ(x, R), a), (x -> μ(a, x), R))
+            h = 1e-5 * x
+            @test Measurements.uncertainty(f(measurement(x, 1e-3 * x))) ≈
+                  abs(f(x + h) - f(x - h)) / 2h * 1e-3 * x rtol = 1e-6
+        end
+    end
+
     @testset "JET" begin
         Engine = LineCableModels.Engine
         sources = (;

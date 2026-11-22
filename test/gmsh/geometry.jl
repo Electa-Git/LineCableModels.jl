@@ -209,11 +209,6 @@ end
         system = build(CableSystem, [design], [Placement(0.0, -1.0)];
             connections = [NamedTuple{names}(Tuple(1:n))], id = "pressed", line_length = 1.0)
         problem = LineParametersProblem(system, homogeneous(rho = 100); frequencies = [50.0])
-        # A pressed wire keeps the mesh parameters of its round wire. Its layer takes no
-        # part of its width.
-        wire = extension.section(FieldModel(problem, FEM()), 1, options.overrides)
-        @test (wire.target, wire.width, wire.divisions) == (1.14e-3, 1.14e-3, 5)
-        @test (wire.fraction, wire.depth) == (0, 0)
         gmsh.initialize()
         try
             geometry = build(Geometry, FieldModel(problem, FEM()), options)

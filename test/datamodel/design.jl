@@ -227,9 +227,12 @@ end
             Region(:core_insulation, Annulus(2.0e-3, 3.0e-3), polymer))
         @test_throws DomainError build(CableDesign, "overlap",
             Terminal(:core, Stack(Region(:core_centre, Circle(2.0e-3), copper), course)))
-        @test_throws DomainError build(CableDesign, "protrusion",
+        # A content other than the round wires of a strand lies within its group.
+        @test_throws "a region inside :core_fill must lie within its container" build(
+            CableDesign, "protrusion",
             Terminal(:core,
-                Group(Region(:core_fill, Circle(4.0e-3), air), Stack(wire, course))))
+                Group(Region(:core_fill, Circle(4.0e-3), air),
+                    Region(:core_bar, Rectangle(9.0e-3, 1.0e-3), copper))))
         tube = Region(:core_tube, Offset(1.0e-3), copper)
         @test_throws "holds the terminals [:a, :b]" build(CableDesign, "two",
             Group(Region(:core_fill, Circle(4.0e-3), air),

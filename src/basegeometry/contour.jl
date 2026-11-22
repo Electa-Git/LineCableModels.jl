@@ -421,16 +421,21 @@ angle from the curve's start in the sense of its span, reduced modulo ``2π`` an
 elliptic arc's is its parametric angle in the frame of its ellipse, ``φ_0 + t\\,span``. The
 parameter lies in ``[0, 1]`` on the curve and above 1 off it.
 
+The `nominal` angle gives the number of turns that the reduction takes off. At the start of
+the curve the parameter so has the derivative of the angle.
+
 # Errors
 
 - Throws `DomainError` for a segment, which has no angle of parametrization.
 """
 function parameter(curve::Arc, θ::Real)
-    return mod(sign(curve.span) * (θ - curve.at.φ), 2π) / abs(curve.span)
+    x = sign(curve.span) * (θ - curve.at.φ)
+    return (mod(nominal(x), 2π) + (x - nominal(x))) / abs(curve.span)
 end
 
 function parameter(curve::EllipticArc, θ::Real)
-    return mod(sign(curve.span) * (θ - curve.φ0), 2π) / abs(curve.span)
+    x = sign(curve.span) * (θ - curve.φ0)
+    return (mod(nominal(x), 2π) + (x - nominal(x))) / abs(curve.span)
 end
 
 function parameter(curve::Segment, θ::Real)
@@ -1362,8 +1367,11 @@ the angle between its two ends as seen from `m`.
 An arc or an elliptic arc sweeps the angle of its chord. When `m` lies in the bulge between
 the curve and its chord, it sweeps one revolution more, in the sense of its span. There `m`
 lies strictly on the inner side of the tangents at both ends and at the point of the curve
-nearest it. It also lies strictly on the side of the chord where the middle of the curve
-lies, unless the curve makes a full turn. The points of the curve itself count as outside.
+nearest it. It also lies on the side of the chord where the curve lies, unless the curve
+makes a full turn. There the angle of the chord runs against the span.
+
+On the chord that angle is half a revolution in either sense, and the winding is the same
+from both sides. The points of the curve itself count as outside.
 
 For a closed path, return the sum of the `winding` of its curves about `m`, rounded to an
 integer: the number of turns the path makes about `m`.
@@ -1382,13 +1390,11 @@ function winding(curve::Union{Arc, EllipticArc}, m)
         point = curve(t)
         nominal((m[1] - point[1]) * cos(ν) + (m[2] - point[2]) * sin(ν)) < 0
     end
+    α = atan(u[1] * v[2] - u[2] * v[1], u[1] * v[1] + u[2] * v[2])
     if abs(nominal(curve.span)) < 2π
-        chord, middle = Q .- P, curve(1 / 2)
-        inside &= nominal((chord[1] * (middle[2] - P[2]) - chord[2] * (middle[1] - P[1])) *
-                          (chord[1] * (m[2] - P[2]) - chord[2] * (m[1] - P[1]))) > 0
+        inside &= nominal(σ * α) < 0
     end
-    return (atan(u[1] * v[2] - u[2] * v[1], u[1] * v[1] + u[2] * v[2]) + 2π * σ * inside) /
-           2π
+    return (α + 2π * σ * inside) / 2π
 end
 
 function winding(path::AbstractVector{<:Curve}, m)
@@ -1573,7 +1579,9 @@ function power_diagram(outline::Contour{T}, y::Vector{NTuple{2, T}},
             nominal(support(cell, atan(n[2], n[1]))) <= nominal(c / d) && continue
             o = (c / d^2) .* n
             u = (-n[2], n[1]) ./ d
-            reach = 2 * (hypot(o...) + support(outline))
+            # The half-plane reaches past the region. That length is no quantity of the
+            # sites, and the distance of a face through the origin has no derivative.
+            reach = 2 * (hypot(nominal.(o)...) + nominal(support(outline)))
             cell = cell ∩ Contour(
                 Curve{T}[Segment(o .- reach .* u, o .+ reach .* u),
                     Arc(Placement(o[1], o[2], atan(u[2], u[1])), reach, π)],

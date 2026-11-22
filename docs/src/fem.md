@@ -274,7 +274,7 @@ of the angle of its normal. The spline takes ``n_c`` intervals per turn and at l
 each quarter of the ellipse.
 
 In a conductor, a circle uses its radius as the width ``w``. An ellipse uses half its distance across the metal.
-An annulus or a layer around another outline uses its thickness. Sectors, rectangles, polygons and arc polygons use the distance across the metal. The skin depth ``\delta`` and the phase rate ``\beta`` follow from
+An annulus or a layer around another outline uses its thickness. Sectors, rectangles, polygons and arc polygons use the distance across the metal, except a pressed wire, described below. The skin depth ``\delta`` and the phase rate ``\beta`` follow from
 ``\sqrt{\mathrm{j}\omega\mu\widehat\sigma} = 1/\delta + \mathrm{j}\beta``. A graded layer of
 elements along the contour of the conductor, of depth ``e`` and ``N`` intervals growing by
 the ratio ``g``, starts at the first size ``h_1``:
@@ -305,7 +305,7 @@ its metal encloses, which enclose no current. The target starts from ``h_1^\ast`
 skin and ends at the target ``h`` of the interior. Each curve of the skin takes intervals
 of at most ``h_1^\ast``, and the target alone spaces the other curves of the wire.
 
-Sectors, rectangles, polygons and arc polygons use four-sided strips of depth ``e = 0.45 w`` at every frequency. Each curve of each path of the contour
+Sectors, rectangles, polygons and arc polygons other than pressed wires use four-sided strips of depth ``e = 0.45 w`` at every frequency. Each curve of each path of the contour
 bounds one strip with the piece of its parallel inside the metal. A straight line joins each
 junction of the contour to the junction of the parallels. These lines take the ``N``
 intervals of the layer, which grow by the ratio ``g`` from the contour.

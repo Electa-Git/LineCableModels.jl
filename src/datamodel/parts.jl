@@ -90,15 +90,11 @@ function resolve(outline::Union{EmptyBoundary, AbstractShape}, region::Region,
 end
 
 # An offset is a distance from the outline of the part before it in its stack, and a first
-# part has none. The fill of a first group or enclosure is such a region.
+# part has none.
 function resolve(::EmptyBoundary, region::Region{<:Offset}, ::Vector{CablePart})
     throw(ArgumentError(
         "the region :$(region.tag) declares an Offset from the outline of the part before it in its stack, " *
         "and a first part has none; a first part declares its cross-section as a primitive, such as a Circle"))
-end
-function resolve(outline::EmptyBoundary, fill::Region{<:Offset}, ::AbstractCablePart,
-        regions::Vector{CablePart})
-    return resolve(outline, fill, regions)
 end
 
 # The placed region with its cross-section in `T`: itself when the cross-section is in `T`,
@@ -509,20 +505,53 @@ function validate(shape::AbstractShape, fill::Region, container::AbstractShape)
     return shape
 end
 
-# Contents that are no round wires of one strand lie within the container, each by `validate`.
-function resolve(container::AbstractShape, shapes::Vector, fill::Region)
-    foreach(shape -> validate(shape, fill, container), shapes)
+# The contents of an enclosure lie within its container, each by `validate`. So do the
+# contents of a group other than the round wires of one strand.
+function resolve(container::AbstractShape, shapes::Vector, part::Union{Group, Enclosure})
+    foreach(shape -> validate(shape, part.fill, container), shapes)
     return shapes
 end
 
 """
 $(TYPEDSIGNATURES)
 
-Press the round `wires` of a strand into `container` and return the outline of each
-pressed wire. The wires cross `container` as they lie, and each keeps its area. The fill
-region `fill` names the container in the errors.
+Press the round `wires` of the strand of `group` into `container` and return the outline of
+each pressed wire. The wires cross `container` as they lie, and each keeps its area. The
+outlines take the number type that the container and the wires promote to.
 
-The method divides the container into one cell for each wire. The cells are those of the
+# Errors
+
+- Throws `DomainError` when the wires have the area of the container within the tolerance,
+  or more. The error gives both areas and the radii that fit.
+- Throws `DomainError` with the tag of the fill of `group` when the method does not find
+  the pressed outlines. The error that says why follows it as its cause.
+"""
+function resolve(container::Union{Circle, Sector, Ellipse, Rectangle, Polygon, ArcPolygon},
+        wires::Vector{<:Circle}, group::Group)
+    T = mapreduce(eltype, promote_type, wires; init = eltype(container))
+    outline = Contour(map(x -> convert(T, x), container))
+    discs = [map(x -> convert(T, x), wire) for wire in wires]
+    Ω, metal = area(outline), sum(area, discs)
+    nominal(1 - metal / Ω) > tolerance(one(T)) || throw(DomainError(metal,
+        "the $(length(wires)) wires inside :$(group.fill.tag) have the area $metal m², and " *
+        "its container has $Ω m². Pressed wires keep their area. They fit with radii below " *
+        "$(sqrt(Ω / metal)) times theirs, or in a container of more area than theirs"))
+    try
+        return resolve(outline, discs)
+    catch failure
+        failure isa DomainError || rethrow()
+        throw(DomainError(group.fill.tag,
+            "the wires inside :$(group.fill.tag) take no pressed outlines in its container"))
+    end
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Return the outlines of the round `wires` of a strand pressed into the region that `outline`
+bounds, each of the area of its wire.
+
+The method divides the region into one cell for each wire. The cells are those of the
 `power_diagram` of the places ``y_i`` of the wires in the round strand, with weights
 ``w_i``. The weights give cell ``i`` the area
 
@@ -530,7 +559,7 @@ The method divides the container into one cell for each wire. The cells are thos
 T_i = a_i + (Ω - \\textstyle\\sum_j a_j)\\,\\frac{c_i - a_i}{π R^2 - \\sum_j a_j}.
 ```
 
-Here ``a_i`` is the area of wire ``i`` and ``Ω`` the area of the container. ``R`` is the
+Here ``a_i`` is the area of wire ``i`` and ``Ω`` the area of the region. ``R`` is the
 radius of the circle about the center around the round strand. ``c_i`` is the area of the
 cell of wire ``i`` in that circle, at the weights ``r_i^2`` of its radius. Each wire so
 takes its area and its share of the voids of the round strand. In that circle the cells
@@ -538,43 +567,55 @@ are those of the round strand.
 
 Newton's method finds the weights. The derivative of the area of cell ``i`` by the weight
 of site ``j`` is ``-f_{ij}/(2\\lvert y_i-y_j\\rvert)``, with ``f_{ij}`` the length of the face
-of the two cells. The method halves a step while a cell would vanish or the areas would
-not come nearer. It stops when each area lies within ``√eps`` of its ``T_i``.
+of the two cells. The first weights are those of the round strand at the area of the
+region, about its centroid. A wire can have no cell at these weights. The first weights
+are then those of the strand at the size that lies within the region about its centroid.
+There each wire lies in its own cell.
 
-A wire is its cell cut by a circle about the centroid of the wire. The radius leaves the
-wire its area within ``√eps`` of it. The center moves to the centroid of the cut cell until
-it rests within the tolerance of ``R``. A wire is flat beside another wire or a straight
-side of the container, and round elsewhere.
+The method takes the part ``α`` of a step, the first of 1, 1/2, 1/4, … that meets two
+conditions. The least area of a cell stays above 0.3 of the smaller of two areas: the
+least before the step and the least ``T_i``. The largest relative distance of an area from
+its ``T_i`` falls to ``1-α/2`` of its value or below. The method stops when each area lies
+within ``√eps`` of its ``T_i``.
+
+The method then presses each wire into its cell, from the centroid of the cell.
 
 # Errors
 
-- Throws `DomainError` when the wires have the area of the container within the tolerance,
-  or more. The error gives both areas and the radii that fit.
+- Throws `DomainError` when the centroid of the region lies outside it and a wire has no
+  first cell.
 - Throws `DomainError` when the cells do not reach their areas.
 """
-function resolve(container::Union{Circle, Sector, Ellipse, Rectangle, Polygon, ArcPolygon},
-        wires::Vector{Circle{T}}, fill::Region) where {T}
-    outline = Contour(container)
+function resolve(outline::Contour{T}, wires::Vector{Circle{T}}) where {T}
     Ω = area(outline)
     metal = [area(wire) for wire in wires]
-    nominal(1 - sum(metal) / Ω) > tolerance(one(T)) || throw(DomainError(sum(metal),
-        "the $(length(wires)) wires inside :$(fill.tag) have the area $(sum(metal)) m², and " *
-        "its container has $Ω m². Pressed wires keep their area. They fit with radii below " *
-        "$(sqrt(Ω / sum(metal))) times theirs, or in a container of more area than theirs"))
+    radii = [wire.r for wire in wires]
     R = maximum(support, wires)
     sites = [(wire.at.x, wire.at.y) for wire in wires]
-    strand = power_diagram(Contour(Circle(R)), sites, [wire.r^2 for wire in wires])
+    strand = power_diagram(Contour(Circle(R)), sites, radii .^ 2)
     targets = metal .+
               (Ω - sum(metal)) .* ([area(cell) for cell in strand] .- metal) ./
               (π * R^2 - sum(metal))
     # The cells that the weights give depend on the form of the round strand alone. The
-    # sites take the size and the place of the container, where the first weights give each
-    # wire a cell.
-    scale = sqrt(Ω / (π * R^2))
+    # sites take the area and the place of the region.
     o = centroid(outline)
-    y = [o .+ scale .* site for site in sites]
-    w = [(scale * wire.r)^2 for wire in wires]
+    s = sqrt(Ω / (π * R^2))
+    y = [o .+ s .* site for site in sites]
+    w = (s .* radii) .^ 2
     cells = power_diagram(outline, y, w)
+    if any(cell -> isempty(cell.outer), cells)
+        o in outline || throw(DomainError(o,
+            "the centroid of the container lies outside it, and a wire has no first cell"))
+        # The strand within the region about its centroid, at the part `k` of its size.
+        # Sites at `o + k (y - o)` with the weights `(k s r)^2` have the cells of the sites
+        # `y` with the weights below.
+        k = minimum(curve -> hypot((curve(apsides(curve, o).near) .- o)...), outline.outer) /
+            (s * R)
+        w = [site[1]^2 + site[2]^2 -
+             (hypot((o .+ k .* (site .- o))...)^2 - (k * s * r)^2) / k
+             for (site, r) in zip(y, radii)]
+        cells = power_diagram(outline, y, w)
+    end
     A = [isempty(cell.outer) ? zero(Ω) : area(cell) for cell in cells]
     while maximum(abs, nominal.((targets .- A) ./ targets)) > tolerance(one(T))
         J = zeros(T, length(y), length(y))
@@ -595,62 +636,111 @@ function resolve(container::Union{Circle, Sector, Ellipse, Rectangle, Polygon, A
         # value.
         δ = [zero(Ω); J[2:end, 2:end] \ (targets .- A)[2:end]]
         spread = maximum(abs, nominal.((targets .- A) ./ targets))
-        α = one(T)
+        α = 1.0
         while true
             trial = power_diagram(outline, y, w .+ α .* δ)
             B = [isempty(cell.outer) ? zero(Ω) : area(cell) for cell in trial]
             if nominal(minimum(B)) > 0.3 * nominal(min(minimum(A), minimum(targets))) &&
-               maximum(abs, nominal.((targets .- B) ./ targets)) <=
-               (1 - nominal(α) / 2) * spread
+               maximum(abs, nominal.((targets .- B) ./ targets)) <= (1 - α / 2) * spread
                 cells, A, w = trial, B, w .+ α .* δ
                 break
             end
             α /= 2
-            nominal(α) > eps(nominal(one(T))) || throw(DomainError(spread,
-                "the cells of the wires inside :$(fill.tag) do not reach their areas"))
+            α > eps() || throw(DomainError(spread,
+                "the cells of the wires do not reach their areas"))
         end
     end
-    return map(cells, metal) do cell, a
-        nominal(area(cell)) <= nominal(a) && return ArcPolygon(cell.outer)
-        c = centroid(cell)
-        shape = cell
-        while true
-            lo, hi = sqrt(a / π), 2support(cell)
-            flo, fhi = -a, area(cell) - a
-            # The secant between two radii that bracket the area. When the same end moves
-            # twice, the search halves the value at the other end.
-            previous = zero(a)
-            while true
-                ρ = lo - flo * (hi - lo) / (fhi - flo)
-                nominal(lo) < nominal(ρ) < nominal(hi) || break
-                shape = cell ∩ Contour(
-                    Curve{T}[Arc(Placement(c[1], c[2], zero(T)), ρ, 2π)],
-                    Vector{Curve{T}}[])
-                f = area(shape) - a
-                abs(nominal(f)) <= tolerance(one(T)) * nominal(a) && break
-                if nominal(f) < 0
-                    nominal(previous) < 0 && (fhi /= 2)
-                    lo, flo = ρ, f
-                else
-                    nominal(previous) > 0 && (flo /= 2)
-                    hi, fhi = ρ, f
-                end
-                previous = f
-            end
-            moved = hypot((centroid(shape) .- c)...)
-            c = centroid(shape)
-            nominal(moved) <= tolerance(R) && break
+    # A wire starts at the centroid of its cell.
+    return [resolve(cell, Circle(r, Placement(centroid(cell)...)))
+            for (cell, r) in zip(cells, radii)]
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Press the round `wire` into the region that `cell` bounds, from the place where it lies,
+and return its outline. A cell of no more area than the wire is the outline.
+
+The outline is the cell cut by the circle of radius ``ρ`` about a point ``c``. The cut has
+the area ``a`` of the wire and its centroid at ``c``. It is flat along the cell and round
+elsewhere. Newton's method finds ``c`` and ``ρ`` from the center and the radius of
+the wire. Let ``S`` be the area of the cut and ``m = ∫(x-c)\\,dS`` its first moment about
+``c``. The arcs of the circle in the outline of the cut span the angles ``θ``, with
+``n = (\\cos θ, \\sin θ)``. Then
+
+```math
+\\frac{∂S}{∂ρ} = ρ∫dθ = ρΘ,\\qquad \\frac{∂S}{∂c} = ρ∫n\\,dθ = ρN,\\qquad
+\\frac{∂m}{∂ρ} = ρ^2 N,\\qquad \\frac{∂m}{∂c} = ρ^2∫n n^T dθ - S I = ρ^2 Q - S I.
+```
+
+A step solves ``H\\,δc = m - ρN(S-a)/Θ`` with ``H = S I - ρ^2(Q - N N^T/Θ)``, and then
+``δρ = -((S-a)/ρ + N·δc)/Θ``. ``H`` vanishes for a circle that the cell leaves whole, and
+the method adds ``√eps\\,S`` to its diagonal. A step moves ``c`` and ``ρ`` by ``ρ`` at
+most.
+
+The method measures the distance of the centroid from ``c`` over the tolerance of the
+radius, and the distance of ``S`` from ``a`` over ``√eps\\,a``. It takes the part ``α``
+of a step, the first of 1, 1/2, 1/4, …. At that part the larger of the two falls to
+``1-α/2`` of its value. It stops when both are at most one.
+
+# Errors
+
+- Throws `DomainError` when the wire does not reach its area about its centroid.
+"""
+function resolve(cell::Contour{T}, wire::Circle{T}) where {T}
+    a = area(wire)
+    nominal(area(cell)) <= nominal(a) && return ArcPolygon(cell.outer)
+    c, ρ = (wire.at.x, wire.at.y), wire.r
+    δc, δρ = (zero(T), zero(T)), zero(T)
+    α, rest = 1.0, Inf
+    while true
+        p, r = c .+ α .* δc, ρ + α * δρ
+        trial = cell ∩ Contour(
+            Curve{T}[Arc(Placement(p[1], p[2], zero(T)), r, 2π)], Vector{Curve{T}}[])
+        Θ, N, Q = zero(T), (zero(T), zero(T)), (zero(T), zero(T), zero(T))
+        for arc in filter(curve -> curve isa Arc, trial.outer)
+            nominal(arc.r) == nominal(r) && nominal(arc.at.x) == nominal(p[1]) &&
+            nominal(arc.at.y) == nominal(p[2]) || continue
+            θ = (arc.at.φ, arc.at.φ + arc.span)
+            Θ += arc.span
+            N = N .+ (sin(θ[2]) - sin(θ[1]), cos(θ[1]) - cos(θ[2]))
+            Q = Q .+ ((arc.span + (sin(2θ[2]) - sin(2θ[1])) / 2) / 2,
+                (cos(2θ[1]) - cos(2θ[2])) / 4,
+                (arc.span - (sin(2θ[2]) - sin(2θ[1])) / 2) / 2)
         end
-        ArcPolygon(shape.outer)
+        # A circle around the whole cell, or beside it, has no arc in the cut.
+        if nominal(Θ) > 0
+            S = area(trial)
+            m = S .* (centroid(trial) .- p)
+            far = max(nominal(hypot(m...) / S) / tolerance(nominal(wire.r)),
+                abs(nominal(S - a)) / (tolerance(1.0) * nominal(a)))
+            if far <= (1 - α / 2) * rest
+                far <= 1 && return ArcPolygon(trial.outer)
+                c, ρ, rest = p, r, far
+                H = (S * (1 + tolerance(1.0)) - ρ^2 * (Q[1] - N[1]^2 / Θ),
+                    -ρ^2 * (Q[2] - N[1] * N[2] / Θ),
+                    S * (1 + tolerance(1.0)) - ρ^2 * (Q[3] - N[2]^2 / Θ))
+                b = m .- (ρ * (S - a) / Θ) .* N
+                δc = (H[3] * b[1] - H[2] * b[2], H[1] * b[2] - H[2] * b[1]) ./
+                     (H[1] * H[3] - H[2]^2)
+                δρ = -((S - a) / ρ + N[1] * δc[1] + N[2] * δc[2]) / Θ
+                α = min(1.0, nominal(ρ) / nominal(max(hypot(δc...), abs(δρ))))
+                continue
+            end
+        end
+        α /= 2
+        α > eps() || throw(DomainError(rest,
+            "a wire does not reach its area about its centroid in its cell"))
     end
 end
 
 # The resolved courses of a strand with each wire where it lies pressed. `places` lists the
 # centroids of the pressed wires, in the order of the regions. A wire keeps the placement of
 # its copy in the round strand, which gives its lay. A repeat of one copy inside it moves
-# the wire from there to its place.
+# the wire from there to its place. `fill` and `container` are those of the group.
 function resolve(places::Vector{<:NTuple{2, Real}},
-        repeat::Repeat{<:AbstractVector{<:Placement}, <:CablePart})
+        repeat::Repeat{<:AbstractVector{<:Placement}, <:CablePart}, ::Region,
+        ::AbstractShape)
     return Stack(AbstractCablePart[Repeat([Placement(at.x, at.y)],
                                        Repeat(
                                            [Placement((popfirst!(places) .-
@@ -659,56 +749,83 @@ function resolve(places::Vector{<:NTuple{2, Real}},
                                    for at in repeat.pattern])
 end
 function resolve(places::Vector{<:NTuple{2, Real}},
-        lay::Lay{<:Helix, <:Repeat{<:AbstractVector{<:Placement}, <:CablePart}})
+        lay::Lay{<:Helix, <:Repeat{<:AbstractVector{<:Placement}, <:CablePart}},
+        fill::Region, container::AbstractShape)
     return Stack(AbstractCablePart[Lay(lay.helix, wire)
-                                   for wire in resolve(places, lay.part).items])
+                                   for wire in
+                                       resolve(places, lay.part, fill, container).items])
 end
-function resolve(places::Vector{<:NTuple{2, Real}}, terminal::Terminal)
-    return Terminal(terminal.name, resolve(places, terminal.part))
+function resolve(places::Vector{<:NTuple{2, Real}}, terminal::Terminal, fill::Region,
+        container::AbstractShape)
+    return Terminal(terminal.name, resolve(places, terminal.part, fill, container))
 end
-function resolve(places::Vector{<:NTuple{2, Real}}, stack::Stack)
-    return Stack(AbstractCablePart[resolve(places, item) for item in stack.items])
+function resolve(places::Vector{<:NTuple{2, Real}}, stack::Stack, fill::Region,
+        container::AbstractShape)
+    return Stack(AbstractCablePart[resolve(places, item, fill, container)
+                                   for item in stack.items])
 end
-function resolve(::Vector{<:NTuple{2, Real}}, part::AbstractCablePart)
+# A wire that is a region of its own lies within the container as its declaration places
+# it, by `validate`. Its pattern places a copy of a course, and the declaration this wire.
+# It lies round at its place.
+function resolve(places::Vector{<:NTuple{2, Real}}, wire::CablePart{<:Region, <:Circle},
+        fill::Region, container::AbstractShape)
+    validate(wire.shape, fill, container)
+    return CablePart(wire.source, Circle(wire.shape.r, Placement(popfirst!(places)...)))
+end
+function resolve(::Vector{<:NTuple{2, Real}}, part::AbstractCablePart, ::Region,
+        ::AbstractShape)
     throw(DomainError(nameof(typeof(part)),
-        "the wires that a group presses into its container are the copies of the courses of a strand; " *
-        "a region or a part of another kind must lie within the container"))
+        "the wires that a group presses into its container are regions and the copies of the courses of a strand; " *
+        "a part of another kind must lie within the container"))
 end
 
 """
 $(TYPEDSIGNATURES)
 
-Resolve the fill of a group or an enclosure around its contents. The fill takes its container
-minus the contents' outlines. The holes are the outlines of the outermost regions of the
-contents, and the resolved contents say which regions those are. Each region of the contents
-lies within the container, by `⊆`. The placed fill joins `regions` after its contents.
+Resolve the fill of the group or enclosure `part` around its `contents`. The fill takes its
+container minus the contents' outlines. The holes are the outlines of the outermost regions
+of the contents, and the resolved contents say which regions those are. Each region of the
+contents lies within the container, by `⊆`. The placed fill joins `regions` after its
+contents.
 
-The method presses the round wires of a strand that cross the container into it. Their
+A group presses the round wires of a strand that cross the container into it. Their
 regions take the pressed outlines. In the resolved contents each wire is the round wire at
-the centroid of its outline, with its lay of the round strand.
+the centroid of its outline, with its lay of the round strand. The group also presses a
+wire that is a region of its own, which lies within the container as declared.
+
+The contents of an enclosure do not cross its container.
 
 # Returns
 
 - The pair of the resolved contents and the outline of the fill.
 """
-function resolve(outline::Union{EmptyBoundary, AbstractShape}, fill::Region,
+function resolve(
+        outline::Union{EmptyBoundary, AbstractShape}, part::Union{Group, Enclosure},
         contents::AbstractCablePart, regions::Vector{CablePart})
-    container = resolve(outline, fill.primitive)
+    container = resolve(outline, part.fill.primitive)
     start = length(regions)
     resolved = resolve(outline, contents, regions)
     tree = resolved.first
     if !all(index -> regions[index].shape ⊆ container, (start + 1):length(regions))
         outlines = resolve(container,
-            [regions[index].shape for index in (start + 1):length(regions)], fill)
+            [regions[index].shape for index in (start + 1):length(regions)], part)
         for (k, shape) in enumerate(outlines)
             regions[start + k] = CablePart(regions[start + k].source, shape)
         end
-        tree = resolve([centroid(shape) for shape in outlines], tree)
+        tree = resolve([centroid(shape) for shape in outlines], tree, part.fill, container)
     end
     holes = [boundary(regions[start + k].shape)
              for k in findall(resolve(Bool[], tree))]
-    push!(regions, CablePart(fill, PerforatedShape(container, holes)))
+    push!(regions, CablePart(part.fill, PerforatedShape(container, holes)))
     return Pair{AbstractCablePart, AbstractShape}(tree, boundary(container))
+end
+
+# A first group or enclosure has no part before it in its stack. Its fill does not take an
+# offset as its primitive.
+function resolve(outline::EmptyBoundary,
+        part::Union{Group{<:Region{<:Offset}}, Enclosure{<:Region{<:Offset}}},
+        ::AbstractCablePart, regions::Vector{CablePart})
+    return resolve(outline, part.fill, regions)
 end
 
 # A resolved part says which of its regions are outermost, inside no other region of the
@@ -739,13 +856,13 @@ end
 
 function resolve(outline::Union{EmptyBoundary, AbstractShape}, group::Group,
         regions::Vector{CablePart})
-    resolved = resolve(outline, group.fill, group.contents, regions)
+    resolved = resolve(outline, group, group.contents, regions)
     return Pair{AbstractCablePart, AbstractShape}(Group(last(regions), resolved.first), resolved.second)
 end
 
 function resolve(outline::Union{EmptyBoundary, AbstractShape}, enclosure::Enclosure,
         regions::Vector{CablePart})
-    resolved = resolve(outline, enclosure.fill, enclosure.contents, regions)
+    resolved = resolve(outline, enclosure, enclosure.contents, regions)
     return Pair{AbstractCablePart, AbstractShape}(Enclosure(last(regions), resolved.first), resolved.second)
 end
 
