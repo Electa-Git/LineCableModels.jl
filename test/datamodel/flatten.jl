@@ -696,7 +696,8 @@ using LineCableModels.Commons: tolerance
                       @__DIR__, "..", "references", case, "problem.jl"))
                   for case in ("cable_30kv_630mm2_trefoil",
                      "cable_30kv_na2xs2y_630mm2_trefoil", "cable_132kv_630mm2_flathor",
-                     "cable_18kv_1000mm2_trefoil", "cable_380kv_2000mm2_flatver")]]
+                     "cable_18kv_1000mm2_trefoil", "cable_380kv_2000mm2_flatver",
+                     "cable_220kv_milliken_1x2500_252_trefoil")]]
         for (case, problem) in cases, design in unique(problem.system.designs)
 
             flat = flatten(design)
@@ -711,7 +712,8 @@ using LineCableModels.Commons: tolerance
                       @__DIR__, "..", "references", case, "problem.jl"))
                   for case in ("cable_30kv_630mm2_trefoil",
                      "cable_30kv_na2xs2y_630mm2_trefoil", "cable_132kv_630mm2_flathor",
-                     "cable_18kv_1000mm2_trefoil", "cable_380kv_2000mm2_flatver")]]
+                     "cable_18kv_1000mm2_trefoil", "cable_380kv_2000mm2_flatver",
+                     "cable_220kv_milliken_1x2500_252_trefoil")]]
         for (case, problem) in cases, design in unique(problem.system.designs)
 
             flat = flatten(design)

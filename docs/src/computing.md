@@ -179,7 +179,7 @@ LineCableModels.defaults(CoaxialFormulation)
 
 ## Reference systems
 
-The test suite includes sixteen reference systems, whose line parameters computed by the
+The test suite includes seventeen reference systems, whose line parameters computed by the
 analytical and finite-element formulations are stored in `test/references/`. The file
 `test/references/problems.jl` defines eleven of them:
 
@@ -203,7 +203,7 @@ analytical and finite-element formulations are stored in `test/references/`. The
 - `three_cores_steel_pipe`: one 36 kV pipe-type cable of three round aluminum cores in a
   steel pipe, buried at 1 m depth in the same earth.
 
-The other five are systems of three single-core cables in an earth of 100 Ω·m, each defined
+The other six are systems of three single-core cables in an earth of 100 Ω·m, each defined
 in the file `problem.jl` of its folder:
 
 - `cable_30kv_630mm2_trefoil`: 18/30 kV cables with a solid aluminum core and a copper
@@ -216,8 +216,10 @@ in the file `problem.jl` of its folder:
   copper wires, in trefoil.
 - `cable_380kv_2000mm2_flatver`: 380 kV cables with a stranded copper core and a screen of
   copper wires, in a column.
+- `cable_220kv_milliken_1x2500_252_trefoil`: 220 kV cables with a core of six segments of
+  pressed wires and a screen of copper wires, in trefoil.
 
-The last three have an aluminum tape under the jacket. The README of `test/references/`
+The 132 kV, 18 kV and 380 kV cables have an aluminum tape under the jacket. The README of `test/references/`
 describes each system.
 
 The validation consists of comparing the analytical and finite-element formulations on these

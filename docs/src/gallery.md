@@ -452,6 +452,45 @@ end
 plot(cable_380kv)
 ```
 
+### 220 kV cable with segments of wires
+
+The [220 kV cable with a segmental core](@ref) with 61 aluminum wires in each segment of its
+core. A segment has a central wire and courses of 6, 12, 18 and 24 wires. Its sector presses
+the wires, and each wire keeps the area that it has round. The wires run straight.
+
+```@example gallery
+cable_220kv = let
+    aluminum = Material(:conductor, 2.8264e-8, 1.0, 1.000022, 20.0, 0.00429)
+    copper = Material(:conductor, 1.7241e-8, 1.0, 0.999994, 20.0, 0.00393)
+    pe = Material(:insulator, 1.97e14, 2.3)
+    xlpe = material(kind = :insulator, rho = 1.97e14, eps_r = 2.5, tan_delta = 1.0e-3)
+    carbon_pe = Material(:semicon, 0.06, 1000.0)
+
+    R = 31.15e-3 # radius of the core [m]
+    wedge = LineCableModels.Sector(0, R, π / 3, 0, 0.04R, Placement(0, 0))
+    segment = Group(Region(:segment_fill, wedge, pe),
+        Stack((Repeat(CircularPattern(n; r = Offset(0), φ0 = π / 6),
+                   Region(:segment, Circle(1.475e-3), aluminum))
+        for n in (1, 6, 12, 18, 24))...))
+    build(CableDesign, "220kv_eaxecew_1x2500_252",
+        Terminal(:core,
+            Group(Region(:core_fill, Circle(R), pe),
+                Repeat(CircularPattern(6; r = 0), segment))),
+        Region(:conductor_binder, Offset(0.5e-3), pe),
+        Region(:inner_semicon, Offset(1.6e-3), carbon_pe),
+        Region(:xlpe, Offset(20.3e-3), xlpe),
+        Region(:outer_semicon, Offset(1.3e-3), carbon_pe),
+        Region(:screen_bedding_inner, Offset(0.3e-3), pe),
+        Terminal(:sheath,
+            wires(copper; shape = Circle(1.11e-3), n = 65,
+                lay = LayRatio(5.5012442232492), fill = pe, tag = :copper_screen_wires)),
+        Region(:screen_bedding_outer, Offset(0.73e-3), pe),
+        Terminal(:foil, Region(:aluminium_foil, Offset(0.2e-3), aluminum)),
+        Region(:hdpe_oversheath, Offset(4.8e-3), pe))
+end
+plot(cable_220kv)
+```
+
 ## Segmental conductors
 
 ### Segmental core of wires
@@ -954,6 +993,22 @@ system = let
     build(CableSystem, fill(cable_380kv, 3), placements;
         connections = [(core = 3k - 2, sheath = 3k - 1, jacket = 3k) for k in 1:3],
         id = "cable_380kv_2000mm2_flatver", line_length = 1000.0)
+end
+plot(system)
+```
+
+### `cable_220kv_milliken_1x2500_252_trefoil`
+
+A trefoil of three copies of the [220 kV cable with segments of wires](@ref) about a center
+at 1 m depth. Their axes are 1.1 outer diameters apart.
+
+```@example gallery
+system = let
+    placements = trefoil(cable_220kv; spacing = 2.2r_ex(cable_220kv.outer),
+        at = Placement(0.0, -1.0))
+    build(CableSystem, fill(cable_220kv, 3), placements;
+        connections = [(core = 3k - 2, sheath = 3k - 1, foil = 3k) for k in 1:3],
+        id = "cable_220kv_milliken_1x2500_252_trefoil", line_length = 1000.0)
 end
 plot(system)
 ```
