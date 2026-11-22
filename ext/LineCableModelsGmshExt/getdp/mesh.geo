@@ -180,11 +180,16 @@ For region In {0:NumPhysicalRegions-1}
     FEMExtent = Min(ConductorSkinDepths*FEMDelta,FEMFraction*FEMWidth);
     If(FEMConductorStrips~{region}) FEMExtent = FEMStripDepth~{region}; EndIf
     FEMFirst = Min(MeshSizeFactor*FEMDelta/ConductorSkinDepthElements,FEMCap);
-    If(ConductorMeshGrowth == 1)
-      FEMLayers = Ceil(FEMExtent/FEMFirst); FEMFirst = FEMExtent/FEMLayers;
-    Else
-      FEMLayers = Ceil(Log(1+(ConductorMeshGrowth-1)*FEMExtent/FEMFirst)/Log(ConductorMeshGrowth));
-      FEMFirst = FEMExtent*(ConductorMeshGrowth-1)/(ConductorMeshGrowth^FEMLayers-1);
+    // A region whose layer takes no part of its width has no layers: its bulk is graded.
+    FEMLayers = 0; FEMSide = RegionSize~{region};
+    If(FEMExtent == 0 && FEMDelta < FEMWidth) FEMSide = Min(FEMSide,FEMFirst); EndIf
+    If(FEMExtent > 0)
+      If(ConductorMeshGrowth == 1)
+        FEMLayers = Ceil(FEMExtent/FEMFirst); FEMFirst = FEMExtent/FEMLayers;
+      Else
+        FEMLayers = Ceil(Log(1+(ConductorMeshGrowth-1)*FEMExtent/FEMFirst)/Log(ConductorMeshGrowth));
+        FEMFirst = FEMExtent*(ConductorMeshGrowth-1)/(ConductorMeshGrowth^FEMLayers-1);
+      EndIf
     EndIf
     // A corner's spoke is longer than the normal strip depth.
     FEMVertices() = {};
@@ -222,7 +227,7 @@ For region In {0:NumPhysicalRegions-1}
       EndIf
     EndFor
     For arc In {0:#FEMRegionCurves~{region}()-1}
-      FEMLocal = Ceil(FEMConductorArcLengths~{region}(arc)/RegionSize~{region})+1;
+      FEMLocal = Ceil(FEMConductorArcLengths~{region}(arc)/FEMSide)+1;
       FEMCurve = FEMRegionCurves~{region}(arc);
       If(FEMConductorArcFractions~{region}(arc) > 0)
         // Allow 64 Float64 ulps when rounding angular interval counts.
@@ -309,10 +314,25 @@ For region In {0:NumPhysicalRegions-1}
       Field[FEMField].SurfacesList = {FEMExcluded()}; FEMBackground() += {FEMField};
     EndIf
     FEMExcluded() = {FEMAllSurfaces()};
-    If(FEMDelta < FEMWidth && !FEMConductorStrips~{region})
+    If(FEMDelta < FEMWidth && !FEMConductorStrips~{region} && FEMExtent > 0)
       FEMExcluded() -= {FEMRegionSurfaces~{region}()};
       Field[FEMLayer].ExcludedSurfacesList = {FEMExcluded()}; BoundaryLayer Field = FEMLayer;
     Else Field[FEMLayer].ExcludedSurfacesList = {FEMExcluded()}; EndIf
+    // Without layers, the size grows from the first-layer size on the outline to the bulk
+    // size, by the growth ratio for each element crossed.
+    If(FEMDelta < FEMWidth && FEMExtent == 0 && FEMFirst < FEMBulk)
+      FEMDistance = FEMNextField; FEMNextField += 1; Field[FEMDistance] = Distance;
+      Field[FEMDistance].CurvesList = {FEMRegionCurves~{region}()};
+      Field[FEMDistance].Sampling = Max(100,Ceil(16*FEMWidth/FEMFirst));
+      FEMGraded = FEMNextField; FEMNextField += 1; Field[FEMGraded] = Threshold;
+      Field[FEMGraded].InField = FEMDistance; Field[FEMGraded].SizeMin = FEMFirst;
+      Field[FEMGraded].SizeMax = FEMBulk; Field[FEMGraded].DistMin = 0;
+      Field[FEMGraded].DistMax = 1e300;
+      If(ConductorMeshGrowth > 1) Field[FEMGraded].DistMax = (FEMBulk-FEMFirst)/(ConductorMeshGrowth-1); EndIf
+      FEMField = FEMNextField; FEMNextField += 1; Field[FEMField] = Restrict;
+      Field[FEMField].InField = FEMGraded; Field[FEMField].IncludeBoundary = 1;
+      Field[FEMField].SurfacesList = {FEMRegionSurfaces~{region}()}; FEMBackground() += {FEMField};
+    EndIf
     FEMConstant = FEMNextField; FEMNextField += 1; Field[FEMConstant] = MathEval; Field[FEMConstant].F = Sprintf("%.17g",FEMBulk);
     FEMField = FEMNextField; FEMNextField += 1; Field[FEMField] = Restrict; Field[FEMField].InField = FEMConstant;
     Field[FEMField].SurfacesList = {FEMConductorBulkSurfaces~{region}()}; FEMBackground() += {FEMField};

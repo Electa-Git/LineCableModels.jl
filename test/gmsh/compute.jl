@@ -261,6 +261,48 @@
             end
         end
     end
+    # The sector presses the 19 wires of a round strand, and each wire keeps its area. At
+    # 0.1 Hz, the real part of Z is the direct-current resistance of the 19 wires plus
+    # ωμ₀/8. At 100 kHz the skin depth, 0.27 mm, is below the wire radius, and the mesh of
+    # each wire grows from its outline.
+    @testset "a pressed strand meshes and solves" begin
+        aluminum = Material(:conductor, 2.8264e-8, 1, 1, 20, 0.00429)
+        wedge = LineCableModels.Sector(
+            0, 10.24e-3, deg2rad(119.0), 1.1e-3 / sind(60), 1.02e-3, Placement(0, 0))
+        design = build(CableDesign, "pressed-strand",
+            Terminal(:core,
+                stranded(aluminum; shape = Circle(1.14e-3), n = (1, 6, 12),
+                    lay = LayRatio(12), boundary = wedge,
+                    fill = Material(:insulator, Inf), φ0 = π / 6, tag = :wires)),
+            Region(:insulation, Offset(1.1e-3), Material(:insulator, Inf, 8.0)))
+        system = build(CableSystem, [design], [Placement(0, -1)];
+            connections = [(core = 1,)], id = "pressed-strand", line_length = 1.0)
+        problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
+            frequencies = [0.1, 1.0e5])
+        mktempdir() do folder
+            cd(folder) do
+                result = compute(problem, FEM(); keep_run_directory = true)
+                @test size(result.Z) == (1, 1, 2)
+                resistance = 2.8264e-8 / (19 * π * 1.14e-3^2) +
+                             2π * 0.1 * LineCableModels.μ₀ / 8
+                @test abs(real(result.Z[1, 1, 1]) / resistance - 1) <= 2e-3
+                retained = only(readdir(
+                    joinpath(folder, ".linecablemodels", "fem", "pressed-strand"); join = true))
+                metadata = readlines(joinpath(retained, "logs", "mesh-0002-metadata.txt"))
+                targets = [parse.(Float64, split(line)[2:end])
+                           for line in filter(startswith("conductor_targets 0"), metadata)]
+                @test length(targets) == 19
+                # Each line gives a wire's skin depth, the first size on its outline, the
+                # depth of its layer, which is zero, and its bulk size.
+                @test all(target -> target[1] < 1.14e-3 && target[3] == 0, targets)
+                @test all(target -> target[2] ≈ target[1] / 6 && target[2] < target[4], targets)
+                # The bound is the references' 1e-6 of the entry's modulus, on the build
+                # of record. That build gave the same digits in a second run.
+                expected = 0.11098428411895762 + 1.0226771410861146im
+                @test abs(result.Z[1, 1, 2] - expected) <= 1e-6 * abs(expected) skip = !recorded
+            end
+        end
+    end
     facts = Dict(
         "two_bare_wires" => (Z = 0.00568, Y = 0.00798),
         "two_insulated_wires" => (Z = 0.00407, Y = 0.000447),

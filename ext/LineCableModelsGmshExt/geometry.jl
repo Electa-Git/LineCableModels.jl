@@ -1181,6 +1181,19 @@ end
 """
 $(TYPEDSIGNATURES)
 
+Return the mesh parameters of the pressed strand `x`, a round wire of radius ``r`` \\[m\\]
+whose resolved `shape` is the outline that its group pressed it into. They are those of the
+round strand, with the fraction zero. The outline has corners and shares faces with the
+wires beside it, and Gmsh extrudes no layer from it.
+"""
+function section(x::Circle, ::ArcPolygon, ::Strand, ::NamedTuple)
+    return (
+        target = x.r, width = x.r, divisions = 5, fraction = zero(x.r), depth = zero(x.r))
+end
+
+"""
+$(TYPEDSIGNATURES)
+
 Return the mesh parameters of the round region `x` laid alone, a circle. They are those of
 a round strand, with the target ``r/5``.
 """
