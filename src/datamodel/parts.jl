@@ -680,7 +680,8 @@ the wire. Let ``S`` be the area of the cut and ``m = ∫(x-c)\\,dS`` its first m
 A step solves ``H\\,δc = m - ρN(S-a)/Θ`` with ``H = S I - ρ^2(Q - N N^T/Θ)``, and then
 ``δρ = -((S-a)/ρ + N·δc)/Θ``. ``H`` vanishes for a circle that the cell leaves whole, and
 the method adds ``√eps\\,S`` to its diagonal. A step moves ``c`` and ``ρ`` by ``ρ`` at
-most.
+most. Where the centroid lies within its tolerance of ``c``, the step leaves ``c`` and the
+radius alone restores the area.
 
 The method measures the distance of the centroid from ``c`` over the tolerance of the
 radius, and the distance of ``S`` from ``a`` over ``√eps\\,a``. It takes the part ``α``
@@ -724,8 +725,12 @@ function resolve(cell::Contour{T}, wire::Circle{T}) where {T}
                 H = (S * (1 + tolerance(1.0)) - ρ^2 * (Q[1] - N[1]^2 / Θ),
                     -ρ^2 * (Q[2] - N[1] * N[2] / Θ),
                     S * (1 + tolerance(1.0)) - ρ^2 * (Q[3] - N[2]^2 / Θ))
-                b = m .- (ρ * (S - a) / Θ) .* N
-                δc = (H[3] * b[1] - H[2] * b[2], H[1] * b[2] - H[2] * b[1]) ./
+                v = m .- (ρ * (S - a) / Θ) .* N
+                # A centroid within its tolerance of the center is at rest, and the radius
+                # alone restores the area.
+                δc = nominal(hypot(m...) / S) <= tolerance(nominal(wire.r)) ?
+                     (zero(T), zero(T)) :
+                     (H[3] * v[1] - H[2] * v[2], H[1] * v[2] - H[2] * v[1]) ./
                      (H[1] * H[3] - H[2]^2)
                 δρ = -((S - a) / ρ + N[1] * δc[1] + N[2] * δc[2]) / Θ
                 α = min(1.0, nominal(ρ) / nominal(max(hypot(δc...), abs(δρ))))

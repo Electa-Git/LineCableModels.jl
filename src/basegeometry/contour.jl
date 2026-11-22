@@ -1462,8 +1462,10 @@ ends.
 
 The middle of a piece decides it. A piece on a curve of the other path belongs to the
 result when both run the same way there. It lies on that curve within the tolerance
-``√eps(x)\\max(1,x)`` of the larger `support` ``x`` of the two contours \\[m\\]. Any other
-piece belongs to the result when its middle lies in the other region, by `in`.
+``√eps(x)\\max(1,x)`` of the larger `support` ``x`` of the two contours \\[m\\]. It also
+lies along that curve: the sine of the angle between the two is within ``√eps``. Any other
+piece belongs to the result when its middle lies in the other region, by `in`. A short
+piece that crosses the other path is such a piece.
 
 The result is one path of these pieces, each joined to the piece that starts at its end.
 A stretch that both paths give enters it once.
@@ -1503,9 +1505,10 @@ function Base.intersect(A::Contour{T}, B::Contour{T}) where {T}
                     edge = argmin(
                         e -> nominal(hypot((e(apsides(e, m).near) .- m)...)), other.outer)
                     τ = apsides(edge, m).near
-                    if nominal(hypot((edge(τ) .- m)...)) <= tol
-                        on = nominal(cos(direction(curve, (s + t) / 2) -
-                                         direction(edge, τ))) > 0
+                    Δ = direction(curve, (s + t) / 2) - direction(edge, τ)
+                    if nominal(hypot((edge(τ) .- m)...)) <= tol &&
+                       abs(nominal(sin(Δ))) <= tolerance(1.0)
+                        on = nominal(cos(Δ)) > 0
                     else
                         within = m in other
                     end

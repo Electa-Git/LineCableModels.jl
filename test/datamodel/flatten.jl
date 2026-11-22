@@ -618,8 +618,11 @@ using LineCableModels.Commons: tolerance
                 stranded(copper; shape = Circle(a), n = (1, 6, 12), lay = LayRatio(12),
                     boundary = Circle(R), fill = air)))
         round, pressed = nineteen(5a), nineteen(5a * (1 - 1e-6))
-        @test all(placed -> placed.shape isa LineCableModels.DataModel.ArcPolygon,
-            pressed.regions[1:19])
+        # The round wires of the outer course cross the smaller circle, and the pressed
+        # wires lie within it.
+        container = Circle(5a * (1 - 1e-6))
+        @test !all(placed -> placed.shape ⊆ container, round.regions[1:19])
+        @test all(placed -> placed.shape ⊆ container, pressed.regions[1:19])
         # Each wire lies within a hundred thousandth of its radius of its round place.
         @test all(hypot((centroid(wire.shape) .- centroid(disk.shape))...) <= 1e-5 * a
         for (wire, disk) in zip(pressed.regions[1:19], round.regions[1:19]))
@@ -656,6 +659,45 @@ using LineCableModels.Commons: tolerance
             Terminal(:core,
                 stranded(copper; shape = Circle(a), n = (1, 6, 12), lay = LayRatio(12),
                     boundary = L, fill = air)))
+    end
+
+    # A segment around a round center has a bore. A wire of its strand comes to rest in a
+    # corner of its cell, round within a few nanometers.
+    @testset "a segment with a bore presses wires of $a m" for a in
+                                                               (
+        prevfloat(0.75e-3), nextfloat(0.75e-3), 0.8706968222951244e-3)
+        container = LineCableModels.Sector(
+            5.9e-3, 20.0e-3, π / 3, 0, 0.3e-3, Placement(0, 0))
+        design = build(CableDesign, "pressed",
+            Terminal(:core,
+                stranded(copper; shape = Circle(a), n = (1, 6, 12, 18), lay = LayRatio(12),
+                    boundary = container, fill = air)))
+        wires = [placed.shape for placed in design.regions[1:37]]
+        @test all(wire -> isapprox(area(wire), π * a^2; rtol = 1e-7), wires)
+        @test all(wire -> wire ⊆ container, wires)
+    end
+
+    @testset "a long rectangle holds the pressed wires of two radii" begin
+        container = Rectangle(30.0e-3, 2.4e-3)
+        course(n) = Lay(Helix(LayRatio(12)),
+            Repeat(CircularPattern(n; r = Offset(0)), Region(:wires, Circle(0.6e-3), copper)))
+        design = build(CableDesign, "pressed",
+            Terminal(:core,
+                Group(Region(:core_fill, container, air),
+                    Stack(Region(:centre, Circle(0.8e-3), copper), course(6), course(12)))))
+        wires = [placed.shape for placed in design.regions[1:19]]
+        @test all(isapprox.(area.(wires), π .* [0.8e-3; fill(0.6e-3, 18)] .^ 2; rtol = 1e-7))
+        @test all(wire -> wire ⊆ container, wires)
+    end
+
+    @testset "a quarter ring whose centroid lies in its bore gives a wire no first cell" begin
+        a = 0.4e-3
+        wires = [Circle(a);
+                 [Circle(a, Placement(2a * cos(k * π / 3), 2a * sin(k * π / 3)))
+                  for k in 0:5]]
+        ring = LineCableModels.Sector(10.0e-3, 12.0e-3, π / 2, 0, 0, Placement(0, 0))
+        @test_throws "the centroid of the container lies outside it" LineCableModels.DataModel.resolve(
+            Contour(ring), wires)
     end
 
     @testset "a group presses a central wire that is a region of its own" begin

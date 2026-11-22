@@ -486,6 +486,26 @@ end
         @test sum(area, gone[2:end]) ≈ area(outline) rtol = 1e-12
     end
 
+    @testset "a line that crosses a side beside the end of an arc cuts the region in two" begin
+        # The line crosses a side of the sector 3.9 nm from the foot of the start of the
+        # bore's arc on it. Each half of the plane leaves one part of the sector.
+        sector = Contour(LineCableModels.DataModel.Sector(
+            5.9e-3, 20.0e-3, π / 3, 0, 0.3e-3, Placement(0, 0)))
+        p,
+        q = (-0.04145645494803077, 0.03032244924832944),
+        (0.046988238828033005, -0.020741118511675087)
+        o, reach,
+        φ = (0.002765891940001119, 0.004790665368327178), 0.05106356776000446,
+        -0.5235987755982997
+        halves = (
+            Contour(Curve{Float64}[Segment(p, q), Arc(Placement(o[1], o[2], φ), reach, π)],
+                Vector{Curve{Float64}}[]),
+            Contour(
+                Curve{Float64}[Segment(q, p), Arc(Placement(o[1], o[2], φ + π), reach, π)],
+                Vector{Curve{Float64}}[]))
+        @test sum(half -> area(sector ∩ half), halves) ≈ area(sector) rtol = 1e-12
+    end
+
     @testset "a point on the chord of an arc lies in the region of its circle" begin
         # The circle has a radius of 5 mm, and the vertical line at -3 mm crosses it at
         # ±4 mm. On that line, the point at -2 mm lies on the chord of a quarter of the
