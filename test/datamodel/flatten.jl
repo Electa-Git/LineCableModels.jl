@@ -589,8 +589,13 @@ using LineCableModels.Commons: tolerance
         @test hypot(centroid(pressed[1])...) <= 1e-9
         @test all(hypot(centroid(pressed[k])...) ≈ hypot(centroid(pressed[2])...)
         for k in 3:7)
-        # Wires of more area than their container do not fit in it.
+        # Wires of more area than their container do not fit in it. Wires of the area of
+        # their container leave their fill no area, and do not fit either.
         @test_throws DomainError seven(2.5a)
+        @test_throws DomainError seven(sqrt(7) * a)
+        # A container of 0.1 % more area than the wires presses them.
+        tight = [placed.shape for placed in seven(sqrt(7 / 0.999) * a).regions[1:7]]
+        @test all(wire -> isapprox(area(wire), π * a^2; rtol = 1e-7), tight)
     end
 
     @testset "a cable of single regions that are not round is its own flattened form" begin

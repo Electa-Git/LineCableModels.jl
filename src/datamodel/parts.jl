@@ -548,7 +548,8 @@ side of the container, and round elsewhere.
 
 # Errors
 
-- Throws `DomainError` when the wires have at least the area of the container.
+- Throws `DomainError` when the wires have the area of the container within the tolerance,
+  or more. The error gives both areas and the radii that fit.
 - Throws `DomainError` when the cells do not reach their areas.
 """
 function resolve(container::Union{Circle, Sector, Ellipse, Rectangle, Polygon, ArcPolygon},
@@ -556,8 +557,10 @@ function resolve(container::Union{Circle, Sector, Ellipse, Rectangle, Polygon, A
     outline = Contour(container)
     Ω = area(outline)
     metal = [area(wire) for wire in wires]
-    nominal(sum(metal)) < nominal(Ω) || throw(DomainError(sum(metal),
-        "the wires inside :$(fill.tag) must have less area than its container, of $Ω m²"))
+    nominal(1 - sum(metal) / Ω) > tolerance(one(T)) || throw(DomainError(sum(metal),
+        "the $(length(wires)) wires inside :$(fill.tag) have the area $(sum(metal)) m², and " *
+        "its container has $Ω m². Pressed wires keep their area. They fit with radii below " *
+        "$(sqrt(Ω / sum(metal))) times theirs, or in a container of more area than theirs"))
     R = maximum(support, wires)
     sites = [(wire.at.x, wire.at.y) for wire in wires]
     strand = power_diagram(Contour(Circle(R)), sites, [wire.r^2 for wire in wires])
