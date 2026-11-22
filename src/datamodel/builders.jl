@@ -290,11 +290,12 @@ course lies on the course inside it, at no offset from its outline. Each course 
 lay and the angle of its first member. A circular pattern bends a rectangular strand into an
 annular sector of the same area, around the part inside its course.
 
-The group packs the wires into `boundary`. Wires that lie within `boundary` as their
-courses place them keep their places. Round wires that cross it move to places where no
-wire crosses another wire or `boundary`, each round and of its radius. With the layout
-[`PowerDiagram`](@ref)`()`, the group presses the round wires into `boundary` instead, as
-rolls press a round strand into a sector. Each wire then keeps its area.
+The group packs the wires into `boundary`. Where each wire lies within `boundary` as its
+course places it, the wires keep their places. Where a round wire crosses it, each wire
+takes a new place where no wire crosses another wire or `boundary`, round and of its
+radius. With the layout [`PowerDiagram`](@ref)`()`, the group presses the round wires
+into `boundary` instead, as rolls press a round strand into a sector. Each wire then
+keeps its area.
 
 A wire that moves keeps the lay of its course. Declare a strand whose wires move about the
 center of its own frame, with no part inside it. Its `boundary` is a primitive without a

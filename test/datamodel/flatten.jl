@@ -850,8 +850,9 @@ using LineCableModels.Commons: tolerance
         wires = [Circle(r);
                  [Circle(r, Placement(2m * r * cospi(q / 3m), 2m * r * sinpi(q / 3m)))
                   for m in 1:4 for q in 0:(6m - 1)]]
-        # Wires of 92 % of the area of the segment do not fit round. They lie apart with
-        # radii between 0.9 and 0.95 times theirs, 75 % to 83 % of that area.
+        # Wires of 92 % of the area of the segment do not fit round. Julia 1.12.7 on
+        # x86_64 Linux gave wires that lie apart with radii of 0.9309 times theirs, 80 % of
+        # that area.
         failure = try
             LineCableModels.DataModel.pack(Contour(segment), wires)
         catch error
@@ -861,9 +862,38 @@ using LineCableModels.Commons: tolerance
         @test 0.9 < failure.val < 0.95
         @test occursin("They lie apart with radii", failure.msg)
         # A region whose centroid lies in its bore has no copies of its outline about it.
+        # The refusal of the group gives that reason with the tag of its fill.
         ring = LineCableModels.Sector(10.0e-3, 12.0e-3, π / 2, 0, 0, Placement(0, 0))
         @test_throws "the centroid of the container lies outside it" LineCableModels.DataModel.pack(
             Contour(ring), wires[1:7])
+        @test_throws "the wires inside :stranded_fill take no places in its container: the centroid" build(
+            CableDesign, "ring",
+            Terminal(:core,
+                stranded(copper; shape = Circle(0.6e-3), n = (1, 6), lay = LayRatio(12),
+                    boundary = ring)))
+        # Wires on one first place lie apart at no size, and the method ends.
+        twice = Circle(0.4e-3, Placement(0.3e-3, 0))
+        @test_throws "They lie apart with radii of 0.0 times theirs" LineCableModels.DataModel.pack(
+            Contour(Circle(1.5e-3)), [twice, twice, Circle(0.4e-3, Placement(-0.3e-3, 0))])
+    end
+
+    @testset "a strand and its container turned together have the same places, turned" begin
+        places(α) =
+            let sector = LineCableModels.Sector(
+                    0, 10.24e-3, deg2rad(119.0), 1.1e-3 / sind(60),
+                    1.02e-3, Placement(0, 0, α))
+                design = build(CableDesign, "turned",
+                    Terminal(:core,
+                        stranded(copper; shape = Circle(1.05e-3), n = (1, 6, 12),
+                            lay = LayRatio(12), boundary = sector, fill = air, φ0 = α)))
+                [(placed.shape.at.x, placed.shape.at.y) for placed in design.regions[1:19]]
+            end
+        # Julia 1.12.7 on x86_64 Linux gave differences of 9e-17 m at most.
+        for α in (π / 2, 0.7)
+            @test all(hypot((x * cos(α) - y * sin(α) - u, x * sin(α) + y * cos(α) - v)...) <
+                      1e-12
+            for ((x, y), (u, v)) in zip(places(0.0), places(α)))
+        end
     end
 
     @testset "a packing moves round wires alone" begin

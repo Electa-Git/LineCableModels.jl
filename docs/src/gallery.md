@@ -744,9 +744,9 @@ plot(design)
 
 ### Sector of round wires
 
-The same sector around 19 wires of 1.05 mm in radius. With no `packing`, the group places
-the wires in the sector, and each wire keeps its radius. No wire crosses another wire or
-the sector, and each wire keeps the lay of its course.
+The same sector around 19 wires of 1.05 mm in radius. With the default `packing`, the
+group places the wires in the sector, and each wire keeps its radius. No wire crosses
+another wire or the sector, and each wire keeps the lay of its course.
 
 ```@example gallery
 design = let

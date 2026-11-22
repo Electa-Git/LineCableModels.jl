@@ -13,9 +13,10 @@ of the wires take these outlines. In the resolved part each wire is the round wi
 centroid of its outline, with its lay of the round strand.
 
 The parameter `L` says which outlines the wires take. `Packing(part)` has `Circle`, and
-each wire keeps its radius. Wires that lie within the container as their courses place
-them keep their places. The other wires move to places where no wire crosses another
-wire or the container. `Packing(layout, part)` has the type of a layout, such as
+each wire keeps its radius. Where each wire lies within the container as its course
+places it, the wires keep their places. Where one wire crosses the container, each wire
+takes a new place, and no wire crosses another wire or the container.
+`Packing(layout, part)` has the type of a layout, such as
 [`PowerDiagram`](@ref), which gives the wires other outlines.
 
 A group without a packing moves nothing, and its contents lie within its container.
@@ -43,8 +44,8 @@ $(TYPEDSIGNATURES)
 
 Resolve a group that packs the wires of its strand into its container. The wires resolve
 as they lie in the round strand, and `pack` gives each its outline in the container.
-Where an outline differs from the wire as it lies, the regions of the wires take the
-outlines. The fill takes the container minus the outlines, and joins `regions` after the
+Where `pack` gives the wires other outlines than their own, the regions of the wires take
+them. The fill takes the container minus the outlines, and joins `regions` after the
 wires.
 
 # Returns
@@ -59,7 +60,7 @@ function resolve(outline::Union{EmptyBoundary, AbstractShape},
     wires = resolve(outline, group.contents.part, regions).first
     shapes = [regions[index].shape for index in (start + 1):length(regions)]
     outlines = pack(group.contents, container, shapes, group.fill)
-    if outlines != shapes
+    if outlines !== shapes
         for (k, shape) in enumerate(outlines)
             regions[start + k] = CablePart(regions[start + k].source, shape)
         end
@@ -101,15 +102,17 @@ end
 $(TYPEDSIGNATURES)
 
 Place the round `wires` of a strand inside `container`, and return the outline of each
-wire, a circle of its radius. Wires that lie within `container` as their courses place
-them are their own outlines. The others take places where no wire crosses another wire or
-`container`. The outlines take the number type that the container and the wires promote
-to. `fill` is the fill region of the group, whose tag the errors give.
+wire, a circle of its radius. Where each wire lies within `container` as its course places
+it, the method returns `wires` itself. Where one wire crosses `container`, each wire takes
+a new place, and no wire crosses another wire or `container`. The new outlines take the
+number type that the container and the wires promote to. `fill` is the fill region of the
+group, whose tag the errors give.
 
 # Errors
 
-- Throws `DomainError` with the tag of `fill` when the wires do not fit in `container` at
-  their radii. The error that says why follows it as its cause.
+- Throws `DomainError` with the tag of `fill` when the method gives the wires no places.
+  Its message gives the reason, either the size at which the wires lie apart or the
+  centroid of `container` outside it.
 """
 function pack(::Packing{Circle},
         container::Union{Circle, Sector, Ellipse, Rectangle, Polygon, ArcPolygon},
@@ -122,7 +125,7 @@ function pack(::Packing{Circle},
     catch failure
         failure isa DomainError || rethrow()
         throw(DomainError(fill.tag,
-            "the wires inside :$(fill.tag) take no places in its container at their radii"))
+            "the wires inside :$(fill.tag) take no places in its container: $(failure.msg)"))
     end
 end
 
@@ -142,10 +145,13 @@ no wire crosses another wire or the outline. Each wire keeps its radius.
 
 The method first lays each wire on a copy of the outline, scaled about the centroid of
 the region by ``ρ/R``. Here ``ρ`` is the distance of the wire from the center of the round
-strand. ``R`` is the radius of the circle about that center around the strand. A wire at
-the angle ``θ`` in the round strand lies at the part ``θ/2π`` of the length of its copy.
-The length starts at the first point of the outline. The wire on the center lies on the
-centroid.
+strand. ``R`` is the radius of the circle about that center around the strand.
+
+The angle ``θ`` of a wire in the round strand counts from the direction of the first
+point of the outline, as the centroid sees it. The wire lies at the part ``θ/2π`` of the
+length of its copy, from that first point. Inside one curve of the outline, the part of
+its length is the part of its parameter. The wire on the center lies on the centroid. A
+strand and a container turned together so have the same first places, turned.
 
 The outer course so follows the outline, and the wires lie apart at some part ``s`` of
 their radii.
@@ -161,15 +167,18 @@ that ends at ``s = 1``.
 
 # Errors
 
-- Throws `DomainError` when the centroid of the region lies outside it.
+- Throws `DomainError` when the centroid of the region lies outside it: the copies of the
+  outline about it then leave the region.
 - Throws `DomainError` when the growth ends below ``s = 1`` from each of the twelve
   starts. The error gives the largest ``s`` of the twelve.
 """
 function pack(outline::Contour{T}, wires::Vector{Circle{T}}) where {T}
     o = centroid(outline)
     o in outline || throw(DomainError(o,
-        "the centroid of the container lies outside it, and the courses take no copies " *
-        "of its outline about it"))
+        "the centroid of the container lies outside it, and this layout places the " *
+        "courses on copies of its outline about the centroid"))
+    origin = outline.outer[1](zero(T))
+    φ = atan(origin[2] - o[2], origin[1] - o[1])
     radii = [wire.r for wire in wires]
     R = maximum(support, wires)
     ends = cumsum([turn(curve).length for curve in outline.outer])
@@ -177,7 +186,7 @@ function pack(outline::Contour{T}, wires::Vector{Circle{T}}) where {T}
     for start in 0:11
         places = map(wires) do wire
             iszero(nominal(wire.at.x)) && iszero(nominal(wire.at.y)) && return o
-            θ = atan(wire.at.y, wire.at.x) / 2π + start / 72
+            θ = (atan(wire.at.y, wire.at.x) - φ) / 2π + start / 72
             along = (θ - floor(nominal(θ))) * ends[end]
             piece = min(searchsortedfirst(ends, along; by = nominal), length(ends))
             from = ends[piece] - turn(outline.outer[piece]).length
@@ -195,6 +204,8 @@ function pack(outline::Contour{T}, wires::Vector{Circle{T}}) where {T}
 
             s = min(s, hypot((place .- curve(apsides(curve, place).near))...) / r)
         end
+        # Wires on one first place lie apart at no size.
+        nominal(s) > 0 || continue
         rise = 0.02
         while nominal(s) < 1 && rise > 2e-4
             grown = min(one(T), s * (1 + rise))
@@ -211,8 +222,7 @@ function pack(outline::Contour{T}, wires::Vector{Circle{T}}) where {T}
         reached = max(reached, nominal(s))
     end
     throw(DomainError(reached,
-        "the wires do not reach their radii in the container. They lie apart with radii " *
-        "of $reached times theirs"))
+        "at their radii the wires cross. They lie apart with radii of $reached times theirs"))
 end
 
 """
@@ -241,7 +251,7 @@ move displaces no wire by more than a quarter of the least radius.
 function pack(outline::Contour{T}, places::Vector{NTuple{2, T}},
         radii::Vector{T}) where {T}
     reach = minimum(radii)
-    for move in 1:60
+    for move in 0:60
         pairs = Tuple{Int, Int, T, NTuple{2, T}}[]
         for i in eachindex(places), j in (i + 1):length(places)
 

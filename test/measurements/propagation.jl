@@ -427,10 +427,10 @@ end
         end
         a, R = 1.0e-3, 10.24e-3
         # The uncertainty is the derivative times the uncertainty of the radius. Julia
-        # 1.12.7 on x86_64 Linux gave relative differences of 4.1e-9 at most against
-        # central differences at h = 1e-5 of the radius.
+        # 1.12.7 on x86_64 Linux gave relative differences of 1.2e-8 at most against
+        # central differences at h = 1e-7 of the radius.
         for (f, x) in ((x -> μ(x, R), a), (x -> μ(a, x), R))
-            h = 1e-5 * x
+            h = 1e-7 * x
             @test Measurements.uncertainty(f(measurement(x, 1e-3 * x))) ≈
                   abs(f(x + h) - f(x - h)) / 2h * 1e-3 * x rtol = 1e-6
         end
