@@ -150,6 +150,77 @@ end
         end
     end
 
+    # The test cuts the ends of the neighbor's segments before it draws a curve. The larger
+    # rectangle comes first, and `draw` splits it at them.
+    @testset "a cut neighbor splits an edge drawn before it" begin
+        reference = last(first(REFERENCES))
+        model = FieldModel(reference, FEM())
+        gmsh.initialize()
+        try
+            gmsh.model.add("rectangles")
+            geometry = Geometry(model, options)
+            neighbor = Contour(
+                Curve{Float64}[
+                Segment((2.0, 0.5), (3.0, 0.5)),
+                Segment((3.0, 0.5), (3.0, 1.5)),
+                Segment((3.0, 1.5), (2.0, 1.5)),
+                Segment((2.0, 1.5), (2.0, 0.5))],
+                Vector{Curve{Float64}}[])
+            rectangle = Contour(
+                Curve{Float64}[
+                Segment((0.0, 0.0), (2.0, 0.0)),
+                Segment((2.0, 0.0), (2.0, 2.0)),
+                Segment((2.0, 2.0), (0.0, 2.0)),
+                Segment((0.0, 2.0), (0.0, 0.0))],
+                Vector{Curve{Float64}}[])
+            extension.cut!(geometry, rectangle)
+            extension.cut!(geometry, neighbor)
+            @test isempty(geometry.points)
+            rectangle = draw(geometry, rectangle.outer)
+            neighbor = draw(geometry, neighbor.outer)
+            @test length(rectangle.curves) == 6
+            @test length(intersect(abs.(rectangle.curves), abs.(neighbor.curves))) == 1
+        finally
+            gmsh.model.remove()
+            gmsh.finalize()
+        end
+    end
+
+    # The wires of a pressed strand share faces, and two wires that share a face do not
+    # always end it at the same points. A wire beside the sector shares a stretch of the
+    # sector's own curve, and its arc crosses the arc of a rounded corner at 2°. Each
+    # shared stretch is one curve of the drawing. The curves that bound the surfaces of
+    # the cable together are then the curves of its outline.
+    @testset "the regions of $n pressed strands tile the outline" for n in (1, 3)
+        aluminum = Material(:conductor, 2.8264e-8, 1, 1, 20, 0.00429)
+        pvc = Material(:insulator, Inf, 8.0)
+        wedge = LineCableModels.Sector(
+            0, 10.24e-3, deg2rad(119.0), 1.1e-3 / sind(60), 1.02e-3, Placement(0, 0))
+        member = Terminal(:core,
+            Stack(
+                stranded(aluminum; shape = Circle(1.14e-3), n = (1, 6, 12),
+                    lay = LayRatio(12), boundary = wedge,
+                    fill = Material(:insulator, Inf), φ0 = π / 6, tag = :wires),
+                Region(:insulation, Offset(1.1e-3), pvc)))
+        names = (:a, :b, :c)[1:n]
+        design = build(CableDesign, "pressed",
+            Enclosure(Region(:filler, Circle(13.57e-3), pvc),
+                cores(member; r = 0, names = names)))
+        system = build(CableSystem, [design], [Placement(0.0, -1.0)];
+            connections = [NamedTuple{names}(Tuple(1:n))], id = "pressed", line_length = 1.0)
+        problem = LineParametersProblem(system, homogeneous(rho = 100); frequencies = [50.0])
+        gmsh.initialize()
+        try
+            geometry = build(Geometry, FieldModel(problem, FEM()), options)
+            @test length(geometry.surfaces) == 21n + 1
+            @test extension.curves(reduce(vcat, geometry.surfaces)) ==
+                  sort(abs.(only(geometry.outlines).curves))
+        finally
+            gmsh.model.remove()
+            gmsh.finalize()
+        end
+    end
+
     @testset "a hole 1 µm inside a circle lies in its face" begin
         reference = last(first(REFERENCES))
         model = FieldModel(reference, FEM())

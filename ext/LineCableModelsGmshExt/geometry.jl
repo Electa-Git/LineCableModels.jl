@@ -9,11 +9,11 @@ $(TYPEDFIELDS)
 struct Geometry{M <: FieldModel}
     "Model that supplies the regions, materials, placements, and point scale."
     model::M
-    "Registered coordinate pairs \\[m\\] and their Gmsh point tags."
+    "Drawn coordinate pairs \\[m\\] and their Gmsh point tags."
     points::Dict{NTuple{2, Float64}, Int}
     "Gmsh point tags and their registered coordinates \\[m\\]."
     positions::Dict{Int, NTuple{2, Float64}}
-    "Coordinates in \\[m\\], grouped in cells whose side has length `model.scale` \\[m\\]."
+    "Registered coordinate pairs \\[m\\], drawn or cut, in cells of side `model.scale` \\[m\\]."
     buckets::Dict{NTuple{2, Int}, Vector{NTuple{2, Float64}}}
     "Sorted endpoint tags and their Gmsh line tags."
     lines::Dict{NTuple{2, Int}, Int}
@@ -96,7 +96,7 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Return the registered coordinate pair within 64 machine spacings of `xy` \\[m\\], or its
+Return the drawn coordinate pair within 64 machine spacings of `xy` \\[m\\], or its
 rounded key. The spacing uses the largest absolute coordinate, with a minimum scale of 1 m.
 """
 function key(geometry::Geometry, xy::Tuple{Real, Real})
@@ -110,6 +110,7 @@ function key(geometry::Geometry, xy::Tuple{Real, Real})
         floor(Int, (pair[2] - tolerance) / scale):floor(Int, (pair[2] + tolerance) / scale)
 
         for stored in get(geometry.buckets, (x, y), ())
+            haskey(geometry.points, stored) || continue
             abs(stored[1] - pair[1]) <= tolerance &&
                 abs(stored[2] - pair[2]) <= tolerance && return stored
         end
@@ -136,7 +137,7 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Return the Gmsh point tag at `xy` \\[m\\]. Reuse a registered coordinate pair when it
+Return the Gmsh point tag at `xy` \\[m\\]. Reuse a drawn coordinate pair when it
 matches. New points use `geometry.model.scale` \\[m\\] as their provisional mesh size.
 """
 function point!(geometry::Geometry, xy::Tuple{Real, Real})
@@ -144,7 +145,8 @@ function point!(geometry::Geometry, xy::Tuple{Real, Real})
     return get!(geometry.points, pair) do
         scale = geometry.model.scale
         cell = (floor(Int, pair[1] / scale), floor(Int, pair[2] / scale))
-        push!(get!(Vector{NTuple{2, Float64}}, geometry.buckets, cell), pair)
+        stored = get!(Vector{NTuple{2, Float64}}, geometry.buckets, cell)
+        pair in stored || push!(stored, pair)
         tag = gmsh.model.geo.addPoint(pair[1], pair[2], 0.0, Float64(scale))
         geometry.positions[tag] = pair
         return tag
@@ -154,8 +156,10 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Draw `segment`, whose endpoints are in \\[m\\], split at registered points on it.
-Return oriented line tags. Reuse each sorted endpoint pair.
+Draw `segment`, whose endpoints are in \\[m\\]. Split it at the registered coordinate
+pairs on it: the points drawn before it and the ends of the segments cut before it. A cut
+end takes the tag of the drawn point that it matches. Return oriented line tags. Reuse each
+sorted endpoint pair.
 """
 function draw(geometry::Geometry, segment::Segment)
     a, b = segment(0), segment(1)
@@ -178,8 +182,9 @@ function draw(geometry::Geometry, segment::Segment)
             t = (px * dx + py * dy) / distance^2
             tolerance / distance < t < 1 - tolerance / distance || continue
             abs(px * dy - py * dx) <= tolerance * distance || continue
-            tag = geometry.points[xy]
+            tag = point!(geometry, xy)
             tag in (p, q) && continue
+            any(entry -> last(entry) == tag, ordered) && continue
             push!(ordered, (t, tag))
         end
     end
@@ -360,17 +365,26 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Return `geometry` unchanged: a segment lies on no circle.
+Register the two ends of `segment`, whose coordinates are in \\[m\\], and draw no point.
+`draw` splits a later segment through one of them there, whichever of the two regions that
+share the face comes first. Return `geometry`.
 """
-function cut!(geometry::Geometry, ::Segment)
+function cut!(geometry::Geometry, segment::Segment)
+    scale = geometry.model.scale
+    for xy in (segment(0), segment(1))
+        pair = key(xy...)
+        cell = (floor(Int, pair[1] / scale), floor(Int, pair[2] / scale))
+        stored = get!(Vector{NTuple{2, Float64}}, geometry.buckets, cell)
+        pair in stored || push!(stored, pair)
+    end
     return geometry
 end
 
 """
 $(TYPEDSIGNATURES)
 
-Cut the circles of every curve in `contour`, whose coordinates and radii are in \\[m\\]
-and angles in \\[rad\\]. Return `geometry`.
+Cut the circles of every curve in `contour` and register the ends of its segments.
+Coordinates and radii are in \\[m\\] and angles in \\[rad\\]. Return `geometry`.
 """
 function cut!(geometry::Geometry, contour::Contour)
     for path in (contour.outer, contour.holes...), curve in path
@@ -427,6 +441,12 @@ $(TYPEDSIGNATURES)
 Cut each pair of tangent or intersecting registered circles at their shared contacts.
 A pair is tangent when one of its circles is tangent to the other by `istangent`. Centers,
 radii, and contact coordinates are in \\[m\\]. Return `geometry`.
+
+Circles that cross at a shallow angle give their contact along them far less closely than
+across them. Where an outline has a corner at such a contact, a break of one of the circles
+lies beside the computed contact. It lies farther than the 1e-12 rad that match a break,
+and within `tolerance` along the circle. That corner is the contact, the first circle's
+where both have one.
 """
 function cut!(geometry::Geometry)
     circles = collect(keys(geometry.breaks))
@@ -449,6 +469,18 @@ function cut!(geometry::Geometry)
                        ((bx - height * uy, by + height * ux),
                 (bx + height * uy, by - height * ux))
             for xy in contacts
+                for circle in (p, q)
+                    a = atan(xy[2] - circle.at.y, xy[1] - circle.at.x)
+                    breaks = geometry.breaks[key(circle.at.x, circle.at.y, circle.r)]
+                    corner = findfirst(breaks) do stored
+                        return 1e-12 < abs(rem2pi(stored - a, RoundNearest)) <=
+                               tolerance(circle.r) / circle.r
+                    end
+                    corner === nothing && continue
+                    xy = (circle.at.x + circle.r * cos(breaks[corner]),
+                        circle.at.y + circle.r * sin(breaks[corner]))
+                    break
+                end
                 cut!(geometry, p, atan(xy[2] - cy, xy[1] - cx), xy)
                 cut!(geometry, q, atan(xy[2] - qy, xy[1] - qx), xy)
             end
