@@ -337,7 +337,7 @@ end
                        Region(Symbol(n, :_insulation), Offset(28.0e-3 - r), polymer))
                    for (n, θ) in zip((:a, :b, :c), (0.0, 2π / 3, 4π / 3))]
         design = build(CableDesign, "pipe",
-            Enclosure(Region(:fill, Circle(62.0e-3), polymer), Assembly(Tuple(members))),
+            Enclosure(Region(:fill, Circle(62.0e-3), polymer), Tuple(members)),
             Terminal(:pipe, Region(:pipe, Offset(3.0e-3), steel)),
             Region(:coating, Offset(5.0e-3), polymer))
         input = coaxial_input(design)
@@ -373,7 +373,7 @@ end
                 Region(:a_insulation, Offset(3.0e-3), polymer))
             design = build(CableDesign, "stranded",
                 Enclosure(Region(:fill, Circle(45.0e-3), polymer),
-                    Assembly((Placement(22.0e-3 * cos(θ), 22.0e-3 * sin(θ)) => member,))),
+                    (Placement(22.0e-3 * cos(θ), 22.0e-3 * sin(θ)) => member,)),
                 Terminal(:pipe, Region(:pipe, Offset(3.0e-3), steel)),
                 Region(:coating, Offset(5.0e-3), polymer))
             system = build(CableSystem, [design], [Placement(0.0, -1.0)];

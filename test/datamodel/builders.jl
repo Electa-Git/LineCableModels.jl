@@ -244,17 +244,15 @@
         pipe_steel = Material(:conductor, 7.0e-8, 1, 10, 20, 0.0045)
         at = Placement(2 * 28.0e-3 / sqrt(3), 0.0)
         function round_core(name)
-            return Stack(
+            return Assembly(
                 Terminal(name, solid(pipe_aluminum; shape = Circle(19.5e-3, at), tag = name)),
                 insulation(xlpe; t = 8.5e-3, tag = Symbol(name, :_insulation)))
         end
         pipe = @design "pipe_type_3x1000" begin
             duct(xlpe; shape = Circle(62.0e-3), tag = :filler,
-                contents = @assembly begin
-                    @at round_core(:a) (0.0, 0.0, 0.0)
-                    @at round_core(:b) (0.0, 0.0, 2π / 3)
-                    @at round_core(:c) (0.0, 0.0, 4π / 3)
-                end)
+                components = (@at(round_core(:a), (0.0, 0.0, 0.0)),
+                    @at(round_core(:b), (0.0, 0.0, 2π / 3)),
+                    @at(round_core(:c), (0.0, 0.0, 4π / 3))))
             Terminal(:pipe, sheath(pipe_steel; t = 3.0e-3, tag = :pipe))
             jacket(pe; t = 5.0e-3)
         end
@@ -272,11 +270,11 @@
         end
         r = 9.3e-3
         trio = cores(member; r, names = (:a, :b, :c))
-        @test trio.members[1] == (Placement(r, 0.0, 0.0) => Terminal(:a, member.part))
-        @test [first(pair).φ for pair in trio.members] ≈ [0, 2π / 3, 4π / 3]
-        @test [last(pair).name for pair in trio.members] == [:a, :b, :c]
+        @test trio[1] == (Placement(r, 0.0, 0.0) => Terminal(:a, member.part))
+        @test [first(pair).φ for pair in trio] ≈ [0, 2π / 3, 4π / 3]
+        @test [last(pair).name for pair in trio] == [:a, :b, :c]
         design = @design "three_cores" begin
-            duct(polymer; shape = Circle(20.0e-3), contents = trio)
+            duct(polymer; shape = Circle(20.0e-3), components = trio)
             jacket(polymer; t = 2.0e-3)
         end
         @test [(row.name, length(row.regions)) for row in design.terminals] ==

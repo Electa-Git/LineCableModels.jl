@@ -63,13 +63,13 @@ end
     @at design (x, y) name = index ...
 
 Place `part` at the coordinates `x` and `y` \\[m\\], turned by the angle `φ` \\[rad\\], in
-the frame of the assembly that lists it, as `Placement(x, y, φ) => part` does. In a
+the frame of the enclosure that lists it, as `Placement(x, y, φ) => part` does. In a
 [`@system`](@ref) block, the placed design is a cable of the system, and each `name = index`
 gives the conductor index of one of its terminals.
 
 # Arguments
 
-- `part`: member of an assembly, or design of a cable of a system.
+- `part`: component of an enclosure, or design of a cable of a system.
 - `(x, y)` or `(x, y, φ)`: coordinates \\[m\\] and angle \\[rad\\] of its
   [`Placement`](@ref).
 - `name = index`: conductor index of the terminal `name` of the design, as
@@ -87,27 +87,6 @@ macro at(design, coordinates, connection...)
     indices = [Expr(:kw, line.args[1], esc(line.args[2])) for line in connection]
     return :(($Placement($(map(
         esc, coordinates.args)...)) => $(esc(design))) => $(Expr(:tuple, Expr(:parameters, indices...))))
-end
-
-"""
-    @assembly begin
-        members...
-    end
-
-Place the members of the block in the frame of the part that encloses them, as
-[`Assembly`](@ref) does. Each line of the block is one member, placed with [`@at`](@ref).
-
-# Arguments
-
-- `members`: pairs of a [`Placement`](@ref) and a part, each on its own line of the block.
-
-# Returns
-
-- An [`Assembly`](@ref).
-"""
-macro assembly(block)
-    members = [esc(member) for member in block.args if !(member isa LineNumberNode)]
-    return :($Assembly(($(members...),)))
 end
 
 """
@@ -205,27 +184,28 @@ filler(material::Material; shape, tag = :filler) = Region(tag, shape, material)
 """
 $(TYPEDSIGNATURES)
 
-Declare a duct: the container `shape`, filled with `material` around the sub-cables inside
+Declare a duct: the container `shape`, filled with `material` around the components inside
 it. A pipe is a duct with a conductive layer around it.
 
 # Keywords
 
 - `shape`: container of the fill: a primitive, or an [`Offset`](@ref) from the outline of the
   part before the duct in its stack.
-- `contents`: sub-cables inside the container, such as an [`Assembly`](@ref) or a
-  [`Repeat`](@ref) of a part.
+- `components`: parts inside the container: a tuple of placed parts, each as
+  [`@at`](@ref) gives it, or a [`Repeat`](@ref) of a part.
 - `tag`: name of the region of the fill. Default: `:duct`.
 
 # Returns
 
-- An [`Enclosure`](@ref) of the fill region around `contents`.
+- An [`Enclosure`](@ref) of the fill region around `components`.
 
 # Errors
 
-- The design throws `DomainError` when a region of `contents` leaves the container.
+- The design throws `DomainError` when a region of `components` leaves the container.
 """
-function duct(material::Material; shape, contents::AbstractCablePart, tag = :duct)
-    return Enclosure(Region(tag, shape, material), contents)
+function duct(material::Material; shape, components::Union{Tuple, Repeat, Lay},
+        tag = :duct)
+    return Enclosure(Region(tag, shape, material), components)
 end
 
 """
@@ -407,8 +387,8 @@ own. Core ``k = 0, \\ldots, n - 1`` of ``n`` names lies at the angle
 
 # Returns
 
-- An [`Assembly`](@ref) of one member per name, each a [`Terminal`](@ref) of that name
-  around the part of `member`.
+- A tuple of one placed part per name, each a [`Terminal`](@ref) of that name around the
+  part of `member`. They are the components of an [`Enclosure`](@ref).
 
 # Errors
 
@@ -416,8 +396,8 @@ own. Core ``k = 0, \\ldots, n - 1`` of ``n`` names lies at the angle
 """
 function cores(member::Terminal; r::Real, names, φ0::Real = 0)
     angles = φ0 .+ 2π .* (0:(length(names) - 1)) ./ length(names)
-    return Assembly(Tuple(Placement(r * cos(φ), r * sin(φ), φ) => Terminal(name, member.part)
-    for (name, φ) in zip(names, angles)))
+    return Tuple(Placement(r * cos(φ), r * sin(φ), φ) => Terminal(name, member.part)
+    for (name, φ) in zip(names, angles))
 end
 
 """

@@ -2,8 +2,8 @@
 $(TYPEDEF)
 
 Describe one cable by its resolved parts and the regions that they place. The resolved
-parts stay in `tree`, where a copy of a repeat and a member of an assembly lie in their own
-frames. Its tables map the regions to terminals and to the copies of repeats. Each table
+parts stay in `tree`, where a copy of a repeat and a component of an enclosure lie in their
+own frames. Its tables map the regions to terminals and to the copies of repeats. Each table
 row holds resolved values in the floating type `T`, to which numbers from shapes and
 materials promote. The resolved shapes of all regions are in `T`.
 
@@ -17,7 +17,7 @@ struct CableDesign{
 }
     "Name of the cable."
     id::String
-    "Resolved parts in one stack, from the inside out. Each terminal contains its conductor alone."
+    "Assembly of the resolved parts, from the inside out. Each terminal contains its conductor alone."
     tree::O
     "Placed regions, from the inside out. Together they cover the cross-section."
     regions::V
@@ -70,11 +70,12 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Build the cable `id` from its parts. The parts resolve from the center of the cable outward
-into placed regions. The design keeps the resolved parts, and its tables list the
-conductive regions of each terminal and the copies of each repeat. The cable is the first
-sub-cable of its design, at the origin. Each member of an assembly and each copy of a
-repeated part other than a region is a sub-cable inside it.
+Build the cable `id` from its parts. The parts are one [`Assembly`](@ref), the unit of
+cable, and they resolve from the center of the cable outward into placed regions. The
+design keeps the resolved assembly, and its tables list the conductive regions of each
+terminal and the copies of each repeat. The cable is the first sub-cable of its design, at
+the origin. Each component of an enclosure and each copy of a repeated part other than a
+region is a sub-cable inside it.
 
 # Arguments
 
@@ -96,8 +97,12 @@ repeated part other than a region is a sub-cable inside it.
 """
 function build(::Type{CableDesign}, id::AbstractString, parts::AbstractCablePart...)
     regions = CablePart[]
-    resolved = resolve(EmptyBoundary(), Stack(parts...), regions)
+    resolved = resolve(EmptyBoundary(), Assembly(parts...), regions)
     return CableDesign(String(id), resolved.first, resolved.second, regions)
+end
+# An assembly given as the one part of a design is the assembly of the design.
+function build(::Type{CableDesign}, id::AbstractString, assembly::Assembly)
+    return build(CableDesign, id, assembly.parts...)
 end
 
 """
@@ -107,7 +112,7 @@ Describe the cable `id` by its resolved parts `tree`, its outline `outer` and it
 regions `regions`, from the inside out. The rows of the tables come from one walk of `tree`.
 The cable is the first sub-cable.
 """
-function CableDesign(id::String, tree::Stack, outer::AbstractShape,
+function CableDesign(id::String, tree::Assembly, outer::AbstractShape,
         regions::AbstractVector{<:CablePart})
     rows = resolve(
         (placed = regions, regions = sizehint!(CablePart[], length(regions)),

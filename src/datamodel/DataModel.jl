@@ -5,7 +5,7 @@ Describe the cross-section of a cable. Its declared parts build a design, which 
 resolved parts, the placed regions and the tables of its terminals and repeats. Designs
 placed in one cross-section of a line, with the conductor index of each terminal, build a
 system. The macros [`@design`](@ref) and [`@terminal`](@ref) and the builders declare the
-parts of a cable, and [`@assembly`](@ref) places sub-cables in it. The formations return the
+parts of a cable, and [`@at`](@ref) places a part in an enclosure. The formations return the
 placements of the cables of a system, and [`@system`](@ref) builds it.
 """
 module DataModel
@@ -33,7 +33,7 @@ export Packing, PowerDiagram
 export CablePart, CableDesign, CableSystem, CableBlueprint
 export flatten
 public gmr, CONDUCTOR, equivalent_rlcg, equivalent_material
-export @design, @terminal, @at, @assembly, @system, core, solid, filler, insulation, screen,
+export @design, @terminal, @at, @system, core, solid, filler, insulation, screen,
        sheath, bedding, jacket, stranded, rope, wires, tape, cores, duct, trefoil, flat
 
 include("geometry.jl")

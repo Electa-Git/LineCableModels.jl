@@ -66,10 +66,10 @@ end
             # turns per unit length of its lay.
             core,
             armour = [LineCableModels.resolve(
-                          NamedTuple[], Placement(0, 0), 1.0, 0.0, design.tree.items[k])
+                          NamedTuple[], Placement(0, 0), 1.0, 0.0, design.tree.parts[k])
                       for k in (1, 7)]
             others = [LineCableModels.resolve(
-                          NamedTuple[], Placement(0, 0), 1.0, 0.0, contextual.tree.items[k])
+                          NamedTuple[], Placement(0, 0), 1.0, 0.0, contextual.tree.parts[k])
                       for k in (1, 7)]
             @test all(hypot(centroid(a.S)...) ≈ hypot(centroid(b.S)...)
             for (strands, declared) in zip((core, armour), others)
@@ -147,7 +147,7 @@ end
         @test [length(row.copies) for row in separate.repeats] == [3, 6, 6, 6]
         # The resolved repeat keeps one core in its own frame, with the placements of the
         # copies. The wires around the centre wire of the core follow a helix.
-        copies = only(separate.tree.items).contents
+        copies = only(separate.tree.parts).components
         @test [!iszero(strand.N)
                for strand in LineCableModels.resolve(
             NamedTuple[], Placement(0, 0), 1.0, 0.0, first(copies.part.items))] ==
@@ -186,7 +186,7 @@ end
               [(:core, [2], [1]), (:core, [3], [3]), (:core, [4], [5])]
         # The resolved lay keeps its helix over the repeat, with the placements of the copies.
         # Each copy follows the helix at the radius of its placement.
-        lay = only(design.tree.items).contents
+        lay = only(design.tree.parts).components
         @test all(isapprox(collect((at.x, at.y, at.φ)),
                       [6.0e-3 * cos(φ), 6.0e-3 * sin(φ), φ]; atol = 1.0e-15)
         for (at, φ) in zip(lay.part.pattern, (k * (2π / 3) for k in 0:2)))
@@ -249,7 +249,7 @@ end
         for parts in ((Terminal(:core, tube),),
             (Enclosure(Region(:fill, Offset(2.0e-3), air), ring),),
             (Enclosure(Region(:fill, Circle(8.0e-3), air),
-                Assembly((Placement(0.0, 0.0) => Terminal(:core, tube),))),))
+                (Placement(0.0, 0.0) => Terminal(:core, tube),)),))
             @test_throws ArgumentError build(CableDesign, "offset_first", parts...)
             @test_throws "a first part declares its cross-section as a primitive" build(
                 CableDesign, "offset_first", parts...)
@@ -297,11 +297,11 @@ end
                 Circle(10.1e-3, Placement(0, 10e-3))))
             design = build(CableDesign, "container",
                 Enclosure(Region(:container, container, air),
-                    Terminal(:core, Region(:core, inside, copper))))
+                    Placement(0.0, 0.0) => Terminal(:core, Region(:core, inside, copper))))
             @test only(design.terminals).regions == [1]
             @test_throws DomainError build(CableDesign, "crossing",
                 Enclosure(Region(:container, container, air),
-                    Terminal(:core, Region(:core, crossing, copper))))
+                    Placement(0.0, 0.0) => Terminal(:core, Region(:core, crossing, copper))))
         end
         sector = Sector(0, 10.0e-3, 2π / 3, 1.0e-3 / sin(π / 3),
             1.5e-3, Placement(0, 0))
@@ -312,12 +312,13 @@ end
                     (1.0e-3 + 0.5e-9) / cos(π / 3))))
             design = build(CableDesign, "sector_container",
                 Enclosure(Region(:container, sector, air),
-                    Terminal(:core, Region(:core, wire, copper))))
+                    Placement(0.0, 0.0) => Terminal(:core, Region(:core, wire, copper))))
             @test only(design.terminals).regions == [1]
         end
         @test_throws DomainError build(CableDesign, "crossing_sector",
             Enclosure(Region(:container, sector, air),
-                Terminal(:core,
+                Placement(0.0,
+                    0.0) => Terminal(:core,
                     Region(:core, Circle(1.0e-3, Placement(5.0e-3, 5.5e-3)), copper))))
     end
 
@@ -351,7 +352,7 @@ end
             Enclosure(Region(:bank, Rectangle(0.3, 0.2), concrete),
                 Repeat(LinearPattern(2, 0.12),
                     Enclosure(Region(:hole, Circle(0.05), air),
-                        Terminal(:core, Region(:core, Circle(0.01), copper))))))
+                        Placement(0.0, 0.0) => Terminal(:core, Region(:core, Circle(0.01), copper))))))
         @test [region.source.tag for region in design.regions] ==
               [:core, :hole, :core, :hole, :bank]
         @test [collect(centroid(region.shape)) for region in design.regions] ≈
@@ -363,7 +364,7 @@ end
         @test [length(design.regions[index].shape.holes) for index in (2, 4, 5)] ==
               [1, 1, 2]
         @test [(row.name, row.scope, row.regions) for row in design.terminals] ==
-              [(:core, [2], [1]), (:core, [3], [3])]
+              [(:core, [2, 3], [1]), (:core, [4, 5], [3])]
     end
 
     @testset "stranded wires inside an ellipse" begin
@@ -391,7 +392,7 @@ end
         design = build(CableDesign, "duct_wall",
             Stack(
                 Enclosure(Region(:duct, Ellipse(30e-3, 20e-3), air),
-                    Terminal(:core, Region(:core, Circle(0.01), copper))),
+                    Placement(0.0, 0.0) => Terminal(:core, Region(:core, Circle(0.01), copper))),
                 Region(:wall, Offset(3e-3), pvc)))
         wall = last(design.regions).shape
         @test wall isa LineCableModels.PerforatedShape
@@ -406,13 +407,13 @@ end
         concrete = Material(:insulator, Inf, 9)
         design = build(CableDesign, "bank",
             Enclosure(Region(:bank, Rectangle(0.3, 0.3), concrete),
-                Assembly((
+                (
                     Placement(-0.07,
                         -0.07) => Enclosure(Region(:hole, Circle(0.05), air),
-                        Terminal(:core, Region(:core, Circle(0.01), copper))),
+                        Placement(0.0, 0.0) => Terminal(:core, Region(:core, Circle(0.01), copper))),
                     Placement(0.07,
                         0.07) => Enclosure(Region(:hole, Circle(0.04), air),
-                        Terminal(:core, Region(:core, Circle(0.01), copper)))))))
+                        Placement(0.0, 0.0) => Terminal(:core, Region(:core, Circle(0.01), copper))))))
         @test [region.source.tag for region in design.regions] ==
               [:core, :hole, :core, :hole, :bank]
         @test [collect(centroid(region.shape)) for region in design.regions[1:4]] ≈
@@ -420,18 +421,46 @@ end
         @test [area(region.shape) for region in design.regions] ≈
               [π * 0.01^2, π * (0.05^2 - 0.01^2), π * 0.01^2, π * (0.04^2 - 0.01^2),
             0.09 - π * 0.05^2 - π * 0.04^2] rtol = 1e-12
-        @test [(at.x, at.y) for (at, part) in only(design.tree.items).contents.members] ==
+        @test [(at.x, at.y) for (at, part) in only(design.tree.parts).components] ==
               [(-0.07, -0.07), (0.07, 0.07)]
         @test isempty(design.repeats)
         @test [length(design.regions[index].shape.holes) for index in (2, 4, 5)] ==
               [1, 1, 2]
         @test [(row.name, row.scope, row.regions) for row in design.terminals] ==
-              [(:core, [2], [1]), (:core, [3], [3])]
+              [(:core, [2, 3], [1]), (:core, [4, 5], [3])]
+    end
+
+    @testset "an assembly is one unit of cable" begin
+        wire = Region(:core, Circle(2.0e-3), copper)
+        layer = Region(:insulation, Offset(1.0e-3), polymer)
+        # The parts of a design are its one assembly, named in the declaration or not.
+        design = build(CableDesign, "cable", Terminal(:core, wire), layer)
+        @test design.tree isa Assembly
+        @test [nameof(typeof(part)) for part in design.tree.parts] ==
+              [:Terminal, :CablePart]
+        @test build(CableDesign, "cable", Assembly(Terminal(:core, wire), layer)).tree ==
+              design.tree
+        # A cable that lies apart inside an enclosure is an assembly among its components.
+        # A core of the cable around the enclosure is a stack. Both are sub-cables, and the
+        # design computes the same.
+        pipe(part) = build(CableDesign, "pipe",
+            Enclosure(Region(:fill, Circle(10.0e-3), air),
+                Placement(-4.0e-3, 0.0) => part, Placement(4.0e-3, 0.0) => part),
+            Terminal(:pipe, Region(:pipe, Offset(1.0e-3), copper)))
+        apart = pipe(Assembly(Terminal(:core, wire), layer))
+        cores = pipe(Stack(Terminal(:core, wire), layer))
+        @test [nameof(typeof(part)) for (at, part) in first(apart.tree.parts).components] ==
+              [:Assembly, :Assembly]
+        @test apart.regions == cores.regions
+        @test apart.terminals == cores.terminals
+        @test [(row.name, row.scope) for row in apart.terminals] ==
+              [(:core, [2]), (:core, [3]), (:pipe, Int[])]
+        @test LineCableModels.flatten(apart) == LineCableModels.flatten(cores)
     end
 
     # The sector cores touch along their sides, each in its frame at its centroid. A core
     # rotated by 0.02 rad about the center enters its neighbour.
-    @testset "the members of an assembly lie apart" begin
+    @testset "the components of an enclosure lie apart" begin
         sector = Sector(0, 10.0e-3, 2π / 3, 1.0e-3 / sin(π / 3), 1.5e-3, Placement(0, 0))
         c = first(centroid(sector))
         core = Sector(0, 10.0e-3, 2π / 3, 1.0e-3 / sin(π / 3), 1.5e-3, Placement(-c, 0))
@@ -439,12 +468,12 @@ end
             (((0, 2π / 3, 4π / 3), true), ((0, 2π / 3 - 0.02, 4π / 3), false))
             part = Stack(
                 Enclosure(Region(:fill, Circle(11.0e-3), air),
-                    Assembly(Tuple(Placement(c * cos(φ),
-                                       c * sin(φ),
-                                       φ) => Stack(
-                                       Terminal(name, Region(:core, core, copper)),
-                                       Region(:insulation, Offset(1.0e-3), polymer))
-                    for (φ, name) in zip(angles, (:phase_a, :phase_b, :phase_c))))),
+                    Tuple(Placement(c * cos(φ),
+                              c * sin(φ),
+                              φ) => Stack(
+                              Terminal(name, Region(:core, core, copper)),
+                              Region(:insulation, Offset(1.0e-3), polymer))
+                    for (φ, name) in zip(angles, (:phase_a, :phase_b, :phase_c)))),
                 Region(:jacket, Offset(3.0e-3), polymer))
             if apart
                 @test length(build(CableDesign, "three_sector_cores", part).terminals) == 3
@@ -463,11 +492,11 @@ end
                     Stack(Region(:center, Circle(1.0e-3), copper), strands()))),
             Region(:insulation, Offset(2.0e-3), polymer))
         pipe() = Enclosure(Region(:filler, Circle(20.0e-3), polymer),
-            Assembly((
-                Placement(8.0e-3, 0.0) => cable(), Placement(-8.0e-3, 0.0) => cable())))
-        # A lay, a group, a terminal, a stack, an assembly, an enclosure and a resolved repeat.
+            (
+                Placement(8.0e-3, 0.0) => cable(), Placement(-8.0e-3, 0.0) => cable()))
+        # A lay, a group, a terminal, a stack, placed components, an enclosure and a resolved repeat.
         nodes() = (strands(), first(cable().items).part, first(cable().items), cable(),
-            pipe().contents, pipe(), Repeat([Placement(8.0e-3, 0.0)], cable()))
+            pipe().components, pipe(), Repeat([Placement(8.0e-3, 0.0)], cable()))
         for (a, b) in zip(nodes(), nodes())
             @test a == b
             @test hash(a) == hash(b)

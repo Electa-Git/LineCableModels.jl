@@ -87,6 +87,7 @@ nouns = ["shape", "primitive", "circle", "annulus", "rectangle", "sector",
     "pattern", "helix", "lay", "ratio", "boundary", "placements",
     "overlength", "pitch", "part", "region", "stack", "terminal",
     "repeat", "group", "enclosure", "design", "tag", "items", "name", "contents", "fill", "source",
+    "parts", "components",
     "regions", "id", "tree", "repeats",
     "designs", "connections", "assembly", "core", "screen", "sheath", "bedding",
     "jacket", "tape", "wires", "spacing", "trefoil", "apex", "fillet",
@@ -215,9 +216,9 @@ Lay = "the helix that the copies of a repeat follow along the cable, or that giv
 Group = "the primitives of one conductor or of one dielectric layer inside a boundary, with the fill region between them"
 Packing = "the declaration that a group places the wires of its strand inside its container: round at places where no wire crosses, or with the outlines that a layout gives; the contents of that group, around the wires"
 PowerDiagram = "the layout of a packing that presses its wires: the cells of a power diagram of their places in the round strand, each wire keeping its area and its share of the voids"
-Enclosure = "a fill region whose cross-section is a container without the sub-cables inside it"
+Enclosure = "a fill region whose cross-section is a container without the components placed inside it: the cores of a cable or the cables of a pipe"
 CablePart = "a declared region with its resolved cross-section, the leaf of a resolved part"
-Assembly = "sub-cables of different parts, each at its placement in the frame of the part that encloses them"
+Assembly = "one unit of cable: its parts from the inside out, in its own frame; each design is one, and a cable that lies apart inside an enclosure is one"
 CableDesign = "a cable described: its resolved parts, its placed regions and the tables of its terminals and repeats"
 CableSystem = "the cables of a line in one cross-section, placed, with the conductor index of each terminal"
 CableBlueprint = "the equivalent of a cable design that flatten computes: the tube and the material of each conductor, the layers and the permeability of its interval, and the stacks with their members, axes and interior layers"
@@ -225,14 +226,13 @@ flatten = "reduce a cable to what the coaxial model reads: a design to its bluep
 "@design" = "the cable design built from the parts of a block, from the inside out"
 "@terminal" = "the terminal of a name around the parts of a block"
 "@at" = "a part at its coordinates and angle in the frame that lists it: a member of an assembly, or, with the conductor index of each terminal, a cable of a system"
-"@assembly" = "the assembly of the members of a block, each placed with @at"
 "@system" = "the cable system of the cables of a block, each a design placed with @at with the conductor index of each of its terminals"
 core = "a solid round conductor at the center of a cable"
 solid = "a solid conductor in any cross-section: a primitive, or an offset from the outline of the part inside it"
 filler = "a filler of a material in a cross-section, such as the duct at the center of a hollow conductor"
-duct = "a container filled with a material around the sub-cables inside it; a pipe is a duct with a conductive layer around it"
+duct = "a container filled with a material around the components inside it; a pipe is a duct with a conductive layer around it"
 rope = "a rope: courses of a part, such as a stranded conductor, on the part inside it or about the center of the cable, inside an outline that a fill completes"
-cores = "equal cores on a circle, each the part of one terminal under a name of its own"
+cores = "equal cores placed on a circle, each the part of one terminal under a name of its own"
 insulation = "an insulation layer of a thickness around the part inside it"
 screen = "a screen layer of a thickness around the part inside it"
 sheath = "a sheath layer of a thickness around the part inside it"

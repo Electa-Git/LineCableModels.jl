@@ -123,14 +123,16 @@
             Enclosure(Region(:bank, Rectangle(0.3, 0.2), Material(:insulator, Inf, 9)),
                 Repeat(LinearPattern(2, 0.12),
                     Enclosure(Region(:hole, Circle(0.05), Material(:insulator, Inf)),
-                        Terminal(:core,
+                        Placement(0.0,
+                            0.0) => Terminal(:core,
                             Region(:core, Circle(0.01),
                                 Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)))))),
             [(core = 1,)], 2),
         ("elliptical-duct",
             Enclosure(
                 Region(:duct, LineCableModels.Ellipse(30e-3, 20e-3), Material(:insulator, Inf)),
-                Terminal(:core,
+                Placement(0.0,
+                    0.0) => Terminal(:core,
                     Region(:core, Circle(0.01),
                         Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)))),
             [(core = 1,)], 1),
@@ -138,7 +140,8 @@
             Stack(
                 Enclosure(
                     Region(:duct, LineCableModels.Ellipse(30e-3, 20e-3), Material(:insulator, Inf)),
-                    Terminal(:core,
+                    Placement(0.0,
+                        0.0) => Terminal(:core,
                         Region(:core, Circle(0.01),
                             Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)))),
                 Region(:wall, Offset(3e-3), Material(:insulator, Inf, 3))),
@@ -195,8 +198,8 @@
             Stack(
                 Enclosure(
                     Region(:fill, Circle(22.0e-3 * (1 + 2 / sqrt(3))), Material(:insulator, Inf)),
-                    Assembly(Tuple(Placement(d * cos(θ), d * sin(θ)) => coax
-                    for θ in (π / 2, 7π / 6, 11π / 6)))),
+                    Tuple(Placement(d * cos(θ), d * sin(θ)) => coax
+                    for θ in (π / 2, 7π / 6, 11π / 6))),
                 Terminal(:pipe,
                     Region(:pipe, Offset(8.0e-3),
                         Material(:conductor, 1.7475e-7, 1.0, 36.6326, 20.0, 0.0045))),

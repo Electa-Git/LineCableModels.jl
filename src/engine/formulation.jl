@@ -520,8 +520,6 @@ shielded by that member's conductor.
 
 # Errors
 
-- Throws `ArgumentError` when a stack has members and a conductor, and no region around
-  the members.
 - Throws `ArgumentError` when `order ≥ 1` and the bodies of two members overlap, or a
   member's body overlaps the bore's.
 - Throws `ArgumentError` when `order ≥ 1` and the outermost conductor of a member touches
@@ -536,8 +534,6 @@ function validate(input::CoaxialInput, formulation::CoaxialFormulation,
     for (a, members) in enumerate(input.members)
         isempty(members) && continue
         bore = input.label[first(input.stacks[a])]
-        isempty(input.interior_ranges[a]) && throw(ArgumentError(
-            "no region lies around the members of $bore: the coaxial formulation takes the medium of the gap between the members and that conductor from it"))
         N == 0 && continue
         labels = [input.label[last(input.stacks[m])] for m in members]
         centers = [nominal.(input.positions[m] .- input.positions[a]) for m in members]

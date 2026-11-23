@@ -336,7 +336,7 @@ end
         design = build(CableDesign, "duct_wall",
             Stack(
                 Enclosure(Region(:duct, LineCableModels.Ellipse(30e-3, 20e-3), air),
-                    Terminal(:core, Region(:core, Circle(0.01), copper))),
+                    Placement(0.0, 0.0) => Terminal(:core, Region(:core, Circle(0.01), copper))),
                 Region(:wall, Offset(3e-3), pvc)))
         system = build(CableSystem, [design], [Placement(0, -1)];
             connections = [(core = 1,)], id = "duct_wall", line_length = 1.0)

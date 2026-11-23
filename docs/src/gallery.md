@@ -177,8 +177,8 @@ design = let
     r_wire, r_center, r_outer = 0.79e-3, 14.36e-3, 17.25e-3
     build(CableDesign, "NAYCWY_3x95_30x2_5",
         Enclosure(Region(:filler, Circle(r_center - r_wire), pvc),
-            Assembly((insulated(:a, 0.0), insulated(:b, 2π / 3),
-                insulated(:c, 4π / 3)))),
+            (insulated(:a, 0.0), insulated(:b, 2π / 3),
+                insulated(:c, 4π / 3))),
         Terminal(:neutral,
             Group(Region(:neutral_fill, Offset(2r_wire), pvc),
                 Repeat(CircularPattern(30; r = Offset(0)),
@@ -206,8 +206,8 @@ design = let
     end
     build(CableDesign, "pipe_type_3x1000",
         Enclosure(Region(:filler, Circle(62.0e-3), xlpe),
-            Assembly((round_core(:a, 0.0), round_core(:b, 2π / 3),
-                round_core(:c, 4π / 3)))),
+            (round_core(:a, 0.0), round_core(:b, 2π / 3),
+                round_core(:c, 4π / 3))),
         Terminal(:pipe, Region(:pipe, Offset(3.0e-3), pipe_steel)),
         Region(:jacket, Offset(5.0e-3), pe))
 end
@@ -581,7 +581,7 @@ design = let
         (:a, phase, r, 0), (:b, phase, r, 2 / 3), (:c, phase, r, 4 / 3),
         (:e1, earth, g, 1 / 3), (:e2, earth, g, 1), (:e3, earth, g, 5 / 3))]
     build(CableDesign, "cores",
-        Enclosure(Region(:filler, Circle(5.5e-3), pvc), Assembly(Tuple(flexible))),
+        Enclosure(Region(:filler, Circle(5.5e-3), pvc), Tuple(flexible)),
         jacket(pvc; t = 1.5e-3))
 end
 plot(design)
@@ -598,9 +598,9 @@ design = let
     signal = Stack(core(copper; r = 0.7e-3), insulation(pvc; t = 0.5e-3))
     around = cores(Terminal(:core, signal); r = 2.4e-3,
         names = (:c1, :c2, :c3, :c4, :c5, :c6))
-    pilot = [Placement(0.0, 0.0) => Terminal(:pilot, signal); around.members...]
+    pilot = [Placement(0.0, 0.0) => Terminal(:pilot, signal); around...]
     build(CableDesign, "cores",
-        Enclosure(Region(:filler, Circle(4.0e-3), pvc), Assembly(Tuple(pilot))),
+        Enclosure(Region(:filler, Circle(4.0e-3), pvc), Tuple(pilot)),
         jacket(pvc; t = 1.5e-3))
 end
 plot(design)
@@ -617,9 +617,9 @@ design = let
     layers = [cores(Terminal(:core, signal); r = 1.2e-3 / sinpi(1 / n),
                   names = Tuple(Symbol(prefix, k) for k in 1:n))
               for (prefix, n) in ((:inner, 8), (:outer, 16))]
-    control = [first(layers).members..., last(layers).members...]
+    control = [first(layers)..., last(layers)...]
     build(CableDesign, "cores",
-        Enclosure(Region(:filler, Circle(8.0e-3), pvc), Assembly(Tuple(control))),
+        Enclosure(Region(:filler, Circle(8.0e-3), pvc), Tuple(control)),
         jacket(pvc; t = 1.5e-3))
 end
 plot(design)
@@ -639,12 +639,12 @@ design = let
         Stack(core(copper; r = 2.0e-3), insulation(polymer; t = 1.0e-3)))
     wall = (Terminal(:inner_pipe, sheath(steel; t = 1.0e-3, tag = :inner_pipe)),
         jacket(polymer; t = 1.0e-3, tag = :inner_jacket))
-    inner = Stack(
+    inner = Assembly(
         duct(oil; shape = Circle(8.0e-3), tag = :inner_fill,
-            contents = cores(phase; r = 3.6e-3, names = (:a, :b, :c))), wall...)
+            components = cores(phase; r = 3.6e-3, names = (:a, :b, :c))), wall...)
     place = Placement(12.0e-3, 5.0e-3)
     build(CableDesign, "nested",
-        Enclosure(Region(:fill, Circle(30.0e-3), air), Assembly((place => inner,))),
+        Enclosure(Region(:fill, Circle(30.0e-3), air), (place => inner,)),
         Terminal(:pipe, Region(:pipe, Offset(3.0e-3), steel)),
         Region(:coating, Offset(2.0e-3), polymer))
 end
@@ -661,9 +661,9 @@ design = let
     part = Stack(core(copper; r = 5.0e-3), insulation(polymer; t = 3.0e-3))
     members = [Placement(x, 0.0) => Terminal(name, part)
                for (name, x) in ((:a, -18.0e-3), (:b, 0.0), (:c, 18.0e-3))]
-    contents = Assembly(Tuple(members))
+    components = Tuple(members)
     w, h, t = 60.0e-3, 30.0e-3, 3.0e-3
-    build(CableDesign, "duct", duct(air; shape = Rectangle(w, h), contents),
+    build(CableDesign, "duct", duct(air; shape = Rectangle(w, h), components),
         jacket(polymer; t, tag = :wall))
 end
 plot(design)
@@ -678,9 +678,9 @@ design = let
     part = Stack(core(copper; r = 5.0e-3), insulation(polymer; t = 3.0e-3))
     members = [Placement(x, 0.0) => Terminal(name, part)
                for (name, x) in ((:a, -18.0e-3), (:b, 0.0), (:c, 18.0e-3))]
-    contents = Assembly(Tuple(members))
+    components = Tuple(members)
     w, h, t = 60.0e-3, 30.0e-3, 3.0e-3
-    build(CableDesign, "trunk", duct(air; shape = Rectangle(w, h), contents),
+    build(CableDesign, "trunk", duct(air; shape = Rectangle(w, h), components),
         Terminal(:trunk, sheath(aluminum; t, tag = :trunk)), jacket(polymer; t = 2.0e-3))
 end
 plot(design)

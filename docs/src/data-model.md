@@ -97,8 +97,13 @@ All parts are subtypes of [`AbstractCablePart`](@ref):
   along the axis, and its lay length is infinite.
 - [`Group`](@ref): primitives of one conductor or one dielectric layer in a container, with
   the filler between them.
-- [`Enclosure`](@ref): filler of one material around sub-cables, occupying the container
-  without the outlines of its outermost contents.
+- [`Enclosure`](@ref): filler of one material around the components placed in it, occupying
+  the container without their outlines.
+- [`Assembly`](@ref): one unit of cable, its parts from the inside out.
+
+A component of an enclosure is a part at its placement. Each design is one assembly. A
+cable that lies apart from others inside an enclosure, such as a cable of a pipe, is an
+assembly among its components. A core of a cable is a stack.
 
 A [`Pitch`](@ref) declares the lay of a helix by the lay length itself. A
 [`LayAngle`](@ref) declares it by the angle between the helix and the axis of the cable.
@@ -111,8 +116,8 @@ the part that contains them.
 The macro [`@design`](@ref) builds a design from the parts listed in its block, from the
 inside out, and the macro [`@terminal`](@ref) assigns the conductive regions of its block to
 one terminal. A terminal can list the dielectric layers of its conductor in the same block.
-The macro [`@assembly`](@ref) places the members listed in its block, each with
-[`@at`](@ref). The builders below return the parts of the usual cable layers:
+The macro [`@at`](@ref) places a part in an enclosure. The builders below return the parts
+of the usual cable layers:
 
 - [`core`](@ref): solid conductor of radius `r`.
 - [`solid`](@ref): solid conductor in the cross-section `shape`, such as a sector or a tube
@@ -130,7 +135,7 @@ The macro [`@assembly`](@ref) places the members listed in its block, each with
 - [`rope`](@ref): layers of a stranded conductor or of another part on helices, with the
   filler between them.
 - [`cores`](@ref): equal cores on a circle, each one a terminal with a name of its own.
-- [`duct`](@ref): container filled with a material around the sub-cables inside it, such
+- [`duct`](@ref): container filled with a material around the components inside it, such
   as the inside of a pipe.
 
 Each layer of [`stranded`](@ref) takes its own lay and the angle of its first member,
@@ -199,8 +204,8 @@ are given in the docstring of [`flatten`](@ref).
 The numerical input of the coaxial formulation, `CoaxialInput`, reads the blueprint of each
 design of a system, with the placements and the connections of the system.
 
-The members of an [`Assembly`](@ref) and the copies of a repeated part are sub-cables, and
-`members` lists them for each stack. Each sub-cable reduces to its own stack about its
+The components of an [`Enclosure`](@ref) and the copies of a repeated part are sub-cables,
+and `members` lists them for each stack. Each sub-cable reduces to its own stack about its
 axis, the centroid of the regions of its first terminal. The regions of a stack around its
 members, such as the fill inside a pipe, form its interior, whose
 layers `interior_ranges` gives. The interior is a filler around the members, then the

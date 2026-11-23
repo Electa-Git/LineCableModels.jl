@@ -6,7 +6,7 @@ using SpecialFunctions: besselkx
 # A design of members in the fill of a steel pipe, with the pipe's coating.
 function piped_design(id, members, fill, steel, coating)
     return build(CableDesign, id,
-        Enclosure(Region(:fill, Circle(30.0e-3), fill), Assembly(Tuple(members))),
+        Enclosure(Region(:fill, Circle(30.0e-3), fill), Tuple(members)),
         Terminal(:pipe, Region(:pipe, Offset(3.0e-3), steel)),
         Region(:coating, Offset(2.0e-3), coating))
 end
@@ -42,8 +42,8 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
                  for name in (:w1, :w2)]
         cable = Stack(
             Enclosure(Region(:t_fill, Circle(6.0e-3), air),
-                Assembly((Placement(3.0e-3, 0.0) => wires[1],
-                    Placement(-3.0e-3, 0.0) => wires[2]))),
+                (Placement(3.0e-3, 0.0) => wires[1],
+                    Placement(-3.0e-3, 0.0) => wires[2])),
             Region(:t_jacket, Offset(1.0e-3), air))
         core = Stack(Terminal(:core, Region(:core, Circle(6.0e-3), copper)),
             Region(:core_insulation, Offset(2.0e-3), polymer))
@@ -70,8 +70,8 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
                  for name in (:w1, :w2)]
         cable = Stack(
             Enclosure(Region(:t_fill, Circle(6.0e-3), air),
-                Assembly((Placement(3.0e-3, 0.0) => wires[1],
-                    Placement(-3.0e-3, 0.0) => wires[2]))),
+                (Placement(3.0e-3, 0.0) => wires[1],
+                    Placement(-3.0e-3, 0.0) => wires[2])),
             Region(:t_jacket, Offset(1.0e-3), air))
         core = Stack(Terminal(:core, Region(:core, Circle(6.0e-3), copper)),
             Region(:core_insulation, Offset(2.0e-3), polymer))
@@ -82,28 +82,13 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
                 Placement(14.0e-3, 0.0) => core])
         designs = [build(CableDesign, "jacketed",
                        Stack(
-                           Enclosure(Region(:fill, Circle(30.0e-3), air), Assembly(Tuple(rows))),
+                           Enclosure(Region(:fill, Circle(30.0e-3), air), Tuple(rows)),
                            Region(:jacket, Offset(2.0e-3), polymer))) for rows in members]
         results = [interior_result([design], [Placement(0, -1)],
                        [(w1 = 1, w2 = 2, core = 3)]) for design in designs]
         @test size(results[1].trace.Zg) == (3, 3, 4)
         @test isapprox(results[1].Z, results[2].Z; rtol = 1.0e-15)
         @test isapprox(results[1].Y, results[2].Y; rtol = 1.0e-15)
-    end
-
-    # At order 0 the coaxial formulation refuses a screen with a member and no region
-    # around it.
-    # Measured: the refusal names cable:1:screen and its missing region.
-    @testset "a conductor with members and no region around them is refused at order 0" begin
-        core = Stack(Terminal(:core, Region(:core, Circle(10.0e-3), copper)),
-            Region(:insulation, Offset(2.0e-3), polymer))
-        tight = build(CableDesign,
-            "tight",
-            Stack(Assembly((Placement(0.0, 0.0) => core,)),
-                Terminal(:screen, Region(:screen, Offset(1.0e-3), copper)), Region(
-                    :jacket, Offset(2.0e-3), polymer)))
-        @test_throws ArgumentError("no region lies around the members of cable:1:screen: the coaxial formulation takes the medium of the gap between the members and that conductor from it") interior_result(
-            [tight], [Placement(0, -1)], [(core = 1, screen = 2)])
     end
 
     # A core of radius `a` lies at `b` from the axis of a bore of radius `c`, in one dielectric.
@@ -229,7 +214,7 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
                        Region(Symbol(name, :_insulation), Offset(1.0e-3), polymer))
                    for (k, name) in enumerate((:a, :b))]
         design = build(CableDesign, "thick",
-            Enclosure(Region(:fill, Circle(c), air), Assembly(Tuple(members))),
+            Enclosure(Region(:fill, Circle(c), air), Tuple(members)),
             Terminal(:pipe, Region(:pipe, Offset(100.0e-3), steel)),
             Region(:coating, Offset(2.0e-3), polymer))
         result = interior_result(
@@ -289,7 +274,7 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
                        Region(Symbol(name, :_insulation), Offset(8.5e-3), paper))
                    for (name, θ) in zip((:a, :b, :c), (0.0, 2π / 3, 4π / 3))]
         design = build(CableDesign, "touching",
-            Enclosure(Region(:fill, Circle(62.0e-3), oil), Assembly(Tuple(members))),
+            Enclosure(Region(:fill, Circle(62.0e-3), oil), Tuple(members)),
             Terminal(:pipe, Region(:pipe, Offset(3.0e-3), steel)),
             Region(:coating, Offset(5.0e-3), polymer))
         result = interior_result([design], [Placement(0, -1)],
@@ -320,7 +305,7 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
             build(CableDesign, "sectors",
                 Region(:center, Circle(0.3e-3), filler),
                 Enclosure(Region(:fill, Annulus(0.3e-3, 25.0e-3), filler),
-                    Assembly(members)),
+                    members),
                 Terminal(:pipe, Region(:pipe, Offset(3.0e-3), steel)),
                 Region(:coating, Offset(5.0e-3), polymer))
         end
@@ -341,8 +326,8 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
         design = build(CableDesign, "three_cores",
             Stack(
                 Enclosure(Region(:fill, Circle(13.0e-3), air),
-                    Assembly(Tuple(Placement(8.0e-3 * cos(φ), 8.0e-3 * sin(φ)) => core
-                    for (φ, core) in zip(angles, cores)))),
+                    Tuple(Placement(8.0e-3 * cos(φ), 8.0e-3 * sin(φ)) => core
+                    for (φ, core) in zip(angles, cores))),
                 Region(:jacket, Offset(2.0e-3), polymer)))
         @testset "members that no conductor surrounds are cables of their own" begin
             problem = LineParametersProblem(
@@ -391,13 +376,13 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
         design = build(CableDesign, "three_sector_cores",
             Stack(
                 Enclosure(Region(:fill, Circle(11.0e-3), air),
-                    Assembly(Tuple(Placement(c * cos(φ),
-                                       c * sin(φ),
-                                       φ) => Stack(
-                                       Terminal(name, Region(:core, core, copper)),
-                                       Region(:insulation, Offset(1.0e-3), polymer))
+                    Tuple(Placement(c * cos(φ),
+                              c * sin(φ),
+                              φ) => Stack(
+                              Terminal(name, Region(:core, core, copper)),
+                              Region(:insulation, Offset(1.0e-3), polymer))
                     for (φ, name) in zip((0, 2π / 3, 4π / 3),
-                        (:phase_a, :phase_b, :phase_c))))),
+                        (:phase_a, :phase_b, :phase_c)))),
                 Region(:jacket, Offset(3.0e-3), polymer)))
         result = interior_result([design], [Placement(0, -1)],
             [(phase_a = 1, phase_b = 2, phase_c = 3)])
@@ -433,7 +418,7 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
                  for (x, name) in ((3.5e-3, :w1), (-3.5e-3, :w2))]
         inner = Stack(
             Enclosure(Region(:inner_fill, Circle(8.0e-3), polymer),
-                Assembly(Tuple(wires))),
+                Tuple(wires)),
             Terminal(:sheath, Region(:sheath, Offset(1.0e-3), copper)),
             Region(:inner_jacket, Offset(1.0e-3), polymer))
         b = Stack(Terminal(:b, Region(:b, Circle(6.0e-3), copper)),
@@ -478,9 +463,9 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
             Stack(core(copper; r = 2.0e-3), insulation(polymer; t = 1.0e-3)))
         wall = (Terminal(:inner_pipe, sheath(steel; t = 1.0e-3, tag = :inner_pipe)),
             jacket(polymer; t = 1.0e-3, tag = :inner_jacket))
-        inner = Stack(
+        inner = Assembly(
             duct(oil; shape = Circle(8.0e-3), tag = :inner_fill,
-                contents = cores(phase; r = 3.6e-3, names = (:a, :b, :c))), wall...)
+                components = cores(phase; r = 3.6e-3, names = (:a, :b, :c))), wall...)
         tube = Stack(filler(oil; shape = Circle(8.0e-3)), wall...)
         place, at = Placement(12.0e-3, 5.0e-3), [Placement(0, -1)]
         shielded = (:warn,

@@ -75,7 +75,7 @@
         straight = build(CableDesign, "straight_wire", Terminal(:core, strand),
             Region(:core_insulation, Offset(1.0e-3), polymer))
         @test only(LineCableModels.resolve(
-            NamedTuple[], Placement(0, 0), 1.0, 0.0, first(laid.tree.items))).N == 0
+            NamedTuple[], Placement(0, 0), 1.0, 0.0, first(laid.tree.parts))).N == 0
         input, expected = coaxial(laid), coaxial(straight)
         @test only(input.material).rho == only(expected.material).rho
         @test input.mu_r_ins == expected.mu_r_ins == [1.0]
@@ -501,8 +501,8 @@
             Region(:insulation, Offset(1.0e-3), polymer))
         cable = Stack(
             Enclosure(Region(:cable_fill, Circle(7.0e-3), air),
-                Assembly(Tuple(Placement(d * cos(θ), d * sin(θ)) => core
-                for θ in (π / 2, 7π / 6, 11π / 6)))),
+                Tuple(Placement(d * cos(θ), d * sin(θ)) => core
+                for θ in (π / 2, 7π / 6, 11π / 6))),
             part, Region(:cable_jacket, Offset(1.0e-3), polymer))
         interior = coaxial(build(CableDesign, "interior_tape", cable))
         hosted = coaxial(build(CableDesign, "hosted_tape", cable,
@@ -549,12 +549,12 @@
         input = coaxial(build(CableDesign, "three_sector_cores",
             Stack(
                 Enclosure(Region(:fill, Circle(11.0e-3), air),
-                    Assembly(Tuple(Placement(c * cos(φ),
-                                       c * sin(φ),
-                                       φ) => Stack(
-                                       Terminal(name, Region(:core, core, copper)),
-                                       Region(:insulation, Offset(1.0e-3), polymer))
-                    for (φ, name) in zip(angles, (:phase_a, :phase_b, :phase_c))))),
+                    Tuple(Placement(c * cos(φ),
+                              c * sin(φ),
+                              φ) => Stack(
+                              Terminal(name, Region(:core, core, copper)),
+                              Region(:insulation, Offset(1.0e-3), polymer))
+                    for (φ, name) in zip(angles, (:phase_a, :phase_b, :phase_c)))),
                 Region(:jacket, Offset(3.0e-3), polymer))))
         @test all(isapprox([r_i, r_e],
                       [2.3105861599593243e-3, 5.652135443739411e-3]; rtol = 1e-12)
@@ -583,7 +583,7 @@
         design = build(CableDesign, "pipe",
             Stack(
                 Enclosure(Region(:fill, Circle(22.0e-3 * (1 + 2 / sqrt(3))), air),
-                    Assembly(Tuple(Placement(d * cos(θ), d * sin(θ)) => coax for θ in θs))),
+                    Tuple(Placement(d * cos(θ), d * sin(θ)) => coax for θ in θs)),
                 Terminal(:pipe, Region(:pipe, Offset(8.0e-3), steel)),
                 Region(:coating, Offset(3.0e-3), polymer)))
         input = coaxial(design)
@@ -644,7 +644,7 @@
         for (name, θ) in zip(names, angles))
         pipe,
         own = [coaxial(build(CableDesign, "pipe_type",
-                   Enclosure(Region(:filler, Circle(62.0e-3), polymer), Assembly(members)),
+                   Enclosure(Region(:filler, Circle(62.0e-3), polymer), members),
                    Terminal(:pipe, Region(:pipe, Offset(3.0e-3), steel)),
                    Region(:jacket, Offset(5.0e-3), polymer)))
                for members in (turned, placed)]
@@ -681,8 +681,8 @@
         input = coaxial(build(
             CableDesign, "rod", Region(:rod, Circle(1.0e-3), polymer),
             Enclosure(Region(:fill, Offset(3.0e-3), air),
-                Assembly(Tuple(Placement(2.5e-3 * cos(θ), 2.5e-3 * sin(θ)) => wire
-                for θ in (0.0, 2π / 3, 4π / 3)))),
+                Tuple(Placement(2.5e-3 * cos(θ), 2.5e-3 * sin(θ)) => wire
+                for θ in (0.0, 2π / 3, 4π / 3))),
             Region(:binder, Offset(0.2e-3), polymer)))
         span = input.interior_ranges[1]
         filler, binder = input.dielectric_material[span]
@@ -708,12 +708,12 @@
             Region(:insulation, Offset(1.0e-3), polymer))
         cable = Stack(
             Enclosure(Region(:cable_fill, Circle(7.0e-3), air),
-                Assembly(Tuple(Placement(d * cos(θ), d * sin(θ)) => core for θ in angles))),
+                Tuple(Placement(d * cos(θ), d * sin(θ)) => core for θ in angles)),
             Region(:cable_jacket, Offset(1.0e-3), polymer))
         for x in (2.0e-3, 0.0)
             input = coaxial(build(CableDesign, "duct",
                 Enclosure(Region(:duct_fill, Circle(12.0e-3), air),
-                    Assembly((Placement(x, 0.0) => cable,))),
+                    (Placement(x, 0.0) => cable,)),
                 Terminal(:duct, Region(:duct, Offset(2.0e-3), steel)),
                 Region(:coating, Offset(1.0e-3), polymer)))
             @test input.members == [[3, 4, 5], Int[], Int[], Int[], Int[]]
@@ -744,15 +744,15 @@
                  for name in (:w1, :w2)]
         cable = Stack(
             Enclosure(Region(:t_fill, Circle(6.0e-3), air),
-                Assembly((Placement(3.0e-3, 0.0) => wires[1],
-                    Placement(-3.0e-3, 0.0) => wires[2]))),
+                (Placement(3.0e-3, 0.0) => wires[1],
+                    Placement(-3.0e-3, 0.0) => wires[2])),
             Region(:t_jacket, Offset(1.0e-3), air))
         core = Stack(Terminal(:core, Region(:core, Circle(6.0e-3), copper)),
             Region(:core_insulation, Offset(2.0e-3), polymer))
         members = [Placement(-12.0e-3, 0.0) => cable,
             Placement(14.0e-3, 0.0) => core]
         input = coaxial(build(CableDesign, "pipe",
-            Enclosure(Region(:fill, Circle(30.0e-3), air), Assembly(Tuple(members))),
+            Enclosure(Region(:fill, Circle(30.0e-3), air), Tuple(members)),
             Terminal(:pipe, Region(:pipe, Offset(3.0e-3), steel)),
             Region(:coating, Offset(2.0e-3), polymer)))
         @test input.members == [[3, 4, 5], Int[], Int[], Int[], Int[]]
@@ -785,7 +785,7 @@
         for offset in (0.0, 6.0e-3)
             input = coaxial(build(CableDesign, "pipe",
                 Enclosure(Region(:fill, Circle(30.0e-3), air),
-                    Assembly((Placement(offset, 0.0) => core,))),
+                    (Placement(offset, 0.0) => core,)),
                 Terminal(:pipe, Region(:pipe, Offset(3.0e-3), steel)),
                 Region(:coating, Offset(2.0e-3), polymer)))
             @test [input.r_in input.r_ex] ≈ [0.0 10.0e-3; 30.0e-3 33.0e-3] rtol = 1e-12
@@ -805,7 +805,7 @@
             Region(:jacket, Offset(3.0e-3), polymer))
         for offset in (0.0, 5.0e-3)
             enclosure = Enclosure(Region(:fill, Circle(30.0e-3), air),
-                Assembly((Placement(offset, 0.0) => coax,)))
+                (Placement(offset, 0.0) => coax,))
             input = coaxial(build(CableDesign, "pipe",
                 Stack(enclosure, Terminal(:pipe, Region(:pipe, Offset(8.0e-3), steel)),
                     Region(:coating, Offset(3.0e-3), polymer))))
@@ -830,15 +830,15 @@
             (:e1, earth, g, 1 / 3), (:e2, earth, g, 1), (:e3, earth, g, 5 / 3))]
         around = cores(Terminal(:core, signal); r = 2.4e-3,
             names = (:c1, :c2, :c3, :c4, :c5, :c6))
-        pilot = [Placement(0.0, 0.0) => Terminal(:pilot, signal); around.members...]
+        pilot = [Placement(0.0, 0.0) => Terminal(:pilot, signal); around...]
         layers = [cores(Terminal(:core, signal); r = 1.2e-3 / sinpi(1 / n),
                       names = Tuple(Symbol(prefix, k) for k in 1:n))
                   for (prefix, n) in ((:inner, 8), (:outer, 16))]
-        control = [first(layers).members..., last(layers).members...]
+        control = [first(layers)..., last(layers)...]
         for (members, container) in ((flexible, 5.5e-3), (pilot, 4.0e-3), (control, 8.0e-3))
             names = [member.name for (place, member) in members]
             cable = build(CableDesign, "cores",
-                Enclosure(Region(:filler, Circle(container), pvc), Assembly(Tuple(members))),
+                Enclosure(Region(:filler, Circle(container), pvc), Tuple(members)),
                 jacket(pvc; t = 1.5e-3))
             @test [row.name for row in cable.terminals] == names
             at = Placement(0.0, -1.0)
@@ -878,11 +878,11 @@
         part = Stack(core(copper; r = 5.0e-3), insulation(polymer; t = 3.0e-3))
         members = [Placement(x, 0.0) => Terminal(name, part)
                    for (name, x) in ((:a, -18.0e-3), (:b, 0.0), (:c, 18.0e-3))]
-        contents = Assembly(Tuple(members))
+        components = Tuple(members)
         w, h, t = 60.0e-3, 30.0e-3, 3.0e-3
-        ducts = [build(CableDesign, "duct", duct(air; shape = Rectangle(w, h), contents),
+        ducts = [build(CableDesign, "duct", duct(air; shape = Rectangle(w, h), components),
                      layers...) for layers in ((jacket(polymer; t, tag = :wall),), ())]
-        trunk = build(CableDesign, "trunk", duct(air; shape = Rectangle(w, h), contents),
+        trunk = build(CableDesign, "trunk", duct(air; shape = Rectangle(w, h), components),
             Terminal(:trunk, sheath(aluminum; t, tag = :trunk)), jacket(polymer; t = 2.0e-3))
         input = coaxial(trunk)
         c = (w + h) / π
@@ -894,7 +894,7 @@
         wall = only(placed for placed in trunk.regions if placed.source.tag == :trunk)
         @test π * (input.r_ex[4]^2 - input.r_in[4]^2) ≈ area(wall.shape) rtol = 1e-12
         @test 2π * input.r_ex[4] ≈ perimeter(boundary(wall.shape)) rtol = 1e-12
-        tube = build(CableDesign, "tube", duct(air; shape = Circle(c), contents),
+        tube = build(CableDesign, "tube", duct(air; shape = Circle(c), components),
             Terminal(:trunk,
                 Region(:trunk, Annulus(c, c + t), aluminum.rho / area(wall.shape),
                     LineCableModels.DataModel.gmr(wall.shape, aluminum.mu_r),

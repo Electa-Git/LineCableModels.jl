@@ -23,14 +23,14 @@ using LineCableModels.Commons: tolerance
             Region(:bore, Circle(0.03 * (1 - 1e-8)), polymer),
             Terminal(:core, Region(:tube, Annulus(0.03 * (1 - 1e-8), 0.03), steel)),
             Region(:jacket, Offset(1e-3), polymer))
-        core = flatten(design.tree.items[2])
+        core = flatten(design.tree.parts[2])
         @test core.name == :core
         @test core.part.tag == :tube
         @test core.part.primitive === Annulus(0.03 * (1 - 1e-8), 0.03)
         @test core.part.material === steel
         wire = build(CableDesign, "wire",
             Terminal(:core, Region(:wire, Circle(2e-3, Placement(5e-3, 0)), copper)))
-        @test flatten(only(wire.tree.items)).part.primitive ===
+        @test flatten(only(wire.tree.parts)).part.primitive ===
               Circle(2e-3, Placement(5e-3, 0))
     end
 
@@ -55,7 +55,7 @@ using LineCableModels.Commons: tolerance
         screen = Region(:screen, Offset(0.2e-3), copper)
         design = build(CableDesign, "bar", Terminal(:core, bar),
             Region(:insulation, Offset(1e-3), polymer), Terminal(:screen, screen))
-        core, insulation, tube = design.tree.items
+        core, insulation, tube = design.tree.parts
         @test flatten(core) == Terminal(:core, bar)
         # A layer that an offset declares has no cross-section of its own: it stays resolved.
         @test flatten(tube) === tube
@@ -291,8 +291,8 @@ using LineCableModels.Commons: tolerance
         alone = build(CableDesign, "cable", Terminal(:core, bar), layer)
         inside = build(CableDesign, "cable", Terminal(:core, Stack(bar, layer)))
         @test [(row.name, row.regions) for row in inside.terminals] == [(:core, [1])]
-        @test [nameof(typeof(item)) for item in alone.tree.items] == [:Terminal, :CablePart]
-        @test alone.tree.items[1].part === alone.regions[1]
+        @test [nameof(typeof(item)) for item in alone.tree.parts] == [:Terminal, :CablePart]
+        @test alone.tree.parts[1].part === alone.regions[1]
         # A stack inside a stack gives its parts in their order, and a terminal inside a
         # terminal gives its parts to the terminal around it.
         for parts in ((Terminal(:core, Stack(bar)), layer),
@@ -356,13 +356,13 @@ using LineCableModels.Commons: tolerance
         outside = build(CableDesign, "cable", Terminal(:core, bar), layer,
             Terminal(:screen, screen), jacket)
         @test inside.tree == outside.tree
-        @test flatten(inside.tree).items[3] == outside.tree.items[3]
+        @test flatten(inside.tree).items[3] == outside.tree.parts[3]
         # The conductive parts of a terminal that follow one another are one conductor.
         sheath = Region(:sheath, Offset(1e-3), copper)
         joined = build(CableDesign, "cable", Terminal(:core, Stack(bar, sheath, layer)))
-        @test [nameof(typeof(item)) for item in joined.tree.items] ==
+        @test [nameof(typeof(item)) for item in joined.tree.parts] ==
               [:Terminal, :CablePart]
-        @test first(joined.tree.items).part isa Stack
+        @test first(joined.tree.parts).part isa Stack
         # Conductors with a dielectric between them resolve to a terminal of the name on
         # each side of it. The coaxial reduction takes them as terminals of their own.
         apart = build(CableDesign, "cable", Terminal(:core, Stack(bar, layer, sheath)))
@@ -755,16 +755,11 @@ using LineCableModels.Commons: tolerance
         for (u, v) in zip(own, copy))
     end
 
-    @testset "an enclosure refuses contents that cross its container" begin
+    @testset "an enclosure refuses components that cross its container" begin
         wires = Repeat(CircularPattern(3; r = 6.0e-3), Region(:wires, Circle(5.0e-3), copper))
         @test_throws "a region inside :pipe_fill must lie within its container" build(
             CableDesign, "pipe",
             Terminal(:core, Enclosure(Region(:pipe_fill, Circle(10.5e-3), air), wires)))
-        # A compaction is the contents of a group, and an enclosure has none.
-        @test_throws "a Packing is the contents of a Group" build(CableDesign, "pipe",
-            Terminal(:core,
-                Enclosure(Region(:pipe_fill, Circle(10.5e-3), air),
-                    Packing(PowerDiagram(), wires))))
     end
 
     @testset "a compaction presses round wires alone" begin
@@ -825,9 +820,9 @@ using LineCableModels.Commons: tolerance
               [placed.shape for placed in declared.regions]
         @test flatten(packed) == flatten(declared)
         # The tree of the design shows the `Packing` around the wires.
-        @test packed.tree.items[1].part.contents isa Packing
-        @test packed.tree.items[1].part.contents.part ==
-              declared.tree.items[1].part.contents
+        @test packed.tree.parts[1].part.contents isa Packing
+        @test packed.tree.parts[1].part.contents.part ==
+              declared.tree.parts[1].part.contents
     end
 
     @testset "a packing places wires of two radii, and regions beside their courses" begin
@@ -929,11 +924,11 @@ using LineCableModels.Commons: tolerance
         design = build(CableDesign, "screened_sector", parts...)
         # The screen is a layer that an offset declares: it stays the resolved part.
         @test flatten(design.tree) ==
-              Stack(parts[1], parts[2], design.tree.items[3], parts[4])
+              Stack(parts[1], parts[2], design.tree.parts[3], parts[4])
         @test flatten(Stack(parts...)) == Stack(parts...)
     end
 
-    @testset "an enclosure and an assembly keep their form around flattened members" begin
+    @testset "an enclosure keeps its form around its flattened components" begin
         offset = 2 * 28.0e-3 / sqrt(3)
         at = Placement(offset, 0.0)
         members = Tuple(Placement(0.0,
@@ -943,22 +938,22 @@ using LineCableModels.Commons: tolerance
                             Region(:insulation, Offset(8.5e-3), polymer))
         for (name, θ) in zip((:a, :b, :c), (0.0, 2π / 3, 4π / 3)))
         design = build(CableDesign, "pipe_type",
-            Enclosure(Region(:filler, Circle(62.0e-3), polymer), Assembly(members)),
+            Enclosure(Region(:filler, Circle(62.0e-3), polymer), members),
             Terminal(:pipe, Region(:pipe, Offset(3.0e-3), steel)),
             Region(:jacket, Offset(5.0e-3), polymer))
         flat = flatten(design.tree)
         # The enclosure keeps its resolved fill: the container without its three members.
-        filler = first(design.tree.items).fill
+        filler = first(design.tree.parts).fill
         @test area(first(flat.items).fill.shape) ≈ π * (62.0e-3^2 - 3 * 28.0e-3^2) rtol = 1e-12
         @test flat == Stack(
             Enclosure(filler,
-                Assembly(Tuple(Placement(0.0,
-                                   0.0,
-                                   θ) => Stack(
-                                   Terminal(name, Region(name, Circle(19.5e-3, at), copper)),
-                                   Region(:insulation,
-                                       Annulus(19.5e-3, 19.5e-3 + 8.5e-3, at), polymer))
-                for (name, θ) in zip((:a, :b, :c), (0.0, 2π / 3, 4π / 3))))),
+                Tuple(Placement(0.0,
+                          0.0,
+                          θ) => Stack(
+                          Terminal(name, Region(name, Circle(19.5e-3, at), copper)),
+                          Region(:insulation,
+                              Annulus(19.5e-3, 19.5e-3 + 8.5e-3, at), polymer))
+                for (name, θ) in zip((:a, :b, :c), (0.0, 2π / 3, 4π / 3)))),
             Terminal(:pipe, Region(:pipe, Annulus(62.0e-3, 62.0e-3 + 3.0e-3), steel)),
             Region(:jacket, Annulus(62.0e-3 + 3.0e-3, 62.0e-3 + 3.0e-3 + 5.0e-3), polymer))
         @test flatten(flat) == flat
@@ -969,33 +964,14 @@ using LineCableModels.Commons: tolerance
                       for θ in (0.0, 2π / 3, 4π / 3)]
         rod = build(CableDesign, "rod", Region(:rod, Circle(1.0e-3), polymer),
             Enclosure(Region(:fill, Offset(3.0e-3), air),
-                Assembly(Tuple(at => wire for at in placements))),
+                Tuple(at => wire for at in placements)),
             Region(:binder, Offset(0.2e-3), polymer))
         core = Stack(Terminal(:core, Region(:core, Circle(0.5e-3), copper)),
             Region(:insulation, Annulus(0.5e-3, 0.5e-3 + 0.25e-3), polymer))
         @test flatten(rod.tree) == Stack(Region(:rod, Circle(1.0e-3), polymer),
-            Enclosure(rod.tree.items[2].fill,
-                Assembly(Tuple(at => core for at in placements))),
+            Enclosure(rod.tree.parts[2].fill,
+                Tuple(at => core for at in placements)),
             Region(:binder, Annulus(1.0e-3 + 3.0e-3, 1.0e-3 + 3.0e-3 + 0.2e-3), polymer))
-    end
-
-    @testset "a terminal around an assembly begins at the circle that contains its members" begin
-        core = Stack(Terminal(:core, Region(:core, Circle(10.0e-3), copper)),
-            Region(:insulation, Offset(2.0e-3), polymer))
-        design = build(CableDesign, "tight",
-            Assembly((Placement(0.0, 0.0) => core,)),
-            Terminal(:screen,
-                Group(Region(:screen_fill, Offset(2.0e-3), air),
-                    Repeat(CircularPattern(30; r = Offset(0)),
-                        Region(:screen_wires, Circle(1.0e-3), copper)))),
-            Region(:jacket, Offset(2.0e-3), polymer))
-        assembly, screen, jacket = flatten(design.tree).items
-        @test only(assembly.members).second == Stack(
-            Terminal(:core, Region(:core, Circle(10.0e-3), copper)),
-            Region(:insulation, Annulus(10.0e-3, 10.0e-3 + 2.0e-3), polymer))
-        @test [r_in(screen.part.primitive), r_ex(screen.part.primitive)] ≈
-              [12.0e-3, 14.0e-3] rtol = 1e-12
-        @test r_in(jacket.primitive) ≈ r_ex(screen.part.primitive) rtol = 1e-12
     end
 
     @testset "a repeat keeps its placements around its flattened part" begin
@@ -1007,8 +983,8 @@ using LineCableModels.Commons: tolerance
         enclosure = only(flatten(design.tree).items)
         @test enclosure.fill.source == Region(:pipe_fill, Circle(6.5e-3), polymer)
         @test area(enclosure.fill.shape) ≈ π * (6.5e-3^2 - 3 * 1.5e-3^2) rtol = 1e-12
-        @test enclosure.contents.pattern == only(design.tree.items).contents.pattern
-        @test enclosure.contents.part == Stack(
+        @test enclosure.components.pattern == only(design.tree.parts).components.pattern
+        @test enclosure.components.part == Stack(
             Terminal(:core, Region(:core, Circle(1.0e-3), copper)),
             Region(:core_insulation, Annulus(1.0e-3, 1.0e-3 + 0.5e-3), polymer))
         @test flatten(flatten(design.tree)) == flatten(design.tree)
@@ -1147,17 +1123,17 @@ using LineCableModels.Commons: tolerance
                        Region(:jacket, Offset(2.0e-3), polymer))
                    for part in (screen, Lay(Helix(LayRatio(10)), screen))]
         # The laid screen stays the resolved part, inside its lay.
-        @test flatten(last(sectors).tree).items[3] == last(sectors).tree.items[3]
+        @test flatten(last(sectors).tree).items[3] == last(sectors).tree.parts[3]
         for design in (sectors...,
             build(CableDesign, "pipe_type",
                 Enclosure(Region(:filler, Circle(62.0e-3), polymer),
-                    Assembly(Tuple(Placement(0.0,
-                                       0.0,
-                                       θ) => Stack(
-                                       Terminal(name,
-                                           Region(name, Circle(19.5e-3, at), copper)),
-                                       Region(:insulation, Offset(8.5e-3), polymer))
-                    for (name, θ) in zip((:a, :b, :c), (0.0, 2π / 3, 4π / 3))))),
+                    Tuple(Placement(0.0,
+                              0.0,
+                              θ) => Stack(
+                              Terminal(name,
+                                  Region(name, Circle(19.5e-3, at), copper)),
+                              Region(:insulation, Offset(8.5e-3), polymer))
+                    for (name, θ) in zip((:a, :b, :c), (0.0, 2π / 3, 4π / 3)))),
                 Terminal(:pipe, Region(:pipe, Offset(3.0e-3), steel)),
                 Region(:jacket, Offset(5.0e-3), polymer)),
             build(CableDesign, "stranded",

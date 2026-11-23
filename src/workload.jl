@@ -74,7 +74,7 @@
         end
         push!(cables,
             build(CableDesign, "sectors",
-                Enclosure(Region(:filler, Circle(13.57e-3), pvc), Assembly(sectors)),
+                Enclosure(Region(:filler, Circle(13.57e-3), pvc), sectors),
                 Terminal(:neutral,
                     Group(Region(:neutral_fill, Offset(1.58e-3), pvc),
                         Repeat(CircularPattern(30; r = Offset(0)),
@@ -83,13 +83,13 @@
         # Round cores in a steel pipe.
         at = Placement(2 * 28.0e-3 / sqrt(3), 0.0)
         cores = map((:a, :b, :c), (0.0, 2π / 3, 4π / 3)) do name, θ
-            member = Stack(Terminal(name, Region(name, Circle(19.5e-3, at), aluminum)),
+            member = Assembly(Terminal(name, Region(name, Circle(19.5e-3, at), aluminum)),
                 Region(:insulation, Offset(8.5e-3), xlpe))
             return Placement(0.0, 0.0, θ) => member
         end
         push!(cables,
             build(CableDesign, "pipe",
-                Enclosure(Region(:filler, Circle(62.0e-3), xlpe), Assembly(cores)),
+                Enclosure(Region(:filler, Circle(62.0e-3), xlpe), cores),
                 Terminal(:pipe, Region(:pipe, Offset(3.0e-3), steel)),
                 Region(:jacket, Offset(5.0e-3), xlpe)) => (a = 1, b = 2, c = 3, pipe = 4))
         # A cable that the builders declare, with a screen of wires under a tape.

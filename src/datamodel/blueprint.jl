@@ -70,9 +70,9 @@ end
 $(TYPEDSIGNATURES)
 
 Reduce a cable design to its [`CableBlueprint`](@ref). The parts of the design form one
-stack of conductors about one axis, and the cable lies about its origin. A member of an
-[`Assembly`](@ref) or of a repeat lies about the centroid of its first conductor. A member without a
-conductor lies at its placement, and it gives its members and its regions to the stack
+stack of conductors about one axis, and the cable lies about its origin. A component of an
+[`Enclosure`](@ref) lies about the centroid of its first conductor. A component without a
+conductor lies at its placement, and it gives its components and its regions to the stack
 around it. The copies of a laid repeat follow its helix at the distance of their axes from
 its center. The overlength of the helix multiplies the resistivity of their conductors.
 
@@ -351,7 +351,7 @@ end
 function flatten(rows::NamedTuple, frame::Placement, a::Int,
         owner::Int, enclosure::Enclosure{<:CablePart}, container::Union{Circle, Annulus})
     T = eltype(rows.r_in)
-    flatten(rows, frame, a, owner, enclosure.contents)
+    flatten(rows, frame, a, owner, enclosure.components)
     fill, media = enclosure.fill, rows.fillers[owner]
     (owner != a || !isempty(media)) &&
         push!(media, convert(Material{T}, fill.source.material) => area(fill.shape))
@@ -366,12 +366,13 @@ function flatten(rows::NamedTuple, frame::Placement, a::Int,
     return rows
 end
 
-# Each member of an `Assembly` and each copy of a repeat is a member at its placement.
+# Each placed component of an enclosure and each copy of a repeat is a member at its
+# placement.
 function flatten(rows::NamedTuple, frame::Placement, ::Int,
-        owner::Int, assembly::Assembly)
+        owner::Int, components::Tuple{Vararg{Pair{<:Placement, <:AbstractCablePart}}})
     foreach(
-        member -> flatten(rows, frame * member.first, owner, member.second),
-        assembly.members)
+        component -> flatten(rows, frame * component.first, owner, component.second),
+        components)
     return rows
 end
 function flatten(rows::NamedTuple, frame::Placement, ::Int,

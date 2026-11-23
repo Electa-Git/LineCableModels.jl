@@ -134,7 +134,8 @@ A cable is a tree of parts. Each node has one job.
 | `Repeat(pattern, part)` | copies of `part` at the placements of a pattern, such as `CircularPattern` |
 | `Lay(helix, repeat)` | each copy follows a `Helix` of a `LayRatio` about the center of the repeat |
 | `Group(fill, contents)` | the primitives of one conductor or of one dielectric layer, in a fill region whose primitive is their container |
-| `Enclosure(fill, contents)` | a fill region, whose primitive is the container, around sub-cables |
+| `Enclosure(fill, components...)` | a fill region, whose primitive is the container, around the parts placed in it, each as `Placement => part` |
+| `Assembly(parts...)` | one unit of cable, its parts from the inside out. A design is one, and so is a cable that lies apart inside an enclosure |
 
 The material's class tells whether a region conducts. A conductive region lies in a
 terminal. A region of an insulator or a semicon belongs to no terminal. A terminal name
@@ -192,7 +193,7 @@ cross it. `:martins2026` and the finite-element model refuse a cable that touche
 
 ### Surface syntax
 
-`@design`, `@terminal`, `@assembly` and `@at` and the builders `core`, `solid`, `filler`,
+`@design`, `@terminal` and `@at` and the builders `core`, `solid`, `filler`,
 `insulation`, `screen`, `sheath`, `bedding`, `jacket`, `stranded`, `rope`, `wires`, `tape`,
 `cores` and `duct` lower to the nodes above. `trefoil` and `flat` return the placements of
 the cables of a system, and `@system` lowers to its `build`. They do not add a capability.

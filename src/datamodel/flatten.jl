@@ -240,13 +240,14 @@ group lies inside that region and is no layer.
 
 A group of the stack is one layer of the composite material of its regions, by their
 fractions of the area. A dielectric circle or annulus is its own layer, and any other
-region is its declaration. An enclosure and an assembly keep their form around their
-flattened members. A flattened stack is its own flattened form.
+region is its declaration. An enclosure keeps its form around its flattened components,
+and an assembly gives its parts in their order. A flattened stack is its own flattened
+form.
 
 # Returns
 
 - A [`Stack`](@ref) of regions, of terminals over one region each or over its lay, and of
-  the enclosures and assemblies of the stack.
+  the enclosures of the stack.
 
 # Errors
 
@@ -351,9 +352,14 @@ function flatten(items::Vector{AbstractCablePart}, region::Region)
     return items
 end
 
-# An enclosure and an assembly keep their form around their flattened members.
-function flatten(items::Vector{AbstractCablePart}, part::Union{Enclosure, Assembly})
-    push!(items, flatten(part))
+# An enclosure keeps its form around its flattened components. An assembly adds its parts
+# in their order, as a stack does.
+function flatten(items::Vector{AbstractCablePart}, enclosure::Enclosure)
+    push!(items, flatten(enclosure))
+    return items
+end
+function flatten(items::Vector{AbstractCablePart}, assembly::Assembly)
+    foreach(part -> flatten(items, part), assembly.parts)
     return items
 end
 
@@ -366,29 +372,32 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Flatten the contents of an enclosure. The enclosure keeps its form and its fill around
+Flatten the components of an enclosure. The enclosure keeps its form and its fill around
 them. The fill of a resolved enclosure is its resolved part, whose cross-section is the
-container without the outlines of the contents.
+container without the outlines of the components.
 
 # Returns
 
-- An [`Enclosure`](@ref) of the same fill around the flattened contents.
+- An [`Enclosure`](@ref) of the same fill around the flattened components.
 """
-flatten(enclosure::Enclosure) = Enclosure(enclosure.fill, flatten(enclosure.contents))
+flatten(enclosure::Enclosure) = Enclosure(enclosure.fill, flatten(enclosure.components))
+
+# Each placed component of an enclosure flattens once, in its own frame, as a stack. The
+# components keep their placements.
+function flatten(components::Tuple{Vararg{Pair{<:Placement, <:AbstractCablePart}}})
+    return Tuple(at => flatten(Stack(part)) for (at, part) in components)
+end
 
 """
 $(TYPEDSIGNATURES)
 
-Flatten each member of an assembly once, in its own frame, as a stack. The members keep
-their placements.
+Flatten an assembly as the stack of its parts.
 
 # Returns
 
-- An [`Assembly`](@ref) of the placements and the flattened stacks.
+- A [`Stack`](@ref), as [`flatten`](@ref) of a stack gives it.
 """
-function flatten(assembly::Assembly)
-    return Assembly(Tuple(at => flatten(Stack(part)) for (at, part) in assembly.members))
-end
+flatten(assembly::Assembly) = flatten(Stack(assembly.parts))
 
 """
 $(TYPEDSIGNATURES)

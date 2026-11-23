@@ -128,7 +128,7 @@ end
                        Region(Symbol(n, :_insulation), Offset(4.0e-3), polymer))
                    for (n, θ) in zip((:a, :b, :c), (0.0, 2π / 3, 4π / 3))]
         design = build(CableDesign, "pipe",
-            Enclosure(Region(:fill, Circle(62.0e-3), polymer), Assembly(Tuple(members))),
+            Enclosure(Region(:fill, Circle(62.0e-3), polymer), Tuple(members)),
             Terminal(:pipe, Region(:pipe, Offset(3.0e-3), steel)),
             Region(:coating, Offset(5.0e-3), polymer))
         return coaxial_input(design)
@@ -156,7 +156,7 @@ end
             Region(:a_insulation, Offset(3.0e-3), polymer))
         design = build(CableDesign, "stranded",
             Enclosure(Region(:fill, Circle(45.0e-3), polymer),
-                Assembly((Placement(22.0e-3 * cos(θ), 22.0e-3 * sin(θ)) => member,))),
+                (Placement(22.0e-3 * cos(θ), 22.0e-3 * sin(θ)) => member,)),
             Terminal(:pipe, Region(:pipe, Offset(3.0e-3), steel)),
             Region(:coating, Offset(5.0e-3), polymer))
         system = build(CableSystem, [design], [Placement(0.0, -1.0)];
@@ -191,7 +191,7 @@ end
     straight = build(CableDesign, "straight_wire", Terminal(:core, strand),
         Region(:core_insulation, Offset(1.0e-3), polymer))
     strand = only(LineCableModels.resolve(
-        NamedTuple[], Placement(0, 0), 1.0, 0.0, first(laid.tree.items)))
+        NamedTuple[], Placement(0, 0), 1.0, 0.0, first(laid.tree.parts)))
     @test strand.N == 0
     @test strand.ℓ == 1
     rho = only(coaxial_input(laid).material).rho

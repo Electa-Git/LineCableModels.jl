@@ -412,9 +412,10 @@ function resolve(rows::NamedTuple, scope::Vector{Int},
     return rows
 end
 
-# A member at its placement is a sub-cable, with the next number of `rows.scopes`. The
-# terminals declared in it take that number as their innermost scope. The member lists its
-# rows in its own frame. The placement then puts the repeats inside it in the enclosing frame.
+# A component at its placement is a sub-cable, with the next number of `rows.scopes`. The
+# terminals declared in it take that number as their innermost scope. The component lists
+# its rows in its own frame. The placement then puts the repeats inside it in the enclosing
+# frame.
 function resolve(rows::NamedTuple, scope::Vector{Int},
         member::Pair{<:Placement, <:AbstractCablePart})
     at, part = member
@@ -433,69 +434,106 @@ end
 """
 $(TYPEDEF)
 
-Place sub-cables of different parts in the frame of the part that encloses them. Each member
-is a part in its own frame, and its placement puts it in the frame of the assembly. Each
-member is a scope: the terminals declared in it are distinct terminals of the design. The
-members lie apart from each other and outside the part inside the assembly. The outline of
-the assembly is the circle about the center that contains its members.
+Describe one unit of cable: its parts from the inside out, in its own frame. A single-core
+cable is one assembly. A cable of several cores in one filler under one jacket is one
+assembly too. Each of its cores is a [`Stack`](@ref) in that filler. Each design is one
+assembly, which [`build`](@ref) makes from the parts of the design. A cable that lies apart
+from others inside an [`Enclosure`](@ref), such as a cable of a pipe, is an assembly among
+its components.
+
+The parts of an assembly resolve as those of a stack do.
 
 $(TYPEDFIELDS)
 """
-struct Assembly{M <: Tuple{Vararg{Pair{<:Placement, <:AbstractCablePart}}}} <:
-       AbstractCablePart
-    "Members of the assembly, each a placement and the part placed there."
-    members::M
-    function Assembly(members::M) where {M <: Tuple{Vararg{Pair{
-            <:Placement, <:AbstractCablePart}}}}
-        return new{M}(members)
+struct Assembly{V <: AbstractVector{<:AbstractCablePart}} <: AbstractCablePart
+    "Parts of the cable, from the inside out."
+    parts::V
+    function Assembly(parts::V) where {V <: AbstractVector{<:AbstractCablePart}}
+        return validate(new{V}(parts))
     end
 end
 
-# A member lies apart from the other members when there is no part inside the assembly.
-function validate(shape::AbstractShape, ::Assembly, circle::Circle,
+"""
+$(TYPEDSIGNATURES)
+
+Describe the cable of `parts`, from the inside out.
+
+# Errors
+
+- Throws `ArgumentError` when `parts` is empty.
+"""
+Assembly(parts::AbstractCablePart...) = Assembly(AbstractCablePart[parts...])
+
+function validate(assembly::Assembly)
+    isempty(assembly.parts) &&
+        throw(ArgumentError("Assembly.parts must hold at least one part"))
+    return assembly
+end
+
+# An assembly resolves as the stack of its parts.
+function resolve(outline::Union{EmptyBoundary, AbstractShape}, assembly::Assembly,
+        regions::Vector{CablePart})
+    resolved = resolve(outline, Stack(assembly.parts), regions)
+    return Pair{AbstractCablePart, AbstractShape}(
+        Assembly(resolved.first.items), resolved.second)
+end
+
+function resolve(rows::NamedTuple, scope::Vector{Int}, assembly::Assembly)
+    foreach(part -> resolve(rows, scope, part), assembly.parts)
+    return rows
+end
+
+# A component of an enclosure lies apart from its other components when there is no part
+# inside the enclosure.
+function validate(shape::AbstractShape,
+        ::Tuple{Vararg{Pair{<:Placement, <:AbstractCablePart}}}, circle::Circle,
         others::AbstractVector, ::EmptyBoundary)
     shape ⊆ PerforatedShape(circle, others) || throw(DomainError(shape,
-        "a member of an assembly must not overlap another member or the part inside the assembly"))
+        "a component of an enclosure must not overlap another component or the part inside the enclosure"))
     return shape
 end
 
-# A member lies apart from the other members and the part inside the assembly.
-function validate(shape::AbstractShape, ::Assembly, circle::Circle,
+# A component lies apart from the other components and the part inside the enclosure.
+function validate(shape::AbstractShape,
+        ::Tuple{Vararg{Pair{<:Placement, <:AbstractCablePart}}}, circle::Circle,
         others::AbstractVector, inner::AbstractShape)
     T = eltype(circle)
     shape ⊆ PerforatedShape(circle, AbstractShape{T}[inner; others]) ||
         throw(DomainError(shape,
-            "a member of an assembly must not overlap another member or the part inside the assembly"))
+            "a component of an enclosure must not overlap another component or the part inside the enclosure"))
     return shape
 end
 
-# Each member resolves in its own frame. The members lie apart from each other and outside
-# the part inside the assembly. The outline is the circle about the center that contains
-# their regions.
-function resolve(outline::Union{EmptyBoundary, AbstractShape}, assembly::Assembly,
+# The components of an enclosure resolve each in its own frame, and its placement puts its
+# regions in the frame of the enclosure. The components lie apart from each other and
+# outside the part inside the enclosure. The outline is the circle about the center that
+# contains their regions.
+function resolve(outline::Union{EmptyBoundary, AbstractShape},
+        components::Tuple{Vararg{Pair{<:Placement, <:AbstractCablePart}}},
         regions::Vector{CablePart})
-    inner = [CablePart[] for member in assembly.members]
+    inner = [CablePart[] for component in components]
     resolved = [resolve(EmptyBoundary(), part, own)
-                for ((at, part), own) in zip(assembly.members, inner)]
-    outlines = [resolve(member.first, part.second)
-                for (member, part) in zip(assembly.members, resolved)]
+                for ((at, part), own) in zip(components, inner)]
+    outlines = [resolve(component.first, part.second)
+                for (component, part) in zip(components, resolved)]
     copies = [CablePart(placed.source, resolve(at, placed.shape))
-              for ((at, part), own) in zip(assembly.members, inner) for placed in own]
+              for ((at, part), own) in zip(components, inner) for placed in own]
     circle = Circle(maximum(placed -> support(placed.shape), copies))
     T = eltype(circle)
     for (k, shape) in enumerate(outlines)
         others = AbstractShape{T}[other for (j, other) in enumerate(outlines) if j != k]
-        validate(shape, assembly, circle, others, outline)
+        validate(shape, components, circle, others, outline)
     end
     append!(regions, copies)
-    return Pair{AbstractCablePart, AbstractShape}(
-        Assembly(Tuple(member.first => part.first
-        for (member, part) in zip(assembly.members, resolved))),
+    return Pair{Any, AbstractShape}(
+        Tuple(component.first => part.first
+        for (component, part) in zip(components, resolved)),
         circle)
 end
 
-function resolve(rows::NamedTuple, scope::Vector{Int}, assembly::Assembly)
-    foreach(member -> resolve(rows, scope, member), assembly.members)
+function resolve(rows::NamedTuple, scope::Vector{Int},
+        components::Tuple{Vararg{Pair{<:Placement, <:AbstractCablePart}}})
+    foreach(component -> resolve(rows, scope, component), components)
     return rows
 end
 
@@ -571,28 +609,47 @@ end
 """
 $(TYPEDEF)
 
-Contain sub-cables in a filler, such as the cores of a pipe or the cable of a duct. The fill
-region declares the container as its primitive. The primitive is the container itself, or an
-offset from the outline of the part before the enclosure in its stack. The fill takes the
-container without the outlines of the outermost regions of its contents, those that lie
-inside no other content's outline. The design refuses an empty hollow inside such an outline
-as a gap.
+Contain components in a filler, such as the cores of a cable or the cables of a pipe. Each
+component is a part in its own frame at its [`Placement`](@ref) in the frame of the
+enclosure, as `Placement(x, y) => part`. A core of the cable around the enclosure is a
+[`Stack`](@ref), and a cable that lies apart from the others is an [`Assembly`](@ref). A
+[`Repeat`](@ref) of a part, laid or straight, gives one component for each copy. Each
+component is a scope: the terminals declared in it are distinct terminals of the design.
+The components lie apart from each other and outside the part inside the enclosure.
+
+The fill region declares the container as its primitive. The primitive is the container
+itself, or an offset from the outline of the part before the enclosure in its stack. The
+fill takes the container without the outlines of the outermost regions of its components,
+those that lie inside no other outline. The design refuses an empty hollow inside such an
+outline as a gap.
 
 The container is a primitive or a resolved cross-section. Its outline is the outline of the
-enclosure, and `⊆` tests whether each content lies within it.
+enclosure, and `⊆` tests whether each component lies within it.
 
 $(TYPEDFIELDS)
 """
-struct Enclosure{F <: Union{Region, CablePart}, C <: AbstractCablePart} <:
+struct Enclosure{F <: Union{Region, CablePart},
+    C <: Union{Tuple{Vararg{Pair{<:Placement, <:AbstractCablePart}}}, Repeat, Lay}} <:
        AbstractCablePart
     "Region of the fill material, whose primitive declares the container."
     fill::F
-    "Sub-cables inside the container."
-    contents::C
+    "Components inside the container: placed parts, or the repeat that places its copies."
+    components::C
     function Enclosure(fill::F,
-            contents::C) where {F <: Union{Region, CablePart}, C <: AbstractCablePart}
-        return new{F, C}(fill, contents)
+            components::C) where {F <: Union{Region, CablePart},
+            C <: Union{Tuple{Vararg{Pair{<:Placement, <:AbstractCablePart}}}, Repeat, Lay}}
+        return new{F, C}(fill, components)
     end
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Contain the placed parts `components` in the filler of the region `fill`.
+"""
+function Enclosure(fill::Union{Region, CablePart},
+        components::Pair{<:Placement, <:AbstractCablePart}...)
+    return Enclosure(fill, components)
 end
 
 # A region inside a group or an enclosure lies within the container of its fill.
@@ -605,17 +662,19 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Resolve the fill of a group or an enclosure around its contents. The fill takes its container
-minus the contents' outlines. The holes are the outlines of the outermost regions of the
-contents, and the resolved contents say which regions those are. Each region of the contents
-lies within the container, by `⊆`. The placed fill joins `regions` after its contents.
+Resolve the fill of a group around its contents, or of an enclosure around its components.
+The fill takes its container minus the contents' outlines. The holes are the outlines of
+the outermost regions of the contents, and the resolved contents say which regions those
+are. Each region of the contents lies within the container, by `⊆`. The placed fill joins
+`regions` after its contents.
 
 # Returns
 
 - The pair of the resolved contents and the outline of the fill.
 """
 function resolve(outline::Union{EmptyBoundary, AbstractShape}, fill::Region,
-        contents::AbstractCablePart, regions::Vector{CablePart})
+        contents::Union{
+            AbstractCablePart, Tuple{Vararg{Pair{<:Placement, <:AbstractCablePart}}}}, regions::Vector{CablePart})
     container = resolve(outline, fill.primitive)
     start = length(regions)
     resolved = resolve(outline, contents, regions)
@@ -625,26 +684,34 @@ function resolve(outline::Union{EmptyBoundary, AbstractShape}, fill::Region,
     holes = [boundary(regions[start + k].shape)
              for k in findall(resolve(Bool[], resolved.first))]
     push!(regions, CablePart(fill, PerforatedShape(container, holes)))
-    return Pair{AbstractCablePart, AbstractShape}(resolved.first, boundary(container))
+    return Pair{Any, AbstractShape}(resolved.first, boundary(container))
 end
 # A resolved fill resolves again as its declaration.
 function resolve(outline::Union{EmptyBoundary, AbstractShape}, fill::CablePart,
-        contents::AbstractCablePart, regions::Vector{CablePart})
+        contents::Union{
+            AbstractCablePart, Tuple{Vararg{Pair{<:Placement, <:AbstractCablePart}}}}, regions::Vector{CablePart})
     return resolve(outline, fill.source, contents, regions)
 end
 
 # A resolved part says which of its regions are outermost, inside no other region of the
 # part. `outermost` takes one value per region, in the order of the regions. A region, a
 # group and an enclosure contain the parts inside them in their stack. The copies of a
-# repeat and the members of an assembly lie beside those parts.
+# repeat and the components of an enclosure lie beside those parts.
 resolve(outermost::Vector{Bool}, ::CablePart) = push!(fill!(outermost, false), true)
-function resolve(outermost::Vector{Bool},
-        part::Union{Group{<:CablePart}, Enclosure{<:CablePart}})
-    resolve(outermost, part.contents)
+function resolve(outermost::Vector{Bool}, group::Group{<:CablePart})
+    resolve(outermost, group.contents)
+    return push!(fill!(outermost, false), true)
+end
+function resolve(outermost::Vector{Bool}, enclosure::Enclosure{<:CablePart})
+    resolve(outermost, enclosure.components)
     return push!(fill!(outermost, false), true)
 end
 function resolve(outermost::Vector{Bool}, stack::Stack)
     foreach(item -> resolve(outermost, item), stack.items)
+    return outermost
+end
+function resolve(outermost::Vector{Bool}, assembly::Assembly)
+    foreach(part -> resolve(outermost, part), assembly.parts)
     return outermost
 end
 resolve(outermost::Vector{Bool}, terminal::Terminal) = resolve(outermost, terminal.part)
@@ -654,8 +721,10 @@ function resolve(outermost::Vector{Bool}, repeat::Repeat{<:AbstractVector{<:Plac
     foreach(at -> append!(outermost, own), repeat.pattern)
     return outermost
 end
-function resolve(outermost::Vector{Bool}, assembly::Assembly)
-    foreach(member -> append!(outermost, resolve(Bool[], member.second)), assembly.members)
+function resolve(outermost::Vector{Bool}, components::Tuple{Vararg{Pair{
+        <:Placement, <:AbstractCablePart}}})
+    foreach(
+        component -> append!(outermost, resolve(Bool[], component.second)), components)
     return outermost
 end
 
@@ -667,13 +736,14 @@ end
 
 function resolve(outline::Union{EmptyBoundary, AbstractShape}, enclosure::Enclosure,
         regions::Vector{CablePart})
-    resolved = resolve(outline, enclosure.fill, enclosure.contents, regions)
-    return Pair{AbstractCablePart, AbstractShape}(Enclosure(last(regions), resolved.first), resolved.second)
+    resolved = resolve(outline, enclosure.fill, enclosure.components, regions)
+    return Pair{AbstractCablePart, AbstractShape}(
+        Enclosure(last(regions), resolved.first), resolved.second)
 end
 
 # The fill is the region after its contents.
 function resolve(rows::NamedTuple, scope::Vector{Int}, enclosure::Enclosure)
-    resolve(rows, scope, enclosure.contents)
+    resolve(rows, scope, enclosure.components)
     return resolve(rows, scope, enclosure.fill)
 end
 function resolve(rows::NamedTuple, scope::Vector{Int}, group::Group)
@@ -695,8 +765,8 @@ function validate(group::Group, names::Vector{Symbol})
 end
 
 # The outline of a resolved part is that of its outermost region, and that of an enclosure is
-# the outline of its fill. The copies of a strand and the members of an assembly lie in the
-# circle about the center that contains them.
+# the outline of its fill. The copies of a strand lie in the circle about the center that
+# contains them.
 boundary(placed::CablePart) = boundary(placed.shape)
 boundary(region::Region{<:AbstractPrimitive}) = boundary(region.primitive)
 boundary(stack::Stack) = boundary(last(stack.items))
@@ -704,10 +774,7 @@ boundary(terminal::Terminal) = boundary(terminal.part)
 boundary(lay::Lay) = boundary(lay.part)
 boundary(group::Group{<:CablePart}) = boundary(group.fill.shape)
 boundary(enclosure::Enclosure) = boundary(enclosure.fill)
-function boundary(assembly::Assembly)
-    return Circle(maximum(
-        member -> support(resolve(member.first, boundary(member.second))), assembly.members))
-end
+boundary(assembly::Assembly) = boundary(last(assembly.parts))
 function boundary(repeat::Repeat{<:AbstractVector{<:Placement}, <:CablePart})
     return Circle(maximum(at -> support(resolve(at, repeat.part.shape)), repeat.pattern))
 end
@@ -721,10 +788,12 @@ Base.:(==)(a::CablePart, b::CablePart) = a.source == b.source && a.shape == b.sh
 Base.:(==)(a::Stack, b::Stack) = a.items == b.items
 Base.:(==)(a::Terminal, b::Terminal) = a.name == b.name && a.part == b.part
 Base.:(==)(a::Repeat, b::Repeat) = a.pattern == b.pattern && a.part == b.part
-Base.:(==)(a::Assembly, b::Assembly) = a.members == b.members
+Base.:(==)(a::Assembly, b::Assembly) = a.parts == b.parts
 Base.:(==)(a::Lay, b::Lay) = a.helix == b.helix && a.part == b.part
 Base.:(==)(a::Group, b::Group) = a.fill == b.fill && a.contents == b.contents
-Base.:(==)(a::Enclosure, b::Enclosure) = a.fill == b.fill && a.contents == b.contents
+function Base.:(==)(a::Enclosure, b::Enclosure)
+    return a.fill == b.fill && a.components == b.components
+end
 function Base.hash(region::Region, h::UInt)
     return hash(region.material, hash(region.primitive, hash(region.tag, hash(:Region, h))))
 end
@@ -738,13 +807,13 @@ end
 function Base.hash(repeat::Repeat, h::UInt)
     return hash(repeat.part, hash(repeat.pattern, hash(:Repeat, h)))
 end
-Base.hash(assembly::Assembly, h::UInt) = hash(assembly.members, hash(:Assembly, h))
+Base.hash(assembly::Assembly, h::UInt) = hash(assembly.parts, hash(:Assembly, h))
 Base.hash(lay::Lay, h::UInt) = hash(lay.part, hash(lay.helix, hash(:Lay, h)))
 function Base.hash(group::Group, h::UInt)
     return hash(group.contents, hash(group.fill, hash(:Group, h)))
 end
 function Base.hash(enclosure::Enclosure, h::UInt)
-    return hash(enclosure.contents, hash(enclosure.fill, hash(:Enclosure, h)))
+    return hash(enclosure.components, hash(enclosure.fill, hash(:Enclosure, h)))
 end
 
 # A region is empty when its cross-section has no width. An enclosure or an assembly is
@@ -757,6 +826,7 @@ Base.isempty(::Union{Enclosure, Assembly}) = false
 Base.foreach(f, region::Region) = f(region)
 Base.foreach(f, placed::CablePart) = f(placed)
 Base.foreach(f, stack::Stack) = foreach(item -> foreach(f, item), stack.items)
+Base.foreach(f, assembly::Assembly) = foreach(part -> foreach(f, part), assembly.parts)
 Base.foreach(f, terminal::Terminal) = foreach(f, terminal.part)
 Base.foreach(f, lay::Lay) = foreach(f, lay.part)
 function Base.foreach(f, repeat::Repeat{<:AbstractVector{<:Placement}})
@@ -856,17 +926,15 @@ Base.map(f, repeat::Repeat) = Repeat(map(f, repeat.pattern), map(f, repeat.part)
 function Base.map(f, repeat::Repeat{<:AbstractVector{<:Placement}})
     return Repeat([map(f, at) for at in repeat.pattern], map(f, repeat.part))
 end
-"""
-$(TYPEDSIGNATURES)
-
-Map `f` over each member's placement and part.
-"""
-function Base.map(f, assembly::Assembly)
-    Assembly(Tuple(map(f, at) => map(f, part)
-    for (at, part) in assembly.members))
-end
+Base.map(f, assembly::Assembly) = Assembly(map.(f, assembly.parts))
 Base.map(f, lay::Lay) = Lay(map(f, lay.helix), map(f, lay.part))
 Base.map(f, group::Group) = Group(map(f, group.fill), map(f, group.contents))
 function Base.map(f, enclosure::Enclosure)
-    return Enclosure(map(f, enclosure.fill), map(f, enclosure.contents))
+    return Enclosure(map(f, enclosure.fill), map(f, enclosure.components))
+end
+# `map` of an enclosure of placed parts maps `f` over the placement and the part of each.
+function Base.map(f, enclosure::Enclosure{<:Union{Region, CablePart}, <:Tuple})
+    return Enclosure(map(f, enclosure.fill),
+        map(component -> map(f, component.first) => map(f, component.second),
+            enclosure.components))
 end
