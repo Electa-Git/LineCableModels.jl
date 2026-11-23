@@ -100,7 +100,7 @@ symbols = ["ri", "ro", "w", "h", "t", "n", "gap_frac", "dir", "β"]
 [modules.DataModel.verbs]
 compact = "press the round wires of a strand into a container: the wires their pressed outlines in the cells of a power diagram, and one wire its outline in its cell"
 pack = "place the wires of a strand inside a container: the wires of a packing their outlines by its layout, round wires their places where no wire crosses another wire or the container, wires at given places their places moved the least that parts them, and the resolved courses of the strand the places of the wires"
-flatten = "reduce a cable to what the coaxial model reads: a design to its blueprint; a flattened part to its rows in that blueprint; a stack to one region per terminal and per dielectric layer; a terminal to one region with the material that stands for its metal, under the lay that keeps the turns of its current; an enclosure, an assembly or a repeat to itself around its flattened contents; and the outline of a conductor to the cross-section of that one region"
+flatten = "reduce a cable to its equivalent: a design to its blueprint; a resolved part to its regions and its rows in that blueprint, a terminal to one region with the material that stands for its metal and to its tube, a dielectric layer to one region; and the outline of a conductor to the cross-section of its one region"
 
 [modules.Engine]
 nouns = ["formula", "formulas", "impedance", "potential", "admittivity", "resistivity",
@@ -132,7 +132,7 @@ nouns = ["placement", "segment", "curve", "contour", "area", "centroid", "perime
 qualifiers = ["elliptic", "lowest", "stationary", "tangent"]
 
 [modules.BaseGeometry.verbs]
-draw = "draw a system, a design, a placed region, a shape, a contour, a path or a curve on a target, in the target's own primitives"
+draw = "draw a system, a design, a blueprint, a placed region, a shape, a contour, a path or a curve on a target, in the target's own primitives"
 bisect = "halve a bracket of a parameter where a predicate changes, to two parameters adjacent in nominal value"
 
 [modules.LineCableModelsGmshExt]
@@ -212,7 +212,7 @@ Region = "a part of one material in one cross-section"
 Stack = "parts layered outward, each resolved against the outline of the parts inside it"
 Terminal = "the name that identifies, within its scope, the circuit node of the conductive regions of a part"
 Repeat = "copies of a part at the placements of a pattern, each copy a scope of its terminals"
-Lay = "the helix that the copies of a repeat follow along the cable, or that gives, at the outer radius of the one region of a flattened conductor, the turns of its current"
+Lay = "the helix that the copies of a repeat follow along the cable, or that gives, at the outer radius of the one region that stands for a laid conductor, the turns of its current"
 Group = "the primitives of one conductor or of one dielectric layer inside a boundary, with the fill region between them"
 Packing = "the declaration that a group places the wires of its strand inside its container: round at places where no wire crosses, or with the outlines that a layout gives; the contents of that group, around the wires"
 PowerDiagram = "the layout of a packing that presses its wires: the cells of a power diagram of their places in the round strand, each wire keeping its area and its share of the voids"
@@ -221,8 +221,8 @@ CablePart = "a declared region with its resolved cross-section, the leaf of a re
 Assembly = "one unit of cable: its parts from the inside out, in its own frame; each design is one, and a cable that lies apart inside an enclosure is one"
 CableDesign = "a cable described: its resolved parts, its placed regions and the tables of its terminals and repeats"
 CableSystem = "the cables of a line in one cross-section, placed, with the conductor index of each terminal"
-CableBlueprint = "the equivalent of a cable design that flatten computes: the tube and the material of each conductor, the layers and the permeability of its interval, and the stacks with their members, axes and interior layers"
-flatten = "reduce a cable to what the coaxial model reads: a design to its blueprint; a flattened part to its rows in that blueprint; a stack to one region per terminal and per dielectric layer; a terminal to one region with the material that stands for its metal, under the lay that keeps the turns of its current; an enclosure, an assembly or a repeat to itself around its flattened contents; and the outline of a conductor to the cross-section of that one region"
+CableBlueprint = "the equivalent of a cable design that flatten computes: the regions of the equivalent cable, one per conductor and per dielectric layer; the tube and the material of each conductor, the layers and the permeability of its interval, and the stacks with their members, axes and interior layers"
+flatten = "reduce a cable to its equivalent: a design to its blueprint; a resolved part to its regions and its rows in that blueprint, a terminal to one region with the material that stands for its metal and to its tube, a dielectric layer to one region; and the outline of a conductor to the cross-section of its one region"
 "@design" = "the cable design built from the parts of a block, from the inside out"
 "@terminal" = "the terminal of a name around the parts of a block"
 "@at" = "a part at its coordinates and angle in the frame that lists it: a member of an assembly, or, with the conductor index of each terminal, a cable of a system"
@@ -407,7 +407,7 @@ winding = "the winding about a point: of a closed path its winding number, of a 
 support = "the radius of a circle about the origin that contains a shape, or the support function of a shape in a direction: its largest projection on that direction"
 distance = "the radius of the largest circle about the origin that a shape does not enter; of a curve, the distance of its nearest point from the origin; of a point or a placement, its distance from the origin"
 dimension = "the distance across the metal of a shape: twice the depth at which the inward parallel of its outline first degenerates; a circle's diameter, an annulus's thickness, a rectangle's smaller side; of a curve, the metal on its left, twice the depth at which its inward parallel degenerates: twice its smallest convex radius, infinite for a segment or a curve that turns away from its left"
-draw = "draw a system, a design, a placed region, a shape, a contour or a path on a target as the curves the target draws, returning what the target made"
+draw = "draw a system, a design, a blueprint, a placed region, a shape, a contour or a path on a target as the curves the target draws, returning what the target made"
 power_diagram = "the cells of the power diagram of sites with weights in a region: for each site, the contour of the points of the region where the squared distance to the site less its weight is the least; the cells of the Voronoi diagram for equal weights, and a contour of an empty path for a site with no cell"
 
 [register.BaseGeometry.private]

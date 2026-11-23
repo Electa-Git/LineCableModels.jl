@@ -1,21 +1,36 @@
 """
 $(TYPEDEF)
 
-Hold the equivalent of a cable design that [`flatten`](@ref) computes. A terminal of the
-design gives one conductor, an equivalent tube. The material of the tube reproduces the
-resistance and the geometric mean radius of the conductive regions of the terminal. The
-dielectric layers between a conductor and the next one are the layers of its interval. The
-conductors lie in concentric stacks, and each stack has its axis. The interior of an
-stack with an enclosure contains the stacks of its members.
+Hold the equivalent of a cable design that [`flatten`](@ref) computes. It contains the
+regions of the equivalent cable, and the tubes and the layers that the coaxial formulations
+read.
 
-The blueprint contains radii, materials and the permeability of each interval. It contains
-no `Lay`, `Repeat`, `Offset` or `Packing` of the design.
+Each terminal of the design gives one region and one conductor. The region is the
+cross-section of the conductor in one material. That material reproduces the resistance and
+the geometric mean radius of the conductive regions of the terminal. The conductor is an
+equivalent tube. A circle or an annulus is its own tube, and any other region takes
+Ametani's cylinder.
+
+The dielectric layers between a conductor and the next one are the layers of its interval,
+and each is one region. The conductors lie in concentric stacks, and each stack has its
+axis. The interior of a stack with an enclosure contains the stacks of its components. The
+fill of the enclosure is a region as the design places it.
+
+The blueprint contains cross-sections, radii, materials and the permeability of each
+interval. It contains no `Lay`, `Repeat`, `Offset` or `Packing` of the design.
 
 $(TYPEDFIELDS)
 """
-struct CableBlueprint{T <: Real, L <: AbstractVector{<:Material{T}}}
+struct CableBlueprint{T <: Real, L <: AbstractVector{<:Material{T}}, V <: AbstractVector}
     "Name of the cable."
     id::String
+    """
+    Regions of the equivalent cable in the frame of the cable, from the inside out. Each has
+    one material, and a conductor has the name of its terminal. A region declares its
+    cross-section, or its outline when the parts inside it perforate that cross-section.
+    Together the regions cover the cross-section of the cable.
+    """
+    regions::V
     "Inner radius of the tube of each conductor \\[m\\]."
     r_in::Vector{T}
     "Outer radius of the tube of each conductor \\[m\\]."
@@ -43,16 +58,17 @@ struct CableBlueprint{T <: Real, L <: AbstractVector{<:Material{T}}}
     positions::Vector{Tuple{T, T}}
     "Range of the interior layers of each stack, from its filler around its members."
     interior_ranges::Vector{UnitRange{Int}}
-    function CableBlueprint(id::String, r_in::Vector{T}, r_ex::Vector{T},
+    function CableBlueprint(id::String, regions::V, r_in::Vector{T}, r_ex::Vector{T},
             material::Vector{Material{T, :conductor}}, mu_r_ins::Vector{T},
             dielectric_ranges::Vector{UnitRange{Int}}, dielectric_r_in::Vector{T},
             dielectric_r_ex::Vector{T}, dielectric_material::L,
             stacks::Vector{UnitRange{Int}}, members::Vector{Vector{Int}},
             positions::Vector{Tuple{T, T}}, interior_ranges::Vector{UnitRange{Int}}
-    ) where {T <: Real, L <: AbstractVector{<:Material{T}}}
-        return new{T, L}(id, r_in, r_ex, material, mu_r_ins, dielectric_ranges,
-            dielectric_r_in, dielectric_r_ex, dielectric_material, stacks, members,
-            positions, interior_ranges)
+    ) where {
+            T <: Real, L <: AbstractVector{<:Material{T}}, V <: AbstractVector{<:CablePart}}
+        return new{T, L, V}(id, regions, r_in, r_ex, material, mu_r_ins,
+            dielectric_ranges, dielectric_r_in, dielectric_r_ex, dielectric_material,
+            stacks, members, positions, interior_ranges)
     end
 end
 
@@ -66,19 +82,36 @@ function Base.hash(blueprint::CableBlueprint, h::UInt)
         fieldnames(CableBlueprint); init = hash(:CableBlueprint, h))
 end
 
+# A blueprint draws its regions as a design does, each through its contour.
+function draw(target, blueprint::CableBlueprint)
+    return [draw(target, placed) for placed in blueprint.regions]
+end
+
 """
 $(TYPEDSIGNATURES)
 
-Reduce a cable design to its [`CableBlueprint`](@ref). The parts of the design form one
-stack of conductors about one axis, and the cable lies about its origin. A component of an
-[`Enclosure`](@ref) lies about the centroid of its first conductor. A component without a
-conductor lies at its placement, and it gives its components and its regions to the stack
-around it. The copies of a laid repeat follow its helix at the distance of their axes from
-its center. The overlength of the helix multiplies the resistivity of their conductors.
+Reduce a cable design to its [`CableBlueprint`](@ref), in one walk of its resolved parts.
+The parts of the design form one stack of conductors about one axis, and the cable lies
+about its origin. A component of an [`Enclosure`](@ref) lies about the centroid of its
+first conductor. A component without a conductor lies at its placement, and it gives its
+components and its regions to the stack around it. The copies of a laid repeat follow its
+helix at the distance of their axes from its center. The overlength of the helix multiplies
+the resistivity of their conductors.
 
-Each terminal becomes one region, as [`flatten`](@ref) of a stack gives it. A terminal over
-a circle or an annulus is its tube. Any other terminal takes Ametani's cylinder of the area
-``S`` and the perimeter ``l`` of its region:
+Each terminal becomes one region under its name. The conductive regions of the terminal
+carry direct current in parallel, and [`equivalent_rlcg`](@ref) gives their lumped
+quantities. The cross-section of the one region is the outline that the conductor
+declares, such as the container of the fill of a stranded conductor. Inside a round
+outline it is a circle, or an annulus that begins where the part inside it ends. Any other
+outline is the cross-section itself.
+
+The material of the region is the [`equivalent_material`](@ref) of that cross-section for
+those quantities. One conductive region that fills the cross-section and lies straight is
+the conductor itself, with its own material. The fill of the group of a conductor lies
+inside its region and is no layer.
+
+The region gives the tube of the conductor. A circle or an annulus is its own tube. Any
+other region takes Ametani's cylinder of its area ``S`` and its perimeter ``l``:
 
 ```math
 r_e = \\frac{l}{2\\pi}, \\qquad r_i = \\sqrt{r_e^2 - \\frac{S}{\\pi}}.
@@ -92,14 +125,19 @@ geometric mean radius ``g`` of the region, with ``S_0`` its own section:
 \\mu = \\frac{\\log r_e - \\log g}{\\log r_e - \\log \\operatorname{gmd}(S_0, S_0)}.
 ```
 
+A dielectric circle or annulus is one region. So is a group of dielectric regions in a
+circle or an annulus, such as a tape and its fill. The region of the group has the composite
+[`Material`](@ref) of its regions, each with its fraction of the area. Any other dielectric
+region keeps its cross-section.
+
 The dielectric regions after a terminal in its stack are the layers of its interval. A
 region that an offset declares around another outline than a circle is the annulus of
 its thickness outside the layer before it. A tube that such an offset declares around
 a filler other than a circle is the first conductor of its stack. It takes Ametani's
 cylinder of its own cross-section. The interval of a tube reaches from ``r_e``
 to ``r_d``, and its layer ``k`` of relative permeability ``\\mu_k`` reaches from ``a_k``
-to ``b_k``. The current of a laid conductor makes ``N`` turns per unit length, which the
-helix of its lay gives at the outer radius of its tube. The interval has
+to ``b_k``. The current of a laid conductor makes ``N`` turns per unit length. The
+interval has
 
 ```math
 \\mu_{ins} = \\frac{\\sum_k \\mu_k \\log(b_k / a_k)}{\\log(r_d / r_e)}
@@ -110,7 +148,8 @@ with the last factor evaluated as ``1 + 4 \\pi^2 N^2 r_d r_e \\sinh(u) / u``, wh
 ``u = \\log(r_d / r_e)``, and ``\\sinh(u) / u`` at its limit 1 for ``r_d = r_e``. An
 interval without layers has ``\\mu_{ins} = 1``. The permeability of each layer is unchanged.
 
-The interior of a stack with members begins with its filler. The filler is one
+An enclosure has no equivalent, and its fill is a region as the design places it. The
+interior of a stack with members begins with its filler. The filler is one
 layer of the fill's material, from the axis to the container of the enclosure. A
 container that is not round ends at the outer radius of Ametani's cylinder,
 ``l / 2\\pi`` for its perimeter ``l``.
@@ -125,19 +164,38 @@ conductor of a stack without members lies in no interval.
 
 - A [`CableBlueprint`](@ref) in the number type of the design.
 
+# Notes
+
+- The one region of a terminal stands for metals of one relative permeability. The method
+  warns when the conductive regions of the terminal have several. The region then keeps
+  their shares of the direct current. It leaves out the flux of the current of one metal in
+  another, and the exchange of current between the metals above DC. Magnetic metal with a
+  dielectric between it and the other metal is a terminal of its own, on the same
+  connection.
+
 # Errors
 
-- Throws the errors of [`flatten`](@ref) of a stack.
+- Throws `ArgumentError` when two parts of a stack declare one terminal.
+- Throws `ArgumentError` when two terminals of a stack are in contact, with no dielectric
+  of some width between them.
+- Throws `ArgumentError` when the conductive regions of a terminal have different
+  reference temperatures.
+- Throws `ArgumentError` when a terminal stands around the components of an enclosure.
+- Throws `ArgumentError` when a stack contains a part other than a terminal, a region, an
+  enclosure, or a group in a circle or an annulus.
+- Throws `ArgumentError` when an offset declares a dielectric layer directly around a
+  filler other than a circle.
 """
 function flatten(design::CableDesign{T}) where {T <: Real}
-    rows = (r_in = T[], r_ex = T[], material = Material{T, :conductor}[], turns = T[],
+    rows = (placed = design.regions, leaf = Ref(0), regions = CablePart[], r_in = T[],
+        r_ex = T[], material = Material{T, :conductor}[], turns = T[],
         dielectric_ranges = UnitRange{Int}[], dielectric_r_in = T[],
         dielectric_r_ex = T[], dielectric_material = Material{T}[],
         stacks = UnitRange{Int}[1:0], members = Vector{Int}[Int[]],
         positions = Tuple{T, T}[(zero(T), zero(T))],
         interior_ranges = UnitRange{Int}[1:0],
         fillers = Vector{Pair{Material{T}, T}}[Pair{Material{T}, T}[]])
-    foreach(item -> flatten(rows, Placement(0, 0), 1, 1, item), flatten(design.tree).items)
+    flatten(rows, Placement(0, 0), 1, 1, design.tree.parts)
     if isempty(rows.stacks[1])
         n = length(rows.r_in)
         rows.stacks[1] = (n + 1):n
@@ -162,20 +220,60 @@ function flatten(design::CableDesign{T}) where {T <: Real}
                     4π^2 * rows.turns[i]^2 * r_d * r_ex[i] *
                     (iszero(nominal(u)) ? one(u) : sinh(u) / u))
         end)
-    return CableBlueprint(design.id, r_in, r_ex, rows.material, mu_r_ins,
+    return CableBlueprint(design.id, rows.regions, r_in, r_ex, rows.material, mu_r_ins,
         dielectric_ranges, dielectric_r_in, dielectric_r_ex, dielectric_material,
         rows.stacks, rows.members, rows.positions, rows.interior_ranges)
 end
 
-# The rows of a blueprint come from one walk of the flattened stack of its design. `rows`
-# holds them, and each part of the stack adds its own. `a` is the stack of the part, and
-# `owner` the stack that takes the regions of a member without a conductor.
+# The regions and the rows of a blueprint come from one walk of the resolved parts of its
+# design. `rows` holds them, and each part adds its own. `frame` places the stack of the
+# part in the cable. `a` is that stack, and `owner` the stack that takes the regions of a
+# component without a conductor.
+#
+# The walk meets the leaves of the resolved parts in the order of `rows.placed`, the placed
+# regions of the design. `rows.leaf` counts the leaves that the walk has passed. A region
+# that the blueprint keeps takes its cross-section from the next placed region. The design
+# resolved that cross-section in the frame of the cable. The walk computes the
+# cross-section of a merged region alone.
 
-# A member in the frame `frame` of its cable is a stack about the centroid of its first
-# conductor, and a member of the stack `host`. A member without a conductor lies at its
+# The parts of a stack reduce from the inside out. Each takes the part before it, and the
+# first an `EmptyBoundary`. Each call below dispatches on a part at run time. Julia does
+# not specialize this method on `rows` and `frame`, and it passes them on as it got them.
+function flatten(@nospecialize(rows::NamedTuple), @nospecialize(frame::Placement),
+        a::Int, owner::Int, parts::AbstractVector{<:AbstractCablePart})
+    validate(parts, flatten)
+    flatten(rows, frame, a, owner, EmptyBoundary(), first(parts))
+    for k in 2:lastindex(parts)
+        flatten(rows, frame, a, owner, parts[k - 1], parts[k])
+    end
+    return nothing
+end
+
+# The terminals of a stack have one name each. A dielectric of some width lies between a
+# terminal and the next one. `gap` counts the parts from the terminal `i` to the next one.
+function validate(parts::AbstractVector{<:AbstractCablePart}, ::typeof(flatten))
+    names = [part.name for part in parts if part isa Terminal]
+    twice = findfirst(k -> names[k] in view(names, 1:(k - 1)), eachindex(names))
+    twice === nothing || throw(ArgumentError(
+        "the terminal :$(names[twice]) is declared in two parts of its stack; " *
+        "flatten reads the conductor of a terminal from one Terminal"))
+    i = findfirst(part -> part isa Terminal, parts)
+    i === nothing && return parts
+    while true
+        gap = findfirst(part -> part isa Terminal, view(parts, (i + 1):lastindex(parts)))
+        gap === nothing && break
+        all(isempty, view(parts, (i + 1):(i + gap - 1))) && throw(ArgumentError(
+            "the terminals :$(parts[i].name) and :$(parts[i + gap].name) are in contact with no dielectric between them and cannot be two terminals. A dielectric between two terminals is a region of the design between them. Metal of one phase in contact is one terminal."))
+        i += gap
+    end
+    return parts
+end
+
+# A component in the frame `frame` of its cable is a stack about the centroid of its first
+# conductor, and a member of the stack `host`. A component without a conductor lies at its
 # placement. Its members and its regions are those of `host`.
 function flatten(rows::NamedTuple, frame::Placement, host::Int,
-        stack::Stack)
+        parts::AbstractVector{<:AbstractCablePart})
     T = eltype(rows.r_in)
     l = length(rows.dielectric_r_in)
     push!(rows.stacks, 1:0)
@@ -183,30 +281,115 @@ function flatten(rows::NamedTuple, frame::Placement, host::Int,
     push!(rows.fillers, Pair{Material{T}, T}[])
     push!(rows.interior_ranges, (l + 1):l)
     a = length(rows.stacks)
-    k = findfirst(item -> item isa Terminal, stack.items)
+    k = findfirst(part -> part isa Terminal, parts)
     if k === nothing
         push!(rows.positions, (frame.x, frame.y))
-        foreach(item -> flatten(rows, frame, a, host, item), stack.items)
+        flatten(rows, frame, a, host, parts)
         n, l = length(rows.r_in), length(rows.dielectric_r_in)
         rows.stacks[a] = (n + 1):n
         rows.interior_ranges[a] = (l + 1):l
     else
-        push!(rows.positions, frame(centroid(boundary(stack.items[k]))))
-        foreach(item -> flatten(rows, frame, a, a, item), stack.items)
+        push!(rows.positions, frame(centroid(boundary(parts[k]))))
+        flatten(rows, frame, a, a, parts)
         push!(rows.members[host], a)
     end
-    return rows
+    return nothing
 end
 
-# The tube of a round conductor is its region. It is the next conductor of the stack
-# `a`, whose interior ends where its first conductor begins.
+# A component is the parts of its stack or of its assembly, or one part.
+function flatten(rows::NamedTuple, frame::Placement, host::Int, stack::Stack)
+    return flatten(rows, frame, host, stack.items)
+end
+function flatten(rows::NamedTuple, frame::Placement, host::Int, assembly::Assembly)
+    return flatten(rows, frame, host, assembly.parts)
+end
+function flatten(rows::NamedTuple, frame::Placement, host::Int, part::AbstractCablePart)
+    return flatten(rows, frame, host, AbstractCablePart[part])
+end
+
+# The conductive regions of a terminal carry direct current in parallel. `strands` lists
+# them, and the columns of the next method are vectors of one type each. The cross-section
+# of their one region begins at the outline of `inner`, the part before the terminal. The
+# walk passes the leaves of the terminal.
+function flatten(rows::NamedTuple, frame::Placement, a::Int, ::Int,
+        inner::Union{EmptyBoundary, AbstractCablePart}, terminal::Terminal)
+    strands = resolve(NamedTuple[], Placement(0, 0), 1.0, 0.0, terminal)
+    media = validate([strand.material for strand in strands], flatten, terminal)
+    leaf = rows.leaf
+    foreach(placed -> leaf[] += 1, terminal.part)
+    return flatten(rows, frame, a, terminal.name,
+        flatten(boundary(terminal.part), inner),
+        [strand.S for strand in strands], media,
+        [strand.ℓ for strand in strands], [strand.g for strand in strands],
+        [strand.N for strand in strands])
+end
+
+# `S` gives the cross-sections of the conductive regions of a terminal and `media` their
+# materials. `ℓ` gives their overlengths, `g` their geometric mean radii and `N` their
+# turns. One straight region that fills the cross-section `tube` is the conductor itself.
+# Any other regions give `tube` the material of their lumped quantities in parallel.
+function flatten(rows::NamedTuple, frame::Placement, a::Int, name::Symbol,
+        tube::AbstractPrimitive, S::Vector{<:AbstractShape}, media::Vector{<:Material},
+        ℓ::Vector{<:Real}, g::Vector{<:Real}, N::Vector{<:Real})
+    length(S) == 1 && only(S) == tube && isone(nominal(only(ℓ))) &&
+        return flatten(rows, frame, a, Region(name, tube, only(media)), only(N))
+    lumped = equivalent_rlcg(tube, S, media, ℓ, g, N)
+    return flatten(rows, frame, a,
+        Region(name, tube,
+            equivalent_material(tube, lumped.R, lumped.g, first(media).T0, lumped.alpha)),
+        lumped.N)
+end
+
+# A region that the blueprint keeps has the cross-section and the material of the placed
+# region `placed` of its design, under the tag `tag`. It declares that cross-section, or its
+# outline where the parts inside it perforate the cross-section.
+function flatten(tag::Symbol, placed::CablePart{<:Region, <:AbstractPrimitive})
+    return CablePart(Region(tag, placed.shape, placed.source.material), placed.shape)
+end
+function flatten(tag::Symbol, placed::CablePart{<:Region, <:PerforatedShape})
+    return CablePart(
+        Region(tag, boundary(placed.shape), placed.source.material), placed.shape)
+end
+
+# One region with all the metal of a terminal is its conductor, with its own material
+# under the name of the terminal. Its cross-section gives the tube of the conductor.
 function flatten(rows::NamedTuple, ::Placement, a::Int, ::Int,
-        terminal::Terminal{<:Region{<:Union{Circle, Annulus}}})
-    region = terminal.part
-    push!(rows.r_in, r_in(region.primitive))
-    push!(rows.r_ex, r_ex(region.primitive))
-    push!(rows.material, convert(Material{eltype(rows.r_in)}, region.material))
-    push!(rows.turns, 0)
+        ::Union{EmptyBoundary, AbstractCablePart}, terminal::Terminal{<:CablePart})
+    (; source, shape) = terminal.part
+    push!(rows.regions,
+        flatten(terminal.name, rows.placed[rows.leaf[] += 1]))
+    return flatten(rows, a, shape, source.material, 0)
+end
+
+# The helix of a conductor that one region and its lay declare gives the turns of its
+# current at the outer radius of its tube.
+function flatten(rows::NamedTuple, frame::Placement, a::Int, owner::Int,
+        inner::Union{EmptyBoundary, AbstractCablePart},
+        terminal::Terminal{<:Lay{<:Helix, <:CablePart}})
+    (; helix, part) = terminal.part
+    flatten(rows, frame, a, owner, inner, Terminal(terminal.name, part))
+    rows.turns[end] = helix.dir / pitch(helix, rows.r_ex[end])
+    return nothing
+end
+
+# The region `region` stands for the metal of a terminal, whose current makes `N` turns
+# per unit length. It joins the regions of the blueprint at its place in the cable, and its
+# cross-section gives the tube of the conductor.
+function flatten(rows::NamedTuple, frame::Placement, a::Int,
+        region::Region{<:AbstractPrimitive}, N::Real)
+    shape = resolve(frame, region.primitive)
+    push!(rows.regions, CablePart(Region(region.tag, shape, region.material), shape))
+    return flatten(rows, a, region.primitive, region.material, N)
+end
+
+# A circle or an annulus of the material `medium` is its own tube. It is the next conductor
+# of the stack `a`, whose interior ends where its first conductor begins.
+function flatten(rows::NamedTuple, a::Int, tube::Union{Circle, Annulus},
+        medium::CONDUCTOR, N::Real)
+    push!(rows.r_in, r_in(tube))
+    push!(rows.r_ex, r_ex(tube))
+    push!(rows.material, convert(Material{eltype(rows.r_in)}, medium))
+    push!(rows.turns, N)
     n, l = length(rows.r_in), length(rows.dielectric_r_in)
     push!(rows.dielectric_ranges, (l + 1):l)
     if isempty(rows.stacks[a])
@@ -215,22 +398,25 @@ function flatten(rows::NamedTuple, ::Placement, a::Int, ::Int,
     else
         rows.stacks[a] = first(rows.stacks[a]):n
     end
-    return rows
+    return nothing
 end
 
-# Any other conductor takes Ametani's cylinder of the area and the perimeter of its
-# cross-section `S`.
-function flatten(rows::NamedTuple, frame::Placement, a::Int,
-        owner::Int, terminal::Terminal{<:Region})
-    return flatten(rows, frame, a, owner, terminal, terminal.part.primitive)
-end
-function flatten(rows::NamedTuple, frame::Placement, a::Int,
-        owner::Int, terminal::Terminal{<:Region}, S::AbstractShape)
+# Any other cross-section `S` takes Ametani's cylinder of its area and its perimeter.
+function flatten(rows::NamedTuple, a::Int, S::AbstractShape, medium::CONDUCTOR, N::Real)
     r_e = perimeter(boundary(S)) / 2π
     r_i = nominal(r_e^2 - area(S) / π) <= tolerance(r_e)^2 ? zero(r_e) :
           sqrt(r_e^2 - area(S) / π)
-    return flatten(rows, frame, a, owner, terminal, S,
+    return flatten(rows, a, S, medium, N,
         iszero(nominal(r_i)) ? Circle(r_e) : Annulus(r_i, r_e))
+end
+
+# The tube `tube` stands for a conductor of the cross-section `S`. Its material gives it the
+# resistance and the geometric mean radius of `S`.
+function flatten(rows::NamedTuple, a::Int, S::AbstractShape, medium::CONDUCTOR, N::Real,
+        tube::Union{Circle, Annulus})
+    return flatten(rows, a, tube,
+        equivalent_material(tube, medium.rho / area(S), gmr(S, medium.mu_r), medium.T0,
+            medium.alpha), N)
 end
 
 # A part that an offset declares around another outline than a circle begins where the
@@ -238,9 +424,9 @@ end
 # stack. In a stack with a conductor, they are the layers of its last conductor, or
 # its conductors. Before the first conductor, they are the layers of the interior. A part
 # around a filler other than a circle has none.
-function flatten(rows::NamedTuple, frame::Placement, a::Int,
-        owner::Int,
-        part::Union{Region{<:Offset},
+function flatten(rows::NamedTuple, frame::Placement, a::Int, owner::Int,
+        ::Union{EmptyBoundary, AbstractCablePart},
+        part::Union{CablePart{<:Region{<:Offset}, <:PerforatedShape},
             Terminal{<:CablePart{<:Region{<:Offset}, <:PerforatedShape}}})
     tubes = rows.stacks[a]
     span = isempty(tubes) ? rows.interior_ranges[a] : rows.dielectric_ranges[last(tubes)]
@@ -250,66 +436,86 @@ end
 
 # Such a conductor is the tube of its thickness outside the last of the radii `before`.
 # With none before it, it takes Ametani's cylinder of its own cross-section.
-function flatten(rows::NamedTuple, frame::Placement, a::Int,
-        owner::Int, terminal::Terminal{<:CablePart{<:Region{<:Offset}, <:PerforatedShape}},
+function flatten(rows::NamedTuple, ::Placement, a::Int, ::Int,
+        terminal::Terminal{<:CablePart{<:Region{<:Offset}, <:PerforatedShape}},
         before::AbstractVector{<:Real})
-    placed = terminal.part
-    conductor = Terminal(terminal.name, placed.source)
-    isempty(before) &&
-        return flatten(rows, frame, a, owner, conductor, placed.shape)
+    (; source, shape) = terminal.part
+    push!(rows.regions,
+        flatten(terminal.name, rows.placed[rows.leaf[] += 1]))
+    isempty(before) && return flatten(rows, a, shape, source.material, 0)
     r = last(before)
-    return flatten(rows, frame, a, owner, conductor, placed.shape,
-        Annulus(r, r + placed.source.primitive.t))
+    return flatten(rows, a, shape, source.material, 0,
+        Annulus(r, r + source.primitive.t))
 end
 
 # Such a dielectric layer is the annulus of its thickness outside the last of the radii
 # `before`. With none before it, it has no radius to begin at.
-function flatten(rows::NamedTuple, frame::Placement, a::Int,
-        owner::Int, region::Region{<:Offset}, before::AbstractVector{<:Real})
+function flatten(rows::NamedTuple, ::Placement, a::Int, owner::Int,
+        placed::CablePart{<:Region{<:Offset}, <:PerforatedShape},
+        before::AbstractVector{<:Real})
+    region = placed.source
     isempty(before) && throw(ArgumentError(
         "the region :$(region.tag) declares an Offset from the outline of a filler that is not round; " *
         "the coaxial input begins such a layer at the outer radius of a conductor or of a layer around one"))
+    push!(rows.regions,
+        flatten(region.tag, rows.placed[rows.leaf[] += 1]))
     r = last(before)
-    return flatten(rows, frame, a, owner,
-        Region(region.tag, Annulus(r, r + region.primitive.t), region.material))
+    return flatten(rows, a, owner, Annulus(r, r + region.primitive.t), region.material)
 end
 
-# The tube `tube` stands for a conductor of the cross-section `S`. Its material gives it the
-# resistance and the geometric mean radius of `S`.
-function flatten(rows::NamedTuple, frame::Placement, a::Int,
-        owner::Int, terminal::Terminal{<:Region}, S::AbstractShape,
-        tube::Union{Circle, Annulus})
-    medium = terminal.part.material
-    return flatten(rows, frame, a, owner,
-        Terminal(terminal.name,
-            Region(terminal.part.tag, tube, medium.rho / area(S), gmr(S, medium.mu_r),
-                medium.T0, medium.alpha)))
+# A dielectric annulus is one region of the blueprint, and one layer.
+function flatten(rows::NamedTuple, ::Placement, a::Int, owner::Int,
+        ::Union{EmptyBoundary, AbstractCablePart}, placed::CablePart{<:Region, <:Annulus})
+    (; source, shape) = placed
+    push!(rows.regions,
+        flatten(source.tag, rows.placed[rows.leaf[] += 1]))
+    return flatten(rows, a, owner, shape, source.material)
 end
 
-# The helix of a laid conductor gives its turns at the outer radius of its tube.
-function flatten(rows::NamedTuple, frame::Placement, a::Int,
-        owner::Int, terminal::Terminal{<:Lay})
-    (; helix, part) = terminal.part
-    flatten(rows, frame, a, owner, Terminal(terminal.name, part))
-    rows.turns[end] = helix.dir / pitch(helix, rows.r_ex[end])
-    return rows
+# Any other dielectric region lies inside the first conductor or the members of its stack,
+# and joins the filler.
+function flatten(rows::NamedTuple, ::Placement, ::Int, owner::Int,
+        ::Union{EmptyBoundary, AbstractCablePart}, placed::CablePart)
+    (; source, shape) = placed
+    push!(rows.regions,
+        flatten(source.tag, rows.placed[rows.leaf[] += 1]))
+    push!(rows.fillers[owner],
+        convert(Material{eltype(rows.r_in)}, source.material) => area(shape))
+    return nothing
+end
+
+# The regions of a dielectric group tile its container, a circle or an annulus. They are
+# one layer, and one region of their composite material by their fractions of the area.
+# The walk passes the leaves of the group.
+function flatten(rows::NamedTuple, frame::Placement, a::Int, owner::Int,
+        ::Union{EmptyBoundary, AbstractCablePart},
+        group::Group{<:CablePart{
+            <:Region, <:PerforatedShape{<:Real, <:Union{Circle, Annulus}}}})
+    container = group.fill.shape.outer
+    pieces = CablePart[]
+    foreach(placed -> push!(pieces, placed), group)
+    A = [area(placed.shape) for placed in pieces]
+    rows.leaf[] += length(pieces)
+    layer = Annulus(r_in(container), r_ex(container), container.at)
+    medium = Material([placed.source.material for placed in pieces], A ./ sum(A))
+    shape = resolve(frame, layer)
+    push!(rows.regions, CablePart(Region(group.fill.source.tag, shape, medium), shape))
+    return flatten(rows, a, owner, layer, medium)
 end
 
 # A dielectric annulus after a conductor of its stack is a layer of the interval of that
 # conductor. Before the first conductor and outside the members of the stack, it is a layer
 # of the interior. Before the members, or in a stack without a conductor, it joins the
 # filler of the stack `owner`.
-function flatten(rows::NamedTuple, ::Placement, a::Int, owner::Int,
-        region::Region{<:Annulus})
+function flatten(rows::NamedTuple, a::Int, owner::Int, layer::Annulus, medium::Material)
     T = eltype(rows.r_in)
     if owner != a || isempty(rows.stacks[a]) && isempty(rows.members[a])
-        push!(rows.fillers[owner],
-            convert(Material{T}, region.material) => area(region.primitive))
-        return rows
+        push!(rows.fillers[owner], convert(Material{T}, medium) => area(layer))
+        return nothing
     end
-    push!(rows.dielectric_r_in, r_in(region.primitive))
-    push!(rows.dielectric_r_ex, r_ex(region.primitive))
-    push!(rows.dielectric_material, convert(Material{T}, region.material))
+    push!(rows.dielectric_r_in, r_in(layer))
+    push!(rows.dielectric_r_ex, r_ex(layer))
+    push!(rows.dielectric_material, convert(Material{T}, medium))
     l = length(rows.dielectric_r_in)
     if isempty(rows.stacks[a])
         rows.interior_ranges[a] = (isempty(rows.interior_ranges[a]) ? l :
@@ -318,25 +524,23 @@ function flatten(rows::NamedTuple, ::Placement, a::Int, owner::Int,
         i = last(rows.stacks[a])
         rows.dielectric_ranges[i] = first(rows.dielectric_ranges[i]):l
     end
-    return rows
+    return nothing
 end
 
-# Any other dielectric region declared by a primitive lies inside the first conductor or the
-# members of its stack, and joins the filler.
-function flatten(rows::NamedTuple, ::Placement, ::Int, owner::Int,
-        region::Region{<:AbstractPrimitive})
-    push!(rows.fillers[owner],
-        convert(Material{eltype(rows.r_in)}, region.material) => area(region.primitive))
-    return rows
+# Any other part is no layer of a stack.
+function flatten(::NamedTuple, ::Placement, ::Int, ::Int,
+        ::Union{EmptyBoundary, AbstractCablePart}, part::AbstractCablePart)
+    throw(ArgumentError(
+        "flatten forms a layer of a stack from a region or from a group in a circle or " *
+        "an annulus; a $(nameof(typeof(part))) of the stack is neither"))
 end
 
 # The filler of an enclosure ends at the outer radius of the circle that stands for its
 # container. A circle or an annulus is its own circle. Any other container takes the outer
 # radius of Ametani's cylinder, from its perimeter.
-function flatten(rows::NamedTuple, frame::Placement, a::Int,
-        owner::Int, enclosure::Enclosure{<:CablePart})
-    return flatten(rows, frame, a, owner, enclosure,
-        enclosure.fill.shape.outer)
+function flatten(rows::NamedTuple, frame::Placement, a::Int, owner::Int,
+        ::Union{EmptyBoundary, AbstractCablePart}, enclosure::Enclosure{<:CablePart})
+    return flatten(rows, frame, a, owner, enclosure, enclosure.fill.shape.outer)
 end
 function flatten(rows::NamedTuple, frame::Placement, a::Int,
         owner::Int, enclosure::Enclosure{<:CablePart}, container::AbstractShape)
@@ -344,18 +548,21 @@ function flatten(rows::NamedTuple, frame::Placement, a::Int,
         Circle(perimeter(boundary(container)) / 2π))
 end
 
-# An enclosure gives its members, then its fill. The fill is the filler of the interior of
-# its stack, from the axis to the circle `container`. The regions that joined
-# the filler share its material by their areas. The cross-section of the resolved fill is its
-# container without the outlines of its members.
+# An enclosure gives its components, then its fill. The fill is a region of the blueprint
+# as the design places it: an enclosure has no equivalent. For the coaxial model, the fill
+# is the filler of the interior of its stack, from the axis to the circle `container`. The
+# regions that joined the filler share its material by their areas. The cross-section of
+# the resolved fill is its container without the outlines of its components.
 function flatten(rows::NamedTuple, frame::Placement, a::Int,
         owner::Int, enclosure::Enclosure{<:CablePart}, container::Union{Circle, Annulus})
     T = eltype(rows.r_in)
     flatten(rows, frame, a, owner, enclosure.components)
     fill, media = enclosure.fill, rows.fillers[owner]
+    push!(rows.regions,
+        flatten(fill.source.tag, rows.placed[rows.leaf[] += 1]))
     (owner != a || !isempty(media)) &&
         push!(media, convert(Material{T}, fill.source.material) => area(fill.shape))
-    owner == a || return rows
+    owner == a || return nothing
     push!(rows.dielectric_r_in, zero(T))
     push!(rows.dielectric_r_ex, r_ex(container))
     push!(rows.dielectric_material,
@@ -363,7 +570,7 @@ function flatten(rows::NamedTuple, frame::Placement, a::Int,
         Material(first.(media), last.(media) ./ sum(last, media)))
     l = length(rows.dielectric_r_in)
     rows.interior_ranges[a] = l:l
-    return rows
+    return nothing
 end
 
 # Each placed component of an enclosure and each copy of a repeat is a member at its
@@ -373,33 +580,41 @@ function flatten(rows::NamedTuple, frame::Placement, ::Int,
     foreach(
         component -> flatten(rows, frame * component.first, owner, component.second),
         components)
-    return rows
+    return nothing
 end
 function flatten(rows::NamedTuple, frame::Placement, ::Int,
         owner::Int, repeat::Repeat)
     foreach(at -> flatten(rows, frame * at, owner, repeat.part),
         repeat.pattern)
-    return rows
+    return nothing
 end
 
 # Each copy of a laid repeat is a member at its placement. It follows the helix at the
 # distance of its axis from the center of the lay. The overlength of the helix multiplies
-# the resistivity of its conductors. The helix lies about another axis than theirs and does
-# not turn their current.
+# the resistivity of its conductors, in their tubes and in their regions. The helix lies
+# about another axis than theirs and does not turn their current.
 function flatten(rows::NamedTuple, frame::Placement, ::Int, owner::Int,
         lay::Lay{<:Helix, <:Repeat})
     repeat = lay.part
     for at in repeat.pattern
-        n, a = length(rows.material), length(rows.stacks)
+        n, a, m = length(rows.material), length(rows.stacks), length(rows.regions)
         flatten(rows, frame * at, owner, repeat.part)
         x, y = rows.positions[a + 1]
         ℓ = overlength(lay.helix, hypot(x - frame.x, y - frame.y))
-        for i in (n + 1):length(rows.material)
-            medium = rows.material[i]
-            rows.material[i] = Material(Val(:conductor), ℓ * medium.rho, medium.eps_r,
-                medium.mu_r, medium.T0, medium.alpha, medium.rho_thermal,
-                medium.theta_max, medium.tan_delta, medium.sigma_solar)
+        # The conductors of the copy have one region each, in the order of their tubes.
+        metal = findall(placed -> placed.source.material isa CONDUCTOR,
+            view(rows.regions, (m + 1):length(rows.regions)))
+        for (i, k) in zip((n + 1):length(rows.material), metal .+ m)
+            (; source, shape) = rows.regions[k]
+            tube,
+            own = map((rows.material[i], source.material)) do medium
+                return Material(Val(:conductor), ℓ * medium.rho, medium.eps_r,
+                    medium.mu_r, medium.T0, medium.alpha, medium.rho_thermal,
+                    medium.theta_max, medium.tan_delta, medium.sigma_solar)
+            end
+            rows.material[i] = tube
+            rows.regions[k] = CablePart(Region(source.tag, source.primitive, own), shape)
         end
     end
-    return rows
+    return nothing
 end

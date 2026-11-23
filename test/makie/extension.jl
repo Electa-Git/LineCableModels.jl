@@ -31,12 +31,16 @@ include("../datamodel/shape_gallery.jl")
         end
     end
 
-    @testset "a design and a system are one polygon per region, in its material" begin
+    @testset "a design, a system and a blueprint are one polygon per region, in its material" begin
         problem = only(problem
         for (name, problem) in REFERENCES
         if name == "coaxial_circular_strands")
         design = only(problem.system.designs)
-        for subject in (design, problem.system)
+        blueprint = LineCableModels.flatten(design)
+        # The blueprint has one region per conductor and per layer, where the design has
+        # one per wire.
+        @test length(blueprint.regions) == 8 < length(design.regions)
+        for subject in (design, problem.system, blueprint)
             spec = Makie.convert_arguments(Poly, subject)
             polygons = only(spec.args)
             @test length(polygons) == length(subject.regions)
@@ -46,7 +50,9 @@ include("../datamodel/shape_gallery.jl")
                   [Makie.to_color(placed.source.material) for placed in subject.regions]
         end
         @test Makie.plottype(design) === Poly
+        @test Makie.plottype(blueprint) === Poly
         @test Makie.preferred_axis_attributes(Axis, design).title == design.id
+        @test Makie.preferred_axis_attributes(Axis, blueprint).title == design.id
     end
 
     @testset "a conductor's color is graded by its resistivity" begin

@@ -2,7 +2,7 @@
     LineCableModelsMakieExt
 
 Draw the cross-section of a cable with Makie. `plot` draws a contour, an `AbstractShape`, a
-placed region, a cable design or a cable system as filled polygons. Each region takes the
+placed region, a cable design, a cable blueprint or a cable system as filled polygons. Each region takes the
 color of its material, and both axes have equal scale. The methods of `draw` take Makie's
 plot type `Poly` as the target. The other methods extend Makie's `plottype`,
 `convert_arguments`, `preferred_axis_attributes` and `to_color`. Coordinates are in \\[m\\].
@@ -28,7 +28,8 @@ using LineCableModels.Commons: nominal
 using LineCableModels.Materials: Material
 import LineCableModels.BaseGeometry: draw
 using LineCableModels.BaseGeometry: Segment, Arc, EllipticArc, Curve, Contour, turn
-using LineCableModels.DataModel: AbstractShape, CablePart, CableDesign, CableSystem
+using LineCableModels.DataModel: AbstractShape, CablePart, CableDesign, CableSystem,
+                                 CableBlueprint
 
 """
 $(TYPEDSIGNATURES)
@@ -75,10 +76,13 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Return `Poly`, the plot type of a contour, an `AbstractShape`, a placed region, a cable design
-and a cable system. `plot(subject)` draws filled polygons.
+Return `Poly`, the plot type of a contour, an `AbstractShape`, a placed region, a cable
+design, a cable blueprint and a cable system. `plot(subject)` draws filled polygons.
 """
-Makie.plottype(::Union{Contour, AbstractShape, CablePart, CableDesign, CableSystem}) = Poly
+function Makie.plottype(::Union{
+        Contour, AbstractShape, CablePart, CableDesign, CableSystem, CableBlueprint})
+    return Poly
+end
 
 """
 $(TYPEDSIGNATURES)
@@ -105,11 +109,12 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Return the `PlotSpec` of a cable design or a cable system. It holds the polygons of
-`subject.regions` in their order. Each polygon comes from `draw` and takes the color of its
+Return the `PlotSpec` of a cable design, a cable blueprint or a cable system. It holds the
+polygons of `subject.regions` in their order. Each polygon comes from `draw` and takes the color of its
 region's material. The strokes are black, of width 0.5. Coordinates are in \\[m\\].
 """
-function Makie.convert_arguments(P::Type{<:Poly}, subject::Union{CableDesign, CableSystem})
+function Makie.convert_arguments(
+        P::Type{<:Poly}, subject::Union{CableDesign, CableSystem, CableBlueprint})
     return PlotSpec(:Poly, draw(P, subject);
         color = [placed.source.material for placed in subject.regions],
         strokecolor = :black, strokewidth = 0.5)
@@ -129,12 +134,12 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Return the attributes of the axis of a cable design or a cable system, with the identifier
-`subject.id` as the title. The axes take equal scale, and the limits widen until the axis
+Return the attributes of the axis of a cable design, a cable blueprint or a cable system,
+with the identifier `subject.id` as the title. The axes take equal scale, and the limits widen until the axis
 fills its place in the figure.
 """
 function Makie.preferred_axis_attributes(
-        ::Type{Axis}, subject::Union{CableDesign, CableSystem})
+        ::Type{Axis}, subject::Union{CableDesign, CableSystem, CableBlueprint})
     return (autolimitaspect = 1, title = subject.id)
 end
 

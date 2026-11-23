@@ -92,12 +92,6 @@ function Base.hash(packing::Packing{L}, h::UInt) where {L}
     return hash(packing.part, hash(L, hash(:Packing, h)))
 end
 
-# The flattened form of a group of packed wires is that of the group of its wires, round
-# at their places.
-function flatten(items::Vector{AbstractCablePart}, group::Group{<:CablePart, <:Packing})
-    return flatten(items, Group(group.fill, group.contents.part))
-end
-
 """
 $(TYPEDSIGNATURES)
 

@@ -181,6 +181,12 @@ of the insulation interval of the conductor and the relative permeability of tha
 `mu_r_ins`. The function reduces the lays, the repeats, the offsets and the packings of the
 design to these values.
 
+The blueprint also lists the regions of the equivalent cable, in `regions`. Each conductor
+is one region of one material, under the name of its terminal, and each dielectric layer is
+one region. A conductor that is not round keeps its cross-section, and so does a layer
+around it. With Makie loaded, `plot(blueprint)` draws these regions as `plot(design)` draws
+those of the design.
+
 Each terminal is one conductor. Its tube spans its conductive regions and the fillers
 between them, and its material reproduces the DC resistance and the geometric mean radius
 of those regions. A strand laid on a helix is longer than the cable by its overlength,

@@ -169,7 +169,10 @@ enclosure lies inside its container. Every conductive region belongs to a termin
 
 `flatten(design)` reduces a design to its `CableBlueprint` for the coaxial formulations.
 The design is the declaration and its geometry, and the blueprint is the equivalent that
-`flatten` computes from them. Each terminal becomes one tube. A conductor that is not round
+`flatten` computes from them, in one walk of the resolved tree. The blueprint lists the
+regions of the equivalent cable and the rows that the coaxial formulations read.
+
+Each terminal becomes one region of one material and one tube. A conductor that is not round
 takes Ametani's cylinder. The dielectric layers between two consecutive conductors form the
 interval of the inner one. The regions of a stack around its members form the interior
 of that stack.

@@ -5,7 +5,8 @@ Hold the numerical input of a computation in the coaxial model. Each conductor o
 is an equivalent tube, and the dielectric layers of its interval surround it. Each cable has
 a center and an outer radius. Its plan comes from [`reductions`](@ref) under the `bundle`
 and `kron` options of the formulation. `CoaxialInput(problem, options)` builds the input
-once from the flattened designs and from the placements and the connections of the system.
+once from the blueprints of the designs and from the placements and the connections of the
+system.
 The values have the problem's type `T`, and the conductors follow the terminals of the
 system, cable by cable and from the inside out.
 

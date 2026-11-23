@@ -2,8 +2,8 @@
 
 Each block of this page declares one cable, or one system of the cables above it, and draws
 its cross-section with `plot`. The
-package adds the method of `plot` for designs and systems when Makie loads, here through
-CairoMakie. Makie exports a `Circle` of its own, so the line `using LineCableModels: Circle`
+package adds the method of `plot` for designs, blueprints and systems when Makie loads, here
+through CairoMakie. Makie exports a `Circle` of its own, so the line `using LineCableModels: Circle`
 after `using LineCableModels, CairoMakie` selects the primitive of the package.
 
 ```@setup gallery
@@ -533,6 +533,16 @@ cable_220kv = let
         Region(:hdpe_oversheath, Offset(4.8e-3), pe))
 end
 plot(cable_220kv)
+```
+
+### Equivalent of the 220 kV cable
+
+The blueprint of the cable above, as `LineCableModels.flatten` computes it. The 366 wires of
+the core and their fill are one circle of one material. The 65 wires of the screen are one
+annulus.
+
+```@example gallery
+plot(LineCableModels.flatten(cable_220kv))
 ```
 
 ## Segmental conductors

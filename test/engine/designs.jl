@@ -244,7 +244,7 @@
 
     # A rectangular fill contains a straight wire and a course of wires in a lay about it.
     # A wire of the course has the overlength of the lay and makes one turn per lay length.
-    # The helix of the flattened conductor has the lay length of the turns of its current.
+    # The turns of the current of the conductor enter the permeability of its interval.
     @testset "laid wires inside a rectangle keep their turns" begin
         a = 1.0e-3
         design = build(CableDesign, "bar",
@@ -254,8 +254,6 @@
             Region(:insulation, Offset(1.0e-3), polymer))
         ℓ = hypot(1, π / 14)
         N = 6 / ℓ / (1 + 6 / ℓ) / (2 * 2a * 14)
-        helix = first(flatten(design.tree).items).part.helix
-        @test helix.dir / pitch(helix, 1.0) ≈ N rtol = 1e-12
         input = coaxial(design)
         r_e, r_d = only(input.r_ex), only(input.r_ins_ex)
         u = log(r_d / r_e)
@@ -1047,12 +1045,9 @@
                 [5a 8.0e-3; 8.0e-3 16.0e-3; 17.1e-3 19.1e-3],
                 [wire / (1 + 18 / ℓ), copper.rho * hypot(1, π / 10) / (40π * b^2 + w * t)])]
         for (design, tubes, layers, R) in cases
-            flat = flatten(design.tree)
-            @test all(flat.items) do item
-                region = item isa Terminal ?
-                         (item.part isa Lay ? item.part.part : item.part) : item
-                return region.primitive isa Union{Circle, Annulus}
-            end
+            # The regions of the blueprint of a round cable are circles and annuli.
+            @test all(placed -> placed.shape isa Union{Circle, Annulus},
+                flatten(design).regions)
             input = coaxial(design)
             @test [input.r_in input.r_ex] ≈ tubes rtol = 1e-12
             @test [input.dielectric_r_in input.dielectric_r_ex] ≈ layers rtol = 1e-12
@@ -1060,19 +1055,14 @@
                    for (medium, r_i, r_e) in zip(input.material, input.r_in, input.r_ex)] ≈
                   R rtol = 1e-12
             names = Tuple(row.name for row in design.terminals)
-            direct,
-            flattened = map((design, build(CableDesign, design.id, flat.items...))) do cable
-                system = build(CableSystem, [cable], [Placement(0.0, -1.0)];
-                    connections = [NamedTuple{names}(Tuple(eachindex(names)))],
-                    id = cable.id, line_length = 1.0)
-                return compute(
-                    LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
-                        frequencies = [50.0, 1.0e4]),
-                    CoaxialFormulation())
-            end
-            @test size(direct.Z) == (length(names), length(names), 2)
-            @test direct.Z ≈ flattened.Z rtol = 1e-12
-            @test direct.Y ≈ flattened.Y rtol = 1e-12
+            system = build(CableSystem, [design], [Placement(0.0, -1.0)];
+                connections = [NamedTuple{names}(Tuple(eachindex(names)))],
+                id = design.id, line_length = 1.0)
+            result = compute(
+                LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
+                    frequencies = [50.0, 1.0e4]),
+                CoaxialFormulation())
+            @test size(result.Z) == (length(names), length(names), 2)
         end
     end
 

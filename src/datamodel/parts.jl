@@ -76,11 +76,6 @@ function resolve(outline::Union{EmptyBoundary, AbstractShape}, region::Region,
     push!(regions, CablePart(region, shape))
     return Pair{AbstractCablePart, AbstractShape}(last(regions), boundary(shape))
 end
-# A resolved part resolves again as its declaration.
-function resolve(outline::Union{EmptyBoundary, AbstractShape}, placed::CablePart,
-        regions::Vector{CablePart})
-    return resolve(outline, placed.source, regions)
-end
 
 # An offset is a distance from the outline of the part before it in its stack, and a first
 # part has none. The fill of a first group or enclosure is such a region.
@@ -552,16 +547,17 @@ The helix has the [`pitch`](@ref) and [`overlength`](@ref) at that radius, the p
 by the direction of the helix. A copy at the radius 0 lies straight, with an infinite pitch
 and an overlength of 1.
 
-A lay over one region is a conductor that [`flatten`](@ref) reduced. Its region stands for
-laid metal, and the helix gives the turns of its current per unit length. A helix that a
-lay ratio or a lay angle declares gives them at the outer radius of the region.
+A lay over one region declares a laid conductor by the one region that stands for its
+metal. The resistance of the region includes the overlength of the metal, and the helix
+gives the turns of its current per unit length. A helix that a lay ratio or a lay angle
+declares gives them at the outer radius of the region.
 
 $(TYPEDFIELDS)
 """
 struct Lay{H <: Helix, R <: Union{Repeat, Region, CablePart}} <: AbstractCablePart
     "Helix that the copies follow."
     helix::H
-    "Repeat whose copies the helix lays, or the one region of a flattened conductor."
+    "Repeat whose copies the helix lays, or the one region that stands for a laid conductor."
     part::R
     function Lay(helix::H,
             part::R) where {H <: Helix, R <: Union{Repeat, Region, CablePart}}
@@ -685,12 +681,6 @@ function resolve(outline::Union{EmptyBoundary, AbstractShape}, fill::Region,
              for k in findall(resolve(Bool[], resolved.first))]
     push!(regions, CablePart(fill, PerforatedShape(container, holes)))
     return Pair{Any, AbstractShape}(resolved.first, boundary(container))
-end
-# A resolved fill resolves again as its declaration.
-function resolve(outline::Union{EmptyBoundary, AbstractShape}, fill::CablePart,
-        contents::Union{
-            AbstractCablePart, Tuple{Vararg{Pair{<:Placement, <:AbstractCablePart}}}}, regions::Vector{CablePart})
-    return resolve(outline, fill.source, contents, regions)
 end
 
 # A resolved part says which of its regions are outermost, inside no other region of the
@@ -816,10 +806,13 @@ function Base.hash(enclosure::Enclosure, h::UInt)
     return hash(enclosure.components, hash(enclosure.fill, hash(:Enclosure, h)))
 end
 
-# A region is empty when its cross-section has no width. An enclosure or an assembly is
-# never empty.
+# A region is empty when its cross-section has no width. The declaration of a placed region
+# says so for it, and the fill of a group for the group. An enclosure, an assembly, a
+# repeat or a lay is never empty.
 Base.isempty(region::Region) = isempty(region.primitive)
-Base.isempty(::Union{Enclosure, Assembly}) = false
+Base.isempty(placed::CablePart) = isempty(placed.source)
+Base.isempty(group::Group) = isempty(group.fill)
+Base.isempty(::Union{Enclosure, Assembly, Repeat, Lay}) = false
 
 # `foreach` calls `f` on each region of a part, from the inside out. A repeat gives the
 # region of its part once for each copy, and a group its contents before its fill.
@@ -885,8 +878,8 @@ function resolve(strands::Vector, at::Placement, ℓ::Real, N::Real,
     return strands
 end
 
-# A lay over one region is a conductor that `flatten` reduced. The resistance of the region
-# includes the overlength of its metal, and its helix adds the turns of its current.
+# A lay over one region declares a laid conductor by that region. The resistance of the
+# region includes the overlength of its metal, and its helix adds the turns of its current.
 function resolve(strands::Vector, at::Placement, ℓ::Real, N::Real,
         lay::Lay{<:Helix, <:CablePart})
     return resolve(strands, at, ℓ,
