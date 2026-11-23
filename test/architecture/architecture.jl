@@ -172,20 +172,27 @@ end
     end
 
     @testset "Commons admission" begin
-        @test Guards.commons_admission(methods, tree, homes) == Dict{String, Int}()
+        found = Guards.commons_admission(methods, tree, homes)
+        isempty(found) || display(Docs.doc(Guards.commons_admission))
+        @test found == Dict{String, Int}()
     end
 
     @testset "reserved vocabulary" begin
-        @test Guards.reserved_vocabulary(files, directory, Guards.VOCABULARY) ==
-              Dict{String, Int}()
+        found = Guards.reserved_vocabulary(files, directory, Guards.VOCABULARY)
+        isempty(found) || display(Docs.doc(Guards.reserved_vocabulary))
+        @test found == Dict{String, Int}()
     end
 
     @testset "literal fingerprints" begin
-        @test Guards.fingerprints(files, directory) == Dict{String, Int}()
+        found = Guards.fingerprints(files, directory)
+        isempty(found) || display(Docs.doc(Guards.fingerprints))
+        @test found == Dict{String, Int}()
     end
 
     @testset "clones of Commons bodies" begin
-        @test Guards.clones(files, methods, tree) == Dict{String, Int}()
+        found = Guards.clones(files, methods, tree)
+        isempty(found) || display(Docs.doc(Guards.clones))
+        @test found == Dict{String, Int}()
     end
 
     @testset "clones of every body" begin
@@ -220,7 +227,9 @@ end
     end
 
     @testset "boxed captures" begin
-        @test Guards.boxed_captures(methods, tree) == Dict{String, Int}()
+        found = Guards.boxed_captures(methods, tree)
+        isempty(found) || display(Docs.doc(Guards.boxed_captures))
+        @test found == Dict{String, Int}()
     end
 
     @testset "typed values" begin
@@ -231,17 +240,23 @@ end
 
     @testset "Val tags" begin
         names = Guards.TOML.parsefile(joinpath(@__DIR__, "names.toml"))
-        @test Guards.val_tags(methods, tree, names) == Dict{String, Int}()
+        found = Guards.val_tags(methods, tree, names)
+        isempty(found) || display(Docs.doc(Guards.val_tags))
+        @test found == Dict{String, Int}()
     end
 
     @testset "formula registry" begin
         names = Guards.TOML.parsefile(joinpath(@__DIR__, "names.toml"))
-        @test Guards.formula_registry(methods, tree, names) == Dict{String, Int}()
+        found = Guards.formula_registry(methods, tree, names)
+        isempty(found) || display(Docs.doc(Guards.formula_registry))
+        @test found == Dict{String, Int}()
     end
 
     @testset "naming rule" begin
         names = Guards.TOML.parsefile(joinpath(@__DIR__, "names.toml"))
-        @test Guards.naming_rule(methods, tree, names) == Dict{String, Int}()
+        found = Guards.naming_rule(methods, tree, names)
+        isempty(found) || display(Docs.doc(Guards.naming_rule))
+        @test found == Dict{String, Int}()
     end
 
     @testset "negative controls" begin

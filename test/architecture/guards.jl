@@ -2934,9 +2934,66 @@ function commons_owners(methods, tree::PackageTree, C::Module, defined, public, 
     return Dict(name => owners[value] for (name, value) in defined)
 end
 
-# Commons admission. Each Commons name is public, documented and named in a Commons test.
-# Unless it is grammar or user API, methods of at least two owners outside Commons use it,
-# directly or through public Commons definitions. An extension is not an owner.
+"""
+    commons_admission(methods, tree, homes)
+
+Commons admission: what the module `Commons` of `tree` defines, against four criteria.
+
+# Measures
+
+The guard reads the functions, macros, types and `const` bindings that `Commons` defines.
+Each one counts under the key `"<name> | <criterion>"`, with the count 1, for each criterion
+that it fails.
+
+- `public`: Commons exports it or declares it public.
+- `docstring`: it has a docstring.
+- `tests`: a `.jl` file of the checkout under `test/commons` contains its name as a whole
+  word. The guard reads the text, and a comment with the name passes.
+- `owners`: the methods of two owners use it, unless it is grammar or user API. Grammar is
+  a Commons function with a method outside Commons, or a Commons abstract type with a
+  subtype outside it. User API is a definition that the root module exports or declares
+  public. An owner is the root module or a submodule directly under it.
+
+The methods of `nominal` in three extensions make it grammar. An extension is never an
+owner.
+
+A module uses a definition through a method of it, or through its name in a signature or
+in lowered code. Types use their supertypes and the types of their fields. A call of a macro
+by its name, in a file under the home of a module, counts for that module. The owners of a
+public Commons definition also count for the Commons definitions that it uses, its anonymous
+functions and keyword bodies included. Those of a private definition stay with it.
+
+# Failure it prevents
+
+Every module can read Commons. A definition there that one module alone uses is code of that
+module outside its home. Any other module can come to depend on it. A Commons definition
+without a public declaration, a docstring or a test of its own changes with no notice to the
+modules that use it. Commons exports and documents `tolerance(x::Real)`, and
+`test/commons/commons.jl` calls it. BaseGeometry, DataModel and Engine use it.
+
+# Exemptions
+
+- A tree whose root module has no module `Commons`.
+- A name that Commons imports, a submodule, a global without `const`, `eval`, `include`, a
+  name that starts with `#` and the name `Commons` itself.
+- A use through a private Commons definition, whose owners count for that definition
+  alone.
+
+# A hit asks
+
+Find the criterion of the key.
+
+- `public`: export the name from Commons, or declare it public there with `public`.
+- `docstring`: write its docstring.
+- `tests`: write a test under `test/commons/` that uses it.
+- `owners`: find the modules whose methods use it. When one module uses it, or one module
+  and an extension, move the definition into that module.
+
+Do not write the name in a comment of a test to pass this guard. A comment passes, and the
+definition still has no test. Bring the hit to the maintainers when no module uses the
+definition, or an extension alone. Whether it is user API of the root module is theirs to
+decide.
+"""
 function commons_admission(methods, tree::PackageTree, homes)
     found = Dict{String, Int}()
     C = commons_module(tree)
@@ -2965,9 +3022,65 @@ function reserving(vocabulary, name)
     return nothing
 end
 
-# Reserved vocabulary. Outside the home of a reserving name, no function, constant or
-# assigned local takes a name that it reserves. A local assigned from a call to the
-# reserving definition is exempt.
+"""
+    reserved_vocabulary(files, directory, vocabulary)
+
+Reserved vocabulary: the names that the functions and the assignments of `files` define,
+against the names that `vocabulary` reserves.
+
+# Measures
+
+For each reserving name, `vocabulary` gives a home under `directory` and a pattern of the
+names that it reserves. `architecture.jl` passes `VOCABULARY`. With the home
+`src/engine/constants`, `ε₀` and `μ₀` reserve names such as `eps0`, `EPS0`, `epsilon_0`,
+`ε0`, `mu0` and `vacuum_permittivity`, alone or after a prefix and an underscore, as in
+`relative_mu0`. With the home `src/engine/reductions`, `transposition!` reserves each name
+that contains `transpos`, and `eliminate!` each name that contains `kron`. These two
+patterns match the case, and `Kron` passes.
+
+In a file outside the home of the reserving name, the guard counts each of these forms
+under the key `"<file> | <name>"`:
+
+- A function definition, short or long, or a declaration `function eps0 end`, by the last
+  part of its name.
+- The target of an assignment, typed or not, in a function or at the top level, a `const`
+  included. A binding of `let` counts, and so does each name that a destructuring
+  assignment such as `(a, mu0) = …` binds.
+
+The assignment passes when its value is a call of the reserving name, qualified or not, such
+as `ε0 = Engine.ε₀(T)`. The guard reads the outer call alone, so `epsilon0 = 2 * ε₀(T)`
+counts. `ε₀` and `μ₀` are constants, and a local assigned from one, `eps0 = ε₀`, counts.
+
+The guard does not read a parameter, a keyword, a loop variable, a field, a type or a macro.
+
+# Failure it prevents
+
+A definition under a reserved name is a second copy of the quantity or of the operation. A
+local `μ0 = 4π * 1e-7` in a formula is a second value of μ₀, and a change of the constant
+does not reach it. `src/engine/earthreturn/ametani2009.jl` writes `s * μ₀ / (2π)` with the
+constant of `src/engine/constants`.
+
+# Exemptions
+
+- A file under the home of the reserving name.
+- An assignment directly inside a call, a tuple, a vector, an index or braces. A keyword
+  argument, a default and a key of a named tuple are such assignments. The options of
+  `src/engine/formulation.jl` contain the keys `kron` and `transposition`.
+
+# A hit asks
+
+Find what the reported name stands for.
+
+- Where it stands for the reserved quantity or operation, use the reserving definition
+  itself. Read `ε₀` or `μ₀` where the formula needs the value, and call `transposition!` or
+  `eliminate!`.
+- Where a local stands for something else, rename the local.
+- Where a function or a constant stands for something else, bring the hit to the
+  maintainers. Its name is theirs to give.
+
+Do not move the value into a keyword default or a parameter, which this guard does not
+read. The quantity still has a second copy there.
+"""
 function reserved_vocabulary(files, directory, vocabulary)
     found = Dict{String, Int}()
     for file in files
@@ -3036,8 +3149,53 @@ function fingerprint(node)
     return any_node(is_pi, statement(node))
 end
 
-# Literal fingerprints. The numeric fingerprints of the vacuum constants appear in one file,
-# the home of the physical constants. When several files hold them, each file counts them.
+"""
+    fingerprints(files, directory)
+
+Literal fingerprints: the numbers of `files` that write a vacuum constant by its digits.
+
+# Measures
+
+The guard reads the numeric literals of `files`, and a fingerprint is one of two forms.
+
+- A literal whose digits, those of its exponent included, contain `8854187` from ε₀ or
+  `299792458` from the speed of light, as in `2.99792458e8` or `299_792_458`.
+- A floating-point literal equal to `1e-7`, or a power `10^-7` with an integer 10 in its
+  base, in a statement that names `π` or `pi`, as in `4π * 1e-7`.
+
+Each fingerprint counts under the key `"<file>"`. When more than one file contains
+fingerprints, the guard reports each of those files with its count. The result is empty
+when one file contains them all. The guard requires one file at most and does not
+check which: every fingerprint in one file other than the home of the constants passes.
+`architecture.jl` passes the files of `src/` and `ext/`.
+
+The guard reads the factor `1e-7` alone. `4e-7 * π`, `4π / 1e7` and the value
+`1.25663706212e-6` pass, and so does a `1e-7` in a statement apart from its `π`. Since the
+exponent counts, `8.8541e87` is a fingerprint.
+
+# Failure it prevents
+
+A vacuum constant written by its digits in a second file is a second value of it. The
+copies then differ once one of them changes or loses a digit.
+`src/engine/constants/constants.jl`, the one file with fingerprints, defines
+`const ε₀ = 8.8541878128e-12` and `const μ₀ = 4π * 1e-7`, and the other files read `ε₀` and
+`μ₀`.
+
+# Exemptions
+
+- Every fingerprint of `files` in one file, whichever file it is.
+- A number in a string or a comment, such as a docstring that quotes ε₀.
+
+# A hit asks
+
+Find the fingerprints of each reported file. In each file but
+`src/engine/constants/constants.jl`, replace the number with the constant, `ε₀` or `μ₀`.
+For the speed of light, which has no constant, bring the hit to the maintainers: the name of
+a constant is theirs to give.
+
+Do not write `4e-7 * π`, or `1e-7` in a statement apart from its `π`, to pass this
+guard. The value is still a second copy of μ₀.
+"""
 function fingerprints(files, directory)
     found = Dict{String, Int}()
     for file in files
@@ -3105,9 +3263,64 @@ function function_bodies(trees)
     return found
 end
 
-# Clones of Commons bodies. No function body contains `CLONE_SHARE` of the token shingles of a
-# Commons public function body of at least `CLONE_TOKENS` tokens. Hooks are
-# not references.
+"""
+    clones(files, methods, tree; share = CLONE_SHARE)
+
+Clones of Commons bodies: the function bodies of `files` that repeat a public body of
+Commons.
+
+# Measures
+
+A reference is the body of a method in a file under `src/commons/`, with at least
+`CLONE_TOKENS` tokens, under a name that Commons exports or declares public. Grammar is no
+reference. As in `commons_admission`, grammar is a Commons function with a method
+elsewhere, in an extension too, or a Commons abstract type with a subtype elsewhere.
+
+In the package as it stands, each public body of Commons is grammar or shorter than
+`CLONE_TOKENS`.
+`tolerance(x::Real)` has 29 tokens, the constructors of `FormulationOptions` and
+`ComputationOptions` have 19, and `select`, whose bodies are longer, is grammar.
+
+The guard reads a body as tokens, without its spaces, its comments and its statements
+`x || throw(…)` or `x && throw(…)`, `error` and `rethrow` included. Each name becomes its
+role, a field, a call or another name, and literals, operators and keywords stay as written.
+A copy with every name changed is still a copy.
+
+A candidate is the body of any other definition of `files`, Commons included, short or long,
+and the body of an anonymous `function (x) … end`. It counts when its runs of `SHINGLE`
+tokens contain `share` of the distinct runs of the reference. The key is
+`"<file> | <name> ~ <reference>"`, with `anonymous` for an anonymous function, and the count
+is the number of pairs of bodies under it. An anonymous function `x -> …` or a `do` block
+counts through the definition around it. At the top level of a module, the guard does not
+read it.
+
+# Failure it prevents
+
+A body that repeats a public Commons body is a second implementation of its concept, which
+a fix of the Commons body does not reach.
+`Base.issubset(B::AbstractShape, A::Ellipse)` in `src/datamodel/contour.jl` compares two
+supports within `tolerance(radius)`, a call of the Commons definition.
+
+# Exemptions
+
+- A tree whose root module has no module `Commons`.
+- The bodies of grammar, and the bodies that repeat them. A method outside Commons can
+  repeat the default method of a Commons function that it extends.
+- A private Commons body, a body under `CLONE_TOKENS` tokens, and a body outside
+  `src/commons/`, none of which is a reference.
+
+# A hit asks
+
+Find the candidate and the reference of the key.
+
+- Where the candidate computes what the reference computes, replace its code with a call
+  of the Commons definition.
+- Where the bodies only look alike without their names, bring the hit to the
+  maintainers.
+
+Do not split the copy over two bodies so that each repeats less than `share` of the
+reference. Together, the bodies still repeat the reference.
+"""
 function clones(files, methods, tree::PackageTree; share = CLONE_SHARE)
     found = Dict{String, Int}()
     C = commons_module(tree)
@@ -3579,9 +3792,59 @@ function constructs(m::Method)
     return F isa DataType && F.name === Type.body.name
 end
 
-# Boxed captures. The methods whose lowered code holds a `Core.Box`, the cell of a captured
-# variable that is assigned after its capture, keyword bodies and closures included. A
-# keyword body counts under its function.
+"""
+    boxed_captures(methods, tree)
+
+Boxed captures: the methods in `methods` whose lowered code contains a `Core.Box`.
+
+# Measures
+
+An anonymous function, a `do` block or a generator can capture a local of its method.
+Julia lowers the local into a `Core.Box` when the method assigns it in more than one place.
+A second assignment after the capture, before it or inside the anonymous function boxes it,
+and so does an assignment in each branch of an `if`.
+
+The guard reads the lowered code of each method in `methods`, the keyword bodies and the
+methods of anonymous functions included. Each method with a `Core.Box` counts once
+under the key `"<module> | <function> | <file>"`. A keyword body counts under its function,
+and a method of a function of Base under the name of that function. An anonymous function
+counts under the name that Julia generates for it, such as `#7`. `architecture.jl` passes
+the methods of the package and of its loaded extensions.
+
+The guard reads the box alone, before inference. It does not read the other losses of a
+type, such as a `Ref{Any}`, a state first set to `nothing` or a type found inside a loop.
+
+# Failure it prevents
+
+A `Core.Box` stores its value as `Any`. Inference loses the type of the captured variable.
+Each read of it, in the method and in the anonymous function, is a dispatch at run time.
+`Material(media, f)` in `src/materials/Materials.jl` assigns `values` once, and then
+`foldl((merged, medium) -> Material(merged, medium, values...), media)` captures it
+without a box.
+
+# Exemptions
+
+- A method without lowered code, such as a generated function.
+- A local that the method assigns once, from an `if` or a ternary too, and a local that
+  `let` binds again before the capture.
+- A captured `Ref` whose contents change, as in `total[] += value`.
+
+# A hit asks
+
+Find the captured variable that the method assigns in more than one place. Decide its
+value, allocate, then loop.
+
+- Where the anonymous function accumulates a value, compute the value with a loop or a
+  reduction such as `sum` before the capture.
+- Where the method changes the value after the capture, assign it once before the capture
+  or bind it again with `let` at the anonymous function.
+- Where each branch of an `if` sets the value, assign it once from the `if` or a ternary.
+
+Where the loop needs a method of its own, make it a method of a function that exists.
+Otherwise bring the hit to the maintainers for the name. Never wrap the symptom in a
+helper. Do not store the variable in a `Ref{Any}` to pass this guard, which does not read
+it: inference still loses its type.
+"""
 function boxed_captures(methods, tree::PackageTree)
     found = Dict{String, Int}()
     bodies = keyword_bodies(methods)
@@ -3620,12 +3883,67 @@ function computed_tags(code)
     return n
 end
 
-# `Val` tags. A method whose first positional argument is a `Val` is a constructor or a
-# method of a function that the register lists under the `lifts` of the module that owns the
-# function, wherever the method is defined; so is a method that calls `Val(x)` with an
-# argument that is not a literal, a keyword body counting as its method; the keyword sorters
-# only pass the call on. A tag after a callable formula is no such method. A listed lift that
-# is no function of its module is stale.
+"""
+    val_tags(methods, tree, names)
+
+`Val` tags: the methods in `methods` that take a `Val` first or make one from a value that
+the code computes, against the lifts that `names` registers.
+
+# Measures
+
+The lifts of a module are the functions of its list `lifts` in its section of the register
+of `names`, `test/architecture/names.toml`: `select` for Commons and `material` for
+Materials. A constructor passes, and so does a method of a lift of the module of its
+function, wherever the method lies. The guard reads every other method in `methods`, and
+counts under the key `"<module> | <function> | <check>"`, with the module that defines the
+method. A keyword body counts under its function.
+
+- `Val first`: the first positional argument is a `Val{…}`, or a type variable bounded by
+  one. The count is the number of methods.
+- `Val(x)`: a call `Val(x)` in the lowered code whose argument is anything but a literal.
+  A constant counts, as in `Val(KIND)`, and `Val(:J)` passes. The count is the number of
+  calls.
+- `stale lift`: a name of the lifts of a module that is no function of that module, under
+  `"<module> | <name> | stale lift"`.
+
+The guard does not read an argument typed `Val` without a parameter, a `Union` of `Val`
+types, a `Val` after the first position, or `Val{x}()`.
+
+# Failure it prevents
+
+A method that takes a `Val` first selects what it does by a symbol, a case switch written
+as methods. A `Val(x)` of a value known at run time is a dispatch at run time, and
+inference does not know which method runs. `select(::Type{F}, slot::Val, id::Symbol)` in
+`src/engine/formulation.jl` makes `Val(id)` as a method of `select`, the lift of Commons.
+
+# Exemptions
+
+- A constructor, an options constructor included: a method whose callee is a type.
+- A method of a listed lift, as the methods of `select` in `src/engine/formulation.jl`.
+- A `Val` first after a callable formula, whose callee is an object of a type named
+  `Formula` with a Symbol as its first parameter. A callable of a type under another name
+  counts.
+- A keyword sorter, which passes the call on.
+
+# A hit asks
+
+Find the method and what its tag selects.
+
+- Where the method lifts a value to a type, move the lift into a constructor such as
+  `Formula(::Val{ID}; kw...)` or into a method of a listed lift.
+- Where the tag selects a part of a formula, make the formula the callee, with a literal
+  tag after it.
+- Where the tag gives a behavior fixed for an object, make it a type parameter set at
+  construction.
+- Where a `Val(x)` lies elsewhere, move it into the constructor, the lift or the options
+  constructor that builds the object.
+- For `stale lift`, the register lists a function that its module does not define. Bring
+  the hit to the maintainers, who keep the register.
+
+Do not move the tag after the first position, drop its parameter or write `Val{x}()`, which
+this guard does not read. The method still selects by a symbol. Bring the hit to the
+maintainers when the function needs to be a lift: the register lists the lifts.
+"""
 function val_tags(methods, tree::PackageTree, names)
     found = Dict{String, Int}()
     register = get(names, "register", Dict{String, Any}())
@@ -3671,12 +3989,65 @@ function formula_identifier(T, name)
            T.parameters[1] isa Symbol ? T.parameters[1] : nothing
 end
 
-# The formula registry. Per module that defines a type `Formula`, a constant `FORMULAS` or a
-# `formulas` table in its section of the register: the identifiers with a method of Commons'
-# `defaults` on their formula type, `FORMULAS` and the table hold the same identifiers, and
-# each identifier has its physics: a method of a package function outside Commons whose first
-# positional argument is its formula, or a method of the formula itself. `:default` is the
-# router and identifies no formula. An empty `FORMULAS` and no table agree.
+"""
+    formula_registry(methods, tree, names)
+
+Formula registry: the identifiers of the formulas of each family, in the four places that
+list them.
+
+# Measures
+
+The guard reads each module of `tree` that defines a type `Formula` or a constant
+`FORMULAS`, or that has a table `formulas` in its section of the register of `names`,
+`test/architecture/names.toml`. An identifier is the Symbol `ID` of `Formula{ID}`, and the
+guard collects the identifiers of four places from `methods` and `names`.
+
+- `defaults`: a method of `defaults` of Commons on `Type{Formula{ID}}`.
+- `FORMULAS`: an entry of the constant.
+- `table`: a key of the table.
+- `physics`: a method of the formula itself, or a method of a package function outside
+  Commons with `Formula{ID}` as its first positional argument. Methods of functions of
+  Base or of Commons do not count. The guard reads a method only when it takes an argument.
+
+An identifier that one of the first three places lists counts under
+`"<module> | <ID> | <place>"` for a place where it is missing. `:default` in any of the
+four counts under `"<module> | default | router"`. The count is 1.
+
+The guard passes an identifier with physics alone. It does not read the reference of a line
+of the table, the `domain` method of a formula, or whether a family defines one `Formula`.
+
+# Failure it prevents
+
+An identifier listed in one place and missing from another is a formula that one part of
+the package offers and another does not have. `defaults` can accept the options of a
+formula with no method to compute it. The error for an unknown identifier prints
+`FORMULAS`, which can leave out a formula that exists. `Shunt.Formula{:series}` has its
+`defaults` method and its callable in `src/engine/shunt/series.jl`, its entry in
+`FORMULAS` and its line in the table.
+
+# Exemptions
+
+- A module without a type `Formula`, a constant `FORMULAS` or a table.
+- A family whose `FORMULAS` is empty, without a table or methods.
+- A method whose `ID` is no Symbol, as the method of `defaults` that throws for an unknown
+  identifier in `src/engine/shunt/Shunt.jl`.
+- A keyword sorter.
+
+# A hit asks
+
+Find the identifier and the place of the key.
+
+- `defaults`: write the `defaults` method that gives the options of the formula.
+- `FORMULAS`: write the identifier into `FORMULAS` of its family.
+- `physics`: write the physics as methods of the formula's own type.
+- `table`: bring the hit to the maintainers. The table and its references are theirs.
+- `router`: `:default` is the router of `select`, and no formula. Remove it from `defaults`,
+  `FORMULAS` and the methods of the formula, and bring a line of the table to the
+  maintainers.
+
+Do not write a method of another package function only to pass `physics`, which reads any
+method with the formula first, `domain` included. The formula still has no physics.
+"""
 function formula_registry(methods, tree::PackageTree, names)
     found = Dict{String, Int}()
     register = get(names, "register", Dict{String, Any}())
@@ -4010,9 +4381,93 @@ function context(tree::PackageTree, path)
     if !(c in root) && c != "ext")
 end
 
-# Names. The checks of the naming rule over every name the package owns, with the sanctioned
-# terms of `names`: terms, shape, subject, context, verb homes and Base names. Each violation
-# counts once, keyed by check, kind, module path and name.
+"""
+    naming_rule(methods, tree, names)
+
+`naming rule`: the names of the modules, functions, types, constants, fields and keywords of
+the package, against the terms that `names` sanctions.
+
+# Measures
+
+The guard reads each module below the root module, and each function, macro, type,
+constant, struct field and method keyword of a module of `tree`. A keyword belongs to the
+module that defines its method. `names` is `test/architecture/names.toml`. A name takes its
+terms from the section `global` and from the sections of its module and of its ancestors,
+each term with its role. `is`, `has` and the marker `abstract` are terms too.
+
+Each check counts a name once, under the key
+`"<check> | <kind> | <module> | <name> | <detail>"`. An example is
+`"verbs | function | Earth | compute | compute"`. The module of the root drops out of the
+key, and so does a missing detail.
+
+- `terms`: the name splits into terms in exactly one way among its splits with the fewest
+  terms. A term matches one chunk, a piece between `_` and case changes, or several chunks
+  as a compound such as `line_length`, or part of a chunk. The detail is `unknown` or
+  `ambiguous`, or `rejected <word> -> <replacement>` for a word of the section `rejected`
+  among the terms, or among the chunks of a name without one split. The other checks skip a
+  name without one split.
+- `shape`: the split has at most as many terms as the section `shape` sets for its kind, and
+  one more after the marker of an abstract type. Its roles have the form of its kind. A
+  function is a verb alone or before a noun or a symbol, or `is` or `has` before a term
+  other than a verb. It can also be one term, or terms that end in a noun or a symbol. Any
+  other name is a noun phrase that ends in a noun or a symbol. A field or a keyword can also
+  be one qualifier. The marker can only open an abstract type. A preposition can only be
+  the whole name of a macro, or of a field or a keyword. The detail is `length` or `form`.
+- `context`: the guard compares the words of a name with the words of its module path. It
+  reads the functions, types, constants and modules that the root module does not export.
+  The path leaves out the words of the root's name and `ext`. An export by its own module or
+  a public declaration does not exempt the name. The detail is the shared words.
+- `verbs`: a function outside Commons whose first term is a verb of `global`. The detail is
+  the verb.
+- `base`: a function whose name `names(Base)` or `names(Core)` lists. They contain the names
+  that Base declares public as well as those it exports, such as `front`.
+- `subject`: a function and a package type that one of its methods takes after the callee
+  share a term. A `Union` counts by its members and a type variable by its bound. The guard
+  does not read a type inside `Type{…}` or a container. The detail is the shared terms.
+- `file`: each term of each section, under `"file | <section> | <term> | <problem>"`. The
+  problem `sanctioned twice` is a term that a section repeats, or that `global` or the
+  section of an ancestor also lists, and `preposition` a preposition under another role.
+  `rejected` is a rejected word, and `unused` a term that the names of the modules of the
+  section do not use. A global term other than a verb is `one module` when the names of one
+  top-level module alone use it.
+
+# Failure it prevents
+
+A name of words that the maintainers did not sanction gives a concept a second name, which
+a reader takes for a second concept. A word that the module path or the type of the subject
+already gives is said twice. A function of the package under a name of Base shadows the
+function of Base in its module. There, a call of that name on any other value throws a
+`MethodError`. `Base.in(m::Tuple{Real, Real}, contour::Contour)` in
+`src/basegeometry/contour.jl` is a method of `in`, a point in the region of a contour,
+under the name of Base.
+
+# Exemptions
+
+- The names that `shape` lists as mandated, `__init__`, a name that starts with `#`, `eval`,
+  `include` and a name that a module imports.
+- The name of the root module and of each extension module, and a keyword `kw...`.
+- A method of a function of Base or of another package, with its keywords.
+- Locals, positional arguments and keys of a named tuple.
+- For `context`, a name that the root module exports.
+- For `verbs`, a function of Commons or of a module inside it.
+
+# A hit asks
+
+Find the check of the key. A term, a name and each line of `names.toml` are the
+maintainers'. Where a repair needs a new one, bring the hit to them. Before that, try a
+method of a function of Base or of a standard library, such as `in` for a point in a
+region. The method keeps the meaning of that function exactly.
+
+- `terms` with `rejected`: where the replacement is a function, `==` or the constructor,
+  make the code a method of it. A name of the quantity is the maintainers' to give.
+- `terms` with `unknown` or `ambiguous`, `shape`, `context` and `subject`: where a function
+  of the package means the same, make the code a method of it. Dispatch gives the subject,
+  and the namespace gives the context.
+- `verbs`: make the function a method of the Commons function of that verb.
+- `base`: where the function keeps the meaning of the function of Base, make it a method
+  of the function of Base.
+- `file`: bring the hit to the maintainers, who keep `names.toml`.
+"""
 function naming_rule(methods, tree::PackageTree, names)
     found = Dict{String, Int}()
     shape = names["shape"]
