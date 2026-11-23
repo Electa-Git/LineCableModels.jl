@@ -88,6 +88,11 @@ function resolve(outline::Union{EmptyBoundary, AbstractShape}, region::Region,
     push!(regions, CablePart(region, shape))
     return Pair{AbstractCablePart, AbstractShape}(last(regions), boundary(shape))
 end
+# A resolved part resolves again as its declaration.
+function resolve(outline::Union{EmptyBoundary, AbstractShape}, placed::CablePart,
+        regions::Vector{CablePart})
+    return resolve(outline, placed.source, regions)
+end
 
 # An offset is a distance from the outline of the part before it in its stack, and a first
 # part has none. The fill of a first group or enclosure is such a region.
@@ -531,6 +536,11 @@ function resolve(outline::Union{EmptyBoundary, AbstractShape}, fill::Region,
              for k in findall(resolve(Bool[], resolved.first))]
     push!(regions, CablePart(fill, PerforatedShape(container, holes)))
     return Pair{AbstractCablePart, AbstractShape}(resolved.first, boundary(container))
+end
+# A resolved fill resolves again as its declaration.
+function resolve(outline::Union{EmptyBoundary, AbstractShape}, fill::CablePart,
+        contents::AbstractCablePart, regions::Vector{CablePart})
+    return resolve(outline, fill.source, contents, regions)
 end
 
 # A resolved part says which of its regions are outermost, inside no other region of the

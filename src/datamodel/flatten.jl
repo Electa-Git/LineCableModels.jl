@@ -168,6 +168,13 @@ function flatten(terminal::Terminal{<:Lay{
             Region(placed.source.tag, placed.shape, placed.source.material)))
 end
 flatten(terminal::Terminal{<:Lay{<:Helix, <:Region}}) = terminal
+function flatten(terminal::Terminal{<:Lay{
+        <:Helix, <:CablePart{<:Region{<:Offset}, <:PerforatedShape}}})
+    return terminal
+end
+function flatten(terminal::Terminal{<:Lay{<:Helix, <:CablePart}})
+    return Terminal(terminal.name, Lay(terminal.part.helix, terminal.part.part.source))
+end
 
 """
 $(TYPEDSIGNATURES)

@@ -1041,4 +1041,53 @@ using LineCableModels.Commons: tolerance
                   [row.name for row in design.terminals]
         end
     end
+
+    # A flattened tree keeps two kinds of resolved part. One is a layer that an offset
+    # declares around an outline other than a circle, with a lay or without. The other is
+    # the fill of an enclosure. The wires of a terminal flatten to one region with the lay of
+    # their turns, a circle or the cross-section of their container.
+    @testset "a flattened design builds again and flattens to itself" begin
+        aluminum = Material(:conductor, 2.8264e-8, 1, 1, 20, 0.00429)
+        sector = LineCableModels.Sector(
+            0, 10.24e-3, deg2rad(119.0), 1.1e-3 / sind(60), 1.02e-3, Placement(0, 0))
+        screen = Region(:screen, Offset(0.2e-3), copper)
+        at = Placement(2 * 28.0e-3 / sqrt(3), 0.0)
+        courses = [Lay(Helix(LayRatio(12)),
+                       Repeat(CircularPattern(n; r = 3.0e-3k),
+                           Region(Symbol(:wires_, k), Circle(1.5e-3), copper)))
+                   for (k, n) in enumerate((6, 12))]
+        course = Lay(Helix(LayRatio(12)),
+            Repeat(CircularPattern(6; r = Offset(0)), Region(:wires, Circle(0.85e-3), copper)))
+        sectors = [build(CableDesign, "screened_sector",
+                       Terminal(:core, Region(:core, sector, aluminum)),
+                       Region(:insulation, Offset(1.1e-3), polymer), Terminal(:screen, part),
+                       Region(:jacket, Offset(2.0e-3), polymer))
+                   for part in (screen, Lay(Helix(LayRatio(10)), screen))]
+        # The laid screen stays the resolved part, inside its lay.
+        @test flatten(last(sectors)).items[3] == last(sectors).tree.items[3]
+        for design in (sectors...,
+            build(CableDesign, "pipe_type",
+                Enclosure(Region(:filler, Circle(62.0e-3), polymer),
+                    Assembly(Tuple(Placement(0.0,
+                                       0.0,
+                                       θ) => Stack(
+                                       Terminal(name,
+                                           Region(name, Circle(19.5e-3, at), copper)),
+                                       Region(:insulation, Offset(8.5e-3), polymer))
+                    for (name, θ) in zip((:a, :b, :c), (0.0, 2π / 3, 4π / 3))))),
+                Terminal(:pipe, Region(:pipe, Offset(3.0e-3), steel)),
+                Region(:jacket, Offset(5.0e-3), polymer)),
+            build(CableDesign, "stranded",
+                Terminal(:core,
+                    Group(Region(:core_fill, Circle(7.5e-3), air),
+                        Stack(Region(:core_centre, Circle(1.5e-3), copper), courses...))),
+                Region(:insulation, Offset(3.0e-3), polymer)),
+            build(CableDesign, "packed",
+                Terminal(:core,
+                    Group(Region(:core_fill, Rectangle(6.0e-3, 4.6e-3), air),
+                        Packing(Stack(Region(:centre, Circle(0.95e-3), copper), course))))))
+            flat = flatten(design)
+            @test flatten(build(CableDesign, design.id, flat)) == flat
+        end
+    end
 end
