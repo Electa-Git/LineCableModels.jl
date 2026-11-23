@@ -51,17 +51,8 @@ end
 $(TYPEDSIGNATURES)
 
 Declare the region of the cross-section `S` that stands for a conductor of the resistance
-`R` per unit length and the geometric mean radius `g`. Its material has the resistivity
-``R A(S)``, where ``A(S)`` is the area of `S`, and the relative permeability that gives
-``S`` the radius ``g``:
-
-```math
-\\mu = \\frac{\\log \\operatorname{gmr}(S, 0) - \\log g}
-    {\\log \\operatorname{gmr}(S, 0) - \\log \\operatorname{gmr}(S, 1)},
-```
-
-where ``\\operatorname{gmr}(S, \\mu)`` is the [`gmr`](@ref) of `S` at the relative
-permeability ``\\mu``.
+`R` per unit length and the geometric mean radius `g`. Its material is the
+[`equivalent_material`](@ref) of `S` for `R` and `g`.
 
 # Arguments
 
@@ -73,10 +64,7 @@ permeability ``\\mu``.
 - `alpha`: temperature coefficient of the resistance \\[1/°C\\].
 """
 function Region(tag::Symbol, S::AbstractPrimitive, R::Real, g::Real, T0::Real, alpha::Real)
-    b = log(gmr(S, 0))
-    return Region(tag, S,
-        Material(Val(:conductor), R * area(S), 1, (b - log(g)) / (b - log(gmr(S, 1))),
-            T0, alpha, 0, 90, 0, 0))
+    return Region(tag, S, equivalent_material(S, R, g, T0, alpha))
 end
 
 # A region resolves its primitive against the outline of the parts inside it. Each part adds

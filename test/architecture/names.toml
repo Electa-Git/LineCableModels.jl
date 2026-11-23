@@ -91,7 +91,7 @@ nouns = ["shape", "primitive", "circle", "annulus", "rectangle", "sector",
     "designs", "connections", "assembly", "core", "screen", "sheath", "bedding",
     "jacket", "tape", "wires", "spacing", "trefoil", "apex", "fillet",
     "polygon", "ellipse", "vertices", "gmr", "conductor", "angle", "filler", "duct", "rope",
-    "cores", "names", "packing", "blueprint"]
+    "cores", "names", "packing", "blueprint", "rlcg"]
 qualifiers = ["circular", "empty", "perforated", "stranded",
     "layout", "flat", "linear", "solid"]
 symbols = ["ri", "ro", "w", "h", "t", "n", "gap_frac", "dir", "β"]
@@ -247,6 +247,8 @@ CONDUCTOR = "the type of a material of the class conductor, in any number type"
 
 [register.DataModel.private]
 EmptyBoundary = "the outline at the center of a cable, before its first part"
+equivalent_rlcg = "the lumped circuit quantities, at direct current, of the conductors of one terminal in parallel: their resistance, their geometric mean radius, their temperature coefficient and the turns of their current"
+equivalent_material = "the material that gives a cross-section the resistance and the geometric mean radius of a conductor"
 compact = "press the round wires of a strand into a container: the wires their pressed outlines in the cells of a power diagram, and one wire its outline in its cell"
 pack = "place the wires of a strand inside a container: the wires of a packing their outlines by its layout, round wires their places where no wire crosses another wire or the container, wires at given places their places moved the least that parts them, and the resolved courses of the strand the places of the wires"
 

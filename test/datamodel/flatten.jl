@@ -1046,6 +1046,34 @@ using LineCableModels.Commons: tolerance
     # declares around an outline other than a circle, with a lay or without. The other is
     # the fill of an enclosure. The wires of a terminal flatten to one region with the lay of
     # their turns, a circle or the cross-section of their container.
+    @testset "wires in parallel have the lumped quantities of one conductor" begin
+        a, d = 1.0e-3, 5.0e-3
+        wires = [Circle(a, Placement(-d / 2, 0.0)), Circle(a, Placement(d / 2, 0.0))]
+        g = LineCableModels.DataModel.gmr(first(wires), copper.mu_r)
+        tube = Circle(d / 2 + a)
+        lumped = LineCableModels.DataModel.equivalent_rlcg(
+            tube, wires, [copper, copper], [1.0, 1.0], [g, g], [0.0, 2.0])
+        # Equal wires share the current. Their resistance is half that of one wire. Their
+        # radius is the geometric mean of the radius of one wire and of their distance.
+        @test lumped.R ≈ copper.rho / (2π * a^2) rtol = 1e-14
+        @test lumped.g ≈ sqrt(g * d) rtol = 1e-13
+        @test lumped.alpha ≈ copper.alpha rtol = 1e-14
+        @test lumped.N ≈ 1.0 rtol = 1e-14
+        # A wire of twice the length takes a third of the current.
+        longer = LineCableModels.DataModel.equivalent_rlcg(
+            tube, wires, [copper, copper], [1.0, 2.0], [g, g], [0.0, 3.0])
+        @test longer.R ≈ copper.rho / (1.5π * a^2) rtol = 1e-14
+        @test longer.N ≈ 1.0 rtol = 1e-14
+        # The material gives the tube that resistance and that radius.
+        medium = LineCableModels.DataModel.equivalent_material(
+            tube, lumped.R, lumped.g, copper.T0, lumped.alpha)
+        @test medium.rho ≈ lumped.R * area(tube) rtol = 1e-14
+        @test LineCableModels.DataModel.gmr(tube, medium.mu_r) ≈ lumped.g rtol = 1e-12
+        @test medium.alpha == lumped.alpha
+        @test Region(:tube, tube, lumped.R, lumped.g, copper.T0, lumped.alpha).material ==
+              medium
+    end
+
     @testset "one cable declared in several ways has one blueprint" begin
         wires = Lay(Helix(LayRatio(12)),
             Repeat(CircularPattern(6; r = 2.0e-3), Region(:wire, Circle(1.0e-3), copper)))

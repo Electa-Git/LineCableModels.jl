@@ -19,41 +19,101 @@ flatten(O::AbstractPrimitive, ::EmptyBoundary) = O
 """
 $(TYPEDSIGNATURES)
 
+Return the lumped circuit quantities, at direct current, of the conductors of one terminal
+in parallel. `S` gives their cross-sections and `media` their materials. `ℓ` gives their overlengths along their helices, `g` their geometric mean radii
+and `N` their turns per unit length. `tube` is the cross-section of the one conductor that
+stands for them.
+
+A conductor ``i`` of resistivity ``\\rho_i`` has the conductance
+``G_i = A(S_i) / (\\rho_i \\ell_i)`` per unit length. Its share of the current is
+``w_i = G_i / \\sum_j G_j``. The conductors in parallel have the resistance
+``R = 1 / \\sum_i G_i`` and the temperature coefficient ``\\alpha = \\sum_i w_i \\alpha_i``.
+Their geometric mean radius ``g`` gives their inductance, and it follows from
+
+```math
+\\log g = \\sum_i w_i^2 \\log g_i + 2 \\sum_{i < j} w_i w_j \\log \\operatorname{gmd}(S_i,S_j).
+```
+
+The method sums the differences ``\\log \\operatorname{gmr}(S, 0) - \\log g_i`` and
+``\\log \\operatorname{gmr}(S, 0) - \\log \\operatorname{gmd}(S_i,S_j)`` for the
+cross-section ``S`` of `tube`, because ``g`` lies close to ``\\operatorname{gmr}(S, 0)``
+for a thin tube.
+
+Their current makes ``N = \\sum_i w_i N_i`` turns per unit length. ``N_i`` sums the inverse
+pitches of the helices that conductor ``i`` follows about the axis of `tube`, signed by
+their direction. A helix about another axis only lengthens the conductor. The strand lay of
+a rope member off the axis of the rope is such a helix.
+
+# Returns
+
+- The resistance `R` \\[Ω/m\\], the geometric mean radius `g` \\[m\\], the temperature
+  coefficient `alpha` \\[1/°C\\] and the turns `N` \\[1/m\\], as a named tuple.
+"""
+function equivalent_rlcg(tube::AbstractPrimitive, S::Vector{<:AbstractShape},
+        media::Vector{<:Material}, ℓ::Vector{<:Real}, g::Vector{<:Real},
+        N::Vector{<:Real})
+    G = [area(S[i]) / (media[i].rho * ℓ[i]) for i in eachindex(S)]
+    w = G ./ sum(G)
+    b = log(gmr(tube, 0))
+    gap = sum(w[i]^2 * (b - log(g[i])) for i in eachindex(S)) +
+          2sum(
+        (w[i] * w[j] * (b - log(gmd(S[i], S[j])))
+        for i in eachindex(S) for j in (i + 1):length(S));
+        init = zero(eltype(w)))
+    return (R = 1 / sum(G), g = exp(b - gap),
+        alpha = sum(w .* [medium.alpha for medium in media]), N = sum(w .* N))
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Return the material that gives the cross-section `S` the lumped quantities of a conductor:
+the resistance `R` per unit length and the geometric mean radius `g`. The material has the
+resistivity ``R A(S)``, where ``A(S)`` is the area of `S`, and the relative permeability
+that gives ``S`` the radius ``g``:
+
+```math
+\\mu = \\frac{\\log \\operatorname{gmr}(S, 0) - \\log g}
+    {\\log \\operatorname{gmr}(S, 0) - \\log \\operatorname{gmr}(S, 1)},
+```
+
+where ``\\operatorname{gmr}(S, \\mu)`` is the [`gmr`](@ref) of `S` at the relative
+permeability ``\\mu``.
+
+# Arguments
+
+- `S`: cross-section of the conductor.
+- `R`: resistance of the conductor at `T0` \\[Ω/m\\].
+- `g`: geometric mean radius of the conductor \\[m\\].
+- `T0`: reference temperature of the resistance \\[°C\\].
+- `alpha`: temperature coefficient of the resistance \\[1/°C\\].
+"""
+function equivalent_material(
+        S::AbstractPrimitive, R::Real, g::Real, T0::Real, alpha::Real)
+    b = log(gmr(S, 0))
+    return Material(Val(:conductor), R * area(S), 1,
+        (b - log(g)) / (b - log(gmr(S, 1))), T0, alpha, 0, 90, 0, 0)
+end
+
+"""
+$(TYPEDSIGNATURES)
+
 Reduce a terminal to one region with the material that stands for its metal, under the name
 of the terminal. `inner` is the outline of the part inside the terminal in its stack, and an
 `EmptyBoundary` when there is none. `O` is the outline of the conductor of the terminal, and
 `strands` lists its conductive regions.
 
-The conductive regions ``i`` of the terminal carry direct current in parallel. A region of
-resistivity ``\\rho_i``, cross-section ``S_i`` and overlength ``\\ell_i`` along its helices
-has the conductance ``G_i = A(S_i) / (\\rho_i \\ell_i)`` per unit length. Its share of the
-current is ``w_i = G_i / \\sum_j G_j``. The terminal has the resistance
-``R = 1 / \\sum_i G_i`` and the temperature coefficient ``\\alpha = \\sum_i w_i \\alpha_i``.
-Its geometric mean radius ``g`` follows from
-
-```math
-\\log g = \\sum_i w_i^2 \\log g_i + 2 \\sum_{i < j} w_i w_j \\log \\operatorname{gmd}(S_i,S_j),
-```
-
-where ``g_i`` is the [`gmr`](@ref) of region ``i``. The cross-section ``S`` of the one
+The conductive regions of the terminal carry direct current in parallel, and
+[`equivalent_rlcg`](@ref) gives their lumped quantities. The cross-section ``S`` of the one
 region is what [`flatten`](@ref) gives the outline `O` outside `inner`. It is a
-circle or an annulus inside a round outline, and any other outline itself. The region is
-the [`Region`](@ref) of the cross-section ``S`` with the resistance ``R`` and the geometric
-mean radius ``g``. The method sums the differences
-``\\log \\operatorname{gmr}(S, 0) - \\log g_i`` and
-``\\log \\operatorname{gmr}(S, 0) - \\log \\operatorname{gmd}(S_i,S_j)``, because ``g`` lies
-close to ``\\operatorname{gmr}(S, 0)`` for a thin tube.
+circle or an annulus inside a round outline, and any other outline itself. The material of
+the region is the [`equivalent_material`](@ref) of ``S`` for those quantities.
 
 One conductive region that fills ``S`` and lies straight is the conductor itself. The
 terminal then has that region, with its own name and material.
 
-The current of the terminal makes ``N = \\sum_i w_i N_i`` turns per unit length. ``N_i``
-sums the inverse pitches of the helices that region ``i`` follows about the axis of the
-conductor, signed by their direction. A helix about another axis only lengthens the region.
-The strand lay of a rope member off the axis of the rope is such a helix.
-
-A terminal with turns has a [`Lay`](@ref) over its region. The helix has the lay length
-``1 / \\lvert N \\rvert`` and the direction of ``N``.
+A terminal whose current has turns has a [`Lay`](@ref) over its region. The helix has the
+lay length ``1 / \\lvert N \\rvert`` and the direction of ``N``, the turns per unit length.
 
 # Returns
 
@@ -92,28 +152,22 @@ function flatten(inner::Union{EmptyBoundary, AbstractShape}, terminal::Terminal,
         [strand.N for strand in strands], tag)
 end
 
-# The sums of the association run on the columns of the conductive regions, each a vector
-# of one type. `S` holds their cross-sections and `media` their materials. `ℓ` holds their
-# overlengths and `g` their geometric mean radii. `N` holds their turns. One straight region
-# that fills the cross-section `tube` is the conductor itself, under its own name `tag`.
+# The columns of the conductive regions are vectors of one type each. `S` gives their
+# cross-sections and `media` their materials. `ℓ` gives their overlengths, `g` their
+# geometric mean radii and `N` their turns. One straight region that fills the cross-section
+# `tube` is the conductor itself, under its own name `tag`. Any other regions give `tube`
+# the material of their lumped quantities in parallel.
 function flatten(name::Symbol, tube::AbstractPrimitive, S::Vector{<:AbstractShape},
         media::Vector{<:Material}, ℓ::Vector{<:Real}, g::Vector{<:Real},
         N::Vector{<:Real}, tag::Symbol)
-    G = [area(S[i]) / (media[i].rho * ℓ[i]) for i in eachindex(S)]
-    w = G ./ sum(G)
-    region = if length(S) == 1 && only(S) == tube && isone(nominal(only(ℓ)))
-        Region(tag, tube, only(media))
+    if length(S) == 1 && only(S) == tube && isone(nominal(only(ℓ)))
+        region, turns = Region(tag, tube, only(media)), only(N)
     else
-        b = log(gmr(tube, 0))
-        gap = sum(w[i]^2 * (b - log(g[i])) for i in eachindex(S)) +
-              2sum(
-            (w[i] * w[j] * (b - log(gmd(S[i], S[j])))
-            for i in eachindex(S) for j in (i + 1):length(S));
-            init = zero(eltype(w)))
-        Region(name, tube, 1 / sum(G), exp(b - gap), first(media).T0,
-            sum(w .* [medium.alpha for medium in media]))
+        lumped = equivalent_rlcg(tube, S, media, ℓ, g, N)
+        region = Region(name, tube,
+            equivalent_material(tube, lumped.R, lumped.g, first(media).T0, lumped.alpha))
+        turns = lumped.N
     end
-    turns = sum(w .* N)
     iszero(nominal(turns)) && return Terminal(name, region)
     return Terminal(name,
         Lay(Helix(Pitch(1 / abs(turns)); dir = nominal(turns) > 0 ? 1 : -1), region))
