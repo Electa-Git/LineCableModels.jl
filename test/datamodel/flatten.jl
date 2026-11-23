@@ -389,7 +389,7 @@ using LineCableModels.Commons: tolerance
         @test_throws contact flatten(build(CableDesign, "no_thickness", wire,
             Region(:film, Offset(0.0), polymer), screen))
         film = flatten(build(CableDesign, "film", wire,
-            Region(:film, Offset(1.0e-6), polymer), screen))
+            Region(:film, Offset(1.0e-6), polymer), screen).tree)
         @test [item.name for item in film.items if item isa Terminal] == [:core, :screen]
         strands = Stack(Region(:center, Circle(1.0e-3), copper),
             Repeat(CircularPattern(6; r = 2.0e-3), Region(:wire, Circle(1.0e-3), copper)))
@@ -404,7 +404,7 @@ using LineCableModels.Commons: tolerance
                 copper))
         @test_throws contact flatten(build(CableDesign, "sector", sector, screen))
         @test length(flatten(build(CableDesign, "insulated_sector", sector,
-            Region(:insulation, Offset(1.0e-3), polymer), screen)).items) == 3
+            Region(:insulation, Offset(1.0e-3), polymer), screen).tree).items) == 3
     end
 
     @testset "a stack flattens to the tubes of its terminals and their layers" begin
@@ -563,7 +563,7 @@ using LineCableModels.Commons: tolerance
         # The flattened conductor is the sector. Its metal is 19 round wires at the
         # centroids of the pressed wires. The lays are those of the round strand. The
         # central wire lies straight, and the others have the overlength of their lay ratio.
-        region = flatten(design).items[1].part.part
+        region = flatten(design.tree).items[1].part.part
         @test region.primitive == sector
         ℓ = sqrt(1 + (π / 12)^2)
         @test region.material.rho / area(sector) ≈ aluminum.rho / (π * a^2 * (1 + 18 / ℓ)) rtol = 1e-7
@@ -634,7 +634,7 @@ using LineCableModels.Commons: tolerance
         # Each wire lies within a hundred thousandth of its radius of its round place.
         @test all(hypot((centroid(wire.shape) .- centroid(disk.shape))...) <= 1e-5 * a
         for (wire, disk) in zip(pressed.regions[1:19], round.regions[1:19]))
-        μ = [flatten(design).items[1].part.part.material.mu_r
+        μ = [flatten(design.tree).items[1].part.part.material.mu_r
              for design in (round, pressed)]
         @test μ[2] ≈ μ[1] rtol = 1e-5
     end
@@ -723,7 +723,7 @@ using LineCableModels.Commons: tolerance
             design.regions[1:7])
         # The central wire lies straight, and the six others have the overlength of their
         # lay ratio.
-        region = flatten(design).items[1].part.part
+        region = flatten(design.tree).items[1].part.part
         ℓ = sqrt(1 + (π / 12)^2)
         @test region.material.rho / area(Circle(2.9a)) ≈
               copper.rho / (π * a^2 * (1 + 6 / ℓ)) rtol = 1e-7
@@ -786,7 +786,7 @@ using LineCableModels.Commons: tolerance
         @test area(design.regions[20].shape) ≈ area(sector) - 19π * a^2 rtol = 1e-9
         # The flattened conductor is the sector. Its metal is the 19 wires at their
         # places, with the lays of the round strand.
-        region = flatten(design).items[1].part.part
+        region = flatten(design.tree).items[1].part.part
         @test region.primitive == sector
         ℓ = sqrt(1 + (π / 12)^2)
         @test region.material.rho / area(sector) ≈ aluminum.rho / (π * a^2 * (1 + 18 / ℓ)) rtol = 1e-9
@@ -836,7 +836,7 @@ using LineCableModels.Commons: tolerance
         for i in 1:7 for j in (i + 1):7)
         # The central wire lies straight, and the six others have the overlength of their
         # lay ratio.
-        region = flatten(design).items[1].part.part
+        region = flatten(design.tree).items[1].part.part
         ℓ = sqrt(1 + (π / 12)^2)
         @test region.material.rho / area(container) ≈
               copper.rho / (π * (0.95e-3^2 + 6 * 0.85e-3^2 / ℓ)) rtol = 1e-9
@@ -1016,7 +1016,7 @@ using LineCableModels.Commons: tolerance
                      "cable_640kv_2000mm2_bipole")]]
         for (case, problem) in cases, design in unique(problem.system.designs)
 
-            flat = flatten(design)
+            flat = flatten(design.tree)
             @test flatten(flat) == flat
         end
     end
@@ -1033,7 +1033,7 @@ using LineCableModels.Commons: tolerance
                      "cable_640kv_2000mm2_bipole")]]
         for (case, problem) in cases, design in unique(problem.system.designs)
 
-            flat = flatten(design)
+            flat = flatten(design.tree)
             any(item -> item isa Enclosure, flat.items) && continue
             cable = build(CableDesign, design.id, flat.items...)
             @test flatten(cable.tree) == flat
@@ -1046,6 +1046,28 @@ using LineCableModels.Commons: tolerance
     # declares around an outline other than a circle, with a lay or without. The other is
     # the fill of an enclosure. The wires of a terminal flatten to one region with the lay of
     # their turns, a circle or the cross-section of their container.
+    @testset "one cable declared in several ways has one blueprint" begin
+        wires = Lay(Helix(LayRatio(12)),
+            Repeat(CircularPattern(6; r = 2.0e-3), Region(:wire, Circle(1.0e-3), copper)))
+        strands = Stack(Region(:centre, Circle(1.0e-3), copper), wires)
+        fill = Region(:core_fill, Circle(3.5e-3), air)
+        declared = [
+            build(CableDesign, "cable", Terminal(:core, Group(fill, strands)),
+                Region(:insulation, Offset(4.0e-3), polymer)),
+            build(CableDesign, "cable", Group(fill, Terminal(:core, strands)),
+                Region(:insulation, Annulus(3.5e-3, 3.5e-3 + 4.0e-3), polymer)),
+            build(CableDesign, "cable", Terminal(:core, Group(fill, Packing(strands))),
+                Region(:insulation, Offset(4.0e-3), polymer))]
+        blueprints = flatten.(declared)
+        @test first(blueprints) isa LineCableModels.CableBlueprint
+        @test all(==(first(blueprints)), blueprints)
+        @test allequal(hash.(blueprints))
+        # The tube of the core, its turns in the permeability of its interval, and one layer.
+        @test first(blueprints).r_ex == [3.5e-3]
+        @test only(first(blueprints).mu_r_ins) > 1
+        @test first(blueprints).dielectric_ranges == [1:1]
+    end
+
     @testset "a flattened design builds again and flattens to itself" begin
         aluminum = Material(:conductor, 2.8264e-8, 1, 1, 20, 0.00429)
         sector = LineCableModels.Sector(
@@ -1064,7 +1086,7 @@ using LineCableModels.Commons: tolerance
                        Region(:jacket, Offset(2.0e-3), polymer))
                    for part in (screen, Lay(Helix(LayRatio(10)), screen))]
         # The laid screen stays the resolved part, inside its lay.
-        @test flatten(last(sectors)).items[3] == last(sectors).tree.items[3]
+        @test flatten(last(sectors).tree).items[3] == last(sectors).tree.items[3]
         for design in (sectors...,
             build(CableDesign, "pipe_type",
                 Enclosure(Region(:filler, Circle(62.0e-3), polymer),
@@ -1086,8 +1108,8 @@ using LineCableModels.Commons: tolerance
                 Terminal(:core,
                     Group(Region(:core_fill, Rectangle(6.0e-3, 4.6e-3), air),
                         Packing(Stack(Region(:centre, Circle(0.95e-3), copper), course))))))
-            flat = flatten(design)
-            @test flatten(build(CableDesign, design.id, flat)) == flat
+            flat = flatten(design.tree)
+            @test flatten(build(CableDesign, design.id, flat).tree) == flat
         end
     end
 end

@@ -2440,10 +2440,11 @@ file.
 - `src/datamodel/geometry.jl`: each method with a positional argument annotated `Offset` or
   `Offset{…}`. These are the methods of the offset itself, `resolve(shape, offset)` among
   them.
-- `src/engine/input.jl`: each method of `resolve` with a positional argument annotated
-  `Region{<:Offset}`, alone or as the first parameter of a `Terminal{…}` or a
-  `CablePart{…}`. These methods read the coaxial input. There, a layer around an outline
-  that is not round is the annulus of its declared thickness outside the last radius.
+- `src/datamodel/blueprint.jl`: each method of `flatten` with a positional argument
+  annotated `Region{<:Offset}`, alone or as the first parameter of a `Terminal{…}` or a
+  `CablePart{…}`. These methods write the rows of a blueprint. There, a layer around an
+  outline that is not round is the annulus of its declared thickness outside the last
+  radius.
 
 The guard skips the whole method. It does not exempt an annotation of another form: a
 keyword argument, `Region{Offset}`, `Region{<:Offset{T}}`, or a `Union` of the forms above.
@@ -2472,8 +2473,8 @@ function offset_reads(directory)
         "src/datamodel/geometry.jl" => function (name, type)
             return syntax_name(kind(type) == K"curly" ? type[1] : type) == (:Offset,)
         end,
-        "src/engine/input.jl" => function (name, type)
-            name == (:resolve,) || return false
+        "src/datamodel/blueprint.jl" => function (name, type)
+            name == (:flatten,) || return false
             # The region itself, or the one under a terminal or a resolved part.
             while kind(type) == K"curly" &&
                 syntax_name(type[1]) in ((:Terminal,), (:CablePart,))

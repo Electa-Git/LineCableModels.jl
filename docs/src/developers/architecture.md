@@ -51,7 +51,7 @@ The package is six modules in one load order, and five extensions.
 | `Materials` | `Material{T, K}`, the properties of a material with its class `K` as a type parameter |
 | `Earth` | `EarthLayer`, `EarthModel`, `homogeneous`: the air and the earth as a stack of layers. `EquivalentEarthLayer` is the medium that a model computes for the layers at a frequency. |
 | `BaseGeometry` | the plane geometry of the placement, the segments, arcs and elliptic arcs, the contour and every method on them, and the verb `draw`, which walks a contour to its curves on a target |
-| `DataModel` | the cross-sections with their contours, the declared parts, the cable design, the cable system, the flattened stack and the builders of the surface syntax |
+| `DataModel` | the cross-sections with their contours, the declared parts, the cable design, the cable system, the blueprint and the builders of the surface syntax |
 | `Engine` | the problem, the formulations, the backends, the formula families, the numerical input, the buffers, the loop, the reductions, the spectral tools and the result |
 | `LineCableModelsGmshExt` | the finite-element backend, with its model, geometry, meshes, GetDP scan and result |
 | `LineCableModelsMeasurementsExt` | the propagation of input uncertainty: methods only |
@@ -160,18 +160,20 @@ enclosure lies inside its container. Every conductive region belongs to a termin
 
 ### Equivalence
 
-`flatten(design)` reduces a design to a stack of the same nodes for the coaxial
-formulations. Each terminal becomes one region. A course of laid wires becomes a region
-whose material reproduces the direct-current resistance and the geometric mean radius of the
-wires. The overlength of the helix enters the resistivity, and the turns of the current stay
-as a lay over the region. The dielectric layers between two consecutive conductors form the
-interval of the inner one. An enclosure and an assembly keep their form around their
-flattened members.
+`flatten(design)` reduces a design to its `CableBlueprint` for the coaxial formulations.
+The design is the declaration and its geometry, and the blueprint is the equivalent that
+`flatten` computes from them. Each terminal becomes one tube. A conductor that is not round
+takes Ametani's cylinder. The dielectric layers between two consecutive conductors form the
+interval of the inner one. The regions of an assembly around its members form the interior
+of that assembly.
 
-`CoaxialInput` reads the stack. There the solenoid effect of the helix enters the relative
-permeability of the dielectric interval, `mu_r_ins`. A conductor that is not round takes
-Ametani's cylinder there. The regions of an assembly around its members form the interior of that
-assembly. The earth-return formulas never see the lay correction.
+A course of laid wires becomes a tube whose material reproduces the direct-current
+resistance and the geometric mean radius of the wires. The overlength of the helix enters
+the resistivity. The solenoid effect of the helix enters the relative permeability of the
+dielectric interval, `mu_r_ins`.
+
+`CoaxialInput` reads the blueprint of each design of a system and computes no equivalent of
+its own. The earth-return formulas never see the lay correction.
 
 ### System
 
@@ -329,7 +331,7 @@ it arrives, calls it per point, never the reverse. Its steps are fixed.
 
 1. `validate(problem, formulation)`: the options against the frequencies and
    `validate(problem, formula)` for each formula.
-2. `CoaxialInput(problem, options)` reads the flattened stack of every cable, the placements and
+2. `CoaxialInput(problem, options)` reads the blueprint of every cable, the placements and
    the reduction plan from `reductions(system, options)`.
 3. `validate(input, formulation)`: the formula of each earth place against the pairs of layers
    of the input.

@@ -30,7 +30,7 @@ export boundary, r_in, r_ex, placements,
 export PerforatedShape, ArcPolygon
 export AbstractCablePart, Region, Stack, Terminal, Repeat, Lay, Group, Enclosure, Assembly
 export Packing, PowerDiagram
-export CablePart, CableDesign, CableSystem
+export CablePart, CableDesign, CableSystem, CableBlueprint
 export flatten
 public gmr, CONDUCTOR
 export @design, @terminal, @at, @assembly, @system, core, solid, filler, insulation, screen,
@@ -44,6 +44,7 @@ include("parts.jl")
 include("design.jl")
 include("system.jl")
 include("flatten.jl")
+include("blueprint.jl")
 include("packing.jl")
 include("compaction.jl")
 include("builders.jl")

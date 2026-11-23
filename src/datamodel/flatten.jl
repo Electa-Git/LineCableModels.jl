@@ -228,21 +228,6 @@ function validate(stack::Stack, ::typeof(flatten))
     return stack
 end
 
-"""
-$(TYPEDSIGNATURES)
-
-Reduce a cable design to the flattened stack of its resolved parts.
-
-# Returns
-
-- A [`Stack`](@ref), as [`flatten`](@ref) of a stack gives it.
-
-# Errors
-
-- Throws the errors of [`flatten`](@ref) of a stack.
-"""
-flatten(design::CableDesign) = flatten(design.tree)
-
 # A terminal adds its one region to the flattened parts `items`, outside the last of them.
 # A terminal over one region does not read the outline inside it.
 function flatten(items::Vector{AbstractCablePart}, terminal::Terminal)

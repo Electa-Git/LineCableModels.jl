@@ -56,14 +56,16 @@ vflat = "flat"
 nouns = ["commons", "materials", "earth", "data_model", "engine", "material", "formulation",
     "options", "backend", "insulation", "system", "line_length", "terminals",
     "layer", "model", "problem", "label", "base_geometry", "holes",
-    "positions", "arc", "span", "offset", "members", "diagram"]
+    "positions", "arc", "span", "offset", "members", "diagram", "assemblies",
+    "dielectric", "ranges", "interior"]
 qualifiers = ["cable", "outer", "equivalent", "power"]
-symbols = ["rho", "eps_r", "mu_r", "y", "x", "r_in", "r_ex", "φ", "φ0", "r", "a", "b", "q", "p"]
+symbols = ["rho", "eps_r", "mu_r", "y", "x", "r_in", "r_ex", "φ", "φ0", "r", "a", "b", "q", "p",
+    "mu_r_ins"]
 prepositions = ["at"]
 
 [global.verbs]
 validate = "check an input, a computed medium or a result before its consumer uses it; return it unchanged, or throw; warn once where it is computable but questionable"
-resolve = "give a declaration what its context determines: a declared part or layer its geometry against the outline inside it, a shape its place in a frame, a resolved part its rows in the tables of its design, its strands under a terminal and its outermost regions inside a fill, and a flattened part its rows in the coaxial input"
+resolve = "give a declaration what its context determines: a declared part or layer its geometry against the outline inside it, a shape its place in a frame, a resolved part its rows in the tables of its design, its strands under a terminal and its outermost regions inside a fill"
 build = "construct a completed object of a type from its declarations"
 compute = "run one computation of a problem by a formulation, on the backend that runs it"
 select = "fit a user's selection to the slot or option key it fills, lifting a Symbol to its type"
@@ -89,7 +91,7 @@ nouns = ["shape", "primitive", "circle", "annulus", "rectangle", "sector",
     "designs", "connections", "assembly", "core", "screen", "sheath", "bedding",
     "jacket", "tape", "wires", "spacing", "trefoil", "apex", "fillet",
     "polygon", "ellipse", "vertices", "gmr", "conductor", "angle", "filler", "duct", "rope",
-    "cores", "names", "packing"]
+    "cores", "names", "packing", "blueprint"]
 qualifiers = ["circular", "empty", "perforated", "stranded",
     "layout", "flat", "linear", "solid"]
 symbols = ["ri", "ro", "w", "h", "t", "n", "gap_frac", "dir", "β"]
@@ -97,18 +99,16 @@ symbols = ["ri", "ro", "w", "h", "t", "n", "gap_frac", "dir", "β"]
 [modules.DataModel.verbs]
 compact = "press the round wires of a strand into a container: the wires their pressed outlines in the cells of a power diagram, and one wire its outline in its cell"
 pack = "place the wires of a strand inside a container: the wires of a packing their outlines by its layout, round wires their places where no wire crosses another wire or the container, wires at given places their places moved the least that parts them, and the resolved courses of the strand the places of the wires"
-flatten = "reduce a part to the part that the coaxial model reads, in the same nodes: a design to the flattened stack of its resolved parts; a stack to one region per terminal and per dielectric layer; a terminal to one region with the material that stands for its metal, under the lay that keeps the turns of its current; an enclosure, an assembly or a repeat to itself around its flattened contents; and the outline of a conductor to the cross-section of that one region"
+flatten = "reduce a cable to what the coaxial model reads: a design to its blueprint; a flattened part to its rows in that blueprint; a stack to one region per terminal and per dielectric layer; a terminal to one region with the material that stands for its metal, under the lay that keeps the turns of its current; an enclosure, an assembly or a repeat to itself around its flattened contents; and the outline of a conductor to the cross-section of that one region"
 
 [modules.Engine]
 nouns = ["formula", "formulas", "impedance", "potential", "admittivity", "resistivity",
     "properties", "admittance", "semicon", "temperature",
     "line_parameters", "gmsh", "fem", "earth_return", "shunt", "buffers", "trace",
-    "frequencies", "input", "connection", "radius", "bundles", "exterior", "interior",
-    "assemblies",
-    "dielectric", "ranges",
+    "frequencies", "input", "connection", "radius", "bundles", "exterior",
     "transposition", "integral", "integrand", "reductions", "air", "domain"]
 qualifiers = ["coaxial", "internal", "kept", "eliminated", "enclosed", "spectral", "lcm", "mixed"]
-symbols = ["Z", "Y", "r_ins_ex", "mu_r_ins", "Λ", "ζ", "ε₀", "μ₀"]
+symbols = ["Z", "Y", "r_ins_ex", "Λ", "ζ", "ε₀", "μ₀"]
 
 [modules.Engine.verbs]
 to_buffer = "move a formula's per-frequency terms into its block of the buffers, or the formulation's into the base buffers"
@@ -154,7 +154,7 @@ lifts = ["select"]
 
 [register.Commons.public]
 validate = "check an input, a computed medium or a result before its consumer uses it; return it unchanged, or throw; warn once where it is computable but questionable"
-resolve = "give a declaration what its context determines: a declared part or layer its geometry against the outline inside it, a shape its place in a frame, a resolved part its rows in the tables of its design, its strands under a terminal and its outermost regions inside a fill, and a flattened part its rows in the coaxial input"
+resolve = "give a declaration what its context determines: a declared part or layer its geometry against the outline inside it, a shape its place in a frame, a resolved part its rows in the tables of its design, its strands under a terminal and its outermost regions inside a fill"
 build = "construct a completed object of a type from its declarations"
 compute = "run one computation of a problem by a formulation, on the backend that runs it"
 select = "fit a user's selection to the slot or option key it fills, lifting a Symbol to its type"
@@ -220,7 +220,8 @@ CablePart = "a declared region with its resolved cross-section, the leaf of a re
 Assembly = "sub-cables of different parts, each at its placement in the frame of the part that encloses them"
 CableDesign = "a cable described: its resolved parts, its placed regions and the tables of its terminals and repeats"
 CableSystem = "the cables of a line in one cross-section, placed, with the conductor index of each terminal"
-flatten = "reduce a part to the part that the coaxial model reads, in the same nodes: a design to the flattened stack of its resolved parts; a stack to one region per terminal and per dielectric layer; a terminal to one region with the material that stands for its metal, under the lay that keeps the turns of its current; an enclosure, an assembly or a repeat to itself around its flattened contents; and the outline of a conductor to the cross-section of that one region"
+CableBlueprint = "the equivalent of a cable design that flatten computes: the tube and the material of each conductor, the layers and the permeability of its interval, and the assemblies with their members, axes and interior layers"
+flatten = "reduce a cable to what the coaxial model reads: a design to its blueprint; a flattened part to its rows in that blueprint; a stack to one region per terminal and per dielectric layer; a terminal to one region with the material that stands for its metal, under the lay that keeps the turns of its current; an enclosure, an assembly or a repeat to itself around its flattened contents; and the outline of a conductor to the cross-section of that one region"
 "@design" = "the cable design built from the parts of a block, from the inside out"
 "@terminal" = "the terminal of a name around the parts of a block"
 "@at" = "a part at its coordinates and angle in the frame that lists it: a member of an assembly, or, with the conductor index of each terminal, a cable of a system"

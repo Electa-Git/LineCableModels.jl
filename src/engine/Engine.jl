@@ -11,18 +11,14 @@ type whose identifier names the formula.
 module Engine
 
 using DocStringExtensions: TYPEDEF, TYPEDFIELDS, TYPEDSIGNATURES
-import ..Commons: compute, defaults, resolve, select, validate
+import ..Commons: compute, defaults, select, validate
 using ..Commons: nominal, tolerance
 using ..Commons: AbstractFormulation, AbstractBackend, FormulationOptions,
                  ComputationOptions
 using ..Materials: Material
 using ..Earth: EarthLayer, EquivalentEarthLayer, EarthModel
-using ..BaseGeometry: Placement, area, centroid, perimeter, support, istangent
-using ..DataModel: AbstractPrimitive, AbstractShape, Annulus, Assembly, CONDUCTOR,
-                   CableDesign,
-                   CablePart, CableSystem, Circle, Enclosure, Lay, Offset, PerforatedShape,
-                   Region, Repeat, Stack, Terminal, boundary, flatten, gmr, pitch, r_ex,
-                   r_in
+using ..BaseGeometry: Placement, support, istangent
+using ..DataModel: CONDUCTOR, CableSystem, Circle, flatten
 using IntervalSets: ClosedInterval
 using LinearAlgebra: BlasFloat, BlasInt, Hermitian, I, LAPACK, LU, SingularException,
                      checksquare, isposdef!, ldiv!, lu!, mul!

@@ -119,7 +119,7 @@ using LineCableModels.DataModel: Sector
                     stranded(copper; shape = Circle(a), n = (1, 6), lay = LayRatio(12),
                         boundary = Circle(R), fill = air,
                         packing = PowerDiagram())))
-            return LineCableModels.flatten(design).items[1].part.part.material.mu_r
+            return LineCableModels.flatten(design).material[1].mu_r
         end
         a, R = 1.05e-3, 2.8 * 1.05e-3
         for (f, x) in ((x -> μ(x, R), a), (x -> μ(a, x), R))
@@ -143,7 +143,7 @@ using LineCableModels.DataModel: Sector
                 Terminal(:core,
                     stranded(copper; shape = Circle(a), n = (1, 6, 12), lay = LayRatio(12),
                         boundary = sector, fill = air)))
-            return LineCableModels.flatten(design).items[1].part.part.material.mu_r
+            return LineCableModels.flatten(design).material[1].mu_r
         end
         a, R = 1.0e-3, 10.24e-3
         for (f, x) in ((x -> μ(x, R), a), (x -> μ(a, x), R))

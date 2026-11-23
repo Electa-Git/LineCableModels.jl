@@ -254,7 +254,7 @@
             Region(:insulation, Offset(1.0e-3), polymer))
         ℓ = hypot(1, π / 14)
         N = 6 / ℓ / (1 + 6 / ℓ) / (2 * 2a * 14)
-        helix = first(flatten(design).items).part.helix
+        helix = first(flatten(design.tree).items).part.helix
         @test helix.dir / pitch(helix, 1.0) ≈ N rtol = 1e-12
         input = coaxial(design)
         r_e, r_d = only(input.r_ex), only(input.r_ins_ex)
@@ -1048,7 +1048,7 @@
                 [5a 8.0e-3; 8.0e-3 16.0e-3; 17.1e-3 19.1e-3],
                 [wire / (1 + 18 / ℓ), copper.rho * hypot(1, π / 10) / (40π * b^2 + w * t)])]
         for (design, tubes, layers, R) in cases
-            flat = flatten(design)
+            flat = flatten(design.tree)
             @test all(flat.items) do item
                 region = item isa Terminal ?
                          (item.part isa Lay ? item.part.part : item.part) : item

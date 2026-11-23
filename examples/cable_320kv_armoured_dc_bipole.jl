@@ -117,16 +117,18 @@ helices. Its relative permeability, which reproduces the geometric mean radius o
 differs from the permeability of steel.
 =#
 
-# Regions of the flattened cable, from the core outward, with radii in m and resistivity in Ω·m:
-flat = LineCableModels.flatten(design)
-regions = NamedTuple[]
-foreach(flat) do region
-    push!(regions,
-        (tag = region.tag, r_in = r_in(region.primitive), r_ex = r_ex(region.primitive),
-            rho = region.material.rho, eps_r = region.material.eps_r,
-            mu_r = region.material.mu_r))
-end
-regions # [m], [m], [Ω·m], [dimensionless], [dimensionless]
+# Conductors of the blueprint of the cable, with radii in m and resistivity in Ω·m:
+blueprint = LineCableModels.flatten(design)
+conductors = [(terminal = design.terminals[i].name, r_in = blueprint.r_in[i],
+                  r_ex = blueprint.r_ex[i], rho = blueprint.material[i].rho,
+                  mu_r = blueprint.material[i].mu_r)
+              for i in eachindex(blueprint.r_in)] # [m], [m], [Ω·m], [dimensionless]
+
+# Dielectric layers of the blueprint, from the inside out:
+layers = [(r_in = blueprint.dielectric_r_in[l], r_ex = blueprint.dielectric_r_ex[l],
+              eps_r = blueprint.dielectric_material[l].eps_r,
+              mu_r = blueprint.dielectric_material[l].mu_r)
+          for l in eachindex(blueprint.dielectric_r_in)] # [m], [m], [dimensionless]
 
 #=
 ## Bipole system

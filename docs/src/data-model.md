@@ -165,34 +165,33 @@ cross-sections and the materials promote to `T` together with `Float64`.
 ## Equivalent coaxial representation
 
 The coaxial formulations represent a cable as a set of concentric tubes. The function
-`LineCableModels.flatten(design)` returns this representation as a [`Stack`](@ref) of the
-parts that declare a cable. Each conductor is one [`Terminal`](@ref) over one
-[`Region`](@ref), and each dielectric layer of its insulation interval is one region. A
-conductor that an [`Offset`](@ref) declares around an outline other than a circle keeps its
-resolved cross-section under its terminal. The
-region of a terminal spans its conductive regions and the fillers between them, and its
-material reproduces the DC resistance and the geometric mean radius of those regions. A
-strand laid on a helix is longer than the cable by its overlength, which increases the
-resistivity of the region.
+`LineCableModels.flatten(design)` computes this representation and returns it as a
+[`CableBlueprint`](@ref). The design keeps its declaration and its geometry. The blueprint
+contains the tube and the material of each conductor. It also contains the dielectric layers
+of the insulation interval of the conductor and the relative permeability of that interval,
+`mu_r_ins`. The function reduces the lays, the repeats, the offsets and the packings of the
+design to these values.
 
-The region takes the outline that the conductor declares, such as the container of the fill
+Each terminal is one conductor. Its tube spans its conductive regions and the fillers
+between them, and its material reproduces the DC resistance and the geometric mean radius
+of those regions. A strand laid on a helix is longer than the cable by its overlength,
+which increases the resistivity of the tube.
+
+The tube takes the outline that the conductor declares, such as the container of the fill
 of a stranded conductor. Inside a round container it is a circle, or a tube that begins where
-the part inside it ends. Any other container is the cross-section itself. The fill lies
-inside the region, between the wires and out to the container, and is no layer of the
-interval.
+the part inside it ends. The fill lies inside the tube, between the wires and out to the
+container, and is no layer of the interval. A conductor that is not round takes the
+equivalent cylinder of its area and its perimeter. The filler of a duct with another outline
+than a circle, such as a rectangular duct, ends at the circle of the duct's perimeter. A
+layer around such a duct is the annulus of its thickness outside that circle.
 
-A conductor whose current follows helices has a [`Lay`](@ref) over its region, which gives
-the turns of the current. Only a helix about the axis of the conductor adds turns. The strand
-lay of a rope member off that axis only lengthens its wires. An [`Enclosure`](@ref) and an [`Assembly`](@ref) keep their form
-around their flattened members. The equations are given in the docstring of
-[`flatten`](@ref).
+The helical path of the current of a laid conductor introduces a solenoid correction in the
+relative permeability of its interval. Only a helix about the axis of the conductor adds
+turns. The strand lay of a rope member off that axis only lengthens its wires. The equations
+are given in the docstring of [`flatten`](@ref).
 
-The numerical input of the coaxial formulation, `CoaxialInput`, reads this stack. There the
-helical path of the current introduces a solenoid correction in the relative permeability of
-the interval, `mu_r_ins`. A conductor that is not round takes the equivalent cylinder of its
-area and its perimeter. The filler of a duct with another outline than a circle, such as a
-rectangular duct, ends at the circle of the duct's perimeter. A layer around such a duct is
-the annulus of its thickness outside that circle.
+The numerical input of the coaxial formulation, `CoaxialInput`, reads the blueprint of each
+design of a system, with the placements and the connections of the system.
 
 The members of an [`Assembly`](@ref) and the copies of a repeated part are sub-cables, and
 `members` lists them for each assembly. Each sub-cable reduces to its own concentric
