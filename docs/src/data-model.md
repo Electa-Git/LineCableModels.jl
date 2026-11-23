@@ -187,7 +187,9 @@ layer around such a duct is the annulus of its thickness outside that circle.
 
 The helical path of the current of a laid conductor introduces a solenoid correction in the
 relative permeability of its interval. Only a helix about the axis of the conductor adds
-turns. The strand lay of a rope member off that axis only lengthens its wires. The equations
+turns. The strand lay of a rope member off that axis only lengthens its wires. A cable can
+lay its cores on a helix about its axis. Such cores are longer than the cable by the
+overlength of the helix, which increases the resistivity of their conductors. The equations
 are given in the docstring of [`flatten`](@ref).
 
 The numerical input of the coaxial formulation, `CoaxialInput`, reads the blueprint of each

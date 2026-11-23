@@ -73,7 +73,8 @@ Reduce a cable design to its [`CableBlueprint`](@ref). The stack of the design i
 assembly of conductors about one axis, and the cable lies about its origin. A member of an
 assembly or of a repeat lies about the centroid of its first conductor. A member without a
 conductor lies at its placement, and it gives its members and its regions to the assembly
-around it.
+around it. The copies of a laid repeat follow its helix at the distance of their axes from
+its center. The overlength of the helix multiplies the resistivity of their conductors.
 
 Each terminal becomes one region, as [`flatten`](@ref) of a stack gives it. A terminal over
 a circle or an annulus is its tube. Any other terminal takes Ametani's cylinder of the area
@@ -377,5 +378,27 @@ function flatten(rows::NamedTuple, frame::Placement, ::Int,
         owner::Int, repeat::Repeat)
     foreach(at -> flatten(rows, frame * at, owner, repeat.part),
         repeat.pattern)
+    return rows
+end
+
+# Each copy of a laid repeat is a member at its placement. It follows the helix at the
+# distance of its axis from the center of the lay. The overlength of the helix multiplies
+# the resistivity of its conductors. The helix lies about another axis than theirs and does
+# not turn their current.
+function flatten(rows::NamedTuple, frame::Placement, ::Int, owner::Int,
+        lay::Lay{<:Helix, <:Repeat})
+    repeat = lay.part
+    for at in repeat.pattern
+        n, a = length(rows.material), length(rows.assemblies)
+        flatten(rows, frame * at, owner, repeat.part)
+        x, y = rows.positions[a + 1]
+        ℓ = overlength(lay.helix, hypot(x - frame.x, y - frame.y))
+        for i in (n + 1):length(rows.material)
+            medium = rows.material[i]
+            rows.material[i] = Material(Val(:conductor), ℓ * medium.rho, medium.eps_r,
+                medium.mu_r, medium.T0, medium.alpha, medium.rho_thermal,
+                medium.theta_max, medium.tan_delta, medium.sigma_solar)
+        end
+    end
     return rows
 end

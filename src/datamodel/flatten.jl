@@ -433,3 +433,18 @@ placements.
 function flatten(repeat::Repeat{<:AbstractVector{<:Placement}})
     return Repeat(repeat.pattern, flatten(Stack(repeat.part)))
 end
+
+"""
+$(TYPEDSIGNATURES)
+
+Flatten the part of a laid repeat once, in its own frame, as a stack. The copies keep their
+placements and their helix.
+
+# Returns
+
+- A [`Lay`](@ref) of the helix over the [`Repeat`](@ref) of the placements and the
+  flattened stack.
+"""
+function flatten(lay::Lay{<:Helix, <:Repeat{<:AbstractVector{<:Placement}}})
+    return Lay(lay.helix, flatten(lay.part))
+end

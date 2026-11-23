@@ -1068,6 +1068,27 @@ using LineCableModels.Commons: tolerance
         @test first(blueprints).dielectric_ranges == [1:1]
     end
 
+    @testset "laid cores are longer than the cable by the overlength of their helix" begin
+        insulated = Stack(Terminal(:core, Region(:wire, Circle(1.0e-3), copper)),
+            Region(:wire_insulation, Offset(0.5e-3), polymer))
+        cores = Repeat(CircularPattern(3; r = 6.0e-3), insulated)
+        fill = Region(:cores_fill, Circle(7.5e-3), air)
+        straight = flatten(build(CableDesign, "cores", Enclosure(fill, cores)))
+        for helix in (Helix(LayRatio(12)), Helix(Pitch(0.2); dir = -1))
+            laid = flatten(build(CableDesign, "cores", Enclosure(fill, Lay(helix, cores))))
+            ℓ = overlength(helix, 6.0e-3)
+            @test ℓ > 1
+            @test [medium.rho for medium in laid.material] ≈
+                  ℓ .* [medium.rho for medium in straight.material] rtol = 1e-14
+            # The helix lies about the axis of the cable and does not turn the current of
+            # the cores. Every other value of the blueprint is that of the straight cores.
+            @test [medium.mu_r for medium in laid.material] ==
+                  [medium.mu_r for medium in straight.material]
+            @test all(getfield(laid, field) == getfield(straight, field)
+            for field in fieldnames(typeof(laid)) if field != :material)
+        end
+    end
+
     @testset "a flattened design builds again and flattens to itself" begin
         aluminum = Material(:conductor, 2.8264e-8, 1, 1, 20, 0.00429)
         sector = LineCableModels.Sector(
