@@ -166,9 +166,8 @@ problem = LineParametersProblem(system, earth; temperature = 70.0, frequencies) 
 #=
 The current in a stranded core follows the helices of its rectangular strands and also
 circulates around the cable axis, like the current in a solenoid. This effect introduces
-additional magnetic energy in the insulation interval. The lay over the flattened core
-gives the turns of this current. The numerical input of the coaxial formulation contains the
-relative permeability of each interval, `mu_r_ins`. This value combines the solenoid
+additional magnetic energy in the insulation interval. The blueprint of the cable contains
+the relative permeability of each interval, `mu_r_ins`. This value combines the solenoid
 correction with the mean permeability of the layers. Since the sheath has no lay, the value
 of its interval is the mean permeability of its layers.
 =#
