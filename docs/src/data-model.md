@@ -162,6 +162,10 @@ terminals and repeats. The lays, the groups and the sub-cables stay nodes of the
 resolved values are stored in the floating-point type `T` of the design. The numbers of the
 cross-sections and the materials promote to `T` together with `Float64`.
 
+The resolved tree has one form for each cable, whichever way its parts declare it. It is one
+stack from the inside out, and each terminal in it contains its conductor alone. The
+dielectric layers that a terminal lists lie beside it in the stack.
+
 ## Equivalent coaxial representation
 
 The coaxial formulations represent a cable as a set of concentric tubes. The function

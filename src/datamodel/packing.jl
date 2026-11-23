@@ -316,9 +316,6 @@ function pack(places::Vector{<:NTuple{2, Real}},
     return Stack(AbstractCablePart[Lay(lay.helix, wire)
                                    for wire in pack(places, lay.part).items])
 end
-function pack(places::Vector{<:NTuple{2, Real}}, terminal::Terminal)
-    return Terminal(terminal.name, pack(places, terminal.part))
-end
 function pack(places::Vector{<:NTuple{2, Real}}, stack::Stack)
     return Stack(AbstractCablePart[pack(places, item) for item in stack.items])
 end

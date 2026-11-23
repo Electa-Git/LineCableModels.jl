@@ -759,19 +759,18 @@
     end
 
     # Construction 19: a terminal of two courses of 6 and 12 wires at the lay ratio 12, around
-    # a polymer rod. The rod lies outside the terminal, in a hole of the fill around them. The
-    # fill's container makes the block an annulus, and its tube starts at the axis. The tube has
-    # the resistance of the 18 wires, each longer by its overlength. It is an equivalent tube,
-    # as Ametani's is.
-    @testset "a fill around a rod outside its terminal gives a tube from the axis" begin
+    # a polymer rod, in one group. The rod and the fill lie inside the container of the group,
+    # and the tube of the terminal starts at the axis. The tube has the resistance of the 18
+    # wires, each longer by its overlength. It is an equivalent tube, as Ametani's is.
+    @testset "a fill around a rod and the wires of a terminal gives a tube from the axis" begin
         courses = [Lay(Helix(LayRatio(12)),
                        Repeat(CircularPattern(n; r = 3.0e-3k),
                            Region(Symbol(:wires_, k), Circle(1.5e-3), copper)))
                    for (k, n) in enumerate((6, 12))]
         input = coaxial(build(CableDesign, "rod",
-            Group(Region(:core_fill, Circle(7.5e-3), air),
-                Stack(Region(:rod, Circle(1.5e-3), polymer),
-                    Terminal(:core, Stack(courses...)))),
+            Terminal(:core,
+                Group(Region(:core_fill, Circle(7.5e-3), air),
+                    Stack(Region(:rod, Circle(1.5e-3), polymer), courses...))),
             Region(:insulation, Offset(3.0e-3), polymer)))
         @test [only(input.r_in), only(input.r_ex)] ≈ [0, 7.5e-3] rtol = 1e-12
         resistance = copper.rho * sqrt(1 + (π / 12)^2) / (18π * 1.5e-3^2)

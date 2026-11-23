@@ -283,23 +283,27 @@ using LineCableModels.Commons: tolerance
         @test core.part.helix.dir / pitch(core.part.helix, 7.7e-3) ≈ N rtol = 1e-12
     end
 
-    @testset "a terminal with its conductor and its dielectric layers" begin
-        # A layer declared inside the terminal is the layer declared after it.
+    @testset "a terminal resolves to its conductor, with its layers beside it" begin
+        # A layer declared inside the terminal is the layer declared after it. The design
+        # has one resolved form, in which the terminal contains its metal alone.
         bar = Region(:bar, Rectangle(10e-3, 5e-3), copper)
         layer = Region(:insulation, Offset(1e-3), polymer)
-        inside = build(CableDesign, "inside", Terminal(:core, Stack(bar, layer)))
-        outside = build(CableDesign, "outside", Terminal(:core, Stack(bar)), layer)
+        alone = build(CableDesign, "cable", Terminal(:core, bar), layer)
+        inside = build(CableDesign, "cable", Terminal(:core, Stack(bar, layer)))
         @test [(row.name, row.regions) for row in inside.terminals] == [(:core, [1])]
-        @test flatten(inside.tree) == flatten(outside.tree)
-        # One region with all the metal of its terminal is its own flattened form. It is so
-        # alone in its terminal, in a stack with its layer, and under a terminal inside it.
-        alone = build(CableDesign, "alone", Terminal(:core, bar), layer)
-        under = build(CableDesign, "under",
-            Terminal(:core, Stack(Terminal(:bar, bar), layer)))
-        twice = build(CableDesign, "twice", Terminal(:core, Terminal(:bar, bar)), layer)
-        @test flatten(inside.tree) == flatten(alone.tree) ==
-              Stack(Terminal(:core, bar), layer)
-        @test flatten(under.tree) == flatten(twice.tree) == flatten(alone.tree)
+        @test [nameof(typeof(item)) for item in alone.tree.items] == [:Terminal, :CablePart]
+        @test alone.tree.items[1].part === alone.regions[1]
+        # A stack inside a stack gives its parts in their order, and a terminal inside a
+        # terminal gives its parts to the terminal around it.
+        for parts in ((Terminal(:core, Stack(bar)), layer),
+            (Stack(Terminal(:core, bar)), Stack(layer)),
+            (Terminal(:core, Stack(Terminal(:bar, bar), layer)),),
+            (Terminal(:core, Terminal(:bar, bar)), layer))
+            @test build(CableDesign, "cable", parts...).tree == alone.tree
+        end
+        @test inside.tree == alone.tree
+        # One region with all the metal of its terminal is its own flattened form.
+        @test flatten(alone.tree) == Stack(Terminal(:core, bar), layer)
         # A group of one wire that fills its container flattens to that wire. A wire inside
         # a wider container flattens to the circle of the container, with the resistance of
         # the wire.
@@ -330,39 +334,43 @@ using LineCableModels.Commons: tolerance
         # A tube around a filler, with the filler and the insulation inside the terminal.
         duct = Region(:duct, Circle(5e-3), polymer)
         tube = Region(:tube, Offset(5e-3), copper)
-        inside = build(CableDesign, "inside", Terminal(:core, Stack(duct, tube, layer)))
-        outside = build(CableDesign, "outside", duct, Terminal(:core, Stack(tube)), layer)
-        @test flatten(inside.tree) == flatten(outside.tree)
-        @test [nameof(typeof(item)) for item in flatten(inside.tree).items] ==
+        outside = build(CableDesign, "cable", duct, Terminal(:core, tube), layer)
+        for block in (Stack(duct, tube, layer), Stack(Stack(duct, tube), layer))
+            @test build(CableDesign, "cable", Terminal(:core, block)).tree == outside.tree
+        end
+        @test [nameof(typeof(item)) for item in flatten(outside.tree).items] ==
               [:Region, :Terminal, :Region]
-        # A stack inside the stack of a terminal gives its parts in their order.
-        nested = build(CableDesign, "nested",
-            Terminal(:core, Stack(Stack(duct, tube), layer)))
-        @test flatten(nested.tree) == flatten(outside.tree)
         # A conductor that `flatten` reduced, with the lay of its turns, is its own flattened
         # form with its layer inside its terminal or after it.
         reduced = Lay(Helix(Pitch(0.2)), Region(:core, Circle(5e-3), copper))
-        inside = build(CableDesign, "inside", Terminal(:core, Stack(reduced, layer)))
-        outside = build(CableDesign, "outside", Terminal(:core, reduced), layer)
-        @test flatten(inside.tree) == flatten(outside.tree)
+        inside = build(CableDesign, "cable", Terminal(:core, Stack(reduced, layer)))
+        outside = build(CableDesign, "cable", Terminal(:core, reduced), layer)
+        @test inside.tree == outside.tree
         @test first(flatten(inside.tree).items) == Terminal(:core, reduced)
         # A screen that an offset declares around the insulation of the bar keeps its
         # resolved part, with its jacket inside the terminal or after it.
         screen = Region(:screen, Offset(0.2e-3), copper)
         jacket = Region(:jacket, Offset(2e-3), polymer)
-        inside = build(CableDesign, "inside", Terminal(:core, bar), layer,
+        inside = build(CableDesign, "cable", Terminal(:core, bar), layer,
             Terminal(:screen, Stack(screen, jacket)))
-        outside = build(CableDesign, "outside", Terminal(:core, bar), layer,
+        outside = build(CableDesign, "cable", Terminal(:core, bar), layer,
             Terminal(:screen, screen), jacket)
-        @test flatten(inside.tree) == flatten(outside.tree)
+        @test inside.tree == outside.tree
         @test flatten(inside.tree).items[3] == outside.tree.items[3]
-        # Conductors with a dielectric between them are terminals of their own, and a
-        # terminal contains metal.
+        # The conductive parts of a terminal that follow one another are one conductor.
         sheath = Region(:sheath, Offset(1e-3), copper)
-        apart = build(CableDesign, "apart", Terminal(:core, Stack(bar, layer, sheath)))
-        @test_throws ArgumentError flatten(apart.tree)
-        empty = build(CableDesign, "empty", Terminal(:core, Stack(duct)))
-        @test_throws ArgumentError flatten(empty.tree)
+        joined = build(CableDesign, "cable", Terminal(:core, Stack(bar, sheath, layer)))
+        @test [nameof(typeof(item)) for item in joined.tree.items] ==
+              [:Terminal, :CablePart]
+        @test first(joined.tree.items).part isa Stack
+        # Conductors with a dielectric between them resolve to a terminal of the name on
+        # each side of it. The coaxial reduction takes them as terminals of their own.
+        apart = build(CableDesign, "cable", Terminal(:core, Stack(bar, layer, sheath)))
+        @test apart.tree ==
+              build(CableDesign, "cable", Terminal(:core, bar), layer,
+            Terminal(:core, sheath)).tree
+        @test only(apart.terminals).regions == [1, 3]
+        @test_throws "the terminal :core is declared in two parts of its stack" flatten(apart.tree)
     end
 
     @testset "a stack declares the conductor of a terminal in one part" begin
@@ -476,11 +484,12 @@ using LineCableModels.Commons: tolerance
         @test insulation.material === polymer
     end
 
-    @testset "a group around a terminal is the conductor of that terminal" begin
+    @testset "the group of a terminal gives its conductor the outline of its container" begin
         # A core in a fill is the circle of the fill, with the resistance of the core.
         filled = build(CableDesign, "filled",
-            Group(Region(:core_fill, Circle(16.0e-3), polymer),
-                Terminal(:core, Region(:core, Circle(10.0e-3), copper))),
+            Terminal(:core,
+                Group(Region(:core_fill, Circle(16.0e-3), polymer),
+                    Region(:core, Circle(10.0e-3), copper))),
             Region(:insulation, Offset(4.0e-3), polymer),
             Terminal(:screen, Region(:screen, Offset(1.0e-3), copper)))
         core, insulation, screen = flatten(filled.tree).items
@@ -494,9 +503,9 @@ using LineCableModels.Commons: tolerance
                            Region(Symbol(:wires_, k), Circle(1.5e-3), copper)))
                    for (k, n) in enumerate((6, 12))]
         rod = build(CableDesign, "rod",
-            Group(Region(:core_fill, Circle(7.5e-3), air),
-                Stack(Region(:rod, Circle(1.5e-3), polymer),
-                    Terminal(:core, Stack(courses...)))),
+            Terminal(:core,
+                Group(Region(:core_fill, Circle(7.5e-3), air),
+                    Stack(Region(:rod, Circle(1.5e-3), polymer), courses...))),
             Region(:insulation, Offset(3.0e-3), polymer))
         tube, insulation = flatten(rod.tree).items
         region = tube.part.part
@@ -534,8 +543,9 @@ using LineCableModels.Commons: tolerance
     @testset "a group about a center lies about that center when flattened" begin
         at = Placement(30e-3, 0)
         design = build(CableDesign, "aside",
-            Group(Region(:core_fill, Circle(16.0e-3, at), polymer),
-                Terminal(:core, Region(:core, Circle(10.0e-3, at), copper))),
+            Terminal(:core,
+                Group(Region(:core_fill, Circle(16.0e-3, at), polymer),
+                    Region(:core, Circle(10.0e-3, at), copper))),
             Region(:jacket, Offset(2.0e-3), polymer))
         core, jacket = flatten(design.tree).items
         @test core.part.primitive === Circle(16.0e-3, at)
@@ -1082,8 +1092,10 @@ using LineCableModels.Commons: tolerance
         declared = [
             build(CableDesign, "cable", Terminal(:core, Group(fill, strands)),
                 Region(:insulation, Offset(4.0e-3), polymer)),
-            build(CableDesign, "cable", Group(fill, Terminal(:core, strands)),
-                Region(:insulation, Annulus(3.5e-3, 3.5e-3 + 4.0e-3), polymer)),
+            build(CableDesign, "cable",
+                Terminal(:core,
+                    Stack(Group(fill, strands),
+                        Region(:insulation, Annulus(3.5e-3, 3.5e-3 + 4.0e-3), polymer)))),
             build(CableDesign, "cable", Terminal(:core, Group(fill, Packing(strands))),
                 Region(:insulation, Offset(4.0e-3), polymer))]
         blueprints = flatten.(declared)

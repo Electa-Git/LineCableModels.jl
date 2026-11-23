@@ -353,14 +353,15 @@
                         Region(:stranded, Circle(1.5e-3), copper)))])
     end
 
-    @testset "a group has terminals of one name" begin
-        # A group is the primitives of one conductor. The terminals inside it share one name.
+    @testset "the terminal of a conductor stands around its group" begin
+        # A group is the primitives of one conductor, and it contains no terminal. The
+        # copies of a part with a terminal are sub-cables, which an enclosure contains.
         pair = Group(Region(:fill, Circle(10.0e-3), air),
-            Stack(Terminal(:a, Region(:a, Circle(1.0e-3), copper)),
+            Stack(Region(:a, Circle(1.0e-3), copper),
                 Repeat(CircularPattern(6; r = Offset(0)),
                     Terminal(:b, Region(:b, Circle(1.0e-3), copper)))))
-        @test_throws "ArgumentError: the group :fill holds the terminals [:a, :b]" build(
-            CableDesign, "pair", pair)
+        @test_throws "ArgumentError: the group :fill contains the terminal :b" build(
+            CableDesign, "pair", Terminal(:a, pair))
         # The group of each builder inside one terminal. The wires and the tape lie on a core.
         strand = stranded(copper; shape = Circle(1.5e-3), n = (1, 6), lay = LayRatio(12),
             boundary = Circle(4.5e-3))

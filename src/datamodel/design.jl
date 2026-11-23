@@ -17,7 +17,7 @@ struct CableDesign{
 }
     "Name of the cable."
     id::String
-    "Resolved parts: each part given to [`build`](@ref), with its geometry."
+    "Resolved parts in one stack, from the inside out. Each terminal contains its conductor alone."
     tree::O
     "Placed regions, from the inside out. Together they cover the cross-section."
     regions::V
@@ -89,7 +89,8 @@ repeated part other than a region is a sub-cable inside it.
 
 - Throws `ArgumentError` when no part is given or when a conductive region lies outside
   every [`Terminal`](@ref).
-- Throws `ArgumentError` when a [`Group`](@ref) holds terminals of different names.
+- Throws `ArgumentError` when a [`Terminal`](@ref) contains no conductive region, or when a
+  [`Group`](@ref) contains a terminal.
 - Throws `DomainError` when a part overlaps the part inside it or leaves a gap around it, or
   when a region leaves its group or its enclosure.
 """

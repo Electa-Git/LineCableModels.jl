@@ -117,12 +117,12 @@ end
         pair = Repeat(Listed([Placement(-2.0e-3, 0.0), Placement(2.0e-3, 0.0)]),
             Region(:pair_wires, Circle(1.0e-3), copper))
         design = build(CableDesign, "pair",
-            Group(Region(:pair_fill, Circle(3.0e-3), air), Terminal(:pair, pair)))
+            Terminal(:pair, Group(Region(:pair_fill, Circle(3.0e-3), air), pair)))
         @test [centroid(placed.shape) for placed in design.regions[1:2]] ==
               [(-2.0e-3, 0.0), (2.0e-3, 0.0)]
         linear = build(CableDesign, "linear_pair",
-            Group(Region(:pair_fill, Circle(3.0e-3), air),
-                Terminal(:pair,
+            Terminal(:pair,
+                Group(Region(:pair_fill, Circle(3.0e-3), air),
                     Repeat(LinearPattern(2, 4.0e-3),
                         Region(:pair_wires, Circle(1.0e-3), copper)))))
         @test [centroid(placed.shape) for placed in linear.regions[1:2]] ==
@@ -200,8 +200,8 @@ end
 
     @testset "a fill takes the outlines of its outermost contents" begin
         design = build(CableDesign, "layers",
-            Group(Region(:core_fill, Circle(5.0e-3), polymer),
-                Terminal(:core,
+            Terminal(:core,
+                Group(Region(:core_fill, Circle(5.0e-3), polymer),
                     Stack(Region(:core_metal, Circle(1.0e-3), copper),
                         Region(:core_inner, Offset(1.0e-3), polymer),
                         Region(:core_outer, Offset(0.5e-3), polymer)))))
@@ -234,9 +234,14 @@ end
                 Group(Region(:core_fill, Circle(4.0e-3), air),
                     Region(:core_bar, Rectangle(9.0e-3, 1.0e-3), copper))))
         tube = Region(:core_tube, Offset(1.0e-3), copper)
-        @test_throws "holds the terminals [:a, :b]" build(CableDesign, "two",
-            Group(Region(:core_fill, Circle(4.0e-3), air),
-                Stack(Terminal(:a, wire), Terminal(:b, tube))))
+        # The terminal of a conductor stands around its group, and a terminal contains metal.
+        @test_throws "the group :core_fill contains the terminal :core" build(
+            CableDesign, "inside",
+            Group(Region(:core_fill, Circle(4.0e-3), air), Terminal(:core, wire)))
+        @test_throws "the terminal :screen does not contain a conductive region" build(
+            CableDesign, "bare", Terminal(:core, wire),
+            Region(:core_insulation, Offset(1.0e-3), polymer),
+            Terminal(:screen, Region(:screen, Offset(1.0e-3), polymer)))
         # An offset has no outline to start from in a first part. The fill of a first
         # enclosure and the first part of a member are such parts.
         member = Stack(Terminal(:core, wire), Region(:core_insulation, Offset(1.0e-3), polymer))
@@ -263,8 +268,8 @@ end
             Region(:core_insulation, Offset(1.0e-3), polymer))
         @test eltype(uncertain) === Measurement{Float64}
         filled = build(CableDesign, "filled",
-            Group(Region(:core_fill, Circle(5.0e-3), polymer),
-                Terminal(:core,
+            Terminal(:core,
+                Group(Region(:core_fill, Circle(5.0e-3), polymer),
                     Region(:core_metal, Circle(1.5e-3),
                         material(kind = :conductor, rho = 1.7241e-8)))))
         fill = last(filled.regions).shape
@@ -329,8 +334,8 @@ end
         @test only(fill.holes) == sector
         design = build(CableDesign, "wires_and_tape",
             Region(:inner, Circle(5.0e-3), air),
-            Group(Region(:fill, Offset(2.2e-3), air),
-                Terminal(:core,
+            Terminal(:core,
+                Group(Region(:fill, Offset(2.2e-3), air),
                     Stack(
                         Repeat(CircularPattern(8; r = Offset(0)),
                             Region(:wire, Circle(1.0e-3), copper)),

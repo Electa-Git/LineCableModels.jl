@@ -236,12 +236,10 @@ $(TYPEDSIGNATURES)
 Reduce a stack to one region per terminal and per dielectric layer, from the inside out.
 Each terminal becomes one region, as [`flatten`](@ref) of a terminal gives it. A round
 conductor is a circle or a tube, and any other conductor keeps its outline. The fill of its
-group lies inside that region and is no layer. A group around a terminal is the conductor of
-that terminal.
+group lies inside that region and is no layer.
 
-The dielectric parts of a terminal, before its conductive parts or after them, are layers
-of the stack. Any other group is one layer of the composite material of its regions, by
-their fractions of the area. A dielectric circle or annulus is its own layer, and any other
+A group of the stack is one layer of the composite material of its regions, by their
+fractions of the area. A dielectric circle or annulus is its own layer, and any other
 region is its declaration. An enclosure and an assembly keep their form around their
 flattened members. A flattened stack is its own flattened form.
 
@@ -255,8 +253,7 @@ flattened members. A flattened stack is its own flattened form.
 - Throws `ArgumentError` when a part of the stack is neither a terminal, a group, an
   enclosure, an assembly nor a region.
 - Throws `ArgumentError` when two parts of the stack declare one terminal.
-- Throws `ArgumentError` when a terminal does not contain a conductive region, or when a
-  dielectric part lies between its conductive parts.
+- Throws `ArgumentError` when a terminal does not contain a conductive region.
 - Throws `ArgumentError` when two terminals of the stack are in contact, with no dielectric
   of some width between them.
 """
@@ -293,80 +290,8 @@ function flatten(items::Vector{AbstractCablePart}, terminal::Terminal)
     return items
 end
 
-# The conductive parts of the stack of a terminal are its conductor. Its dielectric parts
-# are layers of the flattened stack: `before` of them lie inside the conductor and `after`
-# of them around it. A stack inside the stack gives its parts in their order.
-function flatten(items::Vector{AbstractCablePart}, terminal::Terminal{<:Stack})
-    validate(terminal, flatten, items)
-    parts = terminal.part.items
-    k = findfirst(part -> part isa Stack, parts)
-    k === nothing || return flatten(items,
-        Terminal(terminal.name,
-            Stack(AbstractCablePart[view(parts, 1:(k - 1)); parts[k].items;
-                                    view(parts, (k + 1):lastindex(parts))])))
-    strands = NamedTuple[]
-    before = after = 0
-    for part in parts
-        listed = length(strands)
-        resolve(strands, Placement(0, 0), 1.0, 0.0, part)
-        if length(strands) > listed
-            validate(terminal, flatten, after)
-        elseif isempty(strands)
-            before += 1
-        else
-            after += 1
-        end
-    end
-    foreach(part -> flatten(items, part), Iterators.take(parts, before))
-    flatten(items, terminal, parts[end - after], strands)
-    foreach(part -> flatten(items, part), Iterators.drop(parts, length(parts) - after))
-    return items
-end
-
-# The conductive parts of a terminal follow one another. `after` counts the dielectric parts
-# that follow the conductive parts listed so far.
-function validate(terminal::Terminal, ::typeof(flatten), after::Int)
-    after == 0 || throw(ArgumentError(
-        "a dielectric part lies between the conductive parts of the terminal " *
-        ":$(terminal.name); two conductors with a dielectric between them are two terminals"))
-    return terminal
-end
-
-# The conductor of the stack of a terminal adds its one region to `items`. `conductor` is
-# the outermost conductive part of the stack, and `strands` lists the conductive regions of
-# the terminal.
-function flatten(items::Vector{AbstractCablePart}, @nospecialize(terminal::Terminal),
-        @nospecialize(conductor::AbstractCablePart), strands::Vector)
-    push!(items,
-        flatten(isempty(items) ? EmptyBoundary() : boundary(last(items)), terminal,
-            boundary(conductor), strands))
-    return items
-end
-
 # One region with all the metal of a terminal is its conductor, with the lay of its turns or
-# without it. The terminal over that region alone is its own flattened form, and the stack
-# adds its layers around it. Other metal of the terminal inside the region merges into its
-# outline.
-function flatten(items::Vector{AbstractCablePart}, terminal::Terminal,
-        conductor::Union{CablePart, Lay{<:Helix, <:CablePart}}, strands::Vector)
-    length(strands) == 1 &&
-        return push!(items, flatten(Terminal(terminal.name, conductor)))
-    push!(items,
-        flatten(isempty(items) ? EmptyBoundary() : boundary(last(items)), terminal,
-            boundary(conductor), strands))
-    return items
-end
-
-# The part of a terminal inside a terminal is the part of the terminal around it, in a stack
-# or alone.
-function flatten(items::Vector{AbstractCablePart}, terminal::Terminal,
-        conductor::Terminal, strands::Vector)
-    return flatten(items, terminal, conductor.part, strands)
-end
-function flatten(items::Vector{AbstractCablePart}, terminal::Terminal{<:Terminal})
-    return flatten(items, Terminal(terminal.name, terminal.part.part))
-end
-
+# without it. The terminal over that region is its own flattened form.
 function flatten(items::Vector{AbstractCablePart},
         terminal::Terminal{<:Union{
             Region, CablePart, Lay{<:Helix, <:Union{Region, CablePart}}}})
@@ -390,17 +315,8 @@ function flatten(items::Vector{AbstractCablePart}, stack::Stack)
     return items
 end
 
-# A group around a terminal is the conductor of that terminal, which begins where the
-# container of the group does. Any other group is a dielectric layer.
-function flatten(
-        items::Vector{AbstractCablePart}, group::Group{<:CablePart, <:Terminal})
-    return flatten(items, Terminal(group.contents.name, group))
-end
-function flatten(items::Vector{AbstractCablePart}, group::Group{<:CablePart, <:Stack})
-    k = findfirst(item -> item isa Terminal, group.contents.items)
-    k === nothing && return flatten(items, group.fill.shape.outer, group)
-    return flatten(items, Terminal(group.contents.items[k].name, group))
-end
+# A group of a stack is a dielectric layer. The group of a conductor lies inside its
+# terminal.
 function flatten(items::Vector{AbstractCablePart}, group::Group{<:CablePart})
     return flatten(items, group.fill.shape.outer, group)
 end

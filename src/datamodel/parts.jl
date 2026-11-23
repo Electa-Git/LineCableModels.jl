@@ -146,7 +146,9 @@ function validate(stack::Stack)
     return stack
 end
 
-# Each part of a stack resolves against the outline of the parts inside it.
+# Each part of a stack resolves against the outline of the parts inside it. A stack inside
+# the stack gives its parts to it in their order, and so does the stack of a terminal with
+# its layers. The resolved stack contains no stack.
 function resolve(outline::Union{EmptyBoundary, AbstractShape}, stack::Stack,
         regions::Vector{CablePart})
     items = AbstractCablePart[]
@@ -154,6 +156,11 @@ function resolve(outline::Union{EmptyBoundary, AbstractShape}, stack::Stack,
         resolved = resolve(outline, item, regions)
         push!(items, resolved.first)
         outline = resolved.second
+    end
+    k = findfirst(item -> item isa Stack, items)
+    while k !== nothing
+        splice!(items, k, items[k].items)
+        k = findfirst(item -> item isa Stack, items)
     end
     return Pair{AbstractCablePart, AbstractShape}(Stack(items), outline)
 end
@@ -171,6 +178,12 @@ its scope. The regions of one terminal form one node of the circuit. A terminal 
 takes the conductive regions of every terminal inside it, the copies of a repeat included,
 and the parts of one name in one scope share one terminal.
 
+A terminal can list the dielectric layers of its conductor with it, in a [`Stack`](@ref).
+The design resolves each declaration to one form. The conductive parts of the terminal that
+follow one another are its conductor, and the resolved terminal contains them alone. Each
+dielectric part resolves as a layer of the stack around the terminal. A terminal contains a
+conductive region.
+
 $(TYPEDFIELDS)
 """
 struct Terminal{P <: AbstractCablePart} <: AbstractCablePart
@@ -183,32 +196,98 @@ struct Terminal{P <: AbstractCablePart} <: AbstractCablePart
     end
 end
 
+# A terminal around one part resolves to itself around the resolved part.
 function resolve(outline::Union{EmptyBoundary, AbstractShape}, terminal::Terminal,
         regions::Vector{CablePart})
     resolved = resolve(outline, terminal.part, regions)
-    return Pair{AbstractCablePart, AbstractShape}(Terminal(terminal.name, resolved.first), resolved.second)
+    return Pair{AbstractCablePart, AbstractShape}(
+        Terminal(terminal.name, resolved.first), resolved.second)
 end
 
-# The conductive regions of the part leave every terminal inside it and join the terminal of
-# its name in the scope of the part. A terminal left without regions has no row. The scope of
-# a row lists the numbers of the sub-cables that contain its terminal, below the cable itself.
+# The parts of a terminal around a stack resolve as those of a stack do. Its conductive
+# parts that follow one another are one conductor, and the resolved terminal contains them
+# alone: one part, or their stack. A dielectric part of the terminal is a layer beside the
+# terminal, in its place. The terminal then resolves to the stack of its conductor and its
+# layers. Conductive parts with a dielectric part between them resolve to one terminal of
+# the name on each side of it.
+function resolve(outline::Union{EmptyBoundary, AbstractShape},
+        terminal::Terminal{<:Union{Stack, Terminal}}, regions::Vector{CablePart})
+    items, metal = AbstractCablePart[], Bool[]
+    outline = resolve(items, metal, outline, terminal.part, regions)
+    any(metal) || throw(ArgumentError(
+        "the terminal :$(terminal.name) does not contain a conductive region"))
+    # The terminal of each run of conductive parts takes the place of the run in `items`.
+    # `n` counts the items that are in place, and the run in progress begins at `start`.
+    n, start = 0, 1
+    for k in eachindex(metal)
+        if !metal[k]
+            n += 1
+            items[n] = items[k]
+            start = k + 1
+        elseif k == lastindex(metal) || !metal[k + 1]
+            n += 1
+            items[n] = Terminal(
+                terminal.name, start == k ? items[k] : Stack(items[start:k]))
+        end
+    end
+    resize!(items, n)
+    return Pair{AbstractCablePart, AbstractShape}(
+        n == 1 ? first(items) : Stack(items), outline)
+end
+
+# The parts of a terminal, resolved in their order into `items`. `metal` says of each
+# whether it places a conductive region. A stack inside the terminal gives its parts, and a
+# terminal inside it gives the parts of its own to the terminal around it. Each method
+# returns the outline around its parts.
+function resolve(items::Vector{AbstractCablePart}, metal::Vector{Bool},
+        outline::Union{EmptyBoundary, AbstractShape}, stack::Stack,
+        regions::Vector{CablePart})
+    for item in stack.items
+        outline = resolve(items, metal, outline, item, regions)
+    end
+    return outline
+end
+function resolve(items::Vector{AbstractCablePart}, metal::Vector{Bool},
+        outline::Union{EmptyBoundary, AbstractShape}, terminal::Terminal,
+        regions::Vector{CablePart})
+    return resolve(items, metal, outline, terminal.part, regions)
+end
+function resolve(items::Vector{AbstractCablePart}, metal::Vector{Bool},
+        outline::Union{EmptyBoundary, AbstractShape}, part::AbstractCablePart,
+        regions::Vector{CablePart})
+    start = length(regions)
+    resolved = resolve(outline, part, regions)
+    push!(items, resolved.first)
+    push!(metal,
+        findfirst(placed -> placed.source.material isa CONDUCTOR,
+            view(regions, (start + 1):length(regions))) !== nothing)
+    return resolved.second
+end
+
+# A terminal contains a conductive region. The conductive regions of the part leave every
+# terminal inside it and join the terminal of its name in the scope of the part. A terminal
+# inside it, left without regions, has no row. The scope of a row lists the numbers of the
+# sub-cables that contain its terminal, below the cable itself.
 function resolve(rows::NamedTuple, scope::Vector{Int}, terminal::Terminal)
     start = length(rows.regions)
     resolve(rows, scope, terminal.part)
     conductive = Int[index
                      for index in (start + 1):length(rows.regions)
                      if rows.regions[index].source.material isa CONDUCTOR]
+    name = terminal.name
+    isempty(conductive) && throw(ArgumentError(
+        "the terminal :$name does not contain a conductive region"))
     own = scope[2:end]
     named = Int[index
                 for row in rows.terminals
-                if row.name == terminal.name && row.scope == own
+                if row.name == name && row.scope == own
                 for index in row.regions]
     others = NamedTuple[(name = row.name, scope = row.scope,
                             regions = setdiff(row.regions, conductive))
                         for row in rows.terminals
-                        if !(row.name == terminal.name && row.scope == own)]
+                        if !(row.name == name && row.scope == own)]
     kept = NamedTuple[others;
-                      (name = terminal.name, scope = own,
+                      (name = name, scope = own,
                           regions = sort!(union(named, conductive)))]
     append!(empty!(rows.terminals),
         sort!(NamedTuple[row for row in kept if !isempty(row.regions)];
@@ -443,7 +522,8 @@ resolve(rows::NamedTuple, scope::Vector{Int}, lay::Lay) = resolve(rows, scope, l
 $(TYPEDEF)
 
 Gather the primitives of one conductor, or of one dielectric layer, in a container and fill
-the space between them with a material. The fill region declares the container as its
+the space between them with a material. The [`Terminal`](@ref) of a conductor stands around
+its group, and a group contains no terminal. The fill region declares the container as its
 primitive. The primitive is the container itself, or an offset from the outline of the part
 before the group in its stack. The fill takes the container without the outlines of the
 outermost regions of its contents, those that lie inside no other content's outline. The
@@ -582,11 +662,13 @@ function resolve(rows::NamedTuple, scope::Vector{Int}, group::Group)
     return resolve(rows, scope, group.fill)
 end
 
-# A group is the primitives of one conductor: the terminals inside it share one name.
+# A group is the primitives of one conductor or of one dielectric layer. The terminal of a
+# conductor stands around its group, and a group contains no terminal.
 function validate(group::Group, names::Vector{Symbol})
-    allequal(names) || throw(ArgumentError(
-        "the group :$(group.fill.source.tag) holds the terminals $(unique(names)); " *
-        "a Group is the primitives of one conductor, under one terminal name"))
+    isempty(names) || throw(ArgumentError(
+        "the group :$(group.fill.source.tag) contains the terminal :$(first(names)); " *
+        "a Group is the primitives of one conductor, and its Terminal stands around it, " *
+        "as Terminal(:$(first(names)), Group(fill, contents))"))
     return group
 end
 

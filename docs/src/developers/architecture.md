@@ -148,6 +148,12 @@ its type and takes its geometry. A region becomes a `CablePart`, and a repeat ke
 copy in its own frame with the placements of the copies. The design stores this tree and
 the outline.
 
+The resolved tree has one form for each cable. A stack inside a stack gives its parts to
+it. A terminal contains its conductor alone: its conductive parts that follow one another.
+The dielectric layers that the terminal lists lie beside it in the stack. A group contains
+no terminal, and `build` refuses a terminal without a conductive region. The type of a
+resolved part then says how `flatten` reduces it.
+
 One walk of the tree gives the placed regions from the inside out and the tables of
 terminals and repeats. A table has a row only for a fact that exists, and the lays, the
 fills and the sub-cables stay nodes of the tree.
