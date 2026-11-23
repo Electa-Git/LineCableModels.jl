@@ -11,11 +11,22 @@ cross-section itself.
 
 The cross-section does not follow the metal inside the outline. The fill between the wires
 and the fill between the wires and the outline both lie inside it.
+
+# Errors
+
+- Throws `ArgumentError` when `O` lies around a part and one of the two outlines is not a
+  circle.
 """
 flatten(O::Circle, ::EmptyBoundary) = O
 flatten(O::Circle, inner::Circle) = Annulus(inner.r, O.r, O.at)
 flatten(O::AbstractPrimitive, ::EmptyBoundary) = O
 flatten(O::AbstractShape, inner::AbstractCablePart) = flatten(O, boundary(inner))
+function flatten(O::AbstractShape, inner::AbstractShape)
+    throw(ArgumentError(
+        "flatten merges the conductive regions of a terminal around a part into an " *
+        "annulus about a circle; here a $(nameof(typeof(O))) lies around a " *
+        "$(nameof(typeof(inner))). Declare such a conductor as one region"))
+end
 
 """
 $(TYPEDSIGNATURES)

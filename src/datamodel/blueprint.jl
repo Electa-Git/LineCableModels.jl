@@ -181,6 +181,8 @@ conductor of a stack without members lies in no interval.
 - Throws `ArgumentError` when the conductive regions of a terminal have different
   reference temperatures.
 - Throws `ArgumentError` when a terminal stands around the components of an enclosure.
+- Throws `ArgumentError` when several conductive regions of a terminal lie around a part,
+  and their outline or the outline of that part is not a circle.
 - Throws `ArgumentError` when a stack contains a part other than a terminal, a region, an
   enclosure, or a group in a circle or an annulus.
 - Throws `ArgumentError` when an offset declares a dielectric layer directly around a

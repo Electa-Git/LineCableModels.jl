@@ -51,6 +51,23 @@ using LineCableModels.Commons: tolerance
         @test flatten(bar, EmptyBoundary()) === bar
     end
 
+    # A tape and a foil in contact around the insulation of a sector core are one terminal
+    # of two regions. Their outline is no circle, and `flatten` refuses to merge them.
+    @testset "metal of several regions merges around a round part alone" begin
+        sector = LineCableModels.Sector(
+            0, 10.24e-3, deg2rad(119.0), 1.1e-3 / sind(60), 1.02e-3, Placement(0, 0))
+        layers(parts...) = build(CableDesign, "taped_sector",
+            Terminal(:core, Region(:core, sector, copper)),
+            Region(:insulation, Offset(1.1e-3), polymer),
+            Terminal(:screen, parts...), Region(:jacket, Offset(2.0e-3), polymer))
+        tape = Region(:tape, Offset(0.2e-3), copper)
+        @test_throws "merges the conductive regions of a terminal around a part into an annulus" flatten(
+            layers(Stack(tape, Region(:foil, Offset(0.1e-3), copper))))
+        # One region of the two thicknesses is the conductor, and it flattens.
+        screen = flatten(layers(Region(:tape, Offset(0.3e-3), copper)))
+        @test length(screen.r_in) == 2
+    end
+
     @testset "a terminal over one region that is not round keeps its cross-section" begin
         bar = Region(:bar, Rectangle(10e-3, 5e-3), copper)
         screen = Region(:screen_tube, Offset(0.2e-3), copper)
