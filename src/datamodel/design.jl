@@ -111,7 +111,8 @@ function CableDesign(id::String, tree::Stack, outer::AbstractShape,
         regions::AbstractVector{<:CablePart})
     rows = resolve(
         (placed = regions, regions = sizehint!(CablePart[], length(regions)),
-            terminals = NamedTuple[], scopes = [1], repeats = NamedTuple[]),
+            conductive = Int[], terminals = NamedTuple[], scopes = [1],
+            repeats = NamedTuple[]),
         [1], tree)
     T = mapreduce(
         placed -> promote_type(eltype(placed.shape), eltype(placed.source.material)),

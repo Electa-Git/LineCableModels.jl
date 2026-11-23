@@ -109,9 +109,16 @@ function CablePart(::Type{T},
     return CablePart(placed.source, map(x -> convert(T, x), placed.shape))
 end
 
-# A leaf of the resolved part takes the next placed region of the cable.
+# A leaf of the resolved part takes the next placed region of the cable. A conductive leaf
+# also lists the number of its region in `rows.conductive`.
 function resolve(rows::NamedTuple, scope::Vector{Int}, ::CablePart)
     push!(rows.regions, rows.placed[length(rows.regions) + 1])
+    return rows
+end
+function resolve(rows::NamedTuple, scope::Vector{Int},
+        ::CablePart{<:Region{<:Union{AbstractPrimitive, Offset}, <:CONDUCTOR}})
+    push!(rows.regions, rows.placed[length(rows.regions) + 1])
+    push!(rows.conductive, length(rows.regions))
     return rows
 end
 
@@ -237,8 +244,8 @@ end
 
 # The parts of a terminal, resolved in their order into `items`. `metal` says of each
 # whether it places a conductive region. A stack inside the terminal gives its parts, and a
-# terminal inside it gives the parts of its own to the terminal around it. Each method
-# returns the outline around its parts.
+# terminal inside it gives the parts of its own to the terminal around it. The type of a
+# region says whether it conducts. Each method returns the outline around its parts.
 function resolve(items::Vector{AbstractCablePart}, metal::Vector{Bool},
         outline::Union{EmptyBoundary, AbstractShape}, stack::Stack,
         regions::Vector{CablePart})
@@ -251,6 +258,23 @@ function resolve(items::Vector{AbstractCablePart}, metal::Vector{Bool},
         outline::Union{EmptyBoundary, AbstractShape}, terminal::Terminal,
         regions::Vector{CablePart})
     return resolve(items, metal, outline, terminal.part, regions)
+end
+function resolve(items::Vector{AbstractCablePart}, metal::Vector{Bool},
+        outline::Union{EmptyBoundary, AbstractShape}, region::Region,
+        regions::Vector{CablePart})
+    resolved = resolve(outline, region, regions)
+    push!(items, resolved.first)
+    push!(metal, false)
+    return resolved.second
+end
+function resolve(items::Vector{AbstractCablePart}, metal::Vector{Bool},
+        outline::Union{EmptyBoundary, AbstractShape},
+        region::Region{<:Union{AbstractPrimitive, Offset}, <:CONDUCTOR},
+        regions::Vector{CablePart})
+    resolved = resolve(outline, region, regions)
+    push!(items, resolved.first)
+    push!(metal, true)
+    return resolved.second
 end
 function resolve(items::Vector{AbstractCablePart}, metal::Vector{Bool},
         outline::Union{EmptyBoundary, AbstractShape}, part::AbstractCablePart,
@@ -271,9 +295,7 @@ end
 function resolve(rows::NamedTuple, scope::Vector{Int}, terminal::Terminal)
     start = length(rows.regions)
     resolve(rows, scope, terminal.part)
-    conductive = Int[index
-                     for index in (start + 1):length(rows.regions)
-                     if rows.regions[index].source.material isa CONDUCTOR]
+    conductive = rows.conductive[searchsortedfirst(rows.conductive, start + 1):end]
     name = terminal.name
     isempty(conductive) && throw(ArgumentError(
         "the terminal :$name does not contain a conductive region"))
