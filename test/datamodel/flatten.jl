@@ -1088,6 +1088,19 @@ using LineCableModels.Commons: tolerance
                    if placed.source.material isa LineCableModels.DataModel.CONDUCTOR] ==
                   [row.name for row in design.terminals]
             @test length(blueprint.r_in) == length(design.terminals)
+            # A region that the blueprint keeps has the cross-section of one region of the
+            # design, with the material of that region. A dielectric region also has its
+            # tag, and a conductor the name of its terminal.
+            kept = [(placed, other)
+                    for placed in blueprint.regions
+                    for other in design.regions
+                    if other.shape == placed.shape]
+            @test !isempty(kept)
+            @test all(placed.source.material == other.source.material
+            for (placed, other) in kept)
+            @test all(placed.source.tag == other.source.tag
+            for (placed, other) in kept
+            if !(other.source.material isa LineCableModels.DataModel.CONDUCTOR))
         end
     end
 
@@ -1137,6 +1150,25 @@ using LineCableModels.Commons: tolerance
         @test first(blueprints) isa LineCableModels.CableBlueprint
         @test all(==(first(blueprints)), blueprints)
         @test allequal(hash.(blueprints))
+        # A wire is the core of a cable in a pipe that lies in a pipe. The wire alone has
+        # the blueprint of the wire that fills a group of its own. The place of each region
+        # is equal to the last bit.
+        wire = Region(:core, Circle(1.0e-3, Placement(0.1e-3, 0.05e-3)), copper)
+        nested = map((
+            wire, Group(Region(:core_fill, wire.primitive, polymer), wire))) do metal
+            core = Stack(Terminal(:core, metal), Region(:insulation, Offset(0.5e-3), polymer))
+            inner = Assembly(
+                Enclosure(Region(:inner_fill, Circle(7.0e-3), polymer),
+                    Tuple(Placement(4.2e-3 * cos(θ), 4.2e-3 * sin(θ), θ + 0.3) => core
+                    for θ in (0.1, 0.1 + 2π / 3, 0.1 + 4π / 3))),
+                Terminal(:pipe, Region(:pipe, Offset(0.5e-3), steel)),
+                Region(:jacket, Offset(0.5e-3), polymer))
+            return flatten(build(CableDesign, "nested",
+                Enclosure(Region(:outer_fill, Circle(30.0e-3), air),
+                    (Placement(10.3e-3, 2.1e-3, 0.7) => inner,
+                        Placement(-10.1e-3, -1.3e-3, -1.1) => inner))))
+        end
+        @test first(nested) == last(nested)
         # The tube of the core, its turns in the permeability of its interval, and one layer.
         @test first(blueprints).r_ex == [3.5e-3]
         @test only(first(blueprints).mu_r_ins) > 1

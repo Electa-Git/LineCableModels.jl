@@ -934,7 +934,8 @@
     # insulators, and a tube around a filler. The next five have a conductor of wires
     # inside a circle, with a fill and a lay, about a central wire or around a filler. The
     # last one adds a ring of wires under a tape, with a terminal of its own. Each cable
-    # flattens to circles and annuli and computes as its flattened cable.
+    # flattens to circles and annuli. The cable that declares the regions of its blueprint
+    # has that blueprint again.
     @testset "the cables of one core flatten to circles and annuli" begin
         oil = Material(:insulator, 1.0e12, 2.2)
         a, b, w, t = 1.5e-3, 0.5e-3, 10.0e-3, 0.1e-3
@@ -1047,8 +1048,18 @@
                 [wire / (1 + 18 / ℓ), copper.rho * hypot(1, π / 10) / (40π * b^2 + w * t)])]
         for (design, tubes, layers, R) in cases
             # The regions of the blueprint of a round cable are circles and annuli.
-            @test all(placed -> placed.shape isa Union{Circle, Annulus},
-                flatten(design).regions)
+            blueprint = flatten(design)
+            @test all(placed -> placed.shape isa Union{Circle, Annulus}, blueprint.regions)
+            # A cable that declares the regions of the blueprint has the same blueprint,
+            # except the permeability of each interval. The turns of a laid conductor enter
+            # that permeability alone, and no region contains them.
+            declared = build(CableDesign, design.id,
+                (placed.source.material isa LineCableModels.DataModel.CONDUCTOR ?
+                 Terminal(placed.source.tag, placed.source) : placed.source
+                for placed in blueprint.regions)...)
+            again = flatten(declared)
+            @test all(getfield(again, field) == getfield(blueprint, field)
+            for field in fieldnames(typeof(blueprint)) if field != :mu_r_ins)
             input = coaxial(design)
             @test [input.r_in input.r_ex] ≈ tubes rtol = 1e-12
             @test [input.dielectric_r_in input.dielectric_r_ex] ≈ layers rtol = 1e-12
