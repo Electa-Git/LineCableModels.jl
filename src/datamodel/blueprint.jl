@@ -200,7 +200,7 @@ function flatten(design::CableDesign{T}) where {T <: Real}
         n = length(rows.r_in)
         rows.stacks[1] = (n + 1):n
     end
-    (; r_in, r_ex, dielectric_ranges, dielectric_r_in, dielectric_r_ex) = rows
+    (; r_in, r_ex, turns, dielectric_ranges, dielectric_r_in, dielectric_r_ex) = rows
     dielectric_material = collect(
         Union{map(typeof, rows.dielectric_material)...}, rows.dielectric_material)
     # The multiplicative identity of a number type need not be of that type.
@@ -217,7 +217,7 @@ function flatten(design::CableDesign{T}) where {T <: Real}
                      log(dielectric_r_ex[l] / dielectric_r_in[l]) / u,
                 span[2:end]; init = zero(T))) *
                    (1 +
-                    4π^2 * rows.turns[i]^2 * r_d * r_ex[i] *
+                    4π^2 * turns[i]^2 * r_d * r_ex[i] *
                     (iszero(nominal(u)) ? one(u) : sinh(u) / u))
         end)
     return CableBlueprint(design.id, rows.regions, r_in, r_ex, rows.material, mu_r_ins,
