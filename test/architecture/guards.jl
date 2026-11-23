@@ -175,8 +175,56 @@ function mentioned!(found::Base.IdSet{DataType}, @nospecialize(type))
     return found
 end
 
-# Ownership. A core method that extends a function owned by another package
-# module mentions a type owned by its own module or a descendant.
+"""
+    ownership(methods, tree)
+
+Ownership: the methods that a core module adds to a function of another module of the
+package.
+
+# Measures
+
+Each method in `methods` of the root module or of a submodule, on a function of another
+module of the package or of a loaded extension. A function belongs to the module that first
+defines it, and a constructor to the module of its type. The key is
+`"<module> | <owner>.<function> | <file>"`, and the count is the number of such methods in
+the file.
+
+The guard reads every type in the signature, at any depth. Such a type is an argument type,
+a parameter such as `Local` in `Vector{Local}`, a member of a `Union` or the bound of a type
+variable. The guard reports the method when none of these types belongs to the module of
+the method or to a module inside it. For the root module, a type of a submodule is not its
+own.
+
+The guard does not read which module defines a constructor. A constructor of the type of
+another module passes in any module whose type it takes as an argument.
+
+# Failure it prevents
+
+A method on a function of another module, for types that its own module does not define,
+changes that function from outside. A call in the module of the function then runs code
+that a reader of that module does not see. `area(circle::Circle)` in
+`src/datamodel/geometry.jl` is a method of the `area` of BaseGeometry on the `Circle` of
+DataModel.
+
+# Exemptions
+
+- A method of an extension module.
+- A method whose name starts with `#`, such as an anonymous function or the body of a
+  function with keywords. The guard counts the positional method of such a function alone.
+- A method of a function of Base, of Core or of another package, such as `Base.show` on a
+  type of another module of the package.
+- A method of a function of its own module or of a module inside it. The root module is not
+  exempt for the functions of its submodules.
+
+# A hit asks
+
+Find the function that the method extends and the types that the method serves.
+
+- A type of its own module, or of a module inside it, that the signature does not mention:
+  write that type in the signature. The same repair applies to a constructor.
+- Types of other modules or of Julia alone: bring the hit to the maintainers. Where such a
+  method belongs is theirs to decide.
+"""
 function ownership(methods, tree::PackageTree)
     found = Dict{String, Int}()
     for m in methods
@@ -225,8 +273,57 @@ function nearest_home(homes, file)
     return nearest
 end
 
-# Placement. No core method is defined under `ext/`. The nearest home directory
-# around a method's file belongs to its module or one of its ancestors.
+"""
+    placement(methods, tree, homes)
+
+Placement: the file of each method in `methods`, against the home directories of the
+modules of `tree`.
+
+# Measures
+
+`homes` maps each home to its modules, as `home_directories` builds it. The home of a module
+is the directory of its file `<Module>.jl` under `src/` or `ext/`, a file that declares
+`module <Module>`. The nearest home of a file is the deepest home that contains it.
+
+The guard reads each method of a core module or of a loaded extension whose file lies in the
+checkout. It reports a method of a core module in a file under `ext/`. It also reports a
+method whose file has no home around it. A method whose nearest home belongs to neither its
+module nor an ancestor counts as well. The key is `"<file> | <module>"`, and the count is
+the number of methods.
+
+The guard reads methods and not files, so a file of constants or abstract types alone passes
+wherever it lies. A file of a struct counts through the constructors of the struct, and a
+macro is a method. A file in the home of an ancestor passes, such as a file of DataModel
+directly under `src/`, the home of the root module.
+
+# Failure it prevents
+
+A method outside the home of its module lies in the directory of another module, and a
+reader takes it for code of that module. A core method in a file under `ext/` loads with the
+core, and a reader takes it for code of an extension. The Gmsh extension includes `mesh.jl`
+and `model.jl` from `ext/LineCableModelsGmshExt/`, the home of its
+`LineCableModelsGmshExt.jl`.
+
+# Exemptions
+
+- A method whose file is a relative path or lies outside the checkout, such as a method that
+  Julia generates in `boot.jl`.
+- A method of a module declared inside the file of another module. Such a module has no
+  home, and its methods pass in the home of an ancestor.
+- A file in a directory below the home of its module, such as
+  `src/engine/reductions/reductions.jl` of Engine.
+
+# A hit asks
+
+Find the module of the method and the home of that module.
+
+- A file of the module outside its home: move the file under the home of its module.
+- A core method in a file under `ext/`: move the file under the home of its module.
+
+Do not move the file into the home of an ancestor. This guard passes it there, and it is
+still outside the home of its module. Bring the hit to the maintainers when the code of the
+file belongs to a module other than the one that includes it.
+"""
 function placement(methods, tree::PackageTree, homes)
     found = Dict{String, Int}()
     extensions = joinpath(tree.directory, "ext")
@@ -293,8 +390,59 @@ function referenced_values(code)
     return found
 end
 
-# Direction. No method body of a core submodule references a value owned by a
-# module in a later position of `order`.
+"""
+    direction(methods, tree, order)
+
+Direction: the references of the method bodies of each core submodule to the modules after
+it in `order`.
+
+# Measures
+
+Each method in `methods` of a submodule of the root module, at any depth. A submodule takes
+the position in `order` of its ancestor below the root module, so a child of Engine takes
+the position of Engine.
+
+The guard reads the lowered code of the method. Each global name of the body counts, and so
+does each chain `Module.name` of such a name. A module, a function or a type belongs to its
+owner. The guard reports the method when that owner is a core module in a later position.
+The key is `"<module> -> <owner> | <file>"`, and the count is the number of methods of the
+file that reference that owner.
+
+In the first assertion of the testset, `architecture.jl` also checks that `ORDER` lists
+each submodule directly under the root module. A submodule that `order` does not list stops
+the guard with an error.
+
+The guard reads method bodies alone. It does not read a type in a signature, a field type,
+a supertype or an `import`. Nor does it read a constant that the body names without its
+module, such as a number imported with `using`. A constant written `Module.name` counts
+through its module.
+
+# Failure it prevents
+
+A body that references a later module makes an earlier module depend on code that loads
+after it. A test of the earlier module then needs the later one, and the order of the
+modules no longer says which module depends on which. `support(circle::Circle)` in
+`src/datamodel/geometry.jl` calls `distance`, which DataModel imports from BaseGeometry, an
+earlier module.
+
+# Exemptions
+
+- The methods of the root module and of the extensions.
+- A method without lowered code, such as a generated function.
+- A reference to the root module, or to a function or a type of the root module. The root
+  module has no position in `order`.
+- A reference to an ancestor, a descendant or another child of Engine, which share one
+  position.
+
+# A hit asks
+
+Find the method in the file of the key, and the name of the later module that its body
+uses. Bring the hit to the maintainers with the method and that name. Whether the method
+belongs to the later module, or the concept to an earlier one, is theirs to decide.
+
+Do not move the reference into a signature, a field type or a constant imported by name,
+which this guard does not read. The earlier module still depends on the later one there.
+"""
 function direction(methods, tree::PackageTree, order)
     found = Dict{String, Int}()
     for m in methods
@@ -320,9 +468,54 @@ function direction(methods, tree::PackageTree, order)
     return found
 end
 
-# Names. Distinct functions or types, owned by different package modules, that share a name.
-# Types share a name when each descends from one abstract type that Commons owns: the
-# namespace specializes one concept. The value is the number of modules that define the name.
+"""
+    shared_names(tree)
+
+Names: the functions and types of different modules of the package under one name.
+
+# Measures
+
+Each module of `tree`, core or a loaded extension, and each name that the module binds to a
+function or a type that it defines. A macro counts under its name with `@`. The guard
+reports a name that more than one module defines, under the key `"<name>"`, and the count is
+the number of those modules. A function of one module and a type of another under one name
+count as well.
+
+The guard reads names and their modules, not meanings. One function with methods in several
+modules is one name, and the guard does not read whether every method applies it in the
+same way. Constants are outside the guard, and so is a `Union` that a constant binds.
+
+# Failure it prevents
+
+A function of one module and a function of another under one spelling are two functions. A
+call of one never runs a method of the other, and the name has two meanings. Materials,
+Earth, BaseGeometry and DataModel import `validate` from Commons and add their methods to
+it, as `validate(layer::EarthLayer)` in `src/earth/Earth.jl`.
+
+# Exemptions
+
+- `eval` and `include`, which Julia defines in each module, a name that starts with `#`,
+  and the name of the module itself.
+- A name that a module imports. It counts for the module that defines it alone.
+- Types that each descend from one abstract type that Commons defines. The type `Formula` of
+  each formula family descends from `AbstractFormulation` of Commons.
+
+# A hit asks
+
+Find what each function or type under the name means.
+
+- Functions with one meaning that every method applies in the same way: make them methods
+  of the function of the owner of the concept. Move the concept to its namespace, or
+  dispatch on its subject.
+- Types that specialize one concept: make each a subtype of the abstract type that Commons
+  defines for that concept.
+- Functions or types with two meanings: bring the hit to the maintainers. A name is theirs
+  to give.
+
+Do not give one of the two a synonym to pass this guard: the concept then has two names.
+Bring the hit to the maintainers when Commons does not define an abstract type for the
+concept.
+"""
 function shared_names(tree::PackageTree)
     owners = Dict{Symbol, Vector{Module}}()
     values = Dict{Symbol, Vector{Any}}()
@@ -358,9 +551,49 @@ function family(values, tree::PackageTree, C)
     return !isempty(intersect(map(ancestors, values)...))
 end
 
-# Shadowing. A package-owned name that the root module exports, and so `using`
-# brings into scope, and that a dependency exports for a different object. A name
-# that only a submodule exports stays in that namespace.
+"""
+    shadowing(tree, dependencies)
+
+Shadowing: the names that the root module exports for an object of the package, against
+the exports of `dependencies`.
+
+# Measures
+
+Each name that the root module of `tree` exports and binds to a function or a type of a
+module of the package. The guard reports the name for each module of `dependencies` that
+exports it for another object. The key is `"<owner>.<name> -> <dependency>"`, with the
+module of the object, as in `"Consumer.filter -> Base"`. The count is 1.
+
+`architecture.jl` passes `DEPENDENCIES`, which lists Base alone. The guard does not read
+the exports of a standard library such as LinearAlgebra, nor those of the packages that
+load an extension. It does not read a constant either, such as a `pi` that the root module
+exports.
+
+# Failure it prevents
+
+After `using LineCableModels`, a name that the package and Base export for two objects
+resolves to neither. Each use of the name without its module then throws an `UndefVarError`,
+for the function of Base as for the function of the package. The data model gives the
+`map` of Base a method for its circle, `Base.map(f, circle::Circle)` in
+`src/datamodel/geometry.jl`, and so `map` names one object.
+
+# Exemptions
+
+- A name that the root module declares public and does not export.
+- A name that a submodule exports and the root module does not.
+- An exported name of an object of Base or of another package, such as a function of Base
+  that the package extends.
+
+# A hit asks
+
+Find what the function or the type of the package does under that name.
+
+- A function of the package that does for its types what the function of Base does: make it
+  methods of the function of Base.
+- A name with another meaning in the package: bring the hit to the maintainers. Whether the
+  root module exports the name or only declares it public is theirs to decide, and so is the
+  name.
+"""
 function shadowing(tree::PackageTree, dependencies)
     found = Dict{String, Int}()
     for name in names(tree.root)
@@ -387,10 +620,76 @@ function extension_file(tree::PackageTree, extension::Module)
                 string(nameof(extension), ".jl"))]))
 end
 
-# Explicit imports. Each ExplicitImports check runs on the root module, with its submodules,
-# and on each extension. Imports and accesses inside the package are checked like any
-# other, and a name used from a package module is public. Each reported name counts once,
-# keyed by check, module and name. A check reports the first module that fails it.
+"""
+    explicit_imports(tree, extensions)
+
+Explicit imports: the names that the modules of the package import or write with a module
+before them.
+
+# Measures
+
+The guard runs seven checks of ExplicitImports. Each runs on the root module of `tree` with
+its submodules, from `src/<root module>.jl`, and on each module of `extensions`, from
+`ext/<name>.jl` or `ext/<name>/<name>.jl`. Each reported name counts once, under the key
+`"<check> | <module> | <name>"`, with the name of the module alone, as in
+`"no_stale_explicit_imports | Consumer | public_value"`.
+
+- `no_implicit_imports`: a name that a module uses through the `using` of a whole module,
+  as `implicit_value` after `using ..Exporter`.
+- `no_stale_explicit_imports`: a name that a module imports by name and does not use.
+- `all_explicit_imports_via_owners`: a name imported by name from a module other than its
+  owner.
+- `all_explicit_imports_are_public`: a name imported by name from a module of the package
+  that neither exports it nor declares it public.
+- `all_qualified_accesses_via_owners`: a name written `Module.name` with a module other
+  than its owner.
+- `all_qualified_accesses_are_public`: a name written `Module.name` with a module of the
+  package that neither exports it nor declares it public.
+- `no_self_qualified_accesses`: a name that a module writes with its own name before it, as
+  `Consumer.implicit` inside `Consumer`.
+
+Each check reports only the first module that fails it, in the root module and its
+submodules, and in each extension. A second module that fails the same check shows once the
+first passes it. ExplicitImports cannot analyze a module that includes a computed path, and
+such a module stops the guard with an error.
+
+# Failure it prevents
+
+A name taken through the `using` of a whole module, or through a module other than its
+owner, depends on what that other module binds. When that module drops the binding, the
+code that uses the name breaks, far from the change. A name that its owner does not declare
+public can change with no notice to the modules that use it. DataModel imports `Contour`,
+`area` and `distance` by name from BaseGeometry, their owner, in
+`src/datamodel/DataModel.jl`.
+
+# Exemptions
+
+- The names of Base and Core that a module uses without an import. A name of a standard
+  library counts, such as `norm` after `using LinearAlgebra`.
+- In `all_explicit_imports_via_owners` and `all_qualified_accesses_via_owners`, a name taken
+  from a module that exports it or declares it public, or from an ancestor of its owner.
+  The checks of public names read the second.
+- In `all_explicit_imports_are_public` and `all_qualified_accesses_are_public`, a name of
+  Base, of a standard library or of another package. `using LinearAlgebra: BlasInt` passes.
+- A loaded extension that is not in `extensions`. `architecture.jl` passes the extensions
+  that the test run loads.
+
+# A hit asks
+
+Find the check, the module and the name of the key.
+
+- `no_implicit_imports`: import the name by name from its owner, `using ..Owner: name`, or
+  write it with its owner, `Owner.name`.
+- `no_stale_explicit_imports`: remove the import.
+- `all_explicit_imports_via_owners` or `all_qualified_accesses_via_owners`: import the name
+  from its owner, or write it with its owner.
+- `all_explicit_imports_are_public` or `all_qualified_accesses_are_public`: declare the name
+  public in its owner, with `public`.
+- `no_self_qualified_accesses`: write the name without the module before it.
+
+Bring the hit to the maintainers when a public declaration does not fit the name: they
+decide what a module makes public.
+"""
 function explicit_imports(tree::PackageTree, extensions)
     found = Dict{String, Int}()
     targets = [tree.root => joinpath(tree.directory, "src", string(nameof(tree.root), ".jl"))]
@@ -2925,7 +3224,48 @@ function forwarders(tree::PackageTree)
     return found
 end
 
-# Root module. The number of functions, types and constants the root module defines.
+"""
+    root_definitions(tree)
+
+Root module: the functions, types and constants that the root module of `tree` defines.
+
+# Measures
+
+The guard counts the names that the root module binds to a definition of its own. Such a
+definition is a function or a macro first defined there, a type declared there, or a
+`const` binding. A `const` alias of a function or a type of another module counts, such as
+`const g = Base.sum` or `const Alias = Vector{Int}`. The key is the name of the root module,
+and the count is the number of such names.
+
+The guard reads bindings alone, and no other statement of the root module. A method that
+the root module adds to a function of another module is no binding of the root module, and
+it passes. So does a global without `const`.
+
+# Failure it prevents
+
+The root module has no position in the order of the submodules, and `direction` does not
+read a reference to it or from it. A function that it defines can call every submodule,
+and each submodule can call it. Through it, two submodules can then depend on each other.
+`src/LineCableModels.jl` includes the submodules and imports each name that it exports from
+its owner, as `using .Materials: Material, material`.
+
+# Exemptions
+
+- A name that the root module imports.
+- A submodule, a name that starts with `#`, and the name of the root module itself.
+- `eval` and `include`, which Julia defines in each module.
+
+# A hit asks
+
+Find the concept of each reported name.
+
+- A function, a type or a constant of the concept of a submodule: define it in that
+  submodule. Then import it in the root module, and export it or declare it public there.
+- For any other concept, bring the hit to the maintainers.
+
+Do not drop the `const` of a constant to pass this guard. A global without `const` passes,
+and it is still a definition of the root module.
+"""
 function root_definitions(tree::PackageTree)
     n = length(definitions(tree.root))
     return n == 0 ? Dict{String, Int}() : Dict(module_name(tree, tree.root) => n)

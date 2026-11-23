@@ -35,30 +35,42 @@ end
     homes = Guards.home_directories(tree)
 
     @testset "ownership" begin
-        @test Guards.ownership(methods, tree) == Dict{String, Int}()
+        found = Guards.ownership(methods, tree)
+        isempty(found) || display(Docs.doc(Guards.ownership))
+        @test found == Dict{String, Int}()
     end
 
     @testset "placement" begin
-        @test Guards.placement(methods, tree, homes) == Dict{String, Int}()
+        found = Guards.placement(methods, tree, homes)
+        isempty(found) || display(Docs.doc(Guards.placement))
+        @test found == Dict{String, Int}()
     end
 
     @testset "names" begin
-        @test Guards.shared_names(tree) == Dict{String, Int}()
+        found = Guards.shared_names(tree)
+        isempty(found) || display(Docs.doc(Guards.shared_names))
+        @test found == Dict{String, Int}()
     end
 
     @testset "shadowing" begin
-        @test Guards.shadowing(tree, Guards.DEPENDENCIES) == Dict{String, Int}()
+        found = Guards.shadowing(tree, Guards.DEPENDENCIES)
+        isempty(found) || display(Docs.doc(Guards.shadowing))
+        @test found == Dict{String, Int}()
     end
 
     @testset "explicit imports" begin
-        @test Guards.explicit_imports(tree, extensions) == Dict{String, Int}()
+        found = Guards.explicit_imports(tree, extensions)
+        isempty(found) || display(Docs.doc(Guards.explicit_imports))
+        @test found == Dict{String, Int}()
     end
 
     @testset "direction" begin
         @test Set(nameof(M)
         for M in tree.core
         if M !== tree.root && parentmodule(M) === tree.root) ⊆ Set(Guards.ORDER)
-        @test Guards.direction(methods, tree, Guards.ORDER) == Dict{String, Int}()
+        found = Guards.direction(methods, tree, Guards.ORDER)
+        isempty(found) || display(Docs.doc(Guards.direction))
+        @test found == Dict{String, Int}()
     end
 
     @testset "validate returns its subject" begin
@@ -195,7 +207,9 @@ end
     end
 
     @testset "root module" begin
-        @test Guards.root_definitions(tree) == Dict{String, Int}()
+        found = Guards.root_definitions(tree)
+        isempty(found) || display(Docs.doc(Guards.root_definitions))
+        @test found == Dict{String, Int}()
     end
 
     @testset "boxed captures" begin
