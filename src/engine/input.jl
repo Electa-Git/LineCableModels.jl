@@ -107,7 +107,9 @@ struct CoaxialInput{T <: Real, L <: AbstractVector{<:Material{T}}}
         # `flatten` runs once for a design that the system places several times. The rows of
         # each blueprint follow those of the designs before it, and its ranges and its
         # members count from them.
-        distinct = unique(system.designs)
+        distinct = [design
+                    for (k, design) in enumerate(system.designs)
+                    if findfirst(other -> other === design, system.designs) == k]
         blueprints = map(flatten, distinct)
         for design in system.designs
             blueprint = blueprints[findfirst(other -> other === design, distinct)]
