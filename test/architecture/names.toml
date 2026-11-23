@@ -244,11 +244,11 @@ tape = "a tape wound on the part inside it: one or more rectangular strips that 
 trefoil = "the placements of three cables on the vertices of an equilateral triangle at a spacing"
 flat = "the placements of cables on a line at a spacing"
 CONDUCTOR = "the type of a material of the class conductor, in any number type"
+equivalent_rlcg = "the lumped circuit quantities, at direct current, of the conductors of one terminal in parallel: their resistance, their geometric mean radius, their temperature coefficient and the turns of their current"
+equivalent_material = "the material that gives a cross-section the resistance and the geometric mean radius of a conductor"
 
 [register.DataModel.private]
 EmptyBoundary = "the outline at the center of a cable, before its first part"
-equivalent_rlcg = "the lumped circuit quantities, at direct current, of the conductors of one terminal in parallel: their resistance, their geometric mean radius, their temperature coefficient and the turns of their current"
-equivalent_material = "the material that gives a cross-section the resistance and the geometric mean radius of a conductor"
 compact = "press the round wires of a strand into a container: the wires their pressed outlines in the cells of a power diagram, and one wire its outline in its cell"
 pack = "place the wires of a strand inside a container: the wires of a packing their outlines by its layout, round wires their places where no wire crosses another wire or the container, wires at given places their places moved the least that parts them, and the resolved courses of the strand the places of the wires"
 

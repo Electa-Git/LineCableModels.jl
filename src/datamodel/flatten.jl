@@ -104,10 +104,10 @@ of the terminal. `inner` is the outline of the part inside the terminal in its s
 `strands` lists its conductive regions.
 
 The conductive regions of the terminal carry direct current in parallel, and
-`equivalent_rlcg` gives their lumped quantities. The cross-section ``S`` of the one
+[`equivalent_rlcg`](@ref) gives their lumped quantities. The cross-section ``S`` of the one
 region is what [`flatten`](@ref) gives the outline `O` outside `inner`. It is a
 circle or an annulus inside a round outline, and any other outline itself. The material of
-the region is the `equivalent_material` of ``S`` for those quantities.
+the region is the [`equivalent_material`](@ref) of ``S`` for those quantities.
 
 One conductive region that fills ``S`` and lies straight is the conductor itself. The
 terminal then has that region, with its own name and material.

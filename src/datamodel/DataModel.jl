@@ -32,7 +32,7 @@ export AbstractCablePart, Region, Stack, Terminal, Repeat, Lay, Group, Enclosure
 export Packing, PowerDiagram
 export CablePart, CableDesign, CableSystem, CableBlueprint
 export flatten
-public gmr, CONDUCTOR
+public gmr, CONDUCTOR, equivalent_rlcg, equivalent_material
 export @design, @terminal, @at, @assembly, @system, core, solid, filler, insulation, screen,
        sheath, bedding, jacket, stranded, rope, wires, tape, cores, duct, trefoil, flat
 
