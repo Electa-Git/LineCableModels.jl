@@ -52,7 +52,7 @@ $(TYPEDSIGNATURES)
 
 Declare the region of the cross-section `S` that stands for a conductor of the resistance
 `R` per unit length and the geometric mean radius `g`. Its material is the
-[`equivalent_material`](@ref) of `S` for `R` and `g`.
+`equivalent_material` of `S` for `R` and `g`.
 
 # Arguments
 
