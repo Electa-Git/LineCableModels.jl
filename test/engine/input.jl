@@ -29,7 +29,7 @@
                   input.mu_r_ins == [1, 1]
             @test input.r_ins_ex ≈ [outer, outer] && input.radius ≈ [outer, outer]
             @test input.x == [0.0, 1.0] && input.y == [-1.0, -1.0]
-            @test input.assemblies == [1:1, 2:2]
+            @test input.stacks == [1:1, 2:2]
             @test plan.kept == [1, 2]
             @test isempty(plan.bundles) && isempty(plan.eliminated)
             @test plan.terminals == input.label
@@ -85,7 +85,7 @@
             @test input.dielectric_r_in ≈ [10.5e-3, 11.5e-3, 19.5e-3, 21.5e-3, 28.5e-3]
             @test input.dielectric_r_ex ≈ [11.5e-3, 19.5e-3, 20.5e-3, 24.5e-3, 32.5e-3]
             @test input.x == [0.0] && input.y == [-1.0]
-            @test input.radius == [support(design.outer)] && input.assemblies == [1:3]
+            @test input.radius == [support(design.outer)] && input.stacks == [1:3]
             @test input.connection == [1, 2, 3]
             @test plan.kept == [1, 2, 3] && isempty(plan.eliminated)
             @test plan.terminals == ["cable:1:core", "cable:1:sheath", "cable:1:armour"]
@@ -147,6 +147,6 @@
         @test plan.kept == [1, 4]
         @test plan.terminals == ["cable:1:core", "cable:2:core"]
         @test input.dielectric_ranges == [1:1, 2:2, 3:2, 3:3, 4:4, 5:4]
-        @test input.assemblies == [1:3, 4:6]
+        @test input.stacks == [1:3, 4:6]
     end
 end

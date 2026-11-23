@@ -510,7 +510,7 @@ shielded by that member's conductor.
 
 # Arguments
 
-- `input`: numerical input of the cables, with the members of each assembly.
+- `input`: numerical input of the cables, with the members of each stack.
 - `formulation`: coaxial formulation, with the option `order` and its formulas.
 - `problem`: line-parameters problem, with its frequencies and temperature.
 
@@ -520,7 +520,7 @@ shielded by that member's conductor.
 
 # Errors
 
-- Throws `ArgumentError` when an assembly has members and a conductor, and no region around
+- Throws `ArgumentError` when a stack has members and a conductor, and no region around
   the members.
 - Throws `ArgumentError` when `order ≥ 1` and the bodies of two members overlap, or a
   member's body overlaps the bore's.
@@ -535,11 +535,11 @@ function validate(input::CoaxialInput, formulation::CoaxialFormulation,
     θ = problem.temperature
     for (a, members) in enumerate(input.members)
         isempty(members) && continue
-        bore = input.label[first(input.assemblies[a])]
+        bore = input.label[first(input.stacks[a])]
         isempty(input.interior_ranges[a]) && throw(ArgumentError(
             "no region lies around the members of $bore: the coaxial formulation takes the medium of the gap between the members and that conductor from it"))
         N == 0 && continue
-        labels = [input.label[last(input.assemblies[m])] for m in members]
+        labels = [input.label[last(input.stacks[m])] for m in members]
         centers = [nominal.(input.positions[m] .- input.positions[a]) for m in members]
         validate(formulation.internal_impedance, impedance!, N)
         filler = input.dielectric_material[first(input.interior_ranges[a])]
@@ -550,18 +550,18 @@ function validate(input::CoaxialInput, formulation::CoaxialFormulation,
                     for medium in input.dielectric_material]
         radii = [nominal(maximum(
                      (input.dielectric_r_ex[l]
-                     for l in input.dielectric_ranges[last(input.assemblies[m])]
+                     for l in input.dielectric_ranges[last(input.stacks[m])]
                      if distinct[l]);
-                     init = input.r_ex[last(input.assemblies[m])])) for m in members]
+                     init = input.r_ex[last(input.stacks[m])])) for m in members]
         c = nominal(minimum(
             (input.dielectric_r_in[l]
             for l in input.interior_ranges[a][2:end] if distinct[l]);
-            init = input.r_in[first(input.assemblies[a])]))
+            init = input.r_in[first(input.stacks[a])]))
         bodies = [Circle(radius, Placement(center...))
                   for (radius, center) in zip(radii, centers)]
-        metal = [Circle(nominal(input.r_ex[last(input.assemblies[m])]), Placement(center...))
+        metal = [Circle(nominal(input.r_ex[last(input.stacks[m])]), Placement(center...))
                  for (m, center) in zip(members, centers)]
-        wall = Circle(nominal(input.r_in[first(input.assemblies[a])]))
+        wall = Circle(nominal(input.r_in[first(input.stacks[a])]))
         for j in eachindex(members)
             for i in 1:(j - 1)
                 isdisjoint(bodies[i], bodies[j]) ||
@@ -580,7 +580,7 @@ function validate(input::CoaxialInput, formulation::CoaxialFormulation,
         end
         for m in members
             isempty(input.members[m]) ||
-                @warn("the coaxial formulation computes the impedances above order 0 of the interior of $(input.label[first(input.assemblies[m])]) as shielded by that conductor from the interior around it: the field that crosses that conductor is left out")
+                @warn("the coaxial formulation computes the impedances above order 0 of the interior of $(input.label[first(input.stacks[m])]) as shielded by that conductor from the interior around it: the field that crosses that conductor is left out")
         end
     end
     return input

@@ -464,7 +464,7 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
         @test input.enclosed == [1:6, 1:3, 1:1, 2:2, 4:5]
         @test input.exterior_ranges == [1:0, 7:7, 3:3, 3:3, 7:7]
         @test input.members == [[2, 5], [3, 4], Int[], Int[], Int[]]
-        @test input.assemblies == [6:6, 3:3, 1:1, 2:2, 4:5]
+        @test input.stacks == [6:6, 3:3, 1:1, 2:2, 4:5]
     end
 
     # A pipe-type cable of three cores is a member of a larger pipe, off its axis. Inside

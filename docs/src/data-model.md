@@ -196,9 +196,9 @@ The numerical input of the coaxial formulation, `CoaxialInput`, reads the bluepr
 design of a system, with the placements and the connections of the system.
 
 The members of an [`Assembly`](@ref) and the copies of a repeated part are sub-cables, and
-`members` lists them for each assembly. Each sub-cable reduces to its own concentric
-assembly about its axis, the centroid of the regions of its first terminal. The regions of
-an assembly around its members, such as the fill inside a pipe, form its interior, whose
+`members` lists them for each stack. Each sub-cable reduces to its own stack about its
+axis, the centroid of the regions of its first terminal. The regions of a stack around its
+members, such as the fill inside a pipe, form its interior, whose
 layers `interior_ranges` gives. The interior is a filler around the members, then the
 annuli outside it. A sub-cable with no conductor of its own, such as a metal-free three-core
 cable in a duct, gives its members and regions to its container. The coaxial formulation

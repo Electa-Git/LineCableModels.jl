@@ -44,17 +44,17 @@ struct CoaxialInput{T <: Real, L <: AbstractVector{<:Material{T}}}
     dielectric_r_ex::Vector{T}
     "Material of each dielectric layer."
     dielectric_material::L
-    "Range of the conductors of each concentric assembly."
-    assemblies::Vector{UnitRange{Int}}
-    "Assemblies in the interior of each assembly with a conductor, empty for an assembly without one."
+    "Range of the conductors of each concentric stack."
+    stacks::Vector{UnitRange{Int}}
+    "Stacks in the interior of each stack with a conductor, empty for a stack without one."
     members::Vector{Vector{Int}}
-    "Range of the conductors that the outermost conductor of each assembly encloses, itself included."
+    "Range of the conductors that the outermost conductor of each stack encloses, itself included."
     enclosed::Vector{UnitRange{Int}}
-    "Axis of each assembly in the frame of its cable \\[m\\]."
+    "Axis of each stack in the frame of its cable \\[m\\]."
     positions::Vector{Tuple{T, T}}
-    "Range of the interior layers of each assembly, from its filler around its members."
+    "Range of the interior layers of each stack, from its filler around its members."
     interior_ranges::Vector{UnitRange{Int}}
-    "Range of the layers around each assembly: the interior layers of the assembly that holds it, empty for an assembly in no interior."
+    "Range of the layers around each stack: the interior layers of the stack that holds it, empty for a stack in no interior."
     exterior_ranges::Vector{UnitRange{Int}}
     "Horizontal coordinate of the center of each cable in the frame of the system \\[m\\]."
     x::Vector{T}
@@ -85,8 +85,8 @@ struct CoaxialInput{T <: Real, L <: AbstractVector{<:Material{T}}}
 
     Read the input from the blueprint of each cable design, as [`flatten`](@ref) gives it,
     and from the placements and the connections of the system. The conductors, the layers
-    and the assemblies of the blueprints follow one another in the order of the designs.
-    The center of a cable is the placement of its design, moved to the axis of its assembly.
+    and the stacks of the blueprints follow one another in the order of the designs.
+    The center of a cable is the placement of its design, moved to the axis of its stack.
 
     # Errors
 
@@ -99,7 +99,7 @@ struct CoaxialInput{T <: Real, L <: AbstractVector{<:Material{T}}}
         rows = (r_in = T[], r_ex = T[], material = Material{T, :conductor}[],
             mu_r_ins = T[], dielectric_ranges = UnitRange{Int}[], dielectric_r_in = T[],
             dielectric_r_ex = T[], dielectric_material = Material{T}[],
-            assemblies = UnitRange{Int}[], members = Vector{Int}[],
+            stacks = UnitRange{Int}[], members = Vector{Int}[],
             positions = Tuple{T, T}[], interior_ranges = UnitRange{Int}[])
         roots = Int[]
         tube_ends = Int[]
@@ -112,7 +112,7 @@ struct CoaxialInput{T <: Real, L <: AbstractVector{<:Material{T}}}
             blueprint = blueprints[findfirst(other -> other === design, distinct)]
             n, l,
             a = length(rows.r_in), length(rows.dielectric_r_in),
-            length(rows.assemblies)
+            length(rows.stacks)
             push!(roots, a + 1)
             append!(rows.r_in, blueprint.r_in)
             append!(rows.r_ex, blueprint.r_ex)
@@ -125,7 +125,7 @@ struct CoaxialInput{T <: Real, L <: AbstractVector{<:Material{T}}}
             append!(rows.dielectric_r_ex, blueprint.dielectric_r_ex)
             append!(rows.dielectric_material,
                 (convert(Material{T}, medium) for medium in blueprint.dielectric_material))
-            append!(rows.assemblies, (span .+ n for span in blueprint.assemblies))
+            append!(rows.stacks, (span .+ n for span in blueprint.stacks))
             append!(rows.members, (indices .+ a for indices in blueprint.members))
             append!(rows.positions, blueprint.positions)
             append!(rows.interior_ranges,
@@ -133,7 +133,7 @@ struct CoaxialInput{T <: Real, L <: AbstractVector{<:Material{T}}}
             push!(tube_ends, length(rows.r_in))
         end
         (; r_in, r_ex, material, mu_r_ins, dielectric_ranges, dielectric_r_in,
-            dielectric_r_ex, assemblies, positions, interior_ranges) = rows
+            dielectric_r_ex, stacks, positions, interior_ranges) = rows
         connection = [row.connection for row in system.terminals]
         (; label, bundles, kept, eliminated, terminals) = reductions(system, options)
         r_ins_ex = [isempty(span) ? outer : dielectric_r_ex[last(span)]
@@ -144,18 +144,18 @@ struct CoaxialInput{T <: Real, L <: AbstractVector{<:Material{T}}}
         # root without a conductor.
         cables = [(k, row)
                   for (k, root) in enumerate(roots)
-                  for row in (isempty(assemblies[root]) && !isempty(rows.members[root]) ?
+                  for row in (isempty(stacks[root]) && !isempty(rows.members[root]) ?
                        rows.members[root] : [root])]
-        members = [isempty(assemblies[a]) ? Int[] : rows.members[a]
-                   for a in eachindex(assemblies)]
-        enclosed = map(eachindex(assemblies)) do a
+        members = [isempty(stacks[a]) ? Int[] : rows.members[a]
+                   for a in eachindex(stacks)]
+        enclosed = map(eachindex(stacks)) do a
             head = a
             while !isempty(members[head])
                 head = first(members[head])
             end
-            return first(assemblies[head]):last(assemblies[a])
+            return first(stacks[head]):last(stacks[a])
         end
-        exterior_ranges = fill(1:0, length(assemblies))
+        exterior_ranges = fill(1:0, length(stacks))
         for (c, indices) in enumerate(members), m in indices
 
             exterior_ranges[m] = interior_ranges[c]
@@ -164,9 +164,9 @@ struct CoaxialInput{T <: Real, L <: AbstractVector{<:Material{T}}}
                    for (k, row) in cables]
         x = [convert(T, center.x) for center in centers]
         y = [convert(T, center.y) for center in centers]
-        radius = [r_ins_ex[last(assemblies[row])] for (k, row) in cables]
+        radius = [r_ins_ex[last(stacks[row])] for (k, row) in cables]
         # Each cable's conductors end at its last one, and the cables follow the conductors.
-        ends = [row == roots[k] ? tube_ends[k] : last(assemblies[row])
+        ends = [row == roots[k] ? tube_ends[k] : last(stacks[row])
                 for (k, row) in cables]
         cable = [searchsortedfirst(ends, i) for i in eachindex(r_in)]
         depths = cumsum([stratum.thickness for stratum in Base.tail(problem.earth.layers)])
@@ -175,7 +175,7 @@ struct CoaxialInput{T <: Real, L <: AbstractVector{<:Material{T}}}
         return new{T, typeof(dielectric_material)}(
             cable, connection, label, r_in, r_ex, material,
             r_ins_ex, mu_r_ins, dielectric_ranges, dielectric_r_in,
-            dielectric_r_ex, dielectric_material, assemblies,
+            dielectric_r_ex, dielectric_material, stacks,
             members, enclosed, positions, interior_ranges, exterior_ranges,
             x, y, radius, earth_layer, bundles, kept,
             eliminated, terminals)

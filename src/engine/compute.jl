@@ -108,9 +108,9 @@ the formulation.
   permeability `μ` \\[H/m\\].
 - The same tuple contains `Zin`, `Zg` \\[Ω/m\\], `Pin`, `Pg` \\[m/F\\], reduction arrays, an
   identity matrix, and formula-specific arrays.
-- The same tuple contains `interiors`, the record of each assembly's interior.
+- The same tuple contains `interiors`, the record of each stack's interior.
 
-A record of `interiors` is empty where an assembly has no members. Otherwise, it holds the
+A record of `interiors` is empty where a stack has no members. Otherwise, it holds the
 arrays for the translations, sources, observations, reflections and returned fields.
 The last axis of `reflections` holds the fields: 1 for the impedances, 2 for the potentials.
 It also holds the factorization and its pivots, and the impedance and potential image
@@ -139,10 +139,10 @@ function initialize_buffers(
     c = length(input.radius)
     nf = length(problem.frequencies)
     N = formulation.options.order
-    # Each interior has its members and its bore as bodies. An assembly where no conductor
+    # Each interior has its members and its bore as bodies. A stack where no conductor
     # holds members has none.
     bodies = [isempty(input.members[a]) ? 0 : length(input.members[a]) + 1
-              for a in eachindex(input.assemblies)]
+              for a in eachindex(input.stacks)]
     interiors = [(translations = zeros(T, 2N * B, 2N * B),
                      sources = zeros(T, 2N * B, max(B - 1, 0)),
                      observations = zeros(T, 2N * B, max(B - 1, 0)),
@@ -164,7 +164,7 @@ function initialize_buffers(
         c_f = input.dielectric_r_ex[first(input.interior_ranges[a])]
         q = [complex(input.positions[m][1] - input.positions[a][1],
                  input.positions[m][2] - input.positions[a][2]) for m in input.members[a]]
-        b = [input.r_ins_ex[last(input.assemblies[m])] for m in input.members[a]]
+        b = [input.r_ins_ex[last(input.stacks[m])] for m in input.members[a]]
         # The radius of each gap term: a member's outer radius, or the distance between two axes.
         for (κ, n) in enumerate(input.members[a]), (β, m) in enumerate(input.members[a])
 
@@ -286,7 +286,7 @@ relative permittivity and permeability \\[dimensionless\\] of medium ``t``.
 Above order 0, solve the image matrices of each interior at the orders 1 to `order`, for the
 impedances and for the potentials, as [`impedance!`](@ref) gives them. The magnetic field uses
 one outward fold per member, through each conductor's surface impedances and each dielectric
-layer as a line. The bore folds them inward from the medium around the assembly. A conductor presents zero to the
+layer as a line. The bore folds them inward from the medium around the stack. A conductor presents zero to the
 electric field. For that field, each member folds its outer dielectric layers outward, and
 the bore folds its interior layers inward. One solve per field gives its image matrix.
 
@@ -320,7 +320,7 @@ function to_buffer!(
         U = 2N * bodies
         f = first(input.interior_ranges[a])
         μ_f = input.dielectric_material[f].mu_r
-        # Beyond the assembly lies the filler of the interior around it, or free space.
+        # Beyond the stack lies the filler of the interior around it, or free space.
         around = input.exterior_ranges[a]
         μ_around = isempty(around) ? oneunit(μ_f) :
                    input.dielectric_material[first(around)].mu_r
@@ -337,7 +337,7 @@ function to_buffer!(
                         n, input.dielectric_r_in[l], input.dielectric_r_ex[l],
                         s * μ₀ * input.dielectric_material[l].mu_r / (2π * n), Z)
                 end
-                for i in input.assemblies[m]
+                for i in input.stacks[m]
                     surfaces = internal_impedance(n, input.r_in[i], input.r_ex[i], rho[i],
                         input.material[i].mu_r, s)
                     Z = surfaces.outer - surfaces.transfer^2 / (surfaces.inner + Z)
@@ -350,7 +350,7 @@ function to_buffer!(
                 reflections[1, n, β, 1] = reflections[2, n, β, 1] = (Z - z_n) / (Z + z_n)
             end
             Z = s * μ₀ * μ_around / (2π * n)
-            for i in reverse(input.assemblies[a])
+            for i in reverse(input.stacks[a])
                 for l in reverse(input.dielectric_ranges[i])
                     Z = insulation_impedance(
                         n, input.dielectric_r_in[l], input.dielectric_r_ex[l],
@@ -373,7 +373,7 @@ function to_buffer!(
             p_n = s / (2π * n * kappa[f])
             for (β, m) in enumerate(input.members[a])
                 P = zero(s)
-                for l in input.dielectric_ranges[last(input.assemblies[m])]
+                for l in input.dielectric_ranges[last(input.stacks[m])]
                     P = shunt(n, input.dielectric_r_in[l], input.dielectric_r_ex[l],
                         s / (2π * n * kappa[l]), P)
                 end

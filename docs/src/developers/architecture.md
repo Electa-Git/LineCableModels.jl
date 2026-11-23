@@ -164,8 +164,8 @@ enclosure lies inside its container. Every conductive region belongs to a termin
 The design is the declaration and its geometry, and the blueprint is the equivalent that
 `flatten` computes from them. Each terminal becomes one tube. A conductor that is not round
 takes Ametani's cylinder. The dielectric layers between two consecutive conductors form the
-interval of the inner one. The regions of an assembly around its members form the interior
-of that assembly.
+interval of the inner one. The regions of a stack around its members form the interior
+of that stack.
 
 A course of laid wires becomes a tube whose material reproduces the direct-current
 resistance and the geometric mean radius of the wires. The overlength of the helix enters

@@ -56,7 +56,7 @@ vflat = "flat"
 nouns = ["commons", "materials", "earth", "data_model", "engine", "material", "formulation",
     "options", "backend", "insulation", "system", "line_length", "terminals",
     "layer", "model", "problem", "label", "base_geometry", "holes",
-    "positions", "arc", "span", "offset", "members", "diagram", "assemblies",
+    "positions", "arc", "span", "offset", "members", "diagram", "stacks",
     "dielectric", "ranges", "interior"]
 qualifiers = ["cable", "outer", "equivalent", "power"]
 symbols = ["rho", "eps_r", "mu_r", "y", "x", "r_in", "r_ex", "φ", "φ0", "r", "a", "b", "q", "p",
@@ -220,7 +220,7 @@ CablePart = "a declared region with its resolved cross-section, the leaf of a re
 Assembly = "sub-cables of different parts, each at its placement in the frame of the part that encloses them"
 CableDesign = "a cable described: its resolved parts, its placed regions and the tables of its terminals and repeats"
 CableSystem = "the cables of a line in one cross-section, placed, with the conductor index of each terminal"
-CableBlueprint = "the equivalent of a cable design that flatten computes: the tube and the material of each conductor, the layers and the permeability of its interval, and the assemblies with their members, axes and interior layers"
+CableBlueprint = "the equivalent of a cable design that flatten computes: the tube and the material of each conductor, the layers and the permeability of its interval, and the stacks with their members, axes and interior layers"
 flatten = "reduce a cable to what the coaxial model reads: a design to its blueprint; a flattened part to its rows in that blueprint; a stack to one region per terminal and per dielectric layer; a terminal to one region with the material that stands for its metal, under the lay that keeps the turns of its current; an enclosure, an assembly or a repeat to itself around its flattened contents; and the outline of a conductor to the cross-section of that one region"
 "@design" = "the cable design built from the parts of a block, from the inside out"
 "@terminal" = "the terminal of a name around the parts of a block"
@@ -281,7 +281,7 @@ domain = "the closed interval of each quantity by its key: where a formula holds
 "to_buffer!" = "move a formula's per-frequency terms into its block of the buffers, or the formulation's into the base buffers, at one frequency"
 from_buffer = "the block of the buffers that holds a formula's terms, keyed by its identifier"
 initialize_buffers = "build the preallocated arrays of a computation once, before its loop"
-CoaxialInput = "the numerical input of a computation in the coaxial model: each cable's equivalent tubular conductors and dielectric layers, its assemblies with their members, axes and interior layers, the centers and radii of the bodies the earth formulas see, and the reduction plan for the formulation's bundle and kron"
+CoaxialInput = "the numerical input of a computation in the coaxial model: each cable's equivalent tubular conductors and dielectric layers, its stacks with their members, axes and interior layers, the centers and radii of the bodies the earth formulas see, and the reduction plan for the formulation's bundle and kron"
 "bundle!" = "merge each other conductor of a bundle into the first conductor of its index, in the rows and columns of a matrix"
 "eliminate!" = "the Kron elimination: the Schur complement of the kept rows and columns of a matrix, written into a matrix the caller gives"
 "factorize!" = "the LU factorization of a square matrix, written over it, its row interchanges into the pivots the caller gives"

@@ -29,7 +29,7 @@ function potential!(shunt::Formula{:series}, Pin::AbstractMatrix{Complex{T}}, bu
         input::CoaxialInput{T}, kappa::AbstractVector{Complex{T}},
         s::Complex{T}) where {T <: Real}
     fill!(Pin, zero(Complex{T}))
-    for (a, conductors) in enumerate(input.assemblies)
+    for (a, conductors) in enumerate(input.stacks)
         # The members' conductors precede the chain's from the first conductor of its first
         # member, and each charge inside a layer adds the layer's coefficient.
         start = first(input.enclosed[a])

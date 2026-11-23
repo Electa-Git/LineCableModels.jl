@@ -130,7 +130,7 @@ end
         for (k, terminal) in enumerate(design.terminals)
             tube = input.material[k]
             axis = Placement(
-                input.positions[findfirst(span -> k in span, input.assemblies)]...)
+                input.positions[findfirst(span -> k in span, input.stacks)]...)
             regions = design.regions[terminal.regions]
             shapes = [LineCableModels.resolve(inv(axis), region.shape)
                       for region in regions]

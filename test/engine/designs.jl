@@ -123,7 +123,7 @@
             for (row, targets) in zip(values, expected)
             for (value, target) in zip(row, targets))
             @test [tube.alpha for tube in input.material] ≈ [0.00393, 0.00393, 0.0045]
-            @test input.assemblies == [1:3] && input.positions == [(0.0, 0.0)]
+            @test input.stacks == [1:3] && input.positions == [(0.0, 0.0)]
             @test isempty(only(input.interior_ranges))
         end
         # 37 round wires in parallel, the 36 laid ones longer by their overlength.
@@ -274,7 +274,7 @@
         cores = Repeat(CircularPattern(3; r = 3.5e-3), core)
         pipe = Region(:pipe_fill, Circle(6.5e-3), polymer)
         three = coaxial(build(CableDesign, "three_cores", Enclosure(pipe, cores)))
-        @test three.assemblies == [7:6, 1:2, 3:4, 5:6]
+        @test three.stacks == [7:6, 1:2, 3:4, 5:6]
         @test length(three.positions) == 4 && three.positions[1] == (0.0, 0.0)
         @test three.dielectric_material[three.interior_ranges[1]] == [polymer]
         @test_throws ArgumentError flatten(build(CableDesign, "bonded",
@@ -561,8 +561,8 @@
         for (r_i, r_e) in zip(input.r_in, input.r_ex))
         @test [collect(p) for p in input.positions] ≈
               vcat([[0.0, 0.0]], [[c * cos(φ), c * sin(φ)] for φ in angles]) rtol = 1e-12
-        @test isempty(input.assemblies[1])
-        @test input.assemblies[2:4] == [1:1, 2:2, 3:3]
+        @test isempty(input.stacks[1])
+        @test input.stacks[2:4] == [1:1, 2:2, 3:3]
         @test input.dielectric_ranges == [1:1, 2:2, 3:3]
         @test input.interior_ranges[1] == 4:5 &&
               all(isempty, input.interior_ranges[2:4])
@@ -597,7 +597,7 @@
         @test input.dielectric_material ==
               [polymer, polymer, polymer, polymer, polymer, polymer, air, polymer]
         @test input.dielectric_ranges == [1:1, 2:2, 3:3, 4:4, 5:5, 6:6, 8:8]
-        @test input.assemblies == [7:7, 1:2, 3:4, 5:6]
+        @test input.stacks == [7:7, 1:2, 3:4, 5:6]
         @test input.interior_ranges == [7:7, 1:0, 3:2, 5:4]
         @test [collect(p) for p in input.positions] ≈
               vcat([[0.0, 0.0]], [[d * cos(θ), d * sin(θ)] for θ in θs]) rtol = 1e-12
@@ -655,7 +655,7 @@
         @test [pipe.dielectric_r_in pipe.dielectric_r_ex] ≈
               [19.5e-3 28.0e-3; 19.5e-3 28.0e-3; 19.5e-3 28.0e-3; 0 62.0e-3;
                65.0e-3 70.0e-3] rtol = 1e-12
-        @test pipe.assemblies == [4:4, 1:1, 2:2, 3:3]
+        @test pipe.stacks == [4:4, 1:1, 2:2, 3:3]
         @test pipe.interior_ranges == [4:4, 1:0, 2:1, 3:2]
         @test pipe.dielectric_ranges == [1:1, 2:2, 3:3, 5:5]
         @test pipe.members == [[2, 3, 4], Int[], Int[], Int[]]
@@ -667,8 +667,8 @@
         @test [own.dielectric_r_in own.dielectric_r_ex] ==
               [pipe.dielectric_r_in pipe.dielectric_r_ex]
         @test own.mu_r_ins == pipe.mu_r_ins
-        @test (own.assemblies, own.interior_ranges, own.dielectric_ranges, own.members) ==
-              (pipe.assemblies, pipe.interior_ranges, pipe.dielectric_ranges, pipe.members)
+        @test (own.stacks, own.interior_ranges, own.dielectric_ranges, own.members) ==
+              (pipe.stacks, pipe.interior_ranges, pipe.dielectric_ranges, pipe.members)
     end
 
     # Construction 17: three wires around a central rod in a fill, under a binder tape. The
@@ -694,8 +694,8 @@
     end
 
     # Construction 18: a three-core cable without a metallic layer inside a steel duct. The
-    # cable is a member of the duct's assembly, off the duct's axis and then on it. It has no
-    # terminal, so its cores are members of the duct's assembly at their own centers. Its fill
+    # cable is a member of the duct's stack, off the duct's axis and then on it. It has no
+    # terminal, so its cores are members of the duct's stack at their own centers. Its fill
     # and jacket join the duct's filler. The filler weighs the air, 102π mm², and the jacket,
     # 15π mm², equal to the bit on Julia 1.12.7.
     #
@@ -719,7 +719,7 @@
             @test input.members == [[3, 4, 5], Int[], Int[], Int[], Int[]]
             @test [collect(p) for p in input.positions[3:5]] ≈
                   [[x + d * cos(θ), d * sin(θ)] for θ in angles] rtol = 1e-12
-            @test isempty(input.assemblies[2]) && isempty(input.interior_ranges[2])
+            @test isempty(input.stacks[2]) && isempty(input.interior_ranges[2])
             f = only(input.interior_ranges[1])
             @test [input.dielectric_r_in[f], input.dielectric_r_ex[f]] ≈ [0, 12.0e-3] rtol = 1e-12
             @test input.dielectric_material[f].eps_r ≈

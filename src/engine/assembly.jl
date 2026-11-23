@@ -2,7 +2,7 @@
 $(TYPEDSIGNATURES)
 
 Write into `Zin` the series impedances inside the cables, conductor by conductor, by the
-loop recursion of Ametani. In each concentric assembly, the current of a conductor returns
+loop recursion of Ametani. In each concentric stack, the current of a conductor returns
 through the conductor outside it, from the outermost conductor inward. Conductor ``k`` has
 the loop impedance
 
@@ -13,7 +13,7 @@ z_k = z_{\\mathrm{outer}, k} + z_{\\mathrm{inner}, k + 1} + z_{\\mathrm{insulati
 where ``z_{\\mathrm{outer}, k}`` is the outer surface impedance of conductor ``k`` and
 ``z_{\\mathrm{insulation}, k}`` is the term of its dielectric interval. The inner surface
 impedance of the next conductor outward is ``z_{\\mathrm{inner}, k + 1}``, zero for the
-outermost conductor. With the conductors of the assembly numbered ``1, \\ldots, n`` from the
+outermost conductor. With the conductors of the stack numbered ``1, \\ldots, n`` from the
 inside out, the loop impedances and the transfer impedances ``z_{\\mathrm{transfer}, k}``
 give the entries
 
@@ -25,7 +25,7 @@ Z_{\\mathrm{in}, ij} = \\sum_{k = \\max(i, j)}^{n}
 where ``[\\cdot]`` is 1 when its condition holds and 0 otherwise. All impedance terms have
 units \\[Ω/m\\].
 
-An assembly whose bore holds members adds their loops, and each loop of its chain also includes
+A stack whose bore holds members adds their loops, and each loop of its chain also includes
 the currents of the members. Inside such a loop, the conductors begin at the first conductor of
 the first member. Between the conductors of the members ``m`` and ``m'``, each with its members'
 conductors, the entries add
@@ -80,7 +80,7 @@ function impedance!(internal::InternalImpedance.Formula,
         insulation::InsulationImpedance.Formula, Zin::AbstractMatrix{Complex{T}}, buffers,
         input::CoaxialInput{T}, rho::AbstractVector{T}, s::Complex{T}) where {T <: Real}
     fill!(Zin, zero(Complex{T}))
-    for (a, conductors) in enumerate(input.assemblies)
+    for (a, conductors) in enumerate(input.stacks)
         # The loops of the chain carry the currents of its members, whose conductors precede
         # the chain's from the first conductor of its first member.
         start = first(input.enclosed[a])

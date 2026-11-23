@@ -10,7 +10,7 @@ Compute the potential coefficients inside a cable from the admittivities of its 
 Potential coefficients inside a cable from the series combination of its annular dielectric
 layers [Ametani1980, Ametani2015b](@cite). A layer ``l`` between the radii ``a_l`` and
 ``b_l`` has the coefficient ``p_l``, and the layers ``\\mathcal{L}_i`` in the interval of
-conductor ``i`` add to its own coefficient ``p_i``. Each concentric assembly numbers its
+conductor ``i`` add to its own coefficient ``p_i``. Each concentric stack numbers its
 conductors ``1, \\ldots, n`` from the inside out. The entry between conductors
 ``i`` and ``j`` sums the own coefficients from the outer of the two to the outermost one:
 
@@ -26,7 +26,7 @@ The calculation returns zero at ``a_l = 0`` and evaluates the expression otherwi
 At ``a_l = b_l``, the expression has value zero. Conductors of different cables have no
 entry in ``\\mathbf P_\\mathrm{in}``.
 
-An assembly whose bore holds members adds the coefficients of the gap between them. The
+A stack whose bore holds members adds the coefficients of the gap between them. The
 entries between the conductors of the members ``m`` and ``m'``, each with its members' conductors,
 add
 
