@@ -62,19 +62,27 @@ end
     end
 
     @testset "validate returns its subject" begin
-        @test Guards.validate_returns(files, directory) == Dict{String, Int}()
+        found = Guards.validate_returns(files, directory)
+        isempty(found) || display(Docs.doc(Guards.validate_returns))
+        @test found == Dict{String, Int}()
     end
 
     @testset "reserved verbs" begin
-        @test Guards.reserved_verbs(files, directory) == Dict{String, Int}()
+        found = Guards.reserved_verbs(files, directory)
+        isempty(found) || display(Docs.doc(Guards.reserved_verbs))
+        @test found == Dict{String, Int}()
     end
 
     @testset "storage vocabulary" begin
-        @test Guards.storage_vocabulary(files, directory) == Dict{String, Int}()
+        found = Guards.storage_vocabulary(files, directory)
+        isempty(found) || display(Docs.doc(Guards.storage_vocabulary))
+        @test found == Dict{String, Int}()
     end
 
     @testset "repeated access names" begin
-        @test Guards.repeated_access_names(files, directory) == Dict{String, Int}()
+        found = Guards.repeated_access_names(files, directory)
+        isempty(found) || display(Docs.doc(Guards.repeated_access_names))
+        @test found == Dict{String, Int}()
     end
 
     @testset "symbol switches and probes" begin
@@ -101,11 +109,15 @@ end
     end
 
     @testset "file hygiene" begin
-        @test Guards.file_hygiene(files, directory) == Dict{String, Int}()
+        found = Guards.file_hygiene(files, directory)
+        isempty(found) || display(Docs.doc(Guards.file_hygiene))
+        @test found == Dict{String, Int}()
     end
 
     @testset "narrow floating types" begin
-        @test Guards.narrow_floats(directory) == Dict{String, Int}()
+        found = Guards.narrow_floats(directory)
+        isempty(found) || display(Docs.doc(Guards.narrow_floats))
+        @test found == Dict{String, Int}()
     end
 
     @testset "offset reads" begin
@@ -116,7 +128,9 @@ end
 
     @testset "default tolerances" begin
         sources = filter(endswith(".jl"), Guards.repository_files(joinpath(directory, "src")))
-        @test Guards.default_tolerances(sources, directory) == Dict{String, Int}()
+        found = Guards.default_tolerances(sources, directory)
+        isempty(found) || display(Docs.doc(Guards.default_tolerances))
+        @test found == Dict{String, Int}()
     end
 
     @testset "no distance across on a concrete shape" begin
@@ -165,7 +179,9 @@ end
     end
 
     @testset "local functions" begin
-        @test Guards.local_functions(files, directory) == Dict{String, Int}()
+        found = Guards.local_functions(files, directory)
+        isempty(found) || display(Docs.doc(Guards.local_functions))
+        @test found == Dict{String, Int}()
     end
 
     @testset "forwarders" begin
@@ -173,7 +189,9 @@ end
     end
 
     @testset "constructor docstrings" begin
-        @test Guards.constructor_docstrings(files, directory) == Dict{String, Int}()
+        found = Guards.constructor_docstrings(files, directory)
+        isempty(found) || display(Docs.doc(Guards.constructor_docstrings))
+        @test found == Dict{String, Int}()
     end
 
     @testset "root module" begin

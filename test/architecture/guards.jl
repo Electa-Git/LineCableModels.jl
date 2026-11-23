@@ -559,8 +559,62 @@ function validate_returns_subject(node)
            uses_subject(body, name)
 end
 
-# validate returns its subject. Every `validate` method names its first positional argument,
-# returns it on every path, or throws, and uses it in its work unless it only returns it.
+"""
+    validate_returns(files, directory)
+
+`validate` returns its subject: the value that each method of `validate` in `files` returns.
+
+# Measures
+
+Each definition of a method named `validate`, short or long, qualified or not. The count
+of the methods that fail goes under the key `"<file>"`. The guard reads the spelling of
+the source and resolves no binding. A method passes when it meets these four conditions.
+
+- Its first positional argument has a name: the subject. A default value does not hide
+  the name, and a keyword argument is not positional.
+- Its body ends in the subject, or in a call of `throw`, `rethrow` or `error`, on each
+  branch of an `if`, a ternary and a `try`.
+- Each of its `return` statements returns the subject or throws. A `return` inside a nested
+  function, an anonymous function, a `do` block, a macro or quoted code does not count.
+- Its body reads the subject outside the places that return it, unless the body is the
+  subject alone or one `return` of it.
+
+The guard also reads a method inside a function body or in quoted code. It compares names,
+not values, so a method that assigns the name again passes, as in `x = normalize(x)`. A
+method that changes its subject in place passes too, as in `push!(x, 1)`.
+
+# Failure it prevents
+
+A caller can use the result of `validate` in place of its subject. The inner constructor of
+`LineParametersProblem` returns `validate(new{T, S, E}(…))`. A method of `validate` on the
+problem that returned another value would make the constructor return that value.
+
+# Exemptions
+
+- A method whose body is its subject alone, or one `return` of it, passes without reading
+  its subject. `validate(formula::Formula{:carson1926}, ::typeof(impedance!)) = formula`
+  is such a method.
+- The guard skips a declaration without a method, `function validate end`.
+
+The guard reports some forms that look exempt. It reports a method that returns its subject
+under another name, as in `y = x; check(y); y`. A body that ends in an `if` without `else`
+fails too. Among the calls that throw, the guard reads these three alone. A body that ends
+in another function that throws fails, and so do `@assert` and
+`ArgumentError("…") |> throw`.
+
+# A hit asks
+
+Find each method of `validate` in the reported file that fails a condition.
+
+- A path that ends in another value: return the subject there, or throw.
+- A first positional argument without a name, or a splat: give the method its subject as
+  a named first positional argument, as in `validate(subject, context...)`.
+
+Do not assign a new value to the name of the subject before the method returns it. This
+guard reads the name, and the caller receives the new value. Bring the hit to the
+maintainers when the method returns its subject on every path and reads it nowhere else,
+or when neither repair fits.
+"""
 function validate_returns(files, directory)
     found = Dict{String, Int}()
     for file in files
@@ -574,7 +628,48 @@ function validate_returns(files, directory)
     return found
 end
 
-# Reserved verbs. No function name spells an input check with a reserved verb prefix.
+"""
+    reserved_verbs(files, directory)
+
+Reserved verbs: the names of the functions that `files` define.
+
+# Measures
+
+Each function definition whose name starts with `validate_`, `check_`, `require_`,
+`assert_`, `verify_` or `ensure_`, after any leading `_`, under the key
+`"<file> | <name>"`. The guard reads short and long definitions, a qualified name such as
+`Owner.require_kind`, and a declaration without a method, `function ensure_ready end`. It
+reads a definition inside a function body and in quoted code. The match is case sensitive.
+
+The guard reads these six prefixes and no other spelling of a check. The names `check`,
+`checkinput`, `checked_input` and `input_check` pass. It does not read a macro, a constant
+or a local bound to an anonymous function, whatever its name.
+
+# Failure it prevents
+
+Input checks under several verbs are one concept under several names. A reader who looks
+for the checks of a value does not find them under one name.
+`validate(problem, formulation)` runs the checks of the options and of each formula as
+methods of `validate`: `validate(problem, formulation.options)` and
+`validate(problem, formula)`.
+
+# Exemptions
+
+The guard exempts nothing. A leading underscore, a qualified name and a declaration without
+a method do not exempt a name.
+
+# A hit asks
+
+Find whether the function checks an input.
+
+- It does: make it a method of `validate(subject, context...)`, with the checked value as
+  its first positional argument.
+- It does not: the function needs another name, and a name is for the maintainers to
+  give. Bring the hit to them.
+
+Do not give a check another spelling of its verb. `checkinput` and `input_check` pass this
+guard, and the check keeps a name other than `validate`.
+"""
 function reserved_verbs(files, directory)
     found = Dict{String, Int}()
     for file in files
@@ -676,10 +771,65 @@ function in_struct_body(node)
         node.parent.parent !== nothing && kind(node.parent.parent) == K"struct"
 end
 
-# Storage vocabulary. No function name ends in `_workspace` or `_storage`, and only
-# `initialize_buffers` ends in `_buffers`. Only Commons defines a `*Buffers` struct, and no
-# type name ends in `Buffer`, `Storage`, `Scratch` or `Cache`. No field, named tuple key,
-# parameter, local or loop variable takes the name `work`, `scratch`, `storage` or `cache`.
+"""
+    storage_vocabulary(files, directory)
+
+Storage vocabulary: the names of the types, functions, fields and variables of `files`.
+
+# Measures
+
+The guard counts each name of these forms under the key `"<file> | <name>"`.
+
+- A function whose name ends in `_workspace`, `_storage` or `_buffers`, with or without
+  `!`. A declaration without a method counts.
+- A struct, mutable or not, whose name ends in `Buffers`, in a file outside `src/commons`.
+- A struct, an abstract type or a primitive type whose name ends in `Buffer`, `Storage`,
+  `Scratch` or `Cache`, in any file.
+- The names `work`, `scratch`, `storage` and `cache`, wherever the code binds them. The
+  guard reads a field, a positional or keyword parameter, and a parameter of an anonymous
+  function or a `do` block. It also reads a loop variable, a comprehension variable, a key
+  of a named tuple, the target of an assignment, and a `local`, `global` or `let` binding.
+
+The guard reads the spelling alone. A storage type or function of one formula under
+another name passes, such as a struct `FormulaWorkspace` or a function `make_cache`. An
+abstract type whose name ends in `Buffers` passes in any file.
+
+# Failure it prevents
+
+A storage type or function of one formula builds its arrays outside `initialize_buffers`,
+the one action that builds every buffer once, before the loop.
+`initialize_buffers(formulation, problem, input)` folds
+`initialize_buffers(formula, input, buffers)` over the formulas. `Formula{:carson1926}` adds
+the arrays of its spectral integral with a method of its own, as an entry of a named tuple.
+
+# Exemptions
+
+- `initialize_buffers`, by its exact name, qualified or not. The guard reports
+  `initialize_buffers!`.
+- A struct whose name ends in `Buffers`, in a file under `src/commons` of `directory`. The
+  guard reports the other endings and the storage names there too.
+- The target of a `const` assignment, such as `const cache = 1`.
+- An assignment inside a call, such as the keyword argument of `f(x; cache = 1)`.
+
+# A hit asks
+
+Find what the name declares.
+
+- A storage type or function for one formula or algorithm: give the formula a method of
+  `initialize_buffers`, which usually returns a named tuple of preallocated arrays.
+- A `*Buffers` struct outside Commons: when several owners share the component, define it
+  in Commons. For one owner, a method of `initialize_buffers` replaces it.
+- A local, a positional parameter, a loop variable or a key of a named tuple: name it for
+  what it stores. A parameter of an anonymous function or a `do` block is one of these.
+- A field, a keyword parameter or a top-level binding of a module: this name belongs to
+  the package. Bring the hit to the maintainers.
+
+The key gives the name and its file, and not which of these forms binds it.
+
+Do not rename a storage type to an ending that this guard does not read. `FormulaWorkspace`
+passes, and it is still a storage type of one formula. Bring the hit to the maintainers when
+the name does not declare a storage, or when neither repair fits.
+"""
 function storage_vocabulary(files, directory)
     found = Dict{String, Int}()
     commons = joinpath(directory, COMMONS_DIRECTORY)
@@ -734,9 +884,44 @@ function storage_vocabulary(files, directory)
     return found
 end
 
-# Repeated access names. Per file, the chains whose base binding has the name of their
-# first field, as in `x.x` or `x.:x`. The count leaves out a field repeated inside a
-# field, as in `a.x.x`.
+"""
+    repeated_access_names(files, directory)
+
+Repeated access names: the field accesses of `files` whose base has the name of the field.
+
+# Measures
+
+Each access `x.x` or `x.:x` whose base is a name and whose field has the same name, counted
+per file under the key `"<file>"`. A chain counts when its first field repeats its base, as
+in `x.x.y`, and the base can stand in parentheses, as in `(x).x`. The guard reads the
+spelling and resolves no binding. A module and its member of the same name, `Foo.Foo`,
+count. An assignment to such a field, quoted code and an interpolation in a string count
+too.
+
+The guard does not read `getproperty(x, :x)`, the same access written as a call.
+
+# Failure it prevents
+
+In a chain such as `placed.placed`, one name stands for a value and for one of its fields,
+and so has two meanings in one expression. In
+`resolve(rows::NamedTuple, scope::Vector{Int}, ::CablePart)`, the rows of the walk are
+`rows`, and `rows.placed` reads the placed regions of the cable.
+
+# Exemptions
+
+- A field that repeats the field before it, deeper in a chain, as in `a.x.x`. The base
+  `a` and the first field `x` differ.
+- The path of a `using` or an `import`, such as `using Foo.Foo`.
+
+# A hit asks
+
+The key gives the file and the count of the accesses. Find each access whose base has the
+name of its field, and give the base binding a name of its own.
+
+Do not write the access as `getproperty(x, :x)`: it passes this guard and keeps the base and
+its field under one name. Bring the hit to the maintainers for a module with a member of
+its own name, or when the rename does not fit.
+"""
 function repeated_access_names(files, directory)
     found = Dict{String, Int}()
     for file in files
@@ -1595,10 +1780,45 @@ end
 
 const NARROW_FLOATS = r"\b(Float32|Float16|ComplexF32|ComplexF16)\b|\b[0-9][0-9_]*(\.[0-9_]*)?f[+-]?[0-9]+\b"
 
-# Floating types narrower than `Float64`. Per file and match, the tokens `Float32`,
-# `Float16`, `ComplexF32` and `ComplexF16` and the numbers with an `f` exponent, such as
-# `1.0f-3`, in the `.jl` and `.md` files under `src`, `ext`, `test` and `docs/src`, the
-# guards and their probes under `test/architecture` excepted.
+"""
+    narrow_floats(directory)
+
+Narrow floating types: the text of the package, its tests and its documentation in which a
+floating type narrower than `Float64` appears.
+
+# Measures
+
+A regular expression over the text of each `.jl` and `.md` file under `src/`, `ext/`,
+`test/` and `docs/src/` of `directory`, among the files that git tracks or would add. It
+matches the words `Float32`, `Float16`, `ComplexF32` and `ComplexF16`, and the numbers with
+an `f` exponent, such as `1.0f-3` or `1f0`. The key is `"<file> | <match>"`, with the count
+of each match. Comments, strings and prose count like code. A number written `.5f0` gives
+the match `5f0`.
+
+The guard reads four folders and two file types. It does not read `README.md`,
+`docs/make.jl`, `examples/`, or a file of another type, such as `.toml` or `.qmd`. A word
+inside a longer name, such as `BFloat16`, does not match.
+
+# Failure it prevents
+
+The package targets `Float64` and wider, and nothing names, tests or targets a narrower
+type. `Offset(t::Real)` promotes `t` with `Float64`, and `Offset(1)` is an
+`Offset{Float64}`.
+
+# Exemptions
+
+Every file under `test/architecture/`: the guards and their probes.
+
+# A hit asks
+
+The key gives the file and the match. Remove the narrow type from the code, the test or the
+text. The package gives a narrow type no method, test or sentence of its own. A constructor
+promotes a value of such a type like any other real number: `Offset(Float32(1))` is an
+`Offset{Float64}`.
+
+Bring the hit to the maintainers when the text needs the match and does not target a narrow
+type.
+"""
 function narrow_floats(directory)
     found = Dict{String, Int}()
     excepted = joinpath(directory, "test", "architecture")
@@ -1808,8 +2028,45 @@ end
 
 const UNHYGIENIC = (:tempdir, :mktempdir, :tempname, :homedir)
 
-# File hygiene. Per file and name, the references to `tempdir`, `mktempdir`, `tempname`
-# and `homedir`, called or passed.
+"""
+    file_hygiene(files, directory)
+
+File hygiene: the references in `files` to the functions of Julia that give a temporary
+folder, a temporary path or the home folder.
+
+# Measures
+
+Each reference to `tempdir`, `mktempdir`, `tempname` or `homedir`, counted per file and
+name under the key `"<file> | <name>"`. A call counts, and so does the name passed as a
+value or qualified, as in `Base.tempname`. An import, a local or a keyword of that name
+counts too, and so do the symbol `:tempdir` and an interpolation in a string.
+
+The guard reads these four names and no other way to the home folder, a temporary folder or
+the source tree. `mktemp`, `expanduser("~")`, `ENV["HOME"]`, `pkgdir` and `@__DIR__` pass.
+It does not read where the package writes.
+
+# Failure it prevents
+
+A file that the package writes to the home folder or to a temporary folder lies outside the
+path that the caller gives. It also lies outside the `.linecablemodels/<kind>` folder of
+the current directory, where the package writes when the caller does not give a path.
+`directory(problem)` of the Gmsh extension returns the run directory of a problem under
+`.linecablemodels/fem` of the current directory.
+
+# Exemptions
+
+The guard exempts nothing.
+
+# A hit asks
+
+Find what the code writes at that place. Write it to the path that the caller gives, else
+under `.linecablemodels/<kind>` of the current directory. `directory(problem)` does so for
+a run of the Gmsh extension.
+
+Do not reach these folders another way. `expanduser("~")`, `ENV["HOME"]` and `pkgdir` pass
+this guard, and they lead to the home folder or to the source tree. Bring the hit to the
+maintainers when the code does not write there.
+"""
 function file_hygiene(files, directory)
     found = Dict{String, Int}()
     for file in files
@@ -1825,10 +2082,55 @@ end
 const APPROXIMATE = (:isapprox, :≈, :≉)
 const TOLERANCES = (:rtol, :atol)
 
-# Default tolerances. Per file and line, the references to `isapprox`, `≈` and `≉` that
-# write no tolerance: each one called, broadcast or passed, but the callee of a call that
-# writes `rtol` or `atol`. The example of a docstring is the text of a string and holds no
-# reference.
+"""
+    default_tolerances(files, directory)
+
+Default tolerances: the comparisons of `files` by `isapprox`, `≈` or `≉` that do not write
+a tolerance.
+
+# Measures
+
+Each reference to `isapprox`, `≈` or `≉`, counted per file and line under the key
+`"<file>:<line> | <name>"`. A call counts, infix or prefix, broadcast or not. A name passed
+as a value counts too, as in `map(isapprox, as, bs)` or `all(≈(a), bs)`. The guard reads
+quoted code. The testset passes the `.jl` files under `src/` alone.
+
+A reference passes when it is the callee of a prefix call that writes `rtol` or `atol`,
+whatever the value. The guard does not read which tolerance the call writes, or whether a
+decision uses `nominal` values and `tolerance`. Nor does it read a comparison with `abs`,
+such as `abs(a - b) <= 1e-8`.
+
+# Failure it prevents
+
+An `isapprox` at its default tolerance compares two lengths relative to the larger one,
+and not within `tolerance`, the one tolerance of the package. The radii 1 mm and 1 mm +
+0.1 nm lie within `tolerance(1.0e-3)`, and `isapprox` returns `false` for them.
+`validate(annulus::Annulus)` compares its radii on `nominal` values within
+`tolerance(ro)`.
+
+# Exemptions
+
+- The callee of a prefix call that writes `rtol` or `atol`, before or after the semicolon,
+  with any value. `isapprox(a, b; atol)` and `≈(a, b; atol = 1e-9)` pass, and so does the
+  broadcast `isapprox.(a, b; atol = 1)`.
+- The example of a docstring, and every other string: a string is text, and the guard
+  reads code.
+
+Some forms look exempt, and the guard reports them: `isapprox(a, b; kw...)`, a call that
+writes another keyword, such as `nans = true`, and the broadcast `a .≈ b`.
+
+# A hit asks
+
+Find what the comparison decides.
+
+- A contact, a containment or a tie between two lengths: decide it on `nominal` values
+  within `tolerance`, as `validate(annulus::Annulus)` does.
+- Any other comparison: write its tolerance at the call, with `rtol` or `atol`.
+
+Do not write a tolerance only to pass this guard. Any `rtol` or `atol` passes, and a tie
+between two lengths still needs `tolerance`. Bring the hit to the maintainers when the
+comparison needs the default tolerance of `isapprox`.
+"""
 function default_tolerances(files, directory)
     found = Dict{String, Int}()
     for file in files
@@ -2284,9 +2586,51 @@ end
 
 const SIGNATURE_ABBREVIATIONS = (:TYPEDSIGNATURES, :SIGNATURES)
 
-# Constructor docstrings. Per file, line and type, each docstring of a constructor of a type
-# that the files declare, written before the method or after `@doc`, that does not open with
-# `$(TYPEDSIGNATURES)` or `$(SIGNATURES)`.
+"""
+    constructor_docstrings(files, directory)
+
+Constructor docstrings: the opening of each docstring of a constructor in `files`.
+
+# Measures
+
+Each docstring of a method that constructs a type that `files` declare, before the method
+or after `@doc`, under the key `"<file>:<line> | <type>"`. The line is the first of
+the docstring, or the line of `@doc`. A struct, an abstract type and a primitive type count
+as declared types. A constructor is a definition whose name is its type, `T(…)` or
+`T{…}(…)`, qualified or not, short or long, inner or outer.
+
+The docstring passes when its text opens with an interpolation of `TYPEDSIGNATURES` or of
+`SIGNATURES`, qualified or not, with or without parentheses. The guard requires one of the
+two openings. Text before the interpolation fails, a blank line or an indent included.
+
+The guard reads constructors only, and the docstring of any other function passes, whatever
+its opening. It reads the docstring of an inner constructor with `@doc` or without it.
+
+# Failure it prevents
+
+A signature written by hand in a docstring stays as it is when the method changes, and an
+interpolation takes the signature from the method. `Offset(t::Real)` opens its docstring
+with `TYPEDSIGNATURES`, and the documentation shows the signature of the method.
+
+# Exemptions
+
+- A constructor without a docstring.
+- A docstring that is not a plain string literal, such as a `raw` string after `@doc`.
+- A method of a callable instance, `(layer::Layer)(x)`, and a method on the type itself,
+  `(::Type{Layer})(r)`. Neither definition has the name of the type.
+- A constructor of a type that `files` do not declare, such as `Base.Vector(layer::Layer)`.
+- The docstring of a binding, `@doc "…" Layer`.
+
+# A hit asks
+
+Find the opening of the reported docstring.
+
+- Open it with an interpolation of `TYPEDSIGNATURES`.
+- Where typed signatures obscure the public call, open it with an interpolation of
+  `SIGNATURES`.
+
+Bring the hit to the maintainers when neither opening fits the constructor.
+"""
 function constructor_docstrings(files, directory)
     found = Dict{String, Int}()
     trees = [(relative(file, directory), parse_source(file)) for file in files]
@@ -2473,9 +2817,60 @@ const BODIES = (K"function", K"->", K"do", K"let", K"macro")
 # The statement lists in which an assignment binds a local.
 const STATEMENTS = (K"block", K"local", K"global")
 
-# Named local functions. A method defined inside a function body, an anonymous function, a
-# `do` block, a `let` or a macro, and a local bound to an anonymous function, by file and
-# name. Quoted code is not read.
+"""
+    local_functions(files, directory)
+
+Local functions: the methods that `files` define inside a body, and the locals bound to an
+anonymous function.
+
+# Measures
+
+Inside a function body, an anonymous function, a `do` block, a `let` or a macro, at any
+depth, the guard reads two forms. Each one counts under the key `"<file> | <name>"`.
+
+- A method definition, short or long. A qualified name counts by its last part, as `show`
+  in `Base.show(io::IO, x::Int) = 1`. A method of a callable without a name counts as
+  `call`.
+- An assignment of an anonymous function, `x -> x` or `function (x) x end`, to a name, with
+  or without a type. A plain assignment counts, and so do a `local`, a `global` and the
+  binding of a `let`.
+
+A definition under `@eval` inside a function counts, and so does one inside an `if` or a
+loop of a function. The guard reads the binding of a name and no other use of an anonymous
+function. An anonymous function that a function returns passes, and so does one in a tuple,
+a field, a default or a destructuring assignment.
+
+# Failure it prevents
+
+The name of a function defined inside a body is local to that body, and its module does not
+bind it. The register of names,
+`test/architecture/names.toml`, does not list it, and `register_differences`, which reads
+the bindings of each module, does not see it.
+`initialize_buffers(formulation, problem, input)` passes its anonymous function to `foldl`,
+as in `foldl((buffers, formula) -> initialize_buffers(formula, input, buffers), …)`.
+
+# Exemptions
+
+- Quoted code, `quote … end` or `:(…)`.
+- The top level of a module, with its `begin`, `if` and `for` blocks, and the inner
+  constructors of a `struct`.
+- A declaration without a method, `function g end`, inside a body.
+
+A `let` at the top level of a module is a body, and the guard reads it.
+
+# A hit asks
+
+Find the reported name in its file.
+
+- A method defined inside a body: write its code as an anonymous function at the call that
+  takes it. Where a function that exists fits, make the code a method of that function. A
+  new function at the top level needs a name, which is for the maintainers to give.
+- A local bound to an anonymous function: write the anonymous function at the call that
+  takes it.
+
+Do not move the anonymous function into a tuple or a field, which this guard does not read:
+it is still not an argument. Bring the hit to the maintainers when neither repair fits.
+"""
 function local_functions(files, directory)
     found = Dict{String, Int}()
     for file in files
