@@ -1496,10 +1496,68 @@ function callee_call(node)
     return parent
 end
 
-# Decisions by absence. Per file and form: comparisons with `nothing` or `missing`;
-# references to `isnothing`, `ismissing` and `something`, called or passed; arguments typed
-# `Nothing` or `Missing`; and `Nothing` or `Missing` as a type parameter. A comparison with
-# `nothing`, an `isnothing` or a `something` on the result of a protocol call is exempt.
+"""
+    absences(files, directory)
+
+Decisions by absence: the places where the code of `files` reads `nothing` or `missing`.
+
+# Measures
+
+Four forms, counted per file under the key `"<file> | <form>"`. The guard reads the
+spelling of the source and resolves no binding.
+
+- `comparison`: a `==`, `===`, `!=` or `!==` with `nothing` or `missing` on either side.
+- `isnothing`, `ismissing`, `something`: each occurrence of the name. A name that the code
+  passes as a value counts like a call, as in `filter(!isnothing, values)`.
+- `argument`: an argument annotated `Nothing` or `Missing`, positional or keyword. The
+  arguments of an anonymous function and of a `do` block count.
+- `parameter`: `Nothing` or `Missing` between braces, as in `Union{Nothing, T}` or
+  `Vector{Missing}`, wherever the code writes the type.
+
+The guard does not read a returned `nothing`, a default `= nothing` that no comparison
+reads, `x isa Nothing`, or a field typed `Nothing`. It does not read another value that
+stands for "none", such as a count of `-1`, a `NaN` or a tuple with its ends reversed.
+
+# Failure it prevents
+
+A function that takes `nothing` as an argument is two functions under one name. When a
+function returns it, each caller tests the result before it computes. Dispatch does not
+see these branches. The first part of a cable has no part inside it, and the package says
+so with a type: `resolve(::EmptyBoundary, primitive)` is a method of its own.
+
+# Exemptions
+
+The guard does not count a comparison with `nothing`, a call of `isnothing` or a call of
+`something` on one of these operands. For the two calls, the operand is the first
+argument.
+
+- A call of `iterate`, `findfirst`, `findnext`, `findlast`, `findprev`, `match`, `tryparse`
+  or `which`. The guard compares the last name of the callee: `Sys.which` passes, and so
+  does any other function with one of these eight names.
+- An assignment from such a call, as in `(i = findfirst(f, values)) === nothing`.
+- A local that every assignment in its scope takes from such a call. The scope is the
+  nearest enclosing function, anonymous function or `do` block. The guard counts a local
+  that a function assigns and that an anonymous function inside it tests.
+
+The guard exempts no comparison with `missing` and no `ismissing`. It exempts no
+`isnothing` or `something` that the code passes as a value.
+
+# A hit asks
+
+Find what the absent value decides at that place.
+
+- A function that can find none returns the empty member of its result. Such a member is
+  an empty vector or interval, a count of zero, `Inf` for a distance that never
+  degenerates, or a type such as `EmptyBoundary`.
+- An argument that switches what a function does becomes one method per case.
+- A function of Julia that says "none" with `nothing`: test its result where the call
+  returns it, and pass it no further.
+
+Do not replace `nothing` with another value. A count of `-1` or a tuple with its ends
+reversed is the same branch, and this guard does not read it. Bring the hit to the
+maintainers, with the function and its callers, when the type of the result has no empty
+member. Do the same when the function of Julia is not one of the eight.
+"""
 function absences(files, directory)
     found = Dict{String, Int}()
     for file in files
@@ -1556,9 +1614,59 @@ function narrow_floats(directory)
     return found
 end
 
-# The thickness of an offset is read by the offset's own methods, those of geometry that
-# take an `Offset`, and by the method of resolve that reads, for the coaxial input, a region
-# that an offset declares. Any other read is a thickness that code outside them applies.
+"""
+    offset_reads(directory)
+
+Offset reads: the places where the code reads a field `t`, the thickness of an `Offset`.
+
+# Measures
+
+Each field access written `.t`, on any value, in every `.jl` file under `src/` and `ext/`
+of `directory`, tracked by git or not. The key is `"<file> | <line>"`.
+
+The guard reads the spelling and resolves no type. It reports a field `t` of any other
+type as it reports the thickness of an offset, and it reads quoted code. It does not read
+`getfield(x, :t)`, or a thickness written as the difference of two radii.
+
+# Failure it prevents
+
+A layer that an `Offset` declares, drawn by two expressions that can disagree.
+`resolve(shape, offset)` builds the layer on the parallel of the outline of `shape`.
+Around a `Sector`, the parallel rounds each corner. A radius plus the thickness gives the
+same layer around a circle, and a different one around that sector.
+
+# Exemptions
+
+Two files, named by their paths. The guard reports a method of the same form in any other
+file.
+
+- `src/datamodel/geometry.jl`: each method with a positional argument annotated `Offset` or
+  `Offset{…}`. These are the methods of the offset itself, `resolve(shape, offset)` among
+  them.
+- `src/engine/input.jl`: each method of `resolve` with a positional argument annotated
+  `Region{<:Offset}`, alone or as the first parameter of a `Terminal{…}` or a
+  `CablePart{…}`. These methods read the coaxial input. There, a layer around an outline
+  that is not round is the annulus of its declared thickness outside the last radius.
+
+The guard skips the whole method. It does not exempt an annotation of another form: a
+keyword argument, `Region{Offset}`, `Region{<:Offset{T}}`, or a `Union` of the forms above.
+
+# A hit asks
+
+Find which value the code reads at that line.
+
+- An offset, where the code needs the layer, its outline or one of its radii: read the
+  resolved layer, `resolve(outline, offset)`, or the part that stores it.
+- An offset, in a method of the offset itself, such as a check of its thickness. The
+  method takes the `Offset` as a positional argument and stays in
+  `src/datamodel/geometry.jl`.
+- A field `t` of another type: the guard reads the spelling and reports it. Bring the hit
+  to the maintainers.
+
+Do not reach the thickness another way. The difference of two radii and
+`getfield(offset, :t)` pass this guard, and each is the second expression that it
+prevents.
+"""
 function offset_reads(directory)
     found = Dict{String, Int}()
     # Per file: the methods that read. `name` is the function of a method, and `type` the
@@ -2623,8 +2731,69 @@ loose_parameter(p::Union) = loose_parameter(p.a) || loose_parameter(p.b)
 loose_parameter(p::Core.TypeofVararg) = isdefined(p, :T) && loose_parameter(p.T)
 loose_parameter(_) = false
 
-# Typed values. Per package struct, each field of a loose type, and per constructor method of
-# the struct, the positional values typed `Any`; Julia's converting default constructor counts.
+"""
+    typed_values(tree)
+
+Typed values: the declared type of each field of a package struct, and the types of the
+positional arguments of its constructors.
+
+# Measures
+
+Each struct, mutable or not, that a module of the package or a loaded extension defines.
+The guard reads the declarations by reflection, and never a stored value.
+
+- A field, under the key `"<module> | <struct> | <field>"`. The guard reports a declared
+  type that is abstract, a `Union`, a type with a free parameter such as `Vector`, or a
+  parameter of the struct with no bound. It also reports a type that has one of these as
+  a parameter, such as `Vector{Real}` or `Dict{Symbol, Any}`.
+- A constructor, under the key `"<module> | <struct> | constructor | <file>"`, with the
+  number of its positional arguments that have no type or the bound `Any`. A splat counts
+  as one argument. A constructor is a method that the package defines and that the name of
+  the struct calls with no parameters, `S(...)`. Julia gives a struct without type
+  parameters the converting constructor `S(x)`, which counts until an inner constructor
+  replaces it.
+
+A parameter of the struct with a bound other than `Any` passes, whatever the bound. So
+does a type whose parameter is a parameter of the struct, such as `Vector{T}`, with a
+bound or without one. So does a type with a `Union` of passing types as a parameter, such
+as `Vector{Union{Int, Float64}}`.
+
+A parameter does not fix the type of the stored value. `PerforatedShape` declares
+`holes::H` with `H <: AbstractVector{<:AbstractShape}`, and its vector of holes has an
+abstract element type.
+
+# Failure it prevents
+
+Julia reads a field that admits values of more than one layout through a dispatch at run
+time. `CoaxialFormulation` types the field of each formula by a parameter, and
+`test/engine/compute.jl` measures zero bytes in the frequency loop `solve!` after its
+first call.
+
+A constructor argument without a type takes a value of any kind. The error then comes
+from `convert`, or from a method that reads the field. `Offset(t::Real)` refuses a string
+at the call, with a `MethodError`.
+
+# Exemptions
+
+The guard does not read a method that the code calls with written parameters,
+`S{T}(...)`. The inner constructors of a parametric struct are such methods, and so is the
+converting constructor that Julia gives it. Keyword arguments are not read either.
+
+# A hit asks
+
+For a field, find what it stores.
+
+- Values of one type: write that type.
+- A value whose type varies from one instance to the next, such as a number, a
+  cross-section or a formula. Make its type a parameter of the struct, bounded by the
+  abstract type of those values. `Region{P, M}` types its cross-section and its material
+  that way.
+- One of a few behaviors that a method selects: make it a parameter with no field.
+  `Packing{L, P}` says with `L` which outline its wires take.
+
+For a constructor, give each positional argument the type of the values that it accepts. A
+struct without type parameters that stores a field declares an inner constructor.
+"""
 function typed_values(tree::PackageTree)
     found = Dict{String, Int}()
     for M in tree.modules, (name, value) in definitions(M)

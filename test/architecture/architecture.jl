@@ -1,4 +1,6 @@
 include("guards.jl")
+# With REPL, `Docs.doc` returns the description of a guard.
+import REPL
 
 # Loads a probe package from `probes/<directory>`: `src/<name>.jl` and, if given, the
 # extension `ext/<extension>.jl`. Returns its tree and its extension modules.
@@ -93,7 +95,9 @@ end
     end
 
     @testset "decisions by absence" begin
-        @test Guards.absences(files, directory) == Dict{String, Int}()
+        found = Guards.absences(files, directory)
+        isempty(found) || display(Docs.doc(Guards.absences))
+        @test found == Dict{String, Int}()
     end
 
     @testset "file hygiene" begin
@@ -105,7 +109,9 @@ end
     end
 
     @testset "offset reads" begin
-        @test Guards.offset_reads(directory) == Dict{String, Int}()
+        found = Guards.offset_reads(directory)
+        isempty(found) || display(Docs.doc(Guards.offset_reads))
+        @test found == Dict{String, Int}()
     end
 
     @testset "default tolerances" begin
@@ -179,7 +185,9 @@ end
     end
 
     @testset "typed values" begin
-        @test Guards.typed_values(tree) == Dict{String, Int}()
+        found = Guards.typed_values(tree)
+        isempty(found) || display(Docs.doc(Guards.typed_values))
+        @test found == Dict{String, Int}()
     end
 
     @testset "Val tags" begin

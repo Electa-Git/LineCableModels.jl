@@ -11,6 +11,9 @@ const MakieExt = Base.get_extension(LineCableModels, :LineCableModelsMakieExt)
 const REPOSITORY_URL = "https://github.com/Electa-Git/LineCableModels.jl"
 const SITE_URL = "https://electa-git.github.io/LineCableModels.jl"
 
+# The architectural tests, whose docstrings the page of the developers shows.
+include(joinpath(@__DIR__, "..", "test", "architecture", "guards.jl"))
+
 project = TOML.parsefile(joinpath(@__DIR__, "..", "Project.toml"))
 
 # The examples, in the order of the contents, rendered from their scripts at every build.
@@ -85,6 +88,7 @@ makedocs(;
         "Developers" => Any[
             "Architecture" => "developers/architecture.md",
             "Rules and patterns" => "developers/rules.md",
+            "Architectural tests" => "developers/architectural-tests.md",
             "Conventions" => "developers/conventions.md"
         ],
         "Bibliography" => "bibliography.md"
