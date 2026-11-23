@@ -1369,9 +1369,84 @@ function negates(method)
     return !isdisjoint(plain, negated)
 end
 
-# Symbol switches and probes. Per file and form: calls to `applicable`, `@eval` calls,
-# comparisons against a Symbol literal, and type tests that are not admitted. A method that
-# holds a type test beside its negation counts once, as a negation.
+"""
+    symbol_switches(files, directory, curve_members)
+
+Symbol switches and probes: the calls, comparisons and type tests of `files` that select
+what the code computes.
+
+# Measures
+
+Each form counts per file under the key `"<file> | <form>"`. The guard reads the spelling
+of the source and resolves no binding.
+
+- `applicable`: a call of `applicable`, `Base.applicable` or `Core.applicable`.
+- `eval`: a call of `@eval`, `Base.@eval` or `Core.@eval`.
+- `symbol`: a `==`, `===`, `!=`, `!==`, `in`, `∈` or `∉` with a Symbol literal on one
+  side, or a tuple or vector of Symbol literals alone, as in `x.kind in (:c, :d)`.
+- `type test`: an `isa` or a `<:` written as a value, and a `==`, `===`, `!=` or `!==`
+  with a `typeof` call on one side, unless an exemption below admits it.
+- `negation`: a method with a type test beside its negation, as `x isa Arc` beside
+  `!(y isa Arc)` or `typeof(x) == T` beside `typeof(x) != T`. The guard compares the types
+  as written, whatever the subjects. It counts the method once, even where an exemption
+  admits its tests.
+
+`curve_members` lists the members of one closed union by name. `architecture.jl` passes
+the members of `BaseGeometry.Curve{Float64}`, which are `Segment`, `Arc` and `EllipticArc`.
+The files of an extension count as those of `src/`.
+
+The guard does not read a string comparison, `isequal(x, :a)`, `x ≠ :a`, `x ≡ :a` or a
+Symbol stored in a constant. Nor does it read `typeof(x) in (A, B)`, `hasmethod` or a call
+of `eval`.
+
+# Failure it prevents
+
+A branch on a type or a Symbol computes per case inside one method, and `applicable`
+skips a case whose method is missing. A new member of the union, or a new Symbol, then
+takes another branch or none, with no error. Dispatch, one method per member, fails with a
+`MethodError` until the new member has its method: `support` has a method for each of
+`Segment`, `Arc` and `EllipticArc` in `src/basegeometry/contour.jl`.
+
+# Exemptions
+
+The guard admits a type test in these places.
+
+- A `catch` clause, as in `e isa ArgumentError || rethrow()`.
+- The condition of a comprehension or a generator, as in `[x for x in xs if x isa Int]`.
+- Anywhere inside an anonymous function or a `do` block given to `filter`, `filter!`,
+  `findall`, `findfirst` or `findlast`, qualified or not. `src/datamodel/compaction.jl`
+  selects the segments of a path with `filter(curve -> curve isa Segment, …)`.
+
+In such a selection, a test of a member of `curve_members` passes only where its method
+does not test another member. The guard collects the members of each type test of the
+method, its `catch` clauses and anonymous functions included. A method inside it counts
+apart. Each member counts by its name, qualified or with parameters, so
+`Union{Segment, Arc}` counts two. A selection outside every method passes whatever it
+tests.
+
+A `<:` between braces, after `where` or in a type declaration is no type test, as in
+`{T <: Real}`, `Type{<:Real}` or `struct W{T} <: Number`.
+
+The guard reports some forms that look exempt. A test in the body of a comprehension
+counts, as in `[x isa Int for x in xs]`, and so does a test in a `try` or a `finally`
+block. A predicate counts when the code gives it by name, as in `filter(is_int, xs)`, or to
+`findnext`, `count`, `any` or `map`. So does a predicate written `function (x) … end`.
+
+# A hit asks
+
+Find what the test, the comparison or the probe selects at that place.
+
+- A computation per member, per type or per Symbol, or a test beside its negation:
+  dispatch, one method of the function per member or type.
+- A choice of the elements to visit: keep the test in one of the places above, with one
+  member of `curve_members` per method.
+- `@eval`: write out each method that it defines.
+
+This guard does not read `isequal`, `≠`, `hasmethod`, `eval`, a Symbol stored in a
+constant or what a predicate computes. Do not move the switch into one of them. Bring the
+hit to the maintainers when a repair needs a new function or type: its name is theirs to
+give. Do the same when none of these repairs fits.
+"""
 function symbol_switches(files, directory, curve_members)
     found = Dict{String, Int}()
     for file in files
@@ -1741,12 +1816,90 @@ function decisions!(found, node, roles, assigned)
     return found
 end
 
-# Listed values. Per file and line, the expressions that decide on a value that the text
-# of the code gives. Such a value is the variable of a loop over literals, the position
-# of an element in a collection written in the code, or a literal listed beside an
-# element; the loop is a `for`, a comprehension, or a function applied to each element.
-# A condition or a comparison that reads such values and literals alone is counted. So is
-# a comparison that asks which listed element a variable is.
+"""
+    listed_values(files, directory)
+
+Listed values: the conditions and comparisons of `files` that decide on a value that the
+code itself lists.
+
+# Measures
+
+The guard follows the variables of each loop over a collection written in the code, in
+one of these forms.
+
+- A tuple or a vector literal without a splat, as `(A, B)` or `[1, 2]`.
+- A name that its method, or a `const` of `files`, assigns a tuple once, as
+  `const FIELDS = (sin, cos)`, through at most four names.
+- A range between literals, as `1:2`.
+- `enumerate`, `pairs`, `eachindex`, `keys`, `reverse`, `collect`, `values` or `Tuple` of
+  one such collection, qualified or not, and `zip` of collections among which one is.
+
+The loop is a `for`, a comprehension or a generator. It is also an anonymous function or a
+`do` block given to `map`, `foreach`, `sum`, `prod`, `any`, `all`, `count`, `filter`,
+`findfirst`, `findall`, `findlast`, `maximum`, `minimum`, `argmin`, `argmax` or `ntuple`.
+`ntuple` counts when its length is a literal.
+
+A variable is a listed value when its element is a literal, or when it is a position. A
+position is the variable of a range or of `eachindex` and `keys`, or the first variable of
+`enumerate` and `pairs`. When the elements are other expressions, as `image` in
+`for image in (A, B)`, the variable is one of them as written. The guard follows each
+component of a tuple element by place and by key, as in `for (k, x) in ((1, a), (2, b))`,
+`r.k` or `r[1]`.
+
+The guard reports each of these forms under `"<file>:<line> | <text>"`, with the expression
+as written.
+
+- A condition that reads listed values and literals alone, one listed value at least,
+  through any call, as in `isodd(pass)`. The test of an `if`, an `elseif`, a ternary or a
+  `while` is a condition, and so is each operand of `&&` and `||` but the last. So are
+  the condition of a comprehension and the first argument of `ifelse`.
+- A comparison of the same values outside a condition, an ordering included, as in
+  `(pass == 1) * a`.
+- A comparison that tests which element a variable is. It is an identity with an operand
+  that is no literal, as in `image === interior.impedance`, or an equality or a membership
+  with elements as written, as in `image in (interior.impedance,)`.
+
+The guard does not read a vector assigned to a name or a range with a bound that is no
+literal. Nor does it read `mapreduce`, `broadcast`, a dot call or a function given by
+name. A membership in a tuple of literals, as in `pass in (1, 3)`, passes.
+
+# Failure it prevents
+
+A condition on a value that the code lists picks a computation per element inside one
+loop. The loop reads as one computation and runs several. A new element, or a new order of
+the elements, changes which branch each takes, with no error.
+`Base.intersect(A::Contour{T}, B::Contour{T})` in `src/basegeometry/contour.jl` loops over
+`((A, B), (B, A))` and computes the same for each order.
+
+# Exemptions
+
+- A name that the loop assigns again, as in `p = a[p]` or `p += 1`, outside the methods
+  inside it. A keyword of a call, as in `g(a; p = 3)`, is no assignment.
+- A name that a parameter of an anonymous function or a `do` block shadows, or that a `let`
+  binds again. A method inside the loop does not see the listed values of the loop.
+- A collection with a splat, as `(contour.outer, contour.holes...)`, and a name assigned
+  twice.
+
+The guard reports some forms that look exempt. An anonymous function inside the loop reads
+its values, as in `() -> p == 1`. Code outside every method and quoted code count. A value
+listed beside each element counts when a condition reads it, as `magnetic` in
+`for (magnetic, image) in ((true, A), (false, B))`.
+
+# A hit asks
+
+Find what the condition picks for each element.
+
+- A value that differs between elements: list it beside each, and compute with it in place
+  of the condition. `Base.write` of a `FieldModel` in `ext/LineCableModelsGmshExt/getdp.jl`
+  lists `"NumTerminals"` beside `length(model.label)` and writes each pair alike.
+- A computation that differs per element: write a statement for each element, without the
+  loop.
+- Elements of different types: dispatch, a method of the function per type.
+
+Do not move the value into a form that this guard does not read, as `pass in (1, 3)`.
+Bring the hit to the maintainers when a repair needs a function that the package does not
+have, since its name is theirs to give. Do the same when no repair fits.
+"""
 function listed_values(files, directory)
     found = Dict{String, Int}()
     assigned = constants(files)
@@ -1793,10 +1946,76 @@ function flags(node, assigned)
         positions = findall(decides, positional), keywords = filter(decides, keywords))
 end
 
-# Literal arguments. Per file and line, the calls that give a literal to a flag: a
-# parameter that a method defined in `files` decides on, with literals alone, and that
-# every call in `files` gives as a literal. A call reaches a method by its name and the
-# number of its positional arguments, or by its name and the keyword.
+"""
+    literal_arguments(files, directory)
+
+Literal arguments: the calls in `files` that give a literal to a parameter that a method
+branches on.
+
+# Measures
+
+For each method that `files` define, short or long, the guard finds the flags: the
+positional parameters and the keywords that its body branches on. It applies the test of
+`listed_values`, with the parameter as the listed value. A condition or a comparison
+counts when it reads the parameter beside literals alone, as in `flag ? x : -x`,
+`mode == 1` or `isodd(n)`. A literal is a number, a Boolean, a character, a string without
+interpolation, a Symbol, `nothing` or `missing`, with its sign.
+
+Then it reads each call in `files` of a function of that name, qualified or not. A call
+matches a positional parameter when the method takes its number of positional arguments,
+defaults included, and the call gives that position. It matches a keyword when it gives
+that keyword, whatever its positional arguments. When every call that matches the
+parameter gives a literal there, each of them counts under the key
+`"<file>:<line> | <function> | <position or keyword> = <literal>"`, as in
+`"src/listed.jl:76 | reflected | 2 = false"`. A key counts once, however many methods of
+the name branch on the parameter.
+
+The guard matches a call by its name and its arguments, not by dispatch. `architecture.jl`
+passes the files of `src/` and `ext/`, so a call in the tests, the documentation or code
+that uses the package does not count. The guard does not read a dot call, a literal stored
+in a constant, a parameter passed on to another call, or a keyword written `f(x; flag)`.
+
+The guard reads the signature of a definition written with `where` or a return type as one
+more call, its parameters as the arguments. A positional flag of that number of arguments
+then passes, and a keyword default there counts as a literal argument, as in
+`f(x; mode = 1) where {T}`. A body that branches on a listed value of its own, which
+`listed_values` reports, branches on each of its parameters for this guard.
+
+# Failure it prevents
+
+A method that branches on a parameter that every call gives as a literal has one
+computation per literal under one signature. Its name then applies in several ways, and
+dispatch does not see the choice that each call writes. The Gmsh extension takes its
+backend as a type: `Base.write` of a `FieldModel` in `ext/LineCableModelsGmshExt/getdp.jl`
+takes `options::ComputationOptions{GmshBackend}`.
+
+# Exemptions
+
+- A method with a splat parameter, and a callable object, as `(o::Foo)(x, flag)`.
+- A parameter that the body assigns again, as in `n = n + 1`, and a parameter without a
+  name.
+- A method inside the body of another method.
+- A call with a positional splat, as in `f(args...)`. It neither matches nor blocks a
+  parameter.
+
+The guard reports some forms that look exempt. If `f(x, flag = true)` has the call
+`f(x, false)` alone, that call counts, since a default value is no call. The guard also
+reads an inner constructor as a method, and a call inside an anonymous function as a call.
+
+# A hit asks
+
+Find what each literal selects in the method.
+
+- A statement that differs per literal: write the statement for each literal at the call
+  that gives it.
+- A computation that differs per type: dispatch on the type of an argument that the call
+  gives, one method per type.
+
+Do not move the literal into a constant, a name or a dot call, which this guard does not
+read. Bring the hit to the maintainers when the parameter takes data from calls outside
+`files`, such as those of code that uses the package. Do the same when a repair needs a
+function or a type that the package does not have.
+"""
 function literal_arguments(files, directory)
     found = Dict{String, Int}()
     assigned = constants(files)
@@ -1892,12 +2111,71 @@ function substitute(position, wrapper)
            wrapper : wrapper{parameters...}
 end
 
-# The method-table closure over a closed owned union. A generic with a method on one member
-# has a method applicable to every other member, or one on the union. For each package
-# method that takes some members of `union` at a position, the guard puts each other member
-# there. It then asks for an applicable method of the same function. The type variables go
-# to Float64 where their bounds admit it, and a union argument splits into its members. A
-# member that the method table skips fails here, whatever syntax skips it.
+"""
+    closure(methods, tree, union)
+
+`the method-table closure over the curves`: for each function with a method on a member of
+`union`, a method for each other member.
+
+# Measures
+
+`architecture.jl` passes the methods that the modules of the package and its loaded
+extensions define, and `BaseGeometry.Curve{Float64}`, a union of `Segment`, `Arc` and
+`EllipticArc`. The guard reads the method table, not the source.
+
+The guard reads each method whose signature has members of `union` at an argument
+position, one member or a union of members, whatever their parameters. The function can be
+the package's, Base's or another package's. Each type variable of the signature goes to
+`Float64` where its bounds admit it, else to its upper bound.
+
+At each such position, the guard puts each member that the position lacks, one at a time,
+with the parameters written there, as `Arc{Float32}` for `Segment{Float32}`. A union at any
+position splits into its types. The signature passes when, for each combination, some
+method of the same function applies. A method on a supertype of the member applies, `Any`
+included, so a method of `show` passes through its fallback.
+
+Each miss counts under the key `"<file> | <function> | <position> | <member>"`, as in
+`"src/ClosureProbePlanted.jl | pair | 2 | Segment"`. The position counts the arguments from
+1, and the count is the number of methods of the file that miss that member there.
+
+The guard asks at `Float64` alone, so a method on `Arc{BigFloat}` covers no `Arc` here. A
+method with keywords adds a method of `kwcall` and a method of its keyword body, and the
+guard reads both. Both take the curve at position 3. Each method with keywords has a
+keyword body of its own, named as in `#weighted#1`. Such a method on one member then fails
+at its body, even when each member has one.
+
+# Failure it prevents
+
+A function with methods on some members and none on another leaves the case of that member
+undecided. The gap shows as a `MethodError` when a run calls the function with that curve,
+not at the definition of the function or of the member. The guard finds the gap whatever
+syntax skips the member. `vertex(A::Curve, B::Curve)` in `src/basegeometry/contour.jl`
+throws a `DomainError` for each pair of curves without a method of its own.
+
+# Exemptions
+
+- A constructor and a callable object: the guard reads the methods of a function alone.
+- A method whose signature has no member, and a position that is a `Vararg`.
+- A position with a member beside another type or inside one, as
+  `Union{Segment, Nothing}` or `Vector{Segment{Float64}}`.
+
+The guard reports some forms that look exempt. A method of a function of Base counts, as
+`Base.reverse(curve::Segment)` without a method for `EllipticArc`. A type variable bounded
+by members counts as its bound, as in `spread(c::C) where {C <: Union{Segment, Arc}}`.
+
+# A hit asks
+
+Find the function, the position and the member of the key, and whether the function has a
+computation for that member.
+
+- It has: write its method on that member, a new method of the function.
+- It has none: write one method on the union, as `vertex(A::Curve, B::Curve)` does.
+
+Do not write the method on the member at `Float64` alone, as on `Arc{Float64}`. This guard
+asks at `Float64`, and the member at another number type still lacks a method. Bring the
+hit to the maintainers when the key shows a keyword body and each member has a method with
+keywords. The form is here, and the gap is not. Do the same when no repair fits.
+"""
 function closure(methods, tree::PackageTree, union)
     wrappers = [Base.typename(Base.unwrap_unionall(u)).wrapper
                 for u in Base.uniontypes(union)]

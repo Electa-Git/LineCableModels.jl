@@ -98,20 +98,27 @@ end
     end
 
     @testset "symbol switches and probes" begin
-        @test Guards.symbol_switches(files, directory, curve_members) == Dict{String, Int}()
+        found = Guards.symbol_switches(files, directory, curve_members)
+        isempty(found) || display(Docs.doc(Guards.symbol_switches))
+        @test found == Dict{String, Int}()
     end
 
     @testset "listed values" begin
-        @test Guards.listed_values(files, directory) == Dict{String, Int}()
+        found = Guards.listed_values(files, directory)
+        isempty(found) || display(Docs.doc(Guards.listed_values))
+        @test found == Dict{String, Int}()
     end
 
     @testset "literal arguments" begin
-        @test Guards.literal_arguments(files, directory) == Dict{String, Int}()
+        found = Guards.literal_arguments(files, directory)
+        isempty(found) || display(Docs.doc(Guards.literal_arguments))
+        @test found == Dict{String, Int}()
     end
 
     @testset "the method-table closure over the curves" begin
-        @test Guards.closure(methods, tree, LineCableModels.BaseGeometry.Curve{Float64}) ==
-              Dict{String, Int}()
+        found = Guards.closure(methods, tree, LineCableModels.BaseGeometry.Curve{Float64})
+        isempty(found) || display(Docs.doc(Guards.closure))
+        @test found == Dict{String, Int}()
     end
 
     @testset "decisions by absence" begin
