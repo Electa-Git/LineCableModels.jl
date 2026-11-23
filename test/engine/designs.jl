@@ -756,10 +756,11 @@
         @test input.members == [[3, 4, 5], Int[], Int[], Int[], Int[]]
     end
 
-    # Construction 19: a terminal of two courses of 6 and 12 wires at the lay ratio 12, around
-    # a polymer rod, in one group. The rod and the fill lie inside the container of the group,
-    # and the tube of the terminal starts at the axis. The tube has the resistance of the 18
-    # wires, each longer by its overlength. It is an equivalent tube, as Ametani's is.
+    # Construction 19: a terminal of two courses of 6 and 12 wires at the lay ratio 12. The
+    # courses lie around a polymer rod in one group. The rod and the fill lie inside the
+    # container of the group, and the tube of the terminal starts at the axis. The tube has
+    # the resistance of the 18 wires, each longer by its overlength. It is an equivalent
+    # tube, as Ametani's is.
     @testset "a fill around a rod and the wires of a terminal gives a tube from the axis" begin
         courses = [Lay(Helix(LayRatio(12)),
                        Repeat(CircularPattern(n; r = 3.0e-3k),

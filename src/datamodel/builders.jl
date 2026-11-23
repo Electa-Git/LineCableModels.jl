@@ -191,8 +191,8 @@ it. A pipe is a duct with a conductive layer around it.
 
 - `shape`: container of the fill: a primitive, or an [`Offset`](@ref) from the outline of the
   part before the duct in its stack.
-- `components`: parts inside the container: a tuple of placed parts, each as
-  [`@at`](@ref) gives it, or a [`Repeat`](@ref) of a part.
+- `components`: parts inside the container. They are a tuple of the placed parts that
+  [`@at`](@ref) gives, or a [`Repeat`](@ref) of a part.
 - `tag`: name of the region of the fill. Default: `:duct`.
 
 # Returns

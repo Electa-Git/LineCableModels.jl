@@ -188,8 +188,8 @@ around it. With Makie loaded, `plot(blueprint)` draws these regions as `plot(des
 those of the design.
 
 Each terminal is one conductor. Its tube spans its conductive regions and the fillers
-between them, and its material reproduces the DC resistance and the geometric mean radius
-of those regions. A strand laid on a helix is longer than the cable by its overlength,
+between them. Its material reproduces the DC resistance and the geometric mean radius of
+those regions. A strand laid on a helix is longer than the cable by its overlength,
 which increases the resistivity of the tube.
 
 The tube takes the outline that the conductor declares, such as the container of the fill

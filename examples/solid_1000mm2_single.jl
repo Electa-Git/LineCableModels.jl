@@ -58,9 +58,8 @@ r_ex(design.outer) # [m]
 
 Coaxial formulations represent each terminal of the cable by an equivalent tubular
 conductor, with the dielectric layers located between consecutive conductors. The function
-`LineCableModels.flatten` returns this representation of the design as a stack of one region
-per conductor and per layer. In this case the stack consists of one solid conductor and one
-insulation layer.
+`LineCableModels.flatten` returns this representation of the design as a blueprint. The
+blueprint of this cable consists of one solid conductor and one insulation layer.
 =#
 
 # Conductors of the blueprint of the cable, with radii in m and resistivity in Ω·m:
