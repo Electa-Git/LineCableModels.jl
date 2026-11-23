@@ -516,4 +516,31 @@ end
             @test hash(a) == hash(b)
         end
     end
+    @testset "map of a design maps the placements and the parts of its enclosures" begin
+        core = Stack(Terminal(:core, Region(:core, Circle(1.0e-3), copper)),
+            Region(:insulation, Offset(0.5e-3), polymer))
+        pipe = build(CableDesign, "pipe",
+            Enclosure(Region(:filler, Circle(6.5e-3), polymer),
+                Tuple(Placement(3.5e-3 * cos(θ), 3.5e-3 * sin(θ)) => core
+                for θ in (0.0, 2π / 3, 4π / 3))),
+            Terminal(:pipe, Region(:pipe, Offset(0.5e-3), copper)))
+        mapped = map(float, pipe)
+        @test mapped.tree == pipe.tree
+        @test [placed.shape for placed in mapped.regions] ==
+              [placed.shape for placed in pipe.regions]
+        @test mapped.terminals == pipe.terminals
+        # A measured radius maps to its nominal value in each part of the enclosure.
+        measured = Stack(
+            Terminal(:core, Region(:core, Circle(measurement(1.0e-3, 1.0e-5)), copper)),
+            Region(:insulation, Offset(0.5e-3), polymer))
+        uncertain = build(CableDesign, "pipe",
+            Enclosure(Region(:filler, Circle(6.5e-3), polymer),
+                Tuple(Placement(3.5e-3 * cos(θ), 3.5e-3 * sin(θ)) => measured
+                for θ in (0.0, 2π / 3, 4π / 3))),
+            Terminal(:pipe, Region(:pipe, Offset(0.5e-3), copper)))
+        plain = map(x -> Float64(LineCableModels.nominal(x)), uncertain)
+        @test eltype(plain) === Float64
+        @test [placed.shape for placed in plain.regions] ==
+              [placed.shape for placed in pipe.regions]
+    end
 end

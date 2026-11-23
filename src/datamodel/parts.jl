@@ -926,7 +926,9 @@ function Base.map(f, enclosure::Enclosure)
     return Enclosure(map(f, enclosure.fill), map(f, enclosure.components))
 end
 # `map` of an enclosure of placed parts maps `f` over the placement and the part of each.
-function Base.map(f, enclosure::Enclosure{<:Union{Region, CablePart}, <:Tuple})
+function Base.map(f,
+        enclosure::Enclosure{<:Union{Region, CablePart},
+            <:Tuple{Vararg{Pair{<:Placement, <:AbstractCablePart}}}})
     return Enclosure(map(f, enclosure.fill),
         map(component -> map(f, component.first) => map(f, component.second),
             enclosure.components))
