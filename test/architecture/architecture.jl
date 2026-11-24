@@ -153,7 +153,9 @@ end
     end
 
     @testset "no distance across on a concrete shape" begin
-        @test Guards.dimension_methods(directory, shapes) == Dict{String, Int}()
+        found = Guards.dimension_methods(directory, shapes)
+        isempty(found) || display(Docs.doc(Guards.dimension_methods))
+        @test found == Dict{String, Int}()
         planted = joinpath(@__DIR__, "probes", "sources", "planted")
         @test Guards.dimension_methods(planted, shapes) == Dict{String, Int}(
             "src/dimensions.jl:1 | dimension(shape::Rectangle) = 1" => 1,
@@ -165,7 +167,9 @@ end
     end
 
     @testset "no distance across outside dimension and sector mesh targets" begin
-        @test Guards.distances_across(directory) == Dict{String, Int}()
+        found = Guards.distances_across(directory)
+        isempty(found) || display(Docs.doc(Guards.distances_across))
+        @test found == Dict{String, Int}()
         planted = joinpath(@__DIR__, "probes", "sources", "planted")
         @test Guards.distances_across(planted) == Dict{String, Int}(
             "ext/distances.jl:2 | x.ro - x.ri" => 1)
@@ -196,12 +200,16 @@ end
     end
 
     @testset "clones of every body" begin
-        @test Guards.body_clones(files, methods, tree) == Dict{String, Int}()
+        found = Guards.body_clones(files, methods, tree)
+        isempty(found) || display(Docs.doc(Guards.body_clones))
+        @test found == Dict{String, Int}()
     end
 
     @testset "register" begin
         names = Guards.TOML.parsefile(joinpath(@__DIR__, "names.toml"))
-        @test Guards.register_differences(tree, names) == Dict{String, Int}()
+        found = Guards.register_differences(tree, names)
+        isempty(found) || display(Docs.doc(Guards.register_differences))
+        @test found == Dict{String, Int}()
     end
 
     @testset "local functions" begin
@@ -211,7 +219,9 @@ end
     end
 
     @testset "forwarders" begin
-        @test Guards.forwarders(tree) == Dict{String, Int}()
+        found = Guards.forwarders(tree)
+        isempty(found) || display(Docs.doc(Guards.forwarders))
+        @test found == Dict{String, Int}()
     end
 
     @testset "constructor docstrings" begin

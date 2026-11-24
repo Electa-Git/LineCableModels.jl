@@ -2513,8 +2513,62 @@ function offset_reads(directory)
     return found
 end
 
-# The distance across. Every method of `dimension` on a concrete shape type, by file and line:
-# the distance across is one computation over the contour.
+"""
+    dimension_methods(directory, shapes)
+
+`no distance across on a concrete shape`: the methods of `dimension` that take a member of
+`shapes` first.
+
+# Measures
+
+Each method definition of `dimension`, qualified or not, short or long, in the `.jl` files
+under `src/` and `ext/` of `directory`. The files are those that git tracks or would add, and
+every file outside a git work tree. A definition counts when the annotation of its first
+positional argument contains a member of `shapes` anywhere, as in `Circle`, `Circle{T}`,
+`DataModel.Circle`, `Vector{Circle}`, `Type{Circle}` or `Union{Annulus, Ellipse}`.
+`architecture.jl` passes the concrete subtypes of `AbstractShape` that `DataModel` names:
+`Annulus`, `ArcPolygon`, `Circle`, `Ellipse`, `PerforatedShape`, `Polygon`, `Rectangle` and
+`Sector`.
+
+The key is `"<file>:<line> | <text>"`, and the count is 1. The text is the whole definition
+as written, its body included, over several lines for a long form. After a macro, as in
+`@inline dimension(shape::Ellipse) = 1`, it opens with the space before the definition.
+
+The guard reads the name `dimension` and the first annotation as written, and it reads
+quoted code. It does not read a type variable bounded by a member of `shapes`, as in
+`dimension(shape::T) where {T <: Circle}`. A member at a later position or in a keyword
+passes, and so does an argument without a type. Nor does the guard read a function of
+another name that computes the distance across, or another geometric quantity such as an
+area.
+
+# Failure it prevents
+
+The distance across, computed by a method on one type beside the computation over the
+contour: two expressions that can disagree. `dimension(shape::AbstractShape)` in
+`src/datamodel/contour.jl` computes it as `dimension(Contour(shape))` for every subtype of
+`AbstractShape`. Around an annulus of radii 2 mm and 10 mm, `ro - ri` gives the same 8 mm.
+Around a sector of the same radii and a span of π/6, it gives 8 mm, and the contour gives
+1.4 mm.
+
+# Exemptions
+
+The guard skips each annotation in which `shapes` has no member, such as `AbstractShape` or
+the type of a curve. The methods of `dimension` on `Segment`, `Arc`, `EllipticArc` and
+`Contour{T}` in `src/basegeometry/contour.jl` are such methods.
+
+# A hit asks
+
+Find what the reported method computes.
+
+- The distance across, from the fields of its type: remove the method, so that every
+  consumer reads the computation over the contour.
+- A method that describes the same region as the computation over the contour at every
+  input. It reads the fields of its own type, and a test holds it against the contour. This
+  guard reports it all the same: bring the hit to the maintainers.
+
+Do not compute the distance across under another name, or annotate the argument with a type
+variable, to pass this guard. The second expression stays.
+"""
 function dimension_methods(directory, shapes)
     found = Dict{String, Int}()
     for base in ("src", "ext"), file in repository_files(joinpath(directory, base))
@@ -2549,6 +2603,63 @@ function dimension_methods(directory, shapes)
     return found
 end
 
+"""
+    distances_across(directory)
+
+`no distance across outside dimension and sector mesh targets`: the distances across that the
+code of the extensions writes by hand.
+
+# Measures
+
+The guard reads four forms of expression in the `.jl` files under `ext/` of `directory`.
+The files are those that git tracks or would add, and every file outside a git work tree.
+
+- A call of `getBoundingBox`, qualified or not, such as `gmsh.model.getBoundingBox(2, 1)`.
+- `a.ro - b.ri`, a difference of two field accesses, `ro` first and `ri` second.
+- `min(a.w, b.h)` or `min(a.h, b.w)`, with two arguments.
+- `2 * a.r`, `a.r * 2`, `*(2, a.r)` or `2a.r`, with the integer literal `2`.
+
+The key is `"<file>:<line> | <text>"`, with the text of the expression as written. After a
+comma, as in `(2 * a.r, 2 * b.r)`, the text opens with the space before it. The count is the
+number of such expressions with that text at that line.
+
+The guard reads the spelling of the fields and resolves no type, so `a.ro - b.ri` counts on
+any two values. It reads quoted code. It does not read `src/`, or the same quantity written
+another way: `a.ri - a.ro`, `ro - ri` on locals, `Base.min`, a `min` of three arguments,
+`minimum`, `2.0 * a.r`, `2 .* a.r`, or a product of three factors such as `2 * a.r * k`.
+
+# Failure it prevents
+
+A distance across written by hand in the code of an extension beside `dimension(shape)`, the
+computation over the contour: two expressions that can disagree. `getBoundingBox` gives a
+bound beside the exact value. `section(x::Annulus, shape::AbstractShape, …)` in
+`ext/LineCableModelsGmshExt/geometry.jl` takes the thickness of an annulus as
+`w = dimension(shape)`.
+
+# Exemptions
+
+Each method of `section`, qualified or not, whose first positional argument has the
+annotation `Sector` exactly, with a name or without: `section(x::Sector, …)` or
+`section(::Sector, …)`. The guard skips the whole method, the functions inside it included.
+The methods of `section` on a `Sector` in `ext/LineCableModelsGmshExt/geometry.jl` are such
+methods. They take the sides of the rectangle that a sector bends as `x.ro - x.ri` and
+`x.span * (x.ro + x.ri) / 2`.
+
+The guard does not exempt `Sector{T}`, `DataModel.Sector`, `Union{Sector, Annulus}`, a
+`Sector` at a later position, or a method of `dimension`.
+
+# A hit asks
+
+Find which quantity the reported expression computes.
+
+- The distance across, the thickness of a layer or the smaller side of a strip: read
+  `dimension`, the computation over the contour.
+- Another quantity under the same spelling: the guard reads the spelling and reports it.
+  Bring the hit to the maintainers.
+
+Do not write the distance across in a form that this guard does not read, such as
+`2.0 * a.r` or a product of three factors. It is still a second expression.
+"""
 function distances_across(directory)
     found = Dict{String, Int}()
     for file in repository_files(joinpath(directory, "ext"))
@@ -3470,15 +3581,79 @@ function within(node, path, lines)
     return false
 end
 
-# Clones of every body. No function body contains `CLONE_SHARE` of the token shingles of another
-# body of at least `BODY_TOKENS` tokens. Two repeated forms are admitted. One is two definitions
-# that each construct a type that the files declare: the keyword constructors `FEM` and
-# `CoaxialFormulation` set it, at 141 tokens. The other is two bodies that each lie in a method
-# of a formula or a formulation, the functions inside it included: the methods of the
-# earth-return formulas set it, at 146 to 328 tokens. The floor lies above the largest repeated
-# form after the admissions, an 88-token rule for a Bessel function in the ForwardDiff
-# extension. It lies below the smallest computation that the check found written twice,
-# `apsides(::Arc, φ)` at 113 tokens.
+"""
+    body_clones(files, methods, tree; share = CLONE_SHARE)
+
+Clones of every body: the function bodies of `files` that repeat another body of `files`.
+
+# Measures
+
+The guard reads as tokens the body of each definition of `files`, short or long, and of
+each anonymous `function (x) … end`. It reads them as `clones` does. Each name becomes its
+role, and a statement `x || throw(…)` or `x && throw(…)` drops out, `error` and `rethrow`
+included. A copy with every name changed is still a copy.
+
+`clones` takes its references among the public bodies of Commons from `CLONE_TOKENS`
+tokens. This guard takes every body of at least `BODY_TOKENS` tokens as a reference, in any
+module. A candidate is any other body, short or long. It counts when its runs of `SHINGLE`
+tokens contain `share` of the distinct runs of the reference.
+
+The key is `"<file> | <candidate> ~ <reference>"`, with the file of the candidate. A body
+goes under the name of its function, and under `anonymous` for an anonymous function and for
+the method of a callable object, such as `(formula::Formula{:left})(x)`. The count is the
+number of pairs under the key. Where both copies have at least `BODY_TOKENS` tokens, each
+is a reference, and the pair counts under two keys.
+
+The guard reads quoted code. It does not read the body of a macro, and an anonymous function
+`x -> …` or a `do` block counts as a part of the body around it. So does an anonymous
+`function (x) … end`, which is also a body of its own. The guard reports one of at least
+`BODY_TOKENS` tokens inside a body that is no copy against the body around it, which
+contains all its runs.
+
+In the package as it stands, the bodies that another body repeats outside the two
+admissions have fewer than `BODY_TOKENS` tokens. The largest have 87: the constructors
+`Sector(ri::Real, ro::Real, …)` in `src/datamodel/geometry.jl` and
+`EllipticArc(at::Placement, …)` in `src/basegeometry/contour.jl`, each of which
+`Base.map(f, rectangle::Rectangle)` repeats.
+
+# Failure it prevents
+
+A computation written in two bodies is two implementations of one concept, and a fix of one
+body does not reach the other. `section(x::PerforatedShape, …)` in
+`ext/LineCableModelsGmshExt/geometry.jl` returns `section(x.outer, …)`: a perforated region
+takes the mesh parameters of its outer region by a call, with no copy of that body.
+
+# Exemptions
+
+- A body under `BODY_TOKENS` tokens as a reference. It is still a candidate.
+- A pair of constructors, each the body of a definition `T(…)` or `T{…}(…)` of a type that
+  `files` declare, of one type or of two. The keyword constructors `CoaxialFormulation` and
+  `FEM` in `src/engine/formulation.jl` are such a pair, at 141 tokens.
+- A pair of bodies in methods whose callee is a formula or a formulation, the functions
+  inside such a method included. The callee is a subtype of `AbstractFormulation` of
+  Commons. The methods of the earth-return formulas under `src/engine/earthreturn/` form
+  such pairs, at 146 to 328 tokens. This admission needs a Commons module that defines
+  `AbstractFormulation`.
+
+An admission takes both bodies of the pair. A constructor beside a function that constructs
+nothing counts. So does a body of a formula method beside a method that takes a formula as
+an argument, `f(formula::Formula, x)`, which is no method of a formula.
+
+# A hit asks
+
+Find the candidate in the reported file and the reference by its name.
+
+- Bodies that compute one thing for two types: write the computation once as a method of a
+  function that exists, and let dispatch select it.
+- A block of one body repeated in the other: call the function that computes it, or make it
+  a method of a function that exists.
+- A reference that is a function inside the candidate, or the reverse: the two are one
+  body. Bring the hit to the maintainers.
+
+Never write the repeated block as a function under a new name, which is for the maintainers
+to give. Do not split a body below `BODY_TOKENS` tokens to pass this guard: the two bodies
+still compute one thing.
+"""
 function body_clones(files, methods, tree::PackageTree; share = CLONE_SHARE)
     found = Dict{String, Int}()
     trees = [(relative(file, tree.directory), parse_source(file)) for file in files]
@@ -3559,9 +3734,73 @@ function forwards(node)
            own == passed
 end
 
-# The register. The functions (macros included), types and constants each package module
-# defines, against its section of the register in `names`: a table of public names and one of
-# private names, each name with its meaning. A name that Julia or Pkg imposes is left out.
+"""
+    register_differences(tree, names)
+
+Register: the names that each module of `tree` defines, against the register in `names`.
+
+# Measures
+
+`names` is `test/architecture/names.toml`. The guard reads each module of `tree`, the root
+module and the loaded extensions included. It takes the functions (macros included), the
+types and the constants that the module defines. The tables `register."<path>".public` and
+`register."<path>".private` list names with their meanings, and the guard compares the
+two. The path of a module is its path below the root module, such as `Engine.EarthReturn`,
+or from its extension module, such as `LineCableModelsGmshExt`. The path of the root module
+is empty: its tables are `register."".public` and `register."".private`.
+
+A function counts in the module that first defines it. A method that a module adds to a
+function of another module, such as `Base.length`, defines no name. A type counts in the
+module that declares it. A `const` counts in its module, also as an alias of a function or
+a type of another module, such as `const total = sum`. Each key counts once.
+
+- `"<module> | <name> | unregistered"`: a name that neither table of its module lists.
+- `"<module> | <name> | public, registered private"`, or the reverse: a name in the table
+  other than its visibility. A name is public when its own module exports it or declares it
+  `public`. An export by the root module alone leaves it private.
+- `"<module> | <name> | stale"`: a listed name that its module does not define.
+- `"<module> | <name> | twice"`: a name in both tables.
+- `"<module> | <name> | meaning"`: a meaning that is no text, or only blanks.
+- `"<module> | stale module"`: a section whose path no module of `tree` has. A section under
+  the name of the root module is one.
+
+The module of a key is its path, and the name of the root module for the root. Of a meaning,
+the guard reads only that it is a text that is not blank, so a meaning of several cases
+passes. It does not read a global without `const`, a function defined inside a body, or
+another table of a section, such as `lifts` or `formulas`.
+
+# Failure it prevents
+
+A name that the register does not list enters a module with no meaning written for it. It
+can give a second name to a concept that has one. A line for a name without a definition
+gives a meaning to nothing. `register.Commons.public` in `test/architecture/names.toml`
+gives `nominal` one meaning, the nominal value of a quantity, for its methods in Commons and
+in the extensions.
+
+# Exemptions
+
+- The names that the list `shape.mandated` of `names` holds, `__init__` among them.
+- `eval`, `include`, a name that starts with `#`, the name of the module itself and a name
+  that the module imports.
+- A submodule, which has a section of its own.
+
+# A hit asks
+
+Find the name and the module of the key. A name and each line of `names.toml` are the
+maintainers'.
+
+- `unregistered`: where the code fits a registered function or type, make it a method of
+  that function or type. Where it fits a function of Base or of another package, make it a
+  method of that function. Otherwise bring the hit to the maintainers, who give the name and
+  its meaning.
+- `stale`: a name leaves the register with its definition. Where the change removed the
+  definition, remove its line.
+- `twice`, `meaning`, a difference of visibility and `stale module`: bring the hit to the
+  maintainers, who keep `names.toml`.
+
+Do not drop the `const` of a constant to pass this guard, which does not read a global
+without it: the module still defines the name.
+"""
 function register_differences(tree::PackageTree, names)
     found = Dict{String, Int}()
     register = get(names, "register", Dict{String, Any}())
@@ -3695,8 +3934,65 @@ function anonymous(node)
         (kind(node) == K"function" && signature_call(node) === nothing)
 end
 
-# Forwarders. The functions the package owns whose every method is one call that passes the
-# method's own arguments, unchanged: a second name for that call. By module and name.
+"""
+    forwarders(tree)
+
+Forwarders: the functions of `tree` whose every method passes its own arguments to one call.
+
+# Measures
+
+The guard reads each function that a module of `tree` defines, macros excepted. It reads the
+methods of that function whose file lies in the checkout, the methods of the extensions
+included. It finds the definition of each in the source by its file, its line and its name.
+A function counts when every such definition is one call, after `return` or not, that
+passes the method's own arguments unchanged.
+
+- The positional arguments go in the order of the signature, a splat as a splat, and an
+  argument with a default by its name.
+- The keywords go after a semicolon, in the order of the signature, each as `k` or `k = k`.
+
+The method takes at least one positional argument. The callee is any function, of the
+package, of Base or of another package, and each method can call another one. A docstring,
+a macro such as `@inline`, a return type and a `where` clause leave a definition as it is.
+The key is `"<module> | <function>"`, and each function counts once. The module is its path
+below the root module, such as `Engine.EarthReturn`. For an extension, the path starts at
+the extension module, and for the root module, the key gives its name.
+
+The guard reads the text of the call and no other second name. A method that swaps two
+arguments, drops one or adds a literal passes. So do an infix call such as `x + y` and a
+broadcast such as `f.(x)`. A method also passes with its keywords in an order other than the
+signature's, or with a keyword after a comma, as in `g(x, k = k)`.
+
+# Failure it prevents
+
+A function whose every method only passes its arguments to one call gives that call a second
+name. A reader takes the two names for two concepts, and a method added to the second name
+does not reach the calls of the first. `nominal(quantity::Interval) = mid(quantity)` in
+`ext/LineCableModelsIntervalArithmeticExt.jl` passes its argument to one call as a method of
+`nominal`, a function of Commons whose other methods have other forms.
+
+# Exemptions
+
+- A macro.
+- A type, with its constructors, such as `Packing(part::AbstractCablePart) =
+  Packing{Circle}(part)`, and the methods of its callable instances.
+- A function with a method of another form, in its own module or in an extension.
+- A function with no method in the checkout, such as `const total = sum`.
+- A function with a method whose definition the lookup does not find. A method that `@eval`
+  defines in a loop, under a name that it interpolates, is one. So is each method of a
+  `const` alias of a function of the package. The lookup takes the name of the alias, and
+  the definition has the name of the function.
+- A method without a positional argument, `f(; k) = g(; k)`.
+
+# A hit asks
+
+Find the call that each method of the reported function makes. The function and its line in
+`test/architecture/names.toml` are the maintainers', and the lines that this guard checks
+state no repair: bring the hit to the maintainers.
+
+Do not reorder the keywords of the call, add a literal to it or write it in an infix form to
+pass this guard. The function is still a second name for the call.
+"""
 function forwarders(tree::PackageTree)
     found = Dict{String, Int}()
     trees = Dict{String, Any}()
