@@ -1,5 +1,4 @@
 @testset "Coaxial input of designs" begin
-    flatten = LineCableModels.flatten
     copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
     polymer = Material(:insulator, 1.0e14, 2.3)
     semicon = Material(:semicon, 1000.0, 1000.0)
@@ -74,7 +73,7 @@
             Region(:core_insulation, Offset(1.0e-3), polymer))
         straight = build(CableDesign, "straight_wire", Terminal(:core, strand),
             Region(:core_insulation, Offset(1.0e-3), polymer))
-        @test only(LineCableModels.flatten(
+        @test only(make_blueprint(
             NamedTuple[], Placement(0, 0), 1.0, 0.0, first(laid.tree.parts))).N == 0
         input, expected = coaxial(laid), coaxial(straight)
         @test only(input.material).rho == only(expected.material).rho
@@ -275,10 +274,10 @@
         @test three.stacks == [7:6, 1:2, 3:4, 5:6]
         @test length(three.positions) == 4 && three.positions[1] == (0.0, 0.0)
         @test three.dielectric_material[three.interior_ranges[1]] == [polymer]
-        @test_throws ArgumentError flatten(build(CableDesign, "bonded",
+        @test_throws ArgumentError make_blueprint(build(CableDesign, "bonded",
             Terminal(:phase, Enclosure(pipe, cores))))
         warm = Material(:conductor, 1.7241e-8, 1, 1, 25, 0.00393)
-        @test_throws ArgumentError flatten(build(CableDesign, "two_temperatures",
+        @test_throws ArgumentError make_blueprint(build(CableDesign, "two_temperatures",
             Terminal(:core,
                 Stack(Region(:core_wire, Circle(1.0e-3), copper),
                     Region(:core_tube, Offset(1.0e-3), warm)))))
@@ -571,7 +570,7 @@
 
     # Construction 15: three coaxials in a trefoil, each on the wall of a steel pipe. The
     # members' conductors precede the pipe's, and the fill is the interior of the root.
-    @testset "three coaxials in a pipe flatten to their rows" begin
+    @testset "the blueprint of three coaxials in a pipe has their rows" begin
         d = 2 * 22.0e-3 / sqrt(3)
         θs = (π / 2, 7π / 6, 11π / 6)
         coax = Stack(Terminal(:core, Region(:core, Circle(10.0e-3), copper)),
@@ -934,9 +933,9 @@
     # insulators, and a tube around a filler. The next five have a conductor of wires
     # inside a circle, with a fill and a lay, about a central wire or around a filler. The
     # last one adds a ring of wires under a tape, with a terminal of its own. Each cable
-    # flattens to circles and annuli. The cable that declares the regions of its blueprint
+    # has a blueprint of circles and annuli. The cable that declares the regions of its blueprint
     # has that blueprint again.
-    @testset "the cables of one core flatten to circles and annuli" begin
+    @testset "the blueprints of the cables of one core are circles and annuli" begin
         oil = Material(:insulator, 1.0e12, 2.2)
         a, b, w, t = 1.5e-3, 0.5e-3, 10.0e-3, 0.1e-3
         strands = stranded(copper; shape = Circle(a), n = (1, 6, 12), lay = LayRatio(12),
@@ -1048,7 +1047,7 @@
                 [wire / (1 + 18 / ℓ), copper.rho * hypot(1, π / 10) / (40π * b^2 + w * t)])]
         for (design, tubes, layers, R) in cases
             # The regions of the blueprint of a round cable are circles and annuli.
-            blueprint = flatten(design)
+            blueprint = make_blueprint(design)
             @test all(placed -> placed.shape isa Union{Circle, Annulus}, blueprint.regions)
             # A cable that declares the regions of the blueprint has the same blueprint,
             # except the permeability of each interval. The turns of a laid conductor enter
@@ -1057,7 +1056,7 @@
                 (placed.source.material isa LineCableModels.DataModel.CONDUCTOR ?
                  Terminal(placed.source.tag, placed.source) : placed.source
                 for placed in blueprint.regions)...)
-            again = flatten(declared)
+            again = make_blueprint(declared)
             @test all(getfield(again, field) == getfield(blueprint, field)
             for field in fieldnames(typeof(blueprint)) if field != :mu_r_ins)
             input = coaxial(design)
@@ -1127,7 +1126,7 @@
     # permeability agree. Measured on Julia 1.12.7, x86_64 Linux, at 50 Hz and 1 kHz: the
     # resistance within 2.2 % and the reactance within 1.2 %. A tube of iron around copper
     # shields it. At 50 Hz the merged region has less than a tenth of the resistance of the
-    # layers, and `flatten` warns.
+    # layers, and `make_blueprint` warns.
     @testset "one region stands for metals of one permeability" begin
         aluminum = Material(:conductor, 2.8264e-8, 1, 1, 20, 0.00429)
         lead = Material(:conductor, 2.14e-7, 1, 1, 20, 0.004)

@@ -1,5 +1,5 @@
 # The precompile workload. Julia compiles the methods that the cables below call and stores
-# them with the package. The loop at the end flattens each cable and computes its line
+# them with the package. The loop at the end makes the blueprint of each cable and computes its line
 # parameters at one frequency.
 @setup_workload begin
     copper = Material(:conductor, 1.7241e-8, 1.0, 1.0, 20.0, 0.00393)
@@ -113,7 +113,7 @@
                 jacket(xlpe; t = 2.5e-3)
             end) => (core = 1, sheath = 2))
         for (design, connection) in cables
-            flatten(design)
+            make_blueprint(design)
             system = build(CableSystem, [design], [Placement(0.0, -1.0)];
                 connections = [connection], id = design.id, line_length = 1.0)
             compute(LineParametersProblem(system, earth; frequencies = [50.0]),

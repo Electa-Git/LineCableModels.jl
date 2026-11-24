@@ -190,7 +190,7 @@ end
         Region(:core_insulation, Offset(1.0e-3), polymer))
     straight = build(CableDesign, "straight_wire", Terminal(:core, strand),
         Region(:core_insulation, Offset(1.0e-3), polymer))
-    strand = only(LineCableModels.flatten(
+    strand = only(make_blueprint(
         NamedTuple[], Placement(0, 0), 1.0, 0.0, first(laid.tree.parts)))
     @test strand.N == 0
     @test strand.ℓ == 1

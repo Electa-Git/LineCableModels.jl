@@ -100,7 +100,7 @@ symbols = ["ri", "ro", "w", "h", "t", "n", "gap_frac", "dir", "β"]
 [modules.DataModel.verbs]
 compact = "press the round wires of a strand into a container: the wires their pressed outlines in the cells of a power diagram, and one wire its outline in its cell"
 pack = "place the wires of a strand inside a container: the wires of a packing their outlines by its layout, round wires their places where no wire crosses another wire or the container, wires at given places their places moved the least that parts them, and the resolved courses of the strand the places of the wires"
-flatten = "reduce a cable to its equivalent: a design to its blueprint; a resolved part to its regions and its rows in that blueprint, a terminal to one region with the material that stands for its metal and to its tube, a dielectric layer to one region; the part of a terminal to its strands, each conductive region with its overlength, its turns and its geometric mean radius; and the outline of a conductor to the cross-section of its one region"
+make_blueprint = "reduce a cable to its equivalent: a design to its blueprint; a resolved part to its regions and its rows in that blueprint, a terminal to one region with the material that stands for its metal and to its tube, a dielectric layer to one region; the part of a terminal to its strands, each conductive region with its overlength, its turns and its geometric mean radius; and the outline of a conductor to the cross-section of its one region"
 
 [modules.Engine]
 nouns = ["formula", "formulas", "impedance", "potential", "admittivity", "resistivity",
@@ -222,8 +222,8 @@ CablePart = "a declared region with its resolved cross-section, the leaf of a re
 Assembly = "one unit of cable: its parts from the inside out, in its own frame; each design is one, and a cable that lies apart inside an enclosure is one"
 CableDesign = "a cable described: its resolved parts, its placed regions and the tables of its terminals and repeats"
 CableSystem = "the cables of a line in one cross-section, placed, with the conductor index of each terminal"
-CableBlueprint = "the equivalent of a cable design that flatten computes: the regions of the equivalent cable, one per conductor and per dielectric layer; the tube and the material of each conductor, the layers and the permeability of its interval, and the stacks with their members, axes and interior layers"
-flatten = "reduce a cable to its equivalent: a design to its blueprint; a resolved part to its regions and its rows in that blueprint, a terminal to one region with the material that stands for its metal and to its tube, a dielectric layer to one region; the part of a terminal to its strands, each conductive region with its overlength, its turns and its geometric mean radius; and the outline of a conductor to the cross-section of its one region"
+CableBlueprint = "the equivalent of a cable design that make_blueprint computes: the regions of the equivalent cable, one per conductor and per dielectric layer; the tube and the material of each conductor, the layers and the permeability of its interval, and the stacks with their members, axes and interior layers"
+make_blueprint = "reduce a cable to its equivalent: a design to its blueprint; a resolved part to its regions and its rows in that blueprint, a terminal to one region with the material that stands for its metal and to its tube, a dielectric layer to one region; the part of a terminal to its strands, each conductive region with its overlength, its turns and its geometric mean radius; and the outline of a conductor to the cross-section of its one region"
 "@design" = "the cable design built from the parts of a block, from the inside out"
 "@terminal" = "the terminal of a name around the parts of a block"
 "@at" = "a part at its coordinates and angle in the frame that lists it: a component of an enclosure, or, with the conductor index of each terminal, a cable of a system"

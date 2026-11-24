@@ -537,12 +537,12 @@ plot(cable_220kv)
 
 ### Equivalent of the 220 kV cable
 
-The blueprint of the cable above, as `LineCableModels.flatten` computes it. The 366 wires of
+The blueprint of the cable above, as `make_blueprint` computes it. The 366 wires of
 the core and their fill are one circle of one material. The 65 wires of the screen are one
 annulus.
 
 ```@example gallery
-plot(LineCableModels.flatten(cable_220kv))
+plot(make_blueprint(cable_220kv))
 ```
 
 ## Segmental conductors

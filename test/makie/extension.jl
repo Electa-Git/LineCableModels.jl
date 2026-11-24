@@ -36,7 +36,7 @@ include("../datamodel/shape_gallery.jl")
         for (name, problem) in REFERENCES
         if name == "coaxial_circular_strands")
         design = only(problem.system.designs)
-        blueprint = LineCableModels.flatten(design)
+        blueprint = make_blueprint(design)
         # The blueprint has one region per conductor and per layer, where the design has
         # one per wire.
         @test length(blueprint.regions) == 8 < length(design.regions)

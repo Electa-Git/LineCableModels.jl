@@ -1,7 +1,7 @@
 """
 $(TYPEDEF)
 
-Hold the equivalent of a cable design that [`flatten`](@ref) computes. It contains the
+Hold the equivalent of a cable design that [`make_blueprint`](@ref) computes. It contains the
 regions of the equivalent cable, and the tubes and the layers that the coaxial formulations
 read.
 
@@ -191,7 +191,7 @@ region inside the first conductor of a stack without members lies in no interval
 - Throws `ArgumentError` when an offset declares a dielectric layer directly around a
   filler other than a circle.
 """
-function flatten(design::CableDesign{T}) where {T <: Real}
+function make_blueprint(design::CableDesign{T}) where {T <: Real}
     rows = (placed = design.regions, leaf = Ref(0), regions = CablePart[], r_in = T[],
         r_ex = T[], material = Material{T, :conductor}[], turns = T[],
         dielectric_ranges = UnitRange{Int}[], dielectric_r_in = T[],
@@ -200,7 +200,7 @@ function flatten(design::CableDesign{T}) where {T <: Real}
         positions = Tuple{T, T}[(zero(T), zero(T))],
         interior_ranges = UnitRange{Int}[1:0],
         fillers = Vector{Pair{Material{T}, T}}[Pair{Material{T}, T}[]])
-    flatten(rows, (), 1, 1, design.tree.parts)
+    make_blueprint(rows, (), 1, 1, design.tree.parts)
     if isempty(rows.stacks[1])
         n = length(rows.r_in)
         rows.stacks[1] = (n + 1):n
@@ -248,14 +248,14 @@ end
 #
 # The terminals of a stack have one name each. A dielectric of some width lies between a
 # terminal and the next one. `gap` counts the parts from the terminal `i` to the next one.
-function flatten(@nospecialize(rows::NamedTuple),
+function make_blueprint(@nospecialize(rows::NamedTuple),
         @nospecialize(frames::Tuple{Vararg{Placement}}),
         a::Int, owner::Int, parts::AbstractVector{<:AbstractCablePart})
     names = [part.name for part in parts if part isa Terminal]
     twice = findfirst(k -> names[k] in view(names, 1:(k - 1)), eachindex(names))
     twice === nothing || throw(ArgumentError(
         "the terminal :$(names[twice]) is declared in two parts of its stack; " *
-        "flatten reads the conductor of a terminal from one Terminal"))
+        "make_blueprint reads the conductor of a terminal from one Terminal"))
     i = findfirst(part -> part isa Terminal, parts)
     while i !== nothing
         gap = findfirst(part -> part isa Terminal, view(parts, (i + 1):lastindex(parts)))
@@ -264,9 +264,9 @@ function flatten(@nospecialize(rows::NamedTuple),
             "the terminals :$(parts[i].name) and :$(parts[i + gap].name) are in contact with no dielectric between them and cannot be two terminals. A dielectric between two terminals is a region of the design between them. Metal of one phase in contact is one terminal."))
         i += gap
     end
-    flatten(rows, frames, a, owner, EmptyBoundary(), first(parts))
+    make_blueprint(rows, frames, a, owner, EmptyBoundary(), first(parts))
     for k in 2:lastindex(parts)
-        flatten(rows, frames, a, owner, parts[k - 1], parts[k])
+        make_blueprint(rows, frames, a, owner, parts[k - 1], parts[k])
     end
     return nothing
 end
@@ -274,7 +274,7 @@ end
 # A component is a stack about the centroid of its first conductor, and a member of the
 # stack `host`. A component without a conductor lies at its placement. Its members and its
 # regions are those of `host`.
-function flatten(rows::NamedTuple, frames::Tuple{Vararg{Placement}}, host::Int,
+function make_blueprint(rows::NamedTuple, frames::Tuple{Vararg{Placement}}, host::Int,
         parts::AbstractVector{<:AbstractCablePart})
     T = eltype(rows.r_in)
     l = length(rows.dielectric_r_in)
@@ -286,44 +286,44 @@ function flatten(rows::NamedTuple, frames::Tuple{Vararg{Placement}}, host::Int,
     k = findfirst(part -> part isa Terminal, parts)
     if k === nothing
         push!(rows.positions, foldr((at, p) -> at(p), frames; init = (zero(T), zero(T))))
-        flatten(rows, frames, a, host, parts)
+        make_blueprint(rows, frames, a, host, parts)
         n, l = length(rows.r_in), length(rows.dielectric_r_in)
         rows.stacks[a] = (n + 1):n
         rows.interior_ranges[a] = (l + 1):l
     else
         push!(rows.positions,
             foldr((at, p) -> at(p), frames; init = centroid(boundary(parts[k]))))
-        flatten(rows, frames, a, a, parts)
+        make_blueprint(rows, frames, a, a, parts)
         push!(rows.members[host], a)
     end
     return nothing
 end
 
 # A component is the parts of its stack or of its assembly, or one part.
-function flatten(rows::NamedTuple, frames::Tuple{Vararg{Placement}}, host::Int,
+function make_blueprint(rows::NamedTuple, frames::Tuple{Vararg{Placement}}, host::Int,
         stack::Stack)
-    return flatten(rows, frames, host, stack.items)
+    return make_blueprint(rows, frames, host, stack.items)
 end
-function flatten(rows::NamedTuple, frames::Tuple{Vararg{Placement}}, host::Int,
+function make_blueprint(rows::NamedTuple, frames::Tuple{Vararg{Placement}}, host::Int,
         assembly::Assembly)
-    return flatten(rows, frames, host, assembly.parts)
+    return make_blueprint(rows, frames, host, assembly.parts)
 end
-function flatten(rows::NamedTuple, frames::Tuple{Vararg{Placement}}, host::Int,
+function make_blueprint(rows::NamedTuple, frames::Tuple{Vararg{Placement}}, host::Int,
         part::AbstractCablePart)
-    return flatten(rows, frames, host, AbstractCablePart[part])
+    return make_blueprint(rows, frames, host, AbstractCablePart[part])
 end
 
 # The conductive regions of a terminal carry direct current in parallel. `strands` lists
 # them, and the columns of the next method are vectors of one type each. The cross-section
 # of their one region begins at the outline of `inner`, the part before the terminal. The
 # walk passes the leaves of the terminal.
-function flatten(rows::NamedTuple, frames::Tuple{Vararg{Placement}}, a::Int, ::Int,
+function make_blueprint(rows::NamedTuple, frames::Tuple{Vararg{Placement}}, a::Int, ::Int,
         inner::Union{EmptyBoundary, AbstractCablePart}, terminal::Terminal)
-    strands = flatten(NamedTuple[], Placement(0, 0), 1.0, 0.0, terminal)
+    strands = make_blueprint(NamedTuple[], Placement(0, 0), 1.0, 0.0, terminal)
     leaf = rows.leaf
     foreach(placed -> leaf[] += 1, terminal.part)
-    return flatten(rows, frames, a, terminal.name,
-        flatten(boundary(terminal.part), inner),
+    return make_blueprint(rows, frames, a, terminal.name,
+        make_blueprint(boundary(terminal.part), inner),
         [strand.S for strand in strands], [strand.material for strand in strands],
         [strand.ℓ for strand in strands], [strand.g for strand in strands],
         [strand.N for strand in strands])
@@ -338,18 +338,18 @@ end
 # for metals of one relative permeability. With several, it keeps their shares of the
 # direct current. It leaves out the flux of the current of one metal in another, and the
 # exchange of current between them above DC.
-function flatten(rows::NamedTuple, frames::Tuple{Vararg{Placement}}, a::Int,
+function make_blueprint(rows::NamedTuple, frames::Tuple{Vararg{Placement}}, a::Int,
         name::Symbol, tube::AbstractPrimitive, S::Vector{<:AbstractShape},
         media::Vector{<:Material}, ℓ::Vector{<:Real}, g::Vector{<:Real}, N::Vector{<:Real})
     length(S) == 1 && only(S) == tube && isone(nominal(only(ℓ))) &&
-        return flatten(rows, frames, a, Region(name, tube, only(media)), only(N))
+        return make_blueprint(rows, frames, a, Region(name, tube, only(media)), only(N))
     all(medium -> nominal(medium.T0) == nominal(first(media).T0), media) ||
         throw(ArgumentError(
             "the materials of the terminal :$name must share one reference temperature"))
     all(medium -> nominal(medium.mu_r) == nominal(first(media).mu_r), media) ||
         @warn "the terminal :$name merges metals of different relative permeability into one region; the region keeps their shares of the direct current and leaves out the flux of the current of one metal in another"
     lumped = equivalent_rlcg(tube, S, media, ℓ, g, N)
-    return flatten(rows, frames, a,
+    return make_blueprint(rows, frames, a,
         Region(name, tube,
             equivalent_material(tube, lumped.R, lumped.g, first(media).T0, lumped.alpha)),
         lumped.N)
@@ -358,31 +358,32 @@ end
 # A region that the blueprint keeps has the cross-section and the material of the placed
 # region `placed` of its design, under the tag `tag`. It declares that cross-section, or its
 # outline where the parts inside it perforate the cross-section.
-function flatten(tag::Symbol, placed::CablePart{<:Region, <:AbstractPrimitive})
+function make_blueprint(tag::Symbol, placed::CablePart{<:Region, <:AbstractPrimitive})
     return CablePart(Region(tag, placed.shape, placed.source.material), placed.shape)
 end
-function flatten(tag::Symbol, placed::CablePart{<:Region, <:PerforatedShape})
+function make_blueprint(tag::Symbol, placed::CablePart{<:Region, <:PerforatedShape})
     return CablePart(
         Region(tag, boundary(placed.shape), placed.source.material), placed.shape)
 end
 
 # One region with all the metal of a terminal is its conductor, with its own material
 # under the name of the terminal. Its cross-section gives the tube of the conductor.
-function flatten(rows::NamedTuple, ::Tuple{Vararg{Placement}}, a::Int, ::Int,
+function make_blueprint(rows::NamedTuple, ::Tuple{Vararg{Placement}}, a::Int, ::Int,
         ::Union{EmptyBoundary, AbstractCablePart}, terminal::Terminal{<:CablePart})
     (; source, shape) = terminal.part
     push!(rows.regions,
-        flatten(terminal.name, rows.placed[rows.leaf[] += 1]))
-    return flatten(rows, a, shape, source.material, 0)
+        make_blueprint(terminal.name, rows.placed[rows.leaf[] += 1]))
+    return make_blueprint(rows, a, shape, source.material, 0)
 end
 
 # The helix of a conductor that one region and its lay declare gives the turns of its
 # current at the outer radius of its tube.
-function flatten(rows::NamedTuple, frames::Tuple{Vararg{Placement}}, a::Int, owner::Int,
+function make_blueprint(
+        rows::NamedTuple, frames::Tuple{Vararg{Placement}}, a::Int, owner::Int,
         inner::Union{EmptyBoundary, AbstractCablePart},
         terminal::Terminal{<:Lay{<:Helix, <:CablePart}})
     (; helix, part) = terminal.part
-    flatten(rows, frames, a, owner, inner, Terminal(terminal.name, part))
+    make_blueprint(rows, frames, a, owner, inner, Terminal(terminal.name, part))
     rows.turns[end] = helix.dir / pitch(helix, rows.r_ex[end])
     return nothing
 end
@@ -390,17 +391,17 @@ end
 # The region `region` stands for the metal of a terminal, whose current makes `N` turns
 # per unit length. It joins the regions of the blueprint at its place in the cable, in the
 # number type of the design. Its cross-section gives the tube of the conductor.
-function flatten(rows::NamedTuple, frames::Tuple{Vararg{Placement}}, a::Int,
+function make_blueprint(rows::NamedTuple, frames::Tuple{Vararg{Placement}}, a::Int,
         region::Region{<:AbstractPrimitive}, N::Real)
     T = eltype(rows.r_in)
     shape = map(x -> convert(T, x), foldr(resolve, frames; init = region.primitive))
     push!(rows.regions, CablePart(Region(region.tag, shape, region.material), shape))
-    return flatten(rows, a, region.primitive, region.material, N)
+    return make_blueprint(rows, a, region.primitive, region.material, N)
 end
 
 # A circle or an annulus of the material `medium` is its own tube. It is the next conductor
 # of the stack `a`, whose interior ends where its first conductor begins.
-function flatten(rows::NamedTuple, a::Int, tube::Union{Circle, Annulus},
+function make_blueprint(rows::NamedTuple, a::Int, tube::Union{Circle, Annulus},
         medium::CONDUCTOR, N::Real)
     push!(rows.r_in, r_in(tube))
     push!(rows.r_ex, r_ex(tube))
@@ -418,19 +419,21 @@ function flatten(rows::NamedTuple, a::Int, tube::Union{Circle, Annulus},
 end
 
 # Any other cross-section `S` takes Ametani's cylinder of its area and its perimeter.
-function flatten(rows::NamedTuple, a::Int, S::AbstractShape, medium::CONDUCTOR, N::Real)
+function make_blueprint(
+        rows::NamedTuple, a::Int, S::AbstractShape, medium::CONDUCTOR, N::Real)
     r_e = perimeter(boundary(S)) / 2π
     r_i = nominal(r_e^2 - area(S) / π) <= tolerance(r_e)^2 ? zero(r_e) :
           sqrt(r_e^2 - area(S) / π)
-    return flatten(rows, a, S, medium, N,
+    return make_blueprint(rows, a, S, medium, N,
         iszero(nominal(r_i)) ? Circle(r_e) : Annulus(r_i, r_e))
 end
 
 # The tube `tube` stands for a conductor of the cross-section `S`. Its material gives it the
 # resistance and the geometric mean radius of `S`.
-function flatten(rows::NamedTuple, a::Int, S::AbstractShape, medium::CONDUCTOR, N::Real,
+function make_blueprint(
+        rows::NamedTuple, a::Int, S::AbstractShape, medium::CONDUCTOR, N::Real,
         tube::Union{Circle, Annulus})
-    return flatten(rows, a, tube,
+    return make_blueprint(rows, a, tube,
         equivalent_material(tube, medium.rho / area(S), gmr(S, medium.mu_r), medium.T0,
             medium.alpha), N)
 end
@@ -440,33 +443,34 @@ end
 # stack. In a stack with a conductor, they are the layers of its last conductor, or
 # its conductors. Before the first conductor, they are the layers of the interior. A part
 # around a filler other than a circle has none.
-function flatten(rows::NamedTuple, frames::Tuple{Vararg{Placement}}, a::Int, owner::Int,
+function make_blueprint(
+        rows::NamedTuple, frames::Tuple{Vararg{Placement}}, a::Int, owner::Int,
         ::Union{EmptyBoundary, AbstractCablePart},
         part::Union{CablePart{<:Region{<:Offset}, <:PerforatedShape},
             Terminal{<:CablePart{<:Region{<:Offset}, <:PerforatedShape}}})
     tubes = rows.stacks[a]
     span = isempty(tubes) ? rows.interior_ranges[a] : rows.dielectric_ranges[last(tubes)]
-    return flatten(rows, frames, a, owner, part,
+    return make_blueprint(rows, frames, a, owner, part,
         isempty(span) ? view(rows.r_ex, tubes) : view(rows.dielectric_r_ex, span))
 end
 
 # Such a conductor is the tube of its thickness outside the last of the radii `before`.
 # With none before it, it takes Ametani's cylinder of its own cross-section.
-function flatten(rows::NamedTuple, ::Tuple{Vararg{Placement}}, a::Int, ::Int,
+function make_blueprint(rows::NamedTuple, ::Tuple{Vararg{Placement}}, a::Int, ::Int,
         terminal::Terminal{<:CablePart{<:Region{<:Offset}, <:PerforatedShape}},
         before::AbstractVector{<:Real})
     (; source, shape) = terminal.part
     push!(rows.regions,
-        flatten(terminal.name, rows.placed[rows.leaf[] += 1]))
-    isempty(before) && return flatten(rows, a, shape, source.material, 0)
+        make_blueprint(terminal.name, rows.placed[rows.leaf[] += 1]))
+    isempty(before) && return make_blueprint(rows, a, shape, source.material, 0)
     r = last(before)
-    return flatten(rows, a, shape, source.material, 0,
+    return make_blueprint(rows, a, shape, source.material, 0,
         Annulus(r, r + source.primitive.t))
 end
 
 # Such a dielectric layer is the annulus of its thickness outside the last of the radii
 # `before`. With none before it, it has no radius to begin at.
-function flatten(rows::NamedTuple, ::Tuple{Vararg{Placement}}, a::Int, owner::Int,
+function make_blueprint(rows::NamedTuple, ::Tuple{Vararg{Placement}}, a::Int, owner::Int,
         placed::CablePart{<:Region{<:Offset}, <:PerforatedShape},
         before::AbstractVector{<:Real})
     region = placed.source
@@ -474,27 +478,28 @@ function flatten(rows::NamedTuple, ::Tuple{Vararg{Placement}}, a::Int, owner::In
         "the region :$(region.tag) declares an Offset from the outline of a filler that is not round; " *
         "the coaxial input begins such a layer at the outer radius of a conductor or of a layer around one"))
     push!(rows.regions,
-        flatten(region.tag, rows.placed[rows.leaf[] += 1]))
+        make_blueprint(region.tag, rows.placed[rows.leaf[] += 1]))
     r = last(before)
-    return flatten(rows, a, owner, Annulus(r, r + region.primitive.t), region.material)
+    return make_blueprint(
+        rows, a, owner, Annulus(r, r + region.primitive.t), region.material)
 end
 
 # A dielectric annulus is one region of the blueprint, and one layer.
-function flatten(rows::NamedTuple, ::Tuple{Vararg{Placement}}, a::Int, owner::Int,
+function make_blueprint(rows::NamedTuple, ::Tuple{Vararg{Placement}}, a::Int, owner::Int,
         ::Union{EmptyBoundary, AbstractCablePart}, placed::CablePart{<:Region, <:Annulus})
     (; source, shape) = placed
     push!(rows.regions,
-        flatten(source.tag, rows.placed[rows.leaf[] += 1]))
-    return flatten(rows, a, owner, shape, source.material)
+        make_blueprint(source.tag, rows.placed[rows.leaf[] += 1]))
+    return make_blueprint(rows, a, owner, shape, source.material)
 end
 
 # Any other dielectric region lies inside the first conductor or the members of its stack,
 # and joins the filler.
-function flatten(rows::NamedTuple, ::Tuple{Vararg{Placement}}, ::Int, owner::Int,
+function make_blueprint(rows::NamedTuple, ::Tuple{Vararg{Placement}}, ::Int, owner::Int,
         ::Union{EmptyBoundary, AbstractCablePart}, placed::CablePart)
     (; source, shape) = placed
     push!(rows.regions,
-        flatten(source.tag, rows.placed[rows.leaf[] += 1]))
+        make_blueprint(source.tag, rows.placed[rows.leaf[] += 1]))
     push!(rows.fillers[owner],
         convert(Material{eltype(rows.r_in)}, source.material) => area(shape))
     return nothing
@@ -504,7 +509,7 @@ end
 # one layer, and one region of their composite material by their fractions of the area.
 # The walk passes the leaves of the group. Its last leaf is its fill, and the region has
 # the container of that fill as the design placed it.
-function flatten(rows::NamedTuple, ::Tuple{Vararg{Placement}}, a::Int, owner::Int,
+function make_blueprint(rows::NamedTuple, ::Tuple{Vararg{Placement}}, a::Int, owner::Int,
         ::Union{EmptyBoundary, AbstractCablePart},
         group::Group{<:CablePart{
             <:Region, <:PerforatedShape{<:Real, <:Union{Circle, Annulus}}}})
@@ -515,7 +520,7 @@ function flatten(rows::NamedTuple, ::Tuple{Vararg{Placement}}, a::Int, owner::In
     medium = Material([placed.source.material for placed in pieces], A ./ sum(A))
     shape = rows.placed[rows.leaf[] += length(pieces)].shape.outer
     push!(rows.regions, CablePart(Region(group.fill.source.tag, shape, medium), shape))
-    return flatten(rows, a, owner,
+    return make_blueprint(rows, a, owner,
         Annulus(r_in(container), r_ex(container), container.at), medium)
 end
 
@@ -523,7 +528,8 @@ end
 # conductor. Before the first conductor and outside the members of the stack, it is a layer
 # of the interior. Before the members, or in a stack without a conductor, it joins the
 # filler of the stack `owner`.
-function flatten(rows::NamedTuple, a::Int, owner::Int, layer::Annulus, medium::Material)
+function make_blueprint(
+        rows::NamedTuple, a::Int, owner::Int, layer::Annulus, medium::Material)
     T = eltype(rows.r_in)
     if owner != a || isempty(rows.stacks[a]) && isempty(rows.members[a])
         push!(rows.fillers[owner], convert(Material{T}, medium) => area(layer))
@@ -544,23 +550,24 @@ function flatten(rows::NamedTuple, a::Int, owner::Int, layer::Annulus, medium::M
 end
 
 # Any other part is no layer of a stack.
-function flatten(::NamedTuple, ::Tuple{Vararg{Placement}}, ::Int, ::Int,
+function make_blueprint(::NamedTuple, ::Tuple{Vararg{Placement}}, ::Int, ::Int,
         ::Union{EmptyBoundary, AbstractCablePart}, part::AbstractCablePart)
     throw(ArgumentError(
-        "flatten forms a layer of a stack from a region or from a group in a circle or " *
+        "make_blueprint forms a layer of a stack from a region or from a group in a circle or " *
         "an annulus; a $(nameof(typeof(part))) of the stack is neither"))
 end
 
 # The filler of an enclosure ends at the outer radius of the circle that stands for its
 # container. A circle or an annulus is its own circle. Any other container takes the outer
 # radius of Ametani's cylinder, from its perimeter.
-function flatten(rows::NamedTuple, frames::Tuple{Vararg{Placement}}, a::Int, owner::Int,
+function make_blueprint(
+        rows::NamedTuple, frames::Tuple{Vararg{Placement}}, a::Int, owner::Int,
         ::Union{EmptyBoundary, AbstractCablePart}, enclosure::Enclosure{<:CablePart})
-    return flatten(rows, frames, a, owner, enclosure, enclosure.fill.shape.outer)
+    return make_blueprint(rows, frames, a, owner, enclosure, enclosure.fill.shape.outer)
 end
-function flatten(rows::NamedTuple, frames::Tuple{Vararg{Placement}}, a::Int,
+function make_blueprint(rows::NamedTuple, frames::Tuple{Vararg{Placement}}, a::Int,
         owner::Int, enclosure::Enclosure{<:CablePart}, container::AbstractShape)
-    return flatten(rows, frames, a, owner, enclosure,
+    return make_blueprint(rows, frames, a, owner, enclosure,
         Circle(perimeter(boundary(container)) / 2π))
 end
 
@@ -569,13 +576,13 @@ end
 # is the filler of the interior of its stack, from the axis to the circle `container`. The
 # regions that joined the filler share its material by their areas. The cross-section of
 # the resolved fill is its container without the outlines of its components.
-function flatten(rows::NamedTuple, frames::Tuple{Vararg{Placement}}, a::Int,
+function make_blueprint(rows::NamedTuple, frames::Tuple{Vararg{Placement}}, a::Int,
         owner::Int, enclosure::Enclosure{<:CablePart}, container::Union{Circle, Annulus})
     T = eltype(rows.r_in)
-    flatten(rows, frames, a, owner, enclosure.components)
+    make_blueprint(rows, frames, a, owner, enclosure.components)
     fill, media = enclosure.fill, rows.fillers[owner]
     push!(rows.regions,
-        flatten(fill.source.tag, rows.placed[rows.leaf[] += 1]))
+        make_blueprint(fill.source.tag, rows.placed[rows.leaf[] += 1]))
     (owner != a || !isempty(media)) &&
         push!(media, convert(Material{T}, fill.source.material) => area(fill.shape))
     owner == a || return nothing
@@ -591,17 +598,17 @@ end
 
 # Each placed component of an enclosure and each copy of a repeat is a member at its
 # placement.
-function flatten(rows::NamedTuple, frames::Tuple{Vararg{Placement}}, ::Int,
+function make_blueprint(rows::NamedTuple, frames::Tuple{Vararg{Placement}}, ::Int,
         owner::Int, components::Tuple{Vararg{Pair{<:Placement, <:AbstractCablePart}}})
     foreach(
-        component -> flatten(
+        component -> make_blueprint(
             rows, (frames..., component.first), owner, component.second),
         components)
     return nothing
 end
-function flatten(rows::NamedTuple, frames::Tuple{Vararg{Placement}}, ::Int,
+function make_blueprint(rows::NamedTuple, frames::Tuple{Vararg{Placement}}, ::Int,
         owner::Int, repeat::Repeat)
-    foreach(at -> flatten(rows, (frames..., at), owner, repeat.part),
+    foreach(at -> make_blueprint(rows, (frames..., at), owner, repeat.part),
         repeat.pattern)
     return nothing
 end
@@ -610,14 +617,15 @@ end
 # distance of its axis from the center of the lay. The overlength of the helix multiplies
 # the resistivity of its conductors, in their tubes and in their regions. The helix lies
 # about another axis than theirs and does not turn their current.
-function flatten(rows::NamedTuple, frames::Tuple{Vararg{Placement}}, ::Int, owner::Int,
+function make_blueprint(
+        rows::NamedTuple, frames::Tuple{Vararg{Placement}}, ::Int, owner::Int,
         lay::Lay{<:Helix, <:Repeat})
     repeat = lay.part
     T = eltype(rows.r_in)
     center = foldr((at, p) -> at(p), frames; init = (zero(T), zero(T)))
     for at in repeat.pattern
         n, a, m = length(rows.material), length(rows.stacks), length(rows.regions)
-        flatten(rows, (frames..., at), owner, repeat.part)
+        make_blueprint(rows, (frames..., at), owner, repeat.part)
         x, y = rows.positions[a + 1]
         ℓ = overlength(lay.helix, hypot(x - center[1], y - center[2]))
         # The conductors of the copy have one region each, in the order of their tubes.

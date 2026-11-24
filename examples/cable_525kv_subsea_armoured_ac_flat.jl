@@ -77,13 +77,13 @@ r_ex(design.outer) # [m]
 #=
 ## Equivalent coaxial representation
 
-The function `LineCableModels.flatten` returns one tubular conductor per terminal. The tube
+The function `make_blueprint` returns one tubular conductor per terminal. The tube
 of the solid core retains the resistivity of the core, whereas the tube of the armor takes
 the resistance of the wires along their helices.
 =#
 
 # Conductors of the blueprint of the cable, with radii in m and resistivity in Ω·m:
-blueprint = LineCableModels.flatten(design)
+blueprint = make_blueprint(design)
 conductors = [(terminal = design.terminals[i].name, r_in = blueprint.r_in[i],
                   r_ex = blueprint.r_ex[i], rho = blueprint.material[i].rho,
                   mu_r = blueprint.material[i].mu_r)

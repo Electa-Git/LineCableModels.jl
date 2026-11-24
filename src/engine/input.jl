@@ -84,14 +84,14 @@ struct CoaxialInput{T <: Real, L <: AbstractVector{<:Material{T}}}
     @doc """
     $(TYPEDSIGNATURES)
 
-    Read the input from the blueprint of each cable design, as [`flatten`](@ref) gives it,
+    Read the input from the blueprint of each cable design, as [`make_blueprint`](@ref) gives it,
     and from the placements and the connections of the system. The conductors, the layers
     and the stacks of the blueprints follow one another in the order of the designs.
     The center of a cable is the placement of its design, moved to the axis of its stack.
 
     # Errors
 
-    - Throws the errors of [`flatten`](@ref).
+    - Throws the errors of [`make_blueprint`](@ref).
     """
     function CoaxialInput(
             problem::LineParametersProblem{T}, options::FormulationOptions) where {T <:
@@ -104,13 +104,13 @@ struct CoaxialInput{T <: Real, L <: AbstractVector{<:Material{T}}}
             positions = Tuple{T, T}[], interior_ranges = UnitRange{Int}[])
         roots = Int[]
         tube_ends = Int[]
-        # `flatten` runs once for a design that the system places several times. The rows of
+        # `make_blueprint` runs once for a design that the system places several times. The rows of
         # each blueprint follow those of the designs before it, and its ranges and its
         # members count from them.
         distinct = [design
                     for (k, design) in enumerate(system.designs)
                     if findfirst(other -> other === design, system.designs) == k]
-        blueprints = map(flatten, distinct)
+        blueprints = map(make_blueprint, distinct)
         for design in system.designs
             blueprint = blueprints[findfirst(other -> other === design, distinct)]
             n, l,

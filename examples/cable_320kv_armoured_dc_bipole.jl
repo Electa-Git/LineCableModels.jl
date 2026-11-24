@@ -111,14 +111,14 @@ armor_radius = hypot(centroid(armor_wire.shape)...)
 #=
 ## Equivalent coaxial representation
 
-The function `LineCableModels.flatten` reduces the armor to a tubular conductor that spans
+The function `make_blueprint` reduces the armor to a tubular conductor that spans
 the layer of wires. The resistance of the tube equals that of the 68 wires along their
 helices. Its relative permeability, which reproduces the geometric mean radius of the wires,
 differs from the permeability of steel.
 =#
 
 # Conductors of the blueprint of the cable, with radii in m and resistivity in Ω·m:
-blueprint = LineCableModels.flatten(design)
+blueprint = make_blueprint(design)
 conductors = [(terminal = design.terminals[i].name, r_in = blueprint.r_in[i],
                   r_ex = blueprint.r_ex[i], rho = blueprint.material[i].rho,
                   mu_r = blueprint.material[i].mu_r)

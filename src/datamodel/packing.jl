@@ -81,8 +81,8 @@ end
 function resolve(outermost::Vector{Bool}, packing::Packing)
     resolve(outermost, packing.part)
 end
-function flatten(strands::Vector, at::Placement, ℓ::Real, N::Real, packing::Packing)
-    return flatten(strands, at, ℓ, N, packing.part)
+function make_blueprint(strands::Vector, at::Placement, ℓ::Real, N::Real, packing::Packing)
+    return make_blueprint(strands, at, ℓ, N, packing.part)
 end
 boundary(packing::Packing) = boundary(packing.part)
 Base.foreach(f, packing::Packing) = foreach(f, packing.part)

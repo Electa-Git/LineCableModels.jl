@@ -33,7 +33,7 @@ export PerforatedShape, ArcPolygon
 export AbstractCablePart, Region, Stack, Terminal, Repeat, Lay, Group, Enclosure, Assembly
 export Packing, PowerDiagram
 export CablePart, CableDesign, CableSystem, CableBlueprint
-export flatten
+export make_blueprint
 public gmr, CONDUCTOR, equivalent_rlcg, equivalent_material
 export @design, @terminal, @at, @system, core, solid, filler, insulation, screen,
        sheath, bedding, jacket, stranded, rope, wires, tape, cores, duct, trefoil, flat
@@ -45,7 +45,7 @@ include("gmd.jl")
 include("parts.jl")
 include("design.jl")
 include("system.jl")
-include("flatten.jl")
+include("make_blueprint.jl")
 include("blueprint.jl")
 include("packing.jl")
 include("compaction.jl")

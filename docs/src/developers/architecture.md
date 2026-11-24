@@ -146,7 +146,7 @@ The resolved tree has one form for each cable. A stack inside a stack gives its 
 it. A terminal contains its conductor alone: its conductive parts that follow one another.
 The dielectric layers that the terminal lists lie beside it in the stack. A group contains
 no terminal, and `build` refuses a terminal without a conductive region. The type of a
-resolved part then says how `flatten` reduces it.
+resolved part then says how `make_blueprint` reduces it.
 
 One walk of the tree gives the placed regions from the inside out and the tables of
 terminals and repeats. A table has a row only for a fact that exists, and the lays, the
@@ -160,9 +160,9 @@ enclosure lies inside its container. Every conductive region belongs to a termin
 
 ### Equivalence
 
-`flatten(design)` reduces a design to its `CableBlueprint` for the coaxial formulations.
+`make_blueprint(design)` reduces a design to its `CableBlueprint` for the coaxial formulations.
 The design is the declaration and its geometry, and the blueprint is the equivalent that
-`flatten` computes from them, in one walk of the resolved tree. The blueprint lists the
+`make_blueprint` computes from them, in one walk of the resolved tree. The blueprint lists the
 regions of the equivalent cable and the rows that the coaxial formulations read.
 
 Each terminal becomes one region of one material and one tube. A conductor that is not round

@@ -17,13 +17,15 @@ and the fill between the wires and the outline both lie inside it.
 - Throws `ArgumentError` when `O` lies around a part and one of the two outlines is not a
   circle.
 """
-flatten(O::Circle, ::EmptyBoundary) = O
-flatten(O::Circle, inner::Circle) = Annulus(inner.r, O.r, O.at)
-flatten(O::AbstractPrimitive, ::EmptyBoundary) = O
-flatten(O::AbstractShape, inner::AbstractCablePart) = flatten(O, boundary(inner))
-function flatten(O::AbstractShape, inner::AbstractShape)
+make_blueprint(O::Circle, ::EmptyBoundary) = O
+make_blueprint(O::Circle, inner::Circle) = Annulus(inner.r, O.r, O.at)
+make_blueprint(O::AbstractPrimitive, ::EmptyBoundary) = O
+function make_blueprint(O::AbstractShape, inner::AbstractCablePart)
+    make_blueprint(O, boundary(inner))
+end
+function make_blueprint(O::AbstractShape, inner::AbstractShape)
     throw(ArgumentError(
-        "flatten merges the conductive regions of a terminal around a part into an " *
+        "make_blueprint merges the conductive regions of a terminal around a part into an " *
         "annulus about a circle; here a $(nameof(typeof(O))) lies around a " *
         "$(nameof(typeof(inner))). Declare such a conductor as one region"))
 end
@@ -110,7 +112,7 @@ end
 # The strands of a resolved part are its conductive regions. Each lies in the frame `at`, with
 # the overlength `ℓ` and the turns per unit length `N` of the lays above it, and carries its
 # geometric mean radius `g`.
-function flatten(strands::Vector, at::Placement, ℓ::Real, N::Real,
+function make_blueprint(strands::Vector, at::Placement, ℓ::Real, N::Real,
         placed::CablePart{<:Region{<:Union{AbstractPrimitive, Offset},
             <:CONDUCTOR}})
     push!(strands,
@@ -118,32 +120,34 @@ function flatten(strands::Vector, at::Placement, ℓ::Real, N::Real,
             g = gmr(placed.shape, placed.source.material.mu_r)))
     return strands
 end
-flatten(strands::Vector, ::Placement, ::Real, ::Real, ::CablePart) = strands
+make_blueprint(strands::Vector, ::Placement, ::Real, ::Real, ::CablePart) = strands
 
-function flatten(strands::Vector, at::Placement, ℓ::Real, N::Real, stack::Stack)
-    foreach(item -> flatten(strands, at, ℓ, N, item), stack.items)
+function make_blueprint(strands::Vector, at::Placement, ℓ::Real, N::Real, stack::Stack)
+    foreach(item -> make_blueprint(strands, at, ℓ, N, item), stack.items)
     return strands
 end
-function flatten(strands::Vector, at::Placement, ℓ::Real, N::Real, terminal::Terminal)
-    return flatten(strands, at, ℓ, N, terminal.part)
+function make_blueprint(
+        strands::Vector, at::Placement, ℓ::Real, N::Real, terminal::Terminal)
+    return make_blueprint(strands, at, ℓ, N, terminal.part)
 end
-function flatten(strands::Vector, at::Placement, ℓ::Real, N::Real, group::Group)
-    return flatten(strands, at, ℓ, N, group.contents)
+function make_blueprint(strands::Vector, at::Placement, ℓ::Real, N::Real, group::Group)
+    return make_blueprint(strands, at, ℓ, N, group.contents)
 end
 
 # The sub-cables of an enclosure or an assembly are no strands of one conductor.
-function flatten(::Vector, ::Placement, ::Real, ::Real, part::Union{Enclosure, Assembly})
+function make_blueprint(
+        ::Vector, ::Placement, ::Real, ::Real, part::Union{Enclosure, Assembly})
     throw(ArgumentError(
-        "flatten reduces the conductive regions of one conductor; " *
+        "make_blueprint reduces the conductive regions of one conductor; " *
         "a terminal around the sub-cables of a $(nameof(typeof(part))) is no such conductor"))
 end
 
 # The part of a repeat lists its conductive regions once, in its own frame, and each copy
 # places them. The turns of the part are turns about its own axis. They count for a copy on
 # the axis of the repeat, and a helix about another axis only lengthens its regions.
-function flatten(strands::Vector, at::Placement, ℓ::Real, N::Real,
+function make_blueprint(strands::Vector, at::Placement, ℓ::Real, N::Real,
         repeat::Repeat{<:AbstractVector{<:Placement}})
-    own = flatten(NamedTuple[], Placement(0, 0), one(ℓ), zero(N), repeat.part)
+    own = make_blueprint(NamedTuple[], Placement(0, 0), one(ℓ), zero(N), repeat.part)
     for copy in repeat.pattern, strand in own
 
         push!(strands,
@@ -157,9 +161,9 @@ end
 
 # A lay over one region declares a laid conductor by that region. The resistance of the
 # region includes the overlength of its metal, and its helix adds the turns of its current.
-function flatten(strands::Vector, at::Placement, ℓ::Real, N::Real,
+function make_blueprint(strands::Vector, at::Placement, ℓ::Real, N::Real,
         lay::Lay{<:Helix, <:CablePart})
-    return flatten(strands, at, ℓ,
+    return make_blueprint(strands, at, ℓ,
         N + inv(lay.helix.dir * pitch(lay.helix, support(lay.part.shape))), lay.part)
 end
 
@@ -167,9 +171,9 @@ end
 # so does each of its regions. The overlengths of nested lays multiply. The turns of the lay
 # add to the turns of the member for a copy on the axis of the lay. Elsewhere the turns of
 # the member are turns about another axis and do not count.
-function flatten(strands::Vector, at::Placement, ℓ::Real, N::Real,
+function make_blueprint(strands::Vector, at::Placement, ℓ::Real, N::Real,
         lay::Lay{<:Helix, <:Repeat{<:AbstractVector{<:Placement}}})
-    own = flatten(NamedTuple[], Placement(0, 0), one(ℓ), zero(N), lay.part.part)
+    own = make_blueprint(NamedTuple[], Placement(0, 0), one(ℓ), zero(N), lay.part.part)
     c = centroid(boundary(lay.part.part))
     for copy in lay.part.pattern, strand in own
 

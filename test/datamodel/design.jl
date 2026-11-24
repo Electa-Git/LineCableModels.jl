@@ -65,10 +65,10 @@ end
             # The strands of the core and of the armour, each with the overlength and the
             # turns per unit length of its lay.
             core,
-            armour = [LineCableModels.flatten(
+            armour = [make_blueprint(
                           NamedTuple[], Placement(0, 0), 1.0, 0.0, design.tree.parts[k])
                       for k in (1, 7)]
-            others = [LineCableModels.flatten(
+            others = [make_blueprint(
                           NamedTuple[], Placement(0, 0), 1.0, 0.0, contextual.tree.parts[k])
                       for k in (1, 7)]
             @test all(hypot(centroid(a.S)...) ≈ hypot(centroid(b.S)...)
@@ -149,7 +149,7 @@ end
         # copies. The wires around the centre wire of the core follow a helix.
         copies = only(separate.tree.parts).components
         @test [!iszero(strand.N)
-               for strand in LineCableModels.flatten(
+               for strand in make_blueprint(
             NamedTuple[], Placement(0, 0), 1.0, 0.0, first(copies.part.items))] ==
               [false; trues(6)]
         @test first(separate.repeats).copies == [1:10, 11:20, 21:30]
@@ -455,7 +455,7 @@ end
         @test apart.terminals == cores.terminals
         @test [(row.name, row.scope) for row in apart.terminals] ==
               [(:core, [2]), (:core, [3]), (:pipe, Int[])]
-        @test LineCableModels.flatten(apart) == LineCableModels.flatten(cores)
+        @test make_blueprint(apart) == make_blueprint(cores)
     end
 
     # The sector cores touch along their sides, each in its frame at its centroid. A core
@@ -597,7 +597,7 @@ end
               │        └─ Repeat  40 placements
               │           └─ Region  :armour_wires  Circle(0.002)  conductor, ρ = 1.7475e-7, μr = 36.6326
               └─ Region  :armour_jacket  Annulus(0.0285, 0.0325)  insulator, εr = 2.3"""
-        @test sprint(show, MIME"text/plain"(), LineCableModels.flatten(coaxial)) ==
+        @test sprint(show, MIME"text/plain"(), make_blueprint(coaxial)) ==
               """
               CableBlueprint "coaxial"
               ├─ Region  :core  Circle(0.0105)  conductor, ρ = 2.35807e-8, μr = 1.05888
@@ -665,7 +665,7 @@ end
               ├─ Terminal :b
               │  └─ Region  :b  Sector(0.0, 0.01024, 2.07694, 0.00127017, 0.00102)  conductor, ρ = 2.8264e-8, μr = 1.0
               └─ Region  :b_insulation  ArcPolygon of 6 curves with 1 hole  insulator, εr = 8.0"""
-        @test sprint(show, MIME"text/plain"(), LineCableModels.flatten(three)) ==
+        @test sprint(show, MIME"text/plain"(), make_blueprint(three)) ==
               """
               CableBlueprint "NAYCWY_3x95_30x2_5"
               ├─ Region  :a  Sector(0.0, 0.01024, 2.07694, 0.00127017, 0.00102)  conductor, ρ = 2.8264e-8, μr = 1.0

@@ -33,7 +33,7 @@ using .DataModel: AbstractShape, AbstractPrimitive, Circle, Annulus, Rectangle,
                   Stack, Terminal, Repeat, Lay, Group, Enclosure, Assembly, CablePart,
                   Packing, PowerDiagram,
                   CableDesign,
-                  CableSystem, CableBlueprint, flatten, @design, @terminal, @at,
+                  CableSystem, CableBlueprint, make_blueprint, @design, @terminal, @at,
                   @system, core,
                   solid, filler, insulation, screen,
                   sheath, bedding,
@@ -61,12 +61,12 @@ export area, perimeter, centroid, support, distance, boundary, r_in, r_ex, place
 export AbstractCablePart, Region, Stack, Terminal, Repeat, Lay, Group, Enclosure, Assembly,
        Packing, PowerDiagram,
        CableDesign,
-       CableSystem, build
+       CableSystem, build, make_blueprint
 export @design, @terminal, @at, @system, core, solid, filler, insulation, screen,
        sheath, bedding, jacket, stranded, rope, wires, tape, cores, duct, trefoil, flat
 public Commons, Materials, Earth, DataModel, validate, resolve, Sector, Ellipse, Polygon,
        PerforatedShape, ArcPolygon
-public CablePart, CableBlueprint, flatten, istangent
+public CablePart, CableBlueprint, istangent
 export compute, LineParametersProblem, CoaxialFormulation, FEM, LineParameters
 export @formulation, @air, @earth, @mixed
 public Engine, BaseGeometry, defaults, select, AbstractFormulation, AbstractBackend,

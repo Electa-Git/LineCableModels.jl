@@ -113,7 +113,7 @@ end # [m], [m], [dimensionless]
 #=
 ## Equivalent coaxial representation
 
-The function `LineCableModels.flatten` reduces each terminal to one equivalent tubular
+The function `make_blueprint` reduces each terminal to one equivalent tubular
 conductor. The central wire and the six layers conduct in parallel. The central wire is
 straight, whereas the strands of each layer are longer than the cable by their overlength,
 which increases their resistance per unit length of cable. The equivalent tube of the core
@@ -127,7 +127,7 @@ coefficient of the interval is small compared to that of the XLPE.
 =#
 
 # Conductors of the blueprint of the cable, with radii in m and resistivity in Ω·m:
-blueprint = LineCableModels.flatten(design)
+blueprint = make_blueprint(design)
 conductors = [(terminal = design.terminals[i].name, r_in = blueprint.r_in[i],
                   r_ex = blueprint.r_ex[i], rho = blueprint.material[i].rho,
                   mu_r = blueprint.material[i].mu_r)

@@ -111,7 +111,7 @@ using LineCableModels.DataModel: Sector
     @testset "a pressed strand carries the derivatives of its wires and its container" begin
         copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
         air = Material(:insulator, Inf)
-        # The relative permeability of the flattened strand reads the places of the
+        # The relative permeability in the blueprint of the strand reads the places of the
         # pressed wires.
         function μ(a, R)
             design = build(CableDesign, "pressed",
@@ -119,7 +119,7 @@ using LineCableModels.DataModel: Sector
                     stranded(copper; shape = Circle(a), n = (1, 6), lay = LayRatio(12),
                         boundary = Circle(R), fill = air,
                         packing = PowerDiagram())))
-            return LineCableModels.flatten(design).material[1].mu_r
+            return make_blueprint(design).material[1].mu_r
         end
         a, R = 1.05e-3, 2.8 * 1.05e-3
         for (f, x) in ((x -> μ(x, R), a), (x -> μ(a, x), R))
@@ -134,7 +134,7 @@ using LineCableModels.DataModel: Sector
     @testset "a packed strand carries the derivatives of its wires and its container" begin
         copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
         air = Material(:insulator, Inf)
-        # The relative permeability of the flattened strand reads the places of the
+        # The relative permeability in the blueprint of the strand reads the places of the
         # packed wires.
         function μ(a, R)
             sector = LineCableModels.Sector(
@@ -143,7 +143,7 @@ using LineCableModels.DataModel: Sector
                 Terminal(:core,
                     stranded(copper; shape = Circle(a), n = (1, 6, 12), lay = LayRatio(12),
                         boundary = sector, fill = air)))
-            return LineCableModels.flatten(design).material[1].mu_r
+            return make_blueprint(design).material[1].mu_r
         end
         a, R = 1.0e-3, 10.24e-3
         for (f, x) in ((x -> μ(x, R), a), (x -> μ(a, x), R))

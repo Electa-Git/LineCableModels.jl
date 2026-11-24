@@ -2440,7 +2440,7 @@ file.
 - `src/datamodel/geometry.jl`: each method with a positional argument annotated `Offset` or
   `Offset{…}`. These are the methods of the offset itself, `resolve(shape, offset)` among
   them.
-- `src/datamodel/blueprint.jl`: each method of `flatten` with a positional argument
+- `src/datamodel/blueprint.jl`: each method of `make_blueprint` with a positional argument
   annotated `Region{<:Offset}`, alone or as the first parameter of a `Terminal{…}` or a
   `CablePart{…}`. These methods write the rows of a blueprint. There, a layer around an
   outline that is not round is the annulus of its declared thickness outside the last
@@ -2474,7 +2474,7 @@ function offset_reads(directory)
             return syntax_name(kind(type) == K"curly" ? type[1] : type) == (:Offset,)
         end,
         "src/datamodel/blueprint.jl" => function (name, type)
-            name == (:flatten,) || return false
+            name == (:make_blueprint,) || return false
             # The region itself, or the one under a terminal or a resolved part.
             while kind(type) == K"curly" &&
                 syntax_name(type[1]) in ((:Terminal,), (:CablePart,))

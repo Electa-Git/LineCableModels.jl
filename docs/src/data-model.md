@@ -13,7 +13,7 @@ receive the system through a problem, as described in [Line parameters](computin
 
 A design is a declaration, and its resolution is geometric. The resolution determines where
 each region lies and which part lies on which, and it computes no electric quantity. The
-function [`flatten`](@ref) computes the equivalent electric parameters of a design and returns
+function [`make_blueprint`](@ref) computes the equivalent electric parameters of a design and returns
 them as a [`CableBlueprint`](@ref). The [Cable gallery](gallery.md) declares and draws
 cables of each kind, such as segmental and sector-shaped conductors, ropes, cores in one
 jacket, pipes and ducts.
@@ -219,7 +219,7 @@ alone. The dielectric layers that a terminal lists lie beside it in the assembly
 ## Equivalent coaxial representation
 
 The coaxial formulations represent a cable as a set of concentric tubes. The function
-`LineCableModels.flatten(design)` computes this representation and returns it as a
+`make_blueprint(design)` computes this representation and returns it as a
 [`CableBlueprint`](@ref). The design keeps its declaration and its geometry. The blueprint
 contains the tube and the material of each conductor. It also contains the dielectric layers
 of the insulation interval of the conductor and the relative permeability of that interval,
@@ -238,7 +238,7 @@ its terminal and its equivalent material. The insulation and the jacket are the 
 the design:
 
 ```@example data-model
-LineCableModels.flatten(cable)
+make_blueprint(cable)
 ```
 
 The copper of the wires has the resistivity ``1.7241 \times 10^{-8}`` Ω·m and the relative
@@ -268,7 +268,7 @@ relative permeability of its interval. Only a helix about the axis of the conduc
 turns. The strand lay of a rope member off that axis only lengthens its wires. A cable can
 lay its cores on a helix about its axis. Such cores are longer than the cable by the
 overlength of the helix, which increases the resistivity of their conductors. The equations
-are given in the docstring of [`flatten`](@ref).
+are given in the docstring of [`make_blueprint`](@ref).
 
 The numerical input of the coaxial formulation, `CoaxialInput`, reads the blueprint of each
 design of a system, with the placements and the connections of the system.

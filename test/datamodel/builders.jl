@@ -1,5 +1,4 @@
 @testset "DataModel builders" begin
-    flatten = LineCableModels.flatten
     copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
     polymer = Material(:insulator, 1.0e14, 2.3)
     semicon = Material(:semicon, 1000.0, 1000.0)
