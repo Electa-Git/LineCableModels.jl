@@ -38,8 +38,8 @@ struct CableBlueprint{T <: Real, L <: AbstractVector{<:Material{T}}, V <: Abstra
     "Material of the tube of each conductor."
     material::Vector{Material{T, :conductor}}
     """
-    For each conductor, the relative permeability of its dielectric interval, corrected for
-    the helical path of its current \\[dimensionless\\].
+    The relative permeability of the dielectric interval of each conductor, corrected for the
+    helical path of its current \\[dimensionless\\].
     """
     mu_r_ins::Vector{T}
     "Range of the dielectric layers in the interval of each conductor."
