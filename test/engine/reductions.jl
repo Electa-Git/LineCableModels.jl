@@ -3,44 +3,40 @@ using LinearAlgebra: BlasInt, I, SingularException, ldiv!, lu!
 @testset "Engine reductions" begin
     Engine = LineCableModels.Engine
     # A dense complex matrix, diagonally dominant so that every diagonal block is regular.
-    matrix = [complex(sin(i + 2j), cos(3i - j)) for i in 1:5, j in 1:5] + 6I
+    M = [complex(sin(i + 2j), cos(3i - j)) for i in 1:5, j in 1:5] + 6I
     kept = [4, 1, 3]
     eliminated = [5, 2]
-    reduced = similar(matrix, 3, 3)
-    factor = similar(matrix, 2, 2)
-    coupling = similar(matrix, 3, 2)
-    right_hand_side = similar(matrix, 2, 3)
+    M_r = similar(M, 3, 3)
+    M_ee = similar(M, 2, 2)
+    M_ke = similar(M, 3, 2)
+    M_ek = similar(M, 2, 3)
     pivots = Vector{BlasInt}(undef, 3)
-    schur = matrix[kept, kept] -
-            matrix[kept, eliminated] * inv(matrix[eliminated, eliminated]) *
-            matrix[eliminated, kept]
+    schur = M[kept, kept] -
+            M[kept, eliminated] * inv(M[eliminated, eliminated]) * M[eliminated, kept]
     @test isapprox(
-        Engine.eliminate!(reduced, matrix, kept, eliminated, factor, coupling,
-            right_hand_side, pivots),
+        Engine.eliminate!(M_r, M, kept, eliminated, M_ee, M_ke, M_ek, pivots),
         schur; rtol = 1e-13)
     # Without an eliminated row, the elimination copies the kept block in the order of
     # `kept`.
-    @test Engine.eliminate!(similar(matrix, 3, 3), matrix, kept, Int[],
-        similar(matrix, 0, 0), similar(matrix, 3, 0), similar(matrix, 0, 3), pivots) ==
-          matrix[kept, kept]
+    @test Engine.eliminate!(similar(M, 3, 3), M, kept, Int[], similar(M, 0, 0),
+        similar(M, 3, 0), similar(M, 0, 3), pivots) == M[kept, kept]
     # A bundle of the conductors 1, 3 and 4 changes the basis of the matrix by `basis`.
     pairs = [(1, 3), (1, 4)]
     basis = Matrix{ComplexF64}(I, 5, 5)
     basis[3, 1] = basis[4, 1] = -1
-    @test isapprox(Engine.bundle!(copy(matrix), pairs), basis * matrix * transpose(basis);
+    @test isapprox(Engine.bundle!(copy(M), pairs), basis * M * transpose(basis);
         rtol = 1e-14)
-    mean = sum(matrix[circshift(1:5, k), circshift(1:5, k)] for k in 0:4) / 5
-    @test isapprox(Engine.transposition!(copy(matrix)), mean; rtol = 1e-14)
-    @test_throws DimensionMismatch Engine.transposition!(similar(matrix, 2, 3))
+    mean = sum(M[circshift(1:5, k), circshift(1:5, k)] for k in 0:4) / 5
+    @test isapprox(Engine.transposition!(copy(M)), mean; rtol = 1e-14)
+    @test_throws DimensionMismatch Engine.transposition!(similar(M, 2, 3))
     # After the first calls above, the bundle, the transposition and the elimination do
     # not allocate. The LU decomposition of the elimination writes into the pivots of the
     # caller.
-    target = copy(matrix)
+    target = copy(M)
     @test (@allocated Engine.bundle!(target, pairs)) == 0
     @test (@allocated Engine.transposition!(target)) == 0
     @test (@allocated Engine.eliminate!(
-        reduced, matrix, kept, eliminated, factor, coupling,
-        right_hand_side, pivots)) == 0
+        M_r, M, kept, eliminated, M_ee, M_ke, M_ek, pivots)) == 0
 end
 
 @testset "factorize! by the element type" begin

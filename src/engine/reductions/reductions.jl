@@ -131,7 +131,7 @@ factorize!(A::AbstractMatrix, ::AbstractVector{BlasInt}) = lu!(A)
 """
 $(TYPEDSIGNATURES)
 
-Write into `reduced` the Kron elimination of `matrix`, the Schur complement of the block of
+Write into `M_r` the Kron elimination of `M`, the Schur complement of the block of
 eliminated rows and columns, retained on the kept rows and columns:
 
 ```math
@@ -146,50 +146,50 @@ by [`factorize!`](@ref) solves for ``M_{ee}^{-1} M_{ek}``. Without an eliminated
 
 # Arguments
 
-- `reduced`: destination matrix with `length(kept)` rows and columns \\[Ω/m or m/F\\].
-- `matrix`: square matrix of impedances \\[Ω/m\\] or potential coefficients \\[m/F\\], one
-  row per conductor.
-- `kept`: rows of `matrix` that the elimination keeps.
-- `eliminated`: rows of `matrix` that the elimination removes.
-- `factor`: array for the LU factors of ``M_{ee}``, square with `length(eliminated)` rows.
-  Before factorization its unit is \\[Ω/m or m/F\\].
-- `coupling`: matrix of `length(kept)` rows and `length(eliminated)` columns that receives
+- `M_r`: matrix with `length(kept)` rows and columns that receives ``M_{kk}`` and holds
+  ``M_{\\mathrm{r}}`` on return \\[Ω/m or m/F\\].
+- `M`: square matrix of impedances \\[Ω/m\\] or potential coefficients \\[m/F\\], one row
+  per conductor.
+- `kept`: rows of `M` that the elimination keeps.
+- `eliminated`: rows of `M` that the elimination removes.
+- `M_ee`: square matrix with `length(eliminated)` rows that receives ``M_{ee}``
+  \\[Ω/m or m/F\\] and holds its LU factors on return.
+- `M_ke`: matrix of `length(kept)` rows and `length(eliminated)` columns that receives
   ``M_{ke}`` \\[Ω/m or m/F\\].
-- `rhs`: matrix of `length(eliminated)` rows and `length(kept)` columns that receives
-  ``M_{ee}^{-1} M_{ek}`` \\[dimensionless\\].
+- `M_ek`: matrix of `length(eliminated)` rows and `length(kept)` columns that receives
+  ``M_{ek}`` \\[Ω/m or m/F\\] and holds ``M_{ee}^{-1} M_{ek}`` \\[dimensionless\\] on
+  return.
 - `pivots`: integer vector of at least `length(eliminated)` entries that receives the row
   interchanges of the LU decomposition.
 
 # Returns
 
-- `reduced`, in the unit of `matrix` \\[Ω/m or m/F\\].
+- `M_r`, in the unit of `M` \\[Ω/m or m/F\\].
 """
 function eliminate!(
-        reduced::AbstractMatrix{Complex{T}}, matrix::AbstractMatrix{Complex{T}},
+        M_r::AbstractMatrix{Complex{T}}, M::AbstractMatrix{Complex{T}},
         kept::AbstractVector{Int}, eliminated::AbstractVector{Int},
-        factor::AbstractMatrix{Complex{T}}, coupling::AbstractMatrix{Complex{T}},
-        rhs::AbstractMatrix{Complex{T}}, pivots::AbstractVector{BlasInt}) where {T <: Real}
-    retained = length(kept)
-    removed = length(eliminated)
-    for column in 1:retained, row in 1:retained
+        M_ee::AbstractMatrix{Complex{T}}, M_ke::AbstractMatrix{Complex{T}},
+        M_ek::AbstractMatrix{Complex{T}}, pivots::AbstractVector{BlasInt}) where {T <: Real}
+    for column in eachindex(kept), row in eachindex(kept)
 
-        reduced[row, column] = matrix[kept[row], kept[column]]
+        M_r[row, column] = M[kept[row], kept[column]]
     end
-    isempty(eliminated) && return reduced
-    for column in 1:removed, row in 1:removed
+    isempty(eliminated) && return M_r
+    for column in eachindex(eliminated), row in eachindex(eliminated)
 
-        factor[row, column] = matrix[eliminated[row], eliminated[column]]
+        M_ee[row, column] = M[eliminated[row], eliminated[column]]
     end
-    for column in 1:removed, row in 1:retained
+    for column in eachindex(eliminated), row in eachindex(kept)
 
-        coupling[row, column] = matrix[kept[row], eliminated[column]]
+        M_ke[row, column] = M[kept[row], eliminated[column]]
     end
-    for column in 1:retained, row in 1:removed
+    for column in eachindex(kept), row in eachindex(eliminated)
 
-        rhs[row, column] = matrix[eliminated[row], kept[column]]
+        M_ek[row, column] = M[eliminated[row], kept[column]]
     end
-    ldiv!(factorize!(factor, pivots), rhs)
-    return mul!(reduced, coupling, rhs, -one(Complex{T}), one(Complex{T}))
+    ldiv!(factorize!(M_ee, pivots), M_ek)
+    return mul!(M_r, M_ke, M_ek, -one(Complex{T}), one(Complex{T}))
 end
 
 """
@@ -197,8 +197,8 @@ $(TYPEDSIGNATURES)
 
 Allocate the arrays of the reductions of a computation: the Kron elimination by
 [`eliminate!`](@ref) and the inversion of the reduced potential coefficients after it. With
-`m = length(kept)` and `e = length(eliminated)`, `reduced` has `m` rows and columns,
-`factor` `e`, `coupling` `m` rows and `e` columns, `rhs` `e` rows and `m` columns, and
+`m = length(kept)` and `e = length(eliminated)`, `M_r` has `m` rows and columns, `M_ee`
+`e`, `M_ke` `m` rows and `e` columns, `M_ek` `e` rows and `m` columns, and
 `identity` is the identity matrix of order `m`, each of `Complex{T}`. The integer vector
 `pivots` of `max(m, e)` entries serves each LU decomposition of a frequency, one after the
 other.
@@ -212,16 +212,16 @@ other.
 
 # Returns
 
-- A named tuple of `reduced`, `factor`, `coupling`, `rhs`, `identity` and `pivots`.
+- A named tuple of `M_r`, `M_ee`, `M_ke`, `M_ek`, `identity` and `pivots`.
 """
 function initialize_buffers(::typeof(eliminate!), ::Type{T}, kept::AbstractVector{Int},
         eliminated::AbstractVector{Int}) where {T <: Real}
     m = length(kept)
     e = length(eliminated)
-    return (reduced = Matrix{Complex{T}}(undef, m, m),
-        factor = Matrix{Complex{T}}(undef, e, e),
-        coupling = Matrix{Complex{T}}(undef, m, e),
-        rhs = Matrix{Complex{T}}(undef, e, m),
+    return (M_r = Matrix{Complex{T}}(undef, m, m),
+        M_ee = Matrix{Complex{T}}(undef, e, e),
+        M_ke = Matrix{Complex{T}}(undef, m, e),
+        M_ek = Matrix{Complex{T}}(undef, e, m),
         identity = Matrix{Complex{T}}(I, m, m),
         pivots = Vector{BlasInt}(undef, max(m, e)))
 end

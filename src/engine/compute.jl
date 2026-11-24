@@ -455,8 +455,7 @@ function solve!(
         formulation::CoaxialFormulation, buffers,
         options::ComputationOptions
 ) where {T <: Real}
-    (; rho, kappa, Zin, Pin, Zg, Pg, reduced, factor,
-        coupling, rhs, identity, pivots) = buffers
+    (; rho, kappa, Zin, Pin, Zg, Pg, M_r, M_ee, M_ke, M_ek, identity, pivots) = buffers
     for i in eachindex(rho)
         rho[i] = formulation.resistivity(input.material[i], problem.temperature)
     end
@@ -493,10 +492,9 @@ function solve!(
         end
         bundle!(Zin, input.bundles)
         bundle!(Pin, input.bundles)
-        eliminate!(Zk, Zin, input.kept, input.eliminated, factor, coupling, rhs, pivots)
-        eliminate!(
-            reduced, Pin, input.kept, input.eliminated, factor, coupling, rhs, pivots)
-        ldiv!(Yk, factorize!(reduced, pivots), identity)
+        eliminate!(Zk, Zin, input.kept, input.eliminated, M_ee, M_ke, M_ek, pivots)
+        eliminate!(M_r, Pin, input.kept, input.eliminated, M_ee, M_ke, M_ek, pivots)
+        ldiv!(Yk, factorize!(M_r, pivots), identity)
         Yk .*= s
         if formulation.options.transposition
             transposition!(Zk)
