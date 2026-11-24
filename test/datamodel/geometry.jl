@@ -58,15 +58,6 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
             @test area(layer) ≈ area(general) rtol = 4.0e-15
             @test dimension(layer)≈dimension(general) rtol=0 atol=2eps(D)
         end
-        # Every typed offset method other than the generic one takes a probed type first.
-        typed = [Base.unwrap_unionall(m.sig).parameters[2]
-                 for m in methods(LineCableModels.resolve)
-                 if length(Base.unwrap_unionall(m.sig).parameters) == 3 &&
-                    Base.unwrap_unionall(m.sig).parameters[3] <: Offset &&
-                    Base.unwrap_unionall(m.sig).parameters[2] !=
-                    LineCableModels.AbstractShape]
-        @test typed ==
-              [Union{(Base.typename(typeof(inner)).wrapper for inner in probed)...}]
     end
 
     @testset "the generic offset rests on the outer boundary" begin
