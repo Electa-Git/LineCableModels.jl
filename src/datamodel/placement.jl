@@ -163,19 +163,20 @@ function resolve(::EmptyBoundary, pattern::CircularPattern{T, Offset{T}},
         "declare that part, such as a central wire, before the rectangular strands"))
 end
 
-# The members' centers lie on the outline of the layer of the clearance plus the member's
-# radial half extent.
+# The members' centers lie at the support of the outline plus the clearance and the member's
+# radial half extent. That radius is the support of the parallel of the outline at that
+# distance.
 function resolve(outline::AbstractShape, pattern::CircularPattern{T, Offset{T}},
         circle::Circle) where {T}
     return CircularPattern(
-        pattern.n; r = support(resolve(outline, map(t -> t + circle.r, pattern.r))),
+        pattern.n; r = support(outline) + pattern.r.t + circle.r,
         start_angle = pattern.start_angle, span = pattern.span, gap_frac = pattern.gap_frac)
 end
 
 function resolve(outline::AbstractShape, pattern::CircularPattern{T, Offset{T}},
         rectangle::Rectangle) where {T}
     return CircularPattern(
-        pattern.n; r = support(resolve(outline, map(t -> t + rectangle.h / 2, pattern.r))),
+        pattern.n; r = support(outline) + pattern.r.t + rectangle.h / 2,
         start_angle = pattern.start_angle, span = pattern.span, gap_frac = pattern.gap_frac)
 end
 

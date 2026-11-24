@@ -1241,13 +1241,14 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Return the mesh parameters of the layer `shape`, whose thickness ``w = dimension(shape)``
-\\[m\\] is the same at every placement. The target is ``w/2``, with the width ``w``,
+Return the mesh parameters of the layer that `offset` declares, of the thickness
+``w = offset.t`` \\[m\\]. The target is ``w/2``, with the width ``w``,
 `ConductorThicknessElements` divisions, the fraction ``0.45`` and no strips.
 """
-function section(::Offset, shape::PerforatedShape, ::AbstractShape, ::Union{Strand, Solid},
+function section(
+        offset::Offset, ::PerforatedShape, ::AbstractShape, ::Union{Strand, Solid},
         controls::NamedTuple)
-    w = dimension(shape)
+    w = offset.t
     return (target = w / 2, width = w,
         divisions = controls.ConductorThicknessElements, fraction = 0.45, depth = zero(w))
 end
