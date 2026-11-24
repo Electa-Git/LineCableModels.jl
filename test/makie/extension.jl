@@ -44,15 +44,47 @@ include("../datamodel/shape_gallery.jl")
             spec = Makie.convert_arguments(Poly, subject)
             polygons = only(spec.args)
             @test length(polygons) == length(subject.regions)
-            @test polygons == [only(Makie.convert_arguments(Poly, placed.shape))
-                   for placed in subject.regions]
+            # The perforated regions come first, then the others, each in the subject's order.
+            drawn = subject.regions[sortperm([!(placed.shape isa
+                                                                PerforatedShape)
+                                                              for placed in subject.regions])]
             @test spec.kwargs[:color] ==
-                  [Makie.to_color(placed.source.material) for placed in subject.regions]
+                  [Makie.to_color(placed.source.material) for placed in drawn]
         end
+        # In the design, the outermost circle takes 128 chords and a wire max(32, 128√(r/R)).
+        # The fill between the wires has no interior left, and an annulus keeps its one hole.
+        R = support(design.outer)
+        polygons = only(Makie.convert_arguments(Poly, design).args)
+        drawn = design.regions[sortperm([!(placed.shape isa PerforatedShape)
+                                                        for placed in design.regions])]
+        tagged = Dict(placed.source.tag => polygon
+        for (placed, polygon) in zip(drawn, polygons))
+        @test length(tagged[:armour_jacket].exterior) == 128
+        @test length(tagged[:core_centre].exterior) ==
+              ceil(Int, max(32, 128 * sqrt(1.5e-3 / R))) == 32
+        @test isempty(tagged[:core_fill].interiors)
+        @test length(tagged[:core_insulation].interiors) == 1
+        # At 128 chords per turn, the outermost circle is 4.0e-4 below its area.
+        @test 1 - abs(GeometryBasics.area(tagged[:armour_jacket].exterior)) / (π * R^2) ≈
+              4.0e-4 rtol = 0.01
         @test Makie.plottype(design) === Poly
         @test Makie.plottype(blueprint) === Poly
         @test Makie.preferred_axis_attributes(Axis, design).title == design.id
         @test Makie.preferred_axis_attributes(Axis, blueprint).title == design.id
+    end
+
+    @testset "a hole that no region has as its cross-section stays a hole" begin
+        # The fill of the pipe contains the three insulated cores, whose outlines are no region.
+        problem = only(problem
+        for (name, problem) in REFERENCES
+        if name == "three_cores_steel_pipe")
+        design = only(unique(problem.system.designs))
+        polygons = only(Makie.convert_arguments(Poly, design).args)
+        drawn = design.regions[sortperm([!(placed.shape isa PerforatedShape)
+                                                        for placed in design.regions])]
+        @test [length(polygon.interiors) for polygon in polygons] ==
+              [length(Contour(placed.shape).holes) for placed in drawn]
+        @test length(first(polygons).interiors) == 3
     end
 
     @testset "a conductor's color is graded by its resistivity" begin
