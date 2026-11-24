@@ -6,6 +6,8 @@ function uses(m)
 end
 c0() = 299792458
 mu(T) = 4 * (one(T) * π) * (one(T) * 10)^(-7)
+mu_product() = 4e-7 * π
+mu_value() = 1.25663706212e-6
 function average_cyclic!(values::AbstractMatrix)
     size = checksquare(values)
     sums = similar(diag(values))

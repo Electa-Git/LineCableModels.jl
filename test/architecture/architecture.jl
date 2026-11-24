@@ -188,7 +188,7 @@ end
     end
 
     @testset "literal fingerprints" begin
-        found = Guards.fingerprints(files, directory)
+        found = Guards.fingerprints(files, directory, first(Guards.VOCABULARY[:ε₀]))
         isempty(found) || display(Docs.doc(Guards.fingerprints))
         @test found == Dict{String, Int}()
     end
@@ -501,8 +501,13 @@ end
             "src/alpha/Alpha.jl | EPS0" => 1,
             "src/alpha/Alpha.jl | transposed!" => 1,
             "src/alpha/Alpha.jl | μ0" => 1)
-        @test Base.invokelatest(Guards.fingerprints, planted_files, planted.directory) ==
-              Dict{String, Int}("src/alpha/Alpha.jl" => 2, "src/beta/Beta.jl" => 2)
+        @test Base.invokelatest(Guards.fingerprints, planted_files, planted.directory,
+            first(vocabulary[:vacuum_permittivity])) ==
+              Dict{String, Int}("src/alpha/Alpha.jl" => 2, "src/beta/Beta.jl" => 4)
+        @test Base.invokelatest(Guards.fingerprints,
+            filter(contains("alpha"), planted_files), planted.directory,
+            first(vocabulary[:vacuum_permittivity])) ==
+              Dict{String, Int}("src/alpha/Alpha.jl" => 2)
         @test Base.invokelatest(Guards.clones, planted_files, planted_methods, planted) ==
               Dict{String, Int}("src/beta/Beta.jl | average_cyclic! ~ ideal_transposition!" => 1)
         @test Base.invokelatest(Guards.root_definitions, planted) ==
@@ -518,7 +523,8 @@ end
               Dict{String, Int}()
         @test Base.invokelatest(Guards.reserved_vocabulary, clean_files, clean.directory, vocabulary) ==
               Dict{String, Int}()
-        @test Base.invokelatest(Guards.fingerprints, clean_files, clean.directory) ==
+        @test Base.invokelatest(Guards.fingerprints, clean_files, clean.directory,
+            first(vocabulary[:vacuum_permittivity])) ==
               Dict{String, Int}()
         @test Base.invokelatest(Guards.clones, clean_files, clean_methods, clean) ==
               Dict{String, Int}()
@@ -572,7 +578,10 @@ end
         planted_names = Guards.TOML.parsefile(joinpath(planted.directory, "names.toml"))
         @test Base.invokelatest(Guards.val_tags, planted_methods, planted, planted_names) ==
               Dict{String, Int}(
+            "Laws | bare | Val first" => 1,
             "Laws | choose | Val(x)" => 1,
+            "Laws | curly | Val(x)" => 1,
+            "Laws | either | Val first" => 1,
             "Laws | gone | stale lift" => 1,
             "Laws | Knob | Val first" => 1,
             "Laws | law | Val first" => 1,
@@ -596,7 +605,10 @@ end
             "Laws | ghost | defaults" => 1,
             "Laws | ghost | physics" => 1,
             "Laws | idle | physics" => 1,
-            "Laws | orphan | FORMULAS" => 1)
+            "Laws | orphan | FORMULAS" => 1,
+            "Laws | stray | FORMULAS" => 1,
+            "Laws | stray | defaults" => 1,
+            "Laws | stray | table" => 1)
 
         clean, _ = probe("formulas/clean", "FormulasProbeClean")
         clean_methods = Base.invokelatest(Guards.package_methods, clean)
@@ -609,6 +621,7 @@ end
         planted_names = Guards.TOML.parsefile(joinpath(planted.directory, "names.toml"))
         @test Base.invokelatest(Guards.naming_rule, planted_methods, planted, planted_names) ==
               Dict{String, Int}(
+            "base | function | Earth | filter" => 1,
             "base | function | Earth | length" => 1,
             "context | function | Earth | earth_layer | earth" => 1,
             "file | Earth | formula | sanctioned twice" => 1,
@@ -628,6 +641,7 @@ end
             "subject | function | Earth | ring_poses | ring" => 1,
             "terms | field | Engine | γ | unknown" => 1,
             "terms | function | Earth | abc | ambiguous" => 1,
+            "terms | function | Earth | filter | unknown" => 1,
             "terms | function | Earth | frobnicate | unknown" => 1,
             "terms | function | Earth | get_radius | rejected get -> the name of the quantity" => 1,
             "terms | function | Earth | get_radius | unknown" => 1,

@@ -3171,9 +3171,9 @@ under the key `"<file> | <name>"`:
   included. A binding of `let` counts, and so does each name that a destructuring
   assignment such as `(a, mu0) = …` binds.
 
-The assignment passes when its value is a call of the reserving name, qualified or not, such
-as `ε0 = Engine.ε₀(T)`. The guard reads the outer call alone, so `epsilon0 = 2 * ε₀(T)`
-counts. `ε₀` and `μ₀` are constants, and a local assigned from one, `eps0 = ε₀`, counts.
+The assignment passes when its value is the reserving name or a call of it, qualified or
+not, as in `eps0 = ε₀`, `MU0 = Engine.μ₀` or `ε0 = Engine.ε₀(T)`. The guard reads the outer
+expression alone, so `epsilon0 = 2 * ε₀` counts.
 
 The guard does not read a parameter, a keyword, a loop variable, a field, a type or a macro.
 
@@ -3218,9 +3218,11 @@ function reserved_vocabulary(files, directory, vocabulary)
                     count!(found, string(path, " | ", name))
             elseif kind(node) == K"=" && numchildren(node) == 2 &&
                    !(node.parent !== nothing && kind(node.parent) in NOT_ASSIGNED)
+                value = syntax_name(node[2])
                 for name in assigned_names(node[1])
                     owner = reserving(vocabulary, name)
                     owner === nothing || home(owner) || calls(node[2], (owner,)) ||
+                        (!isempty(value) && last(value) === owner) ||
                         count!(found, string(path, " | ", name))
                 end
             end
@@ -3259,14 +3261,19 @@ function minus_seventh_power(node)
            exponent.val == -7 && any_node(n -> kind(n) == K"Integer" && n.val == 10, base)
 end
 
-# Whether `node` is a numeric fingerprint of a vacuum constant: the digits of ε₀ or c₀, or
-# 10⁻⁷ in a statement that names π.
+# Whether `node` is a numeric fingerprint of a vacuum constant: the digits of ε₀, μ₀ or c₀
+# before the exponent, or a factor 10⁻⁷ of μ₀ in a statement that names π.
 function fingerprint(node)
     if is_number(node)
-        digits = filter(isdigit, JuliaSyntax.sourcetext(node))
-        (occursin("8854187", digits) || occursin("299792458", digits)) && return true
+        text = JuliaSyntax.sourcetext(node)
+        kind(node) in (K"Float", K"Float32") &&
+            (text = first(split(text, startswith(text, "0x") ? r"p"i : r"[eEf]")))
+        digits = filter(isdigit, text)
+        any(fingers -> occursin(fingers, digits), ("8854187", "125663706", "299792458")) &&
+            return true
         value = node.val
-        value isa AbstractFloat && value == oftype(value, 1e-7) || return false
+        value isa AbstractFloat &&
+        any(factor -> value == oftype(value, factor), (1e-7, 4e-7)) || return false
     else
         minus_seventh_power(node) || return false
     end
@@ -3274,28 +3281,28 @@ function fingerprint(node)
 end
 
 """
-    fingerprints(files, directory)
+    fingerprints(files, directory, home)
 
-Literal fingerprints: the numbers of `files` that write a vacuum constant by its digits.
+Literal fingerprints: the numbers of `files` outside `home` that write a vacuum constant by
+its digits.
 
 # Measures
 
-The guard reads the numeric literals of `files`, and a fingerprint is one of two forms.
+The guard reads the numeric literals of each file of `files` outside `home`, a directory
+under `directory`. `architecture.jl` passes the files of `src/` and `ext/`, and the home of
+`ε₀` in `VOCABULARY`, `src/engine/constants`. A fingerprint is one of two forms.
 
-- A literal whose digits, those of its exponent included, contain `8854187` from ε₀ or
-  `299792458` from the speed of light, as in `2.99792458e8` or `299_792_458`.
-- A floating-point literal equal to `1e-7`, or a power `10^-7` with an integer 10 in its
-  base, in a statement that names `π` or `pi`, as in `4π * 1e-7`.
+- A literal whose digits before its exponent contain `8854187` from ε₀, `125663706` from
+  μ₀ or `299792458` from the speed of light. `2.99792458e8`, `1.25663706212e-6` and
+  `299_792_458` are fingerprints, and `8.8541e87` is none.
+- A factor of μ₀ = 4π × 10⁻⁷ in a statement that names `π` or `pi`, as in `4π * 1e-7` and
+  `4e-7 * π`. The factor is a floating-point literal equal to `1e-7` or `4e-7`. A power
+  `10^-7` with an integer 10 in its base is one too.
 
-Each fingerprint counts under the key `"<file>"`. When more than one file contains
-fingerprints, the guard reports each of those files with its count. The result is empty
-when one file contains them all. The guard requires one file at most and does not
-check which: every fingerprint in one file other than the home of the constants passes.
-`architecture.jl` passes the files of `src/` and `ext/`.
+Each fingerprint counts under the key `"<file>"`.
 
-The guard reads the factor `1e-7` alone. `4e-7 * π`, `4π / 1e7` and the value
-`1.25663706212e-6` pass, and so does a `1e-7` in a statement apart from its `π`. Since the
-exponent counts, `8.8541e87` is a fingerprint.
+The guard does not read `4π / 1e7`, a factor in a statement apart from its `π`, or
+`2e-7 * log(D / r)` for μ₀/2π.
 
 # Failure it prevents
 
@@ -3307,29 +3314,30 @@ copies then differ once one of them changes or loses a digit.
 
 # Exemptions
 
-- Every fingerprint of `files` in one file, whichever file it is.
+- A file under `home`.
 - A number in a string or a comment, such as a docstring that quotes ε₀.
 
 # A hit asks
 
-Find the fingerprints of each reported file. In each file but
-`src/engine/constants/constants.jl`, replace the number with the constant, `ε₀` or `μ₀`.
-For the speed of light, which has no constant, bring the hit to the maintainers: the name of
-a constant is theirs to give.
+Find the fingerprints of the reported file and replace each number with the constant, `ε₀`
+or `μ₀`. For the speed of light, which has no constant, bring the hit to the maintainers:
+the name of a constant is theirs to give. Bring it to them too when the number is no vacuum
+constant, such as a tolerance `1e-7` in a statement that names `π`.
 
-Do not write `4e-7 * π`, or `1e-7` in a statement apart from its `π`, to pass this
+Do not write `4π / 1e7`, or a factor in a statement apart from its `π`, to pass this
 guard. The value is still a second copy of μ₀.
 """
-function fingerprints(files, directory)
+function fingerprints(files, directory, home)
     found = Dict{String, Int}()
     for file in files
+        inside(file, joinpath(directory, home)) && continue
         path = relative(file, directory)
         visit(parse_source(file)) do node
             fingerprint(node) && count!(found, path)
             return true
         end
     end
-    return length(found) > 1 ? found : Dict{String, Int}()
+    return found
 end
 
 # A statement `x || throw(...)` or `x && throw(...)`, chains included.
@@ -4168,26 +4176,32 @@ function boxed_captures(methods, tree::PackageTree)
     return found
 end
 
-# A `Val` type, or a type variable bounded by one.
+# A `Val` type with a parameter or without one, a type variable bounded by one, or a `Union`
+# with one among its members.
 tagged(p::DataType) = p.name === Val.body.name
-tagged(p::TypeVar) = tagged(Base.unwrap_unionall(p.ub))
+tagged(p::UnionAll) = tagged(Base.unwrap_unionall(p))
+tagged(p::Union) = tagged(p.a) || tagged(p.b)
+tagged(p::TypeVar) = tagged(p.ub)
 tagged(_) = false
 
-# The number of `Val(x)` calls in lowered code whose argument is not a literal.
+# The number of `Val(x)` calls and `Val{x}` types in lowered code whose parameter is not a
+# literal.
 function computed_tags(code)
     resolved = Dict{Int, Any}()
     resolve(x::GlobalRef) = isdefined(x.mod, x.name) ? getglobal(x.mod, x.name) : nothing
     resolve(x::Core.SSAValue) = get(resolved, x.id, nothing)
     resolve(_) = nothing
+    computed(x) = x isa Union{Core.SlotNumber, Core.SSAValue, Core.Argument, GlobalRef}
     n = 0
     for (i, statement) in enumerate(code)
         statement isa GlobalRef && (resolved[i] = resolve(statement))
         call = statement isa Expr && statement.head === :(=) ? statement.args[2] : statement
-        call isa Expr && call.head === :call && length(call.args) == 2 &&
-            resolve(call.args[1]) === Val &&
-            call.args[2] isa
-            Union{Core.SlotNumber, Core.SSAValue, Core.Argument, GlobalRef} &&
-            (n += 1)
+        call isa Expr && call.head === :call || continue
+        arguments = call.args
+        (length(arguments) == 2 && resolve(arguments[1]) === Val &&
+         computed(arguments[2]) ||
+         length(arguments) == 3 && resolve(arguments[1]) === Core.apply_type &&
+         resolve(arguments[2]) === Val && computed(arguments[3])) && (n += 1)
     end
     return n
 end
@@ -4207,16 +4221,18 @@ function, wherever the method lies. The guard reads every other method in `metho
 counts under the key `"<module> | <function> | <check>"`, with the module that defines the
 method. A keyword body counts under its function.
 
-- `Val first`: the first positional argument is a `Val{…}`, or a type variable bounded by
-  one. The count is the number of methods.
-- `Val(x)`: a call `Val(x)` in the lowered code whose argument is anything but a literal.
-  A constant counts, as in `Val(KIND)`, and `Val(:J)` passes. The count is the number of
-  calls.
+- `Val first`: the first positional argument is a `Val` type, as in `f(::Val{:J}, x)` or
+  `f(::Val, x)`. A type variable bounded by one counts, and so does a `Union` with one
+  among its members. The count is the number of methods.
+- `Val(x)`: a call `Val(x)` or a type `Val{x}` in the lowered code whose parameter is
+  anything but a literal, as in `Val{kind}()`. A constant counts, as in `Val(KIND)`, and so
+  does a static parameter, as in `Val{ID}()` in a method `where {ID}`. `Val(:J)` and
+  `Val{:J}()` pass. The count is the number of calls and types.
 - `stale lift`: a name of the lifts of a module that is no function of that module, under
   `"<module> | <name> | stale lift"`.
 
-The guard does not read an argument typed `Val` without a parameter, a `Union` of `Val`
-types, a `Val` after the first position, or `Val{x}()`.
+The guard does not read a `Val` after the first position, a `Val` inside another type such
+as `Type{Val{:J}}` or `Tuple{Val{:J}}`, a splat `x::Val...`, or a keyword argument.
 
 # Failure it prevents
 
@@ -4229,9 +4245,12 @@ inference does not know which method runs. `select(::Type{F}, slot::Val, id::Sym
 
 - A constructor, an options constructor included: a method whose callee is a type.
 - A method of a listed lift, as the methods of `select` in `src/engine/formulation.jl`.
-- A `Val` first after a callable formula, whose callee is an object of a type named
-  `Formula` with a Symbol as its first parameter. A callable of a type under another name
-  counts.
+- A `Val` first after a callable formula, as
+  `(f::Formula{:carson1926})(::Val{:Z}, ::Val{:self}, …)` in
+  `src/engine/earthreturn/carson1926.jl`. The callee of such a method is an object of a type
+  named `Formula` with a Symbol as its first parameter. The guard compares the name of the
+  type alone, in any module. A callable of a type under another name counts, `Formulation`
+  included.
 - A keyword sorter, which passes the call on.
 
 # A hit asks
@@ -4249,9 +4268,9 @@ Find the method and what its tag selects.
 - For `stale lift`, the register lists a function that its module does not define. Bring
   the hit to the maintainers, who keep the register.
 
-Do not move the tag after the first position, drop its parameter or write `Val{x}()`, which
-this guard does not read. The method still selects by a symbol. Bring the hit to the
-maintainers when the function needs to be a lift: the register lists the lifts.
+Do not wrap the tag in another type such as `Type{Val{x}}`, splat it or pass it as a
+keyword, which this guard does not read. The method still selects by a symbol. Bring the
+hit to the maintainers when the function needs to be a lift: the register lists the lifts.
 """
 function val_tags(methods, tree::PackageTree, names)
     found = Dict{String, Int}()
@@ -4314,16 +4333,17 @@ guard collects the identifiers of four places from `methods` and `names`.
 - `defaults`: a method of `defaults` of Commons on `Type{Formula{ID}}`.
 - `FORMULAS`: an entry of the constant.
 - `table`: a key of the table.
-- `physics`: a method of the formula itself, or a method of a package function outside
-  Commons with `Formula{ID}` as its first positional argument. Methods of functions of
-  Base or of Commons do not count. The guard reads a method only when it takes an argument.
+- `physics`: a method of the formula itself, as `(f::Formula{ID})(x)` or
+  `(f::Formula{ID})()`. A method of a package function outside Commons with `Formula{ID}`
+  as its first positional argument counts too. Methods of functions of Base or of Commons
+  do not count.
 
-An identifier that one of the first three places lists counts under
-`"<module> | <ID> | <place>"` for a place where it is missing. `:default` in any of the
-four counts under `"<module> | default | router"`. The count is 1.
+An identifier that one of the four places lists counts under `"<module> | <ID> | <place>"`
+for each place where it is missing. `:default` in any of the four counts under
+`"<module> | default | router"`. The count is 1.
 
-The guard passes an identifier with physics alone. It does not read the reference of a line
-of the table, the `domain` method of a formula, or whether a family defines one `Formula`.
+The guard does not read the reference of a line of the table, the `domain` method of a
+formula, or whether a family defines one `Formula`.
 
 # Failure it prevents
 
@@ -4374,19 +4394,20 @@ function formula_registry(methods, tree::PackageTree, names)
         for m in methods
             sorts(m) && continue
             signature = Base.unwrap_unionall(m.sig).parameters
-            length(signature) >= 2 || continue
             subject = method_subject(m)
-            if subject === defaults
+            argued = length(signature) >= 2
+            if argued && subject === defaults
                 T = Base.unwrap_unionall(signature[2])
                 T isa DataType && T.name === Type.body.name || continue
                 id = formula_identifier(T.parameters[1], name)
                 id === nothing || push!(declared, id)
-            elseif subject isa Function && value_owner(subject) in tree.modules &&
+            elseif argued && subject isa Function && value_owner(subject) in tree.modules &&
                    !(C !== nothing && within(value_owner(subject), C, tree.root))
                 id = formula_identifier(signature[2], name)
                 id === nothing || push!(physics, id)
             else
-                # A method of the formula itself, its callable: physics of the formula.
+                # A method of the formula itself, its callable, with arguments or without:
+                # physics of the formula.
                 id = formula_identifier(signature[1], name)
                 id === nothing || push!(physics, id)
             end
@@ -4396,7 +4417,7 @@ function formula_registry(methods, tree::PackageTree, names)
         label = path == "" ? module_name(tree, tree.root) : path
         :default in union(declared, listed, tabled, physics) &&
             count!(found, string(label, " | default | router"))
-        for id in union(declared, listed, tabled),
+        for id in union(declared, listed, tabled, physics),
             (what, holders) in (
                 ("defaults", declared), ("FORMULAS", listed), ("table", tabled),
                 ("physics", physics))
@@ -4713,8 +4734,8 @@ key, and so does a missing detail.
   terms. A term matches one chunk, a piece between `_` and case changes, or several chunks
   as a compound such as `line_length`, or part of a chunk. The detail is `unknown` or
   `ambiguous`, or `rejected <word> -> <replacement>` for a word of the section `rejected`
-  among the terms, or among the chunks of a name without one split. The other checks skip a
-  name without one split.
+  among the terms, or among the chunks of a name without one split. The checks `shape`,
+  `context`, `verbs` and `subject` skip a name without one split.
 - `shape`: the split has at most as many terms as the section `shape` sets for its kind, and
   one more after the marker of an abstract type. Its roles have the form of its kind. A
   function is a verb alone or before a noun or a symbol, or `is` or `has` before a term
@@ -4728,8 +4749,7 @@ key, and so does a missing detail.
   a public declaration does not exempt the name. The detail is the shared words.
 - `verbs`: a function outside Commons whose first term is a verb of `global`. The detail is
   the verb.
-- `base`: a function whose name `names(Base)` or `names(Core)` lists. They contain the names
-  that Base declares public as well as those it exports, such as `front`.
+- `base`: a function whose name Base or Core exports, with one split or without.
 - `subject`: a function and a package type that one of its methods takes after the callee
   share a term. A `Union` counts by its members and a type variable by its bound. The guard
   does not read a type inside `Type{…}` or a container. The detail is the shared terms.
@@ -4759,6 +4779,9 @@ under the name of Base.
 - Locals, positional arguments and keys of a named tuple.
 - For `context`, a name that the root module exports.
 - For `verbs`, a function of Commons or of a module inside it.
+- For `base`, a name that Base or Core declares public and does not export, such as
+  `front`. Such a name is out of scope in a module of the package, so a function under it
+  shadows nothing.
 
 # A hit asks
 
@@ -4783,7 +4806,8 @@ function naming_rule(methods, tree::PackageTree, names)
     rejected = names["rejected"]
     verbs = keys(names["global"]["verbs"])
     C = commons_module(tree)
-    base = Set(string(n) for M in (Base, Core) for n in Base.names(M))
+    base = Set(string(n) for M in (Base, Core)
+    for n in Base.names(M) if Base.isexported(M, n))
     split_of = Dict{Tuple{String, Symbol}, Vector{String}}()
     entry(check,
         item,
@@ -4800,6 +4824,7 @@ function naming_rule(methods, tree::PackageTree, names)
             haskey(rejected, word) &&
                 entry("terms", item, string("rejected ", word, " -> ", rejected[word]))
         end
+        item.kind === :function && string(item.name) in base && entry("base", item)
         if length(options) != 1
             entry("terms", item, isempty(options) ? "unknown" : "ambiguous")
             continue
@@ -4820,7 +4845,6 @@ function naming_rule(methods, tree::PackageTree, names)
             roles[1] === :verb && only(options)[1] in verbs &&
                 (C === nothing || !within(parentmodule(item.value), C, tree.root)) &&
                 entry("verbs", item, only(options)[1])
-            string(item.name) in base && entry("base", item)
         end
     end
     # Compare the terms of each function with the terms of the package types its methods take.
