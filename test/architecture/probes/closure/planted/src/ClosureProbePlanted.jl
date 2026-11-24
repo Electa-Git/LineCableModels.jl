@@ -27,4 +27,9 @@ Base.reverse(curve::Arc) = curve
 # The elliptic arc lacks a method beside this union of two members.
 extent(curve::Union{Segment, Arc}) = zero(Float64)
 
+# Every other member lacks a method with keywords.
+scaled(curve::Segment; k = 1) = k * curve.p
+scaled(curve::Arc) = curve.r
+scaled(curve::EllipticArc) = curve.a
+
 end

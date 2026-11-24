@@ -89,3 +89,14 @@ function keyworded(f, A, B)
         pass == 2 && fill!(image, 0)
     end
 end
+membered(a, b) = [pass in (1, 3) ? a : b for pass in 1:3]
+flipped(x::T, flag) where {T} = flag ? x : -x
+typed(x, flag)::Int = flag ? x : -x
+given(x) = flipped(x, true) + typed(x, false)
+function stepped(x, n)
+    for p in 1:2
+        p == 1 && x
+    end
+    return n
+end
+twostep(x) = stepped(x, 2)

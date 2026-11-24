@@ -1644,10 +1644,11 @@ function expression_state(node, roles)
     return DATA
 end
 
-# Counts the listed values and the other values that an expression reads.
+# Counts the listed values and the other values that an expression reads. A tuple or a
+# vector literal reads the values of its elements.
 function tally!(counts, node, roles)
     constant(node) && return counts
-    if kind(node) in (K"parens", K"&&", K"||")
+    if kind(node) in (K"parens", K"&&", K"||", K"tuple", K"vect")
         foreach(child -> tally!(counts, child, roles), children(node))
         return counts
     end
@@ -1850,9 +1851,10 @@ The guard reports each of these forms under `"<file>:<line> | <text>"`, with the
 as written.
 
 - A condition that reads listed values and literals alone, one listed value at least,
-  through any call, as in `isodd(pass)`. The test of an `if`, an `elseif`, a ternary or a
-  `while` is a condition, and so is each operand of `&&` and `||` but the last. So are
-  the condition of a comprehension and the first argument of `ifelse`.
+  through any call, as in `isodd(pass)`. A tuple or a vector of literals reads literals,
+  as in `pass in (1, 3)`. The test of an `if`, an `elseif`, a ternary or a `while` is a
+  condition, and so is each operand of `&&` and `||` but the last. So are the condition
+  of a comprehension and the first argument of `ifelse`.
 - A comparison of the same values outside a condition, an ordering included, as in
   `(pass == 1) * a`.
 - A comparison that tests which element a variable is. It is an identity with an operand
@@ -1861,7 +1863,7 @@ as written.
 
 The guard does not read a vector assigned to a name or a range with a bound that is no
 literal. Nor does it read `mapreduce`, `broadcast`, a dot call or a function given by
-name. A membership in a tuple of literals, as in `pass in (1, 3)`, passes.
+name. A membership in a collection assigned to a name, as in `pass in xs`, passes.
 
 # Failure it prevents
 
@@ -1896,7 +1898,7 @@ Find what the condition picks for each element.
   loop.
 - Elements of different types: dispatch, a method of the function per type.
 
-Do not move the value into a form that this guard does not read, as `pass in (1, 3)`.
+Do not move the value into a form that this guard does not read, as `pass in xs`.
 Bring the hit to the maintainers when a repair needs a function that the package does not
 have, since its name is theirs to give. Do the same when no repair fits.
 """
@@ -1939,9 +1941,12 @@ function flags(node, assigned)
     end
     # A parameter that the body assigns again is no longer what the call gave.
     given = setdiff([positional; keywords], reassigned(node[2]))
+    # The decisions on the values that the body lists itself, which read none of the
+    # parameters.
+    own = decisions!(SyntaxNode[], node[2], Dict{Symbol, Any}(), assigned)
     decides(parameter) = parameter in given &&
-                         !isempty(decisions!(
-        SyntaxNode[], node[2], Dict{Symbol, Any}(parameter => LISTED), assigned))
+                         any(decision -> !any(o -> o === decision, own),
+        decisions!(SyntaxNode[], node[2], Dict{Symbol, Any}(parameter => LISTED), assigned))
     return (name = last(name), required, most = length(positional),
         positions = findall(decides, positional), keywords = filter(decides, keywords))
 end
@@ -1954,18 +1959,21 @@ branches on.
 
 # Measures
 
-For each method that `files` define, short or long, the guard finds the flags: the
-positional parameters and the keywords that its body branches on. It applies the test of
-`listed_values`, with the parameter as the listed value. A condition or a comparison
-counts when it reads the parameter beside literals alone, as in `flag ? x : -x`,
-`mode == 1` or `isodd(n)`. A literal is a number, a Boolean, a character, a string without
-interpolation, a Symbol, `nothing` or `missing`, with its sign.
+For each method that `files` define, the guard finds the flags: the positional parameters
+and the keywords that its body branches on. The method can be short or long, with `where`
+and a return type or without. The guard applies the test of `listed_values`, with the
+parameter as the listed value. A condition or a comparison counts when it reads the
+parameter beside literals alone, as in `flag ? x : -x`, `mode == 1`, `mode in (1, 2)` or
+`isodd(n)`. A literal is a number, a Boolean, a character, a string without interpolation,
+a Symbol, `nothing` or `missing`, with its sign. The guard does not count a condition on a
+value that the body lists itself, as `p == 1` in `for p in 1:2`.
 
-Then it reads each call in `files` of a function of that name, qualified or not. A call
-matches a positional parameter when the method takes its number of positional arguments,
-defaults included, and the call gives that position. It matches a keyword when it gives
-that keyword, whatever its positional arguments. When every call that matches the
-parameter gives a literal there, each of them counts under the key
+Then it reads each call in `files` of a function of that name, qualified or not. The
+signature of a method, under its `where` and its return type, is no call. A call matches a
+positional parameter when the method takes its number of positional arguments, defaults
+included, and the call gives that position. It matches a keyword when it gives that
+keyword, whatever its positional arguments. When every call that matches the parameter
+gives a literal there, each of them counts under the key
 `"<file>:<line> | <function> | <position or keyword> = <literal>"`, as in
 `"src/listed.jl:76 | reflected | 2 = false"`. A key counts once, however many methods of
 the name branch on the parameter.
@@ -1974,12 +1982,6 @@ The guard matches a call by its name and its arguments, not by dispatch. `archit
 passes the files of `src/` and `ext/`, so a call in the tests, the documentation or code
 that uses the package does not count. The guard does not read a dot call, a literal stored
 in a constant, a parameter passed on to another call, or a keyword written `f(x; flag)`.
-
-The guard reads the signature of a definition written with `where` or a return type as one
-more call, its parameters as the arguments. A positional flag of that number of arguments
-then passes, and a keyword default there counts as a literal argument, as in
-`f(x; mode = 1) where {T}`. A body that branches on a listed value of its own, which
-`listed_values` reports, branches on each of its parameters for this guard.
 
 # Failure it prevents
 
@@ -2033,8 +2035,15 @@ function literal_arguments(files, directory)
     for (file, tree) in trees
         visit(tree) do node
             kind(node) == K"call" && is_prefix_call(node) || return true
-            node.parent !== nothing && is_method(node.parent) && node.parent[1] === node &&
-                return true
+            # The signature of a method, under its `where` and its return type, is no call.
+            signature = node
+            while signature.parent !== nothing &&
+                      kind(signature.parent) in (K"where", K"::") &&
+                      signature.parent[1] === signature
+                signature = signature.parent
+            end
+            signature.parent !== nothing && is_method(signature.parent) &&
+                signature.parent[1] === signature && return true
             name = syntax_name(node[1])
             isempty(name) && return true
             positional, keywords = SyntaxNode[], Dict{Symbol, SyntaxNode}()
@@ -2139,10 +2148,9 @@ Each miss counts under the key `"<file> | <function> | <position> | <member>"`, 
 1, and the count is the number of methods of the file that miss that member there.
 
 The guard asks at `Float64` alone, so a method on `Arc{BigFloat}` covers no `Arc` here. A
-method with keywords adds a method of `kwcall` and a method of its keyword body, and the
-guard reads both. Both take the curve at position 3. Each method with keywords has a
-keyword body of its own, named as in `#weighted#1`. Such a method on one member then fails
-at its body, even when each member has one.
+method with keywords adds a method of `kwcall`, which takes the curve at position 3. A
+method with keywords on one member then counts under `kwcall`, as in
+`"src/ClosureProbePlanted.jl | kwcall | 3 | Arc"`.
 
 # Failure it prevents
 
@@ -2155,6 +2163,8 @@ throws a `DomainError` for each pair of curves without a method of its own.
 # Exemptions
 
 - A constructor and a callable object: the guard reads the methods of a function alone.
+- The keyword body of a method with keywords, named as in `#scaled#1`. Its method and
+  `kwcall` call it, and dispatch does not.
 - A method whose signature has no member, and a position that is a `Vararg`.
 - A position with a member beside another type or inside one, as
   `Union{Segment, Nothing}` or `Vector{Segment{Float64}}`.
@@ -2166,20 +2176,21 @@ by members counts as its bound, as in `spread(c::C) where {C <: Union{Segment, A
 # A hit asks
 
 Find the function, the position and the member of the key, and whether the function has a
-computation for that member.
+computation for that member. A key with `kwcall` points at a method with keywords in its
+file, and the repair takes the same keywords.
 
 - It has: write its method on that member, a new method of the function.
 - It has none: write one method on the union, as `vertex(A::Curve, B::Curve)` does.
 
 Do not write the method on the member at `Float64` alone, as on `Arc{Float64}`. This guard
 asks at `Float64`, and the member at another number type still lacks a method. Bring the
-hit to the maintainers when the key shows a keyword body and each member has a method with
-keywords. The form is here, and the gap is not. Do the same when no repair fits.
+hit to the maintainers when no repair fits.
 """
 function closure(methods, tree::PackageTree, union)
     wrappers = [Base.typename(Base.unwrap_unionall(u)).wrapper
                 for u in Base.uniontypes(union)]
     found = Dict{String, Int}()
+    bodies = keyword_bodies(methods)
     for m in methods
         positions = collect(Base.unwrap_unionall(m.sig).parameters)
         any(position -> !isempty(member_indices(position, wrappers)), positions[2:end]) ||
@@ -2188,6 +2199,8 @@ function closure(methods, tree::PackageTree, union)
         F = signature.parameters[1]
         isdefined(F, :instance) && F.instance isa Function || continue
         f = F.instance
+        # Its method and `kwcall` call a keyword body, and dispatch does not.
+        haskey(bodies, f) && continue
         parameters = collect(signature.parameters)
         for i in 2:length(parameters)
             parameters[i] isa Core.TypeofVararg && continue

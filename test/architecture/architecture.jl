@@ -393,13 +393,17 @@ end
             "src/listed.jl:68 | pass == 1" => 1,
             "src/listed.jl:71 | magnetic" => 1,
             "src/listed.jl:74 | k == 1" => 1,
-            "src/listed.jl:89 | pass == 2" => 1)
+            "src/listed.jl:89 | pass == 2" => 1,
+            "src/listed.jl:92 | pass in (1, 3)" => 1,
+            "src/listed.jl:98 | p == 1" => 1)
         @test Guards.literal_arguments(files, directory) == Dict{String, Int}(
             "src/listed.jl:76 | reflected | 2 = false" => 1,
             "src/listed.jl:76 | reflected | 2 = true" => 1,
             "src/listed.jl:78 | optioned | mode = 1" => 1,
             "src/listed.jl:78 | optioned | mode = 2" => 1,
-            "src/listed.jl:85 | ordered | 2 = 2" => 1)
+            "src/listed.jl:85 | ordered | 2 = 2" => 1,
+            "src/listed.jl:95 | flipped | 2 = true" => 1,
+            "src/listed.jl:95 | typed | 2 = false" => 1)
         @test Guards.absences(files, directory) == Dict{String, Int}(
             "src/absence.jl | argument" => 9,
             "src/absence.jl | comparison" => 9,
@@ -450,6 +454,8 @@ end
         @test Base.invokelatest(Guards.closure, planted_methods, planted, curves) ==
               Dict{String, Int}(
             "src/ClosureProbePlanted.jl | extent | 1 | EllipticArc" => 1,
+            "src/ClosureProbePlanted.jl | kwcall | 3 | Arc" => 1,
+            "src/ClosureProbePlanted.jl | kwcall | 3 | EllipticArc" => 1,
             "src/ClosureProbePlanted.jl | measure | 1 | Arc" => 1,
             "src/ClosureProbePlanted.jl | measure | 1 | EllipticArc" => 1,
             "src/ClosureProbePlanted.jl | pair | 1 | EllipticArc" => 1,
