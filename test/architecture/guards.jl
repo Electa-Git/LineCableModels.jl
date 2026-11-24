@@ -3296,8 +3296,8 @@ under `directory`. `architecture.jl` passes the files of `src/` and `ext/`, and 
   μ₀ or `299792458` from the speed of light. `2.99792458e8`, `1.25663706212e-6` and
   `299_792_458` are fingerprints, and `8.8541e87` is none.
 - A factor of μ₀ = 4π × 10⁻⁷ in a statement that names `π` or `pi`, as in `4π * 1e-7` and
-  `4e-7 * π`. The factor is a floating-point literal equal to `1e-7` or `4e-7`. A power
-  `10^-7` with an integer 10 in its base is one too.
+  `4e-7 * π`. The factor is a floating-point literal equal to `1e-7` or `4e-7`, or a power
+  `10^-7` with an integer 10 in its base.
 
 Each fingerprint counts under the key `"<file>"`.
 
