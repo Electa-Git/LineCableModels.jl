@@ -74,7 +74,7 @@
             Region(:core_insulation, Offset(1.0e-3), polymer))
         straight = build(CableDesign, "straight_wire", Terminal(:core, strand),
             Region(:core_insulation, Offset(1.0e-3), polymer))
-        @test only(LineCableModels.resolve(
+        @test only(LineCableModels.flatten(
             NamedTuple[], Placement(0, 0), 1.0, 0.0, first(laid.tree.parts))).N == 0
         input, expected = coaxial(laid), coaxial(straight)
         @test only(input.material).rho == only(expected.material).rho

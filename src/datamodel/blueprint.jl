@@ -324,7 +324,7 @@ end
 # walk passes the leaves of the terminal.
 function flatten(rows::NamedTuple, frames::Tuple{Vararg{Placement}}, a::Int, ::Int,
         inner::Union{EmptyBoundary, AbstractCablePart}, terminal::Terminal)
-    strands = resolve(NamedTuple[], Placement(0, 0), 1.0, 0.0, terminal)
+    strands = flatten(NamedTuple[], Placement(0, 0), 1.0, 0.0, terminal)
     media = validate([strand.material for strand in strands], flatten, terminal)
     leaf = rows.leaf
     foreach(placed -> leaf[] += 1, terminal.part)

@@ -107,6 +107,83 @@ function equivalent_material(
         (b - log(g)) / (b - log(gmr(S, 1))), T0, alpha, 0, 90, 0, 0)
 end
 
+# The strands of a resolved part are its conductive regions. Each lies in the frame `at`, with
+# the overlength `ℓ` and the turns per unit length `N` of the lays above it, and carries its
+# geometric mean radius `g`.
+function flatten(strands::Vector, at::Placement, ℓ::Real, N::Real,
+        placed::CablePart{<:Region{<:Union{AbstractPrimitive, Offset},
+            <:CONDUCTOR}})
+    push!(strands,
+        (S = resolve(at, placed.shape), material = placed.source.material, ℓ = ℓ, N = N,
+            g = gmr(placed.shape, placed.source.material.mu_r)))
+    return strands
+end
+flatten(strands::Vector, ::Placement, ::Real, ::Real, ::CablePart) = strands
+
+function flatten(strands::Vector, at::Placement, ℓ::Real, N::Real, stack::Stack)
+    foreach(item -> flatten(strands, at, ℓ, N, item), stack.items)
+    return strands
+end
+function flatten(strands::Vector, at::Placement, ℓ::Real, N::Real, terminal::Terminal)
+    return flatten(strands, at, ℓ, N, terminal.part)
+end
+function flatten(strands::Vector, at::Placement, ℓ::Real, N::Real, group::Group)
+    return flatten(strands, at, ℓ, N, group.contents)
+end
+
+# The sub-cables of an enclosure or an assembly are no strands of one conductor.
+function flatten(::Vector, ::Placement, ::Real, ::Real, part::Union{Enclosure, Assembly})
+    throw(ArgumentError(
+        "flatten reduces the conductive regions of one conductor; " *
+        "a terminal around the sub-cables of a $(nameof(typeof(part))) is no such conductor"))
+end
+
+# The part of a repeat lists its conductive regions once, in its own frame, and each copy
+# places them. The turns of the part are turns about its own axis. They count for a copy on
+# the axis of the repeat, and a helix about another axis only lengthens its regions.
+function flatten(strands::Vector, at::Placement, ℓ::Real, N::Real,
+        repeat::Repeat{<:AbstractVector{<:Placement}})
+    own = flatten(NamedTuple[], Placement(0, 0), one(ℓ), zero(N), repeat.part)
+    for copy in repeat.pattern, strand in own
+
+        push!(strands,
+            (S = resolve(at * copy, strand.S), material = strand.material,
+                ℓ = ℓ * strand.ℓ,
+                N = N + (iszero(nominal(distance(copy))) ? strand.N : zero(strand.N)),
+                g = strand.g))
+    end
+    return strands
+end
+
+# A lay over one region declares a laid conductor by that region. The resistance of the
+# region includes the overlength of its metal, and its helix adds the turns of its current.
+function flatten(strands::Vector, at::Placement, ℓ::Real, N::Real,
+        lay::Lay{<:Helix, <:CablePart})
+    return flatten(strands, at, ℓ,
+        N + inv(lay.helix.dir * pitch(lay.helix, support(lay.part.shape))), lay.part)
+end
+
+# A laid member follows the helix at the lay radius `r` of the centroid of its outline, and
+# so does each of its regions. The overlengths of nested lays multiply. The turns of the lay
+# add to the turns of the member for a copy on the axis of the lay. Elsewhere the turns of
+# the member are turns about another axis and do not count.
+function flatten(strands::Vector, at::Placement, ℓ::Real, N::Real,
+        lay::Lay{<:Helix, <:Repeat{<:AbstractVector{<:Placement}}})
+    own = flatten(NamedTuple[], Placement(0, 0), one(ℓ), zero(N), lay.part.part)
+    c = centroid(boundary(lay.part.part))
+    for copy in lay.part.pattern, strand in own
+
+        r = distance(copy(c))
+        push!(strands,
+            (S = resolve(at * copy, strand.S), material = strand.material,
+                ℓ = ℓ * overlength(lay.helix, r) * strand.ℓ,
+                N = N + inv(lay.helix.dir * pitch(lay.helix, r)) +
+                    (iszero(nominal(distance(copy))) ? strand.N : zero(strand.N)),
+                g = strand.g))
+    end
+    return strands
+end
+
 # The materials of the conductive regions of a terminal share one reference temperature.
 # One region stands for metals of one relative permeability. With several, it keeps their
 # shares of the direct current. It leaves out the flux of the current of one metal in

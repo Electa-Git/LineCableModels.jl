@@ -65,10 +65,10 @@ end
             # The strands of the core and of the armour, each with the overlength and the
             # turns per unit length of its lay.
             core,
-            armour = [LineCableModels.resolve(
+            armour = [LineCableModels.flatten(
                           NamedTuple[], Placement(0, 0), 1.0, 0.0, design.tree.parts[k])
                       for k in (1, 7)]
-            others = [LineCableModels.resolve(
+            others = [LineCableModels.flatten(
                           NamedTuple[], Placement(0, 0), 1.0, 0.0, contextual.tree.parts[k])
                       for k in (1, 7)]
             @test all(hypot(centroid(a.S)...) ≈ hypot(centroid(b.S)...)
@@ -149,7 +149,7 @@ end
         # copies. The wires around the centre wire of the core follow a helix.
         copies = only(separate.tree.parts).components
         @test [!iszero(strand.N)
-               for strand in LineCableModels.resolve(
+               for strand in LineCableModels.flatten(
             NamedTuple[], Placement(0, 0), 1.0, 0.0, first(copies.part.items))] ==
               [false; trues(6)]
         @test first(separate.repeats).copies == [1:10, 11:20, 21:30]
