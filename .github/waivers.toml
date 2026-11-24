@@ -2,7 +2,7 @@
 # this file and never in the text. Each entry is a table `[[waiver]]` with six keys, all
 # strings.
 #
-# - `tool` is the check that reads the entry, such as `"vale"`.
+# - `tool` is the check that reads the entry, such as `"vale"` or `"clones"`.
 # - `rule` is the name of the rule as the check reports it, such as `"ai-tells.VerbTricolon"`.
 # - `file` is the path of the file from the root of the repository.
 # - `text` is a part of the paragraph of the finding, as the source spells it.
@@ -12,7 +12,37 @@
 # The kind `"misfire"` marks a finding where the rule misreads the text. A finding where the
 # rule is right in general and wrong for this text takes the kind `"exception"`.
 #
-# The text of an entry ties it to its paragraph, and a run of spaces and line breaks in either
-# counts as one space. When no finding of its rule lies in a paragraph with that text, the
-# check reports the entry as stale and fails. The entry also covers its text on a page built
-# from the file, where the check ignores the HTML tags and the backticks.
+# For `vale`, the text of an entry ties it to its paragraph, and a run of spaces and line
+# breaks in either counts as one space. When no finding of its rule lies in a paragraph with
+# that text, the check reports the entry as stale and fails. The entry also covers its text on
+# a page built from the file, where the check ignores the HTML tags and the backticks.
+#
+# For `clones`, `file` is a pattern on the path from the root, where `*` stands for any run
+# of characters without `/`. The entry covers a pair of bodies that both lie in files of the
+# pattern and both contain its `text`, with whitespace read as for `vale`. When the check
+# reads a file of the pattern and the entry covers no pair, the check reports the entry as
+# stale and fails.
+
+[[waiver]]
+tool = "clones"
+rule = "clones of every body"
+file = "src/engine/earthreturn/*.jl"
+text = "SpectralIntegral("
+kind = "exception"
+reason = "each earth-return formula states its own Sommerfeld integral"
+
+[[waiver]]
+tool = "clones"
+rule = "clones of every body"
+file = "src/engine/earthreturn/martins2026.jl"
+text = "exp(exponent - (height + im * y) * λ)"
+kind = "exception"
+reason = "the three kernels of one formula share the image sum and differ in their amplitude"
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.LabelAndExplain"
+file = "test/architecture/guards.jl"
+text = "A stale entry: bring it to the maintainers"
+kind = "misfire"
+reason = "an item of a list of cases, in the form of its siblings: the case, then what to do"

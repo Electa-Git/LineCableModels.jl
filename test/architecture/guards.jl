@@ -3488,34 +3488,38 @@ function constructor_docstrings(files, directory)
     return found
 end
 
-# The file and line of each method whose callee is a formula or a formulation: its first
-# signature parameter is a subtype of `AbstractFormulation` of `Commons`.
-function physics_lines(methods, tree::PackageTree)
-    found = Set{Tuple{String, Int}}()
-    C = commons_module(tree)
-    (C === nothing || !isdefined(C, :AbstractFormulation)) && return found
-    A = getfield(C, :AbstractFormulation)
-    for m in methods
-        F = Base.unwrap_unionall(Base.unwrap_unionall(m.sig).parameters[1])
-        F isa DataType && F.name.wrapper <: A || continue
-        path = source_path(tree, m.file)
-        path === nothing || push!(found, (path, Int(m.line)))
+# `text` with each run of whitespace as one space and none at its ends.
+collapsed(text) = replace(strip(text), r"\s+" => " ")
+
+# The entries of the waiver record `path` whose check is `tool` and whose name is `rule`, each
+# as its `file`, the pattern of `file` and its `text` collapsed. In `file`, `*` stands for any
+# run of characters without `/`. A record that does not exist has no entries. An entry that
+# lacks a key, or whose `kind` is unknown, is an error that names it.
+function waivers(path, tool, rule)
+    found = @NamedTuple{file::String, pattern::Regex, text::String}[]
+    isfile(path) || return found
+    entries = get(TOML.parsefile(path), "waiver", Dict{String, Any}[])
+    entries isa Vector || error("$path: `waiver` is not a list of tables `[[waiver]]`")
+    for (i, entry) in enumerate(entries)
+        entry isa AbstractDict || error("$path: waiver $i is not a table")
+        name = "$path: waiver $i ($(get(entry, "rule", "no rule")) in $(get(entry, "file", "no file")))"
+        for key in ("tool", "rule", "file", "text", "kind", "reason")
+            haskey(entry, key) || error("$name has no key `$key`")
+            entry[key] isa String || error("$name: `$key` is not a string")
+        end
+        entry["kind"] in ("misfire", "exception") ||
+            error("$name: kind \"$(entry["kind"])\" is none of misfire, exception")
+        entry["tool"] == tool && entry["rule"] == rule || continue
+        literal = ("\\Q" * piece * "\\E" for piece in split(entry["file"], '*'))
+        push!(found,
+            (file = entry["file"], pattern = Regex("^" * join(literal, "[^/]*") * "\$"),
+                text = collapsed(entry["text"])))
     end
     return found
 end
 
-# Whether `node` lies in a method at one of `lines` of `path`, itself included.
-function within(node, path, lines)
-    while node !== nothing
-        kind(node) == K"function" && (path, JuliaSyntax.source_line(node)) in lines &&
-            return true
-        node = node.parent
-    end
-    return false
-end
-
 """
-    body_clones(files, methods, tree; share = CLONE_SHARE)
+    body_clones(files, directory, waivers; share = CLONE_SHARE)
 
 Clones of every body: the function bodies of `files` that repeat another body of `files`.
 
@@ -3537,15 +3541,23 @@ the method of a callable object, such as `(formula::Formula{:left})(x)`. The cou
 number of pairs under the key. Where both copies have at least `BODY_TOKENS` tokens, each
 is a reference, and the pair counts under two keys.
 
+The argument `waivers` lists the entries of `.github/waivers.toml` whose `tool` is `clones`
+and whose `rule` is `clones of every body`, as `waivers(path, tool, rule)` reads them. An
+entry covers a pair when the paths of both files match its `file` and the source text of
+both bodies contains its `text`. In `file`, `*` stands for any run of characters
+without `/`. In `text` and in a body, a run of whitespace counts as one space. An entry that
+covers no pair is stale when a path of `files` matches its `file`. The guard reports it under
+the key `"waiver | <file> | <text> | stale"`, with the count 1.
+
 The guard reads quoted code. It does not read the body of a macro, and an anonymous function
 `x -> …` or a `do` block counts as a part of the body around it. So does an anonymous
 `function (x) … end`, which is also a body of its own. The guard reports one of at least
 `BODY_TOKENS` tokens inside a body that is no copy against the body around it, which
 contains all its runs.
 
-In the package as it stands, the bodies that another body repeats outside the two
-admissions have fewer than `BODY_TOKENS` tokens. The largest have 87: the constructors
-`Sector(ri::Real, ro::Real, …)` in `src/datamodel/geometry.jl` and
+In the package as it stands, the bodies that another body repeats outside the admission of
+constructors and the covered pairs have fewer than `BODY_TOKENS` tokens. The largest have
+87: the constructors `Sector(ri::Real, ro::Real, …)` in `src/datamodel/geometry.jl` and
 `EllipticArc(at::Placement, …)` in `src/basegeometry/contour.jl`, each of which
 `Base.map(f, rectangle::Rectangle)` repeats.
 
@@ -3562,15 +3574,14 @@ takes the mesh parameters of its outer region by a call, with no copy of that bo
 - A pair of constructors, each the body of a definition `T(…)` or `T{…}(…)` of a type that
   `files` declare, of one type or of two. The keyword constructors `CoaxialFormulation` and
   `FEM` in `src/engine/formulation.jl` are such a pair, at 141 tokens.
-- A pair of bodies in methods whose callee is a formula or a formulation, the functions
-  inside such a method included. The callee is a subtype of `AbstractFormulation` of
-  Commons. The methods of the earth-return formulas under `src/engine/earthreturn/` form
-  such pairs, at 146 to 328 tokens. This admission needs a Commons module that defines
-  `AbstractFormulation`.
+- A pair that an entry of `waivers` covers. The entry of `src/engine/earthreturn/*.jl` and
+  `SpectralIntegral(` covers the methods of the earth-return formulas that build their
+  Sommerfeld integrals, at 146 to 328 tokens.
+- An entry whose `file` matches no path of `files`, which the guard does not judge stale.
 
 An admission takes both bodies of the pair. A constructor beside a function that constructs
-nothing counts. So does a body of a formula method beside a method that takes a formula as
-an argument, `f(formula::Formula, x)`, which is no method of a formula.
+nothing counts. So does a pair in which one body lacks the `text` of an entry or lies outside
+the files of its `file`.
 
 # A hit asks
 
@@ -3582,32 +3593,44 @@ Find the candidate in the reported file and the reference by its name.
   a method of a function that exists.
 - A reference that is a function inside the candidate, or the reverse: the two are one
   body. Bring the hit to the maintainers.
+- A pair of formula methods that no entry covers: bring it to the maintainers, who grant an
+  entry where each formula states its own integral. Never add an entry.
+- A stale entry: bring it to the maintainers with the change that leaves it without a pair.
 
 Never write the repeated block as a function under a new name, which is for the maintainers
 to give. Do not split a body below `BODY_TOKENS` tokens to pass this guard: the two bodies
 still compute one thing.
 """
-function body_clones(files, methods, tree::PackageTree; share = CLONE_SHARE)
+function body_clones(files, directory, waivers; share = CLONE_SHARE)
     found = Dict{String, Int}()
-    trees = [(relative(file, tree.directory), parse_source(file)) for file in files]
+    trees = [(relative(file, directory), parse_source(file)) for file in files]
     types = declared_types(trees)
-    lines = physics_lines(methods, tree)
-    bodies = [(path, node, body_tokens(body))
+    bodies = [(path, node, body_tokens(body), collapsed(JuliaSyntax.sourcetext(body)))
               for (path, node, body) in function_bodies(trees)]
-    sets = [shingles(tokens) for (_, _, tokens) in bodies]
-    constructors = [constructed_name(node) in types for (_, node, _) in bodies]
-    physics = [within(node, path, lines) for (path, node, _) in bodies]
-    for (i, (path, reference, tokens)) in enumerate(bodies)
+    sets = [shingles(tokens) for (_, _, tokens, _) in bodies]
+    constructors = [constructed_name(node) in types for (_, node, _, _) in bodies]
+    # For each entry, whether each body lies in a file of its pattern and contains its text.
+    matches = [[occursin(w.pattern, path) && occursin(w.text, text)
+                for (path, _, _, text) in bodies] for w in waivers]
+    uses = zeros(Int, length(waivers))
+    for (i, (path, reference, tokens, _)) in enumerate(bodies)
         length(tokens) >= BODY_TOKENS || continue
-        for (j, (candidate_path, candidate, _)) in enumerate(bodies)
+        for (j, (candidate_path, candidate, _, _)) in enumerate(bodies)
             j == i && continue
-            ((constructors[i] && constructors[j]) || (physics[i] && physics[j])) && continue
+            constructors[i] && constructors[j] && continue
             count(in(sets[j]), sets[i]) >= share * length(sets[i]) || continue
+            covered = findall(m -> m[i] && m[j], matches)
+            uses[covered] .+= 1
+            isempty(covered) || continue
             count!(found,
                 string(candidate_path, " | ",
                     something(definition_name(candidate), "anonymous"), " ~ ",
                     something(definition_name(reference), "anonymous")))
         end
+    end
+    for (w, n) in zip(waivers, uses)
+        n == 0 && any(((path, _),) -> occursin(w.pattern, path), trees) &&
+            count!(found, string("waiver | ", w.file, " | ", w.text, " | stale"))
     end
     return found
 end

@@ -1,9 +1,5 @@
 module ClonesProbePlanted
 
-module Commons
-abstract type AbstractFormulation end
-end
-
 # One computation written twice, its body at the floor: caught in both directions.
 function spread_left(values, weights)
     total = sum(weights)
@@ -69,9 +65,10 @@ function sorted_sides(; width = 1.0, height = 2.0, depth = 3.0, scale = 1.0)
         2 * (w * h + h * d + d * w), 4 * (w + h + d), longest / shortest)
 end
 
-struct Formula{ID} <: Commons.AbstractFormulation end
+struct Formula{ID} end
 
-# The methods of a formula share one body and the function inside it, which the guard admits.
+# The methods of a formula share one body and the function inside it: caught without a
+# record, and covered by the first entry of `waivers.toml`.
 function (formula::Formula{:left})(x)
     integrand = function (u)
         z = x * cos(u) + sqrt(abs(1 - x^2)) * sin(u)

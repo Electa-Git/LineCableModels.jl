@@ -194,7 +194,9 @@ end
     end
 
     @testset "clones of every body" begin
-        found = Guards.body_clones(files, methods, tree)
+        record = Guards.waivers(joinpath(directory, ".github", "waivers.toml"), "clones",
+            "clones of every body")
+        found = Guards.body_clones(files, directory, record)
         isempty(found) || display(Docs.doc(Guards.body_clones))
         @test found == Dict{String, Int}()
     end
@@ -521,21 +523,24 @@ end
         @test Base.invokelatest(Guards.root_definitions, clean) == Dict{String, Int}()
 
         planted, _ = probe("clones/planted", "ClonesProbePlanted")
-        planted_methods = Base.invokelatest(Guards.package_methods, planted)
         planted_files = Guards.source_files(planted.directory)
-        @test Base.invokelatest(Guards.body_clones, planted_files, planted_methods, planted) ==
-              Dict{String, Int}(
+        repeated = Dict{String, Int}(
             "src/ClonesProbePlanted.jl | Box ~ sorted_sides" => 1,
             "src/ClonesProbePlanted.jl | Crate ~ sorted_sides" => 1,
             "src/ClonesProbePlanted.jl | sorted_sides ~ Box" => 1,
             "src/ClonesProbePlanted.jl | sorted_sides ~ Crate" => 1,
             "src/ClonesProbePlanted.jl | spread_left ~ spread_right" => 1,
             "src/ClonesProbePlanted.jl | spread_right ~ spread_left" => 1)
+        @test Base.invokelatest(Guards.body_clones, planted_files, planted.directory, []) ==
+              merge(repeated, Dict("src/ClonesProbePlanted.jl | anonymous ~ anonymous" => 8))
+        record = Guards.waivers(joinpath(planted.directory, "waivers.toml"), "clones",
+            "clones of every body")
+        @test Base.invokelatest(Guards.body_clones, planted_files, planted.directory, record) ==
+              merge(repeated, Dict("waiver | src/*.jl | hypot( | stale" => 1))
 
         clean, _ = probe("clones/clean", "ClonesProbeClean")
-        clean_methods = Base.invokelatest(Guards.package_methods, clean)
         clean_files = Guards.source_files(clean.directory)
-        @test Base.invokelatest(Guards.body_clones, clean_files, clean_methods, clean) ==
+        @test Base.invokelatest(Guards.body_clones, clean_files, clean.directory, []) ==
               Dict{String, Int}()
 
         planted, _ = probe("values/planted", "ValuesProbePlanted")

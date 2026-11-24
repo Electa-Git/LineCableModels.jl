@@ -1,0 +1,26 @@
+# The record of the probe. The first entry covers the pairs of the formula methods, the second
+# covers no pair, and the third matches no file, since `*` stands for no `/`.
+
+[[waiver]]
+tool = "clones"
+rule = "clones of every body"
+file = "src/*.jl"
+text = "atan(z, 1 + x^2)"
+kind = "exception"
+reason = "each formula states its own integrand"
+
+[[waiver]]
+tool = "clones"
+rule = "clones of every body"
+file = "src/*.jl"
+text = "hypot("
+kind = "exception"
+reason = "no body of the probe calls this function"
+
+[[waiver]]
+tool = "clones"
+rule = "clones of every body"
+file = "*.jl"
+text = "atan("
+kind = "exception"
+reason = "the pattern matches no path of the probe"
