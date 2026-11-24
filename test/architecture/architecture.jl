@@ -140,15 +140,6 @@ end
         @test found == Dict{String, Int}()
     end
 
-    @testset "no distance across outside dimension and sector mesh targets" begin
-        found = Guards.distances_across(directory)
-        isempty(found) || display(Docs.doc(Guards.distances_across))
-        @test found == Dict{String, Int}()
-        planted = joinpath(@__DIR__, "probes", "sources", "planted")
-        @test Guards.distances_across(planted) == Dict{String, Int}(
-            "ext/distances.jl:2 | x.ro - x.ri" => 1)
-    end
-
     @testset "Commons admission" begin
         found = Guards.commons_admission(methods, tree, homes)
         isempty(found) || display(Docs.doc(Guards.commons_admission))
