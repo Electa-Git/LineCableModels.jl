@@ -63,7 +63,9 @@ end
         @test (reductions.bundle, reductions.kron, reductions.transposition) ==
               (true, false, false)
         @test typeof(reductions) === typeof(FormulationOptions(CoaxialFormulation))
-        @test getfield(FormulationOptions(FEM), :values) == defaults(FEM)
+        @test propertynames(FormulationOptions(FEM)) == keys(defaults(FEM))
+        @test all(getproperty(FormulationOptions(FEM), key) == value
+        for (key, value) in pairs(defaults(FEM)))
         @test FormulationOptions(FEM; Γ = 1).Γ === complex(1.0)
         @test @inferred((options -> options.Γ)(FormulationOptions(FEM))) === complex(0.0)
         @test FormulationOptions(FEM; Γ = 0.5im) == FormulationOptions(FEM; Γ = 0.5im)

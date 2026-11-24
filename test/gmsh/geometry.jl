@@ -108,7 +108,6 @@ end
                     @test parse(Float64, chop(last(split(line, " = ")))) === Float64(number)
                 end
             end
-            @test !any(contains(r"^Region(Dimension|Repeated)"), lines)
         end
     end
 

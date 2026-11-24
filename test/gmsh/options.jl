@@ -5,8 +5,9 @@ using LineCableModels.Engine: GmshBackend
 
 @testset "Gmsh computation options" begin
     options = ComputationOptions(GmshBackend; mesh_size_factor = 2.0)
-    @test getfield(options, :values) ===
-          merge(defaults(GmshBackend), (mesh_size_factor = 2.0,))
+    expected = merge(defaults(GmshBackend), (mesh_size_factor = 2.0,))
+    @test propertynames(options) == keys(expected)
+    @test all(getproperty(options, key) === value for (key, value) in pairs(expected))
     @test_throws ArgumentError ComputationOptions(GmshBackend; mesh_policy = :reuse)
 
     native = (

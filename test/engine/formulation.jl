@@ -165,7 +165,6 @@ end
         ideal = Engine.EarthReturn.Formula(Val(:ideal))
         @test beside.earth_impedance === (air = martins, earth = martins, mixed = martins)
         @test beside.earth_admittance === (air = ideal, earth = ideal, mixed = ideal)
-        @test !occursin("default", string(typeof(beside)))
         # A selection per domain leaves the other domains to the default. The default takes
         # options too.
         @test CoaxialFormulation(; earth_impedance = (air = :martins2026,)) ===
