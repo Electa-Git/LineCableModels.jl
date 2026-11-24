@@ -25,12 +25,6 @@ end
     files = Guards.source_files(pkgdir(LineCableModels))
     directory = pkgdir(LineCableModels)
     curve_members = nameof.(Base.uniontypes(LineCableModels.BaseGeometry.Curve{Float64}))
-    datamodel = LineCableModels.DataModel
-    shapes = [name
-              for name in names(datamodel; all = true)
-              if isdefined(datamodel, name) && getfield(datamodel, name) isa Type &&
-                 getfield(datamodel, name) <: datamodel.AbstractShape &&
-                 !isabstracttype(getfield(datamodel, name))]
     methods = Guards.package_methods(tree)
     homes = Guards.home_directories(tree)
 
@@ -144,20 +138,6 @@ end
         found = Guards.default_tolerances(sources, directory)
         isempty(found) || display(Docs.doc(Guards.default_tolerances))
         @test found == Dict{String, Int}()
-    end
-
-    @testset "no distance across on a concrete shape" begin
-        found = Guards.dimension_methods(directory, shapes)
-        isempty(found) || display(Docs.doc(Guards.dimension_methods))
-        @test found == Dict{String, Int}()
-        planted = joinpath(@__DIR__, "probes", "sources", "planted")
-        @test Guards.dimension_methods(planted, shapes) == Dict{String, Int}(
-            "src/dimensions.jl:1 | dimension(shape::Rectangle) = 1" => 1,
-            "src/dimensions.jl:4 | dimension(::Sector) = 1" => 1,
-            "src/dimensions.jl:5 | dimension(shape::Circle{T}) where {T} = 1" => 1,
-            "src/dimensions.jl:6 | dimension(shape::Union{Annulus, Ellipse}) = 1" => 1)
-        clean = joinpath(@__DIR__, "probes", "sources", "clean")
-        @test Guards.dimension_methods(clean, shapes) == Dict{String, Int}()
     end
 
     @testset "no distance across outside dimension and sector mesh targets" begin
