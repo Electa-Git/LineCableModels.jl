@@ -791,6 +791,9 @@ function Base.map(f, rectangle::Rectangle)
     return Rectangle{T}(convert(T, w), convert(T, h), convert(Placement{T}, at))
 end
 Base.map(f, offset::Offset) = Offset(f(offset.t))
+
+# The line of an offset in the printed tree of a part.
+printnode(io::IO, offset::Offset) = print(io, "Offset(", offset.t, ")")
 function Base.map(f, sector::Sector)
     return Sector(f(sector.ri), f(sector.ro), f(sector.span), f(sector.apex),
         f(sector.fillet), map(f, sector.at))

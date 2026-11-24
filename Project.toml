@@ -4,6 +4,7 @@ version = "0.1.0"
 authors = ["Amauri Martins"]
 
 [deps]
+AbstractTrees = "1520ce14-60c1-5f80-bbc7-55ef81b5835c"
 DocStringExtensions = "ffbed154-4ef7-542d-bbb7-c09d3a79fcae"
 IntervalSets = "8197267c-284f-5f27-9208-e0e47529a953"
 LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
@@ -36,6 +37,7 @@ LineCableModelsMakieExt = ["Makie", "GeometryBasics"]
 LineCableModelsMeasurementsExt = "Measurements"
 
 [compat]
+AbstractTrees = "0.4"
 Aqua = "0.8"
 Arblib = "1"
 DocStringExtensions = "0.9.3, 0.10"

@@ -543,4 +543,139 @@ end
         @test [placed.shape for placed in plain.regions] ==
               [placed.shape for placed in pipe.regions]
     end
+
+    @testset "a design and a part print as a tree" begin
+        semicon = Material(:semicon, 1000.0, 1000.0)
+        steel = Material(:conductor, 1.7475e-7, 1.0, 36.6326, 20.0, 0.0045)
+        aluminum = Material(:conductor, 2.8264e-8, 1, 1, 20, 0.00429)
+        pvc = Material(:insulator, Inf, 8.0)
+        # The coaxial cable of the references has a core of 37 wires, a sheath and an armour
+        # of 40 wires. Its tree is seven levels deep, and it prints whole.
+        courses = [Lay(Helix(LayRatio(12)),
+                       Repeat(CircularPattern(n; r = 3.0e-3k),
+                           Region(Symbol(:core_strands_, k), Circle(1.5e-3), copper)))
+                   for (k, n) in enumerate((6, 12, 18))]
+        armour = Lay(Helix(LayRatio(10)),
+            Repeat(CircularPattern(40; r = 26.5e-3),
+                Region(:armour_wires, Circle(2.0e-3), steel)))
+        coaxial = build(CableDesign, "coaxial",
+            Terminal(:core,
+                Group(Region(:core_fill, Circle(10.5e-3), air),
+                    Stack(Region(:core_centre, Circle(1.5e-3), copper), courses...))),
+            Region(:core_semicon_inner, Offset(1.0e-3), semicon),
+            Region(:core_insulation, Offset(8.0e-3), polymer),
+            Region(:core_semicon_outer, Offset(1.0e-3), semicon),
+            Terminal(:sheath, Region(:sheath_copper, Annulus(20.5e-3, 21.5e-3), copper)),
+            Region(:sheath_bedding, Offset(3.0e-3), polymer),
+            Terminal(:armour, Group(Region(:armour_fill, Offset(4.0e-3), air), armour)),
+            Region(:armour_jacket, Offset(4.0e-3), polymer))
+        @test sprint(show, MIME"text/plain"(), coaxial) ==
+              """
+              CableDesign "coaxial"
+              ├─ Terminal :core
+              │  └─ Group  :core_fill  Circle(0.0105) with 37 holes  insulator, εr = 1.0
+              │     └─ Stack
+              │        ├─ Region  :core_centre  Circle(0.0015)  conductor, ρ = 1.7241e-8, μr = 1.0
+              │        ├─ Lay  LayRatio(12.0)
+              │        │  └─ Repeat  6 placements
+              │        │     └─ Region  :core_strands_1  Circle(0.0015)  conductor, ρ = 1.7241e-8, μr = 1.0
+              │        ├─ Lay  LayRatio(12.0)
+              │        │  └─ Repeat  12 placements
+              │        │     └─ Region  :core_strands_2  Circle(0.0015)  conductor, ρ = 1.7241e-8, μr = 1.0
+              │        └─ Lay  LayRatio(12.0)
+              │           └─ Repeat  18 placements
+              │              └─ Region  :core_strands_3  Circle(0.0015)  conductor, ρ = 1.7241e-8, μr = 1.0
+              ├─ Region  :core_semicon_inner  Annulus(0.0105, 0.0115)  semicon, ρ = 1000.0, εr = 1000.0
+              ├─ Region  :core_insulation  Annulus(0.0115, 0.0195)  insulator, εr = 2.3
+              ├─ Region  :core_semicon_outer  Annulus(0.0195, 0.0205)  semicon, ρ = 1000.0, εr = 1000.0
+              ├─ Terminal :sheath
+              │  └─ Region  :sheath_copper  Annulus(0.0205, 0.0215)  conductor, ρ = 1.7241e-8, μr = 1.0
+              ├─ Region  :sheath_bedding  Annulus(0.0215, 0.0245)  insulator, εr = 2.3
+              ├─ Terminal :armour
+              │  └─ Group  :armour_fill  Annulus(0.0245, 0.0285) with 40 holes  insulator, εr = 1.0
+              │     └─ Lay  LayRatio(10.0)
+              │        └─ Repeat  40 placements
+              │           └─ Region  :armour_wires  Circle(0.002)  conductor, ρ = 1.7475e-7, μr = 36.6326
+              └─ Region  :armour_jacket  Annulus(0.0285, 0.0325)  insulator, εr = 2.3"""
+        @test sprint(show, MIME"text/plain"(), LineCableModels.flatten(coaxial)) ==
+              """
+              CableBlueprint "coaxial"
+              ├─ Region  :core  Circle(0.0105)  conductor, ρ = 2.35807e-8, μr = 1.05888
+              ├─ Region  :core_semicon_inner  Annulus(0.0105, 0.0115)  semicon, ρ = 1000.0, εr = 1000.0
+              ├─ Region  :core_insulation  Annulus(0.0115, 0.0195)  insulator, εr = 2.3
+              ├─ Region  :core_semicon_outer  Annulus(0.0195, 0.0205)  semicon, ρ = 1000.0, εr = 1000.0
+              ├─ Region  :sheath  Annulus(0.0205, 0.0215)  conductor, ρ = 1.7241e-8, μr = 1.0
+              ├─ Region  :sheath_bedding  Annulus(0.0215, 0.0245)  insulator, εr = 2.3
+              ├─ Region  :armour  Annulus(0.0245, 0.0285)  conductor, ρ = 2.42701e-7, μr = 5.87158
+              └─ Region  :armour_jacket  Annulus(0.0285, 0.0325)  insulator, εr = 2.3"""
+        # A declared part prints its pattern and its offset, which the design resolves.
+        @test sprint(show, MIME"text/plain"(), armour) ==
+              """
+              Lay  LayRatio(10.0)
+              └─ Repeat  CircularPattern(40; r = 0.0265)
+                 └─ Region  :armour_wires  Circle(0.002)  conductor, ρ = 1.7475e-7, μr = 36.6326"""
+        @test sprint(show, MIME"text/plain"(), Region(:jacket, Offset(1.0e-3), polymer)) ==
+              "Region  :jacket  Offset(0.001)  insulator, εr = 2.3"
+        # The 1 kV cable of the references places three insulated sectors in an enclosure,
+        # inside a neutral of 30 wires. A placed part prints below its placement, and a
+        # region of the blueprint prints with its placement off the origin.
+        span, t = deg2rad(119.0), 1.1e-3
+        sector = Sector(0, 10.24e-3, span, t / sind(60), 1.02e-3, Placement(0, 0))
+        r_wire, r_center, r_outer = 0.79e-3, 14.36e-3, 17.25e-3
+        three = build(CableDesign, "NAYCWY_3x95_30x2_5",
+            Enclosure(Region(:filler, Circle(r_center - r_wire), pvc),
+                Tuple(Placement(0.0,
+                          0.0,
+                          θ) => Stack(
+                          Terminal(name, Region(name, sector, aluminum)),
+                          Region(Symbol(name, :_insulation), Offset(t), pvc))
+                for (name, θ) in ((:a, 0.0), (:b, 2π / 3), (:c, 4π / 3)))),
+            Terminal(:neutral,
+                Group(Region(:neutral_fill, Offset(2r_wire), pvc),
+                    Repeat(CircularPattern(30; r = Offset(0)),
+                        Region(:neutral_wires, Circle(r_wire), copper)))),
+            Region(:jacket, Offset(r_outer - r_center - r_wire), pvc))
+        @test sprint(show, MIME"text/plain"(), three) ==
+              """
+              CableDesign "NAYCWY_3x95_30x2_5"
+              ├─ Enclosure  :filler  Circle(0.01357) with 3 holes  insulator, εr = 8.0
+              │  ├─ at (0.0, 0.0)
+              │  │  └─ Stack
+              │  │     ├─ Terminal :a
+              │  │     │  └─ Region  :a  Sector(0.0, 0.01024, 2.07694, 0.00127017, 0.00102)  conductor, ρ = 2.8264e-8, μr = 1.0
+              │  │     └─ Region  :a_insulation  ArcPolygon of 6 curves with 1 hole  insulator, εr = 8.0
+              │  ├─ at (0.0, 0.0), φ = 2.0944
+              │  │  └─ Stack
+              │  │     ├─ Terminal :b
+              │  │     │  └─ Region  :b  Sector(0.0, 0.01024, 2.07694, 0.00127017, 0.00102)  conductor, ρ = 2.8264e-8, μr = 1.0
+              │  │     └─ Region  :b_insulation  ArcPolygon of 6 curves with 1 hole  insulator, εr = 8.0
+              │  └─ at (0.0, 0.0), φ = 4.18879
+              │     └─ Stack
+              │        ├─ Terminal :c
+              │        │  └─ Region  :c  Sector(0.0, 0.01024, 2.07694, 0.00127017, 0.00102)  conductor, ρ = 2.8264e-8, μr = 1.0
+              │        └─ Region  :c_insulation  ArcPolygon of 6 curves with 1 hole  insulator, εr = 8.0
+              ├─ Terminal :neutral
+              │  └─ Group  :neutral_fill  Annulus(0.01357, 0.01515) with 30 holes  insulator, εr = 8.0
+              │     └─ Repeat  30 placements
+              │        └─ Region  :neutral_wires  Circle(0.00079)  conductor, ρ = 1.7241e-8, μr = 1.0
+              └─ Region  :jacket  Annulus(0.01515, 0.01725)  insulator, εr = 8.0"""
+        @test sprint(show, MIME"text/plain"(), last(first(three.tree.parts).components[2])) ==
+              """
+              Stack
+              ├─ Terminal :b
+              │  └─ Region  :b  Sector(0.0, 0.01024, 2.07694, 0.00127017, 0.00102)  conductor, ρ = 2.8264e-8, μr = 1.0
+              └─ Region  :b_insulation  ArcPolygon of 6 curves with 1 hole  insulator, εr = 8.0"""
+        @test sprint(show, MIME"text/plain"(), LineCableModels.flatten(three)) ==
+              """
+              CableBlueprint "NAYCWY_3x95_30x2_5"
+              ├─ Region  :a  Sector(0.0, 0.01024, 2.07694, 0.00127017, 0.00102)  conductor, ρ = 2.8264e-8, μr = 1.0
+              ├─ Region  :a_insulation  ArcPolygon of 6 curves with 1 hole  insulator, εr = 8.0
+              ├─ Region  :b  Sector(0.0, 0.01024, 2.07694, 0.00127017, 0.00102) at (0.0, 0.0), φ = 2.0944  conductor, ρ = 2.8264e-8, μr = 1.0
+              ├─ Region  :b_insulation  ArcPolygon of 6 curves with 1 hole  insulator, εr = 8.0
+              ├─ Region  :c  Sector(0.0, 0.01024, 2.07694, 0.00127017, 0.00102) at (0.0, 0.0), φ = 4.18879  conductor, ρ = 2.8264e-8, μr = 1.0
+              ├─ Region  :c_insulation  ArcPolygon of 6 curves with 1 hole  insulator, εr = 8.0
+              ├─ Region  :filler  Circle(0.01357) with 3 holes  insulator, εr = 8.0
+              ├─ Region  :neutral  Annulus(0.01357, 0.01515)  conductor, ρ = 4.17858e-8, μr = 1.30136
+              └─ Region  :jacket  Annulus(0.01515, 0.01725)  insulator, εr = 8.0"""
+    end
 end

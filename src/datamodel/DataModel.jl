@@ -15,6 +15,8 @@ import ..Commons: build, resolve, validate
 using ..Materials: Material
 using ..Commons: nominal, tolerance
 using SpecialFunctions: ellipe
+import AbstractTrees: children, printnode
+using AbstractTrees: print_tree
 import ..BaseGeometry: Contour, area, perimeter, centroid, support, distance, dimension,
                        draw, istangent, gmd
 using ..BaseGeometry: Placement, Segment, Arc, EllipticArc, Curve, parallel, direction,
@@ -48,5 +50,6 @@ include("blueprint.jl")
 include("packing.jl")
 include("compaction.jl")
 include("builders.jl")
+include("show.jl")
 
 end
