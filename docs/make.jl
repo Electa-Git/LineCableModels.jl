@@ -87,7 +87,6 @@ makedocs(;
         "API reference" => "reference.md",
         "Developers" => Any[
             "Architecture" => "developers/architecture.md",
-            "Rules and patterns" => "developers/rules.md",
             "Architectural tests" => "developers/architectural-tests.md",
             "Conventions" => "developers/conventions.md"
         ],

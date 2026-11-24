@@ -1,8 +1,8 @@
 # Architecture
 
 This page is the architectural specification of LineCableModels. It states the structure
-that the code implements and that every change preserves. The [rules and
-patterns](rules.md) say how to extend the package within that structure, and the
+that the code implements and that every change preserves. The [architectural
+tests](architectural-tests.md) check that structure on every test run, and the
 [conventions](conventions.md) say how the code and its documentation are written.
 
 The package computes the series impedance and the shunt admittance of cable systems per unit
@@ -63,18 +63,13 @@ The formula families are the eight child modules of `Engine`: `InternalImpedance
 `InsulationImpedance`, `InsulationAdmittance`, `SemiconAdmittance`, `EarthReturn`, `Shunt`,
 `Resistivity` and `EarthProperties`.
 
-The structure follows four rules.
+The root module `LineCableModels` defines nothing. It includes the modules and imports
+their names, and it exports or declares public the names that users see. A module references
+the modules before it, its ancestors and its descendants. Each concept has one owner, one
+name and one implementation, and each name has one meaning.
 
-- The root module `LineCableModels` defines nothing. It includes the modules and imports
-  their names. It exports or declares public the names users see.
-- A module references only the modules before it, its ancestors and its descendants.
-- Each concept has one owner, one name and one implementation. Each name has one meaning.
-- A module imports each foreign name explicitly from its owner. Its owner exports or
-  declares public a name that other modules use.
-
-A method that extends a function of another module mentions a type of its own module.
-Constructors belong to the owner of their type. Every file of a module lies under the
-directory of its module file. No core method is defined under `ext/`.
+The [architectural tests](architectural-tests.md) `root module`, `direction`, `ownership`,
+`placement`, `explicit imports` and `names` state what this structure asks of the code.
 
 ## Grammar
 
@@ -89,10 +84,8 @@ directory of its module file. No core method is defined under `ext/`.
 | `defaults(owner)` | the declared option keys and default values of a formula, a formulation or a backend |
 | `select(default, value)` | convert an option to its declared type, or lift a formula selection into its slot |
 
-The grammar belongs to `Commons` however many modules extend it. Any other definition in
-`Commons` is user API, or it is used by methods of two owners outside `Commons`. Each
-definition of `Commons` is exported or public and has a docstring, and its name appears in a
-test under `test/commons/`.
+The grammar belongs to `Commons` however many modules extend it. The architectural test
+`Commons admission` states what else `Commons` contains.
 
 The options are stored in records of two types. `FormulationOptions{O, NT}` is the record of
 a formula or a formulation `O`. `ComputationOptions{B, NT}` is the record of a backend `B`.
@@ -319,11 +312,12 @@ of the field solve belongs to the Gmsh backend.
 
 ### Backends and dispatch
 
-The backends are singletons of `AbstractBackend`. `compute` has three methods in `Engine`.
+The backends are singletons of `AbstractBackend`. `compute` has four methods in `Engine`.
 
 ```julia
 compute(problem, formulation; kw...)                       # the default backend of the formulation type
 compute(backend, problem, formulation; kw...)              # a chosen backend, the options built once
+compute(::LCMBackend, problem, ::CoaxialFormulation, options)  # the computation in process
 compute(backend, problem, formulation, options)            # the fallback: "does not implement"
 ```
 
@@ -357,8 +351,8 @@ it arrives, calls it per point, never the reverse. Its steps are fixed.
 
 At each frequency the loop runs these steps in order.
 
-1. The admittivity of each layer, the described layers of the earth model, their equivalent
-   earth, and `to_buffer!` of the formulation.
+1. The admittivity of each layer and `to_buffer!` of the formulation. The equivalent earth
+   of the frequency comes from the buffers.
 2. The series matrix inside each cable, by the loop recursion of the surface impedances.
 3. The potential matrix inside each cable, by the series chain of the layers.
 4. `to_buffer!` of each distinct formula, then `impedance!` and `potential!` of the
@@ -488,12 +482,9 @@ line `using LineCableModels: Circle` selects the cross-section primitive.
 two halves.
 
 The lexicon lists the sanctioned terms, globally and per module, each with one role: verb,
-noun, qualifier, symbol or preposition. Each name splits into its terms in exactly one way.
-A function is a verb, a verb and its object, a quantity, a qualifier, or a predicate, in at
-most two terms. A field, keyword, constant or module is a noun phrase of at most two terms.
-A type is a noun phrase of at most three terms after `Abstract`. Each rejected word has a
-stated replacement: `check` is `validate`, `get` is the name of the quantity, `data` is the
-name of what it stores.
+noun, qualifier, symbol or preposition. It also lists the rejected words, each with its
+replacement: `check` is `validate`, `get` is the name of the quantity, `data` is the name of
+what it stores.
 
 The register lists, per module and per extension, every function, type and constant the
 module defines, as public or private, each with its meaning. The families list their
@@ -505,51 +496,7 @@ value to a type with a `Val`.
 martins2026 = "the circumferentially averaged earth return of air, earth and mixed systems ..."
 ```
 
-A name enters the register with the maintainers' confirmation, in the change that introduces
-it, and leaves with its definition. Everything else is a method of a registered function or
-type, or of a function of Base, a standard library or a dependency.
-
-## Guards
-
-`test/architecture/` enforces the structure on every test run. Each guard blocks at zero.
-A baseline, a ratchet or a count does not exist.
-
-| Guard | What it checks |
-| --- | --- |
-| ownership | a method that extends a foreign function mentions a type of its own module |
-| placement | a module's files lie under its home, and no core method lies under `ext/` |
-| names | functions and types of different modules have different names, unless they descend from one abstract type of `Commons` |
-| shadowing | a name the root exports means what Base or a standard library exports under it |
-| explicit imports | each foreign name is imported from its owner, and no import is stale |
-| direction | a module references only earlier modules, its ancestors and its descendants |
-| validate returns its subject | every `validate` method returns its first argument or throws |
-| reserved verbs | no function name starts with `check_`, `verify_`, `ensure_`, `require_` or `assert_` |
-| storage vocabulary | no `work`, `scratch`, `storage` or `cache`, and no type ending in `Buffer`, `Storage`, `Scratch` or `Cache` |
-| repeated access names | an access chain's base and its first field differ |
-| symbol switches and probes | a comparison against a Symbol literal, `applicable` and `@eval` are refused, and `isa` appears only in its admitted forms |
-| decisions by absence | `isnothing`, `ismissing`, `something`, a comparison with `nothing` or `missing`, and a `Nothing` argument or parameter are refused |
-| file hygiene | no `tempdir`, `mktempdir`, `tempname` or `homedir` under `src/` or `ext/` |
-| Commons admission | a `Commons` definition is grammar, user API, or shared by two owners |
-| reserved vocabulary | the physical constants and the matrix reductions are used by their names, never redefined |
-| literal fingerprints | the digits of the physical constants appear only in their home |
-| clones of Commons bodies | no function body repeats a public `Commons` body |
-| clones of every body | no function body of at least 90 tokens repeats three quarters of another body's shingles. The rule admits a pair of constructors of package types and a pair of methods of formulas or formulations |
-| the method table over the curves | a generic with a method on one member of the closed `Curve` union has a method for every other member, or one on the union |
-| narrow floats | no number type narrower than `Float64`, and no literal of one, under `src/`, `ext/`, `test/` or `docs/src/` |
-| offset reads | only the methods of the geometry that take an offset, and the reader of the coaxial input, read its field `t` |
-| distance across on a concrete primitive | no `dimension` method on a concrete primitive type: the distance across is one computation over the contour |
-| distance across outside `dimension` and `section` | under `ext/`, no hand computation of the distance across, such as `ro - ri`, `min(w, h)`, `2r` or a bounding box |
-| register | the package defines exactly the names of `names.toml` |
-| local functions | no method is defined inside a function body, and no local is bound to an anonymous function |
-| forwarders | no function is only a second name for one call |
-| root module | the root module only includes, imports, exports and declares names public |
-| boxed captures | no package method's lowered code contains a `Core.Box` |
-| typed values | every field has a concrete type or a bounded parameter, and every constructor types its positional values |
-| `Val` tags | a `Val` appears in three places only: a lift, a literal tag after a formula and a type parameter |
-| formula registry | the identifiers with a `defaults` method, `FORMULAS` and the register agree, and each has a physics method |
-| naming rule | every name is built from sanctioned terms, in the sanctioned form |
-
-A set of planted probes, the negative controls, proves that each guard reports a violation.
-Beside the guards, Aqua checks the project, JET and `@inferred` check the inference of
-`compute`, and the loop's allocation is measured exactly. Under `test/references/`, eleven reference cases hold
-the physics to their rows of record, analytical and finite-element.
+A name and a term enter the file with the maintainers' confirmation, in the change that
+introduces them, and a name leaves with its definition. The architectural tests
+`naming rule`, `register`, `Val tags` and `formula registry` read the file, and their
+descriptions state what each asks of a name.
