@@ -113,6 +113,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
+          fetch-depth: 0 # The report of added waivers reads the base commit.
       - uses: julia-actions/setup-julia@v3
         with:
           version: '1.12'
@@ -121,6 +122,20 @@ jobs:
           cache-compiled: 'false'
           save-always: 'false'
           delete-old-caches: 'false'
+      - name: Report added waivers
+        continue-on-error: true
+        shell: bash
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$BASE" || "$BASE" =~ ^0+$ ]] || ! git cat-file -e "$BASE^{commit}" 2> /dev/null; then
+            echo "No base commit to compare the waivers with."
+            exit 0
+          fi
+          base="$RUNNER_TEMP/waivers-base.toml"
+          git show "$BASE:.github/waivers.toml" > "$base" 2> /dev/null || rm -f "$base"
+          julia --startup-file=no .github/prose/waivers-added.jl "$base" .github/waivers.toml
       - name: Instantiate documentation
         run: julia --project=docs --color=yes -e 'using Pkg; Pkg.instantiate()'
       - name: Generate package-server usage map

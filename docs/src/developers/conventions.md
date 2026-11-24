@@ -172,6 +172,12 @@ reports. A finding is fixed by rewriting the sentence, never by altering the spe
 word or by adding a disable directive. The dictionary gains a word, and a rule changes, only
 by a decision of the maintainers.
 
+Where a rule of Vale misreads a sentence, or is right in general and wrong for that
+sentence, a waiver in `.github/waivers.toml` accepts the finding instead. A waiver gives the
+rule, the file and a part of the paragraph. That text ties it to the paragraph, in the file
+and in the page built from it. Once the rule finds nothing in a paragraph of the file with
+that text, the check reports the waiver as stale and fails.
+
 ## Tests
 
 Every test calls feature code and checks a feature result. It asserts only what the code

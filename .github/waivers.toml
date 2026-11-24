@@ -1,0 +1,18 @@
+# A waiver accepts one finding of a check in a text that is right as it stands. It lives in
+# this file and never in the text. Each entry is a table `[[waiver]]` with six keys, all
+# strings.
+#
+# - `tool` is the check that reads the entry, such as `"vale"`.
+# - `rule` is the name of the rule as the check reports it, such as `"ai-tells.VerbTricolon"`.
+# - `file` is the path of the file from the root of the repository.
+# - `text` is a part of the paragraph of the finding, as the source spells it.
+# - `kind` is `"misfire"` or `"exception"`.
+# - `reason` says why the finding does not apply to the text.
+#
+# The kind `"misfire"` marks a finding where the rule misreads the text. A finding where the
+# rule is right in general and wrong for this text takes the kind `"exception"`.
+#
+# The text of an entry ties it to its paragraph, and a run of spaces and line breaks in either
+# counts as one space. When no finding of its rule lies in a paragraph with that text, the
+# check reports the entry as stale and fails. The entry also covers its text on a page built
+# from the file, where the check ignores the HTML tags and the backticks.
