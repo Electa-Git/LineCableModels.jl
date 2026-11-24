@@ -691,8 +691,8 @@ end
             Lay(Helix(Pitch(0.2); dir = -1, start_angle = 0.1),
                 Repeat(CircularPattern(3; r = Offset(0), start_angle = 0.3, span = π), wire))) ==
               """
-              Lay  Pitch(0.2), dir = -1, start_angle = 0.1
-              └─ Repeat  CircularPattern(3; r = Offset(0.0), start_angle = 0.3, span = 3.14159)
+              Lay  Pitch(0.2), dir = -1, φ0 = 0.1
+              └─ Repeat  CircularPattern(3; r = Offset(0.0), φ0 = 0.3, span = 3.14159)
                  └─ Region  :wire  Circle(0.001)  conductor, ρ = 1.7241e-8, μr = 1.0"""
         @test sprint(show, MIME"text/plain"(), Repeat(LinearPattern(2, 4.0e-3, 0.5), wire)) ==
               """

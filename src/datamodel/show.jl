@@ -90,12 +90,12 @@ function printnode(io::IO, at::Placement)
     return print(io, ", φ = ", at.φ)
 end
 
-# A declared pattern and a helix print as their constructor call, with each argument that
-# differs from its default.
+# A declared pattern and a helix print each argument that differs from its default, an
+# angle under its symbol.
 function printnode(io::IO, pattern::CircularPattern)
     print(io, "CircularPattern(", pattern.n, "; r = ")
     printnode(io, pattern.r)
-    iszero(pattern.start_angle) || print(io, ", start_angle = ", pattern.start_angle)
+    iszero(pattern.start_angle) || print(io, ", φ0 = ", pattern.start_angle)
     pattern.span == 2π || print(io, ", span = ", pattern.span)
     iszero(pattern.gap_frac) || print(io, ", gap_frac = ", pattern.gap_frac)
     return print(io, ")")
@@ -111,7 +111,7 @@ end
 function printnode(io::IO, helix::Helix)
     printnode(io, helix.lay)
     helix.dir == 1 || print(io, ", dir = -1")
-    iszero(helix.start_angle) || print(io, ", start_angle = ", helix.start_angle)
+    iszero(helix.start_angle) || print(io, ", φ0 = ", helix.start_angle)
     return nothing
 end
 printnode(io::IO, lay::LayRatio) = print(io, "LayRatio(", lay.q, ")")
