@@ -96,5 +96,5 @@ end
 
 # The Gmsh extension declares the options on Type{GmshBackend}, more specific than this method.
 function defaults(::Type{<:GmshBackend})
-    throw(ArgumentError("the Gmsh backend runs in the Gmsh extension, which `using Gmsh, getdp_jll` loads"))
+    throw(ArgumentError("the Gmsh backend runs in the Gmsh extension, which `using Gmsh, GetDP_jll` loads"))
 end

@@ -185,8 +185,8 @@ Process failures also give the exit code and signal. The run directory stays on 
 """
 function scan(directory::AbstractString, model::FieldModel{T},
         options::ComputationOptions{GmshBackend}) where {T}
-    getdp_jll.is_available() || error("getdp_jll has no GetDP build for $(Sys.MACHINE)")
-    command = addenv(getdp_jll.getdp(),
+    GetDP_jll.is_available() || error("GetDP_jll has no GetDP build for $(Sys.MACHINE)")
+    command = addenv(GetDP_jll.getdp(),
         "LBT_DEFAULT_LIBS" => join(
             (OpenBLAS_jll.libopenblas_path, OpenBLAS32_jll.libopenblas_path), ';'))
     executable = command.exec[1]

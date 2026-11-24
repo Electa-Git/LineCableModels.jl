@@ -4,9 +4,9 @@
 Compute finite-element series impedances and shunt admittances with Gmsh and GetDP.
 Build and mesh the cross-section, solve every frequency, and reduce the terminal matrices.
 
-Gmsh comes from Gmsh.jl and the gmsh_jll that it loads, GetDP from getdp_jll, and the BLAS
+Gmsh comes from Gmsh.jl and the gmsh_jll that it loads, GetDP from GetDP_jll, and the BLAS
 libraries of GetDP from OpenBLAS_jll and OpenBLAS32_jll. A build of GetDP of your own is
-selected through getdp_jll's `getdp_path` preference. A run writes its inputs, meshes, logs
+selected through GetDP_jll's `getdp_path` preference. A run writes its inputs, meshes, logs
 and results under `.linecablemodels/fem` of the current directory. The extension decodes
 the native outputs of its runs, and no module under `src/` reads a file.
 """
@@ -19,7 +19,7 @@ using Printf: @sprintf
 using LinearAlgebra: ldiv!
 using OpenBLAS32_jll: OpenBLAS32_jll
 using OpenBLAS_jll: OpenBLAS_jll
-using getdp_jll: getdp_jll
+using GetDP_jll: GetDP_jll
 import LineCableModels.Commons: build, compute, defaults, validate
 using LineCableModels.Commons: ComputationOptions, resolve, nominal, tolerance
 using LineCableModels.Materials: Material

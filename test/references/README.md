@@ -12,7 +12,7 @@ The case `three_cores_steel_pipe` uses `order = 20`. The FEM rows come from the 
 the FEM test of the suite, `FEM(; bundle = false, kron = false, transposition = false)`. They
 hold 11 of the frequencies, and the table gives their run.
 
-The build of record is getdp_jll 3.5.1+0 and Gmsh 4.15.2 on x86_64 Linux. On it,
+The build of record is GetDP 3.5.1 at its commit `065ad5d0` and Gmsh 4.15.2 on x86_64 Linux. On it,
 a second run with one BLAS thread and a run directory's path of the same length reproduces
 every FEM entry exactly. The suite compares them at 1e-6. On another build,
 the suite skips that comparison and warns with both builds.
@@ -206,7 +206,7 @@ of its 1098 pressed wires takes 20 GB there and more than 48 GB at 1.58 MHz.
 The seventh, `cable_30kv_630mm2_trefoil`, computes the cables of the example `examples/cable_30kv_630mm2_trefoil.jl` at
 the 50 multiples of 50 Hz up to 2500 Hz. Both formulations remove its grounded screens by Kron reduction and transpose its phases.
 Every system lies in earth of 100 Ω·m (εr 10). Each script ran once on this tree, with Gmsh 4.15.2 and
-getdp_jll 3.5.1+0 on x86_64 Linux. The run is the folder of its results under `.linecablemodels/cases/<case>/`. Run each script from the repository
+GetDP 3.5.1 at its commit `065ad5d0` on x86_64 Linux. The run is the folder of its results under `.linecablemodels/cases/<case>/`. Run each script from the repository
 root as `julia --project=docs test/manual/cases/<case>.jl`.
 
 | Case | System | Run |

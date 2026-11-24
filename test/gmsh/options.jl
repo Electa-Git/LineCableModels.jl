@@ -1,5 +1,5 @@
 using Gmsh
-using getdp_jll
+using GetDP_jll
 using LineCableModels.Commons: ComputationOptions, defaults
 using LineCableModels.Engine: GmshBackend
 

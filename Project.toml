@@ -13,25 +13,21 @@ Printf = "de0858da-6303-5e67-8744-51eddeeeb8d7"
 QuadGK = "1fd47b50-473d-5c70-9696-f719f8f3bcdc"
 SpecialFunctions = "276daf66-3868-5448-9aa4-cd146d93841b"
 
-[sources]
-# Interim until getdp_jll is in General.
-getdp_jll = {url = "https://github.com/amaurigmartins/getdp_jll.jl", rev = "fe7a297736e53840407551a42cd1800207737cde"}
-
 [weakdeps]
 Arblib = "fb37089c-8514-4489-9461-98f9c8763369"
 ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
 GeometryBasics = "5c1252a2-5f33-56bf-86c9-59e7332b4326"
+GetDP_jll = "64fe771e-770e-5521-a1a6-84a20a48b0cb"
 Gmsh = "705231aa-382f-11e9-3f0c-b7cb4346fdeb"
 IntervalArithmetic = "d1acc4aa-44c8-5952-acd4-ba5d80a2a253"
 Makie = "ee78f7c6-11fb-53f2-987a-cfe4a2b5a57a"
 Measurements = "eff96d63-e80a-5855-80a2-b1b0885c5ab7"
 OpenBLAS32_jll = "656ef2d0-ae68-5445-9ca0-591084a874a2"
 OpenBLAS_jll = "4536629a-c528-5b80-bd46-f80d51c5b363"
-getdp_jll = "748e3284-65fd-5b96-9e8f-f6d9cd1a6898"
 
 [extensions]
 LineCableModelsForwardDiffExt = "ForwardDiff"
-LineCableModelsGmshExt = ["Gmsh", "getdp_jll", "OpenBLAS32_jll", "OpenBLAS_jll"]
+LineCableModelsGmshExt = ["Gmsh", "GetDP_jll", "OpenBLAS32_jll", "OpenBLAS_jll"]
 LineCableModelsIntervalArithmeticExt = ["IntervalArithmetic", "Arblib"]
 LineCableModelsMakieExt = ["Makie", "GeometryBasics"]
 LineCableModelsMeasurementsExt = "Measurements"
@@ -44,6 +40,7 @@ DocStringExtensions = "0.9.3, 0.10"
 ExplicitImports = "1.15"
 ForwardDiff = "0.10, 1"
 GeometryBasics = "0.5"
+GetDP_jll = "3.5.1"
 Gmsh = "0.3.1"
 InteractiveUtils = "1"
 IntervalArithmetic = "1.0.10"
@@ -62,7 +59,6 @@ REPL = "1"
 SpecialFunctions = "2.5"
 TOML = "1"
 Test = "1"
-getdp_jll = "3.5.1"
 julia = "1.12"
 
 [extras]
@@ -71,6 +67,7 @@ Arblib = "fb37089c-8514-4489-9461-98f9c8763369"
 ExplicitImports = "7d51a73a-1435-4ff3-83d9-f097790105c7"
 ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
 GeometryBasics = "5c1252a2-5f33-56bf-86c9-59e7332b4326"
+GetDP_jll = "64fe771e-770e-5521-a1a6-84a20a48b0cb"
 Gmsh = "705231aa-382f-11e9-3f0c-b7cb4346fdeb"
 InteractiveUtils = "b77e0a4c-d291-57a0-90e8-8db25a27a240"
 IntervalArithmetic = "d1acc4aa-44c8-5952-acd4-ba5d80a2a253"
@@ -83,7 +80,6 @@ OpenBLAS_jll = "4536629a-c528-5b80-bd46-f80d51c5b363"
 REPL = "3fa0cd96-eef1-5676-8a61-b3b8758bbffb"
 TOML = "fa267f1f-6049-4f14-aa54-33bafae1ed76"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
-getdp_jll = "748e3284-65fd-5b96-9e8f-f6d9cd1a6898"
 
 [targets]
-test = ["Aqua", "Arblib", "ExplicitImports", "ForwardDiff", "GeometryBasics", "Gmsh", "InteractiveUtils", "IntervalArithmetic", "JET", "JuliaSyntax", "Makie", "Measurements", "OpenBLAS32_jll", "OpenBLAS_jll", "REPL", "TOML", "Test", "getdp_jll"]
+test = ["Aqua", "Arblib", "ExplicitImports", "ForwardDiff", "GeometryBasics", "GetDP_jll", "Gmsh", "InteractiveUtils", "IntervalArithmetic", "JET", "JuliaSyntax", "Makie", "Measurements", "OpenBLAS32_jll", "OpenBLAS_jll", "REPL", "TOML", "Test"]

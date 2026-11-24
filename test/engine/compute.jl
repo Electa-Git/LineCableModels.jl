@@ -130,7 +130,7 @@ end
                  "try compute(problem, FEM()) catch err; println(sprint(showerror, err)) end"
         command = `$(Base.julia_cmd()) --startup-file=no --project=$(Base.active_project()) -e $script`
         message = "ArgumentError: the Gmsh backend runs in the Gmsh extension, " *
-                  "which `using Gmsh, getdp_jll` loads"
+                  "which `using Gmsh, GetDP_jll` loads"
         @test readlines(command) == [message]
     end
 

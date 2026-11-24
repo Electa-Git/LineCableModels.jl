@@ -8,7 +8,7 @@
 #     `julia --project=docs test/manual/cases/cable_220kv_milliken_1x2500_252_trefoil.jl`
 # Results: `.linecablemodels/cases/cable_220kv_milliken_1x2500_252_trefoil/<yyyymmdd-HHMMSS>/matrices.csv`
 
-using LineCableModels, Gmsh, getdp_jll, Dates, LinearAlgebra, Printf
+using LineCableModels, Gmsh, GetDP_jll, Dates, LinearAlgebra, Printf
 
 case = "cable_220kv_milliken_1x2500_252_trefoil"
 description = "Three 220 kV cables with a segmental core of 2500 mm² in a trefoil 1 m " *

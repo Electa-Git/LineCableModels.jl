@@ -360,6 +360,6 @@ end
             CableSystem, [wire, wire], [Placement(0.0, -1.0), Placement(1.0, -1.0)];
             connections = [(core = 1,), (core = 2,)], id = "two_wires", line_length = 1.0)
         problem = LineParametersProblem(system, homogeneous(rho = 100); frequencies = [50.0])
-        @test_throws "using Gmsh, getdp_jll" compute(problem, FEM())
+        @test_throws "using Gmsh, GetDP_jll" compute(problem, FEM())
     end
 end

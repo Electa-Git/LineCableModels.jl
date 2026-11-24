@@ -1,5 +1,5 @@
 using Documenter, DocumenterCitations, Literate, LineCableModels, Measurements, ForwardDiff,
-      Gmsh, getdp_jll, IntervalArithmetic, Arblib, CairoMakie
+      Gmsh, GetDP_jll, IntervalArithmetic, Arblib, CairoMakie
 using TOML
 
 const GmshExt = Base.get_extension(LineCableModels, :LineCableModelsGmshExt)

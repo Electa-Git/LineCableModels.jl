@@ -7,7 +7,7 @@
 #     `julia --project=docs test/manual/cases/cable_132kv_630mm2_flathor.jl`
 # Results: `.linecablemodels/cases/cable_132kv_630mm2_flathor/<yyyymmdd-HHMMSS>/matrices.csv`
 
-using LineCableModels, Gmsh, getdp_jll, Dates, LinearAlgebra, Printf
+using LineCableModels, Gmsh, GetDP_jll, Dates, LinearAlgebra, Printf
 
 case = "cable_132kv_630mm2_flathor"
 description = "Three 132 kV cables of 630 mm² in a horizontal flat formation 1 m deep, " *

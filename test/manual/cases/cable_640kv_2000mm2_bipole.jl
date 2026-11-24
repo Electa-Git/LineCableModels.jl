@@ -7,7 +7,7 @@
 #     `julia --project=docs test/manual/cases/cable_640kv_2000mm2_bipole.jl`
 # Results: `.linecablemodels/cases/cable_640kv_2000mm2_bipole/<yyyymmdd-HHMMSS>/matrices.csv`
 
-using LineCableModels, Gmsh, getdp_jll, Dates, LinearAlgebra, Printf
+using LineCableModels, Gmsh, GetDP_jll, Dates, LinearAlgebra, Printf
 
 case = "cable_640kv_2000mm2_bipole"
 description = "Two 640 kV cables of 2000 mm² 1 m apart at 1 m depth, the core, the lead " *
