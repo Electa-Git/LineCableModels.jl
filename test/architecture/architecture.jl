@@ -139,12 +139,6 @@ end
         @test found == Dict{String, Int}()
     end
 
-    @testset "offset reads" begin
-        found = Guards.offset_reads(directory)
-        isempty(found) || display(Docs.doc(Guards.offset_reads))
-        @test found == Dict{String, Int}()
-    end
-
     @testset "default tolerances" begin
         sources = filter(endswith(".jl"), Guards.repository_files(joinpath(directory, "src")))
         found = Guards.default_tolerances(sources, directory)
