@@ -2249,14 +2249,14 @@ function assignments(scope, name)
     return found
 end
 
-# Whether `node` is the result of a protocol call: the call, an assignment from it, or a
-# local that every assignment in its scope takes from such a call.
-function protocol_result(node)
-    calls(node, PROTOCOL) && return true
-    kind(node) == K"=" && numchildren(node) == 2 && return calls(node[2], PROTOCOL)
+# Whether `node` is the result of a call to one of `functions`: the call, an assignment from
+# it, or a local that every assignment in its scope takes from such a call.
+function protocol_result(node, functions)
+    calls(node, functions) && return true
+    kind(node) == K"=" && numchildren(node) == 2 && return calls(node[2], functions)
     kind(node) == K"Identifier" || return false
     assigned = assignments(scope(node), node.val)
-    return !isempty(assigned) && all(value -> calls(value, PROTOCOL), assigned)
+    return !isempty(assigned) && all(value -> calls(value, functions), assigned)
 end
 
 # The call whose callee is `node`, qualified or not, or nothing.
@@ -2273,70 +2273,114 @@ end
 """
     absences(files, directory)
 
-Decisions by absence: the places where the code of `files` reads `nothing` or `missing`.
+Decisions by absence: the places where the code of `files` tests `nothing` or `missing`, or
+lets one enter a function.
 
 # Measures
 
-Four forms, counted per file under the key `"<file> | <form>"`. The guard reads the
-spelling of the source and resolves no binding.
+Each form counts per file under the key `"<file> | <form>"`. The guard reads the spelling
+of the source and resolves no binding.
 
 - `comparison`: a `==`, `===`, `!=` or `!==` with `nothing` or `missing` on either side.
 - `isnothing`, `ismissing`, `something`: each occurrence of the name. A name that the code
   passes as a value counts like a call, as in `filter(!isnothing, values)`.
 - `argument`: an argument annotated `Nothing` or `Missing`, positional or keyword. The
   arguments of an anonymous function and of a `do` block count.
+- `default`: `nothing` or `missing` after the `=` of an argument, positional or keyword, in
+  the signature of a method or of an anonymous function.
+- `passed`: `nothing` or `missing` as an argument of a call, positional or keyword, as in
+  `f(x, nothing)` or `f(x; layout = nothing)`.
 - `parameter`: `Nothing` or `Missing` between braces, as in `Union{Nothing, T}` or
   `Vector{Missing}`, wherever the code writes the type.
 
-The guard does not read a returned `nothing`, a default `= nothing` that no comparison
-reads, `x isa Nothing`, or a field typed `Nothing`. It does not read another value that
-stands for "none", such as a count of `-1`, a `NaN` or a tuple with its ends reversed.
+The guard does not read a returned `nothing`, a `nothing` that the code assigns to a local
+or stores in a tuple, `x isa Nothing`, or a field typed `Nothing`. It does not read the
+result of a call that the code passes on, as in `g(f(x))`. It does not read another value
+that stands for "none", such as a count of `-1`, a `NaN` or a tuple with its ends reversed.
 
 # Failure it prevents
 
-A function that takes `nothing` as an argument is two functions under one name. When a
-function returns it, each caller tests the result before it computes. Dispatch does not
-see these branches. The first part of a cable has no part inside it, and the package says
-so with a type: `resolve(::EmptyBoundary, primitive)` is a method of its own.
+A `nothing` that enters a function and switches what it does makes two functions of one
+name, and dispatch does not see the branch. A made-up value of the result's type, such as
+a record of zeros, is one that each reader must test before it computes.
+`compartments(shape)` in the Gmsh extension declares `::Union{Nothing, NamedTuple}`, and
+its two callers test the result where they call it.
 
 # Exemptions
 
 The guard does not count a comparison with `nothing`, a call of `isnothing` or a call of
-`something` on one of these operands. For the two calls, the operand is the first
-argument.
+`something` on the result of a function that declares `nothing`. For the two calls, the
+operand is the first argument. A function declares `nothing` in one of two ways:
 
-- A call of `iterate`, `findfirst`, `findnext`, `findlast`, `findprev`, `match`, `tryparse`
-  or `which`. The guard compares the last name of the callee: `Sys.which` passes, and so
-  does any other function with one of these eight names.
-- An assignment from such a call, as in `(i = findfirst(f, values)) === nothing`.
-- A local that every assignment in its scope takes from such a call. The scope is the
-  nearest enclosing function, anonymous function or `do` block. The guard counts a local
-  that a function assigns and that an anonymous function inside it tests.
+- A method of it has a return annotation that is a `Union` naming `Nothing`, as
+  `pack(outline, places, radii)::Union{Nothing, Vector{NTuple{2, T}}} where {T}`. That
+  `Nothing` does not count, and the method can be long or short, with `where` or without.
+- It is `iterate`, `findfirst`, `findnext`, `findlast`, `findprev`, `match`, `tryparse` or
+  `which`, which return `nothing` by the documentation of Julia.
 
-The guard exempts no comparison with `missing` and no `ismissing`. It exempts no
-`isnothing` or `something` that the code passes as a value.
+The result of such a function is its call, or an assignment from its call, as in
+`(i = findfirst(f, values)) === nothing`. A local is such a result too when every
+assignment in its scope takes its value from such a call. The scope is the nearest
+enclosing function, anonymous function or `do` block.
+
+The guard compares the last name of a function. One method with the annotation exempts
+the calls of each method of that name, in each module, and `Sys.which` passes like any
+other function named `which`. The guard counts a `Missing` in the declaring annotation and
+a `Nothing` nested deeper in it. It also counts a local that a function assigns and that
+an anonymous function inside it tests. It exempts no comparison with `missing` and no
+`ismissing`. It exempts no `isnothing` or `something` that the code passes as a value.
 
 # A hit asks
 
 Find what the absent value decides at that place.
 
-- A function that can find none returns the empty member of its result. Such a member is
-  an empty vector or interval, a count of zero, `Inf` for a distance that never
-  degenerates, or a type such as `EmptyBoundary`.
-- An argument that switches what a function does becomes one method per case.
+- A function that finds none returns `nothing` and declares `::Union{Nothing, T}` in the
+  return annotation of its method. Test the result where the code calls the function.
+- A caller that does not choose calls a method of the function without that argument. Or
+  the argument takes a default that is one of its values, as `packing = Packing` of
+  `stranded`.
+- Dispatch on a type of its own for a part of a declaration that can be vacant, as in
+  `resolve(::EmptyBoundary, primitive)`.
 - A function of Julia that says "none" with `nothing`: test its result where the call
-  returns it, and pass it no further.
+  returns it.
 
-Do not replace `nothing` with another value. A count of `-1` or a tuple with its ends
-reversed is the same branch, and this guard does not read it. Bring the hit to the
-maintainers, with the function and its callers, when the type of the result has no empty
-member. Do the same when the function of Julia is not one of the eight.
+The empty set and a quantity at its limit, such as `Inf` for a distance that never
+degenerates, are values of the domain. Do not write a value of the result's type for
+"none", such as a record of zeros or a tuple with its ends reversed. Each reader then
+tests it, and this guard does not read it. Bring the hit to the maintainers when a vacant
+part has no type of its own, since the maintainers name types. Do the same for a function
+of Julia outside the eight, and for a form in the code without the failure.
 """
 function absences(files, directory)
     found = Dict{String, Int}()
-    for file in files
+    trees = [file => parse_source(file) for file in files]
+    # The functions that declare `nothing`, by their last name, and the return annotations
+    # that declare it: `R` in `f(x)::R`, `f(x)::R where {T}` and `f(x::T)::R where {T} = …`,
+    # a `Union` that names `Nothing`.
+    functions, declarations = Set{Symbol}(PROTOCOL), SyntaxNode[]
+    for (_, tree) in trees
+        visit(tree) do node
+            kind(node) == K"function" && numchildren(node) == 2 || return true
+            signature = node[1]
+            while kind(signature) == K"where" && numchildren(signature) == 2
+                signature = signature[1]
+            end
+            kind(signature) == K"::" && numchildren(signature) == 2 &&
+            kind(signature[1]) == K"call" || return true
+            annotation = signature[2]
+            kind(annotation) == K"where" && (annotation = annotation[1])
+            kind(annotation) == K"curly" && syntax_name(annotation[1]) == (:Union,) &&
+            any(member -> syntax_name(member) in NOTHING_TYPES,
+                children(annotation)[2:end]) || return true
+            name = definition_name(node)
+            name === nothing || push!(functions, name)
+            push!(declarations, annotation)
+            return true
+        end
+    end
+    for (file, tree) in trees
         path = relative(file, directory)
-        visit(parse_source(file)) do node
+        visit(tree) do node
             k = kind(node)
             operands = binary(node)
             if operands !== nothing && syntax_name(operands[1]) in EQUALITIES
@@ -2344,21 +2388,51 @@ function absences(files, directory)
                 for (value, other) in ((left, right), (right, left))
                     name = syntax_name(value)
                     name in ABSENT_VALUES || continue
-                    name == (:nothing,) && protocol_result(other) && continue
+                    name == (:nothing,) && protocol_result(other, functions) && continue
                     count!(found, string(path, " | comparison"))
                 end
             elseif k == K"Identifier" && node.val in (:isnothing, :ismissing, :something)
                 call = callee_call(node)
                 node.val !== :ismissing && call !== nothing && numchildren(call) > 1 &&
-                    protocol_result(call[2]) && return true
+                    protocol_result(call[2], functions) && return true
                 count!(found, string(path, " | ", node.val))
+            elseif k == K"Identifier" && node.val in (:nothing, :missing)
+                # After the `=` of an argument in a signature, the value is a default. In a
+                # call, the code passes it. An operand of a comparison is neither.
+                parent = node.parent
+                after = kind(parent) == K"=" && numchildren(parent) == 2 &&
+                        parent[2] === node
+                holder = after ? parent.parent : parent
+                kind(holder) == K"parameters" && (holder = holder.parent)
+                if kind(holder) == K"tuple"
+                    after && holder.parent !== nothing && kind(holder.parent) == K"->" &&
+                        holder.parent[1] === holder &&
+                        count!(found, string(path, " | default"))
+                elseif kind(holder) == K"call" && is_prefix_call(holder)
+                    signature = holder
+                    while signature.parent !== nothing &&
+                              kind(signature.parent) in (K"where", K"::") &&
+                              signature.parent[1] === signature
+                        signature = signature.parent
+                    end
+                    if signature.parent !== nothing &&
+                       kind(signature.parent) == K"function" &&
+                       signature.parent[1] === signature
+                        after && count!(found, string(path, " | default"))
+                    elseif !(syntax_name(holder[1]) in EQUALITIES)
+                        count!(found, string(path, " | passed"))
+                    end
+                end
             elseif k == K"::" && syntax_name(last_child(node)) in ABSENT_TYPES &&
                    typed_argument(node)
                 count!(found, string(path, " | argument"))
             elseif k == K"curly"
+                declared = any(declaration -> declaration === node, declarations)
                 for parameter in children(node)[2:end]
-                    syntax_name(parameter) in ABSENT_TYPES &&
-                        count!(found, string(path, " | parameter"))
+                    name = syntax_name(parameter)
+                    name in ABSENT_TYPES || continue
+                    declared && name in NOTHING_TYPES && continue
+                    count!(found, string(path, " | parameter"))
                 end
             end
             return true

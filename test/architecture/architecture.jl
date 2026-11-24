@@ -367,10 +367,12 @@ end
             "src/listed.jl:95 | typed | 2 = false" => 1)
         @test Guards.absences(files, directory) == Dict{String, Int}(
             "src/absence.jl | argument" => 9,
-            "src/absence.jl | comparison" => 9,
+            "src/absence.jl | comparison" => 11,
+            "src/absence.jl | default" => 6,
             "src/absence.jl | ismissing" => 1,
-            "src/absence.jl | isnothing" => 4,
+            "src/absence.jl | isnothing" => 5,
             "src/absence.jl | parameter" => 7,
+            "src/absence.jl | passed" => 2,
             "src/absence.jl | something" => 1)
         @test Guards.file_hygiene(files, directory) == Dict{String, Int}(
             "ext/hygiene.jl | homedir" => 1,

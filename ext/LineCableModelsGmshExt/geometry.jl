@@ -415,7 +415,7 @@ plan's radial placements exactly. Return `geometry`.
 function cut!(geometry::Geometry, shape::PerforatedShape)
     cut!(geometry, Contour(shape))
     plan = compartments(shape)
-    isempty(plan.holes) && return geometry
+    plan === nothing && return geometry
     cx, cy = plan.center
     inner = Circle(plan.inner_radius, Placement(cx, cy))
     outer = Circle(plan.outer_radius, Placement(cx, cy))
@@ -517,31 +517,22 @@ end
 $(TYPEDSIGNATURES)
 
 Return the course plan of `shape`, whose dimensions and coordinates are in \\[m\\]
-and angles in \\[rad\\]. A plan with no wires denotes a fill without a tangent course.
+and angles in \\[rad\\], or `nothing` for a fill without a tangent course.
 """
-function compartments(shape::PerforatedShape)
+function compartments(shape::PerforatedShape)::Union{Nothing, NamedTuple}
     return compartments(shape, shape.outer)
 end
 
-"""
-$(TYPEDSIGNATURES)
-
-Return a plan with no wires for a `shape` whose `outer` is not an annulus. Plan radii and
-coordinates are in \\[m\\], and angles are in \\[rad\\].
-"""
-function compartments(::PerforatedShape, ::AbstractShape)
-    return (center = (0.0, 0.0), inner_radius = 0.0, outer_radius = 0.0,
-        shell_outer_radius = 0.0, angles = Float64[], holes = Circle{Float64}[],
-        outer_spans = NTuple{2, Float64}[])
-end
+# A fill whose container is not an annulus has no tangent course.
+compartments(::PerforatedShape, ::AbstractShape) = nothing
 
 """
 $(TYPEDSIGNATURES)
 
-Return the course of circular wires tangent to the inner circle of `outer`, or a plan
-with no wires. Each wire touches the inner circle and the contact circle, and each cutout
-touches the contact circle and the outer circle, by `istangent`. The contact circle is
-the inner circle of the cutouts. Without cutouts, it is the outer circle when every wire
+Return the course of circular wires tangent to the inner circle of `outer`, or `nothing`
+where it has none. Each wire touches the inner circle and the contact circle, and each
+cutout touches the contact circle and the outer circle, by `istangent`. The contact circle
+is the inner circle of the cutouts. Without cutouts, it is the outer circle when every wire
 touches it, else the circle through the outer point of the first wire. Record the center
 and inner, contact, and shell radii \\[m\\], the wires and their angles \\[rad\\], and the
 shell's free angular spans \\[rad\\].
@@ -551,17 +542,16 @@ Convert the cutouts of `shape` to `Float64` and calculate their free spans in th
 Record the free spans' start angles in the page's frame.
 """
 function compartments(shape::PerforatedShape, outer::Annulus)
-    plan = invoke(compartments, Tuple{PerforatedShape, AbstractShape}, shape, outer)
-    isempty(shape.holes) && return plan
-    iszero(outer.ri) && return plan
+    isempty(shape.holes) && return nothing
+    iszero(outer.ri) && return nothing
     center = (Float64(outer.at.x), Float64(outer.at.y))
     wires = [hole for hole in shape.holes if hole isa Circle]
     cutouts = [hole
                for hole in shape.holes
                if hole isa Sector && iszero(hole.apex) && iszero(nominal(hole.fillet))]
-    length(wires) + length(cutouts) == length(shape.holes) || return plan
-    isempty(wires) && return plan
-    all(wire -> istangent(wire, Circle(outer.ri, outer.at)), wires) || return plan
+    length(wires) + length(cutouts) == length(shape.holes) || return nothing
+    isempty(wires) && return nothing
+    all(wire -> istangent(wire, Circle(outer.ri, outer.at)), wires) || return nothing
     rim = Circle(outer.ro, outer.at)
     contact_radius = if !isempty(cutouts)
         Float64(first(cutouts).ri)
@@ -572,9 +562,9 @@ function compartments(shape::PerforatedShape, outer::Annulus)
             Float64(first(wires).at.y) - center[2]) + Float64(first(wires).r)
     end
     contact = Circle(contact_radius, outer.at)
-    all(wire -> istangent(wire, contact), wires) || return plan
+    all(wire -> istangent(wire, contact), wires) || return nothing
     all(sector -> istangent(sector, contact) && istangent(sector, rim), cutouts) ||
-        return plan
+        return nothing
     φ = Float64(outer.at.φ)
     entries = Tuple{Float64, Circle{Float64}}[]
     for wire in wires
@@ -589,9 +579,9 @@ function compartments(shape::PerforatedShape, outer::Annulus)
                    convert(Placement{Float64}, sector.at)) for sector in cutouts]
     tolerance = 1e-12 * max(Float64(outer.ro), contact_radius, 1.0)
     for sector in sectors
-        isapprox(sector.at.x, center[1]; rtol = 0, atol = tolerance) || return plan
-        isapprox(sector.at.y, center[2]; rtol = 0, atol = tolerance) || return plan
-        1e-12 < sector.span < 2π - 1e-12 || return plan
+        isapprox(sector.at.x, center[1]; rtol = 0, atol = tolerance) || return nothing
+        isapprox(sector.at.y, center[2]; rtol = 0, atol = tolerance) || return nothing
+        1e-12 < sector.span < 2π - 1e-12 || return nothing
     end
     shell = contact_radius != Float64(outer.ro)
     spans = NTuple{2, Float64}[]
@@ -618,7 +608,7 @@ function compartments(shape::PerforatedShape, outer::Annulus)
                     push!(merged, interval)
                     continue
                 end
-                interval[1] < last(merged)[2] - 1e-12 && return plan
+                interval[1] < last(merged)[2] - 1e-12 && return nothing
                 merged[end] = (last(merged)[1], max(last(merged)[2], interval[2]))
             end
             cursor = 0.0
@@ -635,7 +625,7 @@ function compartments(shape::PerforatedShape, outer::Annulus)
         angles = first.(entries)
         separations = [mod(angles[mod1(i + 1, length(angles))] - angles[i], 2π)
                        for i in eachindex(angles)]
-        minimum(separations) > 1e-12 || return plan
+        minimum(separations) > 1e-12 || return nothing
     end
     return (center = center, inner_radius = Float64(outer.ri),
         outer_radius = contact_radius, shell_outer_radius = Float64(outer.ro),
@@ -688,7 +678,7 @@ are in \\[m\\] and angles in \\[rad\\]. Return tags of plane surfaces.
 """
 function faces!(geometry::Geometry, shape::PerforatedShape)
     plan = compartments(shape)
-    isempty(plan.holes) && return faces!(geometry, Contour(shape))
+    plan === nothing && return faces!(geometry, Contour(shape))
     surfaces = Int[]
     cx, cy = plan.center
     for i in eachindex(plan.holes)

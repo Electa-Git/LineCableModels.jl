@@ -205,7 +205,7 @@ function pack(outline::Contour{T}, wires::Vector{Circle{T}}) where {T}
         while nominal(s) < 1 && rise > 2e-4
             grown = min(one(T), s * (1 + rise))
             parted = pack(outline, places, grown .* radii)
-            if isempty(parted)
+            if parted === nothing
                 rise /= 2
             else
                 places, s = parted, grown
@@ -224,7 +224,7 @@ end
 $(TYPEDSIGNATURES)
 
 Move the round wires of `radii` at `places` until no wire crosses another wire or the
-outline, and return their places. Return no places when the wires still cross after 60
+outline, and return their places. Return `nothing` when the wires still cross after 60
 moves, or when a wire leaves the region.
 
 A gap is the distance of two wires less their radii. The distance of a wire from a curve
@@ -244,7 +244,7 @@ It stops when no ``Δ`` exceeds ``10^{-10}`` of the least radius, or after 300 r
 move displaces no wire by more than a quarter of the least radius.
 """
 function pack(outline::Contour{T}, places::Vector{NTuple{2, T}},
-        radii::Vector{T}) where {T}
+        radii::Vector{T})::Union{Nothing, Vector{NTuple{2, T}}} where {T}
     reach = minimum(radii)
     for move in 0:60
         pairs = Tuple{Int, Int, T, NTuple{2, T}}[]
@@ -290,7 +290,7 @@ function pack(outline::Contour{T}, places::Vector{NTuple{2, T}},
         places = [place .+ part .* shift for (place, shift) in zip(places, δ)]
         all(in(outline), places) || break
     end
-    return NTuple{2, T}[]
+    return nothing
 end
 
 # The resolved courses of a strand with each wire where it lies packed. `places` lists the

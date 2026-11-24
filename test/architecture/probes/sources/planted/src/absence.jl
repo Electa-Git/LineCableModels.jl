@@ -18,3 +18,12 @@ bounded(x::T) where {T <: Union{Real, Nothing}} = x
 parametric(x::Union{Nothing, Int}, ::Type{Nothing}) = Quantity{Name, Core.Nothing}()
 laundered(xs) = (i = first(xs); i === nothing)
 mixed(xs) = (i = findfirst(isodd, xs); i = first(xs); i === nothing)
+defaulted(x; fallback = nothing) = x
+optional(x, layout = nothing) = x
+anonymous_default = (x = nothing) -> x
+handed(x) = defaulted(x, nothing)
+keyed(x) = defaulted(x; fallback = nothing)
+entered(x, layout) = layout === nothing ? x : layout
+stored(node) = isnothing(node.layout)
+unannotated(xs) = isempty(xs) ? nothing : first(xs)
+unlicensed(xs) = unannotated(xs) === nothing
