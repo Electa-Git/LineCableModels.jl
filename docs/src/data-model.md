@@ -61,7 +61,7 @@ The cross-section of a region is declared by a primitive, a subtype of
   Around another outline, it lies between the outline and its parallel at the distance
   `t`, such as the wall of an elliptical duct.
 
-Every cross-section, declared or resolved, is an [`AbstractShape`](@ref). The function
+Every primitive and every resolved cross-section is an [`AbstractShape`](@ref). The function
 [`boundary`](@ref) returns the outline of a cross-section. The functions [`r_in`](@ref) and
 [`r_ex`](@ref) return the inner and outer radii of a circle, an annulus or a sector.
 

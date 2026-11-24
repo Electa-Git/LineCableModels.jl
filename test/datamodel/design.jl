@@ -677,5 +677,13 @@ end
               ├─ Region  :filler  Circle(0.01357) with 3 holes  insulator, εr = 8.0
               ├─ Region  :neutral  Annulus(0.01357, 0.01515)  conductor, ρ = 4.17858e-8, μr = 1.30136
               └─ Region  :jacket  Annulus(0.01515, 0.01725)  insulator, εr = 8.0"""
+        # A polygon off the origin prints its placement after the count of its vertices.
+        square = [(0.0, 0.0), (1.0e-3, 0.0), (1.0e-3, 1.0e-3), (0.0, 1.0e-3)]
+        @test sprint(show, MIME"text/plain"(),
+            Region(:bar, Polygon(square, Placement(2.0e-3, 0.0, 0.5)), copper)) ==
+              "Region  :bar  Polygon of 4 vertices at (0.002, 0.0), φ = 0.5  " *
+              "conductor, ρ = 1.7241e-8, μr = 1.0"
+        @test sprint(show, MIME"text/plain"(), Region(:bar, Polygon(square), copper)) ==
+              "Region  :bar  Polygon of 4 vertices  conductor, ρ = 1.7241e-8, μr = 1.0"
     end
 end

@@ -12,7 +12,6 @@ function children(node::Enclosure{<:Union{Region, CablePart},
     return node.components
 end
 children(node::Enclosure) = (node.components,)
-children(member::Pair{<:Placement, <:AbstractCablePart}) = (last(member),)
 children(::Union{Region, CablePart}) = ()
 
 printnode(io::IO, design::CableDesign) = print(io, "CableDesign \"", design.id, "\"")
@@ -73,6 +72,9 @@ function printnode(io::IO, shape::Union{Circle, Annulus, Rectangle, Sector, Elli
 end
 function printnode(io::IO, shape::Polygon)
     print(io, "Polygon of ", length(shape.vertices), " vertices")
+    iszero(shape.at.x) && iszero(shape.at.y) && iszero(shape.at.φ) && return nothing
+    print(io, " ")
+    return printnode(io, shape.at)
 end
 function printnode(io::IO, shape::ArcPolygon)
     print(io, "ArcPolygon of ", length(shape.outer), " curves")
