@@ -12,7 +12,7 @@ $(TYPEDFIELDS)
 struct CableDesign{
     T <: Real,
     O <: AbstractCablePart,
-    V <: AbstractVector{<:CablePart},
+    V <: AbstractVector,
     B <: AbstractShape
 }
     "Name of the cable."
