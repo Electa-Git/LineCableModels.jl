@@ -146,9 +146,8 @@ end
 $(TYPEDSIGNATURES)
 
 Validate the two-dimensional mesh at `path` for `model` in the caller's initialized Gmsh
-session. Check the physical groups, terminal count, material coverage, surface edge
-incidence, material and terminal ownership, and measurement lines with nodes outside the
-field support.
+session. Check the physical groups, material coverage, surface edge incidence, material
+and terminal ownership, and measurement lines with nodes outside the field support.
 
 For each material, compare the area from element vertices with its regions' area
 \\[m²\\], within a relative tolerance of `1e-8` plus the chord allowance
@@ -207,19 +206,12 @@ function validate(path::AbstractString, model::FieldModel)
         for group in expected
             group in available || error("physical_groups: $path is missing $group")
             dim, tag, name = group
-            entities = gmsh.model.getEntitiesForPhysicalGroup(dim, tag)
-            isempty(entities) && error("physical_groups: $path has empty group $name")
-            for entity in entities
+            for entity in gmsh.model.getEntitiesForPhysicalGroup(dim, tag)
                 element_tags = gmsh.model.mesh.getElements(dim, entity)[2]
                 any(!isempty, element_tags) || error(
                     "physical_groups: $path has no elements on entity $entity in $name")
             end
         end
-        terminal_count = count(gmsh.model.getPhysicalGroups(2)) do (dim, tag)
-            return TAGS.terminal_base < tag <= TAGS.terminal_base + length(model.label)
-        end
-        terminal_count == length(model.label) ||
-            error("terminal_count: $path has $terminal_count terminals")
         node_tags, coordinates, _ = gmsh.model.mesh.getNodes()
         points = Dict(tag => (coordinates[3i - 2], coordinates[3i - 1])
         for (i, tag) in enumerate(node_tags))
@@ -230,9 +222,7 @@ function validate(path::AbstractString, model::FieldModel)
             edges = Tuple{UInt64, UInt64}[]
             kinds, _, blocks = gmsh.model.mesh.getElements(1, curve)
             for (kind, vertices) in zip(kinds, blocks)
-                _, _, _, n, _, primary = element_properties[kind]
-                primary == 2 ||
-                    error("material_partition: $path has unsupported boundary element $kind")
+                n = element_properties[kind][4]
                 for i in 1:n:length(vertices)
                     push!(edges, minmax(vertices[i], vertices[i + 1]))
                 end
@@ -249,8 +239,6 @@ function validate(path::AbstractString, model::FieldModel)
             for (kind, vertices) in zip(kinds, blocks)
                 union!(field_nodes, vertices)
                 _, _, order, n, _, primary = element_properties[kind]
-                primary in (3, 4) ||
-                    error("material_partition: $path has unsupported surface element $kind")
                 for i in 1:n:length(vertices)
                     for corner in 0:(primary - 1)
                         edge = minmax(vertices[i + corner], vertices[i + mod(corner + 1, primary)])

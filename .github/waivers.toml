@@ -54,3 +54,35 @@ file = "test/datamodel/invariants.jl"
 text = "Two designs are the same when their number types are"
 kind = "misfire"
 reason = "the count names the two operands of an equality definition and leads in no list of items or figures"
+
+[[waiver]]
+tool = "vale"
+rule = "Project.FigurativeNouns"
+file = "test/gmsh/mesh.jl"
+text = "# A surface of the first terminal keeps one element, so most edges"
+kind = "misfire"
+reason = "surface is the entity of dimension 2 of a Gmsh mesh, named so in the refusals of the check; the rule read a reader-facing surface"
+
+[[waiver]]
+tool = "vale"
+rule = "Project.FigurativeNouns"
+file = "test/gmsh/mesh.jl"
+text = "# A surface of the first terminal lacks one element whose nodes all"
+kind = "misfire"
+reason = "surface is the entity of dimension 2 of a Gmsh mesh, named so in the refusals of the check; the rule read a reader-facing surface"
+
+[[waiver]]
+tool = "vale"
+rule = "Project.FigurativeNouns"
+file = "test/gmsh/mesh.jl"
+text = "# The nodes of a surface of the first terminal meet at one point."
+kind = "misfire"
+reason = "surface is the entity of dimension 2 of a Gmsh mesh, named so in the refusals of the check; the rule read a reader-facing surface"
+
+[[waiver]]
+tool = "vale"
+rule = "Project.FigurativeNouns"
+file = "test/gmsh/mesh.jl"
+text = "# A surface of the first terminal also joins the group of the last"
+kind = "misfire"
+reason = "surface is the entity of dimension 2 of a Gmsh mesh, named so in the refusals of the check; the rule read a reader-facing surface"
