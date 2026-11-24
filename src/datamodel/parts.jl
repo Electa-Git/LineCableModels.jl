@@ -472,8 +472,7 @@ end
 function validate(shape::AbstractShape,
         ::Tuple{Vararg{Pair{<:Placement, <:AbstractCablePart}}}, circle::Circle,
         others::AbstractVector, inner::AbstractShape)
-    T = eltype(circle)
-    shape ⊆ PerforatedShape(circle, AbstractShape{T}[inner; others]) ||
+    shape ⊆ PerforatedShape(circle, [inner; others]) ||
         throw(DomainError(shape,
             "a component of an enclosure must not overlap another component or the part inside the enclosure"))
     return shape
@@ -494,9 +493,8 @@ function resolve(outline::Union{EmptyBoundary, AbstractShape},
     copies = [CablePart(placed.source, resolve(at, placed.shape))
               for ((at, part), own) in zip(components, inner) for placed in own]
     circle = Circle(maximum(placed -> support(placed.shape), copies))
-    T = eltype(circle)
     for (k, shape) in enumerate(outlines)
-        others = AbstractShape{T}[other for (j, other) in enumerate(outlines) if j != k]
+        others = [other for (j, other) in enumerate(outlines) if j != k]
         validate(shape, components, circle, others, outline)
     end
     append!(regions, copies)

@@ -93,6 +93,36 @@ using LineCableModels.DataModel: Sector
         end
     end
 
+    let copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393),
+        air = Material(:insulator, 1.0e14, 1, 1, 20, 0), δ = ForwardDiff.Dual(0.0, 1.0)
+
+        function wired(fill, wire)
+            return Terminal(:core,
+                Group(Region(:fill, Circle(fill), air),
+                    Repeat(CircularPattern(6; r = 2.0e-3), Region(:wire, Circle(wire), copper))))
+        end
+        rod(tag, r) = Terminal(tag, Region(tag, Circle(r), copper))
+        r, w, x = 3.0e-3, 0.9e-3, 10.0e-3
+        a, b = Placement(x, 0.0), Placement(-x, 0.0)
+        cases = (
+            "a core with an exact fill around dual wires" => (a => wired(r, w + δ),),
+            "a core with a dual fill around exact wires" => (a => wired(r + δ, w),),
+            "an exact core and a dual core" => (a => rod(:a, r), b => rod(:b, r + δ)),
+            "a core at a dual placement" => (Placement(x + δ, 0.0) => wired(r, w),),
+            "an exact core and a core at a dual placement" => (
+                a => rod(:a, r), Placement(-x + δ, 0.0) => rod(:b, r)))
+        @testset "an enclosure of $name has the dual type in each of its regions" for (
+            name,
+            components) in cases
+
+            design = build(CableDesign, name,
+                Enclosure(Region(:filler, Circle(30.0e-3), air), components...))
+            @test eltype(design) == typeof(δ)
+            @test all(placed -> eltype(placed.shape) == typeof(δ), design.regions)
+            @test make_blueprint(design) isa LineCableModels.CableBlueprint
+        end
+    end
+
     @testset "the parameter of an arc at its start has the derivative of the angle" begin
         arc = Arc(Placement(0.0, 0.0, 3π / 2), 5.0e-3, π / 4)
         @test ForwardDiff.derivative(θ -> parameter(arc, θ), 3π / 2) ≈ 4 / π rtol = 1e-15

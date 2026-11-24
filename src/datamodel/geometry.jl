@@ -477,12 +477,13 @@ end
 $(TYPEDEF)
 
 Represent a cross-section with holes: the outer cross-section without the cross-sections
-inside it, such as the fill between the wires of a course.
+inside it, such as the fill between the wires of a course. `PerforatedShape(outer, holes)`
+constructs it in the type that `outer` and `holes` promote to.
 
 $(TYPEDFIELDS)
 """
 struct PerforatedShape{
-    T <: Real, O <: AbstractShape{T}, H <: AbstractVector{<:AbstractShape}} <:
+    T <: Real, O <: AbstractShape{T}, H <: AbstractVector{<:AbstractShape{T}}} <:
        AbstractShape{T}
     "Outer cross-section."
     outer::O
@@ -490,9 +491,15 @@ struct PerforatedShape{
     holes::H
     function PerforatedShape(outer::O,
             holes::H) where {
-            T <: Real, O <: AbstractShape{T}, H <: AbstractVector{<:AbstractShape}}
+            T <: Real, O <: AbstractShape{T}, H <: AbstractVector{<:AbstractShape{T}}}
         return new{T, O, H}(outer, holes)
     end
+end
+
+function PerforatedShape(outer::AbstractShape, holes::AbstractVector)
+    T = mapreduce(eltype, promote_type, holes; init = eltype(outer))
+    return PerforatedShape(map(x -> convert(T, x), outer),
+        AbstractShape{T}[map(x -> convert(T, x), hole) for hole in holes])
 end
 
 """
@@ -811,9 +818,10 @@ function Base.hash(polygon::Polygon, h::UInt)
     return hash(polygon.at, hash(polygon.vertices, hash(:Polygon, h)))
 end
 
-function Base.map(f, shape::PerforatedShape)
-    return PerforatedShape(map(f, shape.outer),
-        AbstractShape[map(f, hole) for hole in shape.holes])
+function Base.map(f::F, shape::PerforatedShape) where {F}
+    outer = map(f, shape.outer)
+    return PerforatedShape(outer,
+        AbstractShape{eltype(outer)}[map(f, hole) for hole in shape.holes])
 end
 
 centroid(rectangle::Rectangle) = (rectangle.at.x, rectangle.at.y)
@@ -944,5 +952,5 @@ function resolve(shape::AbstractShape, offset::Offset)
     T = promote_type(eltype(shape), typeof(offset.t))
     return PerforatedShape(
         ArcPolygon{T}(parallel(Contour(boundary(shape)), offset.t).outer),
-        AbstractShape{T}[map(x -> convert(T, x), boundary(shape))])
+        AbstractShape{eltype(shape)}[boundary(shape)])
 end
