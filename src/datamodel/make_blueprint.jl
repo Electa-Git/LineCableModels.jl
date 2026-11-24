@@ -109,6 +109,26 @@ function equivalent_material(
         (b - log(g)) / (b - log(gmr(S, 1))), T0, alpha, 0, 90, 0, 0)
 end
 
+"""
+$(TYPEDSIGNATURES)
+
+Declare the region of the cross-section `S` that stands for a conductor of the resistance
+`R` per unit length and the geometric mean radius `g`. Its material is the
+[`equivalent_material`](@ref) of `S` for `R` and `g`.
+
+# Arguments
+
+- `tag`: name of the region within the cable.
+- `S`: cross-section of the region.
+- `R`: resistance of the conductor at `T0` \\[Ω/m\\].
+- `g`: geometric mean radius of the conductor \\[m\\].
+- `T0`: reference temperature of the resistance \\[°C\\].
+- `alpha`: temperature coefficient of the resistance \\[1/°C\\].
+"""
+function Region(tag::Symbol, S::AbstractPrimitive, R::Real, g::Real, T0::Real, alpha::Real)
+    return Region(tag, S, equivalent_material(S, R, g, T0, alpha))
+end
+
 # The strands of a resolved part are its conductive regions. Each lies in the frame `at`, with
 # the overlength `ℓ` and the turns per unit length `N` of the lays above it, and carries its
 # geometric mean radius `g`.
