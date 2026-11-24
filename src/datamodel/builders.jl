@@ -290,7 +290,7 @@ bore.
   the part inside the conductor.
 - `fill`: material of the fill. Default: an insulator with infinite resistivity and unit
   relative permittivity and permeability.
-- `φ0`: angle of the first member of every course \\[rad\\], or one angle per course.
+- `start_angle`: angle of the first member of every course \\[rad\\], or one angle per course.
   Default: `0`.
 - `tag`: name of the regions of the courses. Default: `:stranded`.
 - `packing`: declaration of how the group places the wires, applied to the courses.
@@ -305,7 +305,7 @@ bore.
 
 # Errors
 
-- Throws `DimensionMismatch` when `lay` or `φ0` gives neither one value nor one per course.
+- Throws `DimensionMismatch` when `lay` or `start_angle` gives neither one value nor one per course.
 - Throws `DomainError` when a course does not fit on the course inside it.
 - Throws `DomainError` when round wires do not fit in `boundary` at their radii, or when
   a rectangular strand crosses `boundary`.
@@ -315,10 +315,10 @@ bore.
 """
 function stranded(material::Material; shape,
         n::Union{Tuple{Vararg{Integer}}, AbstractVector{<:Integer}}, lay, boundary,
-        fill = Material(:insulator, Inf), φ0 = 0, tag = :stranded, packing = Packing)
-    courses = broadcast(n, lay, φ0) do count, ratio, angle
+        fill = Material(:insulator, Inf), start_angle = 0, tag = :stranded, packing = Packing)
+    courses = broadcast(n, lay, start_angle) do count, ratio, angle
         return Lay(Helix(ratio),
-            Repeat(CircularPattern(count; r = Offset(0), φ0 = angle),
+            Repeat(CircularPattern(count; r = Offset(0), start_angle = angle),
                 Region(tag, shape, material)))
     end
     return Group(Region(Symbol(tag, "_fill"), boundary, fill), packing(Stack(courses...)))
@@ -345,7 +345,7 @@ the conductor only for the member on the center of the cable.
   the part inside the rope.
 - `fill`: material of the fill. Default: an insulator with infinite resistivity and unit
   relative permittivity and permeability.
-- `φ0`: angle of the first member of every course \\[rad\\], or one angle per course.
+- `start_angle`: angle of the first member of every course \\[rad\\], or one angle per course.
   Default: `0`.
 - `tag`: prefix of the name of the fill region. Default: `:rope`.
 
@@ -356,16 +356,16 @@ the conductor only for the member on the center of the cable.
 
 # Errors
 
-- Throws `DimensionMismatch` when `lay` or `φ0` gives neither one value nor one per course.
+- Throws `DimensionMismatch` when `lay` or `start_angle` gives neither one value nor one per course.
 - Throws `DomainError` when a course does not fit on the course inside it, or when a member
   crosses `boundary`.
 """
 function rope(member::AbstractCablePart;
         n::Union{Tuple{Vararg{Integer}}, AbstractVector{<:Integer}}, lay, boundary,
-        fill = Material(:insulator, Inf), φ0 = 0, tag = :rope)
-    courses = broadcast(n, lay, φ0) do count, ratio, angle
+        fill = Material(:insulator, Inf), start_angle = 0, tag = :rope)
+    courses = broadcast(n, lay, start_angle) do count, ratio, angle
         return Lay(Helix(ratio),
-            Repeat(CircularPattern(count; r = Offset(0), φ0 = angle), member))
+            Repeat(CircularPattern(count; r = Offset(0), start_angle = angle), member))
     end
     return Group(Region(Symbol(tag, "_fill"), boundary, fill), Stack(courses...))
 end
@@ -383,7 +383,7 @@ own. Core ``k = 0, \\ldots, n - 1`` of ``n`` names lies at the angle
 - `r`: radius of the circle through the centers of the cores \\[m\\]. Cores declared about
   the center, such as sectors, take `r = 0`.
 - `names`: name of the terminal of each core.
-- `φ0`: angle of the first core \\[rad\\]. Default: `0`.
+- `start_angle`: angle of the first core \\[rad\\]. Default: `0`.
 
 # Returns
 
@@ -394,8 +394,8 @@ own. Core ``k = 0, \\ldots, n - 1`` of ``n`` names lies at the angle
 
 - The design throws `DomainError` when two cores overlap.
 """
-function cores(member::Terminal; r::Real, names, φ0::Real = 0)
-    angles = φ0 .+ 2π .* (0:(length(names) - 1)) ./ length(names)
+function cores(member::Terminal; r::Real, names, start_angle::Real = 0)
+    angles = start_angle .+ 2π .* (0:(length(names) - 1)) ./ length(names)
     return Tuple(Placement(r * cos(φ), r * sin(φ), φ) => Terminal(name, member.part)
     for (name, φ) in zip(names, angles))
 end
@@ -494,7 +494,7 @@ function trefoil(design::CableDesign; spacing::Real, at::Placement = Placement(0
     spacing + tolerance(radius) >= 2radius || throw(DomainError(spacing,
         "a trefoil of the cable $(design.id) takes a spacing of at least its outer " *
         "diameter, $(2radius) m"))
-    course = placements(CircularPattern(3; r = spacing / sqrt(3), φ0 = π / 2),
+    course = placements(CircularPattern(3; r = spacing / sqrt(3), start_angle = π / 2),
         Circle(radius))
     return [at * Placement(member.x, member.y) for member in course.placements]
 end
@@ -503,7 +503,7 @@ end
 $(TYPEDSIGNATURES)
 
 Return the placements of `n` cables of `design` in a flat formation about `at`: the centers on
-a line in the direction `φ`, `spacing` apart, as [`LinearPattern`](@ref) places them. The
+a line in the direction `angle`, `spacing` apart, as [`LinearPattern`](@ref) places them. The
 direction `0` is horizontal and `π / 2` vertical. Each cable keeps the rotation of `at`.
 
 # Keywords
@@ -511,7 +511,7 @@ direction `0` is horizontal and `π / 2` vertical. Each cable keeps the rotation
 - `n`: number of cables.
 - `spacing`: distance between the centers of neighbors \\[m\\]. The cables touch when it equals
   the outer diameter of `design`.
-- `φ`: direction of the line \\[rad\\]. Default: `0`.
+- `angle`: direction of the line \\[rad\\]. Default: `0`.
 - `at`: [`Placement`](@ref) of the center of the formation. Default: the origin.
 
 # Returns
@@ -522,8 +522,8 @@ direction `0` is horizontal and `π / 2` vertical. Each cable keeps the rotation
 
 - Throws `DomainError` when `spacing` is less than the outer diameter of `design`.
 """
-function flat(design::CableDesign; n::Integer, spacing::Real, φ::Real = 0,
+function flat(design::CableDesign; n::Integer, spacing::Real, angle::Real = 0,
         at::Placement = Placement(0, 0))
-    course = placements(LinearPattern(n, spacing, φ), Circle(support(design.outer)))
+    course = placements(LinearPattern(n, spacing, angle), Circle(support(design.outer)))
     return [at * member for member in course.placements]
 end

@@ -21,7 +21,7 @@ let
                 Stack(
                     Repeat(CircularPattern(1; r = 0.0), Region(:core, Circle(r), aluminum)),
                     (Lay(Helix(LayRatio(q)),
-                         Repeat(CircularPattern(n; r = Offset(0), φ0 = φ0),
+                         Repeat(CircularPattern(n; r = Offset(0), start_angle = φ0),
                              Region(:core, Circle(r), aluminum)))
                     for (n, q, φ0) in zip((6, 12, 18, 24), (15.0, 13.5, 12.5, 11.0),
                         (0.0, π / 12, 0.0, π / 24)))...))

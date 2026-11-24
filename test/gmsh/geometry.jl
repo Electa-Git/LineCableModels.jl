@@ -200,7 +200,7 @@ end
             Stack(
                 stranded(aluminum; shape = Circle(1.14e-3), n = (1, 6, 12),
                     lay = LayRatio(12), boundary = wedge, packing = PowerDiagram(),
-                    fill = Material(:insulator, Inf), φ0 = π / 6, tag = :wires),
+                    fill = Material(:insulator, Inf), start_angle = π / 6, tag = :wires),
                 Region(:insulation, Offset(1.1e-3), pvc)))
         names = (:a, :b, :c)[1:n]
         design = build(CableDesign, "pressed",

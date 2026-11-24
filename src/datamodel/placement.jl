@@ -33,14 +33,14 @@ struct CircularPattern{T <: Real, R <: Union{T, Offset{T}}} <: AbstractLayoutPat
     """
     r::R
     "Angle of the first member \\[rad\\]."
-    φ0::T
+    start_angle::T
     "Counterclockwise angular span of the members \\[rad\\]."
     span::T
     "Clearance between adjacent members, as a fraction of their width \\[dimensionless\\]."
     gap_frac::T
-    function CircularPattern{T}(n::Int, r::R, φ0::T, span::T,
+    function CircularPattern{T}(n::Int, r::R, start_angle::T, span::T,
             gap_frac::T) where {T <: Real, R <: Union{T, Offset{T}}}
-        return validate(new{T, R}(n, r, φ0, span, gap_frac))
+        return validate(new{T, R}(n, r, start_angle, span, gap_frac))
     end
 end
 
@@ -55,24 +55,25 @@ angle zero and the members fill the full circle without clearance.
 # Errors
 
 - Throws `DomainError` when `n` is not positive, when a radius `r` is negative or not finite,
-  when `span` is outside (0, 2π\\], or when `φ0` or `gap_frac` is not finite or `gap_frac` is
+  when `span` is outside (0, 2π\\], or when `start_angle` or `gap_frac` is not finite or `gap_frac` is
   negative.
 """
-function CircularPattern(n::Integer; r::Union{Real, Offset}, φ0::Real = 0, span::Real = 2π,
+function CircularPattern(
+        n::Integer; r::Union{Real, Offset}, start_angle::Real = 0, span::Real = 2π,
         gap_frac::Real = 0)
-    return CircularPattern(n, r, φ0, span, gap_frac)
+    return CircularPattern(n, r, start_angle, span, gap_frac)
 end
 
 # The radius, the angles and the clearance take one type, promoted with Float64.
-function CircularPattern(n::Integer, r::Real, φ0::Real, span::Real, gap_frac::Real)
-    values = promote(r, φ0, span, gap_frac)
+function CircularPattern(n::Integer, r::Real, start_angle::Real, span::Real, gap_frac::Real)
+    values = promote(r, start_angle, span, gap_frac)
     T = promote_type(Float64, eltype(values))
     return CircularPattern{T}(Int(n), convert.(T, values)...)
 end
 
-function CircularPattern(n::Integer, r::Offset{S}, φ0::Real, span::Real,
+function CircularPattern(n::Integer, r::Offset{S}, start_angle::Real, span::Real,
         gap_frac::Real) where {S <: Real}
-    values = promote(φ0, span, gap_frac)
+    values = promote(start_angle, span, gap_frac)
     T = promote_type(Float64, S, eltype(values))
     return CircularPattern{T}(Int(n), map(x -> convert(T, x), r), convert.(T, values)...)
 end
@@ -80,8 +81,8 @@ end
 function validate(pattern::CircularPattern)
     pattern.n > 0 || throw(DomainError(pattern.n, "CircularPattern.n must be positive"))
     validate(pattern.r, pattern)
-    isfinite(pattern.φ0) ||
-        throw(DomainError(pattern.φ0, "CircularPattern.φ0 must be finite"))
+    isfinite(pattern.start_angle) ||
+        throw(DomainError(pattern.start_angle, "CircularPattern.start_angle must be finite"))
     zero(pattern.span) < pattern.span <= 2π ||
         throw(DomainError(pattern.span, "CircularPattern.span must lie in (0, 2π]"))
     isfinite(pattern.gap_frac) && pattern.gap_frac >= zero(pattern.gap_frac) ||
@@ -149,7 +150,8 @@ function resolve(::EmptyBoundary, pattern::CircularPattern{T, Offset{T}},
                 pattern.n - 1
     r = pattern.n == 1 ? zero(T) :
         circle.r * (1 + pattern.gap_frac) / sin(pattern.span / intervals / 2)
-    return CircularPattern(pattern.n; r, φ0 = pattern.φ0, span = pattern.span,
+    return CircularPattern(
+        pattern.n; r, start_angle = pattern.start_angle, span = pattern.span,
         gap_frac = pattern.gap_frac)
 end
 
@@ -167,14 +169,14 @@ function resolve(outline::AbstractShape, pattern::CircularPattern{T, Offset{T}},
         circle::Circle) where {T}
     return CircularPattern(
         pattern.n; r = support(resolve(outline, map(t -> t + circle.r, pattern.r))),
-        φ0 = pattern.φ0, span = pattern.span, gap_frac = pattern.gap_frac)
+        start_angle = pattern.start_angle, span = pattern.span, gap_frac = pattern.gap_frac)
 end
 
 function resolve(outline::AbstractShape, pattern::CircularPattern{T, Offset{T}},
         rectangle::Rectangle) where {T}
     return CircularPattern(
         pattern.n; r = support(resolve(outline, map(t -> t + rectangle.h / 2, pattern.r))),
-        φ0 = pattern.φ0, span = pattern.span, gap_frac = pattern.gap_frac)
+        start_angle = pattern.start_angle, span = pattern.span, gap_frac = pattern.gap_frac)
 end
 
 """
@@ -216,8 +218,9 @@ function placements(pattern::CircularPattern{T, T}, circle::Circle) where {T}
            abs(nominal(pattern.span) - 2π) <= tolerance(2π) ?
            pattern.span / pattern.n :
            pattern.span / (pattern.n - 1)
-    members = [Placement(pattern.r * cos(pattern.φ0 + k * step),
-                   pattern.r * sin(pattern.φ0 + k * step), pattern.φ0 + k * step)
+    members = [Placement(pattern.r * cos(pattern.start_angle + k * step),
+                   pattern.r * sin(pattern.start_angle + k * step), pattern.start_angle +
+                                                                    k * step)
                for k in 0:(pattern.n - 1)]
     return (placements = members, shape = circle)
 end
@@ -228,7 +231,7 @@ function placements(pattern::CircularPattern{T, T}, rectangle::Rectangle) where 
     outer = inner + rectangle.h
     span = 2area(rectangle) / (outer^2 - inner^2)
     step = pattern.n == 1 ? zero(pattern.span) : pattern.span / pattern.n
-    members = [Placement(zero(span), zero(span), pattern.φ0 + k * step)
+    members = [Placement(zero(span), zero(span), pattern.start_angle + k * step)
                for k in 0:(pattern.n - 1)]
     return (placements = members,
         shape = Sector(
@@ -238,7 +241,7 @@ end
 function placements(pattern::CircularPattern{T, T}, sector::Sector) where {T}
     validate(pattern, sector)
     step = pattern.span / pattern.n
-    members = [Placement(zero(step), zero(step), pattern.φ0 + k * step)
+    members = [Placement(zero(step), zero(step), pattern.start_angle + k * step)
                for k in 0:(pattern.n - 1)]
     return (placements = members, shape = sector)
 end
@@ -445,10 +448,10 @@ struct Helix{L <: Union{LayRatio, Pitch, LayAngle}, T <: Real}
     "Handedness of the lay, `1` or `-1` \\[dimensionless\\]."
     dir::Int
     "Angle at which the helix starts \\[rad\\]."
-    φ0::T
+    start_angle::T
     function Helix{L, T}(lay::L, dir::Int,
-            φ0::T) where {L <: Union{LayRatio, Pitch, LayAngle}, T <: Real}
-        return validate(new{L, T}(lay, dir, φ0))
+            start_angle::T) where {L <: Union{LayRatio, Pitch, LayAngle}, T <: Real}
+        return validate(new{L, T}(lay, dir, start_angle))
     end
 end
 
@@ -460,17 +463,18 @@ handedness is `1` and the helix starts at angle zero.
 
 # Errors
 
-- Throws `ArgumentError` when `dir` is not `1` or `-1`, and `DomainError` when `φ0` is not
+- Throws `ArgumentError` when `dir` is not `1` or `-1`, and `DomainError` when `start_angle` is not
   finite.
 """
-function Helix(lay::Union{LayRatio, Pitch, LayAngle}; dir::Integer = 1, φ0::Real = 0)
-    T = promote_type(Float64, typeof(φ0))
-    return Helix{typeof(lay), T}(lay, Int(dir), convert(T, φ0))
+function Helix(lay::Union{LayRatio, Pitch, LayAngle}; dir::Integer = 1, start_angle::Real = 0)
+    T = promote_type(Float64, typeof(start_angle))
+    return Helix{typeof(lay), T}(lay, Int(dir), convert(T, start_angle))
 end
 
 function validate(helix::Helix)
     helix.dir in (-1, 1) || throw(ArgumentError("Helix.dir must be 1 or -1"))
-    isfinite(helix.φ0) || throw(DomainError(helix.φ0, "Helix.φ0 must be finite"))
+    isfinite(helix.start_angle) ||
+        throw(DomainError(helix.start_angle, "Helix.start_angle must be finite"))
     return helix
 end
 
@@ -570,17 +574,21 @@ function pitch(helix::Helix{<:LayAngle}, radius::Real)
 end
 
 function Base.map(f, pattern::CircularPattern{T, T}) where {T}
-    return CircularPattern(pattern.n; r = f(pattern.r), φ0 = f(pattern.φ0),
+    return CircularPattern(
+        pattern.n; r = f(pattern.r), start_angle = f(pattern.start_angle),
         span = f(pattern.span), gap_frac = f(pattern.gap_frac))
 end
 function Base.map(f, pattern::CircularPattern{T, Offset{T}}) where {T}
-    return CircularPattern(pattern.n; r = map(f, pattern.r), φ0 = f(pattern.φ0),
+    return CircularPattern(
+        pattern.n; r = map(f, pattern.r), start_angle = f(pattern.start_angle),
         span = f(pattern.span), gap_frac = f(pattern.gap_frac))
 end
 Base.map(f, lay::LayRatio) = LayRatio(f(lay.q))
 Base.map(f, lay::Pitch) = Pitch(f(lay.p))
 Base.map(f, lay::LayAngle) = LayAngle(f(lay.β))
-Base.map(f, helix::Helix) = Helix(map(f, helix.lay); dir = helix.dir, φ0 = f(helix.φ0))
+function Base.map(f, helix::Helix)
+    Helix(map(f, helix.lay); dir = helix.dir, start_angle = f(helix.start_angle))
+end
 
 # A lay broadcasts as one value, as a number does.
 Base.broadcastable(lay::Union{LayRatio, Pitch, LayAngle}) = Ref(lay)

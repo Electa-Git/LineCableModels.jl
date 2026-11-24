@@ -348,7 +348,7 @@
             0, 10.24e-3, deg2rad(119.0), 1.1e-3 / sind(60), 1.02e-3, Placement(0, 0))
         function strands(a)
             wire = Region(:wires, Circle(a), aluminum)
-            arcs = [Repeat(CircularPattern(n; r, φ0 = -φ, span = 2φ), wire)
+            arcs = [Repeat(CircularPattern(n; r, start_angle = -φ, span = 2φ), wire)
                     for (n, r, φ) in (
                 (3, 4.99e-3, 0.594), (5, 7.09e-3, 0.731), (8, 9.19e-3, 0.8029))]
             return Group(Region(:core_fill, wedge, air),

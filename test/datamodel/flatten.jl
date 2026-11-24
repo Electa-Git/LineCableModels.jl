@@ -174,7 +174,7 @@ using LineCableModels.Commons: tolerance
         center = stranded(copper; shape = Circle(a), n = (1, 6), lay = LayRatio(12),
             boundary = Circle(3a), fill = air, tag = :center)
         arcs = [Lay(Helix(LayRatio(14)),
-                    Repeat(CircularPattern(n; r, φ0 = -φ, span = 2φ),
+                    Repeat(CircularPattern(n; r, start_angle = -φ, span = 2φ),
                         Region(:segment_wires, Circle(a), copper)))
                 for (n, r, φ) in ((2, 4.7e-3, 0.25), (3, 6.7e-3, 0.33))]
         wedge = LineCableModels.Sector(
@@ -295,7 +295,7 @@ using LineCableModels.Commons: tolerance
     # helix at the radius of the centroid of its wedge, and so does each of its wires.
     @testset "the segments of a core laid up take the lay at the centroid of their outline" begin
         a = 1.0e-3
-        arcs = [Repeat(CircularPattern(n; r, φ0 = -φ, span = 2φ),
+        arcs = [Repeat(CircularPattern(n; r, start_angle = -φ, span = 2φ),
                     Region(:segment_wires, Circle(a), copper))
                 for (n, r, φ) in ((2, 4.7e-3, 0.25), (3, 6.7e-3, 0.33))]
         wedge = LineCableModels.Sector(
@@ -943,7 +943,7 @@ using LineCableModels.Commons: tolerance
                 design = build(CableDesign, "turned",
                     Terminal(:core,
                         stranded(copper; shape = Circle(1.05e-3), n = (1, 6, 12),
-                            lay = LayRatio(12), boundary = sector, fill = air, φ0 = α)))
+                            lay = LayRatio(12), boundary = sector, fill = air, start_angle = α)))
                 [(placed.shape.at.x, placed.shape.at.y) for placed in design.regions[1:19]]
             end
         # Julia 1.12.7 on x86_64 Linux gave differences of 9e-17 m at most.

@@ -264,7 +264,7 @@ cable_30kv_na2xs2y = let
                 Stack(
                     Repeat(CircularPattern(1; r = 0.0), Region(:core, Circle(r), aluminum)),
                     (Lay(Helix(LayRatio(15.0)),
-                         Repeat(CircularPattern(n; r = Offset(0), φ0 = φ0),
+                         Repeat(CircularPattern(n; r = Offset(0), start_angle = φ0),
                              Region(:core, Circle(r), aluminum)))
                     for (n, φ0) in zip((6, 12, 18, 24), (0.0, π / 12, 0.0, π / 24)))...))
             screen(semicon1; t = 0.5e-3, tag = :inner_semiconductor)
@@ -313,7 +313,7 @@ cable_132kv = let
                 Stack(
                     Repeat(CircularPattern(1; r = 0.0), Region(:core, Circle(r), copper)),
                     (Lay(Helix(LayRatio(13.0)),
-                         Repeat(CircularPattern(n; r = Offset(0), φ0 = φ0),
+                         Repeat(CircularPattern(n; r = Offset(0), start_angle = φ0),
                              Region(:core, Circle(r), copper)))
                     for (n, φ0) in zip((6, 12, 18, 24), (0.0, π / 12, 0.0, π / 24)))...))
         end
@@ -367,7 +367,7 @@ cable_18kv = let
                 Stack(
                     Repeat(CircularPattern(1; r = 0.0), Region(:core, Circle(r), aluminum)),
                     (Lay(Helix(LayRatio(q)),
-                         Repeat(CircularPattern(n; r = Offset(0), φ0 = φ0),
+                         Repeat(CircularPattern(n; r = Offset(0), start_angle = φ0),
                              Region(:core, Circle(r), aluminum)))
                     for (n, q, φ0) in zip((6, 12, 18, 24), (15.0, 13.5, 12.5, 11.0),
                         (0.0, π / 12, 0.0, π / 24)))...))
@@ -423,7 +423,7 @@ cable_380kv = let
                 Stack(
                     Repeat(CircularPattern(1; r = 0.0), Region(:core, Circle(r), copper)),
                     (Lay(Helix(LayRatio(13.0)),
-                         Repeat(CircularPattern(n; r = Offset(0), φ0 = φ0),
+                         Repeat(CircularPattern(n; r = Offset(0), start_angle = φ0),
                              Region(:core, Circle(r), copper)))
                     for (n, φ0) in zip((6, 12, 18, 24), (0.0, π / 12, 0.0, π / 24)))...))
         end
@@ -513,7 +513,7 @@ cable_220kv = let
     wedge = LineCableModels.Sector(0, R, π / 3, 0, 0.04R, Placement(0, 0))
     segment = Group(Region(:segment_fill, wedge, pe),
         Packing(PowerDiagram(),
-            Stack((Repeat(CircularPattern(n; r = Offset(0), φ0 = π / 6),
+            Stack((Repeat(CircularPattern(n; r = Offset(0), start_angle = π / 6),
                        Region(:segment, Circle(1.475e-3), aluminum))
             for n in (1, 6, 12, 18, 24))...)))
     build(CableDesign, "220kv_eaxecew_1x2500_252",
@@ -562,7 +562,7 @@ design = let
     wedge = LineCableModels.Sector(
         3.5e-3, 7.7e-3, deg2rad(58), 0, 0.5e-3, Placement(0, 0))
     segment = stranded(copper; shape = Circle(0.6e-3), n = (1, 6, 12),
-        lay = LayRatio(14), boundary = wedge, fill = air, φ0 = π / 6, tag = :segment,
+        lay = LayRatio(14), boundary = wedge, fill = air, start_angle = π / 6, tag = :segment,
         packing = PowerDiagram())
     build(CableDesign, "milliken",
         Terminal(:core,
@@ -737,14 +737,14 @@ An aluminum core of 19 wires in a sector-shaped air fill, under a PVC insulation
 is a round strand of wires of 1.14 mm in radius, a central wire with courses of 6 and 12
 wires around it. The sector does not leave the wires round. With
 `packing = PowerDiagram()`, the group presses them into it. Each wire keeps its area. The
-angle `φ0` turns the round strand in the sector.
+angle `start_angle` turns the round strand in the sector.
 
 ```@example gallery
 design = let
     wedge = LineCableModels.Sector(
         0, 10.24e-3, deg2rad(119.0), 1.1e-3 / sind(60), 1.02e-3, Placement(0, 0))
     core = stranded(aluminum; shape = Circle(1.14e-3), n = (1, 6, 12),
-        lay = LayRatio(12), boundary = wedge, fill = air, φ0 = π / 6, tag = :wires,
+        lay = LayRatio(12), boundary = wedge, fill = air, start_angle = π / 6, tag = :wires,
         packing = PowerDiagram())
     build(CableDesign, "sector", Terminal(:core, core),
         Region(:insulation, Offset(1.1e-3), pvc))
@@ -780,7 +780,7 @@ design = let
     wedge = LineCableModels.Sector(
         0, 10.24e-3, deg2rad(119.0), 1.1e-3 / sind(60), 1.02e-3, Placement(0, 0))
     core = stranded(aluminum; shape = Circle(1.14e-3), n = (1, 6, 12),
-        lay = LayRatio(12), boundary = wedge, fill = air, φ0 = π / 6, tag = :wires,
+        lay = LayRatio(12), boundary = wedge, fill = air, start_angle = π / 6, tag = :wires,
         packing = PowerDiagram())
     r_wire, r_center = 0.79e-3, 14.36e-3
     member = Terminal(:core, Stack(core, Region(:insulation, Offset(1.1e-3), pvc)))
@@ -1064,7 +1064,7 @@ A vertical column of three copies of the [380 kV cable](@ref), 0.5 m apart, the 
 
 ```@example gallery
 system = let
-    placements = flat(cable_380kv; n = 3, spacing = 0.5, φ = -π / 2,
+    placements = flat(cable_380kv; n = 3, spacing = 0.5, angle = -π / 2,
         at = Placement(0.0, -1.5))
     build(CableSystem, fill(cable_380kv, 3), placements;
         connections = [(core = 3k - 2, sheath = 3k - 1, jacket = 3k) for k in 1:3],

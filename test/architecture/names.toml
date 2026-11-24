@@ -59,7 +59,7 @@ nouns = ["commons", "materials", "earth", "data_model", "engine", "material", "f
     "positions", "arc", "span", "offset", "members", "diagram", "stacks",
     "dielectric", "ranges", "interior"]
 qualifiers = ["cable", "outer", "equivalent", "power"]
-symbols = ["rho", "eps_r", "mu_r", "y", "x", "r_in", "r_ex", "φ", "φ0", "r", "a", "b", "q", "p",
+symbols = ["rho", "eps_r", "mu_r", "y", "x", "r_in", "r_ex", "φ", "r", "a", "b", "q", "p",
     "mu_r_ins"]
 prepositions = ["at"]
 
@@ -93,7 +93,7 @@ nouns = ["shape", "primitive", "circle", "annulus", "rectangle", "sector",
     "jacket", "tape", "wires", "spacing", "trefoil", "apex", "fillet",
     "polygon", "ellipse", "vertices", "gmr", "conductor", "angle", "filler", "duct", "rope",
     "cores", "names", "packing", "blueprint", "rlcg"]
-qualifiers = ["circular", "empty", "perforated", "stranded",
+qualifiers = ["circular", "empty", "perforated", "stranded", "start",
     "layout", "flat", "linear", "solid"]
 symbols = ["ri", "ro", "w", "h", "t", "n", "gap_frac", "dir", "β"]
 
@@ -130,6 +130,7 @@ nouns = ["placement", "segment", "curve", "contour", "area", "centroid", "perime
     "distance", "dimension", "parallel", "clearance", "turn", "direction", "overlap", "vertex",
     "apsides", "winding", "moment", "parameter", "derivative", "gmd"]
 qualifiers = ["elliptic", "lowest", "stationary", "tangent"]
+symbols = ["φ0"]
 
 [modules.BaseGeometry.verbs]
 draw = "draw a system, a design, a blueprint, a placed region, a shape, a contour, a path or a curve on a target, in the target's own primitives"

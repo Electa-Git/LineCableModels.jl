@@ -121,7 +121,7 @@
         @test isapprox(
             [c
              for p in
-                 flat(wire; n = 3, spacing = 0.1, φ = π / 2, at = Placement(0.0, -1.0))
+                 flat(wire; n = 3, spacing = 0.1, angle = π / 2, at = Placement(0.0, -1.0))
              for c in (p.x, p.y, p.φ)],
             [0.0, -1.1, 0.0, 0.0, -1.0, 0.0, 0.0, -0.9, 0.0]; rtol = 1.0e-15)
         @test_throws DomainError flat(wire; n = 3, spacing = 2R - 1.0e-6)
@@ -335,7 +335,7 @@
         @test [last(input.r_in), last(input.r_ex)] ≈ [2.0e-3, 2.1e-3]
         conductor = stranded(copper; shape = Circle(1.5e-3), n = (1, 6, 12),
             lay = (LayRatio(10), LayRatio(10), LayRatio(12)), boundary = Circle(7.5e-3),
-            φ0 = (0, 0, π / 12))
+            start_angle = (0, 0, π / 12))
         @test conductor.contents isa Packing
         @test (conductor.fill, conductor.contents.part.items) ==
               (Region(:stranded_fill, Circle(7.5e-3), Material(:insulator, Inf)),
@@ -347,7 +347,7 @@
                     Repeat(CircularPattern(6; r = Offset(0)),
                         Region(:stranded, Circle(1.5e-3), copper))),
                 Lay(Helix(LayRatio(12)),
-                    Repeat(CircularPattern(12; r = Offset(0), φ0 = π / 12),
+                    Repeat(CircularPattern(12; r = Offset(0), start_angle = π / 12),
                         Region(:stranded, Circle(1.5e-3), copper)))])
     end
 

@@ -20,7 +20,7 @@ let
                 Stack(
                     Repeat(CircularPattern(1; r = 0.0), Region(:core, Circle(r), aluminum)),
                     (Lay(Helix(LayRatio(15.0)),
-                         Repeat(CircularPattern(n; r = Offset(0), φ0 = φ0),
+                         Repeat(CircularPattern(n; r = Offset(0), start_angle = φ0),
                              Region(:core, Circle(r), aluminum)))
                     for (n, φ0) in zip((6, 12, 18, 24), (0.0, π / 12, 0.0, π / 24)))...))
             screen(semicon1; t = 0.5e-3, tag = :inner_semiconductor)
