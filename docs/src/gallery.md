@@ -989,6 +989,31 @@ end
 plot(design)
 ```
 
+### Stranded core with a screen of flat wires
+
+The core of 19 wires under an insulation, then a screen of 24 flat copper wires of 4 mm by
+0.8 mm under a jacket. The flat wires lie side by side on the insulation, each bent into an
+annular sector of its area.
+
+```@example gallery
+design = let
+    a, w, t = 1.5e-3, 4.0e-3, 0.8e-3
+    strands = stranded(copper; shape = Circle(a), n = (1, 6, 12), lay = LayRatio(12),
+        boundary = Circle(5a), fill = air)
+    @design "flat_wire_screen" begin
+        @terminal :core begin
+            strands
+            insulation(polymer; t = 8.0e-3)
+        end
+        @terminal :screen begin
+            tape(copper; w, t, n = 24, lay = LayRatio(10), fill = air, tag = :screen)
+            jacket(polymer; t = 2.0e-3)
+        end
+    end
+end
+plot(design)
+```
+
 ## Cable systems
 
 Each system is one of the [reference systems](computing.md#Reference-systems), under the name
