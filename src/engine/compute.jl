@@ -510,7 +510,9 @@ end
 $(TYPEDSIGNATURES)
 
 Validate the problem for the formulation and its formulas, build numerical input and
-buffers, and solve the coaxial line parameters at each frequency.
+buffers, and solve the coaxial line parameters at each frequency. Before the solve, warn
+once for each quantity that the computation presents outside the [`domain`](@ref) of a
+formula of the formulation.
 
 # Arguments
 

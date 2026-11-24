@@ -3,7 +3,9 @@ $(TYPEDEF)
 
 Represent the integral of an integrand over ``[0, \\infty)`` along a complex path. The
 integrand is a function of the spectral coordinate ``\\lambda`` and includes the weights of its
-formula. [`integrate`](@ref) applies the path's Jacobian.
+formula. [`integrate`](@ref) applies the path's Jacobian. Each earth-return formula with an
+integral in ``\\lambda`` evaluates it by `integrate` on a `SpectralIntegral`, with the method
+of the section `integral` of its options.
 
 $(TYPEDFIELDS)
 """

@@ -566,7 +566,7 @@ $(TYPEDEF)
 
 Represent an earth-return impedance and potential-coefficient formula.
 Its options form a record of type `FormulationOptions{Formula{ID}}`, with `ID` the formula
-identifier.
+identifier. Formulas of one identifier are equal when their options are equal.
 
 $(TYPEDFIELDS)
 """

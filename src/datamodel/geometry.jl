@@ -2,6 +2,11 @@
 $(TYPEDEF)
 
 Supertype of the exact cross-sections of the parts of a cable, in the floating type `T`.
+
+A geometric quantity of a cross-section, such as its area, perimeter, support, distance,
+parallels or moments, is one computation over its contour, `Contour(shape)`. A method of
+such a quantity on one type of cross-section, such as `area` of a `Circle`, reads the fields
+of that type. It gives the value of the computation over the contour.
 """
 abstract type AbstractShape{T <: Real} end
 
@@ -9,7 +14,10 @@ abstract type AbstractShape{T <: Real} end
 $(TYPEDEF)
 
 Supertype of the cross-sections that a part declares. A primitive states its dimensions and
-its placement, or its path of curves in the frame of the part.
+its placement, or its path of curves in the frame of the part. Each primitive has its
+`Contour`, its [`boundary`](@ref), and the method `resolve(at, primitive)` that places it
+in the frame `at`. A circle, an annulus and a sector also have [`r_in`](@ref) and
+[`r_ex`](@ref).
 """
 abstract type AbstractPrimitive{T <: Real} <: AbstractShape{T} end
 

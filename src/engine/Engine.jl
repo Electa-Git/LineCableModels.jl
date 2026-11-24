@@ -251,7 +251,9 @@ $(TYPEDSIGNATURES)
 
 Add the preallocated arrays that a formula needs to `buffers` once, before the loop over
 frequencies. A formula without arrays of its own returns `buffers` unchanged, as this method
-does.
+does. With arrays of its own, a formula returns `buffers` merged with its block under its
+identifier, which [`from_buffer`](@ref) returns, with the `integral` block of a
+[`SpectralIntegral`](@ref), or with both.
 
 # Arguments
 

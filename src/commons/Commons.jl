@@ -2,7 +2,11 @@
     LineCableModels.Commons
 
 Define the grammar that the other modules extend with methods, and the option records of
-formulations and backends.
+formulations and backends. Its functions [`validate`](@ref), [`resolve`](@ref),
+[`build`](@ref), [`compute`](@ref), [`defaults`](@ref) and [`select`](@ref) are the grammar,
+with the supertypes [`AbstractFormulation`](@ref) and [`AbstractBackend`](@ref). A type of
+another module takes part in the package through methods of these functions and of Julia's
+own, such as `==`, `map`, `convert`, `in`, `read`, `write` and `run`.
 """
 module Commons
 
@@ -68,6 +72,13 @@ default backend. A backend passed first chooses another.
 # Returns
 
 - The result of the selected backend.
+
+# Notes
+
+A computation runs as its options set it. Where an error estimate exceeds the target of
+its options, as for an integral, it warns and keeps the result. The `validate`
+of a computed medium or result warns once where it is nonphysical, as for an equivalent
+earth whose resistivity is not positive. The computation then returns its result.
 """
 function compute end
 
@@ -89,7 +100,10 @@ function defaults end
 """
     select(default, value)
 
-Convert an option to its declared type or lift a formula selection into its slot.
+Convert an option to its declared type or lift a formula selection into its slot. The
+keyword constructor of a formulation lifts the selection of each slot once. The identifier
+`:default` selects the default formula of the slot, which the method
+`select(F, Val(slot), Val(:default))` of the formulation type `F` returns.
 
 # Arguments
 
@@ -114,6 +128,10 @@ abstract type AbstractFormulation end
 $(TYPEDEF)
 
 Represent the common supertype of backend singletons that execute a formulation.
+A backend `B` declares its computation options by `defaults(::Type{B})` and computes by
+its method `compute(::B, problem, formulation, options::ComputationOptions{B})`. For every
+backend, `compute(backend, problem, formulation; kw...)` builds the options once and calls
+that method.
 """
 abstract type AbstractBackend end
 
@@ -133,6 +151,16 @@ The IntervalArithmetic extension gives an `Interval` its midpoint.
 # Returns
 
 - The nominal value, in the unit of `value`.
+
+# Notes
+
+A branch at a degenerate value tests the nominal value where its branches agree to first
+order there. The internal-impedance formula `:schelkunoff1934` gives a tube whose inner
+radius is nominally zero the surface impedance of a solid conductor. A cusp is a point
+where the exact value has no derivative, as the distance from the origin has at the origin.
+There the branch tests the nominal value, and the derivative is zero. A branch that drops
+a parameter whose derivative is nonzero there tests the exact value. The contour of a
+sector leaves out its displaced sides only where `apex` is exactly zero.
 """
 nominal(value::Real) = value
 nominal(value::Complex) = complex(nominal(real(value)), nominal(imag(value)))

@@ -64,7 +64,7 @@ $(TYPEDEF)
 
 Represent an admittivity law for a semicon layer.
 Its options form a record of type `FormulationOptions{Formula{ID}}`, with `ID` the formula
-identifier.
+identifier. Formulas of one identifier are equal when their options are equal.
 
 $(TYPEDFIELDS)
 """

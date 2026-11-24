@@ -2,7 +2,11 @@
 $(TYPEDEF)
 
 Store the declared options of a formula or formulation owner `O` as a typed record.
-Read option values through properties of the record.
+Read option values through properties of the record. Its keys are flat. A selectable
+sub-method is one section under its selector: the option
+`integral = (method = :quad, rtol = 1e-8)` sets the controls of the method `:quad`, which
+the record stores as the tag `Val(:quad)`. Records of one owner are equal when their values
+are equal, and equal records have one type.
 
 $(TYPEDFIELDS)
 """
@@ -45,7 +49,8 @@ end
 $(TYPEDEF)
 
 Store the declared options of a backend owner `B` for one computation.
-Read option values through properties of the record.
+Read option values through properties of the record. Records of one owner are equal when
+their values are equal.
 
 $(TYPEDFIELDS)
 """

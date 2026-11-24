@@ -172,6 +172,13 @@ reports. A finding is fixed by rewriting the sentence, never by altering the spe
 word or by adding a disable directive. The dictionary gains a word, and a rule changes, only
 by a decision of the maintainers.
 
+## Tests
+
+Every test calls feature code and checks a feature result. It asserts only what the code
+under test can produce. It does not test what a constructor or `validate` already refuses,
+and it does not branch to defend against a failure that cannot occur. A test compares
+quantities, never the fields of a structure that happens to produce them.
+
 ## Symbols and identifiers
 
 A formula's expression uses the symbols of its docstring and its source, in its
@@ -182,8 +189,37 @@ function, a field or a keyword is a term of the lexicon. Its case counts: `Γ` a
 `γ` are two terms. The recipe and programmatic verbs, the slots and the keywords
 of a formulation are plain words, because a user types them.
 
+Wherever a docstring gives an equation, an argument or a local that the equation has a
+symbol for takes that symbol as its name. The arguments `κ`, `r`, `h`, `D` and `D′` of
+`Λ` are the symbols of its equation.
+
+Within a module, one letter is one quantity: `p` and `q` are points, `a`, `b`, `r`, `t`,
+`w` and `h` are lengths, and `φ` and `span` are angles. Fields use the subscripts of
+the mathematics, such as `ri` and `ro` of an `Annulus`. Public functions use the
+spelling of the API, such as `r_in` and `r_ex`.
+
+A physical element takes a physical noun: `Circle`, `Annulus`, `CircularPattern`,
+`Helix`. An operator on an element takes the name of its action: `Offset`, `Repeat`,
+`Lay`, `Enclosure`. A selector symbol stands for a definite act, law or source, such as
+`:martins2026` or `:schelkunoff1934`, and never for a vague quality such as `:auto`.
+`:default` selects no formula: the formulation's constructor resolves it to the default
+formula of the slot.
+
 A formula takes the short identifier that best says what it is. Plain physics
 takes its plain name: `:lossless`, `:ideal`, `:series`. A formula of the literature
 takes `:authorYear`: `:carson1926`, `:martins2026`. Formulas of one author and year
-add `a` and `b`, as in `:xue2018a` and `:xue2018b`. Each identifier is its own
-formula, and no option of a formula selects a model.
+add `a` and `b` to it. Each identifier is its own formula, and no option of a formula
+selects a model.
+
+## Numbers
+
+`Real` bounds a numeric type parameter, as in `Circle{T <: Real}`. A constructor
+promotes the physical quantities it takes to one type, at least `Float64`: `Circle(r, at)`
+takes the type that `r` and the coordinates of `at` promote to with `Float64`. An integer
+that counts or controls a computation stays an integer, such as the number `n` of members
+of a `CircularPattern` or the option `order` of a `CoaxialFormulation`.
+
+An operation takes the fastest implementation that solves it for `Float64`. Dispatch gives
+another number type, such as a dual, a `Measurement` or an interval, a method of its own
+where that implementation does not serve it. `factorize!` is the case: LAPACK's `getrf!`
+for the BLAS element types, and Julia's generic `lu!` for any other element type.
