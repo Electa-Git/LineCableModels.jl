@@ -36,19 +36,53 @@
             frequencies, labels, 1.0, FEM(), trace)
     end
 
-    @testset "the stored finite-element Z of $case is passive" for (case, _) in REFERENCES
+    # One loop reads the fem and analytical rows of each case at the frequencies of the
+    # fem rows.
+    for (case, _) in REFERENCES
         path = joinpath(@__DIR__, "..", "references", case, "matrices.csv")
-        rows = [split(line, ',') for line in eachline(path) if startswith(line, "fem")]
-        stored = sort(unique(parse(Float64, row[2]) for row in rows))
+        rows = [split(line, ',')
+                for line in eachline(path)
+                if startswith(line, "fem") || startswith(line, "analytical")]
+        stored = sort(unique(parse(Float64, row[2]) for row in rows if row[1] == "fem"))
         n = maximum(parse(Int, row[4]) for row in rows)
-        Zfem, Yfem = (zeros(ComplexF64, n, n, length(stored)) for _ in 1:2)
+        matrices = Dict((source, quantity) => zeros(ComplexF64, n, n, length(stored))
+        for source in ("fem", "analytical"), quantity in ("Z", "Y"))
         for row in rows
-            matrix = row[3] == "Z" ? Zfem : Yfem
+            k = findfirst(==(parse(Float64, row[2])), stored)
+            k === nothing && continue
             i, j = parse(Int, row[4]), parse(Int, row[5])
-            k = searchsortedfirst(stored, parse(Float64, row[2]))
+            matrix = matrices[(row[1], row[3])]
             matrix[i, j, k] = complex(parse(Float64, row[6]), parse(Float64, row[7]))
         end
-        @test_logs result(
-            Zfem, Yfem, stored, ["cable:$i:core" for i in 1:n], 1.0, FEM(), trace)
+        @testset "the stored finite-element Z of $case is passive" begin
+            @test_logs result(matrices[("fem", "Z")], matrices[("fem", "Y")], stored,
+                ["cable:$i:core" for i in 1:n], 1.0, FEM(), trace)
+        end
+        # The deviation at a frequency is the largest entry of the difference between the
+        # fem and analytical rows, over the largest analytical diagonal entry. Its maximum
+        # over the stored frequencies stays within 0.002 of the recorded value. The
+        # finite-element test compares the deviation of a new solve with this maximum.
+        @testset "the stored finite-element rows of $case deviate as recorded" begin
+            facts = Dict(
+                "two_bare_wires" => (Z = 0.00568, Y = 0.00798),
+                "two_insulated_wires" => (Z = 0.00407, Y = 0.000447),
+                "coaxial_circular_strands" => (Z = 0.0492, Y = 0.105),
+                "coaxial_rectangular_strands" => (Z = 0.0520, Y = 0.106),
+                "overhead_bare_wires" => (Z = 0.00610, Y = 0.00817),
+                "mixed_bare_wires" => (Z = 0.00609, Y = 0.00617),
+                "one_bare_wire" => (Z = 0.00549, Y = 0.00713),
+                "one_insulated_sector" => (Z = 0.00550, Y = 0.0123),
+                "milliken_solid_segments" => (Z = 0.0267, Y = 0.403),
+                "three_insulated_sectors" => (Z = 0.0611, Y = 0.406),
+                "three_cores_steel_pipe" => (Z = 0.00403, Y = 0.00134))
+            for quantity in ("Z", "Y")
+                fem = matrices[("fem", quantity)]
+                analytical = matrices[("analytical", quantity)]
+                errors = [maximum(abs, fem[:, :, k] - analytical[:, :, k]) /
+                          maximum(abs(analytical[i, i, k]) for i in 1:n)
+                          for k in eachindex(stored)]
+                @test abs(maximum(errors) - facts[case][Symbol(quantity)]) <= 0.002
+            end
+        end
     end
 end

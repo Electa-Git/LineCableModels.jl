@@ -296,18 +296,6 @@
             end
         end
     end
-    facts = Dict(
-        "two_bare_wires" => (Z = 0.00568, Y = 0.00798),
-        "two_insulated_wires" => (Z = 0.00407, Y = 0.000447),
-        "coaxial_circular_strands" => (Z = 0.0492, Y = 0.105),
-        "coaxial_rectangular_strands" => (Z = 0.0520, Y = 0.106),
-        "overhead_bare_wires" => (Z = 0.00610, Y = 0.00817),
-        "mixed_bare_wires" => (Z = 0.00609, Y = 0.00617),
-        "one_bare_wire" => (Z = 0.00549, Y = 0.00713),
-        "one_insulated_sector" => (Z = 0.00550, Y = 0.0123),
-        "milliken_solid_segments" => (Z = 0.0267, Y = 0.403),
-        "three_insulated_sectors" => (Z = 0.0611, Y = 0.406),
-        "three_cores_steel_pipe" => (Z = 0.00403, Y = 0.00134))
     @testset "$case" for (case, reference) in REFERENCES
         problem = LineParametersProblem(reference.system, reference.earth;
             temperature = reference.temperature, frequencies = reference.frequencies[1:10:end])
@@ -357,7 +345,10 @@
                     errors = [maximum(abs, computed[:, :, k] - analytical[:, :, k]) /
                               maximum(abs(analytical[i, i, k]) for i in 1:n)
                               for k in eachindex(problem.frequencies)]
-                    @test abs(maximum(errors) - facts[case][Symbol(quantity)]) <= 0.002
+                    stored = [maximum(abs, target[:, :, k] - analytical[:, :, k]) /
+                              maximum(abs(analytical[i, i, k]) for i in 1:n)
+                              for k in eachindex(problem.frequencies)]
+                    @test abs(maximum(errors) - maximum(stored)) <= 0.002
                 end
                 @test size(result.trace.Z) == (n, n, 11)
                 @test size(result.trace.P) == (n, n, 11)
