@@ -685,5 +685,22 @@ end
               "conductor, ρ = 1.7241e-8, μr = 1.0"
         @test sprint(show, MIME"text/plain"(), Region(:bar, Polygon(square), copper)) ==
               "Region  :bar  Polygon of 4 vertices  conductor, ρ = 1.7241e-8, μr = 1.0"
+        # A declared pattern and a helix print each argument that differs from its default.
+        wire = Region(:wire, Circle(1.0e-3), copper)
+        @test sprint(show, MIME"text/plain"(),
+            Lay(Helix(Pitch(0.2); dir = -1, start_angle = 0.1),
+                Repeat(CircularPattern(3; r = Offset(0), start_angle = 0.3, span = π), wire))) ==
+              """
+              Lay  Pitch(0.2), dir = -1, start_angle = 0.1
+              └─ Repeat  CircularPattern(3; r = Offset(0.0), start_angle = 0.3, span = 3.14159)
+                 └─ Region  :wire  Circle(0.001)  conductor, ρ = 1.7241e-8, μr = 1.0"""
+        @test sprint(show, MIME"text/plain"(), Repeat(LinearPattern(2, 4.0e-3, 0.5), wire)) ==
+              """
+              Repeat  LinearPattern(2, 0.004, 0.5)
+              └─ Region  :wire  Circle(0.001)  conductor, ρ = 1.7241e-8, μr = 1.0"""
+        @test sprint(show, MIME"text/plain"(), Repeat(CircularPattern(6; r = 3.0e-3), wire)) ==
+              """
+              Repeat  CircularPattern(6; r = 0.003)
+              └─ Region  :wire  Circle(0.001)  conductor, ρ = 1.7241e-8, μr = 1.0"""
     end
 end

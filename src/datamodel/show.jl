@@ -90,24 +90,29 @@ function printnode(io::IO, at::Placement)
     return print(io, ", φ = ", at.φ)
 end
 
-function printnode(io::IO, pattern::CircularPattern{T, T}) where {T <: Real}
-    return print(io, "CircularPattern(", pattern.n, "; r = ", pattern.r, ")")
-end
+# A declared pattern and a helix print as their constructor call, with each argument that
+# differs from its default.
 function printnode(io::IO, pattern::CircularPattern)
     print(io, "CircularPattern(", pattern.n, "; r = ")
     printnode(io, pattern.r)
+    iszero(pattern.start_angle) || print(io, ", start_angle = ", pattern.start_angle)
+    pattern.span == 2π || print(io, ", span = ", pattern.span)
+    iszero(pattern.gap_frac) || print(io, ", gap_frac = ", pattern.gap_frac)
     return print(io, ")")
 end
 function printnode(io::IO, pattern::LinearPattern)
-    return print(io, "LinearPattern(", pattern.n, ", ", pattern.pitch, ")")
+    print(io, "LinearPattern(", pattern.n, ", ", pattern.pitch)
+    iszero(pattern.φ) || print(io, ", ", pattern.φ)
+    return print(io, ")")
 end
 function printnode(io::IO, placements::AbstractVector{<:Placement})
     print(io, length(placements), length(placements) == 1 ? " placement" : " placements")
 end
 function printnode(io::IO, helix::Helix)
     printnode(io, helix.lay)
-    helix.dir == 1 && return nothing
-    return print(io, ", dir = -1")
+    helix.dir == 1 || print(io, ", dir = -1")
+    iszero(helix.start_angle) || print(io, ", start_angle = ", helix.start_angle)
+    return nothing
 end
 printnode(io::IO, lay::LayRatio) = print(io, "LayRatio(", lay.q, ")")
 printnode(io::IO, lay::Pitch) = print(io, "Pitch(", lay.p, ")")
