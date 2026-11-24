@@ -100,7 +100,7 @@ function printnode(io::IO, pattern::LinearPattern)
     return print(io, "LinearPattern(", pattern.n, ", ", pattern.pitch, ")")
 end
 function printnode(io::IO, placements::AbstractVector{<:Placement})
-    print(io, length(placements), " placements")
+    print(io, length(placements), length(placements) == 1 ? " placement" : " placements")
 end
 function printnode(io::IO, helix::Helix)
     printnode(io, helix.lay)
