@@ -183,16 +183,3 @@ function flatten(strands::Vector, at::Placement, ℓ::Real, N::Real,
     end
     return strands
 end
-
-# The materials of the conductive regions of a terminal share one reference temperature.
-# One region stands for metals of one relative permeability. With several, it keeps their
-# shares of the direct current. It leaves out the flux of the current of one metal in
-# another, and the exchange of current between them above DC.
-function validate(media::Vector{<:Material}, ::typeof(flatten), terminal::Terminal)
-    all(medium -> nominal(medium.T0) == nominal(first(media).T0), media) ||
-        throw(ArgumentError(
-            "the materials of the terminal :$(terminal.name) must share one reference temperature"))
-    all(medium -> nominal(medium.mu_r) == nominal(first(media).mu_r), media) ||
-        @warn "the terminal :$(terminal.name) merges metals of different relative permeability into one region; the region keeps their shares of the direct current and leaves out the flux of the current of one metal in another"
-    return media
-end

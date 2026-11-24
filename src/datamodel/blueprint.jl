@@ -245,35 +245,30 @@ end
 # The parts of a stack reduce from the inside out. Each takes the part before it, and the
 # first an `EmptyBoundary`. Each call below dispatches on a part at run time. Julia does
 # not specialize this method on `rows` and `frames`, and it passes them on as it got them.
+#
+# The terminals of a stack have one name each. A dielectric of some width lies between a
+# terminal and the next one. `gap` counts the parts from the terminal `i` to the next one.
 function flatten(@nospecialize(rows::NamedTuple),
         @nospecialize(frames::Tuple{Vararg{Placement}}),
         a::Int, owner::Int, parts::AbstractVector{<:AbstractCablePart})
-    validate(parts, flatten)
-    flatten(rows, frames, a, owner, EmptyBoundary(), first(parts))
-    for k in 2:lastindex(parts)
-        flatten(rows, frames, a, owner, parts[k - 1], parts[k])
-    end
-    return nothing
-end
-
-# The terminals of a stack have one name each. A dielectric of some width lies between a
-# terminal and the next one. `gap` counts the parts from the terminal `i` to the next one.
-function validate(parts::AbstractVector{<:AbstractCablePart}, ::typeof(flatten))
     names = [part.name for part in parts if part isa Terminal]
     twice = findfirst(k -> names[k] in view(names, 1:(k - 1)), eachindex(names))
     twice === nothing || throw(ArgumentError(
         "the terminal :$(names[twice]) is declared in two parts of its stack; " *
         "flatten reads the conductor of a terminal from one Terminal"))
     i = findfirst(part -> part isa Terminal, parts)
-    i === nothing && return parts
-    while true
+    while i !== nothing
         gap = findfirst(part -> part isa Terminal, view(parts, (i + 1):lastindex(parts)))
         gap === nothing && break
         all(isempty, view(parts, (i + 1):(i + gap - 1))) && throw(ArgumentError(
             "the terminals :$(parts[i].name) and :$(parts[i + gap].name) are in contact with no dielectric between them and cannot be two terminals. A dielectric between two terminals is a region of the design between them. Metal of one phase in contact is one terminal."))
         i += gap
     end
-    return parts
+    flatten(rows, frames, a, owner, EmptyBoundary(), first(parts))
+    for k in 2:lastindex(parts)
+        flatten(rows, frames, a, owner, parts[k - 1], parts[k])
+    end
+    return nothing
 end
 
 # A component is a stack about the centroid of its first conductor, and a member of the
@@ -325,12 +320,11 @@ end
 function flatten(rows::NamedTuple, frames::Tuple{Vararg{Placement}}, a::Int, ::Int,
         inner::Union{EmptyBoundary, AbstractCablePart}, terminal::Terminal)
     strands = flatten(NamedTuple[], Placement(0, 0), 1.0, 0.0, terminal)
-    media = validate([strand.material for strand in strands], flatten, terminal)
     leaf = rows.leaf
     foreach(placed -> leaf[] += 1, terminal.part)
     return flatten(rows, frames, a, terminal.name,
         flatten(boundary(terminal.part), inner),
-        [strand.S for strand in strands], media,
+        [strand.S for strand in strands], [strand.material for strand in strands],
         [strand.ℓ for strand in strands], [strand.g for strand in strands],
         [strand.N for strand in strands])
 end
@@ -339,11 +333,21 @@ end
 # materials. `ℓ` gives their overlengths, `g` their geometric mean radii and `N` their
 # turns. One straight region that fills the cross-section `tube` is the conductor itself.
 # Any other regions give `tube` the material of their lumped quantities in parallel.
+#
+# That material has the reference temperature of the regions, which they share. It stands
+# for metals of one relative permeability. With several, it keeps their shares of the
+# direct current. It leaves out the flux of the current of one metal in another, and the
+# exchange of current between them above DC.
 function flatten(rows::NamedTuple, frames::Tuple{Vararg{Placement}}, a::Int,
         name::Symbol, tube::AbstractPrimitive, S::Vector{<:AbstractShape},
         media::Vector{<:Material}, ℓ::Vector{<:Real}, g::Vector{<:Real}, N::Vector{<:Real})
     length(S) == 1 && only(S) == tube && isone(nominal(only(ℓ))) &&
         return flatten(rows, frames, a, Region(name, tube, only(media)), only(N))
+    all(medium -> nominal(medium.T0) == nominal(first(media).T0), media) ||
+        throw(ArgumentError(
+            "the materials of the terminal :$name must share one reference temperature"))
+    all(medium -> nominal(medium.mu_r) == nominal(first(media).mu_r), media) ||
+        @warn "the terminal :$name merges metals of different relative permeability into one region; the region keeps their shares of the direct current and leaves out the flux of the current of one metal in another"
     lumped = equivalent_rlcg(tube, S, media, ℓ, g, N)
     return flatten(rows, frames, a,
         Region(name, tube,

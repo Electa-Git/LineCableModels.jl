@@ -122,6 +122,11 @@ using LineCableModels.Commons: tolerance
         @test area(outline) / core.source.material.rho ≈
               sum(placed -> area(placed.shape) / placed.source.material.rho, metal) rtol = 1e-12
         @test insulation.shape == last(design.regions).shape
+        # The one material of the conductor has one reference temperature.
+        warm = Material(:conductor, 1.7241e-8, 1, 1, 25, 0.00393)
+        @test_throws "the materials of the terminal :core must share one reference temperature" flatten(
+            build(CableDesign, "warm",
+            Terminal(:core, Stack(bar, Region(:plating, Offset(0.5e-3), warm)))))
         # The cable that declares the one region of the conductor has the same blueprint.
         cable = build(CableDesign, "plated", Terminal(:core, core.source),
             Region(:insulation, Offset(1e-3), polymer))
