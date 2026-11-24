@@ -1329,4 +1329,32 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
             @test reverse(reverse(curve)) == curve
         end
     end
+
+    @testset "a placed shape and an offset layer hold against the check they do not take" begin
+        validate = LineCableModels.validate
+        at = Placement(1.0e-3, -2.0e-3, 0.3)
+        sector = Sector(0, 10.0e-3, 2π / 3, 1.0e-3 / sin(π / 3), 1.5e-3, Placement(0, 0))
+        outline = LineCableModels.resolve(sector, Offset(0.5e-3)).outer
+        polygon = Polygon([(0.0, 0.0), (4.0e-3, 0.0), (4.0e-3, 3.0e-3), (0.0, 3.0e-3)])
+        arc = EllipticArc(Placement(0, 0, 0.2), 4.0e-3, 2.0e-3, 0.1, 1.5, 0.3e-3)
+        for shape in (outline, LineCableModels.resolve(at, outline),
+            LineCableModels.resolve(at, polygon), LineCableModels.resolve(at, arc))
+            @test validate(shape) === shape
+        end
+        @test LineCableModels.resolve(at, polygon) == Polygon(polygon.vertices, at)
+        @test LineCableModels.resolve(at, arc) ==
+              EllipticArc(at * arc.at, arc.a, arc.b, arc.φ0, arc.span, arc.offset)
+        # The typed constructors take no check, since a derivation of the package calls
+        # them on a value that it derived from a checked one.
+        crossed = [(0.0, 0.0), (1.0, 1.0), (1.0, 0.0), (0.0, 1.0)]
+        @test_throws DomainError Polygon(crossed)
+        @test Polygon{Float64}(crossed, Placement(0.0, 0.0)).vertices == crossed
+        @test_throws DomainError EllipticArc(Placement(0, 0), 4.0e-3, 2.0e-3, 0.0, 0.0)
+        @test EllipticArc{Float64}(Placement(0.0, 0.0), 4.0e-3, 2.0e-3, 0.0, 0.0, 0.0).span ==
+              0
+        open = Curve{Float64}[Segment((0.0, 0.0), (1.0, 0.0)), Segment(
+            (1.0, 0.0), (1.0, 1.0))]
+        @test_throws DomainError ArcPolygon(open)
+        @test ArcPolygon{Float64}(open).outer == open
+    end
 end

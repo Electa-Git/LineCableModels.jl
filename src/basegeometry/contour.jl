@@ -107,12 +107,13 @@ struct EllipticArc{T <: Real}
     @doc """
     $(TYPEDSIGNATURES)
 
-    Construct an elliptic arc through `validate`. Its semi-axes and normal `offset` are
-    in \\[m\\], and its parametric angles are in \\[rad\\].
+    Construct an elliptic arc with no check. Its semi-axes and normal `offset` are in
+    \\[m\\], and its parametric angles are in \\[rad\\]. It takes an arc that the package
+    derives from a checked one, such as a placed arc.
     """
     function EllipticArc{T}(
             at::Placement{T}, a::T, b::T, φ0::T, span::T, offset::T) where {T <: Real}
-        return validate(new{T}(at, a, b, φ0, span, offset))
+        return new{T}(at, a, b, φ0, span, offset)
     end
 end
 
@@ -121,14 +122,14 @@ $(TYPEDSIGNATURES)
 
 Construct an elliptic arc from its placement, semi-axes \\[m\\], initial parametric
 angle and signed span \\[rad\\], and normal `offset` \\[m\\] (zero by default),
-promoted with `Float64`.
+promoted with `Float64`, through `validate`.
 """
 function EllipticArc(
         at::Placement, a::Real, b::Real, φ0::Real, span::Real, offset::Real = 0)
     T = promote_type(
         Float64, eltype(at), typeof(a), typeof(b), typeof(φ0), typeof(span), typeof(offset))
-    return EllipticArc{T}(convert(Placement{T}, at), convert(T, a), convert(T, b),
-        convert(T, φ0), convert(T, span), convert(T, offset))
+    return validate(EllipticArc{T}(convert(Placement{T}, at), convert(T, a), convert(T, b),
+        convert(T, φ0), convert(T, span), convert(T, offset)))
 end
 
 """
@@ -760,7 +761,11 @@ Place the center and axes of `curve` by `at`. Coordinates, semi-axes and normal
 offset are in \\[m\\], and angles in \\[rad\\].
 """
 function resolve(at::Placement, curve::EllipticArc)
-    return EllipticArc(at * curve.at, curve.a, curve.b, curve.φ0, curve.span, curve.offset)
+    placed = at * curve.at
+    T = promote_type(eltype(placed), typeof(curve.a))
+    return EllipticArc{T}(convert(Placement{T}, placed), convert(T, curve.a),
+        convert(T, curve.b), convert(T, curve.φ0), convert(T, curve.span),
+        convert(T, curve.offset))
 end
 
 """

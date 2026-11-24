@@ -392,35 +392,38 @@ struct Polygon{T <: Real} <: AbstractPrimitive{T}
     @doc """
     $(TYPEDSIGNATURES)
 
-    Construct a polygon through `validate`, with vertex coordinates in \\[m\\].
+    Construct a polygon with no check, with vertex coordinates in \\[m\\]. It takes a
+    polygon that the package derives from a checked one, such as a placed polygon.
     """
     function Polygon{T}(vertices::Vector{Tuple{T, T}}, at::Placement{T}) where {T <: Real}
-        return validate(new{T}(vertices, at))
+        return new{T}(vertices, at)
     end
 end
 
 """
 $(TYPEDSIGNATURES)
 
-Construct a polygon at the origin from `vertices` \\[m\\], promoted with `Float64`.
+Construct a polygon at the origin from `vertices` \\[m\\], promoted with `Float64`,
+through `validate`.
 """
 function Polygon(vertices::AbstractVector{<:Tuple{Real, Real}})
     T = mapreduce(vertex -> promote_type(map(typeof, vertex)...), promote_type, vertices;
         init = Float64)
-    return Polygon{T}(Tuple{T, T}[convert.(T, vertex) for vertex in vertices],
-        Placement(zero(T), zero(T)))
+    return validate(Polygon{T}(Tuple{T, T}[convert.(T, vertex) for vertex in vertices],
+        Placement(zero(T), zero(T))))
 end
 
 """
 $(TYPEDSIGNATURES)
 
-Construct a polygon from local `vertices` \\[m\\] at `at`, promoted with `Float64`.
+Construct a polygon from local `vertices` \\[m\\] at `at`, promoted with `Float64`,
+through `validate`.
 """
 function Polygon(vertices::AbstractVector{<:Tuple{Real, Real}}, at::Placement)
     T = mapreduce(vertex -> promote_type(map(typeof, vertex)...), promote_type, vertices;
         init = promote_type(Float64, eltype(at)))
-    return Polygon{T}(Tuple{T, T}[convert.(T, vertex) for vertex in vertices],
-        convert(Placement{T}, at))
+    return validate(Polygon{T}(Tuple{T, T}[convert.(T, vertex) for vertex in vertices],
+        convert(Placement{T}, at)))
 end
 
 """
@@ -898,7 +901,10 @@ $(TYPEDSIGNATURES)
 Place the polygon by ``at_{new}=at\\,at_{polygon}`` and keep its local vertices \\[m\\].
 """
 function resolve(at::Placement, polygon::Polygon)
-    return Polygon(polygon.vertices, at * polygon.at)
+    placed = at * polygon.at
+    T = promote_type(eltype(placed), eltype(polygon))
+    return Polygon{T}(Tuple{T, T}[convert.(T, vertex) for vertex in polygon.vertices],
+        convert(Placement{T}, placed))
 end
 
 """
@@ -934,6 +940,7 @@ Throws `DomainError` where the outward parallel of the contour self-intersects, 
 """
 function resolve(shape::AbstractShape, offset::Offset)
     T = promote_type(eltype(shape), typeof(offset.t))
-    return PerforatedShape(ArcPolygon(parallel(Contour(boundary(shape)), offset.t).outer),
+    return PerforatedShape(
+        ArcPolygon{T}(parallel(Contour(boundary(shape)), offset.t).outer),
         AbstractShape{T}[boundary(shape)])
 end

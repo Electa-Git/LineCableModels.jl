@@ -13,9 +13,16 @@ struct ArcPolygon{T <: Real} <: AbstractPrimitive{T}
 
     Construct a region from its counterclockwise `outer` path, with coordinates in \\[m\\]
     and angles in \\[rad\\], through `validate`.
+
+    `ArcPolygon{T}(outer)` does not check the path. It takes a path that the package
+    derives from a checked one, such as a placed outline.
     """
     function ArcPolygon(outer::Vector{Curve{T}}) where {T <: Real}
         return validate(new{T}(outer))
+    end
+    # A path that the package derives from a checked one takes no check of its ends.
+    function ArcPolygon{T}(outer::Vector{Curve{T}}) where {T <: Real}
+        return new{T}(outer)
     end
 end
 
@@ -148,7 +155,7 @@ and rotations in \\[rad\\]. Keep each elliptic arc's normal offset \\[m\\].
 """
 function resolve(at::Placement, shape::ArcPolygon)
     T = promote_type(eltype(at), eltype(shape))
-    return ArcPolygon(Curve{T}[resolve(at, curve) for curve in shape.outer])
+    return ArcPolygon{T}(Curve{T}[resolve(at, curve) for curve in shape.outer])
 end
 
 Base.:(==)(a::ArcPolygon, b::ArcPolygon) = a.outer == b.outer
