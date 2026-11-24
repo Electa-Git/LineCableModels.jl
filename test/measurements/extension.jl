@@ -10,6 +10,20 @@ using SpecialFunctions: besselix, besselkx, besseljx, besselk
         @test Measurements.value(d) == 0 && Measurements.uncertainty(d) == 0
     end
 
+    exact_outlines = (
+        "sector" => Sector(0, 10.0e-3, 2π / 3, 2.0e-3 / sqrt(3), 1.5e-3, Placement(0, 0)),
+        "ellipse" => Ellipse(6.0e-3, 4.0e-3),
+        "rectangle" => Rectangle(8.0e-3, 4.0e-3))
+    @testset "a layer of measured thickness lies around an exact $name" for (name, shape) in
+                                                                            exact_outlines
+
+        layer = LineCableModels.resolve(shape, Offset(0.5e-3 ± 1.0e-6))
+        exact = LineCableModels.resolve(shape, Offset(0.5e-3))
+        @test eltype(layer) == Measurement{Float64}
+        @test Measurements.value(area(layer)) ≈ area(exact)
+        @test Measurements.uncertainty(area(layer)) > 0
+    end
+
     z = 0.8 + 0.6im
     σ = 0.01
     h = 1e-6

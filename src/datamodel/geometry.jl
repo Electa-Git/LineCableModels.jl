@@ -945,5 +945,5 @@ function resolve(shape::AbstractShape, offset::Offset)
     T = promote_type(eltype(shape), typeof(offset.t))
     return PerforatedShape(
         ArcPolygon{T}(parallel(Contour(boundary(shape)), offset.t).outer),
-        AbstractShape{T}[boundary(shape)])
+        AbstractShape{T}[map(x -> convert(T, x), boundary(shape))])
 end
