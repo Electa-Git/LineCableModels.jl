@@ -405,7 +405,7 @@ unsupported: SpecialFunctions has no Bessel methods for it, and the honest error
 ### Finite-element backend
 
 `using Gmsh, GetDP_jll` loads `LineCableModelsGmshExt`.
-Its triggers are Gmsh, GetDP_jll, OpenBLAS32_jll and OpenBLAS_jll.
+Its triggers are Gmsh, `GetDP_jll`, `OpenBLAS32_jll` and `OpenBLAS_jll`.
 Both OpenBLAS packages load automatically.
 The extension reads the engine's problem, the
 laws of `FEM` and the reduction plan of `reductions`. From the data model it reads the

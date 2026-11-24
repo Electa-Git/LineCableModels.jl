@@ -84,10 +84,10 @@ add a backend or a number type to the same problems and results.
 ### Gmsh.jl
 
 Finite-element capabilities are introduced with `using Gmsh, GetDP_jll`, which loads the
-finite-element extension. Its OpenBLAS32_jll and OpenBLAS_jll triggers load automatically.
+finite-element extension. Its `OpenBLAS32_jll` and `OpenBLAS_jll` triggers load automatically.
 Gmsh.jl provides the Gmsh library that meshes the cross-section,
-and GetDP_jll provides the GetDP executable that solves the field equations in complex
-arithmetic. A build of your own is selected through GetDP_jll's `getdp_path` preference,
+and `GetDP_jll` provides the GetDP executable that solves the field equations in complex
+arithmetic. A build of your own is selected through `GetDP_jll`'s `getdp_path` preference,
 and the same problem is computed by `compute(problem, FEM())`. The
 [finite-element guide](fem.md) describes the options of the backend, its run directory and
 its accuracy on the reference systems.

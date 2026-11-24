@@ -12,31 +12,31 @@ same way as in the coaxial computation.
 ## Loading the extension
 
 The extension is loaded by `using LineCableModels, Gmsh, GetDP_jll`.
-Its triggers are Gmsh, GetDP_jll, OpenBLAS32_jll and OpenBLAS_jll.
+Its triggers are Gmsh, `GetDP_jll`, `OpenBLAS32_jll` and `OpenBLAS_jll`.
 Both OpenBLAS packages load automatically.
 Gmsh.jl provides the Gmsh library. The field equations are solved by GetDP in
-complex arithmetic, provided by GetDP_jll as described below. The
+complex arithmetic, provided by `GetDP_jll` as described below. The
 finite-element computation is tested on Linux, macOS and Windows.
 
 ## GetDP executable
 
-GetDP_jll 3.5.1 provides GetDP's release candidate `getdp_4_0_0_rc2` (`c6c73876`) for the
-platforms of its Yggdrasil recipe. That GetDP links Yggdrasil's gmsh_jll and PETSc_jll, with PETSc
-in complex arithmetic and MUMPS. On a platform without a GetDP_jll build, the finite-element backend
+`GetDP_jll` 3.5.1 provides GetDP's release candidate `getdp_4_0_0_rc2` (`c6c73876`) for the
+platforms of its Yggdrasil recipe. That GetDP links Yggdrasil's `gmsh_jll` and `PETSc_jll`, with PETSc
+in complex arithmetic and MUMPS. On a platform without a `GetDP_jll` build, the finite-element backend
 is unavailable.
 
-The backend runs GetDP_jll's GetDP through `GetDP_jll.getdp()`. A build of your own is
-selected through GetDP_jll's `getdp_path` preference. Set it in the project:
+The backend runs `GetDP_jll`'s GetDP through `GetDP_jll.getdp()`. A build of your own is
+selected through `GetDP_jll`'s `getdp_path` preference. Set it in the project:
 
 ```julia
 using Preferences, GetDP_jll
 set_preferences!(GetDP_jll, "getdp_path" => "/opt/getdp/bin/getdp")
 ```
 
-Restart Julia after setting the preference: JLLWrappers reads it when GetDP_jll loads.
+Restart Julia after setting the preference: JLLWrappers reads it when `GetDP_jll` loads.
 
 The extension sets `LBT_DEFAULT_LIBS` to the ILP64 and LP64 OpenBLAS libraries for PETSc and
-MUMPS in each GetDP process. This includes a build selected through GetDP_jll's `getdp_path` preference.
+MUMPS in each GetDP process. This includes a build selected through `GetDP_jll`'s `getdp_path` preference.
 
 The executable path must be shorter than 256 bytes, a limit of the native path arguments.
 
