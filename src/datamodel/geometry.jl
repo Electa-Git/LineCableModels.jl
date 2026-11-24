@@ -812,9 +812,8 @@ function Base.hash(polygon::Polygon, h::UInt)
 end
 
 function Base.map(f, shape::PerforatedShape)
-    outer = map(f, shape.outer)
-    return PerforatedShape(outer,
-        AbstractShape{eltype(outer)}[map(f, hole) for hole in shape.holes])
+    return PerforatedShape(map(f, shape.outer),
+        AbstractShape[map(f, hole) for hole in shape.holes])
 end
 
 centroid(rectangle::Rectangle) = (rectangle.at.x, rectangle.at.y)
