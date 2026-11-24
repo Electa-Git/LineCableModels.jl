@@ -3,9 +3,8 @@
 Per-unit-length line parameters of the eleven cable systems of this release, computed with the
 earth-return formula `:martins2026` and with FEM. The tests compare the package against them.
 
-One run of this tree computed the FEM rows of eight of the eleven cases of
-`test/references/problems.jl`. A run of 2026-11-22 computed those of the cases with a conductor
-in the air: `overhead_bare_wires`, `mixed_bare_wires` and `one_bare_wire`.
+One run of this tree, of 2026-11-24, computed the FEM rows of the eleven cases of
+`test/references/problems.jl`.
 
 The analytical rows come from `compute(problem, CoaxialFormulation())` at the 101 frequencies
 of the problem.
@@ -13,24 +12,25 @@ The case `three_cores_steel_pipe` uses `order = 20`. The FEM rows come from the 
 the FEM test of the suite, `FEM(; bundle = false, kron = false, transposition = false)`. They
 hold 11 of the frequencies, and the table gives their run.
 
-The build of record is GetDP 3.5.1 at its commit `065ad5d0` and Gmsh 4.15.2 on x86_64 Linux. On it,
+The build of record is `GetDP_jll` 3.5.1, GetDP's release candidate `getdp_4_0_0_rc2` at its commit
+`c6c73876`, and Gmsh 4.15.2 on x86_64 Linux. On it,
 a second run with one BLAS thread and a run directory's path of the same length reproduces
 every FEM entry exactly. The suite compares them at 1e-6. On another build,
 the suite skips that comparison and warns with both builds.
 
 | Case | System | Run |
 |---|---|---|
-| `two_bare_wires` | two copper wires of radius 42.5 mm, 1 m apart, buried 1 m deep in earth of 0.1 Ω·m (εr 1) | `20261115-024314-ypj6` |
-| `two_insulated_wires` | the same wires with 1 mm of insulation (εr 2.3) | `20261115-024504-w8ag` |
-| `coaxial_circular_strands` | one coaxial cable with a core of circular strands, buried 1 m deep in earth of 100 Ω·m (εr 10) | `20261115-024635-jprg` |
-| `coaxial_rectangular_strands` | the same cable with a core of rectangular strands | `20261115-024851-ijuq` |
-| `overhead_bare_wires` | two bare copper wires of radius 42.5 mm, 1 m apart, 1 m above earth of 0.1 Ω·m (εr 1) | `20261122-170220-mnhv` |
-| `mixed_bare_wires` | the same wires at (0, 1) m and (1, −1) m, one overhead and one buried | `20261122-170245-ivv7` |
-| `one_bare_wire` | one bare copper wire of radius 42.5 mm, 10 m above earth of 0.1 Ω·m (εr 1) | `20261122-170252-eaap` |
-| `one_insulated_sector` | one aluminum sector core with its PVC insulation and a PVC jacket, buried 1 m deep in earth of 100 Ω·m (εr 10) | `20261115-025551-5u10` |
-| `milliken_solid_segments` | one 220 kV cable with a core of six solid aluminum segments, buried 1 m deep in earth of 100 Ω·m (εr 10) | `20261115-025721-rr44` |
-| `three_insulated_sectors` | one 1 kV cable of three aluminum sectors and 30 copper neutral wires, buried 1 m deep in earth of 100 Ω·m (εr 10) | `20261115-030019-zly6` |
-| `three_cores_steel_pipe` | one 36 kV pipe-type cable of three round aluminum cores in a steel pipe, buried 1 m deep in earth of 100 Ω·m (εr 10) | `20261115-030209-woeo` |
+| `two_bare_wires` | two copper wires of radius 42.5 mm, 1 m apart, buried 1 m deep in earth of 0.1 Ω·m (εr 1) | `20261124-213335-2yis` |
+| `two_insulated_wires` | the same wires with 1 mm of insulation (εr 2.3) | `20261124-213400-frpn` |
+| `coaxial_circular_strands` | one coaxial cable with a core of circular strands, buried 1 m deep in earth of 100 Ω·m (εr 10) | `20261124-213415-z8d7` |
+| `coaxial_rectangular_strands` | the same cable with a core of rectangular strands | `20261124-213453-dc58` |
+| `overhead_bare_wires` | two bare copper wires of radius 42.5 mm, 1 m apart, 1 m above earth of 0.1 Ω·m (εr 1) | `20261124-213550-212w` |
+| `mixed_bare_wires` | the same wires at (0, 1) m and (1, −1) m, one overhead and one buried | `20261124-213621-ilgp` |
+| `one_bare_wire` | one bare copper wire of radius 42.5 mm, 10 m above earth of 0.1 Ω·m (εr 1) | `20261124-213646-i53d` |
+| `one_insulated_sector` | one aluminum sector core with its PVC insulation and a PVC jacket, buried 1 m deep in earth of 100 Ω·m (εr 10) | `20261124-213659-jvmu` |
+| `milliken_solid_segments` | one 220 kV cable with a core of six solid aluminum segments, buried 1 m deep in earth of 100 Ω·m (εr 10) | `20261124-213721-tr3w` |
+| `three_insulated_sectors` | one 1 kV cable of three aluminum sectors and 30 copper neutral wires, buried 1 m deep in earth of 100 Ω·m (εr 10) | `20261124-213840-l2zu` |
+| `three_cores_steel_pipe` | one 36 kV pipe-type cable of three round aluminum cores in a steel pipe, buried 1 m deep in earth of 100 Ω·m (εr 10) | `20261124-213858-qf9w` |
 
 The coaxial cable, from the center out:
 

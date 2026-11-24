@@ -218,8 +218,8 @@
             end
         end
     end
-    # One build computed the frozen fem rows: GetDP 3.5.1 at its commit `065ad5d0` and Gmsh 4.15.2
-    # on x86_64 Linux.
+    # One build computed the frozen fem rows: GetDP_jll 3.5.1, GetDP's release candidate
+    # `getdp_4_0_0_rc2` at its commit `c6c73876`, and Gmsh 4.15.2 on x86_64 Linux.
     # Gmsh's meshing decisions depend on floating point, so a build is the platform and the
     # versions of Gmsh and GetDP together. A second run of this build with one BLAS thread reproduces
     # every entry exactly when its run directory's path has the same length. The references' testset
@@ -292,7 +292,7 @@
                 @test abs(real(result.Z[1, 1, 1]) / resistance - 1) <= 2e-3
                 # The bound is the references' 1e-6 of the entry's modulus, on the build
                 # of record. That build gave the same digits in a second run.
-                expected = 0.11098400760417128 + 1.0226787905090795im
+                expected = 0.11098371208760002 + 1.0226763758499855im
                 @test abs(result.Z[1, 1, 2] - expected) <= 1e-6 * abs(expected) skip = !recorded
             end
         end
