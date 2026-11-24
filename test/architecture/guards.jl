@@ -31,7 +31,6 @@ const VOCABULARY = Dict{Symbol, Pair{String, Regex}}(
     :transposition! => "src/engine/reductions" => r"transpos",
     :eliminate! => "src/engine/reductions" => r"kron")
 const SHINGLE = 8
-const CLONE_TOKENS = 30
 const CLONE_SHARE = 0.75
 const BODY_TOKENS = 90
 
@@ -3395,93 +3394,6 @@ function function_bodies(trees)
     return found
 end
 
-"""
-    clones(files, methods, tree; share = CLONE_SHARE)
-
-Clones of Commons bodies: the function bodies of `files` that repeat a public body of
-Commons.
-
-# Measures
-
-A reference is the body of a method in a file under `src/commons/`, with at least
-`CLONE_TOKENS` tokens, under a name that Commons exports or declares public. Grammar is no
-reference. As in `commons_admission`, grammar is a Commons function with a method
-elsewhere, in an extension too, or a Commons abstract type with a subtype elsewhere.
-
-In the package as it stands, each public body of Commons is grammar or shorter than
-`CLONE_TOKENS`.
-`tolerance(x::Real)` has 29 tokens, the constructors of `FormulationOptions` and
-`ComputationOptions` have 19, and `select`, whose bodies are longer, is grammar.
-
-The guard reads a body as tokens, without its spaces, its comments and its statements
-`x || throw(…)` or `x && throw(…)`, `error` and `rethrow` included. Each name becomes its
-role, a field, a call or another name, and literals, operators and keywords stay as written.
-A copy with every name changed is still a copy.
-
-A candidate is the body of any other definition of `files`, Commons included, short or long,
-and the body of an anonymous `function (x) … end`. It counts when its runs of `SHINGLE`
-tokens contain `share` of the distinct runs of the reference. The key is
-`"<file> | <name> ~ <reference>"`, with `anonymous` for an anonymous function, and the count
-is the number of pairs of bodies under it. An anonymous function `x -> …` or a `do` block
-counts through the definition around it. At the top level of a module, the guard does not
-read it.
-
-# Failure it prevents
-
-A body that repeats a public Commons body is a second implementation of its concept, which
-a fix of the Commons body does not reach.
-`Base.issubset(B::AbstractShape, A::Ellipse)` in `src/datamodel/contour.jl` compares two
-supports within `tolerance(radius)`, a call of the Commons definition.
-
-# Exemptions
-
-- A tree whose root module has no module `Commons`.
-- The bodies of grammar, and the bodies that repeat them. A method outside Commons can
-  repeat the default method of a Commons function that it extends.
-- A private Commons body, a body under `CLONE_TOKENS` tokens, and a body outside
-  `src/commons/`, none of which is a reference.
-
-# A hit asks
-
-Find the candidate and the reference of the key.
-
-- Where the candidate computes what the reference computes, replace its code with a call
-  of the Commons definition.
-- Where the bodies only look alike without their names, bring the hit to the
-  maintainers.
-
-Do not split the copy over two bodies so that each repeats less than `share` of the
-reference. Together, the bodies still repeat the reference.
-"""
-function clones(files, methods, tree::PackageTree; share = CLONE_SHARE)
-    found = Dict{String, Int}()
-    C = commons_module(tree)
-    C === nothing && return found
-    hooks, _ = commons_roles(methods, tree, C, definitions(C))
-    public = Set(name
-    for name in names(C; all = true)
-    if Base.ispublic(C, name) && name ∉ hooks)
-    trees = [(relative(file, tree.directory), parse_source(file)) for file in files]
-    bodies = [(path, node, shingles(body_tokens(body)))
-              for (path, node, body) in function_bodies(trees)]
-    commons = COMMONS_DIRECTORY * "/"
-    for (path, reference, body) in function_bodies(trees)
-        startswith(path, commons) && definition_name(reference) in public || continue
-        tokens = body_tokens(body)
-        length(tokens) >= CLONE_TOKENS || continue
-        expected = shingles(tokens)
-        for (candidate_path, candidate, candidate_shingles) in bodies
-            candidate === reference && continue
-            count(in(candidate_shingles), expected) >= share * length(expected) &&
-                count!(found,
-                    string(candidate_path, " | ",
-                        something(definition_name(candidate), "anonymous"), " ~ ",
-                        definition_name(reference)))
-        end
-    end
-    return found
-end
-
 # The names of the types that the files declare.
 function declared_types(trees)
     found = Set{Symbol}()
@@ -3610,14 +3522,14 @@ Clones of every body: the function bodies of `files` that repeat another body of
 # Measures
 
 The guard reads as tokens the body of each definition of `files`, short or long, and of
-each anonymous `function (x) … end`. It reads them as `clones` does. Each name becomes its
-role, and a statement `x || throw(…)` or `x && throw(…)` drops out, `error` and `rethrow`
+each anonymous `function (x) … end`, without its spaces and its comments. Each name becomes
+its role, a field, a call or another name, and literals, operators and keywords stay as
+written. A statement `x || throw(…)` or `x && throw(…)` drops out, `error` and `rethrow`
 included. A copy with every name changed is still a copy.
 
-`clones` takes its references among the public bodies of Commons from `CLONE_TOKENS`
-tokens. This guard takes every body of at least `BODY_TOKENS` tokens as a reference, in any
-module. A candidate is any other body, short or long. It counts when its runs of `SHINGLE`
-tokens contain `share` of the distinct runs of the reference.
+The guard takes every body of at least `BODY_TOKENS` tokens as a reference, in any module. A
+candidate is any other body, short or long. It counts when its runs of `SHINGLE` tokens
+contain `share` of the distinct runs of the reference.
 
 The key is `"<file> | <candidate> ~ <reference>"`, with the file of the candidate. A body
 goes under the name of its function, and under `anonymous` for an anonymous function and for

@@ -193,12 +193,6 @@ end
         @test found == Dict{String, Int}()
     end
 
-    @testset "clones of Commons bodies" begin
-        found = Guards.clones(files, methods, tree)
-        isempty(found) || display(Docs.doc(Guards.clones))
-        @test found == Dict{String, Int}()
-    end
-
     @testset "clones of every body" begin
         found = Guards.body_clones(files, methods, tree)
         isempty(found) || display(Docs.doc(Guards.body_clones))
@@ -508,8 +502,6 @@ end
             filter(contains("alpha"), planted_files), planted.directory,
             first(vocabulary[:vacuum_permittivity])) ==
               Dict{String, Int}("src/alpha/Alpha.jl" => 2)
-        @test Base.invokelatest(Guards.clones, planted_files, planted_methods, planted) ==
-              Dict{String, Int}("src/beta/Beta.jl | average_cyclic! ~ ideal_transposition!" => 1)
         @test Base.invokelatest(Guards.root_definitions, planted) ==
               Dict{String, Int}("CommonsProbePlanted" => 2)
 
@@ -525,8 +517,6 @@ end
               Dict{String, Int}()
         @test Base.invokelatest(Guards.fingerprints, clean_files, clean.directory,
             first(vocabulary[:vacuum_permittivity])) ==
-              Dict{String, Int}()
-        @test Base.invokelatest(Guards.clones, clean_files, clean_methods, clean) ==
               Dict{String, Int}()
         @test Base.invokelatest(Guards.root_definitions, clean) == Dict{String, Int}()
 
