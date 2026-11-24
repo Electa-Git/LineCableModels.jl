@@ -464,6 +464,30 @@ using LineCableModels.Commons: tolerance
             Region(:insulation, Offset(1.0e-3), polymer), screen)).regions) == 3
     end
 
+    @testset "a stack is empty when each of its parts has no width" begin
+        film = Region(:film, Offset(0.0), polymer)
+        @test isempty(Stack(film, Region(:tape, Annulus(2.0e-3, 2.0e-3), polymer)))
+        @test !isempty(Stack(film, Region(:tape, Offset(1.0e-6), polymer)))
+    end
+
+    @testset "a terminal is empty when its part has no width" begin
+        @test isempty(Terminal(:screen, Region(:screen, Offset(0.0), copper)))
+        design = build(CableDesign, "wire",
+            Terminal(:core, Region(:core, Circle(1.0e-3), copper)))
+        @test !isempty(only(design.tree.parts))
+    end
+
+    # A packing holds round wires, and a circle has a width.
+    @testset "a packing of round wires is never empty" begin
+        course = Lay(Helix(LayRatio(12)),
+            Repeat(CircularPattern(6; r = Offset(0)), Region(:wires, Circle(0.85e-3), copper)))
+        design = build(CableDesign, "packed",
+            Terminal(:core,
+                Group(Region(:core_fill, Rectangle(6.0e-3, 4.6e-3), air),
+                    Packing(Stack(Region(:centre, Circle(0.95e-3), copper), course)))))
+        @test !isempty(only(design.tree.parts).part.contents)
+    end
+
     @testset "the blueprint of a stack has the tubes of its terminals and their layers" begin
         helix = Helix(LayRatio(12))
         courses = [Lay(helix,
@@ -584,6 +608,35 @@ using LineCableModels.Commons: tolerance
         end
         @test tags == [placed.source.tag for placed in design.regions]
         @test sum(areas) ≈ area(design.outer)
+    end
+
+    # The pipe-type cable places its cores as a tuple of components. The laid cores are a
+    # lay of a repeat, and the duct bank is a repeat of ducts inside its enclosure. The
+    # packed strand lies in no enclosure.
+    @testset "foreach visits the regions of a design in the order of its regions" begin
+        pipe = first(Dict(REFERENCES)["three_cores_steel_pipe"].system.designs)
+        laid = build(CableDesign, "laid_cores",
+            Enclosure(Region(:cores_fill, Circle(7.5e-3), air),
+                Lay(Helix(LayRatio(12)),
+                    Repeat(CircularPattern(3; r = 6.0e-3),
+                        Stack(Terminal(:core, Region(:wire, Circle(1.0e-3), copper)),
+                            Region(:wire_insulation, Offset(0.5e-3), polymer))))))
+        bank = build(CableDesign, "bank",
+            Enclosure(Region(:bank, Rectangle(0.3, 0.2), polymer),
+                Repeat(LinearPattern(2, 0.12),
+                    Enclosure(Region(:hole, Circle(0.05), air),
+                        Placement(0.0, 0.0) => Terminal(:core, Region(:core, Circle(0.01), copper))))))
+        course = Lay(Helix(LayRatio(12)),
+            Repeat(CircularPattern(6; r = Offset(0)), Region(:wires, Circle(0.85e-3), copper)))
+        packed = build(CableDesign, "packed",
+            Terminal(:core,
+                Group(Region(:core_fill, Rectangle(6.0e-3, 4.6e-3), air),
+                    Packing(Stack(Region(:centre, Circle(0.95e-3), copper), course)))))
+        for design in (pipe, laid, bank, packed)
+            tags = Symbol[]
+            foreach(placed -> push!(tags, placed.source.tag), design.tree)
+            @test tags == [placed.source.tag for placed in design.regions]
+        end
     end
 
     @testset "a layer that is no annulus is refused" begin

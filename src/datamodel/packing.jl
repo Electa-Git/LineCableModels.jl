@@ -86,6 +86,7 @@ function make_blueprint(strands::Vector, at::Placement, ℓ::Real, N::Real, pack
 end
 boundary(packing::Packing) = boundary(packing.part)
 Base.foreach(f, packing::Packing) = foreach(f, packing.part)
+Base.isempty(packing::Packing) = isempty(packing.part)
 Base.map(f, packing::Packing{L}) where {L} = Packing{L}(map(f, packing.part))
 Base.:(==)(a::Packing{L}, b::Packing{L}) where {L} = a.part == b.part
 function Base.hash(packing::Packing{L}, h::UInt) where {L}

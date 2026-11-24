@@ -787,15 +787,19 @@ function Base.hash(enclosure::Enclosure, h::UInt)
 end
 
 # A region is empty when its cross-section has no width. The declaration of a placed region
-# says so for it, and the fill of a group for the group. An enclosure, an assembly, a
-# repeat or a lay is never empty.
+# says so for it, and the fill of a group for the group. A terminal is empty when its part
+# is, and a stack when each of its parts is. An enclosure, an assembly, a repeat or a lay is
+# never empty.
 Base.isempty(region::Region) = isempty(region.primitive)
 Base.isempty(placed::CablePart) = isempty(placed.source)
+Base.isempty(stack::Stack) = all(isempty, stack.items)
+Base.isempty(terminal::Terminal) = isempty(terminal.part)
 Base.isempty(group::Group) = isempty(group.fill)
 Base.isempty(::Union{Enclosure, Assembly, Repeat, Lay}) = false
 
 # `foreach` calls `f` on each region of a part, from the inside out. A repeat gives the
-# region of its part once for each copy, and a group its contents before its fill.
+# region of its part once for each copy. The contents of a group and the components of an
+# enclosure, in their order, come before their fill.
 Base.foreach(f, region::Region) = f(region)
 Base.foreach(f, placed::CablePart) = f(placed)
 Base.foreach(f, stack::Stack) = foreach(item -> foreach(f, item), stack.items)
@@ -808,6 +812,16 @@ end
 function Base.foreach(f, group::Group{<:CablePart})
     foreach(f, group.contents)
     return foreach(f, group.fill)
+end
+function Base.foreach(f, enclosure::Enclosure{<:CablePart})
+    foreach(f, enclosure.components)
+    return foreach(f, enclosure.fill)
+end
+function Base.foreach(f,
+        enclosure::Enclosure{<:CablePart,
+            <:Tuple{Vararg{Pair{<:Placement, <:AbstractCablePart}}}})
+    foreach(component -> foreach(f, component.second), enclosure.components)
+    return foreach(f, enclosure.fill)
 end
 
 function Base.map(f, region::Region)
