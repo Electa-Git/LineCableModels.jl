@@ -46,3 +46,11 @@ file = "test/architecture/guards.jl"
 text = "A stale entry: bring it to the maintainers"
 kind = "misfire"
 reason = "an item of a list of cases, in the form of its siblings: the case, then what to do"
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.CataphoricForecasting"
+file = "test/datamodel/invariants.jl"
+text = "Two designs are the same when their number types are"
+kind = "misfire"
+reason = "the count names the two operands of an equality definition and leads in no list of items or figures"
