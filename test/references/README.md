@@ -3,8 +3,9 @@
 Per-unit-length line parameters of the eleven cable systems of this release, computed with the
 earth-return formula `:martins2026` and with FEM. The tests compare the package against them.
 
-One run of this tree computed the FEM rows of the eleven cases of
-`test/references/problems.jl`.
+One run of this tree computed the FEM rows of eight of the eleven cases of
+`test/references/problems.jl`. A run of 2026-11-22 computed those of the cases with a conductor
+in the air: `overhead_bare_wires`, `mixed_bare_wires` and `one_bare_wire`.
 
 The analytical rows come from `compute(problem, CoaxialFormulation())` at the 101 frequencies
 of the problem.
@@ -23,9 +24,9 @@ the suite skips that comparison and warns with both builds.
 | `two_insulated_wires` | the same wires with 1 mm of insulation (εr 2.3) | `20261115-024504-w8ag` |
 | `coaxial_circular_strands` | one coaxial cable with a core of circular strands, buried 1 m deep in earth of 100 Ω·m (εr 10) | `20261115-024635-jprg` |
 | `coaxial_rectangular_strands` | the same cable with a core of rectangular strands | `20261115-024851-ijuq` |
-| `overhead_bare_wires` | two bare copper wires of radius 42.5 mm, 1 m apart, 1 m above earth of 0.1 Ω·m (εr 1) | `20261115-025130-but1` |
-| `mixed_bare_wires` | the same wires at (0, 1) m and (1, −1) m, one overhead and one buried | `20261115-025257-b7b1` |
-| `one_bare_wire` | one bare copper wire of radius 42.5 mm, 10 m above earth of 0.1 Ω·m (εr 1) | `20261115-025424-ko4s` |
+| `overhead_bare_wires` | two bare copper wires of radius 42.5 mm, 1 m apart, 1 m above earth of 0.1 Ω·m (εr 1) | `20261122-170220-mnhv` |
+| `mixed_bare_wires` | the same wires at (0, 1) m and (1, −1) m, one overhead and one buried | `20261122-170245-ivv7` |
+| `one_bare_wire` | one bare copper wire of radius 42.5 mm, 10 m above earth of 0.1 Ω·m (εr 1) | `20261122-170252-eaap` |
 | `one_insulated_sector` | one aluminum sector core with its PVC insulation and a PVC jacket, buried 1 m deep in earth of 100 Ω·m (εr 10) | `20261115-025551-5u10` |
 | `milliken_solid_segments` | one 220 kV cable with a core of six solid aluminum segments, buried 1 m deep in earth of 100 Ω·m (εr 10) | `20261115-025721-rr44` |
 | `three_insulated_sectors` | one 1 kV cable of three aluminum sectors and 30 copper neutral wires, buried 1 m deep in earth of 100 Ω·m (εr 10) | `20261115-030019-zly6` |
@@ -104,11 +105,13 @@ and `Y`, at the same 101 frequencies:
 - `Pg`, per cable: the earth-return potential coefficients of the cables from their outer
   surfaces in m/F.
 
-Copies of the four original case scripts computed them at `989af96c`. Copies of the overhead and
-mixed scripts computed them at `9621e504`. The runs appear below. Each copy keeps the script's
+Copies of the four original case scripts computed them at `989af96c`. The runs appear below. Each copy keeps the script's
 system and formulation without FEM, computes with `options = (trace = true,)` and writes the four
 matrices of `result.trace`. With the keyword `trace = true`, `compute` returns these four matrices
 in `result.trace`.
+
+The rows of `overhead_bare_wires` and `mixed_bare_wires` come from the reference problems of
+`problems.jl`, computed with `trace = true`.
 
 The comment lines give the conductors and the cables in row and column order, and the units. Each
 row is one entry of one matrix: `source` (`analytical`), `frequency_hz`, `matrix`, `row`, `column`,
@@ -130,8 +133,8 @@ each copy gives its data rows again, byte for byte.
 | `two_insulated_wires/stages-gamma.csv` | `20261025-152032` |
 | `coaxial_circular_strands/stages.csv` | `20261025-151920` |
 | `coaxial_rectangular_strands/stages.csv` | `20261025-152029` |
-| `overhead_bare_wires/stages.csv` | `20261028-235644` |
-| `mixed_bare_wires/stages.csv` | `20261028-235756` |
+| `overhead_bare_wires/stages.csv` | `problems.jl`, `trace = true` |
+| `mixed_bare_wires/stages.csv` | `problems.jl`, `trace = true` |
 
 ## Status
 
@@ -470,11 +473,11 @@ last column compares with the `fem` rows over the 11 FEM frequencies:
 
 `:wise1948` is another quantity than `:martins2026`. It is a scalar potential coefficient under a
 longitudinal constant fixed at that of the air. `:martins2026` gives the mean of the integrated vertical
-field referred to the interface at `Γ = 0`.
+field referred to infinite depth at `Γ = 0`.
 
 Each corrects the ideal images. Over 100 Ω·m with `eps_r = 10`, the ratio of the correction of
-`:martins2026` to that of `:wise1948` is -0.0235 - 0.00190j at 0.1 Hz. At 10 MHz it is -0.297 - 0.839j. At low
-frequency they have opposite signs, and that of `:wise1948` is the larger.
+`:martins2026` to that of `:wise1948` is 0.298 - 0.00284j at 0.1 Hz. At 10 MHz it is 0.0363 - 0.876j. At low
+frequency they have the same sign, and that of `:wise1948` is the larger.
 
 `:xue2018` gives `Zg` and `Pg`. The table compares them with `stages.csv`, and on its last row with
 `stages-gamma.csv`, as a fraction of the largest diagonal entry of the matrix at each frequency. It gives

@@ -96,9 +96,9 @@ the negative mean axial electric field at conductor ``i`` per source amplitude a
 ``j``.
 
 The voltage of a conductor is the circumferential mean of the integral of the vertical
-electric field from a reference level. A conductor in the earth is referred to infinite
-depth, and a conductor in the air to the interface below it. The source-normalized voltage
-coefficients ``\\widetilde P_{ij}`` \\[m/F\\] are
+electric field from infinite depth, in either medium. The
+source-normalized voltage coefficients ``\\widetilde P_{ij}`` \\[m/F\\] of a conductor in the earth,
+and of a conductor in the air referred to the interface below it, are
 
 ```math
 \\begin{aligned}
@@ -120,6 +120,16 @@ which averages the interface endpoint over the horizontal extent of the circumfe
 ``\\Theta_{ij}`` the averaged interface correction of [MartinsBritto2026](@cite). The kernels
 evaluate it as one integral for a nominal ``|\\operatorname{Re} \\kappa_1 r_i| < 300`` and as its
 two endpoint terms above.
+
+A conductor in the air adds the voltage of the vertical below it from infinite depth to the
+interface, for a source in either medium [MartinsBritto2026](@cite):
+
+```math
+D_{ij} = \\frac{s}{\\pi} \\int_0^\\infty \\frac{a_1}{a_2 \\Delta_\\sigma} J_0(\\lambda r_i)
+    e^{-a_s h_j} \\cos(\\lambda x_{ij}) \\, \\mathrm{d}\\lambda,
+```
+
+so that its coefficients at infinite depth are ``\\widetilde P_{ij} + D_{ij}``.
 
 The enclosed currents follow from the complete field on the circumferences, with the reflected and mutual
 fields, through the dimensionless current matrix ``\\mathbf T``, the key `T` of the formula's
@@ -291,6 +301,96 @@ alone, so other formulas fill the air and earth places. A computation warns for 
 
 `formula(Val(:Z), Val(:mutual), i, j, buffers, input, media, s, k)` returns an entry of
 ``\\mathbf Z_g`` \\[Ω/m\\], with `i` the target and `j` the source, in either order of a mixed pair.
+
+## `Formula{:martins2024}`
+
+Mutual impedance and potential coefficient between a filament in the air and a
+filament in the earth, in two homogeneous half-spaces, by Martins-Britto et al.
+[MartinsBritto2024](@cite). With the medium numbering, complex conductivities, permeabilities,
+decay parameters and spectral denominators of `Formula{:martins2026}`:
+
+```math
+\\begin{aligned}
+Z_{g,ij} = Z_{g,ji} &= \\frac{s \\mu_1 \\mu_2}{\\pi} \\int_0^\\infty
+    \\frac{e^{-a_1 h_a - a_2 h_g}}{\\Delta_\\mu}
+    \\cos(\\lambda x_{ij}) \\, \\mathrm{d}\\lambda, \\\\
+P_{g,ij} = P_{g,ji} &= \\frac{s}{\\pi} \\int_0^\\infty
+    \\frac{\\mu_1 a_1 + \\mu_2 a_2}{\\Delta_\\mu \\Delta_\\sigma}
+    e^{-a_1 h_a - a_2 h_g} \\cos(\\lambda x_{ij}) \\, \\mathrm{d}\\lambda,
+\\end{aligned}
+```
+
+where ``h_a > 0`` is the height of the conductor in the air, ``h_g > 0`` the depth of the
+buried conductor and ``x_{ij} = |x_i - x_j|`` their horizontal separation \\[m\\]. Both
+media keep their conduction and displacement currents and their material permeabilities.
+The longitudinal wavenumber is `buffers.gamma[k]`, with
+``\\kappa_t^2 = s \\mu_t \\widetilde\\sigma_t - \\Gamma^2``. The formula gives the entries of a
+mixed pair alone, so other formulas fill the air and earth places. The integrals use the
+path of [`SpectralIntegral`](@ref) and the `integral` options of [`integrate`](@ref).
+
+### Callables
+
+`formula(Val(:Z), Val(:mutual), i, j, buffers, input, media, s, k)` returns an entry of
+``\\mathbf Z_g`` \\[Ω/m\\] and
+`formula(Val(:P), Val(:mutual), i, j, buffers, input, media, s, k)` an entry of
+``\\mathbf P_g`` \\[m/F\\], with `i` the target and `j` the source, in either order of a mixed pair.
+
+## `Formula{:pettersson1999}`
+
+Impedances and potential coefficients of thin wires in the air above a homogeneous,
+nonmagnetic earth, for the wire-to-ground voltage of Pettersson [Pettersson1999](@cite).
+Equation (2) defines this voltage by vertical integration from the interface to the wire.
+The implementation uses the voltage pair in (4), the exact field integrals in (1) and the
+identity (5). The paper's propagation constant is `buffers.gamma[k]`.
+
+With the symbols of `Formula{:martins2026}`, ``t = s = 1`` and
+``\\mu_1 = \\mu_2 = \\mu_0``, the filament expressions are
+
+```math
+\\begin{aligned}
+\\Lambda_{ii} &= K_0(\\kappa_1 r_i)-K_0(2\\kappa_1 h_i), \\\\
+\\Lambda_{ij} &= K_0(\\kappa_1 D_{ij})-K_0(\\kappa_1 D'_{ij}),\\quad i\\ne j, \\\\
+J_{ij} &= \\int_0^\\infty \\frac{e^{-a_1(h_i+h_j)}}{a_1+a_2}
+    \\cos(\\lambda x_{ij})\\,\\mathrm{d}\\lambda, \\\\
+M_{ij} &= \\int_0^\\infty \\frac{\\widetilde\\sigma_1}{\\Delta_\\sigma}
+    e^{-a_1(h_i+h_j)}\\cos(\\lambda x_{ij})\\,\\mathrm{d}\\lambda, \\\\
+\\Theta_{ij} &= \\int_0^\\infty \\frac{\\widetilde\\sigma_1 a_2}{a_1\\Delta_\\sigma}
+    \\left[e^{-a_1h_j}-e^{-a_1(h_i+h_j)}\\right]
+    \\cos(\\lambda x_{ij})\\,\\mathrm{d}\\lambda.
+\\end{aligned}
+```
+
+The potential coefficient ``P_{g,ij}`` \\[m/F\\] and its paired impedance
+``Z_{g,ij}`` \\[Ω/m\\] are
+
+```math
+P_{g,ij}=\\frac{s}{2\\pi\\widetilde\\sigma_1}(\\Lambda_{ij}-2\\Theta_{ij}),\\qquad
+Z_{g,ij}=\\frac{s\\mu_0}{2\\pi}(\\Lambda_{ij}+2J_{ij})
+    -\\frac{\\Gamma^2}{\\pi\\widetilde\\sigma_1}(M_{ij}+\\Theta_{ij}).
+```
+
+The mutual entries follow by moving the observation point in the single-wire field.
+The interface endpoint retains the source height ``h_j``. Equal heights give symmetric
+mutual entries. At unequal heights the vertical-path coefficients generally differ under
+exchange of source and target. The axial-field residual
+``Z_{g,ij}-(\\Gamma^2/s)P_{g,ij}`` remains symmetric.
+
+The thin-wire geometry retains the radius in the direct self term and uses the center
+height in the regular fields. So the factors ``I_0`` and ``J_0`` and the current
+transformation of `Formula{:martins2026}` take their filamentary limits.
+For ``\\kappa_1=0``, the direct and image differences use their logarithmic limits.
+The integrals use `SpectralIntegral` and the `integral` options of `integrate`.
+The formula integrates the series correction as one sum, and the difference of the endpoint
+exponentials uses `expm1`.
+
+### Callables
+
+`formula(Val(:Z), Val(:self), i, buffers, input, media, s, k)` and
+`formula(Val(:Z), Val(:mutual), i, j, buffers, input, media, s, k)` return an entry of
+``\\mathbf Z_g`` \\[Ω/m\\].
+`formula(Val(:P), Val(:self), i, buffers, input, media, s, k)` and
+`formula(Val(:P), Val(:mutual), i, j, buffers, input, media, s, k)` return an entry of
+``\\mathbf P_g`` \\[m/F\\], with `i` the target and `j` the source.
 
 ## `Formula{:ametani2009}`
 
@@ -558,8 +658,8 @@ export Formula, FORMULAS
 
 "Identifiers of the earth-return formulas."
 const FORMULAS = (
-    :martins2026, :ideal, :gary1976, :wedepohl1973, :saad1996, :lucca1994, :ametani2009,
-    :carson1926, :pollaczek1926, :papadopoulos2010, :wise1934, :wise1948, :xue2018)
+    :martins2026, :ideal, :gary1976, :wedepohl1973, :saad1996, :lucca1994, :martins2024, :ametani2009,
+    :carson1926, :pollaczek1926, :papadopoulos2010, :wise1934, :wise1948, :pettersson1999, :xue2018)
 
 """
 $(TYPEDEF)
@@ -658,6 +758,8 @@ include("gary1976.jl")
 include("wedepohl1973.jl")
 include("saad1996.jl")
 include("lucca1994.jl")
+include("martins2024.jl")
+include("pettersson1999.jl")
 include("ametani2009.jl")
 include("carson1926.jl")
 include("pollaczek1926.jl")

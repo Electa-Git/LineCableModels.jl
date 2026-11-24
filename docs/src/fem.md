@@ -122,9 +122,9 @@ the axial current and the leakage.
 ## Line parameters from the fields
 
 The voltage of terminal ``i`` divided by ``\Gamma`` is the integral of the normalized
-transverse field along a vertical line ``\ell_i``, from the interface for a terminal in the
-air, or from the outer boundary of the bottom layer for a terminal in the earth, to the metal
-of terminal ``i``. With the excitation of column ``j``,
+transverse field along a vertical line ``\ell_i``, from the outer boundary of the bottom layer
+to the metal of terminal ``i``. The line of a terminal in the air has a segment in each medium,
+split at the interface. With the excitation of column ``j``,
 
 ```math
 P_{ij} = \frac{1}{I_j} \int_{\ell_i} \left(\nabla_t v + \mathrm{j}\omega\mathbf b\right)
@@ -137,9 +137,8 @@ Z_{ij} = K_{ij} + \Gamma^2 P_{ij}, \qquad
 where ``w_i`` and ``V_i`` are the axial drive and the floating potential of terminal ``i`` in
 column ``j``, ``P`` is in Ω·m, ``K`` and ``Z`` in Ω/m, and ``Y`` in S/m. The potential
 coefficients of the coaxial computation correspond to ``\mathrm{j}\omega P``. The
-starting points of the lines reproduce the voltage references of `:martins2026`. The reference
-is the interface for a conductor in the air and infinite depth for a conductor in the earth.
-Each line is shifted horizontally by ``\min(10^{-5}, 0.01 d_i)`` m from the anchor of
+starting points of the lines reproduce the voltage reference of `:martins2026`, infinite depth
+for every conductor. Each line is shifted horizontally by ``\min(10^{-5}, 0.01 d_i)`` m from the anchor of
 the terminal, where ``d_i`` is the least distance across the metal of the regions of the
 terminal, and the metal interiors add nothing to the integral. The matrices are then reduced by bundling, Kron
 elimination and ideal transposition, as in the coaxial computation.

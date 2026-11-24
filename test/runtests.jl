@@ -56,6 +56,8 @@ end
     include("engine/wedepohl1973.jl")
     include("engine/saad1996.jl")
     include("engine/lucca1994.jl")
+    include("engine/martins2024.jl")
+    include("engine/pettersson1999.jl")
     include("engine/ametani2009.jl")
     include("engine/carson1926.jl")
     include("engine/pollaczek1926.jl")

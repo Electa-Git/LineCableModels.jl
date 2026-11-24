@@ -267,6 +267,17 @@ function to_buffer!(f::Formula{:martins2026}, buffers, input::CoaxialInput, medi
                 section,
                 buffers))
         end
+        # A receiver in the air adds the voltage of the vertical below it from infinite depth to
+        # the interface, D = -(a₁/a₂)² times the interface term: every voltage refers to infinite
+        # depth.
+        if t == 1
+            P̃_ij += s / πT * first(integrate(
+                SpectralIntegral(
+                    λ -> -((λ^2 + κ²[1]) / (λ^2 + κ²[2])) *
+                         f(Val(:Θ), Val(:interface), λ, medium, pair),
+                    buffers, κ, poles, scales, h_j, y + r),
+                section.method, section, buffers))
+        end
         block.K̃[i, j] = K̃_ij
         block.P̃[i, j] = P̃_ij
         block.T[i, j] = (i == j ? inv(block.W[i]) : zero(K̃_ij)) - block.F[i] * K̃_ij

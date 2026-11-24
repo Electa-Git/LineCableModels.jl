@@ -6,6 +6,9 @@ using SpecialFunctions: besseli, besselk
 # 10 MHz. The earth-return terms read only the centers and the outer radii of the cables. A
 # wire of the outer radius of a reference cable stands for that cable. The formulation fills
 # the buffer `gamma` with its option Γ at each frequency. Here the test gives that buffer.
+#
+# The voltage terms of a receiver in the air come from the formula that refers every voltage to
+# infinite depth.
 @testset "Engine martins2026 earth return" begin
     Engine = LineCableModels.Engine
     EarthReturn = Engine.EarthReturn
@@ -155,27 +158,27 @@ using SpecialFunctions: besseli, besselk
                     complex(0.05447840661298058, -0.009557481831077413))],
             terms = [
                 (1, 1, 1, complex(9.557821194533482e-08, 1.2157922597268011e-06),
-                    complex(110618490449.433, -0.01993782365860378)),
+                    complex(1.106184904494483e11, 0.054215274639219144)),
                 (1, 2, 1, complex(9.724616285403196e-08, 5.152690967698774e-07),
                     complex(0.015328831449057806, 0.07216474056647124)),
                 (1, 1, 2, complex(9.725437689305671e-08, 5.153126096440578e-07),
-                    complex(0.005396651426301309, -0.047179316525339444)),
+                    complex(0.02110541636340208, 0.06570937823978965)),
                 (1, 2, 2, complex(9.903332164789415e-08, 1.2122712849237515e-06),
                     complex(0.015708791953322424, 0.1444738754182352)),
                 (2, 1, 1, complex(0.00024718208995873917, 0.008040575171935635),
-                    complex(110618500094.26599, -5136.1552291958205)),
+                    complex(1.1061850013855054e11, -5083.8565244115725)),
                 (2, 2, 1, complex(0.0004014036917291605, 0.0003920139961180333),
                     complex(42.477367973575646, 34.14843650912342)),
                 (2, 1, 2, complex(0.00040482175204522414, 0.000395323902011549),
-                    complex(1742.8630998202075, -4120.284772104932)),
+                    complex(1884.976117357378, -3904.709408687931)),
                 (2, 2, 2, complex(0.0011680804588461839, 0.006101515081950891),
                     complex(144.79464254274615, 533.9355326013214)),
                 (3, 1, 1, complex(27.089301992896484, 58.94174617873044),
-                    complex(84348236879.01994, -38572301620.65046)),
+                    complex(8.434824710464017e10, -3.857231017975808e10)),
                 (3, 2, 1, complex(7.91314017905357e-11, -3.940728440021105e-10),
                     complex(6.231389788666503e-06, -3.145106422268027e-05)),
                 (3, 1, 2, complex(-1.386464675648153e-10, -8.960505978313245e-10),
-                    complex(-3.1904070725291853, 0.7285292482681873)),
+                    complex(-3.190407385115853, 0.7285273078401553)),
                 (3, 2, 2, complex(12.51689296620168, 5.02318787979271),
                     complex(996084.9289031818, 399677.1758765848))])
     ]

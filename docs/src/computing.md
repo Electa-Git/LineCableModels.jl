@@ -75,8 +75,9 @@ buried system refuses it. The remaining keywords are the options of the formulat
 | `transposition` | `false` | apply the ideal cyclic transposition |
 | `order` | `0` | highest harmonic order of the field around each member of an interior that the recipes keep |
 
-A nonzero `Γ` needs a formula that reads it in each place of both earth slots, and the
-constructor refuses any other.
+A formula declares the range of each quantity that it applies to: `:carson1926` applies at
+`Γ = 0` alone and to an earth of relative permeability 1. A computation with a value outside a
+range warns once for each formula and quantity, and computes.
 
 The macro [`@formulation`](@ref) writes a formulation as a block, one keyword per line, and the
 tags [`@air`](@ref), [`@earth`](@ref) and [`@mixed`](@ref) write a selection per domain. The macro

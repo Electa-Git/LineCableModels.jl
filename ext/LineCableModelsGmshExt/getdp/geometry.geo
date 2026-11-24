@@ -157,13 +157,14 @@ For terminal In {0:NumTerminals-1}
   FEMX = FEMReceiverX(terminal)+FEMShift;
   // The restricted measurement field supplies the local line targets.
   FEMEnd = newp; Point(FEMEnd) = {FEMX,FEMReceiverY(terminal),0,MeshRemoteMax};
-  FEMStartY = 0;
-  If(!ReceiverInAir(terminal)) FEMStartY = -DomainHalfwidth; EndIf
+  // Every line starts at infinite depth: the outer boundary of the bottom layer, through it.
+  FEMStartY = -DomainHalfwidth;
   FEMStart = newp; Point(FEMStart) = {FEMX,FEMStartY,0,MeshRemoteMax};
-  // Seed every crossed cable neighbourhood. These are independent points on
-  // the floating line. These points do not constrain the surface mesh.
-  // Without seeds, 1D size integration can miss a narrow exterior field dip.
+  // Seed every crossed cable neighbourhood and the interface where the line crosses it. These
+  // are independent points on the floating line. These points do not constrain the surface
+  // mesh. Without seeds, 1D size integration can miss a narrow exterior field dip.
   FEMMeasureY() = {FEMStartY,FEMReceiverY(terminal)};
+  If(ReceiverInAir(terminal)) FEMMeasureY() += {0}; EndIf
   For region In {0:NumPhysicalRegions-1}
     FEMBounds() = FEMMeasurementBounds~{region}();
     If(FEMX >= FEMBounds(0) && FEMX <= FEMBounds(3))
@@ -180,21 +181,20 @@ For terminal In {0:NumTerminals-1}
     EndIf
   EndFor
   FEMMeasureY() = Unique(FEMMeasureY());
-  FEMMedium = ReceiverInAir(terminal) ? 0 : 1;
   FEMMeasurement() = {}; FEMPrevious = FEMStart;
   For segment In {1:#FEMMeasureY()-1}
     If(segment == #FEMMeasureY()-1) FEMNext = FEMEnd;
     Else FEMNext = newp; Point(FEMNext) = {FEMX,FEMMeasureY(segment),0,MeshRemoteMax}; EndIf
     FEMPhysical = newl; Line(FEMPhysical) = {FEMPrevious,FEMNext};
+    // A segment lies in the air or in the earth, split at the interface.
+    FEMMedium = (FEMMeasureY(segment-1)+FEMMeasureY(segment)) > 0 ? 0 : 1;
     FEMMeasurementPhysical~{FEMMedium}() += {FEMPhysical};
     FEMMeasurement() += {FEMPhysical}; FEMPrevious = FEMNext;
   EndFor
-  If(!ReceiverInAir(terminal))
-    FEMOuter = newp; Point(FEMOuter) = {FEMX,-DomainHalfwidth-PmlBottomThickness,0,MeshRemoteEarth};
-    FEMPmlLine = newl; Line(FEMPmlLine) = {FEMOuter,FEMStart};
-    Transfinite Curve {FEMPmlLine} = Ceil(FEMPmlBottomLayers/MeasurementLineSizeFactor)+1 Using Progression Exp(-PmlBottomGrading/Ceil(FEMPmlBottomLayers/MeasurementLineSizeFactor));
-    FEMMeasurement() += {FEMPmlLine};
-  EndIf
+  FEMOuter = newp; Point(FEMOuter) = {FEMX,-DomainHalfwidth-PmlBottomThickness,0,MeshRemoteEarth};
+  FEMPmlLine = newl; Line(FEMPmlLine) = {FEMOuter,FEMStart};
+  Transfinite Curve {FEMPmlLine} = Ceil(FEMPmlBottomLayers/MeasurementLineSizeFactor)+1 Using Progression Exp(-PmlBottomGrading/Ceil(FEMPmlBottomLayers/MeasurementLineSizeFactor));
+  FEMMeasurement() += {FEMPmlLine};
   Physical Curve(Sprintf("LCM/measurement_line/%04g",terminal+1),MEASUREMENT_LINE+terminal) = {FEMMeasurement()};
 EndFor
 Physical Surface("LCM/domain/air",AIR_EM) = {FEMAirSurfaces()};
