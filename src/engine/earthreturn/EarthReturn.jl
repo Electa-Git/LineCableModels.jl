@@ -177,11 +177,11 @@ The kernels are the integrands of the integrals of a pair in ``\\lambda``, with 
 
 The entries read the block of the formula, with `i` the target and `j` the source:
 
-- `formula(Val(:Z), Val(:self), i, buffers, input, media, s, k)` and
-  `formula(Val(:Z), Val(:mutual), i, j, buffers, input, media, s, k)`: an entry of
+- `formula(Val(:Z), Val(:self), i, buffers, input, media, s)` and
+  `formula(Val(:Z), Val(:mutual), i, j, buffers, input, media, s)`: an entry of
   ``\\mathbf Z_g`` \\[Ω/m\\].
-- `formula(Val(:P), Val(:self), i, buffers, input, media, s, k)` and
-  `formula(Val(:P), Val(:mutual), i, j, buffers, input, media, s, k)`: an entry of
+- `formula(Val(:P), Val(:self), i, buffers, input, media, s)` and
+  `formula(Val(:P), Val(:mutual), i, j, buffers, input, media, s)`: an entry of
   ``\\mathbf P_g`` \\[m/F\\].
 
 ## `Formula{:ideal}`
@@ -201,8 +201,8 @@ the potential coefficients alone.
 
 ### Callables
 
-`formula(Val(:P), Val(:self), i, buffers, input, media, s, k)` and
-`formula(Val(:P), Val(:mutual), i, j, buffers, input, media, s, k)` return an entry of
+`formula(Val(:P), Val(:self), i, buffers, input, media, s)` and
+`formula(Val(:P), Val(:mutual), i, j, buffers, input, media, s)` return an entry of
 ``\\mathbf P_g`` \\[m/F\\], with `i` the target and `j` the source.
 
 ## `Formula{:gary1976}`
@@ -227,8 +227,8 @@ magnetic earth layer.
 
 ### Callables
 
-`formula(Val(:Z), Val(:self), i, buffers, input, media, s, k)` and
-`formula(Val(:Z), Val(:mutual), i, j, buffers, input, media, s, k)` return an entry of
+`formula(Val(:Z), Val(:self), i, buffers, input, media, s)` and
+`formula(Val(:Z), Val(:mutual), i, j, buffers, input, media, s)` return an entry of
 ``\\mathbf Z_g`` \\[Ω/m\\], with `i` the target and `j` the source.
 
 ## `Formula{:wedepohl1973}`
@@ -251,8 +251,8 @@ gives the impedance alone. The source bounds the entries by ``|m r_i| < 0.25`` a
 
 ### Callables
 
-`formula(Val(:Z), Val(:self), i, buffers, input, media, s, k)` and
-`formula(Val(:Z), Val(:mutual), i, j, buffers, input, media, s, k)` return an entry of
+`formula(Val(:Z), Val(:self), i, buffers, input, media, s)` and
+`formula(Val(:Z), Val(:mutual), i, j, buffers, input, media, s)` return an entry of
 ``\\mathbf Z_g`` \\[Ω/m\\], with `i` the target and `j` the source.
 
 ## `Formula{:saad1996}`
@@ -273,8 +273,8 @@ gives the impedance alone. A computation warns for a magnetic earth layer.
 
 ### Callables
 
-`formula(Val(:Z), Val(:self), i, buffers, input, media, s, k)` and
-`formula(Val(:Z), Val(:mutual), i, j, buffers, input, media, s, k)` return an entry of
+`formula(Val(:Z), Val(:self), i, buffers, input, media, s)` and
+`formula(Val(:Z), Val(:mutual), i, j, buffers, input, media, s)` return an entry of
 ``\\mathbf Z_g`` \\[Ω/m\\], with `i` the target and `j` the source.
 
 ## `Formula{:lucca1994}`
@@ -299,7 +299,7 @@ alone, so other formulas fill the air and earth places. A computation warns for 
 
 ### Callables
 
-`formula(Val(:Z), Val(:mutual), i, j, buffers, input, media, s, k)` returns an entry of
+`formula(Val(:Z), Val(:mutual), i, j, buffers, input, media, s)` returns an entry of
 ``\\mathbf Z_g`` \\[Ω/m\\], with `i` the target and `j` the source, in either order of a mixed pair.
 
 ## `Formula{:martins2024}`
@@ -323,16 +323,16 @@ P_{g,ij} = P_{g,ji} &= \\frac{s}{\\pi} \\int_0^\\infty
 where ``h_a > 0`` is the height of the conductor in the air, ``h_g > 0`` the depth of the
 buried conductor and ``x_{ij} = |x_i - x_j|`` their horizontal separation \\[m\\]. Both
 media keep their conduction and displacement currents and their material permeabilities.
-The longitudinal wavenumber is `buffers.gamma[k]`, with
+The longitudinal wavenumber is `buffers.Γx[]`, with
 ``\\kappa_t^2 = s \\mu_t \\widetilde\\sigma_t - \\Gamma^2``. The formula gives the entries of a
 mixed pair alone, so other formulas fill the air and earth places. The integrals use the
 path of [`SpectralIntegral`](@ref) and the `integral` options of [`integrate`](@ref).
 
 ### Callables
 
-`formula(Val(:Z), Val(:mutual), i, j, buffers, input, media, s, k)` returns an entry of
+`formula(Val(:Z), Val(:mutual), i, j, buffers, input, media, s)` returns an entry of
 ``\\mathbf Z_g`` \\[Ω/m\\] and
-`formula(Val(:P), Val(:mutual), i, j, buffers, input, media, s, k)` an entry of
+`formula(Val(:P), Val(:mutual), i, j, buffers, input, media, s)` an entry of
 ``\\mathbf P_g`` \\[m/F\\], with `i` the target and `j` the source, in either order of a mixed pair.
 
 ## `Formula{:pettersson1999}`
@@ -341,7 +341,7 @@ Impedances and potential coefficients of thin wires in the air above a homogeneo
 nonmagnetic earth, for the wire-to-ground voltage of Pettersson [Pettersson1999](@cite).
 Equation (2) defines this voltage by vertical integration from the interface to the wire.
 The implementation uses the voltage pair in (4), the exact field integrals in (1) and the
-identity (5). The paper's propagation constant is `buffers.gamma[k]`.
+identity (5). The paper's propagation constant is `buffers.Γx[]`.
 
 With the symbols of `Formula{:martins2026}`, ``t = s = 1`` and
 ``\\mu_1 = \\mu_2 = \\mu_0``, the filament expressions are
@@ -385,11 +385,11 @@ exponentials uses `expm1`.
 
 ### Callables
 
-`formula(Val(:Z), Val(:self), i, buffers, input, media, s, k)` and
-`formula(Val(:Z), Val(:mutual), i, j, buffers, input, media, s, k)` return an entry of
+`formula(Val(:Z), Val(:self), i, buffers, input, media, s)` and
+`formula(Val(:Z), Val(:mutual), i, j, buffers, input, media, s)` return an entry of
 ``\\mathbf Z_g`` \\[Ω/m\\].
-`formula(Val(:P), Val(:self), i, buffers, input, media, s, k)` and
-`formula(Val(:P), Val(:mutual), i, j, buffers, input, media, s, k)` return an entry of
+`formula(Val(:P), Val(:self), i, buffers, input, media, s)` and
+`formula(Val(:P), Val(:mutual), i, j, buffers, input, media, s)` return an entry of
 ``\\mathbf P_g`` \\[m/F\\], with `i` the target and `j` the source.
 
 ## `Formula{:ametani2009}`
@@ -413,7 +413,7 @@ warns for a magnetic earth layer.
 
 ### Callables
 
-`formula(Val(:Z), Val(:mutual), i, j, buffers, input, media, s, k)` returns an entry of
+`formula(Val(:Z), Val(:mutual), i, j, buffers, input, media, s)` returns an entry of
 ``\\mathbf Z_g`` \\[Ω/m\\], with `i` the target and `j` the source, in either order of a mixed pair.
 
 ## `Formula{:carson1926}`
@@ -441,8 +441,8 @@ and the earth, and it gives the impedance alone. A computation warns for a magne
 ### Callables
 
 `formula(Val(:J), λ, γ², H, y)` returns the integrand of ``J_{ij}`` \\[m\\] at the spectral coordinate
-`λ` \\[1/m\\], with `γ²` \\[1/m²\\], `H` and `y` \\[m\\]. `formula(Val(:Z), Val(:self), i, buffers, input, media, s, k)`
-and `formula(Val(:Z), Val(:mutual), i, j, buffers, input, media, s, k)` return an entry of
+`λ` \\[1/m\\], with `γ²` \\[1/m²\\], `H` and `y` \\[m\\]. `formula(Val(:Z), Val(:self), i, buffers, input, media, s)`
+and `formula(Val(:Z), Val(:mutual), i, j, buffers, input, media, s)` return an entry of
 ``\\mathbf Z_g`` \\[Ω/m\\], with `i` the target and `j` the source.
 
 ## `Formula{:pollaczek1926}`
@@ -483,8 +483,8 @@ the integrands \\[m\\] at the spectral coordinate `λ` \\[1/m\\], with `γ²` \\
 `formula(Val(:Z), Val(:earth), i, j, buffers, input, media, s)` and
 `formula(Val(:Z), Val(:mixed), i, j, buffers, input, media, s)` return an off-diagonal entry of
 ``\\mathbf Z_g`` \\[Ω/m\\] for a pair in the earth and for a pair across the interface. In each, `i` is the
-target and `j` the source. `formula(Val(:Z), Val(:mutual), i, j, buffers, input, media, s, k)` calls the one
-that the pair needs. `formula(Val(:Z), Val(:self), i, buffers, input, media, s, k)` returns a diagonal entry.
+target and `j` the source. `formula(Val(:Z), Val(:mutual), i, j, buffers, input, media, s)` calls the one
+that the pair needs. `formula(Val(:Z), Val(:self), i, buffers, input, media, s)` returns a diagonal entry.
 
 ## `Formula{:papadopoulos2010}`
 
@@ -525,10 +525,10 @@ as a filament of its exterior radius. At ``\\varepsilon_{r,2} = \\varepsilon_{r,
 
 `formula(Val(:J), λ, κ₁², κ₂², μ₂, H, y)` and `formula(Val(:P̃), λ, κ₁², κ₂², γ₁², γ₂², μ₂, H, y)` return the
 integrands \\[m\\] at the spectral coordinate `λ` \\[1/m\\], with `κ₁²`, `κ₂²`, `γ₁²`, `γ₂²` \\[1/m²\\], `μ₂` \\[H/m\\],
-`H` and `y` \\[m\\]. `formula(Val(:Z), Val(:self), i, buffers, input, media, s, k)` and
-`formula(Val(:Z), Val(:mutual), i, j, buffers, input, media, s, k)` return an entry of ``\\mathbf Z_g``
-\\[Ω/m\\], and `formula(Val(:P), Val(:self), i, buffers, input, media, s, k)` and
-`formula(Val(:P), Val(:mutual), i, j, buffers, input, media, s, k)` an entry of ``\\mathbf P_g`` \\[m/F\\],
+`H` and `y` \\[m\\]. `formula(Val(:Z), Val(:self), i, buffers, input, media, s)` and
+`formula(Val(:Z), Val(:mutual), i, j, buffers, input, media, s)` return an entry of ``\\mathbf Z_g``
+\\[Ω/m\\], and `formula(Val(:P), Val(:self), i, buffers, input, media, s)` and
+`formula(Val(:P), Val(:mutual), i, j, buffers, input, media, s)` an entry of ``\\mathbf P_g`` \\[m/F\\],
 with `i` the target and `j` the source.
 
 ## `Formula{:wise1934}`
@@ -560,8 +560,8 @@ earth layer.
 ### Callables
 
 `formula(Val(:J), λ, κ₁², κ₂², H, y)` returns the integrand of ``J_{ij}`` \\[m\\] at the spectral coordinate
-`λ` \\[1/m\\], with `κ₁²`, `κ₂²` \\[1/m²\\], `H` and `y` \\[m\\]. `formula(Val(:Z), Val(:self), i, buffers, input, media, s, k)`
-and `formula(Val(:Z), Val(:mutual), i, j, buffers, input, media, s, k)` return an entry of
+`λ` \\[1/m\\], with `κ₁²`, `κ₂²` \\[1/m²\\], `H` and `y` \\[m\\]. `formula(Val(:Z), Val(:self), i, buffers, input, media, s)`
+and `formula(Val(:Z), Val(:mutual), i, j, buffers, input, media, s)` return an entry of
 ``\\mathbf Z_g`` \\[Ω/m\\], with `i` the target and `j` the source.
 
 ## `Formula{:wise1948}`
@@ -590,8 +590,8 @@ a magnetic earth layer.
 ### Callables
 
 `formula(Val(:P̃), λ, κ₁², κ₂², σ̃₁, σ̃₂, H, y)` returns the integrand \\[m\\] at the spectral coordinate `λ`
-\\[1/m\\]. Its arguments `κ₁²` and `κ₂²` are in \\[1/m²\\], `σ̃₁` and `σ̃₂` in \\[S/m\\], `H` and `y` in \\[m\\]. `formula(Val(:P), Val(:self), i, buffers, input, media, s, k)`
-and `formula(Val(:P), Val(:mutual), i, j, buffers, input, media, s, k)` return an entry of
+\\[1/m\\]. Its arguments `κ₁²` and `κ₂²` are in \\[1/m²\\], `σ̃₁` and `σ̃₂` in \\[S/m\\], `H` and `y` in \\[m\\]. `formula(Val(:P), Val(:self), i, buffers, input, media, s)`
+and `formula(Val(:P), Val(:mutual), i, j, buffers, input, media, s)` return an entry of
 ``\\mathbf P_g`` \\[m/F\\], with `i` the target and `j` the source.
 
 ## `Formula{:xue2018}`
@@ -634,10 +634,10 @@ computation warns for a magnetic earth layer.
 `formula(Val(:J), λ, κ₁², κ₂², H, y)`, `formula(Val(:M), λ, κ₁², κ₂², σ̃₁, σ̃₂, H, y)` and
 `formula(Val(:P̃), λ, κ₁², κ₂², σ̃₁, σ̃₂, H, y)` return the integrands at the spectral coordinate `λ` \\[1/m\\].
 The arguments `κ₁²` and `κ₂²` are in \\[1/m²\\], `σ̃₁` and `σ̃₂` in \\[S/m\\], `H` and `y` in \\[m\\].
-`formula(Val(:Z), Val(:self), i, buffers, input, media, s, k)` and
-`formula(Val(:Z), Val(:mutual), i, j, buffers, input, media, s, k)` return an entry of ``\\mathbf Z_g``
-\\[Ω/m\\], and `formula(Val(:P), Val(:self), i, buffers, input, media, s, k)` and
-`formula(Val(:P), Val(:mutual), i, j, buffers, input, media, s, k)` an entry of ``\\mathbf P_g`` \\[m/F\\],
+`formula(Val(:Z), Val(:self), i, buffers, input, media, s)` and
+`formula(Val(:Z), Val(:mutual), i, j, buffers, input, media, s)` return an entry of ``\\mathbf Z_g``
+\\[Ω/m\\], and `formula(Val(:P), Val(:self), i, buffers, input, media, s)` and
+`formula(Val(:P), Val(:mutual), i, j, buffers, input, media, s)` an entry of ``\\mathbf P_g`` \\[m/F\\],
 with `i` the target and `j` the source.
 """
 module EarthReturn

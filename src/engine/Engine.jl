@@ -167,7 +167,7 @@ function domain end
 
 Write the series-impedance matrix of a formula. A method that combines formulas takes
 them all before `Z`. The method on a formulation is the
-recipe of the earth step, and it takes `buffers, input, media, s, k` after `Z`.
+recipe of the earth step, and it takes `buffers, input, media, s` after `Z`.
 
 # Arguments
 
@@ -177,7 +177,6 @@ recipe of the earth step, and it takes `buffers, input, media, s, k` after `Z`.
 - `input`: numerical cable geometry and connections.
 - `media`: air and earth properties at the frequency.
 - `s`: complex frequency, `j 2π f`, \\[1/s\\].
-- `k`: frequency index.
 - `…`: inputs of another selected method.
 
 # Returns
@@ -190,7 +189,7 @@ function impedance! end
     potential!(formula, P, …)
 
 Write the potential-coefficient matrix of a formula. The method on a formulation is the
-recipe of the earth step, and it takes `buffers, input, media, s, k` after `P`.
+recipe of the earth step, and it takes `buffers, input, media, s` after `P`.
 
 # Arguments
 
@@ -200,7 +199,6 @@ recipe of the earth step, and it takes `buffers, input, media, s, k` after `P`.
 - `input`: numerical cable geometry and connections.
 - `media`: air and earth properties at the frequency.
 - `s`: complex frequency, `j 2π f`, \\[1/s\\].
-- `k`: frequency index.
 - `…`: inputs of another selected method.
 
 # Returns
@@ -212,8 +210,9 @@ function potential! end
 """
 $(TYPEDSIGNATURES)
 
-Move the per-frequency terms of a formula into its block of `buffers`, at the frequency of index
-`k`. A formula without such terms returns `buffers` unchanged, as this method does.
+Move the terms of a formula at one frequency into its block of `buffers`, at the longitudinal
+wavenumber `buffers.Γx[]`. A formula without such terms returns `buffers` unchanged, as this method
+does.
 
 # Arguments
 
@@ -222,13 +221,12 @@ Move the per-frequency terms of a formula into its block of `buffers`, at the fr
 - `input`: numerical cable geometry and connections.
 - `media`: the air and the equivalent earth at the frequency.
 - `s`: complex frequency, `j 2π f`, \\[1/s\\].
-- `k`: frequency index.
 
 # Returns
 
 - `buffers`.
 """
-to_buffer!(::AbstractFormulation, buffers, input, media, s, k) = buffers
+to_buffer!(::AbstractFormulation, buffers, input, media, s) = buffers
 
 """
     from_buffer(formula, buffers)

@@ -7,7 +7,7 @@ function validate(formula::Formula{:saad1996}, t::Int, s::Int)
     return formula
 end
 
-function (f::Formula{:saad1996})(::Val{:Z}, ::Val{:self}, i, buffers, input, media, s, k)
+function (f::Formula{:saad1996})(::Val{:Z}, ::Val{:self}, i, buffers, input, media, s)
     r_i = input.radius[i]
     h_i = abs(input.y[i])
     m = sqrt(s * μ₀ / media[2].rho)
@@ -16,7 +16,7 @@ function (f::Formula{:saad1996})(::Val{:Z}, ::Val{:self}, i, buffers, input, med
 end
 
 function (f::Formula{:saad1996})(
-        ::Val{:Z}, ::Val{:mutual}, i, j, buffers, input, media, s, k)
+        ::Val{:Z}, ::Val{:mutual}, i, j, buffers, input, media, s)
     h_i = abs(input.y[i])
     h_j = abs(input.y[j])
     y = abs(input.x[i] - input.x[j])

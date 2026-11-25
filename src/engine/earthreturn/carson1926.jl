@@ -16,7 +16,7 @@ function (::Formula{:carson1926})(::Val{:J}, λ, γ², H, y)
     return (exp(-(H + im * y) * λ) + exp(-(H - im * y) * λ)) / (2 * (λ + sqrt(λ^2 + γ²)))
 end
 
-function (f::Formula{:carson1926})(::Val{:Z}, ::Val{:self}, i, buffers, input, media, s, k)
+function (f::Formula{:carson1926})(::Val{:Z}, ::Val{:self}, i, buffers, input, media, s)
     r_i = input.radius[i]
     h_i = abs(input.y[i])
     H = 2h_i
@@ -31,7 +31,7 @@ function (f::Formula{:carson1926})(::Val{:Z}, ::Val{:self}, i, buffers, input, m
 end
 
 function (f::Formula{:carson1926})(
-        ::Val{:Z}, ::Val{:mutual}, i, j, buffers, input, media, s, k)
+        ::Val{:Z}, ::Val{:mutual}, i, j, buffers, input, media, s)
     r_i = input.radius[i]
     h_i = abs(input.y[i])
     h_j = abs(input.y[j])

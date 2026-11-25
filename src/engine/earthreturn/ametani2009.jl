@@ -8,7 +8,7 @@ function validate(formula::Formula{:ametani2009}, t::Int, s::Int)
 end
 
 function (f::Formula{:ametani2009})(
-        ::Val{:Z}, ::Val{:mutual}, i, j, buffers, input, media, s, k)
+        ::Val{:Z}, ::Val{:mutual}, i, j, buffers, input, media, s)
     h_a = max(input.y[i], input.y[j])
     h_g = -min(input.y[i], input.y[j])
     y = abs(input.x[i] - input.x[j])

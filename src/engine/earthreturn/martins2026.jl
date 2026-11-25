@@ -92,21 +92,20 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Compute the earth-return impedances and potential coefficients of the cables at the
-frequency of index `k` by the formula `Formula{:martins2026}`, whose equations are in the
+Compute the earth-return impedances and potential coefficients of the cables at one
+frequency by the formula `Formula{:martins2026}`, whose equations are in the
 section "Formulas" of [`EarthReturn`](@ref). The longitudinal wavenumber is
-`buffers.gamma[k]`. The results and the shared state of the two quantities stay in
+`buffers.Γx[]`. The results and the shared state of the two quantities stay in
 `buffers.martins2026`, which the pair variants read.
 
 # Arguments
 
 - `f`: earth-return formula `Formula{:martins2026}` with integration controls.
-- `buffers`: computation arrays with `gamma`, `integral`, and `martins2026`.
+- `buffers`: computation arrays with `Γx`, `integral`, and `martins2026`.
 - `input`: cable centers and outer radii.
 - `media`: air and earth records with resistivity `rho` in \\[Ω·m\\] and relative `eps_r`,
   `mu_r` \\[dimensionless\\].
 - `s`: complex frequency, `j 2π f`, \\[1/s\\].
-- `k`: frequency index.
 
 # Returns
 
@@ -118,11 +117,11 @@ section "Formulas" of [`EarthReturn`](@ref). The longitudinal wavenumber is
 - Throws `DomainError` for a nonfinite weighted earth kernel, a nonfinite integral, or a
   spectral path whose geometric weight grows.
 """
-function to_buffer!(f::Formula{:martins2026}, buffers, input::CoaxialInput, media, s, k)
+function to_buffer!(f::Formula{:martins2026}, buffers, input::CoaxialInput, media, s)
     block = from_buffer(f, buffers)
     section = f.options.integral
     R = eltype(buffers.integral.points)
-    Γ = buffers.gamma[k]
+    Γ = buffers.Γx[]
     # The medium state of the air and of the earth.
     σ̃ = (buffers.σ̃[1], buffers.σ̃[2])
     μ = (buffers.μ[1], buffers.μ[2])
@@ -405,21 +404,21 @@ function (::Formula{:martins2026})(::Val{:Θ}, ::Val{:interface}, λ, medium, pa
             value * besseljx(0, r * λ))
 end
 
-function (f::Formula{:martins2026})(::Val{:Z}, ::Val{:self}, i, buffers, input, media, s, k)
+function (f::Formula{:martins2026})(::Val{:Z}, ::Val{:self}, i, buffers, input, media, s)
     from_buffer(f, buffers).Zg[i, i]
 end
 
 function (f::Formula{:martins2026})(
-        ::Val{:Z}, ::Val{:mutual}, i, j, buffers, input, media, s, k)
+        ::Val{:Z}, ::Val{:mutual}, i, j, buffers, input, media, s)
     from_buffer(f, buffers).Zg[i, j]
 end
 
-function (f::Formula{:martins2026})(::Val{:P}, ::Val{:self}, i, buffers, input, media, s, k)
+function (f::Formula{:martins2026})(::Val{:P}, ::Val{:self}, i, buffers, input, media, s)
     from_buffer(f, buffers).Pg[i, i]
 end
 
 function (f::Formula{:martins2026})(
-        ::Val{:P}, ::Val{:mutual}, i, j, buffers, input, media, s, k)
+        ::Val{:P}, ::Val{:mutual}, i, j, buffers, input, media, s)
     from_buffer(f, buffers).Pg[i, j]
 end
 

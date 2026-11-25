@@ -12,7 +12,7 @@ function LineCableModels.validate(
     return formula
 end
 function (::LineCableModels.Engine.EarthReturn.Formula{:crossing})(
-        ::Val{:P}, ::Val{:mutual}, i, j, buffers, input, media, s, k)
+        ::Val{:P}, ::Val{:mutual}, i, j, buffers, input, media, s)
     return complex(1.0e10)
 end
 
@@ -203,7 +203,7 @@ end
         buffers = Engine.initialize_buffers(formulation, problem, input)
         media = problem.earth.layers
         s = im * (2π * 50.0)
-        Engine.to_buffer!(CoaxialFormulation(), buffers, input, media, s, 1)
+        Engine.to_buffer!(CoaxialFormulation(), buffers, input, media, s)
         ε₀ = 8.8541878128e-12
         μ₀ = 4π * 1e-7
         @test isapprox(buffers.σ̃, [s * ε₀, 1 / 0.1 + s * ε₀]; rtol = 1.0e-15) &&
@@ -219,16 +219,16 @@ end
         buffers = Engine.initialize_buffers(arms, mixed, input)
         media = mixed.earth.layers
         s = complex(0.0, 2π * first(mixed.frequencies))
-        Engine.to_buffer!(arms, buffers, input, media, s, 1)
-        map(formula -> Engine.to_buffer!(formula, buffers, input, media, s, 1), arms.formulas)
+        Engine.to_buffer!(arms, buffers, input, media, s)
+        map(formula -> Engine.to_buffer!(formula, buffers, input, media, s), arms.formulas)
         Pg = zeros(ComplexF64, 2, 2)
-        Engine.potential!(arms, Pg, buffers, input, media, s, 1)
+        Engine.potential!(arms, Pg, buffers, input, media, s)
         @test Pg[1, 1] ==
-              arms.earth_admittance.air(Val(:P), Val(:self), 1, buffers, input, media, s, 1)
+              arms.earth_admittance.air(Val(:P), Val(:self), 1, buffers, input, media, s)
         @test Pg[2, 2] == Engine.from_buffer(arms.earth_admittance.earth, buffers).Pg[2, 2]
         @test Pg[1, 2] == Pg[2, 1] == complex(1.0e10)
         JET.@test_opt target_modules=(LineCableModels,) Engine.potential!(
-            arms, Pg, buffers, input, media, s, 1)
+            arms, Pg, buffers, input, media, s)
 
         @test_throws "treats no pair of a receiver in the air and a source in the earth" compute(
             mixed, arms)

@@ -8,7 +8,7 @@ function validate(formula::Formula{:wedepohl1973}, t::Int, s::Int)
 end
 
 function (f::Formula{:wedepohl1973})(
-        ::Val{:Z}, ::Val{:self}, i, buffers, input, media, s, k)
+        ::Val{:Z}, ::Val{:self}, i, buffers, input, media, s)
     r_i = input.radius[i]
     h_i = abs(input.y[i])
     μ₂ = μ₀ * media[2].mu_r
@@ -18,7 +18,7 @@ function (f::Formula{:wedepohl1973})(
 end
 
 function (f::Formula{:wedepohl1973})(
-        ::Val{:Z}, ::Val{:mutual}, i, j, buffers, input, media, s, k)
+        ::Val{:Z}, ::Val{:mutual}, i, j, buffers, input, media, s)
     h_i = abs(input.y[i])
     h_j = abs(input.y[j])
     y = abs(input.x[i] - input.x[j])

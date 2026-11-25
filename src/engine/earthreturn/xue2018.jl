@@ -41,8 +41,8 @@ function (::Formula{:xue2018})(::Val{:P̃}, λ, κ₁², κ₂², σ̃₁, σ̃�
 end
 
 function (f::Formula{:xue2018})(
-        ::Val{:Z}, ::Val{:self}, i, buffers, input, media, s, k)
-    Γ = buffers.gamma[k]
+        ::Val{:Z}, ::Val{:self}, i, buffers, input, media, s)
+    Γ = buffers.Γx[]
     σ̃₁ = buffers.σ̃[1]
     σ̃₂ = buffers.σ̃[2]
     κ₁² = s * μ₀ * σ̃₁ - Γ^2
@@ -65,8 +65,8 @@ function (f::Formula{:xue2018})(
 end
 
 function (f::Formula{:xue2018})(
-        ::Val{:Z}, ::Val{:mutual}, i, j, buffers, input, media, s, k)
-    Γ = buffers.gamma[k]
+        ::Val{:Z}, ::Val{:mutual}, i, j, buffers, input, media, s)
+    Γ = buffers.Γx[]
     σ̃₁ = buffers.σ̃[1]
     σ̃₂ = buffers.σ̃[2]
     κ₁² = s * μ₀ * σ̃₁ - Γ^2
@@ -92,8 +92,8 @@ function (f::Formula{:xue2018})(
 end
 
 function (f::Formula{:xue2018})(
-        ::Val{:P}, ::Val{:self}, i, buffers, input, media, s, k)
-    Γ = buffers.gamma[k]
+        ::Val{:P}, ::Val{:self}, i, buffers, input, media, s)
+    Γ = buffers.Γx[]
     σ̃₁ = buffers.σ̃[1]
     σ̃₂ = buffers.σ̃[2]
     κ₁² = s * μ₀ * σ̃₁ - Γ^2
@@ -111,8 +111,8 @@ function (f::Formula{:xue2018})(
 end
 
 function (f::Formula{:xue2018})(
-        ::Val{:P}, ::Val{:mutual}, i, j, buffers, input, media, s, k)
-    Γ = buffers.gamma[k]
+        ::Val{:P}, ::Val{:mutual}, i, j, buffers, input, media, s)
+    Γ = buffers.Γx[]
     σ̃₁ = buffers.σ̃[1]
     σ̃₂ = buffers.σ̃[2]
     κ₁² = s * μ₀ * σ̃₁ - Γ^2

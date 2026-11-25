@@ -4,8 +4,8 @@ using SpecialFunctions: besseli, besselk
 # The targets come from the martins2026 formula of commit 989af96c of this repository: the state
 # of the cables and the pair terms. It ran with Γ = 0 at 0.1 Hz, 1 kHz and
 # 10 MHz. The earth-return terms read only the centers and the outer radii of the cables. A
-# wire of the outer radius of a reference cable stands for that cable. The formulation fills
-# the buffer `gamma` with its option Γ at each frequency. Here the test gives that buffer.
+# wire of the outer radius of a reference cable stands for that cable. `solve!` writes the option
+# Γ of each frequency into the cell `Γx`. Here the test writes that cell.
 #
 # The voltage terms of a receiver in the air come from the formula that refers every voltage to
 # infinite depth.
@@ -194,12 +194,12 @@ using SpecialFunctions: besseli, besselk
         @test Engine.validate(problem, formula) === problem
         input = Engine.CoaxialInput(problem, reductions)
         buffers = Engine.initialize_buffers(formula, input,
-            (gamma = zeros(ComplexF64, 3), σ̃ = zeros(ComplexF64, 2), μ = zeros(2)))
+            (Γx = Ref(zero(ComplexF64)), σ̃ = zeros(ComplexF64, 2), μ = zeros(2)))
         for (k, f) in enumerate(problem.frequencies)
             media = map(layer -> law(layer, f), problem.earth.layers)
             Engine.to_buffer!(
-                CoaxialFormulation(), buffers, input, media, im * (2 * π * f), k)
-            Engine.to_buffer!(formula, buffers, input, media, im * (2 * π * f), k)
+                CoaxialFormulation(), buffers, input, media, im * (2 * π * f))
+            Engine.to_buffer!(formula, buffers, input, media, im * (2 * π * f))
             for (index, p, x, A, F) in case.state
                 index == k || continue
                 @test isapprox(buffers.martins2026.ξ[p], x; rtol = 1e-12)
@@ -240,7 +240,7 @@ using SpecialFunctions: besseli, besselk
                 frequencies = [50.0, 1e4, 1e6])
             input = Engine.CoaxialInput(problem, reductions)
             buffers = [Engine.initialize_buffers(formula, input,
-                           (gamma = fill(im * scale / r, length(problem.frequencies)),
+                           (Γx = Ref(im * scale / r),
                                σ̃ = zeros(ComplexF64, 2), μ = zeros(2)))
                        for scale in (299.0, 299.9, 300.1, 301.0)]
             terms = [(H = zeros(ComplexF64, 2, 2, 3), K = zeros(ComplexF64, 2, 2, 3),
@@ -250,10 +250,10 @@ using SpecialFunctions: besseli, besselk
                 media = map(layer -> law(layer, f), problem.earth.layers)
                 for (buffer, term) in zip(buffers, terms)
                     Engine.to_buffer!(
-                        CoaxialFormulation(), buffer, input, media, im * (2 * π * f), k)
-                    Engine.to_buffer!(formula, buffer, input, media, im * (2 * π * f), k)
+                        CoaxialFormulation(), buffer, input, media, im * (2 * π * f))
+                    Engine.to_buffer!(formula, buffer, input, media, im * (2 * π * f))
                     Engine.potential!(
-                        CoaxialFormulation(), Pg, buffer, input, media, im * (2 * π * f), k)
+                        CoaxialFormulation(), Pg, buffer, input, media, im * (2 * π * f))
                     term.H[:, :, k] = buffer.martins2026.P̃
                     term.K[:, :, k] = buffer.martins2026.K̃
                     term.Pg[:, :, k] = Pg
@@ -307,7 +307,7 @@ using SpecialFunctions: besseli, besselk
         problem = LineParametersProblem(system, earth; frequencies)
         input = Engine.CoaxialInput(problem, reductions)
         buffers = Engine.initialize_buffers(formula, input,
-            (gamma = gamma, σ̃ = zeros(ComplexF64, 2), μ = zeros(2)))
+            (Γx = Ref(zero(ComplexF64)), σ̃ = zeros(ComplexF64, 2), μ = zeros(2)))
         c = length(placements)
         targets = Dict(matrix => zeros(ComplexF64, c, c, length(frequencies))
         for matrix in ("Zg", "Pg"))
@@ -323,13 +323,14 @@ using SpecialFunctions: besseli, besselk
         Pg = zeros(ComplexF64, c, c)
         for (k, f) in enumerate(frequencies)
             media = map(layer -> law(layer, f), problem.earth.layers)
+            buffers.Γx[] = gamma[k]
             Engine.to_buffer!(
-                CoaxialFormulation(), buffers, input, media, im * (2 * π * f), k)
-            Engine.to_buffer!(formula, buffers, input, media, im * (2 * π * f), k)
+                CoaxialFormulation(), buffers, input, media, im * (2 * π * f))
+            Engine.to_buffer!(formula, buffers, input, media, im * (2 * π * f))
             Engine.impedance!(
-                CoaxialFormulation(), Zg, buffers, input, media, im * (2 * π * f), k)
+                CoaxialFormulation(), Zg, buffers, input, media, im * (2 * π * f))
             Engine.potential!(
-                CoaxialFormulation(), Pg, buffers, input, media, im * (2 * π * f), k)
+                CoaxialFormulation(), Pg, buffers, input, media, im * (2 * π * f))
             for (matrix, target) in
                 ((Zg, targets["Zg"][:, :, k]), (Pg, targets["Pg"][:, :, k]))
                 @test maximum(abs, matrix - target) <= 1e-9 * maximum(abs, diag(target))
@@ -364,14 +365,14 @@ using SpecialFunctions: besseli, besselk
     contact = LineCableModels.Engine.EarthReturn.Formula(Val(:martins2026))
     input = LineCableModels.Engine.CoaxialInput(buried, reductions)
     buffers = LineCableModels.initialize_buffers(contact, input,
-        (gamma = zeros(ComplexF64, 3), σ̃ = zeros(ComplexF64, 2), μ = zeros(2)))
+        (Γx = Ref(zero(ComplexF64)), σ̃ = zeros(ComplexF64, 2), μ = zeros(2)))
     media = map(layer -> law(layer, 1.0e3), buried.earth.layers)
     s = im * (2 * π * 1.0e3)
-    LineCableModels.to_buffer!(CoaxialFormulation(), buffers, input, media, s, 1)
-    LineCableModels.to_buffer!(contact, buffers, input, media, s, 1)
+    LineCableModels.to_buffer!(CoaxialFormulation(), buffers, input, media, s)
+    LineCableModels.to_buffer!(contact, buffers, input, media, s)
     @test all(isfinite, buffers.martins2026.Zg) && all(isfinite, buffers.martins2026.Pg)
     # The arguments pass through an anonymous function, where their types are concrete.
     @test only(map(
-        (f, b, c, m, z) -> @allocated(LineCableModels.to_buffer!(f, b, c, m, z, 1)),
+        (f, b, c, m, z) -> @allocated(LineCableModels.to_buffer!(f, b, c, m, z)),
         (contact,), (buffers,), (input,), (media,), (s,))) == 0
 end

@@ -17,7 +17,7 @@ function (::Formula{:wise1934})(::Val{:J}, λ, κ₁², κ₂², H, y)
            (2 * (λ + sqrt(λ^2 + κ₂² - κ₁²)))
 end
 
-function (f::Formula{:wise1934})(::Val{:Z}, ::Val{:self}, i, buffers, input, media, s, k)
+function (f::Formula{:wise1934})(::Val{:Z}, ::Val{:self}, i, buffers, input, media, s)
     r_i = input.radius[i]
     h_i = abs(input.y[i])
     H = 2h_i
@@ -33,7 +33,7 @@ function (f::Formula{:wise1934})(::Val{:Z}, ::Val{:self}, i, buffers, input, med
 end
 
 function (f::Formula{:wise1934})(
-        ::Val{:Z}, ::Val{:mutual}, i, j, buffers, input, media, s, k)
+        ::Val{:Z}, ::Val{:mutual}, i, j, buffers, input, media, s)
     r_i = input.radius[i]
     h_i = abs(input.y[i])
     h_j = abs(input.y[j])

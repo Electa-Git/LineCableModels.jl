@@ -144,21 +144,21 @@ end
     buffers = Engine.initialize_buffers(formulation, reference, input)
     media = reference.earth.layers
     s = complex(0.0, 2π * 50.0)
-    Engine.to_buffer!(formulation, buffers, input, media, s, 1)
+    Engine.to_buffer!(formulation, buffers, input, media, s)
     formula = formulation.earth_impedance.earth
-    formula(Val(:Z), Val(:self), 1, buffers, input, media, s, 1)
-    formula(Val(:Z), Val(:mutual), 1, 2, buffers, input, media, s, 1)
-    @test only(map((f, b, c, m, z) -> @allocated(f(Val(:Z), Val(:self), 1, b, c, m, z, 1)),
+    formula(Val(:Z), Val(:self), 1, buffers, input, media, s)
+    formula(Val(:Z), Val(:mutual), 1, 2, buffers, input, media, s)
+    @test only(map((f, b, c, m, z) -> @allocated(f(Val(:Z), Val(:self), 1, b, c, m, z)),
         (formula,), (buffers,), (input,), (media,), (s,))) == 0
     @test only(map(
-        (f, b, c, m, z) -> @allocated(f(Val(:Z), Val(:mutual), 1, 2, b, c, m, z, 1)),
+        (f, b, c, m, z) -> @allocated(f(Val(:Z), Val(:mutual), 1, 2, b, c, m, z)),
         (formula,), (buffers,), (input,), (media,), (s,))) == 0
     formula = formulation.earth_admittance.earth
-    formula(Val(:P), Val(:self), 1, buffers, input, media, s, 1)
-    formula(Val(:P), Val(:mutual), 1, 2, buffers, input, media, s, 1)
-    @test only(map((f, b, c, m, z) -> @allocated(f(Val(:P), Val(:self), 1, b, c, m, z, 1)),
+    formula(Val(:P), Val(:self), 1, buffers, input, media, s)
+    formula(Val(:P), Val(:mutual), 1, 2, buffers, input, media, s)
+    @test only(map((f, b, c, m, z) -> @allocated(f(Val(:P), Val(:self), 1, b, c, m, z)),
         (formula,), (buffers,), (input,), (media,), (s,))) == 0
     @test only(map(
-        (f, b, c, m, z) -> @allocated(f(Val(:P), Val(:mutual), 1, 2, b, c, m, z, 1)),
+        (f, b, c, m, z) -> @allocated(f(Val(:P), Val(:mutual), 1, 2, b, c, m, z)),
         (formula,), (buffers,), (input,), (media,), (s,))) == 0
 end

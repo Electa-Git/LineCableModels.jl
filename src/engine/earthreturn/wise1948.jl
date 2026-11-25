@@ -17,7 +17,7 @@ function (::Formula{:wise1948})(::Val{:P̃}, λ, κ₁², κ₂², σ̃₁, σ̃
            (2 * (σ̃₂ / σ̃₁ * λ + sqrt(λ^2 + κ₂² - κ₁²)))
 end
 
-function (f::Formula{:wise1948})(::Val{:P}, ::Val{:self}, i, buffers, input, media, s, k)
+function (f::Formula{:wise1948})(::Val{:P}, ::Val{:self}, i, buffers, input, media, s)
     ε₁ = ε₀ * media[1].eps_r
     σ̃₁ = buffers.σ̃[1]
     σ̃₂ = buffers.σ̃[2]
@@ -38,7 +38,7 @@ function (f::Formula{:wise1948})(::Val{:P}, ::Val{:self}, i, buffers, input, med
 end
 
 function (f::Formula{:wise1948})(
-        ::Val{:P}, ::Val{:mutual}, i, j, buffers, input, media, s, k)
+        ::Val{:P}, ::Val{:mutual}, i, j, buffers, input, media, s)
     ε₁ = ε₀ * media[1].eps_r
     σ̃₁ = buffers.σ̃[1]
     σ̃₂ = buffers.σ̃[2]

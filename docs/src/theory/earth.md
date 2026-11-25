@@ -104,8 +104,8 @@ Filter = f -> Base.ispublic(parentmodule(f), nameof(f))
 
 ```@docs
 Λ
-impedance!(formulation::CoaxialFormulation, Zg::AbstractMatrix, buffers, input::CoaxialInput, media, s, k)
-potential!(formulation::CoaxialFormulation, Pg::AbstractMatrix, buffers, input::CoaxialInput, media, s, k)
+impedance!(formulation::CoaxialFormulation, Zg::AbstractMatrix, buffers, input::CoaxialInput, media, s)
+potential!(formulation::CoaxialFormulation, Pg::AbstractMatrix, buffers, input::CoaxialInput, media, s)
 ```
 
 ## Spectral integrals

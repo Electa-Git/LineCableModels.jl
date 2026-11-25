@@ -58,36 +58,37 @@ using SpecialFunctions: besselk
         buffers.μ .= μ₀
         s = im * (2π * only(low.frequencies))
         Z = formulation.earth_impedance.mixed(Val(:Z), Val(:mutual), 1, 2,
-            buffers, input, low.earth.layers, s, 1)
+            buffers, input, low.earth.layers, s)
         Z₀ = classical.earth_impedance.mixed(Val(:Z), Val(:mutual), 1, 2,
-            buffers, input, low.earth.layers, s, 1)
+            buffers, input, low.earth.layers, s)
         # Each integral requests rtol = 1e-11.
         @test isapprox(Z, Z₀; rtol = 5e-11)
     end
 
     @testset "identical media with longitudinal propagation" begin
         # With identical media the mixed kernels reduce to K₀(κ D)/(2π).
-        # Distinct Γ values check that the callable uses the frequency index.
+        # Distinct Γ values check that the callable reads the wavenumber of the point.
         input = Engine.CoaxialInput(problem, formulation.options)
         buffers = Engine.initialize_buffers(formulation, problem, input)
-        buffers.gamma .= [0.03 + 0.02im, 0.3 + 0.1im]
+        Γ = [0.03 + 0.02im, 0.3 + 0.1im]
         buffers.μ .= 2μ₀
         formula = formulation.earth_impedance.mixed
         for (k, frequency) in enumerate(problem.frequencies)
             s = im * (2π * frequency)
+            buffers.Γx[] = Γ[k]
             σ̃ = 0.01 + s * Engine.ε₀ * 10
             buffers.σ̃ .= σ̃
-            κ = sqrt(s * 2μ₀ * σ̃ - buffers.gamma[k]^2)
+            κ = sqrt(s * 2μ₀ * σ̃ - buffers.Γx[]^2)
             target = besselk(0, κ * sqrt(5.0)) / (2π)
             for (i, j) in ((1, 2), (2, 1))
                 @test isapprox(
                     formula(Val(:Z), Val(:mutual), i, j, buffers,
-                        input, problem.earth.layers, s, k),
+                        input, problem.earth.layers, s),
                     s * 2μ₀ * target;
                     rtol = 5e-11)
                 @test isapprox(
                     formula(Val(:P), Val(:mutual), i, j, buffers,
-                        input, problem.earth.layers, s, k),
+                        input, problem.earth.layers, s),
                     s / σ̃ * target;
                     rtol = 5e-11)
             end

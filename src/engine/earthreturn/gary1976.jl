@@ -7,7 +7,7 @@ function validate(formula::Formula{:gary1976}, t::Int, s::Int)
     return formula
 end
 
-function (f::Formula{:gary1976})(::Val{:Z}, ::Val{:self}, i, buffers, input, media, s, k)
+function (f::Formula{:gary1976})(::Val{:Z}, ::Val{:self}, i, buffers, input, media, s)
     r_i = input.radius[i]
     h_i = abs(input.y[i])
     σ₂ = inv(media[2].rho)
@@ -17,7 +17,7 @@ function (f::Formula{:gary1976})(::Val{:Z}, ::Val{:self}, i, buffers, input, med
 end
 
 function (f::Formula{:gary1976})(
-        ::Val{:Z}, ::Val{:mutual}, i, j, buffers, input, media, s, k)
+        ::Val{:Z}, ::Val{:mutual}, i, j, buffers, input, media, s)
     r_i = input.radius[i]
     h_i = abs(input.y[i])
     h_j = abs(input.y[j])

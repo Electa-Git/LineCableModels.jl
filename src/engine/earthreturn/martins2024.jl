@@ -14,8 +14,8 @@ function initialize_buffers(f::Formula{:martins2024}, input::CoaxialInput{T},
 end
 
 function (f::Formula{:martins2024})(
-        ::Val{:Z}, ::Val{:mutual}, i, j, buffers, input, media, s, k)
-    Γ = buffers.gamma[k]
+        ::Val{:Z}, ::Val{:mutual}, i, j, buffers, input, media, s)
+    Γ = buffers.Γx[]
     μ₁, μ₂ = buffers.μ
     σ̃₁, σ̃₂ = buffers.σ̃
     κ₁² = s * μ₁ * σ̃₁ - Γ^2
@@ -44,8 +44,8 @@ function (f::Formula{:martins2024})(
 end
 
 function (f::Formula{:martins2024})(
-        ::Val{:P}, ::Val{:mutual}, i, j, buffers, input, media, s, k)
-    Γ = buffers.gamma[k]
+        ::Val{:P}, ::Val{:mutual}, i, j, buffers, input, media, s)
+    Γ = buffers.Γx[]
     μ₁, μ₂ = buffers.μ
     σ̃₁, σ̃₂ = buffers.σ̃
     κ₁² = s * μ₁ * σ̃₁ - Γ^2

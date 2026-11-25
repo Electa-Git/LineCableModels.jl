@@ -140,15 +140,14 @@ each pair's domain in the slot `earth_impedance`. The recipe alone writes the ma
 - `input`: numerical cable geometry and connections.
 - `media`: the air and the equivalent earth at the frequency.
 - `s`: complex frequency, `j 2π f`, in \\[1/s\\].
-- `k`: frequency index.
 
 # Returns
 
 - `Zg`, its entries in \\[Ω/m\\].
 """
 function impedance!(formulation::CoaxialFormulation, Zg::AbstractMatrix, buffers,
-        input::CoaxialInput, media, s, k)
-    return assemble!(Zg, formulation.earth_impedance, Val(:Z), buffers, input, media, s, k)
+        input::CoaxialInput, media, s)
+    return assemble!(Zg, formulation.earth_impedance, Val(:Z), buffers, input, media, s)
 end
 
 """
@@ -166,15 +165,14 @@ the matrix.
 - `input`: numerical cable geometry and connections.
 - `media`: the air and the equivalent earth at the frequency.
 - `s`: complex frequency, `j 2π f`, in \\[1/s\\].
-- `k`: frequency index.
 
 # Returns
 
 - `Pg`, its entries in \\[m/F\\].
 """
 function potential!(formulation::CoaxialFormulation, Pg::AbstractMatrix, buffers,
-        input::CoaxialInput, media, s, k)
-    return assemble!(Pg, formulation.earth_admittance, Val(:P), buffers, input, media, s, k)
+        input::CoaxialInput, media, s)
+    return assemble!(Pg, formulation.earth_admittance, Val(:P), buffers, input, media, s)
 end
 
 """
@@ -195,29 +193,28 @@ formula. A diagonal entry takes the formula of its cable's domain.
 - `input`: numerical cable geometry and connections.
 - `media`: the air and the equivalent earth at the frequency.
 - `s`: complex frequency, `j 2π f`, in \\[1/s\\].
-- `k`: frequency index.
 
 # Returns
 
 - `M`, in the unit of the quantity.
 """
 function assemble!(M::AbstractMatrix, slot, quantity::Val, buffers, input::CoaxialInput,
-        media, s, k)
+        media, s)
     (; air, earth, mixed) = slot
     for i in eachindex(input.radius)
         M[i, i] = (input.earth_layer[i] == 1 ? air : earth)(
-            quantity, Val(:self), i, buffers, input, media, s, k)
+            quantity, Val(:self), i, buffers, input, media, s)
     end
     for j in eachindex(input.radius), i in eachindex(input.radius)
 
         i == j && continue
         above_i, above_j = input.earth_layer[i] == 1, input.earth_layer[j] == 1
         M[i, j] = if above_i && above_j
-            air(quantity, Val(:mutual), i, j, buffers, input, media, s, k)
+            air(quantity, Val(:mutual), i, j, buffers, input, media, s)
         elseif !above_i && !above_j
-            earth(quantity, Val(:mutual), i, j, buffers, input, media, s, k)
+            earth(quantity, Val(:mutual), i, j, buffers, input, media, s)
         else
-            mixed(quantity, Val(:mutual), i, j, buffers, input, media, s, k)
+            mixed(quantity, Val(:mutual), i, j, buffers, input, media, s)
         end
     end
     return M

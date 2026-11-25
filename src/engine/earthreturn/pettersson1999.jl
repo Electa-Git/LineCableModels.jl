@@ -24,13 +24,13 @@ function Λ(::Formula{:pettersson1999}, ::Val{:mutual}, κ, r, D, D′)
 end
 
 function (f::Formula{:pettersson1999})(
-        quantity::Union{Val{:Z}, Val{:P}}, ::Val{:self}, i, buffers, input, media, s, k)
-    return f(quantity, Val(:mutual), i, i, buffers, input, media, s, k)
+        quantity::Union{Val{:Z}, Val{:P}}, ::Val{:self}, i, buffers, input, media, s)
+    return f(quantity, Val(:mutual), i, i, buffers, input, media, s)
 end
 
 function (f::Formula{:pettersson1999})(
-        ::Val{:Z}, ::Val{:mutual}, i, j, buffers, input, media, s, k)
-    Γ = buffers.gamma[k]
+        ::Val{:Z}, ::Val{:mutual}, i, j, buffers, input, media, s)
+    Γ = buffers.Γx[]
     σ̃₁, σ̃₂ = buffers.σ̃
     κ₁² = s * μ₀ * σ̃₁ - Γ^2
     κ₂² = s * μ₀ * σ̃₂ - Γ^2
@@ -74,8 +74,8 @@ function (f::Formula{:pettersson1999})(
 end
 
 function (f::Formula{:pettersson1999})(
-        ::Val{:P}, ::Val{:mutual}, i, j, buffers, input, media, s, k)
-    Γ = buffers.gamma[k]
+        ::Val{:P}, ::Val{:mutual}, i, j, buffers, input, media, s)
+    Γ = buffers.Γx[]
     σ̃₁, σ̃₂ = buffers.σ̃
     κ₁² = s * μ₀ * σ̃₁ - Γ^2
     κ₂² = s * μ₀ * σ̃₂ - Γ^2

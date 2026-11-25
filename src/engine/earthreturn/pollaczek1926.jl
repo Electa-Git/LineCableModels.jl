@@ -30,7 +30,7 @@ function (::Formula{:pollaczek1926})(::Val{:J}, ::Val{:mixed}, λ, γ², h_g, H,
 end
 
 function (f::Formula{:pollaczek1926})(
-        ::Val{:Z}, ::Val{:self}, i, buffers, input, media, s, k)
+        ::Val{:Z}, ::Val{:self}, i, buffers, input, media, s)
     r_i = input.radius[i]
     h_i = abs(input.y[i])
     H = 2h_i
@@ -46,7 +46,7 @@ function (f::Formula{:pollaczek1926})(
 end
 
 function (f::Formula{:pollaczek1926})(
-        ::Val{:Z}, ::Val{:mutual}, i, j, buffers, input, media, s, k)
+        ::Val{:Z}, ::Val{:mutual}, i, j, buffers, input, media, s)
     (input.earth_layer[i] == 1) == (input.earth_layer[j] == 1) &&
         return f(Val(:Z), Val(:earth), i, j, buffers, input, media, s)
     return f(Val(:Z), Val(:mixed), i, j, buffers, input, media, s)

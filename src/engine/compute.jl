@@ -88,9 +88,8 @@ validate(problem::LineParametersProblem, ::AbstractFormulation) = problem
 """
 $(TYPEDSIGNATURES)
 
-Allocate the coaxial computation arrays, and fill the longitudinal wavenumbers and the
-equivalent earth at each frequency. Add the arrays of each formula from the distinct formulas of
-the formulation.
+Allocate the coaxial computation arrays, and fill the equivalent earth at each frequency. Add the
+arrays of each formula from the distinct formulas of the formulation.
 
 # Arguments
 
@@ -101,7 +100,7 @@ the formulation.
 # Returns
 
 - A named tuple of conductor resistivities `rho` \\[Ω·m\\], dielectric admittivities `kappa`
-  \\[S/m\\], and longitudinal wavenumbers `gamma` \\[1/m\\].
+  \\[S/m\\], and the cell `Γx` of the longitudinal wavenumber \\[1/m\\].
 - The same tuple contains `earth`, the [`EquivalentEarthLayer`](@ref) of each frequency by the
   formulation's laws.
 - The same tuple contains, for each medium, the complex conductivity `σ̃` \\[S/m\\] and the
@@ -127,7 +126,7 @@ A formula reads these terms and derives everything else itself:
 | geometry and layer map | `input`, with `x`, `y`, `radius`, `earth_layer`, the tubes and the dielectric layers | once, in `CoaxialInput` |
 | `ρ_i` at the operating temperature, by the resistivity law | `buffers.rho[i]` | once, before the loop |
 | `κ_l`, the admittivity of dielectric layer `l`, by its law | `buffers.kappa[l]` | per frequency, in `solve!` |
-| `Γ_k` | `buffers.gamma[k]` | once, from the options |
+| `Γ_x`, the longitudinal wavenumber | `buffers.Γx[]` | per frequency, in `solve!`, from the option `Γ` |
 | media as the law describes them and the model reduces them | `media[t]`, with `rho`, `eps_r`, `mu_r` | once, in `initialize_buffers` |
 | `σ̃_t = 1/ρ_t + s ε₀ ε_r,t`, the [`admittivity`](@ref) of medium `t`, and `μ_t = μ₀ μ_r,t` | `buffers.σ̃[t]`, `buffers.μ[t]` | per frequency, by `to_buffer!` of the formulation |
 """
@@ -137,7 +136,6 @@ function initialize_buffers(
     n = length(input.cable)
     l = length(input.dielectric_material)
     c = length(input.radius)
-    nf = length(problem.frequencies)
     N = formulation.options.order
     # Each interior has its members and its bore as bodies. A stack where no conductor
     # holds members has none.
@@ -209,7 +207,7 @@ function initialize_buffers(
     base = merge(
         (rho = Vector{T}(undef, n),
             kappa = Vector{Complex{T}}(undef, l),
-            gamma = Vector{Complex{T}}(undef, nf),
+            Γx = Ref(zero(Complex{T})),
             earth = formulation.equivalent_earth(problem, formulation.earth_properties),
             σ̃ = Vector{Complex{T}}(undef, 2),
             μ = Vector{T}(undef, 2),
@@ -219,7 +217,6 @@ function initialize_buffers(
             Pg = Matrix{Complex{T}}(undef, c, c),
             interiors),
         initialize_buffers(eliminate!, T, input.kept, input.eliminated))
-    base.gamma .= formulation.options.Γ
     return foldl(
         (buffers, formula) -> initialize_buffers(formula, input, buffers),
         formulation.formulas; init = base)
@@ -297,14 +294,13 @@ the bore folds its interior layers inward. One solve per field gives its image m
 - `input`: numerical cable geometry.
 - `media`: the air and the equivalent earth at the frequency.
 - `s`: complex frequency, `j 2π f`, in \\[1/s\\].
-- `k`: frequency index.
 
 # Returns
 
 - `buffers`, with `σ̃`, `μ` and the image matrices of the interiors filled.
 """
 function to_buffer!(
-        formulation::CoaxialFormulation, buffers, input::CoaxialInput, media, s, k)
+        formulation::CoaxialFormulation, buffers, input::CoaxialInput, media, s)
     # The air and the equivalent earth are of two types: the map compiles each medium's call.
     buffers.σ̃ .= map(medium -> admittivity(medium, s), media)
     buffers.μ .= map(medium -> μ₀ * medium.mu_r, media)
@@ -459,6 +455,7 @@ function solve!(
     for i in eachindex(rho)
         rho[i] = formulation.resistivity(input.material[i], problem.temperature)
     end
+    Γ = formulation.options.Γ
     for (k, f) in enumerate(problem.frequencies)
         Zk = view(Z,:,:,k)
         Yk = view(Y,:,:,k)
@@ -468,7 +465,7 @@ function solve!(
                 formulation, input.dielectric_material[l], f, problem.temperature)
         end
         media = (first(problem.earth.layers), buffers.earth[k])
-        to_buffer!(formulation, buffers, input, media, s, k)
+        to_buffer!(formulation, buffers, input, media, s)
         impedance!(formulation.internal_impedance,
             formulation.insulation_impedance, Zin, buffers, input, rho, s)
         potential!(formulation.shunt, Pin, buffers, input, kappa, s)
@@ -476,11 +473,13 @@ function solve!(
             copyto!(view(trace.Zin,:,:,k), Zin)
             copyto!(view(trace.Pin,:,:,k), Pin)
         end
+        # The earth step at the longitudinal wavenumber of the frequency.
+        buffers.Γx[] = Γ[min(k, lastindex(Γ))]
         # The map compiles each call over the tuple of formulas, where foreach's fold dispatches at run time.
-        map(formula -> to_buffer!(formula, buffers, input, media, s, k),
+        map(formula -> to_buffer!(formula, buffers, input, media, s),
             formulation.formulas)
-        impedance!(formulation, Zg, buffers, input, media, s, k)
-        potential!(formulation, Pg, buffers, input, media, s, k)
+        impedance!(formulation, Zg, buffers, input, media, s)
+        potential!(formulation, Pg, buffers, input, media, s)
         if options.trace
             copyto!(view(trace.Zg,:,:,k), Zg)
             copyto!(view(trace.Pg,:,:,k), Pg)
