@@ -26,8 +26,8 @@ longitudinal wavenumber ``\Gamma``, zero by default.
 
 The other formulas are classical expressions of the literature, each with the assumptions that
 its block below states. They take each cable as a line source at its center, with the current
-matrix ``\mathbf T = \mathbf I``. Of these, `:xue2018` alone reads the prescribed
-``\Gamma``.
+matrix ``\mathbf T = \mathbf I``. Of these, `:xue2018` and `:pettersson1999` read the
+prescribed ``\Gamma``, and so does `:martins2024`.
 
 The fields of each medium are spectral integrals over the real line of the transverse
 wavenumber. A spectral formula evaluates them on a complex path. The constructor of
@@ -87,11 +87,26 @@ resistivity that is not positive, the computation runs and warns once, with the 
 
 ## Earth-return formulas
 
-```@autodocs
-Modules = [EarthReturn]
-Order = [:module, :constant, :type, :function]
-Public = true
-Private = false
+```@docs
+EarthReturn
+EarthReturn.Formula(::Val{:martins2026})
+EarthReturn.Formula(::Val{:ideal})
+EarthReturn.Formula(::Val{:gary1976})
+EarthReturn.Formula(::Val{:wedepohl1973})
+EarthReturn.Formula(::Val{:saad1996})
+EarthReturn.Formula(::Val{:lucca1994})
+EarthReturn.Formula(::Val{:martins2024})
+EarthReturn.Formula(::Val{:pettersson1999})
+EarthReturn.Formula(::Val{:ametani2009})
+EarthReturn.Formula(::Val{:carson1926})
+EarthReturn.Formula(::Val{:pollaczek1926})
+EarthReturn.Formula(::Val{:papadopoulos2010})
+EarthReturn.Formula(::Val{:wise1934})
+EarthReturn.Formula(::Val{:wise1948})
+EarthReturn.Formula(::Val{:xue2018})
+EarthReturn.FORMULAS
+EarthReturn.Formula
+EarthReturn.Formula(::Val{ID}; kw...) where {ID}
 ```
 
 ```@autodocs

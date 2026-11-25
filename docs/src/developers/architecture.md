@@ -225,6 +225,11 @@ The physics of a formula is its callable. Each mathematical expression is a meth
 formula's own type. A literal tag selects the expression when the formula has more than one. A
 component of one expression is a field of the record it returns.
 
+The equations of a formula stand in one docstring. In the family `EarthReturn`, it is the
+docstring of `Formula(::Val{:id})` at the top of the file of the formula. In the other families,
+it is a block of the docstring of the family module. The [conventions](conventions.md) give its
+form.
+
 A formula's programmatic methods take the formula object first: `defaults`, `domain`,
 `validate`, `initialize_buffers`, `to_buffer!` and `from_buffer`. `to_buffer!` moves the formula's
 per-frequency terms into its block of the buffers and does nothing by default. `from_buffer`

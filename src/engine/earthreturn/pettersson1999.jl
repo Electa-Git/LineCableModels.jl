@@ -1,3 +1,71 @@
+"""
+    Formula(Val(:pettersson1999); options...)
+
+Impedances and potential coefficients of thin wires in the air above a homogeneous,
+nonmagnetic earth, for the wire-to-ground voltage of Pettersson [Pettersson1999](@cite).
+Equation (2) defines this voltage by vertical integration from the interface to the wire.
+The implementation uses the voltage pair in (4), the exact field integrals in (1) and the
+identity (5). The paper's propagation constant is `buffers.Γx[]`.
+
+With the symbols of `Formula{:martins2026}`, ``t = s = 1`` and
+``\\hat{z}_1 = \\hat{z}_2 = s \\mu_0``, the filament expressions are
+
+```math
+\\begin{aligned}
+\\Lambda_{ii} &= K_0(\\kappa_1 r_i)-K_0(2\\kappa_1 h_i), \\\\
+\\Lambda_{ij} &= K_0(\\kappa_1 D_{ij})-K_0(\\kappa_1 D'_{ij}),\\quad i\\ne j, \\\\
+J_{ij} &= \\int_0^\\infty \\frac{e^{-a_1(h_i+h_j)}}{a_1+a_2}
+    \\cos(\\lambda x_{ij})\\,\\mathrm{d}\\lambda, \\\\
+M_{ij} &= \\int_0^\\infty \\frac{\\hat{y}_1}{\\Delta_{\\hat{y}}}
+    e^{-a_1(h_i+h_j)}\\cos(\\lambda x_{ij})\\,\\mathrm{d}\\lambda, \\\\
+\\Theta_{ij} &= \\int_0^\\infty \\frac{\\hat{y}_1 a_2}{a_1\\Delta_{\\hat{y}}}
+    \\left[e^{-a_1h_j}-e^{-a_1(h_i+h_j)}\\right]
+    \\cos(\\lambda x_{ij})\\,\\mathrm{d}\\lambda.
+\\end{aligned}
+```
+
+The potential coefficient ``P_{g,ij}`` \\[m/F\\] and its paired impedance
+``Z_{g,ij}`` \\[Ω/m\\] are
+
+```math
+P_{g,ij}=\\frac{s}{2\\pi\\hat{y}_1}(\\Lambda_{ij}-2\\Theta_{ij}),\\qquad
+Z_{g,ij}=\\frac{s\\mu_0}{2\\pi}(\\Lambda_{ij}+2J_{ij})
+    -\\frac{\\Gamma_x^2}{\\pi\\hat{y}_1}(M_{ij}+\\Theta_{ij}).
+```
+
+The mutual entries follow by moving the observation point in the single-wire field.
+The interface endpoint retains the source height ``h_j``. Equal heights give symmetric
+mutual entries. At unequal heights the vertical-path coefficients generally differ under
+exchange of source and target. The axial-field residual
+``Z_{g,ij}-(\\Gamma_x^2/s)P_{g,ij}`` remains symmetric.
+
+The thin-wire geometry retains the radius in the direct self term and uses the center
+height in the regular fields. So the factors ``I_0`` and ``J_0`` and the current
+transformation of `Formula{:martins2026}` take their filamentary limits.
+For ``\\kappa_1=0``, the direct and image differences use their logarithmic limits.
+The integrals use `SommerfeldIntegral` and the `integral` options of `integrate`.
+
+The formula states its integrals as the terms of a [`SommerfeldIntegral`](@ref) with
+``\\kappa = (\\kappa_1, \\kappa_2)`` and ``y = |x_{ij}|``. The impedance takes the first three terms
+of the table as one integral, and the first alone at ``\\Gamma_x = 0``. The potential coefficient
+takes the last term. The key `Δh` gives the difference of the endpoint exponentials:
+
+| Term | ``c`` | ``N`` | ``D`` | ``h`` | ``\\Delta h`` |
+| --- | --- | --- | --- | --- | --- |
+| ``s \\mu_0 J_{ij}`` | ``s \\mu_0`` | 1 | ``a_1 + a_2`` | ``(h_i + h_j, 0)`` |  |
+| ``-\\Gamma_x^2 M_{ij} / \\hat{y}_1`` | ``-\\Gamma_x^2`` | 1 | ``\\Delta_{\\hat{y}}`` | ``(h_i + h_j, 0)`` |  |
+| ``-\\Gamma_x^2 \\Theta_{ij} / \\hat{y}_1`` | ``-\\Gamma_x^2`` | ``a_2`` | ``a_1 \\Delta_{\\hat{y}}`` | ``(h_j, 0)`` | ``(h_i, 0)`` |
+| ``\\Theta_{ij}`` | ``\\hat{y}_1`` | ``a_2`` | ``a_1 \\Delta_{\\hat{y}}`` | ``(h_j, 0)`` | ``(h_i, 0)`` |
+
+# Callables
+
+`formula(Val(:Z), i, j, buffers, input, media, s)` returns an entry of ``\\mathbf Z_g``
+\\[Ω/m\\] and `formula(Val(:P), i, j, buffers, input, media, s)` an entry of
+``\\mathbf P_g`` \\[m/F\\], with `i` the target and `j` the source, and `i == j` the
+conductor itself.
+"""
+Formula(::Val{:pettersson1999})
+
 defaults(::Type{Formula{:pettersson1999}}) = (integral = integrate => :quad,)
 domain(::Formula{:pettersson1999}) = (mu_r_earth = 1.0 .. 1.0,)
 

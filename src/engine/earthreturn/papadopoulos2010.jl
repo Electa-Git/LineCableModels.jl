@@ -1,3 +1,56 @@
+"""
+    Formula(Val(:papadopoulos2010); options...)
+
+Impedance and potential coefficients of conductors in the earth, by Papadopoulos and coauthors
+[Papadopoulos2010](@cite), under the longitudinal constant of the earth,
+``k_x^2 = \\omega^2 \\mu_2 \\varepsilon_0 \\varepsilon_{r,2}`` \\[1/m²\\]. The symbols are
+``\\gamma_t^2 = s \\mu_t \\hat{y}_t`` and ``\\kappa_t^2 = \\gamma_t^2 + k_x^2`` \\[1/m²\\], and
+``a_t = \\sqrt{\\lambda^2 + \\kappa_t^2}`` \\[1/m\\], the air ``t = 1`` and the earth ``t = 2``. Their equations
+(5) and (6) give:
+
+```math
+\\begin{aligned}
+\\Delta &= a_2 \\mu_0 + a_1 \\mu_2, \\\\
+J_{ij} &= \\int_0^\\infty \\frac{\\mu_0}{\\Delta} e^{-a_2 H_{ij}} \\cos(y_{ij} \\lambda)
+    \\, \\mathrm{d}\\lambda, \\\\
+\\tilde P_{ij} &= \\int_0^\\infty \\frac{\\mu_0}{\\Delta}
+    \\left[1 + \\frac{\\mu_2 a_2 (\\gamma_2^2 - \\gamma_1^2)}{a_2 \\gamma_1^2 \\mu_2 + a_1 \\gamma_2^2 \\mu_0}\\right]
+    e^{-a_2 H_{ij}} \\cos(y_{ij} \\lambda) \\, \\mathrm{d}\\lambda, \\\\
+\\Lambda_{ij} &= K_0(\\kappa_2 D_{ij}) - K_0(\\kappa_2 D'_{ij}), \\\\
+Z_{g,ij} &= \\frac{s \\mu_2}{2 \\pi} (\\Lambda_{ij} + 2 J_{ij}), \\qquad
+P_{g,ij} = \\frac{s}{2 \\pi \\hat{y}_2} (\\Lambda_{ij} + 2 \\tilde P_{ij}),
+\\end{aligned}
+```
+
+where ``\\hat{y}_1 = s \\varepsilon_0 \\varepsilon_{r,1}`` and
+``\\hat{y}_2 = 1 / \\rho_2 + s \\varepsilon_0 \\varepsilon_{r,2}`` \\[S/m\\], ``\\mu_1 = \\mu_0`` and
+``\\mu_2 = \\mu_0 \\mu_{r,2}`` \\[H/m\\], and ``J_{ij}`` and ``\\tilde P_{ij}`` are in \\[dimensionless\\]. The
+lengths are those of `Formula{:gary1976}`, with ``h_i`` the depth of the conductor. A diagonal entry takes
+``y_{ii} = r_i``, ``D_{ii} = r_i`` and ``D'_{ii} = \\sqrt{r_i^2 + 4 h_i^2}``, by the substitution of the source.
+
+The earth's displacement current cancels in ``\\kappa_2^2 = s \\mu_2 / \\rho_2``. The source writes the direct
+and image term as a spectral integral, and ``\\Lambda_{ij}`` is its closed form. The integrals run on the
+path of [`SommerfeldIntegral`](@ref), under the options `integral` of [`integrate`](@ref). Each cable enters
+as a filament of its exterior radius. At ``\\varepsilon_{r,2} = \\varepsilon_{r,1}`` for a nonmagnetic earth,
+``a_1 = \\lambda``, and the integrand of ``\\tilde P_{ij}`` has a pole off the real axis near ``\\lambda = 0``.
+
+The formula states each integral as a [`SommerfeldIntegral`](@ref) with
+``\\kappa = (\\kappa_1, \\kappa_2)`` and ``y = y_{ij}``. Each term has these coefficients:
+
+| Integral | ``c`` | ``N`` | ``D`` | ``h`` |
+| --- | --- | --- | --- | --- |
+| ``J_{ij}`` | ``\\mu_0`` | 1 | ``\\mu_2 a_1 + \\mu_0 a_2`` | ``(0, H_{ij})`` |
+| ``\\tilde P_{ij}`` | ``\\mu_0 \\gamma_2^2`` | ``\\mu_0 a_1 + \\mu_2 a_2`` | ``(\\mu_2 a_1 + \\mu_0 a_2) (\\gamma_2^2 \\mu_0 a_1 + \\gamma_1^2 \\mu_2 a_2)`` | ``(0, H_{ij})`` |
+
+# Callables
+
+`formula(Val(:Z), i, j, buffers, input, media, s)` returns an entry of
+``\\mathbf Z_g`` \\[Ω/m\\] and `formula(Val(:P), i, j, buffers, input, media, s)` an
+entry of ``\\mathbf P_g`` \\[m/F\\], with `i` the target and `j` the source, and `i == j`
+the conductor itself.
+"""
+Formula(::Val{:papadopoulos2010})
+
 defaults(::Type{Formula{:papadopoulos2010}}) = (integral = integrate => :quad,)
 domain(::Formula{:papadopoulos2010}) = (Γ = 0.0 .. 0.0,)
 
@@ -20,9 +73,9 @@ end
 # The diagonal takes y_ii = r_i, so that D_ii = r_i and D′_ii = hypot(r_i, 2h_i).
 function (f::Formula{:papadopoulos2010})(::Val{:Z}, i, j, buffers, input, media, s)
     μ₂ = μ₀ * media[2].mu_r
-    σ̃₂ = buffers.earth.ŷ[2]
+    ŷ₂ = buffers.earth.ŷ[2]
     γ₁² = s^2 * μ₀ * (ε₀ * media[1].eps_r)
-    γ₂² = s * μ₂ * σ̃₂
+    γ₂² = s * μ₂ * ŷ₂
     κ₁² = γ₁² - s^2 * μ₂ * (ε₀ * media[2].eps_r)
     κ₂² = γ₂² - s^2 * μ₂ * (ε₀ * media[2].eps_r)
     h_i = abs(input.y[i])
@@ -43,9 +96,9 @@ end
 # The diagonal takes y_ii = r_i, so that D_ii = r_i and D′_ii = hypot(r_i, 2h_i).
 function (f::Formula{:papadopoulos2010})(::Val{:P}, i, j, buffers, input, media, s)
     μ₂ = μ₀ * media[2].mu_r
-    σ̃₂ = buffers.earth.ŷ[2]
+    ŷ₂ = buffers.earth.ŷ[2]
     γ₁² = s^2 * μ₀ * (ε₀ * media[1].eps_r)
-    γ₂² = s * μ₂ * σ̃₂
+    γ₂² = s * μ₂ * ŷ₂
     κ₁² = γ₁² - s^2 * μ₂ * (ε₀ * media[2].eps_r)
     κ₂² = γ₂² - s^2 * μ₂ * (ε₀ * media[2].eps_r)
     h_i = abs(input.y[i])
@@ -60,5 +113,5 @@ function (f::Formula{:papadopoulos2010})(::Val{:P}, i, j, buffers, input, media,
         SommerfeldIntegral((sqrt(κ₁²), sqrt(κ₂²)), y,
             (c = μ₀ * γ₂², n = (μ₀, μ₂), d = ((μ₂, μ₀), (γ₂² * μ₀, γ₁² * μ₂)), h = (0, H))),
         section.method, section, buffers))
-    return s / (2π * σ̃₂) * (Λ(f, sqrt(κ₂²), input.radius[i], D, D′) + 2P̃)
+    return s / (2π * ŷ₂) * (Λ(f, sqrt(κ₂²), input.radius[i], D, D′) + 2P̃)
 end

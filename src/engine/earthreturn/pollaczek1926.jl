@@ -1,3 +1,52 @@
+"""
+    Formula(Val(:pollaczek1926); options...)
+
+Impedance of conductors in a nonmagnetic earth and of a pair across the interface, by the Green
+functions of Pollaczek [Pollaczek1926](@cite). The symbols are ``\\gamma^2 = s \\mu_0 \\sigma_2``
+\\[1/m²\\] and ``a = \\sqrt{\\lambda^2 + \\gamma^2}`` \\[1/m\\]. For conductors in the earth, his equation
+(20b) gives:
+
+```math
+\\begin{aligned}
+J_{ij} &= \\int_0^\\infty \\frac{e^{-a H_{ij}} \\cos(y_{ij} \\lambda)}{\\lambda + a}
+    \\, \\mathrm{d}\\lambda, \\\\
+Z_{g,ii} &= \\frac{s \\mu_0}{2 \\pi} \\left[K_0(\\gamma r_i) - K_0(2 \\gamma h_i) + 2 J_{ii}\\right], \\\\
+Z_{g,ij} &= \\frac{s \\mu_0}{2 \\pi} \\left[K_0(\\gamma D_{ij}) - K_0(\\gamma D'_{ij}) + 2 J_{ij}\\right].
+\\end{aligned}
+```
+
+For a pair across the interface, his equations (19a) and (20a) are one expression, since (9) makes the
+field symmetric in the two points:
+
+```math
+Z_{g,ij} = \\frac{s \\mu_0}{\\pi} \\int_0^\\infty
+    \\frac{e^{-h_a \\lambda - h_g a} \\cos(y_{ij} \\lambda)}{\\lambda + a} \\, \\mathrm{d}\\lambda,
+```
+
+where ``\\sigma_2 = 1 / \\rho_2`` \\[S/m\\] and ``J_{ij}`` is in \\[dimensionless\\]. The lengths are those of
+`Formula{:gary1976}`, with ``h_i`` the depth of the conductor, and ``h_a`` and ``h_g`` those of `Formula{:lucca1994}`.
+The formula evaluates the integrals on the path of [`SommerfeldIntegral`](@ref), under the options
+`integral` of [`integrate`](@ref). Each cable enters as a filament of its exterior radius. The formula
+leaves out the displacement currents of the air and the earth, and it gives the impedance alone. A
+computation warns for a magnetic earth layer.
+
+The formula states each integral as a [`SommerfeldIntegral`](@ref) with ``\\kappa = (0, \\gamma)`` and
+``y = y_{ij}``, so that ``a_1 = \\lambda`` and ``a_2 = a``. Each term has these coefficients:
+
+| Integral | ``c`` | ``N`` | ``D`` | ``h`` |
+| --- | --- | --- | --- | --- |
+| ``J_{ij}`` of a pair in the earth | 1 | 1 | ``a_1 + a_2`` | ``(0, H_{ij})`` |
+| of ``Z_{g,ij}`` across the interface | 1 | 1 | ``a_1 + a_2`` | ``(h_a, h_g)`` |
+
+# Callables
+
+`formula(Val(:Z), i, j, buffers, input, media, s)` returns an entry of ``\\mathbf Z_g``
+\\[Ω/m\\], with `i` the target and `j` the source, and `i == j` the conductor itself. It
+takes the first integral for a pair in the earth and the second for a pair across the
+interface.
+"""
+Formula(::Val{:pollaczek1926})
+
 defaults(::Type{Formula{:pollaczek1926}}) = (integral = integrate => :quad,)
 domain(::Formula{:pollaczek1926}) = (mu_r_earth = 1.0 .. 1.0, Γ = 0.0 .. 0.0)
 

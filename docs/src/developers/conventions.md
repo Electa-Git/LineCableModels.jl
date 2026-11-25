@@ -69,14 +69,37 @@ where ``R`` is resistance, ``L`` is inductance, and ``f`` is frequency.
 Accessors, forwarding methods, and bookkeeping functions do not need a
 mathematical section unless they evaluate the documented expression.
 
-A formula of a family, `Formula{:id}`, keeps its equations in one place. The
-docstring of the family module has a section "Formulas" with one block per
-formula, headed `Formula{:id}`, that gives its equations, defines their symbols
-and cites its references. The block also lists each callable of the formula with
-its call form, arguments and return. A callable has no docstring of its own.
-Julia keys such a docstring by the argument types alone, and two formulas of one
-family would share it. The programmatic methods of the formula state what they
-return and point to that section, without repeating the equations.
+A formula of a family, `Formula{:id}`, keeps its equations in one place. That
+text gives its equations, defines their symbols and cites its references. It also
+lists each callable of the formula with its call form, arguments and return. A
+callable has no docstring of its own. Julia keys such a docstring by the argument
+types alone, and two formulas of one family would share it. The programmatic
+methods of the formula state what they return and point to that text, without
+repeating the equations.
+
+In the family `EarthReturn`, that text stands at the top of the file of the formula,
+beside its code. It is a docstring before the bare call `Formula(::Val{:id})`. Julia
+files it under `Formula` with the key `Tuple{Val{:id}}`, one key per formula, and the
+call defines no method. Its last section, "Callables", lists the callables.
+
+````julia
+"""
+    Formula(Val(:id); options...)
+
+The equations of the formula, with their symbols and its references.
+
+# Callables
+
+`formula(Val(:Z), i, j, buffers, input, media, s)` returns an entry of ``\\mathbf Z_g``.
+"""
+Formula(::Val{:id})
+
+defaults(::Type{Formula{:id}}) = (integral = integrate => :quad,)
+````
+
+In the other families, that text is a block of the docstring of the family module.
+The docstring has a section "Formulas" with one block per formula, headed
+`Formula{:id}`.
 
 ### DocStringExtensions abbreviations
 
