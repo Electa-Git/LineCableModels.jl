@@ -3816,7 +3816,7 @@ inference does not know which method runs. `select(::Type{F}, slot::Val, id::Sym
 - A constructor, an options constructor included: a method whose callee is a type.
 - A method of a listed lift, as the methods of `select` in `src/engine/formulation.jl`.
 - A `Val` first after a callable formula, as
-  `(f::Formula{:carson1926})(::Val{:Z}, ::Val{:self}, …)` in
+  `(f::Formula{:carson1926})(::Val{:Z}, i, j, …)` in
   `src/engine/earthreturn/carson1926.jl`. The callee of such a method is an object of a type
   named `Formula` with a Symbol as its first parameter. The guard compares the name of the
   type alone, in any module. A callable of a type under another name counts, `Formulation`

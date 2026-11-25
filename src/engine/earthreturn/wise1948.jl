@@ -17,28 +17,8 @@ function (::Formula{:wise1948})(::Val{:P̃}, λ, κ₁², κ₂², σ̃₁, σ̃
            (2 * (σ̃₂ / σ̃₁ * λ + sqrt(λ^2 + κ₂² - κ₁²)))
 end
 
-function (f::Formula{:wise1948})(::Val{:P}, ::Val{:self}, i, buffers, input, media, s)
-    ε₁ = ε₀ * media[1].eps_r
-    σ̃₁ = buffers.earth.ŷ[1]
-    σ̃₂ = buffers.earth.ŷ[2]
-    κ₁² = s * μ₀ * σ̃₁
-    κ₂² = s * μ₀ * σ̃₂
-    r_i = input.radius[i]
-    h_i = abs(input.y[i])
-    H = 2h_i
-    y = zero(H)
-    section = f.options.integral
-    P̃ = first(integrate(
-        SpectralIntegral(
-            λ -> f(Val(:P̃), λ, κ₁², κ₂², σ̃₁, σ̃₂, H, y), buffers,
-            (zero(s), sqrt(κ₂² - κ₁²)),
-            (sqrt((κ₂² - κ₁²) / ((σ̃₂ / σ̃₁)^2 - 1)),), (), H, y),
-        section.method, section, buffers))
-    return (Λ(f, Val(:self), zero(s), r_i, h_i) + 2P̃) / (2π * ε₁)
-end
-
-function (f::Formula{:wise1948})(
-        ::Val{:P}, ::Val{:mutual}, i, j, buffers, input, media, s)
+# The diagonal takes y_ii = 0 and H_ii = 2h_i, and D_ii = 0 gives Λ_ii.
+function (f::Formula{:wise1948})(::Val{:P}, i, j, buffers, input, media, s)
     ε₁ = ε₀ * media[1].eps_r
     σ̃₁ = buffers.earth.ŷ[1]
     σ̃₂ = buffers.earth.ŷ[2]
@@ -58,5 +38,5 @@ function (f::Formula{:wise1948})(
             (zero(s), sqrt(κ₂² - κ₁²)),
             (sqrt((κ₂² - κ₁²) / ((σ̃₂ / σ̃₁)^2 - 1)),), (), H, y),
         section.method, section, buffers))
-    return (Λ(f, Val(:mutual), zero(s), r_i, D, D′) + 2P̃) / (2π * ε₁)
+    return (Λ(f, zero(s), r_i, D, D′) + 2P̃) / (2π * ε₁)
 end

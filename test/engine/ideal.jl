@@ -21,6 +21,6 @@
     input = Engine.CoaxialInput(mixed, CoaxialFormulation().options)
     formula = Engine.EarthReturn.Formula(Val(:ideal))
     s = im * (2π * 50.0)
-    @test iszero(formula(Val(:P), Val(:self), 2, (;), input, mixed.earth.layers, s))
-    @test iszero(formula(Val(:P), Val(:mutual), 1, 2, (;), input, mixed.earth.layers, s))
+    @test iszero(formula(Val(:P), 2, 2, (;), input, mixed.earth.layers, s))
+    @test iszero(formula(Val(:P), 1, 2, (;), input, mixed.earth.layers, s))
 end

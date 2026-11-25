@@ -17,23 +17,8 @@ function (::Formula{:wise1934})(::Val{:J}, λ, κ₁², κ₂², H, y)
            (2 * (λ + sqrt(λ^2 + κ₂² - κ₁²)))
 end
 
-function (f::Formula{:wise1934})(::Val{:Z}, ::Val{:self}, i, buffers, input, media, s)
-    r_i = input.radius[i]
-    h_i = abs(input.y[i])
-    H = 2h_i
-    y = zero(H)
-    κ₁² = s^2 * μ₀ * (ε₀ * media[1].eps_r)
-    κ₂² = s * μ₀ * buffers.earth.ŷ[2]
-    section = f.options.integral
-    J = first(integrate(
-        SpectralIntegral(
-            λ -> f(Val(:J), λ, κ₁², κ₂², H, y), buffers, (zero(s), sqrt(κ₂² - κ₁²)), (), (), H, y),
-        section.method, section, buffers))
-    return s * μ₀ / (2π) * (Λ(f, Val(:self), zero(s), r_i, h_i) + 2J)
-end
-
-function (f::Formula{:wise1934})(
-        ::Val{:Z}, ::Val{:mutual}, i, j, buffers, input, media, s)
+# The diagonal takes y_ii = 0 and H_ii = 2h_i, and D_ii = 0 gives Λ_ii.
+function (f::Formula{:wise1934})(::Val{:Z}, i, j, buffers, input, media, s)
     r_i = input.radius[i]
     h_i = abs(input.y[i])
     h_j = abs(input.y[j])
@@ -48,5 +33,5 @@ function (f::Formula{:wise1934})(
         SpectralIntegral(
             λ -> f(Val(:J), λ, κ₁², κ₂², H, y), buffers, (zero(s), sqrt(κ₂² - κ₁²)), (), (), H, y),
         section.method, section, buffers))
-    return s * μ₀ / (2π) * (Λ(f, Val(:mutual), zero(s), r_i, D, D′) + 2J)
+    return s * μ₀ / (2π) * (Λ(f, zero(s), r_i, D, D′) + 2J)
 end

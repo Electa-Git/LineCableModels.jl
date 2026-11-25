@@ -266,11 +266,13 @@ identifier, which [`from_buffer`](@ref) returns, with the `integral` block of a
 initialize_buffers(::AbstractFormulation, input, buffers) = buffers
 
 """
-    Λ(formula, Val(:self), κ, r, h)
-    Λ(formula, Val(:mutual), κ, r, D, D′)
+    Λ(formula, κ, r, D, D′)
 
-Return the circumferential mean of the direct and image fields of a source on a receiver in
-one medium:
+Return the circumferential mean of the direct and image fields of a source on a target in
+one medium. For a source on the axis of the target, the mean of the direct field over the
+circumference of the target is ``K_0(\\kappa r)``. For a source outside it, the mean is
+``I_0(\\kappa r) K_0(\\kappa D)``. With ``h`` the distance from the target to the interface
+and ``D'_{ii} = 2 h``, the two means are
 
 ```math
 \\Lambda_{ii} = K_0(\\kappa r) - I_0(\\kappa r) K_0(2 \\kappa h), \\qquad
@@ -281,10 +283,10 @@ one medium:
 
 - `formula`: earth-return formula.
 - `κ`: transverse propagation parameter of the medium \\[1/m\\].
-- `r`: exterior radius of the receiver \\[m\\].
-- `h`: distance from the receiver to the interface \\[m\\].
-- `D`: distance from the center of the receiver to the source \\[m\\].
-- `D′`: distance from the center of the receiver to the image of the source \\[m\\].
+- `r`: exterior radius of the target \\[m\\].
+- `D`: distance from the center of the target to the source, zero for the conductor
+  itself \\[m\\].
+- `D′`: distance from the center of the target to the image of the source \\[m\\].
 
 # Returns
 

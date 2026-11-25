@@ -179,10 +179,9 @@ function to_buffer!(f::Formula{:martins2026}, buffers, input::CoaxialInput, medi
         # The direct and image term of two cables in one medium, averaged over the
         # circumference of the receiver and scaled as the source column.
         Λ_ij = if t == u
+            D = hypot(input.x[i] - input.x[j], input.y[i] - input.y[j])
             D′ = hypot(input.x[i] - input.x[j], h_i + h_j)
-            exp(scaling_j) * (i == j ? Λ(f, Val(:self), κ[t], r, h_i) :
-             Λ(f, Val(:mutual), κ[t], r,
-                hypot(input.x[i] - input.x[j], input.y[i] - input.y[j]), D′))
+            exp(scaling_j) * Λ(f, κ[t], r, D, D′)
         else
             zero(s)
         end
@@ -404,21 +403,11 @@ function (::Formula{:martins2026})(::Val{:Θ}, ::Val{:interface}, λ, medium, pa
             value * besseljx(0, r * λ))
 end
 
-function (f::Formula{:martins2026})(::Val{:Z}, ::Val{:self}, i, buffers, input, media, s)
-    from_buffer(f, buffers).Zg[i, i]
-end
-
-function (f::Formula{:martins2026})(
-        ::Val{:Z}, ::Val{:mutual}, i, j, buffers, input, media, s)
+function (f::Formula{:martins2026})(::Val{:Z}, i, j, buffers, input, media, s)
     from_buffer(f, buffers).Zg[i, j]
 end
 
-function (f::Formula{:martins2026})(::Val{:P}, ::Val{:self}, i, buffers, input, media, s)
-    from_buffer(f, buffers).Pg[i, i]
-end
-
-function (f::Formula{:martins2026})(
-        ::Val{:P}, ::Val{:mutual}, i, j, buffers, input, media, s)
+function (f::Formula{:martins2026})(::Val{:P}, i, j, buffers, input, media, s)
     from_buffer(f, buffers).Pg[i, j]
 end
 

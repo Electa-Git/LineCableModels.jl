@@ -240,16 +240,16 @@ validity. The fallback `(;)` in `Engine` stands for a formula without bounds.
 | `InsulationImpedance` | `:ametani1980` | `formula(r_in, r_ex, ẑ)`, the magnetic term of an annular dielectric, and the inherited `formula(n, r_in, r_ex, z, Z)`, its loaded line at an order |
 | `InsulationAdmittance` | `:lossless`, `:lossy` | `formula(material, f)`, the admittivity of an insulator |
 | `SemiconAdmittance` | `:lossless`, `:lossy` | `formula(material, f)`, the admittivity of a semicon |
-| `EarthReturn` | `:martins2026` | the kernels `formula(Val(:J), λ, medium, pair)` and the entries `formula(Val(:Z), Val(:self), i, ...)` |
-| `EarthReturn` | `:ideal` | the entries `formula(Val(:P), Val(:self), i, ...)` of an overhead pair |
-| `EarthReturn` | `:gary1976`, `:wedepohl1973`, `:saad1996` | the entries `formula(Val(:Z), Val(:self), i, ...)` of the domains each treats |
-| `EarthReturn` | `:lucca1994`, `:ametani2009` | the entry `formula(Val(:Z), Val(:mutual), i, j, ...)` of a mixed pair |
-| `EarthReturn` | `:carson1926` | the kernel `formula(Val(:J), λ, γ², H, y)` and the entries `formula(Val(:Z), Val(:self), i, ...)` |
-| `EarthReturn` | `:pollaczek1926` | the kernels and the entries of its two expressions, `formula(Val(:Z), Val(:earth), i, j, ...)` and `formula(Val(:Z), Val(:mixed), i, j, ...)` |
-| `EarthReturn` | `:papadopoulos2010` | the kernels `formula(Val(:J), λ, ...)` and `formula(Val(:P̃), λ, ...)`, and the entries `formula(Val(:Z), Val(:self), i, ...)` and `formula(Val(:P), Val(:self), i, ...)` |
-| `EarthReturn` | `:wise1934` | the kernel `formula(Val(:J), λ, κ₁², κ₂², H, y)` and the entries `formula(Val(:Z), Val(:self), i, ...)` |
-| `EarthReturn` | `:wise1948` | the kernel `formula(Val(:P̃), λ, κ₁², κ₂², σ̃₁, σ̃₂, H, y)` and the entries `formula(Val(:P), Val(:self), i, ...)` |
-| `EarthReturn` | `:xue2018` | the kernels `formula(Val(:J), λ, ...)`, `formula(Val(:M), λ, ...)` and `formula(Val(:P̃), λ, ...)`, and the entries `formula(Val(:Z), Val(:self), i, ...)` and `formula(Val(:P), Val(:self), i, ...)` |
+| `EarthReturn` | `:martins2026` | the kernels `formula(Val(:J), λ, medium, pair)` and the entries `formula(Val(:Z), i, j, ...)` |
+| `EarthReturn` | `:ideal` | the entries `formula(Val(:P), i, j, ...)` of an overhead pair |
+| `EarthReturn` | `:gary1976`, `:wedepohl1973`, `:saad1996` | the entries `formula(Val(:Z), i, j, ...)` of the domains each treats |
+| `EarthReturn` | `:lucca1994`, `:ametani2009` | the entry `formula(Val(:Z), i, j, ...)` of a mixed pair |
+| `EarthReturn` | `:carson1926` | the kernel `formula(Val(:J), λ, γ², H, y)` and the entries `formula(Val(:Z), i, j, ...)` |
+| `EarthReturn` | `:pollaczek1926` | the kernels `formula(Val(:J), Val(:earth), λ, ...)` and `formula(Val(:J), Val(:mixed), λ, ...)` of its two expressions, and the entries `formula(Val(:Z), i, j, ...)` |
+| `EarthReturn` | `:papadopoulos2010` | the kernels `formula(Val(:J), λ, ...)` and `formula(Val(:P̃), λ, ...)`, and the entries `formula(Val(:Z), i, j, ...)` and `formula(Val(:P), i, j, ...)` |
+| `EarthReturn` | `:wise1934` | the kernel `formula(Val(:J), λ, κ₁², κ₂², H, y)` and the entries `formula(Val(:Z), i, j, ...)` |
+| `EarthReturn` | `:wise1948` | the kernel `formula(Val(:P̃), λ, κ₁², κ₂², σ̃₁, σ̃₂, H, y)` and the entries `formula(Val(:P), i, j, ...)` |
+| `EarthReturn` | `:xue2018` | the kernels `formula(Val(:J), λ, ...)`, `formula(Val(:M), λ, ...)` and `formula(Val(:P̃), λ, ...)`, and the entries `formula(Val(:Z), i, j, ...)` and `formula(Val(:P), i, j, ...)` |
 | `Shunt` | `:series` | `formula(r_in, r_ex, ŷ, s)`, the coefficient of one layer, and the inherited `formula(n, r_in, r_ex, z, Z)`, its loaded line at an order, with the chain `potential!(formula, Pin, buffers, input, s)` |
 | `Resistivity` | `:linear` | `formula(material, θ)` |
 | `EarthProperties` | `:constant` and the nine soil laws | `formula(layer, f)`, a law: the layer at a frequency |

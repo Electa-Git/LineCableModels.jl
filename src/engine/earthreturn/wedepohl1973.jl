@@ -7,23 +7,13 @@ function validate(formula::Formula{:wedepohl1973}, t::Int, s::Int)
     return formula
 end
 
-function (f::Formula{:wedepohl1973})(
-        ::Val{:Z}, ::Val{:self}, i, buffers, input, media, s)
-    r_i = input.radius[i]
-    h_i = abs(input.y[i])
-    μ₂ = μ₀ * media[2].mu_r
-    m = sqrt(s * μ₂ / media[2].rho)
-    return s * μ₂ / (2π) *
-           (-log(exp(MathConstants.γ) * m * r_i / 2) + 1 / 2 - 4m * h_i / 3)
-end
-
-function (f::Formula{:wedepohl1973})(
-        ::Val{:Z}, ::Val{:mutual}, i, j, buffers, input, media, s)
+# The diagonal takes D_ii = r_i and H_ii = 2h_i.
+function (f::Formula{:wedepohl1973})(::Val{:Z}, i, j, buffers, input, media, s)
     h_i = abs(input.y[i])
     h_j = abs(input.y[j])
     y = abs(input.x[i] - input.x[j])
     H = h_i + h_j
-    D = hypot(y, h_i - h_j)
+    D = i == j ? input.radius[i] : hypot(y, h_i - h_j)
     μ₂ = μ₀ * media[2].mu_r
     m = sqrt(s * μ₂ / media[2].rho)
     return s * μ₂ / (2π) *

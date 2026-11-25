@@ -16,22 +16,8 @@ function (::Formula{:carson1926})(::Val{:J}, λ, γ², H, y)
     return (exp(-(H + im * y) * λ) + exp(-(H - im * y) * λ)) / (2 * (λ + sqrt(λ^2 + γ²)))
 end
 
-function (f::Formula{:carson1926})(::Val{:Z}, ::Val{:self}, i, buffers, input, media, s)
-    r_i = input.radius[i]
-    h_i = abs(input.y[i])
-    H = 2h_i
-    y = zero(H)
-    γ² = s * μ₀ * inv(media[2].rho)
-    section = f.options.integral
-    J = first(integrate(
-        SpectralIntegral(
-            λ -> f(Val(:J), λ, γ², H, y), buffers, (zero(s), sqrt(γ²)), (), (), H, y),
-        section.method, section, buffers))
-    return s * μ₀ / (2π) * (Λ(f, Val(:self), zero(s), r_i, h_i) + 2J)
-end
-
-function (f::Formula{:carson1926})(
-        ::Val{:Z}, ::Val{:mutual}, i, j, buffers, input, media, s)
+# The diagonal takes y_ii = 0 and H_ii = 2h_i, and D_ii = 0 gives Λ_ii.
+function (f::Formula{:carson1926})(::Val{:Z}, i, j, buffers, input, media, s)
     r_i = input.radius[i]
     h_i = abs(input.y[i])
     h_j = abs(input.y[j])
@@ -45,5 +31,5 @@ function (f::Formula{:carson1926})(
         SpectralIntegral(
             λ -> f(Val(:J), λ, γ², H, y), buffers, (zero(s), sqrt(γ²)), (), (), H, y),
         section.method, section, buffers))
-    return s * μ₀ / (2π) * (Λ(f, Val(:mutual), zero(s), r_i, D, D′) + 2J)
+    return s * μ₀ / (2π) * (Λ(f, zero(s), r_i, D, D′) + 2J)
 end

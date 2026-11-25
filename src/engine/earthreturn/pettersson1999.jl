@@ -13,23 +13,13 @@ function initialize_buffers(f::Formula{:pettersson1999}, input::CoaxialInput{T},
     return initialize_buffers(SpectralIntegral, f.options.integral.method, T, buffers)
 end
 
-function Λ(::Formula{:pettersson1999}, ::Val{:self}, κ, r, h)
-    iszero(κ) && return complex(log(2h / r))
-    return besselk(0, κ * r) - besselk(0, 2κ * h)
-end
-
-function Λ(::Formula{:pettersson1999}, ::Val{:mutual}, κ, r, D, D′)
+function Λ(::Formula{:pettersson1999}, κ, r, D, D′)
     iszero(κ) && return complex(log(D′ / D))
     return besselk(0, κ * D) - besselk(0, κ * D′)
 end
 
-function (f::Formula{:pettersson1999})(
-        quantity::Union{Val{:Z}, Val{:P}}, ::Val{:self}, i, buffers, input, media, s)
-    return f(quantity, Val(:mutual), i, i, buffers, input, media, s)
-end
-
-function (f::Formula{:pettersson1999})(
-        ::Val{:Z}, ::Val{:mutual}, i, j, buffers, input, media, s)
+# The diagonal takes D_ii = r_i and D′_ii = 2h_i.
+function (f::Formula{:pettersson1999})(::Val{:Z}, i, j, buffers, input, media, s)
     Γ = buffers.Γx[]
     σ̃₁, σ̃₂ = buffers.earth.ŷ
     κ₁² = s * μ₀ * σ̃₁ - Γ^2
@@ -38,9 +28,9 @@ function (f::Formula{:pettersson1999})(
     h_i, h_j = input.y[i], input.y[j]
     H = h_i + h_j
     y = abs(input.x[i] - input.x[j])
-    D, D′ = hypot(y, h_i - h_j), hypot(y, H)
-    Λij = i == j ? Λ(f, Val(:self), κ[1], input.radius[i], h_i) :
-          Λ(f, Val(:mutual), κ[1], input.radius[i], D, D′)
+    D = i == j ? input.radius[i] : hypot(y, h_i - h_j)
+    D′ = hypot(y, H)
+    Λij = Λ(f, κ[1], input.radius[i], D, D′)
     # Keep the roots of the squared electric denominator that also annul Δ_σ.
     R = eltype(buffers.integral.points)
     σ̃n = (nominal(σ̃₁), nominal(σ̃₂))
@@ -73,8 +63,8 @@ function (f::Formula{:pettersson1999})(
     return s * μ₀ / (2π) * Λij + Z / π
 end
 
-function (f::Formula{:pettersson1999})(
-        ::Val{:P}, ::Val{:mutual}, i, j, buffers, input, media, s)
+# The diagonal takes D_ii = r_i and D′_ii = 2h_i.
+function (f::Formula{:pettersson1999})(::Val{:P}, i, j, buffers, input, media, s)
     Γ = buffers.Γx[]
     σ̃₁, σ̃₂ = buffers.earth.ŷ
     κ₁² = s * μ₀ * σ̃₁ - Γ^2
@@ -83,9 +73,9 @@ function (f::Formula{:pettersson1999})(
     h_i, h_j = input.y[i], input.y[j]
     H = h_i + h_j
     y = abs(input.x[i] - input.x[j])
-    D, D′ = hypot(y, h_i - h_j), hypot(y, H)
-    Λij = i == j ? Λ(f, Val(:self), κ[1], input.radius[i], h_i) :
-          Λ(f, Val(:mutual), κ[1], input.radius[i], D, D′)
+    D = i == j ? input.radius[i] : hypot(y, h_i - h_j)
+    D′ = hypot(y, H)
+    Λij = Λ(f, κ[1], input.radius[i], D, D′)
     # Keep the roots of the squared electric denominator that also annul Δ_σ.
     R = eltype(buffers.integral.points)
     σ̃n = (nominal(σ̃₁), nominal(σ̃₂))

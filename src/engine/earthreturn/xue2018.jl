@@ -13,10 +13,7 @@ function initialize_buffers(f::Formula{:xue2018}, input::CoaxialInput{T},
     return initialize_buffers(SpectralIntegral, f.options.integral.method, T, buffers)
 end
 
-function Λ(::Formula{:xue2018}, ::Val{:self}, κ, r, h)
-    besselk(0, κ * r) - besselk(0, κ * hypot(r, 2h))
-end
-Λ(::Formula{:xue2018}, ::Val{:mutual}, κ, r, D, D′) = besselk(0, κ * D) - besselk(0, κ * D′)
+Λ(::Formula{:xue2018}, κ, r, D, D′) = besselk(0, κ * D) - besselk(0, κ * D′)
 
 function (::Formula{:xue2018})(::Val{:J}, λ, κ₁², κ₂², H, y)
     a₁ = sqrt(λ^2 + κ₁²)
@@ -40,32 +37,8 @@ function (::Formula{:xue2018})(::Val{:P̃}, λ, κ₁², κ₂², σ̃₁, σ̃�
            exp(-H * κ₂² / (a₂ + λ)) * σ̃₂ * a₁ / (2 * a₂ * (σ̃₂ * a₁ + σ̃₁ * a₂))
 end
 
-function (f::Formula{:xue2018})(
-        ::Val{:Z}, ::Val{:self}, i, buffers, input, media, s)
-    Γ = buffers.Γx[]
-    σ̃₁ = buffers.earth.ŷ[1]
-    σ̃₂ = buffers.earth.ŷ[2]
-    κ₁² = s * μ₀ * σ̃₁ - Γ^2
-    κ₂² = s * μ₀ * σ̃₂ - Γ^2
-    r_i = input.radius[i]
-    h_i = abs(input.y[i])
-    H = 2h_i
-    y = r_i
-    section = f.options.integral
-    J = first(integrate(
-        SpectralIntegral(λ -> f(Val(:J), λ, κ₁², κ₂², H, y), buffers,
-            (sqrt(κ₁²), sqrt(κ₂²)), (), (abs(sqrt(κ₂²) * σ̃₁ / σ̃₂),), H, y),
-        section.method, section, buffers))
-    M = iszero(Γ) ? zero(J) :
-        first(integrate(
-        SpectralIntegral(λ -> f(Val(:M), λ, κ₁², κ₂², σ̃₁, σ̃₂, H, y), buffers,
-            (sqrt(κ₁²), sqrt(κ₂²)), (), (abs(sqrt(κ₂²) * σ̃₁ / σ̃₂),), H, y),
-        section.method, section, buffers))
-    return s * μ₀ / (2π) * (Λ(f, Val(:self), sqrt(κ₂²), r_i, h_i) + 2J - 2Γ^2 * M)
-end
-
-function (f::Formula{:xue2018})(
-        ::Val{:Z}, ::Val{:mutual}, i, j, buffers, input, media, s)
+# The diagonal takes y_ii = r_i, so that D_ii = r_i and D′_ii = hypot(r_i, 2h_i).
+function (f::Formula{:xue2018})(::Val{:Z}, i, j, buffers, input, media, s)
     Γ = buffers.Γx[]
     σ̃₁ = buffers.earth.ŷ[1]
     σ̃₂ = buffers.earth.ŷ[2]
@@ -73,7 +46,7 @@ function (f::Formula{:xue2018})(
     κ₂² = s * μ₀ * σ̃₂ - Γ^2
     h_i = abs(input.y[i])
     h_j = abs(input.y[j])
-    y = abs(input.x[i] - input.x[j])
+    y = i == j ? input.radius[i] : abs(input.x[i] - input.x[j])
     H = h_i + h_j
     D = hypot(y, h_i - h_j)
     D′ = hypot(y, H)
@@ -88,30 +61,11 @@ function (f::Formula{:xue2018})(
             (sqrt(κ₁²), sqrt(κ₂²)), (), (abs(sqrt(κ₂²) * σ̃₁ / σ̃₂),), H, y),
         section.method, section, buffers))
     return s * μ₀ / (2π) *
-           (Λ(f, Val(:mutual), sqrt(κ₂²), input.radius[i], D, D′) + 2J - 2Γ^2 * M)
+           (Λ(f, sqrt(κ₂²), input.radius[i], D, D′) + 2J - 2Γ^2 * M)
 end
 
-function (f::Formula{:xue2018})(
-        ::Val{:P}, ::Val{:self}, i, buffers, input, media, s)
-    Γ = buffers.Γx[]
-    σ̃₁ = buffers.earth.ŷ[1]
-    σ̃₂ = buffers.earth.ŷ[2]
-    κ₁² = s * μ₀ * σ̃₁ - Γ^2
-    κ₂² = s * μ₀ * σ̃₂ - Γ^2
-    r_i = input.radius[i]
-    h_i = abs(input.y[i])
-    H = 2h_i
-    y = r_i
-    section = f.options.integral
-    P̃ = first(integrate(
-        SpectralIntegral(λ -> f(Val(:P̃), λ, κ₁², κ₂², σ̃₁, σ̃₂, H, y), buffers,
-            (sqrt(κ₁²), sqrt(κ₂²)), (), (abs(sqrt(κ₂²) * σ̃₁ / σ̃₂),), H, y),
-        section.method, section, buffers))
-    return s / (2π * σ̃₂) * (Λ(f, Val(:self), sqrt(κ₂²), r_i, h_i) + 2P̃)
-end
-
-function (f::Formula{:xue2018})(
-        ::Val{:P}, ::Val{:mutual}, i, j, buffers, input, media, s)
+# The diagonal takes y_ii = r_i, so that D_ii = r_i and D′_ii = hypot(r_i, 2h_i).
+function (f::Formula{:xue2018})(::Val{:P}, i, j, buffers, input, media, s)
     Γ = buffers.Γx[]
     σ̃₁ = buffers.earth.ŷ[1]
     σ̃₂ = buffers.earth.ŷ[2]
@@ -119,7 +73,7 @@ function (f::Formula{:xue2018})(
     κ₂² = s * μ₀ * σ̃₂ - Γ^2
     h_i = abs(input.y[i])
     h_j = abs(input.y[j])
-    y = abs(input.x[i] - input.x[j])
+    y = i == j ? input.radius[i] : abs(input.x[i] - input.x[j])
     H = h_i + h_j
     D = hypot(y, h_i - h_j)
     D′ = hypot(y, H)
@@ -128,5 +82,5 @@ function (f::Formula{:xue2018})(
         SpectralIntegral(λ -> f(Val(:P̃), λ, κ₁², κ₂², σ̃₁, σ̃₂, H, y), buffers,
             (sqrt(κ₁²), sqrt(κ₂²)), (), (abs(sqrt(κ₂²) * σ̃₁ / σ̃₂),), H, y),
         section.method, section, buffers))
-    return s / (2π * σ̃₂) * (Λ(f, Val(:mutual), sqrt(κ₂²), input.radius[i], D, D′) + 2P̃)
+    return s / (2π * σ̃₂) * (Λ(f, sqrt(κ₂²), input.radius[i], D, D′) + 2P̃)
 end

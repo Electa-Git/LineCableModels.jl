@@ -7,19 +7,11 @@ function validate(formula::Formula{:saad1996}, t::Int, s::Int)
     return formula
 end
 
-function (f::Formula{:saad1996})(::Val{:Z}, ::Val{:self}, i, buffers, input, media, s)
-    r_i = input.radius[i]
-    h_i = abs(input.y[i])
-    m = sqrt(s * μ₀ / media[2].rho)
-    return s * μ₀ / (2π) *
-           (besselk(0, m * r_i) + 2exp(-2m * h_i) / (4 + m^2 * r_i^2))
-end
-
-function (f::Formula{:saad1996})(
-        ::Val{:Z}, ::Val{:mutual}, i, j, buffers, input, media, s)
+# The diagonal takes y_ii = r_i, so that D_ii = r_i and H_ii = 2h_i.
+function (f::Formula{:saad1996})(::Val{:Z}, i, j, buffers, input, media, s)
     h_i = abs(input.y[i])
     h_j = abs(input.y[j])
-    y = abs(input.x[i] - input.x[j])
+    y = i == j ? input.radius[i] : abs(input.x[i] - input.x[j])
     H = h_i + h_j
     D = hypot(y, h_i - h_j)
     m = sqrt(s * μ₀ / media[2].rho)

@@ -12,7 +12,7 @@ function LineCableModels.validate(
     return formula
 end
 function (::LineCableModels.Engine.EarthReturn.Formula{:crossing})(
-        ::Val{:P}, ::Val{:mutual}, i, j, buffers, input, media, s)
+        ::Val{:P}, i, j, buffers, input, media, s)
     return complex(1.0e10)
 end
 
@@ -224,7 +224,7 @@ end
         Pg = zeros(ComplexF64, 2, 2)
         Engine.potential!(arms, Pg, buffers, input, media, s)
         @test Pg[1, 1] ==
-              arms.earth_admittance.air(Val(:P), Val(:self), 1, buffers, input, media, s)
+              arms.earth_admittance.air(Val(:P), 1, 1, buffers, input, media, s)
         @test Pg[2, 2] == Engine.from_buffer(arms.earth_admittance.earth, buffers).Pg[2, 2]
         @test Pg[1, 2] == Pg[2, 1] == complex(1.0e10)
         JET.@test_opt target_modules=(LineCableModels,) Engine.potential!(

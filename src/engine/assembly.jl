@@ -175,9 +175,10 @@ end
 $(TYPEDSIGNATURES)
 
 Write into `M` the earth-return terms of the cables for the quantity of the tag `quantity`,
-pair by pair. Each pair takes the formula of its domain in `slot`. A pair above the earth
-takes the air formula, a pair in it the earth formula, and any other pair the mixed
-formula. A diagonal entry takes the formula of its cable's domain.
+pair by pair, with `i` the target and `j` the source. Each pair takes the formula of its
+domain in `slot`. A pair above the earth takes the air formula, a pair in it the earth
+formula, and any other pair the mixed formula. The diagonal, `i == j`, is the conductor
+itself and takes the formula of its cable's domain.
 
 # Arguments
 
@@ -197,20 +198,15 @@ formula. A diagonal entry takes the formula of its cable's domain.
 function assemble!(M::AbstractMatrix, slot, quantity::Val, buffers, input::CoaxialInput,
         media, s)
     (; air, earth, mixed) = slot
-    for i in eachindex(input.radius)
-        M[i, i] = (input.earth_layer[i] == 1 ? air : earth)(
-            quantity, Val(:self), i, buffers, input, media, s)
-    end
     for j in eachindex(input.radius), i in eachindex(input.radius)
 
-        i == j && continue
         above_i, above_j = input.earth_layer[i] == 1, input.earth_layer[j] == 1
         M[i, j] = if above_i && above_j
-            air(quantity, Val(:mutual), i, j, buffers, input, media, s)
+            air(quantity, i, j, buffers, input, media, s)
         elseif !above_i && !above_j
-            earth(quantity, Val(:mutual), i, j, buffers, input, media, s)
+            earth(quantity, i, j, buffers, input, media, s)
         else
-            mixed(quantity, Val(:mutual), i, j, buffers, input, media, s)
+            mixed(quantity, i, j, buffers, input, media, s)
         end
     end
     return M

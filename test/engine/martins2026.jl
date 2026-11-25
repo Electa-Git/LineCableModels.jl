@@ -218,13 +218,13 @@ using SpecialFunctions: besseli, besselk
     @testset "the direct and image mean returns a complex value" begin
         κ = complex(0.3, 0.4)
         r, h, D, D′ = 0.0425, 1.0, 1.0, 2.0
-        @test @inferred(Engine.Λ(formula, Val(:self), zero(κ), r, h)) ==
+        @test @inferred(Engine.Λ(formula, zero(κ), r, zero(r), 2h)) ==
               complex(log(2h / r))
-        @test @inferred(Engine.Λ(formula, Val(:mutual), zero(κ), r, D, D′)) ==
+        @test @inferred(Engine.Λ(formula, zero(κ), r, D, D′)) ==
               complex(log(D′ / D))
-        @test @inferred(Engine.Λ(formula, Val(:self), κ, r, h)) ≈
+        @test @inferred(Engine.Λ(formula, κ, r, zero(r), 2h)) ≈
               besselk(0, κ * r) - besseli(0, κ * r) * besselk(0, 2κ * h)
-        @test @inferred(Engine.Λ(formula, Val(:mutual), κ, r, D, D′)) ≈
+        @test @inferred(Engine.Λ(formula, κ, r, D, D′)) ≈
               besseli(0, κ * r) * (besselk(0, κ * D) - besselk(0, κ * D′))
     end
 

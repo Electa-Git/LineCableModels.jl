@@ -135,9 +135,9 @@ end
     media = reference.earth.layers
     s = complex(0.0, 2π * 50.0)
     formula = classical.earth_impedance.mixed
-    formula(Val(:Z), Val(:mutual), 1, 2, buffers, input, media, s)
+    formula(Val(:Z), 1, 2, buffers, input, media, s)
     @test only(map(
-        (f, b, c, m, z) -> @allocated(f(Val(:Z), Val(:mutual), 1, 2, b, c, m, z)),
+        (f, b, c, m, z) -> @allocated(f(Val(:Z), 1, 2, b, c, m, z)),
         (formula,), (buffers,), (input,), (media,), (s,))) == 0
 
     reference = Dict(REFERENCES)["two_bare_wires"]
@@ -145,11 +145,11 @@ end
     buffers = Engine.initialize_buffers(formulation, reference, input)
     media = reference.earth.layers
     formula = formulation.earth_impedance.earth
-    formula(Val(:Z), Val(:self), 1, buffers, input, media, s)
-    formula(Val(:Z), Val(:mutual), 1, 2, buffers, input, media, s)
-    @test only(map((f, b, c, m, z) -> @allocated(f(Val(:Z), Val(:self), 1, b, c, m, z)),
+    formula(Val(:Z), 1, 1, buffers, input, media, s)
+    formula(Val(:Z), 1, 2, buffers, input, media, s)
+    @test only(map((f, b, c, m, z) -> @allocated(f(Val(:Z), 1, 1, b, c, m, z)),
         (formula,), (buffers,), (input,), (media,), (s,))) == 0
     @test only(map(
-        (f, b, c, m, z) -> @allocated(f(Val(:Z), Val(:mutual), 1, 2, b, c, m, z)),
+        (f, b, c, m, z) -> @allocated(f(Val(:Z), 1, 2, b, c, m, z)),
         (formula,), (buffers,), (input,), (media,), (s,))) == 0
 end

@@ -13,8 +13,7 @@ function initialize_buffers(f::Formula{:martins2024}, input::CoaxialInput{T},
     return initialize_buffers(SpectralIntegral, f.options.integral.method, T, buffers)
 end
 
-function (f::Formula{:martins2024})(
-        ::Val{:Z}, ::Val{:mutual}, i, j, buffers, input, media, s)
+function (f::Formula{:martins2024})(::Val{:Z}, i, j, buffers, input, media, s)
     Γ = buffers.Γx[]
     ŷ₁, ŷ₂ = buffers.earth.ŷ
     ẑ₁, ẑ₂ = buffers.earth.ẑ
@@ -43,8 +42,7 @@ function (f::Formula{:martins2024})(
     return ẑ₁ * ẑ₂ / π * J
 end
 
-function (f::Formula{:martins2024})(
-        ::Val{:P}, ::Val{:mutual}, i, j, buffers, input, media, s)
+function (f::Formula{:martins2024})(::Val{:P}, i, j, buffers, input, media, s)
     Γ = buffers.Γx[]
     ŷ₁, ŷ₂ = buffers.earth.ŷ
     ẑ₁, ẑ₂ = buffers.earth.ẑ

@@ -57,9 +57,9 @@ using SpecialFunctions: besselk
         buffers.earth.ŷ .= (0.0, inv(low.earth.layers[2].rho))
         s = im * (2π * only(low.frequencies))
         buffers.earth.ẑ .= s * μ₀
-        Z = formulation.earth_impedance.mixed(Val(:Z), Val(:mutual), 1, 2,
+        Z = formulation.earth_impedance.mixed(Val(:Z), 1, 2,
             buffers, input, low.earth.layers, s)
-        Z₀ = classical.earth_impedance.mixed(Val(:Z), Val(:mutual), 1, 2,
+        Z₀ = classical.earth_impedance.mixed(Val(:Z), 1, 2,
             buffers, input, low.earth.layers, s)
         # Each integral requests rtol = 1e-11.
         @test isapprox(Z, Z₀; rtol = 5e-11)
@@ -82,12 +82,12 @@ using SpecialFunctions: besselk
             target = besselk(0, κ * sqrt(5.0)) / (2π)
             for (i, j) in ((1, 2), (2, 1))
                 @test isapprox(
-                    formula(Val(:Z), Val(:mutual), i, j, buffers,
+                    formula(Val(:Z), i, j, buffers,
                         input, problem.earth.layers, s),
                     s * 2μ₀ * target;
                     rtol = 5e-11)
                 @test isapprox(
-                    formula(Val(:P), Val(:mutual), i, j, buffers,
+                    formula(Val(:P), i, j, buffers,
                         input, problem.earth.layers, s),
                     s / σ̃ * target;
                     rtol = 5e-11)

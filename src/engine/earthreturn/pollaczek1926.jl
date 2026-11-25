@@ -12,10 +12,7 @@ function initialize_buffers(f::Formula{:pollaczek1926}, input::CoaxialInput{T},
     return initialize_buffers(SpectralIntegral, f.options.integral.method, T, buffers)
 end
 
-Λ(::Formula{:pollaczek1926}, ::Val{:self}, κ, r, h) = besselk(0, κ * r) - besselk(0, 2κ * h)
-function Λ(::Formula{:pollaczek1926}, ::Val{:mutual}, κ, r, D, D′)
-    besselk(0, κ * D) - besselk(0, κ * D′)
-end
+Λ(::Formula{:pollaczek1926}, κ, r, D, D′) = besselk(0, κ * D) - besselk(0, κ * D′)
 
 function (::Formula{:pollaczek1926})(::Val{:J}, ::Val{:earth}, λ, γ², H, y)
     a = sqrt(λ^2 + γ²)
@@ -29,59 +26,32 @@ function (::Formula{:pollaczek1926})(::Val{:J}, ::Val{:mixed}, λ, γ², h_g, H,
            (2 * (λ + a))
 end
 
-function (f::Formula{:pollaczek1926})(
-        ::Val{:Z}, ::Val{:self}, i, buffers, input, media, s)
-    r_i = input.radius[i]
-    h_i = abs(input.y[i])
-    H = 2h_i
-    y = zero(H)
-    γ² = s * μ₀ * inv(media[2].rho)
-    section = f.options.integral
-    J = first(integrate(
-        SpectralIntegral(
-            λ -> f(Val(:J), Val(:earth), λ, γ², H, y), buffers,
-            (zero(s), sqrt(γ²)), (), (), H, y),
-        section.method, section, buffers))
-    return s * μ₀ / (2π) * (Λ(f, Val(:self), sqrt(γ²), r_i, h_i) + 2J)
-end
-
-function (f::Formula{:pollaczek1926})(
-        ::Val{:Z}, ::Val{:mutual}, i, j, buffers, input, media, s)
-    (input.earth_layer[i] == 1) == (input.earth_layer[j] == 1) &&
-        return f(Val(:Z), Val(:earth), i, j, buffers, input, media, s)
-    return f(Val(:Z), Val(:mixed), i, j, buffers, input, media, s)
-end
-
-function (f::Formula{:pollaczek1926})(
-        ::Val{:Z}, ::Val{:earth}, i, j, buffers, input, media, s)
+# A pair in the earth takes the Green function of (20b), and the diagonal takes y_ii = 0,
+# H_ii = 2h_i and D_ii = r_i. A pair across the interface takes that of (19a) and (20a),
+# with H = h_a + h_g.
+function (f::Formula{:pollaczek1926})(::Val{:Z}, i, j, buffers, input, media, s)
     h_i = abs(input.y[i])
     h_j = abs(input.y[j])
     y = abs(input.x[i] - input.x[j])
     H = h_i + h_j
-    D = hypot(y, h_i - h_j)
-    D′ = hypot(y, H)
     γ² = s * μ₀ * inv(media[2].rho)
     section = f.options.integral
-    J = first(integrate(
-        SpectralIntegral(
-            λ -> f(Val(:J), Val(:earth), λ, γ², H, y), buffers,
-            (zero(s), sqrt(γ²)), (), (), H, y),
-        section.method, section, buffers))
-    return s * μ₀ / (2π) * (Λ(f, Val(:mutual), sqrt(γ²), input.radius[i], D, D′) + 2J)
-end
-
-function (f::Formula{:pollaczek1926})(
-        ::Val{:Z}, ::Val{:mixed}, i, j, buffers, input, media, s)
-    h_a = max(input.y[i], input.y[j])
-    h_g = -min(input.y[i], input.y[j])
-    y = abs(input.x[i] - input.x[j])
-    H = h_a + h_g
-    γ² = s * μ₀ * inv(media[2].rho)
-    section = f.options.integral
-    J = first(integrate(
-        SpectralIntegral(
-            λ -> f(Val(:J), Val(:mixed), λ, γ², h_g, H, y), buffers,
-            (zero(s), sqrt(γ²)), (), (), H, y),
-        section.method, section, buffers))
-    return s * μ₀ / (2π) * 2J
+    if (input.earth_layer[i] == 1) == (input.earth_layer[j] == 1)
+        D = i == j ? input.radius[i] : hypot(y, h_i - h_j)
+        D′ = hypot(y, H)
+        J = first(integrate(
+            SpectralIntegral(
+                λ -> f(Val(:J), Val(:earth), λ, γ², H, y), buffers,
+                (zero(s), sqrt(γ²)), (), (), H, y),
+            section.method, section, buffers))
+        return s * μ₀ / (2π) * (Λ(f, sqrt(γ²), input.radius[i], D, D′) + 2J)
+    else
+        h_g = -min(input.y[i], input.y[j])
+        J = first(integrate(
+            SpectralIntegral(
+                λ -> f(Val(:J), Val(:mixed), λ, γ², h_g, H, y), buffers,
+                (zero(s), sqrt(γ²)), (), (), H, y),
+            section.method, section, buffers))
+        return s * μ₀ / (2π) * 2J
+    end
 end
