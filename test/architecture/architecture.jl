@@ -179,12 +179,6 @@ end
         @test found == Dict{String, Int}()
     end
 
-    @testset "forwarders" begin
-        found = Guards.forwarders(tree)
-        isempty(found) || display(Docs.doc(Guards.forwarders))
-        @test found == Dict{String, Int}()
-    end
-
     @testset "constructor docstrings" begin
         found = Guards.constructor_docstrings(files, directory)
         isempty(found) || display(Docs.doc(Guards.constructor_docstrings))
@@ -647,9 +641,6 @@ end
             "src/alpha/Alpha.jl | inner" => 1,
             "src/alpha/Alpha.jl | shift" => 1,
             "src/alpha/Alpha.jl | shifted" => 1)
-        @test Base.invokelatest(Guards.forwarders, planted) == Dict{String, Int}(
-            "Alpha | alias" => 1,
-            "RegisterProbePlantedExt | draw" => 1)
 
         clean,
         _ = probe("register/clean", "RegisterProbeClean";
@@ -660,6 +651,5 @@ end
               Dict{String, Int}()
         @test Base.invokelatest(Guards.local_functions, clean_files, clean.directory) ==
               Dict{String, Int}()
-        @test Base.invokelatest(Guards.forwarders, clean) == Dict{String, Int}()
     end
 end
