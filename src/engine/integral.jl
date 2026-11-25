@@ -108,7 +108,7 @@ a_t = \\lambda \\sqrt{1 + \\frac{\\kappa_t^2}{\\lambda^2}}.
 The medium with the larger ``|\\kappa_t|`` takes the first form. Its cuts run from
 ``\\pm\\mathrm{j}\\kappa_t`` away from the origin, and it is ``\\kappa_t`` at the origin. The other
 medium takes the second form. Its cut is the segment between ``-\\mathrm{j}\\kappa_t`` and
-``\\mathrm{j}\\kappa_t``, and it tends to ``\\lambda`` at the far end.
+``\\mathrm{j}\\kappa_t``, and it approaches ``\\lambda`` at the far end.
 
 The exponent of a term takes each root in the form
 
@@ -505,7 +505,7 @@ knee and not above it lowers ``\\theta`` to ``\\pi/18`` below its direction from
 
 For a wavenumber off its principal root [`integrate`](@ref) writes the root of each medium in
 one of two forms. A path with a knee meets the cut of neither. The root of the medium with
-the larger ``|\\kappa_t|`` tends to ``\\lambda`` at the far end. The root of the other medium is
+the larger ``|\\kappa_t|`` approaches ``\\lambda`` at the far end. The root of the other medium is
 ``\\kappa_t`` at the origin. On a ray between the limits the two forms are one function.
 
 The branch points are ``\\pm\\mathrm{j}\\kappa_t`` of the first and the last medium. A factor

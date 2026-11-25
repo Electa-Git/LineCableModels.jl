@@ -94,11 +94,3 @@ file = "src/basegeometry/contour.jl"
 text = "convert(Placement{T}, at)"
 kind = "exception"
 reason = "the constructors of two curves promote their arguments to one number type"
-
-[[waiver]]
-tool = "vale"
-rule = "ai-tells.FillerPhrases"
-file = "src/engine/integral.jl"
-text = "tends to ``\\\\lambda`` at the far end"
-kind = "misfire"
-reason = "'tends to' states the limit of the root of a medium along the path, as the arrow of a limit does; the sentence has no verb without it, and 'is' would claim an equality that holds only in the limit."
