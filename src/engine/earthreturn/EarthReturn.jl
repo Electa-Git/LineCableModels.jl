@@ -35,7 +35,8 @@ where ``s = \\mathrm{j} 2 \\pi f`` is the complex frequency \\[1/s\\], ``\\rho_t
 resistivity \\[Ω·m\\], ``\\varepsilon_{r,t}`` and ``\\mu_{r,t}`` are the relative permittivity
 and permeability \\[dimensionless\\], ``\\Gamma`` is the longitudinal wavenumber \\[1/m\\], and
 ``\\lambda`` is the transverse Fourier variable \\[1/m\\]. The constants ``\\varepsilon_0`` and
-``\\mu_0`` are [`ε₀`](@ref) and [`μ₀`](@ref). The square
+``\\mu_0`` are [`ε₀`](@ref) and [`μ₀`](@ref). The buffers store the admittivity
+``\\hat{y}_t = \\widetilde\\sigma_t`` and the impedivity ``\\hat{z}_t = s \\mu_t`` of each medium. The square
 roots take the decaying branch. The spectral denominators are
 
 ```math

@@ -23,7 +23,7 @@ function (f::Formula{:wise1934})(::Val{:Z}, ::Val{:self}, i, buffers, input, med
     H = 2h_i
     y = zero(H)
     κ₁² = s^2 * μ₀ * (ε₀ * media[1].eps_r)
-    κ₂² = s * μ₀ * buffers.σ̃[2]
+    κ₂² = s * μ₀ * buffers.earth.ŷ[2]
     section = f.options.integral
     J = first(integrate(
         SpectralIntegral(
@@ -42,7 +42,7 @@ function (f::Formula{:wise1934})(
     D = hypot(y, h_i - h_j)
     D′ = hypot(y, H)
     κ₁² = s^2 * μ₀ * (ε₀ * media[1].eps_r)
-    κ₂² = s * μ₀ * buffers.σ̃[2]
+    κ₂² = s * μ₀ * buffers.earth.ŷ[2]
     section = f.options.integral
     J = first(integrate(
         SpectralIntegral(

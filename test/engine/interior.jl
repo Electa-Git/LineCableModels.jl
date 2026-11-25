@@ -187,9 +187,11 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
         c = input.r_in[4]
         for (k, f) in enumerate(problem.frequencies)
             s = im * (2π * f)
-            bore = schelkunoff(c, input.r_ex[4], tubes[4].rho, tubes[4].mu_r, s).inner
+            bore = schelkunoff(c, input.r_ex[4], complex(inv(tubes[4].rho)),
+                s * (LineCableModels.μ₀ * tubes[4].mu_r)).inner
             expected = [bore + (i == j ?
-                         schelkunoff(0.0, input.r_ex[i], tubes[i].rho, tubes[i].mu_r, s).outer +
+                         schelkunoff(0.0, input.r_ex[i], complex(inv(tubes[i].rho)),
+                            s * (LineCableModels.μ₀ * tubes[i].mu_r)).outer +
                          s * LineCableModels.μ₀ / 2π * log(c / input.r_ex[i]) :
                          s * LineCableModels.μ₀ / 2π *
                          log(c / abs(centers[i] - centers[j])))
@@ -506,7 +508,7 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
         for (slot, family, verb, signature) in (
             (:internal_impedance, LineCableModels.Engine.InternalImpedance,
             LineCableModels.Engine.impedance!,
-            Tuple{Int, Float64, Float64, Float64, Float64, ComplexF64}),)
+            Tuple{Int, Float64, Float64, ComplexF64, ComplexF64}),)
             for id in family.FORMULAS
                 f = getproperty(CoaxialFormulation(; slot => id), slot)
                 @test LineCableModels.validate(f, verb, 0) === f

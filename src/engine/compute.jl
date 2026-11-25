@@ -5,10 +5,10 @@ Return the admittivity of a medium from its resistivity and its relative permitt
 complex frequency:
 
 ```math
-\\tilde{\\sigma} = \\frac{1}{\\rho} + s \\varepsilon_0 \\varepsilon_r,
+\\hat{y} = \\frac{1}{\\rho} + s \\varepsilon_0 \\varepsilon_r,
 ```
 
-where ``\\tilde{\\sigma}`` is the admittivity \\[S/m\\], ``\\rho`` the resistivity
+where ``\\hat{y}`` is the admittivity \\[S/m\\], ``\\rho`` the resistivity
 \\[Ω·m\\], ``\\varepsilon_r`` the relative permittivity \\[dimensionless\\] and
 ``\\varepsilon_0`` the vacuum permittivity \\[F/m\\]. The complex frequency is
 ``s = \\mathrm{j} 2 \\pi f`` \\[1/s\\] at the frequency ``f`` \\[Hz\\].
@@ -99,12 +99,12 @@ arrays of each formula from the distinct formulas of the formulation.
 
 # Returns
 
-- A named tuple of conductor resistivities `rho` \\[Ω·m\\], dielectric admittivities `kappa`
-  \\[S/m\\], and the cell `Γx` of the longitudinal wavenumber \\[1/m\\].
-- The same tuple contains `earth`, the [`EquivalentEarthLayer`](@ref) of each frequency by the
-  formulation's laws.
-- The same tuple contains, for each medium, the complex conductivity `σ̃` \\[S/m\\] and the
-  permeability `μ` \\[H/m\\].
+- A named tuple with the records `conductor`, `insulation`, `dielectric` and `earth`. A record
+  has the admittivity `ŷ` \\[S/m\\] and the impedivity `ẑ` \\[Ω/m\\] of its regions.
+- The record `insulation` has the impedivity alone, of the dielectric interval of each conductor.
+- The record `earth` also contains `equivalent`, the [`EquivalentEarthLayer`](@ref) of each
+  frequency by the formulation's laws.
+- The same tuple contains the cell `Γx` of the longitudinal wavenumber \\[1/m\\].
 - The same tuple contains `Zin`, `Zg` \\[Ω/m\\], `Pin`, `Pg` \\[m/F\\], reduction arrays, an
   identity matrix, and formula-specific arrays.
 - The same tuple contains `interiors`, the record of each stack's interior.
@@ -124,11 +124,12 @@ A formula reads these terms and derives everything else itself:
 | --- | --- | --- |
 | `s` | the argument | the loop |
 | geometry and layer map | `input`, with `x`, `y`, `radius`, `earth_layer`, the tubes and the dielectric layers | once, in `CoaxialInput` |
-| `ρ_i` at the operating temperature, by the resistivity law | `buffers.rho[i]` | once, before the loop |
-| `κ_l`, the admittivity of dielectric layer `l`, by its law | `buffers.kappa[l]` | per frequency, in `solve!` |
+| `ŷ_i = 1/ρ_i`, the admittivity of conductor `i`, with its resistivity at the operating temperature by the resistivity law, and `ẑ_i = s μ₀ μ_r,i`, its impedivity | `buffers.conductor.ŷ[i]`, `buffers.conductor.ẑ[i]` | per frequency, in `solve!` |
+| `ẑ_i = s μ₀ μ_r,i`, the impedivity of the dielectric interval of conductor `i`, with the helical correction of its permeability | `buffers.insulation.ẑ[i]` | per frequency, in `solve!` |
+| `ŷ_l`, the admittivity of dielectric layer `l`, by its law, and `ẑ_l = s μ₀ μ_r,l` | `buffers.dielectric.ŷ[l]`, `buffers.dielectric.ẑ[l]` | per frequency, in `solve!` |
 | `Γ_x`, the longitudinal wavenumber | `buffers.Γx[]` | per frequency, in `solve!`, from the option `Γ` |
 | media as the law describes them and the model reduces them | `media[t]`, with `rho`, `eps_r`, `mu_r` | once, in `initialize_buffers` |
-| `σ̃_t = 1/ρ_t + s ε₀ ε_r,t`, the [`admittivity`](@ref) of medium `t`, and `μ_t = μ₀ μ_r,t` | `buffers.σ̃[t]`, `buffers.μ[t]` | per frequency, by `to_buffer!` of the formulation |
+| `ŷ_t = 1/ρ_t + s ε₀ ε_r,t`, the admittivity of medium `t`, and `ẑ_t = s μ₀ μ_r,t`, its impedivity | `buffers.earth.ŷ[t]`, `buffers.earth.ẑ[t]` | per frequency, by `to_buffer!` of the formulation |
 """
 function initialize_buffers(
         formulation::CoaxialFormulation, problem::LineParametersProblem,
@@ -205,12 +206,13 @@ function initialize_buffers(
         end
     end
     base = merge(
-        (rho = Vector{T}(undef, n),
-            kappa = Vector{Complex{T}}(undef, l),
+        (conductor = (ŷ = Vector{Complex{T}}(undef, n), ẑ = Vector{Complex{T}}(undef, n)),
+            insulation = (ẑ = Vector{Complex{T}}(undef, n),),
+            dielectric = (
+                ŷ = Vector{Complex{T}}(undef, l), ẑ = Vector{Complex{T}}(undef, l)),
+            earth = (ŷ = Vector{Complex{T}}(undef, 2), ẑ = Vector{Complex{T}}(undef, 2),
+                equivalent = formulation.equivalent_earth(problem, formulation.earth_properties)),
             Γx = Ref(zero(Complex{T})),
-            earth = formulation.equivalent_earth(problem, formulation.earth_properties),
-            σ̃ = Vector{Complex{T}}(undef, 2),
-            μ = Vector{T}(undef, 2),
             Zin = Matrix{Complex{T}}(undef, n, n),
             Pin = Matrix{Complex{T}}(undef, n, n),
             Zg = Matrix{Complex{T}}(undef, c, c),
@@ -233,11 +235,11 @@ Z' = z \\frac{Z + z \\tau}{z + Z \\tau}, \\qquad
 \\tau = \\tanh\\left(n \\ln\\frac{r_\\mathrm{ex}}{r_\\mathrm{in}}\\right).
 ```
 
-For the magnetic field, ``z = s \\mu_0 \\mu_r / (2\\pi n)`` \\[Ω/m\\] is the medium's
+For the magnetic field, ``z = \\hat{z} / (2\\pi n)`` \\[Ω/m\\] is the medium's
 impedance from Schelkunoff 1934, equation (127) [Schelkunoff1934](@cite).
-For the electric field, ``z = s / (2\\pi n \\kappa)`` \\[m/F\\] is its potential coefficient.
-Here ``s`` is complex frequency \\[1/s\\], ``\\mu_r`` relative permeability \\[dimensionless\\],
-and ``\\kappa`` admittivity \\[S/m\\]. The constant [`μ₀`](@ref) is vacuum permeability \\[H/m\\].
+For the electric field, ``z = s / (2\\pi n \\hat{y})`` \\[m/F\\] is its potential coefficient.
+Here ``s`` is complex frequency \\[1/s\\], ``\\hat{z}`` the impedivity of the layer \\[Ω/m\\],
+and ``\\hat{y}`` its admittivity \\[S/m\\].
 
 # Arguments
 
@@ -258,7 +260,7 @@ The method applies a layer in either direction, inward or outward.
 At zero width it returns the load, with outer-radius derivative ``n(z^2 - Z^2)/(zr)``
 at the common radius ``r`` \\[m\\].
 In the continuous limit of zero order, the magnetic result approaches
-``Z + s \\mu_0 \\mu_r \\ln(r_\\mathrm{ex}/r_\\mathrm{in})/(2\\pi)``.
+``Z + \\hat{z} \\ln(r_\\mathrm{ex}/r_\\mathrm{in})/(2\\pi)``.
 """
 function (::Union{AbstractInsulationImpedance, AbstractShunt})(
         n::Int, r_in::T, r_ex::T, z::Complex{T}, Z::Complex{T}) where {T <: Real}
@@ -269,12 +271,12 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Fill the terms that the engine provides to every formula at one frequency, one entry per medium
-of `media`:
+Fill the admittivity and the impedivity of each medium of `media` at one frequency, the terms of
+the earth that the engine provides to every formula:
 
 ```math
-\\tilde\\sigma_t = \\frac{1}{\\rho_t} + s \\varepsilon_0 \\varepsilon_{r,t}, \\qquad
-\\mu_t = \\mu_0 \\mu_{r,t},
+\\hat{y}_t = \\frac{1}{\\rho_t} + s \\varepsilon_0 \\varepsilon_{r,t}, \\qquad
+\\hat{z}_t = s \\mu_0 \\mu_{r,t},
 ```
 
 where ``\\rho_t`` is the resistivity \\[Ω·m\\], and ``\\varepsilon_{r,t}`` and ``\\mu_{r,t}`` are the
@@ -290,24 +292,26 @@ the bore folds its interior layers inward. One solve per field gives its image m
 # Arguments
 
 - `formulation`: coaxial formulation, with its formulas and the option `order`.
-- `buffers`: computation arrays with `σ̃` \\[S/m\\], `μ` \\[H/m\\] and the interiors.
+- `buffers`: computation arrays with the records `earth`, `conductor` and `dielectric`, and the
+  interiors.
 - `input`: numerical cable geometry.
 - `media`: the air and the equivalent earth at the frequency.
 - `s`: complex frequency, `j 2π f`, in \\[1/s\\].
 
 # Returns
 
-- `buffers`, with `σ̃`, `μ` and the image matrices of the interiors filled.
+- `buffers`, with `earth.ŷ` \\[S/m\\], `earth.ẑ` \\[Ω/m\\] and the image matrices of the interiors
+  filled.
 """
 function to_buffer!(
         formulation::CoaxialFormulation, buffers, input::CoaxialInput, media, s)
     # The air and the equivalent earth are of two types: the map compiles each medium's call.
-    buffers.σ̃ .= map(medium -> admittivity(medium, s), media)
-    buffers.μ .= map(medium -> μ₀ * medium.mu_r, media)
+    buffers.earth.ŷ .= map(medium -> admittivity(medium, s), media)
+    buffers.earth.ẑ .= map(medium -> s * (μ₀ * medium.mu_r), media)
     N = formulation.options.order
     N == 0 && return buffers
     (; internal_impedance, insulation_impedance, shunt) = formulation
-    (; rho, kappa) = buffers
+    (; conductor, dielectric) = buffers
     for (a, interior) in enumerate(buffers.interiors)
         isempty(input.members[a]) && continue
         bodies = length(input.members[a]) + 1
@@ -315,70 +319,65 @@ function to_buffer!(
             reflections, factor, pivots, returned) = interior
         U = 2N * bodies
         f = first(input.interior_ranges[a])
-        μ_f = input.dielectric_material[f].mu_r
         # Beyond the stack lies the filler of the interior around it, or free space.
         around = input.exterior_ranges[a]
-        μ_around = isempty(around) ? oneunit(μ_f) :
-                   input.dielectric_material[first(around)].mu_r
         # The magnetic field reflects each member outward and the bore inward.
         for n in 1:N
-            z_n = s * μ₀ * μ_f / (2π * n)
+            z_n = dielectric.ẑ[f] / (2π * n)
             for (β, m) in enumerate(input.members[a])
                 inner = input.interior_ranges[m]
-                Z = s * μ₀ *
-                    (isempty(inner) ? oneunit(μ_f) :
-                     input.dielectric_material[first(inner)].mu_r) / (2π * n)
+                Z = (isempty(inner) ? s * μ₀ : dielectric.ẑ[first(inner)]) / (2π * n)
                 for l in inner[2:end]
                     Z = insulation_impedance(
                         n, input.dielectric_r_in[l], input.dielectric_r_ex[l],
-                        s * μ₀ * input.dielectric_material[l].mu_r / (2π * n), Z)
+                        dielectric.ẑ[l] / (2π * n), Z)
                 end
                 for i in input.stacks[m]
-                    surfaces = internal_impedance(n, input.r_in[i], input.r_ex[i], rho[i],
-                        input.material[i].mu_r, s)
+                    surfaces = internal_impedance(n, input.r_in[i], input.r_ex[i],
+                        conductor.ŷ[i], conductor.ẑ[i])
                     Z = surfaces.outer - surfaces.transfer^2 / (surfaces.inner + Z)
                     for l in input.dielectric_ranges[i]
                         Z = insulation_impedance(
                             n, input.dielectric_r_in[l], input.dielectric_r_ex[l],
-                            s * μ₀ * input.dielectric_material[l].mu_r / (2π * n), Z)
+                            dielectric.ẑ[l] / (2π * n), Z)
                     end
                 end
                 reflections[1, n, β, 1] = reflections[2, n, β, 1] = (Z - z_n) / (Z + z_n)
             end
-            Z = s * μ₀ * μ_around / (2π * n)
+            Z = (isempty(around) ? s * μ₀ : dielectric.ẑ[first(around)]) / (2π * n)
             for i in reverse(input.stacks[a])
                 for l in reverse(input.dielectric_ranges[i])
                     Z = insulation_impedance(
                         n, input.dielectric_r_in[l], input.dielectric_r_ex[l],
-                        s * μ₀ * input.dielectric_material[l].mu_r / (2π * n), Z)
+                        dielectric.ẑ[l] / (2π * n), Z)
                 end
-                surfaces = internal_impedance(n, input.r_in[i], input.r_ex[i], rho[i],
-                    input.material[i].mu_r, s)
+                surfaces = internal_impedance(n, input.r_in[i], input.r_ex[i],
+                    conductor.ŷ[i], conductor.ẑ[i])
                 Z = surfaces.inner - surfaces.transfer^2 / (surfaces.outer + Z)
             end
             for l in reverse(input.interior_ranges[a][2:end])
                 Z = insulation_impedance(
                     n, input.dielectric_r_in[l], input.dielectric_r_ex[l],
-                    s * μ₀ * input.dielectric_material[l].mu_r / (2π * n), Z)
+                    dielectric.ẑ[l] / (2π * n), Z)
             end
             reflections[1, n, bodies, 1] = reflections[2, n, bodies, 1] = (Z - z_n) /
                                                                           (Z + z_n)
         end
         # The electric load is zero at a conductor. The fold applies its dielectric layers.
         for n in 1:N
-            p_n = s / (2π * n * kappa[f])
+            p_n = s / (2π * n * dielectric.ŷ[f])
             for (β, m) in enumerate(input.members[a])
                 P = zero(s)
                 for l in input.dielectric_ranges[last(input.stacks[m])]
                     P = shunt(n, input.dielectric_r_in[l], input.dielectric_r_ex[l],
-                        s / (2π * n * kappa[l]), P)
+                        s / (2π * n * dielectric.ŷ[l]), P)
                 end
                 reflections[1, n, β, 2] = reflections[2, n, β, 2] = (P - p_n) / (P + p_n)
             end
             P = zero(s)
             for l in reverse(input.interior_ranges[a][2:end])
                 P = shunt(n, input.dielectric_r_in[l], input.dielectric_r_ex[l],
-                    s / (2π * n * kappa[l]), P)
+                    s / (2π * n * dielectric.ŷ[l]), P)
             end
             reflections[1, n, bodies, 2] = reflections[2, n, bodies, 2] = (P - p_n) /
                                                                           (P + p_n)
@@ -451,24 +450,30 @@ function solve!(
         formulation::CoaxialFormulation, buffers,
         options::ComputationOptions
 ) where {T <: Real}
-    (; rho, kappa, Zin, Pin, Zg, Pg, M_r, M_ee, M_ke, M_ek, identity, pivots) = buffers
-    for i in eachindex(rho)
-        rho[i] = formulation.resistivity(input.material[i], problem.temperature)
-    end
+    (; conductor, insulation, dielectric, Zin, Pin,
+        Zg, Pg, M_r, M_ee, M_ke, M_ek, identity,
+        pivots) = buffers
     Γ = formulation.options.Γ
     for (k, f) in enumerate(problem.frequencies)
         Zk = view(Z,:,:,k)
         Yk = view(Y,:,:,k)
         s = Complex{T}(im * (2 * π * f))
-        for l in eachindex(kappa)
-            kappa[l] = admittivity(
-                formulation, input.dielectric_material[l], f, problem.temperature)
+        # The admittivity and the impedivity of every region of the cables at the frequency.
+        for i in eachindex(conductor.ŷ)
+            conductor.ŷ[i] = inv(formulation.resistivity(input.material[i], problem.temperature))
+            conductor.ẑ[i] = s * (μ₀ * input.material[i].mu_r)
+            insulation.ẑ[i] = s * (μ₀ * input.mu_r_ins[i])
         end
-        media = (first(problem.earth.layers), buffers.earth[k])
+        for l in eachindex(dielectric.ŷ)
+            dielectric.ŷ[l] = admittivity(
+                formulation, input.dielectric_material[l], f, problem.temperature)
+            dielectric.ẑ[l] = s * (μ₀ * input.dielectric_material[l].mu_r)
+        end
+        media = (first(problem.earth.layers), buffers.earth.equivalent[k])
         to_buffer!(formulation, buffers, input, media, s)
         impedance!(formulation.internal_impedance,
-            formulation.insulation_impedance, Zin, buffers, input, rho, s)
-        potential!(formulation.shunt, Pin, buffers, input, kappa, s)
+            formulation.insulation_impedance, Zin, buffers, input)
+        potential!(formulation.shunt, Pin, buffers, input, s)
         if options.trace
             copyto!(view(trace.Zin,:,:,k), Zin)
             copyto!(view(trace.Pin,:,:,k), Pin)
@@ -540,7 +545,7 @@ function compute(
     validate(input, formulation, problem)
     validate(merge(domain(problem, formulation.options), domain(input, problem)), formulation)
     buffers = initialize_buffers(formulation, problem, input)
-    validate(buffers.earth, formulation.equivalent_earth, problem.frequencies)
+    validate(buffers.earth.equivalent, formulation.equivalent_earth, problem.frequencies)
     n = length(input.cable)
     c = length(input.radius)
     m = length(input.kept)

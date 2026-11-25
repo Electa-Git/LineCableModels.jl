@@ -16,10 +16,10 @@ end
 function (f::Formula{:martins2024})(
         ::Val{:Z}, ::Val{:mutual}, i, j, buffers, input, media, s)
     Γ = buffers.Γx[]
-    μ₁, μ₂ = buffers.μ
-    σ̃₁, σ̃₂ = buffers.σ̃
-    κ₁² = s * μ₁ * σ̃₁ - Γ^2
-    κ₂² = s * μ₂ * σ̃₂ - Γ^2
+    ŷ₁, ŷ₂ = buffers.earth.ŷ
+    ẑ₁, ẑ₂ = buffers.earth.ẑ
+    κ₁² = ẑ₁ * ŷ₁ - Γ^2
+    κ₂² = ẑ₂ * ŷ₂ - Γ^2
     h_a = max(input.y[i], input.y[j])
     h_g = -min(input.y[i], input.y[j])
     y = abs(input.x[i] - input.x[j])
@@ -31,7 +31,7 @@ function (f::Formula{:martins2024})(
                 a₂ = sqrt(λ^2 + κ₂²)
                 exponent = -a₁ * h_a - a₂ * h_g
                 return (exp(exponent + im * y * λ) + exp(exponent - im * y * λ)) /
-                       (2 * (μ₂ * a₁ + μ₁ * a₂))
+                       (2 * (ẑ₂ * a₁ + ẑ₁ * a₂))
             end,
             buffers,
             (sqrt(κ₁²), sqrt(κ₂²)),
@@ -40,33 +40,33 @@ function (f::Formula{:martins2024})(
             h_a + h_g,
             y),
         section.method, section, buffers))
-    return s * μ₁ * μ₂ / π * J
+    return ẑ₁ * ẑ₂ / π * J
 end
 
 function (f::Formula{:martins2024})(
         ::Val{:P}, ::Val{:mutual}, i, j, buffers, input, media, s)
     Γ = buffers.Γx[]
-    μ₁, μ₂ = buffers.μ
-    σ̃₁, σ̃₂ = buffers.σ̃
-    κ₁² = s * μ₁ * σ̃₁ - Γ^2
-    κ₂² = s * μ₂ * σ̃₂ - Γ^2
+    ŷ₁, ŷ₂ = buffers.earth.ŷ
+    ẑ₁, ẑ₂ = buffers.earth.ẑ
+    κ₁² = ẑ₁ * ŷ₁ - Γ^2
+    κ₂² = ẑ₂ * ŷ₂ - Γ^2
     κ = (sqrt(κ₁²), sqrt(κ₂²))
     h_a = max(input.y[i], input.y[j])
     h_g = -min(input.y[i], input.y[j])
     y = abs(input.x[i] - input.x[j])
     # Keep the roots of the squared electric denominator that also annul Δ_σ.
     R = eltype(buffers.integral.points)
-    σ̃n = (nominal(σ̃₁), nominal(σ̃₂))
+    ŷn = (nominal(ŷ₁), nominal(ŷ₂))
     κ²n = (nominal(κ₁²), nominal(κ₂²))
-    denominator = σ̃n[2]^2 - σ̃n[1]^2
+    denominator = ŷn[2]^2 - ŷn[1]^2
     candidates = iszero(denominator) ? (zero(s), zero(s)) :
-                 (1, -1) .* sqrt((σ̃n[1]^2 * κ²n[2] - σ̃n[2]^2 * κ²n[1]) / denominator)
+                 (1, -1) .* sqrt((ŷn[1]^2 * κ²n[2] - ŷn[2]^2 * κ²n[1]) / denominator)
     poles = map(candidates) do candidate
-        a = σ̃n[2] * sqrt(candidate^2 + κ²n[1])
-        b = σ̃n[1] * sqrt(candidate^2 + κ²n[2])
+        a = ŷn[2] * sqrt(candidate^2 + κ²n[1])
+        b = ŷn[1] * sqrt(candidate^2 + κ²n[2])
         return abs(a + b) <= sqrt(eps(R)) * (abs(a) + abs(b)) ? candidate : zero(candidate)
     end
-    scales = (abs(nominal(κ[2] * σ̃₁ / σ̃₂)), abs(nominal(κ[1] * σ̃₂ / σ̃₁)))
+    scales = (abs(nominal(κ[2] * ŷ₁ / ŷ₂)), abs(nominal(κ[1] * ŷ₂ / ŷ₁)))
     section = f.options.integral
     P = first(integrate(
         SpectralIntegral(
@@ -74,9 +74,9 @@ function (f::Formula{:martins2024})(
                 a₁ = sqrt(λ^2 + κ₁²)
                 a₂ = sqrt(λ^2 + κ₂²)
                 exponent = -a₁ * h_a - a₂ * h_g
-                return (μ₁ * a₁ + μ₂ * a₂) *
+                return (ẑ₁ * a₁ + ẑ₂ * a₂) *
                        (exp(exponent + im * y * λ) + exp(exponent - im * y * λ)) /
-                       (2 * (μ₂ * a₁ + μ₁ * a₂) * (σ̃₂ * a₁ + σ̃₁ * a₂))
+                       (2 * (ẑ₂ * a₁ + ẑ₁ * a₂) * (ŷ₂ * a₁ + ŷ₁ * a₂))
             end,
             buffers,
             κ,

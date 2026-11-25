@@ -123,26 +123,26 @@ function to_buffer!(f::Formula{:martins2026}, buffers, input::CoaxialInput, medi
     R = eltype(buffers.integral.points)
     Γ = buffers.Γx[]
     # The medium state of the air and of the earth.
-    σ̃ = (buffers.σ̃[1], buffers.σ̃[2])
-    μ = (buffers.μ[1], buffers.μ[2])
-    κ² = map((m, a) -> sqrt(s * m * a)^2 - Γ^2, μ, σ̃)
+    ŷ = (buffers.earth.ŷ[1], buffers.earth.ŷ[2])
+    ẑ = (buffers.earth.ẑ[1], buffers.earth.ẑ[2])
+    κ² = map((ẑ_t, ŷ_t) -> sqrt(ẑ_t * ŷ_t)^2 - Γ^2, ẑ, ŷ)
     κ = map(sqrt, κ²)
     # The candidates of the squared electric denominator are poles where the denominator is
     # nonzero and the unsquared one vanishes.
-    σ̃n = map(nominal, σ̃)
+    ŷn = map(nominal, ŷ)
     κ²n = map(nominal, κ²)
-    denominator = σ̃n[2]^2 - σ̃n[1]^2
-    candidates = (1, -1) .* sqrt((σ̃n[1]^2 * κ²n[2] - σ̃n[2]^2 * κ²n[1]) / denominator)
+    denominator = ŷn[2]^2 - ŷn[1]^2
+    candidates = (1, -1) .* sqrt((ŷn[1]^2 * κ²n[2] - ŷn[2]^2 * κ²n[1]) / denominator)
     poles = map(
         candidate -> begin
-            a = σ̃n[2] * sqrt(candidate^2 + κ²n[1])
-            b = σ̃n[1] * sqrt(candidate^2 + κ²n[2])
+            a = ŷn[2] * sqrt(candidate^2 + κ²n[1])
+            b = ŷn[1] * sqrt(candidate^2 + κ²n[2])
             return !iszero(denominator) && abs(a + b) <= sqrt(eps(R)) * (abs(a) + abs(b)) ?
                    candidate : zero(candidate)
         end,
         candidates)
-    scales = (abs(nominal(κ[2] * σ̃[1] / σ̃[2])),
-        abs(nominal(κ[1] * σ̃[2] / σ̃[1])))
+    scales = (abs(nominal(κ[2] * ŷ[1] / ŷ[2])),
+        abs(nominal(κ[1] * ŷ[2] / ŷ[1])))
     # The state of each cable.
     for i in eachindex(input.radius)
         t = min(input.earth_layer[i], 2)
@@ -150,7 +150,7 @@ function to_buffer!(f::Formula{:martins2026}, buffers, input::CoaxialInput, medi
         block.ξ[i] = ξ
         block.scaling[i] = abs(real(ξ))
         block.W[i] = besselix(0, ξ)
-        block.F[i] = 2 * (one(s) * π) * σ̃[t] * input.radius[i]^2 *
+        block.F[i] = 2 * (one(s) * π) * ŷ[t] * input.radius[i]^2 *
                      (if abs(nominal(ξ)) < 1e-3
                          begin
                              x2 = ξ * ξ
@@ -161,7 +161,7 @@ function to_buffer!(f::Formula{:martins2026}, buffers, input::CoaxialInput, medi
                      end)
         block.i0minus[i] = i0m1(ξ)
     end
-    medium = (; κ², μ, σ̃)
+    medium = (; κ², ẑ, ŷ)
     πT = one(s) * π
     for j in eachindex(input.radius), i in eachindex(input.radius)
 
@@ -188,20 +188,20 @@ function to_buffer!(f::Formula{:martins2026}, buffers, input::CoaxialInput, medi
         end
         # The magnetic, electric and voltage terms share the heights and the path.
         height = h_i + h_j
-        sL̃ = s / πT * block.W[i] *
+        sL̃ = block.W[i] / πT *
               first(integrate(
-                  SpectralIntegral(
-                      λ -> f(Val(:J), λ, medium, pair),
-                      buffers,
-                      κ,
-                      poles,
-                      scales,
-                      height,
-                      y + zero_r),
-                  section.method,
-                  section,
-                  buffers))
-        t == u && (sL̃ += s * μ[t] / (2πT) * Λ_ij)
+            SpectralIntegral(
+                λ -> f(Val(:J), λ, medium, pair),
+                buffers,
+                κ,
+                poles,
+                scales,
+                height,
+                y + zero_r),
+            section.method,
+            section,
+            buffers))
+        t == u && (sL̃ += ẑ[t] / (2πT) * Λ_ij)
         Φ̃ = zero(sL̃)
         if !iszero(Γ)
             Φ̃ = s / πT * block.W[i] *
@@ -217,7 +217,7 @@ function to_buffer!(f::Formula{:martins2026}, buffers, input::CoaxialInput, medi
                      section.method,
                      section,
                      buffers))
-            t == u && (Φ̃ += s / (2πT * σ̃[t]) * Λ_ij)
+            t == u && (Φ̃ += s / (2πT * ŷ[t]) * Λ_ij)
         end
         K̃_ij = sL̃ - Γ^2 / s * Φ̃
         combined = t == 1 && abs(real(nominal(block.ξ[i]))) < 300
@@ -250,7 +250,7 @@ function to_buffer!(f::Formula{:martins2026}, buffers, input::CoaxialInput, medi
                 section,
                 buffers))
         end
-        t == u && (P̃_ij += s / (2πT * σ̃[t]) * Λ_ij)
+        t == u && (P̃_ij += s / (2πT * ŷ[t]) * Λ_ij)
         if t == 1 && !combined
             # The potential of the interface below the air receiver.
             P̃_ij += s / πT * first(integrate(
@@ -295,7 +295,7 @@ function to_buffer!(f::Formula{:martins2026}, buffers, input::CoaxialInput, medi
 end
 
 function (::Formula{:martins2026})(::Val{:J}, λ, medium, pair)
-    (; κ², μ) = medium
+    (; κ², ẑ) = medium
     (; t, h_i, h_j, y, logscale) = pair
     u = pair.s
     height = h_i + h_j
@@ -303,7 +303,7 @@ function (::Formula{:martins2026})(::Val{:J}, λ, medium, pair)
     exponent = logscale -
                h_i * (iszero(κ²[t]) ? zero(a[t]) : κ²[t] / (a[t] + λ)) -
                h_j * (iszero(κ²[u]) ? zero(a[u]) : κ²[u] / (a[u] + λ))
-    amplitude = μ[1] * μ[2] / (μ[2] * a[1] + μ[1] * a[2])
+    amplitude = ẑ[1] * ẑ[2] / (ẑ[2] * a[1] + ẑ[1] * a[2])
     value = amplitude * (exp(exponent - (height + im * y) * λ) +
              exp(exponent - (height - im * y) * λ)) / 2
     isfinite(value) ||
@@ -312,7 +312,7 @@ function (::Formula{:martins2026})(::Val{:J}, λ, medium, pair)
 end
 
 function (::Formula{:martins2026})(::Val{:M}, λ, medium, pair)
-    (; κ², μ, σ̃) = medium
+    (; κ², ẑ, ŷ) = medium
     (; t, h_i, h_j, y, logscale) = pair
     u = pair.s
     height = h_i + h_j
@@ -322,9 +322,9 @@ function (::Formula{:martins2026})(::Val{:M}, λ, medium, pair)
                (iszero(κ²[t]) ? zero(a[t]) : κ²[t] / (a[t] + λ)) -
                h_j *
                (iszero(κ²[u]) ? zero(a[u]) : κ²[u] / (a[u] + λ))
-    amplitude = (μ[1] * a[1] + μ[2] * a[2]) /
-                ((μ[2] * a[1] + μ[1] * a[2]) *
-                 (σ̃[2] * a[1] + σ̃[1] * a[2]))
+    amplitude = (ẑ[1] * a[1] + ẑ[2] * a[2]) /
+                ((ẑ[2] * a[1] + ẑ[1] * a[2]) *
+                 (ŷ[2] * a[1] + ŷ[1] * a[2]))
     value = amplitude * (exp(exponent - (height + im * y) * λ) +
              exp(exponent - (height - im * y) * λ)) / 2
     isfinite(value) ||
@@ -333,7 +333,7 @@ function (::Formula{:martins2026})(::Val{:M}, λ, medium, pair)
 end
 
 function (::Formula{:martins2026})(::Val{:Θ}, λ, medium, pair)
-    (; κ², σ̃) = medium
+    (; κ², ŷ) = medium
     (; h_i, h_j, y, r, scaling_j, i0minus_i) = pair
     u = pair.s
     padding = h_j / 2
@@ -360,7 +360,7 @@ function (::Formula{:martins2026})(::Val{:Θ}, λ, medium, pair)
         ((one(i0minus_i) + i0minus_i) * exp(-padding * λ - h_i * a0) -
          scaled) /
         a0
-    end) / (σ̃[2] * a0 + σ̃[1] * ag)
+    end) / (ŷ[2] * a0 + ŷ[1] * ag)
     value = amplitude *
             (exp(exponent - ((h_j - padding) + im * y) * λ) +
              exp(exponent - ((h_j - padding) - im * y) * λ)) / 2
@@ -370,7 +370,7 @@ function (::Formula{:martins2026})(::Val{:Θ}, λ, medium, pair)
 end
 
 function (::Formula{:martins2026})(::Val{:P̃}, λ, medium, pair)
-    (; κ², σ̃) = medium
+    (; κ², ŷ) = medium
     (; t, h_i, h_j, y, logscale) = pair
     u = pair.s
     height = h_i + h_j
@@ -379,7 +379,7 @@ function (::Formula{:martins2026})(::Val{:P̃}, λ, medium, pair)
                h_i * (iszero(κ²[t]) ? zero(a[t]) : κ²[t] / (a[t] + λ)) -
                h_j * (iszero(κ²[u]) ? zero(a[u]) : κ²[u] / (a[u] + λ))
     amplitude = (t == 2 ? a[1] / a[2] : a[2] / a[1]) /
-                (σ̃[2] * a[1] + σ̃[1] * a[2])
+                (ŷ[2] * a[1] + ŷ[1] * a[2])
     value = amplitude * (exp(exponent - (height + im * y) * λ) +
              exp(exponent - (height - im * y) * λ)) / 2
     isfinite(value) ||
@@ -388,13 +388,13 @@ function (::Formula{:martins2026})(::Val{:P̃}, λ, medium, pair)
 end
 
 function (::Formula{:martins2026})(::Val{:Θ}, ::Val{:interface}, λ, medium, pair)
-    (; κ², σ̃) = medium
+    (; κ², ŷ) = medium
     (; h_j, y, r, scaling_j) = pair
     u = pair.s
     a = (sqrt(λ^2 + κ²[1]), sqrt(λ^2 + κ²[2]))
     exponent = scaling_j -
                h_j * (iszero(κ²[u]) ? zero(a[u]) : κ²[u] / (a[u] + λ))
-    amplitude = -a[2] / (a[1] * (σ̃[2] * a[1] + σ̃[1] * a[2]))
+    amplitude = -a[2] / (a[1] * (ŷ[2] * a[1] + ŷ[1] * a[2]))
     growth = abs(imag(r * λ))
     value = amplitude * (exp(exponent - (h_j + im * y) * λ + growth) +
              exp(exponent - (h_j - im * y) * λ + growth)) / 2

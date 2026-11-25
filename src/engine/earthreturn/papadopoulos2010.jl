@@ -37,8 +37,8 @@ end
 
 function (f::Formula{:papadopoulos2010})(
         ::Val{:Z}, ::Val{:self}, i, buffers, input, media, s)
-    μ₂ = buffers.μ[2]
-    σ̃₂ = buffers.σ̃[2]
+    μ₂ = μ₀ * media[2].mu_r
+    σ̃₂ = buffers.earth.ŷ[2]
     γ₁² = s^2 * μ₀ * (ε₀ * media[1].eps_r)
     γ₂² = s * μ₂ * σ̃₂
     κ₁² = γ₁² - s^2 * μ₂ * (ε₀ * media[2].eps_r)
@@ -57,8 +57,8 @@ end
 
 function (f::Formula{:papadopoulos2010})(
         ::Val{:Z}, ::Val{:mutual}, i, j, buffers, input, media, s)
-    μ₂ = buffers.μ[2]
-    σ̃₂ = buffers.σ̃[2]
+    μ₂ = μ₀ * media[2].mu_r
+    σ̃₂ = buffers.earth.ŷ[2]
     γ₁² = s^2 * μ₀ * (ε₀ * media[1].eps_r)
     γ₂² = s * μ₂ * σ̃₂
     κ₁² = γ₁² - s^2 * μ₂ * (ε₀ * media[2].eps_r)
@@ -79,8 +79,8 @@ end
 
 function (f::Formula{:papadopoulos2010})(
         ::Val{:P}, ::Val{:self}, i, buffers, input, media, s)
-    μ₂ = buffers.μ[2]
-    σ̃₂ = buffers.σ̃[2]
+    μ₂ = μ₀ * media[2].mu_r
+    σ̃₂ = buffers.earth.ŷ[2]
     γ₁² = s^2 * μ₀ * (ε₀ * media[1].eps_r)
     γ₂² = s * μ₂ * σ̃₂
     κ₁² = γ₁² - s^2 * μ₂ * (ε₀ * media[2].eps_r)
@@ -99,8 +99,8 @@ end
 
 function (f::Formula{:papadopoulos2010})(
         ::Val{:P}, ::Val{:mutual}, i, j, buffers, input, media, s)
-    μ₂ = buffers.μ[2]
-    σ̃₂ = buffers.σ̃[2]
+    μ₂ = μ₀ * media[2].mu_r
+    σ̃₂ = buffers.earth.ŷ[2]
     γ₁² = s^2 * μ₀ * (ε₀ * media[1].eps_r)
     γ₂² = s * μ₂ * σ̃₂
     κ₁² = γ₁² - s^2 * μ₂ * (ε₀ * media[2].eps_r)

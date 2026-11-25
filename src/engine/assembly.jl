@@ -32,11 +32,11 @@ conductors, the entries add
 
 ```math
 z_{mm'} = z_\\mathrm{insulation}(d_{mm'}, c) + \\sum_l z_{\\mathrm{insulation}, l}
-    + z_{\\mathrm{inner}, \\beta} + \\frac{s \\mu_0 \\mu_f}{2 \\pi} A_{mm'},
+    + z_{\\mathrm{inner}, \\beta} + \\frac{\\hat{z}_f}{2 \\pi} A_{mm'},
 ```
 
-where ``c`` is the outer radius of the filler, the region around the members, and ``\\mu_f``
-its relative permeability. The radius ``d_{mm'}`` is the distance between the axes of two
+where ``c`` is the outer radius of the filler, the region around the members, and ``\\hat{z}_f``
+its impedivity \\[Ω/m\\]. The radius ``d_{mm'}`` is the distance between the axes of two
 members, and ``d_{mm}`` is the outer radius of the interval of ``m``. The sum runs over the
 annuli between the filler and the bore ``\\beta``, whose inner surface impedance at order 0 is
 ``z_{\\mathrm{inner}, \\beta}``.
@@ -62,10 +62,9 @@ zero.
 - `internal`: formula of the surface impedances of each conductor.
 - `insulation`: formula of the term of each dielectric interval.
 - `Zin`: destination matrix of internal impedances \\[Ω/m\\].
-- `buffers`: computation arrays, with the image matrix of each interior.
+- `buffers`: computation arrays, with the admittivity and the impedivity of the cable regions and
+  the image matrix of each interior.
 - `input`: numerical input of the cables.
-- `rho`: resistivity \\[Ω·m\\] of each conductor at the operating temperature.
-- `s`: complex frequency, `j 2π f`, in \\[1/s\\].
 
 # Returns
 
@@ -78,19 +77,18 @@ presents its conductors and layers, with its filler inside them.
 """
 function impedance!(internal::InternalImpedance.Formula,
         insulation::InsulationImpedance.Formula, Zin::AbstractMatrix{Complex{T}}, buffers,
-        input::CoaxialInput{T}, rho::AbstractVector{T}, s::Complex{T}) where {T <: Real}
+        input::CoaxialInput{T}) where {T <: Real}
+    (; conductor, dielectric) = buffers
     fill!(Zin, zero(Complex{T}))
     for (a, conductors) in enumerate(input.stacks)
         # The loops of the chain carry the currents of its members, whose conductors precede
         # the chain's from the first conductor of its first member.
         start = first(input.enclosed[a])
-        inside = zero(s)
+        inside = zero(Complex{T})
         for position in length(conductors):-1:1
             i = conductors[position]
-            surfaces = internal(input.r_in[i], input.r_ex[i], rho[i],
-                input.material[i].mu_r, s)
-            term = insulation(input.r_ex[i], input.r_ins_ex[i],
-                input.mu_r_ins[i], s)
+            surfaces = internal(input.r_in[i], input.r_ex[i], conductor.ŷ[i], conductor.ẑ[i])
+            term = insulation(input.r_ex[i], input.r_ins_ex[i], buffers.insulation.ẑ[i])
             loop = surfaces.outer + inside + term
             for row in start:(i - 1), column in start:(i - 1)
 
@@ -107,16 +105,14 @@ function impedance!(internal::InternalImpedance.Formula,
         # The members' outermost loops and their returned fields, in the bore of the chain.
         f = first(input.interior_ranges[a])
         c = input.dielectric_r_ex[f]
-        μ_f = input.dielectric_material[f].mu_r
-        z_1 = s * μ₀ * μ_f / 2π
+        z_1 = dielectric.ẑ[f] / 2π
         shell = inside + sum(
-            insulation(input.dielectric_r_in[l], input.dielectric_r_ex[l],
-                input.dielectric_material[l].mu_r, s)
-            for l in input.interior_ranges[a][2:end]; init = zero(s))
+            insulation(input.dielectric_r_in[l], input.dielectric_r_ex[l], dielectric.ẑ[l])
+            for l in input.interior_ranges[a][2:end]; init = zero(Complex{T}))
         (; impedance, d) = buffers.interiors[a]
         for (κ, n) in enumerate(input.members[a]), (β, m) in enumerate(input.members[a])
 
-            term = insulation(d[β, κ], c, μ_f, s) + shell + z_1 * impedance[β, κ]
+            term = insulation(d[β, κ], c, dielectric.ẑ[f]) + shell + z_1 * impedance[β, κ]
             for column in input.enclosed[n], row in input.enclosed[m]
 
                 Zin[row, column] += term

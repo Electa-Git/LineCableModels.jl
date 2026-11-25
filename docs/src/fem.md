@@ -68,10 +68,10 @@ are the horizontal and vertical coordinates of the cross-section, and the interf
 air and earth lies at ``y = 0``. Each region has the complex conductivity
 ``\widehat\sigma = \sigma + \mathrm{j}\omega\varepsilon`` and the reluctivity
 ``\nu = 1/\mu``. A conductor takes the admittivity
-``\kappa = 1/\rho(\theta) + \mathrm{j}\omega\varepsilon_0\varepsilon_r``, with ``\rho(\theta)``
+``\hat{y} = 1/\rho(\theta) + \mathrm{j}\omega\varepsilon_0\varepsilon_r``, with ``\rho(\theta)``
 from the resistivity law at the operating temperature, and a dielectric the admittivity of its
-law. Both then have ``\sigma = \operatorname{Re}\kappa`` and
-``\varepsilon = \operatorname{Im}\kappa/\omega``. The air and the earth take
+law. Both then have ``\sigma = \operatorname{Re}\hat{y}`` and
+``\varepsilon = \operatorname{Im}\hat{y}/\omega``. The air and the earth take
 ``\sigma = 1/\rho``, ``\varepsilon = \varepsilon_0\varepsilon_r`` and ``\mu = \mu_0\mu_r`` from
 the law of the earth properties.
 

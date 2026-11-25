@@ -11,16 +11,16 @@ Admittivity of a dielectric without conduction or polarization loss, the frequen
 constitutive relation of its displacement current:
 
 ```math
-\\kappa = \\mathrm{j} 2 \\pi f \\varepsilon_0 \\varepsilon_r,
+\\hat{y} = \\mathrm{j} 2 \\pi f \\varepsilon_0 \\varepsilon_r,
 ```
 
-where ``f`` is the frequency \\[Hz\\], ``\\kappa`` is the admittivity \\[S/m\\] and
+where ``f`` is the frequency \\[Hz\\], ``\\hat{y}`` is the admittivity \\[S/m\\] and
 ``\\varepsilon_r`` is the relative permittivity `eps_r` of the material \\[dimensionless\\].
 The constant ``\\varepsilon_0`` is [`ε₀`](@ref).
 
 ### Callable
 
-`formula(material, f)` returns ``\\kappa`` \\[S/m\\] of an insulator layer.
+`formula(material, f)` returns ``\\hat{y}`` \\[S/m\\] of an insulator layer.
 
 - `material`: material of the layer.
 - `f`: frequency \\[Hz\\].
@@ -30,7 +30,7 @@ The constant ``\\varepsilon_0`` is [`ε₀`](@ref).
 Admittivity of a dielectric with conduction, polarization loss and displacement current:
 
 ```math
-\\kappa = \\frac{1}{\\rho} + 2 \\pi f \\varepsilon_0 \\varepsilon_r \\tan\\delta
+\\hat{y} = \\frac{1}{\\rho} + 2 \\pi f \\varepsilon_0 \\varepsilon_r \\tan\\delta
     + \\mathrm{j} 2 \\pi f \\varepsilon_0 \\varepsilon_r,
 ```
 
@@ -40,7 +40,7 @@ loss tangent `tan_delta` \\[dimensionless\\]. The other symbols are as in
 
 ### Callable
 
-`formula(material, f)` returns ``\\kappa`` \\[S/m\\] of an insulator layer.
+`formula(material, f)` returns ``\\hat{y}`` \\[S/m\\] of an insulator layer.
 
 - `material`: material of the layer.
 - `f`: frequency \\[Hz\\].

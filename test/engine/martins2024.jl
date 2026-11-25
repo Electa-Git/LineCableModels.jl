@@ -54,9 +54,9 @@ using SpecialFunctions: besselk
         # Suppress both displacement currents for the exact limiting comparison.
         input = Engine.CoaxialInput(low, formulation.options)
         buffers = Engine.initialize_buffers(formulation, low, input)
-        buffers.σ̃ .= (0.0, inv(low.earth.layers[2].rho))
-        buffers.μ .= μ₀
+        buffers.earth.ŷ .= (0.0, inv(low.earth.layers[2].rho))
         s = im * (2π * only(low.frequencies))
+        buffers.earth.ẑ .= s * μ₀
         Z = formulation.earth_impedance.mixed(Val(:Z), Val(:mutual), 1, 2,
             buffers, input, low.earth.layers, s)
         Z₀ = classical.earth_impedance.mixed(Val(:Z), Val(:mutual), 1, 2,
@@ -71,13 +71,13 @@ using SpecialFunctions: besselk
         input = Engine.CoaxialInput(problem, formulation.options)
         buffers = Engine.initialize_buffers(formulation, problem, input)
         Γ = [0.03 + 0.02im, 0.3 + 0.1im]
-        buffers.μ .= 2μ₀
         formula = formulation.earth_impedance.mixed
         for (k, frequency) in enumerate(problem.frequencies)
             s = im * (2π * frequency)
+            buffers.earth.ẑ .= s * 2μ₀
             buffers.Γx[] = Γ[k]
             σ̃ = 0.01 + s * Engine.ε₀ * 10
-            buffers.σ̃ .= σ̃
+            buffers.earth.ŷ .= σ̃
             κ = sqrt(s * 2μ₀ * σ̃ - buffers.Γx[]^2)
             target = besselk(0, κ * sqrt(5.0)) / (2π)
             for (i, j) in ((1, 2), (2, 1))

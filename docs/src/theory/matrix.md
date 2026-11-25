@@ -170,7 +170,7 @@ CurrentModule = LineCableModels.Engine
 ```
 
 ```@docs
-impedance!(internal::InternalImpedance.Formula, insulation::InsulationImpedance.Formula, Zin::AbstractMatrix{Complex{T}}, buffers, input::CoaxialInput{T}, rho::AbstractVector{T}, s::Complex{T}) where {T <: Real}
+impedance!(internal::InternalImpedance.Formula, insulation::InsulationImpedance.Formula, Zin::AbstractMatrix{Complex{T}}, buffers, input::CoaxialInput{T}) where {T <: Real}
 ```
 
 ```@autodocs

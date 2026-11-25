@@ -67,7 +67,7 @@ end
     # at each frequency.
     reference = last(first(REFERENCES))
     @test Engine.initialize_buffers(formulation, reference,
-        Engine.CoaxialInput(reference, formulation.options)).earth ==
+        Engine.CoaxialInput(reference, formulation.options)).earth.equivalent ==
           formulation.equivalent_earth(reference, formulation.earth_properties)
     n = length(input.cable)
     c = length(input.radius)
@@ -206,8 +206,8 @@ end
         Engine.to_buffer!(CoaxialFormulation(), buffers, input, media, s)
         ε₀ = 8.8541878128e-12
         μ₀ = 4π * 1e-7
-        @test isapprox(buffers.σ̃, [s * ε₀, 1 / 0.1 + s * ε₀]; rtol = 1.0e-15) &&
-              isapprox(buffers.μ, [μ₀, 2μ₀]; rtol = 1.0e-15)
+        @test isapprox(buffers.earth.ŷ, [s * ε₀, 1 / 0.1 + s * ε₀]; rtol = 1.0e-15) &&
+              isapprox(buffers.earth.ẑ, s * [μ₀, 2μ₀]; rtol = 1.0e-15)
     end
 
     @testset "the three arms of a slot" begin

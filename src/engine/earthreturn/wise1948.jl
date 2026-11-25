@@ -19,8 +19,8 @@ end
 
 function (f::Formula{:wise1948})(::Val{:P}, ::Val{:self}, i, buffers, input, media, s)
     ε₁ = ε₀ * media[1].eps_r
-    σ̃₁ = buffers.σ̃[1]
-    σ̃₂ = buffers.σ̃[2]
+    σ̃₁ = buffers.earth.ŷ[1]
+    σ̃₂ = buffers.earth.ŷ[2]
     κ₁² = s * μ₀ * σ̃₁
     κ₂² = s * μ₀ * σ̃₂
     r_i = input.radius[i]
@@ -40,8 +40,8 @@ end
 function (f::Formula{:wise1948})(
         ::Val{:P}, ::Val{:mutual}, i, j, buffers, input, media, s)
     ε₁ = ε₀ * media[1].eps_r
-    σ̃₁ = buffers.σ̃[1]
-    σ̃₂ = buffers.σ̃[2]
+    σ̃₁ = buffers.earth.ŷ[1]
+    σ̃₂ = buffers.earth.ŷ[2]
     κ₁² = s * μ₀ * σ̃₁
     κ₂² = s * μ₀ * σ̃₂
     r_i = input.radius[i]

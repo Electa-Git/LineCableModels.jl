@@ -194,7 +194,8 @@ using SpecialFunctions: besseli, besselk
         @test Engine.validate(problem, formula) === problem
         input = Engine.CoaxialInput(problem, reductions)
         buffers = Engine.initialize_buffers(formula, input,
-            (Γx = Ref(zero(ComplexF64)), σ̃ = zeros(ComplexF64, 2), μ = zeros(2)))
+            (Γx = Ref(zero(ComplexF64)),
+                earth = (ŷ = zeros(ComplexF64, 2), ẑ = zeros(ComplexF64, 2))))
         for (k, f) in enumerate(problem.frequencies)
             media = map(layer -> law(layer, f), problem.earth.layers)
             Engine.to_buffer!(
@@ -241,7 +242,8 @@ using SpecialFunctions: besseli, besselk
             input = Engine.CoaxialInput(problem, reductions)
             buffers = [Engine.initialize_buffers(formula, input,
                            (Γx = Ref(im * scale / r),
-                               σ̃ = zeros(ComplexF64, 2), μ = zeros(2)))
+                               earth = (
+                                   ŷ = zeros(ComplexF64, 2), ẑ = zeros(ComplexF64, 2))))
                        for scale in (299.0, 299.9, 300.1, 301.0)]
             terms = [(H = zeros(ComplexF64, 2, 2, 3), K = zeros(ComplexF64, 2, 2, 3),
                          Pg = zeros(ComplexF64, 2, 2, 3)) for _ in buffers]
@@ -307,7 +309,8 @@ using SpecialFunctions: besseli, besselk
         problem = LineParametersProblem(system, earth; frequencies)
         input = Engine.CoaxialInput(problem, reductions)
         buffers = Engine.initialize_buffers(formula, input,
-            (Γx = Ref(zero(ComplexF64)), σ̃ = zeros(ComplexF64, 2), μ = zeros(2)))
+            (Γx = Ref(zero(ComplexF64)),
+                earth = (ŷ = zeros(ComplexF64, 2), ẑ = zeros(ComplexF64, 2))))
         c = length(placements)
         targets = Dict(matrix => zeros(ComplexF64, c, c, length(frequencies))
         for matrix in ("Zg", "Pg"))
@@ -365,7 +368,8 @@ using SpecialFunctions: besseli, besselk
     contact = LineCableModels.Engine.EarthReturn.Formula(Val(:martins2026))
     input = LineCableModels.Engine.CoaxialInput(buried, reductions)
     buffers = LineCableModels.initialize_buffers(contact, input,
-        (Γx = Ref(zero(ComplexF64)), σ̃ = zeros(ComplexF64, 2), μ = zeros(2)))
+        (Γx = Ref(zero(ComplexF64)),
+            earth = (ŷ = zeros(ComplexF64, 2), ẑ = zeros(ComplexF64, 2))))
     media = map(layer -> law(layer, 1.0e3), buried.earth.layers)
     s = im * (2 * π * 1.0e3)
     LineCableModels.to_buffer!(CoaxialFormulation(), buffers, input, media, s)

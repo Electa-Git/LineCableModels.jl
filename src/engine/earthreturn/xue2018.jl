@@ -43,8 +43,8 @@ end
 function (f::Formula{:xue2018})(
         ::Val{:Z}, ::Val{:self}, i, buffers, input, media, s)
     Γ = buffers.Γx[]
-    σ̃₁ = buffers.σ̃[1]
-    σ̃₂ = buffers.σ̃[2]
+    σ̃₁ = buffers.earth.ŷ[1]
+    σ̃₂ = buffers.earth.ŷ[2]
     κ₁² = s * μ₀ * σ̃₁ - Γ^2
     κ₂² = s * μ₀ * σ̃₂ - Γ^2
     r_i = input.radius[i]
@@ -67,8 +67,8 @@ end
 function (f::Formula{:xue2018})(
         ::Val{:Z}, ::Val{:mutual}, i, j, buffers, input, media, s)
     Γ = buffers.Γx[]
-    σ̃₁ = buffers.σ̃[1]
-    σ̃₂ = buffers.σ̃[2]
+    σ̃₁ = buffers.earth.ŷ[1]
+    σ̃₂ = buffers.earth.ŷ[2]
     κ₁² = s * μ₀ * σ̃₁ - Γ^2
     κ₂² = s * μ₀ * σ̃₂ - Γ^2
     h_i = abs(input.y[i])
@@ -94,8 +94,8 @@ end
 function (f::Formula{:xue2018})(
         ::Val{:P}, ::Val{:self}, i, buffers, input, media, s)
     Γ = buffers.Γx[]
-    σ̃₁ = buffers.σ̃[1]
-    σ̃₂ = buffers.σ̃[2]
+    σ̃₁ = buffers.earth.ŷ[1]
+    σ̃₂ = buffers.earth.ŷ[2]
     κ₁² = s * μ₀ * σ̃₁ - Γ^2
     κ₂² = s * μ₀ * σ̃₂ - Γ^2
     r_i = input.radius[i]
@@ -113,8 +113,8 @@ end
 function (f::Formula{:xue2018})(
         ::Val{:P}, ::Val{:mutual}, i, j, buffers, input, media, s)
     Γ = buffers.Γx[]
-    σ̃₁ = buffers.σ̃[1]
-    σ̃₂ = buffers.σ̃[2]
+    σ̃₁ = buffers.earth.ŷ[1]
+    σ̃₂ = buffers.earth.ŷ[2]
     κ₁² = s * μ₀ * σ̃₁ - Γ^2
     κ₂² = s * μ₀ * σ̃₂ - Γ^2
     h_i = abs(input.y[i])

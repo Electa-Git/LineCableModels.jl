@@ -154,10 +154,12 @@ using SpecialFunctions: besselix, besselkx, besseljx, besselk
         cases = ((62.0e-3, 65.0e-3, 7.0e-8, 10.0), (0.0, 19.5e-3, 3.365e-8, 1.0),
             (20.5e-3, 21.5e-3, 1.7241e-8, 1.0))
         for (r_in, r_ex, ρ, μ_r) in cases, n in (1, 3, 20), f in (50.0, 1.0e5)
+            s = complex(measurement(0.0, 0.0), measurement(2π * f, 0.0))
             surface = formula(n, measurement(r_in, 0.0), measurement(r_ex, 1.0e-5),
-                measurement(ρ, 1.0e-9), measurement(μ_r, 0.0),
-                complex(measurement(0.0, 0.0), measurement(2π * f, 0.0)))
-            reference = formula(n, r_in, r_ex, ρ, μ_r, im * (2π * f))
+                complex(inv(measurement(ρ, 1.0e-9))),
+                s * (LineCableModels.μ₀ * measurement(μ_r, 0.0)))
+            reference = formula(n, r_in, r_ex, complex(inv(ρ)),
+                im * (2π * f) * (LineCableModels.μ₀ * μ_r))
             @test isapprox(nominal(surface.outer), reference.outer; rtol = 1.0e-14)
             @test Measurements.uncertainty(real(surface.outer)) > 0
         end

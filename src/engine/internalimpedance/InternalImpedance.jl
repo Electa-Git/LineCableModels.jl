@@ -13,30 +13,26 @@ outer radius ``r_\\mathrm{ex}``, from the cylindrical solution of the field insi
 
 ```math
 \\begin{aligned}
-z_\\mathrm{inner} &= \\frac{s \\mu}{2 \\pi w_\\mathrm{in}}
+z_\\mathrm{inner} &= \\frac{\\hat{z}}{2 \\pi w_\\mathrm{in}}
     \\frac{I_0(w_\\mathrm{in}) K_1(w_\\mathrm{ex}) + K_0(w_\\mathrm{in})
       I_1(w_\\mathrm{ex})}{D}, \\\\
-z_\\mathrm{outer} &= \\frac{s \\mu}{2 \\pi w_\\mathrm{ex}}
+z_\\mathrm{outer} &= \\frac{\\hat{z}}{2 \\pi w_\\mathrm{ex}}
     \\frac{I_0(w_\\mathrm{ex}) K_1(w_\\mathrm{in}) + K_0(w_\\mathrm{ex})
       I_1(w_\\mathrm{in})}{D}, \\\\
-z_\\mathrm{transfer} &= \\frac{1}{2 \\pi r_\\mathrm{in} r_\\mathrm{ex} \\sigma D},
+z_\\mathrm{transfer} &= \\frac{1}{2 \\pi r_\\mathrm{in} r_\\mathrm{ex} \\hat{y} D},
 \\end{aligned}
 ```
 
 where
 ``D = I_1(w_\\mathrm{ex}) K_1(w_\\mathrm{in}) - I_1(w_\\mathrm{in}) K_1(w_\\mathrm{ex})``,
-``w = m r``, ``m = \\sqrt{s \\mu \\sigma}``, ``\\mu = \\mu_0 \\mu_r`` and
-``\\sigma = 1 / \\rho``. Here ``s`` is the complex frequency \\[1/s\\], ``r`` is the radius
-of the corresponding conductor surface \\[m\\], ``m`` is the radial wavenumber \\[1/m\\],
-``\\sigma`` is the conductivity \\[S/m\\], ``\\rho`` is the resistivity \\[Ω·m\\],
-``\\mu`` is the permeability \\[H/m\\] and ``\\mu_r`` is the relative permeability
-\\[dimensionless\\].
-The constant ``\\mu_0`` is [`μ₀`](@ref). The modified Bessel functions
-``I_\\nu`` and ``K_\\nu`` have order ``\\nu``.
+``w = m r`` and ``m = \\sqrt{\\hat{z} \\hat{y}}``. Here ``\\hat{y}`` is the admittivity of the
+conductor \\[S/m\\] and ``\\hat{z}`` is its impedivity \\[Ω/m\\]. The radius of the corresponding
+conductor surface is ``r`` \\[m\\], and ``m`` is the radial wavenumber \\[1/m\\]. The
+modified Bessel functions ``I_\\nu`` and ``K_\\nu`` have order ``\\nu``.
 
 A solid conductor, with ``r_\\mathrm{in} = 0``, has no inner surface: its inner and transfer
 impedances are zero, and its outer impedance is
-``s \\mu I_0(w_\\mathrm{ex}) / (2 \\pi w_\\mathrm{ex} I_1(w_\\mathrm{ex}))``. The
+``\\hat{z} I_0(w_\\mathrm{ex}) / (2 \\pi w_\\mathrm{ex} I_1(w_\\mathrm{ex}))``. The
 implementation evaluates the Bessel functions in their exponentially scaled form.
 
 At a harmonic order ``n``, the field varies around the conductor's axis as
@@ -52,14 +48,14 @@ at an order are the solution of the boundary-value problem of equations (5) and 
 
 ```math
 \\begin{aligned}
-z_\\mathrm{inner} &= \\frac{s \\mu}{2 \\pi w_\\mathrm{in}}
+z_\\mathrm{inner} &= \\frac{\\hat{z}}{2 \\pi w_\\mathrm{in}}
     \\frac{K_n(w_\\mathrm{in}) I_n'(w_\\mathrm{ex})
     - I_n(w_\\mathrm{in}) K_n'(w_\\mathrm{ex})}{D_n}, \\\\
-z_\\mathrm{outer} &= \\frac{s \\mu}{2 \\pi w_\\mathrm{ex}}
+z_\\mathrm{outer} &= \\frac{\\hat{z}}{2 \\pi w_\\mathrm{ex}}
     \\frac{I_n'(w_\\mathrm{in}) K_n(w_\\mathrm{ex})
     - K_n'(w_\\mathrm{in}) I_n(w_\\mathrm{ex})}{D_n}, \\\\
-z_\\mathrm{transfer} &= \\frac{s \\mu}{2 \\pi w_\\mathrm{in} w_\\mathrm{ex} D_n}, \\\\
-z_\\mathrm{outer}\\big|_{r_\\mathrm{in}=0} &= \\frac{s \\mu}{2 \\pi}
+z_\\mathrm{transfer} &= \\frac{\\hat{z}}{2 \\pi w_\\mathrm{in} w_\\mathrm{ex} D_n}, \\\\
+z_\\mathrm{outer}\\big|_{r_\\mathrm{in}=0} &= \\frac{\\hat{z}}{2 \\pi}
     \\frac{I_n(w_\\mathrm{ex})}{w_\\mathrm{ex} I_n'(w_\\mathrm{ex})},
 \\end{aligned}
 ```
@@ -86,35 +82,33 @@ and ``\\Pi_n = I_n(w_\\mathrm{ex}) K_n(w_\\mathrm{in})``. With
 \\begin{aligned}
 \\mathrm{den} &= (\\beta_\\mathrm{in} + n)(\\alpha_\\mathrm{ex} - n)
     - \\lambda_n (\\alpha_\\mathrm{in} - n)(\\beta_\\mathrm{ex} + n), \\\\
-z_\\mathrm{inner} &= \\frac{s \\mu}{2 \\pi}
+z_\\mathrm{inner} &= \\frac{\\hat{z}}{2 \\pi}
     \\frac{(\\alpha_\\mathrm{ex} - n) + \\lambda_n (\\beta_\\mathrm{ex} + n)}{\\mathrm{den}}, \\\\
-z_\\mathrm{outer} &= \\frac{s \\mu}{2 \\pi}
+z_\\mathrm{outer} &= \\frac{\\hat{z}}{2 \\pi}
     \\frac{(\\beta_\\mathrm{in} + n) + \\lambda_n (\\alpha_\\mathrm{in} - n)}{\\mathrm{den}}, \\\\
-z_\\mathrm{transfer} &= \\frac{s \\mu}{2 \\pi \\Pi_n \\mathrm{den}}, \\\\
-z_\\mathrm{outer}\\big|_{r_\\mathrm{in}=0} &= \\frac{s \\mu}{2 \\pi (\\alpha_\\mathrm{ex} - n)}.
+z_\\mathrm{transfer} &= \\frac{\\hat{z}}{2 \\pi \\Pi_n \\mathrm{den}}, \\\\
+z_\\mathrm{outer}\\big|_{r_\\mathrm{in}=0} &= \\frac{\\hat{z}}{2 \\pi (\\alpha_\\mathrm{ex} - n)}.
 \\end{aligned}
 ```
 
 ### Callable
 
-`formula(r_in, r_ex, ρ, μ_r, s)` returns the record `(; inner, outer, transfer)`, the
+`formula(r_in, r_ex, ŷ, ẑ)` returns the record `(; inner, outer, transfer)`, the
 impedances of the inner and outer surfaces and the transfer impedance between them
 \\[Ω/m\\].
 
 - `r_in`: inner radius \\[m\\].
 - `r_ex`: outer radius, in \\[m\\].
-- `ρ`: resistivity \\[Ω·m\\].
-- `μ_r`: relative permeability \\[dimensionless\\].
-- `s`: complex frequency, `j 2π f` \\[1/s\\].
+- `ŷ`: admittivity of the conductor \\[S/m\\].
+- `ẑ`: impedivity of the conductor \\[Ω/m\\].
 
-The radii are finite with `0 ≤ r_in < r_ex`, `ρ` and `μ_r` are positive and finite, and `s` is
-finite and nonzero. A computation refuses a terminal whose conductor regions all have infinite
+The radii are finite with `0 ≤ r_in < r_ex`, and `ŷ` and `ẑ` are finite and nonzero. A computation refuses a terminal whose conductor regions all have infinite
 resistivity.
 
-`formula(n, r_in, r_ex, ρ, μ_r, s)` returns that record at the harmonic order `n`
+`formula(n, r_in, r_ex, ŷ, ẑ)` returns that record at the harmonic order `n`
 \\[Ω/m\\]. The order `n` \\[dimensionless\\] is a nonnegative integer, and the other
 arguments are those of the first form. At `n = 0` it returns
-`formula(r_in, r_ex, ρ, μ_r, s)`.
+`formula(r_in, r_ex, ŷ, ẑ)`.
 
 ## `Formula{:wedepohl1973}`
 
@@ -132,8 +126,8 @@ z_\\mathrm{transfer} &= \\frac{\\rho m}{\\pi (r_\\mathrm{in} + r_\\mathrm{ex})
 \\end{aligned}
 ```
 
-where ``\\Delta = r_\\mathrm{ex} - r_\\mathrm{in}`` is the thickness of the tube \\[m\\]. The
-other symbols are as in `Formula{:schelkunoff1934}`. At zero frequency each of the three
+where ``\\Delta = r_\\mathrm{ex} - r_\\mathrm{in}`` is the thickness of the tube \\[m\\] and
+``\\rho = 1 / \\hat{y}`` \\[Ω·m\\]. The other symbols are as in `Formula{:schelkunoff1934}`. At zero frequency each of the three
 impedances equals the direct-current resistance of the annulus. The paper states good accuracy
 for ``\\Delta / (r_\\mathrm{in} + r_\\mathrm{ex}) < 1/8``, and a computation warns for a thicker
 tube. The closed forms are those of a net current, at order 0 alone. A computation at a higher
@@ -149,15 +143,14 @@ z_\\mathrm{outer} = \\frac{\\rho m}{2 \\pi r_\\mathrm{ex}} \\coth(0.777 m r_\\ma
 
 ### Callable
 
-`formula(r_in, r_ex, ρ, μ_r, s)` returns the record `(; inner, outer, transfer)`, the
+`formula(r_in, r_ex, ŷ, ẑ)` returns the record `(; inner, outer, transfer)`, the
 impedances of the inner and outer surfaces and the transfer impedance between them
 \\[Ω/m\\].
 
 - `r_in`: inner radius \\[m\\].
 - `r_ex`: outer radius, in \\[m\\].
-- `ρ`: resistivity \\[Ω·m\\].
-- `μ_r`: relative permeability \\[dimensionless\\].
-- `s`: complex frequency, `j 2π f` \\[1/s\\].
+- `ŷ`: admittivity of the conductor \\[S/m\\].
+- `ẑ`: impedivity of the conductor \\[Ω/m\\].
 """
 module InternalImpedance
 
@@ -165,7 +158,6 @@ using DocStringExtensions: TYPEDEF, TYPEDFIELDS, TYPEDSIGNATURES
 import ...Commons: defaults, validate
 using ...Commons: FormulationOptions, nominal
 using ..Engine: AbstractInternalImpedance, LineParametersProblem
-using ..Engine: μ₀
 using ...DataModel: CONDUCTOR
 import ..Engine: domain
 using ..Engine: impedance!

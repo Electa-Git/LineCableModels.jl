@@ -15,13 +15,13 @@ conductors ``1, \\ldots, n`` from the inside out. The entry between conductors
 ``i`` and ``j`` sums the own coefficients from the outer of the two to the outermost one:
 
 ```math
-p_l = \\frac{s \\ln(b_l / a_l)}{2 \\pi \\kappa_l}, \\qquad
+p_l = \\frac{s \\ln(b_l / a_l)}{2 \\pi \\hat{y}_l}, \\qquad
 p_i = \\sum_{l \\in \\mathcal{L}_i} p_l, \\qquad
 P_{\\mathrm{in}, ij} = \\sum_{k = \\max(i, j)}^{n} p_k,
 ```
 
 where ``s`` is the complex frequency \\[1/s\\], and ``a_l`` and ``b_l`` are in \\[m\\].
-The layer admittivity ``\\kappa_l`` is in \\[S/m\\], and the coefficients are in \\[m/F\\].
+The layer admittivity ``\\hat{y}_l`` is in \\[S/m\\], and the coefficients are in \\[m/F\\].
 The calculation returns zero at ``a_l = 0`` and evaluates the expression otherwise.
 At ``a_l = b_l``, the expression has value zero. Conductors of different cables have no
 entry in ``\\mathbf P_\\mathrm{in}``.
@@ -31,12 +31,12 @@ entries between the conductors of the members ``m`` and ``m'``, each with its me
 add
 
 ```math
-p_{mm'} = \\frac{s \\ln(c / d_{mm'})}{2 \\pi \\kappa_f} + \\sum_l p_l + P_\\beta
-    + \\frac{s}{2 \\pi \\kappa_f} A_{mm'},
+p_{mm'} = \\frac{s \\ln(c / d_{mm'})}{2 \\pi \\hat{y}_f} + \\sum_l p_l + P_\\beta
+    + \\frac{s}{2 \\pi \\hat{y}_f} A_{mm'},
 ```
 
 where ``c`` is the outer radius of the filler, the region around the members, and
-``\\kappa_f`` its admittivity. The radius ``d_{mm'}`` is the distance between the axes of
+``\\hat{y}_f`` its admittivity. The radius ``d_{mm'}`` is the distance between the axes of
 two members, and ``d_{mm}`` is the outer radius of the interval of ``m``. The sum runs over
 the annuli between the filler and the bore, and ``P_\\beta`` is the sum of the own
 coefficients from the bore outward. The image matrix ``A`` holds the fields that the members
@@ -45,11 +45,11 @@ each conductor an equipotential.
 
 ### Callable
 
-`formula(r_in, r_ex, κ, s)` returns ``p_l`` \\[m/F\\].
+`formula(r_in, r_ex, ŷ, s)` returns ``p_l`` \\[m/F\\].
 
 - `r_in`: inner radius of the layer \\[m\\].
 - `r_ex`: outer radius of the layer \\[m\\].
-- `κ`: admittivity of the layer \\[S/m\\].
+- `ŷ`: admittivity of the layer \\[S/m\\].
 - `s`: complex frequency, `j 2π f` \\[1/s\\].
 """
 module Shunt

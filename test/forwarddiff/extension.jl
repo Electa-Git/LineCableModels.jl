@@ -45,16 +45,18 @@ using SpecialFunctions: besseli, besselj, besselix, besselkx, besseljx, besselk
             (20.5e-3, 21.5e-3, 1.7241e-8, 1.0))
         for (r_in, r_ex, ρ, μ_r) in cases, n in (1, 3, 20), f in (50.0, 1.0e5)
             s = im * (2π * f)
+            ŷ, ẑ = complex(inv(ρ)), s * (LineCableModels.μ₀ * μ_r)
             surface = formula(n, ForwardDiff.Dual(r_in, 0.0), ForwardDiff.Dual(r_ex, 1.0),
-                ForwardDiff.Dual(ρ, 0.0), ForwardDiff.Dual(μ_r, 0.0),
-                complex(ForwardDiff.Dual(0.0, 0.0), ForwardDiff.Dual(2π * f, 0.0)))
+                complex(inv(ForwardDiff.Dual(ρ, 0.0))),
+                complex(ForwardDiff.Dual(0.0, 0.0), ForwardDiff.Dual(2π * f, 0.0)) *
+                (LineCableModels.μ₀ * ForwardDiff.Dual(μ_r, 0.0)))
             h = 1.0e-7 * r_ex
-            difference = (formula(n, r_in, r_ex + h, ρ, μ_r, s).outer -
-                          formula(n, r_in, r_ex - h, ρ, μ_r, s).outer) / 2h
+            difference = (formula(n, r_in, r_ex + h, ŷ, ẑ).outer -
+                          formula(n, r_in, r_ex - h, ŷ, ẑ).outer) / 2h
             partial = complex(ForwardDiff.partials(real(surface.outer))[1],
                 ForwardDiff.partials(imag(surface.outer))[1])
             @test isapprox(partial, difference; rtol = 1.0e-6)
-            @test isapprox(nominal(surface.outer), formula(n, r_in, r_ex, ρ, μ_r, s).outer;
+            @test isapprox(nominal(surface.outer), formula(n, r_in, r_ex, ŷ, ẑ).outer;
                 rtol = 1.0e-14)
         end
     end
