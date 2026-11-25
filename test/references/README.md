@@ -7,7 +7,7 @@ One run of this tree, of 2026-11-24, computed the FEM rows of the eleven cases o
 `test/references/problems.jl`.
 
 The analytical rows come from `compute(problem, CoaxialFormulation())` at the 101 frequencies
-of the problem.
+of the problem, computed at `56ef5788f`.
 The case `three_cores_steel_pipe` uses `order = 20`. The FEM rows come from the formulation of
 the FEM test of the suite, `FEM(; bundle = false, kron = false, transposition = false)`. They
 hold 11 of the frequencies, and the table gives their run.
@@ -105,21 +105,9 @@ and `Y`, at the same 101 frequencies:
 - `Pg`, per cable: the earth-return potential coefficients of the cables from their outer
   surfaces in m/F.
 
-Copies of the four original case scripts computed them at `989af96c`. The runs appear below. Each copy keeps the script's
-system and formulation without FEM, computes with `options = (trace = true,)` and writes the four
-matrices of `result.trace`. With the keyword `trace = true`, `compute` returns these four matrices
-in `result.trace`.
-
-The rows of `overhead_bare_wires` and `mixed_bare_wires` come from the reference problems of
-`problems.jl`, computed with `trace = true`.
-
-The `Zin` rows of the three cases of bare wires come from the reference problems of
-`problems.jl`, computed with `trace = true` on this tree. They include the permittivity of the
-conductors, which changes `Zin` by up to 4.8e-12 of its diagonal, at 10 MHz.
-
-The `Zg` rows of the four cases of wires also come from those problems, on this tree. Each
-Sommerfeld integral of `:martins2026` runs on the path that its coefficients give, which changes
-`Zg` by up to 5.4e-12 of its diagonal.
+The reference problems of `problems.jl` computed them at `56ef5788f`, with the formulation of
+the analytical rows of `matrices.csv`. With the keyword `trace = true`, `compute` returns these
+four matrices in `result.trace`.
 
 The comment lines give the conductors and the cables in row and column order, and the units. Each
 row is one entry of one matrix: `source` (`analytical`), `frequency_hz`, `matrix`, `row`, `column`,
@@ -131,18 +119,8 @@ analytical rows of its `matrices.csv` within 6e-15 of the largest diagonal entry
 
 `stages.csv` uses `Γ = 0`, as `matrices.csv` does. `stages-gamma.csv` prescribes the longitudinal
 wavenumber `Γ_k = j·1.01·2π·f_k/c` on both earth matrices, with `c = 299792458` m/s. It changes
-`Zg` and `Pg` by up to 7.5e-4 of their values and leaves `Zin` and `Pin` unchanged. A second run of
-each copy gives its data rows again, byte for byte.
-
-| File | Run |
-|---|---|
-| `two_bare_wires/stages.csv` | `20261025-151919`, and `problems.jl` with `trace = true` for `Zin` and `Zg` |
-| `two_insulated_wires/stages.csv` | `20261025-151919`, and `problems.jl` with `trace = true` for `Zg` |
-| `two_insulated_wires/stages-gamma.csv` | `20261025-152032` |
-| `coaxial_circular_strands/stages.csv` | `20261025-151920` |
-| `coaxial_rectangular_strands/stages.csv` | `20261025-152029` |
-| `overhead_bare_wires/stages.csv` | `problems.jl`, `trace = true` |
-| `mixed_bare_wires/stages.csv` | `problems.jl`, `trace = true` |
+`Zg` and `Pg` by up to 7.5e-4 of their values and leaves `Zin` and `Pin` unchanged. A second
+computation gives every data row again, byte for byte.
 
 ## Status
 
