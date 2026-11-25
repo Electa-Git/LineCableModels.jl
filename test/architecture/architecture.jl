@@ -486,14 +486,16 @@ end
         planted, _ = probe("clones/planted", "ClonesProbePlanted")
         planted_files = Guards.source_files(planted.directory)
         repeated = Dict{String, Int}(
+            "src/ClonesProbePlanted.jl | Box ~ Crate" => 1,
             "src/ClonesProbePlanted.jl | Box ~ sorted_sides" => 1,
+            "src/ClonesProbePlanted.jl | Crate ~ Box" => 1,
             "src/ClonesProbePlanted.jl | Crate ~ sorted_sides" => 1,
             "src/ClonesProbePlanted.jl | sorted_sides ~ Box" => 1,
             "src/ClonesProbePlanted.jl | sorted_sides ~ Crate" => 1,
             "src/ClonesProbePlanted.jl | spread_left ~ spread_right" => 1,
             "src/ClonesProbePlanted.jl | spread_right ~ spread_left" => 1)
         @test Base.invokelatest(Guards.body_clones, planted_files, planted.directory, []) ==
-              merge(repeated, Dict("src/ClonesProbePlanted.jl | anonymous ~ anonymous" => 8))
+              merge(repeated, Dict("src/ClonesProbePlanted.jl | anonymous ~ anonymous" => 6))
         record = Guards.waivers(joinpath(planted.directory, "waivers.toml"), "clones",
             "clones of every body")
         @test Base.invokelatest(Guards.body_clones, planted_files, planted.directory, record) ==

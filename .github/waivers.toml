@@ -86,3 +86,19 @@ file = "test/gmsh/mesh.jl"
 text = "# A surface of the first terminal also joins the group of the last"
 kind = "misfire"
 reason = "surface is the entity of dimension 2 of a Gmsh mesh, named so in the refusals of the check; the rule read a reader-facing surface"
+
+[[waiver]]
+tool = "clones"
+rule = "clones of every body"
+file = "src/engine/formulation.jl"
+text = "FormulationOptions("
+kind = "exception"
+reason = "the keyword constructors of two formulations lift their slots and build their options alike"
+
+[[waiver]]
+tool = "clones"
+rule = "clones of every body"
+file = "src/basegeometry/contour.jl"
+text = "convert(Placement{T}, at)"
+kind = "exception"
+reason = "the constructors of two curves promote their arguments to one number type"

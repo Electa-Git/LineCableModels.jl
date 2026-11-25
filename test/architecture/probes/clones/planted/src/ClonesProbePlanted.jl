@@ -39,7 +39,7 @@ struct Crate{T <: Real}
     aspect::T
 end
 
-# The constructors of two declared types share one body, which the guard admits.
+# The constructors of two declared types share one body: caught in both directions.
 function Box(; width = 1.0, height = 2.0, depth = 3.0, scale = 1.0)
     w, h, d = promote(scale * width, scale * height, scale * depth)
     w > 0 && h > 0 && d > 0 || throw(DomainError((w, h, d), "a side is not positive"))

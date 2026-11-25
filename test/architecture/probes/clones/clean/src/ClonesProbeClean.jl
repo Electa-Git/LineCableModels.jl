@@ -33,4 +33,15 @@ function simpson(f, a, b, n)
     return estimate, abs(estimate - trapezoid)
 end
 
+# A function of at least the floor written inside a body: one body with it, not a copy.
+function weight(x)
+    kernel = function (v)
+        s = x * sinh(v) + sqrt(abs(1 + x^3)) * cosh(v)
+        decay = exp(-s^2 / 3) / (2 + s^2)
+        angle = 5 * v - x * cos(3 * v) + atan(s, 2 + x^2)
+        return decay * (sin(angle) - x * cos(angle) / (3 + sin(v)))
+    end
+    return kernel(x)
+end
+
 end

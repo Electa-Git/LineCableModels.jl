@@ -3302,8 +3302,9 @@ written. A statement `x || throw(…)` or `x && throw(…)` drops out, `error` a
 included. A copy with every name changed is still a copy.
 
 The guard takes every body of at least `BODY_TOKENS` tokens as a reference, in any module. A
-candidate is any other body, short or long. It counts when its runs of `SHINGLE` tokens
-contain `share` of the distinct runs of the reference.
+candidate is any other body, short or long, that neither lies inside the reference nor holds
+it. It counts when its runs of `SHINGLE` tokens contain `share` of the distinct runs of the
+reference.
 
 The key is `"<file> | <candidate> ~ <reference>"`, with the file of the candidate. A body
 goes under the name of its function, and under `anonymous` for an anonymous function and for
@@ -3321,15 +3322,12 @@ the key `"waiver | <file> | <text> | stale"`, with the count 1.
 
 The guard reads quoted code. It does not read the body of a macro, and an anonymous function
 `x -> …` or a `do` block counts as a part of the body around it. So does an anonymous
-`function (x) … end`, which is also a body of its own. The guard reports one of at least
-`BODY_TOKENS` tokens inside a body that is no copy against the body around it, which
-contains all its runs.
+`function (x) … end`, which is also a body of its own.
 
-In the package as it stands, the bodies that another body repeats outside the admission of
-constructors and the covered pairs have fewer than `BODY_TOKENS` tokens. The largest have
-87: the constructors `Sector(ri::Real, ro::Real, …)` in `src/datamodel/geometry.jl` and
-`EllipticArc(at::Placement, …)` in `src/basegeometry/contour.jl`, each of which
-`Base.map(f, rectangle::Rectangle)` repeats.
+In the package as it stands, the bodies that another body repeats outside the covered pairs
+have fewer than `BODY_TOKENS` tokens. The largest has 87: the constructor
+`Sector(ri::Real, ro::Real, …)` in `src/datamodel/geometry.jl`.
+`Base.map(f, rectangle::Rectangle)` and six other constructors repeat it.
 
 # Failure it prevents
 
@@ -3341,17 +3339,16 @@ takes the mesh parameters of its outer region by a call, with no copy of that bo
 # Exemptions
 
 - A body under `BODY_TOKENS` tokens as a reference. It is still a candidate.
-- A pair of constructors, each the body of a definition `T(…)` or `T{…}(…)` of a type that
-  `files` declare, of one type or of two. The keyword constructors `CoaxialFormulation` and
-  `FEM` in `src/engine/formulation.jl` are such a pair, at 141 tokens.
+- A pair of bodies of which one lies inside the other, such as a function and an anonymous
+  `function (u) … end` written in it. They are one body.
 - A pair that an entry of `waivers` covers. The entry of `src/engine/earthreturn/*.jl` and
   `SpectralIntegral(` covers the methods of the earth-return formulas that build their
   Sommerfeld integrals, at 146 to 328 tokens.
 - An entry whose `file` matches no path of `files`, which the guard does not judge stale.
 
-An admission takes both bodies of the pair. A constructor beside a function that constructs
-nothing counts. So does a pair in which one body lacks the `text` of an entry or lies outside
-the files of its `file`.
+An admission takes both bodies of the pair. A pair in which one body lacks the `text` of an
+entry or lies outside the files of its `file` counts. So does a pair of constructors, and an
+anonymous function that repeats a body outside the body around it.
 
 # A hit asks
 
@@ -3361,10 +3358,10 @@ Find the candidate in the reported file and the reference by its name.
   function that exists, and let dispatch select it.
 - A block of one body repeated in the other: call the function that computes it, or make it
   a method of a function that exists.
-- A reference that is a function inside the candidate, or the reverse: the two are one
-  body. Bring the hit to the maintainers.
 - A pair of formula methods that no entry covers: bring it to the maintainers, who grant an
   entry where each formula states its own integral. Never add an entry.
+- A pair of constructors that no entry covers: bring it to the maintainers, who decide
+  whether it takes an entry. Never add an entry.
 - A stale entry: bring it to the maintainers with the change that leaves it without a pair.
 
 Never write the repeated block as a function under a new name, which is for the maintainers
@@ -3374,11 +3371,10 @@ still compute one thing.
 function body_clones(files, directory, waivers; share = CLONE_SHARE)
     found = Dict{String, Int}()
     trees = [(relative(file, directory), parse_source(file)) for file in files]
-    types = declared_types(trees)
     bodies = [(path, node, body_tokens(body), collapsed(JuliaSyntax.sourcetext(body)))
               for (path, node, body) in function_bodies(trees)]
     sets = [shingles(tokens) for (_, _, tokens, _) in bodies]
-    constructors = [constructed_name(node) in types for (_, node, _, _) in bodies]
+    spans = [JuliaSyntax.byte_range(node) for (_, node, _, _) in bodies]
     # For each entry, whether each body lies in a file of its pattern and contains its text.
     matches = [[occursin(w.pattern, path) && occursin(w.text, text)
                 for (path, _, _, text) in bodies] for w in waivers]
@@ -3387,7 +3383,9 @@ function body_clones(files, directory, waivers; share = CLONE_SHARE)
         length(tokens) >= BODY_TOKENS || continue
         for (j, (candidate_path, candidate, _, _)) in enumerate(bodies)
             j == i && continue
-            constructors[i] && constructors[j] && continue
+            # A function written inside a body is a part of that body.
+            candidate_path == path && (spans[i] ⊆ spans[j] || spans[j] ⊆ spans[i]) &&
+                continue
             count(in(sets[j]), sets[i]) >= share * length(sets[i]) || continue
             covered = findall(m -> m[i] && m[j], matches)
             uses[covered] .+= 1
