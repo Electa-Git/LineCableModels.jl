@@ -113,6 +113,10 @@ in `result.trace`.
 The rows of `overhead_bare_wires` and `mixed_bare_wires` come from the reference problems of
 `problems.jl`, computed with `trace = true`.
 
+The `Zin` rows of the three cases of bare wires come from the reference problems of
+`problems.jl`, computed with `trace = true` on this tree. They include the permittivity of the
+conductors, which changes `Zin` by up to 4.8e-12 of its diagonal, at 10 MHz.
+
 The comment lines give the conductors and the cables in row and column order, and the units. Each
 row is one entry of one matrix: `source` (`analytical`), `frequency_hz`, `matrix`, `row`, `column`,
 `real`, `imaginary`.
@@ -128,7 +132,7 @@ each copy gives its data rows again, byte for byte.
 
 | File | Run |
 |---|---|
-| `two_bare_wires/stages.csv` | `20261025-151919` |
+| `two_bare_wires/stages.csv` | `20261025-151919`, and `problems.jl` with `trace = true` for `Zin` |
 | `two_insulated_wires/stages.csv` | `20261025-151919` |
 | `two_insulated_wires/stages-gamma.csv` | `20261025-152032` |
 | `coaxial_circular_strands/stages.csv` | `20261025-151920` |

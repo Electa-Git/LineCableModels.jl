@@ -176,7 +176,7 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
     end
 
     # At order 0 each member's loop with the pipe takes the logarithms of the axes. Measured:
-    # 6.1e-16 over the 101 frequencies of the reference case.
+    # 5.6e-16 over the 101 frequencies of the reference case.
     @testset "at order 0 the members take the logarithms of their axes" begin
         problem = Dict(REFERENCES)["three_cores_steel_pipe"]
         schelkunoff = LineCableModels.Engine.InternalImpedance.Formula(Val(:schelkunoff1934))
@@ -187,10 +187,11 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
         c = input.r_in[4]
         for (k, f) in enumerate(problem.frequencies)
             s = im * (2π * f)
-            bore = schelkunoff(c, input.r_ex[4], complex(inv(tubes[4].rho)),
+            ŷ = [LineCableModels.admittivity(tube.rho, tube.eps_r, s) for tube in tubes]
+            bore = schelkunoff(c, input.r_ex[4], ŷ[4],
                 s * (LineCableModels.μ₀ * tubes[4].mu_r)).inner
             expected = [bore + (i == j ?
-                         schelkunoff(0.0, input.r_ex[i], complex(inv(tubes[i].rho)),
+                         schelkunoff(0.0, input.r_ex[i], ŷ[i],
                             s * (LineCableModels.μ₀ * tubes[i].mu_r)).outer +
                          s * LineCableModels.μ₀ / 2π * log(c / input.r_ex[i]) :
                          s * LineCableModels.μ₀ / 2π *
@@ -203,12 +204,15 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
 
     # Ametani 1980 gives the impedance between two inner conductors of a pipe in his
     # equations (34) to (36). He takes the conductors as filaments and the wall as thicker
-    # than its penetration depth. A wire of 1e8 Ω·m carries a uniform current and returns no
-    # field. A wall of 100 mm is 20 penetration depths at 50 Hz. Measured: 3.7e-16 over the
-    # four frequencies. With copper wires the two differ by 0.36 % at 1 MHz, the proximity
-    # effect that he leaves out.
+    # than its penetration depth.
+    #
+    # A wire of 1e8 Ω·m and zero permittivity carries a uniform current and returns no field.
+    # With a relative permittivity of 1, its displacement current moves the impedance by
+    # 2.1e-13 at 1 MHz. A wall of 100 mm is 20 penetration depths at 50 Hz. Measured: 3.2e-16
+    # over the four frequencies. With copper wires the two differ by 0.36 % at 1 MHz, the
+    # proximity effect that he leaves out.
     @testset "the impedance between two filaments in a thick pipe is Ametani's" begin
-        wire = Material(:conductor, 1.0e8, 1, 1, 20, 0.0)
+        wire = Material(:conductor, 1.0e8, 0, 1, 20, 0.0)
         c, order = 30.0e-3, 20
         d = (complex(18.0e-3), 12.0e-3 * cis(1.9))
         members = [Placement(reim(d[k])...) => Stack(
@@ -226,7 +230,8 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
         Q = log(c / abs(d[1] - d[2])) - sum(C[n] / n for n in 1:order)
         for (k, f) in enumerate(result.frequencies)
             s = im * (2π * f)
-            x = c * sqrt(s * LineCableModels.μ₀ * steel.mu_r / steel.rho)
+            x = c * sqrt(s * LineCableModels.μ₀ * steel.mu_r *
+                     LineCableModels.admittivity(steel.rho, steel.eps_r, s))
             expected = s * LineCableModels.μ₀ / 2π *
                        (steel.mu_r * besselkx(0, x) / (x * besselkx(1, x)) + Q +
                         2 * steel.mu_r *

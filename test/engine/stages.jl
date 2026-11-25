@@ -70,7 +70,8 @@
                 kappa = ComplexF64[(i in semicons ? semiconducting : insulating)(dielectric, f)
                                    for (i, dielectric) in
                                        enumerate(input.dielectric_material)]
-                buffers.conductor.ŷ .= complex.(inv.(rho))
+                buffers.conductor.ŷ .= [Engine.admittivity(ρ, tube.eps_r, s)
+                                        for (ρ, tube) in zip(rho, input.material)]
                 buffers.conductor.ẑ .= [s * (Engine.μ₀ * tube.mu_r)
                                         for tube in input.material]
                 buffers.insulation.ẑ .= [s * (Engine.μ₀ * mu_r) for mu_r in input.mu_r_ins]

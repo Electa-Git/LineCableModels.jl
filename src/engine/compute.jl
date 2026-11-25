@@ -124,7 +124,7 @@ A formula reads these terms and derives everything else itself:
 | --- | --- | --- |
 | `s` | the argument | the loop |
 | geometry and layer map | `input`, with `x`, `y`, `radius`, `earth_layer`, the tubes and the dielectric layers | once, in `CoaxialInput` |
-| `ŷ_i = 1/ρ_i`, the admittivity of conductor `i`, with its resistivity at the operating temperature by the resistivity law, and `ẑ_i = s μ₀ μ_r,i`, its impedivity | `buffers.conductor.ŷ[i]`, `buffers.conductor.ẑ[i]` | per frequency, in `solve!` |
+| `ŷ_i = 1/ρ_i + s ε₀ ε_r,i`, the admittivity of conductor `i`, with its resistivity at the operating temperature by the resistivity law, and `ẑ_i = s μ₀ μ_r,i`, its impedivity | `buffers.conductor.ŷ[i]`, `buffers.conductor.ẑ[i]` | per frequency, in `solve!` |
 | `ẑ_i = s μ₀ μ_r,i`, the impedivity of the dielectric interval of conductor `i`, with the helical correction of its permeability | `buffers.insulation.ẑ[i]` | per frequency, in `solve!` |
 | `ŷ_l`, the admittivity of dielectric layer `l`, by its law, and `ẑ_l = s μ₀ μ_r,l` | `buffers.dielectric.ŷ[l]`, `buffers.dielectric.ẑ[l]` | per frequency, in `solve!` |
 | `Γ_x`, the longitudinal wavenumber | `buffers.Γx[]` | per frequency, in `solve!`, from the option `Γ` |
@@ -460,7 +460,8 @@ function solve!(
         s = Complex{T}(im * (2 * π * f))
         # The admittivity and the impedivity of every region of the cables at the frequency.
         for i in eachindex(conductor.ŷ)
-            conductor.ŷ[i] = inv(formulation.resistivity(input.material[i], problem.temperature))
+            conductor.ŷ[i] = admittivity(
+                formulation, input.material[i], f, problem.temperature)
             conductor.ẑ[i] = s * (μ₀ * input.material[i].mu_r)
             insulation.ẑ[i] = s * (μ₀ * input.mu_r_ins[i])
         end
