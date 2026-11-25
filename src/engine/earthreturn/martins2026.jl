@@ -85,7 +85,7 @@ function initialize_buffers(formula::Formula{:martins2026}, input::CoaxialInput{
         F = Vector{Complex{T}}(undef, c),
         i0minus = Vector{Complex{T}}(undef, c),
         scaling = Vector{T}(undef, c))
-    return initialize_buffers(SpectralIntegral, formula.options.integral.method, T,
+    return initialize_buffers(SommerfeldIntegral, formula.options.integral.method, T,
         merge(buffers, (martins2026 = block,)))
 end
 
@@ -114,35 +114,20 @@ section "Formulas" of [`EarthReturn`](@ref). The longitudinal wavenumber is
 
 # Errors
 
-- Throws `DomainError` for a nonfinite weighted earth kernel, a nonfinite integral, or a
-  spectral path whose geometric weight grows.
+- Throws `DomainError` for a nonfinite integral, or a spectral path whose geometric weight
+  grows.
 """
 function to_buffer!(f::Formula{:martins2026}, buffers, input::CoaxialInput, media, s)
     block = from_buffer(f, buffers)
     section = f.options.integral
-    R = eltype(buffers.integral.points)
     Γ = buffers.Γx[]
     # The medium state of the air and of the earth.
     ŷ = (buffers.earth.ŷ[1], buffers.earth.ŷ[2])
     ẑ = (buffers.earth.ẑ[1], buffers.earth.ẑ[2])
-    κ² = map((ẑ_t, ŷ_t) -> sqrt(ẑ_t * ŷ_t)^2 - Γ^2, ẑ, ŷ)
-    κ = map(sqrt, κ²)
-    # The candidates of the squared electric denominator are poles where the denominator is
-    # nonzero and the unsquared one vanishes.
-    ŷn = map(nominal, ŷ)
-    κ²n = map(nominal, κ²)
-    denominator = ŷn[2]^2 - ŷn[1]^2
-    candidates = (1, -1) .* sqrt((ŷn[1]^2 * κ²n[2] - ŷn[2]^2 * κ²n[1]) / denominator)
-    poles = map(
-        candidate -> begin
-            a = ŷn[2] * sqrt(candidate^2 + κ²n[1])
-            b = ŷn[1] * sqrt(candidate^2 + κ²n[2])
-            return !iszero(denominator) && abs(a + b) <= sqrt(eps(R)) * (abs(a) + abs(b)) ?
-                   candidate : zero(candidate)
-        end,
-        candidates)
-    scales = (abs(nominal(κ[2] * ŷ[1] / ŷ[2])),
-        abs(nominal(κ[1] * ŷ[2] / ŷ[1])))
+    κ = (buffers.earth.κ[1], buffers.earth.κ[2])
+    # The forms of the two roots and of the magnetic and electric denominators in the roots.
+    a₁, a₂ = (1, 0), (0, 1)
+    Δẑ, Δŷ = (ẑ[2], ẑ[1]), (ŷ[2], ŷ[1])
     # The state of each cable.
     for i in eachindex(input.radius)
         t = min(input.earth_layer[i], 2)
@@ -159,9 +144,10 @@ function to_buffer!(f::Formula{:martins2026}, buffers, input::CoaxialInput, medi
                      else
                          besselix(1, ξ) / (ξ * besselix(0, ξ))
                      end)
-        block.i0minus[i] = i0m1(ξ)
+        # I₀(ξ) − 1 scaled as W, without the cancellation of the difference near ξ = 0.
+        block.i0minus[i] = abs(nominal(ξ)) > 0.5 ? block.W[i] - exp(-block.scaling[i]) :
+                           i0m1(ξ) * exp(-block.scaling[i])
     end
-    medium = (; κ², ẑ, ŷ)
     πT = one(s) * π
     for j in eachindex(input.radius), i in eachindex(input.radius)
 
@@ -171,109 +157,62 @@ function to_buffer!(f::Formula{:martins2026}, buffers, input::CoaxialInput, medi
         h_j = abs(input.y[j])
         r = input.radius[i]
         y = abs(input.x[i] - input.x[j])
-        zero_r = zero(r)
-        scaling_i = block.scaling[i]
-        scaling_j = block.scaling[j]
-        pair = (; t, s = u, h_i, h_j, y, r, logscale = scaling_i + scaling_j,
-            scaling_j, i0minus_i = block.i0minus[i])
+        # The vertical distance of a term in each medium: from the source to the target, and
+        # from the source to the interface.
+        h_ts = ntuple(m -> (m == t) * h_i + (m == u) * h_j, 2)
+        h_s = ntuple(m -> (m == u) * h_j, 2)
+        w = block.scaling[i] + block.scaling[j]
         # The direct and image term of two cables in one medium, averaged over the
         # circumference of the receiver and scaled as the source column.
         Λ_ij = if t == u
             D = hypot(input.x[i] - input.x[j], input.y[i] - input.y[j])
             D′ = hypot(input.x[i] - input.x[j], h_i + h_j)
-            exp(scaling_j) * Λ(f, κ[t], r, D, D′)
+            exp(block.scaling[j]) * Λ(f, κ[t], r, D, D′)
         else
             zero(s)
         end
-        # The magnetic, electric and voltage terms share the heights and the path.
-        height = h_i + h_j
+        # `ẑ₁ ẑ₂ / Δẑ` from the source to the target
         sL̃ = block.W[i] / πT *
               first(integrate(
-            SpectralIntegral(
-                λ -> f(Val(:J), λ, medium, pair),
-                buffers,
-                κ,
-                poles,
-                scales,
-                height,
-                y + zero_r),
-            section.method,
-            section,
-            buffers))
+            SommerfeldIntegral(κ, y, (c = ẑ[1] * ẑ[2], d = (Δẑ,), h = h_ts, w)),
+            section.method, section, buffers))
         t == u && (sL̃ += ẑ[t] / (2πT) * Λ_ij)
         Φ̃ = zero(sL̃)
         if !iszero(Γ)
+            # `(ẑ₁ a₁ + ẑ₂ a₂) / (Δẑ Δŷ)` from the source to the target
             Φ̃ = s / πT * block.W[i] *
                  first(integrate(
-                     SpectralIntegral(
-                         λ -> f(Val(:M), λ, medium, pair),
-                         buffers,
-                         κ,
-                         poles,
-                         scales,
-                         height,
-                         y + zero_r),
-                     section.method,
-                     section,
-                     buffers))
+                     SommerfeldIntegral(
+                         κ, y, (n = (ẑ[1], ẑ[2]), d = (Δẑ, Δŷ), h = h_ts, w)),
+                     section.method, section, buffers))
             t == u && (Φ̃ += s / (2πT * ŷ[t]) * Λ_ij)
         end
         K̃_ij = sL̃ - Γ^2 / s * Φ̃
-        combined = t == 1 && abs(real(nominal(block.ξ[i]))) < 300
-        P̃_ij = if combined
-            # The potential of the air receiver to the interface, its two terms combined.
+        P̃_ij = if t == 1
+            # The potential of the air receiver to the interface, `a₂ / (a₁ Δŷ)` in three terms.
+            # The first has the mean I₀ − 1 at the receiver. The second is the vertical from the
+            # interface to the receiver, and the third has the mean J₀ − 1 at the interface.
             s / πT * first(integrate(
-                SpectralIntegral(
-                    λ -> f(Val(:Θ), λ, medium, pair),
-                    buffers,
-                    κ,
-                    poles,
-                    scales,
-                    h_j - h_j / 2,
-                    y + r),
-                section.method,
-                section,
-                buffers))
+                SommerfeldIntegral(κ, y,
+                    (c = block.i0minus[i], n = a₂, d = (a₁, Δŷ), h = h_ts, w),
+                    (c = -1, n = a₂, d = (a₁, Δŷ), h = h_s, Δh = (h_i, 0),
+                        w = block.scaling[j]),
+                    (c = -1, n = a₂, d = (a₁, Δŷ), h = h_s, Δr = r, w = block.scaling[j])),
+                section.method, section, buffers))
         else
+            # `a₁ / (a₂ Δŷ)` from the source to the target
             s / πT * block.W[i] *
             first(integrate(
-                SpectralIntegral(
-                    λ -> f(Val(:P̃), λ, medium, pair),
-                    buffers,
-                    κ,
-                    poles,
-                    scales,
-                    height,
-                    y + zero_r),
-                section.method,
-                section,
-                buffers))
+                SommerfeldIntegral(κ, y, (n = a₁, d = (a₂, Δŷ), h = h_ts, w)),
+                section.method, section, buffers))
         end
         t == u && (P̃_ij += s / (2πT * ŷ[t]) * Λ_ij)
-        if t == 1 && !combined
-            # The potential of the interface below the air receiver.
-            P̃_ij += s / πT * first(integrate(
-                SpectralIntegral(
-                    λ -> f(Val(:Θ), Val(:interface), λ, medium, pair),
-                    buffers,
-                    κ,
-                    poles,
-                    scales,
-                    h_j,
-                    y + r),
-                section.method,
-                section,
-                buffers))
-        end
-        # A receiver in the air adds the voltage of the vertical below it from infinite depth to
-        # the interface, D = -(a₁/a₂)² times the interface term: every voltage refers to infinite
-        # depth.
+        # A receiver in the air adds the voltage of the vertical below it, from infinite depth
+        # to the interface: `a₁ / (a₂ Δŷ)` with the mean J₀. Every voltage refers to that depth.
         if t == 1
             P̃_ij += s / πT * first(integrate(
-                SpectralIntegral(
-                    λ -> -((λ^2 + κ²[1]) / (λ^2 + κ²[2])) *
-                         f(Val(:Θ), Val(:interface), λ, medium, pair),
-                    buffers, κ, poles, scales, h_j, y + r),
+                SommerfeldIntegral(
+                    κ, y, (n = a₁, d = (a₂, Δŷ), h = h_s, r, w = block.scaling[j])),
                 section.method, section, buffers))
         end
         block.K̃[i, j] = K̃_ij
@@ -293,157 +232,10 @@ function to_buffer!(f::Formula{:martins2026}, buffers, input::CoaxialInput, medi
     return buffers
 end
 
-function (::Formula{:martins2026})(::Val{:J}, λ, medium, pair)
-    (; κ², ẑ) = medium
-    (; t, h_i, h_j, y, logscale) = pair
-    u = pair.s
-    height = h_i + h_j
-    a = (sqrt(λ^2 + κ²[1]), sqrt(λ^2 + κ²[2]))
-    exponent = logscale -
-               h_i * (iszero(κ²[t]) ? zero(a[t]) : κ²[t] / (a[t] + λ)) -
-               h_j * (iszero(κ²[u]) ? zero(a[u]) : κ²[u] / (a[u] + λ))
-    amplitude = ẑ[1] * ẑ[2] / (ẑ[2] * a[1] + ẑ[1] * a[2])
-    value = amplitude * (exp(exponent - (height + im * y) * λ) +
-             exp(exponent - (height - im * y) * λ)) / 2
-    isfinite(value) ||
-        throw(DomainError((λ, value), "nonfinite weighted earth kernel"))
-    return value
-end
-
-function (::Formula{:martins2026})(::Val{:M}, λ, medium, pair)
-    (; κ², ẑ, ŷ) = medium
-    (; t, h_i, h_j, y, logscale) = pair
-    u = pair.s
-    height = h_i + h_j
-    a = (sqrt(λ^2 + κ²[1]), sqrt(λ^2 + κ²[2]))
-    exponent = logscale -
-               h_i *
-               (iszero(κ²[t]) ? zero(a[t]) : κ²[t] / (a[t] + λ)) -
-               h_j *
-               (iszero(κ²[u]) ? zero(a[u]) : κ²[u] / (a[u] + λ))
-    amplitude = (ẑ[1] * a[1] + ẑ[2] * a[2]) /
-                ((ẑ[2] * a[1] + ẑ[1] * a[2]) *
-                 (ŷ[2] * a[1] + ŷ[1] * a[2]))
-    value = amplitude * (exp(exponent - (height + im * y) * λ) +
-             exp(exponent - (height - im * y) * λ)) / 2
-    isfinite(value) ||
-        throw(DomainError((λ, value), "nonfinite weighted earth kernel"))
-    return value
-end
-
-function (::Formula{:martins2026})(::Val{:Θ}, λ, medium, pair)
-    (; κ², ŷ) = medium
-    (; h_i, h_j, y, r, scaling_j, i0minus_i) = pair
-    u = pair.s
-    padding = h_j / 2
-    a0 = sqrt(λ^2 + κ²[1])
-    ag = sqrt(λ^2 + κ²[2])
-    aq = u == 1 ? a0 : ag
-    exponent = scaling_j - h_j * (iszero(κ²[u]) ? zero(aq) : κ²[u] / (aq + λ))
-    amplitude = ag * (if iszero(a0)
-        argument = r * λ
-        j0 = exp(-padding * λ + abs(imag(argument))) *
-             besseljx(0, argument)
-        -h_i * j0
-    elseif abs(nominal(r * λ)) < 0.5
-        jminus = i0m1(im * (r * λ))
-        envelope = exp(-padding * λ)
-        envelope *
-        (i0minus_i * exp(-h_i * a0) + expm1(-h_i * a0) - jminus) /
-        a0
-    else
-        argument = r * λ
-        envelope = exp(-padding * λ + abs(imag(argument)))
-        scaled = iszero(abs(nominal(envelope))) ? zero(envelope) :
-                 envelope * besseljx(0, argument)
-        ((one(i0minus_i) + i0minus_i) * exp(-padding * λ - h_i * a0) -
-         scaled) /
-        a0
-    end) / (ŷ[2] * a0 + ŷ[1] * ag)
-    value = amplitude *
-            (exp(exponent - ((h_j - padding) + im * y) * λ) +
-             exp(exponent - ((h_j - padding) - im * y) * λ)) / 2
-    isfinite(value) ||
-        throw(DomainError((λ, value), "nonfinite weighted earth kernel"))
-    return value
-end
-
-function (::Formula{:martins2026})(::Val{:P̃}, λ, medium, pair)
-    (; κ², ŷ) = medium
-    (; t, h_i, h_j, y, logscale) = pair
-    u = pair.s
-    height = h_i + h_j
-    a = (sqrt(λ^2 + κ²[1]), sqrt(λ^2 + κ²[2]))
-    exponent = logscale -
-               h_i * (iszero(κ²[t]) ? zero(a[t]) : κ²[t] / (a[t] + λ)) -
-               h_j * (iszero(κ²[u]) ? zero(a[u]) : κ²[u] / (a[u] + λ))
-    amplitude = (t == 2 ? a[1] / a[2] : a[2] / a[1]) /
-                (ŷ[2] * a[1] + ŷ[1] * a[2])
-    value = amplitude * (exp(exponent - (height + im * y) * λ) +
-             exp(exponent - (height - im * y) * λ)) / 2
-    isfinite(value) ||
-        throw(DomainError((λ, value), "nonfinite weighted earth kernel"))
-    return value
-end
-
-function (::Formula{:martins2026})(::Val{:Θ}, ::Val{:interface}, λ, medium, pair)
-    (; κ², ŷ) = medium
-    (; h_j, y, r, scaling_j) = pair
-    u = pair.s
-    a = (sqrt(λ^2 + κ²[1]), sqrt(λ^2 + κ²[2]))
-    exponent = scaling_j -
-               h_j * (iszero(κ²[u]) ? zero(a[u]) : κ²[u] / (a[u] + λ))
-    amplitude = -a[2] / (a[1] * (ŷ[2] * a[1] + ŷ[1] * a[2]))
-    growth = abs(imag(r * λ))
-    value = amplitude * (exp(exponent - (h_j + im * y) * λ + growth) +
-             exp(exponent - (h_j - im * y) * λ + growth)) / 2
-    isfinite(value) ||
-        throw(DomainError((λ, value), "nonfinite weighted earth kernel"))
-    return (iszero(abs(nominal(value))) ? value :
-            value * besseljx(0, r * λ))
-end
-
 function (f::Formula{:martins2026})(::Val{:Z}, i, j, buffers, input, media, s)
     from_buffer(f, buffers).Zg[i, j]
 end
 
 function (f::Formula{:martins2026})(::Val{:P}, i, j, buffers, input, media, s)
     from_buffer(f, buffers).Pg[i, j]
-end
-
-"""
-$(TYPEDSIGNATURES)
-
-Evaluate the modified Bessel difference without subtraction near zero:
-
-```math
-I_0(z)-1=\\sum_{n=1}^{\\infty}\\frac{(z^2/4)^n}{(n!)^2}.
-```
-
-Here ``I_0`` is the modified Bessel function of order zero. For nominal ``|z|\\leq0.5``,
-sum at most 1000 terms and stop when another term leaves the sum unchanged. Otherwise,
-evaluate ``e^{|\\operatorname{Re}z|}I_{0,\\mathrm{scaled}}(z)-1`` with the exponentially
-scaled Bessel function.
-
-# Arguments
-
-- `z`: Bessel argument in \\[dimensionless\\].
-
-# Returns
-
-- The difference ``I_0(z)-1``, in \\[dimensionless\\].
-"""
-function i0m1(z)
-    if abs(nominal(z)) > 0.5
-        return besselix(0, z) * exp(abs(real(z))) - one(z)
-    end
-    term = z * z / 4
-    result = term
-    for n in 2:1000
-        term *= (z / (2n))^2
-        next = result + term
-        next == result && return next
-        result = next
-    end
-    return result
 end

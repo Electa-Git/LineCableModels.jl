@@ -57,6 +57,7 @@ using SpecialFunctions: besselk
         buffers.earth.ŷ .= (0.0, inv(low.earth.layers[2].rho))
         s = im * (2π * only(low.frequencies))
         buffers.earth.ẑ .= s * μ₀
+        buffers.earth.κ .= sqrt.(buffers.earth.ẑ .* buffers.earth.ŷ .- buffers.Γx[]^2)
         Z = formulation.earth_impedance.mixed(Val(:Z), 1, 2,
             buffers, input, low.earth.layers, s)
         Z₀ = classical.earth_impedance.mixed(Val(:Z), 1, 2,
@@ -78,6 +79,7 @@ using SpecialFunctions: besselk
             buffers.Γx[] = Γ[k]
             σ̃ = 0.01 + s * Engine.ε₀ * 10
             buffers.earth.ŷ .= σ̃
+            buffers.earth.κ .= sqrt.(buffers.earth.ẑ .* buffers.earth.ŷ .- buffers.Γx[]^2)
             κ = sqrt(s * 2μ₀ * σ̃ - buffers.Γx[]^2)
             target = besselk(0, κ * sqrt(5.0)) / (2π)
             for (i, j) in ((1, 2), (2, 1))

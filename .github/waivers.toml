@@ -27,17 +27,9 @@
 tool = "clones"
 rule = "clones of every body"
 file = "src/engine/earthreturn/*.jl"
-text = "SpectralIntegral("
+text = "SommerfeldIntegral("
 kind = "exception"
 reason = "each earth-return formula states its own Sommerfeld integral"
-
-[[waiver]]
-tool = "clones"
-rule = "clones of every body"
-file = "src/engine/earthreturn/martins2026.jl"
-text = "exp(exponent - (height + im * y) * λ)"
-kind = "exception"
-reason = "the three kernels of one formula share the image sum and differ in their amplitude"
 
 [[waiver]]
 tool = "vale"

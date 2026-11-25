@@ -5,10 +5,13 @@ using SpecialFunctions: besseli, besselk
 # of the cables and the pair terms. It ran with Γ = 0 at 0.1 Hz, 1 kHz and
 # 10 MHz. The earth-return terms read only the centers and the outer radii of the cables. A
 # wire of the outer radius of a reference cable stands for that cable. `solve!` writes the option
-# Γ of each frequency into the cell `Γx`. Here the test writes that cell.
+# Γ of each frequency into the cell `Γx`, and the transverse wavenumbers into `earth.κ`. Here the
+# test writes them.
 #
 # The voltage terms of a receiver in the air come from the formula that refers every voltage to
-# infinite depth.
+# infinite depth. Two of them, of the buried source at 1 kHz and 10 MHz, come from the Sommerfeld
+# integral on the path that its coefficients lay. They differ from the earlier targets by 2.5e-12
+# and 5.5e-11.
 @testset "Engine martins2026 earth return" begin
     Engine = LineCableModels.Engine
     EarthReturn = Engine.EarthReturn
@@ -170,7 +173,7 @@ using SpecialFunctions: besseli, besselk
                 (2, 2, 1, complex(0.0004014036917291605, 0.0003920139961180333),
                     complex(42.477367973575646, 34.14843650912342)),
                 (2, 1, 2, complex(0.00040482175204522414, 0.000395323902011549),
-                    complex(1884.976117357378, -3904.709408687931)),
+                    complex(1884.9761173485049, -3904.709408694161)),
                 (2, 2, 2, complex(0.0011680804588461839, 0.006101515081950891),
                     complex(144.79464254274615, 533.9355326013214)),
                 (3, 1, 1, complex(27.089301992896484, 58.94174617873044),
@@ -178,7 +181,7 @@ using SpecialFunctions: besseli, besselk
                 (3, 2, 1, complex(7.91314017905357e-11, -3.940728440021105e-10),
                     complex(6.231389788666503e-06, -3.145106422268027e-05)),
                 (3, 1, 2, complex(-1.386464675648153e-10, -8.960505978313245e-10),
-                    complex(-3.190407385115853, 0.7285273078401553)),
+                    complex(-3.1904073849753076, 0.7285273077295119)),
                 (3, 2, 2, complex(12.51689296620168, 5.02318787979271),
                     complex(996084.9289031818, 399677.1758765848))])
     ]
@@ -195,11 +198,13 @@ using SpecialFunctions: besseli, besselk
         input = Engine.CoaxialInput(problem, reductions)
         buffers = Engine.initialize_buffers(formula, input,
             (Γx = Ref(zero(ComplexF64)),
-                earth = (ŷ = zeros(ComplexF64, 2), ẑ = zeros(ComplexF64, 2))))
+                earth = (ŷ = zeros(ComplexF64, 2), ẑ = zeros(ComplexF64, 2),
+                    κ = zeros(ComplexF64, 2))))
         for (k, f) in enumerate(problem.frequencies)
             media = map(layer -> law(layer, f), problem.earth.layers)
             Engine.to_buffer!(
                 CoaxialFormulation(), buffers, input, media, im * (2 * π * f))
+            buffers.earth.κ .= sqrt.(buffers.earth.ẑ .* buffers.earth.ŷ .- buffers.Γx[]^2)
             Engine.to_buffer!(formula, buffers, input, media, im * (2 * π * f))
             for (index, p, x, A, F) in case.state
                 index == k || continue
@@ -243,7 +248,8 @@ using SpecialFunctions: besseli, besselk
             buffers = [Engine.initialize_buffers(formula, input,
                            (Γx = Ref(im * scale / r),
                                earth = (
-                                   ŷ = zeros(ComplexF64, 2), ẑ = zeros(ComplexF64, 2))))
+                                   ŷ = zeros(ComplexF64, 2), ẑ = zeros(ComplexF64, 2),
+                                   κ = zeros(ComplexF64, 2))))
                        for scale in (299.0, 299.9, 300.1, 301.0)]
             terms = [(H = zeros(ComplexF64, 2, 2, 3), K = zeros(ComplexF64, 2, 2, 3),
                          Pg = zeros(ComplexF64, 2, 2, 3)) for _ in buffers]
@@ -253,6 +259,8 @@ using SpecialFunctions: besseli, besselk
                 for (buffer, term) in zip(buffers, terms)
                     Engine.to_buffer!(
                         CoaxialFormulation(), buffer, input, media, im * (2 * π * f))
+                    buffer.earth.κ .= sqrt.(buffer.earth.ẑ .* buffer.earth.ŷ .-
+                                            buffer.Γx[]^2)
                     Engine.to_buffer!(formula, buffer, input, media, im * (2 * π * f))
                     Engine.potential!(
                         CoaxialFormulation(), Pg, buffer, input, media, im * (2 * π * f))
@@ -310,7 +318,8 @@ using SpecialFunctions: besseli, besselk
         input = Engine.CoaxialInput(problem, reductions)
         buffers = Engine.initialize_buffers(formula, input,
             (Γx = Ref(zero(ComplexF64)),
-                earth = (ŷ = zeros(ComplexF64, 2), ẑ = zeros(ComplexF64, 2))))
+                earth = (ŷ = zeros(ComplexF64, 2), ẑ = zeros(ComplexF64, 2),
+                    κ = zeros(ComplexF64, 2))))
         c = length(placements)
         targets = Dict(matrix => zeros(ComplexF64, c, c, length(frequencies))
         for matrix in ("Zg", "Pg"))
@@ -329,6 +338,7 @@ using SpecialFunctions: besseli, besselk
             buffers.Γx[] = gamma[k]
             Engine.to_buffer!(
                 CoaxialFormulation(), buffers, input, media, im * (2 * π * f))
+            buffers.earth.κ .= sqrt.(buffers.earth.ẑ .* buffers.earth.ŷ .- buffers.Γx[]^2)
             Engine.to_buffer!(formula, buffers, input, media, im * (2 * π * f))
             Engine.impedance!(
                 CoaxialFormulation(), Zg, buffers, input, media, im * (2 * π * f))
@@ -369,10 +379,12 @@ using SpecialFunctions: besseli, besselk
     input = LineCableModels.Engine.CoaxialInput(buried, reductions)
     buffers = LineCableModels.initialize_buffers(contact, input,
         (Γx = Ref(zero(ComplexF64)),
-            earth = (ŷ = zeros(ComplexF64, 2), ẑ = zeros(ComplexF64, 2))))
+            earth = (ŷ = zeros(ComplexF64, 2), ẑ = zeros(ComplexF64, 2),
+                κ = zeros(ComplexF64, 2))))
     media = map(layer -> law(layer, 1.0e3), buried.earth.layers)
     s = im * (2 * π * 1.0e3)
     LineCableModels.to_buffer!(CoaxialFormulation(), buffers, input, media, s)
+    buffers.earth.κ .= sqrt.(buffers.earth.ẑ .* buffers.earth.ŷ .- buffers.Γx[]^2)
     LineCableModels.to_buffer!(contact, buffers, input, media, s)
     @test all(isfinite, buffers.martins2026.Zg) && all(isfinite, buffers.martins2026.Pg)
     # The arguments pass through an anonymous function, where their types are concrete.

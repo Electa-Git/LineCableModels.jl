@@ -3342,7 +3342,7 @@ takes the mesh parameters of its outer region by a call, with no copy of that bo
 - A pair of bodies of which one lies inside the other, such as a function and an anonymous
   `function (u) … end` written in it. They are one body.
 - A pair that an entry of `waivers` covers. The entry of `src/engine/earthreturn/*.jl` and
-  `SpectralIntegral(` covers the methods of the earth-return formulas that build their
+  `SommerfeldIntegral(` covers the methods of the earth-return formulas that build their
   Sommerfeld integrals, at 146 to 328 tokens.
 - An entry whose `file` matches no path of `files`, which the guard does not judge stale.
 

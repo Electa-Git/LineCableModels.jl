@@ -9,12 +9,7 @@ end
 
 function initialize_buffers(f::Formula{:wise1948}, input::CoaxialInput{T},
         buffers) where {T}
-    return initialize_buffers(SpectralIntegral, f.options.integral.method, T, buffers)
-end
-
-function (::Formula{:wise1948})(::Val{:P̃}, λ, κ₁², κ₂², σ̃₁, σ̃₂, H, y)
-    return (exp(-(H + im * y) * λ) + exp(-(H - im * y) * λ)) /
-           (2 * (σ̃₂ / σ̃₁ * λ + sqrt(λ^2 + κ₂² - κ₁²)))
+    return initialize_buffers(SommerfeldIntegral, f.options.integral.method, T, buffers)
 end
 
 # The diagonal takes y_ii = 0 and H_ii = 2h_i, and D_ii = 0 gives Λ_ii.
@@ -32,11 +27,10 @@ function (f::Formula{:wise1948})(::Val{:P}, i, j, buffers, input, media, s)
     D = hypot(y, h_i - h_j)
     D′ = hypot(y, H)
     section = f.options.integral
+    # `σ̃₁ / (σ̃₂ a₁ + σ̃₁ a₂)` over the height in the air, with `a₁ = λ` and `a₂² = λ² + κ₂² − κ₁²`
     P̃ = first(integrate(
-        SpectralIntegral(
-            λ -> f(Val(:P̃), λ, κ₁², κ₂², σ̃₁, σ̃₂, H, y), buffers,
-            (zero(s), sqrt(κ₂² - κ₁²)),
-            (sqrt((κ₂² - κ₁²) / ((σ̃₂ / σ̃₁)^2 - 1)),), (), H, y),
+        SommerfeldIntegral(
+            (zero(s), sqrt(κ₂² - κ₁²)), y, (c = σ̃₁, d = ((σ̃₂, σ̃₁),), h = (H, 0))),
         section.method, section, buffers))
     return (Λ(f, zero(s), r_i, D, D′) + 2P̃) / (2π * ε₁)
 end

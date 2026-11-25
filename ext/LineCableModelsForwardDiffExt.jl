@@ -42,7 +42,7 @@ higher order follow.
 
 The internal impedance `:schelkunoff1934`, the direct and image means of the earth-return
 formulas and the cable states of `:martins2026` pass a complex argument. So do the closed
-forms of `:pollaczek1926`, `:papadopoulos2010`, `:saad1996` and `:xue2018`. The kernels of
+forms of `:pollaczek1926`, `:papadopoulos2010`, `:saad1996` and `:xue2018`. The integrals of
 `:martins2026` call `besseljx` with the real argument ``r \\lambda``, which takes the rules
 that ForwardDiff defines for these functions on a real dual.
 """

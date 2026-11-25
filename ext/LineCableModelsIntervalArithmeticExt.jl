@@ -17,9 +17,9 @@ For ``z = x + iy``, the functions are those of SpecialFunctions:
 second and the fourth. The methods multiply the unscaled ``I_\\nu`` and ``J_\\nu`` of Arb by
 their scaling, in ball arithmetic.
 
-The engine passes a complex argument to these functions, except in the kernels of
-`:martins2026`, whose `besseljx` takes the real argument ``r \\lambda``. Kernel branches and
-integration breakpoints decide on the midpoint of an interval, `nominal`. A computation with
+The engine passes a complex argument to these functions, except in the integrals of
+`:martins2026`, whose `besseljx` takes the real argument ``r \\lambda``. The branches of an
+integrand and the integration breakpoints use the midpoint of an interval, `nominal`. A computation with
 interval inputs takes the branches and the breakpoints of its midpoints.
 """
 module LineCableModelsIntervalArithmeticExt

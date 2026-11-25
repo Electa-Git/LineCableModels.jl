@@ -118,9 +118,7 @@ and of a conductor in the air referred to the interface below it, are
 where ``\\delta`` is the Kronecker delta and ``J_0`` is the Bessel function of order zero,
 which averages the interface endpoint over the horizontal extent of the circumference. For
 ``s = 1``, the integral of the line ``t = 1`` is ``-\\Theta_{ij} / \\widetilde\\sigma_1``, with
-``\\Theta_{ij}`` the averaged interface correction of [MartinsBritto2026](@cite). The kernels
-evaluate it as one integral for a nominal ``|\\operatorname{Re} \\kappa_1 r_i| < 300`` and as its
-two endpoint terms above.
+``\\Theta_{ij}`` the averaged interface correction of [MartinsBritto2026](@cite).
 
 A conductor in the air adds the voltage of the vertical below it from infinite depth to the
 interface, for a source in either medium [MartinsBritto2026](@cite):
@@ -153,7 +151,7 @@ F_{ii} = \\frac{2 \\pi \\widetilde\\sigma_t r_i I_1(\\kappa_t r_i)}{\\kappa_t I_
 The internal impedances of the conductors are not part of ``\\mathbf Z_g``: the impedance
 inside each cable, `Zin`, gives them.
 
-The integrals run along the complex path that each [`SpectralIntegral`](@ref) chooses, and
+The integrals run along the complex path that each [`SommerfeldIntegral`](@ref) lays, and
 [`integrate`](@ref) evaluates them. The kernel ``\\widetilde\\Phi_{ij}`` enters only for
 ``\\Gamma \\neq 0``. With ``\\xi = \\kappa_t r_i``, the ratio ``I_1(\\xi) / (\\xi I_0(\\xi))`` in
 ``F_{ii}`` is the series ``1/2 - \\xi^2/16 + \\xi^4/96 - 11 \\xi^6/6144`` for a nominal
@@ -164,17 +162,6 @@ source ``j`` by ``e^{|\\operatorname{Re} \\kappa_s r_j|}`` with exponentially sc
 functions, and the scaling cancels in ``\\mathbf P_g`` and ``\\mathbf Z_g``.
 
 ### Callables
-
-The kernels are the integrands of the integrals of a pair in ``\\lambda``, with the states
-`medium` and `pair` that [`to_buffer!`](@ref) builds:
-
-- `formula(Val(:J), λ, medium, pair)`: the magnetic coupling.
-- `formula(Val(:M), λ, medium, pair)`: the scalar-potential correction.
-- `formula(Val(:P̃), λ, medium, pair)`: the voltage correction.
-- `formula(Val(:Θ), λ, medium, pair)`: the averaged interface correction of a target in the
-  air.
-- `formula(Val(:Θ), Val(:interface), λ, medium, pair)`: the interface endpoint of that
-  correction.
 
 The entries read the block of the formula, with `i` the target and `j` the source, and
 `i == j` the conductor itself:
@@ -322,7 +309,7 @@ media keep their conduction and displacement currents and their material permeab
 The longitudinal wavenumber is `buffers.Γx[]`, with
 ``\\kappa_t^2 = s \\mu_t \\widetilde\\sigma_t - \\Gamma^2``. The formula gives the entries of a
 mixed pair alone, so other formulas fill the air and earth places. The integrals use the
-path of [`SpectralIntegral`](@ref) and the `integral` options of [`integrate`](@ref).
+path of [`SommerfeldIntegral`](@ref) and the `integral` options of [`integrate`](@ref).
 
 ### Callables
 
@@ -374,7 +361,7 @@ The thin-wire geometry retains the radius in the direct self term and uses the c
 height in the regular fields. So the factors ``I_0`` and ``J_0`` and the current
 transformation of `Formula{:martins2026}` take their filamentary limits.
 For ``\\kappa_1=0``, the direct and image differences use their logarithmic limits.
-The integrals use `SpectralIntegral` and the `integral` options of `integrate`.
+The integrals use `SommerfeldIntegral` and the `integral` options of `integrate`.
 The formula integrates the series correction as one sum, and the difference of the endpoint
 exponentials uses `expm1`.
 
@@ -427,14 +414,12 @@ where ``\\sigma_2 = 1 / \\rho_2`` \\[S/m\\], ``J_{ij}`` is in \\[dimensionless\\
 those of `Formula{:gary1976}`. The first logarithm of each entry is ``\\Lambda_{ii}`` or
 ``\\Lambda_{ij}`` at ``\\kappa = 0``. The integral of the source is ``\\mathrm{j} J_{ij} = P + \\mathrm{j} Q``,
 at ``p = H_{ij} \\sqrt{\\omega \\mu_0 \\sigma_2}`` and ``q = y_{ij} \\sqrt{\\omega \\mu_0 \\sigma_2}``. Its series
-evaluate that integral, and this formula evaluates it on the path of [`SpectralIntegral`](@ref), under the
+evaluate that integral, and this formula evaluates it on the path of [`SommerfeldIntegral`](@ref), under the
 options `integral` of [`integrate`](@ref). The formula leaves out the displacement currents of the air
 and the earth, and it gives the impedance alone. A computation warns for a magnetic earth layer.
 
 ### Callables
 
-`formula(Val(:J), λ, γ², H, y)` returns the integrand of ``J_{ij}`` \\[m\\] at the spectral coordinate
-`λ` \\[1/m\\], with `γ²` \\[1/m²\\], `H` and `y` \\[m\\].
 `formula(Val(:Z), i, j, buffers, input, media, s)` returns an entry of ``\\mathbf Z_g``
 \\[Ω/m\\], with `i` the target and `j` the source, and `i == j` the conductor itself.
 
@@ -464,18 +449,16 @@ Z_{g,ij} = \\frac{s \\mu_0}{\\pi} \\int_0^\\infty
 
 where ``\\sigma_2 = 1 / \\rho_2`` \\[S/m\\] and ``J_{ij}`` is in \\[dimensionless\\]. The lengths are those of
 `Formula{:gary1976}`, with ``h_i`` the depth of the conductor, and ``h_a`` and ``h_g`` those of `Formula{:lucca1994}`.
-The formula evaluates the integrals on the path of [`SpectralIntegral`](@ref), under the options
+The formula evaluates the integrals on the path of [`SommerfeldIntegral`](@ref), under the options
 `integral` of [`integrate`](@ref). Each cable enters as a filament of its exterior radius. The formula
 leaves out the displacement currents of the air and the earth, and it gives the impedance alone. A
 computation warns for a magnetic earth layer.
 
 ### Callables
 
-`formula(Val(:J), Val(:earth), λ, γ², H, y)` and `formula(Val(:J), Val(:mixed), λ, γ², h_g, H, y)` return
-the integrands \\[m\\] at the spectral coordinate `λ` \\[1/m\\], with `γ²` \\[1/m²\\] and the lengths \\[m\\].
 `formula(Val(:Z), i, j, buffers, input, media, s)` returns an entry of ``\\mathbf Z_g``
 \\[Ω/m\\], with `i` the target and `j` the source, and `i == j` the conductor itself. It
-takes the first integrand for a pair in the earth and the second for a pair across the
+takes the first integral for a pair in the earth and the second for a pair across the
 interface.
 
 ## `Formula{:papadopoulos2010}`
@@ -509,15 +492,13 @@ lengths are those of `Formula{:gary1976}`, with ``h_i`` the depth of the conduct
 
 The earth's displacement current cancels in ``\\kappa_2^2 = s \\mu_2 / \\rho_2``. The source writes the direct
 and image term as a spectral integral, and ``\\Lambda_{ij}`` is its closed form. The integrals run on the
-path of [`SpectralIntegral`](@ref), under the options `integral` of [`integrate`](@ref). Each cable enters
+path of [`SommerfeldIntegral`](@ref), under the options `integral` of [`integrate`](@ref). Each cable enters
 as a filament of its exterior radius. At ``\\varepsilon_{r,2} = \\varepsilon_{r,1}`` for a nonmagnetic earth,
 ``a_1 = \\lambda``, and the integrand of ``\\tilde P_{ij}`` has a pole off the real axis near ``\\lambda = 0``.
 
 ### Callables
 
-`formula(Val(:J), λ, κ₁², κ₂², μ₂, H, y)` and `formula(Val(:P̃), λ, κ₁², κ₂², γ₁², γ₂², μ₂, H, y)` return the
-integrands \\[m\\] at the spectral coordinate `λ` \\[1/m\\], with `κ₁²`, `κ₂²`, `γ₁²`, `γ₂²` \\[1/m²\\], `μ₂` \\[H/m\\],
-`H` and `y` \\[m\\]. `formula(Val(:Z), i, j, buffers, input, media, s)` returns an entry of
+`formula(Val(:Z), i, j, buffers, input, media, s)` returns an entry of
 ``\\mathbf Z_g`` \\[Ω/m\\] and `formula(Val(:P), i, j, buffers, input, media, s)` an
 entry of ``\\mathbf P_g`` \\[m/F\\], with `i` the target and `j` the source, and `i == j`
 the conductor itself.
@@ -544,14 +525,12 @@ and the lengths are those of `Formula{:gary1976}`. The displacement current of t
 `Formula{:carson1926}`. Otherwise the series of Carson hold with their argument multiplied by
 ``\\sqrt{(\\kappa_2^2 - \\kappa_1^2) \\rho_2 / (s \\mu_0)}``.
 
-The formula evaluates the integral on the path of [`SpectralIntegral`](@ref), under the options
+The formula evaluates the integral on the path of [`SommerfeldIntegral`](@ref), under the options
 `integral` of [`integrate`](@ref), and it gives the impedance alone. A computation warns for a magnetic
 earth layer.
 
 ### Callables
 
-`formula(Val(:J), λ, κ₁², κ₂², H, y)` returns the integrand of ``J_{ij}`` \\[m\\] at the spectral coordinate
-`λ` \\[1/m\\], with `κ₁²`, `κ₂²` \\[1/m²\\], `H` and `y` \\[m\\].
 `formula(Val(:Z), i, j, buffers, input, media, s)` returns an entry of ``\\mathbf Z_g``
 \\[Ω/m\\], with `i` the target and `j` the source, and `i == j` the conductor itself.
 
@@ -574,14 +553,12 @@ where ``\\varepsilon_1 = \\varepsilon_0 \\varepsilon_{r,1}`` \\[F/m\\], and ``M_
 \\[dimensionless\\]. The source fixes the longitudinal constant at that of the air, as a first
 approximation. Its charts and its closed approximation evaluate the same integral.
 
-The formula evaluates the integral on the path of [`SpectralIntegral`](@ref), under the options
+The formula evaluates the integral on the path of [`SommerfeldIntegral`](@ref), under the options
 `integral` of [`integrate`](@ref), and it gives the potential coefficients alone. A computation warns for
 a magnetic earth layer.
 
 ### Callables
 
-`formula(Val(:P̃), λ, κ₁², κ₂², σ̃₁, σ̃₂, H, y)` returns the integrand \\[m\\] at the spectral coordinate `λ`
-\\[1/m\\]. Its arguments `κ₁²` and `κ₂²` are in \\[1/m²\\], `σ̃₁` and `σ̃₂` in \\[S/m\\], `H` and `y` in \\[m\\].
 `formula(Val(:P), i, j, buffers, input, media, s)` returns an entry of ``\\mathbf P_g``
 \\[m/F\\], with `i` the target and `j` the source, and `i == j` the conductor itself.
 
@@ -616,15 +593,12 @@ the depth of the conductor. A diagonal entry takes ``y_{ii} = r_i``, ``D_{ii} = 
 
 At ``\\Gamma = 0`` the formula is the quasi-TEM form of their equations (33) and (34), and the diagonal
 entry is the prescription of that form. The source solves a modal equation for ``k_v``, and the formula
-reads the prescribed ``\\Gamma`` instead. The integrals run on the path of [`SpectralIntegral`](@ref), under
+reads the prescribed ``\\Gamma`` instead. The integrals run on the path of [`SommerfeldIntegral`](@ref), under
 the options `integral` of [`integrate`](@ref). Each cable enters as a filament of its exterior radius. A
 computation warns for a magnetic earth layer.
 
 ### Callables
 
-`formula(Val(:J), λ, κ₁², κ₂², H, y)`, `formula(Val(:M), λ, κ₁², κ₂², σ̃₁, σ̃₂, H, y)` and
-`formula(Val(:P̃), λ, κ₁², κ₂², σ̃₁, σ̃₂, H, y)` return the integrands at the spectral coordinate `λ` \\[1/m\\].
-The arguments `κ₁²` and `κ₂²` are in \\[1/m²\\], `σ̃₁` and `σ̃₂` in \\[S/m\\], `H` and `y` in \\[m\\].
 `formula(Val(:Z), i, j, buffers, input, media, s)` returns an entry of ``\\mathbf Z_g`` \\[Ω/m\\]
 and `formula(Val(:P), i, j, buffers, input, media, s)` an entry of ``\\mathbf P_g`` \\[m/F\\],
 with `i` the target and `j` the source, and `i == j` the conductor itself.
@@ -635,13 +609,14 @@ using DocStringExtensions: TYPEDEF, TYPEDFIELDS, TYPEDSIGNATURES
 import ...Commons: defaults, validate
 using ...Commons: FormulationOptions, nominal
 using ...BaseGeometry: support
-using ..Engine: AbstractEarthReturn, CoaxialInput, LineParametersProblem, SpectralIntegral,
-                factorize!, integrate, ε₀, μ₀
+using ..Engine: AbstractEarthReturn, CoaxialInput, LineParametersProblem,
+                SommerfeldIntegral,
+                factorize!, i0m1, integrate, ε₀, μ₀
 import ..Engine: domain, impedance!, potential!, to_buffer!, from_buffer,
                  initialize_buffers, Λ
 using IntervalSets: (..)
 using LinearAlgebra: BlasInt, ldiv!
-using SpecialFunctions: besselix, besselkx, besseljx, besselk
+using SpecialFunctions: besselix, besselkx, besselk
 
 export Formula, FORMULAS
 

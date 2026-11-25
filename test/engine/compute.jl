@@ -220,6 +220,7 @@ end
         media = mixed.earth.layers
         s = complex(0.0, 2π * first(mixed.frequencies))
         Engine.to_buffer!(arms, buffers, input, media, s)
+        buffers.earth.κ .= sqrt.(buffers.earth.ẑ .* buffers.earth.ŷ .- buffers.Γx[]^2)
         map(formula -> Engine.to_buffer!(formula, buffers, input, media, s), arms.formulas)
         Pg = zeros(ComplexF64, 2, 2)
         Engine.potential!(arms, Pg, buffers, input, media, s)

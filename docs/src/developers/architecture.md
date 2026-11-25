@@ -240,16 +240,16 @@ validity. The fallback `(;)` in `Engine` stands for a formula without bounds.
 | `InsulationImpedance` | `:ametani1980` | `formula(r_in, r_ex, ẑ)`, the magnetic term of an annular dielectric, and the inherited `formula(n, r_in, r_ex, z, Z)`, its loaded line at an order |
 | `InsulationAdmittance` | `:lossless`, `:lossy` | `formula(material, f)`, the admittivity of an insulator |
 | `SemiconAdmittance` | `:lossless`, `:lossy` | `formula(material, f)`, the admittivity of a semicon |
-| `EarthReturn` | `:martins2026` | the kernels `formula(Val(:J), λ, medium, pair)` and the entries `formula(Val(:Z), i, j, ...)` |
+| `EarthReturn` | `:martins2026` | the entries `formula(Val(:Z), i, j, ...)` |
 | `EarthReturn` | `:ideal` | the entries `formula(Val(:P), i, j, ...)` of an overhead pair |
 | `EarthReturn` | `:gary1976`, `:wedepohl1973`, `:saad1996` | the entries `formula(Val(:Z), i, j, ...)` of the domains each treats |
 | `EarthReturn` | `:lucca1994`, `:ametani2009` | the entry `formula(Val(:Z), i, j, ...)` of a mixed pair |
-| `EarthReturn` | `:carson1926` | the kernel `formula(Val(:J), λ, γ², H, y)` and the entries `formula(Val(:Z), i, j, ...)` |
-| `EarthReturn` | `:pollaczek1926` | the kernels `formula(Val(:J), Val(:earth), λ, ...)` and `formula(Val(:J), Val(:mixed), λ, ...)` of its two expressions, and the entries `formula(Val(:Z), i, j, ...)` |
-| `EarthReturn` | `:papadopoulos2010` | the kernels `formula(Val(:J), λ, ...)` and `formula(Val(:P̃), λ, ...)`, and the entries `formula(Val(:Z), i, j, ...)` and `formula(Val(:P), i, j, ...)` |
-| `EarthReturn` | `:wise1934` | the kernel `formula(Val(:J), λ, κ₁², κ₂², H, y)` and the entries `formula(Val(:Z), i, j, ...)` |
-| `EarthReturn` | `:wise1948` | the kernel `formula(Val(:P̃), λ, κ₁², κ₂², σ̃₁, σ̃₂, H, y)` and the entries `formula(Val(:P), i, j, ...)` |
-| `EarthReturn` | `:xue2018` | the kernels `formula(Val(:J), λ, ...)`, `formula(Val(:M), λ, ...)` and `formula(Val(:P̃), λ, ...)`, and the entries `formula(Val(:Z), i, j, ...)` and `formula(Val(:P), i, j, ...)` |
+| `EarthReturn` | `:carson1926` | the entries `formula(Val(:Z), i, j, ...)` |
+| `EarthReturn` | `:pollaczek1926` | the entries `formula(Val(:Z), i, j, ...)` |
+| `EarthReturn` | `:papadopoulos2010` | the entries `formula(Val(:Z), i, j, ...)` and `formula(Val(:P), i, j, ...)` |
+| `EarthReturn` | `:wise1934` | the entries `formula(Val(:Z), i, j, ...)` |
+| `EarthReturn` | `:wise1948` | the entries `formula(Val(:P), i, j, ...)` |
+| `EarthReturn` | `:xue2018` | the entries `formula(Val(:Z), i, j, ...)` and `formula(Val(:P), i, j, ...)` |
 | `Shunt` | `:series` | `formula(r_in, r_ex, ŷ, s)`, the coefficient of one layer, and the inherited `formula(n, r_in, r_ex, z, Z)`, its loaded line at an order, with the chain `potential!(formula, Pin, buffers, input, s)` |
 | `Resistivity` | `:linear` | `formula(material, θ)` |
 | `EarthProperties` | `:constant` and the nine soil laws | `formula(layer, f)`, a law: the layer at a frequency |
@@ -374,16 +374,19 @@ value computed once and read again, or a value one step hands to the next. A val
 used inside one step is inline. One formula's scratch is never a base key.
 
 A name is defined at the level whose every member uses it, and nowhere higher. The engine
-defines two spectral tools. `SpectralIntegral` is an integral of a kernel in λ, and its
-constructor chooses the complex path and the points where the quadrature subdivides.
-`integrate` evaluates it by a method selected with a `Val` tag, and maps the path and applies
-its Jacobian. Every spectral earth-return formula uses them.
+defines two spectral tools. `SommerfeldIntegral` is an integral of one fixed expression in λ
+with the coefficients of a formula, and its constructor lays the complex path from them.
+`integrate` evaluates it by a method selected with a `Val` tag. It places the points where the
+quadrature subdivides, maps the path and applies its Jacobian. Every spectral earth-return
+formula uses them.
+
+The engine also defines `i0m1`, the difference ``I_0(z) - 1`` without cancellation. `integrate`
+and the family `EarthReturn` use it.
 
 A family defines what every formula of the family declares. `EarthReturn` gives each formula
 `Λ`, the mean of the direct and image fields, and a formula can override it. Everything else
-is the formula's, in the bodies of its physics methods. `:martins2026` writes its kernels as
-tagged variants of the formula and its pair terms in `to_buffer!`. The family has one private
-operation, `i0m1`.
+is the formula's, in the bodies of its physics methods. `:martins2026` writes its pair terms
+in `to_buffer!`.
 
 ### Result
 

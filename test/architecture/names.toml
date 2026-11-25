@@ -107,9 +107,10 @@ nouns = ["formula", "formulas", "impedance", "potential", "admittivity", "resist
     "properties", "admittance", "semicon", "temperature",
     "line_parameters", "gmsh", "fem", "earth_return", "shunt", "buffers", "trace",
     "frequencies", "input", "connection", "radius", "bundles", "exterior",
-    "transposition", "integral", "integrand", "reductions", "air", "domain"]
-qualifiers = ["coaxial", "internal", "kept", "eliminated", "enclosed", "spectral", "lcm", "mixed"]
-symbols = ["Z", "Y", "r_ins_ex", "Λ", "ζ", "ε₀", "μ₀"]
+    "transposition", "integral", "reductions", "air", "domain", "terms", "path",
+    "branch_points", "poles", "breakpoints"]
+qualifiers = ["coaxial", "internal", "kept", "eliminated", "enclosed", "sommerfeld", "lcm", "mixed"]
+symbols = ["Z", "Y", "r_ins_ex", "Λ", "κ", "i0m1", "ε₀", "μ₀"]
 
 [modules.Engine.verbs]
 to_buffer = "move a formula's per-frequency terms into its block of the buffers, or the formulation's into the base buffers"
@@ -121,9 +122,6 @@ factorize = "decompose a square matrix in place into its lower and upper triangu
 integrate = "evaluate an integral by the method that its tag selects, with the controls of its section"
 solve = "find the line parameters of a problem at each of its frequencies"
 assemble = "write a matrix pair by pair from the formula of each pair's domain in a slot, air, earth or mixed, for the quantity of a tag"
-
-[modules."Engine.EarthReturn"]
-symbols = ["i0m1"]
 
 [modules.BaseGeometry]
 nouns = ["placement", "segment", "curve", "contour", "area", "centroid", "perimeter", "support",
@@ -254,6 +252,7 @@ compact = "press the round wires of a strand into a container: the wires their p
 pack = "place the wires of a strand inside a container: the wires of a packing their outlines by its layout, round wires their places where no wire crosses another wire or the container, wires at given places their places moved the least that parts them, and the resolved courses of the strand the places of the wires"
 
 [register.Engine.public]
+i0m1 = "I₀(z) − 1 without the cancellation of the difference; three call sites: the earth-return family's Λ, the per-cable I₀ − 1 of :martins2026, the mean J₀ − 1 of integrate"
 "ε₀" = "the permittivity of vacuum [F/m]"
 "μ₀" = "the permeability of vacuum, 4π·1e-7 [H/m]"
 LCMBackend = "this package's own implementation of a formulation, in process"
@@ -287,7 +286,7 @@ CoaxialInput = "the numerical input of a computation in the coaxial model: each 
 "eliminate!" = "the Kron elimination: the Schur complement of the kept rows and columns of a matrix, written into a matrix the caller gives"
 "factorize!" = "the LU factorization of a square matrix, written over it, its row interchanges into the pivots the caller gives"
 "transposition!" = "the ideal transposition: the mean of a matrix over the cyclic permutations of its rows and columns"
-SpectralIntegral = "the integral of a kernel in λ over [0, ∞) along the path ζ its constructor chooses, which integrate evaluates by the method its tag selects"
+SommerfeldIntegral = "the integral of one fixed expression in λ over [0, ∞), with the coefficients a formula gives, along the path its constructor lays from them, which integrate evaluates by the method its tag selects"
 integrate = "evaluate an integral by the method that its tag selects, with the controls of its section"
 "Λ" = "the circumferential mean of the direct and image fields of a source on a receiver in one medium, the family tool of the earth return; a formula overrides it"
 reductions = "the conductor indices that the bundle and Kron reductions of a system merge, keep and remove under the formulation's options, with the labels of its conductors and of the kept rows"
@@ -331,9 +330,6 @@ lossy = "κ = 1/ρ + ω ε₀ ε_r tan δ + j ω ε₀ ε_r: conduction, polariz
 [register."Engine.EarthReturn".public]
 Formula = "an earth-return formula, its identifier the type parameter"
 FORMULAS = "the identifiers of the family's formulas, which the unknown-identifier error prints"
-
-[register."Engine.EarthReturn".private]
-i0m1 = "I₀(z) − 1 without the cancellation of the difference; three call sites: the family's Λ, the per-cable I₀ − 1, the interface kernel"
 
 [register."Engine.EarthReturn".formulas]
 martins2026 = "the circumferentially averaged earth return of air, earth and mixed systems with the complete current closure and a prescribed Γ, in the form of the paper (MartinsBritto2026); commit 989af96c for the implementation it continues"

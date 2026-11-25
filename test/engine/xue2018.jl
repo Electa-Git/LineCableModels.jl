@@ -189,6 +189,7 @@ end
     media = reference.earth.layers
     s = complex(0.0, 2π * 50.0)
     Engine.to_buffer!(formulation, buffers, input, media, s)
+    buffers.earth.κ .= sqrt.(buffers.earth.ẑ .* buffers.earth.ŷ .- buffers.Γx[]^2)
     formula = formulation.earth_impedance.earth
     formula(Val(:Z), 1, 1, buffers, input, media, s)
     formula(Val(:Z), 1, 2, buffers, input, media, s)
@@ -206,6 +207,7 @@ end
         (f, b, c, m, z) -> @allocated(f(Val(:P), 1, 2, b, c, m, z)),
         (formula,), (buffers,), (input,), (media,), (s,))) == 0
     buffers.Γx[] = 1.0e-3im
+    buffers.earth.κ .= sqrt.(buffers.earth.ẑ .* buffers.earth.ŷ .- buffers.Γx[]^2)
     formula = formulation.earth_impedance.earth
     formula(Val(:Z), 1, 1, buffers, input, media, s)
     formula(Val(:Z), 1, 2, buffers, input, media, s)

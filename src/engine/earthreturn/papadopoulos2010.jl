@@ -10,26 +10,11 @@ end
 
 function initialize_buffers(f::Formula{:papadopoulos2010}, input::CoaxialInput{T},
         buffers) where {T}
-    return initialize_buffers(SpectralIntegral, f.options.integral.method, T, buffers)
+    return initialize_buffers(SommerfeldIntegral, f.options.integral.method, T, buffers)
 end
 
 function Λ(::Formula{:papadopoulos2010}, κ, r, D, D′)
     besselk(0, κ * D) - besselk(0, κ * D′)
-end
-
-function (::Formula{:papadopoulos2010})(::Val{:J}, λ, κ₁², κ₂², μ₂, H, y)
-    a₁ = sqrt(λ^2 + κ₁²)
-    a₂ = sqrt(λ^2 + κ₂²)
-    return μ₀ * (exp(-(H + im * y) * λ) + exp(-(H - im * y) * λ)) *
-           exp(-H * κ₂² / (a₂ + λ)) / (2 * (a₂ * μ₀ + a₁ * μ₂))
-end
-
-function (::Formula{:papadopoulos2010})(::Val{:P̃}, λ, κ₁², κ₂², γ₁², γ₂², μ₂, H, y)
-    a₁ = sqrt(λ^2 + κ₁²)
-    a₂ = sqrt(λ^2 + κ₂²)
-    return μ₀ * (exp(-(H + im * y) * λ) + exp(-(H - im * y) * λ)) *
-           exp(-H * κ₂² / (a₂ + λ)) / (2 * (a₂ * μ₀ + a₁ * μ₂)) *
-           (1 + μ₂ * a₂ * (γ₂² - γ₁²) / (a₂ * γ₁² * μ₂ + a₁ * γ₂² * μ₀))
 end
 
 # The diagonal takes y_ii = r_i, so that D_ii = r_i and D′_ii = hypot(r_i, 2h_i).
@@ -47,9 +32,10 @@ function (f::Formula{:papadopoulos2010})(::Val{:Z}, i, j, buffers, input, media,
     D = hypot(y, h_i - h_j)
     D′ = hypot(y, H)
     section = f.options.integral
+    # `μ₀ / (μ₂ a₁ + μ₀ a₂)` over the depth in the earth
     J = first(integrate(
-        SpectralIntegral(λ -> f(Val(:J), λ, κ₁², κ₂², μ₂, H, y), buffers,
-            (sqrt(κ₁²), sqrt(κ₂²)), (), (), H, y),
+        SommerfeldIntegral(
+            (sqrt(κ₁²), sqrt(κ₂²)), y, (c = μ₀, d = ((μ₂, μ₀),), h = (0, H))),
         section.method, section, buffers))
     return s * μ₂ / (2π) * (Λ(f, sqrt(κ₂²), input.radius[i], D, D′) + 2J)
 end
@@ -69,9 +55,10 @@ function (f::Formula{:papadopoulos2010})(::Val{:P}, i, j, buffers, input, media,
     D = hypot(y, h_i - h_j)
     D′ = hypot(y, H)
     section = f.options.integral
+    # `μ₀ γ₂² (μ₀ a₁ + μ₂ a₂) / ((μ₂ a₁ + μ₀ a₂) (γ₂² μ₀ a₁ + γ₁² μ₂ a₂))` over the depth
     P̃ = first(integrate(
-        SpectralIntegral(λ -> f(Val(:P̃), λ, κ₁², κ₂², γ₁², γ₂², μ₂, H, y), buffers,
-            (sqrt(κ₁²), sqrt(κ₂²)), (), (), H, y),
+        SommerfeldIntegral((sqrt(κ₁²), sqrt(κ₂²)), y,
+            (c = μ₀ * γ₂², n = (μ₀, μ₂), d = ((μ₂, μ₀), (γ₂² * μ₀, γ₁² * μ₂)), h = (0, H))),
         section.method, section, buffers))
     return s / (2π * σ̃₂) * (Λ(f, sqrt(κ₂²), input.radius[i], D, D′) + 2P̃)
 end

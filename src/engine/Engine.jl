@@ -23,6 +23,7 @@ using IntervalSets: ClosedInterval
 using LinearAlgebra: BlasFloat, BlasInt, Hermitian, I, LAPACK, LU, SingularException,
                      checksquare, isposdef!, ldiv!, lu!, mul!
 using QuadGK: alloc_segbuf, quadgk
+using SpecialFunctions: besselix, besseljx
 
 export ε₀, μ₀
 export AbstractInternalImpedance, AbstractInsulationImpedance, AbstractInsulationAdmittance,
@@ -34,8 +35,8 @@ export LineParametersProblem, CoaxialFormulation, FEM, LCMBackend, GmshBackend,
        backend, LineParameters
 export @formulation, @air, @earth, @mixed
 export bundle!, eliminate!, factorize!, transposition!, reductions
-export SpectralIntegral, integrate
-public CoaxialInput, domain, solve!, Λ
+export SommerfeldIntegral, integrate
+public CoaxialInput, domain, solve!, Λ, i0m1
 public InternalImpedance, InsulationImpedance, InsulationAdmittance, SemiconAdmittance,
        EarthReturn, Shunt, Resistivity, EarthProperties
 
@@ -251,7 +252,7 @@ Add the preallocated arrays that a formula needs to `buffers` once, before the l
 frequencies. A formula without arrays of its own returns `buffers` unchanged, as this method
 does. With arrays of its own, a formula returns `buffers` merged with its block under its
 identifier, which [`from_buffer`](@ref) returns, with the `integral` block of a
-[`SpectralIntegral`](@ref), or with both.
+[`SommerfeldIntegral`](@ref), or with both.
 
 # Arguments
 

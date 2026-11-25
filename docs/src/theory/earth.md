@@ -31,7 +31,7 @@ matrix ``\mathbf T = \mathbf I``. Of these, `:xue2018` alone reads the prescribe
 
 The fields of each medium are spectral integrals over the real line of the transverse
 wavenumber. A spectral formula evaluates them on a complex path. The constructor of
-[`SpectralIntegral`](@ref) chooses the path with the breakpoints of the quadrature, and
+[`SommerfeldIntegral`](@ref) lays the path from the coefficients of the integrand, and
 [`integrate`](@ref) evaluates each integral by adaptive quadrature. The option `integral` of
 the formula selects the method and its controls,
 `integral = (method = :quad, rtol, atol, maxevals)`.
@@ -111,10 +111,10 @@ potential!(formulation::CoaxialFormulation, Pg::AbstractMatrix, buffers, input::
 ## Spectral integrals
 
 ```@docs
-SpectralIntegral
-SpectralIntegral(integrand::F, buffers::NamedTuple, wavenumbers::Tuple, poles::Tuple, scales::Tuple, height::Number, reach::Number) where {F <: Function}
+SommerfeldIntegral
+SommerfeldIntegral(κ::Tuple, y::Number, terms::Vararg{NamedTuple, N}) where {N}
 integrate
-initialize_buffers(::Type{SpectralIntegral}, ::Val{:quad}, ::Type{T}, buffers) where {T}
+initialize_buffers(::Type{SommerfeldIntegral}, ::Val{:quad}, ::Type{T}, buffers) where {T}
 ```
 
 ## Earth properties

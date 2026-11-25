@@ -102,6 +102,7 @@ arrays of each formula from the distinct formulas of the formulation.
 - A named tuple with the records `conductor`, `insulation`, `dielectric` and `earth`. A record
   has the admittivity `ŷ` \\[S/m\\] and the impedivity `ẑ` \\[Ω/m\\] of its regions.
 - The record `insulation` has the impedivity alone, of the dielectric interval of each conductor.
+- The record `earth` also contains `κ`, the transverse wavenumber of each medium \\[1/m\\].
 - The record `earth` also contains `equivalent`, the [`EquivalentEarthLayer`](@ref) of each
   frequency by the formulation's laws.
 - The same tuple contains the cell `Γx` of the longitudinal wavenumber \\[1/m\\].
@@ -130,6 +131,7 @@ A formula reads these terms and derives everything else itself:
 | `Γ_x`, the longitudinal wavenumber | `buffers.Γx[]` | per frequency, in `solve!`, from the option `Γ` |
 | media as the law describes them and the model reduces them | `media[t]`, with `rho`, `eps_r`, `mu_r` | once, in `initialize_buffers` |
 | `ŷ_t = 1/ρ_t + s ε₀ ε_r,t`, the admittivity of medium `t`, and `ẑ_t = s μ₀ μ_r,t`, its impedivity | `buffers.earth.ŷ[t]`, `buffers.earth.ẑ[t]` | per frequency, by `to_buffer!` of the formulation |
+| `κ_t = sqrt(ẑ_t ŷ_t − Γ_x²)`, the transverse wavenumber of medium `t`, the root with a positive real part | `buffers.earth.κ[t]` | per frequency, in `solve!`, with `Γ_x` |
 """
 function initialize_buffers(
         formulation::CoaxialFormulation, problem::LineParametersProblem,
@@ -211,6 +213,7 @@ function initialize_buffers(
             dielectric = (
                 ŷ = Vector{Complex{T}}(undef, l), ẑ = Vector{Complex{T}}(undef, l)),
             earth = (ŷ = Vector{Complex{T}}(undef, 2), ẑ = Vector{Complex{T}}(undef, 2),
+                κ = Vector{Complex{T}}(undef, 2),
                 equivalent = formulation.equivalent_earth(problem, formulation.earth_properties)),
             Γx = Ref(zero(Complex{T})),
             Zin = Matrix{Complex{T}}(undef, n, n),
@@ -450,7 +453,7 @@ function solve!(
         formulation::CoaxialFormulation, buffers,
         options::ComputationOptions
 ) where {T <: Real}
-    (; conductor, insulation, dielectric, Zin, Pin,
+    (; conductor, insulation, dielectric, earth, Zin, Pin,
         Zg, Pg, M_r, M_ee, M_ke, M_ek, identity,
         pivots) = buffers
     Γ = formulation.options.Γ
@@ -479,8 +482,10 @@ function solve!(
             copyto!(view(trace.Zin,:,:,k), Zin)
             copyto!(view(trace.Pin,:,:,k), Pin)
         end
-        # The earth step at the longitudinal wavenumber of the frequency.
+        # The earth step at the longitudinal wavenumber of the frequency, with the transverse
+        # wavenumber of each medium: the root with a positive real part.
         buffers.Γx[] = Γ[min(k, lastindex(Γ))]
+        earth.κ .= sqrt.(earth.ẑ .* earth.ŷ .- buffers.Γx[]^2)
         # The map compiles each call over the tuple of formulas, where foreach's fold dispatches at run time.
         map(formula -> to_buffer!(formula, buffers, input, media, s),
             formulation.formulas)

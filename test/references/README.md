@@ -117,6 +117,10 @@ The `Zin` rows of the three cases of bare wires come from the reference problems
 `problems.jl`, computed with `trace = true` on this tree. They include the permittivity of the
 conductors, which changes `Zin` by up to 4.8e-12 of its diagonal, at 10 MHz.
 
+The `Zg` rows of the four cases of wires also come from those problems, on this tree. Each
+Sommerfeld integral of `:martins2026` runs on the path that its coefficients give, which changes
+`Zg` by up to 5.4e-12 of its diagonal.
+
 The comment lines give the conductors and the cables in row and column order, and the units. Each
 row is one entry of one matrix: `source` (`analytical`), `frequency_hz`, `matrix`, `row`, `column`,
 `real`, `imaginary`.
@@ -132,8 +136,8 @@ each copy gives its data rows again, byte for byte.
 
 | File | Run |
 |---|---|
-| `two_bare_wires/stages.csv` | `20261025-151919`, and `problems.jl` with `trace = true` for `Zin` |
-| `two_insulated_wires/stages.csv` | `20261025-151919` |
+| `two_bare_wires/stages.csv` | `20261025-151919`, and `problems.jl` with `trace = true` for `Zin` and `Zg` |
+| `two_insulated_wires/stages.csv` | `20261025-151919`, and `problems.jl` with `trace = true` for `Zg` |
 | `two_insulated_wires/stages-gamma.csv` | `20261025-152032` |
 | `coaxial_circular_strands/stages.csv` | `20261025-151920` |
 | `coaxial_rectangular_strands/stages.csv` | `20261025-152029` |

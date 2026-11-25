@@ -1,43 +1,108 @@
 """
 $(TYPEDEF)
 
-Represent the integral of an integrand over ``[0, \\infty)`` along a complex path. The
-integrand is a function of the spectral coordinate ``\\lambda`` and includes the weights of its
-formula. [`integrate`](@ref) applies the path's Jacobian. Each earth-return formula with an
-integral in ``\\lambda`` evaluates it by `integrate` on a `SpectralIntegral`, with the method
-of the section `integral` of its options.
+Represent a Sommerfeld integral of two half-spaces over ``[0, \\infty)``, along a complex path:
+
+```math
+\\mathcal{S} = \\int_0^\\infty \\sum_k c_k \\frac{N_k(a)}{D_k(a)} M_k(\\lambda)
+    e^{w_k - \\sum_t a_t h_{kt}}
+    \\Bigl[1 - e^{-\\sum_t a_t \\Delta h_{kt}}\\Bigr]
+    \\cos(\\lambda y) \\, \\mathrm{d}\\lambda, \\qquad
+a_t = \\sqrt{\\lambda^2 + \\kappa_t^2}.
+```
+
+The integrand is this one expression, and the integral contains no function. An earth-return
+formula gives the coefficients of its terms. Each term ``k`` is a named tuple with the keys
+of the table. [`integrate`](@ref) evaluates the integral with the method of the section
+`integral` of the formula's options.
+
+The key `r` gives the mean ``M_k = J_0(\\lambda r_k)``, and the key `Δr` gives
+``M_k = J_0(\\lambda \\Delta r_k) - 1``. A term without either key has ``M_k = 1``. A term has the
+last bracket only with the key `Δh`.
+
+| Symbol | Quantity | Place |
+| --- | --- | --- |
+| ``\\kappa_t`` | wavenumber of medium ``t`` \\[1/m\\], whose sign selects the sheet of ``a_t`` | field `κ` |
+| ``y`` | horizontal separation of the cosine \\[m\\] | field `y` |
+| ``c_k`` | constant factor of the term, 1 by default | key `c` |
+| ``N_k`` | numerator: the coefficients ``(n_1, n_2)`` of ``n_1 a_1 + n_2 a_2``, 1 by default | key `n` |
+| ``D_k`` | denominator: its factors, each the coefficients ``(d_1, d_2)`` of ``d_1 a_1 + d_2 a_2`` | key `d` |
+| ``h_{kt}`` | vertical distance of the term in medium ``t`` \\[m\\] | key `h` |
+| ``r_k`` | radius of the mean ``J_0(\\lambda r_k)`` at the interface \\[m\\] | key `r` |
+| ``\\Delta r_k`` | radius of the mean less its value on the axis, ``J_0(\\lambda \\Delta r_k) - 1`` \\[m\\] | key `Δr` |
+| ``\\Delta h_{kt}`` | vertical length in medium ``t`` between the two heights of the bracket \\[m\\] | key `Δh` |
+| ``w_k`` | real exponent added to that of the term \\[dimensionless\\], 0 by default | key `w` |
+| ``\\lambda_0``, ``\\zeta`` | knee and step of the path \\[1/m\\] | field `path` |
+| ``\\pm\\mathrm{j}\\kappa_t`` | branch points of the first and the last medium \\[1/m\\] | field `branch_points` |
+| ``\\lambda_p`` | poles, the zeros of the factors of the denominators \\[1/m\\] | field `poles` |
+|  | real scales of the path \\[1/m\\] | field `breakpoints` |
+
+The root ``a_t`` is the principal square root with the sign that gives ``\\kappa_t`` at
+``\\lambda = 0``. A zero ``\\kappa_t`` gives ``a_t = \\lambda``.
+
+`SommerfeldIntegral(κ, y, terms...)` lays the path from the coefficients. The constructor
+with every field takes the path, the branch points, the poles and the breakpoints as given.
 
 $(TYPEDFIELDS)
 """
-struct SpectralIntegral{F <: Function, C <: Number}
-    "Complete integrand in the spectral coordinate λ of its formula, the path's Jacobian excluded."
-    integrand::F
-    "Path of the integral: λ equals ζ times t, for t ≥ 0 \\[1/m\\]."
-    ζ::C
+struct SommerfeldIntegral{K <: Tuple, Y <: Number, T <: Tuple, C <: Number, B <: Tuple,
+    P <: Tuple, Q <: Tuple}
+    "Wavenumber of each medium \\[1/m\\]. Its sign selects the sheet of the root of that medium."
+    κ::K
+    "Horizontal separation of the cosine \\[m\\]."
+    y::Y
+    "Terms of the integrand, each a named tuple of coefficients."
+    terms::T
+    "Knee λ₀ and step ζ of the path \\[1/m\\]. The path is the ray λ = ζ u from the knee λ₀ = 0, for u ≥ 0."
+    path::Tuple{C, C}
+    "Branch points of the first and the last medium \\[1/m\\]."
+    branch_points::B
+    "Poles of the integrand \\[1/m\\]. A zero entry is no pole."
+    poles::P
+    "Real scales of the path \\[1/m\\]. A zero entry is no scale."
+    breakpoints::Q
 end
 
 """
 $(TYPEDSIGNATURES)
 
-Evaluate an integral along its path by adaptive Gauss–Kronrod quadrature with QuadGK.
-Substitute ``\\lambda = \\zeta u`` for ``u \\geq 0`` and transform ``u`` into ``t``:
+Evaluate a Sommerfeld integral along its path by adaptive Gauss–Kronrod quadrature with
+QuadGK. Substitute ``\\lambda = \\zeta u`` for ``u \\geq 0`` and transform ``u`` into ``t``:
 
 ```math
 \\int_0^{\\infty} g(\\zeta u)\\,\\zeta\\,\\mathrm{d}u
 = \\int_0^1 \\zeta\\, g\\!\\left(\\frac{\\zeta t}{1-t}\\right)\\frac{\\mathrm{d}t}{(1-t)^2}.
 ```
 
-Here ``g`` is the integrand and ``\\zeta`` the path. Map each breakpoint ``u_b`` to
-``t_b = u_b / (1 + u_b)`` in ``[0, 1)`` and seed one segment between adjacent points. The error
-norm is the magnitude of the nominal value.
+Here ``g`` is the integrand of [`SommerfeldIntegral`](@ref) and ``\\zeta`` the step of its
+path.
+
+The quadrature subdivides at points of the coordinate ``u``. Each nonzero breakpoint
+contributes half, once, and twice its value. Each branch point and each nonzero pole
+contributes up to five positive points around its projection on the path. Bridge gaps by
+factors of four, divide points by ``|\\zeta|``, include zero and one, then sort and remove
+duplicates. Map each point ``u_b`` to ``t_b = u_b / (1 + u_b)`` in ``[0, 1)`` and seed one
+segment between adjacent points. The error norm is the magnitude of the nominal value.
+
+The exponent of a term takes each root in the form
+
+```math
+a_t - \\lambda = \\frac{\\kappa_t^2}{a_t + \\lambda},
+```
+
+which has no cancellation for a large ``\\lambda``. The cosine is the mean of two
+exponentials, and the mean ``J_0`` is the exponentially scaled Bessel function. The bracket
+of the key `Δh` is `-expm1` of its exponent. With the key `Δr` the mean is `i0m1` of
+``\\mathrm{j} \\Delta r \\lambda`` for a nominal ``|\\Delta r \\lambda| < 0.5``. Above, it is the
+scaled Bessel term less the term without the mean.
 
 # Arguments
 
-- `integral`: integrand and its path.
+- `integral`: Sommerfeld integral with its path.
 - `Val(:quad)`: adaptive quadrature method tag.
 - `section`: controls `rtol`, `atol`, and `maxevals` from [`defaults`](@ref).
-- `buffers`: computation arrays. The `points` of the `integral` block are the breakpoints in
-  the coordinate ``u``, finite and nonnegative.
+- `buffers`: computation arrays with the `integral` block. The method writes the points
+  into `points` of that block.
 
 # Returns
 
@@ -53,10 +118,48 @@ produces a warning. The method still returns the value.
 
 - Throws `DomainError` for a negative or nonfinite breakpoint, or a nonfinite integral
   value.
+- Throws `DomainError` for a step of the path that gives a nonfinite point.
 """
-function integrate(integral::SpectralIntegral, ::Val{:quad}, section::NamedTuple, buffers)
+function integrate(integral::SommerfeldIntegral, ::Val{:quad}, section::NamedTuple, buffers)
     block = buffers.integral
     R = eltype(block.mapped)
+    (; κ, y, terms) = integral
+    ζ = last(integral.path)
+    magnitude = R(abs(ζ))
+    rotation = ζ / magnitude
+    empty!(block.scales)
+    for scale in integral.breakpoints
+        isfinite(scale) && scale >= 0 ||
+            throw(DomainError(scale, "breakpoints must be finite nonnegative real scales"))
+        iszero(scale) || push!(block.scales, R(scale))
+    end
+    unique!(sort!(block.scales; alg = Base.Sort.QuickSort))
+    points = empty!(block.points)
+    push!(points, zero(R))
+    for scale in block.scales
+        append!(points, (scale / 2, scale, 2scale))
+    end
+    for location in (integral.branch_points..., integral.poles...)
+        projected = location / rotation
+        centre = R(real(projected))
+        centre > 0 || continue
+        width = max(R(abs(imag(projected))), 64eps(R) * centre)
+        for offset in (-4, -1, 0, 1, 4)
+            point = centre + offset * width
+            point > 0 && isfinite(point) && push!(points, point)
+        end
+    end
+    unique!(sort!(points; alg = Base.Sort.QuickSort))
+    for i in 2:(length(points) - 1)
+        point = 4points[i]
+        while point < points[i + 1]
+            push!(points, point)
+            point *= 4
+        end
+    end
+    points ./= magnitude
+    push!(points, one(R))
+    unique!(sort!(points; alg = Base.Sort.QuickSort))
     mapped = empty!(block.mapped)
     push!(mapped, zero(R))
     for point in block.points
@@ -73,11 +176,52 @@ function integrate(integral::SpectralIntegral, ::Val{:quad}, section::NamedTuple
             segbuf = block.seed, norm = z -> abs(nominal(z)))
         append!(seeds, block.seed)
     end
-    ζ = integral.ζ
+    # The root of each medium on its sheet: the sign that gives κ at the origin.
+    κ² = map(k -> k^2, κ)
+    sheet = map(k -> real(sqrt(nominal(k)^2) * conj(nominal(k))) < 0 ? -1 : 1, κ)
     value,
-    estimate = quadgk(t -> begin
+    estimate = quadgk(
+        t -> begin
             scale = inv(one(R) - t)
-            ζ * integral.integrand(ζ * (t * scale)) * scale^2
+            λ = ζ * (t * scale)
+            a = map((k, k², σ) -> iszero(k) ? λ : σ * sqrt(λ^2 + k²), κ, κ², sheet)
+            ζ *
+            sum(map(terms) do term
+                n, Δh, h = get(term, :n, ()), get(term, :Δh, ()), term.h
+                amplitude = get(term, :c, 1) *
+                            (isempty(n) ? 1 : n[1] * a[1] + n[2] * a[2]) /
+                            prod(map(d -> d[1] * a[1] + d[2] * a[2], term.d))
+                isempty(Δh) ||
+                    (amplitude *= -expm1(-(a[1] * Δh[1] + a[2] * Δh[2])))
+                exponent = get(term, :w, 0) -
+                           (iszero(h[1]) || iszero(κ²[1]) ? zero(λ) :
+                            h[1] * κ²[1] / (a[1] + λ)) -
+                           (iszero(h[2]) || iszero(κ²[2]) ? zero(λ) :
+                            h[2] * κ²[2] / (a[2] + λ))
+                H = h[1] + h[2]
+                r, Δr = get(term, :r, 0), get(term, :Δr, ())
+                if !isempty(Δr)
+                    growth = abs(imag(Δr * λ))
+                    plain = (exp(exponent - (H + im * y) * λ) +
+                             exp(exponent - (H - im * y) * λ)) / 2
+                    abs(nominal(Δr * λ)) < 0.5 &&
+                        return amplitude * plain * i0m1(im * (Δr * λ))
+                    weight = (exp(exponent - (H + im * y) * λ + growth) +
+                              exp(exponent - (H - im * y) * λ + growth)) / 2
+                    return amplitude *
+                           ((iszero(abs(nominal(weight))) ? zero(weight) :
+                             weight * besseljx(0, Δr * λ)) - plain)
+                end
+                if iszero(r)
+                    return amplitude * (exp(exponent - (H + im * y) * λ) +
+                            exp(exponent - (H - im * y) * λ)) / 2
+                end
+                growth = abs(imag(r * λ))
+                weight = (exp(exponent - (H + im * y) * λ + growth) +
+                          exp(exponent - (H - im * y) * λ + growth)) / 2
+                return iszero(abs(nominal(weight))) ? amplitude * weight :
+                       amplitude * weight * besseljx(0, r * λ)
+            end) * scale^2
         end, zero(R),
         one(R); rtol = section.rtol, atol = section.atol,
         maxevals = section.maxevals, segbuf = block.segments,
@@ -90,6 +234,43 @@ function integrate(integral::SpectralIntegral, ::Val{:quad}, section::NamedTuple
             maxevals=section.maxevals)
     end
     return value, estimate
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Evaluate the modified Bessel difference without subtraction near zero:
+
+```math
+I_0(z)-1=\\sum_{n=1}^{\\infty}\\frac{(z^2/4)^n}{(n!)^2}.
+```
+
+Here ``I_0`` is the modified Bessel function of order zero. For nominal ``|z|\\leq0.5``,
+sum at most 1000 terms and stop when another term leaves the sum unchanged. Otherwise,
+evaluate ``e^{|\\operatorname{Re}z|}I_{0,\\mathrm{scaled}}(z)-1`` with the exponentially
+scaled Bessel function.
+
+# Arguments
+
+- `z`: Bessel argument in \\[dimensionless\\].
+
+# Returns
+
+- The difference ``I_0(z)-1``, in \\[dimensionless\\].
+"""
+function i0m1(z)
+    if abs(nominal(z)) > 0.5
+        return besselix(0, z) * exp(abs(real(z))) - one(z)
+    end
+    term = z * z / 4
+    result = term
+    for n in 2:1000
+        term *= (z / (2n))^2
+        next = result + term
+        next == result && return next
+        result = next
+    end
+    return result
 end
 
 """
@@ -157,7 +338,7 @@ integrand values use `Complex{T}`.
 
 # Arguments
 
-- `SpectralIntegral`: integral type whose arrays the computation needs.
+- `SommerfeldIntegral`: integral type whose arrays the computation needs.
 - `Val(:quad)`: adaptive quadrature method tag.
 - `T`: numerical type of the formula.
 - `buffers`: arrays already allocated.
@@ -167,7 +348,8 @@ integrand values use `Complex{T}`.
 - `buffers` extended with the `integral` block. It holds breakpoint and scale vectors plus
   mapped points, QuadGK segment arrays, and a zero prototype.
 """
-function initialize_buffers(::Type{SpectralIntegral}, ::Val{:quad}, ::Type{T}, buffers) where {T}
+function initialize_buffers(
+        ::Type{SommerfeldIntegral}, ::Val{:quad}, ::Type{T}, buffers) where {T}
     R = typeof(nominal(one(T)))
     return merge(buffers,
         (integral = (
@@ -216,109 +398,89 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Construct the integral of `integrand` along a complex path. Choose the path and write the
-quadrature breakpoints in its dimensionless coordinate ``t`` into the `integral` block of
-`buffers`. The spectral coordinate is
+Construct a Sommerfeld integral and lay its path from the coefficients of its terms. The
+path is the ray ``\\lambda = \\zeta u`` for ``u \\geq 0``, from the knee ``\\lambda_0 = 0``:
 
 ```math
-\\lambda = \\zeta t, \\qquad \\zeta = R e^{\\mathrm{j}\\theta}, \\qquad
-R = \\max\\!\\left(\\max_m |k_m|,\\frac{1}{h}\\right), \\qquad
-h\\cos\\theta-y\\sin\\theta > 0.
+\\zeta = R e^{\\mathrm{j}\\theta}, \\qquad
+R = \\max\\!\\left(\\max_t |\\kappa_t|,\\frac{1}{h}\\right), \\qquad
+h\\cos\\theta-x\\sin\\theta > 0.
 ```
 
-Here ``h`` is `height`, ``y`` is `reach`, and ``k_m`` are medium wavenumbers. The angle is
+Here ``h`` is the least ``\\sum_t h_{kt}`` of the terms, and ``x`` is ``y`` plus the largest
+``r_k``. The angle is
 
 ```math
 \\theta = \\min\\left(\\frac{\\pi}{6},
-    \\arctan\\frac{h}{2 \\max(y, \\epsilon)},
+    \\arctan\\frac{h}{2 \\max(x, \\epsilon)},
     \\min_{p} \\frac{\\arg p}{2}\\right),
 ```
 
 where ``\\epsilon`` is the machine epsilon of the coordinate type and ``p`` runs over the
-branch points ``\\pm\\mathrm{j}k_m`` and the poles in the open first quadrant. These
-choices make the geometric weight ``e^{-h\\lambda}\\cos(y\\lambda)`` decay along the path.
+branch points and the poles in the open first quadrant. These choices make the geometric
+weight ``e^{-h\\lambda}\\cos(x\\lambda)`` decay along the path.
 
-Use nominal values for all decisions. The scales are nonzero wavenumber magnitudes, finite
-positive formula scales, and the reciprocal geometric decay. Each scale contributes half,
-once, and twice its value. Each singularity contributes up to five positive points around
-its projection. Bridge gaps by factors of four, divide points by ``R``, include zero and
-one, then sort and remove duplicates.
+The branch points are ``\\pm\\mathrm{j}\\kappa_t`` of the first and the last medium. A factor
+``d_1 a_1 + d_2 a_2`` of a denominator with two nonzero coefficients and
+``d_1^2 \\neq d_2^2`` gives the candidates
+
+```math
+\\lambda_p = \\pm\\sqrt{\\frac{d_2^2 \\kappa_2^2 - d_1^2 \\kappa_1^2}{d_1^2 - d_2^2}}.
+```
+
+A candidate is a pole where the factor vanishes on the roots of the path. Such a factor also
+gives the scales ``|\\kappa_2 d_2 / d_1|`` and ``|\\kappa_1 d_1 / d_2|``. For any other factor
+these entries are zero. The breakpoints are the magnitudes ``|\\kappa_t|`` and the scales of the
+factors. The reciprocal geometric decay is one more breakpoint. Use nominal values for all
+decisions.
 
 # Arguments
 
-- `integrand`: function of the spectral coordinate, the path's Jacobian excluded.
-- `buffers`: computation arrays with the `integral` block.
-- `wavenumbers`: tuple of medium wavenumbers \\[1/m\\].
-- `poles`: tuple of poles of the integrand \\[1/m\\]. Ignore zero entries.
-- `scales`: tuple of formula-specific spectral scales \\[1/m\\]. Only finite positive values
-  contribute.
-- `height`: sum of source and receiver distances from the interface \\[m\\].
-- `reach`: horizontal separation, with any receiver-radius allowance needed by the integrand
-  \\[m\\].
+- `κ`: tuple of the wavenumbers of the media \\[1/m\\]. The first and the last are the two
+  half-spaces.
+- `y`: horizontal separation of the cosine \\[m\\].
+- `terms`: named tuples of coefficients, with the keys of [`SommerfeldIntegral`](@ref).
 
 # Returns
 
-- The integral with its path ``\\zeta`` in \\[1/m\\]. The constructor also fills
-  `buffers.integral.points` with dimensionless breakpoints.
+- The integral with its path, branch points, poles and breakpoints, all in \\[1/m\\].
 
 # Errors
 
 - Throws `DomainError` when the geometric weight does not decay along the path.
 """
-function SpectralIntegral(integrand::F, buffers::NamedTuple, wavenumbers::Tuple,
-        poles::Tuple, scales::Tuple, height::Number, reach::Number) where {F <: Function}
-    block = buffers.integral
-    R = eltype(block.points)
-    angle = min(R(π) / 6, atan(R(nominal(height)) / (2max(R(nominal(reach)), eps(R)))))
-    locations = (map(k -> nominal(-im * k), wavenumbers)...,
-        map(k -> nominal(im * k), wavenumbers)..., map(nominal, poles)...)
-    for location in locations
+function SommerfeldIntegral(
+        κ::Tuple, y::Number, terms::Vararg{NamedTuple, N}) where {N}
+    R = real(typeof(nominal(first(κ))))
+    κ₁, κ₂ = nominal(first(κ)), nominal(last(κ))
+    height = R(minimum(map(term -> nominal(sum(term.h)), terms)))
+    reach = R(nominal(y) +
+              maximum(map(term -> nominal(max(get(term, :r, 0), get(term, :Δr, 0))), terms)))
+    # A factor of a denominator gives its zero on the sheet of κ, and its two scales.
+    sheet = map(k -> real(sqrt(k^2) * conj(k)) < 0 ? -1 : 1, (κ₁, κ₂))
+    singular = map(foldl((factors, term) -> (factors..., term.d...), terms; init = ())) do factor
+        d₁, d₂ = nominal(factor[1]), nominal(factor[2])
+        if iszero(d₁) || iszero(d₂) || d₁^2 == d₂^2
+            return (zero(κ₁), zero(R), zero(R))
+        end
+        λ_p = sqrt((d₂^2 * κ₂^2 - d₁^2 * κ₁^2) / (d₁^2 - d₂^2))
+        a = d₁ * sheet[1] * sqrt(λ_p^2 + κ₁^2)
+        b = d₂ * sheet[2] * sqrt(λ_p^2 + κ₂^2)
+        return (abs(a + b) <= sqrt(eps(R)) * (abs(a) + abs(b)) ? λ_p : zero(λ_p),
+            R(abs(κ₂ * d₂ / d₁)), R(abs(κ₁ * d₁ / d₂)))
+    end
+    branch_points = (-im * κ₁, -im * κ₂, im * κ₁, im * κ₂)
+    poles = (map(first, singular)..., map(x -> -first(x), singular)...)
+    angle = min(R(π) / 6, atan(height / (2max(reach, eps(R)))))
+    for location in (branch_points..., poles...)
         real(location) > 0 && imag(location) > 0 || continue
         angle = min(angle, atan(imag(location), real(location)) / 2)
     end
-    angle = R(angle)
-    empty!(block.scales)
-    for k in wavenumbers
-        iszero(nominal(k)) || push!(block.scales, R(abs(nominal(k))))
-    end
-    for scale in scales
-        value = R(nominal(scale))
-        isfinite(value) && value > 0 && push!(block.scales, value)
-    end
-    decay = R(nominal(height)) * cos(angle) - R(nominal(reach)) * sin(angle)
+    decay = height * cos(angle) - reach * sin(angle)
     decay > 0 ||
         throw(DomainError(angle, "spectral contour has a growing geometric weight"))
-    push!(block.scales, inv(decay))
-    unique!(sort!(block.scales; alg = Base.Sort.QuickSort))
-    points = empty!(block.points)
-    push!(points, zero(R))
-    for scale in block.scales
-        append!(points, (scale / 2, scale, 2scale))
-    end
-    rotation = cis(angle)
-    for location in locations
-        projected = location / rotation
-        centre = R(real(projected))
-        centre > 0 || continue
-        width = max(R(abs(imag(projected))), 64eps(R) * centre)
-        for offset in (-4, -1, 0, 1, 4)
-            point = centre + offset * width
-            point > 0 && isfinite(point) && push!(points, point)
-        end
-    end
-    unique!(sort!(points; alg = Base.Sort.QuickSort))
-    n = length(points)
-    for i in 2:(n - 1)
-        point = 4points[i]
-        while point < points[i + 1]
-            push!(points, point)
-            point *= 4
-        end
-    end
-    magnitude = max(maximum(k -> R(abs(nominal(k))), wavenumbers), inv(R(nominal(height))))
-    points ./= magnitude
-    push!(points, one(R))
-    unique!(sort!(points; alg = Base.Sort.QuickSort))
-    ζ = magnitude * cis(angle)
-    return SpectralIntegral{F, typeof(ζ)}(integrand, ζ)
+    ζ = max(R(abs(κ₁)), R(abs(κ₂)), inv(height)) * cis(angle)
+    return SommerfeldIntegral(κ, y, terms, (zero(ζ), ζ), branch_points, poles,
+        (R(abs(κ₁)), R(abs(κ₂)), map(x -> x[2], singular)..., map(last, singular)...,
+            inv(decay)))
 end
