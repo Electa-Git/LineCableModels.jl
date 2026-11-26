@@ -194,9 +194,11 @@ Return the declared options of the earth-return formula `Formula{:martins2026}`.
 # Returns
 
 - `integral`: the default integration selection, `integrate => :quad`.
+- `Γ`: the prescribed longitudinal wavenumber: one value \\[1/m\\], or an `EarthLayer` whose
+  propagation constant the formula takes at each frequency. Default: none, `()`.
 """
 function defaults(::Type{Formula{:martins2026}})
-    return (integral = integrate => :quad,)
+    return (integral = integrate => :quad, Γ = ())
 end
 
 """

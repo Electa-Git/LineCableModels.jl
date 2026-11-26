@@ -69,15 +69,25 @@ buried system refuses it. The remaining keywords are the options of the formulat
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `Γ` | `0` | longitudinal wavenumber in 1/m, one value or one per frequency |
 | `bundle` | `true` | merge the conductors that share a positive connection index |
 | `kron` | `true` | remove the conductors of connection index zero by [`eliminate!`](@ref) |
 | `transposition` | `false` | apply the ideal cyclic transposition |
 | `order` | `0` | highest harmonic order of the field around each member of an interior that the recipes keep |
 
-A formula declares the range of each quantity that it applies to: `:carson1926` applies at
-`Γ = 0` alone and to an earth of relative permeability 1. A computation with a value outside a
-range warns once for each formula and quantity, and computes.
+A formula declares the range of each quantity that it applies to: `:carson1926` applies to an
+earth of relative permeability 1. A computation with a value outside a range warns once for
+each formula and quantity, and computes.
+
+The formulas `:martins2026`, `:martins2024`, `:xue2018` and `:pettersson1999` read the
+longitudinal wavenumber Γ of the fields along the line, in 1/m. Each takes the prescribed
+wavenumber as its option `Γ`. One value holds at every frequency, as in
+`earth_impedance = :martins2026 => (Γ = 1e-3im,)`. A medium, written as the
+[`EarthLayer`](@ref) of its resistivity, relative permittivity and relative permeability, gives
+its propagation constant at each frequency. `Γ = EarthLayer(Inf, 1.0, 1.0)` is the wavenumber
+of the air, `jω/c`.
+
+The earth formulas of one formulation prescribe the same wavenumber. Where none prescribes one,
+the computation takes `Γ = 0`.
 
 The macro [`@formulation`](@ref) writes a formulation as a block, one keyword per line, and the
 tags [`@air`](@ref), [`@earth`](@ref) and [`@mixed`](@ref) write a selection per domain. The macro

@@ -132,7 +132,6 @@ formula of the formulation.
 | --- | --- | --- | --- |
 | `frequencies` | the frequencies of the scan | \\[Hz\\] | `problem` |
 | `mu_r_earth` | the relative permeability of each earth layer below the air | \\[dimensionless\\] | `problem` |
-| `Γ` | the modulus of the longitudinal wavenumber | \\[1/m\\] | `options` |
 | `mD` | the product ``m D`` of the deepest layer | \\[dimensionless\\] | `input`, `problem` |
 | `Δθ` | the distance of the temperature from `T0` of each conductor material | \\[K\\] | `problem` |
 | `wall` | ``(r_\\mathrm{ex} - r_\\mathrm{in}) / (r_\\mathrm{ex} + r_\\mathrm{in})`` of each tube with a hole | \\[dimensionless\\] | `input` |
@@ -153,8 +152,8 @@ outer radius of its tube.
 
 - `formula`: formula of a family.
 - `problem`: line-parameters problem.
-- `options`: options of a coaxial or finite-element formulation, with `Γ` \\[1/m\\]. The
-  coaxial formulation adds `order`.
+- `options`: options of a coaxial or finite-element formulation. The coaxial formulation adds
+  `order`.
 - `input`: numerical input of a coaxial computation.
 
 # Returns

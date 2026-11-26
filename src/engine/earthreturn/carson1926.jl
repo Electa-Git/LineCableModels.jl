@@ -36,7 +36,7 @@ The formula states ``J_{ij}`` as a [`SommerfeldIntegral`](@ref) with ``\\kappa =
 Formula(::Val{:carson1926})
 
 defaults(::Type{Formula{:carson1926}}) = (integral = integrate => :quad,)
-domain(::Formula{:carson1926}) = (mu_r_earth = 1.0 .. 1.0, Γ = 0.0 .. 0.0)
+domain(::Formula{:carson1926}) = (mu_r_earth = 1.0 .. 1.0,)
 
 validate(formula::Formula{:carson1926}, ::typeof(impedance!)) = formula
 function validate(formula::Formula{:carson1926}, t::Int, s::Int)

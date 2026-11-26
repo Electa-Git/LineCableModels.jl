@@ -23,7 +23,7 @@ gives the impedance alone. A computation warns for a magnetic earth layer.
 Formula(::Val{:saad1996})
 
 defaults(::Type{Formula{:saad1996}}) = (;)
-domain(::Formula{:saad1996}) = (mu_r_earth = 1.0 .. 1.0, Γ = 0.0 .. 0.0)
+domain(::Formula{:saad1996}) = (mu_r_earth = 1.0 .. 1.0,)
 
 validate(formula::Formula{:saad1996}, ::typeof(impedance!)) = formula
 function validate(formula::Formula{:saad1996}, t::Int, s::Int)

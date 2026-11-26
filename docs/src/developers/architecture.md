@@ -275,7 +275,7 @@ CoaxialFormulation(; internal_impedance = :default, insulation_impedance = :defa
     insulation_admittance = :default, semicon_admittance = :default,
     earth_impedance = :default, earth_admittance = :default, shunt = :default,
     resistivity = :default, earth_properties = :default, equivalent_earth = :default,
-    Γ = complex(0.0), bundle = true, kron = true, transposition = false, order = 0)
+    bundle = true, kron = true, transposition = false, order = 0)
 ```
 
 Both earth slots are typed by one family, `EarthReturn`. Each records one formula per domain of
@@ -298,9 +298,10 @@ A formula of the family gives the impedance, the potential coefficients, or both
 methods it defines. A formula in a slot whose quantity it does not give is refused at
 construction. Formulas of one identifier among the six places must be equal, because a formula
 that gives both quantities is one computation. The constructor stores each distinct formula
-once in the field `formulas`, so `to_buffer!` runs once per formula and frequency. At a nonzero
-`Γ`, a computation warns for each formula that does not read it: its `domain` declares
-`Γ = 0.0 .. 0.0`.
+once in the field `formulas`, so `to_buffer!` runs once per formula and frequency. A formula
+that reads the longitudinal wavenumber declares the option `Γ`, the prescribed one. The
+constructor refuses two earth formulas that prescribe different wavenumbers, because a
+computation has one point.
 
 The slots `earth_properties` and `equivalent_earth` hold formulas of one family, of two kinds.
 The law describes each layer of the earth model at a frequency. Then the model reduces the
@@ -360,8 +361,8 @@ At each frequency the loop runs these steps in order.
    region. The equivalent earth of the frequency comes from the buffers.
 2. The series matrix inside each cable, by the loop recursion of the surface impedances.
 3. The potential matrix inside each cable, by the series chain of the layers.
-4. The point of the prescribed wave: the longitudinal wavenumber of the option `Γ`, and the
-   transverse wavenumber of each medium.
+4. The point of the prescribed wave: the longitudinal wavenumber of the option `Γ` of the
+   earth formulas, and the transverse wavenumber of each medium.
 5. The method of `solve!` on the matrices of one frequency, at that point.
 
 That method runs these steps in order. It leaves `Zin` and `Pin` as the frequency has them.

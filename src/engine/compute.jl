@@ -33,6 +33,35 @@ function admittivity(layer::Union{EarthLayer, EquivalentEarthLayer}, s::Complex)
     return admittivity(layer.rho, layer.eps_r, s)
 end
 
+"""
+    Γx(Γ, s)
+
+Return the longitudinal wavenumber that the prescription `Γ` of the earth formulas gives at
+the complex frequency `s`. Without a prescription it is zero. Under a value it is that value,
+and under a medium the propagation constant of the medium:
+
+```math
+\\Gamma_x = \\sqrt{\\hat{z} \\hat{y}}, \\qquad \\hat{z} = s \\mu_0 \\mu_r, \\qquad
+\\hat{y} = \\frac{1}{\\rho} + s \\varepsilon_0 \\varepsilon_r,
+```
+
+where ``\\rho`` is the resistivity \\[Ω·m\\], ``\\varepsilon_r`` the relative permittivity
+and ``\\mu_r`` the relative permeability of the medium \\[dimensionless\\].
+
+# Arguments
+
+- `Γ`: `()` for none, a number \\[1/m\\], or the [`EarthLayer`](@ref) of the medium.
+- `s`: complex frequency \\[1/s\\].
+
+# Returns
+
+- The longitudinal wavenumber \\[1/m\\].
+"""
+function Γx end
+Γx(::Tuple{}, s::Complex) = zero(s)
+Γx(Γ::Number, ::Complex) = Γ
+Γx(medium::EarthLayer, s::Complex) = sqrt(s * (μ₀ * medium.mu_r) * admittivity(medium, s))
+
 # A conductor takes its resistivity at the temperature by the resistivity law of the
 # formulation.
 function admittivity(formulation::Union{CoaxialFormulation, FEM},
@@ -130,7 +159,7 @@ A formula reads these terms and derives everything else itself:
 | `ŷ_i = 1/ρ_i + s ε₀ ε_r,i`, the admittivity of conductor `i`, with its resistivity at the operating temperature by the resistivity law, and `ẑ_i = s μ₀ μ_r,i`, its impedivity | `buffers.conductor.ŷ[i]`, `buffers.conductor.ẑ[i]` | per frequency, by `to_buffer!` of the formulation |
 | `ẑ_i = s μ₀ μ_r,i`, the impedivity of the dielectric interval of conductor `i`, with the helical correction of its permeability | `buffers.insulation.ẑ[i]` | per frequency, by `to_buffer!` of the formulation |
 | `ŷ_l`, the admittivity of dielectric layer `l`, by its law, and `ẑ_l = s μ₀ μ_r,l` | `buffers.dielectric.ŷ[l]`, `buffers.dielectric.ẑ[l]` | per frequency, by `to_buffer!` of the formulation |
-| `Γ_x`, the longitudinal wavenumber | `buffers.Γx[]` | per frequency, in `solve!`, from the option `Γ` |
+| `Γ_x`, the longitudinal wavenumber | `buffers.Γx[]` | per frequency, in `solve!`, from the option `Γ` of the earth formulas |
 | media as the law describes them and the model reduces them | `media[t]`, with `rho`, `eps_r`, `mu_r` | once, in `initialize_buffers` |
 | `ŷ_t = 1/ρ_t + s ε₀ ε_r,t`, the admittivity of medium `t`, and `ẑ_t = s μ₀ μ_r,t`, its impedivity | `buffers.earth.ŷ[t]`, `buffers.earth.ẑ[t]` | per frequency, by `to_buffer!` of the formulation |
 | `κ_t = sqrt(ẑ_t ŷ_t − Γ_x²)`, the transverse wavenumber of medium `t`, the root with a positive real part | `buffers.earth.κ[t]` | per frequency, in `solve!`, with `Γ_x` |
@@ -434,9 +463,10 @@ $(TYPEDSIGNATURES)
 
 Write the series impedances and shunt admittances at every frequency of the problem. At each
 frequency ``f`` \\[Hz\\], fill the terms of every region by [`to_buffer!`](@ref), and write
-the matrices inside the cables. Set the point of the prescribed wave: the longitudinal
-wavenumber ``\\Gamma_x`` of the option `Γ`, and for each medium the transverse wavenumber
-with a positive real part,
+the matrices inside the cables. Set the point of the prescribed wave. Its longitudinal
+wavenumber ``\\Gamma_x`` is the one that the earth formulas prescribe by their option `Γ`,
+and zero where none prescribes one. Each medium takes the transverse wavenumber with a
+positive real part,
 
 ```math
 \\kappa_t = \\sqrt{\\hat{z}_t \\hat{y}_t - \\Gamma_x^2}, \\qquad s = \\mathrm{j} 2 \\pi f.
@@ -469,7 +499,11 @@ function solve!(
         options::ComputationOptions
 ) where {T <: Real}
     (; earth, Zin, Pin, Zg, Pg) = buffers
-    Γ = formulation.options.Γ
+    # What the earth formulas prescribe for the longitudinal wavenumber: none, one value, or a
+    # medium.
+    Γ = foldl((a, b) -> a === () ? b : a,
+        map(formula -> hasproperty(formula.options, :Γ) ? formula.options.Γ : (),
+            formulation.formulas))
     for (k, f) in enumerate(problem.frequencies)
         s = Complex{T}(im * (2 * π * f))
         media = (first(problem.earth.layers), earth.equivalent[k])
@@ -480,7 +514,7 @@ function solve!(
         potential!(formulation.shunt, Pin, buffers, input, s)
         # The point of the prescribed wave has the longitudinal wavenumber of the frequency. Each
         # medium takes the transverse wavenumber with a positive real part.
-        buffers.Γx[] = Γ[min(k, lastindex(Γ))]
+        buffers.Γx[] = Γx(Γ, s)
         earth.κ .= sqrt.(earth.ẑ .* earth.ŷ .- buffers.Γx[]^2)
         solve!(view(Z,:,:,k), view(Y,:,:,k), formulation, buffers, input, media, s)
         if options.trace

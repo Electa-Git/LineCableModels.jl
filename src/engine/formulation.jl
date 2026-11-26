@@ -43,7 +43,7 @@ struct CoaxialFormulation{
     equivalent_earth::E
     "Distinct formulas of the slots, computed once at construction."
     formulas::L
-    "Options: the longitudinal wavenumber `Γ` \\[1/m\\] and the reductions."
+    "Options: the reductions and the highest harmonic order."
     options::O
     function CoaxialFormulation(
             internal_impedance::I, insulation_impedance::D, insulation_admittance::K,
@@ -82,7 +82,7 @@ struct CoaxialFormulation{
 end
 
 function defaults(::Type{CoaxialFormulation})
-    return (Γ = complex(0.0), bundle = true, kron = true, transposition = false, order = 0)
+    return (bundle = true, kron = true, transposition = false, order = 0)
 end
 
 """
@@ -108,13 +108,17 @@ equal formulas.
 - `earth_properties`: frequency law of each earth layer. Default: `:constant`.
 - `equivalent_earth`: model of the equivalent earth of the layers below the air. Default:
   `:bottommost`.
-- `Γ`: longitudinal wavenumber \\[1/m\\], one value or one per frequency. Default: `0`.
 - `bundle`: merge conductors with the same positive connection index. Default: `true`.
 - `kron`: remove conductors with connection index zero by [`eliminate!`](@ref). Default:
   `true`.
 - `transposition`: apply ideal cyclic transposition. Default: `false`.
 - `order`: highest harmonic order of the field around each member of an interior that the
   recipes keep. Default: `0`.
+
+An earth-return formula that reads the longitudinal wavenumber takes the prescribed one as
+its option `Γ`. The option is one value \\[1/m\\], or a medium as an [`EarthLayer`](@ref),
+whose propagation constant the formula takes at each frequency. The earth formulas of one formulation prescribe the same wavenumber.
+Where none prescribes one, the computation takes `Γ = 0`.
 
 # Returns
 
@@ -134,7 +138,8 @@ concentric cables does not read `order`.
 - Throws `DomainError` for an earth formula that does not give the quantity of its slot.
 - Throws `DomainError` for a model of the equivalent earth in `earth_properties`, or a law in
   `equivalent_earth`.
-- Throws `DomainError` when `Γ` is empty or nonfinite.
+- Throws `DomainError` when an earth formula prescribes a nonfinite `Γ`.
+- Throws `ArgumentError` when two earth formulas prescribe different `Γ`.
 - Throws `DomainError` when `order` is negative.
 """
 function CoaxialFormulation(;
@@ -183,9 +188,16 @@ function validate(earth::Tuple{EarthReturn.Formula{ID}, EarthReturn.Formula{ID}}
     return earth
 end
 
-# Formulas of two identifiers give each the quantity of its own slot.
-function validate(earth::Tuple{EarthReturn.Formula, EarthReturn.Formula},
-        ::Type{CoaxialFormulation})
+# Formulas of two identifiers give each the quantity of its own slot. Where both read the
+# longitudinal wavenumber, they prescribe the same one: a computation has one point.
+function validate(earth::Tuple{EarthReturn.Formula{A}, EarthReturn.Formula{B}},
+        ::Type{CoaxialFormulation}) where {A, B}
+    a, b = earth
+    hasproperty(a.options, :Γ) && hasproperty(b.options, :Γ) &&
+        a.options.Γ != b.options.Γ &&
+        throw(ArgumentError(
+            "the earth formulas :$A and :$B prescribe different Γ; the earth formulas of one " *
+            "formulation prescribe the same longitudinal wavenumber"))
     return earth
 end
 
@@ -380,55 +392,26 @@ function select(::Type{CoaxialFormulation},
 end
 
 # Γ is one finite value, or one finite value per frequency.
-function validate(options::FormulationOptions{<:Union{CoaxialFormulation, FEM}})
+function validate(options::FormulationOptions{FEM})
     Γ = options.Γ
     !isempty(Γ) && all(isfinite, Γ) || throw(DomainError(Γ,
         "the option Γ must be finite: one value, or one value per frequency"))
     return options
 end
 
-# The highest order is a nonnegative integer, and the method of every formulation checks Γ.
+# The highest order is a nonnegative integer.
 function validate(options::FormulationOptions{CoaxialFormulation})
     options.order >= 0 || throw(DomainError(options.order,
         "the option order must be a nonnegative integer: the highest harmonic order of the field around a member that the recipes keep"))
-    invoke(validate, Tuple{FormulationOptions{<:Union{CoaxialFormulation, FEM}}}, options)
     return options
 end
 
 """
 $(TYPEDSIGNATURES)
 
-Check that a vector longitudinal wavenumber has one entry per frequency.
-
-# Arguments
-
-- `problem`: line-parameters problem.
-- `options`: options of a formulation, with a scalar or vector `Γ` \\[1/m\\].
-
-# Returns
-
-- `problem`, unchanged.
-
-# Errors
-
-- Throws `DimensionMismatch` when a `Γ` vector and the frequency vector have different
-  lengths.
-"""
-function validate(problem::LineParametersProblem,
-        options::FormulationOptions{<:Union{CoaxialFormulation, FEM}})
-    Γ = options.Γ
-    ndims(Γ) == 0 || length(Γ) == length(problem.frequencies) ||
-        throw(DimensionMismatch(
-            "the option Γ has $(length(Γ)) values for $(length(problem.frequencies)) " *
-            "frequencies"))
-    return problem
-end
-
-"""
-$(TYPEDSIGNATURES)
-
-Check the options of the formulation against the frequencies, and the problem against each
-formula of the formulation.
+Check the prescribed longitudinal wavenumber of the finite-element formulation against the
+frequencies, and the problem against each formula of the formulation. A vector `Γ` has one
+entry per frequency.
 
 # Arguments
 
@@ -441,7 +424,9 @@ formula of the formulation.
 
 # Errors
 
-- Throws the errors of [`validate(problem, options)`](@ref validate) and
+- Throws `DimensionMismatch` when a vector `Γ` of the finite-element formulation and the
+  frequency vector have different lengths.
+- Throws the errors of
   [`validate(problem, ::EarthReturn.Formula{:martins2026})`](@ref validate).
 - Throws `DomainError` when a terminal has no conductor region of finite resistivity.
   The internal-impedance formula computes the surfaces of a tube of finite resistivity.
@@ -450,7 +435,12 @@ formula of the formulation.
 """
 function validate(problem::LineParametersProblem,
         formulation::Union{CoaxialFormulation, FEM})
-    validate(problem, formulation.options)
+    # The finite-element formulation has a wavenumber of its own. The coaxial one has none.
+    Γ = hasproperty(formulation.options, :Γ) ? formulation.options.Γ : ()
+    Γ === () || ndims(Γ) == 0 || length(Γ) == length(problem.frequencies) ||
+        throw(DimensionMismatch(
+            "the option Γ has $(length(Γ)) values for $(length(problem.frequencies)) " *
+            "frequencies"))
     map(formula -> validate(problem, formula), formulation.formulas)
     return problem
 end
@@ -582,8 +572,8 @@ function validate(input::CoaxialInput, formulation::CoaxialFormulation,
     return input
 end
 
-# The quantities of a problem and of a formulation's Γ: the hull of each one's nominal values,
-# empty where the problem has none.
+# The quantities of a problem are the hull of each one's nominal values, empty where the
+# problem has none.
 function domain(problem::LineParametersProblem{T},
         options::FormulationOptions{<:Union{CoaxialFormulation, FEM}}) where {T <: Real}
     N = typeof(nominal(zero(T)))
@@ -591,7 +581,6 @@ function domain(problem::LineParametersProblem{T},
     return (
         frequencies = ClosedInterval(nominal(first(frequencies)), nominal(last(frequencies))),
         mu_r_earth = ClosedInterval(extrema(layer -> nominal(layer.mu_r), Base.tail(earth.layers))...),
-        Γ = ClosedInterval(extrema(z -> abs(nominal(z)), options.Γ)...),
         Δθ = ClosedInterval(extrema(N[nominal(abs(temperature - region.source.material.T0))
                                       for region in system.regions
                                       if region.source.material isa CONDUCTOR])...))

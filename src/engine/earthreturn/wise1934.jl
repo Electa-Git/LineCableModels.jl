@@ -41,7 +41,7 @@ has these coefficients:
 Formula(::Val{:wise1934})
 
 defaults(::Type{Formula{:wise1934}}) = (integral = integrate => :quad,)
-domain(::Formula{:wise1934}) = (mu_r_earth = 1.0 .. 1.0, Γ = 0.0 .. 0.0)
+domain(::Formula{:wise1934}) = (mu_r_earth = 1.0 .. 1.0,)
 
 validate(formula::Formula{:wise1934}, ::typeof(impedance!)) = formula
 function validate(formula::Formula{:wise1934}, t::Int, s::Int)

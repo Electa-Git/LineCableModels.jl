@@ -16,9 +16,11 @@ using SpecialFunctions: besselk
             CableSystem, [wire, wire], [Placement(0.0, 1.0), Placement(1.0, 1.0)];
             connections = [(core = 1,), (core = 2,)], id = "overhead", line_length = 1.0)
         problem = LineParametersProblem(system, earth; frequencies)
-        for gamma in (zeros(ComplexF64, 2), im * 1.01 * 2π .* frequencies ./ 299792458)
-            formulation = CoaxialFormulation(earth_impedance = formula,
-                earth_admittance = formula, Γ = gamma)
+        for gamma in (0, EarthLayer(Inf, 1.0201, 1.0))
+            prescribed = Engine.EarthReturn.Formula(
+                Val(:pettersson1999); section..., Γ = gamma)
+            formulation = CoaxialFormulation(earth_impedance = prescribed,
+                earth_admittance = prescribed)
             result = compute(problem, formulation; trace = true)
             for k in eachindex(frequencies)
                 @test isfinite(result.trace.Zg[1, 2, k])
@@ -34,13 +36,15 @@ using SpecialFunctions: besselk
             connections = [(core = 1,)], id = "filament", line_length = 1.0)
         problem = LineParametersProblem(system, earth; frequencies)
         h, r = 1.0, 1e-3
-        for gamma in (zeros(ComplexF64, 2), im * 1.01 * 2π .* frequencies ./ 299792458)
-            formulation = CoaxialFormulation(earth_impedance = formula,
-                earth_admittance = formula, Γ = gamma)
+        for gamma in (0, EarthLayer(Inf, 1.0201, 1.0))
+            prescribed = Engine.EarthReturn.Formula(
+                Val(:pettersson1999); section..., Γ = gamma)
+            formulation = CoaxialFormulation(earth_impedance = prescribed,
+                earth_admittance = prescribed)
             result = compute(problem, formulation; trace = true)
             for (k, frequency) in enumerate(frequencies)
                 s = im * 2π * frequency
-                Γ = gamma[k]
+                Γ = Engine.Γx(prescribed.options.Γ, s)
                 σ₁, σ₂ = s * Engine.ε₀, 1 / 100 + s * Engine.ε₀
                 κ₁² = s * Engine.μ₀ * σ₁ - Γ^2
                 κ₂² = s * Engine.μ₀ * σ₂ - Γ^2
@@ -94,13 +98,15 @@ using SpecialFunctions: besselk
         system = build(
             CableSystem, [wire, wire], [Placement(0.0, 1.0), Placement(1.0, 2.0)];
             connections = [(core = 1,), (core = 2,)], id = "uneven", line_length = 1.0)
-        gamma = im * 1.01 * 2π .* frequencies ./ 299792458
+        prescribed = Engine.EarthReturn.Formula(
+            Val(:pettersson1999); section..., Γ = EarthLayer(Inf, 1.0201, 1.0))
         result = compute(LineParametersProblem(system, earth; frequencies),
-            CoaxialFormulation(earth_impedance = formula, earth_admittance = formula,
-                Γ = gamma); trace = true)
+            CoaxialFormulation(earth_impedance = prescribed, earth_admittance = prescribed);
+            trace = true)
         for (k, frequency) in enumerate(frequencies)
             K = result.trace.Zg[:, :, k] -
-                gamma[k]^2 / (im * 2π * frequency) *
+                Engine.Γx(prescribed.options.Γ, im * 2π * frequency)^2 /
+                (im * 2π * frequency) *
                 result.trace.Pg[:, :, k]
             @test isapprox(K[1, 2], K[2, 1]; rtol = 5e-11)
         end

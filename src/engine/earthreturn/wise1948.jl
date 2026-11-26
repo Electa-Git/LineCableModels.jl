@@ -38,7 +38,7 @@ has these coefficients:
 Formula(::Val{:wise1948})
 
 defaults(::Type{Formula{:wise1948}}) = (integral = integrate => :quad,)
-domain(::Formula{:wise1948}) = (mu_r_earth = 1.0 .. 1.0, Γ = 0.0 .. 0.0)
+domain(::Formula{:wise1948}) = (mu_r_earth = 1.0 .. 1.0,)
 
 validate(formula::Formula{:wise1948}, ::typeof(potential!)) = formula
 function validate(formula::Formula{:wise1948}, t::Int, s::Int)

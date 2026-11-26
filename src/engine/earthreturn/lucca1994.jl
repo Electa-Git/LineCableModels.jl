@@ -27,7 +27,7 @@ alone, so other formulas fill the air and earth places. A computation warns for 
 Formula(::Val{:lucca1994})
 
 defaults(::Type{Formula{:lucca1994}}) = (;)
-domain(::Formula{:lucca1994}) = (mu_r_earth = 1.0 .. 1.0, Γ = 0.0 .. 0.0)
+domain(::Formula{:lucca1994}) = (mu_r_earth = 1.0 .. 1.0,)
 
 validate(formula::Formula{:lucca1994}, ::typeof(impedance!)) = formula
 function validate(formula::Formula{:lucca1994}, t::Int, s::Int)

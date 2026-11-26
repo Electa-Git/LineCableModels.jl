@@ -48,7 +48,7 @@ interface.
 Formula(::Val{:pollaczek1926})
 
 defaults(::Type{Formula{:pollaczek1926}}) = (integral = integrate => :quad,)
-domain(::Formula{:pollaczek1926}) = (mu_r_earth = 1.0 .. 1.0, Γ = 0.0 .. 0.0)
+domain(::Formula{:pollaczek1926}) = (mu_r_earth = 1.0 .. 1.0,)
 
 validate(formula::Formula{:pollaczek1926}, ::typeof(impedance!)) = formula
 function validate(formula::Formula{:pollaczek1926}, t::Int, s::Int)

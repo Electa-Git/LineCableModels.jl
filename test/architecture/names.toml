@@ -110,7 +110,7 @@ nouns = ["formula", "formulas", "impedance", "potential", "admittivity", "resist
     "transposition", "integral", "reductions", "air", "domain", "terms", "path",
     "branch_points", "poles", "breakpoints"]
 qualifiers = ["coaxial", "internal", "kept", "eliminated", "enclosed", "sommerfeld", "lcm", "mixed"]
-symbols = ["Z", "Y", "r_ins_ex", "Λ", "κ", "i0m1", "ε₀", "μ₀"]
+symbols = ["Z", "Y", "r_ins_ex", "Λ", "κ", "i0m1", "ε₀", "μ₀", "γx"]
 
 [modules.Engine.verbs]
 to_buffer = "move a formula's per-frequency terms into its block of the buffers, or the formulation's into the base buffers"
@@ -267,7 +267,7 @@ AbstractShunt = "the supertype of the formulas that form the potential coefficie
 AbstractResistivity = "the supertype of the temperature laws of a conductor's resistivity"
 AbstractEarthProperties = "the supertype of the laws of the earth's properties and of the models of the equivalent earth"
 LineParametersProblem = "the cables of a line, the earth, the operating temperature and the frequencies of a scan"
-CoaxialFormulation = "the methodology of concentric tubes: the formula of each step, Γ and the reductions"
+CoaxialFormulation = "the methodology of concentric tubes: the formula of each step and the reductions"
 "@formulation" = "the formulation of a block of slot and option lines, lowered to the constructor"
 "@air" = "the selection of the air domain of an earth slot, merged with the tags after it"
 "@earth" = "the selection of the earth domain of an earth slot, merged with the tags after it"
@@ -294,7 +294,8 @@ reductions = "the conductor indices that the bundle and Kron reductions of a sys
 "solve!" = "a backend's loop over the problem's frequencies that fills Z and Y and, when traced, its stage matrices; on the matrices of one frequency, Z and Y at the point that the buffers hold"
 
 [register.Engine.private]
-"assemble!" = "write a matrix pair by pair from the formula of each pair's domain in a slot, air, earth or mixed, for the quantity of a tag"
+"Γx" = "the longitudinal wavenumber that the prescription of the earth formulas gives at a complex frequency: zero for none, the value written, or the propagation constant of a medium"
+"assemble!" ="write a matrix pair by pair from the formula of each pair's domain in a slot, air, earth or mixed, for the quantity of a tag"
 
 [register."Engine.InternalImpedance".public]
 Formula = "an internal-impedance formula, its identifier the type parameter"

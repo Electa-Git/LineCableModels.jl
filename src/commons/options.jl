@@ -112,6 +112,12 @@ select(default, value) = convert(typeof(default), value)
 # A complex option admits one value per frequency.
 select(default::Complex, values::AbstractVector) = convert(Vector{typeof(default)}, values)
 
+# An option whose default is none takes one finite value as a complex number.
+function select(::Tuple{}, value::Number)
+    isfinite(value) || throw(DomainError(value, "the option must be finite"))
+    return ComplexF64(value)
+end
+
 """
 $(TYPEDSIGNATURES)
 

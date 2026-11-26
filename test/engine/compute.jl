@@ -279,7 +279,9 @@ end
         Γ = 1.01im * 2π * f / 299792458
         formulation = CoaxialFormulation()
         scan = compute(insulated, formulation)
-        prescribed = compute(insulated, CoaxialFormulation(; Γ))
+        prescribed = compute(insulated,
+            CoaxialFormulation(; earth_impedance = :martins2026 => (; Γ),
+                earth_admittance = :martins2026 => (; Γ)))
         input = Engine.CoaxialInput(insulated, formulation.options)
         buffers = Engine.initialize_buffers(formulation, insulated, input)
         media = (first(insulated.earth.layers), buffers.earth.equivalent[k])
@@ -348,14 +350,10 @@ end
             bounded_pair(wire, 1.0, wires; id = "overhead"),
             CoaxialFormulation(earth_properties = :alipio2014))
         carson = CoaxialFormulation(
-            earth_impedance = :carson1926, earth_admittance = :ideal, Γ = 0.1im)
+            earth_impedance = :carson1926, earth_admittance = :ideal)
         @test_logs (:warn,
             "the formula :carson1926 holds for mu_r_earth in 1.0 .. 1.0; " *
-            "the computation has mu_r_earth in 300.0 .. 300.0") (:warn,
-            "the formula :carson1926 holds for Γ in 0.0 .. 0.0; " *
-            "the computation has Γ in 0.1 .. 0.1") (:warn,
-            "the formula :ideal holds for Γ in 0.0 .. 0.0; " *
-            "the computation has Γ in 0.1 .. 0.1") compute(
+            "the computation has mu_r_earth in 300.0 .. 300.0") compute(
             bounded_pair(wire, 1.0, wires; id = "overhead", mu_r = 300.0), carson)
         @test_logs (:warn,
             r"^the formula :wedepohl1973 holds for mD in 0\.0 \.\. 0\.25; the computation has mD in 2\.8099\d*e-5 \.\. 0\.8885\d*$") compute(

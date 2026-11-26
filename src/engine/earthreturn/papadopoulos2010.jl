@@ -52,7 +52,7 @@ the conductor itself.
 Formula(::Val{:papadopoulos2010})
 
 defaults(::Type{Formula{:papadopoulos2010}}) = (integral = integrate => :quad,)
-domain(::Formula{:papadopoulos2010}) = (Γ = 0.0 .. 0.0,)
+domain(::Formula{:papadopoulos2010}) = (;)
 
 validate(formula::Formula{:papadopoulos2010}, ::typeof(impedance!)) = formula
 validate(formula::Formula{:papadopoulos2010}, ::typeof(potential!)) = formula

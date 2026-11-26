@@ -25,7 +25,7 @@ gives the impedance alone. The source bounds the entries by ``|m r_i| < 0.25`` a
 Formula(::Val{:wedepohl1973})
 
 defaults(::Type{Formula{:wedepohl1973}}) = (;)
-domain(::Formula{:wedepohl1973}) = (Γ = 0.0 .. 0.0, mD = 0.0 .. 0.25)
+domain(::Formula{:wedepohl1973}) = (mD = 0.0 .. 0.25,)
 
 validate(formula::Formula{:wedepohl1973}, ::typeof(impedance!)) = formula
 function validate(formula::Formula{:wedepohl1973}, t::Int, s::Int)

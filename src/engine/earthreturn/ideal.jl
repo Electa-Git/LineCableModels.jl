@@ -22,7 +22,7 @@ the potential coefficients alone.
 Formula(::Val{:ideal})
 
 defaults(::Type{Formula{:ideal}}) = (;)
-domain(::Formula{:ideal}) = (Γ = 0.0 .. 0.0,)
+domain(::Formula{:ideal}) = (;)
 
 # The formula gives the potential coefficients alone.
 validate(formula::Formula{:ideal}, ::typeof(potential!)) = formula

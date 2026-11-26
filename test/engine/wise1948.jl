@@ -106,11 +106,9 @@ end
     @test_logs (:warn,
         "the formula :wise1948 holds for mu_r_earth in 1.0 .. 1.0; " *
         "the computation has mu_r_earth in 2.0 .. 2.0") compute(magnetic, formulation)
-    gamma = CoaxialFormulation(earth_admittance = :wise1948, Γ = 1e-3im)
-    @test_logs (:warn,
-        "the formula :wise1948 holds for Γ in 0.0 .. 0.0; " *
-        "the computation has Γ in 0.001 .. 0.001") LineCableModels.validate(
-        LineCableModels.domain(Dict(REFERENCES)["two_bare_wires"], gamma.options), gamma)
+    # The formula does not read the longitudinal wavenumber and has no option `Γ`.
+    @test_throws "unknown options (:Γ,)" CoaxialFormulation(
+        earth_admittance = :wise1948 => (Γ = 1e-3im,))
     @test_throws ArgumentError CoaxialFormulation(
         earth_admittance = :wise1948 => (integral = (rtol = -1.0,),))
     buffers = Engine.initialize_buffers(formulation, reference, input)

@@ -27,7 +27,7 @@ magnetic earth layer.
 Formula(::Val{:gary1976})
 
 defaults(::Type{Formula{:gary1976}}) = (;)
-domain(::Formula{:gary1976}) = (mu_r_earth = 1.0 .. 1.0, Γ = 0.0 .. 0.0)
+domain(::Formula{:gary1976}) = (mu_r_earth = 1.0 .. 1.0,)
 
 validate(formula::Formula{:gary1976}, ::typeof(impedance!)) = formula
 function validate(formula::Formula{:gary1976}, t::Int, s::Int)

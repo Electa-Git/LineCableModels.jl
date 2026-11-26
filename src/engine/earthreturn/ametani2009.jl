@@ -26,7 +26,7 @@ warns for a magnetic earth layer.
 Formula(::Val{:ametani2009})
 
 defaults(::Type{Formula{:ametani2009}}) = (;)
-domain(::Formula{:ametani2009}) = (mu_r_earth = 1.0 .. 1.0, Γ = 0.0 .. 0.0)
+domain(::Formula{:ametani2009}) = (mu_r_earth = 1.0 .. 1.0,)
 
 validate(formula::Formula{:ametani2009}, ::typeof(impedance!)) = formula
 function validate(formula::Formula{:ametani2009}, t::Int, s::Int)

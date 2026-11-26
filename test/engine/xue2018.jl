@@ -105,9 +105,12 @@ end
 
     @testset "two_insulated_wires gamma" begin
         frequencies = Dict(REFERENCES)["two_insulated_wires"].frequencies
-        Γ_k = im .* 1.01 .* (2π .* frequencies) ./ 299792458
-        gamma = CoaxialFormulation(earth_impedance = :xue2018,
-            earth_admittance = :xue2018, Γ = Γ_k)
+        # The rows hold Γ_k = j·1.01·2π·f_k/c: the propagation constant of a lossless medium
+        # with εr = 1.01².
+        medium = EarthLayer(Inf, 1.0201, 1.0)
+        Γ_k = [Engine.Γx(medium, im * (2π * f)) for f in frequencies]
+        gamma = CoaxialFormulation(earth_impedance = :xue2018 => (Γ = medium,),
+            earth_admittance = :xue2018 => (Γ = medium,))
         reference = Dict(REFERENCES)["two_insulated_wires"]
         input = Engine.CoaxialInput(reference, gamma.options)
         n = length(input.radius)
@@ -144,7 +147,8 @@ end
     end
 
     result = compute(Dict(REFERENCES)["two_bare_wires"],
-        CoaxialFormulation(earth_impedance = :xue2018, earth_admittance = :xue2018, Γ = 1e-3im))
+        CoaxialFormulation(earth_impedance = :xue2018 => (Γ = 1e-3im,),
+            earth_admittance = :xue2018 => (Γ = 1e-3im,)))
     @test result isa Engine.LineParameters
     @test_throws "treats no pair of a receiver in the air and a source in the air" compute(
         Dict(REFERENCES)["overhead_bare_wires"], formulation)
