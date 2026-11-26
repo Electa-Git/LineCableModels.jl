@@ -223,6 +223,20 @@ modal!
 modal!(formulation::CoaxialFormulation, M::AbstractMatrix, buffers, input::CoaxialInput, media, s)
 ```
 
+From one frequency to the next, a formula of the slot `modes` continues the modes. Each
+formula gives the eigenpairs of ``\mathbf Y \mathbf Z`` in the order of the predicted ones:
+
+```@docs
+Modes
+Modes.Formula(::Val{:chrysochos2014})
+Modes.Formula(::Val{:fan2009})
+Modes.Formula(::Val{:vieira2026})
+Modes.Formula(::Val{:wedepohl1996})
+Modes.FORMULAS
+Modes.Formula
+Modes.Formula(::Val{ID}; kw...) where {ID}
+```
+
 The recipes of the formulation and the programmatic methods of the formulas extend these
 functions of the engine. A method of a formula takes the formula first.
 

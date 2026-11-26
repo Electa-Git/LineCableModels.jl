@@ -146,7 +146,7 @@ end
             formulation.earth_impedance,
             (air = other, earth = other, mixed = other), formulation.shunt,
             formulation.resistivity, formulation.earth_properties, formulation.equivalent_earth,
-            formulation.options)
+            formulation.modes, formulation.options)
         @test_throws "two different :martins2026 formulas" CoaxialFormulation(;
             earth_impedance = :martins2026 => section)
         @test_throws DomainError CoaxialFormulation(; earth_impedance = :declared)

@@ -38,7 +38,7 @@ export bundle!, eliminate!, factorize!, transposition!, reductions
 export SommerfeldIntegral, integrate
 public CoaxialInput, domain, solve!, modal!, Λ, i0m1
 public InternalImpedance, InsulationImpedance, InsulationAdmittance, SemiconAdmittance,
-       EarthReturn, Shunt, Resistivity, EarthProperties
+       EarthReturn, Shunt, Resistivity, EarthProperties, Modes
 
 """
 $(TYPEDEF)
@@ -337,6 +337,7 @@ include("earthreturn/EarthReturn.jl")
 include("shunt/Shunt.jl")
 include("resistivity/Resistivity.jl")
 include("earthproperties/EarthProperties.jl")
+include("modes/Modes.jl")
 include("formulation.jl")
 include("backends.jl")
 include("result.jl")

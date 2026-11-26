@@ -105,7 +105,7 @@ make_blueprint = "reduce a cable to its equivalent: a design to its blueprint; a
 [modules.Engine]
 nouns = ["formula", "formulas", "impedance", "potential", "admittivity", "resistivity",
     "properties", "admittance", "semicon", "temperature",
-    "line_parameters", "gmsh", "fem", "earth_return", "shunt", "buffers", "trace",
+    "line_parameters", "gmsh", "fem", "earth_return", "shunt", "modes", "buffers", "trace",
     "frequencies", "input", "connection", "radius", "bundles", "exterior",
     "transposition", "integral", "reductions", "air", "domain", "terms", "path",
     "branch_points", "poles", "breakpoints"]
@@ -384,8 +384,18 @@ visacro2012 = "ρ(f) and ε_r(f) of a soil layer by Visacro and Alipio (2012, co
 martins2020 = "the equivalent conductivity of the described layers by Martins-Britto, Lopes and Rondineau (2020, commit 49c5bb69, earthprops/ehem/formulas/martinsbritto2020.jl)"
 xue2021 = "the equivalent propagation constant of the described layers by Xue and coauthors (2021, commit 49c5bb69, earthprops/ehem/formulas/xue2021.jl)"
 
+[register."Engine.Modes".public]
+Formula = "a formula of the modes, its identifier the type parameter"
+FORMULAS = "the identifiers of the family's formulas, which the unknown-identifier error prints"
+
+[register."Engine.Modes".formulas]
+chrysochos2014 = "the Levenberg–Marquardt continuation of each eigenpair of Y Z on the real system of S = A/γ₀² − I, by Chrysochos, Papadopoulos and Papagiannis (2014)"
+fan2009 = "the eigenpairs of Y Z matched to the predicted ones by the Hungarian algorithm, coalescent groups turned by the Procrustes rotation, by Fan and coauthors (2009)"
+vieira2026 = "the complex Levenberg–Marquardt continuation of each eigenpair of Y Z, then matched to the eigenpairs of S = A/γ₀² − I, the author's of 2026 after Vieira's eig_levenberg_marquardt"
+wedepohl1996 = "the Newton–Raphson continuation of each eigenpair of Y Z, by Wedepohl, Nguyen and Irwin (1996)"
+
 [register.BaseGeometry.public]
-gmd = "the geometric mean distance of two regions, each bounded by a contour, or of one region with itself"
+gmd ="the geometric mean distance of two regions, each bounded by a contour, or of one region with itself"
 Placement = "a planar translation and rotation relative to a parent frame"
 Segment = "a straight curve from its point p to its point q in the cross-section plane"
 Arc = "a circular curve of a radius about a placement, from its x-axis over a signed angular span"

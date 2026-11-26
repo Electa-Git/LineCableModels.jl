@@ -1,9 +1,9 @@
 """
 $(TYPEDEF)
 
-Select the formulas for a coaxial line-parameters computation, with the longitudinal
-wavenumber `Γ` \\[1/m\\] and matrix reductions as options.
-Equal earth formulas share one block at each frequency.
+Select the formulas for a coaxial line-parameters computation, with the matrix reductions
+and the highest harmonic order as options. Equal earth formulas share one block at each
+frequency.
 
 $(TYPEDFIELDS)
 """
@@ -18,6 +18,7 @@ struct CoaxialFormulation{
     R <: Resistivity.Formula,
     P <: EarthProperties.Formula,
     E <: EarthProperties.Formula,
+    M <: Union{Tuple{}, Modes.Formula},
     L <: Tuple{Vararg{AbstractFormulation}},
     O <: FormulationOptions
 } <: AbstractFormulation
@@ -41,6 +42,8 @@ struct CoaxialFormulation{
     earth_properties::P
     "Model of the equivalent earth of the layers below the air."
     equivalent_earth::E
+    "Formula that continues the modes from one frequency to the next, or none, `()`."
+    modes::M
     "Distinct formulas of the slots, computed once at construction."
     formulas::L
     "Options: the reductions and the highest harmonic order."
@@ -48,7 +51,7 @@ struct CoaxialFormulation{
     function CoaxialFormulation(
             internal_impedance::I, insulation_impedance::D, insulation_admittance::K,
             semicon_admittance::S, earth_impedance::Z, earth_admittance::Y, shunt::U,
-            resistivity::R, earth_properties::P, equivalent_earth::E,
+            resistivity::R, earth_properties::P, equivalent_earth::E, modes::M,
             options::O) where {
             I <: InternalImpedance.Formula,
             D <: InsulationImpedance.Formula,
@@ -60,6 +63,7 @@ struct CoaxialFormulation{
             R <: Resistivity.Formula,
             P <: EarthProperties.Formula,
             E <: EarthProperties.Formula,
+            M <: Union{Tuple{}, Modes.Formula},
             O <: FormulationOptions{CoaxialFormulation}
     }
         map(formula -> validate(formula, impedance!), earth_impedance)
@@ -67,17 +71,20 @@ struct CoaxialFormulation{
         validate((Tuple(earth_impedance)..., Tuple(earth_admittance)...), CoaxialFormulation)
         validate(earth_properties, EarthLayer)
         validate(equivalent_earth, EarthModel)
+        # The distinct formulas of the slots, without none, `()`.
         formulas = foldl(
-            (found, formula) -> any(f -> f == formula, found) ? found : (found..., formula),
+            (found,
+                formula) -> formula === () || any(f -> f == formula, found) ? found :
+                            (found..., formula),
             (internal_impedance, insulation_impedance,
                 insulation_admittance, semicon_admittance,
                 Tuple(earth_impedance)..., Tuple(earth_admittance)..., shunt, resistivity,
-                earth_properties, equivalent_earth);
+                earth_properties, equivalent_earth, modes);
             init = ())
-        return new{I, D, K, S, Z, Y, U, R, P, E, typeof(formulas), O}(
+        return new{I, D, K, S, Z, Y, U, R, P, E, M, typeof(formulas), O}(
             internal_impedance, insulation_impedance, insulation_admittance, semicon_admittance,
             earth_impedance, earth_admittance, shunt, resistivity, earth_properties,
-            equivalent_earth, formulas, options)
+            equivalent_earth, modes, formulas, options)
     end
 end
 
@@ -108,6 +115,8 @@ equal formulas.
 - `earth_properties`: frequency law of each earth layer. Default: `:constant`.
 - `equivalent_earth`: model of the equivalent earth of the layers below the air. Default:
   `:bottommost`.
+- `modes`: formula that continues the modes from one frequency to the next, a formula of
+  [`Modes`](@ref). Default: none, `()`.
 - `bundle`: merge conductors with the same positive connection index. Default: `true`.
 - `kron`: remove conductors with connection index zero by [`eliminate!`](@ref). Default:
   `true`.
@@ -117,8 +126,9 @@ equal formulas.
 
 An earth-return formula that reads the longitudinal wavenumber takes the prescribed one as
 its option `Γ`. The option is one value \\[1/m\\], or a medium as an [`EarthLayer`](@ref),
-whose propagation constant the formula takes at each frequency. The earth formulas of one formulation prescribe the same wavenumber.
-Where none prescribes one, the computation takes `Γ = 0`.
+whose propagation constant the formula takes at each frequency. The earth formulas of one
+formulation prescribe the same wavenumber. Where none prescribes one, the computation takes
+`Γ = 0`.
 
 # Returns
 
@@ -146,7 +156,8 @@ function CoaxialFormulation(;
         internal_impedance = :default, insulation_impedance = :default,
         insulation_admittance = :default, semicon_admittance = :default,
         earth_impedance = :default, earth_admittance = :default, shunt = :default,
-        resistivity = :default, earth_properties = :default, equivalent_earth = :default, kw...)
+        resistivity = :default, earth_properties = :default, equivalent_earth = :default,
+        modes = (), kw...)
     return CoaxialFormulation(
         select(CoaxialFormulation, Val(:internal_impedance), internal_impedance),
         select(CoaxialFormulation, Val(:insulation_impedance), insulation_impedance),
@@ -158,6 +169,7 @@ function CoaxialFormulation(;
         select(CoaxialFormulation, Val(:resistivity), resistivity),
         select(CoaxialFormulation, Val(:earth_properties), earth_properties),
         select(CoaxialFormulation, Val(:equivalent_earth), equivalent_earth),
+        select(CoaxialFormulation, Val(:modes), modes),
         FormulationOptions(CoaxialFormulation; kw...))
 end
 
@@ -307,7 +319,8 @@ function FEM(; insulation_admittance = :default, semicon_admittance = :default,
         select(FEM, Val(:equivalent_earth), equivalent_earth), FormulationOptions(FEM; kw...))
 end
 
-# A Symbol lifts to its tag and a pair to its tag with options. A formula stands.
+# A Symbol lifts to its tag and a pair to its tag with options. A formula stands, and so does
+# none, `()`, which the struct admits only in a slot whose bound includes `Tuple{}`.
 function select(
         ::Type{F}, slot::Val, id::Symbol) where {F <: Union{CoaxialFormulation, FEM}}
     return select(F, slot, Val(id))
@@ -317,13 +330,15 @@ function select(::Type{F}, slot::Val,
     return select(F, slot, Val(first(selection)); last(selection)...)
 end
 function select(::Type{F}, ::Val,
-        formula::AbstractFormulation) where {F <: Union{CoaxialFormulation, FEM}}
+        formula::Union{AbstractFormulation, Tuple{}}) where {F <:
+                                                             Union{CoaxialFormulation, FEM}}
     return formula
 end
-# An identifier lifts through the family of the slot, which the struct declares.
+# An identifier lifts through the family of the slot: the formulas that the struct declares
+# there.
 function select(::Type{F}, ::Val{S}, ::Val{ID};
         kw...) where {F <: Union{CoaxialFormulation, FEM}, S, ID}
-    return fieldtype(F, S)(Val(ID); kw...)
+    return typeintersect(fieldtype(F, S), AbstractFormulation)(Val(ID); kw...)
 end
 
 # The default formula of each slot, the one place it is read and changed.
@@ -629,7 +644,7 @@ function Base.nameof(::Union{
         InternalImpedance.Formula{ID}, InsulationImpedance.Formula{ID},
         InsulationAdmittance.Formula{ID}, SemiconAdmittance.Formula{ID},
         EarthReturn.Formula{ID}, Shunt.Formula{ID}, Resistivity.Formula{ID},
-        EarthProperties.Formula{ID}}) where {ID}
+        EarthProperties.Formula{ID}, Modes.Formula{ID}}) where {ID}
     return ID
 end
 

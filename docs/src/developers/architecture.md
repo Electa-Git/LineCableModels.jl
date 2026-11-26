@@ -59,9 +59,9 @@ The package is six modules in one load order, and five extensions.
 | `LineCableModelsIntervalArithmeticExt` | the enclosures of the Bessel functions on an interval argument: methods only |
 | `LineCableModelsMakieExt` | the drawing of contours, shapes, designs and systems with Makie: methods only |
 
-The formula families are the eight child modules of `Engine`: `InternalImpedance`,
+The formula families are the nine child modules of `Engine`: `InternalImpedance`,
 `InsulationImpedance`, `InsulationAdmittance`, `SemiconAdmittance`, `EarthReturn`, `Shunt`,
-`Resistivity` and `EarthProperties`.
+`Resistivity`, `EarthProperties` and `Modes`.
 
 The root module `LineCableModels` defines nothing. It includes the modules and imports
 their names, and it exports or declares public the names that users see. A module references
@@ -259,6 +259,7 @@ validity. The fallback `(;)` in `Engine` stands for a formula without bounds.
 | `Resistivity` | `:linear` | `formula(material, θ)` |
 | `EarthProperties` | `:constant` and the nine soil laws | `formula(layer, f)`, a law: the layer at a frequency |
 | `EarthProperties` | `:bottommost`, `:martins2020` and `:xue2021` | `formula(layers, f)`, a model: the equivalent earth of the layers |
+| `Modes` | `:chrysochos2014`, `:fan2009`, `:vieira2026` and `:wedepohl1996` | `formula(A, predicted, s)`, the eigenpairs of `A = Y Z` in the order of the predicted ones |
 
 ### Formulation
 
