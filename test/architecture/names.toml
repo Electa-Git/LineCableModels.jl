@@ -109,7 +109,8 @@ nouns = ["formula", "formulas", "impedance", "potential", "admittivity", "resist
     "frequencies", "input", "connection", "radius", "bundles", "exterior",
     "transposition", "integral", "reductions", "air", "domain", "terms", "path",
     "branch_points", "poles", "breakpoints"]
-qualifiers = ["coaxial", "internal", "kept", "eliminated", "enclosed", "sommerfeld", "lcm", "mixed"]
+qualifiers = ["coaxial", "internal", "kept", "eliminated", "enclosed", "sommerfeld", "lcm", "mixed",
+    "modal"]
 symbols = ["Z", "Y", "r_ins_ex", "Λ", "κ", "i0m1", "ε₀", "μ₀", "γx"]
 
 [modules.Engine.verbs]
@@ -292,6 +293,7 @@ integrate = "evaluate an integral by the method that its tag selects, with the c
 reductions = "the conductor indices that the bundle and Kron reductions of a system merge, keep and remove under the formulation's options, with the labels of its conductors and of the kept rows"
 
 "solve!" = "a backend's loop over the problem's frequencies that fills Z and Y and, when traced, its stage matrices; on the matrices of one frequency, Z and Y at the point that the buffers hold"
+"modal!" = "the modal matrix at the point in the buffers, written into a matrix the caller gives: of an earth-return formula, its term of the modal equation; of a formulation, the line's, Z − Γx² Y⁻¹"
 
 [register.Engine.private]
 "Γx" = "the longitudinal wavenumber that the prescription of the earth formulas gives at a complex frequency: zero for none, the value written, or the propagation constant of a medium"

@@ -303,6 +303,46 @@ end
         Engine.solve!(Z, Y, formulation, buffers, input, media, s)
         @test Z == prescribed.Z[:, :, k] && Y == prescribed.Y[:, :, k]
         @test Z != scan.Z[:, :, k]
+        # At that point, the modal matrix of a line without reductions under one earth formula
+        # is the cable-internal term plus the formula's earth-return term. It equals
+        # `Z − Γx² Y⁻¹` of the pair, and a second call allocates 0 bytes.
+        M = similar(Z)
+        Engine.modal!(formulation, M, buffers, input, media, s)
+        @test isapprox(M, Z - Γ^2 * inv(Y); rtol = 1e-12)
+        @test only(map(
+            (c, m, b, i, e,
+                w) -> @allocated(LineCableModels.Engine.modal!(c, m, b, i, e, w)),
+            (formulation,), (M,), (buffers,), (input,), (media,), (s,))) == 0
+        # The term of `:martins2026` is `K̃ T⁻¹`. Its entries give the same as `Z − (Γx²/s) P`.
+        formula = formulation.earth_impedance.air
+        term = Engine.modal!(formula, similar(buffers.Zg), buffers, input, media, s)
+        Engine.to_buffer!(formula, buffers, input, media, s)
+        entries = [formula(Val(:Z), i, j, buffers, input, media, s) -
+                   Γ^2 / s * formula(Val(:P), i, j, buffers, input, media, s)
+                   for i in axes(term, 1), j in axes(term, 2)]
+        @test isapprox(term, entries; rtol = 1e-12)
+        # Another formula in every earth slot gives its term from its two entries, and a line
+        # with formulas of several identifiers takes the pair.
+        for other in (
+            CoaxialFormulation(; earth_impedance = :xue2018 => (; Γ),
+                earth_admittance = :xue2018 => (; Γ)),
+            CoaxialFormulation(; earth_impedance = :xue2018 => (; Γ),
+                earth_admittance = :papadopoulos2010),
+            CoaxialFormulation(; transposition = true))
+            other_input = Engine.CoaxialInput(insulated, other.options)
+            other_buffers = Engine.initialize_buffers(other, insulated, other_input)
+            Engine.to_buffer!(
+                other, other_buffers, other_input, media, f, insulated.temperature)
+            Engine.impedance!(other.internal_impedance, other.insulation_impedance,
+                other_buffers.Zin, other_buffers, other_input)
+            Engine.potential!(other.shunt, other_buffers.Pin, other_buffers, other_input, s)
+            other_buffers.Γx[] = Γ
+            other_buffers.earth.κ .= sqrt.(other_buffers.earth.ẑ .* other_buffers.earth.ŷ .-
+                                           Γ^2)
+            Engine.solve!(Z, Y, other, other_buffers, other_input, media, s)
+            Engine.modal!(other, M, other_buffers, other_input, media, s)
+            @test isapprox(M, Z - Γ^2 * inv(Y); rtol = 1e-12)
+        end
         # The matrices inside the cables are as the frequency has them, and the first point
         # gives the first matrices again.
         buffers.Γx[] = 0

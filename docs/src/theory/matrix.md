@@ -215,6 +215,14 @@ solve!(Z::AbstractArray{Complex{T}, 3}, Y::AbstractArray{Complex{T}, 3}, trace, 
 solve!(Z::AbstractMatrix{Complex{T}}, Y::AbstractMatrix{Complex{T}}, formulation::CoaxialFormulation, buffers, input::CoaxialInput{T}, media, s) where {T <: Real}
 ```
 
+At a point of the modal solve, the engine writes the modal matrix of the line. Each
+earth-return formula writes its term of the modal equation:
+
+```@docs
+modal!
+modal!(formulation::CoaxialFormulation, M::AbstractMatrix, buffers, input::CoaxialInput, media, s)
+```
+
 The recipes of the formulation and the programmatic methods of the formulas extend these
 functions of the engine. A method of a formula takes the formula first.
 

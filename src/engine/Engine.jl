@@ -36,7 +36,7 @@ export LineParametersProblem, CoaxialFormulation, FEM, LCMBackend, GmshBackend,
 export @formulation, @air, @earth, @mixed
 export bundle!, eliminate!, factorize!, transposition!, reductions
 export SommerfeldIntegral, integrate
-public CoaxialInput, domain, solve!, Λ, i0m1
+public CoaxialInput, domain, solve!, modal!, Λ, i0m1
 public InternalImpedance, InsulationImpedance, InsulationAdmittance, SemiconAdmittance,
        EarthReturn, Shunt, Resistivity, EarthProperties
 
@@ -245,6 +245,31 @@ Return the block of `buffers` that holds the terms of `formula`, keyed by its id
 function from_buffer end
 
 """
+    modal!(formula, M, buffers, input, media, s)
+
+Write the modal matrix into `M` at the point in `buffers`, the longitudinal wavenumber
+`buffers.Γx[]` and the transverse wavenumbers `buffers.earth.κ`. The modal equation is the
+boundary condition of the mean axial electric field on the outer circumference of each cable.
+The shift of the voltage reference leaves it unchanged. The method on an
+earth-return formula writes the formula's earth-return term of that equation. The method on a
+formulation writes the modal matrix of the line, `Z − Γx² Y⁻¹`.
+
+# Arguments
+
+- `formula`: earth-return formula, or the coaxial formulation of the line.
+- `M`: destination for the matrix in \\[Ω/m\\].
+- `buffers`: preallocated computation arrays, with the point.
+- `input`: numerical cable geometry and connections.
+- `media`: the air and the equivalent earth at the frequency.
+- `s`: complex frequency, `j 2π f`, \\[1/s\\].
+
+# Returns
+
+- `M`, with the computed entries \\[Ω/m\\].
+"""
+function modal! end
+
+"""
 $(TYPEDSIGNATURES)
 
 Add the preallocated arrays that a formula needs to `buffers` once, before the loop over
@@ -317,5 +342,6 @@ include("backends.jl")
 include("result.jl")
 include("assembly.jl")
 include("compute.jl")
+include("modal.jl")
 
 end

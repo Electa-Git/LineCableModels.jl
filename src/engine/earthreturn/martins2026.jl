@@ -278,15 +278,18 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Compute the earth-return impedances and potential coefficients of the cables at one
-frequency by the formula `Formula{:martins2026}`, whose equations are in the
-docstring of [`Formula(::Val{:martins2026})`](@ref). The longitudinal wavenumber is
-`buffers.Γx[]`. The results and the shared state of the two quantities stay in
-`buffers.martins2026`, which the entries read.
+Write the earth-return term of the modal equation of the cables by the formula
+`Formula{:martins2026}` into `M`, at the point in the buffers. The term is
+``\\tilde{\\mathbf K} \\mathbf T^{-1}``, the negative mean axial electric field on the outer
+circumference of each cable per unit current of each cable. Its equations are in the
+docstring of [`Formula(::Val{:martins2026})`](@ref). No voltage enters it. The state of each
+cable, ``\\tilde{\\mathbf K}`` and ``\\mathbf T`` stay in `buffers.martins2026`, where the fill
+of the formula reads them.
 
 # Arguments
 
 - `f`: earth-return formula `Formula{:martins2026}` with integration controls.
+- `M`: destination of the order of the cables \\[Ω/m\\].
 - `buffers`: computation arrays with `Γx`, `integral`, and `martins2026`.
 - `input`: cable centers and outer radii.
 - `media`: air and earth records with resistivity `rho` in \\[Ω·m\\] and relative `eps_r`,
@@ -295,15 +298,14 @@ docstring of [`Formula(::Val{:martins2026})`](@ref). The longitudinal wavenumber
 
 # Returns
 
-- `buffers`, with `martins2026.Zg` \\[Ω/m\\], `martins2026.Pg` \\[m/F\\], and their shared state
-  filled.
+- `M`, with ``\\tilde{\\mathbf K} \\mathbf T^{-1}`` \\[Ω/m\\].
 
 # Errors
 
 - Throws `DomainError` for a nonfinite integral, or a spectral path whose geometric weight
   grows.
 """
-function to_buffer!(f::Formula{:martins2026}, buffers, input::CoaxialInput, media, s)
+function modal!(f::Formula{:martins2026}, M, buffers, input::CoaxialInput, media, s)
     block = from_buffer(f, buffers)
     section = f.options.integral
     Γ = buffers.Γx[]
@@ -311,8 +313,7 @@ function to_buffer!(f::Formula{:martins2026}, buffers, input::CoaxialInput, medi
     ŷ = (buffers.earth.ŷ[1], buffers.earth.ŷ[2])
     ẑ = (buffers.earth.ẑ[1], buffers.earth.ẑ[2])
     κ = (buffers.earth.κ[1], buffers.earth.κ[2])
-    # The forms of the two roots and of the magnetic and electric denominators in the roots.
-    a₁, a₂ = (1, 0), (0, 1)
+    # The magnetic and electric denominators in the roots.
     Δẑ, Δŷ = (ẑ[2], ẑ[1]), (ŷ[2], ŷ[1])
     # The state of each cable.
     for i in eachindex(input.radius)
@@ -343,10 +344,8 @@ function to_buffer!(f::Formula{:martins2026}, buffers, input::CoaxialInput, medi
         h_j = abs(input.y[j])
         r = input.radius[i]
         y = abs(input.x[i] - input.x[j])
-        # The vertical distance of a term in each medium: from the source to the target, and
-        # from the source to the interface.
+        # The vertical distance of a term in each medium, from the source to the target.
         h_ts = ntuple(m -> (m == t) * h_i + (m == u) * h_j, 2)
-        h_s = ntuple(m -> (m == u) * h_j, 2)
         w = block.scaling[i] + block.scaling[j]
         # The direct and image term of two cables in one medium, averaged over the
         # circumference of the receiver and scaled as the source column.
@@ -374,6 +373,83 @@ function to_buffer!(f::Formula{:martins2026}, buffers, input::CoaxialInput, medi
             t == u && (Φ̃ += s / (2πT * ŷ[t]) * Λ_ij)
         end
         K̃_ij = sL̃ - Γ^2 / s * Φ̃
+        block.K̃[i, j] = K̃_ij
+        block.T[i, j] = (i == j ? inv(block.W[i]) : zero(K̃_ij)) - block.F[i] * K̃_ij
+    end
+    # The currents close on the circumferences.
+    copyto!(block.factor, transpose(block.T))
+    factor = factorize!(block.factor, block.pivots)
+    copyto!(block.rhs, transpose(block.K̃))
+    ldiv!(factor, block.rhs)
+    copyto!(M, transpose(block.rhs))
+    return M
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Compute the earth-return impedances and potential coefficients of the cables at one
+frequency by the formula `Formula{:martins2026}`, whose equations are in the
+docstring of [`Formula(::Val{:martins2026})`](@ref). The longitudinal wavenumber is
+`buffers.Γx[]`. The fill writes the term of the modal equation, ``\\tilde{\\mathbf K}
+\\mathbf T^{-1}``, by [`modal!`](@ref) into `martins2026.Zg` first, then the potential
+coefficients ``\\mathbf P_g = \\tilde{\\mathbf P} \\mathbf T^{-1}`` into `martins2026.Pg`. The
+impedance entry adds the voltage reference, ``\\mathbf Z_g = \\tilde{\\mathbf K} \\mathbf
+T^{-1} + (\\Gamma_x^2 / s) \\mathbf P_g``. The results and the shared state of the two
+quantities stay in `buffers.martins2026`, which the entries read.
+
+# Arguments
+
+- `f`: earth-return formula `Formula{:martins2026}` with integration controls.
+- `buffers`: computation arrays with `Γx`, `integral`, and `martins2026`.
+- `input`: cable centers and outer radii.
+- `media`: air and earth records with resistivity `rho` in \\[Ω·m\\] and relative `eps_r`,
+  `mu_r` \\[dimensionless\\].
+- `s`: complex frequency, `j 2π f`, \\[1/s\\].
+
+# Returns
+
+- `buffers`, with `martins2026.Zg`, the term ``\\tilde{\\mathbf K} \\mathbf T^{-1}``
+  \\[Ω/m\\], `martins2026.Pg` \\[m/F\\], and their shared state filled.
+
+# Errors
+
+- Throws `DomainError` for a nonfinite integral, or a spectral path whose geometric weight
+  grows.
+"""
+function to_buffer!(f::Formula{:martins2026}, buffers, input::CoaxialInput, media, s)
+    block = from_buffer(f, buffers)
+    section = f.options.integral
+    modal!(f, block.Zg, buffers, input, media, s)
+    # The medium state of the air and of the earth.
+    ŷ = (buffers.earth.ŷ[1], buffers.earth.ŷ[2])
+    κ = (buffers.earth.κ[1], buffers.earth.κ[2])
+    # The forms of the two roots and the electric denominators in the roots.
+    a₁, a₂ = (1, 0), (0, 1)
+    Δŷ = (ŷ[2], ŷ[1])
+    πT = one(s) * π
+    for j in eachindex(input.radius), i in eachindex(input.radius)
+
+        t = min(input.earth_layer[i], 2)
+        u = min(input.earth_layer[j], 2)
+        h_i = abs(input.y[i])
+        h_j = abs(input.y[j])
+        r = input.radius[i]
+        y = abs(input.x[i] - input.x[j])
+        # The vertical distance of a term in each medium: from the source to the target, and
+        # from the source to the interface.
+        h_ts = ntuple(m -> (m == t) * h_i + (m == u) * h_j, 2)
+        h_s = ntuple(m -> (m == u) * h_j, 2)
+        w = block.scaling[i] + block.scaling[j]
+        # The direct and image term of two cables in one medium, averaged over the
+        # circumference of the receiver and scaled as the source column.
+        Λ_ij = if t == u
+            D = hypot(input.x[i] - input.x[j], input.y[i] - input.y[j])
+            D′ = hypot(input.x[i] - input.x[j], h_i + h_j)
+            exp(block.scaling[j]) * Λ(f, κ[t], r, D, D′)
+        else
+            zero(s)
+        end
         P̃_ij = if t == 1
             # The potential of the air receiver to the interface, `a₂ / (a₁ Δŷ)` in three terms.
             # The first has the mean I₀ − 1 at the receiver. The second is the vertical from the
@@ -401,25 +477,20 @@ function to_buffer!(f::Formula{:martins2026}, buffers, input::CoaxialInput, medi
                     κ, y, (n = a₁, d = (a₂, Δŷ), h = h_s, r, w = block.scaling[j])),
                 section.method, section, buffers))
         end
-        block.K̃[i, j] = K̃_ij
         block.P̃[i, j] = P̃_ij
-        block.T[i, j] = (i == j ? inv(block.W[i]) : zero(K̃_ij)) - block.F[i] * K̃_ij
     end
-    # The currents close on the circumferences.
+    # The voltages close on the circumferences with the currents of the term.
     copyto!(block.factor, transpose(block.T))
     factor = factorize!(block.factor, block.pivots)
     copyto!(block.rhs, transpose(block.P̃))
     ldiv!(factor, block.rhs)
     copyto!(block.Pg, transpose(block.rhs))
-    @. block.Zg = block.K̃ + Γ^2 / s * block.P̃
-    copyto!(block.rhs, transpose(block.Zg))
-    ldiv!(factor, block.rhs)
-    copyto!(block.Zg, transpose(block.rhs))
     return buffers
 end
 
 function (f::Formula{:martins2026})(::Val{:Z}, i, j, buffers, input, media, s)
-    from_buffer(f, buffers).Zg[i, j]
+    block = from_buffer(f, buffers)
+    return block.Zg[i, j] + buffers.Γx[]^2 / s * block.Pg[i, j]
 end
 
 function (f::Formula{:martins2026})(::Val{:P}, i, j, buffers, input, media, s)

@@ -18,7 +18,7 @@ using ..Engine: AbstractEarthReturn, CoaxialInput, LineParametersProblem,
                 SommerfeldIntegral,
                 factorize!, i0m1, integrate, ε₀, μ₀
 import ..Engine: domain, impedance!, potential!, to_buffer!, from_buffer,
-                 initialize_buffers, Λ
+                 initialize_buffers, modal!, Λ
 using IntervalSets: (..)
 using LinearAlgebra: BlasInt, ldiv!
 using SpecialFunctions: besselix, besselkx, besselk
