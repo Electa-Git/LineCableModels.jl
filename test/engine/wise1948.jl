@@ -116,7 +116,7 @@ end
     buffers = Engine.initialize_buffers(formulation, reference, input)
     media = reference.earth.layers
     s = complex(0.0, 2π * 50.0)
-    Engine.to_buffer!(formulation, buffers, input, media, s)
+    Engine.to_buffer!(formulation, buffers, input, media, 50.0, reference.temperature)
     formula = formulation.earth_admittance.air
     formula(Val(:P), 1, 1, buffers, input, media, s)
     formula(Val(:P), 1, 2, buffers, input, media, s)

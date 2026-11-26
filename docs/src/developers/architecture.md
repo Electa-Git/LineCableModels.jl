@@ -356,16 +356,22 @@ it arrives, calls it per point, never the reverse. Its steps are fixed.
 
 At each frequency the loop runs these steps in order.
 
-1. The admittivity of each layer and `to_buffer!` of the formulation. The equivalent earth
-   of the frequency comes from the buffers.
+1. `to_buffer!` of the formulation, which fills the admittivity and the impedivity of every
+   region. The equivalent earth of the frequency comes from the buffers.
 2. The series matrix inside each cable, by the loop recursion of the surface impedances.
 3. The potential matrix inside each cable, by the series chain of the layers.
-4. `to_buffer!` of each distinct formula, then `impedance!` and `potential!` of the
+4. The point of the prescribed wave: the longitudinal wavenumber of the option `Γ`, and the
+   transverse wavenumber of each medium.
+5. The method of `solve!` on the matrices of one frequency, at that point.
+
+That method runs these steps in order. It leaves `Zin` and `Pin` as the frequency has them.
+
+1. `to_buffer!` of each distinct formula, then `impedance!` and `potential!` of the
    formulation, which fill `Zg` and `Pg` pair by pair.
-5. The earth matrices added to every pair of conductors.
-6. The bundle and Kron reductions.
-7. `Y = s P⁻¹` from the reduced potential matrix.
-8. The ideal transposition, when selected.
+2. The earth matrices added to every pair of conductors, in the conductor matrices `Z` and `P`.
+3. The bundle and Kron reductions.
+4. `Y = s P⁻¹` from the reduced potential matrix.
+5. The ideal transposition, when selected.
 
 After the first call, the loop of a computation in `Float64` does not allocate. Each LU
 decomposition writes its row interchanges into the pivots of the buffers, and the test of

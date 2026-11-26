@@ -108,6 +108,8 @@ arrays of each formula from the distinct formulas of the formulation.
 - The same tuple contains the cell `Γx` of the longitudinal wavenumber \\[1/m\\].
 - The same tuple contains `Zin`, `Zg` \\[Ω/m\\], `Pin`, `Pg` \\[m/F\\], reduction arrays, an
   identity matrix, and formula-specific arrays.
+- The same tuple contains `Z` \\[Ω/m\\] and `P` \\[m/F\\], the conductor matrices before the
+  reductions.
 - The same tuple contains `interiors`, the record of each stack's interior.
 
 A record of `interiors` is empty where a stack has no members. Otherwise, it holds the
@@ -125,9 +127,9 @@ A formula reads these terms and derives everything else itself:
 | --- | --- | --- |
 | `s` | the argument | the loop |
 | geometry and layer map | `input`, with `x`, `y`, `radius`, `earth_layer`, the tubes and the dielectric layers | once, in `CoaxialInput` |
-| `ŷ_i = 1/ρ_i + s ε₀ ε_r,i`, the admittivity of conductor `i`, with its resistivity at the operating temperature by the resistivity law, and `ẑ_i = s μ₀ μ_r,i`, its impedivity | `buffers.conductor.ŷ[i]`, `buffers.conductor.ẑ[i]` | per frequency, in `solve!` |
-| `ẑ_i = s μ₀ μ_r,i`, the impedivity of the dielectric interval of conductor `i`, with the helical correction of its permeability | `buffers.insulation.ẑ[i]` | per frequency, in `solve!` |
-| `ŷ_l`, the admittivity of dielectric layer `l`, by its law, and `ẑ_l = s μ₀ μ_r,l` | `buffers.dielectric.ŷ[l]`, `buffers.dielectric.ẑ[l]` | per frequency, in `solve!` |
+| `ŷ_i = 1/ρ_i + s ε₀ ε_r,i`, the admittivity of conductor `i`, with its resistivity at the operating temperature by the resistivity law, and `ẑ_i = s μ₀ μ_r,i`, its impedivity | `buffers.conductor.ŷ[i]`, `buffers.conductor.ẑ[i]` | per frequency, by `to_buffer!` of the formulation |
+| `ẑ_i = s μ₀ μ_r,i`, the impedivity of the dielectric interval of conductor `i`, with the helical correction of its permeability | `buffers.insulation.ẑ[i]` | per frequency, by `to_buffer!` of the formulation |
+| `ŷ_l`, the admittivity of dielectric layer `l`, by its law, and `ẑ_l = s μ₀ μ_r,l` | `buffers.dielectric.ŷ[l]`, `buffers.dielectric.ẑ[l]` | per frequency, by `to_buffer!` of the formulation |
 | `Γ_x`, the longitudinal wavenumber | `buffers.Γx[]` | per frequency, in `solve!`, from the option `Γ` |
 | media as the law describes them and the model reduces them | `media[t]`, with `rho`, `eps_r`, `mu_r` | once, in `initialize_buffers` |
 | `ŷ_t = 1/ρ_t + s ε₀ ε_r,t`, the admittivity of medium `t`, and `ẑ_t = s μ₀ μ_r,t`, its impedivity | `buffers.earth.ŷ[t]`, `buffers.earth.ẑ[t]` | per frequency, by `to_buffer!` of the formulation |
@@ -220,6 +222,8 @@ function initialize_buffers(
             Pin = Matrix{Complex{T}}(undef, n, n),
             Zg = Matrix{Complex{T}}(undef, c, c),
             Pg = Matrix{Complex{T}}(undef, c, c),
+            Z = Matrix{Complex{T}}(undef, n, n),
+            P = Matrix{Complex{T}}(undef, n, n),
             interiors),
         initialize_buffers(eliminate!, T, input.kept, input.eliminated))
     return foldl(
@@ -274,8 +278,12 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Fill the admittivity and the impedivity of each medium of `media` at one frequency, the terms of
-the earth that the engine provides to every formula:
+Fill the admittivity and the impedivity of every region at one frequency, the terms that the
+engine provides to every formula. A conductor and a dielectric layer take their admittivity
+from [`admittivity`](@ref), by the laws of the formulation. Their impedivity is
+``\\hat{z} = s \\mu_0 \\mu_r``, and the dielectric interval of a conductor takes its permeability
+with the helical correction. The complex frequency is ``s = \\mathrm{j} 2 \\pi f`` \\[1/s\\].
+Medium ``t`` of `media` takes
 
 ```math
 \\hat{y}_t = \\frac{1}{\\rho_t} + s \\varepsilon_0 \\varepsilon_{r,t}, \\qquad
@@ -294,39 +302,53 @@ the bore folds its interior layers inward. One solve per field gives its image m
 
 # Arguments
 
-- `formulation`: coaxial formulation, with its formulas and the option `order`.
-- `buffers`: computation arrays with the records `earth`, `conductor` and `dielectric`, and the
-  interiors.
+- `formulation`: coaxial formulation, with its material laws and the option `order`.
+- `buffers`: computation arrays with the records `conductor`, `insulation`, `dielectric` and
+  `earth`, and the interiors.
 - `input`: numerical cable geometry.
 - `media`: the air and the equivalent earth at the frequency.
-- `s`: complex frequency, `j 2π f`, in \\[1/s\\].
+- `f`: frequency \\[Hz\\].
+- `θ`: temperature \\[°C\\].
 
 # Returns
 
-- `buffers`, with `earth.ŷ` \\[S/m\\], `earth.ẑ` \\[Ω/m\\] and the image matrices of the interiors
-  filled.
+- `buffers`, with the admittivity \\[S/m\\] and the impedivity \\[Ω/m\\] of every record and the
+  image matrices of the interiors filled.
 """
 function to_buffer!(
-        formulation::CoaxialFormulation, buffers, input::CoaxialInput, media, s)
+        formulation::CoaxialFormulation, buffers, input::CoaxialInput{T}, media,
+        f, θ) where {T <: Real}
+    (; conductor, insulation, dielectric) = buffers
+    s = Complex{T}(im * (2 * π * f))
+    for i in eachindex(conductor.ŷ)
+        conductor.ŷ[i] = admittivity(formulation, input.material[i], f, θ)
+        conductor.ẑ[i] = s * (μ₀ * input.material[i].mu_r)
+        insulation.ẑ[i] = s * (μ₀ * input.mu_r_ins[i])
+    end
+    for l in eachindex(dielectric.ŷ)
+        dielectric.ŷ[l] = admittivity(formulation, input.dielectric_material[l], f, θ)
+        dielectric.ẑ[l] = s * (μ₀ * input.dielectric_material[l].mu_r)
+    end
     # The air and the equivalent earth are of two types: the map compiles each medium's call.
     buffers.earth.ŷ .= map(medium -> admittivity(medium, s), media)
     buffers.earth.ẑ .= map(medium -> s * (μ₀ * medium.mu_r), media)
     N = formulation.options.order
     N == 0 && return buffers
     (; internal_impedance, insulation_impedance, shunt) = formulation
-    (; conductor, dielectric) = buffers
     for (a, interior) in enumerate(buffers.interiors)
         isempty(input.members[a]) && continue
         bodies = length(input.members[a]) + 1
         (; translations, sources, observations,
             reflections, factor, pivots, returned) = interior
         U = 2N * bodies
-        f = first(input.interior_ranges[a])
+        # The filler of the interior, the region around its members.
+        ẑ_f = dielectric.ẑ[first(input.interior_ranges[a])]
+        ŷ_f = dielectric.ŷ[first(input.interior_ranges[a])]
         # Beyond the stack lies the filler of the interior around it, or free space.
         around = input.exterior_ranges[a]
         # The magnetic field reflects each member outward and the bore inward.
         for n in 1:N
-            z_n = dielectric.ẑ[f] / (2π * n)
+            z_n = ẑ_f / (2π * n)
             for (β, m) in enumerate(input.members[a])
                 inner = input.interior_ranges[m]
                 Z = (isempty(inner) ? s * μ₀ : dielectric.ẑ[first(inner)]) / (2π * n)
@@ -368,7 +390,7 @@ function to_buffer!(
         end
         # The electric load is zero at a conductor. The fold applies its dielectric layers.
         for n in 1:N
-            p_n = s / (2π * n * dielectric.ŷ[f])
+            p_n = s / (2π * n * ŷ_f)
             for (β, m) in enumerate(input.members[a])
                 P = zero(s)
                 for l in input.dielectric_ranges[last(input.stacks[m])]
@@ -410,24 +432,17 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Write the series impedances and shunt admittances at every frequency. Evaluate material laws
-and cable formulas, and move the terms of each formula to its block. Assemble the conductor
-matrices, and apply bundle and Kron reductions. The conductor matrices add the earth-return
-matrices of the cables to the matrices inside them,
+Write the series impedances and shunt admittances at every frequency of the problem. At each
+frequency ``f`` \\[Hz\\], fill the terms of every region by [`to_buffer!`](@ref), and write
+the matrices inside the cables. Set the point of the prescribed wave: the longitudinal
+wavenumber ``\\Gamma_x`` of the option `Γ`, and for each medium the transverse wavenumber
+with a positive real part,
 
 ```math
-Z_{ij} = Z_{\\mathrm{in}, ij} + Z_{g, c_i c_j}, \\qquad
-P_{ij} = P_{\\mathrm{in}, ij} + P_{g, c_i c_j},
+\\kappa_t = \\sqrt{\\hat{z}_t \\hat{y}_t - \\Gamma_x^2}, \\qquad s = \\mathrm{j} 2 \\pi f.
 ```
 
-where ``c_i`` is the cable of conductor ``i``. The admittance is
-
-```math
-Y = s P_{\\mathrm{r}}^{-1}, \\qquad s = \\mathrm{j} 2 \\pi f,
-```
-
-where ``P_{\\mathrm{r}}`` is the reduced potential matrix \\[m/F\\] and ``f`` is frequency
-\\[Hz\\]. Apply the ideal transposition after reduction when selected.
+The method on the matrices of one frequency writes the frequency at that point.
 
 # Arguments
 
@@ -453,63 +468,95 @@ function solve!(
         formulation::CoaxialFormulation, buffers,
         options::ComputationOptions
 ) where {T <: Real}
-    (; conductor, insulation, dielectric, earth, Zin, Pin,
-        Zg, Pg, M_r, M_ee, M_ke, M_ek, identity,
-        pivots) = buffers
+    (; earth, Zin, Pin, Zg, Pg) = buffers
     Γ = formulation.options.Γ
     for (k, f) in enumerate(problem.frequencies)
-        Zk = view(Z,:,:,k)
-        Yk = view(Y,:,:,k)
         s = Complex{T}(im * (2 * π * f))
-        # The admittivity and the impedivity of every region of the cables at the frequency.
-        for i in eachindex(conductor.ŷ)
-            conductor.ŷ[i] = admittivity(
-                formulation, input.material[i], f, problem.temperature)
-            conductor.ẑ[i] = s * (μ₀ * input.material[i].mu_r)
-            insulation.ẑ[i] = s * (μ₀ * input.mu_r_ins[i])
-        end
-        for l in eachindex(dielectric.ŷ)
-            dielectric.ŷ[l] = admittivity(
-                formulation, input.dielectric_material[l], f, problem.temperature)
-            dielectric.ẑ[l] = s * (μ₀ * input.dielectric_material[l].mu_r)
-        end
-        media = (first(problem.earth.layers), buffers.earth.equivalent[k])
-        to_buffer!(formulation, buffers, input, media, s)
+        media = (first(problem.earth.layers), earth.equivalent[k])
+        # The frequency fills the media and the interiors, then the matrices inside the cables.
+        to_buffer!(formulation, buffers, input, media, f, problem.temperature)
         impedance!(formulation.internal_impedance,
             formulation.insulation_impedance, Zin, buffers, input)
         potential!(formulation.shunt, Pin, buffers, input, s)
+        # The point of the prescribed wave has the longitudinal wavenumber of the frequency. Each
+        # medium takes the transverse wavenumber with a positive real part.
+        buffers.Γx[] = Γ[min(k, lastindex(Γ))]
+        earth.κ .= sqrt.(earth.ẑ .* earth.ŷ .- buffers.Γx[]^2)
+        solve!(view(Z,:,:,k), view(Y,:,:,k), formulation, buffers, input, media, s)
         if options.trace
             copyto!(view(trace.Zin,:,:,k), Zin)
             copyto!(view(trace.Pin,:,:,k), Pin)
-        end
-        # The earth step at the longitudinal wavenumber of the frequency, with the transverse
-        # wavenumber of each medium: the root with a positive real part.
-        buffers.Γx[] = Γ[min(k, lastindex(Γ))]
-        earth.κ .= sqrt.(earth.ẑ .* earth.ŷ .- buffers.Γx[]^2)
-        # The map compiles each call over the tuple of formulas, where foreach's fold dispatches at run time.
-        map(formula -> to_buffer!(formula, buffers, input, media, s),
-            formulation.formulas)
-        impedance!(formulation, Zg, buffers, input, media, s)
-        potential!(formulation, Pg, buffers, input, media, s)
-        if options.trace
             copyto!(view(trace.Zg,:,:,k), Zg)
             copyto!(view(trace.Pg,:,:,k), Pg)
         end
-        for j in eachindex(input.cable), i in eachindex(input.cable)
+    end
+    return Z
+end
 
-            Zin[i, j] += Zg[input.cable[i], input.cable[j]]
-            Pin[i, j] += Pg[input.cable[i], input.cable[j]]
-        end
-        bundle!(Zin, input.bundles)
-        bundle!(Pin, input.bundles)
-        eliminate!(Zk, Zin, input.kept, input.eliminated, M_ee, M_ke, M_ek, pivots)
-        eliminate!(M_r, Pin, input.kept, input.eliminated, M_ee, M_ke, M_ek, pivots)
-        ldiv!(Yk, factorize!(M_r, pivots), identity)
-        Yk .*= s
-        if formulation.options.transposition
-            transposition!(Zk)
-            transposition!(Yk)
-        end
+"""
+$(TYPEDSIGNATURES)
+
+Write the series impedances and shunt admittances of one frequency at the point that
+`buffers` holds: the longitudinal wavenumber `Γx` and the transverse wavenumber `earth.κ` of
+each medium. Move the terms of each formula to its block, and write the earth-return matrices.
+The conductor matrices add them to the matrices inside the cables,
+
+```math
+Z_{ij} = Z_{\\mathrm{in}, ij} + Z_{g, c_i c_j}, \\qquad
+P_{ij} = P_{\\mathrm{in}, ij} + P_{g, c_i c_j},
+```
+
+where ``c_i`` is the cable of conductor ``i``. Apply the bundle and Kron reductions. The
+admittance is
+
+```math
+Y = s P_{\\mathrm{r}}^{-1},
+```
+
+where ``P_{\\mathrm{r}}`` is the reduced potential matrix \\[m/F\\]. Apply the ideal
+transposition after reduction when selected.
+
+The method leaves `Zin` and `Pin` as the frequency has them. One frequency takes any number of
+points, and it need not be a frequency of a problem.
+
+# Arguments
+
+- `Z`: destination series-impedance matrix \\[Ω/m\\].
+- `Y`: destination shunt-admittance matrix \\[S/m\\].
+- `formulation`: formulas and formulation controls.
+- `buffers`: computation arrays of the frequency, with `Zin` \\[Ω/m\\] and `Pin` \\[m/F\\] filled
+  and the point set.
+- `input`: numerical cable geometry and reduction indices.
+- `media`: the air and the equivalent earth at the frequency.
+- `s`: complex frequency, `j 2π f`, in \\[1/s\\].
+
+# Returns
+
+- `Z`, with computed entries \\[Ω/m\\]. The method also fills `Y`.
+"""
+function solve!(Z::AbstractMatrix{Complex{T}}, Y::AbstractMatrix{Complex{T}},
+        formulation::CoaxialFormulation, buffers, input::CoaxialInput{T}, media,
+        s) where {T <: Real}
+    (; Zin, Pin, Zg, Pg, M_r, M_ee, M_ke, M_ek, identity, pivots) = buffers
+    # The map compiles each call over the tuple of formulas, where foreach's fold dispatches at run time.
+    map(formula -> to_buffer!(formula, buffers, input, media, s),
+        formulation.formulas)
+    impedance!(formulation, Zg, buffers, input, media, s)
+    potential!(formulation, Pg, buffers, input, media, s)
+    for j in eachindex(input.cable), i in eachindex(input.cable)
+
+        buffers.Z[i, j] = Zin[i, j] + Zg[input.cable[i], input.cable[j]]
+        buffers.P[i, j] = Pin[i, j] + Pg[input.cable[i], input.cable[j]]
+    end
+    bundle!(buffers.Z, input.bundles)
+    bundle!(buffers.P, input.bundles)
+    eliminate!(Z, buffers.Z, input.kept, input.eliminated, M_ee, M_ke, M_ek, pivots)
+    eliminate!(M_r, buffers.P, input.kept, input.eliminated, M_ee, M_ke, M_ek, pivots)
+    ldiv!(Y, factorize!(M_r, pivots), identity)
+    Y .*= s
+    if formulation.options.transposition
+        transposition!(Z)
+        transposition!(Y)
     end
     return Z
 end

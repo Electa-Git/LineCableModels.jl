@@ -203,7 +203,8 @@ end
         buffers = Engine.initialize_buffers(formulation, problem, input)
         media = problem.earth.layers
         s = im * (2π * 50.0)
-        Engine.to_buffer!(CoaxialFormulation(), buffers, input, media, s)
+        Engine.to_buffer!(
+            CoaxialFormulation(), buffers, input, media, 50.0, problem.temperature)
         ε₀ = 8.8541878128e-12
         μ₀ = 4π * 1e-7
         @test isapprox(buffers.earth.ŷ, [s * ε₀, 1 / 0.1 + s * ε₀]; rtol = 1.0e-15) &&
@@ -219,7 +220,8 @@ end
         buffers = Engine.initialize_buffers(arms, mixed, input)
         media = mixed.earth.layers
         s = complex(0.0, 2π * first(mixed.frequencies))
-        Engine.to_buffer!(arms, buffers, input, media, s)
+        Engine.to_buffer!(
+            arms, buffers, input, media, first(mixed.frequencies), mixed.temperature)
         buffers.earth.κ .= sqrt.(buffers.earth.ẑ .* buffers.earth.ŷ .- buffers.Γx[]^2)
         map(formula -> Engine.to_buffer!(formula, buffers, input, media, s), arms.formulas)
         Pg = zeros(ComplexF64, 2, 2)
@@ -267,6 +269,52 @@ end
         end
         @test bytes[1] == bytes[2]
         @test bytes[1] == bytes[3]
+    end
+
+    @testset "one frequency at a point" begin
+        insulated = Dict(REFERENCES)["two_insulated_wires"]
+        k = lastindex(insulated.frequencies)
+        f = insulated.frequencies[k]
+        s = complex(0.0, 2π * f)
+        Γ = 1.01im * 2π * f / 299792458
+        formulation = CoaxialFormulation()
+        scan = compute(insulated, formulation)
+        prescribed = compute(insulated, CoaxialFormulation(; Γ))
+        input = Engine.CoaxialInput(insulated, formulation.options)
+        buffers = Engine.initialize_buffers(formulation, insulated, input)
+        media = (first(insulated.earth.layers), buffers.earth.equivalent[k])
+        Engine.to_buffer!(formulation, buffers, input, media, f, insulated.temperature)
+        Engine.impedance!(formulation.internal_impedance, formulation.insulation_impedance,
+            buffers.Zin, buffers, input)
+        Engine.potential!(formulation.shunt, buffers.Pin, buffers, input, s)
+        m = length(input.kept)
+        Z = Matrix{ComplexF64}(undef, m, m)
+        Y = similar(Z)
+        (; ŷ, ẑ, κ) = buffers.earth
+        # At the point of the prescribed wave, the matrices are the slice of the scan.
+        κ .= sqrt.(ẑ .* ŷ .- buffers.Γx[]^2)
+        Engine.solve!(Z, Y, formulation, buffers, input, media, s)
+        @test Z == scan.Z[:, :, k] && Y == scan.Y[:, :, k]
+        # A second point of the frequency reads the wavenumbers that the buffers have.
+        buffers.Γx[] = Γ
+        κ .= sqrt.(ẑ .* ŷ .- buffers.Γx[]^2)
+        Engine.solve!(Z, Y, formulation, buffers, input, media, s)
+        @test Z == prescribed.Z[:, :, k] && Y == prescribed.Y[:, :, k]
+        @test Z != scan.Z[:, :, k]
+        # The matrices inside the cables are as the frequency has them, and the first point
+        # gives the first matrices again.
+        buffers.Γx[] = 0
+        κ .= sqrt.(ẑ .* ŷ .- buffers.Γx[]^2)
+        Engine.solve!(Z, Y, formulation, buffers, input, media, s)
+        @test Z == scan.Z[:, :, k] && Y == scan.Y[:, :, k]
+        # The arguments pass through an anonymous function, where their types are concrete.
+        @test only(map(
+            (z, y, c, b, i, e,
+                w) -> @allocated(LineCableModels.Engine.solve!(
+                z, y, c, b, i, e, w)),
+            (Z,), (Y,), (formulation,), (buffers,), (input,), (media,), (s,))) == 0
+        JET.@test_opt target_modules=(LineCableModels,) Engine.solve!(
+            Z, Y, formulation, buffers, input, media, s)
     end
 end
 

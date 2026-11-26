@@ -212,6 +212,7 @@ The computation of [`LCMBackend`](@ref) evaluates the formulas at each frequency
 
 ```@docs
 solve!(Z::AbstractArray{Complex{T}, 3}, Y::AbstractArray{Complex{T}, 3}, trace, problem::LineParametersProblem{T}, input::CoaxialInput{T}, formulation::CoaxialFormulation, buffers, options::ComputationOptions) where {T <: Real}
+solve!(Z::AbstractMatrix{Complex{T}}, Y::AbstractMatrix{Complex{T}}, formulation::CoaxialFormulation, buffers, input::CoaxialInput{T}, media, s) where {T <: Real}
 ```
 
 The recipes of the formulation and the programmatic methods of the formulas extend these
@@ -221,7 +222,7 @@ functions of the engine. A method of a formula takes the formula first.
 impedance!
 potential!
 to_buffer!(::AbstractFormulation, buffers, input, media, s)
-to_buffer!(::CoaxialFormulation, buffers, input::CoaxialInput, media, s)
+to_buffer!(formulation::CoaxialFormulation, buffers, input::CoaxialInput{T}, media, f, θ) where {T <: Real}
 from_buffer
 initialize_buffers(::AbstractFormulation, input, buffers)
 initialize_buffers(formulation::CoaxialFormulation, problem::LineParametersProblem, input::CoaxialInput{T}) where {T <: Real}

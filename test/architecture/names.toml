@@ -120,7 +120,7 @@ bundle = "merge each other conductor of a bundle into the first conductor of its
 eliminate = "remove the eliminated rows and columns of a matrix by the Kron elimination, the Schur complement of the kept ones"
 factorize = "decompose a square matrix in place into its lower and upper triangular factors, with the row interchanges of partial pivoting"
 integrate = "evaluate an integral by the method that its tag selects, with the controls of its section"
-solve = "find the line parameters of a problem at each of its frequencies"
+solve = "find the line parameters of a problem at each of its frequencies, or those of one frequency at one point"
 assemble = "write a matrix pair by pair from the formula of each pair's domain in a slot, air, earth or mixed, for the quantity of a tag"
 
 [modules.BaseGeometry]
@@ -291,7 +291,7 @@ integrate = "evaluate an integral by the method that its tag selects, with the c
 "Λ" = "the circumferential mean of the direct and image fields of a source on a receiver in one medium, the family tool of the earth return; a formula overrides it"
 reductions = "the conductor indices that the bundle and Kron reductions of a system merge, keep and remove under the formulation's options, with the labels of its conductors and of the kept rows"
 
-"solve!" = "a backend's loop over the problem's frequencies that fills Z and Y and, when traced, its stage matrices"
+"solve!" = "a backend's loop over the problem's frequencies that fills Z and Y and, when traced, its stage matrices; on the matrices of one frequency, Z and Y at the point that the buffers hold"
 
 [register.Engine.private]
 "assemble!" = "write a matrix pair by pair from the formula of each pair's domain in a slot, air, earth or mixed, for the quantity of a tag"

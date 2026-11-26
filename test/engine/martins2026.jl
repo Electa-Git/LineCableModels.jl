@@ -202,8 +202,10 @@ using SpecialFunctions: besseli, besselk
                     κ = zeros(ComplexF64, 2))))
         for (k, f) in enumerate(problem.frequencies)
             media = map(layer -> law(layer, f), problem.earth.layers)
-            Engine.to_buffer!(
-                CoaxialFormulation(), buffers, input, media, im * (2 * π * f))
+            buffers.earth.ŷ .= map(
+                medium -> Engine.admittivity(medium, im * (2 * π * f)), media)
+            buffers.earth.ẑ .= map(
+                medium -> im * (2 * π * f) * (Engine.μ₀ * medium.mu_r), media)
             buffers.earth.κ .= sqrt.(buffers.earth.ẑ .* buffers.earth.ŷ .- buffers.Γx[]^2)
             Engine.to_buffer!(formula, buffers, input, media, im * (2 * π * f))
             for (index, p, x, A, F) in case.state
@@ -257,8 +259,10 @@ using SpecialFunctions: besseli, besselk
             for (k, f) in enumerate(problem.frequencies)
                 media = map(layer -> law(layer, f), problem.earth.layers)
                 for (buffer, term) in zip(buffers, terms)
-                    Engine.to_buffer!(
-                        CoaxialFormulation(), buffer, input, media, im * (2 * π * f))
+                    buffer.earth.ŷ .= map(
+                        medium -> Engine.admittivity(medium, im * (2 * π * f)), media)
+                    buffer.earth.ẑ .= map(
+                        medium -> im * (2 * π * f) * (Engine.μ₀ * medium.mu_r), media)
                     buffer.earth.κ .= sqrt.(buffer.earth.ẑ .* buffer.earth.ŷ .-
                                             buffer.Γx[]^2)
                     Engine.to_buffer!(formula, buffer, input, media, im * (2 * π * f))
@@ -336,8 +340,10 @@ using SpecialFunctions: besseli, besselk
         for (k, f) in enumerate(frequencies)
             media = map(layer -> law(layer, f), problem.earth.layers)
             buffers.Γx[] = gamma[k]
-            Engine.to_buffer!(
-                CoaxialFormulation(), buffers, input, media, im * (2 * π * f))
+            buffers.earth.ŷ .= map(
+                medium -> Engine.admittivity(medium, im * (2 * π * f)), media)
+            buffers.earth.ẑ .= map(
+                medium -> im * (2 * π * f) * (Engine.μ₀ * medium.mu_r), media)
             buffers.earth.κ .= sqrt.(buffers.earth.ẑ .* buffers.earth.ŷ .- buffers.Γx[]^2)
             Engine.to_buffer!(formula, buffers, input, media, im * (2 * π * f))
             Engine.impedance!(
@@ -383,7 +389,8 @@ using SpecialFunctions: besseli, besselk
                 κ = zeros(ComplexF64, 2))))
     media = map(layer -> law(layer, 1.0e3), buried.earth.layers)
     s = im * (2 * π * 1.0e3)
-    LineCableModels.to_buffer!(CoaxialFormulation(), buffers, input, media, s)
+    buffers.earth.ŷ .= map(medium -> Engine.admittivity(medium, s), media)
+    buffers.earth.ẑ .= map(medium -> s * (Engine.μ₀ * medium.mu_r), media)
     buffers.earth.κ .= sqrt.(buffers.earth.ẑ .* buffers.earth.ŷ .- buffers.Γx[]^2)
     LineCableModels.to_buffer!(contact, buffers, input, media, s)
     @test all(isfinite, buffers.martins2026.Zg) && all(isfinite, buffers.martins2026.Pg)

@@ -188,7 +188,7 @@ end
     buffers = Engine.initialize_buffers(formulation, reference, input)
     media = reference.earth.layers
     s = complex(0.0, 2π * 50.0)
-    Engine.to_buffer!(formulation, buffers, input, media, s)
+    Engine.to_buffer!(formulation, buffers, input, media, 50.0, reference.temperature)
     buffers.earth.κ .= sqrt.(buffers.earth.ẑ .* buffers.earth.ŷ .- buffers.Γx[]^2)
     formula = formulation.earth_impedance.earth
     formula(Val(:Z), 1, 1, buffers, input, media, s)
