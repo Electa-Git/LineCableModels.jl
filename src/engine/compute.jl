@@ -329,6 +329,9 @@ layer as a line. The bore folds them inward from the medium around the stack. A 
 electric field. For that field, each member folds its outer dielectric layers outward, and
 the bore folds its interior layers inward. One solve per field gives its image matrix.
 
+Then write the matrices inside the cables, `Zin` by [`impedance!`](@ref) of the internal and
+insulation impedances and `Pin` by [`potential!`](@ref) of the shunt.
+
 # Arguments
 
 - `formulation`: coaxial formulation, with its material laws and the option `order`.
@@ -341,8 +344,8 @@ the bore folds its interior layers inward. One solve per field gives its image m
 
 # Returns
 
-- `buffers`, with the admittivity \\[S/m\\] and the impedivity \\[Ω/m\\] of every record and the
-  image matrices of the interiors filled.
+- `buffers`, with the admittivity \\[S/m\\] and the impedivity \\[Ω/m\\] of every record, the
+  image matrices of the interiors, and `Zin` \\[Ω/m\\] and `Pin` \\[m/F\\] filled.
 """
 function to_buffer!(
         formulation::CoaxialFormulation, buffers, input::CoaxialInput{T}, media,
@@ -362,10 +365,9 @@ function to_buffer!(
     buffers.earth.ŷ .= map(medium -> admittivity(medium, s), media)
     buffers.earth.ẑ .= map(medium -> s * (μ₀ * medium.mu_r), media)
     N = formulation.options.order
-    N == 0 && return buffers
     (; internal_impedance, insulation_impedance, shunt) = formulation
     for (a, interior) in enumerate(buffers.interiors)
-        isempty(input.members[a]) && continue
+        (N == 0 || isempty(input.members[a])) && continue
         bodies = length(input.members[a]) + 1
         (; translations, sources, observations,
             reflections, factor, pivots, returned) = interior
@@ -455,6 +457,9 @@ function to_buffer!(
             end
         end
     end
+    # The matrices inside the cables at the frequency.
+    impedance!(internal_impedance, insulation_impedance, buffers.Zin, buffers, input)
+    potential!(shunt, buffers.Pin, buffers, input, s)
     return buffers
 end
 
@@ -462,8 +467,8 @@ end
 $(TYPEDSIGNATURES)
 
 Write the series impedances and shunt admittances at every frequency of the problem. At each
-frequency ``f`` \\[Hz\\], fill the terms of every region by [`to_buffer!`](@ref), and write
-the matrices inside the cables. Set the point of the prescribed wave. Its longitudinal
+frequency ``f`` \\[Hz\\], fill the terms of every region and the matrices inside the cables
+by [`to_buffer!`](@ref). Set the point of the prescribed wave. Its longitudinal
 wavenumber ``\\Gamma_x`` is the one that the earth formulas prescribe by their option `Γ`,
 and zero where none prescribes one. Each medium takes the transverse wavenumber with a
 positive real part,
@@ -507,11 +512,8 @@ function solve!(
     for (k, f) in enumerate(problem.frequencies)
         s = Complex{T}(im * (2 * π * f))
         media = (first(problem.earth.layers), earth.equivalent[k])
-        # The frequency fills the media and the interiors, then the matrices inside the cables.
+        # The frequency fills the media, the interiors and the matrices inside the cables.
         to_buffer!(formulation, buffers, input, media, f, problem.temperature)
-        impedance!(formulation.internal_impedance,
-            formulation.insulation_impedance, Zin, buffers, input)
-        potential!(formulation.shunt, Pin, buffers, input, s)
         # The point of the prescribed wave has the longitudinal wavenumber of the frequency. Each
         # medium takes the transverse wavenumber with a positive real part.
         buffers.Γx[] = Γx(Γ, s)

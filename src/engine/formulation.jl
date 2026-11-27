@@ -7,7 +7,10 @@ frequency.
 
 $(TYPEDFIELDS)
 """
+# The slot `modes` is the first parameter, so that `CoaxialFormulation{<:Modes.Formula}` keeps
+# the bounds of the others.
 struct CoaxialFormulation{
+    M <: Union{Tuple{}, Modes.Formula},
     I <: InternalImpedance.Formula,
     D <: InsulationImpedance.Formula,
     K <: InsulationAdmittance.Formula,
@@ -18,7 +21,6 @@ struct CoaxialFormulation{
     R <: Resistivity.Formula,
     P <: EarthProperties.Formula,
     E <: EarthProperties.Formula,
-    M <: Union{Tuple{}, Modes.Formula},
     L <: Tuple{Vararg{AbstractFormulation}},
     O <: FormulationOptions
 } <: AbstractFormulation
@@ -81,7 +83,7 @@ struct CoaxialFormulation{
                 Tuple(earth_impedance)..., Tuple(earth_admittance)..., shunt, resistivity,
                 earth_properties, equivalent_earth, modes);
             init = ())
-        return new{I, D, K, S, Z, Y, U, R, P, E, M, typeof(formulas), O}(
+        return new{M, I, D, K, S, Z, Y, U, R, P, E, typeof(formulas), O}(
             internal_impedance, insulation_impedance, insulation_admittance, semicon_admittance,
             earth_impedance, earth_admittance, shunt, resistivity, earth_properties,
             equivalent_earth, modes, formulas, options)

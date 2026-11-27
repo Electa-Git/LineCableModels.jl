@@ -286,9 +286,6 @@ end
         buffers = Engine.initialize_buffers(formulation, insulated, input)
         media = (first(insulated.earth.layers), buffers.earth.equivalent[k])
         Engine.to_buffer!(formulation, buffers, input, media, f, insulated.temperature)
-        Engine.impedance!(formulation.internal_impedance, formulation.insulation_impedance,
-            buffers.Zin, buffers, input)
-        Engine.potential!(formulation.shunt, buffers.Pin, buffers, input, s)
         m = length(input.kept)
         Z = Matrix{ComplexF64}(undef, m, m)
         Y = similar(Z)
@@ -333,9 +330,6 @@ end
             other_buffers = Engine.initialize_buffers(other, insulated, other_input)
             Engine.to_buffer!(
                 other, other_buffers, other_input, media, f, insulated.temperature)
-            Engine.impedance!(other.internal_impedance, other.insulation_impedance,
-                other_buffers.Zin, other_buffers, other_input)
-            Engine.potential!(other.shunt, other_buffers.Pin, other_buffers, other_input, s)
             other_buffers.Γx[] = Γ
             other_buffers.earth.κ .= sqrt.(other_buffers.earth.ẑ .* other_buffers.earth.ŷ .-
                                            Γ^2)

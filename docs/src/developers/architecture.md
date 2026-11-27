@@ -360,8 +360,9 @@ At each frequency the loop runs these steps in order.
 
 1. `to_buffer!` of the formulation, which fills the admittivity and the impedivity of every
    region. The equivalent earth of the frequency comes from the buffers.
-2. The series matrix inside each cable, by the loop recursion of the surface impedances.
-3. The potential matrix inside each cable, by the series chain of the layers.
+2. In the same call, the series matrix inside each cable, by the loop recursion of the
+   surface impedances.
+3. In the same call, the potential matrix inside each cable, by the series chain of the layers.
 4. The point of the prescribed wave: the longitudinal wavenumber of the option `Γ` of the
    earth formulas, and the transverse wavenumber of each medium.
 5. The method of `solve!` on the matrices of one frequency, at that point.
