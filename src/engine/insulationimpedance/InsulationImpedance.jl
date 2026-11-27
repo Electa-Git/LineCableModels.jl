@@ -25,6 +25,10 @@ where ``\\hat{z}`` is the impedivity of the layer \\[Ω/m\\], and ``r_\\mathrm{i
 - `r_in`: inner radius \\[m\\].
 - `r_ex`: outer radius, in \\[m\\].
 - `ẑ`: impedivity of the layer \\[Ω/m\\].
+
+Above order 0, the layer is a loaded line at each order `n`, the form that every formula of the
+family takes from `AbstractInsulationImpedance`. The option `order`, default 0, is the
+highest harmonic order of the field around each member of an interior for the impedances.
 """
 module InsulationImpedance
 

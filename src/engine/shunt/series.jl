@@ -1,4 +1,4 @@
-defaults(::Type{Formula{:series}}) = (;)
+defaults(::Type{Formula{:series}}) = (order = 0,)
 
 function (::Formula{:series})(
         r_in::T, r_ex::T, ŷ::Complex{T}, s::Complex{T}) where {T <: Real}

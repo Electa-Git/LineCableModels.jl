@@ -40,8 +40,8 @@ where ``c`` is the outer radius of the filler, the region around the members, an
 two members, and ``d_{mm}`` is the outer radius of the interval of ``m``. The sum runs over
 the annuli between the filler and the bore, and ``P_\\beta`` is the sum of the own
 coefficients from the bore outward. The image matrix ``A`` holds the fields that the members
-and the bore return above order 0. The formulation solves it as for the impedances, with
-each conductor an equipotential.
+and the bore return at the orders 1 to the option `order`. The formulation solves it as for
+the impedances, with each conductor an equipotential.
 
 ### Callable
 
@@ -51,6 +51,10 @@ each conductor an equipotential.
 - `r_ex`: outer radius of the layer \\[m\\].
 - `ŷ`: admittivity of the layer \\[S/m\\].
 - `s`: complex frequency, `j 2π f` \\[1/s\\].
+
+Above order 0, each layer is a loaded line at each order `n`, the form that every formula of
+the family takes from `AbstractShunt`. The option `order`, default 0, is the highest harmonic
+order of the field around each member of an interior for the potential coefficients.
 """
 module Shunt
 

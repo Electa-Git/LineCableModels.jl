@@ -8,7 +8,8 @@ One run of this tree, of 2026-11-24, computed the FEM rows of the eleven cases o
 
 The analytical rows come from `compute(problem, CoaxialFormulation())` at the 101 frequencies
 of the problem, computed at `56ef5788f`.
-The case `three_cores_steel_pipe` uses `order = 20`. The FEM rows come from the formulation of
+The case `three_cores_steel_pipe` computes its interior at order 20, the option `order` of
+`:schelkunoff1934`, `:ametani1980` and `:series`. The FEM rows come from the formulation of
 the FEM test of the suite, `FEM(; bundle = false, kron = false, transposition = false)`. They
 hold 11 of the frequencies, and the table gives their run.
 
@@ -174,7 +175,7 @@ grows with ω. The scale of e_Y is the largest magnitude on the analytical diago
 of the neutral. That scale grows with ω at every frequency, in proportion to ω below 1 kHz.
 At high frequency, `|Y44| / ω` falls. This fall raises e_Y.
 
-For `three_cores_steel_pipe` at `order = 20`, e_Z rises from 0.0508 % at 0.1 Hz to 0.403 % at
+For `three_cores_steel_pipe` at order 20, e_Z rises from 0.0508 % at 0.1 Hz to 0.403 % at
 25.1 Hz, in Z44. It decreases to 0.373 % at 1 kHz in Z22, then to 0.207 % at 10 MHz in Z11. Its
 e_Y stays near 0.134 % from 0.1 Hz to 158 Hz, then drops to 0.0748 % at 1 kHz, in Y44. It
 returns to 0.134 % at 6.31 kHz, then decreases to 0.0852 % at 1.58 MHz, in Y44. At 10 MHz, it

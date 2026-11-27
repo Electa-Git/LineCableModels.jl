@@ -1,7 +1,7 @@
 # Case: A 36 kV pipe-type cable of three round aluminum cores, each with its XLPE insulation, in a steel pipe (Høidalen 2013, Table 1) (three_cores_steel_pipe)
 # Conductors in row/column order: 1 = cable:1:a, 2 = cable:1:b, 3 = cable:1:c, 4 = cable:1:pipe
 # Units: frequency in Hz; Z in ohm/m and Y in S/m, per unit length
-# Sources: analytical = CoaxialFormulation(order = 20), 101 frequencies
+# Sources: analytical = CoaxialFormulation(internal_impedance = :schelkunoff1934 => (order = 20,), insulation_impedance = :ametani1980 => (order = 20,), shunt = :series => (order = 20,)), 101 frequencies
 #          fem = FEM(; bundle = false, kron = false, transposition = false), 11 frequencies
 source,frequency_hz,quantity,row,column,real,imaginary
 analytical,0.10000000000000001,Z,1,1,2.8267448958896741e-05,1.8376476342077609e-06

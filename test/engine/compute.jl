@@ -88,7 +88,10 @@ end
     # matrices of its interior in its buffers.
     pipe = Dict(REFERENCES)["three_cores_steel_pipe"]
     for (system, earth, formulation) in (
-            (pipe.system, pipe.earth, CoaxialFormulation(order = 20)),
+            (pipe.system, pipe.earth,
+                CoaxialFormulation(internal_impedance = :schelkunoff1934 => (order = 20,),
+                    insulation_impedance = :ametani1980 => (order = 20,),
+                    shunt = :series => (order = 20,))),
             (system, earth, formulation)),
         nf in (11, 101)
 

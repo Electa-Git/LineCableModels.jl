@@ -1,9 +1,8 @@
 """
 $(TYPEDEF)
 
-Select the formulas for a coaxial line-parameters computation, with the matrix reductions
-and the highest harmonic order as options. Equal earth formulas share one block at each
-frequency.
+Select the formulas for a coaxial line-parameters computation, with the matrix reductions as
+options. Equal earth formulas share one block at each frequency.
 
 $(TYPEDFIELDS)
 """
@@ -48,7 +47,7 @@ struct CoaxialFormulation{
     modes::M
     "Distinct formulas of the slots, computed once at construction."
     formulas::L
-    "Options: the reductions and the highest harmonic order."
+    "Options: the reductions."
     options::O
     function CoaxialFormulation(
             internal_impedance::I, insulation_impedance::D, insulation_admittance::K,
@@ -70,6 +69,12 @@ struct CoaxialFormulation{
     }
         map(formula -> validate(formula, impedance!), earth_impedance)
         map(formula -> validate(formula, potential!), earth_admittance)
+        # The impedances take the surfaces and the layers at each order. A formula without the
+        # option computes at order 0 alone.
+        N = hasproperty(internal_impedance.options, :order) ?
+            internal_impedance.options.order : 0
+        N == insulation_impedance.options.order || throw(ArgumentError(
+            "the internal-impedance formula :$(nameof(internal_impedance)) has order $N and the insulation-impedance formula :$(nameof(insulation_impedance)) has order $(insulation_impedance.options.order); the impedances of an interior take the surfaces and the layers at one order"))
         validate((Tuple(earth_impedance)..., Tuple(earth_admittance)...), CoaxialFormulation)
         validate(earth_properties, EarthLayer)
         validate(equivalent_earth, EarthModel)
@@ -91,7 +96,7 @@ struct CoaxialFormulation{
 end
 
 function defaults(::Type{CoaxialFormulation})
-    return (bundle = true, kron = true, transposition = false, order = 0)
+    return (bundle = true, kron = true, transposition = false)
 end
 
 """
@@ -123,8 +128,6 @@ equal formulas.
 - `kron`: remove conductors with connection index zero by [`eliminate!`](@ref). Default:
   `true`.
 - `transposition`: apply ideal cyclic transposition. Default: `false`.
-- `order`: highest harmonic order of the field around each member of an interior that the
-  recipes keep. Default: `0`.
 
 An earth-return formula that reads the longitudinal wavenumber takes the prescribed one as
 its option `Γ`. The option is one value \\[1/m\\], or a medium as an [`EarthLayer`](@ref),
@@ -138,9 +141,16 @@ formulation prescribe the same wavenumber. Where none prescribes one, the comput
 
 # Notes
 
-At `order = 0` the recipes keep the field that is uniform around each conductor. That field
-leaves out the proximity of the members to each other and to their bore. A system of
-concentric cables does not read `order`.
+A formula that computes at a harmonic order takes the option `order`, default 0, the highest
+order of the field around each member of an interior. The internal-impedance formula
+`:schelkunoff1934` takes it, and so does every insulation-impedance and shunt formula. The
+impedances take the order of the internal-impedance and the insulation-impedance formulas,
+which must be equal, and the potential coefficients that of the shunt formula. At order 0 the
+field is uniform around each conductor, which leaves out the proximity of the members to each
+other and to their bore.
+
+The orders enter the interior of a bore alone. Between separate cables, the earth formulas take
+each cable as a current on its axis, which leaves out their proximity at every order.
 
 # Errors
 
@@ -152,7 +162,9 @@ concentric cables does not read `order`.
   `equivalent_earth`.
 - Throws `DomainError` when an earth formula prescribes a nonfinite `Γ`.
 - Throws `ArgumentError` when two earth formulas prescribe different `Γ`.
-- Throws `DomainError` when `order` is negative.
+- Throws `ArgumentError` when the internal-impedance and the insulation-impedance formulas
+  have different orders.
+- Throws `DomainError` when the option `order` of a formula is negative.
 """
 function CoaxialFormulation(;
         internal_impedance = :default, insulation_impedance = :default,
@@ -417,7 +429,9 @@ function validate(options::FormulationOptions{FEM})
 end
 
 # The highest order is a nonnegative integer.
-function validate(options::FormulationOptions{CoaxialFormulation})
+function validate(options::FormulationOptions{<:Union{
+        InternalImpedance.Formula{:schelkunoff1934}, InsulationImpedance.Formula,
+        Shunt.Formula}})
     options.order >= 0 || throw(DomainError(options.order,
         "the option order must be a nonnegative integer: the highest harmonic order of the field around a member that the recipes keep"))
     return options
@@ -518,7 +532,7 @@ shielded by that member's conductor.
 # Arguments
 
 - `input`: numerical input of the cables, with the members of each stack.
-- `formulation`: coaxial formulation, with the option `order` and its formulas.
+- `formulation`: coaxial formulation, with its formulas and their orders.
 - `problem`: line-parameters problem, with its frequencies and temperature.
 
 # Returns
@@ -527,16 +541,16 @@ shielded by that member's conductor.
 
 # Errors
 
-- Throws `ArgumentError` when `order ≥ 1` and the bodies of two members overlap, or a
-  member's body overlaps the bore's.
-- Throws `ArgumentError` when `order ≥ 1` and the outermost conductor of a member touches
-  that of another member or the bore's conductor.
-- Throws `ArgumentError` when `order ≥ 1`, an interior has members, and the formula of the
-  slot `internal_impedance` gives the surface impedances at order 0 alone.
+- Throws `ArgumentError` above order 0 when the bodies of two members overlap, or a member's
+  body overlaps the bore's.
+- Throws `ArgumentError` above order 0 when the outermost conductor of a member touches that
+  of another member or the bore's conductor.
 """
 function validate(input::CoaxialInput, formulation::CoaxialFormulation,
         problem::LineParametersProblem)
-    N = formulation.options.order
+    # The impedances take the order of the insulation-impedance formula, the potentials that of
+    # the shunt.
+    N = max(formulation.insulation_impedance.options.order, formulation.shunt.options.order)
     θ = problem.temperature
     for (a, members) in enumerate(input.members)
         isempty(members) && continue
@@ -544,7 +558,6 @@ function validate(input::CoaxialInput, formulation::CoaxialFormulation,
         N == 0 && continue
         labels = [input.label[last(input.stacks[m])] for m in members]
         centers = [nominal.(input.positions[m] .- input.positions[a]) for m in members]
-        validate(formulation.internal_impedance, impedance!, N)
         filler = input.dielectric_material[first(input.interior_ranges[a])]
         κ_f = [nominal(admittivity(formulation, filler, f, θ)) for f in problem.frequencies]
         distinct = [nominal(medium.mu_r) != nominal(filler.mu_r) ||
@@ -601,15 +614,6 @@ function domain(problem::LineParametersProblem{T},
         Δθ = ClosedInterval(extrema(N[nominal(abs(temperature - region.source.material.T0))
                                       for region in system.regions
                                       if region.source.material isa CONDUCTOR])...))
-end
-
-# The quantities of every formulation, and the highest order that the recipes keep.
-function domain(problem::LineParametersProblem,
-        options::FormulationOptions{CoaxialFormulation})
-    presented = invoke(domain,
-        Tuple{LineParametersProblem, FormulationOptions{<:Union{CoaxialFormulation, FEM}}},
-        problem, options)
-    return merge(presented, (order = ClosedInterval(options.order, options.order),))
 end
 
 # A formula without a declaration holds for every value.

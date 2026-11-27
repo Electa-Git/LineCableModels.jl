@@ -352,7 +352,10 @@ end
         problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
             frequencies = [50.0, 1.0e3, 1.0e5])
         for order in (0, 20)
-            result = compute(problem, CoaxialFormulation(; order))
+            result = compute(problem,
+                CoaxialFormulation(internal_impedance = :schelkunoff1934 => (; order),
+                    insulation_impedance = :ametani1980 => (; order),
+                    shunt = :series => (; order)))
             @test all(isfinite(Measurements.uncertainty(part(q)))
             for Q in (result.Z, result.Y) for q in Q for part in (real, imag))
         end
@@ -364,7 +367,7 @@ end
         copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
         polymer = Material(:insulator, 1.0e14, 2.5)
         steel = Material(:conductor, 7.0e-8, 1.0, 10.0, 20.0, 0.0045)
-        function stranded(r, θ; kw...)
+        function stranded(r, θ; order)
             member = Stack(
                 Terminal(:a,
                     Group(Region(:a_fill, Circle(3r), polymer),
@@ -380,7 +383,10 @@ end
                 connections = [(a = 1, pipe = 2)], id = "stranded", line_length = 1.0)
             problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
                 frequencies = [50.0])
-            return compute(problem, CoaxialFormulation(; kw...))
+            return compute(problem,
+                CoaxialFormulation(internal_impedance = :schelkunoff1934 => (; order),
+                    insulation_impedance = :ametani1980 => (; order),
+                    shunt = :series => (; order)))
         end
         for θ in (0.0, 2π / 3, 4π / 3), order in (0, 20)
 
@@ -457,14 +463,11 @@ end
         options = LineCableModels.ComputationOptions(Engine.LCMBackend; trace = true)
         JET.@test_opt target_modules=(LineCableModels,) Engine.solve!(
             Z, Y, trace, problem, input, formulation, buffers, options)
-        # The check reads the nominal values of an uncertain problem. The order counts the terms
-        # of a sum and keeps its integer type.
+        # The check reads the nominal values of an uncertain problem.
         given = @inferred Engine.domain(problem, formulation.options)
         tubes = @inferred Engine.domain(input, problem)
         presented = merge(given, tubes)
-        @test all(eltype(presented[key]) === Float64
-        for key in keys(presented) if key !== :order)
-        @test eltype(presented.order) === Int
+        @test all(eltype(presented[key]) === Float64 for key in keys(presented))
         @test (@inferred LineCableModels.validate(presented, formulation)) === presented
         JET.@test_opt target_modules=(LineCableModels,) Engine.domain(problem, formulation.options)
         JET.@test_opt target_modules=(LineCableModels,) Engine.domain(input, problem)

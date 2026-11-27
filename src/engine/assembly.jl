@@ -42,7 +42,7 @@ annuli between the filler and the bore ``\\beta``, whose inner surface impedance
 ``z_{\\mathrm{inner}, \\beta}``.
 
 The image matrix ``A`` holds the fields that the members and the bore return at the orders 1
-to `order` [Hoidalen2025](@cite). Each body reflects the field of the order ``n`` by
+to the option `order` of the insulation-impedance formula [Hoidalen2025](@cite). Each body reflects the field of the order ``n`` by
 ``R_n = (Z_n - z_n) / (Z_n + z_n)``. The impedance ``Z_n`` is the one it presents through its
 own conductors and layers, and ``z_n`` is that of the filler. The translations ``\\mathbf K``
 give each returned field on the other bodies, and the sources ``\\mathbf t`` give the field of
@@ -54,7 +54,7 @@ and the returned fields ``\\mathbf x`` solve
 \\mathbf A = \\mathbf o^\\mathsf{T} \\mathbf x,
 ```
 
-where ``\\mathbf R`` is the diagonal of the reflections. At `order = 0` the image matrix is
+where ``\\mathbf R`` is the diagonal of the reflections. At order 0 the image matrix is
 zero.
 
 # Arguments

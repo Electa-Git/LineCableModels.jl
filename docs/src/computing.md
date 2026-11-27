@@ -73,7 +73,6 @@ buried system refuses it. The remaining keywords are the options of the formulat
 | `bundle` | `true` | merge the conductors that share a positive connection index |
 | `kron` | `true` | remove the conductors of connection index zero by [`eliminate!`](@ref) |
 | `transposition` | `false` | apply the ideal cyclic transposition |
-| `order` | `0` | highest harmonic order of the field around each member of an interior that the recipes keep |
 
 A formula declares the range of each quantity that it applies to: `:carson1926` applies to an
 earth of relative permeability 1. A computation with a value outside a range warns once for
@@ -90,6 +89,22 @@ of the air, `jω/c`.
 The earth formulas of one formulation prescribe the same wavenumber. Where none prescribes one,
 the computation takes `Γ = 0`. With a formula in the slot `modes`, the computation solves `Γ`
 of each mode instead, as the section [Results](@ref) states.
+
+Cores inside a pipe are close to each other and to its wall. The field around each core then
+varies around its axis, and harmonic orders above 0 describe that variation. The formulas that
+compute at an order take the highest one as their option `order`, default 0. The impedances
+take the order of `internal_impedance` and of `insulation_impedance`, which are equal. The
+potential coefficients take the order of `shunt`, which converges more slowly:
+
+```julia
+CoaxialFormulation(internal_impedance = :schelkunoff1934 => (order = 20,),
+    insulation_impedance = :ametani1980 => (order = 20,), shunt = :series => (order = 40,))
+```
+
+The formula `:wedepohl1973` computes at order 0 alone and has no option `order`. The orders
+enter the interior of a bore alone. Between separate cables, such as three single cores in
+trefoil, the earth formulas take each cable as a current on its axis. That leaves out the
+proximity of the cables at every order.
 
 The macro [`@formulation`](@ref) writes a formulation as a block, one keyword per line, and the
 tags [`@air`](@ref), [`@earth`](@ref) and [`@mixed`](@ref) write a selection per domain. The macro

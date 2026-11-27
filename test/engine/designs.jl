@@ -391,7 +391,7 @@
             frequencies = [50.0, 1.0e4])
         @test size(compute(problem, CoaxialFormulation()).Z) == (4, 4, 2)
         @test_throws "the expansions about their axes diverge above order 0; order = 0 computes them" compute(
-            problem, CoaxialFormulation(order = 1))
+            problem, CoaxialFormulation(shunt = :series => (order = 1,)))
     end
 
     # A circle is its own tube, and a solid ellipse takes Ametani's cylinder. The impedance
@@ -606,13 +606,24 @@
         # The jackets touch each other and the pipe, in air. Measured against order 80, as the
         # largest entry, Zin differs by 4.2e-13 at order 20 and Pin by 5.6e-8 at order 40. The
         # asymmetry of Pin is 4.9e-16, and Zin has none.
-        results = Dict(order => compute(problem, CoaxialFormulation(; order); trace = true)
+        results = Dict(order => compute(problem,
+                           CoaxialFormulation(
+                               internal_impedance = :schelkunoff1934 => (; order),
+                               insulation_impedance = :ametani1980 => (; order),
+                               shunt = :series => (; order)); trace = true)
         for order in (20, 40, 80))
         (; Zin, Pin) = results[80].trace
         @test maximum(abs, results[20].trace.Zin - Zin) <= 1.0e-12 * maximum(abs, Zin)
         @test maximum(abs, results[40].trace.Pin - Pin) <= 1.0e-7 * maximum(abs, Pin)
         @test maximum(abs, Pin[:, :, 1] - transpose(Pin[:, :, 1])) <=
               1.0e-15 * maximum(abs, Pin)
+        # Each field at its own order computes what each computes at that order alone.
+        mixed = compute(problem,
+            CoaxialFormulation(internal_impedance = :schelkunoff1934 => (order = 20,),
+                insulation_impedance = :ametani1980 => (order = 20,),
+                shunt = :series => (order = 40,)); trace = true)
+        @test mixed.trace.Zin == results[20].trace.Zin
+        @test mixed.trace.Pin == results[40].trace.Pin
         @test maximum(abs, Zin[:, :, 1] - transpose(Zin[:, :, 1])) <=
               1.0e-15 * maximum(abs, Zin)
     end

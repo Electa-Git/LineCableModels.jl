@@ -110,6 +110,9 @@ resistivity.
 arguments are those of the first form. At `n = 0` it returns
 `formula(r_in, r_ex, ŷ, ẑ)`.
 
+The option `order`, default 0, is the highest harmonic order of the field around each member
+of an interior for the impedances.
+
 ## `Formula{:wedepohl1973}`
 
 Closed forms of the surface impedances of a thin tube, equations (4) to (6) of
@@ -130,8 +133,8 @@ where ``\\Delta = r_\\mathrm{ex} - r_\\mathrm{in}`` is the thickness of the tube
 ``\\rho = 1 / \\hat{y}`` \\[Ω·m\\]. The other symbols are as in `Formula{:schelkunoff1934}`. At zero frequency each of the three
 impedances equals the direct-current resistance of the annulus. The paper states good accuracy
 for ``\\Delta / (r_\\mathrm{in} + r_\\mathrm{ex}) < 1/8``, and a computation warns for a thicker
-tube. The closed forms are those of a net current, at order 0 alone. A computation at a higher
-`order` warns, and refuses the members of an interior.
+tube. The closed forms are those of a net current, at order 0 alone, and the formula has no
+option `order`.
 
 A solid conductor, with ``r_\\mathrm{in} = 0``, has no inner surface: its inner and transfer
 impedances are zero, and its outer impedance is equation (3) of the paper:
@@ -160,7 +163,6 @@ using ...Commons: FormulationOptions, nominal
 using ..Engine: AbstractInternalImpedance, LineParametersProblem
 using ...DataModel: CONDUCTOR
 import ..Engine: domain
-using ..Engine: impedance!
 using IntervalSets: (..)
 using SpecialFunctions: besselix, besselkx
 
@@ -229,14 +231,6 @@ function validate(problem::LineParametersProblem, formula::Formula)
             "the internal-impedance formula :$(nameof(formula)) computes the surfaces of a tube of finite resistivity; the terminal $(design.terminals[row.terminal].name) of the cable $(design.id) has no region of finite resistivity"))
     end
     return problem
-end
-
-# A formula gives the surfaces at order 0, and at every order when it has a callable at an
-# order. The recipe of the interiors above order 0 refuses a formula that gives order 0 alone.
-function validate(formula::Formula, ::typeof(impedance!), n::Int)
-    iszero(n) && return formula
-    throw(ArgumentError(
-        "the formula :$(nameof(formula)) gives the surface impedances at order 0 alone; the coaxial formulation computes the members of an interior above order 0 with a formula that gives every order, or at order = 0"))
 end
 
 include("schelkunoff1934.jl")

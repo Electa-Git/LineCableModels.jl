@@ -13,12 +13,15 @@ end
 
 # The result of a system on a homogeneous earth at four frequencies, with its matrices inside
 # the cables.
-function interior_result(designs, placements, connections; kw...)
+# The formulas that compute at an order take `order`, the impedances and the potentials alike.
+function interior_result(designs, placements, connections; order = 0, kw...)
     system = build(CableSystem, designs, placements; connections, id = "interior",
         line_length = 1.0)
     problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
         frequencies = [50.0, 1.0e3, 1.0e5, 1.0e6])
-    return compute(problem, CoaxialFormulation(; kw...); trace = true)
+    formulation = CoaxialFormulation(; internal_impedance = :schelkunoff1934 => (; order),
+        insulation_impedance = :ametani1980 => (; order), shunt = :series => (; order), kw...)
+    return compute(problem, formulation; trace = true)
 end
 
 # The matrix of the loops of the conductors `rows` with the conductor `k` as their return.
@@ -249,7 +252,7 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
         problem = Dict(REFERENCES)["three_insulated_sectors"]
         @test size(compute(problem, CoaxialFormulation()).Z) == (4, 4, 101)
         @test_throws "the expansions about their axes diverge above order 0; order = 0 computes them" compute(
-            problem, CoaxialFormulation(order = 1))
+            problem, CoaxialFormulation(shunt = :series => (order = 1,)))
     end
 
     # A bare member in contact with its bore, or with another bare member, is metal of two
@@ -497,43 +500,57 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
         end
     end
 
-    # A formula of order 0 alone serves an interior at order 0, and the formulation refuses
-    # it above order 0.
+    # A formula of order 0 alone serves an interior at order 0. It has no option `order`, and
+    # the impedances take one order for the surfaces and the layers.
     @testset "the members above order 0 need surfaces at every order" begin
         problem = Dict(REFERENCES)["three_cores_steel_pipe"]
         @test size(compute(problem, CoaxialFormulation(internal_impedance = :wedepohl1973)).Z) ==
               (4, 4, 101)
+        @test_throws ArgumentError CoaxialFormulation(
+            internal_impedance = :wedepohl1973 => (order = 1,))
         @test_throws ArgumentError(
-            "the formula :wedepohl1973 gives the surface impedances at order 0 alone; the coaxial formulation computes the members of an interior above order 0 with a formula that gives every order, or at order = 0") compute(
-            problem, CoaxialFormulation(internal_impedance = :wedepohl1973, order = 1))
-        @test_throws DomainError CoaxialFormulation(order = -1)
+            "the internal-impedance formula :wedepohl1973 has order 0 and the insulation-impedance formula :ametani1980 has order 1; the impedances of an interior take the surfaces and the layers at one order") CoaxialFormulation(
+            internal_impedance = :wedepohl1973, insulation_impedance = :ametani1980 => (order = 1,))
+        @test_throws ArgumentError CoaxialFormulation(
+            internal_impedance = :schelkunoff1934 => (order = 20,))
+        # The potentials do not read the surfaces of the conductors.
+        @test size(compute(problem,
+            CoaxialFormulation(internal_impedance = :wedepohl1973,
+                shunt = :series => (order = 20,))).Z) == (4, 4, 101)
+        for (slot, id) in (:internal_impedance => :schelkunoff1934,
+            :insulation_impedance => :ametani1980, :shunt => :series)
+            @test_throws DomainError CoaxialFormulation(; slot => id => (order = -1,))
+        end
     end
 
-    @testset "the order checks agree with the formula callables" begin
-        for (slot, family, verb, signature) in (
-            (:internal_impedance, LineCableModels.Engine.InternalImpedance,
-            LineCableModels.Engine.impedance!,
-            Tuple{Int, Float64, Float64, ComplexF64, ComplexF64}),)
+    # Every formula with a form at an order takes the option, and no other does.
+    @testset "the option order agrees with the formula callables" begin
+        for (family, signature) in (
+            (LineCableModels.Engine.InternalImpedance,
+                Tuple{Int, Float64, Float64, ComplexF64, ComplexF64}),
+            (LineCableModels.Engine.InsulationImpedance,
+                Tuple{Int, Float64, Float64, ComplexF64, ComplexF64}),
+            (LineCableModels.Engine.Shunt,
+                Tuple{Int, Float64, Float64, ComplexF64, ComplexF64}))
             for id in family.FORMULAS
-                f = getproperty(CoaxialFormulation(; slot => id), slot)
-                @test LineCableModels.validate(f, verb, 0) === f
-                if hasmethod(f, signature)
-                    @test LineCableModels.validate(f, verb, 1) === f
-                else
-                    @test_throws ArgumentError LineCableModels.validate(f, verb, 1)
-                end
+                f = family.Formula(Val(id))
+                @test hasproperty(f.options, :order) == hasmethod(f, signature)
             end
         end
     end
 
-    # On a concentric cable only the domains of the formulas read the option order.
-    @testset "a formula of order 0 alone warns at a higher order" begin
+    # The orders enter the interior of a bore alone. Separate cables compute alike at every
+    # order, since the earth formulas take each cable as a current on its axis.
+    @testset "separate cables compute alike at every order" begin
         problem = first(REFERENCES)[2]
         @test_logs compute(problem, CoaxialFormulation(internal_impedance = :wedepohl1973))
-        @test_logs (:warn,
-            "the formula :wedepohl1973 holds for order in 0 .. 0; the computation has order in 1 .. 1") compute(
-            problem, CoaxialFormulation(internal_impedance = :wedepohl1973, order = 1))
-        @test_logs compute(problem, CoaxialFormulation(order = 1))
-        @test_logs compute(problem, CoaxialFormulation(order = 20))
+        base = compute(problem, CoaxialFormulation())
+        for order in (1, 20)
+            result = @test_logs compute(problem,
+                CoaxialFormulation(internal_impedance = :schelkunoff1934 => (; order),
+                    insulation_impedance = :ametani1980 => (; order),
+                    shunt = :series => (; order)))
+            @test result.Z == base.Z && result.Y == base.Y
+        end
     end
 end

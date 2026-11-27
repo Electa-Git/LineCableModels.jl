@@ -246,7 +246,7 @@ selects a model.
 promotes the physical quantities it takes to one type, at least `Float64`: `Circle(r, at)`
 takes the type that `r` and the coordinates of `at` promote to with `Float64`. An integer
 that counts or controls a computation stays an integer, such as the number `n` of members
-of a `CircularPattern` or the option `order` of a `CoaxialFormulation`.
+of a `CircularPattern` or the option `order` of `:schelkunoff1934`.
 
 An operation takes the fastest implementation that solves it for `Float64`. Dispatch gives
 another number type, such as a dual, a `Measurement` or an interval, a method of its own

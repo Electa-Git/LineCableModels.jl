@@ -241,7 +241,7 @@ validity. The fallback `(;)` in `Engine` stands for a formula without bounds.
 
 | Family | Formula | Callable |
 | --- | --- | --- |
-| `InternalImpedance` | `:schelkunoff1934`, `:wedepohl1973` | `formula(r_in, r_ex, ŷ, ẑ)`, the inner, outer and transfer surface impedances, and `formula(n, r_in, r_ex, ŷ, ẑ)`, the surfaces at harmonic order `n`. Only `:schelkunoff1934` defines the order form. |
+| `InternalImpedance` | `:schelkunoff1934`, `:wedepohl1973` | `formula(r_in, r_ex, ŷ, ẑ)`, the inner, outer and transfer surface impedances, and `formula(n, r_in, r_ex, ŷ, ẑ)`, the surfaces at harmonic order `n`. Only `:schelkunoff1934` defines the order form, and it alone takes the option `order`. |
 | `InsulationImpedance` | `:ametani1980` | `formula(r_in, r_ex, ẑ)`, the magnetic term of an annular dielectric, and the inherited `formula(n, r_in, r_ex, z, Z)`, its loaded line at an order |
 | `InsulationAdmittance` | `:lossless`, `:lossy` | `formula(material, f)`, the admittivity of an insulator |
 | `SemiconAdmittance` | `:lossless`, `:lossy` | `formula(material, f)`, the admittivity of a semicon |
@@ -263,20 +263,22 @@ validity. The fallback `(;)` in `Engine` stands for a formula without bounds.
 
 ### Formulation
 
-`CoaxialFormulation` is a struct of ten typed slots, the tuple of its distinct formulas and
+`CoaxialFormulation` is a struct of eleven typed slots, the tuple of its distinct formulas and
 one options record. A slot accepts `:id`, `:id => (key = value, ...)`, a `Formula` of its family
 or `:default`. The keyword constructor lifts each selection once, through the slot-tagged
-`select`, and one method of `select` per slot names its default formula. The options are `Γ`,
-the longitudinal wavenumber the computation assumes, the reductions `bundle`, `kron` and
-`transposition`, and `order`. The option `order`, default `0`, is the highest harmonic order
-the recipes keep for the field around each member of an interior.
+`select`, and one method of `select` per slot names its default formula.
+
+The options are the reductions `bundle`, `kron` and `transposition`. Each formula that reads a quantity of the
+computation takes it as an option of its own. The earth formulas that read the longitudinal
+wavenumber take `Γ`. The highest harmonic order of the field around each member of an
+interior is the option `order` of the formulas that compute at an order.
 
 ```julia
 CoaxialFormulation(; internal_impedance = :default, insulation_impedance = :default,
     insulation_admittance = :default, semicon_admittance = :default,
     earth_impedance = :default, earth_admittance = :default, shunt = :default,
     resistivity = :default, earth_properties = :default, equivalent_earth = :default,
-    bundle = true, kron = true, transposition = false, order = 0)
+    modes = (), bundle = true, kron = true, transposition = false)
 ```
 
 Both earth slots are typed by one family, `EarthReturn`. Each records one formula per domain of
@@ -346,8 +348,8 @@ it arrives, calls it per point, never the reverse. Its steps are fixed.
    the reduction plan from `reductions(system, options)`.
 3. `validate(input, formulation)`: the formula of each earth place against the pairs of layers
    of the input.
-4. `validate(input, formulation, problem)`: interior media and formulas at the requested
-   order, with body separation above order 0.
+4. `validate(input, formulation, problem)`: interior media at the orders of the formulas, with
+   body separation above order 0.
 5. `validate(presented, formulation)`: one warning for each quantity of the problem and the
    input outside the `domain` of a formula.
 6. `initialize_buffers(formulation, problem, input)`: every array once, before the loop.

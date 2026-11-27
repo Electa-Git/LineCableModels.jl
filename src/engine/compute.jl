@@ -170,7 +170,9 @@ function initialize_buffers(
     n = length(input.cable)
     l = length(input.dielectric_material)
     c = length(input.radius)
-    N = formulation.options.order
+    # Each interior sizes its arrays for the larger of two orders. The impedances take the order
+    # of the insulation-impedance formula, the potentials that of the shunt.
+    N = max(formulation.insulation_impedance.options.order, formulation.shunt.options.order)
     # Each interior has its members and its bore as bodies. A stack where no conductor
     # holds members has none.
     bodies = [isempty(input.members[a]) ? 0 : length(input.members[a]) + 1
@@ -322,9 +324,12 @@ Medium ``t`` of `media` takes
 where ``\\rho_t`` is the resistivity \\[Ω·m\\], and ``\\varepsilon_{r,t}`` and ``\\mu_{r,t}`` are the
 relative permittivity and permeability \\[dimensionless\\] of medium ``t``.
 
-Above order 0, solve the image matrices of each interior at the orders 1 to `order`, for the
-impedances and for the potentials, as [`impedance!`](@ref) gives them. The magnetic field uses
-one outward fold per member, through each conductor's surface impedances and each dielectric
+Above order 0, solve the image matrices of each interior, for the impedances and for the
+potentials, as [`impedance!`](@ref) gives them. The impedances take the orders 1 to the option
+`order` of the insulation-impedance formula. The potentials take the orders 1 to that of the
+shunt formula.
+
+The magnetic field uses one outward fold per member, through each conductor's surface impedances and each dielectric
 layer as a line. The bore folds them inward from the medium around the stack. A conductor presents zero to the
 electric field. For that field, each member folds its outer dielectric layers outward, and
 the bore folds its interior layers inward. One solve per field gives its image matrix.
@@ -334,7 +339,7 @@ insulation impedances and `Pin` by [`potential!`](@ref) of the shunt.
 
 # Arguments
 
-- `formulation`: coaxial formulation, with its material laws and the option `order`.
+- `formulation`: coaxial formulation, with its material laws and the orders of its formulas.
 - `buffers`: computation arrays with the records `conductor`, `insulation`, `dielectric` and
   `earth`, and the interiors.
 - `input`: numerical cable geometry.
@@ -364,21 +369,23 @@ function to_buffer!(
     # The air and the equivalent earth are of two types: the map compiles each medium's call.
     buffers.earth.ŷ .= map(medium -> admittivity(medium, s), media)
     buffers.earth.ẑ .= map(medium -> s * (μ₀ * medium.mu_r), media)
-    N = formulation.options.order
     (; internal_impedance, insulation_impedance, shunt) = formulation
+    # The impedances take the order of the insulation-impedance formula, equal to that of the
+    # internal-impedance formula. The potentials take the order of the shunt.
+    orders = (insulation_impedance.options.order, shunt.options.order)
+    N = maximum(orders)
     for (a, interior) in enumerate(buffers.interiors)
         (N == 0 || isempty(input.members[a])) && continue
         bodies = length(input.members[a]) + 1
         (; translations, sources, observations,
             reflections, factor, pivots, returned) = interior
-        U = 2N * bodies
         # The filler of the interior, the region around its members.
         ẑ_f = dielectric.ẑ[first(input.interior_ranges[a])]
         ŷ_f = dielectric.ŷ[first(input.interior_ranges[a])]
         # Beyond the stack lies the filler of the interior around it, or free space.
         around = input.exterior_ranges[a]
         # The magnetic field reflects each member outward and the bore inward.
-        for n in 1:N
+        for n in 1:first(orders)
             z_n = ẑ_f / (2π * n)
             for (β, m) in enumerate(input.members[a])
                 inner = input.interior_ranges[m]
@@ -420,7 +427,7 @@ function to_buffer!(
                                                                           (Z + z_n)
         end
         # The electric load is zero at a conductor. The fold applies its dielectric layers.
-        for n in 1:N
+        for n in 1:last(orders)
             p_n = s / (2π * n * ŷ_f)
             for (β, m) in enumerate(input.members[a])
                 P = zero(s)
@@ -438,22 +445,30 @@ function to_buffer!(
             reflections[1, n, bodies, 2] = reflections[2, n, bodies, 2] = (P - p_n) /
                                                                           (P + p_n)
         end
-        for (reflection, image) in zip(eachslice(reflections; dims = 4),
-            (interior.impedance, interior.potential))
+        # Each field solves at its own order, on the amplitudes of the orders 1 to it of each
+        # body. Row (κ - 1) 2order + k of its problem is row (κ - 1) 2N + k of the arrays. At
+        # order 0 its image matrix is zero.
+        for (reflection, image, order) in zip(eachslice(reflections; dims = 4),
+            (interior.impedance, interior.potential), orders)
+            order == 0 && continue
+            U = 2order * bodies
             # The returned fields solve (I − R K) x = R t, one column per source member.
-            for column in 1:U, row in 1:U
-
+            for β in 1:bodies, l in 1:(2order), κ in 1:bodies, k in 1:(2order)
+                row, column = (κ - 1) * 2order + k, (β - 1) * 2order + l
                 factor[row, column] = (row == column) -
-                                      reflection[row] * translations[row, column]
+                                      reflection[(κ - 1) * 2N + k] *
+                                      translations[(κ - 1) * 2N + k, (β - 1) * 2N + l]
             end
-            for j in axes(returned, 2), row in 1:U
-
-                returned[row, j] = reflection[row] * sources[row, j]
+            for j in axes(returned, 2), κ in 1:bodies, k in 1:(2order)
+                returned[(κ - 1) * 2order + k, j] = reflection[(κ - 1) * 2N + k] *
+                                                    sources[(κ - 1) * 2N + k, j]
             end
-            ldiv!(factorize!(factor, pivots), returned)
+            ldiv!(factorize!(view(factor, 1:U, 1:U), pivots), view(returned, 1:U, :))
             for j in axes(image, 2), i in axes(image, 1)
 
-                image[i, j] = sum(observations[row, i] * returned[row, j] for row in 1:U)
+                image[i, j] = sum(
+                    observations[(κ - 1) * 2N + k, i] * returned[(κ - 1) * 2order + k, j]
+                for κ in 1:bodies for k in 1:(2order))
             end
         end
     end

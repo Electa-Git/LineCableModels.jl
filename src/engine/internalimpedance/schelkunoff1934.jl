@@ -1,5 +1,4 @@
-defaults(::Type{Formula{:schelkunoff1934}}) = (;)
-validate(formula::Formula{:schelkunoff1934}, ::typeof(impedance!), ::Int) = formula
+defaults(::Type{Formula{:schelkunoff1934}}) = (order = 0,)
 
 function (::Formula{:schelkunoff1934})(
         r_in::T, r_ex::T, ŷ::Complex{T}, ẑ::Complex{T}) where {T <: Real}

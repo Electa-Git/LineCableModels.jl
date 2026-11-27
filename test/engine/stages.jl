@@ -9,7 +9,11 @@
     semiconducting = Engine.SemiconAdmittance.Formula(Val(:lossless))
     # The keywords of the formulation of a case's analytical rows, where they are not the
     # defaults.
-    keywords = Dict("three_cores_steel_pipe" => (order = 20,),
+    keywords = Dict(
+        "three_cores_steel_pipe" => (
+            internal_impedance = :schelkunoff1934 => (order = 20,),
+            insulation_impedance = :ametani1980 => (order = 20,),
+            shunt = :series => (order = 20,)),
         "cable_30kv_630mm2_trefoil" => (transposition = true,),
         ("cable_$case" => (bundle = false, kron = false)
         for case in ("30kv_na2xs2y_630mm2_trefoil", "132kv_630mm2_flathor",

@@ -153,8 +153,7 @@ outer radius of its tube.
 
 - `formula`: formula of a family.
 - `problem`: line-parameters problem.
-- `options`: options of a coaxial or finite-element formulation. The coaxial formulation adds
-  `order`.
+- `options`: options of a coaxial or finite-element formulation.
 - `input`: numerical input of a coaxial computation.
 
 # Returns
