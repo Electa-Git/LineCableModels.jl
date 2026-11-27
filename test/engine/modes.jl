@@ -69,6 +69,30 @@ using LinearAlgebra: Diagonal, Eigen, dot, eigen, norm, normalize, opnorm, svdva
     # A pair of insulated wires in the earth.
     insulated = Dict(REFERENCES)["two_insulated_wires"]
     @test compute(insulated, formulation).parameters.frequencies == insulated.frequencies
+    # A pair of bare wires of 1 mm radius at 1 m depth in an earth of 1000 Ω·m. The common
+    # mode has net current up to 50 Hz, with nearly opposite transverse wavenumbers of the air
+    # and the earth at its root. There the record keeps both roots and leaves out the pair.
+    copper = Material(:conductor, 1.7241e-8, 1, 0.999994, 20, 0.00393)
+    wire = build(CableDesign, "bare_wire",
+        Terminal(:core, Region(:core_metal, Circle(1.0e-3), copper)))
+    thin = LineParametersProblem(
+        build(CableSystem, [wire, wire], [Placement(0.0, -1.0), Placement(1.0, -1.0)];
+            connections = [(core = 1,), (core = 2,)], id = "thin_bare_wires",
+            line_length = 1.0),
+        homogeneous(rho = 1000, eps_r = 10);
+        frequencies = 10.0 .^ range(-1, 2; length = 31))
+    leaking = compute(thin, formulation)
+    @test leaking.parameters.frequencies == thin.frequencies[29:31]
+    @test !any(isnan, leaking.Γ)
+    @test isapprox(leaking.Γ[:, 1],
+        [1.0153596240255478e-3 + 2.6225211251518936e-7im,
+            2.2163991974243173e-3 + 1.813890828225368e-7im]; rtol = 1e-9)
+    # A search that does not find a root leaves NaN, and its frequency has no pair.
+    short = LineParametersProblem(overhead.system, overhead.earth;
+        frequencies = [1.0, 10.0], temperature = overhead.temperature)
+    lost = compute(short, formulation; evaluations = 1)
+    @test all(isnan, lost.Γ) && all(isnan, lost.Ti)
+    @test isempty(lost.parameters.frequencies)
     # Each formula continues the eigenpairs of `A = Y Z` over a step of 0.1 % of the frequency.
     # The predicted pairs come in the reverse of their order, and the formula returns the
     # eigenpairs of the next frequency in that order.

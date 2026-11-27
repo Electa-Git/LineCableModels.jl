@@ -97,8 +97,8 @@ end
 """
 $(TYPEDEF)
 
-Store a line in its modes. The record keeps the line parameters, and the propagation
-constant and the current vector of each mode. It also keeps the characteristic admittance of
+Store a line in its modes. The record keeps the line parameters, and the root of the modal
+equation and the current vector of each mode. It also keeps the characteristic admittance of
 the line and the propagation of its currents over its length. The voltage vectors of the
 modes are ``\\mathbf T_v = \\mathbf Z \\mathbf T_i \\boldsymbol\\Gamma^{-1}``, with
 ``\\mathbf T_i`` the current vectors and ``\\boldsymbol\\Gamma`` the propagation constants. At a
@@ -118,9 +118,16 @@ struct PropagationParameters{P <: LineParameters, F <: AbstractVector{<:Real},
     parameters::P
     "Frequencies of the modes \\[Hz\\]."
     frequencies::F
-    "Propagation constant of each mode \\[1/m\\], by mode and frequency."
+    """
+    The root ``\\Gamma`` of the modal equation for each mode \\[1/m\\], by mode and frequency,
+    or NaN where its search did not find one. At a frequency of `parameters`, it is the
+    propagation constant of the mode.
+    """
     Γ::G
-    "Current vector of each mode by conductor, mode and frequency, with a largest entry of one."
+    """
+    The current vector of each mode by conductor, mode and frequency, with a largest entry of
+    one. It is NaN where its search did not find a root.
+    """
     Ti::M
     """
     The characteristic admittance ``\\mathbf T_i \\mathbf T_v^{-1}`` \\[S\\], one matrix per
@@ -138,7 +145,8 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Return the attenuation constant of each mode, ``\\alpha = \\operatorname{Re} \\Gamma``.
+Return the real part of the root of each mode, ``\\alpha = \\operatorname{Re} \\Gamma``. At a
+frequency of the line parameters, it is the attenuation constant of the mode.
 
 # Arguments
 
@@ -146,14 +154,15 @@ Return the attenuation constant of each mode, ``\\alpha = \\operatorname{Re} \\G
 
 # Returns
 
-- The attenuation constants \\[Np/m\\], mode × frequency.
+- The attenuation constants \\[Np/m\\], mode × frequency, NaN where a search did not find a root.
 """
 alpha(propagation::PropagationParameters) = real.(propagation.Γ)
 
 """
 $(TYPEDSIGNATURES)
 
-Return the phase constant of each mode, ``\\beta = \\operatorname{Im} \\Gamma``.
+Return the imaginary part of the root of each mode, ``\\beta = \\operatorname{Im} \\Gamma``.
+At a frequency of the line parameters, it is the phase constant of the mode.
 
 # Arguments
 
@@ -161,14 +170,15 @@ Return the phase constant of each mode, ``\\beta = \\operatorname{Im} \\Gamma``.
 
 # Returns
 
-- The phase constants \\[rad/m\\], mode × frequency.
+- The phase constants \\[rad/m\\], mode × frequency, NaN where a search did not find a root.
 """
 beta(propagation::PropagationParameters) = imag.(propagation.Γ)
 
 """
 $(TYPEDSIGNATURES)
 
-Return the phase velocity of each mode, ``v = 2 \\pi f / \\beta``.
+Return ``v = 2 \\pi f / \\beta`` of the root of each mode. At a frequency of the line
+parameters, it is the phase velocity of the mode.
 
 # Arguments
 
@@ -176,7 +186,7 @@ Return the phase velocity of each mode, ``v = 2 \\pi f / \\beta``.
 
 # Returns
 
-- The phase velocities \\[m/s\\], mode × frequency.
+- The phase velocities \\[m/s\\], mode × frequency, NaN where a search did not find a root.
 """
 function velocity(propagation::PropagationParameters)
     2π .* transpose(propagation.frequencies) ./ beta(propagation)

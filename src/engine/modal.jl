@@ -423,9 +423,19 @@ The modes do not form a pair where:
 - a mode did not converge,
 - the real or the imaginary part of a ``\\Gamma_m`` is not positive,
 - the condition number of ``\\mathbf T`` is ``10^8`` or more,
+- a mode has net current, and the transverse wavenumbers of the air and the earth at its root
+  are more than 168.5° apart,
 - a residue is zero or not finite.
 
-The method then returns `nothing`.
+The method then returns `nothing`. A mode has net current where the sum of its current
+vector exceeds ``10^{-6}`` of its norm. The root of ``\\kappa^2 = \\gamma^2 - \\Gamma^2`` of the
+air lies in (−135°, 45°], and that of the earth in (−45°, 135°].
+
+Wavenumbers that far apart mark a bare conductor in the earth at low frequency, whose current
+flows out radially along the line. A mode with net current then returns through remote
+earth, and its decay rate changes along the line. Its root is not a propagation constant of
+the line. A mode without net current, such as the odd mode of a symmetric pair, keeps its
+field between the conductors and stays a mode.
 
 # Arguments
 
@@ -454,6 +464,17 @@ function solve!(Z::AbstractMatrix{Complex{T}}, Y::AbstractMatrix{Complex{T}}, ::
     Γ = sqrt.(step.modes.values)
     (all(<=(options.convergence), step.miss) && all(g -> real(g) > 0 && imag(g) > 0, Γ) &&
      cond(Ti) < 1e8) || return nothing
+    # The angle of the transverse wavenumbers: the air's root in (-135°, 45°], the earth's in
+    # (-45°, 135°]. Their unit vectors sum to less than 0.2 beyond 168.5°.
+    for mode in eachindex(Γ)
+        κ₁ = sqrt(earth.ẑ[1] * earth.ŷ[1] - Γ[mode]^2)
+        κ₂ = sqrt(earth.ẑ[2] * earth.ŷ[2] - Γ[mode]^2)
+        angle(κ₁) > π / 4 && (κ₁ = -κ₁)
+        angle(κ₂) <= -π / 4 && (κ₂ = -κ₂)
+        q = view(Ti, :, mode)
+        abs(κ₁ / abs(κ₁) + κ₂ / abs(κ₂)) < 0.2 && abs(sum(q)) > 1e-6 * norm(q) &&
+            return nothing
+    end
     n = similar(Γ)
     for mode in eachindex(Γ)
         h = Γ[mode] / 10000
@@ -492,7 +513,8 @@ of [`solve!`](@ref) at the point of the prescription. The modes are then the eig
 
 Each mode is then a root of the modal equation of [`modal!`](@ref) with
 ``\\Gamma_x = \\Gamma``. Where the solved modes form a pair, their transformation to the phase
-domain gives `Z` and `Y`.
+domain gives `Z` and `Y`. The method of [`solve!`](@ref) on the solved modes lists where they
+form none, as for a bare conductor in the earth at low frequency.
 
 The loop follows the modes along the frequencies. At the first frequency, the modes take the
 eigenpairs of `Y Z` at the point of the prescription, or at zero. Their order is that of the
@@ -542,8 +564,9 @@ discrete Fourier transform.
 # Returns
 
 - A [`PropagationParameters`](@ref) record. Its `Γ` and `Ti` cover every frequency of
-  `problem`. Its `parameters`, `Yc` and `H` cover the frequencies where the modes form the
-  pair. Under a prescription, those are all the frequencies. The arrays of the trace of
+  `problem`, with the roots that the searches found, and NaN where a search did not find
+  one. Its `parameters`, `Yc` and `H` cover the frequencies where the modes form the pair.
+  Under a prescription, those are all the frequencies. The arrays of the trace of
   `parameters` are empty.
 
 # Errors
@@ -708,8 +731,10 @@ function compute(
                 findfirst(x -> abs(x) >= (1 - 1e-10) * largest, vector),
                 argmax(abs.(vector)))]
         end
-        Γ[:, k] .= sqrt.(step.modes.values)
-        Ti[:, :, k] .= step.modes.vectors
+        # A mode whose search did not find a root is NaN.
+        found = step.miss .<= convergence
+        Γ[:, k] .= ifelse.(found, sqrt.(step.modes.values), C(NaN))
+        Ti[:, :, k] .= ifelse.(transpose(found), step.modes.vectors, C(NaN))
         formed[k] = solve!(view(Z,:,:,k), view(Y,:,:,k), prescription, step,
             formulation, buffers, input, media, s, options) !== nothing
     end

@@ -184,8 +184,8 @@ line in its modes:
 | --- | --- | --- |
 | `parameters` | the `LineParameters` at the frequencies where the modes form them | |
 | `frequencies` | frequencies of interest | Hz |
-| `Γ` | propagation constant by mode and frequency | 1/m |
-| `Ti` | current vector by conductor, mode and frequency | |
+| `Γ` | root of the modal equation by mode and frequency, NaN where its search did not find one | 1/m |
+| `Ti` | current vector by conductor, mode and frequency, NaN where its search did not find a root | |
 | `Yc` | characteristic admittance by row, column and frequency of `parameters` | S |
 | `H` | propagation of the currents over the length, by row, column and frequency of `parameters` | |
 
@@ -195,6 +195,15 @@ the formulas prescribe none, each mode solves the modal equation with its own `�
 modes then give `Z` and `Y` wherever they form a pair, and `parameters` leaves out each other
 frequency. `Γ` and `Ti` still store the roots that the solve found there.
 
+A bare conductor in the earth at low frequency is one such case. Its current flows out
+radially along the line. A mode with net current returns through remote earth, and its decay
+rate changes along the line. Its root is then not a propagation constant of the line.
+
+At that root the transverse wavenumbers of the air and the earth are nearly opposite. A mode
+without net current, such as the odd mode of a symmetric pair, keeps its field between the
+conductors and stays a mode. The method of `solve!` on the solved
+modes states the test.
+
 [`LCMBackend`](@ref) reads four controls of the loop:
 
 - `evaluations`: the largest number of evaluations of the modal matrix in one search,
@@ -202,8 +211,9 @@ frequency. `Γ` and `Ti` still store the roots that the solve found there.
 - `theta`: the largest distance of a mode from its predictor in an accepted step,
 - `depth`: the largest number of halvings of a step.
 
-[`alpha`](@ref) returns the attenuation constant of each mode, [`beta`](@ref) its phase
-constant and [`velocity`](@ref) its phase velocity.
+At a frequency of `parameters`, [`alpha`](@ref) returns the attenuation constant of each
+mode, [`beta`](@ref) its phase constant and [`velocity`](@ref) its phase velocity. At any
+other frequency, they return those parts of the root.
 
 ## Options
 
