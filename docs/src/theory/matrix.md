@@ -239,7 +239,55 @@ Modes.Formula(::Val{ID}; kw...) where {ID}
 
 With a formula in the slot `modes`, `compute` follows the modes along the frequencies. At each
 frequency of the scan, `modes` gives the modes from their predicted ones. A solved mode is the
-root that `secant` finds. The methods of `solve!` on the modes give the pair of the frequency:
+root that `secant` finds. The methods of `solve!` on the modes give the pair of the frequency.
+
+### The roots of the modal equation
+
+Where the loop solves ``\Gamma_x``, ``\Gamma_x = \Gamma``, and the modal equation of the line
+[Wait1972](@cite), [Bridges1988](@cite) is
+
+```math
+\det\left(\mathbf Z(\Gamma) - \Gamma^2 \mathbf Y(\Gamma)^{-1}\right) = 0.
+```
+
+[`PropagationParameters`](@ref) stores its roots in two sets, `roots[1]` and `roots[2]`.
+
+The first set contains the modes of the line, one per conductor. Their field decays fast
+away from the conductors [Olsen2000](@cite), and their currents return through the earth. At low frequency, where
+``\Gamma^2`` is small against ``\gamma_2^2`` in the earth, they reduce to the quasi-TEM modes
+of Carson's line [Carson1926](@cite), [Wait1972](@cite), [Olsen2000](@cite). The loop
+continues them from the eigenpairs of ``\mathbf Y \mathbf Z`` at ``\Gamma_x = 0``. On a
+symmetric pair they are the ground mode and the metallic mode [Bridges1988](@cite). `Z`, `Y`,
+`Yc` and `H` come from this set.
+
+The second set contains a root near the pole of the reflection coefficient of the air-earth
+interface for TM waves, at
+
+```math
+\Gamma^2 = b = \frac{\gamma_1^2 \gamma_2^2}{\gamma_1^2 + \gamma_2^2}.
+```
+
+That pole gives the Zenneck wave of a flat interface [Zenneck1907](@cite),
+[Sommerfeld1909](@cite), [Wait1970](@cite). Near it the modal matrix grows as
+``1/\sqrt{b - \Gamma^2}`` [Olsen1978](@cite). Above a lossy earth, a discrete root attached to
+the interface lies near the pole [Olsen1978](@cite), [Bridges1988](@cite). Its attenuation is
+much less than that of the modes of the line, and a gap source excites it weakly
+[Bridges1988](@cite).
+
+A suitable source can excite any discrete mode [Kuester1978](@cite). For a pair of wires, two
+roots lie near the pole [Bridges1988](@cite). One of them is proper over a small band of
+frequencies alone. Elsewhere it lies on an improper Riemann sheet, where its field grows away
+from the line. Its residue adds little to the current [Bridges1988](@cite). For a conductor in the earth, Bridges expects a source to excite such
+roots weakly [Bridges1995](@cite).
+
+The loop seeks the proper root that issues from ``b``, with the roots of the modes divided
+out. It keeps the root where its attenuation and phase constants are positive, and it does
+not seek an improper root. As the height or the frequency
+changes, a mode of the line and the root near the pole can exchange their character
+[Olsen1978](@cite), [Bridges1988](@cite). The sets then separate the roots by the way the
+loop finds them, by continuity from low frequency or from ``b``.
+
+The functions of the loop:
 
 ```@docs
 compute(::LCMBackend, problem::LineParametersProblem{T}, formulation::CoaxialFormulation{<:Modes.Formula}, options::ComputationOptions{LCMBackend}) where {T <: Real}

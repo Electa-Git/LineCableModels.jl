@@ -97,11 +97,13 @@ end
 """
 $(TYPEDEF)
 
-Store a line in its modes. The record keeps the line parameters, and the root of the modal
-equation and the current vector of each mode. It also keeps the characteristic admittance of
-the line and the propagation of its currents over its length. The voltage vectors of the
-modes are ``\\mathbf T_v = \\mathbf Z \\mathbf T_i \\boldsymbol\\Gamma^{-1}``, with
-``\\mathbf T_i`` the current vectors and ``\\boldsymbol\\Gamma`` the propagation constants. At a
+Store a line in its modes. The record keeps the line parameters and the roots of the modal
+equation in two sets. It also keeps the characteristic admittance of the line and the
+propagation of its currents over its length. The first set contains the modes of the line,
+one per conductor. The second contains a root near the TM pole of the air-earth interface,
+attached to the interface [Olsen1978](@cite). The voltage vectors of the modes are
+``\\mathbf T_v = \\mathbf Z \\mathbf T_i \\boldsymbol\\Gamma^{-1}``, with ``\\mathbf T_i`` the
+current vectors and ``\\boldsymbol\\Gamma`` the propagation constants of `roots[1]`. At a
 frequency of `parameters`,
 
 ```math
@@ -112,23 +114,23 @@ frequency of `parameters`,
 $(TYPEDFIELDS)
 """
 struct PropagationParameters{P <: LineParameters, F <: AbstractVector{<:Real},
-    G <: AbstractMatrix{<:Complex}, M <: AbstractArray{<:Complex, 3},
-    C <: AbstractArray{<:Complex, 3}, D <: AbstractArray{<:Complex, 3}}
+    R <: NTuple{2, NamedTuple{(:Γ, :Ti)}}, C <: AbstractArray{<:Complex, 3},
+    D <: AbstractArray{<:Complex, 3}}
     "Series impedance and shunt admittance of the line, at the frequencies where its modes form them."
     parameters::P
     "Frequencies of the modes \\[Hz\\]."
     frequencies::F
     """
-    The root ``\\Gamma`` of the modal equation for each mode \\[1/m\\], by mode and frequency,
-    or NaN where its search did not find one. At a frequency of `parameters`, it is the
-    propagation constant of the mode.
+    The roots of the modal equation in two sets. Each set holds `Γ` \\[1/m\\], by root and
+    frequency, and the current vectors `Ti`, by conductor, root and frequency, with a largest
+    entry of one. An entry is NaN where its search did not find a root.
+
+    - `roots[1]`: the modes, one per conductor. At a frequency of `parameters`, `Γ` is the
+      propagation constant of each mode.
+    - `roots[2]`: the root that issues from the TM pole of the interface. Under a prescription
+      the modal matrix has no such pole, and the set is NaN.
     """
-    Γ::G
-    """
-    The current vector of each mode by conductor, mode and frequency, with a largest entry of
-    one. It is NaN where its search did not find a root.
-    """
-    Ti::M
+    roots::R
     """
     The characteristic admittance ``\\mathbf T_i \\mathbf T_v^{-1}`` \\[S\\], one matrix per
     frequency of `parameters`.
@@ -156,7 +158,7 @@ frequency of the line parameters, it is the attenuation constant of the mode.
 
 - The attenuation constants \\[Np/m\\], mode × frequency, NaN where a search did not find a root.
 """
-alpha(propagation::PropagationParameters) = real.(propagation.Γ)
+alpha(propagation::PropagationParameters) = real.(propagation.roots[1].Γ)
 
 """
 $(TYPEDSIGNATURES)
@@ -172,7 +174,7 @@ At a frequency of the line parameters, it is the phase constant of the mode.
 
 - The phase constants \\[rad/m\\], mode × frequency, NaN where a search did not find a root.
 """
-beta(propagation::PropagationParameters) = imag.(propagation.Γ)
+beta(propagation::PropagationParameters) = imag.(propagation.roots[1].Γ)
 
 """
 $(TYPEDSIGNATURES)

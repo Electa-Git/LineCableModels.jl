@@ -184,8 +184,7 @@ line in its modes:
 | --- | --- | --- |
 | `parameters` | the `LineParameters` at the frequencies where the modes form them | |
 | `frequencies` | frequencies of interest | Hz |
-| `Γ` | root of the modal equation by mode and frequency, NaN where its search did not find one | 1/m |
-| `Ti` | current vector by conductor, mode and frequency, NaN where its search did not find a root | |
+| `roots` | the roots of the modal equation in two sets, each with `Γ` (1/m) by root and frequency and `Ti` by conductor, root and frequency | |
 | `Yc` | characteristic admittance by row, column and frequency of `parameters` | S |
 | `H` | propagation of the currents over the length, by row, column and frequency of `parameters` | |
 
@@ -193,7 +192,14 @@ The prescription of the earth formulas sets the modal condition. Under a written
 `Y` are those of the point at each frequency, and the modes are the eigenpairs of `Y Z`. Where
 the formulas prescribe none, each mode solves the modal equation with its own `Γ`. The solved
 modes then give `Z` and `Y` wherever they form a pair, and `parameters` leaves out each other
-frequency. `Γ` and `Ti` still store the roots that the solve found there.
+frequency. `roots` still stores the roots that the solve found there. An entry is NaN where
+its search did not find a root.
+
+`roots[1]` holds the modes of the line, one per conductor, and `Yc`, `H`, [`alpha`](@ref),
+[`beta`](@ref) and [`velocity`](@ref) read them. `roots[2]` holds the root that issues from
+the TM pole of the air-earth interface, where the loop solves Γx. Under a prescription it is
+NaN.
+The page on the matrices of the engine describes both sets.
 
 A bare conductor in the earth at low frequency is one such case. Its current flows out
 radially along the line. A mode with net current returns through remote earth, and its decay

@@ -24,8 +24,8 @@ using LinearAlgebra: Diagonal, Eigen, dot, eigen, norm, normalize, opnorm, svdva
           overhead.frequencies
     for k in eachindex(overhead.frequencies)
         A = plain.Y[:, :, k] * plain.Z[:, :, k]
-        Ti = propagation.Ti[:, :, k]
-        Γ = propagation.Γ[:, k]
+        Ti = propagation.roots[1].Ti[:, :, k]
+        Γ = propagation.roots[1].Γ[:, k]
         @test norm(A * Ti - Ti * Diagonal(Γ .^ 2)) <= 1e-10 * opnorm(A) * norm(Ti)
         # The characteristic admittance and the propagation of the currents.
         Tv = plain.Z[:, :, k] * Ti / Diagonal(Γ)
@@ -33,15 +33,15 @@ using LinearAlgebra: Diagonal, Eigen, dot, eigen, norm, normalize, opnorm, svdva
         @test propagation.H[:, :, k] ≈
               Ti * Diagonal(exp.(-Γ .* overhead.system.line_length)) / Ti
     end
-    @test alpha(propagation) == real.(propagation.Γ)
-    @test beta(propagation) == imag.(propagation.Γ)
+    @test alpha(propagation) == real.(propagation.roots[1].Γ)
+    @test beta(propagation) == imag.(propagation.roots[1].Γ)
     @test velocity(propagation) ≈
-          2π .* transpose(overhead.frequencies) ./ imag.(propagation.Γ)
+          2π .* transpose(overhead.frequencies) ./ imag.(propagation.roots[1].Γ)
     # The modes of a transposed line keep the real basis of the discrete Fourier transform.
     transposed = compute(overhead,
         CoaxialFormulation(; point..., modes = :fan2009, transposition = true))
-    @test all(k -> isapprox(transposed.Ti[:, :, k], [1 1; 1 -1]; atol = 1e-10),
-        axes(transposed.Ti, 3))
+    @test all(k -> isapprox(transposed.roots[1].Ti[:, :, k], [1 1; 1 -1]; atol = 1e-10),
+        axes(transposed.roots[1].Ti, 3))
     # Where none is written, Γx is solved, and the solved modes form the pair at every
     # frequency of the overhead pair. At 0.1 Hz the pair is the one at Γx = 0, to the step of
     # the difference of the residues.
@@ -58,7 +58,7 @@ using LinearAlgebra: Diagonal, Eigen, dot, eigen, norm, normalize, opnorm, svdva
         f = overhead.frequencies[k]
         media = (first(overhead.earth.layers), buffers.earth.equivalent[k])
         Engine.to_buffer!(formulation, buffers, input, media, f, overhead.temperature)
-        for Γ in solved.Γ[:, k]
+        for Γ in solved.roots[1].Γ[:, k]
             buffers.Γx[] = Γ
             buffers.earth.κ .= sqrt.(buffers.earth.ẑ .* buffers.earth.ŷ .- Γ^2)
             Engine.modal!(formulation, M, buffers, input, media, im * 2π * f)
@@ -83,15 +83,26 @@ using LinearAlgebra: Diagonal, Eigen, dot, eigen, norm, normalize, opnorm, svdva
         frequencies = 10.0 .^ range(-1, 2; length = 31))
     leaking = compute(thin, formulation)
     @test leaking.parameters.frequencies == thin.frequencies[29:31]
-    @test !any(isnan, leaking.Γ)
-    @test isapprox(leaking.Γ[:, 1],
+    @test !any(isnan, leaking.roots[1].Γ)
+    @test isapprox(leaking.roots[1].Γ[:, 1],
         [1.0153596240255478e-3 + 2.6225211251518936e-7im,
             2.2163991974243173e-3 + 1.813890828225368e-7im]; rtol = 1e-9)
+    @test all(isnan, leaking.roots[2].Γ)
+    # From about 250 kHz a root issues from the TM pole of the interface, beside the modes,
+    # with the value of the modes branch. Under a prescription the second set is NaN.
+    high = LineParametersProblem(thin.system, thin.earth;
+        frequencies = 10.0 .^ range(5, 5.4; length = 5), temperature = thin.temperature)
+    issued = compute(high, formulation)
+    @test size(issued.roots[2].Γ) == (1, 5) && size(issued.roots[2].Ti) == (2, 1, 5)
+    @test all(isnan, issued.roots[2].Γ[1, 1:4])
+    @test isapprox(issued.roots[2].Γ[1, 5], 3.59672521941515e-5 + 5.25912224892136e-3im;
+        rtol = 1e-9)
+    @test all(isnan, propagation.roots[2].Γ) && all(isnan, propagation.roots[2].Ti)
     # A search that does not find a root leaves NaN, and its frequency has no pair.
     short = LineParametersProblem(overhead.system, overhead.earth;
         frequencies = [1.0, 10.0], temperature = overhead.temperature)
     lost = compute(short, formulation; evaluations = 1)
-    @test all(isnan, lost.Γ) && all(isnan, lost.Ti)
+    @test all(isnan, lost.roots[1].Γ) && all(isnan, lost.roots[1].Ti)
     @test isempty(lost.parameters.frequencies)
     # Each formula continues the eigenpairs of `A = Y Z` over a step of 0.1 % of the frequency.
     # The predicted pairs come in the reverse of their order, and the formula returns the

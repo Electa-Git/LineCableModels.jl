@@ -109,11 +109,11 @@ nouns = ["formula", "formulas", "impedance", "potential", "admittivity", "resist
     "frequencies", "input", "connection", "radius", "bundles", "exterior",
     "transposition", "integral", "reductions", "air", "domain", "terms", "path",
     "branch_points", "poles", "breakpoints", "propagation_parameters", "parameters",
-    "velocity", "secant"]
+    "velocity", "secant", "roots"]
 qualifiers = ["coaxial", "internal", "kept", "eliminated", "enclosed", "sommerfeld", "lcm", "mixed",
     "modal"]
-symbols = ["Z", "Y", "r_ins_ex", "Λ", "κ", "i0m1", "ε₀", "μ₀", "γx", "Γ", "ti", "yc", "H",
-    "alpha", "beta"]
+symbols = ["Z", "Y", "r_ins_ex", "Λ", "κ", "i0m1", "ε₀", "μ₀", "γx", "yc", "H", "alpha",
+    "beta"]
 
 [modules.Engine.verbs]
 to_buffer = "move a formula's per-frequency terms into its block of the buffers, or the formulation's into the base buffers"
@@ -295,7 +295,7 @@ integrate = "evaluate an integral by the method that its tag selects, with the c
 reductions = "the conductor indices that the bundle and Kron reductions of a system merge, keep and remove under the formulation's options, with the labels of its conductors and of the kept rows"
 
 "solve!" = "a backend's loop over the problem's frequencies that fills Z and Y and, when traced, its stage matrices; on the matrices of one frequency, Z and Y at the point that the buffers hold; on the modes of one frequency, the Z and Y that they belong to: the pair of the prescribed point, or the solved modes transformed to the phase domain"
-PropagationParameters = "a line in its modes: its line parameters at the frequencies where its modes form them, the root of the modal equation and the current vector of each mode at every frequency, NaN where its search found none, its characteristic admittance and the propagation of its currents over its length"
+PropagationParameters = "a line in its modes: its line parameters at the frequencies where its modes form them, the roots of the modal equation in two sets at every frequency, the modes guided by its conductors and the root that issues from the TM pole of the interface, each root with its current vector and NaN where its search found none, its characteristic admittance and the propagation of its currents over its length"
 alpha = "the real part of the root of each mode of a line in its modes, its attenuation constant at a frequency of its line parameters [Np/m]"
 beta = "the imaginary part of the root of each mode of a line in its modes, its phase constant at a frequency of its line parameters [rad/m]"
 velocity = "2πf over the imaginary part of the root of each mode of a line in its modes, its phase velocity at a frequency of its line parameters [m/s]"
@@ -303,7 +303,7 @@ velocity = "2πf over the imaginary part of the root of each mode of a line in i
 
 [register.Engine.private]
 modes = "the modes of a line at one frequency continued from the predicted ones, the roots Γ² of its modal equation with their current vectors: under a prescription the eigenpairs of Y Z at the point by the formula of the slot modes, under none the root of each mode by secant"
-secant = "the root Γ² of the modal equation for one mode from its predictor, by the secant method on the eigenvalue of the modal matrix that the formula of the slot modes picks, above the cut of the air and then across it"
+secant = "the root Γ² of the modal equation by the secant method: from the predictor of one mode, above the cut of the air and then across it, or the root that issues from a branch point b of the modal matrix, in v = √(b − Γ²)"
 "Γx" = "the longitudinal wavenumber that the prescription of the earth formulas gives at a complex frequency: zero for none, the value written, or the propagation constant of a medium"
 "assemble!" ="write a matrix pair by pair from the formula of each pair's domain in a slot, air, earth or mixed, for the quantity of a tag"
 

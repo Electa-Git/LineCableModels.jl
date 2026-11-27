@@ -366,6 +366,87 @@ function secant(formulation::CoaxialFormulation, M::AbstractMatrix{Complex{T}}, 
 end
 
 """
+    secant(formulation, M, buffers, input, media, s, b, start, taken, near, options)
+
+Return the root ``\\Gamma^2`` of the modal equation that issues from the branch point `b` of
+the modal matrix, with its current vector. At the TM pole of the interface,
+``b = \\gamma_1^2 \\gamma_2^2 / (\\gamma_1^2 + \\gamma_2^2)``, the matrix grows as ``1/v`` with
+``v = \\sqrt{b - \\Gamma^2}`` [Olsen1978](@cite).
+
+The secant method seeks the root in ``v`` from `start`, on ``v \\det \\mathbf M`` with the
+roots `taken` divided out. Near `b` that function is linear and odd in ``v``. Each evaluation
+sets ``\\Gamma_x = \\Gamma``. Each medium then takes the root of
+``\\kappa^2 = \\gamma^2 - \\Gamma^2`` nearer to `near`. Then [`modal!`](@ref) writes the modal
+matrix into `M`. The vector is the one of the eigenvalue of `M` nearest to zero.
+
+The search ends where ``|v|`` leaves the interval from ``10^{-3} |\\sqrt b|`` to
+``2 |\\sqrt b|``. Closer to `b`, the TM pole of the Sommerfeld integrals lies on their path
+closer than the quadrature resolves. The search also ends at a point where the Sommerfeld
+integrals of the earth do not have a path.
+
+# Arguments
+
+- `formulation`: coaxial formulation, with a formula of [`Modes`](@ref) in its slot `modes`.
+- `M`: destination of the modal matrix, of the order of the kept conductors \\[Ω/m\\].
+- `buffers`: computation arrays of the frequency, with `Zin` \\[Ω/m\\] and `Pin` \\[m/F\\] filled.
+- `input`: numerical cable geometry and reduction indices.
+- `media`: the air and the equivalent earth at the frequency.
+- `s`: complex frequency, `j 2π f`, in \\[1/s\\].
+- `b`: the branch point \\[1/m²\\].
+- `start`: the ``v`` that the search starts from \\[1/m\\].
+- `taken`: roots ``\\Gamma^2`` of the modes to divide out \\[1/m²\\].
+- `near`: the transverse wavenumbers at the start \\[1/m\\], one per medium.
+- `options`: computation controls, with `evaluations` and `convergence`.
+
+# Returns
+
+- A named tuple of the best point that the search evaluated, with these entries. The search
+  makes at most `evaluations` evaluations.
+  - `w`: the root ``\\Gamma^2`` \\[1/m²\\].
+  - `q`: its current vector.
+  - `miss`: its distance from the root, relative to ``\\Gamma^2``.
+  - `κ`: its transverse wavenumbers \\[1/m\\].
+"""
+function secant(formulation::CoaxialFormulation, M::AbstractMatrix{Complex{T}}, buffers,
+        input::CoaxialInput{T}, media, s, b::Complex, start::Complex, taken, near,
+        options) where {T <: Real}
+    (; earth) = buffers
+    (; evaluations, convergence) = options
+    C = Complex{T}
+    reach = abs(sqrt(b))
+    va, ha, vb = start, C(NaN, NaN), start
+    found = (w = b - start^2, q = zeros(C, size(M, 1)), miss = T(Inf), κ = collect(near))
+    used = 0
+    while used < evaluations && reach / 1000 < abs(vb) < 2 * reach
+        w = b - vb^2
+        buffers.Γx[] = sqrt(w)
+        for t in 1:2
+            κ = sqrt(earth.ẑ[t] * earth.ŷ[t] - w)
+            earth.κ[t] = real(nominal(κ) * conj(nominal(near[t]))) < 0 ? -κ : κ
+        end
+        try
+            modal!(formulation, M, buffers, input, media, s)
+        catch err
+            err isa DomainError || rethrow()
+            break
+        end
+        used += 1
+        E = eigen(M)
+        q = E.vectors[:, argmin(abs.(E.values))]
+        hb = vb * prod(E.values) / prod(w .- taken)
+        slope = (hb - ha) / (vb - va)
+        known = isfinite(slope) && !iszero(slope)
+        Δ = known ? -hb / slope : vb / 10
+        # The step in v is the step 2 v dv in Γ².
+        miss = iszero(hb) ? zero(T) : known ? T(2 * abs(vb * Δ) / abs(w)) : T(Inf)
+        miss < found.miss && (found = (w = w, q, miss, κ = copy(earth.κ)))
+        miss <= convergence && break
+        va, ha, vb = vb, hb, vb + Δ
+    end
+    return found
+end
+
+"""
 $(TYPEDSIGNATURES)
 
 Write the series impedances and shunt admittances of one frequency that its modes `step`
@@ -516,6 +597,12 @@ Each mode is then a root of the modal equation of [`modal!`](@ref) with
 domain gives `Z` and `Y`. The method of [`solve!`](@ref) on the solved modes lists where they
 form none, as for a bare conductor in the earth at low frequency.
 
+Where the loop solves ``\\Gamma_x``, a root of the modal equation can lie near the TM pole of
+the air-earth interface, at ``b = \\gamma_1^2 \\gamma_2^2 / (\\gamma_1^2 + \\gamma_2^2)``. Once
+the loop accepts the modes of a frequency, [`secant`](@ref) seeks that root from `b` and
+divides out the roots of the modes. The loop keeps the root where its attenuation and phase
+constants are positive and where it is no root of a mode.
+
 The loop follows the modes along the frequencies. At the first frequency, the modes take the
 eigenpairs of `Y Z` at the point of the prescription, or at zero. Their order is that of the
 modulus of their eigenvalue. At a later frequency, the last accepted points predict each
@@ -563,7 +650,7 @@ discrete Fourier transform.
 
 # Returns
 
-- A [`PropagationParameters`](@ref) record. Its `Γ` and `Ti` cover every frequency of
+- A [`PropagationParameters`](@ref) record. Its `roots` cover every frequency of
   `problem`, with the roots that the searches found, and NaN where a search did not find
   one. Its `parameters`, `Yc` and `H` cover the frequencies where the modes form the pair.
   Under a prescription, those are all the frequencies. The arrays of the trace of
@@ -599,6 +686,10 @@ function compute(
     Y = Array{C, 3}(undef, m, m, nf)
     Γ = Matrix{C}(undef, m, nf)
     Ti = Array{C, 3}(undef, m, m, nf)
+    # The root from the TM pole of the interface and its current vector, NaN where none.
+    Γb = fill(C(NaN), 1, nf)
+    Tb = fill(C(NaN), m, 1, nf)
+    M = Matrix{C}(undef, m, m)
     formed = falses(nf)
     Zx = Matrix{C}(undef, m, m)
     Yx = Matrix{C}(undef, m, m)
@@ -723,9 +814,26 @@ function compute(
                     ifelse.(transpose(kept), step.κ, κp)))
             length(points) > 2 && popfirst!(points)
         end
+        # Where the loop solves Γx, secant seeks a root from the TM pole of the interface and
+        # divides out the roots of the modes. The loop keeps the root where its attenuation and
+        # phase constants are positive and where it is no root of a mode.
+        qb = fill(C(NaN), m, 1)
+        if prescription === ()
+            γ² = earth.ẑ .* earth.ŷ
+            b = prod(γ²) / sum(γ²)
+            v = sqrt(b) / 100
+            κb = ((1 - im) * sqrt(im * (γ²[1] - b + v^2) / 2),
+                (1 + im) * sqrt(-im * (γ²[2] - b + v^2) / 2))
+            taken = step.modes.values[step.miss .<= convergence]
+            rb = secant(formulation, M, buffers, input, media, s, b, v, taken, κb, options)
+            γb = sqrt(rb.w)
+            rb.miss <= convergence && real(γb) > 0 && imag(γb) > 0 &&
+                all(t -> abs(rb.w - t) > sqrt(convergence) * abs(t), taken) &&
+                (Γb[1, k] = γb; qb .= rb.q)
+        end
         # Each current vector takes a largest entry of one. Where entries share the largest
         # modulus, as on a symmetric line, the first of them is the one.
-        for vector in eachcol(step.modes.vectors)
+        for vector in Iterators.flatten((eachcol(step.modes.vectors), eachcol(qb)))
             largest = maximum(abs, vector)
             vector ./= vector[something(
                 findfirst(x -> abs(x) >= (1 - 1e-10) * largest, vector),
@@ -735,6 +843,7 @@ function compute(
         found = step.miss .<= convergence
         Γ[:, k] .= ifelse.(found, sqrt.(step.modes.values), C(NaN))
         Ti[:, :, k] .= ifelse.(transpose(found), step.modes.vectors, C(NaN))
+        Tb[:, :, k] .= qb
         formed[k] = solve!(view(Z,:,:,k), view(Y,:,:,k), prescription, step,
             formulation, buffers, input, media, s, options) !== nothing
     end
@@ -750,5 +859,6 @@ function compute(
     empty = Array{C, 3}(undef, 0, 0, 0)
     parameters = LineParameters{T}(Z[:, :, K], Y[:, :, K], problem.frequencies[K],
         input.terminals, ℓ, formulation, (Zin = empty, Pin = empty, Zg = empty, Pg = empty))
-    return PropagationParameters(parameters, problem.frequencies, Γ, Ti, Yc, H)
+    return PropagationParameters(parameters, problem.frequencies,
+        ((Γ = Γ, Ti = Ti), (Γ = Γb, Ti = Tb)), Yc, H)
 end
