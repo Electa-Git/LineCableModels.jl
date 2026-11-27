@@ -93,3 +93,91 @@ function validate(result::LineParameters)
               "nonphysical"
     return result
 end
+
+"""
+$(TYPEDEF)
+
+Store a line in its modes. The record keeps the line parameters, and the propagation
+constant and the current vector of each mode. It also keeps the characteristic admittance of
+the line and the propagation of its currents over its length. The voltage vectors of the
+modes are ``\\mathbf T_v = \\mathbf Z \\mathbf T_i \\boldsymbol\\Gamma^{-1}``, with
+``\\mathbf T_i`` the current vectors and ``\\boldsymbol\\Gamma`` the propagation constants. At a
+frequency of `parameters`,
+
+```math
+\\mathbf Z \\mathbf T_i = \\mathbf T_v \\boldsymbol\\Gamma, \\qquad
+\\mathbf Y \\mathbf T_v = \\mathbf T_i \\boldsymbol\\Gamma.
+```
+
+$(TYPEDFIELDS)
+"""
+struct PropagationParameters{P <: LineParameters, F <: AbstractVector{<:Real},
+    G <: AbstractMatrix{<:Complex}, M <: AbstractArray{<:Complex, 3},
+    C <: AbstractArray{<:Complex, 3}, D <: AbstractArray{<:Complex, 3}}
+    "Series impedance and shunt admittance of the line, at the frequencies where its modes form them."
+    parameters::P
+    "Frequencies of the modes \\[Hz\\]."
+    frequencies::F
+    "Propagation constant of each mode \\[1/m\\], by mode and frequency."
+    Γ::G
+    "Current vector of each mode by conductor, mode and frequency, with a largest entry of one."
+    Ti::M
+    """
+    The characteristic admittance ``\\mathbf T_i \\mathbf T_v^{-1}`` \\[S\\], one matrix per
+    frequency of `parameters`.
+    """
+    Yc::C
+    """
+    Propagation of the currents over the length ``\\ell`` of the line,
+    ``\\mathbf T_i e^{-\\boldsymbol\\Gamma \\ell} \\mathbf T_i^{-1}``, one matrix per frequency
+    of `parameters`.
+    """
+    H::D
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Return the attenuation constant of each mode, ``\\alpha = \\operatorname{Re} \\Gamma``.
+
+# Arguments
+
+- `propagation`: the line in its modes.
+
+# Returns
+
+- The attenuation constants \\[Np/m\\], mode × frequency.
+"""
+alpha(propagation::PropagationParameters) = real.(propagation.Γ)
+
+"""
+$(TYPEDSIGNATURES)
+
+Return the phase constant of each mode, ``\\beta = \\operatorname{Im} \\Gamma``.
+
+# Arguments
+
+- `propagation`: the line in its modes.
+
+# Returns
+
+- The phase constants \\[rad/m\\], mode × frequency.
+"""
+beta(propagation::PropagationParameters) = imag.(propagation.Γ)
+
+"""
+$(TYPEDSIGNATURES)
+
+Return the phase velocity of each mode, ``v = 2 \\pi f / \\beta``.
+
+# Arguments
+
+- `propagation`: the line in its modes.
+
+# Returns
+
+- The phase velocities \\[m/s\\], mode × frequency.
+"""
+function velocity(propagation::PropagationParameters)
+    2π .* transpose(propagation.frequencies) ./ beta(propagation)
+end

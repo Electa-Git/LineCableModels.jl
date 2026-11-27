@@ -88,7 +88,8 @@ its propagation constant at each frequency. `Γ = EarthLayer(Inf, 1.0, 1.0)` is 
 of the air, `jω/c`.
 
 The earth formulas of one formulation prescribe the same wavenumber. Where none prescribes one,
-the computation takes `Γ = 0`.
+the computation takes `Γ = 0`. With a formula in the slot `modes`, the computation solves `Γ`
+of each mode instead, as the section [Results](@ref) states.
 
 The macro [`@formulation`](@ref) writes a formulation as a block, one keyword per line, and the
 tags [`@air`](@ref), [`@earth`](@ref) and [`@mixed`](@ref) write a selection per domain. The macro
@@ -175,6 +176,34 @@ system and `terminal` is the name of the terminal. The label of a bundle joins t
 its terminals with `+`. With `trace = true`, the trace of [`LCMBackend`](@ref) contains `Zin`
 in Ω/m and `Pin` in m/F per conductor, and `Zg` in Ω/m and `Pg` in m/F per cable, each with
 one slice per frequency. Otherwise, the four arrays are empty.
+
+With a formula in the slot `modes`, the result is a [`PropagationParameters`](@ref) object, the
+line in its modes:
+
+| Field | Meaning | Unit |
+| --- | --- | --- |
+| `parameters` | the `LineParameters` at the frequencies where the modes form them | |
+| `frequencies` | frequencies of interest | Hz |
+| `Γ` | propagation constant by mode and frequency | 1/m |
+| `Ti` | current vector by conductor, mode and frequency | |
+| `Yc` | characteristic admittance by row, column and frequency of `parameters` | S |
+| `H` | propagation of the currents over the length, by row, column and frequency of `parameters` | |
+
+The prescription of the earth formulas sets the modal condition. Under a written `Γ`, `Z` and
+`Y` are those of the point at each frequency, and the modes are the eigenpairs of `Y Z`. Where
+the formulas prescribe none, each mode solves the modal equation with its own `Γ`. The solved
+modes then give `Z` and `Y` wherever they form a pair, and `parameters` leaves out each other
+frequency. `Γ` and `Ti` still store the roots that the solve found there.
+
+[`LCMBackend`](@ref) reads four controls of the loop:
+
+- `evaluations`: the largest number of evaluations of the modal matrix in one search,
+- `convergence`: the largest relative distance of a solved `Γ²` from its root,
+- `theta`: the largest distance of a mode from its predictor in an accepted step,
+- `depth`: the largest number of halvings of a step.
+
+[`alpha`](@ref) returns the attenuation constant of each mode, [`beta`](@ref) its phase
+constant and [`velocity`](@ref) its phase velocity.
 
 ## Options
 

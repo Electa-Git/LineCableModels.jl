@@ -237,6 +237,18 @@ Modes.Formula
 Modes.Formula(::Val{ID}; kw...) where {ID}
 ```
 
+With a formula in the slot `modes`, `compute` follows the modes along the frequencies. At each
+frequency of the scan, `modes` gives the modes from their predicted ones. A solved mode is the
+root that `secant` finds. The methods of `solve!` on the modes give the pair of the frequency:
+
+```@docs
+compute(::LCMBackend, problem::LineParametersProblem{T}, formulation::CoaxialFormulation{<:Modes.Formula}, options::ComputationOptions{LCMBackend}) where {T <: Real}
+modes
+secant
+solve!(Z::AbstractMatrix{Complex{T}}, Y::AbstractMatrix{Complex{T}}, ::Union{Number, EarthLayer}, step, formulation::CoaxialFormulation, buffers, input::CoaxialInput{T}, media, s, options) where {T <: Real}
+solve!(Z::AbstractMatrix{Complex{T}}, Y::AbstractMatrix{Complex{T}}, ::Tuple{}, step, formulation::CoaxialFormulation, buffers, input::CoaxialInput{T}, media, s, options) where {T <: Real}
+```
+
 The recipes of the formulation and the programmatic methods of the formulas extend these
 functions of the engine. A method of a formula takes the formula first.
 

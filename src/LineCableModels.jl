@@ -44,7 +44,8 @@ using .Engine: ε₀, μ₀, AbstractInternalImpedance,
                AbstractResistivity, AbstractEarthProperties, admittivity, domain,
                impedance!, potential!, to_buffer!, from_buffer, initialize_buffers,
                LineParametersProblem, CoaxialFormulation, FEM, LCMBackend,
-               GmshBackend, backend, LineParameters, bundle!, eliminate!, factorize!,
+               GmshBackend, backend, LineParameters, PropagationParameters, alpha, beta,
+               velocity, bundle!, eliminate!, factorize!,
                transposition!,
                SommerfeldIntegral, integrate, Λ, reductions,
                @formulation, @air, @earth, @mixed
@@ -67,7 +68,8 @@ export @design, @terminal, @at, @system, core, solid, filler, insulation, screen
 public Commons, Materials, Earth, DataModel, validate, resolve, Sector, Ellipse, Polygon,
        PerforatedShape, ArcPolygon
 public CablePart, CableBlueprint, istangent
-export compute, LineParametersProblem, CoaxialFormulation, FEM, LineParameters
+export compute, LineParametersProblem, CoaxialFormulation, FEM, LineParameters,
+       PropagationParameters, alpha, beta, velocity
 export @formulation, @air, @earth, @mixed
 public Engine, BaseGeometry, defaults, select, AbstractFormulation, AbstractBackend,
        FormulationOptions,

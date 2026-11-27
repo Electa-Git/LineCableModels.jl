@@ -20,8 +20,9 @@ using ..Earth: EarthLayer, EquivalentEarthLayer, EarthModel
 using ..BaseGeometry: Placement, support, istangent
 using ..DataModel: CONDUCTOR, CableSystem, Circle, make_blueprint
 using IntervalSets: ClosedInterval
-using LinearAlgebra: BlasFloat, BlasInt, Hermitian, I, LAPACK, LU, SingularException,
-                     checksquare, isposdef!, ldiv!, lu!, mul!
+using LinearAlgebra: BlasFloat, BlasInt, Diagonal, Eigen, Hermitian, I, LAPACK, LU,
+                     SingularException, checksquare, cond, diag, dot, eigen, isposdef!,
+                     ldiv!, lu!, mul!, norm, opnorm, tr
 using QuadGK: alloc_segbuf, quadgk
 using SpecialFunctions: besselix, besseljx
 
@@ -32,7 +33,7 @@ export AbstractInternalImpedance, AbstractInsulationImpedance, AbstractInsulatio
 export admittivity, impedance!, potential!, to_buffer!, from_buffer,
        initialize_buffers
 export LineParametersProblem, CoaxialFormulation, FEM, LCMBackend, GmshBackend,
-       backend, LineParameters
+       backend, LineParameters, PropagationParameters, alpha, beta, velocity
 export @formulation, @air, @earth, @mixed
 export bundle!, eliminate!, factorize!, transposition!, reductions
 export SommerfeldIntegral, integrate
