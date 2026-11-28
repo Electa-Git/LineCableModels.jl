@@ -294,12 +294,12 @@ integrate = "evaluate an integral by the method that its tag selects, with the c
 "Λ" = "the circumferential mean of the direct and image fields of a source on a receiver in one medium, the family tool of the earth return; a formula overrides it"
 reductions = "the conductor indices that the bundle and Kron reductions of a system merge, keep and remove under the formulation's options, with the labels of its conductors and of the kept rows"
 
-"solve!" = "a backend's loop over the problem's frequencies that fills Z and Y and, when traced, its stage matrices; on the matrices of one frequency, Z and Y at the point that the buffers hold; on the modes of one frequency, the Z and Y that they belong to: the pair of the prescribed point, or the solved modes transformed to the phase domain"
+"solve!" = "a backend's loop over the problem's frequencies that fills Z and Y and, when traced, its stage matrices; with the roots, the loop of the modes over the frequencies, which follows the modes, fills the roots, and fills Z and Y where the modes form the pair; on the matrices of one frequency, Z and Y at the point that the buffers hold; on the modes of one frequency, the Z and Y that they belong to: the pair of the prescribed point, or the solved modes transformed to the phase domain"
 PropagationParameters = "a line in its modes: its line parameters at the frequencies where its modes form them, the roots of the modal equation in two sets at every frequency, the modes guided by its conductors and the root that issues from the TM pole of the interface, each root with its current vector and NaN where its search found none, its characteristic admittance and the propagation of its currents over its length"
 alpha = "the real part of the root of each mode of a line in its modes, its attenuation constant at a frequency of its line parameters [Np/m]"
 beta = "the imaginary part of the root of each mode of a line in its modes, its phase constant at a frequency of its line parameters [rad/m]"
 velocity = "2πf over the imaginary part of the root of each mode of a line in its modes, its phase velocity at a frequency of its line parameters [m/s]"
-"modal!" = "the modal matrix at the point in the buffers, written into a matrix the caller gives: of an earth-return formula, its term of the modal equation; of a formulation, the line's, Z − Γx² Y⁻¹"
+"modal!" = "the modal matrix at the point in the buffers, written into a matrix the caller gives: of an earth-return formula, its term of the modal equation; of a formulation, the line's, Z − Γx² Y⁻¹, and into a second matrix that the caller gives, its derivative in Γx"
 
 [register.Engine.private]
 modes = "the modes of a line at one frequency continued from the predicted ones, the roots Γ² of its modal equation with their current vectors: under a prescription the eigenpairs of Y Z at the point by the formula of the slot modes, under none the root of each mode by secant"

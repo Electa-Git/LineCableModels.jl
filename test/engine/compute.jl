@@ -313,6 +313,21 @@ end
             (c, m, b, i, e,
                 w) -> @allocated(LineCableModels.Engine.modal!(c, m, b, i, e, w)),
             (formulation,), (M,), (buffers,), (input,), (media,), (s,))) == 0
+        # The method with two destinations writes the same matrix and its derivative in Γx,
+        # and it leaves the point as it was. A central difference of ten times its step gives
+        # the same derivative, to the square of that step.
+        ∂M = similar(M)
+        point = copy(κ)
+        @test Engine.modal!(formulation, similar(M), ∂M, buffers, input, media, s) == M
+        @test buffers.Γx[] == Γ && κ == point
+        wide = map((Γ + Γ / 1000, Γ - Γ / 1000)) do at
+            buffers.Γx[] = at
+            κ .= sqrt.(ẑ .* ŷ .- at^2)
+            return Engine.modal!(formulation, similar(M), buffers, input, media, s)
+        end
+        @test isapprox(∂M, (wide[1] - wide[2]) / (Γ / 500); rtol = 1e-5)
+        buffers.Γx[] = Γ
+        κ .= point
         # The term of `:martins2026` is `K̃ T⁻¹`. Its entries give the same as `Z − (Γx²/s) P`.
         formula = formulation.earth_impedance.air
         term = Engine.modal!(formula, similar(buffers.Zg), buffers, input, media, s)

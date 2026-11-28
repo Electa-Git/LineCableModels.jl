@@ -68,6 +68,56 @@ function modal!(formulation::CoaxialFormulation, M::AbstractMatrix, buffers,
 end
 
 """
+$(TYPEDSIGNATURES)
+
+Write the modal matrix of the line at the point in the buffers into `M`, and its derivative
+in ``\\Gamma_x`` into `∂M`. The derivative is the central difference
+
+```math
+\\frac{\\partial \\mathbf M}{\\partial \\Gamma_x} \\approx
+\\frac{\\mathbf M(\\Gamma_x + h) - \\mathbf M(\\Gamma_x - h)}{2h}, \\qquad
+h = \\frac{\\Gamma_x}{10^4}.
+```
+
+At each of the two points, each medium takes the root of
+``\\kappa^2 = \\gamma^2 - \\Gamma_x^2`` nearer to its transverse wavenumber at the point.
+
+# Arguments
+
+- `formulation`: formulas and formulation controls.
+- `M`: destination of the modal matrix \\[Ω/m\\].
+- `∂M`: destination of the derivative \\[Ω\\].
+- `buffers`: computation arrays of the frequency, with `Zin` \\[Ω/m\\] and `Pin` \\[m/F\\] filled
+  and the point set.
+- `input`: numerical cable geometry and reduction indices.
+- `media`: the air and the equivalent earth at the frequency.
+- `s`: complex frequency, `j 2π f`, in \\[1/s\\].
+
+# Returns
+
+- `M`, with computed entries \\[Ω/m\\]. The method also fills `∂M`.
+"""
+function modal!(formulation::CoaxialFormulation, M::AbstractMatrix, ∂M::AbstractMatrix,
+        buffers, input::CoaxialInput, media, s)
+    (; earth) = buffers
+    Γ = buffers.Γx[]
+    near = (earth.κ[1], earth.κ[2])
+    h = Γ / 10000
+    for (D, point) in ((∂M, Γ + h), (M, Γ - h))
+        buffers.Γx[] = point
+        for t in 1:2
+            κ = sqrt(earth.ẑ[t] * earth.ŷ[t] - point^2)
+            earth.κ[t] = real(nominal(κ) * conj(nominal(near[t]))) < 0 ? -κ : κ
+        end
+        modal!(formulation, D, buffers, input, media, s)
+    end
+    ∂M .= (∂M .- M) ./ (2 * h)
+    buffers.Γx[] = Γ
+    earth.κ .= near
+    return modal!(formulation, M, buffers, input, media, s)
+end
+
+"""
     modes(prescription, formulation, buffers, input, media, s, predicted, κ, options)
 
 Return the modes of the line at one frequency, continued from the predicted ones. The modes
@@ -493,8 +543,8 @@ n_m = -\\frac{1}{2} \\mathbf q_m^{\\mathsf T}
 ```
 
 where ``\\mathbf M`` is the modal matrix of [`modal!`](@ref) with ``\\Gamma_x = \\Gamma``. The
-derivative is the central difference of step ``\\Gamma_m / 10^4``, each medium with the
-transverse wavenumber nearer to the mode's. The residue ``n_m`` is the characteristic
+method of `modal!` with two destinations gives the derivative at the root, each medium with
+the transverse wavenumber of the mode. The residue ``n_m`` is the characteristic
 impedance of mode ``m``: series sources ``\\mathbf V_0`` at one point of the infinite line
 launch the current ``\\mathbf q_m (\\mathbf q_m^{\\mathsf T} \\mathbf V_0)
 e^{-\\Gamma_m x} / (2 n_m)`` in it.
@@ -532,9 +582,10 @@ positive or small, so that the condition does not hold and the mode forms its pa
 
 # Arguments
 
-- `Z`: destination series-impedance matrix \\[Ω/m\\]. Before the pair, it stores the first
-  modal matrix of the difference.
-- `Y`: destination shunt-admittance matrix \\[S/m\\]. Before the pair, it stores the second.
+- `Z`: destination series-impedance matrix \\[Ω/m\\]. Before the pair, it stores the modal
+  matrix at a root.
+- `Y`: destination shunt-admittance matrix \\[S/m\\]. Before the pair, it stores the
+  derivative of the modal matrix.
 - `()`: none prescribed.
 - `step`: the modes of the frequency, as [`modes`](@ref) returns them.
 - `formulation`: formulas and formulation controls.
@@ -564,23 +615,17 @@ function solve!(Z::AbstractMatrix{Complex{T}}, Y::AbstractMatrix{Complex{T}}, ::
     end
     n = similar(Γ)
     for mode in eachindex(Γ)
-        h = Γ[mode] / 10000
-        for (M, point) in ((Z, Γ[mode] + h), (Y, Γ[mode] - h))
-            buffers.Γx[] = point
-            for t in 1:2
-                κ = sqrt(earth.ẑ[t] * earth.ŷ[t] - point^2)
-                earth.κ[t] = real(nominal(κ) * conj(nominal(step.κ[t, mode]))) < 0 ? -κ : κ
-            end
-            # Where the Sommerfeld integrals do not have a path, the modes do not form a pair.
-            try
-                modal!(formulation, M, buffers, input, media, s)
-            catch err
-                err isa DomainError || rethrow()
-                return nothing
-            end
+        buffers.Γx[] = Γ[mode]
+        earth.κ .= view(step.κ, :, mode)
+        # Where the Sommerfeld integrals do not have a path, the modes do not form a pair.
+        try
+            modal!(formulation, Z, Y, buffers, input, media, s)
+        catch err
+            err isa DomainError || rethrow()
+            return nothing
         end
         q = view(Ti, :, mode)
-        n[mode] = -transpose(q) * ((Z .- Y) ./ (2 * h)) * q / 2
+        n[mode] = -transpose(q) * Y * q / 2
     end
     all(x -> isfinite(x) && !iszero(x), n) || return nothing
     V = transpose(inv(Ti)) * Diagonal(n)
@@ -592,11 +637,11 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Compute the line parameters of `problem` with its modes. The slot `modes` of `formulation`
-stores the formula that continues them from one frequency to the next. The prescription of
-the earth formulas sets the modal condition. Under a value or a medium, `Z` and `Y` are those
-of [`solve!`](@ref) at the point of the prescription. The modes are then the eigenpairs of
-`Y Z`. Where the earth formulas prescribe none, the loop solves ``\\Gamma_x``.
+Follow the modes of the line along the frequencies of `problem`. The method writes the roots
+of the modal equation into `roots`, and `Z` and `Y` where the modes form the pair. The
+prescription of the earth formulas sets the modal condition. Under a value or a medium, `Z`
+and `Y` are those of [`solve!`](@ref) at the point of the prescription. The modes are then the
+eigenpairs of `Y Z`. Where the earth formulas prescribe none, the loop solves ``\\Gamma_x``.
 
 Each mode is then a root of the modal equation of [`modal!`](@ref) with
 ``\\Gamma_x = \\Gamma``. Where the solved modes form a pair, their transformation to the phase
@@ -643,60 +688,39 @@ discrete Fourier transform.
 
 # Arguments
 
-- `LCMBackend`: backend that executes the coaxial formulas.
+- `Z`: destination series impedances \\[Ω/m\\], by row, column, and frequency. A frequency
+  where the modes do not form the pair is NaN.
+- `Y`: destination shunt admittances \\[S/m\\], in the same order.
+- `roots`: destinations of the roots in two sets, each with `Γ` \\[1/m\\] and the current
+  vectors `Ti`. On entry, the second set is NaN.
 - `problem`: cable system, earth, temperature, and frequencies.
 - `formulation`: coaxial formulas, with a formula of [`Modes`](@ref) in its slot `modes`.
-- `options`: backend controls, of which the loop of the modes reads four.
-  - `evaluations`: the largest number of evaluations of the modal matrix in one search.
-  - `convergence`: the largest relative distance of a solved ``\\Gamma^2`` from its root,
-    which the last secant step estimates. It is also the largest backward error of an
-    eigenpair of `Y Z`.
-  - `theta`: the largest distance of a mode from its predictor in an accepted step.
-  - `depth`: the largest number of halvings of a step.
+- `buffers`: preallocated material, matrix, and formula arrays.
+- `input`: numerical cable geometry and reduction indices.
+- `options`: computation controls, with `evaluations`, `convergence`, `theta` and `depth`.
 
 # Returns
 
-- A [`PropagationParameters`](@ref) record. Its `roots` cover every frequency of
-  `problem`, with the roots that the searches found, and NaN where a search did not find
-  one. Its `parameters`, `Yc` and `H` cover the frequencies where the modes form the pair.
-  Under a prescription, those are all the frequencies. The arrays of the trace of
-  `parameters` are empty.
-
-# Errors
-
-- Throws the errors of [`compute`](@ref) on the coaxial formulation.
+- `Z`, with computed entries \\[Ω/m\\]. The method also fills `Y` and `roots`.
 """
-function compute(
-        ::LCMBackend, problem::LineParametersProblem{T},
-        formulation::CoaxialFormulation{<:Modes.Formula},
-        options::ComputationOptions{LCMBackend}
+function solve!(
+        Z::AbstractArray{Complex{T}, 3}, Y::AbstractArray{Complex{T}, 3},
+        roots::NTuple{2, NamedTuple{(:Γ, :Ti)}}, problem::LineParametersProblem{T},
+        formulation::CoaxialFormulation{<:Modes.Formula}, buffers, input,
+        options::ComputationOptions
 ) where {T <: Real}
-    validate(problem, formulation)
-    input = CoaxialInput(problem, formulation.options)
-    validate(input, formulation)
-    validate(input, formulation, problem)
-    validate(merge(domain(problem, formulation.options), domain(input, problem)), formulation)
-    buffers = initialize_buffers(formulation, problem, input)
-    validate(buffers.earth.equivalent, formulation.equivalent_earth, problem.frequencies)
     (; earth) = buffers
     (; convergence, theta, depth) = options
+    (; Γ, Ti) = roots[1]
+    Γb, Tb = roots[2].Γ, roots[2].Ti
     C = Complex{T}
-    m = length(input.kept)
-    nf = length(problem.frequencies)
+    m = size(Z, 1)
     # What the earth formulas prescribe for the longitudinal wavenumber: none, one value, or a
     # medium.
     prescription = foldl((a, b) -> a === () ? b : a,
         map(formula -> hasproperty(formula.options, :Γ) ? formula.options.Γ : (),
             formulation.formulas))
-    Z = Array{C, 3}(undef, m, m, nf)
-    Y = Array{C, 3}(undef, m, m, nf)
-    Γ = Matrix{C}(undef, m, nf)
-    Ti = Array{C, 3}(undef, m, m, nf)
-    # The root from the TM pole of the interface and its current vector, NaN where none.
-    Γb = fill(C(NaN), 1, nf)
-    Tb = fill(C(NaN), m, 1, nf)
     M = Matrix{C}(undef, m, m)
-    formed = falses(nf)
     Zx = Matrix{C}(undef, m, m)
     Yx = Matrix{C}(undef, m, m)
     # The real basis of the discrete Fourier transform, the cosines and the sines: the current
@@ -850,21 +874,75 @@ function compute(
         Γ[:, k] .= ifelse.(found, sqrt.(step.modes.values), C(NaN))
         Ti[:, :, k] .= ifelse.(transpose(found), step.modes.vectors, C(NaN))
         Tb[:, :, k] .= qb
-        formed[k] = solve!(view(Z,:,:,k), view(Y,:,:,k), prescription, step,
-            formulation, buffers, input, media, s, options) !== nothing
+        # A frequency whose modes do not form the pair is NaN.
+        if solve!(view(Z,:,:,k), view(Y,:,:,k), prescription, step, formulation, buffers,
+            input, media, s, options) === nothing
+            Z[:, :, k] .= C(NaN)
+            Y[:, :, k] .= C(NaN)
+        end
     end
-    K = findall(formed)
-    ℓ = convert(T, problem.system.line_length)
-    Yc = Array{C, 3}(undef, m, m, length(K))
-    H = similar(Yc)
-    for (j, k) in enumerate(K)
-        Tk = view(Ti,:,:,k)
-        Yc[:, :, j] = Tk / (view(Z,:,:,k) * Tk / Diagonal(view(Γ, :, k)))
-        H[:, :, j] = Tk * Diagonal(exp.(-view(Γ, :, k) .* ℓ)) / Tk
-    end
+    return Z
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Compute the line parameters of `problem` with its modes. The slot `modes` of `formulation`
+stores the formula that continues them from one frequency to the next. The method validates
+the problem for the formulation and builds the numerical input and the buffers. The loop of
+[`solve!`](@ref) over the frequencies then finds the roots and writes `Z` and `Y`.
+
+# Arguments
+
+- `LCMBackend`: backend that executes the coaxial formulas.
+- `problem`: cable system, earth, temperature, and frequencies.
+- `formulation`: coaxial formulas, with a formula of [`Modes`](@ref) in its slot `modes`.
+- `options`: backend controls, of which the loop of the modes reads four.
+  - `evaluations`: the largest number of evaluations of the modal matrix in one search.
+  - `convergence`: the largest relative distance of a solved ``\\Gamma^2`` from its root,
+    which the last secant step estimates. It is also the largest backward error of an
+    eigenpair of `Y Z`.
+  - `theta`: the largest distance of a mode from its predictor in an accepted step.
+  - `depth`: the largest number of halvings of a step.
+
+# Returns
+
+- A [`PropagationParameters`](@ref) record. Its `roots` cover every frequency of
+  `problem`, with the roots that the searches found, and NaN where a search did not find
+  one. Its `parameters`, `Yc` and `H` cover the frequencies where the modes form the pair.
+  Under a prescription, those are all the frequencies. The arrays of the trace of
+  `parameters` are empty.
+
+# Errors
+
+- Throws the errors of [`compute`](@ref) on the coaxial formulation.
+"""
+function compute(
+        ::LCMBackend, problem::LineParametersProblem{T},
+        formulation::CoaxialFormulation{<:Modes.Formula},
+        options::ComputationOptions{LCMBackend}
+) where {T <: Real}
+    validate(problem, formulation)
+    input = CoaxialInput(problem, formulation.options)
+    validate(input, formulation)
+    validate(input, formulation, problem)
+    validate(merge(domain(problem, formulation.options), domain(input, problem)), formulation)
+    buffers = initialize_buffers(formulation, problem, input)
+    validate(buffers.earth.equivalent, formulation.equivalent_earth, problem.frequencies)
+    C = Complex{T}
+    m = length(input.kept)
+    nf = length(problem.frequencies)
+    Z = Array{C, 3}(undef, m, m, nf)
+    Y = Array{C, 3}(undef, m, m, nf)
+    # The modes, and the root from the TM pole of the interface with its current vector, NaN
+    # where none.
+    roots = ((Γ = Matrix{C}(undef, m, nf), Ti = Array{C, 3}(undef, m, m, nf)),
+        (Γ = fill(C(NaN), 1, nf), Ti = fill(C(NaN), m, 1, nf)))
+    solve!(Z, Y, roots, problem, formulation, buffers, input, options)
+    K = findall(k -> !isnan(Z[1, 1, k]), 1:nf)
     empty = Array{C, 3}(undef, 0, 0, 0)
     parameters = LineParameters{T}(Z[:, :, K], Y[:, :, K], problem.frequencies[K],
-        input.terminals, ℓ, formulation, (Zin = empty, Pin = empty, Zg = empty, Pg = empty))
-    return PropagationParameters(parameters, problem.frequencies,
-        ((Γ = Γ, Ti = Ti), (Γ = Γb, Ti = Tb)), Yc, H)
+        input.terminals, convert(T, problem.system.line_length), formulation,
+        (Zin = empty, Pin = empty, Zg = empty, Pg = empty))
+    return PropagationParameters(parameters, problem.frequencies, roots)
 end

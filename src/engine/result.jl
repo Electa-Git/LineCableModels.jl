@@ -147,6 +147,46 @@ end
 """
 $(TYPEDSIGNATURES)
 
+Build the record of a line in its modes from its line parameters and its roots. At each
+frequency of `parameters`, with ``\\mathbf T_i`` the current vectors and
+``\\boldsymbol\\Gamma`` the propagation constants of `roots[1]`,
+
+```math
+\\mathbf Y_c = \\mathbf T_i \\left(\\mathbf Z \\mathbf T_i
+\\boldsymbol\\Gamma^{-1}\\right)^{-1}, \\qquad
+\\mathbf H = \\mathbf T_i e^{-\\boldsymbol\\Gamma \\ell} \\mathbf T_i^{-1},
+```
+
+where ``\\ell`` is the length of the line.
+
+# Arguments
+
+- `parameters`: series impedance and shunt admittance of the line, at the frequencies where
+  its modes form them.
+- `frequencies`: frequencies of the modes \\[Hz\\]. They include those of `parameters`.
+- `roots`: the roots of the modal equation in two sets, each with `Γ` \\[1/m\\] and `Ti`.
+
+# Returns
+
+- A [`PropagationParameters`](@ref) record, with `Yc` \\[S\\] and `H` computed.
+"""
+function PropagationParameters(
+        parameters::LineParameters, frequencies::AbstractVector{<:Real},
+        roots::NTuple{2, NamedTuple{(:Γ, :Ti)}})
+    (; Γ, Ti) = roots[1]
+    Yc = similar(parameters.Z)
+    H = similar(Yc)
+    for (j, k) in enumerate(findall(in(parameters.frequencies), frequencies))
+        Tk = view(Ti,:,:,k)
+        Yc[:, :, j] = Tk / (view(parameters.Z,:,:,j) * Tk / Diagonal(view(Γ, :, k)))
+        H[:, :, j] = Tk * Diagonal(exp.(-view(Γ, :, k) .* parameters.line_length)) / Tk
+    end
+    return PropagationParameters(parameters, frequencies, roots, Yc, H)
+end
+
+"""
+$(TYPEDSIGNATURES)
+
 Return the real part of the root of each mode, ``\\alpha = \\operatorname{Re} \\Gamma``. At a
 frequency of the line parameters, it is the attenuation constant of the mode.
 

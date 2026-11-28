@@ -223,6 +223,7 @@ earth-return formula writes its term of the modal equation:
 ```@docs
 modal!
 modal!(formulation::CoaxialFormulation, M::AbstractMatrix, buffers, input::CoaxialInput, media, s)
+modal!(formulation::CoaxialFormulation, M::AbstractMatrix, ∂M::AbstractMatrix, buffers, input::CoaxialInput, media, s)
 ```
 
 From one frequency to the next, a formula of the slot `modes` continues the modes. Each
@@ -293,6 +294,7 @@ The functions of the loop:
 
 ```@docs
 compute(::LCMBackend, problem::LineParametersProblem{T}, formulation::CoaxialFormulation{<:Modes.Formula}, options::ComputationOptions{LCMBackend}) where {T <: Real}
+solve!(Z::AbstractArray{Complex{T}, 3}, Y::AbstractArray{Complex{T}, 3}, roots::NTuple{2, NamedTuple{(:Γ, :Ti)}}, problem::LineParametersProblem{T}, formulation::CoaxialFormulation{<:Modes.Formula}, buffers, input, options::ComputationOptions) where {T <: Real}
 modes
 secant
 solve!(Z::AbstractMatrix{Complex{T}}, Y::AbstractMatrix{Complex{T}}, ::Union{Number, EarthLayer}, step, formulation::CoaxialFormulation, buffers, input::CoaxialInput{T}, media, s, options) where {T <: Real}

@@ -83,6 +83,13 @@ using LinearAlgebra: Diagonal, Eigen, dot, eigen, norm, normalize, opnorm, svdva
         frequencies = 10.0 .^ range(-1, 2; length = 31))
     leaking = compute(thin, formulation)
     @test leaking.parameters.frequencies == thin.frequencies[29:31]
+    # The characteristic admittance of the record takes the roots at the frequencies of its
+    # line parameters.
+    for (j, k) in enumerate(findall(in(leaking.parameters.frequencies), thin.frequencies))
+        Ti = leaking.roots[1].Ti[:, :, k]
+        Tv = leaking.parameters.Z[:, :, j] * Ti / Diagonal(leaking.roots[1].Γ[:, k])
+        @test leaking.Yc[:, :, j] ≈ Ti / Tv
+    end
     @test !any(isnan, leaking.roots[1].Γ)
     @test isapprox(leaking.roots[1].Γ[:, 1],
         [1.0153596240255478e-3 + 2.6225211251518936e-7im,
