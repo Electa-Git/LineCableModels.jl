@@ -113,9 +113,12 @@ equipotential electrode at the floating potential ``V_k``, with ``\mathbf b \tim
 the continuity of the axial current. The physical axial drive of the terminal is
 ``w_k + \Gamma^2 V_k``. The outer boundary of the perfectly matched layer has ``a = 0``,
 ``\mathbf b \times \mathbf n = 0`` and ``v = 0``, and a tree gauge, started on the conductor
-contours and on the outer boundary, removes the gradient part of ``\mathbf b``. GetDP solves
-the Galerkin form of these equations with first-order nodal functions for ``a`` and ``v``
-and edge functions for ``\mathbf b``, by the direct solver MUMPS. Each column ``j`` of the
+contours and on the outer boundary, removes the gradient part of ``\mathbf b``.
+
+GetDP solves
+the Galerkin form of these equations with nodal functions for ``a`` and ``v`` and edge
+functions for ``\mathbf b``, by the direct solver MUMPS. The functions are of the second order
+in the air, the earth and their layers, and of the first order in the cables. Each column ``j`` of the
 solution imposes ``I_j = 1`` A on terminal ``j`` and zero on the other terminals, in both
 the axial current and the leakage.
 
@@ -150,7 +153,7 @@ For each medium ``m``, the base root ``q_{0,m} = \sqrt{\mathrm{j}\omega\mu_m\wid
 ``q_m = a_m + \mathrm{j} b_m`` of
 ``q_m^2 = \mathrm{j}\omega\mu_m\widehat\sigma_m - \Gamma^2`` has ``b_m \geq 0`` when
 ``\operatorname{Im}\Gamma < b_{0,m}`` and ``a_m \geq 0`` otherwise. The layout radius
-``R_l`` equals the largest of 5 m, twice each cable's distance from ``(x_c, 0)`` plus its radius,
+``R_l`` equals the largest of twice each cable's distance from ``(x_c, 0)`` plus its radius
 and twice each pair's separation.
 The coordinate ``x_c`` is the mean horizontal position of the cables. The sizing length of the earth ``L`` and the half-width
 ``D`` of the physical domain ``|x - x_c| \leq D``, ``|y| \leq D`` are
@@ -235,7 +238,7 @@ resolution radius ``R_r = \max(R_l, L)``, the bulk target ``h_b``, the remote ta
 ```math
 h_b = \frac{m_h R_r}{20}, \qquad
 h_r = \min\left(f_\mathrm{ext} h_b, h_b + 0.2 m_h \max(0, D - 2 R_r)\right), \qquad
-h_{w,m} = \min\left(h_b, \frac{m_h}{8 |q_m|}\right), \qquad
+h_{w,m} = \min\left(h_b, \frac{m_h}{2 |q_m|}\right), \qquad
 r_{d,m} = \min\left(2 R_r, \frac{6}{a_m}\right),
 ```
 
@@ -421,17 +424,17 @@ eleven finite-element frequencies for eleven of the reference cases:
 
 | Case | ``e_Z`` | ``e_Y`` |
 | --- | --- | --- |
-| `two_bare_wires` | 0.568 % | 0.798 % |
-| `two_insulated_wires` | 0.407 % | 0.0447 % |
-| `coaxial_circular_strands` | 4.92 % | 10.5 % |
-| `coaxial_rectangular_strands` | 5.20 % | 10.6 % |
-| `overhead_bare_wires` | 0.610 % | 0.817 % |
-| `mixed_bare_wires` | 0.609 % | 0.617 % |
-| `one_bare_wire` | 0.549 % | 0.713 % |
-| `one_insulated_sector` | 0.550 % | 1.23 % |
+| `two_bare_wires` | 0.0632 % | 0.0649 % |
+| `two_insulated_wires` | 0.0631 % | 0.0446 % |
+| `coaxial_circular_strands` | 4.64 % | 10.5 % |
+| `coaxial_rectangular_strands` | 4.92 % | 10.6 % |
+| `overhead_bare_wires` | 0.0559 % | 0.0536 % |
+| `mixed_bare_wires` | 0.0535 % | 0.0327 % |
+| `one_bare_wire` | 0.0531 % | 0.0274 % |
+| `one_insulated_sector` | 0.811 % | 1.23 % |
 | `milliken_solid_segments` | 2.67 % | 40.3 % |
-| `three_insulated_sectors` | 6.11 % | 40.6 % |
-| `three_cores_steel_pipe` | 0.403 % | 0.134 % |
+| `three_insulated_sectors` | 5.78 % | 40.6 % |
+| `three_cores_steel_pipe` | 0.0487 % | 0.135 % |
 
 The differences in the coaxial cases result from the different representations of the cable
 in the two models:

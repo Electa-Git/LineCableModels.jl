@@ -176,6 +176,8 @@ Constraint {
   }
 }
 
+// The air, the earth and their layers take second-order functions, the cables first-order ones. The second-order
+// functions of the edges on the cables' outlines are left out: the fields stay continuous across them.
 FunctionSpace {
   If(PerfectConductors)
     { Name Hcurl_a_FEM_2D; Type Form1P;
@@ -184,12 +186,15 @@ FunctionSpace {
           Support Domain_Mag; Entity NodesOf[All, Not Terminals]; }
         { Name sf; NameOfCoef af; Function BF_GroupOfPerpendicularEdges;
           Support Domain_Mag; Entity GroupsOfNodesOf[Terminals]; }
+        { Name se2; NameOfCoef ae2; Function BF_PerpendicularEdge_2E;
+          Support DomainMedia_Ele; Entity EdgesOf[DomainMedia_Ele, Not {ConductorMaterialRegions, PassiveMaterialRegions}]; }
       }
       GlobalQuantity {
         { Name A; Type AliasOf; NameOfCoef af; }
       }
       Constraint {
         { NameOfCoef ae; EntityType NodesOf; NameOfConstraint FEMMagneticVectorPotential; }
+        { NameOfCoef ae2; EntityType EdgesOf; NameOfConstraint FEMMagneticVectorPotential; }
       }
     }
   Else
@@ -197,9 +202,13 @@ FunctionSpace {
     BasisFunction {
       { Name se; NameOfCoef ae; Function BF_PerpendicularEdge;
         Support Domain_Mag; Entity NodesOf[All]; }
+      { Name se2; NameOfCoef ae2; Function BF_PerpendicularEdge_2E;
+        Support DomainMedia_Ele; Entity EdgesOf[DomainMedia_Ele, Not {ConductorMaterialRegions, PassiveMaterialRegions}]; }
     }
     Constraint {
       { NameOfCoef ae; EntityType NodesOf;
+        NameOfConstraint FEMMagneticVectorPotential; }
+      { NameOfCoef ae2; EntityType EdgesOf;
         NameOfConstraint FEMMagneticVectorPotential; }
     }
   }
@@ -220,6 +229,11 @@ FunctionSpace {
     BasisFunction {
       { Name se; NameOfCoef be; Function BF_Edge;
         Support DomainMedia_Ele; Entity EdgesOf[All]; }
+      // The second order's gradient functions stay out, as the tree gauge keeps the first order's: v carries them.
+      { Name sfa; NameOfCoef bfa; Function BF_Edge_3F_a;
+        Support DomainMedia_Ele; Entity FacetsOf[DomainMedia_Ele, Not PassiveMaterialRegions]; }
+      { Name sfb; NameOfCoef bfb; Function BF_Edge_3F_b;
+        Support DomainMedia_Ele; Entity FacetsOf[DomainMedia_Ele, Not PassiveMaterialRegions]; }
     }
     Constraint {
       { NameOfCoef be; EntityType EdgesOf;
@@ -232,6 +246,8 @@ FunctionSpace {
     BasisFunction {
       { Name sn; NameOfCoef vn; Function BF_Node;
         Support Domain_Mag; Entity NodesOf[All, Not Terminals]; }
+      { Name sn2; NameOfCoef vn2; Function BF_Node_2E;
+        Support DomainMedia_Ele; Entity EdgesOf[DomainMedia_Ele, Not {ConductorMaterialRegions, PassiveMaterialRegions}]; }
       { Name sf; NameOfCoef vf; Function BF_GroupOfNodes;
         Support Domain_Mag; Entity GroupsOfNodesOf[Terminals]; }
     }
@@ -242,6 +258,8 @@ FunctionSpace {
     Constraint {
 
       { NameOfCoef vn; EntityType NodesOf;
+        NameOfConstraint FEMScalarPotential; }
+      { NameOfCoef vn2; EntityType EdgesOf;
         NameOfConstraint FEMScalarPotential; }
     }
   }

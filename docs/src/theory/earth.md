@@ -60,15 +60,16 @@ reference for two bare copper conductors buried at 1 m depth and 2 m apart, in e
 
 | Radii (m) | ``\kappa r`` | Scaled Y error | P error, thick receiver | P error, thin receiver |
 | --- | ---: | ---: | ---: | ---: |
-| 0.002 / 0.002 | 0.015 | 0.74 % | none | ≤ 1.0 % (all entries) |
-| 0.01 / 0.01 | 0.073 | 1.08 % | none | not reported |
-| 0.0425 / 0.002 | 0.31 / 0.015 | 1.55 % | 11.0 % (mutual) | 2.0 % (mutual) |
-| 0.0425 / 0.0425 | 0.31 | 5.18 % | 11 % mutual, 4.5 % self | none |
+| 0.002 / 0.002 | 0.015 | 0.0743 % | none | ≤ 0.562 % (all entries) |
+| 0.01 / 0.01 | 0.073 | 0.428 % | none | ≤ 2.00 % (all entries) |
+| 0.0425 / 0.002 | 0.31 / 0.015 | 1.53 % | 10.5 % (mutual) | 0.926 % (mutual) |
+| 0.0425 / 0.0425 | 0.31 | 5.22 % | 11.3 % mutual, 4.49 % self | none |
 
 The scaled Y error is
 ``\max |\Delta \mathbf Y| / \max |\operatorname{diag} \mathbf Y_{\mathrm{ref}}|``, and
 ``\mathbf P = \mathrm{j} \omega \mathbf Y^{-1}`` has one row per receiver. The
-reference itself has an error floor of about 0.7 %, the first row. The calibration covers
+reference itself has an error floor of about 0.07 % in the scaled Y error, the first row. Its
+mutual entries of ``\mathbf P`` for two equal conductors differ by up to 1.95 %. The calibration covers
 buried conductors only. In air at ``\Gamma = 0``, ``\kappa \approx k_0``, so a 20 mm radius
 reaches ``\kappa r \approx 0.13`` at 300 MHz, a regime outside the calibration.
 

@@ -103,7 +103,9 @@ function mesh(directory::AbstractString, model::FieldModel,
         for name in ("model_data.pro", "physical.geo")
             cp(joinpath(directory, "input", name), joinpath(folder, name))
         end
-        entry = "Include \"model_data.pro\";\n" *
+        # Gmsh stops at the first Error of the native files, as GetDP does, instead of meshing a refused design.
+        entry = "General.AbortOnError = 4;\n" *
+                "Include \"model_data.pro\";\n" *
                 "Include \"parameters.pro\";\n" *
                 "Include \"physical.geo\";\n" *
                 "Include \"geometry.geo\";\n" *

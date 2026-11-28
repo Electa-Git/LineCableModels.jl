@@ -38,7 +38,7 @@ For FEMFactor In {0:#FEMPositiveFactors()-1}
   EndIf
 EndFor
 FEMOmega = 2*Pi*FrequencyHz;
-FEMLayoutRadius = 5;
+FEMLayoutRadius = 0;
 For cable In {0:NumCables-1}
   FEMLayoutRadius = Max[FEMLayoutRadius,2*Sqrt[(CableX(cable)-Xcenter)^2+CableY(cable)^2]+CableRadius(cable)];
   For other In {cable+1:NumCables-1}
@@ -241,7 +241,8 @@ MeshExteriorStart = 2*FEMResolutionRadius;
 MeshRemote = Min[ExteriorMeshSizeFactor*MeshBulk,MeshBulk+MeshGrowthSlope*Max[0,DomainHalfwidth-MeshExteriorStart]];
 For medium In {0:1}
   FEMWaveLimit~{medium} = 1e300;
-  If(FEMRootMagnitude~{medium} > 0) FEMWaveLimit~{medium} = MeshSizeFactor/(8*FEMRootMagnitude~{medium}); EndIf
+  // Second-order functions outside the cables: about 12 elements per wavelength at factor 1.
+  If(FEMRootMagnitude~{medium} > 0) FEMWaveLimit~{medium} = MeshSizeFactor/(2*FEMRootMagnitude~{medium}); EndIf
   FEMWaveMesh~{medium} = Min[MeshBulk,FEMWaveLimit~{medium}];
   FEMDecayRadius~{medium} = 2*FEMResolutionRadius;
   If(FEMRootA~{medium} > 0) FEMDecayRadius~{medium} = Min[FEMDecayRadius~{medium},6/FEMRootA~{medium}]; EndIf

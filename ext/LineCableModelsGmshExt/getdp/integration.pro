@@ -2,6 +2,7 @@
 Function {
   VolumeRule[All] = 0;
   VolumeRule[Region[{AIR_PML, EARTH_PML}]] = 1;
+  VolumeRule[Region[{AIR_EM, EARTH_EM}]] = 2;
 }
 Integration {
   { Name I1; Criterion VolumeRule[];
@@ -24,6 +25,10 @@ Integration {
           Case { { GeoElement Triangle; NumberOfPoints VolumeQuadrature; } }
         }
       EndIf
+      // The air and the earth carry second-order functions: a rule exact to degree 5.
+      { Type Gauss;
+        Case { { GeoElement Triangle; NumberOfPoints 7; } { GeoElement Quadrangle; NumberOfPoints 9; } }
+      }
     }
   }
   { Name I2;

@@ -64,17 +64,17 @@
         # finite-element test compares the deviation of a new solve with this maximum.
         @testset "the stored finite-element rows of $case deviate as recorded" begin
             facts = Dict(
-                "two_bare_wires" => (Z = 0.00568, Y = 0.00798),
-                "two_insulated_wires" => (Z = 0.00407, Y = 0.000447),
-                "coaxial_circular_strands" => (Z = 0.0492, Y = 0.105),
-                "coaxial_rectangular_strands" => (Z = 0.0520, Y = 0.106),
-                "overhead_bare_wires" => (Z = 0.00610, Y = 0.00817),
-                "mixed_bare_wires" => (Z = 0.00609, Y = 0.00617),
-                "one_bare_wire" => (Z = 0.00549, Y = 0.00713),
-                "one_insulated_sector" => (Z = 0.00550, Y = 0.0123),
+                "two_bare_wires" => (Z = 0.000632, Y = 0.000649),
+                "two_insulated_wires" => (Z = 0.000631, Y = 0.000446),
+                "coaxial_circular_strands" => (Z = 0.0464, Y = 0.105),
+                "coaxial_rectangular_strands" => (Z = 0.0492, Y = 0.106),
+                "overhead_bare_wires" => (Z = 0.000559, Y = 0.000536),
+                "mixed_bare_wires" => (Z = 0.000535, Y = 0.000327),
+                "one_bare_wire" => (Z = 0.000531, Y = 0.000274),
+                "one_insulated_sector" => (Z = 0.00811, Y = 0.0123),
                 "milliken_solid_segments" => (Z = 0.0267, Y = 0.403),
-                "three_insulated_sectors" => (Z = 0.0611, Y = 0.406),
-                "three_cores_steel_pipe" => (Z = 0.00403, Y = 0.00134))
+                "three_insulated_sectors" => (Z = 0.0578, Y = 0.406),
+                "three_cores_steel_pipe" => (Z = 0.000487, Y = 0.00135))
             for quantity in ("Z", "Y")
                 fem = matrices[("fem", quantity)]
                 analytical = matrices[("analytical", quantity)]

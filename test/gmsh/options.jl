@@ -30,7 +30,7 @@ using LineCableModels.Engine: GmshBackend
         VolumeQuadrature = 12,
         PhysicalVolumeQuadrature = 3,
         PmlQuadrangles = 1,
-        PmlQuadrature = 4,
+        PmlQuadrature = 9,
         MumpsOrdering = 0,
         PetscPrealloc = 0,
         MumpsErrorAnalysis = 2,

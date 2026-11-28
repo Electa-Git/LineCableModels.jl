@@ -20,7 +20,7 @@ const OVERRIDES = (
     VolumeQuadrature = (default = 12, range = (4, 7, 12, 13)),
     PhysicalVolumeQuadrature = (default = 3, range = (3, 4, 7, 12, 13)),
     PmlQuadrangles = (default = 1, range = (0, 1)),
-    PmlQuadrature = (default = 4, range = (4, 9, 16)),
+    PmlQuadrature = (default = 9, range = (4, 9, 16)),
     MumpsOrdering = (default = 0, range = (-1, 0, 2, 3, 4, 5, 6, 7)),
     PetscPrealloc = (default = 0, range = 0:typemax(Cint)),
     MumpsErrorAnalysis = (default = 2, range = (0, 1, 2)),
