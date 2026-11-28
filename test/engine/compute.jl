@@ -281,6 +281,7 @@ end
         s = complex(0.0, 2π * f)
         Γ = 1.01im * 2π * f / 299792458
         formulation = CoaxialFormulation()
+        options = LineCableModels.ComputationOptions(Engine.LCMBackend)
         scan = compute(insulated, formulation)
         prescribed = compute(insulated,
             CoaxialFormulation(; earth_impedance = :martins2026 => (; Γ),
@@ -295,35 +296,36 @@ end
         (; ŷ, ẑ, κ) = buffers.earth
         # At the point of the prescribed wave, the matrices are the slice of the scan.
         κ .= sqrt.(ẑ .* ŷ .- buffers.Γx[]^2)
-        Engine.solve!(Z, Y, formulation, buffers, input, media, s)
+        Engine.solve!(Z, Y, formulation, buffers, input, media, s, options)
         @test Z == scan.Z[:, :, k] && Y == scan.Y[:, :, k]
         # A second point of the frequency reads the wavenumbers that the buffers have.
         buffers.Γx[] = Γ
         κ .= sqrt.(ẑ .* ŷ .- buffers.Γx[]^2)
-        Engine.solve!(Z, Y, formulation, buffers, input, media, s)
+        Engine.solve!(Z, Y, formulation, buffers, input, media, s, options)
         @test Z == prescribed.Z[:, :, k] && Y == prescribed.Y[:, :, k]
         @test Z != scan.Z[:, :, k]
         # At that point, the modal matrix of a line without reductions under one earth formula
         # is the cable-internal term plus the formula's earth-return term. It equals
         # `Z − Γx² Y⁻¹` of the pair, and a second call allocates 0 bytes.
         M = similar(Z)
-        Engine.modal!(formulation, M, buffers, input, media, s)
+        Engine.modal!(formulation, M, buffers, input, media, s, options)
         @test isapprox(M, Z - Γ^2 * inv(Y); rtol = 1e-12)
         @test only(map(
-            (c, m, b, i, e,
-                w) -> @allocated(LineCableModels.Engine.modal!(c, m, b, i, e, w)),
-            (formulation,), (M,), (buffers,), (input,), (media,), (s,))) == 0
+            (c, m, b, i, e, w,
+                o) -> @allocated(LineCableModels.Engine.modal!(c, m, b, i, e, w, o)),
+            (formulation,), (M,), (buffers,), (input,), (media,), (s,), (options,))) == 0
         # The method with two destinations writes the same matrix and its derivative in Γx,
         # and it leaves the point as it was. A central difference of ten times its step gives
         # the same derivative, to the square of that step.
         ∂M = similar(M)
         point = copy(κ)
-        @test Engine.modal!(formulation, similar(M), ∂M, buffers, input, media, s) == M
+        @test Engine.modal!(
+            formulation, similar(M), ∂M, buffers, input, media, s, options) == M
         @test buffers.Γx[] == Γ && κ == point
         wide = map((Γ + Γ / 1000, Γ - Γ / 1000)) do at
             buffers.Γx[] = at
             κ .= sqrt.(ẑ .* ŷ .- at^2)
-            return Engine.modal!(formulation, similar(M), buffers, input, media, s)
+            return Engine.modal!(formulation, similar(M), buffers, input, media, s, options)
         end
         @test isapprox(∂M, (wide[1] - wide[2]) / (Γ / 500); rtol = 1e-5)
         buffers.Γx[] = Γ
@@ -351,24 +353,25 @@ end
             other_buffers.Γx[] = Γ
             other_buffers.earth.κ .= sqrt.(other_buffers.earth.ẑ .* other_buffers.earth.ŷ .-
                                            Γ^2)
-            Engine.solve!(Z, Y, other, other_buffers, other_input, media, s)
-            Engine.modal!(other, M, other_buffers, other_input, media, s)
+            Engine.solve!(Z, Y, other, other_buffers, other_input, media, s, options)
+            Engine.modal!(other, M, other_buffers, other_input, media, s, options)
             @test isapprox(M, Z - Γ^2 * inv(Y); rtol = 1e-12)
         end
         # The matrices inside the cables are as the frequency has them, and the first point
         # gives the first matrices again.
         buffers.Γx[] = 0
         κ .= sqrt.(ẑ .* ŷ .- buffers.Γx[]^2)
-        Engine.solve!(Z, Y, formulation, buffers, input, media, s)
+        Engine.solve!(Z, Y, formulation, buffers, input, media, s, options)
         @test Z == scan.Z[:, :, k] && Y == scan.Y[:, :, k]
         # The arguments pass through an anonymous function, where their types are concrete.
         @test only(map(
-            (z, y, c, b, i, e,
-                w) -> @allocated(LineCableModels.Engine.solve!(
-                z, y, c, b, i, e, w)),
-            (Z,), (Y,), (formulation,), (buffers,), (input,), (media,), (s,))) == 0
+            (z, y, c, b, i, e, w,
+                o) -> @allocated(LineCableModels.Engine.solve!(
+                z, y, c, b, i, e, w, o)),
+            (Z,), (Y,), (formulation,), (buffers,), (input,), (media,), (s,), (options,))) ==
+              0
         JET.@test_opt target_modules=(LineCableModels,) Engine.solve!(
-            Z, Y, formulation, buffers, input, media, s)
+            Z, Y, formulation, buffers, input, media, s, options)
     end
 end
 

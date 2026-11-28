@@ -214,7 +214,7 @@ The computation of [`LCMBackend`](@ref) evaluates the formulas at each frequency
 
 ```@docs
 solve!(Z::AbstractArray{Complex{T}, 3}, Y::AbstractArray{Complex{T}, 3}, trace, problem::LineParametersProblem{T}, input::CoaxialInput{T}, formulation::CoaxialFormulation, buffers, options::ComputationOptions) where {T <: Real}
-solve!(Z::AbstractMatrix{Complex{T}}, Y::AbstractMatrix{Complex{T}}, formulation::CoaxialFormulation, buffers, input::CoaxialInput{T}, media, s) where {T <: Real}
+solve!(Z::AbstractMatrix{Complex{T}}, Y::AbstractMatrix{Complex{T}}, formulation::CoaxialFormulation, buffers, input::CoaxialInput{T}, media, s, options) where {T <: Real}
 ```
 
 At a point of the modal solve, the engine writes the modal matrix of the line. Each
@@ -222,8 +222,8 @@ earth-return formula writes its term of the modal equation:
 
 ```@docs
 modal!
-modal!(formulation::CoaxialFormulation, M::AbstractMatrix, buffers, input::CoaxialInput, media, s)
-modal!(formulation::CoaxialFormulation, M::AbstractMatrix, ∂M::AbstractMatrix, buffers, input::CoaxialInput, media, s)
+modal!(formulation::CoaxialFormulation, M::AbstractMatrix, buffers, input::CoaxialInput, media, s, options)
+modal!(formulation::CoaxialFormulation, M::AbstractMatrix, ∂M::AbstractMatrix, buffers, input::CoaxialInput, media, s, options)
 ```
 
 From one frequency to the next, a formula of the slot `modes` continues the modes. Each

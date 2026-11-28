@@ -61,7 +61,8 @@ using LinearAlgebra: Diagonal, Eigen, dot, eigen, norm, normalize, opnorm, svdva
         for Γ in solved.roots[1].Γ[:, k]
             buffers.Γx[] = Γ
             buffers.earth.κ .= sqrt.(buffers.earth.ẑ .* buffers.earth.ŷ .- Γ^2)
-            Engine.modal!(formulation, M, buffers, input, media, im * 2π * f)
+            Engine.modal!(formulation, M, buffers, input, media, im * 2π * f,
+                LineCableModels.ComputationOptions(Engine.LCMBackend))
             σ = svdvals(M)
             @test σ[end] <= 1e-8 * σ[1]
         end

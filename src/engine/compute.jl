@@ -533,7 +533,7 @@ function solve!(
         # medium takes the transverse wavenumber with a positive real part.
         buffers.Γx[] = Γx(Γ, s)
         earth.κ .= sqrt.(earth.ẑ .* earth.ŷ .- buffers.Γx[]^2)
-        solve!(view(Z,:,:,k), view(Y,:,:,k), formulation, buffers, input, media, s)
+        solve!(view(Z,:,:,k), view(Y,:,:,k), formulation, buffers, input, media, s, options)
         if options.trace
             copyto!(view(trace.Zin,:,:,k), Zin)
             copyto!(view(trace.Pin,:,:,k), Pin)
@@ -580,6 +580,7 @@ points, and it need not be a frequency of a problem.
 - `input`: numerical cable geometry and reduction indices.
 - `media`: the air and the equivalent earth at the frequency.
 - `s`: complex frequency, `j 2π f`, in \\[1/s\\].
+- `options`: computation controls, of which the coaxial formulas read none.
 
 # Returns
 
@@ -587,7 +588,7 @@ points, and it need not be a frequency of a problem.
 """
 function solve!(Z::AbstractMatrix{Complex{T}}, Y::AbstractMatrix{Complex{T}},
         formulation::CoaxialFormulation, buffers, input::CoaxialInput{T}, media,
-        s) where {T <: Real}
+        s, options) where {T <: Real}
     (; Zin, Pin, Zg, Pg, M_r, M_ee, M_ke, M_ek, identity, pivots) = buffers
     # The map compiles each call over the tuple of formulas, where foreach's fold dispatches at run time.
     map(formula -> to_buffer!(formula, buffers, input, media, s),

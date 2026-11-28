@@ -42,13 +42,14 @@ where ``M_g`` is the earth-return term of the cables and ``c_i`` the cable of co
 - `input`: numerical cable geometry and reduction indices.
 - `media`: the air and the equivalent earth at the frequency.
 - `s`: complex frequency, `j 2π f`, in \\[1/s\\].
+- `options`: computation controls, of which the coaxial formulas read none.
 
 # Returns
 
 - `M`, with computed entries \\[Ω/m\\].
 """
 function modal!(formulation::CoaxialFormulation, M::AbstractMatrix, buffers,
-        input::CoaxialInput, media, s)
+        input::CoaxialInput, media, s, options)
     (; Zin, Pin, Zg) = buffers
     w = buffers.Γx[]^2
     places = (Tuple(formulation.earth_impedance)..., Tuple(formulation.earth_admittance)...)
@@ -61,7 +62,7 @@ function modal!(formulation::CoaxialFormulation, M::AbstractMatrix, buffers,
         end
     else
         Y = similar(M)
-        solve!(M, Y, formulation, buffers, input, media, s)
+        solve!(M, Y, formulation, buffers, input, media, s, options)
         M .-= w .* inv(Y)
     end
     return M
@@ -92,13 +93,14 @@ At each of the two points, each medium takes the root of
 - `input`: numerical cable geometry and reduction indices.
 - `media`: the air and the equivalent earth at the frequency.
 - `s`: complex frequency, `j 2π f`, in \\[1/s\\].
+- `options`: computation controls, of which the coaxial formulas read none.
 
 # Returns
 
 - `M`, with computed entries \\[Ω/m\\]. The method also fills `∂M`.
 """
 function modal!(formulation::CoaxialFormulation, M::AbstractMatrix, ∂M::AbstractMatrix,
-        buffers, input::CoaxialInput, media, s)
+        buffers, input::CoaxialInput, media, s, options)
     (; earth) = buffers
     Γ = buffers.Γx[]
     near = (earth.κ[1], earth.κ[2])
@@ -109,12 +111,12 @@ function modal!(formulation::CoaxialFormulation, M::AbstractMatrix, ∂M::Abstra
             κ = sqrt(earth.ẑ[t] * earth.ŷ[t] - point^2)
             earth.κ[t] = real(nominal(κ) * conj(nominal(near[t]))) < 0 ? -κ : κ
         end
-        modal!(formulation, D, buffers, input, media, s)
+        modal!(formulation, D, buffers, input, media, s, options)
     end
     ∂M .= (∂M .- M) ./ (2 * h)
     buffers.Γx[] = Γ
     earth.κ .= near
-    return modal!(formulation, M, buffers, input, media, s)
+    return modal!(formulation, M, buffers, input, media, s, options)
 end
 
 """
@@ -169,7 +171,7 @@ function modes(::Union{Number, EarthLayer}, formulation::CoaxialFormulation, buf
     C = Complex{T}
     Zx = Matrix{C}(undef, m, m)
     Yx = Matrix{C}(undef, m, m)
-    solve!(Zx, Yx, formulation, buffers, input, media, s)
+    solve!(Zx, Yx, formulation, buffers, input, media, s, options)
     A = Yx * Zx
     scale = opnorm(A, Inf)
     E = formulation.modes(A, predicted, s)
@@ -283,7 +285,7 @@ function modes(::Tuple{}, formulation::CoaxialFormulation, buffers, input::Coaxi
         earth.κ .= view(κ, :, mode)
         # A root where the Sommerfeld integrals have no path keeps the vectors of its search.
         try
-            modal!(formulation, M, buffers, input, media, s)
+            modal!(formulation, M, buffers, input, media, s, options)
         catch err
             err isa DomainError || rethrow()
             continue
@@ -384,7 +386,7 @@ function secant(formulation::CoaxialFormulation, M::AbstractMatrix{Complex{T}}, 
             earth.κ[t] = real(nominal(κ) * conj(nominal(near[t]))) < 0 ? -κ : κ
         end
         try
-            modal!(formulation, M, buffers, input, media, s)
+            modal!(formulation, M, buffers, input, media, s, options)
         catch err
             err isa DomainError || rethrow()
             break
@@ -475,7 +477,7 @@ function secant(formulation::CoaxialFormulation, M::AbstractMatrix{Complex{T}}, 
             earth.κ[t] = real(nominal(κ) * conj(nominal(near[t]))) < 0 ? -κ : κ
         end
         try
-            modal!(formulation, M, buffers, input, media, s)
+            modal!(formulation, M, buffers, input, media, s, options)
         catch err
             err isa DomainError || rethrow()
             break
@@ -619,7 +621,7 @@ function solve!(Z::AbstractMatrix{Complex{T}}, Y::AbstractMatrix{Complex{T}}, ::
         earth.κ .= view(step.κ, :, mode)
         # Where the Sommerfeld integrals do not have a path, the modes do not form a pair.
         try
-            modal!(formulation, Z, Y, buffers, input, media, s)
+            modal!(formulation, Z, Y, buffers, input, media, s, options)
         catch err
             err isa DomainError || rethrow()
             return nothing
@@ -753,7 +755,8 @@ function solve!(
             buffers.Γx[] = Γx(prescription, s)
             earth.κ .= sqrt.(earth.ẑ .* earth.ŷ .- buffers.Γx[]^2)
             γ² = earth.ẑ .* earth.ŷ
-            length(points) < 2 && solve!(Zx, Yx, formulation, buffers, input, media, s)
+            length(points) < 2 &&
+                solve!(Zx, Yx, formulation, buffers, input, media, s, options)
             # The predictor, its vectors scaled to a largest entry of one below.
             values, vectors,
             near = if isempty(points)
