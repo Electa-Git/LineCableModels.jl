@@ -504,19 +504,31 @@ The modes do not form a pair where:
 - a mode did not converge,
 - the real or the imaginary part of a ``\\Gamma_m`` is not positive,
 - the condition number of ``\\mathbf T`` is ``10^8`` or more,
-- a mode has net current, and the transverse wavenumbers of the air and the earth at its root
-  are more than 168.5° apart,
+- a mode has net current, and
+  ``-\\operatorname{Im}(\\Gamma_m^2 / \\gamma_2^2) > 2.5``,
 - a residue is zero or not finite.
 
 The method then returns `nothing`. A mode has net current where the sum of its current
-vector exceeds ``10^{-6}`` of its norm. The root of ``\\kappa^2 = \\gamma^2 - \\Gamma^2`` of the
-air lies in (−135°, 45°], and that of the earth in (−45°, 135°].
+vector exceeds ``10^{-6}`` of its norm. ``\\gamma_2`` is the propagation constant of the
+earth.
 
-Wavenumbers that far apart mark a bare conductor in the earth at low frequency, whose current
-flows out radially along the line. A mode with net current then returns through remote
-earth, and its decay rate changes along the line. Its root is not a propagation constant of
-the line. A mode without net current, such as the odd mode of a symmetric pair, keeps its
-field between the conductors and stays a mode.
+A bare conductor in the earth has the resistance ``R``, the inductance ``L`` and the
+conductance ``G`` to the earth per unit length. At the angular frequency ``\\omega``,
+``\\Gamma^2 \\approx (R + \\mathrm{j} \\omega L) G`` and
+``\\mathrm{j} \\omega L G \\approx \\gamma_2^2``. Then
+``\\Gamma^2 / \\gamma_2^2 \\approx 1 - \\mathrm{j} R / \\omega L``, and the condition
+compares ``R / \\omega L``, the resistance over the reactance, with 2.5.
+
+At low frequency the resistance exceeds the reactance, and the current flows out radially
+along the line. A mode with net current then returns through remote earth, and its decay
+rate changes along the line. Its root is not a propagation constant of the line. A mode
+without net current, such as the odd mode of a symmetric pair, keeps its field between the
+conductors and stays a mode.
+
+The modulus of ``\\Gamma^2 / \\gamma_2^2`` is also large for a mode slower than the wave of
+the earth. The coaxial mode of a cable is one, above the relaxation frequency of an earth
+whose permittivity is below that of the insulation. The imaginary part of its ratio is
+positive or small, so that the condition does not hold and the mode forms its pair.
 
 # Arguments
 
@@ -545,16 +557,10 @@ function solve!(Z::AbstractMatrix{Complex{T}}, Y::AbstractMatrix{Complex{T}}, ::
     Γ = sqrt.(step.modes.values)
     (all(<=(options.convergence), step.miss) && all(g -> real(g) > 0 && imag(g) > 0, Γ) &&
      cond(Ti) < 1e8) || return nothing
-    # The angle of the transverse wavenumbers: the air's root in (-135°, 45°], the earth's in
-    # (-45°, 135°]. Their unit vectors sum to less than 0.2 beyond 168.5°.
+    γ₂² = earth.ẑ[2] * earth.ŷ[2]
     for mode in eachindex(Γ)
-        κ₁ = sqrt(earth.ẑ[1] * earth.ŷ[1] - Γ[mode]^2)
-        κ₂ = sqrt(earth.ẑ[2] * earth.ŷ[2] - Γ[mode]^2)
-        angle(κ₁) > π / 4 && (κ₁ = -κ₁)
-        angle(κ₂) <= -π / 4 && (κ₂ = -κ₂)
         q = view(Ti, :, mode)
-        abs(κ₁ / abs(κ₁) + κ₂ / abs(κ₂)) < 0.2 && abs(sum(q)) > 1e-6 * norm(q) &&
-            return nothing
+        -imag(Γ[mode]^2 / γ₂²) > 2.5 && abs(sum(q)) > 1e-6 * norm(q) && return nothing
     end
     n = similar(Γ)
     for mode in eachindex(Γ)

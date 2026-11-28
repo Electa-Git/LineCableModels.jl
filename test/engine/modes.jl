@@ -70,8 +70,8 @@ using LinearAlgebra: Diagonal, Eigen, dot, eigen, norm, normalize, opnorm, svdva
     insulated = Dict(REFERENCES)["two_insulated_wires"]
     @test compute(insulated, formulation).parameters.frequencies == insulated.frequencies
     # A pair of bare wires of 1 mm radius at 1 m depth in an earth of 1000 Ω·m. The common
-    # mode has net current up to 50 Hz, with nearly opposite transverse wavenumbers of the air
-    # and the earth at its root. There the record keeps both roots and leaves out the pair.
+    # mode has net current. Up to 50 Hz, the imaginary part of its Γ² over the γ₂² of the
+    # earth is below −2.5. There the record keeps both roots and leaves out the pair.
     copper = Material(:conductor, 1.7241e-8, 1, 0.999994, 20, 0.00393)
     wire = build(CableDesign, "bare_wire",
         Terminal(:core, Region(:core_metal, Circle(1.0e-3), copper)))
@@ -88,6 +88,22 @@ using LinearAlgebra: Diagonal, Eigen, dot, eigen, norm, normalize, opnorm, svdva
         [1.0153596240255478e-3 + 2.6225211251518936e-7im,
             2.2163991974243173e-3 + 1.813890828225368e-7im]; rtol = 1e-9)
     @test all(isnan, leaking.roots[2].Γ)
+    # A coaxial cable with its screen grounded, in an earth of 10 000 Ω·m and relative
+    # permittivity 1. Above the relaxation frequency of the earth, the coaxial mode of the
+    # insulation, of relative permittivity 8, is slower than the wave of the earth. The
+    # imaginary part of its Γ² over γ₂² is positive, and the mode forms its pair at every
+    # frequency.
+    cable = build(CableDesign, "grounded_screen",
+        Terminal(:core, Region(:core_metal, Circle(10.0e-3), copper)),
+        Region(:core_insulation, Offset(8.0e-3), Material(:insulator, 1.0e14, 8.0)),
+        Terminal(:sheath, Region(:sheath_copper, Offset(1.0e-3), copper)),
+        Region(:jacket, Offset(3.0e-3), Material(:insulator, 1.0e14, 2.3)))
+    slow = LineParametersProblem(
+        build(CableSystem, [cable], [Placement(0.0, -1.0)];
+            connections = [(core = 1, sheath = 0)], id = "grounded_screen",
+            line_length = 1.0),
+        homogeneous(rho = 1.0e4); frequencies = 10.0 .^ range(5, 7; length = 5))
+    @test compute(slow, formulation).parameters.frequencies == slow.frequencies
     # From about 250 kHz a root issues from the TM pole of the interface, beside the modes,
     # with the value of the modes branch. Under a prescription the second set is NaN.
     high = LineParametersProblem(thin.system, thin.earth;

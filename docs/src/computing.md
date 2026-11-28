@@ -220,7 +220,8 @@ A bare conductor in the earth at low frequency is one such case. Its current flo
 radially along the line. A mode with net current returns through remote earth, and its decay
 rate changes along the line. Its root is then not a propagation constant of the line.
 
-At that root the transverse wavenumbers of the air and the earth are nearly opposite. A mode
+At that root, the imaginary part of `Γ²` over the square of the propagation constant of the
+earth is below −2.5. A mode
 without net current, such as the odd mode of a symmetric pair, keeps its field between the
 conductors and stays a mode. The method of `solve!` on the solved
 modes states the test.
