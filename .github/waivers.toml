@@ -94,3 +94,11 @@ file = "src/basegeometry/contour.jl"
 text = "convert(Placement{T}, at)"
 kind = "exception"
 reason = "the constructors of two curves promote their arguments to one number type"
+
+[[waiver]]
+tool = "vale"
+rule = "Project.SentenceLength"
+file = "docs/src/computing.md"
+text = "earth is below −2.5. A mode"
+kind = "misfire"
+reason = "the sentence splitter does not end the sentence at the period after the decimal number −2.5 and counts two sentences of 21 and 24 words as one of 44"
