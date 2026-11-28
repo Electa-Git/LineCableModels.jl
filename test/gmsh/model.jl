@@ -98,6 +98,43 @@ using LineCableModels.Engine: admittivity, reductions, μ₀
         @test model.earth.ŷ[2, :] == admittivity.(bottom.rho, bottom.eps_r, s)
         @test model.earth.ẑ[2, :] == s .* (μ₀ * bottom.mu_r)
     end
+    # The regular model has the longitudinal wavenumber of the formulation and no transverse
+    # wavenumbers. The model of a point has the wavenumbers given. Here the wave has the
+    # wavenumber of the air at each frequency, and the transverse ones are the principal roots.
+    @testset "the model of a point has its wavenumbers" begin
+        problem = LineParametersProblem(reference.system, reference.earth;
+            frequencies = reference.frequencies[1:50:end])
+        regular = FieldModel(problem, FEM(Γ = 1.0e-3 + 2.0e-3im))
+        @test regular.gamma == fill(1.0e-3 + 2.0e-3im, 3)
+        @test regular.kappa === ()
+        γ² = regular.earth.ẑ .* regular.earth.ŷ
+        Γ = sqrt.(γ²[1, :])
+        κ = sqrt.(γ² .- transpose(Γ) .^ 2)
+        model = FieldModel(problem, formulation, Γ, κ)
+        @test model.gamma == Γ
+        @test model.kappa == κ
+        @test model.earth == regular.earth
+        @test_throws DimensionMismatch FieldModel(problem, formulation, Γ, κ[:, 1:2])
+        @test_throws DimensionMismatch FieldModel(problem, formulation, Γ, κ[1:1, :])
+        @test_throws DimensionMismatch FieldModel(problem, formulation, Γ[1:2], κ)
+        @test_throws DomainError FieldModel(problem, formulation, Γ,
+            [κ[1:1, :]; fill(complex(Inf), 1, 3)])
+        # The native lists have 17 significant digits, which give each number back.
+        mktempdir() do directory
+            options = ComputationOptions(GmshBackend)
+            lines = readlines(write(joinpath(directory, "point.pro"), model, options))
+            @test "Continued = 1;" in lines
+            for medium in 1:2, (name, part) in (("Re", real), ("Im", imag))
+
+                line = only(filter(startswith("Kappa$(name)Values~{$(medium - 1)}() = "), lines))
+                written = parse.(Float64, split(match(r"= \{([^}]*)\};$", line)[1], ','))
+                @test written == part.(κ[medium, :])
+            end
+            lines = readlines(write(joinpath(directory, "regular.pro"), regular, options))
+            @test "Continued = 0;" in lines
+            @test !any(contains("Kappa"), lines)
+        end
+    end
     @testset "a negative equivalent resistivity warns and builds the model" begin
         earth = EarthModel((first(reference.earth.layers), EarthLayer(50.0, 4.0, 1.0, 1.0),
             EarthLayer(2000.0, 30.0, 1.0, 20.0), EarthLayer(10.0, 60.0, 1.0, 3.0),

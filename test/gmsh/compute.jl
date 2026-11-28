@@ -402,6 +402,48 @@
             end
         end
     end
+    # A model with transverse wavenumbers gives them to the native files, which otherwise
+    # compute them from Γ. The wave of this point is 0.7 % slower than light, and it decays. The
+    # native files then take the root with a positive real part in both media, and no layer
+    # turns. The run with these roots is the regular run on a mesh of the same design. The lists
+    # of the roots change the state of Gmsh's parser, and Gmsh then numbers the elements of the
+    # mesh in another order. The bound is the references' 1e-6, and the build of record gives
+    # 1.6e-10 for Z and 1.7e-12 for P.
+    @testset "the principal transverse wavenumbers give the regular run" begin
+        reference = Dict(REFERENCES)["overhead_bare_wires"]
+        problem = LineParametersProblem(reference.system, reference.earth;
+            temperature = reference.temperature, frequencies = [1.0e6])
+        formulation = FEM(; Γ = 2.0e-4 + 0.0211im)
+        options = ComputationOptions(GmshBackend; workers = 1)
+        regular = extension.FieldModel(problem, formulation)
+        κ = sqrt.(regular.earth.ẑ .* regular.earth.ŷ .- transpose(regular.gamma) .^ 2)
+        point = extension.FieldModel(problem, formulation, regular.gamma, κ)
+        primitives = map((regular, point)) do model
+            mktempdir() do directory
+                for name in ("input", "mesh", joinpath("results", "jobs"), "logs", "work")
+                    mkpath(joinpath(directory, name))
+                end
+                cp(
+                    joinpath(
+                        @__DIR__, "..", "..", "ext", "LineCableModelsGmshExt", "getdp"),
+                    joinpath(directory, "input", "getdp"))
+                write(joinpath(directory, "input", "model_data.pro"), model, options)
+                gmsh.initialize()
+                try
+                    geometry = build(extension.Geometry, model, options)
+                    write(joinpath(directory, "input", "physical.geo"), geometry)
+                    extension.mesh(directory, model, options)
+                    extension.scan(directory, model, options)
+                finally
+                    gmsh.finalize()
+                end
+            end
+        end
+        for quantity in (:Z, :P)
+            computed, expected = getfield.(primitives, quantity)
+            @test norm(computed - expected) <= 1e-6 * norm(expected)
+        end
+    end
     @testset "Caller-owned Gmsh session" begin
         reference = last(first(REFERENCES))
         problem = LineParametersProblem(reference.system, reference.earth;

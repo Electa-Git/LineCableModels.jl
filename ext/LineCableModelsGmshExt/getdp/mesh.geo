@@ -118,12 +118,12 @@ For medium In {0:1}
     EndIf
     FEMDistance = FEMNextField; FEMNextField += 1; Field[FEMDistance] = Min; Field[FEMDistance].FieldsList = {FEMSources()};
     // Grow the lossy-earth exterior wave target geometrically with distance.
-    If(medium == 1 && FEMRootA~{1} > 0)
+    If(medium == 1 && FEMKappaA~{1} > 0)
     FEMWaveField = FEMNextField; FEMNextField += 1; Field[FEMWaveField] = MathEval;
     // MathEval is not reentrant: inline footprints instead of evaluating their fields.
     If(FEMEarthLayerActive)
       // This minimum contains only the cable Distance field.
-      Field[FEMWaveField].F = Sprintf("Min(%.17g,%.17g*Exp(F%g*%.17g/2))",FEMRemote,FEMWave,FEMDistance,FEMRootA~{1});
+      Field[FEMWaveField].F = Sprintf("Min(%.17g,%.17g*Exp(F%g*%.17g/2))",FEMRemote,FEMWave,FEMDistance,FEMKappaA~{1});
     Else
       FEMWaveDistanceExpression = Sprintf("F%g",FEMSources(0));
       For cable In {0:NumCables-1}
@@ -131,7 +131,7 @@ For medium In {0:1}
           Sprintf(",Sqrt(y^2+Max(Abs(x-(%.17g))-(%.17g),0)^2))",CableX(cable),FEMCableWaveFootprint~{cable})];
       EndFor
       Field[FEMWaveField].F = StrCat[Sprintf("Min(%.17g,%.17g*Exp((",FEMRemote,FEMWave),
-        FEMWaveDistanceExpression,Sprintf(")*%.17g/2))",FEMRootA~{1})];
+        FEMWaveDistanceExpression,Sprintf(")*%.17g/2))",FEMKappaA~{1})];
     EndIf
     Else
     FEMWaveField = FEMNextField; FEMNextField += 1; Field[FEMWaveField] = Threshold;
@@ -700,7 +700,7 @@ If(Exists(MeshMetadataPath))
   Printf("adjacent_growth_factor %.17g",MeshGrowth) >> MeshMetadataPath;
   Printf("pml_eta %.17g %.17g %.17g",PmlSideEta,PmlTopEta,PmlBottomEta) >> MeshMetadataPath;
   Printf("pml_strength %.17g %.17g %.17g",PmlSideStrength,PmlTopStrength,PmlBottomStrength) >> MeshMetadataPath;
-  Printf("transverse_roots %.17g %.17g %.17g %.17g",FEMRootA~{0},FEMRootB~{0},FEMRootA~{1},FEMRootB~{1}) >> MeshMetadataPath;
+  Printf("transverse_wavenumbers %.17g %.17g %.17g %.17g",FEMKappaA~{0},FEMKappaB~{0},FEMKappaA~{1},FEMKappaB~{1}) >> MeshMetadataPath;
   Printf("cutoff_flags %g %g",FEMCutoff~{0},FEMCutoff~{1}) >> MeshMetadataPath;
   Printf("sizing_floor_flags %g %g",FEMPmlFloorActive~{0},FEMPmlFloorActive~{1}) >> MeshMetadataPath;
   Printf("pml_effective_layers %g %g %g",FEMPmlSideLayers,FEMPmlTopLayers,FEMPmlBottomLayers) >> MeshMetadataPath;

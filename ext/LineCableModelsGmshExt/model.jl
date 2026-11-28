@@ -47,7 +47,8 @@ vacuum permeability \\[H/m\\] and ``\\mu_r`` the relative permeability \\[dimens
 
 $(TYPEDFIELDS)
 """
-struct FieldModel{T <: Real, P <: LineParametersProblem{T}}
+struct FieldModel{T <: Real, P <: LineParametersProblem{T},
+    K <: Union{Tuple{}, Matrix{Complex{T}}}}
     "Problem that supplies the cable system, earth, temperature, and frequencies."
     problem::P
     "Label of each terminal row, in system order."
@@ -70,6 +71,12 @@ struct FieldModel{T <: Real, P <: LineParametersProblem{T}}
     air::Vector{Bool}
     "Longitudinal wavenumber Γ at each frequency \\[1/m\\]."
     gamma::Vector{Complex{T}}
+    """
+    The transverse wavenumbers κ \\[1/m\\] of the two media, by medium and frequency. Medium 1
+    is the air, and medium 2 is the earth, as in `earth`. A model without them has `()`, and
+    the native files then compute them from Γ.
+    """
+    kappa::K
     """
     The admittivity `ŷ` \\[S/m\\] and the impedivity `ẑ` \\[Ω/m\\] of the two media, by medium
     and frequency. Medium 1 is the air, and medium 2 is the equivalent earth of the frequency.
@@ -105,10 +112,23 @@ struct FieldModel{T <: Real, P <: LineParametersProblem{T}}
     Evaluate the formulation's earth law and equivalent earth at every frequency. The air
     takes the declared properties of the first layer of the earth model.
 
+    The model takes the wavenumbers of the computation from `Γ` and `κ`. In each medium,
+    they satisfy
+
+    ```math
+    \\kappa^2 = \\hat{z} \\hat{y} - \\Gamma^2,
+    ```
+
+    where ``\\Gamma`` is the longitudinal wavenumber \\[1/m\\] and ``\\kappa`` is the transverse
+    wavenumber of the medium \\[1/m\\], one of the two roots.
+
     # Arguments
 
     - `problem`: cable system, earth, temperature \\[°C\\], and frequencies \\[Hz\\].
     - `formulation`: material laws and formulation options.
+    - `Γ`: longitudinal wavenumber \\[1/m\\], one value or one value per frequency.
+    - `κ`: transverse wavenumbers \\[1/m\\] of the air in row 1 and of the earth in row 2, with
+      one column per frequency. With `()`, the native files compute them from `Γ`.
 
     # Returns
 
@@ -120,9 +140,14 @@ struct FieldModel{T <: Real, P <: LineParametersProblem{T}}
       positive.
     - Throws `DomainError` when a cable's outer circle touches the ground surface.
     - Throws `DomainError` when earth conductivity is not finite.
+    - Throws `DimensionMismatch` when a vector `Γ` does not have one value per frequency.
+    - Throws `DimensionMismatch` when `κ` does not have two rows and one column per
+      frequency.
+    - Throws `DomainError` when a value of `κ` is not finite.
     """
-    function FieldModel(problem::LineParametersProblem{T}, formulation::FEM) where {T <:
-                                                                                    Real}
+    function FieldModel(problem::LineParametersProblem{T}, formulation::FEM,
+            Γ::Union{Number, AbstractVector{<:Number}},
+            κ::Union{Tuple{}, Matrix{Complex{T}}}) where {T <: Real}
         label = reductions(problem.system, formulation.options).label
         sources = [convert(Material{T}, region.source.material)
                    for region in problem.system.regions]
@@ -176,7 +201,7 @@ struct FieldModel{T <: Real, P <: LineParametersProblem{T}}
         air = [at.y - support(design.outer) > 0
                for (design, at) in zip(problem.system.designs, problem.system.placements)]
         gamma = Vector{Complex{T}}(undef, length(problem.frequencies))
-        gamma .= formulation.options.Γ
+        gamma .= Γ
         equivalent = formulation.equivalent_earth(problem, formulation.earth_properties)
         validate(equivalent, formulation.equivalent_earth, problem.frequencies)
         earth = (ŷ = Matrix{Complex{T}}(undef, 2, length(problem.frequencies)),
@@ -190,16 +215,36 @@ struct FieldModel{T <: Real, P <: LineParametersProblem{T}}
         center = convert(T, sum(at.x for at in problem.system.placements) /
                             length(problem.system.placements))
         scale = convert(T, minimum(design -> support(design.outer), problem.system.designs))
-        return validate(new{T, typeof(problem)}(
-            problem, label, materials, material, construction, layer, air, gamma, earth, center,
-            scale))
+        return validate(new{T, typeof(problem), typeof(κ)}(
+            problem, label, materials, material, construction, layer, air, gamma, κ, earth,
+            center, scale))
     end
 end
 
 """
 $(TYPEDSIGNATURES)
 
+Build the model of a computation at the longitudinal wavenumber `Γ` of the formulation's
+options. The model has no transverse wavenumbers, and the native files compute them.
+
+# Arguments
+
+- `problem`: cable system, earth, temperature \\[°C\\], and frequencies \\[Hz\\].
+- `formulation`: material laws and formulation options.
+
+# Returns
+
+- A validated [`FieldModel`](@ref) whose `kappa` is `()`.
+"""
+function FieldModel(problem::LineParametersProblem, formulation::FEM)
+    return FieldModel(problem, formulation, formulation.options.Γ, ())
+end
+
+"""
+$(TYPEDSIGNATURES)
+
 Check the regions' and earth's conductivity and the cables' contact with the ground surface.
+Check the size and the values of the transverse wavenumbers of a model that has them.
 
 # Arguments
 
@@ -215,11 +260,20 @@ Check the regions' and earth's conductivity and the cables' contact with the gro
   and positive at every frequency.
 - Throws `DomainError` when a cable's outer circle touches the ground surface.
 - Throws `DomainError` when earth conductivity is not finite.
+- Throws `DimensionMismatch` when the transverse wavenumbers do not have two rows and one
+  column per frequency.
+- Throws `DomainError` when a transverse wavenumber is not finite.
 
 An error about a cable identifies its index. A conductive region's error also identifies its
 tag. An error about earth conductivity identifies the frequency.
 """
 function validate(model::FieldModel)
+    κ = model.kappa
+    κ === () || size(κ) == (2, length(model.problem.frequencies)) ||
+        throw(DimensionMismatch(
+            "the transverse wavenumbers have size $(size(κ)) for 2 media and " *
+            "$(length(model.problem.frequencies)) frequencies"))
+    all(isfinite, κ) || throw(DomainError(κ, "the transverse wavenumbers must be finite"))
     for (k, f) in enumerate(model.problem.frequencies)
         σ = real(model.earth.ŷ[2, k])
         isfinite(σ) || throw(DomainError(σ,

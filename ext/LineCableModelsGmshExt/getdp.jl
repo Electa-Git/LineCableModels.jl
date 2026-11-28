@@ -23,8 +23,12 @@ A material group takes them from `model.materials`, with its conductivity and pe
 at each frequency. Earth takes them from medium 2 of `model.earth` at each frequency, and
 air from medium 1. The permeability of a material group and the properties of air do not
 depend on the frequency. The writer evaluates them at the first frequency and writes them
-once. Coordinates and lengths are in \\[m\\], and longitudinal wavenumbers are in \\[1/m\\].
-Return `path`.
+once. Coordinates and lengths are in \\[m\\], and wavenumbers are in \\[1/m\\].
+
+A model with transverse wavenumbers writes `Continued = 1`. It writes their real and
+imaginary parts at each frequency as `KappaReValues~{m}()` and `KappaImValues~{m}()`, where
+`m` is 0 for the air and 1 for the earth. Any other model writes `Continued = 0`, and the
+native files compute the transverse wavenumbers from the longitudinal one. Return `path`.
 """
 function Base.write(path::AbstractString, model::FieldModel,
         options::ComputationOptions{GmshBackend})
@@ -44,6 +48,14 @@ function Base.write(path::AbstractString, model::FieldModel,
             numbers = [@sprintf("%.17g", Float64(number)) for number in entries]
             println(io, name, "() = {", join(numbers, ", "), "};")
         end
+        # A model without transverse wavenumbers has no medium to write.
+        for medium in first(axes(model.kappa)),
+            (name, part) in (("KappaReValues", real), ("KappaImValues", imag))
+
+            numbers = [@sprintf("%.17g", Float64(part(κ)))
+                       for κ in view(model.kappa, medium, :)]
+            println(io, name, "~{", medium - 1, "}() = {", join(numbers, ", "), "};")
+        end
         for (name, number) in (("PmlSideThicknessFactor", controls.PmlSideThicknessFactor),
             ("PmlSideLayers", controls.PmlSideLayers),
             ("PmlSideGrading", controls.PmlSideGrading),
@@ -59,6 +71,7 @@ function Base.write(path::AbstractString, model::FieldModel,
             ("InterfaceRefinementFactor", controls.InterfaceRefinementFactor),
             ("PmlQuadrangles", controls.PmlQuadrangles),
             ("ThinLayerStrips", controls.ThinLayerStrips),
+            ("Continued", !isempty(model.kappa)),
             ("VolumeQuadrature", controls.VolumeQuadrature),
             ("PhysicalVolumeQuadrature", controls.PhysicalVolumeQuadrature),
             ("FEMMumpsForwardErrorBudget", 0.01),
@@ -301,7 +314,8 @@ $(TYPEDSIGNATURES)
 Read the primitive matrices of frequency `k` from the job files under `results/jobs/`.
 Check each basis completion row and every response row for indices, finite values, and a
 frequency within `16eps(T)` relative tolerance. Report the earth domain ceiling and exact
-transverse cutoff from the native PML row as warnings.
+transverse cutoff from the native PML row as warnings. Warn also of a layer meshed with
+fewer intervals than its design asks.
 
 # Arguments
 
@@ -387,7 +401,7 @@ function Base.read(directory::AbstractString, model::FieldModel{T}, k::Integer) 
     lines = readlines(path)
     length(lines) == 1 || error("$path: expected one PML row")
     parts = split(only(lines), '\t'; keepempty = true)
-    length(parts) == 25 || error("$path: PML row must have 25 columns")
+    length(parts) == 28 || error("$path: PML row must have 28 columns")
     entries = Float64[]
     for part in parts
         number = tryparse(Float64, part)
@@ -403,6 +417,13 @@ function Base.read(directory::AbstractString, model::FieldModel{T}, k::Integer) 
     end
     if !iszero(entries[6]) || !iszero(entries[7])
         @warn "exact transverse cutoff; the transverse problem is singular" frequency_hz=frequency
+    end
+    asked, meshed = entries[26:28], entries[13:15]
+    if any(asked .> meshed)
+        @warn "PML layer meshed with fewer intervals than its design asks; result retained" frequency_hz=frequency (
+            layer => (asked = asked[direction], meshed = meshed[direction])
+        for (direction, layer) in enumerate((:side, :top, :bottom))
+        if asked[direction] > meshed[direction])...
     end
     return (Z = Z, P = P)
 end

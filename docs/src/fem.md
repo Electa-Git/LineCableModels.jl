@@ -213,6 +213,29 @@ distances of order ``1/|q_{0,a}|``. With ``X_d = L_d(1 + A_d/4 -
 ``\operatorname{Re}[q_m(D + X_d)]`` must be positive in every medium of each layer, except
 at the exact cutoff ``q_m = 0``. Otherwise, GetDP stops with an error.
 
+A model can give the transverse root ``q_m`` of each medium at each frequency. The run then
+takes these roots in place of the rule above, with either sign of the square root. In
+such a run, a layer whose net exponent is below the target ``T`` in some medium turns its
+stretch to one complex direction:
+
+```math
+s_d(u) = 1 + A_d u^3 e^{-\mathrm{j}\varphi_d}, \qquad
+A_d = \max_{m \in M_d}
+    \frac{4\left[T + (D + L_d)\max(0, -a_m)\right]}{L_d \operatorname{Re}(q_m e^{-\mathrm{j}\varphi_d})}.
+```
+
+The maximum runs over the media of the layer with a positive rate
+``\operatorname{Re}(q_m e^{-\mathrm{j}\varphi_d})``. The angle ``\varphi_d`` is the argument of
+the air root at the top and of the earth root at the bottom. On the sides, it is the argument of
+``q_a/|q_a| + q_e/|q_e|``, which bisects the two roots. With
+``X_d = L_d(1 + A_d e^{-\mathrm{j}\varphi_d}/4)``, the net exponent then reaches the target in
+each such medium, even for a root whose field grows outward.
+
+One stretch cannot absorb two roots more than about 168.5° apart, where
+``|q_a/|q_a| + q_e/|q_e|| < 0.2``. Each half of a side layer, above and below the interface,
+then turns along the root of its own medium. It takes ``\varphi_d = \arg q_m`` and the strength
+``4[T + (D + L_d)\max(0, -a_m)]/(L_d |q_m|)``.
+
 ## Mesh
 
 The number of intervals across layer ``d`` and their progression ``e^{g_d/N_d}`` are
@@ -231,7 +254,11 @@ where ``\Phi_{m,d} = |q_m||X_d|`` for ``E_{m,d} \leq 0``,
 overrides `PmlSideLayers`, `PmlTopLayers` and `PmlBottomLayers`, and ``g_d`` are
 `PmlSideGrading`, `PmlTopGrading` and `PmlBottomGrading`. The air takes part only when its
 field is excited, which happens when a cable lies in the air or when the exterior of a buried
-cable lies within ``6/a_e`` of the interface, and always for ``a_e = 0``.
+cable lies within ``6/a_e`` of the interface, and always for ``a_e = 0``. In a run whose model
+gives the roots, the air is also excited for ``a_e < 0``, where the field does not decay in the earth.
+Such a run meshes a layer with at most 300 intervals. When the count ``N_d`` is larger, the
+computation warns with the count asked. For a split side layer, ``N_d`` is the larger count
+of its halves, each with its own ``X_d``.
 
 The physical regions are meshed with triangles and the layers with quadrangles. With the
 resolution radius ``R_r = \max(R_l, L)``, the bulk target ``h_b``, the remote target

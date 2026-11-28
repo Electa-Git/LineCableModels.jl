@@ -144,7 +144,7 @@ nouns = ["overrides", "field", "tags", "strand", "solid", "construction", "air",
     "anchors", "faces", "compartments", "anchor", "section", "directory", "segments", "nodes",
     "center"]
 qualifiers = ["voltage"]
-symbols = ["gamma"]
+symbols = ["gamma", "kappa"]
 
 [modules.LineCableModelsGmshExt.verbs]
 scan = "scan the frequencies of a problem with GetDP"
