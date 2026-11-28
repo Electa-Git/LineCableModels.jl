@@ -31,7 +31,7 @@ Function {
     nu[MaterialRegion~{material}] = 1. / MaterialMu(material - 1);
     mu[MaterialRegion~{material}] = MaterialMu(material - 1);
     // Sigma is effective conductivity: selected dielectric losses are already
-    // included in Re(kappa). Do not add a second tan(delta) contribution.
+    // included in Re(ŷ). Do not add a second tan(delta) contribution.
     sigma[MaterialRegion~{material}] = MaterialSigma~{material}(FrequencyIndex - 1);
     epsilon[MaterialRegion~{material}] = MaterialEpsilon~{material}(FrequencyIndex - 1);
   EndFor

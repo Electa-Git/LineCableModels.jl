@@ -559,10 +559,10 @@ function validate(input::CoaxialInput, formulation::CoaxialFormulation,
         labels = [input.label[last(input.stacks[m])] for m in members]
         centers = [nominal.(input.positions[m] .- input.positions[a]) for m in members]
         filler = input.dielectric_material[first(input.interior_ranges[a])]
-        κ_f = [nominal(admittivity(formulation, filler, f, θ)) for f in problem.frequencies]
+        ŷ_f = [nominal(admittivity(formulation, filler, f, θ)) for f in problem.frequencies]
         distinct = [nominal(medium.mu_r) != nominal(filler.mu_r) ||
-                    any(nominal(admittivity(formulation, medium, f, θ)) != κ
-                    for (f, κ) in zip(problem.frequencies, κ_f))
+                    any(nominal(admittivity(formulation, medium, f, θ)) != ŷ
+                    for (f, ŷ) in zip(problem.frequencies, ŷ_f))
                     for medium in input.dielectric_material]
         radii = [nominal(maximum(
                      (input.dielectric_r_ex[l]

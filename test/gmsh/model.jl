@@ -1,4 +1,4 @@
-using LineCableModels.Engine: admittivity, reductions
+using LineCableModels.Engine: admittivity, reductions, μ₀
 
 @testset "Gmsh field model" begin
     extension = Base.get_extension(LineCableModels, :LineCableModelsGmshExt)
@@ -38,12 +38,16 @@ using LineCableModels.Engine: admittivity, reductions
             temperature = reference.temperature,
             frequencies = reference.frequencies[1:10:end])
         model = FieldModel(problem, formulation)
-        @test model.earth ==
-              formulation.equivalent_earth(problem, formulation.earth_properties)
-        soil = problem.earth.layers[2]
-        @test length(model.earth) == length(problem.frequencies)
-        @test all(state == EquivalentEarthLayer(soil.rho, soil.eps_r, soil.mu_r)
-        for state in model.earth)
+        s = im .* (2 .* π .* problem.frequencies)
+        equivalent = formulation.equivalent_earth(problem, formulation.earth_properties)
+        @test model.earth.ŷ[2, :] == admittivity.(equivalent, s)
+        @test model.earth.ẑ[2, :] == s .* (μ₀ .* [layer.mu_r for layer in equivalent])
+        above, soil = problem.earth.layers
+        @test size(model.earth.ŷ) == size(model.earth.ẑ) == (2, length(problem.frequencies))
+        @test model.earth.ŷ[1, :] == admittivity.(above.rho, above.eps_r, s)
+        @test model.earth.ẑ[1, :] == s .* (μ₀ * above.mu_r)
+        @test model.earth.ŷ[2, :] == admittivity.(soil.rho, soil.eps_r, s)
+        @test model.earth.ẑ[2, :] == s .* (μ₀ * soil.mu_r)
         @test length(model.material) == length(problem.system.regions) == regions
         @test model.label == reductions(problem.system, FEM().options).label
         @test length(model.label) == length(problem.system.terminals)
@@ -55,9 +59,10 @@ using LineCableModels.Engine: admittivity, reductions
         for (r, region) in enumerate(problem.system.regions)
             material = region.source.material
             group = model.materials[model.material[r]]
-            @test group.admittivity ==
+            @test group.ŷ ==
                   [admittivity(formulation, material, f, problem.temperature)
                    for f in problem.frequencies]
+            @test group.ẑ == s .* (μ₀ * material.mu_r)
         end
         copies = findall(==(Strand()), model.construction)
         tags = [region.source.tag for region in problem.system.regions[copies]]
@@ -88,9 +93,10 @@ using LineCableModels.Engine: admittivity, reductions
         layered = LineParametersProblem(reference.system,
             EarthModel((air, EarthLayer(100.0, 1.0, 1.0, 5.0), bottom));
             frequencies = reference.frequencies[1:10:end])
-        @test all(
-            layer -> layer === EquivalentEarthLayer(bottom.rho, bottom.eps_r, bottom.mu_r),
-            FieldModel(layered, formulation).earth)
+        model = FieldModel(layered, formulation)
+        s = im .* (2 .* π .* layered.frequencies)
+        @test model.earth.ŷ[2, :] == admittivity.(bottom.rho, bottom.eps_r, s)
+        @test model.earth.ẑ[2, :] == s .* (μ₀ * bottom.mu_r)
     end
     @testset "a negative equivalent resistivity warns and builds the model" begin
         earth = EarthModel((first(reference.earth.layers), EarthLayer(50.0, 4.0, 1.0, 1.0),
@@ -99,7 +105,7 @@ using LineCableModels.Engine: admittivity, reductions
         problem = LineParametersProblem(reference.system, earth; frequencies = [1.0e6])
         model = @test_logs (:warn, r"the equivalent earth of :xue2021") FieldModel(
             problem, FEM(equivalent_earth = :xue2021))
-        @test only(model.earth).rho < 0
+        @test real(only(model.earth.ŷ[2, :])) < 0
     end
     @testset "a lossy insulation reaches the model with the value of its law" begin
         polymer = Material(:insulator, 1.0e14, 2.3; tan_delta = 1.0e-3)
@@ -115,7 +121,7 @@ using LineCableModels.Engine: admittivity, reductions
         lossy = FEM(insulation_admittance = :lossy)
         model = FieldModel(problem, lossy)
         r = findfirst(region -> region.source.tag == :core_insulation, problem.system.regions)
-        @test model.materials[model.material[r]].admittivity ==
+        @test model.materials[model.material[r]].ŷ ==
               [lossy.insulation_admittance(polymer, f) for f in problem.frequencies]
     end
     @testset "a magnetic earth and a scan outside a law warn" begin
@@ -154,9 +160,12 @@ using LineCableModels.Engine: admittivity, reductions
             frequencies = [1.0e3, 1.0e6])
         formulation = FEM(earth_properties = :alipio2014, equivalent_earth = :xue2021)
         model = FieldModel(problem, formulation)
-        @test model.earth == [formulation.equivalent_earth(
-                   map(layer -> formulation.earth_properties(layer, f), layers), f)
-               for f in problem.frequencies]
-        @test first(model.earth).eps_r < 0
+        equivalent = [formulation.equivalent_earth(
+                          map(layer -> formulation.earth_properties(layer, f), layers), f)
+                      for f in problem.frequencies]
+        s = im .* (2 .* π .* problem.frequencies)
+        @test model.earth.ŷ[2, :] == admittivity.(equivalent, s)
+        @test model.earth.ẑ[2, :] == s .* (μ₀ .* [layer.mu_r for layer in equivalent])
+        @test imag(first(model.earth.ŷ[2, :])) < 0
     end
 end

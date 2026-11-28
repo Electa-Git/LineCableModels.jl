@@ -10,28 +10,26 @@ names from the model's labels.
 The material data evaluates
 
 ```math
-\\sigma = \\operatorname{Re}\\kappa, \\qquad
-\\varepsilon = \\frac{\\operatorname{Im}\\kappa}{2\\pi f}, \\qquad
-\\mu = \\mu_0\\mu_r,
+\\sigma = \\operatorname{Re}\\hat{y}, \\qquad
+\\varepsilon = \\frac{\\operatorname{Im}\\hat{y}}{2\\pi f}, \\qquad
+\\mu = \\frac{\\operatorname{Im}\\hat{z}}{2\\pi f},
 ```
 
-Here ``\\kappa`` is admittivity \\[S/m\\], ``f`` is frequency \\[Hz\\],
-``\\sigma`` is conductivity \\[S/m\\], and ``\\varepsilon`` is permittivity \\[F/m\\].
-Permeability is ``\\mu`` \\[H/m\\], and vacuum permeability is ``\\mu_0`` \\[H/m\\].
-The factor ``\\mu_r`` is relative permeability \\[dimensionless\\].
+Here ``\\hat{y}`` is admittivity \\[S/m\\] and ``\\hat{z}`` is impedivity \\[Ω/m\\], at the
+frequency ``f`` \\[Hz\\]. Conductivity is ``\\sigma`` \\[S/m\\] and permittivity is
+``\\varepsilon`` \\[F/m\\]. Permeability is ``\\mu`` \\[H/m\\].
 
-Earth uses the formulation's properties from `model.earth` at each frequency. Air uses the
-declared properties of the first layer of the earth model, written once. Both use resistivity ``\\rho``
-\\[Ω·m\\] with ``\\sigma = 1/\\rho``, and relative permittivity ``\\varepsilon_r``
-\\[dimensionless\\] with ``\\varepsilon = \\varepsilon_0\\varepsilon_r``, where
-``\\varepsilon_0`` is vacuum permittivity \\[F/m\\]. Coordinates and lengths are in \\[m\\],
-and longitudinal wavenumbers are in \\[1/m\\]. Return `path`.
+A material group takes them from `model.materials`, with its conductivity and permittivity
+at each frequency. Earth takes them from medium 2 of `model.earth` at each frequency, and
+air from medium 1. The permeability of a material group and the properties of air do not
+depend on the frequency. The writer evaluates them at the first frequency and writes them
+once. Coordinates and lengths are in \\[m\\], and longitudinal wavenumbers are in \\[1/m\\].
+Return `path`.
 """
 function Base.write(path::AbstractString, model::FieldModel,
         options::ComputationOptions{GmshBackend})
     system = model.problem.system
     frequencies = model.problem.frequencies
-    air = model.problem.earth.layers[1]
     controls = options.overrides
     open(path, "w") do io
         println(io, "// Resolved LineCableModels FEM inputs; solver logic lives in getdp/*.pro")
@@ -117,9 +115,9 @@ function Base.write(path::AbstractString, model::FieldModel,
         println(io, "TerminalNames() = Str[", join(labels, ", "), "];")
         tags = [material.tag for material in model.materials]
         conductive = [material.conductor for material in model.materials]
-        losses = [any(value -> !iszero(real(value)), material.admittivity)
+        losses = [any(ŷ -> !iszero(real(ŷ)), material.ŷ)
                   for material in model.materials]
-        permeabilities = [μ₀ * material.mu_r
+        permeabilities = [imag(first(material.ẑ)) / (2π * first(frequencies))
                           for material in model.materials]
         for (name, entries) in (("MaterialRegionTags", tags),
             ("MaterialIsConductor", conductive), ("MaterialHasLoss", losses),
@@ -128,24 +126,23 @@ function Base.write(path::AbstractString, model::FieldModel,
             println(io, name, "() = {", join(numbers, ", "), "};")
         end
         for (i, material) in enumerate(model.materials)
-            epsilon = imag.(material.admittivity) ./ (2π .* frequencies)
+            epsilon = imag.(material.ŷ) ./ (2π .* frequencies)
             for (name, entries) in
-                (("Sigma", real.(material.admittivity)), ("Epsilon", epsilon))
+                (("Sigma", real.(material.ŷ)), ("Epsilon", epsilon))
                 numbers = [@sprintf("%.17g", Float64(number)) for number in entries]
                 println(io, "Material", name, "_", i, "() = {", join(numbers, ", "), "};")
             end
         end
-        earth_sigma = [inv(state.rho) for state in model.earth]
-        earth_epsilon = [ε₀ * state.eps_r for state in model.earth]
-        earth_mu = [μ₀ * state.mu_r for state in model.earth]
-        for (name, entries) in (("EarthSigma", earth_sigma),
-            ("EarthEpsilon", earth_epsilon), ("EarthMu", earth_mu))
+        (; ŷ, ẑ) = model.earth
+        for (name, entries) in (("EarthSigma", real.(ŷ[2, :])),
+            ("EarthEpsilon", imag.(ŷ[2, :]) ./ (2π .* frequencies)),
+            ("EarthMu", imag.(ẑ[2, :]) ./ (2π .* frequencies)))
             numbers = [@sprintf("%.17g", Float64(number)) for number in entries]
             println(io, name, "() = {", join(numbers, ", "), "};")
         end
-        for (name, number) in (("AirSigma", inv(air.rho)),
-            ("AirEpsilon", ε₀ * air.eps_r),
-            ("AirMu", μ₀ * air.mu_r),
+        for (name, number) in (("AirSigma", real(ŷ[1, 1])),
+            ("AirEpsilon", imag(ŷ[1, 1]) / (2π * first(frequencies))),
+            ("AirMu", imag(ẑ[1, 1]) / (2π * first(frequencies))),
             ("Xcenter", model.center), ("Ycenter", 0), ("Zcenter", 0))
             println(io, name, " = ", @sprintf("%.17g", Float64(number)), ";")
         end

@@ -70,10 +70,12 @@ air and earth lies at ``y = 0``. Each region has the complex conductivity
 ``\nu = 1/\mu``. A conductor takes the admittivity
 ``\hat{y} = 1/\rho(\theta) + \mathrm{j}\omega\varepsilon_0\varepsilon_r``, with ``\rho(\theta)``
 from the resistivity law at the operating temperature, and a dielectric the admittivity of its
-law. Both then have ``\sigma = \operatorname{Re}\hat{y}`` and
-``\varepsilon = \operatorname{Im}\hat{y}/\omega``. The air and the earth take
-``\sigma = 1/\rho``, ``\varepsilon = \varepsilon_0\varepsilon_r`` and ``\mu = \mu_0\mu_r`` from
-the law of the earth properties.
+law. The air and the earth take the admittivity
+``\hat{y} = 1/\rho + \mathrm{j}\omega\varepsilon_0\varepsilon_r`` from the law of the earth
+properties. Each region has the impedivity ``\hat{z} = \mathrm{j}\omega\mu_0\mu_r``. The
+model then has ``\sigma = \operatorname{Re}\hat{y}``,
+``\varepsilon = \operatorname{Im}\hat{y}/\omega`` and
+``\mu = \operatorname{Im}\hat{z}/\omega``.
 
 The fields are expressed by the normalized potentials ``a``, ``\mathbf b`` and ``v``, with
 ``A_z = a``, ``\mathbf A_t = \Gamma\mathbf b`` and ``\phi = \Gamma v``, in the framework of

@@ -40,8 +40,10 @@ $(TYPEDEF)
 Store the terminal labels, material groups, region constructions, cable media, and
 geometric scales of a finite-element computation.
 
-Resistivity `rho` is in \\[Ω·m\\]. Relative permittivity `eps_r` and permeability `mu_r`
-are in \\[dimensionless\\].
+The material groups and the two media have the admittivity ``\\hat{y}`` \\[S/m\\] and the
+impedivity ``\\hat{z} = s \\mu_0 \\mu_r`` \\[Ω/m\\] at each frequency. The complex frequency
+is ``s = \\mathrm{j} 2 \\pi f`` \\[1/s\\] at the frequency ``f`` \\[Hz\\], ``\\mu_0`` is the
+vacuum permeability \\[H/m\\] and ``\\mu_r`` the relative permeability \\[dimensionless\\].
 
 $(TYPEDFIELDS)
 """
@@ -52,12 +54,12 @@ struct FieldModel{T <: Real, P <: LineParametersProblem{T}}
     label::Vector{String}
     """
     The groups of regions that share a material. `conductor` states whether the regions are
-    conductive. `mu_r` is the relative permeability \\[dimensionless\\]. `admittivity` holds
-    a value at each frequency \\[S/m\\]. `tag` is the physical tag, and `name` is the
-    physical name, `LCM/material/<index>/<class>`.
+    conductive. `ŷ` is the admittivity \\[S/m\\] and `ẑ` the impedivity \\[Ω/m\\] of the
+    group at each frequency. `tag` is the physical tag, and `name` is the physical name,
+    `LCM/material/<index>/<class>`.
     """
     materials::Vector{@NamedTuple{
-        conductor::Bool, mu_r::T, admittivity::Vector{Complex{T}}, tag::Int, name::String}}
+        conductor::Bool, ŷ::Vector{Complex{T}}, ẑ::Vector{Complex{T}}, tag::Int, name::String}}
     "Material group of each region, in system order."
     material::Vector{Int}
     "Construction of each region, in system order: a copy of a repeat or a region laid alone."
@@ -68,8 +70,11 @@ struct FieldModel{T <: Real, P <: LineParametersProblem{T}}
     air::Vector{Bool}
     "Longitudinal wavenumber Γ at each frequency \\[1/m\\]."
     gamma::Vector{Complex{T}}
-    "Equivalent earth at each frequency."
-    earth::Vector{EquivalentEarthLayer{T}}
+    """
+    The admittivity `ŷ` \\[S/m\\] and the impedivity `ẑ` \\[Ω/m\\] of the two media, by medium
+    and frequency. Medium 1 is the air, and medium 2 is the equivalent earth of the frequency.
+    """
+    earth::@NamedTuple{ŷ::Matrix{Complex{T}}, ẑ::Matrix{Complex{T}}}
     "Mean horizontal placement of the cables \\[m\\]."
     center::T
     "Smallest radius of the cable outlines, used to size CAD points \\[m\\]."
@@ -78,19 +83,27 @@ struct FieldModel{T <: Real, P <: LineParametersProblem{T}}
     @doc """
     $(TYPEDSIGNATURES)
 
-    Evaluate the material laws at every frequency and group regions with the same material
-    type, relative permeability, and admittivity. For a conductive region, evaluate
+    Evaluate the material laws at every frequency and group regions of one material type
+    that have equal admittivity and impedivity. For a conductive region, evaluate
 
     ```math
-    \\kappa(f) = \\frac{1}{\\rho(\\theta)} + \\mathrm{j} 2\\pi f \\varepsilon_0 \\varepsilon_r,
+    \\hat{y}(f) = \\frac{1}{\\rho(\\theta)} + \\mathrm{j} 2\\pi f \\varepsilon_0 \\varepsilon_r,
     ```
 
-    where ``\\kappa`` is admittivity \\[S/m\\], ``\\rho`` is resistivity \\[Ω·m\\],
+    where ``\\hat{y}`` is admittivity \\[S/m\\], ``\\rho`` is resistivity \\[Ω·m\\],
     ``\\theta`` is temperature \\[°C\\], ``f`` is frequency \\[Hz\\],
     ``\\varepsilon_0`` is vacuum permittivity \\[F/m\\], and ``\\varepsilon_r`` is
     relative permittivity \\[dimensionless\\]. Dielectric regions use the formulation's
-    admittivity law for their class.
-    Evaluate the formulation's earth law and equivalent earth at every frequency.
+    admittivity law for their class. Each region and each medium has the impedivity
+
+    ```math
+    \\hat{z}(f) = \\mathrm{j} 2\\pi f \\mu_0 \\mu_r,
+    ```
+
+    where ``\\hat{z}`` is impedivity \\[Ω/m\\], ``\\mu_0`` is vacuum permeability \\[H/m\\]
+    and ``\\mu_r`` is relative permeability \\[dimensionless\\].
+    Evaluate the formulation's earth law and equivalent earth at every frequency. The air
+    takes the declared properties of the first layer of the earth model.
 
     # Arguments
 
@@ -113,7 +126,10 @@ struct FieldModel{T <: Real, P <: LineParametersProblem{T}}
         label = reductions(problem.system, formulation.options).label
         sources = [convert(Material{T}, region.source.material)
                    for region in problem.system.regions]
-        κ = [Complex{T}[admittivity(formulation, source, f, problem.temperature)
+        ŷ = [Complex{T}[admittivity(formulation, source, f, problem.temperature)
+                        for f in problem.frequencies]
+             for source in sources]
+        ẑ = [Complex{T}[Complex{T}(im * (2 * π * f)) * (μ₀ * source.mu_r)
                         for f in problem.frequencies]
              for source in sources]
         conductive = findall(source -> source isa Material{T, :conductor}, sources)
@@ -121,21 +137,20 @@ struct FieldModel{T <: Real, P <: LineParametersProblem{T}}
                 return string(K)
             end, sources)
         materials = @NamedTuple{
-            conductor::Bool, mu_r::T, admittivity::Vector{Complex{T}}, tag::Int,
+            conductor::Bool, ŷ::Vector{Complex{T}}, ẑ::Vector{Complex{T}}, tag::Int,
             name::String}[]
         material = Vector{Int}(undef, length(sources))
         first_region = Int[]
         for r in eachindex(sources)
-            mu_r = convert(T, sources[r].mu_r)
             found = findfirst(
                 i -> typeof(sources[r]) == typeof(sources[first_region[i]]) &&
-                     materials[i].mu_r == mu_r && materials[i].admittivity == κ[r],
+                     materials[i].ŷ == ŷ[r] && materials[i].ẑ == ẑ[r],
                 eachindex(materials))
             if found === nothing
                 g = length(materials) + 1
                 push!(materials,
-                    (conductor = r in conductive, mu_r = mu_r,
-                        admittivity = κ[r], tag = TAGS.material_base + g,
+                    (conductor = r in conductive, ŷ = ŷ[r], ẑ = ẑ[r],
+                        tag = TAGS.material_base + g,
                         name = "LCM/material/$(lpad(g, 4, '0'))/$(class[r])"))
                 push!(first_region, r)
                 material[r] = g
@@ -162,8 +177,16 @@ struct FieldModel{T <: Real, P <: LineParametersProblem{T}}
                for (design, at) in zip(problem.system.designs, problem.system.placements)]
         gamma = Vector{Complex{T}}(undef, length(problem.frequencies))
         gamma .= formulation.options.Γ
-        earth = formulation.equivalent_earth(problem, formulation.earth_properties)
-        validate(earth, formulation.equivalent_earth, problem.frequencies)
+        equivalent = formulation.equivalent_earth(problem, formulation.earth_properties)
+        validate(equivalent, formulation.equivalent_earth, problem.frequencies)
+        earth = (ŷ = Matrix{Complex{T}}(undef, 2, length(problem.frequencies)),
+            ẑ = Matrix{Complex{T}}(undef, 2, length(problem.frequencies)))
+        for (k, f) in enumerate(problem.frequencies)
+            s = Complex{T}(im * (2 * π * f))
+            media = (first(problem.earth.layers), equivalent[k])
+            earth.ŷ[:, k] .= map(medium -> admittivity(medium, s), media)
+            earth.ẑ[:, k] .= map(medium -> s * (μ₀ * medium.mu_r), media)
+        end
         center = convert(T, sum(at.x for at in problem.system.placements) /
                             length(problem.system.placements))
         scale = convert(T, minimum(design -> support(design.outer), problem.system.designs))
@@ -197,19 +220,18 @@ An error about a cable identifies its index. A conductive region's error also id
 tag. An error about earth conductivity identifies the frequency.
 """
 function validate(model::FieldModel)
-    for (k, state) in enumerate(model.earth)
-        σ = inv(state.rho)
+    for (k, f) in enumerate(model.problem.frequencies)
+        σ = real(model.earth.ŷ[2, k])
         isfinite(σ) || throw(DomainError(σ,
-            "earth conductivity must be finite at frequency " *
-            "$(model.problem.frequencies[k]) Hz"))
+            "earth conductivity must be finite at frequency $f Hz"))
     end
     offset = 0
     for (k, design) in enumerate(model.problem.system.designs)
         for r in eachindex(design.regions)
             group = model.materials[model.material[offset + r]]
             if group.conductor &&
-               any(κ -> !(isfinite(real(κ)) && real(κ) > 0), group.admittivity)
-                throw(DomainError(group.admittivity,
+               any(ŷ -> !(isfinite(real(ŷ)) && real(ŷ) > 0), group.ŷ)
+                throw(DomainError(group.ŷ,
                     "conductive region $(design.regions[r].source.tag) of cable $k " *
                     "($(design.id)) must have finite positive conductivity"))
             end
