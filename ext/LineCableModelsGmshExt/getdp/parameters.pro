@@ -1,10 +1,7 @@
 // Shared real constants for exp(j omega t - Gamma z). Both native parsers
-// evaluate these expressions. Julia supplies physical inputs and controls.
-// Native measurement sampling control. No conductor-interior size law.
-If(!Exists(MeasurementLineSizeFactor)) MeasurementLineSizeFactor = .25; EndIf
-If(MeasurementLineSizeFactor <= 0 || MeasurementLineSizeFactor > 1)
-  Error("MeasurementLineSizeFactor must be in (0,1]");
-EndIf
+// evaluate these expressions. Julia supplies physical inputs and controls, each within its range.
+// Size of the measurement lines relative to the exterior. No conductor-interior size law.
+MeasurementLineSizeFactor = .25;
 If(FrequencyIndex < 1 || FrequencyIndex > FrequencyCount || Floor[FrequencyIndex] != FrequencyIndex)
   Error("Select an exported frequency case");
 EndIf
@@ -13,29 +10,6 @@ GammaRe = GammaReValues(FrequencyIndex-1);
 GammaIm = GammaImValues(FrequencyIndex-1);
 
 // Geometry arithmetic and numerical sizing are native responsibilities.
-If(FrequencyHz <= 0 || DomainSizeFactor <= 0 || MeshSizeFactor <= 0 || ExteriorMeshSizeFactor < 1 || InterfaceRefinementFactor < 1)
-  Error("Frequency and physical mesh controls must be positive; exterior/interface factors must be at least one");
-EndIf
-// Guard CLI edits as well as Julia-generated controls.
-If(PhysicalVolumeQuadrature < 3 || (PhysicalVolumeQuadrature != 3 && PhysicalVolumeQuadrature != 4 && PhysicalVolumeQuadrature != 7 && PhysicalVolumeQuadrature != 12 && PhysicalVolumeQuadrature != 13))
-  Error("PhysicalVolumeQuadrature must be 3, 4, 7, 12 or 13 (at least 3)");
-EndIf
-If(VolumeQuadrature != 4 && VolumeQuadrature != 7 && VolumeQuadrature != 12 && VolumeQuadrature != 13)
-  Error("VolumeQuadrature must be 4, 7, 12 or 13");
-EndIf
-If(PmlQuadrature != 4 && PmlQuadrature != 9 && PmlQuadrature != 16)
-  Error("PmlQuadrature must be 4, 9 or 16");
-EndIf
-If(PmlQuadrangles != 0 && PmlQuadrangles != 1) Error("PmlQuadrangles must be 0 or 1"); EndIf
-If(ThinLayerStrips != 0 && ThinLayerStrips != 1) Error("ThinLayerStrips must be 0 or 1"); EndIf
-FEMPositiveFactors() = {DomainSizeFactor,MeshSizeFactor,ExteriorMeshSizeFactor,InterfaceRefinementFactor,
-  PmlSideThicknessFactor,PmlTopThicknessFactor,PmlBottomThicknessFactor,
-  ConductorGeometryTolerance,ConductorSkinDepthElements,ConductorMeshGrowth,ConductorSkinDepths};
-For FEMFactor In {0:#FEMPositiveFactors()-1}
-  If(!(FEMPositiveFactors(FEMFactor) > 0 && FEMPositiveFactors(FEMFactor) <= 1.7976931348623157e308))
-    Error("Native mesh factors must be finite and positive");
-  EndIf
-EndFor
 FEMOmega = 2*Pi*FrequencyHz;
 FEMLayoutRadius = 0;
 For cable In {0:NumCables-1}
@@ -44,17 +18,8 @@ For cable In {0:NumCables-1}
     FEMLayoutRadius = Max[FEMLayoutRadius,2*Sqrt[(CableX(cable)-CableX(other))^2+(CableY(cable)-CableY(other))^2]];
   EndFor
 EndFor
-For direction In {0:2}
-  FEMLayers() = {PmlSideLayers,PmlTopLayers,PmlBottomLayers};
-  FEMGrading() = {PmlSideGrading,PmlTopGrading,PmlBottomGrading};
-  FEMThicknessFactor() = {PmlSideThicknessFactor,PmlTopThicknessFactor,PmlBottomThicknessFactor};
-  If(FEMLayers(direction) < 1 || FEMLayers(direction) > 2147483646 || FEMLayers(direction) != Floor[FEMLayers(direction)] || !(FEMGrading(direction) >= 0 && FEMGrading(direction) <= 1.7976931348623157e308) || FEMThicknessFactor(direction) <= 0)
-    Error("PML intervals must be positive integers; grading nonnegative and relative thickness positive");
-  EndIf
-EndFor
-If(PmlReflection <= 0 || PmlReflection >= 1) Error("PML reflection must lie strictly between zero and one"); EndIf
+FEMLayers() = {PmlSideLayers,PmlTopLayers,PmlBottomLayers};
 
-If(Continued != 0 && Continued != 1) Error("Continued must be 0 or 1"); EndIf
 FEMMediumYRe() = {AirYRe(FrequencyIndex-1), EarthYRe(FrequencyIndex-1)};
 FEMMediumYIm() = {AirYIm(FrequencyIndex-1), EarthYIm(FrequencyIndex-1)};
 FEMMediumMu() = {AirMu, EarthMu(FrequencyIndex-1)};

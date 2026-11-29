@@ -1,7 +1,8 @@
 """
 $(TYPEDSIGNATURES)
 
-Write the native model data of `model` to `path`, with the mesh controls in `options`.
+Write the native model data of `model` to `path`, with the mesh and solver controls in
+`options`.
 Write ``FEMCircleSegments=segments(τ)``, where ``τ=ConductorGeometryTolerance``.
 Use 17 significant digits for numbers and braces for numerical lists. Each region's mesh
 parameters come from `section`, and passive annuli from `model.layer`.
@@ -45,32 +46,15 @@ function Base.write(path::AbstractString, model::FieldModel,
                        for κ in view(model.kappa, medium, :)]
             println(io, name, "~{", medium - 1, "}() = {", join(numbers, ", "), "};")
         end
-        for (name, number) in (("PmlSideThicknessFactor", controls.PmlSideThicknessFactor),
-            ("PmlSideLayers", controls.PmlSideLayers),
-            ("PmlSideGrading", controls.PmlSideGrading),
-            ("PmlTopThicknessFactor", controls.PmlTopThicknessFactor),
-            ("PmlTopLayers", controls.PmlTopLayers),
-            ("PmlTopGrading", controls.PmlTopGrading),
-            ("PmlBottomThicknessFactor", controls.PmlBottomThicknessFactor),
-            ("PmlBottomLayers", controls.PmlBottomLayers),
-            ("PmlBottomGrading", controls.PmlBottomGrading),
-            ("DomainSizeFactor", options.domain_size_factor),
+        for (name, number) in pairs(controls)
+            println(io, name, " = ", @sprintf("%.17g", Float64(number)), ";")
+        end
+        for (name, number) in (("DomainSizeFactor", options.domain_size_factor),
             ("MeshSizeFactor", options.mesh_size_factor),
-            ("ExteriorMeshSizeFactor", controls.ExteriorMeshSizeFactor),
-            ("InterfaceRefinementFactor", controls.InterfaceRefinementFactor),
-            ("PmlQuadrangles", controls.PmlQuadrangles),
-            ("ThinLayerStrips", controls.ThinLayerStrips),
+            ("PmlReflection", options.pml_reflection),
             ("Continued", !isempty(model.kappa)),
-            ("VolumeQuadrature", controls.VolumeQuadrature),
-            ("PhysicalVolumeQuadrature", controls.PhysicalVolumeQuadrature),
             ("FEMMumpsForwardErrorBudget", 0.01),
-            ("PmlQuadrature", controls.PmlQuadrature),
-            ("ConductorGeometryTolerance", controls.ConductorGeometryTolerance),
-            ("FEMCircleSegments", segments(controls.ConductorGeometryTolerance)),
-            ("ConductorSkinDepthElements", controls.ConductorSkinDepthElements),
-            ("ConductorMeshGrowth", controls.ConductorMeshGrowth),
-            ("ConductorSkinDepths", controls.ConductorSkinDepths),
-            ("ConductorThicknessElements", controls.ConductorThicknessElements))
+            ("FEMCircleSegments", segments(controls.ConductorGeometryTolerance)))
             println(io, name, " = ", @sprintf("%.17g", Float64(number)), ";")
         end
         radii = [support(design.outer) for design in system.designs]
@@ -94,7 +78,6 @@ function Base.write(path::AbstractString, model::FieldModel,
             offset += length(design.regions)
             println(io, "CableSizingRegions~{", k - 1, "}() = {", offset - 1, "};")
         end
-        println(io, "PmlReflection = ", @sprintf("%.17g", options.pml_reflection), ";")
         sampling_tag = ("VOLTAGE_SAMPLING_NODES", TAGS.sampling_nodes)
         for (name, tag) in (("AIR_EM", TAGS.air), ("EARTH_EM", TAGS.earth),
             ("AIR_PML", TAGS.air_pml), ("EARTH_PML", TAGS.earth_pml),
@@ -242,19 +225,12 @@ function Base.run(model::FieldModel{T},
             write(joinpath(folder, "bases.pro"),
                 "RequestedBases() = {" * join(1:n, ", ") * "};\n")
             mesh_path = @sprintf("../../mesh/frequency-%04d.msh", k)
-            controls = options.overrides
-            tolerance = string(controls.MumpsBackwardErrorTolerance)
             arguments = ["model.pro", "-solve", "LineCableModelsFEMScan",
                 "-msh", mesh_path, "-name", "solver", "-v", string(options.getdp_verbosity),
                 "-setstring", "ModelDataPath", "model_data.pro",
                 "-setstring", "RawDirectory", "results",
                 "-setstring", "BasisListPath", "bases.pro",
-                "-setnumber", "FrequencyIndex", string(k),
-                "-setnumber", "MumpsOrdering", string(controls.MumpsOrdering),
-                "-setnumber", "PetscPrealloc", string(controls.PetscPrealloc),
-                "-setnumber", "MumpsErrorAnalysis", string(controls.MumpsErrorAnalysis),
-                "-setnumber", "MumpsRefinementMax", string(controls.MumpsRefinementMax),
-                "-setnumber", "MumpsBackwardErrorTolerance", tolerance]
+                "-setnumber", "FrequencyIndex", string(k)]
             if options.getdp_verbosity >= 4
                 append!(arguments, [
                     "-cpu", "-ksp_view", "::ascii_info_detail", "-log_view", ":petsc.log"])

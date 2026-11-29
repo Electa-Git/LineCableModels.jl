@@ -7,9 +7,7 @@ Include "parameters.pro";
 If(#ReceiverInAir() != NumTerminals)
   Error("Provide one voltage reference convention per terminal");
 EndIf
-If(!Exists(UnitSource))
-  UnitSource = 1.0;
-EndIf
+UnitSource = 1.0;
 Include "jacobian.pro";
 Include "integration.pro";
 Include "solver.pro";

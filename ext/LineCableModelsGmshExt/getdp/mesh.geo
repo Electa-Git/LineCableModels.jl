@@ -144,9 +144,6 @@ For medium In {0:1}
     Field[FEMField].IncludeBoundary = 1; Field[FEMField].SurfacesList = {FEMSurfaces()}; FEMBackground() += {FEMField};
   EndIf
 EndFor
-If(ConductorGeometryTolerance <= 0 || ConductorSkinDepthElements <= 0 || ConductorMeshGrowth < 1 || ConductorSkinDepths <= 0 || ConductorThicknessElements < 1 || ConductorThicknessElements != Floor(ConductorThicknessElements))
-  Error("Conductor mesh controls must be positive; growth must be at least one");
-EndIf
 // One resolution scale also controls angular, first-normal and interior targets.
 // FEMCircleSegments is shared with the annular target of the model data.
 // Cache the first surface query; conductor sizing changes no surfaces.
