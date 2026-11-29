@@ -683,7 +683,8 @@ propagation constant of the air. A cluster is a set of modes whose ``\\Gamma^2``
 
 Where the loop does not accept a step, it halves the step, at most `depth` times. After
 `depth` halvings, it takes the step without acceptance. A middle step that the loop takes so
-leaves the rest of the interval to one step.
+leaves the rest of the interval to one step. The media of a middle step are the air and the
+equivalent earth of its own frequency.
 
 The transverse wavenumbers of the air and of the earth follow each solved mode. At each
 evaluation of the modal matrix, each medium takes the root of
@@ -751,13 +752,17 @@ function solve!(
     # wavenumbers of the media, medium × mode. The loop keeps the last two.
     points = Tuple{T, Eigen{C, C, Matrix{C}, Vector{C}}, Matrix{C}}[]
     for (k, f) in enumerate(problem.frequencies)
-        media = (first(problem.earth.layers), earth.equivalent[k])
         # A target is a frequency on the way to f with the number of halvings that led to it.
         targets = [(f, isempty(points) ? depth : 0)]
-        local s, step
+        local s, step, media
         while !isempty(targets)
             g, level = targets[end]
             s = C(im * (2 * π * g))
+            # The media of a target are the air and the equivalent earth of its own frequency.
+            media = (first(problem.earth.layers),
+                formulation.equivalent_earth(
+                    map(layer -> formulation.earth_properties(layer, g),
+                        Base.tail(problem.earth.layers)), g))
             to_buffer!(formulation, buffers, input, media, g, problem.temperature)
             buffers.Γx[] = Γx(prescription, s)
             earth.κ .= sqrt.(earth.ẑ .* earth.ŷ .- buffers.Γx[]^2)
