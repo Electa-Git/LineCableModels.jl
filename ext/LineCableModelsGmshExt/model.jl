@@ -14,7 +14,6 @@ const TAGS = (air = 1_001,
     cable_contour_base = 5_000,
     conductors = 6_001,
     passive = 6_002,
-    field_maps = 6_003,
     measurement_line_base = 7_000,
     sampling_nodes = 9_002,
     material_base = 10_000)

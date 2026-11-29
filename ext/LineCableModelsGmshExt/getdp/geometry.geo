@@ -207,4 +207,3 @@ Physical Curve("LCM/boundary/electric_reference_air",OUTBND_ELE_AIR) = {FEMOuter
 Physical Curve("LCM/boundary/electric_reference_earth",OUTBND_ELE_REF) = {FEMOuterEarth()};
 Physical Curve("LCM/boundary/pml_inner",INNER_PML_BND) = {FEMAirOutline(),FEMEarthOutline()};
 Physical Curve("LCM/interface/air_earth",INTERFACE_AIR_SOIL) = {FEMInterfaceCurves()};
-Physical Surface("LCM/domain/field_maps",6003) = {FEMMaterialSurfaces(),FEMAirSurfaces(),FEMEarthSurfaces(),FEMAirPml(),FEMEarthPml()};

@@ -10,13 +10,11 @@ Jacobian { { Name Plain; Case { { Region All; Jacobian Vol; } } } }
 // Cancel the identical metal u/V basis contributions before assembly. keeping
 // them separate loses the small driven current through large-term cancellation.
 // The physical drive u = w + Gamma^2 V is restored in K. At Gamma=0, w=u.
-// PerfectConductors=1 instead uses exact PEC contour current constraints.
 //
 // One imposed axial current supplies both the magnetic equation and the
 // normalized transverse leakage. There is no independent electric drive.
 // The transverse domain treats metal contours as equipotential electrodes.
-// The magnetic block either retains the specified finite metal conductivity
-// or excludes metal interiors when PerfectConductors=1.
+// The magnetic block retains the specified finite metal conductivity.
 //
 // Gauge-invariant voltage/Gamma = integral((grad v+j omega bt).dl).
 // Independent, horizontally shifted sampling lines run upward from the same
@@ -24,7 +22,7 @@ Jacobian { { Name Plain; Case { { Region All; Jacobian Vol; } } } }
 // No endpoint potentials or extra stretch factor enter the measurement.
 // Raw P has units ohm m (inverse admittance). analytical Pe = j omega P.
 // The longitudinal drive K=-(U+Gamma^2 V)/I (U aliases w) and series coefficient obey
-// Z=K+Gamma^2*P. For PEC contours K=(j omega A-Gamma^2 V)/I.
+// Z=K+Gamma^2*P.
 //
 // Continued=1 takes the layers from the transverse wavenumbers of the model data. The system is then
 // A = A0 + Gamma^2 A1 on its mesh. Each column x has the derivative x' = dx/d(Gamma^2), which solves
@@ -32,7 +30,7 @@ Jacobian { { Name Plain; Case { { Region All; Jacobian Vol; } } } }
 // dK/d(Gamma^2) = K[x'] - V[x]/I.
 // dP/d(Gamma^2) = P[x'].
 // dZ/d(Gamma^2) = dK/d(Gamma^2) + P[x] + Gamma^2 P[x'].
-// Both metal models have these forms. K is linear in the solution, and Gamma^2 multiplies V alone in it.
+// K is linear in the solution, and Gamma^2 multiplies V alone in it.
 //
 // Reference: G. Ciuprina and R. V. Sabriego, "Electric circuit element boundary
 // conditions for electromagneto-quasistatic and full wave models in A, phi
@@ -43,18 +41,9 @@ Jacobian { { Name Plain; Case { { Region All; Jacobian Vol; } } } }
 // paths are our reduction, not the paper's 3D ECE model or its Darwin model.
 // See the LineCableModelsFEM Julia docstring for equations, units and limits.
 
-// PerfectConductors=1 excludes metal interiors and imposes exact PEC
-// current-carrying contours. Default 0 retains the working finite-metal a/u block.
-If(!Exists(PerfectConductors))
-  PerfectConductors = 0;
-EndIf
 FiniteGamma = GammaRe != 0. || GammaIm != 0.;
 Include BasisListPath;
-If(!Exists(PlotFieldMaps))
-  PlotFieldMaps = 0;
-EndIf
 RawJobDirectory = StrCat[RawDirectory, "/jobs"];
-MapDirectory = StrCat[RunDirectory, "/maps"];
 
 Group {
   Air = Region[{AIR_EM}];
@@ -87,16 +76,6 @@ Include "materials.pro";
 Group {
   // Conductors act as equipotential electrodes. Electric fields use the media outside metal.
   DomainMedia_Ele = Region[{Air, AirPml, Earth, EarthPml, PassiveMaterialRegions}];
-  If(PerfectConductors)
-    DomainFields = Region[{DomainMedia_Ele}];
-    DomainFieldLoss = Region[{Earth, EarthPml, LossyMaterialRegions}];
-    If(AirYRe(FrequencyIndex - 1) != 0)
-      DomainFieldLoss += Region[{Air, AirPml}];
-    EndIf
-  Else
-    DomainFields = Region[{Domain_Mag}];
-    DomainFieldLoss = Region[{DomainLoss}];
-  EndIf
 }
 
 Group {
@@ -106,8 +85,6 @@ Group {
 }
 
 Function {
-  material_tag[Air] = AIR_EM; material_tag[Earth] = EARTH_EM;
-  material_tag[AirPml] = AIR_PML; material_tag[EarthPml] = EARTH_PML;
   nu[#{Air, AirPml}] = 1. / AirMu;
   se[#{Air, AirPml}] = Complex[AirYRe(FrequencyIndex - 1), AirYIm(FrequencyIndex - 1)];
 
@@ -117,9 +94,6 @@ Function {
   omega[] = 2. * Pi * $FEMFrequencyHz;
   gamma[] = Complex[GammaRe,GammaIm];
   gamma2[] = gamma[] * gamma[];
-  // Axial field reconstruction after the exact metal-drive substitution.
-  gamma2Ez[DomainMedia_Ele] = gamma2[];
-  gamma2Ez[ConductorMaterialRegions] = 0.;
 }
 
 Include "pml.pro";
@@ -156,25 +130,6 @@ Constraint {
 // The air, the earth and their layers take second-order functions, the cables first-order ones. The second-order
 // functions of the edges on the cables' outlines are left out: the fields stay continuous across them.
 FunctionSpace {
-  If(PerfectConductors)
-    { Name Hcurl_a_FEM_2D; Type Form1P;
-      BasisFunction {
-        { Name se; NameOfCoef ae; Function BF_PerpendicularEdge;
-          Support Domain_Mag; Entity NodesOf[All, Not Terminals]; }
-        { Name sf; NameOfCoef af; Function BF_GroupOfPerpendicularEdges;
-          Support Domain_Mag; Entity GroupsOfNodesOf[Terminals]; }
-        { Name se2; NameOfCoef ae2; Function BF_PerpendicularEdge_2E;
-          Support DomainMedia_Ele; Entity EdgesOf[DomainMedia_Ele, Not {ConductorMaterialRegions, PassiveMaterialRegions}]; }
-      }
-      GlobalQuantity {
-        { Name A; Type AliasOf; NameOfCoef af; }
-      }
-      Constraint {
-        { NameOfCoef ae; EntityType NodesOf; NameOfConstraint FEMMagneticVectorPotential; }
-        { NameOfCoef ae2; EntityType EdgesOf; NameOfConstraint FEMMagneticVectorPotential; }
-      }
-    }
-  Else
   { Name Hcurl_a_FEM_2D; Type Form1P;
     BasisFunction {
       { Name se; NameOfCoef ae; Function BF_PerpendicularEdge;
@@ -200,8 +155,6 @@ FunctionSpace {
       { Name U; Type AliasOf; NameOfCoef ur; }
     }
   }
-
-  EndIf
   { Name Hcurl_bt_FEM_2D; Type Form1;
     BasisFunction {
       { Name se; NameOfCoef be; Function BF_Edge;
@@ -246,31 +199,20 @@ Formulation {
   { Name FEM_Helmholtz_2D; Type FemEquation;
     Quantity {
       { Name a; Type Local; NameOfSpace Hcurl_a_FEM_2D; }
-      If(PerfectConductors)
-        { Name A; Type Global; NameOfSpace Hcurl_a_FEM_2D [A]; }
-      Else
       { Name ur; Type Local; NameOfSpace Hregion_u_FEM_2D; }
       { Name U; Type Global; NameOfSpace Hregion_u_FEM_2D [U]; }
-      EndIf
       { Name bt; Type Local; NameOfSpace Hcurl_bt_FEM_2D; }
       { Name v; Type Local; NameOfSpace Hgrad_v_FEM_2D; }
       { Name V; Type Global; NameOfSpace Hgrad_v_FEM_2D [V]; }
 
     }
     Equation {
-      If(PerfectConductors)
-        Galerkin { [nuPml[] * Dof{d a}, {d a}];
-          In DomainMedia_Ele; Jacobian Vol; Integration I1; }
-        Galerkin { [Complex[0,omega[]] * sePml[] * Dof{a}, {a}];
-          In DomainMedia_Ele; Jacobian Vol; Integration I1; }
-        GlobalTerm { [-FEMTerminalDrive[], {A}]; In Terminals; }
-      Else
       Galerkin {
         [nuPml[] * Dof{d a}, {d a}];
         In Domain_Mag; Jacobian Vol; Integration I1;
       }
       // exp(+j omega t): j omega se = j omega Re(se) - omega Im(se).
-      // Re(se) vanishes outside DomainLoss. ur is supported only in metal.
+      // ur is supported only in metal.
       // Consolidate the identical trial and test pairs before harmonic assembly.
       Galerkin { [Complex[0,omega[]] * seZ[] * Dof{a}, {a}];
         In Domain_Mag; Jacobian Vol; Integration I1; }
@@ -281,8 +223,7 @@ Formulation {
       Galerkin { [seZ[] * Dof{ur}, {ur}];
         In ConductorMaterialRegions; Jacobian Vol; Integration I1; }
 
-        GlobalTerm { [FEMTerminalDrive[], {U}]; In DomainCWithI; }
-      EndIf
+      GlobalTerm { [FEMTerminalDrive[], {U}]; In DomainCWithI; }
       If(FiniteGamma)
         // B_t = curl_t(a zhat) - Gamma^2 zhat x bt.
         Galerkin { [-gamma2[] * nuPml[] * (Vector[0,0,1] /\ Dof{bt}), {d a}];
@@ -362,17 +303,12 @@ Return
 
 Macro FEMScan
       SetGlobalSolverOptions[FEMSolverOptions];
-      If(LinearSolver == 0 && MumpsErrorAnalysis)
+      If(MumpsErrorAnalysis)
         Print[{MumpsBackwardErrorTolerance,FEMMumpsForwardErrorBudget},
           Format "MUMPS targets: backward error %.6g; scaled-solution forward estimate %.6g (full analysis only; not terminal accuracy)"];
       EndIf
-      If(LinearSolver == 1)
-        Print[{GmresIterationsMax,GmresRelativeTolerance,GmresAbsoluteTolerance},
-          Format "GMRES controls: maximum iterations %g; scaled residual targets relative %.17g absolute %.17g"];
-      EndIf
       CreateDir[RawDirectory];
       CreateDir[RawJobDirectory];
-      If(PlotFieldMaps) CreateDir[MapDirectory]; EndIf
       // Native observations accompany every frequency's retained columns.
       Print[{FrequencyIndex,FrequencyHz,FEMPmlTarget,FEMPmlFloorActive~{0},FEMPmlFloorActive~{1},FEMCutoff~{0},FEMCutoff~{1},FEMPmlSideNetAttenuation~{0},FEMPmlSideNetAttenuation~{1},FEMPmlTopNetAttenuation,FEMPmlBottomNetAttenuation,FEMPmlFloorUsed,FEMPmlSideLayers,FEMPmlTopLayers,FEMPmlBottomLayers,PmlSideEta,PmlTopEta,PmlBottomEta,FEMEarthSizingCeilingActive,FEMEarthLayerThickness,FEMEarthLayerClippedOrOmitted,FEMCapActive(0),FEMCapActive(1),FEMCapActive(2),FEMAirExcited,FEMPmlAskedLayers~{0},FEMPmlAskedLayers~{1},FEMPmlAskedLayers~{2}},
         Format "%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g",
@@ -403,9 +339,6 @@ Macro FEMScan
         Evaluate[$FEMBasisTerminal = basis];
         Call FEMSolveBasis;
         PostOperation[FEMAppendRaw~{basis}];
-        If(PlotFieldMaps)
-          PostOperation[FEMWriteMaps~{basis}];
-        EndIf
         Evaluate[$FEMOutputEnd = GetWallClockTime[]];
         If(Continued)
           // FEMAppendRaw has written the column's outputs. The column's solution is the source of the
@@ -434,7 +367,6 @@ Resolution {
 PostProcessing {
   { Name FEMFields; NameOfFormulation FEM_Helmholtz_2D; NameOfSystem Sys_FEM;
     PostQuantity {
-      { Name bt_mesh; Value { Term { [{bt}]; In DomainMedia_Ele; Jacobian Plain; } } }
       { Name voltage_gradient; Value { Term {
         [{d v}+Complex[0,omega[]]*{bt}]; In DomainMedia_Ele; Jacobian Plain;
       } } }
@@ -449,66 +381,12 @@ PostProcessing {
           In MeasurementLines; Jacobian VoltageLine; Integration I2;
         } } }
       EndFor
-      { Name v_local; Value { Term { [{v}]; In DomainMedia_Ele; Jacobian Plain; } } }
-      { Name hz_scaled; Value { Term { [CompZ[nuPml[]*{d bt}]]; In DomainMedia_Ele; Jacobian Vol; } } }
-
-      { Name material_region; Value { Term { [material_tag[]]; In DomainFields; Jacobian Vol; } } }
-      { Name pml_mask; Value { Term { [pmlX[] > 0. || pmlY[] > 0.]; In DomainFields; Jacobian Vol; } } }
-      { Name jt_mesh; Value { Term { [-sePml[] * ({d v}+Complex[0,omega[]]*{bt})]; In DomainMedia_Ele; Jacobian Vol; } } }
-      { Name jt; Value { Term { [-se[] * pmlInvS[] * ({d v}+Complex[0,omega[]]*{bt})]; In DomainMedia_Ele; Jacobian Vol; } } }
-      { Name az; Value {
-        Term { [CompZ[{a}]]; In DomainFields; Jacobian Vol; }
-      }}
-      { Name b; Value {
-        Term { [pmlBToPhysical[] * ({d a}-gamma2[]*(Vector[0,0,1] /\ {bt})+gamma[]*{d bt})]; In DomainFields; Jacobian Vol; }
-      }}
-      { Name bm; Value {
-        Term { [Norm[pmlBToPhysical[] * ({d a}-gamma2[]*(Vector[0,0,1] /\ {bt})+gamma[]*{d bt})]]; In DomainFields; Jacobian Vol; }
-      }}
-      // e is E_t/Gamma [V]. ez is the driven axial field [V/m].
-      { Name e; Value {
-        Term { [pmlInvS[] * (-{d v}-Complex[0,omega[]]*{bt})]; In DomainMedia_Ele; Jacobian Vol; }
-      }}
-      If(PerfectConductors)
-        { Name ez; Value { Term { [-CompZ[Dt[{a}]]+gamma2[]*{v}]; In DomainFields; Jacobian Vol; } } }
-      Else
-      { Name ez; Value {
-        Term { [-CompZ[Dt[{a}] + {ur}]+gamma2Ez[]*{v}]; In DomainFields; Jacobian Vol; }
-      }}
-      EndIf
-      { Name em; Value {
-        Term { [Norm[pmlInvS[] * (-{d v}-Complex[0,omega[]]*{bt})]]; In DomainMedia_Ele; Jacobian Vol; }
-      }}
-      If(PerfectConductors)
-        { Name jz; Value { Term { [se[]*(-CompZ[Dt[{a}]]+gamma2[]*{v})]; In DomainFields; Jacobian Vol; } } }
-      Else
-      { Name jz; Value {
-        Term { [se[]*(-CompZ[Dt[{a}] + {ur}]+gamma2Ez[]*{v})];
-          In DomainFields; Jacobian Vol; }
-      }}
-      EndIf
-      { Name jm; Value {
-        Term { [Norm[-se[] * pmlInvS[] * ({d v}+Complex[0,omega[]]*{bt})]]; In DomainMedia_Ele; Jacobian Vol; }
-      }}
-      If(PerfectConductors)
-        { Name rhoj2; Value { Term { [0.5 * Re[se[]] * (SquNorm[CompZ[Dt[{a}]]-gamma2[]*{v}]+SquNorm[gamma[]*pmlInvS[]*({d v}+Complex[0,omega[]]*{bt})])]; In DomainFieldLoss; Jacobian Vol; } } }
-      Else
-      { Name rhoj2; Value {
-        Term { [0.5 * Re[se[]] * (SquNorm[CompZ[Dt[{a}] + {ur}]-gamma2Ez[]*{v}]+SquNorm[gamma[]*pmlInvS[]*({d v}+Complex[0,omega[]]*{bt})])];
-          In DomainFieldLoss; Jacobian Vol; }
-      }}
-      EndIf
-      If(PerfectConductors)
-        { Name ReZ; Value { Term { [Re[(Complex[0,omega[]]*{A}-gamma2[]*{V})/UnitSource]]; In Terminals; } } }
-        { Name ImZ; Value { Term { [Im[(Complex[0,omega[]]*{A}-gamma2[]*{V})/UnitSource]]; In Terminals; } } }
-      Else
       { Name ReZ; Value {
         Term { [-Re[({U}+gamma2[]*{V}) / UnitSource]]; In DomainCWithI; }
       }}
       { Name ImZ; Value {
         Term { [-Im[({U}+gamma2[]*{V}) / UnitSource]]; In DomainCWithI; }
       }}
-      EndIf
       { Name ReP; Value {
         Term { [Re[{V} / UnitSource]]; In Terminals; }
       }}
@@ -530,57 +408,6 @@ For basis_slot In {0:#RequestedBases()-1}
   RawDPPath = StrCat[RawJobDirectory, "/", ColumnStem, "-dP.tsv"];
   TimingPath = StrCat[RawJobDirectory, "/", ColumnStem, "-timing.tsv"];
   CompletePath = StrCat[RawJobDirectory, "/", ColumnStem, ".done"];
-If(PlotFieldMaps)
-  FieldMapSuffix = Sprintf["_f%04.0f_b%04.0f.pos", FrequencyIndex, basis];
-  FieldMapLabel = StrCat[Sprintf["; f=%.8g Hz; basis=", FrequencyHz],
-    Str[TerminalNames(basis - 1)], Sprintf["; axial drive %.17g A", UnitSource],
-    Sprintf["; Gamma=(%.17g,%.17g) 1/m", GammaRe, GammaIm],
-    "; PML values are analytic continuation; phasor=real,imag"];
-  PostOperation {
-    { Name FEMWriteMaps~{basis}; NameOfPostProcessing FEMFields;
-      LastTimeStepOnly 1;
-      Operation {
-        Print[bt_mesh, OnElementsOf DomainMedia_Ele,
-          Name StrCat["Pullback of A_t/Gamma [T m2]", FieldMapLabel],
-          File StrCat[MapDirectory, "/bt_mesh", FieldMapSuffix]];
-        Print[v_local, OnElementsOf DomainMedia_Ele,
-          Name StrCat["phi/Gamma [V m]; gauge dependent", FieldMapLabel],
-          File StrCat[MapDirectory, "/v_local", FieldMapSuffix]];
-        Print[hz_scaled, OnElementsOf DomainMedia_Ele,
-          Name StrCat["Hz/Gamma [A]", FieldMapLabel],
-          File StrCat[MapDirectory, "/hz_scaled", FieldMapSuffix]];
-        Print[material_region, OnElementsOf DomainFields, Name "Material physical tag",
-          File StrCat[MapDirectory, "/material_region", FieldMapSuffix]];
-        Print[pml_mask, OnElementsOf DomainFields, Name "PML mask: 0 physical, 1 analytic continuation",
-          File StrCat[MapDirectory, "/pml_mask", FieldMapSuffix]];
-        Print[jt_mesh, OnElementsOf DomainMedia_Ele, Name StrCat["J_t/Gamma: mesh flux density [A/m]", FieldMapLabel],
-          File StrCat[MapDirectory, "/jt_mesh", FieldMapSuffix]];
-        Print[jt, OnElementsOf DomainMedia_Ele, Name StrCat["J_t/Gamma: physical components [A/m]", FieldMapLabel],
-          File StrCat[MapDirectory, "/jt", FieldMapSuffix]];
-        Print[az, OnElementsOf DomainFields, Name StrCat["Az [T m]", FieldMapLabel],
-          File StrCat[MapDirectory, "/az", FieldMapSuffix]];
-        Print[b, OnElementsOf DomainFields, Name StrCat["B [T]", FieldMapLabel],
-          File StrCat[MapDirectory, "/b", FieldMapSuffix]];
-        Print[bm, OnElementsOf DomainFields, Name StrCat["|B| [T]", FieldMapLabel],
-          File StrCat[MapDirectory, "/bm", FieldMapSuffix]];
-        Print[e, OnElementsOf DomainMedia_Ele, Name StrCat["E_t/Gamma [V]", FieldMapLabel],
-          File StrCat[MapDirectory, "/e", FieldMapSuffix]];
-        Print[ez, OnElementsOf DomainFields, Name StrCat["Ez [V/m]", FieldMapLabel],
-          File StrCat[MapDirectory, "/ez", FieldMapSuffix]];
-        Print[em, OnElementsOf DomainMedia_Ele, Name StrCat["|E_t/Gamma| [V]", FieldMapLabel],
-          File StrCat[MapDirectory, "/em", FieldMapSuffix]];
-        // Total current includes displacement in air and lossless dielectrics.
-        Print[jz, OnElementsOf DomainFields, Name StrCat["Jz (conduction + displacement) [A/m2]", FieldMapLabel],
-          File StrCat[MapDirectory, "/jz", FieldMapSuffix]];
-        Print[jm, OnElementsOf DomainMedia_Ele, Name StrCat["|J_t/Gamma| [A/m]; axial drive 1 A", FieldMapLabel],
-          File StrCat[MapDirectory, "/jm", FieldMapSuffix]];
-        Print[rhoj2, OnElementsOf DomainFieldLoss, Name StrCat["S [W/m3]", FieldMapLabel],
-          File StrCat[MapDirectory, "/rhoj2", FieldMapSuffix]];
-      }
-    }
-  }
-EndIf
-
 PostOperation {
   { Name FEMAppendRaw~{basis}; NameOfPostProcessing FEMFields;
     LastTimeStepOnly 1;
@@ -691,10 +518,10 @@ PostOperation {
           $FEMOutputEnd - $FEMOutputStart, $FEMFirstSolve},
         Format "%g	%g	%.17g	%.17g	%.17g	%.17g	%g",
         File TimingPath];
-      // Written last, after raw output and optional maps have closed.
-      Print[{2, $FEMFrequencyIndex, $FEMFrequencyHz, $FEMBasisTerminal,
-          NumTerminals, PlotFieldMaps},
-        Format "%g	%g	%.17g	%g	%g	%g", File CompletePath];
+      // Written last, after the raw outputs have closed.
+      Print[{3, $FEMFrequencyIndex, $FEMFrequencyHz, $FEMBasisTerminal,
+          NumTerminals},
+        Format "%g	%g	%.17g	%g	%g", File CompletePath];
     }
   }
 }

@@ -32,8 +32,6 @@ Function {
   // Native registers evaluate each stretch once within each tensor expression.
   pmlT[] = TensorDiag[(pmlSy[]#1)/(pmlSx[]#0), #0/#1, #0*#1];
   pmlInvT[] = TensorDiag[(pmlSx[]#0)/(pmlSy[]#1), #1/#0, 1./(#0*#1)];
-  pmlInvS[] = TensorDiag[1./pmlSx[], 1./pmlSy[], 1.];
-  pmlBToPhysical[] = TensorDiag[pmlSx[]/pmlD[], pmlSy[]/pmlD[], 1./pmlD[]];
   nuPml[All] = nu[]*pmlInvT[];
   sePml[All] = se[]*pmlT[];
   seZ[All] = se[]*pmlD[];

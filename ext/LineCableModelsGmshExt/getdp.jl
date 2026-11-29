@@ -4,8 +4,7 @@ $(TYPEDSIGNATURES)
 Write the native model data of `model` to `path`, with the mesh controls in `options`.
 Write ``FEMCircleSegments=segments(τ)``, where ``τ=ConductorGeometryTolerance``.
 Use 17 significant digits for numbers and braces for numerical lists. Each region's mesh
-parameters come from `section`, passive annuli from `model.layer`, and terminal
-names from the model's labels.
+parameters come from `section`, and passive annuli from `model.layer`.
 
 The material data are the real and imaginary parts of the admittivity ``\\hat{y}`` \\[S/m\\]
 at each frequency, and the permeability ``\\mu`` \\[H/m\\]. The writer writes them as the
@@ -112,17 +111,11 @@ function Base.write(path::AbstractString, model::FieldModel,
         end
         receivers = [Int(model.air[terminal.cable]) for terminal in system.terminals]
         println(io, "ReceiverInAir() = {", join(receivers, ", "), "};")
-        labels = ["\"" * replace(label, '\\' => "\\\\", '"' => "\\\"") * "\""
-                  for label in model.label]
-        println(io, "TerminalNames() = Str[", join(labels, ", "), "];")
         tags = [material.tag for material in model.materials]
         conductive = [material.conductor for material in model.materials]
-        losses = [any(ŷ -> !iszero(real(ŷ)), material.ŷ)
-                  for material in model.materials]
         permeabilities = [material.μ for material in model.materials]
         for (name, entries) in (("MaterialRegionTags", tags),
-            ("MaterialIsConductor", conductive), ("MaterialHasLoss", losses),
-            ("MaterialMu", permeabilities))
+            ("MaterialIsConductor", conductive), ("MaterialMu", permeabilities))
             numbers = [@sprintf("%.17g", Float64(number)) for number in entries]
             println(io, name, "() = {", join(numbers, ", "), "};")
         end
@@ -254,11 +247,9 @@ function Base.run(model::FieldModel{T},
             arguments = ["model.pro", "-solve", "LineCableModelsFEMScan",
                 "-msh", mesh_path, "-name", "solver", "-v", string(options.getdp_verbosity),
                 "-setstring", "ModelDataPath", "model_data.pro",
-                "-setstring", "RunDirectory", ".", "-setstring", "RawDirectory", "results",
+                "-setstring", "RawDirectory", "results",
                 "-setstring", "BasisListPath", "bases.pro",
                 "-setnumber", "FrequencyIndex", string(k),
-                "-setnumber", "PlotFieldMaps", "0",
-                "-setnumber", "LinearSolver", "0",
                 "-setnumber", "MumpsOrdering", string(controls.MumpsOrdering),
                 "-setnumber", "PetscPrealloc", string(controls.PetscPrealloc),
                 "-setnumber", "MumpsErrorAnalysis", string(controls.MumpsErrorAnalysis),
@@ -418,7 +409,7 @@ function Base.read(directory::AbstractString, model::FieldModel{T}, k::Integer) 
         lines = readlines(path)
         length(lines) == 1 || error("$path: expected one completion row")
         parts = split(only(lines), '\t'; keepempty = true)
-        length(parts) == 6 || error("$path: completion row must have six columns")
+        length(parts) == 5 || error("$path: completion row must have five columns")
         entries = Float64[]
         for part in parts
             number = tryparse(Float64, part)
@@ -426,13 +417,12 @@ function Base.read(directory::AbstractString, model::FieldModel{T}, k::Integer) 
             isfinite(number) || error("$path: nonfinite completion value: $part")
             push!(entries, number)
         end
-        entries[1] == 2 || error("$path: completion version must be 2")
+        entries[1] == 3 || error("$path: completion version must be 3")
         entries[2] == k || error("$path: completion frequency index does not match $k")
         isapprox(T(entries[3]), frequency; rtol = 16eps(T), atol = zero(T)) ||
             error("$path: completion frequency does not match $frequency Hz")
         entries[4] == basis || error("$path: completion basis does not match $basis")
         entries[5] == n || error("$path: completion terminal count does not match $n")
-        iszero(entries[6]) || error("$path: completion field map flag must be zero")
         # A model without transverse wavenumbers has no derivative to read.
         for (name, target) in zip(("Z", "P", "dZ", "dP"), primitives)
             path = joinpath(directory, "results", "jobs", stem * "-$name.tsv")

@@ -189,8 +189,7 @@ function validate(path::AbstractString, model::FieldModel)
             (1, TAGS.outer_earth_boundary, "LCM/boundary/electric_reference_earth"),
             (1, TAGS.pml_inner_boundary, "LCM/boundary/pml_inner"),
             (1, TAGS.interface, "LCM/interface/air_earth"),
-            (2, TAGS.conductors, "LCM/domain/conductors"),
-            (2, TAGS.field_maps, "LCM/domain/field_maps")
+            (2, TAGS.conductors, "LCM/domain/conductors")
         ]
         for (i, label) in enumerate(model.label)
             name = @sprintf("LCM/measurement_line/%04d", i)
