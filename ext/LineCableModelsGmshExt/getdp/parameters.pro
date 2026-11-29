@@ -11,6 +11,14 @@ GammaIm = GammaImValues(FrequencyIndex-1);
 
 // Geometry arithmetic and numerical sizing are native responsibilities.
 FEMOmega = 2*Pi*FrequencyHz;
+// The constitutive law of each material group, by its name in the formulation. Its file gives the admittivity
+// of the group [S/m] at the frequency from the properties of the material. Both parsers read it.
+Eps0 = 8.8541878128e-12;
+Mu0 = 4*Pi*1e-7;
+For material In {1:NumMaterialRegions}
+  Include StrCat["constitutive/", MaterialConstitutive~{material}, ".pro"];
+  MaterialMu~{material} = Mu0*MaterialMuR(material-1);
+EndFor
 FEMLayoutRadius = 0;
 For cable In {0:NumCables-1}
   FEMLayoutRadius = Max[FEMLayoutRadius,2*Sqrt[(CableX(cable)-Xcenter)^2+CableY(cable)^2]+CableRadius(cable)];

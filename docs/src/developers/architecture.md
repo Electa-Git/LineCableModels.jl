@@ -440,6 +440,9 @@ scans the frequencies with GetDP. `result.jl` reduces the
 terminal matrices and builds the result. The ten native sources under `getdp/` are the
 GetDP problem definitions, kept byte for byte.
 
+The folder `getdp/constitutive/` has one file for each constitutive law of a material, named
+as the formula of the package.
+
 The backend refuses four things before it runs.
 
 - A Γ vector whose length differs from the number of frequencies.

@@ -7,13 +7,17 @@ Write ``FEMCircleSegments=segments(τ)``, where ``τ=ConductorGeometryTolerance`
 Use 17 significant digits for numbers and braces for numerical lists. Each region's mesh
 parameters come from `section`, and passive annuli from `model.layer`.
 
-The material data are the real and imaginary parts of the admittivity ``\\hat{y}`` \\[S/m\\]
-at each frequency, and the permeability ``\\mu`` \\[H/m\\]. The writer writes them as the
-model stores them.
+A material group gives the name of its constitutive law as `MaterialConstitutive_<index>`.
+It gives the properties of its material as lists by group, and the writer writes them as
+the model stores them. The native file of the law, under `getdp/constitutive`, evaluates the
+admittivity ``\\hat{y}`` \\[S/m\\] of the group from them, the temperature of the problem and
+the frequency.
 
-A material group takes them from `model.materials`. Earth takes them from medium 2 of
-`model.earth` at each frequency, and air from medium 1. The permeability of a material
-group and of the air does not depend on the frequency, and the writer writes it once. Coordinates and lengths are in \\[m\\], and wavenumbers are in \\[1/m\\].
+The data of the two media are the real and imaginary parts of the admittivity at each
+frequency, and the permeability ``\\mu`` \\[H/m\\]. Earth takes them from medium 2 of
+`model.earth`, and air from medium 1. The permeability of the air does not depend on the
+frequency, and the writer writes it once. Coordinates and lengths are in \\[m\\], and
+wavenumbers are in \\[1/m\\].
 
 A model with transverse wavenumbers writes `Continued = 1`. It writes their real and
 imaginary parts at each frequency as `KappaReValues~{m}()` and `KappaImValues~{m}()`, where
@@ -94,21 +98,19 @@ function Base.write(path::AbstractString, model::FieldModel,
         end
         receivers = [Int(model.air[terminal.cable]) for terminal in system.terminals]
         println(io, "ReceiverInAir() = {", join(receivers, ", "), "};")
-        tags = [material.tag for material in model.materials]
-        conductive = [material.conductor for material in model.materials]
-        permeabilities = [material.μ for material in model.materials]
-        for (name, entries) in (("MaterialRegionTags", tags),
-            ("MaterialIsConductor", conductive), ("MaterialMu", permeabilities))
-            numbers = [@sprintf("%.17g", Float64(number)) for number in entries]
+        for (name, key) in (("MaterialRegionTags", :tag),
+            ("MaterialIsConductor", :conductor), ("MaterialSigma", :σ),
+            ("MaterialEpsR", :εr), ("MaterialMuR", :μr), ("MaterialT0", :T0),
+            ("MaterialAlpha", :α), ("MaterialTanDelta", :tanδ))
+            numbers = [@sprintf("%.17g", Float64(material[key]))
+                       for material in model.materials]
             println(io, name, "() = {", join(numbers, ", "), "};")
         end
         for (i, material) in enumerate(model.materials)
-            for (name, entries) in
-                (("YRe", real.(material.ŷ)), ("YIm", imag.(material.ŷ)))
-                numbers = [@sprintf("%.17g", Float64(number)) for number in entries]
-                println(io, "Material", name, "_", i, "() = {", join(numbers, ", "), "};")
-            end
+            println(io, "MaterialConstitutive_", i, " = \"", material.constitutive, "\";")
         end
+        println(io, "Temperature = ",
+            @sprintf("%.17g", Float64(model.problem.temperature)), ";")
         (; ŷ, μ) = model.earth
         for (name, entries) in (("AirYRe", real.(ŷ[1, :])), ("AirYIm", imag.(ŷ[1, :])),
             ("EarthYRe", real.(ŷ[2, :])), ("EarthYIm", imag.(ŷ[2, :])),
@@ -218,7 +220,7 @@ function Base.run(model::FieldModel{T},
             folder = joinpath(path, "work", stem)
             mkpath(joinpath(folder, "results", "jobs"))
             for source in readdir(joinpath(path, "input", "getdp"); join = true)
-                endswith(source, ".pro") && cp(source, joinpath(folder, basename(source)))
+                endswith(source, ".geo") || cp(source, joinpath(folder, basename(source)))
             end
             cp(joinpath(path, "input", "model_data.pro"),
                 joinpath(folder, "model_data.pro"))

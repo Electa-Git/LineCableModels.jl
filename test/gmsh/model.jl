@@ -1,3 +1,4 @@
+using Gmsh: gmsh
 using LineCableModels.Engine: admittivity, reductions, μ₀
 
 @testset "Gmsh field model" begin
@@ -59,10 +60,12 @@ using LineCableModels.Engine: admittivity, reductions, μ₀
         for (r, region) in enumerate(problem.system.regions)
             material = region.source.material
             group = model.materials[model.material[r]]
-            @test group.ŷ ==
-                  [admittivity(formulation, material, f, problem.temperature)
-                   for f in problem.frequencies]
-            @test group.μ == μ₀ * material.mu_r
+            @test group.conductor == (material isa Material{Float64, :conductor})
+            @test group.constitutive == (group.conductor ? :linear : :lossless)
+            @test group.σ == inv(material.rho)
+            @test (group.εr, group.μr, group.T0, group.α, group.tanδ) ==
+                  (material.eps_r, material.mu_r, material.T0, material.alpha,
+                material.tan_delta)
         end
         copies = findall(==(Strand()), model.construction)
         tags = [region.source.tag for region in problem.system.regions[copies]]
@@ -145,7 +148,7 @@ using LineCableModels.Engine: admittivity, reductions, μ₀
             problem, FEM(equivalent_earth = :xue2021))
         @test real(only(model.earth.ŷ[2, :])) < 0
     end
-    @testset "a lossy insulation reaches the model with the value of its law" begin
+    @testset "a lossy insulation reaches the model with the name of its law" begin
         polymer = Material(:insulator, 1.0e14, 2.3; tan_delta = 1.0e-3)
         metal = Region(:core_metal, Circle(0.0425), Material(:conductor, 1.7241e-8))
         design = build(CableDesign, "insulated_wire", Terminal(:core, metal),
@@ -159,8 +162,48 @@ using LineCableModels.Engine: admittivity, reductions, μ₀
         lossy = FEM(insulation_admittance = :lossy)
         model = FieldModel(problem, lossy)
         r = findfirst(region -> region.source.tag == :core_insulation, problem.system.regions)
-        @test model.materials[model.material[r]].ŷ ==
-              [lossy.insulation_admittance(polymer, f) for f in problem.frequencies]
+        @test model.materials[model.material[r]].constitutive == :lossy
+        model.materials[1] = (; model.materials[1]..., constitutive = :absent)
+        @test_throws ArgumentError LineCableModels.validate(model)
+    end
+    # The native file of a constitutive law and the formula of the package are one law. Gmsh's
+    # parser evaluates the file from the model data, at a temperature away from the reference.
+    @testset "the native files evaluate the laws of the formulation: $case" for case in (
+        "coaxial_circular_strands", "three_cores_steel_pipe")
+        reference = Dict(REFERENCES)[case]
+        problem = LineParametersProblem(reference.system, reference.earth;
+            temperature = 65.0, frequencies = reference.frequencies[1:25:end])
+        library = joinpath(pkgdir(LineCableModels), "ext", "LineCableModelsGmshExt", "getdp")
+        @testset "$law" for law in (:lossless, :lossy)
+            formulation = FEM(insulation_admittance = law, semicon_admittance = law)
+            model = FieldModel(problem, formulation)
+            mktempdir() do directory
+                data = write(joinpath(directory, "model_data.pro"), model,
+                    ComputationOptions(GmshBackend))
+                entry = joinpath(directory, "entry.geo")
+                write(entry,
+                    "Include \"$data\";\nInclude \"$(joinpath(library, "parameters.pro"))\";\n")
+                gmsh.initialize(String[], false, false)
+                try
+                    for (k, f) in enumerate(problem.frequencies)
+                        gmsh.parser.clear()
+                        gmsh.parser.setNumber("FrequencyIndex", [k])
+                        gmsh.parser.parse(entry)
+                        for (r, region) in enumerate(problem.system.regions)
+                            g = model.material[r]
+                            ŷ = complex(only(gmsh.parser.getNumber("MaterialYRe_$g")),
+                                only(gmsh.parser.getNumber("MaterialYIm_$g")))
+                            @test ŷ ≈
+                                  admittivity(formulation, region.source.material, f, 65.0) rtol=4eps()
+                            @test only(gmsh.parser.getNumber("MaterialMu_$g")) ==
+                                  μ₀ * region.source.material.mu_r
+                        end
+                    end
+                finally
+                    gmsh.finalize()
+                end
+            end
+        end
     end
     @testset "a magnetic earth and a scan outside a law warn" begin
         polymer = Material(:insulator, 1.0e14, 2.3; tan_delta = 1.0e-3)

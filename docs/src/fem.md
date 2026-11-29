@@ -74,8 +74,12 @@ from the resistivity law at the operating temperature, and a dielectric the admi
 law. The air and the earth take the admittivity
 ``\hat{y} = 1/\rho + \mathrm{j}\omega\varepsilon_0\varepsilon_r`` from the law of the earth
 properties. Each region has the permeability ``\mu = \mu_0\mu_r`` and the impedivity
-``\hat{z} = \mathrm{j}\omega\mu``. The native files read ``\hat{y}`` and ``\mu`` of each
-region and compute the rest from the frequency.
+``\hat{z} = \mathrm{j}\omega\mu``.
+
+The native files have one file for each constitutive law
+of a material, named as its formula. They evaluate the law from the properties of the
+material, the temperature and the frequency. They read ``\hat{y}`` and ``\mu`` of the air
+and the earth.
 
 The fields are expressed by the normalized potentials ``a``, ``\mathbf b`` and ``v``, with
 ``A_z = a``, ``\mathbf A_t = \Gamma\mathbf b`` and ``\phi = \Gamma v``, in the framework of

@@ -39,10 +39,11 @@ $(TYPEDEF)
 Store the terminal labels, material groups, region constructions, cable media, and
 geometric scales of a finite-element computation.
 
-The material groups and the two media have the admittivity ``\\hat{y}`` \\[S/m\\] at each
-frequency and the permeability ``\\mu = \\mu_0 \\mu_r`` \\[H/m\\]. ``\\mu_0`` is the vacuum
-permeability \\[H/m\\] and ``\\mu_r`` the relative permeability \\[dimensionless\\]. The native
-files read these two and compute the rest from the frequency.
+A material group has the name of its constitutive law and the properties of its material.
+The native files evaluate the law at the frequency of a process. The air and the earth have the
+admittivity ``\\hat{y}`` \\[S/m\\] at each frequency and the permeability
+``\\mu = \\mu_0 \\mu_r`` \\[H/m\\]. ``\\mu_0`` is the vacuum permeability \\[H/m\\] and
+``\\mu_r`` the relative permeability \\[dimensionless\\].
 
 $(TYPEDFIELDS)
 """
@@ -54,12 +55,18 @@ struct FieldModel{T <: Real, P <: LineParametersProblem{T},
     label::Vector{String}
     """
     The groups of regions that share a material. `conductor` states whether the regions are
-    conductive. `ŷ` is the admittivity \\[S/m\\] of the group at each frequency, and `μ` its
-    permeability \\[H/m\\]. `tag` is the physical tag, and `name` is the physical name,
-    `LCM/material/<index>/<class>`.
+    conductive. `constitutive` is the name of the constitutive law of the group, the
+    identifier of the formula that the formulation has for the class of the material.
+
+    The properties of the material are the conductivity `σ` \\[S/m\\] at the reference
+    temperature `T0` \\[°C\\], the relative permittivity `εr` and the relative permeability
+    `μr` \\[dimensionless\\]. They are also the temperature coefficient of resistivity `α`
+    \\[1/°C\\] and the loss tangent `tanδ` \\[dimensionless\\]. `tag` is the physical tag,
+    and `name` is the physical name, `LCM/material/<index>/<class>`.
     """
     materials::Vector{@NamedTuple{
-        conductor::Bool, ŷ::Vector{Complex{T}}, μ::T, tag::Int, name::String}}
+        conductor::Bool, constitutive::Symbol, σ::T, εr::T, μr::T, T0::T, α::T,
+        tanδ::T, tag::Int, name::String}}
     "Material group of each region, in system order."
     material::Vector{Int}
     "Construction of each region, in system order: a copy of a repeat or a region laid alone."
@@ -90,22 +97,18 @@ struct FieldModel{T <: Real, P <: LineParametersProblem{T},
     @doc """
     $(TYPEDSIGNATURES)
 
-    Evaluate the material laws at every frequency and group regions of one material type
-    that have equal admittivity and permeability. For a conductive region, evaluate
+    Group the regions of one material class that have equal properties. The constitutive law
+    of each group has the identifier of the formula of the formulation for its class. A
+    conductor takes the resistivity law, an insulator the insulator admittivity law, and a
+    semicon the semicon admittivity law. The model evaluates no law of a material. The native
+    files have one file for each law, and they evaluate it from the properties of the group,
+    the temperature and the frequency.
 
-    ```math
-    \\hat{y}(f) = \\frac{1}{\\rho(\\theta)} + \\mathrm{j} 2\\pi f \\varepsilon_0 \\varepsilon_r,
-    ```
-
-    where ``\\hat{y}`` is admittivity \\[S/m\\], ``\\rho`` is resistivity \\[Ω·m\\],
-    ``\\theta`` is temperature \\[°C\\], ``f`` is frequency \\[Hz\\],
-    ``\\varepsilon_0`` is vacuum permittivity \\[F/m\\], and ``\\varepsilon_r`` is
-    relative permittivity \\[dimensionless\\]. Dielectric regions use the formulation's
-    admittivity law for their class. Each region and each medium has the permeability
-    ``\\mu = \\mu_0 \\mu_r`` \\[H/m\\], where ``\\mu_0`` is vacuum permeability \\[H/m\\] and
-    ``\\mu_r`` is relative permeability \\[dimensionless\\].
     Evaluate the formulation's earth law and equivalent earth at every frequency. The air
-    takes the declared properties of the first layer of the earth model.
+    takes the declared properties of the first layer of the earth model. Each medium has the
+    admittivity ``\\hat{y}`` \\[S/m\\] and the permeability ``\\mu = \\mu_0 \\mu_r``
+    \\[H/m\\], where ``\\mu_0`` is vacuum permeability \\[H/m\\] and ``\\mu_r`` is relative
+    permeability \\[dimensionless\\].
 
     The model takes the wavenumbers of the computation from `Γ` and `κ`. In each medium,
     they satisfy
@@ -133,6 +136,7 @@ struct FieldModel{T <: Real, P <: LineParametersProblem{T},
 
     - Throws `DomainError` when a conductive region's conductivity is not finite and
       positive.
+    - Throws `ArgumentError` when the native files have no file for a constitutive law.
     - Throws `DomainError` when a cable's outer circle touches the ground surface.
     - Throws `DomainError` when earth conductivity is not finite.
     - Throws `DimensionMismatch` when a vector `Γ` does not have one value per frequency.
@@ -146,28 +150,30 @@ struct FieldModel{T <: Real, P <: LineParametersProblem{T},
         label = reductions(problem.system, formulation.options).label
         sources = [convert(Material{T}, region.source.material)
                    for region in problem.system.regions]
-        ŷ = [Complex{T}[admittivity(formulation, source, f, problem.temperature)
-                        for f in problem.frequencies]
-             for source in sources]
-        μ = T[μ₀ * source.mu_r for source in sources]
         conductive = findall(source -> source isa Material{T, :conductor}, sources)
         class = map(function (material::Material{<:Real, K}) where {K}
-                return string(K)
+                return K
             end, sources)
+        constitutive = (conductor = nameof(formulation.resistivity),
+            insulator = nameof(formulation.insulation_admittance),
+            semicon = nameof(formulation.semicon_admittance))
         materials = @NamedTuple{
-            conductor::Bool, ŷ::Vector{Complex{T}}, μ::T, tag::Int, name::String}[]
+            conductor::Bool, constitutive::Symbol, σ::T, εr::T, μr::T, T0::T, α::T,
+            tanδ::T, tag::Int, name::String}[]
         material = Vector{Int}(undef, length(sources))
         first_region = Int[]
-        for r in eachindex(sources)
+        for (r, source) in enumerate(sources)
+            properties = (σ = inv(source.rho), εr = source.eps_r, μr = source.mu_r,
+                T0 = source.T0, α = source.alpha, tanδ = source.tan_delta)
             found = findfirst(
-                i -> typeof(sources[r]) == typeof(sources[first_region[i]]) &&
-                     materials[i].ŷ == ŷ[r] && materials[i].μ == μ[r],
+                i -> class[r] == class[first_region[i]] &&
+                     materials[i][keys(properties)] == properties,
                 eachindex(materials))
             if found === nothing
                 g = length(materials) + 1
                 push!(materials,
-                    (conductor = r in conductive, ŷ = ŷ[r], μ = μ[r],
-                        tag = TAGS.material_base + g,
+                    (conductor = r in conductive, constitutive = constitutive[class[r]],
+                        properties..., tag = TAGS.material_base + g,
                         name = "LCM/material/$(lpad(g, 4, '0'))/$(class[r])"))
                 push!(first_region, r)
                 material[r] = g
@@ -240,6 +246,7 @@ end
 $(TYPEDSIGNATURES)
 
 Check the regions' and earth's conductivity and the cables' contact with the ground surface.
+Check that the native files have a file for the constitutive law of each material group.
 Check the size and the values of the transverse wavenumbers of a model that has them.
 
 # Arguments
@@ -252,8 +259,10 @@ Check the size and the values of the transverse wavenumbers of a model that has 
 
 # Errors
 
-- Throws `DomainError` when a conductive region's conductivity \\[S/m\\] is not finite
-  and positive at every frequency.
+- Throws `DomainError` when a conductive region's conductivity \\[S/m\\] at the reference
+  temperature is not finite and positive.
+- Throws `ArgumentError` when the native files have no file for the constitutive law of a
+  material group. The error gives the name of the law.
 - Throws `DomainError` when a cable's outer circle touches the ground surface.
 - Throws `DomainError` when earth conductivity is not finite.
 - Throws `DimensionMismatch` when the transverse wavenumbers do not have two rows and one
@@ -275,13 +284,18 @@ function validate(model::FieldModel)
         isfinite(σ) || throw(DomainError(σ,
             "earth conductivity must be finite at frequency $f Hz"))
     end
+    for group in model.materials
+        isfile(joinpath(@__DIR__, "getdp", "constitutive", "$(group.constitutive).pro")) ||
+            throw(ArgumentError(
+                "the finite-element computation has no constitutive law " *
+                ":$(group.constitutive); its laws are the files of getdp/constitutive"))
+    end
     offset = 0
     for (k, design) in enumerate(model.problem.system.designs)
         for r in eachindex(design.regions)
             group = model.materials[model.material[offset + r]]
-            if group.conductor &&
-               any(ŷ -> !(isfinite(real(ŷ)) && real(ŷ) > 0), group.ŷ)
-                throw(DomainError(group.ŷ,
+            if group.conductor && !(isfinite(group.σ) && group.σ > 0)
+                throw(DomainError(group.σ,
                     "conductive region $(design.regions[r].source.tag) of cable $k " *
                     "($(design.id)) must have finite positive conductivity"))
             end
