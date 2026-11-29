@@ -2,12 +2,10 @@
 // evaluate these expressions. Julia supplies physical inputs and controls, each within its range.
 // Size of the measurement lines relative to the exterior. No conductor-interior size law.
 MeasurementLineSizeFactor = .25;
-If(FrequencyIndex < 1 || FrequencyIndex > FrequencyCount || Floor[FrequencyIndex] != FrequencyIndex)
-  Error("Select an exported frequency case");
-EndIf
-FrequencyHz = Frequencies(FrequencyIndex-1);
-GammaRe = GammaReValues(FrequencyIndex-1);
-GammaIm = GammaImValues(FrequencyIndex-1);
+// The command line of a process gives its point. FrequencyHz is the frequency [Hz]. GammaRe and GammaIm are the
+// real and the imaginary part of the longitudinal wavenumber [1/m]. EarthSigma [S/m], EarthEpsR and EarthMuR are
+// the conductivity, the relative permittivity and the relative permeability of the equivalent earth.
+// FrequencyIndex labels the output files.
 
 // Geometry arithmetic and numerical sizing are native responsibilities.
 FEMOmega = 2*Pi*FrequencyHz;
@@ -28,9 +26,9 @@ For cable In {0:NumCables-1}
 EndFor
 FEMLayers() = {PmlSideLayers,PmlTopLayers,PmlBottomLayers};
 
-FEMMediumYRe() = {AirYRe(FrequencyIndex-1), EarthYRe(FrequencyIndex-1)};
-FEMMediumYIm() = {AirYIm(FrequencyIndex-1), EarthYIm(FrequencyIndex-1)};
-FEMMediumMu() = {AirMu, EarthMu(FrequencyIndex-1)};
+FEMMediumYRe() = {AirSigma, EarthSigma};
+FEMMediumYIm() = {FEMOmega*(Eps0*AirEpsR), FEMOmega*(Eps0*EarthEpsR)};
+FEMMediumMu() = {Mu0*AirMuR, Mu0*EarthMuR};
 // Crash guard: cap finite-PML strengths at ten times the Gamma=0 calibration.
 // This sizing floor does not qualify near-cutoff conductance or change q^2.
 PmlSizingFloor = 0.1;
@@ -63,11 +61,11 @@ For medium In {0:1}
     FEMKappaA~{medium} = -FEMKappaA~{medium};
     FEMKappaB~{medium} = -FEMKappaB~{medium};
   EndIf
-  // Continued: the transverse wavenumber of the medium at the point of the solve, as the model data give it, in
+  // Continued: the transverse wavenumber of the medium at the point of the solve, as the command line gives it, in
   // place of the wavenumber of a prescribed Gamma above.
   If(Continued)
-    FEMKappaA~{medium} = KappaReValues~{medium}(FrequencyIndex-1);
-    FEMKappaB~{medium} = KappaImValues~{medium}(FrequencyIndex-1);
+    FEMKappaA~{medium} = KappaRe~{medium};
+    FEMKappaB~{medium} = KappaIm~{medium};
   EndIf
   FEMPmlNeed~{medium} = 0;
   If(FEMKappaB~{medium} > 0)
@@ -100,7 +98,7 @@ If(FEMBaseA~{1} > 0)
   FEMEarthBaseLength = Min[FEMEarthBaseLength,1/FEMBaseA~{1}];
 EndIf
 // Safety ceiling for near-lossless quasi-static earth. Physical coefficients remain unchanged.
-FEMEarthSizingCeiling = Sqrt[2*1e5/(FEMOmega*EarthMu(FrequencyIndex-1))];
+FEMEarthSizingCeiling = Sqrt[2*1e5/(FEMOmega*FEMMediumMu(1))];
 FEMEarthSizingCeilingActive = FEMEarthBaseLength > FEMEarthSizingCeiling;
 FEMEarthSizingLength = Min[FEMEarthBaseLength,FEMEarthSizingCeiling];
 FEMResolutionRadius = Max[FEMLayoutRadius,FEMEarthSizingLength];

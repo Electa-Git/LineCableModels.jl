@@ -40,10 +40,8 @@ Store the terminal labels, material groups, region constructions, cable media, a
 geometric scales of a finite-element computation.
 
 A material group has the name of its constitutive law and the properties of its material.
-The native files evaluate the law at the frequency of a process. The air and the earth have the
-admittivity ``\\hat{y}`` \\[S/m\\] at each frequency and the permeability
-``\\mu = \\mu_0 \\mu_r`` \\[H/m\\]. ``\\mu_0`` is the vacuum permeability \\[H/m\\] and
-``\\mu_r`` the relative permeability \\[dimensionless\\].
+The native files evaluate the law at the frequency of a process. The earth is the equivalent
+earth of each frequency, and the air is the first layer of the earth model of the problem.
 
 $(TYPEDFIELDS)
 """
@@ -84,11 +82,10 @@ struct FieldModel{T <: Real, P <: LineParametersProblem{T},
     """
     kappa::K
     """
-    The admittivity `ŷ` \\[S/m\\] and the permeability `μ` \\[H/m\\] of the two media, by
-    medium and frequency. Medium 1 is the air, and medium 2 is the equivalent earth of the
-    frequency.
+    The equivalent earth of each frequency, by the model of the equivalent earth and the
+    earth law of the formulation.
     """
-    earth::@NamedTuple{ŷ::Matrix{Complex{T}}, μ::Matrix{T}}
+    earth::Vector{EquivalentEarthLayer{T}}
     "Mean horizontal placement of the cables \\[m\\]."
     center::T
     "Smallest radius of the cable outlines, used to size CAD points \\[m\\]."
@@ -105,10 +102,9 @@ struct FieldModel{T <: Real, P <: LineParametersProblem{T},
     the temperature and the frequency.
 
     Evaluate the formulation's earth law and equivalent earth at every frequency. The air
-    takes the declared properties of the first layer of the earth model. Each medium has the
-    admittivity ``\\hat{y}`` \\[S/m\\] and the permeability ``\\mu = \\mu_0 \\mu_r``
-    \\[H/m\\], where ``\\mu_0`` is vacuum permeability \\[H/m\\] and ``\\mu_r`` is relative
-    permeability \\[dimensionless\\].
+    has the declared properties of the first layer of the earth model. The native files
+    compute the admittivity and the permeability of the two media from the resistivity, the
+    relative permittivity and the relative permeability of each.
 
     The model takes the wavenumbers of the computation from `Γ` and `κ`. In each medium,
     they satisfy
@@ -200,16 +196,8 @@ struct FieldModel{T <: Real, P <: LineParametersProblem{T},
                for (design, at) in zip(problem.system.designs, problem.system.placements)]
         gamma = Vector{Complex{T}}(undef, length(problem.frequencies))
         gamma .= Γ
-        equivalent = formulation.equivalent_earth(problem, formulation.earth_properties)
-        validate(equivalent, formulation.equivalent_earth, problem.frequencies)
-        earth = (ŷ = Matrix{Complex{T}}(undef, 2, length(problem.frequencies)),
-            μ = Matrix{T}(undef, 2, length(problem.frequencies)))
-        for (k, f) in enumerate(problem.frequencies)
-            s = Complex{T}(im * (2 * π * f))
-            media = (first(problem.earth.layers), equivalent[k])
-            earth.ŷ[:, k] .= map(medium -> admittivity(medium, s), media)
-            earth.μ[:, k] .= map(medium -> μ₀ * medium.mu_r, media)
-        end
+        earth = formulation.equivalent_earth(problem, formulation.earth_properties)
+        validate(earth, formulation.equivalent_earth, problem.frequencies)
         center = convert(T, sum(at.x for at in problem.system.placements) /
                             length(problem.system.placements))
         scale = convert(T, minimum(design -> support(design.outer), problem.system.designs))
@@ -280,7 +268,7 @@ function validate(model::FieldModel)
             "$(length(model.problem.frequencies)) frequencies"))
     all(isfinite, κ) || throw(DomainError(κ, "the transverse wavenumbers must be finite"))
     for (k, f) in enumerate(model.problem.frequencies)
-        σ = real(model.earth.ŷ[2, k])
+        σ = inv(model.earth[k].rho)
         isfinite(σ) || throw(DomainError(σ,
             "earth conductivity must be finite at frequency $f Hz"))
     end

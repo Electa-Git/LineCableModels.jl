@@ -418,7 +418,11 @@
         options = ComputationOptions(GmshBackend; workers = 1)
         regular = extension.FieldModel(problem, formulation)
         s = im * (2 * π * only(problem.frequencies))
-        κ = sqrt.(s .* regular.earth.μ .* regular.earth.ŷ .- transpose(regular.gamma) .^ 2)
+        media = (first(problem.earth.layers), only(regular.earth))
+        κ = reshape(
+            [sqrt(s * (LineCableModels.μ₀ * medium.mu_r) *
+                  LineCableModels.admittivity(medium, s) - only(regular.gamma)^2)
+             for medium in media], 2, 1)
         point = extension.FieldModel(problem, formulation, regular.gamma, κ)
         primitives = mktempdir() do folder
             cd(folder) do
@@ -455,7 +459,11 @@
         h = 0.01 * abs(Γ²)
         regular = extension.FieldModel(problem, FEM(; Γ = sqrt(Γ²)))
         s = im * (2 * π * only(problem.frequencies))
-        κ = sqrt.(s .* regular.earth.μ .* regular.earth.ŷ .- Γ²)
+        media = (first(problem.earth.layers), only(regular.earth))
+        κ = reshape(
+            [sqrt(s * (LineCableModels.μ₀ * medium.mu_r) *
+                  LineCableModels.admittivity(medium, s) - Γ²)
+             for medium in media], 2, 1)
         primitives = mktempdir() do folder
             cd(folder) do
                 return map((Γ², Γ² + h, Γ² - h)) do w

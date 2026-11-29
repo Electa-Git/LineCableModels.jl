@@ -75,7 +75,9 @@ end
 $(TYPEDSIGNATURES)
 
 Write the meshes of `model` at every frequency \\[Hz\\] under `directory`, with at most
-`options.workers` native Gmsh processes at once. Keep each process's log under `logs/`.
+`options.workers` native Gmsh processes at once. The command line of a process gives the
+frequency, the longitudinal wavenumber and the equivalent earth of the frequency. For a model
+with transverse wavenumbers, it gives them too. Keep each process's log under `logs/`.
 After every process ends, validate each mesh and add its voltage sampling nodes in the caller's
 initialized Gmsh session. Return the mesh paths in frequency order.
 
@@ -112,8 +114,21 @@ function mesh(directory::AbstractString, model::FieldModel,
                 "Include \"mesh.geo\";\n"
         write(joinpath(folder, "model.geo"), entry)
         logs[k] = joinpath(directory, "logs", stem * ".log")
+        numbers = Pair{String, Float64}["FrequencyIndex" => k, "FrequencyHz" => f,
+        "GammaRe" => real(model.gamma[k]), "GammaIm" => imag(model.gamma[k]),
+        "EarthSigma" => inv(model.earth[k].rho),
+        "EarthEpsR" => model.earth[k].eps_r, "EarthMuR" => model.earth[k].mu_r]
+        # A model without transverse wavenumbers has no medium to give.
+        for medium in first(axes(model.kappa)),
+            (name, part) in (("KappaRe", real), ("KappaIm", imag))
+
+            push!(numbers, "$(name)_$(medium - 1)" => part(model.kappa[medium, k]))
+        end
+        point = [argument
+                 for (name, number) in numbers
+                 for argument in ("-setnumber", name, @sprintf("%.17g", number))]
         commands[k] = Cmd(
-            `$(Gmsh.gmsh_jll.gmsh()) model.geo -setnumber FrequencyIndex $k -setstring MeshMetadataPath mesh-metadata.txt -2 -o model.msh -v $(options.gmsh_verbosity)`;
+            `$(Gmsh.gmsh_jll.gmsh()) model.geo $point -setstring MeshMetadataPath mesh-metadata.txt -2 -o model.msh -v $(options.gmsh_verbosity)`;
             dir = folder)
         labels[k] = "mesh: frequency $f Hz, run directory $directory"
     end

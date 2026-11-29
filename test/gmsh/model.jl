@@ -39,16 +39,13 @@ using LineCableModels.Engine: admittivity, reductions, μ₀
             temperature = reference.temperature,
             frequencies = reference.frequencies[1:10:end])
         model = FieldModel(problem, formulation)
-        s = im .* (2 .* π .* problem.frequencies)
-        equivalent = formulation.equivalent_earth(problem, formulation.earth_properties)
-        @test model.earth.ŷ[2, :] == admittivity.(equivalent, s)
-        @test model.earth.μ[2, :] == μ₀ .* [layer.mu_r for layer in equivalent]
-        above, soil = problem.earth.layers
-        @test size(model.earth.ŷ) == size(model.earth.μ) == (2, length(problem.frequencies))
-        @test model.earth.ŷ[1, :] == admittivity.(above.rho, above.eps_r, s)
-        @test all(==(μ₀ * above.mu_r), model.earth.μ[1, :])
-        @test model.earth.ŷ[2, :] == admittivity.(soil.rho, soil.eps_r, s)
-        @test all(==(μ₀ * soil.mu_r), model.earth.μ[2, :])
+        @test model.earth ==
+              formulation.equivalent_earth(problem, formulation.earth_properties)
+        soil = last(problem.earth.layers)
+        @test length(model.earth) == length(problem.frequencies)
+        @test all(
+            layer -> (layer.rho, layer.eps_r, layer.mu_r) ==
+                     (soil.rho, soil.eps_r, soil.mu_r), model.earth)
         @test length(model.material) == length(problem.system.regions) == regions
         @test model.label == reductions(problem.system, FEM().options).label
         @test length(model.label) == length(problem.system.terminals)
@@ -97,9 +94,10 @@ using LineCableModels.Engine: admittivity, reductions, μ₀
             EarthModel((air, EarthLayer(100.0, 1.0, 1.0, 5.0), bottom));
             frequencies = reference.frequencies[1:10:end])
         model = FieldModel(layered, formulation)
-        s = im .* (2 .* π .* layered.frequencies)
-        @test model.earth.ŷ[2, :] == admittivity.(bottom.rho, bottom.eps_r, s)
-        @test all(==(μ₀ * bottom.mu_r), model.earth.μ[2, :])
+        @test all(
+            layer -> (layer.rho, layer.eps_r, layer.mu_r) ==
+                     (bottom.rho, bottom.eps_r, bottom.mu_r),
+            model.earth)
     end
     # The regular model has the longitudinal wavenumber of the formulation and no transverse
     # wavenumbers. The model of a point has the wavenumbers given. Here the wave has the
@@ -111,7 +109,9 @@ using LineCableModels.Engine: admittivity, reductions, μ₀
         @test regular.gamma == fill(1.0e-3 + 2.0e-3im, 3)
         @test regular.kappa === ()
         s = im .* (2 .* π .* problem.frequencies)
-        γ² = transpose(s) .* regular.earth.μ .* regular.earth.ŷ
+        media = [(first(problem.earth.layers), layer) for layer in regular.earth]
+        γ² = [s[k] * (μ₀ * media[k][t].mu_r) * admittivity(media[k][t], s[k])
+              for t in 1:2, k in eachindex(s)]
         Γ = sqrt.(γ²[1, :])
         κ = sqrt.(γ² .- transpose(Γ) .^ 2)
         model = FieldModel(problem, formulation, Γ, κ)
@@ -123,20 +123,16 @@ using LineCableModels.Engine: admittivity, reductions, μ₀
         @test_throws DimensionMismatch FieldModel(problem, formulation, Γ[1:2], κ)
         @test_throws DomainError FieldModel(problem, formulation, Γ,
             [κ[1:1, :]; fill(complex(Inf), 1, 3)])
-        # The native lists have 17 significant digits, which give each number back.
+        # The frequency and the wavenumbers of a process are on its command line, not in the
+        # model data.
         mktempdir() do directory
             options = ComputationOptions(GmshBackend)
             lines = readlines(write(joinpath(directory, "point.pro"), model, options))
             @test "Continued = 1;" in lines
-            for medium in 1:2, (name, part) in (("Re", real), ("Im", imag))
-
-                line = only(filter(startswith("Kappa$(name)Values~{$(medium - 1)}() = "), lines))
-                written = parse.(Float64, split(match(r"= \{([^}]*)\};$", line)[1], ','))
-                @test written == part.(κ[medium, :])
-            end
+            @test !any(contains(r"Frequenc|Gamma|Kappa"), lines)
             lines = readlines(write(joinpath(directory, "regular.pro"), regular, options))
             @test "Continued = 0;" in lines
-            @test !any(contains("Kappa"), lines)
+            @test !any(contains(r"Frequenc|Gamma|Kappa"), lines)
         end
     end
     @testset "a negative equivalent resistivity warns and builds the model" begin
@@ -146,7 +142,7 @@ using LineCableModels.Engine: admittivity, reductions, μ₀
         problem = LineParametersProblem(reference.system, earth; frequencies = [1.0e6])
         model = @test_logs (:warn, r"the equivalent earth of :xue2021") FieldModel(
             problem, FEM(equivalent_earth = :xue2021))
-        @test real(only(model.earth.ŷ[2, :])) < 0
+        @test only(model.earth).rho < 0
     end
     @testset "a lossy insulation reaches the model with the name of its law" begin
         polymer = Material(:insulator, 1.0e14, 2.3; tan_delta = 1.0e-3)
@@ -168,6 +164,8 @@ using LineCableModels.Engine: admittivity, reductions, μ₀
     end
     # The native file of a constitutive law and the formula of the package are one law. Gmsh's
     # parser evaluates the file from the model data, at a temperature away from the reference.
+    # It evaluates the admittivity and the permeability of the air and of the earth from the
+    # numbers of a process.
     @testset "the native files evaluate the laws of the formulation: $case" for case in (
         "coaxial_circular_strands", "three_cores_steel_pipe")
         reference = Dict(REFERENCES)[case]
@@ -187,8 +185,20 @@ using LineCableModels.Engine: admittivity, reductions, μ₀
                 try
                     for (k, f) in enumerate(problem.frequencies)
                         gmsh.parser.clear()
-                        gmsh.parser.setNumber("FrequencyIndex", [k])
+                        earth = model.earth[k]
+                        for (name, number) in (("FrequencyHz", f), ("GammaRe", 0.0),
+                            ("GammaIm", 0.0), ("EarthSigma", inv(earth.rho)),
+                            ("EarthEpsR", earth.eps_r), ("EarthMuR", earth.mu_r))
+                            gmsh.parser.setNumber(name, [number])
+                        end
                         gmsh.parser.parse(entry)
+                        s = im * (2 * π * f)
+                        media = (first(problem.earth.layers), earth)
+                        @test complex.(gmsh.parser.getNumber("FEMMediumYRe"),
+                            gmsh.parser.getNumber("FEMMediumYIm")) ==
+                              [admittivity(medium, s) for medium in media]
+                        @test gmsh.parser.getNumber("FEMMediumMu") ==
+                              [μ₀ * medium.mu_r for medium in media]
                         for (r, region) in enumerate(problem.system.regions)
                             g = model.material[r]
                             ŷ = complex(only(gmsh.parser.getNumber("MaterialYRe_$g")),
@@ -244,9 +254,7 @@ using LineCableModels.Engine: admittivity, reductions, μ₀
         equivalent = [formulation.equivalent_earth(
                           map(layer -> formulation.earth_properties(layer, f), layers), f)
                       for f in problem.frequencies]
-        s = im .* (2 .* π .* problem.frequencies)
-        @test model.earth.ŷ[2, :] == admittivity.(equivalent, s)
-        @test model.earth.μ[2, :] == μ₀ .* [layer.mu_r for layer in equivalent]
-        @test imag(first(model.earth.ŷ[2, :])) < 0
+        @test model.earth == equivalent
+        @test first(model.earth).eps_r < 0
     end
 end

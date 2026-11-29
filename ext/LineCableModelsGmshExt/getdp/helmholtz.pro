@@ -24,7 +24,7 @@ Jacobian { { Name Plain; Case { { Region All; Jacobian Vol; } } } }
 // The longitudinal drive K=-(U+Gamma^2 V)/I (U aliases w) and series coefficient obey
 // Z=K+Gamma^2*P.
 //
-// Continued=1 takes the layers from the transverse wavenumbers of the model data. The system is then
+// Continued=1 takes the layers from the transverse wavenumbers of the command line. The system is then
 // A = A0 + Gamma^2 A1 on its mesh. Each column x has the derivative x' = dx/d(Gamma^2), which solves
 // A x' = -A1 x on the column's factors. K[x] is the drive above, and V[x] and P[x] belong to a solution x.
 // dK/d(Gamma^2) = K[x'] - V[x]/I.
@@ -85,11 +85,11 @@ Group {
 }
 
 Function {
-  nu[#{Air, AirPml}] = 1. / AirMu;
-  se[#{Air, AirPml}] = Complex[AirYRe(FrequencyIndex - 1), AirYIm(FrequencyIndex - 1)];
+  nu[#{Air, AirPml}] = 1. / FEMMediumMu(0);
+  se[#{Air, AirPml}] = Complex[FEMMediumYRe(0), FEMMediumYIm(0)];
 
-  nu[#{Earth, EarthPml}] = 1. / EarthMu(FrequencyIndex - 1);
-  se[#{Earth, EarthPml}] = Complex[EarthYRe(FrequencyIndex - 1), EarthYIm(FrequencyIndex - 1)];
+  nu[#{Earth, EarthPml}] = 1. / FEMMediumMu(1);
+  se[#{Earth, EarthPml}] = Complex[FEMMediumYRe(1), FEMMediumYIm(1)];
 
   omega[] = 2. * Pi * $FEMFrequencyHz;
   gamma[] = Complex[GammaRe,GammaIm];

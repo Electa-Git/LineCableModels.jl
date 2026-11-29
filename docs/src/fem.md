@@ -78,8 +78,9 @@ properties. Each region has the permeability ``\mu = \mu_0\mu_r`` and the impedi
 
 The native files have one file for each constitutive law
 of a material, named as its formula. They evaluate the law from the properties of the
-material, the temperature and the frequency. They read ``\hat{y}`` and ``\mu`` of the air
-and the earth.
+material, the temperature and the frequency. They compute ``\hat{y}`` and ``\mu`` of the
+air and of the equivalent earth from the resistivity, the relative permittivity and the
+relative permeability of each.
 
 The fields are expressed by the normalized potentials ``a``, ``\mathbf b`` and ``v``, with
 ``A_z = a``, ``\mathbf A_t = \Gamma\mathbf b`` and ``\phi = \Gamma v``, in the framework of

@@ -5,7 +5,8 @@ Write the native model data of `model` to `path`, with the mesh and solver contr
 `options`.
 Write ``FEMCircleSegments=segments(τ)``, where ``τ=ConductorGeometryTolerance``.
 Use 17 significant digits for numbers and braces for numerical lists. Each region's mesh
-parameters come from `section`, and passive annuli from `model.layer`.
+parameters come from `section`, and passive annuli from `model.layer`. The data have no
+frequency, and one file serves every frequency of the model.
 
 A material group gives the name of its constitutive law as `MaterialConstitutive_<index>`.
 It gives the properties of its material as lists by group, and the writer writes them as
@@ -13,42 +14,26 @@ the model stores them. The native file of the law, under `getdp/constitutive`, e
 admittivity ``\\hat{y}`` \\[S/m\\] of the group from them, the temperature of the problem and
 the frequency.
 
-The data of the two media are the real and imaginary parts of the admittivity at each
-frequency, and the permeability ``\\mu`` \\[H/m\\]. Earth takes them from medium 2 of
-`model.earth`, and air from medium 1. The permeability of the air does not depend on the
-frequency, and the writer writes it once. Coordinates and lengths are in \\[m\\], and
-wavenumbers are in \\[1/m\\].
+The data of the air are its conductivity \\[S/m\\], its relative permittivity and its
+relative permeability \\[dimensionless\\]. They come from the first layer of the earth model.
+Coordinates and lengths are in \\[m\\].
 
-A model with transverse wavenumbers writes `Continued = 1`. It writes their real and
-imaginary parts at each frequency as `KappaReValues~{m}()` and `KappaImValues~{m}()`, where
-`m` is 0 for the air and 1 for the earth. Any other model writes `Continued = 0`, and the
-native files compute the transverse wavenumbers from the longitudinal one. Return `path`.
+A model with transverse wavenumbers writes `Continued = 1`. Any other model writes
+`Continued = 0`, and the native files compute the transverse wavenumbers from the
+longitudinal one. Each process gets the frequency, the wavenumbers and the equivalent earth
+of its frequency on its command line. Return `path`.
 """
 function Base.write(path::AbstractString, model::FieldModel,
         options::ComputationOptions{GmshBackend})
     system = model.problem.system
-    frequencies = model.problem.frequencies
     controls = options.overrides
     open(path, "w") do io
         println(io, "// Resolved LineCableModels FEM inputs; solver logic lives in getdp/*.pro")
         for (name, number) in (("NumTerminals", length(model.label)),
             ("NumCables", length(system.designs)),
             ("NumMaterialRegions", length(model.materials)),
-            ("CADGeometryTolerance", 1e-8), ("FrequencyCount", length(frequencies)))
+            ("CADGeometryTolerance", 1e-8))
             println(io, name, " = ", @sprintf("%.17g", Float64(number)), ";")
-        end
-        for (name, entries) in (("Frequencies", frequencies),
-            ("GammaReValues", real.(model.gamma)), ("GammaImValues", imag.(model.gamma)))
-            numbers = [@sprintf("%.17g", Float64(number)) for number in entries]
-            println(io, name, "() = {", join(numbers, ", "), "};")
-        end
-        # A model without transverse wavenumbers has no medium to write.
-        for medium in first(axes(model.kappa)),
-            (name, part) in (("KappaReValues", real), ("KappaImValues", imag))
-
-            numbers = [@sprintf("%.17g", Float64(part(κ)))
-                       for κ in view(model.kappa, medium, :)]
-            println(io, name, "~{", medium - 1, "}() = {", join(numbers, ", "), "};")
         end
         for (name, number) in pairs(controls)
             println(io, name, " = ", @sprintf("%.17g", Float64(number)), ";")
@@ -111,14 +96,9 @@ function Base.write(path::AbstractString, model::FieldModel,
         end
         println(io, "Temperature = ",
             @sprintf("%.17g", Float64(model.problem.temperature)), ";")
-        (; ŷ, μ) = model.earth
-        for (name, entries) in (("AirYRe", real.(ŷ[1, :])), ("AirYIm", imag.(ŷ[1, :])),
-            ("EarthYRe", real.(ŷ[2, :])), ("EarthYIm", imag.(ŷ[2, :])),
-            ("EarthMu", μ[2, :]))
-            numbers = [@sprintf("%.17g", Float64(number)) for number in entries]
-            println(io, name, "() = {", join(numbers, ", "), "};")
-        end
-        for (name, number) in (("AirMu", μ[1, 1]), ("Xcenter", model.center))
+        air = first(model.problem.earth.layers)
+        for (name, number) in (("AirSigma", inv(air.rho)), ("AirEpsR", air.eps_r),
+            ("AirMuR", air.mu_r), ("Xcenter", model.center))
             println(io, name, " = ", @sprintf("%.17g", Float64(number)), ";")
         end
         return
@@ -134,7 +114,11 @@ run directory and write the native inputs. Build the geometry of the cross-secti
 it at every frequency with Gmsh.
 
 Then solve the frequencies with at most `options.workers` GetDP processes at once. Each
-process uses one mesh and reuses its factorization for every terminal basis. Read the
+process uses one mesh and reuses its factorization for every terminal basis. Its command
+line gives the frequency, the longitudinal wavenumber and the equivalent earth of the
+frequency. For a model with transverse wavenumbers, it gives them too.
+
+Read the
 outputs after every process stops, keep each log under `logs/`, and remove each work
 directory. Write the combined rows to `results/Z.tsv` and `results/P.tsv`.
 Set `LBT_DEFAULT_LIBS` to the ILP64 and LP64 OpenBLAS libraries for PETSc and MUMPS.
@@ -231,8 +215,20 @@ function Base.run(model::FieldModel{T},
                 "-msh", mesh_path, "-name", "solver", "-v", string(options.getdp_verbosity),
                 "-setstring", "ModelDataPath", "model_data.pro",
                 "-setstring", "RawDirectory", "results",
-                "-setstring", "BasisListPath", "bases.pro",
-                "-setnumber", "FrequencyIndex", string(k)]
+                "-setstring", "BasisListPath", "bases.pro"]
+            numbers = Pair{String, Float64}["FrequencyIndex" => k, "FrequencyHz" => f,
+            "GammaRe" => real(model.gamma[k]), "GammaIm" => imag(model.gamma[k]),
+            "EarthSigma" => inv(model.earth[k].rho),
+            "EarthEpsR" => model.earth[k].eps_r, "EarthMuR" => model.earth[k].mu_r]
+            # A model without transverse wavenumbers has no medium to give.
+            for medium in first(axes(model.kappa)),
+                (name, part) in (("KappaRe", real), ("KappaIm", imag))
+
+                push!(numbers, "$(name)_$(medium - 1)" => part(model.kappa[medium, k]))
+            end
+            for (name, number) in numbers
+                append!(arguments, ["-setnumber", name, @sprintf("%.17g", number)])
+            end
             if options.getdp_verbosity >= 4
                 append!(arguments, [
                     "-cpu", "-ksp_view", "::ascii_info_detail", "-log_view", ":petsc.log"])
