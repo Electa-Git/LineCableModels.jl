@@ -241,7 +241,7 @@ distances of order ``1/|\gamma_a|``. With ``X_d = L_d(1 + A_d/4 -
 ``\operatorname{Re}[\kappa_m(D + X_d)]`` must be positive in every medium of each layer, except
 at the exact cutoff ``\kappa_m = 0``. Otherwise, GetDP stops with an error.
 
-A model can give the transverse wavenumber ``\kappa_m`` of each medium at each frequency. The run then
+A sample can give the transverse wavenumber ``\kappa_m`` of each medium. Its run then
 takes these wavenumbers in place of the rule above, with either sign of the square root. In
 such a run, a layer whose net exponent is below the target ``T`` in some medium turns its
 stretch to one complex direction:
@@ -405,8 +405,8 @@ regular computation at that wavenumber, and the modes are the eigenpairs of
 ``\Gamma``.
 
 Each evaluation of the modal matrix ``\mathbf M = \mathbf Z - \Gamma^2 \mathbf P`` of the
-reduced matrices is one finite-element run at one frequency, on the run directory of the
-computation. The run gives the native files the longitudinal wavenumber of the sample and the
+reduced matrices is one sample on the run directory of the computation. The sample gives the
+native files its longitudinal wavenumber and the
 transverse wavenumber of the mode in each medium. The
 layers of the run follow these transverse wavenumbers. The run also returns the derivatives of the matrices in
 ``\Gamma^2``.

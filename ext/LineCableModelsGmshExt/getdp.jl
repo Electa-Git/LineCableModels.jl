@@ -201,7 +201,7 @@ end
 $(TYPEDSIGNATURES)
 
 Run the finite-element computation of `model` at `samples` on the run directory at `path`,
-which [`directory`](@ref) prepares, in its Gmsh session. Mesh the samples with at most
+which `directory` prepares, in its Gmsh session. Mesh the samples with at most
 `options.workers` Gmsh processes at once. Check each mesh and add its voltage sampling nodes
 in the session. Then solve the samples with at most `options.workers` GetDP processes at
 once. Each GetDP process uses one mesh and reuses its factorization for every terminal basis.
