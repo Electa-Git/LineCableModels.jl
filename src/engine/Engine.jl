@@ -37,7 +37,7 @@ export LineParametersProblem, CoaxialFormulation, FEM, LCMBackend, GmshBackend,
 export @formulation, @air, @earth, @mixed
 export bundle!, eliminate!, factorize!, transposition!, reductions
 export SommerfeldIntegral, integrate
-public CoaxialInput, domain, solve!, modal!, Λ, i0m1, Γx
+public CoaxialInput, domain, solve!, modal!, root, Λ, i0m1, Γx
 public InternalImpedance, InsulationImpedance, InsulationAdmittance, SemiconAdmittance,
        EarthReturn, Shunt, Resistivity, EarthProperties, Modes
 

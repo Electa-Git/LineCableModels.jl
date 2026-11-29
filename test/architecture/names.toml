@@ -299,11 +299,11 @@ alpha = "the real part of the root of each mode of a line in its modes, its atte
 beta = "the imaginary part of the root of each mode of a line in its modes, its phase constant at a frequency of its line parameters [rad/m]"
 velocity = "2πf over the imaginary part of the root of each mode of a line in its modes, its phase velocity at a frequency of its line parameters [m/s]"
 "modal!" = "the modal matrix at the point in the buffers, written into a matrix the caller gives: of an earth-return formula, its term of the modal equation; of a formulation, the line's, Z − Γx² Y⁻¹, and into a second matrix that the caller gives, its derivative in Γx"
+root = "the root Γ² of the modal equation of a line, with its current vector: the root of one mode from its predictor, above the cut of the air and then across it, by the secant method under the coaxial formulation and by Newton's method on the derivative of each run under the finite-element one, or the root that issues from a branch point b of the modal matrix, in v = √(b − Γ²), by the secant method"
 "Γx" = "the longitudinal wavenumber that the prescription of a formulation or of its earth formulas gives at a complex frequency: zero for none, the value written, or the propagation constant of a medium"
 
 [register.Engine.private]
 modes = "the modes of a line at one frequency continued from the predicted ones, the roots Γ² of its modal equation with their current vectors: under a prescription the eigenpairs of Y Z at the point by the formula of the slot modes, under none the root of each mode, which root seeks from its predictor"
-root = "the root Γ² of the modal equation of a line, with its current vector: the root of one mode from its predictor, above the cut of the air and then across it, or the root that issues from a branch point b of the modal matrix, in v = √(b − Γ²); by the secant method"
 "assemble!" ="write a matrix pair by pair from the formula of each pair's domain in a slot, air, earth or mixed, for the quantity of a tag"
 
 [register."Engine.InternalImpedance".public]

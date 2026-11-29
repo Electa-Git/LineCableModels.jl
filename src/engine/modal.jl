@@ -155,7 +155,7 @@ and [`root`](@ref) seeks each mode from its predictor.
 - A named tuple of the modes of the frequency, with these entries.
   - `modes`: the `Eigen` of ``\\Gamma^2`` and the current vectors.
   - `miss`: the backward error of each eigenpair of `Y Z`, or the distance of each
-    ``\\Gamma^2`` from its root that the last secant step estimates.
+    ``\\Gamma^2`` from its root that the last step of its search estimates.
   - `κ`: the transverse wavenumbers of each mode.
   - Under a value or a medium, `Z` \\[Ω/m\\] and `Y` \\[S/m\\] of the point.
 """
@@ -345,8 +345,7 @@ have a path.
 
 # Arguments
 
-- `formulation`: coaxial or finite-element formulation, with a formula of [`Modes`](@ref) in
-  its slot `modes`.
+- `formulation`: coaxial formulation, with a formula of [`Modes`](@ref) in its slot `modes`.
 - `M`: destination of the modal matrix, of the order of the kept conductors \\[Ω/m\\].
 - `buffers`: computation arrays of the frequency, with `Zin` \\[Ω/m\\] and `Pin` \\[m/F\\] filled.
 - `input`: numerical input of the formulation.
@@ -371,7 +370,7 @@ have a path.
   - `miss`: its distance from the root.
   - `κ`: its transverse wavenumbers \\[1/m\\].
 """
-function root(formulation::Union{CoaxialFormulation, FEM},
+function root(formulation::CoaxialFormulation,
         M::AbstractMatrix{Complex{T}}, buffers, input, media, s, predicted::Eigen,
         mode::Integer, start::Complex, crossing::Real, taken, near,
         options) where {T <: Real}

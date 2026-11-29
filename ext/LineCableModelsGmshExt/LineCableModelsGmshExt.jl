@@ -16,7 +16,7 @@ using DocStringExtensions: TYPEDEF, TYPEDFIELDS, TYPEDSIGNATURES
 using Gmsh: Gmsh, gmsh
 using IntervalSets: Interval
 using Printf: @sprintf
-using LinearAlgebra: ldiv!
+using LinearAlgebra: Eigen, eigen, ldiv!, tr
 using OpenBLAS32_jll: OpenBLAS32_jll
 using OpenBLAS_jll: OpenBLAS_jll
 using GetDP_jll: GetDP_jll
@@ -32,7 +32,7 @@ using LineCableModels.BaseGeometry: Placement, support, Segment, Arc, EllipticAr
                                     turn, parallel,
                                     dimension, lowest, area, apsides, istangent
 import LineCableModels.Engine: solve!
-import LineCableModels.Engine: modal!, to_buffer!
+import LineCableModels.Engine: modal!, root, to_buffer!
 using LineCableModels.Engine: GmshBackend, FEM, LineParametersProblem, LineParameters,
                               PropagationParameters, Modes, Γx,
                               bundle!, eliminate!, factorize!, transposition!, admittivity,

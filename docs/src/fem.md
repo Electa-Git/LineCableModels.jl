@@ -404,7 +404,13 @@ Each evaluation of the modal matrix ``\mathbf M = \mathbf Z - \Gamma^2 \mathbf P
 reduced matrices is one finite-element run at one frequency. The model of the run gives the
 longitudinal wavenumber of the point and the transverse wavenumber of the mode in each medium. The
 layers of the run follow these transverse wavenumbers. The run also returns the derivatives of the matrices in
-``\Gamma^2``, and the residue of a mode takes them at its root.
+``\Gamma^2``.
+
+The search of a mode steps by Newton's method on that derivative. Its step then comes from
+one run on one mesh, where a secant step is a difference between two meshes. The residue of a
+mode takes the derivative at its root. The computation keeps what each run returned, and a
+point that the loop evaluates again does not run a second time. The residue then costs no
+run.
 
 A finite-element matrix repeats from one mesh to the next to fewer digits than a formula
 gives. A search cannot converge below that, and `convergence` defaults to ``10^{-5}`` here.
