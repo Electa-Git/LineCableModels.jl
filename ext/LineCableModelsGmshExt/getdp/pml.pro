@@ -1,5 +1,5 @@
 // Finite Cartesian coordinate stretching for exp(+j omega t). Physical scalar
-// materials remain defined by nu, mu, sigma, epsilon and se. The same side
+// materials remain defined by nu and se. The same side
 // stretch is used in both media so the interface between air and earth stays matched.
 Function {
   pmlX[] = (Fabs[X[]-Xcenter] > DomainHalfwidth) ?

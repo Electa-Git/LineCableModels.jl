@@ -164,8 +164,8 @@ For region In {0:NumPhysicalRegions-1}
   If(FEMConductor~{region})
     Mesh.MeshSizeMin = 0;
     material = FEMConductorMaterial~{region};
-    FEMSigma = MaterialSigma~{material}(FrequencyIndex-1);
-    FEMB = FEMOmega*MaterialEpsilon~{material}(FrequencyIndex-1);
+    FEMSigma = MaterialYRe~{material}(FrequencyIndex-1);
+    FEMB = MaterialYIm~{material}(FrequencyIndex-1);
     FEMH = Sqrt(FEMSigma^2+FEMB^2); FEMMu = MaterialMu(material-1);
     If(FEMB >= 0 && FEMH+FEMB > 0) FEMDecay = Abs(FEMSigma)*Sqrt(FEMOmega*FEMMu/(2*(FEMH+FEMB)));
     Else FEMDecay = Sqrt(FEMOmega*FEMMu*(FEMH-FEMB)/2); EndIf

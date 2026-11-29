@@ -73,10 +73,9 @@ air and earth lies at ``y = 0``. Each region has the admittivity
 from the resistivity law at the operating temperature, and a dielectric the admittivity of its
 law. The air and the earth take the admittivity
 ``\hat{y} = 1/\rho + \mathrm{j}\omega\varepsilon_0\varepsilon_r`` from the law of the earth
-properties. Each region has the impedivity ``\hat{z} = \mathrm{j}\omega\mu_0\mu_r``. The
-model then has ``\sigma = \operatorname{Re}\hat{y}``,
-``\varepsilon = \operatorname{Im}\hat{y}/\omega`` and
-``\mu = \operatorname{Im}\hat{z}/\omega``.
+properties. Each region has the permeability ``\mu = \mu_0\mu_r`` and the impedivity
+``\hat{z} = \mathrm{j}\omega\mu``. The native files read ``\hat{y}`` and ``\mu`` of each
+region and compute the rest from the frequency.
 
 The fields are expressed by the normalized potentials ``a``, ``\mathbf b`` and ``v``, with
 ``A_z = a``, ``\mathbf A_t = \Gamma\mathbf b`` and ``\phi = \Gamma v``, in the framework of

@@ -40,10 +40,10 @@ $(TYPEDEF)
 Store the terminal labels, material groups, region constructions, cable media, and
 geometric scales of a finite-element computation.
 
-The material groups and the two media have the admittivity ``\\hat{y}`` \\[S/m\\] and the
-impedivity ``\\hat{z} = s \\mu_0 \\mu_r`` \\[Ω/m\\] at each frequency. The complex frequency
-is ``s = \\mathrm{j} 2 \\pi f`` \\[1/s\\] at the frequency ``f`` \\[Hz\\], ``\\mu_0`` is the
-vacuum permeability \\[H/m\\] and ``\\mu_r`` the relative permeability \\[dimensionless\\].
+The material groups and the two media have the admittivity ``\\hat{y}`` \\[S/m\\] at each
+frequency and the permeability ``\\mu = \\mu_0 \\mu_r`` \\[H/m\\]. ``\\mu_0`` is the vacuum
+permeability \\[H/m\\] and ``\\mu_r`` the relative permeability \\[dimensionless\\]. The native
+files read these two and compute the rest from the frequency.
 
 $(TYPEDFIELDS)
 """
@@ -55,12 +55,12 @@ struct FieldModel{T <: Real, P <: LineParametersProblem{T},
     label::Vector{String}
     """
     The groups of regions that share a material. `conductor` states whether the regions are
-    conductive. `ŷ` is the admittivity \\[S/m\\] and `ẑ` the impedivity \\[Ω/m\\] of the
-    group at each frequency. `tag` is the physical tag, and `name` is the physical name,
+    conductive. `ŷ` is the admittivity \\[S/m\\] of the group at each frequency, and `μ` its
+    permeability \\[H/m\\]. `tag` is the physical tag, and `name` is the physical name,
     `LCM/material/<index>/<class>`.
     """
     materials::Vector{@NamedTuple{
-        conductor::Bool, ŷ::Vector{Complex{T}}, ẑ::Vector{Complex{T}}, tag::Int, name::String}}
+        conductor::Bool, ŷ::Vector{Complex{T}}, μ::T, tag::Int, name::String}}
     "Material group of each region, in system order."
     material::Vector{Int}
     "Construction of each region, in system order: a copy of a repeat or a region laid alone."
@@ -78,10 +78,11 @@ struct FieldModel{T <: Real, P <: LineParametersProblem{T},
     """
     kappa::K
     """
-    The admittivity `ŷ` \\[S/m\\] and the impedivity `ẑ` \\[Ω/m\\] of the two media, by medium
-    and frequency. Medium 1 is the air, and medium 2 is the equivalent earth of the frequency.
+    The admittivity `ŷ` \\[S/m\\] and the permeability `μ` \\[H/m\\] of the two media, by
+    medium and frequency. Medium 1 is the air, and medium 2 is the equivalent earth of the
+    frequency.
     """
-    earth::@NamedTuple{ŷ::Matrix{Complex{T}}, ẑ::Matrix{Complex{T}}}
+    earth::@NamedTuple{ŷ::Matrix{Complex{T}}, μ::Matrix{T}}
     "Mean horizontal placement of the cables \\[m\\]."
     center::T
     "Smallest radius of the cable outlines, used to size CAD points \\[m\\]."
@@ -91,7 +92,7 @@ struct FieldModel{T <: Real, P <: LineParametersProblem{T},
     $(TYPEDSIGNATURES)
 
     Evaluate the material laws at every frequency and group regions of one material type
-    that have equal admittivity and impedivity. For a conductive region, evaluate
+    that have equal admittivity and permeability. For a conductive region, evaluate
 
     ```math
     \\hat{y}(f) = \\frac{1}{\\rho(\\theta)} + \\mathrm{j} 2\\pi f \\varepsilon_0 \\varepsilon_r,
@@ -101,14 +102,9 @@ struct FieldModel{T <: Real, P <: LineParametersProblem{T},
     ``\\theta`` is temperature \\[°C\\], ``f`` is frequency \\[Hz\\],
     ``\\varepsilon_0`` is vacuum permittivity \\[F/m\\], and ``\\varepsilon_r`` is
     relative permittivity \\[dimensionless\\]. Dielectric regions use the formulation's
-    admittivity law for their class. Each region and each medium has the impedivity
-
-    ```math
-    \\hat{z}(f) = \\mathrm{j} 2\\pi f \\mu_0 \\mu_r,
-    ```
-
-    where ``\\hat{z}`` is impedivity \\[Ω/m\\], ``\\mu_0`` is vacuum permeability \\[H/m\\]
-    and ``\\mu_r`` is relative permeability \\[dimensionless\\].
+    admittivity law for their class. Each region and each medium has the permeability
+    ``\\mu = \\mu_0 \\mu_r`` \\[H/m\\], where ``\\mu_0`` is vacuum permeability \\[H/m\\] and
+    ``\\mu_r`` is relative permeability \\[dimensionless\\].
     Evaluate the formulation's earth law and equivalent earth at every frequency. The air
     takes the declared properties of the first layer of the earth model.
 
@@ -154,27 +150,24 @@ struct FieldModel{T <: Real, P <: LineParametersProblem{T},
         ŷ = [Complex{T}[admittivity(formulation, source, f, problem.temperature)
                         for f in problem.frequencies]
              for source in sources]
-        ẑ = [Complex{T}[Complex{T}(im * (2 * π * f)) * (μ₀ * source.mu_r)
-                        for f in problem.frequencies]
-             for source in sources]
+        μ = T[μ₀ * source.mu_r for source in sources]
         conductive = findall(source -> source isa Material{T, :conductor}, sources)
         class = map(function (material::Material{<:Real, K}) where {K}
                 return string(K)
             end, sources)
         materials = @NamedTuple{
-            conductor::Bool, ŷ::Vector{Complex{T}}, ẑ::Vector{Complex{T}}, tag::Int,
-            name::String}[]
+            conductor::Bool, ŷ::Vector{Complex{T}}, μ::T, tag::Int, name::String}[]
         material = Vector{Int}(undef, length(sources))
         first_region = Int[]
         for r in eachindex(sources)
             found = findfirst(
                 i -> typeof(sources[r]) == typeof(sources[first_region[i]]) &&
-                     materials[i].ŷ == ŷ[r] && materials[i].ẑ == ẑ[r],
+                     materials[i].ŷ == ŷ[r] && materials[i].μ == μ[r],
                 eachindex(materials))
             if found === nothing
                 g = length(materials) + 1
                 push!(materials,
-                    (conductor = r in conductive, ŷ = ŷ[r], ẑ = ẑ[r],
+                    (conductor = r in conductive, ŷ = ŷ[r], μ = μ[r],
                         tag = TAGS.material_base + g,
                         name = "LCM/material/$(lpad(g, 4, '0'))/$(class[r])"))
                 push!(first_region, r)
@@ -205,12 +198,12 @@ struct FieldModel{T <: Real, P <: LineParametersProblem{T},
         equivalent = formulation.equivalent_earth(problem, formulation.earth_properties)
         validate(equivalent, formulation.equivalent_earth, problem.frequencies)
         earth = (ŷ = Matrix{Complex{T}}(undef, 2, length(problem.frequencies)),
-            ẑ = Matrix{Complex{T}}(undef, 2, length(problem.frequencies)))
+            μ = Matrix{T}(undef, 2, length(problem.frequencies)))
         for (k, f) in enumerate(problem.frequencies)
             s = Complex{T}(im * (2 * π * f))
             media = (first(problem.earth.layers), equivalent[k])
             earth.ŷ[:, k] .= map(medium -> admittivity(medium, s), media)
-            earth.ẑ[:, k] .= map(medium -> s * (μ₀ * medium.mu_r), media)
+            earth.μ[:, k] .= map(medium -> μ₀ * medium.mu_r, media)
         end
         center = convert(T, sum(at.x for at in problem.system.placements) /
                             length(problem.system.placements))

@@ -116,7 +116,7 @@ Group {
   If(PerfectConductors)
     DomainFields = Region[{DomainMedia_Ele}];
     DomainFieldLoss = Region[{Earth, EarthPml, LossyMaterialRegions}];
-    If(AirSigma != 0)
+    If(AirYRe(FrequencyIndex - 1) != 0)
       DomainFieldLoss += Region[{Air, AirPml}];
     EndIf
   Else
@@ -135,17 +135,12 @@ Function {
   material_tag[Air] = AIR_EM; material_tag[Earth] = EARTH_EM;
   material_tag[AirPml] = AIR_PML; material_tag[EarthPml] = EARTH_PML;
   nu[#{Air, AirPml}] = 1. / AirMu;
-  sigma[#{Air, AirPml}] = AirSigma;
-  epsilon[#{Air, AirPml}] = AirEpsilon;
-  mu[#{Air, AirPml}] = AirMu;
+  se[#{Air, AirPml}] = Complex[AirYRe(FrequencyIndex - 1), AirYIm(FrequencyIndex - 1)];
 
   nu[#{Earth, EarthPml}] = 1. / EarthMu(FrequencyIndex - 1);
-  sigma[#{Earth, EarthPml}] = EarthSigma(FrequencyIndex - 1);
-  epsilon[#{Earth, EarthPml}] = EarthEpsilon(FrequencyIndex - 1);
-  mu[#{Earth, EarthPml}] = EarthMu(FrequencyIndex - 1);
+  se[#{Earth, EarthPml}] = Complex[EarthYRe(FrequencyIndex - 1), EarthYIm(FrequencyIndex - 1)];
 
   omega[] = 2. * Pi * $FEMFrequencyHz;
-  se[] = Complex[sigma[], omega[] * epsilon[]];
   gamma[] = Complex[GammaRe,GammaIm];
   gamma2[] = gamma[] * gamma[];
   // Axial field reconstruction after the exact metal-drive substitution.
@@ -300,8 +295,8 @@ Formulation {
         [nuPml[] * Dof{d a}, {d a}];
         In Domain_Mag; Jacobian Vol; Integration I1;
       }
-      // exp(+j omega t): j omega sigma - omega^2 epsilon = j omega se.
-      // Sigma vanishes outside DomainLoss. ur is supported only in metal.
+      // exp(+j omega t): j omega se = j omega Re(se) - omega Im(se).
+      // Re(se) vanishes outside DomainLoss. ur is supported only in metal.
       // Consolidate the identical trial and test pairs before harmonic assembly.
       Galerkin { [Complex[0,omega[]] * seZ[] * Dof{a}, {a}];
         In Domain_Mag; Jacobian Vol; Integration I1; }
@@ -524,10 +519,10 @@ PostProcessing {
         Term { [Norm[-se[] * pmlInvS[] * ({d v}+Complex[0,omega[]]*{bt})]]; In DomainMedia_Ele; Jacobian Vol; }
       }}
       If(PerfectConductors)
-        { Name rhoj2; Value { Term { [0.5 * sigma[] * (SquNorm[CompZ[Dt[{a}]]-gamma2[]*{v}]+SquNorm[gamma[]*pmlInvS[]*({d v}+Complex[0,omega[]]*{bt})])]; In DomainFieldLoss; Jacobian Vol; } } }
+        { Name rhoj2; Value { Term { [0.5 * Re[se[]] * (SquNorm[CompZ[Dt[{a}]]-gamma2[]*{v}]+SquNorm[gamma[]*pmlInvS[]*({d v}+Complex[0,omega[]]*{bt})])]; In DomainFieldLoss; Jacobian Vol; } } }
       Else
       { Name rhoj2; Value {
-        Term { [0.5 * sigma[] * (SquNorm[CompZ[Dt[{a}] + {ur}]-gamma2Ez[]*{v}]+SquNorm[gamma[]*pmlInvS[]*({d v}+Complex[0,omega[]]*{bt})])];
+        Term { [0.5 * Re[se[]] * (SquNorm[CompZ[Dt[{a}] + {ur}]-gamma2Ez[]*{v}]+SquNorm[gamma[]*pmlInvS[]*({d v}+Complex[0,omega[]]*{bt})])];
           In DomainFieldLoss; Jacobian Vol; }
       }}
       EndIf

@@ -57,15 +57,15 @@ If(PmlReflection <= 0 || PmlReflection >= 1) Error("PML reflection must lie stri
 
 FEMOmega = 2*Pi*FrequencyHz;
 If(Continued != 0 && Continued != 1) Error("Continued must be 0 or 1"); EndIf
-FEMMediumSigma() = {AirSigma, EarthSigma(FrequencyIndex-1)};
-FEMMediumEpsilon() = {AirEpsilon, EarthEpsilon(FrequencyIndex-1)};
+FEMMediumYRe() = {AirYRe(FrequencyIndex-1), EarthYRe(FrequencyIndex-1)};
+FEMMediumYIm() = {AirYIm(FrequencyIndex-1), EarthYIm(FrequencyIndex-1)};
 FEMMediumMu() = {AirMu, EarthMu(FrequencyIndex-1)};
 // Crash guard: cap finite-PML strengths at ten times the Gamma=0 calibration.
 // This sizing floor does not qualify near-cutoff conductance or change q^2.
 PmlSizingFloor = 0.1;
 For medium In {0:1}
-  FEMBaseRe = -FEMOmega^2*FEMMediumMu(medium)*FEMMediumEpsilon(medium);
-  FEMBaseIm = FEMOmega*FEMMediumMu(medium)*FEMMediumSigma(medium);
+  FEMBaseRe = -FEMOmega*FEMMediumMu(medium)*FEMMediumYIm(medium);
+  FEMBaseIm = FEMOmega*FEMMediumMu(medium)*FEMMediumYRe(medium);
   FEMBaseAbs = Sqrt[FEMBaseRe^2+FEMBaseIm^2];
   FEMBaseB~{medium} = Sqrt[(FEMBaseAbs-FEMBaseRe)/2];
   FEMBaseA~{medium} = FEMBaseIm/(2*FEMBaseB~{medium});

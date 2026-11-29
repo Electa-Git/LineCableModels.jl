@@ -41,13 +41,13 @@ using LineCableModels.Engine: admittivity, reductions, μ₀
         s = im .* (2 .* π .* problem.frequencies)
         equivalent = formulation.equivalent_earth(problem, formulation.earth_properties)
         @test model.earth.ŷ[2, :] == admittivity.(equivalent, s)
-        @test model.earth.ẑ[2, :] == s .* (μ₀ .* [layer.mu_r for layer in equivalent])
+        @test model.earth.μ[2, :] == μ₀ .* [layer.mu_r for layer in equivalent]
         above, soil = problem.earth.layers
-        @test size(model.earth.ŷ) == size(model.earth.ẑ) == (2, length(problem.frequencies))
+        @test size(model.earth.ŷ) == size(model.earth.μ) == (2, length(problem.frequencies))
         @test model.earth.ŷ[1, :] == admittivity.(above.rho, above.eps_r, s)
-        @test model.earth.ẑ[1, :] == s .* (μ₀ * above.mu_r)
+        @test all(==(μ₀ * above.mu_r), model.earth.μ[1, :])
         @test model.earth.ŷ[2, :] == admittivity.(soil.rho, soil.eps_r, s)
-        @test model.earth.ẑ[2, :] == s .* (μ₀ * soil.mu_r)
+        @test all(==(μ₀ * soil.mu_r), model.earth.μ[2, :])
         @test length(model.material) == length(problem.system.regions) == regions
         @test model.label == reductions(problem.system, FEM().options).label
         @test length(model.label) == length(problem.system.terminals)
@@ -62,7 +62,7 @@ using LineCableModels.Engine: admittivity, reductions, μ₀
             @test group.ŷ ==
                   [admittivity(formulation, material, f, problem.temperature)
                    for f in problem.frequencies]
-            @test group.ẑ == s .* (μ₀ * material.mu_r)
+            @test group.μ == μ₀ * material.mu_r
         end
         copies = findall(==(Strand()), model.construction)
         tags = [region.source.tag for region in problem.system.regions[copies]]
@@ -96,7 +96,7 @@ using LineCableModels.Engine: admittivity, reductions, μ₀
         model = FieldModel(layered, formulation)
         s = im .* (2 .* π .* layered.frequencies)
         @test model.earth.ŷ[2, :] == admittivity.(bottom.rho, bottom.eps_r, s)
-        @test model.earth.ẑ[2, :] == s .* (μ₀ * bottom.mu_r)
+        @test all(==(μ₀ * bottom.mu_r), model.earth.μ[2, :])
     end
     # The regular model has the longitudinal wavenumber of the formulation and no transverse
     # wavenumbers. The model of a point has the wavenumbers given. Here the wave has the
@@ -107,7 +107,8 @@ using LineCableModels.Engine: admittivity, reductions, μ₀
         regular = FieldModel(problem, FEM(Γ = 1.0e-3 + 2.0e-3im))
         @test regular.gamma == fill(1.0e-3 + 2.0e-3im, 3)
         @test regular.kappa === ()
-        γ² = regular.earth.ẑ .* regular.earth.ŷ
+        s = im .* (2 .* π .* problem.frequencies)
+        γ² = transpose(s) .* regular.earth.μ .* regular.earth.ŷ
         Γ = sqrt.(γ²[1, :])
         κ = sqrt.(γ² .- transpose(Γ) .^ 2)
         model = FieldModel(problem, formulation, Γ, κ)
@@ -202,7 +203,7 @@ using LineCableModels.Engine: admittivity, reductions, μ₀
                       for f in problem.frequencies]
         s = im .* (2 .* π .* problem.frequencies)
         @test model.earth.ŷ[2, :] == admittivity.(equivalent, s)
-        @test model.earth.ẑ[2, :] == s .* (μ₀ .* [layer.mu_r for layer in equivalent])
+        @test model.earth.μ[2, :] == μ₀ .* [layer.mu_r for layer in equivalent]
         @test imag(first(model.earth.ŷ[2, :])) < 0
     end
 end

@@ -7,23 +7,13 @@ Use 17 significant digits for numbers and braces for numerical lists. Each regio
 parameters come from `section`, passive annuli from `model.layer`, and terminal
 names from the model's labels.
 
-The material data evaluates
+The material data are the real and imaginary parts of the admittivity ``\\hat{y}`` \\[S/m\\]
+at each frequency, and the permeability ``\\mu`` \\[H/m\\]. The writer writes them as the
+model stores them.
 
-```math
-\\sigma = \\operatorname{Re}\\hat{y}, \\qquad
-\\varepsilon = \\frac{\\operatorname{Im}\\hat{y}}{2\\pi f}, \\qquad
-\\mu = \\frac{\\operatorname{Im}\\hat{z}}{2\\pi f},
-```
-
-Here ``\\hat{y}`` is admittivity \\[S/m\\] and ``\\hat{z}`` is impedivity \\[Ω/m\\], at the
-frequency ``f`` \\[Hz\\]. Conductivity is ``\\sigma`` \\[S/m\\] and permittivity is
-``\\varepsilon`` \\[F/m\\]. Permeability is ``\\mu`` \\[H/m\\].
-
-A material group takes them from `model.materials`, with its conductivity and permittivity
-at each frequency. Earth takes them from medium 2 of `model.earth` at each frequency, and
-air from medium 1. The permeability of a material group and the properties of air do not
-depend on the frequency. The writer evaluates them at the first frequency and writes them
-once. Coordinates and lengths are in \\[m\\], and wavenumbers are in \\[1/m\\].
+A material group takes them from `model.materials`. Earth takes them from medium 2 of
+`model.earth` at each frequency, and air from medium 1. The permeability of a material
+group and of the air does not depend on the frequency, and the writer writes it once. Coordinates and lengths are in \\[m\\], and wavenumbers are in \\[1/m\\].
 
 A model with transverse wavenumbers writes `Continued = 1`. It writes their real and
 imaginary parts at each frequency as `KappaReValues~{m}()` and `KappaImValues~{m}()`, where
@@ -130,8 +120,7 @@ function Base.write(path::AbstractString, model::FieldModel,
         conductive = [material.conductor for material in model.materials]
         losses = [any(ŷ -> !iszero(real(ŷ)), material.ŷ)
                   for material in model.materials]
-        permeabilities = [imag(first(material.ẑ)) / (2π * first(frequencies))
-                          for material in model.materials]
+        permeabilities = [material.μ for material in model.materials]
         for (name, entries) in (("MaterialRegionTags", tags),
             ("MaterialIsConductor", conductive), ("MaterialHasLoss", losses),
             ("MaterialMu", permeabilities))
@@ -139,24 +128,21 @@ function Base.write(path::AbstractString, model::FieldModel,
             println(io, name, "() = {", join(numbers, ", "), "};")
         end
         for (i, material) in enumerate(model.materials)
-            epsilon = imag.(material.ŷ) ./ (2π .* frequencies)
             for (name, entries) in
-                (("Sigma", real.(material.ŷ)), ("Epsilon", epsilon))
+                (("YRe", real.(material.ŷ)), ("YIm", imag.(material.ŷ)))
                 numbers = [@sprintf("%.17g", Float64(number)) for number in entries]
                 println(io, "Material", name, "_", i, "() = {", join(numbers, ", "), "};")
             end
         end
-        (; ŷ, ẑ) = model.earth
-        for (name, entries) in (("EarthSigma", real.(ŷ[2, :])),
-            ("EarthEpsilon", imag.(ŷ[2, :]) ./ (2π .* frequencies)),
-            ("EarthMu", imag.(ẑ[2, :]) ./ (2π .* frequencies)))
+        (; ŷ, μ) = model.earth
+        for (name, entries) in (("AirYRe", real.(ŷ[1, :])), ("AirYIm", imag.(ŷ[1, :])),
+            ("EarthYRe", real.(ŷ[2, :])), ("EarthYIm", imag.(ŷ[2, :])),
+            ("EarthMu", μ[2, :]))
             numbers = [@sprintf("%.17g", Float64(number)) for number in entries]
             println(io, name, "() = {", join(numbers, ", "), "};")
         end
-        for (name, number) in (("AirSigma", real(ŷ[1, 1])),
-            ("AirEpsilon", imag(ŷ[1, 1]) / (2π * first(frequencies))),
-            ("AirMu", imag(ẑ[1, 1]) / (2π * first(frequencies))),
-            ("Xcenter", model.center), ("Ycenter", 0), ("Zcenter", 0))
+        for (name, number) in
+            (("AirMu", μ[1, 1]), ("Xcenter", model.center), ("Ycenter", 0), ("Zcenter", 0))
             println(io, name, " = ", @sprintf("%.17g", Float64(number)), ";")
         end
         return

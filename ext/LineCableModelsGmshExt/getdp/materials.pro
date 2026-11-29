@@ -19,7 +19,7 @@ Group {
   DomainC = Region[{ConductorMaterialRegions, Earth, EarthPml}];
   DomainCC = Region[{Air, AirPml, PassiveMaterialRegions}];
   DomainLoss = Region[{DomainC, LossyMaterialRegions}];
-  If(AirSigma != 0)
+  If(AirYRe(FrequencyIndex - 1) != 0)
     DomainLoss += Region[{Air, AirPml}];
   EndIf
   Domain_Mag = Region[{DomainC, DomainCC}];
@@ -29,10 +29,8 @@ Function {
   For material In {1:NumMaterialRegions}
     material_tag[MaterialRegion~{material}] = MaterialRegionTags(material - 1);
     nu[MaterialRegion~{material}] = 1. / MaterialMu(material - 1);
-    mu[MaterialRegion~{material}] = MaterialMu(material - 1);
-    // Sigma is effective conductivity: selected dielectric losses are already
-    // included in Re(ŷ). Do not add a second tan(delta) contribution.
-    sigma[MaterialRegion~{material}] = MaterialSigma~{material}(FrequencyIndex - 1);
-    epsilon[MaterialRegion~{material}] = MaterialEpsilon~{material}(FrequencyIndex - 1);
+    // The admittivity includes the selected dielectric losses. Do not add a second
+    // tan(delta) contribution.
+    se[MaterialRegion~{material}] = Complex[MaterialYRe~{material}(FrequencyIndex - 1), MaterialYIm~{material}(FrequencyIndex - 1)];
   EndFor
 }

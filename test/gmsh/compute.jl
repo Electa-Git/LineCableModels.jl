@@ -417,7 +417,8 @@
         formulation = FEM(; Γ = 2.0e-4 + 0.0211im)
         options = ComputationOptions(GmshBackend; workers = 1)
         regular = extension.FieldModel(problem, formulation)
-        κ = sqrt.(regular.earth.ẑ .* regular.earth.ŷ .- transpose(regular.gamma) .^ 2)
+        s = im * (2 * π * only(problem.frequencies))
+        κ = sqrt.(s .* regular.earth.μ .* regular.earth.ŷ .- transpose(regular.gamma) .^ 2)
         point = extension.FieldModel(problem, formulation, regular.gamma, κ)
         primitives = mktempdir() do folder
             cd(folder) do
@@ -453,7 +454,8 @@
         Γ² = (0.014 + 0.014im)^2
         h = 0.01 * abs(Γ²)
         regular = extension.FieldModel(problem, FEM(; Γ = sqrt(Γ²)))
-        κ = sqrt.(regular.earth.ẑ .* regular.earth.ŷ .- Γ²)
+        s = im * (2 * π * only(problem.frequencies))
+        κ = sqrt.(s .* regular.earth.μ .* regular.earth.ŷ .- Γ²)
         primitives = mktempdir() do folder
             cd(folder) do
                 return map((Γ², Γ² + h, Γ² - h)) do w
