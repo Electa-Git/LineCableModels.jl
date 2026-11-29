@@ -171,7 +171,7 @@ function modal!(formulation::FEM, M::AbstractMatrix{Complex{T}},
     point = LineParametersProblem(input.system, input.earth;
         temperature = input.temperature, frequencies = [imag(s) / (2 * π)])
     model = FieldModel(point, formulation, Γ, reshape(copy(buffers.earth.κ), 2, 1))
-    primitives = scan(model, options)
+    primitives = run(model, options)
     (; bundles, kept, eliminated) = reductions(input.system, formulation.options)
     n = length(model.label)
     m = length(kept)

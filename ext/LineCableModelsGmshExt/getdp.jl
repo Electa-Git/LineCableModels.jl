@@ -167,22 +167,27 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Scan the frequencies with at most `options.workers` GetDP processes at once.
-Each process uses one mesh and reuses its factorization for every terminal basis. Read the
+Run the finite-element computation of `model` and return its primitive matrices. Create the
+run directory and write the native inputs. Build the geometry of the cross-section and mesh
+it at every frequency with Gmsh.
+
+Then solve the frequencies with at most `options.workers` GetDP processes at once. Each
+process uses one mesh and reuses its factorization for every terminal basis. Read the
 outputs after every process stops, keep each log under `logs/`, and remove each work
 directory. Write the combined rows to `results/Z.tsv` and `results/P.tsv`.
 Set `LBT_DEFAULT_LIBS` to the ILP64 and LP64 OpenBLAS libraries for PETSc and MUMPS.
 
+Remove the run directory after the run. The option `keep_run_directory` keeps it.
+
 For a model with transverse wavenumbers, each process also solves the derivative of each
 basis with respect to ``\\Gamma^2`` at fixed transverse wavenumbers. It uses the
 factorization of that basis. Here ``\\Gamma`` is the longitudinal wavenumber \\[1/m\\]. The
-scan then also writes the combined rows to `results/dZ.tsv` and `results/dP.tsv`.
+run then also writes the combined rows to `results/dZ.tsv` and `results/dP.tsv`.
 
 # Arguments
 
-- `directory`: run directory with `input/getdp/`, `input/model_data.pro`, and the meshes.
-- `model`: field model with terminal labels and frequencies \\[Hz\\].
-- `options`: concurrency and native solver controls.
+- `model`: field model with the problem, the materials and the wavenumbers.
+- `options`: mesh, solver, concurrency and run-directory controls.
 
 # Returns
 
@@ -202,7 +207,7 @@ scan then also writes the combined rows to `results/dZ.tsv` and `results/dP.tsv`
 The error gives the frequency, run directory, log path, and last twenty log lines.
 Process failures also give the exit code and signal. The run directory stays on failure.
 """
-function scan(directory::AbstractString, model::FieldModel{T},
+function Base.run(model::FieldModel{T},
         options::ComputationOptions{GmshBackend}) where {T}
     GetDP_jll.is_available() || error("GetDP_jll has no GetDP build for $(Sys.MACHINE)")
     command = addenv(GetDP_jll.getdp(),
@@ -211,112 +216,159 @@ function scan(directory::AbstractString, model::FieldModel{T},
     executable = command.exec[1]
     ncodeunits(executable) < 256 ||
         error("GetDP native paths must be shorter than 256 bytes: $executable")
-    n = length(model.label)
-    nf = length(model.problem.frequencies)
-    Z = Array{Complex{T}, 3}(undef, n, n, nf)
-    P = Array{Complex{T}, 3}(undef, n, n, nf)
-    primitives = model.kappa === () ? (Z = Z, P = P) :
-                 (Z = Z, P = P, ∂Z = similar(Z), ∂P = similar(P))
-    commands = Vector{Cmd}(undef, nf)
-    logs = Vector{String}(undef, nf)
-    labels = Vector{String}(undef, nf)
-    for (k, f) in enumerate(model.problem.frequencies)
-        stem = @sprintf("frequency-%04d", k)
-        folder = joinpath(directory, "work", stem)
-        mkpath(joinpath(folder, "results", "jobs"))
-        for source in readdir(joinpath(directory, "input", "getdp"); join = true)
-            endswith(source, ".pro") && cp(source, joinpath(folder, basename(source)))
-        end
-        cp(joinpath(directory, "input", "model_data.pro"),
-            joinpath(folder, "model_data.pro"))
-        write(joinpath(folder, "bases.pro"),
-            "RequestedBases() = {" * join(1:n, ", ") * "};\n")
-        mesh_path = @sprintf("../../mesh/frequency-%04d.msh", k)
-        controls = options.overrides
-        tolerance = string(controls.MumpsBackwardErrorTolerance)
-        arguments = ["model.pro", "-solve", "LineCableModelsFEMScan",
-            "-setnumber", "Physics", "1",
-            "-msh", mesh_path, "-name", "solver", "-v", string(options.getdp_verbosity),
-            "-setstring", "ModelDataPath", "model_data.pro",
-            "-setstring", "RunDirectory", ".", "-setstring", "RawDirectory", "results",
-            "-setstring", "BasisListPath", "bases.pro",
-            "-setnumber", "FrequencyIndex", string(k),
-            "-setnumber", "PlotFieldMaps", "0", "-setnumber", "ReuseFactorization", "1",
-            "-setnumber", "LinearSolver", "0",
-            "-setnumber", "MumpsOrdering", string(controls.MumpsOrdering),
-            "-setnumber", "PetscPrealloc", string(controls.PetscPrealloc),
-            "-setnumber", "MumpsErrorAnalysis", string(controls.MumpsErrorAnalysis),
-            "-setnumber", "MumpsRefinementMax", string(controls.MumpsRefinementMax),
-            "-setnumber", "MumpsBackwardErrorTolerance", tolerance]
-        if options.getdp_verbosity >= 4
-            append!(arguments, [
-                "-cpu", "-ksp_view", "::ascii_info_detail", "-log_view", ":petsc.log"])
-        end
-        threads = string(options.solver_threads)
-        commands[k] = addenv(Cmd(`$command $arguments`; dir = folder),
-            "OPENBLAS_NUM_THREADS" => threads, "OPENBLAS_DEFAULT_NUM_THREADS" => threads,
-            "OMP_NUM_THREADS" => threads, "MKL_NUM_THREADS" => threads)
-        logs[k] = joinpath(folder, "getdp.log")
-        labels[k] = "solve: frequency $f Hz, run directory $directory"
+    path = directory(model.problem)
+    for name in (joinpath("input", "getdp"), "mesh", joinpath("results", "jobs"),
+        "logs", "work")
+        mkpath(joinpath(path, name))
     end
-    run(commands, logs, labels, options)
-    for k in eachindex(model.problem.frequencies)
-        stem = @sprintf("frequency-%04d", k)
-        folder = joinpath(directory, "work", stem)
-        controls = options.overrides
-        for path in readdir(joinpath(folder, "results", "jobs"); join = true)
-            mv(path, joinpath(directory, "results", "jobs", basename(path)))
+    for source in readdir(joinpath(@__DIR__, "getdp"); join = true)
+        cp(source, joinpath(path, "input", "getdp", basename(source)))
+    end
+    write(joinpath(path, "input", "model_data.pro"), model, options)
+    entry = "Include \"model_data.pro\";\n" *
+            "Include \"getdp/parameters.pro\";\n" *
+            "Include \"physical.geo\";\n" *
+            "Include \"getdp/geometry.geo\";\n" *
+            "Include \"getdp/mesh.geo\";\n"
+    write(joinpath(path, "input", "model.geo"), entry)
+    owned = !Bool(gmsh.isInitialized())
+    owned && gmsh.initialize(String[], false, false)
+    current = gmsh.model.getCurrent()
+    models = Set(gmsh.model.list())
+    terminal = gmsh.option.getNumber("General.Terminal")
+    verbosity = gmsh.option.getNumber("General.Verbosity")
+    local primitives
+    try
+        gmsh.option.setNumber("General.Terminal", options.gmsh_verbosity > 0 ? 1 : 0)
+        gmsh.option.setNumber("General.Verbosity", options.gmsh_verbosity)
+        geometry = build(Geometry, model, options)
+        write(joinpath(path, "input", "physical.geo"), geometry)
+        mesh(path, model, options)
+        n = length(model.label)
+        nf = length(model.problem.frequencies)
+        Z = Array{Complex{T}, 3}(undef, n, n, nf)
+        P = Array{Complex{T}, 3}(undef, n, n, nf)
+        primitives = model.kappa === () ? (Z = Z, P = P) :
+                     (Z = Z, P = P, ∂Z = similar(Z), ∂P = similar(P))
+        commands = Vector{Cmd}(undef, nf)
+        logs = Vector{String}(undef, nf)
+        labels = Vector{String}(undef, nf)
+        for (k, f) in enumerate(model.problem.frequencies)
+            stem = @sprintf("frequency-%04d", k)
+            folder = joinpath(path, "work", stem)
+            mkpath(joinpath(folder, "results", "jobs"))
+            for source in readdir(joinpath(path, "input", "getdp"); join = true)
+                endswith(source, ".pro") && cp(source, joinpath(folder, basename(source)))
+            end
+            cp(joinpath(path, "input", "model_data.pro"),
+                joinpath(folder, "model_data.pro"))
+            write(joinpath(folder, "bases.pro"),
+                "RequestedBases() = {" * join(1:n, ", ") * "};\n")
+            mesh_path = @sprintf("../../mesh/frequency-%04d.msh", k)
+            controls = options.overrides
+            tolerance = string(controls.MumpsBackwardErrorTolerance)
+            arguments = ["model.pro", "-solve", "LineCableModelsFEMScan",
+                "-setnumber", "Physics", "1",
+                "-msh", mesh_path, "-name", "solver", "-v", string(options.getdp_verbosity),
+                "-setstring", "ModelDataPath", "model_data.pro",
+                "-setstring", "RunDirectory", ".", "-setstring", "RawDirectory", "results",
+                "-setstring", "BasisListPath", "bases.pro",
+                "-setnumber", "FrequencyIndex", string(k),
+                "-setnumber", "PlotFieldMaps", "0", "-setnumber", "ReuseFactorization", "1",
+                "-setnumber", "LinearSolver", "0",
+                "-setnumber", "MumpsOrdering", string(controls.MumpsOrdering),
+                "-setnumber", "PetscPrealloc", string(controls.PetscPrealloc),
+                "-setnumber", "MumpsErrorAnalysis", string(controls.MumpsErrorAnalysis),
+                "-setnumber", "MumpsRefinementMax", string(controls.MumpsRefinementMax),
+                "-setnumber", "MumpsBackwardErrorTolerance", tolerance]
+            if options.getdp_verbosity >= 4
+                append!(arguments, [
+                    "-cpu", "-ksp_view", "::ascii_info_detail", "-log_view", ":petsc.log"])
+            end
+            threads = string(options.solver_threads)
+            commands[k] = addenv(Cmd(`$command $arguments`; dir = folder),
+                "OPENBLAS_NUM_THREADS" => threads, "OPENBLAS_DEFAULT_NUM_THREADS" => threads,
+                "OMP_NUM_THREADS" => threads, "MKL_NUM_THREADS" => threads)
+            logs[k] = joinpath(folder, "getdp.log")
+            labels[k] = "solve: frequency $f Hz, run directory $path"
         end
-        log_path = joinpath(directory, "logs", stem * ".log")
-        mv(joinpath(folder, "getdp.log"), log_path)
-        petsc_path = joinpath(folder, "petsc.log")
-        if isfile(petsc_path)
-            mv(petsc_path, joinpath(directory, "logs", stem * "-petsc.log"))
-        end
-        rm(folder; recursive = true)
-        for (target, matrix) in zip(primitives, read(directory, model, k))
-            target[:, :, k] = matrix
-        end
-        if !iszero(controls.MumpsErrorAnalysis)
-            text = read(log_path, String)
-            blocks = eachmatch(r"(?ms)^KSP Object:.*?(?=^KSP Object:|\z)", text)
-            # A basis has one solve for each pair of matrices: its own, then its derivative's.
-            for (index, block) in enumerate(blocks)
-                basis = cld(index, length(primitives) ÷ 2)
-                pattern = r"RINFOG\(7\),\s*RINFOG\(8\)\s*\(backward error est\):\s*([^,\s]+),\s*(\S+)"
-                found = match(pattern, block.match)
-                if found === nothing
-                    @warn "MUMPS diagnostics unavailable; inspect native log" frequency_hz=model.problem.frequencies[k] basis log=log_path
-                    continue
-                end
-                omega1 = tryparse(Float64, found[1])
-                omega2 = tryparse(Float64, found[2])
-                if omega1 === nothing || omega2 === nothing
-                    @warn "MUMPS diagnostics unavailable; inspect native log" frequency_hz=model.problem.frequencies[k] basis log=log_path
-                    continue
-                end
-                backward_error = omega1 + omega2
-                target = controls.MumpsBackwardErrorTolerance
-                if !isfinite(backward_error) || backward_error > target
-                    @warn "MUMPS backward-error target not met; result retained" frequency_hz=model.problem.frequencies[k] basis backward_error target log=log_path
+        run(commands, logs, labels, options)
+        for k in eachindex(model.problem.frequencies)
+            stem = @sprintf("frequency-%04d", k)
+            folder = joinpath(path, "work", stem)
+            controls = options.overrides
+            for job in readdir(joinpath(folder, "results", "jobs"); join = true)
+                mv(job, joinpath(path, "results", "jobs", basename(job)))
+            end
+            log_path = joinpath(path, "logs", stem * ".log")
+            mv(joinpath(folder, "getdp.log"), log_path)
+            petsc_path = joinpath(folder, "petsc.log")
+            if isfile(petsc_path)
+                mv(petsc_path, joinpath(path, "logs", stem * "-petsc.log"))
+            end
+            rm(folder; recursive = true)
+            for (target, matrix) in zip(primitives, read(path, model, k))
+                target[:, :, k] = matrix
+            end
+            if !iszero(controls.MumpsErrorAnalysis)
+                text = read(log_path, String)
+                blocks = eachmatch(r"(?ms)^KSP Object:.*?(?=^KSP Object:|\z)", text)
+                # A basis has one solve for each pair of matrices: its own, then its derivative's.
+                for (index, block) in enumerate(blocks)
+                    basis = cld(index, length(primitives) ÷ 2)
+                    pattern = r"RINFOG\(7\),\s*RINFOG\(8\)\s*\(backward error est\):\s*([^,\s]+),\s*(\S+)"
+                    found = match(pattern, block.match)
+                    if found === nothing
+                        @warn "MUMPS diagnostics unavailable; inspect native log" frequency_hz=model.problem.frequencies[k] basis log=log_path
+                        continue
+                    end
+                    omega1 = tryparse(Float64, found[1])
+                    omega2 = tryparse(Float64, found[2])
+                    if omega1 === nothing || omega2 === nothing
+                        @warn "MUMPS diagnostics unavailable; inspect native log" frequency_hz=model.problem.frequencies[k] basis log=log_path
+                        continue
+                    end
+                    backward_error = omega1 + omega2
+                    target = controls.MumpsBackwardErrorTolerance
+                    if !isfinite(backward_error) || backward_error > target
+                        @warn "MUMPS backward-error target not met; result retained" frequency_hz=model.problem.frequencies[k] basis backward_error target log=log_path
+                    end
                 end
             end
         end
-    end
-    header = "frequency_index\tfrequency_hz\tresponse_terminal\tbasis_terminal\treal\timaginary"
-    for (name, _) in zip(("Z", "P", "dZ", "dP"), primitives)
-        open(joinpath(directory, "results", name * ".tsv"), "w") do io
-            println(io, header)
-            for k in eachindex(model.problem.frequencies), basis in 1:n
+        header = "frequency_index\tfrequency_hz\tresponse_terminal\tbasis_terminal\treal\timaginary"
+        for (name, _) in zip(("Z", "P", "dZ", "dP"), primitives)
+            open(joinpath(path, "results", name * ".tsv"), "w") do io
+                println(io, header)
+                for k in eachindex(model.problem.frequencies), basis in 1:n
 
-                stem = @sprintf("getdp-f%04d-b%04d", k, basis)
-                path = joinpath(directory, "results", "jobs", stem * "-$name.tsv")
-                for line in eachline(path)
-                    println(io, line)
+                    stem = @sprintf("getdp-f%04d-b%04d", k, basis)
+                    rows = joinpath(path, "results", "jobs", stem * "-$name.tsv")
+                    for line in eachline(rows)
+                        println(io, line)
+                    end
                 end
+                return
             end
-            return
         end
+    finally
+        if owned
+            gmsh.finalize()
+        else
+            for name in setdiff(Set(gmsh.model.list()), models)
+                gmsh.model.setCurrent(name)
+                gmsh.model.remove()
+            end
+            isempty(current) || gmsh.model.setCurrent(current)
+            gmsh.option.setNumber("General.Terminal", terminal)
+            gmsh.option.setNumber("General.Verbosity", verbosity)
+        end
+    end
+    if options.keep_run_directory
+        @info "FEM run directory" directory=path
+    else
+        rm(path; recursive = true)
+        isempty(readdir(dirname(path))) && rm(dirname(path))
     end
     return primitives
 end

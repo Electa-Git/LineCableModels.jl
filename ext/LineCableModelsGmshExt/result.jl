@@ -15,8 +15,8 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Scan the problem's frequencies with GetDP and apply the bundle and Kron reductions to its
-primitive matrices. Compute the shunt admittance from the reduced potential coefficient:
+Run the finite-element model of the problem and apply the bundle and Kron reductions to
+its primitive matrices. Compute the shunt admittance from the reduced potential coefficient:
 
 ```math
 Y = P_{\\mathrm{r}}^{-1}.
@@ -43,7 +43,7 @@ transposition to both result matrices when selected.
 function solve!(Z::AbstractArray{Complex{T}, 3}, Y::AbstractArray{Complex{T}, 3}, trace,
         model::FieldModel{T}, formulation::FEM, buffers,
         options::ComputationOptions{GmshBackend}) where {T <: Real}
-    primitives = scan(model, options)
+    primitives = run(model, options)
     if options.trace
         copyto!(trace.Z, primitives.Z)
         copyto!(trace.P, primitives.P)

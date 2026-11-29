@@ -421,7 +421,7 @@
         point = extension.FieldModel(problem, formulation, regular.gamma, κ)
         primitives = mktempdir() do folder
             cd(folder) do
-                return map(model -> extension.scan(model, options), (regular, point))
+                return map(model -> run(model, options), (regular, point))
             end
         end
         for quantity in (:Z, :P)
@@ -457,7 +457,7 @@
         primitives = mktempdir() do folder
             cd(folder) do
                 return map((Γ², Γ² + h, Γ² - h)) do w
-                    return extension.scan(
+                    return run(
                         extension.FieldModel(problem, FEM(; Γ = sqrt(w)), sqrt(w), κ),
                         options)
                 end
