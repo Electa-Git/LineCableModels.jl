@@ -224,8 +224,10 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Build the model of a computation at the longitudinal wavenumber `Γ` of the formulation's
-options. The model has no transverse wavenumbers, and the native files compute them.
+Build the model of a computation at the longitudinal wavenumber that the option `Γ` of the
+formulation prescribes. At each frequency it is zero for none, the value for a value, and
+the propagation constant of the medium for a medium. The model has no transverse
+wavenumbers, and the native files compute them.
 
 # Arguments
 
@@ -236,8 +238,10 @@ options. The model has no transverse wavenumbers, and the native files compute t
 
 - A validated [`FieldModel`](@ref) whose `kappa` is `()`.
 """
-function FieldModel(problem::LineParametersProblem, formulation::FEM)
-    return FieldModel(problem, formulation, formulation.options.Γ, ())
+function FieldModel(problem::LineParametersProblem{T}, formulation::FEM) where {T <: Real}
+    Γ = [Γx(formulation.options.Γ, Complex{T}(im * (2 * π * f)))
+         for f in problem.frequencies]
+    return FieldModel(problem, formulation, Γ, ())
 end
 
 """

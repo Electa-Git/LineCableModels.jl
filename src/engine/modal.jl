@@ -138,10 +138,11 @@ and [`secant`](@ref) finds the root of each mode from its predictor.
 # Arguments
 
 - `prescription`: `()` for none, a number \\[1/m\\], or the [`EarthLayer`](@ref) of a medium.
-- `formulation`: coaxial formulation, with a formula of [`Modes`](@ref) in its slot `modes`.
+- `formulation`: coaxial or finite-element formulation, with a formula of [`Modes`](@ref) in
+  its slot `modes`.
 - `buffers`: computation arrays of the frequency, with `Zin` \\[Ω/m\\] and `Pin` \\[m/F\\] filled
   and the point of the prescription set.
-- `input`: numerical cable geometry and reduction indices.
+- `input`: numerical input of the formulation.
 - `media`: the air and the equivalent earth at the frequency.
 - `s`: complex frequency, `j 2π f`, in \\[1/s\\].
 - `predicted`: the `LinearAlgebra.Eigen` of the predicted ``\\Gamma^2`` \\[1/m²\\] and current
@@ -164,10 +165,11 @@ function modes end
 # leave a mode above `convergence`, or give one eigenpair to two modes. Each mode then takes the
 # free eigenpair of Y Z nearest to its predictor, the nearest first. The modes of a cluster take
 # the vectors of its eigenvalues by their predicted vectors.
-function modes(::Union{Number, EarthLayer}, formulation::CoaxialFormulation, buffers,
-        input::CoaxialInput{T}, media, s, predicted::Eigen, κ, options) where {T <: Real}
+function modes(::Union{Number, EarthLayer}, formulation::Union{CoaxialFormulation, FEM},
+        buffers, input, media, s, predicted::Eigen{Complex{T}}, κ,
+        options) where {T <: Real}
     (; convergence) = options
-    m = length(input.kept)
+    m = length(predicted.values)
     C = Complex{T}
     Zx = Matrix{C}(undef, m, m)
     Yx = Matrix{C}(undef, m, m)
@@ -232,11 +234,11 @@ end
 # converge, or that shares its root and vector with another, divides out the roots of all
 # others. Its search runs above the cut and then across it, and the mode keeps a root that it
 # finds.
-function modes(::Tuple{}, formulation::CoaxialFormulation, buffers, input::CoaxialInput{T},
-        media, s, predicted::Eigen, κp, options) where {T <: Real}
+function modes(::Tuple{}, formulation::Union{CoaxialFormulation, FEM}, buffers, input,
+        media, s, predicted::Eigen{Complex{T}}, κp, options) where {T <: Real}
     (; earth) = buffers
     (; convergence, theta) = options
-    m = length(input.kept)
+    m = length(predicted.values)
     C = Complex{T}
     wp = predicted.values
     γ₁² = earth.ẑ[1] * earth.ŷ[1]
@@ -343,10 +345,11 @@ have a path.
 
 # Arguments
 
-- `formulation`: coaxial formulation, with a formula of [`Modes`](@ref) in its slot `modes`.
+- `formulation`: coaxial or finite-element formulation, with a formula of [`Modes`](@ref) in
+  its slot `modes`.
 - `M`: destination of the modal matrix, of the order of the kept conductors \\[Ω/m\\].
 - `buffers`: computation arrays of the frequency, with `Zin` \\[Ω/m\\] and `Pin` \\[m/F\\] filled.
-- `input`: numerical cable geometry and reduction indices.
+- `input`: numerical input of the formulation.
 - `media`: the air and the equivalent earth at the frequency.
 - `s`: complex frequency, `j 2π f`, in \\[1/s\\].
 - `predicted`: the `LinearAlgebra.Eigen` of the predicted ``\\Gamma^2`` \\[1/m²\\] and current
@@ -368,9 +371,10 @@ have a path.
   - `miss`: its distance from the root.
   - `κ`: its transverse wavenumbers \\[1/m\\].
 """
-function secant(formulation::CoaxialFormulation, M::AbstractMatrix{Complex{T}}, buffers,
-        input::CoaxialInput{T}, media, s, predicted::Eigen, mode::Integer, start::Complex,
-        crossing::Real, taken, near, options) where {T <: Real}
+function secant(formulation::Union{CoaxialFormulation, FEM},
+        M::AbstractMatrix{Complex{T}}, buffers, input, media, s, predicted::Eigen,
+        mode::Integer, start::Complex, crossing::Real, taken, near,
+        options) where {T <: Real}
     (; earth) = buffers
     (; evaluations, convergence) = options
     C = Complex{T}
@@ -438,10 +442,11 @@ integrals of the earth do not have a path.
 
 # Arguments
 
-- `formulation`: coaxial formulation, with a formula of [`Modes`](@ref) in its slot `modes`.
+- `formulation`: coaxial or finite-element formulation, with a formula of [`Modes`](@ref) in
+  its slot `modes`.
 - `M`: destination of the modal matrix, of the order of the kept conductors \\[Ω/m\\].
 - `buffers`: computation arrays of the frequency, with `Zin` \\[Ω/m\\] and `Pin` \\[m/F\\] filled.
-- `input`: numerical cable geometry and reduction indices.
+- `input`: numerical input of the formulation.
 - `media`: the air and the equivalent earth at the frequency.
 - `s`: complex frequency, `j 2π f`, in \\[1/s\\].
 - `b`: the branch point \\[1/m²\\].
@@ -459,9 +464,9 @@ integrals of the earth do not have a path.
   - `miss`: its distance from the root, relative to ``\\Gamma^2``.
   - `κ`: its transverse wavenumbers \\[1/m\\].
 """
-function secant(formulation::CoaxialFormulation, M::AbstractMatrix{Complex{T}}, buffers,
-        input::CoaxialInput{T}, media, s, b::Complex, start::Complex, taken, near,
-        options) where {T <: Real}
+function secant(formulation::Union{CoaxialFormulation, FEM},
+        M::AbstractMatrix{Complex{T}}, buffers, input, media, s, b::Complex, start::Complex,
+        taken, near, options) where {T <: Real}
     (; earth) = buffers
     (; evaluations, convergence) = options
     C = Complex{T}
@@ -513,7 +518,7 @@ belong to. Under a value or a medium prescribed, they are the pair of the point,
 - `step`: the modes of the frequency, as [`modes`](@ref) returns them.
 - `formulation`: formulas and formulation controls.
 - `buffers`: computation arrays of the frequency.
-- `input`: numerical cable geometry and reduction indices.
+- `input`: numerical input of the formulation.
 - `media`: the air and the equivalent earth at the frequency.
 - `s`: complex frequency, `j 2π f`, in \\[1/s\\].
 - `options`: computation controls.
@@ -523,8 +528,8 @@ belong to. Under a value or a medium prescribed, they are the pair of the point,
 - `Z`, with computed entries \\[Ω/m\\]. The method also fills `Y`.
 """
 function solve!(Z::AbstractMatrix{Complex{T}}, Y::AbstractMatrix{Complex{T}},
-        ::Union{Number, EarthLayer}, step, formulation::CoaxialFormulation, buffers,
-        input::CoaxialInput{T}, media, s, options) where {T <: Real}
+        ::Union{Number, EarthLayer}, step, formulation::Union{CoaxialFormulation, FEM},
+        buffers, input, media, s, options) where {T <: Real}
     copyto!(Y, step.Y)
     return copyto!(Z, step.Z)
 end
@@ -592,7 +597,7 @@ positive or small, so that the condition does not hold and the mode forms its pa
 - `step`: the modes of the frequency, as [`modes`](@ref) returns them.
 - `formulation`: formulas and formulation controls.
 - `buffers`: computation arrays of the frequency, with `Zin` \\[Ω/m\\] and `Pin` \\[m/F\\] filled.
-- `input`: numerical cable geometry and reduction indices.
+- `input`: numerical input of the formulation.
 - `media`: the air and the equivalent earth at the frequency.
 - `s`: complex frequency, `j 2π f`, in \\[1/s\\].
 - `options`: computation controls, with `convergence`.
@@ -603,7 +608,7 @@ positive or small, so that the condition does not hold and the mode forms its pa
   `nothing`.
 """
 function solve!(Z::AbstractMatrix{Complex{T}}, Y::AbstractMatrix{Complex{T}}, ::Tuple{},
-        step, formulation::CoaxialFormulation, buffers, input::CoaxialInput{T}, media, s,
+        step, formulation::Union{CoaxialFormulation, FEM}, buffers, input, media, s,
         options)::Union{Nothing, AbstractMatrix{Complex{T}}} where {T <: Real}
     (; earth) = buffers
     Ti = step.modes.vectors
@@ -696,9 +701,10 @@ discrete Fourier transform.
 - `roots`: destinations of the roots in two sets, each with `Γ` \\[1/m\\] and the current
   vectors `Ti`. On entry, the second set is NaN.
 - `problem`: cable system, earth, temperature, and frequencies.
-- `formulation`: coaxial formulas, with a formula of [`Modes`](@ref) in its slot `modes`.
+- `formulation`: coaxial or finite-element formulation, with a formula of [`Modes`](@ref) in
+  its slot `modes`.
 - `buffers`: preallocated material, matrix, and formula arrays.
-- `input`: numerical cable geometry and reduction indices.
+- `input`: numerical input of the formulation.
 - `options`: computation controls, with `evaluations`, `convergence`, `theta` and `depth`.
 
 # Returns
@@ -708,8 +714,8 @@ discrete Fourier transform.
 function solve!(
         Z::AbstractArray{Complex{T}, 3}, Y::AbstractArray{Complex{T}, 3},
         roots::NTuple{2, NamedTuple{(:Γ, :Ti)}}, problem::LineParametersProblem{T},
-        formulation::CoaxialFormulation{<:Modes.Formula}, buffers, input,
-        options::ComputationOptions
+        formulation::Union{CoaxialFormulation{<:Modes.Formula}, FEM{<:Modes.Formula}},
+        buffers, input, options::ComputationOptions
 ) where {T <: Real}
     (; earth) = buffers
     (; convergence, theta, depth) = options
@@ -717,11 +723,11 @@ function solve!(
     Γb, Tb = roots[2].Γ, roots[2].Ti
     C = Complex{T}
     m = size(Z, 1)
-    # What the earth formulas prescribe for the longitudinal wavenumber: none, one value, or a
-    # medium.
+    # What the formulation or its earth formulas prescribe for the longitudinal wavenumber:
+    # none, one value, or a medium.
     prescription = foldl((a, b) -> a === () ? b : a,
-        map(formula -> hasproperty(formula.options, :Γ) ? formula.options.Γ : (),
-            formulation.formulas))
+        map(options -> hasproperty(options, :Γ) ? options.Γ : (),
+            (formulation.options, map(formula -> formula.options, formulation.formulas)...)))
     M = Matrix{C}(undef, m, m)
     Zx = Matrix{C}(undef, m, m)
     Yx = Matrix{C}(undef, m, m)

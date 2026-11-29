@@ -370,9 +370,10 @@
                 for name in ("model_data.pro", "physical.geo", "model.geo")
                     @test isfile(joinpath(retained, "input", name))
                 end
-                for name in ("Z.tsv", "P.tsv")
-                    @test isfile(joinpath(retained, "results", name))
-                end
+                # The run of a model without transverse wavenumbers does not write a derivative.
+                @test readdir(joinpath(retained, "results")) == ["P.tsv", "Z.tsv", "jobs"]
+                @test !any(endswith(r"-d[ZP]\.tsv"),
+                    readdir(joinpath(retained, "results", "jobs")))
                 for k in eachindex(problem.frequencies)
                     index = lpad(k, 4, '0')
                     @test isfile(joinpath(retained, "mesh", "frequency-$index.msh"))
@@ -418,30 +419,55 @@
         regular = extension.FieldModel(problem, formulation)
         κ = sqrt.(regular.earth.ẑ .* regular.earth.ŷ .- transpose(regular.gamma) .^ 2)
         point = extension.FieldModel(problem, formulation, regular.gamma, κ)
-        primitives = map((regular, point)) do model
-            mktempdir() do directory
-                for name in ("input", "mesh", joinpath("results", "jobs"), "logs", "work")
-                    mkpath(joinpath(directory, name))
-                end
-                cp(
-                    joinpath(
-                        @__DIR__, "..", "..", "ext", "LineCableModelsGmshExt", "getdp"),
-                    joinpath(directory, "input", "getdp"))
-                write(joinpath(directory, "input", "model_data.pro"), model, options)
-                gmsh.initialize()
-                try
-                    geometry = build(extension.Geometry, model, options)
-                    write(joinpath(directory, "input", "physical.geo"), geometry)
-                    extension.mesh(directory, model, options)
-                    extension.scan(directory, model, options)
-                finally
-                    gmsh.finalize()
-                end
+        primitives = mktempdir() do folder
+            cd(folder) do
+                return map(model -> extension.scan(model, options), (regular, point))
             end
         end
         for quantity in (:Z, :P)
             computed, expected = getfield.(primitives, quantity)
             @test norm(computed - expected) <= 1e-6 * norm(expected)
+        end
+        # Only the run of a model with transverse wavenumbers solves and returns the derivatives.
+        @test keys.(primitives) == ((:Z, :P), (:Z, :P, :∂Z, :∂P))
+    end
+    # A model with transverse wavenumbers fixes the layers and the mesh of its run. The run
+    # returns the derivatives of Z and P with respect to Γ² at those wavenumbers. Two more runs
+    # keep the wavenumbers of the point and solve at Γ² ± h. Each run then meshes the design of
+    # the point. The truncation error of the central difference falls as h².
+    #
+    # For this pair of buried wires at 10 kHz, the build of record gives 2.6e-5 of ∂Z and 3.3e-5
+    # of ∂P at h = 0.01 |Γ²|. It gives 2.7e-7 and 3.5e-7 at a tenth of that step. The bound of
+    # 1e-4 is three times the truncation error. The rest allows Z and P to move by 5e-8 between
+    # two meshes of the design. The test above measures 1.6e-10 for such a move.
+    @testset "the derivatives with respect to Γ² are the central differences" begin
+        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
+        wire = build(CableDesign, "bare_wire",
+            Terminal(:core, Region(:core_metal, Circle(0.01), copper)))
+        system = build(CableSystem, [wire, wire],
+            [Placement(0.0, -1.0), Placement(1.0, -1.0)];
+            connections = [(core = 1,), (core = 2,)], id = "buried_pair", line_length = 1.0)
+        problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
+            frequencies = [1.0e4])
+        options = ComputationOptions(GmshBackend; workers = 1)
+        Γ² = (0.014 + 0.014im)^2
+        h = 0.01 * abs(Γ²)
+        regular = extension.FieldModel(problem, FEM(; Γ = sqrt(Γ²)))
+        κ = sqrt.(regular.earth.ẑ .* regular.earth.ŷ .- Γ²)
+        primitives = mktempdir() do folder
+            cd(folder) do
+                return map((Γ², Γ² + h, Γ² - h)) do w
+                    return extension.scan(
+                        extension.FieldModel(problem, FEM(; Γ = sqrt(w)), sqrt(w), κ),
+                        options)
+                end
+            end
+        end
+        for (derivative, quantity) in ((:∂Z, :Z), (:∂P, :P))
+            _, forward, backward = getfield.(primitives, quantity)
+            difference = (forward - backward) / 2h
+            @test norm(getfield(first(primitives), derivative) - difference) <=
+                  1e-4 * norm(difference)
         end
     end
     @testset "Caller-owned Gmsh session" begin

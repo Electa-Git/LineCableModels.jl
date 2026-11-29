@@ -236,9 +236,20 @@ end
             @test Engine.admittivity(FEM(), material, 50.0, 70.0) ==
                   Engine.admittivity(CoaxialFormulation(), material, 50.0, 70.0)
         end
-        @test FEM(; Γ = [complex(0.0, 1.0)]).options.Γ == [complex(0.0, 1.0)]
+        # The option Γ is none by default, as that of the earth formulas. It takes one value
+        # or a medium, as theirs does.
+        @test fem.options.Γ === ()
+        @test FEM(; Γ = 1.0e-3im).options.Γ === complex(0.0, 1.0e-3)
+        @test FEM(; Γ = EarthLayer(Inf, 1, 1)).options.Γ === EarthLayer(Inf, 1, 1)
+        @test_throws MethodError FEM(; Γ = [0.1im])
+        # The slot `modes` is none by default. A formula there enters the formulas.
+        @test fem.modes === ()
+        modal = FEM(; modes = :fan2009)
+        @test modal.modes === Engine.Modes.Formula(Val(:fan2009))
+        @test modal.formulas === (fem.formulas..., modal.modes)
+        @test modal === FEM(; modes = Engine.Modes.Formula(Val(:fan2009)))
+        @test_throws "unknown formula of the modes :nope" FEM(; modes = :nope)
         @test_throws DomainError FEM(; Γ = complex(NaN))
-        @test_throws DomainError FEM(; Γ = ComplexF64[])
     end
 
     @testset "the admittivity of a medium in one home" begin

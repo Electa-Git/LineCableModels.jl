@@ -173,6 +173,11 @@ outputs after every process stops, keep each log under `logs/`, and remove each 
 directory. Write the combined rows to `results/Z.tsv` and `results/P.tsv`.
 Set `LBT_DEFAULT_LIBS` to the ILP64 and LP64 OpenBLAS libraries for PETSc and MUMPS.
 
+For a model with transverse wavenumbers, each process also solves the derivative of each
+basis with respect to ``\\Gamma^2`` at fixed transverse wavenumbers. It uses the
+factorization of that basis. Here ``\\Gamma`` is the longitudinal wavenumber \\[1/m\\]. The
+scan then also writes the combined rows to `results/dZ.tsv` and `results/dP.tsv`.
+
 # Arguments
 
 - `directory`: run directory with `input/getdp/`, `input/model_data.pro`, and the meshes.
@@ -183,6 +188,10 @@ Set `LBT_DEFAULT_LIBS` to the ILP64 and LP64 OpenBLAS libraries for PETSc and MU
 
 - `Z`: series impedance in \\[Ω/m\\], indexed by response, basis, and frequency.
 - `P`: potential coefficient \\[Ω·m\\], with the same indices as `Z`.
+- `∂Z`: derivative ``\\partial Z/\\partial\\Gamma^2`` \\[Ω·m\\], with the same indices as
+  `Z`. Only a model with transverse wavenumbers returns it.
+- `∂P`: derivative ``\\partial P/\\partial\\Gamma^2`` \\[Ω·m³\\], with the same indices as
+  `Z`. Only a model with transverse wavenumbers returns it.
 
 # Errors
 
@@ -206,6 +215,8 @@ function scan(directory::AbstractString, model::FieldModel{T},
     nf = length(model.problem.frequencies)
     Z = Array{Complex{T}, 3}(undef, n, n, nf)
     P = Array{Complex{T}, 3}(undef, n, n, nf)
+    primitives = model.kappa === () ? (Z = Z, P = P) :
+                 (Z = Z, P = P, ∂Z = similar(Z), ∂P = similar(P))
     commands = Vector{Cmd}(undef, nf)
     logs = Vector{String}(undef, nf)
     labels = Vector{String}(undef, nf)
@@ -263,13 +274,15 @@ function scan(directory::AbstractString, model::FieldModel{T},
             mv(petsc_path, joinpath(directory, "logs", stem * "-petsc.log"))
         end
         rm(folder; recursive = true)
-        primitives = read(directory, model, k)
-        Z[:, :, k] = primitives.Z
-        P[:, :, k] = primitives.P
+        for (target, matrix) in zip(primitives, read(directory, model, k))
+            target[:, :, k] = matrix
+        end
         if !iszero(controls.MumpsErrorAnalysis)
             text = read(log_path, String)
             blocks = eachmatch(r"(?ms)^KSP Object:.*?(?=^KSP Object:|\z)", text)
-            for (basis, block) in enumerate(blocks)
+            # A basis has one solve for each pair of matrices: its own, then its derivative's.
+            for (index, block) in enumerate(blocks)
+                basis = cld(index, length(primitives) ÷ 2)
                 pattern = r"RINFOG\(7\),\s*RINFOG\(8\)\s*\(backward error est\):\s*([^,\s]+),\s*(\S+)"
                 found = match(pattern, block.match)
                 if found === nothing
@@ -291,7 +304,7 @@ function scan(directory::AbstractString, model::FieldModel{T},
         end
     end
     header = "frequency_index\tfrequency_hz\tresponse_terminal\tbasis_terminal\treal\timaginary"
-    for name in ("Z", "P")
+    for (name, _) in zip(("Z", "P", "dZ", "dP"), primitives)
         open(joinpath(directory, "results", name * ".tsv"), "w") do io
             println(io, header)
             for k in eachindex(model.problem.frequencies), basis in 1:n
@@ -305,7 +318,7 @@ function scan(directory::AbstractString, model::FieldModel{T},
             return
         end
     end
-    return (Z = Z, P = P)
+    return primitives
 end
 
 """
@@ -317,6 +330,21 @@ frequency within `16eps(T)` relative tolerance. Report the earth domain ceiling 
 transverse cutoff from the native PML row as warnings. Warn also of a layer meshed with
 fewer intervals than its design asks.
 
+For a model with transverse wavenumbers, read also the derivatives of the two matrices with
+respect to ``\\Gamma^2`` at fixed transverse wavenumbers, with the same checks. Here
+``\\Gamma`` is the longitudinal wavenumber \\[1/m\\]. The native files evaluate
+
+```math
+\\frac{\\partial P_{ij}}{\\partial\\Gamma^2} = P_{ij}', \\qquad
+\\frac{\\partial Z_{ij}}{\\partial\\Gamma^2} =
+    K_{ij}' - \\frac{V_i}{I_j} + P_{ij} + \\Gamma^2 P_{ij}',
+```
+
+where ``I_j`` is the current of basis ``j`` \\[A\\] and ``V_i`` is the floating potential of
+terminal ``i`` divided by ``\\Gamma`` \\[V·m\\]. A prime denotes a quantity evaluated with
+the derivative of the solution of basis ``j`` in ``\\Gamma^2``. ``K_{ij}`` is the
+longitudinal drive \\[Ω/m\\], with ``Z_{ij} = K_{ij} + \\Gamma^2 P_{ij}``.
+
 # Arguments
 
 - `directory`: run directory with the native output files.
@@ -327,12 +355,17 @@ fewer intervals than its design asks.
 
 - `Z`: series impedance in \\[Ω/m\\], indexed by response and basis terminal.
 - `P`: potential coefficient \\[Ω·m\\], with the same indices as `Z`.
+- `∂Z`: derivative ``\\partial Z/\\partial\\Gamma^2`` \\[Ω·m\\], with the same indices as
+  `Z`. Only a model with transverse wavenumbers returns it.
+- `∂P`: derivative ``\\partial P/\\partial\\Gamma^2`` \\[Ω·m³\\], with the same indices as
+  `Z`. Only a model with transverse wavenumbers returns it.
 
 # Errors
 
 - Throws `ErrorException` for an absent file or malformed row.
-- Throws `ErrorException` for inconsistent indices or frequency, duplicate responses, or
-  nonfinite values.
+- Throws `ErrorException` for inconsistent indices or frequency, or duplicate responses.
+- Throws `DomainError` for a nonfinite value of a matrix. The run did not solve the
+  finite-element problem at its wavenumbers.
 
 The error identifies the file and the failed check.
 """
@@ -341,6 +374,8 @@ function Base.read(directory::AbstractString, model::FieldModel{T}, k::Integer) 
     frequency = model.problem.frequencies[k]
     Z = Matrix{Complex{T}}(undef, n, n)
     P = Matrix{Complex{T}}(undef, n, n)
+    primitives = model.kappa === () ? (Z = Z, P = P) :
+                 (Z = Z, P = P, ∂Z = similar(Z), ∂P = similar(P))
     for basis in 1:n
         stem = @sprintf("getdp-f%04d-b%04d", k, basis)
         path = joinpath(directory, "results", "jobs", stem * ".done")
@@ -363,7 +398,8 @@ function Base.read(directory::AbstractString, model::FieldModel{T}, k::Integer) 
         entries[4] == basis || error("$path: completion basis does not match $basis")
         entries[5] == n || error("$path: completion terminal count does not match $n")
         iszero(entries[6]) || error("$path: completion field map flag must be zero")
-        for (name, target) in (("Z", Z), ("P", P))
+        # A model without transverse wavenumbers has no derivative to read.
+        for (name, target) in zip(("Z", "P", "dZ", "dP"), primitives)
             path = joinpath(directory, "results", "jobs", stem * "-$name.tsv")
             isfile(path) || error("$path: matrix file is missing")
             lines = readlines(path)
@@ -376,7 +412,8 @@ function Base.read(directory::AbstractString, model::FieldModel{T}, k::Integer) 
                 for part in parts
                     number = tryparse(Float64, part)
                     number === nothing && error("$path: malformed value in row $index")
-                    isfinite(number) || error("$path: nonfinite value in row $index")
+                    isfinite(number) || throw(DomainError(number,
+                        "$path: nonfinite value in row $index"))
                     push!(entries, number)
                 end
                 entries[1] == k || error("$path: frequency index in row $index must be $k")
@@ -425,5 +462,5 @@ function Base.read(directory::AbstractString, model::FieldModel{T}, k::Integer) 
         for (direction, layer) in enumerate((:side, :top, :bottom))
         if asked[direction] > meshed[direction])...
     end
-    return (Z = Z, P = P)
+    return primitives
 end

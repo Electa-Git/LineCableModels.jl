@@ -32,7 +32,9 @@ using LineCableModels.BaseGeometry: Placement, support, Segment, Arc, EllipticAr
                                     turn, parallel,
                                     dimension, lowest, area, apsides, istangent
 import LineCableModels.Engine: solve!
+import LineCableModels.Engine: modal!, to_buffer!
 using LineCableModels.Engine: GmshBackend, FEM, LineParametersProblem, LineParameters,
+                              PropagationParameters, Modes, Γx,
                               bundle!, eliminate!, factorize!, transposition!, admittivity,
                               domain, initialize_buffers, reductions,
                               μ₀
@@ -43,6 +45,7 @@ include("geometry.jl")
 include("mesh.jl")
 include("getdp.jl")
 include("result.jl")
+include("modal.jl")
 
 """
 $(TYPEDSIGNATURES)
@@ -70,6 +73,11 @@ Return the declared computation options of the Gmsh backend.
 - `getdp_verbosity`: GetDP's `-v` level, from 0 to 5.
 - `overrides`: native expert controls by native name, each at its default in
   [`OVERRIDES`](@ref).
+- `evaluations`: the largest number of evaluations of the modal matrix in one search of the
+  loop of the modes. Each evaluation is a finite-element run.
+- `convergence`: the largest relative distance of a solved ``\\Gamma^2`` from its root.
+- `theta`: the largest distance of a mode from its predictor in an accepted step.
+- `depth`: the largest number of halvings of a step.
 """
 function defaults(::Type{GmshBackend})
     return (mesh_size_factor = 1.0,
@@ -81,7 +89,11 @@ function defaults(::Type{GmshBackend})
         trace = false,
         gmsh_verbosity = 2,
         getdp_verbosity = 2,
-        overrides = map(entry -> entry.default, OVERRIDES))
+        overrides = map(entry -> entry.default, OVERRIDES),
+        evaluations = 40,
+        convergence = 1e-5,
+        theta = 0.25,
+        depth = 4)
 end
 
 """
@@ -119,7 +131,50 @@ function compute(::GmshBackend, problem::LineParametersProblem, formulation::FEM
     validate(mapped, formulation)
     validate(domain(mapped, formulation.options), formulation)
     model = FieldModel(mapped, formulation)
-    path = directory(mapped)
+    plan = reductions(mapped.system, formulation.options)
+    n = length(model.label)
+    m = length(plan.kept)
+    nf = length(mapped.frequencies)
+    Z = Array{ComplexF64, 3}(undef, m, m, nf)
+    Y = Array{ComplexF64, 3}(undef, m, m, nf)
+    trace = options.trace ?
+            (Z = Array{ComplexF64, 3}(undef, n, n, nf),
+        P = Array{ComplexF64, 3}(undef, n, n, nf)) :
+            (Z = Array{ComplexF64, 3}(undef, 0, 0, 0),
+        P = Array{ComplexF64, 3}(undef, 0, 0, 0))
+    buffers = initialize_buffers(eliminate!, Float64, plan.kept, plan.eliminated)
+    solve!(Z, Y, trace, model, formulation, buffers, options)
+    return LineParameters{Float64}(Z, Y, mapped.frequencies, plan.terminals,
+        mapped.system.line_length, formulation, trace)
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Run the finite-element computation of `model` and return its primitive matrices. Create
+the run directory and write the native inputs. Build the geometry of the cross-section and
+mesh it at every frequency. Then scan the frequencies with GetDP by the method on the run
+directory. Remove the run directory after the scan, or keep it where
+`options.keep_run_directory` is set.
+
+# Arguments
+
+- `model`: field model with the problem, the materials and the wavenumbers.
+- `options`: mesh, solver, and run-directory controls.
+
+# Returns
+
+- The primitive matrices of the terminals at every frequency, as the method on the run
+  directory returns them.
+
+# Errors
+
+- Throws for unavailable native executables.
+- Retains the run directory on failure. Native process errors identify the frequency and
+  log, with its last twenty lines.
+"""
+function scan(model::FieldModel, options::ComputationOptions{GmshBackend})
+    path = directory(model.problem)
     for name in (joinpath("input", "getdp"), "mesh", joinpath("results", "jobs"),
         "logs", "work")
         mkpath(joinpath(path, name))
@@ -140,27 +195,13 @@ function compute(::GmshBackend, problem::LineParametersProblem, formulation::FEM
     models = Set(gmsh.model.list())
     terminal = gmsh.option.getNumber("General.Terminal")
     verbosity = gmsh.option.getNumber("General.Verbosity")
-    result = try
+    primitives = try
         gmsh.option.setNumber("General.Terminal", options.gmsh_verbosity > 0 ? 1 : 0)
         gmsh.option.setNumber("General.Verbosity", options.gmsh_verbosity)
         geometry = build(Geometry, model, options)
         write(joinpath(path, "input", "physical.geo"), geometry)
         mesh(path, model, options)
-        plan = reductions(mapped.system, formulation.options)
-        n = length(model.label)
-        m = length(plan.kept)
-        nf = length(mapped.frequencies)
-        Z = Array{ComplexF64, 3}(undef, m, m, nf)
-        Y = Array{ComplexF64, 3}(undef, m, m, nf)
-        trace = options.trace ?
-                (Z = Array{ComplexF64, 3}(undef, n, n, nf),
-            P = Array{ComplexF64, 3}(undef, n, n, nf)) :
-                (Z = Array{ComplexF64, 3}(undef, 0, 0, 0),
-            P = Array{ComplexF64, 3}(undef, 0, 0, 0))
-        buffers = initialize_buffers(eliminate!, Float64, plan.kept, plan.eliminated)
-        solve!(Z, Y, trace, path, model, formulation, buffers, options)
-        LineParameters{Float64}(Z, Y, mapped.frequencies, plan.terminals,
-            mapped.system.line_length, formulation, trace)
+        scan(path, model, options)
     finally
         if owned
             gmsh.finalize()
@@ -180,7 +221,7 @@ function compute(::GmshBackend, problem::LineParametersProblem, formulation::FEM
         rm(path; recursive = true)
         isempty(readdir(dirname(path))) && rm(dirname(path))
     end
-    return result
+    return primitives
 end
 
 end

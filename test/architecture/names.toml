@@ -275,7 +275,7 @@ CoaxialFormulation = "the methodology of concentric tubes: the formula of each s
 "@air" = "the selection of the air domain of an earth slot, merged with the tags after it"
 "@earth" = "the selection of the earth domain of an earth slot, merged with the tags after it"
 "@mixed" = "the selection of the mixed domain of an earth slot, merged with the tags after it"
-FEM = "the laws, the equivalent earth and the options of the finite-element computation of line parameters"
+FEM = "the laws, the equivalent earth, the formula of the modes and the options of the finite-element computation of line parameters"
 LineParameters = "the series impedance and shunt admittance per unit length of a line at each frequency, with the labels of its rows and the formulation"
 admittivity = "the admittivity of a medium: of a material at a frequency and a temperature, by the law of its class in the formulation, a conductor's from its resistivity at the temperature and its permittivity; of an earth layer, or of a resistivity and a relative permittivity, at a complex frequency, the conductivity plus the complex frequency times the permittivity"
 domain = "the closed interval of each quantity by its key: where a formula holds, or what a computation presents to the formulas of its formulation"
@@ -300,11 +300,11 @@ alpha = "the real part of the root of each mode of a line in its modes, its atte
 beta = "the imaginary part of the root of each mode of a line in its modes, its phase constant at a frequency of its line parameters [rad/m]"
 velocity = "2πf over the imaginary part of the root of each mode of a line in its modes, its phase velocity at a frequency of its line parameters [m/s]"
 "modal!" = "the modal matrix at the point in the buffers, written into a matrix the caller gives: of an earth-return formula, its term of the modal equation; of a formulation, the line's, Z − Γx² Y⁻¹, and into a second matrix that the caller gives, its derivative in Γx"
+"Γx" = "the longitudinal wavenumber that the prescription of a formulation or of its earth formulas gives at a complex frequency: zero for none, the value written, or the propagation constant of a medium"
 
 [register.Engine.private]
 modes = "the modes of a line at one frequency continued from the predicted ones, the roots Γ² of its modal equation with their current vectors: under a prescription the eigenpairs of Y Z at the point by the formula of the slot modes, under none the root of each mode by secant"
 secant = "the root Γ² of the modal equation by the secant method: from the predictor of one mode, above the cut of the air and then across it, or the root that issues from a branch point b of the modal matrix, in v = √(b − Γ²)"
-"Γx" = "the longitudinal wavenumber that the prescription of the earth formulas gives at a complex frequency: zero for none, the value written, or the propagation constant of a medium"
 "assemble!" ="write a matrix pair by pair from the formula of each pair's domain in a slot, air, earth or mixed, for the quantity of a tag"
 
 [register."Engine.InternalImpedance".public]
@@ -459,7 +459,7 @@ compartments = "the course of wires tangent to the inner circle of a fill: its c
 "strips!" = "the four-sided strips of a conducting region, one per curve of each path of its contour, between the curve and its parallel at the depth of its section, each with the drawn pieces of its two sides, its spokes, corners and depth, recorded for the region, and the core inside the parallels; refused at a reflex corner"
 anchor = "the measurement anchor of terminal t: the first probe point inside its metal, upward from the lowest point of each of its regions at the offsets of its dimension, for a shift of 0 and 1 % of the terminal's smallest dimension; refused when none is"
 curves = "the boundary curves of plane surfaces, sorted"
-scan = "scan the frequencies of a problem with GetDP: at most workers processes, one per frequency, from the meshes of the run directory, each process's job files read when it exits, results/Z.tsv and results/P.tsv written after the last, the primitive Z in Ω/m and P in Ω·m of every frequency returned by terminal"
+scan = "scan the frequencies of a problem with GetDP: at most workers processes, one per frequency, from the meshes of the run directory, each process's job files read when it exits, results/Z.tsv and results/P.tsv written after the last, the primitive Z in Ω/m and P in Ω·m of every frequency returned by terminal, with their derivatives in Γ² for a model that gives its transverse wavenumbers; on a model alone, the run from nothing: the run directory, the native inputs, the geometry and the meshes, then that scan, then the directory removed or kept"
 section = "the mesh parameters of a region of a model under the native controls: its size target, the width of its conductor's law, the divisions of that width for the bulk, the fraction of it that the boundary layer may take, and the depth of its strips, zero without strips; a round region by its radius and a strip by its sides and its `dimension`, each at the target of its construction, a strand or a region laid alone; a round wire that its group pressed by its radius, with no part of it for the boundary layer; an annular one by its thickness, a patched passive annulus at least at the arc of one of its segments; of a placed region by its declared primitive, or, when the primitive is an Offset, by its resolved shape: a layer by its thickness `dimension`, a fill by its container's"
 
 # LineCableModelsMeasurementsExt defines no name: its methods extend Commons' nominal and SpecialFunctions' Bessel functions.

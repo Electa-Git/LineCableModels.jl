@@ -27,6 +27,14 @@ Jacobian { { Name Plain; Case { { Region All; Jacobian Vol; } } } }
 // The longitudinal drive K=-(U+Gamma^2 V)/I (U aliases w) and series coefficient obey
 // Z=K+Gamma^2*P. For PEC contours K=(j omega A-Gamma^2 V)/I.
 //
+// Continued=1 takes the layers from the transverse wavenumbers of the model data. The system is then
+// A = A0 + Gamma^2 A1 on its mesh. Each column x has the derivative x' = dx/d(Gamma^2), which solves
+// A x' = -A1 x on the column's factors. K[x] is the drive above, and V[x] and P[x] belong to a solution x.
+// dK/d(Gamma^2) = K[x'] - V[x]/I.
+// dP/d(Gamma^2) = P[x'].
+// dZ/d(Gamma^2) = dK/d(Gamma^2) + P[x] + Gamma^2 P[x'].
+// Both metal models have these forms. K is linear in the solution, and Gamma^2 multiplies V alone in it.
+//
 // Reference: G. Ciuprina and R. V. Sabriego, "Electric circuit element boundary
 // conditions for electromagneto-quasistatic and full wave models in A, phi
 // potentials and their finite element implementation", J. Math. Ind. 14, 27
@@ -344,6 +352,19 @@ Formulation {
         Galerkin { [-gamma2[] * seZ[] * Dof{v}, {v}];
           In DomainMedia_Ele; Jacobian Vol; Integration I1; }
       EndIf
+      If(Continued)
+        // The derivative has the right-hand side -A1 x. Its terms are the four Gamma^2 terms above with
+        // gamma2[] -> 1 and Dof{q} -> the column's solution {q}. GetDP moves a term without Dof to the
+        // right-hand side with a minus. $FEMDerivative is 1 only while GetDP generates that right-hand side.
+        Galerkin { [-$FEMDerivative * nuPml[] * (Vector[0,0,1] /\ {bt}), {d a}];
+          In DomainMedia_Ele; Jacobian Vol; Integration I1; }
+        Galerkin { [-$FEMDerivative * seZ[] * {v} * Vector[0,0,1], {a}];
+          In DomainMedia_Ele; Jacobian Vol; Integration I1; }
+        Galerkin { [$FEMDerivative * (Vector[0,0,1] /\ (nuPml[] * (Vector[0,0,1] /\ {bt}))), {bt}];
+          In DomainMedia_Ele; Jacobian Vol; Integration I1; }
+        Galerkin { [-$FEMDerivative * seZ[] * {v}, {v}];
+          In DomainMedia_Ele; Jacobian Vol; Integration I1; }
+      EndIf
       GlobalTerm { [-FEMTerminalDrive[], {V}]; In Terminals; }
     }
   }
@@ -405,6 +426,9 @@ Macro FEMScan
       // The scan index prevents failures due to a time range. SetFrequency owns physics.
       SetTime[FrequencyIndex];
       Evaluate[$FEMFirstSolve = 1];
+      If(Continued)
+        Evaluate[$FEMDerivative = 0];
+      EndIf
       For basis_slot In {0:#RequestedBases()-1}
         basis = RequestedBases(basis_slot);
         Evaluate[$FEMBasisTerminal = basis];
@@ -414,6 +438,18 @@ Macro FEMScan
           PostOperation[FEMWriteMaps~{basis}];
         EndIf
         Evaluate[$FEMOutputEnd = GetWallClockTime[]];
+        If(Continued)
+          // FEMAppendRaw has written the column's outputs. The column's solution is the source of the
+          // derivative, which then replaces it in the system. The drive of each terminal is zero while
+          // GetDP generates the right-hand side.
+          Evaluate[$FEMBasisTerminal = 0];
+          Evaluate[$FEMDerivative = 1];
+          GenerateRHSGroup[Sys_FEM, DomainMedia_Ele];
+          SolveAgain[Sys_FEM];
+          Evaluate[$FEMDerivative = 0];
+          Evaluate[$FEMBasisTerminal = basis];
+          PostOperation[FEMAppendDerivative~{basis}];
+        EndIf
         PostOperation[FEMCompleteColumn~{basis}];
         Evaluate[$FEMFirstSolve = 0];
       EndFor
@@ -523,6 +559,8 @@ For basis_slot In {0:#RequestedBases()-1}
   RawZPath = StrCat[RawJobDirectory, "/", ColumnStem, "-Z.tsv"];
   RawScalarPath = StrCat[RawJobDirectory, "/", ColumnStem, "-Pscalar.tsv"];
   RawPPath = StrCat[RawJobDirectory, "/", ColumnStem, "-P.tsv"];
+  RawDZPath = StrCat[RawJobDirectory, "/", ColumnStem, "-dZ.tsv"];
+  RawDPPath = StrCat[RawJobDirectory, "/", ColumnStem, "-dP.tsv"];
   TimingPath = StrCat[RawJobDirectory, "/", ColumnStem, "-timing.tsv"];
   CompletePath = StrCat[RawJobDirectory, "/", ColumnStem, ".done"];
 If(PlotFieldMaps)
@@ -597,6 +635,10 @@ PostOperation {
             $FEMBasisTerminal,$FEMScalarRe,$FEMScalarIm},
           Format "%g	%.17g	%g	%g	%.17g	%.17g",
           File RawScalarPath, AppendToExistingFile 1];
+        If(Continued)
+          Print[{$FEMScalar~{response_terminal}~{basis} = Complex[$FEMScalarRe, $FEMScalarIm]},
+            Format "%g", File ""];
+        EndIf
         Print[ReZ, OnRegion Terminal~{response_terminal}, Format Table,
           File "", StoreInVariable $FEMRawRe];
         Print[ImZ, OnRegion Terminal~{response_terminal}, Format Table,
@@ -627,6 +669,48 @@ PostOperation {
   }
 
 }
+
+If(Continued)
+PostOperation {
+  // The prints of FEMAppendRaw with the derivative in the solution. Its voltage gradient replaces the column's
+  // in the stored field. The same line integrals then give dP/d(Gamma^2).
+  { Name FEMAppendDerivative~{basis}; NameOfPostProcessing FEMFields;
+    LastTimeStepOnly 1;
+    Format Table;
+    NoMesh 1;
+    Operation {
+      DeleteFile[RawDZPath];
+      DeleteFile[RawDPPath];
+      Print[voltage_gradient, OnElementsOf VoltageSamplingElements, Format Gmsh,
+        StoreInField 100000+basis, File "", NoMesh 0];
+      For response_terminal In {1:NumTerminals}
+        Print[ReZ, OnRegion Terminal~{response_terminal}, Format Table,
+          File "", StoreInVariable $FEMRawRe];
+        Print[ImZ, OnRegion Terminal~{response_terminal}, Format Table,
+          File "", StoreInVariable $FEMRawIm];
+        Print[ReVoltageLine~{basis}[MeasurementLine~{response_terminal}], OnGlobal,
+          File "", StoreInVariable $FEMLineRe];
+        Print[ImVoltageLine~{basis}[MeasurementLine~{response_terminal}], OnGlobal,
+          File "", StoreInVariable $FEMLineIm];
+        Print[{$FEMFrequencyIndex, $FEMFrequencyHz, response_terminal,
+            $FEMBasisTerminal,
+            $FEMLineRe/UnitSource,
+            $FEMLineIm/UnitSource},
+          Format "%g	%.17g	%g	%g	%.17g	%.17g",
+          File RawDPPath, AppendToExistingFile 1];
+        Print[{$FEMDerivativeZ = Complex[$FEMRawRe, $FEMRawIm] - $FEMScalar~{response_terminal}~{basis}
+            + $FEMP~{response_terminal}~{basis}
+            + gamma2[]*Complex[$FEMLineRe/UnitSource, $FEMLineIm/UnitSource]},
+          Format "%g", File ""];
+        Print[{$FEMFrequencyIndex, $FEMFrequencyHz, response_terminal,
+            $FEMBasisTerminal, Re[$FEMDerivativeZ], Im[$FEMDerivativeZ]},
+          Format "%g	%.17g	%g	%g	%.17g	%.17g",
+          File RawDZPath, AppendToExistingFile 1];
+      EndFor
+    }
+  }
+}
+EndIf
 
 PostOperation {
   { Name FEMCompleteColumn~{basis}; NameOfPostProcessing FEMFields;

@@ -208,7 +208,8 @@ The prescription of the earth formulas sets the modal condition. Under a written
 the formulas prescribe none, each mode solves the modal equation with its own `Γ`. The solved
 modes then give `Z` and `Y` wherever they form a pair, and `parameters` leaves out each other
 frequency. `roots` still stores the roots that the solve found there. An entry is NaN where
-its search did not find a root.
+its search did not find a root. The finite-element formulation takes the slot `modes` too,
+with the same prescription in its own option `Γ`.
 
 `roots[1]` holds the modes of the line, one per conductor, and `Yc`, `H`, [`alpha`](@ref),
 [`beta`](@ref) and [`velocity`](@ref) read them. `roots[2]` holds the root that issues from

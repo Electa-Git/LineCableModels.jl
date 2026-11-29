@@ -30,7 +30,6 @@ transposition to both result matrices when selected.
 - `Z`: destination for the series impedances in \\[Ω/m\\], by row, column, and frequency.
 - `Y`: destination shunt admittances \\[S/m\\], in the same order.
 - `trace`: destinations for primitive `Z` \\[Ω/m\\] and `P` \\[Ω·m\\] by terminal.
-- `directory`: run directory with inputs and meshes.
 - `model`: field model with the problem and terminal order.
 - `formulation`: material laws and reduction controls.
 - `buffers`: preallocated `M_r`, `M_ee`, `M_ke`, `M_ek`, `identity`, and `pivots` arrays
@@ -42,9 +41,9 @@ transposition to both result matrices when selected.
 - `Z`, with computed entries. Also fill `Y` and the selected trace arrays.
 """
 function solve!(Z::AbstractArray{Complex{T}, 3}, Y::AbstractArray{Complex{T}, 3}, trace,
-        directory::AbstractString, model::FieldModel{T}, formulation::FEM, buffers,
+        model::FieldModel{T}, formulation::FEM, buffers,
         options::ComputationOptions{GmshBackend}) where {T <: Real}
-    primitives = scan(directory, model, options)
+    primitives = scan(model, options)
     if options.trace
         copyto!(trace.Z, primitives.Z)
         copyto!(trace.P, primitives.P)

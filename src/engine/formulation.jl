@@ -241,11 +241,13 @@ $(TYPEDEF)
 
 Select the material laws for a finite-element line-parameters computation, with the
 longitudinal wavenumber `Γ` \\[1/m\\] and matrix reductions as options. The Gmsh extension
-supplies the field solver.
+supplies the field solver. With a formula in the slot `modes`, the computation gives the line
+in its modes.
 
 $(TYPEDFIELDS)
 """
 struct FEM{
+    M <: Union{Tuple{}, Modes.Formula},
     K <: InsulationAdmittance.Formula,
     S <: SemiconAdmittance.Formula,
     R <: Resistivity.Formula,
@@ -264,32 +266,37 @@ struct FEM{
     earth_properties::P
     "Model of the equivalent earth of the layers below the air."
     equivalent_earth::E
+    "Formula that continues the modes from one frequency to the next, or none, `()`."
+    modes::M
     "Formulas of the slots, which a computation validates against its problem."
     formulas::L
     "Options: the longitudinal wavenumber `Γ` \\[1/m\\] and the reductions."
     options::O
     function FEM(insulation_admittance::K, semicon_admittance::S, resistivity::R,
-            earth_properties::P, equivalent_earth::E,
+            earth_properties::P, equivalent_earth::E, modes::M,
             options::O) where {
             K <: InsulationAdmittance.Formula,
             S <: SemiconAdmittance.Formula,
             R <: Resistivity.Formula,
             P <: EarthProperties.Formula,
             E <: EarthProperties.Formula,
+            M <: Union{Tuple{}, Modes.Formula},
             O <: FormulationOptions{FEM}
     }
         validate(earth_properties, EarthLayer)
         validate(equivalent_earth, EarthModel)
-        formulas = (insulation_admittance, semicon_admittance, resistivity,
+        # The laws, and the formula of the modes where the slot has one.
+        laws = (insulation_admittance, semicon_admittance, resistivity,
             earth_properties, equivalent_earth)
-        return new{K, S, R, P, E, typeof(formulas), O}(
+        formulas = modes === () ? laws : (laws..., modes)
+        return new{M, K, S, R, P, E, typeof(formulas), O}(
             insulation_admittance, semicon_admittance, resistivity,
-            earth_properties, equivalent_earth, formulas, options)
+            earth_properties, equivalent_earth, modes, formulas, options)
     end
 end
 
 function defaults(::Type{FEM})
-    return (Γ = complex(0.0), bundle = true, kron = true, transposition = false)
+    return (Γ = (), bundle = true, kron = true, transposition = false)
 end
 
 """
@@ -307,7 +314,11 @@ Other keywords set the formulation options.
 - `earth_properties`: frequency law of each earth layer. Default: `:constant`.
 - `equivalent_earth`: model of the equivalent earth of the layers below the air. Default:
   `:bottommost`.
-- `Γ`: longitudinal wavenumber \\[1/m\\], one value or one per frequency. Default: `0`.
+- `modes`: formula that continues the modes from one frequency to the next, a formula of
+  [`Modes`](@ref). Default: none, `()`.
+- `Γ`: longitudinal wavenumber \\[1/m\\]: one value, or the [`EarthLayer`](@ref) of a medium,
+  whose propagation constant it then is. Default: none, `()`. Without a formula in `modes`,
+  none computes at `Γ = 0`. With one, the modes solve `Γ`.
 - `bundle`: merge conductors with the same positive connection index. Default: `true`.
 - `kron`: remove conductors with connection index zero by [`eliminate!`](@ref). Default:
   `true`.
@@ -322,15 +333,17 @@ Other keywords set the formulation options.
 - Throws `ArgumentError` for an unknown formula identifier or option.
 - Throws `DomainError` for a model of the equivalent earth in `earth_properties`, or a law in
   `equivalent_earth`.
-- Throws `DomainError` when `Γ` is empty or nonfinite.
+- Throws `DomainError` when `Γ` is nonfinite.
 """
 function FEM(; insulation_admittance = :default, semicon_admittance = :default,
-        resistivity = :default, earth_properties = :default, equivalent_earth = :default, kw...)
+        resistivity = :default, earth_properties = :default, equivalent_earth = :default,
+        modes = (), kw...)
     return FEM(select(FEM, Val(:insulation_admittance), insulation_admittance),
         select(FEM, Val(:semicon_admittance), semicon_admittance),
         select(FEM, Val(:resistivity), resistivity),
         select(FEM, Val(:earth_properties), earth_properties),
-        select(FEM, Val(:equivalent_earth), equivalent_earth), FormulationOptions(FEM; kw...))
+        select(FEM, Val(:equivalent_earth), equivalent_earth),
+        select(FEM, Val(:modes), modes), FormulationOptions(FEM; kw...))
 end
 
 # A Symbol lifts to its tag and a pair to its tag with options. A formula stands, and so does
@@ -420,14 +433,6 @@ function select(::Type{CoaxialFormulation},
         map(place -> select(CoaxialFormulation, slot, place).air, selection))
 end
 
-# Γ is one finite value, or one finite value per frequency.
-function validate(options::FormulationOptions{FEM})
-    Γ = options.Γ
-    !isempty(Γ) && all(isfinite, Γ) || throw(DomainError(Γ,
-        "the option Γ must be finite: one value, or one value per frequency"))
-    return options
-end
-
 # The highest order is a nonnegative integer.
 function validate(options::FormulationOptions{<:Union{
         InternalImpedance.Formula{:schelkunoff1934}, InsulationImpedance.Formula,
@@ -440,9 +445,7 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Check the prescribed longitudinal wavenumber of the finite-element formulation against the
-frequencies, and the problem against each formula of the formulation. A vector `Γ` has one
-entry per frequency.
+Check the problem against each formula of the formulation.
 
 # Arguments
 
@@ -455,8 +458,6 @@ entry per frequency.
 
 # Errors
 
-- Throws `DimensionMismatch` when a vector `Γ` of the finite-element formulation and the
-  frequency vector have different lengths.
 - Throws the errors of
   [`validate(problem, ::EarthReturn.Formula{:martins2026})`](@ref validate).
 - Throws `DomainError` when a terminal has no conductor region of finite resistivity.
@@ -466,12 +467,6 @@ entry per frequency.
 """
 function validate(problem::LineParametersProblem,
         formulation::Union{CoaxialFormulation, FEM})
-    # The finite-element formulation has a wavenumber of its own. The coaxial one has none.
-    Γ = hasproperty(formulation.options, :Γ) ? formulation.options.Γ : ()
-    Γ === () || ndims(Γ) == 0 || length(Γ) == length(problem.frequencies) ||
-        throw(DimensionMismatch(
-            "the option Γ has $(length(Γ)) values for $(length(problem.frequencies)) " *
-            "frequencies"))
     map(formula -> validate(problem, formula), formulation.formulas)
     return problem
 end

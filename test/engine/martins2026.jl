@@ -378,7 +378,6 @@ using SpecialFunctions: besseli, besselk
         build(CableSystem, [wire, wire], [Placement(0.0, -1.0), Placement(0.085, -1.0)];
             connections = [(core = 1,), (core = 2,)], id = "pair", line_length = 1.0),
         homogeneous(rho = 0.1); frequencies = [1.0e3, 1.0e4, 1.0e5])
-    @test_throws DimensionMismatch Engine.validate(buried, FEM(; Γ = [0.1im, 0.2im]))
     # The formula computes cables in contact, with no guard between them. After the first call,
     # the preparation does not allocate: its LU decomposition writes into the block's pivots.
     contact = LineCableModels.Engine.EarthReturn.Formula(Val(:martins2026))

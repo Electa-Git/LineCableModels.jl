@@ -36,8 +36,8 @@ end
 """
     Γx(Γ, s)
 
-Return the longitudinal wavenumber that the prescription `Γ` of the earth formulas gives at
-the complex frequency `s`. Without a prescription it is zero. Under a value it is that value,
+Return the longitudinal wavenumber that the prescription `Γ` of a formulation or of its
+earth formulas gives at the complex frequency `s`. Without a prescription it is zero. Under a value it is that value,
 and under a medium the propagation constant of the medium:
 
 ```math

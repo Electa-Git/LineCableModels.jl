@@ -86,6 +86,7 @@ end
     if haskey(ENV, "LINECABLEMODELS_FEM")
         include("gmsh/mesh.jl")
         include("gmsh/compute.jl")
+        include("gmsh/modes.jl")
     end
     include("datamodel/invariants.jl")
     include("architecture/architecture.jl")

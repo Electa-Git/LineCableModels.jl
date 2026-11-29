@@ -52,7 +52,8 @@ keywords are:
 | `resistivity` | `:linear` | conductor resistivity law |
 | `earth_properties` | `:constant` | frequency law of each earth layer |
 | `equivalent_earth` | `:bottommost` | model of the equivalent earth of the layers below the air |
-| `Γ` | `0` | longitudinal wavenumber in 1/m, one value or one per frequency |
+| `modes` | `()` | formula that continues the modes from one frequency to the next |
+| `Γ` | `()` | longitudinal wavenumber in 1/m: one value, or a medium, for the propagation constant of that medium |
 | `bundle` | `true` | merge the conductors that share a positive connection index |
 | `kron` | `true` | remove the conductors of connection index zero |
 | `transposition` | `false` | apply the ideal cyclic transposition |
@@ -147,6 +148,29 @@ for every conductor. Each line is shifted horizontally by ``\min(10^{-5}, 0.01 d
 the terminal, where ``d_i`` is the least distance across the metal of the regions of the
 terminal, and the metal interiors add nothing to the integral. The matrices are then reduced by bundling, Kron
 elimination and ideal transposition, as in the coaxial computation.
+
+A model can give the transverse roots of the two media, as the next section describes. The
+layers and the mesh of its run follow from these roots and do not depend on ``\Gamma``. The
+Galerkin system of the field equations is then ``\mathbf A = \mathbf A_0 + \Gamma^2\mathbf A_1``,
+and the excitation of a column does not depend on ``\Gamma``. Such a run also solves the
+derivative ``\mathbf x_j' = \partial\mathbf x_j/\partial\Gamma^2`` of the solution
+``\mathbf x_j`` of each column, with the factorization of that column:
+
+```math
+\left(\mathbf A_0 + \Gamma^2\mathbf A_1\right)\mathbf x_j' = -\mathbf A_1\mathbf x_j.
+```
+
+A prime denotes a quantity evaluated with ``\mathbf x_j'`` in place of ``\mathbf x_j``. The
+derivatives of the matrices of the terminals at fixed transverse roots are
+
+```math
+\frac{\partial K_{ij}}{\partial\Gamma^2} = -\frac{w_i' + V_i + \Gamma^2 V_i'}{I_j}, \qquad
+\frac{\partial P_{ij}}{\partial\Gamma^2} = P_{ij}', \qquad
+\frac{\partial Z_{ij}}{\partial\Gamma^2} =
+    \frac{\partial K_{ij}}{\partial\Gamma^2} + P_{ij} + \Gamma^2 P_{ij}',
+```
+
+where ``\partial Z/\partial\Gamma^2`` is in Ω·m and ``\partial P/\partial\Gamma^2`` in Ω·m³.
 
 ## Domain and perfectly matched layers
 
@@ -366,6 +390,25 @@ The interior of a conductor, inside the parallels where it has strips, has the t
 ``\min(h, m_h w / n_t)``. That target is at most ``2\pi m_h / (12\beta)`` when
 ``w / \delta \leq n_s``.
 
+## Modes
+
+With a formula in the slot `modes`, `compute(problem, FEM(; modes = :fan2009))` returns a
+[`PropagationParameters`](@ref) record, the line in its modes. The loop that follows the modes
+along the frequencies is the one of the coaxial formulation. The option `Γ` of the formulation
+sets the modal condition. Under a value or a medium, the line parameters are those of the
+regular computation at that wavenumber, and the modes are the eigenpairs of
+``\mathbf Y \mathbf Z``. Where `Γ` is none, each mode solves the modal equation with its own
+``\Gamma``.
+
+Each evaluation of the modal matrix ``\mathbf M = \mathbf Z - \Gamma^2 \mathbf P`` of the
+reduced matrices is one finite-element run at one frequency. The model of the run gives the
+longitudinal wavenumber of the point and the transverse root of the mode in each medium. The
+layers of the run follow these roots. The run also returns the derivatives of the matrices in
+``\Gamma^2``, and the residue of a mode takes them at its root.
+
+A finite-element matrix repeats from one mesh to the next to fewer digits than a formula
+gives. A search cannot converge below that, and `convergence` defaults to ``10^{-5}`` here.
+
 ## Computation options
 
 The keywords of `compute(problem, FEM(); kw...)` are the computation options of
@@ -383,6 +426,13 @@ The keywords of `compute(problem, FEM(); kw...)` are the computation options of
 | `gmsh_verbosity` | `2` | Gmsh's `-v` level, from 0 to 5 |
 | `getdp_verbosity` | `2` | GetDP's `-v` level, from 0 to 5 |
 | `overrides` | each at its default | native expert controls by native name |
+| `evaluations` | `40` | largest number of evaluations of the modal matrix in one search |
+| `convergence` | `1e-5` | largest relative distance of a solved ``\Gamma^2`` from its root |
+| `theta` | `0.25` | largest distance of a mode from its predictor in an accepted step |
+| `depth` | `4` | largest number of halvings of a step |
+
+The last four are the controls of the loop of the modes. The computation reads them on a
+formulation with a formula in its slot `modes`.
 
 The factors must be finite and positive, and `workers` and `solver_threads` must be at
 least 1. Each native control must lie inside its range, otherwise `validate` throws an
