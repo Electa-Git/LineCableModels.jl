@@ -12,7 +12,7 @@
                 @test result isa LineParameters{Float64}
                 retained = only(readdir(
                     joinpath(folder, ".linecablemodels", "fem", problem.system.id); join = true))
-                @test isfile(joinpath(retained, "logs", "frequency-0001-petsc.log"))
+                @test isfile(joinpath(retained, "logs", "sample-0001-petsc.log"))
             end
         end
     end
@@ -75,7 +75,7 @@
                 line = only(filter(startswith("FEMStripDepth~{0} = "), lines))
                 @test isapprox(parse(Float64, match(r"= (.*);$", line)[1]), 0.45 * across;
                     rtol = 1e-12)
-                metadata = readlines(joinpath(retained, "logs", "mesh-0001-metadata.txt"))
+                metadata = readlines(joinpath(retained, "logs", "sample-0001-mesh-metadata.txt"))
                 line = only(filter(startswith("region_mesh_sizes_m "), metadata))
                 @test isapprox(parse(Float64, last(split(line))), target; rtol = 1e-12)
                 resistance = 1.7241e-8 / area(shape) + 2π * 0.1 * LineCableModels.μ₀ / 8
@@ -355,7 +355,8 @@
                 @test size(result.trace.P) == (n, n, 11)
                 model = extension.FieldModel(problem, formulation)
                 for k in eachindex(problem.frequencies)
-                    primitives = read(retained, model, k)
+                    primitives = read(retained, model, k, (
+                        f = problem.frequencies[k], κ = ()))
                     @test result.trace.Z[:, :, k] == primitives.Z
                     @test result.trace.P[:, :, k] == primitives.P
                 end
@@ -370,21 +371,21 @@
                 for name in ("model_data.pro", "physical.geo", "model.geo")
                     @test isfile(joinpath(retained, "input", name))
                 end
-                # The run of a model without transverse wavenumbers does not write a derivative.
+                # The run of samples without transverse wavenumbers does not write a derivative.
                 @test readdir(joinpath(retained, "results")) == ["P.tsv", "Z.tsv", "jobs"]
                 @test !any(endswith(r"-d[ZP]\.tsv"),
                     readdir(joinpath(retained, "results", "jobs")))
                 for k in eachindex(problem.frequencies)
                     index = lpad(k, 4, '0')
-                    @test isfile(joinpath(retained, "mesh", "frequency-$index.msh"))
-                    @test isfile(joinpath(retained, "logs", "mesh-$index.log"))
-                    @test isfile(joinpath(retained, "logs", "mesh-$index-metadata.txt"))
-                    @test isfile(joinpath(retained, "logs", "frequency-$index.log"))
+                    @test isfile(joinpath(retained, "mesh", "sample-$index.msh"))
+                    @test isfile(joinpath(retained, "logs", "sample-$index-gmsh.log"))
+                    @test isfile(joinpath(retained, "logs", "sample-$index-mesh-metadata.txt"))
+                    @test isfile(joinpath(retained, "logs", "sample-$index-getdp.log"))
                     for b in 1:n, suffix in (".done", "-Z.tsv", "-P.tsv")
 
                         basis = lpad(b, 4, '0')
                         @test isfile(joinpath(retained, "results", "jobs",
-                            "getdp-f$index-b$basis$suffix"))
+                            "getdp-s$index-b$basis$suffix"))
                     end
                 end
                 @test isempty(readdir(joinpath(retained, "work")))
@@ -403,7 +404,7 @@
             end
         end
     end
-    # A model with transverse wavenumbers gives them to the native files, which otherwise
+    # A sample with transverse wavenumbers gives them to the native files, which otherwise
     # compute them from Γ. The wave of this point is 0.7 % slower than light, and it decays. The
     # native files then take the root with a positive real part in both media, and no layer
     # turns. The run with these roots is the regular run on a mesh of the same design. The lists
@@ -416,27 +417,30 @@
             temperature = reference.temperature, frequencies = [1.0e6])
         formulation = FEM(; Γ = 2.0e-4 + 0.0211im)
         options = ComputationOptions(GmshBackend; workers = 1)
-        regular = extension.FieldModel(problem, formulation)
-        s = im * (2 * π * only(problem.frequencies))
-        media = (first(problem.earth.layers), only(regular.earth))
-        κ = reshape(
-            [sqrt(s * (LineCableModels.μ₀ * medium.mu_r) *
-                  LineCableModels.admittivity(medium, s) - only(regular.gamma)^2)
-             for medium in media], 2, 1)
-        point = extension.FieldModel(problem, formulation, regular.gamma, κ)
+        model = extension.FieldModel(problem, formulation)
+        f = only(problem.frequencies)
+        s = im * (2 * π * f)
+        earth = only(formulation.equivalent_earth(problem, formulation.earth_properties))
+        Γ = LineCableModels.Engine.Γx(formulation.options.Γ, s)
+        κ = [sqrt(s * (LineCableModels.μ₀ * medium.mu_r) *
+                  LineCableModels.admittivity(medium, s) - Γ^2)
+             for medium in (first(problem.earth.layers), earth)]
         primitives = mktempdir() do folder
             cd(folder) do
-                return map(model -> run(model, options), (regular, point))
+                extension.directory(model, options) do path
+                    return map(κ -> run(path, model, [(; f, Γ, earth, κ)], options), (
+                        (), κ))
+                end
             end
         end
         for quantity in (:Z, :P)
             computed, expected = getfield.(primitives, quantity)
             @test norm(computed - expected) <= 1e-6 * norm(expected)
         end
-        # Only the run of a model with transverse wavenumbers solves and returns the derivatives.
+        # Only the run of a sample with transverse wavenumbers solves and returns the derivatives.
         @test keys.(primitives) == ((:Z, :P), (:Z, :P, :∂Z, :∂P))
     end
-    # A model with transverse wavenumbers fixes the layers and the mesh of its run. The run
+    # A sample with transverse wavenumbers fixes the layers and the mesh of its run. The run
     # returns the derivatives of Z and P with respect to Γ² at those wavenumbers. Two more runs
     # keep the wavenumbers of the point and solve at Γ² ± h. Each run then meshes the design of
     # the point. The truncation error of the central difference falls as h².
@@ -457,19 +461,20 @@
         options = ComputationOptions(GmshBackend; workers = 1)
         Γ² = (0.014 + 0.014im)^2
         h = 0.01 * abs(Γ²)
-        regular = extension.FieldModel(problem, FEM(; Γ = sqrt(Γ²)))
-        s = im * (2 * π * only(problem.frequencies))
-        media = (first(problem.earth.layers), only(regular.earth))
-        κ = reshape(
-            [sqrt(s * (LineCableModels.μ₀ * medium.mu_r) *
+        formulation = FEM(; Γ = sqrt(Γ²))
+        model = extension.FieldModel(problem, formulation)
+        f = only(problem.frequencies)
+        s = im * (2 * π * f)
+        earth = only(formulation.equivalent_earth(problem, formulation.earth_properties))
+        κ = [sqrt(s * (LineCableModels.μ₀ * medium.mu_r) *
                   LineCableModels.admittivity(medium, s) - Γ²)
-             for medium in media], 2, 1)
+             for medium in (first(problem.earth.layers), earth)]
         primitives = mktempdir() do folder
             cd(folder) do
-                return map((Γ², Γ² + h, Γ² - h)) do w
-                    return run(
-                        extension.FieldModel(problem, FEM(; Γ = sqrt(w)), sqrt(w), κ),
-                        options)
+                extension.directory(model, options) do path
+                    return map((Γ², Γ² + h, Γ² - h)) do w
+                        return run(path, model, [(; f, Γ = sqrt(w), earth, κ)], options)
+                    end
                 end
             end
         end

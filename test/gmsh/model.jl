@@ -39,13 +39,6 @@ using LineCableModels.Engine: admittivity, reductions, μ₀
             temperature = reference.temperature,
             frequencies = reference.frequencies[1:10:end])
         model = FieldModel(problem, formulation)
-        @test model.earth ==
-              formulation.equivalent_earth(problem, formulation.earth_properties)
-        soil = last(problem.earth.layers)
-        @test length(model.earth) == length(problem.frequencies)
-        @test all(
-            layer -> (layer.rho, layer.eps_r, layer.mu_r) ==
-                     (soil.rho, soil.eps_r, soil.mu_r), model.earth)
         @test length(model.material) == length(problem.system.regions) == regions
         @test model.label == reductions(problem.system, FEM().options).label
         @test length(model.label) == length(problem.system.terminals)
@@ -88,61 +81,18 @@ using LineCableModels.Engine: admittivity, reductions, μ₀
     problem = LineParametersProblem(system, reference.earth;
         frequencies = reference.frequencies[1:10:end])
     @test_throws DomainError FieldModel(problem, formulation)
-    @testset "a layered earth reaches the model as its equivalent earth" begin
-        air, bottom = reference.earth.layers
-        layered = LineParametersProblem(reference.system,
-            EarthModel((air, EarthLayer(100.0, 1.0, 1.0, 5.0), bottom));
-            frequencies = reference.frequencies[1:10:end])
-        model = FieldModel(layered, formulation)
-        @test all(
-            layer -> (layer.rho, layer.eps_r, layer.mu_r) ==
-                     (bottom.rho, bottom.eps_r, bottom.mu_r),
-            model.earth)
-    end
-    # The regular model has the longitudinal wavenumber of the formulation and no transverse
-    # wavenumbers. The model of a point has the wavenumbers given. Here the wave has the
-    # wavenumber of the air at each frequency, and the transverse ones are the principal roots.
-    @testset "the model of a point has its wavenumbers" begin
+    # The frequency, the wavenumbers and the equivalent earth of a sample are on the command
+    # line of its processes, not in the model data. One model serves every sample of a
+    # computation, with or without transverse wavenumbers.
+    @testset "the model data have no sample" begin
         problem = LineParametersProblem(reference.system, reference.earth;
             frequencies = reference.frequencies[1:50:end])
-        regular = FieldModel(problem, FEM(Γ = 1.0e-3 + 2.0e-3im))
-        @test regular.gamma == fill(1.0e-3 + 2.0e-3im, 3)
-        @test regular.kappa === ()
-        s = im .* (2 .* π .* problem.frequencies)
-        media = [(first(problem.earth.layers), layer) for layer in regular.earth]
-        γ² = [s[k] * (μ₀ * media[k][t].mu_r) * admittivity(media[k][t], s[k])
-              for t in 1:2, k in eachindex(s)]
-        Γ = sqrt.(γ²[1, :])
-        κ = sqrt.(γ² .- transpose(Γ) .^ 2)
-        model = FieldModel(problem, formulation, Γ, κ)
-        @test model.gamma == Γ
-        @test model.kappa == κ
-        @test model.earth == regular.earth
-        @test_throws DimensionMismatch FieldModel(problem, formulation, Γ, κ[:, 1:2])
-        @test_throws DimensionMismatch FieldModel(problem, formulation, Γ, κ[1:1, :])
-        @test_throws DimensionMismatch FieldModel(problem, formulation, Γ[1:2], κ)
-        @test_throws DomainError FieldModel(problem, formulation, Γ,
-            [κ[1:1, :]; fill(complex(Inf), 1, 3)])
-        # The frequency and the wavenumbers of a process are on its command line, not in the
-        # model data.
         mktempdir() do directory
             options = ComputationOptions(GmshBackend)
-            lines = readlines(write(joinpath(directory, "point.pro"), model, options))
-            @test "Continued = 1;" in lines
-            @test !any(contains(r"Frequenc|Gamma|Kappa"), lines)
-            lines = readlines(write(joinpath(directory, "regular.pro"), regular, options))
-            @test "Continued = 0;" in lines
-            @test !any(contains(r"Frequenc|Gamma|Kappa"), lines)
+            model = FieldModel(problem, FEM(Γ = 1.0e-3 + 2.0e-3im))
+            lines = readlines(write(joinpath(directory, "model_data.pro"), model, options))
+            @test !any(contains(r"Frequenc|Gamma|Kappa|Continued|Earth"), lines)
         end
-    end
-    @testset "a negative equivalent resistivity warns and builds the model" begin
-        earth = EarthModel((first(reference.earth.layers), EarthLayer(50.0, 4.0, 1.0, 1.0),
-            EarthLayer(2000.0, 30.0, 1.0, 20.0), EarthLayer(10.0, 60.0, 1.0, 3.0),
-            EarthLayer(300.0, 8.0, 1.0)))
-        problem = LineParametersProblem(reference.system, earth; frequencies = [1.0e6])
-        model = @test_logs (:warn, r"the equivalent earth of :xue2021") FieldModel(
-            problem, FEM(equivalent_earth = :xue2021))
-        @test only(model.earth).rho < 0
     end
     @testset "a lossy insulation reaches the model with the name of its law" begin
         polymer = Material(:insulator, 1.0e14, 2.3; tan_delta = 1.0e-3)
@@ -175,6 +125,7 @@ using LineCableModels.Engine: admittivity, reductions, μ₀
         @testset "$law" for law in (:lossless, :lossy)
             formulation = FEM(insulation_admittance = law, semicon_admittance = law)
             model = FieldModel(problem, formulation)
+            equivalent = formulation.equivalent_earth(problem, formulation.earth_properties)
             mktempdir() do directory
                 data = write(joinpath(directory, "model_data.pro"), model,
                     ComputationOptions(GmshBackend))
@@ -185,7 +136,7 @@ using LineCableModels.Engine: admittivity, reductions, μ₀
                 try
                     for (k, f) in enumerate(problem.frequencies)
                         gmsh.parser.clear()
-                        earth = model.earth[k]
+                        earth = equivalent[k]
                         for (name, number) in (("FrequencyHz", f), ("GammaRe", 0.0),
                             ("GammaIm", 0.0), ("EarthSigma", inv(earth.rho)),
                             ("EarthEpsR", earth.eps_r), ("EarthMuR", earth.mu_r))
@@ -234,27 +185,5 @@ using LineCableModels.Engine: admittivity, reductions, μ₀
             "the formula :xue2021 holds for mu_r_earth in 1.0 .. 1.0; " *
             "the computation has mu_r_earth in 1.0 .. 2.0") LineCableModels.validate(
             LineCableModels.domain(problem, formulation.options), formulation)
-    end
-    @testset "the laws of the earth reach the model" begin
-        polymer = Material(:insulator, 1.0e14, 2.3; tan_delta = 1.0e-3)
-        metal = Region(:core_metal, Circle(0.0425), Material(:conductor, 1.7241e-8))
-        design = build(CableDesign, "insulated_wire", Terminal(:core, metal),
-            Region(:core_insulation, Offset(1.0e-3), polymer))
-        system = build(CableSystem, [design, design],
-            [Placement(0.0, -1.0), Placement(1.0, -1.0)];
-            connections = [(core = 1,), (core = 2,)], id = "two_insulated_wires",
-            line_length = 1.0)
-        layers = (EarthLayer(100.0, 10.0, 1.0, 5.0), EarthLayer(500.0, 20.0, 1.0, 10.0),
-            EarthLayer(50.0, 5.0, 1.0))
-        problem = LineParametersProblem(
-            system, EarthModel((EarthLayer(Inf, 1.0, 1.0), layers...));
-            frequencies = [1.0e3, 1.0e6])
-        formulation = FEM(earth_properties = :alipio2014, equivalent_earth = :xue2021)
-        model = FieldModel(problem, formulation)
-        equivalent = [formulation.equivalent_earth(
-                          map(layer -> formulation.earth_properties(layer, f), layers), f)
-                      for f in problem.frequencies]
-        @test model.earth == equivalent
-        @test first(model.earth).eps_r < 0
     end
 end

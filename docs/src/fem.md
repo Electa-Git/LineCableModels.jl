@@ -405,8 +405,9 @@ regular computation at that wavenumber, and the modes are the eigenpairs of
 ``\Gamma``.
 
 Each evaluation of the modal matrix ``\mathbf M = \mathbf Z - \Gamma^2 \mathbf P`` of the
-reduced matrices is one finite-element run at one frequency. The model of the run gives the
-longitudinal wavenumber of the point and the transverse wavenumber of the mode in each medium. The
+reduced matrices is one finite-element run at one frequency, on the run directory of the
+computation. The run gives the native files the longitudinal wavenumber of the sample and the
+transverse wavenumber of the mode in each medium. The
 layers of the run follow these transverse wavenumbers. The run also returns the derivatives of the matrices in
 ``\Gamma^2``.
 
@@ -472,10 +473,15 @@ Each computation writes its inputs and outputs under the current directory, in
 `.linecablemodels/fem/<system id>/<yyyymmdd-HHMMSS>-<4 random characters>/`. The run
 directory contains the native sources and the geometry under `input/`, the meshes under
 `mesh/`, the matrices `results/Z.tsv` and `results/P.tsv`, and the logs under `logs/`.
+
+One mesh and one solve at a frequency and a longitudinal wavenumber form a sample. A
+computation has one sample for each frequency, and a computation of the modes has one for
+each evaluation. The files of a sample have its number, as `mesh/sample-0001.msh`.
+
 With the default `keep_run_directory = false`, the run directory is removed after the result is built. With
 `keep_run_directory = true`, the directory is kept and its path is logged. When a native
-process fails, the run directory is kept, and the error message gives the frequency and the
-log file with its last twenty lines.
+process fails, the run directory is kept, and the error message gives the sample, its
+frequency and the log file with its last twenty lines.
 
 ## Example
 

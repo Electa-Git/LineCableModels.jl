@@ -434,9 +434,11 @@ placed regions, their cross-sections and the curves of their outlines. It define
 Its files follow the computation. `options.jl` validates the record and defines
 the table of native controls. `model.jl` builds the field model of a
 problem: the material groups, the terminals and the medium of each cable. `geometry.jl`
-builds the Gmsh geometry through `draw` and writes `physical.geo`. `mesh.jl` writes the
-model data and meshes every frequency, one Gmsh process at a time per worker. `getdp.jl`
-scans the frequencies with GetDP. `result.jl` reduces the
+builds the Gmsh geometry through `draw` and writes `physical.geo`. `mesh.jl` runs the
+native processes, `options.workers` at once. It also checks a mesh and adds its voltage
+sampling nodes. `getdp.jl` writes the model data and prepares the run directory of a
+computation. It runs the samples of the computation: each sample is one mesh by Gmsh and one
+solve by GetDP. `result.jl` reduces the
 terminal matrices and builds the result. The ten native sources under `getdp/` are the
 GetDP problem definitions, kept byte for byte.
 

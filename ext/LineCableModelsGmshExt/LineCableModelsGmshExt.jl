@@ -23,7 +23,6 @@ using GetDP_jll: GetDP_jll
 import LineCableModels.Commons: build, compute, defaults, validate
 using LineCableModels.Commons: ComputationOptions, resolve, nominal, tolerance
 using LineCableModels.Materials: Material
-using LineCableModels.Earth: EquivalentEarthLayer
 import LineCableModels.BaseGeometry: direction, draw
 using LineCableModels.DataModel: AbstractShape, Circle, Annulus,
                                  Rectangle, Offset, Sector, Ellipse, Polygon, ArcPolygon,
@@ -135,6 +134,11 @@ function compute(::GmshBackend, problem::LineParametersProblem, formulation::FEM
     validate(mapped, formulation)
     validate(domain(mapped, formulation.options), formulation)
     model = FieldModel(mapped, formulation)
+    earth = formulation.equivalent_earth(mapped, formulation.earth_properties)
+    validate(earth, formulation.equivalent_earth, mapped.frequencies)
+    samples = [(f = f, Γ = Γx(formulation.options.Γ, Complex{Float64}(im * (2 * π * f))),
+                   earth = earth[k], κ = ())
+               for (k, f) in enumerate(mapped.frequencies)]
     plan = reductions(mapped.system, formulation.options)
     n = length(model.label)
     m = length(plan.kept)
@@ -147,7 +151,10 @@ function compute(::GmshBackend, problem::LineParametersProblem, formulation::FEM
             (Z = Array{ComplexF64, 3}(undef, 0, 0, 0),
         P = Array{ComplexF64, 3}(undef, 0, 0, 0))
     buffers = initialize_buffers(eliminate!, Float64, plan.kept, plan.eliminated)
-    solve!(Z, Y, trace, model, formulation, buffers, options)
+    directory(model, options) do path
+        return solve!(Z, Y, trace, run(path, model, samples, options), model, formulation,
+            buffers, options)
+    end
     return LineParameters{Float64}(Z, Y, mapped.frequencies, plan.terminals,
         mapped.system.line_length, formulation, trace)
 end

@@ -308,9 +308,9 @@ Macro FEMScan
           Format "MUMPS targets: backward error %.6g; scaled-solution forward estimate %.6g (full analysis only; not terminal accuracy)"];
       EndIf
       // Native observations accompany every frequency's retained columns.
-      Print[{FrequencyIndex,FrequencyHz,FEMPmlTarget,FEMPmlFloorActive~{0},FEMPmlFloorActive~{1},FEMCutoff~{0},FEMCutoff~{1},FEMPmlSideNetAttenuation~{0},FEMPmlSideNetAttenuation~{1},FEMPmlTopNetAttenuation,FEMPmlBottomNetAttenuation,FEMPmlFloorUsed,FEMPmlSideLayers,FEMPmlTopLayers,FEMPmlBottomLayers,PmlSideEta,PmlTopEta,PmlBottomEta,FEMEarthSizingCeilingActive,FEMEarthLayerThickness,FEMEarthLayerClippedOrOmitted,FEMCapActive(0),FEMCapActive(1),FEMCapActive(2),FEMAirExcited,FEMPmlAskedLayers~{0},FEMPmlAskedLayers~{1},FEMPmlAskedLayers~{2}},
+      Print[{SampleIndex,FrequencyHz,FEMPmlTarget,FEMPmlFloorActive~{0},FEMPmlFloorActive~{1},FEMCutoff~{0},FEMCutoff~{1},FEMPmlSideNetAttenuation~{0},FEMPmlSideNetAttenuation~{1},FEMPmlTopNetAttenuation,FEMPmlBottomNetAttenuation,FEMPmlFloorUsed,FEMPmlSideLayers,FEMPmlTopLayers,FEMPmlBottomLayers,PmlSideEta,PmlTopEta,PmlBottomEta,FEMEarthSizingCeilingActive,FEMEarthLayerThickness,FEMEarthLayerClippedOrOmitted,FEMCapActive(0),FEMCapActive(1),FEMCapActive(2),FEMAirExcited,FEMPmlAskedLayers~{0},FEMPmlAskedLayers~{1},FEMPmlAskedLayers~{2}},
         Format "%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g",
-        File StrCat[RawJobDirectory,Sprintf["/pml-f%04g.tsv",FrequencyIndex]]];
+        File StrCat[RawJobDirectory,Sprintf["/pml-s%04g.tsv",SampleIndex]]];
       If(FEMEarthSizingCeilingActive)
         Print[{FrequencyHz},Format "FEM warning: earth too resistive for FEM domain sizing; results not qualified (f=%.17g Hz)"];
       EndIf
@@ -321,13 +321,13 @@ Macro FEMScan
         Print[{FrequencyHz},Format "PML sizing floor active (informational; f=%.17g Hz)"];
       EndIf
       InitSolution[Sys_FEM];
-      Evaluate[$FEMFrequencyIndex = FrequencyIndex];
+      Evaluate[$FEMSampleIndex = SampleIndex];
       Evaluate[$FEMFrequencyHz = FrequencyHz];
       SetFrequency[Sys_FEM, FrequencyHz];
       SetTimeStep[1];
       // GetDP time is an output-step identity, not the physical frequency.
       // The scan index prevents failures due to a time range. SetFrequency owns physics.
-      SetTime[FrequencyIndex];
+      SetTime[SampleIndex];
       Evaluate[$FEMFirstSolve = 1];
       If(Continued)
         Evaluate[$FEMDerivative = 0];
@@ -398,7 +398,7 @@ PostProcessing {
 // Expand output declarations only for the requested terminal columns.
 For basis_slot In {0:#RequestedBases()-1}
   basis = RequestedBases(basis_slot);
-  ColumnStem = Sprintf["getdp-f%04.0f-b%04.0f", FrequencyIndex, basis];
+  ColumnStem = Sprintf["getdp-s%04.0f-b%04.0f", SampleIndex, basis];
   RawZPath = StrCat[RawJobDirectory, "/", ColumnStem, "-Z.tsv"];
   RawScalarPath = StrCat[RawJobDirectory, "/", ColumnStem, "-Pscalar.tsv"];
   RawPPath = StrCat[RawJobDirectory, "/", ColumnStem, "-P.tsv"];
@@ -423,7 +423,7 @@ PostOperation {
           File "", StoreInVariable $FEMScalarRe];
         Print[ImP, OnRegion Terminal~{response_terminal}, Format Table,
           File "", StoreInVariable $FEMScalarIm];
-        Print[{$FEMFrequencyIndex,$FEMFrequencyHz,response_terminal,
+        Print[{$FEMSampleIndex,$FEMFrequencyHz,response_terminal,
             $FEMBasisTerminal,$FEMScalarRe,$FEMScalarIm},
           Format "%g	%.17g	%g	%g	%.17g	%.17g",
           File RawScalarPath, AppendToExistingFile 1];
@@ -442,7 +442,7 @@ PostOperation {
           File "", StoreInVariable $FEMLineRe];
         Print[ImVoltageLine~{basis}[MeasurementLine~{response_terminal}], OnGlobal,
           File "", StoreInVariable $FEMLineIm];
-        Print[{$FEMFrequencyIndex, $FEMFrequencyHz, response_terminal,
+        Print[{$FEMSampleIndex, $FEMFrequencyHz, response_terminal,
             $FEMBasisTerminal,
             $FEMLineRe/UnitSource,
             $FEMLineIm/UnitSource},
@@ -452,7 +452,7 @@ PostOperation {
           Format "%g", File ""];
         Print[{$FEMZ~{response_terminal}~{basis} = $FEMLongitudinalDrive + gamma2[]*$FEMP~{response_terminal}~{basis}},
           Format "%g", File ""];
-        Print[{$FEMFrequencyIndex, $FEMFrequencyHz, response_terminal,
+        Print[{$FEMSampleIndex, $FEMFrequencyHz, response_terminal,
             $FEMBasisTerminal, Re[$FEMZ~{response_terminal}~{basis}], Im[$FEMZ~{response_terminal}~{basis}]},
           Format "%g	%.17g	%g	%g	%.17g	%.17g",
           File RawZPath, AppendToExistingFile 1];
@@ -484,7 +484,7 @@ PostOperation {
           File "", StoreInVariable $FEMLineRe];
         Print[ImVoltageLine~{basis}[MeasurementLine~{response_terminal}], OnGlobal,
           File "", StoreInVariable $FEMLineIm];
-        Print[{$FEMFrequencyIndex, $FEMFrequencyHz, response_terminal,
+        Print[{$FEMSampleIndex, $FEMFrequencyHz, response_terminal,
             $FEMBasisTerminal,
             $FEMLineRe/UnitSource,
             $FEMLineIm/UnitSource},
@@ -494,7 +494,7 @@ PostOperation {
             + $FEMP~{response_terminal}~{basis}
             + gamma2[]*Complex[$FEMLineRe/UnitSource, $FEMLineIm/UnitSource]},
           Format "%g", File ""];
-        Print[{$FEMFrequencyIndex, $FEMFrequencyHz, response_terminal,
+        Print[{$FEMSampleIndex, $FEMFrequencyHz, response_terminal,
             $FEMBasisTerminal, Re[$FEMDerivativeZ], Im[$FEMDerivativeZ]},
           Format "%g	%.17g	%g	%g	%.17g	%.17g",
           File RawDZPath, AppendToExistingFile 1];
@@ -509,7 +509,7 @@ PostOperation {
     LastTimeStepOnly 1;
     Format Table;
     Operation {
-      Print[{$FEMFrequencyIndex, $FEMBasisTerminal,
+      Print[{$FEMSampleIndex, $FEMBasisTerminal,
           $FEMAssemblyStart - $FEMConstraintStart,
           $FEMSolveStart - $FEMAssemblyStart,
           $FEMOutputStart - $FEMSolveStart,
@@ -517,7 +517,7 @@ PostOperation {
         Format "%g	%g	%.17g	%.17g	%.17g	%.17g	%g",
         File TimingPath];
       // Written last, after the raw outputs have closed.
-      Print[{3, $FEMFrequencyIndex, $FEMFrequencyHz, $FEMBasisTerminal,
+      Print[{4, $FEMSampleIndex, $FEMFrequencyHz, $FEMBasisTerminal,
           NumTerminals},
         Format "%g	%g	%.17g	%g	%g", File CompletePath];
     }

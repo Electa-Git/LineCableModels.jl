@@ -35,11 +35,12 @@
             # these frequencies its first run returns a nonfinite matrix, and the second
             # set is NaN.
             @test all(isnan, solved.roots[2].Γ)
-            # Each evaluation of the loop is one run, and no point runs twice. The search of
-            # a mode steps by Newton's method on the derivative of its run. This
-            # computation takes 20 runs.
-            runs = readdir(joinpath(folder, ".linecablemodels", "fem", problem.system.id))
-            @test length(runs) <= 22
+            # Each evaluation of the loop is one sample on the run directory of the
+            # computation, and no sample runs twice. The search of a mode steps by Newton's
+            # method on the derivative of its run. This computation takes 20 samples.
+            path = only(readdir(
+                joinpath(folder, ".linecablemodels", "fem", problem.system.id); join = true))
+            @test length(readdir(joinpath(path, "mesh"))) <= 22
         end
     end
 end

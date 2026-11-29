@@ -2,10 +2,14 @@
 // evaluate these expressions. Julia supplies physical inputs and controls, each within its range.
 // Size of the measurement lines relative to the exterior. No conductor-interior size law.
 MeasurementLineSizeFactor = .25;
-// The command line of a process gives its point. FrequencyHz is the frequency [Hz]. GammaRe and GammaIm are the
+// The command line of a process gives its sample. FrequencyHz is the frequency [Hz]. GammaRe and GammaIm are the
 // real and the imaginary part of the longitudinal wavenumber [1/m]. EarthSigma [S/m], EarthEpsR and EarthMuR are
 // the conductivity, the relative permittivity and the relative permeability of the equivalent earth.
-// FrequencyIndex labels the output files.
+// SampleIndex labels the output files.
+
+// KappaRe_0, KappaIm_0, KappaRe_1 and KappaIm_1 are the transverse wavenumbers of the air and of the earth [1/m].
+// The native files continue a sample that gives them.
+Continued = Exists(KappaRe_0);
 
 // Geometry arithmetic and numerical sizing are native responsibilities.
 FEMOmega = 2*Pi*FrequencyHz;

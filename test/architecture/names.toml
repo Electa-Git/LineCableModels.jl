@@ -144,10 +144,8 @@ nouns = ["overrides", "field", "tags", "strand", "solid", "construction", "air",
     "anchors", "faces", "compartments", "anchor", "section", "directory", "segments", "nodes",
     "center"]
 qualifiers = ["voltage"]
-symbols = ["gamma", "kappa"]
 
 [modules.LineCableModelsGmshExt.verbs]
-mesh = "write the validated meshes of the cross-section at every frequency with Gmsh, each with its voltage sampling nodes, at most workers processes at once"
 cut = "cut a circle of the geometry at angles so that every curve that ends there shares the point"
 walk = "walk oriented boundaries into the cycles that bound faces"
 
@@ -439,7 +437,6 @@ bisect = "the two parameters, adjacent in nominal value, between which a predica
 
 [register.LineCableModelsGmshExt.private]
 directory = "the run directory of a computation under .linecablemodels/fem"
-mesh = "write the validated meshes of the cross-section at every frequency with Gmsh, each with its voltage sampling nodes, at most workers processes at once"
 "voltage_nodes!" = "write the voltage sampling nodes into a mesh"
 OVERRIDES = "the table of the native expert controls: each native name with its default and its range"
 segments = "the segments per turn of the circle rule at a tolerance: the fewest of 12 times a power of 2 whose inscribed polygon bounds the relative error of a circle's area by the tolerance"

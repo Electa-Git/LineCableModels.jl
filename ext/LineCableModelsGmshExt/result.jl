@@ -15,8 +15,8 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Run the finite-element model of the problem and apply the bundle and Kron reductions to
-its primitive matrices. Compute the shunt admittance from the reduced potential coefficient:
+Apply the bundle and Kron reductions to the primitive matrices of a run at each of its
+samples. Compute the shunt admittance from the reduced potential coefficient:
 
 ```math
 Y = P_{\\mathrm{r}}^{-1}.
@@ -27,9 +27,11 @@ transposition to both result matrices when selected.
 
 # Arguments
 
-- `Z`: destination for the series impedances in \\[Ω/m\\], by row, column, and frequency.
+- `Z`: destination for the series impedances in \\[Ω/m\\], by row, column, and sample.
 - `Y`: destination shunt admittances \\[S/m\\], in the same order.
 - `trace`: destinations for primitive `Z` \\[Ω/m\\] and `P` \\[Ω·m\\] by terminal.
+- `primitives`: the primitive matrices `Z` \\[Ω/m\\] and `P` \\[Ω·m\\] of a run, by terminal
+  and by sample. The reductions overwrite them.
 - `model`: field model with the problem and terminal order.
 - `formulation`: material laws and reduction controls.
 - `buffers`: preallocated `M_r`, `M_ee`, `M_ke`, `M_ek`, `identity`, and `pivots` arrays
@@ -41,16 +43,15 @@ transposition to both result matrices when selected.
 - `Z`, with computed entries. Also fill `Y` and the selected trace arrays.
 """
 function solve!(Z::AbstractArray{Complex{T}, 3}, Y::AbstractArray{Complex{T}, 3}, trace,
-        model::FieldModel{T}, formulation::FEM, buffers,
+        primitives, model::FieldModel{T}, formulation::FEM, buffers,
         options::ComputationOptions{GmshBackend}) where {T <: Real}
-    primitives = run(model, options)
     if options.trace
         copyto!(trace.Z, primitives.Z)
         copyto!(trace.P, primitives.P)
     end
     (; bundles, kept, eliminated) = reductions(model.problem.system, formulation.options)
     (; M_ee, M_ke, M_ek, M_r, identity, pivots) = buffers
-    for k in eachindex(model.problem.frequencies)
+    for k in axes(primitives.Z, 3)
         Zk = view(Z,:,:,k)
         Yk = view(Y,:,:,k)
         primitive_Z = view(primitives.Z,:,:,k)
