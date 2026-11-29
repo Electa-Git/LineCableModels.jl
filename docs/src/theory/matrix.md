@@ -241,8 +241,8 @@ Modes.Formula(::Val{ID}; kw...) where {ID}
 ```
 
 With a formula in the slot `modes`, `compute` follows the modes along the frequencies. At each
-frequency of the scan, `modes` gives the modes from their predicted ones. A solved mode is the
-root that `secant` finds. The methods of `solve!` on the modes give the pair of the frequency.
+frequency of the scan, `modes` gives the modes from their predicted ones. `root` finds each
+solved mode. The methods of `solve!` on the modes give the pair of the frequency.
 
 ### The roots of the modal equation
 
@@ -296,7 +296,7 @@ The functions of the loop:
 compute(::LCMBackend, problem::LineParametersProblem{T}, formulation::CoaxialFormulation{<:Modes.Formula}, options::ComputationOptions{LCMBackend}) where {T <: Real}
 solve!(Z::AbstractArray{Complex{T}, 3}, Y::AbstractArray{Complex{T}, 3}, roots::NTuple{2, NamedTuple{(:Γ, :Ti)}}, problem::LineParametersProblem{T}, formulation::Union{CoaxialFormulation{<:Modes.Formula}, FEM{<:Modes.Formula}}, buffers, input, options::ComputationOptions) where {T <: Real}
 modes
-secant
+root
 solve!(Z::AbstractMatrix{Complex{T}}, Y::AbstractMatrix{Complex{T}}, ::Union{Number, EarthLayer}, step, formulation::Union{CoaxialFormulation, FEM}, buffers, input, media, s, options) where {T <: Real}
 solve!(Z::AbstractMatrix{Complex{T}}, Y::AbstractMatrix{Complex{T}}, ::Tuple{}, step, formulation::Union{CoaxialFormulation, FEM}, buffers, input, media, s, options) where {T <: Real}
 ```

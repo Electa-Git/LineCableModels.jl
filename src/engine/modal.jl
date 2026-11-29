@@ -133,7 +133,7 @@ with their current vectors, in the order of the predicted ones. The prescription
 earth formulas gives ``\\Gamma_x``. Under a value or a medium, `Z` and `Y` do not depend on
 ``\\Gamma``. The modes are then the eigenpairs of `Y Z` at the point, and the formula of the
 slot `modes` continues them. Where the earth formulas prescribe none, ``\\Gamma_x = \\Gamma``,
-and [`secant`](@ref) finds the root of each mode from its predictor.
+and [`root`](@ref) seeks each mode from its predictor.
 
 # Arguments
 
@@ -224,7 +224,7 @@ function modes(::Union{Number, EarthLayer}, formulation::Union{CoaxialFormulatio
         κ, Z = Zx, Y = Yx)
 end
 
-# None prescribed: Γx solved. `secant` seeks each mode from its predictor, above the cut of the
+# None prescribed: Γx solved. `root` seeks each mode from its predictor, above the cut of the
 # air. Where that search does not converge, or ends further than `theta` from the predictor, a
 # second search can cross the cut. The mode keeps the root nearer to its predictor. A mode
 # within 1e-3 of one before it divides out the roots of that cluster.
@@ -256,22 +256,22 @@ function modes(::Tuple{}, formulation::Union{CoaxialFormulation, FEM}, buffers, 
         above = imag(wp[mode]) > 0 ? wp[mode] :
                 complex(real(wp[mode]), max(abs(imag(wp[mode])), eps(T) * abs(wp[mode])))
         near = view(κp, :, mode)
-        root = secant(formulation, M, buffers, input, media, s, predicted, mode, above,
+        found = root(formulation, M, buffers, input, media, s, predicted, mode, above,
             T(Inf), taken, near, options)
-        if root.miss > convergence ||
-           abs(root.w / γ₁² - wp[mode] / γ₁²) / max(abs(wp[mode] / γ₁² - 1), 1e-3) > theta
-            across = secant(formulation, M, buffers, input, media, s, predicted, mode,
+        if found.miss > convergence ||
+           abs(found.w / γ₁² - wp[mode] / γ₁²) / max(abs(wp[mode] / γ₁² - 1), 1e-3) > theta
+            across = root(formulation, M, buffers, input, media, s, predicted, mode,
                 wp[mode], real(nominal(γ₁²)), taken, near, options)
             if across.miss <= convergence
-                (root.miss > convergence ||
-                 abs(across.w - wp[mode]) < abs(root.w - wp[mode])) && (root = across)
-            elseif across.miss < root.miss
-                root = across
+                (found.miss > convergence ||
+                 abs(across.w - wp[mode]) < abs(found.w - wp[mode])) && (found = across)
+            elseif across.miss < found.miss
+                found = across
             end
         end
-        w[mode], miss[mode] = root.w, root.miss
-        q[:, mode] .= root.q
-        κ[:, mode] .= root.κ
+        w[mode], miss[mode] = found.w, found.miss
+        q[:, mode] .= found.q
+        κ[:, mode] .= found.κ
     end
     seen = falses(m)
     for mode in 1:m
@@ -307,21 +307,21 @@ function modes(::Tuple{}, formulation::Union{CoaxialFormulation, FEM}, buffers, 
         above = imag(wp[mode]) > 0 ? wp[mode] :
                 complex(real(wp[mode]), max(abs(imag(wp[mode])), eps(T) * abs(wp[mode])))
         near = view(κp, :, mode)
-        root = secant(formulation, M, buffers, input, media, s, predicted, mode, above,
+        found = root(formulation, M, buffers, input, media, s, predicted, mode, above,
             T(Inf), others, near, options)
-        root.miss <= convergence ||
-            (root = secant(formulation, M, buffers, input, media, s, predicted, mode,
+        found.miss <= convergence ||
+            (found = root(formulation, M, buffers, input, media, s, predicted, mode,
                 wp[mode], real(nominal(γ₁²)), others, near, options))
-        root.miss <= convergence || continue
-        w[mode], miss[mode] = root.w, root.miss
-        q[:, mode] .= root.q
-        κ[:, mode] .= root.κ
+        found.miss <= convergence || continue
+        w[mode], miss[mode] = found.w, found.miss
+        q[:, mode] .= found.q
+        κ[:, mode] .= found.κ
     end
     return (modes = Eigen(w, q), miss, κ)
 end
 
 """
-    secant(formulation, M, buffers, input, media, s, predicted, mode, start, crossing, taken,
+    root(formulation, M, buffers, input, media, s, predicted, mode, start, crossing, taken,
         near, options)
 
 Return the root ``\\Gamma^2`` of the modal equation for one mode of `predicted`, with its
@@ -371,7 +371,7 @@ have a path.
   - `miss`: its distance from the root.
   - `κ`: its transverse wavenumbers \\[1/m\\].
 """
-function secant(formulation::Union{CoaxialFormulation, FEM},
+function root(formulation::Union{CoaxialFormulation, FEM},
         M::AbstractMatrix{Complex{T}}, buffers, input, media, s, predicted::Eigen,
         mode::Integer, start::Complex, crossing::Real, taken, near,
         options) where {T <: Real}
@@ -422,7 +422,7 @@ function secant(formulation::Union{CoaxialFormulation, FEM},
 end
 
 """
-    secant(formulation, M, buffers, input, media, s, b, start, taken, near, options)
+    root(formulation, M, buffers, input, media, s, b, start, taken, near, options)
 
 Return the root ``\\Gamma^2`` of the modal equation that issues from the branch point `b` of
 the modal matrix, with its current vector. At the TM pole of the interface,
@@ -464,7 +464,7 @@ integrals of the earth do not have a path.
   - `miss`: its distance from the root, relative to ``\\Gamma^2``.
   - `κ`: its transverse wavenumbers \\[1/m\\].
 """
-function secant(formulation::Union{CoaxialFormulation, FEM},
+function root(formulation::Union{CoaxialFormulation, FEM},
         M::AbstractMatrix{Complex{T}}, buffers, input, media, s, b::Complex, start::Complex,
         taken, near, options) where {T <: Real}
     (; earth) = buffers
@@ -657,7 +657,7 @@ form none, as for a bare conductor in the earth at low frequency.
 
 Where the loop solves ``\\Gamma_x``, a root of the modal equation can lie near the TM pole of
 the air-earth interface, at ``b = \\gamma_1^2 \\gamma_2^2 / (\\gamma_1^2 + \\gamma_2^2)``. Once
-the loop accepts the modes of a frequency, [`secant`](@ref) seeks that root from `b` and
+the loop accepts the modes of a frequency, [`root`](@ref) seeks that root from `b` and
 divides out the roots of the modes. The loop keeps the root where its attenuation and phase
 constants are positive and where it is no root of a mode.
 
@@ -805,10 +805,8 @@ function solve!(
             κp = similar(near)
             for mode in 1:m, t in 1:2
 
-                root = sqrt(γ²[t] - values[mode])
-                κp[t, mode] = real(nominal(root) * conj(nominal(near[t, mode]))) < 0 ?
-                              -root :
-                              root
+                κ = sqrt(γ²[t] - values[mode])
+                κp[t, mode] = real(nominal(κ) * conj(nominal(near[t, mode]))) < 0 ? -κ : κ
             end
             predicted = Eigen(values, vectors)
             step = modes(
@@ -853,7 +851,7 @@ function solve!(
                     ifelse.(transpose(kept), step.κ, κp)))
             length(points) > 2 && popfirst!(points)
         end
-        # Where the loop solves Γx, secant seeks a root from the TM pole of the interface and
+        # Where the loop solves Γx, `root` seeks a root from the TM pole of the interface and
         # divides out the roots of the modes. The loop keeps the root where its attenuation and
         # phase constants are positive and where it is no root of a mode.
         qb = fill(C(NaN), m, 1)
@@ -864,7 +862,7 @@ function solve!(
             κb = ((1 - im) * sqrt(im * (γ²[1] - b + v^2) / 2),
                 (1 + im) * sqrt(-im * (γ²[2] - b + v^2) / 2))
             taken = step.modes.values[step.miss .<= convergence]
-            rb = secant(formulation, M, buffers, input, media, s, b, v, taken, κb, options)
+            rb = root(formulation, M, buffers, input, media, s, b, v, taken, κb, options)
             γb = sqrt(rb.w)
             rb.miss <= convergence && real(γb) > 0 && imag(γb) > 0 &&
                 all(t -> abs(rb.w - t) > sqrt(convergence) * abs(t), taken) &&
