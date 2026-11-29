@@ -113,14 +113,16 @@ using LinearAlgebra: Diagonal, Eigen, dot, eigen, norm, normalize, opnorm, svdva
         homogeneous(rho = 1.0e4); frequencies = 10.0 .^ range(5, 7; length = 5))
     @test compute(slow, formulation).parameters.frequencies == slow.frequencies
     # From about 250 kHz a root issues from the TM pole of the interface, beside the modes,
-    # with the value of the modes branch. Under a prescription the second set is NaN.
+    # with the value of the modes branch. The loop seeks it under the control `tm_pole`.
+    # Without the control, and under a prescription, the second set is NaN.
     high = LineParametersProblem(thin.system, thin.earth;
         frequencies = 10.0 .^ range(5, 5.4; length = 5), temperature = thin.temperature)
-    issued = compute(high, formulation)
+    issued = compute(high, formulation; tm_pole = true)
     @test size(issued.roots[2].Γ) == (1, 5) && size(issued.roots[2].Ti) == (2, 1, 5)
     @test all(isnan, issued.roots[2].Γ[1, 1:4])
     @test isapprox(issued.roots[2].Γ[1, 5], 3.59672521941515e-5 + 5.25912224892136e-3im;
         rtol = 1e-9)
+    @test all(isnan, compute(high, formulation).roots[2].Γ)
     @test all(isnan, propagation.roots[2].Γ) && all(isnan, propagation.roots[2].Ti)
     # A search that does not find a root leaves NaN, and its frequency has no pair.
     short = LineParametersProblem(overhead.system, overhead.earth;

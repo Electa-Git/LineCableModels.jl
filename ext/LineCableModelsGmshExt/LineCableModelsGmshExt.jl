@@ -78,6 +78,8 @@ Return the declared computation options of the Gmsh backend.
 - `convergence`: the largest relative distance of a solved ``\\Gamma^2`` from its root.
 - `theta`: the largest distance of a mode from its predictor in an accepted step.
 - `depth`: the largest number of halvings of a step.
+- `tm_pole`: whether the loop of the modes also seeks the root that issues from the TM pole
+  of the interface. Each evaluation of that search is one more finite-element run.
 """
 function defaults(::Type{GmshBackend})
     return (mesh_size_factor = 1.0,
@@ -93,7 +95,8 @@ function defaults(::Type{GmshBackend})
         evaluations = 40,
         convergence = 1e-5,
         theta = 0.25,
-        depth = 4)
+        depth = 4,
+        tm_pole = false)
 end
 
 """

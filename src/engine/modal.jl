@@ -655,10 +655,11 @@ domain gives `Z` and `Y`. The method of [`solve!`](@ref) on the solved modes lis
 form none, as for a bare conductor in the earth at low frequency.
 
 Where the loop solves ``\\Gamma_x``, a root of the modal equation can lie near the TM pole of
-the air-earth interface, at ``b = \\gamma_1^2 \\gamma_2^2 / (\\gamma_1^2 + \\gamma_2^2)``. Once
-the loop accepts the modes of a frequency, [`root`](@ref) seeks that root from `b` and
-divides out the roots of the modes. The loop keeps the root where its attenuation and phase
-constants are positive and where it is no root of a mode.
+the air-earth interface, at ``b = \\gamma_1^2 \\gamma_2^2 / (\\gamma_1^2 + \\gamma_2^2)``. The
+loop seeks it under the control `tm_pole`. Once the loop accepts the modes of a frequency,
+[`root`](@ref) then seeks that root from `b` and divides out the roots of the modes. The
+loop keeps the root where its attenuation and phase constants are positive and where it is
+no root of a mode. `Z` and `Y` do not read that root.
 
 The loop follows the modes along the frequencies. At the first frequency, the modes take the
 eigenpairs of `Y Z` at the point of the prescription, or at zero. Their order is that of the
@@ -704,7 +705,8 @@ discrete Fourier transform.
   its slot `modes`.
 - `buffers`: preallocated material, matrix, and formula arrays.
 - `input`: numerical input of the formulation.
-- `options`: computation controls, with `evaluations`, `convergence`, `theta` and `depth`.
+- `options`: computation controls, with `evaluations`, `convergence`, `theta`, `depth` and
+  `tm_pole`.
 
 # Returns
 
@@ -717,7 +719,7 @@ function solve!(
         buffers, input, options::ComputationOptions
 ) where {T <: Real}
     (; earth) = buffers
-    (; convergence, theta, depth) = options
+    (; convergence, theta, depth, tm_pole) = options
     (; Γ, Ti) = roots[1]
     Γb, Tb = roots[2].Γ, roots[2].Ti
     C = Complex{T}
@@ -850,11 +852,11 @@ function solve!(
                     ifelse.(transpose(kept), step.κ, κp)))
             length(points) > 2 && popfirst!(points)
         end
-        # Where the loop solves Γx, `root` seeks a root from the TM pole of the interface and
-        # divides out the roots of the modes. The loop keeps the root where its attenuation and
-        # phase constants are positive and where it is no root of a mode.
+        # Under the control `tm_pole`, where the loop solves Γx, `root` seeks a root from the TM
+        # pole and divides out the roots of the modes. The loop keeps the root where its
+        # attenuation and phase constants are positive and where it is no root of a mode.
         qb = fill(C(NaN), m, 1)
-        if prescription === ()
+        if prescription === () && tm_pole
             γ² = earth.ẑ .* earth.ŷ
             b = prod(γ²) / sum(γ²)
             v = sqrt(b) / 100
@@ -903,13 +905,15 @@ the problem for the formulation and builds the numerical input and the buffers. 
 - `LCMBackend`: backend that executes the coaxial formulas.
 - `problem`: cable system, earth, temperature, and frequencies.
 - `formulation`: coaxial formulas, with a formula of [`Modes`](@ref) in its slot `modes`.
-- `options`: backend controls, of which the loop of the modes reads four.
+- `options`: backend controls, of which the loop of the modes reads five.
   - `evaluations`: the largest number of evaluations of the modal matrix in one search.
   - `convergence`: the largest relative distance of a solved ``\\Gamma^2`` from its root,
     which the last secant step estimates. It is also the largest backward error of an
     eigenpair of `Y Z`.
   - `theta`: the largest distance of a mode from its predictor in an accepted step.
   - `depth`: the largest number of halvings of a step.
+  - `tm_pole`: whether the loop also seeks the root that issues from the TM pole of the
+    interface. `Z`, `Y`, `Yc` and `H` do not read that root.
 
 # Returns
 

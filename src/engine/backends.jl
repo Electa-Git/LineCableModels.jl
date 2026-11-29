@@ -31,10 +31,11 @@ function backend end
 backend(::Type{<:CoaxialFormulation}) = LCMBackend()
 backend(::Type{<:FEM}) = GmshBackend()
 
-# `trace` keeps the stage matrices of the scan. The other four are the controls of the loop
-# of the modes, which `compute` reads on a formulation with modes.
+# `trace` keeps the stage matrices of the scan. The others are the controls of the loop of the
+# modes, which `compute` reads on a formulation with modes.
 function defaults(::Type{LCMBackend})
-    (trace = false, evaluations = 40, convergence = 1e-10, theta = 0.25, depth = 12)
+    (trace = false, evaluations = 40, convergence = 1e-10, theta = 0.25, depth = 12,
+        tm_pole = false)
 end
 
 """

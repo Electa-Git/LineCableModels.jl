@@ -283,8 +283,8 @@ frequencies alone. Elsewhere it lies on an improper Riemann sheet, where its fie
 from the line. Its residue adds little to the current [Bridges1988](@cite). For a conductor in the earth, Bridges expects a source to excite such
 roots weakly [Bridges1995](@cite).
 
-The loop seeks the proper root that issues from ``b``, with the roots of the modes divided
-out. It keeps the root where its attenuation and phase constants are positive, and it does
+With the control `tm_pole`, the loop seeks the proper root that issues from ``b``, with the
+roots of the modes divided out. Without it, the second set is NaN. It keeps the root where its attenuation and phase constants are positive, and it does
 not seek an improper root. As the height or the frequency
 changes, a mode of the line and the root near the pole can exchange their character
 [Olsen1978](@cite), [Bridges1988](@cite). The sets then separate the roots by the way the

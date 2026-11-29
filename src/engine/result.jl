@@ -127,8 +127,9 @@ struct PropagationParameters{P <: LineParameters, F <: AbstractVector{<:Real},
 
     - `roots[1]`: the modes, one per conductor. At a frequency of `parameters`, `Γ` is the
       propagation constant of each mode.
-    - `roots[2]`: the root that issues from the TM pole of the interface. Under a prescription
-      the modal matrix has no such pole, and the set is NaN.
+    - `roots[2]`: the root that issues from the TM pole of the interface, which the loop
+      seeks under the control `tm_pole`. Without that control the set is NaN. Under a
+      prescription the modal matrix has no such pole, and the set is NaN too.
     """
     roots::R
     """

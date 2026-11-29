@@ -213,8 +213,8 @@ with the same prescription in its own option `Γ`.
 
 `roots[1]` holds the modes of the line, one per conductor, and `Yc`, `H`, [`alpha`](@ref),
 [`beta`](@ref) and [`velocity`](@ref) read them. `roots[2]` holds the root that issues from
-the TM pole of the air-earth interface, where the loop solves Γx. Under a prescription it is
-NaN.
+the TM pole of the air-earth interface. The loop seeks it where it solves Γx and the control
+`tm_pole` is `true`. Otherwise the set is NaN. No other field of the record reads it.
 The page on the matrices of the engine describes both sets.
 
 A bare conductor in the earth at low frequency is one such case. Its current flows out
@@ -227,12 +227,13 @@ without net current, such as the odd mode of a symmetric pair, keeps its field b
 conductors and stays a mode. The method of `solve!` on the solved
 modes states the test.
 
-[`LCMBackend`](@ref) reads four controls of the loop:
+[`LCMBackend`](@ref) reads five controls of the loop:
 
 - `evaluations`: the largest number of evaluations of the modal matrix in one search,
 - `convergence`: the largest relative distance of a solved `Γ²` from its root,
 - `theta`: the largest distance of a mode from its predictor in an accepted step,
-- `depth`: the largest number of halvings of a step.
+- `depth`: the largest number of halvings of a step,
+- `tm_pole`: whether the loop also seeks the root of `roots[2]`, `false` by default.
 
 At a frequency of `parameters`, [`alpha`](@ref) returns the attenuation constant of each
 mode, [`beta`](@ref) its phase constant and [`velocity`](@ref) its phase velocity. At any

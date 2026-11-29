@@ -25,12 +25,16 @@
             # The coaxial formulation solves the same line by its formulas. At 10 and 20 kHz
             # the roots of the two differ by at most 2.7e-4, and `Z` by 1.4e-3.
             solved = compute(problem, FEM(; modes = :fan2009); workers = 1,
-                keep_run_directory = true)
+                keep_run_directory = true, tm_pole = true)
             analytical = compute(problem, CoaxialFormulation(; modes = :fan2009))
             @test solved.parameters.frequencies == problem.frequencies
             @test !any(isnan, solved.roots[1].Γ)
             @test isapprox(solved.roots[1].Γ, analytical.roots[1].Γ; rtol = 1e-3)
             @test isapprox(solved.parameters.Z, analytical.parameters.Z; rtol = 5e-3)
+            # Under the control `tm_pole` the loop also seeks the root from the TM pole. At
+            # these frequencies its first run returns a nonfinite matrix, and the second
+            # set is NaN.
+            @test all(isnan, solved.roots[2].Γ)
             # Each evaluation of the loop is one run, and no point runs twice. The search of
             # a mode steps by Newton's method on the derivative of its run. This
             # computation takes 20 runs.

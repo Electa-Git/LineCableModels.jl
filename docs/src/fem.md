@@ -412,6 +412,11 @@ mode takes the derivative at its root. The computation keeps what each run retur
 point that the loop evaluates again does not run a second time. The residue then costs no
 run.
 
+With the control `tm_pole`, the loop also seeks the root that issues from the TM pole of the
+interface. Each evaluation of that search is one more run. On a thin buried pair at 251 kHz,
+the coaxial formulation finds that root and the finite-element search finds none. The modal
+matrix of the runs is nearly constant towards the pole there.
+
 A finite-element matrix repeats from one mesh to the next to fewer digits than a formula
 gives. A search cannot converge below that, and `convergence` defaults to ``10^{-5}`` here.
 
@@ -436,8 +441,9 @@ The keywords of `compute(problem, FEM(); kw...)` are the computation options of
 | `convergence` | `1e-5` | largest relative distance of a solved ``\Gamma^2`` from its root |
 | `theta` | `0.25` | largest distance of a mode from its predictor in an accepted step |
 | `depth` | `4` | largest number of halvings of a step |
+| `tm_pole` | `false` | whether the loop also seeks the root that issues from the TM pole of the interface |
 
-The last four are the controls of the loop of the modes. The computation reads them on a
+The last five are the controls of the loop of the modes. The computation reads them on a
 formulation with a formula in its slot `modes`.
 
 The factors must be finite and positive, and `workers` and `solver_threads` must be at
