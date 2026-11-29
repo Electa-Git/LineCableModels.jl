@@ -1,4 +1,3 @@
-// Included by model.pro when the Physics selector is 1 (Helmholtz).
 Jacobian { { Name Plain; Case { { Region All; Jacobian Vol; } } } }
 
 
@@ -49,36 +48,11 @@ Jacobian { { Name Plain; Case { { Region All; Jacobian Vol; } } } }
 If(!Exists(PerfectConductors))
   PerfectConductors = 0;
 EndIf
-If(!Exists(RunDirectory))
-  RunDirectory = "";
-EndIf
-If(!Exists(FrequencyCount))
-  FrequencyCount = 0;
-EndIf
-If(!Exists(FrequencyIndex))
-  FrequencyIndex = 1;
-EndIf
-If(!Exists(FrequencyHz))
-  FrequencyHz = 1.;
-EndIf
-If(!Exists(GammaRe)) GammaRe = 0.; EndIf
-If(!Exists(GammaIm)) GammaIm = 0.; EndIf
 FiniteGamma = GammaRe != 0. || GammaIm != 0.;
-If(!Exists(BasisTerminal))
-  BasisTerminal = 1;
-EndIf
-If(Exists(BasisListPath))
-  Include BasisListPath;
-ElseIf(!Exists(RequestedBases))
-  RequestedBases() = {BasisTerminal};
-EndIf
-If(!Exists(ReuseFactorization))
-  ReuseFactorization = 1;
-EndIf
+Include BasisListPath;
 If(!Exists(PlotFieldMaps))
   PlotFieldMaps = 0;
 EndIf
-If(!Exists(RawDirectory)) RawDirectory = StrCat[RunDirectory, "/raw"]; EndIf
 RawJobDirectory = StrCat[RawDirectory, "/jobs"];
 MapDirectory = StrCat[RunDirectory, "/maps"];
 
@@ -370,7 +344,7 @@ Evaluate[$FEMConstraintStart = GetWallClockTime[]];
 // Boundary conditions and the gauge are fixed by preprocessing. Only the terminal
 // drive changes, and GenerateRHSGroup evaluates it without a constraint pass.
 Evaluate[$FEMAssemblyStart = GetWallClockTime[]];
-Test[$FEMFirstSolve || !ReuseFactorization]{
+Test[$FEMFirstSolve]{
   Generate[Sys_FEM];
   Evaluate[$FEMSolveStart = GetWallClockTime[]];
   Solve[Sys_FEM];
@@ -450,14 +424,12 @@ Macro FEMScan
       EndFor
 Return
 
-If(!Exists(ExportLineParameters))
 Resolution {
   { Name LineCableModelsFEMScan;
     System { Call FEMFieldSystem; }
     Operation { Call FEMScan; }
   }
 }
-EndIf
 
 PostProcessing {
   { Name FEMFields; NameOfFormulation FEM_Helmholtz_2D; NameOfSystem Sys_FEM;
@@ -716,7 +688,7 @@ PostOperation {
           $FEMAssemblyStart - $FEMConstraintStart,
           $FEMSolveStart - $FEMAssemblyStart,
           $FEMOutputStart - $FEMSolveStart,
-          $FEMOutputEnd - $FEMOutputStart, $FEMFirstSolve || !ReuseFactorization},
+          $FEMOutputEnd - $FEMOutputStart, $FEMFirstSolve},
         Format "%g	%g	%.17g	%.17g	%.17g	%.17g	%g",
         File TimingPath];
       // Written last, after raw output and optional maps have closed.

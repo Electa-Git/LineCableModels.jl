@@ -437,7 +437,7 @@ problem: the material groups, the terminals and the medium of each cable. `geome
 builds the Gmsh geometry through `draw` and writes `physical.geo`. `mesh.jl` writes the
 model data and meshes every frequency, one Gmsh process at a time per worker. `getdp.jl`
 scans the frequencies with GetDP. `result.jl` reduces the
-terminal matrices and builds the result. The twelve native sources under `getdp/` are the
+terminal matrices and builds the result. The ten native sources under `getdp/` are the
 GetDP problem definitions, kept byte for byte.
 
 The backend refuses four things before it runs.

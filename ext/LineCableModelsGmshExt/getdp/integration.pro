@@ -1,4 +1,4 @@
-// Quadrature controls are supplied by the native model data.
+// Quadrature controls of the cables and of the layers are supplied by the native model data.
 Function {
   VolumeRule[All] = 0;
   VolumeRule[Region[{AIR_PML, EARTH_PML}]] = 1;

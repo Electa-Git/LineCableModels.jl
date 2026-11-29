@@ -5,7 +5,6 @@ If(!Exists(MeasurementLineSizeFactor)) MeasurementLineSizeFactor = .25; EndIf
 If(MeasurementLineSizeFactor <= 0 || MeasurementLineSizeFactor > 1)
   Error("MeasurementLineSizeFactor must be in (0,1]");
 EndIf
-If(!Exists(FrequencyIndex)) FrequencyIndex = 1; EndIf
 If(FrequencyIndex < 1 || FrequencyIndex > FrequencyCount || Floor[FrequencyIndex] != FrequencyIndex)
   Error("Select an exported frequency case");
 EndIf
@@ -17,7 +16,7 @@ GammaIm = GammaImValues(FrequencyIndex-1);
 If(FrequencyHz <= 0 || DomainSizeFactor <= 0 || MeshSizeFactor <= 0 || ExteriorMeshSizeFactor < 1 || InterfaceRefinementFactor < 1)
   Error("Frequency and physical mesh controls must be positive; exterior/interface factors must be at least one");
 EndIf
-// Guard CLI and ONELAB edits as well as Julia-generated controls.
+// Guard CLI edits as well as Julia-generated controls.
 If(PhysicalVolumeQuadrature < 3 || (PhysicalVolumeQuadrature != 3 && PhysicalVolumeQuadrature != 4 && PhysicalVolumeQuadrature != 7 && PhysicalVolumeQuadrature != 12 && PhysicalVolumeQuadrature != 13))
   Error("PhysicalVolumeQuadrature must be 3, 4, 7, 12 or 13 (at least 3)");
 EndIf
@@ -55,7 +54,6 @@ For direction In {0:2}
 EndFor
 If(PmlReflection <= 0 || PmlReflection >= 1) Error("PML reflection must lie strictly between zero and one"); EndIf
 
-FEMOmega = 2*Pi*FrequencyHz;
 If(Continued != 0 && Continued != 1) Error("Continued must be 0 or 1"); EndIf
 FEMMediumYRe() = {AirYRe(FrequencyIndex-1), EarthYRe(FrequencyIndex-1)};
 FEMMediumYIm() = {AirYIm(FrequencyIndex-1), EarthYIm(FrequencyIndex-1)};
@@ -167,7 +165,6 @@ FEMCapFactor = 100;
 FEMCapRate = FEMPmlTarget/(FEMCapFactor*DomainHalfwidth);
 FEMCapQuasistatic = !FEMAirConductor && FEMBaseMagnitude~{0}*FEMCapFactor*DomainHalfwidth <= .1;
 FEMCapActive() = {0,0,0};
-FEMCapThicknesses() = {PmlSideThickness,PmlTopThickness,PmlBottomThickness};
 For direction In {0:2}
   FEMCapOldRate = 1e300;
   For medium In {0:1}
@@ -279,7 +276,7 @@ If(Continued)
   FEMPmlBottomNetAttenuation = (DomainHalfwidth+PmlBottomThickness)*FEMKappaA~{1}+FEMPmlBottomAttenuation;
 EndIf
 If(Continued)
-  // Printed at a Gmsh verbosity of 3 or more, in the Gmsh log of each frequency.
+  // Printed at a verbosity of 3 or more, in the Gmsh log and the GetDP log of each frequency.
   Printf(Sprintf["Continued: f=%.6g Gamma=%.9g+j*%.9g; air wavenumber %.6g+j*%.6g, earth wavenumber %.6g+j*%.6g; turned side %g top %g bottom %g; directions (cos, sin) side %.4g %.4g top %.4g %.4g bottom %.4g %.4g; strengths %.6g %.6g %.6g; net exponents side air %.6g side earth %.6g top %.6g bottom %.6g",
     FrequencyHz,GammaRe,GammaIm,FEMKappaA~{0},FEMKappaB~{0},FEMKappaA~{1},FEMKappaB~{1},PmlSideTurned,PmlTopTurned,PmlBottomTurned,
     PmlSideCos,PmlSideSin,PmlTopCos,PmlTopSin,PmlBottomCos,PmlBottomSin,PmlSideStrength,PmlTopStrength,PmlBottomStrength,
@@ -348,7 +345,7 @@ FEMPmlSideLayers = FEMPmlEffectiveLayers~{0};
 FEMPmlTopLayers = FEMPmlEffectiveLayers~{1};
 FEMPmlBottomLayers = FEMPmlEffectiveLayers~{2};
 
-// Physical mesh targets: one native law for managed and detached execution.
+// Physical mesh targets.
 MeshBulk = MeshSizeFactor*FEMResolutionRadius/20;
 MeshGrowth = 1.2; MeshGrowthSlope = MeshSizeFactor*(MeshGrowth-1);
 MeshExteriorStart = 2*FEMResolutionRadius;
@@ -412,64 +409,8 @@ FEMEarthLayerActive = (MeshWaveEarth < MeshRemoteEarth) && (FEMEarthLayerThickne
 If(!FEMEarthLayerActive) FEMEarthLayerThickness = 0; EndIf
 FEMEarthLayerClippedOrOmitted = (MeshWaveEarth < MeshRemoteEarth) && (FEMEarthLayerThickness < MeshDecayEarth);
 
-// Derived ONELAB values are observations of the native calculation.
-FEMBoundaryValue = DefineNumber[DomainHalfwidth, Name "Boundary/Derived/01Physical half-width [m]", ReadOnly 1];
-SetNumber["Boundary/Derived/01Physical half-width [m]",DomainHalfwidth];
-FEMBoundaryValue = DefineNumber[PmlSideThickness, Name "Boundary/Derived/02Side thickness [m]", ReadOnly 1];
-SetNumber["Boundary/Derived/02Side thickness [m]",PmlSideThickness];
-FEMBoundaryValue = DefineNumber[PmlTopThickness, Name "Boundary/Derived/03Top thickness [m]", ReadOnly 1];
-SetNumber["Boundary/Derived/03Top thickness [m]",PmlTopThickness];
-FEMBoundaryValue = DefineNumber[PmlBottomThickness, Name "Boundary/Derived/04Bottom thickness [m]", ReadOnly 1];
-SetNumber["Boundary/Derived/04Bottom thickness [m]",PmlBottomThickness];
-FEMBoundaryValue = DefineNumber[PmlSideEta, Name "Boundary/Derived/05Side eta", ReadOnly 1];
-SetNumber["Boundary/Derived/05Side eta",PmlSideEta];
-FEMBoundaryValue = DefineNumber[PmlTopEta, Name "Boundary/Derived/18Top eta", ReadOnly 1];
-SetNumber["Boundary/Derived/18Top eta",PmlTopEta];
-FEMBoundaryValue = DefineNumber[PmlBottomEta, Name "Boundary/Derived/19Bottom eta", ReadOnly 1];
-SetNumber["Boundary/Derived/19Bottom eta",PmlBottomEta];
-FEMBoundaryValue = DefineNumber[PmlSizingFloor, Name "Boundary/Derived/06Sizing-rate floor ratio", ReadOnly 1];
-SetNumber["Boundary/Derived/06Sizing-rate floor ratio",PmlSizingFloor];
-FEMBoundaryValue = DefineNumber[PmlSideStrength, Name "Boundary/Derived/07Side strength", ReadOnly 1];
-SetNumber["Boundary/Derived/07Side strength",PmlSideStrength];
-FEMBoundaryValue = DefineNumber[PmlTopStrength, Name "Boundary/Derived/08Top strength", ReadOnly 1];
-SetNumber["Boundary/Derived/08Top strength",PmlTopStrength];
-FEMBoundaryValue = DefineNumber[PmlBottomStrength, Name "Boundary/Derived/09Bottom strength", ReadOnly 1];
-SetNumber["Boundary/Derived/09Bottom strength",PmlBottomStrength];
-FEMBoundaryValue = DefineNumber[FEMPmlTopAttenuation, Name "Boundary/Derived/10Added top normal exponent", ReadOnly 1];
-SetNumber["Boundary/Derived/10Added top normal exponent",FEMPmlTopAttenuation];
-FEMBoundaryValue = DefineNumber[FEMPmlBottomAttenuation, Name "Boundary/Derived/11Added bottom normal exponent", ReadOnly 1];
-SetNumber["Boundary/Derived/11Added bottom normal exponent",FEMPmlBottomAttenuation];
-FEMBoundaryValue = DefineNumber[FEMPmlTopNetAttenuation, Name "Boundary/Derived/12Net top normal exponent", ReadOnly 1];
-SetNumber["Boundary/Derived/12Net top normal exponent",FEMPmlTopNetAttenuation];
-FEMBoundaryValue = DefineNumber[FEMPmlBottomNetAttenuation, Name "Boundary/Derived/13Net bottom normal exponent", ReadOnly 1];
-SetNumber["Boundary/Derived/13Net bottom normal exponent",FEMPmlBottomNetAttenuation];
-FEMBoundaryValue = DefineNumber[FEMPmlSideLayers, Name "Boundary/Derived/15Effective side intervals", ReadOnly 1];
-SetNumber["Boundary/Derived/15Effective side intervals",FEMPmlSideLayers];
-FEMBoundaryValue = DefineNumber[FEMPmlTopLayers, Name "Boundary/Derived/16Effective top intervals", ReadOnly 1];
-SetNumber["Boundary/Derived/16Effective top intervals",FEMPmlTopLayers];
-FEMBoundaryValue = DefineNumber[FEMPmlBottomLayers, Name "Boundary/Derived/17Effective bottom intervals", ReadOnly 1];
-SetNumber["Boundary/Derived/17Effective bottom intervals",FEMPmlBottomLayers];
-FEMBoundaryValue = DefineNumber[PmlPPWClampMin, Name "Boundary/Derived/18PPW clamp minimum", ReadOnly 1];
-SetNumber["Boundary/Derived/18PPW clamp minimum",PmlPPWClampMin];
-FEMBoundaryValue = DefineNumber[PmlPPWClampMax, Name "Boundary/Derived/19PPW clamp maximum", ReadOnly 1];
-SetNumber["Boundary/Derived/19PPW clamp maximum",PmlPPWClampMax];
-For medium In {0:1}
-  FEMBoundaryValue = DefineNumber[FEMKappaA~{medium}, Name Sprintf["Boundary/Derived/Medium %g/01Root real",medium], Label "Root real [1/m]", ReadOnly 1];
-  SetNumber[Sprintf["Boundary/Derived/Medium %g/01Root real",medium],FEMKappaA~{medium}];
-  FEMBoundaryValue = DefineNumber[FEMKappaB~{medium}, Name Sprintf["Boundary/Derived/Medium %g/02Root imag",medium], Label "Root imag [1/m]", ReadOnly 1];
-  SetNumber[Sprintf["Boundary/Derived/Medium %g/02Root imag",medium],FEMKappaB~{medium}];
-  FEMBoundaryValue = DefineNumber[FEMCutoff~{medium}, Name Sprintf["Boundary/Derived/Medium %g/03Exact-cutoff flag",medium], ReadOnly 1];
-  SetNumber[Sprintf["Boundary/Derived/Medium %g/03Exact-cutoff flag",medium],FEMCutoff~{medium}];
-  FEMBoundaryValue = DefineNumber[FEMPmlFloorActive~{medium}, Name Sprintf["Boundary/Derived/Medium %g/04Sizing-floor flag",medium], ReadOnly 1];
-  SetNumber[Sprintf["Boundary/Derived/Medium %g/04Sizing-floor flag",medium],FEMPmlFloorActive~{medium}];
-  FEMBoundaryValue = DefineNumber[FEMPmlSideAttenuation~{medium}, Name Sprintf["Boundary/Derived/Medium %g/05Added side normal exponent",medium], ReadOnly 1];
-  SetNumber[Sprintf["Boundary/Derived/Medium %g/05Added side normal exponent",medium],FEMPmlSideAttenuation~{medium}];
-  FEMBoundaryValue = DefineNumber[FEMPmlSideNetAttenuation~{medium}, Name Sprintf["Boundary/Derived/Medium %g/06Net side normal exponent",medium], ReadOnly 1];
-  SetNumber[Sprintf["Boundary/Derived/Medium %g/06Net side normal exponent",medium],FEMPmlSideNetAttenuation~{medium}];
-EndFor
-
-// A finite strength is not evidence of outgoing attenuation. Publish the
-// evaluated values before rejecting a non-attenuating non-cutoff case.
+// A finite strength is not evidence of outgoing attenuation: reject a
+// non-attenuating non-cutoff case.
 // Exact q=0 is allowed to solve. Its zero exponent is below target and G is
 // explicitly unqualified. floor activation alone is informational.
 For medium In {0:1}
@@ -483,28 +424,3 @@ EndIf
 If(FEMPmlBottomNetAttenuation <= 0 && !FEMCutoff~{1} && !(FEMCapActive(2) && FEMPmlBottomNetAttenuation == 0))
   Error(Sprintf["PML failure: earth net bottom exponent %.17g is non-positive (f=%.17g, Gamma=%.17g+j*%.17g)",FEMPmlBottomNetAttenuation,FrequencyHz,GammaRe,GammaIm]);
 EndIf
-
-FEMEarthSizingValue = DefineNumber[FEMEarthBaseLength, Name "Boundary/Derived/21Earth base-root length [m]", ReadOnly 1];
-SetNumber["Boundary/Derived/21Earth base-root length [m]",FEMEarthBaseLength];
-FEMEarthSizingValue = DefineNumber[FEMEarthSizingLength, Name "Boundary/Derived/22Earth sizing length [m]", ReadOnly 1];
-SetNumber["Boundary/Derived/22Earth sizing length [m]",FEMEarthSizingLength];
-FEMEarthSizingValue = DefineNumber[FEMEarthSizingCeilingActive, Name "Boundary/Derived/23Earth sizing ceiling active", ReadOnly 1];
-SetNumber["Boundary/Derived/23Earth sizing ceiling active",FEMEarthSizingCeilingActive];
-
-FEMBoundaryValue = DefineNumber[FEMEarthLayerThickness, Name "Mesh/Derived/01Earth interface layer thickness [m]", ReadOnly 1];
-SetNumber["Mesh/Derived/01Earth interface layer thickness [m]",FEMEarthLayerThickness];
-FEMBoundaryValue = DefineNumber[FEMEarthLayerClippedOrOmitted, Name "Mesh/Derived/02Earth layer clipped or omitted", ReadOnly 1];
-SetNumber["Mesh/Derived/02Earth layer clipped or omitted",FEMEarthLayerClippedOrOmitted];
-
-
-FEMBoundaryValue = DefineNumber[FEMCapActive(0), Name "Boundary/Derived/24Side quasi-static extent cap active", ReadOnly 1];
-SetNumber["Boundary/Derived/24Side quasi-static extent cap active",FEMCapActive(0)];
-
-FEMBoundaryValue = DefineNumber[FEMCapActive(1), Name "Boundary/Derived/25Top quasi-static extent cap active", ReadOnly 1];
-SetNumber["Boundary/Derived/25Top quasi-static extent cap active",FEMCapActive(1)];
-
-FEMBoundaryValue = DefineNumber[FEMCapActive(2), Name "Boundary/Derived/26Bottom quasi-static extent cap active", ReadOnly 1];
-SetNumber["Boundary/Derived/26Bottom quasi-static extent cap active",FEMCapActive(2)];
-
-FEMBoundaryValue = DefineNumber[FEMAirExcited, Name "Mesh/Derived/03Air excited", ReadOnly 1];
-SetNumber["Mesh/Derived/03Air excited",FEMAirExcited];

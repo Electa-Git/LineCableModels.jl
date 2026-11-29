@@ -1419,9 +1419,7 @@ function Base.write(path::AbstractString, geometry::Geometry)
         boundary_radii = [boundary.radius for boundary in boundaries]
         boundary_thicknesses = [boundary.thickness for boundary in boundaries]
         boundary_fractions = [boundary.fraction for boundary in boundaries]
-        for (name, entries) in (("FEMPolygonCurves", Int[]),
-            ("FEMPolygonFirstPoints", Int[]), ("FEMPolygonLastPoints", Int[]),
-            ("FEMPolygonLengths", Int[]), ("FEMPolygonAreaScales", Int[]),
+        for (name, entries) in (
             ("FEMMaterialSurfaces", reduce(vcat, material_surfaces; init = Int[])),
             ("FEMCableCurves", unique(reduce(vcat, cable_curves; init = Int[]))),
             ("FEMLayerBoundaryCurves", layer_curves),

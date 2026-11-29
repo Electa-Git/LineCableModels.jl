@@ -112,7 +112,6 @@ function Base.write(path::AbstractString, model::FieldModel,
         end
         receivers = [Int(model.air[terminal.cable]) for terminal in system.terminals]
         println(io, "ReceiverInAir() = {", join(receivers, ", "), "};")
-        println(io, "CABLE_CONTOUR = ", TAGS.cable_contour_base + 1, ";")
         labels = ["\"" * replace(label, '\\' => "\\\\", '"' => "\\\"") * "\""
                   for label in model.label]
         println(io, "TerminalNames() = Str[", join(labels, ", "), "];")
@@ -141,8 +140,7 @@ function Base.write(path::AbstractString, model::FieldModel,
             numbers = [@sprintf("%.17g", Float64(number)) for number in entries]
             println(io, name, "() = {", join(numbers, ", "), "};")
         end
-        for (name, number) in
-            (("AirMu", μ[1, 1]), ("Xcenter", model.center), ("Ycenter", 0), ("Zcenter", 0))
+        for (name, number) in (("AirMu", μ[1, 1]), ("Xcenter", model.center))
             println(io, name, " = ", @sprintf("%.17g", Float64(number)), ";")
         end
         return
@@ -254,13 +252,12 @@ function Base.run(model::FieldModel{T},
             controls = options.overrides
             tolerance = string(controls.MumpsBackwardErrorTolerance)
             arguments = ["model.pro", "-solve", "LineCableModelsFEMScan",
-                "-setnumber", "Physics", "1",
                 "-msh", mesh_path, "-name", "solver", "-v", string(options.getdp_verbosity),
                 "-setstring", "ModelDataPath", "model_data.pro",
                 "-setstring", "RunDirectory", ".", "-setstring", "RawDirectory", "results",
                 "-setstring", "BasisListPath", "bases.pro",
                 "-setnumber", "FrequencyIndex", string(k),
-                "-setnumber", "PlotFieldMaps", "0", "-setnumber", "ReuseFactorization", "1",
+                "-setnumber", "PlotFieldMaps", "0",
                 "-setnumber", "LinearSolver", "0",
                 "-setnumber", "MumpsOrdering", string(controls.MumpsOrdering),
                 "-setnumber", "PetscPrealloc", string(controls.PetscPrealloc),

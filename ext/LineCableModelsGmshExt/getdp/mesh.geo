@@ -148,7 +148,7 @@ If(ConductorGeometryTolerance <= 0 || ConductorSkinDepthElements <= 0 || Conduct
   Error("Conductor mesh controls must be positive; growth must be at least one");
 EndIf
 // One resolution scale also controls angular, first-normal and interior targets.
-// FEMCircleSegments is shared with the annular target in parameters.pro.
+// FEMCircleSegments is shared with the annular target of the model data.
 // Cache the first surface query; conductor sizing changes no surfaces.
 FEMAllSurfaces() = {};
 // Conductor contour targets are grouped by size to bound field evaluations.
@@ -530,7 +530,6 @@ For patch In {0:FEMAnnularPatches-1}
     FEMCurveNodes~{FEMCurve} = Ceil(FEMIntervals-64*2^(Floor(Log(FEMIntervals)/Log(2))-52))+1;
     Transfinite Curve {FEMCurve} = FEMCurveNodes~{FEMCurve}; FEMCurveLaw~{FEMCurve} = 0;
   EndFor
-  FEMOuter = FEMAnnularArcs~{patch}(0); FEMAnnularNodes~{patch} = FEMCurveNodes~{FEMOuter};
   If(FEMAnnularThin~{patch})
     Transfinite Curve {FEMAnnularSpokes~{patch}()} = FEMAnnularRadialNodes~{patch};
     Transfinite Surface {FEMAnnularSurface~{patch}} = {FEMAnnularCorners~{patch}()} AlternateLeft;
@@ -683,9 +682,9 @@ Background Field = FEMField;
 
 // Native values are recorded for inspection; Julia never reconstructs them.
 If(Exists(MeshMetadataPath))
-  Printf("pml_ppw_clamp_bounds %.17g %.17g",PmlPPWClampMin,PmlPPWClampMax) >> MeshMetadataPath;
+  Printf("pml_ppw_clamp_bounds %.17g %.17g",PmlPPWClampMin,PmlPPWClampMax) > MeshMetadataPath;
   Printf("pml_medium_points_per_wavelength %.17g %.17g",FEMPmlPPW~{0},FEMPmlPPW~{1}) >> MeshMetadataPath;
-  Printf("physical_domain_halfwidth_m %.17g",DomainHalfwidth) > MeshMetadataPath;
+  Printf("physical_domain_halfwidth_m %.17g",DomainHalfwidth) >> MeshMetadataPath;
   Printf("measurement_line_size_factor %.17g",MeasurementLineSizeFactor) >> MeshMetadataPath;
   Printf("pml_thickness_m %.17g %.17g %.17g",PmlSideThickness,PmlTopThickness,PmlBottomThickness) >> MeshMetadataPath;
   Printf("minimum_mesh_size_m %.17g",Mesh.MeshSizeMin) >> MeshMetadataPath;
@@ -723,16 +722,3 @@ If(Exists(MeshMetadataPath))
     Else Printf("conductor_targets null") >> MeshMetadataPath; EndIf
   EndFor
 EndIf
-
-// Exact polygon CAD uses degree-one polylines. Resolve their turns without
-// making each source tessellation chord an independent meshing entity.
-For i In {0:#FEMPolygonCurves()-1}
-  FEMCurve = FEMPolygonCurves(i);
-  FEMSize = Sqrt(FEMPolygonAreaScales(i)*ConductorGeometryTolerance);
-  FEMEnds() = {FEMPolygonFirstPoints(i),FEMPolygonLastPoints(i)};
-  For point In {0:1}
-    FEMTag = FEMEnds(point);
-    If(Exists(FEMPointSize~{FEMTag})) FEMSize = Min(FEMSize,FEMPointSize~{FEMTag}); EndIf
-  EndFor
-  Transfinite Curve {FEMCurve} = Max(2,Ceil(FEMPolygonLengths(i)/FEMSize)+1);
-EndFor

@@ -1,4 +1,3 @@
-// Shared native controls for managed execution and detached ONELAB.
 If(!Exists(LinearSolver)) LinearSolver = 0; EndIf // 0: direct MUMPS, 1: GMRES
 If(!Exists(GmresIterationsMax)) GmresIterationsMax = 20; EndIf
 If(!Exists(GmresRelativeTolerance)) GmresRelativeTolerance = 1.e-12; EndIf
