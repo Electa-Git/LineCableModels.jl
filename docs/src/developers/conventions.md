@@ -212,8 +212,8 @@ quantities, never the fields of a structure that happens to produce them.
 
 A formula's expression uses the symbols of its docstring and its source, in its
 locals, positional arguments, buffer keys and tags. A decorated symbol is a base
-letter and a Unicode mark. The complex conductivity `σ̃` is U+03C3 and the tilde
-U+0303, and `K̃`, `P̃` and `Z̃` have the same form. A symbol used as the name of a
+letter and a Unicode mark. The symbol `K̃` is U+004B and the tilde U+0303, and `P̃`
+and `Z̃` have the same form. A symbol used as the name of a
 function, a field or a keyword is a term of the lexicon. Its case counts: `Γ` and
 `γ` are two terms. The recipe and programmatic verbs, the slots and the keywords
 of a formulation are plain words, because a user types them.

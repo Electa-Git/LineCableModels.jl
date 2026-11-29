@@ -12,15 +12,15 @@ function xue_entries(input, earth, s, Γ)
     μ₀ = 4π * 1e-7
     ε₀ = 8.8541878128e-12
     air, layer = earth.layers
-    σ̃₁ = s * ε₀ * air.eps_r
-    σ̃₂ = 1 / layer.rho + s * ε₀ * layer.eps_r
-    k_a² = -s * μ₀ * σ̃₁
-    k_e² = -s * μ₀ * σ̃₂
+    ŷ₁ = s * ε₀ * air.eps_r
+    ŷ₂ = 1 / layer.rho + s * ε₀ * layer.eps_r
+    k_a² = -s * μ₀ * ŷ₁
+    k_e² = -s * μ₀ * ŷ₂
     k_v² = -Γ^2
     τ = k_a² / k_e²
     κ₁² = k_v² - k_a²
     κ₂² = k_v² - k_e²
-    c = sqrt(κ₂²) * σ̃₁ / σ̃₂
+    c = sqrt(κ₂²) * ŷ₁ / ŷ₂
     n = length(input.radius)
     Zg = zeros(ComplexF64, n, n)
     Pg = zeros(ComplexF64, n, n)
@@ -45,7 +45,7 @@ function xue_entries(input, earth, s, Γ)
                 Δ₇ = e / ((u₀ + τ * u₁) * u₁^2)
                 Δ₄ - k_e² * Δ₆ + k_v² * Δ₇
             end, H, κ₁², κ₂², c))
-        Pg[i, j] = s / (2π * σ̃₂) * (Λ +
+        Pg[i, j] = s / (2π * ŷ₂) * (Λ +
                     2 * xue_axis(
             λ -> begin
                 u₀ = sqrt(λ^2 + k_v² - k_a²)

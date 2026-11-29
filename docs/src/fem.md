@@ -53,7 +53,7 @@ keywords are:
 | `earth_properties` | `:constant` | frequency law of each earth layer |
 | `equivalent_earth` | `:bottommost` | model of the equivalent earth of the layers below the air |
 | `modes` | `()` | formula that continues the modes from one frequency to the next |
-| `Γ` | `()` | longitudinal wavenumber in 1/m: one value, or a medium, for the propagation constant of that medium |
+| `Γ` | `()` | longitudinal wavenumber in 1/m: one value, or the propagation constant of a medium |
 | `bundle` | `true` | merge the conductors that share a positive connection index |
 | `kron` | `true` | remove the conductors of connection index zero |
 | `transposition` | `false` | apply the ideal cyclic transposition |
@@ -66,8 +66,8 @@ Since the trait [`backend`](@ref) of [`FEM`](@ref) is [`GmshBackend`](@ref), the
 The finite element model solves the fields of the cross-section with the dependence
 ``e^{\mathrm{j}\omega t - \Gamma z}``, where ``z`` is the axial coordinate, ``x`` and ``y``
 are the horizontal and vertical coordinates of the cross-section, and the interface between
-air and earth lies at ``y = 0``. Each region has the complex conductivity
-``\widehat\sigma = \sigma + \mathrm{j}\omega\varepsilon`` and the reluctivity
+air and earth lies at ``y = 0``. Each region has the admittivity
+``\hat{y} = \sigma + \mathrm{j}\omega\varepsilon`` and the reluctivity
 ``\nu = 1/\mu``. A conductor takes the admittivity
 ``\hat{y} = 1/\rho(\theta) + \mathrm{j}\omega\varepsilon_0\varepsilon_r``, with ``\rho(\theta)``
 from the resistivity law at the operating temperature, and a dielectric the admittivity of its
@@ -94,12 +94,12 @@ Outside the metal, the axial component of Ampère's law, its transverse componen
 
 ```math
 \begin{aligned}
-\hat{\mathbf z} \cdot \nabla_t \times (\nu\mathbf B_t) &= \widehat\sigma E_z, \\
+\hat{\mathbf z} \cdot \nabla_t \times (\nu\mathbf B_t) &= \hat{y} E_z, \\
 \nabla_t \times (\nu\nabla_t \times \mathbf b)
-    + (\mathrm{j}\omega\widehat\sigma - \Gamma^2\nu)\mathbf b
-    + \widehat\sigma\nabla_t v - \nu\nabla_t a &= 0, \\
-\nabla_t \cdot \left[\widehat\sigma\left(\nabla_t v + \mathrm{j}\omega\mathbf b\right)\right]
-    + \widehat\sigma\left(\Gamma^2 v - \mathrm{j}\omega a\right) &= 0.
+    + (\mathrm{j}\omega\hat{y} - \Gamma^2\nu)\mathbf b
+    + \hat{y}\nabla_t v - \nu\nabla_t a &= 0, \\
+\nabla_t \cdot \left[\hat{y}\left(\nabla_t v + \mathrm{j}\omega\mathbf b\right)\right]
+    + \hat{y}\left(\Gamma^2 v - \mathrm{j}\omega a\right) &= 0.
 \end{aligned}
 ```
 
@@ -107,7 +107,7 @@ In the metal of terminal ``k``, the axial field is ``E_z = -\mathrm{j}\omega a -
 one unknown ``w_k`` per terminal, and the axial equation holds with the total current
 
 ```math
-\int_{\Omega_k} \widehat\sigma E_z \, \mathrm{d}\Omega = I_k.
+\int_{\Omega_k} \hat{y} E_z \, \mathrm{d}\Omega = I_k.
 ```
 
 The transverse fields are solved outside the metal only. The contour of each terminal is an
@@ -149,8 +149,8 @@ the terminal, where ``d_i`` is the least distance across the metal of the region
 terminal, and the metal interiors add nothing to the integral. The matrices are then reduced by bundling, Kron
 elimination and ideal transposition, as in the coaxial computation.
 
-A model can give the transverse roots of the two media, as the next section describes. The
-layers and the mesh of its run follow from these roots and do not depend on ``\Gamma``. The
+A model can give the transverse wavenumbers of the two media, as the next section describes. The
+layers and the mesh of its run follow from these wavenumbers and do not depend on ``\Gamma``. The
 Galerkin system of the field equations is then ``\mathbf A = \mathbf A_0 + \Gamma^2\mathbf A_1``,
 and the excitation of a column does not depend on ``\Gamma``. Such a run also solves the
 derivative ``\mathbf x_j' = \partial\mathbf x_j/\partial\Gamma^2`` of the solution
@@ -161,7 +161,7 @@ derivative ``\mathbf x_j' = \partial\mathbf x_j/\partial\Gamma^2`` of the soluti
 ```
 
 A prime denotes a quantity evaluated with ``\mathbf x_j'`` in place of ``\mathbf x_j``. The
-derivatives of the matrices of the terminals at fixed transverse roots are
+derivatives of the matrices of the terminals at fixed transverse wavenumbers are
 
 ```math
 \frac{\partial K_{ij}}{\partial\Gamma^2} = -\frac{w_i' + V_i + \Gamma^2 V_i'}{I_j}, \qquad
@@ -174,10 +174,10 @@ where ``\partial Z/\partial\Gamma^2`` is in Ω·m and ``\partial P/\partial\Gamm
 
 ## Domain and perfectly matched layers
 
-For each medium ``m``, the base root ``q_{0,m} = \sqrt{\mathrm{j}\omega\mu_m\widehat\sigma_m}
-= a_{0,m} + \mathrm{j} b_{0,m}`` has a nonnegative real part, and the transverse root
-``q_m = a_m + \mathrm{j} b_m`` of
-``q_m^2 = \mathrm{j}\omega\mu_m\widehat\sigma_m - \Gamma^2`` has ``b_m \geq 0`` when
+For each medium ``m``, the propagation constant ``\gamma_m = \sqrt{\hat{z}_m\hat{y}_m}
+= a_{0,m} + \mathrm{j} b_{0,m}`` has a nonnegative real part, and the transverse wavenumber
+``\kappa_m = a_m + \mathrm{j} b_m``, the root of
+``\kappa_m^2 = \hat{z}_m\hat{y}_m - \Gamma^2``, has ``b_m \geq 0`` when
 ``\operatorname{Im}\Gamma < b_{0,m}`` and ``a_m \geq 0`` otherwise. The layout radius
 ``R_l`` equals the largest of twice each cable's distance from ``(x_c, 0)`` plus its radius
 and twice each pair's separation.
@@ -185,9 +185,9 @@ The coordinate ``x_c`` is the mean horizontal position of the cables. The sizing
 ``D`` of the physical domain ``|x - x_c| \leq D``, ``|y| \leq D`` are
 
 ```math
-L_0 = \min\left(\frac{1}{a_{0,e}}, \frac{2\pi}{|q_{0,e}|}\right), \qquad
+L_0 = \min\left(\frac{1}{a_{0,e}}, \frac{2\pi}{|\gamma_e|}\right), \qquad
 L = \min\left(L_0, \sqrt{\frac{2\rho_\mathrm{cap}}{\omega\mu_e}}\right), \qquad
-D = \max\left(R_l, m_D L \frac{|q_{0,e}|}{\max(|q_{0,e}|, |q_e|)}\right),
+D = \max\left(R_l, m_D L \frac{|\gamma_e|}{\max(|\gamma_e|, |\kappa_e|)}\right),
 ```
 
 where the index ``e`` denotes the earth, ``1/a_{0,e}`` is omitted for ``a_{0,e} = 0``,
@@ -204,8 +204,8 @@ s_d(u) = 1 + A_d\left(u^3 - \mathrm{j}\frac{9}{4}\eta_d u^8\right),
 where ``u`` is the normalized depth in the layer, ``(|x - x_c| - D)/L_d`` on the sides and
 ``(|y| - D)/L_d`` at the top and bottom. The real part starts cubically, and the absorption
 of propagating waves is delayed to the eighth degree. The stretches enter the materials as
-``\nu\mathbf T^{-1}`` and ``\widehat\sigma\mathbf T`` in the transverse terms and as
-``\widehat\sigma s_x s_y`` in the axial terms, with
+``\nu\mathbf T^{-1}`` and ``\hat{y}\mathbf T`` in the transverse terms and as
+``\hat{y} s_x s_y`` in the axial terms, with
 ``\mathbf T = \operatorname{diag}(s_y/s_x, s_x/s_y, s_x s_y)``, and the side stretch is the
 same in both media, which keeps the interface matched. The layers of the sides use both
 media, the top layer the air and the bottom layer the earth, denoted by the sets ``M_d``.
@@ -227,38 +227,38 @@ where ``\nu_m = 0`` for ``b_m \leq 0``, ``\beta_m = 1`` for ``b_m \geq 0``, and 
 `pml_reflection`.
 
 A limit applies when every conductor lies below the interface. If the air
-field is quasi-static over 100 half-widths, ``100 |q_{0,a}| D \leq 0.1``, and the rate of a
+field is quasi-static over 100 half-widths, ``100 |\gamma_a| D \leq 0.1``, and the rate of a
 layer is below ``T / (100 D)``, the layer takes ``\eta_d = 0`` and the rate
 ``\max(T / (100 D), a_m / C_m, 0.1 b_{0,m})``, which limits the added real stretch to 100
 half-widths. A conductor that extends above the interface disables this limit. Its voltage
 integrates the air field, and the field that a buried source transmits into air extends to
-distances of order ``1/|q_{0,a}|``. With ``X_d = L_d(1 + A_d/4 -
+distances of order ``1/|\gamma_a|``. With ``X_d = L_d(1 + A_d/4 -
 \mathrm{j}\eta_d A_d/4)``, the net exponent
-``\operatorname{Re}[q_m(D + X_d)]`` must be positive in every medium of each layer, except
-at the exact cutoff ``q_m = 0``. Otherwise, GetDP stops with an error.
+``\operatorname{Re}[\kappa_m(D + X_d)]`` must be positive in every medium of each layer, except
+at the exact cutoff ``\kappa_m = 0``. Otherwise, GetDP stops with an error.
 
-A model can give the transverse root ``q_m`` of each medium at each frequency. The run then
-takes these roots in place of the rule above, with either sign of the square root. In
+A model can give the transverse wavenumber ``\kappa_m`` of each medium at each frequency. The run then
+takes these wavenumbers in place of the rule above, with either sign of the square root. In
 such a run, a layer whose net exponent is below the target ``T`` in some medium turns its
 stretch to one complex direction:
 
 ```math
 s_d(u) = 1 + A_d u^3 e^{-\mathrm{j}\varphi_d}, \qquad
 A_d = \max_{m \in M_d}
-    \frac{4\left[T + (D + L_d)\max(0, -a_m)\right]}{L_d \operatorname{Re}(q_m e^{-\mathrm{j}\varphi_d})}.
+    \frac{4\left[T + (D + L_d)\max(0, -a_m)\right]}{L_d \operatorname{Re}(\kappa_m e^{-\mathrm{j}\varphi_d})}.
 ```
 
 The maximum runs over the media of the layer with a positive rate
-``\operatorname{Re}(q_m e^{-\mathrm{j}\varphi_d})``. The angle ``\varphi_d`` is the argument of
-the air root at the top and of the earth root at the bottom. On the sides, it is the argument of
-``q_a/|q_a| + q_e/|q_e|``, which bisects the two roots. With
+``\operatorname{Re}(\kappa_m e^{-\mathrm{j}\varphi_d})``. The angle ``\varphi_d`` is the argument of
+the transverse wavenumber of the air at the top and of the earth at the bottom. On the sides, it is the argument of
+``\kappa_a/|\kappa_a| + \kappa_e/|\kappa_e|``, which bisects the two wavenumbers. With
 ``X_d = L_d(1 + A_d e^{-\mathrm{j}\varphi_d}/4)``, the net exponent then reaches the target in
-each such medium, even for a root whose field grows outward.
+each such medium, even for a wavenumber whose field grows outward.
 
-One stretch cannot absorb two roots more than about 168.5° apart, where
-``|q_a/|q_a| + q_e/|q_e|| < 0.2``. Each half of a side layer, above and below the interface,
-then turns along the root of its own medium. It takes ``\varphi_d = \arg q_m`` and the strength
-``4[T + (D + L_d)\max(0, -a_m)]/(L_d |q_m|)``.
+One stretch cannot absorb two wavenumbers more than about 168.5° apart, where
+``|\kappa_a/|\kappa_a| + \kappa_e/|\kappa_e|| < 0.2``. Each half of a side layer, above and below the interface,
+then turns along the wavenumber of its own medium. It takes ``\varphi_d = \arg \kappa_m`` and the strength
+``4[T + (D + L_d)\max(0, -a_m)]/(L_d |\kappa_m|)``.
 
 ## Mesh
 
@@ -268,18 +268,18 @@ The number of intervals across layer ``d`` and their progression ``e^{g_d/N_d}``
 N_d = \max\left(N_{\min,d},
     \left\lceil \frac{\max_{m \in M_d} \mathrm{PPW}_m \Phi_{m,d}}{2\pi} \right\rceil\right),
 \qquad
-\Phi_{m,d} = |q_m||X_d| \min\left(1, \frac{T}{E_{m,d}}\right), \qquad
-E_{m,d} = \operatorname{Re}(q_m X_d),
+\Phi_{m,d} = |\kappa_m||X_d| \min\left(1, \frac{T}{E_{m,d}}\right), \qquad
+E_{m,d} = \operatorname{Re}(\kappa_m X_d),
 ```
 
-where ``\Phi_{m,d} = |q_m||X_d|`` for ``E_{m,d} \leq 0``,
-``\mathrm{PPW}_m = 10 \operatorname{clamp}\left(\sqrt{0.1|q_m|/a_m}, 1, 3\right)/m_h`` for
+where ``\Phi_{m,d} = |\kappa_m||X_d|`` for ``E_{m,d} \leq 0``,
+``\mathrm{PPW}_m = 10 \operatorname{clamp}\left(\sqrt{0.1|\kappa_m|/a_m}, 1, 3\right)/m_h`` for
 ``a_m > 0`` and ``30/m_h`` otherwise, ``m_h`` is `mesh_size_factor`, ``N_{\min,d}`` are the
 overrides `PmlSideLayers`, `PmlTopLayers` and `PmlBottomLayers`, and ``g_d`` are
 `PmlSideGrading`, `PmlTopGrading` and `PmlBottomGrading`. The air takes part only when its
 field is excited, which happens when a cable lies in the air or when the exterior of a buried
 cable lies within ``6/a_e`` of the interface, and always for ``a_e = 0``. In a run whose model
-gives the roots, the air is also excited for ``a_e < 0``, where the field does not decay in the earth.
+gives the transverse wavenumbers, the air is also excited for ``a_e < 0``, where the field does not decay in the earth.
 Such a run meshes a layer with at most 300 intervals. When the count ``N_d`` is larger, the
 computation warns with the count asked. For a split side layer, ``N_d`` is the larger count
 of its halves, each with its own ``X_d``.
@@ -291,7 +291,7 @@ resolution radius ``R_r = \max(R_l, L)``, the bulk target ``h_b``, the remote ta
 ```math
 h_b = \frac{m_h R_r}{20}, \qquad
 h_r = \min\left(f_\mathrm{ext} h_b, h_b + 0.2 m_h \max(0, D - 2 R_r)\right), \qquad
-h_{w,m} = \min\left(h_b, \frac{m_h}{2 |q_m|}\right), \qquad
+h_{w,m} = \min\left(h_b, \frac{m_h}{2 |\kappa_m|}\right), \qquad
 r_{d,m} = \min\left(2 R_r, \frac{6}{a_m}\right),
 ```
 
@@ -331,7 +331,7 @@ each quarter of the ellipse.
 
 In a conductor, a circle uses its radius as the width ``w``. An ellipse uses half its distance across the metal.
 An annulus or a layer around another outline uses its thickness. Sectors, rectangles, polygons and arc polygons use the distance across the metal, except a pressed wire, described below. The skin depth ``\delta`` and the phase rate ``\beta`` follow from
-``\sqrt{\mathrm{j}\omega\mu\widehat\sigma} = 1/\delta + \mathrm{j}\beta``. A graded layer of
+``\sqrt{\hat{z}\hat{y}} = 1/\delta + \mathrm{j}\beta``. A graded layer of
 elements along the contour of the conductor, of depth ``e`` and ``N`` intervals growing by
 the ratio ``g``, starts at the first size ``h_1``:
 
@@ -402,8 +402,8 @@ regular computation at that wavenumber, and the modes are the eigenpairs of
 
 Each evaluation of the modal matrix ``\mathbf M = \mathbf Z - \Gamma^2 \mathbf P`` of the
 reduced matrices is one finite-element run at one frequency. The model of the run gives the
-longitudinal wavenumber of the point and the transverse root of the mode in each medium. The
-layers of the run follow these roots. The run also returns the derivatives of the matrices in
+longitudinal wavenumber of the point and the transverse wavenumber of the mode in each medium. The
+layers of the run follow these transverse wavenumbers. The run also returns the derivatives of the matrices in
 ``\Gamma^2``, and the residue of a mode takes them at its root.
 
 A finite-element matrix repeats from one mesh to the next to fewer digits than a formula

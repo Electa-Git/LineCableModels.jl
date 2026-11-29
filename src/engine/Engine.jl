@@ -307,7 +307,7 @@ and ``D'_{ii} = 2 h``, the two means are
 # Arguments
 
 - `formula`: earth-return formula.
-- `κ`: transverse propagation parameter of the medium \\[1/m\\].
+- `κ`: transverse wavenumber of the medium \\[1/m\\].
 - `r`: exterior radius of the target \\[m\\].
 - `D`: distance from the center of the target to the source, zero for the conductor
   itself \\[m\\].

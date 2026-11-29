@@ -77,10 +77,10 @@ using SpecialFunctions: besselk
             s = im * (2π * frequency)
             buffers.earth.ẑ .= s * 2μ₀
             buffers.Γx[] = Γ[k]
-            σ̃ = 0.01 + s * Engine.ε₀ * 10
-            buffers.earth.ŷ .= σ̃
+            ŷ = 0.01 + s * Engine.ε₀ * 10
+            buffers.earth.ŷ .= ŷ
             buffers.earth.κ .= sqrt.(buffers.earth.ẑ .* buffers.earth.ŷ .- buffers.Γx[]^2)
-            κ = sqrt(s * 2μ₀ * σ̃ - buffers.Γx[]^2)
+            κ = sqrt(s * 2μ₀ * ŷ - buffers.Γx[]^2)
             target = besselk(0, κ * sqrt(5.0)) / (2π)
             for (i, j) in ((1, 2), (2, 1))
                 @test isapprox(
@@ -91,7 +91,7 @@ using SpecialFunctions: besselk
                 @test isapprox(
                     formula(Val(:P), i, j, buffers,
                         input, problem.earth.layers, s),
-                    s / σ̃ * target;
+                    s / ŷ * target;
                     rtol = 5e-11)
             end
         end

@@ -48,9 +48,9 @@ end
         for (k, frequency) in enumerate(problem.frequencies)
             s = im * (2π * frequency)
             ε₁ = ε₀ * problem.earth.layers[1].eps_r
-            σ̃₁ = s * ε₁
-            σ̃₂ = inv(problem.earth.layers[2].rho) + s * ε₀ * problem.earth.layers[2].eps_r
-            a = σ̃₂ / σ̃₁
+            ŷ₁ = s * ε₁
+            ŷ₂ = inv(problem.earth.layers[2].rho) + s * ε₀ * problem.earth.layers[2].eps_r
+            a = ŷ₂ / ŷ₁
             β² = s * μ₀ *
                  (inv(problem.earth.layers[2].rho) +
                   s * ε₀ * (problem.earth.layers[2].eps_r - problem.earth.layers[1].eps_r))

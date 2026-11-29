@@ -13,14 +13,14 @@ function papadopoulos_entries(input, earth, s)
     ε₀ = 8.8541878128e-12
     air, layer = earth.layers
     μ₂ = μ₀ * layer.mu_r
-    σ̃₁ = s * ε₀ * air.eps_r
-    σ̃₂ = 1 / layer.rho + s * ε₀ * layer.eps_r
-    γ₁² = s * μ₀ * σ̃₁
-    γ₂² = s * μ₂ * σ̃₂
+    ŷ₁ = s * ε₀ * air.eps_r
+    ŷ₂ = 1 / layer.rho + s * ε₀ * layer.eps_r
+    γ₁² = s * μ₀ * ŷ₁
+    γ₂² = s * μ₂ * ŷ₂
     kx² = -s^2 * μ₂ * ε₀ * layer.eps_r
     κ₁² = -s^2 * μ₀ * ε₀ * (layer.mu_r * layer.eps_r - air.eps_r)
     κ₂² = γ₂² + kx²
-    c = sqrt(κ₂²) * σ̃₁ / σ̃₂
+    c = sqrt(κ₂²) * ŷ₁ / ŷ₂
     n = length(input.radius)
     Zg = zeros(ComplexF64, n, n)
     Pg = zeros(ComplexF64, n, n)
@@ -43,7 +43,7 @@ function papadopoulos_entries(input, earth, s)
                 F = μ₀ * exp(-a₂ * H) / Δ
                 F * cos(y * λ)
             end, H, κ₁², κ₂², c))
-        Pg[i, j] = s / (2π * σ̃₂) * (Λ +
+        Pg[i, j] = s / (2π * ŷ₂) * (Λ +
                     2 * papadopoulos_axis(
             λ -> begin
                 a₁ = sqrt(λ^2 + κ₁²)
