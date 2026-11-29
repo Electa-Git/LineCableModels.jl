@@ -95,24 +95,18 @@ function mesh(directory::AbstractString, model::FieldModel,
     commands = Vector{Cmd}(undef, nf)
     logs = Vector{String}(undef, nf)
     labels = Vector{String}(undef, nf)
+    # Gmsh stops at the first Error of the native files, as GetDP does, instead of meshing a refused design.
+    entry = "General.AbortOnError = 4;\n" *
+            "Include \"model_data.pro\";\n" *
+            "Include \"getdp/parameters.pro\";\n" *
+            "Include \"physical.geo\";\n" *
+            "Include \"getdp/geometry.geo\";\n" *
+            "Include \"getdp/mesh.geo\";\n"
+    write(joinpath(directory, "input", "model.geo"), entry)
     for (k, f) in enumerate(model.problem.frequencies)
         stem = @sprintf("mesh-%04d", k)
         folder = joinpath(directory, "work", stem)
         mkpath(folder)
-        for source in readdir(joinpath(directory, "input", "getdp"); join = true)
-            cp(source, joinpath(folder, basename(source)))
-        end
-        for name in ("model_data.pro", "physical.geo")
-            cp(joinpath(directory, "input", name), joinpath(folder, name))
-        end
-        # Gmsh stops at the first Error of the native files, as GetDP does, instead of meshing a refused design.
-        entry = "General.AbortOnError = 4;\n" *
-                "Include \"model_data.pro\";\n" *
-                "Include \"parameters.pro\";\n" *
-                "Include \"physical.geo\";\n" *
-                "Include \"geometry.geo\";\n" *
-                "Include \"mesh.geo\";\n"
-        write(joinpath(folder, "model.geo"), entry)
         logs[k] = joinpath(directory, "logs", stem * ".log")
         numbers = Pair{String, Float64}["FrequencyIndex" => k, "FrequencyHz" => f,
         "GammaRe" => real(model.gamma[k]), "GammaIm" => imag(model.gamma[k]),
@@ -127,8 +121,10 @@ function mesh(directory::AbstractString, model::FieldModel,
         point = [argument
                  for (name, number) in numbers
                  for argument in ("-setnumber", name, @sprintf("%.17g", number))]
+        # Gmsh writes the mesh in the folder of the process. A native file resolves the path of the
+        # metadata from its own folder, `input/getdp`.
         commands[k] = Cmd(
-            `$(Gmsh.gmsh_jll.gmsh()) model.geo $point -setstring MeshMetadataPath mesh-metadata.txt -2 -o model.msh -v $(options.gmsh_verbosity)`;
+            `$(Gmsh.gmsh_jll.gmsh()) ../../input/model.geo $point -setstring MeshMetadataPath ../../work/$stem/mesh-metadata.txt -2 -o model.msh -v $(options.gmsh_verbosity)`;
             dir = folder)
         labels[k] = "mesh: frequency $f Hz, run directory $directory"
     end

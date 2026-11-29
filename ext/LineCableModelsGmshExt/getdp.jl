@@ -171,12 +171,8 @@ function Base.run(model::FieldModel{T},
         cp(source, joinpath(path, "input", "getdp", basename(source)))
     end
     write(joinpath(path, "input", "model_data.pro"), model, options)
-    entry = "Include \"model_data.pro\";\n" *
-            "Include \"getdp/parameters.pro\";\n" *
-            "Include \"physical.geo\";\n" *
-            "Include \"getdp/geometry.geo\";\n" *
-            "Include \"getdp/mesh.geo\";\n"
-    write(joinpath(path, "input", "model.geo"), entry)
+    write(joinpath(path, "input", "bases.pro"),
+        "RequestedBases() = {" * join(eachindex(model.label), ", ") * "};\n")
     owned = !Bool(gmsh.isInitialized())
     owned && gmsh.initialize(String[], false, false)
     current = gmsh.model.getCurrent()
@@ -203,19 +199,16 @@ function Base.run(model::FieldModel{T},
             stem = @sprintf("frequency-%04d", k)
             folder = joinpath(path, "work", stem)
             mkpath(joinpath(folder, "results", "jobs"))
-            for source in readdir(joinpath(path, "input", "getdp"); join = true)
-                endswith(source, ".geo") || cp(source, joinpath(folder, basename(source)))
-            end
-            cp(joinpath(path, "input", "model_data.pro"),
-                joinpath(folder, "model_data.pro"))
-            write(joinpath(folder, "bases.pro"),
-                "RequestedBases() = {" * join(1:n, ", ") * "};\n")
+            # GetDP reads the mesh from the folder of the process. It resolves every other path
+            # from the folder of the native file that reads it, `input/getdp`. It resolves the
+            # raw directory from the folder of its own files, which `-name` gives.
             mesh_path = @sprintf("../../mesh/frequency-%04d.msh", k)
-            arguments = ["model.pro", "-solve", "LineCableModelsFEMScan",
-                "-msh", mesh_path, "-name", "solver", "-v", string(options.getdp_verbosity),
-                "-setstring", "ModelDataPath", "model_data.pro",
+            arguments = ["../../input/getdp/model.pro", "-solve", "LineCableModelsFEMScan",
+                "-msh", mesh_path, "-name", "../../work/$stem/solver",
+                "-v", string(options.getdp_verbosity),
+                "-setstring", "ModelDataPath", "../model_data.pro",
                 "-setstring", "RawDirectory", "results",
-                "-setstring", "BasisListPath", "bases.pro"]
+                "-setstring", "BasisListPath", "../bases.pro"]
             numbers = Pair{String, Float64}["FrequencyIndex" => k, "FrequencyHz" => f,
             "GammaRe" => real(model.gamma[k]), "GammaIm" => imag(model.gamma[k]),
             "EarthSigma" => inv(model.earth[k].rho),
