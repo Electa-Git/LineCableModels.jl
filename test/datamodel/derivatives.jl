@@ -1,4 +1,4 @@
-using LineCableModels.BaseGeometry: Contour
+using LineCableModels.BaseGeometry: Contour, Arc, parameter, power_diagram
 using LineCableModels.DataModel: Sector
 
 @testset "DataModel derivatives" begin
@@ -90,6 +90,95 @@ using LineCableModels.DataModel: Sector
                 @test abs(ForwardDiff.partials(part(zr))[1] / part(difference) - 1) <= 1e-9
                 @test ForwardDiff.partials(part(zx))[1] == 0
             end
+        end
+    end
+
+    let copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393),
+        air = Material(:insulator, 1.0e14, 1, 1, 20, 0), δ = ForwardDiff.Dual(0.0, 1.0)
+
+        function wired(fill, wire)
+            return Terminal(:core,
+                Group(Region(:fill, Circle(fill), air),
+                    Repeat(CircularPattern(6; r = 2.0e-3), Region(:wire, Circle(wire), copper))))
+        end
+        rod(tag, r) = Terminal(tag, Region(tag, Circle(r), copper))
+        r, w, x = 3.0e-3, 0.9e-3, 10.0e-3
+        a, b = Placement(x, 0.0), Placement(-x, 0.0)
+        cases = (
+            "a core with an exact fill around dual wires" => (a => wired(r, w + δ),),
+            "a core with a dual fill around exact wires" => (a => wired(r + δ, w),),
+            "an exact core and a dual core" => (a => rod(:a, r), b => rod(:b, r + δ)),
+            "a core at a dual placement" => (Placement(x + δ, 0.0) => wired(r, w),),
+            "an exact core and a core at a dual placement" => (
+                a => rod(:a, r), Placement(-x + δ, 0.0) => rod(:b, r)))
+        @testset "an enclosure of $name has the dual type in each of its regions" for (
+            name,
+            components) in cases
+
+            design = build(CableDesign, name,
+                Enclosure(Region(:filler, Circle(30.0e-3), air), components...))
+            @test eltype(design) == typeof(δ)
+            @test all(placed -> eltype(placed.shape) == typeof(δ), design.regions)
+            @test make_blueprint(design) isa LineCableModels.CableBlueprint
+        end
+    end
+
+    @testset "the parameter of an arc at its start has the derivative of the angle" begin
+        arc = Arc(Placement(0.0, 0.0, 3π / 2), 5.0e-3, π / 4)
+        @test ForwardDiff.derivative(θ -> parameter(arc, θ), 3π / 2) ≈ 4 / π rtol = 1e-15
+    end
+
+    @testset "a cell with a face through the origin has finite derivatives" begin
+        cells = power_diagram(Contour(Circle(ForwardDiff.Dual(3.0e-3, 1.0))),
+            [(ForwardDiff.Dual(x, 0.0), ForwardDiff.Dual(0.0, 0.0))
+             for x in (-1.0e-3, 1.0e-3)],
+            fill(ForwardDiff.Dual(0.0, 0.0), 2))
+        @test all(ForwardDiff.partials(area(cell))[1] ≈ π * 3.0e-3 for cell in cells)
+    end
+
+    # Julia 1.12.7 with ForwardDiff 1.4.7 on x86_64 Linux gave relative differences of at
+    # most 5.0e-9 against central differences at h = 1e-5 of the radius.
+    @testset "a pressed strand carries the derivatives of its wires and its container" begin
+        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
+        air = Material(:insulator, Inf)
+        # The relative permeability in the blueprint of the strand reads the places of the
+        # pressed wires.
+        function μ(a, R)
+            design = build(CableDesign, "pressed",
+                Terminal(:core,
+                    stranded(copper; shape = Circle(a), n = (1, 6), lay = LayRatio(12),
+                        boundary = Circle(R), fill = air,
+                        packing = PowerDiagram())))
+            return make_blueprint(design).material[1].mu_r
+        end
+        a, R = 1.05e-3, 2.8 * 1.05e-3
+        for (f, x) in ((x -> μ(x, R), a), (x -> μ(a, x), R))
+            h = 1e-5 * x
+            @test ForwardDiff.derivative(f, x) ≈ (f(x + h) - f(x - h)) / 2h rtol = 1e-6
+        end
+    end
+
+    # Julia 1.12.7 with ForwardDiff 1.4.7 on x86_64 Linux gave relative differences of at
+    # most 1.2e-8 against central differences at h = 1e-7 of the radius. At h = 1e-5 they
+    # were 5.1e-4. The central difference converges to the derivative as h falls.
+    @testset "a packed strand carries the derivatives of its wires and its container" begin
+        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
+        air = Material(:insulator, Inf)
+        # The relative permeability in the blueprint of the strand reads the places of the
+        # packed wires.
+        function μ(a, R)
+            sector = LineCableModels.Sector(
+                0, R, deg2rad(119.0), 1.1e-3 / sind(60), 1.02e-3, Placement(0, 0))
+            design = build(CableDesign, "packed",
+                Terminal(:core,
+                    stranded(copper; shape = Circle(a), n = (1, 6, 12), lay = LayRatio(12),
+                        boundary = sector, fill = air)))
+            return make_blueprint(design).material[1].mu_r
+        end
+        a, R = 1.0e-3, 10.24e-3
+        for (f, x) in ((x -> μ(x, R), a), (x -> μ(a, x), R))
+            h = 1e-7 * x
+            @test ForwardDiff.derivative(f, x) ≈ (f(x + h) - f(x - h)) / 2h rtol = 1e-6
         end
     end
 end

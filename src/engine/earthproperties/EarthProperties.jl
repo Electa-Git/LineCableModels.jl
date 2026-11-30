@@ -343,7 +343,7 @@ $(TYPEDEF)
 
 Represent a law of the properties of an earth layer, or a model of the equivalent earth.
 Its options form a record of type `FormulationOptions{Formula{ID}}`, with `ID` the formula
-identifier.
+identifier. Formulas of one identifier are equal when their options are equal.
 
 $(TYPEDFIELDS)
 """

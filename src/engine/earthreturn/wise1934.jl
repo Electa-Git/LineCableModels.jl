@@ -1,5 +1,47 @@
+"""
+    Formula(Val(:wise1934); options...)
+
+Impedance of conductors in the air over a nonmagnetic earth, by the correction integral of Wise
+[Wise1934](@cite). The symbols are ``\\kappa_t^2 = s \\mu_0 \\hat{y}_t`` \\[1/m²\\], the air ``t = 1``
+and the earth ``t = 2``:
+
+```math
+\\begin{aligned}
+J_{ij} &= \\int_0^\\infty \\frac{e^{-H_{ij} \\lambda} \\cos(y_{ij} \\lambda)}
+    {\\lambda + \\sqrt{\\lambda^2 + \\kappa_2^2 - \\kappa_1^2}} \\, \\mathrm{d}\\lambda, \\\\
+Z_{g,ii} &= \\frac{s \\mu_0}{2 \\pi} \\left[\\ln\\frac{2 h_i}{r_i} + 2 J_{ii}\\right], \\\\
+Z_{g,ij} &= \\frac{s \\mu_0}{2 \\pi} \\left[\\ln\\frac{D'_{ij}}{D_{ij}} + 2 J_{ij}\\right],
+\\end{aligned}
+```
+
+where ``\\hat{y}_1 = s \\varepsilon_0 \\varepsilon_{r,1}`` and
+``\\hat{y}_2 = 1 / \\rho_2 + s \\varepsilon_0 \\varepsilon_{r,2}`` \\[S/m\\], ``J_{ij}`` is in \\[dimensionless\\],
+and the lengths are those of `Formula{:gary1976}`. The displacement current of the earth enters through
+``\\kappa_2^2``. The source fixes the longitudinal constant at that of the air, as a first approximation. Where the earth has the permittivity of the air, ``J_{ij}`` is that of
+`Formula{:carson1926}`. Otherwise the series of Carson hold with their argument multiplied by
+``\\sqrt{(\\kappa_2^2 - \\kappa_1^2) \\rho_2 / (s \\mu_0)}``.
+
+The formula evaluates the integral on the path of [`SommerfeldIntegral`](@ref), under the options
+`integral` of [`integrate`](@ref), and it gives the impedance alone. A computation warns for a magnetic
+earth layer.
+
+The formula states ``J_{ij}`` as a [`SommerfeldIntegral`](@ref) with
+``\\kappa = (0, \\sqrt{\\kappa_2^2 - \\kappa_1^2})`` and ``y = y_{ij}``, so that ``a_1 = \\lambda``. Its term
+has these coefficients:
+
+| Integral | ``c`` | ``N`` | ``D`` | ``h`` |
+| --- | --- | --- | --- | --- |
+| ``J_{ij}`` | 1 | 1 | ``a_1 + a_2`` | ``(H_{ij}, 0)`` |
+
+# Callables
+
+`formula(Val(:Z), i, j, buffers, input, media, s)` returns an entry of ``\\mathbf Z_g``
+\\[Ω/m\\], with `i` the target and `j` the source, and `i == j` the conductor itself.
+"""
+Formula(::Val{:wise1934})
+
 defaults(::Type{Formula{:wise1934}}) = (integral = integrate => :quad,)
-domain(::Formula{:wise1934}) = (mu_r_earth = 1.0 .. 1.0, Γ = 0.0 .. 0.0)
+domain(::Formula{:wise1934}) = (mu_r_earth = 1.0 .. 1.0,)
 
 validate(formula::Formula{:wise1934}, ::typeof(impedance!)) = formula
 function validate(formula::Formula{:wise1934}, t::Int, s::Int)
@@ -9,31 +51,11 @@ end
 
 function initialize_buffers(f::Formula{:wise1934}, input::CoaxialInput{T},
         buffers) where {T}
-    return initialize_buffers(SpectralIntegral, f.options.integral.method, T, buffers)
+    return initialize_buffers(SommerfeldIntegral, f.options.integral.method, T, buffers)
 end
 
-function (::Formula{:wise1934})(::Val{:J}, λ, κ₁², κ₂², H, y)
-    return (exp(-(H + im * y) * λ) + exp(-(H - im * y) * λ)) /
-           (2 * (λ + sqrt(λ^2 + κ₂² - κ₁²)))
-end
-
-function (f::Formula{:wise1934})(::Val{:Z}, ::Val{:self}, i, buffers, input, media, s, k)
-    r_i = input.radius[i]
-    h_i = abs(input.y[i])
-    H = 2h_i
-    y = zero(H)
-    κ₁² = s^2 * μ₀ * (ε₀ * media[1].eps_r)
-    κ₂² = s * μ₀ * buffers.σ̃[2]
-    section = f.options.integral
-    J = first(integrate(
-        SpectralIntegral(
-            λ -> f(Val(:J), λ, κ₁², κ₂², H, y), buffers, (zero(s), sqrt(κ₂² - κ₁²)), (), (), H, y),
-        section.method, section, buffers))
-    return s * μ₀ / (2π) * (Λ(f, Val(:self), zero(s), r_i, h_i) + 2J)
-end
-
-function (f::Formula{:wise1934})(
-        ::Val{:Z}, ::Val{:mutual}, i, j, buffers, input, media, s, k)
+# The diagonal takes y_ii = 0 and H_ii = 2h_i, and D_ii = 0 gives Λ_ii.
+function (f::Formula{:wise1934})(::Val{:Z}, i, j, buffers, input, media, s)
     r_i = input.radius[i]
     h_i = abs(input.y[i])
     h_j = abs(input.y[j])
@@ -42,11 +64,12 @@ function (f::Formula{:wise1934})(
     D = hypot(y, h_i - h_j)
     D′ = hypot(y, H)
     κ₁² = s^2 * μ₀ * (ε₀ * media[1].eps_r)
-    κ₂² = s * μ₀ * buffers.σ̃[2]
+    κ₂² = s * μ₀ * buffers.earth.ŷ[2]
     section = f.options.integral
+    # `1 / (a₁ + a₂)` over the height in the air, with `a₁ = λ` and `a₂² = λ² + κ₂² − κ₁²`
     J = first(integrate(
-        SpectralIntegral(
-            λ -> f(Val(:J), λ, κ₁², κ₂², H, y), buffers, (zero(s), sqrt(κ₂² - κ₁²)), (), (), H, y),
+        SommerfeldIntegral(
+            (zero(s), sqrt(κ₂² - κ₁²)), y, (d = ((1, 1),), h = (H, 0))),
         section.method, section, buffers))
-    return s * μ₀ / (2π) * (Λ(f, Val(:mutual), zero(s), r_i, D, D′) + 2J)
+    return s * μ₀ / (2π) * (Λ(f, zero(s), r_i, D, D′) + 2J)
 end

@@ -101,19 +101,19 @@ defined as the length of a strand per unit length of cable. For a constant lay r
 overlength is the same for all layers.
 =#
 
-# Lay radius, pitch and overlength of each layer:
-helix = Helix(LayRatio(15.0)) # core_lay_ratio
+# Lay radius, pitch and overlength of each layer, from the helix of its declaration:
 map(1:6) do k
     strand = first(filter(
         placed -> placed.source.tag == Symbol(:core_strands_, k), design.regions))
     radius = hypot(centroid(strand.shape)...)
+    helix = courses[k].helix
     (radius = radius, pitch = pitch(helix, radius), overlength = overlength(helix, radius))
 end # [m], [m], [dimensionless]
 
 #=
 ## Equivalent coaxial representation
 
-The function `LineCableModels.flatten` reduces each terminal to one equivalent tubular
+The function `make_blueprint` reduces each terminal to one equivalent tubular
 conductor. The central wire and the six layers conduct in parallel. The central wire is
 straight, whereas the strands of each layer are longer than the cable by their overlength,
 which increases their resistance per unit length of cable. The equivalent tube of the core
@@ -126,19 +126,21 @@ permittivity of 1000. Due to this high permittivity, their contribution to the p
 coefficient of the interval is small compared to that of the XLPE.
 =#
 
-# Regions of the flattened cable, from the core outward, with radii in m and resistivity in Ω·m:
-flat = LineCableModels.flatten(design)
-regions = NamedTuple[]
-foreach(flat) do region
-    push!(regions,
-        (tag = region.tag, r_in = r_in(region.primitive), r_ex = r_ex(region.primitive),
-            rho = region.material.rho, eps_r = region.material.eps_r,
-            mu_r = region.material.mu_r))
-end
-regions # [m], [m], [Ω·m], [dimensionless], [dimensionless]
+# Conductors of the blueprint of the cable, with radii in m and resistivity in Ω·m:
+blueprint = make_blueprint(design)
+conductors = [(terminal = design.terminals[i].name, r_in = blueprint.r_in[i],
+                  r_ex = blueprint.r_ex[i], rho = blueprint.material[i].rho,
+                  mu_r = blueprint.material[i].mu_r)
+              for i in eachindex(blueprint.r_in)] # [m], [m], [Ω·m], [dimensionless]
+
+# Dielectric layers of the blueprint, from the inside out:
+layers = [(r_in = blueprint.dielectric_r_in[l], r_ex = blueprint.dielectric_r_ex[l],
+              eps_r = blueprint.dielectric_material[l].eps_r,
+              mu_r = blueprint.dielectric_material[l].mu_r)
+          for l in eachindex(blueprint.dielectric_r_in)] # [m], [m], [dimensionless]
 
 # Ratio of the core equivalent resistivity to the copper resistivity:
-first(regions).rho / core_metal.rho
+first(conductors).rho / core_metal.rho
 
 #=
 ## Three-phase system in flat formation
@@ -164,9 +166,8 @@ problem = LineParametersProblem(system, earth; temperature = 70.0, frequencies) 
 #=
 The current in a stranded core follows the helices of its rectangular strands and also
 circulates around the cable axis, like the current in a solenoid. This effect introduces
-additional magnetic energy in the insulation interval. The lay over the flattened core
-gives the turns of this current. The numerical input of the coaxial formulation contains the
-relative permeability of each interval, `mu_r_ins`. This value combines the solenoid
+additional magnetic energy in the insulation interval. The blueprint of the cable contains
+the relative permeability of each interval, `mu_r_ins`. This value combines the solenoid
 correction with the mean permeability of the layers. Since the sheath has no lay, the value
 of its interval is the mean permeability of its layers.
 =#

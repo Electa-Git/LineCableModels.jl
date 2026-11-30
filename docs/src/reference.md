@@ -117,7 +117,7 @@ Modules = [LineCableModels.Engine]
 Order = [:module, :constant, :type, :function, :macro]
 Public = true
 Private = false
-Filter = t -> !(t in (LineCableModels.Engine.impedance!, LineCableModels.Engine.potential!, LineCableModels.Engine.to_buffer!, LineCableModels.Engine.from_buffer, LineCableModels.Engine.Λ, LineCableModels.Engine.initialize_buffers, LineCableModels.Engine.admittivity, LineCableModels.Engine.reductions, LineCableModels.Engine.bundle!, LineCableModels.Engine.eliminate!, LineCableModels.Engine.factorize!, LineCableModels.Engine.transposition!, LineCableModels.Engine.solve!, LineCableModels.Engine.SpectralIntegral, LineCableModels.Engine.integrate))
+Filter = t -> !(t in (LineCableModels.Engine.impedance!, LineCableModels.Engine.potential!, LineCableModels.Engine.to_buffer!, LineCableModels.Engine.from_buffer, LineCableModels.Engine.Λ, LineCableModels.Engine.initialize_buffers, LineCableModels.Engine.admittivity, LineCableModels.Engine.reductions, LineCableModels.Engine.bundle!, LineCableModels.Engine.eliminate!, LineCableModels.Engine.factorize!, LineCableModels.Engine.transposition!, LineCableModels.Engine.solve!, LineCableModels.Engine.modal!, LineCableModels.Engine.SommerfeldIntegral, LineCableModels.Engine.integrate))
 ```
 
 ```@autodocs
@@ -139,6 +139,23 @@ Private = false
 
 ```@autodocs
 Modules = [Main.GmshExt]
+Order = [:type, :function]
+Public = false
+Private = true
+Filter = f -> Base.ispublic(parentmodule(f), nameof(f))
+```
+
+## Makie extension
+
+```@autodocs
+Modules = [Main.MakieExt]
+Order = [:module, :constant, :type, :function, :macro]
+Public = true
+Private = false
+```
+
+```@autodocs
+Modules = [Main.MakieExt]
 Order = [:type, :function]
 Public = false
 Private = true

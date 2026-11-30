@@ -21,7 +21,7 @@ let
                 Stack(
                     Repeat(CircularPattern(1; r = 0.0), Region(:core, Circle(r), copper)),
                     (Lay(Helix(LayRatio(13.0)),
-                         Repeat(CircularPattern(n; r = Offset(0), φ0 = φ0),
+                         Repeat(CircularPattern(n; r = Offset(0), start_angle = φ0),
                              Region(:core, Circle(r), copper)))
                     for (n, φ0) in zip((6, 12, 18, 24), (0.0, π / 12, 0.0, π / 24)))...))
         end
@@ -47,7 +47,8 @@ let
         jacket(pe; t = 5.05e-3, tag = :jacket_insulation)
     end
 
-    placements = flat(design; n = 3, spacing = 0.5, φ = -π / 2, at = Placement(0.0, -1.5))
+    placements = flat(
+        design; n = 3, spacing = 0.5, angle = -π / 2, at = Placement(0.0, -1.5))
     system = build(CableSystem, fill(design, 3), placements;
         connections = [(core = 3k - 2, sheath = 3k - 1, jacket = 3k) for k in 1:3], id = "cable_380kv_2000mm2_flatver",
         line_length = 1000.0)

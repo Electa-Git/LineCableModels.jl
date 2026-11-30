@@ -11,31 +11,32 @@ same way as in the coaxial computation.
 
 ## Loading the extension
 
-The extension is loaded by `using LineCableModels, Gmsh, getdp_jll`.
-Its triggers are Gmsh, getdp_jll, OpenBLAS32_jll and OpenBLAS_jll.
+The extension is loaded by `using LineCableModels, Gmsh, GetDP_jll`.
+Its triggers are Gmsh, `GetDP_jll`, `OpenBLAS32_jll` and `OpenBLAS_jll`.
 Both OpenBLAS packages load automatically.
 Gmsh.jl provides the Gmsh library. The field equations are solved by GetDP in
-complex arithmetic, provided by getdp_jll as described below. The
+complex arithmetic, provided by `GetDP_jll` as described below. The
 finite-element computation is tested on Linux, macOS and Windows.
 
 ## GetDP executable
 
-getdp_jll 3.5.1 provides GetDP master `065ad5d0` with PETSc in complex arithmetic and MUMPS
-for the platforms of its Yggdrasil recipe. On a platform without a getdp_jll build, the finite-element backend
+`GetDP_jll` 3.5.1 provides GetDP's release candidate `getdp_4_0_0_rc2` (`c6c73876`) for the
+platforms of its Yggdrasil recipe. That GetDP links Yggdrasil's `gmsh_jll` and `PETSc_jll`, with PETSc
+in complex arithmetic and MUMPS. On a platform without a `GetDP_jll` build, the finite-element backend
 is unavailable.
 
-The backend runs getdp_jll's GetDP through `getdp_jll.getdp()`. A build of your own is
-selected through getdp_jll's `getdp_path` preference. Set it in the project:
+The backend runs `GetDP_jll`'s GetDP through `GetDP_jll.getdp()`. A build of your own is
+selected through `GetDP_jll`'s `getdp_path` preference. Set it in the project:
 
 ```julia
-using Preferences, getdp_jll
-set_preferences!(getdp_jll, "getdp_path" => "/opt/getdp/bin/getdp")
+using Preferences, GetDP_jll
+set_preferences!(GetDP_jll, "getdp_path" => "/opt/getdp/bin/getdp")
 ```
 
-Restart Julia after setting the preference: JLLWrappers reads it when getdp_jll loads.
+Restart Julia after setting the preference: JLLWrappers reads it when `GetDP_jll` loads.
 
 The extension sets `LBT_DEFAULT_LIBS` to the ILP64 and LP64 OpenBLAS libraries for PETSc and
-MUMPS in each GetDP process. This includes a build selected through getdp_jll's `getdp_path` preference.
+MUMPS in each GetDP process. This includes a build selected through `GetDP_jll`'s `getdp_path` preference.
 
 The executable path must be shorter than 256 bytes, a limit of the native path arguments.
 
@@ -51,7 +52,8 @@ keywords are:
 | `resistivity` | `:linear` | conductor resistivity law |
 | `earth_properties` | `:constant` | frequency law of each earth layer |
 | `equivalent_earth` | `:bottommost` | model of the equivalent earth of the layers below the air |
-| `Γ` | `0` | longitudinal wavenumber in 1/m, one value or one per frequency |
+| `modes` | `()` | formula that continues the modes from one frequency to the next |
+| `Γ` | `()` | longitudinal wavenumber in 1/m: one value, or the propagation constant of a medium |
 | `bundle` | `true` | merge the conductors that share a positive connection index |
 | `kron` | `true` | remove the conductors of connection index zero |
 | `transposition` | `false` | apply the ideal cyclic transposition |
@@ -64,15 +66,21 @@ Since the trait [`backend`](@ref) of [`FEM`](@ref) is [`GmshBackend`](@ref), the
 The finite element model solves the fields of the cross-section with the dependence
 ``e^{\mathrm{j}\omega t - \Gamma z}``, where ``z`` is the axial coordinate, ``x`` and ``y``
 are the horizontal and vertical coordinates of the cross-section, and the interface between
-air and earth lies at ``y = 0``. Each region has the complex conductivity
-``\widehat\sigma = \sigma + \mathrm{j}\omega\varepsilon`` and the reluctivity
+air and earth lies at ``y = 0``. Each region has the admittivity
+``\hat{y} = \sigma + \mathrm{j}\omega\varepsilon`` and the reluctivity
 ``\nu = 1/\mu``. A conductor takes the admittivity
-``\kappa = 1/\rho(\theta) + \mathrm{j}\omega\varepsilon_0\varepsilon_r``, with ``\rho(\theta)``
+``\hat{y} = 1/\rho(\theta) + \mathrm{j}\omega\varepsilon_0\varepsilon_r``, with ``\rho(\theta)``
 from the resistivity law at the operating temperature, and a dielectric the admittivity of its
-law. Both then have ``\sigma = \operatorname{Re}\kappa`` and
-``\varepsilon = \operatorname{Im}\kappa/\omega``. The air and the earth take
-``\sigma = 1/\rho``, ``\varepsilon = \varepsilon_0\varepsilon_r`` and ``\mu = \mu_0\mu_r`` from
-the law of the earth properties.
+law. The air and the earth take the admittivity
+``\hat{y} = 1/\rho + \mathrm{j}\omega\varepsilon_0\varepsilon_r`` from the law of the earth
+properties. Each region has the permeability ``\mu = \mu_0\mu_r`` and the impedivity
+``\hat{z} = \mathrm{j}\omega\mu``.
+
+The native files have one file for each constitutive law
+of a material, named as its formula. They evaluate the law from the properties of the
+material, the temperature and the frequency. They compute ``\hat{y}`` and ``\mu`` of the
+air and of the equivalent earth from the resistivity, the relative permittivity and the
+relative permeability of each.
 
 The fields are expressed by the normalized potentials ``a``, ``\mathbf b`` and ``v``, with
 ``A_z = a``, ``\mathbf A_t = \Gamma\mathbf b`` and ``\phi = \Gamma v``, in the framework of
@@ -90,12 +98,12 @@ Outside the metal, the axial component of Ampère's law, its transverse componen
 
 ```math
 \begin{aligned}
-\hat{\mathbf z} \cdot \nabla_t \times (\nu\mathbf B_t) &= \widehat\sigma E_z, \\
+\hat{\mathbf z} \cdot \nabla_t \times (\nu\mathbf B_t) &= \hat{y} E_z, \\
 \nabla_t \times (\nu\nabla_t \times \mathbf b)
-    + (\mathrm{j}\omega\widehat\sigma - \Gamma^2\nu)\mathbf b
-    + \widehat\sigma\nabla_t v - \nu\nabla_t a &= 0, \\
-\nabla_t \cdot \left[\widehat\sigma\left(\nabla_t v + \mathrm{j}\omega\mathbf b\right)\right]
-    + \widehat\sigma\left(\Gamma^2 v - \mathrm{j}\omega a\right) &= 0.
+    + (\mathrm{j}\omega\hat{y} - \Gamma^2\nu)\mathbf b
+    + \hat{y}\nabla_t v - \nu\nabla_t a &= 0, \\
+\nabla_t \cdot \left[\hat{y}\left(\nabla_t v + \mathrm{j}\omega\mathbf b\right)\right]
+    + \hat{y}\left(\Gamma^2 v - \mathrm{j}\omega a\right) &= 0.
 \end{aligned}
 ```
 
@@ -103,7 +111,7 @@ In the metal of terminal ``k``, the axial field is ``E_z = -\mathrm{j}\omega a -
 one unknown ``w_k`` per terminal, and the axial equation holds with the total current
 
 ```math
-\int_{\Omega_k} \widehat\sigma E_z \, \mathrm{d}\Omega = I_k.
+\int_{\Omega_k} \hat{y} E_z \, \mathrm{d}\Omega = I_k.
 ```
 
 The transverse fields are solved outside the metal only. The contour of each terminal is an
@@ -112,18 +120,21 @@ equipotential electrode at the floating potential ``V_k``, with ``\mathbf b \tim
 the continuity of the axial current. The physical axial drive of the terminal is
 ``w_k + \Gamma^2 V_k``. The outer boundary of the perfectly matched layer has ``a = 0``,
 ``\mathbf b \times \mathbf n = 0`` and ``v = 0``, and a tree gauge, started on the conductor
-contours and on the outer boundary, removes the gradient part of ``\mathbf b``. GetDP solves
-the Galerkin form of these equations with first-order nodal functions for ``a`` and ``v``
-and edge functions for ``\mathbf b``, by the direct solver MUMPS. Each column ``j`` of the
+contours and on the outer boundary, removes the gradient part of ``\mathbf b``.
+
+GetDP solves
+the Galerkin form of these equations with nodal functions for ``a`` and ``v`` and edge
+functions for ``\mathbf b``, by the direct solver MUMPS. The functions are of the second order
+in the air, the earth and their layers, and of the first order in the cables. Each column ``j`` of the
 solution imposes ``I_j = 1`` A on terminal ``j`` and zero on the other terminals, in both
 the axial current and the leakage.
 
 ## Line parameters from the fields
 
 The voltage of terminal ``i`` divided by ``\Gamma`` is the integral of the normalized
-transverse field along a vertical line ``\ell_i``, from the interface for a terminal in the
-air, or from the outer boundary of the bottom layer for a terminal in the earth, to the metal
-of terminal ``i``. With the excitation of column ``j``,
+transverse field along a vertical line ``\ell_i``, from the outer boundary of the bottom layer
+to the metal of terminal ``i``. The line of a terminal in the air has a segment in each medium,
+split at the interface. With the excitation of column ``j``,
 
 ```math
 P_{ij} = \frac{1}{I_j} \int_{\ell_i} \left(\nabla_t v + \mathrm{j}\omega\mathbf b\right)
@@ -136,29 +147,51 @@ Z_{ij} = K_{ij} + \Gamma^2 P_{ij}, \qquad
 where ``w_i`` and ``V_i`` are the axial drive and the floating potential of terminal ``i`` in
 column ``j``, ``P`` is in Ω·m, ``K`` and ``Z`` in Ω/m, and ``Y`` in S/m. The potential
 coefficients of the coaxial computation correspond to ``\mathrm{j}\omega P``. The
-starting points of the lines reproduce the voltage references of `:martins2026`. The reference
-is the interface for a conductor in the air and infinite depth for a conductor in the earth.
-Each line is shifted horizontally by ``\min(10^{-5}, 0.01 d_i)`` m from the anchor of
+starting points of the lines reproduce the voltage reference of `:martins2026`, infinite depth
+for every conductor. Each line is shifted horizontally by ``\min(10^{-5}, 0.01 d_i)`` m from the anchor of
 the terminal, where ``d_i`` is the least distance across the metal of the regions of the
 terminal, and the metal interiors add nothing to the integral. The matrices are then reduced by bundling, Kron
 elimination and ideal transposition, as in the coaxial computation.
 
+A model can give the transverse wavenumbers of the two media, as the next section describes. The
+layers and the mesh of its run follow from these wavenumbers and do not depend on ``\Gamma``. The
+Galerkin system of the field equations is then ``\mathbf A = \mathbf A_0 + \Gamma^2\mathbf A_1``,
+and the excitation of a column does not depend on ``\Gamma``. Such a run also solves the
+derivative ``\mathbf x_j' = \partial\mathbf x_j/\partial\Gamma^2`` of the solution
+``\mathbf x_j`` of each column, with the factorization of that column:
+
+```math
+\left(\mathbf A_0 + \Gamma^2\mathbf A_1\right)\mathbf x_j' = -\mathbf A_1\mathbf x_j.
+```
+
+A prime denotes a quantity evaluated with ``\mathbf x_j'`` in place of ``\mathbf x_j``. The
+derivatives of the matrices of the terminals at fixed transverse wavenumbers are
+
+```math
+\frac{\partial K_{ij}}{\partial\Gamma^2} = -\frac{w_i' + V_i + \Gamma^2 V_i'}{I_j}, \qquad
+\frac{\partial P_{ij}}{\partial\Gamma^2} = P_{ij}', \qquad
+\frac{\partial Z_{ij}}{\partial\Gamma^2} =
+    \frac{\partial K_{ij}}{\partial\Gamma^2} + P_{ij} + \Gamma^2 P_{ij}',
+```
+
+where ``\partial Z/\partial\Gamma^2`` is in Ω·m and ``\partial P/\partial\Gamma^2`` in Ω·m³.
+
 ## Domain and perfectly matched layers
 
-For each medium ``m``, the base root ``q_{0,m} = \sqrt{\mathrm{j}\omega\mu_m\widehat\sigma_m}
-= a_{0,m} + \mathrm{j} b_{0,m}`` has a nonnegative real part, and the transverse root
-``q_m = a_m + \mathrm{j} b_m`` of
-``q_m^2 = \mathrm{j}\omega\mu_m\widehat\sigma_m - \Gamma^2`` has ``b_m \geq 0`` when
+For each medium ``m``, the propagation constant ``\gamma_m = \sqrt{\hat{z}_m\hat{y}_m}
+= a_{0,m} + \mathrm{j} b_{0,m}`` has a nonnegative real part, and the transverse wavenumber
+``\kappa_m = a_m + \mathrm{j} b_m``, the root of
+``\kappa_m^2 = \hat{z}_m\hat{y}_m - \Gamma^2``, has ``b_m \geq 0`` when
 ``\operatorname{Im}\Gamma < b_{0,m}`` and ``a_m \geq 0`` otherwise. The layout radius
-``R_l`` equals the largest of 5 m, twice each cable's distance from ``(x_c, 0)`` plus its radius,
+``R_l`` equals the largest of twice each cable's distance from ``(x_c, 0)`` plus its radius
 and twice each pair's separation.
 The coordinate ``x_c`` is the mean horizontal position of the cables. The sizing length of the earth ``L`` and the half-width
 ``D`` of the physical domain ``|x - x_c| \leq D``, ``|y| \leq D`` are
 
 ```math
-L_0 = \min\left(\frac{1}{a_{0,e}}, \frac{2\pi}{|q_{0,e}|}\right), \qquad
+L_0 = \min\left(\frac{1}{a_{0,e}}, \frac{2\pi}{|\gamma_e|}\right), \qquad
 L = \min\left(L_0, \sqrt{\frac{2\rho_\mathrm{cap}}{\omega\mu_e}}\right), \qquad
-D = \max\left(R_l, m_D L \frac{|q_{0,e}|}{\max(|q_{0,e}|, |q_e|)}\right),
+D = \max\left(R_l, m_D L \frac{|\gamma_e|}{\max(|\gamma_e|, |\kappa_e|)}\right),
 ```
 
 where the index ``e`` denotes the earth, ``1/a_{0,e}`` is omitted for ``a_{0,e} = 0``,
@@ -175,8 +208,8 @@ s_d(u) = 1 + A_d\left(u^3 - \mathrm{j}\frac{9}{4}\eta_d u^8\right),
 where ``u`` is the normalized depth in the layer, ``(|x - x_c| - D)/L_d`` on the sides and
 ``(|y| - D)/L_d`` at the top and bottom. The real part starts cubically, and the absorption
 of propagating waves is delayed to the eighth degree. The stretches enter the materials as
-``\nu\mathbf T^{-1}`` and ``\widehat\sigma\mathbf T`` in the transverse terms and as
-``\widehat\sigma s_x s_y`` in the axial terms, with
+``\nu\mathbf T^{-1}`` and ``\hat{y}\mathbf T`` in the transverse terms and as
+``\hat{y} s_x s_y`` in the axial terms, with
 ``\mathbf T = \operatorname{diag}(s_y/s_x, s_x/s_y, s_x s_y)``, and the side stretch is the
 same in both media, which keeps the interface matched. The layers of the sides use both
 media, the top layer the air and the bottom layer the earth, denoted by the sets ``M_d``.
@@ -198,15 +231,38 @@ where ``\nu_m = 0`` for ``b_m \leq 0``, ``\beta_m = 1`` for ``b_m \geq 0``, and 
 `pml_reflection`.
 
 A limit applies when every conductor lies below the interface. If the air
-field is quasi-static over 100 half-widths, ``100 |q_{0,a}| D \leq 0.1``, and the rate of a
+field is quasi-static over 100 half-widths, ``100 |\gamma_a| D \leq 0.1``, and the rate of a
 layer is below ``T / (100 D)``, the layer takes ``\eta_d = 0`` and the rate
 ``\max(T / (100 D), a_m / C_m, 0.1 b_{0,m})``, which limits the added real stretch to 100
 half-widths. A conductor that extends above the interface disables this limit. Its voltage
 integrates the air field, and the field that a buried source transmits into air extends to
-distances of order ``1/|q_{0,a}|``. With ``X_d = L_d(1 + A_d/4 -
+distances of order ``1/|\gamma_a|``. With ``X_d = L_d(1 + A_d/4 -
 \mathrm{j}\eta_d A_d/4)``, the net exponent
-``\operatorname{Re}[q_m(D + X_d)]`` must be positive in every medium of each layer, except
-at the exact cutoff ``q_m = 0``. Otherwise, GetDP stops with an error.
+``\operatorname{Re}[\kappa_m(D + X_d)]`` must be positive in every medium of each layer, except
+at the exact cutoff ``\kappa_m = 0``. Otherwise, GetDP stops with an error.
+
+A sample can give the transverse wavenumber ``\kappa_m`` of each medium. Its run then
+takes these wavenumbers in place of the rule above, with either sign of the square root. In
+such a run, a layer whose net exponent is below the target ``T`` in some medium turns its
+stretch to one complex direction:
+
+```math
+s_d(u) = 1 + A_d u^3 e^{-\mathrm{j}\varphi_d}, \qquad
+A_d = \max_{m \in M_d}
+    \frac{4\left[T + (D + L_d)\max(0, -a_m)\right]}{L_d \operatorname{Re}(\kappa_m e^{-\mathrm{j}\varphi_d})}.
+```
+
+The maximum runs over the media of the layer with a positive rate
+``\operatorname{Re}(\kappa_m e^{-\mathrm{j}\varphi_d})``. The angle ``\varphi_d`` is the argument of
+the transverse wavenumber of the air at the top and of the earth at the bottom. On the sides, it is the argument of
+``\kappa_a/|\kappa_a| + \kappa_e/|\kappa_e|``, which bisects the two wavenumbers. With
+``X_d = L_d(1 + A_d e^{-\mathrm{j}\varphi_d}/4)``, the net exponent then reaches the target in
+each such medium, even for a wavenumber whose field grows outward.
+
+One stretch cannot absorb two wavenumbers more than about 168.5° apart, where
+``|\kappa_a/|\kappa_a| + \kappa_e/|\kappa_e|| < 0.2``. Each half of a side layer, above and below the interface,
+then turns along the wavenumber of its own medium. It takes ``\varphi_d = \arg \kappa_m`` and the strength
+``4[T + (D + L_d)\max(0, -a_m)]/(L_d |\kappa_m|)``.
 
 ## Mesh
 
@@ -216,17 +272,21 @@ The number of intervals across layer ``d`` and their progression ``e^{g_d/N_d}``
 N_d = \max\left(N_{\min,d},
     \left\lceil \frac{\max_{m \in M_d} \mathrm{PPW}_m \Phi_{m,d}}{2\pi} \right\rceil\right),
 \qquad
-\Phi_{m,d} = |q_m||X_d| \min\left(1, \frac{T}{E_{m,d}}\right), \qquad
-E_{m,d} = \operatorname{Re}(q_m X_d),
+\Phi_{m,d} = |\kappa_m||X_d| \min\left(1, \frac{T}{E_{m,d}}\right), \qquad
+E_{m,d} = \operatorname{Re}(\kappa_m X_d),
 ```
 
-where ``\Phi_{m,d} = |q_m||X_d|`` for ``E_{m,d} \leq 0``,
-``\mathrm{PPW}_m = 10 \operatorname{clamp}\left(\sqrt{0.1|q_m|/a_m}, 1, 3\right)/m_h`` for
+where ``\Phi_{m,d} = |\kappa_m||X_d|`` for ``E_{m,d} \leq 0``,
+``\mathrm{PPW}_m = 10 \operatorname{clamp}\left(\sqrt{0.1|\kappa_m|/a_m}, 1, 3\right)/m_h`` for
 ``a_m > 0`` and ``30/m_h`` otherwise, ``m_h`` is `mesh_size_factor`, ``N_{\min,d}`` are the
 overrides `PmlSideLayers`, `PmlTopLayers` and `PmlBottomLayers`, and ``g_d`` are
 `PmlSideGrading`, `PmlTopGrading` and `PmlBottomGrading`. The air takes part only when its
 field is excited, which happens when a cable lies in the air or when the exterior of a buried
-cable lies within ``6/a_e`` of the interface, and always for ``a_e = 0``.
+cable lies within ``6/a_e`` of the interface, and always for ``a_e = 0``. In a run whose model
+gives the transverse wavenumbers, the air is also excited for ``a_e < 0``, where the field does not decay in the earth.
+Such a run meshes a layer with at most 300 intervals. When the count ``N_d`` is larger, the
+computation warns with the count asked. For a split side layer, ``N_d`` is the larger count
+of its halves, each with its own ``X_d``.
 
 The physical regions are meshed with triangles and the layers with quadrangles. With the
 resolution radius ``R_r = \max(R_l, L)``, the bulk target ``h_b``, the remote target
@@ -235,7 +295,7 @@ resolution radius ``R_r = \max(R_l, L)``, the bulk target ``h_b``, the remote ta
 ```math
 h_b = \frac{m_h R_r}{20}, \qquad
 h_r = \min\left(f_\mathrm{ext} h_b, h_b + 0.2 m_h \max(0, D - 2 R_r)\right), \qquad
-h_{w,m} = \min\left(h_b, \frac{m_h}{8 |q_m|}\right), \qquad
+h_{w,m} = \min\left(h_b, \frac{m_h}{2 |\kappa_m|}\right), \qquad
 r_{d,m} = \min\left(2 R_r, \frac{6}{a_m}\right),
 ```
 
@@ -274,8 +334,8 @@ of the angle of its normal. The spline takes ``n_c`` intervals per turn and at l
 each quarter of the ellipse.
 
 In a conductor, a circle uses its radius as the width ``w``. An ellipse uses half its distance across the metal.
-An annulus or a layer around another outline uses its thickness. Sectors, rectangles, polygons and arc polygons use the distance across the metal. The skin depth ``\delta`` and the phase rate ``\beta`` follow from
-``\sqrt{\mathrm{j}\omega\mu\widehat\sigma} = 1/\delta + \mathrm{j}\beta``. A graded layer of
+An annulus or a layer around another outline uses its thickness. Sectors, rectangles, polygons and arc polygons use the distance across the metal, except a pressed wire, described below. The skin depth ``\delta`` and the phase rate ``\beta`` follow from
+``\sqrt{\hat{z}\hat{y}} = 1/\delta + \mathrm{j}\beta``. A graded layer of
 elements along the contour of the conductor, of depth ``e`` and ``N`` intervals growing by
 the ratio ``g``, starts at the first size ``h_1``:
 
@@ -293,7 +353,19 @@ Gmsh extrudes it inward from the contour. Circles and ellipses use ``f = 0.5``. 
 
 Ellipses have no strips.
 
-Sectors, rectangles, polygons and arc polygons use four-sided strips of depth ``e = 0.45 w`` at every frequency. Each curve of each path of the contour
+A round wire that its group pressed into a sector or another outline keeps the width and
+the targets of its round wire. Its outline has corners and shares faces with the wires
+beside it. Gmsh cannot extrude the graded layer from such an outline, and strips do not
+fit its short faces. When its width ``w`` exceeds ``\delta``, the target inside it grows
+with the distance ``d`` to the skin of its terminal as ``\min(h, h_1^\ast + (g - 1) d)``.
+
+The skin is the curves between the metal of the terminal and the materials around it. It
+excludes the faces between two wires of the terminal and the outlines of the voids that
+its metal encloses, which enclose no current. The target starts from ``h_1^\ast`` on the
+skin and ends at the target ``h`` of the interior. Each curve of the skin takes intervals
+of at most ``h_1^\ast``, and the target alone spaces the other curves of the wire.
+
+Sectors, rectangles, polygons and arc polygons other than pressed wires use four-sided strips of depth ``e = 0.45 w`` at every frequency. Each curve of each path of the contour
 bounds one strip with the piece of its parallel inside the metal. A straight line joins each
 junction of the contour to the junction of the parallels. These lines take the ``N``
 intervals of the layer, which grow by the ratio ``g`` from the contour.
@@ -322,6 +394,37 @@ The interior of a conductor, inside the parallels where it has strips, has the t
 ``\min(h, m_h w / n_t)``. That target is at most ``2\pi m_h / (12\beta)`` when
 ``w / \delta \leq n_s``.
 
+## Modes
+
+With a formula in the slot `modes`, `compute(problem, FEM(; modes = :fan2009))` returns a
+[`PropagationParameters`](@ref) record, the line in its modes. The loop that follows the modes
+along the frequencies is the one of the coaxial formulation. The option `Γ` of the formulation
+sets the modal condition. Under a value or a medium, the line parameters are those of the
+regular computation at that wavenumber, and the modes are the eigenpairs of
+``\mathbf Y \mathbf Z``. Where `Γ` is none, each mode solves the modal equation with its own
+``\Gamma``.
+
+Each evaluation of the modal matrix ``\mathbf M = \mathbf Z - \Gamma^2 \mathbf P`` of the
+reduced matrices is one sample on the run directory of the computation. The sample gives the
+native files its longitudinal wavenumber and the
+transverse wavenumber of the mode in each medium. The
+layers of the run follow these transverse wavenumbers. The run also returns the derivatives of the matrices in
+``\Gamma^2``.
+
+The search of a mode steps by Newton's method on that derivative. Its step then comes from
+one run on one mesh, where a secant step is a difference between two meshes. The residue of a
+mode takes the derivative at its root. The computation keeps what each run returned, and a
+point that the loop evaluates again does not run a second time. The residue then costs no
+run.
+
+With the control `tm_pole`, the loop also seeks the root that issues from the TM pole of the
+interface. Each evaluation of that search is one more run. On a thin buried pair at 251 kHz,
+the coaxial formulation finds that root and the finite-element search finds none. The modal
+matrix of the runs is nearly constant towards the pole there.
+
+A finite-element matrix repeats from one mesh to the next to fewer digits than a formula
+gives. A search cannot converge below that, and `rtol` defaults to ``10^{-5}`` here.
+
 ## Computation options
 
 The keywords of `compute(problem, FEM(); kw...)` are the computation options of
@@ -335,10 +438,19 @@ The keywords of `compute(problem, FEM(); kw...)` are the computation options of
 | `workers` | `clamp(Sys.CPU_THREADS ÷ 4, 1, 8)` | number of Gmsh and GetDP processes at once |
 | `solver_threads` | `1` | number of BLAS and OpenMP threads of each GetDP process |
 | `keep_run_directory` | `false` | whether to keep the run directory |
-| `trace` | `false` | whether to keep the matrices `Z` and `P` by terminal in the result |
+| `trace` | `false` | whether to keep the matrices `Z` in Ω/m and `P` in m/F by terminal, before the reductions, in the result |
 | `gmsh_verbosity` | `2` | Gmsh's `-v` level, from 0 to 5 |
 | `getdp_verbosity` | `2` | GetDP's `-v` level, from 0 to 5 |
 | `overrides` | each at its default | native expert controls by native name |
+| `max_evals` | `40` | largest number of evaluations of the modal matrix in one search |
+| `rtol` | `1e-5` | largest relative distance of a solved ``\Gamma^2`` from its root |
+| `step_rtol` | `0.25` | largest distance of a mode from its predictor in an accepted step |
+| `max_halvings` | `4` | largest number of halvings of a step |
+| `tm_pole` | `false` | whether the loop also seeks the root that issues from the TM pole of the interface |
+
+The last five are the controls of the loop of the modes. They are options of a formulation
+with a formula in its slot `modes`. A computation without modes refuses them as unknown
+options.
 
 The factors must be finite and positive, and `workers` and `solver_threads` must be at
 least 1. Each native control must lie inside its range, otherwise `validate` throws an
@@ -362,10 +474,15 @@ Each computation writes its inputs and outputs under the current directory, in
 `.linecablemodels/fem/<system id>/<yyyymmdd-HHMMSS>-<4 random characters>/`. The run
 directory contains the native sources and the geometry under `input/`, the meshes under
 `mesh/`, the matrices `results/Z.tsv` and `results/P.tsv`, and the logs under `logs/`.
+
+One mesh and one solve at a frequency and a longitudinal wavenumber form a sample. A
+computation has one sample for each frequency, and a computation of the modes has one for
+each evaluation. The files of a sample have its number, as `mesh/sample-0001.msh`.
+
 With the default `keep_run_directory = false`, the run directory is removed after the result is built. With
 `keep_run_directory = true`, the directory is kept and its path is logged. When a native
-process fails, the run directory is kept, and the error message gives the frequency and the
-log file with its last twenty lines.
+process fails, the run directory is kept, and the error message gives the sample, its
+frequency and the log file with its last twenty lines.
 
 ## Example
 
@@ -409,17 +526,17 @@ eleven finite-element frequencies for eleven of the reference cases:
 
 | Case | ``e_Z`` | ``e_Y`` |
 | --- | --- | --- |
-| `two_bare_wires` | 0.568 % | 0.798 % |
-| `two_insulated_wires` | 0.407 % | 0.0447 % |
-| `coaxial_circular_strands` | 4.92 % | 10.5 % |
-| `coaxial_rectangular_strands` | 5.20 % | 10.6 % |
-| `overhead_bare_wires` | 0.610 % | 0.817 % |
-| `mixed_bare_wires` | 0.609 % | 0.617 % |
-| `one_bare_wire` | 0.549 % | 0.713 % |
-| `one_insulated_sector` | 0.550 % | 1.23 % |
+| `two_bare_wires` | 0.0632 % | 0.0649 % |
+| `two_insulated_wires` | 0.0631 % | 0.0446 % |
+| `coaxial_circular_strands` | 4.64 % | 10.5 % |
+| `coaxial_rectangular_strands` | 4.92 % | 10.6 % |
+| `overhead_bare_wires` | 0.0559 % | 0.0536 % |
+| `mixed_bare_wires` | 0.0535 % | 0.0327 % |
+| `one_bare_wire` | 0.0531 % | 0.0274 % |
+| `one_insulated_sector` | 0.811 % | 1.23 % |
 | `milliken_solid_segments` | 2.67 % | 40.3 % |
-| `three_insulated_sectors` | 6.11 % | 40.6 % |
-| `three_cores_steel_pipe` | 0.403 % | 0.134 % |
+| `three_insulated_sectors` | 5.78 % | 40.6 % |
+| `three_cores_steel_pipe` | 0.0487 % | 0.135 % |
 
 The differences in the coaxial cases result from the different representations of the cable
 in the two models:

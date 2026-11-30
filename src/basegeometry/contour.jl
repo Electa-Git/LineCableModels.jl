@@ -107,12 +107,13 @@ struct EllipticArc{T <: Real}
     @doc """
     $(TYPEDSIGNATURES)
 
-    Construct an elliptic arc through `validate`. Its semi-axes and normal `offset` are
-    in \\[m\\], and its parametric angles are in \\[rad\\].
+    Construct an elliptic arc with no check. Its semi-axes and normal `offset` are in
+    \\[m\\], and its parametric angles are in \\[rad\\]. It takes an arc that the package
+    derives from a checked one, such as a placed arc.
     """
     function EllipticArc{T}(
             at::Placement{T}, a::T, b::T, φ0::T, span::T, offset::T) where {T <: Real}
-        return validate(new{T}(at, a, b, φ0, span, offset))
+        return new{T}(at, a, b, φ0, span, offset)
     end
 end
 
@@ -121,14 +122,14 @@ $(TYPEDSIGNATURES)
 
 Construct an elliptic arc from its placement, semi-axes \\[m\\], initial parametric
 angle and signed span \\[rad\\], and normal `offset` \\[m\\] (zero by default),
-promoted with `Float64`.
+promoted with `Float64`, through `validate`.
 """
 function EllipticArc(
         at::Placement, a::Real, b::Real, φ0::Real, span::Real, offset::Real = 0)
     T = promote_type(
         Float64, eltype(at), typeof(a), typeof(b), typeof(φ0), typeof(span), typeof(offset))
-    return EllipticArc{T}(convert(Placement{T}, at), convert(T, a), convert(T, b),
-        convert(T, φ0), convert(T, span), convert(T, offset))
+    return validate(EllipticArc{T}(convert(Placement{T}, at), convert(T, a), convert(T, b),
+        convert(T, φ0), convert(T, span), convert(T, offset)))
 end
 
 """
@@ -421,16 +422,21 @@ angle from the curve's start in the sense of its span, reduced modulo ``2π`` an
 elliptic arc's is its parametric angle in the frame of its ellipse, ``φ_0 + t\\,span``. The
 parameter lies in ``[0, 1]`` on the curve and above 1 off it.
 
+The `nominal` angle gives the number of turns that the reduction takes off. At the start of
+the curve the parameter so has the derivative of the angle.
+
 # Errors
 
 - Throws `DomainError` for a segment, which has no angle of parametrization.
 """
 function parameter(curve::Arc, θ::Real)
-    return mod(sign(curve.span) * (θ - curve.at.φ), 2π) / abs(curve.span)
+    x = sign(curve.span) * (θ - curve.at.φ)
+    return (mod(nominal(x), 2π) + (x - nominal(x))) / abs(curve.span)
 end
 
 function parameter(curve::EllipticArc, θ::Real)
-    return mod(sign(curve.span) * (θ - curve.φ0), 2π) / abs(curve.span)
+    x = sign(curve.span) * (θ - curve.φ0)
+    return (mod(nominal(x), 2π) + (x - nominal(x))) / abs(curve.span)
 end
 
 function parameter(curve::Segment, θ::Real)
@@ -608,7 +614,10 @@ the arc's ends.
 On a piece inside the arc's angle, the distance to the arc is
 ``\\lvert\\lvert q-O\\rvert-r\\rvert``. There, the piece's nearest apsis about ``O`` gives it
 outside the circle and its farthest apsis inside, each where it lies inside the piece.
-Otherwise `bisect` finds a crossing between them, at ``d=0``.
+Otherwise `bisect` finds a crossing between them, at ``d=0``. It finds one more between
+the nearest apsis and the end of the piece beyond it, where that end lies outside the
+circle. It finds another between the farthest apsis and the end beyond it, where that end
+lies inside.
 """
 function stationary(curve::Arc{S}, other::EllipticArc{T}) where {S, T}
     R = promote_type(S, T)
@@ -645,8 +654,7 @@ function stationary(curve::Arc{S}, other::EllipticArc{T}) where {S, T}
         nominal(t₂) > nominal(t₁) || continue
         q = other((t₁ + t₂) / 2)
         nominal(parameter(curve, atan(q[2] - O[2], q[1] - O[1]))) <= 1 || continue
-        piece = EllipticArc(other.at, other.a, other.b, other.φ0 + t₁ * other.span,
-            (t₂ - t₁) * other.span, other.offset)
+        piece = other(t₁, t₂)
         near, far = apsides(piece, O)
         near, far = t₁ + near * (t₂ - t₁), t₁ + far * (t₂ - t₁)
         if nominal(hypot((other(near) .- O)...)) > nominal(curve.r)
@@ -663,6 +671,14 @@ function stationary(curve::Arc{S}, other::EllipticArc{T}) where {S, T}
                 argmin(t -> abs(nominal(hypot((other(t) .- O)...) - curve.r)),
                 bisect(t -> nominal(hypot((other(t) .- O)...)) < nominal(curve.r), near, far))
             push!(triples, (apsides(curve, other(t)).near, t, z))
+            for (lo, hi) in ((near, nominal(near) < nominal(far) ? t₁ : t₂),
+                (nominal(near) < nominal(far) ? t₂ : t₁, far))
+                nominal(hypot((other(lo) .- O)...)) < nominal(curve.r) <
+                nominal(hypot((other(hi) .- O)...)) || continue
+                t = argmin(t -> abs(nominal(hypot((other(t) .- O)...) - curve.r)),
+                    bisect(t -> nominal(hypot((other(t) .- O)...)) < nominal(curve.r), lo, hi))
+                push!(triples, (apsides(curve, other(t)).near, t, z))
+            end
         end
     end
     return triples
@@ -745,7 +761,11 @@ Place the center and axes of `curve` by `at`. Coordinates, semi-axes and normal
 offset are in \\[m\\], and angles in \\[rad\\].
 """
 function resolve(at::Placement, curve::EllipticArc)
-    return EllipticArc(at * curve.at, curve.a, curve.b, curve.φ0, curve.span, curve.offset)
+    placed = at * curve.at
+    T = promote_type(eltype(placed), typeof(curve.a))
+    return EllipticArc{T}(convert(Placement{T}, placed), convert(T, curve.a),
+        convert(T, curve.b), convert(T, curve.φ0), convert(T, curve.span),
+        convert(T, curve.offset))
 end
 
 """
@@ -1090,6 +1110,9 @@ struct Contour{T <: Real}
     ends of consecutive curves meet within the [`tolerance`](@ref) of the largest absolute
     coordinate at the path's ends.
 
+    `Contour{T}(outer, holes)` does not check the paths. It takes paths that their builder
+    closes, such as the four arcs of a circle.
+
     # Errors
 
     - Throws `DomainError` if a path is empty or its ends do not meet.
@@ -1098,13 +1121,20 @@ struct Contour{T <: Real}
             holes::Vector{Vector{Curve{T}}}) where {T <: Real}
         return validate(new{T}(outer, holes))
     end
+    # Paths that their builder closes take no check of their ends.
+    function Contour{T}(outer::Vector{Curve{T}},
+            holes::Vector{Vector{Curve{T}}}) where {T <: Real}
+        return new{T}(outer, holes)
+    end
 end
 
 function validate(contour::Contour{T}) where {T}
     for path in (contour.outer, contour.holes...)
         isempty(path) && throw(DomainError(path, "Contour paths must be nonempty"))
-        largest = maximum(abs(coordinate)
-        for curve in path for t in (0, 1) for coordinate in curve(t))
+        largest = zero(T)
+        for curve in path, t in (0, 1), coordinate in curve(t)
+            largest = max(largest, abs(coordinate))
+        end
         for k in eachindex(path)
             endpoint = path[k](1)
             nextpoint = path[mod1(k + 1, length(path))](0)
@@ -1342,8 +1372,11 @@ the angle between its two ends as seen from `m`.
 An arc or an elliptic arc sweeps the angle of its chord. When `m` lies in the bulge between
 the curve and its chord, it sweeps one revolution more, in the sense of its span. There `m`
 lies strictly on the inner side of the tangents at both ends and at the point of the curve
-nearest it. It also lies strictly on the side of the chord where the middle of the curve
-lies, unless the curve makes a full turn. The points of the curve itself count as outside.
+nearest it. It also lies on the side of the chord where the curve lies, unless the curve
+makes a full turn. There the angle of the chord runs against the span.
+
+On the chord that angle is half a revolution in either sense, and the winding is the same
+from both sides. The points of the curve itself count as outside.
 
 For a closed path, return the sum of the `winding` of its curves about `m`, rounded to an
 integer: the number of turns the path makes about `m`.
@@ -1362,13 +1395,11 @@ function winding(curve::Union{Arc, EllipticArc}, m)
         point = curve(t)
         nominal((m[1] - point[1]) * cos(ν) + (m[2] - point[2]) * sin(ν)) < 0
     end
+    α = atan(u[1] * v[2] - u[2] * v[1], u[1] * v[1] + u[2] * v[2])
     if abs(nominal(curve.span)) < 2π
-        chord, middle = Q .- P, curve(1 / 2)
-        inside &= nominal((chord[1] * (middle[2] - P[2]) - chord[2] * (middle[1] - P[1])) *
-                          (chord[1] * (m[2] - P[2]) - chord[2] * (m[1] - P[1]))) > 0
+        inside &= nominal(σ * α) < 0
     end
-    return (atan(u[1] * v[2] - u[2] * v[1], u[1] * v[1] + u[2] * v[2]) + 2π * σ * inside) /
-           2π
+    return (α + 2π * σ * inside) / 2π
 end
 
 function winding(path::AbstractVector{<:Curve}, m)
@@ -1385,6 +1416,187 @@ points of its curves count as outside.
 function Base.in(m::Tuple{Real, Real}, contour::Contour)
     return winding(contour.outer, m) != 0 &&
            all(path -> winding(path, m) == 0, contour.holes)
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Return `true` when `curve` lies within the region that `contour` bounds, its curves
+included. The curves of `contour` cut `curve` at each parameter of their `stationary` pairs
+with it and at its point nearest each of their ends. Between two crossings a piece of
+`curve` lies wholly inside the region or wholly outside it. The test asks each cut and the
+middle of each piece between two cuts. Such a point passes when it lies in the region, by
+`in`, or on a curve of `contour` within the tolerance ``√eps(x)\\max(1,x)`` of the
+`support` ``x`` of `contour` \\[m\\]. Decisions use `nominal` values.
+
+# Errors
+
+- Throws `DomainError` for an elliptic arc beside an elliptic arc of another ellipse.
+"""
+function Base.issubset(curve::Curve{S}, contour::Contour{T}) where {S, T}
+    R = promote_type(S, T)
+    edges = reduce(vcat, contour.holes; init = contour.outer)
+    reach = support(contour)
+    cuts = sizehint!([zero(R), one(R)], 2 + 3 * length(edges))
+    for edge in edges
+        for (s, _, _) in stationary(curve, edge)
+            push!(cuts, s)
+        end
+        push!(cuts, apsides(curve, edge(0)).near)
+    end
+    sort!(cuts; by = nominal, alg = InsertionSort)
+    return all(eachindex(cuts)) do k
+        all((cuts[k], (cuts[k] + cuts[min(k + 1, end)]) / 2)) do s
+            m = curve(s)
+            m in contour ||
+                any(
+                    edge -> nominal(hypot((edge(apsides(edge, m).near) .- m)...)) <=
+                            tolerance(reach),
+                    edges)
+        end
+    end
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Return the contour of the region common to the regions that `A` and `B` bound, each inside
+one closed path. The curves of one path cut each curve of the other. The cuts are the
+parameters of their `stationary` pairs and the point of the curve nearest each of their
+ends.
+
+The middle of a piece decides it. A piece on a curve of the other path belongs to the
+result when both run the same way there. It lies on that curve within the tolerance
+``√eps(x)\\max(1,x)`` of the larger `support` ``x`` of the two contours \\[m\\]. It also
+lies along that curve: the sine of the angle between the two is within ``√eps``. Any other
+piece belongs to the result when its middle lies in the other region, by `in`. A short
+piece that crosses the other path is such a piece.
+
+The result is one path of these pieces, each joined to the piece that starts at its end.
+A stretch that both paths give enters it once.
+
+Regions with no common point give the contour of an empty outer path. Decisions use
+`nominal` values.
+
+# Errors
+
+- Throws `DomainError` when the common part is several regions.
+- Throws `DomainError` for an elliptic arc beside an elliptic arc of another ellipse.
+"""
+function Base.intersect(A::Contour{T}, B::Contour{T}) where {T}
+    tol = tolerance(max(support(A), support(B)))
+    kept = Curve{T}[]
+    shared = Bool[]
+    for (own, other) in ((A, B), (B, A))
+        foreach(own.outer) do curve
+            cuts = [zero(T), one(T)]
+            foreach(other.outer) do edge
+                for (s, _, _) in stationary(curve, edge)
+                    push!(cuts, s)
+                end
+                push!(cuts, apsides(curve, edge(0)).near)
+            end
+            sort!(cuts; by = nominal, alg = InsertionSort)
+            # A run of consecutive pieces of one kind: within the other region, or along
+            # its outline.
+            a, b = zero(T), zero(T)
+            inside, along = false, false
+            for k in eachindex(cuts)
+                s, t = cuts[k], cuts[min(k + 1, end)]
+                nominal(t) > nominal(s) || k == lastindex(cuts) || continue
+                within, on = false, false
+                if nominal(t) > nominal(s)
+                    m = curve((s + t) / 2)
+                    edge = argmin(
+                        e -> nominal(hypot((e(apsides(e, m).near) .- m)...)), other.outer)
+                    τ = apsides(edge, m).near
+                    Δ = direction(curve, (s + t) / 2) - direction(edge, τ)
+                    if nominal(hypot((edge(τ) .- m)...)) <= tol &&
+                       abs(nominal(sin(Δ))) <= tolerance(1.0)
+                        on = nominal(cos(Δ)) > 0
+                    else
+                        within = m in other
+                    end
+                end
+                if within == inside && on == along && nominal(b) == nominal(s)
+                    b = t
+                else
+                    if (inside || along) &&
+                       max(nominal(hypot((curve(b) .- curve(a))...)),
+                        nominal(hypot((curve((a + b) / 2) .- curve(a))...))) > tol
+                        push!(kept, curve(a, b))
+                        push!(shared, along)
+                    end
+                    a, b, inside, along = s, t, within, on
+                end
+            end
+        end
+    end
+    isempty(kept) && return Contour{T}(kept, Vector{Curve{T}}[])
+    k = argmin(shared)
+    path = Curve{T}[popat!(kept, k)]
+    deleteat!(shared, k)
+    while !isempty(kept) && nominal(hypot((first(path)(0) .- last(path)(1))...)) > tol
+        e = last(path)(1)
+        # The nearest start. Of two starts within the tolerance, a piece within the other
+        # region comes before a shared one.
+        k = argmin(eachindex(kept)) do index
+            d = nominal(hypot((kept[index](0) .- e)...))
+            (d > tol, shared[index], d)
+        end
+        push!(path, popat!(kept, k))
+        deleteat!(shared, k)
+    end
+    all(shared) || throw(DomainError(length(kept),
+        "the regions of two contours must have one region in common, and they have several"))
+    return Contour(path, Vector{Curve{T}}[])
+end
+
+"""
+    power_diagram(outline, y, w)
+
+Return the cells of the power diagram of the sites `y` with the weights `w` in the region
+that `outline` bounds, one contour for each site. Cell ``i`` holds the points of the region
+``Ω`` where the power ``|x-y_i|^2-w_i`` of site ``i`` is the least:
+
+```math
+C_i = \\{x ∈ Ω : |x-y_i|^2-w_i ≤ |x-y_j|^2-w_j \\text{ for all } j\\}.
+```
+
+The face of the cells ``i`` and ``j`` lies on the line
+``2x·(y_j-y_i)=|y_j|^2-|y_i|^2-w_j+w_i``. Cell ``i`` is the region cut by that line for each
+``j``, by `intersect`, the nearest site first. A line that leaves the cell whole, by its
+`support`, cuts nothing. The cells of equal weights are those of the Voronoi diagram. A
+cell with no point is the contour of an empty outer path.
+
+# Arguments
+
+- `outline`: contour of one closed path that bounds the region \\[m\\].
+- `y`: sites, each a coordinate pair \\[m\\].
+- `w`: weight of each site \\[m²\\].
+"""
+function power_diagram(outline::Contour{T}, y::Vector{NTuple{2, T}},
+        w::Vector{T}) where {T}
+    return map(eachindex(y)) do i
+        cell = outline
+        for j in sortperm([nominal(hypot((site .- y[i])...)) for site in y])
+            (j == i || isempty(cell.outer)) && continue
+            n = y[j] .- y[i]
+            d = hypot(n...)
+            c = (y[j][1]^2 + y[j][2]^2 - y[i][1]^2 - y[i][2]^2 - w[j] + w[i]) / 2
+            nominal(support(cell, atan(n[2], n[1]))) <= nominal(c / d) && continue
+            o = (c / d^2) .* n
+            u = (-n[2], n[1]) ./ d
+            # The half-plane reaches past the region. That length is no quantity of the
+            # sites, and the distance of a face through the origin has no derivative.
+            reach = 2 * (hypot(nominal.(o)...) + nominal(support(outline)))
+            cell = cell ∩ Contour(
+                Curve{T}[Segment(o .- reach .* u, o .+ reach .* u),
+                    Arc(Placement(o[1], o[2], atan(u[2], u[1])), reach, π)],
+                Vector{Curve{T}}[])
+        end
+        cell
+    end
 end
 
 """
@@ -1846,4 +2058,22 @@ coordinates \\[m\\]. Return coordinates in \\[m\\].
 """
 function (arc::Arc)(t::Real)
     return arc.at((arc.r * cos(t * arc.span), arc.r * sin(t * arc.span)))
+end
+
+"""
+    curve(s, t)
+
+Return the piece of `curve` from its parameter `s` to its parameter `t`, as a curve of its
+own kind: ``\\mathrm{piece}(τ)=\\mathrm{curve}(s+τ(t-s))``. A segment runs from the point at
+`s` to the point at `t`. An arc and an elliptic arc start at the angle of `s` and take the
+fraction ``t-s`` of the span. A piece past the end of an arc of a full turn has `t` above 1.
+"""
+(segment::Segment)(s::Real, t::Real) = Segment(segment(s), segment(t))
+function (arc::Arc)(s::Real, t::Real)
+    return Arc(Placement(arc.at.x, arc.at.y, arc.at.φ + s * arc.span), arc.r,
+        (t - s) * arc.span)
+end
+function (arc::EllipticArc)(s::Real, t::Real)
+    return EllipticArc(arc.at, arc.a, arc.b, arc.φ0 + s * arc.span, (t - s) * arc.span,
+        arc.offset)
 end

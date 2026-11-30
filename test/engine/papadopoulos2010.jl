@@ -13,14 +13,14 @@ function papadopoulos_entries(input, earth, s)
     ε₀ = 8.8541878128e-12
     air, layer = earth.layers
     μ₂ = μ₀ * layer.mu_r
-    σ̃₁ = s * ε₀ * air.eps_r
-    σ̃₂ = 1 / layer.rho + s * ε₀ * layer.eps_r
-    γ₁² = s * μ₀ * σ̃₁
-    γ₂² = s * μ₂ * σ̃₂
+    ŷ₁ = s * ε₀ * air.eps_r
+    ŷ₂ = 1 / layer.rho + s * ε₀ * layer.eps_r
+    γ₁² = s * μ₀ * ŷ₁
+    γ₂² = s * μ₂ * ŷ₂
     kx² = -s^2 * μ₂ * ε₀ * layer.eps_r
     κ₁² = -s^2 * μ₀ * ε₀ * (layer.mu_r * layer.eps_r - air.eps_r)
     κ₂² = γ₂² + kx²
-    c = sqrt(κ₂²) * σ̃₁ / σ̃₂
+    c = sqrt(κ₂²) * ŷ₁ / ŷ₂
     n = length(input.radius)
     Zg = zeros(ComplexF64, n, n)
     Pg = zeros(ComplexF64, n, n)
@@ -43,7 +43,7 @@ function papadopoulos_entries(input, earth, s)
                 F = μ₀ * exp(-a₂ * H) / Δ
                 F * cos(y * λ)
             end, H, κ₁², κ₂², c))
-        Pg[i, j] = s / (2π * σ̃₂) * (Λ +
+        Pg[i, j] = s / (2π * ŷ₂) * (Λ +
                     2 * papadopoulos_axis(
             λ -> begin
                 a₁ = sqrt(λ^2 + κ₁²)
@@ -130,12 +130,10 @@ end
     @test_throws "treats no pair of a receiver in the air and a source in the earth" compute(
         Dict(REFERENCES)["mixed_bare_wires"], CoaxialFormulation(earth_impedance = (
             air = :carson1926, earth = :saad1996, mixed = :papadopoulos2010)))
-    gamma = CoaxialFormulation(earth_impedance = :papadopoulos2010,
-        earth_admittance = :papadopoulos2010, Γ = 1e-3im)
-    @test_logs (:warn,
-        "the formula :papadopoulos2010 holds for Γ in 0.0 .. 0.0; " *
-        "the computation has Γ in 0.001 .. 0.001") LineCableModels.validate(
-        LineCableModels.domain(Dict(REFERENCES)["two_bare_wires"], gamma.options), gamma)
+    # The formula does not read the longitudinal wavenumber and has no option `Γ`.
+    @test_throws "unknown options (:Γ,)" CoaxialFormulation(
+        earth_impedance = :papadopoulos2010 => (Γ = 1e-3im,),
+        earth_admittance = :papadopoulos2010 => (Γ = 1e-3im,))
     @test_throws ArgumentError CoaxialFormulation(
         earth_impedance = :papadopoulos2010 => (integral = (rtol = -1.0,),))
 
@@ -144,21 +142,21 @@ end
     buffers = Engine.initialize_buffers(formulation, reference, input)
     media = reference.earth.layers
     s = complex(0.0, 2π * 50.0)
-    Engine.to_buffer!(formulation, buffers, input, media, s, 1)
+    Engine.to_buffer!(formulation, buffers, input, media, 50.0, reference.temperature)
     formula = formulation.earth_impedance.earth
-    formula(Val(:Z), Val(:self), 1, buffers, input, media, s, 1)
-    formula(Val(:Z), Val(:mutual), 1, 2, buffers, input, media, s, 1)
-    @test only(map((f, b, c, m, z) -> @allocated(f(Val(:Z), Val(:self), 1, b, c, m, z, 1)),
+    formula(Val(:Z), 1, 1, buffers, input, media, s)
+    formula(Val(:Z), 1, 2, buffers, input, media, s)
+    @test only(map((f, b, c, m, z) -> @allocated(f(Val(:Z), 1, 1, b, c, m, z)),
         (formula,), (buffers,), (input,), (media,), (s,))) == 0
     @test only(map(
-        (f, b, c, m, z) -> @allocated(f(Val(:Z), Val(:mutual), 1, 2, b, c, m, z, 1)),
+        (f, b, c, m, z) -> @allocated(f(Val(:Z), 1, 2, b, c, m, z)),
         (formula,), (buffers,), (input,), (media,), (s,))) == 0
     formula = formulation.earth_admittance.earth
-    formula(Val(:P), Val(:self), 1, buffers, input, media, s, 1)
-    formula(Val(:P), Val(:mutual), 1, 2, buffers, input, media, s, 1)
-    @test only(map((f, b, c, m, z) -> @allocated(f(Val(:P), Val(:self), 1, b, c, m, z, 1)),
+    formula(Val(:P), 1, 1, buffers, input, media, s)
+    formula(Val(:P), 1, 2, buffers, input, media, s)
+    @test only(map((f, b, c, m, z) -> @allocated(f(Val(:P), 1, 1, b, c, m, z)),
         (formula,), (buffers,), (input,), (media,), (s,))) == 0
     @test only(map(
-        (f, b, c, m, z) -> @allocated(f(Val(:P), Val(:mutual), 1, 2, b, c, m, z, 1)),
+        (f, b, c, m, z) -> @allocated(f(Val(:P), 1, 2, b, c, m, z)),
         (formula,), (buffers,), (input,), (media,), (s,))) == 0
 end

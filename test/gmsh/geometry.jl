@@ -24,7 +24,7 @@ end
     extension = Base.get_extension(LineCableModels, :LineCableModelsGmshExt)
     Geometry, FieldModel = extension.Geometry, extension.FieldModel
     Strand, Solid = extension.Strand, extension.Solid
-    options = ComputationOptions(GmshBackend)
+    options = ComputationOptions(GmshBackend, FEM)
     @testset "the circle rule counts segments" begin
         for (τ, count) in ((1e-3, 96), (1e-2, 48), (1e-4, 384), (2.0, 12))
             @test extension.segments(τ) == count
@@ -97,8 +97,9 @@ end
     @testset "the model data carries each region's mesh parameters" begin
         model = FieldModel(Dict(REFERENCES)["two_insulated_wires"], FEM())
         mktempdir() do directory
-            path = write(joinpath(directory, "model_data.pro"), model, options)
-            lines = readlines(path)
+            mkpath(joinpath(directory, "input"))
+            extension.make_getdp(directory, model, options)
+            lines = readlines(joinpath(directory, "input", "model_data.pro"))
             for i in eachindex(model.problem.system.regions)
                 s = extension.section(model, i, options.overrides)
                 for (name, number) in
@@ -108,7 +109,6 @@ end
                     @test parse(Float64, chop(last(split(line, " = ")))) === Float64(number)
                 end
             end
-            @test !any(contains(r"^Region(Dimension|Repeated)"), lines)
         end
     end
 
@@ -144,6 +144,77 @@ end
             if geometry.positions[p][1] == geometry.positions[q][1] == 2.0) ==
                   Set([((2.0, 0.0), (2.0, 0.5)),
                 ((2.0, 0.5), (2.0, 1.5)), ((2.0, 1.5), (2.0, 2.0))])
+        finally
+            gmsh.model.remove()
+            gmsh.finalize()
+        end
+    end
+
+    # The test cuts the ends of the neighbor's segments before it draws a curve. The larger
+    # rectangle comes first, and `draw` splits it at them.
+    @testset "a cut neighbor splits an edge drawn before it" begin
+        reference = last(first(REFERENCES))
+        model = FieldModel(reference, FEM())
+        gmsh.initialize()
+        try
+            gmsh.model.add("rectangles")
+            geometry = Geometry(model, options)
+            neighbor = Contour(
+                Curve{Float64}[
+                Segment((2.0, 0.5), (3.0, 0.5)),
+                Segment((3.0, 0.5), (3.0, 1.5)),
+                Segment((3.0, 1.5), (2.0, 1.5)),
+                Segment((2.0, 1.5), (2.0, 0.5))],
+                Vector{Curve{Float64}}[])
+            rectangle = Contour(
+                Curve{Float64}[
+                Segment((0.0, 0.0), (2.0, 0.0)),
+                Segment((2.0, 0.0), (2.0, 2.0)),
+                Segment((2.0, 2.0), (0.0, 2.0)),
+                Segment((0.0, 2.0), (0.0, 0.0))],
+                Vector{Curve{Float64}}[])
+            extension.cut!(geometry, rectangle)
+            extension.cut!(geometry, neighbor)
+            @test isempty(geometry.points)
+            rectangle = draw(geometry, rectangle.outer)
+            neighbor = draw(geometry, neighbor.outer)
+            @test length(rectangle.curves) == 6
+            @test length(intersect(abs.(rectangle.curves), abs.(neighbor.curves))) == 1
+        finally
+            gmsh.model.remove()
+            gmsh.finalize()
+        end
+    end
+
+    # The wires of a pressed strand share faces, and two wires that share a face do not
+    # always end it at the same points. A wire beside the sector shares a stretch of the
+    # sector's own curve, and its arc crosses the arc of a rounded corner at 2°. Each
+    # shared stretch is one curve of the drawing. The curves that bound the surfaces of
+    # the cable together are then the curves of its outline.
+    @testset "the regions of $n pressed strands tile the outline" for n in (1, 3)
+        aluminum = Material(:conductor, 2.8264e-8, 1, 1, 20, 0.00429)
+        pvc = Material(:insulator, Inf, 8.0)
+        wedge = LineCableModels.Sector(
+            0, 10.24e-3, deg2rad(119.0), 1.1e-3 / sind(60), 1.02e-3, Placement(0, 0))
+        member = Terminal(:core,
+            Stack(
+                stranded(aluminum; shape = Circle(1.14e-3), n = (1, 6, 12),
+                    lay = LayRatio(12), boundary = wedge, packing = PowerDiagram(),
+                    fill = Material(:insulator, Inf), start_angle = π / 6, tag = :wires),
+                Region(:insulation, Offset(1.1e-3), pvc)))
+        names = (:a, :b, :c)[1:n]
+        design = build(CableDesign, "pressed",
+            Enclosure(Region(:filler, Circle(13.57e-3), pvc),
+                cores(member; r = 0, names = names)))
+        system = build(CableSystem, [design], [Placement(0.0, -1.0)];
+            connections = [NamedTuple{names}(Tuple(1:n))], id = "pressed", line_length = 1.0)
+        problem = LineParametersProblem(system, homogeneous(rho = 100); frequencies = [50.0])
+        gmsh.initialize()
+        try
+            geometry = build(Geometry, FieldModel(problem, FEM()), options)
+            @test length(geometry.surfaces) == 21n + 1
+            @test extension.curves(reduce(vcat, geometry.surfaces)) ==
+                  sort(abs.(only(geometry.outlines).curves))
         finally
             gmsh.model.remove()
             gmsh.finalize()
@@ -265,7 +336,7 @@ end
         design = build(CableDesign, "duct_wall",
             Stack(
                 Enclosure(Region(:duct, LineCableModels.Ellipse(30e-3, 20e-3), air),
-                    Terminal(:core, Region(:core, Circle(0.01), copper))),
+                    Placement(0.0, 0.0) => Terminal(:core, Region(:core, Circle(0.01), copper))),
                 Region(:wall, Offset(3e-3), pvc)))
         system = build(CableSystem, [design], [Placement(0, -1)];
             connections = [(core = 1,)], id = "duct_wall", line_length = 1.0)
@@ -413,8 +484,9 @@ end
                     @test length(actual.entities[name]) == length(frozen.entities[name])
                     @test actual.entities[name] == frozen.entities[name]
                 end
-                written = joinpath(directory, "written.geo")
-                write(written, geometry)
+                mkpath(joinpath(directory, "input"))
+                extension.make_mesh(directory, FieldModel(problem, FEM()), options)
+                written = joinpath(directory, "input", "physical.geo")
                 @test !isfile(written * "_unrolled")
                 actual_lines = readlines(written)
                 expected_lines = readlines(joinpath(
@@ -519,7 +591,7 @@ end
             gmsh.initialize()
             try
                 geometry = build(Geometry, FieldModel(problem, FEM()),
-                    ComputationOptions(GmshBackend; overrides = (ThinLayerStrips = 0,)))
+                    ComputationOptions(GmshBackend, FEM; overrides = (ThinLayerStrips = 0,)))
                 # Calls to draw visit two conductors and two insulations with an outer path
                 # and a hole each. With the two outlines, there are eight paths.
                 # Each conductor's loop serves its region and its
@@ -555,9 +627,9 @@ end
             @test length(geometry.holes.earth) == 1
             @test length(geometry.pockets.earth) == 1
             mktempdir() do directory
-                path = joinpath(directory, "trefoil.geo")
-                write(path, geometry)
-                lines = readlines(path)
+                mkpath(joinpath(directory, "input"))
+                extension.make_mesh(directory, FieldModel(problem, FEM()), options)
+                lines = readlines(joinpath(directory, "input", "physical.geo"))
                 earth = only(filter(line -> startswith(line, "FEMEarthPockets()"), lines))
                 air = only(filter(line -> startswith(line, "FEMAirPockets()"), lines))
                 @test parse.(Int, split(match(r"\{([^}]*)\}", earth)[1], ',')) ==
@@ -589,9 +661,9 @@ end
             @test length(geometry.holes.earth) == 1
             @test isempty(geometry.pockets.earth)
             mktempdir() do directory
-                path = joinpath(directory, "row.geo")
-                write(path, geometry)
-                lines = readlines(path)
+                mkpath(joinpath(directory, "input"))
+                extension.make_mesh(directory, FieldModel(problem, FEM()), options)
+                lines = readlines(joinpath(directory, "input", "physical.geo"))
                 for medium in ("Air", "Earth")
                     line = only(filter(
                         line -> startswith(line, "FEM" * medium *

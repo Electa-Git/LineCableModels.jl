@@ -33,14 +33,14 @@ struct CircularPattern{T <: Real, R <: Union{T, Offset{T}}} <: AbstractLayoutPat
     """
     r::R
     "Angle of the first member \\[rad\\]."
-    φ0::T
+    start_angle::T
     "Counterclockwise angular span of the members \\[rad\\]."
     span::T
     "Clearance between adjacent members, as a fraction of their width \\[dimensionless\\]."
     gap_frac::T
-    function CircularPattern{T}(n::Int, r::R, φ0::T, span::T,
+    function CircularPattern{T}(n::Int, r::R, start_angle::T, span::T,
             gap_frac::T) where {T <: Real, R <: Union{T, Offset{T}}}
-        return validate(new{T, R}(n, r, φ0, span, gap_frac))
+        return validate(new{T, R}(n, r, start_angle, span, gap_frac))
     end
 end
 
@@ -55,24 +55,25 @@ angle zero and the members fill the full circle without clearance.
 # Errors
 
 - Throws `DomainError` when `n` is not positive, when a radius `r` is negative or not finite,
-  when `span` is outside (0, 2π\\], or when `φ0` or `gap_frac` is not finite or `gap_frac` is
+  when `span` is outside (0, 2π\\], or when `start_angle` or `gap_frac` is not finite or `gap_frac` is
   negative.
 """
-function CircularPattern(n::Integer; r::Union{Real, Offset}, φ0::Real = 0, span::Real = 2π,
+function CircularPattern(
+        n::Integer; r::Union{Real, Offset}, start_angle::Real = 0, span::Real = 2π,
         gap_frac::Real = 0)
-    return CircularPattern(n, r, φ0, span, gap_frac)
+    return CircularPattern(n, r, start_angle, span, gap_frac)
 end
 
 # The radius, the angles and the clearance take one type, promoted with Float64.
-function CircularPattern(n::Integer, r::Real, φ0::Real, span::Real, gap_frac::Real)
-    values = promote(r, φ0, span, gap_frac)
+function CircularPattern(n::Integer, r::Real, start_angle::Real, span::Real, gap_frac::Real)
+    values = promote(r, start_angle, span, gap_frac)
     T = promote_type(Float64, eltype(values))
     return CircularPattern{T}(Int(n), convert.(T, values)...)
 end
 
-function CircularPattern(n::Integer, r::Offset{S}, φ0::Real, span::Real,
+function CircularPattern(n::Integer, r::Offset{S}, start_angle::Real, span::Real,
         gap_frac::Real) where {S <: Real}
-    values = promote(φ0, span, gap_frac)
+    values = promote(start_angle, span, gap_frac)
     T = promote_type(Float64, S, eltype(values))
     return CircularPattern{T}(Int(n), map(x -> convert(T, x), r), convert.(T, values)...)
 end
@@ -80,8 +81,8 @@ end
 function validate(pattern::CircularPattern)
     pattern.n > 0 || throw(DomainError(pattern.n, "CircularPattern.n must be positive"))
     validate(pattern.r, pattern)
-    isfinite(pattern.φ0) ||
-        throw(DomainError(pattern.φ0, "CircularPattern.φ0 must be finite"))
+    isfinite(pattern.start_angle) ||
+        throw(DomainError(pattern.start_angle, "CircularPattern.start_angle must be finite"))
     zero(pattern.span) < pattern.span <= 2π ||
         throw(DomainError(pattern.span, "CircularPattern.span must lie in (0, 2π]"))
     isfinite(pattern.gap_frac) && pattern.gap_frac >= zero(pattern.gap_frac) ||
@@ -141,20 +142,42 @@ function resolve(::Union{EmptyBoundary, AbstractShape}, pattern::CircularPattern
     return pattern
 end
 
-# The members' centers lie on the outline of the layer of the clearance plus the member's
-# radial half extent.
+# A course of wires with no part inside it lies about the center of the cable. One wire lies
+# on the center, and more wires touch each other at the clearance of the pattern.
+function resolve(::EmptyBoundary, pattern::CircularPattern{T, Offset{T}},
+        circle::Circle) where {T}
+    intervals = abs(nominal(pattern.span) - 2π) <= tolerance(2π) ? pattern.n :
+                pattern.n - 1
+    r = pattern.n == 1 ? zero(T) :
+        circle.r * (1 + pattern.gap_frac) / sin(pattern.span / intervals / 2)
+    return CircularPattern(
+        pattern.n; r, start_angle = pattern.start_angle, span = pattern.span,
+        gap_frac = pattern.gap_frac)
+end
+
+# A circular pattern bends a rectangular strand around the part inside it.
+function resolve(::EmptyBoundary, pattern::CircularPattern{T, Offset{T}},
+        rectangle::Rectangle) where {T}
+    throw(DomainError(rectangle.h,
+        "a rectangular strand bends around the part inside its course; " *
+        "declare that part, such as a central wire, before the rectangular strands"))
+end
+
+# The members' centers lie at the support of the outline plus the clearance and the member's
+# radial half extent. That radius is the support of the parallel of the outline at that
+# distance.
 function resolve(outline::AbstractShape, pattern::CircularPattern{T, Offset{T}},
         circle::Circle) where {T}
     return CircularPattern(
-        pattern.n; r = support(resolve(outline, map(t -> t + circle.r, pattern.r))),
-        φ0 = pattern.φ0, span = pattern.span, gap_frac = pattern.gap_frac)
+        pattern.n; r = support(outline) + pattern.r.t + circle.r,
+        start_angle = pattern.start_angle, span = pattern.span, gap_frac = pattern.gap_frac)
 end
 
 function resolve(outline::AbstractShape, pattern::CircularPattern{T, Offset{T}},
         rectangle::Rectangle) where {T}
     return CircularPattern(
-        pattern.n; r = support(resolve(outline, map(t -> t + rectangle.h / 2, pattern.r))),
-        φ0 = pattern.φ0, span = pattern.span, gap_frac = pattern.gap_frac)
+        pattern.n; r = support(outline) + pattern.r.t + rectangle.h / 2,
+        start_angle = pattern.start_angle, span = pattern.span, gap_frac = pattern.gap_frac)
 end
 
 """
@@ -196,8 +219,9 @@ function placements(pattern::CircularPattern{T, T}, circle::Circle) where {T}
            abs(nominal(pattern.span) - 2π) <= tolerance(2π) ?
            pattern.span / pattern.n :
            pattern.span / (pattern.n - 1)
-    members = [Placement(pattern.r * cos(pattern.φ0 + k * step),
-                   pattern.r * sin(pattern.φ0 + k * step), pattern.φ0 + k * step)
+    members = [Placement(pattern.r * cos(pattern.start_angle + k * step),
+                   pattern.r * sin(pattern.start_angle + k * step), pattern.start_angle +
+                                                                    k * step)
                for k in 0:(pattern.n - 1)]
     return (placements = members, shape = circle)
 end
@@ -208,7 +232,7 @@ function placements(pattern::CircularPattern{T, T}, rectangle::Rectangle) where 
     outer = inner + rectangle.h
     span = 2area(rectangle) / (outer^2 - inner^2)
     step = pattern.n == 1 ? zero(pattern.span) : pattern.span / pattern.n
-    members = [Placement(zero(span), zero(span), pattern.φ0 + k * step)
+    members = [Placement(zero(span), zero(span), pattern.start_angle + k * step)
                for k in 0:(pattern.n - 1)]
     return (placements = members,
         shape = Sector(
@@ -218,7 +242,7 @@ end
 function placements(pattern::CircularPattern{T, T}, sector::Sector) where {T}
     validate(pattern, sector)
     step = pattern.span / pattern.n
-    members = [Placement(zero(step), zero(step), pattern.φ0 + k * step)
+    members = [Placement(zero(step), zero(step), pattern.start_angle + k * step)
                for k in 0:(pattern.n - 1)]
     return (placements = members, shape = sector)
 end
@@ -343,19 +367,92 @@ end
 """
 $(TYPEDEF)
 
-Represent the helical path of the members of a course along the cable.
+Store the lay length of a helix, which is the same at every radius.
 
 $(TYPEDFIELDS)
 """
-struct Helix{L <: LayRatio, T <: Real}
+struct Pitch{T <: Real}
+    "Lay length \\[m\\]."
+    p::T
+    function Pitch{T}(p::T) where {T <: Real}
+        return validate(new{T}(p))
+    end
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Construct the lay length `p` \\[m\\].
+
+# Errors
+
+- Throws `DomainError` when `p` is not positive and finite.
+"""
+function Pitch(p::Real)
+    T = promote_type(Float64, typeof(p))
+    return Pitch{T}(convert(T, p))
+end
+
+function validate(lay::Pitch)
+    isfinite(lay.p) && lay.p > zero(lay.p) ||
+        throw(DomainError(lay.p, "Pitch.p must be positive and finite"))
+    return lay
+end
+
+"""
+$(TYPEDEF)
+
+Store the angle between a helix and the axis of the cable, which is the same at every
+radius.
+
+$(TYPEDFIELDS)
+"""
+struct LayAngle{T <: Real}
+    "Angle between the helix and the axis of the cable \\[rad\\]."
+    β::T
+    function LayAngle{T}(β::T) where {T <: Real}
+        return validate(new{T}(β))
+    end
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Construct the lay angle `β` \\[rad\\].
+
+# Errors
+
+- Throws `DomainError` when `β` is outside (0, π/2).
+"""
+function LayAngle(β::Real)
+    T = promote_type(Float64, typeof(β))
+    return LayAngle{T}(convert(T, β))
+end
+
+function validate(lay::LayAngle)
+    zero(lay.β) < lay.β < π / 2 ||
+        throw(DomainError(lay.β, "LayAngle.β must lie in (0, π/2)"))
+    return lay
+end
+
+"""
+$(TYPEDEF)
+
+Represent the helical path of the members of a course along the cable. Its lay is a
+[`LayRatio`](@ref), a [`Pitch`](@ref) or a [`LayAngle`](@ref).
+
+$(TYPEDFIELDS)
+"""
+struct Helix{L <: Union{LayRatio, Pitch, LayAngle}, T <: Real}
     "Lay of the helix."
     lay::L
     "Handedness of the lay, `1` or `-1` \\[dimensionless\\]."
     dir::Int
     "Angle at which the helix starts \\[rad\\]."
-    φ0::T
-    function Helix{L, T}(lay::L, dir::Int, φ0::T) where {L <: LayRatio, T <: Real}
-        return validate(new{L, T}(lay, dir, φ0))
+    start_angle::T
+    function Helix{L, T}(lay::L, dir::Int,
+            start_angle::T) where {L <: Union{LayRatio, Pitch, LayAngle}, T <: Real}
+        return validate(new{L, T}(lay, dir, start_angle))
     end
 end
 
@@ -367,17 +464,18 @@ handedness is `1` and the helix starts at angle zero.
 
 # Errors
 
-- Throws `ArgumentError` when `dir` is not `1` or `-1`, and `DomainError` when `φ0` is not
+- Throws `ArgumentError` when `dir` is not `1` or `-1`, and `DomainError` when `start_angle` is not
   finite.
 """
-function Helix(lay::LayRatio; dir::Integer = 1, φ0::Real = 0)
-    T = promote_type(Float64, typeof(φ0))
-    return Helix{typeof(lay), T}(lay, Int(dir), convert(T, φ0))
+function Helix(lay::Union{LayRatio, Pitch, LayAngle}; dir::Integer = 1, start_angle::Real = 0)
+    T = promote_type(Float64, typeof(start_angle))
+    return Helix{typeof(lay), T}(lay, Int(dir), convert(T, start_angle))
 end
 
 function validate(helix::Helix)
     helix.dir in (-1, 1) || throw(ArgumentError("Helix.dir must be 1 or -1"))
-    isfinite(helix.φ0) || throw(DomainError(helix.φ0, "Helix.φ0 must be finite"))
+    isfinite(helix.start_angle) ||
+        throw(DomainError(helix.start_angle, "Helix.start_angle must be finite"))
     return helix
 end
 
@@ -401,6 +499,38 @@ end
 """
 $(TYPEDSIGNATURES)
 
+Return the ratio of the length of `helix` to the length of the cable, at the lay radius
+`radius` \\[m\\]:
+
+```math
+\\frac{\\ell}{\\ell_0} = \\sqrt{1 + \\left(\\frac{2 \\pi r}{p}\\right)^2},
+```
+
+where ``p`` is the lay length \\[m\\] and ``r`` the radius \\[m\\].
+"""
+overlength(helix::Helix{<:Pitch}, radius::Real) = sqrt(1 + (2π * radius / helix.lay.p)^2)
+
+"""
+$(TYPEDSIGNATURES)
+
+Return the ratio of the length of `helix` to the length of the cable, at the lay radius
+`radius` \\[m\\]:
+
+```math
+\\frac{\\ell}{\\ell_0} = \\frac{1}{\\cos\\beta},
+```
+
+where ``\\beta`` is the lay angle \\[rad\\]. A path at zero radius lies straight along the
+axis, with ratio 1.
+"""
+function overlength(helix::Helix{<:LayAngle}, radius::Real)
+    factor = inv(cos(helix.lay.β))
+    return iszero(radius) ? one(factor) : factor
+end
+
+"""
+$(TYPEDSIGNATURES)
+
 Return the lay length of `helix` at the lay radius `radius` \\[m\\]:
 
 ```math
@@ -415,16 +545,51 @@ function pitch(helix::Helix{<:LayRatio}, radius::Real)
     return iszero(radius) ? oftype(p, Inf) : p
 end
 
+"""
+$(TYPEDSIGNATURES)
+
+Return the lay length of `helix` at the lay radius `radius` \\[m\\], which is its declared
+lay length ``p`` \\[m\\]. A path at zero radius lies straight along the axis, with an
+infinite lay length.
+"""
+function pitch(helix::Helix{<:Pitch}, radius::Real)
+    p = helix.lay.p
+    return iszero(radius) ? oftype(p, Inf) : p
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Return the lay length of `helix` at the lay radius `radius` \\[m\\]:
+
+```math
+p = \\frac{2 \\pi r}{\\tan\\beta},
+```
+
+where ``\\beta`` is the lay angle \\[rad\\] and ``r`` the radius \\[m\\]. A path at zero
+radius lies straight along the axis, with an infinite lay length.
+"""
+function pitch(helix::Helix{<:LayAngle}, radius::Real)
+    p = 2π * radius / tan(helix.lay.β)
+    return iszero(radius) ? oftype(p, Inf) : p
+end
+
 function Base.map(f, pattern::CircularPattern{T, T}) where {T}
-    return CircularPattern(pattern.n; r = f(pattern.r), φ0 = f(pattern.φ0),
+    return CircularPattern(
+        pattern.n; r = f(pattern.r), start_angle = f(pattern.start_angle),
         span = f(pattern.span), gap_frac = f(pattern.gap_frac))
 end
 function Base.map(f, pattern::CircularPattern{T, Offset{T}}) where {T}
-    return CircularPattern(pattern.n; r = map(f, pattern.r), φ0 = f(pattern.φ0),
+    return CircularPattern(
+        pattern.n; r = map(f, pattern.r), start_angle = f(pattern.start_angle),
         span = f(pattern.span), gap_frac = f(pattern.gap_frac))
 end
 Base.map(f, lay::LayRatio) = LayRatio(f(lay.q))
-Base.map(f, helix::Helix) = Helix(map(f, helix.lay); dir = helix.dir, φ0 = f(helix.φ0))
+Base.map(f, lay::Pitch) = Pitch(f(lay.p))
+Base.map(f, lay::LayAngle) = LayAngle(f(lay.β))
+function Base.map(f, helix::Helix)
+    Helix(map(f, helix.lay); dir = helix.dir, start_angle = f(helix.start_angle))
+end
 
-# A lay ratio broadcasts as one value, as a number does.
-Base.broadcastable(lay::LayRatio) = Ref(lay)
+# A lay broadcasts as one value, as a number does.
+Base.broadcastable(lay::Union{LayRatio, Pitch, LayAngle}) = Ref(lay)

@@ -10,6 +10,50 @@ using SpecialFunctions: besselix, besselkx, besseljx, besselk
         @test Measurements.value(d) == 0 && Measurements.uncertainty(d) == 0
     end
 
+    exact_outlines = (
+        "sector" => Sector(0, 10.0e-3, 2π / 3, 2.0e-3 / sqrt(3), 1.5e-3, Placement(0, 0)),
+        "ellipse" => Ellipse(6.0e-3, 4.0e-3),
+        "rectangle" => Rectangle(8.0e-3, 4.0e-3))
+    @testset "a layer of measured thickness lies around an exact $name" for (name, shape) in
+                                                                            exact_outlines
+
+        layer = LineCableModels.resolve(shape, Offset(0.5e-3 ± 1.0e-6))
+        exact = LineCableModels.resolve(shape, Offset(0.5e-3))
+        @test eltype(layer) == Measurement{Float64}
+        @test Measurements.value(area(layer)) ≈ area(exact)
+        @test Measurements.uncertainty(area(layer)) > 0
+    end
+
+    let copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393),
+        air = Material(:insulator, 1.0e14, 1, 1, 20, 0), δ = 0.0 ± 1.0e-6
+
+        function wired(fill, wire)
+            return Terminal(:core,
+                Group(Region(:fill, Circle(fill), air),
+                    Repeat(CircularPattern(6; r = 2.0e-3), Region(:wire, Circle(wire), copper))))
+        end
+        rod(tag, r) = Terminal(tag, Region(tag, Circle(r), copper))
+        r, w, x = 3.0e-3, 0.9e-3, 10.0e-3
+        a, b = Placement(x, 0.0), Placement(-x, 0.0)
+        cases = (
+            "a core with an exact fill around measured wires" => (a => wired(r, w + δ),),
+            "a core with a measured fill around exact wires" => (a => wired(r + δ, w),),
+            "an exact core and a measured core" => (a => rod(:a, r), b => rod(:b, r + δ)),
+            "a core at a measured placement" => (Placement(x + δ, 0.0) => wired(r, w),),
+            "an exact core and a core at a measured placement" => (
+                a => rod(:a, r), Placement(-x + δ, 0.0) => rod(:b, r)))
+        @testset "an enclosure of $name has the measured type in each of its regions" for (
+            name,
+            components) in cases
+
+            design = build(CableDesign, name,
+                Enclosure(Region(:filler, Circle(30.0e-3), air), components...))
+            @test eltype(design) == typeof(δ)
+            @test all(placed -> eltype(placed.shape) == typeof(δ), design.regions)
+            @test make_blueprint(design) isa LineCableModels.CableBlueprint
+        end
+    end
+
     z = 0.8 + 0.6im
     σ = 0.01
     h = 1e-6
@@ -67,7 +111,7 @@ using SpecialFunctions: besselix, besselkx, besseljx, besselk
     end
     @test length(mapped.system.designs) == length(deterministic.system.designs)
     for (actual, expected) in zip(mapped.system.designs, deterministic.system.designs)
-        @test actual.tree.items == expected.tree.items
+        @test actual.tree.parts == expected.tree.parts
         for name in (:id, :regions, :outer, :terminals, :repeats)
             @test getfield(actual, name) == getfield(expected, name)
         end
@@ -110,10 +154,12 @@ using SpecialFunctions: besselix, besselkx, besseljx, besselk
         cases = ((62.0e-3, 65.0e-3, 7.0e-8, 10.0), (0.0, 19.5e-3, 3.365e-8, 1.0),
             (20.5e-3, 21.5e-3, 1.7241e-8, 1.0))
         for (r_in, r_ex, ρ, μ_r) in cases, n in (1, 3, 20), f in (50.0, 1.0e5)
+            s = complex(measurement(0.0, 0.0), measurement(2π * f, 0.0))
             surface = formula(n, measurement(r_in, 0.0), measurement(r_ex, 1.0e-5),
-                measurement(ρ, 1.0e-9), measurement(μ_r, 0.0),
-                complex(measurement(0.0, 0.0), measurement(2π * f, 0.0)))
-            reference = formula(n, r_in, r_ex, ρ, μ_r, im * (2π * f))
+                complex(inv(measurement(ρ, 1.0e-9))),
+                s * (LineCableModels.μ₀ * measurement(μ_r, 0.0)))
+            reference = formula(n, r_in, r_ex, complex(inv(ρ)),
+                im * (2π * f) * (LineCableModels.μ₀ * μ_r))
             @test isapprox(nominal(surface.outer), reference.outer; rtol = 1.0e-14)
             @test Measurements.uncertainty(real(surface.outer)) > 0
         end

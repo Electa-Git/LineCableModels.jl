@@ -63,30 +63,34 @@ end
         @test (reductions.bundle, reductions.kron, reductions.transposition) ==
               (true, false, false)
         @test typeof(reductions) === typeof(FormulationOptions(CoaxialFormulation))
-        @test getfield(FormulationOptions(FEM), :values) == defaults(FEM)
+        @test propertynames(FormulationOptions(FEM)) == keys(defaults(FEM))
+        @test all(getproperty(FormulationOptions(FEM), key) == value
+        for (key, value) in pairs(defaults(FEM)))
         @test FormulationOptions(FEM; Γ = 1).Γ === complex(1.0)
-        @test @inferred((options -> options.Γ)(FormulationOptions(FEM))) === complex(0.0)
+        @test @inferred((options -> options.Γ)(FormulationOptions(FEM))) === ()
         @test FormulationOptions(FEM; Γ = 0.5im) == FormulationOptions(FEM; Γ = 0.5im)
         @test FormulationOptions(FEM; Γ = 0.5im) != FormulationOptions(FEM)
         @test propertynames(reductions) == keys(defaults(CoaxialFormulation))
-        @test propertynames(ComputationOptions(LineCableModels.LCMBackend)) ==
-              keys(defaults(LineCableModels.LCMBackend))
-        @test ComputationOptions(LineCableModels.LCMBackend; trace = true) ==
-              ComputationOptions(LineCableModels.LCMBackend; trace = true)
-        @test ComputationOptions(LineCableModels.LCMBackend; trace = true) !=
-              ComputationOptions(LineCableModels.LCMBackend; trace = false)
+        @test propertynames(ComputationOptions(LineCableModels.LCMBackend, CoaxialFormulation)) ==
+              keys(defaults(LineCableModels.LCMBackend, CoaxialFormulation))
+        @test ComputationOptions(LineCableModels.LCMBackend, CoaxialFormulation; trace = true) ==
+              ComputationOptions(LineCableModels.LCMBackend, CoaxialFormulation; trace = true)
+        @test ComputationOptions(LineCableModels.LCMBackend, CoaxialFormulation; trace = true) !=
+              ComputationOptions(LineCableModels.LCMBackend, CoaxialFormulation; trace = false)
         @test_throws ArgumentError FormulationOptions(CoaxialFormulation; bundled = false)
         @test_throws DomainError FormulationOptions(FEM; Γ = complex(NaN))
-        @test ComputationOptions(LineCableModels.LCMBackend; trace = true).trace
+        @test ComputationOptions(LineCableModels.LCMBackend, CoaxialFormulation; trace = true).trace
         @test_throws ArgumentError ComputationOptions(
-            LineCableModels.LCMBackend; traced = true)
+            LineCableModels.LCMBackend, CoaxialFormulation; traced = true)
     end
 
     @testset "select fits a selection to its declared default" begin
         select = LineCableModels.select
         @test select((rtol = 1.0e-8, maxevals = 10), (maxevals = 20.0,)) ===
               (rtol = 1.0e-8, maxevals = 20)
-        @test eltype(select(complex(0.0), [1, 2])) === ComplexF64
+        # An option whose default is none takes one value, as a complex number.
+        @test select((), 1) === complex(1.0)
+        @test_throws MethodError select((), [1, 2])
         @test_throws ArgumentError select((rtol = 1.0e-8,), (atol = 0.0,))
     end
 end

@@ -23,7 +23,7 @@
         end
         @test length(mapped.system.designs) == length(problem.system.designs)
         for (actual, expected) in zip(mapped.system.designs, problem.system.designs)
-            @test actual.tree.items == expected.tree.items
+            @test actual.tree.parts == expected.tree.parts
             for name in (:id, :regions, :outer, :terminals, :repeats)
                 @test getfield(actual, name) == getfield(expected, name)
             end

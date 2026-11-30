@@ -11,20 +11,20 @@ type whose identifier names the formula.
 module Engine
 
 using DocStringExtensions: TYPEDEF, TYPEDFIELDS, TYPEDSIGNATURES
-import ..Commons: compute, defaults, resolve, select, validate
+import ..Commons: compute, defaults, select, validate
 using ..Commons: nominal, tolerance
 using ..Commons: AbstractFormulation, AbstractBackend, FormulationOptions,
                  ComputationOptions
 using ..Materials: Material
 using ..Earth: EarthLayer, EquivalentEarthLayer, EarthModel
-using ..BaseGeometry: Placement, area, centroid, perimeter, support, istangent
-using ..DataModel: AbstractPrimitive, Annulus, Assembly, CableDesign, CableSystem, Circle,
-                   Enclosure, Lay, Offset, Region, Repeat, Stack, Terminal, boundary,
-                   flatten, gmr, pitch, r_ex, r_in
+using ..BaseGeometry: Placement, support, istangent
+using ..DataModel: CONDUCTOR, CableSystem, Circle, make_blueprint
 using IntervalSets: ClosedInterval
-using LinearAlgebra: BlasFloat, BlasInt, Hermitian, I, LAPACK, LU, SingularException,
-                     checksquare, isposdef!, ldiv!, lu!, mul!
+using LinearAlgebra: BlasFloat, BlasInt, Diagonal, Eigen, Hermitian, I, LAPACK, LU,
+                     SingularException, checksquare, cond, diag, dot, eigen, isposdef!,
+                     ldiv!, lu!, mul!, norm, opnorm, tr
 using QuadGK: alloc_segbuf, quadgk
+using SpecialFunctions: besselix, besseljx
 
 export ε₀, μ₀
 export AbstractInternalImpedance, AbstractInsulationImpedance, AbstractInsulationAdmittance,
@@ -33,13 +33,13 @@ export AbstractInternalImpedance, AbstractInsulationImpedance, AbstractInsulatio
 export admittivity, impedance!, potential!, to_buffer!, from_buffer,
        initialize_buffers
 export LineParametersProblem, CoaxialFormulation, FEM, LCMBackend, GmshBackend,
-       backend, LineParameters
+       backend, LineParameters, PropagationParameters, alpha, beta, velocity
 export @formulation, @air, @earth, @mixed
 export bundle!, eliminate!, factorize!, transposition!, reductions
-export SpectralIntegral, integrate
-public CoaxialInput, domain, solve!, Λ
+export SommerfeldIntegral, integrate
+public CoaxialInput, domain, solve!, modal!, root, Λ, i0m1, Γx
 public InternalImpedance, InsulationImpedance, InsulationAdmittance, SemiconAdmittance,
-       EarthReturn, Shunt, Resistivity, EarthProperties
+       EarthReturn, Shunt, Resistivity, EarthProperties, Modes
 
 """
 $(TYPEDEF)
@@ -133,11 +133,9 @@ formula of the formulation.
 | --- | --- | --- | --- |
 | `frequencies` | the frequencies of the scan | \\[Hz\\] | `problem` |
 | `mu_r_earth` | the relative permeability of each earth layer below the air | \\[dimensionless\\] | `problem` |
-| `Γ` | the modulus of the longitudinal wavenumber | \\[1/m\\] | `options` |
 | `mD` | the product ``m D`` of the deepest layer | \\[dimensionless\\] | `input`, `problem` |
 | `Δθ` | the distance of the temperature from `T0` of each conductor material | \\[K\\] | `problem` |
 | `wall` | ``(r_\\mathrm{ex} - r_\\mathrm{in}) / (r_\\mathrm{ex} + r_\\mathrm{in})`` of each tube with a hole | \\[dimensionless\\] | `input` |
-| `order` | the highest harmonic order of the field around each member that the recipes keep | \\[dimensionless\\] | `options` |
 
 The key `mD` bounds the product ``m D``, where
 
@@ -154,8 +152,7 @@ outer radius of its tube.
 
 - `formula`: formula of a family.
 - `problem`: line-parameters problem.
-- `options`: options of a coaxial or finite-element formulation, with `Γ` \\[1/m\\]. The
-  coaxial formulation adds `order`.
+- `options`: options of a coaxial or finite-element formulation.
 - `input`: numerical input of a coaxial computation.
 
 # Returns
@@ -169,7 +166,7 @@ function domain end
 
 Write the series-impedance matrix of a formula. A method that combines formulas takes
 them all before `Z`. The method on a formulation is the
-recipe of the earth step, and it takes `buffers, input, media, s, k` after `Z`.
+recipe of the earth step, and it takes `buffers, input, media, s` after `Z`.
 
 # Arguments
 
@@ -179,7 +176,6 @@ recipe of the earth step, and it takes `buffers, input, media, s, k` after `Z`.
 - `input`: numerical cable geometry and connections.
 - `media`: air and earth properties at the frequency.
 - `s`: complex frequency, `j 2π f`, \\[1/s\\].
-- `k`: frequency index.
 - `…`: inputs of another selected method.
 
 # Returns
@@ -192,7 +188,7 @@ function impedance! end
     potential!(formula, P, …)
 
 Write the potential-coefficient matrix of a formula. The method on a formulation is the
-recipe of the earth step, and it takes `buffers, input, media, s, k` after `P`.
+recipe of the earth step, and it takes `buffers, input, media, s` after `P`.
 
 # Arguments
 
@@ -202,7 +198,6 @@ recipe of the earth step, and it takes `buffers, input, media, s, k` after `P`.
 - `input`: numerical cable geometry and connections.
 - `media`: air and earth properties at the frequency.
 - `s`: complex frequency, `j 2π f`, \\[1/s\\].
-- `k`: frequency index.
 - `…`: inputs of another selected method.
 
 # Returns
@@ -212,10 +207,11 @@ recipe of the earth step, and it takes `buffers, input, media, s, k` after `P`.
 function potential! end
 
 """
-$(TYPEDSIGNATURES)
+    to_buffer!(formula, buffers, input, media, s)
 
-Move the per-frequency terms of a formula into its block of `buffers`, at the frequency of index
-`k`. A formula without such terms returns `buffers` unchanged, as this method does.
+Move the terms of a formula at one frequency into its block of `buffers`, at the longitudinal
+wavenumber `buffers.Γx[]`. A formula without such terms returns `buffers` unchanged, by the
+method on the formula families.
 
 # Arguments
 
@@ -224,13 +220,12 @@ Move the per-frequency terms of a formula into its block of `buffers`, at the fr
 - `input`: numerical cable geometry and connections.
 - `media`: the air and the equivalent earth at the frequency.
 - `s`: complex frequency, `j 2π f`, \\[1/s\\].
-- `k`: frequency index.
 
 # Returns
 
 - `buffers`.
 """
-to_buffer!(::AbstractFormulation, buffers, input, media, s, k) = buffers
+function to_buffer! end
 
 """
     from_buffer(formula, buffers)
@@ -249,11 +244,13 @@ Return the block of `buffers` that holds the terms of `formula`, keyed by its id
 function from_buffer end
 
 """
-$(TYPEDSIGNATURES)
+    initialize_buffers(formula, input, buffers)
 
 Add the preallocated arrays that a formula needs to `buffers` once, before the loop over
-frequencies. A formula without arrays of its own returns `buffers` unchanged, as this method
-does.
+frequencies. A formula without arrays of its own returns `buffers` unchanged, by the method
+on the formula families. With arrays of its own, a formula returns `buffers` merged with its block under its
+identifier, which [`from_buffer`](@ref) returns, with the `integral` block of a
+[`SommerfeldIntegral`](@ref), or with both.
 
 # Arguments
 
@@ -265,14 +262,41 @@ does.
 
 - `buffers`.
 """
-initialize_buffers(::AbstractFormulation, input, buffers) = buffers
+function initialize_buffers end
 
 """
-    Λ(formula, Val(:self), κ, r, h)
-    Λ(formula, Val(:mutual), κ, r, D, D′)
+    modal!(formula, M, buffers, input, media, s)
 
-Return the circumferential mean of the direct and image fields of a source on a receiver in
-one medium:
+Write the modal matrix into `M` at the point in `buffers`, the longitudinal wavenumber
+`buffers.Γx[]` and the transverse wavenumbers `buffers.earth.κ`. The modal equation is the
+boundary condition of the mean axial electric field on the outer circumference of each cable.
+The shift of the voltage reference leaves it unchanged. The method on an
+earth-return formula writes the formula's earth-return term of that equation. The method on a
+formulation writes the modal matrix of the line, `Z − Γx² Y⁻¹`.
+
+# Arguments
+
+- `formula`: earth-return formula, or the coaxial formulation of the line.
+- `M`: destination for the matrix in \\[Ω/m\\].
+- `buffers`: preallocated computation arrays, with the point.
+- `input`: numerical cable geometry and connections.
+- `media`: the air and the equivalent earth at the frequency.
+- `s`: complex frequency, `j 2π f`, \\[1/s\\].
+
+# Returns
+
+- `M`, with the computed entries \\[Ω/m\\].
+"""
+function modal! end
+
+"""
+    Λ(formula, κ, r, D, D′)
+
+Return the circumferential mean of the direct and image fields of a source on a target in
+one medium. For a source on the axis of the target, the mean of the direct field over the
+circumference of the target is ``K_0(\\kappa r)``. For a source outside it, the mean is
+``I_0(\\kappa r) K_0(\\kappa D)``. With ``h`` the distance from the target to the interface
+and ``D'_{ii} = 2 h``, the two means are
 
 ```math
 \\Lambda_{ii} = K_0(\\kappa r) - I_0(\\kappa r) K_0(2 \\kappa h), \\qquad
@@ -282,11 +306,11 @@ one medium:
 # Arguments
 
 - `formula`: earth-return formula.
-- `κ`: transverse propagation parameter of the medium \\[1/m\\].
-- `r`: exterior radius of the receiver \\[m\\].
-- `h`: distance from the receiver to the interface \\[m\\].
-- `D`: distance from the center of the receiver to the source \\[m\\].
-- `D′`: distance from the center of the receiver to the image of the source \\[m\\].
+- `κ`: transverse wavenumber of the medium \\[1/m\\].
+- `r`: exterior radius of the target \\[m\\].
+- `D`: distance from the center of the target to the source, zero for the conductor
+  itself \\[m\\].
+- `D′`: distance from the center of the target to the image of the source \\[m\\].
 
 # Returns
 
@@ -298,6 +322,42 @@ The earth-return family defines the method that each of its formulas gets. A for
 another direct and image term defines its own method.
 """
 function Λ end
+
+"""
+    Γx(formula)
+    Γx(formulation)
+    Γx(Γ, s)
+
+Return what an earth-return formula or a formulation prescribes for the longitudinal
+wavenumber: `()` for none, a number \\[1/m\\], or the [`EarthLayer`](@ref) of a medium. A
+formula that does not read the longitudinal wavenumber prescribes none. The prescription of a
+coaxial formulation is that of its earth formulas, and the prescription of a finite-element
+formulation is the value of its option `Γ`.
+
+With a complex frequency `s`, return the longitudinal wavenumber that the prescription `Γ`
+gives at `s`. Without a prescription it is zero. Under a value it is that value, and under a
+medium the propagation constant of the medium:
+
+```math
+\\Gamma_x = \\sqrt{\\hat{z} \\hat{y}}, \\qquad \\hat{z} = s \\mu_0 \\mu_r, \\qquad
+\\hat{y} = \\frac{1}{\\rho} + s \\varepsilon_0 \\varepsilon_r,
+```
+
+where ``\\rho`` is the resistivity \\[Ω·m\\], ``\\varepsilon_r`` the relative permittivity
+and ``\\mu_r`` the relative permeability of the medium \\[dimensionless\\].
+
+# Arguments
+
+- `formula`: earth-return formula.
+- `formulation`: coaxial or finite-element formulation.
+- `Γ`: `()` for none, a number \\[1/m\\], or the [`EarthLayer`](@ref) of the medium.
+- `s`: complex frequency \\[1/s\\].
+
+# Returns
+
+- The prescription, or with `s` the longitudinal wavenumber \\[1/m\\].
+"""
+function Γx end
 
 include("constants/constants.jl")
 include("problem.jl")
@@ -312,10 +372,30 @@ include("earthreturn/EarthReturn.jl")
 include("shunt/Shunt.jl")
 include("resistivity/Resistivity.jl")
 include("earthproperties/EarthProperties.jl")
+include("modes/Modes.jl")
 include("formulation.jl")
 include("backends.jl")
 include("result.jl")
 include("assembly.jl")
 include("compute.jl")
+include("modal.jl")
+
+# The fallbacks of a formula take the formula families. A formulation has methods of its own,
+# and one called in the form of a formula throws.
+function to_buffer!(
+        ::Union{AbstractInternalImpedance, AbstractInsulationImpedance,
+            AbstractInsulationAdmittance, AbstractSemiconAdmittance, AbstractEarthReturn,
+            AbstractShunt, AbstractResistivity, AbstractEarthProperties, Modes.Formula},
+        buffers, input, media, s)
+    return buffers
+end
+
+function initialize_buffers(
+        ::Union{AbstractInternalImpedance, AbstractInsulationImpedance,
+            AbstractInsulationAdmittance, AbstractSemiconAdmittance, AbstractEarthReturn,
+            AbstractShunt, AbstractResistivity, AbstractEarthProperties, Modes.Formula},
+        input, buffers)
+    return buffers
+end
 
 end

@@ -37,6 +37,7 @@ each slot and the other formulas that the slot admits.
 | `resistivity` | `Resistivity` | `:linear` | | resistivity of the conductors at the temperature |
 | `earth_properties` | `EarthProperties` | `:constant` | `:alipio2014`, `:cigre2019`, `:datsios2019`, `:longmire1975`, `:messier1985`, `:portela1999`, `:scott1967`, `:visacro1987`, `:visacro2012` | properties of each earth layer |
 | `equivalent_earth` | `EarthProperties` | `:bottommost` | `:martins2020`, `:xue2021` | equivalent earth of the layers below the air |
+| `modes` | `Modes` | none, `()` | `:chrysochos2014`, `:fan2009`, `:vieira2026`, `:wedepohl1996` | continuation of the modes from one frequency to the next |
 
 An earth slot records one formula per domain of a pair of cables:
 
@@ -69,14 +70,41 @@ buried system refuses it. The remaining keywords are the options of the formulat
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `Γ` | `0` | longitudinal wavenumber in 1/m, one value or one per frequency |
 | `bundle` | `true` | merge the conductors that share a positive connection index |
 | `kron` | `true` | remove the conductors of connection index zero by [`eliminate!`](@ref) |
 | `transposition` | `false` | apply the ideal cyclic transposition |
-| `order` | `0` | highest harmonic order of the field around each member of an interior that the recipes keep |
 
-A nonzero `Γ` needs a formula that reads it in each place of both earth slots, and the
-constructor refuses any other.
+A formula declares the range of each quantity that it applies to: `:carson1926` applies to an
+earth of relative permeability 1. A computation with a value outside a range warns once for
+each formula and quantity, and computes.
+
+The formulas `:martins2026`, `:martins2024`, `:xue2018` and `:pettersson1999` read the
+longitudinal wavenumber Γ of the fields along the line, in 1/m. Each takes the prescribed
+wavenumber as its option `Γ`. One value holds at every frequency, as in
+`earth_impedance = :martins2026 => (Γ = 1e-3im,)`. A medium, written as the
+[`EarthLayer`](@ref) of its resistivity, relative permittivity and relative permeability, gives
+its propagation constant at each frequency. `Γ = EarthLayer(Inf, 1.0, 1.0)` is the wavenumber
+of the air, `jω/c`.
+
+The earth formulas of one formulation prescribe the same wavenumber. Where none prescribes one,
+the computation takes `Γ = 0`. With a formula in the slot `modes`, the computation solves `Γ`
+of each mode instead, as the section [Results](@ref) states.
+
+Cores inside a pipe are close to each other and to its wall. The field around each core then
+varies around its axis, and harmonic orders above 0 describe that variation. The formulas that
+compute at an order take the highest one as their option `order`, default 0. The impedances
+take the order of `internal_impedance` and of `insulation_impedance`, which are equal. The
+potential coefficients take the order of `shunt`, which converges more slowly:
+
+```julia
+CoaxialFormulation(internal_impedance = :schelkunoff1934 => (order = 20,),
+    insulation_impedance = :ametani1980 => (order = 20,), shunt = :series => (order = 40,))
+```
+
+The formula `:wedepohl1973` computes at order 0 alone and has no option `order`. The orders
+enter the interior of a bore alone. Between separate cables, such as three single cores in
+trefoil, the earth formulas take each cable as a current on its axis. That leaves out the
+proximity of the cables at every order.
 
 The macro [`@formulation`](@ref) writes a formulation as a block, one keyword per line, and the
 tags [`@air`](@ref), [`@earth`](@ref) and [`@mixed`](@ref) write a selection per domain. The macro
@@ -160,9 +188,61 @@ fields:
 
 Each row is labeled as `cable:<i>:<terminal>`, where `i` is the index of the cable in the
 system and `terminal` is the name of the terminal. The label of a bundle joins the labels of
-its terminals with `+`. With `trace = true`, the trace of [`LCMBackend`](@ref) contains `Zin`
-in Ω/m and `Pin` in m/F per conductor, and `Zg` in Ω/m and `Pg` in m/F per cable, each with
-one slice per frequency. Otherwise, the four arrays are empty.
+its terminals with `+`.
+
+With `trace = true`, the trace contains six arrays, each with one slice per frequency. `Z`
+in Ω/m and `P` in m/F are the matrices per conductor before the bundle and Kron reductions.
+`Zin` in Ω/m and `Pin` in m/F are the matrices inside the cables, per conductor. `Zg` in Ω/m
+and `Pg` in m/F are the matrices of the earth return, per cable. [`GmshBackend`](@ref) keeps
+`Z` and `P` alone. Otherwise, the six arrays are empty.
+
+With a formula in the slot `modes`, the result is a [`PropagationParameters`](@ref) object, the
+line in its modes:
+
+| Field | Meaning | Unit |
+| --- | --- | --- |
+| `parameters` | the `LineParameters` at the frequencies where the modes form them | |
+| `frequencies` | frequencies of interest | Hz |
+| `roots` | the roots of the modal equation in two sets, each with `Γ` (1/m) by root and frequency and `Ti` by conductor, root and frequency | |
+| `Yc` | characteristic admittance by row, column and frequency of `parameters` | S |
+| `H` | propagation of the currents over the length, by row, column and frequency of `parameters` | |
+
+The prescription of the earth formulas sets the modal condition. Under a written `Γ`, `Z` and
+`Y` are those of the point at each frequency, and the modes are the eigenpairs of `Y Z`. Where
+the formulas prescribe none, each mode solves the modal equation with its own `Γ`. The solved
+modes then give `Z` and `Y` wherever they form a pair, and `parameters` leaves out each other
+frequency. `roots` still stores the roots that the solve found there. An entry is NaN where
+its search did not find a root. The finite-element formulation takes the slot `modes` too,
+with the same prescription in its own option `Γ`.
+
+`roots[1]` holds the modes of the line, one per conductor, and `Yc`, `H`, [`alpha`](@ref),
+[`beta`](@ref) and [`velocity`](@ref) read them. `roots[2]` holds the root that issues from
+the TM pole of the air-earth interface. The loop seeks it where it solves Γx and the control
+`tm_pole` is `true`. Otherwise the set is NaN. No other field of the record reads it.
+The page on the matrices of the engine describes both sets.
+
+A bare conductor in the earth at low frequency is one such case. Its current flows out
+radially along the line. A mode with net current returns through remote earth, and its decay
+rate changes along the line. Its root is then not a propagation constant of the line.
+
+At that root, the imaginary part of `Γ²` over the square of the propagation constant of the
+earth is below −2.5. A mode
+without net current, such as the odd mode of a symmetric pair, keeps its field between the
+conductors and stays a mode. The method of `solve!` on the solved
+modes states the test.
+
+[`LCMBackend`](@ref) reads five controls of the loop. They are options of a formulation with
+modes, and a computation without modes refuses them as unknown options:
+
+- `max_evals`: the largest number of evaluations of the modal matrix in one search,
+- `rtol`: the largest relative distance of a solved `Γ²` from its root,
+- `step_rtol`: the largest distance of a mode from its predictor in an accepted step,
+- `max_halvings`: the largest number of halvings of a step,
+- `tm_pole`: whether the loop also seeks the root of `roots[2]`, `false` by default.
+
+At a frequency of `parameters`, [`alpha`](@ref) returns the attenuation constant of each
+mode, [`beta`](@ref) its phase constant and [`velocity`](@ref) its phase velocity. At any
+other frequency, they return those parts of the root.
 
 ## Options
 
@@ -179,7 +259,7 @@ LineCableModels.defaults(CoaxialFormulation)
 
 ## Reference systems
 
-The test suite includes sixteen reference systems, whose line parameters computed by the
+The test suite includes eighteen reference systems, whose line parameters computed by the
 analytical and finite-element formulations are stored in `test/references/`. The file
 `test/references/problems.jl` defines eleven of them:
 
@@ -203,8 +283,8 @@ analytical and finite-element formulations are stored in `test/references/`. The
 - `three_cores_steel_pipe`: one 36 kV pipe-type cable of three round aluminum cores in a
   steel pipe, buried at 1 m depth in the same earth.
 
-The other five are systems of three single-core cables in an earth of 100 Ω·m, each defined
-in the file `problem.jl` of its folder:
+The other seven are systems of single-core cables in an earth of 100 Ω·m, each defined in
+the file `problem.jl` of its folder. The last one has two cables, and the others three:
 
 - `cable_30kv_630mm2_trefoil`: 18/30 kV cables with a solid aluminum core and a copper
   screen, in trefoil.
@@ -216,8 +296,12 @@ in the file `problem.jl` of its folder:
   copper wires, in trefoil.
 - `cable_380kv_2000mm2_flatver`: 380 kV cables with a stranded copper core and a screen of
   copper wires, in a column.
+- `cable_220kv_milliken_1x2500_252_trefoil`: 220 kV cables with a core of six segments of
+  pressed wires and a screen of copper wires, in trefoil.
+- `cable_640kv_2000mm2_bipole`: 640 kV cables with a core of pressed copper wires and a lead
+  screen, 1 m apart.
 
-The last three have an aluminum tape under the jacket. The README of `test/references/`
+The 132 kV, 18 kV, 380 kV and 640 kV cables have an aluminum tape under the jacket. The README of `test/references/`
 describes each system.
 
 The validation consists of comparing the analytical and finite-element formulations on these

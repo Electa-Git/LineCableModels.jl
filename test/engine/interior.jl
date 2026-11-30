@@ -6,19 +6,22 @@ using SpecialFunctions: besselkx
 # A design of members in the fill of a steel pipe, with the pipe's coating.
 function piped_design(id, members, fill, steel, coating)
     return build(CableDesign, id,
-        Enclosure(Region(:fill, Circle(30.0e-3), fill), Assembly(Tuple(members))),
+        Enclosure(Region(:fill, Circle(30.0e-3), fill), Tuple(members)),
         Terminal(:pipe, Region(:pipe, Offset(3.0e-3), steel)),
         Region(:coating, Offset(2.0e-3), coating))
 end
 
 # The result of a system on a homogeneous earth at four frequencies, with its matrices inside
 # the cables.
-function interior_result(designs, placements, connections; kw...)
+# The formulas that compute at an order take `order`, the impedances and the potentials alike.
+function interior_result(designs, placements, connections; order = 0, kw...)
     system = build(CableSystem, designs, placements; connections, id = "interior",
         line_length = 1.0)
     problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
         frequencies = [50.0, 1.0e3, 1.0e5, 1.0e6])
-    return compute(problem, CoaxialFormulation(; kw...); trace = true)
+    formulation = CoaxialFormulation(; internal_impedance = :schelkunoff1934 => (; order),
+        insulation_impedance = :ametani1980 => (; order), shunt = :series => (; order), kw...)
+    return compute(problem, formulation; trace = true)
 end
 
 # The matrix of the loops of the conductors `rows` with the conductor `k` as their return.
@@ -42,8 +45,8 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
                  for name in (:w1, :w2)]
         cable = Stack(
             Enclosure(Region(:t_fill, Circle(6.0e-3), air),
-                Assembly((Placement(3.0e-3, 0.0) => wires[1],
-                    Placement(-3.0e-3, 0.0) => wires[2]))),
+                (Placement(3.0e-3, 0.0) => wires[1],
+                    Placement(-3.0e-3, 0.0) => wires[2])),
             Region(:t_jacket, Offset(1.0e-3), air))
         core = Stack(Terminal(:core, Region(:core, Circle(6.0e-3), copper)),
             Region(:core_insulation, Offset(2.0e-3), polymer))
@@ -70,8 +73,8 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
                  for name in (:w1, :w2)]
         cable = Stack(
             Enclosure(Region(:t_fill, Circle(6.0e-3), air),
-                Assembly((Placement(3.0e-3, 0.0) => wires[1],
-                    Placement(-3.0e-3, 0.0) => wires[2]))),
+                (Placement(3.0e-3, 0.0) => wires[1],
+                    Placement(-3.0e-3, 0.0) => wires[2])),
             Region(:t_jacket, Offset(1.0e-3), air))
         core = Stack(Terminal(:core, Region(:core, Circle(6.0e-3), copper)),
             Region(:core_insulation, Offset(2.0e-3), polymer))
@@ -82,28 +85,13 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
                 Placement(14.0e-3, 0.0) => core])
         designs = [build(CableDesign, "jacketed",
                        Stack(
-                           Enclosure(Region(:fill, Circle(30.0e-3), air), Assembly(Tuple(rows))),
+                           Enclosure(Region(:fill, Circle(30.0e-3), air), Tuple(rows)),
                            Region(:jacket, Offset(2.0e-3), polymer))) for rows in members]
         results = [interior_result([design], [Placement(0, -1)],
                        [(w1 = 1, w2 = 2, core = 3)]) for design in designs]
         @test size(results[1].trace.Zg) == (3, 3, 4)
         @test isapprox(results[1].Z, results[2].Z; rtol = 1.0e-15)
         @test isapprox(results[1].Y, results[2].Y; rtol = 1.0e-15)
-    end
-
-    # At order 0 the coaxial formulation refuses a screen with a member and no region
-    # around it.
-    # Measured: the refusal names cable:1:screen and its missing region.
-    @testset "a conductor with members and no region around them is refused at order 0" begin
-        core = Stack(Terminal(:core, Region(:core, Circle(10.0e-3), copper)),
-            Region(:insulation, Offset(2.0e-3), polymer))
-        tight = build(CableDesign,
-            "tight",
-            Stack(Assembly((Placement(0.0, 0.0) => core,)),
-                Terminal(:screen, Region(:screen, Offset(1.0e-3), copper)), Region(
-                    :jacket, Offset(2.0e-3), polymer)))
-        @test_throws ArgumentError("no region lies around the members of cable:1:screen: the coaxial formulation takes the medium of the gap between the members and that conductor from it") interior_result(
-            [tight], [Placement(0, -1)], [(core = 1, screen = 2)])
     end
 
     # A core of radius `a` lies at `b` from the axis of a bore of radius `c`, in one dielectric.
@@ -191,7 +179,7 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
     end
 
     # At order 0 each member's loop with the pipe takes the logarithms of the axes. Measured:
-    # 6.1e-16 over the 101 frequencies of the reference case.
+    # 5.6e-16 over the 101 frequencies of the reference case.
     @testset "at order 0 the members take the logarithms of their axes" begin
         problem = Dict(REFERENCES)["three_cores_steel_pipe"]
         schelkunoff = LineCableModels.Engine.InternalImpedance.Formula(Val(:schelkunoff1934))
@@ -202,9 +190,12 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
         c = input.r_in[4]
         for (k, f) in enumerate(problem.frequencies)
             s = im * (2π * f)
-            bore = schelkunoff(c, input.r_ex[4], tubes[4].rho, tubes[4].mu_r, s).inner
+            ŷ = [LineCableModels.admittivity(tube.rho, tube.eps_r, s) for tube in tubes]
+            bore = schelkunoff(c, input.r_ex[4], ŷ[4],
+                s * (LineCableModels.μ₀ * tubes[4].mu_r)).inner
             expected = [bore + (i == j ?
-                         schelkunoff(0.0, input.r_ex[i], tubes[i].rho, tubes[i].mu_r, s).outer +
+                         schelkunoff(0.0, input.r_ex[i], ŷ[i],
+                            s * (LineCableModels.μ₀ * tubes[i].mu_r)).outer +
                          s * LineCableModels.μ₀ / 2π * log(c / input.r_ex[i]) :
                          s * LineCableModels.μ₀ / 2π *
                          log(c / abs(centers[i] - centers[j])))
@@ -216,12 +207,15 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
 
     # Ametani 1980 gives the impedance between two inner conductors of a pipe in his
     # equations (34) to (36). He takes the conductors as filaments and the wall as thicker
-    # than its penetration depth. A wire of 1e8 Ω·m carries a uniform current and returns no
-    # field. A wall of 100 mm is 20 penetration depths at 50 Hz. Measured: 3.7e-16 over the
-    # four frequencies. With copper wires the two differ by 0.36 % at 1 MHz, the proximity
-    # effect that he leaves out.
+    # than its penetration depth.
+    #
+    # A wire of 1e8 Ω·m and zero permittivity carries a uniform current and returns no field.
+    # With a relative permittivity of 1, its displacement current moves the impedance by
+    # 2.1e-13 at 1 MHz. A wall of 100 mm is 20 penetration depths at 50 Hz. Measured: 3.2e-16
+    # over the four frequencies. With copper wires the two differ by 0.36 % at 1 MHz, the
+    # proximity effect that he leaves out.
     @testset "the impedance between two filaments in a thick pipe is Ametani's" begin
-        wire = Material(:conductor, 1.0e8, 1, 1, 20, 0.0)
+        wire = Material(:conductor, 1.0e8, 0, 1, 20, 0.0)
         c, order = 30.0e-3, 20
         d = (complex(18.0e-3), 12.0e-3 * cis(1.9))
         members = [Placement(reim(d[k])...) => Stack(
@@ -229,7 +223,7 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
                        Region(Symbol(name, :_insulation), Offset(1.0e-3), polymer))
                    for (k, name) in enumerate((:a, :b))]
         design = build(CableDesign, "thick",
-            Enclosure(Region(:fill, Circle(c), air), Assembly(Tuple(members))),
+            Enclosure(Region(:fill, Circle(c), air), Tuple(members)),
             Terminal(:pipe, Region(:pipe, Offset(100.0e-3), steel)),
             Region(:coating, Offset(2.0e-3), polymer))
         result = interior_result(
@@ -239,7 +233,8 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
         Q = log(c / abs(d[1] - d[2])) - sum(C[n] / n for n in 1:order)
         for (k, f) in enumerate(result.frequencies)
             s = im * (2π * f)
-            x = c * sqrt(s * LineCableModels.μ₀ * steel.mu_r / steel.rho)
+            x = c * sqrt(s * LineCableModels.μ₀ * steel.mu_r *
+                     LineCableModels.admittivity(steel.rho, steel.eps_r, s))
             expected = s * LineCableModels.μ₀ / 2π *
                        (steel.mu_r * besselkx(0, x) / (x * besselkx(1, x)) + Q +
                         2 * steel.mu_r *
@@ -256,8 +251,8 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
     @testset "the sector cable computes at order 0 and is refused above it" begin
         problem = Dict(REFERENCES)["three_insulated_sectors"]
         @test size(compute(problem, CoaxialFormulation()).Z) == (4, 4, 101)
-        @test_throws "the expansions about their axes diverge above order 0; order = 0 computes them" compute(
-            problem, CoaxialFormulation(order = 1))
+        @test_throws "the expansions about their axes diverge above order 0; `order = 0` in the insulation-impedance formula and in the shunt formula computes them" compute(
+            problem, CoaxialFormulation(shunt = :series => (order = 1,)))
     end
 
     # A bare member in contact with its bore, or with another bare member, is metal of two
@@ -274,9 +269,9 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
         @test size(interior_result([on_bore], [Placement(0, -1)], [single]).Z) == (2, 2, 4)
         @test size(interior_result(
             [on_member], [Placement(0, -1)], [(a = 1, b = 2, pipe = 3)]).Z) == (3, 3, 4)
-        @test_throws ArgumentError("the conductor cable:1:a, of radius 0.005 m at 0.025 m from the axis, touches its bore cable:1:pipe, of inner radius 0.03 m: the expansions about the axes diverge above order 0; order = 0 computes them") interior_result(
+        @test_throws ArgumentError("the conductor cable:1:a, of radius 0.005 m at 0.025 m from the axis, touches its bore cable:1:pipe, of inner radius 0.03 m: the expansions about the axes diverge above order 0; `order = 0` in the insulation-impedance formula and in the shunt formula computes them") interior_result(
             [on_bore], [Placement(0, -1)], [single]; order = 20)
-        @test_throws ArgumentError("the conductor cable:1:a, of radius 0.005 m, touches the conductor cable:1:b, of radius 0.005 m, at 0.01 m between their axes in the interior of cable:1:pipe: the expansions about their axes diverge above order 0; order = 0 computes them") interior_result(
+        @test_throws ArgumentError("the conductor cable:1:a, of radius 0.005 m, touches the conductor cable:1:b, of radius 0.005 m, at 0.01 m between their axes in the interior of cable:1:pipe: the expansions about their axes diverge above order 0; `order = 0` in the insulation-impedance formula and in the shunt formula computes them") interior_result(
             [on_member], [Placement(0, -1)], [(a = 1, b = 2, pipe = 3)]; order = 20)
     end
 
@@ -289,13 +284,46 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
                        Region(Symbol(name, :_insulation), Offset(8.5e-3), paper))
                    for (name, θ) in zip((:a, :b, :c), (0.0, 2π / 3, 4π / 3))]
         design = build(CableDesign, "touching",
-            Enclosure(Region(:fill, Circle(62.0e-3), oil), Assembly(Tuple(members))),
+            Enclosure(Region(:fill, Circle(62.0e-3), oil), Tuple(members)),
             Terminal(:pipe, Region(:pipe, Offset(3.0e-3), steel)),
             Region(:coating, Offset(5.0e-3), polymer))
         result = interior_result([design], [Placement(0, -1)],
             [(a = 1, b = 2, c = 3, pipe = 4)]; order = 20)
         @test all(isapprox(result.Y[:, :, k], transpose(result.Y[:, :, k]); rtol = 1.0e-14)
         for k in 1:4)
+    end
+
+    # The tubes of three sector cores lie 0.82 mm apart, and the tubes with their insulation
+    # overlap by 0.58 mm. A filler of two regions of the insulation's paper has the medium
+    # of the insulation. The body of a core is then its tube, and the cable computes. In a
+    # filler of oil the insulation is a body. Measured on Julia 1.12.7: the weighted sums
+    # of the fractions of the two regions of paper give a relative permittivity of
+    # 3.4999999999999996 for 3.5.
+    @testset "an insulation of the material of a filler of two regions is no body" begin
+        sector = LineCableModels.Sector(
+            0, 10.0e-3, 2π / 3, 1.0e-3 / sin(π / 3), 1.5e-3, Placement(0, 0))
+        c = first(LineCableModels.centroid(sector))
+        core = LineCableModels.Sector(
+            0, 10.0e-3, 2π / 3, 1.0e-3 / sin(π / 3), 1.5e-3, Placement(-c, 0))
+        designs = map((paper, oil)) do filler
+            members = Tuple(Placement(7.0e-3 * cos(φ),
+                                7.0e-3 * sin(φ),
+                                φ) => Stack(
+                                Terminal(name, Region(:core, core, copper)),
+                                Region(:insulation, Offset(0.7e-3), paper))
+            for (φ, name) in zip((0, 2π / 3, 4π / 3), (:a, :b, :c)))
+            build(CableDesign, "sectors",
+                Region(:center, Circle(0.3e-3), filler),
+                Enclosure(Region(:fill, Annulus(0.3e-3, 25.0e-3), filler),
+                    members),
+                Terminal(:pipe, Region(:pipe, Offset(3.0e-3), steel)),
+                Region(:coating, Offset(5.0e-3), polymer))
+        end
+        connections = (a = 1, b = 2, c = 3, pipe = 4)
+        @test size(interior_result(
+            [designs[1]], [Placement(0, -1)], [connections]; order = 1).Z) == (4, 4, 4)
+        @test_throws "the body of the member cable:1:a" interior_result(
+            [designs[2]], [Placement(0, -1)], [connections]; order = 1)
     end
 
     # Insulated cores in a common jacket, with no conductor around them, are cables of the
@@ -308,8 +336,8 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
         design = build(CableDesign, "three_cores",
             Stack(
                 Enclosure(Region(:fill, Circle(13.0e-3), air),
-                    Assembly(Tuple(Placement(8.0e-3 * cos(φ), 8.0e-3 * sin(φ)) => core
-                    for (φ, core) in zip(angles, cores)))),
+                    Tuple(Placement(8.0e-3 * cos(φ), 8.0e-3 * sin(φ)) => core
+                    for (φ, core) in zip(angles, cores))),
                 Region(:jacket, Offset(2.0e-3), polymer)))
         @testset "members that no conductor surrounds are cables of their own" begin
             problem = LineParametersProblem(
@@ -358,13 +386,13 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
         design = build(CableDesign, "three_sector_cores",
             Stack(
                 Enclosure(Region(:fill, Circle(11.0e-3), air),
-                    Assembly(Tuple(Placement(c * cos(φ),
-                                       c * sin(φ),
-                                       φ) => Stack(
-                                       Terminal(name, Region(:core, core, copper)),
-                                       Region(:insulation, Offset(1.0e-3), polymer))
+                    Tuple(Placement(c * cos(φ),
+                              c * sin(φ),
+                              φ) => Stack(
+                              Terminal(name, Region(:core, core, copper)),
+                              Region(:insulation, Offset(1.0e-3), polymer))
                     for (φ, name) in zip((0, 2π / 3, 4π / 3),
-                        (:phase_a, :phase_b, :phase_c))))),
+                        (:phase_a, :phase_b, :phase_c)))),
                 Region(:jacket, Offset(3.0e-3), polymer)))
         result = interior_result([design], [Placement(0, -1)],
             [(phase_a = 1, phase_b = 2, phase_c = 3)])
@@ -400,7 +428,7 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
                  for (x, name) in ((3.5e-3, :w1), (-3.5e-3, :w2))]
         inner = Stack(
             Enclosure(Region(:inner_fill, Circle(8.0e-3), polymer),
-                Assembly(Tuple(wires))),
+                Tuple(wires)),
             Terminal(:sheath, Region(:sheath, Offset(1.0e-3), copper)),
             Region(:inner_jacket, Offset(1.0e-3), polymer))
         b = Stack(Terminal(:b, Region(:b, Circle(6.0e-3), copper)),
@@ -413,7 +441,7 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
         connections = (w1 = 1, w2 = 2, sheath = 3, b = 4, b_screen = 5, pipe = 6)
         @test_logs interior_result([nested], [Placement(0, -1)], [connections])
         result = @test_logs (:warn,
-            "the coaxial formulation computes the impedances above order 0 of the interior of cable:1:sheath as shielded by that conductor from the interior around it: the field that crosses that conductor is left out") interior_result(
+            "the coaxial formulation computes the impedances and potentials above order 0 of the interior of cable:1:sheath as shielded by that conductor from the interior around it: the field that crosses that conductor is left out") interior_result(
             [nested], [Placement(0, -1)], [connections]; order = 20)
         alone = interior_result([build(CableDesign, "alone", inner)], [Placement(0, -1)],
             [(w1 = 1, w2 = 2, sheath = 3)]; order = 20)
@@ -431,46 +459,109 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
         @test input.enclosed == [1:6, 1:3, 1:1, 2:2, 4:5]
         @test input.exterior_ranges == [1:0, 7:7, 3:3, 3:3, 7:7]
         @test input.members == [[2, 5], [3, 4], Int[], Int[], Int[]]
-        @test input.assemblies == [6:6, 3:3, 1:1, 2:2, 4:5]
+        @test input.stacks == [6:6, 3:3, 1:1, 2:2, 4:5]
     end
 
-    # A formula of order 0 alone serves an interior at order 0, and the formulation refuses
-    # it above order 0.
-    @testset "the members above order 0 need surfaces at every order" begin
-        problem = Dict(REFERENCES)["three_cores_steel_pipe"]
-        @test size(compute(problem, CoaxialFormulation(internal_impedance = :wedepohl1973)).Z) ==
-              (4, 4, 101)
-        @test_throws ArgumentError(
-            "the formula :wedepohl1973 gives the surface impedances at order 0 alone; the coaxial formulation computes the members of an interior above order 0 with a formula that gives every order, or at order = 0") compute(
-            problem, CoaxialFormulation(internal_impedance = :wedepohl1973, order = 1))
-        @test_throws DomainError CoaxialFormulation(order = -1)
-    end
-
-    @testset "the order checks agree with the formula callables" begin
-        for (slot, family, verb, signature) in (
-            (:internal_impedance, LineCableModels.Engine.InternalImpedance,
-            LineCableModels.Engine.impedance!,
-            Tuple{Int, Float64, Float64, Float64, Float64, ComplexF64}),)
-            for id in family.FORMULAS
-                f = getproperty(CoaxialFormulation(; slot => id), slot)
-                @test LineCableModels.validate(f, verb, 0) === f
-                if hasmethod(f, signature)
-                    @test LineCableModels.validate(f, verb, 1) === f
-                else
-                    @test_throws ArgumentError LineCableModels.validate(f, verb, 1)
-                end
+    # A pipe-type cable of three cores is a member of a larger pipe, off its axis. Inside
+    # its own pipe the cable is the cable alone. From its outer surface outward, that pipe
+    # is the same tube with a filler in its bore. A conductor inside the inner pipe has the
+    # terms of the cable alone, with the tube's own term in place of the pipe's. Measured as
+    # the largest entry: 2.4e-16 for Z and 6.4e-15 for the inverse of Y at order 0, 2.1e-16
+    # and 1.2e-14 at order 20.
+    @testset "a pipe inside a pipe is the inner cable alone and its pipe as a tube" begin
+        phase = Terminal(:core,
+            Stack(core(copper; r = 2.0e-3), insulation(polymer; t = 1.0e-3)))
+        wall = (Terminal(:inner_pipe, sheath(steel; t = 1.0e-3, tag = :inner_pipe)),
+            jacket(polymer; t = 1.0e-3, tag = :inner_jacket))
+        inner = Assembly(
+            duct(oil; shape = Circle(8.0e-3), tag = :inner_fill,
+                components = cores(phase; r = 3.6e-3, names = (:a, :b, :c))), wall...)
+        tube = Stack(filler(oil; shape = Circle(8.0e-3)), wall...)
+        place, at = Placement(12.0e-3, 5.0e-3), [Placement(0, -1)]
+        shielded = (:warn,
+            "the coaxial formulation computes the impedances and potentials above order 0 of the interior of cable:1:inner_pipe as shielded by that conductor from the interior around it: the field that crosses that conductor is left out")
+        # Under a shunt of order 20 and impedances of order 0, the warning states that the
+        # formulation computes the potentials alone above order 0.
+        system = build(CableSystem,
+            [piped_design("nested", [place => inner], air, steel, polymer)], at;
+            connections = [(a = 1, b = 2, c = 3, inner_pipe = 4, pipe = 5)], id = "interior",
+            line_length = 1.0)
+        @test_logs (:warn,
+            "the coaxial formulation computes the potentials above order 0 of the interior of cable:1:inner_pipe as shielded by that conductor from the interior around it: the field that crosses that conductor is left out") compute(
+            LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
+                frequencies = [50.0]),
+            CoaxialFormulation(; shunt = :series => (order = 20,)))
+        for (order, logs) in ((0, ()), (20, (shielded,)))
+            nested = @test_logs logs... interior_result(
+                [piped_design("nested", [place => inner], air, steel, polymer)], at,
+                [(a = 1, b = 2, c = 3, inner_pipe = 4, pipe = 5)]; order)
+            alone = interior_result([build(CableDesign, "alone", inner)], at,
+                [(a = 1, b = 2, c = 3, inner_pipe = 4)]; order)
+            hollow = interior_result(
+                [piped_design("hollow", [place => tube], air, steel, polymer)], at,
+                [(inner_pipe = 1, pipe = 2)]; order)
+            @test size(nested.Z) == (5, 5, 4)
+            for (N, A, H) in ((nested.Z, alone.Z, hollow.Z),
+                map(result -> stack(inv, eachslice(result.Y; dims = 3)),
+                    (nested, alone, hollow)))
+                @test N[1:4, 1:4, :] ≈ A .- A[4:4, 4:4, :] .+ H[1:1, 1:1, :] rtol = 1.0e-12
+                @test N[1:4, 5:5, :] ≈ repeat(H[1:1, 2:2, :], 4) rtol = 1.0e-12
+                @test N[5, 5, :] ≈ H[2, 2, :] rtol = 1.0e-12
             end
         end
     end
 
-    # On a concentric cable only the domains of the formulas read the option order.
-    @testset "a formula of order 0 alone warns at a higher order" begin
+    # A formula of order 0 alone serves an interior at order 0. It has no option `order`, and
+    # the impedances take one order for the surfaces and the layers.
+    @testset "the members above order 0 need surfaces at every order" begin
+        problem = Dict(REFERENCES)["three_cores_steel_pipe"]
+        @test size(compute(problem, CoaxialFormulation(internal_impedance = :wedepohl1973)).Z) ==
+              (4, 4, 101)
+        @test_throws ArgumentError CoaxialFormulation(
+            internal_impedance = :wedepohl1973 => (order = 1,))
+        @test_throws ArgumentError(
+            "the internal-impedance formula :wedepohl1973 has order 0 and the insulation-impedance formula :ametani1980 has order 1; the impedances of an interior take the surfaces and the layers at one order") CoaxialFormulation(
+            internal_impedance = :wedepohl1973, insulation_impedance = :ametani1980 => (order = 1,))
+        @test_throws ArgumentError CoaxialFormulation(
+            internal_impedance = :schelkunoff1934 => (order = 20,))
+        # The potentials do not read the surfaces of the conductors.
+        @test size(compute(problem,
+            CoaxialFormulation(internal_impedance = :wedepohl1973,
+                shunt = :series => (order = 20,))).Z) == (4, 4, 101)
+        for (slot, id) in (:internal_impedance => :schelkunoff1934,
+            :insulation_impedance => :ametani1980, :shunt => :series)
+            @test_throws DomainError CoaxialFormulation(; slot => id => (order = -1,))
+        end
+    end
+
+    # Every formula with a form at an order takes the option, and no other does.
+    @testset "the option order agrees with the formula callables" begin
+        for (family, signature) in (
+            (LineCableModels.Engine.InternalImpedance,
+                Tuple{Int, Float64, Float64, ComplexF64, ComplexF64}),
+            (LineCableModels.Engine.InsulationImpedance,
+                Tuple{Int, Float64, Float64, ComplexF64, ComplexF64}),
+            (LineCableModels.Engine.Shunt,
+                Tuple{Int, Float64, Float64, ComplexF64, ComplexF64}))
+            for id in family.FORMULAS
+                f = family.Formula(Val(id))
+                @test hasproperty(f.options, :order) == hasmethod(f, signature)
+            end
+        end
+    end
+
+    # The orders enter the interior of a bore alone. Separate cables compute alike at every
+    # order, since the earth formulas take each cable as a current on its axis.
+    @testset "separate cables compute alike at every order" begin
         problem = first(REFERENCES)[2]
         @test_logs compute(problem, CoaxialFormulation(internal_impedance = :wedepohl1973))
-        @test_logs (:warn,
-            "the formula :wedepohl1973 holds for order in 0 .. 0; the computation has order in 1 .. 1") compute(
-            problem, CoaxialFormulation(internal_impedance = :wedepohl1973, order = 1))
-        @test_logs compute(problem, CoaxialFormulation(order = 1))
-        @test_logs compute(problem, CoaxialFormulation(order = 20))
+        base = compute(problem, CoaxialFormulation())
+        for order in (1, 20)
+            result = @test_logs compute(problem,
+                CoaxialFormulation(internal_impedance = :schelkunoff1934 => (; order),
+                    insulation_impedance = :ametani1980 => (; order),
+                    shunt = :series => (; order)))
+            @test result.Z == base.Z && result.Y == base.Y
+        end
     end
 end

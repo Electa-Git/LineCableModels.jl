@@ -2,7 +2,11 @@
 $(TYPEDEF)
 
 Store the declared options of a formula or formulation owner `O` as a typed record.
-Read option values through properties of the record.
+Read option values through properties of the record. Its keys are flat. A selectable
+sub-method is one section under its selector: the option
+`integral = (method = :quad, rtol = 1e-8)` sets the controls of the method `:quad`, which
+the record stores as the tag `Val(:quad)`. Records of one owner are equal when their values
+are equal, and equal records have one type.
 
 $(TYPEDFIELDS)
 """
@@ -18,7 +22,8 @@ end
 $(TYPEDSIGNATURES)
 
 Build the options of `O` from [`defaults`](@ref) and the supplied keywords.
-[`select`](@ref) converts each value to its declared type, then [`validate`](@ref)
+[`select`](@ref) converts each value to the type of its default. An option whose default is
+none, `()`, takes the type of the value that the caller gives. [`validate`](@ref) then
 checks the record.
 
 # Arguments
@@ -45,7 +50,8 @@ end
 $(TYPEDEF)
 
 Store the declared options of a backend owner `B` for one computation.
-Read option values through properties of the record.
+Read option values through properties of the record. Records of one owner are equal when
+their values are equal.
 
 $(TYPEDFIELDS)
 """
@@ -60,13 +66,14 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Build the options of `B` from [`defaults`](@ref) and the supplied keywords.
-[`select`](@ref) converts each value to its declared type, then [`validate`](@ref)
-checks the record.
+Build the options of `B` for a computation by a formulation of type `F` from
+[`defaults`](@ref) and the supplied keywords. [`select`](@ref) converts each value to its
+declared type. [`validate`](@ref) checks the record after that.
 
 # Arguments
 
 - `B`: backend type that declares the options.
+- `F`: formulation type of the computation.
 
 # Keywords
 
@@ -80,8 +87,14 @@ checks the record.
 
 - Throws `ArgumentError` for a keyword that is not an option of `B`.
 """
-function ComputationOptions(::Type{B}; kw...) where {B}
-    return ComputationOptions{B}(select(defaults(B), NamedTuple(kw)))
+function ComputationOptions(::Type{B}, ::Type{F}; kw...) where {B, F}
+    return ComputationOptions{B}(select(defaults(B, F), NamedTuple(kw)))
+end
+
+# A backend declares options for the formulations that it computes.
+function defaults(::Type{B}, ::Type{F}) where {
+        B <: AbstractBackend, F <: AbstractFormulation}
+    throw(ArgumentError("$(nameof(B)) does not implement $(nameof(F))"))
 end
 
 function Base.getproperty(
@@ -104,8 +117,11 @@ validate(options::Union{FormulationOptions, ComputationOptions}) = options
 # A scalar option takes the type of its default.
 select(default, value) = convert(typeof(default), value)
 
-# A complex option admits one value per frequency.
-select(default::Complex, values::AbstractVector) = convert(Vector{typeof(default)}, values)
+# An option whose default is none takes one finite value as a complex number.
+function select(::Tuple{}, value::Number)
+    isfinite(value) || throw(DomainError(value, "the option must be finite"))
+    return ComplexF64(value)
+end
 
 """
 $(TYPEDSIGNATURES)
@@ -120,7 +136,8 @@ Merge supplied options into their defaults, then convert each value through
 
 # Returns
 
-- A `NamedTuple` with the declared keys, order, and value types.
+- A `NamedTuple` with the declared keys in their order. Each value has the type of its
+  default, or the type of the value that the caller gives where the default is none, `()`.
 
 # Errors
 

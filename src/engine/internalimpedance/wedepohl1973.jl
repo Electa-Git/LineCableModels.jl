@@ -1,11 +1,10 @@
 defaults(::Type{Formula{:wedepohl1973}}) = (;)
-domain(::Formula{:wedepohl1973}) = (wall = 0.0 .. 0.125, order = 0 .. 0)
+domain(::Formula{:wedepohl1973}) = (wall = 0.0 .. 0.125,)
 
 function (::Formula{:wedepohl1973})(
-        r_in::T, r_ex::T, ρ::T, μ_r::T, s::Complex{T}) where {T <: Real}
-    μ = μ₀ * μ_r
-    σ = inv(ρ)
-    m = sqrt(s * μ * σ)
+        r_in::T, r_ex::T, ŷ::Complex{T}, ẑ::Complex{T}) where {T <: Real}
+    ρ = inv(ŷ)
+    m = sqrt(ẑ * ŷ)
     if iszero(r_in)
         outer = (ρ * m / (2π * r_ex)) * coth(0.777 * m * r_ex) +
                 0.356 * ρ / (π * r_ex^2)

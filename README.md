@@ -96,11 +96,12 @@ add a backend or a number type to the same problems and results.
 
 ### Gmsh.jl
 
-Finite-element capabilities are introduced with `using Gmsh, getdp_jll`, which loads the
+Finite-element capabilities are introduced with `using Gmsh, GetDP_jll`, which loads the
 finite-element extension. Its OpenBLAS32_jll and OpenBLAS_jll triggers load automatically.
 Gmsh.jl provides the Gmsh library that meshes the cross-section,
-and getdp_jll 3.5.1 provides GetDP master `065ad5d0` to solve the field equations in complex
-arithmetic. A build of your own is selected through getdp_jll's `getdp_path` preference,
+and GetDP_jll 3.5.1 provides GetDP to solve the field equations in complex arithmetic. It holds
+GetDP's release candidate `getdp_4_0_0_rc2` (`c6c73876`), linked to Yggdrasil's PETSc_jll and gmsh_jll.
+A build of your own is selected through GetDP_jll's `getdp_path` preference,
 and the same problem is computed by `compute(problem, FEM())`. The
 [finite-element guide](https://electa-git.github.io/LineCableModels.jl/dev/fem/) describes the options of the backend, its run directory and
 its accuracy on the reference systems.

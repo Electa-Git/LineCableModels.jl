@@ -82,3 +82,5 @@ function grown(contour)
 end
 countdown(x, n) = (n -= 1; n == 0 ? x : -x)
 started(x) = countdown(x, 1)
+moded(x::T; mode = 1) where {T} = mode == 1 ? x : -x
+returned(x; mode = 1)::Int = mode == 1 ? x : -x

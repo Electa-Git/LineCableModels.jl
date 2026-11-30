@@ -9,17 +9,23 @@
     semiconducting = Engine.SemiconAdmittance.Formula(Val(:lossless))
     # The keywords of the formulation of a case's analytical rows, where they are not the
     # defaults.
-    keywords = Dict("three_cores_steel_pipe" => (order = 20,),
+    keywords = Dict(
+        "three_cores_steel_pipe" => (
+            internal_impedance = :schelkunoff1934 => (order = 20,),
+            insulation_impedance = :ametani1980 => (order = 20,),
+            shunt = :series => (order = 20,)),
         "cable_30kv_630mm2_trefoil" => (transposition = true,),
         ("cable_$case" => (bundle = false, kron = false)
         for case in ("30kv_na2xs2y_630mm2_trefoil", "132kv_630mm2_flathor",
-            "18kv_1000mm2_trefoil", "380kv_2000mm2_flatver"))...)
+            "18kv_1000mm2_trefoil", "380kv_2000mm2_flatver",
+            "220kv_milliken_1x2500_252_trefoil", "640kv_2000mm2_bipole"))...)
     # The cable systems of the case scripts, each declared in its folder of the references.
     cases = [case => include(joinpath(@__DIR__, "..", "references", case, "problem.jl"))
              for case in
                  ("cable_30kv_630mm2_trefoil", "cable_30kv_na2xs2y_630mm2_trefoil",
         "cable_132kv_630mm2_flathor", "cable_18kv_1000mm2_trefoil",
-        "cable_380kv_2000mm2_flatver")]
+        "cable_380kv_2000mm2_flatver", "cable_220kv_milliken_1x2500_252_trefoil",
+        "cable_640kv_2000mm2_bipole")]
 
     @testset "$case against its rows of record" for (case, problem) in
                                                     vcat(REFERENCES, cases)
@@ -68,8 +74,16 @@
                 kappa = ComplexF64[(i in semicons ? semiconducting : insulating)(dielectric, f)
                                    for (i, dielectric) in
                                        enumerate(input.dielectric_material)]
-                Engine.impedance!(internal, term, view(Zin,:,:,k), buffers, input, rho, s)
-                Engine.potential!(shunt, view(Pin,:,:,k), buffers, input, kappa, s)
+                buffers.conductor.ŷ .= [Engine.admittivity(ρ, tube.eps_r, s)
+                                        for (ρ, tube) in zip(rho, input.material)]
+                buffers.conductor.ẑ .= [s * (Engine.μ₀ * tube.mu_r)
+                                        for tube in input.material]
+                buffers.insulation.ẑ .= [s * (Engine.μ₀ * mu_r) for mu_r in input.mu_r_ins]
+                buffers.dielectric.ŷ .= kappa
+                buffers.dielectric.ẑ .= [s * (Engine.μ₀ * dielectric.mu_r)
+                                         for dielectric in input.dielectric_material]
+                Engine.impedance!(internal, term, view(Zin,:,:,k), buffers, input)
+                Engine.potential!(shunt, view(Pin,:,:,k), buffers, input, s)
             end
             for (matrix, target) in ((Zin, targets["Zin"]), (Pin, targets["Pin"]))
                 @test all(maximum(abs, matrix[:, :, k] - target[:, :, k]) <=

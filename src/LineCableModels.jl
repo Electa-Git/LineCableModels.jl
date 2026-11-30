@@ -26,42 +26,50 @@ using .BaseGeometry: Placement, area, perimeter, centroid, support, distance, is
 using .DataModel: AbstractShape, AbstractPrimitive, Circle, Annulus, Rectangle,
                   Offset, Sector, Ellipse, Polygon, AbstractLayoutPattern, CircularPattern,
                   LinearPattern, Helix,
-                  LayRatio, boundary, r_in,
+                  LayRatio, Pitch, LayAngle, boundary, r_in,
                   r_ex,
                   placements, overlength, pitch, PerforatedShape, ArcPolygon,
                   AbstractCablePart, Region,
                   Stack, Terminal, Repeat, Lay, Group, Enclosure, Assembly, CablePart,
+                  Packing, PowerDiagram,
                   CableDesign,
-                  CableSystem, flatten, @design, @terminal, core, insulation, screen,
+                  CableSystem, CableBlueprint, make_blueprint, @design, @terminal, @at,
+                  @system, core,
+                  solid, filler, insulation, screen,
                   sheath, bedding,
-                  jacket, stranded, wires, tape, trefoil, flat
+                  jacket, stranded, rope, wires, tape, cores, duct, trefoil, flat
 using .Engine: ε₀, μ₀, AbstractInternalImpedance,
                AbstractInsulationImpedance, AbstractInsulationAdmittance,
                AbstractSemiconAdmittance, AbstractEarthReturn, AbstractShunt,
                AbstractResistivity, AbstractEarthProperties, admittivity, domain,
                impedance!, potential!, to_buffer!, from_buffer, initialize_buffers,
                LineParametersProblem, CoaxialFormulation, FEM, LCMBackend,
-               GmshBackend, backend, LineParameters, bundle!, eliminate!, factorize!,
+               GmshBackend, backend, LineParameters, PropagationParameters, alpha, beta,
+               velocity, bundle!, eliminate!, factorize!,
                transposition!,
-               SpectralIntegral, integrate, Λ, reductions,
+               SommerfeldIntegral, integrate, Λ, reductions,
                @formulation, @air, @earth, @mixed
+using PrecompileTools: @setup_workload, @compile_workload
 
 export Material, material, EarthLayer, EquivalentEarthLayer, EarthModel, homogeneous,
        @layers
 export Placement, AbstractShape, AbstractPrimitive, Circle, Annulus, Rectangle, Offset
-export AbstractLayoutPattern, CircularPattern, LinearPattern, Helix, LayRatio
+export AbstractLayoutPattern, CircularPattern, LinearPattern, Helix, LayRatio, Pitch,
+       LayAngle
 export area, perimeter, centroid, support, distance, boundary, r_in, r_ex, placements,
        overlength,
        pitch
 export AbstractCablePart, Region, Stack, Terminal, Repeat, Lay, Group, Enclosure, Assembly,
+       Packing, PowerDiagram,
        CableDesign,
-       CableSystem, build
-export @design, @terminal, core, insulation, screen, sheath, bedding, jacket, stranded,
-       wires, tape, trefoil, flat
+       CableSystem, build, make_blueprint
+export @design, @terminal, @at, @system, core, solid, filler, insulation, screen,
+       sheath, bedding, jacket, stranded, rope, wires, tape, cores, duct, trefoil, flat
 public Commons, Materials, Earth, DataModel, validate, resolve, Sector, Ellipse, Polygon,
        PerforatedShape, ArcPolygon
-public CablePart, flatten, istangent
-export compute, LineParametersProblem, CoaxialFormulation, FEM, LineParameters
+public CablePart, CableBlueprint, istangent
+export compute, LineParametersProblem, CoaxialFormulation, FEM, LineParameters,
+       PropagationParameters, alpha, beta, velocity
 export @formulation, @air, @earth, @mixed
 public Engine, BaseGeometry, defaults, select, AbstractFormulation, AbstractBackend,
        FormulationOptions,
@@ -72,6 +80,8 @@ public AbstractInternalImpedance, AbstractInsulationImpedance, AbstractInsulatio
        AbstractEarthProperties
 public admittivity, domain, impedance!, potential!, to_buffer!, from_buffer,
        initialize_buffers, bundle!, eliminate!, factorize!, transposition!,
-       SpectralIntegral, integrate, nominal, tolerance, Λ, reductions
+       SommerfeldIntegral, integrate, nominal, tolerance, Λ, reductions
+
+include("workload.jl")
 
 end

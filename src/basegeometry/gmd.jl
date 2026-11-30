@@ -167,7 +167,7 @@ function gmd(A::Contour{TA}, B::Contour{TB}) where {TA, TB}
             for (index, path) in enumerate((contour.outer, contour.holes...)), curve in path
 
                 local orientation = index == 1 ? 1 : -1
-                # The barriers reduce QuadGK compilation in flatten. On Julia 1.12.7,
+                # The barriers reduce QuadGK compilation in make_blueprint. On Julia 1.12.7,
                 # x86_64 Linux, three fresh processes per variant gave these medians.
                 # coaxial_rectangular_strands: first call 267.355 → 11.697 s, warm 158.587 → 160.619 ms.
                 # milliken_solid_segments: first call 278.112 → 7.479 s, warm 36.103 → 36.212 ms.
@@ -310,7 +310,7 @@ function gmd(A::Contour{TA}, B::Contour{TB}) where {TA, TB}
                                     rtol = cfg.rtol, atol = budget,
                                     segbuf = allocated[2], norm = abs ∘ nominal))...)
                             if far
-                                subtotal += (u1 - u0) * dot(weights, integral)
+                                subtotal += (u1 - u0) * dot(weights, integral::Vector{T})
                                 gapestimate = bound
                             else
                                 value, gap = integral::Tuple{T, Float64}

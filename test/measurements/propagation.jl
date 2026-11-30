@@ -84,6 +84,8 @@ end
         ("coaxial_circular_strands", :rho_cu, :Y),
         ("coaxial_circular_strands", :mu_steel, :Y),
         ("coaxial_circular_strands", :temperature, :Y),
+        ("coaxial_circular_strands", :r_strand, :Y),
+        ("coaxial_rectangular_strands", :w_strand, :Y),
         ("coaxial_rectangular_strands", :rho_cu, :Y),
         ("coaxial_rectangular_strands", :mu_steel, :Y)))
     formulation = CoaxialFormulation()
@@ -176,19 +178,24 @@ end
         differences = (
             sum(w * p.Z for (p, w) in zip(perturbed, (3 / 2, -2, 1 / 2))) / δ,
             sum(w * p.Y for (p, w) in zip(perturbed, (3 / 2, -2, 1 / 2))) / δ)
-        for (Q, Q0, D) in zip((result.Z, result.Y),
-            (first(perturbed).Z, first(perturbed).Y), differences)
-            scale = maximum(abs(Q0[i, i, k]) for i in axes(Q0, 1) for k in axes(Q0, 3))
-            relative = maximum(
-                abs(ForwardDiff.partials(part(Q[i]))[1] - part(D[i])) / abs(part(D[i]))
-            for i in eachindex(Q)
-            for part in (real, imag)
-            if abs(part(D[i])) * σ > 1e-9 * scale)
-            @test relative <= 1e-5
-        end
+        # The conductor keeps the outline of its fill, so the admittance does not follow
+        # the radius of a wire.
+        Y0 = first(perturbed).Y
+        @test count(abs(part(d)) * σ >
+                    1e-9 *
+                    maximum(abs(Y0[i, i, k]) for i in axes(Y0, 1) for k in axes(Y0, 3))
+        for d in last(differences) for part in (real, imag)) == 0
+        Q, Q0, D = result.Z, first(perturbed).Z, first(differences)
+        scale = maximum(abs(Q0[i, i, k]) for i in axes(Q0, 1) for k in axes(Q0, 3))
+        relative = maximum(
+            abs(ForwardDiff.partials(part(Q[i]))[1] - part(D[i])) / abs(part(D[i]))
+        for i in eachindex(Q)
+        for part in (real, imag)
+        if abs(part(D[i])) * σ > 1e-9 * scale)
+        @test relative <= 1e-5
     end
 
-    @testset "a bare screen has finite permeability and the derivative of its wire radius" begin
+    @testset "a bare screen has finite values and the derivative of its wire radius" begin
         v, σ = 1.0e-3, 1.0e-5
         δ = 1e-5 * v
         source = measurement(v, σ)
@@ -213,17 +220,9 @@ end
                 frequencies = [50.0, 1.0e5])
             compute(problem, CoaxialFormulation())
         end
-        for design in designs[1:3]
-            input = coaxial_input(design)
-            l = only(last(input.dielectric_ranges))
-            @test nominal(input.dielectric_r_in[l]) == nominal(input.dielectric_r_ex[l])
-            # The 20 equal wires share the current equally, each on the helix at 8 mm.
-            N = inv(pitch(Helix(LayRatio(10)), 8.0e-3))
-            μ₁ = input.dielectric_material[l].mu_r
-            r_e = last(input.r_ex)
-            @test isapprox(nominal(last(input.mu_r_ins)),
-                nominal(μ₁ * (1 + 4π^2 * N^2 * r_e^2)); rtol = 1e-14)
-        end
+        # No layer lies around the screen, which is the last part of the cable.
+        @test all(isempty(last(coaxial_input(design).dielectric_ranges))
+        for design in designs[1:3])
         @test all(isfinite(ForwardDiff.value(part(q))) &&
                   isfinite(ForwardDiff.partials(part(q))[1])
         for Q in (results[1].Z, results[1].Y) for q in Q for part in (real, imag))
@@ -275,16 +274,21 @@ end
         differences = (
             sum(w * p.Z for (p, w) in zip(perturbed, (3 / 2, -2, 1 / 2))) / δ,
             sum(w * p.Y for (p, w) in zip(perturbed, (3 / 2, -2, 1 / 2))) / δ)
-        for (Q, Q0, D) in zip((result.Z, result.Y),
-            (first(perturbed).Z, first(perturbed).Y), differences)
-            scale = maximum(abs(Q0[i, i, k]) for i in axes(Q0, 1) for k in axes(Q0, 3))
-            relative = maximum(
-                abs(ForwardDiff.partials(part(Q[i]))[1] - part(D[i])) / abs(part(D[i]))
-            for i in eachindex(Q)
-            for part in (real, imag)
-            if abs(part(D[i])) * σ > 1e-9 * scale)
-            @test relative <= 1e-5
-        end
+        # The conductor keeps the outline of its fill, so the admittance does not follow
+        # the radius of a wire.
+        Y0 = first(perturbed).Y
+        @test count(abs(part(d)) * σ >
+                    1e-9 *
+                    maximum(abs(Y0[i, i, k]) for i in axes(Y0, 1) for k in axes(Y0, 3))
+        for d in last(differences) for part in (real, imag)) == 0
+        Q, Q0, D = result.Z, first(perturbed).Z, first(differences)
+        scale = maximum(abs(Q0[i, i, k]) for i in axes(Q0, 1) for k in axes(Q0, 3))
+        relative = maximum(
+            abs(ForwardDiff.partials(part(Q[i]))[1] - part(D[i])) / abs(part(D[i]))
+        for i in eachindex(Q)
+        for part in (real, imag)
+        if abs(part(D[i])) * σ > 1e-9 * scale)
+        @test relative <= 1e-5
     end
 
     @testset "a wire flush with its fill has finite values and uncertainties" begin
@@ -333,7 +337,7 @@ end
                        Region(Symbol(n, :_insulation), Offset(28.0e-3 - r), polymer))
                    for (n, θ) in zip((:a, :b, :c), (0.0, 2π / 3, 4π / 3))]
         design = build(CableDesign, "pipe",
-            Enclosure(Region(:fill, Circle(62.0e-3), polymer), Assembly(Tuple(members))),
+            Enclosure(Region(:fill, Circle(62.0e-3), polymer), Tuple(members)),
             Terminal(:pipe, Region(:pipe, Offset(3.0e-3), steel)),
             Region(:coating, Offset(5.0e-3), polymer))
         input = coaxial_input(design)
@@ -348,7 +352,10 @@ end
         problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
             frequencies = [50.0, 1.0e3, 1.0e5])
         for order in (0, 20)
-            result = compute(problem, CoaxialFormulation(; order))
+            result = compute(problem,
+                CoaxialFormulation(internal_impedance = :schelkunoff1934 => (; order),
+                    insulation_impedance = :ametani1980 => (; order),
+                    shunt = :series => (; order)))
             @test all(isfinite(Measurements.uncertainty(part(q)))
             for Q in (result.Z, result.Y) for q in Q for part in (real, imag))
         end
@@ -360,7 +367,7 @@ end
         copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
         polymer = Material(:insulator, 1.0e14, 2.5)
         steel = Material(:conductor, 7.0e-8, 1.0, 10.0, 20.0, 0.0045)
-        function stranded(r, θ; kw...)
+        function stranded(r, θ; order)
             member = Stack(
                 Terminal(:a,
                     Group(Region(:a_fill, Circle(3r), polymer),
@@ -369,14 +376,17 @@ end
                 Region(:a_insulation, Offset(3.0e-3), polymer))
             design = build(CableDesign, "stranded",
                 Enclosure(Region(:fill, Circle(45.0e-3), polymer),
-                    Assembly((Placement(22.0e-3 * cos(θ), 22.0e-3 * sin(θ)) => member,))),
+                    (Placement(22.0e-3 * cos(θ), 22.0e-3 * sin(θ)) => member,)),
                 Terminal(:pipe, Region(:pipe, Offset(3.0e-3), steel)),
                 Region(:coating, Offset(5.0e-3), polymer))
             system = build(CableSystem, [design], [Placement(0.0, -1.0)];
                 connections = [(a = 1, pipe = 2)], id = "stranded", line_length = 1.0)
             problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
                 frequencies = [50.0])
-            return compute(problem, CoaxialFormulation(; kw...))
+            return compute(problem,
+                CoaxialFormulation(internal_impedance = :schelkunoff1934 => (; order),
+                    insulation_impedance = :ametani1980 => (; order),
+                    shunt = :series => (; order)))
         end
         for θ in (0.0, 2π / 3, 4π / 3), order in (0, 20)
 
@@ -384,6 +394,51 @@ end
             @test all(isfinite(nominal(part(q))) &&
                       isfinite(Measurements.uncertainty(part(q)))
             for Q in (result.Z, result.Y) for q in Q for part in (real, imag))
+        end
+    end
+
+    @testset "a pressed strand at a measured wire radius and a measured container" begin
+        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
+        air = Material(:insulator, Inf)
+        function μ(a, R)
+            design = build(CableDesign, "pressed",
+                Terminal(:core,
+                    stranded(copper; shape = Circle(a), n = (1, 6), lay = LayRatio(12),
+                        boundary = Circle(R), fill = air,
+                        packing = PowerDiagram())))
+            return make_blueprint(design).material[1].mu_r
+        end
+        a, R = 1.05e-3, 2.8 * 1.05e-3
+        # The uncertainty is the derivative times the uncertainty of the radius. Julia
+        # 1.12.7 on x86_64 Linux gave relative differences of 1.8e-8 at most against
+        # central differences at h = 1e-5 of the radius.
+        for (f, x) in ((x -> μ(x, R), a), (x -> μ(a, x), R))
+            h = 1e-5 * x
+            @test Measurements.uncertainty(f(measurement(x, 1e-3 * x))) ≈
+                  abs(f(x + h) - f(x - h)) / 2h * 1e-3 * x rtol = 1e-6
+        end
+    end
+
+    @testset "a packed strand at a measured wire radius and a measured container" begin
+        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
+        air = Material(:insulator, Inf)
+        function μ(a, R)
+            sector = LineCableModels.Sector(
+                0, R, deg2rad(119.0), 1.1e-3 / sind(60), 1.02e-3, Placement(0, 0))
+            design = build(CableDesign, "packed",
+                Terminal(:core,
+                    stranded(copper; shape = Circle(a), n = (1, 6, 12), lay = LayRatio(12),
+                        boundary = sector, fill = air)))
+            return make_blueprint(design).material[1].mu_r
+        end
+        a, R = 1.0e-3, 10.24e-3
+        # The uncertainty is the derivative times the uncertainty of the radius. Julia
+        # 1.12.7 on x86_64 Linux gave relative differences of 1.2e-8 at most against
+        # central differences at h = 1e-7 of the radius.
+        for (f, x) in ((x -> μ(x, R), a), (x -> μ(a, x), R))
+            h = 1e-7 * x
+            @test Measurements.uncertainty(f(measurement(x, 1e-3 * x))) ≈
+                  abs(f(x + h) - f(x - h)) / 2h * 1e-3 * x rtol = 1e-6
         end
     end
 
@@ -405,17 +460,14 @@ end
             Pin = Array{Complex{Measurement{Float64}}, 3}(undef, n, n, nf),
             Zg = Array{Complex{Measurement{Float64}}, 3}(undef, c, c, nf),
             Pg = Array{Complex{Measurement{Float64}}, 3}(undef, c, c, nf))
-        options = LineCableModels.ComputationOptions(Engine.LCMBackend; trace = true)
+        options = LineCableModels.ComputationOptions(Engine.LCMBackend, typeof(formulation); trace = true)
         JET.@test_opt target_modules=(LineCableModels,) Engine.solve!(
             Z, Y, trace, problem, input, formulation, buffers, options)
-        # The check reads the nominal values of an uncertain problem. The order counts the terms
-        # of a sum and keeps its integer type.
+        # The check reads the nominal values of an uncertain problem.
         given = @inferred Engine.domain(problem, formulation.options)
         tubes = @inferred Engine.domain(input, problem)
         presented = merge(given, tubes)
-        @test all(eltype(presented[key]) === Float64
-        for key in keys(presented) if key !== :order)
-        @test eltype(presented.order) === Int
+        @test all(eltype(presented[key]) === Float64 for key in keys(presented))
         @test (@inferred LineCableModels.validate(presented, formulation)) === presented
         JET.@test_opt target_modules=(LineCableModels,) Engine.domain(problem, formulation.options)
         JET.@test_opt target_modules=(LineCableModels,) Engine.domain(input, problem)

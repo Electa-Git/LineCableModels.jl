@@ -1,13 +1,15 @@
 """
 $(TYPEDEF)
 
-Select the formulas for a coaxial line-parameters computation, with the longitudinal
-wavenumber `Γ` \\[1/m\\] and matrix reductions as options.
-Equal earth formulas share one block at each frequency.
+Select the formulas for a coaxial line-parameters computation, with the matrix reductions as
+options. Equal earth formulas share one block at each frequency.
 
 $(TYPEDFIELDS)
 """
+# The slot `modes` is the first parameter, so that `CoaxialFormulation{<:Modes.Formula}` keeps
+# the bounds of the others.
 struct CoaxialFormulation{
+    M <: Union{Tuple{}, Modes.Formula},
     I <: InternalImpedance.Formula,
     D <: InsulationImpedance.Formula,
     K <: InsulationAdmittance.Formula,
@@ -41,14 +43,16 @@ struct CoaxialFormulation{
     earth_properties::P
     "Model of the equivalent earth of the layers below the air."
     equivalent_earth::E
+    "Formula that continues the modes from one frequency to the next, or none, `()`."
+    modes::M
     "Distinct formulas of the slots, computed once at construction."
     formulas::L
-    "Options: the longitudinal wavenumber `Γ` \\[1/m\\] and the reductions."
+    "Options: the reductions."
     options::O
     function CoaxialFormulation(
             internal_impedance::I, insulation_impedance::D, insulation_admittance::K,
             semicon_admittance::S, earth_impedance::Z, earth_admittance::Y, shunt::U,
-            resistivity::R, earth_properties::P, equivalent_earth::E,
+            resistivity::R, earth_properties::P, equivalent_earth::E, modes::M,
             options::O) where {
             I <: InternalImpedance.Formula,
             D <: InsulationImpedance.Formula,
@@ -60,29 +64,34 @@ struct CoaxialFormulation{
             R <: Resistivity.Formula,
             P <: EarthProperties.Formula,
             E <: EarthProperties.Formula,
+            M <: Union{Tuple{}, Modes.Formula},
             O <: FormulationOptions{CoaxialFormulation}
     }
         map(formula -> validate(formula, impedance!), earth_impedance)
         map(formula -> validate(formula, potential!), earth_admittance)
+        validate(internal_impedance, insulation_impedance)
         validate((Tuple(earth_impedance)..., Tuple(earth_admittance)...), CoaxialFormulation)
         validate(earth_properties, EarthLayer)
         validate(equivalent_earth, EarthModel)
+        # The distinct formulas of the slots, without none, `()`.
         formulas = foldl(
-            (found, formula) -> any(f -> f == formula, found) ? found : (found..., formula),
+            (found,
+                formula) -> formula === () || any(f -> f == formula, found) ? found :
+                            (found..., formula),
             (internal_impedance, insulation_impedance,
                 insulation_admittance, semicon_admittance,
                 Tuple(earth_impedance)..., Tuple(earth_admittance)..., shunt, resistivity,
-                earth_properties, equivalent_earth);
+                earth_properties, equivalent_earth, modes);
             init = ())
-        return new{I, D, K, S, Z, Y, U, R, P, E, typeof(formulas), O}(
+        return new{M, I, D, K, S, Z, Y, U, R, P, E, typeof(formulas), O}(
             internal_impedance, insulation_impedance, insulation_admittance, semicon_admittance,
             earth_impedance, earth_admittance, shunt, resistivity, earth_properties,
-            equivalent_earth, formulas, options)
+            equivalent_earth, modes, formulas, options)
     end
 end
 
 function defaults(::Type{CoaxialFormulation})
-    return (Γ = complex(0.0), bundle = true, kron = true, transposition = false, order = 0)
+    return (bundle = true, kron = true, transposition = false)
 end
 
 """
@@ -108,13 +117,18 @@ equal formulas.
 - `earth_properties`: frequency law of each earth layer. Default: `:constant`.
 - `equivalent_earth`: model of the equivalent earth of the layers below the air. Default:
   `:bottommost`.
-- `Γ`: longitudinal wavenumber \\[1/m\\], one value or one per frequency. Default: `0`.
+- `modes`: formula that continues the modes from one frequency to the next, a formula of
+  [`Modes`](@ref). Default: none, `()`.
 - `bundle`: merge conductors with the same positive connection index. Default: `true`.
 - `kron`: remove conductors with connection index zero by [`eliminate!`](@ref). Default:
   `true`.
 - `transposition`: apply ideal cyclic transposition. Default: `false`.
-- `order`: highest harmonic order of the field around each member of an interior that the
-  recipes keep. Default: `0`.
+
+An earth-return formula that reads the longitudinal wavenumber takes the prescribed one as
+its option `Γ`. The option is one value \\[1/m\\], or a medium as an [`EarthLayer`](@ref),
+whose propagation constant the formula takes at each frequency. The earth formulas of one
+formulation prescribe the same wavenumber. Where none prescribes one, the computation takes
+`Γ = 0`.
 
 # Returns
 
@@ -122,9 +136,16 @@ equal formulas.
 
 # Notes
 
-At `order = 0` the recipes keep the field that is uniform around each conductor. That field
-leaves out the proximity of the members to each other and to their bore. A system of
-concentric cables does not read `order`.
+A formula that computes at a harmonic order takes the option `order`, default 0, the highest
+order of the field around each member of an interior. The internal-impedance formula
+`:schelkunoff1934` takes it, and so does every insulation-impedance and shunt formula. The
+impedances take the order of the internal-impedance and the insulation-impedance formulas,
+which must be equal, and the potential coefficients that of the shunt formula. At order 0 the
+field is uniform around each conductor, which leaves out the proximity of the members to each
+other and to their bore.
+
+The orders enter the interior of a bore alone. Between separate cables, the earth formulas take
+each cable as a current on its axis, which leaves out their proximity at every order.
 
 # Errors
 
@@ -134,14 +155,18 @@ concentric cables does not read `order`.
 - Throws `DomainError` for an earth formula that does not give the quantity of its slot.
 - Throws `DomainError` for a model of the equivalent earth in `earth_properties`, or a law in
   `equivalent_earth`.
-- Throws `DomainError` when `Γ` is empty or nonfinite.
-- Throws `DomainError` when `order` is negative.
+- Throws `DomainError` when an earth formula prescribes a nonfinite `Γ`.
+- Throws `ArgumentError` when two earth formulas prescribe different `Γ`.
+- Throws `ArgumentError` when the internal-impedance and the insulation-impedance formulas
+  have different orders.
+- Throws `DomainError` when the option `order` of a formula is negative.
 """
 function CoaxialFormulation(;
         internal_impedance = :default, insulation_impedance = :default,
         insulation_admittance = :default, semicon_admittance = :default,
         earth_impedance = :default, earth_admittance = :default, shunt = :default,
-        resistivity = :default, earth_properties = :default, equivalent_earth = :default, kw...)
+        resistivity = :default, earth_properties = :default, equivalent_earth = :default,
+        modes = (), kw...)
     return CoaxialFormulation(
         select(CoaxialFormulation, Val(:internal_impedance), internal_impedance),
         select(CoaxialFormulation, Val(:insulation_impedance), insulation_impedance),
@@ -153,6 +178,7 @@ function CoaxialFormulation(;
         select(CoaxialFormulation, Val(:resistivity), resistivity),
         select(CoaxialFormulation, Val(:earth_properties), earth_properties),
         select(CoaxialFormulation, Val(:equivalent_earth), equivalent_earth),
+        select(CoaxialFormulation, Val(:modes), modes),
         FormulationOptions(CoaxialFormulation; kw...))
 end
 
@@ -183,9 +209,16 @@ function validate(earth::Tuple{EarthReturn.Formula{ID}, EarthReturn.Formula{ID}}
     return earth
 end
 
-# Formulas of two identifiers give each the quantity of its own slot.
-function validate(earth::Tuple{EarthReturn.Formula, EarthReturn.Formula},
-        ::Type{CoaxialFormulation})
+# Formulas of two identifiers give each the quantity of its own slot. Where both read the
+# longitudinal wavenumber, they prescribe the same one: a computation has one point. A formula
+# reads it where it declares the option `Γ`.
+function validate(earth::Tuple{EarthReturn.Formula{A}, EarthReturn.Formula{B}},
+        ::Type{CoaxialFormulation}) where {A, B}
+    all(id -> haskey(defaults(EarthReturn.Formula{id}), :Γ), (A, B)) &&
+        Γx(first(earth)) != Γx(last(earth)) &&
+        throw(ArgumentError(
+            "the earth formulas :$A and :$B prescribe different Γ; the earth formulas of one " *
+            "formulation prescribe the same longitudinal wavenumber"))
     return earth
 end
 
@@ -203,11 +236,13 @@ $(TYPEDEF)
 
 Select the material laws for a finite-element line-parameters computation, with the
 longitudinal wavenumber `Γ` \\[1/m\\] and matrix reductions as options. The Gmsh extension
-supplies the field solver.
+supplies the field solver. With a formula in the slot `modes`, the computation gives the line
+in its modes.
 
 $(TYPEDFIELDS)
 """
 struct FEM{
+    M <: Union{Tuple{}, Modes.Formula},
     K <: InsulationAdmittance.Formula,
     S <: SemiconAdmittance.Formula,
     R <: Resistivity.Formula,
@@ -226,33 +261,48 @@ struct FEM{
     earth_properties::P
     "Model of the equivalent earth of the layers below the air."
     equivalent_earth::E
+    "Formula that continues the modes from one frequency to the next, or none, `()`."
+    modes::M
     "Formulas of the slots, which a computation validates against its problem."
     formulas::L
     "Options: the longitudinal wavenumber `Γ` \\[1/m\\] and the reductions."
     options::O
     function FEM(insulation_admittance::K, semicon_admittance::S, resistivity::R,
-            earth_properties::P, equivalent_earth::E,
+            earth_properties::P, equivalent_earth::E, modes::M,
             options::O) where {
             K <: InsulationAdmittance.Formula,
             S <: SemiconAdmittance.Formula,
             R <: Resistivity.Formula,
             P <: EarthProperties.Formula,
             E <: EarthProperties.Formula,
+            M <: Union{Tuple{}, Modes.Formula},
             O <: FormulationOptions{FEM}
     }
         validate(earth_properties, EarthLayer)
         validate(equivalent_earth, EarthModel)
-        formulas = (insulation_admittance, semicon_admittance, resistivity,
+        # The laws, of five families, and the formula of the modes where the slot has one.
+        laws = (insulation_admittance, semicon_admittance, resistivity,
             earth_properties, equivalent_earth)
-        return new{K, S, R, P, E, typeof(formulas), O}(
+        formulas = modes === () ? laws : (laws..., modes)
+        return new{M, K, S, R, P, E, typeof(formulas), O}(
             insulation_admittance, semicon_admittance, resistivity,
-            earth_properties, equivalent_earth, formulas, options)
+            earth_properties, equivalent_earth, modes, formulas, options)
     end
 end
 
 function defaults(::Type{FEM})
-    return (Γ = complex(0.0), bundle = true, kron = true, transposition = false)
+    return (Γ = (), bundle = true, kron = true, transposition = false)
 end
+
+# The prescription of a coaxial formulation is that of its earth formulas, one longitudinal
+# wavenumber or none. The prescription of a finite-element formulation is the value of its
+# option.
+function Γx(formulation::CoaxialFormulation)
+    return foldl((a, b) -> a === () ? b : a,
+        map(Γx,
+            (Tuple(formulation.earth_impedance)..., Tuple(formulation.earth_admittance)...)))
+end
+Γx(formulation::FEM) = formulation.options.Γ
 
 """
 $(TYPEDSIGNATURES)
@@ -269,7 +319,11 @@ Other keywords set the formulation options.
 - `earth_properties`: frequency law of each earth layer. Default: `:constant`.
 - `equivalent_earth`: model of the equivalent earth of the layers below the air. Default:
   `:bottommost`.
-- `Γ`: longitudinal wavenumber \\[1/m\\], one value or one per frequency. Default: `0`.
+- `modes`: formula that continues the modes from one frequency to the next, a formula of
+  [`Modes`](@ref). Default: none, `()`.
+- `Γ`: longitudinal wavenumber \\[1/m\\]: one value, or the [`EarthLayer`](@ref) of a medium,
+  whose propagation constant it then is. Default: none, `()`. Without a formula in `modes`,
+  none computes at `Γ = 0`. With one, the modes solve `Γ`.
 - `bundle`: merge conductors with the same positive connection index. Default: `true`.
 - `kron`: remove conductors with connection index zero by [`eliminate!`](@ref). Default:
   `true`.
@@ -284,18 +338,21 @@ Other keywords set the formulation options.
 - Throws `ArgumentError` for an unknown formula identifier or option.
 - Throws `DomainError` for a model of the equivalent earth in `earth_properties`, or a law in
   `equivalent_earth`.
-- Throws `DomainError` when `Γ` is empty or nonfinite.
+- Throws `DomainError` when `Γ` is nonfinite.
 """
 function FEM(; insulation_admittance = :default, semicon_admittance = :default,
-        resistivity = :default, earth_properties = :default, equivalent_earth = :default, kw...)
+        resistivity = :default, earth_properties = :default, equivalent_earth = :default,
+        modes = (), kw...)
     return FEM(select(FEM, Val(:insulation_admittance), insulation_admittance),
         select(FEM, Val(:semicon_admittance), semicon_admittance),
         select(FEM, Val(:resistivity), resistivity),
         select(FEM, Val(:earth_properties), earth_properties),
-        select(FEM, Val(:equivalent_earth), equivalent_earth), FormulationOptions(FEM; kw...))
+        select(FEM, Val(:equivalent_earth), equivalent_earth),
+        select(FEM, Val(:modes), modes), FormulationOptions(FEM; kw...))
 end
 
-# A Symbol lifts to its tag and a pair to its tag with options. A formula stands.
+# A Symbol lifts to its tag and a pair to its tag with options. A formula stands, and so does
+# none, `()`, which the struct admits only in a slot whose bound includes `Tuple{}`.
 function select(
         ::Type{F}, slot::Val, id::Symbol) where {F <: Union{CoaxialFormulation, FEM}}
     return select(F, slot, Val(id))
@@ -305,13 +362,15 @@ function select(::Type{F}, slot::Val,
     return select(F, slot, Val(first(selection)); last(selection)...)
 end
 function select(::Type{F}, ::Val,
-        formula::AbstractFormulation) where {F <: Union{CoaxialFormulation, FEM}}
+        formula::Union{AbstractFormulation, Tuple{}}) where {F <:
+                                                             Union{CoaxialFormulation, FEM}}
     return formula
 end
-# An identifier lifts through the family of the slot, which the struct declares.
+# An identifier lifts through the family of the slot: the formulas that the struct declares
+# there.
 function select(::Type{F}, ::Val{S}, ::Val{ID};
         kw...) where {F <: Union{CoaxialFormulation, FEM}, S, ID}
-    return fieldtype(F, S)(Val(ID); kw...)
+    return typeintersect(fieldtype(F, S), AbstractFormulation)(Val(ID); kw...)
 end
 
 # The default formula of each slot, the one place it is read and changed.
@@ -379,56 +438,10 @@ function select(::Type{CoaxialFormulation},
         map(place -> select(CoaxialFormulation, slot, place).air, selection))
 end
 
-# Γ is one finite value, or one finite value per frequency.
-function validate(options::FormulationOptions{<:Union{CoaxialFormulation, FEM}})
-    Γ = options.Γ
-    !isempty(Γ) && all(isfinite, Γ) || throw(DomainError(Γ,
-        "the option Γ must be finite: one value, or one value per frequency"))
-    return options
-end
-
-# The highest order is a nonnegative integer, and the method of every formulation checks Γ.
-function validate(options::FormulationOptions{CoaxialFormulation})
-    options.order >= 0 || throw(DomainError(options.order,
-        "the option order must be a nonnegative integer: the highest harmonic order of the field around a member that the recipes keep"))
-    invoke(validate, Tuple{FormulationOptions{<:Union{CoaxialFormulation, FEM}}}, options)
-    return options
-end
-
 """
 $(TYPEDSIGNATURES)
 
-Check that a vector longitudinal wavenumber has one entry per frequency.
-
-# Arguments
-
-- `problem`: line-parameters problem.
-- `options`: options of a formulation, with a scalar or vector `Γ` \\[1/m\\].
-
-# Returns
-
-- `problem`, unchanged.
-
-# Errors
-
-- Throws `DimensionMismatch` when a `Γ` vector and the frequency vector have different
-  lengths.
-"""
-function validate(problem::LineParametersProblem,
-        options::FormulationOptions{<:Union{CoaxialFormulation, FEM}})
-    Γ = options.Γ
-    ndims(Γ) == 0 || length(Γ) == length(problem.frequencies) ||
-        throw(DimensionMismatch(
-            "the option Γ has $(length(Γ)) values for $(length(problem.frequencies)) " *
-            "frequencies"))
-    return problem
-end
-
-"""
-$(TYPEDSIGNATURES)
-
-Check the options of the formulation against the frequencies, and the problem against each
-formula of the formulation.
+Check the problem against each formula of the formulation.
 
 # Arguments
 
@@ -441,7 +454,7 @@ formula of the formulation.
 
 # Errors
 
-- Throws the errors of [`validate(problem, options)`](@ref validate) and
+- Throws the errors of
   [`validate(problem, ::EarthReturn.Formula{:martins2026})`](@ref validate).
 - Throws `DomainError` when a terminal has no conductor region of finite resistivity.
   The internal-impedance formula computes the surfaces of a tube of finite resistivity.
@@ -450,7 +463,6 @@ formula of the formulation.
 """
 function validate(problem::LineParametersProblem,
         formulation::Union{CoaxialFormulation, FEM})
-    validate(problem, formulation.options)
     map(formula -> validate(problem, formula), formulation.formulas)
     return problem
 end
@@ -495,8 +507,6 @@ $(TYPEDSIGNATURES)
 
 Check the interiors of the input for the recipes of the formulation at the frequencies of the
 problem, before the loop.
-Check the consecutive conductors of one assembly for an interval of no width between them,
-decided on `nominal` within `tolerance`.
 The data model's `isdisjoint`, `⊆` and `istangent` predicates compare `nominal` positions
 and radii to decide whether the circles overlap or touch within `tolerance`.
 
@@ -512,8 +522,8 @@ shielded by that member's conductor.
 
 # Arguments
 
-- `input`: numerical input of the cables, with the members of each assembly.
-- `formulation`: coaxial formulation, with the option `order` and its formulas.
+- `input`: numerical input of the cables, with the members of each stack.
+- `formulation`: coaxial formulation, with its formulas and their orders.
 - `problem`: line-parameters problem, with its frequencies and temperature.
 
 # Returns
@@ -522,83 +532,70 @@ shielded by that member's conductor.
 
 # Errors
 
-- Throws `ArgumentError` when two terminals of one assembly are in contact with no dielectric between them.
-- Throws `ArgumentError` when an assembly has members and a conductor, and no region around
-  the members.
-- Throws `ArgumentError` when `order ≥ 1` and the bodies of two members overlap, or a
-  member's body overlaps the bore's.
-- Throws `ArgumentError` when `order ≥ 1` and the outermost conductor of a member touches
-  that of another member or the bore's conductor.
-- Throws `ArgumentError` when `order ≥ 1`, an interior has members, and the formula of the
-  slot `internal_impedance` gives the surface impedances at order 0 alone.
+- Throws `ArgumentError` above order 0 when the bodies of two members overlap, or a member's
+  body overlaps the bore's.
+- Throws `ArgumentError` above order 0 when the outermost conductor of a member touches that
+  of another member or the bore's conductor.
 """
 function validate(input::CoaxialInput, formulation::CoaxialFormulation,
         problem::LineParametersProblem)
-    for a in eachindex(input.assemblies),
-        i in first(input.assemblies[a]):(last(input.assemblies[a]) - 1)
-
-        abs(nominal(input.r_ins_ex[i]) - nominal(input.r_ex[i])) <=
-        tolerance(max(nominal(input.r_ins_ex[i]), nominal(input.r_ex[i]))) &&
-            throw(ArgumentError(
-                "conductors $(input.label[i]) and $(input.label[i + 1]) are in contact with no dielectric between them and cannot be two terminals. A dielectric between two terminals is a region of the design between them. Metal of one phase in contact is one terminal."))
-    end
-    N = formulation.options.order
+    # The impedances take the order of the insulation-impedance formula, the potentials that of
+    # the shunt.
+    orders = (
+        formulation.insulation_impedance.options.order, formulation.shunt.options.order)
     θ = problem.temperature
     for (a, members) in enumerate(input.members)
         isempty(members) && continue
-        bore = input.label[first(input.assemblies[a])]
-        isempty(input.interior_ranges[a]) && throw(ArgumentError(
-            "no region lies around the members of $bore: the coaxial formulation takes the medium of the gap between the members and that conductor from it"))
-        N == 0 && continue
-        labels = [input.label[last(input.assemblies[m])] for m in members]
+        bore = input.label[first(input.stacks[a])]
+        all(iszero, orders) && continue
+        labels = [input.label[last(input.stacks[m])] for m in members]
         centers = [nominal.(input.positions[m] .- input.positions[a]) for m in members]
-        validate(formulation.internal_impedance, impedance!, N)
         filler = input.dielectric_material[first(input.interior_ranges[a])]
-        κ_f = [nominal(admittivity(formulation, filler, f, θ)) for f in problem.frequencies]
+        ŷ_f = [nominal(admittivity(formulation, filler, f, θ)) for f in problem.frequencies]
         distinct = [nominal(medium.mu_r) != nominal(filler.mu_r) ||
-                    any(nominal(admittivity(formulation, medium, f, θ)) != κ
-                    for (f, κ) in zip(problem.frequencies, κ_f))
+                    any(nominal(admittivity(formulation, medium, f, θ)) != ŷ
+                    for (f, ŷ) in zip(problem.frequencies, ŷ_f))
                     for medium in input.dielectric_material]
         radii = [nominal(maximum(
                      (input.dielectric_r_ex[l]
-                     for l in input.dielectric_ranges[last(input.assemblies[m])]
+                     for l in input.dielectric_ranges[last(input.stacks[m])]
                      if distinct[l]);
-                     init = input.r_ex[last(input.assemblies[m])])) for m in members]
+                     init = input.r_ex[last(input.stacks[m])])) for m in members]
         c = nominal(minimum(
             (input.dielectric_r_in[l]
             for l in input.interior_ranges[a][2:end] if distinct[l]);
-            init = input.r_in[first(input.assemblies[a])]))
+            init = input.r_in[first(input.stacks[a])]))
         bodies = [Circle(radius, Placement(center...))
                   for (radius, center) in zip(radii, centers)]
-        metal = [Circle(nominal(input.r_ex[last(input.assemblies[m])]), Placement(center...))
+        metal = [Circle(nominal(input.r_ex[last(input.stacks[m])]), Placement(center...))
                  for (m, center) in zip(members, centers)]
-        wall = Circle(nominal(input.r_in[first(input.assemblies[a])]))
+        wall = Circle(nominal(input.r_in[first(input.stacks[a])]))
         for j in eachindex(members)
             for i in 1:(j - 1)
                 isdisjoint(bodies[i], bodies[j]) ||
                     throw(ArgumentError(
-                        "the body of the member $(labels[i]), of radius $(radii[i]) m, reaches the body of the member $(labels[j]), of radius $(radii[j]) m, at $(hypot((centers[i] .- centers[j])...)) m between their axes in the interior of $bore: the expansions about their axes diverge above order 0; order = 0 computes them"))
+                        "the body of the member $(labels[i]), of radius $(radii[i]) m, reaches the body of the member $(labels[j]), of radius $(radii[j]) m, at $(hypot((centers[i] .- centers[j])...)) m between their axes in the interior of $bore: the expansions about their axes diverge above order 0; `order = 0` in the insulation-impedance formula and in the shunt formula computes them"))
                 istangent(metal[i], metal[j]) &&
                     throw(ArgumentError(
-                        "the conductor $(labels[i]), of radius $(metal[i].r) m, touches the conductor $(labels[j]), of radius $(metal[j].r) m, at $(hypot((centers[i] .- centers[j])...)) m between their axes in the interior of $bore: the expansions about their axes diverge above order 0; order = 0 computes them"))
+                        "the conductor $(labels[i]), of radius $(metal[i].r) m, touches the conductor $(labels[j]), of radius $(metal[j].r) m, at $(hypot((centers[i] .- centers[j])...)) m between their axes in the interior of $bore: the expansions about their axes diverge above order 0; `order = 0` in the insulation-impedance formula and in the shunt formula computes them"))
             end
             bodies[j] ⊆ Circle(c) ||
                 throw(ArgumentError(
-                    "the body of the member $(labels[j]), of radius $(radii[j]) m at $(hypot(centers[j]...)) m from the axis, reaches the body of its bore $bore, of inner radius $c m: the expansions about the axes diverge above order 0; order = 0 computes them"))
+                    "the body of the member $(labels[j]), of radius $(radii[j]) m at $(hypot(centers[j]...)) m from the axis, reaches the body of its bore $bore, of inner radius $c m: the expansions about the axes diverge above order 0; `order = 0` in the insulation-impedance formula and in the shunt formula computes them"))
             istangent(metal[j], wall) &&
                 throw(ArgumentError(
-                    "the conductor $(labels[j]), of radius $(metal[j].r) m at $(hypot(centers[j]...)) m from the axis, touches its bore $bore, of inner radius $(wall.r) m: the expansions about the axes diverge above order 0; order = 0 computes them"))
+                    "the conductor $(labels[j]), of radius $(metal[j].r) m at $(hypot(centers[j]...)) m from the axis, touches its bore $bore, of inner radius $(wall.r) m: the expansions about the axes diverge above order 0; `order = 0` in the insulation-impedance formula and in the shunt formula computes them"))
         end
         for m in members
             isempty(input.members[m]) ||
-                @warn("the coaxial formulation computes the impedances above order 0 of the interior of $(input.label[first(input.assemblies[m])]) as shielded by that conductor from the interior around it: the field that crosses that conductor is left out")
+                @warn("the coaxial formulation computes the $(join(("impedances", "potentials")[collect(orders .> 0)], " and ")) above order 0 of the interior of $(input.label[first(input.stacks[m])]) as shielded by that conductor from the interior around it: the field that crosses that conductor is left out")
         end
     end
     return input
 end
 
-# The quantities of a problem and of a formulation's Γ: the hull of each one's nominal values,
-# empty where the problem has none.
+# The quantities of a problem are the hull of each one's nominal values, empty where the
+# problem has none. The record of options selects the method, which does not read the options.
 function domain(problem::LineParametersProblem{T},
         options::FormulationOptions{<:Union{CoaxialFormulation, FEM}}) where {T <: Real}
     N = typeof(nominal(zero(T)))
@@ -606,20 +603,9 @@ function domain(problem::LineParametersProblem{T},
     return (
         frequencies = ClosedInterval(nominal(first(frequencies)), nominal(last(frequencies))),
         mu_r_earth = ClosedInterval(extrema(layer -> nominal(layer.mu_r), Base.tail(earth.layers))...),
-        Γ = ClosedInterval(extrema(z -> abs(nominal(z)), options.Γ)...),
         Δθ = ClosedInterval(extrema(N[nominal(abs(temperature - region.source.material.T0))
                                       for region in system.regions
-                                      if region.source.material isa
-                                         Material{<:Real, :conductor}])...))
-end
-
-# The quantities of every formulation, and the highest order that the recipes keep.
-function domain(problem::LineParametersProblem,
-        options::FormulationOptions{CoaxialFormulation})
-    presented = invoke(domain,
-        Tuple{LineParametersProblem, FormulationOptions{<:Union{CoaxialFormulation, FEM}}},
-        problem, options)
-    return merge(presented, (order = ClosedInterval(options.order, options.order),))
+                                      if region.source.material isa CONDUCTOR])...))
 end
 
 # A formula without a declaration holds for every value.
@@ -656,7 +642,7 @@ function Base.nameof(::Union{
         InternalImpedance.Formula{ID}, InsulationImpedance.Formula{ID},
         InsulationAdmittance.Formula{ID}, SemiconAdmittance.Formula{ID},
         EarthReturn.Formula{ID}, Shunt.Formula{ID}, Resistivity.Formula{ID},
-        EarthProperties.Formula{ID}}) where {ID}
+        EarthProperties.Formula{ID}, Modes.Formula{ID}}) where {ID}
     return ID
 end
 

@@ -25,11 +25,15 @@ struct LineParameters{T <: Real, F <: AbstractFormulation, N <: NamedTuple}
     "Formulation that computed the result."
     formulation::F
     """
-    The backend's matrices that build `Z` and `Y`, each an `Array{Complex{T}, 3}` whose last
-    index is the frequency, or empty when the computation did not keep them. A backend's
-    trace has one type whether or not the computation keeps them. For [`LCMBackend`](@ref),
-    `Zin` \\[Ω/m\\] and `Pin` \\[m/F\\] are the matrices inside the cables, by conductor.
-    `Zg` \\[Ω/m\\] and `Pg` \\[m/F\\] are the matrices of the earth return, by cable.
+    The matrices that build `Z` and `Y`. Each is an `Array{Complex{T}, 3}` whose last index
+    is the frequency, and it is empty when the computation did not keep it. The trace has
+    one type on every backend, whether or not the computation keeps the matrices.
+
+    - `Z` \\[Ω/m\\] and `P` \\[m/F\\]: by conductor, before the bundle and Kron reductions.
+    - `Zin` \\[Ω/m\\] and `Pin` \\[m/F\\]: inside the cables, by conductor.
+    - `Zg` \\[Ω/m\\] and `Pg` \\[m/F\\]: of the earth return, by cable.
+
+    [`GmshBackend`](@ref) keeps `Z` and `P`, and its other four arrays are empty.
     """
     trace::N
     function LineParameters{T}(Z::Array{Complex{T}, 3}, Y::Array{Complex{T}, 3},
@@ -92,4 +96,145 @@ function validate(result::LineParameters)
               "$(nominal(result.frequencies[last(nonpassive)])) Hz; the results may be " *
               "nonphysical"
     return result
+end
+
+"""
+$(TYPEDEF)
+
+Store a line in its modes. The record keeps the line parameters and the roots of the modal
+equation in two sets. It also keeps the characteristic admittance of the line and the
+propagation of its currents over its length. The first set contains the modes of the line,
+one per conductor. The second contains a root near the TM pole of the air-earth interface,
+attached to the interface [Olsen1978](@cite). The voltage vectors of the modes are
+``\\mathbf T_v = \\mathbf Z \\mathbf T_i \\boldsymbol\\Gamma^{-1}``, with ``\\mathbf T_i`` the
+current vectors and ``\\boldsymbol\\Gamma`` the propagation constants of `roots[1]`. At a
+frequency of `parameters`,
+
+```math
+\\mathbf Z \\mathbf T_i = \\mathbf T_v \\boldsymbol\\Gamma, \\qquad
+\\mathbf Y \\mathbf T_v = \\mathbf T_i \\boldsymbol\\Gamma.
+```
+
+$(TYPEDFIELDS)
+"""
+struct PropagationParameters{P <: LineParameters, F <: AbstractVector{<:Real},
+    R <: NTuple{2, NamedTuple{(:Γ, :Ti)}}, C <: AbstractArray{<:Complex, 3},
+    D <: AbstractArray{<:Complex, 3}}
+    "Series impedance and shunt admittance of the line, at the frequencies where its modes form them."
+    parameters::P
+    "Frequencies of the modes \\[Hz\\]."
+    frequencies::F
+    """
+    The roots of the modal equation in two sets. Each set holds `Γ` \\[1/m\\], by root and
+    frequency, and the current vectors `Ti`, by conductor, root and frequency, with a largest
+    entry of one. An entry is NaN where its search did not find a root.
+
+    - `roots[1]`: the modes, one per conductor. At a frequency of `parameters`, `Γ` is the
+      propagation constant of each mode.
+    - `roots[2]`: the root that issues from the TM pole of the interface, which the loop
+      seeks under the control `tm_pole`. Without that control the set is NaN. Under a
+      prescription the modal matrix has no such pole, and the set is NaN too.
+    """
+    roots::R
+    """
+    The characteristic admittance ``\\mathbf T_i \\mathbf T_v^{-1}`` \\[S\\], one matrix per
+    frequency of `parameters`.
+    """
+    Yc::C
+    """
+    Propagation of the currents over the length ``\\ell`` of the line,
+    ``\\mathbf T_i e^{-\\boldsymbol\\Gamma \\ell} \\mathbf T_i^{-1}``, one matrix per frequency
+    of `parameters`.
+    """
+    H::D
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Build the record of a line in its modes from its line parameters and its roots. At each
+frequency of `parameters`, with ``\\mathbf T_i`` the current vectors and
+``\\boldsymbol\\Gamma`` the propagation constants of `roots[1]`,
+
+```math
+\\mathbf Y_c = \\mathbf T_i \\left(\\mathbf Z \\mathbf T_i
+\\boldsymbol\\Gamma^{-1}\\right)^{-1}, \\qquad
+\\mathbf H = \\mathbf T_i e^{-\\boldsymbol\\Gamma \\ell} \\mathbf T_i^{-1},
+```
+
+where ``\\ell`` is the length of the line.
+
+# Arguments
+
+- `parameters`: series impedance and shunt admittance of the line, at the frequencies where
+  its modes form them.
+- `frequencies`: frequencies of the modes \\[Hz\\]. They include those of `parameters`.
+- `roots`: the roots of the modal equation in two sets, each with `Γ` \\[1/m\\] and `Ti`.
+
+# Returns
+
+- A [`PropagationParameters`](@ref) record, with `Yc` \\[S\\] and `H` computed.
+"""
+function PropagationParameters(
+        parameters::LineParameters, frequencies::AbstractVector{<:Real},
+        roots::NTuple{2, NamedTuple{(:Γ, :Ti)}})
+    (; Γ, Ti) = roots[1]
+    Yc = similar(parameters.Z)
+    H = similar(Yc)
+    for (j, k) in enumerate(findall(in(parameters.frequencies), frequencies))
+        Tk = view(Ti,:,:,k)
+        Yc[:, :, j] = Tk / (view(parameters.Z,:,:,j) * Tk / Diagonal(view(Γ, :, k)))
+        H[:, :, j] = Tk * Diagonal(exp.(-view(Γ, :, k) .* parameters.line_length)) / Tk
+    end
+    return PropagationParameters(parameters, frequencies, roots, Yc, H)
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Return the real part of the root of each mode, ``\\alpha = \\operatorname{Re} \\Gamma``. At a
+frequency of the line parameters, it is the attenuation constant of the mode.
+
+# Arguments
+
+- `propagation`: the line in its modes.
+
+# Returns
+
+- The attenuation constants \\[Np/m\\], mode × frequency, NaN where a search did not find a root.
+"""
+alpha(propagation::PropagationParameters) = real.(propagation.roots[1].Γ)
+
+"""
+$(TYPEDSIGNATURES)
+
+Return the imaginary part of the root of each mode, ``\\beta = \\operatorname{Im} \\Gamma``.
+At a frequency of the line parameters, it is the phase constant of the mode.
+
+# Arguments
+
+- `propagation`: the line in its modes.
+
+# Returns
+
+- The phase constants \\[rad/m\\], mode × frequency, NaN where a search did not find a root.
+"""
+beta(propagation::PropagationParameters) = imag.(propagation.roots[1].Γ)
+
+"""
+$(TYPEDSIGNATURES)
+
+Return ``v = 2 \\pi f / \\beta`` of the root of each mode. At a frequency of the line
+parameters, it is the phase velocity of the mode.
+
+# Arguments
+
+- `propagation`: the line in its modes.
+
+# Returns
+
+- The phase velocities \\[m/s\\], mode × frequency, NaN where a search did not find a root.
+"""
+function velocity(propagation::PropagationParameters)
+    2π .* transpose(propagation.frequencies) ./ beta(propagation)
 end

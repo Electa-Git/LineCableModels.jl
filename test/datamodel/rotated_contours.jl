@@ -1,5 +1,5 @@
 using InteractiveUtils: subtypes
-using LineCableModels.BaseGeometry: Contour
+using LineCableModels.BaseGeometry: Contour, parallel, dimension
 
 include("shape_gallery.jl")
 
@@ -33,5 +33,72 @@ include("shape_gallery.jl")
         for (path, turned_path) in zip(paths, turned_paths)
         for (curve, turned_curve) in zip(path, turned_path) for t in (0, 1 / 2, 1)) <=
               bound
+    end
+end
+
+# A circle computes its area from its radius. The contour of the circle gives the area by
+# the integrals that serve every outline. The gallery has every concrete type of
+# cross-section, and each quantity below has one value by either computation. The closed
+# forms and the integrals differ by 1.1e-15 relative at most, on the area of the rectangle.
+# A coordinate of a centroid differs by 1.4e-17 m at most.
+@testset "each quantity of a shape is its contour's" begin
+    @testset "$(nameof(typeof(shape)))" for shape in shape_gallery()
+        contour = Contour(shape)
+        @test area(shape) ≈ area(contour) rtol = 1.0e-14
+        @test perimeter(shape) ≈ perimeter(contour) rtol = 1.0e-14
+        @test maximum(abs, centroid(shape) .- centroid(contour)) <= 8eps(1 / 16)
+        @test support(shape) ≈ support(contour) rtol = 1.0e-14
+        @test distance(shape) ≈ distance(contour) rtol = 1.0e-14
+        @test dimension(shape) ≈ dimension(contour) rtol = 1.0e-14
+        for φ in (0.0, 0.7, 2.1, 3.9, 5.5)
+            @test support(shape, φ) ≈ support(contour, φ) rtol = 1.0e-14
+        end
+    end
+end
+
+# An offset declares a layer around a cross-section, and the layer has two outlines. The
+# inner one is the outline of the cross-section inside it. The outer one is the parallel of
+# that outline at the thickness. Each point of an outline of the layer lies on its curve,
+# whatever method resolves the layer. Each point of the curve lies on the outline. The
+# distance across the layer is its thickness.
+#
+# A placement moves a point to the origin. The distance between the point and a path is
+# then the least `distance` of the curves of the path. Every point lies within 0.05 m of
+# the origin. A placement there has an error of 6.9e-18 m at most on a coordinate.
+@testset "the layer of an offset lies between the outline and its parallel" begin
+    bound = 16eps(1 / 16)
+    @testset "$(nameof(typeof(shape))) under $t m" for shape in shape_gallery(),
+        t in (1.0e-4, 7.0e-4)
+
+        outline = Contour(boundary(shape))
+        layer = Contour(LineCableModels.resolve(shape, Offset(t)))
+        @test length(layer.holes) == 1
+        for (drawn, expected) in ((layer.outer, parallel(outline, t).outer),
+            (only(layer.holes), outline.outer))
+            for (path, other) in ((drawn, expected), (expected, drawn))
+                @test maximum(
+                    minimum(distance(LineCableModels.resolve(Placement(-p[1], -p[2]), curve))
+                    for curve in other)
+                for p in (curve(s) for curve in path for s in 0:(1 / 8):1)) <= bound
+            end
+        end
+        @test dimension(LineCableModels.resolve(shape, Offset(t))) ≈ t atol = bound
+    end
+end
+
+# No check of the ends runs where a cross-section builds its contour. Each such method
+# closes its paths, the sector's in each of its forms.
+@testset "the contour of each shape is closed" begin
+    at = Placement(0.012, -0.007, 0.4)
+    sectors = [Sector(ri, 10.0e-3, span, apex, fillet, at)
+               for (ri, span, apex, fillet) in (
+        (0, 2π, 0, 0), (4.0e-3, 2π, 0, 0), (0, 2π / 3, 0, 0), (4.0e-3, 2π / 3, 0, 0),
+        (0, 2π / 3, 1.0e-3, 0), (4.0e-3, 2π / 3, 1.0e-3, 0),
+        (0, 2π / 3, 1.0e-3, 1.0e-3), (4.0e-3, 2π / 3, 1.0e-3, 1.0e-3))]
+    @testset "$(nameof(typeof(shape)))" for shape in
+                                            [shape_gallery(); sectors;
+                                             Annulus(0, 3.0e-3, at)]
+        contour = Contour(shape)
+        @test LineCableModels.validate(contour) === contour
     end
 end

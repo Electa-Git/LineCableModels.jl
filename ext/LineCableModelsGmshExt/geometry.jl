@@ -9,11 +9,11 @@ $(TYPEDFIELDS)
 struct Geometry{M <: FieldModel}
     "Model that supplies the regions, materials, placements, and point scale."
     model::M
-    "Registered coordinate pairs \\[m\\] and their Gmsh point tags."
+    "Drawn coordinate pairs \\[m\\] and their Gmsh point tags."
     points::Dict{NTuple{2, Float64}, Int}
     "Gmsh point tags and their registered coordinates \\[m\\]."
     positions::Dict{Int, NTuple{2, Float64}}
-    "Coordinates in \\[m\\], grouped in cells whose side has length `model.scale` \\[m\\]."
+    "Registered coordinate pairs \\[m\\], drawn or cut, in cells of side `model.scale` \\[m\\]."
     buckets::Dict{NTuple{2, Int}, Vector{NTuple{2, Float64}}}
     "Sorted endpoint tags and their Gmsh line tags."
     lines::Dict{NTuple{2, Int}, Int}
@@ -96,7 +96,7 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Return the registered coordinate pair within 64 machine spacings of `xy` \\[m\\], or its
+Return the drawn coordinate pair within 64 machine spacings of `xy` \\[m\\], or its
 rounded key. The spacing uses the largest absolute coordinate, with a minimum scale of 1 m.
 """
 function key(geometry::Geometry, xy::Tuple{Real, Real})
@@ -110,6 +110,7 @@ function key(geometry::Geometry, xy::Tuple{Real, Real})
         floor(Int, (pair[2] - tolerance) / scale):floor(Int, (pair[2] + tolerance) / scale)
 
         for stored in get(geometry.buckets, (x, y), ())
+            haskey(geometry.points, stored) || continue
             abs(stored[1] - pair[1]) <= tolerance &&
                 abs(stored[2] - pair[2]) <= tolerance && return stored
         end
@@ -136,7 +137,7 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Return the Gmsh point tag at `xy` \\[m\\]. Reuse a registered coordinate pair when it
+Return the Gmsh point tag at `xy` \\[m\\]. Reuse a drawn coordinate pair when it
 matches. New points use `geometry.model.scale` \\[m\\] as their provisional mesh size.
 """
 function point!(geometry::Geometry, xy::Tuple{Real, Real})
@@ -144,7 +145,8 @@ function point!(geometry::Geometry, xy::Tuple{Real, Real})
     return get!(geometry.points, pair) do
         scale = geometry.model.scale
         cell = (floor(Int, pair[1] / scale), floor(Int, pair[2] / scale))
-        push!(get!(Vector{NTuple{2, Float64}}, geometry.buckets, cell), pair)
+        stored = get!(Vector{NTuple{2, Float64}}, geometry.buckets, cell)
+        pair in stored || push!(stored, pair)
         tag = gmsh.model.geo.addPoint(pair[1], pair[2], 0.0, Float64(scale))
         geometry.positions[tag] = pair
         return tag
@@ -154,8 +156,10 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Draw `segment`, whose endpoints are in \\[m\\], split at registered points on it.
-Return oriented line tags. Reuse each sorted endpoint pair.
+Draw `segment`, whose endpoints are in \\[m\\]. Split it at the registered coordinate
+pairs on it: the points drawn before it and the ends of the segments cut before it. A cut
+end takes the tag of the drawn point that it matches. Return oriented line tags. Reuse each
+sorted endpoint pair.
 """
 function draw(geometry::Geometry, segment::Segment)
     a, b = segment(0), segment(1)
@@ -178,8 +182,9 @@ function draw(geometry::Geometry, segment::Segment)
             t = (px * dx + py * dy) / distance^2
             tolerance / distance < t < 1 - tolerance / distance || continue
             abs(px * dy - py * dx) <= tolerance * distance || continue
-            tag = geometry.points[xy]
+            tag = point!(geometry, xy)
             tag in (p, q) && continue
+            any(entry -> last(entry) == tag, ordered) && continue
             push!(ordered, (t, tag))
         end
     end
@@ -360,17 +365,26 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Return `geometry` unchanged: a segment lies on no circle.
+Register the two ends of `segment`, whose coordinates are in \\[m\\], and draw no point.
+`draw` splits a later segment through one of them there, whichever of the two regions that
+share the face comes first. Return `geometry`.
 """
-function cut!(geometry::Geometry, ::Segment)
+function cut!(geometry::Geometry, segment::Segment)
+    scale = geometry.model.scale
+    for xy in (segment(0), segment(1))
+        pair = key(xy...)
+        cell = (floor(Int, pair[1] / scale), floor(Int, pair[2] / scale))
+        stored = get!(Vector{NTuple{2, Float64}}, geometry.buckets, cell)
+        pair in stored || push!(stored, pair)
+    end
     return geometry
 end
 
 """
 $(TYPEDSIGNATURES)
 
-Cut the circles of every curve in `contour`, whose coordinates and radii are in \\[m\\]
-and angles in \\[rad\\]. Return `geometry`.
+Cut the circles of every curve in `contour` and register the ends of its segments.
+Coordinates and radii are in \\[m\\] and angles in \\[rad\\]. Return `geometry`.
 """
 function cut!(geometry::Geometry, contour::Contour)
     for path in (contour.outer, contour.holes...), curve in path
@@ -401,7 +415,7 @@ plan's radial placements exactly. Return `geometry`.
 function cut!(geometry::Geometry, shape::PerforatedShape)
     cut!(geometry, Contour(shape))
     plan = compartments(shape)
-    isempty(plan.holes) && return geometry
+    plan === nothing && return geometry
     cx, cy = plan.center
     inner = Circle(plan.inner_radius, Placement(cx, cy))
     outer = Circle(plan.outer_radius, Placement(cx, cy))
@@ -427,6 +441,12 @@ $(TYPEDSIGNATURES)
 Cut each pair of tangent or intersecting registered circles at their shared contacts.
 A pair is tangent when one of its circles is tangent to the other by `istangent`. Centers,
 radii, and contact coordinates are in \\[m\\]. Return `geometry`.
+
+Circles that cross at a shallow angle give their contact along them far less closely than
+across them. Where an outline has a corner at such a contact, a break of one of the circles
+lies beside the computed contact. It lies farther than the 1e-12 rad that match a break,
+and within `tolerance` along the circle. That corner is the contact, the first circle's
+where both have one.
 """
 function cut!(geometry::Geometry)
     circles = collect(keys(geometry.breaks))
@@ -449,6 +469,18 @@ function cut!(geometry::Geometry)
                        ((bx - height * uy, by + height * ux),
                 (bx + height * uy, by - height * ux))
             for xy in contacts
+                for circle in (p, q)
+                    a = atan(xy[2] - circle.at.y, xy[1] - circle.at.x)
+                    breaks = geometry.breaks[key(circle.at.x, circle.at.y, circle.r)]
+                    corner = findfirst(breaks) do stored
+                        return 1e-12 < abs(rem2pi(stored - a, RoundNearest)) <=
+                               tolerance(circle.r) / circle.r
+                    end
+                    corner === nothing && continue
+                    xy = (circle.at.x + circle.r * cos(breaks[corner]),
+                        circle.at.y + circle.r * sin(breaks[corner]))
+                    break
+                end
                 cut!(geometry, p, atan(xy[2] - cy, xy[1] - cx), xy)
                 cut!(geometry, q, atan(xy[2] - qy, xy[1] - qx), xy)
             end
@@ -485,31 +517,22 @@ end
 $(TYPEDSIGNATURES)
 
 Return the course plan of `shape`, whose dimensions and coordinates are in \\[m\\]
-and angles in \\[rad\\]. A plan with no wires denotes a fill without a tangent course.
+and angles in \\[rad\\], or `nothing` for a fill without a tangent course.
 """
-function compartments(shape::PerforatedShape)
+function compartments(shape::PerforatedShape)::Union{Nothing, NamedTuple}
     return compartments(shape, shape.outer)
 end
 
-"""
-$(TYPEDSIGNATURES)
-
-Return a plan with no wires for a `shape` whose `outer` is not an annulus. Plan radii and
-coordinates are in \\[m\\], and angles are in \\[rad\\].
-"""
-function compartments(::PerforatedShape, ::AbstractShape)
-    return (center = (0.0, 0.0), inner_radius = 0.0, outer_radius = 0.0,
-        shell_outer_radius = 0.0, angles = Float64[], holes = Circle{Float64}[],
-        outer_spans = NTuple{2, Float64}[])
-end
+# A fill whose container is not an annulus has no tangent course.
+compartments(::PerforatedShape, ::AbstractShape) = nothing
 
 """
 $(TYPEDSIGNATURES)
 
-Return the course of circular wires tangent to the inner circle of `outer`, or a plan
-with no wires. Each wire touches the inner circle and the contact circle, and each cutout
-touches the contact circle and the outer circle, by `istangent`. The contact circle is
-the inner circle of the cutouts. Without cutouts, it is the outer circle when every wire
+Return the course of circular wires tangent to the inner circle of `outer`, or `nothing`
+where it has none. Each wire touches the inner circle and the contact circle, and each
+cutout touches the contact circle and the outer circle, by `istangent`. The contact circle
+is the inner circle of the cutouts. Without cutouts, it is the outer circle when every wire
 touches it, else the circle through the outer point of the first wire. Record the center
 and inner, contact, and shell radii \\[m\\], the wires and their angles \\[rad\\], and the
 shell's free angular spans \\[rad\\].
@@ -519,17 +542,16 @@ Convert the cutouts of `shape` to `Float64` and calculate their free spans in th
 Record the free spans' start angles in the page's frame.
 """
 function compartments(shape::PerforatedShape, outer::Annulus)
-    plan = invoke(compartments, Tuple{PerforatedShape, AbstractShape}, shape, outer)
-    isempty(shape.holes) && return plan
-    iszero(outer.ri) && return plan
+    isempty(shape.holes) && return nothing
+    iszero(outer.ri) && return nothing
     center = (Float64(outer.at.x), Float64(outer.at.y))
     wires = [hole for hole in shape.holes if hole isa Circle]
     cutouts = [hole
                for hole in shape.holes
                if hole isa Sector && iszero(hole.apex) && iszero(nominal(hole.fillet))]
-    length(wires) + length(cutouts) == length(shape.holes) || return plan
-    isempty(wires) && return plan
-    all(wire -> istangent(wire, Circle(outer.ri, outer.at)), wires) || return plan
+    length(wires) + length(cutouts) == length(shape.holes) || return nothing
+    isempty(wires) && return nothing
+    all(wire -> istangent(wire, Circle(outer.ri, outer.at)), wires) || return nothing
     rim = Circle(outer.ro, outer.at)
     contact_radius = if !isempty(cutouts)
         Float64(first(cutouts).ri)
@@ -540,9 +562,9 @@ function compartments(shape::PerforatedShape, outer::Annulus)
             Float64(first(wires).at.y) - center[2]) + Float64(first(wires).r)
     end
     contact = Circle(contact_radius, outer.at)
-    all(wire -> istangent(wire, contact), wires) || return plan
+    all(wire -> istangent(wire, contact), wires) || return nothing
     all(sector -> istangent(sector, contact) && istangent(sector, rim), cutouts) ||
-        return plan
+        return nothing
     φ = Float64(outer.at.φ)
     entries = Tuple{Float64, Circle{Float64}}[]
     for wire in wires
@@ -557,9 +579,9 @@ function compartments(shape::PerforatedShape, outer::Annulus)
                    convert(Placement{Float64}, sector.at)) for sector in cutouts]
     tolerance = 1e-12 * max(Float64(outer.ro), contact_radius, 1.0)
     for sector in sectors
-        isapprox(sector.at.x, center[1]; rtol = 0, atol = tolerance) || return plan
-        isapprox(sector.at.y, center[2]; rtol = 0, atol = tolerance) || return plan
-        1e-12 < sector.span < 2π - 1e-12 || return plan
+        isapprox(sector.at.x, center[1]; rtol = 0, atol = tolerance) || return nothing
+        isapprox(sector.at.y, center[2]; rtol = 0, atol = tolerance) || return nothing
+        1e-12 < sector.span < 2π - 1e-12 || return nothing
     end
     shell = contact_radius != Float64(outer.ro)
     spans = NTuple{2, Float64}[]
@@ -586,7 +608,7 @@ function compartments(shape::PerforatedShape, outer::Annulus)
                     push!(merged, interval)
                     continue
                 end
-                interval[1] < last(merged)[2] - 1e-12 && return plan
+                interval[1] < last(merged)[2] - 1e-12 && return nothing
                 merged[end] = (last(merged)[1], max(last(merged)[2], interval[2]))
             end
             cursor = 0.0
@@ -603,7 +625,7 @@ function compartments(shape::PerforatedShape, outer::Annulus)
         angles = first.(entries)
         separations = [mod(angles[mod1(i + 1, length(angles))] - angles[i], 2π)
                        for i in eachindex(angles)]
-        minimum(separations) > 1e-12 || return plan
+        minimum(separations) > 1e-12 || return nothing
     end
     return (center = center, inner_radius = Float64(outer.ri),
         outer_radius = contact_radius, shell_outer_radius = Float64(outer.ro),
@@ -656,7 +678,7 @@ are in \\[m\\] and angles in \\[rad\\]. Return tags of plane surfaces.
 """
 function faces!(geometry::Geometry, shape::PerforatedShape)
     plan = compartments(shape)
-    isempty(plan.holes) && return faces!(geometry, Contour(shape))
+    plan === nothing && return faces!(geometry, Contour(shape))
     surfaces = Int[]
     cx, cy = plan.center
     for i in eachindex(plan.holes)
@@ -1149,6 +1171,19 @@ end
 """
 $(TYPEDSIGNATURES)
 
+Return the mesh parameters of the pressed strand `x`, a round wire of radius ``r`` \\[m\\]
+whose resolved `shape` is the outline that its group pressed it into. They are those of the
+round strand, with the fraction zero. The outline has corners and shares faces with the
+wires beside it, and Gmsh extrudes no layer from it.
+"""
+function section(x::Circle, ::ArcPolygon, ::Strand, ::NamedTuple)
+    return (
+        target = x.r, width = x.r, divisions = 5, fraction = zero(x.r), depth = zero(x.r))
+end
+
+"""
+$(TYPEDSIGNATURES)
+
 Return the mesh parameters of the round region `x` laid alone, a circle. They are those of
 a round strand, with the target ``r/5``.
 """
@@ -1196,13 +1231,14 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Return the mesh parameters of the layer `shape`, whose thickness ``w = dimension(shape)``
-\\[m\\] is the same at every placement. The target is ``w/2``, with the width ``w``,
+Return the mesh parameters of the layer that `offset` declares, of the thickness
+``w = offset.t`` \\[m\\]. The target is ``w/2``, with the width ``w``,
 `ConductorThicknessElements` divisions, the fraction ``0.45`` and no strips.
 """
-function section(::Offset, shape::PerforatedShape, ::AbstractShape, ::Union{Strand, Solid},
+function section(
+        offset::Offset, ::PerforatedShape, ::AbstractShape, ::Union{Strand, Solid},
         controls::NamedTuple)
-    w = dimension(shape)
+    w = offset.t
     return (target = w / 2, width = w,
         divisions = controls.ConductorThicknessElements, fraction = 0.45, depth = zero(w))
 end
@@ -1279,17 +1315,28 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Write `geometry` to `path` as the frequency-independent physical CAD read by the native
-sources. Write Gmsh's unrolled geometry to `path * "_unrolled"`, replace each point's size
-with `MeshFine`, append the native lists and physical groups, and remove the unrolled file.
+Build the geometry of the cross-section of `model` in the caller's Gmsh session, with
+[`build`](@ref). Write it to `input/physical.geo` of the run directory at `path`, as the
+frequency-independent physical CAD read by the native sources. Write Gmsh's unrolled
+geometry beside it, replace each point's size with `MeshFine`, append the native lists and
+physical groups, and remove the unrolled file. Write also the entry of Gmsh to
+`input/model.geo`. Return `path`.
+
+The geometry has no frequency, and one file serves every sample of a run.
 Coordinates, radii, thicknesses, arc lengths, and anchor dimensions are in \\[m\\].
 Angular fractions are dimensionless, and the angular match is in \\[rad\\].
 Numbers use 17 significant digits. Each patch lists the pairs of circular arcs that touch
 inside one another at its arcs' ends, the larger first, with both fractions.
+
+Each terminal lists its skin: the curves around its metal, without those around a void. A
+void is a part of a passive region that the metal of the terminal encloses alone. It
+encloses no current, and no skin forms on its outline. Each conductor region gives its
+terminal and states which of its curves are of that skin.
 """
-function Base.write(path::AbstractString, geometry::Geometry)
+function make_mesh(path::AbstractString, model::FieldModel,
+        options::ComputationOptions{GmshBackend})
+    geometry = build(Geometry, model, options)
     gmsh.model.geo.synchronize()
-    model = geometry.model
     system = model.problem.system
     material_surfaces = [Int[] for _ in model.materials]
     for (i, g) in enumerate(model.material)
@@ -1298,6 +1345,21 @@ function Base.write(path::AbstractString, geometry::Geometry)
     terminal_surfaces = [reduce(vcat, geometry.surfaces[terminal.regions]; init = Int[])
                          for terminal in system.terminals]
     cable_curves = [abs.(outline.curves) for outline in geometry.outlines]
+    owner = zeros(Int, length(system.regions))
+    for (t, terminal) in enumerate(system.terminals)
+        owner[terminal.regions] .= t
+    end
+    passive_boundaries = [curves([surface])
+                          for (i, g) in enumerate(model.material)
+                          if !model.materials[g].conductor
+                          for surface in geometry.surfaces[i]]
+    skins = map(terminal_surfaces) do surfaces
+        contour = Set(curves(surfaces))
+        voids = reduce(
+            vcat, filter(boundary -> issubset(boundary, contour), passive_boundaries);
+            init = Int[])
+        return setdiff!(contour, voids)
+    end
     layers = [(shape = region.shape, curves = curves(geometry.surfaces[i]))
               for (i, region) in enumerate(system.regions)
               if model.layer[i]]
@@ -1342,9 +1404,10 @@ function Base.write(path::AbstractString, geometry::Geometry)
         end
         return entries
     end
-    raw = path * "_unrolled"
+    file = joinpath(path, "input", "physical.geo")
+    raw = file * "_unrolled"
     gmsh.write(raw)
-    open(path, "w") do io
+    open(file, "w") do io
         println(io, "// Frequency-independent physical CAD; numerical sizing is native.")
         for line in eachline(raw)
             startswith(line, "Transfinite") && continue
@@ -1363,9 +1426,7 @@ function Base.write(path::AbstractString, geometry::Geometry)
         boundary_radii = [boundary.radius for boundary in boundaries]
         boundary_thicknesses = [boundary.thickness for boundary in boundaries]
         boundary_fractions = [boundary.fraction for boundary in boundaries]
-        for (name, entries) in (("FEMPolygonCurves", Int[]),
-            ("FEMPolygonFirstPoints", Int[]), ("FEMPolygonLastPoints", Int[]),
-            ("FEMPolygonLengths", Int[]), ("FEMPolygonAreaScales", Int[]),
+        for (name, entries) in (
             ("FEMMaterialSurfaces", reduce(vcat, material_surfaces; init = Int[])),
             ("FEMCableCurves", unique(reduce(vcat, cable_curves; init = Int[]))),
             ("FEMLayerBoundaryCurves", layer_curves),
@@ -1457,6 +1518,7 @@ function Base.write(path::AbstractString, geometry::Geometry)
             println(io, "FEMConductor~{", i - 1, "} = ", Int(conductor), ";")
             conductor || continue
             println(io, "FEMConductorMaterial~{", i - 1, "} = ", material, ";")
+            println(io, "FEMConductorTerminal~{", i - 1, "} = ", owner[i] - 1, ";")
             owned = [strip for strip in geometry.strips if strip.region == i]
             println(io, "FEMConductorStrips~{", i - 1, "} = ", length(owned), ";")
             if !isempty(owned)
@@ -1474,8 +1536,9 @@ function Base.write(path::AbstractString, geometry::Geometry)
             end
             for (name, entries) in (("ArcLengths", [arc.length for arc in arcs]),
                 ("ArcFractions", [arc.fraction for arc in arcs]),
-                ("LayerThickness", thicknesses), (
-                    "BulkSurfaces", setdiff(surfaces, [strip.surface for strip in owned])))
+                ("LayerThickness", thicknesses),
+                ("Skin", [edge in skins[owner[i]] for edge in edges]),
+                ("BulkSurfaces", setdiff(surfaces, [strip.surface for strip in owned])))
                 numbers = [@sprintf("%.17g", Float64(number)) for number in entries]
                 println(io, "FEMConductor", name, "~{", i - 1, "}() = {",
                     join(numbers, ", "), "};")
@@ -1498,6 +1561,15 @@ function Base.write(path::AbstractString, geometry::Geometry)
             println(io, "Physical Surface(\"", name, "\",", tag, ") = {",
                 join(entities, ","), "};")
         end
+        for (t, skin) in enumerate(skins)
+            println(
+                io, "FEMTerminalSkin~{", t - 1, "}() = {", join(sort!(collect(skin)), ", "),
+                "};")
+            println(io, "FEMTerminalSkinLength~{", t - 1, "} = ",
+                @sprintf("%.17g",
+                    maximum(turn(geometry.curves[edge]).length for edge in skin)),
+                ";")
+        end
         for (t, surfaces) in enumerate(terminal_surfaces)
             groups = (
                 ("Surface", TAGS.terminal_base + t,
@@ -1519,7 +1591,15 @@ function Base.write(path::AbstractString, geometry::Geometry)
         return
     end
     rm(raw)
-    return
+    # Gmsh stops at the first Error of the native files, as GetDP does.
+    write(joinpath(path, "input", "model.geo"),
+        "General.AbortOnError = 4;\n" *
+        "Include \"model_data.pro\";\n" *
+        "Include \"getdp/parameters.pro\";\n" *
+        "Include \"physical.geo\";\n" *
+        "Include \"getdp/geometry.geo\";\n" *
+        "Include \"getdp/mesh.geo\";\n")
+    return path
 end
 
 """

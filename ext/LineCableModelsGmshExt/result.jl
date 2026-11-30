@@ -15,8 +15,11 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Scan the problem's frequencies with GetDP and apply the bundle and Kron reductions to its
-primitive matrices. Compute the shunt admittance from the reduced potential coefficient:
+Compute the series impedances and shunt admittances of `model` at `samples` on the run
+directory at `path`, which `directory` prepares, in its Gmsh session. Mesh the samples with
+`run_gmsh`, solve them with `run_getdp`, and read their primitive matrices with
+`post_process!`. Then apply the bundle and Kron reductions to the primitive matrices of each
+sample. Compute the shunt admittance from the reduced potential coefficient:
 
 ```math
 Y = P_{\\mathrm{r}}^{-1}.
@@ -27,40 +30,53 @@ transposition to both result matrices when selected.
 
 # Arguments
 
-- `Z`: destination for the series impedances in \\[Ω/m\\], by row, column, and frequency.
+- `Z`: destination for the series impedances in \\[Ω/m\\], by row, column, and sample.
 - `Y`: destination shunt admittances \\[S/m\\], in the same order.
-- `trace`: destinations for primitive `Z` \\[Ω/m\\] and `P` \\[Ω·m\\] by terminal.
-- `directory`: run directory with inputs and meshes.
+- `trace`: destinations for the primitive `Z` \\[Ω/m\\] and `P` \\[m/F\\] by terminal. The
+  traced `P` is ``s`` times the `P` of `primitives`, with ``s = \\mathrm{j} 2 \\pi f``.
+- `primitives`: destinations for the primitive matrices `Z` \\[Ω/m\\] and `P` \\[Ω·m\\] of the
+  run, by terminal and by sample. The reductions overwrite them.
+- `path`: the run directory of the computation.
+- `samples`: the samples of the run. A sample has the frequency `f` \\[Hz\\] and the
+  longitudinal wavenumber `Γ` \\[1/m\\]. It also has the equivalent earth `earth` and the
+  transverse wavenumbers `κ`, `()` here.
 - `model`: field model with the problem and terminal order.
 - `formulation`: material laws and reduction controls.
-- `buffers`: preallocated `reduced`, `factor`, `coupling`, `rhs`, `identity`, and `pivots`
-  arrays.
-- `options`: native solver controls and the selection of the trace.
+- `buffers`: preallocated `M_r`, `M_ee`, `M_ke`, `M_ek`, `identity`, and `pivots` arrays
+  of [`eliminate!`](@ref) and the inversion of ``P_{\\mathrm{r}}``.
+- `options`: mesh, solver and concurrency controls, and the selection of the trace.
 
 # Returns
 
 - `Z`, with computed entries. Also fill `Y` and the selected trace arrays.
 """
 function solve!(Z::AbstractArray{Complex{T}, 3}, Y::AbstractArray{Complex{T}, 3}, trace,
-        directory::AbstractString, model::FieldModel{T}, formulation::FEM, buffers,
-        options::ComputationOptions{GmshBackend}) where {T <: Real}
-    primitives = scan(directory, model, options)
+        primitives, path::AbstractString, samples, model::FieldModel{T}, formulation::FEM,
+        buffers, options::ComputationOptions{GmshBackend}) where {T <: Real}
+    meshes = run_gmsh(path, model, samples, options)
+    run_getdp(path, meshes, options)
+    post_process!(primitives, path, model, meshes, options)
     if options.trace
         copyto!(trace.Z, primitives.Z)
-        copyto!(trace.P, primitives.P)
+        # The trace has the potential coefficients in [m/F], with Y = s P⁻¹, on every backend.
+        # The native files return them divided by s = j 2π f.
+        for (k, sample) in enumerate(samples)
+            view(trace.P,:,:,k) .= Complex{T}(im * (2 * π * sample.f)) .*
+                                   view(primitives.P,:,:,k)
+        end
     end
     (; bundles, kept, eliminated) = reductions(model.problem.system, formulation.options)
-    (; factor, coupling, rhs, reduced, identity, pivots) = buffers
-    for k in eachindex(model.problem.frequencies)
+    (; M_ee, M_ke, M_ek, M_r, identity, pivots) = buffers
+    for k in axes(primitives.Z, 3)
         Zk = view(Z,:,:,k)
         Yk = view(Y,:,:,k)
         primitive_Z = view(primitives.Z,:,:,k)
         primitive_P = view(primitives.P,:,:,k)
         bundle!(primitive_Z, bundles)
         bundle!(primitive_P, bundles)
-        eliminate!(Zk, primitive_Z, kept, eliminated, factor, coupling, rhs, pivots)
-        eliminate!(reduced, primitive_P, kept, eliminated, factor, coupling, rhs, pivots)
-        ldiv!(Yk, factorize!(reduced, pivots), identity)
+        eliminate!(Zk, primitive_Z, kept, eliminated, M_ee, M_ke, M_ek, pivots)
+        eliminate!(M_r, primitive_P, kept, eliminated, M_ee, M_ke, M_ek, pivots)
+        ldiv!(Yk, factorize!(M_r, pivots), identity)
         if formulation.options.transposition
             transposition!(Zk)
             transposition!(Yk)

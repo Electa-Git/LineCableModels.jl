@@ -8,7 +8,7 @@
 # Results: `matrices.csv` in
 #     `.linecablemodels/cases/cable_30kv_630mm2_trefoil/<yyyymmdd-HHMMSS>/`
 
-using LineCableModels, Gmsh, getdp_jll, Dates, LinearAlgebra, Printf
+using LineCableModels, Gmsh, GetDP_jll, Dates, LinearAlgebra, Printf
 
 include(joinpath(@__DIR__, "..", "..", "..", "examples", "cable_30kv_630mm2_trefoil.jl"))
 case = "cable_30kv_630mm2_trefoil"

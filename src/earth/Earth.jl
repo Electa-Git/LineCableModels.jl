@@ -7,7 +7,7 @@ model of the equivalent earth reduces those layers to one medium at each frequen
 module Earth
 
 using DocStringExtensions: TYPEDEF, TYPEDFIELDS, TYPEDSIGNATURES
-import ..Commons: validate
+import ..Commons: select, validate
 
 export EarthLayer, EquivalentEarthLayer, EarthModel, homogeneous, @layers
 
@@ -82,6 +82,9 @@ function validate(layer::EarthLayer)
         throw(DomainError(layer.thickness, "EarthLayer.thickness must be positive"))
     return layer
 end
+
+# An option whose default is none takes an earth layer as it is.
+select(::Tuple{}, layer::EarthLayer) = layer
 
 """
 $(TYPEDEF)

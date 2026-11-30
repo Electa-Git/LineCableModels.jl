@@ -48,9 +48,9 @@ end
         for (k, frequency) in enumerate(problem.frequencies)
             s = im * (2π * frequency)
             ε₁ = ε₀ * problem.earth.layers[1].eps_r
-            σ̃₁ = s * ε₁
-            σ̃₂ = inv(problem.earth.layers[2].rho) + s * ε₀ * problem.earth.layers[2].eps_r
-            a = σ̃₂ / σ̃₁
+            ŷ₁ = s * ε₁
+            ŷ₂ = inv(problem.earth.layers[2].rho) + s * ε₀ * problem.earth.layers[2].eps_r
+            a = ŷ₂ / ŷ₁
             β² = s * μ₀ *
                  (inv(problem.earth.layers[2].rho) +
                   s * ε₀ * (problem.earth.layers[2].eps_r - problem.earth.layers[1].eps_r))
@@ -106,23 +106,21 @@ end
     @test_logs (:warn,
         "the formula :wise1948 holds for mu_r_earth in 1.0 .. 1.0; " *
         "the computation has mu_r_earth in 2.0 .. 2.0") compute(magnetic, formulation)
-    gamma = CoaxialFormulation(earth_admittance = :wise1948, Γ = 1e-3im)
-    @test_logs (:warn,
-        "the formula :wise1948 holds for Γ in 0.0 .. 0.0; " *
-        "the computation has Γ in 0.001 .. 0.001") LineCableModels.validate(
-        LineCableModels.domain(Dict(REFERENCES)["two_bare_wires"], gamma.options), gamma)
+    # The formula does not read the longitudinal wavenumber and has no option `Γ`.
+    @test_throws "unknown options (:Γ,)" CoaxialFormulation(
+        earth_admittance = :wise1948 => (Γ = 1e-3im,))
     @test_throws ArgumentError CoaxialFormulation(
         earth_admittance = :wise1948 => (integral = (rtol = -1.0,),))
     buffers = Engine.initialize_buffers(formulation, reference, input)
     media = reference.earth.layers
     s = complex(0.0, 2π * 50.0)
-    Engine.to_buffer!(formulation, buffers, input, media, s, 1)
+    Engine.to_buffer!(formulation, buffers, input, media, 50.0, reference.temperature)
     formula = formulation.earth_admittance.air
-    formula(Val(:P), Val(:self), 1, buffers, input, media, s, 1)
-    formula(Val(:P), Val(:mutual), 1, 2, buffers, input, media, s, 1)
-    @test only(map((f, b, c, m, z) -> @allocated(f(Val(:P), Val(:self), 1, b, c, m, z, 1)),
+    formula(Val(:P), 1, 1, buffers, input, media, s)
+    formula(Val(:P), 1, 2, buffers, input, media, s)
+    @test only(map((f, b, c, m, z) -> @allocated(f(Val(:P), 1, 1, b, c, m, z)),
         (formula,), (buffers,), (input,), (media,), (s,))) == 0
     @test only(map(
-        (f, b, c, m, z) -> @allocated(f(Val(:P), Val(:mutual), 1, 2, b, c, m, z, 1)),
+        (f, b, c, m, z) -> @allocated(f(Val(:P), 1, 2, b, c, m, z)),
         (formula,), (buffers,), (input,), (media,), (s,))) == 0
 end

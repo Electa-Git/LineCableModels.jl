@@ -10,7 +10,7 @@ struct PlainWorkspace
     buffers::Int
 end
 initialize_buffers(selected, T, input, plan, buffers) = merge(buffers, (; kernel = plan))
-function solve(buffers, n; cache_mesh = nothing)
+function solve(buffers, n; cache_mesh = false)
     local quadrature = buffers.cache
     configure(; scratch = n, cache = :cache)
     return (; plan = n, storage_size = quadrature)

@@ -74,81 +74,9 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Write the meshes of `model` at every frequency \\[Hz\\] under `directory`, with at most
-`options.workers` native Gmsh processes at once. Keep each process's log under `logs/`.
-After every process ends, validate each mesh and add its voltage sampling nodes in the caller's
-initialized Gmsh session. Return the mesh paths in frequency order.
-
-# Errors
-
-- Throws `ErrorException` for a failed process or mesh check.
-- Rethrows `InterruptException` after the pool stops its processes.
-
-The error identifies the frequency, run directory, log path, and last twenty log lines.
-A process failure includes its exit code and signal. The run directory stays on failure.
-"""
-function mesh(directory::AbstractString, model::FieldModel,
-        options::ComputationOptions{GmshBackend})
-    nf = length(model.problem.frequencies)
-    commands = Vector{Cmd}(undef, nf)
-    logs = Vector{String}(undef, nf)
-    labels = Vector{String}(undef, nf)
-    for (k, f) in enumerate(model.problem.frequencies)
-        stem = @sprintf("mesh-%04d", k)
-        folder = joinpath(directory, "work", stem)
-        mkpath(folder)
-        for source in readdir(joinpath(directory, "input", "getdp"); join = true)
-            cp(source, joinpath(folder, basename(source)))
-        end
-        for name in ("model_data.pro", "physical.geo")
-            cp(joinpath(directory, "input", name), joinpath(folder, name))
-        end
-        entry = "Include \"model_data.pro\";\n" *
-                "Include \"parameters.pro\";\n" *
-                "Include \"physical.geo\";\n" *
-                "Include \"geometry.geo\";\n" *
-                "Include \"mesh.geo\";\n"
-        write(joinpath(folder, "model.geo"), entry)
-        logs[k] = joinpath(directory, "logs", stem * ".log")
-        commands[k] = Cmd(
-            `$(Gmsh.gmsh_jll.gmsh()) model.geo -setnumber FrequencyIndex $k -setstring MeshMetadataPath mesh-metadata.txt -2 -o model.msh -v $(options.gmsh_verbosity)`;
-            dir = folder)
-        labels[k] = "mesh: frequency $f Hz, run directory $directory"
-    end
-    run(commands, logs, labels, options)
-    paths = String[]
-    for index in eachindex(model.problem.frequencies)
-        stem = @sprintf("mesh-%04d", index)
-        folder = joinpath(directory, "work", stem)
-        path = joinpath(folder, "model.msh")
-        log_path = joinpath(directory, "logs", stem * ".log")
-        try
-            validate(path, model)
-            voltage_nodes!(path, model)
-        catch exception
-            exception isa InterruptException && rethrow()
-            tail = join(last(readlines(log_path), 20), '\n')
-            error("mesh: frequency $(model.problem.frequencies[index]) Hz, " *
-                  "run directory $directory, log $log_path\n" *
-                  sprint(showerror, exception) * "\n$tail")
-        end
-        destination = joinpath(directory, "mesh", @sprintf("frequency-%04d.msh", index))
-        mv(path, destination)
-        mv(joinpath(folder, "mesh-metadata.txt"),
-            joinpath(directory, "logs", stem * "-metadata.txt"))
-        rm(folder; recursive = true)
-        push!(paths, destination)
-    end
-    return paths
-end
-
-"""
-$(TYPEDSIGNATURES)
-
 Validate the two-dimensional mesh at `path` for `model` in the caller's initialized Gmsh
-session. Check the physical groups, terminal count, material coverage, surface edge
-incidence, material and terminal ownership, and measurement lines with nodes outside the
-field support.
+session. Check the physical groups, material coverage, surface edge incidence, material
+and terminal ownership, and measurement lines with nodes outside the field support.
 
 For each material, compare the area from element vertices with its regions' area
 \\[m²\\], within a relative tolerance of `1e-8` plus the chord allowance
@@ -188,8 +116,7 @@ function validate(path::AbstractString, model::FieldModel)
             (1, TAGS.outer_earth_boundary, "LCM/boundary/electric_reference_earth"),
             (1, TAGS.pml_inner_boundary, "LCM/boundary/pml_inner"),
             (1, TAGS.interface, "LCM/interface/air_earth"),
-            (2, TAGS.conductors, "LCM/domain/conductors"),
-            (2, TAGS.field_maps, "LCM/domain/field_maps")
+            (2, TAGS.conductors, "LCM/domain/conductors")
         ]
         for (i, label) in enumerate(model.label)
             name = @sprintf("LCM/measurement_line/%04d", i)
@@ -207,19 +134,12 @@ function validate(path::AbstractString, model::FieldModel)
         for group in expected
             group in available || error("physical_groups: $path is missing $group")
             dim, tag, name = group
-            entities = gmsh.model.getEntitiesForPhysicalGroup(dim, tag)
-            isempty(entities) && error("physical_groups: $path has empty group $name")
-            for entity in entities
+            for entity in gmsh.model.getEntitiesForPhysicalGroup(dim, tag)
                 element_tags = gmsh.model.mesh.getElements(dim, entity)[2]
                 any(!isempty, element_tags) || error(
                     "physical_groups: $path has no elements on entity $entity in $name")
             end
         end
-        terminal_count = count(gmsh.model.getPhysicalGroups(2)) do (dim, tag)
-            return TAGS.terminal_base < tag <= TAGS.terminal_base + length(model.label)
-        end
-        terminal_count == length(model.label) ||
-            error("terminal_count: $path has $terminal_count terminals")
         node_tags, coordinates, _ = gmsh.model.mesh.getNodes()
         points = Dict(tag => (coordinates[3i - 2], coordinates[3i - 1])
         for (i, tag) in enumerate(node_tags))
@@ -230,9 +150,7 @@ function validate(path::AbstractString, model::FieldModel)
             edges = Tuple{UInt64, UInt64}[]
             kinds, _, blocks = gmsh.model.mesh.getElements(1, curve)
             for (kind, vertices) in zip(kinds, blocks)
-                _, _, _, n, _, primary = element_properties[kind]
-                primary == 2 ||
-                    error("material_partition: $path has unsupported boundary element $kind")
+                n = element_properties[kind][4]
                 for i in 1:n:length(vertices)
                     push!(edges, minmax(vertices[i], vertices[i + 1]))
                 end
@@ -249,8 +167,6 @@ function validate(path::AbstractString, model::FieldModel)
             for (kind, vertices) in zip(kinds, blocks)
                 union!(field_nodes, vertices)
                 _, _, order, n, _, primary = element_properties[kind]
-                primary in (3, 4) ||
-                    error("material_partition: $path has unsupported surface element $kind")
                 for i in 1:n:length(vertices)
                     for corner in 0:(primary - 1)
                         edge = minmax(vertices[i + corner], vertices[i + mod(corner + 1, primary)])

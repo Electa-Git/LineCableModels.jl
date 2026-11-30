@@ -1,16 +1,27 @@
-defaults(::Type{Formula{:schelkunoff1934}}) = (;)
-validate(formula::Formula{:schelkunoff1934}, ::typeof(impedance!), ::Int) = formula
+defaults(::Type{Formula{:schelkunoff1934}}) = (order = 0,)
+
+# The highest order is a nonnegative integer.
+function validate(options::FormulationOptions{<:Formula{:schelkunoff1934}})
+    options.order >= 0 || throw(DomainError(options.order,
+        "the option order must be a nonnegative integer: the highest harmonic order of the field around a member that the recipes keep"))
+    return options
+end
+
+# The internal and the insulation impedance have one order.
+function validate(internal::Formula{:schelkunoff1934}, insulation::AbstractInsulationImpedance)
+    internal.options.order == insulation.options.order || throw(ArgumentError(
+        "the internal-impedance formula :$(nameof(internal)) has order $(internal.options.order) and the insulation-impedance formula :$(nameof(insulation)) has order $(insulation.options.order); the impedances of an interior take the surfaces and the layers at one order"))
+    return internal
+end
 
 function (::Formula{:schelkunoff1934})(
-        r_in::T, r_ex::T, ρ::T, μ_r::T, s::Complex{T}) where {T <: Real}
-    mu = μ₀ * μ_r
-    sigma = inv(ρ)
-    m = sqrt(s * mu * sigma)
+        r_in::T, r_ex::T, ŷ::Complex{T}, ẑ::Complex{T}) where {T <: Real}
+    m = sqrt(ẑ * ŷ)
     w_ex = m * r_ex
     if iszero(nominal(r_in))
         numerator = besselix(0, w_ex)
         denominator = besselix(1, w_ex)
-        outer = (s * mu / 2π) * (1 / w_ex) * (numerator / denominator)
+        outer = (ẑ / 2π) * (1 / w_ex) * (numerator / denominator)
         return (inner = zero(outer), outer, transfer = zero(outer))
     end
 
@@ -28,22 +39,20 @@ function (::Formula{:schelkunoff1934})(
     k1_ex = besselkx(1, w_ex)
     numerator = k0_in * i1_ex + sc * i0_in * k1_ex
     denominator = k1_in * i1_ex - sc * i1_in * k1_ex
-    inner = (s * mu / 2π) * (1 / w_in) * (numerator / denominator)
+    inner = (ẑ / 2π) * (1 / w_in) * (numerator / denominator)
     numerator = i0_ex * k1_in + sc * k0_ex * i1_in
     denominator = i1_ex * k1_in - sc * k1_ex * i1_in
-    outer = (s * mu / 2π) * (1 / w_ex) * (numerator / denominator)
+    outer = (ẑ / 2π) * (1 / w_ex) * (numerator / denominator)
     numerator = one(sc_ex) / sc_ex
     denominator = i1_ex * k1_in - sc * i1_in * k1_ex
-    transfer = (1 / (2π * r_in * r_ex * sigma)) * (numerator / denominator)
+    transfer = (1 / (2π * r_in * r_ex * ŷ)) * (numerator / denominator)
     return (; inner, outer, transfer)
 end
 
 function (f::Formula{:schelkunoff1934})(
-        n::Int, r_in::T, r_ex::T, ρ::T, μ_r::T, s::Complex{T}) where {T <: Real}
-    iszero(n) && return f(r_in, r_ex, ρ, μ_r, s)
-    μ = μ₀ * μ_r
-    σ = inv(ρ)
-    m = sqrt(s * μ * σ)
+        n::Int, r_in::T, r_ex::T, ŷ::Complex{T}, ẑ::Complex{T}) where {T <: Real}
+    iszero(n) && return f(r_in, r_ex, ŷ, ẑ)
+    m = sqrt(ẑ * ŷ)
     w_in = m * r_in
     w_ex = m * r_ex
     N = n + ceil(Int, nominal(abs(w_ex))) + 80
@@ -53,7 +62,7 @@ function (f::Formula{:schelkunoff1934})(
         α_ex = 2k + w_ex^2 / α_ex
     end
     if iszero(nominal(r_in))
-        outer = (s * μ / 2π) / (α_ex - n)
+        outer = (ẑ / 2π) / (α_ex - n)
         return (inner = zero(outer), outer, transfer = zero(outer))
     end
     λ = besselix(0, w_in) * besselkx(0, w_ex) / (besselix(0, w_ex) * besselkx(0, w_in)) *
@@ -73,8 +82,8 @@ function (f::Formula{:schelkunoff1934})(
         Π *= w_ex * w_in / (αk_ex * β_in)
     end
     den = (β_in + n) * (α_ex - n) - λ * (α_in - n) * (β_ex + n)
-    inner = (s * μ / 2π) * ((α_ex - n) + λ * (β_ex + n)) / den
-    outer = (s * μ / 2π) * ((β_in + n) + λ * (α_in - n)) / den
-    transfer = (s * μ / 2π) * exp(w_in - abs(real(w_ex))) / (Π * den)
+    inner = (ẑ / 2π) * ((α_ex - n) + λ * (β_ex + n)) / den
+    outer = (ẑ / 2π) * ((β_in + n) + λ * (α_in - n)) / den
+    transfer = (ẑ / 2π) * exp(w_in - abs(real(w_ex))) / (Π * den)
     return (; inner, outer, transfer)
 end

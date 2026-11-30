@@ -8,6 +8,7 @@ using IntervalArithmetic: interval, in_interval, inf, sup
     Engine = LineCableModels.Engine
     schelkunoff = Engine.InternalImpedance.Formula(Val(:schelkunoff1934))
     ametani = Engine.InsulationImpedance.Formula(Val(:ametani1980))
+    μ₀ = Engine.μ₀
     # The radii in m, the resistivity in Ω·m and the relative permeability of each tube, and the
     # radii and the relative permeability of each layer.
     tubes = Dict("core" => (0.0, 10.5e-3, 2.3580693965940444e-8, 1.0588802203492307),
@@ -61,7 +62,9 @@ using IntervalArithmetic: interval, in_interval, inf, sup
 
     @testset "the surfaces of the tubes, and of the solid core" begin
         for (part, f, inner, outer, transfer) in surfaces
-            surface = schelkunoff(tubes[part]..., im * (2π * f))
+            r_in, r_ex, ρ, μ_r = tubes[part]
+            s = im * (2π * f)
+            surface = schelkunoff(r_in, r_ex, complex(inv(ρ)), s * (μ₀ * μ_r))
             @test isapprox(surface.inner, inner; rtol = 1.0e-13)
             @test isapprox(surface.outer, outer; rtol = 1.0e-13)
             @test isapprox(surface.transfer, transfer; rtol = 1.0e-13)
@@ -70,16 +73,20 @@ using IntervalArithmetic: interval, in_interval, inf, sup
 
     @testset "the magnetic term across the layers" begin
         for (part, f, term) in terms
-            @test isapprox(ametani(layers[part]..., im * (2π * f)), term;
+            r_in, r_ex, μ_r = layers[part]
+            @test isapprox(ametani(r_in, r_ex, im * (2π * f) * (μ₀ * μ_r)), term;
                 rtol = 1.0e-13)
         end
-        @test iszero(ametani(10.5e-3, 10.5e-3, 1.0, im * (2π * 50.0)))
+        @test iszero(ametani(10.5e-3, 10.5e-3, im * (2π * 50.0) * (μ₀ * 1.0)))
     end
 
     @testset "the impedances are inferred" begin
         s = im * (2π * 50.0)
-        @test @inferred(schelkunoff(tubes["sheath"]..., s)).outer isa ComplexF64
-        @test @inferred(ametani(layers["insulation"]..., s)) isa ComplexF64
+        r_in, r_ex, ρ, μ_r = tubes["sheath"]
+        ŷ, ẑ = complex(inv(ρ)), s * (μ₀ * μ_r)
+        @test @inferred(schelkunoff(r_in, r_ex, ŷ, ẑ)).outer isa ComplexF64
+        r_in, r_ex, μ_r = layers["insulation"]
+        @test @inferred(ametani(r_in, r_ex, s * (μ₀ * μ_r))) isa ComplexF64
     end
 
     # With SpecialFunctions 2.9.1 on Julia 1.12.7, the bounds below hold against the surfaces at
@@ -88,7 +95,6 @@ using IntervalArithmetic: interval, in_interval, inf, sup
     # Table I of Kane 1995 and a steel pipe of μ_r 300. A lead sheath, an aluminum foil and a
     # thick copper tube follow. Each solid gives its radius, its resistivity and its
     # permeability.
-    μ₀ = Engine.μ₀
     walls = ((62.0e-3, 65.0e-3, 7.0e-8, 10.0), (26.8e-3, 28.8e-3, 1 / 4.76e6, 1.0),
         (62.0e-3, 65.0e-3, 1.7e-7, 300.0), (30.0e-3, 31.0e-3, 2.14e-7, 1.0),
         (40.0e-3, 40.2e-3, 2.8e-8, 1.0), (20.0e-3, 60.0e-3, 1.7e-8, 1.0))
@@ -98,7 +104,9 @@ using IntervalArithmetic: interval, in_interval, inf, sup
         for part in ("core", "sheath"), f in (50.0, 1.0e6)
 
             s = im * (2π * f)
-            @test schelkunoff(0, tubes[part]..., s) == schelkunoff(tubes[part]..., s)
+            r_in, r_ex, ρ, μ_r = tubes[part]
+            ŷ, ẑ = complex(inv(ρ)), s * (μ₀ * μ_r)
+            @test schelkunoff(0, r_in, r_ex, ŷ, ẑ) == schelkunoff(r_in, r_ex, ŷ, ẑ)
         end
     end
 
@@ -108,7 +116,7 @@ using IntervalArithmetic: interval, in_interval, inf, sup
         s = im * (2π * 1.0e-6)
         for (r_in, r_ex, ρ, μ_r) in walls, n in (1, 2, 3, 5, 10, 20, 40)
 
-            surface = schelkunoff(n, r_in, r_ex, ρ, μ_r, s)
+            surface = schelkunoff(n, r_in, r_ex, complex(inv(ρ)), s * (μ₀ * μ_r))
             ϱ = (r_in / r_ex)^n
             z = s * μ₀ * μ_r / (2π * n)
             @test isapprox(surface.inner, z * (1 + ϱ^2) / (1 - ϱ^2); rtol = 1.0e-4)
@@ -117,7 +125,8 @@ using IntervalArithmetic: interval, in_interval, inf, sup
         end
         for (r_ex, ρ, μ_r) in solids, n in (1, 2, 3, 5, 10, 20, 40)
 
-            @test isapprox(schelkunoff(n, 0.0, r_ex, ρ, μ_r, s).outer,
+            @test isapprox(
+                schelkunoff(n, 0.0, r_ex, complex(inv(ρ)), s * (μ₀ * μ_r)).outer,
                 s * μ₀ * μ_r / (2π * n); rtol = 1.0e-6)
         end
     end
@@ -128,7 +137,8 @@ using IntervalArithmetic: interval, in_interval, inf, sup
 
             s = im * (2π * f)
             w = 20.0e-3 * sqrt(s * μ₀ / 1.7e-8)
-            @test isapprox(schelkunoff(n, 20.0e-3, 600.0e-3, 1.7e-8, 1.0, s).inner,
+            @test isapprox(
+                schelkunoff(n, 20.0e-3, 600.0e-3, complex(inv(1.7e-8)), s * μ₀).inner,
                 s * μ₀ / 2π * besselkx(n, w) /
                 (w * besselkx(n - 1, w) + n * besselkx(n, w));
                 rtol = 1.0e-13)
@@ -161,7 +171,7 @@ using IntervalArithmetic: interval, in_interval, inf, sup
             B_n = -m / (2π * Δ) * (P_n + Q_n) * (μ_r * n / v * besseli(n, v) + dI_v)
             printed = (b_j / c₁)^n * cos(n * θ) *
                       (A_n * besseli(n, u) + B_n * besselk(n, u)) / σ
-            wall = schelkunoff(n, c₁, c₂, 1 / σ, μ_r, s)
+            wall = schelkunoff(n, c₁, c₂, complex(σ), s * (μ₀ * μ_r))
             Z = wall.inner - wall.transfer^2 / (wall.outer + z)
             @test isapprox(
                 2 * (b_i * b_j / c₁^2)^n * cos(n * θ) * Z * z / (Z + z), printed;
@@ -170,7 +180,7 @@ using IntervalArithmetic: interval, in_interval, inf, sup
             dI_k = besseli(n - 1, a * m_k) - n / (a * m_k) * besseli(n, a * m_k)
             printed = (s * μ₀ * σ_k * a^(n - 1) / π) * (a / d)^n * (1 / d)^n *
                       besseli(n, a * m_k) / (n / a * besseli(n, a * m_k) + m_k * dI_k) / σ_k
-            core = schelkunoff(n, 0.0, a, 1 / σ_k, 1.0, s).outer
+            core = schelkunoff(n, 0.0, a, complex(σ_k), s * μ₀).outer
             @test isapprox(2 * (a / d)^(2n) * core * z / (core + z), printed; rtol = 1.0e-12)
         end
     end
@@ -207,7 +217,8 @@ using IntervalArithmetic: interval, in_interval, inf, sup
                 complex(0.7142780412690753, 0.714142926211519), complex(0.0, 0.0))
         ]
         for (r_in, r_ex, ρ, μ_r, n, f, inner, outer, transfer) in values
-            surface = schelkunoff(n, r_in, r_ex, ρ, μ_r, im * (2π * f))
+            s = im * (2π * f)
+            surface = schelkunoff(n, r_in, r_ex, complex(inv(ρ)), s * (μ₀ * μ_r))
             @test isapprox(surface.inner, inner; rtol = 1.0e-12)
             @test isapprox(surface.outer, outer; rtol = 1.0e-12)
             @test isapprox(surface.transfer, transfer; rtol = 1.0e-12)
@@ -216,7 +227,9 @@ using IntervalArithmetic: interval, in_interval, inf, sup
 
     @testset "the surfaces of a tube at an order are inferred" begin
         s = im * (2π * 50.0)
-        @test @inferred(schelkunoff(20, walls[1]..., s)).transfer isa ComplexF64
+        r_in, r_ex, ρ, μ_r = walls[1]
+        ŷ, ẑ = complex(inv(ρ)), s * (μ₀ * μ_r)
+        @test @inferred(schelkunoff(20, r_in, r_ex, ŷ, ẑ)).transfer isa ComplexF64
     end
 
     # A dielectric layer at an order is a line of the harmonic field. Layers in a row join as
@@ -229,7 +242,7 @@ using IntervalArithmetic: interval, in_interval, inf, sup
         s = im * (2π * 50.0)
         κ = 1.0e-14 + s * LineCableModels.ε₀ * 2.3
         for n in (1, 2, 5, 20, 40)
-            core = schelkunoff(n, 0.0, 5.0e-3, 1.7241e-8, 1.0, s).outer
+            core = schelkunoff(n, 0.0, 5.0e-3, complex(inv(1.7241e-8)), s * μ₀).outer
             for (formula, z, load) in ((ametani, s * μ₀ * 2.0 / (2π * n), core),
                 (series, s / (2π * n * κ), zero(s)))
                 inner = formula(n, 5.0e-3, 8.0e-3, z, load)
@@ -309,10 +322,10 @@ using IntervalArithmetic: interval, in_interval, inf, sup
         s = im * (2π * 50.0)
         for n in (1, 2, 5, 20)
             z = s * μ₀ * 2.0 / (2π * n)
-            load = schelkunoff(n, 0.0, 5.0e-3, 1.7241e-8, 1.0, s).outer
+            load = schelkunoff(n, 0.0, 5.0e-3, complex(inv(1.7241e-8)), s * μ₀).outer
             layer = ametani(n, 8.0e-3, 12.0e-3, z, load)
             for (ρ, bound) in ((1.0e2, 1.0e-9), (1.0e8, 3.0e-15))
-                wall = schelkunoff(n, 8.0e-3, 12.0e-3, ρ, 2.0, s)
+                wall = schelkunoff(n, 8.0e-3, 12.0e-3, complex(inv(ρ)), s * (μ₀ * 2.0))
                 @test isapprox(wall.outer - wall.transfer^2 / (wall.inner + load), layer;
                     rtol = bound)
                 @test isapprox(wall.inner - wall.transfer^2 / (wall.outer + load), layer;
@@ -324,6 +337,7 @@ end
 
 @testset "Wedepohl and Wilcox internal approximation" begin
     wedepohl = LineCableModels.Engine.InternalImpedance.Formula(Val(:wedepohl1973))
+    μ₀ = LineCableModels.μ₀
     ρ, μ_r = 1.7241e-8, 1.0
     for (r2, r3) in ((20.0e-3, 21.0e-3), (10.0e-3, 21.0e-3))
         Δ = r3 - r2
@@ -336,13 +350,13 @@ end
             transfer = (ρ * m / (π * (r2 + r3))) * (1 / sinh(x))
             outer = (ρ * m / (2π * r3)) * (cosh(x) / sinh(x)) +
                     ρ / (2π * r3 * (r2 + r3))
-            surface = wedepohl(r2, r3, ρ, μ_r, s)
+            surface = wedepohl(r2, r3, complex(inv(ρ)), s * (μ₀ * μ_r))
             @test isapprox(surface.inner, inner; rtol = 1.0e-12)
             @test isapprox(surface.outer, outer; rtol = 1.0e-12)
             @test isapprox(surface.transfer, transfer; rtol = 1.0e-12)
         end
         resistance = ρ / (π * Δ * (r2 + r3))
-        surface = wedepohl(r2, r3, ρ, μ_r, im * 2π * 1.0e-6)
+        surface = wedepohl(r2, r3, complex(inv(ρ)), im * 2π * 1.0e-6 * (μ₀ * μ_r))
         @test isapprox(surface.inner, resistance; rtol = 1.0e-6)
         @test isapprox(surface.outer, resistance; rtol = 1.0e-6)
         @test isapprox(surface.transfer, resistance; rtol = 1.0e-6)
@@ -354,7 +368,7 @@ end
         x = 0.777 * m * r_ex
         outer = (ρ * m / (2π * r_ex)) * (cosh(x) / sinh(x)) +
                 0.356 * ρ / (π * r_ex^2)
-        surface = wedepohl(0.0, r_ex, ρ, μ_r, s)
+        surface = wedepohl(0.0, r_ex, complex(inv(ρ)), s * (μ₀ * μ_r))
         @test isapprox(surface.outer, outer; rtol = 1.0e-12)
         @test iszero(surface.inner)
         @test iszero(surface.transfer)
@@ -395,6 +409,8 @@ end
     result = @test_logs compute(problem, formulation)
     @test result isa LineParameters
 
-    @test @inferred(wedepohl(20.0e-3, 21.0e-3, ρ, μ_r, im * 2π * 50.0)) isa NamedTuple
-    @test @inferred(wedepohl(0.0, 10.5e-3, ρ, μ_r, im * 2π * 50.0)) isa NamedTuple
+    s = im * 2π * 50.0
+    @test @inferred(wedepohl(20.0e-3, 21.0e-3, complex(inv(ρ)), s * (μ₀ * μ_r))) isa
+          NamedTuple
+    @test @inferred(wedepohl(0.0, 10.5e-3, complex(inv(ρ)), s * (μ₀ * μ_r))) isa NamedTuple
 end

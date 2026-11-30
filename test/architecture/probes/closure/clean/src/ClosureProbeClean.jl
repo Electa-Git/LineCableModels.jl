@@ -26,4 +26,9 @@ pair(a::Curve, b::Curve) = throw(DomainError((a, b), "a pair needs two arcs"))
 # A Base generic with one method on the union.
 Base.reverse(curve::Curve) = curve
 
+# One method with keywords per member.
+scaled(curve::Segment; k = 1) = k * curve.p
+scaled(curve::Arc; k = 1) = k * curve.r
+scaled(curve::EllipticArc; k = 1) = k * curve.a
+
 end

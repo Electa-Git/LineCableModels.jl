@@ -1,0 +1,34 @@
+# The record of the probe. The first entry covers the field of `Loose`, and the second the
+# constructor of `Plain`. The third covers no hit, and the fourth matches no file of a struct.
+
+[[waiver]]
+tool = "values"
+rule = "typed values"
+file = "src/ValuesProbePlanted.jl"
+text = "Loose.x"
+kind = "exception"
+reason = "the probe's field that a record covers"
+
+[[waiver]]
+tool = "values"
+rule = "typed values"
+file = "src/*.jl"
+text = "Plain"
+kind = "exception"
+reason = "the probe's constructor that a record covers"
+
+[[waiver]]
+tool = "values"
+rule = "typed values"
+file = "src/*.jl"
+text = "Wide.y"
+kind = "exception"
+reason = "the struct has no such field"
+
+[[waiver]]
+tool = "values"
+rule = "typed values"
+file = "ext/*.jl"
+text = "Open.x"
+kind = "exception"
+reason = "the pattern matches no file of a struct of the probe"

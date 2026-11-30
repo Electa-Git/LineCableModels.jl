@@ -110,8 +110,8 @@ const REFERENCES = let
     r_wire, r_center, r_outer = 0.79e-3, 14.36e-3, 17.25e-3
     three = build(CableDesign, "NAYCWY_3x95_30x2_5",
         Enclosure(Region(:filler, Circle(r_center - r_wire), pvc),
-            Assembly((insulated(:a, 0.0), insulated(:b, 2π / 3),
-                insulated(:c, 4π / 3)))),
+            (insulated(:a, 0.0), insulated(:b, 2π / 3),
+                insulated(:c, 4π / 3))),
         Terminal(:neutral,
             Group(Region(:neutral_fill, Offset(2r_wire), pvc),
                 Repeat(CircularPattern(30; r = Offset(0)),
@@ -124,14 +124,14 @@ const REFERENCES = let
     offset = 2 * 28.0e-3 / sqrt(3)
     function round_core(name, θ)
         conductor = Region(name, Circle(19.5e-3, Placement(offset, 0.0)), pipe_aluminum)
-        member = Stack(Terminal(name, conductor),
+        member = Assembly(Terminal(name, conductor),
             Region(Symbol(name, :_insulation), Offset(8.5e-3), xlpe))
         return Placement(0.0, 0.0, θ) => member
     end
     pipe = build(CableDesign, "pipe_type_3x1000",
         Enclosure(Region(:filler, Circle(62.0e-3), xlpe),
-            Assembly((round_core(:a, 0.0), round_core(:b, 2π / 3),
-                round_core(:c, 4π / 3)))),
+            (round_core(:a, 0.0), round_core(:b, 2π / 3),
+                round_core(:c, 4π / 3))),
         Terminal(:pipe, Region(:pipe, Offset(3.0e-3), pipe_steel)),
         Region(:jacket, Offset(5.0e-3), pe))
     for (case, design, connections) in (

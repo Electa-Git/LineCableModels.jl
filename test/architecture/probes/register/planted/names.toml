@@ -15,11 +15,7 @@ outer = ""
 scaled = "a value doubled and shifted"
 summed = "the shifted values, summed"
 width = "the width of a value"
-alias = "a shared value"
 gone = "a name no module defines"
-
-[register.RegisterProbePlantedExt.private]
-draw = "the mesh of a value"
 
 [register.Missing.private]
 thing = "a name of a module that does not exist"

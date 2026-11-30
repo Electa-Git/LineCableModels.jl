@@ -58,21 +58,22 @@ r_ex(design.outer) # [m]
 
 Coaxial formulations represent each terminal of the cable by an equivalent tubular
 conductor, with the dielectric layers located between consecutive conductors. The function
-`LineCableModels.flatten` returns this representation of the design as a stack of one region
-per conductor and per layer. In this case the stack consists of one solid conductor and one
-insulation layer.
+`make_blueprint` returns this representation of the design as a blueprint. The
+blueprint of this cable consists of one solid conductor and one insulation layer.
 =#
 
-# Regions of the flattened cable, the conductor first, with radii in m and resistivity in Ω·m:
-flat = LineCableModels.flatten(design)
-regions = NamedTuple[]
-foreach(flat) do region
-    push!(regions,
-        (tag = region.tag, r_in = r_in(region.primitive), r_ex = r_ex(region.primitive),
-            rho = region.material.rho, eps_r = region.material.eps_r,
-            mu_r = region.material.mu_r))
-end
-regions # [m], [m], [Ω·m], [dimensionless], [dimensionless]
+# Conductors of the blueprint of the cable, with radii in m and resistivity in Ω·m:
+blueprint = make_blueprint(design)
+conductors = [(terminal = design.terminals[i].name, r_in = blueprint.r_in[i],
+                  r_ex = blueprint.r_ex[i], rho = blueprint.material[i].rho,
+                  mu_r = blueprint.material[i].mu_r)
+              for i in eachindex(blueprint.r_in)] # [m], [m], [Ω·m], [dimensionless]
+
+# Dielectric layers of the blueprint, from the inside out:
+layers = [(r_in = blueprint.dielectric_r_in[l], r_ex = blueprint.dielectric_r_ex[l],
+              eps_r = blueprint.dielectric_material[l].eps_r,
+              mu_r = blueprint.dielectric_material[l].mu_r)
+          for l in eachindex(blueprint.dielectric_r_in)] # [m], [m], [dimensionless]
 
 #=
 ## Cable system and problem definition

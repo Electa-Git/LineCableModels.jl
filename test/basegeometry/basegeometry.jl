@@ -1,5 +1,6 @@
 using LineCableModels.BaseGeometry: Segment, Arc, EllipticArc, Curve, Contour, draw,
-                                    clearance, apsides, lowest, vertex, istangent
+                                    clearance, apsides, lowest, vertex, istangent,
+                                    stationary, power_diagram
 
 struct RecordingTarget
     curves::Vector{Union{Segment, Arc}}
@@ -294,6 +295,17 @@ end
         @test clearance(Arc(Placement(0, 12e-3, -π), 8e-3, π), upper)[3] == 0
     end
 
+    @testset "a circle that crosses an elliptic arc twice gives both crossings" begin
+        quarter = EllipticArc(Placement(0, 0), 12e-3, 7e-3, 0, π / 2)
+        circle = Arc(Placement(10e-3, 2.2e-3), 1.3e-3, 2π)
+        crossings = [(s, t) for (s, t, d) in stationary(circle, quarter) if d == 0]
+        @test length(crossings) == 2
+        for (s, t) in crossings
+            @test all(abs.(circle(s) .- quarter(t)) .<= 1e-15)
+        end
+        @test [(t, s) for (s, t, d) in stationary(quarter, circle) if d == 0] == crossings
+    end
+
     @testset "the clearance of two elliptic arcs of one ellipse" begin
         at = Placement(-0.00059794295776892294, -0.00069360917295612293, -1.8835078656211701)
         a, b = 0.025493804607145745, 0.0034161657108289691
@@ -400,6 +412,117 @@ end
         sharp = Contour(LineCableModels.Sector(
             1.0e-3, 3.0e-3, 1.2, 0, 0, Placement(0.0, 0.0))).outer
         @test !istangent(sharp[1], sharp[2])
+    end
+
+    @testset "a curve within the region of a contour" begin
+        # A square of 8 mm with a round hole of 2 mm in radius at its center.
+        square = Contour(Rectangle(8.0e-3, 8.0e-3)).outer
+        contour = Contour(square, [Contour(Circle(2.0e-3)).outer])
+        @test @inferred(Segment((-3.0e-3, 3.0e-3), (3.0e-3, 3.0e-3)) ⊆ contour)
+        @test Arc(Placement(0.0, 0.0), 3.0e-3, 2π) ⊆ contour
+        # A curve that touches the curves of the contour or runs along them lies within.
+        @test Segment((-3.0e-3, 2.0e-3), (3.0e-3, 2.0e-3)) ⊆ contour
+        @test Arc(Placement(0.0, 0.0), 2.0e-3, π) ⊆ contour
+        @test square[1] ⊆ contour
+        # It lies outside across the hole, inside the hole and past the square.
+        @test !(Segment((-3.0e-3, 0.0), (3.0e-3, 0.0)) ⊆ contour)
+        @test !(Segment((-3.0e-3, 1.0e-3), (3.0e-3, 1.0e-3)) ⊆ contour)
+        @test !(Arc(Placement(0.0, 0.0), 1.0e-3, 2π) ⊆ contour)
+        @test !(Segment((0.0, 3.0e-3), (0.0, 5.0e-3)) ⊆ contour)
+        @test !(Arc(Placement(0.0, 0.0), 4.5e-3, 2π) ⊆ contour)
+    end
+
+    @testset "the piece of a curve between two parameters" begin
+        for curve in (Segment((1.0e-3, 2.0e-3), (4.0e-3, -1.0e-3)),
+            Arc(Placement(1.0e-3, -2.0e-3, 0.3), 3.0e-3, -1.2),
+            EllipticArc(Placement(0, 0, 0.2), 4.0e-3, 2.0e-3, 0.1, 1.5, 0.3e-3))
+            piece = @inferred curve(0.25, 0.75)
+            for τ in (0, 0.5, 1)
+                @test all(abs.(piece(τ) .- curve(0.25 + 0.5τ)) .<= 1e-15)
+            end
+        end
+    end
+
+    @testset "the region common to two contours" begin
+        square = Contour(Rectangle(4.0e-3, 4.0e-3))
+        moved = Contour(Rectangle(4.0e-3, 4.0e-3, Placement(2.0e-3, 2.0e-3)))
+        @test area(@inferred(square ∩ moved)) ≈ 4.0e-6 rtol = 1e-12
+        @test area(moved ∩ square) ≈ 4.0e-6 rtol = 1e-12
+        # A circle about the middle of a side leaves half of its disk.
+        @test area(square ∩ Contour(Circle(1.0e-3, Placement(2.0e-3, 0)))) ≈ π * 1.0e-6 / 2 rtol = 1e-12
+        # A region inside the other is the common region, and so is a region with itself.
+        disk = Contour(Circle(1.0e-3))
+        @test area(square ∩ disk) ≈ π * 1.0e-6 rtol = 1e-12
+        @test area(disk ∩ square) ≈ π * 1.0e-6 rtol = 1e-12
+        @test area(square ∩ square) ≈ 16.0e-6 rtol = 1e-12
+        # The circle that touches the four sides is the common region.
+        @test area(square ∩ Contour(Circle(2.0e-3))) ≈ 4π * 1.0e-6 rtol = 1e-12
+        @test isempty((square ∩ Contour(Circle(1.0e-3, Placement(10.0e-3, 0)))).outer)
+        # A bar across the two arms of a U has two regions in common with it.
+        U = Contour(LineCableModels.DataModel.Polygon([(0.0, 0.0), (6.0e-3, 0.0),
+            (6.0e-3, 4.0e-3), (4.0e-3, 4.0e-3), (4.0e-3, 1.0e-3), (2.0e-3, 1.0e-3),
+            (2.0e-3, 4.0e-3), (0.0, 4.0e-3)]))
+        bar = Contour(Rectangle(8.0e-3, 1.0e-3, Placement(3.0e-3, 3.0e-3)))
+        @test_throws DomainError U ∩ bar
+    end
+
+    @testset "the cells of a power diagram" begin
+        # A central wire of radius a and six wires around it lie in the circle of radius
+        # 3a. The cell of the central wire is the hexagon of apothem a.
+        a = 1.0e-3
+        y = [(0.0, 0.0); [(2a * cos(k * π / 3), 2a * sin(k * π / 3)) for k in 0:5]]
+        outline = Contour(Circle(3a))
+        cells = @inferred power_diagram(outline, y, zeros(7))
+        @test area(cells[1]) ≈ 2sqrt(3) * a^2 rtol = 1e-12
+        @test all(area(cells[k]) ≈ area(cells[2]) for k in 3:7)
+        @test sum(area, cells) ≈ area(outline) rtol = 1e-12
+        # The weight w of the central site moves each of its faces outward by w / 4a.
+        heavy = power_diagram(outline, y, [0.4e-6; zeros(6)])
+        @test area(heavy[1]) ≈ 2sqrt(3) * (a + 0.4e-6 / 4a)^2 rtol = 1e-12
+        @test sum(area, heavy) ≈ area(outline) rtol = 1e-12
+        # A site of a weight low enough has no cell.
+        gone = power_diagram(outline, y, [-10.0e-6; zeros(6)])
+        @test isempty(gone[1].outer)
+        @test sum(area, gone[2:end]) ≈ area(outline) rtol = 1e-12
+    end
+
+    @testset "a line that crosses a side beside the end of an arc cuts the region in two" begin
+        # The line crosses a side of the sector 3.9 nm from the foot of the start of the
+        # bore's arc on it. Each half of the plane leaves one part of the sector.
+        sector = Contour(LineCableModels.DataModel.Sector(
+            5.9e-3, 20.0e-3, π / 3, 0, 0.3e-3, Placement(0, 0)))
+        p,
+        q = (-0.04145645494803077, 0.03032244924832944),
+        (0.046988238828033005, -0.020741118511675087)
+        o, reach,
+        φ = (0.002765891940001119, 0.004790665368327178), 0.05106356776000446,
+        -0.5235987755982997
+        halves = (
+            Contour(Curve{Float64}[Segment(p, q), Arc(Placement(o[1], o[2], φ), reach, π)],
+                Vector{Curve{Float64}}[]),
+            Contour(
+                Curve{Float64}[Segment(q, p), Arc(Placement(o[1], o[2], φ + π), reach, π)],
+                Vector{Curve{Float64}}[]))
+        @test sum(half -> area(sector ∩ half), halves) ≈ area(sector) rtol = 1e-12
+    end
+
+    @testset "a point on the chord of an arc lies in the region of its circle" begin
+        # The circle has a radius of 5 mm, and the vertical line at -3 mm crosses it at
+        # ±4 mm. On that line, the point at -2 mm lies on the chord of a quarter of the
+        # circle. That quarter turns half a revolution about the point.
+        disk = Contour(Circle(5.0e-3))
+        @test all(x -> (x, -2.0e-3) in disk, (
+            prevfloat(-3.0e-3), -3.0e-3, nextfloat(-3.0e-3)))
+        # A central wire has courses of 6 and 12 wires around it. In the circle around
+        # them, their cells have faces on that line. The central cell is the hexagon of
+        # apothem a.
+        a = 1.0e-3
+        y = [(0.0, 0.0);
+             [(2a * L * cos(k * π / 3L), 2a * L * sin(k * π / 3L)) for L in 1:2
+              for k in 0:(6L - 1)]]
+        cells = power_diagram(Contour(Circle(5a)), y, fill(a^2, 19))
+        @test area(cells[1]) ≈ 2sqrt(3) * a^2 rtol = 1e-12
+        @test sum(area, cells) ≈ π * (5a)^2 rtol = 1e-12
     end
 
     @testset "the directional support of a contour infers in a fresh process" begin

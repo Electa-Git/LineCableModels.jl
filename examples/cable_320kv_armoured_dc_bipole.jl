@@ -69,6 +69,10 @@ is completed with an insulating filler. The thickness of the bedding is chosen s
 68 wires fit side by side in their layer.
 =#
 
+# Armor of 68 steel wires:
+armor = wires(steel; shape = Circle(5.82e-3 / 2), n = 68, # armor_wire_diameter / 2 [m]
+    lay = LayRatio(15.0), tag = :armor_wires) # armor_lay_ratio
+
 # Build the cable design and inspect its outer radius:
 design = @design "cable_320kv_armoured" begin
     @terminal :core begin
@@ -85,20 +89,20 @@ design = @design "cable_320kv_armoured" begin
     jacket(pe; t = 3.0e-3, tag = :sheath_inner_pe) # inner_pe_thickness [m]
     bedding(pp; t = 0.009376520171274612, tag = :sheath_bedding) # bedding_thickness [m]
     @terminal :armor begin
-        wires(steel; shape = Circle(5.82e-3 / 2), n = 68, # armor_wire_diameter / 2 [m]
-            lay = LayRatio(15.0), tag = :armor_wires) # armor_lay_ratio
+        armor
     end
     jacket(pp; t = 10.0e-3, tag = :armor_jacket) # jacket_thickness [m]
 end
 r_ex(design.outer) # [m]
 
 #=
-The armor wires follow a helix at the radius of their centers. The helix gives the pitch
-and the overlength of the wires.
+The armor wires follow a helix at the radius of their centers. The [`wires`](@ref) builder
+returns the group of the fill around the lay of the wires, and the helix of that lay gives
+their pitch and overlength.
 =#
 
 # Lay radius, pitch and overlength of the armor wires:
-armor_helix = Helix(LayRatio(15.0)) # armor_lay_ratio
+armor_helix = armor.contents.helix
 armor_wire = first(filter(placed -> placed.source.tag == :armor_wires, design.regions))
 armor_radius = hypot(centroid(armor_wire.shape)...)
 (radius = armor_radius, pitch = pitch(armor_helix, armor_radius),
@@ -107,22 +111,24 @@ armor_radius = hypot(centroid(armor_wire.shape)...)
 #=
 ## Equivalent coaxial representation
 
-The function `LineCableModels.flatten` reduces the armor to a tubular conductor that spans
+The function `make_blueprint` reduces the armor to a tubular conductor that spans
 the layer of wires. The resistance of the tube equals that of the 68 wires along their
 helices. Its relative permeability, which reproduces the geometric mean radius of the wires,
 differs from the permeability of steel.
 =#
 
-# Regions of the flattened cable, from the core outward, with radii in m and resistivity in Ω·m:
-flat = LineCableModels.flatten(design)
-regions = NamedTuple[]
-foreach(flat) do region
-    push!(regions,
-        (tag = region.tag, r_in = r_in(region.primitive), r_ex = r_ex(region.primitive),
-            rho = region.material.rho, eps_r = region.material.eps_r,
-            mu_r = region.material.mu_r))
-end
-regions # [m], [m], [Ω·m], [dimensionless], [dimensionless]
+# Conductors of the blueprint of the cable, with radii in m and resistivity in Ω·m:
+blueprint = make_blueprint(design)
+conductors = [(terminal = design.terminals[i].name, r_in = blueprint.r_in[i],
+                  r_ex = blueprint.r_ex[i], rho = blueprint.material[i].rho,
+                  mu_r = blueprint.material[i].mu_r)
+              for i in eachindex(blueprint.r_in)] # [m], [m], [Ω·m], [dimensionless]
+
+# Dielectric layers of the blueprint, from the inside out:
+layers = [(r_in = blueprint.dielectric_r_in[l], r_ex = blueprint.dielectric_r_ex[l],
+              eps_r = blueprint.dielectric_material[l].eps_r,
+              mu_r = blueprint.dielectric_material[l].mu_r)
+          for l in eachindex(blueprint.dielectric_r_in)] # [m], [m], [dimensionless]
 
 #=
 ## Bipole system

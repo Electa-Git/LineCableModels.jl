@@ -103,13 +103,11 @@ end
     @test_logs (:warn,
         "the formula :carson1926 holds for mu_r_earth in 1.0 .. 1.0; " *
         "the computation has mu_r_earth in 2.0 .. 2.0") compute(magnetic, formulation)
-    gamma = CoaxialFormulation(earth_impedance = :carson1926, earth_admittance = :ideal,
-        Γ = 1e-3im)
-    @test_logs (:warn,
-        "the formula :carson1926 holds for Γ in 0.0 .. 0.0; " *
-        "the computation has Γ in 0.001 .. 0.001") (:warn,
-        "the formula :ideal holds for Γ in 0.0 .. 0.0; " *
-        "the computation has Γ in 0.001 .. 0.001") compute(reference, gamma)
+    # The formula does not read the longitudinal wavenumber and has no option `Γ`.
+    @test_throws "unknown options (:Γ,)" CoaxialFormulation(
+        earth_impedance = :carson1926 => (Γ = 1e-3im,), earth_admittance = :ideal)
+    @test_throws "unknown options (:Γ,)" CoaxialFormulation(
+        earth_impedance = :carson1926, earth_admittance = :ideal => (Γ = 1e-3im,))
     @test_throws ArgumentError CoaxialFormulation(
         earth_impedance = :carson1926 => (integral = (rtol = -1.0,),))
     @test (@inferred compute(
@@ -120,11 +118,11 @@ end
     media = reference.earth.layers
     s = complex(0.0, 2π * 50.0)
     formula = formulation.earth_impedance.air
-    formula(Val(:Z), Val(:self), 1, buffers, input, media, s, 1)
-    formula(Val(:Z), Val(:mutual), 1, 2, buffers, input, media, s, 1)
-    @test only(map((f, b, c, m, z) -> @allocated(f(Val(:Z), Val(:self), 1, b, c, m, z, 1)),
+    formula(Val(:Z), 1, 1, buffers, input, media, s)
+    formula(Val(:Z), 1, 2, buffers, input, media, s)
+    @test only(map((f, b, c, m, z) -> @allocated(f(Val(:Z), 1, 1, b, c, m, z)),
         (formula,), (buffers,), (input,), (media,), (s,))) == 0
     @test only(map(
-        (f, b, c, m, z) -> @allocated(f(Val(:Z), Val(:mutual), 1, 2, b, c, m, z, 1)),
+        (f, b, c, m, z) -> @allocated(f(Val(:Z), 1, 2, b, c, m, z)),
         (formula,), (buffers,), (input,), (media,), (s,))) == 0
 end

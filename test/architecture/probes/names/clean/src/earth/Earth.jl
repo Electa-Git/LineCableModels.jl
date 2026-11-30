@@ -18,6 +18,7 @@ figurelegend(x) = x
 is_open(x) = true
 stranded(x; compact = false, at = 0) = x
 homogenize(x) = x
+front(x) = x
 Commons.compute(::Formula) = 1
 Base.length(::LineSystem) = 2
 end

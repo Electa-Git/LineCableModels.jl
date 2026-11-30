@@ -2,6 +2,11 @@
 $(TYPEDEF)
 
 Supertype of the exact cross-sections of the parts of a cable, in the floating type `T`.
+
+A geometric quantity of a cross-section, such as its area, perimeter, support, distance,
+parallels or moments, is one computation over its contour, `Contour(shape)`. A method of
+such a quantity on one type of cross-section, such as `area` of a `Circle`, reads the fields
+of that type. It gives the value of the computation over the contour.
 """
 abstract type AbstractShape{T <: Real} end
 
@@ -9,7 +14,10 @@ abstract type AbstractShape{T <: Real} end
 $(TYPEDEF)
 
 Supertype of the cross-sections that a part declares. A primitive states its dimensions and
-its placement, or its path of curves in the frame of the part.
+its placement, or its path of curves in the frame of the part. Each primitive has its
+`Contour`, its [`boundary`](@ref), and the method `resolve(at, primitive)` that places it
+in the frame `at`. A circle, an annulus and a sector also have [`r_in`](@ref) and
+[`r_ex`](@ref).
 """
 abstract type AbstractPrimitive{T <: Real} <: AbstractShape{T} end
 
@@ -94,7 +102,7 @@ type that they promote to with `Float64`.
 
 - Throws `DomainError` when `ri` is negative or not finite, or when `ro` is not finite or
   lies below `ri` by more than `tolerance(ro)`, on `nominal` values. An annulus whose radii
-  tie has no width, as the fill beyond metal that reaches its container.
+  tie has no width.
 """
 function Annulus(ri::Real, ro::Real, at::Placement)
     T = promote_type(Float64, typeof(ri), typeof(ro), eltype(at))
@@ -277,6 +285,12 @@ function validate(sector::Sector)
      nominal(sector.apex) < nominal(sector.ro) * cos(nominal(sector.span) / 2)) ||
         throw(DomainError(sector.apex,
             "Sector.apex must be nonnegative and finite, and below ro cos(span / 2) when span < π"))
+    nominal(sector.apex) < nominal(sector.ro) ||
+        throw(DomainError(sector.apex,
+            "Sector.apex must be below ro: the sides meet inside the outer circle"))
+    iszero(nominal(sector.ri)) || nominal(sector.apex) < nominal(sector.ri) ||
+        throw(DomainError(sector.apex,
+            "Sector.apex must be below ri when ri is positive: the sides meet inside the inner circle"))
     isfinite(nominal(sector.fillet)) &&
     nominal(sector.fillet) >= zero(nominal(sector.fillet)) ||
         throw(DomainError(sector.fillet, "Sector.fillet must be nonnegative and finite"))
@@ -291,6 +305,15 @@ function validate(sector::Sector)
             nominal(sector.ro) - 2nominal(sector.fillet) ||
                 throw(DomainError(sector.fillet,
                     "Sector.fillet must satisfy fillet (csc(span / 2) - 1) + apex < ro - 2 fillet"))
+        else
+            nominal(sector.ri) + 2nominal(sector.fillet) < nominal(sector.ro) ||
+                throw(DomainError(sector.fillet,
+                    "Sector.fillet must satisfy ri + 2 fillet < ro"))
+            nominal(sector.span) >= π ||
+                nominal(sector.fillet) * (csc(nominal(sector.span) / 2) - 1) +
+                nominal(sector.apex) < nominal(sector.ri) ||
+                throw(DomainError(sector.fillet,
+                    "Sector.fillet must satisfy fillet (csc(span / 2) - 1) + apex < ri when span < π"))
         end
     end
     return sector
@@ -369,35 +392,38 @@ struct Polygon{T <: Real} <: AbstractPrimitive{T}
     @doc """
     $(TYPEDSIGNATURES)
 
-    Construct a polygon through `validate`, with vertex coordinates in \\[m\\].
+    Construct a polygon with no check, with vertex coordinates in \\[m\\]. It takes a
+    polygon that the package derives from a checked one, such as a placed polygon.
     """
     function Polygon{T}(vertices::Vector{Tuple{T, T}}, at::Placement{T}) where {T <: Real}
-        return validate(new{T}(vertices, at))
+        return new{T}(vertices, at)
     end
 end
 
 """
 $(TYPEDSIGNATURES)
 
-Construct a polygon at the origin from `vertices` \\[m\\], promoted with `Float64`.
+Construct a polygon at the origin from `vertices` \\[m\\], promoted with `Float64`,
+through `validate`.
 """
 function Polygon(vertices::AbstractVector{<:Tuple{Real, Real}})
     T = mapreduce(vertex -> promote_type(map(typeof, vertex)...), promote_type, vertices;
         init = Float64)
-    return Polygon{T}(Tuple{T, T}[convert.(T, vertex) for vertex in vertices],
-        Placement(zero(T), zero(T)))
+    return validate(Polygon{T}(Tuple{T, T}[convert.(T, vertex) for vertex in vertices],
+        Placement(zero(T), zero(T))))
 end
 
 """
 $(TYPEDSIGNATURES)
 
-Construct a polygon from local `vertices` \\[m\\] at `at`, promoted with `Float64`.
+Construct a polygon from local `vertices` \\[m\\] at `at`, promoted with `Float64`,
+through `validate`.
 """
 function Polygon(vertices::AbstractVector{<:Tuple{Real, Real}}, at::Placement)
     T = mapreduce(vertex -> promote_type(map(typeof, vertex)...), promote_type, vertices;
         init = promote_type(Float64, eltype(at)))
-    return Polygon{T}(Tuple{T, T}[convert.(T, vertex) for vertex in vertices],
-        convert(Placement{T}, at))
+    return validate(Polygon{T}(Tuple{T, T}[convert.(T, vertex) for vertex in vertices],
+        convert(Placement{T}, at)))
 end
 
 """
@@ -451,12 +477,13 @@ end
 $(TYPEDEF)
 
 Represent a cross-section with holes: the outer cross-section without the cross-sections
-inside it, such as the fill between the wires of a course.
+inside it, such as the fill between the wires of a course. `PerforatedShape(outer, holes)`
+constructs it in the type that `outer` and `holes` promote to.
 
 $(TYPEDFIELDS)
 """
 struct PerforatedShape{
-    T <: Real, O <: AbstractShape{T}, H <: AbstractVector{<:AbstractShape}} <:
+    T <: Real, O <: AbstractShape{T}, H <: AbstractVector{<:AbstractShape{T}}} <:
        AbstractShape{T}
     "Outer cross-section."
     outer::O
@@ -464,9 +491,15 @@ struct PerforatedShape{
     holes::H
     function PerforatedShape(outer::O,
             holes::H) where {
-            T <: Real, O <: AbstractShape{T}, H <: AbstractVector{<:AbstractShape}}
+            T <: Real, O <: AbstractShape{T}, H <: AbstractVector{<:AbstractShape{T}}}
         return new{T, O, H}(outer, holes)
     end
+end
+
+function PerforatedShape(outer::AbstractShape, holes::AbstractVector)
+    T = mapreduce(eltype, promote_type, holes; init = eltype(outer))
+    return PerforatedShape(map(x -> convert(T, x), outer),
+        AbstractShape{T}[map(x -> convert(T, x), hole) for hole in holes])
 end
 
 """
@@ -489,25 +522,19 @@ For a circle or annulus `A`, translate `B` to the frame centered on `A` as
 `C = resolve(Placement(-A.at.x, -A.at.y), B)`. Compare ``support(C)≤r_ex(A)+tol``
 and ``distance(C)+tol≥r_in(A)``, each tolerance computed from the radius it compares.
 
-For a rectangle, polygon, ellipse or arc polygon `A`, compare
-``support(B,φ)≤support(A,φ)+tol`` at the outward normal at each end of every curve of
-both contours. A sector takes this test through the arc polygon of its contour. Between
-two consecutive normals both supports are smooth. A ternary search finds the least
-``g(φ)=support(A,φ)-support(B,φ)`` between them, and the test compares it too. This is
-exact for convex `A`.
+For a rectangle, polygon, arc polygon or sector `A`, each curve of the outer path of `B`
+lies within the contour of `A`. That is `⊆` of a curve and a contour. The test is exact
+for any outline of segments and arcs, and a content in a pocket of `A` fails it. An elliptic arc of
+`B` beside an elliptic arc of another ellipse in `A` throws `DomainError`.
+
+For an ellipse `A`, compare ``support(B,φ)≤support(A,φ)+tol`` at the outward normals of
+both contours, one at each end of every curve. Between two consecutive normals both
+supports are smooth. A ternary search finds the least ``g(φ)=support(A,φ)-support(B,φ)`` between
+them, and the test compares it too. The comparison of a support ``x`` \\[m\\] uses the
+tolerance ``√eps(float(x))max(1,x)``.
 
 The arithmetic uses the promoted coordinate type. Decisions and the stop criterion use
-`nominal` values. The comparison of a support ``x`` \\[m\\] uses the tolerance
-``√eps(float(x))max(1,x)``.
-
-A sector also requires ``distance(C)+tol≥A.ri``, with
-`C = resolve(Placement(-A.at.x, -A.at.y), B)` and the tolerance computed from `A.ri`.
-For `A.ri = 0`, this condition holds at once. An annular sector is its convex hull
-without the disk of radius `A.ri` about its center, so the test is exact for it.
-
-An arc polygon uses the support of its convex hull.
-A content in a concave pocket can pass. The design's cover check tests it.
-A perforated `B` uses the directional support of its outer boundary.
+`nominal` values. The outer boundary of a perforated `B` stands for it.
 """
 function Base.issubset(B::AbstractShape, A::Union{Circle, Annulus})
     C = resolve(Placement(-A.at.x, -A.at.y), B)
@@ -515,14 +542,6 @@ function Base.issubset(B::AbstractShape, A::Union{Circle, Annulus})
     inner = nominal(r_in(A))
     return nominal(support(C)) <= outer + tolerance(outer) &&
            nominal(distance(C)) + tolerance(inner) >= inner
-end
-
-function Base.issubset(B::AbstractShape, A::Sector)
-    B ⊆ ArcPolygon(Contour(A).outer) || return false
-    iszero(nominal(A.ri)) && return true
-    C = resolve(Placement(-A.at.x, -A.at.y), B)
-    radius = A.ri
-    return nominal(distance(C)) + tolerance(radius) >= nominal(radius)
 end
 
 """
@@ -731,6 +750,14 @@ r_ex(circle::Circle) = circle.r
 r_ex(annulus::Annulus) = annulus.ro
 r_ex(sector::Sector) = sector.ro
 
+# An annulus whose radii tie has no width, and neither has an offset of no thickness, each
+# decided on `nominal` within `tolerance`. They are empty. Any other primitive has a width.
+function Base.isempty(annulus::Annulus)
+    return nominal(annulus.ro) - nominal(annulus.ri) <= tolerance(annulus.ro)
+end
+Base.isempty(offset::Offset) = nominal(offset.t) <= tolerance(offset.t)
+Base.isempty(::AbstractPrimitive) = false
+
 # The first part of a cable keeps its declared cross-section.
 resolve(::EmptyBoundary, primitive::AbstractPrimitive) = primitive
 
@@ -771,11 +798,27 @@ function Base.map(f, rectangle::Rectangle)
     return Rectangle{T}(convert(T, w), convert(T, h), convert(Placement{T}, at))
 end
 Base.map(f, offset::Offset) = Offset(f(offset.t))
+
+# The line of an offset in the printed tree of a part.
+printnode(io::IO, offset::Offset) = print(io, "Offset(", offset.t, ")")
 function Base.map(f, sector::Sector)
     return Sector(f(sector.ri), f(sector.ro), f(sector.span), f(sector.apex),
         f(sector.fillet), map(f, sector.at))
 end
-function Base.map(f, shape::PerforatedShape)
+# A perforated cross-section or a polygon equals another when their fields are equal, and
+# equal ones have one hash.
+function Base.:(==)(a::PerforatedShape, b::PerforatedShape)
+    a.outer == b.outer && a.holes == b.holes
+end
+function Base.hash(shape::PerforatedShape, h::UInt)
+    return hash(shape.holes, hash(shape.outer, hash(:PerforatedShape, h)))
+end
+Base.:(==)(a::Polygon, b::Polygon) = a.vertices == b.vertices && a.at == b.at
+function Base.hash(polygon::Polygon, h::UInt)
+    return hash(polygon.at, hash(polygon.vertices, hash(:Polygon, h)))
+end
+
+function Base.map(f::F, shape::PerforatedShape) where {F}
     outer = map(f, shape.outer)
     return PerforatedShape(outer,
         AbstractShape{eltype(outer)}[map(f, hole) for hole in shape.holes])
@@ -868,7 +911,10 @@ $(TYPEDSIGNATURES)
 Place the polygon by ``at_{new}=at\\,at_{polygon}`` and keep its local vertices \\[m\\].
 """
 function resolve(at::Placement, polygon::Polygon)
-    return Polygon(polygon.vertices, at * polygon.at)
+    placed = at * polygon.at
+    T = promote_type(eltype(placed), eltype(polygon))
+    return Polygon{T}(Tuple{T, T}[convert.(T, vertex) for vertex in polygon.vertices],
+        convert(Placement{T}, placed))
 end
 
 """
@@ -904,6 +950,7 @@ Throws `DomainError` where the outward parallel of the contour self-intersects, 
 """
 function resolve(shape::AbstractShape, offset::Offset)
     T = promote_type(eltype(shape), typeof(offset.t))
-    return PerforatedShape(ArcPolygon(parallel(Contour(boundary(shape)), offset.t).outer),
-        AbstractShape{T}[boundary(shape)])
+    return PerforatedShape(
+        ArcPolygon{T}(parallel(Contour(boundary(shape)), offset.t).outer),
+        AbstractShape{eltype(shape)}[boundary(shape)])
 end

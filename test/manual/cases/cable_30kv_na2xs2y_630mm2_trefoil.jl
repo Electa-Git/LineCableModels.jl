@@ -8,7 +8,7 @@
 # Results: `matrices.csv` in
 #     `.linecablemodels/cases/cable_30kv_na2xs2y_630mm2_trefoil/<yyyymmdd-HHMMSS>/`
 
-using LineCableModels, Gmsh, getdp_jll, Dates, LinearAlgebra, Printf
+using LineCableModels, Gmsh, GetDP_jll, Dates, LinearAlgebra, Printf
 
 case = "cable_30kv_na2xs2y_630mm2_trefoil"
 description = "Three 18/30 kV NA2XS2Y cables of 630 mm² in a touching trefoil 1 m deep, " *

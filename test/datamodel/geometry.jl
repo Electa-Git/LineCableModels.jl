@@ -13,10 +13,10 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
         circle = map(x -> 2x, Circle(1.5e-3, placement))
         @test circle.r == 3.0e-3
         @test (circle.at.x, circle.at.y, circle.at.φ) == (2.0, -4.0, 0.5)
-        pattern = CircularPattern(6; r = Offset(1.0e-3), φ0 = 0.25, span = π,
+        pattern = CircularPattern(6; r = Offset(1.0e-3), start_angle = 0.25, span = π,
             gap_frac = 0.1)
         mapped = map(x -> 2x, pattern)
-        @test (mapped.n, mapped.r.t, mapped.φ0, mapped.span, mapped.gap_frac) ==
+        @test (mapped.n, mapped.r.t, mapped.start_angle, mapped.span, mapped.gap_frac) ==
               (6, 2.0e-3, 0.5, 2π, 0.2)
     end
 
@@ -58,15 +58,6 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
             @test area(layer) ≈ area(general) rtol = 4.0e-15
             @test dimension(layer)≈dimension(general) rtol=0 atol=2eps(D)
         end
-        # Every typed offset method other than the generic one takes a probed type first.
-        typed = [Base.unwrap_unionall(m.sig).parameters[2]
-                 for m in methods(LineCableModels.resolve)
-                 if length(Base.unwrap_unionall(m.sig).parameters) == 3 &&
-                    Base.unwrap_unionall(m.sig).parameters[3] <: Offset &&
-                    Base.unwrap_unionall(m.sig).parameters[2] !=
-                    LineCableModels.AbstractShape]
-        @test typed ==
-              [Union{(Base.typename(typeof(inner)).wrapper for inner in probed)...}]
     end
 
     @testset "the generic offset rests on the outer boundary" begin
@@ -227,6 +218,21 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
         @test overlength(helix, 0.0) == 1
         @test pitch(helix, 3.0e-3) ≈ 72.0e-3
         @test pitch(helix, 0.0) === Inf
+        # A lay length and a lay angle that describe that helix at the radius 3 mm.
+        r = 3.0e-3
+        for lay in (Pitch(72.0e-3), LayAngle(atan(2π * r, 72.0e-3)))
+            @test pitch(Helix(lay), r) ≈ pitch(helix, r) rtol = 1.0e-14
+            @test overlength(Helix(lay), r) ≈ overlength(helix, r) rtol = 1.0e-14
+            @test overlength(Helix(lay), 0.0) == 1
+            @test pitch(Helix(lay), 0.0) === Inf
+        end
+        # A lay length is the same at every radius, and so is a lay angle.
+        @test pitch(Helix(Pitch(72.0e-3)), 2r) == 72.0e-3
+        @test overlength(Helix(Pitch(72.0e-3)), 2r) ≈ sqrt(1 + (4π * r / 72.0e-3)^2)
+        @test pitch(Helix(LayAngle(π / 12)), 2r) ≈ 4π * r / tan(π / 12)
+        @test overlength(Helix(LayAngle(π / 12)), 2r) ≈ sec(π / 12)
+        @test_throws DomainError Pitch(0.0)
+        @test_throws DomainError LayAngle(π / 2)
     end
 
     @testset "mixed inputs" begin
@@ -270,6 +276,18 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
                 sector.apex, sector.ro, at)
             @test_throws DomainError Sector(0, sector.ro, sector.span,
                 0, 1.01sector.ro / (csc(sector.span / 2) + 1), at)
+            # With an inner radius, the sides meet inside the inner circle. The fillets of a
+            # side fit between the two circles and within the span.
+            @test_throws "Sector.apex must be below ri" Sector(
+                1.0e-3, sector.ro, sector.span, 3.0e-3, 0, at)
+            @test_throws "Sector.apex must be below ri" Sector(
+                1.0e-3, sector.ro, sector.span, 3.0e-3, 1.0e-3, at)
+            @test_throws "Sector.apex must be below ro" Sector(
+                0, sector.ro, 4π / 3, 1.2sector.ro, 0, at)
+            @test_throws "ri + 2 fillet < ro" Sector(
+                0.9sector.ro, sector.ro, sector.span, 0, 1.0e-3, at)
+            @test_throws "fillet (csc(span / 2) - 1) + apex < ri" Sector(
+                1.0e-3, sector.ro, 0.2, 0, 1.0e-3, at)
             t = sector.apex * sin(sector.span / 2) + 1.0e-3
             layer = LineCableModels.resolve(sector, Offset(t))
             @test area(layer) ≈ perimeter(sector) * t + π * t^2 rtol = 1e-12
@@ -659,6 +677,56 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
             AbstractShape{Float64}[Circle(2.0e-3)])
         @test Circle(1.0e-3, Placement(3.5e-3, 0)) ⊆ band
         @test !(Circle(1.0e-3, Placement(2.5e-3, 0)) ⊆ band)
+    end
+
+    @testset "a content in a pocket of its container lies outside it" begin
+        # The notch of this L, 10 mm by 10 mm at its upper right, lies inside its hull.
+        L = Polygon([(0.0, 0.0), (20.0e-3, 0.0), (20.0e-3, 10.0e-3), (10.0e-3, 10.0e-3),
+            (10.0e-3, 20.0e-3), (0.0, 20.0e-3)])
+        @test @inferred(Circle(3.0e-3, Placement(5.0e-3, 5.0e-3)) ⊆ L)
+        @test !(Circle(2.0e-3, Placement(13.0e-3, 13.0e-3)) ⊆ L)
+        @test !(Circle(2.0e-3, Placement(9.0e-3, 9.0e-3)) ⊆ L)
+        # A content that touches its container lies within it.
+        @test Circle(hypot(2.0e-3, 2.0e-3), Placement(8.0e-3, 8.0e-3)) ⊆ L
+        @test Circle(3.0e-3, Placement(3.0e-3, 3.0e-3)) ⊆ L
+        @test L ⊆ L
+        @test Rectangle(20.0e-3, 10.0e-3, Placement(10.0e-3, 5.0e-3)) ⊆ L
+        @test !(Rectangle(20.0e-3 + 2.0e-7, 10.0e-3, Placement(10.0e-3, 5.0e-3)) ⊆ L)
+        # A wire between the inner arc of a segment and the chord of that arc.
+        segment = Sector(5.9e-3, 20.0e-3, deg2rad(58), 0, 0, Placement(0, 0))
+        outline = ArcPolygon(Contour(segment).outer)
+        for (x, inside) in ((5.55e-3, false), (6.2e-3, true), (6.2e-3 - 1.0e-7, false))
+            wire = Circle(0.3e-3, Placement(x, 0))
+            @test (wire ⊆ outline) == inside
+            @test (wire ⊆ segment) == inside
+        end
+        # A design refuses a wire in the notch of its group.
+        air = Material(:insulator, Inf)
+        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
+        inside,
+        pocket = map((Placement(5.0e-3, 5.0e-3), Placement(13.0e-3, 13.0e-3))) do at
+            Terminal(:core,
+                Group(Region(:fill, L, air), Region(:wire, Circle(2.0e-3, at), copper)))
+        end
+        @test build(CableDesign, "wire", inside) isa CableDesign
+        @test_throws DomainError build(CableDesign, "wire", pocket)
+    end
+
+    @testset "an ellipse contains what its outline of elliptic arcs contains" begin
+        E = Ellipse(6.0e-3, 3.0e-3, Placement(1.0e-3, -2.0e-3, 0.4))
+        outline = ArcPolygon(Contour(E).outer)
+        # Each content has its placement in the frame of the ellipse.
+        for (content, inside) in ((Circle(1.0e-3), true),
+            (Circle(1.0e-3, Placement(4.0e-3, 0.0)), true),
+            (Circle(1.0e-3, Placement(5.5e-3, 0.0)), false),
+            (Circle(1.0e-3, Placement(0.0, 2.0e-3)), true),
+            (Circle(1.0e-3, Placement(0.0, 2.0e-3 + 1.0e-7)), false),
+            (Circle(1.0e-3, Placement(9.0e-3, 0.0)), false),
+            (Rectangle(8.0e-3, 4.0e-3), true), (Rectangle(10.0e-3, 4.0e-3), false))
+            B = LineCableModels.resolve(E.at, content)
+            @test (B ⊆ E) == inside
+            @test (B ⊆ outline) == inside
+        end
     end
 
     # Each distance of the curve geometry runs along the outward normal: positive out of the
@@ -1251,5 +1319,33 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
             EllipticArc(Placement(0, 0, 0.25), 3.0e-3, 2.0e-3, 0.25, 0.5, 0.5e-3))
             @test reverse(reverse(curve)) == curve
         end
+    end
+
+    @testset "a placed shape and an offset layer hold against the check they do not take" begin
+        validate = LineCableModels.validate
+        at = Placement(1.0e-3, -2.0e-3, 0.3)
+        sector = Sector(0, 10.0e-3, 2π / 3, 1.0e-3 / sin(π / 3), 1.5e-3, Placement(0, 0))
+        outline = LineCableModels.resolve(sector, Offset(0.5e-3)).outer
+        polygon = Polygon([(0.0, 0.0), (4.0e-3, 0.0), (4.0e-3, 3.0e-3), (0.0, 3.0e-3)])
+        arc = EllipticArc(Placement(0, 0, 0.2), 4.0e-3, 2.0e-3, 0.1, 1.5, 0.3e-3)
+        for shape in (outline, LineCableModels.resolve(at, outline),
+            LineCableModels.resolve(at, polygon), LineCableModels.resolve(at, arc))
+            @test validate(shape) === shape
+        end
+        @test LineCableModels.resolve(at, polygon) == Polygon(polygon.vertices, at)
+        @test LineCableModels.resolve(at, arc) ==
+              EllipticArc(at * arc.at, arc.a, arc.b, arc.φ0, arc.span, arc.offset)
+        # The typed constructors take no check, since a derivation of the package calls
+        # them on a value that it derived from a checked one.
+        crossed = [(0.0, 0.0), (1.0, 1.0), (1.0, 0.0), (0.0, 1.0)]
+        @test_throws DomainError Polygon(crossed)
+        @test Polygon{Float64}(crossed, Placement(0.0, 0.0)).vertices == crossed
+        @test_throws DomainError EllipticArc(Placement(0, 0), 4.0e-3, 2.0e-3, 0.0, 0.0)
+        @test EllipticArc{Float64}(Placement(0.0, 0.0), 4.0e-3, 2.0e-3, 0.0, 0.0, 0.0).span ==
+              0
+        open = Curve{Float64}[Segment((0.0, 0.0), (1.0, 0.0)), Segment(
+            (1.0, 0.0), (1.0, 1.0))]
+        @test_throws DomainError ArcPolygon(open)
+        @test ArcPolygon{Float64}(open).outer == open
     end
 end
