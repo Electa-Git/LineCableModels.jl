@@ -188,9 +188,13 @@ fields:
 
 Each row is labeled as `cable:<i>:<terminal>`, where `i` is the index of the cable in the
 system and `terminal` is the name of the terminal. The label of a bundle joins the labels of
-its terminals with `+`. With `trace = true`, the trace of [`LCMBackend`](@ref) contains `Zin`
-in Ω/m and `Pin` in m/F per conductor, and `Zg` in Ω/m and `Pg` in m/F per cable, each with
-one slice per frequency. Otherwise, the four arrays are empty.
+its terminals with `+`.
+
+With `trace = true`, the trace contains six arrays, each with one slice per frequency. `Z`
+in Ω/m and `P` in m/F are the matrices per conductor before the bundle and Kron reductions.
+`Zin` in Ω/m and `Pin` in m/F are the matrices inside the cables, per conductor. `Zg` in Ω/m
+and `Pg` in m/F are the matrices of the earth return, per cable. [`GmshBackend`](@ref) keeps
+`Z` and `P` alone. Otherwise, the six arrays are empty.
 
 With a formula in the slot `modes`, the result is a [`PropagationParameters`](@ref) object, the
 line in its modes:
@@ -227,12 +231,13 @@ without net current, such as the odd mode of a symmetric pair, keeps its field b
 conductors and stays a mode. The method of `solve!` on the solved
 modes states the test.
 
-[`LCMBackend`](@ref) reads five controls of the loop:
+[`LCMBackend`](@ref) reads five controls of the loop. They are options of a formulation with
+modes, and a computation without modes refuses them as unknown options:
 
-- `evaluations`: the largest number of evaluations of the modal matrix in one search,
-- `convergence`: the largest relative distance of a solved `Γ²` from its root,
-- `theta`: the largest distance of a mode from its predictor in an accepted step,
-- `depth`: the largest number of halvings of a step,
+- `max_evals`: the largest number of evaluations of the modal matrix in one search,
+- `rtol`: the largest relative distance of a solved `Γ²` from its root,
+- `step_rtol`: the largest distance of a mode from its predictor in an accepted step,
+- `max_halvings`: the largest number of halvings of a step,
 - `tm_pole`: whether the loop also seeks the root of `roots[2]`, `false` by default.
 
 At a frequency of `parameters`, [`alpha`](@ref) returns the attenuation constant of each

@@ -29,6 +29,7 @@ evaluation of the loop is one sample on the run directory of the computation. Fo
 """
 function compute(::GmshBackend, problem::LineParametersProblem,
         formulation::FEM{<:Modes.Formula}, options::ComputationOptions{GmshBackend})
+    validate(options, formulation)
     mapped = map(x -> Float64(nominal(x)), problem)
     validate(mapped, formulation)
     validate(domain(mapped, formulation.options), formulation)
@@ -76,7 +77,8 @@ function compute(::GmshBackend, problem::LineParametersProblem,
     K = findall(k -> !isnan(Z[1, 1, k]), 1:nf)
     empty = Array{C, 3}(undef, 0, 0, 0)
     parameters = LineParameters{Float64}(Z[:, :, K], Y[:, :, K], mapped.frequencies[K],
-        plan.terminals, mapped.system.line_length, formulation, (Z = empty, P = empty))
+        plan.terminals, mapped.system.line_length, formulation,
+        (Z = empty, P = empty, Zin = empty, Pin = empty, Zg = empty, Pg = empty))
     return PropagationParameters(parameters, mapped.frequencies, roots)
 end
 
@@ -326,12 +328,12 @@ the cut. The search ends at a point where the run returns a nonfinite matrix.
   air \\[1/m²\\], or `Inf` where the search stays above the cut.
 - `taken`: roots ``\\Gamma^2`` of other modes to divide out \\[1/m²\\].
 - `near`: the transverse wavenumbers of the mode at its predictor \\[1/m\\], one per medium.
-- `options`: computation controls, with `evaluations` and `convergence`.
+- `options`: computation controls, with `max_evals` and `rtol`.
 
 # Returns
 
 - A named tuple of the best point that the search evaluated, with these entries. The search
-  makes at most `evaluations` evaluations.
+  makes at most `max_evals` evaluations.
   - `w`: the root ``\\Gamma^2`` \\[1/m²\\].
   - `q`: its current vector.
   - `miss`: its distance from the root.
@@ -342,14 +344,14 @@ function root(formulation::FEM, M::AbstractMatrix{Complex{T}}, buffers,
         start::Complex, crossing::Real, taken, near,
         options::ComputationOptions{GmshBackend}) where {T <: Real}
     (; earth, ∂M) = buffers
-    (; evaluations, convergence) = options
+    (; max_evals, rtol) = options
     C = Complex{T}
     vectors = copy(predicted.vectors)
     q = vectors[:, mode]
     w = start
     found = (w = start, q, miss = T(Inf), κ = collect(near))
     used = 0
-    while used < evaluations
+    while used < max_evals
         buffers.Γx[] = sqrt(w)
         for t in 1:2
             κ = sqrt(earth.ẑ[t] * earth.ŷ[t] - w)
@@ -375,7 +377,7 @@ function root(formulation::FEM, M::AbstractMatrix{Complex{T}}, buffers,
         end
         miss = isfinite(Δ) ? T(abs(Δ) / abs(w)) : T(Inf)
         miss < found.miss && (found = (w = w, q, miss, κ = copy(earth.κ)))
-        miss <= convergence && break
+        miss <= rtol && break
         abs(Δ) > abs(w) / 2 && (Δ *= abs(w) / (2 * abs(Δ)))
         next = w + Δ
         imag(next) > 0 || real(next) > crossing ||

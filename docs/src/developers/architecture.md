@@ -41,6 +41,10 @@ Controls live at two levels. A formula's numerical controls belong to the formul
 methodology's controls belong to the formulation. A backend's process controls belong to the
 backend. A control belongs to whoever makes the approximation it controls.
 
+The options of a backend are those of the formulation that it computes. The controls of the
+loop of the modes are options of each backend on a formulation with modes, with the defaults
+of that backend.
+
 ## Modules and ownership
 
 The package is six modules in one load order, and five extensions.
@@ -321,21 +325,26 @@ of the field solve belongs to the Gmsh backend.
 
 ### Backends and dispatch
 
-The backends are singletons of `AbstractBackend`. `compute` has four methods in `Engine`.
+The backends are singletons of `AbstractBackend`. `compute` has three methods in `Engine`.
 
 ```julia
 compute(problem, formulation; kw...)                       # the default backend of the formulation type
 compute(backend, problem, formulation; kw...)              # a chosen backend, the options built once
 compute(::LCMBackend, problem, ::CoaxialFormulation, options)  # the computation in process
-compute(backend, problem, formulation, options)            # the fallback: "does not implement"
 ```
 
+The backend and the formulation type declare the options of a computation, by
+`defaults(B, F)`. A formulation with modes adds the controls of the loop of the modes. For a
+formulation that the backend does not compute, the fallback of `defaults(B, F)` in `Commons`
+throws.
+
 `LCMBackend` computes a `CoaxialFormulation` in process. Without Gmsh, the options of
-`GmshBackend` refuse the computation: `defaults(::Type{<:GmshBackend})` throws in `Engine`.
-The Gmsh extension adds `defaults(::Type{GmshBackend})`, more specific than the refusal, and
-the `compute` method of `GmshBackend` for `FEM`. Loading Gmsh replaces an error by a computation
-without overwriting a method. A later backend adds a singleton, a `defaults` method, a
-`compute` method and its refusals. The formulation types stay as they are.
+`GmshBackend` refuse the computation: `defaults(::Type{<:GmshBackend}, ::Type{<:FEM})` throws
+in `Engine`. The Gmsh extension adds `defaults(::Type{GmshBackend}, ::Type{<:FEM})`, more
+specific than the refusal, and the `compute` method of `GmshBackend` for `FEM`. Loading Gmsh
+replaces an error by a computation without overwriting a method. A later backend adds a
+singleton, a `defaults` method, a `compute` method and its refusals. The formulation types
+stay as they are.
 
 ### One computation
 
@@ -408,10 +417,10 @@ in `to_buffer!`.
 
 `LineParameters{T, F, N}` stores `Z` and `Y` as arrays indexed by row, column and frequency.
 It also stores the frequencies, the label of each retained conductor, the line length, the
-formulation and the trace. The trace `N` is typed per backend. For `LCMBackend` it is the
-stage matrices `Zin`, `Pin`, `Zg` and `Pg` per frequency, or four empty arrays when the
-computation did not keep them. A result without a trace stores an empty record, never
-`nothing`.
+formulation and the trace. The trace `N` has one type on every backend: the conductor matrices
+`Z` and `P` before the reductions, and the stage matrices `Zin`, `Pin`, `Zg` and `Pg`, per
+frequency. `GmshBackend` keeps `Z` and `P` alone. An array that the computation did not keep
+is empty, never `nothing`.
 
 ### Numbers
 

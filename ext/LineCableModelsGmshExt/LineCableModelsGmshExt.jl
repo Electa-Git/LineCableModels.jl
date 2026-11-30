@@ -50,11 +50,13 @@ include("modal.jl")
 """
 $(TYPEDSIGNATURES)
 
-Return the declared computation options of the Gmsh backend.
+Return the declared computation options of the Gmsh backend for a finite-element
+formulation.
 
 # Arguments
 
 - `GmshBackend`: backend type.
+- `FEM`: formulation type.
 
 # Returns
 
@@ -67,21 +69,14 @@ Return the declared computation options of the Gmsh backend.
 - `workers`: number of Gmsh and GetDP processes at once.
 - `solver_threads`: number of BLAS and OpenMP threads of each GetDP process.
 - `keep_run_directory`: whether to keep the run directory.
-- `trace`: whether to keep the primitive matrices `Z` \\[Ω/m\\] and `P` \\[Ω·m\\] by
-  terminal in the result.
+- `trace`: whether the result keeps `Z` \\[Ω/m\\] and `P` \\[m/F\\] by terminal, as they
+  are before the reductions.
 - `gmsh_verbosity`: Gmsh's `-v` level, from 0 to 5.
 - `getdp_verbosity`: GetDP's `-v` level, from 0 to 5.
 - `overrides`: native expert controls by native name, each at its default in
   [`OVERRIDES`](@ref).
-- `evaluations`: the largest number of evaluations of the modal matrix in one search of the
-  loop of the modes. Each evaluation is a finite-element run.
-- `convergence`: the largest relative distance of a solved ``\\Gamma^2`` from its root.
-- `theta`: the largest distance of a mode from its predictor in an accepted step.
-- `depth`: the largest number of halvings of a step.
-- `tm_pole`: whether the loop of the modes also seeks the root that issues from the TM pole
-  of the interface. Each evaluation of that search is one more finite-element run.
 """
-function defaults(::Type{GmshBackend})
+function defaults(::Type{GmshBackend}, ::Type{<:FEM})
     return (mesh_size_factor = 1.0,
         domain_size_factor = 2.0,
         pml_reflection = 1e-3,
@@ -91,12 +86,37 @@ function defaults(::Type{GmshBackend})
         trace = false,
         gmsh_verbosity = 2,
         getdp_verbosity = 2,
-        overrides = map(entry -> entry.default, OVERRIDES),
-        evaluations = 40,
-        convergence = 1e-5,
-        theta = 0.25,
-        depth = 4,
-        tm_pole = false)
+        overrides = map(entry -> entry.default, OVERRIDES))
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Return the declared computation options of the Gmsh backend for a finite-element
+formulation with a formula of `Modes` in its slot `modes`. They are the options of the
+formulation without modes and the controls of the loop of the modes.
+
+# Arguments
+
+- `GmshBackend`: backend type.
+- `FEM`: formulation type, with modes.
+
+# Returns
+
+- The options of `defaults(GmshBackend, FEM)` and these controls.
+- `max_evals`: the largest number of evaluations of the modal matrix in one search of the
+  loop of the modes. Each evaluation is a finite-element run.
+- `rtol`: the relative tolerance of a solved root, the largest relative distance of a solved
+  ``\\Gamma^2`` from its root.
+- `step_rtol`: the relative tolerance of a frequency step, the largest distance of a mode
+  from its predictor in an accepted step.
+- `max_halvings`: the largest number of halvings of a frequency step.
+- `tm_pole`: whether the loop of the modes also seeks the root that issues from the TM pole
+  of the interface. Each evaluation of that search is one more finite-element run.
+"""
+function defaults(::Type{GmshBackend}, ::Type{<:FEM{<:Modes.Formula}})
+    return merge(defaults(GmshBackend, FEM),
+        (max_evals = 40, rtol = 1e-5, step_rtol = 0.25, max_halvings = 4, tm_pole = false))
 end
 
 """
@@ -145,11 +165,12 @@ function compute(::GmshBackend, problem::LineParametersProblem, formulation::FEM
     nf = length(mapped.frequencies)
     Z = Array{ComplexF64, 3}(undef, m, m, nf)
     Y = Array{ComplexF64, 3}(undef, m, m, nf)
-    trace = options.trace ?
-            (Z = Array{ComplexF64, 3}(undef, n, n, nf),
-        P = Array{ComplexF64, 3}(undef, n, n, nf)) :
-            (Z = Array{ComplexF64, 3}(undef, 0, 0, 0),
-        P = Array{ComplexF64, 3}(undef, 0, 0, 0))
+    # Of the six arrays of the trace, the backend fills the terminal matrices before the
+    # reductions. The other four are empty, since one field solution gives the terminal
+    # matrices whole.
+    sizes = options.trace ? (n, n, 0, 0, 0, 0) : (0, 0, 0, 0, 0, 0)
+    trace = NamedTuple{(:Z, :P, :Zin, :Pin, :Zg, :Pg)}(map(
+        order -> Array{ComplexF64, 3}(undef, order, order, order == 0 ? 0 : nf), sizes))
     primitives = (Z = Array{ComplexF64, 3}(undef, n, n, nf),
         P = Array{ComplexF64, 3}(undef, n, n, nf))
     buffers = initialize_buffers(eliminate!, Float64, plan.kept, plan.eliminated)

@@ -65,13 +65,14 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Build the options of `B` from [`defaults`](@ref) and the supplied keywords.
-[`select`](@ref) converts each value to its declared type, then [`validate`](@ref)
-checks the record.
+Build the options of `B` for a computation by a formulation of type `F` from
+[`defaults`](@ref) and the supplied keywords. [`select`](@ref) converts each value to its
+declared type. [`validate`](@ref) checks the record after that.
 
 # Arguments
 
 - `B`: backend type that declares the options.
+- `F`: formulation type of the computation.
 
 # Keywords
 
@@ -85,8 +86,14 @@ checks the record.
 
 - Throws `ArgumentError` for a keyword that is not an option of `B`.
 """
-function ComputationOptions(::Type{B}; kw...) where {B}
-    return ComputationOptions{B}(select(defaults(B), NamedTuple(kw)))
+function ComputationOptions(::Type{B}, ::Type{F}; kw...) where {B, F}
+    return ComputationOptions{B}(select(defaults(B, F), NamedTuple(kw)))
+end
+
+# A backend declares options for the formulations that it computes.
+function defaults(::Type{B}, ::Type{F}) where {
+        B <: AbstractBackend, F <: AbstractFormulation}
+    throw(ArgumentError("$(nameof(B)) does not implement $(nameof(F))"))
 end
 
 function Base.getproperty(

@@ -460,7 +460,7 @@ end
             Pin = Array{Complex{Measurement{Float64}}, 3}(undef, n, n, nf),
             Zg = Array{Complex{Measurement{Float64}}, 3}(undef, c, c, nf),
             Pg = Array{Complex{Measurement{Float64}}, 3}(undef, c, c, nf))
-        options = LineCableModels.ComputationOptions(Engine.LCMBackend; trace = true)
+        options = LineCableModels.ComputationOptions(Engine.LCMBackend, typeof(formulation); trace = true)
         JET.@test_opt target_modules=(LineCableModels,) Engine.solve!(
             Z, Y, trace, problem, input, formulation, buffers, options)
         # The check reads the nominal values of an uncertain problem.

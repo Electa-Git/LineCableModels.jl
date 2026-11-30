@@ -498,7 +498,7 @@ The method on the matrices of one frequency writes the frequency at that point.
 
 - `Z`: destination series-impedance array, indexed by row, column, and frequency \\[Ω/m\\].
 - `Y`: destination shunt-admittance array in the same order \\[S/m\\].
-- `trace`: destinations for `Zin`, `Zg` \\[Ω/m\\] and `Pin`, `Pg` \\[m/F\\] at each
+- `trace`: destinations for `Z`, `Zin`, `Zg` \\[Ω/m\\] and `P`, `Pin`, `Pg` \\[m/F\\] at each
   frequency.
 - `problem`: cable system, earth, temperature, and frequencies.
 - `input`: numerical cable geometry and reduction indices.
@@ -539,6 +539,12 @@ function solve!(
             copyto!(view(trace.Pin,:,:,k), Pin)
             copyto!(view(trace.Zg,:,:,k), Zg)
             copyto!(view(trace.Pg,:,:,k), Pg)
+            # The conductor matrices before the reductions, which overwrite them in the buffers.
+            for j in eachindex(input.cable), i in eachindex(input.cable)
+
+                trace.Z[i, j, k] = Zin[i, j] + Zg[input.cable[i], input.cable[j]]
+                trace.P[i, j, k] = Pin[i, j] + Pg[input.cable[i], input.cable[j]]
+            end
         end
     end
     return Z
@@ -657,15 +663,11 @@ function compute(
     nf = length(problem.frequencies)
     Z = Array{Complex{T}, 3}(undef, m, m, nf)
     Y = Array{Complex{T}, 3}(undef, m, m, nf)
-    trace = options.trace ?
-            (Zin = Array{Complex{T}, 3}(undef, n, n, nf),
-        Pin = Array{Complex{T}, 3}(undef, n, n, nf),
-        Zg = Array{Complex{T}, 3}(undef, c, c, nf),
-        Pg = Array{Complex{T}, 3}(undef, c, c, nf)) :
-            (Zin = Array{Complex{T}, 3}(undef, 0, 0, 0),
-        Pin = Array{Complex{T}, 3}(undef, 0, 0, 0),
-        Zg = Array{Complex{T}, 3}(undef, 0, 0, 0),
-        Pg = Array{Complex{T}, 3}(undef, 0, 0, 0))
+    # The trace has the conductor matrices before the reductions, the matrices inside the
+    # cables and those of the earth return, or six empty arrays.
+    sizes = options.trace ? (n, n, n, n, c, c) : (0, 0, 0, 0, 0, 0)
+    trace = NamedTuple{(:Z, :P, :Zin, :Pin, :Zg, :Pg)}(map(
+        order -> Array{Complex{T}, 3}(undef, order, order, options.trace ? nf : 0), sizes))
     solve!(Z, Y, trace, problem, input, formulation, buffers, options)
     return LineParameters{T}(Z, Y, problem.frequencies, input.terminals,
         convert(T, problem.system.line_length), formulation, trace)

@@ -25,11 +25,15 @@ struct LineParameters{T <: Real, F <: AbstractFormulation, N <: NamedTuple}
     "Formulation that computed the result."
     formulation::F
     """
-    The backend's matrices that build `Z` and `Y`, each an `Array{Complex{T}, 3}` whose last
-    index is the frequency, or empty when the computation did not keep them. A backend's
-    trace has one type whether or not the computation keeps them. For [`LCMBackend`](@ref),
-    `Zin` \\[Ω/m\\] and `Pin` \\[m/F\\] are the matrices inside the cables, by conductor.
-    `Zg` \\[Ω/m\\] and `Pg` \\[m/F\\] are the matrices of the earth return, by cable.
+    The matrices that build `Z` and `Y`. Each is an `Array{Complex{T}, 3}` whose last index
+    is the frequency, and it is empty when the computation did not keep it. The trace has
+    one type on every backend, whether or not the computation keeps the matrices.
+
+    - `Z` \\[Ω/m\\] and `P` \\[m/F\\]: by conductor, before the bundle and Kron reductions.
+    - `Zin` \\[Ω/m\\] and `Pin` \\[m/F\\]: inside the cables, by conductor.
+    - `Zg` \\[Ω/m\\] and `Pg` \\[m/F\\]: of the earth return, by cable.
+
+    [`GmshBackend`](@ref) keeps `Z` and `P`, and its other four arrays are empty.
     """
     trace::N
     function LineParameters{T}(Z::Array{Complex{T}, 3}, Y::Array{Complex{T}, 3},

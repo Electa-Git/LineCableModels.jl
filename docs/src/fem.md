@@ -423,7 +423,7 @@ the coaxial formulation finds that root and the finite-element search finds none
 matrix of the runs is nearly constant towards the pole there.
 
 A finite-element matrix repeats from one mesh to the next to fewer digits than a formula
-gives. A search cannot converge below that, and `convergence` defaults to ``10^{-5}`` here.
+gives. A search cannot converge below that, and `rtol` defaults to ``10^{-5}`` here.
 
 ## Computation options
 
@@ -438,18 +438,19 @@ The keywords of `compute(problem, FEM(); kw...)` are the computation options of
 | `workers` | `clamp(Sys.CPU_THREADS ÷ 4, 1, 8)` | number of Gmsh and GetDP processes at once |
 | `solver_threads` | `1` | number of BLAS and OpenMP threads of each GetDP process |
 | `keep_run_directory` | `false` | whether to keep the run directory |
-| `trace` | `false` | whether to keep the matrices `Z` and `P` by terminal in the result |
+| `trace` | `false` | whether to keep the matrices `Z` in Ω/m and `P` in m/F by terminal, before the reductions, in the result |
 | `gmsh_verbosity` | `2` | Gmsh's `-v` level, from 0 to 5 |
 | `getdp_verbosity` | `2` | GetDP's `-v` level, from 0 to 5 |
 | `overrides` | each at its default | native expert controls by native name |
-| `evaluations` | `40` | largest number of evaluations of the modal matrix in one search |
-| `convergence` | `1e-5` | largest relative distance of a solved ``\Gamma^2`` from its root |
-| `theta` | `0.25` | largest distance of a mode from its predictor in an accepted step |
-| `depth` | `4` | largest number of halvings of a step |
+| `max_evals` | `40` | largest number of evaluations of the modal matrix in one search |
+| `rtol` | `1e-5` | largest relative distance of a solved ``\Gamma^2`` from its root |
+| `step_rtol` | `0.25` | largest distance of a mode from its predictor in an accepted step |
+| `max_halvings` | `4` | largest number of halvings of a step |
 | `tm_pole` | `false` | whether the loop also seeks the root that issues from the TM pole of the interface |
 
-The last five are the controls of the loop of the modes. The computation reads them on a
-formulation with a formula in its slot `modes`.
+The last five are the controls of the loop of the modes. They are options of a formulation
+with a formula in its slot `modes`. A computation without modes refuses them as unknown
+options.
 
 The factors must be finite and positive, and `workers` and `solver_threads` must be at
 least 1. Each native control must lie inside its range, otherwise `validate` throws an

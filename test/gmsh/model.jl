@@ -88,7 +88,7 @@ using LineCableModels.Engine: admittivity, reductions, μ₀
         problem = LineParametersProblem(reference.system, reference.earth;
             frequencies = reference.frequencies[1:50:end])
         mktempdir() do directory
-            options = ComputationOptions(GmshBackend)
+            options = ComputationOptions(GmshBackend, FEM)
             model = FieldModel(problem, FEM(Γ = 1.0e-3 + 2.0e-3im))
             mkpath(joinpath(directory, "input"))
             extension.make_getdp(directory, model, options)
@@ -130,7 +130,7 @@ using LineCableModels.Engine: admittivity, reductions, μ₀
             equivalent = formulation.equivalent_earth(problem, formulation.earth_properties)
             mktempdir() do directory
                 mkpath(joinpath(directory, "input"))
-                extension.make_getdp(directory, model, ComputationOptions(GmshBackend))
+                extension.make_getdp(directory, model, ComputationOptions(GmshBackend, FEM))
                 data = joinpath(directory, "input", "model_data.pro")
                 entry = joinpath(directory, "entry.geo")
                 write(entry,

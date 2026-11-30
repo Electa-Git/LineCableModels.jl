@@ -5,7 +5,7 @@
         labels = ["one", "two", "three"]
         failures = Exception[]
         elapsed = @elapsed try
-            run(commands, logs, labels, ComputationOptions(GmshBackend; workers = 2))
+            run(commands, logs, labels, ComputationOptions(GmshBackend, FEM; workers = 2))
         catch exception
             push!(failures, exception)
         end
@@ -19,7 +19,7 @@ end
 
 @testset "Gmsh mesh" begin
     extension = Base.get_extension(LineCableModels, :LineCableModelsGmshExt)
-    options = ComputationOptions(GmshBackend; workers = 2)
+    options = ComputationOptions(GmshBackend, FEM; workers = 2)
     references = Dict(REFERENCES)
     @testset "$case" for case in ("two_bare_wires", "two_insulated_wires",
         "three_insulated_sectors")

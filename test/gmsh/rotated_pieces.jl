@@ -77,7 +77,7 @@ end
 @testset "a rotated copy of a shape is cut into the same pieces" begin
     extension = Base.get_extension(LineCableModels, :LineCableModelsGmshExt)
     model = extension.FieldModel(last(first(REFERENCES)), FEM())
-    options = ComputationOptions(GmshBackend)
+    options = ComputationOptions(GmshBackend, FEM)
     gallery = shape_gallery()
     # A placement rounds each coordinate in two products, two sums, a sine and a cosine.
     # Each magnitude is below 1/16 m, with error at most 4eps(1/16). Either order places
