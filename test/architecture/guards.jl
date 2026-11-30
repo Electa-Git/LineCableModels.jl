@@ -1891,7 +1891,7 @@ listed beside each element counts when a condition reads it, as `magnetic` in
 Find what the condition picks for each element.
 
 - A value that differs between elements: list it beside each, and compute with it in place
-  of the condition. `Base.write` of a `FieldModel` in `ext/LineCableModelsGmshExt/getdp.jl`
+  of the condition. `make_getdp` of a `FieldModel` in `ext/LineCableModelsGmshExt/getdp.jl`
   lists `"NumTerminals"` beside `length(model.label)` and writes each pair alike.
 - A computation that differs per element: write a statement for each element, without the
   loop.
@@ -1987,7 +1987,7 @@ in a constant, a parameter passed on to another call, or a keyword written `f(x;
 A method that branches on a parameter that every call gives as a literal has one
 computation per literal under one signature. Its name then applies in several ways, and
 dispatch does not see the choice that each call writes. The Gmsh extension takes its
-backend as a type: `Base.write` of a `FieldModel` in `ext/LineCableModelsGmshExt/getdp.jl`
+backend as a type: `make_getdp` of a `FieldModel` in `ext/LineCableModelsGmshExt/getdp.jl`
 takes `options::ComputationOptions{GmshBackend}`.
 
 # Exemptions
@@ -4282,7 +4282,7 @@ function context(tree::PackageTree, path)
 end
 
 """
-    naming_rule(methods, tree, names)
+    naming_rule(methods, tree, names, waivers)
 
 `naming rule`: the names of the modules, functions, types, constants, fields and keywords of
 the package, against the terms that `names` sanctions.
@@ -4330,6 +4330,11 @@ key, and so does a missing detail.
   section do not use. A global term other than a verb is `one module` when the names of one
   top-level module alone use it.
 
+The argument `waivers` lists the entries of `.github/waivers.toml` whose `tool` is `naming`
+and whose `rule` is `context`, as `waivers(path, tool, rule)` reads them. An entry covers the
+`context` hit of the name that its `text` spells. The guard reports an entry that covers no
+hit as stale, under the key `"waiver | <file> | <text> | stale"`, with the count 1.
+
 # Failure it prevents
 
 A name of words that the maintainers did not sanction gives a concept a second name, which
@@ -4347,7 +4352,8 @@ under the name of Base.
 - The name of the root module and of each extension module, and a keyword `kw...`.
 - A method of a function of Base or of another package, with its keywords.
 - Locals, positional arguments and keys of a named tuple.
-- For `context`, a name that the root module exports.
+- For `context`, a name that the root module exports, and a name that an entry of `waivers`
+  covers.
 - For `verbs`, a function of Commons or of a module inside it.
 - For `base`, a name that Base or Core declares public and does not export, such as
   `front`. Such a name is out of scope in a module of the package, so a function under it
@@ -4369,9 +4375,11 @@ region. The method keeps the meaning of that function exactly.
 - `base`: where the function keeps the meaning of the function of Base, make it a method
   of the function of Base.
 - `file`: bring the hit to the maintainers, who keep `names.toml`.
+- A stale entry of `waivers`: delete it from `.github/waivers.toml`.
 """
-function naming_rule(methods, tree::PackageTree, names)
+function naming_rule(methods, tree::PackageTree, names, waivers)
     found = Dict{String, Int}()
+    covered = Set{String}()
     shape = names["shape"]
     rejected = names["rejected"]
     verbs = keys(names["global"]["verbs"])
@@ -4409,7 +4417,11 @@ function naming_rule(methods, tree::PackageTree, names)
             entry("shape", item, "form")
         if item.kind in (:function, :type, :constant, :module) && !item.exported
             clash = intersect(Set(c for t in only(options) for c in split(t, '_')), context(tree, item.path))
-            isempty(clash) || entry("context", item, join(sort!(collect(clash)), ","))
+            if !isempty(clash) && any(w -> w.text == string(item.name), waivers)
+                push!(covered, string(item.name))
+            elseif !isempty(clash)
+                entry("context", item, join(sort!(collect(clash)), ","))
+            end
         end
         if item.kind === :function
             roles[1] === :verb && only(options)[1] in verbs &&
@@ -4431,6 +4443,10 @@ function naming_rule(methods, tree::PackageTree, names)
                 isempty(clash) || entry("subject", item, join(sort!(collect(clash)), ","))
             end
         end
+    end
+    for w in waivers
+        w.text in covered ||
+            (found[string("waiver | ", w.file, " | ", w.text, " | stale")] = 1)
     end
     return merge!(found, naming_file(names, split_of))
 end

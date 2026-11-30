@@ -6,7 +6,7 @@ formulations and backends. Its functions [`validate`](@ref), [`resolve`](@ref),
 [`build`](@ref), [`compute`](@ref), [`defaults`](@ref) and [`select`](@ref) are the grammar,
 with the supertypes [`AbstractFormulation`](@ref) and [`AbstractBackend`](@ref). A type of
 another module takes part in the package through methods of these functions and of Julia's
-own, such as `==`, `map`, `convert`, `in`, `read`, `write` and `run`.
+own, such as `==`, `map`, `convert`, `in` and `run`.
 """
 module Commons
 

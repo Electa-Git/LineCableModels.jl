@@ -97,8 +97,9 @@ end
     @testset "the model data carries each region's mesh parameters" begin
         model = FieldModel(Dict(REFERENCES)["two_insulated_wires"], FEM())
         mktempdir() do directory
-            path = write(joinpath(directory, "model_data.pro"), model, options)
-            lines = readlines(path)
+            mkpath(joinpath(directory, "input"))
+            extension.make_getdp(directory, model, options)
+            lines = readlines(joinpath(directory, "input", "model_data.pro"))
             for i in eachindex(model.problem.system.regions)
                 s = extension.section(model, i, options.overrides)
                 for (name, number) in
@@ -483,8 +484,9 @@ end
                     @test length(actual.entities[name]) == length(frozen.entities[name])
                     @test actual.entities[name] == frozen.entities[name]
                 end
-                written = joinpath(directory, "written.geo")
-                write(written, geometry)
+                mkpath(joinpath(directory, "input"))
+                extension.make_mesh(directory, FieldModel(problem, FEM()), options)
+                written = joinpath(directory, "input", "physical.geo")
                 @test !isfile(written * "_unrolled")
                 actual_lines = readlines(written)
                 expected_lines = readlines(joinpath(
@@ -625,9 +627,9 @@ end
             @test length(geometry.holes.earth) == 1
             @test length(geometry.pockets.earth) == 1
             mktempdir() do directory
-                path = joinpath(directory, "trefoil.geo")
-                write(path, geometry)
-                lines = readlines(path)
+                mkpath(joinpath(directory, "input"))
+                extension.make_mesh(directory, FieldModel(problem, FEM()), options)
+                lines = readlines(joinpath(directory, "input", "physical.geo"))
                 earth = only(filter(line -> startswith(line, "FEMEarthPockets()"), lines))
                 air = only(filter(line -> startswith(line, "FEMAirPockets()"), lines))
                 @test parse.(Int, split(match(r"\{([^}]*)\}", earth)[1], ',')) ==
@@ -659,9 +661,9 @@ end
             @test length(geometry.holes.earth) == 1
             @test isempty(geometry.pockets.earth)
             mktempdir() do directory
-                path = joinpath(directory, "row.geo")
-                write(path, geometry)
-                lines = readlines(path)
+                mkpath(joinpath(directory, "input"))
+                extension.make_mesh(directory, FieldModel(problem, FEM()), options)
+                lines = readlines(joinpath(directory, "input", "physical.geo"))
                 for medium in ("Air", "Earth")
                     line = only(filter(
                         line -> startswith(line, "FEM" * medium *

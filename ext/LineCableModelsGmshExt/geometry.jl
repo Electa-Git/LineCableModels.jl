@@ -1315,9 +1315,14 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Write `geometry` to `path` as the frequency-independent physical CAD read by the native
-sources. Write Gmsh's unrolled geometry to `path * "_unrolled"`, replace each point's size
-with `MeshFine`, append the native lists and physical groups, and remove the unrolled file.
+Build the geometry of the cross-section of `model` in the caller's Gmsh session, with
+[`build`](@ref). Write it to `input/physical.geo` of the run directory at `path`, as the
+frequency-independent physical CAD read by the native sources. Write Gmsh's unrolled
+geometry beside it, replace each point's size with `MeshFine`, append the native lists and
+physical groups, and remove the unrolled file. Write also the entry of Gmsh to
+`input/model.geo`. Return `path`.
+
+The geometry has no frequency, and one file serves every sample of a run.
 Coordinates, radii, thicknesses, arc lengths, and anchor dimensions are in \\[m\\].
 Angular fractions are dimensionless, and the angular match is in \\[rad\\].
 Numbers use 17 significant digits. Each patch lists the pairs of circular arcs that touch
@@ -1328,9 +1333,10 @@ void is a part of a passive region that the metal of the terminal encloses alone
 encloses no current, and no skin forms on its outline. Each conductor region gives its
 terminal and states which of its curves are of that skin.
 """
-function Base.write(path::AbstractString, geometry::Geometry)
+function make_mesh(path::AbstractString, model::FieldModel,
+        options::ComputationOptions{GmshBackend})
+    geometry = build(Geometry, model, options)
     gmsh.model.geo.synchronize()
-    model = geometry.model
     system = model.problem.system
     material_surfaces = [Int[] for _ in model.materials]
     for (i, g) in enumerate(model.material)
@@ -1398,9 +1404,10 @@ function Base.write(path::AbstractString, geometry::Geometry)
         end
         return entries
     end
-    raw = path * "_unrolled"
+    file = joinpath(path, "input", "physical.geo")
+    raw = file * "_unrolled"
     gmsh.write(raw)
-    open(path, "w") do io
+    open(file, "w") do io
         println(io, "// Frequency-independent physical CAD; numerical sizing is native.")
         for line in eachline(raw)
             startswith(line, "Transfinite") && continue
@@ -1584,7 +1591,15 @@ function Base.write(path::AbstractString, geometry::Geometry)
         return
     end
     rm(raw)
-    return
+    # Gmsh stops at the first Error of the native files, as GetDP does.
+    write(joinpath(path, "input", "model.geo"),
+        "General.AbortOnError = 4;\n" *
+        "Include \"model_data.pro\";\n" *
+        "Include \"getdp/parameters.pro\";\n" *
+        "Include \"physical.geo\";\n" *
+        "Include \"getdp/geometry.geo\";\n" *
+        "Include \"getdp/mesh.geo\";\n")
+    return path
 end
 
 """

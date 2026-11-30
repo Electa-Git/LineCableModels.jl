@@ -45,10 +45,14 @@ function compute(::GmshBackend, problem::LineParametersProblem,
     roots = ((Γ = Matrix{C}(undef, m, nf), Ti = Array{C, 3}(undef, m, m, nf)),
         (Γ = fill(C(NaN), 1, nf), Ti = fill(C(NaN), m, 1, nf)))
     directory(model, options) do path
-        # The arrays of the reductions, the media and the point of the loop, the primitive
-        # matrices of one run, and the run directory. `runs` keeps what each run of the modal
-        # matrix returned, by its point: the complex frequency, Γx, and the transverse
-        # wavenumbers of the two media.
+        # The arrays of the reductions, the media and the point of the loop, and the run
+        # directory. `primitives` and `trace` are the primitive matrices of one run and
+        # their copy. `dual` has the arrays of the reduction of a matrix beside its
+        # derivative, on the rows of both. Its `M` is the block matrix that the reduction
+        # reads. `runs` keeps what each run of the modal matrix returned, by its point: the
+        # complex frequency, Γx, and the transverse wavenumbers of the two media.
+        rows = (kept = [plan.kept; n .+ plan.kept],
+            eliminated = [plan.eliminated; n .+ plan.eliminated])
         buffers = merge(
             initialize_buffers(eliminate!, Float64, plan.kept, plan.eliminated),
             (
@@ -56,7 +60,13 @@ function compute(::GmshBackend, problem::LineParametersProblem,
                     κ = Vector{C}(undef, 2)),
                 Γx = Ref(zero(C)),
                 ∂M = Matrix{C}(undef, m, m),
+                primitives = (Z = Array{C, 3}(undef, n, n, 1),
+                    P = Array{C, 3}(undef, n, n, 1)),
                 trace = (Z = Array{C, 3}(undef, n, n, 1), P = Array{C, 3}(undef, n, n, 1)),
+                dual = merge(
+                    initialize_buffers(eliminate!, Float64, rows.kept, rows.eliminated),
+                    (bundles = plan.bundles, kept = rows.kept,
+                        eliminated = rows.eliminated, M = zeros(C, 2n, 2n))),
                 directory = path,
                 runs = Dict{NTuple{4, C},
                     @NamedTuple{Z::Array{C, 3}, P::Array{C, 3}, ∂Z::Array{C, 3},
@@ -110,8 +120,9 @@ earth of `media`. The native files compute the transverse wavenumbers of that sa
 - `Z`: destination series-impedance matrix \\[Ω/m\\].
 - `Y`: destination shunt-admittance matrix \\[S/m\\].
 - `formulation`: finite-element material laws and reduction controls.
-- `buffers`: computation arrays. They have the arrays of the reductions and the point set,
-  with the trace and the run directory.
+- `buffers`: computation arrays. They have the arrays of the reductions and the point set.
+  They also have the destinations of the primitive matrices with their trace, and the run
+  directory.
 - `input`: the model of the computation.
 - `media`: the air and the equivalent earth at the frequency.
 - `s`: complex frequency, `j 2π f`, in \\[1/s\\].
@@ -125,9 +136,9 @@ function solve!(Z::AbstractMatrix{Complex{T}}, Y::AbstractMatrix{Complex{T}},
         formulation::FEM, buffers, input::FieldModel{T}, media, s,
         options::ComputationOptions{GmshBackend}) where {T <: Real}
     sample = (f = imag(s) / (2 * π), Γ = buffers.Γx[], earth = last(media), κ = ())
-    primitives = run(buffers.directory, input, [sample], options)
-    solve!(reshape(Z, size(Z)..., 1), reshape(Y, size(Y)..., 1), buffers.trace, primitives,
-        input, formulation, buffers, options)
+    solve!(reshape(Z, size(Z)..., 1), reshape(Y, size(Y)..., 1), buffers.trace,
+        buffers.primitives, buffers.directory, [sample], input, formulation, buffers,
+        options)
     return Z
 end
 
@@ -164,7 +175,8 @@ in the regular computation.
 - `M`: destination of the modal matrix \\[Ω/m\\].
 - `∂M`: destination of the derivative \\[Ω\\].
 - `buffers`: computation arrays, with the point set and the run directory. Its `runs` keep
-  what each run returned.
+  what each run returned, and its `dual` has the arrays of the reduction of a matrix
+  beside its derivative.
 - `input`: the model of the computation.
 - `media`: the air and the equivalent earth at the frequency.
 - `s`: complex frequency, `j 2π f`, in \\[1/s\\].
@@ -185,41 +197,52 @@ function modal!(formulation::FEM, M::AbstractMatrix{Complex{T}},
         options::ComputationOptions{GmshBackend}) where {T <: Real}
     Γ = buffers.Γx[]
     κ = buffers.earth.κ
+    n = length(input.label)
+    m = size(M, 1)
     primitives = get!(buffers.runs, (s, Γ, κ[1], κ[2])) do
         sample = (f = imag(s) / (2 * π), Γ = Γ, earth = last(media), κ = (κ[1], κ[2]))
-        return run(buffers.directory, input, [sample], options)
+        meshes = run_gmsh(buffers.directory, input, [sample], options)
+        run_getdp(buffers.directory, meshes, options)
+        return post_process!(
+            (Z = Array{Complex{T}, 3}(undef, n, n, 1),
+                P = Array{Complex{T}, 3}(undef, n, n, 1),
+                ∂Z = Array{Complex{T}, 3}(undef, n, n, 1),
+                ∂P = Array{Complex{T}, 3}(undef, n, n, 1)),
+            buffers.directory, input, meshes, options)
     end
-    (; bundles, kept, eliminated) = reductions(input.problem.system, formulation.options)
-    n = size(primitives.Z, 1)
-    m = length(kept)
-    rows = (kept = [kept; n .+ kept], eliminated = [eliminated; n .+ eliminated])
-    (; M_ee, M_ke, M_ek,
-        pivots) = initialize_buffers(
-        eliminate!, T, rows.kept, rows.eliminated)
-    block = zeros(Complex{T}, 2n, 2n)
-    Zr = Matrix{Complex{T}}(undef, 2m, 2m)
-    Pr = similar(Zr)
-    for (reduced, A, ∂A) in
-        ((Zr, primitives.Z, primitives.∂Z), (Pr, primitives.P, primitives.∂P))
-        # The kept matrices of the run stay as the run returned them.
-        block[1:n, 1:n] .= view(A,:,:,1)
-        block[1:n, (n + 1):(2n)] .= view(∂A,:,:,1)
-        bundle!(view(block, 1:n, 1:n), bundles)
-        bundle!(view(block, 1:n, (n + 1):(2n)), bundles)
-        block[(n + 1):(2n), (n + 1):(2n)] .= view(block, 1:n, 1:n)
-        eliminate!(reduced, block, rows.kept, rows.eliminated, M_ee, M_ke, M_ek, pivots)
-    end
-    Z, ∂Z = Zr[1:m, 1:m], Zr[1:m, (m + 1):(2m)]
-    P, ∂P = Pr[1:m, 1:m], Pr[1:m, (m + 1):(2m)]
+    (; bundles, kept, eliminated, M_r, M_ee, M_ke, M_ek, pivots) = buffers.dual
+    # The block matrix of a matrix A beside its derivative ∂A. Its lower left block is zero
+    # from its allocation.
+    block = buffers.dual.M
+    A = view(block, 1:n, 1:n)
+    ∂A = view(block, 1:n, (n + 1):(2n))
+    # The kept matrices of the run stay as the run returned them. The reduced Z and its
+    # derivative stay in the destinations while P reduces.
+    A .= view(primitives.Z,:,:,1)
+    ∂A .= view(primitives.∂Z,:,:,1)
+    bundle!(A, bundles)
+    bundle!(∂A, bundles)
+    block[(n + 1):(2n), (n + 1):(2n)] .= A
+    eliminate!(M_r, block, kept, eliminated, M_ee, M_ke, M_ek, pivots)
+    M .= view(M_r, 1:m, 1:m)
+    ∂M .= view(M_r, 1:m, (m + 1):(2m))
+    A .= view(primitives.P,:,:,1)
+    ∂A .= view(primitives.∂P,:,:,1)
+    bundle!(A, bundles)
+    bundle!(∂A, bundles)
+    block[(n + 1):(2n), (n + 1):(2n)] .= A
+    eliminate!(M_r, block, kept, eliminated, M_ee, M_ke, M_ek, pivots)
+    P = view(M_r, 1:m, 1:m)
+    ∂P = view(M_r, 1:m, (m + 1):(2m))
     if formulation.options.transposition
         Y = inv(P)
         ∂Y = -Y * ∂P * Y
-        map(transposition!, (Z, ∂Z, Y, ∂Y))
-        P = inv(Y)
-        ∂P = -P * ∂Y * P
+        map(transposition!, (M, ∂M, Y, ∂Y))
+        P .= inv(Y)
+        ∂P .= -P * ∂Y * P
     end
-    M .= Z .- Γ^2 .* P
-    ∂M .= (2 * Γ) .* (∂Z .- P .- Γ^2 .* ∂P)
+    M .= M .- Γ^2 .* P
+    ∂M .= (2 * Γ) .* (∂M .- P .- Γ^2 .* ∂P)
     return M
 end
 

@@ -150,10 +150,12 @@ function compute(::GmshBackend, problem::LineParametersProblem, formulation::FEM
         P = Array{ComplexF64, 3}(undef, n, n, nf)) :
             (Z = Array{ComplexF64, 3}(undef, 0, 0, 0),
         P = Array{ComplexF64, 3}(undef, 0, 0, 0))
+    primitives = (Z = Array{ComplexF64, 3}(undef, n, n, nf),
+        P = Array{ComplexF64, 3}(undef, n, n, nf))
     buffers = initialize_buffers(eliminate!, Float64, plan.kept, plan.eliminated)
     directory(model, options) do path
-        return solve!(Z, Y, trace, run(path, model, samples, options), model, formulation,
-            buffers, options)
+        return solve!(Z, Y, trace, primitives, path, samples, model, formulation, buffers,
+            options)
     end
     return LineParameters{Float64}(Z, Y, mapped.frequencies, plan.terminals,
         mapped.system.line_length, formulation, trace)
