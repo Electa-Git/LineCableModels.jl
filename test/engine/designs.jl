@@ -302,7 +302,9 @@
 
     # A screen that an offset declares around a sector core is the tube of its thickness. The
     # tube has the resistance and the geometric mean radius of the cross-section of the
-    # screen. The values are those of the commit 3e15c5a1b.
+    # screen. `gmd` holds the logarithm of a geometric mean radius to 1e-6, and the tube's
+    # permeability is four times that logarithm's difference, so it holds to 4e-6. The
+    # values are those of the commit 3e15c5a1b.
     @testset "a screen around a sector core is the tube of its thickness" begin
         aluminum = Material(:conductor, 2.8264e-8, 1, 1, 20, 0.00429)
         sector = LineCableModels.Sector(
@@ -316,7 +318,7 @@
         @test input.r_ex ≈ [5.84878960554347e-3, 7.1487896055434695e-3] rtol = 1e-12
         @test [medium.rho for medium in input.material] ≈ [2.8264e-8, 1.7241e-8] rtol = 1e-12
         @test [medium.mu_r for medium in input.material] ≈
-              [1.749196663688495, 5.401337489441598] rtol = 1e-12
+              [1.749196663688495, 5.401337489441598] atol = 4e-6
     end
 
     # A sector core lies in a fill whose container is the outline of the sector at 2 mm. The
