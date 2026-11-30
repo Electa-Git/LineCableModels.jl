@@ -32,7 +32,8 @@
 # On an input `.html`, whatever its path, an entry also waives each alert of its `rule` whose
 # line contains its `text`. Such an input is a page that Documenter builds from a source.
 # There the comparison first drops the HTML tags and the backticks and decodes the entities
-# on both sides. Whether an entry is stale depends on the alerts of its own file alone.
+# on both sides. Whether an entry is stale depends on the alerts of its own file alone. A
+# page's alert counts only for an entry whose `file` is that page.
 #
 # The script does not print a waived alert. When it waives every error of Vale, its exit
 # status is 0. An entry for an input is stale when no alert of that input matches it. The
@@ -310,7 +311,9 @@ function main(args)
                 filter!(k -> occursin(waivers[k][page ? "page" : "text"], text), matches)
             end
             if !isempty(matches)
-                page || (uses[matches] .+= 1)
+                # A source's alert is a use of the entries that waive it, and a page's alert only
+                # of an entry whose `file` is that page.
+                uses[filter(k -> !page || waivers[k]["file"] == relative, matches)] .+= 1
                 waived += 1
                 waived_errors += severity == "error"
                 continue

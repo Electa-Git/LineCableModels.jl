@@ -29,7 +29,6 @@ require = "validate"
 assert = "validate"
 get = "the name of the quantity"
 set = "the name of the quantity, with !"
-make = "the constructor"
 create = "the constructor"
 calc = "the name of the quantity"
 calculate = "the name of the quantity"
@@ -142,12 +141,16 @@ nouns = ["overrides", "field", "tags", "strand", "solid", "construction", "air",
     "geometry", "key", "point", "points", "buckets", "lines", "arcs", "elliptic_arcs", "ends",
     "curves", "breaks", "contacts", "loops", "surfaces", "patches", "strips", "outlines", "pockets",
     "anchors", "faces", "compartments", "anchor", "section", "directory", "segments", "nodes",
-    "center"]
+    "center", "process", "getdp", "gmsh", "mesh"]
 qualifiers = ["voltage"]
 
 [modules.LineCableModelsGmshExt.verbs]
 cut = "cut a circle of the geometry at angles so that every curve that ends there shares the point"
 walk = "walk oriented boundaries into the cycles that bound faces"
+setup = "prepare what the processes of a computation need before the first of them runs"
+make = "write to the disk a file that Julia declares for the native programs, as a makefile declares a build"
+run = "prepare the command lines of an external program for the samples of a run and run its processes"
+post_process = "derive from the files of a finite-element solution the quantities that Julia needs"
 
 [register.Commons]
 lifts = ["select"]
@@ -438,13 +441,19 @@ bisect = "the two parameters, adjacent in nominal value, between which a predica
 [register.LineCableModelsGmshExt.private]
 directory = "the run directory of a computation under .linecablemodels/fem"
 "voltage_nodes!" = "write the voltage sampling nodes into a mesh"
+setup_process = "set up the processes of a computation on its run directory: its folders, the native files, the refusal of an unavailable GetDP executable, and the Gmsh session taken, whose state before it returns"
+make_getdp = "write to the run directory the model data that Julia declares for the native files: the model under the controls of the computation, without a sample"
+make_mesh = "build the geometry of the cross-section in the Gmsh session and write to the run directory what Julia declares of it for the meshes: its physical groups and the entry of Gmsh"
+run_gmsh = "mesh the samples of a run with Gmsh: label them, form their numbers as command-line arguments, run the processes, check each mesh and add its voltage sampling nodes; the meshes, each with its label, its frequency and its arguments"
+run_getdp = "solve the finite-element problem on the meshes of a run with GetDP: form the command lines, run the processes, and move the job files and logs to the run directory"
+"post_process!" = "fill the matrices that the caller gives from the job files of the samples of a run, each file checked, with the warnings of the layers and of the solver"
 OVERRIDES = "the table of the native expert controls: each native name with its default and its range"
 segments = "the segments per turn of the circle rule at a tolerance: the fewest of 12 times a power of 2 whose inscribed polygon bounds the relative error of a circle's area by the tolerance"
 Strand = "the construction of a region that is a copy of a repeat, such as a strand of a conductor or a wire of a screen"
 Solid = "the construction of a region laid alone, such as a solid conductor or a dielectric layer"
 FieldModel = "the finite-element model of a problem under a formulation: the material groups and the region, terminal and cable data that the later steps read"
 TAGS = "the tags of the physical groups that the native sources expect, by role"
-Geometry = "the Gmsh geometry of one cross-section under construction, built once per computation and read by the writer"
+Geometry = "the Gmsh geometry of one cross-section under construction, built once per computation by make_mesh, which writes its physical groups"
 key = "the registry key of a geometric entity: its defining numbers rounded to 15 significant digits, so that two constructions of one entity meet; of a coordinate pair, the registered pair within 64 eps of it, else its own key; of an angle on a circle, the circle's break within 1e-12 rad of it, else the angle in [0, 2π)"
 "point!" = "the Gmsh point at a coordinate pair, created once"
 "cut!" = "cut a circle at an angle, matched to its breaks within 1e-12 rad, keeping the exact contact point when given; with no angle, at the four quarter turns from its placement's rotation; cut an arc's circle at the arc's ends and at equal parts between them of at most a quarter turn; cut a parallel arc's circle at the junctions of its outline's pieces; register the ends of a segment, where a segment drawn through one of them is split; cut the circles and register the segment ends of a contour or shape, a fill at its compartments, all circles at their contacts, a contact within the tolerance of a corner of an outline being that corner, and concentric annuli at each other's breaks"

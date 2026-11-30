@@ -15,8 +15,11 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Apply the bundle and Kron reductions to the primitive matrices of a run at each of its
-samples. Compute the shunt admittance from the reduced potential coefficient:
+Compute the series impedances and shunt admittances of `model` at `samples` on the run
+directory at `path`, which `directory` prepares, in its Gmsh session. Mesh the samples with
+`run_gmsh`, solve them with `run_getdp`, and read their primitive matrices with
+`post_process!`. Then apply the bundle and Kron reductions to the primitive matrices of each
+sample. Compute the shunt admittance from the reduced potential coefficient:
 
 ```math
 Y = P_{\\mathrm{r}}^{-1}.
@@ -30,21 +33,28 @@ transposition to both result matrices when selected.
 - `Z`: destination for the series impedances in \\[Ω/m\\], by row, column, and sample.
 - `Y`: destination shunt admittances \\[S/m\\], in the same order.
 - `trace`: destinations for primitive `Z` \\[Ω/m\\] and `P` \\[Ω·m\\] by terminal.
-- `primitives`: the primitive matrices `Z` \\[Ω/m\\] and `P` \\[Ω·m\\] of a run, by terminal
-  and by sample. The reductions overwrite them.
+- `primitives`: destinations for the primitive matrices `Z` \\[Ω/m\\] and `P` \\[Ω·m\\] of the
+  run, by terminal and by sample. The reductions overwrite them.
+- `path`: the run directory of the computation.
+- `samples`: the samples of the run. A sample has the frequency `f` \\[Hz\\] and the
+  longitudinal wavenumber `Γ` \\[1/m\\]. It also has the equivalent earth `earth` and the
+  transverse wavenumbers `κ`, `()` here.
 - `model`: field model with the problem and terminal order.
 - `formulation`: material laws and reduction controls.
 - `buffers`: preallocated `M_r`, `M_ee`, `M_ke`, `M_ek`, `identity`, and `pivots` arrays
   of [`eliminate!`](@ref) and the inversion of ``P_{\\mathrm{r}}``.
-- `options`: native solver controls and the selection of the trace.
+- `options`: mesh, solver and concurrency controls, and the selection of the trace.
 
 # Returns
 
 - `Z`, with computed entries. Also fill `Y` and the selected trace arrays.
 """
 function solve!(Z::AbstractArray{Complex{T}, 3}, Y::AbstractArray{Complex{T}, 3}, trace,
-        primitives, model::FieldModel{T}, formulation::FEM, buffers,
-        options::ComputationOptions{GmshBackend}) where {T <: Real}
+        primitives, path::AbstractString, samples, model::FieldModel{T}, formulation::FEM,
+        buffers, options::ComputationOptions{GmshBackend}) where {T <: Real}
+    meshes = run_gmsh(path, model, samples, options)
+    run_getdp(path, meshes, options)
+    post_process!(primitives, path, model, meshes, options)
     if options.trace
         copyto!(trace.Z, primitives.Z)
         copyto!(trace.P, primitives.P)

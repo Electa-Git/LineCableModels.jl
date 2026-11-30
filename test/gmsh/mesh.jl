@@ -27,14 +27,14 @@ end
         problem = LineParametersProblem(reference.system, reference.earth;
             temperature = reference.temperature, frequencies = reference.frequencies[1:1])
         model = extension.FieldModel(problem, FEM())
-        # One sample without transverse wavenumbers. Its run leaves its mesh in the directory.
+        # One sample without transverse wavenumbers. Gmsh leaves its mesh in the directory.
         sample = (f = only(problem.frequencies), Γ = 0.0im,
             earth = only(FEM().equivalent_earth(problem, FEM().earth_properties)), κ = ())
         mktempdir() do folder
             cd(folder) do
                 extension.directory(model, options) do directory
                     @test "FEMCircleSegments = 96;" in readlines(joinpath(directory, "input", "model_data.pro"))
-                    run(directory, model, [sample], options)
+                    extension.run_gmsh(directory, model, [sample], options)
                     path = joinpath(directory, "mesh", "sample-0001.msh")
                     @test isfile(path)
                     @test extension.validate(path, model) == path

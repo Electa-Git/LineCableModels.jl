@@ -353,13 +353,15 @@
                 end
                 @test size(result.trace.Z) == (n, n, 11)
                 @test size(result.trace.P) == (n, n, 11)
+                # The trace is what the job files of the kept run hold, sample by sample.
                 model = extension.FieldModel(problem, formulation)
-                for k in eachindex(problem.frequencies)
-                    primitives = read(retained, model, k, (
-                        f = problem.frequencies[k], κ = ()))
-                    @test result.trace.Z[:, :, k] == primitives.Z
-                    @test result.trace.P[:, :, k] == primitives.P
-                end
+                meshes = [(k = k, f = f, stem = "sample-" * lpad(k, 4, '0'))
+                          for (k, f) in enumerate(problem.frequencies)]
+                primitives = extension.post_process!(
+                    map(similar, result.trace), retained, model, meshes,
+                    ComputationOptions(GmshBackend))
+                @test result.trace.Z == primitives.Z
+                @test result.trace.P == primitives.P
                 for name in
                     (joinpath("input", "getdp"), "mesh", joinpath("results", "jobs"),
                     "logs", "work")
@@ -425,11 +427,32 @@
         κ = [sqrt(s * (LineCableModels.μ₀ * medium.mu_r) *
                   LineCableModels.admittivity(medium, s) - Γ^2)
              for medium in (first(problem.earth.layers), earth)]
+        n = length(model.label)
         primitives = mktempdir() do folder
             cd(folder) do
                 extension.directory(model, options) do path
-                    return map(κ -> run(path, model, [(; f, Γ, earth, κ)], options), (
-                        (), κ))
+                    return map(((), κ)) do κ
+                        meshes = extension.run_gmsh(path, model, [(; f, Γ, earth, κ)], options)
+                        extension.run_getdp(path, meshes, options)
+                        destinations = (Z = Array{ComplexF64, 3}(undef, n, n, 1),
+                            P = Array{ComplexF64, 3}(undef, n, n, 1))
+                        # Only the run of a sample with transverse wavenumbers solves the
+                        # derivatives. The caller asks for them by their destinations, and
+                        # the files of a sample without them are absent.
+                        derivatives = (∂Z = similar(destinations.Z),
+                            ∂P = similar(destinations.P))
+                        if isempty(κ)
+                            @test_throws "matrix file is missing" extension.post_process!(
+                                derivatives, path, model, meshes, options)
+                        else
+                            extension.post_process!(
+                                derivatives, path, model, meshes, options)
+                            @test all(isfinite, derivatives.∂Z)
+                            @test all(isfinite, derivatives.∂P)
+                        end
+                        return extension.post_process!(
+                            destinations, path, model, meshes, options)
+                    end
                 end
             end
         end
@@ -437,8 +460,6 @@
             computed, expected = getfield.(primitives, quantity)
             @test norm(computed - expected) <= 1e-6 * norm(expected)
         end
-        # Only the run of a sample with transverse wavenumbers solves and returns the derivatives.
-        @test keys.(primitives) == ((:Z, :P), (:Z, :P, :∂Z, :∂P))
     end
     # A sample with transverse wavenumbers fixes the layers and the mesh of its run. The run
     # returns the derivatives of Z and P with respect to Γ² at those wavenumbers. Two more runs
@@ -469,11 +490,18 @@
         κ = [sqrt(s * (LineCableModels.μ₀ * medium.mu_r) *
                   LineCableModels.admittivity(medium, s) - Γ²)
              for medium in (first(problem.earth.layers), earth)]
+        n = length(model.label)
         primitives = mktempdir() do folder
             cd(folder) do
                 extension.directory(model, options) do path
                     return map((Γ², Γ² + h, Γ² - h)) do w
-                        return run(path, model, [(; f, Γ = sqrt(w), earth, κ)], options)
+                        meshes = extension.run_gmsh(
+                            path, model, [(; f, Γ = sqrt(w), earth, κ)], options)
+                        extension.run_getdp(path, meshes, options)
+                        return extension.post_process!(
+                            NamedTuple{(:Z, :P, :∂Z, :∂P)}(ntuple(
+                                _ -> Array{ComplexF64, 3}(undef, n, n, 1), 4)),
+                            path, model, meshes, options)
                     end
                 end
             end

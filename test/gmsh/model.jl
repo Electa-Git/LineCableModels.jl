@@ -90,7 +90,9 @@ using LineCableModels.Engine: admittivity, reductions, μ₀
         mktempdir() do directory
             options = ComputationOptions(GmshBackend)
             model = FieldModel(problem, FEM(Γ = 1.0e-3 + 2.0e-3im))
-            lines = readlines(write(joinpath(directory, "model_data.pro"), model, options))
+            mkpath(joinpath(directory, "input"))
+            extension.make_getdp(directory, model, options)
+            lines = readlines(joinpath(directory, "input", "model_data.pro"))
             @test !any(contains(r"Frequenc|Gamma|Kappa|Continued|Earth"), lines)
         end
     end
@@ -127,8 +129,9 @@ using LineCableModels.Engine: admittivity, reductions, μ₀
             model = FieldModel(problem, formulation)
             equivalent = formulation.equivalent_earth(problem, formulation.earth_properties)
             mktempdir() do directory
-                data = write(joinpath(directory, "model_data.pro"), model,
-                    ComputationOptions(GmshBackend))
+                mkpath(joinpath(directory, "input"))
+                extension.make_getdp(directory, model, ComputationOptions(GmshBackend))
+                data = joinpath(directory, "input", "model_data.pro")
                 entry = joinpath(directory, "entry.geo")
                 write(entry,
                     "Include \"$data\";\nInclude \"$(joinpath(library, "parameters.pro"))\";\n")

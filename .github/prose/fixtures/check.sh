@@ -328,6 +328,19 @@ waived "$waivers_dir/wrapped.toml" build/isannular.html
 test "$(cat "$waivers_dir/status.txt")" -eq 0
 test ! -s "$waivers_dir/out.txt"
 test "$(tail -n 2 "$waivers_dir/err.txt" | head -n 1)" = 'waived: 1'
+# An entry whose `file` is a page waives an alert that exists on the page alone, and the
+# entry is not stale. An entry of a source without an alert of its own is stale, even where
+# its text waives the alert of a page.
+waiver build/isannular.html ai-tells.StackedAnaphora 'A course of wires does not.' > "$waivers_dir/page.toml"
+waived "$waivers_dir/page.toml" build/isannular.html
+test "$(cat "$waivers_dir/status.txt")" -eq 0
+test ! -s "$waivers_dir/out.txt"
+test "$(tail -n 2 "$waivers_dir/err.txt" | head -n 1)" = 'waived: 1'
+waiver clean.md ai-tells.StackedAnaphora 'A course of wires does not.' > "$waivers_dir/source.toml"
+waived "$waivers_dir/source.toml" clean.md build/isannular.html
+test "$(cat "$waivers_dir/status.txt")" -eq 1
+test "$(cat "$waivers_dir/out.txt")" = 'clean.md:1:1:error:Waiver.Stale:ai-tells.StackedAnaphora: no finding of this rule in a paragraph with "A course of wires does not."'
+test "$(tail -n 2 "$waivers_dir/err.txt" | head -n 1)" = 'waived: 1'
 # A waiver of another rule, or of a text outside the paragraph, leaves the alert. The entry
 # of the input that waives no alert is stale and an error.
 {

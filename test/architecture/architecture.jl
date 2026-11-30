@@ -219,7 +219,9 @@ end
 
     @testset "naming rule" begin
         names = Guards.TOML.parsefile(joinpath(@__DIR__, "names.toml"))
-        found = Guards.naming_rule(methods, tree, names)
+        record = Guards.waivers(joinpath(directory, ".github", "waivers.toml"), "naming",
+            "context")
+        found = Guards.naming_rule(methods, tree, names, record)
         isempty(found) || display(Docs.doc(Guards.naming_rule))
         @test found == Dict{String, Int}()
     end
@@ -577,7 +579,18 @@ end
         planted, _ = probe("names/planted", "NamesProbePlanted")
         planted_methods = Base.invokelatest(Guards.package_methods, planted)
         planted_names = Guards.TOML.parsefile(joinpath(planted.directory, "names.toml"))
-        @test Base.invokelatest(Guards.naming_rule, planted_methods, planted, planted_names) ==
+        planted_hits = Base.invokelatest(
+            Guards.naming_rule, planted_methods, planted, planted_names, [])
+        # A waiver covers the finding of its name, and one that covers none is stale.
+        record = Guards.waivers(joinpath(planted.directory, "waivers.toml"), "naming",
+            "context")
+        waived = Base.invokelatest(
+            Guards.naming_rule, planted_methods, planted, planted_names, record)
+        @test setdiff(keys(planted_hits), keys(waived)) ==
+              Set(["context | function | Earth | earth_layer | earth"])
+        @test setdiff(keys(waived), keys(planted_hits)) ==
+              Set(["waiver | src/earth/Earth.jl | mesh_build | stale"])
+        @test planted_hits ==
               Dict{String, Int}(
             "base | function | Earth | filter" => 1,
             "base | function | Earth | length" => 1,
@@ -611,7 +624,8 @@ end
         clean, _ = probe("names/clean", "NamesProbeClean")
         clean_methods = Base.invokelatest(Guards.package_methods, clean)
         clean_names = Guards.TOML.parsefile(joinpath(clean.directory, "names.toml"))
-        @test Base.invokelatest(Guards.naming_rule, clean_methods, clean, clean_names) ==
+        @test Base.invokelatest(
+            Guards.naming_rule, clean_methods, clean, clean_names, []) ==
               Dict{String, Int}()
         @test Base.invokelatest(Guards.shared_names, clean) == Dict{String, Int}()
 
