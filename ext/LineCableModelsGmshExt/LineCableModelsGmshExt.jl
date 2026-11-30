@@ -69,8 +69,8 @@ formulation.
 - `workers`: number of Gmsh and GetDP processes at once.
 - `solver_threads`: number of BLAS and OpenMP threads of each GetDP process.
 - `keep_run_directory`: whether to keep the run directory.
-- `trace`: whether to keep the primitive matrices `Z` \\[Ω/m\\] and `P` \\[Ω·m\\] by
-  terminal in the result.
+- `trace`: whether the result keeps `Z` \\[Ω/m\\] and `P` \\[m/F\\] by terminal, as they
+  are before the reductions.
 - `gmsh_verbosity`: Gmsh's `-v` level, from 0 to 5.
 - `getdp_verbosity`: GetDP's `-v` level, from 0 to 5.
 - `overrides`: native expert controls by native name, each at its default in
@@ -165,11 +165,12 @@ function compute(::GmshBackend, problem::LineParametersProblem, formulation::FEM
     nf = length(mapped.frequencies)
     Z = Array{ComplexF64, 3}(undef, m, m, nf)
     Y = Array{ComplexF64, 3}(undef, m, m, nf)
-    trace = options.trace ?
-            (Z = Array{ComplexF64, 3}(undef, n, n, nf),
-        P = Array{ComplexF64, 3}(undef, n, n, nf)) :
-            (Z = Array{ComplexF64, 3}(undef, 0, 0, 0),
-        P = Array{ComplexF64, 3}(undef, 0, 0, 0))
+    # Of the six arrays of the trace, the backend fills the terminal matrices before the
+    # reductions. The other four are empty, since one field solution gives the terminal
+    # matrices whole.
+    sizes = options.trace ? (n, n, 0, 0, 0, 0) : (0, 0, 0, 0, 0, 0)
+    trace = NamedTuple{(:Z, :P, :Zin, :Pin, :Zg, :Pg)}(map(
+        order -> Array{ComplexF64, 3}(undef, order, order, order == 0 ? 0 : nf), sizes))
     primitives = (Z = Array{ComplexF64, 3}(undef, n, n, nf),
         P = Array{ComplexF64, 3}(undef, n, n, nf))
     buffers = initialize_buffers(eliminate!, Float64, plan.kept, plan.eliminated)

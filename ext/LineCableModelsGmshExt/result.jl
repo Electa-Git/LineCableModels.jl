@@ -32,7 +32,8 @@ transposition to both result matrices when selected.
 
 - `Z`: destination for the series impedances in \\[Ω/m\\], by row, column, and sample.
 - `Y`: destination shunt admittances \\[S/m\\], in the same order.
-- `trace`: destinations for primitive `Z` \\[Ω/m\\] and `P` \\[Ω·m\\] by terminal.
+- `trace`: destinations for the primitive `Z` \\[Ω/m\\] and `P` \\[m/F\\] by terminal. The
+  traced `P` is ``s`` times the `P` of `primitives`, with ``s = \\mathrm{j} 2 \\pi f``.
 - `primitives`: destinations for the primitive matrices `Z` \\[Ω/m\\] and `P` \\[Ω·m\\] of the
   run, by terminal and by sample. The reductions overwrite them.
 - `path`: the run directory of the computation.
@@ -57,7 +58,12 @@ function solve!(Z::AbstractArray{Complex{T}, 3}, Y::AbstractArray{Complex{T}, 3}
     post_process!(primitives, path, model, meshes, options)
     if options.trace
         copyto!(trace.Z, primitives.Z)
-        copyto!(trace.P, primitives.P)
+        # The trace has the potential coefficients in [m/F], with Y = s P⁻¹, on every backend.
+        # The native files return them divided by s = j 2π f.
+        for (k, sample) in enumerate(samples)
+            view(trace.P,:,:,k) .= Complex{T}(im * (2 * π * sample.f)) .*
+                                   view(primitives.P,:,:,k)
+        end
     end
     (; bundles, kept, eliminated) = reductions(model.problem.system, formulation.options)
     (; M_ee, M_ke, M_ek, M_r, identity, pivots) = buffers

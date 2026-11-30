@@ -358,10 +358,18 @@
                 meshes = [(k = k, f = f, stem = "sample-" * lpad(k, 4, '0'))
                           for (k, f) in enumerate(problem.frequencies)]
                 primitives = extension.post_process!(
-                    map(similar, result.trace), retained, model, meshes,
-                    ComputationOptions(GmshBackend, FEM))
+                    (Z = similar(result.trace.Z), P = similar(result.trace.P)), retained,
+                    model, meshes, ComputationOptions(GmshBackend, FEM))
                 @test result.trace.Z == primitives.Z
-                @test result.trace.P == primitives.P
+                # The traced P is in m/F, s times the P of the job files, and Y = s P⁻¹.
+                for (k, f) in enumerate(problem.frequencies)
+                    s = ComplexF64(im * (2 * π * f))
+                    @test result.trace.P[:, :, k] == s .* primitives.P[:, :, k]
+                end
+                # The backend does not split the finite-element solution into the matrices
+                # inside the cables and those of the earth return.
+                @test keys(result.trace) == (:Z, :P, :Zin, :Pin, :Zg, :Pg)
+                @test all(isempty, values(result.trace)[3:6])
                 for name in
                     (joinpath("input", "getdp"), "mesh", joinpath("results", "jobs"),
                     "logs", "work")
@@ -593,7 +601,8 @@
                 @test size(result.Y) == (2, 2, 1)
                 C = [1.0 0.0; 0.0 0.0; 1.0 0.0; 0.0 1.0]
                 expected_Z = inv(transpose(C) * inv(result.trace.Z[:, :, 1]) * C)
-                expected_Y = transpose(C) * inv(result.trace.P[:, :, 1]) * C
+                s = im * (2 * π * only(problem.frequencies))
+                expected_Y = s * transpose(C) * inv(result.trace.P[:, :, 1]) * C
                 @test norm(result.Z[:, :, 1] - expected_Z) <=
                       1e-12 * norm(result.Z[:, :, 1])
                 @test norm(result.Y[:, :, 1] - expected_Y) <=

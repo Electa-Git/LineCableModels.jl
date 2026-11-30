@@ -1001,6 +1001,6 @@ function compute(
     empty = Array{C, 3}(undef, 0, 0, 0)
     parameters = LineParameters{T}(Z[:, :, K], Y[:, :, K], problem.frequencies[K],
         input.terminals, convert(T, problem.system.line_length), formulation,
-        (Zin = empty, Pin = empty, Zg = empty, Pg = empty))
+        (Z = empty, P = empty, Zin = empty, Pin = empty, Zg = empty, Pg = empty))
     return PropagationParameters(parameters, problem.frequencies, roots)
 end

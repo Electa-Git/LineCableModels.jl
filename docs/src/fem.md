@@ -438,7 +438,7 @@ The keywords of `compute(problem, FEM(); kw...)` are the computation options of
 | `workers` | `clamp(Sys.CPU_THREADS ÷ 4, 1, 8)` | number of Gmsh and GetDP processes at once |
 | `solver_threads` | `1` | number of BLAS and OpenMP threads of each GetDP process |
 | `keep_run_directory` | `false` | whether to keep the run directory |
-| `trace` | `false` | whether to keep the matrices `Z` and `P` by terminal in the result |
+| `trace` | `false` | whether to keep the matrices `Z` in Ω/m and `P` in m/F by terminal, before the reductions, in the result |
 | `gmsh_verbosity` | `2` | Gmsh's `-v` level, from 0 to 5 |
 | `getdp_verbosity` | `2` | GetDP's `-v` level, from 0 to 5 |
 | `overrides` | each at its default | native expert controls by native name |

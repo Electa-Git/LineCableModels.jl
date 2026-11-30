@@ -417,10 +417,10 @@ in `to_buffer!`.
 
 `LineParameters{T, F, N}` stores `Z` and `Y` as arrays indexed by row, column and frequency.
 It also stores the frequencies, the label of each retained conductor, the line length, the
-formulation and the trace. The trace `N` is typed per backend. For `LCMBackend` it is the
-stage matrices `Zin`, `Pin`, `Zg` and `Pg` per frequency, or four empty arrays when the
-computation did not keep them. A result without a trace stores an empty record, never
-`nothing`.
+formulation and the trace. The trace `N` has one type on every backend: the conductor matrices
+`Z` and `P` before the reductions, and the stage matrices `Zin`, `Pin`, `Zg` and `Pg`, per
+frequency. `GmshBackend` keeps `Z` and `P` alone. An array that the computation did not keep
+is empty, never `nothing`.
 
 ### Numbers
 

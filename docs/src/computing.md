@@ -188,9 +188,13 @@ fields:
 
 Each row is labeled as `cable:<i>:<terminal>`, where `i` is the index of the cable in the
 system and `terminal` is the name of the terminal. The label of a bundle joins the labels of
-its terminals with `+`. With `trace = true`, the trace of [`LCMBackend`](@ref) contains `Zin`
-in Ω/m and `Pin` in m/F per conductor, and `Zg` in Ω/m and `Pg` in m/F per cable, each with
-one slice per frequency. Otherwise, the four arrays are empty.
+its terminals with `+`.
+
+With `trace = true`, the trace contains six arrays, each with one slice per frequency. `Z`
+in Ω/m and `P` in m/F are the matrices per conductor before the bundle and Kron reductions.
+`Zin` in Ω/m and `Pin` in m/F are the matrices inside the cables, per conductor. `Zg` in Ω/m
+and `Pg` in m/F are the matrices of the earth return, per cable. [`GmshBackend`](@ref) keeps
+`Z` and `P` alone. Otherwise, the six arrays are empty.
 
 With a formula in the slot `modes`, the result is a [`PropagationParameters`](@ref) object, the
 line in its modes:

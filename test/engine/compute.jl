@@ -55,6 +55,21 @@ end
         for k in eachindex(problem.frequencies))
     end
 
+    # The traced Z and P are the conductor matrices before the reductions. In the order of
+    # its rows, they are those of the computation without reductions, with Y = s P⁻¹. They
+    # are also the sum of the matrices inside the cables and of the earth return.
+    @test keys(result.trace) == (:Z, :P, :Zin, :Pin, :Zg, :Pg)
+    rows = Engine.CoaxialInput(problem, unreduced.formulation.options).kept
+    @test result.trace.Z[rows, rows, :] == unreduced.Z
+    for (k, f) in enumerate(problem.frequencies)
+        @test norm(unreduced.Y[:, :, k] -
+                   im * 2π * f * inv(result.trace.P[rows, rows, k])) <=
+              1e-12 * norm(unreduced.Y[:, :, k])
+    end
+    cable = Engine.CoaxialInput(problem, formulation.options).cable
+    @test result.trace.Z == result.trace.Zin .+ result.trace.Zg[cable, cable, :]
+    @test result.trace.P == result.trace.Pin .+ result.trace.Pg[cable, cable, :]
+
     untraced = compute(problem, formulation; trace = false)
     @test all(size(matrix) == (0, 0, 0) for matrix in untraced.trace) &&
           reinterpret(UInt64, vec(untraced.Z)) == reinterpret(UInt64, vec(result.Z)) &&
@@ -75,7 +90,9 @@ end
     nf = length(problem.frequencies)
     Z = Array{ComplexF64, 3}(undef, m, m, nf)
     Y = Array{ComplexF64, 3}(undef, m, m, nf)
-    trace = (Zin = Array{ComplexF64, 3}(undef, n, n, nf),
+    trace = (Z = Array{ComplexF64, 3}(undef, n, n, nf),
+        P = Array{ComplexF64, 3}(undef, n, n, nf),
+        Zin = Array{ComplexF64, 3}(undef, n, n, nf),
         Pin = Array{ComplexF64, 3}(undef, n, n, nf),
         Zg = Array{ComplexF64, 3}(undef, c, c, nf),
         Pg = Array{ComplexF64, 3}(undef, c, c, nf))
@@ -102,10 +119,8 @@ end
         m = length(input.kept)
         Z = Array{ComplexF64, 3}(undef, m, m, nf)
         Y = Array{ComplexF64, 3}(undef, m, m, nf)
-        trace = (Zin = Array{ComplexF64, 3}(undef, 0, 0, 0),
-            Pin = Array{ComplexF64, 3}(undef, 0, 0, 0),
-            Zg = Array{ComplexF64, 3}(undef, 0, 0, 0),
-            Pg = Array{ComplexF64, 3}(undef, 0, 0, 0))
+        trace = NamedTuple{(:Z, :P, :Zin, :Pin, :Zg, :Pg)}(ntuple(
+            _ -> Array{ComplexF64, 3}(undef, 0, 0, 0), 6))
         options = LineCableModels.ComputationOptions(Engine.LCMBackend, typeof(formulation); trace = false)
         Engine.solve!(Z, Y, trace, problem, input, formulation, buffers, options)
         # The arguments pass through an anonymous function, where their types are concrete.

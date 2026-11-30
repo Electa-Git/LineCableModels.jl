@@ -77,7 +77,8 @@ function compute(::GmshBackend, problem::LineParametersProblem,
     K = findall(k -> !isnan(Z[1, 1, k]), 1:nf)
     empty = Array{C, 3}(undef, 0, 0, 0)
     parameters = LineParameters{Float64}(Z[:, :, K], Y[:, :, K], mapped.frequencies[K],
-        plan.terminals, mapped.system.line_length, formulation, (Z = empty, P = empty))
+        plan.terminals, mapped.system.line_length, formulation,
+        (Z = empty, P = empty, Zin = empty, Pin = empty, Zg = empty, Pg = empty))
     return PropagationParameters(parameters, mapped.frequencies, roots)
 end
 
