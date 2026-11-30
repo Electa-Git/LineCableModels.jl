@@ -73,11 +73,11 @@ Return the declared computation options of the Gmsh backend.
 - `getdp_verbosity`: GetDP's `-v` level, from 0 to 5.
 - `overrides`: native expert controls by native name, each at its default in
   [`OVERRIDES`](@ref).
-- `evaluations`: the largest number of evaluations of the modal matrix in one search of the
+- `max_evals`: the largest number of evaluations of the modal matrix in one search of the
   loop of the modes. Each evaluation is a finite-element run.
-- `convergence`: the largest relative distance of a solved ``\\Gamma^2`` from its root.
-- `theta`: the largest distance of a mode from its predictor in an accepted step.
-- `depth`: the largest number of halvings of a step.
+- `rtol`: the largest relative distance of a solved ``\\Gamma^2`` from its root.
+- `step_rtol`: the largest distance of a mode from its predictor in an accepted step.
+- `max_halvings`: the largest number of halvings of a step.
 - `tm_pole`: whether the loop of the modes also seeks the root that issues from the TM pole
   of the interface. Each evaluation of that search is one more finite-element run.
 """
@@ -92,10 +92,10 @@ function defaults(::Type{GmshBackend})
         gmsh_verbosity = 2,
         getdp_verbosity = 2,
         overrides = map(entry -> entry.default, OVERRIDES),
-        evaluations = 40,
-        convergence = 1e-5,
-        theta = 0.25,
-        depth = 4,
+        max_evals = 40,
+        rtol = 1e-5,
+        step_rtol = 0.25,
+        max_halvings = 4,
         tm_pole = false)
 end
 

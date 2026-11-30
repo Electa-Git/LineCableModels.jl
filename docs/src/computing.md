@@ -229,10 +229,10 @@ modes states the test.
 
 [`LCMBackend`](@ref) reads five controls of the loop:
 
-- `evaluations`: the largest number of evaluations of the modal matrix in one search,
-- `convergence`: the largest relative distance of a solved `Γ²` from its root,
-- `theta`: the largest distance of a mode from its predictor in an accepted step,
-- `depth`: the largest number of halvings of a step,
+- `max_evals`: the largest number of evaluations of the modal matrix in one search,
+- `rtol`: the largest relative distance of a solved `Γ²` from its root,
+- `step_rtol`: the largest distance of a mode from its predictor in an accepted step,
+- `max_halvings`: the largest number of halvings of a step,
 - `tm_pole`: whether the loop also seeks the root of `roots[2]`, `false` by default.
 
 At a frequency of `parameters`, [`alpha`](@ref) returns the attenuation constant of each

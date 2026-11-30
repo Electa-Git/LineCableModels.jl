@@ -34,7 +34,7 @@ backend(::Type{<:FEM}) = GmshBackend()
 # `trace` keeps the stage matrices of the scan. The others are the controls of the loop of the
 # modes, which `compute` reads on a formulation with modes.
 function defaults(::Type{LCMBackend})
-    (trace = false, evaluations = 40, convergence = 1e-10, theta = 0.25, depth = 12,
+    (trace = false, max_evals = 40, rtol = 1e-10, step_rtol = 0.25, max_halvings = 12,
         tm_pole = false)
 end
 

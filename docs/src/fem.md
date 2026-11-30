@@ -423,7 +423,7 @@ the coaxial formulation finds that root and the finite-element search finds none
 matrix of the runs is nearly constant towards the pole there.
 
 A finite-element matrix repeats from one mesh to the next to fewer digits than a formula
-gives. A search cannot converge below that, and `convergence` defaults to ``10^{-5}`` here.
+gives. A search cannot converge below that, and `rtol` defaults to ``10^{-5}`` here.
 
 ## Computation options
 
@@ -442,10 +442,10 @@ The keywords of `compute(problem, FEM(); kw...)` are the computation options of
 | `gmsh_verbosity` | `2` | Gmsh's `-v` level, from 0 to 5 |
 | `getdp_verbosity` | `2` | GetDP's `-v` level, from 0 to 5 |
 | `overrides` | each at its default | native expert controls by native name |
-| `evaluations` | `40` | largest number of evaluations of the modal matrix in one search |
-| `convergence` | `1e-5` | largest relative distance of a solved ``\Gamma^2`` from its root |
-| `theta` | `0.25` | largest distance of a mode from its predictor in an accepted step |
-| `depth` | `4` | largest number of halvings of a step |
+| `max_evals` | `40` | largest number of evaluations of the modal matrix in one search |
+| `rtol` | `1e-5` | largest relative distance of a solved ``\Gamma^2`` from its root |
+| `step_rtol` | `0.25` | largest distance of a mode from its predictor in an accepted step |
+| `max_halvings` | `4` | largest number of halvings of a step |
 | `tm_pole` | `false` | whether the loop also seeks the root that issues from the TM pole of the interface |
 
 The last five are the controls of the loop of the modes. The computation reads them on a

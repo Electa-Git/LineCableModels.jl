@@ -127,7 +127,7 @@ using LinearAlgebra: Diagonal, Eigen, dot, eigen, norm, normalize, opnorm, svdva
     # A search that does not find a root leaves NaN, and its frequency has no pair.
     short = LineParametersProblem(overhead.system, overhead.earth;
         frequencies = [1.0, 10.0], temperature = overhead.temperature)
-    lost = compute(short, formulation; evaluations = 1)
+    lost = compute(short, formulation; max_evals = 1)
     @test all(isnan, lost.roots[1].Γ) && all(isnan, lost.roots[1].Ti)
     @test isempty(lost.parameters.frequencies)
     # Each formula continues the eigenpairs of `A = Y Z` over a step of 0.1 % of the frequency.
