@@ -3375,7 +3375,9 @@ takes the mesh parameters of its outer region by a call, with no copy of that bo
   `function (u) … end` written in it. They are one body.
 - A pair that an entry of `waivers` covers. The entry of `src/engine/earthreturn/*.jl` and
   `SommerfeldIntegral(` covers the methods of the earth-return formulas that build their
-  Sommerfeld integrals, at 146 to 328 tokens.
+  Sommerfeld integrals, at 176 to 342 tokens. The pair can be two formulas, or the Z and the P
+  callable of one formula. The callables of one formula repeat the symbols of the pair, and each
+  has its own integral.
 - An entry whose `file` matches no path of `files`, which the guard does not judge stale.
 
 An admission takes both bodies of the pair. A pair in which one body lacks the `text` of an

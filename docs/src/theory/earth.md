@@ -128,7 +128,7 @@ potential!(formulation::CoaxialFormulation, Pg::AbstractMatrix, buffers, input::
 
 ```@docs
 SommerfeldIntegral
-SommerfeldIntegral(κ::Tuple, y::Number, terms::Vararg{NamedTuple, N}) where {N}
+SommerfeldIntegral(κ::NTuple{2, Number}, y::Number, terms::Vararg{NamedTuple, N}) where {N}
 integrate
 initialize_buffers(::Type{SommerfeldIntegral}, ::Val{:quad}, ::Type{T}, buffers) where {T}
 ```

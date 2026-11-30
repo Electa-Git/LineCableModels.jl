@@ -43,7 +43,7 @@ rule = "clones of every body"
 file = "src/engine/earthreturn/*.jl"
 text = "SommerfeldIntegral("
 kind = "exception"
-reason = "each earth-return formula states its own Sommerfeld integral"
+reason = "each earth-return formula states its own Sommerfeld integral, and the Z and the P callable of one formula write the same symbols of the pair before each states its own"
 
 [[waiver]]
 tool = "vale"

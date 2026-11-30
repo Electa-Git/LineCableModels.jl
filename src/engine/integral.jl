@@ -33,7 +33,7 @@ last bracket only with the key `Δh`.
 | ``\\Delta h_{kt}`` | vertical length in medium ``t`` between the two heights of the bracket \\[m\\] | key `Δh` |
 | ``w_k`` | real exponent added to that of the term \\[dimensionless\\], 0 by default | key `w` |
 | ``\\lambda_0``, ``\\zeta`` | knee and step of the path \\[1/m\\] | field `path` |
-| ``\\pm\\mathrm{j}\\kappa_t`` | branch points of the first and the last medium \\[1/m\\] | field `branch_points` |
+| ``\\pm\\mathrm{j}\\kappa_t`` | branch points of the two media \\[1/m\\] | field `branch_points` |
 | ``\\lambda_p`` | poles, the zeros of the factors of the denominators \\[1/m\\] | field `poles` |
 |  | real scales of the path \\[1/m\\] | field `breakpoints` |
 
@@ -50,7 +50,8 @@ with every field takes the path, the branch points, the poles and the breakpoint
 
 $(TYPEDFIELDS)
 """
-struct SommerfeldIntegral{K <: Tuple, Y <: Number, T <: Tuple, C <: Number, B <: Tuple,
+struct SommerfeldIntegral{
+    K <: NTuple{2, Number}, Y <: Number, T <: Tuple, C <: Number, B <: Tuple,
     P <: Tuple, Q <: Tuple}
     "Wavenumber of each medium \\[1/m\\]. Its sign selects the sheet of the root of that medium."
     κ::K
@@ -60,7 +61,7 @@ struct SommerfeldIntegral{K <: Tuple, Y <: Number, T <: Tuple, C <: Number, B <:
     terms::T
     "Knee λ₀ and step ζ of the path \\[1/m\\]. The path runs straight from the origin to λ₀, then along λ = λ₀ + ζ u for u ≥ 0. A zero knee makes it a ray."
     path::Tuple{C, C}
-    "Branch points of the first and the last medium \\[1/m\\]."
+    "Branch points of the two media \\[1/m\\]."
     branch_points::B
     "Poles of the integrand \\[1/m\\]. A zero entry is no pole."
     poles::P
@@ -474,7 +475,7 @@ branch points and the poles in the open first quadrant. These choices make the g
 weight ``e^{-h\\lambda}\\cos(x\\lambda)`` decay along the path.
 
 The path lies between the branch points ``\\lambda_1 = \\mathrm{j}\\kappa_1`` of the first medium
-and ``\\lambda_2 = -\\mathrm{j}\\kappa_2`` of the last. It passes below ``\\lambda_1`` and above
+and ``\\lambda_2 = -\\mathrm{j}\\kappa_2`` of the second. It passes below ``\\lambda_1`` and above
 ``\\lambda_2`` while they lie in the right half-plane. It passes above ``-\\lambda_1`` and below
 ``-\\lambda_2`` when these do. It also lies below the poles of the first quadrant and within
 ``|\\theta| < 0.9 \\arctan(h/x)``. The angle above already lies between these limits for
@@ -508,7 +509,7 @@ one of two forms. A path with a knee meets the cut of neither. The root of the m
 the larger ``|\\kappa_t|`` approaches ``\\lambda`` at the far end. The root of the other medium is
 ``\\kappa_t`` at the origin. On a ray between the limits the two forms are one function.
 
-The branch points are ``\\pm\\mathrm{j}\\kappa_t`` of the first and the last medium. A factor
+The branch points are ``\\pm\\mathrm{j}\\kappa_t`` of the two media. A factor
 ``d_1 a_1 + d_2 a_2`` of a denominator with two nonzero coefficients and
 ``d_1^2 \\neq d_2^2`` gives the candidates
 
@@ -527,8 +528,7 @@ values for all decisions.
 
 # Arguments
 
-- `κ`: tuple of the wavenumbers of the media \\[1/m\\]. The first and the last are the two
-  half-spaces.
+- `κ`: the wavenumbers of the two half-spaces \\[1/m\\], in the order of the media.
 - `y`: horizontal separation of the cosine \\[m\\].
 - `terms`: named tuples of coefficients, with the keys of [`SommerfeldIntegral`](@ref).
 
@@ -543,9 +543,9 @@ values for all decisions.
 - Throws `DomainError` when the geometric weight does not decay along the path.
 """
 function SommerfeldIntegral(
-        κ::Tuple, y::Number, terms::Vararg{NamedTuple, N}) where {N}
-    R = real(typeof(nominal(first(κ))))
-    κ₁, κ₂ = nominal(first(κ)), nominal(last(κ))
+        κ::NTuple{2, Number}, y::Number, terms::Vararg{NamedTuple, N}) where {N}
+    κ₁, κ₂ = map(nominal, κ)
+    R = real(typeof(κ₁))
     height = R(minimum(map(term -> nominal(sum(term.h)), terms)))
     reach = R(nominal(y) +
               maximum(map(term -> nominal(max(get(term, :r, 0), get(term, :Δr, 0))), terms)))

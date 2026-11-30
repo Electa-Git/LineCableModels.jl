@@ -27,8 +27,10 @@ resistivity \\[Ω·m\\], ``\\varepsilon_{r,t}`` and ``\\mu_{r,t}`` are the relat
 and permeability \\[dimensionless\\], ``\\Gamma_x`` is the longitudinal wavenumber \\[1/m\\], and
 ``\\lambda`` is the transverse Fourier variable \\[1/m\\]. The constants ``\\varepsilon_0`` and
 ``\\mu_0`` are [`ε₀`](@ref) and [`μ₀`](@ref). The buffers store the admittivity
-``\\hat{y}_t`` and the impedivity ``\\hat{z}_t`` of each medium. The square
-roots take the decaying branch. The spectral denominators are
+``\\hat{y}_t``, the impedivity ``\\hat{z}_t`` and the wavenumber ``\\kappa_t`` of each medium.
+At a prescribed ``\\Gamma_x``, ``\\kappa_t`` is the root with a nonnegative real part. At a
+solved ``\\Gamma_x`` it is the root nearer in direction to that of the point before. The
+root ``a_t`` takes the form of [`SommerfeldIntegral`](@ref). The spectral denominators are
 
 ```math
 \\Delta_{\\hat{z}} = \\hat{z}_2 a_1 + \\hat{z}_1 a_2, \\qquad
@@ -267,6 +269,7 @@ function initialize_buffers(formula::Formula{:martins2026}, input::CoaxialInput{
         factor = Matrix{Complex{T}}(undef, c, c),
         rhs = Matrix{Complex{T}}(undef, c, c),
         pivots = Vector{BlasInt}(undef, c),
+        Λ = Matrix{Complex{T}}(undef, c, c),
         ξ = Vector{Complex{T}}(undef, c),
         W = Vector{Complex{T}}(undef, c),
         F = Vector{Complex{T}}(undef, c),
@@ -284,8 +287,8 @@ Write the earth-return term of the modal equation of the cables by the formula
 ``\\tilde{\\mathbf K} \\mathbf T^{-1}``, the negative mean axial electric field on the outer
 circumference of each cable per unit current of each cable. Its equations are in the
 docstring of [`Formula(::Val{:martins2026})`](@ref). No voltage enters it. The state of each
-cable, ``\\tilde{\\mathbf K}`` and ``\\mathbf T`` stay in `buffers.martins2026`, where the fill
-of the formula reads them.
+cable, the direct and image term ``\\Lambda_{ij}`` of each pair, ``\\tilde{\\mathbf K}`` and
+``\\mathbf T`` stay in `buffers.martins2026`, where the fill of the formula reads them.
 
 # Arguments
 
@@ -357,6 +360,7 @@ function modal!(f::Formula{:martins2026}, M, buffers, input::CoaxialInput, media
         else
             zero(s)
         end
+        block.Λ[i, j] = Λ_ij
         # `ẑ₁ ẑ₂ / Δẑ` from the source to the target
         sL̃ = block.W[i] / πT *
               first(integrate(
@@ -392,12 +396,10 @@ $(TYPEDSIGNATURES)
 Compute the earth-return impedances and potential coefficients of the cables at one
 frequency by the formula `Formula{:martins2026}`, whose equations are in the
 docstring of [`Formula(::Val{:martins2026})`](@ref). The longitudinal wavenumber is
-`buffers.Γx[]`. The fill writes the term of the modal equation, ``\\tilde{\\mathbf K}
-\\mathbf T^{-1}``, by [`modal!`](@ref) into `martins2026.Zg` first, then the potential
-coefficients ``\\mathbf P_g = \\tilde{\\mathbf P} \\mathbf T^{-1}`` into `martins2026.Pg`. The
-impedance entry adds the voltage reference, ``\\mathbf Z_g = \\tilde{\\mathbf K} \\mathbf
-T^{-1} + (\\Gamma_x^2 / s) \\mathbf P_g``. The results and the shared state of the two
-quantities stay in `buffers.martins2026`, which the entries read.
+`buffers.Γx[]`. The fill writes the term of the modal equation by [`modal!`](@ref) into
+`martins2026.Zg` first, then the potential coefficients into `martins2026.Pg`. The impedance
+entry adds the voltage reference. The results and the shared state of the two quantities stay
+in `buffers.martins2026`, which the entries read.
 
 # Arguments
 
@@ -442,15 +444,6 @@ function to_buffer!(f::Formula{:martins2026}, buffers, input::CoaxialInput, medi
         h_ts = ntuple(m -> (m == t) * h_i + (m == u) * h_j, 2)
         h_s = ntuple(m -> (m == u) * h_j, 2)
         w = block.scaling[i] + block.scaling[j]
-        # The direct and image term of two cables in one medium, averaged over the
-        # circumference of the receiver and scaled as the source column.
-        Λ_ij = if t == u
-            D = hypot(input.x[i] - input.x[j], input.y[i] - input.y[j])
-            D′ = hypot(input.x[i] - input.x[j], h_i + h_j)
-            exp(block.scaling[j]) * Λ(f, κ[t], r, D, D′)
-        else
-            zero(s)
-        end
         P̃_ij = if t == 1
             # The potential of the air receiver to the interface, `a₂ / (a₁ Δŷ)` in three terms.
             # The first has the mean I₀ − 1 at the receiver. The second is the vertical from the
@@ -469,7 +462,7 @@ function to_buffer!(f::Formula{:martins2026}, buffers, input::CoaxialInput, medi
                 SommerfeldIntegral(κ, y, (n = a₁, d = (a₂, Δŷ), h = h_ts, w)),
                 section.method, section, buffers))
         end
-        t == u && (P̃_ij += s / (2πT * ŷ[t]) * Λ_ij)
+        t == u && (P̃_ij += s / (2πT * ŷ[t]) * block.Λ[i, j])
         # A receiver in the air adds the voltage of the vertical below it, from infinite depth
         # to the interface: `a₁ / (a₂ Δŷ)` with the mean J₀. Every voltage refers to that depth.
         if t == 1

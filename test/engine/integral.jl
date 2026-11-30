@@ -111,6 +111,8 @@
         (3.0 * cis(deg2rad(75.0)), 40.0 * cis(deg2rad(10.0))),
         kneed.branch_points, kneed.poles, kneed.breakpoints)
     @test isapprox(first(integrate(other, tight.method, tight, buffers)), value; rtol = 1e-10)
+    # The integral has two media, and a third wavenumber has no place in it.
+    @test_throws MethodError Engine.SommerfeldIntegral((κ₁, κ₂, κ₂), 1.0, sum_of_roots)
     # Neither a ray nor a path with a knee lies between the limits. Here the path has no point
     # to pass above.
     @test_throws "no spectral ray lies between the branch points" Engine.SommerfeldIntegral(
