@@ -1,0 +1,26 @@
+# The record of the probe. The first entry covers the comparison of `laundered`, the second
+# covers no hit, and the third matches no file, since `*` stands for no `/`.
+
+[[waiver]]
+tool = "absences"
+rule = "decisions by absence"
+file = "src/absence.jl"
+text = "laundered(xs) = (i = first(xs); i === nothing)"
+kind = "exception"
+reason = "the probe's comparison that a record covers"
+
+[[waiver]]
+tool = "absences"
+rule = "decisions by absence"
+file = "src/*.jl"
+text = "hypot("
+kind = "exception"
+reason = "no line of the probe calls this function"
+
+[[waiver]]
+tool = "absences"
+rule = "decisions by absence"
+file = "*.jl"
+text = "x === nothing"
+kind = "exception"
+reason = "the pattern matches no path of the probe"

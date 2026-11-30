@@ -26,6 +26,16 @@
 # For `naming`, `rule` is `context`, `file` is the file that defines the name and `text` is
 # the name. The entry covers the finding that the name repeats a word of its module path.
 # When the name has no such finding, the check reports the entry as stale and fails.
+#
+# For `absences`, `rule` is `decisions by absence` and `file` is a pattern as for `clones`.
+# The entry covers each finding in a file of the pattern whose lines contain its `text`, with
+# whitespace read as for `vale`. When the check reads a file of the pattern and the entry
+# covers no finding, the check reports the entry as stale and fails.
+#
+# For `values`, `rule` is `typed values` and `file` is a pattern as for `clones` on the file
+# that declares the struct. The `text` is `S.x` for the field `x` of a struct `S`, or `S` for
+# the constructors of `S`. An entry that covers no finding is stale when the check reads a
+# struct of a file of the pattern, and the check then fails.
 
 [[waiver]]
 tool = "clones"
