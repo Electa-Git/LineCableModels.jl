@@ -128,7 +128,7 @@ Constraint {
 }
 
 // The air, the earth and their layers take second-order functions, the cables first-order ones. The second-order
-// functions of the edges on the cables' outlines are left out: the fields stay continuous across them.
+// functions of the edges on the cables' outlines are left out: the fields are continuous across them.
 FunctionSpace {
   { Name Hcurl_a_FEM_2D; Type Form1P;
     BasisFunction {

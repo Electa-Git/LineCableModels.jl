@@ -25,7 +25,7 @@ Integration {
           Case { { GeoElement Triangle; NumberOfPoints VolumeQuadrature; } }
         }
       EndIf
-      // The air and the earth carry second-order functions: a rule exact to degree 5.
+      // The air and the earth carry second-order functions: this rule is exact to degree 5.
       { Type Gauss;
         Case { { GeoElement Triangle; NumberOfPoints 7; } { GeoElement Quadrangle; NumberOfPoints 9; } }
       }

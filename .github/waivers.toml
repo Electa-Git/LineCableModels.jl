@@ -114,3 +114,11 @@ file = "ext/LineCableModelsGmshExt/getdp.jl"
 text = "run_gmsh"
 kind = "exception"
 reason = "The word gmsh repeats the module path, but the extension runs two external programs, Gmsh and GetDP, and run_gmsh beside run_getdp says which of the two the function runs, as the author named it on 2026-11-30."
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.VerbTricolon"
+file = "docs/build/reference/index.html"
+text = "whose propagation constant it then is"
+kind = "misfire"
+reason = "The rule read an adjective, the conjunction or and the relative pronoun whose after a colon as three verb phrases, but the text is one noun phrase defining the keyword, with no verb in a series."
