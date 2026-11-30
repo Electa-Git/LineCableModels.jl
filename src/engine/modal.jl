@@ -731,6 +731,11 @@ function solve!(
     prescription = foldl((a, b) -> a === () ? b : a,
         map(options -> hasproperty(options, :Γ) ? options.Γ : (),
             (formulation.options, map(formula -> formula.options, formulation.formulas)...)))
+    # The root from the TM pole belongs to the solved modal equation. Under a prescription the
+    # modal matrix has no such pole.
+    prescription === () || !tm_pole ||
+        throw(ArgumentError(
+            "tm_pole seeks a root where the loop solves Γx, and the formulation prescribes Γ"))
     M = Matrix{C}(undef, m, m)
     Zx = Matrix{C}(undef, m, m)
     Yx = Matrix{C}(undef, m, m)
@@ -902,6 +907,41 @@ end
 """
 $(TYPEDSIGNATURES)
 
+Check the controls of the loop of the modes in the options of a computation by a formulation
+with modes. The caps `max_evals` and `max_halvings` count evaluations of the modal matrix in
+one search and halvings of one frequency step. The tolerances `rtol` and `step_rtol` are
+relative, of a solved root and of a frequency step.
+
+# Arguments
+
+- `options`: computation options of the backend, with the controls of the loop.
+- `formulation`: formulation with a formula of [`Modes`](@ref) in its slot `modes`.
+
+# Returns
+
+- `options`, unchanged.
+
+# Errors
+
+- Throws `ArgumentError` for `max_evals` below 1 or `max_halvings` below 0.
+- Throws `ArgumentError` for an `rtol` or a `step_rtol` that is not finite and positive.
+"""
+function validate(options::ComputationOptions,
+        ::Union{CoaxialFormulation{<:Modes.Formula}, FEM{<:Modes.Formula}})
+    options.max_evals >= 1 || throw(ArgumentError(
+        "max_evals must be at least 1; received $(options.max_evals)"))
+    options.max_halvings >= 0 || throw(ArgumentError(
+        "max_halvings must be at least 0; received $(options.max_halvings)"))
+    isfinite(options.rtol) && options.rtol > 0 || throw(ArgumentError(
+        "rtol must be finite and positive; received $(options.rtol)"))
+    isfinite(options.step_rtol) && options.step_rtol > 0 || throw(ArgumentError(
+        "step_rtol must be finite and positive; received $(options.step_rtol)"))
+    return options
+end
+
+"""
+$(TYPEDSIGNATURES)
+
 Compute the line parameters of `problem` with its modes. The slot `modes` of `formulation`
 stores the formula that continues them from one frequency to the next. The method validates
 the problem for the formulation and builds the numerical input and the buffers. The loop of
@@ -939,6 +979,7 @@ function compute(
         formulation::CoaxialFormulation{<:Modes.Formula},
         options::ComputationOptions{LCMBackend}
 ) where {T <: Real}
+    validate(options, formulation)
     validate(problem, formulation)
     input = CoaxialInput(problem, formulation.options)
     validate(input, formulation)

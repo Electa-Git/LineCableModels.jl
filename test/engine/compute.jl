@@ -79,7 +79,7 @@ end
         Pin = Array{ComplexF64, 3}(undef, n, n, nf),
         Zg = Array{ComplexF64, 3}(undef, c, c, nf),
         Pg = Array{ComplexF64, 3}(undef, c, c, nf))
-    options = LineCableModels.ComputationOptions(Engine.LCMBackend; trace = true)
+    options = LineCableModels.ComputationOptions(Engine.LCMBackend, typeof(formulation); trace = true)
     JET.@test_opt target_modules=(LineCableModels,) Engine.solve!(
         Z, Y, trace, problem, input, formulation, buffers, options)
 
@@ -106,7 +106,7 @@ end
             Pin = Array{ComplexF64, 3}(undef, 0, 0, 0),
             Zg = Array{ComplexF64, 3}(undef, 0, 0, 0),
             Pg = Array{ComplexF64, 3}(undef, 0, 0, 0))
-        options = LineCableModels.ComputationOptions(Engine.LCMBackend; trace = false)
+        options = LineCableModels.ComputationOptions(Engine.LCMBackend, typeof(formulation); trace = false)
         Engine.solve!(Z, Y, trace, problem, input, formulation, buffers, options)
         # The arguments pass through an anonymous function, where their types are concrete.
         @test only(map(
@@ -254,7 +254,7 @@ end
                 Pin = Array{ComplexF64, 3}(undef, 0, 0, 0),
                 Zg = Array{ComplexF64, 3}(undef, 0, 0, 0),
                 Pg = Array{ComplexF64, 3}(undef, 0, 0, 0))
-            options = LineCableModels.ComputationOptions(Engine.LCMBackend; trace = false)
+            options = LineCableModels.ComputationOptions(Engine.LCMBackend, typeof(formulation); trace = false)
             Engine.solve!(Z, Y, trace, mixed, input, formulation, buffers, options)
             push!(bytes,
                 only(map(
@@ -281,7 +281,7 @@ end
         s = complex(0.0, 2π * f)
         Γ = 1.01im * 2π * f / 299792458
         formulation = CoaxialFormulation()
-        options = LineCableModels.ComputationOptions(Engine.LCMBackend)
+        options = LineCableModels.ComputationOptions(Engine.LCMBackend, typeof(formulation))
         scan = compute(insulated, formulation)
         prescribed = compute(insulated,
             CoaxialFormulation(; earth_impedance = :martins2026 => (; Γ),

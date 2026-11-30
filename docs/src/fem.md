@@ -448,8 +448,9 @@ The keywords of `compute(problem, FEM(); kw...)` are the computation options of
 | `max_halvings` | `4` | largest number of halvings of a step |
 | `tm_pole` | `false` | whether the loop also seeks the root that issues from the TM pole of the interface |
 
-The last five are the controls of the loop of the modes. The computation reads them on a
-formulation with a formula in its slot `modes`.
+The last five are the controls of the loop of the modes. They are options of a formulation
+with a formula in its slot `modes`. A computation without modes refuses them as unknown
+options.
 
 The factors must be finite and positive, and `workers` and `solver_threads` must be at
 least 1. Each native control must lie inside its range, otherwise `validate` throws an

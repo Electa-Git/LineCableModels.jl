@@ -24,7 +24,7 @@ end
     extension = Base.get_extension(LineCableModels, :LineCableModelsGmshExt)
     Geometry, FieldModel = extension.Geometry, extension.FieldModel
     Strand, Solid = extension.Strand, extension.Solid
-    options = ComputationOptions(GmshBackend)
+    options = ComputationOptions(GmshBackend, FEM)
     @testset "the circle rule counts segments" begin
         for (τ, count) in ((1e-3, 96), (1e-2, 48), (1e-4, 384), (2.0, 12))
             @test extension.segments(τ) == count
@@ -591,7 +591,7 @@ end
             gmsh.initialize()
             try
                 geometry = build(Geometry, FieldModel(problem, FEM()),
-                    ComputationOptions(GmshBackend; overrides = (ThinLayerStrips = 0,)))
+                    ComputationOptions(GmshBackend, FEM; overrides = (ThinLayerStrips = 0,)))
                 # Calls to draw visit two conductors and two insulations with an outer path
                 # and a hole each. With the two outlines, there are eight paths.
                 # Each conductor's loop serves its region and its

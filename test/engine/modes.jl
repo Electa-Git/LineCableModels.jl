@@ -62,7 +62,7 @@ using LinearAlgebra: Diagonal, Eigen, dot, eigen, norm, normalize, opnorm, svdva
             buffers.Γx[] = Γ
             buffers.earth.κ .= sqrt.(buffers.earth.ẑ .* buffers.earth.ŷ .- Γ^2)
             Engine.modal!(formulation, M, buffers, input, media, im * 2π * f,
-                LineCableModels.ComputationOptions(Engine.LCMBackend))
+                LineCableModels.ComputationOptions(Engine.LCMBackend, typeof(formulation)))
             σ = svdvals(M)
             @test σ[end] <= 1e-8 * σ[1]
         end
@@ -130,6 +130,30 @@ using LinearAlgebra: Diagonal, Eigen, dot, eigen, norm, normalize, opnorm, svdva
     lost = compute(short, formulation; max_evals = 1)
     @test all(isnan, lost.roots[1].Γ) && all(isnan, lost.roots[1].Ti)
     @test isempty(lost.parameters.frequencies)
+    # The controls of the loop are options of a computation with modes alone, and `trace` of
+    # every computation. A computation without modes refuses each control as an unknown
+    # option.
+    @test keys(LineCableModels.defaults(Engine.LCMBackend, CoaxialFormulation)) == (:trace,)
+    @test keys(LineCableModels.defaults(Engine.LCMBackend, typeof(formulation))) ==
+          (:trace, :max_evals, :rtol, :step_rtol, :max_halvings, :tm_pole)
+    @testset "a computation without modes refuses $key" for (key, value) in
+                                                            pairs((
+        max_evals = 3, rtol = 1e-6,
+        step_rtol = 0.5, max_halvings = 3, tm_pole = true))
+        @test_throws "unknown options (:$key,)" compute(
+            short, CoaxialFormulation(); key => value)
+    end
+    # The computation refuses a control outside its range before the loop runs.
+    @testset "the loop refuses $key = $value" for (key, value) in
+                                                  (
+        (:max_evals, 0), (:max_halvings, -1), (:rtol, 0.0),
+        (:rtol, Inf), (:step_rtol, 0.0), (:step_rtol, NaN))
+        @test_throws "$key must be" compute(short, formulation; key => value)
+    end
+    # The root from the TM pole is a root of the solved modal equation. A computation under a
+    # prescription refuses the control.
+    @test_throws "tm_pole seeks a root where the loop solves Γx" compute(
+        short, CoaxialFormulation(; point..., modes = :fan2009); tm_pole = true)
     # Each formula continues the eigenpairs of `A = Y Z` over a step of 0.1 % of the frequency.
     # The predicted pairs come in the reverse of their order, and the formula returns the
     # eigenpairs of the next frequency in that order.

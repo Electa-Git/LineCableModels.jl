@@ -227,7 +227,8 @@ without net current, such as the odd mode of a symmetric pair, keeps its field b
 conductors and stays a mode. The method of `solve!` on the solved
 modes states the test.
 
-[`LCMBackend`](@ref) reads five controls of the loop:
+[`LCMBackend`](@ref) reads five controls of the loop. They are options of a formulation with
+modes, and a computation without modes refuses them as unknown options:
 
 - `max_evals`: the largest number of evaluations of the modal matrix in one search,
 - `rtol`: the largest relative distance of a solved `Γ²` from its root,

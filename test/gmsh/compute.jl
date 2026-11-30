@@ -359,7 +359,7 @@
                           for (k, f) in enumerate(problem.frequencies)]
                 primitives = extension.post_process!(
                     map(similar, result.trace), retained, model, meshes,
-                    ComputationOptions(GmshBackend))
+                    ComputationOptions(GmshBackend, FEM))
                 @test result.trace.Z == primitives.Z
                 @test result.trace.P == primitives.P
                 for name in
@@ -418,7 +418,7 @@
         problem = LineParametersProblem(reference.system, reference.earth;
             temperature = reference.temperature, frequencies = [1.0e6])
         formulation = FEM(; Γ = 2.0e-4 + 0.0211im)
-        options = ComputationOptions(GmshBackend; workers = 1)
+        options = ComputationOptions(GmshBackend, FEM; workers = 1)
         model = extension.FieldModel(problem, formulation)
         f = only(problem.frequencies)
         s = im * (2 * π * f)
@@ -479,7 +479,7 @@
             connections = [(core = 1,), (core = 2,)], id = "buried_pair", line_length = 1.0)
         problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
             frequencies = [1.0e4])
-        options = ComputationOptions(GmshBackend; workers = 1)
+        options = ComputationOptions(GmshBackend, FEM; workers = 1)
         Γ² = (0.014 + 0.014im)^2
         h = 0.01 * abs(Γ²)
         formulation = FEM(; Γ = sqrt(Γ²))
