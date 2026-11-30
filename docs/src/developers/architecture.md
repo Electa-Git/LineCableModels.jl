@@ -94,8 +94,12 @@ The grammar belongs to `Commons` however many modules extend it. The architectur
 The options are stored in records of two types. `FormulationOptions{O, NT}` is the record of
 a formula or a formulation `O`. `ComputationOptions{B, NT}` is the record of a backend `B`.
 Each record is built once, at construction, from `defaults(O)` and the keywords given. An
-unknown key throws. Each value takes its declared type. `validate` checks the values. The
-type of a record does not depend on which keys the caller passed, so one computation
+unknown key throws. Each value takes the type of its default, and `validate` checks the
+values.
+
+An option whose default is none, `()`, takes the type of the value that the caller gives.
+The option `Γ` is none, a number or the earth layer of a medium. Apart from such an option,
+the type of a record does not depend on which keys the caller passed, so one computation
 compiles one specialization.
 
 ## Data model

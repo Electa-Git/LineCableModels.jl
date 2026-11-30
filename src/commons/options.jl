@@ -22,7 +22,8 @@ end
 $(TYPEDSIGNATURES)
 
 Build the options of `O` from [`defaults`](@ref) and the supplied keywords.
-[`select`](@ref) converts each value to its declared type, then [`validate`](@ref)
+[`select`](@ref) converts each value to the type of its default. An option whose default is
+none, `()`, takes the type of the value that the caller gives. [`validate`](@ref) then
 checks the record.
 
 # Arguments
@@ -135,7 +136,8 @@ Merge supplied options into their defaults, then convert each value through
 
 # Returns
 
-- A `NamedTuple` with the declared keys, order, and value types.
+- A `NamedTuple` with the declared keys in their order. Each value has the type of its
+  default, or the type of the value that the caller gives where the default is none, `()`.
 
 # Errors
 

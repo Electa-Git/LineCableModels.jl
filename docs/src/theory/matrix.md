@@ -307,10 +307,10 @@ functions of the engine. A method of a formula takes the formula first.
 ```@docs
 impedance!
 potential!
-to_buffer!(::AbstractFormulation, buffers, input, media, s)
+to_buffer!
 to_buffer!(formulation::CoaxialFormulation, buffers, input::CoaxialInput{T}, media, f, θ) where {T <: Real}
 from_buffer
-initialize_buffers(::AbstractFormulation, input, buffers)
+initialize_buffers
 initialize_buffers(formulation::CoaxialFormulation, problem::LineParametersProblem, input::CoaxialInput{T}) where {T <: Real}
 admittivity
 admittivity(rho::Real, eps_r::Real, s::Complex)

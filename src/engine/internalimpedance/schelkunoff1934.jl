@@ -1,5 +1,19 @@
 defaults(::Type{Formula{:schelkunoff1934}}) = (order = 0,)
 
+# The highest order is a nonnegative integer.
+function validate(options::FormulationOptions{<:Formula{:schelkunoff1934}})
+    options.order >= 0 || throw(DomainError(options.order,
+        "the option order must be a nonnegative integer: the highest harmonic order of the field around a member that the recipes keep"))
+    return options
+end
+
+# The internal and the insulation impedance have one order.
+function validate(internal::Formula{:schelkunoff1934}, insulation::AbstractInsulationImpedance)
+    internal.options.order == insulation.options.order || throw(ArgumentError(
+        "the internal-impedance formula :$(nameof(internal)) has order $(internal.options.order) and the insulation-impedance formula :$(nameof(insulation)) has order $(insulation.options.order); the impedances of an interior take the surfaces and the layers at one order"))
+    return internal
+end
+
 function (::Formula{:schelkunoff1934})(
         r_in::T, r_ex::T, ŷ::Complex{T}, ẑ::Complex{T}) where {T <: Real}
     m = sqrt(ẑ * ŷ)

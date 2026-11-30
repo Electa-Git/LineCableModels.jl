@@ -390,7 +390,7 @@
         problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
             frequencies = [50.0, 1.0e4])
         @test size(compute(problem, CoaxialFormulation()).Z) == (4, 4, 2)
-        @test_throws "the expansions about their axes diverge above order 0; order = 0 computes them" compute(
+        @test_throws "the expansions about their axes diverge above order 0; `order = 0` in the insulation-impedance formula and in the shunt formula computes them" compute(
             problem, CoaxialFormulation(shunt = :series => (order = 1,)))
     end
 

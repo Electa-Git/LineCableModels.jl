@@ -69,12 +69,7 @@ struct CoaxialFormulation{
     }
         map(formula -> validate(formula, impedance!), earth_impedance)
         map(formula -> validate(formula, potential!), earth_admittance)
-        # The impedances take the surfaces and the layers at each order. A formula without the
-        # option computes at order 0 alone.
-        N = hasproperty(internal_impedance.options, :order) ?
-            internal_impedance.options.order : 0
-        N == insulation_impedance.options.order || throw(ArgumentError(
-            "the internal-impedance formula :$(nameof(internal_impedance)) has order $N and the insulation-impedance formula :$(nameof(insulation_impedance)) has order $(insulation_impedance.options.order); the impedances of an interior take the surfaces and the layers at one order"))
+        validate(internal_impedance, insulation_impedance)
         validate((Tuple(earth_impedance)..., Tuple(earth_admittance)...), CoaxialFormulation)
         validate(earth_properties, EarthLayer)
         validate(equivalent_earth, EarthModel)
@@ -215,12 +210,12 @@ function validate(earth::Tuple{EarthReturn.Formula{ID}, EarthReturn.Formula{ID}}
 end
 
 # Formulas of two identifiers give each the quantity of its own slot. Where both read the
-# longitudinal wavenumber, they prescribe the same one: a computation has one point.
+# longitudinal wavenumber, they prescribe the same one: a computation has one point. A formula
+# reads it where it declares the option `Γ`.
 function validate(earth::Tuple{EarthReturn.Formula{A}, EarthReturn.Formula{B}},
         ::Type{CoaxialFormulation}) where {A, B}
-    a, b = earth
-    hasproperty(a.options, :Γ) && hasproperty(b.options, :Γ) &&
-        a.options.Γ != b.options.Γ &&
+    all(id -> haskey(defaults(EarthReturn.Formula{id}), :Γ), (A, B)) &&
+        Γx(first(earth)) != Γx(last(earth)) &&
         throw(ArgumentError(
             "the earth formulas :$A and :$B prescribe different Γ; the earth formulas of one " *
             "formulation prescribe the same longitudinal wavenumber"))
@@ -285,7 +280,7 @@ struct FEM{
     }
         validate(earth_properties, EarthLayer)
         validate(equivalent_earth, EarthModel)
-        # The laws, and the formula of the modes where the slot has one.
+        # The laws, of five families, and the formula of the modes where the slot has one.
         laws = (insulation_admittance, semicon_admittance, resistivity,
             earth_properties, equivalent_earth)
         formulas = modes === () ? laws : (laws..., modes)
@@ -298,6 +293,16 @@ end
 function defaults(::Type{FEM})
     return (Γ = (), bundle = true, kron = true, transposition = false)
 end
+
+# The prescription of a coaxial formulation is that of its earth formulas, one longitudinal
+# wavenumber or none. The prescription of a finite-element formulation is the value of its
+# option.
+function Γx(formulation::CoaxialFormulation)
+    return foldl((a, b) -> a === () ? b : a,
+        map(Γx,
+            (Tuple(formulation.earth_impedance)..., Tuple(formulation.earth_admittance)...)))
+end
+Γx(formulation::FEM) = formulation.options.Γ
 
 """
 $(TYPEDSIGNATURES)
@@ -433,15 +438,6 @@ function select(::Type{CoaxialFormulation},
         map(place -> select(CoaxialFormulation, slot, place).air, selection))
 end
 
-# The highest order is a nonnegative integer.
-function validate(options::FormulationOptions{<:Union{
-        InternalImpedance.Formula{:schelkunoff1934}, InsulationImpedance.Formula,
-        Shunt.Formula}})
-    options.order >= 0 || throw(DomainError(options.order,
-        "the option order must be a nonnegative integer: the highest harmonic order of the field around a member that the recipes keep"))
-    return options
-end
-
 """
 $(TYPEDSIGNATURES)
 
@@ -545,12 +541,13 @@ function validate(input::CoaxialInput, formulation::CoaxialFormulation,
         problem::LineParametersProblem)
     # The impedances take the order of the insulation-impedance formula, the potentials that of
     # the shunt.
-    N = max(formulation.insulation_impedance.options.order, formulation.shunt.options.order)
+    orders = (
+        formulation.insulation_impedance.options.order, formulation.shunt.options.order)
     θ = problem.temperature
     for (a, members) in enumerate(input.members)
         isempty(members) && continue
         bore = input.label[first(input.stacks[a])]
-        N == 0 && continue
+        all(iszero, orders) && continue
         labels = [input.label[last(input.stacks[m])] for m in members]
         centers = [nominal.(input.positions[m] .- input.positions[a]) for m in members]
         filler = input.dielectric_material[first(input.interior_ranges[a])]
@@ -577,28 +574,28 @@ function validate(input::CoaxialInput, formulation::CoaxialFormulation,
             for i in 1:(j - 1)
                 isdisjoint(bodies[i], bodies[j]) ||
                     throw(ArgumentError(
-                        "the body of the member $(labels[i]), of radius $(radii[i]) m, reaches the body of the member $(labels[j]), of radius $(radii[j]) m, at $(hypot((centers[i] .- centers[j])...)) m between their axes in the interior of $bore: the expansions about their axes diverge above order 0; order = 0 computes them"))
+                        "the body of the member $(labels[i]), of radius $(radii[i]) m, reaches the body of the member $(labels[j]), of radius $(radii[j]) m, at $(hypot((centers[i] .- centers[j])...)) m between their axes in the interior of $bore: the expansions about their axes diverge above order 0; `order = 0` in the insulation-impedance formula and in the shunt formula computes them"))
                 istangent(metal[i], metal[j]) &&
                     throw(ArgumentError(
-                        "the conductor $(labels[i]), of radius $(metal[i].r) m, touches the conductor $(labels[j]), of radius $(metal[j].r) m, at $(hypot((centers[i] .- centers[j])...)) m between their axes in the interior of $bore: the expansions about their axes diverge above order 0; order = 0 computes them"))
+                        "the conductor $(labels[i]), of radius $(metal[i].r) m, touches the conductor $(labels[j]), of radius $(metal[j].r) m, at $(hypot((centers[i] .- centers[j])...)) m between their axes in the interior of $bore: the expansions about their axes diverge above order 0; `order = 0` in the insulation-impedance formula and in the shunt formula computes them"))
             end
             bodies[j] ⊆ Circle(c) ||
                 throw(ArgumentError(
-                    "the body of the member $(labels[j]), of radius $(radii[j]) m at $(hypot(centers[j]...)) m from the axis, reaches the body of its bore $bore, of inner radius $c m: the expansions about the axes diverge above order 0; order = 0 computes them"))
+                    "the body of the member $(labels[j]), of radius $(radii[j]) m at $(hypot(centers[j]...)) m from the axis, reaches the body of its bore $bore, of inner radius $c m: the expansions about the axes diverge above order 0; `order = 0` in the insulation-impedance formula and in the shunt formula computes them"))
             istangent(metal[j], wall) &&
                 throw(ArgumentError(
-                    "the conductor $(labels[j]), of radius $(metal[j].r) m at $(hypot(centers[j]...)) m from the axis, touches its bore $bore, of inner radius $(wall.r) m: the expansions about the axes diverge above order 0; order = 0 computes them"))
+                    "the conductor $(labels[j]), of radius $(metal[j].r) m at $(hypot(centers[j]...)) m from the axis, touches its bore $bore, of inner radius $(wall.r) m: the expansions about the axes diverge above order 0; `order = 0` in the insulation-impedance formula and in the shunt formula computes them"))
         end
         for m in members
             isempty(input.members[m]) ||
-                @warn("the coaxial formulation computes the impedances above order 0 of the interior of $(input.label[first(input.stacks[m])]) as shielded by that conductor from the interior around it: the field that crosses that conductor is left out")
+                @warn("the coaxial formulation computes the $(join(("impedances", "potentials")[collect(orders .> 0)], " and ")) above order 0 of the interior of $(input.label[first(input.stacks[m])]) as shielded by that conductor from the interior around it: the field that crosses that conductor is left out")
         end
     end
     return input
 end
 
 # The quantities of a problem are the hull of each one's nominal values, empty where the
-# problem has none.
+# problem has none. The record of options selects the method, which does not read the options.
 function domain(problem::LineParametersProblem{T},
         options::FormulationOptions{<:Union{CoaxialFormulation, FEM}}) where {T <: Real}
     N = typeof(nominal(zero(T)))

@@ -42,6 +42,7 @@ The formula states each integral as a [`SommerfeldIntegral`](@ref) with
 Formula(::Val{:martins2024})
 
 defaults(::Type{Formula{:martins2024}}) = (integral = integrate => :quad, Γ = ())
+Γx(formula::Formula{:martins2024}) = formula.options.Γ
 domain(::Formula{:martins2024}) = (;)
 
 validate(formula::Formula{:martins2024}, ::typeof(impedance!)) = formula

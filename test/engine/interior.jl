@@ -251,7 +251,7 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
     @testset "the sector cable computes at order 0 and is refused above it" begin
         problem = Dict(REFERENCES)["three_insulated_sectors"]
         @test size(compute(problem, CoaxialFormulation()).Z) == (4, 4, 101)
-        @test_throws "the expansions about their axes diverge above order 0; order = 0 computes them" compute(
+        @test_throws "the expansions about their axes diverge above order 0; `order = 0` in the insulation-impedance formula and in the shunt formula computes them" compute(
             problem, CoaxialFormulation(shunt = :series => (order = 1,)))
     end
 
@@ -269,9 +269,9 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
         @test size(interior_result([on_bore], [Placement(0, -1)], [single]).Z) == (2, 2, 4)
         @test size(interior_result(
             [on_member], [Placement(0, -1)], [(a = 1, b = 2, pipe = 3)]).Z) == (3, 3, 4)
-        @test_throws ArgumentError("the conductor cable:1:a, of radius 0.005 m at 0.025 m from the axis, touches its bore cable:1:pipe, of inner radius 0.03 m: the expansions about the axes diverge above order 0; order = 0 computes them") interior_result(
+        @test_throws ArgumentError("the conductor cable:1:a, of radius 0.005 m at 0.025 m from the axis, touches its bore cable:1:pipe, of inner radius 0.03 m: the expansions about the axes diverge above order 0; `order = 0` in the insulation-impedance formula and in the shunt formula computes them") interior_result(
             [on_bore], [Placement(0, -1)], [single]; order = 20)
-        @test_throws ArgumentError("the conductor cable:1:a, of radius 0.005 m, touches the conductor cable:1:b, of radius 0.005 m, at 0.01 m between their axes in the interior of cable:1:pipe: the expansions about their axes diverge above order 0; order = 0 computes them") interior_result(
+        @test_throws ArgumentError("the conductor cable:1:a, of radius 0.005 m, touches the conductor cable:1:b, of radius 0.005 m, at 0.01 m between their axes in the interior of cable:1:pipe: the expansions about their axes diverge above order 0; `order = 0` in the insulation-impedance formula and in the shunt formula computes them") interior_result(
             [on_member], [Placement(0, -1)], [(a = 1, b = 2, pipe = 3)]; order = 20)
     end
 
@@ -441,7 +441,7 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
         connections = (w1 = 1, w2 = 2, sheath = 3, b = 4, b_screen = 5, pipe = 6)
         @test_logs interior_result([nested], [Placement(0, -1)], [connections])
         result = @test_logs (:warn,
-            "the coaxial formulation computes the impedances above order 0 of the interior of cable:1:sheath as shielded by that conductor from the interior around it: the field that crosses that conductor is left out") interior_result(
+            "the coaxial formulation computes the impedances and potentials above order 0 of the interior of cable:1:sheath as shielded by that conductor from the interior around it: the field that crosses that conductor is left out") interior_result(
             [nested], [Placement(0, -1)], [connections]; order = 20)
         alone = interior_result([build(CableDesign, "alone", inner)], [Placement(0, -1)],
             [(w1 = 1, w2 = 2, sheath = 3)]; order = 20)
@@ -479,7 +479,18 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
         tube = Stack(filler(oil; shape = Circle(8.0e-3)), wall...)
         place, at = Placement(12.0e-3, 5.0e-3), [Placement(0, -1)]
         shielded = (:warn,
-            "the coaxial formulation computes the impedances above order 0 of the interior of cable:1:inner_pipe as shielded by that conductor from the interior around it: the field that crosses that conductor is left out")
+            "the coaxial formulation computes the impedances and potentials above order 0 of the interior of cable:1:inner_pipe as shielded by that conductor from the interior around it: the field that crosses that conductor is left out")
+        # Under a shunt of order 20 and impedances of order 0, the warning states that the
+        # formulation computes the potentials alone above order 0.
+        system = build(CableSystem,
+            [piped_design("nested", [place => inner], air, steel, polymer)], at;
+            connections = [(a = 1, b = 2, c = 3, inner_pipe = 4, pipe = 5)], id = "interior",
+            line_length = 1.0)
+        @test_logs (:warn,
+            "the coaxial formulation computes the potentials above order 0 of the interior of cable:1:inner_pipe as shielded by that conductor from the interior around it: the field that crosses that conductor is left out") compute(
+            LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
+                frequencies = [50.0]),
+            CoaxialFormulation(; shunt = :series => (order = 20,)))
         for (order, logs) in ((0, ()), (20, (shielded,)))
             nested = @test_logs logs... interior_result(
                 [piped_design("nested", [place => inner], air, steel, polymer)], at,

@@ -33,31 +33,6 @@ function admittivity(layer::Union{EarthLayer, EquivalentEarthLayer}, s::Complex)
     return admittivity(layer.rho, layer.eps_r, s)
 end
 
-"""
-    Γx(Γ, s)
-
-Return the longitudinal wavenumber that the prescription `Γ` of a formulation or of its
-earth formulas gives at the complex frequency `s`. Without a prescription it is zero. Under a value it is that value,
-and under a medium the propagation constant of the medium:
-
-```math
-\\Gamma_x = \\sqrt{\\hat{z} \\hat{y}}, \\qquad \\hat{z} = s \\mu_0 \\mu_r, \\qquad
-\\hat{y} = \\frac{1}{\\rho} + s \\varepsilon_0 \\varepsilon_r,
-```
-
-where ``\\rho`` is the resistivity \\[Ω·m\\], ``\\varepsilon_r`` the relative permittivity
-and ``\\mu_r`` the relative permeability of the medium \\[dimensionless\\].
-
-# Arguments
-
-- `Γ`: `()` for none, a number \\[1/m\\], or the [`EarthLayer`](@ref) of the medium.
-- `s`: complex frequency \\[1/s\\].
-
-# Returns
-
-- The longitudinal wavenumber \\[1/m\\].
-"""
-function Γx end
 Γx(::Tuple{}, s::Complex) = zero(s)
 Γx(Γ::Number, ::Complex) = Γ
 Γx(medium::EarthLayer, s::Complex) = sqrt(s * (μ₀ * medium.mu_r) * admittivity(medium, s))
@@ -122,7 +97,7 @@ arrays of each formula from the distinct formulas of the formulation.
 
 # Arguments
 
-- `formulation`: formulas, longitudinal wavenumbers, and reductions.
+- `formulation`: formulas and reduction controls.
 - `problem`: line-parameters problem.
 - `input`: numerical cable geometry and reduction indices.
 
@@ -373,12 +348,14 @@ function to_buffer!(
     # The impedances take the order of the insulation-impedance formula, equal to that of the
     # internal-impedance formula. The potentials take the order of the shunt.
     orders = (insulation_impedance.options.order, shunt.options.order)
-    N = maximum(orders)
     for (a, interior) in enumerate(buffers.interiors)
-        (N == 0 || isempty(input.members[a])) && continue
-        bodies = length(input.members[a]) + 1
         (; translations, sources, observations,
             reflections, factor, pivots, returned) = interior
+        # The arrays of the interior have room for the orders 1 to N of each body, with N the
+        # larger of the two.
+        N = size(reflections, 2)
+        (N == 0 || isempty(input.members[a])) && continue
+        bodies = length(input.members[a]) + 1
         # The filler of the interior, the region around its members.
         ẑ_f = dielectric.ẑ[first(input.interior_ranges[a])]
         ŷ_f = dielectric.ŷ[first(input.interior_ranges[a])]
@@ -521,9 +498,7 @@ function solve!(
     (; earth, Zin, Pin, Zg, Pg) = buffers
     # What the earth formulas prescribe for the longitudinal wavenumber: none, one value, or a
     # medium.
-    Γ = foldl((a, b) -> a === () ? b : a,
-        map(formula -> hasproperty(formula.options, :Γ) ? formula.options.Γ : (),
-            formulation.formulas))
+    Γ = Γx(formulation)
     for (k, f) in enumerate(problem.frequencies)
         s = Complex{T}(im * (2 * π * f))
         media = (first(problem.earth.layers), earth.equivalent[k])

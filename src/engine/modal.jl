@@ -728,14 +728,7 @@ function solve!(
     m = size(Z, 1)
     # What the formulation or its earth formulas prescribe for the longitudinal wavenumber:
     # none, one value, or a medium.
-    prescription = foldl((a, b) -> a === () ? b : a,
-        map(options -> hasproperty(options, :Γ) ? options.Γ : (),
-            (formulation.options, map(formula -> formula.options, formulation.formulas)...)))
-    # The root from the TM pole belongs to the solved modal equation. Under a prescription the
-    # modal matrix has no such pole.
-    prescription === () || !tm_pole ||
-        throw(ArgumentError(
-            "tm_pole seeks a root where the loop solves Γx, and the formulation prescribes Γ"))
+    prescription = Γx(formulation)
     M = Matrix{C}(undef, m, m)
     Zx = Matrix{C}(undef, m, m)
     Yx = Matrix{C}(undef, m, m)
@@ -925,9 +918,10 @@ relative, of a solved root and of a frequency step.
 
 - Throws `ArgumentError` for `max_evals` below 1 or `max_halvings` below 0.
 - Throws `ArgumentError` for an `rtol` or a `step_rtol` that is not finite and positive.
+- Throws `ArgumentError` for `tm_pole` under a prescription of the formulation.
 """
 function validate(options::ComputationOptions,
-        ::Union{CoaxialFormulation{<:Modes.Formula}, FEM{<:Modes.Formula}})
+        formulation::Union{CoaxialFormulation{<:Modes.Formula}, FEM{<:Modes.Formula}})
     options.max_evals >= 1 || throw(ArgumentError(
         "max_evals must be at least 1; received $(options.max_evals)"))
     options.max_halvings >= 0 || throw(ArgumentError(
@@ -936,6 +930,11 @@ function validate(options::ComputationOptions,
         "rtol must be finite and positive; received $(options.rtol)"))
     isfinite(options.step_rtol) && options.step_rtol > 0 || throw(ArgumentError(
         "step_rtol must be finite and positive; received $(options.step_rtol)"))
+    # The root from the TM pole belongs to the solved modal equation. Under a prescription the
+    # modal matrix has no such pole.
+    Γx(formulation) === () || !options.tm_pole ||
+        throw(ArgumentError(
+            "tm_pole seeks a root where the loop solves Γx, and the formulation prescribes Γ"))
     return options
 end
 

@@ -194,6 +194,32 @@ end
         @test_throws DomainError prescribed(complex(Inf))
         @test_throws MethodError prescribed((Inf, 1.0, 1.0))
         @test_throws MethodError prescribed([0.1im])
+        # `Γx` gives the prescription of each formula and formulation. A formula that does not
+        # read the longitudinal wavenumber prescribes none, and the prescription of a
+        # formulation is that of its earth formulas.
+        @test Engine.Γx(prescribed(1.0e-3im).earth_impedance.air) === complex(0.0, 1.0e-3)
+        @test Engine.Γx(prescribed(1.0e-3im)) === complex(0.0, 1.0e-3)
+        @test Engine.Γx(prescribed(EarthLayer(Inf, 1, 1))) === EarthLayer(Inf, 1.0, 1.0)
+        @test Engine.Γx(CoaxialFormulation()) === ()
+        @test Engine.Γx(CoaxialFormulation().earth_impedance.air) === ()
+        # A formula that does not read the longitudinal wavenumber, here the ideal earth of the
+        # admittance, takes part in no prescription.
+        @test Engine.Γx(CoaxialFormulation(;
+            earth_impedance = :xue2018 => (Γ = 2.0e-3im,), earth_admittance = :ideal)) ===
+              complex(0.0, 2.0e-3)
+        @test Engine.Γx(FEM(; Γ = 1.0e-3im)) === complex(0.0, 1.0e-3)
+        @test Engine.Γx(FEM()) === ()
+        # The order of each formula that has the option is a nonnegative integer.
+        @testset "the order of :$id" for (slot, id) in
+                                         ((:internal_impedance, :schelkunoff1934),
+            (:insulation_impedance, :ametani1980), (:shunt, :series))
+            @test_throws "the option order must be a nonnegative integer" CoaxialFormulation(;
+                slot => id => (order = -1,))
+        end
+        # A formulation called in the form of a formula has no method: it is no formula.
+        @test_throws MethodError Engine.to_buffer!(CoaxialFormulation(), (;), nothing,
+            nothing, 0.0im)
+        @test_throws MethodError Engine.initialize_buffers(FEM(), nothing, (;))
         # The formulation has no wavenumber of its own, and neither has a formula that reads
         # none.
         @test_throws "unknown options (:Γ,)" CoaxialFormulation(; Γ = 1.0e-3im)
