@@ -220,21 +220,34 @@ function (@main)(arguments)
             # the limits and the width of the REPL. The rows are those of an output that is not a terminal.
             stream = IOContext(pipe, :color => true, :limit => true, :displaysize => (
                 24, cell.columns[]))
-            # The first bytes of a run replace the output of the run before. Until then, the page shows that output.
+            # Until the first bytes of a run, the page shows the output of the run before.
             forwarding = @async try
                 printed = 0
-                while true
-                    bytes = readavailable(pipe)
-                    count = min(length(bytes), 1_048_576 - printed)
-                    if count > 0
-                        text = String(bytes[1:count])
-                        cell.output[] = printed == 0 ? text : cell.output[] * text
-                    end
-                    count < length(bytes) && printed <= 1_048_576 &&
-                        (cell.output[] *= "\n[output truncated after 1 MiB]\n")
-                    printed += length(bytes)
-                    eof(pipe) && break
+                pending = IOBuffer()
+                replaced = Ref(false)
+                # The page hears of new output every 50 ms at most, and once more when the run
+                # ends. The first bytes of a run replace the output of the run before.
+                publish = () -> if Base.position(pending) > 0
+                    text = String(take!(pending))
+                    previous = replaced[] ? cell.output[] : ""
+                    replaced[] = true
+                    cell.output[] = previous * text
                 end
+                ticker = Timer(_ -> publish(), 0.05; interval = 0.05)
+                try
+                    while true
+                        bytes = readavailable(pipe)
+                        count = min(length(bytes), 1_048_576 - printed)
+                        count > 0 && write(pending, view(bytes, 1:count))
+                        count < length(bytes) && printed <= 1_048_576 &&
+                            write(pending, "\n[output truncated after 1 MiB]\n")
+                        printed += length(bytes)
+                        eof(pipe) && break
+                    end
+                finally
+                    close(ticker)
+                end
+                publish()
                 printed
             catch error
                 # The pipe has no reader from here on. A print of the cell would wait on a full pipe, and fails at
