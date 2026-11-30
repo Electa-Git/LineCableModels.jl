@@ -174,9 +174,13 @@ using LinearAlgebra: Diagonal, Eigen, dot, eigen, norm, normalize, opnorm, svdva
         for j in axes(A, 2)
             v = continued.vectors[:, j]
             @test norm(A * v - continued.values[j] * v) <= 1e-12 * opnorm(A) * norm(v)
+            # Eigenvalues equal to round-off, as the symmetric cores of a pipe give, have no
+            # vector of their own. A continued vector can match any vector of its cluster.
+            λ = predicted.values[j]
+            cluster = findall(μ -> abs(μ - λ) <= 1e-12 * abs(λ), predicted.values)
             overlaps = [abs(dot(normalize(predicted.vectors[:, j]),
                             normalize(continued.vectors[:, c]))) for c in axes(A, 2)]
-            @test argmax(overlaps) == j
+            @test argmax(overlaps) in cluster
         end
     end
 end

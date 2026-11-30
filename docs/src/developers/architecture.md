@@ -448,7 +448,7 @@ native processes, `options.workers` at once. It also checks a mesh and adds its 
 sampling nodes. `getdp.jl` writes the model data and prepares the run directory of a
 computation. It runs the samples of the computation: each sample is one mesh by Gmsh and one
 solve by GetDP. `result.jl` reduces the
-terminal matrices and builds the result. The ten native sources under `getdp/` are the
+terminal matrices and builds the result. The native sources under `getdp/` are the
 GetDP problem definitions, kept byte for byte.
 
 The folder `getdp/constitutive/` has one file for each constitutive law of a material, named
