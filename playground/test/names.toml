@@ -1,0 +1,15 @@
+# The names that each package of the playground defines, each with its meaning, in the form of
+# the register of `test/architecture/names.toml`. A name enters with the maintainers'
+# confirmation, in the step that introduces it, and leaves with its definition.
+
+[Playground.shape]
+mandated = ["main"]
+
+[Playground.register."".private]
+Presentation = "The Julia process of one presentation: its name, its process and its port."
+
+[PlaygroundWorker.shape]
+mandated = ["main"]
+
+[PlaygroundWorker.register."".private]
+Cell = "One cell of a presentation: its source, its options and its output."

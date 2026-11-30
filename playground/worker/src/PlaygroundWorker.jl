@@ -220,34 +220,18 @@ function (@main)(arguments)
             # the limits and the width of the REPL. The rows are those of an output that is not a terminal.
             stream = IOContext(pipe, :color => true, :limit => true, :displaysize => (
                 24, cell.columns[]))
-            # Until the first bytes of a run, the page shows the output of the run before.
+            pending = IOBuffer()
             forwarding = @async try
                 printed = 0
-                pending = IOBuffer()
-                replaced = Ref(false)
-                # The page hears of new output every 50 ms at most, and once more when the run
-                # ends. The first bytes of a run replace the output of the run before.
-                publish = () -> if Base.position(pending) > 0
-                    text = String(take!(pending))
-                    previous = replaced[] ? cell.output[] : ""
-                    replaced[] = true
-                    cell.output[] = previous * text
+                while true
+                    bytes = readavailable(pipe)
+                    count = min(length(bytes), 1_048_576 - printed)
+                    count > 0 && write(pending, view(bytes, 1:count))
+                    count < length(bytes) && printed <= 1_048_576 &&
+                        write(pending, "\n[output truncated after 1 MiB]\n")
+                    printed += length(bytes)
+                    eof(pipe) && break
                 end
-                ticker = Timer(_ -> publish(), 0.05; interval = 0.05)
-                try
-                    while true
-                        bytes = readavailable(pipe)
-                        count = min(length(bytes), 1_048_576 - printed)
-                        count > 0 && write(pending, view(bytes, 1:count))
-                        count < length(bytes) && printed <= 1_048_576 &&
-                            write(pending, "\n[output truncated after 1 MiB]\n")
-                        printed += length(bytes)
-                        eof(pipe) && break
-                    end
-                finally
-                    close(ticker)
-                end
-                publish()
                 printed
             catch error
                 # The pipe has no reader from here on. A print of the cell would wait on a full pipe, and fails at
@@ -255,6 +239,21 @@ function (@main)(arguments)
                 close(pipe.out)
                 cell.output[] *= "\n[output forwarding failed: $(sprint(showerror, error))]\n"
                 rethrow()
+            end
+            # The page hears of new output every 50 ms at most, and once more when the forwarding ends. Until the
+            # first bytes of a run, the page shows the output of the run before, and those bytes replace it.
+            showing = @async begin
+                replaced = false
+                while true
+                    ended = istaskdone(forwarding)
+                    if Base.position(pending) > 0
+                        text = String(take!(pending))
+                        cell.output[] = replaced ? cell.output[] * text : text
+                        replaced = true
+                    end
+                    ended && break
+                    sleep(0.05)
+                end
             end
             value = try
                 result = redirect_stdout(stream) do
@@ -276,13 +275,13 @@ function (@main)(arguments)
                     Base.invokelatest(show, stream, MIME"text/plain"(), result)
                     DOM.span()
                 end
-            catch error
+            catch thrown
                 # The REPL prints the error that `include_string` wraps in a LoadError, and the frames down to the
                 # cell's own line, muted.
                 trace = stacktrace(catch_backtrace())
                 last = findlast(frame -> String(frame.file) == "cell $index", trace)
                 frames = last === nothing ? empty(trace) : trace[1:last]
-                cause = error isa LoadError ? error.error : error
+                cause = thrown isa LoadError ? thrown.error : thrown
                 printstyled(stream, "ERROR: "; bold = true, color = :light_red)
                 Base.invokelatest(showerror, stream, cause)
                 printstyled(stream, sprint(Base.show_backtrace, frames); color = :light_black)
@@ -291,6 +290,7 @@ function (@main)(arguments)
                 close(pipe.in)
                 wait(forwarding)
                 close(pipe.out)
+                wait(showing)
             end
             fetch(forwarding) == 0 && (cell.output[] = "")
             cell.value[] = value
@@ -306,9 +306,9 @@ function (@main)(arguments)
                 end
                 cell.value[] = DOM.span()
                 cell.running[] = false
-            catch failure
+            catch unshown
                 @error "the page of cell $index cannot show that failure" exception = (
-                    failure, catch_backtrace())
+                    unshown, catch_backtrace())
             end
         end
     end

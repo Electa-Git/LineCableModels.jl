@@ -283,4 +283,6 @@ root = pkgdir(Playground)
                for line in eachline(joinpath(root, file))
                if contains(line, r"options: \{ b[o]undary: stage, ")]
     end
+
+    include("architecture.jl")
 end

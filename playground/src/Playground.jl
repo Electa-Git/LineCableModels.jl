@@ -23,7 +23,7 @@ module Playground
 using HTTP: HTTP
 using JSON: JSON
 using Random: RandomDevice
-using quarto_jll: quarto
+using quarto_jll: quarto_jll
 
 """
     Presentation(name)
@@ -132,7 +132,7 @@ function (@main)(arguments)
             "with a letter or a digit and does not contain 'http': Bonito turns the first 'http' of the ",
             "address of its WebSocket into 'ws'")
     end
-    render && run(`$(quarto()) render $root -M engine:markdown`)
+    render && run(`$(quarto_jll.quarto()) render $root -M engine:markdown`)
 
     started = Dict{String, Task}()
     starts = Dict(name => 0 for name in names)
