@@ -7,7 +7,7 @@ One run of this tree, of 2026-11-28, computed the FEM rows of the eleven cases o
 `test/references/problems.jl`.
 
 The analytical rows come from `compute(problem, CoaxialFormulation())` at the 101 frequencies
-of the problem, computed at `56ef5788f`.
+of the problem, computed at `5ed1e6646`.
 The case `three_cores_steel_pipe` computes its interior at order 20, the option `order` of
 `:schelkunoff1934`, `:ametani1980` and `:series`. The FEM rows come from the formulation of
 the FEM test of the suite, `FEM(; bundle = false, kron = false, transposition = false)`. They
@@ -106,7 +106,7 @@ and `Y`, at the same 101 frequencies:
 - `Pg`, per cable: the earth-return potential coefficients of the cables from their outer
   surfaces in m/F.
 
-The reference problems of `problems.jl` computed them at `56ef5788f`, with the formulation of
+The reference problems of `problems.jl` computed them at `5ed1e6646`, with the formulation of
 the analytical rows of `matrices.csv`. With the keyword `trace = true`, `compute` returns these
 four matrices in `result.trace`.
 
