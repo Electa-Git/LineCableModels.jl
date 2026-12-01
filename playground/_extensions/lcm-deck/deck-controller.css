@@ -93,7 +93,7 @@ html.lcm-viewport-settling .lcm-live-viewport {
   text-overflow: ellipsis; color: var(--lc-muted);
 }
 @media (max-width: 1000px) { .lcm-deck-attribution { display: none; } }
-/* Vendor menu geometry is retained; appearance uses the site's owned tokens. */
+/* Vendor menu geometry is retained. Its appearance uses the site's owned tokens. */
 html[data-lcm-deck-mode] .slide-menu-wrapper { font-family: Lato, "Segoe UI", sans-serif; }
 html[data-lcm-deck-mode] .slide-menu-wrapper .slide-menu {
   background: var(--lc-panel-bg); color: var(--lc-text);

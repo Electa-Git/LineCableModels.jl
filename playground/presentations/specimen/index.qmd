@@ -125,7 +125,7 @@ A change of slide sends lifecycle messages to the frame. The frame keeps its
 Bonito session.
 
 The cell hides its source. In the speaker view one line takes the place of
-this frame, and a PDF holds the plot as it stood. Only the audience's deck
+this frame, and a PDF shows the plot as it stood. Only the audience's deck
 loads the frame and opens its session.
 
 The plot is the series impedance of one conductor 10 m above the earth, with
