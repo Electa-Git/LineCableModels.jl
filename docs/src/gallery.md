@@ -3,12 +3,11 @@
 Each block of this page declares one cable, or one system of the cables above it, and draws
 its cross-section with `plot`. The
 package adds the method of `plot` for designs, blueprints and systems when Makie loads, here
-through CairoMakie. Makie exports a `Circle` of its own, so the line `using LineCableModels: Circular`
-after `using LineCableModels, CairoMakie` selects the primitive of the package.
+through CairoMakie. Each declaration calls `build` with the parts and the builders. The
+macros of the section [Builders](@ref) write the same declarations as blocks.
 
 ```@setup gallery
 using LineCableModels, CairoMakie
-using LineCableModels: Circular
 copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
 library_copper = Material(:conductor, 1.7241e-8, 1, 0.999994, 20, 0.00393)
 aluminum = Material(:conductor, 2.8264e-8, 1, 1, 20, 0.00429)
@@ -120,7 +119,7 @@ jacket of 3 mm.
 ```@example gallery
 design = let
     span, t = deg2rad(119.0), 1.1e-3
-    sector = LineCableModels.SectorShaped(
+    sector = SectorShaped(
         0, 10.24e-3, span, t / sind(60), 1.02e-3, Placement(0, 0))
     build(CableDesign, "insulated_sector",
         Terminal(:core, Region(:core, sector, aluminum)),
@@ -139,7 +138,7 @@ screen of 65 copper wires, an aluminum foil and a jacket.
 design = let
     semiconductive = Material(:semicon, 0.06, 1000.0)
     segment = Region(:segment,
-        LineCableModels.SectorShaped(0, 31.15e-3, π / 3, 0, 1.25e-3, Placement(0, 0)), aluminum)
+        SectorShaped(0, 31.15e-3, π / 3, 0, 1.25e-3, Placement(0, 0)), aluminum)
     build(CableDesign, "milliken_220kv",
         Terminal(:core,
             Group(Region(:core_fill, Circular(31.15e-3), pe),
@@ -167,7 +166,7 @@ neutral of 30 copper wires and a jacket.
 ```@example gallery
 design = let
     span, t = deg2rad(119.0), 1.1e-3
-    sector = LineCableModels.SectorShaped(
+    sector = SectorShaped(
         0, 10.24e-3, span, t / sind(60), 1.02e-3, Placement(0, 0))
     function insulated(name, θ)
         member = Stack(Terminal(name, Region(name, sector, aluminum)),
@@ -224,18 +223,13 @@ cable_30kv = let
     aluminum = Material(:conductor, 2.8264e-8, 1.0, 1.0, 20.0, 0.00403) # [Ω·m], [°C], [1/°C]
     xlpe = Material(:insulator, 1.0e14, 2.3) # [Ω·m]
     polyethylene = Material(:insulator, 1.0e14, 2.3) # [Ω·m]
-    @design "xlpe_18_30kv_1x630al" begin
-        @terminal :core begin
-            core(aluminum; r = 14.16e-3, tag = :core) # [m]
-        end
-        screen(semicon; t = 0.8e-3, tag = :semicon_inner) # [m]
-        insulation(xlpe; t = 8.0e-3, tag = :insulation) # [m]
-        screen(semicon; t = 0.8e-3, tag = :semicon_outer) # [m]
-        @terminal :sheath begin
-            sheath(copper; t = 0.3e-3, tag = :screen) # [m]
-        end
-        jacket(polyethylene; t = 2.5e-3, tag = :jacket) # [m]
-    end
+    build(CableDesign, "xlpe_18_30kv_1x630al",
+        Terminal(:core, core(aluminum; r = 14.16e-3, tag = :core)), # [m]
+        screen(semicon; t = 0.8e-3, tag = :semicon_inner), # [m]
+        insulation(xlpe; t = 8.0e-3, tag = :insulation), # [m]
+        screen(semicon; t = 0.8e-3, tag = :semicon_outer), # [m]
+        Terminal(:sheath, sheath(copper; t = 0.3e-3, tag = :screen)), # [m]
+        jacket(polyethylene; t = 2.5e-3, tag = :jacket)) # [m]
 end
 plot(cable_30kv)
 ```
@@ -256,8 +250,8 @@ cable_30kv_na2xs2y = let
 
     r = 3.65e-3 / 2 # radius of a core wire [m]
     r_screen = 0.85e-3 / 2 # radius of a screen wire [m]
-    @design "na2xs2y_1x630_35_18_30kv" begin
-        @terminal :core begin
+    build(CableDesign, "na2xs2y_1x630_35_18_30kv",
+        Terminal(:core, Stack(
             # The central wire is a strand at the radius 0. The courses start at the angle 0,
             # and the even ones half a pitch further.
             Group(Region(:core_fill, Circular(9r), air),
@@ -266,12 +260,11 @@ cable_30kv_na2xs2y = let
                     (Lay(Helix(LayRatio(15.0)),
                          Repeat(CircularPattern(n; r = Offset(0), start_angle = φ0),
                              Region(:core, Circular(r), aluminum)))
-                    for (n, φ0) in zip((6, 12, 18, 24), (0.0, π / 12, 0.0, π / 24)))...))
-            screen(semicon1; t = 0.5e-3, tag = :inner_semiconductor)
-            insulation(xlpe; t = 8.0e-3)
-            screen(semicon2; t = 0.4e-3, tag = :outer_semiconductor)
-        end
-        @terminal :sheath begin
+                    for (n, φ0) in zip((6, 12, 18, 24), (0.0, π / 12, 0.0, π / 24)))...)),
+            screen(semicon1; t = 0.5e-3, tag = :inner_semiconductor),
+            insulation(xlpe; t = 8.0e-3),
+            screen(semicon2; t = 0.4e-3, tag = :outer_semiconductor))),
+        Terminal(:sheath,
             Group(Region(:screen_matrix, Offset(2r_screen + 0.1e-3), air),
                 Stack(
                     Lay(Helix(LayRatio(15.0)),
@@ -279,10 +272,8 @@ cable_30kv_na2xs2y = let
                             Region(:sheath_wires, Circular(r_screen), copper))),
                     Lay(Helix(LayRatio(15.0)),
                         Repeat(CircularPattern(1; r = Offset(0)),
-                            Region(:sheath_copper_tape, Rectangular(15.0e-3, 0.1e-3), copper)))))
-        end
-        jacket(pe; t = 2.7e-3)
-    end
+                            Region(:sheath_copper_tape, Rectangular(15.0e-3, 0.1e-3), copper)))))),
+        jacket(pe; t = 2.7e-3))
 end
 plot(cable_30kv_na2xs2y)
 ```
@@ -305,8 +296,8 @@ cable_132kv = let
 
     r = 0.0036648500338805653 / 2 # radius of a core wire [m]
     r_screen = 0.0025881867280128637 / 2 # radius of a screen wire [m]
-    @design "132kV_630mm2" begin
-        @terminal :core begin
+    build(CableDesign, "132kV_630mm2",
+        Terminal(:core,
             # The central wire is a strand at the radius 0. The courses start at the angle 0,
             # and the even ones half a pitch further.
             Group(Region(:core_fill, Circular(9r), matrix),
@@ -315,14 +306,13 @@ cable_132kv = let
                     (Lay(Helix(LayRatio(13.0)),
                          Repeat(CircularPattern(n; r = Offset(0), start_angle = φ0),
                              Region(:core, Circular(r), copper)))
-                    for (n, φ0) in zip((6, 12, 18, 24), (0.0, π / 12, 0.0, π / 24)))...))
-        end
-        screen(polyacrylate; t = 0.3e-3, tag = :core_semicon_tape_inner)
-        screen(semicon1; t = 0.768e-3, tag = :core_semicon_inner)
-        insulation(xlpe; t = 16.0e-3, tag = :core_insulation)
-        screen(semicon2; t = 0.472e-3, tag = :core_semicon_outer)
-        screen(polyacrylate; t = 0.3e-3, tag = :core_semicon_tape_outer)
-        @terminal :sheath begin
+                    for (n, φ0) in zip((6, 12, 18, 24), (0.0, π / 12, 0.0, π / 24)))...))),
+        screen(polyacrylate; t = 0.3e-3, tag = :core_semicon_tape_inner),
+        screen(semicon1; t = 0.768e-3, tag = :core_semicon_inner),
+        insulation(xlpe; t = 16.0e-3, tag = :core_insulation),
+        screen(semicon2; t = 0.472e-3, tag = :core_semicon_outer),
+        screen(polyacrylate; t = 0.3e-3, tag = :core_semicon_tape_outer),
+        Terminal(:sheath,
             Group(Region(:screen_matrix, Offset(2r_screen + 0.1e-3), matrix),
                 Stack(
                     Lay(Helix(LayRatio(10.0)),
@@ -330,14 +320,10 @@ cable_132kv = let
                             Region(:sheath_wires, Circular(r_screen), copper))),
                     Lay(Helix(LayRatio(10.0)),
                         Repeat(CircularPattern(1; r = Offset(0)),
-                            Region(:sheath_copper_tape, Rectangular(10.0e-3, 0.1e-3), copper)))))
-        end
-        screen(polyacrylate; t = 0.94e-3, tag = :sheath_water_blocking)
-        @terminal :jacket begin
-            sheath(aluminum; t = 0.15e-3, tag = :jacket_aluminum_tape)
-        end
-        jacket(pe; t = 5.05e-3, tag = :jacket_insulation)
-    end
+                            Region(:sheath_copper_tape, Rectangular(10.0e-3, 0.1e-3), copper)))))),
+        screen(polyacrylate; t = 0.94e-3, tag = :sheath_water_blocking),
+        Terminal(:jacket, sheath(aluminum; t = 0.15e-3, tag = :jacket_aluminum_tape)),
+        jacket(pe; t = 5.05e-3, tag = :jacket_insulation))
 end
 plot(cable_132kv)
 ```
@@ -359,8 +345,8 @@ cable_18kv = let
     matrix = Material(:insulator, Inf)
 
     r = 4.19e-3 / 2 # radius of a core wire [m]
-    @design "18kV_1000mm2" begin
-        @terminal :core begin
+    build(CableDesign, "18kV_1000mm2",
+        Terminal(:core,
             # The central wire is a strand at the radius 0. The courses start at the angle 0,
             # and the even ones half a pitch further.
             Group(Region(:core_fill, Circular(9r), matrix),
@@ -370,14 +356,13 @@ cable_18kv = let
                          Repeat(CircularPattern(n; r = Offset(0), start_angle = φ0),
                              Region(:core, Circular(r), aluminum)))
                     for (n, q, φ0) in zip((6, 12, 18, 24), (15.0, 13.5, 12.5, 11.0),
-                        (0.0, π / 12, 0.0, π / 24)))...))
-        end
-        screen(polyacrylate; t = 0.3e-3, tag = :core_semicon_tape_inner)
-        screen(semicon1; t = 0.768e-3, tag = :core_semicon_inner)
-        insulation(xlpe; t = 8.3e-3, tag = :core_insulation)
-        screen(semicon2; t = 0.472e-3, tag = :core_semicon_outer)
-        screen(polyacrylate; t = 0.3e-3, tag = :core_semicon_tape_outer)
-        @terminal :sheath begin
+                        (0.0, π / 12, 0.0, π / 24)))...))),
+        screen(polyacrylate; t = 0.3e-3, tag = :core_semicon_tape_inner),
+        screen(semicon1; t = 0.768e-3, tag = :core_semicon_inner),
+        insulation(xlpe; t = 8.3e-3, tag = :core_insulation),
+        screen(semicon2; t = 0.472e-3, tag = :core_semicon_outer),
+        screen(polyacrylate; t = 0.3e-3, tag = :core_semicon_tape_outer),
+        Terminal(:sheath,
             Group(Region(:screen_matrix, Offset(0.94e-3 + 0.1e-3), matrix),
                 Stack(
                     Lay(Helix(LayRatio(10.0)),
@@ -385,15 +370,11 @@ cable_18kv = let
                             Region(:sheath_wires, Circular(0.47e-3), copper))),
                     Lay(Helix(LayRatio(10.0)),
                         Repeat(CircularPattern(1; r = Offset(0)),
-                            Region(:sheath_copper_tape, Rectangular(10.0e-3, 0.1e-3), copper)))))
-        end
-        screen(polyacrylate; t = 0.94e-3, tag = :sheath_water_blocking)
-        @terminal :jacket begin
-            sheath(aluminum; t = 0.15e-3, tag = :jacket_aluminum_tape)
-        end
-        jacket(pe; t = 5.0e-5, tag = :jacket_pe_face)
-        jacket(pe; t = 3.4e-3, tag = :jacket_insulation)
-    end
+                            Region(:sheath_copper_tape, Rectangular(10.0e-3, 0.1e-3), copper)))))),
+        screen(polyacrylate; t = 0.94e-3, tag = :sheath_water_blocking),
+        Terminal(:jacket, sheath(aluminum; t = 0.15e-3, tag = :jacket_aluminum_tape)),
+        jacket(pe; t = 5.0e-5, tag = :jacket_pe_face),
+        jacket(pe; t = 3.4e-3, tag = :jacket_insulation))
 end
 plot(cable_18kv)
 ```
@@ -415,8 +396,8 @@ cable_380kv = let
     matrix = Material(:insulator, Inf)
 
     r = 0.006543707496202785 / 2 # radius of a core wire and of a screen wire [m]
-    @design "380kV_2000mm2" begin
-        @terminal :core begin
+    build(CableDesign, "380kV_2000mm2",
+        Terminal(:core,
             # The central wire is a strand at the radius 0. The courses start at the angle 0,
             # and the even ones half a pitch further.
             Group(Region(:core_fill, Circular(9r), matrix),
@@ -425,14 +406,13 @@ cable_380kv = let
                     (Lay(Helix(LayRatio(13.0)),
                          Repeat(CircularPattern(n; r = Offset(0), start_angle = φ0),
                              Region(:core, Circular(r), copper)))
-                    for (n, φ0) in zip((6, 12, 18, 24), (0.0, π / 12, 0.0, π / 24)))...))
-        end
-        screen(polyacrylate; t = 0.3e-3, tag = :core_semicon_tape_inner)
-        screen(semicon1; t = 0.768e-3, tag = :core_semicon_inner)
-        insulation(xlpe; t = 28.0e-3, tag = :core_insulation)
-        screen(semicon2; t = 0.472e-3, tag = :core_semicon_outer)
-        screen(polyacrylate; t = 0.3e-3, tag = :core_semicon_tape_outer)
-        @terminal :sheath begin
+                    for (n, φ0) in zip((6, 12, 18, 24), (0.0, π / 12, 0.0, π / 24)))...))),
+        screen(polyacrylate; t = 0.3e-3, tag = :core_semicon_tape_inner),
+        screen(semicon1; t = 0.768e-3, tag = :core_semicon_inner),
+        insulation(xlpe; t = 28.0e-3, tag = :core_insulation),
+        screen(semicon2; t = 0.472e-3, tag = :core_semicon_outer),
+        screen(polyacrylate; t = 0.3e-3, tag = :core_semicon_tape_outer),
+        Terminal(:sheath,
             Group(Region(:screen_matrix, Offset(2r + 0.1e-3), matrix),
                 Stack(
                     Lay(Helix(LayRatio(10.0)),
@@ -440,14 +420,10 @@ cable_380kv = let
                             Region(:sheath_wires, Circular(r), copper))),
                     Lay(Helix(LayRatio(10.0)),
                         Repeat(CircularPattern(1; r = Offset(0)),
-                            Region(:sheath_copper_tape, Rectangular(10.0e-3, 0.1e-3), copper)))))
-        end
-        screen(polyacrylate; t = 0.94e-3, tag = :sheath_water_blocking)
-        @terminal :jacket begin
-            sheath(aluminum; t = 0.15e-3, tag = :jacket_aluminum_tape)
-        end
-        jacket(pe; t = 5.05e-3, tag = :jacket_insulation)
-    end
+                            Region(:sheath_copper_tape, Rectangular(10.0e-3, 0.1e-3), copper)))))),
+        screen(polyacrylate; t = 0.94e-3, tag = :sheath_water_blocking),
+        Terminal(:jacket, sheath(aluminum; t = 0.15e-3, tag = :jacket_aluminum_tape)),
+        jacket(pe; t = 5.05e-3, tag = :jacket_insulation))
 end
 plot(cable_380kv)
 ```
@@ -471,26 +447,20 @@ cable_640kv = let
     matrix = Material(:insulator, Inf)
 
     r = 0.0032718537481013924 # radius of a core wire [m]
-    @design "640kV_2000mm2" begin
-        @terminal :core begin
+    build(CableDesign, "640kV_2000mm2",
+        Terminal(:core,
             stranded(copper; shape = Circular(r), n = (1, 6, 12, 18, 24),
                 lay = LayRatio(13.0), boundary = Circular(26.9e-3), fill = matrix, tag = :core,
-                packing = PowerDiagram())
-        end
-        screen(polyacrylate; t = 0.3e-3, tag = :core_semicon_tape_inner)
-        screen(semicon1; t = 0.768e-3, tag = :core_semicon_inner)
-        insulation(xlpe; t = 32.0e-3, tag = :core_insulation)
-        screen(semicon2; t = 0.472e-3, tag = :core_semicon_outer)
-        screen(polyacrylate; t = 0.3e-3, tag = :core_semicon_tape_outer)
-        @terminal :sheath begin
-            sheath(lead; t = 3.3e-3, tag = :sheath_lead_screen)
-        end
-        jacket(pe; t = 3.0e-3, tag = :sheath_inner)
-        @terminal :jacket begin
-            sheath(aluminum; t = 0.15e-3, tag = :jacket_aluminum_tape)
-        end
-        jacket(pe; t = 6.05e-3, tag = :jacket_insulation)
-    end
+                packing = PowerDiagram())),
+        screen(polyacrylate; t = 0.3e-3, tag = :core_semicon_tape_inner),
+        screen(semicon1; t = 0.768e-3, tag = :core_semicon_inner),
+        insulation(xlpe; t = 32.0e-3, tag = :core_insulation),
+        screen(semicon2; t = 0.472e-3, tag = :core_semicon_outer),
+        screen(polyacrylate; t = 0.3e-3, tag = :core_semicon_tape_outer),
+        Terminal(:sheath, sheath(lead; t = 3.3e-3, tag = :sheath_lead_screen)),
+        jacket(pe; t = 3.0e-3, tag = :sheath_inner),
+        Terminal(:jacket, sheath(aluminum; t = 0.15e-3, tag = :jacket_aluminum_tape)),
+        jacket(pe; t = 6.05e-3, tag = :jacket_insulation))
 end
 plot(cable_640kv)
 ```
@@ -510,7 +480,7 @@ cable_220kv = let
     carbon_pe = Material(:semicon, 0.06, 1000.0)
 
     R = 31.15e-3 # radius of the core [m]
-    wedge = LineCableModels.SectorShaped(0, R, π / 3, 0, 0.04R, Placement(0, 0))
+    wedge = SectorShaped(0, R, π / 3, 0, 0.04R, Placement(0, 0))
     segment = Group(Region(:segment_fill, wedge, pe),
         Packing(PowerDiagram(),
             Stack((Repeat(CircularPattern(n; r = Offset(0), start_angle = π / 6),
@@ -559,7 +529,7 @@ design = let
     paper = Material(:insulator, 1.0e12, 3.5)
     center = stranded(copper; shape = Circular(3.0e-3 / 7), n = (1, 6, 12, 18),
         lay = LayRatio(12), boundary = Circular(3.0e-3), fill = air, tag = :center)
-    wedge = LineCableModels.SectorShaped(
+    wedge = SectorShaped(
         3.5e-3, 7.7e-3, deg2rad(58), 0, 0.5e-3, Placement(0, 0))
     segment = stranded(copper; shape = Circular(0.6e-3), n = (1, 6, 12),
         lay = LayRatio(14), boundary = wedge, fill = air, start_angle = π / 6, tag = :segment,
@@ -722,7 +692,7 @@ A copper sector of 120° with rounded corners under an insulation of 1 mm.
 
 ```@example gallery
 design = let
-    sector = LineCableModels.SectorShaped(
+    sector = SectorShaped(
         0, 10.0e-3, 2π / 3, 1.0e-3 / sin(π / 3), 1.5e-3, Placement(0, 0))
     build(CableDesign, "sector_core",
         Terminal(:core, Region(:core, sector, copper)),
@@ -741,7 +711,7 @@ angle `start_angle` turns the round strand in the sector.
 
 ```@example gallery
 design = let
-    wedge = LineCableModels.SectorShaped(
+    wedge = SectorShaped(
         0, 10.24e-3, deg2rad(119.0), 1.1e-3 / sind(60), 1.02e-3, Placement(0, 0))
     core = stranded(aluminum; shape = Circular(1.14e-3), n = (1, 6, 12),
         lay = LayRatio(12), boundary = wedge, fill = air, start_angle = π / 6, tag = :wires,
@@ -760,7 +730,7 @@ another wire or the sector, and each wire keeps the lay of its course.
 
 ```@example gallery
 design = let
-    wedge = LineCableModels.SectorShaped(
+    wedge = SectorShaped(
         0, 10.24e-3, deg2rad(119.0), 1.1e-3 / sind(60), 1.02e-3, Placement(0, 0))
     core = stranded(aluminum; shape = Circular(1.05e-3), n = (1, 6, 12),
         lay = LayRatio(12), boundary = wedge, fill = air, tag = :wires)
@@ -777,7 +747,7 @@ of 30 copper wires and a jacket.
 
 ```@example gallery
 design = let
-    wedge = LineCableModels.SectorShaped(
+    wedge = SectorShaped(
         0, 10.24e-3, deg2rad(119.0), 1.1e-3 / sind(60), 1.02e-3, Placement(0, 0))
     core = stranded(aluminum; shape = Circular(1.14e-3), n = (1, 6, 12),
         lay = LayRatio(12), boundary = wedge, fill = air, start_angle = π / 6, tag = :wires,
@@ -803,11 +773,8 @@ plot(design)
 A solid copper wire of 4 mm radius.
 
 ```@example gallery
-design = @design "solid_wire" begin
-    @terminal :core begin
-        core(copper; r = 4.0e-3)
-    end
-end
+design = build(CableDesign, "solid_wire",
+    Terminal(:core, core(copper; r = 4.0e-3)))
 plot(design)
 ```
 
@@ -816,12 +783,10 @@ plot(design)
 The copper wire of 4 mm radius under an insulation of 1 mm.
 
 ```@example gallery
-design = @design "insulated_wire" begin
-    @terminal :core begin
-        core(copper; r = 4.0e-3)
-        insulation(polymer; t = 1.0e-3)
-    end
-end
+design = build(CableDesign, "insulated_wire",
+    Terminal(:core, Stack(
+        core(copper; r = 4.0e-3),
+        insulation(polymer; t = 1.0e-3))))
 plot(design)
 ```
 
@@ -831,22 +796,18 @@ A solid copper core under an insulation between two semiconductive screens, a co
 a bedding, a steel armor and a jacket.
 
 ```@example gallery
-design = @design "core_and_tubes" begin
-    @terminal :core begin
-        core(copper; r = 10.0e-3)
-        screen(semicon; t = 1.0e-3)
-        insulation(polymer; t = 8.0e-3)
-        screen(semicon; t = 1.0e-3)
-    end
-    @terminal :sheath begin
-        sheath(copper; t = 1.0e-3)
-        bedding(polymer; t = 2.0e-3)
-    end
-    @terminal :armor begin
-        sheath(steel; t = 3.0e-3, tag = :armor)
-        jacket(polymer; t = 4.0e-3)
-    end
-end
+design = build(CableDesign, "core_and_tubes",
+    Terminal(:core, Stack(
+        core(copper; r = 10.0e-3),
+        screen(semicon; t = 1.0e-3),
+        insulation(polymer; t = 8.0e-3),
+        screen(semicon; t = 1.0e-3))),
+    Terminal(:sheath, Stack(
+        sheath(copper; t = 1.0e-3),
+        bedding(polymer; t = 2.0e-3))),
+    Terminal(:armor, Stack(
+        sheath(steel; t = 3.0e-3, tag = :armor),
+        jacket(polymer; t = 4.0e-3))))
 plot(design)
 ```
 
@@ -855,13 +816,11 @@ plot(design)
 A copper tube around an oil filler, under an insulation.
 
 ```@example gallery
-design = @design "tube_and_filler" begin
-    filler(oil; shape = Circular(5.0e-3))
-    @terminal :core begin
-        solid(copper; shape = Offset(5.0e-3))
-        insulation(polymer; t = 8.0e-3)
-    end
-end
+design = build(CableDesign, "tube_and_filler",
+    filler(oil; shape = Circular(5.0e-3)),
+    Terminal(:core, Stack(
+        solid(copper; shape = Offset(5.0e-3)),
+        insulation(polymer; t = 8.0e-3))))
 plot(design)
 ```
 
@@ -874,11 +833,8 @@ design = let
     a = 1.5e-3
     strands = stranded(copper; shape = Circular(a), n = (1, 6, 12), lay = LayRatio(12),
         boundary = Circular(5a), fill = air)
-    @design "bare_strands" begin
-        @terminal :core begin
-            strands
-        end
-    end
+    build(CableDesign, "bare_strands",
+        Terminal(:core, strands))
 end
 plot(design)
 ```
@@ -891,14 +847,12 @@ area, in an air fill.
 ```@example gallery
 design = let
     a = 1.5e-3
-    @design "bare_rods" begin
-        @terminal :core begin
-            core(copper; r = a)
+    build(CableDesign, "bare_rods",
+        Terminal(:core, Stack(
+            core(copper; r = a),
             stranded(
                 copper; shape = Rectangular(2a, 2a), n = (6, 12), lay = LayRatio(12),
-                boundary = Offset(4a), fill = air)
-        end
-    end
+                boundary = Offset(4a), fill = air))))
 end
 plot(design)
 ```
@@ -912,12 +866,9 @@ design = let
     a = 1.5e-3
     hollow = stranded(copper; shape = Circular(a), n = (12, 18), lay = LayRatio(12),
         boundary = Offset(4a), fill = oil)
-    @design "strands_and_filler" begin
-        filler(oil; shape = Circular(4a))
-        @terminal :core begin
-            hollow
-        end
-    end
+    build(CableDesign, "strands_and_filler",
+        filler(oil; shape = Circular(4a)),
+        Terminal(:core, hollow))
 end
 plot(design)
 ```
@@ -931,12 +882,10 @@ design = let
     a = 1.5e-3
     strands = stranded(copper; shape = Circular(a), n = (1, 6, 12), lay = LayRatio(12),
         boundary = Circular(5a), fill = air)
-    @design "insulated_strands" begin
-        @terminal :core begin
-            strands
-            insulation(polymer; t = 8.0e-3)
-        end
-    end
+    build(CableDesign, "insulated_strands",
+        Terminal(:core, Stack(
+            strands,
+            insulation(polymer; t = 8.0e-3))))
 end
 plot(design)
 ```
@@ -950,13 +899,11 @@ design = let
     a = 1.5e-3
     hollow = stranded(copper; shape = Circular(a), n = (12, 18), lay = LayRatio(12),
         boundary = Offset(4a), fill = oil)
-    @design "insulated_strands_and_filler" begin
-        filler(oil; shape = Circular(4a))
-        @terminal :core begin
-            hollow
-            insulation(polymer; t = 8.0e-3)
-        end
-    end
+    build(CableDesign, "insulated_strands_and_filler",
+        filler(oil; shape = Circular(4a)),
+        Terminal(:core, Stack(
+            hollow,
+            insulation(polymer; t = 8.0e-3))))
 end
 plot(design)
 ```
@@ -971,20 +918,17 @@ design = let
     a, b, w, t = 1.5e-3, 0.5e-3, 10.0e-3, 0.1e-3
     strands = stranded(copper; shape = Circular(a), n = (1, 6, 12), lay = LayRatio(12),
         boundary = Circular(5a), fill = air)
-    @design "screened_strands" begin
-        @terminal :core begin
-            strands
+    build(CableDesign, "screened_strands",
+        Terminal(:core, Stack(
+            strands,
             tape(semicon; w = 20.0e-3, t = 0.5e-3, lay = LayRatio(10), fill = air,
-                tag = :binder)
-            insulation(polymer; t = 8.0e-3)
-        end
-        @terminal :screen begin
+                tag = :binder),
+            insulation(polymer; t = 8.0e-3))),
+        Terminal(:screen, Stack(
             wires(copper; shape = Circular(b), n = 40, lay = LayRatio(10), fill = air,
-                tag = :screen)
-            tape(copper; w, t, lay = LayRatio(10))
-            jacket(polymer; t = 2.0e-3)
-        end
-    end
+                tag = :screen),
+            tape(copper; w, t, lay = LayRatio(10)),
+            jacket(polymer; t = 2.0e-3))))
 end
 plot(design)
 ```
@@ -1000,16 +944,13 @@ design = let
     a, w, t = 1.5e-3, 4.0e-3, 0.8e-3
     strands = stranded(copper; shape = Circular(a), n = (1, 6, 12), lay = LayRatio(12),
         boundary = Circular(5a), fill = air)
-    @design "flat_wire_screen" begin
-        @terminal :core begin
-            strands
-            insulation(polymer; t = 8.0e-3)
-        end
-        @terminal :screen begin
-            tape(copper; w, t, n = 24, lay = LayRatio(10), fill = air, tag = :screen)
-            jacket(polymer; t = 2.0e-3)
-        end
-    end
+    build(CableDesign, "flat_wire_screen",
+        Terminal(:core, Stack(
+            strands,
+            insulation(polymer; t = 8.0e-3))),
+        Terminal(:screen, Stack(
+            tape(copper; w, t, n = 24, lay = LayRatio(10), fill = air, tag = :screen),
+            jacket(polymer; t = 2.0e-3))))
 end
 plot(design)
 ```
