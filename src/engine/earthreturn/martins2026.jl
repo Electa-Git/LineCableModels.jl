@@ -40,24 +40,24 @@ root ``a_t`` takes the form of [`SommerfeldIntegral`](@ref). The spectral denomi
 Conductor ``i`` has its center at ``(x_i, y_i)``, the distance ``h_i = |y_i|`` to the
 interface, the exterior radius ``r_i`` \\[m\\] and the medium ``t = m(i)``. In a coefficient
 ``ij``, conductor ``i`` is the target and conductor ``j`` the source, in the medium
-``s = m(j)``, and ``\\bar s`` is the other medium. The distance between the centers is
+``u = m(j)``, and ``\\bar u`` is the other medium. The distance between the centers is
 ``D_{ij}``, the distance from conductor ``i`` to the image of conductor ``j`` is
 ``D'_{ij} = \\sqrt{x_{ij}^2 + (h_i + h_j)^2}``, with ``D'_{ii} = 2 h_i``, and
 ``x_{ij} = x_i - x_j`` \\[m\\].
 
-For conductors in the same medium, ``t = s``, the means of the direct and image fields and
+For conductors in the same medium, ``t = u``, the means of the direct and image fields and
 the interface corrections are
 
 ```math
 \\begin{aligned}
-\\Lambda_{ii} &= K_0(\\kappa_s r_i) - I_0(\\kappa_s r_i) K_0(2 \\kappa_s h_i), \\qquad
-\\Lambda_{ij} = I_0(\\kappa_s r_i)
-    \\left[K_0(\\kappa_s D_{ij}) - K_0(\\kappa_s D'_{ij})\\right], \\\\
-J_{ij} &= \\int_0^\\infty \\frac{\\hat{z}_{\\bar s}}{\\Delta_{\\hat{z}}}
-    e^{-a_s (h_i + h_j)} \\cos(\\lambda x_{ij}) \\, \\mathrm{d}\\lambda, \\qquad
+\\Lambda_{ii} &= K_0(\\kappa_u r_i) - I_0(\\kappa_u r_i) K_0(2 \\kappa_u h_i), \\qquad
+\\Lambda_{ij} = I_0(\\kappa_u r_i)
+    \\left[K_0(\\kappa_u D_{ij}) - K_0(\\kappa_u D'_{ij})\\right], \\\\
+J_{ij} &= \\int_0^\\infty \\frac{\\hat{z}_{\\bar u}}{\\Delta_{\\hat{z}}}
+    e^{-a_u (h_i + h_j)} \\cos(\\lambda x_{ij}) \\, \\mathrm{d}\\lambda, \\qquad
 M_{ij} = \\int_0^\\infty
-    \\frac{\\hat{y}_s (\\hat{z}_s a_s + \\hat{z}_{\\bar s} a_{\\bar s})}{\\Delta_{\\hat{z}} \\Delta_{\\hat{y}}}
-    e^{-a_s (h_i + h_j)} \\cos(\\lambda x_{ij}) \\, \\mathrm{d}\\lambda,
+    \\frac{\\hat{y}_u (\\hat{z}_u a_u + \\hat{z}_{\\bar u} a_{\\bar u})}{\\Delta_{\\hat{z}} \\Delta_{\\hat{y}}}
+    e^{-a_u (h_i + h_j)} \\cos(\\lambda x_{ij}) \\, \\mathrm{d}\\lambda,
 \\end{aligned}
 ```
 
@@ -66,25 +66,25 @@ vector-potential kernel ``\\widetilde L_{ij}`` \\[H/m\\] and the scalar-potentia
 ``\\widetilde\\Phi_{ij}`` \\[m/F\\] are
 
 ```math
-s \\widetilde L_{ij} = \\frac{\\hat{z}_s}{2 \\pi}
-    \\left[\\Lambda_{ij} + 2 I_0(\\kappa_s r_i) J_{ij}\\right], \\qquad
-\\widetilde\\Phi_{ij} = \\frac{s}{2 \\pi \\hat{y}_s}
-    \\left[\\Lambda_{ij} + 2 I_0(\\kappa_s r_i) M_{ij}\\right]
+s \\widetilde L_{ij} = \\frac{\\hat{z}_u}{2 \\pi}
+    \\left[\\Lambda_{ij} + 2 I_0(\\kappa_u r_i) J_{ij}\\right], \\qquad
+\\widetilde\\Phi_{ij} = \\frac{s}{2 \\pi \\hat{y}_u}
+    \\left[\\Lambda_{ij} + 2 I_0(\\kappa_u r_i) M_{ij}\\right]
 ```
 
-for ``t = s``, and, from the transmitted fields,
+for ``t = u``, and, from the transmitted fields,
 
 ```math
 \\begin{aligned}
-s \\widetilde L_{ij} &= \\frac{\\hat{z}_t \\hat{z}_s}{\\pi} I_0(\\kappa_t r_i) \\int_0^\\infty
-    \\frac{e^{-a_t h_i - a_s h_j}}{\\Delta_{\\hat{z}}} \\cos(\\lambda x_{ij}) \\, \\mathrm{d}\\lambda, \\\\
+s \\widetilde L_{ij} &= \\frac{\\hat{z}_t \\hat{z}_u}{\\pi} I_0(\\kappa_t r_i) \\int_0^\\infty
+    \\frac{e^{-a_t h_i - a_u h_j}}{\\Delta_{\\hat{z}}} \\cos(\\lambda x_{ij}) \\, \\mathrm{d}\\lambda, \\\\
 \\widetilde\\Phi_{ij} &= \\frac{s}{\\pi} I_0(\\kappa_t r_i) \\int_0^\\infty
     \\frac{\\hat{z}_1 a_1 + \\hat{z}_2 a_2}{\\Delta_{\\hat{z}} \\Delta_{\\hat{y}}}
-    e^{-a_t h_i - a_s h_j} \\cos(\\lambda x_{ij}) \\, \\mathrm{d}\\lambda
+    e^{-a_t h_i - a_u h_j} \\cos(\\lambda x_{ij}) \\, \\mathrm{d}\\lambda
 \\end{aligned}
 ```
 
-for ``t \\neq s``. The kernel
+for ``t \\neq u``. The kernel
 ``\\widetilde K_{ij} = s \\widetilde L_{ij} - (\\Gamma_x^2 / s) \\widetilde\\Phi_{ij}`` \\[Ω/m\\] is
 the negative mean axial electric field at conductor ``i`` per source amplitude at conductor
 ``j``.
@@ -96,21 +96,21 @@ and of a conductor in the air referred to the interface below it, are
 
 ```math
 \\begin{aligned}
-\\widetilde P_{ij} &= \\delta_{ts} \\frac{s}{2 \\pi \\hat{y}_2} \\Lambda_{ij}
+\\widetilde P_{ij} &= \\delta_{tu} \\frac{s}{2 \\pi \\hat{y}_2} \\Lambda_{ij}
     + \\frac{s}{\\pi} I_0(\\kappa_2 r_i) \\int_0^\\infty \\frac{a_1}{a_2 \\Delta_{\\hat{y}}}
-    e^{-a_2 h_i - a_s h_j} \\cos(\\lambda x_{ij}) \\, \\mathrm{d}\\lambda,
+    e^{-a_2 h_i - a_u h_j} \\cos(\\lambda x_{ij}) \\, \\mathrm{d}\\lambda,
     & t &= 2, \\\\
-\\widetilde P_{ij} &= \\delta_{ts} \\frac{s}{2 \\pi \\hat{y}_1} \\Lambda_{ij}
+\\widetilde P_{ij} &= \\delta_{tu} \\frac{s}{2 \\pi \\hat{y}_1} \\Lambda_{ij}
     + \\frac{s}{\\pi} \\int_0^\\infty \\frac{a_2}{a_1 \\Delta_{\\hat{y}}}
     \\left[I_0(\\kappa_1 r_i) e^{-a_1 h_i} - J_0(\\lambda r_i)\\right]
-    e^{-a_s h_j} \\cos(\\lambda x_{ij}) \\, \\mathrm{d}\\lambda,
+    e^{-a_u h_j} \\cos(\\lambda x_{ij}) \\, \\mathrm{d}\\lambda,
     & t &= 1,
 \\end{aligned}
 ```
 
 where ``\\delta`` is the Kronecker delta and ``J_0`` is the Bessel function of order zero,
 which averages the interface endpoint over the horizontal extent of the circumference. For
-``s = 1``, the integral of the line ``t = 1`` is ``-\\Theta_{ij} / \\hat{y}_1``, with
+``u = 1``, the integral of the line ``t = 1`` is ``-\\Theta_{ij} / \\hat{y}_1``, with
 ``\\Theta_{ij}`` the averaged interface correction of [MartinsBritto2026](@cite).
 
 A conductor in the air adds the voltage of the vertical below it from infinite depth to the
@@ -118,7 +118,7 @@ interface, for a source in either medium [MartinsBritto2026](@cite):
 
 ```math
 D_{ij} = \\frac{s}{\\pi} \\int_0^\\infty \\frac{a_1}{a_2 \\Delta_{\\hat{y}}} J_0(\\lambda r_i)
-    e^{-a_s h_j} \\cos(\\lambda x_{ij}) \\, \\mathrm{d}\\lambda,
+    e^{-a_u h_j} \\cos(\\lambda x_{ij}) \\, \\mathrm{d}\\lambda,
 ```
 
 so that its coefficients at infinite depth are ``\\widetilde P_{ij} + D_{ij}``.
@@ -149,9 +149,9 @@ The integrals run along the complex path that each [`SommerfeldIntegral`](@ref) 
 ``\\Gamma_x \\neq 0``. With ``\\xi = \\kappa_t r_i``, the ratio ``I_1(\\xi) / (\\xi I_0(\\xi))`` in
 ``F_{ii}`` is the series ``1/2 - \\xi^2/16 + \\xi^4/96 - 11 \\xi^6/6144`` for a nominal
 ``|\\xi| < 10^{-3}``. The direct and image terms are evaluated together for a nominal
-``|\\kappa_s D'_{ij}| < 0.5``, and their difference is ``\\ln(D'_{ij} / D_{ij})`` for
-``\\kappa_s = 0``, with ``D_{ii} = r_i``. The implementation scales the column of each
-source ``j`` by ``e^{|\\operatorname{Re} \\kappa_s r_j|}`` with exponentially scaled Bessel
+``|\\kappa_u D'_{ij}| < 0.5``, and their difference is ``\\ln(D'_{ij} / D_{ij})`` for
+``\\kappa_u = 0``, with ``D_{ii} = r_i``. The implementation scales the column of each
+source ``j`` by ``e^{|\\operatorname{Re} \\kappa_u r_j|}`` with exponentially scaled Bessel
 functions, and the scaling cancels in ``\\mathbf P_g`` and ``\\mathbf Z_g``.
 
 The formula states each integral as a [`SommerfeldIntegral`](@ref) with
@@ -164,13 +164,13 @@ exponent, so that each term has the factor ``e^{w_j}`` of its column.
 
 | Quantity | Factor | ``c`` | ``N`` | ``D`` | ``h`` | Other keys |
 | --- | --- | --- | --- | --- | --- | --- |
-| ``s \\widetilde L_{ij}`` | ``I_0(\\kappa_t r_i) / \\pi`` | ``\\hat{z}_1 \\hat{z}_2`` | 1 | ``\\Delta_{\\hat{z}}`` | ``h_i`` in ``t``, ``h_j`` in ``s`` | ``w = w_i + w_j`` |
-| ``\\widetilde\\Phi_{ij}`` | ``s I_0(\\kappa_t r_i) / \\pi`` | 1 | ``\\hat{z}_1 a_1 + \\hat{z}_2 a_2`` | ``\\Delta_{\\hat{z}} \\Delta_{\\hat{y}}`` | ``h_i`` in ``t``, ``h_j`` in ``s`` | ``w = w_i + w_j`` |
-| ``\\widetilde P_{ij}``, ``t = 2`` | ``s I_0(\\kappa_2 r_i) / \\pi`` | 1 | ``a_1`` | ``a_2 \\Delta_{\\hat{y}}`` | ``h_i`` in ``t``, ``h_j`` in ``s`` | ``w = w_i + w_j`` |
-| ``\\widetilde P_{ij}``, ``t = 1`` | ``s / \\pi`` | ``I_0(\\kappa_1 r_i) - 1`` | ``a_2`` | ``a_1 \\Delta_{\\hat{y}}`` | ``h_i`` in ``t``, ``h_j`` in ``s`` | ``w = w_i + w_j`` |
-|  |  | ``-1`` | ``a_2`` | ``a_1 \\Delta_{\\hat{y}}`` | ``h_j`` in ``s`` | ``\\Delta h = (h_i, 0)``, ``w = w_j`` |
-|  |  | ``-1`` | ``a_2`` | ``a_1 \\Delta_{\\hat{y}}`` | ``h_j`` in ``s`` | ``\\Delta r = r_i``, ``w = w_j`` |
-| ``D_{ij}`` | ``s / \\pi`` | 1 | ``a_1`` | ``a_2 \\Delta_{\\hat{y}}`` | ``h_j`` in ``s`` | ``r = r_i``, ``w = w_j`` |
+| ``s \\widetilde L_{ij}`` | ``I_0(\\kappa_t r_i) / \\pi`` | ``\\hat{z}_1 \\hat{z}_2`` | 1 | ``\\Delta_{\\hat{z}}`` | ``h_i`` in ``t``, ``h_j`` in ``u`` | ``w = w_i + w_j`` |
+| ``\\widetilde\\Phi_{ij}`` | ``s I_0(\\kappa_t r_i) / \\pi`` | 1 | ``\\hat{z}_1 a_1 + \\hat{z}_2 a_2`` | ``\\Delta_{\\hat{z}} \\Delta_{\\hat{y}}`` | ``h_i`` in ``t``, ``h_j`` in ``u`` | ``w = w_i + w_j`` |
+| ``\\widetilde P_{ij}``, ``t = 2`` | ``s I_0(\\kappa_2 r_i) / \\pi`` | 1 | ``a_1`` | ``a_2 \\Delta_{\\hat{y}}`` | ``h_i`` in ``t``, ``h_j`` in ``u`` | ``w = w_i + w_j`` |
+| ``\\widetilde P_{ij}``, ``t = 1`` | ``s / \\pi`` | ``I_0(\\kappa_1 r_i) - 1`` | ``a_2`` | ``a_1 \\Delta_{\\hat{y}}`` | ``h_i`` in ``t``, ``h_j`` in ``u`` | ``w = w_i + w_j`` |
+|  |  | ``-1`` | ``a_2`` | ``a_1 \\Delta_{\\hat{y}}`` | ``h_j`` in ``u`` | ``\\Delta h = (h_i, 0)``, ``w = w_j`` |
+|  |  | ``-1`` | ``a_2`` | ``a_1 \\Delta_{\\hat{y}}`` | ``h_j`` in ``u`` | ``\\Delta r = r_i``, ``w = w_j`` |
+| ``D_{ij}`` | ``s / \\pi`` | 1 | ``a_1`` | ``a_2 \\Delta_{\\hat{y}}`` | ``h_j`` in ``u`` | ``r = r_i``, ``w = w_j`` |
 
 # Callables
 
