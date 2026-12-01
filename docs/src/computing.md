@@ -235,10 +235,14 @@ modes states the test.
 modes, and a computation without modes refuses them as unknown options:
 
 - `max_evals`: the largest number of evaluations of the modal matrix in one search,
-- `rtol`: the largest relative distance of a solved `Γ²` from its root,
+- `rtol`: the largest relative distance of a solved `Γ²` from its root, and the largest
+  relative residual of an accepted mode,
 - `step_rtol`: the largest distance of a mode from its predictor in an accepted step,
-- `max_halvings`: the largest number of halvings of a step,
+- `max_halvings`: the largest number of halvings of the step of a mode,
 - `tm_pole`: whether the loop also seeks the root of `roots[2]`, `false` by default.
+
+With `trace = true`, the field `trace` of the record keeps the steps of the loop by mode and
+frequency: `relative_step`, `evaluations`, `halvings` and `accepted`.
 
 At a frequency of `parameters`, [`alpha`](@ref) returns the attenuation constant of each
 mode, [`beta`](@ref) its phase constant and [`velocity`](@ref) its phase velocity. At any

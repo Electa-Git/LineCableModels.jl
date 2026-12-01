@@ -443,14 +443,15 @@ The keywords of `compute(problem, FEM(); kw...)` are the computation options of
 | `getdp_verbosity` | `2` | GetDP's `-v` level, from 0 to 5 |
 | `overrides` | each at its default | native expert controls by native name |
 | `max_evals` | `40` | largest number of evaluations of the modal matrix in one search |
-| `rtol` | `1e-5` | largest relative distance of a solved ``\Gamma^2`` from its root |
+| `rtol` | `1e-5` | largest relative distance of a solved ``\Gamma^2`` from its root, and largest relative residual of the modal equation at an accepted mode |
 | `step_rtol` | `0.25` | largest distance of a mode from its predictor in an accepted step |
-| `max_halvings` | `4` | largest number of halvings of a step |
+| `max_halvings` | `4` | largest number of halvings of the step of a mode |
 | `tm_pole` | `false` | whether the loop also seeks the root that issues from the TM pole of the interface |
 
 The last five are the controls of the loop of the modes. They are options of a formulation
 with a formula in its slot `modes`. A computation without modes refuses them as unknown
-options.
+options. With modes and `trace = true`, the field `trace` of the record keeps the steps of
+the loop by mode and frequency: `relative_step`, `evaluations`, `halvings` and `accepted`.
 
 The factors must be finite and positive, and `workers` and `solver_threads` must be at
 least 1. Each native control must lie inside its range, otherwise `validate` throws an

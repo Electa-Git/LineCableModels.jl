@@ -109,7 +109,7 @@ nouns = ["formula", "formulas", "impedance", "potential", "admittivity", "resist
     "frequencies", "input", "connection", "radius", "bundles", "exterior",
     "transposition", "integral", "reductions", "air", "domain", "terms", "path",
     "branch_points", "poles", "breakpoints", "propagation_parameters", "parameters",
-    "velocity", "root", "roots", "secant", "newton", "objective"]
+    "velocity", "root", "roots", "secant", "newton", "objective", "predictor"]
 qualifiers = ["coaxial", "internal", "kept", "eliminated", "enclosed", "sommerfeld", "lcm", "mixed",
     "modal"]
 symbols = ["Z", "Y", "r_ins_ex", "Λ", "κ", "i0m1", "ε₀", "μ₀", "γx", "yc", "H", "alpha",
@@ -298,13 +298,13 @@ integrate = "evaluate an integral by the method that its tag selects, with the c
 "Λ" = "the circumferential mean of the direct and image fields of a source on a receiver in one medium, the family tool of the earth return; a formula overrides it"
 reductions = "the conductor indices that the bundle and Kron reductions of a system merge, keep and remove under the formulation's options, with the labels of its conductors and of the kept rows"
 
-"solve!" = "a backend's loop over the problem's frequencies that fills Z and Y and, when traced, its stage matrices; with the roots, the loop of the modes over the frequencies, which follows the modes, fills the roots, and fills Z and Y where the modes form the pair; on the matrices of one frequency, Z and Y at the point that the buffers hold; on the modes of one frequency, the Z and Y that they belong to: the pair of the prescribed point, or the solved modes transformed to the phase domain"
-PropagationParameters = "a line in its modes: its line parameters at the frequencies where its modes form them, the roots of the modal equation in two sets at every frequency, the modes guided by its conductors and the root that issues from the TM pole of the interface, which the loop seeks under the control tm_pole, each root with its current vector and NaN where its search found none or did not run, its characteristic admittance and the propagation of its currents over its length"
+"solve!" = "a backend's loop over the problem's frequencies that fills Z and Y and, when traced, its stage matrices; with the roots, the loop of the modes over the frequencies, which follows each mode by its own accepted points, fills the roots, fills Z and Y where the modes form the pair, and, when traced, its steps; on the matrices of one frequency, Z and Y at the point that the buffers hold; on the modes of one frequency, their roots and the Z and Y that they belong to: the pair of the prescribed point, or the solved modes transformed to the phase domain"
+PropagationParameters = "a line in its modes: its line parameters at the frequencies where its modes form them, the roots of the modal equation in two sets at every frequency, the modes guided by its conductors and the root that issues from the TM pole of the interface, which the loop seeks under the control tm_pole, each root with its current vector and NaN where the loop accepted none or did not run, its characteristic admittance and the propagation of its currents over its length, and, when traced, the steps of the loop by mode and frequency"
 alpha = "the real part of the root of each mode of a line in its modes, its attenuation constant at a frequency of its line parameters [Np/m]"
 beta = "the imaginary part of the root of each mode of a line in its modes, its phase constant at a frequency of its line parameters [rad/m]"
 velocity = "2πf over the imaginary part of the root of each mode of a line in its modes, its phase velocity at a frequency of its line parameters [m/s]"
 "modal!" = "the modal matrix at the point in the buffers, written into a matrix the caller gives: of an earth-return formula, its term of the modal equation; of a formulation, the line's, Z − Γx² Y⁻¹, and into a second matrix that the caller gives, its derivative in Γx, or nothing at a point outside the domain of the Sommerfeld integrals"
-root = "the root Γ² of the modal equation of a line for one mode, with its current vector and transverse wavenumbers: from its predictor, above the cut of the air or across it, the zero that roots finds of the objective of what the search follows"
+root = "the root Γ² of the modal equation of a line for one mode, with its current vector and transverse wavenumbers: from its predictor, above the cut of the air or across it and within a radius of the predictor, the zero that roots finds of the objective of what the search follows"
 roots = "a zero of a function by the method that the evaluation of a formulation allows: the secant method under the coaxial formulation, Newton's method under the finite-element one, whose run gives the derivative"
 secant = "a zero of a function by the secant method from two initial values, each iterate the root of the line through the last two points taken through the step that the caller gives; the evaluated point with the smallest relative step, that step and the number of evaluations"
 newton = "a zero of a function by Newton's method from an initial value, each iterate the root of the tangent at the last point taken through the step that the caller gives; the evaluated point with the smallest relative step, that step and the number of evaluations"
@@ -314,7 +314,8 @@ solve = "the line parameters of a problem at each of its frequencies in arrays t
 
 [register.Engine.private]
 a = "the root a of λ² + κ², the vertical wavenumber of a medium in a Sommerfeld integral, on the sheet that its path needs: nearer in direction to κ inside the circle |λ| = |κ|, nearer in direction to λ outside it"
-modes = "the modes of a line at one frequency continued from the predicted ones, the roots Γ² of its modal equation with their current vectors: under a prescription the eigenpairs of Y Z at the point by the formula of the slot modes, under none the root of each mode, which root seeks from its predictor"
+modes = "the candidates for the modes of a line at one frequency continued from the predicted ones, the roots Γ² of its modal equation with their current vectors and the residual of the equation on each: under a prescription the eigenpairs of Y Z at the point by the formula of the slot modes, under none the root of each pending mode, which root seeks from its predictor within a radius"
+predictor = "the point that the continuation of one mode in frequency predicts at a frequency from its accepted points, the predictor step of predictor-corrector continuation: with none, its classical eigenpair; with one, Γ² grown as its classical eigenvalue; with two, Γ² by the power law of the frequency through them and the current vector on the line through them; with the transverse wavenumbers whose sheet the search continues"
 "assemble!" ="write a matrix pair by pair from the formula of each pair's domain in a slot, air, earth or mixed, for the quantity of a tag"
 
 [register."Engine.InternalImpedance".public]

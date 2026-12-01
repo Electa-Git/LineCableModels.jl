@@ -20,7 +20,8 @@ evaluation of the loop is one sample on the run directory of the computation. Fo
 # Returns
 
 - A [`PropagationParameters`](@ref LineCableModels.Engine.PropagationParameters) record without
-  uncertainty. The arrays of the trace of its `parameters` are empty.
+  uncertainty. The arrays of the trace of its `parameters` are empty. Under the option
+  `trace`, its own trace keeps the steps of the loop.
 
 # Errors
 

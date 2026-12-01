@@ -67,6 +67,25 @@ using LinearAlgebra: Diagonal, Eigen, dot, eigen, norm, normalize, opnorm, svdva
             @test σ[end] <= 1e-8 * σ[1]
         end
     end
+    # The trace of the loop records each mode at each frequency, where the computation keeps
+    # it. The loop accepts every mode of the overhead pair, at a relative step within `rtol`.
+    traced = compute(overhead, formulation; trace = true)
+    @test traced.roots[1].Γ == solved.roots[1].Γ
+    @test size(traced.trace.relative_step) == size(traced.trace.evaluations) ==
+          size(traced.trace.halvings) == size(traced.trace.accepted) ==
+          (2, length(overhead.frequencies))
+    @test all(traced.trace.accepted) && all(<=(1e-10), traced.trace.relative_step)
+    @test all(>(0), traced.trace.evaluations)
+    @test all(isempty, solved.trace)
+    # Each mode follows its own accepted points. From 630 kHz, the next frequency is 10 MHz.
+    # The loop predicts from the last two points no further than their spacing allows. It
+    # takes middle frequencies of its own and finds the roots of the dense scan.
+    jump = LineParametersProblem(overhead.system, overhead.earth;
+        temperature = overhead.temperature,
+        frequencies = [overhead.frequencies[1:86]; overhead.frequencies[end]])
+    far = compute(jump, formulation; trace = true)
+    @test isapprox(far.roots[1].Γ[:, end], solved.roots[1].Γ[:, end]; rtol = 1e-9)
+    @test all(>(0), far.trace.halvings[:, end])
     # A pair of insulated wires in the earth.
     insulated = Dict(REFERENCES)["two_insulated_wires"]
     @test compute(insulated, formulation).parameters.frequencies == insulated.frequencies
