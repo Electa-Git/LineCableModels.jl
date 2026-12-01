@@ -25,14 +25,19 @@ html, body {
   font-family: Lato, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-size: var(--lcm-deck-font);
 }
+/* The margins center the stage, and each line and border of a slide falls on whole pixels. A transform that centers
+   it moves the slide by a fraction of a pixel, and every line of 1 px then spreads over two at half its contrast.
+   Reveal gives the stage and each slide a perspective for 3D transitions, which the deck turns off. Under a
+   perspective, Chrome resamples each layer that it composites in the frame of a cell, such as an output that
+   scrolls or the editor while its cursor blinks, and that blurs the text of the layer. */
 .reveal .slides {
-  position: absolute; top: 50%; left: 50%;
+  position: absolute; inset: 0;
   width: var(--lcm-deck-stage-width); height: var(--lcm-deck-stage-height);
-  margin: 0; overflow: hidden; transform: translate(-50%, -50%);
+  margin: auto; overflow: hidden; perspective: none;
   background: var(--lc-bg); border: 1px solid var(--lc-border-soft); box-sizing: border-box;
 }
 .reveal .slides > section {
-  position: absolute; inset: 0; display: none !important;
+  position: absolute; inset: 0; display: none !important; perspective: none;
   width: 100%; height: 100%; margin: 0; padding: var(--lcm-deck-gutter);
   overflow: hidden; color: var(--lc-text); background: var(--lc-bg);
   text-align: left; box-sizing: border-box;
@@ -149,9 +154,8 @@ html, body {
 .lcm-live-loading .lcm-live-wait { display: grid; color: var(--lc-muted); font-size: 0.85em; }
 .lcm-live-unavailable .lcm-live-placeholder { display: grid; }
 .lcm-live-unavailable iframe { visibility: hidden; }
-/* Overview's inline transform replaces audience centering. Use inset centering
-   here, and let neighboring thumbnails extend outside the stage. */
-.reveal.overview .slides { inset: 0; margin: auto; overflow: visible; border: 0; background: transparent; }
+/* In the overview, the neighboring thumbnails extend outside the stage. */
+.reveal.overview .slides { overflow: visible; border: 0; background: transparent; }
 .reveal.overview .slides > section { display: grid !important; }
 .reveal.overview .lcm-live-viewport { pointer-events: none; }
 .reveal.overview .lcm-live-viewport iframe { visibility: hidden; }
