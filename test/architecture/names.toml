@@ -304,6 +304,7 @@ root = "the root Γ² of the modal equation of a line, with its current vector: 
 "Γx" = "the longitudinal wavenumber that the prescription of a formulation or of its earth formulas gives at a complex frequency: zero for none, the value written, or the propagation constant of a medium"
 
 [register.Engine.private]
+a = "the root a of λ² + κ², the vertical wavenumber of a medium in a Sommerfeld integral, on the sheet that its path needs: nearer in direction to κ inside the circle |λ| = |κ|, nearer in direction to λ outside it"
 modes = "the modes of a line at one frequency continued from the predicted ones, the roots Γ² of its modal equation with their current vectors: under a prescription the eigenpairs of Y Z at the point by the formula of the slot modes, under none the root of each mode, which root seeks from its predictor"
 "assemble!" ="write a matrix pair by pair from the formula of each pair's domain in a slot, air, earth or mixed, for the quantity of a tag"
 

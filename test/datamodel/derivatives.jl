@@ -37,8 +37,9 @@ using LineCableModels.DataModel: Sector
         @test ForwardDiff.derivative(s -> distance(Placement(s, 0.0)), 0.0) == 0
     end
 
-    # Julia 1.12.7 with ForwardDiff 1.4.7 on x86_64 Linux gave relative differences
-    # below 1e-15 at 50 Hz.
+    # Julia 1.12.7 with ForwardDiff 1.4.7 on x86_64 Linux gave relative differences of
+    # 1.2e-15 at 50 Hz. Base divides a ComplexF64 by its own algorithm and a complex of dual
+    # numbers by the generic one. Their quotients differ by up to 2.2e-16.
     @testset "a tube at zero inner radius has the solid value and zero derivative" begin
         copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
         polymer = Material(:insulator, 1.0e14, 2.3)
@@ -55,7 +56,7 @@ using LineCableModels.DataModel: Sector
         end
         for (Q, Q0) in ((tube.Z, solid.Z), (tube.Y, solid.Y)), part in (real, imag)
 
-            @test ForwardDiff.value(part(Q[1, 1, 1])) ≈ part(Q0[1, 1, 1]) rtol=1e-15
+            @test ForwardDiff.value(part(Q[1, 1, 1])) ≈ part(Q0[1, 1, 1]) rtol=2e-15
             @test ForwardDiff.partials(part(Q[1, 1, 1]))[1] == 0
         end
     end
