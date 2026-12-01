@@ -154,7 +154,7 @@ struct FieldModel{T <: Real, P <: LineParametersProblem{T}}
         end
         layer = fill(false, length(sources))
         for r in findall(
-            i -> problem.system.regions[i].shape isa Annulus &&
+            i -> problem.system.regions[i].shape isa Tubular &&
                  !materials[material[i]].conductor,
             eachindex(problem.system.regions))
             layer[r] = true

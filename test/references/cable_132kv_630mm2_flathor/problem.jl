@@ -18,12 +18,12 @@ let
         @terminal :core begin
             # The central wire is a strand at the radius 0. The courses start at the angle 0,
             # and the even ones half a pitch further.
-            Group(Region(:core_fill, Circle(9r), matrix),
+            Group(Region(:core_fill, Circular(9r), matrix),
                 Stack(
-                    Repeat(CircularPattern(1; r = 0.0), Region(:core, Circle(r), copper)),
+                    Repeat(CircularPattern(1; r = 0.0), Region(:core, Circular(r), copper)),
                     (Lay(Helix(LayRatio(13.0)),
                          Repeat(CircularPattern(n; r = Offset(0), start_angle = φ0),
-                             Region(:core, Circle(r), copper)))
+                             Region(:core, Circular(r), copper)))
                     for (n, φ0) in zip((6, 12, 18, 24), (0.0, π / 12, 0.0, π / 24)))...))
         end
         screen(polyacrylate; t = 0.3e-3, tag = :core_semicon_tape_inner)
@@ -36,10 +36,10 @@ let
                 Stack(
                     Lay(Helix(LayRatio(10.0)),
                         Repeat(CircularPattern(19; r = Offset(0)),
-                            Region(:sheath_wires, Circle(r_screen), copper))),
+                            Region(:sheath_wires, Circular(r_screen), copper))),
                     Lay(Helix(LayRatio(10.0)),
                         Repeat(CircularPattern(1; r = Offset(0)),
-                            Region(:sheath_copper_tape, Rectangle(10.0e-3, 0.1e-3), copper)))))
+                            Region(:sheath_copper_tape, Rectangular(10.0e-3, 0.1e-3), copper)))))
         end
         screen(polyacrylate; t = 0.94e-3, tag = :sheath_water_blocking)
         @terminal :jacket begin

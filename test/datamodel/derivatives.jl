@@ -1,18 +1,18 @@
 using LineCableModels.BaseGeometry: Contour, Arc, parameter, power_diagram
-using LineCableModels.DataModel: Sector
+using LineCableModels.DataModel: SectorShaped
 
 @testset "DataModel derivatives" begin
     @testset "a centered shape carries the derivatives of its radii" begin
-        @test ForwardDiff.derivative(r -> support(Circle(r)), 0.01) == 1
-        @test ForwardDiff.derivative(r -> support(Annulus(5e-3, r)), 0.01) == 1
-        @test ForwardDiff.derivative(r -> distance(Circle(r)), 0.01) == 0
-        @test ForwardDiff.derivative(r -> distance(Annulus(r, 2e-2)), 0.01) == 1
+        @test ForwardDiff.derivative(r -> support(Circular(r)), 0.01) == 1
+        @test ForwardDiff.derivative(r -> support(Tubular(5e-3, r)), 0.01) == 1
+        @test ForwardDiff.derivative(r -> distance(Circular(r)), 0.01) == 0
+        @test ForwardDiff.derivative(r -> distance(Tubular(r, 2e-2)), 0.01) == 1
     end
 
     @testset "a shape off the origin carries the derivative of its radius" begin
         at = Placement(0.05, 0.0)
-        @test ForwardDiff.derivative(r -> support(Circle(r, at)), 0.01) == 1
-        @test ForwardDiff.derivative(r -> distance(Circle(r, at)), 0.01) == -1
+        @test ForwardDiff.derivative(r -> support(Circular(r, at)), 0.01) == 1
+        @test ForwardDiff.derivative(r -> distance(Circular(r, at)), 0.01) == -1
     end
 
     @testset "the distance of a placement is the hypot of its position" begin
@@ -22,15 +22,16 @@ using LineCableModels.DataModel: Sector
     end
 
     @testset "a contour about the origin carries the derivatives of its radii" begin
-        @test ForwardDiff.derivative(r -> support(Contour(Circle(r))), 0.01) == 1
-        @test ForwardDiff.derivative(r -> distance(Contour(Annulus(1e-3, r))), 2e-3) == 0
+        @test ForwardDiff.derivative(r -> support(Contour(Circular(r))), 0.01) == 1
+        @test ForwardDiff.derivative(r -> distance(Contour(Tubular(1e-3, r))), 2e-3) == 0
         @test ForwardDiff.derivative(
-            r -> distance(Contour(Sector(0, r, π / 3, 0, 0, Placement(0, 0)))), 10e-3) == 0
+            r -> distance(Contour(SectorShaped(0, r, π / 3, 0, 0, Placement(0, 0)))), 10e-3) ==
+              0
     end
 
     @testset "a sector with its apex on the origin has a finite derivative of its distance" begin
         @test isfinite(ForwardDiff.derivative(
-            r -> distance(Sector(0, r, 2π / 3, 0, 0, Placement(0, 0))), 10e-3))
+            r -> distance(SectorShaped(0, r, 2π / 3, 0, 0, Placement(0, 0))), 10e-3))
     end
 
     @testset "a center on the origin has a zero derivative of its distance" begin
@@ -44,7 +45,7 @@ using LineCableModels.DataModel: Sector
         copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
         polymer = Material(:insulator, 1.0e14, 2.3)
         solid,
-        tube = map((Circle(10e-3), Annulus(ForwardDiff.Dual(0.0, 1.0), 10e-3))) do shape
+        tube = map((Circular(10e-3), Tubular(ForwardDiff.Dual(0.0, 1.0), 10e-3))) do shape
             design = build(CableDesign, "solid_tube",
                 Terminal(:core, Region(:core_metal, shape, copper)),
                 Region(:ins, Offset(8e-3), polymer))
@@ -77,7 +78,7 @@ using LineCableModels.DataModel: Sector
                 (r + h, 20e-3 + r + h), (r - h, 20e-3 + r - h))) do (radius, x)
                 design = build(CableDesign, "solid_core",
                     Terminal(:core,
-                        Region(:core_metal, Circle(radius, Placement(x, 0.0)), copper)),
+                        Region(:core_metal, Circular(radius, Placement(x, 0.0)), copper)),
                     Region(:ins, Offset(8e-3), polymer))
                 system = build(CableSystem, [design], [Placement(0.0, -1.0)];
                     connections = [(core = 1,)], id = "solid_core", line_length = 1000.0)
@@ -99,10 +100,10 @@ using LineCableModels.DataModel: Sector
 
         function wired(fill, wire)
             return Terminal(:core,
-                Group(Region(:fill, Circle(fill), air),
-                    Repeat(CircularPattern(6; r = 2.0e-3), Region(:wire, Circle(wire), copper))))
+                Group(Region(:fill, Circular(fill), air),
+                    Repeat(CircularPattern(6; r = 2.0e-3), Region(:wire, Circular(wire), copper))))
         end
-        rod(tag, r) = Terminal(tag, Region(tag, Circle(r), copper))
+        rod(tag, r) = Terminal(tag, Region(tag, Circular(r), copper))
         r, w, x = 3.0e-3, 0.9e-3, 10.0e-3
         a, b = Placement(x, 0.0), Placement(-x, 0.0)
         cases = (
@@ -117,7 +118,7 @@ using LineCableModels.DataModel: Sector
             components) in cases
 
             design = build(CableDesign, name,
-                Enclosure(Region(:filler, Circle(30.0e-3), air), components...))
+                Enclosure(Region(:filler, Circular(30.0e-3), air), components...))
             @test eltype(design) == typeof(δ)
             @test all(placed -> eltype(placed.shape) == typeof(δ), design.regions)
             @test make_blueprint(design) isa LineCableModels.CableBlueprint
@@ -130,7 +131,7 @@ using LineCableModels.DataModel: Sector
     end
 
     @testset "a cell with a face through the origin has finite derivatives" begin
-        cells = power_diagram(Contour(Circle(ForwardDiff.Dual(3.0e-3, 1.0))),
+        cells = power_diagram(Contour(Circular(ForwardDiff.Dual(3.0e-3, 1.0))),
             [(ForwardDiff.Dual(x, 0.0), ForwardDiff.Dual(0.0, 0.0))
              for x in (-1.0e-3, 1.0e-3)],
             fill(ForwardDiff.Dual(0.0, 0.0), 2))
@@ -147,8 +148,8 @@ using LineCableModels.DataModel: Sector
         function μ(a, R)
             design = build(CableDesign, "pressed",
                 Terminal(:core,
-                    stranded(copper; shape = Circle(a), n = (1, 6), lay = LayRatio(12),
-                        boundary = Circle(R), fill = air,
+                    stranded(copper; shape = Circular(a), n = (1, 6), lay = LayRatio(12),
+                        boundary = Circular(R), fill = air,
                         packing = PowerDiagram())))
             return make_blueprint(design).material[1].mu_r
         end
@@ -168,11 +169,12 @@ using LineCableModels.DataModel: Sector
         # The relative permeability in the blueprint of the strand reads the places of the
         # packed wires.
         function μ(a, R)
-            sector = LineCableModels.Sector(
+            sector = LineCableModels.SectorShaped(
                 0, R, deg2rad(119.0), 1.1e-3 / sind(60), 1.02e-3, Placement(0, 0))
             design = build(CableDesign, "packed",
                 Terminal(:core,
-                    stranded(copper; shape = Circle(a), n = (1, 6, 12), lay = LayRatio(12),
+                    stranded(
+                        copper; shape = Circular(a), n = (1, 6, 12), lay = LayRatio(12),
                         boundary = sector, fill = air)))
             return make_blueprint(design).material[1].mu_r
         end

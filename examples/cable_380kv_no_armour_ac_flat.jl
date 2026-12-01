@@ -58,7 +58,7 @@ rings = [strand_radius * sqrt(1 + 3k * (k + 1)) for k in 0:6] # [m]
 courses = [Lay(Helix(LayRatio(15.0)), # core_lay_ratio
                Repeat(CircularPattern(6k; r = Offset(0)),
                    Region(Symbol(:core_strands_, k),
-                       Rectangle(strand_area / (rings[k + 1] - rings[k]),
+                       Rectangular(strand_area / (rings[k + 1] - rings[k]),
                            rings[k + 1] - rings[k]),
                        core_metal)))
            for k in 1:6]

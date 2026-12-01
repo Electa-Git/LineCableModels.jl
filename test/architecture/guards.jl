@@ -201,8 +201,8 @@ another module passes in any module whose type it takes as an argument.
 
 A method on a function of another module, for types that its own module does not define,
 changes that function from outside. A call in the module of the function then runs code
-that a reader of that module does not see. `area(circle::Circle)` in
-`src/datamodel/geometry.jl` is a method of the `area` of BaseGeometry on the `Circle` of
+that a reader of that module does not see. `area(circle::Circular)` in
+`src/datamodel/geometry.jl` is a method of the `area` of BaseGeometry on the `Circular` of
 DataModel.
 
 # Exemptions
@@ -420,7 +420,7 @@ through its module.
 
 A body that references a later module makes an earlier module depend on code that loads
 after it. A test of the earlier module then needs the later one, and the order of the
-modules no longer says which module depends on which. `support(circle::Circle)` in
+modules no longer says which module depends on which. `support(circle::Circular)` in
 `src/datamodel/geometry.jl` calls `distance`, which DataModel imports from BaseGeometry, an
 earlier module.
 
@@ -573,7 +573,7 @@ exports.
 After `using LineCableModels`, a name that the package and Base export for two objects
 resolves to neither. Each use of the name without its module then throws an `UndefVarError`,
 for the function of Base as for the function of the package. The data model gives the
-`map` of Base a method for its circle, `Base.map(f, circle::Circle)` in
+`map` of Base a method for its circle, `Base.map(f, circle::Circular)` in
 `src/datamodel/geometry.jl`, and so `map` names one object.
 
 # Exemptions
@@ -1315,9 +1315,9 @@ function tested_members(node, curve_members)
     return found
 end
 
-# Whether a type test is admitted: inside a `catch` clause, in the condition of a
-# comprehension or generator, or in the predicate of a selection call, given as an
-# anonymous function or a `do` block. The guard admits a selection on a member of the
+# Whether a type test or a Symbol test is admitted: inside a `catch` clause, in the
+# condition of a comprehension or generator, or in the predicate of a selection call, given
+# as an anonymous function or a `do` block. The guard admits a selection on a member of the
 # closed union `curve_members` only where its method tests no other member.
 function admitted(node, curve_members)
     child, parent = node, node.parent
@@ -1382,7 +1382,8 @@ of the source and resolves no binding.
 - `applicable`: a call of `applicable`, `Base.applicable` or `Core.applicable`.
 - `eval`: a call of `@eval`, `Base.@eval` or `Core.@eval`.
 - `symbol`: a `==`, `===`, `!=`, `!==`, `in`, `∈` or `∉` with a Symbol literal on one
-  side, or a tuple or vector of Symbol literals alone, as in `x.kind in (:c, :d)`.
+  side, or a tuple or vector of Symbol literals alone, as in `x.kind in (:c, :d)`. An
+  exemption below can admit it.
 - `type test`: an `isa` or a `<:` written as a value, and a `==`, `===`, `!=` or `!==`
   with a `typeof` call on one side, unless an exemption below admits it.
 - `negation`: a method with a type test beside its negation, as `x isa Arc` beside
@@ -1408,10 +1409,12 @@ takes another branch or none, with no error. Dispatch, one method per member, fa
 
 # Exemptions
 
-The guard admits a type test in these places.
+The guard admits a type test or a Symbol test in these places.
 
 - A `catch` clause, as in `e isa ArgumentError || rethrow()`.
 - The condition of a comprehension or a generator, as in `[x for x in xs if x isa Int]`.
+  The macro `@trefoil` in `src/datamodel/builders.jl` selects the keywords of its formation
+  with the condition `a.args[1] === :spacing`.
 - Anywhere inside an anonymous function or a `do` block given to `filter`, `filter!`,
   `findall`, `findfirst` or `findlast`, qualified or not. `src/datamodel/compaction.jl`
   selects the segments of a path with `filter(curve -> curve isa Segment, …)`.
@@ -1455,7 +1458,8 @@ function symbol_switches(files, directory, curve_members)
                 count!(found, string(path, " | applicable"))
             kind(node) == K"macrocall" && numchildren(node) > 0 &&
                 syntax_name(node[1]) in EVAL && count!(found, string(path, " | eval"))
-            symbol_comparison(node) && count!(found, string(path, " | symbol"))
+            symbol_comparison(node) && !admitted(node, curve_members) &&
+                count!(found, string(path, " | symbol"))
             type_test(node) && !admitted(node, curve_members) &&
                 count!(found, string(path, " | type test"))
             is_method(node) && negates(node) && count!(found, string(path, " | negation"))
@@ -2608,7 +2612,7 @@ such as `abs(a - b) <= 1e-8`.
 An `isapprox` at its default tolerance compares two lengths relative to the larger one,
 and not within `tolerance`, the one tolerance of the package. The radii 1 mm and 1 mm +
 0.1 nm lie within `tolerance(1.0e-3)`, and `isapprox` returns `false` for them.
-`validate(annulus::Annulus)` compares its radii on `nominal` values within
+`validate(annulus::Tubular)` compares its radii on `nominal` values within
 `tolerance(ro)`.
 
 # Exemptions
@@ -2627,7 +2631,7 @@ writes another keyword, such as `nans = true`, and the broadcast `a .≈ b`.
 Find what the comparison decides.
 
 - A contact, a containment or a tie between two lengths: decide it on `nominal` values
-  within `tolerance`, as `validate(annulus::Annulus)` does.
+  within `tolerance`, as `validate(annulus::Tubular)` does.
 - Any other comparison: write its tolerance at the call, with `rtol` or `atol`.
 
 Do not write a tolerance only to pass this guard. Any `rtol` or `atol` passes, and a tie
@@ -3358,8 +3362,8 @@ The guard reads quoted code. It does not read the body of a macro, and an anonym
 
 In the package as it stands, the bodies that another body repeats outside the covered pairs
 have fewer than `BODY_TOKENS` tokens. The largest has 87: the constructor
-`Sector(ri::Real, ro::Real, …)` in `src/datamodel/geometry.jl`.
-`Base.map(f, rectangle::Rectangle)` and six other constructors repeat it.
+`SectorShaped(ri::Real, ro::Real, …)` in `src/datamodel/geometry.jl`.
+`Base.map(f, rectangle::Rectangular)` and six other constructors repeat it.
 
 # Failure it prevents
 
@@ -4339,7 +4343,7 @@ function form(kind, roles, abstract, whole)
         return length(roles) == 1 || roles[end] in (:noun, :symbol) ? nothing : "form"
     end
     (:verb in roles || :predicate in roles) && return "form"
-    kind in (:field, :keyword) && roles == [:qualifier] && return nothing
+    kind in (:type, :field, :keyword) && roles == [:qualifier] && return nothing
     return roles[end] in (:noun, :symbol) ? nothing : "form"
 end
 
@@ -4381,9 +4385,10 @@ key, and so does a missing detail.
   one more after the marker of an abstract type. Its roles have the form of its kind. A
   function is a verb alone or before a noun or a symbol, or `is` or `has` before a term
   other than a verb. It can also be one term, or terms that end in a noun or a symbol. Any
-  other name is a noun phrase that ends in a noun or a symbol. A field or a keyword can also
-  be one qualifier. The marker can only open an abstract type. A preposition can only be
-  the whole name of a macro, or of a field or a keyword. The detail is `length` or `form`.
+  other name is a noun phrase that ends in a noun or a symbol. A type, a field or a keyword
+  can also be one qualifier. The marker can only open an abstract type. A preposition can
+  only be the whole name of a macro, or of a field or a keyword. The detail is `length` or
+  `form`.
 - `context`: the guard compares the words of a name with the words of its module path. It
   reads the functions, types, constants and modules that the root module does not export.
   The path leaves out the words of the root's name and `ext`. An export by its own module or

@@ -148,3 +148,35 @@ file = "src/engine/newton.jl"
 text = "=== nothing"
 kind = "misfire"
 reason = "Each comparison tests the result of a call of the argument f or P where the call returns it, the guard's own remedy for a function that finds none; no nothing is an argument or a default of newton, and the guard cannot see the declaration of an argument. The author, 2026-12-01: 'a legitimate usage of comparing with nothing, because it is the product of a calculation that may legitimately result in nothing'."
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.VerbTricolon"
+file = "src/datamodel/builders.jl"
+text = "one index for the three cables, or one per cable, such as `(1, 2, 3)` or `1:3`"
+kind = "misfire"
+reason = "The rule read the noun phrases 'one index for the three cables' and 'one per cable' after a colon, together with the commas inside the example '(1, 2, 3)', as a series of three verb phrases; the span holds no verb and states one index for all cables or one per cable."
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.VerbTricolon"
+file = "src/datamodel/builders.jl"
+text = "one index for the `n` cables, or one per cable, such as `(1, 2, 3)` or `1:3`"
+kind = "misfire"
+reason = "The rule read a colon followed by three comma-separated items as a series of three verb phrases, but the span holds noun phrases (one index for all the cables, or one per cable) and the commas inside the code example `(1, 2, 3)` supplied the third item; no verb is in a series."
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.VerbTricolon"
+file = "src/datamodel/builders.jl"
+text = "one component: a part that [`@at`](@ref) places, or several, as `cores(...)...`"
+kind = "misfire"
+reason = "The rule read three comma-separated segments after the colon as three parallel verb phrases, but the sentence is one noun phrase with its alternative (a part that places, or several, as cores(...)... gives them), with two verbs in two relative clauses and no series of verbs."
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.VerbTricolon"
+file = "docs/build/reference.html"
+text = "one component: a part that @at places, or several, as cores(...)... gives them"
+kind = "misfire"
+reason = "The rule read the comma-separated segments after the colon as three parallel verb phrases, but the text is one noun phrase with its alternative (a part that places, or several, as cores(...)... gives them), with two verbs in two relative clauses and no series of verbs."

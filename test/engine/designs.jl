@@ -9,7 +9,7 @@
 
     @testset "a wire is its own tube" begin
         wire = coaxial(build(CableDesign, "insulated_wire",
-            Terminal(:core, Region(:core_metal, Circle(0.0425), copper)),
+            Terminal(:core, Region(:core_metal, Circular(0.0425), copper)),
             Region(:core_insulation, Offset(1.0e-3), polymer)))
         tube = only(wire.material)
         @test [only(wire.r_in), only(wire.r_ex)] ≈ [0.0, 0.0425]
@@ -24,17 +24,17 @@
         for (metal, ε) in ((copper, 1e-3), (copper, 1e-5), (copper, 1e-8), (steel, 1e-4))
             a = b * (1 - ε)
             design = build(CableDesign, "thin_tube",
-                Region(:bore, Circle(a), polymer),
-                Terminal(:core, Region(:tube, Annulus(a, b), metal)),
+                Region(:bore, Circular(a), polymer),
+                Terminal(:core, Region(:tube, Tubular(a, b), metal)),
                 Region(:jacket, Offset(1e-3), polymer))
             tube = only(coaxial(design).material)
             @test abs(tube.mu_r - metal.mu_r) <= 2eps(metal.mu_r)
         end
         a = b * (1 - 1e-5)
         design = build(CableDesign, "thin_tube",
-            Region(:bore, Circle(a), polymer),
+            Region(:bore, Circular(a), polymer),
             Terminal(:core,
-                Region(:tube, Annulus(a, ForwardDiff.Dual(b, 1.0)), copper)),
+                Region(:tube, Tubular(a, ForwardDiff.Dual(b, 1.0)), copper)),
             Region(:jacket, Offset(1e-3), polymer))
         tube = only(coaxial(design).material)
         @test abs(only(ForwardDiff.partials(tube.mu_r))) < 1e-20
@@ -43,7 +43,7 @@
     @testset "a wire inside a tube of its copper is a solid conductor" begin
         core = coaxial(build(CableDesign, "wire_and_tube",
             Terminal(:core,
-                Stack(Region(:core_wire, Circle(1.0e-3), copper),
+                Stack(Region(:core_wire, Circular(1.0e-3), copper),
                     Region(:core_tube, Offset(1.0e-3), copper)))))
         tube = only(core.material)
         @test [only(core.r_in), only(core.r_ex)] ≈ [0.0, 2.0e-3]
@@ -56,7 +56,7 @@
         for r in range(1e-3, 60e-3; length = 400)
             design = build(CableDesign, "solid_core",
                 Terminal(:core,
-                    Region(:core_metal, Circle(r, Placement(20e-3 + r, 0.0)), copper)),
+                    Region(:core_metal, Circular(r, Placement(20e-3 + r, 0.0)), copper)),
                 Region(:ins, Offset(8e-3), polymer))
             core = coaxial(design)
             tube = only(core.material)
@@ -67,7 +67,7 @@
 
     @testset "a lay over a strand at the radius 0 keeps it straight" begin
         strand = Repeat(CircularPattern(1; r = 0),
-            Region(:core_metal, Circle(0.0425), copper))
+            Region(:core_metal, Circular(0.0425), copper))
         laid = build(CableDesign, "laid_wire",
             Terminal(:core, Lay(Helix(LayRatio(12)), strand)),
             Region(:core_insulation, Offset(1.0e-3), polymer))
@@ -84,9 +84,9 @@
     # the rectangular core permeability below.
     @testset "the coaxial cables of the references" begin
         for (strand, core) in (
-            (Circle(1.5e-3),
+            (Circular(1.5e-3),
                 (2.3580693965940444e-8, 1.0588802203492307, 1.416791518882097)),
-            (Rectangle(3.0e-3, 3.0e-3),
+            (Rectangular(3.0e-3, 3.0e-3),
                 (1.8631839650067386e-8, 1.0034147138418703, 1.4073302667101928)))
             courses = [Lay(Helix(LayRatio(12)),
                            Repeat(CircularPattern(n; r = 3.0e-3k),
@@ -94,15 +94,15 @@
                        for (k, n) in enumerate((6, 12, 18))]
             armour = Lay(Helix(LayRatio(10)),
                 Repeat(CircularPattern(40; r = 26.5e-3),
-                    Region(:armour_wires, Circle(2.0e-3), steel)))
+                    Region(:armour_wires, Circular(2.0e-3), steel)))
             input = coaxial(build(CableDesign, "coaxial",
                 Terminal(:core,
-                    Group(Region(:core_fill, Circle(10.5e-3), air),
-                        Stack(Region(:core_centre, Circle(1.5e-3), copper), courses...))),
+                    Group(Region(:core_fill, Circular(10.5e-3), air),
+                        Stack(Region(:core_centre, Circular(1.5e-3), copper), courses...))),
                 Region(:core_semicon_inner, Offset(1.0e-3), semicon),
                 Region(:core_insulation, Offset(8.0e-3), polymer),
                 Region(:core_semicon_outer, Offset(1.0e-3), semicon),
-                Terminal(:sheath, Region(:sheath_copper, Annulus(20.5e-3, 21.5e-3), copper)),
+                Terminal(:sheath, Region(:sheath_copper, Tubular(20.5e-3, 21.5e-3), copper)),
                 Region(:sheath_bedding, Offset(3.0e-3), polymer),
                 Terminal(:armour,
                     Group(Region(:armour_fill, Offset(4.0e-3), air), armour)),
@@ -136,19 +136,19 @@
     @testset "wires smaller than their boundary leave the conductor its outline" begin
         courses = [Lay(Helix(LayRatio(12)),
                        Repeat(CircularPattern(n; r = 3.0e-3k),
-                           Region(Symbol(:core_strands_, k), Circle(1.4e-3), copper)))
+                           Region(Symbol(:core_strands_, k), Circular(1.4e-3), copper)))
                    for (k, n) in enumerate((6, 12, 18))]
         armour = Lay(Helix(LayRatio(10)),
             Repeat(CircularPattern(40; r = 26.5e-3),
-                Region(:armour_wires, Circle(2.0e-3), steel)))
+                Region(:armour_wires, Circular(2.0e-3), steel)))
         input = coaxial(build(CableDesign, "coaxial_circular_strands",
             Terminal(:core,
-                Group(Region(:core_fill, Circle(10.5e-3), air),
-                    Stack(Region(:core_centre, Circle(1.5e-3), copper), courses...))),
+                Group(Region(:core_fill, Circular(10.5e-3), air),
+                    Stack(Region(:core_centre, Circular(1.5e-3), copper), courses...))),
             Region(:core_semicon_inner, Offset(1.0e-3), semicon),
             Region(:core_insulation, Offset(8.0e-3), polymer),
             Region(:core_semicon_outer, Offset(1.0e-3), semicon),
-            Terminal(:sheath, Region(:sheath_copper, Annulus(20.5e-3, 21.5e-3), copper)),
+            Terminal(:sheath, Region(:sheath_copper, Tubular(20.5e-3, 21.5e-3), copper)),
             Region(:sheath_bedding, Offset(3.0e-3), polymer),
             Terminal(:armour, Group(Region(:armour_fill, Offset(4.0e-3), air), armour)),
             Region(:armour_jacket, Offset(4.0e-3), polymer)))
@@ -168,10 +168,10 @@
             compound = Material(:insulator, 1.0e14, eps_r)
             input = coaxial(build(CableDesign, "two_courses",
                 Terminal(:core,
-                    Stack(Region(:centre, Circle(2.0e-3), copper),
-                        wires(copper; shape = Circle(1.0e-3), n = 6,
+                    Stack(Region(:centre, Circular(2.0e-3), copper),
+                        wires(copper; shape = Circular(1.0e-3), n = 6,
                             lay = LayRatio(12), fill = air, tag = :inner),
-                        wires(copper; shape = Circle(1.0e-3), n = 12,
+                        wires(copper; shape = Circular(1.0e-3), n = 12,
                             lay = LayRatio(12), fill = compound, tag = :outer))),
                 Region(:ins, Offset(2.0e-3), polymer),
                 Terminal(:screen, Region(:screen, Offset(0.5e-3), copper)),
@@ -190,11 +190,11 @@
         input = coaxial(build(CableDesign, "covered",
             Terminal(:core,
                 Stack(
-                    Group(Region(:fill, Circle(3.0e-3), compound),
-                        Stack(Region(:centre, Circle(1.0e-3), copper),
+                    Group(Region(:fill, Circular(3.0e-3), compound),
+                        Stack(Region(:centre, Circular(1.0e-3), copper),
                             Lay(Helix(LayRatio(12)),
                                 Repeat(CircularPattern(6; r = 2.0e-3),
-                                    Region(:w, Circle(1.0e-3), copper))))),
+                                    Region(:w, Circular(1.0e-3), copper))))),
                     Region(:tube, Offset(1.0e-3), copper))),
             Region(:ins, Offset(2.0e-3), polymer),
             Terminal(:screen, Region(:screen, Offset(0.5e-3), copper)),
@@ -214,8 +214,8 @@
         local polymer = Material(:insulator, 1.0e14, 2.5)
         input = coaxial(build(CableDesign, "square",
             Terminal(:core,
-                Group(Region(:fill, Rectangle(20.0e-3, 20.0e-3), polymer),
-                    Region(:wire, Circle(5.0e-3), copper))),
+                Group(Region(:fill, Rectangular(20.0e-3, 20.0e-3), polymer),
+                    Region(:wire, Circular(5.0e-3), copper))),
             Region(:ins, Offset(2.0e-3), polymer)))
         r_e = 80.0e-3 / 2π
         r_i = sqrt(r_e^2 - 400.0e-6 / π)
@@ -229,12 +229,12 @@
         relative = map((1, -1)) do dir
             courses = [Lay(Helix(LayRatio(12); dir = k == 2 ? dir : 1),
                            Repeat(CircularPattern(n; r = 3.0e-3k),
-                               Region(Symbol(:core_strands_, k), Circle(1.5e-3), copper)))
+                               Region(Symbol(:core_strands_, k), Circular(1.5e-3), copper)))
                        for (k, n) in enumerate((6, 12))]
             core = coaxial(build(CableDesign, "core",
                 Terminal(:core,
-                    Group(Region(:core_fill, Circle(7.5e-3), air),
-                        Stack(Region(:core_centre, Circle(1.5e-3), copper), courses...))),
+                    Group(Region(:core_fill, Circular(7.5e-3), air),
+                        Stack(Region(:core_centre, Circular(1.5e-3), copper), courses...))),
                 Region(:core_insulation, Offset(8.0e-3), polymer)))
             return only(core.mu_r_ins)
         end
@@ -248,8 +248,8 @@
         a = 1.0e-3
         design = build(CableDesign, "bar",
             Terminal(:core,
-                stranded(copper; shape = Circle(a), n = (1, 6), lay = LayRatio(14),
-                    boundary = Rectangle(7.0e-3, 6.2e-3), fill = air)),
+                stranded(copper; shape = Circular(a), n = (1, 6), lay = LayRatio(14),
+                    boundary = Rectangular(7.0e-3, 6.2e-3), fill = air)),
             Region(:insulation, Offset(1.0e-3), polymer))
         ℓ = hypot(1, π / 14)
         N = 6 / ℓ / (1 + 6 / ℓ) / (2 * 2a * 14)
@@ -261,15 +261,15 @@
 
     @testset "designs without coaxial tubes" begin
         strands = Lay(Helix(LayRatio(12)),
-            Repeat(CircularPattern(6; r = 1.0e-3), Region(:core_wires, Circle(0.5e-3), copper)))
+            Repeat(CircularPattern(6; r = 1.0e-3), Region(:core_wires, Circular(0.5e-3), copper)))
         core = Stack(
             Terminal(:core,
-                Group(Region(:core_fill, Circle(1.5e-3), air),
-                    Stack(Region(:core_centre, Circle(0.5e-3), copper), strands))),
+                Group(Region(:core_fill, Circular(1.5e-3), air),
+                    Stack(Region(:core_centre, Circular(0.5e-3), copper), strands))),
             Region(:core_insulation, Offset(1.0e-3), polymer),
             Terminal(:screen, Region(:core_screen, Offset(0.5e-3), copper)))
         cores = Repeat(CircularPattern(3; r = 3.5e-3), core)
-        pipe = Region(:pipe_fill, Circle(6.5e-3), polymer)
+        pipe = Region(:pipe_fill, Circular(6.5e-3), polymer)
         three = coaxial(build(CableDesign, "three_cores", Enclosure(pipe, cores)))
         @test three.stacks == [7:6, 1:2, 3:4, 5:6]
         @test length(three.positions) == 4 && three.positions[1] == (0.0, 0.0)
@@ -279,14 +279,14 @@
         warm = Material(:conductor, 1.7241e-8, 1, 1, 25, 0.00393)
         @test_throws ArgumentError make_blueprint(build(CableDesign, "two_temperatures",
             Terminal(:core,
-                Stack(Region(:core_wire, Circle(1.0e-3), copper),
+                Stack(Region(:core_wire, Circular(1.0e-3), copper),
                     Region(:core_tube, Offset(1.0e-3), warm)))))
     end
 
     # A sector conductor takes Ametani's tube of its area and perimeter. The layer around it
     # has the thickness of its offset.
     @testset "a sector core is the tube of its area and perimeter" begin
-        sector = LineCableModels.Sector(
+        sector = LineCableModels.SectorShaped(
             0, 10.0e-3, 2π / 3, 1.0e-3 / sin(π / 3), 1.5e-3, Placement(0, 0))
         input = coaxial(build(CableDesign, "sector_core",
             Terminal(:core, Region(:core, sector, copper)),
@@ -302,10 +302,12 @@
 
     # A screen that an offset declares around a sector core is the tube of its thickness. The
     # tube has the resistance and the geometric mean radius of the cross-section of the
-    # screen. The values are those of the commit 3e15c5a1b.
+    # screen. `gmd` holds the logarithm of a geometric mean radius to 1e-6, and the tube's
+    # permeability is four times that logarithm's difference, so it holds to 4e-6. The
+    # values are those of the commit 3e15c5a1b.
     @testset "a screen around a sector core is the tube of its thickness" begin
         aluminum = Material(:conductor, 2.8264e-8, 1, 1, 20, 0.00429)
-        sector = LineCableModels.Sector(
+        sector = LineCableModels.SectorShaped(
             0, 10.24e-3, deg2rad(119.0), 1.1e-3 / sind(60), 1.02e-3, Placement(0, 0))
         input = coaxial(build(CableDesign, "screened_sector",
             Terminal(:core, Region(:core, sector, aluminum)),
@@ -316,14 +318,14 @@
         @test input.r_ex ≈ [5.84878960554347e-3, 7.1487896055434695e-3] rtol = 1e-12
         @test [medium.rho for medium in input.material] ≈ [2.8264e-8, 1.7241e-8] rtol = 1e-12
         @test [medium.mu_r for medium in input.material] ≈
-              [1.749196663688495, 5.401337489441598] rtol = 1e-12
+              [1.749196663688495, 5.401337489441598] atol = 4e-6
     end
 
     # A sector core lies in a fill whose container is the outline of the sector at 2 mm. The
     # conductor is that container, with the resistance of the sector. Ametani's cylinder has
     # the perimeter of the container, and the fill is no layer.
     @testset "a sector core in a fill is the container of the fill" begin
-        sector = LineCableModels.Sector(
+        sector = LineCableModels.SectorShaped(
             0, 10.0e-3, 2π / 3, 1.0e-3 / sin(π / 3), 1.5e-3, Placement(0, 0))
         container = LineCableModels.resolve(sector, Offset(2.0e-3)).outer
         input = coaxial(build(CableDesign, "inside",
@@ -343,10 +345,10 @@
     @testset "the conductor of a stranded sector is the sector" begin
         aluminum = Material(:conductor, 2.8264e-8, 1, 1, 20, 0.00429)
         pvc = Material(:insulator, Inf, 8.0)
-        wedge = LineCableModels.Sector(
+        wedge = LineCableModels.SectorShaped(
             0, 10.24e-3, deg2rad(119.0), 1.1e-3 / sind(60), 1.02e-3, Placement(0, 0))
         function strands(a)
-            wire = Region(:wires, Circle(a), aluminum)
+            wire = Region(:wires, Circular(a), aluminum)
             arcs = [Repeat(CircularPattern(n; r, start_angle = -φ, span = 2φ), wire)
                     for (n, r, φ) in (
                 (3, 4.99e-3, 0.594), (5, 7.09e-3, 0.731), (8, 9.19e-3, 0.8029))]
@@ -372,12 +374,12 @@
         member = Terminal(:core,
             Stack(strands(1.05e-3), Region(:insulation, Offset(1.1e-3), pvc)))
         cable = build(CableDesign, "three_sectors",
-            Enclosure(Region(:filler, Circle(r_center - r_wire), pvc),
+            Enclosure(Region(:filler, Circular(r_center - r_wire), pvc),
                 cores(member; r = 0, names = (:a, :b, :c))),
             Terminal(:neutral,
                 Group(Region(:neutral_fill, Offset(2r_wire), pvc),
                     Repeat(CircularPattern(30; r = Offset(0)),
-                        Region(:neutral_wires, Circle(r_wire), copper)))),
+                        Region(:neutral_wires, Circular(r_wire), copper)))),
             Region(:jacket, Offset(2.1e-3), pvc))
         input = coaxial(cable)
         @test [input.r_in[1:3] input.r_ex[1:3]] ≈ repeat([r_i r_e], 3) rtol = 1e-9
@@ -414,9 +416,9 @@
                 CoaxialFormulation())
         end
         a = 10.0e-3
-        circle = result(Circle(a))
+        circle = result(Circular(a))
         for ε in (1.0e-2, 1.0e-6, 1.0e-10)
-            ellipse = result(LineCableModels.Ellipse(a * (1 + ε), a))
+            ellipse = result(LineCableModels.Elliptic(a * (1 + ε), a))
             @test maximum(abs, ellipse.Z - circle.Z) <= 0.07ε * maximum(abs, circle.Z)
             @test maximum(abs, ellipse.Y - circle.Y) <= 0.35ε * maximum(abs, circle.Y)
         end
@@ -431,12 +433,12 @@
         function result(container)
             courses = [Lay(Helix(LayRatio(12)),
                            Repeat(CircularPattern(n; r = 3.0e-3k),
-                               Region(Symbol(:wires_, k), Circle(1.4e-3), copper)))
+                               Region(Symbol(:wires_, k), Circular(1.4e-3), copper)))
                        for (k, n) in enumerate((6, 12, 18))]
             design = build(CableDesign, "core",
                 Terminal(:core,
                     Group(Region(:core_fill, container, air),
-                        Stack(Region(:center, Circle(1.4e-3), copper), courses...))),
+                        Stack(Region(:center, Circular(1.4e-3), copper), courses...))),
                 Region(:insulation, Offset(8.0e-3), polymer),
                 Terminal(:sheath, Region(:sheath, Offset(1.0e-3), copper)),
                 Region(:jacket, Offset(3.0e-3), polymer))
@@ -448,9 +450,9 @@
                 CoaxialFormulation())
         end
         b = 10.5e-3
-        circle = result(Circle(b))
+        circle = result(Circular(b))
         for ε in (1.0e-2, 1.0e-6, 1.0e-10)
-            ellipse = result(LineCableModels.Ellipse(b * (1 + ε), b))
+            ellipse = result(LineCableModels.Elliptic(b * (1 + ε), b))
             @test maximum(abs, ellipse.Z - circle.Z) <= 0.055ε * maximum(abs, circle.Z)
             @test maximum(abs, ellipse.Y - circle.Y) <= 0.28ε * maximum(abs, circle.Y)
         end
@@ -462,7 +464,7 @@
         polyester = material(kind = :insulator, rho = 1.0e15, eps_r = 3.3, tan_delta = 2.0e-3)
         compound = material(kind = :insulator, rho = 1.0e13, eps_r = 2.2, tan_delta = 5.0e-4)
         input = coaxial(build(CableDesign, "open_tape",
-            Terminal(:core, Region(:core, Circle(10.0e-3), copper)),
+            Terminal(:core, Region(:core, Circular(10.0e-3), copper)),
             tape(polyester; w = 10.0e-3, t = 0.2e-3, lay = LayRatio(10), fill = compound),
             Region(:insulation, Offset(1.0e-3), polymer)))
         @test length(input.dielectric_material) == 2
@@ -491,13 +493,13 @@
         compound = material(kind = :insulator, rho = 1.0e13, eps_r = 2.2, tan_delta = 5.0e-4)
         part = tape(polyester; w = 10.0e-3, t = 0.2e-3, lay = LayRatio(10), fill = compound)
         interval = coaxial(build(CableDesign, "interval_tape",
-            Terminal(:core, Region(:core, Circle(7.0e-3), copper)),
+            Terminal(:core, Region(:core, Circular(7.0e-3), copper)),
             part, Region(:insulation, Offset(1.0e-3), polymer)))
         d = 2 * 3.0e-3 / sqrt(3)
-        core = Stack(Terminal(:core, Region(:core, Circle(2.0e-3), copper)),
+        core = Stack(Terminal(:core, Region(:core, Circular(2.0e-3), copper)),
             Region(:insulation, Offset(1.0e-3), polymer))
         cable = Stack(
-            Enclosure(Region(:cable_fill, Circle(7.0e-3), air),
+            Enclosure(Region(:cable_fill, Circular(7.0e-3), air),
                 Tuple(Placement(d * cos(θ), d * sin(θ)) => core
                 for θ in (π / 2, 7π / 6, 11π / 6))),
             part, Region(:cable_jacket, Offset(1.0e-3), polymer))
@@ -537,15 +539,15 @@
     # Construction 10. The cores lie at their centroids. The root has no conductor, so its fill
     # and its common jacket form its interior.
     @testset "the cores of a three-core sector cable sit at their centroids" begin
-        sector = LineCableModels.Sector(
+        sector = LineCableModels.SectorShaped(
             0, 10.0e-3, 2π / 3, 1.0e-3 / sin(π / 3), 1.5e-3, Placement(0, 0))
         c = first(LineCableModels.centroid(sector))
-        core = LineCableModels.Sector(
+        core = LineCableModels.SectorShaped(
             0, 10.0e-3, 2π / 3, 1.0e-3 / sin(π / 3), 1.5e-3, Placement(-c, 0))
         angles = (0, 2π / 3, 4π / 3)
         input = coaxial(build(CableDesign, "three_sector_cores",
             Stack(
-                Enclosure(Region(:fill, Circle(11.0e-3), air),
+                Enclosure(Region(:fill, Circular(11.0e-3), air),
                     Tuple(Placement(c * cos(φ),
                               c * sin(φ),
                               φ) => Stack(
@@ -573,13 +575,13 @@
     @testset "the blueprint of three coaxials in a pipe has their rows" begin
         d = 2 * 22.0e-3 / sqrt(3)
         θs = (π / 2, 7π / 6, 11π / 6)
-        coax = Stack(Terminal(:core, Region(:core, Circle(10.0e-3), copper)),
+        coax = Stack(Terminal(:core, Region(:core, Circular(10.0e-3), copper)),
             Region(:insulation, Offset(8.0e-3), polymer),
             Terminal(:screen, Region(:screen, Offset(1.0e-3), copper)),
             Region(:jacket, Offset(3.0e-3), polymer))
         design = build(CableDesign, "pipe",
             Stack(
-                Enclosure(Region(:fill, Circle(22.0e-3 * (1 + 2 / sqrt(3))), air),
+                Enclosure(Region(:fill, Circular(22.0e-3 * (1 + 2 / sqrt(3))), air),
                     Tuple(Placement(d * cos(θ), d * sin(θ)) => coax for θ in θs)),
                 Terminal(:pipe, Region(:pipe, Offset(8.0e-3), steel)),
                 Region(:coating, Offset(3.0e-3), polymer)))
@@ -637,7 +639,7 @@
         offset = 2 * 28.0e-3 / sqrt(3)
         angles = (0.0, 2π / 3, 4π / 3)
         names = (:a, :b, :c)
-        off = Circle(19.5e-3, Placement(offset, 0.0))
+        off = Circular(19.5e-3, Placement(offset, 0.0))
         turned = Tuple(Placement(0.0,
                            0.0,
                            θ) => Stack(
@@ -647,12 +649,12 @@
         placed = Tuple(Placement(offset * cos(θ),
                            offset * sin(θ),
                            θ) => Stack(
-                           Terminal(name, Region(name, Circle(19.5e-3), copper)),
+                           Terminal(name, Region(name, Circular(19.5e-3), copper)),
                            Region(Symbol(name, :_insulation), Offset(8.5e-3), polymer))
         for (name, θ) in zip(names, angles))
         pipe,
         own = [coaxial(build(CableDesign, "pipe_type",
-                   Enclosure(Region(:filler, Circle(62.0e-3), polymer), members),
+                   Enclosure(Region(:filler, Circular(62.0e-3), polymer), members),
                    Terminal(:pipe, Region(:pipe, Offset(3.0e-3), steel)),
                    Region(:jacket, Offset(5.0e-3), polymer)))
                for members in (turned, placed)]
@@ -684,10 +686,10 @@
     # weighs the two by their areas, π mm² and 13.3125π mm², equal to the bit on Julia 1.12.7.
     # The tape is the annulus outside the filler.
     @testset "an interior is its filler and the annuli outside it" begin
-        wire = Stack(Terminal(:core, Region(:core, Circle(0.5e-3), copper)),
+        wire = Stack(Terminal(:core, Region(:core, Circular(0.5e-3), copper)),
             Region(:insulation, Offset(0.25e-3), polymer))
         input = coaxial(build(
-            CableDesign, "rod", Region(:rod, Circle(1.0e-3), polymer),
+            CableDesign, "rod", Region(:rod, Circular(1.0e-3), polymer),
             Enclosure(Region(:fill, Offset(3.0e-3), air),
                 Tuple(Placement(2.5e-3 * cos(θ), 2.5e-3 * sin(θ)) => wire
                 for θ in (0.0, 2π / 3, 4π / 3))),
@@ -712,15 +714,15 @@
     @testset "a sub-cable with no conductor of its own gives its members and regions to its container" begin
         d = 2 * 3.0e-3 / sqrt(3)
         angles = (π / 2, 7π / 6, 11π / 6)
-        core = Stack(Terminal(:core, Region(:core, Circle(2.0e-3), copper)),
+        core = Stack(Terminal(:core, Region(:core, Circular(2.0e-3), copper)),
             Region(:insulation, Offset(1.0e-3), polymer))
         cable = Stack(
-            Enclosure(Region(:cable_fill, Circle(7.0e-3), air),
+            Enclosure(Region(:cable_fill, Circular(7.0e-3), air),
                 Tuple(Placement(d * cos(θ), d * sin(θ)) => core for θ in angles)),
             Region(:cable_jacket, Offset(1.0e-3), polymer))
         for x in (2.0e-3, 0.0)
             input = coaxial(build(CableDesign, "duct",
-                Enclosure(Region(:duct_fill, Circle(12.0e-3), air),
+                Enclosure(Region(:duct_fill, Circular(12.0e-3), air),
                     (Placement(x, 0.0) => cable,)),
                 Terminal(:duct, Region(:duct, Offset(2.0e-3), steel)),
                 Region(:coating, Offset(1.0e-3), polymer)))
@@ -747,20 +749,20 @@
     # A sub-cable before a core gives the pipe's members in conductor order.
     # Measured: the pipe lists rows 3, 4, and 5, in that order.
     @testset "a sub-cable before a core gives its container members in conductor order" begin
-        wires = [Stack(Terminal(name, Region(name, Circle(1.5e-3), copper)),
+        wires = [Stack(Terminal(name, Region(name, Circular(1.5e-3), copper)),
                      Region(Symbol(name, :_insulation), Offset(0.5e-3), polymer))
                  for name in (:w1, :w2)]
         cable = Stack(
-            Enclosure(Region(:t_fill, Circle(6.0e-3), air),
+            Enclosure(Region(:t_fill, Circular(6.0e-3), air),
                 (Placement(3.0e-3, 0.0) => wires[1],
                     Placement(-3.0e-3, 0.0) => wires[2])),
             Region(:t_jacket, Offset(1.0e-3), air))
-        core = Stack(Terminal(:core, Region(:core, Circle(6.0e-3), copper)),
+        core = Stack(Terminal(:core, Region(:core, Circular(6.0e-3), copper)),
             Region(:core_insulation, Offset(2.0e-3), polymer))
         members = [Placement(-12.0e-3, 0.0) => cable,
             Placement(14.0e-3, 0.0) => core]
         input = coaxial(build(CableDesign, "pipe",
-            Enclosure(Region(:fill, Circle(30.0e-3), air), Tuple(members)),
+            Enclosure(Region(:fill, Circular(30.0e-3), air), Tuple(members)),
             Terminal(:pipe, Region(:pipe, Offset(3.0e-3), steel)),
             Region(:coating, Offset(2.0e-3), polymer)))
         @test input.members == [[3, 4, 5], Int[], Int[], Int[], Int[]]
@@ -774,12 +776,12 @@
     @testset "a fill around a rod and the wires of a terminal gives a tube from the axis" begin
         courses = [Lay(Helix(LayRatio(12)),
                        Repeat(CircularPattern(n; r = 3.0e-3k),
-                           Region(Symbol(:wires_, k), Circle(1.5e-3), copper)))
+                           Region(Symbol(:wires_, k), Circular(1.5e-3), copper)))
                    for (k, n) in enumerate((6, 12))]
         input = coaxial(build(CableDesign, "rod",
             Terminal(:core,
-                Group(Region(:core_fill, Circle(7.5e-3), air),
-                    Stack(Region(:rod, Circle(1.5e-3), polymer), courses...))),
+                Group(Region(:core_fill, Circular(7.5e-3), air),
+                    Stack(Region(:rod, Circular(1.5e-3), polymer), courses...))),
             Region(:insulation, Offset(3.0e-3), polymer)))
         @test [only(input.r_in), only(input.r_ex)] ≈ [0, 7.5e-3] rtol = 1e-12
         resistance = copper.rho * sqrt(1 + (π / 12)^2) / (18π * 1.5e-3^2)
@@ -789,11 +791,11 @@
     # Construction 21: one insulated core in a steel pipe, on its axis and 6 mm off it. The
     # pipe's fill is the filler of the root, from its axis to the pipe.
     @testset "a single core in a pipe has the pipe's fill as its filler" begin
-        core = Stack(Terminal(:core, Region(:core, Circle(10.0e-3), copper)),
+        core = Stack(Terminal(:core, Region(:core, Circular(10.0e-3), copper)),
             Region(:insulation, Offset(2.0e-3), polymer))
         for offset in (0.0, 6.0e-3)
             input = coaxial(build(CableDesign, "pipe",
-                Enclosure(Region(:fill, Circle(30.0e-3), air),
+                Enclosure(Region(:fill, Circular(30.0e-3), air),
                     (Placement(offset, 0.0) => core,)),
                 Terminal(:pipe, Region(:pipe, Offset(3.0e-3), steel)),
                 Region(:coating, Offset(2.0e-3), polymer)))
@@ -808,12 +810,12 @@
     # Construction 20: one coaxial in a steel pipe, on its axis and 5 mm off it. The filler is
     # the pipe's fill, from the axis to the pipe.
     @testset "the filler of a pipe reaches from its axis to the pipe" begin
-        coax = Stack(Terminal(:core, Region(:core, Circle(10.0e-3), copper)),
+        coax = Stack(Terminal(:core, Region(:core, Circular(10.0e-3), copper)),
             Region(:insulation, Offset(8.0e-3), polymer),
             Terminal(:screen, Region(:screen, Offset(1.0e-3), copper)),
             Region(:jacket, Offset(3.0e-3), polymer))
         for offset in (0.0, 5.0e-3)
-            enclosure = Enclosure(Region(:fill, Circle(30.0e-3), air),
+            enclosure = Enclosure(Region(:fill, Circular(30.0e-3), air),
                 (Placement(offset, 0.0) => coax,))
             input = coaxial(build(CableDesign, "pipe",
                 Stack(enclosure, Terminal(:pipe, Region(:pipe, Offset(8.0e-3), steel)),
@@ -847,7 +849,7 @@
         for (members, container) in ((flexible, 5.5e-3), (pilot, 4.0e-3), (control, 8.0e-3))
             names = [member.name for (place, member) in members]
             cable = build(CableDesign, "cores",
-                Enclosure(Region(:filler, Circle(container), pvc), Tuple(members)),
+                Enclosure(Region(:filler, Circular(container), pvc), Tuple(members)),
                 jacket(pvc; t = 1.5e-3))
             @test [row.name for row in cable.terminals] == names
             at = Placement(0.0, -1.0)
@@ -889,9 +891,11 @@
                    for (name, x) in ((:a, -18.0e-3), (:b, 0.0), (:c, 18.0e-3))]
         components = Tuple(members)
         w, h, t = 60.0e-3, 30.0e-3, 3.0e-3
-        ducts = [build(CableDesign, "duct", duct(air; shape = Rectangle(w, h), components),
+        ducts = [build(
+                     CableDesign, "duct", duct(air; shape = Rectangular(w, h), components),
                      layers...) for layers in ((jacket(polymer; t, tag = :wall),), ())]
-        trunk = build(CableDesign, "trunk", duct(air; shape = Rectangle(w, h), components),
+        trunk = build(
+            CableDesign, "trunk", duct(air; shape = Rectangular(w, h), components),
             Terminal(:trunk, sheath(aluminum; t, tag = :trunk)), jacket(polymer; t = 2.0e-3))
         input = coaxial(trunk)
         c = (w + h) / π
@@ -903,9 +907,9 @@
         wall = only(placed for placed in trunk.regions if placed.source.tag == :trunk)
         @test π * (input.r_ex[4]^2 - input.r_in[4]^2) ≈ area(wall.shape) rtol = 1e-12
         @test 2π * input.r_ex[4] ≈ perimeter(boundary(wall.shape)) rtol = 1e-12
-        tube = build(CableDesign, "tube", duct(air; shape = Circle(c), components),
+        tube = build(CableDesign, "tube", duct(air; shape = Circular(c), components),
             Terminal(:trunk,
-                Region(:trunk, Annulus(c, c + t), aluminum.rho / area(wall.shape),
+                Region(:trunk, Tubular(c, c + t), aluminum.rho / area(wall.shape),
                     LineCableModels.DataModel.gmr(wall.shape, aluminum.mu_r),
                     aluminum.T0, aluminum.alpha)),
             jacket(polymer; t = 2.0e-3))
@@ -949,9 +953,9 @@
     @testset "the blueprints of the cables of one core are circles and annuli" begin
         oil = Material(:insulator, 1.0e12, 2.2)
         a, b, w, t = 1.5e-3, 0.5e-3, 10.0e-3, 0.1e-3
-        strands = stranded(copper; shape = Circle(a), n = (1, 6, 12), lay = LayRatio(12),
-            boundary = Circle(5a), fill = air)
-        hollow = stranded(copper; shape = Circle(a), n = (12, 18), lay = LayRatio(12),
+        strands = stranded(copper; shape = Circular(a), n = (1, 6, 12), lay = LayRatio(12),
+            boundary = Circular(5a), fill = air)
+        hollow = stranded(copper; shape = Circular(a), n = (12, 18), lay = LayRatio(12),
             boundary = Offset(4a), fill = oil)
         solid_wire = @design "solid_wire" begin
             @terminal :core begin
@@ -981,7 +985,7 @@
             end
         end
         tube_and_filler = @design "tube_and_filler" begin
-            filler(oil; shape = Circle(5.0e-3))
+            filler(oil; shape = Circular(5.0e-3))
             @terminal :core begin
                 solid(copper; shape = Offset(5.0e-3))
                 insulation(polymer; t = 8.0e-3)
@@ -996,12 +1000,12 @@
             @terminal :core begin
                 core(copper; r = a)
                 stranded(
-                    copper; shape = Rectangle(2a, 2a), n = (6, 12), lay = LayRatio(12),
+                    copper; shape = Rectangular(2a, 2a), n = (6, 12), lay = LayRatio(12),
                     boundary = Offset(4a), fill = air)
             end
         end
         strands_and_filler = @design "strands_and_filler" begin
-            filler(oil; shape = Circle(4a))
+            filler(oil; shape = Circular(4a))
             @terminal :core begin
                 hollow
             end
@@ -1013,7 +1017,7 @@
             end
         end
         insulated_hollow = @design "insulated_strands_and_filler" begin
-            filler(oil; shape = Circle(4a))
+            filler(oil; shape = Circular(4a))
             @terminal :core begin
                 hollow
                 insulation(polymer; t = 8.0e-3)
@@ -1027,7 +1031,7 @@
                 insulation(polymer; t = 8.0e-3)
             end
             @terminal :screen begin
-                wires(copper; shape = Circle(b), n = 40, lay = LayRatio(10), fill = air,
+                wires(copper; shape = Circular(b), n = 40, lay = LayRatio(10), fill = air,
                     tag = :screen)
                 tape(copper; w, t, lay = LayRatio(10))
                 jacket(polymer; t = 2.0e-3)
@@ -1059,7 +1063,7 @@
         for (design, tubes, layers, R) in cases
             # The regions of the blueprint of a round cable are circles and annuli.
             blueprint = make_blueprint(design)
-            @test all(placed -> placed.shape isa Union{Circle, Annulus}, blueprint.regions)
+            @test all(placed -> placed.shape isa Union{Circular, Tubular}, blueprint.regions)
             # A cable that declares the regions of the blueprint has the same blueprint,
             # except the permeability of each interval. The turns of a laid conductor enter
             # that permeability alone, and no region contains them.
@@ -1098,7 +1102,7 @@
     # x86_64 Linux, as the largest entry from ε = 1e-1 down to 1e-10: at most 0.044 ε for Z
     # and 0.218 ε for Y.
     @testset "a tube on a filler that is not round is the cylinder of its cross-section" begin
-        bar = filler(polymer; shape = Rectangle(10.0e-3, 5.0e-3))
+        bar = filler(polymer; shape = Rectangular(10.0e-3, 5.0e-3))
         tube = Terminal(:tube, sheath(copper; t = 1.0e-3))
         design = build(CableDesign, "hollow_bar", bar, tube, jacket(polymer; t = 2.0e-3))
         input = coaxial(design)
@@ -1124,9 +1128,9 @@
                 CoaxialFormulation())
         end
         a = 5.0e-3
-        circle = result(Circle(a))
+        circle = result(Circular(a))
         for ε in (1.0e-2, 1.0e-6, 1.0e-10)
-            ellipse = result(LineCableModels.Ellipse(a * (1 + ε), a))
+            ellipse = result(LineCableModels.Elliptic(a * (1 + ε), a))
             @test maximum(abs, ellipse.Z - circle.Z) <= 0.05ε * maximum(abs, circle.Z)
             @test maximum(abs, ellipse.Y - circle.Y) <= 0.22ε * maximum(abs, circle.Y)
         end
@@ -1143,7 +1147,7 @@
         lead = Material(:conductor, 2.14e-7, 1, 1, 20, 0.004)
         iron = Material(:conductor, 1.0e-7, 1, 300, 20, 0.005)
         function results(rod, tube)
-            inner = Region(:rod, Circle(10.0e-3), rod)
+            inner = Region(:rod, Circular(10.0e-3), rod)
             outer = Region(:tube, Offset(2.0e-3), tube)
             merged = build(CableDesign, "merged", Terminal(:core, Stack(inner, outer)),
                 Region(:insulation, Offset(5.0e-3), polymer))

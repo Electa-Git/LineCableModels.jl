@@ -90,13 +90,56 @@ macro at(design, coordinates, connection...)
 end
 
 """
+    @duct material key = value ... begin
+        parts...
+    end
+
+Declare a duct of `material` around the parts of the block, as
+[`duct`](@ref)`(material; key = value, ..., components = (parts...,))` does. Each line of the
+block is one component: a part that [`@at`](@ref) places, or several, as `cores(...)...`
+gives them.
+
+# Arguments
+
+- `material`: material of the fill.
+- `key = value`: keywords of [`duct`](@ref), such as `shape` and `tag`.
+- `parts`: the components, each on its own line of the block.
+
+# Returns
+
+- An [`Enclosure`](@ref) of the fill region around the parts.
+
+# Examples
+
+```jldoctest
+copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
+polyethylene = Material(:insulator, 1.0e14, 2.3)
+phase = Stack(core(copper; r = 2.0e-3), insulation(polyethylene; t = 1.0e-3)) # [m]
+pair = @design "pair" begin
+    @duct polyethylene shape = Circular(7.0e-3) tag = :filler begin # [m]
+        @at Terminal(:a, phase) (-3.5e-3, 0.0)
+        @at Terminal(:b, phase) (3.5e-3, 0.0)
+    end
+end
+@assert r_ex(pair.outer) ≈ 7.0e-3
+# output
+```
+"""
+macro duct(material, arguments...)
+    keywords = [Expr(:kw, assignment.args[1], esc(assignment.args[2]))
+                for assignment in arguments[1:(end - 1)]]
+    parts = [esc(part) for part in last(arguments).args if !(part isa LineNumberNode)]
+    return :($duct($(esc(material)); $(keywords...), components = ($(parts...),)))
+end
+
+"""
     @system id line_length = value begin
         cables...
     end
 
 Build the system `id` of the cables of a line, as [`build`](@ref)`(CableSystem, …)` does.
-Each line of the block is one cable: a design placed with [`@at`](@ref), with the conductor
-index of each of its terminals.
+Each line of the block is a design that [`@at`](@ref) places, or the cables of a formation,
+[`@trefoil`](@ref) or [`@flat`](@ref), with the conductor index of each terminal.
 
 # Arguments
 
@@ -129,13 +172,129 @@ macro system(id, line_length, block)
     lines = [esc(line) for line in block.args if !(line isa LineNumberNode)]
     keyword = Expr(:kw, line_length.args[1], esc(line_length.args[2]))
     return quote
-        let cables = ($(lines...),)
+        let cables = vcat($(lines...))
             $build($CableSystem, [cable.first.second for cable in cables],
                 [cable.first.first for cable in cables];
                 connections = [cable.second for cable in cables], id = $(esc(id)),
                 $keyword)
         end
     end
+end
+
+"""
+    @trefoil design (x, y) spacing = value name = index ...
+
+In a [`@system`](@ref) block, place three cables of `design` in a trefoil about the point
+`(x, y)` \\[m\\], as [`trefoil`](@ref)`(design; spacing, at = Placement(x, y))` places them.
+Each `name = index` gives the conductor index of the terminal `name`: one index for the
+three cables, or one per cable, such as `(1, 2, 3)` or `1:3`.
+
+# Arguments
+
+- `design`: design of the three cables.
+- `(x, y)` or `(x, y, φ)`: coordinates \\[m\\] and angle \\[rad\\] of the center.
+- `spacing`: distance between the centers of neighbors \\[m\\].
+- `name = index`: conductor index of the terminal `name`, as
+  [`build`](@ref)`(CableSystem, …)` takes it in a connection.
+
+# Returns
+
+- A vector of the three cables, each the pair of its placed design and its connection, as
+  [`@at`](@ref) gives one.
+
+# Errors
+
+- Throws `DimensionMismatch` when an index gives neither one value nor one per cable.
+- Throws `DomainError` when `spacing` is less than the outer diameter of `design`.
+
+# Examples
+
+```jldoctest
+copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
+wire = @design "bare_wire" begin
+    @terminal :core begin
+        core(copper; r = 4.0e-3) # [m]
+    end
+end
+circuit = @system "circuit" line_length = 1000.0 begin
+    @trefoil wire (0.0, -1.0) spacing = 0.1 core = (1, 2, 3) # [m]
+end
+@assert [row.connection for row in circuit.terminals] == [1, 2, 3]
+# output
+```
+"""
+macro trefoil(design, coordinates, assignments...)
+    formation = [Expr(:kw, a.args[1], esc(a.args[2]))
+                 for a in assignments
+                 if a.args[1] === :spacing]
+    terminals = [a for a in assignments if a.args[1] !== :spacing]
+    return :(let design = $(esc(design))
+        broadcast(
+            (placement,
+                indices...) -> (placement => design) => NamedTuple{$(Tuple(a.args[1]
+            for a in terminals))}(indices),
+            $trefoil(design; $(formation...), at = $Placement($(map(esc, coordinates.args)...))),
+            $(map(a -> esc(a.args[2]), terminals)...))
+    end)
+end
+
+"""
+    @flat design (x, y) n = count spacing = value [angle = value] name = index ...
+
+In a [`@system`](@ref) block, place `n` cables of `design` in a flat formation about the
+point `(x, y)` \\[m\\], as [`flat`](@ref)`(design; n, spacing, angle, at = Placement(x, y))`
+places them. Each `name = index` gives the conductor index of the terminal `name`: one index
+for the `n` cables, or one per cable, such as `(1, 2, 3)` or `1:3`.
+
+# Arguments
+
+- `design`: design of the cables.
+- `(x, y)` or `(x, y, φ)`: coordinates \\[m\\] and angle \\[rad\\] of the center.
+- `n`: number of cables.
+- `spacing`: distance between the centers of neighbors \\[m\\].
+- `angle`: direction of the line \\[rad\\]. Default: `0`.
+- `name = index`: conductor index of the terminal `name`, as
+  [`build`](@ref)`(CableSystem, …)` takes it in a connection.
+
+# Returns
+
+- A vector of the `n` cables, each the pair of its placed design and its connection, as
+  [`@at`](@ref) gives one.
+
+# Errors
+
+- Throws `DimensionMismatch` when an index gives neither one value nor one per cable.
+- Throws `DomainError` when `spacing` is less than the outer diameter of `design`.
+
+# Examples
+
+```jldoctest
+copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
+wire = @design "bare_wire" begin
+    @terminal :core begin
+        core(copper; r = 4.0e-3) # [m]
+    end
+end
+pair = @system "pair" line_length = 1000.0 begin
+    @flat wire (0.0, -1.0) n = 2 spacing = 0.1 core = (1, 2) # [m]
+end
+@assert [row.connection for row in pair.terminals] == [1, 2]
+# output
+```
+"""
+macro flat(design, coordinates, assignments...)
+    formation = [Expr(:kw, a.args[1], esc(a.args[2]))
+                 for a in assignments
+                 if a.args[1] in (:n, :spacing, :angle)]
+    terminals = [a for a in assignments if !(a.args[1] in (:n, :spacing, :angle))]
+    return :(let design = $(esc(design))
+        broadcast(
+            (placement,
+                indices...) -> (placement => design) => NamedTuple{$(Tuple(a.args[1]
+            for a in terminals))}(indices),
+            $flat(design; $(formation...), at = $Placement($(map(esc, coordinates.args)...))),
+            $(map(a -> esc(a.args[2]), terminals)...))
+    end)
 end
 
 """
@@ -150,9 +309,9 @@ Declare a solid round conductor of `material` at the center of the cable.
 
 # Returns
 
-- A [`Region`](@ref) with a [`Circle`](@ref) of radius `r`.
+- A [`Region`](@ref) with a [`Circular`](@ref) of radius `r`.
 """
-core(material::Material; r, tag = :core) = Region(tag, Circle(r), material)
+core(material::Material; r, tag = :core) = Region(tag, Circular(r), material)
 
 """
 $(TYPEDSIGNATURES)
@@ -410,7 +569,7 @@ the course, such as `:screen` or `:armor`.
 
 # Keywords
 
-- `shape`: cross-section of one wire, a [`Circle`](@ref).
+- `shape`: cross-section of one wire, a [`Circular`](@ref).
 - `n`: number of wires.
 - `lay`: lay of the course, as [`Helix`](@ref) takes it.
 - `fill`: material of the fill. Default: an insulator with infinite resistivity and unit
@@ -425,7 +584,7 @@ the course, such as `:screen` or `:armor`.
 
 - Throws `DomainError` when the wires do not fit on their course.
 """
-function wires(material::Material; shape::Circle, n::Integer, lay,
+function wires(material::Material; shape::Circular, n::Integer, lay,
         fill = Material(:insulator, Inf), tag = :wires)
     course = Lay(Helix(lay),
         Repeat(CircularPattern(n; r = Offset(0)), Region(tag, shape, material)))
@@ -463,7 +622,7 @@ region takes the name `<tag>_fill`.
 function tape(material::Material; w, t, n::Integer = 1, lay,
         fill = Material(:insulator, Inf), tag = :tape)
     course = Lay(Helix(lay),
-        Repeat(CircularPattern(n; r = Offset(0)), Region(tag, Rectangle(w, t), material)))
+        Repeat(CircularPattern(n; r = Offset(0)), Region(tag, Rectangular(w, t), material)))
     return Group(Region(Symbol(tag, "_fill"), Offset(t), fill), course)
 end
 
@@ -495,7 +654,7 @@ function trefoil(design::CableDesign; spacing::Real, at::Placement = Placement(0
         "a trefoil of the cable $(design.id) takes a spacing of at least its outer " *
         "diameter, $(2radius) m"))
     course = placements(CircularPattern(3; r = spacing / sqrt(3), start_angle = π / 2),
-        Circle(radius))
+        Circular(radius))
     return [at * Placement(member.x, member.y) for member in course.placements]
 end
 
@@ -524,6 +683,6 @@ direction `0` is horizontal and `π / 2` vertical. Each cable keeps the rotation
 """
 function flat(design::CableDesign; n::Integer, spacing::Real, angle::Real = 0,
         at::Placement = Placement(0, 0))
-    course = placements(LinearPattern(n, spacing, angle), Circle(support(design.outer)))
+    course = placements(LinearPattern(n, spacing, angle), Circular(support(design.outer)))
     return [at * member for member in course.placements]
 end

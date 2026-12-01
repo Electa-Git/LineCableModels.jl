@@ -1,12 +1,12 @@
-using LineCableModels.DataModel: Ellipse, Polygon, Sector
+using LineCableModels.DataModel: Elliptic, Polygonal, SectorShaped
 
 # A pattern of explicit placements, declared outside the package: a repeat takes any
 # pattern.
 struct Listed <: AbstractLayoutPattern
     at::Vector{Placement{Float64}}
 end
-LineCableModels.resolve(_, pattern::Listed, ::Circle) = pattern
-function LineCableModels.placements(pattern::Listed, circle::Circle)
+LineCableModels.resolve(_, pattern::Listed, ::Circular) = pattern
+function LineCableModels.placements(pattern::Listed, circle::Circular)
     return (placements = pattern.at, shape = circle)
 end
 
@@ -17,14 +17,14 @@ end
 
     @testset "a bare wire is one terminal" begin
         wire = build(CableDesign, "bare_wire",
-            Terminal(:core, Region(:core_metal, Circle(0.0425), copper)))
+            Terminal(:core, Region(:core_metal, Circular(0.0425), copper)))
         @test [(row.name, row.scope, row.regions) for row in wire.terminals] ==
               [(:core, [], [1])]
     end
 
     @testset "an insulation carries no terminal" begin
         wire = build(CableDesign, "insulated_wire",
-            Terminal(:core, Region(:core_metal, Circle(0.0425), copper)),
+            Terminal(:core, Region(:core_metal, Circular(0.0425), copper)),
             Region(:core_insulation, Offset(1.0e-3), polymer))
         @test [(row.name, row.regions) for row in wire.terminals] == [(:core, [1])]
         insulation = wire.regions[2].shape
@@ -35,8 +35,8 @@ end
     @testset "the coaxial cables of the references" begin
         semicon = Material(:semicon, 1000.0, 1000.0)
         steel = Material(:conductor, 1.7475e-7, 1.0, 36.6326, 20.0, 0.0045)
-        for (strand, metal) in ((Circle(1.5e-3), 37π * 1.5e-3^2),
-            (Rectangle(3.0e-3, 3.0e-3), π * 1.5e-3^2 + 36 * 9.0e-6))
+        for (strand, metal) in ((Circular(1.5e-3), 37π * 1.5e-3^2),
+            (Rectangular(3.0e-3, 3.0e-3), π * 1.5e-3^2 + 36 * 9.0e-6))
             # The courses and the armour at their radii, and at no offset from the part inside.
             design,
             contextual = map(((3.0e-3, 6.0e-3, 9.0e-3, 26.5e-3),
@@ -47,16 +47,16 @@ end
                            for (k, n) in enumerate((6, 12, 18))]
                 armour = Lay(Helix(LayRatio(10)),
                     Repeat(CircularPattern(40; r = radii[4]),
-                        Region(:armour_wires, Circle(2.0e-3), steel)))
+                        Region(:armour_wires, Circular(2.0e-3), steel)))
                 return build(CableDesign, "coaxial",
                     Terminal(:core,
-                        Group(Region(:core_fill, Circle(10.5e-3), air),
-                            Stack(Region(:core_centre, Circle(1.5e-3), copper), courses...))),
+                        Group(Region(:core_fill, Circular(10.5e-3), air),
+                            Stack(Region(:core_centre, Circular(1.5e-3), copper), courses...))),
                     Region(:core_semicon_inner, Offset(1.0e-3), semicon),
                     Region(:core_insulation, Offset(8.0e-3), polymer),
                     Region(:core_semicon_outer, Offset(1.0e-3), semicon),
                     Terminal(:sheath,
-                        Region(:sheath_copper, Annulus(20.5e-3, 21.5e-3), copper)),
+                        Region(:sheath_copper, Tubular(20.5e-3, 21.5e-3), copper)),
                     Region(:sheath_bedding, Offset(3.0e-3), polymer),
                     Terminal(:armour,
                         Group(Region(:armour_fill, Offset(4.0e-3), air), armour)),
@@ -103,7 +103,7 @@ end
     end
 
     @testset "a terminal around terminals, and one name for two parts" begin
-        wire = Region(:core_metal, Circle(1.0e-3), copper)
+        wire = Region(:core_metal, Circular(1.0e-3), copper)
         tube = Region(:core_tube, Offset(1.0e-3), copper)
         nested = build(CableDesign, "nested",
             Terminal(:phase, Stack(Terminal(:inner, wire), Terminal(:outer, tube))))
@@ -115,31 +115,31 @@ end
 
     @testset "a repeat places its copies by any pattern" begin
         pair = Repeat(Listed([Placement(-2.0e-3, 0.0), Placement(2.0e-3, 0.0)]),
-            Region(:pair_wires, Circle(1.0e-3), copper))
+            Region(:pair_wires, Circular(1.0e-3), copper))
         design = build(CableDesign, "pair",
-            Terminal(:pair, Group(Region(:pair_fill, Circle(3.0e-3), air), pair)))
+            Terminal(:pair, Group(Region(:pair_fill, Circular(3.0e-3), air), pair)))
         @test [centroid(placed.shape) for placed in design.regions[1:2]] ==
               [(-2.0e-3, 0.0), (2.0e-3, 0.0)]
         linear = build(CableDesign, "linear_pair",
             Terminal(:pair,
-                Group(Region(:pair_fill, Circle(3.0e-3), air),
+                Group(Region(:pair_fill, Circular(3.0e-3), air),
                     Repeat(LinearPattern(2, 4.0e-3),
-                        Region(:pair_wires, Circle(1.0e-3), copper)))))
+                        Region(:pair_wires, Circular(1.0e-3), copper)))))
         @test [centroid(placed.shape) for placed in linear.regions[1:2]] ==
               [(-2.0e-3, 0.0), (2.0e-3, 0.0)]
     end
 
     @testset "each copy of a repeat is a scope of its own terminals" begin
         strands = Lay(Helix(LayRatio(12)),
-            Repeat(CircularPattern(6; r = 1.0e-3), Region(:core_wires, Circle(0.5e-3), copper)))
+            Repeat(CircularPattern(6; r = 1.0e-3), Region(:core_wires, Circular(0.5e-3), copper)))
         core = Stack(
             Terminal(:core,
-                Group(Region(:core_fill, Circle(1.5e-3), air),
-                    Stack(Region(:core_centre, Circle(0.5e-3), copper), strands))),
+                Group(Region(:core_fill, Circular(1.5e-3), air),
+                    Stack(Region(:core_centre, Circular(0.5e-3), copper), strands))),
             Region(:core_insulation, Offset(1.0e-3), polymer),
             Terminal(:screen, Region(:core_screen, Offset(0.5e-3), copper)))
         cores = Repeat(CircularPattern(3; r = 3.5e-3), core)
-        pipe = Region(:pipe_fill, Circle(6.5e-3), polymer)
+        pipe = Region(:pipe_fill, Circular(6.5e-3), polymer)
         separate = build(CableDesign, "three_cores", Enclosure(pipe, cores))
         @test [(row.name, row.scope) for row in separate.terminals] ==
               [(name, [k + 1]) for k in 1:3 for name in (:core, :screen)]
@@ -160,7 +160,7 @@ end
               [:core_fill, :core_fill, :core_fill, :pipe_fill]
         fill = separate.regions[31].shape
         @test length(fill.holes) == 3
-        @test all(hole -> hole isa Circle, fill.holes)
+        @test all(hole -> hole isa Circular, fill.holes)
         @test all(hole -> hole.r ≈ 3.0e-3, fill.holes)
         for (hole, angle) in zip(fill.holes, (0, 2π / 3, 4π / 3))
             @test hole.at.x ≈ 3.5e-3 * cos(angle)
@@ -175,10 +175,10 @@ end
     end
 
     @testset "a laid repeat of a composite part" begin
-        insulated = Stack(Terminal(:core, Region(:wire, Circle(1.0e-3), copper)),
+        insulated = Stack(Terminal(:core, Region(:wire, Circular(1.0e-3), copper)),
             Region(:wire_insulation, Offset(0.5e-3), polymer))
         laid = Lay(Helix(LayRatio(12)), Repeat(CircularPattern(3; r = 6.0e-3), insulated))
-        cores = Enclosure(Region(:cores_fill, Circle(7.5e-3), air), laid)
+        cores = Enclosure(Region(:cores_fill, Circular(7.5e-3), air), laid)
         design = build(CableDesign, "laid_cores", cores)
         @test [placed.source.tag for placed in design.regions] ==
               [repeat([:wire, :wire_insulation], 3); :cores_fill]
@@ -201,43 +201,43 @@ end
     @testset "a fill takes the outlines of its outermost contents" begin
         design = build(CableDesign, "layers",
             Terminal(:core,
-                Group(Region(:core_fill, Circle(5.0e-3), polymer),
-                    Stack(Region(:core_metal, Circle(1.0e-3), copper),
+                Group(Region(:core_fill, Circular(5.0e-3), polymer),
+                    Stack(Region(:core_metal, Circular(1.0e-3), copper),
                         Region(:core_inner, Offset(1.0e-3), polymer),
                         Region(:core_outer, Offset(0.5e-3), polymer)))))
         fill = last(design.regions).shape
         @test length(fill.holes) == 1
         hole = only(fill.holes)
-        @test hole isa Circle
+        @test hole isa Circular
         @test hole.r ≈ 2.5e-3
         @test centroid(hole) == (0.0, 0.0)
         @test area(fill) ≈ π * (5.0e-3^2 - 2.5e-3^2)
 
-        hollow = Group(Region(:core_fill, Circle(5.0e-3), polymer),
-            Region(:core_tube, Annulus(1.0e-3, 2.0e-3), polymer))
+        hollow = Group(Region(:core_fill, Circular(5.0e-3), polymer),
+            Region(:core_tube, Tubular(1.0e-3, 2.0e-3), polymer))
         @test_throws DomainError build(CableDesign, "hollow", hollow)
         @test_throws "a gap or an overlap" build(CableDesign, "hollow", hollow)
     end
 
     @testset "the checks of a design" begin
-        wire = Region(:core_metal, Circle(1.5e-3), copper)
+        wire = Region(:core_metal, Circular(1.5e-3), copper)
         course = Repeat(CircularPattern(6; r = 3.0e-3), wire)
         @test_throws ArgumentError build(CableDesign, "loose", wire)
         @test_throws DomainError build(CableDesign, "gap", Terminal(:core, wire),
-            Region(:core_insulation, Annulus(2.0e-3, 3.0e-3), polymer))
+            Region(:core_insulation, Tubular(2.0e-3, 3.0e-3), polymer))
         @test_throws DomainError build(CableDesign, "overlap",
-            Terminal(:core, Stack(Region(:core_centre, Circle(2.0e-3), copper), course)))
+            Terminal(:core, Stack(Region(:core_centre, Circular(2.0e-3), copper), course)))
         # A content other than the round wires of a strand lies within its group.
         @test_throws "a region inside :core_fill must lie within its container" build(
             CableDesign, "protrusion",
             Terminal(:core,
-                Group(Region(:core_fill, Circle(4.0e-3), air),
-                    Region(:core_bar, Rectangle(9.0e-3, 1.0e-3), copper))))
+                Group(Region(:core_fill, Circular(4.0e-3), air),
+                    Region(:core_bar, Rectangular(9.0e-3, 1.0e-3), copper))))
         tube = Region(:core_tube, Offset(1.0e-3), copper)
         # The terminal of a conductor stands around its group, and a terminal contains metal.
         @test_throws "the group :core_fill contains the terminal :core" build(
             CableDesign, "inside",
-            Group(Region(:core_fill, Circle(4.0e-3), air), Terminal(:core, wire)))
+            Group(Region(:core_fill, Circular(4.0e-3), air), Terminal(:core, wire)))
         @test_throws "the terminal :screen does not contain a conductive region" build(
             CableDesign, "bare", Terminal(:core, wire),
             Region(:core_insulation, Offset(1.0e-3), polymer),
@@ -248,7 +248,7 @@ end
         ring = Repeat(CircularPattern(3; r = 3.0e-3), member)
         for parts in ((Terminal(:core, tube),),
             (Enclosure(Region(:fill, Offset(2.0e-3), air), ring),),
-            (Enclosure(Region(:fill, Circle(8.0e-3), air),
+            (Enclosure(Region(:fill, Circular(8.0e-3), air),
                 (Placement(0.0, 0.0) => Terminal(:core, tube),)),))
             @test_throws ArgumentError build(CableDesign, "offset_first", parts...)
             @test_throws "a first part declares its cross-section as a primitive" build(
@@ -258,19 +258,19 @@ end
 
     @testset "mixed inputs" begin
         design = build(CableDesign, "mixed",
-            Terminal(:core, Region(:core_metal, Circle(0.0425), copper)),
+            Terminal(:core, Region(:core_metal, Circular(0.0425), copper)),
             Region(:core_insulation, Offset(1.0e-3), polymer))
         @test eltype(design) === Float64
         @test all(placed -> eltype(placed.shape) === Float64, design.regions)
         uncertain = build(CableDesign, "mixed_uncertain",
             Terminal(:core,
-                Region(:core_metal, Circle(measurement(0.0425, 1.0e-4)), copper)),
+                Region(:core_metal, Circular(measurement(0.0425, 1.0e-4)), copper)),
             Region(:core_insulation, Offset(1.0e-3), polymer))
         @test eltype(uncertain) === Measurement{Float64}
         filled = build(CableDesign, "filled",
             Terminal(:core,
-                Group(Region(:core_fill, Circle(5.0e-3), polymer),
-                    Region(:core_metal, Circle(1.5e-3),
+                Group(Region(:core_fill, Circular(5.0e-3), polymer),
+                    Region(:core_metal, Circular(1.5e-3),
                         material(kind = :conductor, rho = 1.7241e-8)))))
         fill = last(filled.regions).shape
         mapped = map(identity, fill)
@@ -287,14 +287,15 @@ end
         @test result isa LineParameters
     end
     @testset "rectangular polygonal and elliptical containers" begin
-        pentagon = Polygon([
+        pentagon = Polygonal([
             (0.0, 0.0), (0.04, 0.0), (0.05, 0.03), (0.02, 0.05), (-0.01, 0.03)])
         for (container, inside, crossing) in (
-            (Rectangle(20e-3, 10e-3), Circle(1.0e-3), Circle(1.0e-3, Placement(0, 4.5e-3))),
-            (pentagon, Circle(1.0e-3, Placement(0.02, 0.02)),
-                Circle(1.0e-3, Placement(0.02, 0.5e-3))),
-            (Ellipse(30e-3, 20e-3), Circle(9.9e-3, Placement(0, 10e-3)),
-                Circle(10.1e-3, Placement(0, 10e-3))))
+            (Rectangular(20e-3, 10e-3), Circular(1.0e-3),
+                Circular(1.0e-3, Placement(0, 4.5e-3))),
+            (pentagon, Circular(1.0e-3, Placement(0.02, 0.02)),
+                Circular(1.0e-3, Placement(0.02, 0.5e-3))),
+            (Elliptic(30e-3, 20e-3), Circular(9.9e-3, Placement(0, 10e-3)),
+                Circular(10.1e-3, Placement(0, 10e-3))))
             design = build(CableDesign, "container",
                 Enclosure(Region(:container, container, air),
                     Placement(0.0, 0.0) => Terminal(:core, Region(:core, inside, copper))))
@@ -303,10 +304,10 @@ end
                 Enclosure(Region(:container, container, air),
                     Placement(0.0, 0.0) => Terminal(:core, Region(:core, crossing, copper))))
         end
-        sector = Sector(0, 10.0e-3, 2π / 3, 1.0e-3 / sin(π / 3),
+        sector = SectorShaped(0, 10.0e-3, 2π / 3, 1.0e-3 / sin(π / 3),
             1.5e-3, Placement(0, 0))
-        for wire in (Circle(1.0e-3, Placement(5.0e-3, 0)),
-            Circle(1.0e-3,
+        for wire in (Circular(1.0e-3, Placement(5.0e-3, 0)),
+            Circular(1.0e-3,
                 Placement(5.0e-3,
                     (5.0e-3 - 1.0e-3 / sin(π / 3)) * tan(π / 3) -
                     (1.0e-3 + 0.5e-9) / cos(π / 3))))
@@ -319,29 +320,29 @@ end
             Enclosure(Region(:container, sector, air),
                 Placement(0.0,
                     0.0) => Terminal(:core,
-                    Region(:core, Circle(1.0e-3, Placement(5.0e-3, 5.5e-3)), copper))))
+                    Region(:core, Circular(1.0e-3, Placement(5.0e-3, 5.5e-3)), copper))))
     end
 
     @testset "a group in a fill is one hole, and a tape beside wires another" begin
-        sector = Sector(0, 10.0e-3, 2π / 3, 1.0e-3 / sin(π / 3),
+        sector = SectorShaped(0, 10.0e-3, 2π / 3, 1.0e-3 / sin(π / 3),
             1.5e-3, Placement(0, 0))
         design = build(CableDesign, "nested_sector",
             Terminal(:core,
-                Group(Region(:outer, Circle(12.0e-3), air),
+                Group(Region(:outer, Circular(12.0e-3), air),
                     Group(Region(:wedge, sector, air),
-                        Region(:wire, Circle(1.0e-3, Placement(5.0e-3, 0)), copper)))))
+                        Region(:wire, Circular(1.0e-3, Placement(5.0e-3, 0)), copper)))))
         fill = last(design.regions).shape
         @test length(fill.holes) == 1
         @test only(fill.holes) == sector
         design = build(CableDesign, "wires_and_tape",
-            Region(:inner, Circle(5.0e-3), air),
+            Region(:inner, Circular(5.0e-3), air),
             Terminal(:core,
                 Group(Region(:fill, Offset(2.2e-3), air),
                     Stack(
                         Repeat(CircularPattern(8; r = Offset(0)),
-                            Region(:wire, Circle(1.0e-3), copper)),
+                            Region(:wire, Circular(1.0e-3), copper)),
                         Repeat(CircularPattern(1; r = Offset(0)),
-                            Region(:tape, Rectangle(3.0e-3, 0.1e-3), copper))))))
+                            Region(:tape, Rectangular(3.0e-3, 0.1e-3), copper))))))
         fill = last(design.regions).shape
         @test length(fill.holes) == 9
     end
@@ -349,10 +350,10 @@ end
     @testset "a one-row duct bank" begin
         concrete = Material(:insulator, Inf, 9)
         design = build(CableDesign, "bank",
-            Enclosure(Region(:bank, Rectangle(0.3, 0.2), concrete),
+            Enclosure(Region(:bank, Rectangular(0.3, 0.2), concrete),
                 Repeat(LinearPattern(2, 0.12),
-                    Enclosure(Region(:hole, Circle(0.05), air),
-                        Placement(0.0, 0.0) => Terminal(:core, Region(:core, Circle(0.01), copper))))))
+                    Enclosure(Region(:hole, Circular(0.05), air),
+                        Placement(0.0, 0.0) => Terminal(:core, Region(:core, Circular(0.01), copper))))))
         @test [region.source.tag for region in design.regions] ==
               [:core, :hole, :core, :hole, :bank]
         @test [collect(centroid(region.shape)) for region in design.regions] ≈
@@ -370,15 +371,15 @@ end
     @testset "stranded wires inside an ellipse" begin
         design = build(CableDesign, "elliptical_stranded",
             Terminal(:core,
-                stranded(copper; shape = Circle(1.0e-3),
-                    n = (1, 6), lay = LayRatio(12), boundary = Ellipse(4.0e-3, 3.0e-3))))
+                stranded(copper; shape = Circular(1.0e-3),
+                    n = (1, 6), lay = LayRatio(12), boundary = Elliptic(4.0e-3, 3.0e-3))))
         @test only(design.terminals).regions == collect(1:7)
         # The round wires cross a narrower ellipse. With a compaction, the group presses
         # them into it, and each keeps its area.
-        narrow = Ellipse(4.0e-3, 2.5e-3)
+        narrow = Elliptic(4.0e-3, 2.5e-3)
         pressed = build(CableDesign, "pressed_stranded",
             Terminal(:core,
-                stranded(copper; shape = Circle(1.0e-3),
+                stranded(copper; shape = Circular(1.0e-3),
                     n = (1, 6), lay = LayRatio(12), boundary = narrow,
                     packing = PowerDiagram())))
         @test only(pressed.terminals).regions == collect(1:7)
@@ -391,8 +392,8 @@ end
         pvc = Material(:insulator, Inf, 3)
         design = build(CableDesign, "duct_wall",
             Stack(
-                Enclosure(Region(:duct, Ellipse(30e-3, 20e-3), air),
-                    Placement(0.0, 0.0) => Terminal(:core, Region(:core, Circle(0.01), copper))),
+                Enclosure(Region(:duct, Elliptic(30e-3, 20e-3), air),
+                    Placement(0.0, 0.0) => Terminal(:core, Region(:core, Circular(0.01), copper))),
                 Region(:wall, Offset(3e-3), pvc)))
         wall = last(design.regions).shape
         @test wall isa LineCableModels.PerforatedShape
@@ -406,14 +407,14 @@ end
     @testset "a duct bank of unequal ducts in two rows" begin
         concrete = Material(:insulator, Inf, 9)
         design = build(CableDesign, "bank",
-            Enclosure(Region(:bank, Rectangle(0.3, 0.3), concrete),
+            Enclosure(Region(:bank, Rectangular(0.3, 0.3), concrete),
                 (
                     Placement(-0.07,
-                        -0.07) => Enclosure(Region(:hole, Circle(0.05), air),
-                        Placement(0.0, 0.0) => Terminal(:core, Region(:core, Circle(0.01), copper))),
+                        -0.07) => Enclosure(Region(:hole, Circular(0.05), air),
+                        Placement(0.0, 0.0) => Terminal(:core, Region(:core, Circular(0.01), copper))),
                     Placement(0.07,
-                        0.07) => Enclosure(Region(:hole, Circle(0.04), air),
-                        Placement(0.0, 0.0) => Terminal(:core, Region(:core, Circle(0.01), copper))))))
+                        0.07) => Enclosure(Region(:hole, Circular(0.04), air),
+                        Placement(0.0, 0.0) => Terminal(:core, Region(:core, Circular(0.01), copper))))))
         @test [region.source.tag for region in design.regions] ==
               [:core, :hole, :core, :hole, :bank]
         @test [collect(centroid(region.shape)) for region in design.regions[1:4]] ≈
@@ -431,7 +432,7 @@ end
     end
 
     @testset "an assembly is one unit of cable" begin
-        wire = Region(:core, Circle(2.0e-3), copper)
+        wire = Region(:core, Circular(2.0e-3), copper)
         layer = Region(:insulation, Offset(1.0e-3), polymer)
         # The parts of a design are its one assembly, named in the declaration or not.
         design = build(CableDesign, "cable", Terminal(:core, wire), layer)
@@ -444,7 +445,7 @@ end
         # A core of the cable around the enclosure is a stack. Both are sub-cables, and the
         # design computes the same.
         pipe(part) = build(CableDesign, "pipe",
-            Enclosure(Region(:fill, Circle(10.0e-3), air),
+            Enclosure(Region(:fill, Circular(10.0e-3), air),
                 Placement(-4.0e-3, 0.0) => part, Placement(4.0e-3, 0.0) => part),
             Terminal(:pipe, Region(:pipe, Offset(1.0e-3), copper)))
         apart = pipe(Assembly(Terminal(:core, wire), layer))
@@ -461,13 +462,15 @@ end
     # The sector cores touch along their sides, each in its frame at its centroid. A core
     # rotated by 0.02 rad about the center enters its neighbour.
     @testset "the components of an enclosure lie apart" begin
-        sector = Sector(0, 10.0e-3, 2π / 3, 1.0e-3 / sin(π / 3), 1.5e-3, Placement(0, 0))
+        sector = SectorShaped(
+            0, 10.0e-3, 2π / 3, 1.0e-3 / sin(π / 3), 1.5e-3, Placement(0, 0))
         c = first(centroid(sector))
-        core = Sector(0, 10.0e-3, 2π / 3, 1.0e-3 / sin(π / 3), 1.5e-3, Placement(-c, 0))
+        core = SectorShaped(
+            0, 10.0e-3, 2π / 3, 1.0e-3 / sin(π / 3), 1.5e-3, Placement(-c, 0))
         for (angles, apart) in
             (((0, 2π / 3, 4π / 3), true), ((0, 2π / 3 - 0.02, 4π / 3), false))
             part = Stack(
-                Enclosure(Region(:fill, Circle(11.0e-3), air),
+                Enclosure(Region(:fill, Circular(11.0e-3), air),
                     Tuple(Placement(c * cos(φ),
                               c * sin(φ),
                               φ) => Stack(
@@ -485,13 +488,13 @@ end
 
     @testset "equal parts built apart are equal and have one hash" begin
         strands() = Lay(Helix(LayRatio(12)),
-            Repeat(CircularPattern(6; r = 3.0e-3), Region(:strand, Circle(1.0e-3), copper)))
+            Repeat(CircularPattern(6; r = 3.0e-3), Region(:strand, Circular(1.0e-3), copper)))
         cable() = Stack(
             Terminal(:core,
-                Group(Region(:core_fill, Circle(4.0e-3), polymer),
-                    Stack(Region(:center, Circle(1.0e-3), copper), strands()))),
+                Group(Region(:core_fill, Circular(4.0e-3), polymer),
+                    Stack(Region(:center, Circular(1.0e-3), copper), strands()))),
             Region(:insulation, Offset(2.0e-3), polymer))
-        pipe() = Enclosure(Region(:filler, Circle(20.0e-3), polymer),
+        pipe() = Enclosure(Region(:filler, Circular(20.0e-3), polymer),
             (
                 Placement(8.0e-3, 0.0) => cable(), Placement(-8.0e-3, 0.0) => cable()))
         # A lay, a group, a terminal, a stack, placed components, an enclosure and a resolved repeat.
@@ -501,26 +504,26 @@ end
             @test a == b
             @test hash(a) == hash(b)
         end
-        @test Group(Region(:fill, Circle(4.0e-3), polymer), Region(:a, Circle(1.0e-3), copper)) !=
-              Group(Region(:fill, Circle(4.0e-3), polymer), Region(:b, Circle(1.0e-3), copper))
+        @test Group(Region(:fill, Circular(4.0e-3), polymer), Region(:a, Circular(1.0e-3), copper)) !=
+              Group(Region(:fill, Circular(4.0e-3), polymer), Region(:b, Circular(1.0e-3), copper))
         # Resolved parts: a fill has the outlines of its contents as holes, and the
         # insulation of a bar has the arcs of its outline.
         trees() = (
             build(CableDesign, "pair", pipe(), Region(:jacket, Offset(1.0e-3), polymer)).tree,
             build(CableDesign, "bar",
-                Terminal(:core, Region(:bar, Rectangle(10.0e-3, 5.0e-3), copper)),
+                Terminal(:core, Region(:bar, Rectangular(10.0e-3, 5.0e-3), copper)),
                 Region(:insulation, Offset(1.0e-3), polymer)).tree,
-            Region(:wedge, Polygon([(0.0, 0.0), (1.0e-3, 0.0), (0.0, 1.0e-3)]), copper))
+            Region(:wedge, Polygonal([(0.0, 0.0), (1.0e-3, 0.0), (0.0, 1.0e-3)]), copper))
         for (a, b) in zip(trees(), trees())
             @test a == b
             @test hash(a) == hash(b)
         end
     end
     @testset "map of a design maps the placements and the parts of its enclosures" begin
-        core = Stack(Terminal(:core, Region(:core, Circle(1.0e-3), copper)),
+        core = Stack(Terminal(:core, Region(:core, Circular(1.0e-3), copper)),
             Region(:insulation, Offset(0.5e-3), polymer))
         pipe = build(CableDesign, "pipe",
-            Enclosure(Region(:filler, Circle(6.5e-3), polymer),
+            Enclosure(Region(:filler, Circular(6.5e-3), polymer),
                 Tuple(Placement(3.5e-3 * cos(θ), 3.5e-3 * sin(θ)) => core
                 for θ in (0.0, 2π / 3, 4π / 3))),
             Terminal(:pipe, Region(:pipe, Offset(0.5e-3), copper)))
@@ -531,10 +534,10 @@ end
         @test mapped.terminals == pipe.terminals
         # A measured radius maps to its nominal value in each part of the enclosure.
         measured = Stack(
-            Terminal(:core, Region(:core, Circle(measurement(1.0e-3, 1.0e-5)), copper)),
+            Terminal(:core, Region(:core, Circular(measurement(1.0e-3, 1.0e-5)), copper)),
             Region(:insulation, Offset(0.5e-3), polymer))
         uncertain = build(CableDesign, "pipe",
-            Enclosure(Region(:filler, Circle(6.5e-3), polymer),
+            Enclosure(Region(:filler, Circular(6.5e-3), polymer),
                 Tuple(Placement(3.5e-3 * cos(θ), 3.5e-3 * sin(θ)) => measured
                 for θ in (0.0, 2π / 3, 4π / 3))),
             Terminal(:pipe, Region(:pipe, Offset(0.5e-3), copper)))
@@ -553,19 +556,19 @@ end
         # of 40 wires. Its tree is seven levels deep, and it prints whole.
         courses = [Lay(Helix(LayRatio(12)),
                        Repeat(CircularPattern(n; r = 3.0e-3k),
-                           Region(Symbol(:core_strands_, k), Circle(1.5e-3), copper)))
+                           Region(Symbol(:core_strands_, k), Circular(1.5e-3), copper)))
                    for (k, n) in enumerate((6, 12, 18))]
         armour = Lay(Helix(LayRatio(10)),
             Repeat(CircularPattern(40; r = 26.5e-3),
-                Region(:armour_wires, Circle(2.0e-3), steel)))
+                Region(:armour_wires, Circular(2.0e-3), steel)))
         coaxial = build(CableDesign, "coaxial",
             Terminal(:core,
-                Group(Region(:core_fill, Circle(10.5e-3), air),
-                    Stack(Region(:core_centre, Circle(1.5e-3), copper), courses...))),
+                Group(Region(:core_fill, Circular(10.5e-3), air),
+                    Stack(Region(:core_centre, Circular(1.5e-3), copper), courses...))),
             Region(:core_semicon_inner, Offset(1.0e-3), semicon),
             Region(:core_insulation, Offset(8.0e-3), polymer),
             Region(:core_semicon_outer, Offset(1.0e-3), semicon),
-            Terminal(:sheath, Region(:sheath_copper, Annulus(20.5e-3, 21.5e-3), copper)),
+            Terminal(:sheath, Region(:sheath_copper, Tubular(20.5e-3, 21.5e-3), copper)),
             Region(:sheath_bedding, Offset(3.0e-3), polymer),
             Terminal(:armour, Group(Region(:armour_fill, Offset(4.0e-3), air), armour)),
             Region(:armour_jacket, Offset(4.0e-3), polymer))
@@ -573,57 +576,57 @@ end
               """
               CableDesign "coaxial"
               ├─ Terminal :core
-              │  └─ Group  :core_fill  Circle(0.0105) with 37 holes  insulator, εr = 1.0
+              │  └─ Group  :core_fill  Circular(0.0105) with 37 holes  insulator, εr = 1.0
               │     └─ Stack
-              │        ├─ Region  :core_centre  Circle(0.0015)  conductor, ρ = 1.7241e-8, μr = 1.0
+              │        ├─ Region  :core_centre  Circular(0.0015)  conductor, ρ = 1.7241e-8, μr = 1.0
               │        ├─ Lay  LayRatio(12.0)
               │        │  └─ Repeat  6 placements
-              │        │     └─ Region  :core_strands_1  Circle(0.0015)  conductor, ρ = 1.7241e-8, μr = 1.0
+              │        │     └─ Region  :core_strands_1  Circular(0.0015)  conductor, ρ = 1.7241e-8, μr = 1.0
               │        ├─ Lay  LayRatio(12.0)
               │        │  └─ Repeat  12 placements
-              │        │     └─ Region  :core_strands_2  Circle(0.0015)  conductor, ρ = 1.7241e-8, μr = 1.0
+              │        │     └─ Region  :core_strands_2  Circular(0.0015)  conductor, ρ = 1.7241e-8, μr = 1.0
               │        └─ Lay  LayRatio(12.0)
               │           └─ Repeat  18 placements
-              │              └─ Region  :core_strands_3  Circle(0.0015)  conductor, ρ = 1.7241e-8, μr = 1.0
-              ├─ Region  :core_semicon_inner  Annulus(0.0105, 0.0115)  semicon, ρ = 1000.0, εr = 1000.0
-              ├─ Region  :core_insulation  Annulus(0.0115, 0.0195)  insulator, εr = 2.3
-              ├─ Region  :core_semicon_outer  Annulus(0.0195, 0.0205)  semicon, ρ = 1000.0, εr = 1000.0
+              │              └─ Region  :core_strands_3  Circular(0.0015)  conductor, ρ = 1.7241e-8, μr = 1.0
+              ├─ Region  :core_semicon_inner  Tubular(0.0105, 0.0115)  semicon, ρ = 1000.0, εr = 1000.0
+              ├─ Region  :core_insulation  Tubular(0.0115, 0.0195)  insulator, εr = 2.3
+              ├─ Region  :core_semicon_outer  Tubular(0.0195, 0.0205)  semicon, ρ = 1000.0, εr = 1000.0
               ├─ Terminal :sheath
-              │  └─ Region  :sheath_copper  Annulus(0.0205, 0.0215)  conductor, ρ = 1.7241e-8, μr = 1.0
-              ├─ Region  :sheath_bedding  Annulus(0.0215, 0.0245)  insulator, εr = 2.3
+              │  └─ Region  :sheath_copper  Tubular(0.0205, 0.0215)  conductor, ρ = 1.7241e-8, μr = 1.0
+              ├─ Region  :sheath_bedding  Tubular(0.0215, 0.0245)  insulator, εr = 2.3
               ├─ Terminal :armour
-              │  └─ Group  :armour_fill  Annulus(0.0245, 0.0285) with 40 holes  insulator, εr = 1.0
+              │  └─ Group  :armour_fill  Tubular(0.0245, 0.0285) with 40 holes  insulator, εr = 1.0
               │     └─ Lay  LayRatio(10.0)
               │        └─ Repeat  40 placements
-              │           └─ Region  :armour_wires  Circle(0.002)  conductor, ρ = 1.7475e-7, μr = 36.6326
-              └─ Region  :armour_jacket  Annulus(0.0285, 0.0325)  insulator, εr = 2.3"""
+              │           └─ Region  :armour_wires  Circular(0.002)  conductor, ρ = 1.7475e-7, μr = 36.6326
+              └─ Region  :armour_jacket  Tubular(0.0285, 0.0325)  insulator, εr = 2.3"""
         @test sprint(show, MIME"text/plain"(), make_blueprint(coaxial)) ==
               """
               CableBlueprint "coaxial"
-              ├─ Region  :core  Circle(0.0105)  conductor, ρ = 2.35807e-8, μr = 1.05888
-              ├─ Region  :core_semicon_inner  Annulus(0.0105, 0.0115)  semicon, ρ = 1000.0, εr = 1000.0
-              ├─ Region  :core_insulation  Annulus(0.0115, 0.0195)  insulator, εr = 2.3
-              ├─ Region  :core_semicon_outer  Annulus(0.0195, 0.0205)  semicon, ρ = 1000.0, εr = 1000.0
-              ├─ Region  :sheath  Annulus(0.0205, 0.0215)  conductor, ρ = 1.7241e-8, μr = 1.0
-              ├─ Region  :sheath_bedding  Annulus(0.0215, 0.0245)  insulator, εr = 2.3
-              ├─ Region  :armour  Annulus(0.0245, 0.0285)  conductor, ρ = 2.42701e-7, μr = 5.87158
-              └─ Region  :armour_jacket  Annulus(0.0285, 0.0325)  insulator, εr = 2.3"""
+              ├─ Region  :core  Circular(0.0105)  conductor, ρ = 2.35807e-8, μr = 1.05888
+              ├─ Region  :core_semicon_inner  Tubular(0.0105, 0.0115)  semicon, ρ = 1000.0, εr = 1000.0
+              ├─ Region  :core_insulation  Tubular(0.0115, 0.0195)  insulator, εr = 2.3
+              ├─ Region  :core_semicon_outer  Tubular(0.0195, 0.0205)  semicon, ρ = 1000.0, εr = 1000.0
+              ├─ Region  :sheath  Tubular(0.0205, 0.0215)  conductor, ρ = 1.7241e-8, μr = 1.0
+              ├─ Region  :sheath_bedding  Tubular(0.0215, 0.0245)  insulator, εr = 2.3
+              ├─ Region  :armour  Tubular(0.0245, 0.0285)  conductor, ρ = 2.42701e-7, μr = 5.87158
+              └─ Region  :armour_jacket  Tubular(0.0285, 0.0325)  insulator, εr = 2.3"""
         # A declared part prints its pattern and its offset, which the design resolves.
         @test sprint(show, MIME"text/plain"(), armour) ==
               """
               Lay  LayRatio(10.0)
               └─ Repeat  CircularPattern(40; r = 0.0265)
-                 └─ Region  :armour_wires  Circle(0.002)  conductor, ρ = 1.7475e-7, μr = 36.6326"""
+                 └─ Region  :armour_wires  Circular(0.002)  conductor, ρ = 1.7475e-7, μr = 36.6326"""
         @test sprint(show, MIME"text/plain"(), Region(:jacket, Offset(1.0e-3), polymer)) ==
               "Region  :jacket  Offset(0.001)  insulator, εr = 2.3"
         # The 1 kV cable of the references places three insulated sectors in an enclosure,
         # inside a neutral of 30 wires. A placed part prints below its placement, and a
         # region of the blueprint prints with its placement off the origin.
         span, t = deg2rad(119.0), 1.1e-3
-        sector = Sector(0, 10.24e-3, span, t / sind(60), 1.02e-3, Placement(0, 0))
+        sector = SectorShaped(0, 10.24e-3, span, t / sind(60), 1.02e-3, Placement(0, 0))
         r_wire, r_center, r_outer = 0.79e-3, 14.36e-3, 17.25e-3
         three = build(CableDesign, "NAYCWY_3x95_30x2_5",
-            Enclosure(Region(:filler, Circle(r_center - r_wire), pvc),
+            Enclosure(Region(:filler, Circular(r_center - r_wire), pvc),
                 Tuple(Placement(0.0,
                           0.0,
                           θ) => Stack(
@@ -633,74 +636,74 @@ end
             Terminal(:neutral,
                 Group(Region(:neutral_fill, Offset(2r_wire), pvc),
                     Repeat(CircularPattern(30; r = Offset(0)),
-                        Region(:neutral_wires, Circle(r_wire), copper)))),
+                        Region(:neutral_wires, Circular(r_wire), copper)))),
             Region(:jacket, Offset(r_outer - r_center - r_wire), pvc))
         @test sprint(show, MIME"text/plain"(), three) ==
               """
               CableDesign "NAYCWY_3x95_30x2_5"
-              ├─ Enclosure  :filler  Circle(0.01357) with 3 holes  insulator, εr = 8.0
+              ├─ Enclosure  :filler  Circular(0.01357) with 3 holes  insulator, εr = 8.0
               │  ├─ at (0.0, 0.0)
               │  │  └─ Stack
               │  │     ├─ Terminal :a
-              │  │     │  └─ Region  :a  Sector(0.0, 0.01024, 2.07694, 0.00127017, 0.00102)  conductor, ρ = 2.8264e-8, μr = 1.0
+              │  │     │  └─ Region  :a  SectorShaped(0.0, 0.01024, 2.07694, 0.00127017, 0.00102)  conductor, ρ = 2.8264e-8, μr = 1.0
               │  │     └─ Region  :a_insulation  ArcPolygon of 6 curves with 1 hole  insulator, εr = 8.0
               │  ├─ at (0.0, 0.0), φ = 2.0944
               │  │  └─ Stack
               │  │     ├─ Terminal :b
-              │  │     │  └─ Region  :b  Sector(0.0, 0.01024, 2.07694, 0.00127017, 0.00102)  conductor, ρ = 2.8264e-8, μr = 1.0
+              │  │     │  └─ Region  :b  SectorShaped(0.0, 0.01024, 2.07694, 0.00127017, 0.00102)  conductor, ρ = 2.8264e-8, μr = 1.0
               │  │     └─ Region  :b_insulation  ArcPolygon of 6 curves with 1 hole  insulator, εr = 8.0
               │  └─ at (0.0, 0.0), φ = 4.18879
               │     └─ Stack
               │        ├─ Terminal :c
-              │        │  └─ Region  :c  Sector(0.0, 0.01024, 2.07694, 0.00127017, 0.00102)  conductor, ρ = 2.8264e-8, μr = 1.0
+              │        │  └─ Region  :c  SectorShaped(0.0, 0.01024, 2.07694, 0.00127017, 0.00102)  conductor, ρ = 2.8264e-8, μr = 1.0
               │        └─ Region  :c_insulation  ArcPolygon of 6 curves with 1 hole  insulator, εr = 8.0
               ├─ Terminal :neutral
-              │  └─ Group  :neutral_fill  Annulus(0.01357, 0.01515) with 30 holes  insulator, εr = 8.0
+              │  └─ Group  :neutral_fill  Tubular(0.01357, 0.01515) with 30 holes  insulator, εr = 8.0
               │     └─ Repeat  30 placements
-              │        └─ Region  :neutral_wires  Circle(0.00079)  conductor, ρ = 1.7241e-8, μr = 1.0
-              └─ Region  :jacket  Annulus(0.01515, 0.01725)  insulator, εr = 8.0"""
+              │        └─ Region  :neutral_wires  Circular(0.00079)  conductor, ρ = 1.7241e-8, μr = 1.0
+              └─ Region  :jacket  Tubular(0.01515, 0.01725)  insulator, εr = 8.0"""
         @test sprint(show, MIME"text/plain"(), last(first(three.tree.parts).components[2])) ==
               """
               Stack
               ├─ Terminal :b
-              │  └─ Region  :b  Sector(0.0, 0.01024, 2.07694, 0.00127017, 0.00102)  conductor, ρ = 2.8264e-8, μr = 1.0
+              │  └─ Region  :b  SectorShaped(0.0, 0.01024, 2.07694, 0.00127017, 0.00102)  conductor, ρ = 2.8264e-8, μr = 1.0
               └─ Region  :b_insulation  ArcPolygon of 6 curves with 1 hole  insulator, εr = 8.0"""
         @test sprint(show, MIME"text/plain"(), make_blueprint(three)) ==
               """
               CableBlueprint "NAYCWY_3x95_30x2_5"
-              ├─ Region  :a  Sector(0.0, 0.01024, 2.07694, 0.00127017, 0.00102)  conductor, ρ = 2.8264e-8, μr = 1.0
+              ├─ Region  :a  SectorShaped(0.0, 0.01024, 2.07694, 0.00127017, 0.00102)  conductor, ρ = 2.8264e-8, μr = 1.0
               ├─ Region  :a_insulation  ArcPolygon of 6 curves with 1 hole  insulator, εr = 8.0
-              ├─ Region  :b  Sector(0.0, 0.01024, 2.07694, 0.00127017, 0.00102) at (0.0, 0.0), φ = 2.0944  conductor, ρ = 2.8264e-8, μr = 1.0
+              ├─ Region  :b  SectorShaped(0.0, 0.01024, 2.07694, 0.00127017, 0.00102) at (0.0, 0.0), φ = 2.0944  conductor, ρ = 2.8264e-8, μr = 1.0
               ├─ Region  :b_insulation  ArcPolygon of 6 curves with 1 hole  insulator, εr = 8.0
-              ├─ Region  :c  Sector(0.0, 0.01024, 2.07694, 0.00127017, 0.00102) at (0.0, 0.0), φ = 4.18879  conductor, ρ = 2.8264e-8, μr = 1.0
+              ├─ Region  :c  SectorShaped(0.0, 0.01024, 2.07694, 0.00127017, 0.00102) at (0.0, 0.0), φ = 4.18879  conductor, ρ = 2.8264e-8, μr = 1.0
               ├─ Region  :c_insulation  ArcPolygon of 6 curves with 1 hole  insulator, εr = 8.0
-              ├─ Region  :filler  Circle(0.01357) with 3 holes  insulator, εr = 8.0
-              ├─ Region  :neutral  Annulus(0.01357, 0.01515)  conductor, ρ = 4.17858e-8, μr = 1.30136
-              └─ Region  :jacket  Annulus(0.01515, 0.01725)  insulator, εr = 8.0"""
+              ├─ Region  :filler  Circular(0.01357) with 3 holes  insulator, εr = 8.0
+              ├─ Region  :neutral  Tubular(0.01357, 0.01515)  conductor, ρ = 4.17858e-8, μr = 1.30136
+              └─ Region  :jacket  Tubular(0.01515, 0.01725)  insulator, εr = 8.0"""
         # A polygon off the origin prints its placement after the count of its vertices.
         square = [(0.0, 0.0), (1.0e-3, 0.0), (1.0e-3, 1.0e-3), (0.0, 1.0e-3)]
         @test sprint(show, MIME"text/plain"(),
-            Region(:bar, Polygon(square, Placement(2.0e-3, 0.0, 0.5)), copper)) ==
-              "Region  :bar  Polygon of 4 vertices at (0.002, 0.0), φ = 0.5  " *
+            Region(:bar, Polygonal(square, Placement(2.0e-3, 0.0, 0.5)), copper)) ==
+              "Region  :bar  Polygonal of 4 vertices at (0.002, 0.0), φ = 0.5  " *
               "conductor, ρ = 1.7241e-8, μr = 1.0"
-        @test sprint(show, MIME"text/plain"(), Region(:bar, Polygon(square), copper)) ==
-              "Region  :bar  Polygon of 4 vertices  conductor, ρ = 1.7241e-8, μr = 1.0"
+        @test sprint(show, MIME"text/plain"(), Region(:bar, Polygonal(square), copper)) ==
+              "Region  :bar  Polygonal of 4 vertices  conductor, ρ = 1.7241e-8, μr = 1.0"
         # A declared pattern and a helix print each argument that differs from its default.
-        wire = Region(:wire, Circle(1.0e-3), copper)
+        wire = Region(:wire, Circular(1.0e-3), copper)
         @test sprint(show, MIME"text/plain"(),
             Lay(Helix(Pitch(0.2); dir = -1, start_angle = 0.1),
                 Repeat(CircularPattern(3; r = Offset(0), start_angle = 0.3, span = π), wire))) ==
               """
               Lay  Pitch(0.2), dir = -1, φ0 = 0.1
               └─ Repeat  CircularPattern(3; r = Offset(0.0), φ0 = 0.3, span = 3.14159)
-                 └─ Region  :wire  Circle(0.001)  conductor, ρ = 1.7241e-8, μr = 1.0"""
+                 └─ Region  :wire  Circular(0.001)  conductor, ρ = 1.7241e-8, μr = 1.0"""
         @test sprint(show, MIME"text/plain"(), Repeat(LinearPattern(2, 4.0e-3, 0.5), wire)) ==
               """
               Repeat  LinearPattern(2, 0.004, 0.5)
-              └─ Region  :wire  Circle(0.001)  conductor, ρ = 1.7241e-8, μr = 1.0"""
+              └─ Region  :wire  Circular(0.001)  conductor, ρ = 1.7241e-8, μr = 1.0"""
         @test sprint(show, MIME"text/plain"(), Repeat(CircularPattern(6; r = 3.0e-3), wire)) ==
               """
               Repeat  CircularPattern(6; r = 0.003)
-              └─ Region  :wire  Circle(0.001)  conductor, ρ = 1.7241e-8, μr = 1.0"""
+              └─ Region  :wire  Circular(0.001)  conductor, ρ = 1.7241e-8, μr = 1.0"""
     end
 end

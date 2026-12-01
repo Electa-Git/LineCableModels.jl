@@ -95,7 +95,7 @@ its accuracy on the reference systems.
 ### Measurements.jl
 
 Uncertainty quantification is introduced with `using Measurements`. Any input of the problem
-can then be given as an uncertain value, such as `Circle(4.0e-3 ± 1.0e-5)`. The resulting `Z`
+can then be given as an uncertain value, such as `Circular(4.0e-3 ± 1.0e-5)`. The resulting `Z`
 and `Y` have uncertain real and imaginary parts, which the extension propagates linearly
 through every formula. The [uncertainty quantification guide](uncertainty.md) describes the propagation and the
 tests that verify it.

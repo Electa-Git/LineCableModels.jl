@@ -565,11 +565,11 @@ function validate(input::CoaxialInput, formulation::CoaxialFormulation,
             (input.dielectric_r_in[l]
             for l in input.interior_ranges[a][2:end] if distinct[l]);
             init = input.r_in[first(input.stacks[a])]))
-        bodies = [Circle(radius, Placement(center...))
+        bodies = [Circular(radius, Placement(center...))
                   for (radius, center) in zip(radii, centers)]
-        metal = [Circle(nominal(input.r_ex[last(input.stacks[m])]), Placement(center...))
+        metal = [Circular(nominal(input.r_ex[last(input.stacks[m])]), Placement(center...))
                  for (m, center) in zip(members, centers)]
-        wall = Circle(nominal(input.r_in[first(input.stacks[a])]))
+        wall = Circular(nominal(input.r_in[first(input.stacks[a])]))
         for j in eachindex(members)
             for i in 1:(j - 1)
                 isdisjoint(bodies[i], bodies[j]) ||
@@ -579,7 +579,7 @@ function validate(input::CoaxialInput, formulation::CoaxialFormulation,
                     throw(ArgumentError(
                         "the conductor $(labels[i]), of radius $(metal[i].r) m, touches the conductor $(labels[j]), of radius $(metal[j].r) m, at $(hypot((centers[i] .- centers[j])...)) m between their axes in the interior of $bore: the expansions about their axes diverge above order 0; `order = 0` in the insulation-impedance formula and in the shunt formula computes them"))
             end
-            bodies[j] ⊆ Circle(c) ||
+            bodies[j] ⊆ Circular(c) ||
                 throw(ArgumentError(
                     "the body of the member $(labels[j]), of radius $(radii[j]) m at $(hypot(centers[j]...)) m from the axis, reaches the body of its bore $bore, of inner radius $c m: the expansions about the axes diverge above order 0; `order = 0` in the insulation-impedance formula and in the shunt formula computes them"))
             istangent(metal[j], wall) &&

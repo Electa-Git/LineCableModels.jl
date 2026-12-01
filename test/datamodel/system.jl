@@ -3,9 +3,9 @@
     polymer = Material(:insulator, 1.0e14, 2.3)
     air = material(kind = :insulator, rho = Inf)
     bare = build(CableDesign, "bare_wire",
-        Terminal(:core, Region(:core_metal, Circle(0.0425), copper)))
+        Terminal(:core, Region(:core_metal, Circular(0.0425), copper)))
     wire = build(CableDesign, "insulated_wire",
-        Terminal(:core, Region(:core_metal, Circle(0.0425), copper)),
+        Terminal(:core, Region(:core_metal, Circular(0.0425), copper)),
         Region(:core_insulation, Offset(1.0e-3), polymer))
 
     @testset "two wires side by side" begin
@@ -24,22 +24,22 @@
     @testset "the coaxial cables of the references" begin
         semicon = Material(:semicon, 1000.0, 1000.0)
         steel = Material(:conductor, 1.7475e-7, 1.0, 36.6326, 20.0, 0.0045)
-        for strand in (Circle(1.5e-3), Rectangle(3.0e-3, 3.0e-3))
+        for strand in (Circular(1.5e-3), Rectangular(3.0e-3, 3.0e-3))
             courses = [Lay(Helix(LayRatio(12)),
                            Repeat(CircularPattern(n; r = 3.0e-3k),
                                Region(Symbol(:core_strands_, k), strand, copper)))
                        for (k, n) in enumerate((6, 12, 18))]
             armour = Lay(Helix(LayRatio(10)),
                 Repeat(CircularPattern(40; r = 26.5e-3),
-                    Region(:armour_wires, Circle(2.0e-3), steel)))
+                    Region(:armour_wires, Circular(2.0e-3), steel)))
             design = build(CableDesign, "coaxial",
                 Terminal(:core,
-                    Group(Region(:core_fill, Circle(10.5e-3), air),
-                        Stack(Region(:core_centre, Circle(1.5e-3), copper), courses...))),
+                    Group(Region(:core_fill, Circular(10.5e-3), air),
+                        Stack(Region(:core_centre, Circular(1.5e-3), copper), courses...))),
                 Region(:core_semicon_inner, Offset(1.0e-3), semicon),
                 Region(:core_insulation, Offset(8.0e-3), polymer),
                 Region(:core_semicon_outer, Offset(1.0e-3), semicon),
-                Terminal(:sheath, Region(:sheath_copper, Annulus(20.5e-3, 21.5e-3), copper)),
+                Terminal(:sheath, Region(:sheath_copper, Tubular(20.5e-3, 21.5e-3), copper)),
                 Region(:sheath_bedding, Offset(3.0e-3), polymer),
                 Terminal(:armour,
                     Group(Region(:armour_fill, Offset(4.0e-3), air), armour)),
@@ -74,15 +74,15 @@
 
     @testset "a name connects every terminal of that name" begin
         strands = Lay(Helix(LayRatio(12)),
-            Repeat(CircularPattern(6; r = 1.0e-3), Region(:core_wires, Circle(0.5e-3), copper)))
+            Repeat(CircularPattern(6; r = 1.0e-3), Region(:core_wires, Circular(0.5e-3), copper)))
         core = Stack(
             Terminal(:core,
-                Group(Region(:core_fill, Circle(1.5e-3), air),
-                    Stack(Region(:core_centre, Circle(0.5e-3), copper), strands))),
+                Group(Region(:core_fill, Circular(1.5e-3), air),
+                    Stack(Region(:core_centre, Circular(0.5e-3), copper), strands))),
             Region(:core_insulation, Offset(1.0e-3), polymer),
             Terminal(:screen, Region(:core_screen, Offset(0.5e-3), copper)))
         pipe = build(CableDesign, "three_cores",
-            Enclosure(Region(:pipe_fill, Circle(6.5e-3), polymer),
+            Enclosure(Region(:pipe_fill, Circular(6.5e-3), polymer),
                 Repeat(CircularPattern(3; r = 3.5e-3), core)))
         system = build(CableSystem, [pipe], [Placement(0.0, -1.0)];
             connections = [(core = 1, screen = 0)], id = "bundle", line_length = 1.0)
@@ -91,7 +91,7 @@
 
     @testset "the checks of a system" begin
         screened = build(CableDesign, "screened",
-            Terminal(:core, Region(:core_metal, Circle(1.0e-3), copper)),
+            Terminal(:core, Region(:core_metal, Circular(1.0e-3), copper)),
             Region(:core_insulation, Offset(1.0e-3), polymer),
             Terminal(:screen, Region(:core_screen, Offset(0.5e-3), copper)))
         at = [Placement(0.0, -1.0)]

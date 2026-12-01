@@ -12,7 +12,7 @@ const REFERENCES = let
     steel = Material(:conductor, 1.7475e-7, 1.0, 36.6326, 20.0, 0.0045)
     air = material(kind = :insulator, rho = Inf)
     frequencies = 10.0 .^ range(-1, 7; length = 101)
-    metal = Terminal(:core, Region(:core_metal, Circle(0.0425), library_copper))
+    metal = Terminal(:core, Region(:core_metal, Circular(0.0425), library_copper))
     wires = [
         "two_bare_wires" => build(CableDesign, "bare_wire", metal),
         "two_insulated_wires" => build(CableDesign, "insulated_wire", metal,
@@ -23,23 +23,23 @@ const REFERENCES = let
                      connections = [(core = 1,), (core = 2,)], id = case, line_length = 1.0),
                  homogeneous(rho = 0.1); frequencies)
              for (case, design) in wires]
-    for (case, strand) in (("coaxial_circular_strands", Circle(1.5e-3)),
-        ("coaxial_rectangular_strands", Rectangle(3.0e-3, 3.0e-3)))
+    for (case, strand) in (("coaxial_circular_strands", Circular(1.5e-3)),
+        ("coaxial_rectangular_strands", Rectangular(3.0e-3, 3.0e-3)))
         courses = [Lay(Helix(LayRatio(12)),
                        Repeat(CircularPattern(n; r = 3.0e-3k),
                            Region(Symbol(:core_strands_, k), strand, copper)))
                    for (k, n) in enumerate((6, 12, 18))]
         armour = Lay(Helix(LayRatio(10)),
             Repeat(CircularPattern(40; r = 26.5e-3),
-                Region(:armour_wires, Circle(2.0e-3), steel)))
+                Region(:armour_wires, Circular(2.0e-3), steel)))
         design = build(CableDesign, "coaxial",
             Terminal(:core,
-                Group(Region(:core_fill, Circle(10.5e-3), air),
-                    Stack(Region(:core_centre, Circle(1.5e-3), copper), courses...))),
+                Group(Region(:core_fill, Circular(10.5e-3), air),
+                    Stack(Region(:core_centre, Circular(1.5e-3), copper), courses...))),
             Region(:core_semicon_inner, Offset(1.0e-3), semicon),
             Region(:core_insulation, Offset(8.0e-3), polymer),
             Region(:core_semicon_outer, Offset(1.0e-3), semicon),
-            Terminal(:sheath, Region(:sheath_copper, Annulus(20.5e-3, 21.5e-3), copper)),
+            Terminal(:sheath, Region(:sheath_copper, Tubular(20.5e-3, 21.5e-3), copper)),
             Region(:sheath_bedding, Offset(3.0e-3), polymer),
             Terminal(:armour, Group(Region(:armour_fill, Offset(4.0e-3), air), armour)),
             Region(:armour_jacket, Offset(4.0e-3), polymer))
@@ -68,7 +68,7 @@ const REFERENCES = let
     # The sector of a 1 kV cable of three cores. Its sides meet 1.1 mm / sin(60°) from its
     # center, where the insulations of three such cores touch.
     span, t = deg2rad(119.0), 1.1e-3
-    sector = LineCableModels.Sector(
+    sector = LineCableModels.SectorShaped(
         0, 10.24e-3, span, t / sind(60), 1.02e-3, Placement(0, 0))
     single = build(CableDesign, "insulated_sector",
         Terminal(:core, Region(:core, sector, aluminum)),
@@ -84,10 +84,10 @@ const REFERENCES = let
     semiconductive = Material(:semicon, 0.06, 1000.0)
     # A 220 kV single core whose conductor is six solid aluminum segments in a PE fill.
     segment = Region(:segment,
-        LineCableModels.Sector(0, 31.15e-3, π / 3, 0, 1.25e-3, Placement(0, 0)), aluminum)
+        LineCableModels.SectorShaped(0, 31.15e-3, π / 3, 0, 1.25e-3, Placement(0, 0)), aluminum)
     milliken = build(CableDesign, "milliken_220kv",
         Terminal(:core,
-            Group(Region(:core_fill, Circle(31.15e-3), pe),
+            Group(Region(:core_fill, Circular(31.15e-3), pe),
                 Repeat(CircularPattern(6; r = 0.0), segment))),
         Region(:binder, Offset(0.5e-3), pe),
         Region(:semicon_inner, Offset(1.6e-3), semiconductive),
@@ -96,7 +96,7 @@ const REFERENCES = let
         Region(:bedding_inner, Offset(0.3e-3), pe),
         # The package's builder `wires`, since the local `wires` above is a list of designs.
         Terminal(:sheath,
-            LineCableModels.wires(copper; shape = Circle(1.11e-3), n = 65,
+            LineCableModels.wires(copper; shape = Circular(1.11e-3), n = 65,
                 lay = LayRatio(5.5012442232492), fill = pe, tag = :screen)),
         Region(:bedding_outer, Offset(0.73e-3), pe),
         Terminal(:foil, Region(:foil, Offset(0.2e-3), aluminum)),
@@ -109,13 +109,13 @@ const REFERENCES = let
     end
     r_wire, r_center, r_outer = 0.79e-3, 14.36e-3, 17.25e-3
     three = build(CableDesign, "NAYCWY_3x95_30x2_5",
-        Enclosure(Region(:filler, Circle(r_center - r_wire), pvc),
+        Enclosure(Region(:filler, Circular(r_center - r_wire), pvc),
             (insulated(:a, 0.0), insulated(:b, 2π / 3),
                 insulated(:c, 4π / 3))),
         Terminal(:neutral,
             Group(Region(:neutral_fill, Offset(2r_wire), pvc),
                 Repeat(CircularPattern(30; r = Offset(0)),
-                    Region(:neutral_wires, Circle(r_wire), copper)))),
+                    Region(:neutral_wires, Circular(r_wire), copper)))),
         Region(:jacket, Offset(r_outer - r_center - r_wire), pvc))
     # A 36 kV pipe-type cable of three round cores, after Høidalen 2013, Table 1. Each core
     # lies 2 × 28 mm / √3 from the center of the pipe, so that the insulations touch.
@@ -123,13 +123,13 @@ const REFERENCES = let
     pipe_steel = Material(:conductor, 7.0e-8, 1, 10, 20, 0.0045)
     offset = 2 * 28.0e-3 / sqrt(3)
     function round_core(name, θ)
-        conductor = Region(name, Circle(19.5e-3, Placement(offset, 0.0)), pipe_aluminum)
+        conductor = Region(name, Circular(19.5e-3, Placement(offset, 0.0)), pipe_aluminum)
         member = Assembly(Terminal(name, conductor),
             Region(Symbol(name, :_insulation), Offset(8.5e-3), xlpe))
         return Placement(0.0, 0.0, θ) => member
     end
     pipe = build(CableDesign, "pipe_type_3x1000",
-        Enclosure(Region(:filler, Circle(62.0e-3), xlpe),
+        Enclosure(Region(:filler, Circular(62.0e-3), xlpe),
             (round_core(:a, 0.0), round_core(:b, 2π / 3),
                 round_core(:c, 4π / 3))),
         Terminal(:pipe, Region(:pipe, Offset(3.0e-3), pipe_steel)),

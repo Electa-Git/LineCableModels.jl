@@ -12,7 +12,7 @@ wires of the strand. `pack` gives each wire its outline in the container, and th
 of the wires take these outlines. In the resolved part each wire is the round wire at the
 centroid of its outline, with its lay of the round strand.
 
-The parameter `L` says which outlines the wires take. `Packing(part)` has `Circle`, and
+The parameter `L` says which outlines the wires take. `Packing(part)` has `Circular`, and
 each wire keeps its radius. Where each wire lies within the container as its course
 places it, the wires keep their places. Where one wire crosses the container, each wire
 takes a new place, and no wire crosses another wire or the container.
@@ -31,7 +31,7 @@ struct Packing{L, P <: AbstractCablePart} <: AbstractCablePart
     end
 end
 
-Packing(part::AbstractCablePart) = Packing{Circle}(part)
+Packing(part::AbstractCablePart) = Packing{Circular}(part)
 
 # The fill of the group declares the container, and the packing is its contents.
 function resolve(::Union{EmptyBoundary, AbstractShape}, ::Packing, ::Vector{CablePart})
@@ -109,9 +109,10 @@ group, whose tag the errors give.
   Its message gives the reason, either the size at which the wires lie apart or the
   centroid of `container` outside it.
 """
-function pack(::Packing{Circle},
-        container::Union{Circle, Sector, Ellipse, Rectangle, Polygon, ArcPolygon},
-        wires::Vector{<:Circle}, fill::Region)
+function pack(::Packing{Circular},
+        container::Union{
+            Circular, SectorShaped, Elliptic, Rectangular, Polygonal, ArcPolygon},
+        wires::Vector{<:Circular}, fill::Region)
     all(wire -> wire ⊆ container, wires) && return wires
     T = mapreduce(eltype, promote_type, wires; init = eltype(container))
     try
@@ -126,7 +127,7 @@ end
 
 # A packing moves round wires alone. Other contents, and the contents of a container with
 # a bore, lie within the container as their declaration places them.
-function pack(::Packing{Circle}, container::AbstractShape, shapes::Vector,
+function pack(::Packing{Circular}, container::AbstractShape, shapes::Vector,
         fill::Region)
     foreach(shape -> validate(shape, fill, container), shapes)
     return shapes
@@ -167,7 +168,7 @@ that ends at ``s = 1``.
 - Throws `DomainError` when the growth ends below ``s = 1`` from each of the twelve
   starts. The error gives the largest ``s`` of the twelve.
 """
-function pack(outline::Contour{T}, wires::Vector{Circle{T}}) where {T}
+function pack(outline::Contour{T}, wires::Vector{Circular{T}}) where {T}
     o = centroid(outline)
     o in outline || throw(DomainError(o,
         "the centroid of the container lies outside it, and this layout places the " *
@@ -212,7 +213,7 @@ function pack(outline::Contour{T}, wires::Vector{Circle{T}}) where {T}
             end
         end
         nominal(s) < 1 ||
-            return [Circle(wire.r, Placement(place...))
+            return [Circular(wire.r, Placement(place...))
                     for (wire, place) in zip(wires, places)]
         reached = max(reached, nominal(s))
     end
@@ -316,8 +317,8 @@ function pack(places::Vector{<:NTuple{2, Real}}, stack::Stack)
 end
 # A wire that is a region of its own, beside the courses of its strand, lies round at its
 # place.
-function pack(places::Vector{<:NTuple{2, Real}}, wire::CablePart{<:Region, <:Circle})
-    return CablePart(wire.source, Circle(wire.shape.r, Placement(popfirst!(places)...)))
+function pack(places::Vector{<:NTuple{2, Real}}, wire::CablePart{<:Region, <:Circular})
+    return CablePart(wire.source, Circular(wire.shape.r, Placement(popfirst!(places)...)))
 end
 function pack(::Vector{<:NTuple{2, Real}}, part::AbstractCablePart)
     throw(DomainError(nameof(typeof(part)),

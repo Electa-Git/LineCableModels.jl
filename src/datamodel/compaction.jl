@@ -37,8 +37,9 @@ the group, whose tag the errors give.
   bore.
 """
 function pack(::Packing{PowerDiagram},
-        container::Union{Circle, Sector, Ellipse, Rectangle, Polygon, ArcPolygon},
-        wires::Vector{<:Circle}, fill::Region)
+        container::Union{
+            Circular, SectorShaped, Elliptic, Rectangular, Polygonal, ArcPolygon},
+        wires::Vector{<:Circular}, fill::Region)
     T = mapreduce(eltype, promote_type, wires; init = eltype(container))
     outline = Contour(map(x -> convert(T, x), container))
     discs = [map(x -> convert(T, x), wire) for wire in wires]
@@ -108,13 +109,13 @@ the radius ``R``, the pressed wires lie near those of the round strand.
   first cell.
 - Throws `DomainError` when the cells do not reach their areas.
 """
-function compact(::PowerDiagram, outline::Contour{T}, wires::Vector{Circle{T}}) where {T}
+function compact(::PowerDiagram, outline::Contour{T}, wires::Vector{Circular{T}}) where {T}
     Ω = area(outline)
     metal = [area(wire) for wire in wires]
     radii = [wire.r for wire in wires]
     R = maximum(support, wires)
     sites = [(wire.at.x, wire.at.y) for wire in wires]
-    strand = power_diagram(Contour(Circle(R)), sites, radii .^ 2)
+    strand = power_diagram(Contour(Circular(R)), sites, radii .^ 2)
     targets = metal .+
               (Ω - sum(metal)) .* ([area(cell) for cell in strand] .- metal) ./
               (π * R^2 - sum(metal))
@@ -174,7 +175,8 @@ function compact(::PowerDiagram, outline::Contour{T}, wires::Vector{Circle{T}}) 
     end
     # A wire starts at its place in the round strand where that place lies in its cell, and
     # at the centroid of its cell elsewhere.
-    return [compact(cell, Circle(r, Placement((site in cell ? site : centroid(cell))...)))
+    return [compact(cell, Circular(r, Placement((site in cell ? site :
+                                                 centroid(cell))...)))
             for (cell, site, r) in zip(cells, y, radii)]
 end
 
@@ -211,7 +213,7 @@ of a step, the first of 1, 1/2, 1/4, …. At that part the larger of the two fal
 
 - Throws `DomainError` when the wire does not reach its area about its centroid.
 """
-function compact(cell::Contour{T}, wire::Circle{T}) where {T}
+function compact(cell::Contour{T}, wire::Circular{T}) where {T}
     a = area(wire)
     nominal(area(cell)) <= nominal(a) && return ArcPolygon(cell.outer)
     c, ρ = (wire.at.x, wire.at.y), wire.r

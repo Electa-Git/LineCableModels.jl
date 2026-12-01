@@ -75,7 +75,7 @@ using LinearAlgebra: Diagonal, Eigen, dot, eigen, norm, normalize, opnorm, svdva
     # earth is below −2.5. There the record keeps both roots and leaves out the pair.
     copper = Material(:conductor, 1.7241e-8, 1, 0.999994, 20, 0.00393)
     wire = build(CableDesign, "bare_wire",
-        Terminal(:core, Region(:core_metal, Circle(1.0e-3), copper)))
+        Terminal(:core, Region(:core_metal, Circular(1.0e-3), copper)))
     thin = LineParametersProblem(
         build(CableSystem, [wire, wire], [Placement(0.0, -1.0), Placement(1.0, -1.0)];
             connections = [(core = 1,), (core = 2,)], id = "thin_bare_wires",
@@ -102,7 +102,7 @@ using LinearAlgebra: Diagonal, Eigen, dot, eigen, norm, normalize, opnorm, svdva
     # imaginary part of its Γ² over γ₂² is positive, and the mode forms its pair at every
     # frequency.
     cable = build(CableDesign, "grounded_screen",
-        Terminal(:core, Region(:core_metal, Circle(10.0e-3), copper)),
+        Terminal(:core, Region(:core_metal, Circular(10.0e-3), copper)),
         Region(:core_insulation, Offset(8.0e-3), Material(:insulator, 1.0e14, 8.0)),
         Terminal(:sheath, Region(:sheath_copper, Offset(1.0e-3), copper)),
         Region(:jacket, Offset(3.0e-3), Material(:insulator, 1.0e14, 2.3)))
