@@ -1315,9 +1315,9 @@ function tested_members(node, curve_members)
     return found
 end
 
-# Whether a type test is admitted: inside a `catch` clause, in the condition of a
-# comprehension or generator, or in the predicate of a selection call, given as an
-# anonymous function or a `do` block. The guard admits a selection on a member of the
+# Whether a type test or a Symbol test is admitted: inside a `catch` clause, in the
+# condition of a comprehension or generator, or in the predicate of a selection call, given
+# as an anonymous function or a `do` block. The guard admits a selection on a member of the
 # closed union `curve_members` only where its method tests no other member.
 function admitted(node, curve_members)
     child, parent = node, node.parent
@@ -1382,7 +1382,8 @@ of the source and resolves no binding.
 - `applicable`: a call of `applicable`, `Base.applicable` or `Core.applicable`.
 - `eval`: a call of `@eval`, `Base.@eval` or `Core.@eval`.
 - `symbol`: a `==`, `===`, `!=`, `!==`, `in`, `∈` or `∉` with a Symbol literal on one
-  side, or a tuple or vector of Symbol literals alone, as in `x.kind in (:c, :d)`.
+  side, or a tuple or vector of Symbol literals alone, as in `x.kind in (:c, :d)`. An
+  exemption below can admit it.
 - `type test`: an `isa` or a `<:` written as a value, and a `==`, `===`, `!=` or `!==`
   with a `typeof` call on one side, unless an exemption below admits it.
 - `negation`: a method with a type test beside its negation, as `x isa Arc` beside
@@ -1408,10 +1409,12 @@ takes another branch or none, with no error. Dispatch, one method per member, fa
 
 # Exemptions
 
-The guard admits a type test in these places.
+The guard admits a type test or a Symbol test in these places.
 
 - A `catch` clause, as in `e isa ArgumentError || rethrow()`.
 - The condition of a comprehension or a generator, as in `[x for x in xs if x isa Int]`.
+  The macro `@trefoil` in `src/datamodel/builders.jl` selects the keywords of its formation
+  with the condition `a.args[1] === :spacing`.
 - Anywhere inside an anonymous function or a `do` block given to `filter`, `filter!`,
   `findall`, `findfirst` or `findlast`, qualified or not. `src/datamodel/compaction.jl`
   selects the segments of a path with `filter(curve -> curve isa Segment, …)`.
@@ -1455,7 +1458,8 @@ function symbol_switches(files, directory, curve_members)
                 count!(found, string(path, " | applicable"))
             kind(node) == K"macrocall" && numchildren(node) > 0 &&
                 syntax_name(node[1]) in EVAL && count!(found, string(path, " | eval"))
-            symbol_comparison(node) && count!(found, string(path, " | symbol"))
+            symbol_comparison(node) && !admitted(node, curve_members) &&
+                count!(found, string(path, " | symbol"))
             type_test(node) && !admitted(node, curve_members) &&
                 count!(found, string(path, " | type test"))
             is_method(node) && negates(node) && count!(found, string(path, " | negation"))

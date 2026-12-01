@@ -35,7 +35,7 @@ using .DataModel: AbstractShape, AbstractPrimitive, Circular, Tubular, Rectangul
                   Packing, PowerDiagram,
                   CableDesign,
                   CableSystem, CableBlueprint, make_blueprint, @design, @terminal, @at,
-                  @system, core,
+                  @system, @duct, @trefoil, @flat, core,
                   solid, filler, insulation, screen,
                   sheath, bedding,
                   jacket, stranded, rope, wires, tape, cores, duct, trefoil, flat
@@ -65,7 +65,8 @@ export AbstractCablePart, Region, Stack, Terminal, Repeat, Lay, Group, Enclosure
        Packing, PowerDiagram,
        CableDesign,
        CableSystem, build, make_blueprint
-export @design, @terminal, @at, @system, core, solid, filler, insulation, screen,
+export @design, @terminal, @at, @system, @duct, @trefoil, @flat, core, solid, filler,
+       insulation, screen,
        sheath, bedding, jacket, stranded, rope, wires, tape, cores, duct, trefoil, flat
 public Commons, Materials, Earth, DataModel, validate, resolve, PerforatedShape, ArcPolygon
 public CablePart, CableBlueprint, istangent

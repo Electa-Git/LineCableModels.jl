@@ -301,8 +301,9 @@ diameter.
 
 ## Convenience macros
 
-The macros [`@design`](@ref), [`@terminal`](@ref), [`@at`](@ref) and [`@system`](@ref)
-write the calls of the sections above as blocks, with one part or one cable on each line.
+The macros [`@design`](@ref), [`@terminal`](@ref), [`@at`](@ref), [`@duct`](@ref),
+[`@system`](@ref), [`@trefoil`](@ref) and [`@flat`](@ref) write the calls of the sections
+above as blocks, with one part or one cable on each line.
 Each macro expands to such a call, and `@macroexpand` returns it.
 
 A block of `@terminal` lists the parts of one terminal from the inside out. It expands to a
@@ -335,10 +336,20 @@ expands to the pair of a [`Placement`](@ref) and the part, the form in which an
 @macroexpand @at member (0.0, 5.0e-3, π / 2)
 ```
 
+The macro `@duct` declares a duct as a block of the parts placed in it. It expands to
+[`duct`](@ref) with the parts as its `components`:
+
+```@example data-model
+@macroexpand @duct polyethylene shape = Circular(7.0e-3) tag = :filler begin # [m]
+    @at phase_a (-3.5e-3, 0.0) # [m]
+    @at phase_b (3.5e-3, 0.0) # [m]
+end
+```
+
 A block of `@system` lists the cables of a line. Each line of the block places one design
 with `@at` and gives the conductor index of each of its terminals after the coordinates.
 The block expands to `build(CableSystem, designs, placements; connections, id,
-line_length)`, with one design, one placement and one connection for each line. The block
+line_length)`, with one design, one placement and one connection for each cable. The block
 below and the call after it build the same system:
 
 ```@example data-model
@@ -350,6 +361,19 @@ end
 same = build(CableSystem, [wire, wire], [Placement(0.0, -1.0), Placement(0.1, -1.0)];
     connections = [(core = 1,), (core = 2,)], id = "pair", line_length = 1000.0) # [m]
 pair.terminals == same.terminals && pair.placements == same.placements
+```
+
+A line of the block can also place the copies of one design in a formation, with `@trefoil`
+or `@flat`. In a formation, an index is one value for every copy or one value per copy. The
+system below contains two circuits of the cable of the section [Builders](@ref), and its
+table of terminals gives the conductor index of each:
+
+```@example data-model
+circuits = @system "two_circuits" line_length = 1000.0 begin
+    @trefoil cable (-0.5, -1.0) spacing = 2r_ex(cable.outer) core = (1, 2, 3) screen = 0 # [m]
+    @trefoil cable (0.5, -1.0) spacing = 2r_ex(cable.outer) core = (4, 5, 6) screen = 0 # [m]
+end
+circuits.terminals
 ```
 
 ## Earth model

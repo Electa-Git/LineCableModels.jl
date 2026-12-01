@@ -35,7 +35,8 @@ export Packing, PowerDiagram
 export CablePart, CableDesign, CableSystem, CableBlueprint
 export make_blueprint
 public gmr, CONDUCTOR, equivalent_rlcg, equivalent_material
-export @design, @terminal, @at, @system, core, solid, filler, insulation, screen,
+export @design, @terminal, @at, @system, @duct, @trefoil, @flat, core, solid, filler,
+       insulation, screen,
        sheath, bedding, jacket, stranded, rope, wires, tape, cores, duct, trefoil, flat
 
 include("geometry.jl")

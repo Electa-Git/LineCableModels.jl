@@ -378,4 +378,138 @@
             @test unique(row.name for row in design.terminals) == [:core]
         end
     end
+
+    @testset "a duct and the formations of a system written as blocks" begin
+        aluminum = Material(:conductor, 2.8264e-8, 1, 1, 20, 0.00429)
+        pvc = Material(:insulator, Inf, 8.0)
+
+        # @duct in a @design block, against the plain enclosure of the three sectors.
+        span, t = deg2rad(119.0), 1.1e-3
+        sector = SectorShaped(0, 10.24e-3, span, t / sind(60), 1.02e-3, Placement(0, 0))
+        insulated(name) = Stack(Terminal(name, Region(name, sector, aluminum)),
+            Region(Symbol(name, :_insulation), Offset(t), pvc))
+        plain = build(CableDesign, "three_sectors",
+            Enclosure(Region(:filler, Circular(13.57e-3), pvc),
+                (Placement(0.0, 0.0, 0.0) => insulated(:a),
+                    Placement(0.0, 0.0, 2π / 3) => insulated(:b),
+                    Placement(0.0, 0.0, 4π / 3) => insulated(:c))),
+            Region(:jacket, Offset(2.1e-3), pvc))
+        block = @design "three_sectors" begin
+            @duct pvc shape=Circular(13.57e-3) tag=:filler begin
+                @at insulated(:a) (0.0, 0.0, 0.0)
+                @at insulated(:b) (0.0, 0.0, 2π / 3)
+                @at insulated(:c) (0.0, 0.0, 4π / 3)
+            end
+            jacket(pvc; t = 2.1e-3)
+        end
+        @test sprint(show, MIME"text/plain"(), block) ==
+              sprint(show, MIME"text/plain"(), plain)
+
+        # A line of the block that gives several parts, as cores does.
+        phase = Terminal(:core, Stack(core(copper; r = 2.0e-3), insulation(polymer; t = 1.0e-3)))
+        plain = build(CableDesign, "cores",
+            duct(pvc; shape = Circular(8.0e-3),
+                components = cores(phase; r = 3.6e-3, names = (:a, :b, :c))))
+        block = build(CableDesign, "cores",
+            @duct pvc shape = Circular(8.0e-3) begin
+                cores(phase; r = 3.6e-3, names = (:a, :b, :c))...
+            end)
+        @test sprint(show, MIME"text/plain"(), block) ==
+              sprint(show, MIME"text/plain"(), plain)
+
+        # The docstring example of @duct.
+        pair = @design "pair" begin
+            @duct polymer shape=Circular(7.0e-3) tag=:filler begin
+                @at Terminal(:a, phase.part) (-3.5e-3, 0.0)
+                @at Terminal(:b, phase.part) (3.5e-3, 0.0)
+            end
+        end
+        @test r_ex(pair.outer) ≈ 7.0e-3
+
+        # Formation lines.
+        cable = @design "xlpe_18_30kv_1x630al" begin
+            @terminal :core begin
+                core(aluminum; r = 14.16e-3)
+            end
+            screen(semicon; t = 0.8e-3, tag = :semicon_inner)
+            insulation(polymer; t = 8.0e-3)
+            screen(semicon; t = 0.8e-3, tag = :semicon_outer)
+            @terminal :sheath begin
+                sheath(copper; t = 0.3e-3, tag = :screen)
+            end
+            jacket(polymer; t = 2.5e-3)
+        end
+        s = 2r_ex(cable.outer)
+        plain = build(CableSystem, fill(cable, 3),
+            trefoil(cable; spacing = s, at = Placement(0.0, -1.0));
+            connections = [(core = k, sheath = 0) for k in 1:3], id = "trefoil",
+            line_length = 1.0)
+        system = @system "trefoil" line_length = 1.0 begin
+            @trefoil cable (0.0, -1.0) spacing=s core=(1, 2, 3) sheath=0
+        end
+        @test sprint(show, MIME"text/plain"(), system) ==
+              sprint(show, MIME"text/plain"(), plain)
+        system = @system "trefoil" line_length = 1.0 begin
+            @trefoil cable (0.0, -1.0) spacing=s core=1:3 sheath=0
+        end
+        @test sprint(show, MIME"text/plain"(), system) ==
+              sprint(show, MIME"text/plain"(), plain)
+
+        plain = build(CableSystem, fill(cable, 3),
+            flat(cable; n = 3, spacing = 0.5, at = Placement(0.0, -1.0));
+            connections = [(core = 2k - 1, sheath = 2k) for k in 1:3], id = "row",
+            line_length = 1000.0)
+        system = @system "row" line_length = 1000.0 begin
+            @flat cable (0.0, -1.0) n=3 spacing=0.5 core=(1, 3, 5) sheath=(2, 4, 6)
+        end
+        @test sprint(show, MIME"text/plain"(), system) ==
+              sprint(show, MIME"text/plain"(), plain)
+
+        plain = build(CableSystem, fill(cable, 6),
+            vcat(trefoil(cable; spacing = s, at = Placement(-1.0, -1.0)),
+                trefoil(cable; spacing = s, at = Placement(1.0, -1.0)));
+            connections = [(core = k, sheath = 0) for k in 1:6], id = "two",
+            line_length = 1000.0)
+        system = @system "two" line_length = 1000.0 begin
+            @trefoil cable (-1.0, -1.0) spacing=s core=(1, 2, 3) sheath=0
+            @trefoil cable (1.0, -1.0) spacing=s core=(4, 5, 6) sheath=0
+        end
+        @test sprint(show, MIME"text/plain"(), system) ==
+              sprint(show, MIME"text/plain"(), plain)
+
+        # An @at line beside a formation line, and the @system of its own docstring.
+        plain = build(CableSystem, fill(cable, 4),
+            vcat(Placement(0.0, -2.0), trefoil(cable; spacing = s, at = Placement(0.0, -1.0)));
+            connections = [(core = 4, sheath = 0); [(core = k, sheath = 0) for k in 1:3]],
+            id = "mixed", line_length = 1000.0)
+        system = @system "mixed" line_length = 1000.0 begin
+            @at cable (0.0, -2.0) core=4 sheath=0
+            @trefoil cable (0.0, -1.0) spacing=s core=(1, 2, 3) sheath=0
+        end
+        @test sprint(show, MIME"text/plain"(), system) ==
+              sprint(show, MIME"text/plain"(), plain)
+        wire = @design "bare_wire" begin
+            @terminal :core begin
+                core(copper; r = 4.0e-3)
+            end
+        end
+        pair = @system "pair" line_length = 1000.0 begin
+            @at wire (0.0, -1.0) core = 1
+            @at wire (0.1, -1.0) core = 2
+        end
+        @test [row.connection for row in pair.terminals] == [1, 2]
+        circuit = @system "circuit" line_length = 1000.0 begin
+            @trefoil wire (0.0, -1.0) spacing=0.1 core=(1, 2, 3)
+        end
+        @test [row.connection for row in circuit.terminals] == [1, 2, 3]
+        pair = @system "pair" line_length = 1000.0 begin
+            @flat wire (0.0, -1.0) n=2 spacing=0.1 core=(1, 2)
+        end
+        @test [row.connection for row in pair.terminals] == [1, 2]
+
+        # An index that gives neither one value nor one per copy.
+        @test_throws DimensionMismatch @trefoil cable (0.0, -1.0) spacing=s core=(1, 2)
+        # A formation without its spacing throws the error of the function.
+        @test_throws UndefKeywordError @trefoil cable (0.0, -1.0) core = (1, 2, 3)
+    end
 end
