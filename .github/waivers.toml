@@ -132,3 +132,19 @@ file = "docs/build/reference/index.html"
 text = "whose propagation constant it then is"
 kind = "misfire"
 reason = "The rule read an adjective, the conjunction or and the relative pronoun whose after a colon as three verb phrases, but the text is one noun phrase defining the keyword, with no verb in a series."
+
+[[waiver]]
+tool = "absences"
+rule = "decisions by absence"
+file = "src/engine/secant.jl"
+text = "=== nothing"
+kind = "misfire"
+reason = "Each comparison tests the result of a call of the argument f or P where the call returns it, the guard's own remedy for a function that finds none; no nothing is an argument or a default of secant, and the guard cannot see the declaration of an argument. The author, 2026-12-01: 'a legitimate usage of comparing with nothing, because it is the product of a calculation that may legitimately result in nothing'."
+
+[[waiver]]
+tool = "absences"
+rule = "decisions by absence"
+file = "src/engine/newton.jl"
+text = "=== nothing"
+kind = "misfire"
+reason = "Each comparison tests the result of a call of the argument f or P where the call returns it, the guard's own remedy for a function that finds none; no nothing is an argument or a default of newton, and the guard cannot see the declaration of an argument. The author, 2026-12-01: 'a legitimate usage of comparing with nothing, because it is the product of a calculation that may legitimately result in nothing'."

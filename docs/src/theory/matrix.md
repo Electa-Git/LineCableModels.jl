@@ -213,7 +213,7 @@ The computation of [`LCMBackend`](@ref) evaluates the formulas at each frequency
 `Z` and `Y`:
 
 ```@docs
-solve!(Z::AbstractArray{Complex{T}, 3}, Y::AbstractArray{Complex{T}, 3}, trace, problem::LineParametersProblem{T}, input::CoaxialInput{T}, formulation::CoaxialFormulation, buffers, options::ComputationOptions) where {T <: Real}
+solve!(Z::AbstractArray{Complex{T}, 3}, Y::AbstractArray{Complex{T}, 3}, trace::NamedTuple, problem::LineParametersProblem{T}, input::CoaxialInput{T}, formulation::CoaxialFormulation, buffers, options::ComputationOptions) where {T <: Real}
 solve!(Z::AbstractMatrix{Complex{T}}, Y::AbstractMatrix{Complex{T}}, formulation::CoaxialFormulation, buffers, input::CoaxialInput{T}, media, s, options) where {T <: Real}
 ```
 
@@ -293,10 +293,14 @@ loop finds them, by continuity from low frequency or from ``b``.
 The functions of the loop:
 
 ```@docs
-compute(::LCMBackend, problem::LineParametersProblem{T}, formulation::CoaxialFormulation{<:Modes.Formula}, options::ComputationOptions{LCMBackend}) where {T <: Real}
-solve!(Z::AbstractArray{Complex{T}, 3}, Y::AbstractArray{Complex{T}, 3}, roots::NTuple{2, NamedTuple{(:Γ, :Ti)}}, problem::LineParametersProblem{T}, formulation::Union{CoaxialFormulation{<:Modes.Formula}, FEM{<:Modes.Formula}}, buffers, input, options::ComputationOptions) where {T <: Real}
+solve
+solve!(Z::AbstractArray{Complex{T}, 3}, Y::AbstractArray{Complex{T}, 3}, roots::NTuple{2, NamedTuple{(:Γ, :Ti)}}, problem::LineParametersProblem{T}, input, formulation::Union{CoaxialFormulation{<:Modes.Formula}, FEM{<:Modes.Formula}}, buffers, options::ComputationOptions) where {T <: Real}
 modes
 root
+roots
+objective
+secant
+newton
 solve!(Z::AbstractMatrix{Complex{T}}, Y::AbstractMatrix{Complex{T}}, ::Union{Number, EarthLayer}, step, formulation::Union{CoaxialFormulation, FEM}, buffers, input, media, s, options) where {T <: Real}
 solve!(Z::AbstractMatrix{Complex{T}}, Y::AbstractMatrix{Complex{T}}, ::Tuple{}, step, formulation::Union{CoaxialFormulation, FEM}, buffers, input, media, s, options) where {T <: Real}
 ```

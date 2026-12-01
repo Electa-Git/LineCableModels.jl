@@ -16,7 +16,7 @@ using DocStringExtensions: TYPEDEF, TYPEDFIELDS, TYPEDSIGNATURES
 using Gmsh: Gmsh, gmsh
 using IntervalSets: Interval
 using Printf: @sprintf
-using LinearAlgebra: Eigen, eigen, ldiv!, tr
+using LinearAlgebra: ldiv!
 using OpenBLAS32_jll: OpenBLAS32_jll
 using OpenBLAS_jll: OpenBLAS_jll
 using GetDP_jll: GetDP_jll
@@ -32,12 +32,11 @@ using LineCableModels.BaseGeometry: Placement, support, Segment, Arc, EllipticAr
                                     turn, parallel,
                                     dimension, lowest, area, apsides, istangent
 import LineCableModels.Engine: solve!
-import LineCableModels.Engine: modal!, root, to_buffer!
+import LineCableModels.Engine: modal!, to_buffer!
 using LineCableModels.Engine: GmshBackend, FEM, LineParametersProblem, LineParameters,
-                              PropagationParameters, Modes, Γx,
-                              bundle!, eliminate!, factorize!, transposition!, admittivity,
-                              domain, initialize_buffers, reductions,
-                              μ₀
+                              Modes, Γx,
+                              bundle!, eliminate!, factorize!, transposition!,
+                              domain, initialize_buffers, reductions, solve
 
 include("options.jl")
 include("model.jl")
@@ -106,8 +105,8 @@ formulation without modes and the controls of the loop of the modes.
 - The options of `defaults(GmshBackend, FEM)` and these controls.
 - `max_evals`: the largest number of evaluations of the modal matrix in one search of the
   loop of the modes. Each evaluation is a finite-element run.
-- `rtol`: the relative tolerance of a solved root, the largest relative distance of a solved
-  ``\\Gamma^2`` from its root.
+- `rtol`: the relative tolerance of a solved root, the largest relative step of Newton's
+  method at a solved ``\\Gamma^2``.
 - `step_rtol`: the relative tolerance of a frequency step, the largest distance of a mode
   from its predictor in an accepted step.
 - `max_halvings`: the largest number of halvings of a frequency step.

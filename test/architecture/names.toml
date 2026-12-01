@@ -108,11 +108,11 @@ nouns = ["formula", "formulas", "impedance", "potential", "admittivity", "resist
     "frequencies", "input", "connection", "radius", "bundles", "exterior",
     "transposition", "integral", "reductions", "air", "domain", "terms", "path",
     "branch_points", "poles", "breakpoints", "propagation_parameters", "parameters",
-    "velocity", "root", "roots"]
+    "velocity", "root", "roots", "secant", "newton", "objective"]
 qualifiers = ["coaxial", "internal", "kept", "eliminated", "enclosed", "sommerfeld", "lcm", "mixed",
     "modal"]
 symbols = ["Z", "Y", "r_ins_ex", "Λ", "κ", "i0m1", "ε₀", "μ₀", "γx", "yc", "H", "alpha",
-    "beta"]
+    "beta", "rtol", "max_evals"]
 
 [modules.Engine.verbs]
 to_buffer = "move a formula's per-frequency terms into its block of the buffers, or the formulation's into the base buffers"
@@ -281,7 +281,7 @@ admittivity = "the admittivity of a medium: of a material at a frequency and a t
 domain = "the closed interval of each quantity by its key: where a formula holds, or what a computation presents to the formulas of its formulation"
 "impedance!" = "series impedances per unit length written into a matrix [Ω/m]: the assembly of the cable-internal terms, and the earth step's recipe on the formulation"
 "potential!" = "potential coefficients per unit length written into a matrix [m/F]: the shunt step's chain, and the earth step's recipe on the formulation"
-"to_buffer!" = "move a formula's per-frequency terms into its block of the buffers, or the formulation's into the base buffers, at one frequency"
+"to_buffer!" = "move a formula's per-frequency terms into its block of the buffers, or the formulation's into the base buffers, at one frequency and at the point in the buffers: the media's terms and the prescribed point, or the point of one evaluation of the modal equation"
 from_buffer = "the block of the buffers that holds a formula's terms, keyed by its identifier"
 initialize_buffers = "build the preallocated arrays of a computation once, before its loop"
 CoaxialInput = "the numerical input of a computation in the coaxial model: each cable's equivalent tubular conductors and dielectric layers, its stacks with their members, axes and interior layers, the centers and radii of the bodies the earth formulas see, and the reduction plan for the formulation's bundle and kron"
@@ -299,8 +299,13 @@ PropagationParameters = "a line in its modes: its line parameters at the frequen
 alpha = "the real part of the root of each mode of a line in its modes, its attenuation constant at a frequency of its line parameters [Np/m]"
 beta = "the imaginary part of the root of each mode of a line in its modes, its phase constant at a frequency of its line parameters [rad/m]"
 velocity = "2πf over the imaginary part of the root of each mode of a line in its modes, its phase velocity at a frequency of its line parameters [m/s]"
-"modal!" = "the modal matrix at the point in the buffers, written into a matrix the caller gives: of an earth-return formula, its term of the modal equation; of a formulation, the line's, Z − Γx² Y⁻¹, and into a second matrix that the caller gives, its derivative in Γx"
-root = "the root Γ² of the modal equation of a line, with its current vector: the root of one mode from its predictor, above the cut of the air and then across it, by the secant method under the coaxial formulation and by Newton's method on the derivative of each run under the finite-element one, or the root that issues from a branch point b of the modal matrix, in v = √(b − Γ²), by the secant method"
+"modal!" = "the modal matrix at the point in the buffers, written into a matrix the caller gives: of an earth-return formula, its term of the modal equation; of a formulation, the line's, Z − Γx² Y⁻¹, and into a second matrix that the caller gives, its derivative in Γx, or nothing at a point outside the domain of the Sommerfeld integrals"
+root = "the root Γ² of the modal equation of a line for one mode, with its current vector and transverse wavenumbers: from its predictor, above the cut of the air or across it, the zero that roots finds of the objective of what the search follows"
+roots = "a zero of a function by the method that the evaluation of a formulation allows: the secant method under the coaxial formulation, Newton's method under the finite-element one, whose run gives the derivative"
+secant = "a zero of a function by the secant method from two initial values, each iterate the root of the line through the last two points taken through the step that the caller gives; the evaluated point with the smallest relative step, that step and the number of evaluations"
+newton = "a zero of a function by Newton's method from an initial value, each iterate the root of the tangent at the last point taken through the step that the caller gives; the evaluated point with the smallest relative step, that step and the number of evaluations"
+objective = "what the search of a mode drives to zero, from the modal matrix at a point: the eigenvalue of the matrix that the formula of the slot modes matches to the mode, or the determinant with the roots of other modes divided out; with the derivative of the matrix, also its derivative in Γ²"
+solve = "the line parameters of a problem at each of its frequencies in arrays that it allocates, the last step of compute: of a line, or of a line in its modes"
 "Γx" = "the longitudinal wavenumber that the prescription of a formulation or of its earth formulas gives at a complex frequency: zero for none, the value written, or the propagation constant of a medium"
 
 [register.Engine.private]
