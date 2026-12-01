@@ -18,7 +18,7 @@ include("../datamodel/shape_gallery.jl")
     end
 
     @testset "a path gives each vertex once, the start of its first curve last" begin
-        for (shape, count) in ((Rectangle(4.0e-3, 2.0e-3), 4), (Circle(2.0e-3), 256))
+        for (shape, count) in ((Rectangular(4.0e-3, 2.0e-3), 4), (Circular(2.0e-3), 256))
             path = Contour(shape).outer
             vertices = draw(Poly, path)
             @test length(vertices) == count

@@ -24,7 +24,7 @@ printnode(io::IO, ::Assembly) = print(io, "Assembly")
 function printnode(io::IO, member::Pair{<:Placement, <:AbstractCablePart})
     printnode(io, first(member))
 end
-printnode(io::IO, ::Packing{Circle}) = print(io, "Packing")
+printnode(io::IO, ::Packing{Circular}) = print(io, "Packing")
 printnode(io::IO, ::Packing{L}) where {L} = print(io, "Packing  ", nameof(L))
 printnode(io::IO, node::Group) = printnode(io, node.fill, "Group")
 printnode(io::IO, node::Enclosure) = printnode(io, node.fill, "Enclosure")
@@ -62,7 +62,8 @@ printnode(io::IO, material::Material) = print(io, "insulator, εr = ", material.
 
 # A primitive prints as its constructor without the type parameters, followed by its
 # placement when that lies off the origin.
-function printnode(io::IO, shape::Union{Circle, Annulus, Rectangle, Sector, Ellipse})
+function printnode(io::IO, shape::Union{
+        Circular, Tubular, Rectangular, SectorShaped, Elliptic})
     print(io, nameof(typeof(shape)), "(")
     join(io, (getfield(shape, k) for k in 1:(nfields(shape) - 1)), ", ")
     print(io, ")")
@@ -70,8 +71,8 @@ function printnode(io::IO, shape::Union{Circle, Annulus, Rectangle, Sector, Elli
     print(io, " ")
     return printnode(io, shape.at)
 end
-function printnode(io::IO, shape::Polygon)
-    print(io, "Polygon of ", length(shape.vertices), " vertices")
+function printnode(io::IO, shape::Polygonal)
+    print(io, "Polygonal of ", length(shape.vertices), " vertices")
     iszero(shape.at.x) && iszero(shape.at.y) && iszero(shape.at.φ) && return nothing
     print(io, " ")
     return printnode(io, shape.at)

@@ -4,7 +4,7 @@
     width = Measurements.measurement(10e-3, 1e-5)
     design = build(CableDesign, "plated",
         Terminal(:core,
-            Stack(Region(:core_bar, Rectangle(width, 5e-3), copper),
+            Stack(Region(:core_bar, Rectangular(width, 5e-3), copper),
                 Region(:core_plating, Offset(0.5e-3), copper))),
         Region(:core_insulation, Offset(1e-3), polymer))
     mu = only(coaxial_input(design).material).mu_r

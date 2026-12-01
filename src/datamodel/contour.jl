@@ -53,12 +53,13 @@ centroid(shape::ArcPolygon) = centroid(Contour(shape))
 perimeter(shape::ArcPolygon) = perimeter(Contour(shape))
 boundary(shape::ArcPolygon) = shape
 
-function Base.issubset(B::AbstractShape, A::Union{Rectangle, Polygon, ArcPolygon, Sector})
+function Base.issubset(B::AbstractShape, A::Union{
+        Rectangular, Polygonal, ArcPolygon, SectorShaped})
     container = Contour(A)
     return all(curve -> curve ⊆ container, Contour(B).outer)
 end
 
-function Base.issubset(B::AbstractShape, A::Ellipse)
+function Base.issubset(B::AbstractShape, A::Elliptic)
     container = Contour(A)
     content = Contour(B)
     normals = sort!(
@@ -104,7 +105,7 @@ distance of `B` from the center of the circle is then at least its radius ``r`` 
 tolerance ``√eps(float(r))max(1,r)``. Lengths are in \\[m\\]. A content that touches the
 hole lies apart from it, as a content that touches its container lies within it.
 """
-function Base.isdisjoint(B::AbstractShape, hole::Circle)
+function Base.isdisjoint(B::AbstractShape, hole::Circular)
     radius = hole.r
     return nominal(distance(resolve(Placement(-hole.at.x, -hole.at.y), B))) +
            tolerance(radius) >= nominal(radius)
@@ -181,7 +182,7 @@ Construct four counterclockwise segments from
 ``\\mathrm{at}((-w/2,-h/2))`` around `rectangle`.
 Width, height and coordinates are in \\[m\\].
 """
-function Contour(rectangle::Rectangle{T}) where {T}
+function Contour(rectangle::Rectangular{T}) where {T}
     w, h, at = rectangle.w, rectangle.h, rectangle.at
     points = [at((-w / 2, -h / 2)), at((w / 2, -h / 2)),
         at((w / 2, h / 2)), at((-w / 2, h / 2))]
@@ -197,7 +198,7 @@ are in \\[m\\]. Arc ``k = 0, \\ldots, 3`` starts at ``\\phi + k \\pi / 2`` and s
 ``\\pi / 2`` \\[rad\\], where ``\\phi`` is the placement's rotation \\[rad\\]. The
 contour has no holes.
 """
-function Contour(circle::Circle{T}) where {T}
+function Contour(circle::Circular{T}) where {T}
     c = circle.at
     outer = Curve{T}[Arc(Placement(c.x, c.y, c.φ + T(k * π / 2)), circle.r, T(π / 2))
                      for k in 0:3]
@@ -212,10 +213,10 @@ the outer path and its inner radius bounds one hole. Radii and center coordinate
 Both paths start at the placement's rotation and each arc spans a quarter turn \\[rad\\].
 A zero inner radius gives the contour of a circle, with no hole.
 """
-function Contour(annulus::Annulus{T}) where {T}
-    disc = Contour(Circle(annulus.ro, annulus.at))
+function Contour(annulus::Tubular{T}) where {T}
+    disc = Contour(Circular(annulus.ro, annulus.at))
     iszero(nominal(annulus.ri)) && return disc
-    return Contour{T}(disc.outer, [Contour(Circle(annulus.ri, annulus.at)).outer])
+    return Contour{T}(disc.outer, [Contour(Circular(annulus.ri, annulus.at)).outer])
 end
 
 """
@@ -235,7 +236,7 @@ The upper fillet centers ``c`` satisfy ``(\\sin α,-\\cos α)\\cdot c=g+ρ``, wi
 the side and on its circle. The tip center is ``(apex+ρ/\\sin α,0)``. Reflection gives
 the lower contacts, and the placement moves every curve to the frame of the cable.
 """
-function Contour(sector::Sector{T}) where {T}
+function Contour(sector::SectorShaped{T}) where {T}
     c = sector.at
     if !(iszero(sector.apex) && iszero(nominal(sector.fillet)))
         α = sector.span / 2
@@ -294,9 +295,9 @@ function Contour(sector::Sector{T}) where {T}
     end
     if sector.span == 2π
         if iszero(nominal(sector.ri))
-            return Contour(Circle(sector.ro, c))
+            return Contour(Circular(sector.ro, c))
         end
-        return Contour(Annulus(sector.ri, sector.ro, c))
+        return Contour(Tubular(sector.ri, sector.ro, c))
     end
     outer = Arc(Placement(c.x, c.y, c.φ - sector.span / 2), sector.ro, sector.span)
     if iszero(nominal(sector.ri))
@@ -333,7 +334,7 @@ Construct the four counterclockwise elliptic quadrants of `ellipse`,
 ``φ0=kπ/2``, ``span=π/2`` \\[rad\\], for ``k=0,…,3``.
 Semi-axes and center coordinates are in \\[m\\].
 """
-function Contour(ellipse::Ellipse{T}) where {T}
+function Contour(ellipse::Elliptic{T}) where {T}
     return Contour{T}(
         Curve{T}[EllipticArc(ellipse.at, ellipse.a, ellipse.b, T(k * π / 2),
                      T(π / 2)) for k in 0:3],
@@ -346,7 +347,7 @@ $(TYPEDSIGNATURES)
 Construct the placed edges ``Segment(at(v_i),at(v_{i+1}))`` \\[m\\] of `polygon`,
 Close the last edge to the first vertex. The contour has no holes.
 """
-function Contour(polygon::Polygon{T}) where {T}
+function Contour(polygon::Polygonal{T}) where {T}
     points = [polygon.at(vertex) for vertex in polygon.vertices]
     return Contour{T}(
         Curve{T}[Segment(points[i], points[mod1(i + 1, length(points))])

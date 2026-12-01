@@ -22,8 +22,8 @@ import ..BaseGeometry: Contour, area, perimeter, centroid, support, distance, di
 using ..BaseGeometry: Placement, Segment, Arc, EllipticArc, Curve, parallel, direction,
                       apsides, power_diagram, turn
 
-export AbstractShape, AbstractPrimitive, Circle, Annulus, Rectangle, Offset
-export Sector, Ellipse, Polygon
+export AbstractShape, AbstractPrimitive, Circular, Tubular, Rectangular, SectorShaped,
+       Elliptic, Polygonal, Offset
 export AbstractLayoutPattern, CircularPattern, LinearPattern, Helix, LayRatio, Pitch,
        LayAngle
 export boundary, r_in, r_ex, placements,

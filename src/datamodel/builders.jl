@@ -150,9 +150,9 @@ Declare a solid round conductor of `material` at the center of the cable.
 
 # Returns
 
-- A [`Region`](@ref) with a [`Circle`](@ref) of radius `r`.
+- A [`Region`](@ref) with a [`Circular`](@ref) of radius `r`.
 """
-core(material::Material; r, tag = :core) = Region(tag, Circle(r), material)
+core(material::Material; r, tag = :core) = Region(tag, Circular(r), material)
 
 """
 $(TYPEDSIGNATURES)
@@ -410,7 +410,7 @@ the course, such as `:screen` or `:armor`.
 
 # Keywords
 
-- `shape`: cross-section of one wire, a [`Circle`](@ref).
+- `shape`: cross-section of one wire, a [`Circular`](@ref).
 - `n`: number of wires.
 - `lay`: lay of the course, as [`Helix`](@ref) takes it.
 - `fill`: material of the fill. Default: an insulator with infinite resistivity and unit
@@ -425,7 +425,7 @@ the course, such as `:screen` or `:armor`.
 
 - Throws `DomainError` when the wires do not fit on their course.
 """
-function wires(material::Material; shape::Circle, n::Integer, lay,
+function wires(material::Material; shape::Circular, n::Integer, lay,
         fill = Material(:insulator, Inf), tag = :wires)
     course = Lay(Helix(lay),
         Repeat(CircularPattern(n; r = Offset(0)), Region(tag, shape, material)))
@@ -463,7 +463,7 @@ region takes the name `<tag>_fill`.
 function tape(material::Material; w, t, n::Integer = 1, lay,
         fill = Material(:insulator, Inf), tag = :tape)
     course = Lay(Helix(lay),
-        Repeat(CircularPattern(n; r = Offset(0)), Region(tag, Rectangle(w, t), material)))
+        Repeat(CircularPattern(n; r = Offset(0)), Region(tag, Rectangular(w, t), material)))
     return Group(Region(Symbol(tag, "_fill"), Offset(t), fill), course)
 end
 
@@ -495,7 +495,7 @@ function trefoil(design::CableDesign; spacing::Real, at::Placement = Placement(0
         "a trefoil of the cable $(design.id) takes a spacing of at least its outer " *
         "diameter, $(2radius) m"))
     course = placements(CircularPattern(3; r = spacing / sqrt(3), start_angle = π / 2),
-        Circle(radius))
+        Circular(radius))
     return [at * Placement(member.x, member.y) for member in course.placements]
 end
 
@@ -524,6 +524,6 @@ direction `0` is horizontal and `π / 2` vertical. Each cable keeps the rotation
 """
 function flat(design::CableDesign; n::Integer, spacing::Real, angle::Real = 0,
         at::Placement = Placement(0, 0))
-    course = placements(LinearPattern(n, spacing, angle), Circle(support(design.outer)))
+    course = placements(LinearPattern(n, spacing, angle), Circular(support(design.outer)))
     return [at * member for member in course.placements]
 end

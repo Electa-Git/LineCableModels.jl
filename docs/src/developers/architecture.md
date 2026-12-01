@@ -110,10 +110,10 @@ formula that cannot treat an input throws when it is called.
 A cross-section is one type with the methods of one unary interface: `area`, `centroid`,
 `support`, `distance`, `perimeter`, `boundary`, `resolve` and its exact outline, `Contour`.
 `r_in` and `r_ex` exist on circular cross-sections only. No method takes two cross-sections.
-The primitives are `Circle`, `Annulus`, `Rectangle`, `Sector`, `Ellipse`, `Polygon` and
+The primitives are `Circular`, `Tubular`, `Rectangular`, `SectorShaped`, `Elliptic`, `Polygonal` and
 `ArcPolygon`, the region inside a closed path of segments and of circular or elliptic
 arcs. `Offset(t)` is an operator: a layer declared by
-its thickness, resolved on the outline of the part inside it. The layer is an `Annulus`
+its thickness, resolved on the outline of the part inside it. The layer is a `Tubular`
 around a circle and a `PerforatedShape` around another outline. `PerforatedShape` is the
 cross-section of a fill, a container without the outlines of its contents, or of such a
 layer. A new kind of
@@ -506,8 +506,6 @@ its vertices after its start, and a contour gives a polygon whose interiors are 
 Its methods of Makie's `plottype`, `convert_arguments`, `preferred_axis_attributes` and
 `to_color` serve `plot`. It draws a contour, an `AbstractShape`, a placed region, a design or
 a system as filled polygons in the colors of its materials. Both axes have equal scale.
-LineCableModels and Makie both export `Circle`. After `using LineCableModels, CairoMakie`, the
-line `using LineCableModels: Circle` selects the cross-section primitive.
 
 ## Register and lexicon
 

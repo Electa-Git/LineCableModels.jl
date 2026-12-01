@@ -23,8 +23,9 @@ using .Commons: build, resolve, validate, compute, defaults, select, nominal, to
 using .Materials: Material, material
 using .Earth: EarthLayer, EquivalentEarthLayer, EarthModel, homogeneous, @layers
 using .BaseGeometry: Placement, area, perimeter, centroid, support, distance, istangent
-using .DataModel: AbstractShape, AbstractPrimitive, Circle, Annulus, Rectangle,
-                  Offset, Sector, Ellipse, Polygon, AbstractLayoutPattern, CircularPattern,
+using .DataModel: AbstractShape, AbstractPrimitive, Circular, Tubular, Rectangular,
+                  Offset, SectorShaped, Elliptic, Polygonal, AbstractLayoutPattern,
+                  CircularPattern,
                   LinearPattern, Helix,
                   LayRatio, Pitch, LayAngle, boundary, r_in,
                   r_ex,
@@ -53,7 +54,8 @@ using PrecompileTools: @setup_workload, @compile_workload
 
 export Material, material, EarthLayer, EquivalentEarthLayer, EarthModel, homogeneous,
        @layers
-export Placement, AbstractShape, AbstractPrimitive, Circle, Annulus, Rectangle, Offset
+export Placement, AbstractShape, AbstractPrimitive, Circular, Tubular, Rectangular,
+       SectorShaped, Elliptic, Polygonal, Offset
 export AbstractLayoutPattern, CircularPattern, LinearPattern, Helix, LayRatio, Pitch,
        LayAngle
 export area, perimeter, centroid, support, distance, boundary, r_in, r_ex, placements,
@@ -65,8 +67,7 @@ export AbstractCablePart, Region, Stack, Terminal, Repeat, Lay, Group, Enclosure
        CableSystem, build, make_blueprint
 export @design, @terminal, @at, @system, core, solid, filler, insulation, screen,
        sheath, bedding, jacket, stranded, rope, wires, tape, cores, duct, trefoil, flat
-public Commons, Materials, Earth, DataModel, validate, resolve, Sector, Ellipse, Polygon,
-       PerforatedShape, ArcPolygon
+public Commons, Materials, Earth, DataModel, validate, resolve, PerforatedShape, ArcPolygon
 public CablePart, CableBlueprint, istangent
 export compute, LineParametersProblem, CoaxialFormulation, FEM, LineParameters,
        PropagationParameters, alpha, beta, velocity

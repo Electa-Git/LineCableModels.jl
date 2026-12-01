@@ -272,7 +272,7 @@ diameters apart, e_Z is at most 0.0620 %, and `R1` and `X1` lie within 0.093 % a
 ## A sector core against its equivalent tube
 
 One copper sector core is alone in its cable, 10 m above earth of 100 Ω·m (εr 10):
-`Sector(0, 10.0e-3, 2π / 3, 1.0e-3 / sin(π / 3), 1.5e-3, Placement(0, 0))`. Its sides meet
+`SectorShaped(0, 10.0e-3, 2π / 3, 1.0e-3 / sin(π / 3), 1.5e-3, Placement(0, 0))`. Its sides meet
 1.15 mm from its center, and fillets of 1.5 mm round its three corners. Its area is 83.59 mm² and
 its perimeter 35.51 mm.
 

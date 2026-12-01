@@ -14,15 +14,15 @@ let
     # The sector of a segment spans 60° from the center of the cable, with corners rounded
     # at the radius 0.04 R. A segment has a central wire and courses of 6, 12, 18 and 24
     # wires, each course turned by 30°.
-    wedge = LineCableModels.Sector(0, R, π / 3, 0, 0.04R, Placement(0, 0))
+    wedge = LineCableModels.SectorShaped(0, R, π / 3, 0, 0.04R, Placement(0, 0))
     segment = Group(Region(:segment_fill, wedge, pe),
         Packing(PowerDiagram(),
             Stack((Repeat(CircularPattern(n; r = Offset(0), start_angle = π / 6),
-                       Region(:segment, Circle(1.475e-3), aluminum))
+                       Region(:segment, Circular(1.475e-3), aluminum))
             for n in (1, 6, 12, 18, 24))...)))
     design = build(CableDesign, "220kv_eaxecew_1x2500_252",
         Terminal(:core,
-            Group(Region(:core_fill, Circle(R), pe),
+            Group(Region(:core_fill, Circular(R), pe),
                 Repeat(CircularPattern(6; r = 0), segment))),
         Region(:conductor_binder, Offset(0.5e-3), pe),
         Region(:inner_semicon, Offset(1.6e-3), carbon_pe),
@@ -30,7 +30,7 @@ let
         Region(:outer_semicon, Offset(1.3e-3), carbon_pe),
         Region(:screen_bedding_inner, Offset(0.3e-3), pe),
         Terminal(:sheath,
-            wires(copper; shape = Circle(1.11e-3), n = 65,
+            wires(copper; shape = Circular(1.11e-3), n = 65,
                 lay = LayRatio(5.5012442232492), fill = pe, tag = :copper_screen_wires)),
         Region(:screen_bedding_outer, Offset(0.73e-3), pe),
         Terminal(:foil, Region(:aluminium_foil, Offset(0.2e-3), aluminum)),

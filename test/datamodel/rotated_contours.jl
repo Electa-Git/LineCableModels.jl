@@ -90,14 +90,14 @@ end
 # closes its paths, the sector's in each of its forms.
 @testset "the contour of each shape is closed" begin
     at = Placement(0.012, -0.007, 0.4)
-    sectors = [Sector(ri, 10.0e-3, span, apex, fillet, at)
+    sectors = [SectorShaped(ri, 10.0e-3, span, apex, fillet, at)
                for (ri, span, apex, fillet) in (
         (0, 2π, 0, 0), (4.0e-3, 2π, 0, 0), (0, 2π / 3, 0, 0), (4.0e-3, 2π / 3, 0, 0),
         (0, 2π / 3, 1.0e-3, 0), (4.0e-3, 2π / 3, 1.0e-3, 0),
         (0, 2π / 3, 1.0e-3, 1.0e-3), (4.0e-3, 2π / 3, 1.0e-3, 1.0e-3))]
     @testset "$(nameof(typeof(shape)))" for shape in
                                             [shape_gallery(); sectors;
-                                             Annulus(0, 3.0e-3, at)]
+                                             Tubular(0, 3.0e-3, at)]
         contour = Contour(shape)
         @test LineCableModels.validate(contour) === contour
     end

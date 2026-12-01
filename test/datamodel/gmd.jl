@@ -3,16 +3,16 @@ using LineCableModels.DataModel: ArcPolygon, gmr
 
 @testset "Shape geometric mean distance" begin
     # Float64 bounds measured with gmd at τ = 1e-6 on Julia 1.12.7, x86_64 Linux.
-    disk = Circle(3e-3)
+    disk = Circular(3e-3)
     for (A, B) in ((disk, disk),
-        (Annulus(1e-3, 3e-3), Annulus(1e-3, 3e-3)),
-        (Annulus(2.7e-3, 3e-3), Annulus(2.7e-3, 3e-3)),
-        (Annulus(4e-3, 5e-3), disk),
-        (Annulus(4e-3, 5e-3), Rectangle(3e-3, 2e-3, Placement(0.5e-3, 0.3e-3))),
-        (Annulus(4e-3, 5e-3), ArcPolygon(Contour(Rectangle(3e-3, 2e-3)).outer)),
-        (Annulus(4e-3, 5e-3), Rectangle(3e-3, 2e-3, Placement(8e-3, 0))),
-        (disk, Rectangle(3e-3, 2e-3, Placement(8e-3, 0))),
-        (disk, Circle(2e-3, Placement(8e-3, 1e-3))))
+        (Tubular(1e-3, 3e-3), Tubular(1e-3, 3e-3)),
+        (Tubular(2.7e-3, 3e-3), Tubular(2.7e-3, 3e-3)),
+        (Tubular(4e-3, 5e-3), disk),
+        (Tubular(4e-3, 5e-3), Rectangular(3e-3, 2e-3, Placement(0.5e-3, 0.3e-3))),
+        (Tubular(4e-3, 5e-3), ArcPolygon(Contour(Rectangular(3e-3, 2e-3)).outer)),
+        (Tubular(4e-3, 5e-3), Rectangular(3e-3, 2e-3, Placement(8e-3, 0))),
+        (disk, Rectangular(3e-3, 2e-3, Placement(8e-3, 0))),
+        (disk, Circular(2e-3, Placement(8e-3, 1e-3))))
         @test abs(log(gmd(A, B)) - log(gmd(Contour(A), Contour(B)))) <= 1e-9
         @test gmd(A, B) ≈ gmd(B, A) rtol = 1e-12
     end
@@ -26,7 +26,7 @@ using LineCableModels.DataModel: ArcPolygon, gmr
         b = 0.03
         for ε in (1e-12, 1e-8, 1e-4, 0.3, 0.5)
             a = b * (1 - ε)
-            annulus = Annulus(a, b)
+            annulus = Tubular(a, b)
             expected = setprecision(BigFloat, 256) do
                 let a = BigFloat(a), b = BigFloat(b)
                     log(b) - (a^4 * log(b / a) / (b^2 - a^2)^2 -
@@ -40,7 +40,7 @@ using LineCableModels.DataModel: ArcPolygon, gmr
         # The inner-radius partial errors were 1.05 ulps at ε = 1e-6 and 0.154 ulp at ε = 0.5.
         for ε in (1e-6, 0.5)
             a = b * (1 - ε)
-            annulus = Annulus(ForwardDiff.Dual(a, 1.0), b)
+            annulus = Tubular(ForwardDiff.Dual(a, 1.0), b)
             expected = setprecision(BigFloat, 256) do
                 let b = BigFloat(b)
                     ForwardDiff.derivative(BigFloat(a)) do a
@@ -58,7 +58,7 @@ using LineCableModels.DataModel: ArcPolygon, gmr
             # Without the two further terms, it was 5.845851 ulps. The bound is 4 ulps.
             ε = 0.5
             a = b * (1 - ε)
-            annulus = Annulus(ForwardDiff.Dual(a, 1.0), b)
+            annulus = Tubular(ForwardDiff.Dual(a, 1.0), b)
             expected = setprecision(BigFloat, 256) do
                 let b = BigFloat(b)
                     ForwardDiff.derivative(BigFloat(a)) do a
@@ -74,7 +74,7 @@ using LineCableModels.DataModel: ArcPolygon, gmr
 
     copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
     polymer = Material(:insulator, 1e14, 2.5)
-    bar = Region(:core_bar, Rectangle(10e-3, 5e-3), copper)
+    bar = Region(:core_bar, Rectangular(10e-3, 5e-3), copper)
     plated = build(CableDesign, "plated",
         Terminal(:core, Stack(bar, Region(:core_plating, Offset(0.5e-3), copper))),
         Region(:core_insulation, Offset(1e-3), polymer))
@@ -95,17 +95,17 @@ end
     a, b = 1e-3, 3e-3
     # Maxwell's internal term of the annulus from a to b.
     internal = a^4 / (b^2 - a^2)^2 * log(b / a) - (3a^2 - b^2) / (4(b^2 - a^2))
-    bar = Rectangle(10e-3, 5e-3)
+    bar = Rectangular(10e-3, 5e-3)
     away = Placement(8e-3, 1e-3)
     for μ in (1.0, 36.6326)
-        @test log(gmr(Circle(b), μ)) ≈ log(b) - μ / 4
-        @test log(gmr(Annulus(a, b), μ)) ≈ log(b) - μ * internal
+        @test log(gmr(Circular(b), μ)) ≈ log(b) - μ / 4
+        @test log(gmr(Tubular(a, b), μ)) ≈ log(b) - μ * internal
         @test log(gmr(bar, μ)) ≈ log(gmd(bar, bar)) - (μ - 1) / 4
         # A copy placed away from the origin keeps the radius.
-        @test gmr(Circle(b, away), μ) == gmr(Circle(b), μ)
-        @test gmr(Annulus(a, b, away), μ) == gmr(Annulus(a, b), μ)
+        @test gmr(Circular(b, away), μ) == gmr(Circular(b), μ)
+        @test gmr(Tubular(a, b, away), μ) == gmr(Tubular(a, b), μ)
     end
-    @test gmr(Annulus(a, b), 1.0) ≈ gmd(Annulus(a, b), Annulus(a, b))
+    @test gmr(Tubular(a, b), 1.0) ≈ gmd(Tubular(a, b), Tubular(a, b))
     # Each copy of a strand is a rigid image of the first copy of its course, with the same
     # radius. On Julia 1.12.7, x86_64 Linux, the bent rectangular strands differ by 1.3e-14
     # at most, relative.
@@ -142,7 +142,7 @@ end
             w = G ./ sum(G)
             # The own term of a circle or an annulus is Maxwell's, in closed form. A region
             # that is not round takes its geometric mean distance from itself, with 1/4 inside.
-            own = [S isa Union{Circle, Annulus} ?
+            own = [S isa Union{Circular, Tubular} ?
                    log(r_ex(S)) - μ_i * internal(r_in(S), r_ex(S)) :
                    log(gmd(S, S)) - (μ_i - 1) / 4 for (S, μ_i) in zip(shapes, μ)]
             log_g = sum(w .^ 2 .* own) +

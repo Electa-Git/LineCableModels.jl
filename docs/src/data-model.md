@@ -45,14 +45,14 @@ the same defaults.
 The cross-section of a region is declared by a primitive, a subtype of
 [`AbstractPrimitive`](@ref), or by an offset:
 
-- [`Circle`](@ref): circular cross-section, such as a solid conductor or a round wire.
-- [`Annulus`](@ref): annular cross-section, such as a tubular conductor.
-- [`Rectangle`](@ref): rectangular container, or rectangular strand that a circular pattern
+- [`Circular`](@ref): circular cross-section, such as a solid conductor or a round wire.
+- [`Tubular`](@ref): annular cross-section, such as a tubular conductor.
+- [`Rectangular`](@ref): rectangular container, or rectangular strand that a circular pattern
   bends onto its layer. The width of a strand lies along the layer and its height across it.
-- [`Sector`](@ref): sector-shaped cross-section, such as a sector-shaped conductor or a
+- [`SectorShaped`](@ref): sector-shaped cross-section, such as a sector-shaped conductor or a
   segment of a Milliken conductor.
-- [`Ellipse`](@ref): elliptical cross-section, such as an elliptical duct.
-- [`Polygon`](@ref): cross-section bounded by straight edges, such as a duct bank.
+- [`Elliptic`](@ref): elliptical cross-section, such as an elliptical duct.
+- [`Polygonal`](@ref): cross-section bounded by straight edges, such as a duct bank.
 - [`ArcPolygon`](@ref): cross-section bounded by one closed path of segments and arcs, such
   as a rectangle with rounded corners.
 - [`Offset`](@ref): layer of thickness `t` around the outline of the part beneath it. An
@@ -66,7 +66,7 @@ Every primitive and every resolved cross-section is an [`AbstractShape`](@ref). 
 [`r_ex`](@ref) return the inner and outer radii of a circle, an annulus or a sector.
 
 The resolution also produces cross-sections that are not declared by any region, namely the
-[`Sector`](@ref) of a bent rectangular strand, which keeps the area of the strand, and the
+[`SectorShaped`](@ref) of a bent rectangular strand, which keeps the area of the strand, and the
 [`PerforatedShape`](@ref), which is a cross-section with holes, such as the filler between
 the wires of a layer or a layer around an outline other than a circle. A pressed wire takes
 an arc polygon of its area. A [`Placement`](@ref) is a translation and a rotation relative to a
@@ -179,12 +179,12 @@ copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
 polyethylene = Material(:insulator, 1.0e14, 2.3)
 cable = @design "screened_cable" begin
     @terminal :core begin
-        stranded(copper; shape = Circle(1.0e-3), n = (1, 6), lay = LayRatio(12),
-            boundary = Circle(3.0e-3), tag = :core) # [m]
+        stranded(copper; shape = Circular(1.0e-3), n = (1, 6), lay = LayRatio(12),
+            boundary = Circular(3.0e-3), tag = :core) # [m]
     end
     insulation(polyethylene; t = 4.0e-3) # [m]
     @terminal :screen begin
-        wires(copper; shape = Circle(0.5e-3), n = 30, lay = LayRatio(10),
+        wires(copper; shape = Circular(0.5e-3), n = 30, lay = LayRatio(10),
             tag = :screen) # [m]
     end
     jacket(polyethylene; t = 2.0e-3) # [m]

@@ -124,7 +124,7 @@ $(TYPEDSIGNATURES)
 Return `a` \\[rad\\] reduced to `[0, 2π)`, matched to a break of `circle` within
 1e-12 rad. The circle's center and radius are in \\[m\\].
 """
-function key(geometry::Geometry, circle::Circle, a::Real)
+function key(geometry::Geometry, circle::Circular, a::Real)
     normalized = mod(Float64(a), 2π)
     isapprox(normalized, 2π; rtol = 0, atol = 128eps(Float64)) && (normalized = 0.0)
     for stored in get(geometry.breaks, key(circle.at.x, circle.at.y, circle.r), Float64[])
@@ -215,7 +215,7 @@ registered contacts when present.
 """
 function draw(geometry::Geometry, arc::Arc)
     cx, cy, radius = Float64(arc.at.x), Float64(arc.at.y), Float64(arc.r)
-    circle = Circle(radius, Placement(cx, cy))
+    circle = Circular(radius, Placement(cx, cy))
     cut!(geometry, circle, arc.at.φ)
     cut!(geometry, circle, arc.at.φ + arc.span)
     circle_key = key(cx, cy, radius)
@@ -285,7 +285,7 @@ $(TYPEDSIGNATURES)
 Register the break `a` \\[rad\\] on `circle`, whose center and radius are in \\[m\\].
 Match a break within 1e-12 rad and return its angle \\[rad\\].
 """
-function cut!(geometry::Geometry, circle::Circle, a::Real)
+function cut!(geometry::Geometry, circle::Circular, a::Real)
     circle_key = key(circle.at.x, circle.at.y, circle.r)
     angles = get!(Vector{Float64}, geometry.breaks, circle_key)
     stored = key(geometry, circle, a)
@@ -299,7 +299,7 @@ $(TYPEDSIGNATURES)
 Register `a` \\[rad\\] on `circle`. Keep `xy` in \\[m\\] as the exact contact.
 Keep the first contact recorded at the matched break. Return its angle \\[rad\\].
 """
-function cut!(geometry::Geometry, circle::Circle, a::Real, xy::Tuple{Real, Real})
+function cut!(geometry::Geometry, circle::Circular, a::Real, xy::Tuple{Real, Real})
     stored = cut!(geometry, circle, a)
     get!(geometry.contacts, (key(circle.at.x, circle.at.y, circle.r), stored),
         (Float64(xy[1]), Float64(xy[2])))
@@ -313,7 +313,7 @@ Cut `circle`, whose center and radius are in \\[m\\], at the four quarter turns 
 its placement's rotation \\[rad\\].
 Return `geometry`.
 """
-function cut!(geometry::Geometry, circle::Circle)
+function cut!(geometry::Geometry, circle::Circular)
     for k in 0:3
         cut!(geometry, circle, Float64(circle.at.φ + k * π / 2))
     end
@@ -328,7 +328,7 @@ turn. The count allows the 1e-12 rad used to match a break. The center and radiu
 \\[m\\], and the start angle and span are in \\[rad\\]. Return `geometry`.
 """
 function cut!(geometry::Geometry, arc::Arc)
-    circle = Circle(arc.r, arc.at)
+    circle = Circular(arc.r, arc.at)
     n = max(1, ceil(Int, (abs(Float64(arc.span)) - 1e-12) / (π / 2)))
     for k in 0:n
         cut!(geometry, circle, arc.at.φ + k * arc.span / n)
@@ -344,7 +344,7 @@ pieces `outer`. Read each angle from its recorded arc, in \\[rad\\]. The paralle
 center and radius are in \\[m\\]. Return `geometry`.
 """
 function cut!(geometry::Geometry, arc::Arc, outer::AbstractVector{<:Integer})
-    circle = Circle(arc.r, arc.at)
+    circle = Circular(arc.r, arc.at)
     for l in 1:(length(outer) - 1)
         curve = geometry.curves[abs(outer[l])]::Arc
         cut!(geometry, circle, curve.at.φ + (outer[l] > 0 ? curve.span : 0))
@@ -417,8 +417,8 @@ function cut!(geometry::Geometry, shape::PerforatedShape)
     plan = compartments(shape)
     plan === nothing && return geometry
     cx, cy = plan.center
-    inner = Circle(plan.inner_radius, Placement(cx, cy))
-    outer = Circle(plan.outer_radius, Placement(cx, cy))
+    inner = Circular(plan.inner_radius, Placement(cx, cy))
+    outer = Circular(plan.outer_radius, Placement(cx, cy))
     for (a, wire) in zip(plan.angles, plan.holes)
         outer_xy = Placement(cx, cy, a)((plan.outer_radius, 0.0))
         inner_xy = Placement(cx, cy, a)((plan.inner_radius, 0.0))
@@ -457,8 +457,8 @@ function cut!(geometry::Geometry)
             dx, dy = qx - cx, qy - cy
             distance = hypot(dx, dy)
             distance <= 1e-12 * max(r, s, distance, 1.0) && continue
-            p = Circle(r, Placement(cx, cy))
-            q = Circle(s, Placement(qx, qy))
+            p = Circular(r, Placement(cx, cy))
+            q = Circular(s, Placement(qx, qy))
             tangent = istangent(p, q) || istangent(q, p)
             tangent || abs(r - s) < distance < r + s || continue
             along = (r^2 - s^2 + distance^2) / (2distance)
@@ -495,7 +495,7 @@ $(TYPEDSIGNATURES)
 Align the breaks of concentric `annuli`. Share their angles in \\[rad\\].
 Centers and radii are in \\[m\\]. Return `geometry`.
 """
-function cut!(geometry::Geometry, annuli::AbstractVector{<:Annulus})
+function cut!(geometry::Geometry, annuli::AbstractVector{<:Tubular})
     groups = Dict{NTuple{2, Float64}, Set{Float64}}()
     for annulus in annuli
         center = key(annulus.at.x, annulus.at.y)
@@ -507,7 +507,7 @@ function cut!(geometry::Geometry, annuli::AbstractVector{<:Annulus})
             [geometry.breaks[(center..., r)] for r in radii]; init = Float64[])))
         for r in radii, a in angles
 
-            cut!(geometry, Circle(r, Placement(center...)), a)
+            cut!(geometry, Circular(r, Placement(center...)), a)
         end
     end
     return geometry
@@ -541,18 +541,19 @@ Order the wires by their angle from the rotation of the outer annulus's placemen
 Convert the cutouts of `shape` to `Float64` and calculate their free spans in that frame.
 Record the free spans' start angles in the page's frame.
 """
-function compartments(shape::PerforatedShape, outer::Annulus)
+function compartments(shape::PerforatedShape, outer::Tubular)
     isempty(shape.holes) && return nothing
     iszero(outer.ri) && return nothing
     center = (Float64(outer.at.x), Float64(outer.at.y))
-    wires = [hole for hole in shape.holes if hole isa Circle]
+    wires = [hole for hole in shape.holes if hole isa Circular]
     cutouts = [hole
                for hole in shape.holes
-               if hole isa Sector && iszero(hole.apex) && iszero(nominal(hole.fillet))]
+               if hole isa SectorShaped && iszero(hole.apex) &&
+                  iszero(nominal(hole.fillet))]
     length(wires) + length(cutouts) == length(shape.holes) || return nothing
     isempty(wires) && return nothing
-    all(wire -> istangent(wire, Circle(outer.ri, outer.at)), wires) || return nothing
-    rim = Circle(outer.ro, outer.at)
+    all(wire -> istangent(wire, Circular(outer.ri, outer.at)), wires) || return nothing
+    rim = Circular(outer.ro, outer.at)
     contact_radius = if !isempty(cutouts)
         Float64(first(cutouts).ri)
     elseif all(wire -> istangent(wire, rim), wires)
@@ -561,20 +562,20 @@ function compartments(shape::PerforatedShape, outer::Annulus)
         hypot(Float64(first(wires).at.x) - center[1],
             Float64(first(wires).at.y) - center[2]) + Float64(first(wires).r)
     end
-    contact = Circle(contact_radius, outer.at)
+    contact = Circular(contact_radius, outer.at)
     all(wire -> istangent(wire, contact), wires) || return nothing
     all(sector -> istangent(sector, contact) && istangent(sector, rim), cutouts) ||
         return nothing
     φ = Float64(outer.at.φ)
-    entries = Tuple{Float64, Circle{Float64}}[]
+    entries = Tuple{Float64, Circular{Float64}}[]
     for wire in wires
         dx, dy = Float64(wire.at.x) - center[1], Float64(wire.at.y) - center[2]
         start = mod(atan(dy, dx) - φ, 2π)
         isapprox(start, 2π; rtol = 0, atol = 128eps(Float64)) && (start = 0.0)
         push!(entries, (
-            start, Circle(Float64(wire.r), convert(Placement{Float64}, wire.at))))
+            start, Circular(Float64(wire.r), convert(Placement{Float64}, wire.at))))
     end
-    sectors = [Sector(
+    sectors = [SectorShaped(
                    Float64(sector.ri), Float64(sector.ro), Float64(sector.span), 0.0, 0.0,
                    convert(Placement{Float64}, sector.at)) for sector in cutouts]
     tolerance = 1e-12 * max(Float64(outer.ro), contact_radius, 1.0)
@@ -701,7 +702,7 @@ function faces!(geometry::Geometry, shape::PerforatedShape)
         append!(surfaces, members)
     end
     for (a, span) in plan.outer_spans
-        sector = Sector(plan.outer_radius, plan.shell_outer_radius, span, 0.0, 0.0,
+        sector = SectorShaped(plan.outer_radius, plan.shell_outer_radius, span, 0.0, 0.0,
             Placement(cx, cy, a + span / 2))
         append!(surfaces, faces!(geometry, Contour(sector)))
     end
@@ -873,7 +874,7 @@ Partition `annulus` into four-sided patches at its aligned breaks. Coordinates a
 are in \\[m\\] and angles in \\[rad\\]. Record each patch's region `i`, surface,
 arcs, spokes, corners, and fraction of a revolution. Return tags of plane surfaces.
 """
-function patches!(geometry::Geometry, annulus::Annulus, i::Int)
+function patches!(geometry::Geometry, annulus::Tubular, i::Int)
     contour = Contour(annulus)
     outer = reduce(vcat, [draw(geometry, curve) for curve in contour.outer]; init = Int[])
     inner = reduce(vcat, [draw(geometry, curve) for curve in only(contour.holes)]; init = Int[])
@@ -986,7 +987,7 @@ function build(::Type{Geometry}, model::FieldModel, options::ComputationOptions{
     annuli = findall(model.layer)
     strips = options.overrides.ThinLayerStrips == 1
     if strips
-        cut!(geometry, Annulus[system.regions[i].shape for i in annuli])
+        cut!(geometry, Tubular[system.regions[i].shape for i in annuli])
     end
     conductor = [model.materials[g].conductor for g in model.material]
     for (i, region) in enumerate(system.regions)
@@ -1142,7 +1143,7 @@ $(TYPEDSIGNATURES)
 Return the mesh parameters of an offset fill whose container is the annulus `outer`: the
 parameters of the annulus.
 """
-function section(::Offset, ::PerforatedShape, outer::Annulus,
+function section(::Offset, ::PerforatedShape, outer::Tubular,
         construction::Union{Strand, Solid}, controls::NamedTuple)
     return section(outer, outer, construction, controls)
 end
@@ -1164,7 +1165,7 @@ $(TYPEDSIGNATURES)
 Return the mesh parameters of the round strand `x`, a circle of radius ``r`` \\[m\\]. The
 target is ``r``, with the width ``r``, five divisions, the fraction ``0.5`` and no strips.
 """
-function section(x::Circle, ::AbstractShape, ::Strand, ::NamedTuple)
+function section(x::Circular, ::AbstractShape, ::Strand, ::NamedTuple)
     return (target = x.r, width = x.r, divisions = 5, fraction = 0.5, depth = zero(x.r))
 end
 
@@ -1176,7 +1177,7 @@ whose resolved `shape` is the outline that its group pressed it into. They are t
 round strand, with the fraction zero. The outline has corners and shares faces with the
 wires beside it, and Gmsh extrudes no layer from it.
 """
-function section(x::Circle, ::ArcPolygon, ::Strand, ::NamedTuple)
+function section(x::Circular, ::ArcPolygon, ::Strand, ::NamedTuple)
     return (
         target = x.r, width = x.r, divisions = 5, fraction = zero(x.r), depth = zero(x.r))
 end
@@ -1187,7 +1188,7 @@ $(TYPEDSIGNATURES)
 Return the mesh parameters of the round region `x` laid alone, a circle. They are those of
 a round strand, with the target ``r/5``.
 """
-function section(x::Circle, ::AbstractShape, ::Solid, ::NamedTuple)
+function section(x::Circular, ::AbstractShape, ::Solid, ::NamedTuple)
     return (target = x.r / 5, width = x.r, divisions = 5, fraction = 0.5, depth = zero(x.r))
 end
 
@@ -1199,7 +1200,7 @@ target is ``r``, with the width ``r``, five divisions, the fraction ``0.5`` and 
 The radius ``r`` is half the `dimension` of the ellipse: the depth at which its inward
 parallel first degenerates, as for a circle.
 """
-function section(x::Ellipse, ::AbstractShape, ::Strand, ::NamedTuple)
+function section(x::Elliptic, ::AbstractShape, ::Strand, ::NamedTuple)
     r = dimension(x) / 2
     return (target = r, width = r, divisions = 5, fraction = 0.5, depth = zero(r))
 end
@@ -1210,7 +1211,7 @@ $(TYPEDSIGNATURES)
 Return the mesh parameters of the round region `x` laid alone, an ellipse. They are those
 of a round strand, with the target ``r/5``.
 """
-function section(x::Ellipse, ::AbstractShape, ::Solid, ::NamedTuple)
+function section(x::Elliptic, ::AbstractShape, ::Solid, ::NamedTuple)
     r = dimension(x) / 2
     return (target = r / 5, width = r, divisions = 5, fraction = 0.5, depth = zero(r))
 end
@@ -1222,7 +1223,7 @@ Return the mesh parameters of the annular region `x`, with the thickness
 ``w = dimension(shape)`` \\[m\\] of its resolved `shape`. The target is ``w/2``, with the width ``w``,
 `ConductorThicknessElements` divisions, the fraction ``0.45`` and no strips.
 """
-function section(x::Annulus, shape::AbstractShape, ::Union{Strand, Solid}, controls::NamedTuple)
+function section(x::Tubular, shape::AbstractShape, ::Union{Strand, Solid}, controls::NamedTuple)
     w = dimension(shape)
     return (target = w / 2, width = w,
         divisions = controls.ConductorThicknessElements, fraction = 0.45, depth = zero(w))
@@ -1258,7 +1259,7 @@ a = r_o - r_i, \\qquad b = \\varphi (r_o + r_i) / 2,
 where ``r_o`` and ``r_i`` are the outer and inner radii \\[m\\] and ``\\varphi`` is the
 angular span \\[rad\\].
 """
-function section(x::Sector, shape::AbstractShape, ::Strand, ::NamedTuple)
+function section(x::SectorShaped, shape::AbstractShape, ::Strand, ::NamedTuple)
     a, b = x.ro - x.ri, x.span * (x.ro + x.ri) / 2
     width = dimension(shape)
     fraction = 0.45
@@ -1272,7 +1273,7 @@ $(TYPEDSIGNATURES)
 Return the mesh parameters of the strip region `x` laid alone, a sector. They are those of
 a strip strand, with the target ``\\min(a, b)/5``.
 """
-function section(x::Sector, shape::AbstractShape, ::Solid, ::NamedTuple)
+function section(x::SectorShaped, shape::AbstractShape, ::Solid, ::NamedTuple)
     a, b = x.ro - x.ri, x.span * (x.ro + x.ri) / 2
     width = dimension(shape)
     fraction = 0.45
@@ -1288,7 +1289,8 @@ of `dimension` ``d_x`` \\[m\\]. A rectangle's `dimension` is its smaller side. T
 ``d_x/2``. Its resolved `shape` gives the width ``d = dimension(shape)`` \\[m\\], with five
 divisions, the fraction ``0.45`` and strips at the depth ``0.45 d``.
 """
-function section(x::Union{Rectangle, Polygon, ArcPolygon}, shape::AbstractShape, ::Strand,
+function section(
+        x::Union{Rectangular, Polygonal, ArcPolygon}, shape::AbstractShape, ::Strand,
         ::NamedTuple)
     d = dimension(x)
     width = dimension(shape)
@@ -1303,7 +1305,8 @@ $(TYPEDSIGNATURES)
 Return the mesh parameters of the strip region `x` laid alone, a rectangle, a polygon or an
 arc polygon. They are those of a strip strand, with the target ``d_x/5``.
 """
-function section(x::Union{Rectangle, Polygon, ArcPolygon}, shape::AbstractShape, ::Solid,
+function section(
+        x::Union{Rectangular, Polygonal, ArcPolygon}, shape::AbstractShape, ::Solid,
         ::NamedTuple)
     d = dimension(x)
     width = dimension(shape)

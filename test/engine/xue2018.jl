@@ -170,7 +170,7 @@ end
     for radius in (0.0425, 0.00425)
         copper = Material(:conductor, 1.7241e-8, 1, 0.999994, 20, 0.00393)
         design = build(CableDesign, "bare_wire",
-            Terminal(:core, Region(:core_metal, Circle(radius), copper)))
+            Terminal(:core, Region(:core_metal, Circular(radius), copper)))
         system = build(CableSystem, [design, design],
             [Placement(0.0, -1.0), Placement(1.0, -1.0)];
             connections = [(core = 1,), (core = 2,)], id = "two_bare_wires", line_length = 1.0)

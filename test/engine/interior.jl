@@ -6,7 +6,7 @@ using SpecialFunctions: besselkx
 # A design of members in the fill of a steel pipe, with the pipe's coating.
 function piped_design(id, members, fill, steel, coating)
     return build(CableDesign, id,
-        Enclosure(Region(:fill, Circle(30.0e-3), fill), Tuple(members)),
+        Enclosure(Region(:fill, Circular(30.0e-3), fill), Tuple(members)),
         Terminal(:pipe, Region(:pipe, Offset(3.0e-3), steel)),
         Region(:coating, Offset(2.0e-3), coating))
 end
@@ -40,15 +40,15 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
     # Measured: 0 for Z and 1.66e-17 for Y at order 0.
     # Measured: 1.44e-20 for Z and 3.13e-17 for Y at order 20.
     @testset "a sub-cable before a core gives the pipe matrices of its wires declared directly" begin
-        wires = [Stack(Terminal(name, Region(name, Circle(1.5e-3), copper)),
+        wires = [Stack(Terminal(name, Region(name, Circular(1.5e-3), copper)),
                      Region(Symbol(name, :_insulation), Offset(0.5e-3), polymer))
                  for name in (:w1, :w2)]
         cable = Stack(
-            Enclosure(Region(:t_fill, Circle(6.0e-3), air),
+            Enclosure(Region(:t_fill, Circular(6.0e-3), air),
                 (Placement(3.0e-3, 0.0) => wires[1],
                     Placement(-3.0e-3, 0.0) => wires[2])),
             Region(:t_jacket, Offset(1.0e-3), air))
-        core = Stack(Terminal(:core, Region(:core, Circle(6.0e-3), copper)),
+        core = Stack(Terminal(:core, Region(:core, Circular(6.0e-3), copper)),
             Region(:core_insulation, Offset(2.0e-3), polymer))
         members = ([Placement(-12.0e-3, 0.0) => cable,
                 Placement(14.0e-3, 0.0) => core],
@@ -68,15 +68,15 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
     # In a jacket without metal, the sub-cable's wires and the core compute as three cables.
     # Measured: 1.22e-20 for Z and 0 for Y at order 0.
     @testset "a sub-cable before a core in a jacket gives the matrices of its wires declared directly" begin
-        wires = [Stack(Terminal(name, Region(name, Circle(1.5e-3), copper)),
+        wires = [Stack(Terminal(name, Region(name, Circular(1.5e-3), copper)),
                      Region(Symbol(name, :_insulation), Offset(0.5e-3), polymer))
                  for name in (:w1, :w2)]
         cable = Stack(
-            Enclosure(Region(:t_fill, Circle(6.0e-3), air),
+            Enclosure(Region(:t_fill, Circular(6.0e-3), air),
                 (Placement(3.0e-3, 0.0) => wires[1],
                     Placement(-3.0e-3, 0.0) => wires[2])),
             Region(:t_jacket, Offset(1.0e-3), air))
-        core = Stack(Terminal(:core, Region(:core, Circle(6.0e-3), copper)),
+        core = Stack(Terminal(:core, Region(:core, Circular(6.0e-3), copper)),
             Region(:core_insulation, Offset(2.0e-3), polymer))
         members = ([Placement(-12.0e-3, 0.0) => cable,
                 Placement(14.0e-3, 0.0) => core],
@@ -85,7 +85,7 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
                 Placement(14.0e-3, 0.0) => core])
         designs = [build(CableDesign, "jacketed",
                        Stack(
-                           Enclosure(Region(:fill, Circle(30.0e-3), air), Tuple(rows)),
+                           Enclosure(Region(:fill, Circular(30.0e-3), air), Tuple(rows)),
                            Region(:jacket, Offset(2.0e-3), polymer))) for rows in members]
         results = [interior_result([design], [Placement(0, -1)],
                        [(w1 = 1, w2 = 2, core = 3)]) for design in designs]
@@ -99,7 +99,7 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
     # has the filler's medium. Measured: 4.4e-16 at 12 mm and order 20, 6.0e-15 at 17 mm and
     # order 40.
     @testset "the potential of a member off its bore's axis is exact" begin
-        core = Stack(Terminal(:a, Region(:a, Circle(10.0e-3), copper)),
+        core = Stack(Terminal(:a, Region(:a, Circular(10.0e-3), copper)),
             Region(:a_insulation, Offset(1.0e-3), polymer))
         axis = interior_result(
             [piped_design("axis", [Placement(0.0, 0.0) => core], polymer, steel, polymer)],
@@ -118,12 +118,12 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
     # cable declared concentric. Measured with a coaxial member: 1.3e-17 for Z, 4.5e-16 for Y.
     @testset "a member on its bore's axis is the concentric cable" begin
         concentric = build(CableDesign, "axis",
-            Terminal(:a, Region(:a, Circle(10.0e-3), copper)),
+            Terminal(:a, Region(:a, Circular(10.0e-3), copper)),
             Region(:a_insulation, Offset(2.0e-3), polymer), Region(:fill, Offset(18.0e-3), air),
             Terminal(:pipe, Region(:pipe, Offset(3.0e-3), steel)),
             Region(:coating, Offset(2.0e-3), polymer))
         expected = interior_result([concentric], [Placement(0, -1)], [single])
-        core = Stack(Terminal(:a, Region(:a, Circle(10.0e-3), copper)),
+        core = Stack(Terminal(:a, Region(:a, Circular(10.0e-3), copper)),
             Region(:a_insulation, Offset(2.0e-3), polymer))
         design = piped_design("axis", [Placement(0.0, 0.0) => core], air, steel, polymer)
         for order in (0, 1, 20)
@@ -139,7 +139,7 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
         results = map((true, false)) do jacketed
             members = [Placement(x,
                            0.0) => Stack(
-                           Terminal(name, Region(name, Circle(8.0e-3), copper)),
+                           Terminal(name, Region(name, Circular(8.0e-3), copper)),
                            Region(Symbol(name, :_insulation), Offset(3.0e-3), paper),
                            (jacketed ?
                             (Region(Symbol(name, :_jacket), Offset(2.0e-3), oil),) :
@@ -160,12 +160,12 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
         perfect = Material(:insulator, 1.0e14, 1.0e12)
         layered = [Placement(x,
                        0.0) => Stack(
-                       Terminal(name, Region(name, Circle(8.0e-3), copper)),
+                       Terminal(name, Region(name, Circular(8.0e-3), copper)),
                        Region(Symbol(name, :_jacket), Offset(4.0e-3), perfect))
                    for (x, name) in ((13.0e-3, :a), (-13.0e-3, :b))]
         solid = [Placement(x,
                      0.0) => Stack(
-                     Terminal(name, Region(name, Circle(12.0e-3), copper)),
+                     Terminal(name, Region(name, Circular(12.0e-3), copper)),
                      Region(Symbol(name, :_film), Offset(1.0e-6), oil))
                  for (x, name) in ((13.0e-3, :a), (-13.0e-3, :b))]
         connections = (a = 1, b = 2, pipe = 3)
@@ -219,11 +219,11 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
         c, order = 30.0e-3, 20
         d = (complex(18.0e-3), 12.0e-3 * cis(1.9))
         members = [Placement(reim(d[k])...) => Stack(
-                       Terminal(name, Region(name, Circle(1.0e-3), wire)),
+                       Terminal(name, Region(name, Circular(1.0e-3), wire)),
                        Region(Symbol(name, :_insulation), Offset(1.0e-3), polymer))
                    for (k, name) in enumerate((:a, :b))]
         design = build(CableDesign, "thick",
-            Enclosure(Region(:fill, Circle(c), air), Tuple(members)),
+            Enclosure(Region(:fill, Circular(c), air), Tuple(members)),
             Terminal(:pipe, Region(:pipe, Offset(100.0e-3), steel)),
             Region(:coating, Offset(2.0e-3), polymer))
         result = interior_result(
@@ -259,7 +259,7 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
     # terminals in contact. The potential coefficient between the two is zero there, and the
     # images of the contact do not converge to it. Order 0 computes the cable.
     @testset "a bare member in contact with metal is refused above order 0" begin
-        wires = [Stack(Terminal(name, Region(name, Circle(5.0e-3), copper)))
+        wires = [Stack(Terminal(name, Region(name, Circular(5.0e-3), copper)))
                  for name in (:a, :b)]
         on_bore = piped_design("bore", [Placement(25.0e-3, 0.0) => wires[1]], air, steel,
             polymer)
@@ -280,11 +280,11 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
         offset = 2 * 28.0e-3 / sqrt(3)
         members = [Placement(offset * cos(θ),
                        offset * sin(θ)) => Stack(
-                       Terminal(name, Region(name, Circle(19.5e-3), copper)),
+                       Terminal(name, Region(name, Circular(19.5e-3), copper)),
                        Region(Symbol(name, :_insulation), Offset(8.5e-3), paper))
                    for (name, θ) in zip((:a, :b, :c), (0.0, 2π / 3, 4π / 3))]
         design = build(CableDesign, "touching",
-            Enclosure(Region(:fill, Circle(62.0e-3), oil), Tuple(members)),
+            Enclosure(Region(:fill, Circular(62.0e-3), oil), Tuple(members)),
             Terminal(:pipe, Region(:pipe, Offset(3.0e-3), steel)),
             Region(:coating, Offset(5.0e-3), polymer))
         result = interior_result([design], [Placement(0, -1)],
@@ -300,10 +300,10 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
     # of the fractions of the two regions of paper give a relative permittivity of
     # 3.4999999999999996 for 3.5.
     @testset "an insulation of the material of a filler of two regions is no body" begin
-        sector = LineCableModels.Sector(
+        sector = LineCableModels.SectorShaped(
             0, 10.0e-3, 2π / 3, 1.0e-3 / sin(π / 3), 1.5e-3, Placement(0, 0))
         c = first(LineCableModels.centroid(sector))
-        core = LineCableModels.Sector(
+        core = LineCableModels.SectorShaped(
             0, 10.0e-3, 2π / 3, 1.0e-3 / sin(π / 3), 1.5e-3, Placement(-c, 0))
         designs = map((paper, oil)) do filler
             members = Tuple(Placement(7.0e-3 * cos(φ),
@@ -313,8 +313,8 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
                                 Region(:insulation, Offset(0.7e-3), paper))
             for (φ, name) in zip((0, 2π / 3, 4π / 3), (:a, :b, :c)))
             build(CableDesign, "sectors",
-                Region(:center, Circle(0.3e-3), filler),
-                Enclosure(Region(:fill, Annulus(0.3e-3, 25.0e-3), filler),
+                Region(:center, Circular(0.3e-3), filler),
+                Enclosure(Region(:fill, Tubular(0.3e-3, 25.0e-3), filler),
                     members),
                 Terminal(:pipe, Region(:pipe, Offset(3.0e-3), steel)),
                 Region(:coating, Offset(5.0e-3), polymer))
@@ -330,12 +330,12 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
     # system. Each has its own earth return.
     let
         angles, names = (0, 2π / 3, 4π / 3), (:a, :b, :c)
-        cores = [Stack(Terminal(name, Region(name, Circle(3.0e-3), copper)),
+        cores = [Stack(Terminal(name, Region(name, Circular(3.0e-3), copper)),
                      Region(Symbol(name, :_insulation), Offset(1.0e-3), polymer))
                  for name in names]
         design = build(CableDesign, "three_cores",
             Stack(
-                Enclosure(Region(:fill, Circle(13.0e-3), air),
+                Enclosure(Region(:fill, Circular(13.0e-3), air),
                     Tuple(Placement(8.0e-3 * cos(φ), 8.0e-3 * sin(φ)) => core
                     for (φ, core) in zip(angles, cores))),
                 Region(:jacket, Offset(2.0e-3), polymer)))
@@ -378,14 +378,14 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
 
     # Construction 10: sector cores with no conductor around them.
     @testset "the sector cores of a cable without metal compute as cables" begin
-        sector = LineCableModels.Sector(
+        sector = LineCableModels.SectorShaped(
             0, 10.0e-3, 2π / 3, 1.0e-3 / sin(π / 3), 1.5e-3, Placement(0, 0))
         c = first(LineCableModels.centroid(sector))
-        core = LineCableModels.Sector(
+        core = LineCableModels.SectorShaped(
             0, 10.0e-3, 2π / 3, 1.0e-3 / sin(π / 3), 1.5e-3, Placement(-c, 0))
         design = build(CableDesign, "three_sector_cores",
             Stack(
-                Enclosure(Region(:fill, Circle(11.0e-3), air),
+                Enclosure(Region(:fill, Circular(11.0e-3), air),
                     Tuple(Placement(c * cos(φ),
                               c * sin(φ),
                               φ) => Stack(
@@ -407,7 +407,7 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
             [(phase_a = 1, phase_b = 2, phase_c = 3)]; earth...)
         wires = interior_result(
             [build(CableDesign, string(name),
-                 Terminal(name, Region(name, Circle(1.0e-3), copper)),
+                 Terminal(name, Region(name, Circular(1.0e-3), copper)),
                  Region(:insulation, Offset(1.0e-3), polymer)) for name in (:a, :b, :c)],
             [Placement(c * cos(φ), -1 + c * sin(φ)) for φ in (0, 2π / 3, 4π / 3)],
             [(a = 1,), (b = 2,), (c = 3,)]; earth...)
@@ -423,15 +423,15 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
     # impedances of the cable alone. Measured: 2.8e-16 at order 20.
     @testset "a member with members of its own computes at every order" begin
         wires = [Placement(x,
-                     0.0) => Stack(Terminal(name, Region(name, Circle(2.0e-3), copper)),
+                     0.0) => Stack(Terminal(name, Region(name, Circular(2.0e-3), copper)),
                      Region(Symbol(name, :_insulation), Offset(1.0e-3), polymer))
                  for (x, name) in ((3.5e-3, :w1), (-3.5e-3, :w2))]
         inner = Stack(
-            Enclosure(Region(:inner_fill, Circle(8.0e-3), polymer),
+            Enclosure(Region(:inner_fill, Circular(8.0e-3), polymer),
                 Tuple(wires)),
             Terminal(:sheath, Region(:sheath, Offset(1.0e-3), copper)),
             Region(:inner_jacket, Offset(1.0e-3), polymer))
-        b = Stack(Terminal(:b, Region(:b, Circle(6.0e-3), copper)),
+        b = Stack(Terminal(:b, Region(:b, Circular(6.0e-3), copper)),
             Region(:b_insulation, Offset(3.0e-3), polymer),
             Terminal(:b_screen, Region(:b_screen, Offset(1.0e-3), copper)),
             Region(:b_jacket, Offset(2.0e-3), polymer))
@@ -474,9 +474,9 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
         wall = (Terminal(:inner_pipe, sheath(steel; t = 1.0e-3, tag = :inner_pipe)),
             jacket(polymer; t = 1.0e-3, tag = :inner_jacket))
         inner = Assembly(
-            duct(oil; shape = Circle(8.0e-3), tag = :inner_fill,
+            duct(oil; shape = Circular(8.0e-3), tag = :inner_fill,
                 components = cores(phase; r = 3.6e-3, names = (:a, :b, :c))), wall...)
-        tube = Stack(filler(oil; shape = Circle(8.0e-3)), wall...)
+        tube = Stack(filler(oil; shape = Circular(8.0e-3)), wall...)
         place, at = Placement(12.0e-3, 5.0e-3), [Placement(0, -1)]
         shielded = (:warn,
             "the coaxial formulation computes the impedances above order 0 of the interior of cable:1:inner_pipe as shielded by that conductor from the interior around it: the field that crosses that conductor is left out")
