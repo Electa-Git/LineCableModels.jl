@@ -86,6 +86,21 @@ using LinearAlgebra: Diagonal, Eigen, dot, eigen, norm, normalize, opnorm, svdva
     far = compute(jump, formulation; trace = true)
     @test isapprox(far.roots[1].Γ[:, end], solved.roots[1].Γ[:, end]; rtol = 1e-9)
     @test all(>(0), far.trace.halvings[:, end])
+    # Equal cores in a steel pipe have modes whose roots coincide to the last digits. Their
+    # vectors are any basis of one subspace. The residues of these modes form one block. Z then
+    # does not depend on that basis: frequencies moved by 4 ulps move Z in its last digits.
+    # At 0.1 Hz the solved pair is the pair at Γx = 0.
+    pipe = Dict(REFERENCES)["three_cores_steel_pipe"]
+    low = LineParametersProblem(pipe.system, pipe.earth;
+        temperature = pipe.temperature, frequencies = pipe.frequencies[1:3])
+    moved = LineParametersProblem(pipe.system, pipe.earth;
+        temperature = pipe.temperature, frequencies = low.frequencies .* (1 + 4eps()))
+    shared = compute(low, formulation)
+    @test isapprox(shared.parameters.Z, compute(moved, formulation).parameters.Z;
+        rtol = 1e-9)
+    @test isapprox(
+        shared.parameters.Z[:, :, 1], compute(low, CoaxialFormulation()).Z[:, :, 1];
+        rtol = 1e-7)
     # A pair of insulated wires in the earth.
     insulated = Dict(REFERENCES)["two_insulated_wires"]
     @test compute(insulated, formulation).parameters.frequencies == insulated.frequencies

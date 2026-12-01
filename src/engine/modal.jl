@@ -633,16 +633,24 @@ of the modes,
 ```math
 \\mathbf Z = \\mathbf T^{-\\mathsf T} \\mathbf N \\boldsymbol\\Lambda \\mathbf T^{-1}, \\qquad
 \\mathbf Y = \\mathbf T \\boldsymbol\\Lambda \\mathbf N^{-1} \\mathbf T^{\\mathsf T}, \\qquad
-n_m = -\\frac{1}{2} \\mathbf q_m^{\\mathsf T}
-\\frac{\\partial \\mathbf M}{\\partial \\Gamma}(\\Gamma_m) \\mathbf q_m,
+N_{ab} = -\\frac{1}{2} \\mathbf q_a^{\\mathsf T}
+\\frac{\\partial \\mathbf M}{\\partial \\Gamma}(\\Gamma_a) \\mathbf q_b,
 ```
+
+symmetrized, for modes ``a`` and ``b`` whose ``\\Gamma^2`` agree within ``\\sqrt{\\mathrm{rtol}}``,
+and zero otherwise. Distinct roots have no entry between them, by the orthogonality of their
+modes, ``\\mathbf q_a^{\\mathsf T} (\\mathbf M(\\Gamma_a) - \\mathbf M(\\Gamma_b)) \\mathbf q_b
+= 0``. The vectors of a root that several modes share are any basis of their subspace. With
+the block of their residues, ``\\mathbf Z`` and ``\\mathbf Y`` do not depend on that basis.
+Within ``\\sqrt{\\mathrm{rtol}}``, the error of such vectors, of order ``\\mathrm{rtol}`` over
+the distance of the roots, exceeds that of the block, of order the distance.
 
 where ``\\mathbf M`` is the modal matrix of [`modal!`](@ref) with ``\\Gamma_x = \\Gamma``. The
 method of `modal!` with two destinations gives the derivative at the root, each medium with
-the transverse wavenumber of the mode. The residue ``n_m`` is the characteristic
-impedance of mode ``m``: series sources ``\\mathbf V_0`` at one point of the infinite line
+the transverse wavenumber of the mode. The residue ``N_{mm}`` of a mode alone is its
+characteristic impedance: series sources ``\\mathbf V_0`` at one point of the infinite line
 launch the current ``\\mathbf q_m (\\mathbf q_m^{\\mathsf T} \\mathbf V_0)
-e^{-\\Gamma_m x} / (2 n_m)`` in it.
+e^{-\\Gamma_m x} / (2 N_{mm})`` in it.
 
 The method writes the root of each accepted mode into the roots of the frequency. A mode that
 the loop did not accept has NaN there. The modes do not form a pair where:
@@ -652,7 +660,7 @@ the loop did not accept has NaN there. The modes do not form a pair where:
 - the condition number of ``\\mathbf T`` is ``10^8`` or more,
 - a mode has net current, and
   ``-\\operatorname{Im}(\\Gamma_m^2 / \\gamma_2^2) > 2.5``,
-- a residue is zero or not finite.
+- the matrix of the residues is singular or not finite.
 
 The method then returns `nothing`. A mode has net current where the sum of its current
 vector exceeds ``10^{-6}`` of its norm. ``\\gamma_2`` is the propagation constant of the
@@ -713,17 +721,23 @@ function solve!(Z::AbstractMatrix{Complex{T}}, Y::AbstractMatrix{Complex{T}}, Γ
         q = view(Ti, :, mode)
         -imag(Γ[mode]^2 / γ₂²) > 2.5 && abs(sum(q)) > 1e-6 * norm(q) && return nothing
     end
-    n = similar(Γ)
+    w = step.modes.values
+    N = zeros(Complex{T}, length(Γ), length(Γ))
     for mode in eachindex(Γ)
         # Where the modal matrix is not available, the modes do not form a pair.
         modal!(formulation, Z, Y,
-            to_buffer!(formulation, buffers, step.modes.values[mode], view(step.κ, :, mode)),
-            input, media, s, options) === nothing && return nothing
-        q = view(Ti, :, mode)
-        n[mode] = -transpose(q) * Y * q / 2
+            to_buffer!(formulation, buffers, w[mode], view(step.κ, :, mode)), input, media,
+            s, options) === nothing && return nothing
+        # The residues of the modes that share its root, within √rtol, form one block.
+        for other in eachindex(Γ)
+            other == mode || isapprox(w[other], w[mode]; rtol = sqrt(options.rtol)) ||
+                continue
+            N[mode, other] = -transpose(view(Ti, :, mode)) * Y * view(Ti, :, other) / 2
+        end
     end
-    all(x -> isfinite(x) && !iszero(x), n) || return nothing
-    V = transpose(inv(Ti)) * Diagonal(n)
+    N .= (N .+ transpose(N)) ./ 2
+    all(isfinite, N) && cond(N) < Inf || return nothing
+    V = transpose(inv(Ti)) * N
     Z .= V * Diagonal(Γ) / Ti
     Y .= Ti * Diagonal(Γ) / V
     return Z
@@ -791,17 +805,17 @@ these holds.
 - Where another mode shares both its root and its current vector, the candidate lies nearer
   to its predictor than the other to its own.
 - A mode with an accepted point keeps ``\\Gamma^2`` within `step_rtol` of its predicted value.
-  Outside a cluster, its current vector also keeps within `step_rtol` of its predicted one.
+  Its current vector keeps within `step_rtol` of the span of the predicted vectors of its
+  cluster, its own alone outside a cluster.
 - Without an accepted point, or after a frequency without acceptance, the mode keeps to its
   classical eigenpair. The classical vector nearest to the current vector is the mode's own,
   or its eigenvalue lies within ``10^{-3}`` of the mode's.
 
 The distance of ``\\Gamma^2`` is relative to the distance of the predicted value from
 ``\\gamma_1^2``, at least a thousandth of ``|\\gamma_1^2|``, with ``\\gamma_1`` the propagation
-constant of the air. The distance of a current vector is the largest entry of its difference
-from the predicted one, relative to the largest entry of the latter. Before the difference,
-the vector takes the complex factor that brings it nearest to the predicted one. A cluster is
-a set of modes whose ``\\Gamma^2`` lie within ``10^{-3}`` of each other.
+constant of the air. A current vector differs from its projection on a span. The largest
+entry of that difference, relative to the largest entry of the vector, is its distance. A cluster
+is a set of modes whose ``\\Gamma^2`` lie within ``10^{-3}`` of each other.
 
 A mode that fails takes the middle frequency between its last accepted point and the
 frequency, at most `max_halvings` times. The modes that passed keep their candidates for the
@@ -967,15 +981,17 @@ function solve!(
                     target.d[mode] = abs(w - values[mode]) / reach[mode]
                     target.relative_step[mode] = found.relative_step[mode]
                     pending[mode] || continue
-                    # A mode with an accepted point follows its predictor. Without one, or after
-                    # a frequency without acceptance, the classical vector nearest to its own
-                    # is the mode's, or one within 1e-3 of it.
-                    p = view(vectors, :, mode)
-                    clustered = false
+                    # A mode with an accepted point follows its predictor. Its vector lies in
+                    # the span of the predicted vectors of its cluster, its own alone where it
+                    # has none. Without a point, or after a frequency without acceptance, the
+                    # classical vector nearest to its own is the mode's, or within 1e-3 of it.
+                    Q = vectors[:, [other
+                                               for other in 1:m
+                                               if other == mode ||
+                                                  abs(found.modes.values[other] - w) <=
+                                                  abs(w) / 1000]]
                     nearest = (zero(T), mode)
                     for other in 1:m
-                        clustered |= other != mode &&
-                                     abs(found.modes.values[other] - w) <= abs(w) / 1000
                         c = view(classical.vectors, :, other)
                         overlap = abs(dot(c, q)) / norm(c)
                         overlap > nearest[1] && (nearest = (overlap, other))
@@ -989,9 +1005,8 @@ function solve!(
                                                classical.values[mode]) <=
                                            abs(classical.values[mode]) / 1000 :
                                            target.d[mode] <= step_rtol &&
-                                           (clustered ||
-                                            isapprox(q .* (dot(p, p) / dot(p, q)), p;
-                                              rtol = step_rtol, norm = x -> norm(x, Inf))))
+                                           isapprox(Q * (Q \ q), q; rtol = step_rtol,
+                                              norm = x -> norm(x, Inf)))
                 end
                 # Of two modes that share both a root and a current vector, the one further
                 # from its predictor fails.
