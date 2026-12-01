@@ -11,9 +11,10 @@ using SpecialFunctions: besselix, besselkx, besseljx, besselk
     end
 
     exact_outlines = (
-        "sector" => Sector(0, 10.0e-3, 2π / 3, 2.0e-3 / sqrt(3), 1.5e-3, Placement(0, 0)),
-        "ellipse" => Ellipse(6.0e-3, 4.0e-3),
-        "rectangle" => Rectangle(8.0e-3, 4.0e-3))
+        "sector" => SectorShaped(
+            0, 10.0e-3, 2π / 3, 2.0e-3 / sqrt(3), 1.5e-3, Placement(0, 0)),
+        "ellipse" => Elliptic(6.0e-3, 4.0e-3),
+        "rectangle" => Rectangular(8.0e-3, 4.0e-3))
     @testset "a layer of measured thickness lies around an exact $name" for (name, shape) in
                                                                             exact_outlines
 
@@ -29,10 +30,10 @@ using SpecialFunctions: besselix, besselkx, besseljx, besselk
 
         function wired(fill, wire)
             return Terminal(:core,
-                Group(Region(:fill, Circle(fill), air),
-                    Repeat(CircularPattern(6; r = 2.0e-3), Region(:wire, Circle(wire), copper))))
+                Group(Region(:fill, Circular(fill), air),
+                    Repeat(CircularPattern(6; r = 2.0e-3), Region(:wire, Circular(wire), copper))))
         end
-        rod(tag, r) = Terminal(tag, Region(tag, Circle(r), copper))
+        rod(tag, r) = Terminal(tag, Region(tag, Circular(r), copper))
         r, w, x = 3.0e-3, 0.9e-3, 10.0e-3
         a, b = Placement(x, 0.0), Placement(-x, 0.0)
         cases = (
@@ -47,7 +48,7 @@ using SpecialFunctions: besselix, besselkx, besseljx, besselk
             components) in cases
 
             design = build(CableDesign, name,
-                Enclosure(Region(:filler, Circle(30.0e-3), air), components...))
+                Enclosure(Region(:filler, Circular(30.0e-3), air), components...))
             @test eltype(design) == typeof(δ)
             @test all(placed -> eltype(placed.shape) == typeof(δ), design.regions)
             @test make_blueprint(design) isa LineCableModels.CableBlueprint
@@ -88,13 +89,13 @@ using SpecialFunctions: besselix, besselkx, besseljx, besselk
 
     copper = Material(:conductor, 1.7241e-8 ± 1.7241e-10, 1, 1, 20, 0.00393)
     design = build(CableDesign, "bare_wire",
-        Terminal(:core, Region(:core_metal, Circle(0.0425), copper)))
+        Terminal(:core, Region(:core_metal, Circular(0.0425), copper)))
     @test eltype(design) === Measurement{Float64}
 
     reference = last(first(REFERENCES))
     copper = Material(:conductor, 1.7241e-8, 1, 0.999994, 20, 0.00393)
     wire = build(CableDesign, "bare_wire",
-        Terminal(:core, Region(:core_metal, Circle(0.0425 ± 1e-4), copper)))
+        Terminal(:core, Region(:core_metal, Circular(0.0425 ± 1e-4), copper)))
     system = build(CableSystem, [wire, wire],
         [Placement(0.0, -1.0), Placement(1.0, -1.0)];
         connections = [(core = 1,), (core = 2,)], id = "two_bare_wires", line_length = 1.0)
@@ -134,17 +135,17 @@ using SpecialFunctions: besselix, besselkx, besseljx, besselk
     @test result isa LineParameters{Measurement{Float64}}
 
     ro, apex = measurement(10.0e-3, 1.0e-5), measurement(0.0, 1.0e-4)
-    A = area(LineCableModels.Sector(0, ro, 2π / 3, apex, 0, Placement(0, 0)))
+    A = area(LineCableModels.SectorShaped(0, ro, 2π / 3, apex, 0, Placement(0, 0)))
     @test Measurements.value(A) ≈ π * 1.0e-4 / 3 rtol = 1e-12
     @test Measurements.uncertainty_components(A)[(apex.val, apex.err, apex.tag)] ≈
           sqrt(3) * 10.0e-3 * 1.0e-4 rtol = 1e-9
-    sharp = LineCableModels.Sector(0, 10.0e-3, 2π / 3, 0, measurement(0.0, 1.0e-5),
+    sharp = LineCableModels.SectorShaped(0, 10.0e-3, 2π / 3, 0, measurement(0.0, 1.0e-5),
         Placement(0, 0))
     @test Measurements.value(area(sharp)) ≈ π * 1.0e-4 / 3 rtol = 1e-12
     @test Measurements.uncertainty(area(sharp)) == 0
     @test length(LineCableModels.BaseGeometry.Contour(sharp).outer) ==
           length(LineCableModels.BaseGeometry.Contour(
-        LineCableModels.Sector(0, 10.0e-3, 2π / 3, 0, 0, Placement(0, 0))).outer)
+        LineCableModels.SectorShaped(0, 10.0e-3, 2π / 3, 0, 0, Placement(0, 0))).outer)
 
     @testset "the surfaces of a conductor at a harmonic order carry the uncertainty of its data" begin
         # Measured: the nominal record within 9.4e-16 of the record of the nominal data.

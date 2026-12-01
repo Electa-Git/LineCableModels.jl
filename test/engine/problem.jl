@@ -1,7 +1,7 @@
 @testset "Engine problems" begin
     copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
     wire = build(CableDesign, "bare_wire",
-        Terminal(:core, Region(:core_metal, Circle(0.0425), copper)))
+        Terminal(:core, Region(:core_metal, Circular(0.0425), copper)))
     earth = homogeneous(rho = 100, eps_r = 10)
     system = build(CableSystem, [wire, wire], [Placement(0.0, -1.0), Placement(1.0, -1.0)];
         connections = [(core = 1,), (core = 2,)], id = "two_wires", line_length = 1.0)

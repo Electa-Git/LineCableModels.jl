@@ -33,9 +33,9 @@ end
     @testset "the mesh parameters of round, annular and strip sections" begin
         dimension = LineCableModels.BaseGeometry.dimension
         controls = merge(options.overrides, (ConductorThicknessElements = 3,))
-        for (x, radius) in ((LineCableModels.Ellipse(3.0e-3, 2.0e-3), 2.0e-3^2 / 3.0e-3),
-            (LineCableModels.Ellipse(9.0e-3, 3.0e-3), 1.0e-3),
-            (LineCableModels.Ellipse(3.0e-3, 3.0e-3), 3.0e-3), (Circle(2.0e-3), 2.0e-3))
+        for (x, radius) in ((LineCableModels.Elliptic(3.0e-3, 2.0e-3), 2.0e-3^2 / 3.0e-3),
+            (LineCableModels.Elliptic(9.0e-3, 3.0e-3), 1.0e-3),
+            (LineCableModels.Elliptic(3.0e-3, 3.0e-3), 3.0e-3), (Circular(2.0e-3), 2.0e-3))
             for (construction, target) in ((Solid(), radius / 5), (Strand(), radius))
                 s = @inferred extension.section(x, x, construction, controls)
                 @test s.target ≈ target atol = 1e-15
@@ -43,7 +43,7 @@ end
                 @test (s.divisions, s.fraction, s.depth) == (5, 0.5, 0)
             end
         end
-        annulus = Annulus(1.0e-3, 3.0e-3)
+        annulus = Tubular(1.0e-3, 3.0e-3)
         for construction in (Solid(), Strand())
             s = @inferred extension.section(annulus, annulus, construction, controls)
             @test s.target ≈ 1.0e-3 rtol = 1e-12
@@ -60,9 +60,9 @@ end
             @test s.width ≈ 1.0e-3 rtol = 1e-12
             @test (s.divisions, s.fraction, s.depth) == (3, 0.45, 0)
         end
-        band = LineCableModels.resolve(Rectangle(4.0e-3, 2.0e-3), Offset(0.5e-3))
+        band = LineCableModels.resolve(Rectangular(4.0e-3, 2.0e-3), Offset(0.5e-3))
         fill = LineCableModels.PerforatedShape(band,
-            LineCableModels.AbstractShape{Float64}[Circle(0.2e-3, Placement(0, 1.25e-3))])
+            LineCableModels.AbstractShape{Float64}[Circular(0.2e-3, Placement(0, 1.25e-3))])
         for shape in (band, fill)
             s = @inferred extension.section(Offset(0.5e-3), shape, Solid(), controls)
             @test s.target ≈ 0.25e-3 rtol = 1e-12
@@ -72,12 +72,12 @@ end
         # A strip's target reads its declared sides, and its width the `dimension` of
         # `resolve(at, x)`. The band's outer is 1 mm across, the band 0.5 mm thick. At the
         # placement 1.2 m away, the rectangle's `dimension` is 2.9e-15 m off its 2 mm.
-        sector = LineCableModels.Sector(2.0e-3, 5.0e-3, π / 3, 0, 0, Placement(0, 0))
-        polygon = LineCableModels.Polygon([
+        sector = LineCableModels.SectorShaped(2.0e-3, 5.0e-3, π / 3, 0, 0, Placement(0, 0))
+        polygon = LineCableModels.Polygonal([
             (0.0, 0.0), (0.004, 0.0), (0.005, 0.003), (0.002, 0.005), (-0.001, 0.003)])
-        square = LineCableModels.Polygon(
+        square = LineCableModels.Polygonal(
             [(-5.0e-3, -5.0e-3), (5.0e-3, -5.0e-3), (5.0e-3, 5.0e-3), (-5.0e-3, 5.0e-3)])
-        for (x, side, width) in ((Rectangle(4.0e-3, 2.0e-3), 2.0e-3, 2.0e-3),
+        for (x, side, width) in ((Rectangular(4.0e-3, 2.0e-3), 2.0e-3, 2.0e-3),
             (sector, 3.0e-3, dimension(sector)), (square, 10.0e-3, 10.0e-3),
             (polygon, dimension(polygon), dimension(polygon)), (band, 1.0e-3, 0.5e-3))
             for at in (Placement(0, 0), Placement(0, 10.0), Placement(0.3, -1.2, 0.7))
@@ -194,17 +194,17 @@ end
     @testset "the regions of $n pressed strands tile the outline" for n in (1, 3)
         aluminum = Material(:conductor, 2.8264e-8, 1, 1, 20, 0.00429)
         pvc = Material(:insulator, Inf, 8.0)
-        wedge = LineCableModels.Sector(
+        wedge = LineCableModels.SectorShaped(
             0, 10.24e-3, deg2rad(119.0), 1.1e-3 / sind(60), 1.02e-3, Placement(0, 0))
         member = Terminal(:core,
             Stack(
-                stranded(aluminum; shape = Circle(1.14e-3), n = (1, 6, 12),
+                stranded(aluminum; shape = Circular(1.14e-3), n = (1, 6, 12),
                     lay = LayRatio(12), boundary = wedge, packing = PowerDiagram(),
                     fill = Material(:insulator, Inf), start_angle = π / 6, tag = :wires),
                 Region(:insulation, Offset(1.1e-3), pvc)))
         names = (:a, :b, :c)[1:n]
         design = build(CableDesign, "pressed",
-            Enclosure(Region(:filler, Circle(13.57e-3), pvc),
+            Enclosure(Region(:filler, Circular(13.57e-3), pvc),
                 cores(member; r = 0, names = names)))
         system = build(CableSystem, [design], [Placement(0.0, -1.0)];
             connections = [NamedTuple{names}(Tuple(1:n))], id = "pressed", line_length = 1.0)
@@ -230,9 +230,9 @@ end
             geometry = Geometry(model, options)
             # The hole passes 1 µm inside the circle at the angle 17π/64.
             at = Placement(8.999e-3 * cos(17π / 64), 8.999e-3 * sin(17π / 64))
-            circle = draw(geometry, Contour(Circle(10e-3)).outer)
-            hole = draw(geometry, Contour(Circle(1e-3, at)).outer)
-            apart = draw(geometry, Contour(Circle(1e-3, Placement(20e-3, 0.0))).outer)
+            circle = draw(geometry, Contour(Circular(10e-3)).outer)
+            hole = draw(geometry, Contour(Circular(1e-3, at)).outer)
+            apart = draw(geometry, Contour(Circular(1e-3, Placement(20e-3, 0.0))).outer)
             surfaces, outside = extension.walk!(geometry, (circle.curves, -hole.curves))
             @test length(surfaces) == 1
             @test isempty(outside)
@@ -318,8 +318,8 @@ end
             gmsh.model.remove()
             gmsh.model.add("duct")
             geometry = Geometry(model, options)
-            duct = draw(geometry, Contour(LineCableModels.Ellipse(30e-3, 20e-3)).outer)
-            core = draw(geometry, Contour(Circle(10e-3)).outer)
+            duct = draw(geometry, Contour(LineCableModels.Elliptic(30e-3, 20e-3)).outer)
+            core = draw(geometry, Contour(Circular(10e-3)).outer)
             surfaces, outside = extension.walk!(geometry, (duct.curves, -core.curves))
             @test length(surfaces) == 1
             @test isempty(outside)
@@ -335,8 +335,8 @@ end
         pvc = Material(:insulator, Inf, 3)
         design = build(CableDesign, "duct_wall",
             Stack(
-                Enclosure(Region(:duct, LineCableModels.Ellipse(30e-3, 20e-3), air),
-                    Placement(0.0, 0.0) => Terminal(:core, Region(:core, Circle(0.01), copper))),
+                Enclosure(Region(:duct, LineCableModels.Elliptic(30e-3, 20e-3), air),
+                    Placement(0.0, 0.0) => Terminal(:core, Region(:core, Circular(0.01), copper))),
                 Region(:wall, Offset(3e-3), pvc)))
         system = build(CableSystem, [design], [Placement(0, -1)];
             connections = [(core = 1,)], id = "duct_wall", line_length = 1.0)
@@ -387,14 +387,14 @@ end
         copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
         polymer = Material(:insulator, Inf)
         design = build(CableDesign, "mixed_courses",
-            Terminal(:core, Region(:core_metal, Circle(0.01), copper)),
+            Terminal(:core, Region(:core_metal, Circular(0.01), copper)),
             Terminal(:screen,
                 Group(Region(:fill, Offset(0.004), polymer),
                     Stack(
                         Repeat(CircularPattern(6; r = Offset(0)),
-                            Region(:wires, Circle(0.001), copper)),
+                            Region(:wires, Circular(0.001), copper)),
                         Repeat(CircularPattern(3; r = Offset(0)),
-                            Region(:strands, Rectangle(0.004, 0.002), copper))))))
+                            Region(:strands, Rectangular(0.004, 0.002), copper))))))
         system = build(CableSystem, [design], [Placement(0.0, -1.0)];
             connections = [(core = 1, screen = 2)], id = "mixed_courses", line_length = 1.0)
         problem = LineParametersProblem(system, homogeneous(rho = 100); frequencies = [50.0])
@@ -432,9 +432,9 @@ end
         @testset "the pattern radius moved by $δ m" for δ in moves
             armour = Lay(Helix(LayRatio(10)),
                 Repeat(CircularPattern(40; r = 26.5e-3 + δ),
-                    Region(:armour_wires, Circle(2.0e-3), steel)))
+                    Region(:armour_wires, Circular(2.0e-3), steel)))
             design = build(CableDesign, "armour",
-                Terminal(:core, Region(:core, Circle(21.5e-3), copper)),
+                Terminal(:core, Region(:core, Circular(21.5e-3), copper)),
                 Region(:bedding, Offset(3.0e-3), polymer),
                 Terminal(:armour,
                     Group(Region(:armour_fill, Offset(4.0e-3), polymer), armour)),

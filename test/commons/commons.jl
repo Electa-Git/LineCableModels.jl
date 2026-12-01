@@ -32,21 +32,21 @@ end
     end
 
     @testset "resolve gives a layer its place around a part" begin
-        @test LineCableModels.resolve(Circle(1.0e-3), Offset(1.0e-3)) ==
-              Annulus(1.0e-3, 2.0e-3)
+        @test LineCableModels.resolve(Circular(1.0e-3), Offset(1.0e-3)) ==
+              Tubular(1.0e-3, 2.0e-3)
     end
 
     @testset "build gives a cable its regions and terminals" begin
         copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
         wire = build(CableDesign, "wire",
-            Terminal(:core, Region(:core_metal, Circle(1.0e-3), copper)))
+            Terminal(:core, Region(:core_metal, Circular(1.0e-3), copper)))
         @test [(row.name, row.regions) for row in wire.terminals] == [(:core, [1])]
     end
 
     @testset "compute runs a formulation on the backend that its type names" begin
         copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
         wire = build(CableDesign, "bare_wire",
-            Terminal(:core, Region(:core_metal, Circle(0.0425), copper)))
+            Terminal(:core, Region(:core_metal, Circular(0.0425), copper)))
         system = build(
             CableSystem, [wire, wire], [Placement(0.0, -1.0), Placement(1.0, -1.0)];
             connections = [(core = 1,), (core = 2,)], id = "two_wires", line_length = 1.0)

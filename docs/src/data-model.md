@@ -45,14 +45,14 @@ the same defaults.
 The cross-section of a region is declared by a primitive, a subtype of
 [`AbstractPrimitive`](@ref), or by an offset:
 
-- [`Circle`](@ref): circular cross-section, such as a solid conductor or a round wire.
-- [`Annulus`](@ref): annular cross-section, such as a tubular conductor.
-- [`Rectangle`](@ref): rectangular container, or rectangular strand that a circular pattern
+- [`Circular`](@ref): circular cross-section, such as a solid conductor or a round wire.
+- [`Tubular`](@ref): annular cross-section, such as a tubular conductor.
+- [`Rectangular`](@ref): rectangular container, or rectangular strand that a circular pattern
   bends onto its layer. The width of a strand lies along the layer and its height across it.
-- [`Sector`](@ref): sector-shaped cross-section, such as a sector-shaped conductor or a
+- [`SectorShaped`](@ref): sector-shaped cross-section, such as a sector-shaped conductor or a
   segment of a Milliken conductor.
-- [`Ellipse`](@ref): elliptical cross-section, such as an elliptical duct.
-- [`Polygon`](@ref): cross-section bounded by straight edges, such as a duct bank.
+- [`Elliptic`](@ref): elliptical cross-section, such as an elliptical duct.
+- [`Polygonal`](@ref): cross-section bounded by straight edges, such as a duct bank.
 - [`ArcPolygon`](@ref): cross-section bounded by one closed path of segments and arcs, such
   as a rectangle with rounded corners.
 - [`Offset`](@ref): layer of thickness `t` around the outline of the part beneath it. An
@@ -66,7 +66,7 @@ Every primitive and every resolved cross-section is an [`AbstractShape`](@ref). 
 [`r_ex`](@ref) return the inner and outer radii of a circle, an annulus or a sector.
 
 The resolution also produces cross-sections that are not declared by any region, namely the
-[`Sector`](@ref) of a bent rectangular strand, which keeps the area of the strand, and the
+[`SectorShaped`](@ref) of a bent rectangular strand, which keeps the area of the strand, and the
 [`PerforatedShape`](@ref), which is a cross-section with holes, such as the filler between
 the wires of a layer or a layer around an outline other than a circle. A pressed wire takes
 an arc polygon of its area. A [`Placement`](@ref) is a translation and a rotation relative to a
@@ -136,11 +136,10 @@ copies share.
 
 ## Builders
 
-The macro [`@design`](@ref) builds a design from the parts listed in its block, from the
-inside out, and the macro [`@terminal`](@ref) assigns the conductive regions of its block to
-one terminal. A terminal can list the dielectric layers of its conductor in the same block.
-The macro [`@at`](@ref) places a part in an enclosure. The builders below return the parts
-of the usual cable layers:
+The call `build(CableDesign, id, parts...)` builds a design from its parts, from the inside
+out. A [`Terminal`](@ref) assigns the conductive regions of its part to one terminal. A
+[`Stack`](@ref) in a terminal can list the dielectric layers of the conductor after it.
+The builders below return the parts of the usual cable layers:
 
 - [`core`](@ref): solid conductor of radius `r`.
 - [`solid`](@ref): solid conductor in the cross-section `shape`, such as a sector or a tube
@@ -177,18 +176,15 @@ its own. An insulation lies between them, and a jacket around the screen:
 using LineCableModels
 copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
 polyethylene = Material(:insulator, 1.0e14, 2.3)
-cable = @design "screened_cable" begin
-    @terminal :core begin
-        stranded(copper; shape = Circle(1.0e-3), n = (1, 6), lay = LayRatio(12),
-            boundary = Circle(3.0e-3), tag = :core) # [m]
-    end
-    insulation(polyethylene; t = 4.0e-3) # [m]
-    @terminal :screen begin
-        wires(copper; shape = Circle(0.5e-3), n = 30, lay = LayRatio(10),
-            tag = :screen) # [m]
-    end
-    jacket(polyethylene; t = 2.0e-3) # [m]
-end
+cable = build(CableDesign, "screened_cable",
+    Terminal(:core,
+        stranded(copper; shape = Circular(1.0e-3), n = (1, 6), lay = LayRatio(12),
+            boundary = Circular(3.0e-3), tag = :core)), # [m]
+    insulation(polyethylene; t = 4.0e-3), # [m]
+    Terminal(:screen,
+        wires(copper; shape = Circular(0.5e-3), n = 30, lay = LayRatio(10),
+            tag = :screen)), # [m]
+    jacket(polyethylene; t = 2.0e-3)) # [m]
 cable
 ```
 
@@ -303,8 +299,82 @@ flat formation places `n` cables on a line in the direction `angle`. The keyword
 distance between the centers of neighbors, and cables touch when it equals their outer
 diameter.
 
-The macro [`@system`](@ref) builds a system from the cables listed in its block. Each line
-places one design with [`@at`](@ref) and gives the conductor index of each of its terminals.
+## Convenience macros
+
+The macros [`@design`](@ref), [`@terminal`](@ref), [`@at`](@ref), [`@duct`](@ref),
+[`@system`](@ref), [`@trefoil`](@ref) and [`@flat`](@ref) write the calls of the sections
+above as blocks, with one part or one cable on each line.
+Each macro expands to such a call, and `@macroexpand` returns it.
+
+A block of `@terminal` lists the parts of one terminal from the inside out. It expands to a
+[`Terminal`](@ref) of the [`Stack`](@ref) of its parts:
+
+```@example data-model
+@macroexpand @terminal :core begin
+    core(copper; r = 4.0e-3) # [m]
+    insulation(polyethylene; t = 1.0e-3) # [m]
+end
+```
+
+A block of `@design` lists the parts of a cable from the inside out. It expands to
+`build(CableDesign, id, parts...)`, and each block of `@terminal` in it expands in place:
+
+```@example data-model
+@macroexpand @design "insulated_wire" begin
+    @terminal :core begin
+        core(copper; r = 4.0e-3) # [m]
+    end
+    insulation(polyethylene; t = 1.0e-3) # [m]
+end
+```
+
+The macro `@at` places a part at the coordinates `x` and `y`, turned by the angle `φ`. It
+expands to the pair of a [`Placement`](@ref) and the part, the form in which an
+[`Enclosure`](@ref) takes each of its components:
+
+```@example data-model
+@macroexpand @at member (0.0, 5.0e-3, π / 2)
+```
+
+The macro `@duct` declares a duct as a block of the parts placed in it. It expands to
+[`duct`](@ref) with the parts as its `components`:
+
+```@example data-model
+@macroexpand @duct polyethylene shape = Circular(7.0e-3) tag = :filler begin # [m]
+    @at phase_a (-3.5e-3, 0.0) # [m]
+    @at phase_b (3.5e-3, 0.0) # [m]
+end
+```
+
+A block of `@system` lists the cables of a line. Each line of the block places one design
+with `@at` and gives the conductor index of each of its terminals after the coordinates.
+The block expands to `build(CableSystem, designs, placements; connections, id,
+line_length)`, with one design, one placement and one connection for each cable. The block
+below and the call after it build the same system:
+
+```@example data-model
+wire = build(CableDesign, "bare_wire", Terminal(:core, core(copper; r = 4.0e-3))) # [m]
+pair = @system "pair" line_length = 1000.0 begin
+    @at wire (0.0, -1.0) core = 1 # [m]
+    @at wire (0.1, -1.0) core = 2 # [m]
+end
+same = build(CableSystem, [wire, wire], [Placement(0.0, -1.0), Placement(0.1, -1.0)];
+    connections = [(core = 1,), (core = 2,)], id = "pair", line_length = 1000.0) # [m]
+pair.terminals == same.terminals && pair.placements == same.placements
+```
+
+A line of the block can also place the copies of one design in a formation, with `@trefoil`
+or `@flat`. In a formation, an index is one value for every copy or one value per copy. The
+system below contains two circuits of the cable of the section [Builders](@ref), and its
+table of terminals gives the conductor index of each:
+
+```@example data-model
+circuits = @system "two_circuits" line_length = 1000.0 begin
+    @trefoil cable (-0.5, -1.0) spacing = 2r_ex(cable.outer) core = (1, 2, 3) screen = 0 # [m]
+    @trefoil cable (0.5, -1.0) spacing = 2r_ex(cable.outer) core = (4, 5, 6) screen = 0 # [m]
+end
+circuits.terminals
+```
 
 ## Earth model
 

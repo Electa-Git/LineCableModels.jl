@@ -33,7 +33,7 @@ last bracket only with the key `Δh`.
 | ``\\Delta h_{kt}`` | vertical length in medium ``t`` between the two heights of the bracket \\[m\\] | key `Δh` |
 | ``w_k`` | real exponent added to that of the term \\[dimensionless\\], 0 by default | key `w` |
 | ``\\lambda_0``, ``\\zeta`` | knee and step of the path \\[1/m\\] | field `path` |
-| ``\\pm\\mathrm{j}\\kappa_t`` | branch points of the first and the last medium \\[1/m\\] | field `branch_points` |
+| ``\\pm\\mathrm{j}\\kappa_t`` | branch points of the two media \\[1/m\\] | field `branch_points` |
 | ``\\lambda_p`` | poles, the zeros of the factors of the denominators \\[1/m\\] | field `poles` |
 |  | real scales of the path \\[1/m\\] | field `breakpoints` |
 
@@ -41,16 +41,18 @@ The path runs straight from the origin to its knee ``\\lambda_0``. From the knee
 ``\\lambda = \\lambda_0 + \\zeta u`` for ``u \\geq 0``. With a zero knee the path is the ray
 ``\\lambda = \\zeta u``.
 
-The root ``a_t`` is ``\\kappa_t`` at ``\\lambda = 0``. On a ray with every ``\\kappa_t`` on its
-principal root it is the principal square root. On any other path [`integrate`](@ref) writes
-each root in the form whose cut the path avoids. A zero ``\\kappa_t`` gives ``a_t = \\lambda``.
+The root ``a_t`` of medium ``t`` is [`a`](@ref)``(\\lambda, \\kappa_t)``. A path that crosses each
+circle ``|\\lambda| = |\\kappa_t|`` on its half with ``\\operatorname{Re}(\\lambda / \\kappa_t) > 0``
+joins ``\\kappa_t`` at the origin to ``\\lambda`` at the far end. The constructor that lays the path
+checks it.
 
 `SommerfeldIntegral(κ, y, terms...)` lays the path from the coefficients. The constructor
 with every field takes the path, the branch points, the poles and the breakpoints as given.
 
 $(TYPEDFIELDS)
 """
-struct SommerfeldIntegral{K <: Tuple, Y <: Number, T <: Tuple, C <: Number, B <: Tuple,
+struct SommerfeldIntegral{
+    K <: NTuple{2, Number}, Y <: Number, T <: Tuple, C <: Number, B <: Tuple,
     P <: Tuple, Q <: Tuple}
     "Wavenumber of each medium \\[1/m\\]. Its sign selects the sheet of the root of that medium."
     κ::K
@@ -60,12 +62,40 @@ struct SommerfeldIntegral{K <: Tuple, Y <: Number, T <: Tuple, C <: Number, B <:
     terms::T
     "Knee λ₀ and step ζ of the path \\[1/m\\]. The path runs straight from the origin to λ₀, then along λ = λ₀ + ζ u for u ≥ 0. A zero knee makes it a ray."
     path::Tuple{C, C}
-    "Branch points of the first and the last medium \\[1/m\\]."
+    "Branch points of the two media \\[1/m\\]."
     branch_points::B
     "Poles of the integrand \\[1/m\\]. A zero entry is no pole."
     poles::P
     "Real scales of the path \\[1/m\\]. A zero entry is no scale."
     breakpoints::Q
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Return the root ``a`` of ``\\lambda^2 + \\kappa^2`` on the sheet that the path of a
+[`SommerfeldIntegral`](@ref) needs. Inside the circle ``|\\lambda| = |\\kappa|``, ``a`` is the root
+nearer in direction to ``\\kappa``, and it is ``\\kappa`` at ``\\lambda = 0``. Outside the circle,
+``a`` is the root nearer in direction to ``\\lambda``, and ``a / \\lambda`` approaches 1 at the far end.
+A zero ``\\kappa`` gives ``a = \\lambda``.
+
+The circle passes through the branch points ``\\pm\\mathrm{j}\\kappa``. The root of the disk and
+the root of the far end agree on its half with ``\\operatorname{Re}(\\lambda / \\kappa) > 0``. The
+choice reads nominal values.
+
+# Arguments
+
+- `λ`: point of the complex plane of the integral \\[1/m\\].
+- `κ`: wavenumber of the medium \\[1/m\\].
+
+# Returns
+
+- The root ``a`` \\[1/m\\].
+"""
+function a(λ, κ)
+    root = sqrt(λ^2 + κ^2)
+    near = abs2(nominal(λ)) < abs2(nominal(κ)) ? nominal(κ) : nominal(λ)
+    return real(nominal(root) * conj(near)) < 0 ? -root : root
 end
 
 """
@@ -96,19 +126,16 @@ sort and remove duplicates. Map each point ``u_b`` to ``t_b = u_b / (1 + u_b)`` 
 and seed one segment between adjacent points. The error norm is the magnitude of the nominal
 value.
 
-On a ray with every ``\\kappa_t`` on its principal root, each root is the principal square
-root. On a path with a knee, or with a ``\\kappa_t`` off its principal root, the root has two
-forms:
+The roots are those of [`a`](@ref). Along
+the leg to the knee, of direction ``\\theta_a``, the geometric weight
+``e^{-h\\lambda}\\cos(x\\lambda)`` of the constructor grows by the factor
 
 ```math
-a_t = \\kappa_t \\sqrt{1 + \\frac{\\lambda^2}{\\kappa_t^2}}, \\qquad
-a_t = \\lambda \\sqrt{1 + \\frac{\\kappa_t^2}{\\lambda^2}}.
+e^{\\left(x |\\sin\\theta_a| - h \\cos\\theta_a\\right) |\\lambda_0|}.
 ```
 
-The medium with the larger ``|\\kappa_t|`` takes the first form. Its cuts run from
-``\\pm\\mathrm{j}\\kappa_t`` away from the origin, and it is ``\\kappa_t`` at the origin. The other
-medium takes the second form. Its cut is the segment between ``-\\mathrm{j}\\kappa_t`` and
-``\\mathrm{j}\\kappa_t``, and it approaches ``\\lambda`` at the far end.
+The method refuses a path whose factor exceeds ``\\mathrm{rtol} / \\epsilon``, the digits that the
+relative tolerance leaves above the machine epsilon ``\\epsilon``.
 
 The exponent of a term takes each root in the form
 
@@ -145,6 +172,8 @@ produces a warning. The method still returns the value.
 - Throws `DomainError` for a negative or nonfinite breakpoint, or a nonfinite integral
   value.
 - Throws `DomainError` for a step of the path that gives a nonfinite point.
+- Throws `DomainError` when the geometric weight grows along the leg to the knee by more than
+  ``\\mathrm{rtol} / \\epsilon``.
 """
 function integrate(integral::SommerfeldIntegral, ::Val{:quad}, section::NamedTuple, buffers)
     block = buffers.integral
@@ -213,14 +242,15 @@ function integrate(integral::SommerfeldIntegral, ::Val{:quad}, section::NamedTup
             segbuf = block.seed, norm = z -> abs(nominal(z)))
         append!(seeds, block.seed)
     end
-    # On a ray with every κ on its principal root, the root of a medium is the principal root.
     κ² = map(k -> k^2, κ)
-    principal = iszero(knee) &&
-                all(k -> real(sqrt(nominal(k)^2) * conj(nominal(k))) >= 0, κ)
-    # On any other path the root of the medium with the larger |κ| has its cuts from ±jκ
-    # outward. The root of the other medium has its cut between −jκ and jκ.
-    outward = abs2(nominal(first(κ))) < abs2(nominal(last(κ))) ? (false, true) :
-              (true, false)
+    # Along the leg to the knee the geometric weight grows by e^rise. The digits it takes are
+    # those that the relative tolerance leaves above the precision.
+    height = R(minimum(map(term -> nominal(sum(term.h)), terms)))
+    reach = R(nominal(y) +
+              maximum(map(term -> nominal(max(get(term, :r, 0), get(term, :Δr, 0))), terms)))
+    rise = (reach * abs(imag(turn)) - height * real(turn)) * knee
+    rise > log(max(section.rtol, eps(R)) / eps(R)) && throw(DomainError(rise,
+        "the geometric weight grows along the leg to the knee by more than the tolerance leaves"))
     # The knee in the coordinate u. A ray is on the leg from the knee everywhere.
     bend = knee / magnitude
     value,
@@ -229,27 +259,20 @@ function integrate(integral::SommerfeldIntegral, ::Val{:quad}, section::NamedTup
             scale = inv(one(R) - t)
             u = t * scale
             λ = u < bend ? turn * (magnitude * u) : λ₀ + ζ * (u - bend)
-            a = if principal
-                map((k, k²) -> iszero(k) ? λ : sqrt(λ^2 + k²), κ, κ²)
-            else
-                map(κ, κ², outward) do k, k², far
-                    iszero(k) && return λ
-                    return far ? k * sqrt(1 + λ^2 / k²) : λ * sqrt(1 + k² / λ^2)
-                end
-            end
+            a₁, a₂ = a(λ, κ[1]), a(λ, κ[2])
             (u < bend ? turn * magnitude : ζ) *
             sum(map(terms) do term
                 n, Δh, h = get(term, :n, ()), get(term, :Δh, ()), term.h
                 amplitude = get(term, :c, 1) *
-                            (isempty(n) ? 1 : n[1] * a[1] + n[2] * a[2]) /
-                            prod(map(d -> d[1] * a[1] + d[2] * a[2], term.d))
+                            (isempty(n) ? 1 : n[1] * a₁ + n[2] * a₂) /
+                            prod(map(d -> d[1] * a₁ + d[2] * a₂, term.d))
                 isempty(Δh) ||
-                    (amplitude *= -expm1(-(a[1] * Δh[1] + a[2] * Δh[2])))
+                    (amplitude *= -expm1(-(a₁ * Δh[1] + a₂ * Δh[2])))
                 exponent = get(term, :w, 0) -
                            (iszero(h[1]) || iszero(κ²[1]) ? zero(λ) :
-                            h[1] * κ²[1] / (a[1] + λ)) -
+                            h[1] * κ²[1] / (a₁ + λ)) -
                            (iszero(h[2]) || iszero(κ²[2]) ? zero(λ) :
-                            h[2] * κ²[2] / (a[2] + λ))
+                            h[2] * κ²[2] / (a₂ + λ))
                 H = h[1] + h[2]
                 r, Δr = get(term, :r, 0), get(term, :Δr, ())
                 if !isempty(Δr)
@@ -474,7 +497,7 @@ branch points and the poles in the open first quadrant. These choices make the g
 weight ``e^{-h\\lambda}\\cos(x\\lambda)`` decay along the path.
 
 The path lies between the branch points ``\\lambda_1 = \\mathrm{j}\\kappa_1`` of the first medium
-and ``\\lambda_2 = -\\mathrm{j}\\kappa_2`` of the last. It passes below ``\\lambda_1`` and above
+and ``\\lambda_2 = -\\mathrm{j}\\kappa_2`` of the second. It passes below ``\\lambda_1`` and above
 ``\\lambda_2`` while they lie in the right half-plane. It passes above ``-\\lambda_1`` and below
 ``-\\lambda_2`` when these do. It also lies below the poles of the first quadrant and within
 ``|\\theta| < 0.9 \\arctan(h/x)``. The angle above already lies between these limits for
@@ -503,12 +526,10 @@ From the knee the path runs at
 with ``q`` the points that it passes below and that lie above the knee. A point ahead of the
 knee and not above it lowers ``\\theta`` to ``\\pi/18`` below its direction from the knee.
 
-For a wavenumber off its principal root [`integrate`](@ref) writes the root of each medium in
-one of two forms. A path with a knee meets the cut of neither. The root of the medium with
-the larger ``|\\kappa_t|`` approaches ``\\lambda`` at the far end. The root of the other medium is
-``\\kappa_t`` at the origin. On a ray between the limits the two forms are one function.
+The roots on the path are those of [`a`](@ref). The path crosses each circle
+``|\\lambda| = |\\kappa_t|`` only where ``\\operatorname{Re}(\\lambda / \\kappa_t) \\geq 0``.
 
-The branch points are ``\\pm\\mathrm{j}\\kappa_t`` of the first and the last medium. A factor
+The branch points are ``\\pm\\mathrm{j}\\kappa_t`` of the two media. A factor
 ``d_1 a_1 + d_2 a_2`` of a denominator with two nonzero coefficients and
 ``d_1^2 \\neq d_2^2`` gives the candidates
 
@@ -516,9 +537,7 @@ The branch points are ``\\pm\\mathrm{j}\\kappa_t`` of the first and the last med
 \\lambda_p = \\pm\\sqrt{\\frac{d_2^2 \\kappa_2^2 - d_1^2 \\kappa_1^2}{d_1^2 - d_2^2}}.
 ```
 
-A candidate is a pole where the factor vanishes on the roots that [`integrate`](@ref) writes.
-With a wavenumber off its principal root, one form of the root is odd in ``\\lambda``. Each of
-the two candidates then has its own test.
+A candidate ``p`` is a pole where the factor vanishes on the roots [`a`](@ref) at ``p``. Each of the two candidates has its own test.
 
 Such a factor also gives the scales ``|\\kappa_2 d_2 / d_1|`` and ``|\\kappa_1 d_1 / d_2|``. For
 any other factor these entries are zero. The breakpoints are the magnitudes ``|\\kappa_t|`` and
@@ -527,8 +546,7 @@ values for all decisions.
 
 # Arguments
 
-- `κ`: tuple of the wavenumbers of the media \\[1/m\\]. The first and the last are the two
-  half-spaces.
+- `κ`: the wavenumbers of the two half-spaces \\[1/m\\], in the order of the media.
 - `y`: horizontal separation of the cosine \\[m\\].
 - `terms`: named tuples of coefficients, with the keys of [`SommerfeldIntegral`](@ref).
 
@@ -539,18 +557,17 @@ values for all decisions.
 # Errors
 
 - Throws `DomainError` when neither a ray nor a path with a knee lies between the limits.
-- Throws `DomainError` when the path with a knee meets a cut of the two roots.
 - Throws `DomainError` when the geometric weight does not decay along the path.
+- Throws `DomainError` when the path crosses a circle ``|\\lambda| = |\\kappa_t|`` where
+  ``\\operatorname{Re}(\\lambda / \\kappa_t) < 0``.
 """
 function SommerfeldIntegral(
-        κ::Tuple, y::Number, terms::Vararg{NamedTuple, N}) where {N}
-    R = real(typeof(nominal(first(κ))))
-    κ₁, κ₂ = nominal(first(κ)), nominal(last(κ))
+        κ::NTuple{2, Number}, y::Number, terms::Vararg{NamedTuple, N}) where {N}
+    κ₁, κ₂ = map(nominal, κ)
+    R = real(typeof(κ₁))
     height = R(minimum(map(term -> nominal(sum(term.h)), terms)))
     reach = R(nominal(y) +
               maximum(map(term -> nominal(max(get(term, :r, 0), get(term, :Δr, 0))), terms)))
-    # With every κ on its principal root, `integrate` writes each root as the principal root.
-    principal = all(k -> real(sqrt(k^2) * conj(k)) >= 0, (κ₁, κ₂))
     # A factor of a denominator gives λ_p where it vanishes at λ_p, then where it vanishes at
     # −λ_p, on the roots that `integrate` writes. It also gives its two scales.
     singular = map(foldl((factors, term) -> (factors..., term.d...), terms; init = ())) do factor
@@ -559,17 +576,11 @@ function SommerfeldIntegral(
             return (zero(κ₁), zero(κ₁), zero(R), zero(R))
         end
         λ_p = sqrt((d₂^2 * κ₂^2 - d₁^2 * κ₁^2) / (d₁^2 - d₂^2))
-        # Off the principal roots one form of the root is odd in λ, so each candidate has
-        # its own test.
+        # Each candidate has its own test, since `a` at −λ_p is not always −`a` at λ_p.
         kept = map((λ_p, -λ_p)) do p
-            a, b = if principal
-                (d₁ * sqrt(p^2 + κ₁^2), d₂ * sqrt(p^2 + κ₂^2))
-            elseif abs2(κ₁) < abs2(κ₂)
-                (d₁ * p * sqrt(1 + κ₁^2 / p^2), d₂ * κ₂ * sqrt(1 + p^2 / κ₂^2))
-            else
-                (d₁ * κ₁ * sqrt(1 + p^2 / κ₁^2), d₂ * p * sqrt(1 + κ₂^2 / p^2))
-            end
-            return abs(a + b) <= sqrt(eps(R)) * (abs(a) + abs(b)) ? λ_p : zero(λ_p)
+            a₁, a₂ = a(p, κ₁), a(p, κ₂)
+            return abs(d₁ * a₁ + d₂ * a₂) <= sqrt(eps(R)) * (abs(d₁ * a₁) + abs(d₂ * a₂)) ?
+                   λ_p : zero(λ_p)
         end
         return (kept..., R(abs(κ₂ * d₂ / d₁)), R(abs(κ₁ * d₁ / d₂)))
     end
@@ -619,26 +630,22 @@ function SommerfeldIntegral(
         end
         θ > -geometric || throw(DomainError(θ,
             "no spectral path with a knee lies below the branch points"))
-        # The cuts of the two roots on this path. The root of the medium with the larger
-        # wavenumber has its cuts from ±jκ outward, the other between −jκ and jκ.
-        larger = abs2(κ₁) < abs2(κ₂) ? 2 : 1
-        for t in 1:2
-            k = (κ₁, κ₂)[t]
-            iszero(k) && continue
-            # Where the leg from the knee meets the line through the branch points ±jκ, as
-            # a fraction of the distance of jκ from the origin.
-            slope = imag(cis(θ) / (im * k))
-            x = iszero(slope) ? R(Inf) : -imag(λ₀ / (im * k)) / slope
-            met = x > 0 ? R(abs(real((λ₀ + cis(θ) * x) / (im * k)))) : R(NaN)
-            if t == larger
-                (met > 1 || real(cis(θ) / k) <= 0) && throw(DomainError((t, met),
-                    "the spectral path with a knee meets the cut of the root of the larger wavenumber"))
-            else
-                (met < 1 || real(cis(θa) * sqrt(k * k / cis(θa)^2) / k) <= 0) &&
-                    throw(DomainError((t, met),
-                        "the spectral path with a knee meets the cut of the root of the smaller wavenumber"))
-            end
-        end
+    end
+    # The path crosses each circle |λ| = |κ| through the branch points ±jκ where Re(λ/κ) ≥ 0.
+    # There the root of the disk and the root of the far end agree. The leg to the knee meets
+    # the circle once, where the knee lies outside it. The leg from the knee,
+    # λ₀ + e^{jθ} s for s ≥ 0, meets it at the roots of s² + 2 b s + |λ₀|² − |κ|².
+    for k in (κ₁, κ₂)
+        abs(λ₀) > abs(k) && real(λ₀ * conj(k)) < 0 &&
+            throw(DomainError((k, λ₀),
+                "the leg to the knee crosses the circle |λ| = |κ| where the roots of the disk and of the far end differ"))
+        b = real(λ₀ * conj(cis(θ)))
+        Δ = b^2 - abs2(λ₀) + abs2(k)
+        Δ >= 0 || continue
+        s₊, s₋ = -b + sqrt(Δ), -b - sqrt(Δ)
+        (s₊ >= 0 && real((λ₀ + cis(θ) * s₊) * conj(k)) < 0 ||
+         s₋ >= 0 && real((λ₀ + cis(θ) * s₋) * conj(k)) < 0) && throw(DomainError((k, θ),
+            "the leg from the knee crosses the circle |λ| = |κ| where the roots of the disk and of the far end differ"))
     end
     decay = height * cos(θ) - reach * abs(sin(θ))
     decay > 0 ||

@@ -9,7 +9,7 @@
     options = FormulationOptions(CoaxialFormulation)
 
     @testset "the wires of the references" begin
-        metal = Terminal(:core, Region(:core_metal, Circle(0.0425), copper))
+        metal = Terminal(:core, Region(:core_metal, Circular(0.0425), copper))
         for (design, outer) in (
             (build(CableDesign, "bare_wire", metal), 0.0425),
             (
@@ -40,9 +40,9 @@
     # the rectangular core permeability below.
     @testset "the coaxial cables of the references" begin
         for (strand, core) in (
-            (Circle(1.5e-3),
+            (Circular(1.5e-3),
                 (2.3580693965940444e-8, 1.0588802203492307, 1.416791518882097)),
-            (Rectangle(3.0e-3, 3.0e-3),
+            (Rectangular(3.0e-3, 3.0e-3),
                 (1.8631839650067386e-8, 1.0034147138418703, 1.4073302667101928)))
             courses = [Lay(Helix(LayRatio(12)),
                            Repeat(CircularPattern(n; r = 3.0e-3k),
@@ -50,15 +50,15 @@
                        for (k, n) in enumerate((6, 12, 18))]
             armour = Lay(Helix(LayRatio(10)),
                 Repeat(CircularPattern(40; r = 26.5e-3),
-                    Region(:armour_wires, Circle(2.0e-3), steel)))
+                    Region(:armour_wires, Circular(2.0e-3), steel)))
             design = build(CableDesign, "coaxial",
                 Terminal(:core,
-                    Group(Region(:core_fill, Circle(10.5e-3), air),
-                        Stack(Region(:core_centre, Circle(1.5e-3), copper), courses...))),
+                    Group(Region(:core_fill, Circular(10.5e-3), air),
+                        Stack(Region(:core_centre, Circular(1.5e-3), copper), courses...))),
                 Region(:core_semicon_inner, Offset(1.0e-3), semicon),
                 Region(:core_insulation, Offset(8.0e-3), polymer),
                 Region(:core_semicon_outer, Offset(1.0e-3), semicon),
-                Terminal(:sheath, Region(:sheath_copper, Annulus(20.5e-3, 21.5e-3), copper)),
+                Terminal(:sheath, Region(:sheath_copper, Tubular(20.5e-3, 21.5e-3), copper)),
                 Region(:sheath_bedding, Offset(3.0e-3), polymer),
                 Terminal(:armour,
                     Group(Region(:armour_fill, Offset(4.0e-3), air), armour)),
@@ -96,7 +96,7 @@
         aluminum = Material(:conductor, 2.8264e-8, 1, 1, 20, 0.00429)
         pvc = Material(:insulator, Inf, 8.0)
         span, t = deg2rad(119.0), 1.1e-3
-        sector = LineCableModels.Sector(
+        sector = LineCableModels.SectorShaped(
             0, 10.24e-3, span, t / sind(60), 1.02e-3, Placement(0, 0))
         design = build(CableDesign, "insulated_sector",
             Terminal(:core, Region(:core, sector, aluminum)),
@@ -113,7 +113,7 @@
 
     @testset "the reduction plan" begin
         design = build(CableDesign, "three_tubes",
-            Terminal(:core, Region(:core_metal, Circle(10.0e-3), copper)),
+            Terminal(:core, Region(:core_metal, Circular(10.0e-3), copper)),
             Region(:core_insulation, Offset(10.0e-3), polymer),
             Terminal(:sheath, Region(:sheath_copper, Offset(1.0e-3), copper)),
             Region(:sheath_bedding, Offset(3.0e-3), polymer),

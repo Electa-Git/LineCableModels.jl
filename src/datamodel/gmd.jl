@@ -2,7 +2,7 @@
 $(TYPEDSIGNATURES)
 
 Return the geometric mean distance of `A` and `B` in \\[m\\].
-The closed forms for [`Circle`](@ref) and [`Annulus`](@ref) follow Maxwell,
+The closed forms for [`Circular`](@ref) and [`Tubular`](@ref) follow Maxwell,
 §692 [maxwell1881treatise](@cite). For a disk of radius ``r`` and an annulus
 of inner radius ``a`` and outer radius ``b``, their own terms are
 
@@ -41,7 +41,7 @@ Radii and distances are in \\[m\\]. The own terms apply to coincident regions.
 The disk expression also holds for an annulus with zero inner radius.
 For other pairs, [`gmd`](@ref) evaluates the two contours.
 """
-function gmd(A::Union{Annulus, Circle}, B::Union{Annulus, Circle})
+function gmd(A::Union{Tubular, Circular}, B::Union{Tubular, Circular})
     a, b = r_in(A), r_ex(A)
     ai, bi = r_in(B), r_ex(B)
     d=hypot(A.at.x-B.at.x, A.at.y-B.at.y)
@@ -83,7 +83,7 @@ function gmd(A::Union{Annulus, Circle}, B::Union{Annulus, Circle})
     end
     gmd(Contour(A), Contour(B))
 end
-function gmd(A::Union{Annulus, Circle}, B::AbstractShape)
+function gmd(A::Union{Tubular, Circular}, B::AbstractShape)
     a, b = r_in(A), r_ex(A)
     D = Contour(B)
     iszero(nominal(a)) && return gmd(Contour(A), D)
@@ -97,7 +97,7 @@ function gmd(A::Union{Annulus, Circle}, B::AbstractShape)
     end
     gmd(Contour(A), D)
 end
-gmd(A::AbstractShape, B::Union{Annulus, Circle}) = gmd(B, A)
+gmd(A::AbstractShape, B::Union{Tubular, Circular}) = gmd(B, A)
 gmd(A::AbstractShape, B::AbstractShape) = gmd(Contour(A), Contour(B))
 
 """
@@ -121,7 +121,7 @@ Any other cross-section takes the disk's convention for the permeability:
 The radius depends on the cross-section alone, wherever it lies. At ``\\mu = 1`` it is the
 [`gmd`](@ref) of `S` with itself.
 """
-function gmr(S::Union{Circle, Annulus}, μ::Real)
+function gmr(S::Union{Circular, Tubular}, μ::Real)
     b = r_ex(S)
     return exp(log(b) - μ * (log(b) - log(gmd(S, S))))
 end

@@ -111,6 +111,8 @@
         (3.0 * cis(deg2rad(75.0)), 40.0 * cis(deg2rad(10.0))),
         kneed.branch_points, kneed.poles, kneed.breakpoints)
     @test isapprox(first(integrate(other, tight.method, tight, buffers)), value; rtol = 1e-10)
+    # The integral has two media, and a third wavenumber has no place in it.
+    @test_throws MethodError Engine.SommerfeldIntegral((κ₁, κ₂, κ₂), 1.0, sum_of_roots)
     # Neither a ray nor a path with a knee lies between the limits. Here the path has no point
     # to pass above.
     @test_throws "no spectral ray lies between the branch points" Engine.SommerfeldIntegral(
@@ -121,12 +123,14 @@
     # The point to pass below lies under the limit of the geometric weight from the knee.
     @test_throws "no spectral path with a knee lies below the branch points" Engine.SommerfeldIntegral(
         (40.0 * cis(deg2rad(-85.0)), above), 1.0, (d = ((1, 1),), h = (0.05, 0.05)))
-    # The larger wavenumber off its principal root: the path would meet the cut of its root.
-    @test_throws "meets the cut of the root of the larger wavenumber" Engine.SommerfeldIntegral(
-        (40.0 * cis(deg2rad(170.0)), principal), 1.0, sum_of_roots)
-    # With wavenumbers of nearly one modulus, the leg from the knee would meet the cut of the
-    # root of the smaller, between its branch points.
-    @test_throws "meets the cut of the root of the smaller wavenumber" Engine.SommerfeldIntegral(
+    # The larger wavenumber off its principal root. The leg to the knee passes above −jκ₁ at
+    # 85°, out to 160. Along it the geometric weight grows by e^131.
+    @test_throws "grows along the leg to the knee" integrate(
+        Engine.SommerfeldIntegral((40.0 * cis(deg2rad(170.0)), principal), 1.0, sum_of_roots),
+        tight.method, tight, buffers)
+    # With wavenumbers of nearly one modulus, the path with a knee crosses the circle of the
+    # smaller. There the roots of the disk and of the far end differ.
+    @test_throws "crosses the circle" Engine.SommerfeldIntegral(
         (0.75 * cis(deg2rad(-40.0)), 0.7 * cis(deg2rad(150.0))), 1.0, sum_of_roots)
     # Off the principal roots a pole is a zero of a factor on the roots that `integrate` writes.
     # There the factor a₂(p) a₁ - a₁(p) a₂ vanishes at p and not at -p. The path with a knee

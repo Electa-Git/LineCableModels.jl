@@ -18,7 +18,7 @@ using ..Commons: AbstractFormulation, AbstractBackend, FormulationOptions,
 using ..Materials: Material
 using ..Earth: EarthLayer, EquivalentEarthLayer, EarthModel
 using ..BaseGeometry: Placement, support, istangent
-using ..DataModel: CONDUCTOR, CableSystem, Circle, make_blueprint
+using ..DataModel: CONDUCTOR, CableSystem, Circular, make_blueprint
 using IntervalSets: ClosedInterval
 using LinearAlgebra: BlasFloat, BlasInt, Diagonal, Eigen, Hermitian, I, LAPACK, LU,
                      SingularException, checksquare, cond, diag, dot, eigen, isposdef!,
@@ -37,7 +37,9 @@ export LineParametersProblem, CoaxialFormulation, FEM, LCMBackend, GmshBackend,
 export @formulation, @air, @earth, @mixed
 export bundle!, eliminate!, factorize!, transposition!, reductions
 export SommerfeldIntegral, integrate
-public CoaxialInput, domain, solve!, modal!, root, Λ, i0m1, Γx
+public CoaxialInput, domain, solve!, solve, modal!, root, roots, objective, secant, newton,
+       Λ,
+       i0m1, Γx
 public InternalImpedance, InsulationImpedance, InsulationAdmittance, SemiconAdmittance,
        EarthReturn, Shunt, Resistivity, EarthProperties, Modes
 
@@ -377,6 +379,8 @@ include("formulation.jl")
 include("backends.jl")
 include("result.jl")
 include("assembly.jl")
+include("secant.jl")
+include("newton.jl")
 include("compute.jl")
 include("modal.jl")
 

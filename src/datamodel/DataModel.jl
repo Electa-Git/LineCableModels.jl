@@ -22,8 +22,8 @@ import ..BaseGeometry: Contour, area, perimeter, centroid, support, distance, di
 using ..BaseGeometry: Placement, Segment, Arc, EllipticArc, Curve, parallel, direction,
                       apsides, power_diagram, turn
 
-export AbstractShape, AbstractPrimitive, Circle, Annulus, Rectangle, Offset
-export Sector, Ellipse, Polygon
+export AbstractShape, AbstractPrimitive, Circular, Tubular, Rectangular, SectorShaped,
+       Elliptic, Polygonal, Offset
 export AbstractLayoutPattern, CircularPattern, LinearPattern, Helix, LayRatio, Pitch,
        LayAngle
 export boundary, r_in, r_ex, placements,
@@ -35,7 +35,8 @@ export Packing, PowerDiagram
 export CablePart, CableDesign, CableSystem, CableBlueprint
 export make_blueprint
 public gmr, CONDUCTOR, equivalent_rlcg, equivalent_material
-export @design, @terminal, @at, @system, core, solid, filler, insulation, screen,
+export @design, @terminal, @at, @system, @duct, @trefoil, @flat, core, solid, filler,
+       insulation, screen,
        sheath, bedding, jacket, stranded, rope, wires, tape, cores, duct, trefoil, flat
 
 include("geometry.jl")

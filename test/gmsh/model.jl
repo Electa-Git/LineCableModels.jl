@@ -65,7 +65,7 @@ using LineCableModels.Engine: admittivity, reductions, μ₀
 
     copper = Material(:conductor, Inf)
     design = build(CableDesign, "wire",
-        Terminal(:core, Region(:core_metal, Circle(0.0425), copper)))
+        Terminal(:core, Region(:core_metal, Circular(0.0425), copper)))
     system = build(CableSystem, [design, design],
         [Placement(0.0, -1.0), Placement(1.0, -1.0)];
         connections = [(core = 1,), (core = 2,)], id = "two_bare_wires", line_length = 1.0)
@@ -98,7 +98,7 @@ using LineCableModels.Engine: admittivity, reductions, μ₀
     end
     @testset "a lossy insulation reaches the model with the name of its law" begin
         polymer = Material(:insulator, 1.0e14, 2.3; tan_delta = 1.0e-3)
-        metal = Region(:core_metal, Circle(0.0425), Material(:conductor, 1.7241e-8))
+        metal = Region(:core_metal, Circular(0.0425), Material(:conductor, 1.7241e-8))
         design = build(CableDesign, "insulated_wire", Terminal(:core, metal),
             Region(:core_insulation, Offset(1.0e-3), polymer))
         system = build(CableSystem, [design, design],
@@ -171,7 +171,7 @@ using LineCableModels.Engine: admittivity, reductions, μ₀
     end
     @testset "a magnetic earth and a scan outside a law warn" begin
         polymer = Material(:insulator, 1.0e14, 2.3; tan_delta = 1.0e-3)
-        metal = Region(:core_metal, Circle(0.0425), Material(:conductor, 1.7241e-8))
+        metal = Region(:core_metal, Circular(0.0425), Material(:conductor, 1.7241e-8))
         design = build(CableDesign, "insulated_wire", Terminal(:core, metal),
             Region(:core_insulation, Offset(1.0e-3), polymer))
         system = build(CableSystem, [design, design],

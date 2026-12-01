@@ -401,7 +401,7 @@ end
 
 # A circle or an annulus of the material `medium` is its own tube. It is the next conductor
 # of the stack `a`, whose interior ends where its first conductor begins.
-function make_blueprint(rows::NamedTuple, a::Int, tube::Union{Circle, Annulus},
+function make_blueprint(rows::NamedTuple, a::Int, tube::Union{Circular, Tubular},
         medium::CONDUCTOR, N::Real)
     push!(rows.r_in, r_in(tube))
     push!(rows.r_ex, r_ex(tube))
@@ -425,14 +425,14 @@ function make_blueprint(
     r_i = nominal(r_e^2 - area(S) / π) <= tolerance(r_e)^2 ? zero(r_e) :
           sqrt(r_e^2 - area(S) / π)
     return make_blueprint(rows, a, S, medium, N,
-        iszero(nominal(r_i)) ? Circle(r_e) : Annulus(r_i, r_e))
+        iszero(nominal(r_i)) ? Circular(r_e) : Tubular(r_i, r_e))
 end
 
 # The tube `tube` stands for a conductor of the cross-section `S`. Its material gives it the
 # resistance and the geometric mean radius of `S`.
 function make_blueprint(
         rows::NamedTuple, a::Int, S::AbstractShape, medium::CONDUCTOR, N::Real,
-        tube::Union{Circle, Annulus})
+        tube::Union{Circular, Tubular})
     return make_blueprint(rows, a, tube,
         equivalent_material(tube, medium.rho / area(S), gmr(S, medium.mu_r), medium.T0,
             medium.alpha), N)
@@ -465,7 +465,7 @@ function make_blueprint(rows::NamedTuple, ::Tuple{Vararg{Placement}}, a::Int, ::
     isempty(before) && return make_blueprint(rows, a, shape, source.material, 0)
     r = last(before)
     return make_blueprint(rows, a, shape, source.material, 0,
-        Annulus(r, r + source.primitive.t))
+        Tubular(r, r + source.primitive.t))
 end
 
 # Such a dielectric layer is the annulus of its thickness outside the last of the radii
@@ -481,12 +481,12 @@ function make_blueprint(rows::NamedTuple, ::Tuple{Vararg{Placement}}, a::Int, ow
         make_blueprint(region.tag, rows.placed[rows.leaf[] += 1]))
     r = last(before)
     return make_blueprint(
-        rows, a, owner, Annulus(r, r + region.primitive.t), region.material)
+        rows, a, owner, Tubular(r, r + region.primitive.t), region.material)
 end
 
 # A dielectric annulus is one region of the blueprint, and one layer.
 function make_blueprint(rows::NamedTuple, ::Tuple{Vararg{Placement}}, a::Int, owner::Int,
-        ::Union{EmptyBoundary, AbstractCablePart}, placed::CablePart{<:Region, <:Annulus})
+        ::Union{EmptyBoundary, AbstractCablePart}, placed::CablePart{<:Region, <:Tubular})
     (; source, shape) = placed
     push!(rows.regions,
         make_blueprint(source.tag, rows.placed[rows.leaf[] += 1]))
@@ -512,7 +512,7 @@ end
 function make_blueprint(rows::NamedTuple, ::Tuple{Vararg{Placement}}, a::Int, owner::Int,
         ::Union{EmptyBoundary, AbstractCablePart},
         group::Group{<:CablePart{
-            <:Region, <:PerforatedShape{<:Real, <:Union{Circle, Annulus}}}})
+            <:Region, <:PerforatedShape{<:Real, <:Union{Circular, Tubular}}}})
     container = group.fill.shape.outer
     pieces = CablePart[]
     foreach(placed -> push!(pieces, placed), group)
@@ -521,7 +521,7 @@ function make_blueprint(rows::NamedTuple, ::Tuple{Vararg{Placement}}, a::Int, ow
     shape = rows.placed[rows.leaf[] += length(pieces)].shape.outer
     push!(rows.regions, CablePart(Region(group.fill.source.tag, shape, medium), shape))
     return make_blueprint(rows, a, owner,
-        Annulus(r_in(container), r_ex(container), container.at), medium)
+        Tubular(r_in(container), r_ex(container), container.at), medium)
 end
 
 # A dielectric annulus after a conductor of its stack is a layer of the interval of that
@@ -529,7 +529,7 @@ end
 # of the interior. Before the members, or in a stack without a conductor, it joins the
 # filler of the stack `owner`.
 function make_blueprint(
-        rows::NamedTuple, a::Int, owner::Int, layer::Annulus, medium::Material)
+        rows::NamedTuple, a::Int, owner::Int, layer::Tubular, medium::Material)
     T = eltype(rows.r_in)
     if owner != a || isempty(rows.stacks[a]) && isempty(rows.members[a])
         push!(rows.fillers[owner], convert(Material{T}, medium) => area(layer))
@@ -568,7 +568,7 @@ end
 function make_blueprint(rows::NamedTuple, frames::Tuple{Vararg{Placement}}, a::Int,
         owner::Int, enclosure::Enclosure{<:CablePart}, container::AbstractShape)
     return make_blueprint(rows, frames, a, owner, enclosure,
-        Circle(perimeter(boundary(container)) / 2π))
+        Circular(perimeter(boundary(container)) / 2π))
 end
 
 # An enclosure gives its components, then its fill. The fill is a region of the blueprint
@@ -577,7 +577,7 @@ end
 # regions that joined the filler share its material by their areas. The cross-section of
 # the resolved fill is its container without the outlines of its components.
 function make_blueprint(rows::NamedTuple, frames::Tuple{Vararg{Placement}}, a::Int,
-        owner::Int, enclosure::Enclosure{<:CablePart}, container::Union{Circle, Annulus})
+        owner::Int, enclosure::Enclosure{<:CablePart}, container::Union{Circular, Tubular})
     T = eltype(rows.r_in)
     make_blueprint(rows, frames, a, owner, enclosure.components)
     fill, media = enclosure.fill, rows.fillers[owner]

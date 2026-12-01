@@ -187,7 +187,7 @@ using SpecialFunctions: besseli, besselk
     ]
     @testset "the state and the pair terms of $(case.name)" for case in cases
         designs = [build(CableDesign, "wire",
-                       Terminal(:core, Region(:core_metal, Circle(r), copper)))
+                       Terminal(:core, Region(:core_metal, Circular(r), copper)))
                    for r in case.radii]
         system = build(CableSystem, designs, case.placements;
             connections = [(core = i,) for i in eachindex(designs)], id = "martins2026",
@@ -238,7 +238,7 @@ using SpecialFunctions: besseli, besselk
     @testset "Air receiver at the martins2026 split" begin
         r = 0.0425
         wire = build(CableDesign, "wire",
-            Terminal(:core, Region(:core_metal, Circle(r), copper)))
+            Terminal(:core, Region(:core_metal, Circular(r), copper)))
         for placements in ([Placement(0.0, 1.0), Placement(1.0, 1.0)],
             [Placement(0.0, 1.0), Placement(1.0, -1.0)])
             system = build(CableSystem, [wire, wire], placements;
@@ -313,7 +313,7 @@ using SpecialFunctions: besseli, besselk
         case, file, radius, placements, earth, gamma) in stages
 
         designs = [build(CableDesign, "wire",
-                       Terminal(:core, Region(:core_metal, Circle(radius), copper)))
+                       Terminal(:core, Region(:core_metal, Circular(radius), copper)))
                    for _ in placements]
         system = build(CableSystem, designs, placements;
             connections = [(core = i,) for i in eachindex(designs)], id = case,
@@ -364,7 +364,7 @@ using SpecialFunctions: besseli, besselk
 
     # A cable that touches the interface leaves its circumference in two media.
     wire = build(CableDesign, "wire",
-        Terminal(:core, Region(:core_metal, Circle(0.0425), copper)))
+        Terminal(:core, Region(:core_metal, Circular(0.0425), copper)))
     touching = LineParametersProblem(
         build(CableSystem, [wire], [Placement(0.0, -0.0425)]; connections = [(core = 1,)],
             id = "touching", line_length = 1.0),

@@ -7,7 +7,7 @@ One run of this tree, of 2026-11-28, computed the FEM rows of the eleven cases o
 `test/references/problems.jl`.
 
 The analytical rows come from `compute(problem, CoaxialFormulation())` at the 101 frequencies
-of the problem, computed at `56ef5788f`.
+of the problem, computed at `5ed1e6646`.
 The case `three_cores_steel_pipe` computes its interior at order 20, the option `order` of
 `:schelkunoff1934`, `:ametani1980` and `:series`. The FEM rows come from the formulation of
 the FEM test of the suite, `FEM(; bundle = false, kron = false, transposition = false)`. They
@@ -106,7 +106,7 @@ and `Y`, at the same 101 frequencies:
 - `Pg`, per cable: the earth-return potential coefficients of the cables from their outer
   surfaces in m/F.
 
-The reference problems of `problems.jl` computed them at `56ef5788f`, with the formulation of
+The reference problems of `problems.jl` computed them at `5ed1e6646`, with the formulation of
 the analytical rows of `matrices.csv`. With the keyword `trace = true`, `compute` returns these
 four matrices in `result.trace`.
 
@@ -272,7 +272,7 @@ diameters apart, e_Z is at most 0.0620 %, and `R1` and `X1` lie within 0.093 % a
 ## A sector core against its equivalent tube
 
 One copper sector core is alone in its cable, 10 m above earth of 100 Ω·m (εr 10):
-`Sector(0, 10.0e-3, 2π / 3, 1.0e-3 / sin(π / 3), 1.5e-3, Placement(0, 0))`. Its sides meet
+`SectorShaped(0, 10.0e-3, 2π / 3, 1.0e-3 / sin(π / 3), 1.5e-3, Placement(0, 0))`. Its sides meet
 1.15 mm from its center, and fillets of 1.5 mm round its three corners. Its area is 83.59 mm² and
 its perimeter 35.51 mm.
 

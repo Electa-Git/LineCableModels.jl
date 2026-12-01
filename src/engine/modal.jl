@@ -29,9 +29,14 @@ every earth place. It is then the cable-internal term plus the formula's earth-r
 M_{ij} = Z_{\\mathrm{in},ij} - \\frac{\\Gamma_x^2}{s} P_{\\mathrm{in},ij} + M_{g,c_i c_j},
 ```
 
-where ``M_g`` is the earth-return term of the cables and ``c_i`` the cable of conductor
-``i``. No voltage of the earth enters. Any other line takes `Z` and `Y` of
-[`solve!`](@ref) at the point.
+where ``M_g`` is the earth-return term of the cables, which the formula writes into
+`buffers.Mg`, and ``c_i`` the cable of conductor ``i``. No voltage of the earth enters. Any
+other line takes `Z` and `Y` of [`solve!`](@ref) at the point.
+
+A point where the Sommerfeld integrals of the earth have no path lies outside their domain:
+the integrals throw `DomainError` there, and the method returns `nothing`. The problem's data
+pass their checks before the loop of the modes, so that within it such an error comes from
+the point.
 
 # Arguments
 
@@ -46,24 +51,30 @@ where ``M_g`` is the earth-return term of the cables and ``c_i`` the cable of co
 
 # Returns
 
-- `M`, with computed entries \\[Ω/m\\].
+- `M`, with computed entries \\[Ω/m\\], or `nothing` at a point outside the domain of the
+  Sommerfeld integrals.
 """
 function modal!(formulation::CoaxialFormulation, M::AbstractMatrix, buffers,
-        input::CoaxialInput, media, s, options)
-    (; Zin, Pin, Zg) = buffers
+        input::CoaxialInput, media, s, options)::Union{Nothing, AbstractMatrix}
+    (; Zin, Pin, Mg) = buffers
     w = buffers.Γx[]^2
     places = (Tuple(formulation.earth_impedance)..., Tuple(formulation.earth_admittance)...)
-    if isempty(input.bundles) && isempty(input.eliminated) &&
-       !formulation.options.transposition && allequal(places)
-        modal!(first(places), Zg, buffers, input, media, s)
-        for j in eachindex(input.cable), i in eachindex(input.cable)
+    try
+        if isempty(input.bundles) && isempty(input.eliminated) &&
+           !formulation.options.transposition && allequal(places)
+            modal!(first(places), Mg, buffers, input, media, s)
+            for j in eachindex(input.cable), i in eachindex(input.cable)
 
-            M[i, j] = Zin[i, j] - w / s * Pin[i, j] + Zg[input.cable[i], input.cable[j]]
+                M[i, j] = Zin[i, j] - w / s * Pin[i, j] + Mg[input.cable[i], input.cable[j]]
+            end
+        else
+            Y = similar(M)
+            solve!(M, Y, formulation, buffers, input, media, s, options)
+            M .-= w .* inv(Y)
         end
-    else
-        Y = similar(M)
-        solve!(M, Y, formulation, buffers, input, media, s, options)
-        M .-= w .* inv(Y)
+    catch err
+        err isa DomainError || rethrow()
+        return nothing
     end
     return M
 end
@@ -80,7 +91,7 @@ in ``\\Gamma_x`` into `∂M`. The derivative is the central difference
 h = \\frac{\\Gamma_x}{10^4}.
 ```
 
-At each of the two points, each medium takes the root of
+At each of the two points, [`to_buffer!`](@ref) gives each medium the root of
 ``\\kappa^2 = \\gamma^2 - \\Gamma_x^2`` nearer to its transverse wavenumber at the point.
 
 # Arguments
@@ -97,21 +108,19 @@ At each of the two points, each medium takes the root of
 
 # Returns
 
-- `M`, with computed entries \\[Ω/m\\]. The method also fills `∂M`.
+- `M`, with computed entries \\[Ω/m\\]. The method also fills `∂M`. Where one of its three
+  points lies outside the domain of the Sommerfeld integrals, `nothing`.
 """
 function modal!(formulation::CoaxialFormulation, M::AbstractMatrix, ∂M::AbstractMatrix,
-        buffers, input::CoaxialInput, media, s, options)
+        buffers, input::CoaxialInput, media, s, options)::Union{Nothing, AbstractMatrix}
     (; earth) = buffers
     Γ = buffers.Γx[]
     near = (earth.κ[1], earth.κ[2])
     h = Γ / 10000
     for (D, point) in ((∂M, Γ + h), (M, Γ - h))
-        buffers.Γx[] = point
-        for t in 1:2
-            κ = sqrt(earth.ẑ[t] * earth.ŷ[t] - point^2)
-            earth.κ[t] = real(nominal(κ) * conj(nominal(near[t]))) < 0 ? -κ : κ
-        end
-        modal!(formulation, D, buffers, input, media, s, options)
+        to_buffer!(formulation, buffers, point^2, near)
+        modal!(formulation, D, buffers, input, media, s, options) === nothing &&
+            return nothing
     end
     ∂M .= (∂M .- M) ./ (2 * h)
     buffers.Γx[] = Γ
@@ -120,7 +129,7 @@ function modal!(formulation::CoaxialFormulation, M::AbstractMatrix, ∂M::Abstra
 end
 
 """
-    modes(prescription, formulation, buffers, input, media, s, predicted, κ, options)
+    modes(prescription, formulation, Z, Y, buffers, input, media, s, predicted, κ, options)
 
 Return the modes of the line at one frequency, continued from the predicted ones. The modes
 are the roots ``\\Gamma^2`` of the modal equation
@@ -131,8 +140,8 @@ are the roots ``\\Gamma^2`` of the modal equation
 
 with their current vectors, in the order of the predicted ones. The prescription of the
 earth formulas gives ``\\Gamma_x``. Under a value or a medium, `Z` and `Y` do not depend on
-``\\Gamma``. The modes are then the eigenpairs of `Y Z` at the point, and the formula of the
-slot `modes` continues them. Where the earth formulas prescribe none, ``\\Gamma_x = \\Gamma``,
+``\\Gamma``. The modes are then the eigenpairs of `Y Z` at the point, which the loop wrote into
+`Z` and `Y`, and the formula of the slot `modes` continues them. Where the earth formulas prescribe none, ``\\Gamma_x = \\Gamma``,
 and [`root`](@ref) seeks each mode from its predictor.
 
 # Arguments
@@ -140,6 +149,8 @@ and [`root`](@ref) seeks each mode from its predictor.
 - `prescription`: `()` for none, a number \\[1/m\\], or the [`EarthLayer`](@ref) of a medium.
 - `formulation`: coaxial or finite-element formulation, with a formula of [`Modes`](@ref) in
   its slot `modes`.
+- `Z`: series impedances at the point of the prescription \\[Ω/m\\]. Under none, not read.
+- `Y`: shunt admittances at that point \\[S/m\\]. Under none, not read.
 - `buffers`: computation arrays of the frequency, with `Zin` \\[Ω/m\\] and `Pin` \\[m/F\\] filled
   and the point of the prescription set.
 - `input`: numerical input of the formulation.
@@ -157,7 +168,6 @@ and [`root`](@ref) seeks each mode from its predictor.
   - `miss`: the backward error of each eigenpair of `Y Z`, or the distance of each
     ``\\Gamma^2`` from its root that the last step of its search estimates.
   - `κ`: the transverse wavenumbers of each mode.
-  - Under a value or a medium, `Z` \\[Ω/m\\] and `Y` \\[S/m\\] of the point.
 """
 function modes end
 
@@ -166,15 +176,11 @@ function modes end
 # free eigenpair of Y Z nearest to its predictor, the nearest first. The modes of a cluster take
 # the vectors of its eigenvalues by their predicted vectors.
 function modes(::Union{Number, EarthLayer}, formulation::Union{CoaxialFormulation, FEM},
-        buffers, input, media, s, predicted::Eigen{Complex{T}}, κ,
+        Z, Y, buffers, input, media, s, predicted::Eigen{Complex{T}}, κ,
         options) where {T <: Real}
     (; rtol) = options
     m = length(predicted.values)
-    C = Complex{T}
-    Zx = Matrix{C}(undef, m, m)
-    Yx = Matrix{C}(undef, m, m)
-    solve!(Zx, Yx, formulation, buffers, input, media, s, options)
-    A = Yx * Zx
+    A = Y * Z
     scale = opnorm(A, Inf)
     E = formulation.modes(A, predicted, s)
     miss = [norm(A * q .- λ .* q, Inf) / ((scale + abs(λ)) * norm(q, Inf))
@@ -185,7 +191,7 @@ function modes(::Union{Number, EarthLayer}, formulation::Union{CoaxialFormulatio
                  abs(dot(view(E.vectors, :, a), view(E.vectors, :, b))) >
                  0.999 * norm(view(E.vectors, :, a)) * norm(view(E.vectors, :, b))
     for a in 1:m, b in 1:m)
-    (shared || any(>(rtol), miss)) || return (modes = E, miss, κ, Z = Zx, Y = Yx)
+    (shared || any(>(rtol), miss)) || return (modes = E, miss, κ)
     F = eigen(A)
     γ₁² = buffers.earth.ẑ[1] * buffers.earth.ŷ[1]
     chosen = zeros(Int, m)
@@ -221,7 +227,7 @@ function modes(::Union{Number, EarthLayer}, formulation::Union{CoaxialFormulatio
     return (modes = Eigen(F.values[chosen], F.vectors[:, chosen]),
         miss = [norm(A * q .- λ .* q, Inf) / ((scale + abs(λ)) * norm(q, Inf))
                 for (λ, q) in zip(F.values[chosen], eachcol(F.vectors[:, chosen]))],
-        κ, Z = Zx, Y = Yx)
+        κ)
 end
 
 # None prescribed: Γx solved. `root` seeks each mode from its predictor, above the cut of the
@@ -234,15 +240,17 @@ end
 # converge, or that shares its root and vector with another, divides out the roots of all
 # others. Its search runs above the cut and then across it, and the mode keeps a root that it
 # finds.
-function modes(::Tuple{}, formulation::Union{CoaxialFormulation, FEM}, buffers, input,
-        media, s, predicted::Eigen{Complex{T}}, κp, options) where {T <: Real}
-    (; earth) = buffers
+function modes(::Tuple{}, formulation::Union{CoaxialFormulation, FEM}, Z, Y, buffers,
+        input, media, s, predicted::Eigen{Complex{T}}, κp, options) where {T <: Real}
+    (; earth, M) = buffers
     (; rtol, step_rtol) = options
     m = length(predicted.values)
     C = Complex{T}
     wp = predicted.values
     γ₁² = earth.ẑ[1] * earth.ŷ[1]
-    M = Matrix{C}(undef, m, m)
+    # A search that stays above the cut of the air starts above it.
+    above = [imag(x) > 0 ? x : complex(real(x), max(abs(imag(x)), eps(T) * abs(x)))
+             for x in wp]
     w = copy(wp)
     q = copy(predicted.vectors)
     miss = fill(T(Inf), m)
@@ -252,17 +260,17 @@ function modes(::Tuple{}, formulation::Union{CoaxialFormulation, FEM}, buffers, 
                   for other in 1:(mode - 1)
                   if miss[other] <= rtol &&
                      abs(wp[other] - wp[mode]) <= abs(wp[mode]) / 1000]
-        # A search that stays above the cut of the air starts above it.
-        above = imag(wp[mode]) > 0 ? wp[mode] :
-                complex(real(wp[mode]), max(abs(imag(wp[mode])), eps(T) * abs(wp[mode])))
         near = view(κp, :, mode)
-        found = root(formulation, M, buffers, input, media, s, predicted, mode, above,
-            T(Inf), taken, near, options)
+        # A mode alone follows its eigenvalue, a member of a cluster divides out the roots
+        # of the members before it.
+        follow = isempty(taken) ? mode : taken
+        found = root(formulation, buffers, input, media, s, predicted, mode, follow,
+            above[mode], T(Inf), near, options)
         if found.miss > rtol ||
            abs(found.w / γ₁² - wp[mode] / γ₁²) / max(abs(wp[mode] / γ₁² - 1), 1e-3) >
            step_rtol
-            across = root(formulation, M, buffers, input, media, s, predicted, mode,
-                wp[mode], real(nominal(γ₁²)), taken, near, options)
+            across = root(formulation, buffers, input, media, s, predicted, mode, follow,
+                wp[mode], real(nominal(γ₁²)), near, options)
             if across.miss <= rtol
                 (found.miss > rtol ||
                  abs(across.w - wp[mode]) < abs(found.w - wp[mode])) && (found = across)
@@ -284,15 +292,10 @@ function modes(::Tuple{}, formulation::Union{CoaxialFormulation, FEM}, buffers, 
                        abs(w[other] - w[mode]) <= abs(w[mode]) / 1000)]
         seen[members] .= true
         length(members) > 1 || continue
-        buffers.Γx[] = sqrt(w[mode])
-        earth.κ .= view(κ, :, mode)
-        # A root where the Sommerfeld integrals have no path keeps the vectors of its search.
-        try
-            modal!(formulation, M, buffers, input, media, s, options)
-        catch err
-            err isa DomainError || rethrow()
-            continue
-        end
+        # A root where the modal matrix is not available keeps the vectors of its search.
+        modal!(formulation, M,
+            to_buffer!(formulation, buffers, w[mode], view(κ, :, mode)), input, media, s,
+            options) === nothing && continue
         E = formulation.modes(M, Eigen(zeros(C, m), q), s)
         q[:, members] .= E.vectors[:, members]
     end
@@ -305,14 +308,13 @@ function modes(::Tuple{}, formulation::Union{CoaxialFormulation, FEM}, buffers, 
                          0.999 * norm(view(q, :, other)) * norm(view(q, :, mode)),
                 1:(mode - 1)) && continue
         others = C[w[other] for other in 1:m if other != mode && miss[other] <= rtol]
-        above = imag(wp[mode]) > 0 ? wp[mode] :
-                complex(real(wp[mode]), max(abs(imag(wp[mode])), eps(T) * abs(wp[mode])))
         near = view(κp, :, mode)
-        found = root(formulation, M, buffers, input, media, s, predicted, mode, above,
-            T(Inf), others, near, options)
+        follow = isempty(others) ? mode : others
+        found = root(formulation, buffers, input, media, s, predicted, mode, follow,
+            above[mode], T(Inf), near, options)
         found.miss <= rtol ||
-            (found = root(formulation, M, buffers, input, media, s, predicted, mode,
-                wp[mode], real(nominal(γ₁²)), others, near, options))
+            (found = root(formulation, buffers, input, media, s, predicted, mode, follow,
+                wp[mode], real(nominal(γ₁²)), near, options))
         found.miss <= rtol || continue
         w[mode], miss[mode] = found.w, found.miss
         q[:, mode] .= found.q
@@ -322,193 +324,216 @@ function modes(::Tuple{}, formulation::Union{CoaxialFormulation, FEM}, buffers, 
 end
 
 """
-    root(formulation, M, buffers, input, media, s, predicted, mode, start, crossing, taken,
-        near, options)
+$(TYPEDSIGNATURES)
 
-Return the root ``\\Gamma^2`` of the modal equation for one mode of `predicted`, with its
-current vector. The secant method seeks it from `start`. At each evaluation the point is
-``\\Gamma_x = \\Gamma``. Each medium takes the transverse wavenumber nearer to `near` of the two
-roots of ``\\kappa^2 = \\gamma^2 - \\Gamma^2``. Then [`modal!`](@ref) writes the modal matrix
-into `M`.
+Write the point of one evaluation of the modal equation into the buffers: the longitudinal
+wavenumber ``\\Gamma_x = \\sqrt{w}``, and for each medium the root of
 
-With no root `taken`, the search follows the eigenvalue of `M` whose vector the formula of
-the slot `modes` matches to the mode's. The predicted vectors of the other modes
-take part in that match. With roots taken, the search follows ``\\det \\mathbf M`` with those
-roots divided out. Its vector is then the one of the eigenvalue of `M` nearest to zero.
+```math
+\\kappa^2 = \\gamma^2 - w
+```
 
-The secant step estimates the distance of ``\\Gamma^2`` from the root, relative to
-``\\Gamma^2``. A step is at most half of ``|\\Gamma^2|``. The search keeps ``\\Gamma^2`` above
-the real axis, the cut of the air, where a bound mode lies. Where
-``\\operatorname{Re} \\Gamma^2`` exceeds `crossing`, it continues the root of the air across
-the cut. Elsewhere a step that would go below the axis halves the imaginary part of
-``\\Gamma^2``. The search ends at a point where the Sommerfeld integrals of the earth do not
-have a path.
+nearer in direction to its transverse wavenumber in `near`. The root continues the
+wavenumber of the medium from `near` across the cut of the square root. A bound mode starts
+from the directions ``1 - \\mathrm{j}`` for the air and ``1 + \\mathrm{j}`` for the earth. The
+roots nearer to them are ``(1 - \\mathrm{j}) \\sqrt{\\mathrm{j} \\kappa^2 / 2}`` and
+``(1 + \\mathrm{j}) \\sqrt{-\\mathrm{j} \\kappa^2 / 2}``. Their cuts lie on the positive and on
+the negative imaginary axis of ``\\kappa^2``.
 
 # Arguments
 
-- `formulation`: coaxial formulation, with a formula of [`Modes`](@ref) in its slot `modes`.
-- `M`: destination of the modal matrix, of the order of the kept conductors \\[Ω/m\\].
-- `buffers`: computation arrays of the frequency, with `Zin` \\[Ω/m\\] and `Pin` \\[m/F\\] filled.
+- `formulation`: coaxial or finite-element formulation.
+- `buffers`: computation arrays of the frequency, with the record `earth` filled.
+- `w`: the point ``\\Gamma_x^2`` \\[1/m²\\].
+- `near`: a transverse wavenumber of each medium, or a direction \\[1/m\\].
+
+# Returns
+
+- `buffers`, with `Γx` \\[1/m\\] and `earth.κ` \\[1/m\\] set.
+"""
+function to_buffer!(::Union{CoaxialFormulation, FEM}, buffers, w::Complex, near)
+    (; earth) = buffers
+    buffers.Γx[] = sqrt(w)
+    for t in 1:2
+        κ = sqrt(earth.ẑ[t] * earth.ŷ[t] - w)
+        earth.κ[t] = real(nominal(κ) * conj(nominal(near[t]))) < 0 ? -κ : κ
+    end
+    return buffers
+end
+
+"""
+    objective(follow, q, M, vectors, w, formulation, s)
+    objective(follow, q, M, ∂M, vectors, w, formulation, s)
+
+Return the value whose zero the search of a mode seeks, from the modal matrix `M` at the
+point ``\\Gamma_x^2 = w``. Write into `q` the current vector of what the search follows.
+
+- For a mode alone, `follow` is its index, and the value is the eigenvalue ``\\mu`` of `M`
+  whose vector the formula of the slot `modes` matches to the mode's. The predicted vectors of
+  the other modes, the columns of `vectors`, take part in that match, and `q` is the mode's
+  column.
+- For a member of a cluster, `follow` is the roots ``t_i`` of the other members. The value
+  is then ``\\det \\mathbf M / \\prod_i (w - t_i)``, the determinant over the factors of those
+  roots. Its vector is the one of the eigenvalue of `M` nearest to zero.
+
+Given `∂M`, the derivative of the modal matrix in ``\\Gamma_x``, the method also returns the
+derivative of the value in ``w``. With ``\\partial_w \\mathbf M = \\partial \\mathbf M /
+\\partial \\Gamma_x / (2 \\Gamma_x)``, the eigenvalue has the derivative
+``\\mathbf q^{\\mathsf T} \\partial_w \\mathbf M \\, \\mathbf q / \\mathbf q^{\\mathsf T}
+\\mathbf q`` for the symmetric `M`. The derivative of the determinant over the roots is the
+value times ``\\operatorname{tr}(\\mathbf M^{-1} \\partial_w \\mathbf M) - \\sum_i 1 / (w -
+t_i)``.
+
+# Arguments
+
+- `follow`: the index of the mode, or the roots ``t_i`` \\[1/m²\\] to divide out.
+- `q`: destination of the current vector.
+- `M`: the modal matrix at the point \\[Ω/m\\].
+- `∂M`: its derivative in ``\\Gamma_x`` \\[Ω\\].
+- `vectors`: the current vectors of the modes, of which `q` is the mode's column.
+- `w`: the point ``\\Gamma_x^2`` \\[1/m²\\].
+- `formulation`: formulation with a formula of [`Modes`](@ref) in its slot `modes`.
+- `s`: complex frequency, `j 2π f`, in \\[1/s\\].
+
+# Returns
+
+- The value \\[Ω/m\\], or with `∂M` the value and its derivative in ``w`` \\[Ω·m\\].
+"""
+function objective end
+
+function objective(mode::Integer, q, M::AbstractMatrix, vectors, w, formulation, s)
+    E = formulation.modes(M, Eigen(zeros(eltype(M), size(M, 1)), vectors), s)
+    q .= view(E.vectors, :, mode)
+    return E.values[mode]
+end
+
+function objective(taken::AbstractVector, q, M::AbstractMatrix, vectors, w, formulation, s)
+    E = eigen(M)
+    q .= view(E.vectors, :, argmin(abs.(E.values)))
+    return prod(E.values) / prod(w .- taken)
+end
+
+function objective(mode::Integer, q, M, ∂M, vectors, w, formulation, s)
+    μ = objective(mode, q, M, vectors, w, formulation, s)
+    return μ, transpose(q) * ∂M * q / (2 * sqrt(w) * (transpose(q) * q))
+end
+
+function objective(taken::AbstractVector, q, M, ∂M, vectors, w, formulation, s)
+    value = objective(taken, q, M, vectors, w, formulation, s)
+    return value,
+    value * (tr(M \ ∂M) / (2 * sqrt(w)) - sum(inv, w .- taken; init = zero(w)))
+end
+
+function objective(follow, q, buffers::NamedTuple, vectors, w,
+        formulation::CoaxialFormulation, s)
+    return objective(follow, q, buffers.M, vectors, w, formulation, s)
+end
+
+function objective(follow, q, buffers::NamedTuple, vectors, w, formulation::FEM, s)
+    return objective(follow, q, buffers.M, buffers.∂M, vectors, w, formulation, s)
+end
+
+"""
+    roots(f, x₀, P, formulation; rtol, max_evals)
+
+Return a zero of `f` by the method that the evaluation of the formulation allows. Under the
+coaxial formulation it is the [`secant`](@ref) method, from `x₀` and ``(1 + 10^{-3}) x_0``.
+The run of the finite-element formulation gives the derivative, and the method is
+[`newton`](@ref). `f` gives what the method reads, the value or the value and its derivative.
+
+# Arguments
+
+- `f`: the function, or `nothing` where it has no value.
+- `x₀`: the initial value.
+- `P`: the iterate that the method takes for a step, or `nothing` where it takes none.
+- `formulation`: coaxial or finite-element formulation.
+- `rtol`: the largest relative step at a zero.
+- `max_evals`: the largest number of evaluations of `f`.
+
+# Returns
+
+- The named tuple of [`secant`](@ref) or [`newton`](@ref).
+"""
+function roots end
+
+function roots(f, x₀, P, ::CoaxialFormulation; rtol, max_evals)
+    return secant(f, x₀, x₀ + x₀ / 1000, P; rtol, max_evals)
+end
+
+roots(f, x₀, P, ::FEM; rtol, max_evals) = newton(f, x₀, P; rtol, max_evals)
+
+"""
+$(TYPEDSIGNATURES)
+
+Return the root ``\\Gamma^2`` of the modal equation for one mode of `predicted`, with its
+current vector. The search seeks a zero of the [`objective`](@ref) of `follow` by
+[`roots`](@ref). At each evaluation, [`to_buffer!`](@ref) sets the point
+``\\Gamma_x^2 = \\Gamma^2``, each medium with the transverse wavenumber continued from `near`,
+and [`modal!`](@ref) writes the modal matrix into `buffers.M`. The search ends at a point where
+the modal matrix is not available.
+
+A step is at most half of ``|\\Gamma^2|``. The search keeps ``\\Gamma^2`` above the real axis,
+the cut of the air, where a bound mode lies. Where ``\\operatorname{Re} \\Gamma^2`` exceeds
+`crossing`, it continues the root of the air across the cut. Elsewhere a step that would go
+below the axis halves the imaginary part of ``\\Gamma^2``.
+
+# Arguments
+
+- `formulation`: coaxial or finite-element formulation, with a formula of [`Modes`](@ref) in
+  its slot `modes`.
+- `buffers`: computation arrays of the frequency, with the destinations `M` and `∂M`.
 - `input`: numerical input of the formulation.
 - `media`: the air and the equivalent earth at the frequency.
 - `s`: complex frequency, `j 2π f`, in \\[1/s\\].
 - `predicted`: the `LinearAlgebra.Eigen` of the predicted ``\\Gamma^2`` \\[1/m²\\] and current
   vectors of every mode.
 - `mode`: index of the mode.
+- `follow`: the index of the mode, or the roots of other modes to divide out \\[1/m²\\].
 - `start`: the ``\\Gamma^2`` that the search starts from \\[1/m²\\].
 - `crossing`: the real part of ``\\Gamma^2`` above which the search crosses the cut of the
   air \\[1/m²\\], or `Inf` where the search stays above the cut.
-- `taken`: roots ``\\Gamma^2`` of other modes to divide out \\[1/m²\\].
 - `near`: the transverse wavenumbers of the mode at its predictor \\[1/m\\], one per medium.
 - `options`: computation controls, with `max_evals` and `rtol`.
 
 # Returns
 
-- A named tuple of the best point that the search evaluated, with these entries. The search
-  makes at most `max_evals` evaluations.
+- A named tuple of the point that the search found, with these entries.
   - `w`: the root ``\\Gamma^2`` \\[1/m²\\].
   - `q`: its current vector.
-  - `miss`: its distance from the root.
+  - `miss`: its distance from the root, the relative step of the method there.
   - `κ`: its transverse wavenumbers \\[1/m\\].
+  - `evaluations`: the number of evaluations of the modal matrix.
+
+Where the search found the root, the method ended at the point that it evaluated last. The
+vector and the wavenumbers come from that evaluation.
 """
-function root(formulation::CoaxialFormulation,
-        M::AbstractMatrix{Complex{T}}, buffers, input, media, s, predicted::Eigen,
-        mode::Integer, start::Complex, crossing::Real, taken, near,
-        options) where {T <: Real}
-    (; earth) = buffers
-    (; max_evals, rtol) = options
-    C = Complex{T}
+function root(formulation::Union{CoaxialFormulation, FEM}, buffers, input, media, s,
+        predicted::Eigen, mode::Integer, follow, start::Complex, crossing::Real, near,
+        options)
     vectors = copy(predicted.vectors)
-    q = vectors[:, mode]
-    wa, μa, wb = start, C(NaN, NaN), start
-    found = (w = start, q, miss = T(Inf), κ = collect(near))
-    used = 0
-    while used < max_evals
-        buffers.Γx[] = sqrt(wb)
-        for t in 1:2
-            κ = sqrt(earth.ẑ[t] * earth.ŷ[t] - wb)
-            earth.κ[t] = real(nominal(κ) * conj(nominal(near[t]))) < 0 ? -κ : κ
-        end
-        try
-            modal!(formulation, M, buffers, input, media, s, options)
-        catch err
-            err isa DomainError || rethrow()
-            break
-        end
-        used += 1
-        μb = if isempty(taken)
-            vectors[:, mode] .= q
-            E = formulation.modes(M, Eigen(zeros(C, length(predicted.values)), vectors), s)
-            q = E.vectors[:, mode]
-            E.values[mode]
-        else
-            E = eigen(M)
-            q = E.vectors[:, argmin(abs.(E.values))]
-            prod(E.values) / prod(wb .- taken)
-        end
-        slope = (μb - μa) / (wb - wa)
-        known = isfinite(slope) && !iszero(slope)
-        Δ = known ? -μb / slope : wb / 1000
-        miss = iszero(μb) ? zero(T) : known ? T(abs(Δ) / abs(wb)) : T(Inf)
-        miss < found.miss && (found = (w = wb, q, miss, κ = copy(earth.κ)))
-        miss <= rtol && break
-        abs(Δ) > abs(wb) / 2 && (Δ *= abs(wb) / (2 * abs(Δ)))
-        next = wb + Δ
-        imag(next) > 0 || real(next) > crossing ||
-            (next = complex(real(next), imag(wb) / 2))
-        wa, μa, wb = wb, μb, next
-    end
-    return found
-end
-
-"""
-    root(formulation, M, buffers, input, media, s, b, start, taken, near, options)
-
-Return the root ``\\Gamma^2`` of the modal equation that issues from the branch point `b` of
-the modal matrix, with its current vector. At the TM pole of the interface,
-``b = \\gamma_1^2 \\gamma_2^2 / (\\gamma_1^2 + \\gamma_2^2)``, the matrix grows as ``1/v`` with
-``v = \\sqrt{b - \\Gamma^2}`` [Olsen1978](@cite).
-
-The secant method seeks the root in ``v`` from `start`, on ``v \\det \\mathbf M`` with the
-roots `taken` divided out. Near `b` that function is linear and odd in ``v``. Each evaluation
-sets ``\\Gamma_x = \\Gamma``. Each medium then takes the root of
-``\\kappa^2 = \\gamma^2 - \\Gamma^2`` nearer to `near`. Then [`modal!`](@ref) writes the modal
-matrix into `M`. The vector is the one of the eigenvalue of `M` nearest to zero.
-
-The search ends where ``|v|`` leaves the interval from ``10^{-3} |\\sqrt b|`` to
-``2 |\\sqrt b|``. Closer to `b`, the TM pole of the Sommerfeld integrals lies on their path
-closer than the quadrature resolves. The search also ends at a point where the Sommerfeld
-integrals of the earth do not have a path.
-
-# Arguments
-
-- `formulation`: coaxial or finite-element formulation, with a formula of [`Modes`](@ref) in
-  its slot `modes`.
-- `M`: destination of the modal matrix, of the order of the kept conductors \\[Ω/m\\].
-- `buffers`: computation arrays of the frequency, with `Zin` \\[Ω/m\\] and `Pin` \\[m/F\\] filled.
-- `input`: numerical input of the formulation.
-- `media`: the air and the equivalent earth at the frequency.
-- `s`: complex frequency, `j 2π f`, in \\[1/s\\].
-- `b`: the branch point \\[1/m²\\].
-- `start`: the ``v`` that the search starts from \\[1/m\\].
-- `taken`: roots ``\\Gamma^2`` of the modes to divide out \\[1/m²\\].
-- `near`: the transverse wavenumbers at the start \\[1/m\\], one per medium.
-- `options`: computation controls, with `max_evals` and `rtol`.
-
-# Returns
-
-- A named tuple of the best point that the search evaluated, with these entries. The search
-  makes at most `max_evals` evaluations.
-  - `w`: the root ``\\Gamma^2`` \\[1/m²\\].
-  - `q`: its current vector.
-  - `miss`: its distance from the root, relative to ``\\Gamma^2``.
-  - `κ`: its transverse wavenumbers \\[1/m\\].
-"""
-function root(formulation::Union{CoaxialFormulation, FEM},
-        M::AbstractMatrix{Complex{T}}, buffers, input, media, s, b::Complex, start::Complex,
-        taken, near, options) where {T <: Real}
-    (; earth) = buffers
-    (; max_evals, rtol) = options
-    C = Complex{T}
-    reach = abs(sqrt(b))
-    va, ha, vb = start, C(NaN, NaN), start
-    found = (w = b - start^2, q = zeros(C, size(M, 1)), miss = T(Inf), κ = collect(near))
-    used = 0
-    while used < max_evals && reach / 1000 < abs(vb) < 2 * reach
-        w = b - vb^2
-        buffers.Γx[] = sqrt(w)
-        for t in 1:2
-            κ = sqrt(earth.ẑ[t] * earth.ŷ[t] - w)
-            earth.κ[t] = real(nominal(κ) * conj(nominal(near[t]))) < 0 ? -κ : κ
-        end
-        try
-            modal!(formulation, M, buffers, input, media, s, options)
-        catch err
-            err isa DomainError || rethrow()
-            break
-        end
-        used += 1
-        E = eigen(M)
-        q = E.vectors[:, argmin(abs.(E.values))]
-        hb = vb * prod(E.values) / prod(w .- taken)
-        slope = (hb - ha) / (vb - va)
-        known = isfinite(slope) && !iszero(slope)
-        Δ = known ? -hb / slope : vb / 10
-        # The step in v is the step 2 v dv in Γ².
-        miss = iszero(hb) ? zero(T) : known ? T(2 * abs(vb * Δ) / abs(w)) : T(Inf)
-        miss < found.miss && (found = (w = w, q, miss, κ = copy(earth.κ)))
-        miss <= rtol && break
-        va, ha, vb = vb, hb, vb + Δ
-    end
-    return found
+    q = view(vectors, :, mode)
+    found = roots(
+        w -> modal!(
+            formulation, buffers.M, to_buffer!(formulation, buffers, w, near), input,
+            media, s, options) === nothing ? nothing :
+             objective(follow, q, buffers, vectors, w, formulation, s),
+        start,
+        (x,
+            y) -> begin
+            abs(y - x) > abs(x) / 2 && (y = x + (y - x) * (abs(x) / (2 * abs(y - x))))
+            return imag(y) > 0 || real(y) > crossing ? y : complex(real(y), imag(x) / 2)
+        end,
+        formulation; options.rtol, options.max_evals)
+    return (w = found.x, q = collect(q), found.miss, κ = copy(buffers.earth.κ),
+        found.evaluations)
 end
 
 """
 $(TYPEDSIGNATURES)
 
-Write the series impedances and shunt admittances of one frequency that its modes `step`
-belong to. Under a value or a medium prescribed, they are the pair of the point, which
-[`modes`](@ref) used and returned.
+Return the series impedances of one frequency whose modes `step` are the eigenpairs of `Y Z`
+at a value or a medium prescribed. The loop wrote the pair of that point into `Z` and `Y`, and
+the pair of the modes is that pair.
 
 # Arguments
 
@@ -525,13 +550,12 @@ belong to. Under a value or a medium prescribed, they are the pair of the point,
 
 # Returns
 
-- `Z`, with computed entries \\[Ω/m\\]. The method also fills `Y`.
+- `Z`, as it was \\[Ω/m\\].
 """
 function solve!(Z::AbstractMatrix{Complex{T}}, Y::AbstractMatrix{Complex{T}},
         ::Union{Number, EarthLayer}, step, formulation::Union{CoaxialFormulation, FEM},
         buffers, input, media, s, options) where {T <: Real}
-    copyto!(Y, step.Y)
-    return copyto!(Z, step.Z)
+    return Z
 end
 
 """
@@ -622,15 +646,10 @@ function solve!(Z::AbstractMatrix{Complex{T}}, Y::AbstractMatrix{Complex{T}}, ::
     end
     n = similar(Γ)
     for mode in eachindex(Γ)
-        buffers.Γx[] = Γ[mode]
-        earth.κ .= view(step.κ, :, mode)
-        # Where the Sommerfeld integrals do not have a path, the modes do not form a pair.
-        try
-            modal!(formulation, Z, Y, buffers, input, media, s, options)
-        catch err
-            err isa DomainError || rethrow()
-            return nothing
-        end
+        # Where the modal matrix is not available, the modes do not form a pair.
+        modal!(formulation, Z, Y,
+            to_buffer!(formulation, buffers, step.modes.values[mode], view(step.κ, :, mode)),
+            input, media, s, options) === nothing && return nothing
         q = view(Ti, :, mode)
         n[mode] = -transpose(q) * Y * q / 2
     end
@@ -648,7 +667,11 @@ Follow the modes of the line along the frequencies of `problem`. The method writ
 of the modal equation into `roots`, and `Z` and `Y` where the modes form the pair. The
 prescription of the earth formulas sets the modal condition. Under a value or a medium, `Z`
 and `Y` are those of [`solve!`](@ref) at the point of the prescription. The modes are then the
-eigenpairs of `Y Z`. Where the earth formulas prescribe none, the loop solves ``\\Gamma_x``.
+eigenpairs of `Y Z`.
+
+Where the earth formulas prescribe none, the loop solves ``\\Gamma_x``. At each frequency the
+loop writes the pair at the point of the prescription, or at zero,
+into the frequency's own `Z` and `Y`.
 
 Each mode is then a root of the modal equation of [`modal!`](@ref) with
 ``\\Gamma_x = \\Gamma``. Where the solved modes form a pair, their transformation to the phase
@@ -657,10 +680,19 @@ form none, as for a bare conductor in the earth at low frequency.
 
 Where the loop solves ``\\Gamma_x``, a root of the modal equation can lie near the TM pole of
 the air-earth interface, at ``b = \\gamma_1^2 \\gamma_2^2 / (\\gamma_1^2 + \\gamma_2^2)``. The
-loop seeks it under the control `tm_pole`. Once the loop accepts the modes of a frequency,
-[`root`](@ref) then seeks that root from `b` and divides out the roots of the modes. The
-loop keeps the root where its attenuation and phase constants are positive and where it is
-no root of a mode. `Z` and `Y` do not read that root.
+loop seeks it under the control `tm_pole`. Near `b` the modal matrix grows as ``1/v`` with
+``v = \\sqrt{b - \\Gamma^2}`` [Olsen1978](@cite).
+
+Once the loop accepts the modes of a frequency, the [`secant`](@ref) method in ``v`` seeks a
+zero of ``v \\det \\mathbf M / \\prod_i (b - v^2 - t_i)`` over the roots ``t_i`` of the modes.
+It starts from ``v = \\sqrt b / 100``. Near `b` that function is linear and odd in ``v``.
+The search ends where ``|v|`` leaves the interval from ``10^{-3} |\\sqrt b|`` to
+``2 |\\sqrt b|``. Closer to `b`, the TM pole of the Sommerfeld integrals lies on their path
+closer than the quadrature resolves.
+
+The loop keeps the root where its attenuation and phase constants are positive and where it
+is no root of a mode.
+`Z` and `Y` do not read that root.
 
 The loop follows the modes along the frequencies. At the first frequency, the modes take the
 eigenpairs of `Y Z` at the point of the prescription, or at zero. Their order is that of the
@@ -689,39 +721,42 @@ the air and the equivalent earth of its own frequency.
 
 The transverse wavenumbers of the air and of the earth follow each solved mode. At each
 evaluation of the modal matrix, each medium takes the root of
-``\\kappa^2 = \\gamma^2 - \\Gamma^2`` nearer to the mode's at its predictor. At the first
-frequency, the roots have a positive real part for a bound mode.
+``\\kappa^2 = \\gamma^2 - \\Gamma^2`` nearer to the mode's at its last accepted point. At the
+first frequency and for the root from the TM pole, the roots are nearer to ``1 - \\mathrm{j}``
+for the air and to ``1 + \\mathrm{j}`` for the earth. That is the sheet of a bound mode (see
+[`to_buffer!`](@ref)).
 
 The current vectors of the modes of a transposed line start from the real basis of the
 discrete Fourier transform.
 
 # Arguments
 
-- `Z`: destination series impedances \\[Ω/m\\], by row, column, and frequency. A frequency
-  where the modes do not form the pair is NaN.
+- `Z`: destination series impedances \\[Ω/m\\], by row, column, and frequency.
 - `Y`: destination shunt admittances \\[S/m\\], in the same order.
 - `roots`: destinations of the roots in two sets, each with `Γ` \\[1/m\\] and the current
   vectors `Ti`. On entry, the second set is NaN.
 - `problem`: cable system, earth, temperature, and frequencies.
+- `input`: numerical input of the formulation.
 - `formulation`: coaxial or finite-element formulation, with a formula of [`Modes`](@ref) in
   its slot `modes`.
-- `buffers`: preallocated material, matrix, and formula arrays.
-- `input`: numerical input of the formulation.
+- `buffers`: preallocated material, matrix, and formula arrays, with the destinations `M`
+  and `∂M` of the modal matrix and its derivative.
 - `options`: computation controls, with `max_evals`, `rtol`, `step_rtol`, `max_halvings` and
   `tm_pole`.
 
 # Returns
 
-- `Z`, with computed entries \\[Ω/m\\]. The method also fills `Y` and `roots`.
+- The indices of the frequencies where the modes form the pair. `Z` and `Y` hold the pair
+  there, and `roots` every frequency.
 """
 function solve!(
         Z::AbstractArray{Complex{T}, 3}, Y::AbstractArray{Complex{T}, 3},
-        roots::NTuple{2, NamedTuple{(:Γ, :Ti)}}, problem::LineParametersProblem{T},
+        roots::NTuple{2, NamedTuple{(:Γ, :Ti)}}, problem::LineParametersProblem{T}, input,
         formulation::Union{CoaxialFormulation{<:Modes.Formula}, FEM{<:Modes.Formula}},
-        buffers, input, options::ComputationOptions
+        buffers, options::ComputationOptions
 ) where {T <: Real}
-    (; earth) = buffers
-    (; rtol, step_rtol, max_halvings, tm_pole) = options
+    (; earth, M) = buffers
+    (; rtol, step_rtol, max_halvings, tm_pole, max_evals) = options
     (; Γ, Ti) = roots[1]
     Γb, Tb = roots[2].Γ, roots[2].Ti
     C = Complex{T}
@@ -729,9 +764,6 @@ function solve!(
     # What the formulation or its earth formulas prescribe for the longitudinal wavenumber:
     # none, one value, or a medium.
     prescription = Γx(formulation)
-    M = Matrix{C}(undef, m, m)
-    Zx = Matrix{C}(undef, m, m)
-    Yx = Matrix{C}(undef, m, m)
     # The real basis of the discrete Fourier transform, the cosines and the sines: the current
     # vectors of the modes of a transposed line.
     # Each order j has its cosine, and its sine where that is not zero.
@@ -750,42 +782,35 @@ function solve!(
     # Each accepted point stores its frequency, Γ² and current vectors, and the transverse
     # wavenumbers of the media, medium × mode. The loop keeps the last two.
     points = Tuple{T, Eigen{C, C, Matrix{C}, Vector{C}}, Matrix{C}}[]
+    formed = Int[]
     for (k, f) in enumerate(problem.frequencies)
-        # A target is a frequency on the way to f with the number of halvings that led to it.
-        targets = [(f, isempty(points) ? max_halvings : 0)]
+        Zk, Yk = view(Z,:,:,k), view(Y,:,:,k)
+        # A target is a frequency on the way to f, with the number of halvings that led to it.
+        # Its media are the air and the equivalent earth of its own frequency.
+        targets = [(f, isempty(points) ? max_halvings : 0,
+            (first(problem.earth.layers), earth.equivalent[k]))]
         local s, step, media
         while !isempty(targets)
-            g, level = targets[end]
+            g, level, media = targets[end]
             s = C(im * (2 * π * g))
-            # The media of a target are the air and the equivalent earth of its own frequency.
-            media = (first(problem.earth.layers),
-                formulation.equivalent_earth(
-                    map(layer -> formulation.earth_properties(layer, g),
-                        Base.tail(problem.earth.layers)), g))
             to_buffer!(formulation, buffers, input, media, g, problem.temperature)
-            buffers.Γx[] = Γx(prescription, s)
-            earth.κ .= sqrt.(earth.ẑ .* earth.ŷ .- buffers.Γx[]^2)
+            # The pair at the point of the prescription, or at zero.
+            solve!(Zk, Yk, formulation, buffers, input, media, s, options)
             γ² = earth.ẑ .* earth.ŷ
-            length(points) < 2 &&
-                solve!(Zx, Yx, formulation, buffers, input, media, s, options)
             # The predictor, its vectors scaled to a largest entry of one below.
             values, vectors,
             near = if isempty(points)
                 E = formulation.options.transposition ?
-                    Eigen(diag(transpose(basis) * (Yx * Zx) * basis), C.(basis)) :
-                    eigen(Yx * Zx)
+                    Eigen(diag(transpose(basis) * (Yk * Zk) * basis), C.(basis)) :
+                    eigen(Yk * Zk)
                 order = formulation.options.transposition ? (1:m) :
                         sortperm(E.values; by = abs)
-                # The cut of the root of κ² lies on the positive imaginary axis for the air, and
-                # on the negative one for the earth. Both roots have a positive real part for a
-                # bound mode.
-                E.values[order], E.vectors[:, order],
-                [c * sqrt(j * (g - λ) / 2)
-                 for (c, j, g) in ((1 - im, im, γ²[1]), (1 + im, -im, γ²[2])),
-                λ in E.values[order]]
+                # A bound mode starts from the directions of its transverse wavenumbers, 1 − j
+                # for the air and 1 + j for the earth.
+                E.values[order], E.vectors[:, order], repeat(C[1 - im, 1 + im], 1, m)
             elseif length(points) == 1
                 (_, E1, κ1) = only(points)
-                E1.values .* (tr(Yx * Zx) / sum(E1.values)), copy(E1.vectors), κ1
+                E1.values .* (tr(Yk * Zk) / sum(E1.values)), copy(E1.vectors), κ1
             else
                 (f1, E1, _), (f2, E2, κ2) = points
                 e = log(g / f2) / log(f2 / f1)
@@ -806,17 +831,9 @@ function solve!(
                     findfirst(x -> abs(x) >= (1 - 1e-10) * largest, vector),
                     argmax(abs.(vector)))]
             end
-            # Of the two roots of each κ² at the predicted Γ², the one nearer to the last.
-            κp = similar(near)
-            for mode in 1:m, t in 1:2
-
-                κ = sqrt(γ²[t] - values[mode])
-                κp[t, mode] = real(nominal(κ) * conj(nominal(near[t, mode]))) < 0 ? -κ : κ
-            end
             predicted = Eigen(values, vectors)
-            step = modes(
-                prescription, formulation, buffers, input, media, s, predicted, κp,
-                options)
+            step = modes(prescription, formulation, Zk, Yk, buffers, input, media, s,
+                predicted, near, options)
             w, q, miss = step.modes.values, step.modes.vectors, step.miss
             accepted = all(<=(rtol), miss)
             for mode in 1:m
@@ -841,38 +858,55 @@ function solve!(
                              step_rtol)
             end
             if !accepted && level < max_halvings
-                targets[end] = (g, level + 1)
-                push!(targets, ((first(points[end]) + g) / 2, level + 1))
+                targets[end] = (g, level + 1, media)
+                h = (first(points[end]) + g) / 2
+                push!(targets,
+                    (h, level + 1,
+                        (first(problem.earth.layers),
+                            formulation.equivalent_earth(
+                                map(layer -> formulation.earth_properties(layer, h),
+                                    Base.tail(problem.earth.layers)), h))))
                 continue
             end
             pop!(targets)
             # A middle step taken without acceptance leaves the rest of the interval to one step.
             accepted || isempty(targets) ||
-                (targets[end] = (first(targets[end]), max_halvings))
+                (targets[end] = (first(targets[end]), max_halvings, last(targets[end])))
             # A mode not found keeps its predictor.
             kept = miss .<= rtol
             push!(points,
                 (g,
                     Eigen(ifelse.(kept, w, values), ifelse.(transpose(kept), q, vectors)),
-                    ifelse.(transpose(kept), step.κ, κp)))
+                    ifelse.(transpose(kept), step.κ, near)))
             length(points) > 2 && popfirst!(points)
         end
-        # Under the control `tm_pole`, where the loop solves Γx, `root` seeks a root from the TM
-        # pole and divides out the roots of the modes. The loop keeps the root where its
-        # attenuation and phase constants are positive and where it is no root of a mode.
+        # Under the control `tm_pole` the secant method in v = √(b − Γ²) seeks a root from the
+        # TM pole, over the roots of the modes. `validate` refuses the control under a
+        # prescription. The loop keeps the root where its attenuation and phase constants
+        # are positive and where it is no root of a mode.
         qb = fill(C(NaN), m, 1)
-        if prescription === () && tm_pole
+        if tm_pole
             γ² = earth.ẑ .* earth.ŷ
             b = prod(γ²) / sum(γ²)
             v = sqrt(b) / 100
-            κb = ((1 - im) * sqrt(im * (γ²[1] - b + v^2) / 2),
-                (1 + im) * sqrt(-im * (γ²[2] - b + v^2) / 2))
+            reach = abs(sqrt(b))
             taken = step.modes.values[step.miss .<= rtol]
-            rb = root(formulation, M, buffers, input, media, s, b, v, taken, κb, options)
-            γb = sqrt(rb.w)
+            pole = zeros(C, m)
+            # The frequency and its media, as the last target left them.
+            rb = let s = s, media = media
+                secant(
+                    x -> modal!(formulation, M,
+                        to_buffer!(formulation, buffers, b - x^2, (1 - im, 1 + im)), input,
+                        media, s, options) === nothing ? nothing :
+                         x * objective(taken, pole, M, qb, b - x^2, formulation, s),
+                    v, v + v / 10,
+                    (x, y) -> reach / 1000 < abs(y) < 2 * reach ? y : nothing;
+                    rtol, max_evals)
+            end
+            γb = sqrt(b - rb.x^2)
             rb.miss <= rtol && real(γb) > 0 && imag(γb) > 0 &&
-                all(t -> abs(rb.w - t) > sqrt(rtol) * abs(t), taken) &&
-                (Γb[1, k] = γb; qb .= rb.q)
+                all(t -> abs(b - rb.x^2 - t) > sqrt(rtol) * abs(t), taken) &&
+                (Γb[1, k] = γb; qb .= pole)
         end
         # Each current vector takes a largest entry of one. Where entries share the largest
         # modulus, as on a symmetric line, the first of them is the one.
@@ -887,14 +921,13 @@ function solve!(
         Γ[:, k] .= ifelse.(found, sqrt.(step.modes.values), C(NaN))
         Ti[:, :, k] .= ifelse.(transpose(found), step.modes.vectors, C(NaN))
         Tb[:, :, k] .= qb
-        # A frequency whose modes do not form the pair is NaN.
-        if solve!(view(Z,:,:,k), view(Y,:,:,k), prescription, step, formulation, buffers,
-            input, media, s, options) === nothing
-            Z[:, :, k] .= C(NaN)
-            Y[:, :, k] .= C(NaN)
-        end
+        # Under a prescription, `Zk` and `Yk` hold the pair of the point, the pair of the
+        # frequency. The solved modes form theirs, or none.
+        solve!(
+            Zk, Yk, prescription, step, formulation, buffers, input, media, s, options) ===
+        nothing || push!(formed, k)
     end
-    return Z
+    return formed
 end
 
 """
@@ -941,21 +974,24 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Compute the line parameters of `problem` with its modes. The slot `modes` of `formulation`
-stores the formula that continues them from one frequency to the next. The method validates
-the problem for the formulation and builds the numerical input and the buffers. The loop of
-[`solve!`](@ref) over the frequencies then finds the roots and writes `Z` and `Y`.
+Return the line parameters of `problem` with its modes, the last step of [`compute`](@ref) on
+either backend. The slot `modes` of `formulation` stores the formula that continues the modes
+from one frequency to the next. The method checks the controls of the loop, and the loop of
+[`solve!`](@ref) over the frequencies finds the roots and writes `Z` and `Y`. The terminals of
+the record are those that the reductions of the formulation keep.
 
 # Arguments
 
-- `LCMBackend`: backend that executes the coaxial formulas.
 - `problem`: cable system, earth, temperature, and frequencies.
-- `formulation`: coaxial formulas, with a formula of [`Modes`](@ref) in its slot `modes`.
+- `input`: numerical input of the formulation.
+- `formulation`: coaxial or finite-element formulation, with a formula of [`Modes`](@ref) in
+  its slot `modes`.
+- `buffers`: preallocated arrays of the formulation, with the modal matrix `M`.
 - `options`: backend controls, of which the loop of the modes reads five.
   - `max_evals`: the largest number of evaluations of the modal matrix in one search.
-  - `rtol`: the largest relative distance of a solved ``\\Gamma^2`` from its root,
-    which the last secant step estimates. It is also the largest backward error of an
-    eigenpair of `Y Z`.
+  - `rtol`: the largest relative step of a solved ``\\Gamma^2`` at its root, or of
+    ``v = \\sqrt{b - \\Gamma^2}`` for the root from the TM pole. It is also the largest
+    backward error of an eigenpair of `Y Z`.
   - `step_rtol`: the largest distance of a mode from its predictor in an accepted step.
   - `max_halvings`: the largest number of halvings of a step.
   - `tm_pole`: whether the loop also seeks the root that issues from the TM pole of the
@@ -971,23 +1007,14 @@ the problem for the formulation and builds the numerical input and the buffers. 
 
 # Errors
 
-- Throws the errors of [`compute`](@ref) on the coaxial formulation.
+- Throws the errors of [`validate`](@ref) on the controls of the loop.
 """
-function compute(
-        ::LCMBackend, problem::LineParametersProblem{T},
-        formulation::CoaxialFormulation{<:Modes.Formula},
-        options::ComputationOptions{LCMBackend}
-) where {T <: Real}
+function solve(problem::LineParametersProblem{T}, input,
+        formulation::Union{CoaxialFormulation{<:Modes.Formula}, FEM{<:Modes.Formula}},
+        buffers, options::ComputationOptions) where {T <: Real}
     validate(options, formulation)
-    validate(problem, formulation)
-    input = CoaxialInput(problem, formulation.options)
-    validate(input, formulation)
-    validate(input, formulation, problem)
-    validate(merge(domain(problem, formulation.options), domain(input, problem)), formulation)
-    buffers = initialize_buffers(formulation, problem, input)
-    validate(buffers.earth.equivalent, formulation.equivalent_earth, problem.frequencies)
     C = Complex{T}
-    m = length(input.kept)
+    m = size(buffers.M, 1)
     nf = length(problem.frequencies)
     Z = Array{C, 3}(undef, m, m, nf)
     Y = Array{C, 3}(undef, m, m, nf)
@@ -995,11 +1022,11 @@ function compute(
     # where none.
     roots = ((Γ = Matrix{C}(undef, m, nf), Ti = Array{C, 3}(undef, m, m, nf)),
         (Γ = fill(C(NaN), 1, nf), Ti = fill(C(NaN), m, 1, nf)))
-    solve!(Z, Y, roots, problem, formulation, buffers, input, options)
-    K = findall(k -> !isnan(Z[1, 1, k]), 1:nf)
+    formed = solve!(Z, Y, roots, problem, input, formulation, buffers, options)
     empty = Array{C, 3}(undef, 0, 0, 0)
-    parameters = LineParameters{T}(Z[:, :, K], Y[:, :, K], problem.frequencies[K],
-        input.terminals, convert(T, problem.system.line_length), formulation,
+    parameters = LineParameters{T}(Z[:, :, formed], Y[:, :, formed],
+        problem.frequencies[formed], reductions(problem.system, formulation.options).terminals,
+        convert(T, problem.system.line_length), formulation,
         (Z = empty, P = empty, Zin = empty, Pin = empty, Zg = empty, Pg = empty))
     return PropagationParameters(parameters, problem.frequencies, roots)
 end

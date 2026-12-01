@@ -7,7 +7,7 @@ Equation (2) defines this voltage by vertical integration from the interface to 
 The implementation uses the voltage pair in (4), the exact field integrals in (1) and the
 identity (5). The paper's propagation constant is `buffers.Γx[]`.
 
-With the symbols of `Formula{:martins2026}`, ``t = s = 1`` and
+With the symbols of `Formula{:martins2026}`, ``t = u = 1`` and
 ``\\hat{z}_1 = \\hat{z}_2 = s \\mu_0``, the filament expressions are
 
 ```math

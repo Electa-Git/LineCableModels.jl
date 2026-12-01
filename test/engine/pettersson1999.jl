@@ -5,7 +5,7 @@ using SpecialFunctions: besselk
     Engine = LineCableModels.Engine
     copper = Material(:conductor, 1.7241e-8, 1, 0.999994, 20, 0.00393)
     wire = build(CableDesign, "wire",
-        Terminal(:core, Region(:core_metal, Circle(1e-3), copper)))
+        Terminal(:core, Region(:core_metal, Circular(1e-3), copper)))
     frequencies = [1e3, 1e6]
     section = (integral = (rtol = 1e-11,),)
     formula = Engine.EarthReturn.Formula(Val(:pettersson1999); section...)

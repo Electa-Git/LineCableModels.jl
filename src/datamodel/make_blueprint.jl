@@ -17,8 +17,8 @@ and the fill between the wires and the outline both lie inside it.
 - Throws `ArgumentError` when `O` lies around a part and one of the two outlines is not a
   circle.
 """
-make_blueprint(O::Circle, ::EmptyBoundary) = O
-make_blueprint(O::Circle, inner::Circle) = Annulus(inner.r, O.r, O.at)
+make_blueprint(O::Circular, ::EmptyBoundary) = O
+make_blueprint(O::Circular, inner::Circular) = Tubular(inner.r, O.r, O.at)
 make_blueprint(O::AbstractPrimitive, ::EmptyBoundary) = O
 function make_blueprint(O::AbstractShape, inner::AbstractCablePart)
     make_blueprint(O, boundary(inner))

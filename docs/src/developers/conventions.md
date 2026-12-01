@@ -224,11 +224,12 @@ symbol for takes that symbol as its name. The arguments `κ`, `r`, `h`, `D` and 
 
 Within a module, one letter is one quantity: `p` and `q` are points, `a`, `b`, `r`, `t`,
 `w` and `h` are lengths, and `φ` and `span` are angles. Fields use the subscripts of
-the mathematics, such as `ri` and `ro` of an `Annulus`. Public functions use the
+the mathematics, such as `ri` and `ro` of a `Tubular`. Public functions use the
 spelling of the API, such as `r_in` and `r_ex`.
 
-A physical element takes a physical noun: `Circle`, `Annulus`, `CircularPattern`,
-`Helix`. An operator on an element takes the name of its action: `Offset`, `Repeat`,
+A physical element takes a physical noun: `CircularPattern`, `Helix`. A primitive
+cross-section takes an adjective of the cable trade: `Circular`, `Tubular`, `SectorShaped`.
+An operator on an element takes the name of its action: `Offset`, `Repeat`,
 `Lay`, `Enclosure`. A selector symbol stands for a definite act, law or source, such as
 `:martins2026` or `:schelkunoff1934`, and never for a vague quality such as `:auto`.
 `:default` selects no formula: the formulation's constructor resolves it to the default
@@ -242,8 +243,8 @@ selects a model.
 
 ## Numbers
 
-`Real` bounds a numeric type parameter, as in `Circle{T <: Real}`. A constructor
-promotes the physical quantities it takes to one type, at least `Float64`: `Circle(r, at)`
+`Real` bounds a numeric type parameter, as in `Circular{T <: Real}`. A constructor
+promotes the physical quantities it takes to one type, at least `Float64`: `Circular(r, at)`
 takes the type that `r` and the coordinates of `at` promote to with `Float64`. An integer
 that counts or controls a computation stays an integer, such as the number `n` of members
 of a `CircularPattern` or the option `order` of `:schelkunoff1934`.

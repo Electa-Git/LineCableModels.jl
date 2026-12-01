@@ -62,7 +62,7 @@ end
 function resolve(::EmptyBoundary, region::Region{<:Offset}, ::Vector{CablePart})
     throw(ArgumentError(
         "the region :$(region.tag) declares an Offset from the outline of the part before it in its stack, " *
-        "and a first part has none; a first part declares its cross-section as a primitive, such as a Circle"))
+        "and a first part has none; a first part declares its cross-section as a primitive, such as a Circular"))
 end
 function resolve(outline::EmptyBoundary, fill::Region{<:Offset}, ::AbstractCablePart,
         regions::Vector{CablePart})
@@ -343,7 +343,7 @@ function resolve(outline::Union{EmptyBoundary, AbstractShape},
     append!(regions, [CablePart(repeat.part, shape) for shape in shapes])
     return Pair{AbstractCablePart, AbstractShape}(
         Repeat(course.placements, CablePart(repeat.part, course.shape)),
-        Circle(maximum(support, shapes)))
+        Circular(maximum(support, shapes)))
 end
 
 # The pattern places a composite part by its outline. The part resolves once, in its own
@@ -359,7 +359,7 @@ function resolve(outline::Union{EmptyBoundary, AbstractShape},
     append!(regions, copies)
     return Pair{AbstractCablePart, AbstractShape}(
         Repeat(course.placements, resolved.first),
-        Circle(maximum(placed -> support(placed.shape), copies)))
+        Circular(maximum(placed -> support(placed.shape), copies)))
 end
 
 # Each copy of a strand is a region of the sub-cable around the repeat.
@@ -461,7 +461,7 @@ end
 # A component of an enclosure lies apart from its other components when there is no part
 # inside the enclosure.
 function validate(shape::AbstractShape,
-        ::Tuple{Vararg{Pair{<:Placement, <:AbstractCablePart}}}, circle::Circle,
+        ::Tuple{Vararg{Pair{<:Placement, <:AbstractCablePart}}}, circle::Circular,
         others::AbstractVector, ::EmptyBoundary)
     shape ⊆ PerforatedShape(circle, others) || throw(DomainError(shape,
         "a component of an enclosure must not overlap another component or the part inside the enclosure"))
@@ -470,7 +470,7 @@ end
 
 # A component lies apart from the other components and the part inside the enclosure.
 function validate(shape::AbstractShape,
-        ::Tuple{Vararg{Pair{<:Placement, <:AbstractCablePart}}}, circle::Circle,
+        ::Tuple{Vararg{Pair{<:Placement, <:AbstractCablePart}}}, circle::Circular,
         others::AbstractVector, inner::AbstractShape)
     shape ⊆ PerforatedShape(circle, [inner; others]) ||
         throw(DomainError(shape,
@@ -492,7 +492,7 @@ function resolve(outline::Union{EmptyBoundary, AbstractShape},
                 for (component, part) in zip(components, resolved)]
     copies = [CablePart(placed.source, resolve(at, placed.shape))
               for ((at, part), own) in zip(components, inner) for placed in own]
-    circle = Circle(maximum(placed -> support(placed.shape), copies))
+    circle = Circular(maximum(placed -> support(placed.shape), copies))
     for (k, shape) in enumerate(outlines)
         others = [other for (j, other) in enumerate(outlines) if j != k]
         validate(shape, components, circle, others, outline)
@@ -744,7 +744,7 @@ boundary(group::Group{<:CablePart}) = boundary(group.fill.shape)
 boundary(enclosure::Enclosure) = boundary(enclosure.fill)
 boundary(assembly::Assembly) = boundary(last(assembly.parts))
 function boundary(repeat::Repeat{<:AbstractVector{<:Placement}, <:CablePart})
-    return Circle(maximum(at -> support(resolve(at, repeat.part.shape)), repeat.pattern))
+    return Circular(maximum(at -> support(resolve(at, repeat.part.shape)), repeat.pattern))
 end
 
 # A part equals another of its node when their fields are equal, and equal parts have one

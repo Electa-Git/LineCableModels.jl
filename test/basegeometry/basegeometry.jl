@@ -19,7 +19,7 @@ end
 @testset "BaseGeometry" begin
     @testset "circle arcs follow the placement rotation" begin
         for φ in (0.0, 0.7, -π / 3)
-            circle = Circle(2.0e-3, Placement(1.0e-3, -3.0e-3, φ))
+            circle = Circular(2.0e-3, Placement(1.0e-3, -3.0e-3, φ))
             contour = Contour(circle)
             @test length(contour.outer) == 4
             @test isempty(contour.holes)
@@ -38,7 +38,7 @@ end
     end
 
     @testset "annulus arcs follow the placement rotation" begin
-        annulus = Annulus(1.0e-3, 2.0e-3, Placement(3.0e-3, -1.0e-3, 0.7))
+        annulus = Tubular(1.0e-3, 2.0e-3, Placement(3.0e-3, -1.0e-3, 0.7))
         contour = Contour(annulus)
         @test length(contour.outer) == 4
         @test length(contour.holes) == 1
@@ -58,7 +58,7 @@ end
 
     @testset "sector paths and rotated corners" begin
         for φ in (0.0, 0.6)
-            sector = LineCableModels.Sector(
+            sector = LineCableModels.SectorShaped(
                 1.0e-3, 3.0e-3, 1.2, 0, 0, Placement(2.0e-3, -4.0e-3, φ))
             contour = Contour(sector)
             @test length(contour.outer) == 4
@@ -81,7 +81,7 @@ end
                     contour.outer[mod1(k + 1, 4)](0); atol = 1e-15))
             end
         end
-        sector = LineCableModels.Sector(0.0, 3.0e-3, 1.2, 0, 0, Placement(0.0, 0.0))
+        sector = LineCableModels.SectorShaped(0.0, 3.0e-3, 1.2, 0, 0, Placement(0.0, 0.0))
         contour = Contour(sector)
         @test length(contour.outer) == 3
         @test isempty(contour.holes)
@@ -95,9 +95,9 @@ end
         end
         for ri in (0.0, 1.0e-3)
             at = Placement(2.0e-3, -4.0e-3, 0.6)
-            full = Contour(LineCableModels.Sector(ri, 3.0e-3, 2π, 0, 0, at))
-            expected = iszero(ri) ? Contour(Circle(3.0e-3, at)) :
-                       Contour(Annulus(ri, 3.0e-3, at))
+            full = Contour(LineCableModels.SectorShaped(ri, 3.0e-3, 2π, 0, 0, at))
+            expected = iszero(ri) ? Contour(Circular(3.0e-3, at)) :
+                       Contour(Tubular(ri, 3.0e-3, at))
             @test full.outer == expected.outer
             @test full.holes == expected.holes
         end
@@ -105,8 +105,8 @@ end
 
     @testset "perforated contours and the three-core fill follow each placement" begin
         at = Placement(0.0, 0.0)
-        shape = LineCableModels.PerforatedShape(Annulus(1.0e-3, 6.0e-3, at),
-            [Circle(0.5e-3, Placement(3.0e-3, 0.0))])
+        shape = LineCableModels.PerforatedShape(Tubular(1.0e-3, 6.0e-3, at),
+            [Circular(0.5e-3, Placement(3.0e-3, 0.0))])
         contour = Contour(shape)
         @test contour.outer == Contour(shape.outer).outer
         @test length(contour.holes) == 2
@@ -117,15 +117,15 @@ end
         polymer = Material(:insulator, 1.0e14, 2.3)
         air = material(kind = :insulator, rho = Inf)
         strands = Lay(Helix(LayRatio(12)),
-            Repeat(CircularPattern(6; r = 1.0e-3), Region(:core_wires, Circle(0.5e-3), copper)))
+            Repeat(CircularPattern(6; r = 1.0e-3), Region(:core_wires, Circular(0.5e-3), copper)))
         core = Stack(
             Terminal(:core,
-                Group(Region(:core_fill, Circle(1.5e-3), air),
-                    Stack(Region(:core_centre, Circle(0.5e-3), copper), strands))),
+                Group(Region(:core_fill, Circular(1.5e-3), air),
+                    Stack(Region(:core_centre, Circular(0.5e-3), copper), strands))),
             Region(:core_insulation, Offset(1.0e-3), polymer),
             Terminal(:screen, Region(:core_screen, Offset(0.5e-3), copper)))
         cores = Repeat(CircularPattern(3; r = 3.5e-3), core)
-        pipe = Region(:pipe_fill, Circle(6.5e-3), polymer)
+        pipe = Region(:pipe_fill, Circular(6.5e-3), polymer)
         design = build(CableDesign, "three_cores", Enclosure(pipe, cores))
         fill = last(design.regions).shape
         contour = Contour(fill)
@@ -161,18 +161,18 @@ end
             @test all(isapprox.(segment(t), point; atol = 1e-15))
         end
         @test Curve{Float64} === Union{Segment{Float64}, Arc{Float64}, EllipticArc{Float64}}
-        sector = LineCableModels.Sector(1.0e-3, 3.0e-3, 1.2, 0, 0, at)
+        sector = LineCableModels.SectorShaped(1.0e-3, 3.0e-3, 1.2, 0, 0, at)
         @test eltype(Contour(sector).outer) === Curve{Float64}
         @test Segment((0, 1.0), (2.0, 3)).q == (2.0, 3.0)
         @test Arc(Placement(0.0, 0.0), 1, 0.5).span == 0.5
     end
 
     @testset "signed contour areas" begin
-        for shape in (Circle(3.0e-3, Placement(1.0e-3, -2.0e-3, 0.4)),
-            Annulus(1.0e-3, 3.0e-3, Placement(1.0e-3, -2.0e-3)),
-            LineCableModels.Sector(1.0e-3, 3.0e-3, 1.2, 0, 0, Placement(0.0, 0.0)),
-            LineCableModels.Sector(0.0, 3.0e-3, 1.2, 0, 0, Placement(0.0, 0.0)),
-            LineCableModels.Sector(1.0e-3, 3.0e-3, 1.2, 0, 0,
+        for shape in (Circular(3.0e-3, Placement(1.0e-3, -2.0e-3, 0.4)),
+            Tubular(1.0e-3, 3.0e-3, Placement(1.0e-3, -2.0e-3)),
+            LineCableModels.SectorShaped(1.0e-3, 3.0e-3, 1.2, 0, 0, Placement(0.0, 0.0)),
+            LineCableModels.SectorShaped(0.0, 3.0e-3, 1.2, 0, 0, Placement(0.0, 0.0)),
+            LineCableModels.SectorShaped(1.0e-3, 3.0e-3, 1.2, 0, 0,
                 Placement(2.0e-3, -4.0e-3, 0.6)))
             contour = Contour(shape)
             signed = Float64[]
@@ -207,7 +207,7 @@ end
         layers = [(name, placed.source.tag, placed.shape, placed.source.primitive.t)
                   for (name, problem) in REFERENCES
                   for placed in problem.system.regions
-                  if placed.source.primitive isa Offset && placed.shape isa Annulus]
+                  if placed.source.primitive isa Offset && placed.shape isa Tubular]
         coaxial = (:core_semicon_inner, :core_insulation, :core_semicon_outer,
             :sheath_bedding, :armour_jacket)
         milliken = (:binder, :semicon_inner, :xlpe, :semicon_outer, :bedding_inner,
@@ -399,25 +399,25 @@ end
     @testset "consecutive curves are tangent where their directions agree" begin
         # The fillets of a sector meet its arc and its sides tangentially, and the quarters
         # of a circle meet each other so.
-        filleted = Contour(LineCableModels.Sector(
+        filleted = Contour(LineCableModels.SectorShaped(
             0.0, 3.0e-3, 2π / 3, 0.0, 0.3e-3, Placement(0.0, 0.0))).outer
         @test all(istangent(filleted[k], filleted[mod1(k + 1, length(filleted))])
         for k in eachindex(filleted))
-        quarters = Contour(Circle(2.0e-3)).outer
+        quarters = Contour(Circular(2.0e-3)).outer
         @test all(istangent(quarters[k], quarters[mod1(k + 1, 4)]) for k in 1:4)
         @test @inferred(istangent(quarters[1], quarters[2]))
         # The corners of a rectangle, and the arc and side of a sharp sector, are not.
-        edges = Contour(Rectangle(4.0e-3, 2.0e-3)).outer
+        edges = Contour(Rectangular(4.0e-3, 2.0e-3)).outer
         @test !any(istangent(edges[k], edges[mod1(k + 1, 4)]) for k in 1:4)
-        sharp = Contour(LineCableModels.Sector(
+        sharp = Contour(LineCableModels.SectorShaped(
             1.0e-3, 3.0e-3, 1.2, 0, 0, Placement(0.0, 0.0))).outer
         @test !istangent(sharp[1], sharp[2])
     end
 
     @testset "a curve within the region of a contour" begin
         # A square of 8 mm with a round hole of 2 mm in radius at its center.
-        square = Contour(Rectangle(8.0e-3, 8.0e-3)).outer
-        contour = Contour(square, [Contour(Circle(2.0e-3)).outer])
+        square = Contour(Rectangular(8.0e-3, 8.0e-3)).outer
+        contour = Contour(square, [Contour(Circular(2.0e-3)).outer])
         @test @inferred(Segment((-3.0e-3, 3.0e-3), (3.0e-3, 3.0e-3)) ⊆ contour)
         @test Arc(Placement(0.0, 0.0), 3.0e-3, 2π) ⊆ contour
         # A curve that touches the curves of the contour or runs along them lies within.
@@ -444,25 +444,26 @@ end
     end
 
     @testset "the region common to two contours" begin
-        square = Contour(Rectangle(4.0e-3, 4.0e-3))
-        moved = Contour(Rectangle(4.0e-3, 4.0e-3, Placement(2.0e-3, 2.0e-3)))
+        square = Contour(Rectangular(4.0e-3, 4.0e-3))
+        moved = Contour(Rectangular(4.0e-3, 4.0e-3, Placement(2.0e-3, 2.0e-3)))
         @test area(@inferred(square ∩ moved)) ≈ 4.0e-6 rtol = 1e-12
         @test area(moved ∩ square) ≈ 4.0e-6 rtol = 1e-12
         # A circle about the middle of a side leaves half of its disk.
-        @test area(square ∩ Contour(Circle(1.0e-3, Placement(2.0e-3, 0)))) ≈ π * 1.0e-6 / 2 rtol = 1e-12
+        @test area(square ∩ Contour(Circular(1.0e-3, Placement(2.0e-3, 0)))) ≈
+              π * 1.0e-6 / 2 rtol = 1e-12
         # A region inside the other is the common region, and so is a region with itself.
-        disk = Contour(Circle(1.0e-3))
+        disk = Contour(Circular(1.0e-3))
         @test area(square ∩ disk) ≈ π * 1.0e-6 rtol = 1e-12
         @test area(disk ∩ square) ≈ π * 1.0e-6 rtol = 1e-12
         @test area(square ∩ square) ≈ 16.0e-6 rtol = 1e-12
         # The circle that touches the four sides is the common region.
-        @test area(square ∩ Contour(Circle(2.0e-3))) ≈ 4π * 1.0e-6 rtol = 1e-12
-        @test isempty((square ∩ Contour(Circle(1.0e-3, Placement(10.0e-3, 0)))).outer)
+        @test area(square ∩ Contour(Circular(2.0e-3))) ≈ 4π * 1.0e-6 rtol = 1e-12
+        @test isempty((square ∩ Contour(Circular(1.0e-3, Placement(10.0e-3, 0)))).outer)
         # A bar across the two arms of a U has two regions in common with it.
-        U = Contour(LineCableModels.DataModel.Polygon([(0.0, 0.0), (6.0e-3, 0.0),
+        U = Contour(LineCableModels.DataModel.Polygonal([(0.0, 0.0), (6.0e-3, 0.0),
             (6.0e-3, 4.0e-3), (4.0e-3, 4.0e-3), (4.0e-3, 1.0e-3), (2.0e-3, 1.0e-3),
             (2.0e-3, 4.0e-3), (0.0, 4.0e-3)]))
-        bar = Contour(Rectangle(8.0e-3, 1.0e-3, Placement(3.0e-3, 3.0e-3)))
+        bar = Contour(Rectangular(8.0e-3, 1.0e-3, Placement(3.0e-3, 3.0e-3)))
         @test_throws DomainError U ∩ bar
     end
 
@@ -471,7 +472,7 @@ end
         # 3a. The cell of the central wire is the hexagon of apothem a.
         a = 1.0e-3
         y = [(0.0, 0.0); [(2a * cos(k * π / 3), 2a * sin(k * π / 3)) for k in 0:5]]
-        outline = Contour(Circle(3a))
+        outline = Contour(Circular(3a))
         cells = @inferred power_diagram(outline, y, zeros(7))
         @test area(cells[1]) ≈ 2sqrt(3) * a^2 rtol = 1e-12
         @test all(area(cells[k]) ≈ area(cells[2]) for k in 3:7)
@@ -489,7 +490,7 @@ end
     @testset "a line that crosses a side beside the end of an arc cuts the region in two" begin
         # The line crosses a side of the sector 3.9 nm from the foot of the start of the
         # bore's arc on it. Each half of the plane leaves one part of the sector.
-        sector = Contour(LineCableModels.DataModel.Sector(
+        sector = Contour(LineCableModels.DataModel.SectorShaped(
             5.9e-3, 20.0e-3, π / 3, 0, 0.3e-3, Placement(0, 0)))
         p,
         q = (-0.04145645494803077, 0.03032244924832944),
@@ -510,7 +511,7 @@ end
         # The circle has a radius of 5 mm, and the vertical line at -3 mm crosses it at
         # ±4 mm. On that line, the point at -2 mm lies on the chord of a quarter of the
         # circle. That quarter turns half a revolution about the point.
-        disk = Contour(Circle(5.0e-3))
+        disk = Contour(Circular(5.0e-3))
         @test all(x -> (x, -2.0e-3) in disk, (
             prevfloat(-3.0e-3), -3.0e-3, nextfloat(-3.0e-3)))
         # A central wire has courses of 6 and 12 wires around it. In the circle around
@@ -520,7 +521,7 @@ end
         y = [(0.0, 0.0);
              [(2a * L * cos(k * π / 3L), 2a * L * sin(k * π / 3L)) for L in 1:2
               for k in 0:(6L - 1)]]
-        cells = power_diagram(Contour(Circle(5a)), y, fill(a^2, 19))
+        cells = power_diagram(Contour(Circular(5a)), y, fill(a^2, 19))
         @test area(cells[1]) ≈ 2sqrt(3) * a^2 rtol = 1e-12
         @test sum(area, cells) ≈ π * (5a)^2 rtol = 1e-12
     end
@@ -528,9 +529,9 @@ end
     @testset "the directional support of a contour infers in a fresh process" begin
         script = "using LineCableModels; " *
                  "using LineCableModels.BaseGeometry: Contour, support; " *
-                 "using LineCableModels.DataModel: Sector; " *
+                 "using LineCableModels.DataModel: SectorShaped; " *
                  "println(only(Base.return_types(support, (Contour{Float64}, Float64)))); " *
-                 "println(only(Base.return_types(support, (Sector{Float64}, Float64))))"
+                 "println(only(Base.return_types(support, (SectorShaped{Float64}, Float64))))"
         command = `$(Base.julia_cmd()) --startup-file=no --project=$(Base.active_project()) -e $script`
         @test readlines(command) == ["Float64", "Float64"]
     end

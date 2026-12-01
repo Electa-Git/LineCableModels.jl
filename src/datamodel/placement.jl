@@ -102,7 +102,7 @@ end
 validate(offset::Offset, ::CircularPattern) = offset
 
 # Round wires on a circle keep the requested clearance along the chord between neighbors.
-function validate(pattern::CircularPattern{T, T}, circle::Circle) where {T}
+function validate(pattern::CircularPattern{T, T}, circle::Circular) where {T}
     pattern.n == 1 && return pattern
     intervals = abs(nominal(pattern.span) - 2π) <= tolerance(2π) ? pattern.n :
                 pattern.n - 1
@@ -115,7 +115,7 @@ function validate(pattern::CircularPattern{T, T}, circle::Circle) where {T}
 end
 
 # Rectangular strands on a circle fit along its arc, with the requested clearance.
-function validate(pattern::CircularPattern{T, T}, rectangle::Rectangle) where {T}
+function validate(pattern::CircularPattern{T, T}, rectangle::Rectangular) where {T}
     occupied = pattern.n * rectangle.w * (1 + pattern.gap_frac)
     available = pattern.r * pattern.span
     occupied <= available + tolerance(available) || throw(DomainError(pattern.n,
@@ -125,7 +125,7 @@ function validate(pattern::CircularPattern{T, T}, rectangle::Rectangle) where {T
 end
 
 # A pattern of radius zero turns copies of a sector about their common center, one in each step.
-function validate(pattern::CircularPattern{T, T}, sector::Sector) where {T}
+function validate(pattern::CircularPattern{T, T}, sector::SectorShaped) where {T}
     iszero(pattern.r) || throw(DomainError(pattern.r,
         "a sector is laid about the center it is declared about: CircularPattern.r must " *
         "be zero"))
@@ -145,7 +145,7 @@ end
 # A course of wires with no part inside it lies about the center of the cable. One wire lies
 # on the center, and more wires touch each other at the clearance of the pattern.
 function resolve(::EmptyBoundary, pattern::CircularPattern{T, Offset{T}},
-        circle::Circle) where {T}
+        circle::Circular) where {T}
     intervals = abs(nominal(pattern.span) - 2π) <= tolerance(2π) ? pattern.n :
                 pattern.n - 1
     r = pattern.n == 1 ? zero(T) :
@@ -157,7 +157,7 @@ end
 
 # A circular pattern bends a rectangular strand around the part inside it.
 function resolve(::EmptyBoundary, pattern::CircularPattern{T, Offset{T}},
-        rectangle::Rectangle) where {T}
+        rectangle::Rectangular) where {T}
     throw(DomainError(rectangle.h,
         "a rectangular strand bends around the part inside its course; " *
         "declare that part, such as a central wire, before the rectangular strands"))
@@ -167,14 +167,14 @@ end
 # radial half extent. That radius is the support of the parallel of the outline at that
 # distance.
 function resolve(outline::AbstractShape, pattern::CircularPattern{T, Offset{T}},
-        circle::Circle) where {T}
+        circle::Circular) where {T}
     return CircularPattern(
         pattern.n; r = support(outline) + pattern.r.t + circle.r,
         start_angle = pattern.start_angle, span = pattern.span, gap_frac = pattern.gap_frac)
 end
 
 function resolve(outline::AbstractShape, pattern::CircularPattern{T, Offset{T}},
-        rectangle::Rectangle) where {T}
+        rectangle::Rectangular) where {T}
     return CircularPattern(
         pattern.n; r = support(outline) + pattern.r.t + rectangle.h / 2,
         start_angle = pattern.start_angle, span = pattern.span, gap_frac = pattern.gap_frac)
@@ -191,7 +191,7 @@ places member ``k = 0, \\ldots, n - 1`` at the angle ``\\phi_k = \\phi_0 + k \\d
 A circle is placed unchanged, centered at ``(R \\cos\\phi_k, R \\sin\\phi_k)``, with the
 step ``\\delta = \\Delta\\phi / n`` for a full turn, ``\\delta = \\Delta\\phi / (n - 1)`` for a
 partial span, and ``\\delta = 0`` for one member. A rectangle of width ``w`` and height ``h``
-becomes a [`Sector`](@ref) of the same area about the center of the part, rotated by
+becomes a [`SectorShaped`](@ref) of the same area about the center of the part, rotated by
 ``\\phi_k``, with ``\\delta = \\Delta\\phi / n`` and
 
 ```math
@@ -199,7 +199,7 @@ r_i = \\max\\left(0, R - \\frac{h}{2}\\right), \\qquad r_o = r_i + h, \\qquad
 \\Delta\\phi_\\mathrm{sector} = \\frac{2 w h}{r_o^2 - r_i^2}.
 ```
 
-A [`Sector`](@ref) needs a pattern of radius ``R = 0``. Member ``k`` is the sector turned by
+A [`SectorShaped`](@ref) needs a pattern of radius ``R = 0``. Member ``k`` is the sector turned by
 ``\\phi_k`` about the center of the part, with ``\\delta = \\Delta\\phi / n``.
 
 Radii, widths and heights are in \\[m\\], and angles in \\[rad\\].
@@ -213,7 +213,7 @@ A [`LinearPattern`](@ref) places a circle unchanged at each of its points.
 """
 function placements end
 
-function placements(pattern::CircularPattern{T, T}, circle::Circle) where {T}
+function placements(pattern::CircularPattern{T, T}, circle::Circular) where {T}
     validate(pattern, circle)
     step = pattern.n == 1 ? zero(pattern.span) :
            abs(nominal(pattern.span) - 2π) <= tolerance(2π) ?
@@ -226,7 +226,7 @@ function placements(pattern::CircularPattern{T, T}, circle::Circle) where {T}
     return (placements = members, shape = circle)
 end
 
-function placements(pattern::CircularPattern{T, T}, rectangle::Rectangle) where {T}
+function placements(pattern::CircularPattern{T, T}, rectangle::Rectangular) where {T}
     validate(pattern, rectangle)
     inner = max(zero(pattern.r), pattern.r - rectangle.h / 2)
     outer = inner + rectangle.h
@@ -235,11 +235,11 @@ function placements(pattern::CircularPattern{T, T}, rectangle::Rectangle) where 
     members = [Placement(zero(span), zero(span), pattern.start_angle + k * step)
                for k in 0:(pattern.n - 1)]
     return (placements = members,
-        shape = Sector(
+        shape = SectorShaped(
             inner, outer, span, zero(span), zero(span), Placement(zero(span), zero(span))))
 end
 
-function placements(pattern::CircularPattern{T, T}, sector::Sector) where {T}
+function placements(pattern::CircularPattern{T, T}, sector::SectorShaped) where {T}
     validate(pattern, sector)
     step = pattern.span / pattern.n
     members = [Placement(zero(step), zero(step), pattern.start_angle + k * step)
@@ -302,7 +302,7 @@ function validate(pattern::LinearPattern)
 end
 
 # Round members on a line keep their centers a diameter apart.
-function validate(pattern::LinearPattern, circle::Circle)
+function validate(pattern::LinearPattern, circle::Circular)
     pattern.n == 1 && return pattern
     required = 2circle.r
     pattern.pitch + tolerance(required) >= required || throw(DomainError(pattern.pitch,
@@ -317,7 +317,7 @@ function resolve(::Union{EmptyBoundary, AbstractShape}, pattern::LinearPattern,
     return pattern
 end
 
-function placements(pattern::LinearPattern, circle::Circle)
+function placements(pattern::LinearPattern, circle::Circular)
     validate(pattern, circle)
     offsets = [(k - (pattern.n - 1) / 2) * pattern.pitch for k in 0:(pattern.n - 1)]
     members = [Placement(offset * cos(pattern.φ), offset * sin(pattern.φ))
