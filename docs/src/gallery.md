@@ -4,7 +4,7 @@ Each block of this page declares one cable, or one system of the cables above it
 its cross-section with `plot`. The
 package adds the method of `plot` for designs, blueprints and systems when Makie loads, here
 through CairoMakie. Each declaration calls `build` with the parts and the builders. The
-macros of the section [Builders](@ref) write the same declarations as blocks.
+macros of the section [Convenience macros](@ref) write the same declarations as blocks.
 
 ```@setup gallery
 using LineCableModels, CairoMakie
@@ -519,26 +519,27 @@ plot(make_blueprint(cable_220kv))
 
 ### Segmental core of wires
 
-A core of 37 copper wires and six segments of 19 wires each, in a paper fill under an
-insulation. The wires of the center are smaller than those of the segments. Each segment is
-a round strand, a central wire with courses of 6 and 12 wires around it. Its compaction
-presses it into its wedge, and each wire keeps the area that it has round.
+A round center of 61 copper wires and six segments of 61 wires each, in a paper fill under
+an insulation. The wires of the center are smaller than those of the segments. Each segment
+is a round strand, a central wire with courses of 6, 12, 18 and 24 wires around it. Its
+compaction presses it into its wedge, and each wire keeps the area that it has round. The
+wires fill 92 % of a segment.
 
 ```@example gallery
 design = let
     paper = Material(:insulator, 1.0e12, 3.5)
-    center = stranded(copper; shape = Circular(3.0e-3 / 7), n = (1, 6, 12, 18),
-        lay = LayRatio(12), boundary = Circular(3.0e-3), fill = air, tag = :center)
+    center = stranded(copper; shape = Circular(5.6e-3 / 9), n = (1, 6, 12, 18, 24),
+        lay = LayRatio(12), boundary = Circular(5.6e-3), fill = air, tag = :center)
     wedge = SectorShaped(
-        3.5e-3, 7.7e-3, deg2rad(58), 0, 0.5e-3, Placement(0, 0))
-    segment = stranded(copper; shape = Circular(0.6e-3), n = (1, 6, 12),
+        5.9e-3, 20.0e-3, deg2rad(58), 0, 0.8e-3, Placement(0, 0))
+    segment = stranded(copper; shape = Circular(0.94e-3), n = (1, 6, 12, 18, 24),
         lay = LayRatio(14), boundary = wedge, fill = air, start_angle = π / 6, tag = :segment,
         packing = PowerDiagram())
     build(CableDesign, "milliken",
         Terminal(:core,
-            Group(Region(:core_fill, Circular(7.9e-3), paper),
+            Group(Region(:core_fill, Circular(20.2e-3), paper),
                 Stack(center, Repeat(CircularPattern(6; r = 0), segment)))),
-        Region(:insulation, Offset(10.0e-3), polymer))
+        Region(:insulation, Offset(2.5e-3), polymer))
 end
 plot(design)
 ```
@@ -910,24 +911,25 @@ plot(design)
 
 ### Screened stranded core
 
-A core of 19 wires under an open semiconductive tape and an insulation, then a screen of 40
-wires and a tape under a jacket.
+A core of 19 wires under a semiconductive tape of 12 strips and an insulation. The screen
+over the insulation has 40 wires and a copper tape of 16 strips, under a jacket. The strips
+of each tape cover about 90 % of the circle that they lie on.
 
 ```@example gallery
 design = let
-    a, b, w, t = 1.5e-3, 0.5e-3, 10.0e-3, 0.1e-3
+    a, b, w, t = 1.5e-3, 0.5e-3, 6.0e-3, 0.1e-3
     strands = stranded(copper; shape = Circular(a), n = (1, 6, 12), lay = LayRatio(12),
         boundary = Circular(5a), fill = air)
     build(CableDesign, "screened_strands",
         Terminal(:core, Stack(
             strands,
-            tape(semicon; w = 20.0e-3, t = 0.5e-3, lay = LayRatio(10), fill = air,
+            tape(semicon; w = 3.6e-3, t = 0.5e-3, n = 12, lay = LayRatio(10), fill = air,
                 tag = :binder),
             insulation(polymer; t = 8.0e-3))),
         Terminal(:screen, Stack(
             wires(copper; shape = Circular(b), n = 40, lay = LayRatio(10), fill = air,
                 tag = :screen),
-            tape(copper; w, t, lay = LayRatio(10)),
+            tape(copper; w, t, n = 16, lay = LayRatio(10)),
             jacket(polymer; t = 2.0e-3))))
 end
 plot(design)
@@ -957,10 +959,10 @@ plot(design)
 
 ## Cable systems
 
-Each system is one of the [reference systems](computing.md#Reference-systems), under the name
-of its problem.
+Each system is one of the [reference systems](computing.md#Reference-systems), and its `id`
+is the name of its problem.
 
-### `cable_30kv_630mm2_trefoil`
+### 18/30 kV cables with a solid core in trefoil
 
 A trefoil of three copies of the [18/30 kV cable with a solid core](@ref) that touch, the
 lower two at 1 m depth.
@@ -977,7 +979,7 @@ end
 plot(system)
 ```
 
-### `cable_30kv_na2xs2y_630mm2_trefoil`
+### 18/30 kV NA2XS2Y cables in trefoil
 
 A trefoil of three copies of the [18/30 kV NA2XS2Y cable](@ref) that touch, about a center
 at 1 m depth.
@@ -993,7 +995,7 @@ end
 plot(system)
 ```
 
-### `cable_132kv_630mm2_flathor`
+### 132 kV cables in a row
 
 A horizontal row of three copies of the [132 kV cable](@ref) at 1 m depth, 0.5 m apart.
 
@@ -1007,7 +1009,7 @@ end
 plot(system)
 ```
 
-### `cable_18kv_1000mm2_trefoil`
+### 18 kV cables in trefoil
 
 A trefoil of three copies of the [18 kV cable](@ref) about a center at 1 m depth, their axes
 1.1 outer diameters apart.
@@ -1023,7 +1025,7 @@ end
 plot(system)
 ```
 
-### `cable_380kv_2000mm2_flatver`
+### 380 kV cables in a column
 
 A vertical column of three copies of the [380 kV cable](@ref), 0.5 m apart, the top one at
 1 m depth.
@@ -1039,7 +1041,7 @@ end
 plot(system)
 ```
 
-### `cable_220kv_milliken_1x2500_252_trefoil`
+### 220 kV cables with a segmental core in trefoil
 
 A trefoil of three copies of the [220 kV cable with segments of wires](@ref) about a center
 at 1 m depth. Their axes are 1.1 outer diameters apart.
@@ -1055,7 +1057,7 @@ end
 plot(system)
 ```
 
-### `cable_640kv_2000mm2_bipole`
+### 640 kV bipole
 
 A pair of the [640 kV cable](@ref) at 1 m depth, 1 m apart.
 
