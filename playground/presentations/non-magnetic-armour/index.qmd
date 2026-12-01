@@ -1,0 +1,364 @@
+---
+title: "Non-magnetic armour showcase"
+subtitle: "Steel or stainless steel wires in the armour of a 525 kV AC subsea cable"
+description: "A live tutorial that compares the losses in an armour of steel wires and in one of stainless steel wires, for three cables in flat formation built with the macros of LineCableModels."
+image: ../../assets/logo.svg
+format:
+  lcm-deck-revealjs:
+    menu: true
+    notes: true
+    slide-number: c/t
+    footer: "LineCableModels playground · non-magnetic armour showcase"
+---
+
+## Steel or stainless steel armour wires
+
+::: {.lcm-layout-balanced}
+::: {.lcm-slot .lcm-slot-panel}
+[THE QUESTION]{.lc-eyebrow}
+
+A 525 kV AC subsea cable carries its core current inside an armour of 68 steel
+wires of 6 mm. Each wire lies along a helix, so the circumferential magnetic
+field of the current that the armour encloses has a component along the wire.
+Steel, with a relative permeability of the order of 300, carries a large flux
+along each wire, and the eddy currents that this flux drives dissipate power in
+the wire. Wires of stainless steel, with a relative permeability of about 5,
+carry little of that flux.
+
+This tutorial builds the cable with the macros of LineCableModels and places
+three cables in flat formation. It then estimates the loss in the armour for
+the steel and for the stainless steel wires, with the sheaths and the armours
+bonded at a single point and at both ends.
+
+```{.julia .lcm-cell autorun="true" echo="false"}
+using WGLMakie, Bonito
+WGLMakie.activate!(resize_to = :parent);
+```
+:::
+
+::: {.lcm-slot .lcm-slot-panel}
+[The materials]{.lcm-panel-title}
+
+```{.julia .lcm-cell autorun="true"}
+using LineCableModels
+# Material(class, ρ [Ω·m], εr, μr, T₀ [°C], α [1/°C])
+copper = Material(:conductor, 2.036e-8, 1.0, 1.0, 20.0, 0.00393)
+semicon = Material(:semicon, 1_000.0, 1_000.0)
+xlpe = Material(:insulator, 1.0e14, 2.4)
+lead = Material(:conductor, 2.14e-7, 1.0, 1.0, 20.0, 0.004)
+pe = Material(:insulator, 1.97e14, 2.5)
+pp = Material(:insulator, 1.0e15, 2.8)
+steel = Material(:conductor, 1.38e-7, 1.0, 300.0, 20.0, 0.0045)
+stainless = Material(:conductor, 7.0e-7, 1.0, 5.0, 20.0, 0.001)
+armours = ["steel" => steel, "stainless" => stainless];
+```
+
+The resistivity of the core gives its DC resistance, 0.0072 Ω/km for 60 mm of
+diameter. The stainless steel takes 7.0e-7 Ω·m at 20 °C and 0.001 /°C, values
+assumed for this tutorial.
+:::
+:::
+
+## The cable, built with `@design`
+
+::: {.lcm-layout-balanced}
+::: {.lcm-slot .lcm-slot-panel}
+[The design]{.lcm-panel-title}
+
+```{.julia .lcm-cell autorun="true"}
+cable(armour; d, n) = @design "525 kV subsea cable" begin
+    @terminal :core begin
+        core(copper; r = 30.0e-3)
+    end
+    screen(semicon; t = 2.0e-3)
+    insulation(xlpe; t = 26.0e-3)
+    screen(semicon; t = 2.4e-3)
+    @terminal :sheath begin
+        sheath(lead; t = 3.2e-3)
+    end
+    jacket(pe; t = 3.3e-3)
+    bedding(pp; t = 1.0e-3)
+    @terminal :armour begin
+        wires(armour; shape = Circular(d / 2), n, lay = LayRatio(10.0))
+    end
+    jacket(pp; t = 6.6e-3)
+end
+# the diameter [m] and the number of the wires
+d, n = 6.0e-3, 68;
+```
+:::
+
+::: {.lcm-slot .lcm-slot-panel}
+[The cross-section]{.lcm-panel-title}
+
+`@design` builds the cable from the inside out, one part on each line, and
+each `@terminal` names a conductor of the cable: the core, the lead sheath and
+the armour. The armour material, the diameter `d` of the wires and their
+number `n` are the arguments of `cable`, 6 mm and 68 here.
+
+```{.julia .lcm-cell autorun="true"}
+plot(cable(steel; d, n))
+```
+:::
+:::
+
+## Three cables in flat formation
+
+::: {.lcm-layout-feature-sidebar}
+::: {.lcm-slot .lcm-slot-panel}
+[The system]{.lcm-panel-title}
+
+```{.julia .lcm-cell autorun="true"}
+earth = homogeneous(rho = 1_000.0, eps_r = 10.0)
+θ = 70.0 # [°C]
+function impedance(design)
+    system = @system "flat formation" line_length = 20_000.0 begin
+        @flat design (0.0, -1.0) n = 3 spacing = 1.0 core = 1:3:7 sheath = 2:3:8 armour = 3:3:9
+    end
+    problem = LineParametersProblem(system, earth; temperature = θ, frequencies = [50.0])
+    return compute(problem, CoaxialFormulation()).Z[:, :, 1] # [Ω/m]
+end;
+```
+:::
+
+::: {.lcm-slot .lcm-slot-panel}
+[Its conductors and its impedance]{.lcm-panel-title}
+
+`@system` holds the cables of a line. On its one line, `@flat` places three
+cables 1 m apart at a depth of 1 m and gives each terminal its conductor: the
+cores 1, 4 and 7, the sheaths 2, 5 and 8, and the armours 3, 6 and 9.
+
+The earth is homogeneous, of 1000 Ω·m. `compute` returns the series impedance
+matrix $\mathbf{Z}$ of the nine conductors at 50 Hz and 70 °C, in Ω/m.
+:::
+:::
+
+## Bonded at a single point or at both ends
+
+::: {.lcm-layout-feature-sidebar}
+::: {.lcm-slot .lcm-slot-panel}
+[The currents]{.lcm-panel-title}
+
+```{.julia .lcm-cell autorun="true"}
+I = 1_000.0 .* [1, cis(-2π / 3), cis(2π / 3)] # [A]
+c = 1:3:7
+o = setdiff(1:9, c)
+function currents(Z)
+    single = zeros(ComplexF64, 9)
+    single[c] = I
+    both = copy(single)
+    both[o] = -Z[o, o] \ (Z[o, c] * I)
+    return (; single, both)
+end
+for (name, armour) in armours
+    i = round.(Int, abs.(currents(impedance(cable(armour; d, n))).both)) # [A]
+    println(rpad(name, 10), "sheaths ", i[2:3:8], " A, armours ", i[3:3:9], " A")
+end
+```
+:::
+
+::: {.lcm-slot .lcm-slot-panel}
+[Two bondings]{.lcm-panel-title}
+
+The cores carry a balanced set of 1000 A. Bonded at a single point, a sheath or
+an armour carries no current. Bonded at both ends of a long line, it has no
+voltage along its length, and the currents of the cores induce the currents
+$\mathbf{I}_o$ of the sheaths and the armours:
+
+$$
+\mathbf{Z}_{oo} \, \mathbf{I}_o = -\mathbf{Z}_{oc} \, \mathbf{I}_c ,
+$$
+
+where $c$ indexes the cores and $o$ the sheaths and the armours.
+:::
+:::
+
+## The loss in the armour
+
+::: {.lcm-layout-balanced}
+::: {.lcm-slot .lcm-slot-panel}
+[Two terms]{.lcm-panel-title}
+
+The loss in the armour of one cable, per metre, is
+
+$$
+P_a = \cssId{armour-transport}{R_a |I_a|^2} + \cssId{armour-magnetic}{B_2 |I_c + I_s + I_a|^2},
+\qquad
+B_2 = \frac{\omega \mu_0 \cssId{armour-mu}{\mu''} A_a \cos\beta}{p^2},
+$$
+
+with $A_a$ the metal area of the $n$ wires, $p$ their lay length and $\beta$
+their lay angle, $\tan\beta = 2 \pi r / p$ at the radius $r$ of their centers.
+
+::: {.lcm-math-note target="armour-transport"}
+**The current along the wires**
+
+$R_a = \rho \, \Re(F) / (A_a \cos\beta)$ is the AC resistance of the wires
+along their helices. The armour carries the current $I_a$ only when it is
+bonded at both ends.
+:::
+
+::: {.lcm-math-note target="armour-magnetic"}
+**The field along the wires**
+
+The current that the armour encloses sets the circumferential field
+$H = |I_c + I_s + I_a| / (2 \pi r)$. Its component along a wire,
+$H \sin\beta$, drives eddy currents in the wire, which dissipate
+$\omega \mu_0 \mu'' |H \sin\beta|^2$ in each unit of its volume.
+:::
+
+::: {.lcm-math-note target="armour-mu"}
+**The loss part of the permeability**
+
+For a wire of radius $a$ with a real $\mu_r$, $\mu'' = -\Im(\mu_r / F)$,
+with $F = x I_0(x) / (2 I_1(x))$ and $x = a \sqrt{\mathrm{j} \omega \mu_0 \mu_r / \rho}$:
+the eddy currents in each wire, without hysteresis.
+:::
+
+Click an outlined term to show its explanation.
+:::
+
+::: {.lcm-slot .lcm-slot-panel}
+[The estimate]{.lcm-panel-title}
+
+```{.julia .lcm-cell autorun="true"}
+using SpecialFunctions: besseli
+ω, μ₀ = 2π * 50, 4π * 1e-7
+r₀ = make_blueprint(cable(steel; d, n)).r_in[3] # [m], under the wires
+function Pₐ(armour, i; d, n) # [W/m]
+    a = d / 2
+    helix = Helix(LayRatio(10.0))
+    p, cosβ = pitch(helix, r₀ + a), 1 / overlength(helix, r₀ + a)
+    A = n * π * a^2
+    ρ = armour.rho * (1 + armour.alpha * (θ - armour.T0))
+    x = a * sqrt(im * ω * μ₀ * armour.mu_r / ρ)
+    F = x * besseli(0, x) / 2besseli(1, x)
+    Rₐ = ρ * real(F) / (A * cosβ)
+    B₂ = ω * μ₀ * -imag(armour.mu_r / F) * A * cosβ / p^2
+    Iₐ = i[3:3:9]
+    return Rₐ * abs2.(Iₐ) + B₂ * abs2.(i[1:3:7] + i[2:3:8] + Iₐ)
+end;
+```
+:::
+:::
+
+## Steel against stainless steel
+
+::: {.lcm-layout-balanced}
+::: {.lcm-slot .lcm-slot-panel}
+[The armour of each cable]{.lcm-panel-title}
+
+```{.julia .lcm-cell autorun="true"}
+for (name, armour) in armours
+    i = currents(impedance(cable(armour; d, n)))
+    single = round.(Pₐ(armour, i.single; d, n); digits = 1)
+    both = round.(Pₐ(armour, i.both; d, n); digits = 1)
+    println(rpad(name, 10), "single point ", single, " W/m")
+    println(" "^10, "both ends    ", both, " W/m")
+end
+```
+:::
+
+::: {.lcm-slot .lcm-slot-panel}
+[What the estimate shows]{.lcm-panel-title}
+
+Bonded at a single point, the armour carries no current, and its loss is the
+magnetic term alone: about 41 W/m in each steel armour, and nearly nothing in
+each stainless steel armour.
+
+Bonded at both ends, each armour also carries an induced current. The stainless
+steel wires, of five times the resistivity, carry less of it, and their loss
+falls from between 44 and 49 W/m to between 25 and 34 W/m. The lead sheaths
+then carry more of the induced current than with the steel wires.
+:::
+:::
+
+## The wires of the armour, live
+
+::: {.lcm-layout-feature-sidebar}
+::: {.lcm-slot .lcm-slot-panel}
+[The losses of the three armours]{.lcm-panel-title}
+
+```{.julia .lcm-cell autorun="true" echo="false"}
+let diameter = Bonito.Slider(4.0:0.1:6.5; value = 6.0), number = Bonito.Slider(40:74; value = 68)
+    on(diameter.value) do d
+        a = d / 2000
+        top = floor(Int, π / asin(a / (r₀ + a))) # the most wires of diameter d on the bedding
+        number.index[] = min(number.index[], top - 39)
+        number.values[] = 40:top
+    end
+    design = Observable(cable(steel; d, n))
+    onany(diameter.value, number.value) do d, n
+        errormonitor(@async design[] = cable(steel; d = d / 1000, n))
+    end
+    P = map(diameter.value, number.value) do d, n
+        map((steel, stainless)) do armour
+            i = currents(impedance(cable(armour; d = d / 1000, n)))
+            sum.((Pₐ(armour, i.single; d = d / 1000, n), Pₐ(armour, i.both; d = d / 1000, n)))
+        end
+    end
+    figure = Figure()
+    plot(figure[1, 1], design)
+    watts(k, b) = map(P -> string(round(P[k][b]; digits = 1), " W/m"), P)
+    DOM.div(
+        DOM.div(DOM.label("Diameter d [mm] ", diameter, " ", map(string, diameter.value)),
+            DOM.label("Wires n ", number, " ", map(string, number.value));
+            style = "display: flex; flex-wrap: wrap; gap: 8px 32px"),
+        DOM.div(figure; style = "min-width: 0; min-height: 0"),
+        DOM.table(
+            DOM.tr(DOM.th(""), DOM.th("single point"), DOM.th("both ends")),
+            DOM.tr(DOM.th("steel"), DOM.td(watts(1, 1)), DOM.td(watts(1, 2))),
+            DOM.tr(DOM.th("stainless steel"), DOM.td(watts(2, 1)), DOM.td(watts(2, 2)));
+            style = "width: auto; margin: 0 auto; border-spacing: 32px 2px"),
+        style = "display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 8px; height: 100%")
+end
+```
+:::
+
+::: {.lcm-slot .lcm-slot-panel}
+[LIVE]{.lc-eyebrow}
+
+The first slider sets the diameter $d$ of the wires, from 4.0 to 6.5 mm, and
+the second their number $n$, from 40 to the most that fit on the bedding at
+that diameter. Each step builds the cable again, draws it, and computes the
+loss in the armours of the three cables, for the steel and for the stainless
+steel wires.
+
+The magnetic loss of the steel wires grows with their metal area: bonded at a
+single point, from 25 W/m with 40 wires of 4 mm to 141 W/m with 68 wires of
+6.5 mm. The stainless steel wires keep it near zero over the whole range.
+:::
+:::
+
+## The outcome and its assumptions
+
+::: {.lcm-layout-top-split}
+::: {.lcm-slot .lcm-slot-panel}
+[The outcome]{.lcm-panel-title}
+
+An armour of stainless steel wires reduces the eddy losses of the armour. With
+68 wires of 6 mm, bonded at a single point, the loss in the armours of the
+three cables falls from 122 W/m to nearly zero. Bonded at both ends, it falls
+from 139 W/m to 86 W/m, and the lead sheaths carry more of the induced current.
+:::
+
+::: {.lcm-slot .lcm-slot-panel}
+[What the estimate takes]{.lcm-panel-title}
+
+- The series impedance of the nine conductors from the coaxial formulation of
+  LineCableModels, which takes the wires as a tube of the same resistance.
+- A homogeneous earth of 1000 Ω·m, 50 Hz, 70 °C and balanced core currents of
+  1000 A.
+- The eddy currents in each wire from its own longitudinal field.
+:::
+
+::: {.lcm-slot .lcm-slot-panel}
+[What it leaves out]{.lcm-panel-title}
+
+- Hysteresis and saturation: the relative permeability is real and constant,
+  300 for the steel and 5 for the stainless steel.
+- The measured resistivity of the stainless steel: 7.0e-7 Ω·m at 20 °C is an
+  assumption.
+- The losses in the sheaths and in the cores.
+:::
+:::

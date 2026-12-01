@@ -196,3 +196,123 @@ file = "docs/build/reference.html"
 text = "one component: a part that @at places, or several, as cores(...)... gives them"
 kind = "misfire"
 reason = "The rule read the comma-separated segments after the colon as three parallel verb phrases, but the text is one noun phrase with its alternative (a part that places, or several, as cores(...)... gives them), with two verbs in two relative clauses and no series of verbs."
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.CataphoricForecasting"
+file = "playground/presentations/non-magnetic-armour/index.qmd"
+text = "Three cables in flat formation"
+kind = "misfire"
+reason = "The rule read a sentence-initial cardinal as a lead-in that announces a count of items, but the heading names the physical system of the slide, three cables laid in flat formation, and no enumeration follows it."
+
+[[waiver]]
+tool = "vale"
+rule = "Project.FillerIntensifier"
+file = "playground/presentations/non-magnetic-armour/index.qmd"
+text = "bonded at a single point and at both ends"
+kind = "misfire"
+reason = "The rule read 'a single' as emphasis on a determiner, but here 'single' states the bonding method (one grounded point, as against both ends), and 'bonded at a point' would not say that."
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.VerbTricolon"
+file = "playground/presentations/non-magnetic-armour/index.qmd"
+text = "the cores 1, 4 and 7, the sheaths 2, 5 and 8, and the armours 3, 6 and 9"
+kind = "misfire"
+reason = "The rule reads three parallel verb phrases after a colon, but the span holds no verb: it lists the three kinds of conductor of a cable (core, sheath, armour) with their conductor numbers, and the colon pattern took the nouns 'cores' and 'sheaths' for verbs."
+
+[[waiver]]
+tool = "vale"
+rule = "Project.FillerIntensifier"
+file = "playground/presentations/non-magnetic-armour/index.qmd"
+text = "Bonded at a single point or at both ends"
+kind = "misfire"
+reason = "The rule read \"a single\" as an intensifier on a count, but \"single point\" is the name of the bonding scheme (single-point bonding, set against bonding at both ends), and without \"single\" the heading would name any point and lose the scheme."
+
+[[waiver]]
+tool = "vale"
+rule = "Project.FillerIntensifier"
+file = "playground/presentations/non-magnetic-armour/index.qmd"
+text = "Bonded at a single point, a sheath or"
+kind = "misfire"
+reason = "The rule read \"a single\" as an intensifier, but \"single-point bonding\" is the grounding method of a sheath, set in the next sentence against bonding at both ends, so \"single\" names the method and emphasizes nothing."
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.FigurativeCarries"
+file = "playground/presentations/non-magnetic-armour/index.qmd"
+text = "an armour carries no current"
+kind = "misfire"
+reason = "The rule reads a verb of freighting an abstraction, but here a metallic armour is a conductor and the current is the physical quantity it conducts, the literal sense of current-carrying."
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.FigurativeCarries"
+file = "playground/presentations/non-magnetic-armour/index.qmd"
+text = "The armour carries the current $I_a$"
+kind = "misfire"
+reason = "The rule reads 'carries' as a figure that freights an abstraction with unstated consequence, but here the armour is a conductor of wires and the object is the electric current I_a that flows along it, the literal sense."
+
+[[waiver]]
+tool = "vale"
+rule = "Project.FillerIntensifier"
+file = "playground/presentations/non-magnetic-armour/index.qmd"
+text = "Bonded at a single point, the armour"
+kind = "misfire"
+reason = "The rule read an intensifier on a determiner, but \"a single point\" here names single-point bonding of the armour, the method set against bonding at both ends, and deleting \"single\" (\"bonded at a point\") would lose that meaning."
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.FigurativeCarries"
+file = "playground/presentations/non-magnetic-armour/index.qmd"
+text = "the armour carries no current"
+kind = "misfire"
+reason = "The rule reads an open-subject verb as an abstraction freighted with unstated cargo, but here the armour is a conductor and the complement is an electric current, so the verb is the literal sense of conduction."
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.FigurativeCarries"
+file = "playground/presentations/non-magnetic-armour/index.qmd"
+text = "each armour also carries an induced current"
+kind = "misfire"
+reason = "The rule reads a figurative carrying of an abstract consequence, but here the armour is a conductor and the object is an electric current that flows along it, so the verb is the literal physical relation."
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.FigurativeCarries"
+file = "playground/presentations/non-magnetic-armour/index.qmd"
+text = "The lead sheaths then carry more of the induced current"
+kind = "misfire"
+reason = "The rule reads \"carry\" as a figure that freights an abstraction, but here the lead sheaths are conductors and carry an electric current along them, the literal sense."
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.VerbTricolon"
+file = "playground/presentations/non-magnetic-armour/index.qmd"
+text = "Each step builds the cable again, draws it, and computes the loss"
+kind = "misfire"
+reason = "The rule reads a rhetorical series of three verbs, and the text lists the three operations that each step of the slider performs, in their order (rebuild the design, redraw it, compute the losses), with no padding to reach three."
+
+[[waiver]]
+tool = "vale"
+rule = "Project.FillerIntensifier"
+file = "playground/presentations/non-magnetic-armour/index.qmd"
+text = "bonded at a single point, from 25 W/m"
+kind = "misfire"
+reason = "The rule read 'a single' as an intensifier, but 'bonded at a single point' names the single-point bonding of a cable sheath, which the sentence sets against bonding at both ends, so 'single' carries the method and cannot be dropped."
+
+[[waiver]]
+tool = "vale"
+rule = "Project.FillerIntensifier"
+file = "playground/presentations/non-magnetic-armour/index.qmd"
+text = "68 wires of 6 mm, bonded at a single point"
+kind = "misfire"
+reason = "The rule read 'a single' as an intensifier on a count, but in 'bonded at a single point' it names single-point bonding, the sheath-bonding scheme set against bonding at both ends in the next sentence, so deleting it changes the physics."
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.FigurativeCarries"
+file = "playground/presentations/non-magnetic-armour/index.qmd"
+text = "the lead sheaths carry"
+kind = "misfire"
+reason = "The rule reads a verb that hauls an abstraction, and here the lead sheaths are conductors along which the induced current flows, so carry is the literal electrical sense of conducting a current."
