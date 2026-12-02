@@ -105,7 +105,6 @@ struct FieldModel{T <: Real, P <: LineParametersProblem{T}}
 
     - Throws `DomainError` when a conductive region's conductivity is not finite and
       positive.
-    - Throws `ArgumentError` when the native files have no file for a constitutive law.
     - Throws `DomainError` when a cable's outer circle touches the ground surface.
     """
     function FieldModel(problem::LineParametersProblem{T}, formulation::FEM) where {T <:
@@ -171,8 +170,7 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Check the regions' conductivity and the cables' contact with the ground surface. Check that
-the native files have a file for the constitutive law of each material group.
+Check the regions' conductivity and the cables' contact with the ground surface.
 
 # Arguments
 
@@ -186,20 +184,12 @@ the native files have a file for the constitutive law of each material group.
 
 - Throws `DomainError` when a conductive region's conductivity \\[S/m\\] at the reference
   temperature is not finite and positive.
-- Throws `ArgumentError` when the native files have no file for the constitutive law of a
-  material group. The error gives the name of the law.
 - Throws `DomainError` when a cable's outer circle touches the ground surface.
 
 An error about a cable identifies its index. A conductive region's error also identifies its
 tag.
 """
 function validate(model::FieldModel)
-    for group in model.materials
-        isfile(joinpath(@__DIR__, "getdp", "constitutive", "$(group.constitutive).pro")) ||
-            throw(ArgumentError(
-                "the finite-element computation has no constitutive law " *
-                ":$(group.constitutive); its laws are the files of getdp/constitutive"))
-    end
     offset = 0
     for (k, design) in enumerate(model.problem.system.designs)
         for r in eachindex(design.regions)
