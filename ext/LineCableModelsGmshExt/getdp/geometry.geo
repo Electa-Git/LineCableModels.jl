@@ -20,6 +20,32 @@ Macro FEMEdgeMesh
   Transfinite Curve {FEMEdgeCurve} = FEMEdgeCount+1 Using Progression FEMEdgeRatio;
 Return
 
+// A line across a layer, from FEMChainStart to FEMChainEnd, as one line of one interval between each two nodes of
+// the layer's direction (parameters.pro). FEMChainInner is the coordinate of the layer's entry, FEMChainSign the
+// outward sense, FEMChainFixed the other coordinate, and FEMChainFromInner is 1 when the start is the entry.
+// A transfinite surface whose sides are such lines takes its four corners by hand.
+Macro FEMChain
+  FEMChainLines() = {}; FEMChainPrevious = FEMChainStart;
+  FEMChainCount = #FEMPmlU~{FEMChainDirection}()-1;
+  For node In {1:FEMChainCount}
+    If(node == FEMChainCount)
+      FEMChainNext = FEMChainEnd;
+    Else
+      FEMChainU = FEMChainFromInner ? FEMPmlU~{FEMChainDirection}(node) : FEMPmlU~{FEMChainDirection}(FEMChainCount-node);
+      FEMChainCoordinate = FEMChainInner+FEMChainSign*FEMChainThickness*FEMChainU;
+      FEMChainNext = newp;
+      If(FEMChainHorizontal)
+        Point(FEMChainNext) = {FEMChainCoordinate,FEMChainFixed,0,MeshBulk};
+      Else
+        Point(FEMChainNext) = {FEMChainFixed,FEMChainCoordinate,0,MeshBulk};
+      EndIf
+    EndIf
+    FEMChainLine = newl; Line(FEMChainLine) = {FEMChainPrevious,FEMChainNext};
+    Transfinite Curve {FEMChainLine} = 2;
+    FEMChainLines() += {FEMChainLine}; FEMChainPrevious = FEMChainNext;
+  EndFor
+Return
+
 FEMLeft = Xcenter-DomainHalfwidth; FEMRight = Xcenter+DomainHalfwidth;
 FEMInnerX() = {FEMLeft,FEMRight};
 FEMGridX() = {FEMLeft-PmlSideThickness,FEMInnerX(),FEMRight+PmlSideThickness};
@@ -35,15 +61,18 @@ For ix In {0:FEMNx-2}
   For iy In {0:FEMNy-1}
     // Interior horizontal lines are needed only at the bottom and top.
     If(ix == 0 || ix == FEMNx-2 || iy == 0 || iy == 1 || iy == 3 || iy == 4)
-      FEMHorizontal~{ix}~{iy} = newl;
-      Line(FEMHorizontal~{ix}~{iy}) = {FEMGridPoint~{ix}~{iy},FEMGridPoint~{ix+1}~{iy}};
       If(ix == 0 || ix == FEMNx-2)
-        FEMRatio = Exp(PmlSideGrading/FEMPmlSideLayers);
-        If(ix == 0) FEMRatio = 1/FEMRatio; EndIf
-        Transfinite Curve {FEMHorizontal~{ix}~{iy}} = FEMPmlSideLayers+1 Using Progression FEMRatio;
+        FEMChainDirection = 0; FEMChainHorizontal = 1; FEMChainThickness = PmlSideThickness;
+        FEMChainStart = FEMGridPoint~{ix}~{iy}; FEMChainEnd = FEMGridPoint~{ix+1}~{iy}; FEMChainFixed = FEMGridY(iy);
+        FEMChainFromInner = ix != 0; FEMChainInner = ix == 0 ? FEMLeft : FEMRight; FEMChainSign = ix == 0 ? -1 : 1;
+        Call FEMChain;
+        FEMH~{ix}~{iy}() = FEMChainLines();
       Else
+        FEMHorizontal~{ix}~{iy} = newl;
+        Line(FEMHorizontal~{ix}~{iy}) = {FEMGridPoint~{ix}~{iy},FEMGridPoint~{ix+1}~{iy}};
         FEMRemote = iy < 2 ? MeshRemoteEarth : MeshRemoteAir;
         Transfinite Curve {FEMHorizontal~{ix}~{iy}} = Max(2,Ceil((FEMGridX(ix+1)-FEMGridX(ix))/FEMRemote))+1;
+        FEMH~{ix}~{iy}() = {FEMHorizontal~{ix}~{iy}};
       EndIf
     EndIf
   EndFor
@@ -51,13 +80,17 @@ EndFor
 For ix In {0:FEMNx-1}
   For iy In {0:FEMNy-2}
     If(iy == 0 || iy == 3 || ix == 0 || ix == 1 || ix == FEMNx-2 || ix == FEMNx-1)
-      FEMVertical~{ix}~{iy} = newl;
-      Line(FEMVertical~{ix}~{iy}) = {FEMGridPoint~{ix}~{iy},FEMGridPoint~{ix}~{iy+1}};
-      If(iy == 0)
-        Transfinite Curve {FEMVertical~{ix}~{iy}} = FEMPmlBottomLayers+1 Using Progression Exp(-PmlBottomGrading/FEMPmlBottomLayers);
-      ElseIf(iy == 3)
-        Transfinite Curve {FEMVertical~{ix}~{iy}} = FEMPmlTopLayers+1 Using Progression Exp(PmlTopGrading/FEMPmlTopLayers);
+      If(iy == 0 || iy == 3)
+        FEMChainDirection = iy == 0 ? 2 : 1; FEMChainHorizontal = 0;
+        FEMChainThickness = iy == 0 ? PmlBottomThickness : PmlTopThickness;
+        FEMChainStart = FEMGridPoint~{ix}~{iy}; FEMChainEnd = FEMGridPoint~{ix}~{iy+1}; FEMChainFixed = FEMGridX(ix);
+        FEMChainFromInner = iy == 3; FEMChainInner = iy == 0 ? -DomainHalfwidth : DomainHalfwidth; FEMChainSign = iy == 0 ? -1 : 1;
+        Call FEMChain;
+        FEMV~{ix}~{iy}() = FEMChainLines();
       Else
+        FEMVertical~{ix}~{iy} = newl;
+        Line(FEMVertical~{ix}~{iy}) = {FEMGridPoint~{ix}~{iy},FEMGridPoint~{ix}~{iy+1}};
+        FEMV~{ix}~{iy}() = {FEMVertical~{ix}~{iy}};
         FEMEdgeCurve = FEMVertical~{ix}~{iy}; FEMEdgeLength = DomainHalfwidth;
         FEMEdgeLast = iy == 1 ? MeshRemoteEarth : MeshRemoteAir;
         FEMWave = iy == 1 ? MeshWaveEarth : MeshWaveAir;
@@ -126,23 +159,30 @@ FEMInterfaceCurves() = FEMFiniteInterface();
 For ix In {0:FEMNx-2}
   For iy In {0:FEMNy-2}
     If(ix == 0 || ix == FEMNx-2 || iy == 0 || iy == 3)
-      FEMLower = FEMHorizontal~{ix}~{iy}; FEMUpper = FEMHorizontal~{ix}~{iy+1};
-      FEMRightCurve = FEMVertical~{ix+1}~{iy}; FEMLeftCurve = FEMVertical~{ix}~{iy};
-      FEMLoop = newll; Curve Loop(FEMLoop) = {FEMLower,FEMRightCurve,-FEMUpper,-FEMLeftCurve};
+      FEMLower() = FEMH~{ix}~{iy}(); FEMUpper() = FEMH~{ix}~{iy+1}();
+      FEMRightCurve() = FEMV~{ix+1}~{iy}(); FEMLeftCurve() = FEMV~{ix}~{iy}();
+      FEMLoopCurves() = {FEMLower(),FEMRightCurve()};
+      For i In {1:#FEMUpper()}
+        FEMLoopCurves() += {-FEMUpper(#FEMUpper()-i)};
+      EndFor
+      For i In {1:#FEMLeftCurve()}
+        FEMLoopCurves() += {-FEMLeftCurve(#FEMLeftCurve()-i)};
+      EndFor
+      FEMLoop = newll; Curve Loop(FEMLoop) = {FEMLoopCurves()};
       FEMSurface = news; Plane Surface(FEMSurface) = {FEMLoop};
       Transfinite Surface {FEMSurface} = {FEMGridPoint~{ix}~{iy},FEMGridPoint~{ix+1}~{iy},FEMGridPoint~{ix+1}~{iy+1},FEMGridPoint~{ix}~{iy+1}} AlternateLeft;
       If(PmlQuadrangles) Recombine Surface {FEMSurface}; EndIf
       FEMOuter() = {};
-      If(ix == 0) FEMOuter() += {FEMLeftCurve}; EndIf
-      If(ix == FEMNx-2) FEMOuter() += {FEMRightCurve}; EndIf
-      If(iy == 0) FEMOuter() += {FEMLower}; EndIf
-      If(iy == 3) FEMOuter() += {FEMUpper}; EndIf
+      If(ix == 0) FEMOuter() += {FEMLeftCurve()}; EndIf
+      If(ix == FEMNx-2) FEMOuter() += {FEMRightCurve()}; EndIf
+      If(iy == 0) FEMOuter() += {FEMLower()}; EndIf
+      If(iy == 3) FEMOuter() += {FEMUpper()}; EndIf
       If(iy >= 2)
         FEMAirPml() += {FEMSurface}; FEMOuterAir() += {FEMOuter()};
       Else
         FEMEarthPml() += {FEMSurface}; FEMOuterEarth() += {FEMOuter()};
       EndIf
-      If(iy == 1 && (ix == 0 || ix == FEMNx-2)) FEMInterfaceCurves() += {FEMUpper}; EndIf
+      If(iy == 1 && (ix == 0 || ix == FEMNx-2)) FEMInterfaceCurves() += {FEMUpper()}; EndIf
     EndIf
   EndFor
 EndFor
@@ -192,9 +232,22 @@ For terminal In {0:NumTerminals-1}
     FEMMeasurement() += {FEMPhysical}; FEMPrevious = FEMNext;
   EndFor
   FEMOuter = newp; Point(FEMOuter) = {FEMX,-DomainHalfwidth-PmlBottomThickness,0,MeshRemoteEarth};
-  FEMPmlLine = newl; Line(FEMPmlLine) = {FEMOuter,FEMStart};
-  Transfinite Curve {FEMPmlLine} = Ceil(FEMPmlBottomLayers/MeasurementLineSizeFactor)+1 Using Progression Exp(-PmlBottomGrading/Ceil(FEMPmlBottomLayers/MeasurementLineSizeFactor));
-  FEMMeasurement() += {FEMPmlLine};
+  // Through the bottom layer, each of its intervals in equal parts.
+  FEMParts = Ceil(1/MeasurementLineSizeFactor); FEMCount = #FEMPmlU~{2}()-1; FEMPrevious = FEMOuter;
+  For node In {1:FEMCount}
+    FEMUOuter = FEMPmlU~{2}(FEMCount-node+1); FEMUInner = FEMPmlU~{2}(FEMCount-node);
+    For part In {1:FEMParts}
+      If(node == FEMCount && part == FEMParts)
+        FEMNext = FEMStart;
+      Else
+        FEMNext = newp;
+        Point(FEMNext) = {FEMX,-DomainHalfwidth-PmlBottomThickness*(FEMUOuter+(FEMUInner-FEMUOuter)*part/FEMParts),0,MeshRemoteEarth};
+      EndIf
+      FEMPmlLine = newl; Line(FEMPmlLine) = {FEMPrevious,FEMNext};
+      Transfinite Curve {FEMPmlLine} = 2;
+      FEMMeasurement() += {FEMPmlLine}; FEMPrevious = FEMNext;
+    EndFor
+  EndFor
   Physical Curve(Sprintf("LCM/measurement_line/%04g",terminal+1),MEASUREMENT_LINE+terminal) = {FEMMeasurement()};
 EndFor
 Physical Surface("LCM/domain/air",AIR_EM) = {FEMAirSurfaces()};

@@ -266,27 +266,40 @@ then turns along the wavenumber of its own medium. It takes ``\varphi_d = \arg \
 
 ## Mesh
 
-The number of intervals across layer ``d`` and their progression ``e^{g_d/N_d}`` are
+The nodes of layer ``d`` lie at equal steps of the integral
 
 ```math
-N_d = \max\left(N_{\min,d},
-    \left\lceil \frac{\max_{m \in M_d} \mathrm{PPW}_m \Phi_{m,d}}{2\pi} \right\rceil\right),
+\Phi_d(u) = \frac{1}{2\pi} \int_0^u \max_{m \in M_d} w_m(t)
+    \max\left(L_d |s_d(t)| \left(\mathrm{PPW}_m |\kappa_m| + \frac{\mathrm{PPW}}{|\tilde x_d(t)|}\right),
+    \mathrm{PPW} \left|\frac{s_d'(t)}{s_d(t)}\right|\right) \mathrm{d}t,
 \qquad
-\Phi_{m,d} = |\kappa_m||X_d| \min\left(1, \frac{T}{E_{m,d}}\right), \qquad
-E_{m,d} = \operatorname{Re}(\kappa_m X_d),
+w_m = \left|e^{-\kappa_m (\tilde x_d - D)}\right|^{1/3},
 ```
 
-where ``\Phi_{m,d} = |\kappa_m||X_d|`` for ``E_{m,d} \leq 0``,
+along the stretched path ``\tilde x_d(u) = D + L_d \int_0^u s_d(t)\,\mathrm{d}t``. The first rate is
+the change of the logarithm of the field along that path: the decay and the phase of the wave of
+medium ``m``, and the spreading of the field from the conductors. The second rate is the change of
+the logarithm of the stretch, the coefficient of the operator in ``u``. The weight ``w_m`` is the
+cube root of the amplitude of the field, because the error of a second-order element is the
+amplitude times the cube of the change across it. Near the entry of a strong stretch, the second rate
+places the nodes. Where a field decays slowly, the first rate places them toward the wall. The
+layer takes
+
+```math
+N_d = \max\left(N_{\min,d}, \left\lceil \Phi_d(1) \right\rceil\right)
+```
+
+intervals, where ``\mathrm{PPW} = 10/m_h``,
 ``\mathrm{PPW}_m = 10 \operatorname{clamp}\left(\sqrt{0.1|\kappa_m|/a_m}, 1, 3\right)/m_h`` for
-``a_m > 0`` and ``30/m_h`` otherwise, ``m_h`` is `mesh_size_factor`, ``N_{\min,d}`` are the
-overrides `PmlSideLayers`, `PmlTopLayers` and `PmlBottomLayers`, and ``g_d`` are
-`PmlSideGrading`, `PmlTopGrading` and `PmlBottomGrading`. The air takes part only when its
+``a_m > 0`` and ``30/m_h`` otherwise, ``m_h`` is `mesh_size_factor`, and ``N_{\min,d}`` are the
+overrides `PmlSideLayers`, `PmlTopLayers` and `PmlBottomLayers`. The air takes part only when its
 field is excited, which happens when a cable lies in the air or when the exterior of a buried
-cable lies within ``6/a_e`` of the interface, and always for ``a_e = 0``. In a run whose model
+cable lies within ``6/a_e`` of the interface, and always for ``a_e = 0``. A medium that does not
+take part counts its spreading alone, with ``|\kappa_m| = 0`` and ``w_m = 1``. In a run whose model
 gives the transverse wavenumbers, the air is also excited for ``a_e < 0``, where the field does not decay in the earth.
 Such a run meshes a layer with at most 300 intervals. When the count ``N_d`` is larger, the
-computation warns with the count asked. For a split side layer, ``N_d`` is the larger count
-of its halves, each with its own ``X_d``.
+computation warns with the count asked. In a split side layer, each half of the side takes its own
+stretch in the integral.
 
 The physical regions are meshed with triangles and the layers with quadrangles. With the
 resolution radius ``R_r = \max(R_l, L)``, the bulk target ``h_b``, the remote target

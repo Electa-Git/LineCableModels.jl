@@ -271,8 +271,14 @@ If(Continued)
     FEMPmlSideNetAttenuation~{0},FEMPmlSideNetAttenuation~{1},FEMPmlTopNetAttenuation,FEMPmlBottomNetAttenuation]);
 EndIf
 
-// Resolve the stretched layer until its field has decayed by the target T.
-// Native calibrated medium weighting. prescribed interval floors are unchanged.
+// The nodes of each layer. Along the layer's coordinate u in [0, 1], the stretched path is
+// x~(u) = D + L (u + S (c u^4/4 - j w u^(n+1)/(n+1))), whose derivative is the stretch s(u) = 1 + S (c u^3 - j w u^n)
+// of pml.pro. In medium m, the logarithm of the field changes along the path at the rate L |s| (|q_m| + 1/|x~|): the
+// decay and phase of its wave, and its spreading from the conductors. The stretch is the coefficient of the operator
+// in u, and its logarithm changes at the rate |s'/s|. The intervals take equal steps of the larger of the two rates,
+// one step being a change of 2 pi over the points per wavelength, and each step is weighted by the cube root of the
+// field's amplitude a_m = exp(-Re(q_m (x~ - D))): the error of a second-order element is the amplitude times the cube
+// of the change across it. A medium whose field does not reach the layer counts its spreading alone.
 PmlPointsPerWavelength = 10;
 PmlPPWClampMin = 1; PmlPPWClampMax = 3;
 For medium In {0:1}
@@ -280,28 +286,53 @@ For medium In {0:1}
   If(FEMKappaA~{medium} > 0) FEMPmlPPWFactor~{medium} = Min[PmlPPWClampMax,Max[PmlPPWClampMin,Sqrt[.1*FEMKappaMagnitude~{medium}/FEMKappaA~{medium}]]]; EndIf
   FEMPmlPPW~{medium} = PmlPointsPerWavelength*FEMPmlPPWFactor~{medium}/MeshSizeFactor;
 EndFor
+// The rate is integrated over 250 samples at u = (i/250)^2, which refine toward the entry, where a strong stretch
+// rises. The count of a layer is its floor Pml*Layers or the integral, whichever is larger.
+FEMPmlSamples = 250;
+FEMPmlStrengths() = {PmlSideStrength,PmlTopStrength,PmlBottomStrength};
+FEMPmlThicknesses() = {PmlSideThickness,PmlTopThickness,PmlBottomThickness};
+FEMPmlXCos() = {PmlSideCos,PmlTopCos,PmlBottomCos};
+FEMPmlXSin() = {PmlSideSin,PmlTopSin,PmlBottomSin};
+FEMPmlXTurned() = {PmlSideTurned,PmlTopTurned,PmlBottomTurned};
 For direction In {0:2}
-  FEMPmlStrengths() = {PmlSideStrength,PmlTopStrength,PmlBottomStrength};
-  FEMPmlThicknesses() = {PmlSideThickness,PmlTopThickness,PmlBottomThickness};
-  FEMPmlXCos() = {PmlSideCos,PmlTopCos,PmlBottomCos};
-  FEMPmlXSin() = {PmlSideSin,PmlTopSin,PmlBottomSin};
-  FEMPmlMaxPhase = 0;
-  For medium In {0:1}
-    FEMLayerC = FEMPmlXCos(direction); FEMLayerS = FEMPmlXSin(direction); FEMLayerK = FEMPmlStrengths(direction);
-    If(direction == 0) FEMLayerC = PmlSideCos~{medium}; FEMLayerS = PmlSideSin~{medium}; FEMLayerK = PmlSideStrength~{medium}; EndIf
-    FEMPmlXRe = FEMPmlThicknesses(direction)*(1+FEMLayerC*FEMLayerK/4);
-    FEMPmlXIm = -FEMLayerS*FEMPmlThicknesses(direction)*FEMLayerK/4;
-    FEMPmlXAbs = Sqrt[FEMPmlXRe^2+FEMPmlXIm^2];
-    If((medium != 0 || FEMAirExcited) && (direction == 0 || (direction == 1 && medium == 0) || (direction == 2 && medium == 1)))
-      FEMPmlLayerExponent = FEMKappaA~{medium}*FEMPmlXRe-FEMKappaB~{medium}*FEMPmlXIm;
-      FEMPmlPhase = FEMKappaMagnitude~{medium}*FEMPmlXAbs;
-      If(FEMPmlLayerExponent > 0)
-        FEMPmlPhase = FEMPmlPhase*Min[1,FEMPmlTarget/FEMPmlLayerExponent];
+  FEMLayerL = FEMPmlThicknesses(direction);
+  FEMLayerN = FEMPmlXTurned(direction) ? 3 : 8;
+  // The integral of the rate at each sample, from the entry of the layer.
+  FEMPmlPhi~{direction}() = {0};
+  For sample In {0:FEMPmlSamples}
+    FEMU = (sample/FEMPmlSamples)^2;
+    FEMRate = 0;
+    For medium In {0:1}
+      If(direction == 0 || (direction == 1 && medium == 0) || (direction == 2 && medium == 1))
+        FEMLayerC = FEMPmlXCos(direction); FEMLayerS = FEMPmlXSin(direction); FEMLayerK = FEMPmlStrengths(direction);
+        If(direction == 0) FEMLayerC = PmlSideCos~{medium}; FEMLayerS = PmlSideSin~{medium}; FEMLayerK = PmlSideStrength~{medium}; EndIf
+        FEMLayerW = FEMPmlXTurned(direction) ? FEMLayerS : (9/4)*FEMLayerS;
+        FEMStretchRe = 1+FEMLayerK*FEMLayerC*FEMU^3;
+        FEMStretchIm = -FEMLayerK*FEMLayerW*FEMU^FEMLayerN;
+        FEMPathRe = DomainHalfwidth+FEMLayerL*(FEMU+FEMLayerK*FEMLayerC*FEMU^4/4);
+        FEMPathIm = -FEMLayerL*FEMLayerK*FEMLayerW*FEMU^(FEMLayerN+1)/(FEMLayerN+1);
+        FEMReach = (medium != 0 || FEMAirExcited) ? FEMKappaMagnitude~{medium} : 0;
+        FEMPathAbs = Sqrt[FEMPathRe^2+FEMPathIm^2];
+        // The amplitude omits the spreading, because the field is logarithmic at the scale of the conductors.
+        FEMAmplitude = 1;
+        If(medium != 0 || FEMAirExcited)
+          FEMAmplitude = Exp[-(FEMKappaA~{medium}*(FEMPathRe-DomainHalfwidth)-FEMKappaB~{medium}*FEMPathIm)];
+        EndIf
+        FEMSlopeRe = 3*FEMLayerK*FEMLayerC*FEMU^2;
+        FEMSlopeIm = -FEMLayerN*FEMLayerK*FEMLayerW*FEMU^(FEMLayerN-1);
+        FEMStretchAbs = Sqrt[FEMStretchRe^2+FEMStretchIm^2];
+        FEMRate = Max[FEMRate,Max[FEMLayerL*FEMStretchAbs*
+          (FEMPmlPPW~{medium}*FEMReach+PmlPointsPerWavelength/MeshSizeFactor/FEMPathAbs),
+          PmlPointsPerWavelength/MeshSizeFactor*Sqrt[FEMSlopeRe^2+FEMSlopeIm^2]/FEMStretchAbs]/(2*Pi)*
+          FEMAmplitude^(1/3)];
       EndIf
-      FEMPmlMaxPhase = Max[FEMPmlMaxPhase,FEMPmlPPW~{medium}*FEMPmlPhase];
+    EndFor
+    If(sample > 0)
+      FEMPmlPhi~{direction}() += {FEMPmlPhi~{direction}(sample-1)+(FEMRate+FEMPreviousRate)*(FEMU-FEMPreviousU)/2};
     EndIf
+    FEMPreviousRate = FEMRate; FEMPreviousU = FEMU;
   EndFor
-  FEMPmlEffectiveLayers~{direction} = Max[FEMLayers(direction),Ceil[FEMPmlMaxPhase/(2*Pi)]];
+  FEMPmlEffectiveLayers~{direction} = Max[FEMLayers(direction),Ceil[FEMPmlPhi~{direction}(FEMPmlSamples)]];
   FEMPmlAskedLayers~{direction} = FEMPmlEffectiveLayers~{direction};
 EndFor
 // Continued: a layer whose design asks for more than 300 intervals is meshed with 300. The row of the layers gives
@@ -312,6 +343,25 @@ If(Continued)
     FEMPmlEffectiveLayers~{direction} = Min[FEMPmlEffectiveLayers~{direction},300];
   EndFor
 EndIf
+// The coordinates u of the nodes of each layer, from its entry (0) to its wall (1), at equal steps of the integral.
+For direction In {0:2}
+  FEMLayerCount = FEMPmlEffectiveLayers~{direction};
+  FEMLayerTotal = FEMPmlPhi~{direction}(FEMPmlSamples);
+  FEMPmlU~{direction}() = {0};
+  FEMNext = 1;
+  For sample In {1:FEMPmlSamples}
+    FEMLow = FEMPmlPhi~{direction}(sample-1); FEMHigh = FEMPmlPhi~{direction}(sample);
+    FEMLast = Min[FEMLayerCount-1,Floor[FEMHigh*FEMLayerCount/FEMLayerTotal]];
+    If(FEMLast >= FEMNext)
+      For node In {FEMNext:FEMLast}
+        FEMTarget = node*FEMLayerTotal/FEMLayerCount;
+        FEMPmlU~{direction}() += {(((sample-1)/FEMPmlSamples)^2*(FEMHigh-FEMTarget)+(sample/FEMPmlSamples)^2*(FEMTarget-FEMLow))/(FEMHigh-FEMLow)};
+      EndFor
+      FEMNext = FEMLast+1;
+    EndIf
+  EndFor
+  FEMPmlU~{direction}() += {1};
+EndFor
 FEMPmlSideLayers = FEMPmlEffectiveLayers~{0};
 FEMPmlTopLayers = FEMPmlEffectiveLayers~{1};
 FEMPmlBottomLayers = FEMPmlEffectiveLayers~{2};
