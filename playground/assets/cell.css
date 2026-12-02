@@ -90,8 +90,10 @@ div.lcm-cell > output,
   color: var(--lc-muted);
 }
 
-/* While the cell runs, and after an edit of its source, the output of the last run dims. */
+/* While the cell runs, and after an edit of its source, the output of the last run dims. So do the copies of the
+   canvases of the last value, which stand in their places until the new value has drawn its canvas. */
 :is(.lc-widget-shell[aria-busy="true"], [aria-busy="true"] > .lcm-cell) > output > :is(pre, div),
+.lc-widget-shell[aria-busy="true"] > canvas,
 :is(.lc-widget-shell, .lcm-cell, .lcm-live-placeholder, .sourceCode) > output:has(> p:not([hidden])) > :is(pre, div) {
   opacity: 0.42;
 }
@@ -320,4 +322,19 @@ body:has(.lc-widget-shell) {
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   flex: 1 1 0;
   min-height: 0;
+}
+
+/* A value that holds a canvas clips what passes its place, and the page does not scroll for it. WGLMakie gives a
+   canvas whole pixels in a box of fractional size. A new canvas has the size of its figure until it fits its box. */
+:is(.lc-widget-shell, .lcm-cell) > output > div:has(canvas) {
+  overflow: hidden;
+}
+
+.lc-widget-shell > canvas {
+  position: absolute;
+  pointer-events: none;
+}
+
+.lc-widget-shell:has(> canvas) output div:has(> canvas) {
+  visibility: hidden;
 }

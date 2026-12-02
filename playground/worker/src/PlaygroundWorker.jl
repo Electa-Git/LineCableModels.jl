@@ -33,8 +33,9 @@ Julia shows as HTML or as an image follows the stream, and Bonito renders it.
 
 A run gives the worker the columns of the output at its face and size. Before the page exists, the run of a cell
 marked `autorun` takes 80 columns. While a cell waits in the queue and runs, its control reads "Running" and its
-last output dims. The first bytes of the new output replace the old. A line under the output says when the text of
-the editor differs from the source of the last run.
+last output dims. The first bytes of the new output replace the old. A canvas of the last value stays in its place,
+as a copy, until the new value has drawn its canvas. A line under the output says when the text of the editor differs
+from the source of the last run.
 
 The page of a cell that hides its source shows its output without a card. A control in its corner runs it again.
 The text of the page takes the size of the code of the slide around its frame.
@@ -49,7 +50,7 @@ comes from the forwarding of the output, or from a page that shows the output or
 """
 module PlaygroundWorker
 
-using Bonito: Bonito, App, Asset, CodeEditor, DOM, Observable, Session, Styles, on, route!,
+using Bonito: Bonito, App, CodeEditor, DOM, Observable, Session, Styles, on, route!,
               @js_str
 using HTTP: HTTP
 using JSON: JSON
@@ -92,11 +93,11 @@ function Bonito.jsrender(session::Session, cell::Cell)
     else
         [DOM.button(label; type = "button"), output]
     end
+    # The page contains its stylesheets. Bonito serves a file under an address made from its path, and a browser keeps
+    # that file for a day. An edited stylesheet would show in that browser a day late.
     shell = DOM.div(
-        Asset(joinpath(assets, "theme.css")),
-        Asset(joinpath(assets, "code-theme.css")),
-        Asset(joinpath(assets, "form-controls.css")),
-        Asset(joinpath(assets, "cell.css")),
+        (DOM.style(read(joinpath(assets, name), String))
+        for name in ("theme.css", "code-theme.css", "form-controls.css", "cell.css"))...,
         DOM.script(read(joinpath(@__DIR__, "lifecycle.js"), String)),
         content...;
         class = "lc-widget-shell", var"aria-busy" = cell.running
@@ -108,7 +109,36 @@ function Bonito.jsrender(session::Session, cell::Cell)
         js"""shell => {
             const output = shell.querySelector('output');
             const [text, value, note] = output.children;
+            // A run replaces each canvas of the value, and WGLMakie draws a new canvas under its spinner. A copy of
+            // each old canvas stands in its place until the run has ended, the old canvases have left the page and no
+            // spinner remains. While the copies stand, the boxes of the canvases of the value hide.
+            const cover = () => {
+                const old = [...value.querySelectorAll('canvas')].filter(canvas => canvas.width && canvas.height);
+                if (!old.length || shell.querySelector(':scope > canvas')) return;
+                const origin = shell.getBoundingClientRect();
+                const copies = old.map(canvas => {
+                    const box = canvas.getBoundingClientRect();
+                    const copy = document.createElement('canvas');
+                    copy.width = canvas.width;
+                    copy.height = canvas.height;
+                    copy.getContext('2d').drawImage(canvas, 0, 0);
+                    Object.assign(copy.style, {
+                        left: box.left - origin.left + 'px', top: box.top - origin.top + 'px',
+                        width: box.width + 'px', height: box.height + 'px'
+                    });
+                    return copy;
+                });
+                shell.prepend(...copies);
+                const drawn = new MutationObserver(() => {
+                    if (shell.getAttribute('aria-busy') === 'true' || old.some(canvas => canvas.isConnected) ||
+                        value.querySelector('.wglmakie-spinner')) return;
+                    drawn.disconnect();
+                    copies.forEach(copy => copy.remove());
+                });
+                drawn.observe(shell, { subtree: true, childList: true, attributeFilter: ['aria-busy'] });
+            };
             const run = () => {
+                cover();
                 const style = getComputedStyle(output);
                 const measure = document.createElement('canvas').getContext('2d');
                 measure.font = getComputedStyle(text).font;

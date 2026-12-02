@@ -933,6 +933,37 @@ try {
   await waitUntil(devtools, `${plotControl} === '1'`, 'the control of the plot does not show under the pointer');
   await devtools.command("Input.dispatchMouseEvent", { type: "mouseMoved", x: 2, y: 2 });
 
+  // A run again of the plot's cell keeps its last canvas until the new one has drawn. At each animation frame, the
+  // place of the canvas shows the copy of the last canvas or a canvas without WGLMakie's spinner, at the size of the
+  // last canvas, and the page does not scroll.
+  await evaluate(devtools, `(() => {
+    const page = ${plotFrame}.contentDocument, root = page.scrollingElement;
+    const old = page.querySelector('output canvas'), box = old.getBoundingClientRect();
+    const state = window.__rerun = { frames: 0, copies: 0, faults: [], done: false };
+    const sized = shown => { const r = shown.getBoundingClientRect();
+      return Math.abs(r.width - box.width) <= 1 && Math.abs(r.height - box.height) <= 1; };
+    const sample = () => {
+      const copy = page.querySelector('.lc-widget-shell > canvas'), canvas = page.querySelector('output canvas');
+      const spinner = page.querySelector('output .wglmakie-spinner');
+      const fault = copy ? (sized(copy) ? '' : 'the copy has another size') : !canvas ? 'no canvas' :
+        spinner ? 'the spinner' : sized(canvas) ? '' : 'the canvas has another size';
+      const scrolls = root.scrollWidth > root.clientWidth || root.scrollHeight > root.clientHeight;
+      if (fault || scrolls) state.faults.push([state.frames, fault, scrolls ? 'the page scrolls' : '']);
+      state.frames++;
+      if (copy) state.copies++;
+      state.done = canvas !== old && !copy && !spinner && page.querySelector('.lc-widget-shell')
+        .getAttribute('aria-busy') === 'false';
+      if (!state.done) requestAnimationFrame(sample);
+    };
+    requestAnimationFrame(sample);
+    page.querySelector('.lc-widget-shell > button').click();
+  })()`);
+  await waitUntil(devtools, `window.__rerun.done`, 'the plot did not draw again after Run again', 60_000);
+  const rerun = await evaluate(devtools, `window.__rerun`);
+  assert(rerun.copies > 0 && rerun.faults.length === 0,
+    `a run again of the plot's cell shows its place without a drawn canvas, at another size, or scrolls: ` +
+    JSON.stringify(rerun));
+
   // After kill -9 of the process, the status bar says so within 5 s, and the slides, the math notes and the laser still
   // work. The restart starts one process again, and it brings the cells back.
   const worker = `pgrep -P ${serverPid} -f 'PlaygroundWorker .*--prefix /presentations/specimen/live'`;
@@ -993,6 +1024,7 @@ try {
     cell,
     slider,
     plotCell,
+    rerun: { frames: rerun.frames, copies: rerun.copies },
     restart,
   };
 

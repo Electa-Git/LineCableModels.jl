@@ -116,8 +116,9 @@ root = pkgdir(Playground)
             @test occursin("lc-widget-shell", page)
             @test JSON.parse(String(HTTP.get("$address/api/presentations").body))["specimen"] ==
                   Dict("state" => "running", "starts" => 1)
-            theme = match(r"href=\"(/presentations/specimen/live/assets/[0-9a-f]+-theme\.css)\"", page)
-            @test HTTP.get("$address$(theme.captures[1])").status == 200
+            bundle = match(
+                r"src=\"(/presentations/specimen/live/assets/[^\"]+-Bonito\.bundled\.js[^\"]*)\"", page)
+            @test HTTP.get("$address$(bundle.captures[1])").status == 200
             @test HTTP.get("$address/presentations/unknown/live/cells/1"; status_exception = false).status ==
                   404
             closing = try
@@ -190,7 +191,7 @@ root = pkgdir(Playground)
                   Dict("state" => "running", "starts" => 1)
             page = String(HTTP.get("$starter/live/cells/1").body)
             @test occursin("lc-widget-shell", page)
-            @test !occursin("--lc-danger", page)
+            @test occursin("<title>Julia cell 1</title>", page)
 
             workers = parse.(Int, readlines(`pgrep -P $(getpid(server))`))
             @test length(workers) == 2

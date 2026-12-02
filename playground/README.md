@@ -270,9 +270,14 @@ form and without an HTML form shows its plain text.
 
 Each run replaces the output. While a cell waits behind another cell or runs,
 its control reads **Running** beside a ring that turns. Its last output dims
-until the run ends, and the first bytes of the new output replace it. After an
-edit and until the next run, the last output dims as well. The line "Edited
-since this value" then stands under it, and **Run** takes the focus color.
+until the run ends, and the first bytes of the new output replace it. A canvas
+of the last value stays in its place until the new value has drawn its canvas.
+After an edit and until the next run, the last output dims as well.
+The line "Edited since this value" then stands under it, and **Run** takes the
+focus color.
+
+A value that holds a canvas clips what passes its place. The page of its frame
+does not scroll for it.
 
 Before each run, the page gives the process the width of its output in
 columns. When a frame loads, the run of its `autorun` cell comes before the
@@ -419,6 +424,7 @@ points in it.
 - A run of 2 s, during which the control reads `Running`.
 - A 100 × 100 matrix, whose lines fit the output at 1280 × 720.
 - The plot's cell without a card, its control under the pointer alone, its frame at the slot's free height.
+- A run again of the plot's cell, whose last canvas stays until the new one has drawn, with no scrollbar on its page.
 - The geometry of the six layouts at 1280 × 720, 1920 × 1080, 1280 × 1024, 1366 × 768 and 2560 × 1080.
 - The equation notes in both themes, by clicks and by keys (`math_notes_browser.mjs`).
 - The arrow keys of a focused range control, and `L` outside it.
