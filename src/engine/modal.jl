@@ -306,10 +306,11 @@ function modes(::Tuple{}, formulation::Union{CoaxialFormulation, FEM}, Z, Y, buf
 end
 
 """
-$(TYPEDSIGNATURES)
+    to_buffer!(buffers, w, near)
+    to_buffer!(formulation, buffers, w, κ)
 
-Write the point of one evaluation of the modal equation into the buffers: the longitudinal
-wavenumber ``\\Gamma_x = \\sqrt{w}``, and for each medium the root of
+Write a point of the modal equation into the buffers: the longitudinal wavenumber
+``\\Gamma_x = \\sqrt{w}``, and for each medium the root of
 
 ```math
 \\kappa^2 = \\gamma^2 - w
@@ -322,18 +323,29 @@ roots nearer to them are ``(1 - \\mathrm{j}) \\sqrt{\\mathrm{j} \\kappa^2 / 2}``
 ``(1 + \\mathrm{j}) \\sqrt{-\\mathrm{j} \\kappa^2 / 2}``. Their cuts lie on the positive and on
 the negative imaginary axis of ``\\kappa^2``.
 
+A search of a mode continues the wavenumbers to its start with this method. The method of
+the formulation then writes the point of each evaluation. The formulas of the coaxial
+formulation read the transverse wavenumbers of the point, and each evaluation continues them
+from those of the start.
+
+The run of the finite-element formulation reads ``\\Gamma_x`` alone. Its native files take the sheet of each medium from the transverse wavenumbers in the
+buffers. They size from them the layers that damp the field at the edges of the domain. The
+run solves its derivative at constant transverse wavenumbers, and each evaluation of a search
+writes those of the start.
+
 # Arguments
 
 - `formulation`: coaxial or finite-element formulation.
 - `buffers`: computation arrays of the frequency, with the record `earth` filled.
 - `w`: the point ``\\Gamma_x^2`` \\[1/m²\\].
 - `near`: a transverse wavenumber of each medium, or a direction \\[1/m\\].
+- `κ`: the transverse wavenumbers of the start of the search \\[1/m\\].
 
 # Returns
 
 - `buffers`, with `Γx` \\[1/m\\] and `earth.κ` \\[1/m\\] set.
 """
-function to_buffer!(::Union{CoaxialFormulation, FEM}, buffers, w::Complex, near)
+function to_buffer!(buffers, w::Complex, near)
     (; earth) = buffers
     buffers.Γx[] = sqrt(w)
     for t in 1:2
@@ -342,6 +354,8 @@ function to_buffer!(::Union{CoaxialFormulation, FEM}, buffers, w::Complex, near)
     end
     return buffers
 end
+
+to_buffer!(::CoaxialFormulation, buffers, w::Complex, κ) = to_buffer!(buffers, w, κ)
 
 """
     objective(follow, q, M, vectors, w, formulation, s)
@@ -449,10 +463,11 @@ $(TYPEDSIGNATURES)
 
 Return the root ``\\Gamma^2`` of the modal equation for one mode of `predicted`, with its
 current vector. The search seeks a zero of the [`objective`](@ref) of `follow` by
-[`roots`](@ref). At each evaluation, [`to_buffer!`](@ref) sets the point
-``\\Gamma_x^2 = \\Gamma^2``, each medium with the transverse wavenumber continued from `near`,
-and [`modal!`](@ref) writes the modal matrix into `buffers.M`. The search ends at a point where
-the modal matrix is not available.
+[`roots`](@ref). It continues the transverse wavenumber of each medium from `near` to its
+start. At each evaluation, [`to_buffer!`](@ref) of the formulation sets the point
+``\\Gamma_x^2 = \\Gamma^2`` with the wavenumbers of the start, and [`modal!`](@ref) writes
+the modal matrix into `buffers.M`. The search ends at a point where the modal matrix is not
+available.
 
 A step is at most half of ``|\\Gamma^2|``. The search keeps ``\\Gamma^2`` above the real axis,
 the cut of the air, where a bound mode lies. Where ``\\operatorname{Re} \\Gamma^2`` exceeds
@@ -496,9 +511,10 @@ function root(formulation::Union{CoaxialFormulation, FEM}, buffers, input, media
         radius::Real, options)
     vectors = copy(predicted.vectors)
     q = view(vectors, :, mode)
+    κ = copy(to_buffer!(buffers, start, near).earth.κ)
     found = roots(
         w -> modal!(
-            formulation, buffers.M, to_buffer!(formulation, buffers, w, near), input,
+            formulation, buffers.M, to_buffer!(formulation, buffers, w, κ), input,
             media, s, options) === nothing ? nothing :
              objective(follow, q, buffers, vectors, w, formulation, s),
         start,
@@ -824,12 +840,12 @@ left or no accepted point. It does the same after a frequency without acceptance
 restarts at the next frequency. The media of a middle frequency are the air and the
 equivalent earth of its own frequency.
 
-The transverse wavenumbers of the air and of the earth follow each solved mode. At each
-evaluation of the modal matrix, each medium takes the root of
-``\\kappa^2 = \\gamma^2 - \\Gamma^2`` nearer to the mode's at its last accepted point. Without
-one, and for the root from the TM pole, the roots are nearer to ``1 - \\mathrm{j}`` for the air
-and to ``1 + \\mathrm{j}`` for the earth. That is the sheet of a bound mode (see
-[`to_buffer!`](@ref)).
+The transverse wavenumbers of the air and of the earth follow each solved mode. At the start
+of each search, each medium takes the root of ``\\kappa^2 = \\gamma^2 - \\Gamma^2`` nearer to
+the mode's at its last accepted point. Without one, and for the root from the TM pole, the
+roots are nearer to ``1 - \\mathrm{j}`` for the air and to ``1 + \\mathrm{j}`` for the earth.
+That is the sheet of a bound mode. Each evaluation of the search takes the sheet of its start
+(see [`to_buffer!`](@ref)).
 
 The current vectors of the modes of a transposed line start from the real basis of the
 discrete Fourier transform.
@@ -1069,11 +1085,14 @@ function solve!(
             v = sqrt(b) / 100
             taken = candidate.w[accepted]
             pole = zeros(C, m)
-            # The frequency and its media, as the last target left them.
-            rb = let s = s, media = media
+            # The frequency and its media, as the last target left them. The transverse
+            # wavenumbers of the start continue the directions of a bound mode.
+            rb = let s = s, media = media,
+                κb = copy(to_buffer!(buffers, b - v^2, (1 - im, 1 + im)).earth.κ)
+
                 secant(
                     x -> modal!(formulation, M,
-                        to_buffer!(formulation, buffers, b - x^2, (1 - im, 1 + im)), input,
+                        to_buffer!(formulation, buffers, b - x^2, κb), input,
                         media, s, options) === nothing ? nothing :
                          x * objective(taken, pole, M, qb, b - x^2, formulation, s),
                     v, v + v / 10,

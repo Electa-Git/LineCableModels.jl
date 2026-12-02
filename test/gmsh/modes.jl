@@ -37,10 +37,11 @@
             @test all(isnan, solved.roots[2].Γ)
             # Each evaluation of the loop is one sample on the run directory of the
             # computation, and no sample runs twice. The search of a mode steps by Newton's
-            # method on the derivative of its run. This computation takes 20 samples.
+            # method on the derivative of its run, at the transverse wavenumbers of its
+            # start. This computation takes 13 samples.
             path = only(readdir(
                 joinpath(folder, ".linecablemodels", "fem", problem.system.id); join = true))
-            @test length(readdir(joinpath(path, "mesh"))) <= 22
+            @test length(readdir(joinpath(path, "mesh"))) <= 13
         end
     end
 end

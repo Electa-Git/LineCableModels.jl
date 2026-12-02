@@ -99,6 +99,12 @@ function to_buffer!(formulation::FEM, buffers, input::FieldModel{T}, media, f,
     return to_buffer!(formulation, buffers, media, Complex{T}(im * (2 * π * f)))
 end
 
+function to_buffer!(::FEM, buffers, w::Complex, κ)
+    buffers.Γx[] = sqrt(w)
+    buffers.earth.κ .= κ
+    return buffers
+end
+
 """
 $(TYPEDSIGNATURES)
 
@@ -140,7 +146,9 @@ $(TYPEDSIGNATURES)
 Write the modal matrix of the line at the point in the buffers into `M`, and its derivative
 in ``\\Gamma_x`` into `∂M`, from one finite-element run. The run is one sample on the run
 directory in the buffers. The sample has the longitudinal and the transverse wavenumbers of
-the point in the buffers and the earth of `media`. The buffers keep what
+the point in the buffers and the earth of `media`. The run solves the derivative at constant
+transverse wavenumbers, and the evaluations of one search share those of its start (see
+`to_buffer!`). The buffers keep what
 each run returned. A point that the loop evaluates again takes the matrices of its run, and
 the method does not run it a second time.
 
