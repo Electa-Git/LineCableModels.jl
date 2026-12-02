@@ -31,7 +31,14 @@ function backend end
 backend(::Type{<:CoaxialFormulation}) = LCMBackend()
 backend(::Type{<:FEM}) = GmshBackend()
 
-defaults(::Type{LCMBackend}) = (trace = false,)
+# `trace` keeps the stage matrices of the scan. A formulation with modes adds the controls of
+# the loop of the modes.
+defaults(::Type{LCMBackend}, ::Type{<:CoaxialFormulation}) = (trace = false,)
+function defaults(::Type{LCMBackend}, ::Type{<:CoaxialFormulation{<:Modes.Formula}})
+    return merge(defaults(LCMBackend, CoaxialFormulation),
+        (max_evals = 40, rtol = 1e-10, step_rtol = 0.25,
+            max_halvings = 12, tm_pole = false))
+end
 
 """
 $(TYPEDSIGNATURES)
@@ -85,17 +92,11 @@ Build the computation options once and compute line parameters on the supplied b
 """
 function compute(backend::AbstractBackend, problem::LineParametersProblem,
         formulation::AbstractFormulation; kw...)
-    return compute(backend, problem, formulation, ComputationOptions(typeof(backend); kw...))
+    return compute(backend, problem, formulation,
+        ComputationOptions(typeof(backend), typeof(formulation); kw...))
 end
 
-# A backend implements the formulations it has a method for.
-function compute(backend::AbstractBackend, ::LineParametersProblem,
-        formulation::AbstractFormulation, ::ComputationOptions)
-    throw(ArgumentError("$(nameof(typeof(backend))) does not implement $(nameof(typeof(formulation)))"))
-end
-
-# The Gmsh extension defines the finite-element computation.
-function compute(::GmshBackend, ::LineParametersProblem, ::AbstractFormulation; kw...)
-    throw(ArgumentError(
-        "the Gmsh backend implements only FEM, in the Gmsh extension, which `using Gmsh, getdp_jll` loads"))
+# The Gmsh extension declares the options on Type{GmshBackend}, more specific than this method.
+function defaults(::Type{<:GmshBackend}, ::Type{<:FEM})
+    throw(ArgumentError("the Gmsh backend runs in the Gmsh extension, which `using Gmsh, GetDP_jll` loads"))
 end

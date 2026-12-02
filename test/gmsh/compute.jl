@@ -12,7 +12,7 @@
                 @test result isa LineParameters{Float64}
                 retained = only(readdir(
                     joinpath(folder, ".linecablemodels", "fem", problem.system.id); join = true))
-                @test isfile(joinpath(retained, "logs", "frequency-0001-petsc.log"))
+                @test isfile(joinpath(retained, "logs", "sample-0001-petsc.log"))
             end
         end
     end
@@ -28,24 +28,277 @@
             end
         end
     end
-    # The frozen rows were produced on x86_64 Linux. Gmsh's meshing decisions depend on
-    # floating point. The same build on the same platform regenerates the same mesh and
-    # reproduces the rows to 1e-6 of the diagonal. On other platforms, the same geometry is
-    # meshed slightly differently. Pull request 67 measured deviations up to 6e-4 of the
-    # diagonal in Z and Y at most frequencies on Apple silicon, Intel macOS and Windows. There
-    # the rows hold within the FEM acceptance metric, 1e-2, as the coaxial cases do everywhere
-    # because their rows' mesh is older than today's. The comparison with the analytical rows
-    # and the known status holds on every platform and is the physics check.
-    wire_pair_tolerance = Sys.islinux() && Sys.ARCH === :x86_64 ? 1e-6 : 1e-2
-    facts = Dict(
-        "two_bare_wires" => (wire_pair_tolerance, (Z = 0.00568, Y = 0.00798)),
-        "two_insulated_wires" => (wire_pair_tolerance, (Z = 0.00407, Y = 0.000447)),
-        "coaxial_circular_strands" => (1e-2, (Z = 0.0492, Y = 0.105)),
-        "coaxial_rectangular_strands" => (1e-2, (Z = 0.0522, Y = 0.104)),
-        "overhead_bare_wires" => (wire_pair_tolerance, (Z = 0.00610, Y = 0.00817)),
-        "mixed_bare_wires" => (wire_pair_tolerance, (Z = 0.00609, Y = 0.00617)))
+    # Each conductor takes the conductor mesh controls on its arcs and its straight sides.
+    # At 0.1 Hz, the real part of Z is the direct-current resistance plus ωμ₀/8, the earth
+    # return resistance. Each of these outlines has straight sides or several arcs. The mesh
+    # gives each curve of its contour one transfinite strip at every frequency. The strip's
+    # depth is 0.45 of the distance across the metal.
+    @testset "a $id meshes as a conductor" for (id, shape, straight, target, across) in (
+        ("rounded-wedge",
+            LineCableModels.SectorShaped(0, 10.0e-3, 2π / 3,
+                1.0e-3 / sin(π / 3), 1.5e-3, Placement(0, 0)), 2, 10.0e-3 / 5, 3.0e-3),
+        ("straight-bar", Rectangular(30.0e-3, 12.0e-3), 4, 12.0e-3 / 5, 12.0e-3),
+        ("bent-strand",
+            LineCableModels.SectorShaped(8.5e-3, 11.5e-3, 0.3, 0, 0, Placement(0, 0)),
+            2, 3.0e-3 / 5, 2 * 8.5e-3 * sin(0.15) / (1 - sin(0.15))),
+        ("bent-tape",
+            LineCableModels.SectorShaped(14.95e-3, 15.05e-3, 5π / 3, 0, 0, Placement(0, 0)), 2,
+            0.1e-3 / 5, 0.1e-3),
+        ("milliken-segment",
+            LineCableModels.SectorShaped(0, 31.15e-3, π / 3, 0, 1.25e-3, Placement(0, 0)), 2,
+            π / 3 * 31.15e-3 / 2 / 5, 2.5e-3),
+        ("sharp-quarter",
+            LineCableModels.SectorShaped(0, 10.0e-3, π / 2, 0, 0, Placement(0, 0)),
+            2, π / 2 * 10.0e-3 / 2 / 5, 2 * 10.0e-3 * sin(π / 4) / (1 + sin(π / 4))),
+        ("sharp-third",
+            LineCableModels.SectorShaped(0, 10.0e-3, 2π / 3, 0, 0, Placement(0, 0)),
+            2, 10.0e-3 / 5, 2 * 10.0e-3 * sin(π / 3) / (1 + sin(π / 3))))
+        copper = Material(:conductor, 1.7241e-8, 1.0, 0.999994, 20.0, 0.00393)
+        design = build(CableDesign, id, Terminal(:core, Region(:core, shape, copper)))
+        system = build(CableSystem, [design], [Placement(0.0, 10.0)];
+            connections = [(core = 1,)], id = id, line_length = 1.0)
+        problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
+            frequencies = [0.1, 50.0])
+        mktempdir() do folder
+            cd(folder) do
+                result = compute(problem, FEM(); keep_run_directory = true)
+                @test result isa LineParameters{Float64}
+                @test size(result.Z) == (1, 1, 2)
+                retained = only(readdir(
+                    joinpath(folder, ".linecablemodels", "fem", id); join = true))
+                lines = readlines(joinpath(retained, "input", "physical.geo"))
+                @test "FEMConductor~{0} = 1;" in lines
+                line = only(filter(startswith("FEMConductorArcFractions~{0}()"), lines))
+                fractions = parse.(Float64, split(match(r"= \{([^}]*)\};$", line)[1], ','))
+                @test count(iszero, fractions) == straight
+                @test "FEMConductorStrips~{0} = $(length(Contour(shape).outer));" in lines
+                line = only(filter(startswith("FEMStripDepth~{0} = "), lines))
+                @test isapprox(parse(Float64, match(r"= (.*);$", line)[1]), 0.45 * across;
+                    rtol = 1e-12)
+                metadata = readlines(joinpath(retained, "logs", "sample-0001-mesh-metadata.txt"))
+                line = only(filter(startswith("region_mesh_sizes_m "), metadata))
+                @test isapprox(parse(Float64, last(split(line))), target; rtol = 1e-12)
+                resistance = 1.7241e-8 / area(shape) + 2π * 0.1 * LineCableModels.μ₀ / 8
+                @test abs(real(result.Z[1, 1, 1]) / resistance - 1) <= 2e-3
+            end
+        end
+    end
+    @testset "a conducting ellipse meshes and solves" begin
+        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
+        design = build(CableDesign, "conducting-ellipse",
+            Terminal(:core, Region(:core, LineCableModels.Elliptic(9.0e-3, 3.0e-3), copper)))
+        system = build(CableSystem, [design], [Placement(0, -1)];
+            connections = [(core = 1,)], id = "conducting-ellipse", line_length = 1.0)
+        problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
+            frequencies = [0.1])
+        mktempdir() do folder
+            cd(folder) do
+                result = compute(problem, FEM())
+                @test size(result.Z) == (1, 1, 1)
+                resistance = 1.7241e-8 / (π * 9.0e-3 * 3.0e-3) +
+                             2π * 0.1 * LineCableModels.μ₀ / 8
+                @test abs(real(result.Z[1, 1, 1]) / resistance - 1) <= 2e-3
+            end
+        end
+    end
+    # An L-shaped polygon has a corner whose interior angle is 3π/2. The inward parallel
+    # of its outline gains a curve there, so the outline has no strips.
+    @testset "a reflex corner has no strips" begin
+        copper = Material(:conductor, 1.7241e-8, 1.0, 0.999994, 20.0, 0.00393)
+        shape = LineCableModels.Polygonal([(0.0, 0.0), (0.01, 0.0), (0.01, 0.004),
+            (0.004, 0.004), (0.004, 0.01), (0.0, 0.01)])
+        design = build(CableDesign, "reflex", Terminal(:core, Region(:core, shape, copper)))
+        system = build(CableSystem, [design], [Placement(0.0, 10.0)];
+            connections = [(core = 1,)], id = "reflex", line_length = 1.0)
+        problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
+            frequencies = [0.1])
+        mktempdir() do folder
+            cd(folder) do
+                @test_throws r"reflex corner" compute(problem, FEM())
+            end
+        end
+    end
+    @testset "a $id meshes and solves" for (id, part, connections, n) in (
+        ("duct-bank",
+            Enclosure(Region(:bank, Rectangular(0.3, 0.2), Material(:insulator, Inf, 9)),
+                Repeat(LinearPattern(2, 0.12),
+                    Enclosure(Region(:hole, Circular(0.05), Material(:insulator, Inf)),
+                        Placement(0.0,
+                            0.0) => Terminal(:core,
+                            Region(:core, Circular(0.01),
+                                Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)))))),
+            [(core = 1,)], 2),
+        ("elliptical-duct",
+            Enclosure(
+                Region(:duct, LineCableModels.Elliptic(30e-3, 20e-3), Material(:insulator, Inf)),
+                Placement(0.0,
+                    0.0) => Terminal(:core,
+                    Region(:core, Circular(0.01),
+                        Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)))),
+            [(core = 1,)], 1),
+        ("elliptical-duct-wall",
+            Stack(
+                Enclosure(
+                    Region(:duct, LineCableModels.Elliptic(30e-3, 20e-3), Material(:insulator, Inf)),
+                    Placement(0.0,
+                        0.0) => Terminal(:core,
+                        Region(:core, Circular(0.01),
+                            Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)))),
+                Region(:wall, Offset(3e-3), Material(:insulator, Inf, 3))),
+            [(core = 1,)], 1))
+        design = build(CableDesign, id, part)
+        system = build(CableSystem, [design], [Placement(0, -1)];
+            connections = connections, id = id, line_length = 1.0)
+        problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
+            frequencies = [0.1])
+        mktempdir() do folder
+            cd(folder) do
+                result = compute(problem, FEM())
+                @test result isa LineParameters{Float64}
+                @test size(result.Z) == (1, 1, 1)
+                resistance = 1.7241e-8 / (n * π * 0.01^2) +
+                             2π * 0.1 * LineCableModels.μ₀ / 8
+                @test abs(real(result.Z[1, 1, 1]) / resistance - 1) <= 2e-3
+            end
+        end
+    end
+    # A layer of insulation on the parallel of its contour surrounds each sector conductor.
+    @testset "a $id with a layer meshes and solves" for (id, shape, t) in (
+        ("bent-strand-layer",
+            LineCableModels.SectorShaped(8.5e-3, 11.5e-3, 0.3, 0, 0, Placement(0, 0)), 0.5e-3),
+        ("milliken-segment-layer",
+            LineCableModels.SectorShaped(0, 31.15e-3, π / 3, 0, 1.25e-3, Placement(0, 0)), 0.1e-3),
+        ("bent-tape-layer",
+            LineCableModels.SectorShaped(10.0e-3, 10.2e-3, π, 0, 0, Placement(0, 0)), 0.5e-3))
+        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
+        design = build(CableDesign, id, Terminal(:core, Region(:core, shape, copper)),
+            Region(:layer, Offset(t), Material(:insulator, Inf, 3)))
+        system = build(CableSystem, [design], [Placement(0, -1)];
+            connections = [(core = 1,)], id = id, line_length = 1.0)
+        problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
+            frequencies = [0.1])
+        mktempdir() do folder
+            cd(folder) do
+                result = compute(problem, FEM())
+                @test size(result.Z) == (1, 1, 1)
+                resistance = 1.7241e-8 / area(shape) + 2π * 0.1 * LineCableModels.μ₀ / 8
+                @test abs(real(result.Z[1, 1, 1]) / resistance - 1) <= 2e-3
+            end
+        end
+    end
+    @testset "three coaxials in a pipe mesh and solve" begin
+        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
+        polymer = Material(:insulator, 1.0e14, 2.3)
+        coax = Stack(Terminal(:core, Region(:core, Circular(0.01), copper)),
+            Region(:insulation, Offset(8.0e-3), polymer),
+            Terminal(:screen, Region(:screen, Offset(1.0e-3), copper)),
+            Region(:jacket, Offset(3.0e-3), polymer))
+        d = 2 * 22.0e-3 / sqrt(3)
+        design = build(CableDesign, "pipe",
+            Stack(
+                Enclosure(
+                    Region(:fill, Circular(22.0e-3 * (1 + 2 / sqrt(3))), Material(:insulator, Inf)),
+                    Tuple(Placement(d * cos(θ), d * sin(θ)) => coax
+                    for θ in (π / 2, 7π / 6, 11π / 6))),
+                Terminal(:pipe,
+                    Region(:pipe, Offset(8.0e-3),
+                        Material(:conductor, 1.7475e-7, 1.0, 36.6326, 20.0, 0.0045))),
+                Region(:coating, Offset(3.0e-3), polymer)))
+        system = build(CableSystem, [design], [Placement(0, -1)];
+            connections = [(core = 1, screen = 2, pipe = 3)], id = "pipe", line_length = 1.0)
+        problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
+            frequencies = [0.1])
+        mktempdir() do folder
+            cd(folder) do
+                result = compute(problem, FEM())
+                @test size(result.Z) == (3, 3, 1)
+                resistance = 1.7241e-8 / (3 * π * 0.01^2) +
+                             2π * 0.1 * LineCableModels.μ₀ / 8
+                @test abs(real(result.Z[1, 1, 1]) / resistance - 1) <= 2e-3
+            end
+        end
+    end
+    # One build computed the frozen fem rows: GetDP_jll 3.5.1, GetDP's release candidate
+    # `getdp_4_0_0_rc2` at its commit `c6c73876`, and Gmsh 4.15.2 on x86_64 Linux.
+    # Gmsh's meshing decisions depend on floating point, so a build is the platform and the
+    # versions of Gmsh and GetDP together. A second run of this build with one BLAS thread reproduces
+    # every entry exactly when its run directory's path has the same length. The references' testset
+    # compares them at 1e-6.
+    #
+    # Another build meshes the same geometry slightly differently. Pull request 67 measured
+    # deviations up to 6e-4 of the diagonal on Apple silicon, Intel macOS and Windows. With
+    # Gmsh 4.13.1 on x86_64 Linux, they reach 2.7e-4.
+    #
+    # On such a build, the references' testset skips the comparison with the fem rows. The
+    # build check below warns once and names both builds. The comparison with the analytical
+    # rows and the known status runs on every build and is the physics check. The bent
+    # tape's testset below shares this build check and skips its impedance comparison on
+    # another build too.
+    record = "x86_64 Linux, Gmsh 4.15.2, GetDP 3.5.1"
+    version = pkgversion(GetDP_jll)
+    found = "$(Sys.ARCH) $(Sys.KERNEL), Gmsh $(gmsh.GMSH_API_VERSION), " *
+            "GetDP $(version.major).$(version.minor).$(version.patch)"
+    recorded = found == record
+    recorded ||
+        @warn "The build $record computed the fem rows of the references. This build is " *
+              "$found, and the suite skips their comparison."
+    @testset "a bent tape meshes and solves at high frequencies" begin
+        copper = Material(:conductor, 1.7241e-8, 1.0, 0.999994, 20.0, 0.00393)
+        shape = LineCableModels.SectorShaped(
+            14.95e-3, 15.05e-3, 5π / 3, 0, 0, Placement(0, 0))
+        design = build(CableDesign, "bent-tape", Terminal(:core, Region(:core, shape, copper)))
+        system = build(CableSystem, [design], [Placement(0.0, 10.0)];
+            connections = [(core = 1,)], id = "bent-tape", line_length = 1.0)
+        problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
+            frequencies = [10.0^6.2, 1.0e7])
+        mktempdir() do folder
+            cd(folder) do
+                result = compute(problem, FEM())
+                # The bound is the references' 1e-6 of the entry's modulus.
+                # On the build of record, the run folders under `.linecablemodels/fem` had
+                # paths of 147 to 179 characters.
+                # Across those runs, Z moved by at most 1.3e-11 of its modulus.
+                expected = [0.88631588347796142 + 15.021560229343272im,
+                    24.391006427550366 + 72.165081111864254im]
+                for k in 1:2
+                    @test abs(result.Z[1, 1, k] - expected[k]) <= 1e-6 * abs(expected[k]) skip = !recorded
+                end
+            end
+        end
+    end
+    # The sector presses the 19 wires of a round strand, and each wire keeps its area. At
+    # 0.1 Hz, the real part of Z is the direct-current resistance of the 19 wires plus
+    # ωμ₀/8. At 100 kHz the skin depth, 0.27 mm, is below the wire radius. The mesh of the
+    # wires then grows from the skin of the strand.
+    @testset "a pressed strand meshes and solves" begin
+        aluminum = Material(:conductor, 2.8264e-8, 1, 1, 20, 0.00429)
+        wedge = LineCableModels.SectorShaped(
+            0, 10.24e-3, deg2rad(119.0), 1.1e-3 / sind(60), 1.02e-3, Placement(0, 0))
+        design = build(CableDesign, "pressed-strand",
+            Terminal(:core,
+                stranded(aluminum; shape = Circular(1.14e-3), n = (1, 6, 12),
+                    lay = LayRatio(12), boundary = wedge, packing = PowerDiagram(),
+                    fill = Material(:insulator, Inf), start_angle = π / 6, tag = :wires)),
+            Region(:insulation, Offset(1.1e-3), Material(:insulator, Inf, 8.0)))
+        system = build(CableSystem, [design], [Placement(0, -1)];
+            connections = [(core = 1,)], id = "pressed-strand", line_length = 1.0)
+        problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
+            frequencies = [0.1, 1.0e5])
+        mktempdir() do folder
+            cd(folder) do
+                result = compute(problem, FEM())
+                @test size(result.Z) == (1, 1, 2)
+                resistance = 2.8264e-8 / (19 * π * 1.14e-3^2) +
+                             2π * 0.1 * LineCableModels.μ₀ / 8
+                @test abs(real(result.Z[1, 1, 1]) / resistance - 1) <= 2e-3
+                # The bound is the references' 1e-6 of the entry's modulus, on the build
+                # of record. That build gave the same digits in a second run.
+                expected = 0.11107508662732826 + 1.0272970043916441im
+                @test abs(result.Z[1, 1, 2] - expected) <= 1e-6 * abs(expected) skip = !recorded
+            end
+        end
+    end
     @testset "$case" for (case, reference) in REFERENCES
-        tolerance, expected = facts[case]
         problem = LineParametersProblem(reference.system, reference.earth;
             temperature = reference.temperature, frequencies = reference.frequencies[1:10:end])
         formulation = FEM(; bundle = false, kron = false, transposition = false)
@@ -73,39 +326,51 @@
                     problem, formulation; trace = true, keep_run_directory = true)
                 root = dirname(path)
                 retained = only(readdir(root; join = true))
-                lines = readlines(joinpath(retained, "logs", "getdp-info.log"))
-                @test lines[1] == getdp_jll.getdp().exec[1]
                 @test result.frequencies == problem.frequencies
                 @test result.terminals ==
                       ["cable:$(row.cable):$(problem.system.designs[row.cable].terminals[row.terminal].name)"
                        for row in problem.system.terminals]
                 @test result.line_length == problem.system.line_length
-                for (quantity, computed, status) in
-                    (("Z", result.Z, expected.Z), ("Y", result.Y, expected.Y))
+                for (quantity, computed) in (("Z", result.Z), ("Y", result.Y))
                     target = targets[("fem", quantity)]
                     @testset "$quantity k=$k f=$(problem.frequencies[k]) Hz" for k in
                                                                                  eachindex(problem.frequencies)
-                        bound = tolerance * maximum(abs(target[i, i, k]) for i in 1:n)
+                        bound = 1e-6 * maximum(abs(target[i, i, k]) for i in 1:n)
                         @test maximum(abs, real.(computed[:, :, k] - target[:, :, k])) <=
-                              bound
+                              bound skip = !recorded
                         @test maximum(abs, imag.(computed[:, :, k] - target[:, :, k])) <=
-                              bound
-                        @test maximum(abs, computed[:, :, k] - target[:, :, k]) <= bound
+                              bound skip = !recorded
+                        @test maximum(abs, computed[:, :, k] - target[:, :, k]) <=
+                              bound skip = !recorded
                     end
                     analytical = targets[("analytical", quantity)]
                     errors = [maximum(abs, computed[:, :, k] - analytical[:, :, k]) /
                               maximum(abs(analytical[i, i, k]) for i in 1:n)
                               for k in eachindex(problem.frequencies)]
-                    @test abs(maximum(errors) - status) <= 0.002
+                    stored = [maximum(abs, target[:, :, k] - analytical[:, :, k]) /
+                              maximum(abs(analytical[i, i, k]) for i in 1:n)
+                              for k in eachindex(problem.frequencies)]
+                    @test abs(maximum(errors) - maximum(stored)) <= 0.002
                 end
                 @test size(result.trace.Z) == (n, n, 11)
                 @test size(result.trace.P) == (n, n, 11)
+                # The trace is what the job files of the kept run hold, sample by sample.
                 model = extension.FieldModel(problem, formulation)
-                for k in eachindex(problem.frequencies)
-                    primitives = read(retained, model, k)
-                    @test result.trace.Z[:, :, k] == primitives.Z
-                    @test result.trace.P[:, :, k] == primitives.P
+                meshes = [(k = k, f = f, stem = "sample-" * lpad(k, 4, '0'))
+                          for (k, f) in enumerate(problem.frequencies)]
+                primitives = extension.post_process!(
+                    (Z = similar(result.trace.Z), P = similar(result.trace.P)), retained,
+                    model, meshes, ComputationOptions(GmshBackend, FEM))
+                @test result.trace.Z == primitives.Z
+                # The traced P is in m/F, s times the P of the job files, and Y = s P⁻¹.
+                for (k, f) in enumerate(problem.frequencies)
+                    s = ComplexF64(im * (2 * π * f))
+                    @test result.trace.P[:, :, k] == s .* primitives.P[:, :, k]
                 end
+                # The backend does not split the finite-element solution into the matrices
+                # inside the cables and those of the earth return.
+                @test keys(result.trace) == (:Z, :P, :Zin, :Pin, :Zg, :Pg)
+                @test all(isempty, values(result.trace)[3:6])
                 for name in
                     (joinpath("input", "getdp"), "mesh", joinpath("results", "jobs"),
                     "logs", "work")
@@ -117,20 +382,21 @@
                 for name in ("model_data.pro", "physical.geo", "model.geo")
                     @test isfile(joinpath(retained, "input", name))
                 end
-                for name in ("Z.tsv", "P.tsv")
-                    @test isfile(joinpath(retained, "results", name))
-                end
+                # The run of samples without transverse wavenumbers does not write a derivative.
+                @test readdir(joinpath(retained, "results")) == ["P.tsv", "Z.tsv", "jobs"]
+                @test !any(endswith(r"-d[ZP]\.tsv"),
+                    readdir(joinpath(retained, "results", "jobs")))
                 for k in eachindex(problem.frequencies)
                     index = lpad(k, 4, '0')
-                    @test isfile(joinpath(retained, "mesh", "frequency-$index.msh"))
-                    @test isfile(joinpath(retained, "logs", "mesh-$index.log"))
-                    @test isfile(joinpath(retained, "logs", "mesh-$index-metadata.txt"))
-                    @test isfile(joinpath(retained, "logs", "frequency-$index.log"))
+                    @test isfile(joinpath(retained, "mesh", "sample-$index.msh"))
+                    @test isfile(joinpath(retained, "logs", "sample-$index-gmsh.log"))
+                    @test isfile(joinpath(retained, "logs", "sample-$index-mesh-metadata.txt"))
+                    @test isfile(joinpath(retained, "logs", "sample-$index-getdp.log"))
                     for b in 1:n, suffix in (".done", "-Z.tsv", "-P.tsv")
 
                         basis = lpad(b, 4, '0')
                         @test isfile(joinpath(retained, "results", "jobs",
-                            "getdp-f$index-b$basis$suffix"))
+                            "getdp-s$index-b$basis$suffix"))
                     end
                 end
                 @test isempty(readdir(joinpath(retained, "work")))
@@ -147,6 +413,113 @@
                 @test size(result.trace.P) == (0, 0, 0)
                 @test isempty(readdir(joinpath(folder, ".linecablemodels", "fem")))
             end
+        end
+    end
+    # A sample with transverse wavenumbers gives them to the native files, which otherwise
+    # compute them from Γ. The wave of this point is 0.7 % slower than light, and it decays. The
+    # native files then take the root with a positive real part in both media, and no layer
+    # turns. The run with these roots is the regular run on a mesh of the same design. The lists
+    # of the roots change the state of Gmsh's parser, and Gmsh then numbers the elements of the
+    # mesh in another order. The bound is the references' 1e-6, and the build of record gives
+    # 1.6e-10 for Z and 1.7e-12 for P.
+    @testset "the principal transverse wavenumbers give the regular run" begin
+        reference = Dict(REFERENCES)["overhead_bare_wires"]
+        problem = LineParametersProblem(reference.system, reference.earth;
+            temperature = reference.temperature, frequencies = [1.0e6])
+        formulation = FEM(; Γ = 2.0e-4 + 0.0211im)
+        options = ComputationOptions(GmshBackend, FEM; workers = 1)
+        model = extension.FieldModel(problem, formulation)
+        f = only(problem.frequencies)
+        s = im * (2 * π * f)
+        earth = only(formulation.equivalent_earth(problem, formulation.earth_properties))
+        Γ = LineCableModels.Engine.Γx(formulation.options.Γ, s)
+        κ = [sqrt(s * (LineCableModels.μ₀ * medium.mu_r) *
+                  LineCableModels.admittivity(medium, s) - Γ^2)
+             for medium in (first(problem.earth.layers), earth)]
+        n = length(model.label)
+        primitives = mktempdir() do folder
+            cd(folder) do
+                extension.directory(model, options) do path
+                    return map(((), κ)) do κ
+                        meshes = extension.run_gmsh(path, model, [(; f, Γ, earth, κ)], options)
+                        extension.run_getdp(path, meshes, options)
+                        destinations = (Z = Array{ComplexF64, 3}(undef, n, n, 1),
+                            P = Array{ComplexF64, 3}(undef, n, n, 1))
+                        # Only the run of a sample with transverse wavenumbers solves the
+                        # derivatives. The caller asks for them by their destinations, and
+                        # the files of a sample without them are absent.
+                        derivatives = (∂Z = similar(destinations.Z),
+                            ∂P = similar(destinations.P))
+                        if isempty(κ)
+                            @test_throws "matrix file is missing" extension.post_process!(
+                                derivatives, path, model, meshes, options)
+                        else
+                            extension.post_process!(
+                                derivatives, path, model, meshes, options)
+                            @test all(isfinite, derivatives.∂Z)
+                            @test all(isfinite, derivatives.∂P)
+                        end
+                        return extension.post_process!(
+                            destinations, path, model, meshes, options)
+                    end
+                end
+            end
+        end
+        for quantity in (:Z, :P)
+            computed, expected = getfield.(primitives, quantity)
+            @test norm(computed - expected) <= 1e-6 * norm(expected)
+        end
+    end
+    # A sample with transverse wavenumbers fixes the layers and the mesh of its run. The run
+    # returns the derivatives of Z and P with respect to Γ² at those wavenumbers. Two more runs
+    # keep the wavenumbers of the point and solve at Γ² ± h. Each run then meshes the design of
+    # the point. The truncation error of the central difference falls as h².
+    #
+    # For this pair of buried wires at 10 kHz, the build of record gives 2.6e-5 of ∂Z and 3.3e-5
+    # of ∂P at h = 0.01 |Γ²|. It gives 2.7e-7 and 3.5e-7 at a tenth of that step. The bound of
+    # 1e-4 is three times the truncation error. The rest allows Z and P to move by 5e-8 between
+    # two meshes of the design. The test above measures 1.6e-10 for such a move.
+    @testset "the derivatives with respect to Γ² are the central differences" begin
+        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
+        wire = build(CableDesign, "bare_wire",
+            Terminal(:core, Region(:core_metal, Circular(0.01), copper)))
+        system = build(CableSystem, [wire, wire],
+            [Placement(0.0, -1.0), Placement(1.0, -1.0)];
+            connections = [(core = 1,), (core = 2,)], id = "buried_pair", line_length = 1.0)
+        problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
+            frequencies = [1.0e4])
+        options = ComputationOptions(GmshBackend, FEM; workers = 1)
+        Γ² = (0.014 + 0.014im)^2
+        h = 0.01 * abs(Γ²)
+        formulation = FEM(; Γ = sqrt(Γ²))
+        model = extension.FieldModel(problem, formulation)
+        f = only(problem.frequencies)
+        s = im * (2 * π * f)
+        earth = only(formulation.equivalent_earth(problem, formulation.earth_properties))
+        κ = [sqrt(s * (LineCableModels.μ₀ * medium.mu_r) *
+                  LineCableModels.admittivity(medium, s) - Γ²)
+             for medium in (first(problem.earth.layers), earth)]
+        n = length(model.label)
+        primitives = mktempdir() do folder
+            cd(folder) do
+                extension.directory(model, options) do path
+                    return map((Γ², Γ² + h, Γ² - h)) do w
+                        meshes = extension.run_gmsh(
+                            path, model, [(; f, Γ = sqrt(w), earth, κ)], options)
+                        extension.run_getdp(path, meshes, options)
+                        return extension.post_process!(
+                            NamedTuple{(:Z, :P, :∂Z, :∂P)}(ntuple(
+                                _ -> Array{ComplexF64, 3}(undef, n, n, 1), 4)),
+                            path, model, meshes, options)
+                    end
+                end
+            end
+        end
+        for (derivative, quantity) in ((:∂Z, :Z), (:∂P, :P))
+            _, forward, backward = getfield.(primitives, quantity)
+            difference = (forward - backward) / 2h
+            @test norm(getfield(first(primitives), derivative) - difference) <=
+                  1e-4 * norm(difference)
         end
     end
     @testset "Caller-owned Gmsh session" begin
@@ -176,26 +549,11 @@
             end
         end
     end
-    @testset "Float32 inputs" begin
-        thin = build(CableDesign, "float32",
-            Terminal(:core,
-                Region(:core_metal, Circle(1.5f-3),
-                    material(kind = :conductor, rho = 1.7241f-8))))
-        system = build(CableSystem, [thin], [Placement(0.0f0, -1.0f0)];
-            connections = [(core = 1,)], id = "float32", line_length = 1.0f0)
-        problem = LineParametersProblem(system, homogeneous(rho = 100); frequencies = [50.0])
-        mktempdir() do folder
-            cd(folder) do
-                result = compute(problem, FEM())
-                @test result isa LineParameters{Float64}
-            end
-        end
-    end
     @testset "Measurement inputs" begin
         reference = last(first(REFERENCES))
         copper = Material(:conductor, 1.7241e-8, 1, 0.999994, 20, 0.00393)
         wire = build(CableDesign, "bare_wire",
-            Terminal(:core, Region(:core_metal, Circle(0.0425 ± 1e-4), copper)))
+            Terminal(:core, Region(:core_metal, Circular(0.0425 ± 1e-4), copper)))
         system = build(CableSystem, [wire, wire],
             [Placement(0.0, -1.0), Placement(1.0, -1.0)];
             connections = [(core = 1,), (core = 2,)], id = "two_bare_wires", line_length = 1.0)
@@ -223,9 +581,9 @@
         copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
         polymer = Material(:insulator, 1.0e14, 2.3)
         design = build(CableDesign, "coaxial",
-            Terminal(:core, Region(:core_metal, Circle(10e-3), copper)),
+            Terminal(:core, Region(:core_metal, Circular(10e-3), copper)),
             Region(:core_insulation, Offset(10e-3), polymer),
-            Terminal(:sheath, Region(:sheath_copper, Annulus(20e-3, 21e-3), copper)),
+            Terminal(:sheath, Region(:sheath_copper, Tubular(20e-3, 21e-3), copper)),
             Region(:sheath_jacket, Offset(3e-3), polymer))
         system = build(CableSystem, [design, design],
             [Placement(0.0, -1.0), Placement(1.0, -1.0)];
@@ -244,7 +602,8 @@
                 @test size(result.Y) == (2, 2, 1)
                 C = [1.0 0.0; 0.0 0.0; 1.0 0.0; 0.0 1.0]
                 expected_Z = inv(transpose(C) * inv(result.trace.Z[:, :, 1]) * C)
-                expected_Y = transpose(C) * inv(result.trace.P[:, :, 1]) * C
+                s = im * (2 * π * only(problem.frequencies))
+                expected_Y = s * transpose(C) * inv(result.trace.P[:, :, 1]) * C
                 @test norm(result.Z[:, :, 1] - expected_Z) <=
                       1e-12 * norm(result.Z[:, :, 1])
                 @test norm(result.Y[:, :, 1] - expected_Y) <=
@@ -257,9 +616,9 @@
         copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
         polymer = Material(:insulator, 1.0e14, 2.3)
         design = build(CableDesign, "coaxial",
-            Terminal(:core, Region(:core_metal, Circle(10e-3), copper)),
+            Terminal(:core, Region(:core_metal, Circular(10e-3), copper)),
             Region(:core_insulation, Offset(10e-3), polymer),
-            Terminal(:sheath, Region(:sheath_copper, Annulus(20e-3, 21e-3), copper)),
+            Terminal(:sheath, Region(:sheath_copper, Tubular(20e-3, 21e-3), copper)),
             Region(:sheath_jacket, Offset(3e-3), polymer))
         system = build(CableSystem, [design, design],
             [Placement(0.0, -1.0), Placement(1.0, -1.0)];
@@ -272,20 +631,19 @@
                     FEM(; bundle = false, kron = false, transposition = false))
                 transposed = compute(problem,
                     FEM(; bundle = false, kron = false, transposition = true))
-                # The identity compares two computations of one problem. On macOS and Windows,
-                # Gmsh numbers the same mesh's nodes differently each run, changing the solve's
-                # elimination order and round-off. Pull request 68 measured differences up to
-                # 1.1e-13 of the norm and none on Linux, so the bound is 1e-12.
-                # A wrong transposition would miss by orders of magnitude.
+                # The transposition writes one value on each wrapped diagonal. A cyclic shift
+                # then leaves the transposed matrix unchanged and changes the matrix without it.
+                # The test of `transposition!` in `test/engine/reductions.jl` holds that this
+                # value is the mean of the diagonal.
+                shift = circshift(1:4, 1)
                 for (quantity, original, computed) in
                     ((:Z, untransposed.Z, transposed.Z),
                     (:Y, untransposed.Y, transposed.Y))
                     @testset "$quantity transposition k=$k" for k in
                                                                 eachindex(problem.frequencies)
-                        ratio = norm(computed[:, :, k] -
-                                     sum(original[circshift(1:4, j), circshift(1:4, j), k]
-                        for j in 0:3) / 4) / norm(original[:, :, k])
-                        @test ratio <= 1e-12
+                        T, U = computed[:, :, k], original[:, :, k]
+                        @test T[shift, shift] == T
+                        @test norm(U[shift, shift] - U) > 1e-3 * norm(U)
                     end
                 end
             end

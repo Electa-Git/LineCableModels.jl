@@ -1,9 +1,42 @@
-defaults(::Type{Formula{:carson1926}}) = (integral = integrate => :quad,)
+"""
+    Formula(Val(:carson1926); options...)
 
-function validate(options::FormulationOptions{Formula{:carson1926}})
-    validate(options.integral, integrate, options.integral.method)
-    return options
-end
+Impedance of conductors in the air over a nonmagnetic earth, by the correction integral of Carson
+[Carson1926](@cite), with ``\\gamma^2 = s \\mu_0 \\sigma_2`` \\[1/m²\\]:
+
+```math
+\\begin{aligned}
+J_{ij} &= \\int_0^\\infty \\frac{e^{-H_{ij} \\lambda} \\cos(y_{ij} \\lambda)}
+    {\\lambda + \\sqrt{\\lambda^2 + \\gamma^2}} \\, \\mathrm{d}\\lambda, \\\\
+Z_{g,ii} &= \\frac{s \\mu_0}{2 \\pi} \\left[\\ln\\frac{2 h_i}{r_i} + 2 J_{ii}\\right], \\\\
+Z_{g,ij} &= \\frac{s \\mu_0}{2 \\pi} \\left[\\ln\\frac{D'_{ij}}{D_{ij}} + 2 J_{ij}\\right],
+\\end{aligned}
+```
+
+where ``\\sigma_2 = 1 / \\rho_2`` \\[S/m\\], ``J_{ij}`` is in \\[dimensionless\\], and the lengths are
+those of `Formula{:gary1976}`. The first logarithm of each entry is ``\\Lambda_{ii}`` or
+``\\Lambda_{ij}`` at ``\\kappa = 0``. The integral of the source is ``\\mathrm{j} J_{ij} = P + \\mathrm{j} Q``,
+at ``p = H_{ij} \\sqrt{\\omega \\mu_0 \\sigma_2}`` and ``q = y_{ij} \\sqrt{\\omega \\mu_0 \\sigma_2}``. Its series
+evaluate that integral, and this formula evaluates it on the path of [`SommerfeldIntegral`](@ref), under the
+options `integral` of [`integrate`](@ref). The formula leaves out the displacement currents of the air
+and the earth, and it gives the impedance alone. A computation warns for a magnetic earth layer.
+
+The formula states ``J_{ij}`` as a [`SommerfeldIntegral`](@ref) with ``\\kappa = (0, \\gamma)`` and
+``y = y_{ij}``, so that ``a_1 = \\lambda``. Its term has these coefficients:
+
+| Integral | ``c`` | ``N`` | ``D`` | ``h`` |
+| --- | --- | --- | --- | --- |
+| ``J_{ij}`` | 1 | 1 | ``a_1 + a_2`` | ``(H_{ij}, 0)`` |
+
+# Callables
+
+`formula(Val(:Z), i, j, buffers, input, media, s)` returns an entry of ``\\mathbf Z_g``
+\\[Ω/m\\], with `i` the target and `j` the source, and `i == j` the conductor itself.
+"""
+Formula(::Val{:carson1926})
+
+defaults(::Type{Formula{:carson1926}}) = (integral = integrate => :quad,)
+domain(::Formula{:carson1926}) = (mu_r_earth = 1.0 .. 1.0,)
 
 validate(formula::Formula{:carson1926}, ::typeof(impedance!)) = formula
 function validate(formula::Formula{:carson1926}, t::Int, s::Int)
@@ -11,58 +44,13 @@ function validate(formula::Formula{:carson1926}, t::Int, s::Int)
     return formula
 end
 
-"""
-$(TYPEDSIGNATURES)
-
-Refuse a magnetic earth layer: the formula assumes the permeability of vacuum
-on both sides of the interface.
-
-# Arguments
-
-- `problem`: earth layers of the computation.
-- `formula`: earth-return formula `Formula{:carson1926}` that consumes the problem.
-
-# Returns
-
-- `problem`, unchanged.
-
-# Errors
-
-- Throws `DomainError` for an earth layer whose relative permeability differs from 1.
-"""
-function validate(problem::LineParametersProblem, formula::Formula{:carson1926})
-    for (k, layer) in enumerate(Base.tail(problem.earth.layers))
-        isone(layer.mu_r) || throw(DomainError(layer.mu_r,
-            "the earth-return formula :carson1926 holds for a nonmagnetic earth; the earth layer $k has mu_r = $(layer.mu_r)"))
-    end
-    return problem
-end
-
 function initialize_buffers(f::Formula{:carson1926}, input::CoaxialInput{T},
         buffers) where {T}
-    return initialize_buffers(SpectralIntegral, f.options.integral.method, T, buffers)
+    return initialize_buffers(SommerfeldIntegral, f.options.integral.method, T, buffers)
 end
 
-function (::Formula{:carson1926})(::Val{:J}, λ, γ², H, y)
-    return (exp(-(H + im * y) * λ) + exp(-(H - im * y) * λ)) / (2 * (λ + sqrt(λ^2 + γ²)))
-end
-
-function (f::Formula{:carson1926})(::Val{:Z}, ::Val{:self}, i, buffers, input, media, s, k)
-    r_i = input.radius[i]
-    h_i = abs(input.y[i])
-    H = 2h_i
-    y = zero(H)
-    γ² = s * μ₀ * inv(media[2].rho)
-    section = f.options.integral
-    J = first(integrate(
-        SpectralIntegral(
-            λ -> f(Val(:J), λ, γ², H, y), buffers, (zero(s), sqrt(γ²)), (), (), H, y),
-        section.method, section, buffers))
-    return s * μ₀ / (2π) * (Λ(f, Val(:self), zero(s), r_i, h_i) + 2J)
-end
-
-function (f::Formula{:carson1926})(
-        ::Val{:Z}, ::Val{:mutual}, i, j, buffers, input, media, s, k)
+# The diagonal takes y_ii = 0 and H_ii = 2h_i, and D_ii = 0 gives Λ_ii.
+function (f::Formula{:carson1926})(::Val{:Z}, i, j, buffers, input, media, s)
     r_i = input.radius[i]
     h_i = abs(input.y[i])
     h_j = abs(input.y[j])
@@ -72,9 +60,9 @@ function (f::Formula{:carson1926})(
     D′ = hypot(y, H)
     γ² = s * μ₀ * inv(media[2].rho)
     section = f.options.integral
+    # `1 / (a₁ + a₂)` over the height in the air, with `a₁ = λ`
     J = first(integrate(
-        SpectralIntegral(
-            λ -> f(Val(:J), λ, γ², H, y), buffers, (zero(s), sqrt(γ²)), (), (), H, y),
+        SommerfeldIntegral((zero(s), sqrt(γ²)), y, (d = ((1, 1),), h = (H, 0))),
         section.method, section, buffers))
-    return s * μ₀ / (2π) * (Λ(f, Val(:mutual), zero(s), r_i, D, D′) + 2J)
+    return s * μ₀ / (2π) * (Λ(f, zero(s), r_i, D, D′) + 2J)
 end

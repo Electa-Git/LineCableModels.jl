@@ -53,7 +53,7 @@ The cable has three terminals, namely the core, the lead sheath and the armor.
 =#
 
 # Build the cable design and inspect its outer radius:
-design = @cable "cable_525kv_subsea_armoured" begin
+design = @design "cable_525kv_subsea_armoured" begin
     @terminal :core begin
         core(copper; r = 0.06 / 2, tag = :core_conductor) # core_diameter / 2 [m]
     end
@@ -67,7 +67,7 @@ design = @cable "cable_525kv_subsea_armoured" begin
     jacket(pe; t = 3.3e-3, tag = :sheath_inner_pe) # inner_pe_thickness [m]
     bedding(pp; t = 1.0e-3, tag = :sheath_bedding) # bedding_thickness [m]
     @terminal :armor begin
-        armor(steel; shape = Circle(6.0e-3 / 2), n = 68, # armor_wire_diameter / 2 [m]
+        wires(steel; shape = Circular(6.0e-3 / 2), n = 68, # armor_wire_diameter / 2 [m]
             lay = LayRatio(10.019920548139554), tag = :armor_wires) # armor_lay_ratio
     end
     jacket(pp; t = 6.6e-3, tag = :armor_jacket) # jacket_thickness [m]
@@ -77,16 +77,23 @@ r_ex(design.outer) # [m]
 #=
 ## Equivalent coaxial representation
 
-The function `LineCableModels.flatten` returns one tubular conductor per terminal. The tube
+The function `make_blueprint` returns one tubular conductor per terminal. The tube
 of the solid core retains the resistivity of the core, whereas the tube of the armor takes
 the resistance of the wires along their helices.
 =#
 
-# Equivalent conductors, with radii in m and resistivity in Ω·m:
-blueprint = LineCableModels.flatten(design)
-[(terminal = conductor.terminal, r_in = conductor.r_in, r_ex = conductor.r_ex,
-     rho = conductor.material.rho, mu_r = conductor.material.mu_r)
- for conductor in blueprint.conductors] # [m], [m], [Ω·m], [dimensionless]
+# Conductors of the blueprint of the cable, with radii in m and resistivity in Ω·m:
+blueprint = make_blueprint(design)
+conductors = [(terminal = design.terminals[i].name, r_in = blueprint.r_in[i],
+                  r_ex = blueprint.r_ex[i], rho = blueprint.material[i].rho,
+                  mu_r = blueprint.material[i].mu_r)
+              for i in eachindex(blueprint.r_in)] # [m], [m], [Ω·m], [dimensionless]
+
+# Dielectric layers of the blueprint, from the inside out:
+layers = [(r_in = blueprint.dielectric_r_in[l], r_ex = blueprint.dielectric_r_ex[l],
+              eps_r = blueprint.dielectric_material[l].eps_r,
+              mu_r = blueprint.dielectric_material[l].mu_r)
+          for l in eachindex(blueprint.dielectric_r_in)] # [m], [m], [dimensionless]
 
 #=
 ## Three-phase system in flat formation
@@ -163,14 +170,18 @@ grounded_result.Y[:, :, k] # [S/m]
 ## Prescribed longitudinal wavenumber
 
 The unified earth-return formula takes the longitudinal wavenumber Γ of the fields along the
-line as an input, equal to zero by default. A nonzero Γ represents fields that propagate
-along the line, in this case slightly slower than light in vacuum, with one value per
-frequency. The system of nine conductors is computed again with this value of Γ.
+line as its option, in both earth slots. With no value prescribed, the computation takes
+Γ = 0. A nonzero Γ represents fields that propagate along the line. Here Γ is the
+propagation constant of the air at each frequency, written as the earth layer of resistivity
+`Inf`, relative permittivity 1 and relative permeability 1. The system of nine conductors is
+computed again with it.
 =#
 
-# Longitudinal wavenumber and the resulting series impedance of the cores:
-Γ = im .* 1.01 .* 2π .* frequencies ./ 299792458 # [1/m]
-gamma_result = compute(problem, CoaxialFormulation(Γ = Γ))
+# The air as the prescribed medium, and the resulting series impedance of the cores:
+Γ = EarthLayer(Inf, 1.0, 1.0) # ρ [Ω·m], εr, μr
+gamma_result = compute(problem,
+    CoaxialFormulation(earth_impedance = :martins2026 => (; Γ),
+        earth_admittance = :martins2026 => (; Γ)))
 gamma_result.Z[1:3, 1:3, k] # [Ω/m]
 
 #=

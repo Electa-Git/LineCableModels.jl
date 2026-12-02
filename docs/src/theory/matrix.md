@@ -157,12 +157,22 @@ coefficients of the layers. The earth-return formula gives ``\mathbf Z_{\mathrm{
 ``\mathbf P_{\mathrm{env}}``, the matrices `Zg` and `Pg` by cable, as
 [Earth return](earth.md) describes.
 
+A cable can hold cables in the bore of a conductor, such as three cores in a steel pipe. Each
+loop of the bore's chain then includes the currents of these members, and the gap around each
+member adds its terms. At order 0 they are the logarithms of the distances between the axes.
+Above order 0, each member and the bore return the field that the other currents set up around
+them [Hoidalen2025](@cite). That field accounts for their proximity. The option `order` of the
+formulas is the highest order kept.
+
+The members of a cable that has no conductor around them are cables of their own, each with
+its own earth return.
+
 ```@meta
 CurrentModule = LineCableModels.Engine
 ```
 
 ```@docs
-impedance!(internal::InternalImpedance.Formula, insulation::InsulationImpedance.Formula, Zin::AbstractMatrix{Complex{T}}, input::CoaxialInput{T}, rho::AbstractVector{T}, s::Complex{T}) where {T <: Real}
+impedance!(internal::InternalImpedance.Formula, insulation::InsulationImpedance.Formula, Zin::AbstractMatrix{Complex{T}}, buffers, input::CoaxialInput{T}) where {T <: Real}
 ```
 
 ```@autodocs
@@ -172,8 +182,12 @@ Public = true
 Private = false
 ```
 
-```@docs
-potential!(shunt::Shunt.Formula{:series}, Pin::AbstractMatrix{Complex{T}}, input::CoaxialInput{T}, kappa::AbstractVector{Complex{T}}, s::Complex{T}) where {T <: Real}
+```@autodocs
+Modules = [Shunt]
+Order = [:type, :function]
+Public = false
+Private = true
+Filter = f -> Base.ispublic(parentmodule(f), nameof(f))
 ```
 
 ## Reductions
@@ -181,12 +195,15 @@ potential!(shunt::Shunt.Formula{:series}, Pin::AbstractMatrix{Complex{T}}, input
 The reductions act on the assembled matrices in order. The bundle first merges the conductors
 that share a connection index, and the Kron elimination then removes the conductors at zero
 voltage. When selected, the ideal transposition acts on `Z` and `Y` after the admittance is
-computed.
+computed. The elimination and the inversion of the reduced potential coefficients factor
+their matrices by `factorize!`.
 
 ```@docs
 reductions
 bundle!
 eliminate!
+factorize!
+initialize_buffers(::typeof(eliminate!), ::Type{T}, kept::AbstractVector{Int}, eliminated::AbstractVector{Int}) where {T <: Real}
 transposition!
 ```
 
@@ -197,6 +214,91 @@ The computation of [`LCMBackend`](@ref) evaluates the formulas at each frequency
 
 ```@docs
 solve!(Z::AbstractArray{Complex{T}, 3}, Y::AbstractArray{Complex{T}, 3}, trace, problem::LineParametersProblem{T}, input::CoaxialInput{T}, formulation::CoaxialFormulation, buffers, options::ComputationOptions) where {T <: Real}
+solve!(Z::AbstractMatrix{Complex{T}}, Y::AbstractMatrix{Complex{T}}, formulation::CoaxialFormulation, buffers, input::CoaxialInput{T}, media, s, options) where {T <: Real}
+```
+
+At a point of the modal solve, the engine writes the modal matrix of the line. Each
+earth-return formula writes its term of the modal equation:
+
+```@docs
+modal!
+modal!(formulation::CoaxialFormulation, M::AbstractMatrix, buffers, input::CoaxialInput, media, s, options)
+modal!(formulation::CoaxialFormulation, M::AbstractMatrix, ∂M::AbstractMatrix, buffers, input::CoaxialInput, media, s, options)
+```
+
+From one frequency to the next, a formula of the slot `modes` continues the modes. Each
+formula gives the eigenpairs of ``\mathbf Y \mathbf Z`` in the order of the predicted ones:
+
+```@docs
+Modes
+Modes.Formula(::Val{:chrysochos2014})
+Modes.Formula(::Val{:fan2009})
+Modes.Formula(::Val{:vieira2026})
+Modes.Formula(::Val{:wedepohl1996})
+Modes.FORMULAS
+Modes.Formula
+Modes.Formula(::Val{ID}; kw...) where {ID}
+```
+
+With a formula in the slot `modes`, `compute` follows the modes along the frequencies. At each
+frequency of the scan, `modes` gives the modes from their predicted ones. `root` finds each
+solved mode. The methods of `solve!` on the modes give the pair of the frequency.
+
+### The roots of the modal equation
+
+Where the loop solves ``\Gamma_x``, ``\Gamma_x = \Gamma``, and the modal equation of the line
+[Wait1972](@cite), [Bridges1988](@cite) is
+
+```math
+\det\left(\mathbf Z(\Gamma) - \Gamma^2 \mathbf Y(\Gamma)^{-1}\right) = 0.
+```
+
+[`PropagationParameters`](@ref) stores its roots in two sets, `roots[1]` and `roots[2]`.
+
+The first set contains the modes of the line, one per conductor. Their field decays fast
+away from the conductors [Olsen2000](@cite), and their currents return through the earth. At low frequency, where
+``\Gamma^2`` is small against ``\gamma_2^2`` in the earth, they reduce to the quasi-TEM modes
+of Carson's line [Carson1926](@cite), [Wait1972](@cite), [Olsen2000](@cite). The loop
+continues them from the eigenpairs of ``\mathbf Y \mathbf Z`` at ``\Gamma_x = 0``. On a
+symmetric pair they are the ground mode and the metallic mode [Bridges1988](@cite). `Z`, `Y`,
+`Yc` and `H` come from this set.
+
+The second set contains a root near the pole of the reflection coefficient of the air-earth
+interface for TM waves, at
+
+```math
+\Gamma^2 = b = \frac{\gamma_1^2 \gamma_2^2}{\gamma_1^2 + \gamma_2^2}.
+```
+
+That pole gives the Zenneck wave of a flat interface [Zenneck1907](@cite),
+[Sommerfeld1909](@cite), [Wait1970](@cite). Near it the modal matrix grows as
+``1/\sqrt{b - \Gamma^2}`` [Olsen1978](@cite). Above a lossy earth, a discrete root attached to
+the interface lies near the pole [Olsen1978](@cite), [Bridges1988](@cite). Its attenuation is
+much less than that of the modes of the line, and a gap source excites it weakly
+[Bridges1988](@cite).
+
+A suitable source can excite any discrete mode [Kuester1978](@cite). For a pair of wires, two
+roots lie near the pole [Bridges1988](@cite). One of them is proper over a small band of
+frequencies alone. Elsewhere it lies on an improper Riemann sheet, where its field grows away
+from the line. Its residue adds little to the current [Bridges1988](@cite). For a conductor in the earth, Bridges expects a source to excite such
+roots weakly [Bridges1995](@cite).
+
+With the control `tm_pole`, the loop seeks the proper root that issues from ``b``, with the
+roots of the modes divided out. Without it, the second set is NaN. It keeps the root where its attenuation and phase constants are positive, and it does
+not seek an improper root. As the height or the frequency
+changes, a mode of the line and the root near the pole can exchange their character
+[Olsen1978](@cite), [Bridges1988](@cite). The sets then separate the roots by the way the
+loop finds them, by continuity from low frequency or from ``b``.
+
+The functions of the loop:
+
+```@docs
+compute(::LCMBackend, problem::LineParametersProblem{T}, formulation::CoaxialFormulation{<:Modes.Formula}, options::ComputationOptions{LCMBackend}) where {T <: Real}
+solve!(Z::AbstractArray{Complex{T}, 3}, Y::AbstractArray{Complex{T}, 3}, roots::NTuple{2, NamedTuple{(:Γ, :Ti)}}, problem::LineParametersProblem{T}, formulation::Union{CoaxialFormulation{<:Modes.Formula}, FEM{<:Modes.Formula}}, buffers, input, options::ComputationOptions) where {T <: Real}
+modes
+root
+solve!(Z::AbstractMatrix{Complex{T}}, Y::AbstractMatrix{Complex{T}}, ::Union{Number, EarthLayer}, step, formulation::Union{CoaxialFormulation, FEM}, buffers, input, media, s, options) where {T <: Real}
+solve!(Z::AbstractMatrix{Complex{T}}, Y::AbstractMatrix{Complex{T}}, ::Tuple{}, step, formulation::Union{CoaxialFormulation, FEM}, buffers, input, media, s, options) where {T <: Real}
 ```
 
 The recipes of the formulation and the programmatic methods of the formulas extend these
@@ -205,13 +307,14 @@ functions of the engine. A method of a formula takes the formula first.
 ```@docs
 impedance!
 potential!
-to_buffer!(::AbstractFormulation, buffers, input, media, s, k)
-to_buffer!(::CoaxialFormulation, buffers, input::CoaxialInput, media, s, k)
+to_buffer!(::AbstractFormulation, buffers, input, media, s)
+to_buffer!(formulation::CoaxialFormulation, buffers, input::CoaxialInput{T}, media, f, θ) where {T <: Real}
 from_buffer
 initialize_buffers(::AbstractFormulation, input, buffers)
 initialize_buffers(formulation::CoaxialFormulation, problem::LineParametersProblem, input::CoaxialInput{T}) where {T <: Real}
 admittivity
-admittivity(formulation::Union{CoaxialFormulation, FEM}, material::Material{T, :insulator}, f) where {T <: Real}
+admittivity(rho::Real, eps_r::Real, s::Complex)
+admittivity(formulation::Union{CoaxialFormulation, FEM}, material::Material{T, :insulator}, f, θ) where {T <: Real}
 ```
 
 [Back to Contents](contents.md)

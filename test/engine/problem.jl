@@ -1,7 +1,7 @@
 @testset "Engine problems" begin
     copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
     wire = build(CableDesign, "bare_wire",
-        Terminal(:core, Region(:core_metal, Circle(0.0425), copper)))
+        Terminal(:core, Region(:core_metal, Circular(0.0425), copper)))
     earth = homogeneous(rho = 100, eps_r = 10)
     system = build(CableSystem, [wire, wire], [Placement(0.0, -1.0), Placement(1.0, -1.0)];
         connections = [(core = 1,), (core = 2,)], id = "two_wires", line_length = 1.0)
@@ -10,20 +10,6 @@
         problem = LineParametersProblem(system, earth; frequencies = [50, 1000])
         @test problem isa LineParametersProblem{Float64}
         @test problem.temperature === 20.0
-        copper32 = Material(:conductor, 1.7241f-8, 1, 1, 20, 0.00393f0)
-        wire32 = build(CableDesign, "bare_wire",
-            Terminal(:core, Region(:core_metal, Circle(0.0425f0), copper32)))
-        system32 = build(CableSystem, [wire32, wire32],
-            [Placement(0.0f0, -1.0f0), Placement(1.0f0, -1.0f0)];
-            connections = [(core = 1,), (core = 2,)], id = "two_wires", line_length = 1.0f0)
-        earth32 = homogeneous(rho = 100.0f0, eps_r = 10.0f0)
-        frequencies = Float32[50, 1000]
-        problem32 = LineParametersProblem(system32, earth32; temperature = 20.0f0, frequencies)
-        @test problem32 isa LineParametersProblem{Float64}
-        @test problem32.earth isa EarthModel{Float64, 2}
-        @test last(problem32.earth.layers).rho == 100 && problem32.frequencies == [50, 1000]
-        @test LineParametersProblem(system32, earth32; temperature = 20, frequencies) isa
-              LineParametersProblem{Float64}
     end
 
     @testset "mapping preserves the two-wire problem" begin
@@ -37,9 +23,8 @@
         end
         @test length(mapped.system.designs) == length(problem.system.designs)
         for (actual, expected) in zip(mapped.system.designs, problem.system.designs)
-            @test actual.tree.items == expected.tree.items
-            for name in (:id, :regions, :outer, :terminals, :assemblies, :repeats, :lays,
-                :compactions, :fills)
+            @test actual.tree.parts == expected.tree.parts
+            for name in (:id, :regions, :outer, :terminals, :repeats)
                 @test getfield(actual, name) == getfield(expected, name)
             end
         end

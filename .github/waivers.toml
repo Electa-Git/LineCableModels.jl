@@ -1,0 +1,156 @@
+# A waiver accepts one finding of a check in a text that is right as it stands. It lives in
+# this file and never in the text. Each entry is a table `[[waiver]]` with six keys, all
+# strings.
+#
+# - `tool` is the check that reads the entry, such as `"vale"` or `"clones"`.
+# - `rule` is the name of the rule as the check reports it, such as `"ai-tells.VerbTricolon"`.
+# - `file` is the path of the file from the root of the repository.
+# - `text` is a part of the paragraph of the finding, as the source spells it.
+# - `kind` is `"misfire"` or `"exception"`.
+# - `reason` says why the finding does not apply to the text.
+#
+# The kind `"misfire"` marks a finding where the rule misreads the text. A finding where the
+# rule is right in general and wrong for this text takes the kind `"exception"`.
+#
+# For `vale`, the text of an entry ties it to its paragraph, and a run of spaces and line
+# breaks in either counts as one space. When no finding of its rule lies in a paragraph with
+# that text, the check reports the entry as stale and fails. The entry also covers its text on
+# a page built from the file, where the check ignores the HTML tags and the backticks.
+#
+# For `clones`, `file` is a pattern on the path from the root, where `*` stands for any run
+# of characters without `/`. The entry covers a pair of bodies that both lie in files of the
+# pattern and both contain its `text`, with whitespace read as for `vale`. When the check
+# reads a file of the pattern and the entry covers no pair, the check reports the entry as
+# stale and fails.
+#
+# For `naming`, `rule` is `context`, `file` is the file that defines the name and `text` is
+# the name. The entry covers the finding that the name repeats a word of its module path.
+# When the name has no such finding, the check reports the entry as stale and fails.
+
+[[waiver]]
+tool = "clones"
+rule = "clones of every body"
+file = "src/engine/earthreturn/*.jl"
+text = "SommerfeldIntegral("
+kind = "exception"
+reason = "each earth-return formula states its own Sommerfeld integral"
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.LabelAndExplain"
+file = "test/architecture/guards.jl"
+text = "A stale entry: bring it to the maintainers"
+kind = "misfire"
+reason = "an item of a list of cases, in the form of its siblings: the case, then what to do"
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.CataphoricForecasting"
+file = "test/datamodel/invariants.jl"
+text = "Two designs are the same when their number types are"
+kind = "misfire"
+reason = "the count names the two operands of an equality definition and leads in no list of items or figures"
+
+[[waiver]]
+tool = "vale"
+rule = "Project.FigurativeNouns"
+file = "test/gmsh/mesh.jl"
+text = "# A surface of the first terminal keeps one element, so most edges"
+kind = "misfire"
+reason = "surface is the entity of dimension 2 of a Gmsh mesh, named so in the refusals of the check; the rule read a reader-facing surface"
+
+[[waiver]]
+tool = "vale"
+rule = "Project.FigurativeNouns"
+file = "test/gmsh/mesh.jl"
+text = "# A surface of the first terminal lacks one element whose nodes all"
+kind = "misfire"
+reason = "surface is the entity of dimension 2 of a Gmsh mesh, named so in the refusals of the check; the rule read a reader-facing surface"
+
+[[waiver]]
+tool = "vale"
+rule = "Project.FigurativeNouns"
+file = "test/gmsh/mesh.jl"
+text = "# The nodes of a surface of the first terminal meet at one point."
+kind = "misfire"
+reason = "surface is the entity of dimension 2 of a Gmsh mesh, named so in the refusals of the check; the rule read a reader-facing surface"
+
+[[waiver]]
+tool = "vale"
+rule = "Project.FigurativeNouns"
+file = "test/gmsh/mesh.jl"
+text = "# A surface of the first terminal also joins the group of the last"
+kind = "misfire"
+reason = "surface is the entity of dimension 2 of a Gmsh mesh, named so in the refusals of the check; the rule read a reader-facing surface"
+
+[[waiver]]
+tool = "clones"
+rule = "clones of every body"
+file = "src/engine/formulation.jl"
+text = "FormulationOptions("
+kind = "exception"
+reason = "the keyword constructors of two formulations lift their slots and build their options alike"
+
+[[waiver]]
+tool = "clones"
+rule = "clones of every body"
+file = "src/basegeometry/contour.jl"
+text = "convert(Placement{T}, at)"
+kind = "exception"
+reason = "the constructors of two curves promote their arguments to one number type"
+
+[[waiver]]
+tool = "vale"
+rule = "Project.SentenceLength"
+file = "docs/src/computing.md"
+text = "earth is below −2.5. A mode"
+kind = "misfire"
+reason = "the sentence splitter does not end the sentence at the period after the decimal number −2.5 and counts two sentences of 21 and 24 words as one of 44"
+
+[[waiver]]
+tool = "naming"
+rule = "context"
+file = "ext/LineCableModelsGmshExt/getdp.jl"
+text = "run_gmsh"
+kind = "exception"
+reason = "The word gmsh repeats the module path, but the extension runs two external programs, Gmsh and GetDP, and run_gmsh beside run_getdp says which of the two the function runs, as the author named it on 2026-11-30."
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.VerbTricolon"
+file = "docs/build/reference/index.html"
+text = "whose propagation constant it then is"
+kind = "misfire"
+reason = "The rule read an adjective, the conjunction or and the relative pronoun whose after a colon as three verb phrases, but the text is one noun phrase defining the keyword, with no verb in a series."
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.VerbTricolon"
+file = "src/datamodel/builders.jl"
+text = "one index for the three cables, or one per cable, such as `(1, 2, 3)` or `1:3`"
+kind = "misfire"
+reason = "The rule read the noun phrases 'one index for the three cables' and 'one per cable' after a colon, together with the commas inside the example '(1, 2, 3)', as a series of three verb phrases; the span holds no verb and states one index for all cables or one per cable."
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.VerbTricolon"
+file = "src/datamodel/builders.jl"
+text = "one index for the `n` cables, or one per cable, such as `(1, 2, 3)` or `1:3`"
+kind = "misfire"
+reason = "The rule read a colon followed by three comma-separated items as a series of three verb phrases, but the span holds noun phrases (one index for all the cables, or one per cable) and the commas inside the code example `(1, 2, 3)` supplied the third item; no verb is in a series."
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.VerbTricolon"
+file = "src/datamodel/builders.jl"
+text = "one component: a part that [`@at`](@ref) places, or several, as `cores(...)...`"
+kind = "misfire"
+reason = "The rule read three comma-separated segments after the colon as three parallel verb phrases, but the sentence is one noun phrase with its alternative (a part that places, or several, as cores(...)... gives them), with two verbs in two relative clauses and no series of verbs."
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.VerbTricolon"
+file = "docs/build/reference.html"
+text = "one component: a part that @at places, or several, as cores(...)... gives them"
+kind = "misfire"
+reason = "The rule read the comma-separated segments after the colon as three parallel verb phrases, but the text is one noun phrase with its alternative (a part that places, or several, as cores(...)... gives them), with two verbs in two relative clauses and no series of verbs."

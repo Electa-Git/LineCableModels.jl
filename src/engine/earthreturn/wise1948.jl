@@ -1,9 +1,44 @@
-defaults(::Type{Formula{:wise1948}}) = (integral = integrate => :quad,)
+"""
+    Formula(Val(:wise1948); options...)
 
-function validate(options::FormulationOptions{Formula{:wise1948}})
-    validate(options.integral, integrate, options.integral.method)
-    return options
-end
+Potential coefficients of conductors in the air over a nonmagnetic earth, by equations (7) and (8) of
+Wise [Wise1948](@cite), with the symbols of `Formula{:wise1934}`:
+
+```math
+\\begin{aligned}
+M_{ij} + \\mathrm{j} N_{ij} &= \\int_0^\\infty \\frac{e^{-H_{ij} \\lambda} \\cos(y_{ij} \\lambda)}
+    {(\\hat{y}_2 / \\hat{y}_1) \\lambda + \\sqrt{\\lambda^2 + \\kappa_2^2 - \\kappa_1^2}}
+    \\, \\mathrm{d}\\lambda, \\\\
+P_{g,ii} &= \\frac{1}{2 \\pi \\varepsilon_1} \\left[\\ln\\frac{2 h_i}{r_i} + 2 (M_{ii} + \\mathrm{j} N_{ii})\\right], \\\\
+P_{g,ij} &= \\frac{1}{2 \\pi \\varepsilon_1} \\left[\\ln\\frac{D'_{ij}}{D_{ij}} + 2 (M_{ij} + \\mathrm{j} N_{ij})\\right],
+\\end{aligned}
+```
+
+where ``\\varepsilon_1 = \\varepsilon_0 \\varepsilon_{r,1}`` \\[F/m\\], and ``M_{ij}`` and ``N_{ij}`` are in
+\\[dimensionless\\]. The source fixes the longitudinal constant at that of the air, as a first
+approximation. Its charts and its closed approximation evaluate the same integral.
+
+The formula evaluates the integral on the path of [`SommerfeldIntegral`](@ref), under the options
+`integral` of [`integrate`](@ref), and it gives the potential coefficients alone. A computation warns for
+a magnetic earth layer.
+
+The formula states the integral as a [`SommerfeldIntegral`](@ref) with
+``\\kappa = (0, \\sqrt{\\kappa_2^2 - \\kappa_1^2})`` and ``y = y_{ij}``, so that ``a_1 = \\lambda``. Its term
+has these coefficients:
+
+| Integral | ``c`` | ``N`` | ``D`` | ``h`` |
+| --- | --- | --- | --- | --- |
+| ``M_{ij} + \\mathrm{j} N_{ij}`` | ``\\hat{y}_1`` | 1 | ``\\hat{y}_2 a_1 + \\hat{y}_1 a_2`` | ``(H_{ij}, 0)`` |
+
+# Callables
+
+`formula(Val(:P), i, j, buffers, input, media, s)` returns an entry of ``\\mathbf P_g``
+\\[m/F\\], with `i` the target and `j` the source, and `i == j` the conductor itself.
+"""
+Formula(::Val{:wise1948})
+
+defaults(::Type{Formula{:wise1948}}) = (integral = integrate => :quad,)
+domain(::Formula{:wise1948}) = (mu_r_earth = 1.0 .. 1.0,)
 
 validate(formula::Formula{:wise1948}, ::typeof(potential!)) = formula
 function validate(formula::Formula{:wise1948}, t::Int, s::Int)
@@ -11,70 +46,18 @@ function validate(formula::Formula{:wise1948}, t::Int, s::Int)
     return formula
 end
 
-"""
-$(TYPEDSIGNATURES)
-
-Refuse a magnetic earth layer: the formula assumes the permeability of vacuum
-on both sides of the interface.
-
-# Arguments
-
-- `problem`: earth layers of the computation.
-- `formula`: earth-return formula `Formula{:wise1948}` that consumes the problem.
-
-# Returns
-
-- `problem`, unchanged.
-
-# Errors
-
-- Throws `DomainError` for an earth layer whose relative permeability differs from 1.
-"""
-function validate(problem::LineParametersProblem, formula::Formula{:wise1948})
-    for (k, layer) in enumerate(Base.tail(problem.earth.layers))
-        isone(layer.mu_r) || throw(DomainError(layer.mu_r,
-            "the earth-return formula :wise1948 holds for a nonmagnetic earth; the earth layer $k has mu_r = $(layer.mu_r)"))
-    end
-    return problem
-end
-
 function initialize_buffers(f::Formula{:wise1948}, input::CoaxialInput{T},
         buffers) where {T}
-    return initialize_buffers(SpectralIntegral, f.options.integral.method, T, buffers)
+    return initialize_buffers(SommerfeldIntegral, f.options.integral.method, T, buffers)
 end
 
-function (::Formula{:wise1948})(::Val{:P̃}, λ, κ₁², κ₂², σ̃₁, σ̃₂, H, y)
-    return (exp(-(H + im * y) * λ) + exp(-(H - im * y) * λ)) /
-           (2 * (σ̃₂ / σ̃₁ * λ + sqrt(λ^2 + κ₂² - κ₁²)))
-end
-
-function (f::Formula{:wise1948})(::Val{:P}, ::Val{:self}, i, buffers, input, media, s, k)
+# The diagonal takes y_ii = 0 and H_ii = 2h_i, and D_ii = 0 gives Λ_ii.
+function (f::Formula{:wise1948})(::Val{:P}, i, j, buffers, input, media, s)
     ε₁ = ε₀ * media[1].eps_r
-    σ̃₁ = buffers.σ̃[1]
-    σ̃₂ = buffers.σ̃[2]
-    κ₁² = s * μ₀ * σ̃₁
-    κ₂² = s * μ₀ * σ̃₂
-    r_i = input.radius[i]
-    h_i = abs(input.y[i])
-    H = 2h_i
-    y = zero(H)
-    section = f.options.integral
-    P̃ = first(integrate(
-        SpectralIntegral(
-            λ -> f(Val(:P̃), λ, κ₁², κ₂², σ̃₁, σ̃₂, H, y), buffers,
-            (zero(s), sqrt(κ₂² - κ₁²)),
-            (sqrt((κ₂² - κ₁²) / ((σ̃₂ / σ̃₁)^2 - 1)),), (), H, y),
-        section.method, section, buffers))
-    return (Λ(f, Val(:self), zero(s), r_i, h_i) + 2P̃) / (2π * ε₁)
-end
-
-function (f::Formula{:wise1948})(
-        ::Val{:P}, ::Val{:mutual}, i, j, buffers, input, media, s, k)
-    ε₁ = ε₀ * media[1].eps_r
-    σ̃₁ = buffers.σ̃[1]
-    σ̃₂ = buffers.σ̃[2]
-    κ₁² = s * μ₀ * σ̃₁
-    κ₂² = s * μ₀ * σ̃₂
+    ŷ₁ = buffers.earth.ŷ[1]
+    ŷ₂ = buffers.earth.ŷ[2]
+    κ₁² = s * μ₀ * ŷ₁
+    κ₂² = s * μ₀ * ŷ₂
     r_i = input.radius[i]
     h_i = abs(input.y[i])
     h_j = abs(input.y[j])
@@ -83,11 +66,10 @@ function (f::Formula{:wise1948})(
     D = hypot(y, h_i - h_j)
     D′ = hypot(y, H)
     section = f.options.integral
+    # `ŷ₁ / (ŷ₂ a₁ + ŷ₁ a₂)` over the height in the air, with `a₁ = λ` and `a₂² = λ² + κ₂² − κ₁²`
     P̃ = first(integrate(
-        SpectralIntegral(
-            λ -> f(Val(:P̃), λ, κ₁², κ₂², σ̃₁, σ̃₂, H, y), buffers,
-            (zero(s), sqrt(κ₂² - κ₁²)),
-            (sqrt((κ₂² - κ₁²) / ((σ̃₂ / σ̃₁)^2 - 1)),), (), H, y),
+        SommerfeldIntegral(
+            (zero(s), sqrt(κ₂² - κ₁²)), y, (c = ŷ₁, d = ((ŷ₂, ŷ₁),), h = (H, 0))),
         section.method, section, buffers))
-    return (Λ(f, Val(:mutual), zero(s), r_i, D, D′) + 2P̃) / (2π * ε₁)
+    return (Λ(f, zero(s), r_i, D, D′) + 2P̃) / (2π * ε₁)
 end

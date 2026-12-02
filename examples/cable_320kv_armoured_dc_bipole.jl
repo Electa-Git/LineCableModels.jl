@@ -54,7 +54,7 @@ rings = [strand_radius * sqrt(1 + 3k * (k + 1)) for k in 0:6] # [m]
 courses = [Lay(Helix(LayRatio(15.0)), # core_lay_ratio
                Repeat(CircularPattern(6k; r = Offset(0)),
                    Region(Symbol(:core_strands_, k),
-                       Rectangle(strand_area / (rings[k + 1] - rings[k]),
+                       Rectangular(strand_area / (rings[k + 1] - rings[k]),
                            rings[k + 1] - rings[k]),
                        core_metal)))
            for k in 1:6]
@@ -63,14 +63,18 @@ rings[end] # [m]
 #=
 ## Cable design with armor
 
-The [`armor`](@ref) builder lays `n` round wires in one layer over the outline of the part
+The [`wires`](@ref) builder lays `n` round wires in one layer over the outline of the part
 beneath it, in this case the bedding, with the lay ratio `lay`. The space between the wires
 is completed with an insulating filler. The thickness of the bedding is chosen so that the
 68 wires fit side by side in their layer.
 =#
 
+# Armor of 68 steel wires:
+armor = wires(steel; shape = Circular(5.82e-3 / 2), n = 68, # armor_wire_diameter / 2 [m]
+    lay = LayRatio(15.0), tag = :armor_wires) # armor_lay_ratio
+
 # Build the cable design and inspect its outer radius:
-design = @cable "cable_320kv_armoured" begin
+design = @design "cable_320kv_armoured" begin
     @terminal :core begin
         core(core_metal; r = strand_radius, tag = :core_center)
         courses...
@@ -85,37 +89,46 @@ design = @cable "cable_320kv_armoured" begin
     jacket(pe; t = 3.0e-3, tag = :sheath_inner_pe) # inner_pe_thickness [m]
     bedding(pp; t = 0.009376520171274612, tag = :sheath_bedding) # bedding_thickness [m]
     @terminal :armor begin
-        armor(steel; shape = Circle(5.82e-3 / 2), n = 68, # armor_wire_diameter / 2 [m]
-            lay = LayRatio(15.0), tag = :armor_wires) # armor_lay_ratio
+        armor
     end
     jacket(pp; t = 10.0e-3, tag = :armor_jacket) # jacket_thickness [m]
 end
 r_ex(design.outer) # [m]
 
 #=
-The last row in the table of lays corresponds to the armor, containing the radius of the
-wire centers, the pitch of the helix and the overlength of the wires.
+The armor wires follow a helix at the radius of their centers. The [`wires`](@ref) builder
+returns the group of the fill around the lay of the wires, and the helix of that lay gives
+their pitch and overlength.
 =#
 
 # Lay radius, pitch and overlength of the armor wires:
-armor_lay = last(design.lays)
-(radius = armor_lay.radii[1], pitch = armor_lay.pitches[1],
-    overlength = armor_lay.overlengths[1]) # [m], [m], [dimensionless]
+armor_helix = armor.contents.helix
+armor_wire = first(filter(placed -> placed.source.tag == :armor_wires, design.regions))
+armor_radius = hypot(centroid(armor_wire.shape)...)
+(radius = armor_radius, pitch = pitch(armor_helix, armor_radius),
+    overlength = overlength(armor_helix, armor_radius)) # [m], [m], [dimensionless]
 
 #=
 ## Equivalent coaxial representation
 
-The function `LineCableModels.flatten` reduces the armor to a tubular conductor that spans
+The function `make_blueprint` reduces the armor to a tubular conductor that spans
 the layer of wires. The resistance of the tube equals that of the 68 wires along their
 helices. Its relative permeability, which reproduces the geometric mean radius of the wires,
 differs from the permeability of steel.
 =#
 
-# Equivalent conductors, with radii in m and resistivity in Ω·m:
-blueprint = LineCableModels.flatten(design)
-[(terminal = conductor.terminal, r_in = conductor.r_in, r_ex = conductor.r_ex,
-     rho = conductor.material.rho, mu_r = conductor.material.mu_r)
- for conductor in blueprint.conductors] # [m], [m], [Ω·m], [dimensionless]
+# Conductors of the blueprint of the cable, with radii in m and resistivity in Ω·m:
+blueprint = make_blueprint(design)
+conductors = [(terminal = design.terminals[i].name, r_in = blueprint.r_in[i],
+                  r_ex = blueprint.r_ex[i], rho = blueprint.material[i].rho,
+                  mu_r = blueprint.material[i].mu_r)
+              for i in eachindex(blueprint.r_in)] # [m], [m], [Ω·m], [dimensionless]
+
+# Dielectric layers of the blueprint, from the inside out:
+layers = [(r_in = blueprint.dielectric_r_in[l], r_ex = blueprint.dielectric_r_ex[l],
+              eps_r = blueprint.dielectric_material[l].eps_r,
+              mu_r = blueprint.dielectric_material[l].mu_r)
+          for l in eachindex(blueprint.dielectric_r_in)] # [m], [m], [dimensionless]
 
 #=
 ## Bipole system

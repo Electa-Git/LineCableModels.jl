@@ -5,6 +5,56 @@ using SpecialFunctions: besselix, besselkx, besseljx, besselk
     @test nominal(measurement(1.0, 0.1)) === 1.0
     @test nominal(complex(1.0 ± 0.1, 2.0 ± 0.2)) === complex(1.0, 2.0)
 
+    @testset "the distance of a point measured about the origin is zero, with no spread" begin
+        d = distance(Placement(0.0 ± 1.0e-4, 0.0))
+        @test Measurements.value(d) == 0 && Measurements.uncertainty(d) == 0
+    end
+
+    exact_outlines = (
+        "sector" => SectorShaped(
+            0, 10.0e-3, 2π / 3, 2.0e-3 / sqrt(3), 1.5e-3, Placement(0, 0)),
+        "ellipse" => Elliptic(6.0e-3, 4.0e-3),
+        "rectangle" => Rectangular(8.0e-3, 4.0e-3))
+    @testset "a layer of measured thickness lies around an exact $name" for (name, shape) in
+                                                                            exact_outlines
+
+        layer = LineCableModels.resolve(shape, Offset(0.5e-3 ± 1.0e-6))
+        exact = LineCableModels.resolve(shape, Offset(0.5e-3))
+        @test eltype(layer) == Measurement{Float64}
+        @test Measurements.value(area(layer)) ≈ area(exact)
+        @test Measurements.uncertainty(area(layer)) > 0
+    end
+
+    let copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393),
+        air = Material(:insulator, 1.0e14, 1, 1, 20, 0), δ = 0.0 ± 1.0e-6
+
+        function wired(fill, wire)
+            return Terminal(:core,
+                Group(Region(:fill, Circular(fill), air),
+                    Repeat(CircularPattern(6; r = 2.0e-3), Region(:wire, Circular(wire), copper))))
+        end
+        rod(tag, r) = Terminal(tag, Region(tag, Circular(r), copper))
+        r, w, x = 3.0e-3, 0.9e-3, 10.0e-3
+        a, b = Placement(x, 0.0), Placement(-x, 0.0)
+        cases = (
+            "a core with an exact fill around measured wires" => (a => wired(r, w + δ),),
+            "a core with a measured fill around exact wires" => (a => wired(r + δ, w),),
+            "an exact core and a measured core" => (a => rod(:a, r), b => rod(:b, r + δ)),
+            "a core at a measured placement" => (Placement(x + δ, 0.0) => wired(r, w),),
+            "an exact core and a core at a measured placement" => (
+                a => rod(:a, r), Placement(-x + δ, 0.0) => rod(:b, r)))
+        @testset "an enclosure of $name has the measured type in each of its regions" for (
+            name,
+            components) in cases
+
+            design = build(CableDesign, name,
+                Enclosure(Region(:filler, Circular(30.0e-3), air), components...))
+            @test eltype(design) == typeof(δ)
+            @test all(placed -> eltype(placed.shape) == typeof(δ), design.regions)
+            @test make_blueprint(design) isa LineCableModels.CableBlueprint
+        end
+    end
+
     z = 0.8 + 0.6im
     σ = 0.01
     h = 1e-6
@@ -39,13 +89,13 @@ using SpecialFunctions: besselix, besselkx, besseljx, besselk
 
     copper = Material(:conductor, 1.7241e-8 ± 1.7241e-10, 1, 1, 20, 0.00393)
     design = build(CableDesign, "bare_wire",
-        Terminal(:core, Region(:core_metal, Circle(0.0425), copper)))
+        Terminal(:core, Region(:core_metal, Circular(0.0425), copper)))
     @test eltype(design) === Measurement{Float64}
 
     reference = last(first(REFERENCES))
     copper = Material(:conductor, 1.7241e-8, 1, 0.999994, 20, 0.00393)
     wire = build(CableDesign, "bare_wire",
-        Terminal(:core, Region(:core_metal, Circle(0.0425 ± 1e-4), copper)))
+        Terminal(:core, Region(:core_metal, Circular(0.0425 ± 1e-4), copper)))
     system = build(CableSystem, [wire, wire],
         [Placement(0.0, -1.0), Placement(1.0, -1.0)];
         connections = [(core = 1,), (core = 2,)], id = "two_bare_wires", line_length = 1.0)
@@ -62,9 +112,8 @@ using SpecialFunctions: besselix, besselkx, besseljx, besselk
     end
     @test length(mapped.system.designs) == length(deterministic.system.designs)
     for (actual, expected) in zip(mapped.system.designs, deterministic.system.designs)
-        @test actual.tree.items == expected.tree.items
-        for name in (:id, :regions, :outer, :terminals, :assemblies, :repeats, :lays,
-            :compactions, :fills)
+        @test actual.tree.parts == expected.tree.parts
+        for name in (:id, :regions, :outer, :terminals, :repeats)
             @test getfield(actual, name) == getfield(expected, name)
         end
     end
@@ -74,4 +123,46 @@ using SpecialFunctions: besselix, besselkx, besseljx, besselk
         frequencies = reference.frequencies[1:50:end])
     result = @inferred compute(problem, CoaxialFormulation())
     @test result isa LineParameters{Measurement{Float64}}
+
+    layered = LineParametersProblem(reference.system,
+        EarthModel((
+            EarthLayer(measurement(Inf), 1.0, 1.0), EarthLayer(50.0 ± 1.0, 4.0, 1.0, 1.0),
+            EarthLayer(2000.0 ± 0.0, 30.0, 1.0, 20.0), EarthLayer(10.0 ± 0.0, 60.0, 1.0, 3.0),
+            EarthLayer(300.0 ± 0.0, 8.0, 1.0))); frequencies = [1.0e6])
+    result = @test_logs (:warn, r"the equivalent earth of :xue2021") (:warn,
+        r"the series impedance Z is not passive at 1 of 1") compute(
+        layered, CoaxialFormulation(equivalent_earth = :xue2021))
+    @test result isa LineParameters{Measurement{Float64}}
+
+    ro, apex = measurement(10.0e-3, 1.0e-5), measurement(0.0, 1.0e-4)
+    A = area(LineCableModels.SectorShaped(0, ro, 2π / 3, apex, 0, Placement(0, 0)))
+    @test Measurements.value(A) ≈ π * 1.0e-4 / 3 rtol = 1e-12
+    @test Measurements.uncertainty_components(A)[(apex.val, apex.err, apex.tag)] ≈
+          sqrt(3) * 10.0e-3 * 1.0e-4 rtol = 1e-9
+    sharp = LineCableModels.SectorShaped(0, 10.0e-3, 2π / 3, 0, measurement(0.0, 1.0e-5),
+        Placement(0, 0))
+    @test Measurements.value(area(sharp)) ≈ π * 1.0e-4 / 3 rtol = 1e-12
+    @test Measurements.uncertainty(area(sharp)) == 0
+    @test length(LineCableModels.BaseGeometry.Contour(sharp).outer) ==
+          length(LineCableModels.BaseGeometry.Contour(
+        LineCableModels.SectorShaped(0, 10.0e-3, 2π / 3, 0, 0, Placement(0, 0))).outer)
+
+    @testset "the surfaces of a conductor at a harmonic order carry the uncertainty of its data" begin
+        # Measured: the nominal record within 9.4e-16 of the record of the nominal data.
+        # A steel pipe, a solid of aluminum and a copper sheath: radii in m, resistivity in Ω·m and
+        # relative permeability.
+        formula = LineCableModels.Engine.InternalImpedance.Formula(Val(:schelkunoff1934))
+        cases = ((62.0e-3, 65.0e-3, 7.0e-8, 10.0), (0.0, 19.5e-3, 3.365e-8, 1.0),
+            (20.5e-3, 21.5e-3, 1.7241e-8, 1.0))
+        for (r_in, r_ex, ρ, μ_r) in cases, n in (1, 3, 20), f in (50.0, 1.0e5)
+            s = complex(measurement(0.0, 0.0), measurement(2π * f, 0.0))
+            surface = formula(n, measurement(r_in, 0.0), measurement(r_ex, 1.0e-5),
+                complex(inv(measurement(ρ, 1.0e-9))),
+                s * (LineCableModels.μ₀ * measurement(μ_r, 0.0)))
+            reference = formula(n, r_in, r_ex, complex(inv(ρ)),
+                im * (2π * f) * (LineCableModels.μ₀ * μ_r))
+            @test isapprox(nominal(surface.outer), reference.outer; rtol = 1.0e-14)
+            @test Measurements.uncertainty(real(surface.outer)) > 0
+        end
+    end
 end

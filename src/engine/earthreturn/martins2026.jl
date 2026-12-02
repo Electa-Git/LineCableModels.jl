@@ -1,4 +1,188 @@
 """
+    Formula(Val(:martins2026); options...)
+
+Earth-return impedances and potential coefficients of conductors in two homogeneous
+half-spaces, the air, medium 1 with ``y > 0``, and the earth, medium 2 with ``y < 0``, for
+fields with the dependence ``e^{-\\Gamma_x \\ell}`` along the line, where ``\\ell`` is the axial
+coordinate. Each cable enters as a solid conductor bounded by its exterior circumference,
+which lies wholly in one medium. The field of each conductor is that of one axial line
+source, and each conductor takes the circumferential mean of the field on its circumference, the
+zeroth azimuthal harmonic. The formula contains the solutions of the underground case
+[5437464](@cite) and of the mixed overhead and underground case [MartinsBritto2024](@cite).
+Its form follows [MartinsBritto2026](@cite).
+
+For each medium ``t``, the admittivity ``\\hat{y}_t`` \\[S/m\\], the
+impedivity ``\\hat{z}_t`` \\[Ω/m\\], the transverse wavenumber ``\\kappa_t`` \\[1/m\\]
+and the vertical decay parameter ``a_t`` \\[1/m\\] are
+
+```math
+\\hat{y}_t = \\frac{1}{\\rho_t} + s \\varepsilon_0 \\varepsilon_{r,t}, \\qquad
+\\hat{z}_t = s \\mu_0 \\mu_{r,t}, \\qquad
+\\kappa_t^2 = \\hat{z}_t \\hat{y}_t - \\Gamma_x^2, \\qquad
+a_t = \\sqrt{\\lambda^2 + \\kappa_t^2},
+```
+
+where ``s = \\mathrm{j} 2 \\pi f`` is the complex frequency \\[1/s\\], ``\\rho_t`` is the
+resistivity \\[Ω·m\\], ``\\varepsilon_{r,t}`` and ``\\mu_{r,t}`` are the relative permittivity
+and permeability \\[dimensionless\\], ``\\Gamma_x`` is the longitudinal wavenumber \\[1/m\\], and
+``\\lambda`` is the transverse Fourier variable \\[1/m\\]. The constants ``\\varepsilon_0`` and
+``\\mu_0`` are [`ε₀`](@ref) and [`μ₀`](@ref). The buffers store the admittivity
+``\\hat{y}_t`` and the impedivity ``\\hat{z}_t`` of each medium. The square
+roots take the decaying branch. The spectral denominators are
+
+```math
+\\Delta_{\\hat{z}} = \\hat{z}_2 a_1 + \\hat{z}_1 a_2, \\qquad
+\\Delta_{\\hat{y}} = \\hat{y}_2 a_1 + \\hat{y}_1 a_2.
+```
+
+Conductor ``i`` has its center at ``(x_i, y_i)``, the distance ``h_i = |y_i|`` to the
+interface, the exterior radius ``r_i`` \\[m\\] and the medium ``t = m(i)``. In a coefficient
+``ij``, conductor ``i`` is the target and conductor ``j`` the source, in the medium
+``s = m(j)``, and ``\\bar s`` is the other medium. The distance between the centers is
+``D_{ij}``, the distance from conductor ``i`` to the image of conductor ``j`` is
+``D'_{ij} = \\sqrt{x_{ij}^2 + (h_i + h_j)^2}``, with ``D'_{ii} = 2 h_i``, and
+``x_{ij} = x_i - x_j`` \\[m\\].
+
+For conductors in the same medium, ``t = s``, the means of the direct and image fields and
+the interface corrections are
+
+```math
+\\begin{aligned}
+\\Lambda_{ii} &= K_0(\\kappa_s r_i) - I_0(\\kappa_s r_i) K_0(2 \\kappa_s h_i), \\qquad
+\\Lambda_{ij} = I_0(\\kappa_s r_i)
+    \\left[K_0(\\kappa_s D_{ij}) - K_0(\\kappa_s D'_{ij})\\right], \\\\
+J_{ij} &= \\int_0^\\infty \\frac{\\hat{z}_{\\bar s}}{\\Delta_{\\hat{z}}}
+    e^{-a_s (h_i + h_j)} \\cos(\\lambda x_{ij}) \\, \\mathrm{d}\\lambda, \\qquad
+M_{ij} = \\int_0^\\infty
+    \\frac{\\hat{y}_s (\\hat{z}_s a_s + \\hat{z}_{\\bar s} a_{\\bar s})}{\\Delta_{\\hat{z}} \\Delta_{\\hat{y}}}
+    e^{-a_s (h_i + h_j)} \\cos(\\lambda x_{ij}) \\, \\mathrm{d}\\lambda,
+\\end{aligned}
+```
+
+where ``I_\\nu`` and ``K_\\nu`` are the modified Bessel functions of order ``\\nu``. The axial
+vector-potential kernel ``\\widetilde L_{ij}`` \\[H/m\\] and the scalar-potential kernel
+``\\widetilde\\Phi_{ij}`` \\[m/F\\] are
+
+```math
+s \\widetilde L_{ij} = \\frac{\\hat{z}_s}{2 \\pi}
+    \\left[\\Lambda_{ij} + 2 I_0(\\kappa_s r_i) J_{ij}\\right], \\qquad
+\\widetilde\\Phi_{ij} = \\frac{s}{2 \\pi \\hat{y}_s}
+    \\left[\\Lambda_{ij} + 2 I_0(\\kappa_s r_i) M_{ij}\\right]
+```
+
+for ``t = s``, and, from the transmitted fields,
+
+```math
+\\begin{aligned}
+s \\widetilde L_{ij} &= \\frac{\\hat{z}_t \\hat{z}_s}{\\pi} I_0(\\kappa_t r_i) \\int_0^\\infty
+    \\frac{e^{-a_t h_i - a_s h_j}}{\\Delta_{\\hat{z}}} \\cos(\\lambda x_{ij}) \\, \\mathrm{d}\\lambda, \\\\
+\\widetilde\\Phi_{ij} &= \\frac{s}{\\pi} I_0(\\kappa_t r_i) \\int_0^\\infty
+    \\frac{\\hat{z}_1 a_1 + \\hat{z}_2 a_2}{\\Delta_{\\hat{z}} \\Delta_{\\hat{y}}}
+    e^{-a_t h_i - a_s h_j} \\cos(\\lambda x_{ij}) \\, \\mathrm{d}\\lambda
+\\end{aligned}
+```
+
+for ``t \\neq s``. The kernel
+``\\widetilde K_{ij} = s \\widetilde L_{ij} - (\\Gamma_x^2 / s) \\widetilde\\Phi_{ij}`` \\[Ω/m\\] is
+the negative mean axial electric field at conductor ``i`` per source amplitude at conductor
+``j``.
+
+The voltage of a conductor is the circumferential mean of the integral of the vertical
+electric field from infinite depth, in either medium. The
+source-normalized voltage coefficients ``\\widetilde P_{ij}`` \\[m/F\\] of a conductor in the earth,
+and of a conductor in the air referred to the interface below it, are
+
+```math
+\\begin{aligned}
+\\widetilde P_{ij} &= \\delta_{ts} \\frac{s}{2 \\pi \\hat{y}_2} \\Lambda_{ij}
+    + \\frac{s}{\\pi} I_0(\\kappa_2 r_i) \\int_0^\\infty \\frac{a_1}{a_2 \\Delta_{\\hat{y}}}
+    e^{-a_2 h_i - a_s h_j} \\cos(\\lambda x_{ij}) \\, \\mathrm{d}\\lambda,
+    & t &= 2, \\\\
+\\widetilde P_{ij} &= \\delta_{ts} \\frac{s}{2 \\pi \\hat{y}_1} \\Lambda_{ij}
+    + \\frac{s}{\\pi} \\int_0^\\infty \\frac{a_2}{a_1 \\Delta_{\\hat{y}}}
+    \\left[I_0(\\kappa_1 r_i) e^{-a_1 h_i} - J_0(\\lambda r_i)\\right]
+    e^{-a_s h_j} \\cos(\\lambda x_{ij}) \\, \\mathrm{d}\\lambda,
+    & t &= 1,
+\\end{aligned}
+```
+
+where ``\\delta`` is the Kronecker delta and ``J_0`` is the Bessel function of order zero,
+which averages the interface endpoint over the horizontal extent of the circumference. For
+``s = 1``, the integral of the line ``t = 1`` is ``-\\Theta_{ij} / \\hat{y}_1``, with
+``\\Theta_{ij}`` the averaged interface correction of [MartinsBritto2026](@cite).
+
+A conductor in the air adds the voltage of the vertical below it from infinite depth to the
+interface, for a source in either medium [MartinsBritto2026](@cite):
+
+```math
+D_{ij} = \\frac{s}{\\pi} \\int_0^\\infty \\frac{a_1}{a_2 \\Delta_{\\hat{y}}} J_0(\\lambda r_i)
+    e^{-a_s h_j} \\cos(\\lambda x_{ij}) \\, \\mathrm{d}\\lambda,
+```
+
+so that its coefficients at infinite depth are ``\\widetilde P_{ij} + D_{ij}``.
+
+The enclosed currents follow from the complete field on the circumferences, with the reflected and mutual
+fields, through the dimensionless current matrix ``\\mathbf T``, the key `T` of the formula's
+block, and the diagonal matrices ``\\mathbf W`` \\[dimensionless\\] and ``\\mathbf F``
+\\[m/Ω\\]. Elimination of the source amplitudes gives the earth-return potential coefficients
+``\\mathbf P_g`` \\[m/F\\] and impedances ``\\mathbf Z_g`` \\[Ω/m\\]:
+
+```math
+\\mathbf T = \\mathbf W^{-1} - \\mathbf F \\widetilde{\\mathbf K}, \\qquad
+W_{ii} = I_0(\\kappa_t r_i), \\qquad
+F_{ii} = \\frac{2 \\pi \\hat{y}_t r_i I_1(\\kappa_t r_i)}{\\kappa_t I_0(\\kappa_t r_i)},
+```
+
+```math
+\\mathbf P_g = \\widetilde{\\mathbf P} \\mathbf T^{-1}, \\qquad
+\\mathbf Z_g = \\left(\\widetilde{\\mathbf K}
+    + \\frac{\\Gamma_x^2}{s} \\widetilde{\\mathbf P}\\right) \\mathbf T^{-1}.
+```
+
+The internal impedances of the conductors are not part of ``\\mathbf Z_g``: the impedance
+inside each cable, `Zin`, gives them.
+
+The integrals run along the complex path that each [`SommerfeldIntegral`](@ref) lays, and
+[`integrate`](@ref) evaluates them. The kernel ``\\widetilde\\Phi_{ij}`` enters only for
+``\\Gamma_x \\neq 0``. With ``\\xi = \\kappa_t r_i``, the ratio ``I_1(\\xi) / (\\xi I_0(\\xi))`` in
+``F_{ii}`` is the series ``1/2 - \\xi^2/16 + \\xi^4/96 - 11 \\xi^6/6144`` for a nominal
+``|\\xi| < 10^{-3}``. The direct and image terms are evaluated together for a nominal
+``|\\kappa_s D'_{ij}| < 0.5``, and their difference is ``\\ln(D'_{ij} / D_{ij})`` for
+``\\kappa_s = 0``, with ``D_{ii} = r_i``. The implementation scales the column of each
+source ``j`` by ``e^{|\\operatorname{Re} \\kappa_s r_j|}`` with exponentially scaled Bessel
+functions, and the scaling cancels in ``\\mathbf P_g`` and ``\\mathbf Z_g``.
+
+The formula states each integral as a [`SommerfeldIntegral`](@ref) with
+``\\kappa = (\\kappa_1, \\kappa_2)`` and ``y = |x_{ij}|``. The factor of a row multiplies its
+integral, and each term has the coefficients of its row. The rows of
+``\\widetilde P_{ij}`` at ``t = 1`` are the terms of one integral. The distance ``h`` of a term
+lies in the medium that its cell names. With ``w_i = |\\operatorname{Re} \\kappa_{m(i)} r_i|``, the means
+``I_0`` and ``I_0 - 1`` of a row have the factor ``e^{-w_i}``. The key `w` adds its value to the
+exponent, so that each term has the factor ``e^{w_j}`` of its column.
+
+| Quantity | Factor | ``c`` | ``N`` | ``D`` | ``h`` | Other keys |
+| --- | --- | --- | --- | --- | --- | --- |
+| ``s \\widetilde L_{ij}`` | ``I_0(\\kappa_t r_i) / \\pi`` | ``\\hat{z}_1 \\hat{z}_2`` | 1 | ``\\Delta_{\\hat{z}}`` | ``h_i`` in ``t``, ``h_j`` in ``s`` | ``w = w_i + w_j`` |
+| ``\\widetilde\\Phi_{ij}`` | ``s I_0(\\kappa_t r_i) / \\pi`` | 1 | ``\\hat{z}_1 a_1 + \\hat{z}_2 a_2`` | ``\\Delta_{\\hat{z}} \\Delta_{\\hat{y}}`` | ``h_i`` in ``t``, ``h_j`` in ``s`` | ``w = w_i + w_j`` |
+| ``\\widetilde P_{ij}``, ``t = 2`` | ``s I_0(\\kappa_2 r_i) / \\pi`` | 1 | ``a_1`` | ``a_2 \\Delta_{\\hat{y}}`` | ``h_i`` in ``t``, ``h_j`` in ``s`` | ``w = w_i + w_j`` |
+| ``\\widetilde P_{ij}``, ``t = 1`` | ``s / \\pi`` | ``I_0(\\kappa_1 r_i) - 1`` | ``a_2`` | ``a_1 \\Delta_{\\hat{y}}`` | ``h_i`` in ``t``, ``h_j`` in ``s`` | ``w = w_i + w_j`` |
+|  |  | ``-1`` | ``a_2`` | ``a_1 \\Delta_{\\hat{y}}`` | ``h_j`` in ``s`` | ``\\Delta h = (h_i, 0)``, ``w = w_j`` |
+|  |  | ``-1`` | ``a_2`` | ``a_1 \\Delta_{\\hat{y}}`` | ``h_j`` in ``s`` | ``\\Delta r = r_i``, ``w = w_j`` |
+| ``D_{ij}`` | ``s / \\pi`` | 1 | ``a_1`` | ``a_2 \\Delta_{\\hat{y}}`` | ``h_j`` in ``s`` | ``r = r_i``, ``w = w_j`` |
+
+# Callables
+
+The entries read the block of the formula, with `i` the target and `j` the source, and
+`i == j` the conductor itself:
+
+- `formula(Val(:Z), i, j, buffers, input, media, s)`: an entry of ``\\mathbf Z_g``
+  \\[Ω/m\\].
+- `formula(Val(:P), i, j, buffers, input, media, s)`: an entry of ``\\mathbf P_g``
+  \\[m/F\\].
+"""
+Formula(::Val{:martins2026})
+
+"""
 $(TYPEDSIGNATURES)
 
 Return the declared options of the earth-return formula `Formula{:martins2026}`.
@@ -10,32 +194,11 @@ Return the declared options of the earth-return formula `Formula{:martins2026}`.
 # Returns
 
 - `integral`: the default integration selection, `integrate => :quad`.
+- `Γ`: the prescribed longitudinal wavenumber: one value \\[1/m\\], or an `EarthLayer` whose
+  propagation constant the formula takes at each frequency. Default: none, `()`.
 """
 function defaults(::Type{Formula{:martins2026}})
-    return (integral = integrate => :quad,)
-end
-
-"""
-$(TYPEDSIGNATURES)
-
-Check the integration controls of the earth-return formula `Formula{:martins2026}`.
-
-# Arguments
-
-- `options`: formula options with an integration section.
-
-# Returns
-
-- `options`, unchanged.
-
-# Errors
-
-- Throws `ArgumentError` for a negative or nonfinite tolerance, two zero tolerances, or a
-  nonpositive evaluation limit.
-"""
-function validate(options::FormulationOptions{Formula{:martins2026}})
-    validate(options.integral, integrate, options.integral.method)
-    return options
+    return (integral = integrate => :quad, Γ = ())
 end
 
 """
@@ -75,8 +238,6 @@ validate(formula::Formula{:martins2026}, ::typeof(impedance!)) = formula
 validate(formula::Formula{:martins2026}, ::typeof(potential!)) = formula
 validate(formula::Formula{:martins2026}, ::Int, ::Int) = formula
 
-validate(Γ::Union{Number, AbstractVector}, formula::Formula{:martins2026}) = Γ
-
 """
 $(TYPEDSIGNATURES)
 
@@ -104,70 +265,56 @@ function initialize_buffers(formula::Formula{:martins2026}, input::CoaxialInput{
         Pg = Matrix{Complex{T}}(undef, c, c),
         factor = Matrix{Complex{T}}(undef, c, c),
         rhs = Matrix{Complex{T}}(undef, c, c),
+        pivots = Vector{BlasInt}(undef, c),
         ξ = Vector{Complex{T}}(undef, c),
         W = Vector{Complex{T}}(undef, c),
         F = Vector{Complex{T}}(undef, c),
         i0minus = Vector{Complex{T}}(undef, c),
         scaling = Vector{T}(undef, c))
-    return initialize_buffers(SpectralIntegral, formula.options.integral.method, T,
+    return initialize_buffers(SommerfeldIntegral, formula.options.integral.method, T,
         merge(buffers, (martins2026 = block,)))
 end
 
 """
 $(TYPEDSIGNATURES)
 
-Compute the earth-return impedances and potential coefficients of the cables at the
-frequency of index `k` by the formula `Formula{:martins2026}`, whose equations are in the
-section "Formulas" of [`EarthReturn`](@ref). The longitudinal wavenumber is
-`buffers.gamma[k]`. The results and the shared state of the two quantities stay in
-`buffers.martins2026`, which the pair variants read.
+Write the earth-return term of the modal equation of the cables by the formula
+`Formula{:martins2026}` into `M`, at the point in the buffers. The term is
+``\\tilde{\\mathbf K} \\mathbf T^{-1}``, the negative mean axial electric field on the outer
+circumference of each cable per unit current of each cable. Its equations are in the
+docstring of [`Formula(::Val{:martins2026})`](@ref). No voltage enters it. The state of each
+cable, ``\\tilde{\\mathbf K}`` and ``\\mathbf T`` stay in `buffers.martins2026`, where the fill
+of the formula reads them.
 
 # Arguments
 
 - `f`: earth-return formula `Formula{:martins2026}` with integration controls.
-- `buffers`: computation arrays with `gamma`, `integral`, and `martins2026`.
+- `M`: destination of the order of the cables \\[Ω/m\\].
+- `buffers`: computation arrays with `Γx`, `integral`, and `martins2026`.
 - `input`: cable centers and outer radii.
 - `media`: air and earth records with resistivity `rho` in \\[Ω·m\\] and relative `eps_r`,
   `mu_r` \\[dimensionless\\].
 - `s`: complex frequency, `j 2π f`, \\[1/s\\].
-- `k`: frequency index.
 
 # Returns
 
-- `buffers`, with `martins2026.Zg` \\[Ω/m\\], `martins2026.Pg` \\[m/F\\], and their shared state
-  filled.
+- `M`, with ``\\tilde{\\mathbf K} \\mathbf T^{-1}`` \\[Ω/m\\].
 
 # Errors
 
-- Throws `DomainError` for a nonfinite weighted earth kernel, a nonfinite integral, or a
-  spectral path whose geometric weight grows.
+- Throws `DomainError` for a nonfinite integral, or a spectral path whose geometric weight
+  grows.
 """
-function to_buffer!(f::Formula{:martins2026}, buffers, input::CoaxialInput, media, s, k)
+function modal!(f::Formula{:martins2026}, M, buffers, input::CoaxialInput, media, s)
     block = from_buffer(f, buffers)
     section = f.options.integral
-    R = eltype(buffers.integral.points)
-    Γ = buffers.gamma[k]
+    Γ = buffers.Γx[]
     # The medium state of the air and of the earth.
-    σ̃ = (buffers.σ̃[1], buffers.σ̃[2])
-    μ = (buffers.μ[1], buffers.μ[2])
-    κ² = map((m, a) -> sqrt(s * m * a)^2 - Γ^2, μ, σ̃)
-    κ = map(sqrt, κ²)
-    # The candidates of the squared electric denominator are poles where the denominator is
-    # nonzero and the unsquared one vanishes.
-    σ̃n = map(nominal, σ̃)
-    κ²n = map(nominal, κ²)
-    denominator = σ̃n[2]^2 - σ̃n[1]^2
-    candidates = (1, -1) .* sqrt((σ̃n[1]^2 * κ²n[2] - σ̃n[2]^2 * κ²n[1]) / denominator)
-    poles = map(
-        candidate -> begin
-            a = σ̃n[2] * sqrt(candidate^2 + κ²n[1])
-            b = σ̃n[1] * sqrt(candidate^2 + κ²n[2])
-            return !iszero(denominator) && abs(a + b) <= sqrt(eps(R)) * (abs(a) + abs(b)) ?
-                   candidate : zero(candidate)
-        end,
-        candidates)
-    scales = (abs(nominal(κ[2] * σ̃[1] / σ̃[2])),
-        abs(nominal(κ[1] * σ̃[2] / σ̃[1])))
+    ŷ = (buffers.earth.ŷ[1], buffers.earth.ŷ[2])
+    ẑ = (buffers.earth.ẑ[1], buffers.earth.ẑ[2])
+    κ = (buffers.earth.κ[1], buffers.earth.κ[2])
+    # The magnetic and electric denominators in the roots.
+    Δẑ, Δŷ = (ẑ[2], ẑ[1]), (ŷ[2], ŷ[1])
     # The state of each cable.
     for i in eachindex(input.radius)
         t = min(input.earth_layer[i], 2)
@@ -175,7 +322,7 @@ function to_buffer!(f::Formula{:martins2026}, buffers, input::CoaxialInput, medi
         block.ξ[i] = ξ
         block.scaling[i] = abs(real(ξ))
         block.W[i] = besselix(0, ξ)
-        block.F[i] = 2 * (one(s) * π) * σ̃[t] * input.radius[i]^2 *
+        block.F[i] = 2 * (one(s) * π) * ŷ[t] * input.radius[i]^2 *
                      (if abs(nominal(ξ)) < 1e-3
                          begin
                              x2 = ξ * ξ
@@ -184,9 +331,10 @@ function to_buffer!(f::Formula{:martins2026}, buffers, input::CoaxialInput, medi
                      else
                          besselix(1, ξ) / (ξ * besselix(0, ξ))
                      end)
-        block.i0minus[i] = i0m1(ξ)
+        # I₀(ξ) − 1 scaled as W, without the cancellation of the difference near ξ = 0.
+        block.i0minus[i] = abs(nominal(ξ)) > 0.5 ? block.W[i] - exp(-block.scaling[i]) :
+                           i0m1(ξ) * exp(-block.scaling[i])
     end
-    medium = (; κ², μ, σ̃)
     πT = one(s) * π
     for j in eachindex(input.radius), i in eachindex(input.radius)
 
@@ -196,279 +344,155 @@ function to_buffer!(f::Formula{:martins2026}, buffers, input::CoaxialInput, medi
         h_j = abs(input.y[j])
         r = input.radius[i]
         y = abs(input.x[i] - input.x[j])
-        zero_r = zero(r)
-        scaling_i = block.scaling[i]
-        scaling_j = block.scaling[j]
-        pair = (; t, s = u, h_i, h_j, y, r, logscale = scaling_i + scaling_j,
-            scaling_j, i0minus_i = block.i0minus[i])
+        # The vertical distance of a term in each medium, from the source to the target.
+        h_ts = ntuple(m -> (m == t) * h_i + (m == u) * h_j, 2)
+        w = block.scaling[i] + block.scaling[j]
         # The direct and image term of two cables in one medium, averaged over the
         # circumference of the receiver and scaled as the source column.
         Λ_ij = if t == u
+            D = hypot(input.x[i] - input.x[j], input.y[i] - input.y[j])
             D′ = hypot(input.x[i] - input.x[j], h_i + h_j)
-            exp(scaling_j) * (i == j ? Λ(f, Val(:self), κ[t], r, h_i) :
-             Λ(f, Val(:mutual), κ[t], r,
-                hypot(input.x[i] - input.x[j], input.y[i] - input.y[j]), D′))
+            exp(block.scaling[j]) * Λ(f, κ[t], r, D, D′)
         else
             zero(s)
         end
-        # The magnetic, electric and voltage terms share the heights and the path.
-        height = h_i + h_j
-        sL̃ = s / πT * block.W[i] *
+        # `ẑ₁ ẑ₂ / Δẑ` from the source to the target
+        sL̃ = block.W[i] / πT *
               first(integrate(
-                  SpectralIntegral(
-                      λ -> f(Val(:J), λ, medium, pair),
-                      buffers,
-                      κ,
-                      poles,
-                      scales,
-                      height,
-                      y + zero_r),
-                  section.method,
-                  section,
-                  buffers))
-        t == u && (sL̃ += s * μ[t] / (2πT) * Λ_ij)
+            SommerfeldIntegral(κ, y, (c = ẑ[1] * ẑ[2], d = (Δẑ,), h = h_ts, w)),
+            section.method, section, buffers))
+        t == u && (sL̃ += ẑ[t] / (2πT) * Λ_ij)
         Φ̃ = zero(sL̃)
         if !iszero(Γ)
+            # `(ẑ₁ a₁ + ẑ₂ a₂) / (Δẑ Δŷ)` from the source to the target
             Φ̃ = s / πT * block.W[i] *
                  first(integrate(
-                     SpectralIntegral(
-                         λ -> f(Val(:M), λ, medium, pair),
-                         buffers,
-                         κ,
-                         poles,
-                         scales,
-                         height,
-                         y + zero_r),
-                     section.method,
-                     section,
-                     buffers))
-            t == u && (Φ̃ += s / (2πT * σ̃[t]) * Λ_ij)
+                     SommerfeldIntegral(
+                         κ, y, (n = (ẑ[1], ẑ[2]), d = (Δẑ, Δŷ), h = h_ts, w)),
+                     section.method, section, buffers))
+            t == u && (Φ̃ += s / (2πT * ŷ[t]) * Λ_ij)
         end
         K̃_ij = sL̃ - Γ^2 / s * Φ̃
-        combined = t == 1 && abs(real(nominal(block.ξ[i]))) < 300
-        P̃_ij = if combined
-            # The potential of the air receiver to the interface, its two terms combined.
-            s / πT * first(integrate(
-                SpectralIntegral(
-                    λ -> f(Val(:Θ), λ, medium, pair),
-                    buffers,
-                    κ,
-                    poles,
-                    scales,
-                    h_j - h_j / 2,
-                    y + r),
-                section.method,
-                section,
-                buffers))
-        else
-            s / πT * block.W[i] *
-            first(integrate(
-                SpectralIntegral(
-                    λ -> f(Val(:P̃), λ, medium, pair),
-                    buffers,
-                    κ,
-                    poles,
-                    scales,
-                    height,
-                    y + zero_r),
-                section.method,
-                section,
-                buffers))
-        end
-        t == u && (P̃_ij += s / (2πT * σ̃[t]) * Λ_ij)
-        if t == 1 && !combined
-            # The potential of the interface below the air receiver.
-            P̃_ij += s / πT * first(integrate(
-                SpectralIntegral(
-                    λ -> f(Val(:Θ), Val(:interface), λ, medium, pair),
-                    buffers,
-                    κ,
-                    poles,
-                    scales,
-                    h_j,
-                    y + r),
-                section.method,
-                section,
-                buffers))
-        end
         block.K̃[i, j] = K̃_ij
-        block.P̃[i, j] = P̃_ij
         block.T[i, j] = (i == j ? inv(block.W[i]) : zero(K̃_ij)) - block.F[i] * K̃_ij
     end
     # The currents close on the circumferences.
     copyto!(block.factor, transpose(block.T))
-    factor = lu!(block.factor)
-    copyto!(block.rhs, transpose(block.P̃))
+    factor = factorize!(block.factor, block.pivots)
+    copyto!(block.rhs, transpose(block.K̃))
     ldiv!(factor, block.rhs)
-    copyto!(block.Pg, transpose(block.rhs))
-    @. block.Zg = block.K̃ + Γ^2 / s * block.P̃
-    copyto!(block.rhs, transpose(block.Zg))
-    ldiv!(factor, block.rhs)
-    copyto!(block.Zg, transpose(block.rhs))
-    return buffers
-end
-
-function (::Formula{:martins2026})(::Val{:J}, λ, medium, pair)
-    (; κ², μ) = medium
-    (; t, h_i, h_j, y, logscale) = pair
-    u = pair.s
-    height = h_i + h_j
-    a = (sqrt(λ^2 + κ²[1]), sqrt(λ^2 + κ²[2]))
-    exponent = logscale -
-               h_i * (iszero(κ²[t]) ? zero(a[t]) : κ²[t] / (a[t] + λ)) -
-               h_j * (iszero(κ²[u]) ? zero(a[u]) : κ²[u] / (a[u] + λ))
-    amplitude = μ[1] * μ[2] / (μ[2] * a[1] + μ[1] * a[2])
-    value = amplitude * (exp(exponent - (height + im * y) * λ) +
-             exp(exponent - (height - im * y) * λ)) / 2
-    isfinite(value) ||
-        throw(DomainError((λ, value), "nonfinite weighted earth kernel"))
-    return value
-end
-
-function (::Formula{:martins2026})(::Val{:M}, λ, medium, pair)
-    (; κ², μ, σ̃) = medium
-    (; t, h_i, h_j, y, logscale) = pair
-    u = pair.s
-    height = h_i + h_j
-    a = (sqrt(λ^2 + κ²[1]), sqrt(λ^2 + κ²[2]))
-    exponent = logscale -
-               h_i *
-               (iszero(κ²[t]) ? zero(a[t]) : κ²[t] / (a[t] + λ)) -
-               h_j *
-               (iszero(κ²[u]) ? zero(a[u]) : κ²[u] / (a[u] + λ))
-    amplitude = (μ[1] * a[1] + μ[2] * a[2]) /
-                ((μ[2] * a[1] + μ[1] * a[2]) *
-                 (σ̃[2] * a[1] + σ̃[1] * a[2]))
-    value = amplitude * (exp(exponent - (height + im * y) * λ) +
-             exp(exponent - (height - im * y) * λ)) / 2
-    isfinite(value) ||
-        throw(DomainError((λ, value), "nonfinite weighted earth kernel"))
-    return value
-end
-
-function (::Formula{:martins2026})(::Val{:Θ}, λ, medium, pair)
-    (; κ², σ̃) = medium
-    (; h_i, h_j, y, r, scaling_j, i0minus_i) = pair
-    u = pair.s
-    padding = h_j / 2
-    a0 = sqrt(λ^2 + κ²[1])
-    ag = sqrt(λ^2 + κ²[2])
-    aq = u == 1 ? a0 : ag
-    exponent = scaling_j - h_j * (iszero(κ²[u]) ? zero(aq) : κ²[u] / (aq + λ))
-    amplitude = ag * (if iszero(a0)
-        argument = r * λ
-        j0 = exp(-padding * λ + abs(imag(argument))) *
-             besseljx(0, argument)
-        -h_i * j0
-    elseif abs(nominal(r * λ)) < 0.5
-        jminus = i0m1(im * (r * λ))
-        envelope = exp(-padding * λ)
-        envelope *
-        (i0minus_i * exp(-h_i * a0) + expm1(-h_i * a0) - jminus) /
-        a0
-    else
-        argument = r * λ
-        envelope = exp(-padding * λ + abs(imag(argument)))
-        scaled = iszero(abs(nominal(envelope))) ? zero(envelope) :
-                 envelope * besseljx(0, argument)
-        ((one(i0minus_i) + i0minus_i) * exp(-padding * λ - h_i * a0) -
-         scaled) /
-        a0
-    end) / (σ̃[2] * a0 + σ̃[1] * ag)
-    value = amplitude *
-            (exp(exponent - ((h_j - padding) + im * y) * λ) +
-             exp(exponent - ((h_j - padding) - im * y) * λ)) / 2
-    isfinite(value) ||
-        throw(DomainError((λ, value), "nonfinite weighted earth kernel"))
-    return value
-end
-
-function (::Formula{:martins2026})(::Val{:P̃}, λ, medium, pair)
-    (; κ², σ̃) = medium
-    (; t, h_i, h_j, y, logscale) = pair
-    u = pair.s
-    height = h_i + h_j
-    a = (sqrt(λ^2 + κ²[1]), sqrt(λ^2 + κ²[2]))
-    exponent = logscale -
-               h_i * (iszero(κ²[t]) ? zero(a[t]) : κ²[t] / (a[t] + λ)) -
-               h_j * (iszero(κ²[u]) ? zero(a[u]) : κ²[u] / (a[u] + λ))
-    amplitude = (t == 2 ? a[1] / a[2] : a[2] / a[1]) /
-                (σ̃[2] * a[1] + σ̃[1] * a[2])
-    value = amplitude * (exp(exponent - (height + im * y) * λ) +
-             exp(exponent - (height - im * y) * λ)) / 2
-    isfinite(value) ||
-        throw(DomainError((λ, value), "nonfinite weighted earth kernel"))
-    return value
-end
-
-function (::Formula{:martins2026})(::Val{:Θ}, ::Val{:interface}, λ, medium, pair)
-    (; κ², σ̃) = medium
-    (; h_j, y, r, scaling_j) = pair
-    u = pair.s
-    a = (sqrt(λ^2 + κ²[1]), sqrt(λ^2 + κ²[2]))
-    exponent = scaling_j -
-               h_j * (iszero(κ²[u]) ? zero(a[u]) : κ²[u] / (a[u] + λ))
-    amplitude = -a[2] / (a[1] * (σ̃[2] * a[1] + σ̃[1] * a[2]))
-    growth = abs(imag(r * λ))
-    value = amplitude * (exp(exponent - (h_j + im * y) * λ + growth) +
-             exp(exponent - (h_j - im * y) * λ + growth)) / 2
-    isfinite(value) ||
-        throw(DomainError((λ, value), "nonfinite weighted earth kernel"))
-    return (iszero(abs(nominal(value))) ? value :
-            value * besseljx(0, r * λ))
-end
-
-function (f::Formula{:martins2026})(::Val{:Z}, ::Val{:self}, i, buffers, input, media, s, k)
-    from_buffer(f, buffers).Zg[i, i]
-end
-
-function (f::Formula{:martins2026})(
-        ::Val{:Z}, ::Val{:mutual}, i, j, buffers, input, media, s, k)
-    from_buffer(f, buffers).Zg[i, j]
-end
-
-function (f::Formula{:martins2026})(::Val{:P}, ::Val{:self}, i, buffers, input, media, s, k)
-    from_buffer(f, buffers).Pg[i, i]
-end
-
-function (f::Formula{:martins2026})(
-        ::Val{:P}, ::Val{:mutual}, i, j, buffers, input, media, s, k)
-    from_buffer(f, buffers).Pg[i, j]
+    copyto!(M, transpose(block.rhs))
+    return M
 end
 
 """
 $(TYPEDSIGNATURES)
 
-Evaluate the modified Bessel difference without subtraction near zero:
-
-```math
-I_0(z)-1=\\sum_{n=1}^{\\infty}\\frac{(z^2/4)^n}{(n!)^2}.
-```
-
-Here ``I_0`` is the modified Bessel function of order zero. For nominal ``|z|\\leq0.5``,
-sum at most 1000 terms and stop when another term leaves the sum unchanged. Otherwise,
-evaluate ``e^{|\\operatorname{Re}z|}I_{0,\\mathrm{scaled}}(z)-1`` with the exponentially
-scaled Bessel function.
+Compute the earth-return impedances and potential coefficients of the cables at one
+frequency by the formula `Formula{:martins2026}`, whose equations are in the
+docstring of [`Formula(::Val{:martins2026})`](@ref). The longitudinal wavenumber is
+`buffers.Γx[]`. The fill writes the term of the modal equation, ``\\tilde{\\mathbf K}
+\\mathbf T^{-1}``, by [`modal!`](@ref) into `martins2026.Zg` first, then the potential
+coefficients ``\\mathbf P_g = \\tilde{\\mathbf P} \\mathbf T^{-1}`` into `martins2026.Pg`. The
+impedance entry adds the voltage reference, ``\\mathbf Z_g = \\tilde{\\mathbf K} \\mathbf
+T^{-1} + (\\Gamma_x^2 / s) \\mathbf P_g``. The results and the shared state of the two
+quantities stay in `buffers.martins2026`, which the entries read.
 
 # Arguments
 
-- `z`: Bessel argument in \\[dimensionless\\].
+- `f`: earth-return formula `Formula{:martins2026}` with integration controls.
+- `buffers`: computation arrays with `Γx`, `integral`, and `martins2026`.
+- `input`: cable centers and outer radii.
+- `media`: air and earth records with resistivity `rho` in \\[Ω·m\\] and relative `eps_r`,
+  `mu_r` \\[dimensionless\\].
+- `s`: complex frequency, `j 2π f`, \\[1/s\\].
 
 # Returns
 
-- The difference ``I_0(z)-1``, in \\[dimensionless\\].
+- `buffers`, with `martins2026.Zg`, the term ``\\tilde{\\mathbf K} \\mathbf T^{-1}``
+  \\[Ω/m\\], `martins2026.Pg` \\[m/F\\], and their shared state filled.
+
+# Errors
+
+- Throws `DomainError` for a nonfinite integral, or a spectral path whose geometric weight
+  grows.
 """
-function i0m1(z)
-    if abs(nominal(z)) > 0.5
-        return besselix(0, z) * exp(abs(real(z))) - one(z)
+function to_buffer!(f::Formula{:martins2026}, buffers, input::CoaxialInput, media, s)
+    block = from_buffer(f, buffers)
+    section = f.options.integral
+    modal!(f, block.Zg, buffers, input, media, s)
+    # The medium state of the air and of the earth.
+    ŷ = (buffers.earth.ŷ[1], buffers.earth.ŷ[2])
+    κ = (buffers.earth.κ[1], buffers.earth.κ[2])
+    # The forms of the two roots and the electric denominators in the roots.
+    a₁, a₂ = (1, 0), (0, 1)
+    Δŷ = (ŷ[2], ŷ[1])
+    πT = one(s) * π
+    for j in eachindex(input.radius), i in eachindex(input.radius)
+
+        t = min(input.earth_layer[i], 2)
+        u = min(input.earth_layer[j], 2)
+        h_i = abs(input.y[i])
+        h_j = abs(input.y[j])
+        r = input.radius[i]
+        y = abs(input.x[i] - input.x[j])
+        # The vertical distance of a term in each medium: from the source to the target, and
+        # from the source to the interface.
+        h_ts = ntuple(m -> (m == t) * h_i + (m == u) * h_j, 2)
+        h_s = ntuple(m -> (m == u) * h_j, 2)
+        w = block.scaling[i] + block.scaling[j]
+        # The direct and image term of two cables in one medium, averaged over the
+        # circumference of the receiver and scaled as the source column.
+        Λ_ij = if t == u
+            D = hypot(input.x[i] - input.x[j], input.y[i] - input.y[j])
+            D′ = hypot(input.x[i] - input.x[j], h_i + h_j)
+            exp(block.scaling[j]) * Λ(f, κ[t], r, D, D′)
+        else
+            zero(s)
+        end
+        P̃_ij = if t == 1
+            # The potential of the air receiver to the interface, `a₂ / (a₁ Δŷ)` in three terms.
+            # The first has the mean I₀ − 1 at the receiver. The second is the vertical from the
+            # interface to the receiver, and the third has the mean J₀ − 1 at the interface.
+            s / πT * first(integrate(
+                SommerfeldIntegral(κ, y,
+                    (c = block.i0minus[i], n = a₂, d = (a₁, Δŷ), h = h_ts, w),
+                    (c = -1, n = a₂, d = (a₁, Δŷ), h = h_s, Δh = (h_i, 0),
+                        w = block.scaling[j]),
+                    (c = -1, n = a₂, d = (a₁, Δŷ), h = h_s, Δr = r, w = block.scaling[j])),
+                section.method, section, buffers))
+        else
+            # `a₁ / (a₂ Δŷ)` from the source to the target
+            s / πT * block.W[i] *
+            first(integrate(
+                SommerfeldIntegral(κ, y, (n = a₁, d = (a₂, Δŷ), h = h_ts, w)),
+                section.method, section, buffers))
+        end
+        t == u && (P̃_ij += s / (2πT * ŷ[t]) * Λ_ij)
+        # A receiver in the air adds the voltage of the vertical below it, from infinite depth
+        # to the interface: `a₁ / (a₂ Δŷ)` with the mean J₀. Every voltage refers to that depth.
+        if t == 1
+            P̃_ij += s / πT * first(integrate(
+                SommerfeldIntegral(
+                    κ, y, (n = a₁, d = (a₂, Δŷ), h = h_s, r, w = block.scaling[j])),
+                section.method, section, buffers))
+        end
+        block.P̃[i, j] = P̃_ij
     end
-    term = z * z / 4
-    result = term
-    for n in 2:1000
-        term *= (z / (2n))^2
-        next = result + term
-        next == result && return next
-        result = next
-    end
-    return result
+    # The voltages close on the circumferences with the currents of the term.
+    copyto!(block.factor, transpose(block.T))
+    factor = factorize!(block.factor, block.pivots)
+    copyto!(block.rhs, transpose(block.P̃))
+    ldiv!(factor, block.rhs)
+    copyto!(block.Pg, transpose(block.rhs))
+    return buffers
+end
+
+function (f::Formula{:martins2026})(::Val{:Z}, i, j, buffers, input, media, s)
+    block = from_buffer(f, buffers)
+    return block.Zg[i, j] + buffers.Γx[]^2 / s * block.Pg[i, j]
+end
+
+function (f::Formula{:martins2026})(::Val{:P}, i, j, buffers, input, media, s)
+    from_buffer(f, buffers).Pg[i, j]
 end

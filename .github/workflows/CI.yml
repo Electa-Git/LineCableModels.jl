@@ -17,7 +17,7 @@ jobs:
     if: ${{ !contains(github.event.head_commit.message, 'skip ci') }}
     name: Julia ${{ matrix.version }} - ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 90
     permissions: # The Julia cache step deletes the old caches that it created.
       actions: write
       contents: read
@@ -78,16 +78,27 @@ jobs:
             using LineCableModels
             @assert Base.get_extension(LineCableModels, :LineCableModelsGmshExt) === nothing
             @assert Base.get_extension(LineCableModels, :LineCableModelsMeasurementsExt) === nothing
+            @assert Base.get_extension(LineCableModels, :LineCableModelsForwardDiffExt) === nothing
+            @assert Base.get_extension(LineCableModels, :LineCableModelsIntervalArithmeticExt) === nothing
+            @assert Base.get_extension(LineCableModels, :LineCableModelsMakieExt) === nothing
             Pkg.add("Measurements")
             using Measurements
             @assert Base.get_extension(LineCableModels, :LineCableModelsMeasurementsExt) !== nothing
+            Pkg.add("ForwardDiff")
+            using ForwardDiff
+            @assert Base.get_extension(LineCableModels, :LineCableModelsForwardDiffExt) !== nothing
+            Pkg.add("IntervalArithmetic")
+            using IntervalArithmetic
+            @assert Base.get_extension(LineCableModels, :LineCableModelsIntervalArithmeticExt) === nothing
+            Pkg.add("Arblib")
+            using Arblib
+            @assert Base.get_extension(LineCableModels, :LineCableModelsIntervalArithmeticExt) !== nothing
             @assert Base.get_extension(LineCableModels, :LineCableModelsGmshExt) === nothing
             Pkg.add("Gmsh")
             using Gmsh
             @assert Base.get_extension(LineCableModels, :LineCableModelsGmshExt) === nothing
-            # Interim until getdp_jll is in General.
-            Pkg.add(url = "https://github.com/amaurigmartins/getdp_jll.jl")
-            using Gmsh, getdp_jll
+            Pkg.add("GetDP_jll")
+            using Gmsh, GetDP_jll
             @assert Base.get_extension(LineCableModels, :LineCableModelsGmshExt) !== nothing
           '
   prose:
@@ -101,6 +112,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
+          fetch-depth: 0 # The report of added waivers reads the base commit.
       - uses: julia-actions/setup-julia@v3
         with:
           version: '1.12'
@@ -109,6 +121,20 @@ jobs:
           cache-compiled: 'false'
           save-always: 'false'
           delete-old-caches: 'false'
+      - name: Report added waivers
+        continue-on-error: true
+        shell: bash
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$BASE" || "$BASE" =~ ^0+$ ]] || ! git cat-file -e "$BASE^{commit}" 2> /dev/null; then
+            echo "No base commit to compare the waivers with."
+            exit 0
+          fi
+          base="$RUNNER_TEMP/waivers-base.toml"
+          git show "$BASE:.github/waivers.toml" > "$base" 2> /dev/null || rm -f "$base"
+          julia --startup-file=no .github/prose/waivers-added.jl "$base" .github/waivers.toml
       - name: Instantiate documentation
         run: julia --project=docs --color=yes -e 'using Pkg; Pkg.instantiate()'
       - name: Generate package-server usage map
@@ -159,7 +185,7 @@ jobs:
         run: |
           set -euo pipefail
           mapfile -t files < "$RUNNER_TEMP/prose-reports/vale-files.txt"
-          vale --no-global --config=.github/prose/vale.ini --no-color "${files[@]}" 2>&1 | tee "$RUNNER_TEMP/prose-reports/vale.log"
+          julia --startup-file=no .github/prose/vale-unwrapped.jl --no-global --config=.github/prose/vale.ini --no-color "${files[@]}" 2>&1 | tee "$RUNNER_TEMP/prose-reports/vale.log"
       - name: Check spelling with cspell
         if: ${{ !cancelled() && steps.prose_tools.outcome == 'success' && steps.prose_inputs.outcome == 'success' }}
         shell: bash

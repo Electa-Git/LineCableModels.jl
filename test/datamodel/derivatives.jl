@@ -1,0 +1,186 @@
+using LineCableModels.BaseGeometry: Contour, Arc, parameter, power_diagram
+using LineCableModels.DataModel: SectorShaped
+
+@testset "DataModel derivatives" begin
+    @testset "a centered shape carries the derivatives of its radii" begin
+        @test ForwardDiff.derivative(r -> support(Circular(r)), 0.01) == 1
+        @test ForwardDiff.derivative(r -> support(Tubular(5e-3, r)), 0.01) == 1
+        @test ForwardDiff.derivative(r -> distance(Circular(r)), 0.01) == 0
+        @test ForwardDiff.derivative(r -> distance(Tubular(r, 2e-2)), 0.01) == 1
+    end
+
+    @testset "a shape off the origin carries the derivative of its radius" begin
+        at = Placement(0.05, 0.0)
+        @test ForwardDiff.derivative(r -> support(Circular(r, at)), 0.01) == 1
+        @test ForwardDiff.derivative(r -> distance(Circular(r, at)), 0.01) == -1
+    end
+
+    @testset "the distance of a placement is the hypot of its position" begin
+        for (x, y) in ((0.0, 0.0), (-0.0, 0.0), (0.0, -0.0), (3e-3, -4e-3), (1e-300, 0.0))
+            @test distance(Placement(x, y)) === hypot(x, y)
+        end
+    end
+
+    @testset "a contour about the origin carries the derivatives of its radii" begin
+        @test ForwardDiff.derivative(r -> support(Contour(Circular(r))), 0.01) == 1
+        @test ForwardDiff.derivative(r -> distance(Contour(Tubular(1e-3, r))), 2e-3) == 0
+        @test ForwardDiff.derivative(
+            r -> distance(Contour(SectorShaped(0, r, π / 3, 0, 0, Placement(0, 0)))), 10e-3) ==
+              0
+    end
+
+    @testset "a sector with its apex on the origin has a finite derivative of its distance" begin
+        @test isfinite(ForwardDiff.derivative(
+            r -> distance(SectorShaped(0, r, 2π / 3, 0, 0, Placement(0, 0))), 10e-3))
+    end
+
+    @testset "a center on the origin has a zero derivative of its distance" begin
+        @test ForwardDiff.derivative(s -> distance(Placement(s, 0.0)), 0.0) == 0
+    end
+
+    # Julia 1.12.7 with ForwardDiff 1.4.7 on x86_64 Linux gave relative differences
+    # below 1e-15 at 50 Hz.
+    @testset "a tube at zero inner radius has the solid value and zero derivative" begin
+        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
+        polymer = Material(:insulator, 1.0e14, 2.3)
+        solid,
+        tube = map((Circular(10e-3), Tubular(ForwardDiff.Dual(0.0, 1.0), 10e-3))) do shape
+            design = build(CableDesign, "solid_tube",
+                Terminal(:core, Region(:core_metal, shape, copper)),
+                Region(:ins, Offset(8e-3), polymer))
+            system = build(CableSystem, [design], [Placement(0.0, -1.0)];
+                connections = [(core = 1,)], id = "solid_tube", line_length = 1000.0)
+            return compute(
+                LineParametersProblem(system, homogeneous(rho = 100.0);
+                    frequencies = [50.0]), CoaxialFormulation())
+        end
+        for (Q, Q0) in ((tube.Z, solid.Z), (tube.Y, solid.Y)), part in (real, imag)
+
+            @test ForwardDiff.value(part(Q[1, 1, 1])) ≈ part(Q0[1, 1, 1]) rtol=1e-15
+            @test ForwardDiff.partials(part(Q[1, 1, 1]))[1] == 0
+        end
+    end
+
+    # On Julia 1.12.7, x86_64 Linux, indices 2, 3, 37, 204 and 399 gave negative
+    # residues in the 400-radius scan. ForwardDiff 1.4.7 at 50 Hz and h = 1e-5r
+    # gave a maximum relative error of 8.90e-10 against central differences.
+    @testset "a solid core off the origin carries its radius derivative" begin
+        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
+        polymer = Material(:insulator, 1.0e14, 2.3)
+        for r in range(1e-3, 60e-3; length = 400)[[1, 2, 3, 37, 204, 399, 400]]
+            h = 1e-5 * r
+            zr, zx,
+            zp,
+            zm = map(((ForwardDiff.Dual(r, 1.0),
+                    ForwardDiff.Dual(20e-3 + r, 1.0)),
+                (r, ForwardDiff.Dual(20e-3 + r, 1.0)),
+                (r + h, 20e-3 + r + h), (r - h, 20e-3 + r - h))) do (radius, x)
+                design = build(CableDesign, "solid_core",
+                    Terminal(:core,
+                        Region(:core_metal, Circular(radius, Placement(x, 0.0)), copper)),
+                    Region(:ins, Offset(8e-3), polymer))
+                system = build(CableSystem, [design], [Placement(0.0, -1.0)];
+                    connections = [(core = 1,)], id = "solid_core", line_length = 1000.0)
+                return compute(
+                    LineParametersProblem(system, homogeneous(rho = 100.0);
+                        frequencies = [50.0]),
+                    CoaxialFormulation()).Z[1, 1, 1]
+            end
+            difference = (zp - zm) / (2h)
+            for part in (real, imag)
+                @test abs(ForwardDiff.partials(part(zr))[1] / part(difference) - 1) <= 1e-9
+                @test ForwardDiff.partials(part(zx))[1] == 0
+            end
+        end
+    end
+
+    let copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393),
+        air = Material(:insulator, 1.0e14, 1, 1, 20, 0), δ = ForwardDiff.Dual(0.0, 1.0)
+
+        function wired(fill, wire)
+            return Terminal(:core,
+                Group(Region(:fill, Circular(fill), air),
+                    Repeat(CircularPattern(6; r = 2.0e-3), Region(:wire, Circular(wire), copper))))
+        end
+        rod(tag, r) = Terminal(tag, Region(tag, Circular(r), copper))
+        r, w, x = 3.0e-3, 0.9e-3, 10.0e-3
+        a, b = Placement(x, 0.0), Placement(-x, 0.0)
+        cases = (
+            "a core with an exact fill around dual wires" => (a => wired(r, w + δ),),
+            "a core with a dual fill around exact wires" => (a => wired(r + δ, w),),
+            "an exact core and a dual core" => (a => rod(:a, r), b => rod(:b, r + δ)),
+            "a core at a dual placement" => (Placement(x + δ, 0.0) => wired(r, w),),
+            "an exact core and a core at a dual placement" => (
+                a => rod(:a, r), Placement(-x + δ, 0.0) => rod(:b, r)))
+        @testset "an enclosure of $name has the dual type in each of its regions" for (
+            name,
+            components) in cases
+
+            design = build(CableDesign, name,
+                Enclosure(Region(:filler, Circular(30.0e-3), air), components...))
+            @test eltype(design) == typeof(δ)
+            @test all(placed -> eltype(placed.shape) == typeof(δ), design.regions)
+            @test make_blueprint(design) isa LineCableModels.CableBlueprint
+        end
+    end
+
+    @testset "the parameter of an arc at its start has the derivative of the angle" begin
+        arc = Arc(Placement(0.0, 0.0, 3π / 2), 5.0e-3, π / 4)
+        @test ForwardDiff.derivative(θ -> parameter(arc, θ), 3π / 2) ≈ 4 / π rtol = 1e-15
+    end
+
+    @testset "a cell with a face through the origin has finite derivatives" begin
+        cells = power_diagram(Contour(Circular(ForwardDiff.Dual(3.0e-3, 1.0))),
+            [(ForwardDiff.Dual(x, 0.0), ForwardDiff.Dual(0.0, 0.0))
+             for x in (-1.0e-3, 1.0e-3)],
+            fill(ForwardDiff.Dual(0.0, 0.0), 2))
+        @test all(ForwardDiff.partials(area(cell))[1] ≈ π * 3.0e-3 for cell in cells)
+    end
+
+    # Julia 1.12.7 with ForwardDiff 1.4.7 on x86_64 Linux gave relative differences of at
+    # most 5.0e-9 against central differences at h = 1e-5 of the radius.
+    @testset "a pressed strand carries the derivatives of its wires and its container" begin
+        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
+        air = Material(:insulator, Inf)
+        # The relative permeability in the blueprint of the strand reads the places of the
+        # pressed wires.
+        function μ(a, R)
+            design = build(CableDesign, "pressed",
+                Terminal(:core,
+                    stranded(copper; shape = Circular(a), n = (1, 6), lay = LayRatio(12),
+                        boundary = Circular(R), fill = air,
+                        packing = PowerDiagram())))
+            return make_blueprint(design).material[1].mu_r
+        end
+        a, R = 1.05e-3, 2.8 * 1.05e-3
+        for (f, x) in ((x -> μ(x, R), a), (x -> μ(a, x), R))
+            h = 1e-5 * x
+            @test ForwardDiff.derivative(f, x) ≈ (f(x + h) - f(x - h)) / 2h rtol = 1e-6
+        end
+    end
+
+    # Julia 1.12.7 with ForwardDiff 1.4.7 on x86_64 Linux gave relative differences of at
+    # most 1.2e-8 against central differences at h = 1e-7 of the radius. At h = 1e-5 they
+    # were 5.1e-4. The central difference converges to the derivative as h falls.
+    @testset "a packed strand carries the derivatives of its wires and its container" begin
+        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
+        air = Material(:insulator, Inf)
+        # The relative permeability in the blueprint of the strand reads the places of the
+        # packed wires.
+        function μ(a, R)
+            sector = LineCableModels.SectorShaped(
+                0, R, deg2rad(119.0), 1.1e-3 / sind(60), 1.02e-3, Placement(0, 0))
+            design = build(CableDesign, "packed",
+                Terminal(:core,
+                    stranded(
+                        copper; shape = Circular(a), n = (1, 6, 12), lay = LayRatio(12),
+                        boundary = sector, fill = air)))
+            return make_blueprint(design).material[1].mu_r
+        end
+        a, R = 1.0e-3, 10.24e-3
+        for (f, x) in ((x -> μ(x, R), a), (x -> μ(a, x), R))
+            h = 1e-7 * x
+            @test ForwardDiff.derivative(f, x) ≈ (f(x + h) - f(x - h)) / 2h rtol = 1e-6
+        end
+    end
+end

@@ -8,7 +8,7 @@ temperature and the frequencies of interest, and by a formulation, which selects
 
 ## Documentation outline
 
-- [Examples](examples.md): construction of four cable systems and computation of their line
+- [Examples](examples.md): construction of five cable systems and computation of their line
   parameters.
 - [Cable data model](data-model.md): materials, shapes, cable parts, designs and systems.
 - [Line parameters](computing.md): problems, formulations, computations and results.
@@ -83,10 +83,11 @@ add a backend or a number type to the same problems and results.
 
 ### Gmsh.jl
 
-Finite-element capabilities are introduced with `using Gmsh, getdp_jll`, which loads the
-finite-element extension. Gmsh.jl provides the Gmsh library that meshes the cross-section,
-and getdp_jll provides the GetDP 3.5.0 executable that solves the field equations in complex
-arithmetic. A build of your own is selected through getdp_jll's `getdp_path` preference,
+Finite-element capabilities are introduced with `using Gmsh, GetDP_jll`, which loads the
+finite-element extension. Its `OpenBLAS32_jll` and `OpenBLAS_jll` triggers load automatically.
+Gmsh.jl provides the Gmsh library that meshes the cross-section,
+and `GetDP_jll` provides the GetDP executable that solves the field equations in complex
+arithmetic. A build of your own is selected through `GetDP_jll`'s `getdp_path` preference,
 and the same problem is computed by `compute(problem, FEM())`. The
 [finite-element guide](fem.md) describes the options of the backend, its run directory and
 its accuracy on the reference systems.
@@ -94,7 +95,7 @@ its accuracy on the reference systems.
 ### Measurements.jl
 
 Uncertainty quantification is introduced with `using Measurements`. Any input of the problem
-can then be given as an uncertain value, such as `Circle(4.0e-3 ± 1.0e-5)`. The resulting `Z`
+can then be given as an uncertain value, such as `Circular(4.0e-3 ± 1.0e-5)`. The resulting `Z`
 and `Y` have uncertain real and imaginary parts, which the extension propagates linearly
 through every formula. The [uncertainty quantification guide](uncertainty.md) describes the propagation and the
 tests that verify it.
@@ -104,8 +105,7 @@ tests that verify it.
 Many further features have already been prototyped, tested and validated in the development
 versions of the package, and are being progressively migrated to the stable release. These include:
 
-- **Cable components.** Pipe-type cables and ducts, sector and Milliken conductors, tapes,
-  rectangular armor wires and compacted conductors.
+- **Cable components.** Rectangular armor wires and compacted conductors.
 - **Line and cable constants.** DC and AC parameters of cable designs, modal decomposition and
   propagation along lines of finite length.
 - **Parametric studies.** Parameter grids, Monte Carlo evaluation, observables, plotting

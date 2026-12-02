@@ -1,4 +1,33 @@
+"""
+    Formula(Val(:lucca1994))
+
+Mutual impedance between a conductor in the air and a conductor in a nonmagnetic earth, by the
+approximation of Lucca [Lucca1994](@cite). Equation (28) of [Ametani2009](@cite) prints the expression.
+With the complex depth ``p = 1 / \\sqrt{s \\mu_0 \\sigma_2}`` \\[m\\]:
+
+```math
+\\begin{aligned}
+V &= h_a + h_g, \\qquad H_c = V + 2 p, \\qquad
+S = \\sqrt{H_c^2 + y_{ij}^2}, \\qquad D = \\sqrt{V^2 + y_{ij}^2}, \\\\
+Z_{g,ij} &= \\frac{s \\mu_0}{2 \\pi} \\left[\\ln\\frac{S}{D}
+    - \\frac{2}{3} \\left(\\frac{p}{S^2}\\right)^3 H_c \\left(H_c^2 - 3 y_{ij}^2\\right)\\right],
+\\end{aligned}
+```
+
+where ``h_a`` is the height of the conductor in the air and ``h_g`` the depth of the conductor in
+the earth \\[m\\]. The horizontal distance is ``y_{ij}`` \\[m\\], and ``\\sigma_2 = 1 / \\rho_2`` \\[S/m\\].
+The formula leaves out the displacement current of the earth. It gives the entries of a mixed pair
+alone, so other formulas fill the air and earth places. A computation warns for a magnetic earth layer.
+
+# Callables
+
+`formula(Val(:Z), i, j, buffers, input, media, s)` returns an entry of ``\\mathbf Z_g``
+\\[Ω/m\\], with `i` the target and `j` the source, in either order of a mixed pair.
+"""
+Formula(::Val{:lucca1994})
+
 defaults(::Type{Formula{:lucca1994}}) = (;)
+domain(::Formula{:lucca1994}) = (mu_r_earth = 1.0 .. 1.0,)
 
 validate(formula::Formula{:lucca1994}, ::typeof(impedance!)) = formula
 function validate(formula::Formula{:lucca1994}, t::Int, s::Int)
@@ -6,35 +35,7 @@ function validate(formula::Formula{:lucca1994}, t::Int, s::Int)
     return formula
 end
 
-"""
-$(TYPEDSIGNATURES)
-
-Refuse a magnetic earth layer: the formula assumes the permeability of vacuum
-on both sides of the interface.
-
-# Arguments
-
-- `problem`: earth layers of the computation.
-- `formula`: earth-return formula `Formula{:lucca1994}` that consumes the problem.
-
-# Returns
-
-- `problem`, unchanged.
-
-# Errors
-
-- Throws `DomainError` for an earth layer whose relative permeability differs from 1.
-"""
-function validate(problem::LineParametersProblem, formula::Formula{:lucca1994})
-    for (k, layer) in enumerate(Base.tail(problem.earth.layers))
-        isone(layer.mu_r) || throw(DomainError(layer.mu_r,
-            "the earth-return formula :lucca1994 holds for a nonmagnetic earth; the earth layer $k has mu_r = $(layer.mu_r)"))
-    end
-    return problem
-end
-
-function (f::Formula{:lucca1994})(
-        ::Val{:Z}, ::Val{:mutual}, i, j, buffers, input, media, s, k)
+function (f::Formula{:lucca1994})(::Val{:Z}, i, j, buffers, input, media, s)
     h_a = max(input.y[i], input.y[j])
     h_g = -min(input.y[i], input.y[j])
     y = abs(input.x[i] - input.x[j])

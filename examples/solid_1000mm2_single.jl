@@ -8,7 +8,7 @@ with a solid aluminum conductor of 1000 mm² and an XLPE insulation 8.3 mm thick
 This example covers:
 
 1. Defining the materials of the cable.
-2. Building the cable design with the [`@cable`](@ref) and [`@terminal`](@ref) blocks.
+2. Building the cable design with the [`@design`](@ref) and [`@terminal`](@ref) blocks.
 3. Examining the equivalent coaxial representation of the design.
 4. Defining the cable system and the line parameters problem.
 5. Computing the line parameters and extracting R, L and C at the power frequency.
@@ -34,7 +34,7 @@ xlpe = Material(:insulator, 1.97e14, 2.5) # [Ω·m]
 #=
 ## Cable design
 
-The [`@cable`](@ref) block lists the parts of the cable from the inside out. The
+The [`@design`](@ref) block lists the parts of the cable from the inside out. The
 [`@terminal`](@ref) block assigns the conductive regions declared inside it to one terminal,
 in this case the core. The [`core`](@ref) builder declares a solid circular conductor by its
 radius, and the [`insulation`](@ref) builder declares a layer by its thickness, placed over
@@ -45,7 +45,7 @@ the outline of the part beneath it.
 core_radius = sqrt(1000.0e-6 / π) # [m]
 
 # Build the cable design and inspect its outer radius:
-design = @cable "solid_1000mm2" begin
+design = @design "solid_1000mm2" begin
     @terminal :core begin
         core(aluminum; r = core_radius, tag = :core_metal)
     end
@@ -58,18 +58,22 @@ r_ex(design.outer) # [m]
 
 Coaxial formulations represent each terminal of the cable by an equivalent tubular
 conductor, with the dielectric layers located between consecutive conductors. The function
-`LineCableModels.flatten` returns this representation of the design, which in this case
-consists of one solid conductor and one insulation layer.
+`make_blueprint` returns this representation of the design as a blueprint. The
+blueprint of this cable consists of one solid conductor and one insulation layer.
 =#
 
-# Equivalent conductor, with radii in m and resistivity in Ω·m:
-blueprint = LineCableModels.flatten(design)
-[(terminal = conductor.terminal, r_in = conductor.r_in, r_ex = conductor.r_ex,
-     rho = conductor.material.rho) for conductor in blueprint.conductors]
+# Conductors of the blueprint of the cable, with radii in m and resistivity in Ω·m:
+blueprint = make_blueprint(design)
+conductors = [(terminal = design.terminals[i].name, r_in = blueprint.r_in[i],
+                  r_ex = blueprint.r_ex[i], rho = blueprint.material[i].rho,
+                  mu_r = blueprint.material[i].mu_r)
+              for i in eachindex(blueprint.r_in)] # [m], [m], [Ω·m], [dimensionless]
 
-# Insulation layer of the core:
-[(conductor = layer.conductor, r_in = layer.r_in, r_ex = layer.r_ex,
-     eps_r = layer.material.eps_r) for layer in blueprint.dielectrics]
+# Dielectric layers of the blueprint, from the inside out:
+layers = [(r_in = blueprint.dielectric_r_in[l], r_ex = blueprint.dielectric_r_ex[l],
+              eps_r = blueprint.dielectric_material[l].eps_r,
+              mu_r = blueprint.dielectric_material[l].mu_r)
+          for l in eachindex(blueprint.dielectric_r_in)] # [m], [m], [dimensionless]
 
 #=
 ## Cable system and problem definition

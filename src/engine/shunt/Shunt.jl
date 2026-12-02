@@ -10,31 +10,51 @@ Compute the potential coefficients inside a cable from the admittivities of its 
 Potential coefficients inside a cable from the series combination of its annular dielectric
 layers [Ametani1980, Ametani2015b](@cite). A layer ``l`` between the radii ``a_l`` and
 ``b_l`` has the coefficient ``p_l``, and the layers ``\\mathcal{L}_i`` in the interval of
-conductor ``i`` add to its own coefficient ``p_i``. In each concentric assembly, with the
-conductors numbered ``1, \\ldots, n`` from the inside out, the entry between conductors
-``i`` and ``j`` sums the own coefficients of the conductors from the outer of the two to the
-outermost one:
+conductor ``i`` add to its own coefficient ``p_i``. Each concentric stack numbers its
+conductors ``1, \\ldots, n`` from the inside out. The entry between conductors
+``i`` and ``j`` sums the own coefficients from the outer of the two to the outermost one:
 
 ```math
-p_l = \\frac{s \\ln(b_l / a_l)}{2 \\pi \\kappa_l}, \\qquad
+p_l = \\frac{s \\ln(b_l / a_l)}{2 \\pi \\hat{y}_l}, \\qquad
 p_i = \\sum_{l \\in \\mathcal{L}_i} p_l, \\qquad
 P_{\\mathrm{in}, ij} = \\sum_{k = \\max(i, j)}^{n} p_k,
 ```
 
-where ``s`` is the complex frequency \\[1/s\\], ``a_l`` and ``b_l`` are in \\[m\\],
-``\\kappa_l`` is the admittivity of the layer \\[S/m\\], and the coefficients are in
-\\[m/F\\]. A layer with ``a_l = 0`` or ``a_l = b_l`` has ``p_l = 0``. Conductors of
-different assemblies have no entry in ``\\mathbf P_\\mathrm{in}``.
+where ``s`` is the complex frequency \\[1/s\\], and ``a_l`` and ``b_l`` are in \\[m\\].
+The layer admittivity ``\\hat{y}_l`` is in \\[S/m\\], and the coefficients are in \\[m/F\\].
+The calculation returns zero at ``a_l = 0`` and evaluates the expression otherwise.
+At ``a_l = b_l``, the expression has value zero. Conductors of different cables have no
+entry in ``\\mathbf P_\\mathrm{in}``.
+
+A stack whose bore holds members adds the coefficients of the gap between them. The
+entries between the conductors of the members ``m`` and ``m'``, each with its members' conductors,
+add
+
+```math
+p_{mm'} = \\frac{s \\ln(c / d_{mm'})}{2 \\pi \\hat{y}_f} + \\sum_l p_l + P_\\beta
+    + \\frac{s}{2 \\pi \\hat{y}_f} A_{mm'},
+```
+
+where ``c`` is the outer radius of the filler, the region around the members, and
+``\\hat{y}_f`` its admittivity. The radius ``d_{mm'}`` is the distance between the axes of
+two members, and ``d_{mm}`` is the outer radius of the interval of ``m``. The sum runs over
+the annuli between the filler and the bore, and ``P_\\beta`` is the sum of the own
+coefficients from the bore outward. The image matrix ``A`` holds the fields that the members
+and the bore return at the orders 1 to the option `order`. The formulation solves it as for
+the impedances, with each conductor an equipotential.
 
 ### Callable
 
-`formula(r_in, r_ex, κ, s)` returns ``p_l`` \\[m/F\\], zero when `r_in` is zero or equals
-`r_ex`.
+`formula(r_in, r_ex, ŷ, s)` returns ``p_l`` \\[m/F\\].
 
 - `r_in`: inner radius of the layer \\[m\\].
 - `r_ex`: outer radius of the layer \\[m\\].
-- `κ`: admittivity of the layer \\[S/m\\].
+- `ŷ`: admittivity of the layer \\[S/m\\].
 - `s`: complex frequency, `j 2π f` \\[1/s\\].
+
+Above order 0, each layer is a loaded line at each order `n`, the form that every formula of
+the family takes from `AbstractShunt`. The option `order`, default 0, is the highest harmonic
+order of the field around each member of an interior for the potential coefficients.
 """
 module Shunt
 
@@ -55,7 +75,7 @@ $(TYPEDEF)
 
 Represent a formula for the potential coefficients inside a cable.
 Its options form a record of type `FormulationOptions{Formula{ID}}`, with `ID` the formula
-identifier.
+identifier. Formulas of one identifier are equal when their options are equal.
 
 $(TYPEDFIELDS)
 """

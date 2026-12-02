@@ -21,7 +21,7 @@ function kernel_workspace(n)
 end
 trace_buffers(n) = n
 initialize_buffers(selected, T, input, plan, buffers) = buffers
-function solve(work, n; scratch = nothing)
+function solve(work, n; scratch = false)
     storage = zeros(n)
     for cache in 1:n
     end

@@ -12,13 +12,19 @@ module Engine
 
 using DocStringExtensions: TYPEDEF, TYPEDFIELDS, TYPEDSIGNATURES
 import ..Commons: compute, defaults, select, validate
+using ..Commons: nominal, tolerance
 using ..Commons: AbstractFormulation, AbstractBackend, FormulationOptions,
                  ComputationOptions
 using ..Materials: Material
-using ..Earth: EarthLayer, EarthModel
-using ..DataModel: Placement, CableSystem, support, flatten
-using LinearAlgebra: I, checksquare, ldiv!, lu!, mul!
+using ..Earth: EarthLayer, EquivalentEarthLayer, EarthModel
+using ..BaseGeometry: Placement, support, istangent
+using ..DataModel: CONDUCTOR, CableSystem, Circular, make_blueprint
+using IntervalSets: ClosedInterval
+using LinearAlgebra: BlasFloat, BlasInt, Diagonal, Eigen, Hermitian, I, LAPACK, LU,
+                     SingularException, checksquare, cond, diag, dot, eigen, isposdef!,
+                     ldiv!, lu!, mul!, norm, opnorm, tr
 using QuadGK: alloc_segbuf, quadgk
+using SpecialFunctions: besselix, besseljx
 
 export ε₀, μ₀
 export AbstractInternalImpedance, AbstractInsulationImpedance, AbstractInsulationAdmittance,
@@ -27,13 +33,13 @@ export AbstractInternalImpedance, AbstractInsulationImpedance, AbstractInsulatio
 export admittivity, impedance!, potential!, to_buffer!, from_buffer,
        initialize_buffers
 export LineParametersProblem, CoaxialFormulation, FEM, LCMBackend, GmshBackend,
-       backend, LineParameters
+       backend, LineParameters, PropagationParameters, alpha, beta, velocity
 export @formulation, @air, @earth, @mixed
-export bundle!, eliminate!, transposition!, reductions
-export SpectralIntegral, integrate, nominal
-public CoaxialInput, solve!, Λ
+export bundle!, eliminate!, factorize!, transposition!, reductions
+export SommerfeldIntegral, integrate
+public CoaxialInput, domain, solve!, modal!, root, Λ, i0m1, Γx
 public InternalImpedance, InsulationImpedance, InsulationAdmittance, SemiconAdmittance,
-       EarthReturn, Shunt, Resistivity, EarthProperties
+       EarthReturn, Shunt, Resistivity, EarthProperties, Modes
 
 """
 $(TYPEDEF)
@@ -87,16 +93,21 @@ equivalent earth.
 abstract type AbstractEarthProperties <: AbstractFormulation end
 
 """
-    admittivity(formulation, material, f)
+    admittivity(formulation, material, f, θ)
 
-Return the admittivity of a dielectric layer at a frequency, by the law of its class in the
-formulation.
+Return the admittivity of a material at a frequency and a temperature, by the law of its class
+in the formulation. A conductor takes its resistivity at the temperature by the resistivity
+law, with its relative permittivity. An insulator or a semicon takes the admittivity law of its
+class, which does not depend on the temperature. The medium's forms, `admittivity(layer, s)`
+for an earth layer and `admittivity(rho, eps_r, s)` for a resistivity and a relative
+permittivity, return the conductivity plus the complex frequency times the permittivity.
 
 # Arguments
 
-- `formulation`: formulation that holds the admittivity laws.
-- `material`: material of the dielectric layer.
+- `formulation`: formulation that holds the material laws.
+- `material`: material of a conductor or a dielectric layer.
 - `f`: frequency \\[Hz\\].
+- `θ`: temperature \\[°C\\].
 
 # Returns
 
@@ -105,11 +116,58 @@ formulation.
 function admittivity end
 
 """
+    domain(formula)
+    domain(problem, options)
+    domain(input, problem)
+
+Return the closed interval of each quantity by its key: where a formula holds, or what a
+computation presents to the formulas of its formulation.
+
+A formula that holds within bounds declares them in its own file. Any other formula holds for
+every value of every quantity, `(;)`. For each quantity, a computation presents the interval
+from its least to its greatest nominal value, empty when it has none.
+`validate(presented, formulation)` warns once for each quantity outside the domain of a
+formula of the formulation.
+
+| Key | Quantity | Unit | Read from |
+| --- | --- | --- | --- |
+| `frequencies` | the frequencies of the scan | \\[Hz\\] | `problem` |
+| `mu_r_earth` | the relative permeability of each earth layer below the air | \\[dimensionless\\] | `problem` |
+| `mD` | the product ``m D`` of the deepest layer | \\[dimensionless\\] | `input`, `problem` |
+| `Δθ` | the distance of the temperature from `T0` of each conductor material | \\[K\\] | `problem` |
+| `wall` | ``(r_\\mathrm{ex} - r_\\mathrm{in}) / (r_\\mathrm{ex} + r_\\mathrm{in})`` of each tube with a hole | \\[dimensionless\\] | `input` |
+| `order` | the highest harmonic order of the field around each member that the recipes keep | \\[dimensionless\\] | `options` |
+
+The key `mD` bounds the product ``m D``, where
+
+```math
+m = \\sqrt{2 \\pi f \\mu_0 \\mu_r / \\rho}
+```
+
+takes the static resistivity and permeability of the deepest layer at the lowest and the
+highest frequency. The length ``D`` is the distance between the centers of two buried cables
+or the radius of one \\[m\\]. The earth formulas take these centers and, for each cable, the
+outer radius of its tube.
+
+# Arguments
+
+- `formula`: formula of a family.
+- `problem`: line-parameters problem.
+- `options`: options of a coaxial or finite-element formulation.
+- `input`: numerical input of a coaxial computation.
+
+# Returns
+
+- A named tuple of closed intervals by quantity key.
+"""
+function domain end
+
+"""
     impedance!(formula, Z, …)
 
 Write the series-impedance matrix of a formula. A method that combines formulas takes
 them all before `Z`. The method on a formulation is the
-recipe of the earth step, and it takes `buffers, input, media, s, k` after `Z`.
+recipe of the earth step, and it takes `buffers, input, media, s` after `Z`.
 
 # Arguments
 
@@ -119,7 +177,6 @@ recipe of the earth step, and it takes `buffers, input, media, s, k` after `Z`.
 - `input`: numerical cable geometry and connections.
 - `media`: air and earth properties at the frequency.
 - `s`: complex frequency, `j 2π f`, \\[1/s\\].
-- `k`: frequency index.
 - `…`: inputs of another selected method.
 
 # Returns
@@ -132,7 +189,7 @@ function impedance! end
     potential!(formula, P, …)
 
 Write the potential-coefficient matrix of a formula. The method on a formulation is the
-recipe of the earth step, and it takes `buffers, input, media, s, k` after `P`.
+recipe of the earth step, and it takes `buffers, input, media, s` after `P`.
 
 # Arguments
 
@@ -142,7 +199,6 @@ recipe of the earth step, and it takes `buffers, input, media, s, k` after `P`.
 - `input`: numerical cable geometry and connections.
 - `media`: air and earth properties at the frequency.
 - `s`: complex frequency, `j 2π f`, \\[1/s\\].
-- `k`: frequency index.
 - `…`: inputs of another selected method.
 
 # Returns
@@ -154,8 +210,9 @@ function potential! end
 """
 $(TYPEDSIGNATURES)
 
-Move the per-frequency terms of a formula into its block of `buffers`, at the frequency of index
-`k`. A formula without such terms returns `buffers` unchanged, as this method does.
+Move the terms of a formula at one frequency into its block of `buffers`, at the longitudinal
+wavenumber `buffers.Γx[]`. A formula without such terms returns `buffers` unchanged, as this method
+does.
 
 # Arguments
 
@@ -164,13 +221,12 @@ Move the per-frequency terms of a formula into its block of `buffers`, at the fr
 - `input`: numerical cable geometry and connections.
 - `media`: the air and the equivalent earth at the frequency.
 - `s`: complex frequency, `j 2π f`, \\[1/s\\].
-- `k`: frequency index.
 
 # Returns
 
 - `buffers`.
 """
-to_buffer!(::AbstractFormulation, buffers, input, media, s, k) = buffers
+to_buffer!(::AbstractFormulation, buffers, input, media, s) = buffers
 
 """
     from_buffer(formula, buffers)
@@ -189,11 +245,38 @@ Return the block of `buffers` that holds the terms of `formula`, keyed by its id
 function from_buffer end
 
 """
+    modal!(formula, M, buffers, input, media, s)
+
+Write the modal matrix into `M` at the point in `buffers`, the longitudinal wavenumber
+`buffers.Γx[]` and the transverse wavenumbers `buffers.earth.κ`. The modal equation is the
+boundary condition of the mean axial electric field on the outer circumference of each cable.
+The shift of the voltage reference leaves it unchanged. The method on an
+earth-return formula writes the formula's earth-return term of that equation. The method on a
+formulation writes the modal matrix of the line, `Z − Γx² Y⁻¹`.
+
+# Arguments
+
+- `formula`: earth-return formula, or the coaxial formulation of the line.
+- `M`: destination for the matrix in \\[Ω/m\\].
+- `buffers`: preallocated computation arrays, with the point.
+- `input`: numerical cable geometry and connections.
+- `media`: the air and the equivalent earth at the frequency.
+- `s`: complex frequency, `j 2π f`, \\[1/s\\].
+
+# Returns
+
+- `M`, with the computed entries \\[Ω/m\\].
+"""
+function modal! end
+
+"""
 $(TYPEDSIGNATURES)
 
 Add the preallocated arrays that a formula needs to `buffers` once, before the loop over
 frequencies. A formula without arrays of its own returns `buffers` unchanged, as this method
-does.
+does. With arrays of its own, a formula returns `buffers` merged with its block under its
+identifier, which [`from_buffer`](@ref) returns, with the `integral` block of a
+[`SommerfeldIntegral`](@ref), or with both.
 
 # Arguments
 
@@ -208,11 +291,13 @@ does.
 initialize_buffers(::AbstractFormulation, input, buffers) = buffers
 
 """
-    Λ(formula, Val(:self), κ, r, h)
-    Λ(formula, Val(:mutual), κ, r, D, D′)
+    Λ(formula, κ, r, D, D′)
 
-Return the circumferential mean of the direct and image fields of a source on a receiver in
-one medium:
+Return the circumferential mean of the direct and image fields of a source on a target in
+one medium. For a source on the axis of the target, the mean of the direct field over the
+circumference of the target is ``K_0(\\kappa r)``. For a source outside it, the mean is
+``I_0(\\kappa r) K_0(\\kappa D)``. With ``h`` the distance from the target to the interface
+and ``D'_{ii} = 2 h``, the two means are
 
 ```math
 \\Lambda_{ii} = K_0(\\kappa r) - I_0(\\kappa r) K_0(2 \\kappa h), \\qquad
@@ -222,11 +307,11 @@ one medium:
 # Arguments
 
 - `formula`: earth-return formula.
-- `κ`: transverse propagation parameter of the medium \\[1/m\\].
-- `r`: exterior radius of the receiver \\[m\\].
-- `h`: distance from the receiver to the interface \\[m\\].
-- `D`: distance from the center of the receiver to the source \\[m\\].
-- `D′`: distance from the center of the receiver to the image of the source \\[m\\].
+- `κ`: transverse wavenumber of the medium \\[1/m\\].
+- `r`: exterior radius of the target \\[m\\].
+- `D`: distance from the center of the target to the source, zero for the conductor
+  itself \\[m\\].
+- `D′`: distance from the center of the target to the image of the source \\[m\\].
 
 # Returns
 
@@ -239,28 +324,11 @@ another direct and image term defines its own method.
 """
 function Λ end
 
-"""
-$(TYPEDSIGNATURES)
-
-Return a real number unchanged or a complex number with nominal real and imaginary parts.
-Kernel branches and integration breakpoints use nominal values to exclude uncertainty
-from their decisions. The Measurements extension gives a `Measurement` its nominal value.
-
-# Arguments
-
-- `value`: numeric quantity.
-
-# Returns
-
-- The nominal value, in the unit of `value`.
-"""
-nominal(value::Real) = value
-nominal(value::Complex) = complex(nominal(real(value)), nominal(imag(value)))
-
 include("constants/constants.jl")
 include("problem.jl")
 include("input.jl")
 include("integral.jl")
+include("reductions/reductions.jl")
 include("internalimpedance/InternalImpedance.jl")
 include("insulationimpedance/InsulationImpedance.jl")
 include("insulationadmittance/InsulationAdmittance.jl")
@@ -269,11 +337,12 @@ include("earthreturn/EarthReturn.jl")
 include("shunt/Shunt.jl")
 include("resistivity/Resistivity.jl")
 include("earthproperties/EarthProperties.jl")
+include("modes/Modes.jl")
 include("formulation.jl")
 include("backends.jl")
 include("result.jl")
 include("assembly.jl")
-include("reductions/reductions.jl")
 include("compute.jl")
+include("modal.jl")
 
 end

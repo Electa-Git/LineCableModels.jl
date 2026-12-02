@@ -25,5 +25,6 @@ at(x) = x
 abc(x) = x
 spread(x; outer_layer_count = 1) = x
 length(::Layer) = 1
+filter(x) = x
 compute(::Layer) = 1
 end

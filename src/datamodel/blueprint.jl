@@ -1,293 +1,647 @@
 """
 $(TYPEDEF)
 
-Represent one terminal of a cable as the equivalent tube that coaxial formulations read. The
-material of the tube reproduces the direct-current resistance and the geometric mean radius
-of the conductive regions of the terminal.
+Hold the equivalent of a cable design that [`make_blueprint`](@ref) computes. It contains the
+regions of the equivalent cable, and the tubes and the layers that the coaxial formulations
+read.
+
+Each terminal of the design gives one region and one conductor. The region is the
+cross-section of the conductor in one material. That material reproduces the resistance and
+the geometric mean radius of the conductive regions of the terminal. The conductor is an
+equivalent tube. A circle or an annulus is its own tube, and any other region takes
+Ametani's cylinder.
+
+The dielectric layers between a conductor and the next one are the layers of its interval,
+and each is one region. The conductors lie in concentric stacks, and each stack has its
+axis. The interior of a stack with an enclosure contains the stacks of its components. The
+fill of the enclosure is a region as the design places it.
+
+The blueprint contains cross-sections, radii, materials and the permeability of each
+interval. It contains no `Lay`, `Repeat`, `Offset` or `Packing` of the design.
 
 $(TYPEDFIELDS)
 """
-struct BlueprintConductor{T <: Real}
-    "Row of the terminal in the terminals of the design."
-    terminal::Int
-    "Row of the concentric assembly that holds the conductor."
-    assembly::Int
-    "Inner radius of the tube \\[m\\]."
-    r_in::T
-    "Outer radius of the tube \\[m\\]."
-    r_ex::T
-    "Material of the tube."
-    material::Material{T, :conductor}
-    function BlueprintConductor{T}(terminal::Int, assembly::Int, r_in::T, r_ex::T,
-            material::Material{T, :conductor}) where {T <: Real}
-        return new{T}(terminal, assembly, r_in, r_ex, material)
-    end
-end
-
-"""
-$(TYPEDEF)
-
-Represent one dielectric layer of the interval of a conductor, an annulus about the center of
-its assembly.
-
-$(TYPEDFIELDS)
-"""
-struct BlueprintDielectric{T <: Real, M <: Material}
-    "Row of the conductor whose dielectric interval holds the layer."
-    conductor::Int
-    "Inner radius of the layer \\[m\\]."
-    r_in::T
-    "Outer radius of the layer \\[m\\]."
-    r_ex::T
-    "Material of the layer, as the design declares it."
-    material::M
-    function BlueprintDielectric(conductor::Int, r_in::T, r_ex::T,
-            material::M) where {T <: Real, M <: Material}
-        return new{T, M}(conductor, r_in, r_ex, material)
-    end
-end
-
-"""
-$(TYPEDEF)
-
-Describe a cable for coaxial formulations. Each terminal is an equivalent tube with the
-dielectric layers of its interval, and the tubes lie in concentric assemblies.
-[`flatten`](@ref) builds it from a [`CableDesign`](@ref).
-
-$(TYPEDFIELDS)
-"""
-struct CableBlueprint{T <: Real, V <: AbstractVector{<:BlueprintDielectric}}
+struct CableBlueprint{T <: Real, L <: AbstractVector{<:Material{T}}, V <: AbstractVector}
     "Name of the cable."
     id::String
-    "Equivalent tube of each terminal, from the inside out."
-    conductors::Vector{BlueprintConductor{T}}
-    "Dielectric layers, from the inside out."
-    dielectrics::V
-    "Range of the dielectric layers in the interval of each conductor."
-    dielectric_ranges::Vector{UnitRange{Int}}
     """
-    Relative permeability of the interval of each conductor, with the correction for the
+    Regions of the equivalent cable in the frame of the cable, from the inside out. Each has
+    one material, and a conductor has the name of its terminal. A region declares its
+    cross-section, or its outline when the parts inside it perforate that cross-section.
+    Together the regions cover the cross-section of the cable.
+    """
+    regions::V
+    "Inner radius of the tube of each conductor \\[m\\]."
+    r_in::Vector{T}
+    "Outer radius of the tube of each conductor \\[m\\]."
+    r_ex::Vector{T}
+    "Material of the tube of each conductor."
+    material::Vector{Material{T, :conductor}}
+    """
+    The relative permeability of the dielectric interval of each conductor, corrected for the
     helical path of its current \\[dimensionless\\].
     """
     mu_r_ins::Vector{T}
-    "Range of the conductors of each concentric assembly."
-    assembly_ranges::Vector{UnitRange{Int}}
-    "Center of each concentric assembly in the frame of the cable, in \\[m\\]."
+    "Range of the dielectric layers in the interval of each conductor."
+    dielectric_ranges::Vector{UnitRange{Int}}
+    "Inner radius of each dielectric layer \\[m\\]."
+    dielectric_r_in::Vector{T}
+    "Outer radius of each dielectric layer \\[m\\]."
+    dielectric_r_ex::Vector{T}
+    "Material of each dielectric layer."
+    dielectric_material::L
+    "Range of the conductors of each concentric stack, the cable first."
+    stacks::Vector{UnitRange{Int}}
+    "Stacks in the interior of each stack."
+    members::Vector{Vector{Int}}
+    "Axis of each stack in the frame of the cable \\[m\\]."
     positions::Vector{Tuple{T, T}}
-    function CableBlueprint{T}(id::String, conductors::Vector{BlueprintConductor{T}},
-            dielectrics::V, dielectric_ranges::Vector{UnitRange{Int}}, mu_r_ins::Vector{T},
-            assembly_ranges::Vector{UnitRange{Int}}, positions::Vector{Tuple{T, T}}
-    ) where {T <: Real, V <: AbstractVector{<:BlueprintDielectric}}
-        return new{T, V}(id, conductors, dielectrics, dielectric_ranges, mu_r_ins,
-            assembly_ranges, positions)
+    "Range of the interior layers of each stack, from its filler around its members."
+    interior_ranges::Vector{UnitRange{Int}}
+    function CableBlueprint(id::String, regions::V, r_in::Vector{T}, r_ex::Vector{T},
+            material::Vector{Material{T, :conductor}}, mu_r_ins::Vector{T},
+            dielectric_ranges::Vector{UnitRange{Int}}, dielectric_r_in::Vector{T},
+            dielectric_r_ex::Vector{T}, dielectric_material::L,
+            stacks::Vector{UnitRange{Int}}, members::Vector{Vector{Int}},
+            positions::Vector{Tuple{T, T}}, interior_ranges::Vector{UnitRange{Int}}
+    ) where {
+            T <: Real, L <: AbstractVector{<:Material{T}}, V <: AbstractVector{<:CablePart}}
+        return new{T, L, V}(id, regions, r_in, r_ex, material, mu_r_ins,
+            dielectric_ranges, dielectric_r_in, dielectric_r_ex, dielectric_material,
+            stacks, members, positions, interior_ranges)
     end
+end
+
+# A blueprint equals another when their fields are equal, and equal blueprints have one hash.
+function Base.:(==)(a::CableBlueprint, b::CableBlueprint)
+    return all(field -> getfield(a, field) == getfield(b, field),
+        fieldnames(CableBlueprint))
+end
+function Base.hash(blueprint::CableBlueprint, h::UInt)
+    return foldl((seed, field) -> hash(getfield(blueprint, field), seed),
+        fieldnames(CableBlueprint); init = hash(:CableBlueprint, h))
+end
+
+# A blueprint draws its regions as a design does, each through its contour.
+function draw(target, blueprint::CableBlueprint)
+    return [draw(target, placed) for placed in blueprint.regions]
 end
 
 """
 $(TYPEDSIGNATURES)
 
-Reduce a cable design to its [`CableBlueprint`](@ref). Each terminal becomes a tube about the
-center of the cable. The tube spans the conductive regions of the terminal and the fills
-between them, from their nearest to their farthest extent. The regions outside the tube, up to
-the next terminal, become the layers of its dielectric interval. Regions inside the first
-terminal lie in no interval.
+Reduce a cable design to its [`CableBlueprint`](@ref), in one walk of its resolved parts.
+The parts of the design form one stack of conductors about one axis, and the cable lies
+about its origin. A component of an [`Enclosure`](@ref) lies about the centroid of its
+first conductor. A component without a conductor lies at its placement, and it gives its
+components and its regions to the stack around it. The copies of a laid repeat follow its
+helix at the distance of their axes from its center. The overlength of the helix multiplies
+the resistivity of their conductors.
 
-The conductive regions ``i`` of a terminal carry direct current in parallel. A region of
-resistivity ``\\rho_i``, cross-section ``A_i`` and overlength ``\\ell_i`` along its helices has
-the conductance ``G_i = A_i / (\\rho_i \\ell_i)`` per unit length. Its share of the current is
-``w_i = G_i / \\sum_j G_j``. The terminal has the resistance ``R = 1 / \\sum_i G_i`` and the
-temperature coefficient ``\\alpha = \\sum_i w_i \\alpha_i``. Its turns per unit length are
-``N = \\sum_i w_i N_i``, where ``N_i`` sums the inverse pitches of the helices of region ``i``,
-signed by their direction. Its geometric mean radius ``g`` follows from
+Each terminal becomes one region under its name. The conductive regions of the terminal
+carry direct current in parallel, and [`equivalent_rlcg`](@ref) gives their lumped
+quantities. The cross-section of the one region is the outline that the conductor
+declares, such as the container of the fill of a stranded conductor. Inside a round
+outline it is a circle, or an annulus that begins where the part inside it ends. Any other
+outline is the cross-section itself.
 
-```math
-\\log g = \\sum_i w_i^2 \\log g_i + 2 \\sum_{i < j} w_i w_j \\log d_{ij}.
-```
+The material of the region is the [`equivalent_material`](@ref) of that cross-section for
+those quantities. One conductive region that fills the cross-section and lies straight is
+the conductor itself, with its own material. The fill of the group of a conductor lies
+inside its region and is no layer.
 
-An annulus about the center of inner radius ``a`` and outer radius ``b`` has the self term
-
-```math
-\\log g_i = \\log b - \\mu_i \\left[\\frac{a^4}{(b^2 - a^2)^2} \\log\\frac{b}{a}
-    - \\frac{3a^2 - b^2}{4 (b^2 - a^2)}\\right],
-```
-
-which is ``\\log b - \\mu_i / 4`` for a circle and ``\\log b`` for a thin shell,
-``a = b``. Any other region has the self term
-``\\log \\sqrt{A_i / \\pi} - \\mu_i / 4`` of the circle of its area. The mutual distance
-``d_{ij}`` is the distance between the centroids. For a region inside the hole of an annulus, it
-is the mean distance of Rosa (1908), Eq. (57):
+The region gives the tube of the conductor. A circle or an annulus is its own tube. Any
+other region takes Ametani's cylinder of its area ``S`` and its perimeter ``l``:
 
 ```math
-\\log d_{ij} = \\frac{b^2 \\log b - a^2 \\log a}{b^2 - a^2} - \\frac{1}{2}.
+r_e = \\frac{l}{2\\pi}, \\qquad r_i = \\sqrt{r_e^2 - \\frac{S}{\\pi}}.
 ```
 
-The tube of inner radius ``r_i`` and outer radius ``r_e`` takes the resistivity
-``R \\pi (r_e^2 - r_i^2)``. Its relative permeability gives the self term of an annulus the
-value ``\\log g``:
+An inner radius within `tolerance(r_e)` of zero, decided on `nominal`, is zero. The
+cylinder keeps the resistance of the region. Its relative permeability gives it the
+geometric mean radius ``g`` of the region, with ``S_0`` its own section:
 
 ```math
-\\mu_\\mathrm{tube} = \\frac{\\log r_e - \\log g}
-    {\\frac{r_i^4}{(r_e^2 - r_i^2)^2} \\log\\frac{r_e}{r_i}
-        - \\frac{3 r_i^2 - r_e^2}{4 (r_e^2 - r_i^2)}},
+\\mu = \\frac{\\log r_e - \\log g}{\\log r_e - \\log \\operatorname{gmd}(S_0, S_0)}.
 ```
 
-with the first term of the denominator zero for ``r_i = 0``. The interval of the tube
-reaches from ``r_e`` to ``r_d``, and its layer ``k`` of relative permeability ``\\mu_k``
-reaches from ``a_k`` to ``b_k``. The interval has
+A dielectric circle or annulus is one region. So is a group of dielectric regions in a
+circle or an annulus, such as a tape and its fill. The region of the group has the composite
+[`Material`](@ref) of its regions, each with its fraction of the area. Any other dielectric
+region keeps its cross-section.
+
+The dielectric regions after a terminal in its stack give the layers of its interval. The
+layer of a circle or an annulus has its radii. A region that an offset declares around
+another outline than a circle keeps its cross-section. Its layer is the annulus of its
+thickness outside the layer before it. A tube that such an offset declares around
+a filler other than a circle is the first conductor of its stack. It takes Ametani's
+cylinder of its own cross-section.
+
+The interval of a tube reaches from ``r_e`` to ``r_d``, and its layer ``k`` of relative
+permeability ``\\mu_k`` reaches from ``a_k`` to ``b_k``. The current of a laid conductor
+makes ``N`` turns per unit length. The interval has
 
 ```math
 \\mu_{ins} = \\frac{\\sum_k \\mu_k \\log(b_k / a_k)}{\\log(r_d / r_e)}
     \\left[1 + \\frac{2 \\pi^2 N^2 (r_d^2 - r_e^2)}{\\log(r_d / r_e)}\\right],
 ```
 
-and ``\\mu_{ins} = 1`` without layers.
+with the last factor evaluated as ``1 + 4 \\pi^2 N^2 r_d r_e \\sinh(u) / u``, where
+``u = \\log(r_d / r_e)``, and ``\\sinh(u) / u`` at its limit 1 for ``r_d = r_e``. An
+interval without layers has ``\\mu_{ins} = 1``. The permeability of each layer is unchanged.
+
+An enclosure has no equivalent, and its fill is a region as the design places it. The
+interior of a stack with members begins with its filler. The filler is one
+layer of the fill's material, from the axis to the container of the enclosure. A
+container that is not round ends at the outer radius of Ametani's cylinder,
+``l / 2\\pi`` for its perimeter ``l``.
+
+The regions of the stack inside the enclosure are regions of the blueprint as the design
+places them. So are the regions of a member without a conductor. Their materials join the
+filler, which then takes their composite [`Material`](@ref), each with its fraction of the
+area. The annuli between
+the enclosure and the first conductor of the stack are the other layers of the interior. A
+region inside the first conductor of a stack without members lies in no interval.
 
 # Returns
 
-- A [`CableBlueprint`](@ref) with one concentric assembly, the cable.
+- A [`CableBlueprint`](@ref) in the number type of the design.
+
+# Notes
+
+- The one region of a terminal stands for metals of one relative permeability. The method
+  warns when the conductive regions of the terminal have several. The region then keeps
+  their shares of the direct current. It leaves out the flux of the current of one metal in
+  another, and the exchange of current between the metals above DC. Magnetic metal with a
+  dielectric between it and the other metal is a terminal of its own, on the same
+  connection.
 
 # Errors
 
-- Throws `ArgumentError` when a terminal lies in a copy of a repeat, or when a fill
-  surrounds the regions of several terminals or of none.
-- Throws `ArgumentError` when the regions of a terminal are not contiguous from the inside out
-  or do not tile an annulus about the center, or when a dielectric layer is not such an annulus.
-- Throws `ArgumentError` when the conductive regions of one terminal have different reference
-  temperatures.
+- Throws `ArgumentError` when two parts of a stack declare one terminal.
+- Throws `ArgumentError` when two terminals of a stack are in contact, with no dielectric
+  of some width between them.
+- Throws `ArgumentError` when the conductive regions of a terminal have different
+  reference temperatures.
+- Throws `ArgumentError` when a terminal stands around the components of an enclosure.
+- Throws `ArgumentError` when several conductive regions of a terminal lie around a part,
+  and their outline or the outline of that part is not a circle.
+- Throws `ArgumentError` when a stack contains a part other than a terminal, a region, an
+  enclosure, or a group in a circle or an annulus.
+- Throws `ArgumentError` when an offset declares a dielectric layer directly around a
+  filler other than a circle.
 """
-function flatten(design::CableDesign)
-    T = eltype(design)
-    regions = design.regions
-    overlengths = ones(T, length(regions))
-    turns = zeros(T, length(regions))
-    for row in design.lays,
-        (member, indices) in enumerate(design.repeats[row.repeat].copies),
-        index in indices
-        overlengths[index] *= row.overlengths[member]
-        turns[index] += inv(row.pitches[member])
+function make_blueprint(design::CableDesign{T}) where {T <: Real}
+    rows = (placed = design.regions, leaf = Ref(0), regions = CablePart[], r_in = T[],
+        r_ex = T[], material = Material{T, :conductor}[], turns = T[],
+        dielectric_ranges = UnitRange{Int}[], dielectric_r_in = T[],
+        dielectric_r_ex = T[], dielectric_material = Material{T}[],
+        stacks = UnitRange{Int}[1:0], members = Vector{Int}[Int[]],
+        positions = Tuple{T, T}[(zero(T), zero(T))],
+        interior_ranges = UnitRange{Int}[1:0],
+        fillers = Vector{Pair{Material{T}, T}}[Pair{Material{T}, T}[]])
+    make_blueprint(rows, (), 1, 1, design.tree.parts)
+    if isempty(rows.stacks[1])
+        n = length(rows.r_in)
+        rows.stacks[1] = (n + 1):n
     end
-    assigned = [index for row in design.terminals for index in row.regions]
-    blocks = [sort!([row.regions;
-                     [fill.region
-                      for fill in design.fills
-                      if !isempty(intersect(fill.contents, assigned)) &&
-                         issubset(intersect(fill.contents, assigned), row.regions)]])
-              for row in design.terminals]
-    validate(design, flatten, blocks)
-    stops = [[first(block) - 1 for block in blocks[2:end]]; length(regions)]
-    reduced = map(eachindex(design.terminals)) do k
-        members = design.terminals[k].regions
-        shapes = [regions[index].shape for index in members]
-        materials = [regions[index].source.material for index in members]
-        conductances = [area(shapes[i]) / (materials[i].rho * overlengths[members[i]])
-                        for i in eachindex(members)]
-        shares = conductances ./ sum(conductances)
-        rings = [isapprox(area(shape), π * (support(shape)^2 - distance(shape)^2))
-                 for shape in shapes]
-        own = map(eachindex(shapes)) do i
-            a, b, μ = distance(shapes[i]), support(shapes[i]), materials[i].mu_r
-            rings[i] || return log(area(shapes[i]) / π) / 2 - μ / 4
-            iszero(a) && return log(b) - μ / 4
-            isapprox(a, b) && return log(b)
-            return log(b) -
-                   μ * (a^4 / (b^2 - a^2)^2 * log(b / a) - (3a^2 - b^2) / (4(b^2 - a^2)))
-        end
-        cross = sum(
-            (begin
-                 a, b = distance(shapes[i]), support(shapes[i])
-                 c, d = distance(shapes[j]), support(shapes[j])
-                 mean = if rings[i] && a > zero(a) &&
-                           support(shapes[j]) <= a + sqrt(eps(a)) * max(one(a), a)
-                     (b^2 * log(b) - a^2 * log(a)) / (b^2 - a^2) - one(a) / 2
-                 elseif rings[j] && c > zero(c) &&
-                        support(shapes[i]) <= c + sqrt(eps(c)) * max(one(c), c)
-                     (d^2 * log(d) - c^2 * log(c)) / (d^2 - c^2) - one(c) / 2
-                 else
-                     log(hypot((centroid(shapes[i]) .- centroid(shapes[j]))...))
-                 end
-                 shares[i] * shares[j] * mean
-             end
-            for i in eachindex(shapes) for j in (i + 1):length(shapes));
-            init = zero(eltype(shares)))
-        gmr = sum(shares .^ 2 .* own) + 2cross
-        contents = [index for fill in design.fills if fill.region in blocks[k]
-                    for index in fill.contents]
-        tube = [regions[index].shape for index in blocks[k] if index ∉ contents]
-        inner = convert(T, minimum(distance, tube))
-        outer = convert(T, maximum(support, tube))
-        term = iszero(inner) ? zero(outer) :
-               inner^4 / (outer^2 - inner^2)^2 * log(outer / inner)
-        mu = (log(outer) - gmr) / (term - (3inner^2 - outer^2) / (4(outer^2 - inner^2)))
-        material = Material(Val(:conductor),
-            convert(T, π * (outer^2 - inner^2) / sum(conductances)), one(T), convert(T, mu),
-            convert(T, first(materials).T0),
-            convert(T, sum(shares .* [item.alpha for item in materials])), zero(T),
-            convert(T, 90), zero(T), zero(T))
-        interval = [BlueprintDielectric(k, convert(T, distance(regions[index].shape)),
-                        convert(T, support(regions[index].shape)),
-                        regions[index].source.material)
-                    for index in (last(blocks[k]) + 1):stops[k]]
-        N = sum(shares .* [turns[index] for index in members])
-        relative = if isempty(interval)
-            one(T)
-        else
-            width = log(last(interval).r_ex / outer)
-            sum(layer -> layer.material.mu_r * log(layer.r_ex / layer.r_in), interval) /
-            width * (1 + 2π^2 * N^2 * (last(interval).r_ex^2 - outer^2) / width)
-        end
-        return (conductor = BlueprintConductor{T}(k, 1, inner, outer, material),
-            interval = interval, relative = convert(T, relative))
-    end
-    layers = [layer for item in reduced for layer in item.interval]
-    counts = cumsum([0; [length(item.interval) for item in reduced]])
-    at = first(design.assemblies).at
-    return CableBlueprint{T}(
-        design.id, BlueprintConductor{T}[item.conductor for item in reduced],
-        collect(Union{map(typeof, layers)...}, layers),
-        [(counts[k] + 1):counts[k + 1] for k in eachindex(reduced)],
-        T[item.relative for item in reduced], [1:length(reduced)], [(at.x, at.y)])
+    (; r_in, r_ex, turns, dielectric_ranges, dielectric_r_in, dielectric_r_ex) = rows
+    dielectric_material = collect(
+        Union{map(typeof, rows.dielectric_material)...}, rows.dielectric_material)
+    # The multiplicative identity of a number type need not be of that type.
+    mu_r_ins = convert(Vector{T},
+        map(eachindex(r_ex)) do i
+            span = dielectric_ranges[i]
+            isempty(span) && return one(T)
+            r_d = dielectric_r_ex[last(span)]
+            u = log(r_d / r_ex[i])
+            μ = dielectric_material[first(span)].mu_r
+            return (μ +
+                    sum(
+                l -> (dielectric_material[l].mu_r - μ) *
+                     log(dielectric_r_ex[l] / dielectric_r_in[l]) / u,
+                span[2:end]; init = zero(T))) *
+                   (1 +
+                    4π^2 * turns[i]^2 * r_d * r_ex[i] *
+                    (iszero(nominal(u)) ? one(u) : sinh(u) / u))
+        end)
+    return CableBlueprint(design.id, rows.regions, r_in, r_ex, rows.material, mu_r_ins,
+        dielectric_ranges, dielectric_r_in, dielectric_r_ex, dielectric_material,
+        rows.stacks, rows.members, rows.positions, rows.interior_ranges)
 end
 
-# The design reduces to coaxial tubes. Each terminal lies in the scope of the cable. Its
-# regions and the fills between them are contiguous in stack order and tile an annulus about
-# the center. Its materials share one reference temperature. Past the first tube, every
-# region outside the tubes is an annulus about the center.
-function validate(design::CableDesign, ::typeof(flatten),
-        blocks::AbstractVector{<:AbstractVector{Int}})
-    for row in design.terminals
-        isempty(row.scope) || throw(ArgumentError(
-            "flatten reduces the terminals about the center of a cable; the terminal " *
-            ":$(row.name) of the cable $(design.id) lies in a copy of a repeat"))
+# The regions and the rows of a blueprint come from one walk of the resolved parts of its
+# design. `rows` holds them, and each part adds its own. `frames` lists the placements of
+# the components around the part, from the cable inward. They place the part in the cable
+# one after the other, as `build` places its regions. `a` is the stack of the part, and
+# `owner` the stack that takes the regions of a component without a conductor.
+#
+# The walk meets the leaves of the resolved parts in the order of `rows.placed`, the placed
+# regions of the design. `rows.leaf` counts the leaves that the walk has passed. A region
+# that the blueprint keeps takes its cross-section from the next placed region. The design
+# resolved that cross-section in the frame of the cable. The walk computes the
+# cross-section of a merged region alone.
+
+# The parts of a stack reduce from the inside out. Each takes the part before it, and the
+# first an `EmptyBoundary`. Each call below dispatches on a part at run time. Julia does
+# not specialize this method on `rows` and `frames`, and it passes them on as it got them.
+#
+# The terminals of a stack have one name each. A dielectric of some width lies between a
+# terminal and the next one. `gap` counts the parts from the terminal `i` to the next one.
+function make_blueprint(@nospecialize(rows::NamedTuple),
+        @nospecialize(frames::Tuple{Vararg{Placement}}),
+        a::Int, owner::Int, parts::AbstractVector{<:AbstractCablePart})
+    names = [part.name for part in parts if part isa Terminal]
+    twice = findfirst(k -> names[k] in view(names, 1:(k - 1)), eachindex(names))
+    twice === nothing || throw(ArgumentError(
+        "the terminal :$(names[twice]) is declared in two parts of its stack; " *
+        "make_blueprint reads the conductor of a terminal from one Terminal"))
+    i = findfirst(part -> part isa Terminal, parts)
+    while i !== nothing
+        gap = findfirst(part -> part isa Terminal, view(parts, (i + 1):lastindex(parts)))
+        gap === nothing && break
+        all(isempty, view(parts, (i + 1):(i + gap - 1))) && throw(ArgumentError(
+            "the terminals :$(parts[i].name) and :$(parts[i + gap].name) are in contact with no dielectric between them and cannot be two terminals. A dielectric between two terminals is a region of the design between them. Metal of one phase in contact is one terminal."))
+        i += gap
     end
-    tubes = reduce(vcat, blocks; init = Int[])
-    for row in design.fills
-        row.region in tubes || throw(ArgumentError(
-            "flatten reduces the fills between the regions of one terminal; the fill " *
-            ":$(design.regions[row.region].source.tag) of the cable $(design.id) surrounds " *
-            "the regions of several terminals or of none"))
+    make_blueprint(rows, frames, a, owner, EmptyBoundary(), first(parts))
+    for k in 2:lastindex(parts)
+        make_blueprint(rows, frames, a, owner, parts[k - 1], parts[k])
     end
-    for (row, block) in zip(design.terminals, blocks)
-        block == first(block):last(block) || throw(ArgumentError(
-            "flatten reduces a terminal whose regions are contiguous from the inside out; " *
-            "other regions lie between those of :$(row.name) in the cable $(design.id)"))
-        shapes = [design.regions[index].shape for index in block]
-        inner, outer = minimum(distance, shapes), maximum(support, shapes)
-        isapprox(sum(area, shapes), π * (outer^2 - inner^2)) || throw(ArgumentError(
-            "flatten reduces a terminal whose regions tile an annulus about the center; " *
-            ":$(row.name) of the cable $(design.id) does not"))
-        temperature = design.regions[first(row.regions)].source.material.T0
-        all(index -> isapprox(design.regions[index].source.material.T0, temperature),
-            row.regions) || throw(ArgumentError(
-            "the materials of the terminal :$(row.name) of the cable $(design.id) must " *
-            "share one reference temperature"))
+    return nothing
+end
+
+# A component is a stack about the centroid of its first conductor, and a member of the
+# stack `host`. A component without a conductor lies at its placement. Its members and its
+# regions are those of `host`.
+function make_blueprint(rows::NamedTuple, frames::Tuple{Vararg{Placement}}, host::Int,
+        parts::AbstractVector{<:AbstractCablePart})
+    T = eltype(rows.r_in)
+    l = length(rows.dielectric_r_in)
+    push!(rows.stacks, 1:0)
+    push!(rows.members, Int[])
+    push!(rows.fillers, Pair{Material{T}, T}[])
+    push!(rows.interior_ranges, (l + 1):l)
+    a = length(rows.stacks)
+    k = findfirst(part -> part isa Terminal, parts)
+    if k === nothing
+        push!(rows.positions, foldr((at, p) -> at(p), frames; init = (zero(T), zero(T))))
+        make_blueprint(rows, frames, a, host, parts)
+        n, l = length(rows.r_in), length(rows.dielectric_r_in)
+        rows.stacks[a] = (n + 1):n
+        rows.interior_ranges[a] = (l + 1):l
+    else
+        push!(rows.positions,
+            foldr((at, p) -> at(p), frames; init = centroid(boundary(parts[k]))))
+        make_blueprint(rows, frames, a, a, parts)
+        push!(rows.members[host], a)
     end
-    for index in eachindex(design.regions)
-        (index in tubes || all(block -> first(block) > index, blocks)) && continue
-        shape = design.regions[index].shape
-        isapprox(area(shape), π * (support(shape)^2 - distance(shape)^2)) ||
-            throw(ArgumentError(
-                "flatten reduces dielectric layers that are annuli about the center; " *
-                ":$(design.regions[index].source.tag) of the cable $(design.id) is not"))
+    return nothing
+end
+
+# A component is the parts of its stack or of its assembly, or one part.
+function make_blueprint(rows::NamedTuple, frames::Tuple{Vararg{Placement}}, host::Int,
+        stack::Stack)
+    return make_blueprint(rows, frames, host, stack.items)
+end
+function make_blueprint(rows::NamedTuple, frames::Tuple{Vararg{Placement}}, host::Int,
+        assembly::Assembly)
+    return make_blueprint(rows, frames, host, assembly.parts)
+end
+function make_blueprint(rows::NamedTuple, frames::Tuple{Vararg{Placement}}, host::Int,
+        part::AbstractCablePart)
+    return make_blueprint(rows, frames, host, AbstractCablePart[part])
+end
+
+# The conductive regions of a terminal carry direct current in parallel. `strands` lists
+# them, and the columns of the next method are vectors of one type each. The cross-section
+# of their one region begins at the outline of `inner`, the part before the terminal. The
+# walk passes the leaves of the terminal.
+function make_blueprint(rows::NamedTuple, frames::Tuple{Vararg{Placement}}, a::Int, ::Int,
+        inner::Union{EmptyBoundary, AbstractCablePart}, terminal::Terminal)
+    strands = make_blueprint(NamedTuple[], Placement(0, 0), 1.0, 0.0, terminal)
+    leaf = rows.leaf
+    foreach(placed -> leaf[] += 1, terminal.part)
+    return make_blueprint(rows, frames, a, terminal.name,
+        make_blueprint(boundary(terminal.part), inner),
+        [strand.S for strand in strands], [strand.material for strand in strands],
+        [strand.ℓ for strand in strands], [strand.g for strand in strands],
+        [strand.N for strand in strands])
+end
+
+# `S` gives the cross-sections of the conductive regions of a terminal and `media` their
+# materials. `ℓ` gives their overlengths, `g` their geometric mean radii and `N` their
+# turns. One straight region that fills the cross-section `tube` is the conductor itself.
+# Any other regions give `tube` the material of their lumped quantities in parallel.
+#
+# That material has the reference temperature of the regions, which they share. It stands
+# for metals of one relative permeability. With several, it keeps their shares of the
+# direct current. It leaves out the flux of the current of one metal in another, and the
+# exchange of current between them above DC.
+function make_blueprint(rows::NamedTuple, frames::Tuple{Vararg{Placement}}, a::Int,
+        name::Symbol, tube::AbstractPrimitive, S::Vector{<:AbstractShape},
+        media::Vector{<:Material}, ℓ::Vector{<:Real}, g::Vector{<:Real}, N::Vector{<:Real})
+    length(S) == 1 && only(S) == tube && isone(nominal(only(ℓ))) &&
+        return make_blueprint(rows, frames, a, Region(name, tube, only(media)), only(N))
+    all(medium -> nominal(medium.T0) == nominal(first(media).T0), media) ||
+        throw(ArgumentError(
+            "the materials of the terminal :$name must share one reference temperature"))
+    all(medium -> nominal(medium.mu_r) == nominal(first(media).mu_r), media) ||
+        @warn "the terminal :$name merges metals of different relative permeability into one region; the region keeps their shares of the direct current and leaves out the flux of the current of one metal in another"
+    lumped = equivalent_rlcg(tube, S, media, ℓ, g, N)
+    return make_blueprint(rows, frames, a,
+        Region(name, tube,
+            equivalent_material(tube, lumped.R, lumped.g, first(media).T0, lumped.alpha)),
+        lumped.N)
+end
+
+# A region that the blueprint keeps has the cross-section and the material of the placed
+# region `placed` of its design, under the tag `tag`. It declares that cross-section, or its
+# outline where the parts inside it perforate the cross-section.
+function make_blueprint(tag::Symbol, placed::CablePart{<:Region, <:AbstractPrimitive})
+    return CablePart(Region(tag, placed.shape, placed.source.material), placed.shape)
+end
+function make_blueprint(tag::Symbol, placed::CablePart{<:Region, <:PerforatedShape})
+    return CablePart(
+        Region(tag, boundary(placed.shape), placed.source.material), placed.shape)
+end
+
+# One region with all the metal of a terminal is its conductor, with its own material
+# under the name of the terminal. Its cross-section gives the tube of the conductor.
+function make_blueprint(rows::NamedTuple, ::Tuple{Vararg{Placement}}, a::Int, ::Int,
+        ::Union{EmptyBoundary, AbstractCablePart}, terminal::Terminal{<:CablePart})
+    (; source, shape) = terminal.part
+    push!(rows.regions,
+        make_blueprint(terminal.name, rows.placed[rows.leaf[] += 1]))
+    return make_blueprint(rows, a, shape, source.material, 0)
+end
+
+# The helix of a conductor that one region and its lay declare gives the turns of its
+# current at the outer radius of its tube.
+function make_blueprint(
+        rows::NamedTuple, frames::Tuple{Vararg{Placement}}, a::Int, owner::Int,
+        inner::Union{EmptyBoundary, AbstractCablePart},
+        terminal::Terminal{<:Lay{<:Helix, <:CablePart}})
+    (; helix, part) = terminal.part
+    make_blueprint(rows, frames, a, owner, inner, Terminal(terminal.name, part))
+    rows.turns[end] = helix.dir / pitch(helix, rows.r_ex[end])
+    return nothing
+end
+
+# The region `region` stands for the metal of a terminal, whose current makes `N` turns
+# per unit length. It joins the regions of the blueprint at its place in the cable, in the
+# number type of the design. Its cross-section gives the tube of the conductor.
+function make_blueprint(rows::NamedTuple, frames::Tuple{Vararg{Placement}}, a::Int,
+        region::Region{<:AbstractPrimitive}, N::Real)
+    T = eltype(rows.r_in)
+    shape = map(x -> convert(T, x), foldr(resolve, frames; init = region.primitive))
+    push!(rows.regions, CablePart(Region(region.tag, shape, region.material), shape))
+    return make_blueprint(rows, a, region.primitive, region.material, N)
+end
+
+# A circle or an annulus of the material `medium` is its own tube. It is the next conductor
+# of the stack `a`, whose interior ends where its first conductor begins.
+function make_blueprint(rows::NamedTuple, a::Int, tube::Union{Circular, Tubular},
+        medium::CONDUCTOR, N::Real)
+    push!(rows.r_in, r_in(tube))
+    push!(rows.r_ex, r_ex(tube))
+    push!(rows.material, convert(Material{eltype(rows.r_in)}, medium))
+    push!(rows.turns, N)
+    n, l = length(rows.r_in), length(rows.dielectric_r_in)
+    push!(rows.dielectric_ranges, (l + 1):l)
+    if isempty(rows.stacks[a])
+        isempty(rows.interior_ranges[a]) && (rows.interior_ranges[a] = (l + 1):l)
+        rows.stacks[a] = n:n
+    else
+        rows.stacks[a] = first(rows.stacks[a]):n
     end
-    return design
+    return nothing
+end
+
+# Any other cross-section `S` takes Ametani's cylinder of its area and its perimeter.
+function make_blueprint(
+        rows::NamedTuple, a::Int, S::AbstractShape, medium::CONDUCTOR, N::Real)
+    r_e = perimeter(boundary(S)) / 2π
+    r_i = nominal(r_e^2 - area(S) / π) <= tolerance(r_e)^2 ? zero(r_e) :
+          sqrt(r_e^2 - area(S) / π)
+    return make_blueprint(rows, a, S, medium, N,
+        iszero(nominal(r_i)) ? Circular(r_e) : Tubular(r_i, r_e))
+end
+
+# The tube `tube` stands for a conductor of the cross-section `S`. Its material gives it the
+# resistance and the geometric mean radius of `S`.
+function make_blueprint(
+        rows::NamedTuple, a::Int, S::AbstractShape, medium::CONDUCTOR, N::Real,
+        tube::Union{Circular, Tubular})
+    return make_blueprint(rows, a, tube,
+        equivalent_material(tube, medium.rho / area(S), gmr(S, medium.mu_r), medium.T0,
+            medium.alpha), N)
+end
+
+# A part that an offset declares around another outline than a circle begins where the
+# layer before it ends. `before` holds the outer radii of what lies before it in its
+# stack. In a stack with a conductor, they are the layers of its last conductor, or
+# its conductors. Before the first conductor, they are the layers of the interior. A part
+# around a filler other than a circle has none.
+function make_blueprint(
+        rows::NamedTuple, frames::Tuple{Vararg{Placement}}, a::Int, owner::Int,
+        ::Union{EmptyBoundary, AbstractCablePart},
+        part::Union{CablePart{<:Region{<:Offset}, <:PerforatedShape},
+            Terminal{<:CablePart{<:Region{<:Offset}, <:PerforatedShape}}})
+    tubes = rows.stacks[a]
+    span = isempty(tubes) ? rows.interior_ranges[a] : rows.dielectric_ranges[last(tubes)]
+    return make_blueprint(rows, frames, a, owner, part,
+        isempty(span) ? view(rows.r_ex, tubes) : view(rows.dielectric_r_ex, span))
+end
+
+# Such a conductor is the tube of its thickness outside the last of the radii `before`.
+# With none before it, it takes Ametani's cylinder of its own cross-section.
+function make_blueprint(rows::NamedTuple, ::Tuple{Vararg{Placement}}, a::Int, ::Int,
+        terminal::Terminal{<:CablePart{<:Region{<:Offset}, <:PerforatedShape}},
+        before::AbstractVector{<:Real})
+    (; source, shape) = terminal.part
+    push!(rows.regions,
+        make_blueprint(terminal.name, rows.placed[rows.leaf[] += 1]))
+    isempty(before) && return make_blueprint(rows, a, shape, source.material, 0)
+    r = last(before)
+    return make_blueprint(rows, a, shape, source.material, 0,
+        Tubular(r, r + source.primitive.t))
+end
+
+# Such a dielectric layer is the annulus of its thickness outside the last of the radii
+# `before`. With none before it, it has no radius to begin at.
+function make_blueprint(rows::NamedTuple, ::Tuple{Vararg{Placement}}, a::Int, owner::Int,
+        placed::CablePart{<:Region{<:Offset}, <:PerforatedShape},
+        before::AbstractVector{<:Real})
+    region = placed.source
+    isempty(before) && throw(ArgumentError(
+        "the region :$(region.tag) declares an Offset from the outline of a filler that is not round; " *
+        "the coaxial input begins such a layer at the outer radius of a conductor or of a layer around one"))
+    push!(rows.regions,
+        make_blueprint(region.tag, rows.placed[rows.leaf[] += 1]))
+    r = last(before)
+    return make_blueprint(
+        rows, a, owner, Tubular(r, r + region.primitive.t), region.material)
+end
+
+# A dielectric annulus is one region of the blueprint, and one layer.
+function make_blueprint(rows::NamedTuple, ::Tuple{Vararg{Placement}}, a::Int, owner::Int,
+        ::Union{EmptyBoundary, AbstractCablePart}, placed::CablePart{<:Region, <:Tubular})
+    (; source, shape) = placed
+    push!(rows.regions,
+        make_blueprint(source.tag, rows.placed[rows.leaf[] += 1]))
+    return make_blueprint(rows, a, owner, shape, source.material)
+end
+
+# Any other dielectric region lies inside the first conductor or the members of its stack,
+# and joins the filler.
+function make_blueprint(rows::NamedTuple, ::Tuple{Vararg{Placement}}, ::Int, owner::Int,
+        ::Union{EmptyBoundary, AbstractCablePart}, placed::CablePart)
+    (; source, shape) = placed
+    push!(rows.regions,
+        make_blueprint(source.tag, rows.placed[rows.leaf[] += 1]))
+    push!(rows.fillers[owner],
+        convert(Material{eltype(rows.r_in)}, source.material) => area(shape))
+    return nothing
+end
+
+# The regions of a dielectric group tile its container, a circle or an annulus. They are
+# one layer, and one region of their composite material by their fractions of the area.
+# The walk passes the leaves of the group. Its last leaf is its fill, and the region has
+# the container of that fill as the design placed it.
+function make_blueprint(rows::NamedTuple, ::Tuple{Vararg{Placement}}, a::Int, owner::Int,
+        ::Union{EmptyBoundary, AbstractCablePart},
+        group::Group{<:CablePart{
+            <:Region, <:PerforatedShape{<:Real, <:Union{Circular, Tubular}}}})
+    container = group.fill.shape.outer
+    pieces = CablePart[]
+    foreach(placed -> push!(pieces, placed), group)
+    A = [area(placed.shape) for placed in pieces]
+    medium = Material([placed.source.material for placed in pieces], A ./ sum(A))
+    shape = rows.placed[rows.leaf[] += length(pieces)].shape.outer
+    push!(rows.regions, CablePart(Region(group.fill.source.tag, shape, medium), shape))
+    return make_blueprint(rows, a, owner,
+        Tubular(r_in(container), r_ex(container), container.at), medium)
+end
+
+# A dielectric annulus after a conductor of its stack is a layer of the interval of that
+# conductor. Before the first conductor and outside the members of the stack, it is a layer
+# of the interior. Before the members, or in a stack without a conductor, it joins the
+# filler of the stack `owner`.
+function make_blueprint(
+        rows::NamedTuple, a::Int, owner::Int, layer::Tubular, medium::Material)
+    T = eltype(rows.r_in)
+    if owner != a || isempty(rows.stacks[a]) && isempty(rows.members[a])
+        push!(rows.fillers[owner], convert(Material{T}, medium) => area(layer))
+        return nothing
+    end
+    push!(rows.dielectric_r_in, r_in(layer))
+    push!(rows.dielectric_r_ex, r_ex(layer))
+    push!(rows.dielectric_material, convert(Material{T}, medium))
+    l = length(rows.dielectric_r_in)
+    if isempty(rows.stacks[a])
+        rows.interior_ranges[a] = (isempty(rows.interior_ranges[a]) ? l :
+                                   first(rows.interior_ranges[a])):l
+    else
+        i = last(rows.stacks[a])
+        rows.dielectric_ranges[i] = first(rows.dielectric_ranges[i]):l
+    end
+    return nothing
+end
+
+# Any other part is no layer of a stack.
+function make_blueprint(::NamedTuple, ::Tuple{Vararg{Placement}}, ::Int, ::Int,
+        ::Union{EmptyBoundary, AbstractCablePart}, part::AbstractCablePart)
+    throw(ArgumentError(
+        "make_blueprint forms a layer of a stack from a region or from a group in a circle or " *
+        "an annulus; a $(nameof(typeof(part))) of the stack is neither"))
+end
+
+# The filler of an enclosure ends at the outer radius of the circle that stands for its
+# container. A circle or an annulus is its own circle. Any other container takes the outer
+# radius of Ametani's cylinder, from its perimeter.
+function make_blueprint(
+        rows::NamedTuple, frames::Tuple{Vararg{Placement}}, a::Int, owner::Int,
+        ::Union{EmptyBoundary, AbstractCablePart}, enclosure::Enclosure{<:CablePart})
+    return make_blueprint(rows, frames, a, owner, enclosure, enclosure.fill.shape.outer)
+end
+function make_blueprint(rows::NamedTuple, frames::Tuple{Vararg{Placement}}, a::Int,
+        owner::Int, enclosure::Enclosure{<:CablePart}, container::AbstractShape)
+    return make_blueprint(rows, frames, a, owner, enclosure,
+        Circular(perimeter(boundary(container)) / 2π))
+end
+
+# An enclosure gives its components, then its fill. The fill is a region of the blueprint
+# as the design places it: an enclosure has no equivalent. For the coaxial model, the fill
+# is the filler of the interior of its stack, from the axis to the circle `container`. The
+# regions that joined the filler share its material by their areas. The cross-section of
+# the resolved fill is its container without the outlines of its components.
+function make_blueprint(rows::NamedTuple, frames::Tuple{Vararg{Placement}}, a::Int,
+        owner::Int, enclosure::Enclosure{<:CablePart}, container::Union{Circular, Tubular})
+    T = eltype(rows.r_in)
+    make_blueprint(rows, frames, a, owner, enclosure.components)
+    fill, media = enclosure.fill, rows.fillers[owner]
+    push!(rows.regions,
+        make_blueprint(fill.source.tag, rows.placed[rows.leaf[] += 1]))
+    (owner != a || !isempty(media)) &&
+        push!(media, convert(Material{T}, fill.source.material) => area(fill.shape))
+    owner == a || return nothing
+    push!(rows.dielectric_r_in, zero(T))
+    push!(rows.dielectric_r_ex, r_ex(container))
+    push!(rows.dielectric_material,
+        isempty(media) ? convert(Material{T}, fill.source.material) :
+        Material(first.(media), last.(media) ./ sum(last, media)))
+    l = length(rows.dielectric_r_in)
+    rows.interior_ranges[a] = l:l
+    return nothing
+end
+
+# Each placed component of an enclosure and each copy of a repeat is a member at its
+# placement.
+function make_blueprint(rows::NamedTuple, frames::Tuple{Vararg{Placement}}, ::Int,
+        owner::Int, components::Tuple{Vararg{Pair{<:Placement, <:AbstractCablePart}}})
+    foreach(
+        component -> make_blueprint(
+            rows, (frames..., component.first), owner, component.second),
+        components)
+    return nothing
+end
+function make_blueprint(rows::NamedTuple, frames::Tuple{Vararg{Placement}}, ::Int,
+        owner::Int, repeat::Repeat)
+    foreach(at -> make_blueprint(rows, (frames..., at), owner, repeat.part),
+        repeat.pattern)
+    return nothing
+end
+
+# Each copy of a laid repeat is a member at its placement. It follows the helix at the
+# distance of its axis from the center of the lay. The overlength of the helix multiplies
+# the resistivity of its conductors, in their tubes and in their regions. The helix lies
+# about another axis than theirs and does not turn their current.
+function make_blueprint(
+        rows::NamedTuple, frames::Tuple{Vararg{Placement}}, ::Int, owner::Int,
+        lay::Lay{<:Helix, <:Repeat})
+    repeat = lay.part
+    T = eltype(rows.r_in)
+    center = foldr((at, p) -> at(p), frames; init = (zero(T), zero(T)))
+    for at in repeat.pattern
+        n, a, m = length(rows.material), length(rows.stacks), length(rows.regions)
+        make_blueprint(rows, (frames..., at), owner, repeat.part)
+        x, y = rows.positions[a + 1]
+        ℓ = overlength(lay.helix, hypot(x - center[1], y - center[2]))
+        # The conductors of the copy have one region each, in the order of their tubes.
+        metal = findall(placed -> placed.source.material isa CONDUCTOR,
+            view(rows.regions, (m + 1):length(rows.regions)))
+        for (i, k) in zip((n + 1):length(rows.material), metal .+ m)
+            (; source, shape) = rows.regions[k]
+            tube,
+            own = map((rows.material[i], source.material)) do medium
+                return Material(Val(:conductor), ℓ * medium.rho, medium.eps_r,
+                    medium.mu_r, medium.T0, medium.alpha, medium.rho_thermal,
+                    medium.theta_max, medium.tan_delta, medium.sigma_solar)
+            end
+            rows.material[i] = tube
+            rows.regions[k] = CablePart(Region(source.tag, source.primitive, own), shape)
+        end
+    end
+    return nothing
 end

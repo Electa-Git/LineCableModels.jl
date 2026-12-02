@@ -12,7 +12,7 @@ $(TYPEDFIELDS)
 struct CableSystem{
     T <: Real,
     D <: AbstractVector{<:CableDesign},
-    V <: AbstractVector{<:PlacedRegion}
+    V <: AbstractVector{<:CablePart}
 }
     "Name of the system."
     id::String
@@ -37,7 +37,7 @@ struct CableSystem{
     ) where {
             T <: Real,
             D <: AbstractVector{<:CableDesign},
-            V <: AbstractVector{<:PlacedRegion}
+            V <: AbstractVector{<:CablePart}
     }
         return validate(new{T, D, V}(
             id, line_length, designs, placements, regions, terminals))
@@ -69,10 +69,9 @@ function validate(system::CableSystem)
     for i in eachindex(system.designs), j in firstindex(system.designs):(i - 1)
 
         reach = support(system.designs[i].outer) + support(system.designs[j].outer)
-        tolerance = sqrt(eps(float(reach))) * max(one(reach), reach)
         a, b = system.placements[i], system.placements[j]
         d = hypot(a.x - b.x, a.y - b.y)
-        d + tolerance >= reach || throw(DomainError(d,
+        d + tolerance(reach) >= reach || throw(DomainError(d,
             "the cables $j and $i of $(system.id) overlap: their placements lie $d m " *
             "apart, closer than the $reach m that their outlines need"))
     end
@@ -124,7 +123,7 @@ function build(::Type{CableSystem}, designs::AbstractVector{<:CableDesign},
     frames = [convert(Placement{T}, placements[k]) for k in cables]
     links = [validate(connections[k], designs[k]) for k in cables]
     starts = cumsum([0; [length(designs[k].regions) for k in cables]])
-    regions = [PlacedRegion(placed.source, resolve(frames[k], placed.shape))
+    regions = [CablePart(placed.source, resolve(frames[k], placed.shape))
                for k in cables for placed in designs[k].regions]
     terminals = [(cable = k, terminal = index, connection = links[k][row.name],
                      regions = row.regions .+ starts[k])
@@ -141,3 +140,17 @@ function Base.map(f, system::CableSystem)
     return build(CableSystem, map.(f, system.designs), map.(f, system.placements);
         connections, id = system.id, line_length = f(system.line_length))
 end
+
+"""
+    draw(target, system)
+
+Draw the regions of a system or a design on `target`, each through the contour of its
+`shape`. The walk reads the system's or design's already placed regions, then
+`placed.shape` and its contour. A system or design returns a vector of results from its
+regions. A placed region returns the result for `placed.shape`. An `AbstractShape`
+returns the result for its contour.
+"""
+draw(target, system::CableSystem) = [draw(target, placed) for placed in system.regions]
+draw(target, design::CableDesign) = [draw(target, placed) for placed in design.regions]
+draw(target, placed::CablePart) = draw(target, placed.shape)
+draw(target, shape::AbstractShape) = draw(target, Contour(shape))

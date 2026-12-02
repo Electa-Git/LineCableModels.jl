@@ -5,61 +5,85 @@ Compute the series impedances and shunt admittances of cables per unit length. T
 model declares the parts of a cable, and a problem places cables above or in the earth. A
 formulation selects the formulas, and a backend executes the computation. The Gmsh and
 Measurements extensions add the finite-element backend and the propagation of input
-uncertainty.
+uncertainty. The ForwardDiff and IntervalArithmetic extensions add the derivatives with
+respect to the inputs and the enclosures of the Bessel functions on an interval argument.
 """
 module LineCableModels
 
 include("commons/Commons.jl")
 include("materials/Materials.jl")
 include("earth/Earth.jl")
+include("basegeometry/BaseGeometry.jl")
 include("datamodel/DataModel.jl")
 include("engine/Engine.jl")
-include("cad/CAD.jl")
 
-using .Commons: build, resolve, validate, compute, defaults, select, AbstractFormulation,
+using .Commons: build, resolve, validate, compute, defaults, select, nominal, tolerance,
+                AbstractFormulation,
                 AbstractBackend, FormulationOptions, ComputationOptions
 using .Materials: Material, material
-using .Earth: EarthLayer, EarthModel, homogeneous
-using .DataModel: Placement, AbstractShape, AbstractPrimitive, Circle, Annulus, Rectangle,
-                  Offset, AnnularSector, AbstractLayoutPattern, CircularPattern, Helix,
-                  LayRatio, area, centroid, support, distance, boundary, r_in, r_ex,
-                  placements, overlength, pitch, DifferenceShape, AbstractCablePart, Region,
-                  Stack, Terminal, Repeat, Lay, Enclosure, PlacedRegion, CableDesign,
-                  CableSystem, CableBlueprint, BlueprintConductor, BlueprintDielectric,
-                  flatten, @cable, @terminal, core, insulation, screen, sheath, bedding,
-                  jacket, stranded, armor
+using .Earth: EarthLayer, EquivalentEarthLayer, EarthModel, homogeneous, @layers
+using .BaseGeometry: Placement, area, perimeter, centroid, support, distance, istangent
+using .DataModel: AbstractShape, AbstractPrimitive, Circular, Tubular, Rectangular,
+                  Offset, SectorShaped, Elliptic, Polygonal, AbstractLayoutPattern,
+                  CircularPattern,
+                  LinearPattern, Helix,
+                  LayRatio, Pitch, LayAngle, boundary, r_in,
+                  r_ex,
+                  placements, overlength, pitch, PerforatedShape, ArcPolygon,
+                  AbstractCablePart, Region,
+                  Stack, Terminal, Repeat, Lay, Group, Enclosure, Assembly, CablePart,
+                  Packing, PowerDiagram,
+                  CableDesign,
+                  CableSystem, CableBlueprint, make_blueprint, @design, @terminal, @at,
+                  @system, @duct, @trefoil, @flat, core,
+                  solid, filler, insulation, screen,
+                  sheath, bedding,
+                  jacket, stranded, rope, wires, tape, cores, duct, trefoil, flat
 using .Engine: ε₀, μ₀, AbstractInternalImpedance,
                AbstractInsulationImpedance, AbstractInsulationAdmittance,
                AbstractSemiconAdmittance, AbstractEarthReturn, AbstractShunt,
-               AbstractResistivity, AbstractEarthProperties, admittivity,
+               AbstractResistivity, AbstractEarthProperties, admittivity, domain,
                impedance!, potential!, to_buffer!, from_buffer, initialize_buffers,
                LineParametersProblem, CoaxialFormulation, FEM, LCMBackend,
-               GmshBackend, backend, LineParameters, bundle!, eliminate!, transposition!,
-               SpectralIntegral, integrate, nominal, Λ, reductions,
+               GmshBackend, backend, LineParameters, PropagationParameters, alpha, beta,
+               velocity, bundle!, eliminate!, factorize!,
+               transposition!,
+               SommerfeldIntegral, integrate, Λ, reductions,
                @formulation, @air, @earth, @mixed
+using PrecompileTools: @setup_workload, @compile_workload
 
-export Material, material, EarthLayer, EarthModel, homogeneous
-export Placement, AbstractShape, AbstractPrimitive, Circle, Annulus, Rectangle, Offset
-export AbstractLayoutPattern, CircularPattern, Helix, LayRatio
-export area, centroid, support, distance, boundary, r_in, r_ex, placements, overlength,
+export Material, material, EarthLayer, EquivalentEarthLayer, EarthModel, homogeneous,
+       @layers
+export Placement, AbstractShape, AbstractPrimitive, Circular, Tubular, Rectangular,
+       SectorShaped, Elliptic, Polygonal, Offset
+export AbstractLayoutPattern, CircularPattern, LinearPattern, Helix, LayRatio, Pitch,
+       LayAngle
+export area, perimeter, centroid, support, distance, boundary, r_in, r_ex, placements,
+       overlength,
        pitch
-export AbstractCablePart, Region, Stack, Terminal, Repeat, Lay, Enclosure, CableDesign,
-       CableSystem, build
-export @cable, @terminal, core, insulation, screen, sheath, bedding, jacket, stranded, armor
-public Commons, Materials, Earth, DataModel, validate, resolve, AnnularSector,
-       DifferenceShape
-public PlacedRegion, CableBlueprint, BlueprintConductor, BlueprintDielectric, flatten
-export compute, LineParametersProblem, CoaxialFormulation, FEM, LineParameters
+export AbstractCablePart, Region, Stack, Terminal, Repeat, Lay, Group, Enclosure, Assembly,
+       Packing, PowerDiagram,
+       CableDesign,
+       CableSystem, build, make_blueprint
+export @design, @terminal, @at, @system, @duct, @trefoil, @flat, core, solid, filler,
+       insulation, screen,
+       sheath, bedding, jacket, stranded, rope, wires, tape, cores, duct, trefoil, flat
+public Commons, Materials, Earth, DataModel, validate, resolve, PerforatedShape, ArcPolygon
+public CablePart, CableBlueprint, istangent
+export compute, LineParametersProblem, CoaxialFormulation, FEM, LineParameters,
+       PropagationParameters, alpha, beta, velocity
 export @formulation, @air, @earth, @mixed
-public Engine, CAD, defaults, select, AbstractFormulation, AbstractBackend,
+public Engine, BaseGeometry, defaults, select, AbstractFormulation, AbstractBackend,
        FormulationOptions,
        ComputationOptions
 public ε₀, μ₀, LCMBackend, GmshBackend, backend
 public AbstractInternalImpedance, AbstractInsulationImpedance, AbstractInsulationAdmittance,
        AbstractSemiconAdmittance, AbstractEarthReturn, AbstractShunt, AbstractResistivity,
        AbstractEarthProperties
-public admittivity, impedance!, potential!, to_buffer!, from_buffer,
-       initialize_buffers, bundle!, eliminate!, transposition!, SpectralIntegral, integrate,
-       nominal, Λ, reductions
+public admittivity, domain, impedance!, potential!, to_buffer!, from_buffer,
+       initialize_buffers, bundle!, eliminate!, factorize!, transposition!,
+       SommerfeldIntegral, integrate, nominal, tolerance, Λ, reductions
+
+include("workload.jl")
 
 end

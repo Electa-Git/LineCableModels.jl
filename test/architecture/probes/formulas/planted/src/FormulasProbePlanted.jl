@@ -15,6 +15,7 @@ defaults(::Type{Formula{:default}}) = (;)
 validate(formula::Formula{:idle}) = formula
 rate(::Formula{:linear}, x) = x
 rate(::Formula{:orphan}, x) = 2x
+rate(::Formula{:stray}, x) = 3x
 (formula::Formula{:default})(x) = x
 end
 end

@@ -1,17 +1,25 @@
-using Documenter, DocumenterCitations, Literate, LineCableModels, Measurements, Gmsh,
-      getdp_jll
+using Documenter, DocumenterCitations, Literate, LineCableModels, Measurements, ForwardDiff,
+      Gmsh, GetDP_jll, IntervalArithmetic, Arblib, CairoMakie
 using TOML
 
 const GmshExt = Base.get_extension(LineCableModels, :LineCableModelsGmshExt)
 const MeasurementsExt = Base.get_extension(LineCableModels, :LineCableModelsMeasurementsExt)
+const ForwardDiffExt = Base.get_extension(LineCableModels, :LineCableModelsForwardDiffExt)
+const IntervalArithmeticExt = Base.get_extension(LineCableModels,
+    :LineCableModelsIntervalArithmeticExt)
+const MakieExt = Base.get_extension(LineCableModels, :LineCableModelsMakieExt)
 const REPOSITORY_URL = "https://github.com/Electa-Git/LineCableModels.jl"
 const SITE_URL = "https://electa-git.github.io/LineCableModels.jl"
+
+# The architectural tests, whose docstrings the page of the developers shows.
+include(joinpath(@__DIR__, "..", "test", "architecture", "guards.jl"))
 
 project = TOML.parsefile(joinpath(@__DIR__, "..", "Project.toml"))
 
 # The examples, in the order of the contents, rendered from their scripts at every build.
 example_files = ["solid_1000mm2_single.jl", "cable_380kv_no_armour_ac_flat.jl",
-    "cable_320kv_armoured_dc_bipole.jl", "cable_525kv_subsea_armoured_ac_flat.jl"]
+    "cable_320kv_armoured_dc_bipole.jl", "cable_525kv_subsea_armoured_ac_flat.jl",
+    "cable_30kv_630mm2_trefoil.jl"]
 rm(joinpath(@__DIR__, "src", "examples"); recursive = true, force = true)
 for file in example_files
     Literate.markdown(joinpath(@__DIR__, "..", "examples", file),
@@ -29,7 +37,9 @@ bibliography = CitationBibliography(joinpath(@__DIR__, "src", "bibliography.bib"
     style = :numeric)
 
 makedocs(;
-    modules = [LineCableModels, GmshExt, MeasurementsExt],
+    modules = [
+        LineCableModels, GmshExt, MeasurementsExt, ForwardDiffExt, IntervalArithmeticExt,
+        MakieExt],
     authors = join(project["authors"], ", "),
     sitename = "LineCableModels.jl",
     format = Documenter.HTML(;
@@ -62,6 +72,7 @@ makedocs(;
         "Examples" => Any["Contents" => "examples.md", examples...],
         "User guide" => Any[
             "Cable data model" => "data-model.md",
+            "Cable gallery" => "gallery.md",
             "Line parameters" => "computing.md",
             "Finite element solver" => "fem.md",
             "Uncertainty quantification" => "uncertainty.md"
@@ -76,7 +87,7 @@ makedocs(;
         "API reference" => "reference.md",
         "Developers" => Any[
             "Architecture" => "developers/architecture.md",
-            "Rules and patterns" => "developers/rules.md",
+            "Architectural tests" => "developers/architectural-tests.md",
             "Conventions" => "developers/conventions.md"
         ],
         "Bibliography" => "bibliography.md"

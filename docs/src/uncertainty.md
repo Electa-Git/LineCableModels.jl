@@ -19,6 +19,30 @@ Mathematical Functions [NIST:DLMF](@cite).
 Main.MeasurementsExt
 ```
 
+## ForwardDiff extension
+
+The ForwardDiff extension gives the derivatives of the line parameters with respect to the
+inputs, by the dual numbers of [ForwardDiff.jl](https://github.com/JuliaDiff/ForwardDiff.jl).
+`using ForwardDiff` loads the extension. The data model and the problem take dual numbers,
+such as a dimension, a material property or an earth property. The computation then returns
+`Z` and `Y` with dual real and imaginary parts.
+
+```@docs
+Main.ForwardDiffExt
+```
+
+## IntervalArithmetic extension
+
+The IntervalArithmetic extension encloses the Bessel functions on an interval argument, with
+the ball arithmetic of [Arblib.jl](https://github.com/kalmarek/Arblib.jl).
+`using IntervalArithmetic, Arblib` loads the extension. Kernel branches and integration
+breakpoints decide on the midpoint of an interval. A computation with interval inputs takes
+the branches and the breakpoints of its midpoints.
+
+```@docs
+Main.IntervalArithmeticExt
+```
+
 ## Uncertain inputs
 
 Uncertain values, of type `Measurement`, are accepted for any number of the data model and of
@@ -51,7 +75,7 @@ Define the materials and the cable design with the uncertain inputs:
 using LineCableModels, Measurements
 copper = Material(:conductor, 1.7241e-8 ± 1.0e-10, 1, 0.999994, 20, 0.00393) # [Ω·m], [°C], [1/°C]
 insulation = Material(:insulator, 1.97e14, 2.3) # [Ω·m]
-metal = Terminal(:core, Region(:core_metal, Circle(0.0425 ± 0.0005), copper)) # [m]
+metal = Terminal(:core, Region(:core_metal, Circular(0.0425 ± 0.0005), copper)) # [m]
 design = build(CableDesign, "insulated_wire", metal,
     Region(:core_insulation, Offset(1.0e-3), insulation)) # [m]
 nothing # hide

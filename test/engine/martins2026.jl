@@ -1,11 +1,17 @@
-using LinearAlgebra: I, diag, lu!
+using LinearAlgebra: diag
 using SpecialFunctions: besseli, besselk
 
 # The targets come from the martins2026 formula of commit 989af96c of this repository: the state
 # of the cables and the pair terms. It ran with Γ = 0 at 0.1 Hz, 1 kHz and
 # 10 MHz. The earth-return terms read only the centers and the outer radii of the cables. A
-# wire of the outer radius of a reference cable stands for that cable. The formulation fills
-# the buffer `gamma` with its option Γ at each frequency. Here the test gives that buffer.
+# wire of the outer radius of a reference cable stands for that cable. `solve!` writes the option
+# Γ of each frequency into the cell `Γx`, and the transverse wavenumbers into `earth.κ`. Here the
+# test writes them.
+#
+# The voltage terms of a receiver in the air come from the formula that refers every voltage to
+# infinite depth. Two of them, of the buried source at 1 kHz and 10 MHz, come from the Sommerfeld
+# integral on the path that its coefficients lay. They differ from the earlier targets by 2.5e-12
+# and 5.5e-11.
 @testset "Engine martins2026 earth return" begin
     Engine = LineCableModels.Engine
     EarthReturn = Engine.EarthReturn
@@ -14,7 +20,7 @@ using SpecialFunctions: besseli, besselk
     reductions = LineCableModels.FormulationOptions(CoaxialFormulation)
     copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
     # Each case gives the outer radius of each cable in m, the placements and the earth. A state
-    # row gives the frequency index, the cable, x, A and F. A term row gives the frequency index,
+    # row gives the frequency index, the cable, x, A and F. Term rows give the frequency index,
     # the receiver, the source, k in Ω/m and h in m/F.
     cases = [
         (name = "two buried bare wires", radii = [0.0425, 0.0425],
@@ -155,33 +161,33 @@ using SpecialFunctions: besseli, besselk
                     complex(0.05447840661298058, -0.009557481831077413))],
             terms = [
                 (1, 1, 1, complex(9.557821194533482e-08, 1.2157922597268011e-06),
-                    complex(110618490449.433, -0.01993782365860378)),
+                    complex(1.106184904494483e11, 0.054215274639219144)),
                 (1, 2, 1, complex(9.724616285403196e-08, 5.152690967698774e-07),
                     complex(0.015328831449057806, 0.07216474056647124)),
                 (1, 1, 2, complex(9.725437689305671e-08, 5.153126096440578e-07),
-                    complex(0.005396651426301309, -0.047179316525339444)),
+                    complex(0.02110541636340208, 0.06570937823978965)),
                 (1, 2, 2, complex(9.903332164789415e-08, 1.2122712849237515e-06),
                     complex(0.015708791953322424, 0.1444738754182352)),
                 (2, 1, 1, complex(0.00024718208995873917, 0.008040575171935635),
-                    complex(110618500094.26599, -5136.1552291958205)),
+                    complex(1.1061850013855054e11, -5083.8565244115725)),
                 (2, 2, 1, complex(0.0004014036917291605, 0.0003920139961180333),
                     complex(42.477367973575646, 34.14843650912342)),
                 (2, 1, 2, complex(0.00040482175204522414, 0.000395323902011549),
-                    complex(1742.8630998202075, -4120.284772104932)),
+                    complex(1884.9761173485049, -3904.709408694161)),
                 (2, 2, 2, complex(0.0011680804588461839, 0.006101515081950891),
                     complex(144.79464254274615, 533.9355326013214)),
                 (3, 1, 1, complex(27.089301992896484, 58.94174617873044),
-                    complex(84348236879.01994, -38572301620.65046)),
+                    complex(8.434824710464017e10, -3.857231017975808e10)),
                 (3, 2, 1, complex(7.91314017905357e-11, -3.940728440021105e-10),
                     complex(6.231389788666503e-06, -3.145106422268027e-05)),
                 (3, 1, 2, complex(-1.386464675648153e-10, -8.960505978313245e-10),
-                    complex(-3.1904070725291853, 0.7285292482681873)),
+                    complex(-3.1904073849753076, 0.7285273077295119)),
                 (3, 2, 2, complex(12.51689296620168, 5.02318787979271),
                     complex(996084.9289031818, 399677.1758765848))])
     ]
     @testset "the state and the pair terms of $(case.name)" for case in cases
         designs = [build(CableDesign, "wire",
-                       Terminal(:core, Region(:core_metal, Circle(r), copper)))
+                       Terminal(:core, Region(:core_metal, Circular(r), copper)))
                    for r in case.radii]
         system = build(CableSystem, designs, case.placements;
             connections = [(core = i,) for i in eachindex(designs)], id = "martins2026",
@@ -191,12 +197,17 @@ using SpecialFunctions: besseli, besselk
         @test Engine.validate(problem, formula) === problem
         input = Engine.CoaxialInput(problem, reductions)
         buffers = Engine.initialize_buffers(formula, input,
-            (gamma = zeros(ComplexF64, 3), σ̃ = zeros(ComplexF64, 2), μ = zeros(2)))
+            (Γx = Ref(zero(ComplexF64)),
+                earth = (ŷ = zeros(ComplexF64, 2), ẑ = zeros(ComplexF64, 2),
+                    κ = zeros(ComplexF64, 2))))
         for (k, f) in enumerate(problem.frequencies)
             media = map(layer -> law(layer, f), problem.earth.layers)
-            Engine.to_buffer!(
-                CoaxialFormulation(), buffers, input, media, im * (2 * π * f), k)
-            Engine.to_buffer!(formula, buffers, input, media, im * (2 * π * f), k)
+            buffers.earth.ŷ .= map(
+                medium -> Engine.admittivity(medium, im * (2 * π * f)), media)
+            buffers.earth.ẑ .= map(
+                medium -> im * (2 * π * f) * (Engine.μ₀ * medium.mu_r), media)
+            buffers.earth.κ .= sqrt.(buffers.earth.ẑ .* buffers.earth.ŷ .- buffers.Γx[]^2)
+            Engine.to_buffer!(formula, buffers, input, media, im * (2 * π * f))
             for (index, p, x, A, F) in case.state
                 index == k || continue
                 @test isapprox(buffers.martins2026.ξ[p], x; rtol = 1e-12)
@@ -214,20 +225,20 @@ using SpecialFunctions: besseli, besselk
     @testset "the direct and image mean returns a complex value" begin
         κ = complex(0.3, 0.4)
         r, h, D, D′ = 0.0425, 1.0, 1.0, 2.0
-        @test @inferred(Engine.Λ(formula, Val(:self), zero(κ), r, h)) ==
+        @test @inferred(Engine.Λ(formula, zero(κ), r, zero(r), 2h)) ==
               complex(log(2h / r))
-        @test @inferred(Engine.Λ(formula, Val(:mutual), zero(κ), r, D, D′)) ==
+        @test @inferred(Engine.Λ(formula, zero(κ), r, D, D′)) ==
               complex(log(D′ / D))
-        @test @inferred(Engine.Λ(formula, Val(:self), κ, r, h)) ≈
+        @test @inferred(Engine.Λ(formula, κ, r, zero(r), 2h)) ≈
               besselk(0, κ * r) - besseli(0, κ * r) * besselk(0, 2κ * h)
-        @test @inferred(Engine.Λ(formula, Val(:mutual), κ, r, D, D′)) ≈
+        @test @inferred(Engine.Λ(formula, κ, r, D, D′)) ≈
               besseli(0, κ * r) * (besselk(0, κ * D) - besselk(0, κ * D′))
     end
 
     @testset "Air receiver at the martins2026 split" begin
         r = 0.0425
         wire = build(CableDesign, "wire",
-            Terminal(:core, Region(:core_metal, Circle(r), copper)))
+            Terminal(:core, Region(:core_metal, Circular(r), copper)))
         for placements in ([Placement(0.0, 1.0), Placement(1.0, 1.0)],
             [Placement(0.0, 1.0), Placement(1.0, -1.0)])
             system = build(CableSystem, [wire, wire], placements;
@@ -237,8 +248,10 @@ using SpecialFunctions: besseli, besselk
                 frequencies = [50.0, 1e4, 1e6])
             input = Engine.CoaxialInput(problem, reductions)
             buffers = [Engine.initialize_buffers(formula, input,
-                           (gamma = fill(im * scale / r, length(problem.frequencies)),
-                               σ̃ = zeros(ComplexF64, 2), μ = zeros(2)))
+                           (Γx = Ref(im * scale / r),
+                               earth = (
+                                   ŷ = zeros(ComplexF64, 2), ẑ = zeros(ComplexF64, 2),
+                                   κ = zeros(ComplexF64, 2))))
                        for scale in (299.0, 299.9, 300.1, 301.0)]
             terms = [(H = zeros(ComplexF64, 2, 2, 3), K = zeros(ComplexF64, 2, 2, 3),
                          Pg = zeros(ComplexF64, 2, 2, 3)) for _ in buffers]
@@ -246,11 +259,15 @@ using SpecialFunctions: besseli, besselk
             for (k, f) in enumerate(problem.frequencies)
                 media = map(layer -> law(layer, f), problem.earth.layers)
                 for (buffer, term) in zip(buffers, terms)
-                    Engine.to_buffer!(
-                        CoaxialFormulation(), buffer, input, media, im * (2 * π * f), k)
-                    Engine.to_buffer!(formula, buffer, input, media, im * (2 * π * f), k)
+                    buffer.earth.ŷ .= map(
+                        medium -> Engine.admittivity(medium, im * (2 * π * f)), media)
+                    buffer.earth.ẑ .= map(
+                        medium -> im * (2 * π * f) * (Engine.μ₀ * medium.mu_r), media)
+                    buffer.earth.κ .= sqrt.(buffer.earth.ẑ .* buffer.earth.ŷ .-
+                                            buffer.Γx[]^2)
+                    Engine.to_buffer!(formula, buffer, input, media, im * (2 * π * f))
                     Engine.potential!(
-                        CoaxialFormulation(), Pg, buffer, input, media, im * (2 * π * f), k)
+                        CoaxialFormulation(), Pg, buffer, input, media, im * (2 * π * f))
                     term.H[:, :, k] = buffer.martins2026.P̃
                     term.K[:, :, k] = buffer.martins2026.K̃
                     term.Pg[:, :, k] = Pg
@@ -296,7 +313,7 @@ using SpecialFunctions: besseli, besselk
         case, file, radius, placements, earth, gamma) in stages
 
         designs = [build(CableDesign, "wire",
-                       Terminal(:core, Region(:core_metal, Circle(radius), copper)))
+                       Terminal(:core, Region(:core_metal, Circular(radius), copper)))
                    for _ in placements]
         system = build(CableSystem, designs, placements;
             connections = [(core = i,) for i in eachindex(designs)], id = case,
@@ -304,7 +321,9 @@ using SpecialFunctions: besseli, besselk
         problem = LineParametersProblem(system, earth; frequencies)
         input = Engine.CoaxialInput(problem, reductions)
         buffers = Engine.initialize_buffers(formula, input,
-            (gamma = gamma, σ̃ = zeros(ComplexF64, 2), μ = zeros(2)))
+            (Γx = Ref(zero(ComplexF64)),
+                earth = (ŷ = zeros(ComplexF64, 2), ẑ = zeros(ComplexF64, 2),
+                    κ = zeros(ComplexF64, 2))))
         c = length(placements)
         targets = Dict(matrix => zeros(ComplexF64, c, c, length(frequencies))
         for matrix in ("Zg", "Pg"))
@@ -320,13 +339,17 @@ using SpecialFunctions: besseli, besselk
         Pg = zeros(ComplexF64, c, c)
         for (k, f) in enumerate(frequencies)
             media = map(layer -> law(layer, f), problem.earth.layers)
-            Engine.to_buffer!(
-                CoaxialFormulation(), buffers, input, media, im * (2 * π * f), k)
-            Engine.to_buffer!(formula, buffers, input, media, im * (2 * π * f), k)
+            buffers.Γx[] = gamma[k]
+            buffers.earth.ŷ .= map(
+                medium -> Engine.admittivity(medium, im * (2 * π * f)), media)
+            buffers.earth.ẑ .= map(
+                medium -> im * (2 * π * f) * (Engine.μ₀ * medium.mu_r), media)
+            buffers.earth.κ .= sqrt.(buffers.earth.ẑ .* buffers.earth.ŷ .- buffers.Γx[]^2)
+            Engine.to_buffer!(formula, buffers, input, media, im * (2 * π * f))
             Engine.impedance!(
-                CoaxialFormulation(), Zg, buffers, input, media, im * (2 * π * f), k)
+                CoaxialFormulation(), Zg, buffers, input, media, im * (2 * π * f))
             Engine.potential!(
-                CoaxialFormulation(), Pg, buffers, input, media, im * (2 * π * f), k)
+                CoaxialFormulation(), Pg, buffers, input, media, im * (2 * π * f))
             for (matrix, target) in
                 ((Zg, targets["Zg"][:, :, k]), (Pg, targets["Pg"][:, :, k]))
                 @test maximum(abs, matrix - target) <= 1e-9 * maximum(abs, diag(target))
@@ -339,37 +362,39 @@ using SpecialFunctions: besseli, besselk
     @test isapprox(EarthReturn.i0m1(1.0e-3), 1.0e-6 / 4 + 1.0e-12 / 64 + 1.0e-18 / 2304;
         rtol = 1e-15)
 
-    # A cable that touches the interface leaves its circumference in two media, and a Γ
-    # vector has one value per frequency.
+    # A cable that touches the interface leaves its circumference in two media.
     wire = build(CableDesign, "wire",
-        Terminal(:core, Region(:core_metal, Circle(0.0425), copper)))
+        Terminal(:core, Region(:core_metal, Circular(0.0425), copper)))
     touching = LineParametersProblem(
         build(CableSystem, [wire], [Placement(0.0, -0.0425)]; connections = [(core = 1,)],
             id = "touching", line_length = 1.0),
         homogeneous(rho = 0.1); frequencies = [1.0e3])
     @test_throws DomainError Engine.validate(touching, formula)
+    @test_logs (@test_throws "needs the cable 1 of touching in one medium" compute(
+        touching,
+        CoaxialFormulation(earth_impedance = :martins2026 => (Γ = 1e-3im,),
+            earth_admittance = :ideal)))
     buried = LineParametersProblem(
         build(CableSystem, [wire, wire], [Placement(0.0, -1.0), Placement(0.085, -1.0)];
             connections = [(core = 1,), (core = 2,)], id = "pair", line_length = 1.0),
         homogeneous(rho = 0.1); frequencies = [1.0e3, 1.0e4, 1.0e5])
-    @test_throws DimensionMismatch Engine.validate(buried,
-        CoaxialFormulation(; Γ = [0.1im, 0.2im]))
     # The formula computes cables in contact, with no guard between them. After the first call,
-    # the preparation allocates only the pivot vector of its LU decomposition.
+    # the preparation does not allocate: its LU decomposition writes into the block's pivots.
     contact = LineCableModels.Engine.EarthReturn.Formula(Val(:martins2026))
     input = LineCableModels.Engine.CoaxialInput(buried, reductions)
     buffers = LineCableModels.initialize_buffers(contact, input,
-        (gamma = zeros(ComplexF64, 3), σ̃ = zeros(ComplexF64, 2), μ = zeros(2)))
+        (Γx = Ref(zero(ComplexF64)),
+            earth = (ŷ = zeros(ComplexF64, 2), ẑ = zeros(ComplexF64, 2),
+                κ = zeros(ComplexF64, 2))))
     media = map(layer -> law(layer, 1.0e3), buried.earth.layers)
     s = im * (2 * π * 1.0e3)
-    LineCableModels.to_buffer!(CoaxialFormulation(), buffers, input, media, s, 1)
-    LineCableModels.to_buffer!(contact, buffers, input, media, s, 1)
+    buffers.earth.ŷ .= map(medium -> Engine.admittivity(medium, s), media)
+    buffers.earth.ẑ .= map(medium -> s * (Engine.μ₀ * medium.mu_r), media)
+    buffers.earth.κ .= sqrt.(buffers.earth.ẑ .* buffers.earth.ŷ .- buffers.Γx[]^2)
+    LineCableModels.to_buffer!(contact, buffers, input, media, s)
     @test all(isfinite, buffers.martins2026.Zg) && all(isfinite, buffers.martins2026.Pg)
-    block = Matrix{ComplexF64}(I, 2, 2)
-    lu!(copy(block))
-    pivots = @allocated lu!(block)
     # The arguments pass through an anonymous function, where their types are concrete.
     @test only(map(
-        (f, b, c, m, z) -> @allocated(LineCableModels.to_buffer!(f, b, c, m, z, 1)),
-        (contact,), (buffers,), (input,), (media,), (s,))) == pivots
+        (f, b, c, m, z) -> @allocated(LineCableModels.to_buffer!(f, b, c, m, z)),
+        (contact,), (buffers,), (input,), (media,), (s,))) == 0
 end

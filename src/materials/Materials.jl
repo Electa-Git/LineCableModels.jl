@@ -52,7 +52,7 @@ Construct a material of class `K`, given as `Val(K)` so that the compiler knows 
 
 # Returns
 
-- A `Material{T, K}`, where `T` is the floating type that the properties promote to.
+- A `Material{T, K}`, where `T` is the type that the properties promote to with `Float64`.
 
 # Errors
 
@@ -62,10 +62,56 @@ Construct a material of class `K`, given as `Val(K)` so that the compiler knows 
 """
 function Material(::Val{K}, rho::Real, eps_r::Real, mu_r::Real, T0::Real, alpha::Real,
         rho_thermal::Real, theta_max::Real, tan_delta::Real, sigma_solar::Real) where {K}
-    values = map(float,
-        promote(
-            rho, eps_r, mu_r, T0, alpha, rho_thermal, theta_max, tan_delta, sigma_solar))
-    return Material{eltype(values), K}(values...)
+    values = promote(
+        rho, eps_r, mu_r, T0, alpha, rho_thermal, theta_max, tan_delta, sigma_solar)
+    T = promote_type(Float64, eltype(values))
+    return Material{T, K}(convert.(T, values)...)
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Construct the material of the class that two dielectrics combine into, with the properties
+`values` in the order of the fields of [`Material`](@ref). An insulator with an insulator
+gives an insulator. A semicon with an insulator or with another semicon gives a semicon. A conductor combines
+with neither, and the call has no method.
+"""
+function Material(::Material{<:Real, :insulator}, ::Material{<:Real, :insulator},
+        values::Real...)
+    return Material(Val(:insulator), values...)
+end
+function Material(::Union{Material{<:Real, :insulator}, Material{<:Real, :semicon}},
+        ::Union{Material{<:Real, :insulator}, Material{<:Real, :semicon}}, values::Real...)
+    return Material(Val(:semicon), values...)
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Construct the composite material of the dielectrics `media` that lie side by side in one
+layer, each with its fraction `f` of the area \\[dimensionless\\]. Under a radial field they
+act in parallel:
+
+```math
+\\frac{1}{\\rho} = \\sum_k \\frac{f_k}{\\rho_k}, \\qquad
+\\varepsilon_r = \\sum_k f_k \\varepsilon_k, \\qquad
+\\varepsilon_r \\tan\\delta = \\sum_k f_k \\varepsilon_k \\tan\\delta_k.
+```
+
+The other properties are those of the last material. The composite is an insulator when
+each material is one, and a semicon otherwise. Regions of one material have that material
+as their composite, whatever their fractions.
+"""
+function Material(media::AbstractVector{<:Material}, f::AbstractVector{<:Real})
+    allequal(media) && return first(media)
+    eps_r = sum(f .* [medium.eps_r for medium in media])
+    base = last(media)
+    values = (
+        inv(sum(f ./ [medium.rho for medium in media])), eps_r, base.mu_r, base.T0,
+        base.alpha, base.rho_thermal, base.theta_max,
+        sum(f .* [medium.eps_r * medium.tan_delta for medium in media]) / eps_r,
+        base.sigma_solar)
+    return foldl((merged, medium) -> Material(merged, medium, values...), media)
 end
 
 """
@@ -76,7 +122,8 @@ Construct a material of class `kind`. The arguments and keywords are the fields 
 
 # Returns
 
-- A `Material{T, kind}`, where `T` is the floating type that the properties promote to.
+- A `Material{T, kind}`, where `T` is the type that the properties promote to with
+  `Float64`.
 
 # Errors
 
@@ -99,7 +146,8 @@ names and defaults of the positional constructor.
 
 # Returns
 
-- A `Material{T, kind}`, where `T` is the floating type that the properties promote to.
+- A `Material{T, kind}`, where `T` is the type that the properties promote to with
+  `Float64`.
 """
 function material(;
         kind::Symbol, rho::Real, eps_r::Real = 1, mu_r::Real = 1, T0::Real = 20,
