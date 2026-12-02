@@ -631,20 +631,19 @@
                     FEM(; bundle = false, kron = false, transposition = false))
                 transposed = compute(problem,
                     FEM(; bundle = false, kron = false, transposition = true))
-                # The identity compares two computations of one problem. On macOS and Windows,
-                # Gmsh numbers the same mesh's nodes differently each run, changing the solve's
-                # elimination order and round-off. Pull request 68 measured differences up to
-                # 1.1e-13 of the norm and none on Linux, so the bound is 1e-12.
-                # A wrong transposition would miss by orders of magnitude.
+                # The transposition writes one value on each wrapped diagonal. A cyclic shift
+                # then leaves the transposed matrix unchanged and changes the matrix without it.
+                # The test of `transposition!` in `test/engine/reductions.jl` holds that this
+                # value is the mean of the diagonal.
+                shift = circshift(1:4, 1)
                 for (quantity, original, computed) in
                     ((:Z, untransposed.Z, transposed.Z),
                     (:Y, untransposed.Y, transposed.Y))
                     @testset "$quantity transposition k=$k" for k in
                                                                 eachindex(problem.frequencies)
-                        ratio = norm(computed[:, :, k] -
-                                     sum(original[circshift(1:4, j), circshift(1:4, j), k]
-                        for j in 0:3) / 4) / norm(original[:, :, k])
-                        @test ratio <= 1e-12
+                        T, U = computed[:, :, k], original[:, :, k]
+                        @test T[shift, shift] == T
+                        @test norm(U[shift, shift] - U) > 1e-3 * norm(U)
                     end
                 end
             end
