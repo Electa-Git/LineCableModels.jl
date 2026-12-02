@@ -56,7 +56,15 @@ html, body {
 .reveal a:hover { color: var(--lc-focus); }
 .reveal .controls, .reveal .progress { color: var(--lc-link); }
 .reveal .progress { background: var(--lc-border-soft); }
-.reveal .slide-number, .reveal > .footer, .reveal .slide-menu-button { display: none !important; }
+.reveal > .slide-number, .reveal > .footer, .reveal .slide-menu-button { display: none !important; }
+/* The number of a slide stands in the right corner of its lower margin, larger than the text of the slide. */
+.reveal .slides > section > .slide-number {
+  inset: auto var(--lcm-deck-gutter) 0 auto; z-index: auto;
+  display: grid; align-items: center; height: var(--lcm-deck-gutter); padding: 0;
+  color: var(--lc-muted); background: none;
+  font-family: inherit; font-size: calc(var(--lcm-deck-stage-width) * 0.02); font-weight: 700; line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
 .reveal p, .reveal li { line-height: 1.42; }
 .reveal li::marker { color: var(--lc-text); }
 .reveal figcaption { color: var(--lc-muted); }
@@ -181,7 +189,7 @@ html.lcm-static-live .lcm-live-wait { display: none; }
     opacity: 1 !important; visibility: visible !important; transform: none !important;
   }
   .reveal .slides .fragment { opacity: 1 !important; visibility: visible !important; }
-  .reveal .controls, .reveal .progress, .reveal .slide-number,
+  .reveal .controls, .reveal .progress, .reveal > .slide-number,
   .reveal .slide-menu-button, .reveal .footer, .reveal aside.notes,
   .reveal .speaker-notes, .slide-menu-wrapper { display: none !important; }
 }

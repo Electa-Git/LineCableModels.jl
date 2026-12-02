@@ -144,11 +144,25 @@ async function inspectGeometry(devtools) {
       x: slide.scrollWidth - slide.clientWidth,
       y: slide.scrollHeight - slide.clientHeight,
     })).filter(sample => sample.x > 1 || sample.y > 1);
+    // The number of the slide shown, the lowest edge of the rest of the slide, and the size of the slide's text.
+    const slide = Reveal.getCurrentSlide();
+    const number = slide.querySelector(':scope > .slide-number');
+    const numberBox = number?.getBoundingClientRect();
     return {
       viewport: {width: innerWidth, height: innerHeight},
       stage: {left: box.left, top: box.top, width: box.width, height: box.height},
       scaled,
       overflows,
+      number: number && {
+        shown: number.textContent, expected: String(Reveal.getIndices().h + 1),
+        top: numberBox.top, bottom: numberBox.bottom, right: numberBox.right, height: numberBox.height,
+        content: Math.max(...[...slide.children].filter(node => node !== number)
+          .map(node => node.getBoundingClientRect().bottom)),
+        slide: {bottom: slide.getBoundingClientRect().bottom, right: slide.getBoundingClientRect().right},
+        size: parseFloat(getComputedStyle(number).fontSize),
+        textSize: parseFloat(getComputedStyle(slide).fontSize),
+        family: getComputedStyle(number).fontFamily === getComputedStyle(slide).fontFamily,
+      },
     };
   })()`);
 }
@@ -168,6 +182,13 @@ async function assertGeometry(devtools, width, height) {
     `live viewport has a scaled ancestor: ${JSON.stringify(sample.scaled)}`);
   assert(sample.overflows.length === 0,
     `slide content overflows: ${JSON.stringify(sample.overflows)}`);
+  // The slide shows its number in its lower margin, below the rest of the slide, in the face of the slide and larger
+  // than its text.
+  const number = sample.number;
+  assert(number && number.shown === number.expected && number.height > 0 &&
+    number.top >= number.content - 0.5 && number.bottom <= number.slide.bottom + 0.5 &&
+    number.right <= number.slide.right && number.family && number.size > number.textSize,
+    `the slide does not show its number at ${width} × ${height}: ${JSON.stringify(number)}`);
   return sample;
 }
 
@@ -1140,6 +1161,14 @@ try {
               Math.abs(r.width / r.height - 16 / 9) < 0.01;
           });
       })()`), `${mode} clipped pages in the browser PDF preview`);
+      // Each page of the preview shows the number of its slide, within the page.
+      const numbers = await evaluate(devtools, `[...document.querySelectorAll('.slides > section')].map(slide => {
+        const number = slide.querySelector(':scope > .slide-number');
+        const [r, page] = [number?.getBoundingClientRect(), slide.getBoundingClientRect()];
+        return number && r.height > 0 && r.top >= page.top && r.bottom <= page.bottom + 0.5 ? number.textContent : '';
+      })`);
+      assert(numbers.every((number, index) => number === String(index + 1)),
+        `the pages of ${mode} do not show the numbers of their slides: ${JSON.stringify(numbers)}`);
     }
   }
 

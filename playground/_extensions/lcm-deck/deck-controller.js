@@ -446,6 +446,14 @@
       // The deck has no scroll mode. The controller removes its menu entry.
       document.querySelector('[onclick*="toggleScrollView"]')?.closest('li')?.remove();
       deck.removeKeyBinding(82);
+      // Each slide contains its number, as each page of Reveal's PDF export does. The slide shows it in the
+      // presentation, in the overview, in the preview and in print.
+      deck.getSlides().forEach((slide, index) => {
+        const number = document.createElement('div');
+        number.className = 'slide-number';
+        number.textContent = index + 1;
+        slide.append(number);
+      });
       deck.on('slidechanged', event => {
         slideFrames(event.previousSlide).forEach(frame => send(frame, 'lcm:slide-leave'));
         activate(event.currentSlide);

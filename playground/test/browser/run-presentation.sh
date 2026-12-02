@@ -162,6 +162,11 @@ for print_path in "${TEST_DIR}/preview-print.pdf" "${TEST_DIR}/direct-print.pdf"
         for (const fragment of ["Bonito.Slider", "WGLMakie.activate!"]) {
             if (count(fragment)) failures.push(`${name} holds "${fragment}"`);
         }
+        // The last line of each page holds the number of its slide alone.
+        pages.slice(0, -1).forEach((text, index) => {
+            const last = text.split("\n").filter(line => line.trim()).pop()?.trim();
+            if (last !== String(index + 1)) failures.push(`page ${index + 1} of ${name} ends with "${last}"`);
+        });
         failures.forEach(failure => console.error(failure));
         process.exitCode = failures.length ? 1 : 0;
     ' "${PLAYGROUND_DIR}/_site/presentations/specimen/cells.json" \

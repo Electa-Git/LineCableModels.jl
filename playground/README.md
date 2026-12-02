@@ -85,6 +85,11 @@ presentation with cells, the bar also gives the state of the Julia process, as
 in `Ready · Julia running`. The **Restart Julia** button of the bar ends the
 process and starts it again. The overview and the PDF preview hide the button.
 
+Each slide shows its number in the right corner of its lower margin, larger
+than the text of the slide. The number stands on the slide in the overview, in
+the PDF preview and on each printed page. The status bar also gives it with
+the count of slides, as in `3 / 9`.
+
 The pointer leaves the slide where it is. The theme selector chooses between
 dark, light and the system's choice. The landing page and every presentation
 share the saved choice.
@@ -426,6 +431,7 @@ points in it.
 - The plot's cell without a card, its control under the pointer alone, its frame at the slot's free height.
 - A run again of the plot's cell, whose last canvas stays until the new one has drawn, with no scrollbar on its page.
 - The geometry of the six layouts at 1280 × 720, 1920 × 1080, 1280 × 1024, 1366 × 768 and 2560 × 1080.
+- The number of each slide in its lower margin, at the same five sizes.
 - The equation notes in both themes, by clicks and by keys (`math_notes_browser.mjs`).
 - The arrow keys of a focused range control, and `L` outside it.
 - A frame that keeps its Bonito session across slides and through the overview.
@@ -441,6 +447,7 @@ points in it.
 - The deck opened on its first slide alone. Its PDF menu counts the cells down to the probe, whose page the gate
   delays. The preview then opens with every cell at its value.
 - The PDF preview, `?view=print`, `?print-pdf` and the speaker view's `?receiver`, with each frame's placeholder in its place.
+- The number of each slide on its page in the PDF preview, `?view=print` and `?print-pdf`.
 - The preview opened by its address in a tab without stored answers, and its status, which counts the cells without their
   values.
 - Ctrl-C of the server, which clears the state of Julia and the restart button from the status bar.
@@ -455,7 +462,8 @@ For the third PDF, a tab without stored answers opens the preview by its
 address. There the `echo` cell has no value, and the placeholder's line stands
 once for each frame of a cell with `echo` false. In every PDF, the first line
 of the source of an `echo` cell stands once, and no line of a cell with `echo`
-false stands anywhere.
+false stands anywhere. The last line of each page contains only the number of
+its slide.
 
 From the folder that holds `playground/`:
 
