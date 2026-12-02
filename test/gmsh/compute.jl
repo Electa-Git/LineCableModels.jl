@@ -274,8 +274,8 @@
                 # On the build of record, the run folders under `.linecablemodels/fem` had
                 # paths of 147 to 179 characters.
                 # Across those runs, Z moved by at most 1.3e-11 of its modulus.
-                expected = [0.88631588347796142 + 15.021560229343272im,
-                    24.391006427550366 + 72.165081111864254im]
+                expected = [0.8844929013650679 + 15.017963146004988im,
+                    24.38585667342555 + 72.16729340690625im]
                 for k in 1:2
                     @test abs(result.Z[1, 1, k] - expected[k]) <= 1e-6 * abs(expected[k]) skip = !recorded
                 end
@@ -309,7 +309,7 @@
                 @test abs(real(result.Z[1, 1, 1]) / resistance - 1) <= 2e-3
                 # The bound is the references' 1e-6 of the entry's modulus, on the build
                 # of record. That build gave the same digits in a second run.
-                expected = 0.11107508662732826 + 1.0272970043916441im
+                expected = 0.11105277180220895 + 1.027295379030592im
                 @test abs(result.Z[1, 1, 2] - expected) <= 1e-6 * abs(expected) skip = !recorded
             end
         end

@@ -3,7 +3,7 @@
 Per-unit-length line parameters of the eleven cable systems of this release, computed with the
 earth-return formula `:martins2026` and with FEM. The tests compare the package against them.
 
-One run of `0a472b4d1`, of 2026-11-29, computed the FEM rows of the eleven cases of
+One run of `818194bf3`, of 2026-12-02, computed the FEM rows of the eleven cases of
 `test/references/problems.jl`.
 
 The analytical rows come from `compute(problem, CoaxialFormulation())` at the 101 frequencies
@@ -135,13 +135,13 @@ with εr 10. Below it lie 10 m of 500 Ω·m with εr 20 and a half-space of 50 �
 rows use the equivalent earth `:xue2021`, of 62.05 Ω·m and relative permittivity −48 962 at that
 frequency.
 
-The FEM row deviates by e_Z 0.0196 % and e_Y 0.0657 %, and the pair by 0.0632 % and 0.0649 % on its
+The FEM row deviates by e_Z 0.0212 % and e_Y 0.0651 %, and the pair by 0.0636 % and 0.0645 % on its
 homogeneous earth. So the field solve computes with the negative permittivity of the equivalent
 layer within the FEM accuracy level. Both computations ran once on this tree.
 The test suite repeats the analytical one alone.
 
-For `one_insulated_sector`, e_Z falls from 0.0567 % (0.1 Hz) to 0.0238 % (158 Hz), then rises to
-0.811 % (10 MHz). Its e_Y is about 1.2 % up to 251 kHz, then falls to 1.02 % at 1.58 MHz. It is
+For `one_insulated_sector`, e_Z falls from 0.0567 % (0.1 Hz) to 0.0235 % (158 Hz), then rises to
+0.812 % (10 MHz). Its e_Y is about 1.2 % up to 251 kHz, then falls to 1.02 % at 1.58 MHz. It is
 1.07 % at 10 MHz.
 
 For `milliken_solid_segments`, e_Y is 36 % from 0.1 Hz to 40 kHz and 40.3 % at 10 MHz, in Y22.
@@ -173,11 +173,11 @@ grows with ω. The scale of e_Y is the largest magnitude on the analytical diago
 of the neutral. That scale grows with ω at every frequency, in proportion to ω below 1 kHz.
 At high frequency, `|Y44| / ω` falls. This fall raises e_Y.
 
-For `three_cores_steel_pipe` at order 20, e_Z decreases from 0.0487 % at 0.1 Hz to 0.0202 % at
-158 Hz, in Z44. It decreases to 0.0168 % at 1 kHz in Z22, then to 0.00299 % at 1.58 MHz in Z11. At
-10 MHz, it reaches 0.0480 % in Z31. Its e_Y stays near 0.134 % from 0.1 Hz to 158 Hz, then drops
+For `three_cores_steel_pipe` at order 20, e_Z decreases from 0.0487 % at 0.1 Hz to 0.0208 % at
+158 Hz, in Z44. It decreases to 0.0147 % at 1 kHz in Z22, then to 0.00352 % at 1.58 MHz in Z11. At
+10 MHz, it reaches 0.0536 % in Z31. Its e_Y stays near 0.134 % from 0.1 Hz to 158 Hz, then drops
 to 0.0748 % at 1 kHz, in Y44. It returns to 0.134 % at 6.31 kHz, stays near it up to 1.58 MHz
-and is 0.128 % at 10 MHz, in Y44. Both deviations lie within the FEM accuracy level of 1 %.
+and is 0.130 % at 10 MHz, in Y44. Both deviations lie within the FEM accuracy level of 1 %.
 
 ## Cable systems of the case scripts
 

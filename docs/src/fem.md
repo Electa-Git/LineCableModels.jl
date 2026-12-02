@@ -549,17 +549,17 @@ eleven finite-element frequencies for eleven of the reference cases:
 
 | Case | ``e_Z`` | ``e_Y`` |
 | --- | --- | --- |
-| `two_bare_wires` | 0.0632 % | 0.0649 % |
-| `two_insulated_wires` | 0.0631 % | 0.0446 % |
+| `two_bare_wires` | 0.0636 % | 0.0645 % |
+| `two_insulated_wires` | 0.0635 % | 0.0446 % |
 | `coaxial_circular_strands` | 4.64 % | 10.5 % |
 | `coaxial_rectangular_strands` | 4.92 % | 10.6 % |
-| `overhead_bare_wires` | 0.0559 % | 0.0536 % |
-| `mixed_bare_wires` | 0.0535 % | 0.0327 % |
-| `one_bare_wire` | 0.0531 % | 0.0274 % |
-| `one_insulated_sector` | 0.811 % | 1.23 % |
+| `overhead_bare_wires` | 0.0687 % | 0.0601 % |
+| `mixed_bare_wires` | 0.0629 % | 0.0327 % |
+| `one_bare_wire` | 0.0628 % | 0.0275 % |
+| `one_insulated_sector` | 0.812 % | 1.23 % |
 | `milliken_solid_segments` | 2.67 % | 40.3 % |
 | `three_insulated_sectors` | 5.78 % | 40.6 % |
-| `three_cores_steel_pipe` | 0.0487 % | 0.135 % |
+| `three_cores_steel_pipe` | 0.0536 % | 0.135 % |
 
 The differences in the coaxial cases result from the different representations of the cable
 in the two models:
