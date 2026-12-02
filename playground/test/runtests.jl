@@ -66,7 +66,7 @@ root = pkgdir(Playground)
             cells = JSON.parse(String(HTTP.get("$address/presentations/specimen/cells.json").body))
             source = read(joinpath(root, "presentations", "specimen", "index.qmd"), String)
             blocks = collect(eachmatch(r"```\{\.julia \.lcm-cell([^}]*)\}\n(.*?)\n```"s, source))
-            @test length(blocks) == 5
+            @test length(blocks) == 6
             @test [cell["source"] for cell in cells] ==
                   [block.captures[2] for block in blocks]
             @test [cell["index"] for cell in cells] == 1:length(blocks)
@@ -79,7 +79,7 @@ root = pkgdir(Playground)
                   [!occursin("echo=\"false\"", block.captures[1]) for block in blocks]
             # A cell that hides its source and ends in a semicolon has no value to show, and no frame.
             frames = collect(eachmatch(r"<iframe [^>]*data-lcm-src=\"live/cells/(\d+)\"[^>]*>", specimen))
-            @test [parse(Int, frame.captures[1]) for frame in frames] == [3, 4, 5]
+            @test [parse(Int, frame.captures[1]) for frame in frames] == [3, 4, 5, 6]
             @test !any(frame -> occursin(" src=", frame.match), frames)
             # The highlighted source of a cell has one line of markup per line of the source. The text of the slides
             # leaves out the scripts and the style sheets, which the page does not show.

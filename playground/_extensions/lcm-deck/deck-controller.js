@@ -28,6 +28,7 @@
   let faces = Promise.resolve();
 
   const slideFrames = slide => slide ? [...slide.querySelectorAll('.lcm-live-viewport iframe')] : [];
+  const slotFrames = frame => [...frame.closest('.lcm-slot').querySelectorAll('.lcm-live-viewport iframe')];
   // A frame shows a page of the same origin, whose listeners run within the dispatch of a message. So a page answers
   // before the deck goes on, and at a print before the browser lays out the slides.
   const send = (frame, type, detail = {}) => {
@@ -199,8 +200,34 @@
     }
     connectFrame(frame);
     send(frame, activeFrames().includes(frame) && !overview ? 'lcm:slide-enter' : 'lcm:slide-leave');
+    slotFrames(frame).forEach(load);
     settle('live-ready');
     updateStatus();
+  }
+
+  // A card sets the height of its frame once its page is ready. The frame of a cell that hides its source takes the
+  // height that the cards of its slot leave. WGLMakie draws a figure at the size of its frame when its page loads. At a
+  // later size, its canvas takes the size at once, but its text in pixels moves one poll of WGLMakie later. So the page
+  // of a cell that hides its source loads once each card of its slot is ready or unavailable. Its figure then draws
+  // once, at its final height.
+  const settled = frame => readyFrames.has(frame) || frame.dataset.lcmState === 'unavailable';
+  const card = frame => Boolean(frame.nextElementSibling.querySelector(
+    ':scope > :is(.code-copy-outer-scaffold, div.sourceCode)'));
+  const waits = frame => !card(frame) && slotFrames(frame).some(other => card(other) && !settled(other));
+  // Every 15 s without its page, the frame turns unavailable unless the server gives the process as 'starting' or
+  // 'running'. An unavailable frame shows the placeholder of its cell: its route gave no page of the playground.
+  function load(frame) {
+    if (overview || frame.hasAttribute('src') || frame.dataset.lcmState !== 'loading' || waits(frame)) return;
+    frame.src = frame.dataset.lcmSrc;
+    timeouts.set(frame, setInterval(() => {
+      if (readyFrames.has(frame) || julia === 'starting' || julia === 'running') return;
+      clearInterval(timeouts.get(frame));
+      frame.dataset.lcmState = 'unavailable';
+      frame.parentElement.classList.remove('lcm-live-loading');
+      frame.parentElement.classList.add('lcm-live-unavailable');
+      slotFrames(frame).forEach(load);
+      updateStatus();
+    }, 15000));
   }
 
   // The deck shows the placeholders of a slide once the faces of their code have arrived. Each placeholder keeps its
@@ -208,30 +235,20 @@
   const activate = slide => faces.then(() => {
     if (staticMode || overview) return;
     slideFrames(slide).forEach(frame => {
-      if (frame.hasAttribute('src')) return;
       const route = frame.dataset.lcmSrc;
-      if (!route || new URL(route, document.baseURI).origin !== location.origin) return;
-      frame.dataset.lcmState = 'loading';
-      frame.parentElement.classList.add('lcm-live-loading');
-      const waiting = document.createElement('div');
-      waiting.className = 'lcm-live-wait';
-      waiting.textContent = 'Loading live view…';
-      frame.parentElement.append(waiting);
-      frame.addEventListener('load', () => {
-        connectFrame(frame);
-        send(frame, 'lcm:host-ready');
-      });
-      frame.src = route;
-      // Every 15 s without its page, the frame turns unavailable unless the server gives the process as 'starting' or
-      // 'running'. An unavailable frame shows the placeholder of its cell: its route gave no page of the playground.
-      timeouts.set(frame, setInterval(() => {
-        if (readyFrames.has(frame) || julia === 'starting' || julia === 'running') return;
-        clearInterval(timeouts.get(frame));
-        frame.dataset.lcmState = 'unavailable';
-        frame.parentElement.classList.remove('lcm-live-loading');
-        frame.parentElement.classList.add('lcm-live-unavailable');
-        updateStatus();
-      }, 15000));
+      if (!frame.dataset.lcmState && route && new URL(route, document.baseURI).origin === location.origin) {
+        frame.dataset.lcmState = 'loading';
+        frame.parentElement.classList.add('lcm-live-loading');
+        const waiting = document.createElement('div');
+        waiting.className = 'lcm-live-wait';
+        waiting.textContent = 'Loading live view…';
+        frame.parentElement.append(waiting);
+        frame.addEventListener('load', () => {
+          connectFrame(frame);
+          send(frame, 'lcm:host-ready');
+        });
+      }
+      load(frame);
     });
     // A figure takes the box of its frame, and a page of text sets the height of its frame once it is ready. So the
     // heights of a slide are final once every frame of it is ready. WGLMakie draws a figure again at each new box,
@@ -250,7 +267,6 @@
     };
     const shown = () => {
       if (deck.getCurrentSlide() !== slide || overview) return;
-      const settled = frame => readyFrames.has(frame) || frame.dataset.lcmState === 'unavailable';
       const loaded = slideFrames(slide).filter(frame => readyFrames.has(frame));
       if (!slideFrames(slide).every(settled) || !loaded.every(drawn)) {
         requestAnimationFrame(shown);

@@ -115,6 +115,10 @@ let f = exp10.(range(0, 6, 241)), h = 10.0, r = 0.0127, R_dc = 5.0e-5, μ₀ = 4
         style = "display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 8px; height: 100%")
 end
 ```
+
+```{.julia .lcm-cell autorun="true"}
+p = sqrt(100.0 / (im * 2π * 50 * 4π * 1e-7)) # [m] at ρ = 100 Ω·m and 50 Hz
+```
 :::
 
 ::: {.lcm-slot .lcm-slot-panel}
@@ -131,6 +135,8 @@ loads the frame and opens its session.
 The plot is the series impedance of one conductor 10 m above the earth, with
 Deri's complex depth $p = \sqrt{\rho / (\mathrm{j} \omega \mu_0)}$:
 $Z = R_{dc} + \mathrm{j} \omega \frac{\mu_0}{2 \pi} \ln \frac{2 (h + p)}{r}$.
+The card under the plot gives $p$ at 100 Ω·m and 50 Hz, and the plot takes the
+height that the card leaves.
 :::
 :::
 

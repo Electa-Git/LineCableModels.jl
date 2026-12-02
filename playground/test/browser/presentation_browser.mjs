@@ -317,6 +317,27 @@ try {
       window.__plotShown = { spinner: Boolean(page.querySelector('.wglmakie-spinner')), canvas: Boolean(canvas),
         box: box && [box.width, box.height], place: place && [place.width, place.height] };
     }).observe(viewport, { attributes: true, attributeFilter: ['class'] });
+    // The card under the plot shares the height of its slot. The page of the plot loads once that card is ready, and
+    // the figure draws once, at the height that the card leaves: from the moment WGLMakie's spinner leaves, the canvas
+    // keeps one size until 60 frames after the deck shows it.
+    const card = document.querySelectorAll('#persistent-live-viewport iframe')[1];
+    new MutationObserver((_, observer) => {
+      observer.disconnect();
+      window.__plotLoadedAfter = card.dataset.lcmState;
+    }).observe(${plotFrame}, { attributes: true, attributeFilter: ['src'] });
+    window.__plotSizes = [];
+    let after = 0;
+    const sample = () => {
+      const page = ${plotFrame}.contentDocument;
+      const canvas = page?.querySelector('output canvas[data-lm-suppress-shortcuts]');
+      if (canvas && !page.querySelector('.wglmakie-spinner') &&
+          window.__plotSizes.at(-1) !== canvas.width + ' × ' + canvas.height) {
+        window.__plotSizes.push(canvas.width + ' × ' + canvas.height);
+      }
+      if (!window.__plotShown || after++ < 60) requestAnimationFrame(sample);
+      else window.__plotSampled = true;
+    };
+    requestAnimationFrame(sample);
   })()`);
   const enteredAt = Date.now();
   await evaluate(devtools, `Reveal.slide(Reveal.getIndices(document.querySelector('#persistent-live-viewport')).h)`);
@@ -330,6 +351,10 @@ try {
   const plotShown = await evaluate(devtools, `window.__plotShown`);
   assert(!plotShown.spinner && plotShown.canvas && [0, 1].every(n => Math.abs(plotShown.box[n] - plotShown.place[n]) <= 1),
     `the deck showed the frame of the plot before its figure had drawn at its size: ${JSON.stringify(plotShown)}`);
+  await waitUntil(devtools, `window.__plotSampled === true`, 'the gate did not sample the canvas of the plot');
+  const plotDrawn = await evaluate(devtools, `({ cardWas: window.__plotLoadedAfter, sizes: window.__plotSizes })`);
+  assert(plotDrawn.cardWas === 'ready' && plotDrawn.sizes.length === 1,
+    `the figure of the plot did not draw once, after the card of its slot: ${JSON.stringify(plotDrawn)}`);
 
   // A cell is one card, in its frame and in its placeholder. At two sizes and in both themes, before the echo cell
   // runs: Lato and JuliaMono load in the deck and in the frames, no element of a frame has a serif face, the source
@@ -1003,29 +1028,26 @@ try {
   const slider = {before: labelBefore,
     after: await evaluate(devtools, `${plotFrame}.contentDocument.querySelector('label').textContent`)};
 
-  // The plot's cell has no card, and its control shows only under the pointer. Its frame takes the free height of its
-  // slot.
+  // The plot's cell has no card, and its control shows only under the pointer. Its frame takes the height of its slot
+  // from the title to the card under it.
   const plotControl = `${plotFrame}.contentDocument.defaultView.getComputedStyle(
     ${plotFrame}.contentDocument.querySelector('.lc-widget-shell > button')).opacity`;
   await devtools.command("Input.dispatchMouseEvent", { type: "mouseMoved", x: 2, y: 2 });
   const plotCell = await evaluate(devtools, `(() => {
     const frame = ${plotFrame};
     const viewport = frame.parentElement;
-    const panel = viewport.parentElement;
     const previous = viewport.previousElementSibling;
-    const style = getComputedStyle(panel);
     const box = frame.getBoundingClientRect();
     return {
       card: !!frame.contentDocument.querySelector('div.lcm-cell'), control: ${plotControl}, frame: box.height,
-      free: panel.getBoundingClientRect().bottom - parseFloat(style.paddingBottom) -
-        parseFloat(style.borderBottomWidth) - previous.getBoundingClientRect().bottom -
+      free: viewport.nextElementSibling.getBoundingClientRect().top - previous.getBoundingClientRect().bottom -
         parseFloat(getComputedStyle(previous).marginBottom),
       x: box.x + box.width / 2, y: box.y + box.height / 2
     };
   })()`);
   assert(!plotCell.card && plotCell.control === '0' && Math.abs(plotCell.frame - plotCell.free) <= 2,
-    `the plot's cell shows a card or its control without the pointer, or its frame does not take the free ` +
-    `height of its slot: ${JSON.stringify(plotCell)}`);
+    `the plot's cell shows a card or its control without the pointer, or its frame does not take the height of ` +
+    `its slot above the card: ${JSON.stringify(plotCell)}`);
   await devtools.command("Input.dispatchMouseEvent", { type: "mouseMoved", x: plotCell.x, y: plotCell.y });
   await waitUntil(devtools, `${plotControl} === '1'`, 'the control of the plot does not show under the pointer');
   await devtools.command("Input.dispatchMouseEvent", { type: "mouseMoved", x: 2, y: 2 });
@@ -1164,7 +1186,7 @@ try {
   const previewLoaded = devtools.once("Page.loadEventFired");
   await menuAction(devtools, 'togglePdfExport');
   const pausedProbe = await within(probePaused, coldStart, 'the deck did not load the page of the probe');
-  await waitUntil(devtools, `/· 1 of 3 cells left/.test(${readiness})`,
+  await waitUntil(devtools, `/· 1 of 4 cells left/.test(${readiness})`,
     'the status bar did not count down to the one cell held back', coldStart);
   await devtools.command("Fetch.continueRequest", { requestId: pausedProbe.requestId });
   await devtools.command("Fetch.disable");
@@ -1257,7 +1279,7 @@ try {
   await navigate(devtools, `${deckUrl}?lcm-print`);
   await waitUntil(devtools, `document.documentElement.dataset.lcmDeckReady === 'true'`, 'the preview did not open');
   pdfs.address = await evaluate(devtools, readiness);
-  assert(pdfs.address === 'PDF preview · 3 of 3 cells shown without their values',
+  assert(pdfs.address === 'PDF preview · 4 of 4 cells shown without their values',
     `the status of the preview opened by its address does not say what its placeholders hold: ${pdfs.address}`);
   await devtools.command("Emulation.setEmulatedMedia", { media: "print" });
   const printStyle = await evaluate(devtools, `(() => {
