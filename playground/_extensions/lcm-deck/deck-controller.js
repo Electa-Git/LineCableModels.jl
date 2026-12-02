@@ -108,20 +108,54 @@
 
   // A cell's page that shows text gives its frame the height of all its content. In a short frame, the elements that
   // clip or scroll hide a part of that content. The sum adds those parts to the height of the page. The panel shrinks
-  // the frame to its free height, where the output scrolls. A page whose value Bonito renders keeps the free height,
-  // and so does any other page. So does a frame behind its placeholder, in the overview, in print and in a static view.
+  // the frame to its free height, where the page folds. A page whose value Bonito renders keeps the free height, and
+  // so does any other page. So does a frame behind its placeholder, in the overview, in print and in a static view.
+  //
+  // An unfolded page lies over the slide, across its width within its margins. It starts at the top of its frame, or
+  // higher where the slide's lower margin comes first. The viewport then clips it no more. The frame also leaves its
+  // grid area, which in a slide would position the frame.
+  //
+  // In print, the preview, the overview and a static view, the placeholder shows. It takes the largest size of text at
+  // which its content fits its place, and every line of its cell shows. A smaller size wraps fewer lines, and the
+  // padding keeps its size. The deck halves the interval of sizes ten times, from 0 to 1 em.
   function fit(frame) {
-    let height = '';
+    let height = 0, unfolded = false;
     try {
       const shell = frame.contentDocument?.querySelector('.lc-widget-shell');
       if (usable() && frame.getClientRects().length && shell?.querySelector('output > div[hidden]')) {
         height = [shell, ...shell.querySelectorAll('div.lcm-cell, output')].reduce(
-          (sum, node) => sum + node.scrollHeight - node.clientHeight, shell.getBoundingClientRect().height) + 'px';
+          (sum, node) => sum + node.scrollHeight - node.clientHeight, shell.getBoundingClientRect().height);
+        unfolded = Boolean(shell.querySelector(':scope > button[aria-expanded="true"], ' +
+          ':scope > div.lcm-cell > button[aria-expanded="true"]'));
       }
     } catch (_) { /* A failed route can leave the frame on another origin. */ }
-    Object.assign(frame.parentElement.style, height ?
-      { flex: '0 1 auto', height, minHeight: '0', maxHeight: '100%' } :
+    const viewport = frame.parentElement;
+    Object.assign(viewport.style, height ?
+      { flex: '0 1 auto', height: height + 'px', minHeight: '0', maxHeight: '100%' } :
       { flex: '', height: '', minHeight: '', maxHeight: '' });
+    Object.assign(viewport.style, unfolded ?
+      { position: 'static', contain: 'none', isolation: 'auto' } : { position: '', contain: '', isolation: '' });
+    let over = { position: '', gridArea: '', left: '', top: '', width: '', height: '', zIndex: '' };
+    if (unfolded) {
+      const slide = viewport.closest('.slides > section');
+      const [area, place] = [slide.getBoundingClientRect(), viewport.getBoundingClientRect()];
+      const margin = parseFloat(getComputedStyle(slide).paddingBottom);
+      const span = Math.min(height, area.height - 2 * margin);
+      over = { position: 'absolute', gridArea: 'auto', left: margin + 'px', width: area.width - 2 * margin + 'px',
+        top: Math.max(margin, Math.min(place.top - area.top, area.height - margin - span)) + 'px',
+        height: span + 'px', zIndex: '3' };
+    }
+    Object.assign(frame.style, over);
+    const placeholder = frame.nextElementSibling;
+    placeholder.style.fontSize = '';
+    const passes = () => placeholder.firstElementChild?.scrollHeight > placeholder.clientHeight + 1;
+    if (usable() || !placeholder.getClientRects().length || !passes()) return;
+    const sizes = [0, 1];
+    for (let halving = 0; halving < 10; halving++) {
+      placeholder.style.fontSize = (sizes[0] + sizes[1]) / 2 + 'em';
+      sizes[passes() ? 1 : 0] = parseFloat(placeholder.style.fontSize);
+    }
+    placeholder.style.fontSize = sizes[0] + 'em';
   }
 
   function connectFrame(frame) {
@@ -141,7 +175,8 @@
         fit(frame);
       };
       const changed = new child.MutationObserver(follow);
-      changed.observe(child.document.documentElement, { subtree: true, childList: true, attributeFilter: ['hidden'] });
+      changed.observe(child.document.documentElement,
+        { subtree: true, childList: true, attributeFilter: ['hidden', 'aria-expanded'] });
       follow();
       abort.signal.addEventListener('abort', () => { resized.disconnect(); changed.disconnect(); });
       child.addEventListener('keydown', onKey, { capture: true, signal: abort.signal });
@@ -225,6 +260,7 @@
       if (revision !== generation || !usable()) return;
       settling = false;
       root.classList.remove('lcm-viewport-settling');
+      activeFrames().forEach(fit);
       activeFrames().forEach(frame => send(frame, 'lcm:viewport-settled', {
         width: frame.clientWidth, height: frame.clientHeight, devicePixelRatio
       }));
@@ -423,7 +459,21 @@
     });
     window.addEventListener('lcm:theme-changed', syncTheme);
     window.addEventListener('beforeprint', enterPrint);
+    // A print lays the slides out on pages of 16 in by 9 in, and each placeholder fits its place there. Once the faces
+    // of the code have loaded, the deck measures on that layout. The screen then has its own layout again.
+    window.addEventListener('beforeprint', () => faces.then(() => {
+      const paged = root.classList.contains('lcm-print-view');
+      root.classList.add('lcm-print-view');
+      root.style.setProperty('--lcm-deck-stage-width', '16in');
+      root.style.setProperty('--lcm-deck-stage-height', 'calc(9in - 1px)');
+      frames.forEach(fit);
+      root.style.removeProperty('--lcm-deck-stage-width');
+      root.style.removeProperty('--lcm-deck-stage-height');
+      if (!paged) root.classList.remove('lcm-print-view');
+    }));
     window.addEventListener('afterprint', leavePrint);
+    // A static view lays its slides out anew at each size of the window, and its placeholders fit their places again.
+    window.addEventListener('resize', () => { if (staticMode) frames.forEach(fit); }, { passive: true });
     ['resize', 'orientationchange', 'fullscreenchange'].forEach(name =>
       window.addEventListener(name, () => settle(name), { passive: true }));
     const initialize = () => {
@@ -467,6 +517,7 @@
         deck.configure({ keyboard: false, overview: false, controls: false, progress: false });
         window.scrollTo(0, 0);
         enterPrint();
+        faces.then(() => frames.forEach(fit));
       }
       syncTheme(); activate(deck.getCurrentSlide()); settle('ready'); updateStatus();
       const attribution = document.querySelector('.reveal > .footer');

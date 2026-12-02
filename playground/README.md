@@ -210,8 +210,15 @@ process neither starts nor runs. The status bar then reads `Live view
 unavailable`.
 
 The frame of a cell that shows text takes the height of its page. At most, it
-takes the height that the panel's other content leaves, and the output scrolls
+takes the height that the panel's other content leaves, and the page folds
 beyond it. Frames of values that Bonito renders share the rest of that height.
+
+A folded page stops at the foot of its frame without a scrollbar. A control
+there reads `⌄ 14 more lines`, the lines that the page does not show. A click
+on it unfolds the page over the slide, across its width within its margins,
+and the control then reads `⌃`. A second click, or a change
+of slide, folds the page again. An unfolded page that is taller than the slide
+scrolls.
 
 With `echo` true, the placeholder is the cell's highlighted source. With `echo`
 false, the source is absent from the page, and the placeholder reads "The value
@@ -314,6 +321,11 @@ defines `Z` and has no frame, and the second computes `R` and `L` from it.
 A PDF shows each cell as the audience saw it. A cell with `echo` true prints
 its card: the source in its editor, then its output. The output of a cell with
 `echo` false takes the place of its frame, without the source.
+
+Every line of a cell prints, and nothing on a page scrolls. A cell taller than
+the place of its frame shows at the largest size of text at which it fits that
+place. The preview fits it at the size of the window, and a print fits it on the
+printed page.
 
 In the output, the text of a run keeps its colors. A figure becomes an image
 of its canvas at the moment of the print. Bonito apps print as their markup at
@@ -428,6 +440,10 @@ points in it.
 - An edit, which dims the value and shows the line under it.
 - A run of 2 s, during which the control reads `Running`.
 - A 100 × 100 matrix, whose lines fit the output at 1280 × 720.
+- The page of the matrix, which folds: its output does not scroll, and the control gives the lines it hides.
+- A click on the control, which unfolds the page over the slide across its width.
+- A second click and a change of slide, which each fold the page.
+- The matrix in a print, at the size of text at which the cell fits its place, with nothing that scrolls.
 - The plot's cell without a card, its control under the pointer alone, its frame at the slot's free height.
 - A run again of the plot's cell, whose last canvas stays until the new one has drawn, with no scrollbar on its page.
 - The geometry of the six layouts at 1280 × 720, 1920 × 1080, 1280 × 1024, 1366 × 768 and 2560 × 1080.
@@ -447,7 +463,8 @@ points in it.
 - The deck opened on its first slide alone. Its PDF menu counts the cells down to the probe, whose page the gate
   delays. The preview then opens with every cell at its value.
 - The PDF preview, `?view=print`, `?print-pdf` and the speaker view's `?receiver`, with each frame's placeholder in its place.
-- The number of each slide on its page in the PDF preview, `?view=print` and `?print-pdf`.
+- The number of each slide on its page in the PDF preview, `?view=print` and `?print-pdf`, and no placeholder that
+  scrolls.
 - The preview opened by its address in a tab without stored answers, and its status, which counts the cells without their
   values.
 - Ctrl-C of the server, which clears the state of Julia and the restart button from the status bar.

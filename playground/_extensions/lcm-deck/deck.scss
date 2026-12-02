@@ -80,7 +80,7 @@ html, body {
   color: var(--lc-code-text); background: var(--lc-code-bg);
   font-family: "JuliaMono", "SFMono-Regular", Consolas, monospace;
 }
-.reveal div.sourceCode, .reveal pre.sourceCode, .reveal pre code {
+.reveal div.sourceCode, .reveal pre.sourceCode, .reveal pre code, .reveal pre.sourceCode code {
   max-height: none; overflow: visible; box-sizing: border-box;
 }
 .reveal pre code { white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -152,6 +152,11 @@ html, body {
 }
 .reveal .lcm-live-placeholder > :is(.code-copy-outer-scaffold, div.sourceCode) {
   max-height: 100%; min-height: 0; overflow: auto;
+}
+/* In print, the source and the output of a cell keep their whole height. The deck gives a placeholder the size of text
+   at which they fit its place. */
+html.print-pdf .reveal .lcm-live-placeholder > :is(.code-copy-outer-scaffold, div.sourceCode) {
+  max-height: none; overflow: visible;
 }
 /* In print, the output of a cell that hides its source fills the place of its frame. */
 .reveal .lcm-live-placeholder:has(> output) {

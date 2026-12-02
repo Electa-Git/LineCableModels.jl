@@ -26,6 +26,9 @@ The page of a cell that shows its source is one card, which `assets/cell.css` dr
 an editor, with a Run control in its corner. Shift+Enter in the editor runs the cell too. Under a line, the output
 shows what the last run gave, and nothing before the first run.
 
+A page of text that passes its frame folds at the foot of the frame. A control under the output gives the number of
+lines that do not show, and a click on it unfolds the page over the slide.
+
 The output is one stream, as the REPL prints it. It contains what the cell prints and logs, in their order. Then
 follows the value as `show` writes it for `text/plain`, or the error with the frames down to the cell's line. Its
 colors become spans, which `assets/cell.css` colors from the tokens of the theme. The stream keeps its first 1 MiB. A value that
@@ -87,11 +90,13 @@ function Bonito.jsrender(session::Session, cell::Cell)
         DOM.div(cell.value; hidden = map(==(DOM.span()), session, cell.value)),
         DOM.p("Edited since this value"; hidden = true))
     label = map(running -> running ? "Running" : cell.echo ? "Run" : "↻ Run again", session, cell.running)
+    # The control under the output folds and unfolds a page whose text passes its frame.
+    fold = DOM.button("⌄"; type = "button", var"aria-expanded" = "false", hidden = true)
     content = if cell.echo
         control = DOM.button(label, DOM.kbd("⇧⏎"); type = "button", var"aria-keyshortcuts" = "Shift+Enter")
-        [DOM.div(DOM.div(editor, control), output; class = "lcm-cell")]
+        [DOM.div(DOM.div(editor, control), output, fold; class = "lcm-cell")]
     else
-        [DOM.button(label; type = "button"), output]
+        [DOM.button(label; type = "button"), output, fold]
     end
     # The page contains its stylesheets. Bonito serves a file under an address made from its path, and a browser keeps
     # that file for a day. An edited stylesheet would show in that browser a day late.
@@ -159,6 +164,41 @@ function Bonito.jsrender(session::Session, cell::Cell)
                 event.stopPropagation();
                 run();
             }, true);
+            // A page of text that passes its frame folds at the foot of the frame. Its output stops there without a
+            // scrollbar, and the control over the foot gives the lines that the page does not show: what passes the
+            // frame and what the control covers, each 1lh of the output. A click unfolds the page, and the deck lays
+            // its frame over the slide. A second click, or a change of slide, folds it again. A page that shows a
+            // value fills its frame and does not fold.
+            const fold = shell.querySelector('button[aria-expanded]');
+            const rest = () => {
+                const unfolded = fold.getAttribute('aria-expanded') === 'true';
+                const height = [shell, ...shell.querySelectorAll('div.lcm-cell, output')].reduce(
+                    (sum, node) => sum + node.scrollHeight - node.clientHeight, 0);
+                fold.hidden = !value.hidden || !(unfolded || height > 1);
+                if (fold.hidden || unfolded) {
+                    fold.textContent = '⌃';
+                    return;
+                }
+                const line = document.createElement('div');
+                line.style.cssText = 'flex: none; height: 1lh';
+                output.append(line);
+                const lines = Math.ceil((height + fold.offsetHeight) / line.getBoundingClientRect().height);
+                line.remove();
+                fold.textContent = '⌄ ' + lines + ' more lines';
+            };
+            fold.addEventListener('click', () => {
+                fold.setAttribute('aria-expanded', String(fold.getAttribute('aria-expanded') !== 'true'));
+                rest();
+            });
+            window.addEventListener('lcm:slide-leave', () => {
+                fold.setAttribute('aria-expanded', 'false');
+                rest();
+            });
+            // The frame of a hidden slide keeps its page unlaid, and the page counts its lines again on its slide.
+            window.addEventListener('lcm:slide-enter', rest);
+            const resized = new ResizeObserver(rest);
+            [shell, output, text, value, shell.querySelector('div.lcm-cell > div')]
+                .forEach(node => node && resized.observe(node));
             // When a print begins, the page sends the deck what it shows, within the dispatch of the deck's message.
             // The answer contains the text of the editor of a cell that shows its source. It also contains the output
             // as markup that needs no script, with an image of the pixels of each canvas and each input at its value.

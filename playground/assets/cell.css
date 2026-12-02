@@ -30,7 +30,7 @@ div.lcm-cell,
   white-space: pre-wrap;
 }
 
-/* The source keeps its height, and the output scrolls when the frame is shorter than the card. */
+/* The source keeps its height, and the output takes what the frame leaves. */
 div.lcm-cell {
   display: flex;
   flex-direction: column;
@@ -47,7 +47,7 @@ div.lcm-cell > div {
 div.lcm-cell > output,
 .reveal div.sourceCode:has(> pre.lcm-cell) > output {
   padding: 10px 14px;
-  overflow: auto;
+  overflow: hidden;
   background: var(--lc-console-bg);
   border-top: 1px solid var(--lc-border-soft);
 }
@@ -204,7 +204,7 @@ div.lcm-cell .ace_line .ace_macro {
 
 /* The run control is a quiet word in the corner of the source, or of the value of a cell that hides its source. */
 div.lcm-cell > div > button,
-.lc-widget-shell > button {
+.lc-widget-shell > button:not([aria-expanded]) {
   position: absolute;
   top: 8px;
   right: 8px;
@@ -221,7 +221,7 @@ div.lcm-cell > div > button,
   border-radius: 4px;
 }
 
-:is(div.lcm-cell > div, .lc-widget-shell) > button:is(:hover, :focus-visible) {
+:is(div.lcm-cell > div, .lc-widget-shell) > button:not([aria-expanded]):is(:hover, :focus-visible) {
   color: var(--lc-focus);
   border-color: var(--lc-focus);
   outline: 0;
@@ -239,7 +239,7 @@ div.lcm-cell > div > button kbd {
 }
 
 /* Over a value, the control stands 4 px inside its corner, on the background of a panel. */
-.lc-widget-shell > button {
+.lc-widget-shell > button:not([aria-expanded]) {
   top: 4px;
   right: 4px;
   padding: 4px 8px;
@@ -247,8 +247,8 @@ div.lcm-cell > div > button kbd {
   opacity: 0;
 }
 
-.lc-widget-shell:hover > button,
-.lc-widget-shell > button:focus-visible {
+.lc-widget-shell:hover > button:not([aria-expanded]),
+.lc-widget-shell > button:not([aria-expanded]):focus-visible {
   opacity: 1;
 }
 
@@ -259,12 +259,12 @@ div.lcm-cell:has(> output > p:not([hidden])) > div > button {
   border-color: var(--lc-focus);
 }
 
-.lc-widget-shell[aria-busy="true"] button {
+.lc-widget-shell[aria-busy="true"] button:not([aria-expanded]) {
   color: var(--lc-text);
   opacity: 1;
 }
 
-.lc-widget-shell[aria-busy="true"] button::before {
+.lc-widget-shell[aria-busy="true"] button:not([aria-expanded])::before {
   content: "";
   box-sizing: border-box;
   width: 10px;
@@ -295,8 +295,10 @@ body:has(.lc-widget-shell) {
   margin: 0;
 }
 
-/* A page that shows text has the height of what it holds, up to that of its frame, and its output scrolls beyond. A
-   value that Bonito renders fills the frame. */
+/* A page that shows text has the height of what it holds, up to that of its frame. Beyond, it folds: its output stops
+   at the foot of the frame, and the control under it unfolds the page over the slide. Unfolded, the page has the
+   background of a panel, and its output scrolls only where the slide is shorter than the page. A value that Bonito
+   renders fills the frame, and its output scrolls when the value passes it. */
 .lc-widget-shell {
   position: relative;
   display: flex;
@@ -305,7 +307,58 @@ body:has(.lc-widget-shell) {
 }
 
 .lc-widget-shell > output:has(> div[hidden]) {
+  overflow: hidden;
+}
+
+:is(.lc-widget-shell, div.lcm-cell):has(> button[aria-expanded="true"]) > output,
+div.lcm-cell > output:has(> div:not([hidden])) {
   overflow: auto;
+}
+
+.lc-widget-shell:has(> button[aria-expanded="true"]) {
+  background: var(--lc-panel-bg);
+}
+
+/* The control stands under the output, on its background. Folded, it lies over the foot of the page, whatever part of
+   the page reaches there, and fades the line above it. */
+div.lcm-cell {
+  position: relative;
+}
+
+:is(.lc-widget-shell, div.lcm-cell) > button[aria-expanded] {
+  position: relative;
+  flex: none;
+  padding: 5px 14px;
+  font: 600 12px/1.3 Lato, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  letter-spacing: 0.02em;
+  color: var(--lc-muted);
+  background: var(--lc-panel-bg);
+  border: 0;
+  cursor: pointer;
+}
+
+div.lcm-cell > button[aria-expanded] {
+  background: var(--lc-console-bg);
+}
+
+:is(.lc-widget-shell, div.lcm-cell) > button[aria-expanded]:is(:hover, :focus-visible) {
+  color: var(--lc-focus);
+  outline: 0;
+}
+
+:is(.lc-widget-shell, div.lcm-cell) > button[aria-expanded="false"] {
+  position: absolute;
+  inset: auto 0 0;
+}
+
+:is(.lc-widget-shell, div.lcm-cell) > button[aria-expanded="false"]::before {
+  position: absolute;
+  inset: auto 0 100%;
+  height: 2.5em;
+  content: "";
+  background: inherit;
+  mask-image: linear-gradient(transparent, black);
+  pointer-events: none;
 }
 
 .lc-widget-shell:has(> output > div:not([hidden]), > .lcm-cell > output > div:not([hidden])) {

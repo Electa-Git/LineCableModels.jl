@@ -494,7 +494,8 @@ try {
       lines: pre.innerText.split('\\n').length,
       longest: Math.max(...pre.innerText.split('\\n').map(line => [...line].length)),
       lineHeight: parseFloat(style(pre).lineHeight), height: pre.getBoundingClientRect().height,
-      scrolls: output.scrollHeight > output.clientHeight
+      cut: output.scrollHeight > output.clientHeight + 1, overflow: style(output).overflowY,
+      fold: [card.querySelector(':scope > button[aria-expanded]')].map(fold => fold.hidden ? '' : fold.textContent)[0]
     };
   })()`;
   // A press of Shift+Enter that the gate repeated runs the cell once more.
@@ -517,8 +518,8 @@ try {
   assert(!states.after.note && states.after.opacity === 1 && /\(R = 0\.05/.test(states.after.text) &&
     states.after.control === 'Run', `the echo cell after the run of its edit: ${JSON.stringify(states.after)}`);
 
-  // At 1280 × 720 the page gives its columns: no line of a 100 × 100 matrix wraps in the output, which scrolls under
-  // the source in a frame no higher than its slot.
+  // At 1280 × 720 the page gives its columns: no line of a 100 × 100 matrix wraps in the output. The page folds in a
+  // frame no higher than its slot: the output does not scroll, and the control under it gives the lines it hides.
   await setViewport(devtools, 1280, 720);
   await evaluate(devtools, `${ace}.setValue('reshape(collect(1.0:10_000.0), 100, 100)', 1)`);
   await evaluate(devtools, runEcho);
@@ -533,14 +534,71 @@ try {
       viewport.getBoundingClientRect().top;
   })()`);
   assert(Math.abs(states.matrix.height - states.matrix.lines * states.matrix.lineHeight) <= 1 &&
-    states.matrix.scrolls && Math.abs(states.matrix.frame - states.matrix.free) <= 2,
-  `the 100 × 100 matrix wraps, or its frame passes its slot: ${JSON.stringify({ ...states.matrix, text: '' })}`);
+    states.matrix.cut && states.matrix.overflow === 'hidden' && /^⌄ \d+ more lines$/.test(states.matrix.fold) &&
+    Math.abs(states.matrix.frame - states.matrix.free) <= 2,
+  `the 100 × 100 matrix wraps, its frame passes its slot, or it does not fold: ${
+    JSON.stringify({ ...states.matrix, text: '' })}`);
+  // A click on the control unfolds the page over the slide, across its width within its margins. The whole matrix
+  // shows, and the control folds the page back into its place. A change of slide folds it too.
+  const fold = `${cellDocument}.querySelector('div.lcm-cell > button[aria-expanded]')`;
+  const pressFold = async () => {
+    const point = await evaluate(devtools, `(() => {
+      const [frame, control] = [${cellFrame}.getBoundingClientRect(), ${fold}.getBoundingClientRect()];
+      return { x: frame.x + control.x + control.width / 2, y: frame.y + control.y + control.height / 2 };
+    })()`);
+    for (const type of ['mousePressed', 'mouseReleased']) {
+      await devtools.command("Input.dispatchMouseEvent", { type, ...point, button: "left", clickCount: 1,
+        buttons: type === 'mousePressed' ? 1 : 0 });
+    }
+  };
+  const placed = `(() => {
+    const box = node => { const r = node.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left,
+      width: r.width, height: r.height }; };
+    const slide = Reveal.getCurrentSlide();
+    return { frame: box(${cellFrame}), place: box(${cellFrame}.parentElement), slide: box(slide),
+      margin: parseFloat(getComputedStyle(slide).paddingBottom), state: ${echoState} };
+  })()`;
+  await pressFold();
+  await waitUntil(devtools, `${echoState}.fold === '⌃' && !${echoState}.cut`, 'a click on the control did not unfold the page');
+  const unfolded = await evaluate(devtools, placed);
+  unfolded.state.text = '';
+  const { frame: over, place, slide, margin } = unfolded;
+  assert(over.height > place.height + 1 && over.top >= slide.top + margin - 0.5 &&
+    over.bottom <= slide.bottom - margin + 0.5 && Math.abs(over.left - slide.left - margin) <= 0.5 &&
+    Math.abs(over.width - slide.width + 2 * margin) <= 0.5 && unfolded.state.overflow === 'auto',
+  `the unfolded page does not lie over the slide across its width: ${JSON.stringify(unfolded)}`);
+  const folded = `(() => { const s = ${placed}; return s.state.fold.startsWith('⌄') &&
+    ['top', 'left', 'width', 'height'].every(side => Math.abs(s.frame[side] - s.place[side]) <= 0.5); })()`;
+  await pressFold();
+  await waitUntil(devtools, folded, 'a second click on the control did not fold the page into its place');
+  await pressFold();
+  await waitUntil(devtools, `${echoState}.fold === '⌃'`, 'a third click on the control did not unfold the page');
+  await evaluate(devtools, `Reveal.next()`);
+  await evaluate(devtools, `Reveal.prev()`);
+  await waitUntil(devtools, folded, 'a change of slide did not fold the page');
+  // In print, the placeholder of the echo cell holds its source and the matrix at the size of text at which they fit
+  // its place on the printed page, and nothing in it scrolls. After the print, the placeholder has its own size again.
+  await evaluate(devtools, `window.dispatchEvent(new Event('beforeprint'))`);
+  await devtools.command("Emulation.setEmulatedMedia", { media: "print" });
+  const printed = await evaluate(devtools, `(() => {
+    const placeholder = ${cellFrame}.nextElementSibling;
+    return { size: placeholder.style.fontSize, content: placeholder.firstElementChild.scrollHeight,
+      place: placeholder.clientHeight, matrix: placeholder.textContent.split('100×100').length - 1,
+      scrolls: [placeholder, ...placeholder.querySelectorAll('*')].filter(node => node.scrollHeight >
+        node.clientHeight + 1 && ['auto', 'scroll'].includes(getComputedStyle(node).overflowY)).length };
+  })()`);
+  await devtools.command("Emulation.setEmulatedMedia", { media: "" });
+  await evaluate(devtools, `window.dispatchEvent(new Event('afterprint'))`);
+  assert(parseFloat(printed.size) < 1 && printed.content <= printed.place + 1 && printed.matrix === 1 &&
+    printed.scrolls === 0, `the printed echo cell does not fit its place: ${JSON.stringify(printed)}`);
+  assert(await evaluate(devtools, `${cellFrame}.nextElementSibling.style.fontSize === ''`),
+    'the placeholder of the echo cell keeps the size of its print');
   await evaluate(devtools, `${ace}.setValue(${JSON.stringify(sourceBefore)}, 1)`);
   await evaluate(devtools, runEcho);
   await waitUntil(devtools, `${echoState}.busy === 'false' && /\\(R = 0\\.05/.test(${echoState}.text)`,
     'the echo cell did not compute R again from its source', 30_000);
   for (const state of Object.values(states)) state.text = state.text.split('\n')[0];
-  const card = { cards, consoles, states };
+  const card = { cards, consoles, states, unfolded, printed };
 
   const geometry = [];
   for (const [width, height] of [[1280, 720], [1920, 1080], [1280, 1024], [1366, 768], [2560, 1080]]) {
@@ -1169,6 +1227,10 @@ try {
       })`);
       assert(numbers.every((number, index) => number === String(index + 1)),
         `the pages of ${mode} do not show the numbers of their slides: ${JSON.stringify(numbers)}`);
+      // Nothing in a placeholder of the preview scrolls.
+      assert(await evaluate(devtools, `[...document.querySelectorAll('.lcm-live-placeholder, .lcm-live-placeholder *')]
+        .every(node => node.scrollHeight <= node.clientHeight + 1 ||
+          !['auto', 'scroll'].includes(getComputedStyle(node).overflowY))`), `a placeholder of ${mode} scrolls`);
     }
   }
 
