@@ -230,11 +230,17 @@ and evaluates the source of the presentation.
 The source and the output are in JuliaMono, at the size of the code of the
 slide. The card takes its colors from the tokens of the theme. The placeholder
 of a cell with `echo` true is the same card without Run. It shows while the
-frame loads, and the live card takes its place in the same box.
-`assets/cell.css` draws the card in both.
+frame loads. The live card takes its place in the same box once the editor has
+drawn the source and the faces of its text have loaded. `assets/cell.css` draws
+the card in both.
 
-Bonito loads the editor, Ace, from jsDelivr. Without the network, the card
-lacks the editor, and Run evaluates the source of the presentation.
+The deck loads the regular and the bold face of JuliaMono when it starts, and
+shows the placeholders of a slide once both have arrived. Each placeholder
+keeps its face from its first frame.
+
+Bonito loads the editor, Ace, from jsDelivr. Without the network, the script of
+the editor fails. The card then takes the place of its placeholder without the
+editor, and Run evaluates the source of the presentation.
 
 A cell marked `autorun` runs when the process starts, and again for each
 browser session that loads its frame. The frame shows the page once that run

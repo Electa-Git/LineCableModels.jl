@@ -10,6 +10,39 @@
     ]);
     const counts = Object.create(null);
     const root = document.documentElement;
+    // The page says it is ready once it shows its cell. A card shows it once Ace has drawn the source and the faces of
+    // its text have loaded. The lines take their faces in the layout of the next frame, and Ace measures them again
+    // once the faces have loaded. Without the network the script of Ace fails, and the card shows what it has. A page
+    // without a card shows its content at once.
+    const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
+    const failed = new Promise(resolve => window.addEventListener('error', event => {
+        if (event.target instanceof HTMLScriptElement) resolve();
+    }, true));
+    const shown = (async () => {
+        if (document.readyState === 'loading') {
+            await new Promise(resolve => document.addEventListener('DOMContentLoaded', resolve, { once: true }));
+        }
+        const card = document.querySelector('div.lcm-cell');
+        if (!card) return;
+        await Promise.race([failed, new Promise(resolve => {
+            const drawn = () => card.querySelector('.ace_text-layer .ace_line');
+            if (drawn()) return resolve();
+            const changed = new MutationObserver(() => {
+                if (!drawn()) return;
+                changed.disconnect();
+                resolve();
+            });
+            changed.observe(card, { subtree: true, childList: true });
+        })]);
+        await frame();
+        await frame();
+        await document.fonts.ready;
+        await frame();
+        await frame();
+    })();
+    const ready = () => shown.then(() => window.parent.postMessage({
+        namespace: 'lcm-deck', type: 'lcm:child-ready'
+    }, window.location.origin));
     // The text of the page takes the size of the code of the slide, which the deck gives the element of the frame.
     const takeCodeSize = () => {
         if (window.frameElement) root.style.fontSize = getComputedStyle(window.frameElement).fontSize;
@@ -23,9 +56,7 @@
         if (!message || message.namespace !== 'lcm-deck' || !accepted.has(message.type)) return;
         root.classList.add('lcm-deck-embedded');
         if (message.type === 'lcm:host-ready') {
-            window.parent.postMessage({
-                namespace: 'lcm-deck', type: 'lcm:child-ready'
-            }, window.location.origin);
+            ready();
             return;
         }
         if (message.type === 'lcm:theme') {
@@ -50,10 +81,5 @@
         window.dispatchEvent(new CustomEvent(message.type, { detail: message.detail || {} }));
     });
 
-    if (window.parent !== window) {
-        window.parent.postMessage({
-            namespace: 'lcm-deck',
-            type: 'lcm:child-ready'
-        }, window.location.origin);
-    }
+    if (window.parent !== window) ready();
 })();

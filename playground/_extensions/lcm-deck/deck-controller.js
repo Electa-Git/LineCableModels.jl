@@ -24,6 +24,8 @@
   const originals = new Map();
   // The number of cells that the deck still brings to their values before it opens the preview.
   let left = 0;
+  // The regular and the bold face of the code of the placeholders, once the browser has them.
+  let faces = Promise.resolve();
 
   const slideFrames = slide => slide ? [...slide.querySelectorAll('.lcm-live-viewport iframe')] : [];
   // A frame shows a page of the same origin, whose listeners run within the dispatch of a message. So a page answers
@@ -131,8 +133,7 @@
       connections.get(frame)?.abort.abort();
       const abort = new child.AbortController();
       connections.set(frame, { document: child.document, abort });
-      // The page says it is ready before the parser reaches its card, and Bonito fills it later. The frame follows
-      // each change of its nodes and of their sizes.
+      // A run changes the output of the page. The frame follows each change of its nodes and of their sizes.
       const resized = new child.ResizeObserver(() => fit(frame));
       const follow = () => {
         child.document.querySelectorAll('.lc-widget-shell, .lc-widget-shell :is(div.lcm-cell, output, output > *)')
@@ -163,7 +164,9 @@
     updateStatus();
   }
 
-  function activate(slide) {
+  // The deck shows the placeholders of a slide once the faces of their code have arrived. Each placeholder keeps its
+  // face from the first frame that shows it.
+  const activate = slide => faces.then(() => {
     if (staticMode || overview) return;
     slideFrames(slide).forEach(frame => {
       if (frame.hasAttribute('src')) return;
@@ -192,7 +195,7 @@
       }, 15000));
     });
     updateStatus();
-  }
+  });
 
   function checkGeometry() {
     if (!usable()) return;
@@ -387,6 +390,13 @@
 
   function start() {
     frames.push(...document.querySelectorAll('.lcm-live-viewport iframe[data-lcm-src]'));
+    // The browser fetches a face only for text that it lays out, and a placeholder lays out only on its slide. The deck
+    // fetches both faces of the code at its start.
+    const code = document.querySelector('.lcm-live-placeholder code');
+    if (code) {
+      const family = getComputedStyle(code).fontFamily;
+      faces = Promise.allSettled(['400', '700'].map(weight => document.fonts.load(`${weight} 1em ${family}`)));
+    }
     installStatus();
     if (staticMode) root.classList.add('lcm-static-live');
     window.addEventListener('keydown', onKey, true);
