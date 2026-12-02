@@ -302,9 +302,10 @@ Macro FEMScan
       If(MumpsErrorAnalysis)
         Print[{MumpsBackwardErrorTolerance}, Format "MUMPS target: backward error %.6g"];
       EndIf
-      // Native observations accompany every frequency's retained columns.
-      Print[{SampleIndex,FrequencyHz,FEMPmlTarget,FEMPmlFloorActive~{0},FEMPmlFloorActive~{1},FEMCutoff~{0},FEMCutoff~{1},FEMPmlSideNetAttenuation~{0},FEMPmlSideNetAttenuation~{1},FEMPmlTopNetAttenuation,FEMPmlBottomNetAttenuation,FEMPmlFloorUsed,FEMPmlSideLayers,FEMPmlTopLayers,FEMPmlBottomLayers,PmlSideEta,PmlTopEta,PmlBottomEta,FEMEarthSizingCeilingActive,FEMEarthLayerThickness,FEMEarthLayerClippedOrOmitted,FEMCapActive(0),FEMCapActive(1),FEMCapActive(2),FEMAirExcited,FEMPmlAskedLayers~{0},FEMPmlAskedLayers~{1},FEMPmlAskedLayers~{2}},
-        Format "%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g",
+      // Julia reads this row for the sample with its frequency and for the cutoff of each medium. It also reads the
+      // ceiling of the earth domain and the intervals of each layer, as meshed and as its design asks.
+      Print[{SampleIndex,FrequencyHz,FEMCutoff~{0},FEMCutoff~{1},FEMPmlSideLayers,FEMPmlTopLayers,FEMPmlBottomLayers,FEMEarthSizingCeilingActive,FEMPmlAskedLayers~{0},FEMPmlAskedLayers~{1},FEMPmlAskedLayers~{2}},
+        Format "%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g",
         File StrCat[RawJobDirectory,Sprintf["/pml-s%04g.tsv",SampleIndex]]];
       If(FEMPmlFloorUsed)
         Print[{FrequencyHz},Format "PML sizing floor active (informational; f=%.17g Hz)"];

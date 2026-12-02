@@ -518,7 +518,7 @@ function post_process!(primitives, path::AbstractString, model::FieldModel{T}, m
         lines = readlines(file)
         length(lines) == 1 || error("$file: expected one PML row")
         parts = split(only(lines), '\t'; keepempty = true)
-        length(parts) == 28 || error("$file: PML row must have 28 columns")
+        length(parts) == 11 || error("$file: PML row must have 11 columns")
         entries = Float64[]
         for part in parts
             number = tryparse(Float64, part)
@@ -529,13 +529,13 @@ function post_process!(primitives, path::AbstractString, model::FieldModel{T}, m
         entries[1] == k || error("$file: PML frequency index does not match $k")
         isapprox(T(entries[2]), frequency; rtol = 16eps(T), atol = zero(T)) ||
             error("$file: PML frequency does not match $frequency Hz")
-        if !iszero(entries[19])
+        if !iszero(entries[8])
             @warn "earth too resistive for FEM domain sizing; results not qualified" frequency_hz=frequency
         end
-        if !iszero(entries[6]) || !iszero(entries[7])
+        if !iszero(entries[3]) || !iszero(entries[4])
             @warn "exact transverse cutoff; the transverse problem is singular" frequency_hz=frequency
         end
-        asked, meshed = entries[26:28], entries[13:15]
+        asked, meshed = entries[9:11], entries[5:7]
         if any(asked .> meshed)
             @warn "PML layer meshed with fewer intervals than its design asks; result retained" frequency_hz=frequency (
                 layer => (asked = asked[direction], meshed = meshed[direction])
