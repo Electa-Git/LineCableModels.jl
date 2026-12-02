@@ -95,6 +95,19 @@ root = pkgdir(Playground)
                    for line in strip.(split(cell["source"], '\n'))
                    if !isempty(line) && line in shown] == []
 
+            # The citations of a presentation and its list of references take the style of IEEE. The list follows the
+            # order of the first citations, and a citation gives the number of its entry in brackets, with its locator.
+            armour = String(HTTP.get("$address/presentations/non-magnetic-armour/").body)
+            @test [entry.captures[1]
+                   for entry in
+                       eachmatch(r"<div id=\"ref-([^\"]+)\" class=\"csl-entry\"", armour)] ==
+                  ["bianchi1976", "iec60287_2006", "hatlo2024", "giussani2021"]
+            @test [strip(number.captures[1])
+                   for number in
+                       eachmatch(r"<div class=\"csl-left-margin\">([^<]*)</div>", armour)] ==
+                  ["[1]", "[2]", "[3]", "[4]"]
+            @test occursin(r"data-cites=\"giussani2021\"><a [^>]*>\[4, Eq\. 8\]</a>", armour)
+
             live = "$address/presentations/specimen/live"
             @test HTTP.get("$live/cells/3", ["Host" => "other.example:$port"]; status_exception = false).status ==
                   403

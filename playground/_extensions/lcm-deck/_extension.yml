@@ -17,6 +17,7 @@ contributes:
       include-in-header: ../../assets/theme-init.html
       filters:
         - deck.lua
+      csl: ieee.csl
       disable-layout: true
       center: false
       auto-stretch: false

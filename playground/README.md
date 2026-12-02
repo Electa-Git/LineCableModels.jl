@@ -185,6 +185,20 @@ load, and each equation shows as its TeX source.
 
 The slide **Balanced evidence** of the specimen has two notes.
 
+## References
+
+A presentation cites with `[@key]` the entries of the file that its front
+matter gives as `bibliography:`. The format numbers the citations in the order
+of their first appearance, `[1]`. The list of references takes the style of
+IEEE from `_extensions/lcm-deck/ieee.csl`. The Citation Style Language
+publishes that style under CC BY-SA 3.0, as its file states. A locator that the
+style has no label for takes braces: `[@giussani2021, {Eq. 8}]` reads
+`[4, Eq. 8]`.
+
+The list stands where the presentation places `::: {#refs}`. Its text has 0.85
+of the size of the deck's text, and space separates its entries.
+`presentations/non-magnetic-armour/` cites four entries on its last slide.
+
 ## Code cells
 
 A cell is a fenced code block of class `lcm-cell` inside a layout slot:

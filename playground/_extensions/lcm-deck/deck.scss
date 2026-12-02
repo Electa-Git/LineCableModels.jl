@@ -177,6 +177,10 @@ html.print-pdf .reveal .lcm-live-placeholder > :is(.code-copy-outer-scaffold, di
 html.lcm-static-live .lcm-live-viewport iframe { display: none; }
 html.lcm-static-live .lcm-live-placeholder { display: grid; }
 html.lcm-static-live .lcm-live-wait { display: none; }
+/* The references take 0.85 of the deck's text, as its other secondary text, on the slide that Quarto sets at 0.7em.
+   The style `ieee.csl` puts the number of each entry in its own column, and the entries stand apart. */
+.reveal #refs { font-size: calc(var(--lcm-deck-font) * 0.85); }
+.reveal #refs div.csl-entry { margin-bottom: 0.7em; }
 /* The preview and PDF share one pagination model. deck-init normalizes all PDF
    URLs before Reveal can create competing .pdf-page wrappers. */
 @mixin paged-deck {

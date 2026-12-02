@@ -376,7 +376,7 @@ their lay angle, $\tan\beta = 2 \pi r / p$ at the radius $r$ of their centres.
 IEC 60287-1-1 writes $B_2 = \omega H_2$ with $\mu'' = \mu_e \sin\gamma$ from
 measured wires. Here $\mu''$ follows from the complex permeability $\mu_r$ of
 the wire steel and the eddy currents in each wire of radius $a$
-[@giussani2021, Eq. 8]:
+[@giussani2021, {Eq. 8}]:
 
 $$
 \mu_\parallel = \mu_r \, \frac{2 I_1(x)}{x \, I_0(x)}, \qquad
