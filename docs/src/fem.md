@@ -307,6 +307,14 @@ of the interface has the first size ``h_{w,e}``, the growth ratio 1.4 and the th
 ``h_p`` the target of the neighbourhood of the cable. The layer is used when
 ``h_{w,e} < h_{r,e}`` and its thickness is at least ``2 h_{w,e}``.
 
+Before meshing, the native files estimate the triangles of each medium meshed at its remote
+size over the domain, ``N = \frac{16}{\sqrt 3} 2 D^2 (h_{r,a}^{-2} + h_{r,e}^{-2})``. Where
+``N`` exceeds `max_elements`, Gmsh does not write the mesh. The search of a mode then has no
+evaluation at that point, and a computation without modes throws. Where ``a_m \leq 0``, the
+field does not decay in the medium and its decay radius stays ``2 R_r``. A domain within that
+radius takes the wave target ``h_{w,m}`` as the remote size of the medium, and ``N`` grows as
+``|\kappa_m|^2``.
+
 A circular arc of radius ``R`` takes at least ``\max(n_c, 2\pi R/h)`` segments per turn,
 with ``h`` the target of its region and
 ``n_c = 12 \cdot 2^{\max(0, \lceil \log_2(\sqrt{2\pi^2/(3\tau)}/12) \rceil)}``, which bounds
@@ -435,6 +443,7 @@ The keywords of `compute(problem, FEM(); kw...)` are the computation options of
 | `mesh_size_factor` | `1.0` | factor ``m_h`` of every native resolution target (larger values coarsen the mesh) |
 | `domain_size_factor` | `2.0` | multiplier ``m_D`` of the earth sizing length for the half-width of the domain |
 | `pml_reflection` | `1e-3` | nominal attenuation target ``R`` of the perfectly matched layer, in the open interval (0, 1) |
+| `max_elements` | `10^7` | largest number of elements that the native files estimate for the mesh of a sample |
 | `workers` | `clamp(Sys.CPU_THREADS ÷ 4, 1, 8)` | number of Gmsh and GetDP processes at once |
 | `solver_threads` | `1` | number of BLAS and OpenMP threads of each GetDP process |
 | `keep_run_directory` | `false` | whether to keep the run directory |

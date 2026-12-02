@@ -52,6 +52,8 @@ using LineCableModels.Engine: GmshBackend
         @test_throws ArgumentError ComputationOptions(GmshBackend, FEM; overrides)
         @test_throws name ComputationOptions(GmshBackend, FEM; overrides)
     end
+    @test_throws "max_elements must be at least 1" ComputationOptions(GmshBackend, FEM;
+        max_elements = 0)
 end
 
 # The controls of the loop of the modes are options of a formulation with modes alone, with

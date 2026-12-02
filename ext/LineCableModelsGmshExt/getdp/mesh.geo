@@ -6,6 +6,13 @@ Mesh.MeshSizeMin = Min(MeshFine,Min(MeshWaveAir,MeshWaveEarth));
 Mesh.MeshSizeMax = MeshRemoteMax;
 Mesh.MeshSizeFromPoints = 1; Mesh.MeshSizeExtendFromBoundary = 0;
 Mesh.MeshSizeFactor = 1; Mesh.ElementOrder = 1;
+// The estimate of the mesh before it exists: the triangles of each medium meshed at its remote size over the domain.
+// Above MaxElements, Gmsh warns with the estimate and exits before meshing, without a mesh.
+FEMElements = 16/Sqrt(3)*2*DomainHalfwidth^2*(1/MeshRemoteAir^2+1/MeshRemoteEarth^2);
+If(FEMElements > MaxElements)
+  Warning("Mesh refused: about %.6g elements estimated, above max_elements = %.6g",FEMElements,MaxElements);
+  Exit;
+EndIf
 // Delaunay resolves the large conductor/earth size gradients.
 Mesh.Algorithm = 5;
 For region In {0:NumPhysicalRegions-1}

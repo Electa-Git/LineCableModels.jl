@@ -83,6 +83,22 @@
             end
         end
     end
+    # Above max_elements, the native files refuse the mesh of a sample before meshing, and a
+    # computation without modes throws.
+    @testset "a mesh above max_elements is refused" begin
+        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
+        design = build(CableDesign, "refused",
+            Terminal(:core, Region(:core, Circular(1.0e-2), copper)))
+        system = build(CableSystem, [design], [Placement(0, -1)];
+            connections = [(core = 1,)], id = "refused", line_length = 1.0)
+        problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
+            frequencies = [50.0])
+        mktempdir() do folder
+            cd(folder) do
+                @test_throws DomainError compute(problem, FEM(); max_elements = 1)
+            end
+        end
+    end
     @testset "a conducting ellipse meshes and solves" begin
         copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
         design = build(CableDesign, "conducting-ellipse",

@@ -42,6 +42,7 @@ function make_getdp(path::AbstractString, model::FieldModel,
         for (name, number) in (("DomainSizeFactor", options.domain_size_factor),
             ("MeshSizeFactor", options.mesh_size_factor),
             ("PmlReflection", options.pml_reflection),
+            ("MaxElements", options.max_elements),
             ("FEMCircleSegments", segments(controls.ConductorGeometryTolerance)),
             ("Eps0", ε₀), ("Mu0", μ₀))
             println(io, name, " = ", @sprintf("%.17g", Float64(number)), ";")
@@ -257,6 +258,8 @@ call on the directory continues the count.
 
 - Throws `DomainError` when the earth conductivity or a transverse wavenumber of a sample is
   not finite.
+- Throws `DomainError` when the native files refuse the mesh of a sample, whose estimate of
+  elements exceeds `options.max_elements`. Gmsh then does not write the mesh.
 - Throws `ErrorException` for a failed process or mesh check. The error gives the frequency,
   run directory, log path, and last twenty log lines.
 - Rethrows `InterruptException` after all processes stop.
@@ -300,9 +303,12 @@ function run_gmsh(path::AbstractString, model::FieldModel, samples,
     messages = ["mesh: sample $(mesh.k), frequency $(mesh.f) Hz, run directory $path"
                 for mesh in meshes]
     run(commands, logs, messages, options)
-    for (mesh, log, message) in zip(meshes, logs, messages)
+    for (mesh, sample, log, message) in zip(meshes, samples, logs, messages)
         folder = joinpath(path, "work", mesh.stem)
         msh = joinpath(folder, "model.msh")
+        isfile(msh) || throw(DomainError(sample.Γ,
+            "$message: the native files estimate more than max_elements = " *
+            "$(options.max_elements) elements for its mesh, log $log"))
         try
             validate(msh, model)
             voltage_nodes!(msh, model)

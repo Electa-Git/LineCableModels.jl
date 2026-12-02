@@ -178,6 +178,8 @@ in the regular computation.
 
 - `M`, with computed entries \\[Ω/m\\]. The method also fills `∂M`. Where the run returns a
   nonfinite matrix, at a point that the model does not solve, the method returns `nothing`.
+  It also returns `nothing` where the native files refuse the mesh of the point, whose
+  estimate of elements exceeds `max_elements`.
   Near the TM pole of the interface the transverse wavenumber of the air is close to zero,
   and the run gives such a matrix.
 
@@ -265,7 +267,7 @@ buffers.
 # Returns
 
 - `M`, with computed entries \\[Ω/m\\], or `nothing` where the run returns a nonfinite
-  matrix.
+  matrix or the native files refuse the mesh of the point.
 """
 function modal!(formulation::FEM, M::AbstractMatrix{Complex{T}}, buffers,
         input::FieldModel{T}, media, s,
