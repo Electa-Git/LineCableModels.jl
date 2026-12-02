@@ -15,8 +15,6 @@ Continued = Exists(KappaRe_0);
 FEMOmega = 2*Pi*FrequencyHz;
 // The constitutive law of each material group, by its name in the formulation. Its file gives the admittivity
 // of the group [S/m] at the frequency from the properties of the material. Both parsers read it.
-Eps0 = 8.8541878128e-12;
-Mu0 = 4*Pi*1e-7;
 For material In {1:NumMaterialRegions}
   Include StrCat["constitutive/", MaterialConstitutive~{material}, ".pro"];
   MaterialMu~{material} = Mu0*MaterialMuR(material-1);
@@ -42,34 +40,35 @@ For medium In {0:1}
   FEMBaseAbs = Sqrt[FEMBaseRe^2+FEMBaseIm^2];
   FEMBaseB~{medium} = Sqrt[(FEMBaseAbs-FEMBaseRe)/2];
   FEMBaseA~{medium} = FEMBaseIm/(2*FEMBaseB~{medium});
-  FEMKappaDRe = FEMBaseRe-GammaRe^2+GammaIm^2;
-  FEMKappaDIm = FEMBaseIm-2*GammaRe*GammaIm;
-  FEMKappaDAbs = Sqrt[FEMKappaDRe^2+FEMKappaDIm^2];
-  // Compute the larger root component directly, then obtain the smaller
-  // component from 2*a*b = Im(q^2), avoiding cancellation near an axis.
-  If(FEMKappaDRe >= 0)
-    FEMKappaA~{medium} = Sqrt[(FEMKappaDAbs+FEMKappaDRe)/2];
-    If(FEMKappaA~{medium} == 0)
-      FEMKappaB~{medium} = 0;
-    Else
-      FEMKappaB~{medium} = FEMKappaDIm/(2*FEMKappaA~{medium});
-    EndIf
-  Else
-    FEMKappaB~{medium} = Sqrt[(FEMKappaDAbs-FEMKappaDRe)/2];
-    // This stable component evaluation initially gives Im(q) >= 0.
-    FEMKappaA~{medium} = FEMKappaDIm/(2*FEMKappaB~{medium});
-  EndIf
-  // Faster prescribed waves use Im(q) >= 0. Otherwise use Re(q) >= 0.
-  // Re(q^2) alone cannot distinguish radiation from a slow lossy wave.
-  If((GammaIm < FEMBaseB~{medium} && FEMKappaB~{medium} < 0) || (GammaIm >= FEMBaseB~{medium} && FEMKappaA~{medium} < 0))
-    FEMKappaA~{medium} = -FEMKappaA~{medium};
-    FEMKappaB~{medium} = -FEMKappaB~{medium};
-  EndIf
-  // Continued: the transverse wavenumber of the medium at the point of the solve, as the command line gives it, in
-  // place of the wavenumber of a prescribed Gamma above.
+  // Continued: the transverse wavenumber of the medium at the point of the solve, as the command line gives it.
+  // Otherwise the wavenumber of the prescribed Gamma.
   If(Continued)
     FEMKappaA~{medium} = KappaRe~{medium};
     FEMKappaB~{medium} = KappaIm~{medium};
+  Else
+    FEMKappaDRe = FEMBaseRe-GammaRe^2+GammaIm^2;
+    FEMKappaDIm = FEMBaseIm-2*GammaRe*GammaIm;
+    FEMKappaDAbs = Sqrt[FEMKappaDRe^2+FEMKappaDIm^2];
+    // Compute the larger root component directly, then obtain the smaller
+    // component from 2*a*b = Im(q^2), avoiding cancellation near an axis.
+    If(FEMKappaDRe >= 0)
+      FEMKappaA~{medium} = Sqrt[(FEMKappaDAbs+FEMKappaDRe)/2];
+      If(FEMKappaA~{medium} == 0)
+        FEMKappaB~{medium} = 0;
+      Else
+        FEMKappaB~{medium} = FEMKappaDIm/(2*FEMKappaA~{medium});
+      EndIf
+    Else
+      FEMKappaB~{medium} = Sqrt[(FEMKappaDAbs-FEMKappaDRe)/2];
+      // This stable component evaluation initially gives Im(q) >= 0.
+      FEMKappaA~{medium} = FEMKappaDIm/(2*FEMKappaB~{medium});
+    EndIf
+    // Faster prescribed waves use Im(q) >= 0. Otherwise use Re(q) >= 0.
+    // Re(q^2) alone cannot distinguish radiation from a slow lossy wave.
+    If((GammaIm < FEMBaseB~{medium} && FEMKappaB~{medium} < 0) || (GammaIm >= FEMBaseB~{medium} && FEMKappaA~{medium} < 0))
+      FEMKappaA~{medium} = -FEMKappaA~{medium};
+      FEMKappaB~{medium} = -FEMKappaB~{medium};
+    EndIf
   EndIf
   FEMPmlNeed~{medium} = 0;
   If(FEMKappaB~{medium} > 0)
@@ -79,15 +78,15 @@ For medium In {0:1}
   If(FEMKappaB~{medium} < 0)
     FEMPmlEtaBound~{medium} = Min[1,2*FEMKappaA~{medium}/(9*Fabs[FEMKappaB~{medium}])];
   EndIf
-  FEMCutoff~{medium} = FEMKappaDAbs == 0;
   FEMBaseMagnitude~{medium} = Sqrt[FEMBaseA~{medium}^2+FEMBaseB~{medium}^2];
   FEMKappaMagnitude~{medium} = Sqrt[FEMKappaA~{medium}^2+FEMKappaB~{medium}^2];
+  FEMCutoff~{medium} = FEMKappaMagnitude~{medium} == 0;
 EndFor
 // Resolve air waves only when cable fields can reach the interface.
 FEMAirExcited = FEMKappaA~{1} == 0;
 FEMAirConductor = 0;
 For cable In {0:NumCables-1}
-  If(CableY(cable)+CableRadius(cable) > 0)
+  If(CableY(cable) > 0)
     FEMAirExcited = 1;
     FEMAirConductor = 1;
   ElseIf(FEMKappaA~{1} > 0)
@@ -250,13 +249,6 @@ If(Continued)
   FEMPmlTopNetAttenuation = (DomainHalfwidth+PmlTopThickness)*FEMKappaA~{0}+FEMPmlTopAttenuation;
   FEMPmlBottomNetAttenuation = (DomainHalfwidth+PmlBottomThickness)*FEMKappaA~{1}+FEMPmlBottomAttenuation;
 EndIf
-If(Continued)
-  // Printed at a verbosity of 3 or more, in the Gmsh log and the GetDP log of each frequency.
-  Printf(Sprintf["Continued: f=%.6g Gamma=%.9g+j*%.9g; air wavenumber %.6g+j*%.6g, earth wavenumber %.6g+j*%.6g; turned side %g top %g bottom %g; directions (cos, sin) side %.4g %.4g top %.4g %.4g bottom %.4g %.4g; strengths %.6g %.6g %.6g; net exponents side air %.6g side earth %.6g top %.6g bottom %.6g",
-    FrequencyHz,GammaRe,GammaIm,FEMKappaA~{0},FEMKappaB~{0},FEMKappaA~{1},FEMKappaB~{1},PmlSideTurned,PmlTopTurned,PmlBottomTurned,
-    PmlSideCos,PmlSideSin,PmlTopCos,PmlTopSin,PmlBottomCos,PmlBottomSin,PmlSideStrength,PmlTopStrength,PmlBottomStrength,
-    FEMPmlSideNetAttenuation~{0},FEMPmlSideNetAttenuation~{1},FEMPmlTopNetAttenuation,FEMPmlBottomNetAttenuation]);
-EndIf
 // Each medium's half of the side layer takes the shared stretch, or, where the wavenumbers of air and earth are more
 // than about 168.5 degrees apart, the turn along its own wavenumber with the strength that reaches the target in it.
 // The halves meet at the interface inside the layer.
@@ -271,6 +263,13 @@ For medium In {0:1}
 EndFor
 If(FEMSideDirAbs < 0.2) PmlSideStrength = Max[PmlSideStrength~{0},PmlSideStrength~{1}]; EndIf
 FEMPmlFloorUsed = FEMPmlFloorActive~{0} || FEMPmlFloorActive~{1};
+If(Continued)
+  // Printed at a verbosity of 3 or more, in the Gmsh log and the GetDP log of each frequency.
+  Printf(Sprintf["Continued: f=%.6g Gamma=%.9g+j*%.9g; air wavenumber %.6g+j*%.6g, earth wavenumber %.6g+j*%.6g; turned side %g top %g bottom %g; directions (cos, sin) side %.4g %.4g top %.4g %.4g bottom %.4g %.4g; strengths %.6g %.6g %.6g; net exponents side air %.6g side earth %.6g top %.6g bottom %.6g",
+    FrequencyHz,GammaRe,GammaIm,FEMKappaA~{0},FEMKappaB~{0},FEMKappaA~{1},FEMKappaB~{1},PmlSideTurned,PmlTopTurned,PmlBottomTurned,
+    PmlSideCos,PmlSideSin,PmlTopCos,PmlTopSin,PmlBottomCos,PmlBottomSin,PmlSideStrength,PmlTopStrength,PmlBottomStrength,
+    FEMPmlSideNetAttenuation~{0},FEMPmlSideNetAttenuation~{1},FEMPmlTopNetAttenuation,FEMPmlBottomNetAttenuation]);
+EndIf
 
 // Resolve the stretched layer until its field has decayed by the target T.
 // Native calibrated medium weighting. prescribed interval floors are unchanged.
@@ -305,15 +304,12 @@ For direction In {0:2}
   FEMPmlEffectiveLayers~{direction} = Max[FEMLayers(direction),Ceil[FEMPmlMaxPhase/(2*Pi)]];
   FEMPmlAskedLayers~{direction} = FEMPmlEffectiveLayers~{direction};
 EndFor
-// Continued: a layer whose design asks for more than 300 intervals is meshed with 300, and the log gives the count
-// asked. Such designs belong to wavenumbers of air and earth nearly opposite, where a mesh of the full count does not
-// fit in memory.
+// Continued: a layer whose design asks for more than 300 intervals is meshed with 300. The row of the layers gives
+// the count asked. Such designs belong to wavenumbers of air and earth nearly opposite, where a mesh of the full
+// count does not fit in memory.
 If(Continued)
   For direction In {0:2}
-    If(FEMPmlEffectiveLayers~{direction} > 300)
-      Printf(Sprintf["PML: layer %g (side 0, top 1, bottom 2) needs %g intervals, meshed with 300 (f=%.17g, Gamma=%.17g+j*%.17g)",direction,FEMPmlEffectiveLayers~{direction},FrequencyHz,GammaRe,GammaIm]);
-      FEMPmlEffectiveLayers~{direction} = 300;
-    EndIf
+    FEMPmlEffectiveLayers~{direction} = Min[FEMPmlEffectiveLayers~{direction},300];
   EndFor
 EndIf
 FEMPmlSideLayers = FEMPmlEffectiveLayers~{0};

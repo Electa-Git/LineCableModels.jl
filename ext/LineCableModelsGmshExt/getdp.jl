@@ -2,8 +2,8 @@
 $(TYPEDSIGNATURES)
 
 Write the native model data of `model` to `input/model_data.pro` of the run directory at
-`path`, with the mesh and solver controls in `options`. Write also the requested bases to
-`input/bases.pro`.
+`path`, with the mesh and solver controls in `options`. Write also the vacuum permittivity
+and permeability of the package.
 Write ``FEMCircleSegments=segments(τ)``, where ``τ=ConductorGeometryTolerance``.
 Use 17 significant digits for numbers and braces for numerical lists. Each region's mesh
 parameters come from `section`, and passive annuli from `model.layer`. The data have no
@@ -34,14 +34,16 @@ function make_getdp(path::AbstractString, model::FieldModel,
             ("CADGeometryTolerance", 1e-8))
             println(io, name, " = ", @sprintf("%.17g", Float64(number)), ";")
         end
-        for (name, number) in pairs(controls)
+        # The divisions of each region give ConductorThicknessElements to the native files.
+        for (name, number) in pairs(Base.structdiff(controls,
+            NamedTuple{(:ConductorThicknessElements,)}))
             println(io, name, " = ", @sprintf("%.17g", Float64(number)), ";")
         end
         for (name, number) in (("DomainSizeFactor", options.domain_size_factor),
             ("MeshSizeFactor", options.mesh_size_factor),
             ("PmlReflection", options.pml_reflection),
-            ("FEMMumpsForwardErrorBudget", 0.01),
-            ("FEMCircleSegments", segments(controls.ConductorGeometryTolerance)))
+            ("FEMCircleSegments", segments(controls.ConductorGeometryTolerance)),
+            ("Eps0", ε₀), ("Mu0", μ₀))
             println(io, name, " = ", @sprintf("%.17g", Float64(number)), ";")
         end
         radii = [support(design.outer) for design in system.designs]
@@ -79,8 +81,6 @@ function make_getdp(path::AbstractString, model::FieldModel,
             ("MEASUREMENT_LINE", TAGS.measurement_line_base + 1))
             println(io, name, " = ", @sprintf("%.17g", tag), ";")
         end
-        receivers = [Int(model.air[terminal.cable]) for terminal in system.terminals]
-        println(io, "ReceiverInAir() = {", join(receivers, ", "), "};")
         for (name, key) in (("MaterialRegionTags", :tag),
             ("MaterialIsConductor", :conductor), ("MaterialSigma", :σ),
             ("MaterialEpsR", :εr), ("MaterialMuR", :μr), ("MaterialT0", :T0),
@@ -101,8 +101,6 @@ function make_getdp(path::AbstractString, model::FieldModel,
         end
         return
     end
-    write(joinpath(path, "input", "bases.pro"),
-        "RequestedBases() = {" * join(eachindex(model.label), ", ") * "};\n")
     return path
 end
 
@@ -295,7 +293,7 @@ function run_gmsh(path::AbstractString, model::FieldModel, samples,
         # Gmsh writes the mesh in the folder of the process. A native file resolves the path of
         # the metadata from its own folder, `input/getdp`.
         return Cmd(
-            `$(Gmsh.gmsh_jll.gmsh()) ../../input/model.geo $arguments -setstring MeshMetadataPath ../../work/$stem/mesh-metadata.txt -2 -o model.msh -v $(options.gmsh_verbosity)`;
+            `$(Gmsh.gmsh_jll.gmsh()) ../../input/getdp/model.geo $arguments -setstring MeshMetadataPath ../../work/$stem/mesh-metadata.txt -2 -o model.msh -v $(options.gmsh_verbosity)`;
             dir = folder)
     end
     logs = [joinpath(path, "logs", mesh.stem * "-gmsh.log") for mesh in meshes]
@@ -365,12 +363,9 @@ function run_getdp(path::AbstractString, meshes, options::ComputationOptions{Gms
         line = ["../../input/getdp/model.pro", "-solve", "LineCableModelsFEMScan",
             "-msh", "../../mesh/$stem.msh", "-name", "../../work/$stem/solver",
             "-v", string(options.getdp_verbosity),
-            "-setstring", "ModelDataPath", "../model_data.pro",
-            "-setstring", "RawDirectory", "results",
-            "-setstring", "BasisListPath", "../bases.pro", arguments...]
+            "-setstring", "RawDirectory", "results", arguments...]
         if options.getdp_verbosity >= 4
-            append!(line, [
-                "-cpu", "-ksp_view", "::ascii_info_detail", "-log_view", ":petsc.log"])
+            append!(line, ["-cpu", "-log_view", ":petsc.log"])
         end
         return addenv(Cmd(`$command $line`; dir = folder),
             "OPENBLAS_NUM_THREADS" => threads, "OPENBLAS_DEFAULT_NUM_THREADS" => threads,
@@ -460,7 +455,7 @@ function post_process!(primitives, path::AbstractString, model::FieldModel{T}, m
             lines = readlines(file)
             length(lines) == 1 || error("$file: expected one completion row")
             parts = split(only(lines), '\t'; keepempty = true)
-            length(parts) == 5 || error("$file: completion row must have five columns")
+            length(parts) == 4 || error("$file: completion row must have four columns")
             entries = Float64[]
             for part in parts
                 number = tryparse(Float64, part)
@@ -468,12 +463,11 @@ function post_process!(primitives, path::AbstractString, model::FieldModel{T}, m
                 isfinite(number) || error("$file: nonfinite completion value: $part")
                 push!(entries, number)
             end
-            entries[1] == 4 || error("$file: completion version must be 4")
-            entries[2] == k || error("$file: completion frequency index does not match $k")
-            isapprox(T(entries[3]), frequency; rtol = 16eps(T), atol = zero(T)) ||
+            entries[1] == k || error("$file: completion frequency index does not match $k")
+            isapprox(T(entries[2]), frequency; rtol = 16eps(T), atol = zero(T)) ||
                 error("$file: completion frequency does not match $frequency Hz")
-            entries[4] == basis || error("$file: completion basis does not match $basis")
-            entries[5] == n || error("$file: completion terminal count does not match $n")
+            entries[3] == basis || error("$file: completion basis does not match $basis")
+            entries[4] == n || error("$file: completion terminal count does not match $n")
             for (key, target) in pairs(primitives)
                 name = replace(String(key), "∂" => "d")
                 file = joinpath(path, "results", "jobs", stem * "-$name.tsv")

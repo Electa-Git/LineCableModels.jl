@@ -1,12 +1,6 @@
-// Immutable inputs for one frequency and its requested terminal excitations.
-If(!Exists(ModelDataPath))
-  Error("Pass the immutable input path with -setstring ModelDataPath");
-EndIf
-Include ModelDataPath;
+// The model data of the run, then the native library.
+Include "../model_data.pro";
 Include "parameters.pro";
-If(#ReceiverInAir() != NumTerminals)
-  Error("Provide one voltage reference convention per terminal");
-EndIf
 UnitSource = 1.0;
 Include "jacobian.pro";
 Include "integration.pro";

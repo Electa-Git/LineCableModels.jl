@@ -379,7 +379,7 @@
                 sources = readdir(joinpath(@__DIR__, "..", "..", "ext",
                     "LineCableModelsGmshExt", "getdp"))
                 @test readdir(joinpath(retained, "input", "getdp")) == sources
-                for name in ("model_data.pro", "physical.geo", "model.geo")
+                for name in ("model_data.pro", "physical.geo")
                     @test isfile(joinpath(retained, "input", name))
                 end
                 # The run of samples without transverse wavenumbers does not write a derivative.

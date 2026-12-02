@@ -159,8 +159,7 @@ struct FieldModel{T <: Real, P <: LineParametersProblem{T}}
             eachindex(problem.system.regions))
             layer[r] = true
         end
-        air = [at.y - support(design.outer) > 0
-               for (design, at) in zip(problem.system.designs, problem.system.placements)]
+        air = [at.y > 0 for at in problem.system.placements]
         center = convert(T, sum(at.x for at in problem.system.placements) /
                             length(problem.system.placements))
         scale = convert(T, minimum(design -> support(design.outer), problem.system.designs))

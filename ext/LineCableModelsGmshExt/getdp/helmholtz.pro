@@ -1,6 +1,3 @@
-Jacobian { { Name Plain; Case { { Region All; Jacobian Vol; } } } }
-
-
 
 // Maxwell formulation for exp(j omega t - Gamma z), with prescribed Gamma.
 // A_z=a, A_t=Gamma*bt, phi=Gamma*v is exact for nonzero Gamma when all
@@ -39,10 +36,9 @@ Jacobian { { Name Plain; Case { { Region All; Jacobian Vol; } } } }
 // The paper gives the full-vector A/phi equations, terminal conditions and
 // gauge framework. This 2D longitudinal substitution and the vertical voltage
 // paths are our reduction, not the paper's 3D ECE model or its Darwin model.
-// See the LineCableModelsFEM Julia docstring for equations, units and limits.
+// The page fem.md of the documentation gives the equations, units and limits.
 
 FiniteGamma = GammaRe != 0. || GammaIm != 0.;
-Include BasisListPath;
 RawJobDirectory = StrCat[RawDirectory, "/jobs"];
 
 Group {
@@ -91,7 +87,7 @@ Function {
   nu[#{Earth, EarthPml}] = 1. / FEMMediumMu(1);
   se[#{Earth, EarthPml}] = Complex[FEMMediumYRe(1), FEMMediumYIm(1)];
 
-  omega[] = 2. * Pi * $FEMFrequencyHz;
+  omega[] = FEMOmega;
   gamma[] = Complex[GammaRe,GammaIm];
   gamma2[] = gamma[] * gamma[];
 }
@@ -298,42 +294,33 @@ Evaluate[$FEMOutputStart = GetWallClockTime[]];
 Return
 
 Macro FEMFieldSystem
-{ Name Sys_FEM; NameOfFormulation FEM_Helmholtz_2D; Type Complex; Frequency 1.; }
+{ Name Sys_FEM; NameOfFormulation FEM_Helmholtz_2D; Type Complex; }
 Return
 
 Macro FEMScan
       SetGlobalSolverOptions[FEMSolverOptions];
       If(MumpsErrorAnalysis)
-        Print[{MumpsBackwardErrorTolerance,FEMMumpsForwardErrorBudget},
-          Format "MUMPS targets: backward error %.6g; scaled-solution forward estimate %.6g (full analysis only; not terminal accuracy)"];
+        Print[{MumpsBackwardErrorTolerance}, Format "MUMPS target: backward error %.6g"];
       EndIf
       // Native observations accompany every frequency's retained columns.
       Print[{SampleIndex,FrequencyHz,FEMPmlTarget,FEMPmlFloorActive~{0},FEMPmlFloorActive~{1},FEMCutoff~{0},FEMCutoff~{1},FEMPmlSideNetAttenuation~{0},FEMPmlSideNetAttenuation~{1},FEMPmlTopNetAttenuation,FEMPmlBottomNetAttenuation,FEMPmlFloorUsed,FEMPmlSideLayers,FEMPmlTopLayers,FEMPmlBottomLayers,PmlSideEta,PmlTopEta,PmlBottomEta,FEMEarthSizingCeilingActive,FEMEarthLayerThickness,FEMEarthLayerClippedOrOmitted,FEMCapActive(0),FEMCapActive(1),FEMCapActive(2),FEMAirExcited,FEMPmlAskedLayers~{0},FEMPmlAskedLayers~{1},FEMPmlAskedLayers~{2}},
         Format "%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g",
         File StrCat[RawJobDirectory,Sprintf["/pml-s%04g.tsv",SampleIndex]]];
-      If(FEMEarthSizingCeilingActive)
-        Print[{FrequencyHz},Format "FEM warning: earth too resistive for FEM domain sizing; results not qualified (f=%.17g Hz)"];
-      EndIf
-      If(FEMCutoff~{0} || FEMCutoff~{1})
-        Print[{FrequencyHz},Format "FEM warning: exact transverse cutoff; the transverse problem is singular (f=%.17g Hz)"];
-      EndIf
       If(FEMPmlFloorUsed)
         Print[{FrequencyHz},Format "PML sizing floor active (informational; f=%.17g Hz)"];
       EndIf
       InitSolution[Sys_FEM];
       Evaluate[$FEMSampleIndex = SampleIndex];
       Evaluate[$FEMFrequencyHz = FrequencyHz];
-      SetFrequency[Sys_FEM, FrequencyHz];
       SetTimeStep[1];
-      // GetDP time is an output-step identity, not the physical frequency.
-      // The scan index prevents failures due to a time range. SetFrequency owns physics.
+      // GetDP time is an output-step identity, not the physical frequency. The scan index prevents failures due to
+      // a time range. No term of the formulation has a time derivative, and omega[] gives the frequency.
       SetTime[SampleIndex];
       Evaluate[$FEMFirstSolve = 1];
       If(Continued)
         Evaluate[$FEMDerivative = 0];
       EndIf
-      For basis_slot In {0:#RequestedBases()-1}
-        basis = RequestedBases(basis_slot);
+      For basis In {1:NumTerminals}
         Evaluate[$FEMBasisTerminal = basis];
         Call FEMSolveBasis;
         PostOperation[FEMAppendRaw~{basis}];
@@ -366,10 +353,9 @@ PostProcessing {
   { Name FEMFields; NameOfFormulation FEM_Helmholtz_2D; NameOfSystem Sys_FEM;
     PostQuantity {
       { Name voltage_gradient; Value { Term {
-        [{d v}+Complex[0,omega[]]*{bt}]; In DomainMedia_Ele; Jacobian Plain;
+        [{d v}+Complex[0,omega[]]*{bt}]; In DomainMedia_Ele; Jacobian Vol;
       } } }
-      For field_slot In {0:#RequestedBases()-1}
-        field_basis = RequestedBases(field_slot);
+      For field_basis In {1:NumTerminals}
         { Name ReVoltageLine~{field_basis}; Value { Integral {
           [Re[CompY[ComplexVectorField[XYZ[]]{100000+field_basis}]]];
           In MeasurementLines; Jacobian VoltageLine; Integration I2;
@@ -396,8 +382,7 @@ PostProcessing {
 }
 
 // Expand output declarations only for the requested terminal columns.
-For basis_slot In {0:#RequestedBases()-1}
-  basis = RequestedBases(basis_slot);
+For basis In {1:NumTerminals}
   ColumnStem = Sprintf["getdp-s%04.0f-b%04.0f", SampleIndex, basis];
   RawZPath = StrCat[RawJobDirectory, "/", ColumnStem, "-Z.tsv"];
   RawScalarPath = StrCat[RawJobDirectory, "/", ColumnStem, "-Pscalar.tsv"];
@@ -418,7 +403,7 @@ PostOperation {
       Print[voltage_gradient, OnElementsOf VoltageSamplingElements, Format Gmsh,
         StoreInField 100000+basis, File "", NoMesh 0];
       For response_terminal In {1:NumTerminals}
-        // Scalar potential is a diagnostic only. It is absent from P.
+        // The scalar potential of the response terminal. In a continued run it enters the derivative of Z.
         Print[ReP, OnRegion Terminal~{response_terminal}, Format Table,
           File "", StoreInVariable $FEMScalarRe];
         Print[ImP, OnRegion Terminal~{response_terminal}, Format Table,
@@ -517,9 +502,8 @@ PostOperation {
         Format "%g	%g	%.17g	%.17g	%.17g	%.17g	%g",
         File TimingPath];
       // Written last, after the raw outputs have closed.
-      Print[{4, $FEMSampleIndex, $FEMFrequencyHz, $FEMBasisTerminal,
-          NumTerminals},
-        Format "%g	%g	%.17g	%g	%g", File CompletePath];
+      Print[{$FEMSampleIndex, $FEMFrequencyHz, $FEMBasisTerminal, NumTerminals},
+        Format "%g	%.17g	%g	%g", File CompletePath];
     }
   }
 }

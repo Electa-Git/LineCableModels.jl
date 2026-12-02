@@ -164,7 +164,7 @@ For terminal In {0:NumTerminals-1}
   // are independent points on the floating line. These points do not constrain the surface
   // mesh. Without seeds, 1D size integration can miss a narrow exterior field dip.
   FEMMeasureY() = {FEMStartY,FEMReceiverY(terminal)};
-  If(ReceiverInAir(terminal)) FEMMeasureY() += {0}; EndIf
+  If(FEMReceiverY(terminal) > 0) FEMMeasureY() += {0}; EndIf
   For region In {0:NumPhysicalRegions-1}
     FEMBounds() = FEMMeasurementBounds~{region}();
     If(FEMX >= FEMBounds(0) && FEMX <= FEMBounds(3))

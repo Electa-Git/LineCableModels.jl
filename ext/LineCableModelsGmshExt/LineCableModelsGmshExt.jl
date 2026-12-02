@@ -37,7 +37,7 @@ import LineCableModels.Engine: modal!, to_buffer!
 using LineCableModels.Engine: GmshBackend, FEM, LineParametersProblem, LineParameters,
                               Modes, Γx,
                               bundle!, eliminate!, factorize!, transposition!,
-                              domain, initialize_buffers, reductions, solve
+                              domain, initialize_buffers, reductions, solve, ε₀, μ₀
 
 include("options.jl")
 include("model.jl")
