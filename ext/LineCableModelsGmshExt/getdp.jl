@@ -256,8 +256,9 @@ call on the directory continues the count.
 
 # Errors
 
-- Throws `DomainError` when the earth conductivity or a transverse wavenumber of a sample is
-  not finite.
+- Throws `DomainError` when the earth conductivity of a sample is negative or not finite, or
+  when a transverse wavenumber of a sample is not finite. The native files have no perfectly
+  matched layer for an earth whose conductivity is negative.
 - Throws `DomainError` when the native files refuse the mesh of a sample, whose estimate of
   elements exceeds `options.max_elements`. Gmsh then does not write the mesh.
 - Throws `ErrorException` for a failed process or mesh check. The error gives the frequency,
@@ -271,8 +272,8 @@ function run_gmsh(path::AbstractString, model::FieldModel, samples,
     labels = length(readdir(joinpath(path, "mesh"))) .+ eachindex(samples)
     meshes = map(labels, samples) do k, sample
         σ = inv(sample.earth.rho)
-        isfinite(σ) || throw(DomainError(σ,
-            "earth conductivity must be finite at frequency $(sample.f) Hz"))
+        isfinite(σ) && σ >= 0 || throw(DomainError(σ,
+            "earth conductivity must be finite and at least zero at frequency $(sample.f) Hz"))
         all(isfinite, sample.κ) ||
             throw(DomainError(sample.κ, "the transverse wavenumbers must be finite"))
         numbers = Pair{String, Float64}["SampleIndex" => k, "FrequencyHz" => sample.f,

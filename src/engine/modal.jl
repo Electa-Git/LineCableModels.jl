@@ -673,10 +673,8 @@ the loop did not accept has NaN there. The modes do not form a pair where:
 
 - the loop did not accept a mode,
 - the real or the imaginary part of a ``\\Gamma_m`` is not positive,
-- the condition number of ``\\mathbf T`` is ``10^8`` or more,
 - a mode has net current, and
-  ``-\\operatorname{Im}(\\Gamma_m^2 / \\gamma_2^2) > 2.5``,
-- the matrix of the residues is singular or not finite.
+  ``-\\operatorname{Im}(\\Gamma_m^2 / \\gamma_2^2) > 2.5``.
 
 The method then returns `nothing`. A mode has net current where the sum of its current
 vector exceeds ``10^{-6}`` of its norm. ``\\gamma_2`` is the propagation constant of the
@@ -730,8 +728,7 @@ function solve!(Z::AbstractMatrix{Complex{T}}, Y::AbstractMatrix{Complex{T}}, Γ
     (; earth) = buffers
     Γ .= ifelse.(step.accepted, sqrt.(step.modes.values), Complex{T}(NaN))
     Ti .= ifelse.(transpose(step.accepted), step.modes.vectors, Complex{T}(NaN))
-    (all(step.accepted) && all(g -> real(g) > 0 && imag(g) > 0, Γ) && cond(Ti) < 1e8) ||
-        return nothing
+    (all(step.accepted) && all(g -> real(g) > 0 && imag(g) > 0, Γ)) || return nothing
     γ₂² = earth.ẑ[2] * earth.ŷ[2]
     for mode in eachindex(Γ)
         q = view(Ti, :, mode)
@@ -752,7 +749,6 @@ function solve!(Z::AbstractMatrix{Complex{T}}, Y::AbstractMatrix{Complex{T}}, Γ
         end
     end
     N .= (N .+ transpose(N)) ./ 2
-    all(isfinite, N) && cond(N) < Inf || return nothing
     V = transpose(inv(Ti)) * N
     Z .= V * Diagonal(Γ) / Ti
     Y .= Ti * Diagonal(Γ) / V

@@ -21,7 +21,7 @@ using ..BaseGeometry: Placement, support, istangent
 using ..DataModel: CONDUCTOR, CableSystem, Circular, make_blueprint
 using IntervalSets: ClosedInterval
 using LinearAlgebra: BlasFloat, BlasInt, Diagonal, Eigen, Hermitian, I, LAPACK, LU,
-                     SingularException, checksquare, cond, diag, dot, eigen, isposdef!,
+                     SingularException, checksquare, diag, dot, eigen, isposdef!,
                      ldiv!, lu!, mul!, norm, opnorm, tr
 using QuadGK: alloc_segbuf, quadgk
 using SpecialFunctions: besselix, besseljx

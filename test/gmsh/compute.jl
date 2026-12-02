@@ -503,9 +503,9 @@
         end
     end
     # Both computations of the extension warn of an equivalent earth whose resistivity is not
-    # positive, before their first run. The native files then refuse that earth, since the
-    # decay of its perfectly matched layer is not positive.
-    @testset "a negative equivalent resistivity warns" begin
+    # positive. They then refuse its sample before any native process, since the native files
+    # have no perfectly matched layer for a negative conductivity.
+    @testset "a negative equivalent resistivity warns and is refused" begin
         reference = Dict(REFERENCES)["two_insulated_wires"]
         earth = EarthModel((first(reference.earth.layers), EarthLayer(50.0, 4.0, 1.0, 1.0),
             EarthLayer(2000.0, 30.0, 1.0, 20.0), EarthLayer(10.0, 60.0, 1.0, 3.0),
@@ -516,7 +516,7 @@
                 for formulation in (FEM(equivalent_earth = :xue2021),
                     FEM(equivalent_earth = :xue2021, modes = :fan2009))
                     @test_logs (:warn,
-                        r"the equivalent earth of :xue2021 has a resistivity that is not positive") match_mode=:any @test_throws "PML failure" compute(
+                        r"the equivalent earth of :xue2021 has a resistivity that is not positive") match_mode=:any @test_throws "earth conductivity must be finite and at least zero at frequency 1.0e6 Hz" compute(
                         problem, formulation; workers = 1)
                 end
             end
