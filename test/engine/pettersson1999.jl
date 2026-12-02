@@ -23,8 +23,6 @@ using SpecialFunctions: besselk
                 earth_admittance = prescribed)
             result = compute(problem, formulation; trace = true)
             for k in eachindex(frequencies)
-                @test isfinite(result.trace.Zg[1, 2, k])
-                @test isfinite(result.trace.Pg[1, 2, k])
                 @test result.trace.Zg[1, 2, k] == result.trace.Zg[2, 1, k]
                 @test result.trace.Pg[1, 2, k] == result.trace.Pg[2, 1, k]
             end

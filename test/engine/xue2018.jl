@@ -105,8 +105,9 @@ end
 
     @testset "two_insulated_wires gamma" begin
         frequencies = Dict(REFERENCES)["two_insulated_wires"].frequencies
-        # The rows hold Γ_k = j·1.01·2π·f_k/c: the propagation constant of a lossless medium
-        # with εr = 1.01².
+        # The rows hold Γ_k = j·1.01·2π·f_k/c, with c = 299 792 458 m/s. The lossless medium
+        # with εr = 1.01² gives j·1.01·2π·f_k·√(μ₀ε₀), with the μ₀ = 4π·10⁻⁷ H/m of the
+        # package: 2.7e-10 away. The bound 1e-9 of the comparison takes that difference.
         medium = EarthLayer(Inf, 1.0201, 1.0)
         Γ_k = [Engine.Γx(medium, im * (2π * f)) for f in frequencies]
         gamma = CoaxialFormulation(earth_impedance = :xue2018 => (Γ = medium,),

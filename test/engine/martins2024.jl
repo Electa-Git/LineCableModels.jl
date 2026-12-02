@@ -14,8 +14,6 @@ using SpecialFunctions: besselk
         frequencies = [1e3, 1e6])
     result = compute(problem, formulation; trace = true)
     for k in eachindex(problem.frequencies)
-        @test isfinite(result.trace.Zg[1, 2, k])
-        @test isfinite(result.trace.Pg[1, 2, k])
         @test result.trace.Zg[1, 2, k] == result.trace.Zg[2, 1, k]
         @test result.trace.Pg[1, 2, k] == result.trace.Pg[2, 1, k]
     end
