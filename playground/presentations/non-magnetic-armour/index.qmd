@@ -137,15 +137,15 @@ design = cable(steel; d, n)
 [Cross-section to scale, and the tubes that the engine computes]{.lcm-panel-title}
 
 ```{.julia .lcm-cell autorun="true" echo="false"}
-let wire = Bonito.Dropdown(["steel", "stainless steel"])
-    shown = map(w -> cable(w == "steel" ? steel : stainless; d, n), wire.value)
-    figure = Figure()
-    axis = Axis(figure[1, 1]; aspect = DataAspect())
-    hidedecorations!(axis)
-    hidespines!(axis)
-    plot!(axis, shown)
-    DOM.div(DOM.label("Armour wires ", wire), themed(figure);
-        style = "display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 6px; height: 100%")
+let figure = Figure()
+    for (column, subject, title) in
+        ((1, design, "the design: $n wires"), (2, make_blueprint(design), "the blueprint: one tube"))
+        axis = Axis(figure[1, column]; aspect = DataAspect(), title)
+        hidedecorations!(axis)
+        hidespines!(axis)
+        plot!(axis, subject)
+    end
+    themed(figure)
 end
 ```
 
@@ -193,10 +193,6 @@ let figure = Figure()
     band!(axis, [-1.7, 1.7], [-1.5, -1.5], [0.0, 0.0]; color = (ink, 0.08))
     hlines!(axis, 0.0; color = ink, linewidth = 1)
     plot!(axis, circuit(design))
-    for (x₁, y₁, x₂, y₂) in ((-1.0, -0.85, 0.0, -0.85), (0.0, -0.85, 1.0, -0.85), (1.3, 0.0, 1.3, -1.0))
-        bracket!(axis, x₁, y₁, x₂, y₂; text = "1 m", color = ink, textcolor = ink, linewidth = 1.5, width = 10,
-            fontsize = 18, orientation = x₁ == x₂ ? :down : :up)
-    end
     text!(axis, -1.65, 0.05; text = "earth's surface", align = (:left, :bottom), color = ink, fontsize = 16)
     limits!(axis, -1.7, 1.7, -1.5, 0.35)
     themed(figure)
@@ -449,20 +445,27 @@ let diameter = Bonito.Slider(4.0:0.1:6.5; value = 6.0), number = Bonito.Slider(4
     grid = exp10.(range(0, log10(700); length = 25))
     losses(d, n, μ′, μ″) = (steel = total(steel_μ(μ′), d, n, complex(μ′, -μ″)),
         stainless = total(stainless, d, n, stainless.mu_r))
-    sweep(d, n, μ′, μ″) = [total(steel_μ(g), d, n, g * complex(1, -μ″ / μ′)) for g in grid]
+    # The curves hold μ″ and pass through the μ′ of the slider, where its dots stand.
+    function sweep(d, n, μ′, μ″)
+        μs = sort([grid; μ′])
+        return μs, [total(steel_μ(g), d, n, complex(g, -μ″)) for g in μs]
+    end
     shown = Observable(cable(steel; d = 6.0e-3, n = 68))
-    now = Observable(losses(6.0e-3, 68, 300.0, 0.0))
-    along = Observable(sweep(6.0e-3, 68, 300.0, 0.0))
+    traces = Observable((300.0, losses(6.0e-3, 68, 300.0, 0.0), sweep(6.0e-3, 68, 300.0, 0.0)))
     # A change of the number of wires redraws the cross-section as a new plot, which waits on the page: the
     # update runs in a task of its own, outside the handling of the page's message. The cross-section goes
-    # first, and the task yields so that it leaves for the page; then the losses, then the curve over μ′,
-    # whose 25 impedance matrices are computed on a thread of their own while the drawing goes out.
+    # first, and the task yields so that it leaves for the page. The losses and the curves over μ′, whose
+    # impedance matrices are computed on a thread of their own, go out together, and only when no later step
+    # has set them already, so that each dot stands on its curve.
+    started, drawn = Ref(0), Ref(0)
     onany(diameter.value, number.value, real_part.value, loss_part.value) do d, n, μ′, μ″
+        step = started[] += 1
         errormonitor(@async begin
             shown[] = cable(steel_μ(μ′); d = d / 1000, n)
             yield()
-            now[] = losses(d / 1000, n, μ′, μ″)
-            along[] = fetch(Threads.@spawn sweep(d / 1000, n, μ′, μ″))
+            now = losses(d / 1000, n, μ′, μ″)
+            along = fetch(Threads.@spawn sweep(d / 1000, n, μ′, μ″))
+            step > drawn[] && (drawn[] = step; traces[] = (μ′, now, along))
         end)
     end
     figure = Figure()
@@ -470,26 +473,36 @@ let diameter = Bonito.Slider(4.0:0.1:6.5; value = 6.0), number = Bonito.Slider(4
     hidedecorations!(section)
     hidespines!(section)
     plot!(section, shown)
+    # The wires of the armour take a tone from cobalt blue at μ′ = 1 to magenta at μ′ = 700, over their grey:
+    # a translucent disc over each circle of the design that lies off the axis.
+    tone = cgrad(["#0047ab", "#ff00ff"])
+    wired(design) = [Circle(Point2f(p.shape.at.x, p.shape.at.y), p.shape.r) for p in design.regions
+                     if p.shape isa Circular && hypot(p.shape.at.x, p.shape.at.y) > 0]
+    tint = poly!(section, map(wired, shown);
+        color = map(μ′ -> (get(tone, (μ′ - 1) / 699), 0.18), real_part.value))
+    translate!(tint, 0, 0, 1)
     bars = Axis(figure[1, 2]; ylabel = "armour loss [W/m]", title = "three cables, 50 Hz, 1000 A",
         xticks = (1:4, ["steel\nsingle point", "steel\nboth ends", "stainless\nsingle point", "stainless\nboth ends"]))
-    heights = map(s -> [s.steel[1][1], s.steel[2][1], s.stainless[1][1], s.stainless[2][1],
-            s.steel[1][2], s.steel[2][2], s.stainless[1][2], s.stainless[2][2]], now)
+    heights = map(((_, s, _),) -> [s.steel[1][1], s.steel[2][1], s.stainless[1][1], s.stainless[2][1],
+            s.steel[1][2], s.steel[2][2], s.stainless[1][2], s.stainless[2][2]], traces)
     barplot!(bars, [1:4; 1:4], heights; stack = [fill(1, 4); fill(2, 4)],
         color = [fill((ink, 0.55), 4); [hues.steel, hues.steel, hues.stainless, hues.stainless]])
-    on(_ -> autolimits!(bars), now)
+    on(_ -> autolimits!(bars), traces)
     Legend(figure[1, 3], [PolyElement(color = (ink, 0.55)), PolyElement(color = hues.steel)], ["ohmic", "magnetic"])
-    curve = Axis(figure[2, 2]; xscale = log10, xlabel = "μ′ of the wire steel", ylabel = "armour loss [W/m]")
+    curve = Axis(figure[2, 2]; xscale = log10, xlabel = "μ′ of the wire steel", ylabel = "armour loss [W/m]",
+        title = "d, n and μ″ move the curves; μ′ moves the orange dots along them")
     for (k, style) in ((1, :dash), (2, :solid))
-        lines!(curve, grid, map(points -> [sum(p[k]) for p in points], along); color = hues.steel, linestyle = style)
-        scatter!(curve, map(s -> [Point2(real_part.value[], sum(s.steel[k]))], now); color = hues.steel,
+        lines!(curve, map(((_, _, (μs, points)),) -> Point2.(μs, [sum(p[k]) for p in points]), traces);
+            color = hues.steel, linestyle = style)
+        scatter!(curve, map(((μ′, s, _),) -> [Point2(μ′, sum(s.steel[k]))], traces); color = hues.steel,
             markersize = 13)
-        scatter!(curve, map(s -> [Point2(stainless.mu_r, sum(s.stainless[k]))], now); color = hues.stainless,
-            markersize = 13)
+        scatter!(curve, map(((_, s, _),) -> [Point2(stainless.mu_r, sum(s.stainless[k]))], traces);
+            color = hues.stainless, markersize = 13)
     end
-    on(_ -> autolimits!(curve), along)
+    on(_ -> autolimits!(curve), traces)
     Legend(figure[2, 3], [LineElement(color = ink, linestyle = :dash), LineElement(color = ink),
             MarkerElement(color = hues.steel, marker = :circle), MarkerElement(color = hues.stainless, marker = :circle)],
-        ["single point", "both ends", "steel, at μ′", "stainless steel"])
+        ["single point", "both ends", "steel at the μ′ of its slider", "stainless steel, μr = 5"])
     colsize!(figure.layout, 1, Relative(0.36))
     label(text, slider, show) = DOM.label(text, " ", slider, " ", map(show, slider.value))
     DOM.div(
