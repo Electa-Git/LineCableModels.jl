@@ -1134,7 +1134,9 @@ $(TYPEDSIGNATURES)
 Check the controls of the loop of the modes in the options of a computation by a formulation
 with modes. The caps `max_evals` and `max_halvings` count evaluations of the modal matrix in
 one search and halvings of one frequency step. The tolerances `rtol` and `step_rtol` are
-relative, of a solved root and of a frequency step.
+relative, of a solved root and of a frequency step. Where the formulation prescribes no
+``\\Gamma``, the method also checks that the formula of its slot `modes` serves the loop that
+solves it (see [`Modes`](@ref)).
 
 # Arguments
 
@@ -1150,6 +1152,8 @@ relative, of a solved root and of a frequency step.
 - Throws `ArgumentError` for `max_evals` below 1 or `max_halvings` below 0.
 - Throws `ArgumentError` for an `rtol` or a `step_rtol` that is not finite and positive.
 - Throws `ArgumentError` for `tm_pole` under a prescription of the formulation.
+- Throws `DomainError` for a formula other than `:fan2009` in the slot `modes` where the
+  formulation prescribes no ``\\Gamma``.
 """
 function validate(options::ComputationOptions,
         formulation::Union{CoaxialFormulation{<:Modes.Formula}, FEM{<:Modes.Formula}})
@@ -1166,6 +1170,7 @@ function validate(options::ComputationOptions,
     Γx(formulation) === () || !options.tm_pole ||
         throw(ArgumentError(
             "tm_pole seeks a root where the loop solves Γx, and the formulation prescribes Γ"))
+    Γx(formulation) === () && validate(formulation.modes, ())
     return options
 end
 

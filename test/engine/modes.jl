@@ -37,6 +37,24 @@ using LinearAlgebra: Diagonal, Eigen, dot, eigen, norm, normalize, opnorm, svdva
     @test beta(propagation) == imag.(propagation.roots[1].Γ)
     @test velocity(propagation) ≈
           2π .* transpose(overhead.frequencies) ./ imag.(propagation.roots[1].Γ)
+    # Where the earth formulas write Γ, each formula of the family continues the eigenpairs of
+    # `Y Z`, and the pair is the one at the point.
+    for id in Engine.Modes.FORMULAS
+        tracked = compute(overhead, CoaxialFormulation(; point..., modes = id))
+        @test tracked.parameters.Z == plain.Z && tracked.parameters.Y == plain.Y
+        for k in (1, 51, 101)
+            A = plain.Y[:, :, k] * plain.Z[:, :, k]
+            Ti = tracked.roots[1].Ti[:, :, k]
+            Γ = tracked.roots[1].Γ[:, k]
+            @test norm(A * Ti - Ti * Diagonal(Γ .^ 2)) <= 1e-10 * opnorm(A) * norm(Ti)
+        end
+    end
+    # Where the loop solves Γ, the slot takes `:fan2009` alone. The other formulas continue
+    # eigenvalues, and the computation refuses them before it runs.
+    for id in (:chrysochos2014, :vieira2026, :wedepohl1996)
+        @test_throws "with no Γ prescribed, the modes take :fan2009" compute(overhead,
+            CoaxialFormulation(; modes = id))
+    end
     # The modes of a transposed line keep the real basis of the discrete Fourier transform.
     transposed = compute(overhead,
         CoaxialFormulation(; point..., modes = :fan2009, transposition = true))

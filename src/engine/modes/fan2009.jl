@@ -25,6 +25,10 @@ Formula(::Val{:fan2009})
 
 defaults(::Type{Formula{:fan2009}}) = (;)
 
+# Where the predicted eigenvalues are zeros, as in a search of the loop that solves Γ, the
+# match reads the vectors. The formula serves that loop.
+validate(formula::Formula{:fan2009}, ::Tuple{}) = formula
+
 function (::Formula{:fan2009})(A, predicted::Eigen, s)
     n = size(A, 1)
     R = real(eltype(A))

@@ -21,6 +21,13 @@
                 @test norm(A * Ti - Ti * Diagonal(Γ .^ 2)) <= 1e-8 * opnorm(A) * norm(Ti)
             end
             @test all(isnan, prescribed.roots[2].Γ)
+            # Where the loop solves Γ, the slot takes `:fan2009` alone. The computation refuses
+            # the other formulas before its first run.
+            for id in (:chrysochos2014, :vieira2026, :wedepohl1996)
+                @test_throws "with no Γ prescribed, the modes take :fan2009" compute(
+                    problem,
+                    FEM(; modes = id); workers = 1)
+            end
             # Where none is prescribed, the modes solve Γ from the finite-element runs alone.
             # The coaxial formulation solves the same line by its formulas. At 10 and 20 kHz
             # the roots of the two differ by at most 2.7e-4, and `Z` by 1.4e-3.
