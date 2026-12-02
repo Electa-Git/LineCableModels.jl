@@ -304,6 +304,20 @@ try {
   await evaluate(devtools, `Reveal.slide(Reveal.getIndices(document.querySelector('#balanced-evidence')).h)`);
   await waitUntil(devtools, `${readiness}.includes('Julia running')`,
     'the frame of the balanced slide did not start the process', coldStart);
+  // The deck shows the frame of the plot once its figure has drawn at its final size: at that moment no spinner turns
+  // in its page, and its canvas has the box of its parent's parent, which WGLMakie fits.
+  await evaluate(devtools, `(() => {
+    const viewport = ${plotFrame}.parentElement;
+    new MutationObserver((_, observer) => {
+      if (!${plotFrame}.hasAttribute('src') || viewport.classList.contains('lcm-live-loading')) return;
+      observer.disconnect();
+      const page = ${plotFrame}.contentDocument;
+      const canvas = page.querySelector('output canvas[data-lm-suppress-shortcuts]');
+      const [box, place] = [canvas, canvas?.parentElement.parentElement].map(node => node?.getBoundingClientRect());
+      window.__plotShown = { spinner: Boolean(page.querySelector('.wglmakie-spinner')), canvas: Boolean(canvas),
+        box: box && [box.width, box.height], place: place && [place.width, place.height] };
+    }).observe(viewport, { attributes: true, attributeFilter: ['class'] });
+  })()`);
   const enteredAt = Date.now();
   await evaluate(devtools, `Reveal.slide(Reveal.getIndices(document.querySelector('#persistent-live-viewport')).h)`);
   await waitUntil(devtools, `(() => {
@@ -312,6 +326,10 @@ try {
     return ${plotFrame}.dataset.lcmState === 'ready';
   })()`, 'the frame of the plot did not load', coldStart);
   const coldEntry = { waited: (Date.now() - enteredAt) / 1000 };
+  await waitUntil(devtools, `Boolean(window.__plotShown)`, 'the deck did not show the frame of the plot', coldStart);
+  const plotShown = await evaluate(devtools, `window.__plotShown`);
+  assert(!plotShown.spinner && plotShown.canvas && [0, 1].every(n => Math.abs(plotShown.box[n] - plotShown.place[n]) <= 1),
+    `the deck showed the frame of the plot before its figure had drawn at its size: ${JSON.stringify(plotShown)}`);
 
   // A cell is one card, in its frame and in its placeholder. At two sizes and in both themes, before the echo cell
   // runs: Lato and JuliaMono load in the deck and in the frames, no element of a frame has a serif face, the source

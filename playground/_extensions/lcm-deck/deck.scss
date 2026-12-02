@@ -207,6 +207,8 @@ html.lcm-print-view {
 }
 @media print {
   @page { size: 16in 9in; margin: 0; }
+  /* The stage of a print is the page, from the deck as from the preview: `:root` sets the stage on screen. */
+  :root { --lcm-deck-stage-width: 16in; --lcm-deck-stage-height: calc(9in - 1px); }
   html, html.lcm-print-view {
     --lcm-deck-stage-width: 16in;
     --lcm-deck-stage-height: calc(9in - 1px);

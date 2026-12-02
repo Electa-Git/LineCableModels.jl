@@ -186,9 +186,12 @@ function Bonito.jsrender(session::Session, cell::Cell)
                 line.remove();
                 fold.textContent = '⌄ ' + lines + ' more lines';
             };
+            // The deck lays the frame out again within the task of the click, and the page has that size two frames
+            // later. A frame that folds back to the size it had before the click resizes nothing that the page saw.
             fold.addEventListener('click', () => {
                 fold.setAttribute('aria-expanded', String(fold.getAttribute('aria-expanded') !== 'true'));
                 rest();
+                requestAnimationFrame(() => requestAnimationFrame(rest));
             });
             window.addEventListener('lcm:slide-leave', () => {
                 fold.setAttribute('aria-expanded', 'false');

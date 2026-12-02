@@ -213,6 +213,11 @@ The frame of a cell that shows text takes the height of its page. At most, it
 takes the height that the panel's other content leaves, and the page folds
 beyond it. Frames of values that Bonito renders share the rest of that height.
 
+A WGLMakie figure draws again at each new size of its frame. The heights of a
+slide are final once every frame of it is ready. The frame of a figure shows
+then, once the figure has drawn at its size without the spinner. Until then,
+the frame shows "Loading live view…".
+
 A folded page stops at the foot of its frame without a scrollbar. A control
 there reads `⌄ 14 more lines`, the lines that the page does not show. A click
 on it unfolds the page over the slide, across its width within its margins,
@@ -445,6 +450,7 @@ points in it.
 - A second click and a change of slide, which each fold the page.
 - The matrix in a print, at the size of text at which the cell fits its place, with nothing that scrolls.
 - The plot's cell without a card, its control under the pointer alone, its frame at the slot's free height.
+- The plot's frame, which the deck shows once its figure has drawn at its size, with no spinner.
 - A run again of the plot's cell, whose last canvas stays until the new one has drawn, with no scrollbar on its page.
 - The geometry of the six layouts at 1280 × 720, 1920 × 1080, 1280 × 1024, 1366 × 768 and 2560 × 1080.
 - The number of each slide in its lower margin, at the same five sizes.

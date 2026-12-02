@@ -192,7 +192,11 @@
     readyFrames.add(frame);
     clearInterval(timeouts.get(frame));
     frame.dataset.lcmState = 'ready';
-    frame.parentElement.classList.remove('lcm-live-loading', 'lcm-live-unavailable');
+    frame.parentElement.classList.remove('lcm-live-unavailable');
+    // A page that draws a figure shows once its figure has drawn at its final size, which `activate` waits for.
+    if (!frame.contentDocument?.querySelector('output canvas[data-lm-suppress-shortcuts]')) {
+      frame.parentElement.classList.remove('lcm-live-loading');
+    }
     connectFrame(frame);
     send(frame, activeFrames().includes(frame) && !overview ? 'lcm:slide-enter' : 'lcm:slide-leave');
     settle('live-ready');
@@ -229,6 +233,33 @@
         updateStatus();
       }, 15000));
     });
+    // A figure takes the box of its frame, and a page of text sets the height of its frame once it is ready. So the
+    // heights of a slide are final once every frame of it is ready. WGLMakie draws a figure again at each new box,
+    // and its canvas takes that box with the new drawing. The frame of a figure shows once every frame of its slide is
+    // ready and no spinner turns in it. Each canvas of WGLMakie in its output must also have the box of its parent's
+    // parent, which WGLMakie fits. WGLMakie marks its canvases with `data-lm-suppress-shortcuts`.
+    const drawn = frame => {
+      try {
+        const page = frame.contentDocument;
+        const canvases = [...page.querySelectorAll('output canvas[data-lm-suppress-shortcuts]')];
+        return !page.querySelector('.wglmakie-spinner') && canvases.every(canvas => {
+          const [box, place] = [canvas, canvas.parentElement.parentElement].map(node => node.getBoundingClientRect());
+          return Math.abs(box.width - place.width) <= 1 && Math.abs(box.height - place.height) <= 1;
+        });
+      } catch (_) { return true; /* A failed route can leave the frame on another origin. */ }
+    };
+    const shown = () => {
+      if (deck.getCurrentSlide() !== slide || overview) return;
+      const settled = frame => readyFrames.has(frame) || frame.dataset.lcmState === 'unavailable';
+      const loaded = slideFrames(slide).filter(frame => readyFrames.has(frame));
+      if (!slideFrames(slide).every(settled) || !loaded.every(drawn)) {
+        requestAnimationFrame(shown);
+        return;
+      }
+      slideFrames(slide).forEach(frame => frame.parentElement.classList.remove('lcm-live-loading'));
+      updateStatus();
+    };
+    requestAnimationFrame(shown);
     updateStatus();
   });
 
