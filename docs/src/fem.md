@@ -79,7 +79,7 @@ properties. Each region has the permeability ``\mu = \mu_0\mu_r`` and the impedi
 The native files have one file for each constitutive law
 of a material, named as its formula. They evaluate the law from the properties of the
 material, the temperature and the frequency. They compute ``\hat{y}`` and ``\mu`` of the
-air and of the equivalent earth from the resistivity, the relative permittivity and the
+air and of the equivalent earth from the conductivity, the relative permittivity and the
 relative permeability of each.
 
 The fields are expressed by the normalized potentials ``a``, ``\mathbf b`` and ``v``, with
@@ -153,7 +153,7 @@ the terminal, where ``d_i`` is the least distance across the metal of the region
 terminal, and the metal interiors add nothing to the integral. The matrices are then reduced by bundling, Kron
 elimination and ideal transposition, as in the coaxial computation.
 
-A model can give the transverse wavenumbers of the two media, as the next section describes. The
+A sample can give the transverse wavenumbers of the two media, as the next section describes. The
 layers and the mesh of its run follow from these wavenumbers and do not depend on ``\Gamma``. The
 Galerkin system of the field equations is then ``\mathbf A = \mathbf A_0 + \Gamma^2\mathbf A_1``,
 and the excitation of a column does not depend on ``\Gamma``. Such a run also solves the
@@ -239,7 +239,8 @@ integrates the air field, and the field that a buried source transmits into air 
 distances of order ``1/|\gamma_a|``. With ``X_d = L_d(1 + A_d/4 -
 \mathrm{j}\eta_d A_d/4)``, the net exponent
 ``\operatorname{Re}[\kappa_m(D + X_d)]`` must be positive in every medium of each layer, except
-at the exact cutoff ``\kappa_m = 0``. Otherwise, GetDP stops with an error.
+at the exact cutoff ``\kappa_m = 0``. Otherwise, Gmsh stops with an error when it reads the
+native parameters, before any mesh.
 
 A sample can give the transverse wavenumber ``\kappa_m`` of each medium. Its run then
 takes these wavenumbers in place of the rule above, with either sign of the square root. In
@@ -295,7 +296,7 @@ intervals, where ``\mathrm{PPW} = 10/m_h``,
 overrides `PmlSideLayers`, `PmlTopLayers` and `PmlBottomLayers`. The air takes part only when its
 field is excited, which happens when a cable lies in the air or when the exterior of a buried
 cable lies within ``6/a_e`` of the interface, and always for ``a_e = 0``. A medium that does not
-take part counts its spreading alone, with ``|\kappa_m| = 0`` and ``w_m = 1``. In a run whose model
+take part counts its spreading alone, with ``|\kappa_m| = 0`` and ``w_m = 1``. In a run whose sample
 gives the transverse wavenumbers, the air is also excited for ``a_e < 0``, where the field does not decay in the earth.
 Such a run meshes a layer with at most 300 intervals. When the count ``N_d`` is larger, the
 computation warns with the count asked. In a split side layer, each half of the side takes its own

@@ -409,7 +409,7 @@ FORMULAS = "the identifiers of the family's formulas, which the unknown-identifi
 
 [register."Engine.Modes".formulas]
 chrysochos2014 = "the Levenberg–Marquardt continuation of each eigenpair of Y Z on the real system of S = A/γ₀² − I, by Chrysochos, Papadopoulos and Papagiannis (2014), under a prescribed Γ alone"
-fan2009 = "the eigenpairs of Y Z matched to the predicted ones by the Hungarian algorithm, coalescent groups turned by the Procrustes rotation, by Fan and coauthors (2009), the one formula where Γ is solved"
+fan2009 = "the eigenpairs of Y Z, or of the modal matrix in a search of the solved Γ, matched to the predicted ones by the Hungarian algorithm, coalescent groups turned by the Procrustes rotation, by Fan and coauthors (2009), the one formula where Γ is solved"
 vieira2026 = "the complex Levenberg–Marquardt continuation of each eigenpair of Y Z, then matched to the eigenpairs of S = A/γ₀² − I, the author's of 2026 after Vieira's eig_levenberg_marquardt, under a prescribed Γ alone"
 wedepohl1996 = "the Newton–Raphson continuation of each eigenpair of Y Z, by Wedepohl, Nguyen and Irwin (1996), under a prescribed Γ alone"
 

@@ -178,7 +178,7 @@ undeflated, on the vector that the mode keeps. The loop measures it against the 
   - `modes`: the `Eigen` of ``\\Gamma^2`` and the current vectors.
   - `residual`: ``\\mathbf D(\\Gamma^2) \\mathbf q`` of each candidate \\[Ω/m\\], by conductor
     and mode. A mode not sought, or whose modal matrix is not available, has `Inf`.
-  - `κ`: the transverse wavenumbers of each mode.
+  - `κ`: the transverse wavenumbers of each mode \\[1/m\\].
   - `relative_step`: the relative step of each search at its candidate, zero for an
     eigenpair, `Inf` where no search found a root.
   - `evaluations`: the evaluations of the modal matrix spent on each mode.
@@ -778,8 +778,9 @@ the air-earth interface, at ``b = \\gamma_1^2 \\gamma_2^2 / (\\gamma_1^2 + \\gam
 loop seeks it under the control `tm_pole`. Near `b` the modal matrix grows as ``1/v`` with
 ``v = \\sqrt{b - \\Gamma^2}`` [Olsen1978](@cite).
 
-Once the loop accepts the modes of a frequency, the [`secant`](@ref) method in ``v`` seeks a
-zero of ``v \\det \\mathbf M / \\prod_i (b - v^2 - t_i)`` over the roots ``t_i`` of the modes.
+After the last step at a frequency, the [`secant`](@ref) method in ``v`` seeks a zero of
+``v \\det \\mathbf M / \\prod_i (b - v^2 - t_i)`` over the roots ``t_i`` of the modes that the
+loop accepted there.
 It starts from ``v = \\sqrt b / 100``. Near `b` that function is linear and odd in ``v``.
 The search ends where ``|v|`` leaves the interval from ``10^{-3} |\\sqrt b|`` to
 ``2 |\\sqrt b|``. Closer to `b`, the TM pole of the Sommerfeld integrals lies on their path

@@ -1,9 +1,10 @@
 """
     Formula(Val(:fan2009))
 
-The eigenpairs of ``\\mathbf A = \\mathbf Y \\mathbf Z`` matched to the predicted ones
-[Fan2009](@cite). The eigenpairs come from `eigen(A)`, each vector of unit norm. The match
-minimizes, by the Hungarian algorithm, the sum over the pairs of
+The eigenpairs of ``\\mathbf A``, ``\\mathbf Y \\mathbf Z`` or the modal matrix of a search of
+the solved ``\\Gamma``, matched to the predicted ones [Fan2009](@cite). The eigenpairs come
+from `eigen(A)`, each vector of unit norm. The match minimizes, by the Hungarian algorithm,
+the sum over the pairs of
 
 ```math
 1 - \\left| \\hat{\\mathbf p}^\\mathsf{H} \\hat{\\mathbf v} \\right|
@@ -20,6 +21,11 @@ form groups. The vectors ``\\mathbf V`` of a group turn by the unitary Procruste
 rotated pair satisfies
 ``\\lVert \\mathbf A \\mathbf v - \\lambda \\mathbf v \\rVert_\\infty \\le 10^{-6}
 \\lVert \\mathbf A \\rVert_\\infty \\lVert \\mathbf v \\rVert_\\infty``.
+
+# Callables
+
+`formula(A, predicted, s)` returns the eigenpairs of `A` as a `LinearAlgebra.Eigen`, in the
+order of the eigenpairs `predicted`, with `s` the complex frequency \\[1/s\\].
 """
 Formula(::Val{:fan2009})
 

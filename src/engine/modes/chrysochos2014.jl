@@ -19,6 +19,11 @@ equations in the real and imaginary parts of ``\\mathbf t`` and ``\\lambda``. Ea
 does not multiplies it by 10. The formula takes at most 100 steps, until the residual, the
 gradient or the step is within ``100 \\epsilon``. The eigenvalue of ``\\mathbf A`` is
 ``\\gamma_0^2 (1 + \\lambda)``.
+
+# Callables
+
+`formula(A, predicted, s)` returns the eigenpairs of `A` as a `LinearAlgebra.Eigen`, in the
+order of the eigenpairs `predicted`, with `s` the complex frequency \\[1/s\\].
 """
 Formula(::Val{:chrysochos2014})
 

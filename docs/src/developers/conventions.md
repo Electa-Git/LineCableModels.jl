@@ -77,8 +77,8 @@ types alone, and two formulas of one family would share it. The programmatic
 methods of the formula state what they return and point to that text, without
 repeating the equations.
 
-In the family `EarthReturn`, that text stands at the top of the file of the formula,
-beside its code. It is a docstring before the bare call `Formula(::Val{:id})`. Julia
+In a family that keeps one file per formula, such as `EarthReturn` and `Modes`, that text
+stands at the top of the file of the formula, beside its code. It is a docstring before the bare call `Formula(::Val{:id})`. Julia
 files it under `Formula` with the key `Tuple{Val{:id}}`, one key per formula, and the
 call defines no method. Its last section, "Callables", lists the callables.
 
