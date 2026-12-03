@@ -95,4 +95,30 @@
             end
         end
     end
+    # Above the earth, the derivative of the modal matrix is -2ΓP to 1e-8. The reductions of the derivatives of
+    # Z and P then do not change the pair. The same wires 1 m deep in earth of 1000 Ω·m have roots near the
+    # wavenumber of the earth. There the derivative of Z weighs in the residue of a mode with net current. At
+    # 10 kHz the roots differ from those of the coaxial formulation by 2.8e-4, `Z` by 1.3e-3 and `Y` by 2.0e-3.
+    @testset "the modes of a reduced buried line" begin
+        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
+        wire = build(CableDesign, "bare_wire",
+            Terminal(:core, Region(:core_metal, Circular(0.0425), copper)))
+        system = build(CableSystem, fill(wire, 5),
+            [Placement(0.0, -1.0), Placement(1.0, -1.0), Placement(2.0, -1.0),
+                Placement(2.0, -1.5), Placement(1.0, -2.0)];
+            connections = [(core = 1,), (core = 2,), (core = 3,), (core = 3,), (core = 0,)],
+            id = "buried-reduced", line_length = 1.0)
+        problem = LineParametersProblem(system, homogeneous(rho = 1000.0, eps_r = 10.0);
+            frequencies = [1.0e4])
+        mktempdir() do folder
+            cd(folder) do
+                solved = compute(problem, FEM(; modes = :fan2009); workers = 1)
+                analytical = compute(problem, CoaxialFormulation(; modes = :fan2009))
+                @test solved.parameters.frequencies == problem.frequencies
+                @test isapprox(solved.roots[1].Γ, analytical.roots[1].Γ; rtol = 1e-3)
+                @test isapprox(solved.parameters.Z, analytical.parameters.Z; rtol = 5e-3)
+                @test isapprox(solved.parameters.Y, analytical.parameters.Y; rtol = 5e-3)
+            end
+        end
+    end
 end
