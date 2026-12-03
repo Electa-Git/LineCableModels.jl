@@ -32,6 +32,11 @@ Each pair then takes its nearest eigenvalue of
 in a cluster take its eigenvectors by the largest coefficients of those eigenvectors on the
 predicted vectors of the pairs. The eigenvalue of ``\\mathbf A`` is
 ``\\gamma_0^2 (1 + \\lambda)``.
+
+# Callables
+
+`formula(A, predicted, s)` returns the eigenpairs of `A` as a `LinearAlgebra.Eigen`, in the
+order of the eigenpairs `predicted`, with `s` the complex frequency \\[1/s\\].
 """
 Formula(::Val{:vieira2026})
 

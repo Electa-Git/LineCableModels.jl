@@ -67,7 +67,7 @@ conductor itself.
 Formula(::Val{:pettersson1999})
 
 defaults(::Type{Formula{:pettersson1999}}) = (integral = integrate => :quad, Γ = ())
-Γx(formula::Formula{:pettersson1999}) = formula.options.Γ
+source_wavenumber(formula::Formula{:pettersson1999}) = formula.options.Γ
 domain(::Formula{:pettersson1999}) = (mu_r_earth = 1.0 .. 1.0,)
 
 validate(formula::Formula{:pettersson1999}, ::typeof(impedance!)) = formula

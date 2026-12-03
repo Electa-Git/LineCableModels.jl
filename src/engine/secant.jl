@@ -35,7 +35,7 @@ function secant(f, x₀, x₁, P = (x, y) -> y; rtol, max_evals)
     found = (x = x₀, miss = oftype(abs(x₀), Inf))
     evaluations = 1
     f₀ === nothing && return (; found..., evaluations)
-    x = P(x₀, x₁)
+    x = x₁
     while evaluations < max_evals
         x === nothing && break
         fx = f(x)

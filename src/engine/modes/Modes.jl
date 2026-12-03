@@ -8,11 +8,17 @@ ones, so that each mode keeps its index through the scan. The call is
 `formula(A, predicted, s)`, with `predicted` a `LinearAlgebra.Eigen` and `s` the complex
 frequency \\[1/s\\]. The docstring of `Formula(::Val{:id})` gives the equations of the
 formula `:id`.
+
+Where the earth formulas prescribe no ``\\Gamma``, the loop of the modes solves the
+``\\Gamma`` of each mode. A search then gives the formula the modal matrix and the predicted
+vectors, and zeros for the predicted eigenvalues. `:fan2009` matches eigenpairs by their
+vectors and serves both conditions. The other formulas continue eigenvalues, and `validate`
+refuses them where the earth formulas prescribe no ``\\Gamma``.
 """
 module Modes
 
 using DocStringExtensions: TYPEDEF, TYPEDFIELDS, TYPEDSIGNATURES
-import ...Commons: defaults
+import ...Commons: defaults, validate
 using ...Commons: AbstractFormulation, FormulationOptions
 using ..Engine: ε₀, μ₀
 using LinearAlgebra: Diagonal, Eigen, I, diag, eigen, issuccess, lu, norm, opnorm, pinv, svd
@@ -64,6 +70,14 @@ Formula(::Val{ID}; kw...) where {ID} = Formula{ID}(FormulationOptions(Formula{ID
 # An identifier without a formula has no defaults.
 function defaults(::Type{Formula{ID}}) where {ID}
     throw(ArgumentError("unknown formula of the modes :$ID; the formulas are $FORMULAS"))
+end
+
+# Where the earth formulas prescribe no Γ, a search of the loop gives the formula zeros for
+# the predicted eigenvalues. A formula that continues eigenvalues starts from them.
+function validate(formula::Formula{ID}, ::Tuple{}) where {ID}
+    throw(DomainError(formula,
+        "the formula :$ID continues eigenvalues of Y Z; " *
+        "with no Γ prescribed, the modes take :fan2009"))
 end
 
 include("chrysochos2014.jl")

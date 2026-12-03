@@ -109,10 +109,10 @@ nouns = ["formula", "formulas", "impedance", "potential", "admittivity", "resist
     "frequencies", "input", "connection", "radius", "bundles", "exterior",
     "transposition", "integral", "reductions", "air", "domain", "terms", "path",
     "branch_points", "poles", "breakpoints", "propagation_parameters", "parameters",
-    "velocity", "root", "roots", "secant", "newton", "objective"]
+    "velocity", "root", "roots", "secant", "newton", "objective", "predictor", "wavenumber"]
 qualifiers = ["coaxial", "internal", "kept", "eliminated", "enclosed", "sommerfeld", "lcm", "mixed",
-    "modal"]
-symbols = ["Z", "Y", "r_ins_ex", "Λ", "κ", "i0m1", "ε₀", "μ₀", "γx", "yc", "H", "alpha",
+    "modal", "source"]
+symbols = ["Z", "Y", "r_ins_ex", "Λ", "κ", "i0m1", "ε₀", "μ₀", "yc", "H", "alpha",
     "beta", "rtol", "max_evals"]
 
 [modules.Engine.verbs]
@@ -123,7 +123,7 @@ bundle = "merge each other conductor of a bundle into the first conductor of its
 eliminate = "remove the eliminated rows and columns of a matrix by the Kron elimination, the Schur complement of the kept ones"
 factorize = "decompose a square matrix in place into its lower and upper triangular factors, with the row interchanges of partial pivoting"
 integrate = "evaluate an integral by the method that its tag selects, with the controls of its section"
-solve = "find the line parameters of a problem at each of its frequencies, or those of one frequency at one point"
+solve = "find the line parameters of a problem at each of its frequencies, or those of one frequency: at one point, or from its modes"
 assemble = "write a matrix pair by pair from the formula of each pair's domain in a slot, air, earth or mixed, for the quantity of a tag"
 
 [modules.BaseGeometry]
@@ -298,23 +298,24 @@ integrate = "evaluate an integral by the method that its tag selects, with the c
 "Λ" = "the circumferential mean of the direct and image fields of a source on a receiver in one medium, the family tool of the earth return; a formula overrides it"
 reductions = "the conductor indices that the bundle and Kron reductions of a system merge, keep and remove under the formulation's options, with the labels of its conductors and of the kept rows"
 
-"solve!" = "a backend's loop over the problem's frequencies that fills Z and Y and, when traced, its stage matrices; with the roots, the loop of the modes over the frequencies, which follows the modes, fills the roots, and fills Z and Y where the modes form the pair; on the matrices of one frequency, Z and Y at the point that the buffers hold; on the modes of one frequency, the Z and Y that they belong to: the pair of the prescribed point, or the solved modes transformed to the phase domain"
-PropagationParameters = "a line in its modes: its line parameters at the frequencies where its modes form them, the roots of the modal equation in two sets at every frequency, the modes guided by its conductors and the root that issues from the TM pole of the interface, which the loop seeks under the control tm_pole, each root with its current vector and NaN where its search found none or did not run, its characteristic admittance and the propagation of its currents over its length"
+"solve!" = "fill given arrays with the line parameters Z and Y. Of each frequency of a problem: a backend's loop, with its stage matrices when traced, or with the roots the loop of the modes, which follows each mode by its own accepted points, fills the roots and, when traced, its steps, and fills Z and Y where the modes form the pair. Of one frequency: Z and Y at the point that the buffers hold, or from the modes of the frequency their roots, with the pair of the prescribed point or of the solved modes transformed to the phase domain, and nothing where the solved modes form no pair"
+PropagationParameters = "a line in its modes: its line parameters at the frequencies where its modes form them, the roots of the modal equation in two sets at every frequency, the modes guided by its conductors and the root that issues from the TM pole of the interface, which the loop seeks under the control tm_pole, each root with its current vector and NaN where the loop accepted none or did not run, its characteristic admittance and the propagation of its currents over its length, and, when traced, the steps of the loop by mode and frequency"
 alpha = "the real part of the root of each mode of a line in its modes, its attenuation constant at a frequency of its line parameters [Np/m]"
 beta = "the imaginary part of the root of each mode of a line in its modes, its phase constant at a frequency of its line parameters [rad/m]"
 velocity = "2πf over the imaginary part of the root of each mode of a line in its modes, its phase velocity at a frequency of its line parameters [m/s]"
 "modal!" = "the modal matrix at the point in the buffers, written into a matrix the caller gives: of an earth-return formula, its term of the modal equation; of a formulation, the line's, Z − Γx² Y⁻¹, and into a second matrix that the caller gives, its derivative in Γx, or nothing at a point outside the domain of the Sommerfeld integrals"
-root = "the root Γ² of the modal equation of a line for one mode, with its current vector and transverse wavenumbers: from its predictor, above the cut of the air or across it, the zero that roots finds of the objective of what the search follows"
+root = "the root Γ² of the modal equation of a line for one mode, with its current vector and transverse wavenumbers: from its predictor, above the cut of the air or across it and within a radius of the predictor, the zero that roots finds of the objective of what the search follows"
 roots = "a zero of a function by the method that the evaluation of a formulation allows: the secant method under the coaxial formulation, Newton's method under the finite-element one, whose run gives the derivative"
 secant = "a zero of a function by the secant method from two initial values, each iterate the root of the line through the last two points taken through the step that the caller gives; the evaluated point with the smallest relative step, that step and the number of evaluations"
 newton = "a zero of a function by Newton's method from an initial value, each iterate the root of the tangent at the last point taken through the step that the caller gives; the evaluated point with the smallest relative step, that step and the number of evaluations"
 objective = "what the search of a mode drives to zero, from the modal matrix at a point: the eigenvalue of the matrix that the formula of the slot modes matches to the mode, or the determinant with the roots of other modes divided out; with the derivative of the matrix, also its derivative in Γ²"
 solve = "the line parameters of a problem at each of its frequencies in arrays that it allocates, the last step of compute: of a line, or of a line in its modes"
-"Γx" = "the longitudinal wavenumber that the prescription of a formulation or of its earth formulas gives at a complex frequency: zero for none, the value written, or the propagation constant of a medium"
+source_wavenumber = "the longitudinal wavenumber of the source: what an earth-return formula or a formulation prescribes for it, () for none, a number or a medium; and what a prescription gives at a complex frequency, zero for none, the value written, or the propagation constant of the medium"
 
 [register.Engine.private]
 a = "the root a of λ² + κ², the vertical wavenumber of a medium in a Sommerfeld integral, on the sheet that its path needs: nearer in direction to κ inside the circle |λ| = |κ|, nearer in direction to λ outside it"
-modes = "the modes of a line at one frequency continued from the predicted ones, the roots Γ² of its modal equation with their current vectors: under a prescription the eigenpairs of Y Z at the point by the formula of the slot modes, under none the root of each mode, which root seeks from its predictor"
+modes = "the candidates for the modes of a line at one frequency continued from the predicted ones, the roots Γ² of its modal equation with their current vectors and the residual of the equation on each: under a prescription the eigenpairs of Y Z at the point by the formula of the slot modes, under none the root of each pending mode, which root seeks from its predictor within a radius"
+predictor = "the point that the continuation of one mode in frequency predicts at a frequency from its accepted points, the predictor step of predictor-corrector continuation: with none, its classical eigenpair; with one, Γ² grown as its classical eigenvalue; with two, Γ² by the power law of the frequency through them and the current vector on the line through them; with the transverse wavenumbers whose sheet the search continues"
 "assemble!" ="write a matrix pair by pair from the formula of each pair's domain in a slot, air, earth or mixed, for the quantity of a tag"
 
 [register."Engine.InternalImpedance".public]
@@ -407,10 +408,10 @@ Formula = "a formula of the modes, its identifier the type parameter"
 FORMULAS = "the identifiers of the family's formulas, which the unknown-identifier error prints"
 
 [register."Engine.Modes".formulas]
-chrysochos2014 = "the Levenberg–Marquardt continuation of each eigenpair of Y Z on the real system of S = A/γ₀² − I, by Chrysochos, Papadopoulos and Papagiannis (2014)"
-fan2009 = "the eigenpairs of Y Z matched to the predicted ones by the Hungarian algorithm, coalescent groups turned by the Procrustes rotation, by Fan and coauthors (2009)"
-vieira2026 = "the complex Levenberg–Marquardt continuation of each eigenpair of Y Z, then matched to the eigenpairs of S = A/γ₀² − I, the author's of 2026 after Vieira's eig_levenberg_marquardt"
-wedepohl1996 = "the Newton–Raphson continuation of each eigenpair of Y Z, by Wedepohl, Nguyen and Irwin (1996)"
+chrysochos2014 = "the Levenberg–Marquardt continuation of each eigenpair of Y Z on the real system of S = A/γ₀² − I, by Chrysochos, Papadopoulos and Papagiannis (2014), under a prescribed Γ alone"
+fan2009 = "the eigenpairs of Y Z, or of the modal matrix in a search of the solved Γ, matched to the predicted ones by the Hungarian algorithm, coalescent groups turned by the Procrustes rotation, by Fan and coauthors (2009), the one formula where Γ is solved"
+vieira2026 = "the complex Levenberg–Marquardt continuation of each eigenpair of Y Z, then matched to the eigenpairs of S = A/γ₀² − I, the author's of 2026 after Vieira's eig_levenberg_marquardt, under a prescribed Γ alone"
+wedepohl1996 = "the Newton–Raphson continuation of each eigenpair of Y Z, by Wedepohl, Nguyen and Irwin (1996), under a prescribed Γ alone"
 
 [register.BaseGeometry.public]
 gmd ="the geometric mean distance of two regions, each bounded by a contour, or of one region with itself"
@@ -449,12 +450,12 @@ bisect = "the two parameters, adjacent in nominal value, between which a predica
 [register.LineCableModelsGmshExt.public]
 
 [register.LineCableModelsGmshExt.private]
-directory = "the run directory of a computation under .linecablemodels/fem"
+directory = "the run directory of a computation under .linecablemodels/fem; with a function first, as Julia's mktempdir(f), that function applied to it: its processes set up and its inputs written before, the rows of its samples joined and the Gmsh session given back after, and the directory removed unless kept"
 "voltage_nodes!" = "write the voltage sampling nodes into a mesh"
 setup_process = "set up the processes of a computation on its run directory: its folders, the native files, the refusal of an unavailable GetDP executable, and the Gmsh session taken, whose state before it returns"
 make_getdp = "write to the run directory the model data that Julia declares for the native files: the model under the controls of the computation, without a sample"
-make_mesh = "build the geometry of the cross-section in the Gmsh session and write to the run directory what Julia declares of it for the meshes: its physical groups and the entry of Gmsh"
-run_gmsh = "mesh the samples of a run with Gmsh: label them, form their numbers as command-line arguments, run the processes, check each mesh and add its voltage sampling nodes; the meshes, each with its label, its frequency and its arguments"
+make_mesh = "build the geometry of the cross-section in the Gmsh session and write to the run directory what Julia declares of it for the meshes: its physical groups"
+run_gmsh = "mesh the samples of a run with Gmsh: label them, form their numbers as command-line arguments, run the processes, refuse a sample whose mesh the native files refused, check each mesh and add its voltage sampling nodes; the meshes, each with its label, its frequency and its arguments"
 run_getdp = "solve the finite-element problem on the meshes of a run with GetDP: form the command lines, run the processes, and move the job files and logs to the run directory"
 "post_process!" = "fill the matrices that the caller gives from the job files of the samples of a run, each file checked, with the warnings of the layers and of the solver"
 OVERRIDES = "the table of the native expert controls: each native name with its default and its range"

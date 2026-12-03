@@ -1322,8 +1322,7 @@ Build the geometry of the cross-section of `model` in the caller's Gmsh session,
 [`build`](@ref). Write it to `input/physical.geo` of the run directory at `path`, as the
 frequency-independent physical CAD read by the native sources. Write Gmsh's unrolled
 geometry beside it, replace each point's size with `MeshFine`, append the native lists and
-physical groups, and remove the unrolled file. Write also the entry of Gmsh to
-`input/model.geo`. Return `path`.
+physical groups, and remove the unrolled file. Return `path`.
 
 The geometry has no frequency, and one file serves every sample of a run.
 Coordinates, radii, thicknesses, arc lengths, and anchor dimensions are in \\[m\\].
@@ -1594,14 +1593,6 @@ function make_mesh(path::AbstractString, model::FieldModel,
         return
     end
     rm(raw)
-    # Gmsh stops at the first Error of the native files, as GetDP does.
-    write(joinpath(path, "input", "model.geo"),
-        "General.AbortOnError = 4;\n" *
-        "Include \"model_data.pro\";\n" *
-        "Include \"getdp/parameters.pro\";\n" *
-        "Include \"physical.geo\";\n" *
-        "Include \"getdp/geometry.geo\";\n" *
-        "Include \"getdp/mesh.geo\";\n")
     return path
 end
 

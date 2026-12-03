@@ -16,6 +16,11 @@ formula takes Newton steps on
 
 at most 60, until the largest entry of a step is within ``10^{-9}``. The eigenvalue of
 ``\\mathbf A`` is ``c \\lambda``. A pair whose Newton matrix is singular keeps its last step.
+
+# Callables
+
+`formula(A, predicted, s)` returns the eigenpairs of `A` as a `LinearAlgebra.Eigen`, in the
+order of the eigenpairs `predicted`, with `s` the complex frequency \\[1/s\\].
 """
 Formula(::Val{:wedepohl1996})
 

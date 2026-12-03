@@ -21,7 +21,7 @@ using ..BaseGeometry: Placement, support, istangent
 using ..DataModel: CONDUCTOR, CableSystem, Circular, make_blueprint
 using IntervalSets: ClosedInterval
 using LinearAlgebra: BlasFloat, BlasInt, Diagonal, Eigen, Hermitian, I, LAPACK, LU,
-                     SingularException, checksquare, cond, diag, dot, eigen, isposdef!,
+                     SingularException, checksquare, diag, dot, eigen, isposdef!,
                      ldiv!, lu!, mul!, norm, opnorm, tr
 using QuadGK: alloc_segbuf, quadgk
 using SpecialFunctions: besselix, besseljx
@@ -39,7 +39,7 @@ export bundle!, eliminate!, factorize!, transposition!, reductions
 export SommerfeldIntegral, integrate
 public CoaxialInput, domain, solve!, solve, modal!, root, roots, objective, secant, newton,
        Λ,
-       i0m1, Γx
+       i0m1, source_wavenumber
 public InternalImpedance, InsulationImpedance, InsulationAdmittance, SemiconAdmittance,
        EarthReturn, Shunt, Resistivity, EarthProperties, Modes
 
@@ -326,9 +326,9 @@ another direct and image term defines its own method.
 function Λ end
 
 """
-    Γx(formula)
-    Γx(formulation)
-    Γx(Γ, s)
+    source_wavenumber(formula)
+    source_wavenumber(formulation)
+    source_wavenumber(Γ, s)
 
 Return what an earth-return formula or a formulation prescribes for the longitudinal
 wavenumber: `()` for none, a number \\[1/m\\], or the [`EarthLayer`](@ref) of a medium. A
@@ -359,7 +359,7 @@ and ``\\mu_r`` the relative permeability of the medium \\[dimensionless\\].
 
 - The prescription, or with `s` the longitudinal wavenumber \\[1/m\\].
 """
-function Γx end
+function source_wavenumber end
 
 include("constants/constants.jl")
 include("problem.jl")

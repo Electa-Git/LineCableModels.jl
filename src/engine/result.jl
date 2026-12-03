@@ -119,7 +119,8 @@ $(TYPEDFIELDS)
 """
 struct PropagationParameters{P <: LineParameters, F <: AbstractVector{<:Real},
     R <: NTuple{2, NamedTuple{(:Γ, :Ti)}}, C <: AbstractArray{<:Complex, 3},
-    D <: AbstractArray{<:Complex, 3}}
+    D <: AbstractArray{<:Complex, 3},
+    S <: NamedTuple{(:relative_step, :evaluations, :halvings, :accepted)}}
     "Series impedance and shunt admittance of the line, at the frequencies where its modes form them."
     parameters::P
     "Frequencies of the modes \\[Hz\\]."
@@ -147,6 +148,14 @@ struct PropagationParameters{P <: LineParameters, F <: AbstractVector{<:Real},
     of `parameters`.
     """
     H::D
+    """
+    The steps of the loop of the modes by mode and frequency. The arrays are empty where the
+    computation did not keep them. `relative_step` is the relative step of the search at the
+    candidate of the mode, zero for an eigenpair. `evaluations` counts the evaluations of the
+    modal matrix spent on it, and `halvings` the halvings of its step. `accepted` tells
+    whether the loop accepted it.
+    """
+    trace::S
 end
 
 """
@@ -170,6 +179,8 @@ where ``\\ell`` is the length of the line.
   its modes form them.
 - `frequencies`: frequencies of the modes \\[Hz\\]. They include those of `parameters`.
 - `roots`: the roots of the modal equation in two sets, each with `Γ` \\[1/m\\] and `Ti`.
+- `trace`: the steps of the loop of the modes by mode and frequency. The arrays are empty
+  where the computation did not keep them.
 
 # Returns
 
@@ -177,7 +188,7 @@ where ``\\ell`` is the length of the line.
 """
 function PropagationParameters(
         parameters::LineParameters, frequencies::AbstractVector{<:Real},
-        roots::NTuple{2, NamedTuple{(:Γ, :Ti)}})
+        roots::NTuple{2, NamedTuple{(:Γ, :Ti)}}, trace::NamedTuple)
     (; Γ, Ti) = roots[1]
     Yc = similar(parameters.Z)
     H = similar(Yc)
@@ -186,7 +197,7 @@ function PropagationParameters(
         Yc[:, :, j] = Tk / (view(parameters.Z,:,:,j) * Tk / Diagonal(view(Γ, :, k)))
         H[:, :, j] = Tk * Diagonal(exp.(-view(Γ, :, k) .* parameters.line_length)) / Tk
     end
-    return PropagationParameters(parameters, frequencies, roots, Yc, H)
+    return PropagationParameters(parameters, frequencies, roots, Yc, H, trace)
 end
 
 """

@@ -1,4 +1,4 @@
-using LinearAlgebra: Diagonal, Eigen, dot, eigen, norm, normalize, opnorm, svdvals
+using LinearAlgebra: Diagonal, Eigen, diag, dot, eigen, norm, normalize, opnorm, svdvals
 
 @testset "Modes" begin
     Engine = LineCableModels.Engine
@@ -33,10 +33,49 @@ using LinearAlgebra: Diagonal, Eigen, dot, eigen, norm, normalize, opnorm, svdva
         @test propagation.H[:, :, k] ≈
               Ti * Diagonal(exp.(-Γ .* overhead.system.line_length)) / Ti
     end
-    @test alpha(propagation) == real.(propagation.roots[1].Γ)
-    @test beta(propagation) == imag.(propagation.roots[1].Γ)
-    @test velocity(propagation) ≈
-          2π .* transpose(overhead.frequencies) ./ imag.(propagation.roots[1].Γ)
+    # Over the length ℓ, the propagation of the currents scales each mode by its decay
+    # exp(−α ℓ) and turns it by the phase −β ℓ. At 10 MHz the modes of the overhead pair
+    # travel at 0.99 to 1 times the speed of light.
+    ℓ = overhead.system.line_length
+    for k in (1, 51, 101)
+        Ti = propagation.roots[1].Ti[:, :, k]
+        carried = diag(Ti \ propagation.H[:, :, k] * Ti)
+        @test abs.(carried) ≈ exp.(-alpha(propagation)[:, k] .* ℓ)
+        @test angle.(carried) ≈ -beta(propagation)[:, k] .* ℓ
+    end
+    @test all(v -> 0.99 < v / 299792458 < 1, velocity(propagation)[:, end])
+    # Where the earth formulas write Γ, each formula of the family continues the eigenpairs of
+    # `Y Z`, and the pair is the one at the point.
+    for id in Engine.Modes.FORMULAS
+        tracked = compute(overhead, CoaxialFormulation(; point..., modes = id))
+        @test tracked.parameters.Z == plain.Z && tracked.parameters.Y == plain.Y
+        for k in (1, 51, 101)
+            A = plain.Y[:, :, k] * plain.Z[:, :, k]
+            Ti = tracked.roots[1].Ti[:, :, k]
+            Γ = tracked.roots[1].Γ[:, k]
+            @test norm(A * Ti - Ti * Diagonal(Γ .^ 2)) <= 1e-10 * opnorm(A) * norm(Ti)
+        end
+    end
+    # Where the earth formulas write a medium, Γ is its propagation constant at each
+    # frequency. The pair is the one at that point, and its modes are eigenpairs of `Y Z`.
+    medium = EarthLayer(Inf, 1.0201, 1.0)
+    within = (earth_impedance = :martins2026 => (Γ = medium,),
+        earth_admittance = :martins2026 => (Γ = medium,))
+    pair = compute(overhead, CoaxialFormulation(; within...))
+    guided = compute(overhead, CoaxialFormulation(; within..., modes = :fan2009))
+    @test guided.parameters.Z == pair.Z && guided.parameters.Y == pair.Y
+    for k in (1, 51, 101)
+        A = pair.Y[:, :, k] * pair.Z[:, :, k]
+        Ti = guided.roots[1].Ti[:, :, k]
+        Γ = guided.roots[1].Γ[:, k]
+        @test norm(A * Ti - Ti * Diagonal(Γ .^ 2)) <= 1e-10 * opnorm(A) * norm(Ti)
+    end
+    # Where the loop solves Γ, the slot takes `:fan2009` alone. The other formulas continue
+    # eigenvalues, and the computation refuses them before it runs.
+    for id in (:chrysochos2014, :vieira2026, :wedepohl1996)
+        @test_throws "with no Γ prescribed, the modes take :fan2009" compute(overhead,
+            CoaxialFormulation(; modes = id))
+    end
     # The modes of a transposed line keep the real basis of the discrete Fourier transform.
     transposed = compute(overhead,
         CoaxialFormulation(; point..., modes = :fan2009, transposition = true))
@@ -67,6 +106,53 @@ using LinearAlgebra: Diagonal, Eigen, dot, eigen, norm, normalize, opnorm, svdva
             @test σ[end] <= 1e-8 * σ[1]
         end
     end
+    # The trace of the loop records each mode at each frequency, where the computation keeps
+    # it. The loop accepts every mode of the overhead pair, at a relative step within `rtol`.
+    traced = compute(overhead, formulation; trace = true)
+    @test traced.roots[1].Γ == solved.roots[1].Γ
+    @test size(traced.trace.relative_step) == size(traced.trace.evaluations) ==
+          size(traced.trace.halvings) == size(traced.trace.accepted) ==
+          (2, length(overhead.frequencies))
+    @test all(traced.trace.accepted) && all(<=(1e-10), traced.trace.relative_step)
+    @test all(>(0), traced.trace.evaluations)
+    @test all(isempty, solved.trace)
+    # Each mode follows its own accepted points. From 630 kHz, the next frequency is 10 MHz.
+    # The loop predicts from the last two points no further than their spacing allows. It
+    # takes middle frequencies of its own and finds the roots of the dense scan.
+    jump = LineParametersProblem(overhead.system, overhead.earth;
+        temperature = overhead.temperature,
+        frequencies = [overhead.frequencies[1:86]; overhead.frequencies[end]])
+    far = compute(jump, formulation; trace = true)
+    @test isapprox(far.roots[1].Γ[:, end], solved.roots[1].Γ[:, end]; rtol = 1e-9)
+    @test all(>(0), far.trace.halvings[:, end])
+    # Without halvings the modes have no root at 10 MHz, and the frequency has no pair. A
+    # smaller `step_rtol` takes more halvings to the same roots.
+    halted = compute(jump, formulation; trace = true, max_halvings = 0)
+    @test all(iszero, halted.trace.halvings) && !any(halted.trace.accepted[:, end])
+    @test all(isnan, halted.roots[1].Γ[:, end])
+    @test last(jump.frequencies) ∉ halted.parameters.frequencies
+    fine = compute(jump, formulation; trace = true, step_rtol = 0.05)
+    @test all(fine.trace.halvings[:, end] .> far.trace.halvings[:, end])
+    @test isapprox(fine.roots[1].Γ[:, end], far.roots[1].Γ[:, end]; rtol = 1e-9)
+    # The default `rtol` leaves relative steps up to about 1e-10. Under a smaller one, every
+    # accepted root lies within it.
+    tight = compute(overhead, formulation; trace = true, rtol = 1e-12)
+    @test all(tight.trace.accepted) && all(<=(1e-12), tight.trace.relative_step)
+    # Equal cores in a steel pipe have modes whose roots coincide to the last digits. Their
+    # vectors are any basis of one subspace. The residues of these modes form one block. Z then
+    # does not depend on that basis: frequencies moved by 4 ulps move Z in its last digits.
+    # At 0.1 Hz the solved pair is the pair at Γx = 0.
+    pipe = Dict(REFERENCES)["three_cores_steel_pipe"]
+    low = LineParametersProblem(pipe.system, pipe.earth;
+        temperature = pipe.temperature, frequencies = pipe.frequencies[1:3])
+    moved = LineParametersProblem(pipe.system, pipe.earth;
+        temperature = pipe.temperature, frequencies = low.frequencies .* (1 + 4eps()))
+    shared = compute(low, formulation)
+    @test isapprox(shared.parameters.Z, compute(moved, formulation).parameters.Z;
+        rtol = 1e-9)
+    @test isapprox(
+        shared.parameters.Z[:, :, 1], compute(low, CoaxialFormulation()).Z[:, :, 1];
+        rtol = 1e-7)
     # A pair of insulated wires in the earth.
     insulated = Dict(REFERENCES)["two_insulated_wires"]
     @test compute(insulated, formulation).parameters.frequencies == insulated.frequencies
@@ -96,6 +182,19 @@ using LinearAlgebra: Diagonal, Eigen, dot, eigen, norm, normalize, opnorm, svdva
         [1.0153596240255478e-3 + 2.6225211251518936e-7im,
             2.2163991974243173e-3 + 1.813890828225368e-7im]; rtol = 1e-9)
     @test all(isnan, leaking.roots[2].Γ)
+    # The same wires 1 m above the earth, of relative permittivity 1. Followed from 0.1 Hz,
+    # the root of the common mode crosses the cut of the air between 31.6 and 100 MHz. At
+    # 100 MHz its Γ leaves the first quadrant: the record keeps the root and leaves out the
+    # pair.
+    raised = LineParametersProblem(
+        build(CableSystem, [wire, wire], [Placement(0.0, 1.0), Placement(1.0, 1.0)];
+            connections = [(core = 1,), (core = 2,)], id = "raised_bare_wires",
+            line_length = 1.0),
+        homogeneous(rho = 1000, eps_r = 1);
+        frequencies = 10.0 .^ range(-1, 8; length = 19))
+    crossed = compute(raised, formulation)
+    @test crossed.parameters.frequencies == raised.frequencies[1:18]
+    @test all(isfinite, crossed.roots[1].Γ[:, 19]) && imag(crossed.roots[1].Γ[1, 19]) < 0
     # A coaxial cable with its screen grounded, in an earth of 10 000 Ω·m and relative
     # permittivity 1. Above the relaxation frequency of the earth, the coaxial mode of the
     # insulation, of relative permittivity 8, is slower than the wave of the earth. The

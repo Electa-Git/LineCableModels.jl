@@ -35,9 +35,9 @@ using LineCableModels.BaseGeometry: Placement, support, Segment, Arc, EllipticAr
 import LineCableModels.Engine: solve!
 import LineCableModels.Engine: modal!, to_buffer!
 using LineCableModels.Engine: GmshBackend, FEM, LineParametersProblem, LineParameters,
-                              Modes, Γx,
+                              Modes, source_wavenumber,
                               bundle!, eliminate!, factorize!, transposition!,
-                              domain, initialize_buffers, reductions, solve
+                              domain, initialize_buffers, reductions, solve, ε₀, μ₀
 
 include("options.jl")
 include("model.jl")
@@ -66,6 +66,8 @@ formulation.
   \\[dimensionless\\].
 - `pml_reflection`: nominal attenuation target of the PML in the open interval (0, 1)
   \\[dimensionless\\].
+- `max_elements`: largest number of elements that the native files estimate for the mesh
+  of a sample. The native files refuse a sample above it before meshing.
 - `workers`: number of Gmsh and GetDP processes at once.
 - `solver_threads`: number of BLAS and OpenMP threads of each GetDP process.
 - `keep_run_directory`: whether to keep the run directory.
@@ -80,6 +82,7 @@ function defaults(::Type{GmshBackend}, ::Type{<:FEM})
     return (mesh_size_factor = 1.0,
         domain_size_factor = 2.0,
         pml_reflection = 1e-3,
+        max_elements = 10^7,
         workers = clamp(Sys.CPU_THREADS ÷ 4, 1, 8),
         solver_threads = 1,
         keep_run_directory = false,
@@ -156,7 +159,8 @@ function compute(::GmshBackend, problem::LineParametersProblem, formulation::FEM
     model = FieldModel(mapped, formulation)
     earth = formulation.equivalent_earth(mapped, formulation.earth_properties)
     validate(earth, formulation.equivalent_earth, mapped.frequencies)
-    samples = [(f = f, Γ = Γx(formulation.options.Γ, Complex{Float64}(im * (2 * π * f))),
+    samples = [(f = f,
+                   Γ = source_wavenumber(formulation.options.Γ, complex(0.0, 2π * f)),
                    earth = earth[k], κ = ())
                for (k, f) in enumerate(mapped.frequencies)]
     plan = reductions(mapped.system, formulation.options)

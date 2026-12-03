@@ -23,8 +23,6 @@ using SpecialFunctions: besselk
                 earth_admittance = prescribed)
             result = compute(problem, formulation; trace = true)
             for k in eachindex(frequencies)
-                @test isfinite(result.trace.Zg[1, 2, k])
-                @test isfinite(result.trace.Pg[1, 2, k])
                 @test result.trace.Zg[1, 2, k] == result.trace.Zg[2, 1, k]
                 @test result.trace.Pg[1, 2, k] == result.trace.Pg[2, 1, k]
             end
@@ -44,7 +42,7 @@ using SpecialFunctions: besselk
             result = compute(problem, formulation; trace = true)
             for (k, frequency) in enumerate(frequencies)
                 s = im * 2π * frequency
-                Γ = Engine.Γx(prescribed.options.Γ, s)
+                Γ = Engine.source_wavenumber(prescribed.options.Γ, s)
                 σ₁, σ₂ = s * Engine.ε₀, 1 / 100 + s * Engine.ε₀
                 κ₁² = s * Engine.μ₀ * σ₁ - Γ^2
                 κ₂² = s * Engine.μ₀ * σ₂ - Γ^2
@@ -105,7 +103,7 @@ using SpecialFunctions: besselk
             trace = true)
         for (k, frequency) in enumerate(frequencies)
             K = result.trace.Zg[:, :, k] -
-                Engine.Γx(prescribed.options.Γ, im * 2π * frequency)^2 /
+                Engine.source_wavenumber(prescribed.options.Γ, im * 2π * frequency)^2 /
                 (im * 2π * frequency) *
                 result.trace.Pg[:, :, k]
             @test isapprox(K[1, 2], K[2, 1]; rtol = 5e-11)

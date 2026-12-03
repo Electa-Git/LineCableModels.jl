@@ -241,8 +241,8 @@ Modes.Formula(::Val{ID}; kw...) where {ID}
 ```
 
 With a formula in the slot `modes`, `compute` follows the modes along the frequencies. At each
-frequency of the scan, `modes` gives the modes from their predicted ones. `root` finds each
-solved mode. The methods of `solve!` on the modes give the pair of the frequency.
+frequency of the scan, `predictor` predicts each mode from its accepted points, and `modes`
+gives the candidates from the predicted ones. `root` finds each solved mode. The methods of `solve!` on the modes give the pair of the frequency.
 
 ### The roots of the modal equation
 
@@ -294,15 +294,16 @@ The functions of the loop:
 
 ```@docs
 solve
-solve!(Z::AbstractArray{Complex{T}, 3}, Y::AbstractArray{Complex{T}, 3}, roots::NTuple{2, NamedTuple{(:Γ, :Ti)}}, problem::LineParametersProblem{T}, input, formulation::Union{CoaxialFormulation{<:Modes.Formula}, FEM{<:Modes.Formula}}, buffers, options::ComputationOptions) where {T <: Real}
+solve!(Z::AbstractArray{Complex{T}, 3}, Y::AbstractArray{Complex{T}, 3}, roots::NTuple{2, NamedTuple{(:Γ, :Ti)}}, trace::NamedTuple, problem::LineParametersProblem{T}, input, formulation::Union{CoaxialFormulation{<:Modes.Formula}, FEM{<:Modes.Formula}}, buffers, options::ComputationOptions) where {T <: Real}
+predictor
 modes
 root
 roots
 objective
 secant
 newton
-solve!(Z::AbstractMatrix{Complex{T}}, Y::AbstractMatrix{Complex{T}}, ::Union{Number, EarthLayer}, step, formulation::Union{CoaxialFormulation, FEM}, buffers, input, media, s, options) where {T <: Real}
-solve!(Z::AbstractMatrix{Complex{T}}, Y::AbstractMatrix{Complex{T}}, ::Tuple{}, step, formulation::Union{CoaxialFormulation, FEM}, buffers, input, media, s, options) where {T <: Real}
+solve!(Z::AbstractMatrix{Complex{T}}, Y::AbstractMatrix{Complex{T}}, Γ, Ti, ::Union{Number, EarthLayer}, step, formulation::Union{CoaxialFormulation, FEM}, buffers, input, media, s, options) where {T <: Real}
+solve!(Z::AbstractMatrix{Complex{T}}, Y::AbstractMatrix{Complex{T}}, Γ, Ti, ::Tuple{}, step, formulation::Union{CoaxialFormulation, FEM}, buffers, input, media, s, options) where {T <: Real}
 ```
 
 The recipes of the formulation and the programmatic methods of the formulas extend these

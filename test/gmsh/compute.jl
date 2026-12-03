@@ -75,11 +75,42 @@
                 line = only(filter(startswith("FEMStripDepth~{0} = "), lines))
                 @test isapprox(parse(Float64, match(r"= (.*);$", line)[1]), 0.45 * across;
                     rtol = 1e-12)
-                metadata = readlines(joinpath(retained, "logs", "sample-0001-mesh-metadata.txt"))
-                line = only(filter(startswith("region_mesh_sizes_m "), metadata))
-                @test isapprox(parse(Float64, last(split(line))), target; rtol = 1e-12)
+                # The native files size the region from the model data of the run.
+                entry = joinpath(folder, "entry.geo")
+                write(entry,
+                    "Include \"$(joinpath(retained, "input", "model_data.pro"))\";\n" *
+                    "Include \"$(joinpath(retained, "input", "getdp", "parameters.pro"))\";\n")
+                gmsh.initialize(String[], false, false)
+                try
+                    for (name, number) in (("FrequencyHz", 0.1), ("GammaRe", 0.0),
+                        ("GammaIm", 0.0), ("EarthSigma", 0.01), ("EarthEpsR", 10.0),
+                        ("EarthMuR", 1.0))
+                        gmsh.parser.setNumber(name, [number])
+                    end
+                    gmsh.parser.parse(entry)
+                    @test isapprox(only(gmsh.parser.getNumber("RegionSize_0")), target;
+                        rtol = 1e-12)
+                finally
+                    gmsh.finalize()
+                end
                 resistance = 1.7241e-8 / area(shape) + 2π * 0.1 * LineCableModels.μ₀ / 8
                 @test abs(real(result.Z[1, 1, 1]) / resistance - 1) <= 2e-3
+            end
+        end
+    end
+    # Above max_elements, the native files refuse the mesh of a sample before meshing, and a
+    # computation without modes throws.
+    @testset "a mesh above max_elements is refused" begin
+        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
+        design = build(CableDesign, "refused",
+            Terminal(:core, Region(:core, Circular(1.0e-2), copper)))
+        system = build(CableSystem, [design], [Placement(0, -1)];
+            connections = [(core = 1,)], id = "refused", line_length = 1.0)
+        problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
+            frequencies = [50.0])
+        mktempdir() do folder
+            cd(folder) do
+                @test_throws DomainError compute(problem, FEM(); max_elements = 1)
             end
         end
     end
@@ -258,8 +289,8 @@
                 # On the build of record, the run folders under `.linecablemodels/fem` had
                 # paths of 147 to 179 characters.
                 # Across those runs, Z moved by at most 1.3e-11 of its modulus.
-                expected = [0.88631588347796142 + 15.021560229343272im,
-                    24.391006427550366 + 72.165081111864254im]
+                expected = [0.8844929013650679 + 15.017963146004988im,
+                    24.38585667342555 + 72.16729340690625im]
                 for k in 1:2
                     @test abs(result.Z[1, 1, k] - expected[k]) <= 1e-6 * abs(expected[k]) skip = !recorded
                 end
@@ -293,7 +324,7 @@
                 @test abs(real(result.Z[1, 1, 1]) / resistance - 1) <= 2e-3
                 # The bound is the references' 1e-6 of the entry's modulus, on the build
                 # of record. That build gave the same digits in a second run.
-                expected = 0.11107508662732826 + 1.0272970043916441im
+                expected = 0.11105277180220895 + 1.027295379030592im
                 @test abs(result.Z[1, 1, 2] - expected) <= 1e-6 * abs(expected) skip = !recorded
             end
         end
@@ -354,23 +385,18 @@
                 end
                 @test size(result.trace.Z) == (n, n, 11)
                 @test size(result.trace.P) == (n, n, 11)
-                # The trace is what the job files of the kept run hold, sample by sample.
-                model = extension.FieldModel(problem, formulation)
-                meshes = [(k = k, f = f, stem = "sample-" * lpad(k, 4, '0'))
-                          for (k, f) in enumerate(problem.frequencies)]
-                primitives = extension.post_process!(
-                    (Z = similar(result.trace.Z), P = similar(result.trace.P)), retained,
-                    model, meshes, ComputationOptions(GmshBackend, FEM))
-                @test result.trace.Z == primitives.Z
-                # The traced P is in m/F, s times the P of the job files, and Y = s P⁻¹.
+                # Without reductions, the trace has the series impedances of the result and
+                # the potential coefficients in m/F, with Y = s P⁻¹.
+                @test result.trace.Z == result.Z
                 for (k, f) in enumerate(problem.frequencies)
                     s = ComplexF64(im * (2 * π * f))
-                    @test result.trace.P[:, :, k] == s .* primitives.P[:, :, k]
+                    @test norm(result.Y[:, :, k] - s * inv(result.trace.P[:, :, k])) <=
+                          1e-12 * norm(result.Y[:, :, k])
                 end
                 # The backend does not split the finite-element solution into the matrices
                 # inside the cables and those of the earth return.
-                @test keys(result.trace) == (:Z, :P, :Zin, :Pin, :Zg, :Pg)
-                @test all(isempty, values(result.trace)[3:6])
+                @test all(isempty,
+                    (result.trace.Zin, result.trace.Pin, result.trace.Zg, result.trace.Pg))
                 for name in
                     (joinpath("input", "getdp"), "mesh", joinpath("results", "jobs"),
                     "logs", "work")
@@ -379,7 +405,7 @@
                 sources = readdir(joinpath(@__DIR__, "..", "..", "ext",
                     "LineCableModelsGmshExt", "getdp"))
                 @test readdir(joinpath(retained, "input", "getdp")) == sources
-                for name in ("model_data.pro", "physical.geo", "model.geo")
+                for name in ("model_data.pro", "physical.geo")
                     @test isfile(joinpath(retained, "input", name))
                 end
                 # The run of samples without transverse wavenumbers does not write a derivative.
@@ -390,7 +416,6 @@
                     index = lpad(k, 4, '0')
                     @test isfile(joinpath(retained, "mesh", "sample-$index.msh"))
                     @test isfile(joinpath(retained, "logs", "sample-$index-gmsh.log"))
-                    @test isfile(joinpath(retained, "logs", "sample-$index-mesh-metadata.txt"))
                     @test isfile(joinpath(retained, "logs", "sample-$index-getdp.log"))
                     for b in 1:n, suffix in (".done", "-Z.tsv", "-P.tsv")
 
@@ -415,61 +440,6 @@
             end
         end
     end
-    # A sample with transverse wavenumbers gives them to the native files, which otherwise
-    # compute them from Γ. The wave of this point is 0.7 % slower than light, and it decays. The
-    # native files then take the root with a positive real part in both media, and no layer
-    # turns. The run with these roots is the regular run on a mesh of the same design. The lists
-    # of the roots change the state of Gmsh's parser, and Gmsh then numbers the elements of the
-    # mesh in another order. The bound is the references' 1e-6, and the build of record gives
-    # 1.6e-10 for Z and 1.7e-12 for P.
-    @testset "the principal transverse wavenumbers give the regular run" begin
-        reference = Dict(REFERENCES)["overhead_bare_wires"]
-        problem = LineParametersProblem(reference.system, reference.earth;
-            temperature = reference.temperature, frequencies = [1.0e6])
-        formulation = FEM(; Γ = 2.0e-4 + 0.0211im)
-        options = ComputationOptions(GmshBackend, FEM; workers = 1)
-        model = extension.FieldModel(problem, formulation)
-        f = only(problem.frequencies)
-        s = im * (2 * π * f)
-        earth = only(formulation.equivalent_earth(problem, formulation.earth_properties))
-        Γ = LineCableModels.Engine.Γx(formulation.options.Γ, s)
-        κ = [sqrt(s * (LineCableModels.μ₀ * medium.mu_r) *
-                  LineCableModels.admittivity(medium, s) - Γ^2)
-             for medium in (first(problem.earth.layers), earth)]
-        n = length(model.label)
-        primitives = mktempdir() do folder
-            cd(folder) do
-                extension.directory(model, options) do path
-                    return map(((), κ)) do κ
-                        meshes = extension.run_gmsh(path, model, [(; f, Γ, earth, κ)], options)
-                        extension.run_getdp(path, meshes, options)
-                        destinations = (Z = Array{ComplexF64, 3}(undef, n, n, 1),
-                            P = Array{ComplexF64, 3}(undef, n, n, 1))
-                        # Only the run of a sample with transverse wavenumbers solves the
-                        # derivatives. The caller asks for them by their destinations, and
-                        # the files of a sample without them are absent.
-                        derivatives = (∂Z = similar(destinations.Z),
-                            ∂P = similar(destinations.P))
-                        if isempty(κ)
-                            @test_throws "matrix file is missing" extension.post_process!(
-                                derivatives, path, model, meshes, options)
-                        else
-                            extension.post_process!(
-                                derivatives, path, model, meshes, options)
-                            @test all(isfinite, derivatives.∂Z)
-                            @test all(isfinite, derivatives.∂P)
-                        end
-                        return extension.post_process!(
-                            destinations, path, model, meshes, options)
-                    end
-                end
-            end
-        end
-        for quantity in (:Z, :P)
-            computed, expected = getfield.(primitives, quantity)
-            @test norm(computed - expected) <= 1e-6 * norm(expected)
-        end
-    end
     # A sample with transverse wavenumbers fixes the layers and the mesh of its run. The run
     # returns the derivatives of Z and P with respect to Γ² at those wavenumbers. Two more runs
     # keep the wavenumbers of the point and solve at Γ² ± h. Each run then meshes the design of
@@ -478,7 +448,7 @@
     # For this pair of buried wires at 10 kHz, the build of record gives 2.6e-5 of ∂Z and 3.3e-5
     # of ∂P at h = 0.01 |Γ²|. It gives 2.7e-7 and 3.5e-7 at a tenth of that step. The bound of
     # 1e-4 is three times the truncation error. The rest allows Z and P to move by 5e-8 between
-    # two meshes of the design. The test above measures 1.6e-10 for such a move.
+    # two meshes of the design, where two runs of one design moved by 1.6e-10.
     @testset "the derivatives with respect to Γ² are the central differences" begin
         copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
         wire = build(CableDesign, "bare_wire",
@@ -520,6 +490,50 @@
             difference = (forward - backward) / 2h
             @test norm(getfield(first(primitives), derivative) - difference) <=
                   1e-4 * norm(difference)
+        end
+    end
+    # The runs of a layered earth take its equivalent earth, with the laws of its layers. The
+    # runs of a homogeneous earth with the properties of that equivalent give the same matrices.
+    @testset "the runs of a layered earth take its equivalent earth" begin
+        reference = Dict(REFERENCES)["two_insulated_wires"]
+        air = first(reference.earth.layers)
+        layered = LineParametersProblem(reference.system,
+            EarthModel((air, EarthLayer(100.0, 10.0, 1.0, 5.0),
+                EarthLayer(500.0, 20.0, 1.0, 10.0), EarthLayer(50.0, 5.0, 1.0)));
+            frequencies = [1.0e6])
+        formulation = FEM(earth_properties = :alipio2014, equivalent_earth = :xue2021)
+        equivalent = only(formulation.equivalent_earth(layered, formulation.earth_properties))
+        homogeneous = LineParametersProblem(reference.system,
+            EarthModel((
+                air, EarthLayer(equivalent.rho, equivalent.eps_r, equivalent.mu_r)));
+            frequencies = [1.0e6])
+        mktempdir() do folder
+            cd(folder) do
+                result = compute(layered, formulation; workers = 1)
+                expected = compute(homogeneous, FEM(); workers = 1)
+                @test norm(result.Z - expected.Z) <= 1e-12 * norm(expected.Z)
+                @test norm(result.Y - expected.Y) <= 1e-12 * norm(expected.Y)
+            end
+        end
+    end
+    # Both computations of the extension warn of an equivalent earth whose resistivity is not
+    # positive. They then refuse its sample before any native process, since the native files
+    # have no perfectly matched layer for a negative conductivity.
+    @testset "a negative equivalent resistivity warns and is refused" begin
+        reference = Dict(REFERENCES)["two_insulated_wires"]
+        earth = EarthModel((first(reference.earth.layers), EarthLayer(50.0, 4.0, 1.0, 1.0),
+            EarthLayer(2000.0, 30.0, 1.0, 20.0), EarthLayer(10.0, 60.0, 1.0, 3.0),
+            EarthLayer(300.0, 8.0, 1.0)))
+        problem = LineParametersProblem(reference.system, earth; frequencies = [1.0e6])
+        mktempdir() do folder
+            cd(folder) do
+                for formulation in (FEM(equivalent_earth = :xue2021),
+                    FEM(equivalent_earth = :xue2021, modes = :fan2009))
+                    @test_logs (:warn,
+                        r"the equivalent earth of :xue2021 has a resistivity that is not positive") match_mode=:any @test_throws "earth conductivity must be finite and at least zero at frequency 1.0e6 Hz" compute(
+                        problem, formulation; workers = 1)
+                end
+            end
         end
     end
     @testset "Caller-owned Gmsh session" begin

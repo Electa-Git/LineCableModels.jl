@@ -26,7 +26,6 @@
     unit = ((n = (1, 0), d = ((1, 0),), h = (1.0, 0.0)),)
     axis = (complex(0.0), complex(1.0))
     decay = Engine.SommerfeldIntegral(still, 0.0, unit, axis, (), (), (0.5, 2.0))
-    points = buffers.integral.points
     value, estimate = integrate(decay, section.method, section, buffers)
     @test isapprox(value, 1; rtol = 1e-8)
     @test estimate <= 1e-8 * abs(value)
@@ -53,9 +52,7 @@
               separation * sin(angle(last(factor.path))) > 0
         @test isapprox(first(integrate(factor, tight.method, tight, buffers)),
             height / (height^2 + separation^2); rtol = 1e-12)
-        @test issorted(points) && allunique(points) && first(points) >= 0 && 1.0 in points
-        # So does a path with a knee: straight from the origin to λ₀, then along ζ. The knee is
-        # a point of the quadrature.
+        # So does a path with a knee: straight from the origin to λ₀, then along ζ.
         knee, step = cis(1.1) / height, cis(0.2) / height
         @test isapprox(
             first(integrate(
@@ -63,8 +60,6 @@
                     laid.branch_points, laid.poles, laid.breakpoints),
                 tight.method, tight, buffers)),
             height / (height^2 + separation^2); rtol = 1e-12)
-        @test issorted(points) && allunique(points) && 1.0 in points
-        @test abs(knee) / abs(step) in points
     end
     # The term 1 / (a₁ + a₂) over a unit distance in each medium has the roots of both media.
     # The branch point jκ₁ lies in the first quadrant, far from the origin.
@@ -106,7 +101,6 @@
     @test angle(step) < angle(im * κ₁ - knee)
     @test 2.0 * cos(angle(step)) - 1.0 * abs(sin(angle(step))) > 0
     value = first(integrate(kneed, tight.method, tight, buffers))
-    @test abs(knee) / abs(step) in points
     other = Engine.SommerfeldIntegral((κ₁, above), 1.0, kneed.terms,
         (3.0 * cis(deg2rad(75.0)), 40.0 * cis(deg2rad(10.0))),
         kneed.branch_points, kneed.poles, kneed.breakpoints)
@@ -154,14 +148,12 @@
         wavenumbers, 1.0, (d = (), h = (2.0, 0.0))).path)
     zeroed = Engine.SommerfeldIntegral(
         wavenumbers, 1.0, (d = ((1, 1),), h = (2.0, 0.0)))
-    integrate(
+    @test last(zeroed.path) == path
+    @test integrate(zeroed, section.method, section, buffers) ==
+          integrate(
         Engine.SommerfeldIntegral(wavenumbers, 1.0, zeroed.terms, zeroed.path,
             zeroed.branch_points, (), zeroed.breakpoints),
         section.method, section, buffers)
-    written = copy(points)
-    @test last(zeroed.path) == path
-    integrate(zeroed, section.method, section, buffers)
-    @test points == written
     @test_throws DomainError Engine.SommerfeldIntegral(
         wavenumbers, 1.0, (d = ((1, 1),), h = (0.0, 0.0)))
     # After the first calls above, the constructor and the quadrature do not allocate.

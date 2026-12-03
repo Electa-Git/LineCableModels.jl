@@ -6,9 +6,6 @@ const OVERRIDES = (
     PmlSideLayers = (default = 16, range = 1:(typemax(Cint) - 1)),
     PmlTopLayers = (default = 16, range = 1:(typemax(Cint) - 1)),
     PmlBottomLayers = (default = 16, range = 1:(typemax(Cint) - 1)),
-    PmlSideGrading = (default = log(20), range = Interval{:closed, :open}(0.0, Inf)),
-    PmlTopGrading = (default = log(20), range = Interval{:closed, :open}(0.0, Inf)),
-    PmlBottomGrading = (default = log(20), range = Interval{:closed, :open}(0.0, Inf)),
     ExteriorMeshSizeFactor = (default = 1.0, range = Interval{:closed, :open}(1.0, Inf)),
     InterfaceRefinementFactor = (default = 1.0, range = Interval{:closed, :open}(1.0, Inf)),
     ConductorGeometryTolerance = (default = 1e-3, range = Interval{:open, :open}(0.0, Inf)),
@@ -61,6 +58,7 @@ Check the Gmsh backend's factors, process counts, verbosity levels, and native c
 - Throws `ArgumentError` for a nonfinite or nonpositive `mesh_size_factor`.
 - Throws `ArgumentError` for a nonfinite or nonpositive `domain_size_factor`.
 - Throws `ArgumentError` for `pml_reflection` outside the open interval (0, 1).
+- Throws `ArgumentError` for `max_elements` less than 1.
 - Throws `ArgumentError` for `workers` less than 1.
 - Throws `ArgumentError` for `solver_threads` less than 1.
 - Throws `ArgumentError` for `gmsh_verbosity` outside `0:5`.
@@ -77,6 +75,8 @@ function validate(options::ComputationOptions{GmshBackend})
             "domain_size_factor must be finite and positive; received $(options.domain_size_factor)"))
     0 < options.pml_reflection < 1 || throw(ArgumentError(
         "pml_reflection must be strictly between 0 and 1; received $(options.pml_reflection)"))
+    options.max_elements >= 1 || throw(ArgumentError(
+        "max_elements must be at least 1; received $(options.max_elements)"))
     options.workers >= 1 || throw(ArgumentError(
         "workers must be at least 1; received $(options.workers)"))
     options.solver_threads >= 1 || throw(ArgumentError(

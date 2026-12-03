@@ -20,7 +20,8 @@ evaluation of the loop is one sample on the run directory of the computation. Fo
 # Returns
 
 - A [`PropagationParameters`](@ref LineCableModels.Engine.PropagationParameters) record without
-  uncertainty. The arrays of the trace of its `parameters` are empty.
+  uncertainty. The arrays of the trace of its `parameters` are empty. Under the option
+  `trace`, its own trace keeps the steps of the loop.
 
 # Errors
 
@@ -98,6 +99,12 @@ function to_buffer!(formulation::FEM, buffers, input::FieldModel{T}, media, f,
     return to_buffer!(formulation, buffers, media, Complex{T}(im * (2 * π * f)))
 end
 
+function to_buffer!(::FEM, buffers, w::Complex, κ)
+    buffers.Γx[] = sqrt(w)
+    buffers.earth.κ .= κ
+    return buffers
+end
+
 """
 $(TYPEDSIGNATURES)
 
@@ -139,7 +146,9 @@ $(TYPEDSIGNATURES)
 Write the modal matrix of the line at the point in the buffers into `M`, and its derivative
 in ``\\Gamma_x`` into `∂M`, from one finite-element run. The run is one sample on the run
 directory in the buffers. The sample has the longitudinal and the transverse wavenumbers of
-the point in the buffers and the earth of `media`. The buffers keep what
+the point in the buffers and the earth of `media`. The run solves the derivative at constant
+transverse wavenumbers, and the evaluations of one search share those of its start (see
+`to_buffer!`). The buffers keep what
 each run returned. A point that the loop evaluates again takes the matrices of its run, and
 the method does not run it a second time.
 
@@ -177,6 +186,8 @@ in the regular computation.
 
 - `M`, with computed entries \\[Ω/m\\]. The method also fills `∂M`. Where the run returns a
   nonfinite matrix, at a point that the model does not solve, the method returns `nothing`.
+  It also returns `nothing` where the native files refuse the mesh of the point, whose
+  estimate of elements exceeds `max_elements`.
   Near the TM pole of the interface the transverse wavenumber of the air is close to zero,
   and the run gives such a matrix.
 
@@ -264,7 +275,7 @@ buffers.
 # Returns
 
 - `M`, with computed entries \\[Ω/m\\], or `nothing` where the run returns a nonfinite
-  matrix.
+  matrix or the native files refuse the mesh of the point.
 """
 function modal!(formulation::FEM, M::AbstractMatrix{Complex{T}}, buffers,
         input::FieldModel{T}, media, s,
