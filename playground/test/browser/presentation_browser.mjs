@@ -1269,6 +1269,98 @@ try {
   await waitUntil(devtools, firstSlideAlone, 'E did not return to the first slide of the deck, with no frame loaded');
   await print("direct-print.pdf");
 
+  // WGLMakie fetches the data of a figure's scene once the frame of the figure is ready and shows its output. The gate
+  // holds these fetches of the plot and of the figure of a fixed size until every other cell shows its value and the
+  // status bar counts those two cells as the cells left, or the preview opens: the outputs of the figures are there,
+  // and neither figure has drawn. Every other fetch goes on.
+  const sceneRoutes = await evaluate(devtools, `['#persistent-live-viewport', '#a-figure-of-a-fixed-size']
+    .map(slide => document.querySelector(slide + ' iframe').dataset.lcmSrc)`);
+  await devtools.command("Fetch.enable", { patterns: [{ urlPattern: '*/live/assets/*.bin' }] });
+  const scenes = [];
+  let holding = true, previewOpen = false;
+  const release = requestId => devtools.command("Fetch.continueRequest", { requestId })
+    .catch(() => { /* The preview has replaced the page of the request. */ });
+  const scene = async ({ requestId, frameId }) => {
+    const frames = [];
+    const walk = node => { frames.push(node.frame); (node.childFrames ?? []).forEach(walk); };
+    walk((await devtools.command("Page.getFrameTree")).frameTree);
+    const url = frames.find(frame => frame.id === frameId)?.url ?? '';
+    const route = sceneRoutes.find(route => url.endsWith('/' + route));
+    const ready = route && await evaluate(devtools,
+      `document.querySelector('iframe[data-lcm-src="${route}"]')?.dataset.lcmState === 'ready'`).catch(() => false);
+    if (holding && ready) scenes.push(requestId);
+    else release(requestId);
+  };
+  const held = (async () => {
+    while (!previewOpen) {
+      const paused = await Promise.race([devtools.once("Fetch.requestPaused"),
+        new Promise(resolve => setTimeout(resolve, 250))]);
+      if (paused) scene(paused);
+    }
+  })();
+  const figuresPreview = devtools.once("Page.loadEventFired").then(() => { previewOpen = true; });
+  await menuAction(devtools, 'togglePdfExport');
+  for (const deadline = Date.now() + coldStart; !previewOpen;) {
+    const left = `/· ${sceneRoutes.length} of \\d+ cells left/.test(${readiness}) &&
+      [...document.querySelectorAll('iframe[data-lcm-src]')]
+        .filter(frame => !${JSON.stringify(sceneRoutes)}.includes(frame.dataset.lcmSrc))
+        .every(frame => frame.contentDocument?.querySelector('.lc-widget-shell output > :not([hidden])'))`;
+    if (await evaluate(devtools, left).catch(() => false)) break;
+    assert(Date.now() < deadline, 'the status bar did not count the two figures as the cells left');
+    await new Promise(resolve => setTimeout(resolve, 75));
+  }
+  holding = false;
+  scenes.splice(0).forEach(release);
+  await within(figuresPreview, coldStart, 'the PDF menu did not open the preview from the first slide');
+  await held;
+  await devtools.command("Fetch.disable");
+  await waitUntil(devtools, `document.documentElement?.dataset.lcmDeckMode === 'static' &&
+    ${readiness} === 'PDF preview'`, 'the preview from the first slide did not open with every cell at its value');
+  // The deck was on its first slide with no frame loaded, and the process ran: each cell reached its value at once.
+  // Each figure gives the print its picture once it has drawn at its box: the largest box of its image, the box of the
+  // canvas at that moment, holds the picture's pixels. The figure of a fixed size keeps its 300 × 200. The plot takes
+  // the height that the card under it leaves, as on the live slide, so its place scales its width and its height alike.
+  // The offsets are those of the layout, before the scale of the page.
+  // A figure that has drawn paints its whole canvas, its background included. A WebGL canvas that has not drawn gives
+  // transparent pixels.
+  pdfs.figures = await evaluate(devtools, `[...document.querySelectorAll(
+    '#persistent-live-viewport .lcm-live-placeholder img, #a-figure-of-a-fixed-size .lcm-live-placeholder img')]
+    .map(image => ({ pixels: [image.naturalWidth, image.naturalHeight].map(size => size / devicePixelRatio),
+      drawn: [image.style.maxWidth, image.style.maxHeight].map(parseFloat),
+      box: [image.offsetWidth, image.offsetHeight], opaque: (() => {
+        const canvas = Object.assign(document.createElement('canvas'),
+          { width: image.naturalWidth, height: image.naturalHeight });
+        const context = canvas.getContext('2d');
+        context.drawImage(image, 0, 0);
+        const alpha = context.getImageData(0, 0, canvas.width, canvas.height).data.filter((_, n) => n % 4 === 3);
+        return alpha.filter(value => value === 255).length / alpha.length;
+      })() }))`);
+  const [plotImage, fixedImage] = pdfs.figures;
+  const scales = plotImage ? [0, 1].map(n => plotImage.box[n] / plotImage.pixels[n]) : [];
+  assert(pdfs.figures.length === 2 &&
+    pdfs.figures.every(({ pixels, drawn, opaque }) =>
+      [0, 1].every(n => Math.abs(drawn[n] - pixels[n]) <= 1) && opaque >= 0.9) &&
+    fixedImage.box.every((size, n) => Math.abs(size - [300, 200][n]) <= 1) &&
+    Math.abs(scales[0] - scales[1]) < 0.1 * Math.max(...scales),
+    `the preview does not show each figure as it drew at its box: ${JSON.stringify(pdfs.figures)}`);
+  // The starter's cell shows its source, and its value, a Bonito app, stands under it. In the preview, that value stands
+  // whole under the source, as in the live card.
+  await navigate(devtools, `${baseUrl}/presentations/starter/#/a-persistent-live-view`);
+  await waitUntil(devtools, `document.documentElement.dataset.lcmDeckReady === 'true' &&
+    document.querySelector('section.present iframe')?.dataset.lcmState === 'ready' &&
+    !document.querySelector('section.present .lcm-live-loading')`, "the starter's live slide did not show its cell",
+  coldStart);
+  const starterPreview = devtools.once("Page.loadEventFired");
+  await menuAction(devtools, 'togglePdfExport');
+  await within(starterPreview, coldStart, "the PDF menu did not open the starter's preview");
+  await waitUntil(devtools, `document.documentElement?.dataset.lcmDeckMode === 'static' &&
+    ${readiness} === 'PDF preview'`, "the starter's preview did not open with its cell at its value");
+  pdfs.values = await evaluate(devtools, `[...document.querySelectorAll(
+    '.lcm-live-placeholder .sourceCode > output > div:not([hidden])')]
+    .map(value => [Math.round(value.offsetHeight), value.scrollHeight])`);
+  assert(pdfs.values.length && pdfs.values.every(([height, content]) => height >= content - 1),
+    `the preview cuts the value under the source of a cell: ${JSON.stringify(pdfs.values)}`);
+
   for (const mode of ["view=print", "print-pdf", "lcm-print", "receiver"]) {
     await navigate(devtools, `${deckUrl}?${mode}`);
     await waitUntil(devtools,
@@ -1407,7 +1499,9 @@ try {
     await navigate(devtools, deckUrl);
     await waitUntil(devtools, `document.documentElement.dataset.lcmDeckReady === 'true'`, message);
     await evaluate(devtools, `Reveal.slide(Reveal.getIndices(document.querySelector('#balanced-evidence')).h)`);
-    await waitUntil(devtools, `Boolean(${cellDocument}?.querySelector('div.lcm-cell button'))`, message, 60_000);
+    // The page shows the cell's control before Bonito's editor has loaded its script from the network.
+    await waitUntil(devtools, `Boolean(${cellDocument}?.querySelector('div.lcm-cell button') &&
+      ${cellDocument}.querySelector('.ace_editor')?.env?.editor)`, message, 60_000);
   };
   await showEcho('the echo cell did not show before the PDF menu');
   await evaluate(devtools, `${ace}.setValue('seen = Int[]', 1)`);

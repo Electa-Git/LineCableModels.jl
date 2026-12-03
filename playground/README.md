@@ -369,11 +369,16 @@ the place of its frame shows at the largest size of text at which it fits that
 place. The preview fits it at the size of the window, and a print fits it on the
 printed page.
 
-In the output, the text of a run keeps its colors. A figure becomes an image
-of its canvas at the moment of the print. Bonito apps print as their markup at
-that moment, without the behavior of their controls. Before its first run, a
-cell with `echo` true prints its source. Any other cell prints the line "The
-value of this cell shows on the live slide."
+In the output, the text of a run keeps its colors. Bonito apps print as their
+markup at the moment of the print, without the behavior of their controls.
+Before its first run, a cell with `echo` true prints its source. Any other cell
+prints the line "The value of this cell shows on the live slide."
+
+A figure becomes an image of its canvas at the moment of the print. It fills its
+place, at most the box that the canvas had. In a panel, the placeholder of a
+cell that shows its source takes the height of its content, as its live card
+does. Its value stands whole under the source. A figure takes the height that
+the card leaves.
 
 When a print begins, the deck sends each frame the message `lcm:print-mode`.
 In return, the page of the cell sends `lcm:output` within the dispatch of that
@@ -385,8 +390,9 @@ source or its line again.
 `E` and the PDF menu first bring every cell to its value, and the status bar
 counts the cells left. Each frame that the audience has not seen yet loads on
 its slide. The deck lays that slide out unseen behind the slide shown, and a
-figure there takes its size. A cell with an empty output runs once, as a click
-on its control would run it.
+figure there takes its size. The deck waits until each figure has drawn at its
+size, as it waits before it shows a frame. A cell with an empty output runs
+once, as a click on its control would run it.
 
 The deck then stores the answers in the `sessionStorage` of the tab, under the
 name of the presentation. Next it opens the preview, which shows each answer in
@@ -505,7 +511,10 @@ points in it.
 - The restart, which leaves one process of the specimen, with a new PID.
 - The placeholder of the probe, which shows the image of its canvas during a print of the deck, and its line after it.
 - The deck opened on its first slide alone. Its PDF menu counts the cells down to the probe, whose page the gate
-  delays. The preview then opens with every cell at its value.
+  delays. The preview then opens with every cell at its value, and each figure in the box it drew at.
+- The preview opened again from the first slide, while the gate delays the scenes of the two figures. Each figure
+  shows as it drew at its box, and the figure of a fixed size keeps its 300 × 200.
+- The plot in that preview, at the height that its card leaves, and each value under a source, whole.
 - The PDF preview, `?view=print`, `?print-pdf` and the speaker view's `?receiver`, with each frame's placeholder in its place.
 - The number of each slide on its page in the PDF preview, `?view=print` and `?print-pdf`, and no placeholder that
   scrolls.

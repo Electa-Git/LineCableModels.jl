@@ -377,6 +377,12 @@ div.lcm-cell > button[aria-expanded] {
   min-height: 0;
 }
 
+/* In the placeholder of a cell that shows its source, the value stands under the source. It takes the height of its
+   content, as in the live card: the source block gives it no height to fill. */
+.lcm-live-placeholder .sourceCode > output > div {
+  flex: none;
+}
+
 /* A value that holds a canvas clips what passes its place, and the page does not scroll for it. WGLMakie gives a
    canvas whole pixels in a box of fractional size. A new canvas has the size of its figure until it fits its box. */
 :is(.lc-widget-shell, .lcm-cell) > output > div:has(canvas) {

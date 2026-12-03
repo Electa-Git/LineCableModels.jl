@@ -206,17 +206,19 @@ function Bonito.jsrender(session::Session, cell::Cell)
             // When a print begins, the page sends the deck what it shows, within the dispatch of the deck's message.
             // The answer contains the text of the editor of a cell that shows its source. It also contains the output
             // as markup that needs no script, with an image of the pixels of each canvas and each input at its value.
-            // The image takes the box of its canvas and shows the whole picture in it: in a grid or a flex box, its
-            // natural size would set its minimum size. An empty output gives an answer without markup.
+            // The image fills its place, at most the box that its canvas had, and shows the whole picture in it: in a
+            // grid or a flex box, its natural size would set its minimum size. An empty output gives an answer without
+            // markup.
             window.addEventListener('lcm:print-mode', event => {
                 if (!event.detail.active) return;
                 const copy = output.cloneNode(true);
                 const canvases = output.querySelectorAll('canvas');
                 copy.querySelectorAll('canvas').forEach((canvas, n) => {
                     const image = document.createElement('img');
+                    const box = canvases[n].getBoundingClientRect();
                     image.src = canvases[n].toDataURL('image/png');
-                    image.style.cssText =
-                        'display: block; width: 100%; height: 100%; min-width: 0; min-height: 0; object-fit: contain';
+                    image.style.cssText = 'display: block; width: 100%; height: 100%; max-width: ' + box.width +
+                        'px; max-height: ' + box.height + 'px; min-width: 0; min-height: 0; object-fit: contain';
                     canvas.replaceWith(image);
                 });
                 const inputs = output.querySelectorAll('input');

@@ -211,6 +211,22 @@
   // of a cell that hides its source loads once each card of its slot is ready or unavailable. Its figure then draws
   // once, at its final height.
   const settled = frame => readyFrames.has(frame) || frame.dataset.lcmState === 'unavailable';
+  // A figure has drawn when no spinner of WGLMakie turns in its page. Each canvas that WGLMakie resizes then has the box
+  // of its parent's parent, which WGLMakie fits with `resize_to = :parent`. WGLMakie draws a figure again at each new
+  // box, and its canvas takes that box with the new drawing. It marks its canvases with `data-lm-suppress-shortcuts`,
+  // and gives each canvas that it resizes a ResizeObserver. A canvas of a fixed size, WGLMakie's default, keeps the
+  // size that it drew at.
+  const drawn = frame => {
+    try {
+      const page = frame.contentDocument;
+      const canvases = [...page.querySelectorAll('output canvas[data-lm-suppress-shortcuts]')];
+      return !page.querySelector('.wglmakie-spinner') && canvases.every(canvas => {
+        if (!canvas.wglmakie_screen?.resizeObserver) return true;
+        const [box, place] = [canvas, canvas.parentElement.parentElement].map(node => node.getBoundingClientRect());
+        return Math.abs(box.width - place.width) <= 1 && Math.abs(box.height - place.height) <= 1;
+      });
+    } catch (_) { return true; /* A failed route can leave the frame on another origin. */ }
+  };
   const card = frame => Boolean(frame.nextElementSibling.querySelector(
     ':scope > :is(.code-copy-outer-scaffold, div.sourceCode)'));
   const waits = frame => !card(frame) && slotFrames(frame).some(other => card(other) && !settled(other));
@@ -251,25 +267,8 @@
       load(frame);
     });
     // A figure takes the box of its frame, and a page of text sets the height of its frame once it is ready. So the
-    // heights of a slide are final once every frame of it is ready. WGLMakie draws a figure again at each new box,
-    // and its canvas takes that box with the new drawing. The frame of a figure shows once every frame of its slide is
-    // ready and no spinner turns in it.
-    //
-    // Each canvas of WGLMakie in its output that WGLMakie resizes must also have the box of its parent's parent, which
-    // WGLMakie fits with `resize_to = :parent`. WGLMakie marks its canvases with `data-lm-suppress-shortcuts`, and gives
-    // each canvas that it resizes a ResizeObserver. A canvas of a fixed size, WGLMakie's default, keeps the size that
-    // it drew at.
-    const drawn = frame => {
-      try {
-        const page = frame.contentDocument;
-        const canvases = [...page.querySelectorAll('output canvas[data-lm-suppress-shortcuts]')];
-        return !page.querySelector('.wglmakie-spinner') && canvases.every(canvas => {
-          if (!canvas.wglmakie_screen?.resizeObserver) return true;
-          const [box, place] = [canvas, canvas.parentElement.parentElement].map(node => node.getBoundingClientRect());
-          return Math.abs(box.width - place.width) <= 1 && Math.abs(box.height - place.height) <= 1;
-        });
-      } catch (_) { return true; /* A failed route can leave the frame on another origin. */ }
-    };
+    // heights of a slide are final once every frame of it is ready. The frame of a figure shows once every frame of its
+    // slide is ready and the figure has drawn.
     const shown = () => {
       if (deck.getCurrentSlide() !== slide || overview) return;
       const loaded = slideFrames(slide).filter(frame => readyFrames.has(frame));
@@ -402,7 +401,8 @@
             // Until its process runs, the frame shows the page of the server, without an output element.
             if (!output) return julia === 'starting' || julia === 'running';
             if (shell.getAttribute('aria-busy') === 'true') ran.add(frame);
-            else if (ran.has(frame) || output.querySelector(':scope > :not([hidden])')) return false;
+            // A figure gives its picture to the print once it has drawn, as its frame shows once it has.
+            else if (ran.has(frame) || output.querySelector(':scope > :not([hidden])')) return !drawn(frame);
             else if (Date.now() - (clicks.get(frame) ?? 0) >= 5000) {
               if (!clicks.has(frame)) {
                 new MutationObserver((_, observer) => {
