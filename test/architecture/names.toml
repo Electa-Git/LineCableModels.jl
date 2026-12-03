@@ -123,7 +123,7 @@ bundle = "merge each other conductor of a bundle into the first conductor of its
 eliminate = "remove the eliminated rows and columns of a matrix by the Kron elimination, the Schur complement of the kept ones"
 factorize = "decompose a square matrix in place into its lower and upper triangular factors, with the row interchanges of partial pivoting"
 integrate = "evaluate an integral by the method that its tag selects, with the controls of its section"
-solve = "find the line parameters of a problem at each of its frequencies, or those of one frequency at one point"
+solve = "find the line parameters of a problem at each of its frequencies, or those of one frequency: at one point, or from its modes"
 assemble = "write a matrix pair by pair from the formula of each pair's domain in a slot, air, earth or mixed, for the quantity of a tag"
 
 [modules.BaseGeometry]
@@ -298,7 +298,7 @@ integrate = "evaluate an integral by the method that its tag selects, with the c
 "Λ" = "the circumferential mean of the direct and image fields of a source on a receiver in one medium, the family tool of the earth return; a formula overrides it"
 reductions = "the conductor indices that the bundle and Kron reductions of a system merge, keep and remove under the formulation's options, with the labels of its conductors and of the kept rows"
 
-"solve!" = "a backend's loop over the problem's frequencies that fills Z and Y and, when traced, its stage matrices; with the roots, the loop of the modes over the frequencies, which follows each mode by its own accepted points, fills the roots, fills Z and Y where the modes form the pair, and, when traced, its steps; on the matrices of one frequency, Z and Y at the point that the buffers hold; on the modes of one frequency, their roots and the Z and Y that they belong to: the pair of the prescribed point, or the solved modes transformed to the phase domain"
+"solve!" = "fill given arrays with the line parameters Z and Y. Of each frequency of a problem: a backend's loop, with its stage matrices when traced, or with the roots the loop of the modes, which follows each mode by its own accepted points, fills the roots and, when traced, its steps, and fills Z and Y where the modes form the pair. Of one frequency: Z and Y at the point that the buffers hold, or from the modes of the frequency their roots, with the pair of the prescribed point or of the solved modes transformed to the phase domain, and nothing where the solved modes form no pair"
 PropagationParameters = "a line in its modes: its line parameters at the frequencies where its modes form them, the roots of the modal equation in two sets at every frequency, the modes guided by its conductors and the root that issues from the TM pole of the interface, which the loop seeks under the control tm_pole, each root with its current vector and NaN where the loop accepted none or did not run, its characteristic admittance and the propagation of its currents over its length, and, when traced, the steps of the loop by mode and frequency"
 alpha = "the real part of the root of each mode of a line in its modes, its attenuation constant at a frequency of its line parameters [Np/m]"
 beta = "the imaginary part of the root of each mode of a line in its modes, its phase constant at a frequency of its line parameters [rad/m]"
@@ -450,7 +450,7 @@ bisect = "the two parameters, adjacent in nominal value, between which a predica
 [register.LineCableModelsGmshExt.public]
 
 [register.LineCableModelsGmshExt.private]
-directory = "the run directory of a computation under .linecablemodels/fem"
+directory = "the run directory of a computation under .linecablemodels/fem; with a function first, as Julia's mktempdir(f), that function applied to it: its processes set up and its inputs written before, the rows of its samples joined and the Gmsh session given back after, and the directory removed unless kept"
 "voltage_nodes!" = "write the voltage sampling nodes into a mesh"
 setup_process = "set up the processes of a computation on its run directory: its folders, the native files, the refusal of an unavailable GetDP executable, and the Gmsh session taken, whose state before it returns"
 make_getdp = "write to the run directory the model data that Julia declares for the native files: the model under the controls of the computation, without a sample"
