@@ -20,7 +20,8 @@ figure.
 The worker answers 403 to the requests whose header `Playground-Secret` does not hold the value of the
 environment variable `PLAYGROUND_SECRET`. It refuses to start when that variable is empty.
 
-The cells run one at a time in `Main`, with the soft scope of the REPL, on the default thread pool.
+The cells run one at a time in `Main`, with the soft scope of the REPL, on the default thread pool. Each run
+evaluates the text that the page sent with it, in the order the page sent them.
 
 The page of a cell that shows its source is one card, which `assets/cell.css` draws. The card shows the source in
 an editor, with a Run control in its corner. Shift+Enter in the editor runs the cell too. Under a line, the output
@@ -259,19 +260,20 @@ function (@main)(arguments)
     server = Bonito.Server("127.0.0.1", 0; proxy_url = prefix,
         handler = context -> HTTP.header(context.request, "Playground-Secret") == secret ?
                              Bonito.HTTPServer.delegate(context) : HTTP.Response(403))
-    queue = Channel{Pair{Int, Cell}}(Inf)
-    # A cell runs from the moment it joins the queue, behind the cells before it, until the worker sets its value.
+    queue = Channel{Tuple{Int, Cell, String}}(Inf)
+    # A cell runs from the moment it joins the queue, behind the cells before it, until the worker sets its value. The
+    # run evaluates the source that the cell joined the queue with, whatever source the page sends later.
     for (index, cell) in enumerate(cells)
-        on(cell.source) do _
+        on(cell.source) do source
             cell.running[] = true
-            put!(queue, index => cell)
+            put!(queue, (index, cell, source))
         end
         route!(server,
             "/cells/$index" => App(; title = "Julia cell $index") do
                 shown = Cell(cell.source[], cell.autorun, cell.echo)
-                on(shown.source) do _
+                on(shown.source) do source
                     shown.running[] = true
-                    put!(queue, index => shown)
+                    put!(queue, (index, shown, source))
                 end
                 if shown.autorun
                     ran = Base.Event()
@@ -286,8 +288,10 @@ function (@main)(arguments)
     println("ready ", server.port)
     flush(stdout)
     redirect_stdout(log)
-    Threads.@spawn :default for (index, cell) in queue
+    Threads.@spawn :default for (index, cell, source) in queue
         try
+            # A run of the same cell that ended just before this one set `running` to false.
+            cell.running[] = true
             pipe = Pipe()
             # The prints and logs of the cell, then its value or its error, form one stream. The stream has the colors,
             # the limits and the width of the REPL. The rows are those of an output that is not a terminal.
@@ -332,14 +336,14 @@ function (@main)(arguments)
                 result = redirect_stdout(stream) do
                     redirect_stderr(stream) do
                         Base.CoreLogging.with_logger(Base.CoreLogging.ConsoleLogger(stream)) do
-                            include_string(REPL.softscope, Main, cell.source[], "cell $index")
+                            include_string(REPL.softscope, Main, source, "cell $index")
                         end
                     end
                 end
                 # The REPL does not show a value after a final semicolon, or for the value nothing. A value that
                 # Julia shows as HTML or as an image is Bonito's to render. Any other prints as the REPL prints it, at
                 # the end of the stream.
-                if endswith(rstrip(cell.source[]), ";") || result === nothing
+                if endswith(rstrip(source), ";") || result === nothing
                     DOM.span()
                 elseif any(mime -> Base.invokelatest(showable, mime, result),
                     MIME.(("text/html", "image/svg+xml", "image/png", "image/jpeg")))

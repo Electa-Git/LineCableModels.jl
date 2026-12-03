@@ -14,6 +14,9 @@ playground = normpath(root, "..")
     cells = JSON.parsefile(joinpath(
         playground, "_site", "presentations", "specimen", "cells.json"))
     cells[3]["autorun"] = true
+    # The test finds the plot and the canvas probe by their source.
+    plot = findfirst(cell -> occursin("Earth resistivity ρ", cell["source"]), cells)
+    probe = findfirst(cell -> occursin("DOM.canvas", cell["source"]), cells)
     folder = mktempdir(@__DIR__)
     write(joinpath(folder, "cells.json"), JSON.json(cells))
     lists = [joinpath(@__DIR__, "fixtures", "cells.json"), joinpath(folder, "cells.json")]
@@ -97,14 +100,14 @@ playground = normpath(root, "..")
                 String(HTTP.get("$fixture/cells/2", secret).body))
         end
         @testset "the specimen's plot renders for two sessions without an error" begin
-            plots = [String(HTTP.get("$presentation/cells/4", secret).body)
+            plots = [String(HTTP.get("$presentation/cells/$plot", secret).body)
                      for session in 1:2]
             @test all(page -> occursin("Earth resistivity ρ", page), plots)
             @test all(page -> occursin("WGLMakie", page), plots)
             @test !any(page -> occursin("ERROR: ", page), plots)
         end
         @testset "the canvas probe renders for two sessions without an error" begin
-            probes = [String(HTTP.get("$presentation/cells/5", secret).body)
+            probes = [String(HTTP.get("$presentation/cells/$probe", secret).body)
                       for session in 1:2]
             found = [match(r"data-session-id=\"([^\"]+)\"", page) for page in probes]
             @test all(session -> session !== nothing, found)

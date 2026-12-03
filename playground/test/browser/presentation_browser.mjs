@@ -560,6 +560,27 @@ try {
   states.after = await evaluate(devtools, echoState);
   assert(!states.after.note && states.after.opacity === 1 && /\(R = 0\.05/.test(states.after.text) &&
     states.after.control === 'Run', `the echo cell after the run of its edit: ${JSON.stringify(states.after)}`);
+  // Runs sent while a run of 2 s goes on each evaluate the text sent with them, in order. The control reads
+  // "Running" until the last ends, and the final semicolon of a later text does not hide the value of an earlier run.
+  await evaluate(devtools, `${ace}.setValue('order = Int[]; sleep(2); push!(order, 1)', 1)`);
+  await evaluate(devtools, runEcho);
+  await waitUntil(devtools, `${echoState}.busy === 'true'`, 'the first of three runs did not start');
+  for (const source of ['sleep(2); push!(order, 2)', 'push!(order, 3);']) {
+    await evaluate(devtools, `${ace}.setValue(${JSON.stringify(source)}, 1)`);
+    await evaluate(devtools, runEcho);
+  }
+  await waitUntil(devtools, `/^1-element/.test(${echoState}.text) && ${echoState}.control === 'Running'`,
+    'the value of the first of three runs did not show while the second ran', 30_000);
+  states.queued = await evaluate(devtools, echoState);
+  await waitUntil(devtools, `${echoState}.busy === 'false' && ${echoState}.text === ''`,
+    'the third of three runs did not end with an empty output', 30_000);
+  await evaluate(devtools, `${ace}.setValue('order', 1)`);
+  await evaluate(devtools, runEcho);
+  await waitUntil(devtools, `${echoState}.busy === 'false' && /^3-element/.test(${echoState}.text)`,
+    'the cell did not show the vector of the three runs', 30_000);
+  states.order = await evaluate(devtools, echoState);
+  assert(/^3-element Vector\{Int64\}:\n 1\n 2\n 3$/.test(states.order.text.trim()),
+    `the three runs did not each evaluate their own text in order: ${JSON.stringify(states.order.text)}`);
 
   // At 1280 × 720 the page gives its columns: no line of a 100 × 100 matrix wraps in the output. The page folds in a
   // frame no higher than its slot: the output does not scroll, and the control under it gives the lines it hides.
@@ -1347,6 +1368,42 @@ try {
       s.getBoundingClientRect().right <= innerWidth && s.getBoundingClientRect().height <= innerHeight - 66)`),
     "PDF preview overflows a 1280px screen");
   await print("address-print.pdf");
+
+  // The PDF menu runs once a cell whose output is empty, however short its run, and then opens the preview. The cell
+  // here holds `push!(seen, 1);`, and a run of `seen` in a new session of the deck shows one element.
+  const runUntil = async (pattern, message) => {
+    for (const deadline = Date.now() + 60_000; ;) {
+      await evaluate(devtools, runEcho);
+      // The page takes no click before its session connects. The gate clicks every 5 s until the output matches.
+      try {
+        await waitUntil(devtools, `${echoState}.busy === 'false' && ${pattern}.test(${echoState}.text)`, '', 5_000);
+        return;
+      } catch (_) { assert(Date.now() < deadline, message); }
+    }
+  };
+  const showEcho = async message => {
+    await navigate(devtools, deckUrl);
+    await waitUntil(devtools, `document.documentElement.dataset.lcmDeckReady === 'true'`, message);
+    await evaluate(devtools, `Reveal.slide(Reveal.getIndices(document.querySelector('#balanced-evidence')).h)`);
+    await waitUntil(devtools, `Boolean(${cellDocument}?.querySelector('div.lcm-cell button'))`, message, 60_000);
+  };
+  await showEcho('the echo cell did not show before the PDF menu');
+  await evaluate(devtools, `${ace}.setValue('seen = Int[]', 1)`);
+  await runUntil('/^Int64\\[\\]/', 'the echo cell did not define seen');
+  await evaluate(devtools, `${ace}.setValue('seen;', 1)`);
+  await evaluate(devtools, runEcho);
+  await waitUntil(devtools, `${echoState}.busy === 'false' && ${echoState}.text === ''`,
+    'the echo cell did not empty its output');
+  await evaluate(devtools, `${ace}.setValue('push!(seen, 1);', 1)`);
+  const emptyPreview = devtools.once("Page.loadEventFired");
+  await menuAction(devtools, 'togglePdfExport');
+  await within(emptyPreview, 60_000, 'the PDF menu did not open the preview after a short run with an empty output');
+  await showEcho('the echo cell did not show after the preview');
+  await evaluate(devtools, `${ace}.setValue('seen', 1)`);
+  await runUntil('/^\\d+-element/', 'the echo cell did not show seen after the preview');
+  pdfs.emptyRuns = (await evaluate(devtools, `${echoState}.text`)).trim();
+  assert(/^1-element Vector\{Int64\}:\n 1$/.test(pdfs.emptyRuns),
+    `the PDF menu did not run the cell with an empty output once: ${JSON.stringify(pdfs.emptyRuns)}`);
 
   // Ctrl-C ends the server under the open deck. Then the bar does not show a state of Julia or the restart button.
   await navigate(devtools, deckUrl);

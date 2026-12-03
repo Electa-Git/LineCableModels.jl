@@ -253,13 +253,18 @@
     // A figure takes the box of its frame, and a page of text sets the height of its frame once it is ready. So the
     // heights of a slide are final once every frame of it is ready. WGLMakie draws a figure again at each new box,
     // and its canvas takes that box with the new drawing. The frame of a figure shows once every frame of its slide is
-    // ready and no spinner turns in it. Each canvas of WGLMakie in its output must also have the box of its parent's
-    // parent, which WGLMakie fits. WGLMakie marks its canvases with `data-lm-suppress-shortcuts`.
+    // ready and no spinner turns in it.
+    //
+    // Each canvas of WGLMakie in its output that WGLMakie resizes must also have the box of its parent's parent, which
+    // WGLMakie fits with `resize_to = :parent`. WGLMakie marks its canvases with `data-lm-suppress-shortcuts`, and gives
+    // each canvas that it resizes a ResizeObserver. A canvas of a fixed size, WGLMakie's default, keeps the size that
+    // it drew at.
     const drawn = frame => {
       try {
         const page = frame.contentDocument;
         const canvases = [...page.querySelectorAll('output canvas[data-lm-suppress-shortcuts]')];
         return !page.querySelector('.wglmakie-spinner') && canvases.every(canvas => {
+          if (!canvas.wglmakie_screen?.resizeObserver) return true;
           const [box, place] = [canvas, canvas.parentElement.parentElement].map(node => node.getBoundingClientRect());
           return Math.abs(box.width - place.width) <= 1 && Math.abs(box.height - place.height) <= 1;
         });
@@ -372,9 +377,12 @@
       if (left) return;
       // Before the preview opens, every cell comes to its value. Each frame that the audience has not seen yet loads on
       // its slide. The deck lays that slide out unseen behind the slide shown, and a figure there takes its size. A
-      // cell with an empty output runs, as a click on its control would run it. The page takes a click only after its
-      // script has loaded, and the deck clicks again every 5 s until the cell runs. A frame whose process has stopped
-      // keeps its placeholder.
+      // frame whose process has stopped keeps its placeholder.
+      //
+      // A cell with an empty output runs once, as a click on its control would run it. The page takes a click only
+      // after its script has loaded, and the deck clicks again every 5 s until the run starts. A short run can begin
+      // and end between two looks of the deck. An observer of the page's `aria-busy`, set before the first click,
+      // records that the run began.
       left = frames.length;
       if (overview) deck.toggleOverview(false);
       deck.getSlides().filter(slide => slide !== deck.getCurrentSlide()).forEach(slide => {
@@ -396,6 +404,12 @@
             if (shell.getAttribute('aria-busy') === 'true') ran.add(frame);
             else if (ran.has(frame) || output.querySelector(':scope > :not([hidden])')) return false;
             else if (Date.now() - (clicks.get(frame) ?? 0) >= 5000) {
+              if (!clicks.has(frame)) {
+                new MutationObserver((_, observer) => {
+                  ran.add(frame);
+                  observer.disconnect();
+                }).observe(shell, { attributeFilter: ['aria-busy'] });
+              }
               shell.querySelector('button').click();
               clicks.set(frame, Date.now());
             }

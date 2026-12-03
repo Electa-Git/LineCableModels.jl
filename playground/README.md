@@ -227,16 +227,17 @@ The frame of a cell that shows text takes the height of its page. At most, it
 takes the height that the panel's other content leaves, and the page folds
 beyond it. Frames of values that Bonito renders share the rest of that height.
 
-A WGLMakie figure draws at the size of its frame when its page loads, and draws
-again at each new size. At a new size, its canvas takes the size at once, and
-its text takes its positions 10 to 50 ms later. So the page of a cell with
-`echo` false loads once each cell with `echo` true in its slot shows its card,
-or turns unavailable. A figure there draws once, at the height that the cards
-leave.
+A WGLMakie figure with `resize_to = :parent` draws at the size of its frame when
+its page loads, and draws again at each new size. At a new size, its canvas
+takes the size at once, and its text takes its positions 10 to 50 ms later. So
+the page of a cell with `echo` false loads once each cell with `echo` true in
+its slot shows its card, or turns unavailable. A figure there draws once, at the
+height that the cards leave.
 
 The heights of a slide are final once every frame of it is ready. The frame of
 a figure shows then, once the figure has drawn at its size without the spinner.
-Until then, the frame shows "Loading live view…".
+Until then, the frame shows "Loading live view…". A figure of a fixed size,
+WGLMakie's default, shows once it has drawn.
 
 A folded page stops at the foot of its frame without a scrollbar. A control
 there reads `⌄ 14 more lines`, the lines that the page does not show. A click
@@ -368,8 +369,8 @@ source or its line again.
 `E` and the PDF menu first bring every cell to its value, and the status bar
 counts the cells left. Each frame that the audience has not seen yet loads on
 its slide. The deck lays that slide out unseen behind the slide shown, and a
-figure there takes its size. A cell with an empty output runs, as a click on
-its control would run it.
+figure there takes its size. A cell with an empty output runs once, as a click
+on its control would run it.
 
 The deck then stores the answers in the `sessionStorage` of the tab, under the
 name of the presentation. Next it opens the preview, which shows each answer in
