@@ -2533,53 +2533,81 @@ function narrow_floats(directory)
     return found
 end
 
-const UNHYGIENIC = (:tempdir, :mktempdir, :tempname, :homedir)
+const UNHYGIENIC = (:tempdir, :mktempdir, :mktemp, :tempname, :homedir)
 
 """
     file_hygiene(files, directory)
 
-File hygiene: the references in `files` to the functions of Julia that give a temporary
-folder, a temporary path or the home folder.
+File hygiene: the references in `files` to the temporary paths of Julia and to the home
+folder, other than a block that removes its path.
 
 # Measures
 
-Each reference to `tempdir`, `mktempdir`, `tempname` or `homedir`, counted per file and
-name under the key `"<file> | <name>"`. A call counts, and so does the name passed as a
-value or qualified, as in `Base.tempname`. An import, a local or a keyword of that name
+Each reference to `tempdir`, `mktempdir`, `mktemp`, `tempname` or `homedir`, counted per
+file and name under the key `"<file> | <name>"`. A call counts, and so does the name passed
+as a value or qualified, as in `Base.tempname`. An import, a local or a keyword of that name
 counts too, and so do the symbol `:tempdir` and an interpolation in a string.
 
-The guard reads these four names and no other way to the home folder, a temporary folder or
-the source tree. `mktemp`, `expanduser("~")`, `ENV["HOME"]`, `pkgdir` and `@__DIR__` pass.
-It does not read where the package writes.
+The guard reads these five names and no other way to the home folder, a temporary folder or
+the source tree. `expanduser("~")`, `ENV["HOME"]`, `pkgdir` and `@__DIR__` pass. It does
+not read where the package writes. Inside a block, the guard does not read what the code
+writes into the folder. It does not follow the path of the folder after the block either.
 
 # Failure it prevents
 
-A file that the package writes to the home folder or to a temporary folder lies outside the
-path that the caller gives. It also lies outside the `.linecablemodels/<kind>` folder of
-the current directory, where the package writes when the caller does not give a path.
-`directory(problem)` of the Gmsh extension returns the run directory of a problem under
-`.linecablemodels/fem` of the current directory.
+A file that nothing removes builds up in the home folder or in the temporary folder, away
+from the folders where the package writes. On some systems the temporary folder is in
+memory, and a mesh there fills the memory of the machine. `directory(problem)` of the Gmsh
+extension returns the run directory of a problem under `.linecablemodels/fem` of the
+current directory.
 
 # Exemptions
 
-The guard exempts nothing.
+A call of `mktempdir` or `mktemp`, plain or qualified, whose last argument is a `do` block:
+`mktempdir() do path … end`, `mktemp(parent) do path, io … end`. Julia removes the folder or
+the file when the block returns or throws, and when Julia exits during the block.
+
+Such a call counts when it gives the keyword `cleanup`, whatever its value. `mktempdir(f)`
+with a named function counts too: the guard reads only the `do` block, and
+`mktempdir(parent)` has the same form. That call returns a folder that Julia removes only at
+its exit.
 
 # A hit asks
 
-Find what the code writes at that place. Write it to the path that the caller gives, else
-under `.linecablemodels/<kind>` of the current directory. `directory(problem)` does so for
-a run of the Gmsh extension.
+Find what the code writes at that place. Write a result to the path that the caller gives,
+else under `.linecablemodels/<kind>` of the current directory. `directory(problem)` does so
+for a run of the Gmsh extension. Where one step needs a folder of its own, use
+`mktempdir() do path … end` without the keyword `cleanup`. Write the result of the step
+outside that folder.
 
-Do not reach these folders another way. `expanduser("~")`, `ENV["HOME"]` and `pkgdir` pass
-this guard, and they lead to the home folder or to the source tree. Bring the hit to the
-maintainers when the code does not write there.
+A block passes this guard whatever it writes. Keep in its folder only small files that the
+same step reads back. Write a mesh, the output of a solver and a result that the caller asked
+for to the path that the caller gives. Use the path of the folder only inside the block, and
+wait there for every process and task that writes into it.
+
+Do not use `expanduser("~")`, `ENV["HOME"]`, `pkgdir` or `@__DIR__` to write to the home
+folder or into the source tree: they pass this guard. Bring the hit to the maintainers when
+the code does not write at that place.
 """
 function file_hygiene(files, directory)
     found = Dict{String, Int}()
     for file in files
         visit(parse_source(file)) do node
-            kind(node) == K"Identifier" && node.val in UNHYGIENIC &&
-                count!(found, string(relative(file, directory), " | ", node.val))
+            kind(node) == K"Identifier" && node.val in UNHYGIENIC || return true
+            callee = kind(node.parent) == K"." && last_child(node.parent) === node ?
+                     node.parent : node
+            call = callee.parent
+            if node.val in (:mktempdir, :mktemp) && kind(call) == K"call" &&
+               call[1] === callee && kind(last_child(call)) == K"do"
+                cleanup = any(children(call)) do child
+                    any(kind(child) == K"parameters" ? children(child) :
+                        (child,)) do argument
+                        kind(argument) == K"=" && argument[1].val === :cleanup
+                    end
+                end
+                cleanup || return true
+            end
+            count!(found, string(relative(file, directory), " | ", node.val))
             return true
         end
     end

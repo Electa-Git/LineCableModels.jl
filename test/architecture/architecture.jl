@@ -384,7 +384,8 @@ end
         @test Guards.file_hygiene(files, directory) == Dict{String, Int}(
             "ext/hygiene.jl | homedir" => 1,
             "src/hygiene.jl | homedir" => 1,
-            "src/hygiene.jl | mktempdir" => 1,
+            "src/hygiene.jl | mktemp" => 1,
+            "src/hygiene.jl | mktempdir" => 4,
             "src/hygiene.jl | tempdir" => 1,
             "src/hygiene.jl | tempname" => 1)
         @test Guards.default_tolerances(files, directory) == Dict{String, Int}(
