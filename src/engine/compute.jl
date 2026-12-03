@@ -33,9 +33,11 @@ function admittivity(layer::Union{EarthLayer, EquivalentEarthLayer}, s::Complex)
     return admittivity(layer.rho, layer.eps_r, s)
 end
 
-Γx(::Tuple{}, s::Complex) = zero(s)
-Γx(Γ::Number, ::Complex) = Γ
-Γx(medium::EarthLayer, s::Complex) = sqrt(s * (μ₀ * medium.mu_r) * admittivity(medium, s))
+source_wavenumber(::Tuple{}, s::Complex) = zero(s)
+source_wavenumber(Γ::Number, ::Complex) = Γ
+function source_wavenumber(medium::EarthLayer, s::Complex)
+    sqrt(s * (μ₀ * medium.mu_r) * admittivity(medium, s))
+end
 
 """
 $(TYPEDSIGNATURES)
@@ -76,7 +78,7 @@ function to_buffer!(formulation::Union{CoaxialFormulation, FEM}, buffers, media:
     # The air and the equivalent earth are of two types: the map compiles each medium's call.
     earth.ŷ .= map(medium -> admittivity(medium, s), media)
     earth.ẑ .= map(medium -> s * (μ₀ * medium.mu_r), media)
-    buffers.Γx[] = Γx(Γx(formulation), s)
+    buffers.Γx[] = source_wavenumber(source_wavenumber(formulation), s)
     earth.κ .= sqrt.(earth.ẑ .* earth.ŷ .- buffers.Γx[]^2)
     return buffers
 end

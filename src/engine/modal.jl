@@ -886,7 +886,7 @@ function solve!(
     air = first(problem.earth.layers)
     # What the formulation or its earth formulas prescribe for the longitudinal wavenumber:
     # none, one value, or a medium.
-    prescription = Γx(formulation)
+    prescription = source_wavenumber(formulation)
     # The real basis of the discrete Fourier transform, the cosines and the sines: the current
     # vectors of the modes of a transposed line.
     # Each order j has its cosine, and its sine where that is not zero.
@@ -1163,10 +1163,10 @@ function validate(options::ComputationOptions,
         "step_rtol must be finite and positive; received $(options.step_rtol)"))
     # The root from the TM pole belongs to the solved modal equation. Under a prescription the
     # modal matrix has no such pole.
-    Γx(formulation) === () || !options.tm_pole ||
+    source_wavenumber(formulation) === () || !options.tm_pole ||
         throw(ArgumentError(
             "tm_pole seeks a root where the loop solves Γx, and the formulation prescribes Γ"))
-    Γx(formulation) === () && validate(formulation.modes, ())
+    source_wavenumber(formulation) === () && validate(formulation.modes, ())
     return options
 end
 

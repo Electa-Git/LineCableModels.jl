@@ -109,10 +109,10 @@ nouns = ["formula", "formulas", "impedance", "potential", "admittivity", "resist
     "frequencies", "input", "connection", "radius", "bundles", "exterior",
     "transposition", "integral", "reductions", "air", "domain", "terms", "path",
     "branch_points", "poles", "breakpoints", "propagation_parameters", "parameters",
-    "velocity", "root", "roots", "secant", "newton", "objective", "predictor"]
+    "velocity", "root", "roots", "secant", "newton", "objective", "predictor", "wavenumber"]
 qualifiers = ["coaxial", "internal", "kept", "eliminated", "enclosed", "sommerfeld", "lcm", "mixed",
-    "modal"]
-symbols = ["Z", "Y", "r_ins_ex", "Λ", "κ", "i0m1", "ε₀", "μ₀", "γx", "yc", "H", "alpha",
+    "modal", "source"]
+symbols = ["Z", "Y", "r_ins_ex", "Λ", "κ", "i0m1", "ε₀", "μ₀", "yc", "H", "alpha",
     "beta", "rtol", "max_evals"]
 
 [modules.Engine.verbs]
@@ -310,7 +310,7 @@ secant = "a zero of a function by the secant method from two initial values, eac
 newton = "a zero of a function by Newton's method from an initial value, each iterate the root of the tangent at the last point taken through the step that the caller gives; the evaluated point with the smallest relative step, that step and the number of evaluations"
 objective = "what the search of a mode drives to zero, from the modal matrix at a point: the eigenvalue of the matrix that the formula of the slot modes matches to the mode, or the determinant with the roots of other modes divided out; with the derivative of the matrix, also its derivative in Γ²"
 solve = "the line parameters of a problem at each of its frequencies in arrays that it allocates, the last step of compute: of a line, or of a line in its modes"
-"Γx" = "the longitudinal wavenumber that the prescription of a formulation or of its earth formulas gives at a complex frequency: zero for none, the value written, or the propagation constant of a medium"
+source_wavenumber = "the longitudinal wavenumber of the source: what an earth-return formula or a formulation prescribes for it, () for none, a number or a medium; and what a prescription gives at a complex frequency, zero for none, the value written, or the propagation constant of the medium"
 
 [register.Engine.private]
 a = "the root a of λ² + κ², the vertical wavenumber of a medium in a Sommerfeld integral, on the sheet that its path needs: nearer in direction to κ inside the circle |λ| = |κ|, nearer in direction to λ outside it"

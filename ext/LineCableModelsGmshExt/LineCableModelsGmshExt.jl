@@ -35,7 +35,7 @@ using LineCableModels.BaseGeometry: Placement, support, Segment, Arc, EllipticAr
 import LineCableModels.Engine: solve!
 import LineCableModels.Engine: modal!, to_buffer!
 using LineCableModels.Engine: GmshBackend, FEM, LineParametersProblem, LineParameters,
-                              Modes, Γx,
+                              Modes, source_wavenumber,
                               bundle!, eliminate!, factorize!, transposition!,
                               domain, initialize_buffers, reductions, solve, ε₀, μ₀
 
@@ -159,7 +159,8 @@ function compute(::GmshBackend, problem::LineParametersProblem, formulation::FEM
     model = FieldModel(mapped, formulation)
     earth = formulation.equivalent_earth(mapped, formulation.earth_properties)
     validate(earth, formulation.equivalent_earth, mapped.frequencies)
-    samples = [(f = f, Γ = Γx(formulation.options.Γ, Complex{Float64}(im * (2 * π * f))),
+    samples = [(f = f,
+                   Γ = source_wavenumber(formulation.options.Γ, complex(0.0, 2π * f)),
                    earth = earth[k], κ = ())
                for (k, f) in enumerate(mapped.frequencies)]
     plan = reductions(mapped.system, formulation.options)

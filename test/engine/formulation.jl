@@ -194,21 +194,23 @@ end
         @test_throws DomainError prescribed(complex(Inf))
         @test_throws MethodError prescribed((Inf, 1.0, 1.0))
         @test_throws MethodError prescribed([0.1im])
-        # `Γx` gives the prescription of each formula and formulation. A formula that does not
+        # `source_wavenumber` gives the prescription of each formula and formulation. A formula that does not
         # read the longitudinal wavenumber prescribes none, and the prescription of a
         # formulation is that of its earth formulas.
-        @test Engine.Γx(prescribed(1.0e-3im).earth_impedance.air) === complex(0.0, 1.0e-3)
-        @test Engine.Γx(prescribed(1.0e-3im)) === complex(0.0, 1.0e-3)
-        @test Engine.Γx(prescribed(EarthLayer(Inf, 1, 1))) === EarthLayer(Inf, 1.0, 1.0)
-        @test Engine.Γx(CoaxialFormulation()) === ()
-        @test Engine.Γx(CoaxialFormulation().earth_impedance.air) === ()
+        @test Engine.source_wavenumber(prescribed(1.0e-3im).earth_impedance.air) ===
+              complex(0.0, 1.0e-3)
+        @test Engine.source_wavenumber(prescribed(1.0e-3im)) === complex(0.0, 1.0e-3)
+        @test Engine.source_wavenumber(prescribed(EarthLayer(Inf, 1, 1))) ===
+              EarthLayer(Inf, 1.0, 1.0)
+        @test Engine.source_wavenumber(CoaxialFormulation()) === ()
+        @test Engine.source_wavenumber(CoaxialFormulation().earth_impedance.air) === ()
         # A formula that does not read the longitudinal wavenumber, here the ideal earth of the
         # admittance, takes part in no prescription.
-        @test Engine.Γx(CoaxialFormulation(;
+        @test Engine.source_wavenumber(CoaxialFormulation(;
             earth_impedance = :xue2018 => (Γ = 2.0e-3im,), earth_admittance = :ideal)) ===
               complex(0.0, 2.0e-3)
-        @test Engine.Γx(FEM(; Γ = 1.0e-3im)) === complex(0.0, 1.0e-3)
-        @test Engine.Γx(FEM()) === ()
+        @test Engine.source_wavenumber(FEM(; Γ = 1.0e-3im)) === complex(0.0, 1.0e-3)
+        @test Engine.source_wavenumber(FEM()) === ()
         # The order of each formula that has the option is a nonnegative integer.
         @testset "the order of :$id" for (slot, id) in
                                          ((:internal_impedance, :schelkunoff1934),

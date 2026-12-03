@@ -215,7 +215,7 @@ end
 function validate(earth::Tuple{EarthReturn.Formula{A}, EarthReturn.Formula{B}},
         ::Type{CoaxialFormulation}) where {A, B}
     all(id -> haskey(defaults(EarthReturn.Formula{id}), :Γ), (A, B)) &&
-        Γx(first(earth)) != Γx(last(earth)) &&
+        source_wavenumber(first(earth)) != source_wavenumber(last(earth)) &&
         throw(ArgumentError(
             "the earth formulas :$A and :$B prescribe different Γ; the earth formulas of one " *
             "formulation prescribe the same longitudinal wavenumber"))
@@ -297,12 +297,12 @@ end
 # The prescription of a coaxial formulation is that of its earth formulas, one longitudinal
 # wavenumber or none. The prescription of a finite-element formulation is the value of its
 # option.
-function Γx(formulation::CoaxialFormulation)
+function source_wavenumber(formulation::CoaxialFormulation)
     return foldl((a, b) -> a === () ? b : a,
-        map(Γx,
+        map(source_wavenumber,
             (Tuple(formulation.earth_impedance)..., Tuple(formulation.earth_admittance)...)))
 end
-Γx(formulation::FEM) = formulation.options.Γ
+source_wavenumber(formulation::FEM) = formulation.options.Γ
 
 """
 $(TYPEDSIGNATURES)
