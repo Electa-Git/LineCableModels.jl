@@ -47,6 +47,7 @@ trap cleanup EXIT HUP INT TERM
 
 # The server renders the project, then serves it. Its log goes through a pipe, which passes each line on at once.
 julia --startup-file=no --project="${PLAYGROUND_DIR}" -m Playground --port "${SERVER_PORT}" \
+    "${PLAYGROUND_DIR}/presentations" "${PLAYGROUND_DIR}/test/fixtures" \
     > >(cat >"${TEST_DIR}/server.log") 2>&1 &
 server_pid=$!
 
@@ -103,7 +104,7 @@ LCM_PRESENTATION_ARTIFACTS="${TEST_DIR}" node "${SCRIPT_DIR}/presentation_browse
 # of the source of an echo cell stands once. No line of a cell that hides its source stands anywhere, between spaces or
 # the ends of a line.
 for print_path in "${TEST_DIR}/preview-print.pdf" "${TEST_DIR}/direct-print.pdf" "${TEST_DIR}/address-print.pdf"; do
-    [[ "$(pdfinfo "${print_path}" | awk '/^Pages:/ {print $2}')" == "9" ]]
+    [[ "$(pdfinfo "${print_path}" | awk '/^Pages:/ {print $2}')" == "10" ]]
     node -e '
         const fs = require("node:fs");
         const { execFileSync } = require("node:child_process");

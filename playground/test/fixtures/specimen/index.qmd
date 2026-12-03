@@ -300,6 +300,19 @@ end
 :::
 :::
 
+## A figure of a fixed size
+
+::: {.lcm-layout-full-canvas}
+::: {.lcm-slot .lcm-slot-panel}
+```{.julia .lcm-cell autorun="true" echo="false"}
+let figure = Figure(size = (300, 200))
+    lines!(Axis(figure[1, 1]), 1:10)
+    DOM.div(WGLMakie.WithConfig(figure; resize_to = nothing))
+end
+```
+:::
+:::
+
 ## Foundation gate complete
 
 ::: {.lcm-layout-full-canvas}

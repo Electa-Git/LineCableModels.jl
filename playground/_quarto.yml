@@ -4,6 +4,7 @@ project:
   render:
     - index.qmd
     - presentations/*/index.qmd
+    - test/fixtures/*/index.qmd
 
 website:
   title: "LineCableModels playground"

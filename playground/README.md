@@ -17,7 +17,8 @@ presentation, when that folder has a `Project.toml`. From the folder that holds
 `playground/`, these commands install and precompile the packages of each:
 
 ```sh
-for project in playground playground/worker playground/presentations/*/Project.toml; do
+for project in playground playground/worker playground/presentations/*/Project.toml \
+    playground/test/fixtures/specimen; do
     julia --project="$project" -e 'using Pkg; Pkg.instantiate()'
 done
 ```
@@ -28,8 +29,22 @@ Then, from the same folder:
 julia --project=playground -m Playground
 ```
 
-The command renders the project with the Quarto of `quarto_jll` and serves
-`_site`. The site is then at `http://127.0.0.1:8080/`. The options `--host` and
+The command serves the presentations of `presentations/`. It takes other
+folders of presentations as its arguments, and then serves those alone:
+
+```sh
+julia --project=playground -m Playground playground/presentations playground/test/fixtures
+```
+
+A presentation is a subfolder, with an `index.qmd`, of one of these folders,
+and two presentations cannot have the same name. Quarto finds the format
+`lcm-deck` only for a document inside the project with `_extensions/lcm-deck/`.
+So the command copies the playground's own files and each presentation into one
+project, in a temporary folder. It renders that project with the Quarto of
+`quarto_jll` and serves `_site`. The process of a presentation runs in the
+presentation's own folder.
+
+The site is then at `http://127.0.0.1:8080/`. The options `--host` and
 `--port` set the address, and `--no-render` serves the site of the last render.
 Every render passes `-M engine:markdown`, which tells Quarto to leave every code
 block as text. Ctrl-C ends the server and the process of each presentation.
@@ -66,7 +81,8 @@ ordinary Markdown inside slots. Write a compact title inside a panel as
 `[Title]{.lcm-panel-title}`. Avoid Markdown headings inside a slot, because
 Pandoc can turn them into nested HTML sections.
 
-`presentations/specimen/` shows every layout.
+The specimen, `test/fixtures/specimen/`, shows every layout. The tests serve it
+with the presentations of `presentations/`.
 
 ## Presenter controls
 
@@ -445,10 +461,10 @@ cell creates with `mktempdir()` stay.
 
 ## The browser gate
 
-`test/browser/run-presentation.sh` checks the specimen in Chrome, which Node 24
+`test/browser/run-presentation.sh` checks the starter and the specimen in Chrome, which Node 24
 drives through the DevTools protocol. The script also calls `curl`, and
-`pdfinfo` and `pdftotext` of Poppler. It renders the project and starts
-`Playground` on port 18094. Then it starts a headless Chrome whose DevTools
+`pdfinfo` and `pdftotext` of Poppler. It starts `Playground` on port 18094, with
+`presentations/` and `test/fixtures/`. Then it starts a headless Chrome whose DevTools
 listen on port 19334, and `test/browser/presentation_browser.mjs` checks these
 points in it.
 
@@ -472,6 +488,7 @@ points in it.
 - The matrix in a print, at the size of text at which the cell fits its place, with nothing that scrolls.
 - The plot's cell without a card, its control under the pointer alone, its frame at the slot's free height.
 - The plot's frame, which the deck shows once its figure has drawn at its size, with no spinner.
+- The frame of a figure of a fixed size, shown once the figure has drawn at its 300 px.
 - A run again of the plot's cell, whose last canvas stays until the new one has drawn, with no scrollbar on its page.
 - The geometry of the six layouts at 1280 × 720, 1920 × 1080, 1280 × 1024, 1366 × 768 and 2560 × 1080.
 - The number of each slide in its lower margin, at the same five sizes.

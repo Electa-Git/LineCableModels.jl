@@ -12,7 +12,9 @@ root = pkgdir(Playground)
         port, listener = Sockets.listenany(Sockets.localhost, 18094)
         close(listener)
         address = "http://127.0.0.1:$port"
-        server = run(`$(Base.julia_cmd()) --project=$root -m Playground --port $port`; wait = false)
+        server = run(
+            `$(Base.julia_cmd()) --project=$root -m Playground --port $port
+             $(joinpath(root, "presentations")) $(joinpath(@__DIR__, "fixtures"))`; wait = false)
         try
             timedwait(600; pollint = 1) do
                 process_exited(server) || try
@@ -47,7 +49,7 @@ root = pkgdir(Playground)
             layouts = [layout.captures[1]
                        for slide in slides
                        for layout in eachmatch(r"data-lcm-layout=\"([^\"]+)\"", slide)]
-            @test length(layouts) == 8
+            @test length(layouts) == 9
             @test Set(layouts) == Set(keys(slots))
             for slide in slides, layout in eachmatch(r"data-lcm-layout=\"([^\"]+)\"", slide)
 
@@ -64,9 +66,9 @@ root = pkgdir(Playground)
             end
 
             cells = JSON.parse(String(HTTP.get("$address/presentations/specimen/cells.json").body))
-            source = read(joinpath(root, "presentations", "specimen", "index.qmd"), String)
+            source = read(joinpath(@__DIR__, "fixtures", "specimen", "index.qmd"), String)
             blocks = collect(eachmatch(r"```\{\.julia \.lcm-cell([^}]*)\}\n(.*?)\n```"s, source))
-            @test length(blocks) == 6
+            @test length(blocks) == 7
             @test [cell["source"] for cell in cells] ==
                   [block.captures[2] for block in blocks]
             @test [cell["index"] for cell in cells] == 1:length(blocks)
@@ -79,7 +81,7 @@ root = pkgdir(Playground)
                   [!occursin("echo=\"false\"", block.captures[1]) for block in blocks]
             # A cell that hides its source and ends in a semicolon has no value to show, and no frame.
             frames = collect(eachmatch(r"<iframe [^>]*data-lcm-src=\"live/cells/(\d+)\"[^>]*>", specimen))
-            @test [parse(Int, frame.captures[1]) for frame in frames] == [3, 4, 5, 6]
+            @test [parse(Int, frame.captures[1]) for frame in frames] == [3, 4, 5, 6, 7]
             @test !any(frame -> occursin(" src=", frame.match), frames)
             # The highlighted source of a cell has one line of markup per line of the source. The text of the slides
             # leaves out the scripts and the style sheets, which the page does not show.
@@ -219,7 +221,7 @@ root = pkgdir(Playground)
     end
 
     @testset "a presentation's process refuses a request without its secret" begin
-        presentation = Playground.Presentation("specimen")
+        presentation = Playground.Presentation(joinpath(@__DIR__, "fixtures", "specimen"))
         try
             cell = "http://127.0.0.1:$(presentation.port)/cells/1"
             @test HTTP.get(cell; status_exception = false).status == 403
@@ -231,12 +233,13 @@ root = pkgdir(Playground)
     end
 
     @testset "julia -m Playground refuses a presentation name the relay cannot carry" begin
-        mktempdir(joinpath(root, "presentations"); prefix = "Specimen_") do folder
-            touch(joinpath(folder, "index.qmd"))
+        mktempdir() do folder
+            mkdir(joinpath(folder, "Specimen_"))
+            touch(joinpath(folder, "Specimen_", "index.qmd"))
             port, listener = Sockets.listenany(Sockets.localhost, 18094)
             close(listener)
             output = Pipe()
-            command = `$(Base.julia_cmd()) --project=$root -m Playground --no-render --port $port`
+            command = `$(Base.julia_cmd()) --project=$root -m Playground --no-render --port $port $folder`
             process = run(pipeline(ignorestatus(command); stdout = output, stderr = output); wait = false)
             close(output.in)
             reading = @async read(output, String)
@@ -249,7 +252,7 @@ root = pkgdir(Playground)
             end
             @test process.exitcode != 0
             @test occursin(
-                "the presentation '$(basename(folder))' needs a name of lowercase letters, digits and hyphens",
+                "the presentation 'Specimen_' needs a name of lowercase letters, digits and hyphens",
                 fetch(reading))
         end
     end

@@ -7,12 +7,12 @@ root = normpath(@__DIR__, "..")
 playground = normpath(root, "..")
 
 @testset "PlaygroundWorker" begin
-    specimen = joinpath(playground, "presentations", "specimen")
+    specimen = joinpath(playground, "test", "fixtures", "specimen")
     run(pipeline(`$(quarto()) render $(joinpath(specimen, "index.qmd")) -M engine:markdown`; stdout = devnull))
     # Cells 1 and 2 of the specimen have no frame, so only the start of the worker runs them. Cell 3 reads the Z of
     # cell 2. Marked autorun here, it runs before the worker serves its page.
     cells = JSON.parsefile(joinpath(
-        playground, "_site", "presentations", "specimen", "cells.json"))
+        playground, "_site", "test", "fixtures", "specimen", "cells.json"))
     cells[3]["autorun"] = true
     # The test finds the plot and the canvas probe by their source.
     plot = findfirst(cell -> occursin("Earth resistivity ρ", cell["source"]), cells)

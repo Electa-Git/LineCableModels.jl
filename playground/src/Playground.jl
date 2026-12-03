@@ -1,10 +1,12 @@
 """
     Playground
 
-Render the Quarto project of this folder and serve its site: the landing page at `/` and each presentation at
-`/presentations/<name>/`. Run it with `julia --project=playground -m Playground`, with the options `--host`
-(default `127.0.0.1`), `--port` (default `8080`) and `--no-render`, which serves the site of the last render.
-Ctrl-C ends the server, and with it the process of each presentation.
+Render the presentations of the folders in its arguments and serve their site: the landing page at `/` and each
+presentation at `/presentations/<name>/`. A presentation is a subfolder, with an `index.qmd`, of one of these
+folders. Run it with `julia --project=playground -m Playground [folder...]`. Without a folder, it serves
+`presentations/` of this package. The options are `--host` (default `127.0.0.1`), `--port` (default `8080`) and
+`--no-render`, which serves the site of the last render. Ctrl-C ends the server, and with it the process of each
+presentation.
 
 Each presentation's cells run in a Julia process of their own, a [`Presentation`](@ref). `GET /api/presentations`
 answers the state of each presentation's process, `stopped`, `starting` or `running`, and how many times it
@@ -26,14 +28,14 @@ using Random: RandomDevice
 using quarto_jll: quarto_jll
 
 """
-    Presentation(name)
+    Presentation(folder)
 
-The Julia process that evaluates the cells of the presentation `presentations/<name>/` and serves them on
-`127.0.0.1:<port>`. The process runs `PlaygroundWorker` on the presentation's `cells.json`, with the
-presentation's folder as its project when the folder holds a `Project.toml`, and the worker's own project
-otherwise. The constructor returns once the process listens. Each line that the process writes to its error stream
-appears on this one, prefixed by the name. When the process ends before it listens, the constructor fails with the
-last 20 lines.
+The Julia process that evaluates the cells of the presentation in `folder` and serves them on `127.0.0.1:<port>`.
+The presentation's name is the name of its folder. The process runs `PlaygroundWorker` on the presentation's
+`cells.json` in `_site/presentations/<name>/`, with `folder` as its project when it holds a `Project.toml`, and the
+worker's own project otherwise. The constructor returns once the process listens. Each line that the process
+writes to its error stream appears on this one, prefixed by the name. When the process ends before it listens, the
+constructor fails with the last 20 lines.
 
 The process ends at once when its input closes, whatever its cells run: [`close`](@ref) closes it, and so does the
 end of this process. A loop of a cell that does not allocate can stop the other threads of the process. The process
@@ -49,9 +51,9 @@ struct Presentation
     port::Int
     secret::String
 
-    function Presentation(name::String)
+    function Presentation(folder::String)
         root = pkgdir(@__MODULE__)
-        folder = joinpath(root, "presentations", name)
+        name = basename(folder)
         worker = joinpath(root, "worker")
         project = isfile(joinpath(folder, "Project.toml")) ? folder : worker
         cells = joinpath(root, "_site", "presentations", name, "cells.json")
@@ -106,6 +108,7 @@ function (@main)(arguments)
     host = "127.0.0.1"
     port = 8080
     render = true
+    folders = String[]
     position = 1
     while position <= length(arguments)
         option = arguments[position]
@@ -118,32 +121,55 @@ function (@main)(arguments)
         elseif option == "--no-render"
             render = false
             position += 1
-        else
+        elseif startswith(option, "--")
             throw(ArgumentError("unknown option $option; the options are --host, --port and --no-render"))
+        else
+            push!(folders, abspath(option))
+            position += 1
         end
     end
     root = pkgdir(@__MODULE__)
-    names = filter(readdir(joinpath(root, "presentations"))) do name
-        isfile(joinpath(root, "presentations", name, "index.qmd"))
-    end
-    for name in names
+    isempty(folders) && push!(folders, joinpath(root, "presentations"))
+    presentations = Dict{String, String}()
+    for parent in folders, name in readdir(parent)
+
+        folder = joinpath(parent, name)
+        isfile(joinpath(folder, "index.qmd")) || continue
         occursin(r"^[a-z0-9][a-z0-9-]*$", name) && !occursin("http", name) || error(
             "the presentation '$name' needs a name of lowercase letters, digits and hyphens that starts ",
             "with a letter or a digit and does not contain 'http': Bonito turns the first 'http' of the ",
             "address of its WebSocket into 'ws'")
+        haskey(presentations, name) &&
+            error("the presentation '$name' is in $(presentations[name]) and in $folder")
+        presentations[name] = folder
     end
-    render && run(`$(quarto_jll.quarto()) render $root -M engine:markdown`)
+    site = joinpath(root, "_site")
+    # Quarto finds the format lcm-deck only for a document inside the project with `_extensions/`. The render
+    # puts the playground's own files and a copy of each presentation into one project, and writes its site to `_site`.
+    if render
+        mktempdir() do project
+            for file in ("_quarto.yml", "index.qmd", "index.css", "assets", "_extensions")
+                cp(joinpath(root, file), joinpath(project, file))
+            end
+            mkdir(joinpath(project, "presentations"))
+            for (name, folder) in presentations
+                cp(folder, joinpath(project, "presentations", name))
+            end
+            rm(site; recursive = true, force = true)
+            run(`$(quarto_jll.quarto()) render $project -M engine:markdown --output-dir $site`)
+        end
+    end
 
     started = Dict{String, Task}()
-    starts = Dict(name => 0 for name in names)
+    starts = Dict(name => 0 for name in keys(presentations))
     guard = ReentrantLock()
-    router = HTTP.Router(HTTP.streamhandler(HTTP.fileserver(joinpath(root, "_site"))))
+    router = HTTP.Router(HTTP.streamhandler(HTTP.fileserver(site)))
     HTTP.register!(router,
         "GET",
         "/api/presentations",
         HTTP.streamhandler() do _
             states = lock(guard) do
-                Dict(map(names) do name
+                Dict(map(collect(keys(presentations))) do name
                     if !haskey(started, name)
                         name => Dict("state" => "stopped", "starts" => starts[name])
                     elseif !istaskdone(started[name])
@@ -165,25 +191,26 @@ function (@main)(arguments)
         "/api/presentations/{name}/restart",
         HTTP.streamhandler() do request
             name = HTTP.getparam(request, "name")
-            name in names || return HTTP.Response(404)
+            haskey(presentations, name) || return HTTP.Response(404)
             lock(guard) do
                 previous = haskey(started, name) ? [started[name]] : Task[]
                 starts[name] += 1
                 started[name] = Threads.@spawn begin
                     waitall(previous; failfast = false, throw = false)
                     foreach(task -> istaskfailed(task) || close(fetch(task)), previous)
-                    Presentation(name)
+                    Presentation(presentations[name])
                 end
             end
             return HTTP.Response(202)
         end)
     HTTP.register!(router, "/presentations/{name}/live/**") do stream
         name = HTTP.getparam(stream.message, "name")
-        name in names || return HTTP.streamhandler(_ -> HTTP.Response(404))(stream)
+        haskey(presentations, name) ||
+            return HTTP.streamhandler(_ -> HTTP.Response(404))(stream)
         task = lock(guard) do
             get!(started, name) do
                 starts[name] += 1
-                Threads.@spawn Presentation(name)
+                Threads.@spawn Presentation(presentations[name])
             end
         end
         if !istaskdone(task) || istaskfailed(task) || !isopen(fetch(task))

@@ -356,6 +356,28 @@ try {
   assert(plotDrawn.cardWas === 'ready' && plotDrawn.sizes.length === 1,
     `the figure of the plot did not draw once, after the card of its slot: ${JSON.stringify(plotDrawn)}`);
 
+  // A figure of a fixed size keeps the size it drew at: the deck shows its frame once it has drawn, with no spinner and
+  // with its canvas at the figure's 300 px.
+  const fixedFrame = `document.querySelector('#a-figure-of-a-fixed-size iframe')`;
+  await evaluate(devtools, `(() => {
+    const viewport = ${fixedFrame}.parentElement;
+    new MutationObserver((_, observer) => {
+      if (!${fixedFrame}.hasAttribute('src') || viewport.classList.contains('lcm-live-loading')) return;
+      observer.disconnect();
+      const page = ${fixedFrame}.contentDocument;
+      const canvas = page.querySelector('output canvas[data-lm-suppress-shortcuts]');
+      window.__fixedShown = { spinner: Boolean(page.querySelector('.wglmakie-spinner')),
+        width: canvas ? Math.round(canvas.getBoundingClientRect().width) : 0 };
+    }).observe(viewport, { attributes: true, attributeFilter: ['class'] });
+  })()`);
+  await evaluate(devtools, `Reveal.slide(Reveal.getIndices(document.querySelector('#a-figure-of-a-fixed-size')).h)`);
+  await waitUntil(devtools, `Boolean(window.__fixedShown)`,
+    'the deck did not show the frame of the figure of a fixed size', coldStart);
+  const fixedShown = await evaluate(devtools, `window.__fixedShown`);
+  assert(!fixedShown.spinner && fixedShown.width === 300,
+    `the deck showed the frame of the figure of a fixed size before it had drawn: ${JSON.stringify(fixedShown)}`);
+  await evaluate(devtools, `Reveal.slide(Reveal.getIndices(document.querySelector('#persistent-live-viewport')).h)`);
+
   // A cell is one card, in its frame and in its placeholder. At two sizes and in both themes, before the echo cell
   // runs: Lato and JuliaMono load in the deck and in the frames, no element of a frame has a serif face, the source
   // has the size of the code of its slide, the editor shows its four lines with no scrollbar, the colors are the
@@ -1207,7 +1229,7 @@ try {
   const previewLoaded = devtools.once("Page.loadEventFired");
   await menuAction(devtools, 'togglePdfExport');
   const pausedProbe = await within(probePaused, coldStart, 'the deck did not load the page of the probe');
-  await waitUntil(devtools, `/· 1 of 4 cells left/.test(${readiness})`,
+  await waitUntil(devtools, `/· 1 of 5 cells left/.test(${readiness})`,
     'the status bar did not count down to the one cell held back', coldStart);
   await devtools.command("Fetch.continueRequest", { requestId: pausedProbe.requestId });
   await devtools.command("Fetch.disable");
@@ -1274,7 +1296,7 @@ try {
         const slides = [...document.querySelectorAll('.slides > section')];
         return !document.querySelector('.pdf-page') &&
           document.documentElement.scrollWidth <= innerWidth &&
-          slides.length === 9 && slides.every(slide => {
+          slides.length === 10 && slides.every(slide => {
             const r = slide.getBoundingClientRect();
             return r.left >= 0 && r.right <= innerWidth && r.width > 500 &&
               Math.abs(r.width / r.height - 16 / 9) < 0.01;
@@ -1300,7 +1322,7 @@ try {
   await navigate(devtools, `${deckUrl}?lcm-print`);
   await waitUntil(devtools, `document.documentElement.dataset.lcmDeckReady === 'true'`, 'the preview did not open');
   pdfs.address = await evaluate(devtools, readiness);
-  assert(pdfs.address === 'PDF preview · 4 of 4 cells shown without their values',
+  assert(pdfs.address === 'PDF preview · 5 of 5 cells shown without their values',
     `the status of the preview opened by its address does not say what its placeholders hold: ${pdfs.address}`);
   await devtools.command("Emulation.setEmulatedMedia", { media: "print" });
   const printStyle = await evaluate(devtools, `(() => {
