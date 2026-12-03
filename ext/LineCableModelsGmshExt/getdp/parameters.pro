@@ -428,7 +428,6 @@ For cable In {0:NumCables-1}
 EndFor
 FEMEarthLayerActive = (MeshWaveEarth < MeshRemoteEarth) && (FEMEarthLayerThickness >= 2*MeshWaveEarth);
 If(!FEMEarthLayerActive) FEMEarthLayerThickness = 0; EndIf
-FEMEarthLayerClippedOrOmitted = (MeshWaveEarth < MeshRemoteEarth) && (FEMEarthLayerThickness < MeshDecayEarth);
 
 // A finite strength is not evidence of outgoing attenuation: reject a
 // non-attenuating non-cutoff case.

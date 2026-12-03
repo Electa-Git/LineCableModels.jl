@@ -277,20 +277,15 @@ Formulation {
 }
 
 Macro FEMSolveBasis
-Evaluate[$FEMConstraintStart = GetWallClockTime[]];
 // Boundary conditions and the gauge are fixed by preprocessing. Only the terminal
 // drive changes, and GenerateRHSGroup evaluates it without a constraint pass.
-Evaluate[$FEMAssemblyStart = GetWallClockTime[]];
 Test[$FEMFirstSolve]{
   Generate[Sys_FEM];
-  Evaluate[$FEMSolveStart = GetWallClockTime[]];
   Solve[Sys_FEM];
 }{
   GenerateRHSGroup[Sys_FEM, Terminals];
-  Evaluate[$FEMSolveStart = GetWallClockTime[]];
   SolveAgain[Sys_FEM];
 }
-Evaluate[$FEMOutputStart = GetWallClockTime[]];
 Return
 
 Macro FEMFieldSystem
@@ -325,7 +320,6 @@ Macro FEMScan
         Evaluate[$FEMBasisTerminal = basis];
         Call FEMSolveBasis;
         PostOperation[FEMAppendRaw~{basis}];
-        Evaluate[$FEMOutputEnd = GetWallClockTime[]];
         If(Continued)
           // FEMAppendRaw has written the column's outputs. The column's solution is the source of the
           // derivative, which then replaces it in the system. The drive of each terminal is zero while
@@ -386,11 +380,9 @@ PostProcessing {
 For basis In {1:NumTerminals}
   ColumnStem = Sprintf["getdp-s%04.0f-b%04.0f", SampleIndex, basis];
   RawZPath = StrCat[RawJobDirectory, "/", ColumnStem, "-Z.tsv"];
-  RawScalarPath = StrCat[RawJobDirectory, "/", ColumnStem, "-Pscalar.tsv"];
   RawPPath = StrCat[RawJobDirectory, "/", ColumnStem, "-P.tsv"];
   RawDZPath = StrCat[RawJobDirectory, "/", ColumnStem, "-dZ.tsv"];
   RawDPPath = StrCat[RawJobDirectory, "/", ColumnStem, "-dP.tsv"];
-  TimingPath = StrCat[RawJobDirectory, "/", ColumnStem, "-timing.tsv"];
   CompletePath = StrCat[RawJobDirectory, "/", ColumnStem, ".done"];
 PostOperation {
   { Name FEMAppendRaw~{basis}; NameOfPostProcessing FEMFields;
@@ -400,20 +392,15 @@ PostOperation {
     Operation {
       DeleteFile[RawZPath];
       DeleteFile[RawPPath];
-      DeleteFile[RawScalarPath];
       Print[voltage_gradient, OnElementsOf VoltageSamplingElements, Format Gmsh,
         StoreInField 100000+basis, File "", NoMesh 0];
       For response_terminal In {1:NumTerminals}
-        // The scalar potential of the response terminal. In a continued run it enters the derivative of Z.
-        Print[ReP, OnRegion Terminal~{response_terminal}, Format Table,
-          File "", StoreInVariable $FEMScalarRe];
-        Print[ImP, OnRegion Terminal~{response_terminal}, Format Table,
-          File "", StoreInVariable $FEMScalarIm];
-        Print[{$FEMSampleIndex,$FEMFrequencyHz,response_terminal,
-            $FEMBasisTerminal,$FEMScalarRe,$FEMScalarIm},
-          Format "%g	%.17g	%g	%g	%.17g	%.17g",
-          File RawScalarPath, AppendToExistingFile 1];
         If(Continued)
+          // The scalar potential of the response terminal enters the derivative of Z.
+          Print[ReP, OnRegion Terminal~{response_terminal}, Format Table,
+            File "", StoreInVariable $FEMScalarRe];
+          Print[ImP, OnRegion Terminal~{response_terminal}, Format Table,
+            File "", StoreInVariable $FEMScalarIm];
           Print[{$FEMScalar~{response_terminal}~{basis} = Complex[$FEMScalarRe, $FEMScalarIm]},
             Format "%g", File ""];
         EndIf
@@ -495,13 +482,6 @@ PostOperation {
     LastTimeStepOnly 1;
     Format Table;
     Operation {
-      Print[{$FEMSampleIndex, $FEMBasisTerminal,
-          $FEMAssemblyStart - $FEMConstraintStart,
-          $FEMSolveStart - $FEMAssemblyStart,
-          $FEMOutputStart - $FEMSolveStart,
-          $FEMOutputEnd - $FEMOutputStart, $FEMFirstSolve},
-        Format "%g	%g	%.17g	%.17g	%.17g	%.17g	%g",
-        File TimingPath];
       // Written last, after the raw outputs have closed.
       Print[{$FEMSampleIndex, $FEMFrequencyHz, $FEMBasisTerminal, NumTerminals},
         Format "%g	%.17g	%g	%g", File CompletePath];

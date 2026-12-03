@@ -75,9 +75,24 @@
                 line = only(filter(startswith("FEMStripDepth~{0} = "), lines))
                 @test isapprox(parse(Float64, match(r"= (.*);$", line)[1]), 0.45 * across;
                     rtol = 1e-12)
-                metadata = readlines(joinpath(retained, "logs", "sample-0001-mesh-metadata.txt"))
-                line = only(filter(startswith("region_mesh_sizes_m "), metadata))
-                @test isapprox(parse(Float64, last(split(line))), target; rtol = 1e-12)
+                # The native files size the region from the model data of the run.
+                entry = joinpath(folder, "entry.geo")
+                write(entry,
+                    "Include \"$(joinpath(retained, "input", "model_data.pro"))\";\n" *
+                    "Include \"$(joinpath(retained, "input", "getdp", "parameters.pro"))\";\n")
+                gmsh.initialize(String[], false, false)
+                try
+                    for (name, number) in (("FrequencyHz", 0.1), ("GammaRe", 0.0),
+                        ("GammaIm", 0.0), ("EarthSigma", 0.01), ("EarthEpsR", 10.0),
+                        ("EarthMuR", 1.0))
+                        gmsh.parser.setNumber(name, [number])
+                    end
+                    gmsh.parser.parse(entry)
+                    @test isapprox(only(gmsh.parser.getNumber("RegionSize_0")), target;
+                        rtol = 1e-12)
+                finally
+                    gmsh.finalize()
+                end
                 resistance = 1.7241e-8 / area(shape) + 2π * 0.1 * LineCableModels.μ₀ / 8
                 @test abs(real(result.Z[1, 1, 1]) / resistance - 1) <= 2e-3
             end
@@ -401,7 +416,6 @@
                     index = lpad(k, 4, '0')
                     @test isfile(joinpath(retained, "mesh", "sample-$index.msh"))
                     @test isfile(joinpath(retained, "logs", "sample-$index-gmsh.log"))
-                    @test isfile(joinpath(retained, "logs", "sample-$index-mesh-metadata.txt"))
                     @test isfile(joinpath(retained, "logs", "sample-$index-getdp.log"))
                     for b in 1:n, suffix in (".done", "-Z.tsv", "-P.tsv")
 

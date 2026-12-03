@@ -359,9 +359,6 @@ For region In {0:NumPhysicalRegions-1}
     FEMBulkGroupSurfaces~{FEMGroup}() += {FEMConductorBulkSurfaces~{region}()};
     // The strips of the region take its layer count on their spokes.
     FEMConductorLayers~{region} = FEMLayers;
-    // These passive constants are also retained for mesh-parity inspection.
-    FEMConductorDelta~{region} = FEMDelta; FEMConductorFirst~{region} = FEMFirst;
-    FEMConductorExtent~{region} = FEMExtent; FEMConductorBulk~{region} = FEMBulk;
   EndIf
 EndFor
 // The size grows with the distance to the skin by the growth ratio for each element crossed.
@@ -683,46 +680,3 @@ For medium In {0:1}
 EndFor
 FEMField = FEMNextField; FEMNextField += 1; Field[FEMField] = Min; Field[FEMField].FieldsList = {FEMBackground()};
 Background Field = FEMField;
-
-// Native values are recorded for inspection; Julia never reconstructs them.
-If(Exists(MeshMetadataPath))
-  Printf("pml_ppw_clamp_bounds %.17g %.17g",PmlPPWClampMin,PmlPPWClampMax) > MeshMetadataPath;
-  Printf("pml_medium_points_per_wavelength %.17g %.17g",FEMPmlPPW~{0},FEMPmlPPW~{1}) >> MeshMetadataPath;
-  Printf("physical_domain_halfwidth_m %.17g",DomainHalfwidth) >> MeshMetadataPath;
-  Printf("measurement_line_size_factor %.17g",MeasurementLineSizeFactor) >> MeshMetadataPath;
-  Printf("pml_thickness_m %.17g %.17g %.17g",PmlSideThickness,PmlTopThickness,PmlBottomThickness) >> MeshMetadataPath;
-  Printf("minimum_mesh_size_m %.17g",Mesh.MeshSizeMin) >> MeshMetadataPath;
-  Printf("domain_mesh_size_m %.17g",MeshBulk) >> MeshMetadataPath;
-  Printf("earth_interface_layer %.17g %g",FEMEarthLayerThickness,FEMEarthLayerClippedOrOmitted) >> MeshMetadataPath;
-  Printf("air_excited %g",FEMAirExcited) >> MeshMetadataPath;
-  Printf("interface_mesh_size_m %.17g",MeshInterface) >> MeshMetadataPath;
-  Printf("exterior_mesh_sizes_m %.17g %.17g",MeshRemoteAir,MeshRemoteEarth) >> MeshMetadataPath;
-  Printf("exterior_start_radius_m %.17g",MeshExteriorStart) >> MeshMetadataPath;
-  Printf("wave_mesh_sizes_m %.17g %.17g",MeshWaveAir,MeshWaveEarth) >> MeshMetadataPath;
-  Printf("wave_decay_radii_m %.17g %.17g",MeshDecayAir,MeshDecayEarth) >> MeshMetadataPath;
-  Printf("adjacent_growth_factor %.17g",MeshGrowth) >> MeshMetadataPath;
-  Printf("pml_eta %.17g %.17g %.17g",PmlSideEta,PmlTopEta,PmlBottomEta) >> MeshMetadataPath;
-  Printf("pml_strength %.17g %.17g %.17g",PmlSideStrength,PmlTopStrength,PmlBottomStrength) >> MeshMetadataPath;
-  Printf("transverse_wavenumbers %.17g %.17g %.17g %.17g",FEMKappaA~{0},FEMKappaB~{0},FEMKappaA~{1},FEMKappaB~{1}) >> MeshMetadataPath;
-  Printf("cutoff_flags %g %g",FEMCutoff~{0},FEMCutoff~{1}) >> MeshMetadataPath;
-  Printf("sizing_floor_flags %g %g",FEMPmlFloorActive~{0},FEMPmlFloorActive~{1}) >> MeshMetadataPath;
-  Printf("pml_effective_layers %g %g %g",FEMPmlSideLayers,FEMPmlTopLayers,FEMPmlBottomLayers) >> MeshMetadataPath;
-  Printf("pml_side_attenuation %.17g %.17g",FEMPmlSideAttenuation~{0},FEMPmlSideAttenuation~{1}) >> MeshMetadataPath;
-  Printf("pml_top_attenuation %.17g",FEMPmlTopAttenuation) >> MeshMetadataPath;
-  Printf("pml_bottom_attenuation %.17g",FEMPmlBottomAttenuation) >> MeshMetadataPath;
-  Printf("pml_side_net_attenuation %.17g %.17g",FEMPmlSideNetAttenuation~{0},FEMPmlSideNetAttenuation~{1}) >> MeshMetadataPath;
-  Printf("pml_top_net_attenuation %.17g",FEMPmlTopNetAttenuation) >> MeshMetadataPath;
-  Printf("pml_bottom_net_attenuation %.17g",FEMPmlBottomNetAttenuation) >> MeshMetadataPath;
-  For region In {0:NumPhysicalRegions-1}
-    Printf("region_mesh_sizes_m %.17g",RegionSize~{region}) >> MeshMetadataPath;
-  EndFor
-  For cable In {0:NumCables-1}
-    Printf("cable_outer_mesh_sizes_m %.17g",CableSize~{cable}) >> MeshMetadataPath;
-    Printf("cable_interface_mesh_sizes_m %.17g",MeshCableInterface~{cable}) >> MeshMetadataPath;
-  EndFor
-  For region In {0:NumPhysicalRegions-1}
-    If(FEMConductor~{region})
-      Printf("conductor_targets %.17g %.17g %.17g %.17g",FEMConductorDelta~{region},FEMConductorFirst~{region},FEMConductorExtent~{region},FEMConductorBulk~{region}) >> MeshMetadataPath;
-    Else Printf("conductor_targets null") >> MeshMetadataPath; EndIf
-  EndFor
-EndIf

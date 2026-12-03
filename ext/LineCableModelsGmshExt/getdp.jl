@@ -294,10 +294,9 @@ function run_gmsh(path::AbstractString, model::FieldModel, samples,
         (; stem, arguments) = mesh
         folder = joinpath(path, "work", stem)
         mkpath(folder)
-        # Gmsh writes the mesh in the folder of the process. A native file resolves the path of
-        # the metadata from its own folder, `input/getdp`.
+        # Gmsh writes the mesh in the folder of the process.
         return Cmd(
-            `$(Gmsh.gmsh_jll.gmsh()) ../../input/getdp/model.geo $arguments -setstring MeshMetadataPath ../../work/$stem/mesh-metadata.txt -2 -o model.msh -v $(options.gmsh_verbosity)`;
+            `$(Gmsh.gmsh_jll.gmsh()) ../../input/getdp/model.geo $arguments -2 -o model.msh -v $(options.gmsh_verbosity)`;
             dir = folder)
     end
     logs = [joinpath(path, "logs", mesh.stem * "-gmsh.log") for mesh in meshes]
@@ -319,8 +318,6 @@ function run_gmsh(path::AbstractString, model::FieldModel, samples,
             error("$message, log $log\n" * sprint(showerror, exception) * "\n$tail")
         end
         mv(msh, joinpath(path, "mesh", mesh.stem * ".msh"))
-        mv(joinpath(folder, "mesh-metadata.txt"),
-            joinpath(path, "logs", mesh.stem * "-mesh-metadata.txt"))
     end
     return meshes
 end
