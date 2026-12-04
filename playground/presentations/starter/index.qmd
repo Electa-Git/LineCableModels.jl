@@ -1,6 +1,6 @@
 ---
 title: "Presentation title"
-subtitle: "LineCableModels playground"
+subtitle: "LineCableModels.jl Playground"
 description: "The smallest complete presentation, to copy when a new one starts."
 image: ../../assets/logo.svg
 format:

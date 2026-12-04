@@ -49,7 +49,12 @@ class DevTools {
 
   command(method, params = {}) {
     const id = ++this.sequence;
-    const result = new Promise((resolve, reject) => this.pending.set(id, { resolve, reject }));
+    // The socket rejects a failed command apart from its call. The error then names the line of the gate that sent it.
+    const caller = new Error(method);
+    const result = new Promise((resolve, reject) => this.pending.set(id, { resolve, reject: error => {
+      error.stack += '\n--- called from ' + caller.stack + '\n--- params ' + JSON.stringify(params).slice(0, 300);
+      reject(error);
+    } }));
     this.socket.send(JSON.stringify({ id, method, params }));
     return result;
   }
@@ -83,24 +88,36 @@ async function evaluate(devtools, expression) {
   return result.result.value;
 }
 
+// A deck sets the routes of its first frames as it opens, and their pages can delay its load event while Julia starts.
+// So the navigation ends with the document, and each check then waits for what it reads.
 async function navigate(devtools, url) {
-  const loaded = devtools.once("Page.loadEventFired");
+  const failure = new Error(`page load timed out: ${url}`);
+  const loaded = devtools.once("Page.domContentEventFired");
   await devtools.command("Page.navigate", { url });
   let timer;
   try {
-    await Promise.race([
-      loaded,
-      new Promise((_, reject) => { timer = setTimeout(
-        () => reject(new Error(`page load timed out: ${url}`)), 15_000,
-      ); }),
-    ]);
+    await Promise.race([loaded, new Promise((_, reject) => { timer = setTimeout(reject, 15_000); })]);
+  } catch (_) {
+    // The address and the state of the document say whether the navigation committed and how far the document came.
+    const page = await Promise.race([
+      evaluate(devtools, `({ address: location.href, state: document.readyState })`),
+      new Promise(resolve => setTimeout(() => resolve('no answer within 2 s'), 2_000)),
+    ]).catch(error => error.message);
+    failure.message += `; the page: ${JSON.stringify(page)}`;
+    throw failure;
   } finally { clearTimeout(timer); }
 }
 
 async function waitUntil(devtools, expression, message, timeout = 15_000) {
   const deadline = Date.now() + timeout;
   while (Date.now() < deadline) {
-    if (await evaluate(devtools, expression)) return;
+    // A navigation that the condition waits for ends a look in flight with "Inspected target navigated or closed". The
+    // next look reads the new page.
+    const met = await evaluate(devtools, expression).catch(error => {
+      if (error.message === 'Inspected target navigated or closed') return false;
+      throw error;
+    });
+    if (met) return;
     await new Promise(resolve => setTimeout(resolve, 75));
   }
   throw new Error(message);
@@ -193,8 +210,16 @@ async function assertGeometry(devtools, width, height) {
 }
 
 async function click(devtools, selector) {
-  await waitUntil(devtools, `document.getAnimations().every(a => a.playState !== 'running')`,
-    'click target is still moving');
+  // The click lands on the target once no animation runs on it or on an element that holds it, and nothing covers its
+  // center. An animation of a pseudo-element, such as the bar of a card whose process warms up, moves no element.
+  await waitUntil(devtools, `(node => {
+    if (!node) return false;
+    const r = node.getBoundingClientRect();
+    return node.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) &&
+      document.getAnimations().every(a => a.playState !== 'running' ||
+        a.effect?.pseudoElement || !a.effect?.target?.contains(node));
+  })(document.querySelector(${JSON.stringify(selector)}))`,
+  'click target is still moving or covered');
   const point = await evaluate(devtools, `(() => {
     const node = document.querySelector(${JSON.stringify(selector)});
     if (!node) throw new Error('Missing click target');
@@ -229,12 +254,34 @@ const devtools = new DevTools(target.webSocketDebuggerUrl);
 await devtools.connect();
 await devtools.command("Page.enable");
 await devtools.command("Runtime.enable");
+// A crash of the page's renderer ends each pending command with "Inspected target navigated or closed". The gate says
+// so when Chrome reports it.
+await devtools.command("Inspector.enable");
+devtools.once("Inspector.targetCrashed")
+  .then(() => console.error(`the page's renderer crashed at ${new Date().toISOString()}`));
 await devtools.command("Network.enable");
 await devtools.command("Network.setCacheDisabled", { cacheDisabled: true });
 await devtools.command("Emulation.setEmulatedMedia", { media: "" });
 
 try {
+  // The lists open the starter, whose frame would start its process. The request of its page fails meanwhile, so that
+  // the process of the starter starts from its card on the landing page.
+  await devtools.command("Fetch.enable", { patterns: [{ urlPattern: `${baseUrl}/presentations/starter/live/*` }] });
+  let listing = true;
+  const refused = (async () => {
+    while (listing) {
+      const paused = await Promise.race([devtools.once("Fetch.requestPaused"),
+        new Promise(resolve => setTimeout(resolve, 250))]);
+      if (paused) {
+        await devtools.command("Fetch.failRequest", { requestId: paused.requestId, errorReason: "BlockedByClient" })
+          .catch(() => { /* The page of the request has gone. */ });
+      }
+    }
+  })();
   await assertIncrementalLists({devtools, baseUrl, evaluate, navigate, waitUntil, assert});
+  listing = false;
+  await refused;
+  await devtools.command("Fetch.disable");
   await setViewport(devtools, 1920, 1080);
   await navigate(devtools, deckUrl);
   await waitUntil(devtools,
@@ -400,6 +447,7 @@ try {
       const [box, place] = [canvas, canvas?.parentElement.parentElement].map(node => node?.getBoundingClientRect());
       resolve({ loading: Boolean(document.querySelector('section.present .lcm-live-loading')),
         spinner: Boolean(page.querySelector('.wglmakie-spinner')), canvas: Boolean(canvas),
+        size: canvas && [canvas.width, canvas.height],
         box: box && [box.width, box.height], place: place && [place.width, place.height] });
     });
   })`);
@@ -655,6 +703,8 @@ try {
   await evaluate(devtools, runEcho);
   await waitUntil(devtools, `${echoState}.busy === 'false' && ${echoState}.text.startsWith('100×100')`,
     'the echo cell did not show the 100 × 100 matrix', 30_000);
+  // The page counts the lines that it hides once its output has laid out, a frame after the text.
+  await waitUntil(devtools, `${echoState}.fold !== ''`, 'the 100 × 100 matrix did not fold');
   states.matrix = await evaluate(devtools, echoState);
   states.matrix.free = await evaluate(devtools, `(() => {
     const viewport = ${cellFrame}.parentElement;
@@ -846,6 +896,15 @@ try {
   assert(persistentAfter.enterCount >= 1 && persistentAfter.visible,
     `child did not receive slide lifecycle messages: ${JSON.stringify(persistentAfter)}`);
 
+  // In the overview a frame lays out no more, and the plot keeps the canvas that it drew for its slide. The deck loads
+  // the plot's frame in the order of the slides, and the plot has drawn once its frame loads no more.
+  await waitUntil(devtools, `${plotFrame}.dataset.lcmState === 'ready' &&
+    !document.querySelector('#persistent-live-viewport .lcm-live-loading')`,
+  "the plot did not draw before the overview", coldStart);
+  const plotCanvas = await evaluate(devtools, `(() => {
+    const canvas = ${plotFrame}.contentDocument.querySelector('output canvas[data-lm-suppress-shortcuts]');
+    return [canvas.width, canvas.height];
+  })()`);
   await menuAction(devtools, 'overview');
   await waitUntil(devtools,
     `document.querySelector('.reveal')?.classList.contains('overview') &&
@@ -858,7 +917,7 @@ try {
     return {
       slides: slides.length,
       visibleSlides: slides.filter(slide => getComputedStyle(slide).display !== 'none').length,
-      hiddenFrames: frames.filter(frame => getComputedStyle(frame).visibility === 'hidden').length,
+      hiddenFrames: frames.filter(frame => getComputedStyle(frame).display === 'none').length,
       visiblePlaceholders: placeholders.filter(node => getComputedStyle(node).display !== 'none').length,
       warning: Boolean(document.querySelector('.lcm-deck-warning'))
     };
@@ -911,6 +970,13 @@ try {
     restoredOverview.frameVisible && restoredOverview.placeholderHidden &&
     restoredOverview.retained === "retained" && restoredOverview.aligned,
     `overview exit did not restore the live slide: ${JSON.stringify(restoredOverview)}`);
+  const plotAfterOverview = await entered('#persistent-live-viewport');
+  assert(!plotAfterOverview.loading && !plotAfterOverview.spinner &&
+    JSON.stringify(plotAfterOverview.size) === JSON.stringify(plotCanvas) &&
+    [0, 1].every(n => Math.abs(plotAfterOverview.box[n] - plotAfterOverview.place[n]) <= 1),
+  `the plot did not keep its canvas of ${JSON.stringify(plotCanvas)} through the overview: ` +
+    JSON.stringify(plotAfterOverview));
+  await evaluate(devtools, `Reveal.slide(${persistentBefore.indices.h})`);
 
   // During a print, the placeholder of the probe holds the image of its canvas, which the page gave within the message
   // of the print. After it, the placeholder holds its line again.
@@ -1214,10 +1280,28 @@ try {
   assert(await evaluate(devtools, `[...document.querySelectorAll('.lcm-deck-status button')]
       .some(button => button.textContent === 'Restart Julia' && !button.hidden)`),
     'the stopped process shows no restart button');
+  // The restart happens on the plot's slide, whose frames load again and take the server's page while the process
+  // starts. The deck leaves that slide before the process runs: its frames then wait for the pages of their cells with
+  // the slide laid out, unseen, and the slide shows its figure as drawn when it enters again.
+  await evaluate(devtools, `Reveal.slide(Reveal.getIndices(document.querySelector('#persistent-live-viewport')).h)`);
   await evaluate(devtools, `[...document.querySelectorAll('.lcm-deck-status button')]
     .find(button => button.textContent === 'Restart Julia').click()`);
+  await waitUntil(devtools, `${plotFrame}.dataset.lcmState === 'ready' &&
+    ${plotFrame}.contentDocument?.querySelector('.lc-widget-shell') &&
+    !${plotFrame}.contentDocument.querySelector('.lc-widget-shell output')`,
+  "the plot's frame did not take the server's page while the process started", coldStart);
+  await evaluate(devtools, `Reveal.slide(0)`);
   await waitUntil(devtools, `${readiness}.includes('Julia running')`,
     'the restart did not bring the process back', coldStart);
+  await waitUntil(devtools, `${plotFrame}.dataset.lcmState === 'ready' &&
+    ${plotFrame}.contentDocument.querySelector('output canvas[data-lm-suppress-shortcuts]') &&
+    getComputedStyle(document.querySelector('#persistent-live-viewport')).display === 'none'`,
+  "the plot's frame did not load the page of its cell with its slide laid out, unseen", coldStart);
+  const plotAfterRestart = await entered('#persistent-live-viewport');
+  assert(!plotAfterRestart.loading && !plotAfterRestart.spinner && plotAfterRestart.box[0] > 0 &&
+    [0, 1].every(n => Math.abs(plotAfterRestart.box[n] - plotAfterRestart.place[n]) <= 1),
+  `the plot's slide, left while the process started, did not show its figure as drawn: ` +
+    JSON.stringify(plotAfterRestart));
   const restarted = execSync(worker).toString().trim().split("\n");
   assert(restarted.length === 1 && restarted[0] !== workers[0],
     `after the restart the specimen has the processes ${restarted.join(", ")}; the killed one was ${workers[0]}`);
@@ -1262,6 +1346,15 @@ try {
       })]);
     } finally { clearTimeout(timer); }
   };
+  // The preview has opened once the main frame has navigated to its address and loaded it. A load event alone is no
+  // sign of it: the deck's own comes once the pages of its first frames have loaded, which can be after the PDF menu.
+  const previewOpened = async () => {
+    for (;;) {
+      const { frame } = await devtools.once("Page.frameNavigated");
+      if (!frame.parentId && new URL(frame.url).searchParams.has('lcm-print')) break;
+    }
+    await devtools.once("Page.loadEventFired");
+  };
   const firstSlide = `document.documentElement?.dataset.lcmDeckReady === 'true' && Reveal.getIndices().h === 0`;
   // The cells of a process that has just started reach their values together, once WGLMakie has loaded. The gate holds
   // back the page of the probe, which the deck loads from its open, until the status bar gives it as the one cell left.
@@ -1279,7 +1372,7 @@ try {
       sessionStorage.setItem('lcm-gate-countdown', JSON.stringify(seen));
     }).observe(status, { childList: true, characterData: true, subtree: true });
   })()`);
-  const previewLoaded = devtools.once("Page.loadEventFired");
+  const previewLoaded = previewOpened();
   await menuAction(devtools, 'togglePdfExport');
   await waitUntil(devtools, `/· 1 of 5 cells left/.test(${readiness})`,
     'the status bar did not count down to the one cell held back', coldStart);
@@ -1349,7 +1442,8 @@ try {
       if (paused) scene(paused);
     }
   })();
-  const deckLoaded = devtools.once("Page.loadEventFired");
+  // The pages of the deck's first frames, held here, can delay its load event, as for `navigate`.
+  const deckLoaded = devtools.once("Page.domContentEventFired");
   for (const type of ["keyDown", "keyUp"]) {
     await devtools.command("Input.dispatchKeyEvent", { type, key: "e", code: "KeyE", windowsVirtualKeyCode: 69 });
   }
@@ -1358,7 +1452,7 @@ try {
   await print("direct-print.pdf");
   printing = false;
   cellPages.splice(0).forEach(release);
-  const figuresPreview = devtools.once("Page.loadEventFired").then(() => { previewOpen = true; });
+  const figuresPreview = previewOpened().then(() => { previewOpen = true; });
   await menuAction(devtools, 'togglePdfExport');
   for (const deadline = Date.now() + coldStart; !previewOpen;) {
     const left = `/· ${sceneRoutes.length} of \\d+ cells left/.test(${readiness}) &&
@@ -1410,7 +1504,7 @@ try {
     document.querySelector('section.present iframe')?.dataset.lcmState === 'ready' &&
     !document.querySelector('section.present .lcm-live-loading')`, "the starter's live slide did not show its cell",
   coldStart);
-  const starterPreview = devtools.once("Page.loadEventFired");
+  const starterPreview = previewOpened();
   await menuAction(devtools, 'togglePdfExport');
   await within(starterPreview, coldStart, "the PDF menu did not open the starter's preview");
   await waitUntil(devtools, `document.documentElement?.dataset.lcmDeckMode === 'static' &&
@@ -1420,6 +1514,38 @@ try {
     .map(value => [Math.round(value.offsetHeight), value.scrollHeight])`);
   assert(pdfs.values.length && pdfs.values.every(([height, content]) => height >= content - 1),
     `the preview cuts the value under the source of a cell: ${JSON.stringify(pdfs.values)}`);
+
+  // Once the frames of a deck hold 12 canvases of WGLMakie, a frame of another slide loads on its slide alone. A script
+  // that runs before the deck's own gives the first frame that is ready 12 more such canvases, before the deck takes
+  // its readiness. The deck then loads no frame of another slide ahead, and a slide loads its frame as it enters.
+  const { identifier: capped } = await devtools.command("Page.addScriptToEvaluateOnNewDocument", { source: `
+    if (window.top === window) {
+      let given = false;
+      addEventListener('message', event => {
+        if (given || event.data?.type !== 'lcm:child-ready') return;
+        given = true;
+        const page = event.source.document;
+        for (let n = 0; n < 12; n++) {
+          const canvas = page.createElement('canvas');
+          canvas.dataset.lmSuppressShortcuts = 'true';
+          page.body.append(canvas);
+        }
+      });
+    }` });
+  await navigate(devtools, deckUrl);
+  await devtools.command("Page.removeScriptToEvaluateOnNewDocument", { identifier: capped });
+  await waitUntil(devtools, `document.documentElement?.dataset.lcmDeckReady === 'true' &&
+    (loaded => loaded.length >= 2 && loaded.every(frame => frame.dataset.lcmState === 'ready'))(
+      [...document.querySelectorAll('iframe[data-lcm-src]')].filter(frame => frame.hasAttribute('src')))`,
+  'the deck did not load its first frames', coldStart);
+  await new Promise(resolve => setTimeout(resolve, 3000));
+  const cap = await evaluate(devtools, `[...document.querySelectorAll('iframe[data-lcm-src]')]
+    .filter(frame => frame.hasAttribute('src')).map(frame => frame.dataset.lcmSrc)`);
+  assert(cap.length === 2 && !cap.includes(await evaluate(devtools, `${probeFrame}.dataset.lcmSrc`)),
+    `the deck loaded frames ahead beyond 12 canvases: ${JSON.stringify(cap)}`);
+  await evaluate(devtools, `Reveal.slide(Reveal.getIndices(document.querySelector('#a-figure-of-a-fixed-size')).h)`);
+  await waitUntil(devtools, `document.querySelector('#a-figure-of-a-fixed-size iframe').dataset.lcmState === 'ready'`,
+    'a slide entered beyond 12 canvases did not load its frame', coldStart);
 
   for (const mode of ["view=print", "print-pdf", "lcm-print", "receiver"]) {
     await navigate(devtools, `${deckUrl}?${mode}`);
@@ -1571,7 +1697,7 @@ try {
   await waitUntil(devtools, `${echoState}.busy === 'false' && ${echoState}.text === ''`,
     'the echo cell did not empty its output');
   await evaluate(devtools, `${ace}.setValue('push!(seen, 1);', 1)`);
-  const emptyPreview = devtools.once("Page.loadEventFired");
+  const emptyPreview = previewOpened();
   await menuAction(devtools, 'togglePdfExport');
   await within(emptyPreview, 60_000, 'the PDF menu did not open the preview after a short run with an empty output');
   await showEcho('the echo cell did not show after the preview');

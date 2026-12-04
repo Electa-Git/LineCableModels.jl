@@ -9,7 +9,7 @@ format:
     menu: true
     notes: true
     slide-number: c/t
-    footer: "LineCableModels playground · non-magnetic armour showcase"
+    footer: "LineCableModels.jl Playground · non-magnetic armour showcase"
 ---
 
 ## Steel or stainless steel armour wires

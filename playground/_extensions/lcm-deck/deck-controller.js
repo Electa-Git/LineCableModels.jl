@@ -244,10 +244,16 @@
   // A frame of the slide shown loads at once. A frame of another slide loads while fewer than two such frames wait for
   // their page. The worker runs one cell at a time and serves the page of a cell once its run has ended. Chrome opens
   // six connections to one host, and the frames of the slide shown and the deck's own requests pass meanwhile.
+  //
+  // Chrome keeps 16 WebGL contexts in the frames of a tab, one for each canvas of WGLMakie, and loses the oldest
+  // beyond them. A frame of another slide also waits once the frames hold 12 such canvases, which leaves 4 to the
+  // slide shown. It then loads on its slide.
   function load(frame) {
     if (overview || frame.hasAttribute('src') || frame.dataset.lcmState !== 'loading' || waits(frame)) return;
-    if (!activeFrames().includes(frame) && frames.filter(other => !activeFrames().includes(other) &&
-      other.hasAttribute('src') && !settled(other)).length >= 2) return;
+    const canvases = frames.reduce((sum, other) =>
+      sum + (other.contentDocument?.querySelectorAll('canvas[data-lm-suppress-shortcuts]').length ?? 0), 0);
+    if (!activeFrames().includes(frame) && (canvases >= 12 || frames.filter(other =>
+      !activeFrames().includes(other) && other.hasAttribute('src') && !settled(other)).length >= 2)) return;
     frame.src = frame.dataset.lcmSrc;
     timeouts.set(frame, setInterval(() => {
       if (readyFrames.has(frame) || julia === 'starting' || julia === 'running') return;
@@ -596,6 +602,17 @@
         slide.append(number);
       });
       deck.on('slidechanged', event => {
+        // A frame of the slide shown takes the server's page. Once its slide no longer shows, it waits for the page of
+        // its cell as a frame of another slide does.
+        const waiting = slideFrames(event.previousSlide).filter(frame => readyFrames.has(frame) &&
+          frame.contentDocument?.querySelector('.lc-widget-shell') &&
+          !frame.contentDocument.querySelector('.lc-widget-shell output'));
+        waiting.forEach(frame => {
+          readyFrames.delete(frame);
+          frame.dataset.lcmState = 'loading';
+          frame.parentElement.classList.add('lcm-live-loading');
+        });
+        if (waiting.length) activate(event.previousSlide);
         slideFrames(event.previousSlide).forEach(frame => send(frame, 'lcm:slide-leave'));
         activate(event.currentSlide);
         if (!overview) slideFrames(event.currentSlide).forEach(frame => send(frame, 'lcm:slide-enter'));
@@ -622,17 +639,13 @@
       root.dataset.lcmDeckReady = 'true';
     };
     initialize();
-    // A new start of the process ends its earlier sessions. The loaded frames of the slide shown then load their route
-    // again. The other loaded frames go back to no page and load again, as from the open of the deck.
+    // A new start of the process ends its earlier sessions. Each loaded frame then goes back to no page and loads again,
+    // as from the open of the deck.
     if (frames.length && presentation && !staticMode) setInterval(async () => {
       try {
         const answer = (await (await fetch('/api/presentations')).json())[presentation];
         if (answer.starts > starts && deck) {
           frames.filter(frame => frame.hasAttribute('src')).forEach(frame => {
-            if (activeFrames().includes(frame)) {
-              frame.src = frame.dataset.lcmSrc;
-              return;
-            }
             clearInterval(timeouts.get(frame));
             readyFrames.delete(frame);
             frame.removeAttribute('src');

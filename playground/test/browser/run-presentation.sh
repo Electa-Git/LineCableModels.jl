@@ -41,6 +41,10 @@ cleanup() {
         echo "Last lines of the server's log:" >&2
         tail -n 40 "${TEST_DIR}/server.log" >&2
     fi
+    if [[ "${status}" -ne 0 && -f "${TEST_DIR}/chrome.log" ]]; then
+        echo "Last lines of Chrome's log:" >&2
+        tail -n 40 "${TEST_DIR}/chrome.log" >&2
+    fi
     rm -rf -- "${TEST_DIR}"
 }
 trap cleanup EXIT HUP INT TERM

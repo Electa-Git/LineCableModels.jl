@@ -1,4 +1,4 @@
-# LineCableModels playground
+# LineCableModels.jl Playground
 
 The playground is a Quarto website of presentations. Each presentation is a
 folder `presentations/<name>/` with an `index.qmd`, and the landing page,
@@ -138,7 +138,8 @@ The status bar at the bottom reports whether the presentation and the live
 frames of the slide have loaded, and whether a resize has ended. In a
 presentation with cells, the bar also gives the state of the Julia process, as
 in `Ready · Julia running`. The **Restart Julia** button of the bar ends the
-process and starts it again. The overview and the PDF preview hide the button.
+process and starts it again. The frames then load as at the open of the
+presentation. The overview and the PDF preview hide the button.
 
 Each slide shows its number in the right corner of its lower margin, larger
 than the text of the slide. The number stands on the slide in the overview, in
@@ -273,9 +274,10 @@ to `deck.lua`. A cell takes two attributes, each `true` or `false`: `autorun`,
 `deck.lua` turns each cell into a live frame that loads `live/cells/<n>`
 relative to the page, where `n` counts the cells of the presentation from 1.
 The frame's placeholder takes its place in the speaker view, the overview, the
-PDF preview and print, where it holds what the cell showed. It also shows when
-the frame's route fails to give a playground page within 15 s, while the
-process neither starts nor runs. The status bar then reads `Live view
+PDF preview and print, where it holds what the cell showed. The frame then lays
+out no more. A figure there keeps the canvas that it drew. The placeholder also
+shows when the frame's route fails to give a playground page within 15 s, while
+the process neither starts nor runs. The status bar then reads `Live view
 unavailable`.
 
 The frame of a cell that shows text takes the height of its page. At most, it
@@ -299,6 +301,12 @@ shown load at once. The others load in the order of the slides, while fewer
 than two of them wait for their page: the worker runs one cell at a time, and
 the browser opens six connections to one host. A slide that the audience turns
 to before its frames have loaded loads them at once.
+
+Chrome keeps 16 WebGL contexts in the frames of a tab, one for each figure of
+WGLMakie, and loses the oldest beyond them: its canvas goes blank. Once the
+frames hold 12 figures, the frames of the other slides load on their slide,
+and 4 contexts remain for the slide shown. A presentation that shows more than
+16 figures loses the first of them.
 
 A slide that does not show lays out, unseen, while a frame of it loads, so that
 a figure there draws at its size. Its frames count as loaded once each shows the
@@ -576,6 +584,7 @@ points in it.
 - The probe's slide, entered while the gate holds back its page from the deck's open: the status bar reads `Loading
   live view…`, and the laser works.
 - A frame that keeps its Bonito session across slides and through the overview.
+- The plot, which keeps the canvas it drew for its slide through the overview.
 - The overview and the PDF preview, opened by real clicks in the menu.
 - The probe's page at two display sizes, which does not scroll and shows the status line and the canvas's bottom edge.
 - Exact clicks on the canvas probe at two display sizes, and the laser over the frame.
@@ -584,6 +593,7 @@ points in it.
 - `kill -9` of the specimen's process, and `Julia stopped` in the status bar within 5 s.
 - The slides, a math note and the laser, which still work without the process.
 - The restart, which leaves one process of the specimen, with a new PID.
+- The plot's slide, left while the restarted process starts, which shows its figure as drawn when it enters again.
 - The placeholder of the probe, which shows the image of its canvas during a print of the deck, and its line after it.
 - The deck opened on its first slide. Its PDF menu counts the cells left down to the probe, whose page the gate
   delays from the deck's open. The preview then opens with every cell at its value, and each figure in the box it
@@ -592,6 +602,8 @@ points in it.
 - The preview opened again from the first slide, while the gate delays the scenes of the two figures. Each figure
   shows as it drew at its box, and the figure of a fixed size keeps its 300 × 200.
 - The plot in that preview, at the height that its card leaves, and each value under a source, whole.
+- The deck whose first frame holds 12 canvases of WGLMakie, which then loads the frames of other slides on their
+  slides only, and a slide that loads its frame as it enters.
 - The PDF preview, `?view=print`, `?print-pdf` and the speaker view's `?receiver`, with each frame's placeholder in its place.
 - The number of each slide on its page in the PDF preview, `?view=print` and `?print-pdf`, and no placeholder that
   scrolls.

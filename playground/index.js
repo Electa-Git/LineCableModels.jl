@@ -96,12 +96,16 @@
         tabs.append(tab);
         panel.hidden = false;
       }
-      // The log is read while the process warms up, and once more when its state changes, for its last lines.
+      // The panel reads the log of the process that it shows at each update. The server copies the error stream to
+      // the file in a task of its own. It can write the last lines of the warm-up there after the state reads running.
+      // The page reads the log of another process while that process warms up, for the last line of its card, and
+      // when its state changes.
       const changed = shownStates[name] !== state(states[name]);
       shownStates[name] = state(states[name]);
-      if (changed || shownStates[name] === 'starting') {
+      if (changed || shownStates[name] === 'starting' || name === selected) {
+        const before = logs[name];
         await fetchLog(name);
-        if (name === selected) showLog();
+        if (name === selected && (changed || logs[name] !== before)) showLog();
       }
       render(name);
     }

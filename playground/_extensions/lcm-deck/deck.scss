@@ -181,7 +181,8 @@ html.lcm-static-live .lcm-slot-panel > .lcm-live-viewport:has(> .lcm-live-placeh
 .reveal.overview .slides { overflow: visible; border: 0; background: transparent; }
 .reveal.overview .slides > section { display: grid !important; }
 .reveal.overview .lcm-live-viewport { pointer-events: none; }
-.reveal.overview .lcm-live-viewport iframe { visibility: hidden; }
+/* In the overview, a frame lays out no more, as in print, and a figure keeps the canvas it drew for its slide. */
+.reveal.overview .lcm-live-viewport iframe { display: none; }
 .reveal.overview .lcm-live-placeholder { display: grid; }
 .reveal.overview .lcm-live-wait { display: none; }
 html.lcm-static-live .lcm-live-viewport iframe { display: none; }
