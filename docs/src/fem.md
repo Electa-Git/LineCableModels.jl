@@ -427,7 +427,9 @@ the coaxial formulation finds that root and the finite-element search finds none
 matrix of the runs is nearly constant towards the pole there.
 
 A finite-element matrix repeats from one mesh to the next to fewer digits than a formula
-gives. A search cannot converge below that, and `rtol` defaults to ``10^{-5}`` here.
+gives. A search cannot converge below that, and `rtol` defaults to ``10^{-5}`` here. The
+distance of a solved ``\Gamma^2`` from its root is relative to its distance from the nearest
+of zero and the ``\gamma^2`` of each medium.
 
 ## Computation options
 

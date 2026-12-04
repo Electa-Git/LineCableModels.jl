@@ -131,7 +131,7 @@ using LinearAlgebra: Diagonal, Eigen, diag, dot, eigen, norm, normalize, opnorm,
     @test all(iszero, halted.trace.halvings) && !any(halted.trace.accepted[:, end])
     @test all(isnan, halted.roots[1].Γ[:, end])
     @test last(jump.frequencies) ∉ halted.parameters.frequencies
-    fine = compute(jump, formulation; trace = true, step_rtol = 0.05)
+    fine = compute(jump, formulation; trace = true, step_rtol = 0.01)
     @test all(fine.trace.halvings[:, end] .> far.trace.halvings[:, end])
     @test isapprox(fine.roots[1].Γ[:, end], far.roots[1].Γ[:, end]; rtol = 1e-9)
     # The default `rtol` leaves relative steps up to about 1e-10. Under a smaller one, every
