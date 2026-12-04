@@ -7,8 +7,8 @@ children(stack::Stack) = stack.items
 children(assembly::Assembly) = assembly.parts
 children(node::Union{Terminal, Repeat, Lay, Packing}) = (node.part,)
 children(node::Group) = (node.contents,)
-function children(node::Enclosure{<:Union{Region, CablePart},
-        <:Tuple{Vararg{Pair{<:Placement, <:AbstractCablePart}}}})
+function children(node::Enclosure{T, <:Union{Region{T}, CablePart{T}},
+        <:Tuple{Vararg{Pair{Placement{T}, <:AbstractCablePart{T}}}}}) where {T <: Real}
     return node.components
 end
 children(node::Enclosure) = (node.components,)

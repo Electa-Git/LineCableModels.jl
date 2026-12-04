@@ -144,7 +144,8 @@ Return whether ``B⊆A.outer`` and `B` lies apart from every hole of `A`, by `is
 Lengths are in \\[m\\].
 """
 function Base.issubset(B::AbstractShape, A::PerforatedShape)
-    return B ⊆ A.outer && all(hole -> isdisjoint(B, hole), A.holes)
+    return B ⊆ A.outer &&
+           all(hole -> Base.inferencebarrier(isdisjoint)(B, hole)::Bool, A.holes)
 end
 
 """
@@ -323,7 +324,7 @@ bound.
 function Contour(shape::PerforatedShape{T}) where {T}
     contour = Contour(shape.outer)
     holes = copy(contour.holes)
-    append!(holes, [Contour(hole).outer for hole in shape.holes])
+    append!(holes, [(Contour(hole)::Contour{T}).outer for hole in shape.holes])
     return Contour{T}(contour.outer, holes)
 end
 

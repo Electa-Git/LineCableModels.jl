@@ -600,12 +600,13 @@ function domain(problem::LineParametersProblem{T},
         options::FormulationOptions{<:Union{CoaxialFormulation, FEM}}) where {T <: Real}
     N = typeof(nominal(zero(T)))
     (; system, earth, frequencies, temperature) = problem
+    materials = (region.source.material for region in system.regions)
     return (
         frequencies = ClosedInterval(nominal(first(frequencies)), nominal(last(frequencies))),
         mu_r_earth = ClosedInterval(extrema(layer -> nominal(layer.mu_r), Base.tail(earth.layers))...),
-        Δθ = ClosedInterval(extrema(N[nominal(abs(temperature - region.source.material.T0))
-                                      for region in system.regions
-                                      if region.source.material isa CONDUCTOR])...))
+        Δθ = ClosedInterval(extrema(N[nominal(abs(temperature - material.T0))
+                                      for material in materials
+                                      if material isa Material{eltype(system), :conductor}])...))
 end
 
 # A formula without a declaration holds for every value.

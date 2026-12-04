@@ -9,21 +9,17 @@ own frame. Cables can touch, and the system keeps their placements as declared.
 
 $(TYPEDFIELDS)
 """
-struct CableSystem{
-    T <: Real,
-    D <: AbstractVector{<:CableDesign},
-    V <: AbstractVector{<:CablePart}
-}
+struct CableSystem{T <: Real}
     "Name of the system."
     id::String
     "Length of the line \\[m\\]."
     line_length::T
     "Designs of the cables, one per cable."
-    designs::D
+    designs::Vector{CableDesign{T}}
     "Placement of each cable in the frame of the system."
     placements::Vector{Placement{T}}
     "Placed regions of the cables in the frame of the system, cable by cable."
-    regions::V
+    regions::Vector{CablePart{T}}
     """
     Terminals, each as `(cable, terminal, connection, regions)`, cable by cable in the
     order of the terminals of each design. A row gives the cable, the row of the terminal in
@@ -31,16 +27,12 @@ struct CableSystem{
     """
     terminals::Vector{@NamedTuple{
         cable::Int, terminal::Int, connection::Int, regions::Vector{Int}}}
-    function CableSystem{T}(id::String, line_length::T, designs::D,
-            placements::Vector{Placement{T}}, regions::V,
-            terminals::AbstractVector{<:NamedTuple}
-    ) where {
-            T <: Real,
-            D <: AbstractVector{<:CableDesign},
-            V <: AbstractVector{<:CablePart}
-    }
-        return validate(new{T, D, V}(
-            id, line_length, designs, placements, regions, terminals))
+    function CableSystem{T}(id::String, line_length::T, designs::Vector{CableDesign{T}},
+            placements::Vector{Placement{T}}, regions::Vector{CablePart{T}},
+            terminals::Vector{@NamedTuple{
+                cable::Int, terminal::Int, connection::Int, regions::Vector{Int}}}
+    ) where {T <: Real}
+        return validate(new{T}(id, line_length, designs, placements, regions, terminals))
     end
 end
 
@@ -62,13 +54,13 @@ end
 
 # The line has a length, and the cables do not overlap: the circles about their placements
 # that contain them can touch.
-function validate(system::CableSystem)
+function validate(system::CableSystem{T}) where {T <: Real}
     isfinite(system.line_length) && system.line_length > zero(system.line_length) ||
         throw(DomainError(system.line_length,
             "CableSystem.line_length must be positive and finite"))
     for i in eachindex(system.designs), j in firstindex(system.designs):(i - 1)
 
-        reach = support(system.designs[i].outer) + support(system.designs[j].outer)
+        reach = support(system.designs[i].outer)::T + support(system.designs[j].outer)::T
         a, b = system.placements[i], system.placements[j]
         d = hypot(a.x - b.x, a.y - b.y)
         d + tolerance(reach) >= reach || throw(DomainError(d,
@@ -114,22 +106,36 @@ touch.
 - Throws `DomainError` when a conductor index is negative, when the line length is not
   positive and finite, or when two cables overlap.
 """
-function build(::Type{CableSystem}, designs::AbstractVector{<:CableDesign},
-        placements::AbstractVector{<:Placement};
-        connections::AbstractVector{<:NamedTuple}, id::AbstractString, line_length::Real)
+function build(::Type{CableSystem}, designs::AbstractVector{CableDesign{D}},
+        placements::AbstractVector{Placement{P}};
+        connections::AbstractVector{<:NamedTuple}, id::AbstractString,
+        line_length::Real) where {D <: Real, P <: Real}
     cables = eachindex(designs, placements, connections)
-    T = mapreduce(eltype, promote_type, designs;
-        init = mapreduce(eltype, promote_type, placements; init = typeof(float(line_length))))
-    frames = [convert(Placement{T}, placements[k]) for k in cables]
-    links = [validate(connections[k], designs[k]) for k in cables]
-    starts = cumsum([0; [length(designs[k].regions) for k in cables]])
-    regions = [CablePart(placed.source, resolve(frames[k], placed.shape))
-               for k in cables for placed in designs[k].regions]
-    terminals = [(cable = k, terminal = index, connection = links[k][row.name],
+    T = promote_type(D, P, typeof(float(line_length)))
+    own = CableDesign{T}[D === T ? designs[k] : map(Base.Fix1(convert, T), designs[k])
+                         for k in cables]
+    frames = Placement{T}[convert(Placement{T}, placements[k]) for k in cables]
+    links = [validate(connections[k], own[k]) for k in cables]
+    starts = cumsum([0; [length(own[k].regions) for k in cables]])
+    regions = CablePart{T}[CablePart(placed.source, resolve(frames[k], placed.shape))
+                           for k in cables for placed in own[k].regions]
+    terminals = [(cable = k, terminal = index,
+                     connection = Int(links[k][row.name])::Int,
                      regions = row.regions .+ starts[k])
-                 for k in cables for (index, row) in enumerate(designs[k].terminals)]
+                 for k in cables for (index, row) in enumerate(own[k].terminals)]
     return CableSystem{T}(
-        String(id), convert(T, line_length), designs, frames, regions, terminals)
+        String(id), convert(T, line_length), own, frames, regions, terminals)
+end
+# Designs of several number types, or placements of several, are brought to the type that
+# each promotes to.
+function build(::Type{CableSystem}, designs::AbstractVector{<:CableDesign},
+        placements::AbstractVector{<:Placement}; kwargs...)
+    D = mapreduce(eltype, promote_type, designs; init = Union{})
+    P = mapreduce(eltype, promote_type, placements; init = Union{})
+    return build(CableSystem,
+        CableDesign{D}[eltype(design) === D ? design : map(Base.Fix1(convert, D), design)
+                       for design in designs],
+        Placement{P}[convert(Placement{P}, at) for at in placements]; kwargs...)
 end
 
 function Base.map(f, system::CableSystem)

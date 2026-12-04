@@ -24,12 +24,13 @@ function cases(; r_wire = 0.0425, t_ins = 1.0e-3, eps_ins = 2.3, rho_cu = 1.7241
                 Region(:core_insulation, Offset(t_ins), insulation)),
             build(CableDesign, "insulated_wire", metal2,
                 Region(:core_insulation, Offset(t_ins), insulation)))]
-    result = [case => LineParametersProblem(
-                  build(CableSystem, [a, b],
-                      [Placement(0.0, -1.0), Placement(x2, -1.0)];
-                      connections, id = case, line_length = 1.0),
-                  homogeneous(rho = rho_earth_w); frequencies, temperature)
-              for (case, (a, b)) in wires]
+    result = Pair{String, LineParametersProblem}[case => LineParametersProblem(
+                                                     build(CableSystem, [a, b],
+                                                         [Placement(0.0, -1.0),
+                                                             Placement(x2, -1.0)];
+                                                         connections, id = case, line_length = 1.0),
+                                                     homogeneous(rho = rho_earth_w); frequencies, temperature)
+                                                 for (case, (a, b)) in wires]
     for (case, strand) in (("coaxial_circular_strands", Circular(r_strand)),
         ("coaxial_rectangular_strands", Rectangular(w_strand, w_strand)))
         courses = [Lay(Helix(LayRatio(12)),

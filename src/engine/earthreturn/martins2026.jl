@@ -228,7 +228,7 @@ cable center to the interface.
 function validate(problem::LineParametersProblem, formula::Formula{:martins2026})
     system = problem.system
     for (k, design) in enumerate(system.designs)
-        y, R = system.placements[k].y, support(design.outer)
+        y, R = system.placements[k].y, support(design.outer)::eltype(system)
         R < abs(y) || throw(DomainError((y, R),
             "the formula :martins2026 needs the cable $k of $(system.id) in one medium: its " *
             "outer radius $R m reaches the interface $(abs(y)) m from its center"))

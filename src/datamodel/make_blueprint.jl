@@ -64,14 +64,14 @@ a rope member off the axis of the rope is such a helix.
   coefficient `alpha` \\[1/°C\\] and the turns `N` \\[1/m\\], as a named tuple.
 """
 function equivalent_rlcg(tube::AbstractPrimitive, S::Vector{<:AbstractShape},
-        media::Vector{<:Material}, ℓ::Vector{<:Real}, g::Vector{<:Real},
-        N::Vector{<:Real})
-    G = [area(S[i]) / (media[i].rho * ℓ[i]) for i in eachindex(S)]
+        media::Vector{<:Material}, ℓ::Vector{T}, g::Vector{T},
+        N::Vector{T}) where {T <: Real}
+    G = [area(S[i])::T / (media[i].rho * ℓ[i]) for i in eachindex(S)]
     w = G ./ sum(G)
     b = log(gmr(tube, 0))
     gap = sum(w[i]^2 * (b - log(g[i])) for i in eachindex(S)) +
           2sum(
-        (w[i] * w[j] * (b - log(gmd(S[i], S[j])))
+        (w[i] * w[j] * (b - log(gmd(S[i], S[j])::T))
         for i in eachindex(S) for j in (i + 1):length(S));
         init = zero(eltype(w)))
     return (R = 1 / sum(G), g = exp(b - gap),
@@ -133,8 +133,9 @@ end
 # the overlength `ℓ` and the turns per unit length `N` of the lays above it, and carries its
 # geometric mean radius `g`.
 function make_blueprint(strands::Vector, at::Placement, ℓ::Real, N::Real,
-        placed::CablePart{<:Region{<:Union{AbstractPrimitive, Offset},
-            <:CONDUCTOR}})
+        placed::CablePart{T,
+            <:Region{T, <:Union{AbstractPrimitive{T}, Offset{T}},
+                <:Material{T, :conductor}}}) where {T <: Real}
     push!(strands,
         (S = resolve(at, placed.shape), material = placed.source.material, ℓ = ℓ, N = N,
             g = gmr(placed.shape, placed.source.material.mu_r)))
@@ -166,8 +167,8 @@ end
 # places them. The turns of the part are turns about its own axis. They count for a copy on
 # the axis of the repeat, and a helix about another axis only lengthens its regions.
 function make_blueprint(strands::Vector, at::Placement, ℓ::Real, N::Real,
-        repeat::Repeat{<:AbstractVector{<:Placement}})
-    own = make_blueprint(NamedTuple[], Placement(0, 0), one(ℓ), zero(N), repeat.part)
+        repeat::Repeat{T, <:AbstractVector{Placement{T}}}) where {T <: Real}
+    own = make_blueprint(empty(strands), Placement(0, 0), one(ℓ), zero(N), repeat.part)
     for copy in repeat.pattern, strand in own
 
         push!(strands,
@@ -182,7 +183,7 @@ end
 # A lay over one region declares a laid conductor by that region. The resistance of the
 # region includes the overlength of its metal, and its helix adds the turns of its current.
 function make_blueprint(strands::Vector, at::Placement, ℓ::Real, N::Real,
-        lay::Lay{<:Helix, <:CablePart})
+        lay::Lay{T, <:CablePart{T}}) where {T <: Real}
     return make_blueprint(strands, at, ℓ,
         N + inv(lay.helix.dir * pitch(lay.helix, support(lay.part.shape))), lay.part)
 end
@@ -192,8 +193,8 @@ end
 # add to the turns of the member for a copy on the axis of the lay. Elsewhere the turns of
 # the member are turns about another axis and do not count.
 function make_blueprint(strands::Vector, at::Placement, ℓ::Real, N::Real,
-        lay::Lay{<:Helix, <:Repeat{<:AbstractVector{<:Placement}}})
-    own = make_blueprint(NamedTuple[], Placement(0, 0), one(ℓ), zero(N), lay.part.part)
+        lay::Lay{T, <:Repeat{T, <:AbstractVector{Placement{T}}}}) where {T <: Real}
+    own = make_blueprint(empty(strands), Placement(0, 0), one(ℓ), zero(N), lay.part.part)
     c = centroid(boundary(lay.part.part))
     for copy in lay.part.pattern, strand in own
 
