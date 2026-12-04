@@ -25,7 +25,8 @@ resources:
 <section id="julia-log" aria-label="Julia log" hidden>
   <header>
     <h2 class="no-anchor">Julia log</h2>
-    <div role="tablist" aria-label="Presentation"></div>
+    <span class="lcm-dot"></span>
+    <select aria-label="Presentation"></select>
   </header>
   <pre tabindex="0"></pre>
 </section>

@@ -51,8 +51,10 @@ block as text. Ctrl-C ends the server and the process of each presentation.
 
 ## Start a presentation
 
-Copy `presentations/starter/` to a new folder of `presentations/`. Its front
-matter selects the format:
+Copy `test/fixtures/starter/` to a new folder of `presentations/`. The
+starter is the smallest presentation with a cell. The server lists it only
+when its arguments name `test/fixtures/`, as for the specimen. Its front matter
+selects the format:
 
 ```yaml
 format: lcm-deck-revealjs

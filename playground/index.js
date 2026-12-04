@@ -7,7 +7,8 @@
   const cards = new Map([...document.querySelectorAll('article[data-presentation]')]
     .map(card => [card.dataset.presentation, card]));
   const panel = document.querySelector('#julia-log');
-  const tabs = panel.querySelector('[role="tablist"]');
+  const choice = panel.querySelector('select');
+  const dot = panel.querySelector('.lcm-dot');
   const view = panel.querySelector('pre');
   const counts = {};
   const logs = {};
@@ -49,12 +50,15 @@
     }
     if (following) view.scrollTop = view.scrollHeight;
   };
+  // The panel shows the log of the presentation chosen in its list, whose options and dot give the state of each
+  // process.
   const select = name => {
     selected = name;
-    tabs.querySelectorAll('[role="tab"]').forEach(tab =>
-      tab.setAttribute('aria-selected', String(tab.dataset.presentation === name)));
+    choice.value = name;
+    dot.dataset.state = choice.selectedOptions[0]?.dataset.state ?? 'stopped';
     fetchLog(name).then(showLog);
   };
+  choice.addEventListener('change', () => select(choice.value));
 
   const render = name => {
     const answer = states[name];
@@ -64,8 +68,8 @@
     const [output, button] = footer.children;
     footer.hidden = false;
     cards.get(name).dataset.state = shown;
-    output.textContent = shown === 'starting' ? lastLine(name) || 'Julia starting' :
-      shown === 'running' ? 'Ready' : shown === 'ended' ? 'Julia stopped' : 'Julia not started';
+    const word = { starting: 'Julia starting', running: 'Ready', ended: 'Julia stopped' }[shown] ?? 'Julia not started';
+    output.textContent = shown === 'starting' ? lastLine(name) || word : word;
     output.title = shown === 'ended' && answer.error ? answer.error : output.textContent;
     button.textContent = shown === 'starting' ? 'Warming up…' : shown === 'running' ? 'Restart' : '▶ Warm up';
     button.disabled = shown === 'starting';
@@ -73,7 +77,11 @@
       'Start Julia, run the cells and serve each live view once, without opening the presentation';
     document.querySelectorAll('#quarto-sidebar [data-presentation="' + name + '"]')
       .forEach(dot => { dot.dataset.state = shown; dot.title = output.textContent; });
-    tabs.querySelector('[data-presentation="' + name + '"]')?.setAttribute('data-state', shown);
+    const option = [...choice.options].find(option => option.value === name);
+    if (!option) return;
+    option.dataset.state = shown;
+    if (option.textContent !== name + ' · ' + word) option.textContent = name + ' · ' + word;
+    if (name === selected) dot.dataset.state = shown;
   };
 
   const update = async () => {
@@ -86,14 +94,8 @@
       if (!cards.has(name)) continue;
       counts[name] ??= (await (await fetch('presentations/' + name + '/cells.json')).json()).length;
       if (!counts[name]) continue;
-      if (!tabs.querySelector('[data-presentation="' + name + '"]')) {
-        const tab = document.createElement('button');
-        tab.type = 'button';
-        tab.setAttribute('role', 'tab');
-        tab.dataset.presentation = name;
-        tab.textContent = name;
-        tab.addEventListener('click', () => select(name));
-        tabs.append(tab);
+      if (![...choice.options].some(option => option.value === name)) {
+        choice.add(new Option(name, name));
         panel.hidden = false;
       }
       // The panel reads the log of the process that it shows at each update. The server copies the error stream to
@@ -109,9 +111,9 @@
       }
       render(name);
     }
-    if (!selected && tabs.firstElementChild) {
+    if (!selected && choice.options.length) {
       const starting = Object.keys(states).find(name => counts[name] && states[name].state === 'starting');
-      select(starting ?? tabs.firstElementChild.dataset.presentation);
+      select(starting ?? choice.options[0].value);
     }
   };
 

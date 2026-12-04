@@ -374,10 +374,35 @@ try {
   await waitUntil(devtools, `location.pathname === '/' &&
     document.querySelector('article[data-presentation="starter"] footer output').textContent === 'Ready'`,
     'the starter did not warm up from its card', coldStart);
-  await waitUntil(devtools, `document.querySelector('#julia-log [role="tab"][aria-selected="true"]')
-    ?.dataset.presentation === 'starter' &&
+  await waitUntil(devtools, `document.querySelector('#julia-log select').value === 'starter' &&
+    document.querySelector('#julia-log select').selectedOptions[0].textContent === 'starter · Ready' &&
+    document.querySelector('#julia-log .lcm-dot').dataset.state === 'running' &&
     document.querySelector('#julia-log pre').textContent.includes('the page of cell 1 of 1 served')`,
     'the log of the starter does not show the page that it served');
+  // The panel chooses its log in one list, which holds each presentation with cells in one row of the panel, and
+  // shows the log of the presentation chosen.
+  assert(await evaluate(devtools, `(() => {
+    const list = document.querySelector('#julia-log select');
+    const names = [...document.querySelectorAll('article[data-presentation]:has(footer:not([hidden]))')]
+      .map(card => card.dataset.presentation).sort();
+    return JSON.stringify([...list.options].map(option => option.value).sort()) === JSON.stringify(names) &&
+      names.includes('specimen') && names.includes('starter') &&
+      document.querySelector('#julia-log header').getBoundingClientRect().height <
+        2 * list.getBoundingClientRect().height;
+  })()`), 'the list of the Julia log does not hold each presentation with cells in one row');
+  await evaluate(devtools, `(() => {
+    const list = document.querySelector('#julia-log select');
+    list.value = 'specimen';
+    list.dispatchEvent(new Event('change'));
+  })()`);
+  await waitUntil(devtools, `(async () => {
+    const log = (await (await fetch('presentations/specimen/log.txt', { cache: 'no-store' })).text())
+      .replace(/\\x1b\\[[0-9;]*m/g, '').trimEnd();
+    const shown = document.querySelector('#julia-log pre').textContent.trimEnd();
+    return document.querySelector('#julia-log .lcm-dot').dataset.state ===
+        document.querySelector('article[data-presentation="specimen"]').dataset.state &&
+      shown === (log || 'The process of specimen has written nothing yet.');
+  })()`, 'the Julia log does not show the log of the specimen once the list chooses it');
   // From its open, the deck loads the frames of its other slides, in their order, while fewer than two of them wait
   // for their page. The page of the plot loads once the card under it is ready. A script that runs before the deck's
   // own records, at each frame that the deck loads, the states of the frames and how many frames of other slides
