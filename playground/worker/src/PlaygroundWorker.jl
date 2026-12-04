@@ -4,13 +4,17 @@
 Evaluate the cells of one presentation and serve each as a Bonito app at `/cells/<n>`. Run it with
 `julia --threads=2,1 -m PlaygroundWorker <cells.json> --prefix <path>`. The file `cells.json` is the list that
 `deck.lua` writes beside the rendered presentation. The browser loads the pages of the cells and their assets
-under the path `--prefix`. Once the server listens, the worker prints `ready <port>` and logs the version of
-Bonito it loaded.
+under the path `--prefix`. Once the server listens, the worker logs the version of Bonito it loaded and prints
+`ready <port>`.
 
-After that line, the standard output of the worker is its log, which writes to its error stream. The worker then
-evaluates the cells marked `autorun` in order. At the end of its input it ends at once with status 0, whatever its
-cells run. The functions that a cell registers with `atexit` do not run. On Linux, the system kills the worker when
-the process that started it ends.
+The worker then evaluates the cells marked `autorun` in order. Its log shows each of these runs, with its output and
+its time. Then the worker serves the page of each cell once, as for the first browser that requests it. Its log shows
+the time of each page. The page waits for the run of its cell and Bonito renders the value. The worker then
+serves a later request for the page without compiling it, and it prints `warm`. Its standard output contains these
+two lines. What it prints besides goes to its log, which writes to its error stream.
+
+At the end of its input the worker ends at once with status 0, whatever its cells run. The functions that a cell
+registers with `atexit` do not run. On Linux, the system kills the worker when the process that started it ends.
 
 Each browser session that asks for a cell gets its own copy of the cell, with the source of the presentation. The
 value of that copy goes to that session alone. A cell marked `autorun` runs again for the session, and the worker
@@ -292,13 +296,18 @@ function (@main)(arguments)
             end)
     end
     @info "Bonito $(pkgversion(Bonito))"
-    println("ready ", server.port)
-    flush(stdout)
+    # The server reads the two lines of the protocol on the standard output of the worker. What the worker prints
+    # besides goes to its log.
+    parent = open(Libc.dup(RawFD(1)))
     redirect_stdout(log)
+    println(parent, "ready ", server.port)
+    flush(parent)
     Threads.@spawn :default for (index, cell, source) in queue
         try
             # A run of the same cell that ended just before this one set `running` to false.
             cell.running[] = true
+            # A run of a cell of `cells`, at the start, has no page. Its output goes to the log.
+            cell === cells[index] && @info "cell $index of $(length(cells)) runs"
             pipe = Pipe()
             # The prints and logs of the cell, then its value or its error, form one stream. The stream has the colors,
             # the limits and the width of the REPL. The rows are those of an output that is not a terminal.
@@ -311,6 +320,7 @@ function (@main)(arguments)
                     bytes = readavailable(pipe)
                     count = min(length(bytes), 1_048_576 - printed)
                     count > 0 && write(pending, view(bytes, 1:count))
+                    count > 0 && cell === cells[index] && write(log, view(bytes, 1:count))
                     count < length(bytes) && printed <= 1_048_576 &&
                         write(pending, "\n[output truncated after 1 MiB]\n")
                     printed += length(bytes)
@@ -339,7 +349,7 @@ function (@main)(arguments)
                     sleep(0.05)
                 end
             end
-            value = try
+            seconds = @elapsed value = try
                 result = redirect_stdout(stream) do
                     redirect_stderr(stream) do
                         Base.CoreLogging.with_logger(Base.CoreLogging.ConsoleLogger(stream)) do
@@ -379,6 +389,10 @@ function (@main)(arguments)
             fetch(forwarding) == 0 && (cell.output[] = "")
             cell.value[] = value
             cell.running[] = false
+            if cell === cells[index]
+                endswith(cell.output[], '\n') || isempty(cell.output[]) || println(log)
+                @info "cell $index of $(length(cells)) ran in $(round(seconds; digits = 1)) s"
+            end
         catch failure
             @error "cell $index failed outside its code" exception = (
                 failure, catch_backtrace())
@@ -398,6 +412,22 @@ function (@main)(arguments)
     end
     for cell in cells
         cell.autorun && notify(cell.source)
+    end
+    # The page of each cell waits for the run of its cell, behind the runs at the start, and Bonito renders its value.
+    # The main task reads the input meanwhile, so the end of the input ends the worker whatever the warm-up does.
+    @async begin
+        for index in eachindex(cells)
+            try
+                seconds = @elapsed HTTP.get("http://127.0.0.1:$(server.port)/cells/$index",
+                    ["Playground-Secret" => secret]; retry = false)
+                @info "the page of cell $index of $(length(cells)) served in $(round(seconds; digits = 1)) s"
+            catch failure
+                @error "the page of cell $index failed" exception = (
+                    failure, catch_backtrace())
+            end
+        end
+        println(parent, "warm")
+        flush(parent)
     end
     read(stdin)
     # Julia's exit waits until each thread stops at a safepoint. A loop that does not allocate never passes one. The

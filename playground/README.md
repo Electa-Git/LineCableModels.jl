@@ -58,10 +58,11 @@ matter selects the format:
 format: lcm-deck-revealjs
 ```
 
-The landing page shows the `title`, `subtitle`, `description` and `image` of
-each presentation's front matter. Quarto takes the description and the image
-of a presentation from its front matter only, and each presentation states both. The
-card of a presentation with cells also shows the state of its Julia process.
+The card of a presentation on the landing page shows the `title`, `subtitle`,
+`description` and `image` of its front matter. Quarto takes the description and
+the image from the front matter only, and each presentation states both. The
+image is a path from the presentation's folder, as `image: cover.svg` for a
+file beside its `index.qmd`, and `image-alt` gives the image's text.
 
 Start each slide with a level-two heading, and nest no slide inside another.
 Below each heading, put one named layout with the exact number of direct
@@ -83,6 +84,44 @@ Pandoc can turn them into nested HTML sections.
 
 The specimen, `test/fixtures/specimen/`, shows every layout. The tests serve it
 with the presentations of `presentations/`.
+
+## The landing page
+
+The sidebar of the landing page lists the presentations under the headings
+that `_quarto.yml` gives in `website.sidebar.contents`:
+
+```yaml
+contents:
+  - section: Featured
+    contents:
+      - presentations/non-magnetic-armour/index.qmd
+  - section: All presentations
+    contents: presentations/*/index.qmd
+```
+
+Each entry is the path where the server serves a presentation,
+`presentations/<name>/index.qmd`, whatever folder of the server's arguments
+contains it, or a pattern of such paths. An entry whose presentation the server
+does not serve does not show.
+
+The search field over the list keeps the presentations whose title, subtitle,
+description or slide titles contain each word typed, in the sidebar and among
+the cards. The sidebar lists, under each, the slides whose titles contain a
+word, numbered as the deck numbers them. Ctrl + / moves to the field, and Escape
+empties it.
+
+The title of the site, `website.title`, stands under the logo of the sidebar.
+The menu of each presentation opens with the same title and the favicon, which
+Quarto writes into each page, the title as `og:site_name`.
+
+The card of a presentation with cells shows the state of its Julia process.
+**Warm up** starts the process without opening the presentation. While the
+process runs the cells and serves the page of each cell once, the card reads
+the last line of its log, then **Ready**: from then on, every live view of
+the presentation shows without compiling. On each slide the deck's page still
+runs the slide's cells once for itself. **Restart** ends the process and warms
+it up again. The panel **Julia log** under the cards shows what the process of
+each presentation wrote to its error stream since its last start.
 
 ## Presenter controls
 
@@ -429,7 +468,9 @@ about 12 s longer.
 The server answers two requests about the processes:
 
 - `GET /api/presentations` gives each presentation the state of its process,
-  `stopped`, `starting` or `running`, and its field `starts`.
+  `stopped`, `starting` or `running`, and its field `starts`. A process is
+  `running` once it has run the cells marked autorun and served the page of
+  each cell once.
 - `POST /api/presentations/<name>/restart` ends the presentation's process and
   starts it again.
 
@@ -437,15 +478,24 @@ The field `starts` counts the starts that began: the first one and each
 restart. After a start that failed, the field `error` beside the state gives
 the message and the last lines that the process wrote.
 
+The server copies each line that a process writes to its error stream to its
+own error stream, after the name of the presentation. It also writes the line to
+`_site/presentations/<name>/log.txt`, which contains the lines of the last
+start.
+The runs of the cells at the start write their output and their time there,
+and the worker the time of each page that it serves before it is `running`.
+
 The server passes the HTTP requests and the WebSocket connections under
 `/presentations/<name>/live/` to the presentation's process, with that prefix
 removed. The slides and their frames then share one origin. The first of these
 requests and connections starts the process. After the process stopped, only
 the restart starts it again.
 
-While the process starts, and after it stopped, the server answers these
+Until the process listens, and after it stopped, the server answers these
 requests with a page that says `Julia starting` or `Julia stopped`. That page
-also gives the error of a failed start, and it reloads once the process runs.
+also gives the error of a failed start, and it reloads once the process is
+`running`. Once the process listens, the server passes the requests on, also
+while it warms up.
 A frame loaded in that time then shows its cell. When `starts` grows, the deck
 loads each of its loaded frames again.
 
@@ -481,7 +531,8 @@ listen on port 19334, and `test/browser/presentation_browser.mjs` checks these
 points in it.
 
 - The incremental lists of the starter and the specimen, forward, back and in print.
-- The landing page, with the state of the process of each presentation that has cells.
+- The landing page, with the state of the process of each presentation that has cells, the search of the
+  sidebar, and the warm-up of the starter from its card, until the card reads Ready and the log shows its page.
 - The theme saved by an earlier visit, the home link and the Tools menu.
 - The title of the first slide, which takes a text selection without a caret, in both themes.
 - The card of the `echo` cell at 1280 × 720 and 1920 × 1080, in both themes. Lato and JuliaMono load in the deck

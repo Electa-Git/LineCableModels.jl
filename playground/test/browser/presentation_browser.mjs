@@ -269,9 +269,16 @@ try {
     await waitUntil(devtools, `Reveal.getPlugin('menu').isOpen() &&
       Math.abs(document.querySelector('.slide-menu.active').getBoundingClientRect().left) < 1`,
       'presentation tools menu did not settle');
+    // The menu opens with the mark and the name of the site over its toolbar, and they lead to the landing page.
+    assert(await evaluate(devtools, `(() => {
+      const home = document.querySelector('.slide-menu > a.lcm-menu-home');
+      return home?.nextElementSibling?.matches('.slide-menu-toolbar') && home.getAttribute('href') === '/' &&
+        home.textContent === document.querySelector('meta[property="og:site_name"]').content &&
+        home.querySelector('img').src === document.querySelector('link[rel="icon"]').href;
+    })()`), `the menu does not open with the mark and the name of the site in ${theme}`);
     await click(devtools, '.slide-menu-toolbar [data-panel="Custom0"]');
     assert(await evaluate(devtools, `(() => {
-      const tools = document.querySelector('.slide-menu-wrapper');
+      const tools = document.querySelector('.slide-menu-panel.active-menu-panel');
       return !tools.querySelector('a[data-action="home"], .lcm-deck-home, [onclick*="toggleScrollView"]') &&
         !tools.textContent.includes('Playground home');
     })()`), `Tools contains playground navigation or unsupported scroll mode in ${theme}`);
@@ -285,12 +292,45 @@ try {
   }
   await click(devtools, '.lcm-deck-status a[data-action="home"]');
   await waitUntil(devtools, `location.pathname === '/' &&
-    document.querySelector('h1.title')?.textContent.includes('LineCableModels playground')`,
+    document.querySelector('.lcm-sidebar-title')?.textContent ===
+      document.querySelector('meta[property="og:site_name"]')?.content`,
     'footer home icon did not navigate to the playground landing page');
-  await waitUntil(devtools, `document.querySelector(
-    'a.quarto-grid-link[href*="presentations/specimen/"] output[data-state]') && document.querySelector(
-    'a.quarto-grid-link[href*="presentations/starter/"] output[data-state]')`,
+  await waitUntil(devtools, `document.querySelector('article[data-presentation="specimen"][data-state] footer output')
+    && document.querySelector('article[data-presentation="starter"][data-state] footer output')`,
     'the landing page does not show the state of the process of the specimen and of the starter');
+  // The search keeps the presentations that hold each word, in the sidebar and in the cards, and lists the slides
+  // whose titles hold one. Escape empties it.
+  const searched = words => evaluate(devtools, `(async () => {
+    const search = document.querySelector('.lcm-search');
+    search.value = ${JSON.stringify(words)};
+    search.dispatchEvent(new Event('input'));
+    await new Promise(resolve => setTimeout(resolve, 500));
+    const shown = selector => [...document.querySelectorAll(selector)].filter(node => !node.closest('[hidden]'));
+    return {
+      cards: shown('article[data-presentation]').map(card => card.dataset.presentation),
+      entries: shown('#quarto-sidebar .sidebar-section a.sidebar-link').map(link => link.textContent.trim()),
+      slides: shown('#quarto-sidebar .lcm-slides a').map(link => link.dataset.number + ' ' + link.textContent)
+    };
+  })()`);
+  const found = await searched('hostile evidence');
+  assert(JSON.stringify(found.cards) === '["specimen"]' &&
+    found.entries.every(entry => entry === 'LCM presentation hostile specimen') &&
+    JSON.stringify(found.slides) === '["1 LCM presentation hostile specimen","3 Balanced evidence"]',
+    `the search for "hostile evidence" found ${JSON.stringify(found)}`);
+  await evaluate(devtools, `document.querySelector('.lcm-search').dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'Escape' }))`);
+  await waitUntil(devtools, `!document.querySelector('article[data-presentation][hidden], #quarto-sidebar [hidden]')`,
+    'Escape did not empty the search');
+  // Warm up, on the card of the starter, starts its process without opening the presentation. The card reads Ready
+  // once the process has served the page of its cell, and the log shows that page.
+  await click(devtools, 'article[data-presentation="starter"] footer button');
+  await waitUntil(devtools, `location.pathname === '/' &&
+    document.querySelector('article[data-presentation="starter"] footer output').textContent === 'Ready'`,
+    'the starter did not warm up from its card', coldStart);
+  await waitUntil(devtools, `document.querySelector('#julia-log [role="tab"][aria-selected="true"]')
+    ?.dataset.presentation === 'starter' &&
+    document.querySelector('#julia-log pre').textContent.includes('the page of cell 1 of 1 served')`,
+    'the log of the starter does not show the page that it served');
   await navigate(devtools, deckUrl);
   await waitUntil(devtools, `document.documentElement?.dataset.lcmDeckReady === 'true'`,
     'deck did not initialize after verifying playground navigation');

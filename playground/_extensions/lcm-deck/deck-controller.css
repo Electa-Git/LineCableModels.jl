@@ -120,3 +120,24 @@ html[data-lcm-deck-mode] .reveal > .overlay {
 }
 html[data-lcm-deck-mode] .reveal > .overlay.overlay-help .viewport { color: var(--lc-text); }
 html[data-lcm-resolved-theme="light"] .reveal > .overlay header a .icon { filter: invert(1); }
+/* The menu opens with the mark and the name of the site, in the look of the sidebar of the landing page. The panels
+   take the height that the name and the toolbar leave. */
+html[data-lcm-deck-mode] .slide-menu-wrapper .slide-menu { display: flex; flex-direction: column; }
+html[data-lcm-deck-mode] .slide-menu-wrapper .slide-menu-toolbar { flex: none; }
+/* The menu measures the items of every panel when it opens, so a panel that does not show keeps its layout, at no
+   height. */
+html[data-lcm-deck-mode] .slide-menu-wrapper .slide-menu-panel {
+  position: relative; flex: 0 0 0; min-height: 0; height: auto;
+}
+html[data-lcm-deck-mode] .slide-menu-wrapper .slide-menu-panel.active-menu-panel { flex: 1 1 auto; }
+.slide-menu-wrapper .lcm-menu-home {
+  display: flex; flex: none; flex-direction: column; align-items: center; gap: 6px;
+  padding: 20px 16px 16px; color: var(--lc-heading); text-align: center; text-decoration: none;
+  font-size: 24px; font-weight: 700; line-height: 1.25; border-bottom: 1px solid var(--lc-border-soft);
+}
+.slide-menu-wrapper .lcm-menu-home img { width: 96px; height: 96px; }
+.slide-menu-wrapper .lcm-menu-home:hover { color: var(--lc-heading); }
+/* Quarto's theme of the deck sets every kbd at 40px on a light ground. The keys of the menu take the size of its text. */
+html[data-lcm-deck-mode] .slide-menu-wrapper kbd {
+  font: 12px/1.4 JuliaMono, ui-monospace, monospace; background: var(--lc-code-bg);
+}

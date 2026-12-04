@@ -10,7 +10,8 @@ presentation.
 
 Each presentation's cells run in a Julia process of their own, a [`Presentation`](@ref). `GET /api/presentations`
 answers the state of each presentation's process, `stopped`, `starting` or `running`, and how many times it
-started. `POST /api/presentations/<name>/restart` ends the process and starts it again. The HTTP requests and
+started. A process is `running` once it has served the page of each cell, and from then on it serves a page without
+compiling. `POST /api/presentations/<name>/restart` ends the process and starts it again. The HTTP requests and
 the WebSocket connections under `/presentations/<name>/live/` go to the presentation's process with that prefix
 removed. The first of them starts the process. While the process starts, or after it stopped, they get a page that
 says so and reloads once the process runs.
@@ -35,8 +36,11 @@ The Julia process that evaluates the cells of the presentation in `folder` and s
 The presentation's name is the name of its folder. The process runs `PlaygroundWorker` on the presentation's
 `cells.json` in `_site/presentations/<name>/`, with `folder` as its project when it holds a `Project.toml`, and the
 worker's own project otherwise. The constructor returns once the process listens. Each line that the process
-writes to its error stream appears on this one, prefixed by the name. When the process ends before it listens, the
-constructor fails with the last 20 lines.
+writes to its error stream appears on this one, prefixed by the name. The file `log.txt` beside `cells.json` contains
+the lines of the last start. When the process ends before it listens, the constructor fails with the last 20 lines.
+
+Once it listens, the process serves the page of each cell once and then writes `warm`: from then on a page is
+served without compiling. The field `warm` is the task that reads that line.
 
 The process ends at once when its input closes, whatever its cells run: [`close`](@ref) closes it, and so does the
 end of this process. A loop of a cell that does not allocate can stop the other threads of the process. The process
@@ -51,6 +55,7 @@ struct Presentation
     process::Base.Process
     port::Int
     secret::String
+    warm::Task
 
     function Presentation(folder::String)
         root = pkgdir(@__MODULE__)
@@ -58,6 +63,7 @@ struct Presentation
         worker = joinpath(root, "worker")
         project = isfile(joinpath(folder, "Project.toml")) ? folder : worker
         cells = joinpath(root, "_site", "presentations", name, "cells.json")
+        log = joinpath(dirname(cells), "log.txt")
         command = `$(Base.julia_cmd()) --startup-file=no --threads=2,1 --project=$project
                    -m PlaygroundWorker $cells --prefix /presentations/$name/live`
         secret = bytes2hex(rand(RandomDevice(), UInt8, 32))
@@ -66,19 +72,20 @@ struct Presentation
         errors = Pipe()
         process = open(pipeline(environment; stderr = errors), "r+")
         close(errors.in)
-        lines = String[]
-        forwarding = @async for line in eachline(errors)
-            println(stderr, name, ": ", line)
-            push!(lines, line)
-            length(lines) > 20 && popfirst!(lines)
+        forwarding = @async open(log, "w") do file
+            for line in eachline(errors)
+                println(stderr, name, ": ", line)
+                println(file, line)
+                flush(file)
+            end
         end
         line = readline(process)
         if !startswith(line, "ready ")
             wait(process)
             wait(forwarding)
-            error("the process of $name ended before it was ready:\n", join(lines, '\n'))
+            error("the process of $name ended before it was ready:\n", join(last(readlines(log), 20), '\n'))
         end
-        return new(name, process, parse(Int, line[7:end]), secret)
+        return new(name, process, parse(Int, line[7:end]), secret, @async readline(process))
     end
 end
 
@@ -139,8 +146,11 @@ function Site(folder::String, presentations::Dict{String, String}, addresses::Ve
                         name => Dict("state" => "stopped", "starts" => starts[name],
                             "error" => sprint(showerror, started[name].exception))
                     else
+                        presentation = fetch(started[name])
                         name => Dict(
-                            "state" => isopen(fetch(started[name])) ? "running" : "stopped",
+                            "state" => !isopen(presentation) ? "stopped" :
+                                       istaskdone(presentation.warm) ? "running" :
+                                       "starting",
                             "starts" => starts[name])
                     end
                 end)
@@ -309,7 +319,8 @@ function (@main)(arguments)
     # puts the playground's own files and a copy of each presentation into one project, and writes its site to `_site`.
     if render
         mktempdir() do project
-            for file in ("_quarto.yml", "index.qmd", "index.css", "assets", "_extensions")
+            for file in ("_quarto.yml", "index.qmd", "index.ejs",
+                "index.css", "index.js", "assets", "_extensions")
                 cp(joinpath(root, file), joinpath(project, file))
             end
             mkdir(joinpath(project, "presentations"))

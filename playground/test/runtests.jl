@@ -30,6 +30,11 @@ root = pkgdir(Playground)
             @test occursin("href=\"./presentations/starter/index.html\"", landing)
             @test occursin("LCM presentation hostile specimen", landing)
             @test occursin("Presentation title", landing)
+            # The sidebar lists the presentations under the headings of _quarto.yml, with the search field over them.
+            @test occursin(r"<span class=\"menu-text\">Featured</span>", landing)
+            @test occursin(r"<span class=\"menu-text\">All presentations</span>", landing)
+            @test occursin("class=\"lcm-search\"", landing)
+            @test HTTP.get("$address/index.js").status == 200
 
             specimen = String(HTTP.get("$address/presentations/specimen/").body)
             for name in ("localhost", "127.0.0.1", "[::1]")
@@ -131,6 +136,12 @@ root = pkgdir(Playground)
             @test occursin("lc-widget-shell", page)
             @test JSON.parse(String(HTTP.get("$address/api/presentations").body))["specimen"] ==
                   Dict("state" => "running", "starts" => 1)
+            # The process is running once it has served the page of each cell. Its log shows the runs at the start and
+            # the pages served.
+            log = String(HTTP.get("$address/presentations/specimen/log.txt").body)
+            @test occursin(r"Bonito \d+\.\d+\.\d+", log)
+            @test occursin(r"cell 1 of 7 ran in \d+\.\d s", log)
+            @test occursin(r"the page of cell 7 of 7 served in \d+\.\d s", log)
             bundle = match(
                 r"src=\"(/presentations/specimen/live/assets/[^\"]+-Bonito\.bundled\.js[^\"]*)\"", page)
             @test HTTP.get("$address$(bundle.captures[1])").status == 200
@@ -220,9 +231,17 @@ root = pkgdir(Playground)
         end
     end
 
-    @testset "a presentation's process refuses a request without its secret" begin
+    @testset "a presentation's process closes while it warms up" begin
+        presentation = Playground.Presentation(joinpath(@__DIR__, "fixtures", "specimen"))
+        @test !istaskdone(presentation.warm)
+        @test @elapsed(close(presentation)) < 5
+        @test !isopen(presentation)
+    end
+
+    @testset "a presentation's process warms up and refuses a request without its secret" begin
         presentation = Playground.Presentation(joinpath(@__DIR__, "fixtures", "specimen"))
         try
+            @test fetch(presentation.warm) == "warm"
             cell = "http://127.0.0.1:$(presentation.port)/cells/1"
             @test HTTP.get(cell; status_exception = false).status == 403
             @test HTTP.get(cell, ["Playground-Secret" => presentation.secret]).status == 200

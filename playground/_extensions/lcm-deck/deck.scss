@@ -62,7 +62,7 @@ html, body {
   inset: auto var(--lcm-deck-gutter) 0 auto; z-index: auto;
   display: grid; align-items: center; height: var(--lcm-deck-gutter); padding: 0;
   color: var(--lc-muted); background: none;
-  font-family: inherit; font-size: calc(var(--lcm-deck-stage-width) * 0.02); font-weight: 700; line-height: 1;
+  font-family: inherit; font-size: calc(var(--lcm-deck-stage-width) * 0.0175); font-weight: 700; line-height: 1;
   font-variant-numeric: tabular-nums;
 }
 .reveal p, .reveal li { line-height: 1.42; }

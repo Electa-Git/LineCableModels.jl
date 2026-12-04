@@ -43,6 +43,19 @@ playground = normpath(root, "..")
         addresses = [replace(readline(worker), "ready " => "http://127.0.0.1:")
                      for worker in workers]
         fixture, presentation = addresses
+        # The test requests its pages after the warm-up, whose runs would otherwise come between them.
+        @testset "the worker prints warm once it has served the page of each cell, and logs each page" begin
+            @test all(worker -> readline(worker) == "warm", workers)
+            for (lines, count) in zip(logged, [9, length(cells)])
+                @test timedwait(120) do
+                    any(line -> occursin("the page of cell $count of $count served", line), lines)
+                end == :ok
+            end
+        end
+        @testset "the runs at the start write their output and their time to the log" begin
+            @test any(line -> occursin("printed by cell 2", line), logged[1])
+            @test any(line -> occursin(r"cell 2 of 9 ran in \d+\.\d s", line), logged[1])
+        end
         # The text of a run stands in the pre of the output, inside the spans of its colors: (?:<[^>]+>)* passes them.
         # The first page of the fixture comes after the line, since during a run the line goes into that cell's output.
         @testset "a line that a task of a cell prints after the run reaches the log" begin
@@ -149,7 +162,7 @@ playground = normpath(root, "..")
     @testset "the worker ends with status 0 at the end of its input" begin
         @test all(success, workers)
     end
-    @testset "the standard output of the worker holds its ready line and nothing else" begin
+    @testset "the standard output of the worker holds its ready and warm lines and nothing else" begin
         @test all(worker -> read(worker, String) == "", workers)
     end
     @testset "the worker logs the version of Bonito it loaded" begin

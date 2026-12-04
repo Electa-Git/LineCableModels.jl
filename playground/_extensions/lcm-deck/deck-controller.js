@@ -557,6 +557,22 @@
       // The deck has no scroll mode. The controller removes its menu entry.
       document.querySelector('[onclick*="toggleScrollView"]')?.closest('li')?.remove();
       deck.removeKeyBinding(82);
+      // The menu opens with the mark and the name of the site, as the sidebar of the landing page does, and both lead to
+      // that page. Quarto writes them into each page from _quarto.yml: the favicon and og:site_name.
+      const site = document.querySelector('meta[property="og:site_name"]')?.content;
+      const menu = document.querySelector('.slide-menu-wrapper .slide-menu');
+      if (site && menu) {
+        const home = document.createElement('a');
+        home.className = 'lcm-menu-home';
+        home.href = '/';
+        const mark = document.createElement('img');
+        mark.src = document.querySelector('link[rel="icon"]')?.href ?? '';
+        mark.alt = '';
+        const name = document.createElement('span');
+        name.textContent = site;
+        home.append(mark, name);
+        menu.prepend(home);
+      }
       // Each slide contains its number, as each page of Reveal's PDF export does. The slide shows it in the
       // presentation, in the overview, in the preview and in print.
       deck.getSlides().forEach((slide, index) => {
