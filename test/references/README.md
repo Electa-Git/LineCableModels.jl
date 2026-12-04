@@ -135,7 +135,7 @@ with εr 10. Below it lie 10 m of 500 Ω·m with εr 20 and a half-space of 50 �
 rows use the equivalent earth `:xue2021`, of 62.05 Ω·m and relative permittivity −48 962 at that
 frequency.
 
-The FEM row deviates by e_Z 0.0212 % and e_Y 0.0651 %, and the pair by 0.0636 % and 0.0645 % on its
+The FEM row deviates by e_Z 0.0174 % and e_Y 0.0652 %, and the pair by 0.0628 % and 0.0645 % on its
 homogeneous earth. So the field solve computes with the negative permittivity of the equivalent
 layer within the FEM accuracy level. Both computations ran once on this tree.
 The test suite repeats the analytical one alone.
@@ -353,7 +353,7 @@ rows of `matrices.csv`. The last column compares with the `fem` rows over the 11
 
 | Formula | Case | Maximum | RMS | Maximum against FEM |
 | --- | --- | --- | --- | --- |
-| `:gary1976` | `overhead_bare_wires` | 0.0285 | 0.00748 | 0.0282 |
+| `:gary1976` | `overhead_bare_wires` | 0.0285 | 0.00748 | 0.028 |
 | `:wedepohl1973` | `two_bare_wires` | 62.2 | 12 | 62.2 |
 | `:wedepohl1973` | `two_insulated_wires` | 61.5 | 11.9 | 61.4 |
 | `:wedepohl1973` | `coaxial_circular_strands` | 0.105 | 0.0202 | 0.109 |
@@ -362,7 +362,7 @@ rows of `matrices.csv`. The last column compares with the `fem` rows over the 11
 | `:saad1996` | `two_insulated_wires` | 0.565 | 0.126 | 0.565 |
 | `:saad1996` | `coaxial_circular_strands` | 0.058 | 0.0113 | 0.0993 |
 | `:saad1996` | `coaxial_rectangular_strands` | 0.0581 | 0.0113 | 0.102 |
-| `:carson1926` | `overhead_bare_wires` | 0.0285 | 0.00422 | 0.0282 |
+| `:carson1926` | `overhead_bare_wires` | 0.0285 | 0.00422 | 0.028 |
 | `:wise1934` | `overhead_bare_wires` | 0.0285 | 0.00422 | 0.0282 |
 | `:pollaczek1926` | `two_bare_wires` | 0.568 | 0.126 | 0.568 |
 | `:pollaczek1926` | `two_insulated_wires` | 0.565 | 0.126 | 0.565 |
@@ -454,7 +454,7 @@ last column compares with the `fem` rows over the 11 FEM frequencies:
 
 | Case | Maximum | RMS | Maximum against FEM |
 | --- | --- | --- | --- |
-| `overhead_bare_wires` | 0.0202 | 0.00297 | 0.0199 |
+| `overhead_bare_wires` | 0.0202 | 0.00297 | 0.0197 |
 
 `:wise1948` is another quantity than `:martins2026`. It is a scalar potential coefficient under a
 longitudinal constant fixed at that of the air. `:martins2026` gives the mean of the integrated vertical

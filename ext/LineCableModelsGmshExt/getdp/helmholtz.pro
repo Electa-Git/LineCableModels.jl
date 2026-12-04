@@ -302,9 +302,6 @@ Macro FEMScan
       Print[{SampleIndex,FrequencyHz,FEMCutoff~{0},FEMCutoff~{1},FEMPmlSideLayers,FEMPmlTopLayers,FEMPmlBottomLayers,FEMEarthSizingCeilingActive,FEMPmlAskedLayers~{0},FEMPmlAskedLayers~{1},FEMPmlAskedLayers~{2}},
         Format "%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g",
         File StrCat[RawJobDirectory,Sprintf["/pml-s%04g.tsv",SampleIndex]]];
-      If(FEMPmlFloorUsed)
-        Print[{FrequencyHz},Format "PML sizing floor active (informational; f=%.17g Hz)"];
-      EndIf
       InitSolution[Sys_FEM];
       Evaluate[$FEMSampleIndex = SampleIndex];
       Evaluate[$FEMFrequencyHz = FrequencyHz];
