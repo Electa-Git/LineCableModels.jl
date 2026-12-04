@@ -294,6 +294,17 @@ a figure shows then, once the figure has drawn at its size without the spinner.
 Until then, the frame shows "Loading live view…". A figure of a fixed size,
 WGLMakie's default, shows once it has drawn.
 
+From its open, the deck loads the frames of every slide. Those of the slide
+shown load at once. The others load in the order of the slides, while fewer
+than two of them wait for their page: the worker runs one cell at a time, and
+the browser opens six connections to one host. A slide that the audience turns
+to before its frames have loaded loads them at once.
+
+A slide that does not show lays out, unseen, while a frame of it loads, so that
+a figure there draws at its size. Its frames count as loaded once each shows the
+page of its cell, not the server's page of a process that starts. Then the slide
+lays out no more, and its figures keep what they drew.
+
 A folded page stops at the foot of its frame without a scrollbar. A control
 there reads `⌄ 14 more lines`, the lines that the page does not show. A click
 on it unfolds the page over the slide, across its width within its margins,
@@ -427,11 +438,11 @@ placeholder of the frame shows that output. After it, the placeholder shows its
 source or its line again.
 
 `E` and the PDF menu first bring every cell to its value, and the status bar
-counts the cells left. Each frame that the audience has not seen yet loads on
-its slide. The deck lays that slide out unseen behind the slide shown, and a
-figure there takes its size. The deck waits until each figure has drawn at its
-size, as it waits before it shows a frame. A cell with an empty output runs
-once, as a click on its control would run it.
+counts the cells left. The deck lays every slide out unseen behind the slide
+shown, and a figure that draws there takes its size, also at a run of its
+cell. The deck waits until each figure has drawn at its size, as it waits
+before it shows a frame. A cell with an empty output runs once, as a click on
+its control would run it.
 
 The deck then stores the answers in the `sessionStorage` of the tab, under the
 name of the presentation. Next it opens the preview, which shows each answer in
@@ -488,7 +499,8 @@ and the worker the time of each page that it serves before it is `running`.
 The server passes the HTTP requests and the WebSocket connections under
 `/presentations/<name>/live/` to the presentation's process, with that prefix
 removed. The slides and their frames then share one origin. The first of these
-requests and connections starts the process. After the process stopped, only
+requests and connections starts the process, and the presentation makes it as
+it opens, since its frames load from then on. After the process stopped, only
 the restart starts it again.
 
 Until the process listens, and after it stopped, the server answers these
@@ -497,7 +509,8 @@ also gives the error of a failed start, and it reloads once the process is
 `running`. Once the process listens, the server passes the requests on, also
 while it warms up.
 A frame loaded in that time then shows its cell. When `starts` grows, the deck
-loads each of its loaded frames again.
+loads the loaded frames of the slide shown again, and its other frames as from
+its open.
 
 The server draws a secret for each process and puts it in the process's
 environment variable `PLAYGROUND_SECRET`. The server sends the secret in the
@@ -534,6 +547,9 @@ points in it.
 - The landing page, with the state of the process of each presentation that has cells, the search of the
   sidebar, and the warm-up of the starter from its card, until the card reads Ready and the log shows its page.
 - The theme saved by an earlier visit, the home link and the Tools menu.
+- The frames of the specimen, which its deck loads from its open on the first slide, in the order of the slides, with
+  at most two of them waiting for their page and the plot after the card under it. Each slide that does not show lays
+  out while its frames load, and no more once they have loaded.
 - The title of the first slide, which takes a text selection without a caret, in both themes.
 - The card of the `echo` cell at 1280 × 720 and 1920 × 1080, in both themes. Lato and JuliaMono load in the deck
   and in the frames, and no element of a frame has a serif face.
@@ -550,13 +566,15 @@ points in it.
 - A second click and a change of slide, which each fold the page.
 - The matrix in a print, at the size of text at which the cell fits its place, with nothing that scrolls.
 - The plot's cell without a card, its control under the pointer alone, its frame at the slot's free height.
-- The plot's frame, which the deck shows once its figure has drawn at its size, with no spinner.
-- The frame of a figure of a fixed size, shown once the figure has drawn at its 300 px.
+- The plot's slide, which shows its figure as it enters, drawn once at its size, unseen, with no spinner.
+- The slide of a figure of a fixed size, which shows the figure as it enters, at its 300 px.
 - A run again of the plot's cell, whose last canvas stays until the new one has drawn, with no scrollbar on its page.
 - The geometry of the six layouts at 1280 × 720, 1920 × 1080, 1280 × 1024, 1366 × 768 and 2560 × 1080.
 - The number of each slide in its lower margin, at the same five sizes.
 - The equation notes in both themes, by clicks and by keys (`math_notes_browser.mjs`).
 - The arrow keys of a focused range control, and `L` outside it.
+- The probe's slide, entered while the gate holds back its page from the deck's open: the status bar reads `Loading
+  live view…`, and the laser works.
 - A frame that keeps its Bonito session across slides and through the overview.
 - The overview and the PDF preview, opened by real clicks in the menu.
 - The probe's page at two display sizes, which does not scroll and shows the status line and the canvas's bottom edge.
@@ -567,8 +585,10 @@ points in it.
 - The slides, a math note and the laser, which still work without the process.
 - The restart, which leaves one process of the specimen, with a new PID.
 - The placeholder of the probe, which shows the image of its canvas during a print of the deck, and its line after it.
-- The deck opened on its first slide alone. Its PDF menu counts the cells down to the probe, whose page the gate
-  delays. The preview then opens with every cell at its value, and each figure in the box it drew at.
+- The deck opened on its first slide. Its PDF menu counts the cells left down to the probe, whose page the gate
+  delays from the deck's open. The preview then opens with every cell at its value, and each figure in the box it
+  drew at.
+- The deck that `E` returns to, printed while the gate holds back the pages of its cells.
 - The preview opened again from the first slide, while the gate delays the scenes of the two figures. Each figure
   shows as it drew at its box, and the figure of a fixed size keeps its 300 × 200.
 - The plot in that preview, at the height that its card leaves, and each value under a source, whole.

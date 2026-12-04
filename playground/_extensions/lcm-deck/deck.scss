@@ -44,6 +44,11 @@ html, body {
   grid-template-rows: auto minmax(0, 1fr); align-content: stretch; gap: var(--lcm-deck-gap);
 }
 .reveal .slides > section.present { display: grid !important; }
+/* A slide that does not show lays out, unseen, while a frame of it loads, so that a figure there draws at its size.
+   Once its frames have loaded, it lays out no more: a WebGL canvas that lays out keeps the browser busy, unseen. */
+html:not(.print-pdf) .reveal:not(.overview) .slides > section:not(.present):has(.lcm-live-loading) {
+  display: grid !important; visibility: hidden;
+}
 .reveal .slides > section#title-slide { grid-template-rows: auto auto; align-content: center; }
 .reveal .slides > section > h1, .reveal .slides > section > h2 {
   margin: 0; color: var(--lc-heading);

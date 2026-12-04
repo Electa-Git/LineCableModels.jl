@@ -110,7 +110,9 @@
   // A cell's page that shows text gives its frame the height of all its content. In a short frame, the elements that
   // clip or scroll hide a part of that content. The sum adds those parts to the height of the page. The panel shrinks
   // the frame to its free height, where the page folds. A page whose value Bonito renders keeps the free height, and
-  // so does any other page. So does a frame behind its placeholder, in the overview, in print and in a static view.
+  // so does any other page. So does a frame behind its placeholder, in the overview, in print and in a static view. A
+  // frame of a slide that does not lay out keeps its last height: its slide enters with the heights it had, and a
+  // figure there keeps the box it drew at.
   //
   // An unfolded page lies over the slide, across its width within its margins. It starts at the top of its frame, or
   // higher where the slide's lower margin comes first. The viewport then clips it no more. The frame also leaves its
@@ -120,6 +122,7 @@
   // which its content fits its place, and every line of its cell shows. A smaller size wraps fewer lines, and the
   // padding keeps its size. The deck halves the interval of sizes ten times, from 0 to 1 em.
   function fit(frame) {
+    if (usable() && !frame.getClientRects().length) return;
     let height = 0, unfolded = false;
     try {
       const shell = frame.contentDocument?.querySelector('.lc-widget-shell');
@@ -190,6 +193,10 @@
   }
 
   function acknowledge(frame) {
+    // Until the process runs, the server returns a page of its own for the request of a frame. That page holds no
+    // output, and it reloads once the process runs. A frame of a slide that does not show waits for the page of its
+    // cell, and its slide lays out meanwhile, so that a figure there draws at its size.
+    if (!activeFrames().includes(frame) && !frame.contentDocument?.querySelector('.lc-widget-shell output')) return;
     readyFrames.add(frame);
     clearInterval(timeouts.get(frame));
     frame.dataset.lcmState = 'ready';
@@ -200,8 +207,9 @@
     }
     connectFrame(frame);
     send(frame, activeFrames().includes(frame) && !overview ? 'lcm:slide-enter' : 'lcm:slide-leave');
-    slotFrames(frame).forEach(load);
-    settle('live-ready');
+    frames.forEach(load);
+    // A frame of the slide shown changes the heights of that slide. `connectFrame` fits a frame of another slide.
+    if (activeFrames().includes(frame)) settle('live-ready');
     updateStatus();
   }
 
@@ -232,8 +240,14 @@
   const waits = frame => !card(frame) && slotFrames(frame).some(other => card(other) && !settled(other));
   // Every 15 s without its page, the frame turns unavailable unless the server gives the process as 'starting' or
   // 'running'. An unavailable frame shows the placeholder of its cell: its route gave no page of the playground.
+  //
+  // A frame of the slide shown loads at once. A frame of another slide loads while fewer than two such frames wait for
+  // their page. The worker runs one cell at a time and serves the page of a cell once its run has ended. Chrome opens
+  // six connections to one host, and the frames of the slide shown and the deck's own requests pass meanwhile.
   function load(frame) {
     if (overview || frame.hasAttribute('src') || frame.dataset.lcmState !== 'loading' || waits(frame)) return;
+    if (!activeFrames().includes(frame) && frames.filter(other => !activeFrames().includes(other) &&
+      other.hasAttribute('src') && !settled(other)).length >= 2) return;
     frame.src = frame.dataset.lcmSrc;
     timeouts.set(frame, setInterval(() => {
       if (readyFrames.has(frame) || julia === 'starting' || julia === 'running') return;
@@ -241,7 +255,7 @@
       frame.dataset.lcmState = 'unavailable';
       frame.parentElement.classList.remove('lcm-live-loading');
       frame.parentElement.classList.add('lcm-live-unavailable');
-      slotFrames(frame).forEach(load);
+      frames.forEach(load);
       updateStatus();
     }, 15000));
   }
@@ -268,9 +282,9 @@
     });
     // A figure takes the box of its frame, and a page of text sets the height of its frame once it is ready. So the
     // heights of a slide are final once every frame of it is ready. The frame of a figure shows once every frame of its
-    // slide is ready and the figure has drawn.
+    // slide is ready and the figure has drawn. A slide that does not show then lays out no more.
     const shown = () => {
-      if (deck.getCurrentSlide() !== slide || overview) return;
+      if (overview) return;
       const loaded = slideFrames(slide).filter(frame => readyFrames.has(frame));
       if (!slideFrames(slide).every(settled) || !loaded.every(drawn)) {
         requestAnimationFrame(shown);
@@ -329,7 +343,7 @@
     settling = false;
     root.classList.remove('lcm-viewport-settling');
     activeFrames().forEach(frame => send(frame, active ? 'lcm:slide-leave' : 'lcm:slide-enter'));
-    if (!active) { activate(deck.getCurrentSlide()); settle('overviewhidden'); }
+    if (!active) { deck.getSlides().forEach(activate); settle('overviewhidden'); }
     updateStatus();
   }
 
@@ -374,9 +388,9 @@
     else url.searchParams.set('lcm-print', '');
     if (!staticMode && presentation && frames.length) {
       if (left) return;
-      // Before the preview opens, every cell comes to its value. Each frame that the audience has not seen yet loads on
-      // its slide. The deck lays that slide out unseen behind the slide shown, and a figure there takes its size. A
-      // frame whose process has stopped keeps its placeholder.
+      // Before the preview opens, every cell comes to its value. The deck lays every slide out unseen behind the slide
+      // shown, and a figure that draws there takes its size, also at a run of its cell. A frame whose process has
+      // stopped keeps its placeholder.
       //
       // A cell with an empty output runs once, as a click on its control would run it. The page takes a click only
       // after its script has loaded, and the deck clicks again every 5 s until the run starts. A short run can begin
@@ -596,7 +610,8 @@
         enterPrint();
         faces.then(() => frames.forEach(fit));
       }
-      syncTheme(); activate(deck.getCurrentSlide()); settle('ready'); updateStatus();
+      // From its open, the deck loads the frames of every slide, as `load` describes.
+      syncTheme(); deck.getSlides().forEach(activate); settle('ready'); updateStatus();
       const attribution = document.querySelector('.reveal > .footer');
       if (attribution) {
         const label = document.createElement('span');
@@ -607,12 +622,25 @@
       root.dataset.lcmDeckReady = 'true';
     };
     initialize();
-    // A new start of the process ends its earlier sessions. The loaded frames then load their route again.
+    // A new start of the process ends its earlier sessions. The loaded frames of the slide shown then load their route
+    // again. The other loaded frames go back to no page and load again, as from the open of the deck.
     if (frames.length && presentation && !staticMode) setInterval(async () => {
       try {
         const answer = (await (await fetch('/api/presentations')).json())[presentation];
-        if (answer.starts > starts) {
-          frames.filter(frame => frame.hasAttribute('src')).forEach(frame => { frame.src = frame.dataset.lcmSrc; });
+        if (answer.starts > starts && deck) {
+          frames.filter(frame => frame.hasAttribute('src')).forEach(frame => {
+            if (activeFrames().includes(frame)) {
+              frame.src = frame.dataset.lcmSrc;
+              return;
+            }
+            clearInterval(timeouts.get(frame));
+            readyFrames.delete(frame);
+            frame.removeAttribute('src');
+            frame.dataset.lcmState = 'loading';
+            frame.parentElement.classList.remove('lcm-live-unavailable');
+            frame.parentElement.classList.add('lcm-live-loading');
+          });
+          deck.getSlides().forEach(activate);
         }
         starts = answer.starts;
         julia = answer.state;

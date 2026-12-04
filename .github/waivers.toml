@@ -196,3 +196,11 @@ file = "docs/build/reference.html"
 text = "one component: a part that @at places, or several, as cores(...)... gives them"
 kind = "misfire"
 reason = "The rule read the comma-separated segments after the colon as three parallel verb phrases, but the text is one noun phrase with its alternative (a part that places, or several, as cores(...)... gives them), with two verbs in two relative clauses and no series of verbs."
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.ParallelStaccato"
+file = "playground/README.md"
+text = "Each slide that does not show lays out while its frames load, and no more once they have loaded."
+kind = "misfire"
+reason = "The rule's multi-word-subject pattern read 'Each slide that' as a subject and the relative clause 'does not show' as a negated main verb, but the first sentence is a 40-word description and the second has an affirmative main verb, so no clipped parallel pair is there."

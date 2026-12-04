@@ -331,91 +331,95 @@ try {
     ?.dataset.presentation === 'starter' &&
     document.querySelector('#julia-log pre').textContent.includes('the page of cell 1 of 1 served')`,
     'the log of the starter does not show the page that it served');
+  // From its open, the deck loads the frames of its other slides, in their order, while fewer than two of them wait
+  // for their page. The page of the plot loads once the card under it is ready. A script that runs before the deck's
+  // own records, at each frame that the deck loads, the states of the frames and how many frames of other slides
+  // wait for their page. It also records each size of the plot's canvas, from the moment WGLMakie's spinner leaves.
+  const { identifier } = await devtools.command("Page.addScriptToEvaluateOnNewDocument", { source: `
+    if (window.top === window) addEventListener('DOMContentLoaded', () => {
+      const frames = [...document.querySelectorAll('iframe[data-lcm-src]')];
+      const counted = new Set();
+      window.__loads = [];
+      new MutationObserver(() => frames.filter(frame => frame.hasAttribute('src') && !counted.has(frame))
+        .forEach(frame => {
+          counted.add(frame);
+          const present = document.querySelector('.slides > section.present');
+          window.__loads.push({ route: frame.dataset.lcmSrc,
+            states: Object.fromEntries(frames.map(other => [other.dataset.lcmSrc, other.dataset.lcmState ?? ''])),
+            waiting: frames.filter(other => !present?.contains(other) && other.hasAttribute('src') &&
+              !['ready', 'unavailable'].includes(other.dataset.lcmState)).length });
+        })).observe(document.body, { subtree: true, attributeFilter: ['src'] });
+      window.__plotSizes = [];
+      const sample = () => {
+        const page = document.querySelector('#persistent-live-viewport iframe').contentDocument;
+        const canvas = page?.querySelector('output canvas[data-lm-suppress-shortcuts]');
+        if (canvas && !page.querySelector('.wglmakie-spinner') &&
+            window.__plotSizes.at(-1) !== canvas.width + ' × ' + canvas.height) {
+          window.__plotSizes.push(canvas.width + ' × ' + canvas.height);
+        }
+        if (!window.__plotSampled) requestAnimationFrame(sample);
+      };
+      requestAnimationFrame(sample);
+    });` });
   await navigate(devtools, deckUrl);
+  await devtools.command("Page.removeScriptToEvaluateOnNewDocument", { identifier });
   await waitUntil(devtools, `document.documentElement?.dataset.lcmDeckReady === 'true'`,
     'deck did not initialize after verifying playground navigation');
-  assert(await evaluate(devtools,
-    `Array.from(document.querySelectorAll('iframe[data-lcm-src]')).every(frame => !frame.hasAttribute('src'))`),
-    "off-screen live frames were activated eagerly");
 
-  // The frame of "Balanced evidence", the first slide that shows a cell, starts the process. Once the process runs,
-  // it evaluates the cells marked autorun, about a minute when cold. The frame of the plot, entered then, waits
-  // behind them for its own run, and stays loading for the whole wait.
-  await evaluate(devtools, `Reveal.slide(Reveal.getIndices(document.querySelector('#balanced-evidence')).h)`);
-  await waitUntil(devtools, `${readiness}.includes('Julia running')`,
-    'the frame of the balanced slide did not start the process', coldStart);
-  // The deck shows the frame of the plot once its figure has drawn at its final size: at that moment no spinner turns
-  // in its page, and its canvas has the box of its parent's parent, which WGLMakie fits.
-  await evaluate(devtools, `(() => {
-    const viewport = ${plotFrame}.parentElement;
-    new MutationObserver((_, observer) => {
-      if (!${plotFrame}.hasAttribute('src') || viewport.classList.contains('lcm-live-loading')) return;
-      observer.disconnect();
-      const page = ${plotFrame}.contentDocument;
+  // The open of the deck at the start of the gate started the process. Once it runs, it evaluates the cells marked
+  // autorun, about a minute when cold. Each frame then loads its page while the deck shows its first slide. A slide
+  // that does not show lays out while a frame of it loads, and no more once its frames have loaded.
+  const openedAt = Date.now();
+  await waitUntil(devtools, `Reveal.getIndices().h === 0 &&
+    [...document.querySelectorAll('iframe[data-lcm-src]')].every(frame => frame.dataset.lcmState === 'ready') &&
+    !document.querySelector('.lcm-live-loading') &&
+    [...document.querySelectorAll('.slides > section:not(.present)')].every(slide =>
+      getComputedStyle(slide).display === 'none')`,
+    'the deck did not load the frames of its other slides from its first slide', coldStart);
+  const ahead = { waited: (Date.now() - openedAt) / 1000, loads: await evaluate(devtools, `window.__loads`) };
+  const routes = await evaluate(devtools,
+    `[...document.querySelectorAll('iframe[data-lcm-src]')].map(frame => frame.dataset.lcmSrc)`);
+  const plotRoute = await evaluate(devtools, `${plotFrame}.dataset.lcmSrc`);
+  const cardRoute = await evaluate(devtools,
+    `document.querySelectorAll('#persistent-live-viewport iframe')[1].dataset.lcmSrc`);
+  assert(ahead.loads.length === routes.length && ahead.loads[0].route === routes[0] &&
+    ahead.loads.every(({ waiting }) => waiting <= 2) &&
+    ahead.loads.find(({ route }) => route === plotRoute)?.states[cardRoute] === 'ready',
+  `the deck did not load its frames in the order of its slides, two at most waiting, the plot after its card: ` +
+    JSON.stringify(ahead.loads.map(({ route, waiting }) => [route, waiting])));
+
+  // The plot's slide, entered then, shows its frames at once: the figure has drawn at its final size, unseen, with no
+  // spinner in its page, and its canvas has the box of its parent's parent, which WGLMakie fits. It drew once, at the
+  // height that the card under it leaves, and its canvas keeps that size for 60 frames after the slide shows.
+  const entered = slide => evaluate(devtools, `new Promise(resolve => {
+    Reveal.slide(Reveal.getIndices(document.querySelector(${JSON.stringify(slide)})).h);
+    requestAnimationFrame(() => {
+      const frame = document.querySelector(${JSON.stringify(slide + ' iframe')});
+      const page = frame.contentDocument;
       const canvas = page.querySelector('output canvas[data-lm-suppress-shortcuts]');
       const [box, place] = [canvas, canvas?.parentElement.parentElement].map(node => node?.getBoundingClientRect());
-      window.__plotShown = { spinner: Boolean(page.querySelector('.wglmakie-spinner')), canvas: Boolean(canvas),
-        box: box && [box.width, box.height], place: place && [place.width, place.height] };
-    }).observe(viewport, { attributes: true, attributeFilter: ['class'] });
-    // The card under the plot shares the height of its slot. The page of the plot loads once that card is ready, and
-    // the figure draws once, at the height that the card leaves: from the moment WGLMakie's spinner leaves, the canvas
-    // keeps one size until 60 frames after the deck shows it.
-    const card = document.querySelectorAll('#persistent-live-viewport iframe')[1];
-    new MutationObserver((_, observer) => {
-      observer.disconnect();
-      window.__plotLoadedAfter = card.dataset.lcmState;
-    }).observe(${plotFrame}, { attributes: true, attributeFilter: ['src'] });
-    window.__plotSizes = [];
-    let after = 0;
-    const sample = () => {
-      const page = ${plotFrame}.contentDocument;
-      const canvas = page?.querySelector('output canvas[data-lm-suppress-shortcuts]');
-      if (canvas && !page.querySelector('.wglmakie-spinner') &&
-          window.__plotSizes.at(-1) !== canvas.width + ' × ' + canvas.height) {
-        window.__plotSizes.push(canvas.width + ' × ' + canvas.height);
-      }
-      if (!window.__plotShown || after++ < 60) requestAnimationFrame(sample);
-      else window.__plotSampled = true;
-    };
-    requestAnimationFrame(sample);
-  })()`);
-  const enteredAt = Date.now();
-  await evaluate(devtools, `Reveal.slide(Reveal.getIndices(document.querySelector('#persistent-live-viewport')).h)`);
-  await waitUntil(devtools, `(() => {
-    if (${plotFrame}.dataset.lcmState === 'unavailable') throw new Error('the frame of the plot is unavailable ' +
-      (Date.now() - ${enteredAt}) / 1000 + ' s after its entry, while Julia runs');
-    return ${plotFrame}.dataset.lcmState === 'ready';
-  })()`, 'the frame of the plot did not load', coldStart);
-  const coldEntry = { waited: (Date.now() - enteredAt) / 1000 };
-  await waitUntil(devtools, `Boolean(window.__plotShown)`, 'the deck did not show the frame of the plot', coldStart);
-  const plotShown = await evaluate(devtools, `window.__plotShown`);
-  assert(!plotShown.spinner && plotShown.canvas && [0, 1].every(n => Math.abs(plotShown.box[n] - plotShown.place[n]) <= 1),
-    `the deck showed the frame of the plot before its figure had drawn at its size: ${JSON.stringify(plotShown)}`);
-  await waitUntil(devtools, `window.__plotSampled === true`, 'the gate did not sample the canvas of the plot');
-  const plotDrawn = await evaluate(devtools, `({ cardWas: window.__plotLoadedAfter, sizes: window.__plotSizes })`);
-  assert(plotDrawn.cardWas === 'ready' && plotDrawn.sizes.length === 1,
-    `the figure of the plot did not draw once, after the card of its slot: ${JSON.stringify(plotDrawn)}`);
+      resolve({ loading: Boolean(document.querySelector('section.present .lcm-live-loading')),
+        spinner: Boolean(page.querySelector('.wglmakie-spinner')), canvas: Boolean(canvas),
+        box: box && [box.width, box.height], place: place && [place.width, place.height] });
+    });
+  })`);
+  const plotShown = await entered('#persistent-live-viewport');
+  assert(!plotShown.loading && !plotShown.spinner && plotShown.canvas && plotShown.box[0] > 0 &&
+    [0, 1].every(n => Math.abs(plotShown.box[n] - plotShown.place[n]) <= 1),
+  `the plot's slide did not show its figure, drawn at its size, as it entered: ${JSON.stringify(plotShown)}`);
+  await evaluate(devtools, `new Promise(resolve => {
+    let frames = 0;
+    const count = () => (++frames < 60 ? requestAnimationFrame(count) : resolve());
+    requestAnimationFrame(count);
+  }).then(() => { window.__plotSampled = true; })`);
+  const plotDrawn = await evaluate(devtools, `window.__plotSizes`);
+  assert(plotDrawn.length === 1, `the figure of the plot did not draw once: ${JSON.stringify(plotDrawn)}`);
 
-  // A figure of a fixed size keeps the size it drew at: the deck shows its frame once it has drawn, with no spinner and
-  // with its canvas at the figure's 300 px.
-  const fixedFrame = `document.querySelector('#a-figure-of-a-fixed-size iframe')`;
-  await evaluate(devtools, `(() => {
-    const viewport = ${fixedFrame}.parentElement;
-    new MutationObserver((_, observer) => {
-      if (!${fixedFrame}.hasAttribute('src') || viewport.classList.contains('lcm-live-loading')) return;
-      observer.disconnect();
-      const page = ${fixedFrame}.contentDocument;
-      const canvas = page.querySelector('output canvas[data-lm-suppress-shortcuts]');
-      window.__fixedShown = { spinner: Boolean(page.querySelector('.wglmakie-spinner')),
-        width: canvas ? Math.round(canvas.getBoundingClientRect().width) : 0 };
-    }).observe(viewport, { attributes: true, attributeFilter: ['class'] });
-  })()`);
-  await evaluate(devtools, `Reveal.slide(Reveal.getIndices(document.querySelector('#a-figure-of-a-fixed-size')).h)`);
-  await waitUntil(devtools, `Boolean(window.__fixedShown)`,
-    'the deck did not show the frame of the figure of a fixed size', coldStart);
-  const fixedShown = await evaluate(devtools, `window.__fixedShown`);
-  assert(!fixedShown.spinner && fixedShown.width === 300,
-    `the deck showed the frame of the figure of a fixed size before it had drawn: ${JSON.stringify(fixedShown)}`);
+  // A figure of a fixed size keeps the size it drew at: its slide, entered, shows its frame with no spinner and with
+  // its canvas at the figure's 300 px.
+  const fixedShown = await entered('#a-figure-of-a-fixed-size');
+  assert(!fixedShown.loading && !fixedShown.spinner && Math.round(fixedShown.box?.[0] ?? 0) === 300,
+    `the figure of a fixed size did not show as it drew when its slide entered: ${JSON.stringify(fixedShown)}`);
   await evaluate(devtools, `Reveal.slide(Reveal.getIndices(document.querySelector('#persistent-live-viewport')).h)`);
 
   // A cell is one card, in its frame and in its placeholder. At two sizes and in both themes, before the echo cell
@@ -774,9 +778,19 @@ try {
   assert(await evaluate(devtools, `document.querySelector('.lcm-deck-status button[aria-pressed="true"]')
     ?.textContent === 'Laser on · L'`), "laser state is not visible");
 
+  // A frame of the slide shown that waits for its page shows in the status bar, and the laser stays usable meanwhile.
+  // The gate opens the deck again and holds back the page of the probe, which the deck loads from its open. It then
+  // turns the laser on and enters the slide of the probe.
   const probeUrl = await evaluate(devtools, `new URL(${probeFrame}.dataset.lcmSrc, document.baseURI).href`);
   await devtools.command("Fetch.enable", { patterns: [{ urlPattern: probeUrl }] });
   const pendingLiveRequest = devtools.once("Fetch.requestPaused");
+  await navigate(devtools, deckUrl);
+  await waitUntil(devtools, `document.documentElement?.dataset.lcmDeckReady === 'true'`,
+    'the deck did not open again before the probe');
+  const pausedLive = await pendingLiveRequest;
+  for (const type of ["keyDown", "keyUp"]) {
+    await devtools.command("Input.dispatchKeyEvent", { type, key: "l", code: "KeyL", windowsVirtualKeyCode: 76 });
+  }
   const persistentBefore = await evaluate(devtools, `(() => {
     const frame = ${probeFrame};
     const slide = frame.closest('.slides > section');
@@ -787,7 +801,6 @@ try {
       src: frame.getAttribute('src')
     };
   })()`);
-  const pausedLive = await pendingLiveRequest;
   assert(await evaluate(devtools, `${readiness}.startsWith('Loading live view…') &&
     document.documentElement.classList.contains('lcm-pointer-enabled') &&
     !document.querySelector('.lcm-deck-status button[aria-pressed]').disabled`),
@@ -1215,7 +1228,7 @@ try {
   const restart = {killed: workers[0], restarted: restarted[0], stoppedAfter};
 
   const audienceReport = {
-    coldEntry,
+    ahead: { waited: ahead.waited, loads: ahead.loads.map(({ route, waiting }) => [route, waiting]) },
     geometryChecks: geometry.length,
     viewports: [...new Set(geometry.map(sample =>
       sample.viewport.width + " × " + sample.viewport.height))],
@@ -1230,10 +1243,10 @@ try {
     restart,
   };
 
-  // The deck, opened on its first slide alone, loads no frame. The PDF menu brings every cell to its value before the
-  // preview opens, and the status bar counts the cells down meanwhile. The preview holds each cell's value in its
-  // placeholder. Chrome prints the preview, then the deck that E returns to, whose frames have not loaded and whose
-  // placeholders take the answers that the tab keeps.
+  // The deck opens on its first slide and loads its frames from then on. The PDF menu brings every cell to its value
+  // before the preview opens, and the status bar counts the cells left meanwhile. The preview holds each cell's value
+  // in its placeholder. Chrome prints the preview, then the deck that E returns to, while the gate holds back the
+  // pages of its cells: its placeholders take the answers that the tab keeps.
   const pdfs = {};
   const print = async name => {
     const pdf = await devtools.command("Page.printToPDF", { printBackground: true, preferCSSPageSize: true });
@@ -1249,11 +1262,15 @@ try {
       })]);
     } finally { clearTimeout(timer); }
   };
-  const firstSlideAlone = `document.documentElement.dataset.lcmDeckReady === 'true' && Reveal.getIndices().h === 0 &&
-    [...document.querySelectorAll('iframe[data-lcm-src]')].every(frame => !frame.hasAttribute('src'))`;
+  const firstSlide = `document.documentElement?.dataset.lcmDeckReady === 'true' && Reveal.getIndices().h === 0`;
+  // The cells of a process that has just started reach their values together, once WGLMakie has loaded. The gate holds
+  // back the page of the probe, which the deck loads from its open, until the status bar gives it as the one cell left.
+  await devtools.command("Fetch.enable", { patterns: [{ urlPattern: probeUrl }] });
+  const probePaused = devtools.once("Fetch.requestPaused");
   await navigate(devtools, deckUrl);
-  await waitUntil(devtools, `${firstSlideAlone} && ${readiness}.includes('Julia running')`,
-    'the deck did not open on its first slide, with no frame loaded and its process running', coldStart);
+  await waitUntil(devtools, `${firstSlide} && ${readiness}.includes('Julia running')`,
+    'the deck did not open on its first slide with its process running', coldStart);
+  const pausedProbe = await within(probePaused, coldStart, 'the deck did not load the page of the probe');
   await evaluate(devtools, `(() => {
     const status = document.querySelector('.lcm-deck-status output');
     const seen = [];
@@ -1262,13 +1279,8 @@ try {
       sessionStorage.setItem('lcm-gate-countdown', JSON.stringify(seen));
     }).observe(status, { childList: true, characterData: true, subtree: true });
   })()`);
-  // The cells of a process that has just started reach their values together, once WGLMakie has loaded. The gate holds
-  // back the page of the probe until the status bar gives it as the one cell left.
-  await devtools.command("Fetch.enable", { patterns: [{ urlPattern: probeUrl }] });
-  const probePaused = devtools.once("Fetch.requestPaused");
   const previewLoaded = devtools.once("Page.loadEventFired");
   await menuAction(devtools, 'togglePdfExport');
-  const pausedProbe = await within(probePaused, coldStart, 'the deck did not load the page of the probe');
   await waitUntil(devtools, `/· 1 of 5 cells left/.test(${readiness})`,
     'the status bar did not count down to the one cell held back', coldStart);
   await devtools.command("Fetch.continueRequest", { requestId: pausedProbe.requestId });
@@ -1280,10 +1292,9 @@ try {
     !document.querySelector('.pdf-page')`), 'PDF menu invoked competing Reveal pagination');
   pdfs.countdown = (await evaluate(devtools, `JSON.parse(sessionStorage.getItem('lcm-gate-countdown') ?? '[]')`))
     .map(text => text.match(/· (\d+) of (\d+) cells left/)).filter(Boolean).map(([, left, all]) => [+left, +all]);
-  assert(pdfs.countdown.length && pdfs.countdown[0][0] === pdfs.countdown[0][1] &&
-    pdfs.countdown.every(([left], n) => n === 0 || left <= pdfs.countdown[n - 1][0]) &&
-    new Set(pdfs.countdown.map(([left]) => left)).size >= 2,
-  `the status bar did not count the cells down before the preview: ${JSON.stringify(pdfs.countdown)}`);
+  assert(pdfs.countdown.length && pdfs.countdown.every(([left, all], n) => left <= all &&
+    (n === 0 || left <= pdfs.countdown[n - 1][0])) && pdfs.countdown.at(-1)[0] === 1,
+  `the status bar did not count the cells down to the probe before the preview: ${JSON.stringify(pdfs.countdown)}`);
   pdfs.preview = await evaluate(devtools, `({ status: ${readiness}, outputs: [...document.querySelectorAll(
     '.lcm-live-placeholder')].map(node => node.querySelector(':scope output')?.innerText.trim().split('\\n')[0]) })`);
   assert(pdfs.preview.status === 'PDF preview' && pdfs.preview.outputs.every(line => line !== undefined),
@@ -1301,26 +1312,26 @@ try {
     imageTop + imageHeight <= pdfs.probe.box[1],
     `the image of the probe passes the probe in the preview: ${JSON.stringify(pdfs.probe)}`);
   await print("preview-print.pdf");
-  const deckLoaded = devtools.once("Page.loadEventFired");
-  for (const type of ["keyDown", "keyUp"]) {
-    await devtools.command("Input.dispatchKeyEvent", { type, key: "e", code: "KeyE", windowsVirtualKeyCode: 69 });
-  }
-  await within(deckLoaded, 15_000, 'E did not return from the preview to the deck');
-  await waitUntil(devtools, firstSlideAlone, 'E did not return to the first slide of the deck, with no frame loaded');
-  await print("direct-print.pdf");
 
-  // WGLMakie fetches the data of a figure's scene once the frame of the figure is ready and shows its output. The gate
-  // holds these fetches of the plot and of the figure of a fixed size until every other cell shows its value and the
-  // status bar counts those two cells as the cells left, or the preview opens: the outputs of the figures are there,
-  // and neither figure has drawn. Every other fetch goes on.
+  // WGLMakie fetches the data of a figure's scene once the frame of the figure is ready and shows its output. From the
+  // return to the deck, the gate holds these fetches of the plot and of the figure of a fixed size until every other
+  // cell shows its value and the status bar counts those two cells as the cells left, or the preview opens: the outputs
+  // of the figures are there, and neither figure has drawn. While Chrome prints the deck, the gate also holds back the
+  // pages of its cells. Every other fetch goes on.
   const sceneRoutes = await evaluate(devtools, `['#persistent-live-viewport', '#a-figure-of-a-fixed-size']
     .map(slide => document.querySelector(slide + ' iframe').dataset.lcmSrc)`);
-  await devtools.command("Fetch.enable", { patterns: [{ urlPattern: '*/live/assets/*.bin' }] });
-  const scenes = [];
-  let holding = true, previewOpen = false;
+  await devtools.command("Fetch.enable", {
+    patterns: [{ urlPattern: '*/live/cells/*' }, { urlPattern: '*/live/assets/*.bin' }] });
+  const scenes = [], cellPages = [];
+  let holding = true, printing = true, previewOpen = false;
   const release = requestId => devtools.command("Fetch.continueRequest", { requestId })
     .catch(() => { /* The preview has replaced the page of the request. */ });
-  const scene = async ({ requestId, frameId }) => {
+  const scene = async ({ requestId, frameId, request }) => {
+    if (!request.url.endsWith('.bin')) {
+      if (printing) cellPages.push(requestId);
+      else release(requestId);
+      return;
+    }
     const frames = [];
     const walk = node => { frames.push(node.frame); (node.childFrames ?? []).forEach(walk); };
     walk((await devtools.command("Page.getFrameTree")).frameTree);
@@ -1338,6 +1349,15 @@ try {
       if (paused) scene(paused);
     }
   })();
+  const deckLoaded = devtools.once("Page.loadEventFired");
+  for (const type of ["keyDown", "keyUp"]) {
+    await devtools.command("Input.dispatchKeyEvent", { type, key: "e", code: "KeyE", windowsVirtualKeyCode: 69 });
+  }
+  await within(deckLoaded, 15_000, 'E did not return from the preview to the deck');
+  await waitUntil(devtools, firstSlide, 'E did not return to the first slide of the deck');
+  await print("direct-print.pdf");
+  printing = false;
+  cellPages.splice(0).forEach(release);
   const figuresPreview = devtools.once("Page.loadEventFired").then(() => { previewOpen = true; });
   await menuAction(devtools, 'togglePdfExport');
   for (const deadline = Date.now() + coldStart; !previewOpen;) {
@@ -1356,7 +1376,7 @@ try {
   await devtools.command("Fetch.disable");
   await waitUntil(devtools, `document.documentElement?.dataset.lcmDeckMode === 'static' &&
     ${readiness} === 'PDF preview'`, 'the preview from the first slide did not open with every cell at its value');
-  // The deck was on its first slide with no frame loaded, and the process ran: each cell reached its value at once.
+  // The process ran, and each cell reached its value once its page loaded, each figure once its scene came.
   // Each figure gives the print its picture once it has drawn at its box: the largest box of its image, the box of the
   // canvas at that moment, holds the picture's pixels. The figure of a fixed size keeps its 300 × 200. The plot takes
   // the height that the card under it leaves, as on the live slide, so its place scales its width and its height alike.
