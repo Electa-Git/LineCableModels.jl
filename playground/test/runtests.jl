@@ -108,12 +108,12 @@ root = pkgdir(Playground)
             @test [entry.captures[1]
                    for entry in
                        eachmatch(r"<div id=\"ref-([^\"]+)\" class=\"csl-entry\"", armour)] ==
-                  ["bianchi1976", "iec60287_2006", "hatlo2024", "giussani2021"]
+                  ["cigre908", "iec60287_2006", "hatlo2024"]
             @test [strip(number.captures[1])
                    for number in
                        eachmatch(r"<div class=\"csl-left-margin\">([^<]*)</div>", armour)] ==
-                  ["[1]", "[2]", "[3]", "[4]"]
-            @test occursin(r"data-cites=\"giussani2021\"><a [^>]*>\[4, Eq\. 8\]</a>", armour)
+                  ["[1]", "[2]", "[3]"]
+            @test occursin(r"data-cites=\"cigre908\"><a [^>]*>\[1, Sec\. 3\.2\]</a>", armour)
 
             live = "$address/presentations/specimen/live"
             @test HTTP.get("$live/cells/3", ["Host" => "other.example:$port"]; status_exception = false).status ==

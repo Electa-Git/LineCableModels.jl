@@ -169,6 +169,8 @@ html.print-pdf .reveal .lcm-live-placeholder > :is(.code-copy-outer-scaffold, di
 }
 /* Frames in a panel share the height that its other content leaves. */
 .lcm-slot-panel > .lcm-live-viewport { flex: 1 1 0; height: auto; min-height: 4em; }
+/* The text that follows a cell in a panel stands apart from it, as text stands apart from the title above. */
+.lcm-slot-panel > .lcm-live-viewport + :not(.lcm-live-viewport) { margin-top: var(--lcm-deck-gap); }
 /* Where the placeholders show, the placeholder of a cell that shows its source takes the height of its content, as the
    live card does, and a figure takes the height that the cards leave, as it stood on the live slide. */
 html.lcm-static-live .lcm-slot-panel > .lcm-live-viewport:has(> .lcm-live-placeholder > :is(.code-copy-outer-scaffold, div.sourceCode)) {
