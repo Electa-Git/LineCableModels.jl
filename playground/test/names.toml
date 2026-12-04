@@ -7,6 +7,7 @@ mandated = ["main"]
 
 [Playground.register."".private]
 Presentation = "The Julia process of one presentation: its name, its process and its port."
+Site = "The site that the server serves: its files, its presentations and their processes, and its answer to each request."
 
 [PlaygroundWorker.shape]
 mandated = ["main"]

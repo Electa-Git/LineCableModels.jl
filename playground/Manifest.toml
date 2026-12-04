@@ -2,7 +2,7 @@
 
 julia_version = "1.12.7"
 manifest_format = "2.0"
-project_hash = "e4d5b0b1d97bc19499c2c11ab6bfc58b7b6d4abf"
+project_hash = "3b419842b1661a9be58317dc0c7a95062764b3d6"
 
 [[deps.Artifacts]]
 uuid = "56f22d72-fd6d-98f1-02f0-08ddc0907c33"
@@ -78,7 +78,7 @@ uuid = "69de0a69-1ddd-5017-9359-2bf0b02dc9f0"
 version = "3.0.6"
 
 [[deps.Playground]]
-deps = ["HTTP", "JSON", "Random", "quarto_jll"]
+deps = ["HTTP", "JSON", "PrecompileTools", "Random", "quarto_jll"]
 path = "."
 uuid = "baad8455-94f5-408e-8ae4-17dc10b5a512"
 version = "0.1.0"

@@ -51,6 +51,10 @@ slides.
 
 A failure outside the cell's code shows as the cell's error and in the log, and the next cell runs. Such a failure
 comes from the forwarding of the output, or from a page that shows the output or the value.
+
+The precompile cache of the worker holds `main`, the page of a cell and the serving of that page. A process does not
+compile them when it starts. Julia makes that cache once for each set of versions of the worker's dependencies. The
+first start of a presentation whose `Project.toml` gives a new set takes about 12 s longer.
 """
 module PlaygroundWorker
 
@@ -58,6 +62,7 @@ using Bonito: Bonito, App, CodeEditor, DOM, Observable, Session, Styles, on, rou
               @js_str
 using HTTP: HTTP
 using JSON: JSON
+using PrecompileTools: @compile_workload
 using REPL: REPL
 
 struct Cell
@@ -398,6 +403,16 @@ function (@main)(arguments)
     # Julia's exit waits until each thread stops at a safepoint. A loop that does not allocate never passes one. The
     # process ends here without Julia's exit hooks. The system closes its sockets and files.
     ccall(:_exit, Cvoid, (Cint,), 0)
+end
+
+# The workload serves the page of a cell on a loopback port, and the page sets the cell's source, as a browser does.
+# Bonito's `serve_workload` speaks the page's protocol over a WebSocket. `cleanup_globals` then closes Bonito's server,
+# and the precompilation ends.
+@compile_workload begin
+    cell = Cell("x = 1 + 1", true, true)
+    Bonito.serve_workload(App(() -> cell); updates = [cell.source => "x = 2 + 2"])
+    Bonito.cleanup_globals()
+    precompile(main, (Vector{String},))
 end
 
 end

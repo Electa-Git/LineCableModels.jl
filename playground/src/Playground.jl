@@ -24,6 +24,7 @@ module Playground
 
 using HTTP: HTTP
 using JSON: JSON
+using PrecompileTools: @compile_workload
 using Random: RandomDevice
 using quarto_jll: quarto_jll
 
@@ -101,69 +102,29 @@ Whether the presentation's process runs.
 """
 Base.isopen(presentation::Presentation) = process_running(presentation.process)
 
-function (@main)(arguments)
-    # Under `julia -m`, Ctrl-C throws an InterruptException into whatever task runs, and the server goes on. With this
-    # flag, Ctrl-C ends the process at once, as it ends a script.
-    Base.exit_on_sigint(true)
-    host = "127.0.0.1"
-    port = 8080
-    render = true
-    folders = String[]
-    position = 1
-    while position <= length(arguments)
-        option = arguments[position]
-        if option == "--host"
-            host = arguments[position + 1]
-            position += 2
-        elseif option == "--port"
-            port = parse(Int, arguments[position + 1])
-            position += 2
-        elseif option == "--no-render"
-            render = false
-            position += 1
-        elseif startswith(option, "--")
-            throw(ArgumentError("unknown option $option; the options are --host, --port and --no-render"))
-        else
-            push!(folders, abspath(option))
-            position += 1
-        end
-    end
+"""
+    Site(folder, presentations, addresses)
+
+The site that the server serves: the files of `folder`, and for each name of `presentations` the process of the
+presentation in its folder. `HTTP.listen` calls a `Site` with the stream of each message that the server receives.
+The site answers as [`Playground`](@ref) describes, with `addresses` as the server's own addresses. Its first message
+under `/presentations/<name>/live/` starts the process of that presentation.
+"""
+struct Site{R <: HTTP.Router}
+    presentations::Dict{String, String}
+    addresses::Vector{String}
+    started::Dict{String, Task}
+    starts::Dict{String, Int}
+    guard::ReentrantLock
+    router::R
+end
+
+function Site(folder::String, presentations::Dict{String, String}, addresses::Vector{String})
     root = pkgdir(@__MODULE__)
-    isempty(folders) && push!(folders, joinpath(root, "presentations"))
-    presentations = Dict{String, String}()
-    for parent in folders, name in readdir(parent)
-
-        folder = joinpath(parent, name)
-        isfile(joinpath(folder, "index.qmd")) || continue
-        occursin(r"^[a-z0-9][a-z0-9-]*$", name) && !occursin("http", name) || error(
-            "the presentation '$name' needs a name of lowercase letters, digits and hyphens that starts ",
-            "with a letter or a digit and does not contain 'http': Bonito turns the first 'http' of the ",
-            "address of its WebSocket into 'ws'")
-        haskey(presentations, name) &&
-            error("the presentation '$name' is in $(presentations[name]) and in $folder")
-        presentations[name] = folder
-    end
-    site = joinpath(root, "_site")
-    # Quarto finds the format lcm-deck only for a document inside the project with `_extensions/`. The render
-    # puts the playground's own files and a copy of each presentation into one project, and writes its site to `_site`.
-    if render
-        mktempdir() do project
-            for file in ("_quarto.yml", "index.qmd", "index.css", "assets", "_extensions")
-                cp(joinpath(root, file), joinpath(project, file))
-            end
-            mkdir(joinpath(project, "presentations"))
-            for (name, folder) in presentations
-                cp(folder, joinpath(project, "presentations", name))
-            end
-            rm(site; recursive = true, force = true)
-            run(`$(quarto_jll.quarto()) render $project -M engine:markdown --output-dir $site`)
-        end
-    end
-
     started = Dict{String, Task}()
     starts = Dict(name => 0 for name in keys(presentations))
     guard = ReentrantLock()
-    router = HTTP.Router(HTTP.streamhandler(HTTP.fileserver(site)))
+    router = HTTP.Router(HTTP.streamhandler(HTTP.fileserver(folder)))
     HTTP.register!(router,
         "GET",
         "/api/presentations",
@@ -277,26 +238,119 @@ function (@main)(arguments)
             end
         end
     end
+    return Site(presentations, addresses, started, starts, guard, router)
+end
+
+function (site::Site)(stream::HTTP.Stream)
+    request = stream.message
+    request.host in site.addresses &&
+    (request.method != "POST" ||
+     HTTP.header(request, "Origin") in ("", "http://$(request.host)")) ||
+        return HTTP.streamhandler(_ -> HTTP.Response(403))(stream)
+    return site.router(stream)
+end
+
+"""
+    close(site::Site)
+
+Wait until each process of the site has started, then close the process of each presentation.
+"""
+function Base.close(site::Site)
+    tasks = lock(() -> collect(values(site.started)), site.guard)
+    waitall(tasks; failfast = false, throw = false)
+    foreach(task -> istaskfailed(task) || close(fetch(task)), tasks)
+    return
+end
+
+function (@main)(arguments)
+    # Under `julia -m`, Ctrl-C throws an InterruptException into whatever task runs, and the server goes on. With this
+    # flag, Ctrl-C ends the process at once, as it ends a script.
+    Base.exit_on_sigint(true)
+    host = "127.0.0.1"
+    port = 8080
+    render = true
+    folders = String[]
+    position = 1
+    while position <= length(arguments)
+        option = arguments[position]
+        if option == "--host"
+            host = arguments[position + 1]
+            position += 2
+        elseif option == "--port"
+            port = parse(Int, arguments[position + 1])
+            position += 2
+        elseif option == "--no-render"
+            render = false
+            position += 1
+        elseif startswith(option, "--")
+            throw(ArgumentError("unknown option $option; the options are --host, --port and --no-render"))
+        else
+            push!(folders, abspath(option))
+            position += 1
+        end
+    end
+    root = pkgdir(@__MODULE__)
+    isempty(folders) && push!(folders, joinpath(root, "presentations"))
+    presentations = Dict{String, String}()
+    for parent in folders, name in readdir(parent)
+
+        folder = joinpath(parent, name)
+        isfile(joinpath(folder, "index.qmd")) || continue
+        occursin(r"^[a-z0-9][a-z0-9-]*$", name) && !occursin("http", name) || error(
+            "the presentation '$name' needs a name of lowercase letters, digits and hyphens that starts ",
+            "with a letter or a digit and does not contain 'http': Bonito turns the first 'http' of the ",
+            "address of its WebSocket into 'ws'")
+        haskey(presentations, name) &&
+            error("the presentation '$name' is in $(presentations[name]) and in $folder")
+        presentations[name] = folder
+    end
+    site = joinpath(root, "_site")
+    # Quarto finds the format lcm-deck only for a document inside the project with `_extensions/`. The render
+    # puts the playground's own files and a copy of each presentation into one project, and writes its site to `_site`.
+    if render
+        mktempdir() do project
+            for file in ("_quarto.yml", "index.qmd", "index.css", "assets", "_extensions")
+                cp(joinpath(root, file), joinpath(project, file))
+            end
+            mkdir(joinpath(project, "presentations"))
+            for (name, folder) in presentations
+                cp(folder, joinpath(project, "presentations", name))
+            end
+            rm(site; recursive = true, force = true)
+            run(`$(quarto_jll.quarto()) render $project -M engine:markdown --output-dir $site`)
+        end
+    end
+
     # Under DNS rebinding, a page of another site reaches this port with its own name in Host. Any page can post a
-    # form to it. The relay adds the secret to what it passes on, so neither gets past this check.
+    # form to it. The relay adds the secret to what it passes on, so neither gets past the site's check.
     addresses = host in ("127.0.0.1", "localhost", "::1") ?
                 ["localhost:$port", "127.0.0.1:$port", "[::1]:$port"] :
                 [occursin(':', host) ? "[$host]:$port" : "$host:$port"]
+    served = Site(site, presentations, addresses)
     try
-        HTTP.listen(host, port) do stream
-            request = stream.message
-            request.host in addresses &&
-            (request.method != "POST" ||
-             HTTP.header(request, "Origin") in ("", "http://$(request.host)")) ||
-                return HTTP.streamhandler(_ -> HTTP.Response(403))(stream)
-            return router(stream)
-        end
+        HTTP.listen(served, host, port)
     finally
-        tasks = lock(() -> collect(values(started)), guard)
-        waitall(tasks; failfast = false, throw = false)
-        foreach(task -> istaskfailed(task) || close(fetch(task)), tasks)
+        close(served)
     end
     return 0
+end
+
+# The precompile cache holds `main` and the answer of a site to a message. The workload serves a site of no
+# presentation on a loopback port. It asks the site for the states of the processes and for a file, with a `Host` that
+# the site answers.
+precompile(main, (Vector{String},))
+@compile_workload mktempdir() do folder
+    write(joinpath(folder, "index.html"), "")
+    site = Site(folder, Dict{String, String}(), ["localhost:0"])
+    server = HTTP.listen!(site, "127.0.0.1", 0)
+    try
+        address = "http://127.0.0.1:$(HTTP.port(server))"
+        HTTP.get("$address/api/presentations", ["Host" => "localhost:0"])
+        HTTP.get("$address/", ["Host" => "localhost:0"])
+    finally
+        close(server)
+    end
+    close(site)
 end
 
 end

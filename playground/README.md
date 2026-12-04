@@ -415,7 +415,13 @@ the other presentations as they are. The process runs `PlaygroundWorker`, the
 package in `worker/`, with the presentation's folder as its project when the
 folder holds a `Project.toml`, and the worker's own project otherwise. A
 presentation's `Project.toml` lists the packages its cells use. When it lists
-Bonito, its version is the one the worker runs with.
+Bonito, its version, 5.1.1 or later, is the one the worker runs with.
+
+The precompile cache of `PlaygroundWorker` holds the page of a cell and the
+serving of that page. A process does not compile them when it starts. Julia
+makes that cache once for each set of versions of the worker's dependencies.
+The first start of a presentation whose `Project.toml` gives a new set takes
+about 12 s longer.
 
 `Playground` starts only when the name of each presentation's folder matches
 `^[a-z0-9][a-z0-9-]*$` and does not contain `http`.
