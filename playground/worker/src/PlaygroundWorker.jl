@@ -93,12 +93,14 @@ function Bonito.jsrender(session::Session, cell::Cell)
         "julia"; initial_source = cell.source[], theme = "textmate", fontSize = "inherit",
         maxLines = Inf, wrap = true, style = Styles("height" => "$(count('\n', cell.source[]) + 1)lh"))
     # The output contains the text of the last run with its colors, the value that Bonito renders and a line under
-    # them. Each part shows when it has content, and the output shows when a part shows.
+    # them. Each part shows when it has content, and the output shows when a part shows. The output is busy until
+    # Bonito has run the page's script, which completes the value and sends the deck the output when a print begins.
     output = DOM.output(
         DOM.pre(map(text -> HTML(Bonito.ansi_to_html(text)), session, cell.output);
             hidden = map(isempty, session, cell.output)),
         DOM.div(cell.value; hidden = map(==(DOM.span()), session, cell.value)),
-        DOM.p("Edited since this value"; hidden = true))
+        DOM.p("Edited since this value"; hidden = true);
+        var"aria-busy" = "true")
     label = map(running -> running ? "Running" : cell.echo ? "Run" : "↻ Run again", session, cell.running)
     # The control under the output folds and unfolds a page whose text passes its frame.
     fold = DOM.button("⌄"; type = "button", var"aria-expanded" = "false", hidden = true)
@@ -242,6 +244,7 @@ function Bonito.jsrender(session::Session, cell::Cell)
                         namespace: 'lcm-deck', type: 'lcm:output',
                         detail: $(cell.echo) ? { source: $(editor.onchange).value, html } : { html } } }));
             });
+            output.setAttribute('aria-busy', 'false');
         }""")
     return Bonito.jsrender(session, shell)
 end

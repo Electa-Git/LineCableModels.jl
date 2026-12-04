@@ -10,10 +10,11 @@
     ]);
     const counts = Object.create(null);
     const root = document.documentElement;
-    // The page says it is ready once it shows its cell. A card shows it once Ace has drawn the source and the faces of
-    // its text have loaded. The lines take their faces in the layout of the next frame, and Ace measures them again
-    // once the faces have loaded. Without the network the script of Ace fails, and the card shows what it has. A page
-    // without a card shows its content at once.
+    // The page says it is ready once it shows its cell. Its output is busy until Bonito has run the page's script,
+    // which completes the value and sends the deck the output when a print begins. A card shows the cell once Ace has
+    // drawn the source and the faces of its text have loaded. The lines take their faces in the layout of the next
+    // frame, and Ace measures them again once the faces have loaded. Without the network the script of Ace fails, and
+    // the card shows what it has.
     const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
     const failed = new Promise(resolve => window.addEventListener('error', event => {
         if (event.target instanceof HTMLScriptElement) resolve();
@@ -21,6 +22,17 @@
     const shown = (async () => {
         if (document.readyState === 'loading') {
             await new Promise(resolve => document.addEventListener('DOMContentLoaded', resolve, { once: true }));
+        }
+        const output = document.querySelector('.lc-widget-shell output');
+        if (output?.getAttribute('aria-busy') === 'true') {
+            await Promise.race([failed, new Promise(resolve => {
+                const changed = new MutationObserver(() => {
+                    if (output.getAttribute('aria-busy') === 'true') return;
+                    changed.disconnect();
+                    resolve();
+                });
+                changed.observe(output, { attributeFilter: ['aria-busy'] });
+            })]);
         }
         const card = document.querySelector('div.lcm-cell');
         if (!card) return;
