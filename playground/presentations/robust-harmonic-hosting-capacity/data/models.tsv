@@ -1,0 +1,5 @@
+model	description	nominal	robust	iterations	seconds	resonances	h5	h7	h11	h13	h17	h19	h23	h25
+placeholder	one 630 mm² cable design for all 33 kV links, four inputs	0.133010	0.114496	2	34	6.86 18.22	0.834	0.896	0.865	0.899	0.861	0.866	0.845	0.854
+cables	four cable sizes, four inputs	0.128167	0.103764	3	46	6.95 18.35	0.906	0.966	0.782	0.851	0.866	0.761	0.747	0.758
+cables and lines	physical 132 kV lines with their charging, four inputs	0.099250	0.079737	2	66	6.27 12.32 16.86 18.21 19.12 19.65 22.72 29.92 30.70	0.884	0.483	0.885	0.623	0.867	0.989	0.929	0.738
+full	all 23 physical inputs	0.099250	0.076917	3	169	6.27 12.32 16.86 18.21 19.12 19.65 22.72 29.92 30.70	0.825	0.447	0.874	0.581	0.859	0.937	0.868	0.711

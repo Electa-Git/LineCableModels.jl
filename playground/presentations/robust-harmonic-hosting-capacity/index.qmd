@@ -1,0 +1,645 @@
+---
+title: "Robust harmonic hosting capacity"
+subtitle: "Cable and overhead-line parameters from their physical inputs, on the IEEE 30-bus system"
+author:
+  - Tom Van Acker
+  - Amauri G. Martins-Britto
+  - Hakan Ergun
+description: "The harmonic hosting capacity of the IEEE 30-bus system when 23 physical inputs of its cables and overhead lines are known only within intervals. The figures are drawn from the data of the paper."
+image: ../../assets/logo.svg
+bibliography: references.bib
+format:
+  lcm-deck-revealjs:
+    menu: true
+    notes: true
+    slide-number: c/t
+    footer: "LineCableModels.jl Playground · robust harmonic hosting capacity"
+---
+
+## Hosting capacity over every network that the cables and lines allow
+
+::: {.lcm-layout-top-split}
+::: {.lcm-slot .lcm-slot-panel}
+[THE QUESTION]{.lc-eyebrow}
+
+How much harmonic current can the units of a power system inject when the harmonic impedance of its network is
+known only within the physical tolerances of its cables and overhead lines?
+
+| Network | Units | Harmonics | Cables | Lines | Risk level |
+|---|---|---|---|---|---|
+| IEEE 30-bus | 21 diode bridges, equal shares | 5 to 25, and 2 to 50 without recombination | 22 at 33 kV, four sizes, trefoil | 12 ACSR at 132 kV, one earth wire | ε = 0.05 |
+
+```{.julia .lcm-cell autorun="true" echo="false"}
+using WGLMakie, Bonito, DelimitedFiles
+const ink = "#8e999a"
+set_theme!(backgroundcolor = :transparent, textcolor = ink, fontsize = 16, linewidth = 2.5,
+    Axis = (backgroundcolor = :transparent, xgridcolor = (ink, 0.18), ygridcolor = (ink, 0.18),
+        leftspinecolor = ink, bottomspinecolor = ink, xtickcolor = ink, ytickcolor = ink,
+        topspinevisible = false, rightspinevisible = false, titlefont = :regular),
+    Legend = (framevisible = false, backgroundcolor = :transparent))
+WGLMakie.activate!(resize_to = :parent)
+# Grey for nominal and reference values, orange for robust, blue for the physical model, magenta for the scaled rule.
+const hues = (robust = "#e8833a", physical = "#4eb5de", scaled = "#e24d8b")
+const whole = "width: 100%; height: 100%; min-width: 0; min-height: 0"
+# A figure takes the panel colour of the deck's theme, which the page announces at each change of theme.
+function themed(figure)
+    app = App() do session
+        light = Observable(false)
+        on(l -> figure.scene.backgroundcolor[] = to_color(l ? "#f8faf9" : "#252b2b"), light; update = true)
+        dom = DOM.div(figure; style = whole)
+        Bonito.onload(session, dom, js"""(element) => {
+            const update = () => $(light).notify(document.documentElement.dataset.lcmResolvedTheme === 'light');
+            update();
+            window.addEventListener('lcm:theme-changed', update);
+        }""")
+        dom
+    end
+    return DOM.div(app; style = whole)
+end;
+```
+
+```{.julia .lcm-cell autorun="true" echo="false"}
+# The files of `data/`, beside this presentation: the values of the paper and of its studies.
+data(file) = joinpath(dirname(Base.active_project()), "data", file)
+function columns(file)
+    values, header = readdlm(data(file), '\t', String; header = true)
+    return Dict(name => values[:, k] for (k, name) in enumerate(vec(header)))
+end
+inputs, models = columns("inputs.tsv"), columns("models.tsv")
+zero_sequence = readdlm(data("zero_sequence.dat"), ' ', Float64; header = true)[1]
+scaling_branch = readdlm(data("scaling_branch.dat"), ' ', Float64; header = true)[1]
+scaling_z = readdlm(data("scaling_z.dat"), ' ', Float64; header = true)[1];
+```
+:::
+
+::: {.lcm-slot .lcm-slot-panel}
+[Sources of uncertainty in the harmonic impedance]{.lcm-panel-title}
+
+- The conductor temperature follows the load.
+- The earth resistivity varies by orders of magnitude along a route and over the seasons.
+- Installed cables depart from their design within the acceptance limits of the standards.
+- Harmonic studies take the sequence parameters at 50 Hz and scale them with the harmonic order.
+
+> In general, most of the physical parameters of a cable such as the resistivity, the permittivity and tan δ are
+> frequency- and temperature-dependent, and such data are not even available from a cable manufacturer.
+> [@ametani_cable_2015, §2.5.2.6]
+:::
+
+::: {.lcm-slot .lcm-slot-panel}
+[Results of the IEEE 30-bus study]{.lcm-panel-title}
+
+- **14–23 %** of the hosting capacity is the cost of the uncertainty of the network.
+- **10 °C, −5 °C and 10 Ω·m** for the cables, the lines and the earth at the worst case, the least damped
+  network.
+- **−37 %** for the robust hosting capacity on scaled 50 Hz data, which still exceeds the limits of the physical model
+  at every sampled network.
+- **+42 %** of zero-sequence hosting capacity with solidly earthed 33 kV stars.
+
+::: {.notes}
+The deck draws every figure from the data of the paper and of its studies in HarmonicPowerModels.jl. During the
+talk the cells plot stored results only. The study extends the stochastic hosting capacity of [@vanacker_shhc], where the network is known,
+with a network known only within the intervals of its physical inputs.
+:::
+:::
+:::
+
+## 23 physical inputs bounded by the standards
+
+::: {.lcm-layout-feature-sidebar}
+::: {.lcm-slot .lcm-slot-panel}
+[Largest change of z or y when one input alone moves to an end of its interval]{.lcm-panel-title}
+
+```{.julia .lcm-cell autorun="true" echo="false"}
+let change = parse.(Float64, inputs["change"]),
+    # The nine inputs that leave z and y unchanged have no bar.
+    shown = filter(k -> change[k] > 1e-12, sortperm(change))
+    family = Dict("33 kV cables" => "cable", "ACSR phase conductors" => "ACSR",
+        "132 kV line and earth wire" => "line", "earth" => "earth")
+    subscript = Dict('0' => '₀', '1' => '₁')
+    parameter(k) = string(inputs["parameter"][k][1], subscript[inputs["parameter"][k][2]])
+    percent = 100 .* change[shown]
+    admitted = inputs["admitted"][shown] .== "true"
+    figures(x) = x >= 10 ? round(x; digits = 1) : round(x; sigdigits = 2)
+    figure = Figure()
+    axis = Axis(figure[1, 1]; xscale = log10, xlabel = "largest relative change of z₀, z₁, y₀ or y₁ [%]",
+        yticks = (eachindex(shown), [string(family[inputs["family"][k]], " · ", inputs["input"][k]) for k in shown]),
+        yticklabelsize = 13, ygridvisible = false, xticks = ([1e-3, 1e-2, 0.1, 1, 10], ["0.001", "0.01", "0.1", "1", "10"]))
+    barplot!(axis, eachindex(shown), percent; direction = :x, fillto = 3e-4, gap = 0.25,
+        color = [a ? hues.physical : (ink, 0.45) for a in admitted],
+        inspector_label = (_, i, _) -> let k = shown[i]
+            string(family[inputs["family"][k]], " · ", inputs["input"][k], "\n", inputs["interval"][k], ", ",
+                inputs["basis"][k], "\n", figures(percent[i]), " % of ", parameter(k), " at ",
+                inputs["Hz"][k], " Hz", admitted[i] ? "" : ", below the screen")
+        end)
+    vlines!(axis, 0.1; color = ink, linestyle = :dash, linewidth = 1.5)
+    text!(axis, 0.11, 1; text = "0.1 %: 23 inputs above, 7 below", align = (:left, :center), fontsize = 13,
+        color = ink)
+    large = findall(>=(1), percent)
+    text!(axis, percent[large] .* 1.15, large; text = [string(figures(percent[i]), " % ",
+            parameter(shown[i]), ", ", inputs["Hz"][shown[i]], " Hz") for i in large],
+        align = (:left, :center), fontsize = 13, color = ink)
+    limits!(axis, 3e-4, 2_000, 0.3, length(shown) + 0.7)
+    DataInspector(figure; backgroundcolor = "#151c1d", textcolor = "#f2f2f2", fontsize = 14, strokewidth = 0,
+        outline_color = ink, indicator_color = ink)
+    themed(figure)
+end
+```
+
+Nine more inputs leave z and y unchanged. The pointer over a bar gives its interval and basis.
+:::
+
+::: {.lcm-slot .lcm-slot-panel}
+[What LineCableModels computes at each harmonic]{.lcm-panel-title}
+
+$$
+Z' = \cssId{z-conductor}{Z'_{\mathrm c}} + \cssId{z-insulation}{Z'_{\mathrm i}} + \cssId{z-earth}{Z'_{\mathrm e}}
+$$
+
+$$
+Y' = \mathrm j 2 \pi f \, \cssId{p-coefficients}{\left( P'_{\mathrm i} + P'_{\mathrm e} \right)}^{-1}
+$$
+
+::: {.lcm-math-note target="z-conductor"}
+**Conductors**
+
+Surface impedances of the tubular conductors, in Bessel functions of $r \sqrt{\mathrm j \omega \mu / \rho}$ for the
+skin effect at each frequency. Temperature sets $\rho$.
+:::
+
+::: {.lcm-math-note target="z-insulation"}
+**Insulating layers**
+
+The impedance of each insulating layer between two conductors, set by its radii.
+:::
+
+::: {.lcm-math-note target="z-earth"}
+**Earth return**
+
+The impedance of the current that returns through the earth, set by the earth resistivity and the positions of the
+conductors. Its share is largest in the zero-sequence impedance.
+:::
+
+::: {.lcm-math-note target="p-coefficients"}
+**Potential coefficients**
+
+Of the insulating layers, from their permittivities and radii, and of the air and the earth around the conductors.
+:::
+
+In the network, each branch is an exact π-model in $\gamma \ell$ at every harmonic frequency.
+
+- One coordinate per input of a family: all 22 cables share one conductor temperature.
+- The intervals are the acceptance limits of IEC 60228 [@iec60228_2023], IEC 60502-2 [@iec60502_2_2014] and EN
+  50182 [@en50182_2001], and the operating ranges for the temperatures and the earth.
+- The phase conductor is at least as warm as the air, and the ACSR wires stay within the diameter and mass limits of
+  EN 50182.
+
+::: {.notes}
+The inputs without a bar are the resistivities of the insulation, the semiconducting screens and the jacket, the
+loss tangent of the XLPE, the permittivity of the jacket, and the elastic moduli and thermal expansion of the
+conductors. Of 39 candidate inputs, the 23 that change some sequence impedance or admittance by at least 0.1 % at 50,
+650 or 1250 Hz form the box. The largest changes are 26 % of z₀ by the conductor temperature, 14.6 % of z₀ by the
+earth resistivity, 12.5 % of y₁ by the XLPE permittivity and 6.9 % of z₁ by the ACSR temperature. Table II of the
+paper. The register in HarmonicPowerModels.jl gives the source
+and class of every value [@hpm_2026], and LineCableModels.jl computes z′ and y′ [@lcm_2026].
+:::
+:::
+:::
+
+## Robust counterpart and cutting-set method
+
+::: {.lcm-layout-top-split}
+::: {.lcm-slot .lcm-slot-panel}
+[EACH LIMIT c: THE ANGLES IN PROBABILITY, THE NETWORK IN THE WORST CASE]{.lc-eyebrow}
+
+$$
+\cssId{worst-network}{\sup_{\bar p \in \mathcal P}} \;
+\cssId{mean-term}{\bar\mu_c(\bar p)^{\mathsf T} \bar\Gamma} +
+\cssId{risk-factor}{\lambda(\varepsilon)} \,
+\cssId{spread-term}{\sqrt{\bar\Gamma^{\mathsf T} \Sigma_c(\bar p) \, \bar\Gamma}}
+\;\le\; \cssId{limit-term}{a_c}
+$$
+
+::: {.lcm-math-note target="worst-network"}
+**Every network of the box**
+
+The response depends on the parameters through the inverse of the harmonic admittance matrix $Y_h(\bar p)$, which is far from concave
+near a parallel resonance. The worst network can lie inside the box.
+:::
+
+::: {.lcm-math-note target="mean-term"}
+**Mean**
+
+$\mu_{c,h}$ is the mean of the squared response per unit of hosting current at harmonic $h$: the squared mean plus
+the variances of the independent contributions of the units. $\Gamma_h \ge I_h^2$ lifts the hosting capacity $I_h$.
+:::
+
+::: {.lcm-math-note target="risk-factor"}
+**Risk factor**
+
+The Gaussian quantile $\Phi^{-1}(1 - \varepsilon)$, a constant. On exact moments it lies within 1.0 % of the exact
+quantile. The Cantelli bound guarantees the risk level and lowers the hosting capacity by 2.6–13 %.
+:::
+
+::: {.lcm-math-note target="spread-term"}
+**Spread**
+
+$\Sigma_c$ is the covariance of the squared responses across the harmonics, from the moments of each unit up to the
+fourth order by a Gauss rule: $|\mathcal H_c| + |\mathcal H_c|^2$ numbers per limit, whatever the number of units.
+:::
+
+::: {.lcm-math-note target="limit-term"}
+**Limit**
+
+The limit of the individual or total harmonic distortion, the rms voltage or the rms current, less the part of the
+fundamental.
+:::
+
+Convex and positively homogeneous in $\bar\Gamma$: a convex semi-infinite second-order cone program, two variables per
+harmonic.
+:::
+
+::: {.lcm-slot .lcm-slot-panel}
+[Cutting sets with a pessimizing oracle [@mutapcic_cutting-set_2009]]{.lcm-panel-title}
+
+1. The master problem is the cone program over a finite set of networks per limit, from the nominal one on. Each
+   network adds one cut.
+2. The oracle evaluates the violation $\nu_c$ of each limit over a dictionary of networks. It refines the worst ones
+   by gradient ascent and adds them to the sets.
+3. Scaling the master solution by $1/\sqrt{1+\nu}$ makes it feasible at every network evaluated:
+   $\Gamma^{\mathrm{lb}} = \Gamma^{\mathrm{ub}} / \sqrt{1 + \nu}$.
+
+The dictionary contains the nominal network, 191 sign-predicted corners in place of the 2²³ = 8 388 608 vertices,
+resonance seeds from the modes of $Y_h$ [@xu_harmonic_2005], and Sobol points.
+:::
+
+::: {.lcm-slot .lcm-slot-panel}
+[Certified in minutes]{.lcm-panel-title}
+
+| | |
+|---|---|
+| LineCableModels, per point and frequency | 1.5 ms per cable design, 2.8–3.6 ms per line design |
+| full model, 23 inputs, 8 harmonics | 477 000 evaluations, 3 iterations, 169 s on 10 threads |
+| the four network models | 2 or 3 iterations, relative gap below 5·10⁻⁴, 34–169 s |
+| zero sequence, 49 harmonics | 2 iterations, 5.5–7.5 min on 16 threads |
+
+Without the corners, the method stops after five iterations at a solution that violates a limit by 0.16 % at a
+corner, while none of 1024 random networks violates a limit. With them, it takes three iterations and 30 % less time.
+
+::: {.notes}
+The master problem has two variables per harmonic and one cut per network. The computing time is in the oracle, and
+LineCableModels runs in its loop. In high dimension, random sampling, the a-posteriori check included, does not
+certify robustness. The sign-predicted corners certify it to first order.
+:::
+:::
+:::
+
+## Network uncertainty costs 14–23 % of the hosting capacity
+
+::: {.lcm-layout-feature-sidebar}
+::: {.lcm-slot .lcm-slot-panel}
+[Nominal and robust hosting capacity of four network models, harmonics 5 to 25, ε = 0.05]{.lcm-panel-title}
+
+```{.julia .lcm-cell autorun="true" echo="false"}
+let model = Bonito.Slider(1:4; value = 4)
+    h = [5, 7, 11, 13, 17, 19, 23, 25]
+    nominal, robust = parse.(Float64, models["nominal"]), parse.(Float64, models["robust"])
+    ratio = [parse.(Float64, [models["h$k"][m] for k in h]) for m in 1:4]
+    resonances = [filter(<(26), parse.(Float64, split(models["resonances"][m]))) for m in 1:4]
+    figure = Figure()
+    totals = Axis(figure[1, 1]; ylabel = "Σₕ Iₕ [pu]", xticks = (1:4, ["placeholder", "cables", "cables, lines", "full"]),
+        xticklabelrotation = π / 5, xticklabelsize = 14, xgridvisible = false)
+    two(x) = rpad(string(round(x; digits = 2)), 4, '0')
+    alpha(m) = [k == m ? 1.0 : 0.3 for k in 1:4]
+    barplot!(totals, [1:4; 1:4], [nominal; robust]; dodge = [fill(1, 4); fill(2, 4)], n_dodge = 2, gap = 0.25,
+        color = map(m -> [[(ink, 0.6a) for a in alpha(m)]; [(hues.robust, a) for a in alpha(m)]], model.value))
+    text!(totals, (1:4) .+ 0.2, robust; text = two.(robust ./ nominal),
+        align = (:center, :bottom), offset = (0, 4), fontsize = 13, color = ink)
+    ylims!(totals, 0, 0.15)
+    ratios = Axis(figure[1, 2]; xlabel = "harmonic order h", ylabel = "robust / nominal", xticks = h,
+        xgridvisible = false)
+    hlines!(ratios, 1; color = (ink, 0.5), linewidth = 1.5)
+    earlier = map(m -> m == 1 ? Point2f[] : Point2f.(h, ratio[m - 1]), model.value)
+    scatterlines!(ratios, earlier; color = ink, linestyle = :dash, markersize = 8, linewidth = 1.5)
+    scatterlines!(ratios, map(m -> Point2f.(h, ratio[m]), model.value); color = hues.robust, markersize = 11)
+    ticks(r, y) = [Point2f(x, y + d) for x in r for d in (0, 0.05)]
+    linesegments!(ratios, map(m -> m == 1 ? Point2f[] : ticks(resonances[m - 1], 0.38), model.value); color = ink,
+        linewidth = 2)
+    linesegments!(ratios, map(m -> ticks(resonances[m], 0.31), model.value); color = hues.robust, linewidth = 2.5)
+    # The two lowest ratios carry their value, written to the left of the points near the right edge.
+    lowest = map(m -> partialsortperm(ratio[m], 1:2), model.value)
+    text!(ratios, map((m, l) -> [Point2f(h[i], ratio[m][i]) for i in l], model.value, lowest);
+        text = map((m, l) -> [string(ratio[m][i]) for i in l], model.value, lowest),
+        align = map(l -> [h[i] >= 23 ? (:right, :top) : (:left, :top) for i in l], lowest),
+        offset = map(l -> [h[i] >= 23 ? Vec2f(-6, -4) : Vec2f(6, -4) for i in l], lowest), fontsize = 13, color = ink)
+    limits!(ratios, 4, 26, 0.29, 1.06)
+    Legend(figure[2, 1:2], [PolyElement(color = (ink, 0.6)), PolyElement(color = hues.robust),
+            [LineElement(color = hues.robust), MarkerElement(color = hues.robust, marker = :circle)],
+            [LineElement(color = ink, linestyle = :dash), MarkerElement(color = ink, marker = :circle)],
+            LineElement(color = ink, points = Point2f[(0.5, 0), (0.5, 1)])],
+        ["nominal", "robust", "this model", "the model before", "parallel resonances, nominal point"];
+        orientation = :horizontal, labelsize = 14)
+    colsize!(figure.layout, 1, Relative(0.3))
+    name = map(m -> models["model"][m], model.value)
+    reading = map(model.value) do m
+        string(models["description"][m], ": robust ", round(robust[m]; sigdigits = 4), " pu of ",
+            round(nominal[m]; sigdigits = 4), " pu, ", models["iterations"][m], " iterations, ", models["seconds"][m], " s")
+    end
+    DOM.div(
+        DOM.div(DOM.label("network model ", model, " ", name), DOM.span(reading);
+            style = "display: flex; flex-wrap: wrap; gap: 6px 24px; align-items: center"),
+        themed(figure);
+        style = "display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 8px; height: 100%")
+end
+```
+:::
+
+::: {.lcm-slot .lcm-slot-panel}
+[What the four models show]{.lcm-panel-title}
+
+- The robust hosting capacity is 0.77 to 0.86 of the nominal one.
+- Over the harmonics the ratio ranges from 0.45 to 0.99: the robust budget is a new allocation per harmonic.
+- The physical 132 kV lines move the first resonance from h 6.95 to 6.27, and the ratio at the 7th harmonic falls
+  from 0.966 to 0.483. The network data matter as much as their uncertainty.
+- From 4 to 23 inputs, the robust hosting capacity falls by a further 3.5 %.
+- None of 1024 random networks violates a limit. At the worst networks the binding limits are exceeded with a
+  probability of 0.035 to 0.064, at most 1.3 ε.
+
+::: {.notes}
+The slider selects the model. The placeholder has one 630 mm² cable design for every 33 kV link and lines without
+their charging. The model with cables has four cable sizes, and the one with cables and lines adds the physical 132 kV
+lines with their charging. The full model has all 23 inputs. The dashed line is the model before. The ticks at the
+bottom are the parallel resonances at the nominal point, orange for the model shown. Fig. 3 of the paper. The Barakou
+study found a minor effect of an 8 % tolerance on the cable capacitance [@barakou_parameter_2023]. Here the joint
+inputs lower the hosting capacity by 14–23 %, because the worst cases lie near resonance.
+:::
+:::
+:::
+
+## The worst case is the coldest, least damped network
+
+::: {.lcm-layout-balanced}
+::: {.lcm-slot .lcm-slot-panel}
+[The worst corner of the binding limit, the individual distortion of the 23rd harmonic at bus 3]{.lcm-panel-title}
+
+```{.julia .lcm-cell autorun="true" echo="false"}
+let admitted = findall(==("true"), inputs["admitted"])
+    family = Dict("33 kV cables" => "cable", "ACSR phase conductors" => "ACSR",
+        "132 kV line and earth wire" => "line", "earth" => "earth")
+    order = admitted[sortperm(parse.(Float64, inputs["change"][admitted]))]
+    percent = 100 .* parse.(Float64, inputs["change"][order])
+    side = [c == "upper" ? 1 : -1 for c in inputs["corner"][order]]
+    # Each bar goes to the end of the interval that the corner takes, its length the decades of the input's largest
+    # effect above 0.1 %.
+    reach = side .* log10.(percent ./ 0.1)
+    figure = Figure()
+    axis = Axis(figure[1, 1]; yticks = (eachindex(order),
+            [string(family[inputs["family"][k]], " · ", inputs["input"][k]) for k in order]),
+        yticklabelsize = 13, ygridvisible = false,
+        xticks = (-2:2, ["10 %", "1 %", "0.1 %", "1 %", "10 %"]),
+        xlabel = "← lower end · largest effect · upper end →")
+    vlines!(axis, 0; color = ink, linewidth = 1.5)
+    barplot!(axis, eachindex(order), reach; direction = :x, gap = 0.25, color = hues.physical)
+    text!(axis, reach .+ 0.06side, eachindex(order); text = inputs["corner_value"][order],
+        align = [s > 0 ? (:left, :center) : (:right, :center) for s in side], fontsize = 13, color = ink)
+    limits!(axis, -3.5, 2.7, 0.3, length(order) + 0.7)
+    themed(figure)
+end
+```
+:::
+
+::: {.lcm-slot .lcm-slot-panel}
+[Every source of damping at its minimum]{.lcm-panel-title}
+
+- The cables are at 10 °C, the lines and the earth wire at −5 °C.
+- The cable conductors are 8 % below their resistance limit, and the aluminium wires of the lines at their lowest
+  resistivity and largest diameter.
+- The earth is at 10 Ω·m.
+- The XLPE takes its lowest permittivity, 2.1, and its largest thickness, 8.4 mm, which lowers the capacitance of
+  every cable.
+
+At the nominal point a parallel resonance lies at h 22.72, just below the binding 23rd harmonic.
+
+A cable is rated hot, at 90 °C, where its resistance is largest. The harmonic limit binds on the cold network at
+light load and low earth resistivity.
+
+At the worst networks of the final scenario sets, the sampled 95 % quantile of the binding limits lies between 0.5 %
+below and 3.0 % above the limit.
+
+::: {.notes}
+The corner is the sign-predicted corner of the binding limit: each coordinate at the sign of the sensitivity of its
+mean at the nominal point. The bar length is the largest effect of the input from the screen of slide 2. At the worst
+networks the violation probability of the binding limits lies between 0.035 and 0.064, at most 1.3 times the risk
+level.
+:::
+:::
+:::
+
+## Scaling the 50 Hz parameters misplaces the resonances
+
+::: {.lcm-layout-feature-sidebar}
+::: {.lcm-slot .lcm-slot-panel}
+[The rule R√h, Xh and Bh against the physical model, full model at the nominal parameters]{.lcm-panel-title}
+
+```{.julia .lcm-cell autorun="true" echo="false"}
+let h = scaling_z[:, 1], at = Bonito.Slider(eachindex(h); value = findfirst(≈(23.0), h))
+    figure = Figure()
+    driving = Axis(figure[1, 1:2]; yscale = log10, xlabel = "harmonic order h", ylabel = "|Z₃₃| [pu]",
+        xticks = [2; 5:5:25], yticks = ([0.1, 0.3, 1, 3, 10], ["0.1", "0.3", "1", "3", "10"]),
+        title = "driving-point impedance at bus 3")
+    vlines!(driving, 23; color = (ink, 0.25), linewidth = 8)
+    lines!(driving, h, scaling_z[:, 2]; color = hues.physical, label = "physical")
+    lines!(driving, h, scaling_z[:, 3]; color = hues.scaled, linestyle = :dash, label = "scaled")
+    vlines!(driving, map(k -> h[k], at.value); color = ink, linewidth = 1)
+    scatter!(driving, map(k -> [Point2f(h[k], scaling_z[k, 2])], at.value); color = hues.physical, markersize = 12)
+    scatter!(driving, map(k -> [Point2f(h[k], scaling_z[k, 3])], at.value); color = hues.scaled, markersize = 12)
+    text!(driving, 22.7, 0.07; text = "binding limit, h = 23", align = (:right, :bottom), fontsize = 13, color = ink)
+    axislegend(driving; position = :lt)
+    xlims!(driving, 2, 26)
+    for (column, (title, r, x)) in enumerate((("500 mm² cable", 2, 3), ("Lion ACSR line", 4, 5)))
+        axis = Axis(figure[2, column]; title, xlabel = "harmonic order h", ylabel = column == 1 ? "physical / rule" : "",
+            xticks = [1; 5:5:25])
+        hlines!(axis, 1; color = ink, linewidth = 1.5)
+        lines!(axis, scaling_branch[:, 1], scaling_branch[:, r]; color = hues.physical, label = "R")
+        lines!(axis, scaling_branch[:, 1], scaling_branch[:, x]; color = hues.physical, linestyle = :dash, label = "X")
+        vlines!(axis, map(k -> min(h[k], 25), at.value); color = ink, linewidth = 1)
+        limits!(axis, 1, 25, 0.2, 1.5)
+        column == 1 && axislegend(axis; position = :lb, orientation = :horizontal)
+    end
+    rowsize!(figure.layout, 1, Relative(0.58))
+    reading = map(at.value) do k
+        j = argmin(abs.(scaling_branch[:, 1] .- min(h[k], 25)))
+        string("|Z₃₃| physical ", round(scaling_z[k, 2]; sigdigits = 3), " pu, scaled ",
+            round(scaling_z[k, 3]; sigdigits = 3), " pu · cable R ×", round(scaling_branch[j, 2]; digits = 2),
+            ", X ×", round(scaling_branch[j, 3]; digits = 2), " · line R ×", round(scaling_branch[j, 4]; digits = 2),
+            ", X ×", round(scaling_branch[j, 5]; digits = 2), " of the rule")
+    end
+    DOM.div(
+        DOM.div(DOM.label("h ", at, " ", map(k -> string(round(h[k]; digits = 2)), at.value)), DOM.span(reading);
+            style = "display: flex; flex-wrap: wrap; gap: 6px 24px; align-items: center"),
+        themed(figure);
+        style = "display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 8px; height: 100%")
+end
+```
+:::
+
+::: {.lcm-slot .lcm-slot-panel}
+[Each allocation, checked on the physical model]{.lcm-panel-title}
+
+| Allocation | Σₕ Iₕ, pu | Over the limits |
+|---|---|---|
+| physical, robust | 0.0769 | 0 of 1024 |
+| scaled, nominal | 0.0786 | at nominal |
+| factors on scaled data, robust | 0.0482 | 1024 of 1024 |
+| factors on the physical response, robust | 0.0726 | 0 of 1024 |
+
+The rule overestimates the line resistance two to three times and the cable reactance up to 2.4 times, as the screen
+return lowers the cable inductance. It moves the resonance near the 23rd harmonic and halves |Z₃₃| there.
+
+**The frequency dependence of the parameters belongs in the robust problem.**
+
+::: {.notes}
+The factor box is the hull of the ratios of R, L and C of each family to their nominal values over the box, at 50 Hz
+and at every harmonic frequency. Applied to the scaled 50 Hz parameters, it gives a hosting capacity 37 % below the
+physical one that still exceeds the physical limits at every sampled network. Applied to the frequency response of
+LineCableModels, it gives 5.7 % below the physical one and no violation. Fig. 4 of the paper.
+:::
+:::
+:::
+
+## Transformer earthing and the zero-sequence harmonics
+
+::: {.lcm-layout-feature-sidebar}
+::: {.lcm-slot .lcm-slot-panel}
+[Robust hosting capacity per harmonic without recombination, network with physical lines, four inputs]{.lcm-panel-title}
+
+```{.julia .lcm-cell autorun="true" echo="false"}
+let names = ["YNyn0, solid", "YNyn0, 19.05 Ω", "Dyn11", "YNd11", "YNy0, unearthed"],
+    choice = Bonito.Slider([1, 3, 4, 5]; value = 1)
+    base = 2
+    h, zero = zero_sequence[:, 1], zero_sequence[:, 2] .== 0
+    nominal(v) = zero_sequence[:, 1 + 2v]
+    robust(v) = zero_sequence[:, 2 + 2v]
+    figure = Figure()
+    per = Axis(figure[1, 1]; yscale = log10, ylabel = "Iₕ [pu]", xticks = [2; 5:5:50], xgridvisible = false,
+        yticks = ([3e-5, 1e-4, 3e-4, 1e-3, 3e-3], ["3·10⁻⁵", "10⁻⁴", "3·10⁻⁴", "10⁻³", "3·10⁻³"]))
+    vspan!(per, h[zero] .- 0.45, h[zero] .+ 0.45; color = (ink, 0.13))
+    scatterlines!(per, h, robust(base); color = ink, markersize = 6, linewidth = 1.5, label = names[base])
+    scatterlines!(per, h, map(robust, choice.value); color = hues.physical, markersize = 7, linewidth = 2,
+        label = "the earthing selected")
+    axislegend(per; position = :rt, labelsize = 14)
+    xlims!(per, 1.5, 50.5)
+    against = Axis(figure[2, 1]; yscale = log10, xlabel = "harmonic order h, zero sequence shaded",
+        ylabel = "against 19.05 Ω", xticks = [2; 5:5:50], yticks = ([0.25, 0.5, 1, 2, 4], ["0.25", "0.5", "1", "2", "4"]),
+        xgridvisible = false)
+    vspan!(against, h[zero] .- 0.45, h[zero] .+ 0.45; color = (ink, 0.13))
+    hlines!(against, 1; color = ink, linewidth = 1)
+    barplot!(against, h, map(v -> robust(v) ./ robust(base), choice.value); fillto = 1, gap = 0.3,
+        color = [z ? hues.physical : (ink, 0.5) for z in zero])
+    limits!(against, 1.5, 50.5, 0.15, 7)
+    linkxaxes!(per, against)
+    hidexdecorations!(per; grid = false, ticks = false)
+    totals = Axis(figure[1:2, 2]; ylabel = "Σ over the zero-sequence orders [10⁻³ pu]",
+        xticks = (1:5, ["solid", "19.05 Ω", "Dyn11", "YNd11", "unearthed"]), xticklabelrotation = π / 4,
+        xgridvisible = false)
+    sums(f) = [1e3 * sum(f(v)[zero]) for v in 1:5]
+    # The selected earthing in blue, the 19.05 Ω earthing in grey, the others faded; the nominal bars lighter.
+    shade(v, a) = [(k == v ? hues.physical : ink, (k == v || k == base ? 1.0 : 0.3) * a) for k in 1:5]
+    barplot!(totals, [1:5; 1:5], [sums(nominal); sums(robust)]; dodge = [fill(1, 5); fill(2, 5)], n_dodge = 2,
+        gap = 0.2, color = map(v -> [shade(v, 0.35); shade(v, 1.0)], choice.value))
+    text!(totals, (1:5) .+ 0.2, sums(robust); text = string.(round.(sums(robust); digits = 2)),
+        align = (:center, :bottom), offset = (0, 4), fontsize = 13, color = ink)
+    ylims!(totals, 0, 5.6)
+    colsize!(figure.layout, 2, Relative(0.27))
+    reading = map(choice.value) do v
+        string(names[v], ": zero-sequence hosting capacity ", round(sum(robust(v)[zero]) / sum(robust(base)[zero]);
+            digits = 2), " times that of the 19.05 Ω earthing, robust; light bars nominal")
+    end
+    DOM.div(
+        DOM.div(DOM.label("earthing ", choice, " ", map(v -> names[v], choice.value)), DOM.span(reading);
+            style = "display: flex; flex-wrap: wrap; gap: 6px 24px; align-items: center"),
+        themed(figure);
+        style = "display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 8px; height: 100%")
+end
+```
+:::
+
+::: {.lcm-slot .lcm-slot-panel}
+[Only the zero-sequence hosting capacity depends on the earthing]{.lcm-panel-title}
+
+- At the positive- and negative-sequence harmonics the five variants agree within 10⁻⁶ pu.
+- Solid earthing of the 33 kV stars hosts 42 % more zero-sequence current than 19.05 Ω, which limits an earth fault
+  to 1 kA. A delta on the 132 kV side hosts 15 % more, and unearthed stars 6–8 % less.
+- Up to the 24th harmonic the variants differ by a factor of up to 5.7, from the 33rd by at most 12 %: per unit
+  injected, the current through the earthing falls from 0.39–0.68 at the 3rd harmonic to at most 0.07 at the 45th.
+- The uncertain cables cost 9–16 % of the zero-sequence hosting capacity, most at the 24th and 30th harmonics.
+
+::: {.notes}
+The zero-sequence network follows the windings and earthing of the transformers [@geth_harmonic_2022]: an earthed
+star passes the zero sequence through three times its neutral impedance, an unearthed star or a delta blocks it.
+At the higher orders the zero-sequence current returns through the capacitances of the cables and lines rather than
+the transformer neutrals. The earthing practice of the distribution network is a lever of the order of the
+uncertainty of the network itself. Fig. 1 of the paper.
+:::
+:::
+:::
+
+## Conclusions for harmonic planning studies
+
+::: {.lcm-layout-dashboard-grid}
+::: {.lcm-slot .lcm-slot-panel}
+[Results on the IEEE 30-bus system]{.lcm-panel-title}
+
+- The uncertainty of the cables and lines costs 14–23 % of the hosting capacity up to the 25th harmonic.
+- The worst cases lie at the least damped network, near resonance.
+- Scaled 50 Hz parameters misplace the resonances, and their allocation exceeds the limits of the physical model,
+  also when made robust over factor intervals.
+- The transformer earthing changes the zero-sequence hosting capacity by up to 42 %.
+:::
+
+::: {.lcm-slot .lcm-slot-panel}
+[For a harmonic planning study]{.lcm-panel-title}
+
+- Compute z′ and y′ of each cable and line from its construction, at every harmonic frequency.
+- Bound the inputs by the acceptance limits of the standards and the operating ranges.
+- Check the cold network at light load and low earth resistivity.
+- Allocate the robust budget harmonic by harmonic.
+- Count the earthing of the transformers as a design choice for the zero-sequence harmonics.
+:::
+
+::: {.lcm-slot .lcm-slot-panel}
+[The scope since the stochastic hosting capacity of 30 October]{.lcm-panel-title}
+
+| 30 October | Now |
+|---|---|
+| network known from 50 Hz data | network within the intervals of 23 physical inputs |
+| four cable inputs, as first planned | 39 candidates from the standards |
+| lines without their charging | ACSR lines with sag and earth wire |
+| h 5–13, positive and negative sequence | h 5–25, and h 2–50 with the zero sequence |
+| moments of a polynomial chaos expansion | exact moments |
+:::
+
+::: {.lcm-slot .lcm-slot-panel}
+[Future work: solver gains in the code, beyond the paper]{.lcm-panel-title}
+
+Measured on the IEEE 30-bus models in HarmonicPowerModels.jl [@hpm_2026], the bounds equal within 10⁻⁷:
+
+- Dual-number derivatives: 56 % fewer stored LineCableModels results, 17–18 % less of their time.
+- A dictionary of the harmonics each limit reads: 2.0 MB per network in place of 30.8 MB at 49 harmonics, its scan
+  15 times faster.
+- Resonance seeds on every thread: seeding 4 times and the solve 2 times faster on 16 threads.
+
+::: {.notes}
+The code is HarmonicPowerModels.jl with its LineCableModels extension. Each study runs again from its case file.
+These measurements come from the records of the code and are outside the paper.
+:::
+:::
+:::
+
+## References
+
+::: {.lcm-layout-full-canvas}
+::: {.lcm-slot .lcm-slot-panel}
+::: {#refs}
+:::
+:::
+:::
