@@ -435,6 +435,27 @@ try {
   `the deck did not load its frames in the order of its slides, two at most waiting, the plot after its card: ` +
     JSON.stringify(ahead.loads.map(({ route, waiting }) => [route, waiting])));
 
+  // A figure of a slide that does not show draws no more until its slide shows. WGLMakie draws a figure at each
+  // animation frame, and Chrome holds the next frame of a figure that it shows until the GPU has drawn the last one, but
+  // not of a figure that it does not show. Each page of another slide that holds a canvas counts its WebGL draw calls,
+  // and in 1 s on the first slide they make none.
+  const hiddenDraws = await evaluate(devtools, `new Promise(resolve => {
+    const pages = [...document.querySelectorAll('.slides > section:not(.present) iframe[data-lcm-src]')]
+      .map(frame => frame.contentWindow).filter(page => page?.document.querySelector('output canvas'));
+    pages.forEach(page => {
+      page.__draws = 0;
+      for (const context of [page.WebGLRenderingContext, page.WebGL2RenderingContext]) {
+        for (const name of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) {
+          const draw = context?.prototype[name];
+          if (draw) context.prototype[name] = function (...values) { page.__draws++; return draw.apply(this, values); };
+        }
+      }
+    });
+    setTimeout(() => resolve(pages.map(page => [page.frameElement.dataset.lcmSrc, page.__draws])), 1000);
+  })`);
+  assert(hiddenDraws.length >= 2 && hiddenDraws.every(([, draws]) => draws === 0),
+    `a figure of a slide that does not show drew: ${JSON.stringify(hiddenDraws)}`);
+
   // The plot's slide, entered then, shows its frames at once: the figure has drawn at its final size, unseen, with no
   // spinner in its page, and its canvas has the box of its parent's parent, which WGLMakie fits. It drew once, at the
   // height that the card under it leaves, and its canvas keeps that size for 60 frames after the slide shows.
@@ -455,6 +476,8 @@ try {
   assert(!plotShown.loading && !plotShown.spinner && plotShown.canvas && plotShown.box[0] > 0 &&
     [0, 1].every(n => Math.abs(plotShown.box[n] - plotShown.place[n]) <= 1),
   `the plot's slide did not show its figure, drawn at its size, as it entered: ${JSON.stringify(plotShown)}`);
+  // The plot draws again once its slide shows.
+  await evaluate(devtools, `${plotFrame}.contentWindow.__draws = 0`);
   await evaluate(devtools, `new Promise(resolve => {
     let frames = 0;
     const count = () => (++frames < 60 ? requestAnimationFrame(count) : resolve());
@@ -462,6 +485,8 @@ try {
   }).then(() => { window.__plotSampled = true; })`);
   const plotDrawn = await evaluate(devtools, `window.__plotSizes`);
   assert(plotDrawn.length === 1, `the figure of the plot did not draw once: ${JSON.stringify(plotDrawn)}`);
+  const plotDraws = await evaluate(devtools, `${plotFrame}.contentWindow.__draws`);
+  assert(plotDraws > 0, `the plot made no draw call in the 60 frames after its slide showed: ${plotDraws}`);
 
   // A figure of a fixed size keeps the size it drew at: its slide, entered, shows its frame with no spinner and with
   // its canvas at the figure's 300 px.

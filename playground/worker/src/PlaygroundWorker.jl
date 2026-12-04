@@ -244,6 +244,28 @@ function Bonito.jsrender(session::Session, cell::Cell)
                         namespace: 'lcm-deck', type: 'lcm:output',
                         detail: $(cell.echo) ? { source: $(editor.onchange).value, html } : { html } } }));
             });
+            // A figure of a slide that does not show draws no more until its slide shows. WGLMakie draws each scene at
+            // each animation frame unless the scene is not visible, and Chrome holds the next frame of a figure that it
+            // shows until the GPU has drawn the last one, but not of a figure that it does not show.
+            // WGLMakie makes the scenes of a figure after the page is ready, and of a new value after a run.
+            const kept = new Map();
+            let hidden = false;
+            const hide = () => Object.values(window.WGL?.scene_cache ?? {})
+                .filter(scene => !kept.has(scene) && value.contains(scene.screen?.renderer.domElement))
+                .forEach(scene => {
+                    kept.set(scene, scene.visible.value);
+                    scene.visible.value = false;
+                });
+            new MutationObserver(() => hidden && hide()).observe(value, { subtree: true, childList: true });
+            window.addEventListener('lcm:slide-leave', () => {
+                hidden = true;
+                hide();
+            });
+            window.addEventListener('lcm:slide-enter', () => {
+                hidden = false;
+                kept.forEach((visible, scene) => { scene.visible.value = visible; });
+                kept.clear();
+            });
             output.setAttribute('aria-busy', 'false');
         }""")
     return Bonito.jsrender(session, shell)

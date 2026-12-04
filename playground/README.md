@@ -313,6 +313,12 @@ a figure there draws at its size. Its frames count as loaded once each shows the
 page of its cell, not the server's page of a process that starts. Then the slide
 lays out no more, and its figures keep what they drew.
 
+The figures of a slide that does not show do not draw until the slide shows:
+their page sets their WGLMakie scenes not visible meanwhile. WGLMakie draws a
+scene at each animation frame unless the scene is not visible. Chrome holds the
+next frame of a figure that it shows until the GPU has drawn the last one. It
+does not hold the frames of a figure that it does not show.
+
 A folded page stops at the foot of its frame without a scrollbar. A control
 there reads `⌄ 14 more lines`, the lines that the page does not show. A click
 on it unfolds the page over the slide, across its width within its margins,
@@ -558,6 +564,7 @@ points in it.
 - The frames of the specimen, which its deck loads from its open on the first slide, in the order of the slides, with
   at most two of them waiting for their page and the plot after the card under it. Each slide that does not show lays
   out while its frames load, and no more once they have loaded.
+- The figures of the slides that do not show, which do not draw in 1 s on the first slide.
 - The title of the first slide, which takes a text selection without a caret, in both themes.
 - The card of the `echo` cell at 1280 × 720 and 1920 × 1080, in both themes. Lato and JuliaMono load in the deck
   and in the frames, and no element of a frame has a serif face.
@@ -575,6 +582,7 @@ points in it.
 - The matrix in a print, at the size of text at which the cell fits its place, with nothing that scrolls.
 - The plot's cell without a card, its control under the pointer alone, its frame at the slot's free height.
 - The plot's slide, which shows its figure as it enters, drawn once at its size, unseen, with no spinner.
+- The plot, which draws again once its slide shows.
 - The slide of a figure of a fixed size, which shows the figure as it enters, at its 300 px.
 - A run again of the plot's cell, whose last canvas stays until the new one has drawn, with no scrollbar on its page.
 - The geometry of the six layouts at 1280 × 720, 1920 × 1080, 1280 × 1024, 1366 × 768 and 2560 × 1080.
