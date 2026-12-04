@@ -14,6 +14,15 @@ format:
     notes: true
     slide-number: c/t
     footer: "LineCableModels.jl Playground · robust harmonic hosting capacity"
+    include-in-header:
+      text: |
+        <script type="text/x-mathjax-config">
+        // Common HTML takes the widths of a formula from its font tables, so a formula typeset while its slide is
+        // hidden keeps them. A hidden slide has no text to match the size against: the scale is the x-height of
+        // Lato, 0.5065 em, over that of the TeX fonts, 0.442 em.
+        MathJax.Hub.Config({ menuSettings: { renderer: "CommonHTML" },
+          CommonHTML: { matchFontHeight: false, scale: 114 } });
+        </script>
 ---
 
 ## Hosting capacity over every network that the cables and lines allow
@@ -205,90 +214,84 @@ and class of every value [@hpm_2026], and LineCableModels.jl computes z′ and y
 :::
 :::
 
-## Robust counterpart and cutting-set method
+## A planner and a pessimist take turns until no bad network is found
 
-::: {.lcm-layout-top-split}
+::: {.lcm-layout-balanced}
 ::: {.lcm-slot .lcm-slot-panel}
-[EACH LIMIT c: THE ANGLES IN PROBABILITY, THE NETWORK IN THE WORST CASE]{.lc-eyebrow}
+[The cutting-set method [@mutapcic_cutting-set_2009] as two programs that take turns]{.lcm-panel-title}
 
-$$
-\cssId{worst-network}{\sup_{\bar p \in \mathcal P}} \;
-\cssId{mean-term}{\bar\mu_c(\bar p)^{\mathsf T} \bar\Gamma} +
-\cssId{risk-factor}{\lambda(\varepsilon)} \,
-\cssId{spread-term}{\sqrt{\bar\Gamma^{\mathsf T} \Sigma_c(\bar p) \, \bar\Gamma}}
-\;\le\; \cssId{limit-term}{a_c}
-$$
+```{=html}
+<style>
+.rhhc-loop { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 0.72fr) minmax(0, 1fr);
+  gap: 0.5em 0.4em; align-items: center; margin: auto 0; font-size: 0.95em; line-height: 1.3; }
+.rhhc-box { display: flex; flex-direction: column; gap: 0.35em; padding: 0.6em 0.75em;
+  background: var(--lc-panel-soft); border: 1px solid var(--lc-border); border-radius: 6px; }
+.rhhc-box b { color: var(--lc-heading); font-size: 1.12em; }
+.rhhc-box small { color: var(--lc-muted); font-size: 0.86em; }
+.rhhc-planner { grid-area: 1 / 1; }
+.rhhc-arrows { grid-area: 1 / 2; display: flex; flex-direction: column; gap: 1.8em; }
+.rhhc-pessimist { grid-area: 1 / 3; }
+.rhhc-arrow { color: var(--lc-muted); font-size: 0.86em; text-align: center; }
+.rhhc-arrow i, .rhhc-down i { display: block; position: relative; background: var(--lc-focus); }
+.rhhc-arrow i { height: 2px; margin: 0.35em 0; }
+.rhhc-arrow i::after, .rhhc-down i::after { content: ""; position: absolute; border: 6px solid transparent; }
+.rhhc-right i::after { right: -1px; top: -5px; border-right: 0; border-left: 9px solid var(--lc-focus); }
+.rhhc-left i::after { left: -1px; top: -5px; border-left: 0; border-right: 9px solid var(--lc-focus); }
+.rhhc-down { grid-area: 2 / 3; display: flex; justify-content: center; align-items: center; gap: 0.5em;
+  color: var(--lc-muted); font-size: 0.86em; }
+.rhhc-down i { width: 2px; height: 2.2em; }
+.rhhc-down i::after { left: -5px; bottom: -1px; border-bottom: 0; border-top: 9px solid var(--lc-focus); }
+.rhhc-done { grid-area: 3 / 2 / 4 / 4; border-color: var(--lc-focus); }
+</style>
+<div class="rhhc-loop">
+  <div class="rhhc-box rhhc-planner">
+    <b>🧮 The planner</b>
+    <span>Gives the largest current budget that is safe on every network on its list.</span>
+    <small>The list starts with one network: the nominal one.</small>
+  </div>
+  <div class="rhhc-arrows">
+    <div class="rhhc-arrow rhhc-right">the budget<i></i></div>
+    <div class="rhhc-arrow rhhc-left"><i></i>the worst network of each broken limit goes on the list</div>
+  </div>
+  <div class="rhhc-box rhhc-pessimist">
+    <b>😈 The pessimist</b>
+    <span>Tries networks from the box and reports where the budget breaks a limit the most.</span>
+    <small>The nominal network, 191 corners picked by the derivatives, the resonances and random
+      points, then uphill from the worst.</small>
+  </div>
+  <div class="rhhc-down"><i></i>only tiny overshoots left</div>
+  <div class="rhhc-box rhhc-done">
+    <b>✅ Certified budget</b>
+    <span>The budget shrinks by the last overshoot found, under 0.05 %: then it is safe on every
+      network the pessimist tried.</span>
+  </div>
+</div>
+```
 
-::: {.lcm-math-note target="worst-network"}
-**Every network of the box**
-
-The response depends on the parameters through the inverse of the harmonic admittance matrix $Y_h(\bar p)$, which is far from concave
-near a parallel resonance. The worst network can lie inside the box.
-:::
-
-::: {.lcm-math-note target="mean-term"}
-**Mean**
-
-$\mu_{c,h}$ is the mean of the squared response per unit of hosting current at harmonic $h$: the squared mean plus
-the variances of the independent contributions of the units. $\Gamma_h \ge I_h^2$ lifts the hosting capacity $I_h$.
-:::
-
-::: {.lcm-math-note target="risk-factor"}
-**Risk factor**
-
-The Gaussian quantile $\Phi^{-1}(1 - \varepsilon)$, a constant. On exact moments it lies within 1.0 % of the exact
-quantile. The Cantelli bound guarantees the risk level and lowers the hosting capacity by 2.6–13 %.
-:::
-
-::: {.lcm-math-note target="spread-term"}
-**Spread**
-
-$\Sigma_c$ is the covariance of the squared responses across the harmonics, from the moments of each unit up to the
-fourth order by a Gauss rule: $|\mathcal H_c| + |\mathcal H_c|^2$ numbers per limit, whatever the number of units.
-:::
-
-::: {.lcm-math-note target="limit-term"}
-**Limit**
-
-The limit of the individual or total harmonic distortion, the rms voltage or the rms current, less the part of the
-fundamental.
-:::
-
-Convex and positively homogeneous in $\bar\Gamma$: a convex semi-infinite second-order cone program, two variables per
-harmonic.
-:::
-
-::: {.lcm-slot .lcm-slot-panel}
-[Cutting sets with a pessimizing oracle [@mutapcic_cutting-set_2009]]{.lcm-panel-title}
-
-1. The master problem is the cone program over a finite set of networks per limit, from the nominal one on. Each
-   network adds one cut.
-2. The oracle evaluates the violation $\nu_c$ of each limit over a dictionary of networks. It refines the worst ones
-   by gradient ascent and adds them to the sets.
-3. Scaling the master solution by $1/\sqrt{1+\nu}$ makes it feasible at every network evaluated:
-   $\Gamma^{\mathrm{lb}} = \Gamma^{\mathrm{ub}} / \sqrt{1 + \nu}$.
-
-The dictionary contains the nominal network, 191 sign-predicted corners in place of the 2²³ = 8 388 608 vertices,
-resonance seeds from the modes of $Y_h$ [@xu_harmonic_2005], and Sobol points.
+- A limit may be exceeded at most 5 times in 100, because the phase angles of the units are random.
+- A limit must hold on every network in the box, because the network is known only within it.
+- Full model: 3 rounds, 477 000 networks tried, 169 s.
 :::
 
 ::: {.lcm-slot .lcm-slot-panel}
-[Certified in minutes]{.lcm-panel-title}
+[Why the pessimist tries the corners]{.lcm-panel-title}
 
-| | |
-|---|---|
-| LineCableModels, per point and frequency | 1.5 ms per cable design, 2.8–3.6 ms per line design |
-| full model, 23 inputs, 8 harmonics | 477 000 evaluations, 3 iterations, 169 s on 10 threads |
-| the four network models | 2 or 3 iterations, relative gap below 5·10⁻⁴, 34–169 s |
-| zero sequence, 49 harmonics | 2 iterations, 5.5–7.5 min on 16 threads |
+![](robustness_meets_tiny_violation.png){fig-alt="Meme in two panels. A woman shouts that 1024 random networks found the budget safe. A cat at a dinner table replies that it found a violation of 0.16 % at one corner. The caption under the woman lists the steps of the cutting-set method. The caption under the cat gives its gain with the corners: 3 iterations against 5 and 30 % less time."}
 
-Without the corners, the method stops after five iterations at a solution that violates a limit by 0.16 % at a
-corner, while none of 1024 random networks violates a limit. With them, it takes three iterations and 30 % less time.
+With 23 inputs, random points are almost never near a corner of the box.
 
 ::: {.notes}
-The master problem has two variables per harmonic and one cut per network. The computing time is in the oracle, and
-LineCableModels runs in its loop. In high dimension, random sampling, the a-posteriori check included, does not
-certify robustness. The sign-predicted corners certify it to first order.
+Each limit c holds in probability over the current angles and in the worst case over the network:
+sup over p̄ in the box of μ̄_c(p̄)ᵀΓ̄ + λ(ε)·√(Γ̄ᵀΣ_c(p̄)Γ̄) ≤ a_c, with Γ_h ≥ I_h² and λ(ε) = Φ⁻¹(1 − ε) = 1.645 at
+ε = 0.05. For one network this is a second-order cone constraint. Over the box it is a convex semi-infinite program
+with two variables per harmonic. The planner is the master problem over finite scenario sets, whose value is an upper
+bound Γ^ub. The pessimist is the oracle. It evaluates the normalized violation ν over a dictionary and refines the worst points
+by gradient ascent. The dictionary contains the nominal point, 191 sign-predicted corners in place of the
+2²³ = 8 388 608 vertices, resonance seeds from the modes of Y_h [@xu_harmonic_2005] and Sobol points. Every
+constraint is positively homogeneous in Γ̄. Scaled by 1/√(1 + ν), the currents are feasible at every
+evaluated network: Γ^lb = Γ^ub/√(1 + ν), with a gap below 5·10⁻⁴. LineCableModels takes 1.5 ms per cable design and 2.8–3.6 ms per line design, per point and frequency.
+Without the corners the method stops after five iterations at a solution that violates a limit by 0.16 % at a
+corner, while none of 1024 random networks violates a limit. With them it takes three iterations and 30 % less time.
 :::
 :::
 :::
