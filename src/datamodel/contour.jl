@@ -144,8 +144,13 @@ Return whether ``B⊆A.outer`` and `B` lies apart from every hole of `A`, by `is
 Lengths are in \\[m\\].
 """
 function Base.issubset(B::AbstractShape, A::PerforatedShape)
-    # Inference does not know a function read from a `Ref{Any}`, so a method that a package
-    # adds to it leaves the code of this method valid.
+    # Inference knows each hole only as an `AbstractShape`. A direct call makes Julia
+    # compile `isdisjoint` for those abstract types. That code calls functions of Base, such
+    # as `float`, on numbers of abstract type. A package such as StaticArrays or Makie adds
+    # methods to them, and Julia then discards that code and its precompiled copy. Julia
+    # infers no call of a function read from a `Ref{Any}`, so it compiles `isdisjoint` at
+    # run time for the concrete types alone. `test/workload.jl` fails on a recompiled method
+    # of the package.
     return B ⊆ A.outer &&
            all(hole -> Ref{Any}(isdisjoint)[](B, hole)::Bool, A.holes)
 end

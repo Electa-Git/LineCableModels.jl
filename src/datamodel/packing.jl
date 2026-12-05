@@ -60,8 +60,13 @@ function resolve(outline::Union{EmptyBoundary, AbstractShape},
     start = length(regions)
     wires = resolve(outline, group.contents.part, regions).first
     shapes = [regions[index].shape for index in (start + 1):length(regions)]
-    # Inference does not know a function read from a `Ref{Any}`, so a method that a package
-    # adds to it leaves the code of this method valid.
+    # Inference knows the container and the outlines of the wires only as
+    # `AbstractShape{T}`. A direct call makes Julia compile `pack` for those abstract types.
+    # That code calls functions of Base, such as `float`, on numbers of abstract type. A
+    # package such as StaticArrays or Makie adds methods to them, and Julia then discards
+    # that code and its precompiled copy. Julia infers no call of a function read from a
+    # `Ref{Any}`, so it compiles `pack` at run time for the concrete types alone.
+    # `test/workload.jl` fails on a recompiled method of the package.
     outlines = Ref{Any}(pack)[](
         group.contents, container, shapes, group.fill)::Vector{<:AbstractShape{T}}
     if outlines !== shapes
