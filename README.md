@@ -81,7 +81,7 @@ wire = @design "insulated_wire" begin
     insulation(polyethylene; t = 1.0e-3) # [m]
 end
 system = build(CableSystem, [wire, wire], [Placement(0.0, -1.0), Placement(1.0, -1.0)];
-    connections = [(core = 1,), (core = 2,)], id = "two_wires", line_length = 1000.0)
+    connections = [[:core => 1], [:core => 2]], id = "two_wires", line_length = 1000.0)
 problem = LineParametersProblem(system, homogeneous(rho = 100.0);
     frequencies = [50.0, 1e3, 1e6]) # [Hz]
 result = compute(problem, CoaxialFormulation())

@@ -56,7 +56,7 @@
         copper = Material(:conductor, 1.7241e-8, 1.0, 0.999994, 20.0, 0.00393)
         design = build(CableDesign, id, Terminal(:core, Region(:core, shape, copper)))
         system = build(CableSystem, [design], [Placement(0.0, 10.0)];
-            connections = [(core = 1,)], id = id, line_length = 1.0)
+            connections = [[:core => 1]], id = id, line_length = 1.0)
         problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
             frequencies = [0.1, 50.0])
         mktempdir() do folder
@@ -105,7 +105,7 @@
         design = build(CableDesign, "refused",
             Terminal(:core, Region(:core, Circular(1.0e-2), copper)))
         system = build(CableSystem, [design], [Placement(0, -1)];
-            connections = [(core = 1,)], id = "refused", line_length = 1.0)
+            connections = [[:core => 1]], id = "refused", line_length = 1.0)
         problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
             frequencies = [50.0])
         mktempdir() do folder
@@ -119,7 +119,7 @@
         design = build(CableDesign, "conducting-ellipse",
             Terminal(:core, Region(:core, LineCableModels.Elliptic(9.0e-3, 3.0e-3), copper)))
         system = build(CableSystem, [design], [Placement(0, -1)];
-            connections = [(core = 1,)], id = "conducting-ellipse", line_length = 1.0)
+            connections = [[:core => 1]], id = "conducting-ellipse", line_length = 1.0)
         problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
             frequencies = [0.1])
         mktempdir() do folder
@@ -140,7 +140,7 @@
             (0.004, 0.004), (0.004, 0.01), (0.0, 0.01)])
         design = build(CableDesign, "reflex", Terminal(:core, Region(:core, shape, copper)))
         system = build(CableSystem, [design], [Placement(0.0, 10.0)];
-            connections = [(core = 1,)], id = "reflex", line_length = 1.0)
+            connections = [[:core => 1]], id = "reflex", line_length = 1.0)
         problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
             frequencies = [0.1])
         mktempdir() do folder
@@ -158,7 +158,7 @@
                             0.0) => Terminal(:core,
                             Region(:core, Circular(0.01),
                                 Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)))))),
-            [(core = 1,)], 2),
+            [[:core => 1]], 2),
         ("elliptical-duct",
             Enclosure(
                 Region(:duct, LineCableModels.Elliptic(30e-3, 20e-3), Material(:insulator, Inf)),
@@ -166,7 +166,7 @@
                     0.0) => Terminal(:core,
                     Region(:core, Circular(0.01),
                         Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)))),
-            [(core = 1,)], 1),
+            [[:core => 1]], 1),
         ("elliptical-duct-wall",
             Stack(
                 Enclosure(
@@ -176,7 +176,7 @@
                         Region(:core, Circular(0.01),
                             Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)))),
                 Region(:wall, Offset(3e-3), Material(:insulator, Inf, 3))),
-            [(core = 1,)], 1))
+            [[:core => 1]], 1))
         design = build(CableDesign, id, part)
         system = build(CableSystem, [design], [Placement(0, -1)];
             connections = connections, id = id, line_length = 1.0)
@@ -205,7 +205,7 @@
         design = build(CableDesign, id, Terminal(:core, Region(:core, shape, copper)),
             Region(:layer, Offset(t), Material(:insulator, Inf, 3)))
         system = build(CableSystem, [design], [Placement(0, -1)];
-            connections = [(core = 1,)], id = id, line_length = 1.0)
+            connections = [[:core => 1]], id = id, line_length = 1.0)
         problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
             frequencies = [0.1])
         mktempdir() do folder
@@ -236,7 +236,7 @@
                         Material(:conductor, 1.7475e-7, 1.0, 36.6326, 20.0, 0.0045))),
                 Region(:coating, Offset(3.0e-3), polymer)))
         system = build(CableSystem, [design], [Placement(0, -1)];
-            connections = [(core = 1, screen = 2, pipe = 3)], id = "pipe", line_length = 1.0)
+            connections = [[:core => 1, :screen => 2, :pipe => 3]], id = "pipe", line_length = 1.0)
         problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
             frequencies = [0.1])
         mktempdir() do folder
@@ -279,7 +279,7 @@
             14.95e-3, 15.05e-3, 5π / 3, 0, 0, Placement(0, 0))
         design = build(CableDesign, "bent-tape", Terminal(:core, Region(:core, shape, copper)))
         system = build(CableSystem, [design], [Placement(0.0, 10.0)];
-            connections = [(core = 1,)], id = "bent-tape", line_length = 1.0)
+            connections = [[:core => 1]], id = "bent-tape", line_length = 1.0)
         problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
             frequencies = [10.0^6.2, 1.0e7])
         mktempdir() do folder
@@ -289,8 +289,8 @@
                 # On the build of record, the run folders under `.linecablemodels/fem` had
                 # paths of 147 to 179 characters.
                 # Across those runs, Z moved by at most 1.3e-11 of its modulus.
-                expected = [0.8844929013650679 + 15.017963146004988im,
-                    24.38585667342555 + 72.16729340690625im]
+                expected = [0.8824668201949857 + 15.018502628020377im,
+                    24.388617492565952 + 72.16073322885218im]
                 for k in 1:2
                     @test abs(result.Z[1, 1, k] - expected[k]) <= 1e-6 * abs(expected[k]) skip = !recorded
                 end
@@ -312,7 +312,7 @@
                     fill = Material(:insulator, Inf), start_angle = π / 6, tag = :wires)),
             Region(:insulation, Offset(1.1e-3), Material(:insulator, Inf, 8.0)))
         system = build(CableSystem, [design], [Placement(0, -1)];
-            connections = [(core = 1,)], id = "pressed-strand", line_length = 1.0)
+            connections = [[:core => 1]], id = "pressed-strand", line_length = 1.0)
         problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
             frequencies = [0.1, 1.0e5])
         mktempdir() do folder
@@ -324,7 +324,7 @@
                 @test abs(real(result.Z[1, 1, 1]) / resistance - 1) <= 2e-3
                 # The bound is the references' 1e-6 of the entry's modulus, on the build
                 # of record. That build gave the same digits in a second run.
-                expected = 0.11105277180220895 + 1.027295379030592im
+                expected = 0.11106855386436035 + 1.0273143370775615im
                 @test abs(result.Z[1, 1, 2] - expected) <= 1e-6 * abs(expected) skip = !recorded
             end
         end
@@ -455,7 +455,7 @@
             Terminal(:core, Region(:core_metal, Circular(0.01), copper)))
         system = build(CableSystem, [wire, wire],
             [Placement(0.0, -1.0), Placement(1.0, -1.0)];
-            connections = [(core = 1,), (core = 2,)], id = "buried_pair", line_length = 1.0)
+            connections = [[:core => 1], [:core => 2]], id = "buried_pair", line_length = 1.0)
         problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
             frequencies = [1.0e4])
         options = ComputationOptions(GmshBackend, FEM; workers = 1)
@@ -570,7 +570,7 @@
             Terminal(:core, Region(:core_metal, Circular(0.0425 ± 1e-4), copper)))
         system = build(CableSystem, [wire, wire],
             [Placement(0.0, -1.0), Placement(1.0, -1.0)];
-            connections = [(core = 1,), (core = 2,)], id = "two_bare_wires", line_length = 1.0)
+            connections = [[:core => 1], [:core => 2]], id = "two_bare_wires", line_length = 1.0)
         frequencies = reference.frequencies[1:1]
         problem = LineParametersProblem(system, reference.earth; frequencies)
         deterministic = LineParametersProblem(reference.system, reference.earth; frequencies)
@@ -601,7 +601,7 @@
             Region(:sheath_jacket, Offset(3e-3), polymer))
         system = build(CableSystem, [design, design],
             [Placement(0.0, -1.0), Placement(1.0, -1.0)];
-            connections = [(core = 1, sheath = 0), (core = 1, sheath = 2)],
+            connections = [[:core => 1, :sheath => 0], [:core => 1, :sheath => 2]],
             id = "two cables/grounded", line_length = 1.0)
         problem = LineParametersProblem(system, homogeneous(rho = 100); frequencies = [50.0])
         mktempdir() do folder
@@ -636,7 +636,7 @@
             Region(:sheath_jacket, Offset(3e-3), polymer))
         system = build(CableSystem, [design, design],
             [Placement(0.0, -1.0), Placement(1.0, -1.0)];
-            connections = [(core = 1, sheath = 0), (core = 1, sheath = 2)],
+            connections = [[:core => 1, :sheath => 0], [:core => 1, :sheath => 2]],
             id = "two cables/grounded", line_length = 1.0)
         problem = LineParametersProblem(system, homogeneous(rho = 100); frequencies = [50.0])
         mktempdir() do folder

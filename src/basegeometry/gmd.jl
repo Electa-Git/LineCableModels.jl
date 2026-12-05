@@ -127,12 +127,16 @@ function gmd(A::Contour{TA}, B::Contour{TB}) where {TA, TB}
     T = promote_type(TA, TB)
     mass = area(A) * area(B)
     counts = map((A, B)) do contour
-        sum(length, (contour.outer, contour.holes...))
+        length(contour.outer) + sum(length, contour.holes; init = 0)
     end
     count = prod(counts)
     curved = map((A, B)) do contour
-        sum(curve -> iszero(nominal(turn(curve).fraction)) ? 0 : 1,
-            (curve for path in (contour.outer, contour.holes...) for curve in path))
+        n = 0
+        for path in (contour.outer, contour.holes...), curve in path
+
+            n += iszero(nominal(turn(curve).fraction)) ? 0 : 1
+        end
+        n
     end
     nearcost = 31 * (count - prod(curved)) + 31^2 * prod(curved)
     centers = (centroid(A), centroid(B))

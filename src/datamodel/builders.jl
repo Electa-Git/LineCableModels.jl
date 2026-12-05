@@ -84,9 +84,9 @@ macro at(part, coordinates)
     return :($Placement($(map(esc, coordinates.args)...)) => $(esc(part)))
 end
 macro at(design, coordinates, connection...)
-    indices = [Expr(:kw, line.args[1], esc(line.args[2])) for line in connection]
+    indices = [:($(QuoteNode(line.args[1])) => $(esc(line.args[2]))) for line in connection]
     return :(($Placement($(map(
-        esc, coordinates.args)...)) => $(esc(design))) => $(Expr(:tuple, Expr(:parameters, indices...))))
+        esc, coordinates.args)...)) => $(esc(design))) => $(Expr(:vect, indices...)))
 end
 
 """
@@ -231,8 +231,9 @@ macro trefoil(design, coordinates, assignments...)
     return :(let design = $(esc(design))
         broadcast(
             (placement,
-                indices...) -> (placement => design) => NamedTuple{$(Tuple(a.args[1]
-            for a in terminals))}(indices),
+                indices...) -> (placement => design) => collect(Pair.(
+                $(Tuple(a.args[1]
+                for a in terminals)), indices)),
             $trefoil(design; $(formation...), at = $Placement($(map(esc, coordinates.args)...))),
             $(map(a -> esc(a.args[2]), terminals)...))
     end)
@@ -290,8 +291,9 @@ macro flat(design, coordinates, assignments...)
     return :(let design = $(esc(design))
         broadcast(
             (placement,
-                indices...) -> (placement => design) => NamedTuple{$(Tuple(a.args[1]
-            for a in terminals))}(indices),
+                indices...) -> (placement => design) => collect(Pair.(
+                $(Tuple(a.args[1]
+                for a in terminals)), indices)),
             $flat(design; $(formation...), at = $Placement($(map(esc, coordinates.args)...))),
             $(map(a -> esc(a.args[2]), terminals)...))
     end)

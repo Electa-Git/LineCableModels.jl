@@ -98,7 +98,7 @@ using SpecialFunctions: besselix, besselkx, besseljx, besselk
         Terminal(:core, Region(:core_metal, Circular(0.0425 ± 1e-4), copper)))
     system = build(CableSystem, [wire, wire],
         [Placement(0.0, -1.0), Placement(1.0, -1.0)];
-        connections = [(core = 1,), (core = 2,)], id = "two_bare_wires", line_length = 1.0)
+        connections = [[:core => 1], [:core => 2]], id = "two_bare_wires", line_length = 1.0)
     frequencies = reference.frequencies[1:2]
     problem = LineParametersProblem(system, homogeneous(rho = 0.1 ± 0.01); frequencies)
     deterministic = LineParametersProblem(reference.system, reference.earth; frequencies)

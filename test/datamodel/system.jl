@@ -12,7 +12,7 @@
         for design in (bare, wire)
             system = build(CableSystem, [design, design],
                 [Placement(0.0, -1.0), Placement(1.0, -1.0)];
-                connections = [(core = 1,), (core = 2,)], id = "two_wires", line_length = 1.0)
+                connections = [[:core => 1], [:core => 2]], id = "two_wires", line_length = 1.0)
             n = length(design.regions)
             @test length(system.regions) == 2n
             @test [(row.cable, row.terminal, row.connection, row.regions)
@@ -45,7 +45,7 @@
                     Group(Region(:armour_fill, Offset(4.0e-3), air), armour)),
                 Region(:armour_jacket, Offset(4.0e-3), polymer))
             system = build(CableSystem, [design], [Placement(0.0, -1.0)];
-                connections = [(core = 1, sheath = 2, armour = 3)], id = "coaxial",
+                connections = [[:core => 1, :sheath => 2, :armour => 3]], id = "coaxial",
                 line_length = 1000.0)
             @test length(system.regions) == 85
             @test [(row.terminal, row.connection, length(row.regions))
@@ -63,13 +63,13 @@
             Placement(R, -1.0 - R / sqrt(3))]
         for placements in (pair, trefoil)
             system = build(CableSystem, fill(wire, length(placements)), placements;
-                connections = [(core = k,) for k in eachindex(placements)],
+                connections = [[:core => k] for k in eachindex(placements)],
                 id = "touching", line_length = 1.0)
             @test system.placements == placements
         end
         @test_throws DomainError build(CableSystem, [wire, wire],
             [Placement(0.0, -1.0), Placement(2R - 1.0e-6, -1.0)];
-            connections = [(core = 1,), (core = 2,)], id = "overlap", line_length = 1.0)
+            connections = [[:core => 1], [:core => 2]], id = "overlap", line_length = 1.0)
     end
 
     @testset "a name connects every terminal of that name" begin
@@ -85,7 +85,7 @@
             Enclosure(Region(:pipe_fill, Circular(6.5e-3), polymer),
                 Repeat(CircularPattern(3; r = 3.5e-3), core)))
         system = build(CableSystem, [pipe], [Placement(0.0, -1.0)];
-            connections = [(core = 1, screen = 0)], id = "bundle", line_length = 1.0)
+            connections = [[:core => 1, :screen => 0]], id = "bundle", line_length = 1.0)
         @test [row.connection for row in system.terminals] == [1, 0, 1, 0, 1, 0]
     end
 
@@ -97,15 +97,18 @@
         at = [Placement(0.0, -1.0)]
         @test_throws DimensionMismatch build(CableSystem, [wire, wire],
             [Placement(0.0, -1.0), Placement(1.0, -1.0)];
-            connections = [(core = 1,)], id = "count", line_length = 1.0)
+            connections = [[:core => 1]], id = "count", line_length = 1.0)
         @test_throws ArgumentError build(CableSystem, [screened], at;
-            connections = [(core = 1,)], id = "unnamed", line_length = 1.0)
+            connections = [[:core => 1]], id = "unnamed", line_length = 1.0)
         @test_throws ArgumentError build(CableSystem, [screened], at;
-            connections = [(core = 1, screen = 0, armour = 0)], id = "unknown",
+            connections = [[:core => 1, :screen => 0, :armour => 0]], id = "unknown",
+            line_length = 1.0)
+        @test_throws ArgumentError build(CableSystem, [screened], at;
+            connections = [[:core => 1, :screen => 0, :core => 2]], id = "twice",
             line_length = 1.0)
         @test_throws DomainError build(CableSystem, [wire], at;
-            connections = [(core = -1,)], id = "negative", line_length = 1.0)
+            connections = [[:core => -1]], id = "negative", line_length = 1.0)
         @test_throws DomainError build(CableSystem, [wire], at;
-            connections = [(core = 1,)], id = "length", line_length = 0.0)
+            connections = [[:core => 1]], id = "length", line_length = 0.0)
     end
 end

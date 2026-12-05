@@ -190,11 +190,12 @@ its own. The earth-return formulas never see the lay correction.
 ### System
 
 `build(CableSystem, designs, placements; connections, id, line_length)` places cables in one
-cross-section. `connections` is one named tuple per cable, keyed by terminal name. An index
-`k ≥ 1` is a live conductor, a repeated index bundles conductors, and `0` eliminates one.
-Every terminal name must appear. The system rejects overlapping cables and keeps the
-declared placements. A cable may touch the interface between air and earth and may never
-cross it. `:martins2026` and the finite-element model refuse a cable that touches it.
+cross-section. `connections` is one vector of pairs per cable, from each terminal name to
+its index. An index `k ≥ 1` is a live conductor, a repeated index bundles conductors, and
+`0` eliminates one. Every terminal name must appear once. The system rejects overlapping
+cables and keeps the declared placements. A cable may touch the interface between air and
+earth and may never cross it. `:martins2026` and the finite-element model refuse a cable
+that touches it.
 
 ### Surface syntax
 

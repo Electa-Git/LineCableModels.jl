@@ -4118,7 +4118,8 @@ and the `rule` `typed values`, as `waivers(path, tool, rule)` reads them. The `t
 an entry gives the field `x` of a struct `S` as `S.x`, and the constructors of `S` as `S`.
 An entry covers the hits that its `text` names when a file of those hits matches its `file`.
 The file of a field is the file of a constructor of its struct, where Julia also places the
-constructors that it gives a struct.
+constructors that it gives a struct. A constructor that the code calls with written
+parameters, `S{T}(...)`, gives the file as well.
 
 In `file`, `*` stands for any run of characters without `/`, and a path starts at the
 directory of `tree`. An entry that covers no hit is stale when the file of a struct of
@@ -4152,10 +4153,10 @@ For a field, find what it stores.
 - Values of one type: write that type.
 - A value whose type varies from one instance to the next, such as a number, a
   cross-section or a formula. Make its type a parameter of the struct, bounded by the
-  abstract type of those values. `Region{P, M}` types its cross-section and its material
-  that way.
+  abstract type of those values. `Region{T, P, M}` types its cross-section and its
+  material that way.
 - One of a few behaviors that a method selects: make it a parameter with no field.
-  `Packing{L, P}` says with `L` which outline its wires take.
+  `Packing{L, T, P}` says with `L` which outline its wires take.
 
 For a constructor, give each positional argument the type of the values that it accepts. A
 struct without type parameters that stores a field declares an inner constructor.
@@ -4185,7 +4186,10 @@ function typed_values(tree::PackageTree, waivers)
         key(what) = string(module_name(tree, M), " | ", name, " | ", what)
         # Julia places the constructors that it gives a struct at its declaration.
         constructors = [m for m in Base.methods(value) if m.module in tree.modules]
-        paths = unique(source_name(tree, m) for m in constructors)
+        # The file of a struct is the file of its constructors, with those that the code
+        # calls with written parameters.
+        paths = unique(source_name(tree, m)
+        for m in [constructors; collect(Base.methods(T))] if m.module in tree.modules)
         union!(declaring, paths)
         for (field, F) in zip(fieldnames(T), T.types)
             loose(F) && hit(key(field), 1, string(name, ".", field), paths)

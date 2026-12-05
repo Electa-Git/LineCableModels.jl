@@ -4,7 +4,7 @@
         Terminal(:core, Region(:core_metal, Circular(0.0425), copper)))
     earth = homogeneous(rho = 100, eps_r = 10)
     system = build(CableSystem, [wire, wire], [Placement(0.0, -1.0), Placement(1.0, -1.0)];
-        connections = [(core = 1,), (core = 2,)], id = "two_wires", line_length = 1.0)
+        connections = [[:core => 1], [:core => 2]], id = "two_wires", line_length = 1.0)
 
     @testset "the values take the type the inputs promote to" begin
         problem = LineParametersProblem(system, earth; frequencies = [50, 1000])
@@ -42,16 +42,16 @@
     @testset "a problem needs a live conductor" begin
         grounded = build(CableSystem, [wire, wire],
             [Placement(0.0, -1.0), Placement(1.0, -1.0)];
-            connections = [(core = 0,), (core = 0,)], id = "grounded", line_length = 1.0)
+            connections = [[:core => 0], [:core => 0]], id = "grounded", line_length = 1.0)
         @test_throws ArgumentError LineParametersProblem(grounded, earth; frequencies = [50.0])
     end
 
     @testset "a cable crosses the surface of the earth, or touches it" begin
         crossing = build(CableSystem, [wire], [Placement(0.0, -0.02)];
-            connections = [(core = 1,)], id = "crossing", line_length = 1.0)
+            connections = [[:core => 1]], id = "crossing", line_length = 1.0)
         @test_throws ArgumentError LineParametersProblem(crossing, earth; frequencies = [50.0])
         touching = build(CableSystem, [wire], [Placement(0.0, -0.0425)];
-            connections = [(core = 1,)], id = "touching", line_length = 1.0)
+            connections = [[:core => 1]], id = "touching", line_length = 1.0)
         @test LineParametersProblem(touching, earth; frequencies = [50.0]).system ===
               touching
     end

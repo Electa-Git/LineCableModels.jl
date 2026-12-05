@@ -21,7 +21,7 @@ interval. It contains no `Lay`, `Repeat`, `Offset` or `Packing` of the design.
 
 $(TYPEDFIELDS)
 """
-struct CableBlueprint{T <: Real, L <: AbstractVector{<:Material{T}}, V <: AbstractVector}
+struct CableBlueprint{T <: Real, V <: AbstractVector{<:CablePart}}
     "Name of the cable."
     id::String
     """
@@ -49,7 +49,7 @@ struct CableBlueprint{T <: Real, L <: AbstractVector{<:Material{T}}, V <: Abstra
     "Outer radius of each dielectric layer \\[m\\]."
     dielectric_r_ex::Vector{T}
     "Material of each dielectric layer."
-    dielectric_material::L
+    dielectric_material::Vector{Union{Material{T, :insulator}, Material{T, :semicon}}}
     "Range of the conductors of each concentric stack, the cable first."
     stacks::Vector{UnitRange{Int}}
     "Stacks in the interior of each stack."
@@ -58,18 +58,6 @@ struct CableBlueprint{T <: Real, L <: AbstractVector{<:Material{T}}, V <: Abstra
     positions::Vector{Tuple{T, T}}
     "Range of the interior layers of each stack, from its filler around its members."
     interior_ranges::Vector{UnitRange{Int}}
-    function CableBlueprint(id::String, regions::V, r_in::Vector{T}, r_ex::Vector{T},
-            material::Vector{Material{T, :conductor}}, mu_r_ins::Vector{T},
-            dielectric_ranges::Vector{UnitRange{Int}}, dielectric_r_in::Vector{T},
-            dielectric_r_ex::Vector{T}, dielectric_material::L,
-            stacks::Vector{UnitRange{Int}}, members::Vector{Vector{Int}},
-            positions::Vector{Tuple{T, T}}, interior_ranges::Vector{UnitRange{Int}}
-    ) where {
-            T <: Real, L <: AbstractVector{<:Material{T}}, V <: AbstractVector{<:CablePart}}
-        return new{T, L, V}(id, regions, r_in, r_ex, material, mu_r_ins,
-            dielectric_ranges, dielectric_r_in, dielectric_r_ex, dielectric_material,
-            stacks, members, positions, interior_ranges)
-    end
 end
 
 # A blueprint equals another when their fields are equal, and equal blueprints have one hash.
@@ -192,22 +180,23 @@ region inside the first conductor of a stack without members lies in no interval
   filler other than a circle.
 """
 function make_blueprint(design::CableDesign{T}) where {T <: Real}
-    rows = (placed = design.regions, leaf = Ref(0), regions = CablePart[], r_in = T[],
+    rows = (placed = design.regions, leaf = Ref(0), regions = CablePart{T}[], r_in = T[],
         r_ex = T[], material = Material{T, :conductor}[], turns = T[],
         dielectric_ranges = UnitRange{Int}[], dielectric_r_in = T[],
-        dielectric_r_ex = T[], dielectric_material = Material{T}[],
+        dielectric_r_ex = T[],
+        dielectric_material = Union{Material{T, :insulator}, Material{T, :semicon}}[],
         stacks = UnitRange{Int}[1:0], members = Vector{Int}[Int[]],
         positions = Tuple{T, T}[(zero(T), zero(T))],
         interior_ranges = UnitRange{Int}[1:0],
-        fillers = Vector{Pair{Material{T}, T}}[Pair{Material{T}, T}[]])
+        fillers = Vector{Pair{Union{Material{T, :insulator}, Material{T, :semicon}}, T}}[Pair{
+            Union{Material{T, :insulator}, Material{T, :semicon}}, T}[]])
     make_blueprint(rows, (), 1, 1, design.tree.parts)
     if isempty(rows.stacks[1])
         n = length(rows.r_in)
         rows.stacks[1] = (n + 1):n
     end
     (; r_in, r_ex, turns, dielectric_ranges, dielectric_r_in, dielectric_r_ex) = rows
-    dielectric_material = collect(
-        Union{map(typeof, rows.dielectric_material)...}, rows.dielectric_material)
+    dielectric_material = rows.dielectric_material
     # The multiplicative identity of a number type need not be of that type.
     mu_r_ins = convert(Vector{T},
         map(eachindex(r_ex)) do i
@@ -280,19 +269,21 @@ function make_blueprint(rows::NamedTuple, frames::Tuple{Vararg{Placement}}, host
     l = length(rows.dielectric_r_in)
     push!(rows.stacks, 1:0)
     push!(rows.members, Int[])
-    push!(rows.fillers, Pair{Material{T}, T}[])
+    push!(rows.fillers, Pair{Union{Material{T, :insulator}, Material{T, :semicon}}, T}[])
     push!(rows.interior_ranges, (l + 1):l)
     a = length(rows.stacks)
     k = findfirst(part -> part isa Terminal, parts)
     if k === nothing
-        push!(rows.positions, foldr((at, p) -> at(p), frames; init = (zero(T), zero(T))))
+        push!(rows.positions,
+            foldr((at, p) -> at(p), frames; init = (zero(T), zero(T)))::Tuple{T, T})
         make_blueprint(rows, frames, a, host, parts)
         n, l = length(rows.r_in), length(rows.dielectric_r_in)
         rows.stacks[a] = (n + 1):n
         rows.interior_ranges[a] = (l + 1):l
     else
         push!(rows.positions,
-            foldr((at, p) -> at(p), frames; init = centroid(boundary(parts[k]))))
+            foldr((at, p) -> at(p), frames;
+                init = centroid(boundary(parts[k]))::Tuple{T, T})::Tuple{T, T})
         make_blueprint(rows, frames, a, a, parts)
         push!(rows.members[host], a)
     end
@@ -310,7 +301,7 @@ function make_blueprint(rows::NamedTuple, frames::Tuple{Vararg{Placement}}, host
 end
 function make_blueprint(rows::NamedTuple, frames::Tuple{Vararg{Placement}}, host::Int,
         part::AbstractCablePart)
-    return make_blueprint(rows, frames, host, AbstractCablePart[part])
+    return make_blueprint(rows, frames, host, AbstractCablePart{eltype(part)}[part])
 end
 
 # The conductive regions of a terminal carry direct current in parallel. `strands` lists
@@ -319,14 +310,17 @@ end
 # walk passes the leaves of the terminal.
 function make_blueprint(rows::NamedTuple, frames::Tuple{Vararg{Placement}}, a::Int, ::Int,
         inner::Union{EmptyBoundary, AbstractCablePart}, terminal::Terminal)
-    strands = make_blueprint(NamedTuple[], Placement(0, 0), 1.0, 0.0, terminal)
+    T = eltype(rows.r_in)
+    strands = make_blueprint(
+        NamedTuple[], Placement(zero(T), zero(T)), one(T), zero(T), terminal)
     leaf = rows.leaf
     foreach(placed -> leaf[] += 1, terminal.part)
-    return make_blueprint(rows, frames, a, terminal.name,
-        make_blueprint(boundary(terminal.part), inner),
-        [strand.S for strand in strands], [strand.material for strand in strands],
-        [strand.ℓ for strand in strands], [strand.g for strand in strands],
-        [strand.N for strand in strands])
+    return Base.inferencebarrier(make_blueprint)(rows, frames, a, terminal.name,
+        Base.inferencebarrier(make_blueprint)(boundary(terminal.part), inner),
+        [strand.S for strand in strands],
+        [strand.material for strand in strands],
+        T[strand.ℓ for strand in strands], T[strand.g for strand in strands],
+        T[strand.N for strand in strands])
 end
 
 # `S` gives the cross-sections of the conductive regions of a terminal and `media` their
@@ -357,22 +351,31 @@ end
 
 # A region that the blueprint keeps has the cross-section and the material of the placed
 # region `placed` of its design, under the tag `tag`. It declares that cross-section, or its
-# outline where the parts inside it perforate the cross-section.
-function make_blueprint(tag::Symbol, placed::CablePart{<:Region, <:AbstractPrimitive})
-    return CablePart(Region(tag, placed.shape, placed.source.material), placed.shape)
+# outline where the parts inside it perforate the cross-section. The method adds it to
+# `regions`, where the type of `placed` is known.
+function make_blueprint(regions::Vector{CablePart{T}}, tag::Symbol,
+        placed::CablePart{T, <:Region{T}, <:AbstractPrimitive{T}}) where {T <: Real}
+    push!(regions,
+        CablePart(Region(tag, placed.shape, placed.source.material), placed.shape))
+    return regions
 end
-function make_blueprint(tag::Symbol, placed::CablePart{<:Region, <:PerforatedShape})
-    return CablePart(
-        Region(tag, boundary(placed.shape), placed.source.material), placed.shape)
+function make_blueprint(regions::Vector{CablePart{T}}, tag::Symbol,
+        placed::CablePart{T, <:Region{T}, <:PerforatedShape{T}}) where {T <: Real}
+    push!(regions,
+        CablePart(
+            Region(tag, boundary(placed.shape)::AbstractPrimitive{T},
+                placed.source.material),
+            placed.shape))
+    return regions
 end
 
 # One region with all the metal of a terminal is its conductor, with its own material
 # under the name of the terminal. Its cross-section gives the tube of the conductor.
 function make_blueprint(rows::NamedTuple, ::Tuple{Vararg{Placement}}, a::Int, ::Int,
-        ::Union{EmptyBoundary, AbstractCablePart}, terminal::Terminal{<:CablePart})
+        ::Union{EmptyBoundary, AbstractCablePart}, terminal::Terminal{T, <:CablePart{T}}) where {T <:
+                                                                                                 Real}
     (; source, shape) = terminal.part
-    push!(rows.regions,
-        make_blueprint(terminal.name, rows.placed[rows.leaf[] += 1]))
+    make_blueprint(rows.regions, terminal.name, rows.placed[rows.leaf[] += 1])
     return make_blueprint(rows, a, shape, source.material, 0)
 end
 
@@ -381,7 +384,7 @@ end
 function make_blueprint(
         rows::NamedTuple, frames::Tuple{Vararg{Placement}}, a::Int, owner::Int,
         inner::Union{EmptyBoundary, AbstractCablePart},
-        terminal::Terminal{<:Lay{<:Helix, <:CablePart}})
+        terminal::Terminal{T, <:Lay{T, <:CablePart{T}}}) where {T <: Real}
     (; helix, part) = terminal.part
     make_blueprint(rows, frames, a, owner, inner, Terminal(terminal.name, part))
     rows.turns[end] = helix.dir / pitch(helix, rows.r_ex[end])
@@ -392,9 +395,8 @@ end
 # per unit length. It joins the regions of the blueprint at its place in the cable, in the
 # number type of the design. Its cross-section gives the tube of the conductor.
 function make_blueprint(rows::NamedTuple, frames::Tuple{Vararg{Placement}}, a::Int,
-        region::Region{<:AbstractPrimitive}, N::Real)
-    T = eltype(rows.r_in)
-    shape = map(x -> convert(T, x), foldr(resolve, frames; init = region.primitive))
+        region::Region{T, <:AbstractPrimitive{T}}, N::Real) where {T <: Real}
+    shape = foldr(resolve, frames; init = region.primitive)::AbstractShape{T}
     push!(rows.regions, CablePart(Region(region.tag, shape, region.material), shape))
     return make_blueprint(rows, a, region.primitive, region.material, N)
 end
@@ -446,8 +448,9 @@ end
 function make_blueprint(
         rows::NamedTuple, frames::Tuple{Vararg{Placement}}, a::Int, owner::Int,
         ::Union{EmptyBoundary, AbstractCablePart},
-        part::Union{CablePart{<:Region{<:Offset}, <:PerforatedShape},
-            Terminal{<:CablePart{<:Region{<:Offset}, <:PerforatedShape}}})
+        part::Union{CablePart{T, <:Region{T, <:Offset{T}}, <:PerforatedShape{T}},
+            Terminal{T, <:CablePart{T, <:Region{T, <:Offset{T}}, <:PerforatedShape{T}}}}) where {T <:
+                                                                                                 Real}
     tubes = rows.stacks[a]
     span = isempty(tubes) ? rows.interior_ranges[a] : rows.dielectric_ranges[last(tubes)]
     return make_blueprint(rows, frames, a, owner, part,
@@ -457,11 +460,11 @@ end
 # Such a conductor is the tube of its thickness outside the last of the radii `before`.
 # With none before it, it takes Ametani's cylinder of its own cross-section.
 function make_blueprint(rows::NamedTuple, ::Tuple{Vararg{Placement}}, a::Int, ::Int,
-        terminal::Terminal{<:CablePart{<:Region{<:Offset}, <:PerforatedShape}},
-        before::AbstractVector{<:Real})
+        terminal::Terminal{
+            T, <:CablePart{T, <:Region{T, <:Offset{T}}, <:PerforatedShape{T}}},
+        before::AbstractVector{<:Real}) where {T <: Real}
     (; source, shape) = terminal.part
-    push!(rows.regions,
-        make_blueprint(terminal.name, rows.placed[rows.leaf[] += 1]))
+    make_blueprint(rows.regions, terminal.name, rows.placed[rows.leaf[] += 1])
     isempty(before) && return make_blueprint(rows, a, shape, source.material, 0)
     r = last(before)
     return make_blueprint(rows, a, shape, source.material, 0,
@@ -471,14 +474,13 @@ end
 # Such a dielectric layer is the annulus of its thickness outside the last of the radii
 # `before`. With none before it, it has no radius to begin at.
 function make_blueprint(rows::NamedTuple, ::Tuple{Vararg{Placement}}, a::Int, owner::Int,
-        placed::CablePart{<:Region{<:Offset}, <:PerforatedShape},
-        before::AbstractVector{<:Real})
+        placed::CablePart{T, <:Region{T, <:Offset{T}}, <:PerforatedShape{T}},
+        before::AbstractVector{<:Real}) where {T <: Real}
     region = placed.source
     isempty(before) && throw(ArgumentError(
         "the region :$(region.tag) declares an Offset from the outline of a filler that is not round; " *
         "the coaxial input begins such a layer at the outer radius of a conductor or of a layer around one"))
-    push!(rows.regions,
-        make_blueprint(region.tag, rows.placed[rows.leaf[] += 1]))
+    make_blueprint(rows.regions, region.tag, rows.placed[rows.leaf[] += 1])
     r = last(before)
     return make_blueprint(
         rows, a, owner, Tubular(r, r + region.primitive.t), region.material)
@@ -486,10 +488,10 @@ end
 
 # A dielectric annulus is one region of the blueprint, and one layer.
 function make_blueprint(rows::NamedTuple, ::Tuple{Vararg{Placement}}, a::Int, owner::Int,
-        ::Union{EmptyBoundary, AbstractCablePart}, placed::CablePart{<:Region, <:Tubular})
+        ::Union{EmptyBoundary, AbstractCablePart}, placed::CablePart{
+            T, <:Region{T}, <:Tubular{T}}) where {T <: Real}
     (; source, shape) = placed
-    push!(rows.regions,
-        make_blueprint(source.tag, rows.placed[rows.leaf[] += 1]))
+    make_blueprint(rows.regions, source.tag, rows.placed[rows.leaf[] += 1])
     return make_blueprint(rows, a, owner, shape, source.material)
 end
 
@@ -498,10 +500,9 @@ end
 function make_blueprint(rows::NamedTuple, ::Tuple{Vararg{Placement}}, ::Int, owner::Int,
         ::Union{EmptyBoundary, AbstractCablePart}, placed::CablePart)
     (; source, shape) = placed
-    push!(rows.regions,
-        make_blueprint(source.tag, rows.placed[rows.leaf[] += 1]))
+    make_blueprint(rows.regions, source.tag, rows.placed[rows.leaf[] += 1])
     push!(rows.fillers[owner],
-        convert(Material{eltype(rows.r_in)}, source.material) => area(shape))
+        convert(Material{eltype(rows.r_in)}, source.material) => area(shape)::eltype(rows.r_in))
     return nothing
 end
 
@@ -511,13 +512,18 @@ end
 # the container of that fill as the design placed it.
 function make_blueprint(rows::NamedTuple, ::Tuple{Vararg{Placement}}, a::Int, owner::Int,
         ::Union{EmptyBoundary, AbstractCablePart},
-        group::Group{<:CablePart{
-            <:Region, <:PerforatedShape{<:Real, <:Union{Circular, Tubular}}}})
+        group::Group{T,
+            <:CablePart{T,
+                <:Region{T}, <:PerforatedShape{T, <:Union{Circular{T}, Tubular{T}}}}}) where {T <:
+                                                                                              Real}
     container = group.fill.shape.outer
-    pieces = CablePart[]
+    pieces = CablePart{T}[]
     foreach(placed -> push!(pieces, placed), group)
-    A = [area(placed.shape) for placed in pieces]
-    medium = Material([placed.source.material for placed in pieces], A ./ sum(A))
+    A = T[area(placed.shape) for placed in pieces]
+    medium = Material(
+        Union{Material{T, :insulator}, Material{T, :semicon}}[placed.source.material
+                                                              for placed in pieces], A ./
+                                                                                     sum(A))
     shape = rows.placed[rows.leaf[] += length(pieces)].shape.outer
     push!(rows.regions, CablePart(Region(group.fill.source.tag, shape, medium), shape))
     return make_blueprint(rows, a, owner,
@@ -562,11 +568,13 @@ end
 # radius of Ametani's cylinder, from its perimeter.
 function make_blueprint(
         rows::NamedTuple, frames::Tuple{Vararg{Placement}}, a::Int, owner::Int,
-        ::Union{EmptyBoundary, AbstractCablePart}, enclosure::Enclosure{<:CablePart})
+        ::Union{EmptyBoundary, AbstractCablePart}, enclosure::Enclosure{T, <:CablePart{T}}) where {T <:
+                                                                                                   Real}
     return make_blueprint(rows, frames, a, owner, enclosure, enclosure.fill.shape.outer)
 end
 function make_blueprint(rows::NamedTuple, frames::Tuple{Vararg{Placement}}, a::Int,
-        owner::Int, enclosure::Enclosure{<:CablePart}, container::AbstractShape)
+        owner::Int, enclosure::Enclosure{T, <:CablePart{T}},
+        container::AbstractShape) where {T <: Real}
     return make_blueprint(rows, frames, a, owner, enclosure,
         Circular(perimeter(boundary(container)) / 2π))
 end
@@ -577,12 +585,11 @@ end
 # regions that joined the filler share its material by their areas. The cross-section of
 # the resolved fill is its container without the outlines of its components.
 function make_blueprint(rows::NamedTuple, frames::Tuple{Vararg{Placement}}, a::Int,
-        owner::Int, enclosure::Enclosure{<:CablePart}, container::Union{Circular, Tubular})
-    T = eltype(rows.r_in)
+        owner::Int, enclosure::Enclosure{T, <:CablePart{T}},
+        container::Union{Circular{T}, Tubular{T}}) where {T <: Real}
     make_blueprint(rows, frames, a, owner, enclosure.components)
     fill, media = enclosure.fill, rows.fillers[owner]
-    push!(rows.regions,
-        make_blueprint(fill.source.tag, rows.placed[rows.leaf[] += 1]))
+    make_blueprint(rows.regions, fill.source.tag, rows.placed[rows.leaf[] += 1])
     (owner != a || !isempty(media)) &&
         push!(media, convert(Material{T}, fill.source.material) => area(fill.shape))
     owner == a || return nothing
@@ -619,10 +626,9 @@ end
 # about another axis than theirs and does not turn their current.
 function make_blueprint(
         rows::NamedTuple, frames::Tuple{Vararg{Placement}}, ::Int, owner::Int,
-        lay::Lay{<:Helix, <:Repeat})
+        lay::Lay{T, <:Repeat{T}}) where {T <: Real}
     repeat = lay.part
-    T = eltype(rows.r_in)
-    center = foldr((at, p) -> at(p), frames; init = (zero(T), zero(T)))
+    center = foldr((at, p) -> at(p), frames; init = (zero(T), zero(T)))::Tuple{T, T}
     for at in repeat.pattern
         n, a, m = length(rows.material), length(rows.stacks), length(rows.regions)
         make_blueprint(rows, (frames..., at), owner, repeat.part)
@@ -634,7 +640,8 @@ function make_blueprint(
         for (i, k) in zip((n + 1):length(rows.material), metal .+ m)
             (; source, shape) = rows.regions[k]
             tube,
-            own = map((rows.material[i], source.material)) do medium
+            own = map((
+                rows.material[i], source.material::Material{T, :conductor})) do medium
                 return Material(Val(:conductor), ℓ * medium.rho, medium.eps_r,
                     medium.mu_r, medium.T0, medium.alpha, medium.rho_thermal,
                     medium.theta_max, medium.tan_delta, medium.sigma_solar)

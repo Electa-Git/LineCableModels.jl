@@ -25,7 +25,7 @@
     for placements in ([Placement(0.0, 5.0), Placement(1.0, -0.5)],
         [Placement(1.0, -0.5), Placement(0.0, 5.0)])
         system = build(CableSystem, [design, design], placements;
-            connections = [(core = 1,), (core = 2,)], id = "uneven", line_length = 1.0)
+            connections = [[:core => 1], [:core => 2]], id = "uneven", line_length = 1.0)
         problem = LineParametersProblem(system, reference.earth;
             frequencies = [50.0, 1.0e4, 1.0e6])
         result = compute(problem, formulation; trace = true)

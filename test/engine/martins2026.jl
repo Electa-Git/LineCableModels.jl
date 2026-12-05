@@ -124,7 +124,7 @@ using SpecialFunctions: besseli, besselk
                        Terminal(:core, Region(:core_metal, Circular(r), copper)))
                    for r in case.radii]
         system = build(CableSystem, designs, case.placements;
-            connections = [(core = i,) for i in eachindex(designs)], id = "martins2026",
+            connections = [[:core => i] for i in eachindex(designs)], id = "martins2026",
             line_length = 1.0)
         problem = LineParametersProblem(system, case.earth; frequencies = [
             0.1, 1.0e3, 1.0e7])
@@ -194,7 +194,7 @@ using SpecialFunctions: besseli, besselk
                        Terminal(:core, Region(:core_metal, Circular(radius), copper)))
                    for _ in placements]
         system = build(CableSystem, designs, placements;
-            connections = [(core = i,) for i in eachindex(designs)], id = case,
+            connections = [[:core => i] for i in eachindex(designs)], id = case,
             line_length = 1.0)
         problem = LineParametersProblem(system, earth; frequencies)
         input = Engine.CoaxialInput(problem, reductions)
@@ -244,7 +244,7 @@ using SpecialFunctions: besseli, besselk
     wire = build(CableDesign, "wire",
         Terminal(:core, Region(:core_metal, Circular(0.0425), copper)))
     touching = LineParametersProblem(
-        build(CableSystem, [wire], [Placement(0.0, -0.0425)]; connections = [(core = 1,)],
+        build(CableSystem, [wire], [Placement(0.0, -0.0425)]; connections = [[:core => 1]],
             id = "touching", line_length = 1.0),
         homogeneous(rho = 0.1); frequencies = [1.0e3])
     @test_throws DomainError Engine.validate(touching, formula)
@@ -254,7 +254,7 @@ using SpecialFunctions: besseli, besselk
             earth_admittance = :ideal)))
     buried = LineParametersProblem(
         build(CableSystem, [wire, wire], [Placement(0.0, -1.0), Placement(0.085, -1.0)];
-            connections = [(core = 1,), (core = 2,)], id = "pair", line_length = 1.0),
+            connections = [[:core => 1], [:core => 2]], id = "pair", line_length = 1.0),
         homogeneous(rho = 0.1); frequencies = [1.0e3, 1.0e4, 1.0e5])
     # The formula computes cables in contact, with no guard between them. After the first call,
     # the preparation does not allocate: its LU decomposition writes into the block's pivots.

@@ -1097,7 +1097,7 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
                         Repeat(CircularPattern(3; r = Offset(0)),
                             Region(:strands, Rectangular(0.004, 0.002), copper))))))
         system = build(CableSystem, [design], [Placement(0.0, -1.0)];
-            connections = [(core = 1, screen = 2)], id = "mixed_courses", line_length = 1.0)
+            connections = [[:core => 1, :screen => 2]], id = "mixed_courses", line_length = 1.0)
         sector = system.regions[8].shape
         @test collect(lowest(Contour(sector))) ≈
               [0.014cos(2 / 13), -1.0 - 0.014sin(2 / 13)]

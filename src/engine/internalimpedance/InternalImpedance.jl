@@ -162,7 +162,7 @@ import ...Commons: defaults, validate
 using ...Commons: FormulationOptions, nominal
 using ..Engine: AbstractInternalImpedance, AbstractInsulationImpedance,
                 LineParametersProblem
-using ...DataModel: CONDUCTOR
+using ...Materials: Material
 import ..Engine: domain
 using IntervalSets: (..)
 using SpecialFunctions: besselix, besselkx
@@ -223,9 +223,10 @@ end
 function validate(problem::LineParametersProblem, formula::Formula)
     (; designs, regions, terminals) = problem.system
     for row in terminals
-        rho = [region.source.material.rho
-               for region in regions[row.regions]
-               if region.source.material isa CONDUCTOR]
+        materials = (region.source.material for region in regions[row.regions])
+        rho = [material.rho
+               for material in materials
+               if material isa Material{eltype(problem.system), :conductor}]
         any(isfinite, rho) && continue
         design = designs[row.cable]
         throw(DomainError(rho,

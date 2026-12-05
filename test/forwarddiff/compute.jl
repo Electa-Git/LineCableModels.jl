@@ -14,7 +14,8 @@ function trefoil_problem(p)
     places = trefoil(design; spacing = 2r_ex(design.outer), at = Placement(0.0, -1.0))
     system = build(CableSystem, [design, design, design], places;
         connections = [
-            (core = 1, sheath = 4), (core = 2, sheath = 5), (core = 3, sheath = 6)],
+            [:core => 1, :sheath => 4], [:core => 2, :sheath => 5], [
+                :core => 3, :sheath => 6]],
         id = "trefoil", line_length = 1000.0)
     return LineParametersProblem(system, homogeneous(rho = ρ); frequencies = [50.0])
 end
@@ -32,7 +33,7 @@ function overhead_problem(p)
     places = [Placement(-4.0, 12.0), Placement(0.0, 12.0), Placement(4.0, 12.0),
         Placement(0.0, 17.0)]
     system = build(CableSystem, [phase, phase, phase, shield], places;
-        connections = [(core = 1,), (core = 2,), (core = 3,), (core = 0,)],
+        connections = [[:core => 1], [:core => 2], [:core => 3], [:core => 0]],
         id = "line", line_length = 1000.0)
     return LineParametersProblem(system, homogeneous(rho = ρ); frequencies = [50.0])
 end
@@ -158,7 +159,7 @@ end
             Terminal(:pipe, Region(:pipe, Offset(3.0e-3), steel)),
             Region(:coating, Offset(5.0e-3), polymer))
         system = build(CableSystem, [design], [Placement(0.0, -1.0)];
-            connections = [(a = 1, pipe = 2)], id = "stranded", line_length = 1.0)
+            connections = [[:a => 1, :pipe => 2]], id = "stranded", line_length = 1.0)
         problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
             frequencies = [50.0])
         return compute(problem, CoaxialFormulation())
@@ -215,7 +216,7 @@ end
                     Stack(centre_laid ? Lay(Helix(LayRatio(12)), centre) : centre, wires))),
             Region(:core_insulation, Offset(3.0e-3), polymer))
         system = build(CableSystem, [design], [Placement(0.0, -1.0)];
-            connections = [(core = 1,)], id = "core", line_length = 1.0)
+            connections = [[:core => 1]], id = "core", line_length = 1.0)
         problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
             frequencies = [50.0, 1.0e3, 1.0e5])
         compute(problem, CoaxialFormulation())

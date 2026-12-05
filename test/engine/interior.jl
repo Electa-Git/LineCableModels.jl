@@ -34,7 +34,7 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
     air = material(kind = :insulator, rho = Inf)
     paper = Material(:insulator, 1.0e14, 3.5)
     oil = Material(:insulator, 1.0e14, 2.2)
-    single = (a = 1, pipe = 2)
+    single = [:a => 1, :pipe => 2]
 
     # A sub-cable declared before a core gives the same pipe matrices as its wires declared directly.
     # Measured: 0 for Z and 1.66e-17 for Y at order 0.
@@ -58,7 +58,8 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
         for order in (0, 20)
             results = [interior_result(
                            [piped_design("pipe", rows, air, steel, polymer)],
-                           [Placement(0, -1)], [(w1 = 1, w2 = 2, core = 3, pipe = 4)]; order)
+                           [Placement(0, -1)], [[
+                               :w1 => 1, :w2 => 2, :core => 3, :pipe => 4]]; order)
                        for rows in members]
             @test isapprox(results[1].Z, results[2].Z; rtol = 1.0e-15)
             @test isapprox(results[1].Y, results[2].Y; rtol = 1.0e-15)
@@ -88,7 +89,7 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
                            Enclosure(Region(:fill, Circular(30.0e-3), air), Tuple(rows)),
                            Region(:jacket, Offset(2.0e-3), polymer))) for rows in members]
         results = [interior_result([design], [Placement(0, -1)],
-                       [(w1 = 1, w2 = 2, core = 3)]) for design in designs]
+                       [[:w1 => 1, :w2 => 2, :core => 3]]) for design in designs]
         @test size(results[1].trace.Zg) == (3, 3, 4)
         @test isapprox(results[1].Z, results[2].Z; rtol = 1.0e-15)
         @test isapprox(results[1].Y, results[2].Y; rtol = 1.0e-15)
@@ -146,7 +147,7 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
                             ())...)
                        for (x, name) in ((14.0e-3, :a), (-14.0e-3, :b))]
             interior_result([piped_design("jacket", members, oil, steel, polymer)],
-                [Placement(0, -1)], [(a = 1, b = 2, pipe = 3)]; order = 20)
+                [Placement(0, -1)], [[:a => 1, :b => 2, :pipe => 3]]; order = 20)
         end
         @test isapprox(results[1].Z, results[2].Z; rtol = 1.0e-15)
         @test isapprox(results[1].Y, results[2].Y; rtol = 1.0e-15)
@@ -168,7 +169,7 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
                      Terminal(name, Region(name, Circular(12.0e-3), copper)),
                      Region(Symbol(name, :_film), Offset(1.0e-6), oil))
                  for (x, name) in ((13.0e-3, :a), (-13.0e-3, :b))]
-        connections = (a = 1, b = 2, pipe = 3)
+        connections = [:a => 1, :b => 2, :pipe => 3]
         results = [interior_result([piped_design("limit", members, oil, steel, polymer)],
                        [Placement(0, -1)], [connections]; order = 20)
                    for members in (layered, solid)]
@@ -227,7 +228,7 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
             Terminal(:pipe, Region(:pipe, Offset(100.0e-3), steel)),
             Region(:coating, Offset(2.0e-3), polymer))
         result = interior_result(
-            [design], [Placement(0, -1)], [(a = 1, b = 2, pipe = 3)]; order)
+            [design], [Placement(0, -1)], [[:a => 1, :b => 2, :pipe => 3]]; order)
         # The sums stop at the order of the computation.
         C = [real((d[1] * conj(d[2]) / c^2)^n) for n in 1:order]
         Q = log(c / abs(d[1] - d[2])) - sum(C[n] / n for n in 1:order)
@@ -268,11 +269,12 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
             steel, polymer)
         @test size(interior_result([on_bore], [Placement(0, -1)], [single]).Z) == (2, 2, 4)
         @test size(interior_result(
-            [on_member], [Placement(0, -1)], [(a = 1, b = 2, pipe = 3)]).Z) == (3, 3, 4)
+            [on_member], [Placement(0, -1)], [[:a => 1, :b => 2, :pipe => 3]]).Z) ==
+              (3, 3, 4)
         @test_throws ArgumentError("the conductor cable:1:a, of radius 0.005 m at 0.025 m from the axis, touches its bore cable:1:pipe, of inner radius 0.03 m: the expansions about the axes diverge above order 0; `order = 0` in the insulation-impedance formula and in the shunt formula computes them") interior_result(
             [on_bore], [Placement(0, -1)], [single]; order = 20)
         @test_throws ArgumentError("the conductor cable:1:a, of radius 0.005 m, touches the conductor cable:1:b, of radius 0.005 m, at 0.01 m between their axes in the interior of cable:1:pipe: the expansions about their axes diverge above order 0; `order = 0` in the insulation-impedance formula and in the shunt formula computes them") interior_result(
-            [on_member], [Placement(0, -1)], [(a = 1, b = 2, pipe = 3)]; order = 20)
+            [on_member], [Placement(0, -1)], [[:a => 1, :b => 2, :pipe => 3]]; order = 20)
     end
 
     # Paper insulations in oil touch each other: their bodies touch, and the cable computes.
@@ -288,7 +290,7 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
             Terminal(:pipe, Region(:pipe, Offset(3.0e-3), steel)),
             Region(:coating, Offset(5.0e-3), polymer))
         result = interior_result([design], [Placement(0, -1)],
-            [(a = 1, b = 2, c = 3, pipe = 4)]; order = 20)
+            [[:a => 1, :b => 2, :c => 3, :pipe => 4]]; order = 20)
         @test all(isapprox(result.Y[:, :, k], transpose(result.Y[:, :, k]); rtol = 1.0e-14)
         for k in 1:4)
     end
@@ -319,7 +321,7 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
                 Terminal(:pipe, Region(:pipe, Offset(3.0e-3), steel)),
                 Region(:coating, Offset(5.0e-3), polymer))
         end
-        connections = (a = 1, b = 2, c = 3, pipe = 4)
+        connections = [:a => 1, :b => 2, :c => 3, :pipe => 4]
         @test size(interior_result(
             [designs[1]], [Placement(0, -1)], [connections]; order = 1).Z) == (4, 4, 4)
         @test_throws "the body of the member cable:1:a" interior_result(
@@ -342,18 +344,19 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
         @testset "members that no conductor surrounds are cables of their own" begin
             problem = LineParametersProblem(
                 build(CableSystem, [design], [Placement(0, -1)];
-                    connections = [(a = 1, b = 2, c = 3)], id = "interior", line_length = 1.0),
+                    connections = [[:a => 1, :b => 2, :c => 3]], id = "interior", line_length = 1.0),
                 homogeneous(rho = 100.0, eps_r = 10.0); frequencies = [50.0])
             input = LineCableModels.Engine.CoaxialInput(problem, CoaxialFormulation().options)
             @test isempty(input.members[1])
             @test isempty(input.enclosed[1])
             @test all(isempty, input.exterior_ranges)
-            result = interior_result([design], [Placement(0, -1)], [(a = 1, b = 2, c = 3)])
+            result = interior_result([design], [Placement(0, -1)], [[
+                :a => 1, :b => 2, :c => 3]])
             apart = interior_result(
                 [build(CableDesign, string(name), core)
                  for (name, core) in zip(names, cores)],
                 [Placement(8.0e-3 * cos(φ), -1 + 8.0e-3 * sin(φ)) for φ in angles],
-                [(; name => k) for (k, name) in enumerate(names)])
+                [[name => k] for (k, name) in enumerate(names)])
             @test size(result.trace.Zg) == (3, 3, 4)
             @test result.trace.Zg == apart.trace.Zg && result.trace.Pg == apart.trace.Pg
             @test result.Z == apart.Z && result.Y == apart.Y
@@ -361,7 +364,7 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
 
         @testset "the buried members present mD on their centers and tube radii" begin
             system = build(CableSystem, [design], [Placement(0, -1)];
-                connections = [(a = 1, b = 2, c = 3)], id = "interior", line_length = 1.0)
+                connections = [[:a => 1, :b => 2, :c => 3]], id = "interior", line_length = 1.0)
             problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
                 frequencies = [50.0, 1.0e3, 1.0e5, 1.0e6])
             input = LineCableModels.Engine.CoaxialInput(problem, CoaxialFormulation().options)
@@ -395,7 +398,7 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
                         (:phase_a, :phase_b, :phase_c)))),
                 Region(:jacket, Offset(3.0e-3), polymer)))
         result = interior_result([design], [Placement(0, -1)],
-            [(phase_a = 1, phase_b = 2, phase_c = 3)])
+            [[:phase_a => 1, :phase_b => 2, :phase_c => 3]])
         @test size(result.trace.Zg) == (3, 3, 4)
         @test all(iszero, result.trace.Zin[1, 2:3, :]) &&
               all(iszero, result.trace.Pin[1, 2:3, :])
@@ -404,13 +407,13 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
         # the cores have the same. Measured: 2.4e-16 for Zg and 1.4e-16 for Pg.
         earth = (earth_impedance = :papadopoulos2010, earth_admittance = :papadopoulos2010)
         cores = interior_result([design], [Placement(0, -1)],
-            [(phase_a = 1, phase_b = 2, phase_c = 3)]; earth...)
+            [[:phase_a => 1, :phase_b => 2, :phase_c => 3]]; earth...)
         wires = interior_result(
             [build(CableDesign, string(name),
                  Terminal(name, Region(name, Circular(1.0e-3), copper)),
                  Region(:insulation, Offset(1.0e-3), polymer)) for name in (:a, :b, :c)],
             [Placement(c * cos(φ), -1 + c * sin(φ)) for φ in (0, 2π / 3, 4π / 3)],
-            [(a = 1,), (b = 2,), (c = 3,)]; earth...)
+            [[:a => 1], [:b => 2], [:c => 3]]; earth...)
         for j in 1:3, i in 1:(j - 1), k in 1:4
             @test isapprox(cores.trace.Zg[i, j, k], wires.trace.Zg[i, j, k]; rtol = 1.0e-15)
             @test isapprox(cores.trace.Pg[i, j, k], wires.trace.Pg[i, j, k]; rtol = 1.0e-15)
@@ -438,13 +441,14 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
         nested = piped_design("nested",
             [Placement(-14.0e-3, 0.0) => inner, Placement(15.0e-3, 0.0) => b], air, steel,
             polymer)
-        connections = (w1 = 1, w2 = 2, sheath = 3, b = 4, b_screen = 5, pipe = 6)
+        connections = [
+            :w1 => 1, :w2 => 2, :sheath => 3, :b => 4, :b_screen => 5, :pipe => 6]
         @test_logs interior_result([nested], [Placement(0, -1)], [connections])
         result = @test_logs (:warn,
             "the coaxial formulation computes the impedances and potentials above order 0 of the interior of cable:1:sheath as shielded by that conductor from the interior around it: the field that crosses that conductor is left out") interior_result(
             [nested], [Placement(0, -1)], [connections]; order = 20)
         alone = interior_result([build(CableDesign, "alone", inner)], [Placement(0, -1)],
-            [(w1 = 1, w2 = 2, sheath = 3)]; order = 20)
+            [[:w1 => 1, :w2 => 2, :sheath => 3]]; order = 20)
         for k in 1:4
             @test isapprox(looped(result.trace.Pin[:, :, k], 3, 1:2),
                 looped(alone.trace.Pin[:, :, k], 3, 1:2); rtol = 1.0e-15)
@@ -484,7 +488,7 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
         # formulation computes the potentials alone above order 0.
         system = build(CableSystem,
             [piped_design("nested", [place => inner], air, steel, polymer)], at;
-            connections = [(a = 1, b = 2, c = 3, inner_pipe = 4, pipe = 5)], id = "interior",
+            connections = [[:a => 1, :b => 2, :c => 3, :inner_pipe => 4, :pipe => 5]], id = "interior",
             line_length = 1.0)
         @test_logs (:warn,
             "the coaxial formulation computes the potentials above order 0 of the interior of cable:1:inner_pipe as shielded by that conductor from the interior around it: the field that crosses that conductor is left out") compute(
@@ -494,12 +498,12 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
         for (order, logs) in ((0, ()), (20, (shielded,)))
             nested = @test_logs logs... interior_result(
                 [piped_design("nested", [place => inner], air, steel, polymer)], at,
-                [(a = 1, b = 2, c = 3, inner_pipe = 4, pipe = 5)]; order)
+                [[:a => 1, :b => 2, :c => 3, :inner_pipe => 4, :pipe => 5]]; order)
             alone = interior_result([build(CableDesign, "alone", inner)], at,
-                [(a = 1, b = 2, c = 3, inner_pipe = 4)]; order)
+                [[:a => 1, :b => 2, :c => 3, :inner_pipe => 4]]; order)
             hollow = interior_result(
                 [piped_design("hollow", [place => tube], air, steel, polymer)], at,
-                [(inner_pipe = 1, pipe = 2)]; order)
+                [[:inner_pipe => 1, :pipe => 2]]; order)
             @test size(nested.Z) == (5, 5, 4)
             for (N, A, H) in ((nested.Z, alone.Z, hollow.Z),
                 map(result -> stack(inv, eachslice(result.Y; dims = 3)),

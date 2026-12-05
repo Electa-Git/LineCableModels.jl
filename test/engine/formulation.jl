@@ -377,7 +377,7 @@ end
             Terminal(:screen, Region(:screen_metal, Tubular(10.0e-3, 11.0e-3), copper)),
             Region(:insulation, Offset(2.0e-3), polymer))
         system = build(CableSystem, [design], [Placement(0.0, -1.0)];
-            connections = [(core = 1, screen = 2)], id = "contact", line_length = 1.0)
+            connections = [[:core => 1, :screen => 2]], id = "contact", line_length = 1.0)
         problem = LineParametersProblem(system, homogeneous(rho = 100); frequencies = [50.0])
         @test_throws ArgumentError compute(problem, CoaxialFormulation())
         @test_throws "the terminals :core and :screen are in contact with no dielectric between them" compute(
@@ -394,7 +394,7 @@ end
                 Region(:screen_metal, Tubular(10.0e-3 + 1.0e-6, 11.0e-3 + 1.0e-6), copper)),
             Region(:insulation, Offset(2.0e-3), polymer))
         system = build(CableSystem, [design], [Placement(0.0, -1.0)];
-            connections = [(core = 1, screen = 2)], id = "gap", line_length = 1.0)
+            connections = [[:core => 1, :screen => 2]], id = "gap", line_length = 1.0)
         problem = LineParametersProblem(system, homogeneous(rho = 100); frequencies = [50.0])
         result = compute(problem, CoaxialFormulation())
         @test all(isfinite, result.Z)
@@ -407,7 +407,7 @@ end
             Terminal(:core, Region(:core_metal, Circular(0.0425), copper)))
         system = build(
             CableSystem, [wire, wire], [Placement(0.0, -1.0), Placement(1.0, -1.0)];
-            connections = [(core = 1,), (core = 2,)], id = "two_wires", line_length = 1.0)
+            connections = [[:core => 1], [:core => 2]], id = "two_wires", line_length = 1.0)
         problem = LineParametersProblem(system, homogeneous(rho = 100); frequencies = [50.0])
         @test_throws "using Gmsh, GetDP_jll" compute(problem, FEM())
     end

@@ -82,7 +82,7 @@ end
         u = sqrt(β²) / abs(sqrt(β²))
         h = g / (2abs(sqrt(β²)))
         system = build(CableSystem, [reference.system.designs[1]], [Placement(0.0, h)];
-            connections = [(core = 1,)], id = "wise", line_length = 1.0)
+            connections = [[:core => 1]], id = "wise", line_length = 1.0)
         problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 15.0);
             frequencies = [ω / (2π)])
         Pg = compute(problem, formulation; trace = true).trace.Pg

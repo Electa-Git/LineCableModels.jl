@@ -2,7 +2,7 @@ using LineCableModels.DataModel: Elliptic, Polygonal, SectorShaped
 
 # A pattern of explicit placements, declared outside the package: a repeat takes any
 # pattern.
-struct Listed <: AbstractLayoutPattern
+struct Listed <: AbstractLayoutPattern{Float64}
     at::Vector{Placement{Float64}}
 end
 LineCableModels.resolve(_, pattern::Listed, ::Circular) = pattern
@@ -281,10 +281,39 @@ end
         problem = LineParametersProblem(
             build(CableSystem, [design, design],
                 [Placement(0.0, -1.0), Placement(1.0, -1.0)];
-                connections = [(core = 1,), (core = 2,)], id = "mixed", line_length = 1.0),
+                connections = [[:core => 1], [:core => 2]], id = "mixed", line_length = 1.0),
             homogeneous(rho = 100); frequencies = [50.0])
         result = compute(problem, CoaxialFormulation())
         @test result isa LineParameters
+    end
+    @testset "each stage returns a type that the compiler knows" begin
+        core = Terminal(:core, Region(:core_metal, Circular(0.0425), copper))
+        insulation = Region(:core_insulation, Offset(1.0e-3), polymer)
+        design = @inferred build(CableDesign, "known", core, insulation)
+        @test design isa CableDesign{Float64}
+        @test (@inferred build(CableDesign, "known_uncertain",
+            Terminal(:core,
+                Region(:core_metal, Circular(measurement(0.0425, 1.0e-4)), copper)),
+            insulation)) isa CableDesign{Measurement{Float64}}
+        cores = map((:a, :b, :c), (0.0, 2π / 3, 4π / 3)) do name, θ
+            return Placement(0.0,
+                0.0,
+                θ) => Assembly(
+                Terminal(name,
+                    Region(name, Circular(19.5e-3, Placement(2 * 28.0e-3 / sqrt(3), 0.0)), copper)),
+                Region(:insulation, Offset(8.5e-3), polymer))
+        end
+        @test (@inferred build(CableDesign, "known_cores",
+            Enclosure(Region(:filler, Circular(62.0e-3), polymer), cores),
+            Region(:jacket, Offset(5.0e-3), polymer))) isa CableDesign{Float64}
+        @test (@inferred make_blueprint(design)) isa
+              LineCableModels.DataModel.CableBlueprint{Float64}
+        system = @inferred build(CableSystem, [design], [Placement(0.0, -1.0)];
+            connections = [[:core => 1]], id = "known", line_length = 1.0)
+        @test system isa CableSystem{Float64}
+        problem = @inferred LineParametersProblem(
+            system, homogeneous(rho = 100.0); frequencies = [50.0])
+        @test (@inferred compute(problem, CoaxialFormulation())) isa LineParameters
     end
     @testset "rectangular polygonal and elliptical containers" begin
         pentagon = Polygonal([

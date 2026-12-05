@@ -3,9 +3,11 @@ $(TYPEDEF)
 
 Supertype of the patterns that place the copies of a [`Repeat`](@ref). A pattern resolves
 against the outline inside its members, and [`placements`](@ref) gives the placement of each
-member and the cross-section that the members share.
+member and the cross-section that the members share. The parameter `T` is the number type of
+the pattern. A pattern in another number type than its members also has a method of `map`,
+which converts its numbers.
 """
-abstract type AbstractLayoutPattern end
+abstract type AbstractLayoutPattern{T <: Real} end
 
 """
 $(TYPEDEF)
@@ -24,7 +26,7 @@ extent of a member: the radius of a circle, or half the height of a rectangle \\
 
 $(TYPEDFIELDS)
 """
-struct CircularPattern{T <: Real, R <: Union{T, Offset{T}}} <: AbstractLayoutPattern
+struct CircularPattern{T <: Real, R <: Union{T, Offset{T}}} <: AbstractLayoutPattern{T}
     "Number of members \\[dimensionless\\]."
     n::Int
     """
@@ -263,7 +265,7 @@ rotation of the part that contains them.
 
 $(TYPEDFIELDS)
 """
-struct LinearPattern{T <: Real} <: AbstractLayoutPattern
+struct LinearPattern{T <: Real} <: AbstractLayoutPattern{T}
     "Number of members \\[dimensionless\\]."
     n::Int
     "Distance between the centers of neighbors \\[m\\]."
@@ -593,3 +595,10 @@ end
 
 # A lay broadcasts as one value, as a number does.
 Base.broadcastable(lay::Union{LayRatio, Pitch, LayAngle}) = Ref(lay)
+
+Base.eltype(::AbstractLayoutPattern{T}) where {T} = T
+function Base.eltype(::Helix{
+        <:Union{LayRatio{S}, Pitch{S}, LayAngle{S}}, T}) where {
+        S <: Real, T <: Real}
+    return promote_type(S, T)
+end

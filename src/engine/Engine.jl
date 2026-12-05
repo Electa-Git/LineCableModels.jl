@@ -18,7 +18,7 @@ using ..Commons: AbstractFormulation, AbstractBackend, FormulationOptions,
 using ..Materials: Material
 using ..Earth: EarthLayer, EquivalentEarthLayer, EarthModel
 using ..BaseGeometry: Placement, support, istangent
-using ..DataModel: CONDUCTOR, CableSystem, Circular, make_blueprint
+using ..DataModel: CableSystem, Circular, make_blueprint
 using IntervalSets: ClosedInterval
 using LinearAlgebra: BlasFloat, BlasInt, Diagonal, Eigen, Hermitian, I, LAPACK, LU,
                      SingularException, checksquare, diag, dot, eigen, isposdef!,

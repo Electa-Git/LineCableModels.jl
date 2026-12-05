@@ -131,7 +131,7 @@ using LinearAlgebra: Diagonal, Eigen, diag, dot, eigen, norm, normalize, opnorm,
     @test all(iszero, halted.trace.halvings) && !any(halted.trace.accepted[:, end])
     @test all(isnan, halted.roots[1].Γ[:, end])
     @test last(jump.frequencies) ∉ halted.parameters.frequencies
-    fine = compute(jump, formulation; trace = true, step_rtol = 0.05)
+    fine = compute(jump, formulation; trace = true, step_rtol = 0.01)
     @test all(fine.trace.halvings[:, end] .> far.trace.halvings[:, end])
     @test isapprox(fine.roots[1].Γ[:, end], far.roots[1].Γ[:, end]; rtol = 1e-9)
     # The default `rtol` leaves relative steps up to about 1e-10. Under a smaller one, every
@@ -164,7 +164,7 @@ using LinearAlgebra: Diagonal, Eigen, diag, dot, eigen, norm, normalize, opnorm,
         Terminal(:core, Region(:core_metal, Circular(1.0e-3), copper)))
     thin = LineParametersProblem(
         build(CableSystem, [wire, wire], [Placement(0.0, -1.0), Placement(1.0, -1.0)];
-            connections = [(core = 1,), (core = 2,)], id = "thin_bare_wires",
+            connections = [[:core => 1], [:core => 2]], id = "thin_bare_wires",
             line_length = 1.0),
         homogeneous(rho = 1000, eps_r = 10);
         frequencies = 10.0 .^ range(-1, 2; length = 31))
@@ -188,7 +188,7 @@ using LinearAlgebra: Diagonal, Eigen, diag, dot, eigen, norm, normalize, opnorm,
     # pair.
     raised = LineParametersProblem(
         build(CableSystem, [wire, wire], [Placement(0.0, 1.0), Placement(1.0, 1.0)];
-            connections = [(core = 1,), (core = 2,)], id = "raised_bare_wires",
+            connections = [[:core => 1], [:core => 2]], id = "raised_bare_wires",
             line_length = 1.0),
         homogeneous(rho = 1000, eps_r = 1);
         frequencies = 10.0 .^ range(-1, 8; length = 19))
@@ -207,7 +207,7 @@ using LinearAlgebra: Diagonal, Eigen, diag, dot, eigen, norm, normalize, opnorm,
         Region(:jacket, Offset(3.0e-3), Material(:insulator, 1.0e14, 2.3)))
     slow = LineParametersProblem(
         build(CableSystem, [cable], [Placement(0.0, -1.0)];
-            connections = [(core = 1, sheath = 0)], id = "grounded_screen",
+            connections = [[:core => 1, :sheath => 0]], id = "grounded_screen",
             line_length = 1.0),
         homogeneous(rho = 1.0e4); frequencies = 10.0 .^ range(5, 7; length = 5))
     @test compute(slow, formulation).parameters.frequencies == slow.frequencies

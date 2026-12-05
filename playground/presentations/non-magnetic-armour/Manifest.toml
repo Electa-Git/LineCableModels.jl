@@ -895,7 +895,7 @@ uuid = "38a345b3-de98-5d2b-a5d3-14cd9215e700"
 version = "2.42.4+0"
 
 [[deps.LineCableModels]]
-deps = ["AbstractTrees", "DocStringExtensions", "IntervalSets", "LinearAlgebra", "PrecompileTools", "Printf", "QuadGK", "SpecialFunctions"]
+deps = ["AbstractTrees", "DocStringExtensions", "IntervalSets", "LinearAlgebra", "PrecompileTools", "Printf", "QuadGK", "SparseArrays", "SpecialFunctions"]
 path = "../../.."
 uuid = "dffb7669-8cd4-4628-99dd-7694e356ba37"
 version = "0.1.0"

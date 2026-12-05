@@ -78,7 +78,8 @@
         system = build(CableSystem, fill(wire, 5),
             [Placement(0.0, 1.0), Placement(1.0, 1.0), Placement(2.0, 1.0),
                 Placement(2.0, 1.5), Placement(1.0, 2.0)];
-            connections = [(core = 1,), (core = 2,), (core = 3,), (core = 3,), (core = 0,)],
+            connections = [
+                [:core => 1], [:core => 2], [:core => 3], [:core => 3], [:core => 0]],
             id = "reduced", line_length = 1.0)
         problem = LineParametersProblem(system, homogeneous(rho = 0.1); frequencies = [1.0e4])
         mktempdir() do folder
@@ -106,7 +107,8 @@
         system = build(CableSystem, fill(wire, 5),
             [Placement(0.0, -1.0), Placement(1.0, -1.0), Placement(2.0, -1.0),
                 Placement(2.0, -1.5), Placement(1.0, -2.0)];
-            connections = [(core = 1,), (core = 2,), (core = 3,), (core = 3,), (core = 0,)],
+            connections = [
+                [:core => 1], [:core => 2], [:core => 3], [:core => 3], [:core => 0]],
             id = "buried-reduced", line_length = 1.0)
         problem = LineParametersProblem(system, homogeneous(rho = 1000.0, eps_r = 10.0);
             frequencies = [1.0e4])

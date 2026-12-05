@@ -85,7 +85,7 @@ change them.
 
 # Cores as conductors 1 to 3, screens grounded:
 system = build(CableSystem, fill(design, 3), placements;
-    connections = [(core = k, sheath = 0) for k in 1:3], id = "cable_30kv_630mm2_trefoil",
+    connections = [[:core => k, :sheath => 0] for k in 1:3], id = "cable_30kv_630mm2_trefoil",
     line_length = 1.0) # [m]
 
 # Homogeneous earth and the harmonics of 50 Hz up to the 50th:

@@ -10,6 +10,8 @@ respect to the inputs and the enclosures of the Bessel functions on an interval 
 """
 module LineCableModels
 
+import SparseArrays
+
 include("commons/Commons.jl")
 include("materials/Materials.jl")
 include("earth/Earth.jl")

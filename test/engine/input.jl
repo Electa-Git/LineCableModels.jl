@@ -18,7 +18,7 @@
                 0.0435))
             system = build(CableSystem, [design, design],
                 [Placement(0.0, -1.0), Placement(1.0, -1.0)];
-                connections = [(core = 1,), (core = 2,)], id = design.id, line_length = 1.0)
+                connections = [[:core => 1], [:core => 2]], id = design.id, line_length = 1.0)
             problem = LineParametersProblem(system, homogeneous(rho = 0.1); frequencies = [50.0])
             input = CoaxialInput(problem, options)
             plan = LineCableModels.reductions(problem.system, options)
@@ -64,7 +64,7 @@
                     Group(Region(:armour_fill, Offset(4.0e-3), air), armour)),
                 Region(:armour_jacket, Offset(4.0e-3), polymer))
             system = build(CableSystem, [design], [Placement(0.0, -1.0)];
-                connections = [(core = 1, sheath = 2, armour = 3)], id = "coaxial",
+                connections = [[:core => 1, :sheath => 2, :armour => 3]], id = "coaxial",
                 line_length = 1.0)
             problem = LineParametersProblem(system, homogeneous(rho = 100, eps_r = 10);
                 frequencies = [50.0])
@@ -103,7 +103,7 @@
             Region(:core_insulation, Offset(t), pvc),
             Region(:jacket, Offset(3.0e-3), pvc))
         system = build(CableSystem, [design], [Placement(0.0, -1.0)];
-            connections = [(core = 1,)], id = "one_insulated_sector", line_length = 1.0)
+            connections = [[:core => 1]], id = "one_insulated_sector", line_length = 1.0)
         problem = LineParametersProblem(system, homogeneous(rho = 100, eps_r = 10);
             frequencies = 10.0 .^ range(-1, 7; length = 101))
         input = CoaxialInput(problem, options)
@@ -120,7 +120,7 @@
             Terminal(:armour, Region(:armour_steel, Offset(4.0e-3), steel)))
         earth = homogeneous(rho = 100, eps_r = 10)
         bonded = build(CableSystem, [design], [Placement(0.0, -1.0)];
-            connections = [(core = 1, sheath = 0, armour = 1)], id = "bonded",
+            connections = [[:core => 1, :sheath => 0, :armour => 1]], id = "bonded",
             line_length = 1.0)
         problem = LineParametersProblem(bonded, earth; frequencies = [50.0])
         joined = "cable:1:core+cable:1:armour"
@@ -139,7 +139,8 @@
         two = build(
             CableSystem, [design, design], [Placement(0.0, -1.0), Placement(1.0, -1.0)];
             connections = [
-                (core = 1, sheath = 0, armour = 0), (core = 2, sheath = 0, armour = 0)],
+                [:core => 1, :sheath => 0, :armour => 0], [
+                    :core => 2, :sheath => 0, :armour => 0]],
             id = "two_cables", line_length = 1.0)
         problem = LineParametersProblem(two, earth; frequencies = [50.0])
         input = CoaxialInput(problem, options)

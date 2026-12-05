@@ -157,7 +157,7 @@ frequencies = 10.0 .^ range(-1, 7; length = 101) # [Hz]
 # Cable positions and cable system for a line 20 km long:
 placements = [Placement(x, -1.0) for x in (-1.0, 0.0, 1.0)] # [m]
 system = build(CableSystem, fill(design, 3), placements;
-    connections = [(core = 2i - 1, sheath = 2i) for i in 1:3],
+    connections = [[:core => 2i - 1, :sheath => 2i] for i in 1:3],
     id = "cable_380kv_no_armour_ac_flat", line_length = 20_000.0) # [m]
 
 # Line parameters problem at 70 °C:
@@ -215,7 +215,7 @@ sheath currents included in the reduced matrices.
 
 # Cable system with grounded sheaths:
 grounded = build(CableSystem, fill(design, 3), placements;
-    connections = [(core = i, sheath = 0) for i in 1:3],
+    connections = [[:core => i, :sheath => 0] for i in 1:3],
     id = "cable_380kv_grounded_sheaths", line_length = 20_000.0) # [m]
 grounded_problem = LineParametersProblem(grounded, earth; temperature = 70.0, frequencies)
 

@@ -136,22 +136,6 @@ reason = "The rule read an adjective, the conjunction or and the relative pronou
 [[waiver]]
 tool = "absences"
 rule = "decisions by absence"
-file = "playground/worker/src/PlaygroundWorker.jl"
-text = "result === nothing"
-kind = "misfire"
-reason = "The rule reads `=== nothing` as an absent value deciding a branch, but `result` is the value that the cell's code returned through `include_string`, and the comparison is the REPL's own rule that the value `nothing` is not displayed, so no absence decides anything."
-
-[[waiver]]
-tool = "values"
-rule = "typed values"
-file = "playground/worker/src/PlaygroundWorker.jl"
-text = "Cell.value"
-kind = "exception"
-reason = "The field holds whatever value the code of a presentation cell returns, a type that the author of the slide chooses and that changes from one run to the next, so no parameter of Cell can fix it, and Bonito renders it by dispatch outside any numerical loop."
-
-[[waiver]]
-tool = "absences"
-rule = "decisions by absence"
 file = "src/engine/secant.jl"
 text = "=== nothing"
 kind = "misfire"
@@ -196,6 +180,46 @@ file = "docs/build/reference.html"
 text = "one component: a part that @at places, or several, as cores(...)... gives them"
 kind = "misfire"
 reason = "The rule read the comma-separated segments after the colon as three parallel verb phrases, but the text is one noun phrase with its alternative (a part that places, or several, as cores(...)... gives them), with two verbs in two relative clauses and no series of verbs."
+
+[[waiver]]
+tool = "values"
+rule = "typed values"
+file = "src/datamodel/parts.jl"
+text = "Stack.items"
+kind = "exception"
+reason = "A stack layers parts of different types (region, terminal, group, repeat) in one ordered sequence, so the vector of its items has an abstract element type by the domain, and the stack is a description walked once by `resolve`, not a value read in the frequency loop that the guard protects."
+
+[[waiver]]
+tool = "values"
+rule = "typed values"
+file = "src/datamodel/parts.jl"
+text = "Assembly.parts"
+kind = "exception"
+reason = "The vector of `Assembly.parts` is abstract in its element type because the parts of one cable, from the inside out, are of different concrete types (Region, Stack, Terminal, Lay and others) and the assembly is a node of a tree that is read once per build, not a field of a frequency loop; the parameter `T` already fixes the numeric type that the guard protects."
+
+[[waiver]]
+tool = "values"
+rule = "typed values"
+file = "src/datamodel/design.jl"
+text = "CableDesign.outer"
+kind = "exception"
+reason = "The outline of a cable is the outline of its last resolved part, a circle, an arc polygon or an ellipse, so a type parameter would make `CableDesign` depend on a resolved value and, since `CableSystem.designs` holds the designs of several cables in one `Vector{CableDesign{T}}`, would leave that field abstract anyway; the field is read only by `support` and `area` at build and validation, outside any frequency loop."
+
+[[waiver]]
+tool = "values"
+rule = "typed values"
+file = "src/datamodel/design.jl"
+text = "CableDesign.regions"
+kind = "exception"
+reason = "The regions of a cable are of different region and cross-section types, so the field is a vector of an abstract element type by the nature of the data, and a parameter bounded by CablePart would fix the same Vector{CablePart{T}} in every design and gain no inference."
+
+[[waiver]]
+tool = "values"
+rule = "typed values"
+file = "src/datamodel/system.jl"
+text = "CableSystem.regions"
+kind = "exception"
+reason = "The regions of a system are the layers of its cables, whose count and cross-section kinds differ from one system to the next and are known only when the designs are given, so the vector has an abstract element type by the data; a parameter for it would always be Vector{CablePart{T}} and gain no inference, and the vector is read once to draw and to build the problem, never in the frequency loop."
 
 [[waiver]]
 tool = "vale"
@@ -316,3 +340,19 @@ file = "playground/presentations/robust-harmonic-hosting-capacity/index.qmd"
 text = "Allocate the robust budget harmonic by harmonic."
 kind = "misfire"
 reason = "The rule reads 'robust' as vague AI praise, but here it is the term of robust optimization for the budget that solves the robust counterpart (the hosting capacity guaranteed at every network of the uncertainty box), which the slides define and the paper is named for."
+
+[[waiver]]
+tool = "absences"
+rule = "decisions by absence"
+file = "playground/worker/src/PlaygroundWorker.jl"
+text = "result === nothing"
+kind = "misfire"
+reason = "The rule reads `=== nothing` as an absent value deciding a branch, but `result` is the value that the cell's code returned through `include_string`, and the comparison is the REPL's own rule that the value `nothing` is not displayed, so no absence decides anything."
+
+[[waiver]]
+tool = "values"
+rule = "typed values"
+file = "playground/worker/src/PlaygroundWorker.jl"
+text = "Cell.value"
+kind = "exception"
+reason = "The field holds whatever value the code of a presentation cell returns, a type that the author of the slide chooses and that changes from one run to the next, so no parameter of Cell can fix it, and Bonito renders it by dispatch outside any numerical loop."

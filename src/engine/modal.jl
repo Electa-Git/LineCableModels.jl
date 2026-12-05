@@ -331,7 +331,8 @@ from those of the start.
 The run of the finite-element formulation reads ``\\Gamma_x`` alone. Its native files take the sheet of each medium from the transverse wavenumbers in the
 buffers. They size from them the layers that damp the field at the edges of the domain. The
 run solves its derivative at constant transverse wavenumbers, and each evaluation of a search
-writes those of the start.
+writes those of the start. The search restarts from its root until those are the root's own
+(see [`root`](@ref)).
 
 # Arguments
 
@@ -475,6 +476,12 @@ the cut of the air, where a bound mode lies. Where ``\\operatorname{Re} \\Gamma^
 below the axis halves the imaginary part of ``\\Gamma^2``. The search ends where the distance
 of a step from the predicted ``\\Gamma^2`` of the mode exceeds `radius`.
 
+The method runs in the distance of ``\\Gamma^2`` from its origin, the ``\\gamma^2`` of the air or
+of the earth, whichever lies nearer to the start. At the ``\\gamma^2`` of a medium its transverse
+wavenumber vanishes, and near it the modal matrix changes with
+``\\kappa^2 = \\gamma^2 - \\Gamma^2`` rather than with ``\\Gamma^2``. The relative step of the
+method there is that of ``\\kappa^2``.
+
 # Arguments
 
 - `formulation`: coaxial or finite-element formulation, with a formula of [`Modes`](@ref) in
@@ -499,38 +506,62 @@ of a step from the predicted ``\\Gamma^2`` of the mode exceeds `radius`.
 - A named tuple of the point that the search found, with these entries.
   - `w`: the root ``\\Gamma^2`` \\[1/m²\\].
   - `q`: its current vector.
-  - `miss`: its distance from the root, the relative step of the method there.
+  - `miss`: its distance from the root, the step of the method there relative to the
+    distance of the point from the origin.
   - `κ`: its transverse wavenumbers \\[1/m\\].
   - `evaluations`: the number of evaluations of the modal matrix.
 
-Where the search found the root, the method ended at the point that it evaluated last. The
-vector and the wavenumbers come from that evaluation.
+A formulation can evaluate a point with wavenumbers other than its own. A run of the
+finite-element formulation sizes its layers from those of the start. Where the wavenumbers
+that the formulation evaluates at the root differ from the root's own, the search restarts from
+the root with the root's. It does so until they agree, within `max_evals` evaluations in all.
+Where the search found
+the root, the method ended at the point that it evaluated last, and the vector comes from that
+evaluation. The wavenumbers are those that the formulation evaluated at the root.
 """
 function root(formulation::Union{CoaxialFormulation, FEM}, buffers, input, media, s,
         predicted::Eigen, mode::Integer, follow, start::Complex, crossing::Real, near,
         radius::Real, options)
+    (; earth) = buffers
     vectors = copy(predicted.vectors)
     q = view(vectors, :, mode)
     κ = copy(to_buffer!(buffers, start, near).earth.κ)
-    found = roots(
-        w -> modal!(
-            formulation, buffers.M, to_buffer!(formulation, buffers, w, κ), input,
-            media, s, options) === nothing ? nothing :
-             objective(follow, q, buffers, vectors, w, formulation, s),
-        start,
-        (x,
-            y) -> begin
-            abs(y - x) > abs(x) / 2 && (y = x + (y - x) * (abs(x) / (2 * abs(y - x))))
-            imag(y) > 0 || real(y) > crossing || (y = complex(real(y), imag(x) / 2))
-            return abs(y - predicted.values[mode]) <= radius ? y : nothing
-        end,
-        formulation; options.rtol, options.max_evals)
-    return (w = found.x, q = collect(q), found.miss, κ = copy(buffers.earth.κ),
-        found.evaluations)
+    # The method runs in the distance of Γ² from the origin, the γ² of the air or of the earth,
+    # whichever lies nearer to the start.
+    origin = argmin(o -> abs(start - o), (earth.ẑ[1] * earth.ŷ[1], earth.ẑ[2] * earth.ŷ[2]))
+    evaluations = 0
+    point = start
+    while true
+        found = roots(
+            v -> modal!(
+                formulation, buffers.M, to_buffer!(formulation, buffers, v + origin, κ),
+                input, media, s, options) === nothing ? nothing :
+                 objective(follow, q, buffers, vectors, v + origin, formulation, s),
+            point - origin,
+            (u,
+                v) -> begin
+                x, y = u + origin, v + origin
+                abs(y - x) > abs(x) / 2 &&
+                    (y = x + (y - x) * (abs(x) / (2 * abs(y - x))))
+                imag(y) > 0 || real(y) > crossing || (y = complex(real(y), imag(x) / 2))
+                return abs(y - predicted.values[mode]) <= radius ? y - origin : nothing
+            end,
+            formulation; options.rtol, max_evals = options.max_evals - evaluations)
+        evaluations += found.evaluations
+        w = found.x + origin
+        # The wavenumbers of the root, and those that the formulation evaluates there.
+        own = copy(to_buffer!(buffers, w, κ).earth.κ)
+        evaluated = copy(to_buffer!(formulation, buffers, w, κ).earth.κ)
+        (found.miss > options.rtol || evaluations >= options.max_evals ||
+         isapprox(evaluated, own; rtol = options.rtol)) &&
+            return (; w, q = collect(q), found.miss, κ = evaluated, evaluations)
+        point = w
+        κ .= own
+    end
 end
 
 """
-    predictor(points, classical, mode, f)
+    predictor(points, classical, mode, f, γ²)
 
 Return the point that the continuation of one mode predicts at the frequency `f`, from the
 accepted points of the mode, the last two at most. The search of the mode starts there (see
@@ -549,13 +580,36 @@ accepted points of the mode, the last two at most. The search of the mode starts
 
   where no other classical eigenvalue lies within ``10^{-3}`` of ``\\lambda^0(f)``. Where one
   does, ``\\Gamma^2 = \\lambda^0(f)``. The vector and the wavenumbers are those of the point.
-- With two points, at ``f_1 < f_2``, ``\\Gamma^2`` follows the power law of the frequency
-  through them,
+- With two points, at ``f_1 < f_2``, the law follows the medium whose ``\\gamma^2`` lies nearer
+  to ``\\Gamma^2`` at the second point. Near the ``\\gamma_2^2`` of the earth, its transverse
+  wavenumber at each point gives the distance ``d = \\kappa^2 = \\gamma_2^2 - \\Gamma^2``, which
+  follows the power law of the frequency through the two points,
 
   ```math
-  \\Gamma^2 = \\Gamma_2^2 \\left(\\frac{\\Gamma_2^2}{\\Gamma_1^2}\\right)^{
-  \\log(f / f_2) / \\log(f_2 / f_1)}.
+  \\Gamma^2 = \\gamma_2^2 - d_2 \\left(\\frac{d_2}{d_1}\\right)^{\\log(f / f_2) / \\log(f_2 / f_1)},
   ```
+
+  with ``\\gamma_2`` the propagation constant of the earth at ``f``. The classical eigenvalues
+  of buried conductors coincide there and carry nothing of ``\\kappa^2``.
+
+  Near the ``\\gamma_1^2`` of the air, the distance ``\\kappa^2 = \\gamma_1^2 - \\Gamma^2`` of
+  ``\\Gamma^2`` from it, over its classical value ``\\gamma_1^2 - \\lambda^0``, follows the
+  power law,
+
+  ```math
+  \\Gamma^2 = \\gamma_1^2 - \\left(\\gamma_1^2 - \\lambda^0\\right) c_2
+  \\left(\\frac{c_2}{c_1}\\right)^{\\log(f / f_2) / \\log(f_2 / f_1)}, \\qquad
+  c = \\frac{\\kappa^2}{\\gamma_1^2 - \\lambda^0},
+  ```
+
+  with ``\\kappa`` the transverse wavenumber of the air at each point and ``\\gamma_1`` the
+  propagation constant of the air at its frequency. Far from the wavenumber of the air, ``c``
+  is the ratio of ``\\Gamma^2`` to ``\\lambda^0``. Near it, ``c`` follows the departure of
+  ``\\Gamma^2`` from ``\\gamma_1^2``. The law applies where no other classical eigenvalue lies
+  within ``10^{-3}`` of ``\\lambda^0(f)``. In a cluster, ``\\Gamma^2`` itself follows the power
+  law, ``\\Gamma_2^2 (\\Gamma_2^2 / \\Gamma_1^2)^{\\log(f / f_2) / \\log(f_2 / f_1)}``. Under a
+  prescription the transverse wavenumbers of the points are the directions of a bound mode,
+  and the law of the air applies.
 
   The vector follows the line through the two,
   ``\\mathbf q_2 + a (\\mathbf q_2 - \\mathbf q_1')``. Here ``a = (f - f_2) / (f_2 - f_1)``,
@@ -574,6 +628,7 @@ accepted points of the mode, the last two at most. The search of the mode starts
   the modes.
 - `mode`: index of the mode.
 - `f`: frequency \\[Hz\\].
+- `γ²`: the ``\\gamma^2`` of the air and the earth at `f` \\[1/m²\\].
 
 # Returns
 
@@ -582,22 +637,33 @@ accepted points of the mode, the last two at most. The search of the mode starts
 """
 function predictor end
 
-function predictor(::Tuple{}, classical::Eigen, mode::Integer, f::Real)
+function predictor(::Tuple{}, classical::Eigen, mode::Integer, f::Real, γ²)
     return (classical.values[mode], classical.vectors[:, mode],
         eltype(classical.values)[1 - im, 1 + im])
 end
 
-function predictor((p,)::Tuple{Any}, classical::Eigen, mode::Integer, f::Real)
+function predictor((p,)::Tuple{Any}, classical::Eigen, mode::Integer, f::Real, γ²)
     λ⁰ = classical.values[mode]
     isolated = all(j -> j == mode || abs(classical.values[j] - λ⁰) > abs(λ⁰) / 1000,
         eachindex(classical.values))
     return (isolated ? p.w * λ⁰ / p.λ : λ⁰, p.q, p.κ)
 end
 
-function predictor((p₁, p₂)::NTuple{2, Any}, classical::Eigen, mode::Integer, f::Real)
+function predictor((p₁, p₂)::NTuple{2, Any}, classical::Eigen, mode::Integer, f::Real, γ²)
     a = clamp((f - p₂.f) / (p₂.f - p₁.f), -one(f), one(f))
     back = p₁.q .* (dot(p₂.q, p₂.q) / dot(p₂.q, p₁.q))
-    return (p₂.w * (p₂.w / p₁.w)^(log(f / p₂.f) / log(p₂.f / p₁.f)),
+    λ⁰ = classical.values[mode]
+    isolated = all(j -> j == mode || abs(classical.values[j] - λ⁰) > abs(λ⁰) / 1000,
+        eachindex(classical.values))
+    t = log(f / p₂.f) / log(p₂.f / p₁.f)
+    c₁ = p₁.κ[1]^2 / (p₁.κ[1]^2 + p₁.w - p₁.λ)
+    c₂ = p₂.κ[1]^2 / (p₂.κ[1]^2 + p₂.w - p₂.λ)
+    # Under a prescription the transverse wavenumbers of the points are the directions of a
+    # bound mode, of one modulus, and the law of the air applies.
+    return (
+        abs(p₂.κ[2]^2) < abs(p₂.κ[1]^2) ?
+        γ²[2] - p₂.κ[2]^2 * (p₂.κ[2]^2 / p₁.κ[2]^2)^t :
+        isolated ? γ²[1] - (γ²[1] - λ⁰) * c₂ * (c₂ / c₁)^t : p₂.w * (p₂.w / p₁.w)^t,
         all(isfinite, back) ? p₂.q .+ a .* (p₂.q .- back) : p₂.q, p₂.κ)
 end
 
@@ -808,18 +874,20 @@ From two points, the loop predicts no further than
 with ``d_2`` the distance of the mode at ``f_2`` from its predictor there. For a frequency
 beyond, the mode takes a middle frequency first.
 
-The search of a mode goes no further than `step_rtol` from its predictor (see
-[`modes`](@ref)). The loop accepts a candidate where its search converged and where each of
-these holds.
+The search of a mode from its predictor has a radius, `step_rtol` of the distance below (see
+[`modes`](@ref)). The search from a classical eigenpair has the distance itself as its
+radius. The loop accepts a candidate where its search converged and where each
+of these holds.
 
 - The residual of the modal equation on its current vector is at most `rtol`. It is relative
   to the sizes of ``\\mathbf Z`` and ``\\Gamma^2 \\mathbf Y^{-1}`` at the point of the
   prescription, or at zero.
 - Where another mode shares both its root and its current vector, the candidate lies nearer
   to its predictor than the other to its own.
-- A mode with an accepted point keeps ``\\Gamma^2`` within `step_rtol` of its predicted value.
-  Its current vector keeps within `step_rtol` of the span of the predicted vectors of its
-  cluster, its own alone outside a cluster.
+- A mode with an accepted point keeps ``\\Gamma^2`` within the radius of its search. Its
+  current vector keeps within `step_rtol` of the span of the predicted vectors of its
+  cluster, its own alone outside a cluster. The vector tells the modes apart, since the
+  root of another mode can lie within the radius of one.
 - Without an accepted point, or after a frequency without acceptance, the mode keeps to its
   classical eigenpair. The classical vector nearest to the current vector is the mode's own,
   or its eigenvalue lies within ``10^{-3}`` of the mode's.
@@ -959,27 +1027,27 @@ function solve!(
                 # The pair at the point of the prescription, or at zero.
                 solve!(Zk, Yk, formulation, buffers, input, media, s, options)
                 classical = formulation.modes(Yk * Zk, classical, s)
-                γ₁² = earth.ẑ[1] * earth.ŷ[1]
+                γ² = (earth.ẑ[1] * earth.ŷ[1], earth.ẑ[2] * earth.ŷ[2])
                 # The predictor of each mode.
                 values = copy(target.w)
                 vectors = copy(target.q)
                 near = copy(target.κ)
                 for mode in 1:m
                     target.passed[mode] && continue
-                    w, q, κ = predictor(history[mode], classical, mode, g)
+                    w, q, κ = predictor(history[mode], classical, mode, g, γ²)
                     values[mode] = w
                     vectors[:, mode] .= q
                     near[:, mode] .= κ
                 end
                 # The distance of each predicted Γ² from that of the air, at least a thousandth
-                # of the latter. A search from a predictor goes no further than `step_rtol` of
-                # that distance from it. From the classical eigenpairs, a search goes no
-                # further from its start than the Γ² of the air.
-                reach = [max(abs(x - γ₁²), abs(γ₁²) / 1000) for x in values]
+                # of the latter. The search of a mode from a predictor goes no further than
+                # `step_rtol` of that distance from it. From the classical eigenpairs, a search
+                # goes no further from its start than the Γ² of the air.
+                reach = [max(abs(x - γ²[1]), abs(γ²[1]) / 1000) for x in values]
+                radius = [gap[mode] || isempty(history[mode]) ? reach[mode] :
+                          step_rtol * reach[mode] for mode in 1:m]
                 found = modes(prescription, formulation, Zk, Yk, buffers, input, media, s,
-                    Eigen(values, vectors), near, pending,
-                    [gap[mode] || isempty(history[mode]) ? reach[mode] :
-                     step_rtol * reach[mode] for mode in 1:m], options)
+                    Eigen(values, vectors), near, pending, radius, options)
                 evaluations .+= found.evaluations
                 # The sizes of the two terms of the modal equation, Z and Γ² Y⁻¹, per Γ².
                 sizes = (opnorm(Zk, Inf), opnorm(inv(Yk), Inf))
@@ -994,10 +1062,11 @@ function solve!(
                     target.d[mode] = abs(w - values[mode]) / reach[mode]
                     target.relative_step[mode] = found.relative_step[mode]
                     pending[mode] || continue
-                    # A mode with an accepted point follows its predictor. Its vector lies in
-                    # the span of the predicted vectors of its cluster, its own alone where it
-                    # has none. Without a point, or after a frequency without acceptance, the
-                    # classical vector nearest to its own is the mode's, or within 1e-3 of it.
+                    # A mode with an accepted point keeps its root within the radius of its
+                    # search. Its vector lies in the span of the predicted vectors of its
+                    # cluster, its own alone where it has none. Without a point, or after a
+                    # frequency without acceptance, the classical vector nearest to its own is
+                    # the mode's, or within 1e-3 of it.
                     Q = vectors[:, [other
                                                for other in 1:m
                                                if other == mode ||
@@ -1017,7 +1086,7 @@ function solve!(
                                            abs(classical.values[nearest[2]] -
                                                classical.values[mode]) <=
                                            abs(classical.values[mode]) / 1000 :
-                                           target.d[mode] <= step_rtol &&
+                                           abs(w - values[mode]) <= radius[mode] &&
                                            isapprox(Q * (Q \ q), q; rtol = step_rtol,
                                               norm = x -> norm(x, Inf)))
                 end
@@ -1077,8 +1146,9 @@ function solve!(
         # are positive and where it is no root of a mode.
         qb = fill(C(NaN), m, 1)
         if tm_pole
-            γ² = earth.ẑ .* earth.ŷ
-            b = prod(γ²) / sum(γ²)
+            b = let γ² = earth.ẑ .* earth.ŷ
+                prod(γ²) / sum(γ²)
+            end
             v = sqrt(b) / 100
             taken = candidate.w[accepted]
             pole = zeros(C, m)
@@ -1190,7 +1260,9 @@ the record are those that the reductions of the formulation keep.
 - `options`: backend controls, of which the loop of the modes reads six.
   - `max_evals`: the largest number of evaluations of the modal matrix in one search.
   - `rtol`: the largest relative step of a solved ``\\Gamma^2`` at its root, or of
-    ``v = \\sqrt{b - \\Gamma^2}`` for the root from the TM pole. It is also the largest
+    ``v = \\sqrt{b - \\Gamma^2}`` for the root from the TM pole. The step at ``\\Gamma^2`` is
+    relative to its distance from the nearer of the ``\\gamma^2`` of the air and of the earth.
+    It is also the largest
     residual of the modal equation at an accepted mode, relative to its terms.
   - `step_rtol`: the largest distance of a mode from its predictor in an accepted step.
   - `max_halvings`: the largest number of halvings of the step of a mode.

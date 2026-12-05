@@ -1083,7 +1083,7 @@ function clearance(curve::Curve{S}, other::Curve{T}) where {S, T}
     ends = ((z, z), (z, one(z)), (one(z), z), (one(z), one(z)),
         (z, apsides(other, curve(z)).near), (one(z), apsides(other, curve(one(z))).near),
         (apsides(curve, other(z)).near, z), (apsides(curve, other(one(z))).near, one(z)))
-    triples = [stationary(curve, other)
+    triples = [stationary(curve, other)::Vector{Tuple{R, R, R}}
                Tuple{R, R, R}[(s, t, hypot((curve(s) .- other(t))...)) for (s, t) in ends]]
     s, t, d = argmin(triple -> nominal(triple[3]), triples)
     return (curve(s), other(t), d, s, t)::Tuple{NTuple{2, R}, NTuple{2, R}, R, R, R}
@@ -1199,7 +1199,10 @@ function parallel(a::Curve, b::Curve, d::Real)
         p = j .+ d .* (cos(θa - π / 2), sin(θa - π / 2))
         return (p, p, zero(first(p)))
     elseif nominal(sin(τ) * d) < 0
-        c = vertex(parallel(a, d), parallel(b, d))
+        R = typeof(first(j) + d)
+        c = vertex(parallel(a, d),
+            parallel(b, d))::@NamedTuple{
+            p::NTuple{2, R}, q::NTuple{2, R}, s::NTuple{2, R}, Δ::R}
         p = argmin(xy -> nominal(hypot((xy .- j)...)), (c.p, c.q))
         return (p, p, c.Δ)
     else
@@ -1694,20 +1697,15 @@ function dimension(contour::Contour{T}) where {T}
     for (i, path) in enumerate(paths)
         side = i == 1 ? 1 : -1
         for k in eachindex(path)
-            a, c,
-            b = path[mod1(k - 1, length(path))], path[k],
-            path[mod1(k + 1, length(path))]
-            corners = false
-            for (before, after) in ((a, c), (c, b))
-                corners |= !istangent(before, after)
-            end
-            corners || continue
+            before, after = mod1(k - 1, length(path)), mod1(k + 1, length(path))
+            istangent(path[before], path[k]) && istangent(path[k], path[after]) && continue
             # The piece exists while the parallels that converge at its ends still meet.
             lo,
             hi = bisect(zero(limit), limit) do e
-                start, stop = parallel(a, c, -side * e), parallel(c, b, -side * e)
+                start = parallel(path[before], path[k], -side * e)
+                stop = parallel(path[k], path[after], -side * e)
                 nominal(start[3]) >= 0 && nominal(stop[3]) >= 0 &&
-                    nominal(turn(c, -side * e, start[2], stop[1]).length) > 0
+                    nominal(turn(path[k], -side * e, start[2], stop[1]).length) > 0
             end
             nominal(hi) == nominal(limit) || push!(bounds, 2 * hi)
         end

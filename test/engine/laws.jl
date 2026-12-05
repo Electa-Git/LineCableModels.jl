@@ -19,7 +19,7 @@
                         build(CableSystem,
                             [build(CableDesign, "bare_wire",
                                 Terminal(:core, Region(:core_metal, Circular(0.0425), metal)))],
-                            [Placement(0.0, -1.0)]; connections = [(core = 1,)],
+                            [Placement(0.0, -1.0)]; connections = [[:core => 1]],
                             id = "bare_wire", line_length = 1.0),
                         homogeneous(rho = 0.1); frequencies = [50.0], temperature)
                     for (metal, temperature) in
@@ -38,7 +38,7 @@
         design = build(CableDesign, "wire", Terminal(:core, core),
             Region(:core_insulation, Offset(2.0e-3), Material(:insulator, 1.0e14, 2.3)))
         system = build(CableSystem, [design], [Placement(0.0, -1.0)];
-            connections = [(core = 1,)], id = "wire", line_length = 1.0)
+            connections = [[:core => 1]], id = "wire", line_length = 1.0)
         result = compute(
             LineParametersProblem(system, homogeneous(rho = 100.0);
                 frequencies = [50.0, 1.0e3, 1.0e5]),
@@ -111,7 +111,7 @@
             Region(:core_insulation, Offset(1.0e-3), polymer))
         system = build(CableSystem, [design, design],
             [Placement(0.0, -1.0), Placement(1.0, -1.0)];
-            connections = [(core = 1,), (core = 2,)], id = "two_insulated_wires",
+            connections = [[:core => 1], [:core => 2]], id = "two_insulated_wires",
             line_length = 1.0)
         problem = LineParametersProblem(system, homogeneous(rho = 0.1);
             frequencies = 10.0 .^ range(-1, 7; length = 101))
@@ -319,7 +319,7 @@
             Terminal(:core, Region(:core_metal, Circular(0.0425), copper)))
         system = build(CableSystem, [design, design],
             [Placement(0.0, -1.0), Placement(1.0, -1.0)];
-            connections = [(core = 1,), (core = 2,)], id = "two_bare_wires",
+            connections = [[:core => 1], [:core => 2]], id = "two_bare_wires",
             line_length = 1.0)
         outside = LineParametersProblem(system, homogeneous(rho = 0.1);
             frequencies = [1.0, 1.0e3])
@@ -410,7 +410,7 @@
             Terminal(:core, Region(:core_metal, Circular(0.0425), copper)))
         system = build(CableSystem, [design, design],
             [Placement(0.0, -1.0), Placement(1.0, -1.0)];
-            connections = [(core = 1,), (core = 2,)], id = "two_bare_wires",
+            connections = [[:core => 1], [:core => 2]], id = "two_bare_wires",
             line_length = 1.0)
         problem = LineParametersProblem(system, homogeneous(rho = 0.1);
             frequencies = [1.0e3, 1.0e4, 1.0e5])
@@ -426,7 +426,7 @@
             Terminal(:core, Region(:core_metal, Circular(0.0425), copper)))
         system = build(CableSystem, [design, design],
             [Placement(0.0, -1.0), Placement(1.0, -1.0)];
-            connections = [(core = 1,), (core = 2,)], id = "two_bare_wires",
+            connections = [[:core => 1], [:core => 2]], id = "two_bare_wires",
             line_length = 1.0)
         air, bottom = homogeneous(rho = 0.1).layers
         frequencies = [1.0e3, 1.0e4, 1.0e5]
@@ -564,7 +564,7 @@
             Terminal(:core, Region(:core_metal, Circular(0.0425), copper)))
         system = build(CableSystem, [design, design],
             [Placement(0.0, -1.0), Placement(1.0, -1.0)];
-            connections = [(core = 1,), (core = 2,)], id = "two_bare_wires",
+            connections = [[:core => 1], [:core => 2]], id = "two_bare_wires",
             line_length = 1.0)
         earth = EarthModel((EarthLayer(Inf, 1.0, 1.0), EarthLayer(100.0, 10.0, 2.0, 5.0),
             EarthLayer(50.0, 5.0, 1.0)))
@@ -582,7 +582,7 @@
             Terminal(:core, Region(:core_metal, Circular(0.0425), copper)))
         system = build(CableSystem, [design, design],
             [Placement(0.0, -1.0), Placement(1.0, -1.0)];
-            connections = [(core = 1,), (core = 2,)], id = "two_bare_wires",
+            connections = [[:core => 1], [:core => 2]], id = "two_bare_wires",
             line_length = 1.0)
         air = EarthLayer(Inf, 1.0, 1.0)
         layers = (EarthLayer(100.0, 10.0, 1.0, 5.0),
@@ -616,7 +616,7 @@
             Terminal(:core, Region(:core_metal, Circular(0.0425), copper)))
         system = build(CableSystem, [design, design],
             [Placement(0.0, -1.0), Placement(1.0, -1.0)];
-            connections = [(core = 1,), (core = 2,)], id = "two_bare_wires",
+            connections = [[:core => 1], [:core => 2]], id = "two_bare_wires",
             line_length = 1.0)
         earth = EarthModel((EarthLayer(Inf, 1.0, 1.0), EarthLayer(100.0, 10.0, 1.0, 5.0),
             EarthLayer(500.0, 20.0, 1.0, 10.0), EarthLayer(50.0, 5.0, 1.0)))
