@@ -348,8 +348,9 @@ OpenBLAS libraries for PETSc and MUMPS.
 
 # Errors
 
-- Throws `ErrorException` for a failed process. The error gives the frequency, run
-  directory, log path, last twenty log lines, exit code and signal.
+- Throws `ErrorException` for a failed process, as where MUMPS does not complete the
+  factorization of a sample. The error gives the frequency, run directory, log path, last
+  twenty log lines, exit code and signal.
 - Rethrows `InterruptException` after all processes stop.
 """
 function run_getdp(path::AbstractString, meshes, options::ComputationOptions{GmshBackend})
