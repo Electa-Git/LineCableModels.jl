@@ -315,9 +315,9 @@ function make_blueprint(rows::NamedTuple, frames::Tuple{Vararg{Placement}}, a::I
         NamedTuple[], Placement(zero(T), zero(T)), one(T), zero(T), terminal)
     leaf = rows.leaf
     foreach(placed -> leaf[] += 1, terminal.part)
-    # Inference knows the columns of `strands`, read from a `Vector{NamedTuple}`, and the
-    # part `inner` only by abstract types. A direct call makes Julia compile
-    # `make_blueprint` for those abstract types. That code calls functions of Base, such as
+    # Inference knows the cross-section of a terminal around a `Stack` only as `Any`, since
+    # the items of a stack are parts of any kind. A direct call makes Julia compile
+    # `make_blueprint` for abstract types. That code calls functions of Base, such as
     # `float`, on numbers of abstract type. A package such as StaticArrays or Makie adds
     # methods to them, and Julia then discards that code and its precompiled copy. Julia
     # infers no call of a function read from a `Ref{Any}`, so it compiles `make_blueprint`
