@@ -245,8 +245,8 @@ modes, and a computation without modes refuses them as unknown options:
 - `max_halvings`: the largest number of halvings of the step of a mode,
 - `tm_pole`: whether the loop also seeks the root of `roots[2]`, `false` by default.
 
-The distance of a solved `Γ²` from its root is relative to its distance from the nearest of zero
-and the `γ²` of each medium.
+The distance of a solved `Γ²` from its root is relative to its distance from the nearer of the
+`γ²` of the air and of the earth.
 
 With `trace = true`, the field `trace` of the record keeps the steps of the loop by mode and
 frequency: `relative_step`, `evaluations`, `halvings` and `accepted`.
