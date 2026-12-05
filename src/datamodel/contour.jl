@@ -144,8 +144,10 @@ Return whether ``B⊆A.outer`` and `B` lies apart from every hole of `A`, by `is
 Lengths are in \\[m\\].
 """
 function Base.issubset(B::AbstractShape, A::PerforatedShape)
+    # Inference does not know a function read from a `Ref{Any}`, so a method that a package
+    # adds to it leaves the code of this method valid.
     return B ⊆ A.outer &&
-           all(hole -> Base.inferencebarrier(isdisjoint)(B, hole)::Bool, A.holes)
+           all(hole -> Ref{Any}(isdisjoint)[](B, hole)::Bool, A.holes)
 end
 
 """

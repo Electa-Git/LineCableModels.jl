@@ -60,7 +60,9 @@ function resolve(outline::Union{EmptyBoundary, AbstractShape},
     start = length(regions)
     wires = resolve(outline, group.contents.part, regions).first
     shapes = [regions[index].shape for index in (start + 1):length(regions)]
-    outlines = Base.inferencebarrier(pack)(
+    # Inference does not know a function read from a `Ref{Any}`, so a method that a package
+    # adds to it leaves the code of this method valid.
+    outlines = Ref{Any}(pack)[](
         group.contents, container, shapes, group.fill)::Vector{<:AbstractShape{T}}
     if outlines !== shapes
         for (k, shape) in enumerate(outlines)

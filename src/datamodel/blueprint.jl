@@ -315,8 +315,10 @@ function make_blueprint(rows::NamedTuple, frames::Tuple{Vararg{Placement}}, a::I
         NamedTuple[], Placement(zero(T), zero(T)), one(T), zero(T), terminal)
     leaf = rows.leaf
     foreach(placed -> leaf[] += 1, terminal.part)
-    return Base.inferencebarrier(make_blueprint)(rows, frames, a, terminal.name,
-        Base.inferencebarrier(make_blueprint)(boundary(terminal.part), inner),
+    # Inference does not know a function read from a `Ref{Any}`, so a method that a package
+    # adds to it leaves the code of this method valid.
+    return Ref{Any}(make_blueprint)[](rows, frames, a, terminal.name,
+        Ref{Any}(make_blueprint)[](boundary(terminal.part), inner),
         [strand.S for strand in strands],
         [strand.material for strand in strands],
         T[strand.ℓ for strand in strands], T[strand.g for strand in strands],

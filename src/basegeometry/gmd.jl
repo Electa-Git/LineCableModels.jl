@@ -178,7 +178,7 @@ function gmd(A::Contour{TA}, B::Contour{TB}) where {TA, TB}
                 # milliken_solid_segments: first call 278.112 → 7.479 s, warm 36.103 → 36.212 ms.
                 # Each warm sample is the minimum of ten calls.
                 value,
-                _ = Base.inferencebarrier(QuadGK.quadgk!)(
+                _ = Ref{Any}(QuadGK.quadgk!)[](
                     (powers,
                         u) -> begin
                         point = complex((curve(u) .- center)...)
@@ -283,7 +283,7 @@ function gmd(A::Contour{TA}, B::Contour{TB}) where {TA, TB}
                             (Float64[], Float64[])
                         end
                         if iszero(nominal(turn(innercurve).fraction))
-                            integral = (far ? map : Base.inferencebarrier(quadgk))(
+                            integral = (far ? map : Ref{Any}(quadgk)[])(
                                 u -> begin
                                     x = outercurve(u)
                                     tangent = derivative(outercurve, u)
@@ -325,12 +325,12 @@ function gmd(A::Contour{TA}, B::Contour{TB}) where {TA, TB}
                         else
                             innererror = [0.0]
                             value,
-                            gap = Base.inferencebarrier(quadgk)(
+                            gap = Ref{Any}(quadgk)[](
                                 u -> begin
                                     vnear = apsides(innernominal, outernominal(u)).near
                                     ends = v0 < vnear < v1 ? (v0, vnear, v1) : (v0, v1)
                                     innervalue,
-                                    innergap = Base.inferencebarrier(quadgk)(
+                                    innergap = Ref{Any}(quadgk)[](
                                         v -> begin
                                             x, y = outercurve(u), innercurve(v)
                                             r2 = (x[1] - y[1])^2 + (x[2] - y[2])^2

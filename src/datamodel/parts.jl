@@ -367,12 +367,14 @@ function resolve(outline::Union{EmptyBoundary, AbstractShape},
     inner = CablePart{T}[]
     resolved = resolve(EmptyBoundary(), repeat.part, inner)::Pair{
         AbstractCablePart{T}, AbstractShape{T}}
-    course = Base.inferencebarrier(placements)(
-        Base.inferencebarrier(resolve)(outline, repeat.pattern, resolved.second),
+    # Inference does not know a function read from a `Ref{Any}`, so a method that a package
+    # adds to it leaves the code of this method valid.
+    course = Ref{Any}(placements)[](
+        resolve(outline, repeat.pattern, resolved.second),
         resolved.second)
     at = course.placements::Vector{Placement{T}}
     copies = CablePart{T}[CablePart(placed.source,
-                              Base.inferencebarrier(validate)(
+                              Ref{Any}(validate)[](
                                   resolve(at[k], placed.shape), repeat, outline))
                           for k in eachindex(at) for placed in inner]
     append!(regions, copies)
@@ -517,9 +519,11 @@ function resolve(outline::Union{EmptyBoundary, AbstractShape},
     copies = CablePart{T}[CablePart(placed.source, resolve(at, placed.shape))
                           for ((at, part), own) in zip(components, inner) for placed in own]
     circle = Circular(maximum(placed -> support(placed.shape)::T, copies))
+    # Inference does not know a function read from a `Ref{Any}`, so a method that a package
+    # adds to it leaves the code of this method valid.
     for (k, shape) in enumerate(outlines)
         others = AbstractShape{T}[other for (j, other) in enumerate(outlines) if j != k]
-        Base.inferencebarrier(validate)(shape, components, circle, others, outline)
+        Ref{Any}(validate)[](shape, components, circle, others, outline)
     end
     append!(regions, copies)
     return Pair{Any, AbstractShape{T}}(
@@ -711,8 +715,10 @@ function resolve(outline::Union{EmptyBoundary, AbstractShape}, fill::Region{T},
     container = resolve(outline, fill.primitive)
     start = length(regions)
     resolved = resolve(outline, contents, regions)::Pair{<:Any, <:AbstractShape}
+    # Inference does not know a function read from a `Ref{Any}`, so a method that a package
+    # adds to it leaves the code of this method valid.
     for index in (start + 1):length(regions)
-        Base.inferencebarrier(validate)(regions[index].shape, fill, container)
+        Ref{Any}(validate)[](regions[index].shape, fill, container)
     end
     holes = AbstractShape{eltype(container)}[boundary(regions[start + k].shape)
                                              for k in
