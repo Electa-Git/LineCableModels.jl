@@ -330,12 +330,15 @@ end
                 o) -> @allocated(LineCableModels.Engine.modal!(c, m, b, i, e, w, o)),
             (formulation,), (M,), (buffers,), (input,), (media,), (s,), (options,))) == 0
         # The method with two destinations writes the same matrix and its derivative in Γx,
-        # and it leaves the point as it was. A central difference of ten times its step gives
-        # the same derivative, to the square of that step.
+        # and it leaves the point as it was. A central difference of step Γx/10³ gives the same
+        # derivative, to the square of that step.
         ∂M = similar(M)
         point = copy(κ)
+        # It reads `rtol` of the options of a formulation with modes.
+        modal = LineCableModels.ComputationOptions(Engine.LCMBackend,
+            typeof(CoaxialFormulation(; modes = :fan2009)))
         @test Engine.modal!(
-            formulation, similar(M), ∂M, buffers, input, media, s, options) == M
+            formulation, similar(M), ∂M, buffers, input, media, s, modal) == M
         @test buffers.Γx[] == Γ && κ == point
         wide = map((Γ + Γ / 1000, Γ - Γ / 1000)) do at
             buffers.Γx[] = at

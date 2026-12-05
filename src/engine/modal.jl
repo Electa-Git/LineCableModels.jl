@@ -83,15 +83,24 @@ end
 $(TYPEDSIGNATURES)
 
 Write the modal matrix of the line at the point in the buffers into `M`, and its derivative
-in ``\\Gamma_x`` into `∂M`. The derivative is the central difference
+in ``\\Gamma_x`` into `∂M`. The derivative is the Cauchy integral of the modal matrix on
+a circle of radius ``\\rho`` about ``\\Gamma_x``, by the trapezoidal rule on ``N`` points:
 
 ```math
-\\frac{\\partial \\mathbf M}{\\partial \\Gamma_x} \\approx
-\\frac{\\mathbf M(\\Gamma_x + h) - \\mathbf M(\\Gamma_x - h)}{2h}, \\qquad
-h = \\frac{\\Gamma_x}{10^4}.
+\\frac{\\partial \\mathbf M}{\\partial \\Gamma_x} \\approx \\frac{1}{N \\rho}
+\\sum_{k=0}^{N-1} \\mathbf M\\left(\\Gamma_x + \\rho \\, e^{\\mathrm{j} \\theta_k}\\right)
+e^{-\\mathrm{j} \\theta_k}, \\qquad \\theta_k = \\arg \\Gamma_x + \\frac{2 \\pi k}{N}, \\qquad
+\\rho = \\min\\left(\\frac{|\\Gamma_x|}{10^4}, \\frac{R}{8}\\right),
 ```
 
-At each of the two points, [`to_buffer!`](@ref) gives each medium the root of
+where ``R`` is the distance of ``\\Gamma_x`` from the nearest branch point ``\\pm \\gamma_m``,
+at which ``\\kappa_m`` vanishes. The error of the sum falls as ``(\\rho / R)^N``, and at
+``N = 2`` the sum is the central difference of step ``\\rho e^{\\mathrm{j} \\arg \\Gamma_x}``.
+
+The method takes ``N = 2, 4, 8, 16`` on nested points. It stops where two successive sums
+agree entry by entry within the square root of `rtol` of `options`, the tolerance of a root.
+Where none agree, `∂M` is the sum on 16 points. The modal matrix at each point goes to
+`buffers.M`, which `M` must not be. At each of the points, [`to_buffer!`](@ref) gives each medium the root of
 ``\\kappa^2 = \\gamma^2 - \\Gamma_x^2`` nearer to its transverse wavenumber at the point.
 
 # Arguments
@@ -104,11 +113,11 @@ At each of the two points, [`to_buffer!`](@ref) gives each medium the root of
 - `input`: numerical cable geometry and reduction indices.
 - `media`: the air and the equivalent earth at the frequency.
 - `s`: complex frequency, `j 2π f`, in \\[1/s\\].
-- `options`: computation controls, of which the coaxial formulas read none.
+- `options`: computation controls, with `rtol`.
 
 # Returns
 
-- `M`, with computed entries \\[Ω/m\\]. The method also fills `∂M`. Where one of its three
+- `M`, with computed entries \\[Ω/m\\]. The method also fills `∂M`. Where one of its
   points lies outside the domain of the Sommerfeld integrals, `nothing`.
 """
 function modal!(formulation::CoaxialFormulation, M::AbstractMatrix, ∂M::AbstractMatrix,
@@ -116,13 +125,32 @@ function modal!(formulation::CoaxialFormulation, M::AbstractMatrix, ∂M::Abstra
     (; earth) = buffers
     Γ = buffers.Γx[]
     near = (earth.κ[1], earth.κ[2])
-    h = Γ / 10000
-    for (D, point) in ((∂M, Γ + h), (M, Γ - h))
-        to_buffer!(formulation, buffers, point^2, near)
-        modal!(formulation, D, buffers, input, media, s, options) === nothing &&
-            return nothing
+    R = minimum(1:2) do t
+        γ = sqrt(earth.ẑ[t] * earth.ŷ[t])
+        return min(abs(Γ - γ), abs(Γ + γ))
     end
-    ∂M .= (∂M .- M) ./ (2 * h)
+    ρ = min(abs(Γ) / 10000, R / 8)
+    # The modal matrix at each point goes to `buffers.M`, as in a search. `∂M` sums the
+    # points so far, and `M` holds the derivative from the last N until the center.
+    Mk = buffers.M
+    ∂M .= 0
+    M .= 0
+    for N in (1, 2, 4, 8, 16)
+        # The points of N not among those of N / 2: the angles in the order of bit reversal.
+        for k in (N ÷ 2):(N - 1)
+            θ = angle(Γ) + π * (bitreverse(UInt8(k)) >> 4) / 8
+            to_buffer!(formulation, buffers, (Γ + ρ * cis(θ))^2, near)
+            modal!(formulation, Mk, buffers, input, media, s, options) === nothing &&
+                return nothing
+            ∂M .+= Mk .* cis(-θ)
+        end
+        agree = all(eachindex(M)) do i
+            return abs(∂M[i] / (N * ρ) - M[i]) <= sqrt(options.rtol) * abs(∂M[i]) / (N * ρ)
+        end
+        M .= ∂M ./ (N * ρ)
+        agree && break
+    end
+    ∂M .= M
     buffers.Γx[] = Γ
     earth.κ .= near
     return modal!(formulation, M, buffers, input, media, s, options)
