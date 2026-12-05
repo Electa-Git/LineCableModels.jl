@@ -1037,6 +1037,8 @@ A curve of a contour is a [`Segment`](@ref) an [`Arc`](@ref) or an [`EllipticArc
 """
 const Curve{T} = Union{Segment{T}, Arc{T}, EllipticArc{T}}
 
+Base.eltype(::Curve{T}) where {T} = T
+
 """
 $(TYPEDSIGNATURES)
 

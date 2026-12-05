@@ -176,11 +176,9 @@ $(TYPEDSIGNATURES)
 Map the curves' coordinates \\[m\\], radii \\[m\\], angles \\[rad\\] and normal offsets \\[m\\] of `shape` by ``x\\mapsto f(x)``.
 """
 function Base.map(f, shape::ArcPolygon)
-    outer = similar(shape.outer)
-    for (k, curve) in enumerate(shape.outer)
-        outer[k] = map(f, curve)
-    end
-    return ArcPolygon(outer)
+    outer = [map(f, curve) for curve in shape.outer]
+    T = mapreduce(eltype, promote_type, outer)
+    return ArcPolygon{T}(Vector{Curve{T}}(outer))
 end
 
 """
