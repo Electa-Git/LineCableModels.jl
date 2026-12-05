@@ -184,7 +184,7 @@ function pack(outline::Contour{T}, wires::Vector{Circular{T}}) where {T}
     for start in 0:11
         places = map(wires) do wire
             iszero(nominal(wire.at.x)) && iszero(nominal(wire.at.y)) && return o
-            θ = (atan(wire.at.y, wire.at.x) - φ) / 2π + start / 72
+            θ = (atan(wire.at.y, wire.at.x) - φ) / 2T(π) + start / 72
             along = (θ - floor(nominal(θ))) * ends[end]
             piece = min(searchsortedfirst(ends, along; by = nominal), length(ends))
             from = ends[piece] - turn(outline.outer[piece]).length

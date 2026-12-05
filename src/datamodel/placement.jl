@@ -42,6 +42,11 @@ struct CircularPattern{T <: Real, R <: Union{T, Offset{T}}} <: AbstractLayoutPat
     gap_frac::T
     function CircularPattern{T}(n::Int, r::R, start_angle::T, span::T,
             gap_frac::T) where {T <: Real, R <: Union{T, Offset{T}}}
+        # The full turn of Float64, such as the default, is the full turn of `T`, with the
+        # derivatives of `span`.
+        if nominal(span) == 2π
+            span = 2T(π) + (span - nominal(span))
+        end
         return validate(new{T, R}(n, r, start_angle, span, gap_frac))
     end
 end
@@ -52,7 +57,8 @@ $(TYPEDSIGNATURES)
 Construct the circular pattern of `n` members on the circle of radius `r` \\[m\\], or with
 the members at the [`Offset`](@ref) `r` from the outline of the part inside them. The
 keywords are the fields of [`CircularPattern`](@ref): by default, the first member lies at
-angle zero and the members fill the full circle without clearance.
+angle zero and the members fill the full circle without clearance. A `span` of ``2π`` in
+`Float64` is the full turn ``2π`` in the number type of the pattern.
 
 # Errors
 
@@ -80,12 +86,12 @@ function CircularPattern(n::Integer, r::Offset{S}, start_angle::Real, span::Real
     return CircularPattern{T}(Int(n), map(x -> convert(T, x), r), convert.(T, values)...)
 end
 
-function validate(pattern::CircularPattern)
+function validate(pattern::CircularPattern{T}) where {T}
     pattern.n > 0 || throw(DomainError(pattern.n, "CircularPattern.n must be positive"))
     validate(pattern.r, pattern)
     isfinite(pattern.start_angle) ||
         throw(DomainError(pattern.start_angle, "CircularPattern.start_angle must be finite"))
-    zero(pattern.span) < pattern.span <= 2π ||
+    zero(pattern.span) < pattern.span <= 2T(π) ||
         throw(DomainError(pattern.span, "CircularPattern.span must lie in (0, 2π]"))
     isfinite(pattern.gap_frac) && pattern.gap_frac >= zero(pattern.gap_frac) ||
         throw(DomainError(
@@ -510,7 +516,7 @@ Return the ratio of the length of `helix` to the length of the cable, at the lay
 
 where ``p`` is the lay length \\[m\\] and ``r`` the radius \\[m\\].
 """
-overlength(helix::Helix{<:Pitch}, radius::Real) = sqrt(1 + (2π * radius / helix.lay.p)^2)
+overlength(helix::Helix{<:Pitch}, radius::Real) = sqrt(1 + (2radius * π / helix.lay.p)^2)
 
 """
 $(TYPEDSIGNATURES)
@@ -572,7 +578,7 @@ where ``\\beta`` is the lay angle \\[rad\\] and ``r`` the radius \\[m\\]. A path
 radius lies straight along the axis, with an infinite lay length.
 """
 function pitch(helix::Helix{<:LayAngle}, radius::Real)
-    p = 2π * radius / tan(helix.lay.β)
+    p = 2radius * π / tan(helix.lay.β)
     return iszero(radius) ? oftype(p, Inf) : p
 end
 

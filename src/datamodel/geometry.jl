@@ -842,8 +842,8 @@ second kind.
 The formula also holds for ``b>a``. Polygonal perimeters sum their edges' lengths.
 A layer sums the perimeters of its parallel boundary and its hole.
 """
-perimeter(circle::Circular) = 2π * circle.r
-perimeter(annulus::Tubular) = 2π * (annulus.ri + annulus.ro)
+perimeter(circle::Circular{T}) where {T} = 2T(π) * circle.r
+perimeter(annulus::Tubular{T}) where {T} = 2T(π) * (annulus.ri + annulus.ro)
 perimeter(rectangle::Rectangular) = 2 * (rectangle.w + rectangle.h)
 perimeter(sector::SectorShaped) = perimeter(Contour(sector))
 perimeter(shape::PerforatedShape) = perimeter(Contour(shape))

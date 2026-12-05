@@ -125,6 +125,7 @@ function gmd(A::Contour{TA}, B::Contour{TB}) where {TA, TB}
     τ = 1e-6
     cfg = (order = 15, rtol = 0.0)
     T = promote_type(TA, TB)
+    N = typeof(nominal(zero(T)))
     mass = area(A) * area(B)
     counts = map((A, B)) do contour
         length(contour.outer) + sum(length, contour.holes; init = 0)
@@ -193,7 +194,7 @@ function gmd(A::Contour{TA}, B::Contour{TB}) where {TA, TB}
                     1.0; order = cfg.order, rtol = cfg.rtol,
                     atol = target * abs(nominal(area(contour))) / terms,
                     norm = x -> maximum(y -> abs(nominal(y)), x))::Tuple{
-                    Vector{Complex{T}}, Float64}
+                    Vector{Complex{T}}, N}
                 values .+= value
             end
             values ./ area(contour) .* (radius / displacement) .^ (0:degree)
@@ -211,8 +212,8 @@ function gmd(A::Contour{TA}, B::Contour{TB}) where {TA, TB}
         end
         return exp(logarithm)
     end
-    allocated = (QuadGK.alloc_segbuf(Float64, T, Float64; size = 1000),
-        QuadGK.alloc_segbuf(Float64, T, Float64; size = 1000))
+    allocated = (QuadGK.alloc_segbuf(Float64, T, N; size = 1000),
+        QuadGK.alloc_segbuf(Float64, T, N; size = 1000))
     atol = τ * abs(nominal(mass)) / count
     total = zero(T)
     for (i, path) in enumerate((A.outer, A.holes...)),
@@ -317,7 +318,7 @@ function gmd(A::Contour{TA}, B::Contour{TB}) where {TA, TB}
                                 subtotal += (u1 - u0) * dot(weights, integral::Vector{T})
                                 gapestimate = bound
                             else
-                                value, gap = integral::Tuple{T, Float64}
+                                value, gap = integral::Tuple{T, N}
                                 subtotal += value
                                 gapestimate = gap
                             end
@@ -343,7 +344,7 @@ function gmd(A::Contour{TA}, B::Contour{TB}) where {TA, TB}
                                         maxevals = maxevals,
                                         rtol = cfg.rtol,
                                         atol = budget / (2 * (u1 - u0)), segbuf = allocated[1],
-                                        norm = abs ∘ nominal)::Tuple{T, Float64}
+                                        norm = abs ∘ nominal)::Tuple{T, N}
                                     innererror[1] = max(innererror[1], innergap)
                                     innervalue
                                 end,
@@ -353,7 +354,7 @@ function gmd(A::Contour{TA}, B::Contour{TB}) where {TA, TB}
                                 maxevals = maxevals,
                                 rtol = cfg.rtol,
                                 atol = budget / 2, segbuf = allocated[2],
-                                norm = abs ∘ nominal)::Tuple{T, Float64}
+                                norm = abs ∘ nominal)::Tuple{T, N}
                             subtotal += value
                             gapestimate = gap + (u1 - u0) * innererror[1]
                         end
