@@ -207,7 +207,7 @@ end
             Enclosure(Region(:filler, Circular(13.57e-3), pvc),
                 cores(member; r = 0, names = names)))
         system = build(CableSystem, [design], [Placement(0.0, -1.0)];
-            connections = [NamedTuple{names}(Tuple(1:n))], id = "pressed", line_length = 1.0)
+            connections = [[name => k for (k, name) in enumerate(names)]], id = "pressed", line_length = 1.0)
         problem = LineParametersProblem(system, homogeneous(rho = 100); frequencies = [50.0])
         gmsh.initialize()
         try
@@ -339,7 +339,7 @@ end
                     Placement(0.0, 0.0) => Terminal(:core, Region(:core, Circular(0.01), copper))),
                 Region(:wall, Offset(3e-3), pvc)))
         system = build(CableSystem, [design], [Placement(0, -1)];
-            connections = [(core = 1,)], id = "duct_wall", line_length = 1.0)
+            connections = [[:core => 1]], id = "duct_wall", line_length = 1.0)
         arc = LineCableModels.BaseGeometry.EllipticArc(
             Placement(0, 0), 3.0e-3, 2.0e-3, 0, π / 2, 0.5e-3)
         @test LineCableModels.BaseGeometry.turn(arc).fraction ≈ 1 / 4 rtol = 1e-12
@@ -396,7 +396,7 @@ end
                         Repeat(CircularPattern(3; r = Offset(0)),
                             Region(:strands, Rectangular(0.004, 0.002), copper))))))
         system = build(CableSystem, [design], [Placement(0.0, -1.0)];
-            connections = [(core = 1, screen = 2)], id = "mixed_courses", line_length = 1.0)
+            connections = [[:core => 1, :screen => 2]], id = "mixed_courses", line_length = 1.0)
         problem = LineParametersProblem(system, homogeneous(rho = 100); frequencies = [50.0])
         plan = extension.compartments(last(system.regions).shape)
         @test (
@@ -440,7 +440,7 @@ end
                     Group(Region(:armour_fill, Offset(4.0e-3), polymer), armour)),
                 Region(:jacket, Offset(4.0e-3), polymer))
             system = build(CableSystem, [design], [Placement(0.0, -1.0)];
-                connections = [(core = 1, armour = 2)], id = "armour", line_length = 1.0)
+                connections = [[:core => 1, :armour => 2]], id = "armour", line_length = 1.0)
             problem = LineParametersProblem(system, homogeneous(rho = 100);
                 frequencies = [50.0])
             index = findfirst(region -> region.shape isa LineCableModels.PerforatedShape,
@@ -614,7 +614,7 @@ end
         placements = [Placement(-R, -1), Placement(R, -1),
             Placement(0, -1 + sqrt(3) * R)]
         system = build(CableSystem, fill(design, 3), placements;
-            connections = [(core = 1,), (core = 2,), (core = 3,)],
+            connections = [[:core => 1], [:core => 2], [:core => 3]],
             id = "touching_trefoil", line_length = 1.0)
         problem = LineParametersProblem(system, reference.earth;
             temperature = reference.temperature,
@@ -648,7 +648,7 @@ end
         R = 0.0425 + 1.0e-3
         placements = [Placement(-2R, -1), Placement(0, -1), Placement(2R, -1)]
         system = build(CableSystem, fill(design, 3), placements;
-            connections = [(core = 1,), (core = 2,), (core = 3,)],
+            connections = [[:core => 1], [:core => 2], [:core => 3]],
             id = "touching_row", line_length = 1.0)
         problem = LineParametersProblem(system, reference.earth;
             temperature = reference.temperature,

@@ -281,7 +281,7 @@ end
         problem = LineParametersProblem(
             build(CableSystem, [design, design],
                 [Placement(0.0, -1.0), Placement(1.0, -1.0)];
-                connections = [(core = 1,), (core = 2,)], id = "mixed", line_length = 1.0),
+                connections = [[:core => 1], [:core => 2]], id = "mixed", line_length = 1.0),
             homogeneous(rho = 100); frequencies = [50.0])
         result = compute(problem, CoaxialFormulation())
         @test result isa LineParameters
@@ -309,7 +309,7 @@ end
         @test (@inferred make_blueprint(design)) isa
               LineCableModels.DataModel.CableBlueprint{Float64}
         system = @inferred build(CableSystem, [design], [Placement(0.0, -1.0)];
-            connections = [(core = 1,)], id = "known", line_length = 1.0)
+            connections = [[:core => 1]], id = "known", line_length = 1.0)
         @test system isa CableSystem{Float64}
         problem = @inferred LineParametersProblem(
             system, homogeneous(rho = 100.0); frequencies = [50.0])

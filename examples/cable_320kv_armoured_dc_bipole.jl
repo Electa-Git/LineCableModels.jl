@@ -144,7 +144,7 @@ frequencies = 10.0 .^ range(-1, 7; length = 101) # [Hz]
 # Cable positions and cable system for a line 150 km long:
 placements = [Placement(-0.5, -1.0), Placement(0.5, -1.0)] # [m]
 system = build(CableSystem, [design, design], placements;
-    connections = [(core = 3i - 2, sheath = 3i - 1, armor = 3i) for i in 1:2],
+    connections = [[:core => 3i - 2, :sheath => 3i - 1, :armor => 3i] for i in 1:2],
     id = "cable_320kv_armoured_dc_bipole", line_length = 150_000.0) # [m]
 
 # Line parameters problem at 70 °C:
@@ -188,7 +188,7 @@ bonded terminals into one conductor, labeled with the names of both terminals.
 
 # Cable system with the sheath and armor of each cable bonded:
 bundled = build(CableSystem, [design, design], placements;
-    connections = [(core = 2i - 1, sheath = 2i, armor = 2i) for i in 1:2],
+    connections = [[:core => 2i - 1, :sheath => 2i, :armor => 2i] for i in 1:2],
     id = "cable_320kv_bundled_screens", line_length = 150_000.0) # [m]
 bundled_problem = LineParametersProblem(bundled, earth; temperature = 70.0, frequencies)
 

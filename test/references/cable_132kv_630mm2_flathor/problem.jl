@@ -50,7 +50,7 @@ let
 
     placements = flat(design; n = 3, spacing = 0.5, at = Placement(0.0, -1.0))
     system = build(CableSystem, fill(design, 3), placements;
-        connections = [(core = 3k - 2, sheath = 3k - 1, jacket = 3k) for k in 1:3], id = "cable_132kv_630mm2_flathor",
+        connections = [[:core => 3k - 2, :sheath => 3k - 1, :jacket => 3k] for k in 1:3], id = "cable_132kv_630mm2_flathor",
         line_length = 1000.0)
     LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
         temperature = 20.0, frequencies = 10.0 .^ range(-1, 7; length = 101))

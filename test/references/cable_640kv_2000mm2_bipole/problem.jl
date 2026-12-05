@@ -37,7 +37,7 @@ let
 
     system = build(
         CableSystem, fill(design, 2), [Placement(-0.5, -1.0), Placement(0.5, -1.0)];
-        connections = [(core = 3k - 2, sheath = 3k - 1, jacket = 3k) for k in 1:2],
+        connections = [[:core => 3k - 2, :sheath => 3k - 1, :jacket => 3k] for k in 1:2],
         id = "cable_640kv_2000mm2_bipole", line_length = 1000.0)
     LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
         temperature = 20.0, frequencies = 10.0 .^ range(-1, 7; length = 101))

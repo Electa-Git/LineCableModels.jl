@@ -38,15 +38,16 @@ end
 
 Base.eltype(::CableSystem{T}) where {T} = T
 
-# A connection specifies a conductor index, or zero, for each terminal name of its cable
-# and for no other name.
+# A connection specifies a conductor index, or zero, for each terminal name of its cable,
+# once, and for no other name.
 function validate(
-        connection::NamedTuple{<:Any, <:Tuple{Vararg{Integer}}}, design::CableDesign)
+        connection::AbstractVector{<:Pair{Symbol, <:Integer}}, design::CableDesign)
     declared = unique([row.name for row in design.terminals])
-    issetequal(keys(connection), declared) || throw(ArgumentError(
+    names = first.(connection)
+    allunique(names) && issetequal(names, declared) || throw(ArgumentError(
         "the connection $connection of the cable $(design.id) must specify an index for " *
-        "each of its terminals $declared, and for no other name"))
-    all(>=(0), values(connection)) || throw(DomainError(connection,
+        "each of its terminals $declared, once, and for no other name"))
+    all(>=(0), last.(connection)) || throw(DomainError(connection,
         "the connection of the cable $(design.id) must give each terminal a conductor " *
         "index k ≥ 1, or 0 to eliminate it"))
     return connection
@@ -88,9 +89,9 @@ touch.
 
 # Keywords
 
-- `connections`: one `NamedTuple` per cable. It maps each terminal name of its design to a
-  conductor index `k ≥ 1`, or to zero to eliminate the terminal, as in
-  `(core = 1, sheath = 2, armour = 0)`.
+- `connections`: one vector of pairs per cable. It maps each terminal name of its design to
+  a conductor index `k ≥ 1`, or to zero to eliminate the terminal, as in
+  `[:core => 1, :sheath => 2, :armour => 0]`.
 - `id`: name of the system.
 - `line_length`: length of the line \\[m\\].
 
@@ -108,7 +109,8 @@ touch.
 """
 function build(::Type{CableSystem}, designs::AbstractVector{CableDesign{D}},
         placements::AbstractVector{Placement{P}};
-        connections::AbstractVector{<:NamedTuple}, id::AbstractString,
+        connections::AbstractVector{<:AbstractVector{<:Pair{Symbol, <:Integer}}},
+        id::AbstractString,
         line_length::Real) where {D <: Real, P <: Real}
     cables = eachindex(designs, placements, connections)
     T = promote_type(D, P, typeof(float(line_length)))
@@ -120,7 +122,7 @@ function build(::Type{CableSystem}, designs::AbstractVector{CableDesign{D}},
     regions = CablePart{T}[CablePart(placed.source, resolve(frames[k], placed.shape))
                            for k in cables for placed in own[k].regions]
     terminals = [(cable = k, terminal = index,
-                     connection = Int(links[k][row.name])::Int,
+                     connection = Int(last(links[k][findfirst(==(row.name) ∘ first, links[k])])),
                      regions = row.regions .+ starts[k])
                  for k in cables for (index, row) in enumerate(own[k].terminals)]
     return CableSystem{T}(
@@ -139,9 +141,8 @@ function build(::Type{CableSystem}, designs::AbstractVector{<:CableDesign},
 end
 
 function Base.map(f, system::CableSystem)
-    connections = [(;
-                       (design.terminals[row.terminal].name => row.connection
-                   for row in system.terminals if row.cable == k)...)
+    connections = [unique([design.terminals[row.terminal].name => row.connection
+                           for row in system.terminals if row.cable == k])
                    for (k, design) in enumerate(system.designs)]
     return build(CableSystem, map.(f, system.designs), map.(f, system.placements);
         connections, id = system.id, line_length = f(system.line_length))

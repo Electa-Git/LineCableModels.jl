@@ -109,7 +109,7 @@ frequencies = 10.0 .^ range(-1, 7; length = 101) # [Hz]
 # Cable positions and cable system for a line 20 km long:
 placements = [Placement(x, -1.0) for x in (-1.0, 0.0, 1.0)] # [m]
 system = build(CableSystem, fill(design, 3), placements;
-    connections = [(core = 3i - 2, sheath = 3i - 1, armor = 3i) for i in 1:3],
+    connections = [[:core => 3i - 2, :sheath => 3i - 1, :armor => 3i] for i in 1:3],
     id = "cable_525kv_subsea_armoured_ac_flat", line_length = 20_000.0) # [m]
 
 # Line parameters problem at 70 °C:
@@ -152,7 +152,7 @@ eliminates them from the matrices. The resulting system retains the three cores.
 
 # Cable system with grounded sheaths and armors:
 grounded = build(CableSystem, fill(design, 3), placements;
-    connections = [(core = i, sheath = 0, armor = 0) for i in 1:3],
+    connections = [[:core => i, :sheath => 0, :armor => 0] for i in 1:3],
     id = "cable_525kv_grounded_screens", line_length = 20_000.0) # [m]
 grounded_problem = LineParametersProblem(grounded, earth; temperature = 70.0, frequencies)
 

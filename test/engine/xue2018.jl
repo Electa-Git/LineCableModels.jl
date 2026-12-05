@@ -174,7 +174,7 @@ end
             Terminal(:core, Region(:core_metal, Circular(radius), copper)))
         system = build(CableSystem, [design, design],
             [Placement(0.0, -1.0), Placement(1.0, -1.0)];
-            connections = [(core = 1,), (core = 2,)], id = "two_bare_wires", line_length = 1.0)
+            connections = [[:core => 1], [:core => 2]], id = "two_bare_wires", line_length = 1.0)
         reference = LineParametersProblem(system, homogeneous(rho = 0.1); frequencies)
         candidate = compute(reference, formulation; trace = true)
         baseline = compute(reference, CoaxialFormulation(); trace = true)

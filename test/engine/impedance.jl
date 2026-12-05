@@ -381,7 +381,7 @@ end
         Region(:core_insulation, Offset(1.0e-3), polymer),
         Terminal(:sheath, Region(:sheath_copper, Tubular(10.0e-3, 21.0e-3), copper)))
     system = build(CableSystem, [thick], [Placement(0.0, -1.0)];
-        connections = [(core = 1, sheath = 2)], id = "thick_tube", line_length = 1.0)
+        connections = [[:core => 1, :sheath => 2]], id = "thick_tube", line_length = 1.0)
     problem = LineParametersProblem(system, homogeneous(rho = 100);
         frequencies = [50.0, 1.0e4, 1.0e6])
     formulation = CoaxialFormulation(internal_impedance = :wedepohl1973)
@@ -395,7 +395,7 @@ end
         Region(:core_insulation, Offset(1.0e-3), polymer),
         Terminal(:sheath, Region(:sheath_copper, Tubular(20.0e-3, 21.0e-3), copper)))
     system = build(CableSystem, [thin], [Placement(0.0, -1.0)];
-        connections = [(core = 1, sheath = 2)], id = "thin_tube", line_length = 1.0)
+        connections = [[:core => 1, :sheath => 2]], id = "thin_tube", line_length = 1.0)
     problem = LineParametersProblem(system, homogeneous(rho = 100);
         frequencies = [50.0, 1.0e4, 1.0e6])
     @test_logs compute(problem, formulation)
@@ -403,7 +403,7 @@ end
     solid = build(CableDesign, "solid_conductor",
         Terminal(:core, Region(:core_metal, Circular(10.5e-3), copper)))
     system = build(CableSystem, [solid], [Placement(0.0, -1.0)];
-        connections = [(core = 1,)], id = "solid_conductor", line_length = 1.0)
+        connections = [[:core => 1]], id = "solid_conductor", line_length = 1.0)
     problem = LineParametersProblem(system, homogeneous(rho = 100);
         frequencies = [50.0, 1.0e4, 1.0e6])
     result = @test_logs compute(problem, formulation)

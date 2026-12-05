@@ -973,7 +973,7 @@ system = let
     placements = trefoil(cable_30kv; spacing,
         at = Placement(0.0, -1.0 + spacing / (2sqrt(3)))) # [m]
     build(CableSystem, fill(cable_30kv, 3), placements;
-        connections = [(core = k, sheath = 0) for k in 1:3],
+        connections = [[:core => k, :sheath => 0] for k in 1:3],
         id = "cable_30kv_630mm2_trefoil", line_length = 1.0) # [m]
 end
 plot(system)
@@ -989,7 +989,7 @@ system = let
     placements = trefoil(cable_30kv_na2xs2y; spacing = 2r_ex(cable_30kv_na2xs2y.outer),
         at = Placement(0.0, -1.0))
     build(CableSystem, fill(cable_30kv_na2xs2y, 3), placements;
-        connections = [(core = 2k - 1, sheath = 2k) for k in 1:3],
+        connections = [[:core => 2k - 1, :sheath => 2k] for k in 1:3],
         id = "cable_30kv_na2xs2y_630mm2_trefoil", line_length = 1000.0)
 end
 plot(system)
@@ -1003,7 +1003,7 @@ A horizontal row of three copies of the [132 kV cable](@ref) at 1 m depth, 0.5 m
 system = let
     placements = flat(cable_132kv; n = 3, spacing = 0.5, at = Placement(0.0, -1.0))
     build(CableSystem, fill(cable_132kv, 3), placements;
-        connections = [(core = 3k - 2, sheath = 3k - 1, jacket = 3k) for k in 1:3],
+        connections = [[:core => 3k - 2, :sheath => 3k - 1, :jacket => 3k] for k in 1:3],
         id = "cable_132kv_630mm2_flathor", line_length = 1000.0)
 end
 plot(system)
@@ -1019,7 +1019,7 @@ system = let
     placements = trefoil(cable_18kv; spacing = 2.2r_ex(cable_18kv.outer),
         at = Placement(0.0, -1.0))
     build(CableSystem, fill(cable_18kv, 3), placements;
-        connections = [(core = 3k - 2, sheath = 3k - 1, jacket = 3k) for k in 1:3],
+        connections = [[:core => 3k - 2, :sheath => 3k - 1, :jacket => 3k] for k in 1:3],
         id = "cable_18kv_1000mm2_trefoil", line_length = 1000.0)
 end
 plot(system)
@@ -1035,7 +1035,7 @@ system = let
     placements = flat(cable_380kv; n = 3, spacing = 0.5, angle = -π / 2,
         at = Placement(0.0, -1.5))
     build(CableSystem, fill(cable_380kv, 3), placements;
-        connections = [(core = 3k - 2, sheath = 3k - 1, jacket = 3k) for k in 1:3],
+        connections = [[:core => 3k - 2, :sheath => 3k - 1, :jacket => 3k] for k in 1:3],
         id = "cable_380kv_2000mm2_flatver", line_length = 1000.0)
 end
 plot(system)
@@ -1051,7 +1051,7 @@ system = let
     placements = trefoil(cable_220kv; spacing = 2.2r_ex(cable_220kv.outer),
         at = Placement(0.0, -1.0))
     build(CableSystem, fill(cable_220kv, 3), placements;
-        connections = [(core = 3k - 2, sheath = 3k - 1, foil = 3k) for k in 1:3],
+        connections = [[:core => 3k - 2, :sheath => 3k - 1, :foil => 3k] for k in 1:3],
         id = "cable_220kv_milliken_1x2500_252_trefoil", line_length = 1000.0)
 end
 plot(system)
@@ -1064,7 +1064,7 @@ A pair of the [640 kV cable](@ref) at 1 m depth, 1 m apart.
 ```@example gallery
 system = let
     build(CableSystem, fill(cable_640kv, 2), [Placement(-0.5, -1.0), Placement(0.5, -1.0)];
-        connections = [(core = 3k - 2, sheath = 3k - 1, jacket = 3k) for k in 1:2],
+        connections = [[:core => 3k - 2, :sheath => 3k - 1, :jacket => 3k] for k in 1:2],
         id = "cable_640kv_2000mm2_bipole", line_length = 1000.0)
 end
 plot(system)

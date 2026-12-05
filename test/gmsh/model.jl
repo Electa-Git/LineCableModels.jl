@@ -58,7 +58,7 @@ using LineCableModels.Engine: admittivity, reductions, μ₀
         Terminal(:core, Region(:core_metal, Circular(0.0425), copper)))
     system = build(CableSystem, [design, design],
         [Placement(0.0, -1.0), Placement(1.0, -1.0)];
-        connections = [(core = 1,), (core = 2,)], id = "two_bare_wires", line_length = 1.0)
+        connections = [[:core => 1], [:core => 2]], id = "two_bare_wires", line_length = 1.0)
     problem = LineParametersProblem(system, homogeneous(rho = 0.1);
         frequencies = last(first(REFERENCES)).frequencies[1:10:end])
     @test_throws DomainError FieldModel(problem, formulation)
@@ -67,7 +67,7 @@ using LineCableModels.Engine: admittivity, reductions, μ₀
     system = build(CableSystem, reference.system.designs,
         [Placement(0.0, -support(reference.system.designs[1].outer)),
             reference.system.placements[2]];
-        connections = [(core = 1,), (core = 2,)], id = "two_bare_wires", line_length = 1.0)
+        connections = [[:core => 1], [:core => 2]], id = "two_bare_wires", line_length = 1.0)
     problem = LineParametersProblem(system, reference.earth;
         frequencies = reference.frequencies[1:10:end])
     @test_throws DomainError FieldModel(problem, formulation)
@@ -148,7 +148,7 @@ using LineCableModels.Engine: admittivity, reductions, μ₀
             Region(:core_insulation, Offset(1.0e-3), polymer))
         system = build(CableSystem, [design, design],
             [Placement(0.0, -1.0), Placement(1.0, -1.0)];
-            connections = [(core = 1,), (core = 2,)], id = "two_insulated_wires",
+            connections = [[:core => 1], [:core => 2]], id = "two_insulated_wires",
             line_length = 1.0)
         earth = EarthModel((EarthLayer(Inf, 1.0, 1.0), EarthLayer(100.0, 10.0, 2.0, 5.0),
             EarthLayer(50.0, 5.0, 1.0)))

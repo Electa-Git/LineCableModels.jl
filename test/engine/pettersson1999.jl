@@ -14,7 +14,7 @@ using SpecialFunctions: besselk
     @testset "equal-height mutual symmetry" begin
         system = build(
             CableSystem, [wire, wire], [Placement(0.0, 1.0), Placement(1.0, 1.0)];
-            connections = [(core = 1,), (core = 2,)], id = "overhead", line_length = 1.0)
+            connections = [[:core => 1], [:core => 2]], id = "overhead", line_length = 1.0)
         problem = LineParametersProblem(system, earth; frequencies)
         for gamma in (0, EarthLayer(Inf, 1.0201, 1.0))
             prescribed = Engine.EarthReturn.Formula(
@@ -31,7 +31,7 @@ using SpecialFunctions: besselk
 
     @testset "Part I interface voltage in the filamentary limit" begin
         system = build(CableSystem, [wire], [Placement(0.0, 1.0)];
-            connections = [(core = 1,)], id = "filament", line_length = 1.0)
+            connections = [[:core => 1]], id = "filament", line_length = 1.0)
         problem = LineParametersProblem(system, earth; frequencies)
         h, r = 1.0, 1e-3
         for gamma in (0, EarthLayer(Inf, 1.0201, 1.0))
@@ -95,7 +95,7 @@ using SpecialFunctions: besselk
     @testset "unequal-height axial-field reciprocity" begin
         system = build(
             CableSystem, [wire, wire], [Placement(0.0, 1.0), Placement(1.0, 2.0)];
-            connections = [(core = 1,), (core = 2,)], id = "uneven", line_length = 1.0)
+            connections = [[:core => 1], [:core => 2]], id = "uneven", line_length = 1.0)
         prescribed = Engine.EarthReturn.Formula(
             Val(:pettersson1999); section..., Γ = EarthLayer(Inf, 1.0201, 1.0))
         result = compute(LineParametersProblem(system, earth; frequencies),
