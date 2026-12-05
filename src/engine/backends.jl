@@ -36,8 +36,7 @@ backend(::Type{<:FEM}) = GmshBackend()
 defaults(::Type{LCMBackend}, ::Type{<:CoaxialFormulation}) = (trace = false,)
 function defaults(::Type{LCMBackend}, ::Type{<:CoaxialFormulation{<:Modes.Formula}})
     return merge(defaults(LCMBackend, CoaxialFormulation),
-        (max_evals = 40, rtol = 1e-10, step_rtol = 0.25,
-            max_halvings = 12, tm_pole = false))
+        (max_evals = 40, rtol = 1e-10, step_rtol = 0.25, max_halvings = 12))
 end
 
 """

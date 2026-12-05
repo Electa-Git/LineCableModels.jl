@@ -219,11 +219,9 @@ Where the loop solves `Γ`, the slot takes `:fan2009`, which matches eigenpairs 
 vectors. The other three formulas continue eigenvalues of `Y Z` and serve a written `Γ`
 alone. A computation that solves `Γ` refuses them before it runs.
 
-`roots[1]` holds the modes of the line, one per conductor, and `Yc`, `H`, [`alpha`](@ref),
-[`beta`](@ref) and [`velocity`](@ref) read them. `roots[2]` holds the root that issues from
-the TM pole of the air-earth interface. The loop seeks it where it solves Γx and the control
-`tm_pole` is `true`. Otherwise the set is NaN. No other field of the record reads it.
-The page on the matrices of the engine describes both sets.
+`roots` holds the modes of the line, one per conductor, and `Yc`, `H`, [`alpha`](@ref),
+[`beta`](@ref) and [`velocity`](@ref) read them. The page on the matrices of the engine
+describes them.
 
 A bare conductor in the earth at low frequency is one such case. Its current flows out
 radially along the line. A mode with net current returns through remote earth, and its decay
@@ -235,15 +233,14 @@ without net current, such as the odd mode of a symmetric pair, keeps its field b
 conductors and stays a mode. The method of `solve!` on the solved
 modes states the test.
 
-[`LCMBackend`](@ref) reads five controls of the loop. They are options of a formulation with
+[`LCMBackend`](@ref) reads four controls of the loop. They are options of a formulation with
 modes, and a computation without modes refuses them as unknown options:
 
 - `max_evals`: the largest number of evaluations of the modal matrix in one search,
 - `rtol`: the largest relative distance of a solved `Γ²` from its root, and the largest
   relative residual of an accepted mode,
 - `step_rtol`: the largest distance of a mode from its predictor in an accepted step,
-- `max_halvings`: the largest number of halvings of the step of a mode,
-- `tm_pole`: whether the loop also seeks the root of `roots[2]`, `false` by default.
+- `max_halvings`: the largest number of halvings of the step of a mode.
 
 The distance of a solved `Γ²` from its root is relative to its distance from the nearer of the
 `γ²` of the air and of the earth.

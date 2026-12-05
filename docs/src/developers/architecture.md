@@ -426,13 +426,11 @@ modal equation within `rtol` of its terms. Otherwise it halves the step of the m
 `max_halvings` times. A search spends at most `max_evals` evaluations of the modal matrix. At
 the frequencies where the accepted modes form the line, a method of `solve!` gives ``\mathbf Z``
 and ``\mathbf Y`` from the roots, the vectors and their residues, and `nothing` at a frequency
-where they do not. Under the control `tm_pole`, the loop also seeks the root that issues from
-the TM pole of the interface, after the last step at each frequency.
+where they do not.
 
 The controls are options of the backend, with the defaults of each: `max_evals` 40 on both,
 `rtol` ``10^{-10}`` in process and ``10^{-5}`` under Gmsh, `step_rtol` 0.25 on both,
-`max_halvings` 12 in process and 4 under Gmsh, and `tm_pole` false. `validate` refuses
-`tm_pole` under a prescription, where the modal matrix has no such pole. Unlike the loop of a
+and `max_halvings` 12 in process and 4 under Gmsh. Unlike the loop of a
 formulation without modes, the loop of the modes allocates: each eigendecomposition and each
 search builds its arrays.
 
@@ -469,8 +467,8 @@ is empty, never `nothing`.
 
 A formulation with modes returns a `PropagationParameters`. It keeps the `LineParameters` at the
 frequencies where the modes form the line, with an empty trace, and the frequencies of the
-problem. Its roots come in two sets, the modes and the root from the TM pole, each with
-``\Gamma`` by root and frequency and the current vectors `Ti`. An entry is NaN where its
+problem. Its roots are the modes, with ``\Gamma`` by mode and frequency and the current
+vectors `Ti`. An entry is NaN where its
 search did not find a root. It also keeps the characteristic admittance `Yc` and the propagation of
 the currents `H` over the length of the line, at the frequencies of its `parameters`. Its own
 trace keeps the steps of the loop by mode and frequency, under the option `trace`. `alpha`,

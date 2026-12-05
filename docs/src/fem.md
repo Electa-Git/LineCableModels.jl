@@ -421,11 +421,6 @@ mode takes the derivative at its root. The computation keeps what each run retur
 point that the loop evaluates again does not run a second time. The residue then costs no
 run.
 
-With the control `tm_pole`, the loop also seeks the root that issues from the TM pole of the
-interface. Each evaluation of that search is one more run. On a thin buried pair at 251 kHz,
-the coaxial formulation finds that root and the finite-element search finds none. The modal
-matrix of the runs is nearly constant towards the pole there.
-
 A finite-element matrix repeats from one mesh to the next to fewer digits than a formula
 gives. A search cannot converge below that, and `rtol` defaults to ``10^{-5}`` here. The
 distance of a solved ``\Gamma^2`` from its root is relative to its distance from the nearer
@@ -453,9 +448,8 @@ The keywords of `compute(problem, FEM(); kw...)` are the computation options of
 | `rtol` | `1e-5` | largest relative distance of a solved ``\Gamma^2`` from its root, and largest relative residual of the modal equation at an accepted mode |
 | `step_rtol` | `0.25` | largest distance of a mode from its predictor in an accepted step |
 | `max_halvings` | `4` | largest number of halvings of the step of a mode |
-| `tm_pole` | `false` | whether the loop also seeks the root that issues from the TM pole of the interface |
 
-The last five are the controls of the loop of the modes. They are options of a formulation
+The last four are the controls of the loop of the modes. They are options of a formulation
 with a formula in its slot `modes`. A computation without modes refuses them as unknown
 options. With modes and `trace = true`, the field `trace` of the record keeps the steps of
 the loop by mode and frequency: `relative_step`, `evaluations`, `halvings` and `accepted`.
