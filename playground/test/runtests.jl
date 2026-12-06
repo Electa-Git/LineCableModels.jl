@@ -14,7 +14,7 @@ root = pkgdir(Playground)
         address = "http://127.0.0.1:$port"
         server = run(
             `$(Base.julia_cmd()) --project=$root -m Playground --port $port
-             $(joinpath(root, "presentations")) $(joinpath(@__DIR__, "fixtures"))`; wait = false)
+             $(joinpath(@__DIR__, "fixtures"))`; wait = false)
         try
             timedwait(600; pollint = 1) do
                 process_exited(server) || try
@@ -31,7 +31,6 @@ root = pkgdir(Playground)
             @test occursin("LCM presentation hostile specimen", landing)
             @test occursin("Presentation title", landing)
             # The sidebar lists the presentations under the headings of _quarto.yml, with the search field over them.
-            @test occursin(r"<span class=\"menu-text\">Featured</span>", landing)
             @test occursin(r"<span class=\"menu-text\">All presentations</span>", landing)
             @test occursin("class=\"lcm-search\"", landing)
             @test HTTP.get("$address/index.js").status == 200
@@ -54,7 +53,7 @@ root = pkgdir(Playground)
             layouts = [layout.captures[1]
                        for slide in slides
                        for layout in eachmatch(r"data-lcm-layout=\"([^\"]+)\"", slide)]
-            @test length(layouts) == 9
+            @test length(layouts) == 10
             @test Set(layouts) == Set(keys(slots))
             for slide in slides, layout in eachmatch(r"data-lcm-layout=\"([^\"]+)\"", slide)
 
@@ -104,16 +103,15 @@ root = pkgdir(Playground)
 
             # The citations of a presentation and its list of references take the style of IEEE. The list follows the
             # order of the first citations, and a citation gives the number of its entry in brackets, with its locator.
-            armour = String(HTTP.get("$address/presentations/non-magnetic-armour/").body)
             @test [entry.captures[1]
                    for entry in
-                       eachmatch(r"<div id=\"ref-([^\"]+)\" class=\"csl-entry\"", armour)] ==
+                       eachmatch(r"<div id=\"ref-([^\"]+)\" class=\"csl-entry\"", specimen)] ==
                   ["cigre908", "iec60287_2006", "hatlo2024"]
             @test [strip(number.captures[1])
                    for number in
-                       eachmatch(r"<div class=\"csl-left-margin\">([^<]*)</div>", armour)] ==
+                       eachmatch(r"<div class=\"csl-left-margin\">([^<]*)</div>", specimen)] ==
                   ["[1]", "[2]", "[3]"]
-            @test occursin(r"data-cites=\"cigre908\"><a [^>]*>\[1, Sec\. 3\.2\]</a>", armour)
+            @test occursin(r"data-cites=\"cigre908\"><a [^>]*>\[1, Sec\. 3\.2\]</a>", specimen)
 
             live = "$address/presentations/specimen/live"
             @test HTTP.get("$live/cells/3", ["Host" => "other.example:$port"]; status_exception = false).status ==

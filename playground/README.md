@@ -85,7 +85,8 @@ ordinary Markdown inside slots. Write a compact title inside a panel as
 Pandoc can turn them into nested HTML sections.
 
 The specimen, `test/fixtures/specimen/`, shows every layout. The tests serve it
-with the presentations of `presentations/`.
+with the other fixtures of `test/fixtures/`, and with no presentation of
+`presentations/`.
 
 ## The landing page
 
@@ -549,105 +550,3 @@ the input. A restart then kills the process after 1 s, and on Linux the system
 kills it when the server ends. So a restart stops a cell that runs too long. The
 functions that a cell registers with `atexit` do not run, and the folders that a
 cell creates with `mktempdir()` stay.
-
-## The browser gate
-
-`test/browser/run-presentation.sh` checks the starter and the specimen in Chrome, which Node 24
-drives through the DevTools protocol. The script also calls `curl`, and
-`pdfinfo` and `pdftotext` of Poppler. It starts `Playground` on port 18094, with
-`presentations/` and `test/fixtures/`. Then it starts a headless Chrome whose DevTools
-listen on port 19334, and `test/browser/presentation_browser.mjs` checks these
-points in it.
-
-- The incremental lists of the starter and the specimen, forward, back and in print.
-- The landing page, with the state of the process of each presentation that has cells, the search of the
-  sidebar, and the warm-up of the starter from its card, until the card reads Ready and the log shows its page.
-- The theme saved by an earlier visit, the home link and the Tools menu.
-- The frames of the specimen, which its deck loads from its open on the first slide, in the order of the slides, with
-  at most two of them waiting for their page and the plot after the card under it. Each slide that does not show lays
-  out while its frames load, and no more once they have loaded.
-- The figures of the slides that do not show, which do not draw in 1 s on the first slide.
-- The title of the first slide, which takes a text selection without a caret, in both themes.
-- The card of the `echo` cell at 1280 × 720 and 1920 × 1080, in both themes. Lato and JuliaMono load in the deck
-  and in the frames, and no element of a frame has a serif face.
-- The source of the card at the size of the code of its slide, and its editor with four lines and no scrollbar.
-- The colors of the card, from the tokens of the theme, and its placeholder, in the box of the live card.
-- No border around a frame.
-- The `echo` cell, with its source alone before the first run, and its frame at the height of its card.
-- Shift+Enter in the editor, which runs the cell, and the output in the console's token of each theme.
-- An edit, which dims the value and shows the line under it.
-- A run of 2 s, during which the control reads `Running`.
-- A 100 × 100 matrix, whose lines fit the output at 1280 × 720.
-- The page of the matrix, which folds: its output does not scroll, and the control gives the lines it hides.
-- A click on the control, which unfolds the page over the slide across its width.
-- A second click and a change of slide, which each fold the page.
-- The matrix in a print, at the size of text at which the cell fits its place, with nothing that scrolls.
-- The plot's cell without a card, its control under the pointer alone, its frame at the slot's free height.
-- The plot's slide, which shows its figure as it enters, drawn once at its size, unseen, with no spinner.
-- The plot, which draws again once its slide shows.
-- The slide of a figure of a fixed size, which shows the figure as it enters, at its 300 px.
-- A run again of the plot's cell, whose last canvas stays until the new one has drawn, with no scrollbar on its page.
-- The geometry of the six layouts at 1280 × 720, 1920 × 1080, 1280 × 1024, 1366 × 768 and 2560 × 1080.
-- The number of each slide in its lower margin, at the same five sizes.
-- The equation notes in both themes, by clicks and by keys (`math_notes_browser.mjs`).
-- The arrow keys of a focused range control, and `L` outside it.
-- The probe's slide, entered while the gate holds back its page from the deck's open: the status bar reads `Loading
-  live view…`, and the laser works.
-- A frame that keeps its Bonito session across slides and through the overview.
-- The plot, which keeps the canvas it drew for its slide through the overview.
-- The overview and the PDF preview, opened by real clicks in the menu.
-- The probe's page at two display sizes, which does not scroll and shows the status line and the canvas's bottom edge.
-- Exact clicks on the canvas probe at two display sizes, and the laser over the frame.
-- A change of theme, in the deck and in the frame.
-- A cell that runs with the definitions of the cell before it, and the slider that draws the plot again.
-- `kill -9` of the specimen's process, and `Julia stopped` in the status bar within 5 s.
-- The slides, a math note and the laser, which still work without the process.
-- The restart, which leaves one process of the specimen, with a new PID.
-- The plot's slide, left while the restarted process starts, which shows its figure as drawn when it enters again.
-- The placeholder of the probe, which shows the image of its canvas during a print of the deck, and its line after it.
-- The deck opened on its first slide. Its PDF menu counts the cells left down to the probe, whose page the gate
-  delays from the deck's open. The preview then opens with every cell at its value, and each figure in the box it
-  drew at.
-- The deck that `E` returns to, printed while the gate holds back the pages of its cells.
-- The preview opened again from the first slide, while the gate delays the scenes of the two figures. Each figure
-  shows as it drew at its box, and the figure of a fixed size keeps its 300 × 200.
-- The plot in that preview, at the height that its card leaves, and each value under a source, whole.
-- The deck whose first frame holds 12 canvases of WGLMakie, which then loads the frames of other slides on their
-  slides only, and a slide that loads its frame as it enters.
-- The PDF preview, `?view=print`, `?print-pdf` and the speaker view's `?receiver`, with each frame's placeholder in its place.
-- The number of each slide on its page in the PDF preview, `?view=print` and `?print-pdf`, and no placeholder that
-  scrolls.
-- The preview opened by its address in a tab without stored answers, and its status, which counts the cells without their
-  values.
-- Ctrl-C of the server, which clears the state of Julia and the restart button from the status bar.
-
-Chrome prints three PDFs of nine pages. The first comes from the preview that
-the deck opens, and the second from the deck that `E` returns to. In both, the
-page of **Balanced evidence** holds the source of the `echo` cell and its value
-once each. The page of **Persistent live viewport** holds an image of at least
-600 px in width and the label of the slider.
-
-For the third PDF, a tab without stored answers opens the preview by its
-address. There the `echo` cell has no value, and the placeholder's line stands
-once for each frame of a cell with `echo` false. In every PDF, the first line
-of the source of an `echo` cell stands once, and no line of a cell with `echo`
-false stands anywhere. The last line of each page contains only the number of
-its slide.
-
-From the folder that holds `playground/`:
-
-```sh
-playground/test/browser/run-presentation.sh
-```
-
-The script exits 0 when every check passes. `LCM_PRESENTATION_TEST_PORT` and
-`LCM_PRESENTATION_DEBUG_PORT` set the two ports, and `LCM_BROWSER` names the
-browser. The first start of the specimen's process loads WGLMakie, which takes
-about a minute.
-
-The script needs `TMPDIR` and stops without it. The server's log, Chrome's
-profile and the three PDFs go there. The script removes them when it
-ends, with the folder that Chrome makes there for its socket. Chrome stops with
-"Socket path too long" when the path of that socket,
-`$TMPDIR/com.google.Chrome.XXXXXX/SingletonSocket`, passes 107 characters. A
-`TMPDIR` of at most 66 characters works.

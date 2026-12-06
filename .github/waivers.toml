@@ -223,14 +223,6 @@ reason = "The regions of a system are the layers of its cables, whose count and 
 
 [[waiver]]
 tool = "vale"
-rule = "ai-tells.ParallelStaccato"
-file = "playground/README.md"
-text = "Each slide that does not show lays out while its frames load, and no more once they have loaded."
-kind = "misfire"
-reason = "The rule's multi-word-subject pattern read 'Each slide that' as a subject and the relative clause 'does not show' as a negated main verb, but the first sentence is a 40-word description and the second has an affirmative main verb, so no clipped parallel pair is there."
-
-[[waiver]]
-tool = "vale"
 rule = "Project.OverusedVocabulary"
 file = "playground/presentations/robust-harmonic-hosting-capacity/data/README.md"
 text = "nominal and robust hosting capacity, iterations, solve time"

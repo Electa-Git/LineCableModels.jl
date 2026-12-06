@@ -3,6 +3,7 @@ title: "LCM presentation hostile specimen"
 subtitle: "Controller-only Reveal · real-pixel LCM layouts · persistent live cells"
 description: "Every layout of the deck, with Julia cells, equation notes, incremental lists, speaker notes, the laser pointer and the PDF preview."
 image: ../../assets/logo.svg
+bibliography: references.bib
 format:
   lcm-deck-revealjs:
     menu: true
@@ -325,5 +326,19 @@ In the browser, this specimen shows that:
 4. focused controls own their keys
 5. speaker and print modes remain static
 6. the PDF shows each cell as the audience saw it
+:::
+:::
+
+## References
+
+::: {.lcm-layout-full-canvas}
+::: {.lcm-slot .lcm-slot-panel}
+A citation with a locator gives the number of its entry and the section
+[@cigre908, §3.2]. The list numbers its entries in the order of their first
+citation: the standard [@iec60287_2006] comes before the formula of Hatlo and
+Hovde [@hatlo2024].
+
+::: {#refs}
+:::
 :::
 :::
