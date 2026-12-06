@@ -1,3 +1,8 @@
+using Gmsh: gmsh
+using GetDP_jll: GetDP_jll
+using LineCableModels.Commons: ComputationOptions
+using LineCableModels.Engine: GmshBackend
+
 @testset "Native processes" begin
     mktempdir() do directory
         commands = [`sh -c 'exit 3'`, `sleep 60`, `true`]

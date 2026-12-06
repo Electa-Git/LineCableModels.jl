@@ -34,8 +34,8 @@ using Pkg
 Pkg.test()
 ```
 
-Set `LINECABLEMODELS_FEM=true` to run the finite-element cases as well. They download GetDP
-on first use and take about ten minutes.
+Set `LINECABLEMODELS_FEM=true` to run the finite-element cases instead. They download GetDP
+on first use and take about half an hour.
 
 Build the documentation with `julia --project=docs docs/make.jl`. The build runs the
 examples and the code of the guide pages, so it needs Gmsh and the GetDP download as well.

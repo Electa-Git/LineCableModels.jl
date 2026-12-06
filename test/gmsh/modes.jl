@@ -1,3 +1,7 @@
+using Gmsh: Gmsh
+using GetDP_jll: GetDP_jll
+using LinearAlgebra: Diagonal, norm, opnorm
+
 @testset "Gmsh modes" begin
     reference = Dict(REFERENCES)["overhead_bare_wires"]
     problem = LineParametersProblem(reference.system, reference.earth;

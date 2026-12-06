@@ -21,7 +21,7 @@ jobs:
     permissions: # The Julia cache step deletes the old caches that it created.
       actions: write
       contents: read
-    env:
+    env: # The test files that mesh and solve, alone. CI.yml runs every other test file.
       LINECABLEMODELS_FEM: 'true'
     steps:
       - uses: actions/checkout@v7

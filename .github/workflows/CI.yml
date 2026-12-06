@@ -101,6 +101,59 @@ jobs:
             using Gmsh, GetDP_jll
             @assert Base.get_extension(LineCableModels, :LineCableModelsGmshExt) !== nothing
           '
+  format:
+    name: Format
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: '1.12'
+      - name: Check that the formatter changes no file
+        shell: bash
+        run: |
+          set -euo pipefail
+          julia --startup-file=no --color=yes -e '
+            using Pkg
+            Pkg.activate(; temp = true)
+            Pkg.add(name = "JuliaFormatter", version = "2.3.0")
+            using JuliaFormatter
+            format(".")
+          '
+          git diff --exit-code
+  playground:
+    name: Playground
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions: # The Julia cache step deletes the old caches that it created.
+      actions: write
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: '1.12'
+      - uses: julia-actions/cache@v3
+        with:
+          cache-compiled: true
+          save-always: 'false'
+      - name: Instantiate the server, the worker and the specimen
+        shell: bash
+        run: |
+          set -euo pipefail
+          for project in playground playground/worker playground/test/fixtures/specimen; do
+            julia --project="$project" --color=yes -e 'using Pkg; Pkg.instantiate()'
+          done
+      - name: Test the server, which renders the fixtures
+        run: julia --project=playground --color=yes -e 'using Pkg; Pkg.test()'
+      - name: Test the worker
+        if: ${{ !cancelled() }}
+        run: julia --project=playground/worker --color=yes -e 'using Pkg; Pkg.test()'
   prose:
     name: Writing
     runs-on: ubuntu-latest

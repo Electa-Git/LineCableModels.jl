@@ -1,3 +1,10 @@
+using Gmsh: gmsh
+using GetDP_jll: GetDP_jll
+using LinearAlgebra: norm
+using LineCableModels.BaseGeometry: Contour
+using LineCableModels.Commons: ComputationOptions
+using LineCableModels.Engine: GmshBackend
+
 @testset "Gmsh computation" begin
     extension = Base.get_extension(LineCableModels, :LineCableModelsGmshExt)
     @testset "MUMPS backward-error diagnostics" begin
