@@ -106,6 +106,20 @@ enter the interior of a bore alone. Between separate cables, such as three singl
 trefoil, the earth formulas take each cable as a current on its axis. That leaves out the
 proximity of the cables at every order.
 
+The current and the charge of each conductor are then symmetric about its axis. The
+finite-element formulation computes how they crowd toward the other conductors and toward the
+earth. Its rows depart further from the coaxial ones as the frequency rises. They also depart
+further as the radius grows relative to the spacing and to the height or depth. The table gives
+the largest departure for a pair of bare copper conductors 1 m apart. Both formulations compute
+the overhead pairs at 1 kHz and 100 MHz, and the buried pair at each decade from 0.1 Hz to
+100 MHz.
+
+| Pair | Radius | Spacing over radius | Largest departure, at 100 MHz |
+| --- | --- | --- | --- |
+| 1 m above an earth of 100 Ω·m | 4.25 cm | 23.5 | 0.35 % of an entry of `Z` or `Y` |
+| 1 m above an earth of 100 Ω·m | 8.5 cm | 11.8 | 1.9 % of an entry of `Z` or `Y` |
+| 1 m deep in an earth of 1000 Ω·m, relative permittivity 10 | 8.5 cm | 11.8 | 3.70 % in `Y` and 2.81 % in `Z`, as the relative errors of [Finite element solver](fem.md#Accuracy) |
+
 The macro [`@formulation`](@ref) writes a formulation as a block, one keyword per line, and the
 tags [`@air`](@ref), [`@earth`](@ref) and [`@mixed`](@ref) write a selection per domain. The macro
 lowers to the constructor and does not add a capability. The refusals above apply to it. With a
