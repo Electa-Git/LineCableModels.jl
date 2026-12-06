@@ -125,8 +125,8 @@ For direction In {0:2}
   FEMLayerAngle~{direction} = (FEMAngleLow+FEMAngleHigh)/2;
   FEMLayerSpread~{direction} = FEMAngleHigh-FEMAngleLow;
 EndFor
-// The side holds both media. Where their directions spread over more than about 168.5 degrees (a cosine of 0.1 at
-// the bisector), each medium's half of the side takes its own bisector of the real axis and its wavenumber; the
+// The side contains both media. Where their directions spread over more than about 168.5 degrees (a cosine of 0.1
+// at the bisector), each medium's half of the side takes its own bisector of the real axis and its wavenumber. The
 // halves meet at the interface inside the layer.
 FEMSideSplit = Cos[FEMLayerSpread~{0}/2] < .1;
 For medium In {0:1}
@@ -180,8 +180,8 @@ For medium In {0:1}
   FEMPmlPPW~{medium} = PmlPointsPerWavelength*FEMPmlPPWFactor~{medium}/MeshSizeFactor;
 EndFor
 // The rate is integrated over 250 samples at u = (1 - cos(pi i/250))/2, which refine toward the entry, where a
-// strong stretch rises, and toward the wall, where it diverges; the last stands 1e-12 inside the wall. The count of a
-// layer is its floor Pml*Layers or the integral, whichever is larger.
+// strong stretch rises, and toward the wall, where it diverges. The last sample stands 1e-12 inside the wall. The
+// count of a layer is its floor Pml*Layers or the integral, whichever is larger.
 FEMPmlSamples = 250;
 FEMPmlSampleU() = {};
 For sample In {0:FEMPmlSamples}

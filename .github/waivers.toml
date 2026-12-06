@@ -220,3 +220,19 @@ file = "src/datamodel/system.jl"
 text = "CableSystem.regions"
 kind = "exception"
 reason = "The regions of a system are the layers of its cables, whose count and cross-section kinds differ from one system to the next and are known only when the designs are given, so the vector has an abstract element type by the data; a parameter for it would always be Vector{CablePart{T}} and gain no inference, and the vector is read once to draw and to build the problem, never in the frequency loop."
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.VerbTricolon"
+file = "ext/LineCableModelsGmshExt/getdp/parameters.pro"
+text = "the fields of the layer decay: the real axis, along which a"
+kind = "misfire"
+reason = "The rule read a colon followed by three comma-separated phrases as three parallel verbs, but the text is a list of two noun phrases, the real axis and the wavenumber q of each medium, with a relative clause on the first."
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.VerbTricolon"
+file = "ext/LineCableModelsGmshExt/getdp/parameters.pro"
+text = "// The layers: 0 the side (air and earth), 1 the top (air), 2 the bottom (earth)."
+kind = "misfire"
+reason = "The rule read three comma-separated items after a colon as three parallel verb phrases, but the text is the key of a three-entry index, each item a layer number followed by its noun phrase and medium, with no verb."
