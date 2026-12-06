@@ -668,6 +668,14 @@
                 # then leaves the transposed matrix unchanged and changes the matrix without it.
                 # The test of `transposition!` in `test/engine/reductions.jl` holds that this
                 # value is the mean of the diagonal.
+                #
+                # The transposed matrix of the second computation is also the mean Ū of the
+                # shifts of the matrix of the first. Both computations solve one problem, so a
+                # run that differs from the other fails here. On macOS and Windows, Gmsh
+                # numbers the nodes of one mesh differently on each run, and the round-off of
+                # the solve changes with that order. On macOS Intel the two runs differed by
+                # 4.6e-12 of the norm. A shift moves the matrix without the transposition by
+                # 0.3 of its norm, so the bound is 1e-10.
                 shift = circshift(1:4, 1)
                 for (quantity, original, computed) in
                     ((:Z, untransposed.Z, transposed.Z),
@@ -677,6 +685,8 @@
                         T, U = computed[:, :, k], original[:, :, k]
                         @test T[shift, shift] == T
                         @test norm(U[shift, shift] - U) > 1e-3 * norm(U)
+                        Ū = sum(U[circshift(1:4, j), circshift(1:4, j)] for j in 0:3) / 4
+                        @test norm(T - Ū) <= 1e-10 * norm(U)
                     end
                 end
             end
