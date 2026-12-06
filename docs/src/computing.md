@@ -203,7 +203,7 @@ line in its modes:
 | --- | --- | --- |
 | `parameters` | the `LineParameters` at the frequencies where the modes form them | |
 | `frequencies` | frequencies of interest | Hz |
-| `roots` | the roots of the modal equation in two sets, each with `Γ` (1/m) by root and frequency and `Ti` by conductor, root and frequency | |
+| `roots` | the modes, with `Γ` (1/m) by mode and frequency and `Ti` by conductor, mode and frequency | |
 | `Yc` | characteristic admittance by row, column and frequency of `parameters` | S |
 | `H` | propagation of the currents over the length, by row, column and frequency of `parameters` | |
 
@@ -219,14 +219,64 @@ Where the loop solves `Γ`, the slot takes `:fan2009`, which matches eigenpairs 
 vectors. The other three formulas continue eigenvalues of `Y Z` and serve a written `Γ`
 alone. A computation that solves `Γ` refuses them before it runs.
 
-`roots[1]` holds the modes of the line, one per conductor, and `Yc`, `H`, [`alpha`](@ref),
-[`beta`](@ref) and [`velocity`](@ref) read them. `roots[2]` holds the root that issues from
-the TM pole of the air-earth interface. The loop seeks it where it solves Γx and the control
-`tm_pole` is `true`. Otherwise the set is NaN. No other field of the record reads it.
-The page on the matrices of the engine describes both sets.
+`roots` holds the modes of the line, one per conductor, and `Yc`, `H`, [`alpha`](@ref),
+[`beta`](@ref) and [`velocity`](@ref) read them. The page on the matrices of the engine
+describes them.
 
-A bare conductor in the earth at low frequency is one such case. Its current flows out
-radially along the line. A mode with net current returns through remote earth, and its decay
+The current of the pair that the solved modes form is a sum of the currents of the modes. The
+current of the line also has a part that flows in the field of the air and of the earth,
+outside every mode. That part grows where the root of a mode lies near the propagation constant
+of the air or of the earth. There the pair departs from the line.
+
+The table compares the two currents on an infinite line of two copper conductors 1 m apart.
+The conductors have a radius of 1 cm or 8.5 cm, and the earth a resistivity of 0.1 Ω·m to
+1000 Ω·m. A series source at one point launches one mode alone. The departure is the relative
+difference of the two currents in amplitude and phase. It is the larger of its values at one
+and at two attenuation lengths of the mode. Each cell gives the median and the largest
+departure in its band.
+
+| Mode | 0.1 Hz to 100 kHz | 1 MHz to 10 MHz | 100 MHz |
+| --- | --- | --- | --- |
+| a conductor above the earth | 2.1e-10, 1.5e-3 | 3.1e-3, 0.84 | 0.55, 33 |
+| a coated conductor in the earth | 4.8e-9, 0.016 | 0.049, 0.31 | 0.20, 1.2 |
+| a bare conductor in the earth, without net current | 3.6e-6, 0.20 | 0.023, 0.80 | 0.13, 0.80 |
+| a bare conductor in the earth, with net current | 0.045, 0.66 | 0.28, 0.92 | 0.59, 0.99 |
+
+The mode with net current of a bare conductor in the earth departs by at least 0.019 at every
+frequency.
+
+Along the line, the radiation of a source of finite length decays algebraically and eventually
+dominates its field [Kuester1978](@cite). The discrete modes give the current of the
+conductors at low frequency [Bridges1988](@cite). At higher frequencies the current also needs
+the other parts of the spectrum. At 100 MHz the current of a wire 0.125 λ above the earth has
+four parts of comparable size [Olsen1976](@cite). Two of them nearly cancel in phase.
+
+A mode whose root lies close to the branch point of the air is a mode of guided radiation
+[Olsen2000](@cite). As the height grows, its root approaches that branch point and is no longer
+a pole in the limit [Olsen1978](@cite). For the band from 1 MHz to 10 MHz, these references give
+criteria of validity alone.
+
+Pawlik studies a bare wire 1.2 m deep in an earth of 50 Ω·m [Pawlik2021](@cite). At 100 Hz the
+line mode is within 5 % of the total current up to 65 m from the source. It is within 10 % up
+to 750 m. At 100 kHz the total current needs the other parts of the spectrum at every distance.
+These figures compare magnitudes, where the table compares amplitude and phase.
+
+For a bare cable, the root of the discrete mode approaches the branch point of the earth as the
+depth grows [Bridges1992](@cite). For a bare conductor in the earth, the continuous spectrum is
+part of the current at every frequency [Pawlik2020](@cite). Theethayi and coworkers drive bare
+wires 2 m deep by a pulse [Theethayi2008](@cite). On wires of 200 m and 600 m, the currents of
+the line model and of a full-wave model differ little. On a wire of 40 m the line model gives a
+current 30 % larger.
+
+For a covered conductor in the same earth, the line mode is within 2 % up to 1.3 km at 1 MHz
+[Pawlik2021](@cite). At 100 MHz it is valid up to 4.2 m from the source. For
+an insulated conductor, the continuous spectrum is part of the current at high frequencies
+[Pawlik2020](@cite). Away from the source, the discrete mode of an insulated cable gives most of
+its current [Bridges1995](@cite), [Bridges1992](@cite). No reference studies the mode without
+net current of a bare pair alone.
+
+A bare conductor in the earth at low frequency is a case where the solved modes do not form a
+pair. Its current flows out radially along the line. A mode with net current returns through remote earth, and its decay
 rate changes along the line. Its root is then not a propagation constant of the line.
 
 At that root, the imaginary part of `Γ²` over the square of the propagation constant of the
@@ -235,15 +285,14 @@ without net current, such as the odd mode of a symmetric pair, keeps its field b
 conductors and stays a mode. The method of `solve!` on the solved
 modes states the test.
 
-[`LCMBackend`](@ref) reads five controls of the loop. They are options of a formulation with
+[`LCMBackend`](@ref) reads four controls of the loop. They are options of a formulation with
 modes, and a computation without modes refuses them as unknown options:
 
 - `max_evals`: the largest number of evaluations of the modal matrix in one search,
 - `rtol`: the largest relative distance of a solved `Γ²` from its root, and the largest
   relative residual of an accepted mode,
 - `step_rtol`: the largest distance of a mode from its predictor in an accepted step,
-- `max_halvings`: the largest number of halvings of the step of a mode,
-- `tm_pole`: whether the loop also seeks the root of `roots[2]`, `false` by default.
+- `max_halvings`: the largest number of halvings of the step of a mode.
 
 The distance of a solved `Γ²` from its root is relative to its distance from the nearer of the
 `γ²` of the air and of the earth.

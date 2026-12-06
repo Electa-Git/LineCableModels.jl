@@ -188,8 +188,6 @@ in the regular computation.
   nonfinite matrix, at a point that the model does not solve, the method returns `nothing`.
   It also returns `nothing` where the native files refuse the mesh of the point, whose
   estimate of elements exceeds `max_elements`.
-  Near the TM pole of the interface the transverse wavenumber of the air is close to zero,
-  and the run gives such a matrix.
 
 # Errors
 

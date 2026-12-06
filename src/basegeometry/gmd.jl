@@ -125,6 +125,7 @@ function gmd(A::Contour{TA}, B::Contour{TB}) where {TA, TB}
     τ = 1e-6
     cfg = (order = 15, rtol = 0.0)
     T = promote_type(TA, TB)
+    N = typeof(nominal(zero(T)))
     mass = area(A) * area(B)
     counts = map((A, B)) do contour
         length(contour.outer) + sum(length, contour.holes; init = 0)
@@ -171,13 +172,16 @@ function gmd(A::Contour{TA}, B::Contour{TB}) where {TA, TB}
             for (index, path) in enumerate((contour.outer, contour.holes...)), curve in path
 
                 local orientation = index == 1 ? 1 : -1
-                # The barriers reduce QuadGK compilation in make_blueprint. On Julia 1.12.7,
+                # Julia infers no call of `quadgk` read from a `Ref{Any}`, so it compiles
+                # `gmd` without the code of QuadGK for the nested integrands. It compiles
+                # `quadgk` for each integrand at its first call, and direct calls make the
+                # first `make_blueprint` of these cables take minutes. On Julia 1.12.7,
                 # x86_64 Linux, three fresh processes per variant gave these medians.
                 # coaxial_rectangular_strands: first call 267.355 → 11.697 s, warm 158.587 → 160.619 ms.
                 # milliken_solid_segments: first call 278.112 → 7.479 s, warm 36.103 → 36.212 ms.
                 # Each warm sample is the minimum of ten calls.
                 value,
-                _ = Base.inferencebarrier(QuadGK.quadgk!)(
+                _ = Ref{Any}(QuadGK.quadgk!)[](
                     (powers,
                         u) -> begin
                         point = complex((curve(u) .- center)...)
@@ -193,7 +197,7 @@ function gmd(A::Contour{TA}, B::Contour{TB}) where {TA, TB}
                     1.0; order = cfg.order, rtol = cfg.rtol,
                     atol = target * abs(nominal(area(contour))) / terms,
                     norm = x -> maximum(y -> abs(nominal(y)), x))::Tuple{
-                    Vector{Complex{T}}, Float64}
+                    Vector{Complex{T}}, N}
                 values .+= value
             end
             values ./ area(contour) .* (radius / displacement) .^ (0:degree)
@@ -211,8 +215,8 @@ function gmd(A::Contour{TA}, B::Contour{TB}) where {TA, TB}
         end
         return exp(logarithm)
     end
-    allocated = (QuadGK.alloc_segbuf(Float64, T, Float64; size = 1000),
-        QuadGK.alloc_segbuf(Float64, T, Float64; size = 1000))
+    allocated = (QuadGK.alloc_segbuf(Float64, T, N; size = 1000),
+        QuadGK.alloc_segbuf(Float64, T, N; size = 1000))
     atol = τ * abs(nominal(mass)) / count
     total = zero(T)
     for (i, path) in enumerate((A.outer, A.holes...)),
@@ -282,7 +286,7 @@ function gmd(A::Contour{TA}, B::Contour{TB}) where {TA, TB}
                             (Float64[], Float64[])
                         end
                         if iszero(nominal(turn(innercurve).fraction))
-                            integral = (far ? map : Base.inferencebarrier(quadgk))(
+                            integral = (far ? map : Ref{Any}(quadgk)[])(
                                 u -> begin
                                     x = outercurve(u)
                                     tangent = derivative(outercurve, u)
@@ -317,19 +321,19 @@ function gmd(A::Contour{TA}, B::Contour{TB}) where {TA, TB}
                                 subtotal += (u1 - u0) * dot(weights, integral::Vector{T})
                                 gapestimate = bound
                             else
-                                value, gap = integral::Tuple{T, Float64}
+                                value, gap = integral::Tuple{T, N}
                                 subtotal += value
                                 gapestimate = gap
                             end
                         else
                             innererror = [0.0]
                             value,
-                            gap = Base.inferencebarrier(quadgk)(
+                            gap = Ref{Any}(quadgk)[](
                                 u -> begin
                                     vnear = apsides(innernominal, outernominal(u)).near
                                     ends = v0 < vnear < v1 ? (v0, vnear, v1) : (v0, v1)
                                     innervalue,
-                                    innergap = Base.inferencebarrier(quadgk)(
+                                    innergap = Ref{Any}(quadgk)[](
                                         v -> begin
                                             x, y = outercurve(u), innercurve(v)
                                             r2 = (x[1] - y[1])^2 + (x[2] - y[2])^2
@@ -343,7 +347,7 @@ function gmd(A::Contour{TA}, B::Contour{TB}) where {TA, TB}
                                         maxevals = maxevals,
                                         rtol = cfg.rtol,
                                         atol = budget / (2 * (u1 - u0)), segbuf = allocated[1],
-                                        norm = abs ∘ nominal)::Tuple{T, Float64}
+                                        norm = abs ∘ nominal)::Tuple{T, N}
                                     innererror[1] = max(innererror[1], innergap)
                                     innervalue
                                 end,
@@ -353,7 +357,7 @@ function gmd(A::Contour{TA}, B::Contour{TB}) where {TA, TB}
                                 maxevals = maxevals,
                                 rtol = cfg.rtol,
                                 atol = budget / 2, segbuf = allocated[2],
-                                norm = abs ∘ nominal)::Tuple{T, Float64}
+                                norm = abs ∘ nominal)::Tuple{T, N}
                             subtotal += value
                             gapestimate = gap + (u1 - u0) * innererror[1]
                         end

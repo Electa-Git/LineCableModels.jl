@@ -211,7 +211,7 @@ function make_blueprint(design::CableDesign{T}) where {T <: Real}
                      log(dielectric_r_ex[l] / dielectric_r_in[l]) / u,
                 span[2:end]; init = zero(T))) *
                    (1 +
-                    4π^2 * turns[i]^2 * r_d * r_ex[i] *
+                    4T(π)^2 * turns[i]^2 * r_d * r_ex[i] *
                     (iszero(nominal(u)) ? one(u) : sinh(u) / u))
         end)
     return CableBlueprint(design.id, rows.regions, r_in, r_ex, rows.material, mu_r_ins,
@@ -315,8 +315,16 @@ function make_blueprint(rows::NamedTuple, frames::Tuple{Vararg{Placement}}, a::I
         NamedTuple[], Placement(zero(T), zero(T)), one(T), zero(T), terminal)
     leaf = rows.leaf
     foreach(placed -> leaf[] += 1, terminal.part)
-    return Base.inferencebarrier(make_blueprint)(rows, frames, a, terminal.name,
-        Base.inferencebarrier(make_blueprint)(boundary(terminal.part), inner),
+    # Inference knows the cross-section of a terminal around a `Stack` only as `Any`, since
+    # the items of a stack are parts of any kind. A direct call makes Julia compile
+    # `make_blueprint` for abstract types. That code calls functions of Base, such as
+    # `float`, on numbers of abstract type. A package such as StaticArrays or Makie adds
+    # methods to them, and Julia then discards that code and its precompiled copy. Julia
+    # infers no call of a function read from a `Ref{Any}`, so it compiles `make_blueprint`
+    # at run time for the concrete types alone. `test/workload.jl` fails on a recompiled
+    # method of the package.
+    return Ref{Any}(make_blueprint)[](rows, frames, a, terminal.name,
+        Ref{Any}(make_blueprint)[](boundary(terminal.part), inner),
         [strand.S for strand in strands],
         [strand.material for strand in strands],
         T[strand.ℓ for strand in strands], T[strand.g for strand in strands],
@@ -422,8 +430,9 @@ end
 
 # Any other cross-section `S` takes Ametani's cylinder of its area and its perimeter.
 function make_blueprint(
-        rows::NamedTuple, a::Int, S::AbstractShape, medium::CONDUCTOR, N::Real)
-    r_e = perimeter(boundary(S)) / 2π
+        rows::NamedTuple, a::Int, S::AbstractShape{T}, medium::CONDUCTOR,
+        N::Real) where {T}
+    r_e = perimeter(boundary(S)) / 2T(π)
     r_i = nominal(r_e^2 - area(S) / π) <= tolerance(r_e)^2 ? zero(r_e) :
           sqrt(r_e^2 - area(S) / π)
     return make_blueprint(rows, a, S, medium, N,
@@ -576,7 +585,7 @@ function make_blueprint(rows::NamedTuple, frames::Tuple{Vararg{Placement}}, a::I
         owner::Int, enclosure::Enclosure{T, <:CablePart{T}},
         container::AbstractShape) where {T <: Real}
     return make_blueprint(rows, frames, a, owner, enclosure,
-        Circular(perimeter(boundary(container)) / 2π))
+        Circular(perimeter(boundary(container)) / 2T(π)))
 end
 
 # An enclosure gives its components, then its fill. The fill is a region of the blueprint

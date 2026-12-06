@@ -222,7 +222,7 @@ function compact(cell::Contour{T}, wire::Circular{T}) where {T}
     while true
         p, r = c .+ α .* δc, ρ + α * δρ
         trial = cell ∩ Contour(
-            Curve{T}[Arc(Placement(p[1], p[2], zero(T)), r, 2π)], Vector{Curve{T}}[])
+            Curve{T}[Arc(Placement(p[1], p[2], zero(T)), r, 2T(π))], Vector{Curve{T}}[])
         Θ, N, Q = zero(T), (zero(T), zero(T)), (zero(T), zero(T), zero(T))
         for arc in filter(curve -> curve isa Arc, trial.outer)
             nominal(arc.r) == nominal(r) && nominal(arc.at.x) == nominal(p[1]) &&

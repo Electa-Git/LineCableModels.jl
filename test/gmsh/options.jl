@@ -56,7 +56,7 @@ end
 # The controls of the loop of the modes are options of a formulation with modes alone, with
 # the defaults of the Gmsh backend.
 @testset "the options of the Gmsh backend follow the formulation" begin
-    loop = (:max_evals, :rtol, :step_rtol, :max_halvings, :tm_pole)
+    loop = (:max_evals, :rtol, :step_rtol, :max_halvings)
     @test isempty(intersect(keys(defaults(GmshBackend, FEM)), loop))
     modal = typeof(FEM(; modes = :fan2009))
     @test keys(defaults(GmshBackend, modal)) ==

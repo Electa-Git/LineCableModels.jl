@@ -356,3 +356,19 @@ file = "playground/worker/src/PlaygroundWorker.jl"
 text = "Cell.value"
 kind = "exception"
 reason = "The field holds whatever value the code of a presentation cell returns, a type that the author of the slide chooses and that changes from one run to the next, so no parameter of Cell can fix it, and Bonito renders it by dispatch outside any numerical loop."
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.VerbTricolon"
+file = "ext/LineCableModelsGmshExt/getdp/parameters.pro"
+text = "the fields of the layer decay: the real axis, along which a"
+kind = "misfire"
+reason = "The rule read a colon followed by three comma-separated phrases as three parallel verbs, but the text is a list of two noun phrases, the real axis and the wavenumber q of each medium, with a relative clause on the first."
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.VerbTricolon"
+file = "ext/LineCableModelsGmshExt/getdp/parameters.pro"
+text = "// The layers: 0 the side (air and earth), 1 the top (air), 2 the bottom (earth)."
+kind = "misfire"
+reason = "The rule read three comma-separated items after a colon as three parallel verb phrases, but the text is the key of a three-entry index, each item a layer number followed by its noun phrase and medium, with no verb."

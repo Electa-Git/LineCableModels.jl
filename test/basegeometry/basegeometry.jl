@@ -346,6 +346,17 @@ end
         @test extrema(overlap(interval(0.0, 2.0), interval(0.5, 1.0))) == (0.5, 1.0)
         @test extrema(overlap(interval(5.5, 7.0), interval(0.2, 0.6))) ==
               (0.2 + 2π, 0.6 + 2π)
+        # The starts of the intervals lie two turns apart.
+        @test extrema(overlap(interval(13.0, 14.0), interval(0.5, 1.5))) == (0.5 + 4π, 14.0)
+        # The middle of the common range of two concentric arcs moves at half the rate of the
+        # start of the first. A start of zero gives the derivative 0.5 too.
+        middle = φ -> begin
+            common = overlap(Arc(Placement(0, 0, φ), 2.0e-3, π / 2),
+                Arc(Placement(0, 0, π / 4), 3.0e-3, π / 2))
+            (LineCableModels.BaseGeometry.leftendpoint(common) +
+             LineCableModels.BaseGeometry.rightendpoint(common)) / 2
+        end
+        @test ForwardDiff.derivative(middle, 0.0) == 0.5
         arc = Arc(Placement(0, 0), 2.0e-3, π / 2)
         elliptic = EllipticArc(Placement(0, 0), 3.0e-3, 2.0e-3, 0, π / 2)
         @test_throws DomainError overlap(arc, elliptic)

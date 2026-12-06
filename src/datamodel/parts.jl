@@ -367,12 +367,19 @@ function resolve(outline::Union{EmptyBoundary, AbstractShape},
     inner = CablePart{T}[]
     resolved = resolve(EmptyBoundary(), repeat.part, inner)::Pair{
         AbstractCablePart{T}, AbstractShape{T}}
-    course = Base.inferencebarrier(placements)(
-        Base.inferencebarrier(resolve)(outline, repeat.pattern, resolved.second),
+    # Inference knows the outline of the part and of each copy only as `AbstractShape{T}`. A
+    # direct call makes Julia compile `placements` and `validate` for those abstract types.
+    # That code calls functions of Base, such as `float`, on numbers of abstract type. A
+    # package such as StaticArrays or Makie adds methods to them, and Julia then discards
+    # that code and its precompiled copy. Julia infers no call of a function read from a
+    # `Ref{Any}`, so it compiles `placements` and `validate` at run time for the concrete
+    # types alone. `test/workload.jl` fails on a recompiled method of the package.
+    course = Ref{Any}(placements)[](
+        resolve(outline, repeat.pattern, resolved.second),
         resolved.second)
     at = course.placements::Vector{Placement{T}}
     copies = CablePart{T}[CablePart(placed.source,
-                              Base.inferencebarrier(validate)(
+                              Ref{Any}(validate)[](
                                   resolve(at[k], placed.shape), repeat, outline))
                           for k in eachindex(at) for placed in inner]
     append!(regions, copies)
@@ -517,9 +524,16 @@ function resolve(outline::Union{EmptyBoundary, AbstractShape},
     copies = CablePart{T}[CablePart(placed.source, resolve(at, placed.shape))
                           for ((at, part), own) in zip(components, inner) for placed in own]
     circle = Circular(maximum(placed -> support(placed.shape)::T, copies))
+    # Inference knows each outline only as an `AbstractShape{T}`. A direct call makes Julia
+    # compile `validate` for those abstract types. That code calls functions of Base, such
+    # as `float`, on numbers of abstract type. A package such as StaticArrays or Makie adds
+    # methods to them, and Julia then discards that code and its precompiled copy. Julia
+    # infers no call of a function read from a `Ref{Any}`, so it compiles `validate` at run
+    # time for the concrete types alone. `test/workload.jl` fails on a recompiled method of
+    # the package.
     for (k, shape) in enumerate(outlines)
         others = AbstractShape{T}[other for (j, other) in enumerate(outlines) if j != k]
-        Base.inferencebarrier(validate)(shape, components, circle, others, outline)
+        Ref{Any}(validate)[](shape, components, circle, others, outline)
     end
     append!(regions, copies)
     return Pair{Any, AbstractShape{T}}(
@@ -711,8 +725,15 @@ function resolve(outline::Union{EmptyBoundary, AbstractShape}, fill::Region{T},
     container = resolve(outline, fill.primitive)
     start = length(regions)
     resolved = resolve(outline, contents, regions)::Pair{<:Any, <:AbstractShape}
+    # Inference knows the outline of each region only as an `AbstractShape{T}`. A direct
+    # call makes Julia compile `validate` for those abstract types. That code calls
+    # functions of Base, such as `float`, on numbers of abstract type. A package such as
+    # StaticArrays or Makie adds methods to them, and Julia then discards that code and its
+    # precompiled copy. Julia infers no call of a function read from a `Ref{Any}`, so it
+    # compiles `validate` at run time for the concrete types alone. `test/workload.jl` fails
+    # on a recompiled method of the package.
     for index in (start + 1):length(regions)
-        Base.inferencebarrier(validate)(regions[index].shape, fill, container)
+        Ref{Any}(validate)[](regions[index].shape, fill, container)
     end
     holes = AbstractShape{eltype(container)}[boundary(regions[start + k].shape)
                                              for k in

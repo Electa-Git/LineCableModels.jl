@@ -60,7 +60,14 @@ function resolve(outline::Union{EmptyBoundary, AbstractShape},
     start = length(regions)
     wires = resolve(outline, group.contents.part, regions).first
     shapes = [regions[index].shape for index in (start + 1):length(regions)]
-    outlines = Base.inferencebarrier(pack)(
+    # Inference knows the container and the outlines of the wires only as
+    # `AbstractShape{T}`. A direct call makes Julia compile `pack` for those abstract types.
+    # That code calls functions of Base, such as `float`, on numbers of abstract type. A
+    # package such as StaticArrays or Makie adds methods to them, and Julia then discards
+    # that code and its precompiled copy. Julia infers no call of a function read from a
+    # `Ref{Any}`, so it compiles `pack` at run time for the concrete types alone.
+    # `test/workload.jl` fails on a recompiled method of the package.
+    outlines = Ref{Any}(pack)[](
         group.contents, container, shapes, group.fill)::Vector{<:AbstractShape{T}}
     if outlines !== shapes
         for (k, shape) in enumerate(outlines)
@@ -184,7 +191,7 @@ function pack(outline::Contour{T}, wires::Vector{Circular{T}}) where {T}
     for start in 0:11
         places = map(wires) do wire
             iszero(nominal(wire.at.x)) && iszero(nominal(wire.at.y)) && return o
-            θ = (atan(wire.at.y, wire.at.x) - φ) / 2π + start / 72
+            θ = (atan(wire.at.y, wire.at.x) - φ) / 2T(π) + start / 72
             along = (θ - floor(nominal(θ))) * ends[end]
             piece = min(searchsortedfirst(ends, along; by = nominal), length(ends))
             from = ends[piece] - turn(outline.outer[piece]).length

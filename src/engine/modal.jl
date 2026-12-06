@@ -83,15 +83,24 @@ end
 $(TYPEDSIGNATURES)
 
 Write the modal matrix of the line at the point in the buffers into `M`, and its derivative
-in ``\\Gamma_x`` into `∂M`. The derivative is the central difference
+in ``\\Gamma_x`` into `∂M`. The derivative is the Cauchy integral of the modal matrix on
+a circle of radius ``\\rho`` about ``\\Gamma_x``, by the trapezoidal rule on ``N`` points:
 
 ```math
-\\frac{\\partial \\mathbf M}{\\partial \\Gamma_x} \\approx
-\\frac{\\mathbf M(\\Gamma_x + h) - \\mathbf M(\\Gamma_x - h)}{2h}, \\qquad
-h = \\frac{\\Gamma_x}{10^4}.
+\\frac{\\partial \\mathbf M}{\\partial \\Gamma_x} \\approx \\frac{1}{N \\rho}
+\\sum_{k=0}^{N-1} \\mathbf M\\left(\\Gamma_x + \\rho \\, e^{\\mathrm{j} \\theta_k}\\right)
+e^{-\\mathrm{j} \\theta_k}, \\qquad \\theta_k = \\arg \\Gamma_x + \\frac{2 \\pi k}{N}, \\qquad
+\\rho = \\min\\left(\\frac{|\\Gamma_x|}{10^4}, \\frac{R}{8}\\right),
 ```
 
-At each of the two points, [`to_buffer!`](@ref) gives each medium the root of
+where ``R`` is the distance of ``\\Gamma_x`` from the nearest branch point ``\\pm \\gamma_m``,
+at which ``\\kappa_m`` vanishes. The error of the sum falls as ``(\\rho / R)^N``, and at
+``N = 2`` the sum is the central difference of step ``\\rho e^{\\mathrm{j} \\arg \\Gamma_x}``.
+
+The method takes ``N = 2, 4, 8, 16`` on nested points. It stops where two successive sums
+agree entry by entry within the square root of `rtol` of `options`, the tolerance of a root.
+Where none agree, `∂M` is the sum on 16 points. The modal matrix at each point goes to
+`buffers.M`, which `M` must not be. At each of the points, [`to_buffer!`](@ref) gives each medium the root of
 ``\\kappa^2 = \\gamma^2 - \\Gamma_x^2`` nearer to its transverse wavenumber at the point.
 
 # Arguments
@@ -104,11 +113,11 @@ At each of the two points, [`to_buffer!`](@ref) gives each medium the root of
 - `input`: numerical cable geometry and reduction indices.
 - `media`: the air and the equivalent earth at the frequency.
 - `s`: complex frequency, `j 2π f`, in \\[1/s\\].
-- `options`: computation controls, of which the coaxial formulas read none.
+- `options`: computation controls, with `rtol`.
 
 # Returns
 
-- `M`, with computed entries \\[Ω/m\\]. The method also fills `∂M`. Where one of its three
+- `M`, with computed entries \\[Ω/m\\]. The method also fills `∂M`. Where one of its
   points lies outside the domain of the Sommerfeld integrals, `nothing`.
 """
 function modal!(formulation::CoaxialFormulation, M::AbstractMatrix, ∂M::AbstractMatrix,
@@ -116,13 +125,32 @@ function modal!(formulation::CoaxialFormulation, M::AbstractMatrix, ∂M::Abstra
     (; earth) = buffers
     Γ = buffers.Γx[]
     near = (earth.κ[1], earth.κ[2])
-    h = Γ / 10000
-    for (D, point) in ((∂M, Γ + h), (M, Γ - h))
-        to_buffer!(formulation, buffers, point^2, near)
-        modal!(formulation, D, buffers, input, media, s, options) === nothing &&
-            return nothing
+    R = minimum(1:2) do t
+        γ = sqrt(earth.ẑ[t] * earth.ŷ[t])
+        return min(abs(Γ - γ), abs(Γ + γ))
     end
-    ∂M .= (∂M .- M) ./ (2 * h)
+    ρ = min(abs(Γ) / 10000, R / 8)
+    # The modal matrix at each point goes to `buffers.M`, as in a search. `∂M` sums the
+    # points so far, and `M` holds the derivative from the last N until the center.
+    Mk = buffers.M
+    ∂M .= 0
+    M .= 0
+    for N in (1, 2, 4, 8, 16)
+        # The points of N not among those of N / 2: the angles in the order of bit reversal.
+        for k in (N ÷ 2):(N - 1)
+            θ = angle(Γ) + π * (bitreverse(UInt8(k)) >> 4) / 8
+            to_buffer!(formulation, buffers, (Γ + ρ * cis(θ))^2, near)
+            modal!(formulation, Mk, buffers, input, media, s, options) === nothing &&
+                return nothing
+            ∂M .+= Mk .* cis(-θ)
+        end
+        agree = all(eachindex(M)) do i
+            return abs(∂M[i] / (N * ρ) - M[i]) <= sqrt(options.rtol) * abs(∂M[i]) / (N * ρ)
+        end
+        M .= ∂M ./ (N * ρ)
+        agree && break
+    end
+    ∂M .= M
     buffers.Γx[] = Γ
     earth.κ .= near
     return modal!(formulation, M, buffers, input, media, s, options)
@@ -839,23 +867,6 @@ Each mode is then a root of the modal equation of [`modal!`](@ref) with
 domain gives `Z` and `Y`. The method of [`solve!`](@ref) on the solved modes lists where they
 form none, as for a bare conductor in the earth at low frequency.
 
-Where the loop solves ``\\Gamma_x``, a root of the modal equation can lie near the TM pole of
-the air-earth interface, at ``b = \\gamma_1^2 \\gamma_2^2 / (\\gamma_1^2 + \\gamma_2^2)``. The
-loop seeks it under the control `tm_pole`. Near `b` the modal matrix grows as ``1/v`` with
-``v = \\sqrt{b - \\Gamma^2}`` [Olsen1978](@cite).
-
-After the last step at a frequency, the [`secant`](@ref) method in ``v`` seeks a zero of
-``v \\det \\mathbf M / \\prod_i (b - v^2 - t_i)`` over the roots ``t_i`` of the modes that the
-loop accepted there.
-It starts from ``v = \\sqrt b / 100``. Near `b` that function is linear and odd in ``v``.
-The search ends where ``|v|`` leaves the interval from ``10^{-3} |\\sqrt b|`` to
-``2 |\\sqrt b|``. Closer to `b`, the TM pole of the Sommerfeld integrals lies on their path
-closer than the quadrature resolves.
-
-The loop keeps the root where its attenuation and phase constants are positive and where it
-is no root of a mode.
-`Z` and `Y` do not read that root.
-
 The loop follows each mode along the frequencies by its own accepted points, the last two.
 Each point has the frequency, ``\\Gamma^2``, the current vector, the transverse wavenumbers
 of the media and the classical eigenvalue of the mode. A point enters on acceptance alone. A
@@ -907,8 +918,7 @@ equivalent earth of its own frequency.
 
 The transverse wavenumbers of the air and of the earth follow each solved mode. At the start
 of each search, each medium takes the root of ``\\kappa^2 = \\gamma^2 - \\Gamma^2`` nearer to
-the mode's at its last accepted point. Without one, and for the root from the TM pole, the
-roots are nearer to ``1 - \\mathrm{j}`` for the air and to ``1 + \\mathrm{j}`` for the earth.
+the mode's at its last accepted point. Without one, the roots are nearer to ``1 - \\mathrm{j}`` for the air and to ``1 + \\mathrm{j}`` for the earth.
 That is the sheet of a bound mode. Each evaluation of the search takes the sheet of its start
 (see [`to_buffer!`](@ref)).
 
@@ -919,8 +929,7 @@ discrete Fourier transform.
 
 - `Z`: destination series impedances \\[Ω/m\\], by row, column, and frequency.
 - `Y`: destination shunt admittances \\[S/m\\], in the same order.
-- `roots`: destinations of the roots in two sets, each with `Γ` \\[1/m\\] and the current
-  vectors `Ti`. On entry, the second set is NaN.
+- `roots`: destinations of the roots, `Γ` \\[1/m\\] and the current vectors `Ti`.
 - `trace`: destinations of the steps of the loop by mode and frequency, or empty arrays.
   `relative_step` is the relative step of the search at the candidate of each mode, and
   `evaluations` the evaluations of the modal matrix spent on it. `halvings` counts its
@@ -931,8 +940,7 @@ discrete Fourier transform.
   its slot `modes`.
 - `buffers`: preallocated material, matrix, and formula arrays, with the destinations `M`
   and `∂M` of the modal matrix and its derivative.
-- `options`: computation controls, with `max_evals`, `rtol`, `step_rtol`, `max_halvings` and
-  `tm_pole`.
+- `options`: computation controls, with `max_evals`, `rtol`, `step_rtol` and `max_halvings`.
 
 # Returns
 
@@ -941,15 +949,14 @@ discrete Fourier transform.
 """
 function solve!(
         Z::AbstractArray{Complex{T}, 3}, Y::AbstractArray{Complex{T}, 3},
-        roots::NTuple{2, NamedTuple{(:Γ, :Ti)}}, trace::NamedTuple,
+        roots::NamedTuple{(:Γ, :Ti)}, trace::NamedTuple,
         problem::LineParametersProblem{T}, input,
         formulation::Union{CoaxialFormulation{<:Modes.Formula}, FEM{<:Modes.Formula}},
         buffers, options::ComputationOptions
 ) where {T <: Real}
     (; earth, M) = buffers
-    (; rtol, step_rtol, max_halvings, tm_pole, max_evals) = options
-    (; Γ, Ti) = roots[1]
-    Γb, Tb = roots[2].Γ, roots[2].Ti
+    (; rtol, step_rtol, max_halvings, max_evals) = options
+    (; Γ, Ti) = roots
     C = Complex{T}
     m = size(Z, 1)
     air = first(problem.earth.layers)
@@ -1140,46 +1147,14 @@ function solve!(
         for mode in 1:m
             gap[mode] && !isempty(history[mode]) && (history[mode] = (history[mode][end],))
         end
-        # Under the control `tm_pole` the secant method in v = √(b − Γ²) seeks a root from the
-        # TM pole, over the roots of the modes. `validate` refuses the control under a
-        # prescription. The loop keeps the root where its attenuation and phase constants
-        # are positive and where it is no root of a mode.
-        qb = fill(C(NaN), m, 1)
-        if tm_pole
-            b = let γ² = earth.ẑ .* earth.ŷ
-                prod(γ²) / sum(γ²)
-            end
-            v = sqrt(b) / 100
-            taken = candidate.w[accepted]
-            pole = zeros(C, m)
-            # The frequency and its media, as the last target left them. The transverse
-            # wavenumbers of the start continue the directions of a bound mode.
-            rb = let s = s, media = media,
-                κb = copy(to_buffer!(buffers, b - v^2, (1 - im, 1 + im)).earth.κ)
-
-                secant(
-                    x -> modal!(formulation, M,
-                        to_buffer!(formulation, buffers, b - x^2, κb), input,
-                        media, s, options) === nothing ? nothing :
-                         x * objective(taken, pole, M, qb, b - x^2, formulation, s),
-                    v, v + v / 10,
-                    (x, y) -> abs(sqrt(b)) / 1000 < abs(y) < 2 * abs(sqrt(b)) ? y : nothing;
-                    rtol, max_evals)
-            end
-            γb = sqrt(b - rb.x^2)
-            rb.miss <= rtol && real(γb) > 0 && imag(γb) > 0 &&
-                all(t -> abs(b - rb.x^2 - t) > sqrt(rtol) * abs(t), taken) &&
-                (Γb[1, k] = γb; qb .= pole)
-        end
         # Each current vector takes a largest entry of one. Where entries share the largest
         # modulus, as on a symmetric line, the first of them is the one.
-        for vector in Iterators.flatten((eachcol(candidate.q), eachcol(qb)))
+        for vector in eachcol(candidate.q)
             largest = maximum(abs, vector)
             vector ./= vector[something(
                 findfirst(x -> abs(x) >= (1 - 1e-10) * largest, vector),
                 argmax(abs.(vector)))]
         end
-        Tb[:, :, k] .= qb
         # Under a prescription, `Zk` and `Yk` hold the pair of the point, the pair of the
         # frequency. The solved modes form theirs, or none.
         solve!(Zk, Yk, view(Γ, :, k), view(Ti,:,:,k), prescription,
@@ -1218,7 +1193,6 @@ solves it (see [`Modes`](@ref)).
 
 - Throws `ArgumentError` for `max_evals` below 1 or `max_halvings` below 0.
 - Throws `ArgumentError` for an `rtol` or a `step_rtol` that is not finite and positive.
-- Throws `ArgumentError` for `tm_pole` under a prescription of the formulation.
 - Throws `DomainError` for a formula other than `:fan2009` in the slot `modes` where the
   formulation prescribes no ``\\Gamma``.
 """
@@ -1232,11 +1206,6 @@ function validate(options::ComputationOptions,
         "rtol must be finite and positive; received $(options.rtol)"))
     isfinite(options.step_rtol) && options.step_rtol > 0 || throw(ArgumentError(
         "step_rtol must be finite and positive; received $(options.step_rtol)"))
-    # The root from the TM pole belongs to the solved modal equation. Under a prescription the
-    # modal matrix has no such pole.
-    source_wavenumber(formulation) === () || !options.tm_pole ||
-        throw(ArgumentError(
-            "tm_pole seeks a root where the loop solves Γx, and the formulation prescribes Γ"))
     source_wavenumber(formulation) === () && validate(formulation.modes, ())
     return options
 end
@@ -1257,17 +1226,14 @@ the record are those that the reductions of the formulation keep.
 - `formulation`: coaxial or finite-element formulation, with a formula of [`Modes`](@ref) in
   its slot `modes`.
 - `buffers`: preallocated arrays of the formulation, with the modal matrix `M`.
-- `options`: backend controls, of which the loop of the modes reads six.
+- `options`: backend controls, of which the loop of the modes reads five.
   - `max_evals`: the largest number of evaluations of the modal matrix in one search.
-  - `rtol`: the largest relative step of a solved ``\\Gamma^2`` at its root, or of
-    ``v = \\sqrt{b - \\Gamma^2}`` for the root from the TM pole. The step at ``\\Gamma^2`` is
+  - `rtol`: the largest relative step of a solved ``\\Gamma^2`` at its root. The step is
     relative to its distance from the nearer of the ``\\gamma^2`` of the air and of the earth.
     It is also the largest
     residual of the modal equation at an accepted mode, relative to its terms.
   - `step_rtol`: the largest distance of a mode from its predictor in an accepted step.
   - `max_halvings`: the largest number of halvings of the step of a mode.
-  - `tm_pole`: whether the loop also seeks the root that issues from the TM pole of the
-    interface. `Z`, `Y`, `Yc` and `H` do not read that root.
   - `trace`: whether the record keeps the steps of the loop.
 
 # Returns
@@ -1292,10 +1258,7 @@ function solve(problem::LineParametersProblem{T}, input,
     nf = length(problem.frequencies)
     Z = Array{C, 3}(undef, m, m, nf)
     Y = Array{C, 3}(undef, m, m, nf)
-    # The modes, and the root from the TM pole of the interface with its current vector, NaN
-    # where none.
-    roots = ((Γ = Matrix{C}(undef, m, nf), Ti = Array{C, 3}(undef, m, m, nf)),
-        (Γ = fill(C(NaN), 1, nf), Ti = fill(C(NaN), m, 1, nf)))
+    roots = (Γ = Matrix{C}(undef, m, nf), Ti = Array{C, 3}(undef, m, m, nf))
     # The steps of the loop, mode × frequency, where the computation keeps them.
     order = options.trace ? (m, nf) : (0, 0)
     trace = (relative_step = Matrix{T}(undef, order), evaluations = zeros(Int, order),

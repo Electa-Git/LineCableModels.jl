@@ -75,10 +75,10 @@ function Arc(at::Placement, r::Real, span::Real)
     return Arc{T}(convert(Placement{T}, at), convert(T, r), convert(T, span))
 end
 
-function validate(arc::Arc)
+function validate(arc::Arc{T}) where {T}
     isfinite(arc.r) && arc.r > zero(arc.r) ||
         throw(DomainError(arc.r, "Arc.r must be positive and finite"))
-    isfinite(arc.span) && zero(arc.span) < abs(arc.span) <= 2π ||
+    isfinite(arc.span) && zero(arc.span) < abs(arc.span) <= 2T(π) ||
         throw(DomainError(arc.span, "Arc.span must be finite with 0 < |span| ≤ 2π"))
     return arc
 end
@@ -223,9 +223,9 @@ Return the fraction of a revolution \\[dimensionless\\] and length \\[m\\] of th
 curve `arc`. Its radius is in \\[m\\] and its signed span in \\[rad\\]. The fraction is
 `abs(span) / (2π)` and the length is `abs(span) * r`.
 """
-function turn(arc::Arc)
+function turn(arc::Arc{T}) where {T}
     span = abs(arc.span)
-    return (fraction = span / (2π), length = span * arc.r)
+    return (fraction = span / 2T(π), length = span * arc.r)
 end
 
 """
@@ -248,7 +248,7 @@ function turn(arc::EllipticArc{T}) where {T}
     L = first(quadgk(θ -> hypot(a * sin(θ), b * cos(θ)), θ₁, θ₂;
         rtol = eps(float(nominal(one(T))))^(3 / 4),
         norm = x -> abs(nominal(x))))
-    return (fraction = abs(Δα) / (2π), length = abs(L + arc.offset * Δα))
+    return (fraction = abs(Δα) / 2T(π), length = abs(L + arc.offset * Δα))
 end
 
 """
@@ -306,12 +306,12 @@ Return the piece of the parallel of `curve` between `p` and `q` in \\[m\\].
 
 ``r_d=r+sign(span)d``, with span ``sign(span)2π\\,turn(curve,d,p,q).fraction``.
 """
-function parallel(curve::Arc, d::Real, p, q)
+function parallel(curve::Arc{T}, d::Real, p, q) where {T}
     return Arc(
         Placement(curve.at.x, curve.at.y,
             atan(p[2] - curve.at.y, p[1] - curve.at.x)),
         curve.r + sign(curve.span) * d,
-        sign(curve.span) * 2π * turn(curve, d, p, q).fraction)
+        sign(curve.span) * 2T(π) * turn(curve, d, p, q).fraction)
 end
 
 """
@@ -348,18 +348,18 @@ the moves about the center from the start of `face` to `p` and from its end to `
 move counts in the sense in which `face` turns. Both values are negative once the face has
 vanished.
 """
-function turn(face::Arc, d::Real, p, q)
+function turn(face::Arc{T}, d::Real, p, q) where {T}
     P, Q = face(0), face(1)
     m₀ = sign(face.span) * (π - mod(
         π -
         (atan(p[2] - face.at.y, p[1] - face.at.x) -
-         atan(P[2] - face.at.y, P[1] - face.at.x)), 2π))
+         atan(P[2] - face.at.y, P[1] - face.at.x)), 2T(π)))
     m₁ = sign(face.span) * (π - mod(
         π -
         (atan(q[2] - face.at.y, q[1] - face.at.x) -
-         atan(Q[2] - face.at.y, Q[1] - face.at.x)), 2π))
+         atan(Q[2] - face.at.y, Q[1] - face.at.x)), 2T(π)))
     θ = abs(face.span) - m₀ + m₁
-    return (fraction = θ / (2π), length = θ * (face.r + sign(face.span) * d))
+    return (fraction = θ / 2T(π), length = θ * (face.r + sign(face.span) * d))
 end
 
 """
@@ -375,14 +375,17 @@ turn(face::EllipticArc, d::Real, p, q) = turn(parallel(face, d))
 $(TYPEDSIGNATURES)
 
 Return the widest common range \\[rad\\] of the angular intervals `A` and `B`, with `B`
-shifted by whole turns. With ``[β_1, β_2]`` the interval `B`, the range is the widest of
-``A ∩ [β_1+2πk, β_2+2πk]`` for ``k ∈ \\{-1, 0, 1\\}``. For two disjoint intervals the range
-is empty, and its endpoints are the two ends that bound the gap.
+shifted by whole turns. With ``[α_1, α_2]`` the interval `A` and ``[β_1, β_2]`` the interval
+`B`, each at most one turn wide, the range is the widest of ``A ∩ [β_1+2πk, β_2+2πk]`` for
+``k ∈ \\{n, n+1\\}``, with ``n=⌊(α_1-β_1)/(2π)⌋``. Shifted by ``n`` or ``n+1`` turns, `B`
+starts within one turn of the start of `A`. For two disjoint intervals the range is empty,
+and its endpoints are the two ends that bound the gap.
 """
-function overlap(A::ClosedInterval, B::ClosedInterval)
+function overlap(A::ClosedInterval, B::ClosedInterval{T}) where {T}
+    n = floor(nominal(leftendpoint(A) - leftendpoint(B)) / 2oftype(nominal(zero(T)), π))
     return argmax(I -> nominal(rightendpoint(I) - leftendpoint(I)),
-        (A ∩ ClosedInterval(leftendpoint(B) + k * 2π, rightendpoint(B) + k * 2π)
-        for k in (-1, 0, 1)))
+        (A ∩ ClosedInterval(leftendpoint(B) + k * 2T(π), rightendpoint(B) + k * 2T(π))
+        for k in (n, n + 1)))
 end
 
 """
@@ -390,13 +393,12 @@ $(TYPEDSIGNATURES)
 
 Return the widest common angular range \\[rad\\] of two arcs of one center, an interval of the
 angle of `a`. Each arc gives the range ``[α, α+|span|]`` of its angle, with ``α`` its
-counterclockwise start: `at.φ` or, for a negative span, `at.φ + span`, modulo ``2π``. The
-caller checks that the arcs have one center.
+counterclockwise start: `at.φ` or, for a negative span, `at.φ + span`. The caller checks
+that the arcs have one center.
 """
 function overlap(a::Arc, b::Arc)
-    α = mod(a.at.φ + min(a.span, zero(a.span)), 2π)
-    β = mod(b.at.φ + min(b.span, zero(b.span)), 2π)
-    return overlap(ClosedInterval(α, α + abs(a.span)), ClosedInterval(β, β + abs(b.span)))
+    return overlap(ClosedInterval(minmax(a.at.φ, a.at.φ + a.span)...),
+        ClosedInterval(minmax(b.at.φ, b.at.φ + b.span)...))
 end
 
 """
@@ -404,13 +406,12 @@ $(TYPEDSIGNATURES)
 
 Return the widest common range \\[rad\\] of two elliptic arcs of one ellipse, an interval of
 the parametric angle of `a`. Each arc gives the range ``[α, α+|span|]`` of its parametric
-angle, with ``α`` its counterclockwise start: `φ0` or, for a negative span, `φ0 + span`,
-modulo ``2π``. The caller checks that the arcs have one ellipse.
+angle, with ``α`` its counterclockwise start: `φ0` or, for a negative span, `φ0 + span`.
+The caller checks that the arcs have one ellipse.
 """
 function overlap(a::EllipticArc, b::EllipticArc)
-    α = mod(a.φ0 + min(a.span, zero(a.span)), 2π)
-    β = mod(b.φ0 + min(b.span, zero(b.span)), 2π)
-    return overlap(ClosedInterval(α, α + abs(a.span)), ClosedInterval(β, β + abs(b.span)))
+    return overlap(ClosedInterval(minmax(a.φ0, a.φ0 + a.span)...),
+        ClosedInterval(minmax(b.φ0, b.φ0 + b.span)...))
 end
 
 """
@@ -431,12 +432,12 @@ the curve the parameter so has the derivative of the angle.
 """
 function parameter(curve::Arc, θ::Real)
     x = sign(curve.span) * (θ - curve.at.φ)
-    return (mod(nominal(x), 2π) + (x - nominal(x))) / abs(curve.span)
+    return (mod(nominal(x), 2oftype(nominal(x), π)) + (x - nominal(x))) / abs(curve.span)
 end
 
 function parameter(curve::EllipticArc, θ::Real)
     x = sign(curve.span) * (θ - curve.φ0)
-    return (mod(nominal(x), 2π) + (x - nominal(x))) / abs(curve.span)
+    return (mod(nominal(x), 2oftype(nominal(x), π)) + (x - nominal(x))) / abs(curve.span)
 end
 
 function parameter(curve::Segment, θ::Real)
@@ -573,7 +574,7 @@ function stationary(curve::Segment{S}, other::EllipticArc{T}) where {S, T}
     L = u[1]^2 + u[2]^2
     z = zero(R)
     triples = Tuple{R, R, R}[]
-    near, far = apsides(other, atan(u[2], u[1]) + π / 2)
+    near, far = apsides(other, atan(u[2], u[1]) + R(π) / 2)
     for t in (near, far)
         0 < nominal(t) < 1 || continue
         q = other(t)
@@ -626,7 +627,7 @@ function stationary(curve::Arc{S}, other::EllipticArc{T}) where {S, T}
     triples = Tuple{R, R, R}[]
     cuts = [z, one(z)]
     for α in (curve.at.φ, curve.at.φ + curve.span)
-        near, far = apsides(other, α + π / 2)
+        near, far = apsides(other, α + R(π) / 2)
         knots = nominal(near) <= nominal(far) ? (z, near, far, one(z)) :
                 (z, far, near, one(z))
         for k in 1:3
@@ -725,7 +726,7 @@ function stationary(curve::EllipticArc{S}, other::EllipticArc{T}) where {S, T}
             (apsides(curve, ν).near, apsides(other, ν).near,
                 abs(curve.offset - other.offset)))
     else
-        for θ in (z, z + π / 2, z + π, z + 3π / 2)
+        for θ in (z, z + R(π) / 2, z + π, z + 3R(π) / 2)
             s, t = parameter(curve, θ), parameter(other, θ + π)
             nominal(s) <= 1 && nominal(t) <= 1 &&
                 push!(triples, (s, t, hypot((curve(s) .- other(t))...)))
@@ -938,10 +939,10 @@ function apsides(curve::EllipticArc{T}, m) where {T}
     y = -X * s + Y * c
     a, b = curve.a, curve.b
     θ = !iszero(nominal(x)) && !iszero(nominal(y)) ? mod(atan(cbrt(-b * y / (a * x))), π) :
-        T(π / 2)
+        T(π) / 2
     angles = nominal(θ) < π / 2 ?
-             (zero(T), θ, T(π / 2), T(π), θ + π, T(3π / 2), T(2π)) :
-             (zero(T), T(π / 2), θ, T(π), T(3π / 2), θ + π, T(2π))
+             (zero(T), θ, T(π) / 2, T(π), θ + π, 3T(π) / 2, 2T(π)) :
+             (zero(T), T(π) / 2, θ, T(π), 3T(π) / 2, θ + π, 2T(π))
     near = argmin(t -> nominal(hypot((curve(t) .- m)...)), (zero(T), one(T)))
     far = argmax(t -> nominal(hypot((curve(t) .- m)...)), (zero(T), one(T)))
     for k in 1:6
@@ -1035,6 +1036,8 @@ end
 A curve of a contour is a [`Segment`](@ref) an [`Arc`](@ref) or an [`EllipticArc`](@ref) in the floating type `T`.
 """
 const Curve{T} = Union{Segment{T}, Arc{T}, EllipticArc{T}}
+
+Base.eltype(::Curve{T}) where {T} = T
 
 """
 $(TYPEDSIGNATURES)
@@ -1191,12 +1194,12 @@ approach. Where they diverge, each point is the end of its own parallel.
 The third value is the discriminant of that `vertex`. It is negative where the parallels
 that converge have ceased to meet, and zero at a tangent junction and where they diverge.
 """
-function parallel(a::Curve, b::Curve, d::Real)
+function parallel(a::Curve{T}, b::Curve, d::Real) where {T}
     j = a(1)
     θa, θb = direction(a, 1), direction(b, 0)
-    τ = π - mod(π - (θb - θa), 2π)
+    τ = π - mod(π - (θb - θa), 2T(π))
     if istangent(a, b)
-        p = j .+ d .* (cos(θa - π / 2), sin(θa - π / 2))
+        p = j .+ d .* (cos(θa - T(π) / 2), sin(θa - T(π) / 2))
         return (p, p, zero(first(p)))
     elseif nominal(sin(τ) * d) < 0
         R = typeof(first(j) + d)
@@ -1342,7 +1345,7 @@ function parallel(contour::Contour, d::Real)
                 j = path[k](1)
                 θa = direction(path[k], 1)
                 θb = direction(path[mod1(k + 1, length(path))], 0)
-                τ = π - mod(π - (θb - θa), 2π)
+                τ = π - mod(π - (θb - θa), 2T(π))
                 push!(outline, Arc(Placement(j..., atan(p[2] - j[2], p[1] - j[1])),
                     abs(d′), τ))
                 push!(corners, (i, k, k))
@@ -1384,12 +1387,12 @@ from both sides. The points of the curve itself count as outside.
 For a closed path, return the sum of the `winding` of its curves about `m`, rounded to an
 integer: the number of turns the path makes about `m`.
 """
-function winding(curve::Segment, m)
+function winding(curve::Segment{T}, m) where {T}
     u, v = curve.p .- m, curve.q .- m
-    return atan(u[1] * v[2] - u[2] * v[1], u[1] * v[1] + u[2] * v[2]) / 2π
+    return atan(u[1] * v[2] - u[2] * v[1], u[1] * v[1] + u[2] * v[2]) / 2T(π)
 end
 
-function winding(curve::Union{Arc, EllipticArc}, m)
+function winding(curve::Union{Arc{T}, EllipticArc{T}}, m) where {T}
     P, Q = curve(0), curve(1)
     u, v = P .- m, Q .- m
     σ = sign(curve.span)
@@ -1402,7 +1405,7 @@ function winding(curve::Union{Arc, EllipticArc}, m)
     if abs(nominal(curve.span)) < 2π
         inside &= nominal(σ * α) < 0
     end
-    return (α + 2π * σ * inside) / 2π
+    return (α + 2T(π) * σ * inside) / 2T(π)
 end
 
 function winding(path::AbstractVector{<:Curve}, m)
@@ -1648,7 +1651,7 @@ function dimension(contour::Contour{T}) where {T}
                 ((a, s, u, i == 1 ? 1 : -1, k, path),
                 (b, t, .-u, j == 1 ? 1 : -1, l, otherpath))
                 if 0 < nominal(parameter) < 1
-                    θ = direction(curve, parameter) + side * π / 2
+                    θ = direction(curve, parameter) + side * T(π) / 2
                     n = (cos(θ), sin(θ))
                     sine = nominal(chord[1] * n[2] - chord[2] * n[1])
                     counts &= nominal(chord[1] * n[1] + chord[2] * n[2]) > 0 &&
@@ -1659,9 +1662,9 @@ function dimension(contour::Contour{T}) where {T}
                     after = nominal(parameter) == 0 ?
                             curve : edges[mod1(index + 1, length(edges))]
                     θa, θb = direction(before, 1), direction(after, 0)
-                    τ = π - mod(π - (θb - θa), 2π)
-                    na = (cos(θa + side * π / 2), sin(θa + side * π / 2))
-                    nb = (cos(θb + side * π / 2), sin(θb + side * π / 2))
+                    τ = π - mod(π - (θb - θa), 2T(π))
+                    na = (cos(θa + side * T(π) / 2), sin(θa + side * T(π) / 2))
+                    nb = (cos(θb + side * T(π) / 2), sin(θb + side * T(π) / 2))
                     if istangent(before, after)
                         cross = nominal(chord[1] * na[2] - chord[2] * na[1])
                         counts &= nominal(chord[1] * na[1] + chord[2] * na[2]) > 0 &&
@@ -1691,8 +1694,8 @@ function dimension(contour::Contour{T}) where {T}
 
         push!(bounds, dimension(reverse(curve)))
     end
-    width = min(support(contour, 0) + support(contour, π),
-        support(contour, π / 2) + support(contour, 3π / 2))
+    width = min(support(contour, 0) + support(contour, T(π)),
+        support(contour, T(π) / 2) + support(contour, 3T(π) / 2))
     limit = minimum([bounds; width]) / 2
     for (i, path) in enumerate(paths)
         side = i == 1 ? 1 : -1
@@ -1749,14 +1752,14 @@ function area(curve::Arc, o)
             X * (Q[2] - P[2]) - Y * (Q[1] - P[1])) / 2
 end
 
-function area(curve::EllipticArc, o)
+function area(curve::EllipticArc{T}, o) where {T}
     θ₁, θ₂ = curve.φ0, curve.φ0 + curve.span
     P = curve.at((curve.a * cos(θ₁), curve.b * sin(θ₁))) .- o
     Q = curve.at((curve.a * cos(θ₂), curve.b * sin(θ₂))) .- o
     X, Y = curve.at.x - o[1], curve.at.y - o[2]
     a, b, d = curve.a, curve.b, curve.offset
     measure = turn(curve)
-    Δα = sign(curve.span) * 2π * measure.fraction
+    Δα = sign(curve.span) * 2T(π) * measure.fraction
     c, s = cos(curve.at.φ), sin(curve.at.φ)
     τ₁ = ((-a * sin(θ₁) * c - b * cos(θ₁) * s),
         (-a * sin(θ₁) * s + b * cos(θ₁) * c)) ./ hypot(b * cos(θ₁), a * sin(θ₁))
@@ -1834,7 +1837,7 @@ function moment(curve::Arc, o)
     return (x, y)
 end
 
-function moment(curve::EllipticArc, o)
+function moment(curve::EllipticArc{T}, o) where {T}
     θ₁, θ₂ = curve.φ0, curve.φ0 + curve.span
     P = curve.at((curve.a * cos(θ₁), curve.b * sin(θ₁))) .- o
     Q = curve.at((curve.a * cos(θ₂), curve.b * sin(θ₂))) .- o
@@ -1852,7 +1855,7 @@ function moment(curve::EllipticArc, o)
          curve.a * curve.b * (curve.a * s * u + curve.b * c * v))
     a, b, d = curve.a, curve.b, curve.offset
     measure = turn(curve)
-    Δα = sign(curve.span) * 2π * measure.fraction
+    Δα = sign(curve.span) * 2T(π) * measure.fraction
     integrals = map((θ₁, θ₂)) do θ
         ξ, η = sin(θ), cos(θ)
         if nominal(a) > nominal(b)
@@ -1985,9 +1988,9 @@ $(TYPEDSIGNATURES)
 Return the lowest point of `curve` \\[m\\], ordered by least `y`, then least `x`, among its
 ends and its point at the near parameter of `apsides(curve, 3π / 2)`.
 """
-function lowest(curve::Curve)
+function lowest(curve::Curve{T}) where {T}
     argmin(xy -> (xy[2], xy[1]),
-        (curve(0), curve(1), curve(apsides(curve, 3π / 2).near)))
+        (curve(0), curve(1), curve(apsides(curve, 3T(π) / 2).near)))
 end
 
 """

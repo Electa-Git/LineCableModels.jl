@@ -286,6 +286,59 @@ end
         result = compute(problem, CoaxialFormulation())
         @test result isa LineParameters
     end
+
+    @testset "a cable declared in BigFloat takes π in BigFloat" begin
+        xlpe = Material(:insulator, 1.97e14, 2.5)
+        for (r, t) in ((big"10.0e-3", 8.0e-3), (10.0e-3, big"8.0e-3"),
+            (big"10.0e-3", big"8.0e-3"))
+            design = build(CableDesign, "insulated_wire",
+                Terminal(:core, Region(:core_metal, Circular(r), copper)),
+                Region(:core_insulation, Offset(t), xlpe))
+            @test eltype(design) === BigFloat
+            @test r_ex(design.outer) == big(r) + big(t)
+        end
+        # The wires of 1.5 mm on a circle of 3 mm touch. Their centers divide the full turn
+        # of BigFloat.
+        course = build(CableDesign, "course",
+            Terminal(:core,
+                Group(Region(:core_fill, Circular(big"4.5e-3"), air),
+                    Stack(Region(:core_centre, Circular(big"1.5e-3"), copper),
+                        Repeat(CircularPattern(6; r = big"3.0e-3"),
+                            Region(:core_strands, Circular(big"1.5e-3"), copper))))))
+        @test all(zip(course.regions[2:7], 0:5)) do (placed, k)
+            all(abs.(centroid(placed.shape) .-
+                     big"3.0e-3" .* (cos(k * 2big(π) / 6), sin(k * 2big(π) / 6))) .<=
+                1.0e-75)
+        end
+        # The sector of `one_insulated_sector`. The parallel of a convex outline of perimeter
+        # P at the distance s encloses the area P s + π s² more, by Steiner's formula.
+        aluminum = Material(:conductor, 2.8264e-8, 1, 1, 20, 0.00429)
+        pvc = Material(:insulator, Inf, 8.0)
+        designs = map((identity, big)) do f
+            t = f(1.1e-3)
+            sector = SectorShaped(
+                0, f(10.24e-3), deg2rad(f(119.0)), t / sind(f(60)), f(1.02e-3),
+                Placement(0, 0))
+            return build(CableDesign, "insulated_sector",
+                Terminal(:core, Region(:core, sector, aluminum)),
+                Region(:core_insulation, Offset(t), pvc),
+                Region(:jacket, Offset(f(3.0e-3)), pvc))
+        end
+        single = last(designs)
+        P = perimeter(single.regions[1].shape)
+        steiner = d -> P * d + π * d^2
+        t = big(1.1e-3)
+        s = t + big(3.0e-3)
+        @test area(single.regions[2].shape) ≈ steiner(t) rtol = 1.0e-70
+        @test area(single.regions[3].shape) ≈ steiner(s) - steiner(t) rtol = 1.0e-70
+        # The blueprint in Float64 rounds the same numbers.
+        blueprints = make_blueprint.(designs)
+        @test all(
+            name -> isapprox(Float64.(getfield(last(blueprints), name)),
+                getfield(first(blueprints), name); rtol = 1.0e-14),
+            (:r_in, :r_ex, :dielectric_r_in, :dielectric_r_ex))
+    end
+
     @testset "each stage returns a type that the compiler knows" begin
         core = Terminal(:core, Region(:core_metal, Circular(0.0425), copper))
         insulation = Region(:core_insulation, Offset(1.0e-3), polymer)

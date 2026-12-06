@@ -115,12 +115,10 @@ formulation without modes and the controls of the loop of the modes.
 - `step_rtol`: the relative tolerance of a frequency step, the largest distance of a mode
   from its predictor in an accepted step.
 - `max_halvings`: the largest number of halvings of a frequency step.
-- `tm_pole`: whether the loop of the modes also seeks the root that issues from the TM pole
-  of the interface. Each evaluation of that search is one more finite-element run.
 """
 function defaults(::Type{GmshBackend}, ::Type{<:FEM{<:Modes.Formula}})
     return merge(defaults(GmshBackend, FEM),
-        (max_evals = 40, rtol = 1e-5, step_rtol = 0.25, max_halvings = 4, tm_pole = false))
+        (max_evals = 40, rtol = 1e-5, step_rtol = 0.25, max_halvings = 4))
 end
 
 """

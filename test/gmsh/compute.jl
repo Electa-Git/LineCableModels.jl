@@ -114,6 +114,25 @@
             end
         end
     end
+    # A factorization that MUMPS does not complete stops GetDP, and the computation throws
+    # its error. A working memory of 1 MB is too small for any factorization.
+    @testset "a failed factorization throws" begin
+        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
+        design = build(CableDesign, "unfactorized",
+            Terminal(:core, Region(:core, Circular(1.0e-2), copper)))
+        system = build(CableSystem, [design], [Placement(0, -1)];
+            connections = [[:core => 1]], id = "unfactorized", line_length = 1.0)
+        problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
+            frequencies = [50.0])
+        mktempdir() do folder
+            cd(folder) do
+                withenv("PETSC_OPTIONS" => "-mat_mumps_icntl_23 1") do
+                    @test_throws "MUMPS error in numerical factorization" compute(
+                        problem, FEM())
+                end
+            end
+        end
+    end
     @testset "a conducting ellipse meshes and solves" begin
         copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
         design = build(CableDesign, "conducting-ellipse",
