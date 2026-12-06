@@ -231,7 +231,7 @@ using LineCableModels.Commons: tolerance
             Region(:insulation, Offset(10.0e-3), polymer))
         results = map((design, solid)) do cable
             system = build(CableSystem, [cable], [Placement(0.0, -1.0)];
-                connections = [(core = 1,)], id = cable.id, line_length = 1.0)
+                connections = [[:core => 1]], id = cable.id, line_length = 1.0)
             return compute(
                 LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
                     frequencies = [50.0, 1.0e4]),

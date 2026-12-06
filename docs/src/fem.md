@@ -79,7 +79,7 @@ properties. Each region has the permeability ``\mu = \mu_0\mu_r`` and the impedi
 The native files have one file for each constitutive law
 of a material, named as its formula. They evaluate the law from the properties of the
 material, the temperature and the frequency. They compute ``\hat{y}`` and ``\mu`` of the
-air and of the equivalent earth from the resistivity, the relative permittivity and the
+air and of the equivalent earth from the conductivity, the relative permittivity and the
 relative permeability of each.
 
 The fields are expressed by the normalized potentials ``a``, ``\mathbf b`` and ``v``, with
@@ -153,7 +153,7 @@ the terminal, where ``d_i`` is the least distance across the metal of the region
 terminal, and the metal interiors add nothing to the integral. The matrices are then reduced by bundling, Kron
 elimination and ideal transposition, as in the coaxial computation.
 
-A model can give the transverse wavenumbers of the two media, as the next section describes. The
+A sample can give the transverse wavenumbers of the two media, as the next section describes. The
 layers and the mesh of its run follow from these wavenumbers and do not depend on ``\Gamma``. The
 Galerkin system of the field equations is then ``\mathbf A = \mathbf A_0 + \Gamma^2\mathbf A_1``,
 and the excitation of a column does not depend on ``\Gamma``. Such a run also solves the
@@ -199,94 +199,90 @@ where the index ``e`` denotes the earth, ``1/a_{0,e}`` is omitted for ``a_{0,e} 
 bottom layers have the thicknesses ``L_d = f_d D``, with ``f_d`` the overrides
 `PmlSideThicknessFactor`, `PmlTopThicknessFactor` and `PmlBottomThicknessFactor`.
 
-Each layer stretches its normal coordinate by the staged profile
+Each layer stretches its normal coordinate by
 
 ```math
-s_d(u) = 1 + A_d\left(u^3 - \mathrm{j}\frac{9}{4}\eta_d u^8\right),
+s_d(u) = 1 + A_d e^{-\mathrm{j}\varphi_d} \frac{u^3}{1 - u},
 ```
 
 where ``u`` is the normalized depth in the layer, ``(|x - x_c| - D)/L_d`` on the sides and
-``(|y| - D)/L_d`` at the top and bottom. The real part starts cubically, and the absorption
-of propagating waves is delayed to the eighth degree. The stretches enter the materials as
-``\nu\mathbf T^{-1}`` and ``\hat{y}\mathbf T`` in the transverse terms and as
-``\hat{y} s_x s_y`` in the axial terms, with
-``\mathbf T = \operatorname{diag}(s_y/s_x, s_x/s_y, s_x s_y)``, and the side stretch is the
-same in both media, which keeps the interface matched. The layers of the sides use both
-media, the top layer the air and the bottom layer the earth, denoted by the sets ``M_d``.
-The imaginary stretch and the strength of each layer are
+``(|y| - D)/L_d`` at the top and bottom. The stretched coordinate
 
 ```math
-\begin{aligned}
-\eta_d &= \min\left(\max_{m \in M_d} \nu_m, \min_{m \in M_d} \beta_m\right), \qquad
-\nu_m = \operatorname{clamp}\left(\frac{b_m - a_m}{b_m}, 0, 1\right), \qquad
-\beta_m = \min\left(1, \frac{2 a_m}{9 |b_m|}\right), \\
-A_d &= \frac{4 T}{L_d \min_{m \in M_d} \widehat d_{m,d}}, \qquad
-\widehat d_{m,d} = \max\left(\frac{a_m + \eta_d b_m}{C_m}, 0.1 b_{0,m}\right), \qquad
-C_m = \frac{a_{0,m} + b_{0,m}}{b_{0,m}}, \qquad
-T = -\frac{\ln R}{2},
-\end{aligned}
+\tilde x_d(u) = D + L_d\left(u + A_d e^{-\mathrm{j}\varphi_d} G(u)\right), \qquad
+G(u) = -\ln(1 - u) - u - \frac{u^2}{2} - \frac{u^3}{3},
 ```
 
-where ``\nu_m = 0`` for ``b_m \leq 0``, ``\beta_m = 1`` for ``b_m \geq 0``, and ``R`` is
-`pml_reflection`.
+grows without bound toward the outer wall ``u = 1``, so that the layer maps the whole exterior.
+The stretches enter the materials as ``\nu\mathbf T^{-1}`` and ``\hat{y}\mathbf T`` in the
+transverse terms and as ``\hat{y} s_x s_y`` in the axial terms, with
+``\mathbf T = \operatorname{diag}(s_y/s_x, s_x/s_y, s_x s_y)``. The layers of the sides use both
+media, the top layer the air and the bottom layer the earth, denoted by the sets ``M_d``.
 
-A limit applies when every conductor lies below the interface. If the air
-field is quasi-static over 100 half-widths, ``100 |\gamma_a| D \leq 0.1``, and the rate of a
-layer is below ``T / (100 D)``, the layer takes ``\eta_d = 0`` and the rate
-``\max(T / (100 D), a_m / C_m, 0.1 b_{0,m})``, which limits the added real stretch to 100
-half-widths. A conductor that extends above the interface disables this limit. Its voltage
-integrates the air field, and the field that a buried source transmits into air extends to
-distances of order ``1/|\gamma_a|``. With ``X_d = L_d(1 + A_d/4 -
-\mathrm{j}\eta_d A_d/4)``, the net exponent
-``\operatorname{Re}[\kappa_m(D + X_d)]`` must be positive in every medium of each layer, except
-at the exact cutoff ``\kappa_m = 0``. Otherwise, GetDP stops with an error.
+The field ``e^{-\kappa_m (\tilde x_d - D)}`` of medium ``m`` falls toward the wall as
+``(1 - u)^{L_d A_d d_{m,d}}``, with the decay ``d_{m,d} = \operatorname{Re}(\kappa_m e^{-\mathrm{j}\varphi_d})``
+of the medium along the layer. It reaches zero at the wall for any ``d_{m,d} > 0``, however small
+``|\kappa_m|`` is. The direction and the strength of a layer are
+
+```math
+\varphi_d = \frac{1}{2}\left(\min_{m \in M_d}\min(0, \arg\kappa_m) + \max_{m \in M_d}\max(0, \arg\kappa_m)\right),
+\qquad
+A_d = \frac{T}{L_d \min_{m \in M_d} d_{m,d}}, \qquad
+T = -\frac{\ln R}{2},
+```
+
+where ``R`` is `pml_reflection`. The direction bisects the arguments of the wavenumbers of the
+layer's media and the real axis, along which a quasi-static field decays by its spreading. A
+medium at the cutoff ``\kappa_m = 0`` has the argument zero and is left out of the minimum. The
+strength gives the medium that decays slowest the power ``T`` at the wall.
+
+The side stretch is the same in both media, which keeps the interface matched. Where the two
+arguments spread over more than about 168.5°, a cosine of 0.1 at half the spread, one stretch
+cannot absorb both. Each half of a side layer, above and below the interface, then
+takes ``\varphi = \arg\kappa_m / 2`` and the strength ``T/(L_d d_{m,d})`` of its own medium.
+The decay ``d_{m,d}`` must be positive in each medium of each layer, except at the cutoff.
+Otherwise, Gmsh stops with an error when it reads the native parameters, before any mesh.
 
 A sample can give the transverse wavenumber ``\kappa_m`` of each medium. Its run then
-takes these wavenumbers in place of the rule above, with either sign of the square root. In
-such a run, a layer whose net exponent is below the target ``T`` in some medium turns its
-stretch to one complex direction:
-
-```math
-s_d(u) = 1 + A_d u^3 e^{-\mathrm{j}\varphi_d}, \qquad
-A_d = \max_{m \in M_d}
-    \frac{4\left[T + (D + L_d)\max(0, -a_m)\right]}{L_d \operatorname{Re}(\kappa_m e^{-\mathrm{j}\varphi_d})}.
-```
-
-The maximum runs over the media of the layer with a positive rate
-``\operatorname{Re}(\kappa_m e^{-\mathrm{j}\varphi_d})``. The angle ``\varphi_d`` is the argument of
-the transverse wavenumber of the air at the top and of the earth at the bottom. On the sides, it is the argument of
-``\kappa_a/|\kappa_a| + \kappa_e/|\kappa_e|``, which bisects the two wavenumbers. With
-``X_d = L_d(1 + A_d e^{-\mathrm{j}\varphi_d}/4)``, the net exponent then reaches the target in
-each such medium, even for a wavenumber whose field grows outward.
-
-One stretch cannot absorb two wavenumbers more than about 168.5° apart, where
-``|\kappa_a/|\kappa_a| + \kappa_e/|\kappa_e|| < 0.2``. Each half of a side layer, above and below the interface,
-then turns along the wavenumber of its own medium. It takes ``\varphi_d = \arg \kappa_m`` and the strength
-``4[T + (D + L_d)\max(0, -a_m)]/(L_d |\kappa_m|)``.
+takes these wavenumbers in place of the rule above, with either sign of the square root.
 
 ## Mesh
 
-The number of intervals across layer ``d`` and their progression ``e^{g_d/N_d}`` are
+The nodes of layer ``d`` lie at equal steps of the integral
 
 ```math
-N_d = \max\left(N_{\min,d},
-    \left\lceil \frac{\max_{m \in M_d} \mathrm{PPW}_m \Phi_{m,d}}{2\pi} \right\rceil\right),
+\Phi_d(u) = \frac{1}{2\pi} \int_0^u \max_{m \in M_d} w_m(t)
+    \max\left(L_d |s_d(t)| \left(\mathrm{PPW}_m |\kappa_m| + \frac{\mathrm{PPW}}{|\tilde x_d(t)|}\right),
+    \mathrm{PPW} \left|\frac{s_d'(t)}{s_d(t)}\right|\right) \mathrm{d}t,
 \qquad
-\Phi_{m,d} = |\kappa_m||X_d| \min\left(1, \frac{T}{E_{m,d}}\right), \qquad
-E_{m,d} = \operatorname{Re}(\kappa_m X_d),
+w_m = \left|e^{-\kappa_m (\tilde x_d - D)}\right|^{1/3},
 ```
 
-where ``\Phi_{m,d} = |\kappa_m||X_d|`` for ``E_{m,d} \leq 0``,
+along the stretched path ``\tilde x_d(u) = D + L_d \int_0^u s_d(t)\,\mathrm{d}t``. The first rate is
+the change of the logarithm of the field along that path: the decay and the phase of the wave of
+medium ``m``, and the spreading of the field from the conductors. The second rate is the change of
+the logarithm of the stretch, the coefficient of the operator in ``u``. The weight ``w_m`` is the
+cube root of the amplitude of the field, because the error of a second-order element is the
+amplitude times the cube of the change across it. Near the entry of a strong stretch, the second rate
+places the nodes. Where a field decays slowly, the first rate places them toward the wall. The
+layer takes
+
+```math
+N_d = \max\left(N_{\min,d}, \left\lceil \Phi_d(1) \right\rceil\right)
+```
+
+intervals, where ``\mathrm{PPW} = 10/m_h``,
 ``\mathrm{PPW}_m = 10 \operatorname{clamp}\left(\sqrt{0.1|\kappa_m|/a_m}, 1, 3\right)/m_h`` for
-``a_m > 0`` and ``30/m_h`` otherwise, ``m_h`` is `mesh_size_factor`, ``N_{\min,d}`` are the
-overrides `PmlSideLayers`, `PmlTopLayers` and `PmlBottomLayers`, and ``g_d`` are
-`PmlSideGrading`, `PmlTopGrading` and `PmlBottomGrading`. The air takes part only when its
+``a_m > 0`` and ``30/m_h`` otherwise, ``m_h`` is `mesh_size_factor`, and ``N_{\min,d}`` are the
+overrides `PmlSideLayers`, `PmlTopLayers` and `PmlBottomLayers`. The air takes part only when its
 field is excited, which happens when a cable lies in the air or when the exterior of a buried
-cable lies within ``6/a_e`` of the interface, and always for ``a_e = 0``. In a run whose model
+cable lies within ``6/a_e`` of the interface, and always for ``a_e = 0``. A medium that does not
+take part counts its spreading alone, with ``|\kappa_m| = 0`` in the first rate. Its weight ``w_m``
+keeps the decay of its wave, which makes the integral finite at the wall. In a run whose sample
 gives the transverse wavenumbers, the air is also excited for ``a_e < 0``, where the field does not decay in the earth.
-Such a run meshes a layer with at most 300 intervals. When the count ``N_d`` is larger, the
-computation warns with the count asked. For a split side layer, ``N_d`` is the larger count
-of its halves, each with its own ``X_d``.
+Such a run meshes a layer with at most 300 intervals, and warns with the count asked when
+``N_d`` is larger. In a split side layer, each half of the side takes its own
+stretch in the integral.
 
 The physical regions are meshed with triangles and the layers with quadrangles. With the
 resolution radius ``R_r = \max(R_l, L)``, the bulk target ``h_b``, the remote target
@@ -306,6 +302,14 @@ of the interface has the first size ``h_{w,e}``, the growth ratio 1.4 and the th
 ``\min(r_{d,e}, \frac{1}{2}\min_p(|y_p| - r_p - h_p))`` over the buried cables ``p``, with
 ``h_p`` the target of the neighbourhood of the cable. The layer is used when
 ``h_{w,e} < h_{r,e}`` and its thickness is at least ``2 h_{w,e}``.
+
+Before meshing, the native files estimate the triangles of each medium meshed at its remote
+size over the domain, ``N = \frac{16}{\sqrt 3} 2 D^2 (h_{r,a}^{-2} + h_{r,e}^{-2})``. Where
+``N`` exceeds `max_elements`, Gmsh does not write the mesh. The search of a mode then has no
+evaluation at that point, and a computation without modes throws. Where ``a_m \leq 0``, the
+field does not decay in the medium and its decay radius stays ``2 R_r``. A domain within that
+radius takes the wave target ``h_{w,m}`` as the remote size of the medium, and ``N`` grows as
+``|\kappa_m|^2``.
 
 A circular arc of radius ``R`` takes at least ``\max(n_c, 2\pi R/h)`` segments per turn,
 with ``h`` the target of its region and
@@ -417,13 +421,10 @@ mode takes the derivative at its root. The computation keeps what each run retur
 point that the loop evaluates again does not run a second time. The residue then costs no
 run.
 
-With the control `tm_pole`, the loop also seeks the root that issues from the TM pole of the
-interface. Each evaluation of that search is one more run. On a thin buried pair at 251 kHz,
-the coaxial formulation finds that root and the finite-element search finds none. The modal
-matrix of the runs is nearly constant towards the pole there.
-
 A finite-element matrix repeats from one mesh to the next to fewer digits than a formula
-gives. A search cannot converge below that, and `rtol` defaults to ``10^{-5}`` here.
+gives. A search cannot converge below that, and `rtol` defaults to ``10^{-5}`` here. The
+distance of a solved ``\Gamma^2`` from its root is relative to its distance from the nearer
+of the ``\gamma^2`` of the air and of the earth.
 
 ## Computation options
 
@@ -435,6 +436,7 @@ The keywords of `compute(problem, FEM(); kw...)` are the computation options of
 | `mesh_size_factor` | `1.0` | factor ``m_h`` of every native resolution target (larger values coarsen the mesh) |
 | `domain_size_factor` | `2.0` | multiplier ``m_D`` of the earth sizing length for the half-width of the domain |
 | `pml_reflection` | `1e-3` | nominal attenuation target ``R`` of the perfectly matched layer, in the open interval (0, 1) |
+| `max_elements` | `10^7` | largest number of elements that the native files estimate for the mesh of a sample |
 | `workers` | `clamp(Sys.CPU_THREADS ÷ 4, 1, 8)` | number of Gmsh and GetDP processes at once |
 | `solver_threads` | `1` | number of BLAS and OpenMP threads of each GetDP process |
 | `keep_run_directory` | `false` | whether to keep the run directory |
@@ -443,14 +445,14 @@ The keywords of `compute(problem, FEM(); kw...)` are the computation options of
 | `getdp_verbosity` | `2` | GetDP's `-v` level, from 0 to 5 |
 | `overrides` | each at its default | native expert controls by native name |
 | `max_evals` | `40` | largest number of evaluations of the modal matrix in one search |
-| `rtol` | `1e-5` | largest relative distance of a solved ``\Gamma^2`` from its root |
+| `rtol` | `1e-5` | largest relative distance of a solved ``\Gamma^2`` from its root, and largest relative residual of the modal equation at an accepted mode |
 | `step_rtol` | `0.25` | largest distance of a mode from its predictor in an accepted step |
-| `max_halvings` | `4` | largest number of halvings of a step |
-| `tm_pole` | `false` | whether the loop also seeks the root that issues from the TM pole of the interface |
+| `max_halvings` | `4` | largest number of halvings of the step of a mode |
 
-The last five are the controls of the loop of the modes. They are options of a formulation
+The last four are the controls of the loop of the modes. They are options of a formulation
 with a formula in its slot `modes`. A computation without modes refuses them as unknown
-options.
+options. With modes and `trace = true`, the field `trace` of the record keeps the steps of
+the loop by mode and frequency: `relative_step`, `evaluations`, `halvings` and `accepted`.
 
 The factors must be finite and positive, and `workers` and `solver_threads` must be at
 least 1. Each native control must lie inside its range, otherwise `validate` throws an
@@ -498,7 +500,7 @@ copper = Material(:conductor, 1.7241e-8, 1, 0.999994, 20, 0.00393) # [Ω·m], [�
 wire = build(CableDesign, "bare_wire",
     Terminal(:core, Region(:core_metal, Circular(0.0425), copper))) # [m]
 system = build(CableSystem, [wire, wire], [Placement(0.0, -1.0), Placement(1.0, -1.0)];
-    connections = [(core = 1,), (core = 2,)], id = "two_bare_wires", line_length = 1.0)
+    connections = [[:core => 1], [:core => 2]], id = "two_bare_wires", line_length = 1.0)
 frequencies = (10.0 .^ range(-1, 7; length = 101))[[1, 51, 101]] # [Hz]
 problem = LineParametersProblem(system, homogeneous(rho = 0.1); frequencies) # [Ω·m]
 result = compute(problem, FEM())
@@ -526,17 +528,17 @@ eleven finite-element frequencies for eleven of the reference cases:
 
 | Case | ``e_Z`` | ``e_Y`` |
 | --- | --- | --- |
-| `two_bare_wires` | 0.0632 % | 0.0649 % |
-| `two_insulated_wires` | 0.0631 % | 0.0446 % |
+| `two_bare_wires` | 0.0628 % | 0.0645 % |
+| `two_insulated_wires` | 0.0627 % | 0.0446 % |
 | `coaxial_circular_strands` | 4.64 % | 10.5 % |
 | `coaxial_rectangular_strands` | 4.92 % | 10.6 % |
-| `overhead_bare_wires` | 0.0559 % | 0.0536 % |
-| `mixed_bare_wires` | 0.0535 % | 0.0327 % |
-| `one_bare_wire` | 0.0531 % | 0.0274 % |
+| `overhead_bare_wires` | 0.0655 % | 0.0574 % |
+| `mixed_bare_wires` | 0.0627 % | 0.0327 % |
+| `one_bare_wire` | 0.0627 % | 0.0198 % |
 | `one_insulated_sector` | 0.811 % | 1.23 % |
 | `milliken_solid_segments` | 2.67 % | 40.3 % |
 | `three_insulated_sectors` | 5.78 % | 40.6 % |
-| `three_cores_steel_pipe` | 0.0487 % | 0.135 % |
+| `three_cores_steel_pipe` | 0.053 % | 0.134 % |
 
 The differences in the coaxial cases result from the different representations of the cable
 in the two models:

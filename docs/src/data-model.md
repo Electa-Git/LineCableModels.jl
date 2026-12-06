@@ -359,7 +359,7 @@ pair = @system "pair" line_length = 1000.0 begin
     @at wire (0.1, -1.0) core = 2 # [m]
 end
 same = build(CableSystem, [wire, wire], [Placement(0.0, -1.0), Placement(0.1, -1.0)];
-    connections = [(core = 1,), (core = 2,)], id = "pair", line_length = 1000.0) # [m]
+    connections = [[:core => 1], [:core => 2]], id = "pair", line_length = 1000.0) # [m]
 pair.terminals == same.terminals && pair.placements == same.placements
 ```
 

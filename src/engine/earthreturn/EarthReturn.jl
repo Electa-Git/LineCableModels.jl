@@ -18,7 +18,7 @@ using ..Engine: AbstractEarthReturn, CoaxialInput, LineParametersProblem,
                 SommerfeldIntegral,
                 factorize!, i0m1, integrate, ε₀, μ₀
 import ..Engine: domain, impedance!, potential!, to_buffer!, from_buffer,
-                 initialize_buffers, modal!, Λ
+                 initialize_buffers, modal!, Λ, source_wavenumber
 using IntervalSets: (..)
 using LinearAlgebra: BlasInt, ldiv!
 using SpecialFunctions: besselix, besselkx, besselk
@@ -46,6 +46,9 @@ struct Formula{ID, O <: FormulationOptions} <: AbstractEarthReturn
         return new{ID, O}(options)
     end
 end
+
+# A formula that does not read the longitudinal wavenumber prescribes none.
+source_wavenumber(::Formula) = ()
 
 """
 $(TYPEDSIGNATURES)

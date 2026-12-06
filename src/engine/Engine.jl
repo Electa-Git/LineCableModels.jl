@@ -18,10 +18,10 @@ using ..Commons: AbstractFormulation, AbstractBackend, FormulationOptions,
 using ..Materials: Material
 using ..Earth: EarthLayer, EquivalentEarthLayer, EarthModel
 using ..BaseGeometry: Placement, support, istangent
-using ..DataModel: CONDUCTOR, CableSystem, Circular, make_blueprint
+using ..DataModel: CableSystem, Circular, make_blueprint
 using IntervalSets: ClosedInterval
 using LinearAlgebra: BlasFloat, BlasInt, Diagonal, Eigen, Hermitian, I, LAPACK, LU,
-                     SingularException, checksquare, cond, diag, dot, eigen, isposdef!,
+                     SingularException, checksquare, diag, dot, eigen, isposdef!,
                      ldiv!, lu!, mul!, norm, opnorm, tr
 using QuadGK: alloc_segbuf, quadgk
 using SpecialFunctions: besselix, besseljx
@@ -37,7 +37,9 @@ export LineParametersProblem, CoaxialFormulation, FEM, LCMBackend, GmshBackend,
 export @formulation, @air, @earth, @mixed
 export bundle!, eliminate!, factorize!, transposition!, reductions
 export SommerfeldIntegral, integrate
-public CoaxialInput, domain, solve!, modal!, root, Λ, i0m1, Γx
+public CoaxialInput, domain, solve!, solve, modal!, root, roots, objective, secant, newton,
+       Λ,
+       i0m1, source_wavenumber
 public InternalImpedance, InsulationImpedance, InsulationAdmittance, SemiconAdmittance,
        EarthReturn, Shunt, Resistivity, EarthProperties, Modes
 
@@ -136,7 +138,6 @@ formula of the formulation.
 | `mD` | the product ``m D`` of the deepest layer | \\[dimensionless\\] | `input`, `problem` |
 | `Δθ` | the distance of the temperature from `T0` of each conductor material | \\[K\\] | `problem` |
 | `wall` | ``(r_\\mathrm{ex} - r_\\mathrm{in}) / (r_\\mathrm{ex} + r_\\mathrm{in})`` of each tube with a hole | \\[dimensionless\\] | `input` |
-| `order` | the highest harmonic order of the field around each member that the recipes keep | \\[dimensionless\\] | `options` |
 
 The key `mD` bounds the product ``m D``, where
 
@@ -208,11 +209,11 @@ recipe of the earth step, and it takes `buffers, input, media, s` after `P`.
 function potential! end
 
 """
-$(TYPEDSIGNATURES)
+    to_buffer!(formula, buffers, input, media, s)
 
 Move the terms of a formula at one frequency into its block of `buffers`, at the longitudinal
-wavenumber `buffers.Γx[]`. A formula without such terms returns `buffers` unchanged, as this method
-does.
+wavenumber `buffers.Γx[]`. A formula without such terms returns `buffers` unchanged, by the
+method on the formula families.
 
 # Arguments
 
@@ -226,7 +227,7 @@ does.
 
 - `buffers`.
 """
-to_buffer!(::AbstractFormulation, buffers, input, media, s) = buffers
+function to_buffer! end
 
 """
     from_buffer(formula, buffers)
@@ -243,6 +244,27 @@ Return the block of `buffers` that holds the terms of `formula`, keyed by its id
 - The block of the formula, a named tuple of arrays.
 """
 function from_buffer end
+
+"""
+    initialize_buffers(formula, input, buffers)
+
+Add the preallocated arrays that a formula needs to `buffers` once, before the loop over
+frequencies. A formula without arrays of its own returns `buffers` unchanged, by the method
+on the formula families. With arrays of its own, a formula returns `buffers` merged with its block under its
+identifier, which [`from_buffer`](@ref) returns, with the `integral` block of a
+[`SommerfeldIntegral`](@ref), or with both.
+
+# Arguments
+
+- `formula`: formula whose arrays the computation needs.
+- `input`: numerical cable geometry and connections.
+- `buffers`: arrays already allocated.
+
+# Returns
+
+- `buffers`.
+"""
+function initialize_buffers end
 
 """
     modal!(formula, M, buffers, input, media, s)
@@ -268,27 +290,6 @@ formulation writes the modal matrix of the line, `Z − Γx² Y⁻¹`.
 - `M`, with the computed entries \\[Ω/m\\].
 """
 function modal! end
-
-"""
-$(TYPEDSIGNATURES)
-
-Add the preallocated arrays that a formula needs to `buffers` once, before the loop over
-frequencies. A formula without arrays of its own returns `buffers` unchanged, as this method
-does. With arrays of its own, a formula returns `buffers` merged with its block under its
-identifier, which [`from_buffer`](@ref) returns, with the `integral` block of a
-[`SommerfeldIntegral`](@ref), or with both.
-
-# Arguments
-
-- `formula`: formula whose arrays the computation needs.
-- `input`: numerical cable geometry and connections.
-- `buffers`: arrays already allocated.
-
-# Returns
-
-- `buffers`.
-"""
-initialize_buffers(::AbstractFormulation, input, buffers) = buffers
 
 """
     Λ(formula, κ, r, D, D′)
@@ -324,6 +325,42 @@ another direct and image term defines its own method.
 """
 function Λ end
 
+"""
+    source_wavenumber(formula)
+    source_wavenumber(formulation)
+    source_wavenumber(Γ, s)
+
+Return what an earth-return formula or a formulation prescribes for the longitudinal
+wavenumber: `()` for none, a number \\[1/m\\], or the [`EarthLayer`](@ref) of a medium. A
+formula that does not read the longitudinal wavenumber prescribes none. The prescription of a
+coaxial formulation is that of its earth formulas, and the prescription of a finite-element
+formulation is the value of its option `Γ`.
+
+With a complex frequency `s`, return the longitudinal wavenumber that the prescription `Γ`
+gives at `s`. Without a prescription it is zero. Under a value it is that value, and under a
+medium the propagation constant of the medium:
+
+```math
+\\Gamma_x = \\sqrt{\\hat{z} \\hat{y}}, \\qquad \\hat{z} = s \\mu_0 \\mu_r, \\qquad
+\\hat{y} = \\frac{1}{\\rho} + s \\varepsilon_0 \\varepsilon_r,
+```
+
+where ``\\rho`` is the resistivity \\[Ω·m\\], ``\\varepsilon_r`` the relative permittivity
+and ``\\mu_r`` the relative permeability of the medium \\[dimensionless\\].
+
+# Arguments
+
+- `formula`: earth-return formula.
+- `formulation`: coaxial or finite-element formulation.
+- `Γ`: `()` for none, a number \\[1/m\\], or the [`EarthLayer`](@ref) of the medium.
+- `s`: complex frequency \\[1/s\\].
+
+# Returns
+
+- The prescription, or with `s` the longitudinal wavenumber \\[1/m\\].
+"""
+function source_wavenumber end
+
 include("constants/constants.jl")
 include("problem.jl")
 include("input.jl")
@@ -342,7 +379,27 @@ include("formulation.jl")
 include("backends.jl")
 include("result.jl")
 include("assembly.jl")
+include("secant.jl")
+include("newton.jl")
 include("compute.jl")
 include("modal.jl")
+
+# The fallbacks of a formula take the formula families. A formulation has methods of its own,
+# and one called in the form of a formula throws.
+function to_buffer!(
+        ::Union{AbstractInternalImpedance, AbstractInsulationImpedance,
+            AbstractInsulationAdmittance, AbstractSemiconAdmittance, AbstractEarthReturn,
+            AbstractShunt, AbstractResistivity, AbstractEarthProperties, Modes.Formula},
+        buffers, input, media, s)
+    return buffers
+end
+
+function initialize_buffers(
+        ::Union{AbstractInternalImpedance, AbstractInsulationImpedance,
+            AbstractInsulationAdmittance, AbstractSemiconAdmittance, AbstractEarthReturn,
+            AbstractShunt, AbstractResistivity, AbstractEarthProperties, Modes.Formula},
+        input, buffers)
+    return buffers
+end
 
 end

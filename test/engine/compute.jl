@@ -27,7 +27,7 @@ end
         Region(:sheath_jacket, Offset(3e-3), polymer))
     system = build(CableSystem, [design, design],
         [Placement(0.0, -1.0), Placement(1.0, -1.0)];
-        connections = [(core = 1, sheath = 0), (core = 1, sheath = 2)],
+        connections = [[:core => 1, :sheath => 0], [:core => 1, :sheath => 2]],
         id = "two_cables", line_length = 1.0)
     earth = homogeneous(rho = 100)
     problem = LineParametersProblem(system, earth; frequencies = [50.0, 1e4, 1e6])
@@ -142,7 +142,7 @@ end
                  "wire = build(CableDesign, \"wire\", " *
                  "Terminal(:core, Region(:core_metal, Circular(0.01), copper))); " *
                  "system = build(CableSystem, [wire], [Placement(0.0, 10.0)]; " *
-                 "connections = [(core = 1,)], id = \"wire\", line_length = 1.0); " *
+                 "connections = [[:core => 1]], id = \"wire\", line_length = 1.0); " *
                  "problem = LineParametersProblem(system, homogeneous(rho = 100.0); " *
                  "frequencies = [50.0]); " *
                  "try compute(problem, FEM()) catch err; println(sprint(showerror, err)) end"
@@ -184,7 +184,7 @@ end
         end
         # The FEM deviations are the README's status of the file, at its printed precision.
         for (quantity, computed, status) in
-            (("Z", result.Z, 0.000196), ("Y", result.Y, 0.000657))
+            (("Z", result.Z, 0.000174), ("Y", result.Y, 0.000652))
             analytical = rows[("analytical", quantity)]
             scale = maximum(abs(analytical[i, i]) for i in 1:2)
             @test maximum(abs, computed[:, :, 1] - analytical) <= 1e-9 * scale
@@ -201,7 +201,7 @@ end
         design = first(reference.system.designs)
         system = build(CableSystem, [design, design],
             [Placement(0.0, -1.0), Placement(1.0, -6.0)];
-            connections = [(core = 1,), (core = 2,)], id = "two_bare_wires", line_length = 1.0)
+            connections = [[:core => 1], [:core => 2]], id = "two_bare_wires", line_length = 1.0)
         problem = LineParametersProblem(system,
             EarthModel((air, EarthLayer(100.0, 1.0, 1.0, 5.0), bottom));
             frequencies = [50.0, 1.0e4])
@@ -330,12 +330,15 @@ end
                 o) -> @allocated(LineCableModels.Engine.modal!(c, m, b, i, e, w, o)),
             (formulation,), (M,), (buffers,), (input,), (media,), (s,), (options,))) == 0
         # The method with two destinations writes the same matrix and its derivative in Γx,
-        # and it leaves the point as it was. A central difference of ten times its step gives
-        # the same derivative, to the square of that step.
+        # and it leaves the point as it was. A central difference of step Γx/10³ gives the same
+        # derivative, to the square of that step.
         ∂M = similar(M)
         point = copy(κ)
+        # It reads `rtol` of the options of a formulation with modes.
+        modal = LineCableModels.ComputationOptions(Engine.LCMBackend,
+            typeof(CoaxialFormulation(; modes = :fan2009)))
         @test Engine.modal!(
-            formulation, similar(M), ∂M, buffers, input, media, s, options) == M
+            formulation, similar(M), ∂M, buffers, input, media, s, modal) == M
         @test buffers.Γx[] == Γ && κ == point
         wide = map((Γ + Γ / 1000, Γ - Γ / 1000)) do at
             buffers.Γx[] = at
@@ -410,8 +413,8 @@ end
         Region(:core_insulation, Offset(5.0e-3), polymer),
         Terminal(:sheath, Region(:sheath_copper, Tubular(10.0e-3, 20.0e-3), copper)),
         Region(:sheath_jacket, Offset(3.0e-3), polymer))
-    wires = [(core = 1,), (core = 2,)]
-    sheathed = [(core = 1, sheath = 0), (core = 2, sheath = 0)]
+    wires = [[:core => 1], [:core => 2]]
+    sheathed = [[:core => 1, :sheath => 0], [:core => 2, :sheath => 0]]
 
     @testset "one warning for each quantity outside a formula's domain" begin
         @test_logs (:warn,

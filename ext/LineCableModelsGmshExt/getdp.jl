@@ -2,8 +2,8 @@
 $(TYPEDSIGNATURES)
 
 Write the native model data of `model` to `input/model_data.pro` of the run directory at
-`path`, with the mesh and solver controls in `options`. Write also the requested bases to
-`input/bases.pro`.
+`path`, with the mesh and solver controls in `options`. Write also the vacuum permittivity
+and permeability of the package.
 Write ``FEMCircleSegments=segments(τ)``, where ``τ=ConductorGeometryTolerance``.
 Use 17 significant digits for numbers and braces for numerical lists. Each region's mesh
 parameters come from `section`, and passive annuli from `model.layer`. The data have no
@@ -34,14 +34,17 @@ function make_getdp(path::AbstractString, model::FieldModel,
             ("CADGeometryTolerance", 1e-8))
             println(io, name, " = ", @sprintf("%.17g", Float64(number)), ";")
         end
-        for (name, number) in pairs(controls)
+        # The divisions of each region give ConductorThicknessElements to the native files.
+        for (name, number) in pairs(Base.structdiff(controls,
+            NamedTuple{(:ConductorThicknessElements,)}))
             println(io, name, " = ", @sprintf("%.17g", Float64(number)), ";")
         end
         for (name, number) in (("DomainSizeFactor", options.domain_size_factor),
             ("MeshSizeFactor", options.mesh_size_factor),
             ("PmlReflection", options.pml_reflection),
-            ("FEMMumpsForwardErrorBudget", 0.01),
-            ("FEMCircleSegments", segments(controls.ConductorGeometryTolerance)))
+            ("MaxElements", options.max_elements),
+            ("FEMCircleSegments", segments(controls.ConductorGeometryTolerance)),
+            ("Eps0", ε₀), ("Mu0", μ₀))
             println(io, name, " = ", @sprintf("%.17g", Float64(number)), ";")
         end
         radii = [support(design.outer) for design in system.designs]
@@ -79,8 +82,6 @@ function make_getdp(path::AbstractString, model::FieldModel,
             ("MEASUREMENT_LINE", TAGS.measurement_line_base + 1))
             println(io, name, " = ", @sprintf("%.17g", tag), ";")
         end
-        receivers = [Int(model.air[terminal.cable]) for terminal in system.terminals]
-        println(io, "ReceiverInAir() = {", join(receivers, ", "), "};")
         for (name, key) in (("MaterialRegionTags", :tag),
             ("MaterialIsConductor", :conductor), ("MaterialSigma", :σ),
             ("MaterialEpsR", :εr), ("MaterialMuR", :μr), ("MaterialT0", :T0),
@@ -101,8 +102,6 @@ function make_getdp(path::AbstractString, model::FieldModel,
         end
         return
     end
-    write(joinpath(path, "input", "bases.pro"),
-        "RequestedBases() = {" * join(eachindex(model.label), ", ") * "};\n")
     return path
 end
 
@@ -257,8 +256,11 @@ call on the directory continues the count.
 
 # Errors
 
-- Throws `DomainError` when the earth conductivity or a transverse wavenumber of a sample is
-  not finite.
+- Throws `DomainError` when the earth conductivity of a sample is negative or not finite, or
+  when a transverse wavenumber of a sample is not finite. The native files have no perfectly
+  matched layer for an earth whose conductivity is negative.
+- Throws `DomainError` when the native files refuse the mesh of a sample, whose estimate of
+  elements exceeds `options.max_elements`. Gmsh then does not write the mesh.
 - Throws `ErrorException` for a failed process or mesh check. The error gives the frequency,
   run directory, log path, and last twenty log lines.
 - Rethrows `InterruptException` after all processes stop.
@@ -270,8 +272,8 @@ function run_gmsh(path::AbstractString, model::FieldModel, samples,
     labels = length(readdir(joinpath(path, "mesh"))) .+ eachindex(samples)
     meshes = map(labels, samples) do k, sample
         σ = inv(sample.earth.rho)
-        isfinite(σ) || throw(DomainError(σ,
-            "earth conductivity must be finite at frequency $(sample.f) Hz"))
+        isfinite(σ) && σ >= 0 || throw(DomainError(σ,
+            "earth conductivity must be finite and at least zero at frequency $(sample.f) Hz"))
         all(isfinite, sample.κ) ||
             throw(DomainError(sample.κ, "the transverse wavenumbers must be finite"))
         numbers = Pair{String, Float64}["SampleIndex" => k, "FrequencyHz" => sample.f,
@@ -292,19 +294,21 @@ function run_gmsh(path::AbstractString, model::FieldModel, samples,
         (; stem, arguments) = mesh
         folder = joinpath(path, "work", stem)
         mkpath(folder)
-        # Gmsh writes the mesh in the folder of the process. A native file resolves the path of
-        # the metadata from its own folder, `input/getdp`.
+        # Gmsh writes the mesh in the folder of the process.
         return Cmd(
-            `$(Gmsh.gmsh_jll.gmsh()) ../../input/model.geo $arguments -setstring MeshMetadataPath ../../work/$stem/mesh-metadata.txt -2 -o model.msh -v $(options.gmsh_verbosity)`;
+            `$(Gmsh.gmsh_jll.gmsh()) ../../input/getdp/model.geo $arguments -2 -o model.msh -v $(options.gmsh_verbosity)`;
             dir = folder)
     end
     logs = [joinpath(path, "logs", mesh.stem * "-gmsh.log") for mesh in meshes]
     messages = ["mesh: sample $(mesh.k), frequency $(mesh.f) Hz, run directory $path"
                 for mesh in meshes]
     run(commands, logs, messages, options)
-    for (mesh, log, message) in zip(meshes, logs, messages)
+    for (mesh, sample, log, message) in zip(meshes, samples, logs, messages)
         folder = joinpath(path, "work", mesh.stem)
         msh = joinpath(folder, "model.msh")
+        isfile(msh) || throw(DomainError(sample.Γ,
+            "$message: the native files estimate more than max_elements = " *
+            "$(options.max_elements) elements for its mesh, log $log"))
         try
             validate(msh, model)
             voltage_nodes!(msh, model)
@@ -314,8 +318,6 @@ function run_gmsh(path::AbstractString, model::FieldModel, samples,
             error("$message, log $log\n" * sprint(showerror, exception) * "\n$tail")
         end
         mv(msh, joinpath(path, "mesh", mesh.stem * ".msh"))
-        mv(joinpath(folder, "mesh-metadata.txt"),
-            joinpath(path, "logs", mesh.stem * "-mesh-metadata.txt"))
     end
     return meshes
 end
@@ -346,8 +348,9 @@ OpenBLAS libraries for PETSc and MUMPS.
 
 # Errors
 
-- Throws `ErrorException` for a failed process. The error gives the frequency, run
-  directory, log path, last twenty log lines, exit code and signal.
+- Throws `ErrorException` for a failed process, as where MUMPS does not complete the
+  factorization of a sample. The error gives the frequency, run directory, log path, last
+  twenty log lines, exit code and signal.
 - Rethrows `InterruptException` after all processes stop.
 """
 function run_getdp(path::AbstractString, meshes, options::ComputationOptions{GmshBackend})
@@ -365,12 +368,9 @@ function run_getdp(path::AbstractString, meshes, options::ComputationOptions{Gms
         line = ["../../input/getdp/model.pro", "-solve", "LineCableModelsFEMScan",
             "-msh", "../../mesh/$stem.msh", "-name", "../../work/$stem/solver",
             "-v", string(options.getdp_verbosity),
-            "-setstring", "ModelDataPath", "../model_data.pro",
-            "-setstring", "RawDirectory", "results",
-            "-setstring", "BasisListPath", "../bases.pro", arguments...]
+            "-setstring", "RawDirectory", "results", arguments...]
         if options.getdp_verbosity >= 4
-            append!(line, [
-                "-cpu", "-ksp_view", "::ascii_info_detail", "-log_view", ":petsc.log"])
+            append!(line, ["-cpu", "-log_view", ":petsc.log"])
         end
         return addenv(Cmd(`$command $line`; dir = folder),
             "OPENBLAS_NUM_THREADS" => threads, "OPENBLAS_DEFAULT_NUM_THREADS" => threads,
@@ -460,7 +460,7 @@ function post_process!(primitives, path::AbstractString, model::FieldModel{T}, m
             lines = readlines(file)
             length(lines) == 1 || error("$file: expected one completion row")
             parts = split(only(lines), '\t'; keepempty = true)
-            length(parts) == 5 || error("$file: completion row must have five columns")
+            length(parts) == 4 || error("$file: completion row must have four columns")
             entries = Float64[]
             for part in parts
                 number = tryparse(Float64, part)
@@ -468,12 +468,11 @@ function post_process!(primitives, path::AbstractString, model::FieldModel{T}, m
                 isfinite(number) || error("$file: nonfinite completion value: $part")
                 push!(entries, number)
             end
-            entries[1] == 4 || error("$file: completion version must be 4")
-            entries[2] == k || error("$file: completion frequency index does not match $k")
-            isapprox(T(entries[3]), frequency; rtol = 16eps(T), atol = zero(T)) ||
+            entries[1] == k || error("$file: completion frequency index does not match $k")
+            isapprox(T(entries[2]), frequency; rtol = 16eps(T), atol = zero(T)) ||
                 error("$file: completion frequency does not match $frequency Hz")
-            entries[4] == basis || error("$file: completion basis does not match $basis")
-            entries[5] == n || error("$file: completion terminal count does not match $n")
+            entries[3] == basis || error("$file: completion basis does not match $basis")
+            entries[4] == n || error("$file: completion terminal count does not match $n")
             for (key, target) in pairs(primitives)
                 name = replace(String(key), "∂" => "d")
                 file = joinpath(path, "results", "jobs", stem * "-$name.tsv")
@@ -518,7 +517,7 @@ function post_process!(primitives, path::AbstractString, model::FieldModel{T}, m
         lines = readlines(file)
         length(lines) == 1 || error("$file: expected one PML row")
         parts = split(only(lines), '\t'; keepempty = true)
-        length(parts) == 28 || error("$file: PML row must have 28 columns")
+        length(parts) == 11 || error("$file: PML row must have 11 columns")
         entries = Float64[]
         for part in parts
             number = tryparse(Float64, part)
@@ -529,13 +528,13 @@ function post_process!(primitives, path::AbstractString, model::FieldModel{T}, m
         entries[1] == k || error("$file: PML frequency index does not match $k")
         isapprox(T(entries[2]), frequency; rtol = 16eps(T), atol = zero(T)) ||
             error("$file: PML frequency does not match $frequency Hz")
-        if !iszero(entries[19])
+        if !iszero(entries[8])
             @warn "earth too resistive for FEM domain sizing; results not qualified" frequency_hz=frequency
         end
-        if !iszero(entries[6]) || !iszero(entries[7])
+        if !iszero(entries[3]) || !iszero(entries[4])
             @warn "exact transverse cutoff; the transverse problem is singular" frequency_hz=frequency
         end
-        asked, meshed = entries[26:28], entries[13:15]
+        asked, meshed = entries[9:11], entries[5:7]
         if any(asked .> meshed)
             @warn "PML layer meshed with fewer intervals than its design asks; result retained" frequency_hz=frequency (
                 layer => (asked = asked[direction], meshed = meshed[direction])

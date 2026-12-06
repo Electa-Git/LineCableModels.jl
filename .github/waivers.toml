@@ -26,6 +26,16 @@
 # For `naming`, `rule` is `context`, `file` is the file that defines the name and `text` is
 # the name. The entry covers the finding that the name repeats a word of its module path.
 # When the name has no such finding, the check reports the entry as stale and fails.
+#
+# For `absences`, `rule` is `decisions by absence` and `file` is a pattern as for `clones`.
+# The entry covers each finding in a file of the pattern whose lines contain its `text`, with
+# whitespace read as for `vale`. When the check reads a file of the pattern and the entry
+# covers no finding, the check reports the entry as stale and fails.
+#
+# For `values`, `rule` is `typed values` and `file` is a pattern as for `clones` on the file
+# that declares the struct. The `text` is `S.x` for the field `x` of a struct `S`, or `S` for
+# the constructors of `S`. An entry that covers no finding is stale when the check reads a
+# struct of a file of the pattern, and the check then fails.
 
 [[waiver]]
 tool = "clones"
@@ -33,7 +43,7 @@ rule = "clones of every body"
 file = "src/engine/earthreturn/*.jl"
 text = "SommerfeldIntegral("
 kind = "exception"
-reason = "each earth-return formula states its own Sommerfeld integral"
+reason = "each earth-return formula states its own Sommerfeld integral, and the Z and the P callable of one formula write the same symbols of the pair before each states its own"
 
 [[waiver]]
 tool = "vale"
@@ -124,6 +134,22 @@ kind = "misfire"
 reason = "The rule read an adjective, the conjunction or and the relative pronoun whose after a colon as three verb phrases, but the text is one noun phrase defining the keyword, with no verb in a series."
 
 [[waiver]]
+tool = "absences"
+rule = "decisions by absence"
+file = "src/engine/secant.jl"
+text = "=== nothing"
+kind = "misfire"
+reason = "Each comparison tests the result of a call of the argument f or P where the call returns it, the guard's own remedy for a function that finds none; no nothing is an argument or a default of secant, and the guard cannot see the declaration of an argument. The author, 2026-12-01: 'a legitimate usage of comparing with nothing, because it is the product of a calculation that may legitimately result in nothing'."
+
+[[waiver]]
+tool = "absences"
+rule = "decisions by absence"
+file = "src/engine/newton.jl"
+text = "=== nothing"
+kind = "misfire"
+reason = "Each comparison tests the result of a call of the argument f or P where the call returns it, the guard's own remedy for a function that finds none; no nothing is an argument or a default of newton, and the guard cannot see the declaration of an argument. The author, 2026-12-01: 'a legitimate usage of comparing with nothing, because it is the product of a calculation that may legitimately result in nothing'."
+
+[[waiver]]
 tool = "vale"
 rule = "ai-tells.VerbTricolon"
 file = "src/datamodel/builders.jl"
@@ -154,3 +180,59 @@ file = "docs/build/reference.html"
 text = "one component: a part that @at places, or several, as cores(...)... gives them"
 kind = "misfire"
 reason = "The rule read the comma-separated segments after the colon as three parallel verb phrases, but the text is one noun phrase with its alternative (a part that places, or several, as cores(...)... gives them), with two verbs in two relative clauses and no series of verbs."
+
+[[waiver]]
+tool = "values"
+rule = "typed values"
+file = "src/datamodel/parts.jl"
+text = "Stack.items"
+kind = "exception"
+reason = "A stack layers parts of different types (region, terminal, group, repeat) in one ordered sequence, so the vector of its items has an abstract element type by the domain, and the stack is a description walked once by `resolve`, not a value read in the frequency loop that the guard protects."
+
+[[waiver]]
+tool = "values"
+rule = "typed values"
+file = "src/datamodel/parts.jl"
+text = "Assembly.parts"
+kind = "exception"
+reason = "The vector of `Assembly.parts` is abstract in its element type because the parts of one cable, from the inside out, are of different concrete types (Region, Stack, Terminal, Lay and others) and the assembly is a node of a tree that is read once per build, not a field of a frequency loop; the parameter `T` already fixes the numeric type that the guard protects."
+
+[[waiver]]
+tool = "values"
+rule = "typed values"
+file = "src/datamodel/design.jl"
+text = "CableDesign.outer"
+kind = "exception"
+reason = "The outline of a cable is the outline of its last resolved part, a circle, an arc polygon or an ellipse, so a type parameter would make `CableDesign` depend on a resolved value and, since `CableSystem.designs` holds the designs of several cables in one `Vector{CableDesign{T}}`, would leave that field abstract anyway; the field is read only by `support` and `area` at build and validation, outside any frequency loop."
+
+[[waiver]]
+tool = "values"
+rule = "typed values"
+file = "src/datamodel/design.jl"
+text = "CableDesign.regions"
+kind = "exception"
+reason = "The regions of a cable are of different region and cross-section types, so the field is a vector of an abstract element type by the nature of the data, and a parameter bounded by CablePart would fix the same Vector{CablePart{T}} in every design and gain no inference."
+
+[[waiver]]
+tool = "values"
+rule = "typed values"
+file = "src/datamodel/system.jl"
+text = "CableSystem.regions"
+kind = "exception"
+reason = "The regions of a system are the layers of its cables, whose count and cross-section kinds differ from one system to the next and are known only when the designs are given, so the vector has an abstract element type by the data; a parameter for it would always be Vector{CablePart{T}} and gain no inference, and the vector is read once to draw and to build the problem, never in the frequency loop."
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.VerbTricolon"
+file = "ext/LineCableModelsGmshExt/getdp/parameters.pro"
+text = "the fields of the layer decay: the real axis, along which a"
+kind = "misfire"
+reason = "The rule read a colon followed by three comma-separated phrases as three parallel verbs, but the text is a list of two noun phrases, the real axis and the wavenumber q of each medium, with a relative clause on the first."
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.VerbTricolon"
+file = "ext/LineCableModelsGmshExt/getdp/parameters.pro"
+text = "// The layers: 0 the side (air and earth), 1 the top (air), 2 the bottom (earth)."
+kind = "misfire"
+reason = "The rule read three comma-separated items after a colon as three parallel verb phrases, but the text is the key of a three-entry index, each item a layer number followed by its noun phrase and medium, with no verb."

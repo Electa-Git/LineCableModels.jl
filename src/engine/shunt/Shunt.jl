@@ -59,7 +59,7 @@ order of the field around each member of an interior for the potential coefficie
 module Shunt
 
 using DocStringExtensions: TYPEDEF, TYPEDFIELDS, TYPEDSIGNATURES
-import ...Commons: defaults
+import ...Commons: defaults, validate
 using ...Commons: FormulationOptions
 using ..Engine: AbstractShunt
 import ..Engine: potential!

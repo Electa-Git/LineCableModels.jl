@@ -105,10 +105,11 @@ end
 
     @testset "two_insulated_wires gamma" begin
         frequencies = Dict(REFERENCES)["two_insulated_wires"].frequencies
-        # The rows hold Γ_k = j·1.01·2π·f_k/c: the propagation constant of a lossless medium
-        # with εr = 1.01².
+        # The rows hold Γ_k = j·1.01·2π·f_k/c, with c = 299 792 458 m/s. The lossless medium
+        # with εr = 1.01² gives j·1.01·2π·f_k·√(μ₀ε₀), with the μ₀ = 4π·10⁻⁷ H/m of the
+        # package: 2.7e-10 away. The bound 1e-9 of the comparison takes that difference.
         medium = EarthLayer(Inf, 1.0201, 1.0)
-        Γ_k = [Engine.Γx(medium, im * (2π * f)) for f in frequencies]
+        Γ_k = [Engine.source_wavenumber(medium, im * (2π * f)) for f in frequencies]
         gamma = CoaxialFormulation(earth_impedance = :xue2018 => (Γ = medium,),
             earth_admittance = :xue2018 => (Γ = medium,))
         reference = Dict(REFERENCES)["two_insulated_wires"]
@@ -173,7 +174,7 @@ end
             Terminal(:core, Region(:core_metal, Circular(radius), copper)))
         system = build(CableSystem, [design, design],
             [Placement(0.0, -1.0), Placement(1.0, -1.0)];
-            connections = [(core = 1,), (core = 2,)], id = "two_bare_wires", line_length = 1.0)
+            connections = [[:core => 1], [:core => 2]], id = "two_bare_wires", line_length = 1.0)
         reference = LineParametersProblem(system, homogeneous(rho = 0.1); frequencies)
         candidate = compute(reference, formulation; trace = true)
         baseline = compute(reference, CoaxialFormulation(); trace = true)

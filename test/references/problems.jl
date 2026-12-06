@@ -20,7 +20,7 @@ const REFERENCES = let
     cases = [case => LineParametersProblem(
                  build(CableSystem, [design, design],
                      [Placement(0.0, -1.0), Placement(1.0, -1.0)];
-                     connections = [(core = 1,), (core = 2,)], id = case, line_length = 1.0),
+                     connections = [[:core => 1], [:core => 2]], id = case, line_length = 1.0),
                  homogeneous(rho = 0.1); frequencies)
              for (case, design) in wires]
     for (case, strand) in (("coaxial_circular_strands", Circular(1.5e-3)),
@@ -44,7 +44,7 @@ const REFERENCES = let
             Terminal(:armour, Group(Region(:armour_fill, Offset(4.0e-3), air), armour)),
             Region(:armour_jacket, Offset(4.0e-3), polymer))
         system = build(CableSystem, [design], [Placement(0.0, -1.0)];
-            connections = [(core = 1, sheath = 2, armour = 3)], id = case,
+            connections = [[:core => 1, :sheath => 2, :armour => 3]], id = case,
             line_length = 1000.0)
         push!(cases,
             case => LineParametersProblem(system, homogeneous(rho = 100, eps_r = 10);
@@ -55,12 +55,12 @@ const REFERENCES = let
         ("overhead_bare_wires", [Placement(0.0, 1.0), Placement(1.0, 1.0)]),
         ("mixed_bare_wires", [Placement(0.0, 1.0), Placement(1.0, -1.0)]))
         system = build(CableSystem, [design, design], placements;
-            connections = [(core = 1,), (core = 2,)], id = case, line_length = 1.0)
+            connections = [[:core => 1], [:core => 2]], id = case, line_length = 1.0)
         push!(cases,
             case => LineParametersProblem(system, homogeneous(rho = 0.1); frequencies))
     end
     system = build(CableSystem, [design], [Placement(0.0, 10.0)];
-        connections = [(core = 1,)], id = "one_bare_wire", line_length = 1.0)
+        connections = [[:core => 1]], id = "one_bare_wire", line_length = 1.0)
     push!(cases,
         "one_bare_wire" => LineParametersProblem(system, homogeneous(rho = 0.1); frequencies))
     aluminum = Material(:conductor, 2.8264e-8, 1, 1, 20, 0.00429)
@@ -75,7 +75,7 @@ const REFERENCES = let
         Region(:core_insulation, Offset(t), pvc),
         Region(:jacket, Offset(3.0e-3), pvc))
     system = build(CableSystem, [single], [Placement(0.0, -1.0)];
-        connections = [(core = 1,)], id = "one_insulated_sector", line_length = 1.0)
+        connections = [[:core => 1]], id = "one_insulated_sector", line_length = 1.0)
     push!(cases,
         "one_insulated_sector" => LineParametersProblem(system,
             homogeneous(rho = 100, eps_r = 10); frequencies))
@@ -135,9 +135,9 @@ const REFERENCES = let
         Terminal(:pipe, Region(:pipe, Offset(3.0e-3), pipe_steel)),
         Region(:jacket, Offset(5.0e-3), pe))
     for (case, design, connections) in (
-        ("milliken_solid_segments", milliken, [(core = 1, sheath = 2, foil = 3)]),
-        ("three_insulated_sectors", three, [(a = 1, b = 2, c = 3, neutral = 4)]),
-        ("three_cores_steel_pipe", pipe, [(a = 1, b = 2, c = 3, pipe = 4)]))
+        ("milliken_solid_segments", milliken, [[:core => 1, :sheath => 2, :foil => 3]]),
+        ("three_insulated_sectors", three, [[:a => 1, :b => 2, :c => 3, :neutral => 4]]),
+        ("three_cores_steel_pipe", pipe, [[:a => 1, :b => 2, :c => 3, :pipe => 4]]))
         system = build(CableSystem, [design], [Placement(0.0, -1.0)]; connections,
             id = case, line_length = 1.0)
         push!(cases,
@@ -152,7 +152,7 @@ end
 function coaxial_input(design::CableDesign)
     names = unique([row.name for row in design.terminals])
     system = build(CableSystem, [design], [Placement(0.0, -1.0)];
-        connections = [NamedTuple{Tuple(names)}(Tuple(eachindex(names)))],
+        connections = [[name => k for (k, name) in enumerate(names)]],
         id = design.id, line_length = 1.0)
     return LineCableModels.Engine.CoaxialInput(
         LineParametersProblem(system, homogeneous(rho = 100.0); frequencies = [50.0]),

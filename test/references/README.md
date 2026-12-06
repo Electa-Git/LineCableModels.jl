@@ -3,35 +3,33 @@
 Per-unit-length line parameters of the eleven cable systems of this release, computed with the
 earth-return formula `:martins2026` and with FEM. The tests compare the package against them.
 
-One run of this tree, of 2026-11-28, computed the FEM rows of the eleven cases of
+One run of `818194bf3`, of 2026-12-02, computed the FEM rows of the eleven cases of
 `test/references/problems.jl`.
 
 The analytical rows come from `compute(problem, CoaxialFormulation())` at the 101 frequencies
-of the problem, computed at `56ef5788f`.
+of the problem, computed at `5ed1e6646`.
 The case `three_cores_steel_pipe` computes its interior at order 20, the option `order` of
 `:schelkunoff1934`, `:ametani1980` and `:series`. The FEM rows come from the formulation of
 the FEM test of the suite, `FEM(; bundle = false, kron = false, transposition = false)`. They
-hold 11 of the frequencies, and the table gives their run.
+hold 11 of the frequencies.
 
 The build of record is `GetDP_jll` 3.5.1, GetDP's release candidate `getdp_4_0_0_rc2` at its commit
-`c6c73876`, and Gmsh 4.15.2 on x86_64 Linux. On it,
-a second run with one BLAS thread and a run directory's path of the same length reproduces
-every FEM entry exactly. The suite compares them at 1e-6. On another build,
-the suite skips that comparison and warns with both builds.
+`c6c73876`, and Gmsh 4.15.2 on x86_64 Linux. The suite compares the FEM rows at 1e-6 on it.
+On another build, the suite skips that comparison and warns with both builds.
 
-| Case | System | Run |
-|---|---|---|
-| `two_bare_wires` | two copper wires of radius 42.5 mm, 1 m apart, buried 1 m deep in earth of 0.1 Ω·m (εr 1) | `20261128-142358-43ox` |
-| `two_insulated_wires` | the same wires with 1 mm of insulation (εr 2.3) | `20261128-142445-ntwe` |
-| `coaxial_circular_strands` | one coaxial cable with a core of circular strands, buried 1 m deep in earth of 100 Ω·m (εr 10) | `20261128-142535-xp35` |
-| `coaxial_rectangular_strands` | the same cable with a core of rectangular strands | `20261128-142724-gnlk` |
-| `overhead_bare_wires` | two bare copper wires of radius 42.5 mm, 1 m apart, 1 m above earth of 0.1 Ω·m (εr 1) | `20261128-142932-iqtf` |
-| `mixed_bare_wires` | the same wires at (0, 1) m and (1, −1) m, one overhead and one buried | `20261128-143026-ii6h` |
-| `one_bare_wire` | one bare copper wire of radius 42.5 mm, 10 m above earth of 0.1 Ω·m (εr 1) | `20261128-143121-mpal` |
-| `one_insulated_sector` | one aluminum sector core with its PVC insulation and a PVC jacket, buried 1 m deep in earth of 100 Ω·m (εr 10) | `20261128-143214-zcuq` |
-| `milliken_solid_segments` | one 220 kV cable with a core of six solid aluminum segments, buried 1 m deep in earth of 100 Ω·m (εr 10) | `20261128-143315-e8w7` |
-| `three_insulated_sectors` | one 1 kV cable of three aluminum sectors and 30 copper neutral wires, buried 1 m deep in earth of 100 Ω·m (εr 10) | `20261128-143553-z5hc` |
-| `three_cores_steel_pipe` | one 36 kV pipe-type cable of three round aluminum cores in a steel pipe, buried 1 m deep in earth of 100 Ω·m (εr 10) | `20261128-143719-k4wd` |
+| Case | System |
+|---|---|
+| `two_bare_wires` | two copper wires of radius 42.5 mm, 1 m apart, buried 1 m deep in earth of 0.1 Ω·m (εr 1) |
+| `two_insulated_wires` | the same wires with 1 mm of insulation (εr 2.3) |
+| `coaxial_circular_strands` | one coaxial cable with a core of circular strands, buried 1 m deep in earth of 100 Ω·m (εr 10) |
+| `coaxial_rectangular_strands` | the same cable with a core of rectangular strands |
+| `overhead_bare_wires` | two bare copper wires of radius 42.5 mm, 1 m apart, 1 m above earth of 0.1 Ω·m (εr 1) |
+| `mixed_bare_wires` | the same wires at (0, 1) m and (1, −1) m, one overhead and one buried |
+| `one_bare_wire` | one bare copper wire of radius 42.5 mm, 10 m above earth of 0.1 Ω·m (εr 1) |
+| `one_insulated_sector` | one aluminum sector core with its PVC insulation and a PVC jacket, buried 1 m deep in earth of 100 Ω·m (εr 10) |
+| `milliken_solid_segments` | one 220 kV cable with a core of six solid aluminum segments, buried 1 m deep in earth of 100 Ω·m (εr 10) |
+| `three_insulated_sectors` | one 1 kV cable of three aluminum sectors and 30 copper neutral wires, buried 1 m deep in earth of 100 Ω·m (εr 10) |
+| `three_cores_steel_pipe` | one 36 kV pipe-type cable of three round aluminum cores in a steel pipe, buried 1 m deep in earth of 100 Ω·m (εr 10) |
 
 The coaxial cable, from the center out:
 
@@ -106,7 +104,7 @@ and `Y`, at the same 101 frequencies:
 - `Pg`, per cable: the earth-return potential coefficients of the cables from their outer
   surfaces in m/F.
 
-The reference problems of `problems.jl` computed them at `56ef5788f`, with the formulation of
+The reference problems of `problems.jl` computed them at `5ed1e6646`, with the formulation of
 the analytical rows of `matrices.csv`. With the keyword `trace = true`, `compute` returns these
 four matrices in `result.trace`.
 
@@ -137,13 +135,13 @@ with εr 10. Below it lie 10 m of 500 Ω·m with εr 20 and a half-space of 50 �
 rows use the equivalent earth `:xue2021`, of 62.05 Ω·m and relative permittivity −48 962 at that
 frequency.
 
-The FEM row deviates by e_Z 0.0196 % and e_Y 0.0657 %, and the pair by 0.0632 % and 0.0649 % on its
+The FEM row deviates by e_Z 0.0174 % and e_Y 0.0652 %, and the pair by 0.0628 % and 0.0645 % on its
 homogeneous earth. So the field solve computes with the negative permittivity of the equivalent
 layer within the FEM accuracy level. Both computations ran once on this tree.
 The test suite repeats the analytical one alone.
 
-For `one_insulated_sector`, e_Z falls from 0.0567 % (0.1 Hz) to 0.0238 % (158 Hz), then rises to
-0.811 % (10 MHz). Its e_Y is about 1.2 % up to 251 kHz, then falls to 1.02 % at 1.58 MHz. It is
+For `one_insulated_sector`, e_Z falls from 0.0567 % (0.1 Hz) to 0.0235 % (158 Hz), then rises to
+0.812 % (10 MHz). Its e_Y is about 1.2 % up to 251 kHz, then falls to 1.02 % at 1.58 MHz. It is
 1.07 % at 10 MHz.
 
 For `milliken_solid_segments`, e_Y is 36 % from 0.1 Hz to 40 kHz and 40.3 % at 10 MHz, in Y22.
@@ -175,11 +173,11 @@ grows with ω. The scale of e_Y is the largest magnitude on the analytical diago
 of the neutral. That scale grows with ω at every frequency, in proportion to ω below 1 kHz.
 At high frequency, `|Y44| / ω` falls. This fall raises e_Y.
 
-For `three_cores_steel_pipe` at order 20, e_Z decreases from 0.0487 % at 0.1 Hz to 0.0202 % at
-158 Hz, in Z44. It decreases to 0.0168 % at 1 kHz in Z22, then to 0.00299 % at 1.58 MHz in Z11. At
-10 MHz, it reaches 0.0480 % in Z31. Its e_Y stays near 0.134 % from 0.1 Hz to 158 Hz, then drops
+For `three_cores_steel_pipe` at order 20, e_Z decreases from 0.0487 % at 0.1 Hz to 0.0208 % at
+158 Hz, in Z44. It decreases to 0.0147 % at 1 kHz in Z22, then to 0.00352 % at 1.58 MHz in Z11. At
+10 MHz, it reaches 0.0536 % in Z31. Its e_Y stays near 0.134 % from 0.1 Hz to 158 Hz, then drops
 to 0.0748 % at 1 kHz, in Y44. It returns to 0.134 % at 6.31 kHz, stays near it up to 1.58 MHz
-and is 0.128 % at 10 MHz, in Y44. Both deviations lie within the FEM accuracy level of 1 %.
+and is 0.130 % at 10 MHz, in Y44. Both deviations lie within the FEM accuracy level of 1 %.
 
 ## Cable systems of the case scripts
 
@@ -355,7 +353,7 @@ rows of `matrices.csv`. The last column compares with the `fem` rows over the 11
 
 | Formula | Case | Maximum | RMS | Maximum against FEM |
 | --- | --- | --- | --- | --- |
-| `:gary1976` | `overhead_bare_wires` | 0.0285 | 0.00748 | 0.0282 |
+| `:gary1976` | `overhead_bare_wires` | 0.0285 | 0.00748 | 0.028 |
 | `:wedepohl1973` | `two_bare_wires` | 62.2 | 12 | 62.2 |
 | `:wedepohl1973` | `two_insulated_wires` | 61.5 | 11.9 | 61.4 |
 | `:wedepohl1973` | `coaxial_circular_strands` | 0.105 | 0.0202 | 0.109 |
@@ -364,7 +362,7 @@ rows of `matrices.csv`. The last column compares with the `fem` rows over the 11
 | `:saad1996` | `two_insulated_wires` | 0.565 | 0.126 | 0.565 |
 | `:saad1996` | `coaxial_circular_strands` | 0.058 | 0.0113 | 0.0993 |
 | `:saad1996` | `coaxial_rectangular_strands` | 0.0581 | 0.0113 | 0.102 |
-| `:carson1926` | `overhead_bare_wires` | 0.0285 | 0.00422 | 0.0282 |
+| `:carson1926` | `overhead_bare_wires` | 0.0285 | 0.00422 | 0.028 |
 | `:wise1934` | `overhead_bare_wires` | 0.0285 | 0.00422 | 0.0282 |
 | `:pollaczek1926` | `two_bare_wires` | 0.568 | 0.126 | 0.568 |
 | `:pollaczek1926` | `two_insulated_wires` | 0.565 | 0.126 | 0.565 |
@@ -456,7 +454,7 @@ last column compares with the `fem` rows over the 11 FEM frequencies:
 
 | Case | Maximum | RMS | Maximum against FEM |
 | --- | --- | --- | --- |
-| `overhead_bare_wires` | 0.0202 | 0.00297 | 0.0199 |
+| `overhead_bare_wires` | 0.0202 | 0.00297 | 0.0197 |
 
 `:wise1948` is another quantity than `:martins2026`. It is a scalar potential coefficient under a
 longitudinal constant fixed at that of the air. `:martins2026` gives the mean of the integrated vertical

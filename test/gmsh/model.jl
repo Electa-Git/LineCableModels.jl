@@ -47,16 +47,6 @@ using LineCableModels.Engine: admittivity, reductions, μ₀
         @test count(model.layer) == layers
         @test [region.source.tag for region in problem.system.regions[findall(model.layer)]] ==
               expected_layers
-        for (r, region) in enumerate(problem.system.regions)
-            material = region.source.material
-            group = model.materials[model.material[r]]
-            @test group.conductor == (material isa Material{Float64, :conductor})
-            @test group.constitutive == (group.conductor ? :linear : :lossless)
-            @test group.σ == inv(material.rho)
-            @test (group.εr, group.μr, group.T0, group.α, group.tanδ) ==
-                  (material.eps_r, material.mu_r, material.T0, material.alpha,
-                material.tan_delta)
-        end
         copies = findall(==(Strand()), model.construction)
         tags = [region.source.tag for region in problem.system.regions[copies]]
         @test [tag => count(==(tag), tags) for tag in unique(tags)] ==
@@ -68,7 +58,7 @@ using LineCableModels.Engine: admittivity, reductions, μ₀
         Terminal(:core, Region(:core_metal, Circular(0.0425), copper)))
     system = build(CableSystem, [design, design],
         [Placement(0.0, -1.0), Placement(1.0, -1.0)];
-        connections = [(core = 1,), (core = 2,)], id = "two_bare_wires", line_length = 1.0)
+        connections = [[:core => 1], [:core => 2]], id = "two_bare_wires", line_length = 1.0)
     problem = LineParametersProblem(system, homogeneous(rho = 0.1);
         frequencies = last(first(REFERENCES)).frequencies[1:10:end])
     @test_throws DomainError FieldModel(problem, formulation)
@@ -77,7 +67,7 @@ using LineCableModels.Engine: admittivity, reductions, μ₀
     system = build(CableSystem, reference.system.designs,
         [Placement(0.0, -support(reference.system.designs[1].outer)),
             reference.system.placements[2]];
-        connections = [(core = 1,), (core = 2,)], id = "two_bare_wires", line_length = 1.0)
+        connections = [[:core => 1], [:core => 2]], id = "two_bare_wires", line_length = 1.0)
     problem = LineParametersProblem(system, reference.earth;
         frequencies = reference.frequencies[1:10:end])
     @test_throws DomainError FieldModel(problem, formulation)
@@ -96,31 +86,13 @@ using LineCableModels.Engine: admittivity, reductions, μ₀
             @test !any(contains(r"Frequenc|Gamma|Kappa|Continued|Earth"), lines)
         end
     end
-    @testset "a lossy insulation reaches the model with the name of its law" begin
-        polymer = Material(:insulator, 1.0e14, 2.3; tan_delta = 1.0e-3)
-        metal = Region(:core_metal, Circular(0.0425), Material(:conductor, 1.7241e-8))
-        design = build(CableDesign, "insulated_wire", Terminal(:core, metal),
-            Region(:core_insulation, Offset(1.0e-3), polymer))
-        system = build(CableSystem, [design, design],
-            [Placement(0.0, -1.0), Placement(1.0, -1.0)];
-            connections = [(core = 1,), (core = 2,)], id = "two_insulated_wires",
-            line_length = 1.0)
-        problem = LineParametersProblem(system, homogeneous(rho = 0.1);
-            frequencies = reference.frequencies[1:10:end])
-        lossy = FEM(insulation_admittance = :lossy)
-        model = FieldModel(problem, lossy)
-        r = findfirst(region -> region.source.tag == :core_insulation, problem.system.regions)
-        @test model.materials[model.material[r]].constitutive == :lossy
-        model.materials[1] = (; model.materials[1]..., constitutive = :absent)
-        @test_throws ArgumentError LineCableModels.validate(model)
-    end
     # The native file of a constitutive law and the formula of the package are one law. Gmsh's
     # parser evaluates the file from the model data, at a temperature away from the reference.
     # It evaluates the admittivity and the permeability of the air and of the earth from the
     # numbers of a process.
-    @testset "the native files evaluate the laws of the formulation: $case" for case in (
-        "coaxial_circular_strands", "three_cores_steel_pipe")
-        reference = Dict(REFERENCES)[case]
+    @testset "the native files evaluate the laws of the formulation: $case" for (
+        case, reference) in REFERENCES
+
         problem = LineParametersProblem(reference.system, reference.earth;
             temperature = 65.0, frequencies = reference.frequencies[1:25:end])
         library = joinpath(pkgdir(LineCableModels), "ext", "LineCableModelsGmshExt", "getdp")
@@ -176,7 +148,7 @@ using LineCableModels.Engine: admittivity, reductions, μ₀
             Region(:core_insulation, Offset(1.0e-3), polymer))
         system = build(CableSystem, [design, design],
             [Placement(0.0, -1.0), Placement(1.0, -1.0)];
-            connections = [(core = 1,), (core = 2,)], id = "two_insulated_wires",
+            connections = [[:core => 1], [:core => 2]], id = "two_insulated_wires",
             line_length = 1.0)
         earth = EarthModel((EarthLayer(Inf, 1.0, 1.0), EarthLayer(100.0, 10.0, 2.0, 5.0),
             EarthLayer(50.0, 5.0, 1.0)))

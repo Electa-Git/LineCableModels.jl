@@ -1,5 +1,12 @@
 defaults(::Type{Formula{:series}}) = (order = 0,)
 
+# The highest order is a nonnegative integer.
+function validate(options::FormulationOptions{<:Formula{:series}})
+    options.order >= 0 || throw(DomainError(options.order,
+        "the option order must be a nonnegative integer: the highest harmonic order of the field around a member that the recipes keep"))
+    return options
+end
+
 function (::Formula{:series})(
         r_in::T, r_ex::T, ŷ::Complex{T}, s::Complex{T}) where {T <: Real}
     return iszero(r_in) ? zero(s) : s * log(r_ex / r_in) / (2π * ŷ)

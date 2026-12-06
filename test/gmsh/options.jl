@@ -17,9 +17,6 @@ using LineCableModels.Engine: GmshBackend
         PmlSideLayers = 16,
         PmlTopLayers = 16,
         PmlBottomLayers = 16,
-        PmlSideGrading = log(20),
-        PmlTopGrading = log(20),
-        PmlBottomGrading = log(20),
         ExteriorMeshSizeFactor = 1.0,
         InterfaceRefinementFactor = 1.0,
         ConductorGeometryTolerance = 1e-3,
@@ -52,12 +49,14 @@ using LineCableModels.Engine: GmshBackend
         @test_throws ArgumentError ComputationOptions(GmshBackend, FEM; overrides)
         @test_throws name ComputationOptions(GmshBackend, FEM; overrides)
     end
+    @test_throws "max_elements must be at least 1" ComputationOptions(GmshBackend, FEM;
+        max_elements = 0)
 end
 
 # The controls of the loop of the modes are options of a formulation with modes alone, with
 # the defaults of the Gmsh backend.
 @testset "the options of the Gmsh backend follow the formulation" begin
-    loop = (:max_evals, :rtol, :step_rtol, :max_halvings, :tm_pole)
+    loop = (:max_evals, :rtol, :step_rtol, :max_halvings)
     @test isempty(intersect(keys(defaults(GmshBackend, FEM)), loop))
     modal = typeof(FEM(; modes = :fan2009))
     @test keys(defaults(GmshBackend, modal)) ==

@@ -491,11 +491,6 @@ struct PerforatedShape{
     outer::O
     "Outlines removed from the outer one. They lie inside it, and each lies outside the others."
     holes::H
-    function PerforatedShape(outer::O,
-            holes::H) where {
-            T <: Real, O <: AbstractShape{T}, H <: AbstractVector{<:AbstractShape{T}}}
-        return new{T, O, H}(outer, holes)
-    end
 end
 
 function PerforatedShape(outer::AbstractShape, holes::AbstractVector)
@@ -515,6 +510,7 @@ struct EmptyBoundary
 end
 
 Base.eltype(::AbstractShape{T}) where {T} = T
+Base.eltype(::Offset{T}) where {T} = T
 
 """
     issubset(B::AbstractShape, A::AbstractShape)
@@ -596,7 +592,7 @@ function area(sector::SectorShaped)
     return area(Contour(sector))
 end
 function area(shape::PerforatedShape{T}) where {T}
-    return area(shape.outer) - (sum(area, shape.holes; init = zero(T))::T)
+    return area(shape.outer) - sum(hole -> area(hole)::T, shape.holes; init = zero(T))
 end
 
 """
@@ -846,8 +842,8 @@ second kind.
 The formula also holds for ``b>a``. Polygonal perimeters sum their edges' lengths.
 A layer sums the perimeters of its parallel boundary and its hole.
 """
-perimeter(circle::Circular) = 2π * circle.r
-perimeter(annulus::Tubular) = 2π * (annulus.ri + annulus.ro)
+perimeter(circle::Circular{T}) where {T} = 2T(π) * circle.r
+perimeter(annulus::Tubular{T}) where {T} = 2T(π) * (annulus.ri + annulus.ro)
 perimeter(rectangle::Rectangular) = 2 * (rectangle.w + rectangle.h)
 perimeter(sector::SectorShaped) = perimeter(Contour(sector))
 perimeter(shape::PerforatedShape) = perimeter(Contour(shape))

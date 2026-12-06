@@ -33,7 +33,7 @@ highest harmonic order of the field around each member of an interior for the im
 module InsulationImpedance
 
 using DocStringExtensions: TYPEDEF, TYPEDFIELDS, TYPEDSIGNATURES
-import ...Commons: defaults
+import ...Commons: defaults, validate
 using ...Commons: FormulationOptions
 using ..Engine: AbstractInsulationImpedance
 

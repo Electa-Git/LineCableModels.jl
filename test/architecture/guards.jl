@@ -2275,7 +2275,7 @@ function callee_call(node)
 end
 
 """
-    absences(files, directory)
+    absences(files, directory, waivers)
 
 Decisions by absence: the places where the code of `files` tests `nothing` or `missing`, or
 lets one enter a function.
@@ -2301,6 +2301,14 @@ The guard does not read a returned `nothing`, a `nothing` that the code assigns 
 or stores in a tuple, `x isa Nothing`, or a field typed `Nothing`. It does not read the
 result of a call that the code passes on, as in `g(f(x))`. It does not read another value
 that stands for "none", such as a count of `-1`, a `NaN` or a tuple with its ends reversed.
+
+The argument `waivers` lists the entries of `.github/waivers.toml` whose `tool` is
+`absences` and whose `rule` is `decisions by absence`, as `waivers(path, tool, rule)` reads
+them. An entry covers a hit when the path of its file matches the entry's `file` and the
+lines of the hit contain the entry's `text`. In `file`, `*` stands for any run of characters
+without `/`. In `text` and in the lines, a run of whitespace counts as one space. An entry
+that covers no hit is stale when a path of `files` matches its `file`. The guard reports it
+under the key `"waiver | <file> | <text> | stale"`, with the count 1.
 
 # Failure it prevents
 
@@ -2334,6 +2342,9 @@ a `Nothing` nested deeper in it. It also counts a local that a function assigns 
 an anonymous function inside it tests. It exempts no comparison with `missing` and no
 `ismissing`. It exempts no `isnothing` or `something` that the code passes as a value.
 
+The guard does not count a hit that an entry of `waivers` covers. It does not judge stale an
+entry whose `file` matches no path of `files`.
+
 # A hit asks
 
 Find what the absent value decides at that place.
@@ -2354,10 +2365,14 @@ degenerates, are values of the domain. Do not write a value of the result's type
 tests it, and this guard does not read it. Bring the hit to the maintainers when a vacant
 part has no type of its own, since the maintainers name types. Do the same for a function
 of Julia outside the eight, and for a form in the code without the failure.
+
+The maintainers decide whether such a form takes an entry of `waivers`. Never add an entry.
+Delete a stale entry from `.github/waivers.toml`.
 """
-function absences(files, directory)
+function absences(files, directory, waivers)
     found = Dict{String, Int}()
     trees = [file => parse_source(file) for file in files]
+    uses = zeros(Int, length(waivers))
     # The functions that declare `nothing`, by their last name, and the return annotations
     # that declare it: `R` in `f(x)::R`, `f(x)::R where {T}` and `f(x::T)::R where {T} = …`,
     # a `Union` that names `Nothing`.
@@ -2384,6 +2399,19 @@ function absences(files, directory)
     end
     for (file, tree) in trees
         path = relative(file, directory)
+        lines = readlines(file)
+        # A hit counts unless an entry covers it: the path matches the entry's `file`, and the
+        # lines of the hit contain its `text`.
+        function hit(node, form)
+            span = JuliaSyntax.byte_range(node)
+            first_line,
+            last_line = (JuliaSyntax.source_line(node.source, byte)
+            for byte in (first(span), last(span)))
+            text = collapsed(join(lines[first_line:last_line], " "))
+            covered = findall(w -> occursin(w.pattern, path) && occursin(w.text, text), waivers)
+            uses[covered] .+= 1
+            isempty(covered) && count!(found, string(path, " | ", form))
+        end
         visit(tree) do node
             k = kind(node)
             operands = binary(node)
@@ -2393,13 +2421,13 @@ function absences(files, directory)
                     name = syntax_name(value)
                     name in ABSENT_VALUES || continue
                     name == (:nothing,) && protocol_result(other, functions) && continue
-                    count!(found, string(path, " | comparison"))
+                    hit(node, "comparison")
                 end
             elseif k == K"Identifier" && node.val in (:isnothing, :ismissing, :something)
                 call = callee_call(node)
                 node.val !== :ismissing && call !== nothing && numchildren(call) > 1 &&
                     protocol_result(call[2], functions) && return true
-                count!(found, string(path, " | ", node.val))
+                hit(node, node.val)
             elseif k == K"Identifier" && node.val in (:nothing, :missing)
                 # After the `=` of an argument in a signature, the value is a default. In a
                 # call, the code passes it. An operand of a comparison is neither.
@@ -2410,8 +2438,7 @@ function absences(files, directory)
                 kind(holder) == K"parameters" && (holder = holder.parent)
                 if kind(holder) == K"tuple"
                     after && holder.parent !== nothing && kind(holder.parent) == K"->" &&
-                        holder.parent[1] === holder &&
-                        count!(found, string(path, " | default"))
+                        holder.parent[1] === holder && hit(node, "default")
                 elseif kind(holder) == K"call" && is_prefix_call(holder)
                     signature = holder
                     while signature.parent !== nothing &&
@@ -2422,25 +2449,30 @@ function absences(files, directory)
                     if signature.parent !== nothing &&
                        kind(signature.parent) == K"function" &&
                        signature.parent[1] === signature
-                        after && count!(found, string(path, " | default"))
+                        after && hit(node, "default")
                     elseif !(syntax_name(holder[1]) in EQUALITIES)
-                        count!(found, string(path, " | passed"))
+                        hit(node, "passed")
                     end
                 end
             elseif k == K"::" && syntax_name(last_child(node)) in ABSENT_TYPES &&
                    typed_argument(node)
-                count!(found, string(path, " | argument"))
+                hit(node, "argument")
             elseif k == K"curly"
                 declared = any(declaration -> declaration === node, declarations)
                 for parameter in children(node)[2:end]
                     name = syntax_name(parameter)
                     name in ABSENT_TYPES || continue
                     declared && name in NOTHING_TYPES && continue
-                    count!(found, string(path, " | parameter"))
+                    hit(node, "parameter")
                 end
             end
             return true
         end
+    end
+    for (w, n) in zip(waivers, uses)
+        n == 0 &&
+            any(((file, _),) -> occursin(w.pattern, relative(file, directory)), trees) &&
+            count!(found, string("waiver | ", w.file, " | ", w.text, " | stale"))
     end
     return found
 end
@@ -2501,53 +2533,81 @@ function narrow_floats(directory)
     return found
 end
 
-const UNHYGIENIC = (:tempdir, :mktempdir, :tempname, :homedir)
+const UNHYGIENIC = (:tempdir, :mktempdir, :mktemp, :tempname, :homedir)
 
 """
     file_hygiene(files, directory)
 
-File hygiene: the references in `files` to the functions of Julia that give a temporary
-folder, a temporary path or the home folder.
+File hygiene: the references in `files` to the temporary paths of Julia and to the home
+folder, other than a block that removes its path.
 
 # Measures
 
-Each reference to `tempdir`, `mktempdir`, `tempname` or `homedir`, counted per file and
-name under the key `"<file> | <name>"`. A call counts, and so does the name passed as a
-value or qualified, as in `Base.tempname`. An import, a local or a keyword of that name
+Each reference to `tempdir`, `mktempdir`, `mktemp`, `tempname` or `homedir`, counted per
+file and name under the key `"<file> | <name>"`. A call counts, and so does the name passed
+as a value or qualified, as in `Base.tempname`. An import, a local or a keyword of that name
 counts too, and so do the symbol `:tempdir` and an interpolation in a string.
 
-The guard reads these four names and no other way to the home folder, a temporary folder or
-the source tree. `mktemp`, `expanduser("~")`, `ENV["HOME"]`, `pkgdir` and `@__DIR__` pass.
-It does not read where the package writes.
+The guard reads these five names and no other way to the home folder, a temporary folder or
+the source tree. `expanduser("~")`, `ENV["HOME"]`, `pkgdir` and `@__DIR__` pass. It does
+not read where the package writes. Inside a block, the guard does not read what the code
+writes into the folder. It does not follow the path of the folder after the block either.
 
 # Failure it prevents
 
-A file that the package writes to the home folder or to a temporary folder lies outside the
-path that the caller gives. It also lies outside the `.linecablemodels/<kind>` folder of
-the current directory, where the package writes when the caller does not give a path.
-`directory(problem)` of the Gmsh extension returns the run directory of a problem under
-`.linecablemodels/fem` of the current directory.
+A file that nothing removes builds up in the home folder or in the temporary folder, away
+from the folders where the package writes. On some systems the temporary folder is in
+memory, and a mesh there fills the memory of the machine. `directory(problem)` of the Gmsh
+extension returns the run directory of a problem under `.linecablemodels/fem` of the
+current directory.
 
 # Exemptions
 
-The guard exempts nothing.
+A call of `mktempdir` or `mktemp`, plain or qualified, whose last argument is a `do` block:
+`mktempdir() do path … end`, `mktemp(parent) do path, io … end`. Julia removes the folder or
+the file when the block returns or throws, and when Julia exits during the block.
+
+Such a call counts when it gives the keyword `cleanup`, whatever its value. `mktempdir(f)`
+with a named function counts too: the guard reads only the `do` block, and
+`mktempdir(parent)` has the same form. That call returns a folder that Julia removes only at
+its exit.
 
 # A hit asks
 
-Find what the code writes at that place. Write it to the path that the caller gives, else
-under `.linecablemodels/<kind>` of the current directory. `directory(problem)` does so for
-a run of the Gmsh extension.
+Find what the code writes at that place. Write a result to the path that the caller gives,
+else under `.linecablemodels/<kind>` of the current directory. `directory(problem)` does so
+for a run of the Gmsh extension. Where one step needs a folder of its own, use
+`mktempdir() do path … end` without the keyword `cleanup`. Write the result of the step
+outside that folder.
 
-Do not reach these folders another way. `expanduser("~")`, `ENV["HOME"]` and `pkgdir` pass
-this guard, and they lead to the home folder or to the source tree. Bring the hit to the
-maintainers when the code does not write there.
+A block passes this guard whatever it writes. Keep in its folder only small files that the
+same step reads back. Write a mesh, the output of a solver and a result that the caller asked
+for to the path that the caller gives. Use the path of the folder only inside the block, and
+wait there for every process and task that writes into it.
+
+Do not use `expanduser("~")`, `ENV["HOME"]`, `pkgdir` or `@__DIR__` to write to the home
+folder or into the source tree: they pass this guard. Bring the hit to the maintainers when
+the code does not write at that place.
 """
 function file_hygiene(files, directory)
     found = Dict{String, Int}()
     for file in files
         visit(parse_source(file)) do node
-            kind(node) == K"Identifier" && node.val in UNHYGIENIC &&
-                count!(found, string(relative(file, directory), " | ", node.val))
+            kind(node) == K"Identifier" && node.val in UNHYGIENIC || return true
+            callee = kind(node.parent) == K"." && last_child(node.parent) === node ?
+                     node.parent : node
+            call = callee.parent
+            if node.val in (:mktempdir, :mktemp) && kind(call) == K"call" &&
+               call[1] === callee && kind(last_child(call)) == K"do"
+                cleanup = any(children(call)) do child
+                    any(kind(child) == K"parameters" ? children(child) :
+                        (child,)) do argument
+                        kind(argument) == K"=" && argument[1].val === :cleanup
+                    end
+                end
+                cleanup || return true
+            end
+            count!(found, string(relative(file, directory), " | ", node.val))
             return true
         end
     end
@@ -3347,7 +3407,9 @@ takes the mesh parameters of its outer region by a call, with no copy of that bo
   `function (u) … end` written in it. They are one body.
 - A pair that an entry of `waivers` covers. The entry of `src/engine/earthreturn/*.jl` and
   `SommerfeldIntegral(` covers the methods of the earth-return formulas that build their
-  Sommerfeld integrals, at 146 to 328 tokens.
+  Sommerfeld integrals, at 176 to 342 tokens. The pair can be two formulas, or the Z and the P
+  callable of one formula. The callables of one formula repeat the symbols of the pair, and each
+  has its own integral.
 - An entry whose `file` matches no path of `files`, which the guard does not judge stale.
 
 An admission takes both bodies of the pair. A pair in which one body lacks the `text` of an
@@ -4021,7 +4083,7 @@ loose_parameter(p::Core.TypeofVararg) = isdefined(p, :T) && loose_parameter(p.T)
 loose_parameter(_) = false
 
 """
-    typed_values(tree)
+    typed_values(tree, waivers)
 
 Typed values: the declared type of each field of a package struct, and the types of the
 positional arguments of its constructors.
@@ -4051,6 +4113,19 @@ A parameter does not fix the type of the stored value. `PerforatedShape` declare
 `holes::H` with `H <: AbstractVector{<:AbstractShape}`, and its vector of holes has an
 abstract element type.
 
+The argument `waivers` lists the entries of `.github/waivers.toml` with the `tool` `values`
+and the `rule` `typed values`, as `waivers(path, tool, rule)` reads them. The `text` of
+an entry gives the field `x` of a struct `S` as `S.x`, and the constructors of `S` as `S`.
+An entry covers the hits that its `text` names when a file of those hits matches its `file`.
+The file of a field is the file of a constructor of its struct, where Julia also places the
+constructors that it gives a struct. A constructor that the code calls with written
+parameters, `S{T}(...)`, gives the file as well.
+
+In `file`, `*` stands for any run of characters without `/`, and a path starts at the
+directory of `tree`. An entry that covers no hit is stale when the file of a struct of
+`tree` matches its `file`. The guard reports it under the key
+`"waiver | <file> | <text> | stale"`, with the count 1.
+
 # Failure it prevents
 
 Julia reads a field that admits values of more than one layout through a dispatch at run
@@ -4068,6 +4143,9 @@ The guard does not read a method that the code calls with written parameters,
 `S{T}(...)`. The inner constructors of a parametric struct are such methods, and so is the
 converting constructor that Julia gives it. Keyword arguments are not read either.
 
+The guard does not count a hit that an entry of `waivers` covers. It does not judge stale an
+entry whose `file` matches the file of no struct of `tree`.
+
 # A hit asks
 
 For a field, find what it stores.
@@ -4075,35 +4153,60 @@ For a field, find what it stores.
 - Values of one type: write that type.
 - A value whose type varies from one instance to the next, such as a number, a
   cross-section or a formula. Make its type a parameter of the struct, bounded by the
-  abstract type of those values. `Region{P, M}` types its cross-section and its material
-  that way.
+  abstract type of those values. `Region{T, P, M}` types its cross-section and its
+  material that way.
 - One of a few behaviors that a method selects: make it a parameter with no field.
-  `Packing{L, P}` says with `L` which outline its wires take.
+  `Packing{L, T, P}` says with `L` which outline its wires take.
 
 For a constructor, give each positional argument the type of the values that it accepts. A
 struct without type parameters that stores a field declares an inner constructor.
+
+Some values take no type that these repairs give, such as a value that the type of the
+struct cannot know. Bring such a hit to the maintainers, who decide whether it takes an
+entry of `waivers`. Never add an entry. Delete a stale entry from `.github/waivers.toml`.
 """
-function typed_values(tree::PackageTree)
+function typed_values(tree::PackageTree, waivers)
     found = Dict{String, Int}()
+    uses = zeros(Int, length(waivers))
+    # The paths of the files that declare a struct of the tree.
+    declaring = Set{String}()
+    # A hit counts unless an entry covers it: the entry's `text` names it, and a path of
+    # `paths` matches the entry's `file`.
+    function hit(what, n, text, paths)
+        covered = findall(w -> w.text == text && any(p -> occursin(w.pattern, p), paths),
+            waivers)
+        uses[covered] .+= 1
+        isempty(covered) && (found[what] = get(found, what, 0) + n)
+    end
     for M in tree.modules, (name, value) in definitions(M)
 
         value isa Type || continue
         T = Base.unwrap_unionall(value)
         T isa DataType && isstructtype(T) || continue
         key(what) = string(module_name(tree, M), " | ", name, " | ", what)
+        # Julia places the constructors that it gives a struct at its declaration.
+        constructors = [m for m in Base.methods(value) if m.module in tree.modules]
+        # The file of a struct is the file of its constructors, with those that the code
+        # calls with written parameters.
+        paths = unique(source_name(tree, m)
+        for m in [constructors; collect(Base.methods(T))] if m.module in tree.modules)
+        union!(declaring, paths)
         for (field, F) in zip(fieldnames(T), T.types)
-            loose(F) && count!(found, key(field))
+            loose(F) && hit(key(field), 1, string(name, ".", field), paths)
         end
-        for m in Base.methods(value)
-            m.module in tree.modules || continue
+        for m in constructors
             F = Base.unwrap_unionall(m.sig).parameters[1]
             F isa DataType && F.name === Type.body.name && F.parameters[1] === value ||
                 continue
             untyped = count(p -> upper(p) === Any, Base.unwrap_unionall(m.sig).parameters[2:end])
             untyped == 0 && continue
-            what = key(string("constructor | ", source_name(tree, m)))
-            found[what] = get(found, what, 0) + untyped
+            path = source_name(tree, m)
+            hit(key(string("constructor | ", path)), untyped, string(name), [path])
         end
+    end
+    for (w, n) in zip(waivers, uses)
+        n == 0 && any(p -> occursin(w.pattern, p), declaring) &&
+            (found[string("waiver | ", w.file, " | ", w.text, " | stale")] = 1)
     end
     return found
 end

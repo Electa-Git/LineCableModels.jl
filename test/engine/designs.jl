@@ -387,12 +387,12 @@
         @test [collect(p) for p in input.positions[2:4]] ≈
               [[c * cos(φ), c * sin(φ)] for φ in (0, 2π / 3, 4π / 3)] rtol = 1e-9
         system = build(CableSystem, [cable], [Placement(0.0, -1.0)];
-            connections = [(a = 1, b = 2, c = 3, neutral = 4)], id = "three_sectors",
+            connections = [[:a => 1, :b => 2, :c => 3, :neutral => 4]], id = "three_sectors",
             line_length = 1.0)
         problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
             frequencies = [50.0, 1.0e4])
         @test size(compute(problem, CoaxialFormulation()).Z) == (4, 4, 2)
-        @test_throws "the expansions about their axes diverge above order 0; order = 0 computes them" compute(
+        @test_throws "the expansions about their axes diverge above order 0; `order = 0` in the insulation-impedance formula and in the shunt formula computes them" compute(
             problem, CoaxialFormulation(shunt = :series => (order = 1,)))
     end
 
@@ -409,7 +409,7 @@
                 Terminal(:sheath, Region(:sheath, Offset(1.0e-3), copper)),
                 Region(:jacket, Offset(2.0e-3), polymer))
             system = build(CableSystem, [design], [Placement(0.0, -1.0)];
-                connections = [(core = 1, sheath = 2)], id = "core", line_length = 1.0)
+                connections = [[:core => 1, :sheath => 2]], id = "core", line_length = 1.0)
             return compute(
                 LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
                     frequencies = [50.0, 1.0e3, 1.0e5]),
@@ -443,7 +443,7 @@
                 Terminal(:sheath, Region(:sheath, Offset(1.0e-3), copper)),
                 Region(:jacket, Offset(3.0e-3), polymer))
             system = build(CableSystem, [design], [Placement(0.0, -1.0)];
-                connections = [(core = 1, sheath = 2)], id = "core", line_length = 1.0)
+                connections = [[:core => 1, :sheath => 2]], id = "core", line_length = 1.0)
             return compute(
                 LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
                     frequencies = [50.0, 1.0e3, 1.0e5]),
@@ -602,7 +602,7 @@
               vcat([[0.0, 0.0]], [[d * cos(θ), d * sin(θ)] for θ in θs]) rtol = 1e-12
         @test input.mu_r_ins ≈ ones(7) rtol = 1e-12
         system = build(CableSystem, [design], [Placement(0, -1)];
-            connections = [(core = 1, screen = 0, pipe = 0)], id = "pipe", line_length = 1.0)
+            connections = [[:core => 1, :screen => 0, :pipe => 0]], id = "pipe", line_length = 1.0)
         problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
             frequencies = [50.0])
         # The jackets touch each other and the pipe, in air. Measured against order 80, as the
@@ -854,13 +854,13 @@
             @test [row.name for row in cable.terminals] == names
             at = Placement(0.0, -1.0)
             whole = build(CableSystem, [cable], [at];
-                connections = [NamedTuple{Tuple(names)}(Tuple(eachindex(names)))],
+                connections = [[name => k for (k, name) in enumerate(names)]],
                 id = "whole", line_length = 1.0)
             apart = build(CableSystem,
                 [build(CableDesign, String(name), member.second)
                  for (name, member) in zip(names, members)],
                 [at * place for (place, member) in members];
-                connections = [NamedTuple{(name,)}((k,)) for (k, name) in enumerate(names)],
+                connections = [[name => k] for (k, name) in enumerate(names)],
                 id = "apart", line_length = 1.0)
             results = map((whole, apart)) do system
                 return compute(
@@ -917,10 +917,10 @@
         apart = build(CableSystem,
             [build(CableDesign, String(member.name), member) for (place, member) in members],
             [at * place for (place, member) in members];
-            connections = [(a = 1,), (b = 2,), (c = 3,)], id = "apart", line_length = 1.0)
+            connections = [[:a => 1], [:b => 2], [:c => 3]], id = "apart", line_length = 1.0)
         systems = [apart;
                    [build(CableSystem, [design], [at];
-                        connections = [NamedTuple{names}(Tuple(eachindex(names)))],
+                        connections = [[name => k for (k, name) in enumerate(names)]],
                         id = design.id, line_length = 1.0)
                     for (design, names) in (
                        (first(ducts), (:a, :b, :c)), (last(ducts), (:a, :b, :c)),
@@ -1082,7 +1082,7 @@
                   R rtol = 1e-12
             names = Tuple(row.name for row in design.terminals)
             system = build(CableSystem, [design], [Placement(0.0, -1.0)];
-                connections = [NamedTuple{names}(Tuple(eachindex(names)))],
+                connections = [[name => k for (k, name) in enumerate(names)]],
                 id = design.id, line_length = 1.0)
             result = compute(
                 LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
@@ -1121,7 +1121,7 @@
                 insulation(polymer; t = 4.0e-3),
                 Terminal(:sheath, sheath(copper; t = 1.0e-3)), jacket(polymer; t = 2.0e-3))
             system = build(CableSystem, [hollow], [Placement(0.0, -1.0)];
-                connections = [(core = 1, sheath = 2)], id = "hollow", line_length = 1.0)
+                connections = [[:core => 1, :sheath => 2]], id = "hollow", line_length = 1.0)
             return compute(
                 LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
                     frequencies = [50.0, 1.0e3, 1.0e5]),
@@ -1154,7 +1154,7 @@
             layers = build(CableDesign, "layers", Terminal(:core, inner),
                 Region(:film, Offset(1.0e-6), polymer), Terminal(:tube, outer),
                 Region(:insulation, Offset(5.0e-3), polymer))
-            return map(((merged, (core = 1,)), (layers, (core = 1, tube = 1)))) do case
+            return map(((merged, [:core => 1]), (layers, [:core => 1, :tube => 1]))) do case
                 system = build(CableSystem, [first(case)], [Placement(0.0, -1.0)];
                     connections = [last(case)], id = first(case).id, line_length = 1.0)
                 return compute(

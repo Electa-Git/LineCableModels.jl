@@ -116,7 +116,9 @@ end
     end
 
     @testset "decisions by absence" begin
-        found = Guards.absences(files, directory)
+        record = Guards.waivers(joinpath(directory, ".github", "waivers.toml"), "absences",
+            "decisions by absence")
+        found = Guards.absences(files, directory, record)
         isempty(found) || display(Docs.doc(Guards.absences))
         @test found == Dict{String, Int}()
     end
@@ -198,7 +200,9 @@ end
     end
 
     @testset "typed values" begin
-        found = Guards.typed_values(tree)
+        record = Guards.waivers(joinpath(directory, ".github", "waivers.toml"), "values",
+            "typed values")
+        found = Guards.typed_values(tree, record)
         isempty(found) || display(Docs.doc(Guards.typed_values))
         @test found == Dict{String, Int}()
     end
@@ -361,19 +365,27 @@ end
             "src/listed.jl:85 | ordered | 2 = 2" => 1,
             "src/listed.jl:95 | flipped | 2 = true" => 1,
             "src/listed.jl:95 | typed | 2 = false" => 1)
-        @test Guards.absences(files, directory) == Dict{String, Int}(
+        absent = Dict{String, Int}(
             "src/absence.jl | argument" => 9,
-            "src/absence.jl | comparison" => 11,
             "src/absence.jl | default" => 6,
             "src/absence.jl | ismissing" => 1,
             "src/absence.jl | isnothing" => 5,
             "src/absence.jl | parameter" => 7,
             "src/absence.jl | passed" => 2,
             "src/absence.jl | something" => 1)
+        @test Guards.absences(files, directory, []) ==
+              merge(absent, Dict("src/absence.jl | comparison" => 11))
+        record = Guards.waivers(joinpath(directory, "waivers.toml"), "absences",
+            "decisions by absence")
+        @test Guards.absences(files, directory, record) ==
+              merge(
+            absent, Dict("src/absence.jl | comparison" => 10,
+                "waiver | src/*.jl | hypot( | stale" => 1))
         @test Guards.file_hygiene(files, directory) == Dict{String, Int}(
             "ext/hygiene.jl | homedir" => 1,
             "src/hygiene.jl | homedir" => 1,
-            "src/hygiene.jl | mktempdir" => 1,
+            "src/hygiene.jl | mktemp" => 1,
+            "src/hygiene.jl | mktempdir" => 4,
             "src/hygiene.jl | tempdir" => 1,
             "src/hygiene.jl | tempname" => 1)
         @test Guards.default_tolerances(files, directory) == Dict{String, Int}(
@@ -403,7 +415,7 @@ end
               Dict{String, Int}()
         @test Guards.listed_values(files, directory) == Dict{String, Int}()
         @test Guards.literal_arguments(files, directory) == Dict{String, Int}()
-        @test Guards.absences(files, directory) == Dict{String, Int}()
+        @test Guards.absences(files, directory, []) == Dict{String, Int}()
         @test Guards.file_hygiene(files, directory) == Dict{String, Int}()
         @test Guards.default_tolerances(files, directory) == Dict{String, Int}()
 
@@ -514,24 +526,29 @@ end
               Dict{String, Int}(
             "ValuesProbePlanted | boxed | src/ValuesProbePlanted.jl" => 1,
             "ValuesProbePlanted | boxed_keyword | src/ValuesProbePlanted.jl" => 1)
-        @test Base.invokelatest(Guards.typed_values, planted) == Dict{String, Int}(
+        loose = Dict{String, Int}(
             "ValuesProbePlanted | Blend | x" => 1,
             "ValuesProbePlanted | Either | x" => 1,
             "ValuesProbePlanted | Loose | constructor | src/ValuesProbePlanted.jl" => 1,
-            "ValuesProbePlanted | Loose | x" => 1,
             "ValuesProbePlanted | Nested | x" => 1,
             "ValuesProbePlanted | Nested | y" => 1,
             "ValuesProbePlanted | Open | constructor | src/ValuesProbePlanted.jl" => 1,
             "ValuesProbePlanted | Open | x" => 1,
-            "ValuesProbePlanted | Plain | constructor | src/ValuesProbePlanted.jl" => 3,
             "ValuesProbePlanted | Wide | constructor | src/ValuesProbePlanted.jl" => 1,
             "ValuesProbePlanted | Wide | x" => 1)
+        @test Base.invokelatest(Guards.typed_values, planted, []) == merge(loose,
+            Dict("ValuesProbePlanted | Loose | x" => 1,
+                "ValuesProbePlanted | Plain | constructor | src/ValuesProbePlanted.jl" => 3))
+        record = Guards.waivers(joinpath(planted.directory, "waivers.toml"), "values",
+            "typed values")
+        @test Base.invokelatest(Guards.typed_values, planted, record) ==
+              merge(loose, Dict("waiver | src/*.jl | Wide.y | stale" => 1))
 
         clean, _ = probe("values/clean", "ValuesProbeClean")
         clean_methods = Base.invokelatest(Guards.package_methods, clean)
         @test Base.invokelatest(Guards.boxed_captures, clean_methods, clean) ==
               Dict{String, Int}()
-        @test Base.invokelatest(Guards.typed_values, clean) == Dict{String, Int}()
+        @test Base.invokelatest(Guards.typed_values, clean, []) == Dict{String, Int}()
 
         planted, _ = probe("tags/planted", "TagsProbePlanted")
         planted_methods = Base.invokelatest(Guards.package_methods, planted)

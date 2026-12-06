@@ -59,15 +59,15 @@ function Base.issubset(B::AbstractShape, A::Union{
     return all(curve -> curve ⊆ container, Contour(B).outer)
 end
 
-function Base.issubset(B::AbstractShape, A::Elliptic)
+function Base.issubset(B::AbstractShape, A::Elliptic{T}) where {T}
     container = Contour(A)
     content = Contour(B)
     normals = sort!(
         reduce(vcat,
-            vec([map(curve -> mod(direction(curve, t) - π / 2, 2π), path)
+            vec([map(curve -> mod(direction(curve, t) - T(π) / 2, 2T(π)), path)
                  for t in (0, 1), path in (container.outer, content.outer)]));
         by = nominal)
-    push!(normals, first(normals) + 2π)
+    push!(normals, first(normals) + 2T(π))
     for k in 1:(length(normals) - 1)
         φ = normals[k]
         radius = support(container, φ)
@@ -144,7 +144,15 @@ Return whether ``B⊆A.outer`` and `B` lies apart from every hole of `A`, by `is
 Lengths are in \\[m\\].
 """
 function Base.issubset(B::AbstractShape, A::PerforatedShape)
-    return B ⊆ A.outer && all(hole -> isdisjoint(B, hole), A.holes)
+    # Inference knows each hole only as an `AbstractShape`. A direct call makes Julia
+    # compile `isdisjoint` for those abstract types. That code calls functions of Base, such
+    # as `float`, on numbers of abstract type. A package such as StaticArrays or Makie adds
+    # methods to them, and Julia then discards that code and its precompiled copy. Julia
+    # infers no call of a function read from a `Ref{Any}`, so it compiles `isdisjoint` at
+    # run time for the concrete types alone. `test/workload.jl` fails on a recompiled method
+    # of the package.
+    return B ⊆ A.outer &&
+           all(hole -> Ref{Any}(isdisjoint)[](B, hole)::Bool, A.holes)
 end
 
 """
@@ -168,11 +176,9 @@ $(TYPEDSIGNATURES)
 Map the curves' coordinates \\[m\\], radii \\[m\\], angles \\[rad\\] and normal offsets \\[m\\] of `shape` by ``x\\mapsto f(x)``.
 """
 function Base.map(f, shape::ArcPolygon)
-    outer = similar(shape.outer)
-    for (k, curve) in enumerate(shape.outer)
-        outer[k] = map(f, curve)
-    end
-    return ArcPolygon(outer)
+    outer = [map(f, curve) for curve in shape.outer]
+    T = mapreduce(eltype, promote_type, outer)
+    return ArcPolygon{T}(Vector{Curve{T}}(outer))
 end
 
 """
@@ -200,7 +206,7 @@ contour has no holes.
 """
 function Contour(circle::Circular{T}) where {T}
     c = circle.at
-    outer = Curve{T}[Arc(Placement(c.x, c.y, c.φ + T(k * π / 2)), circle.r, T(π / 2))
+    outer = Curve{T}[Arc(Placement(c.x, c.y, c.φ + k * T(π) / 2), circle.r, T(π) / 2)
                      for k in 0:3]
     return Contour{T}(outer, Vector{Curve{T}}[])
 end
@@ -265,8 +271,8 @@ function Contour(sector::SectorShaped{T}) where {T}
         y = d * sin(α) - (g + ρ) * cos(α)
         upper = c((x, y))
         lower = c((x, -y))
-        upper_back = Arc(Placement(upper..., c.φ + β), ρ, α + π / 2 - β)
-        lower_back = Arc(Placement(lower..., c.φ - α - π / 2), ρ, α + π / 2 - β)
+        upper_back = Arc(Placement(upper..., c.φ + β), ρ, α + T(π) / 2 - β)
+        lower_back = Arc(Placement(lower..., c.φ - α - T(π) / 2), ρ, α + T(π) / 2 - β)
         if nominal(sector.ri) > zero(nominal(sector.ri))
             d = sqrt((sector.ri + ρ)^2 - (g + ρ)^2)
             x = d * cos(α) + (g + ρ) * sin(α)
@@ -274,11 +280,11 @@ function Contour(sector::SectorShaped{T}) where {T}
             upper = c((x, y))
             lower = c((x, -y))
             γ = α - asin((g + ρ) / (sector.ri + ρ))
-            upper_base = Arc(Placement(upper..., c.φ + α + π / 2),
-                ρ, γ + π / 2 - α)
+            upper_base = Arc(Placement(upper..., c.φ + α + T(π) / 2),
+                ρ, γ + T(π) / 2 - α)
             inner = Arc(Placement(c.x, c.y, c.φ + γ), sector.ri, -2γ)
             lower_base = Arc(Placement(lower..., c.φ + π - γ),
-                ρ, γ + π / 2 - α)
+                ρ, γ + T(π) / 2 - α)
             return Contour{T}(
                 Curve{T}[outer, upper_back,
                     Segment(upper_back(1), upper_base(0)), upper_base, inner, lower_base,
@@ -286,7 +292,7 @@ function Contour(sector::SectorShaped{T}) where {T}
                 Vector{Curve{T}}[])
         end
         tip = c((sector.apex + ρ / sin(α), zero(ρ)))
-        tip_arc = Arc(Placement(tip..., c.φ + α + π / 2), ρ, π - sector.span)
+        tip_arc = Arc(Placement(tip..., c.φ + α + T(π) / 2), ρ, π - sector.span)
         return Contour{T}(
             Curve{T}[outer, upper_back,
                 Segment(upper_back(1), tip_arc(0)), tip_arc,
@@ -323,7 +329,7 @@ bound.
 function Contour(shape::PerforatedShape{T}) where {T}
     contour = Contour(shape.outer)
     holes = copy(contour.holes)
-    append!(holes, [Contour(hole).outer for hole in shape.holes])
+    append!(holes, [(Contour(hole)::Contour{T}).outer for hole in shape.holes])
     return Contour{T}(contour.outer, holes)
 end
 
@@ -336,8 +342,8 @@ Semi-axes and center coordinates are in \\[m\\].
 """
 function Contour(ellipse::Elliptic{T}) where {T}
     return Contour{T}(
-        Curve{T}[EllipticArc(ellipse.at, ellipse.a, ellipse.b, T(k * π / 2),
-                     T(π / 2)) for k in 0:3],
+        Curve{T}[EllipticArc(ellipse.at, ellipse.a, ellipse.b, k * T(π) / 2,
+                     T(π) / 2) for k in 0:3],
         Vector{Curve{T}}[])
 end
 

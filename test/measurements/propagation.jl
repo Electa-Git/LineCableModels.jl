@@ -2,7 +2,7 @@ function cases(; r_wire = 0.0425, t_ins = 1.0e-3, eps_ins = 2.3, rho_cu = 1.7241
         rho_earth_w = 0.1, x2 = 1.0, r_strand = 1.5e-3, w_strand = 3.0e-3,
         t_xlpe = 8.0e-3, mu_steel = 36.6326, rho_earth_c = 100.0, eps_earth_c = 10.0,
         temperature = 20.0, frequencies = last(first(REFERENCES)).frequencies[1:10:end],
-        connections = [(core = 1,), (core = 2,)], split_wire = false)
+        connections = [[:core => 1], [:core => 2]], split_wire = false)
     copper = Material(:conductor, rho_cu, 1, 1, 20, 0.00393)
     library_copper = Material(:conductor, rho_cu, 1, 0.999994, 20, 0.00393)
     insulation = Material(:insulator, 1.97e14, eps_ins)
@@ -24,12 +24,13 @@ function cases(; r_wire = 0.0425, t_ins = 1.0e-3, eps_ins = 2.3, rho_cu = 1.7241
                 Region(:core_insulation, Offset(t_ins), insulation)),
             build(CableDesign, "insulated_wire", metal2,
                 Region(:core_insulation, Offset(t_ins), insulation)))]
-    result = [case => LineParametersProblem(
-                  build(CableSystem, [a, b],
-                      [Placement(0.0, -1.0), Placement(x2, -1.0)];
-                      connections, id = case, line_length = 1.0),
-                  homogeneous(rho = rho_earth_w); frequencies, temperature)
-              for (case, (a, b)) in wires]
+    result = Pair{String, LineParametersProblem}[case => LineParametersProblem(
+                                                     build(CableSystem, [a, b],
+                                                         [Placement(0.0, -1.0),
+                                                             Placement(x2, -1.0)];
+                                                         connections, id = case, line_length = 1.0),
+                                                     homogeneous(rho = rho_earth_w); frequencies, temperature)
+                                                 for (case, (a, b)) in wires]
     for (case, strand) in (("coaxial_circular_strands", Circular(r_strand)),
         ("coaxial_rectangular_strands", Rectangular(w_strand, w_strand)))
         courses = [Lay(Helix(LayRatio(12)),
@@ -51,7 +52,7 @@ function cases(; r_wire = 0.0425, t_ins = 1.0e-3, eps_ins = 2.3, rho_cu = 1.7241
             Terminal(:armour, Group(Region(:armour_fill, Offset(4.0e-3), air), armour)),
             Region(:armour_jacket, Offset(4.0e-3), polymer))
         system = build(CableSystem, [design], [Placement(0.0, -1.0)];
-            connections = [(core = 1, sheath = 2, armour = 3)], id = case,
+            connections = [[:core => 1, :sheath => 2, :armour => 3]], id = case,
             line_length = 1000.0)
         push!(result,
             case => LineParametersProblem(system,
@@ -215,7 +216,7 @@ end
         end
         results = map(designs) do design
             system = build(CableSystem, [design], [Placement(0.0, -1.0)];
-                connections = [(core = 1, sheath = 2)], id = "bare", line_length = 1.0)
+                connections = [[:core => 1, :sheath => 2]], id = "bare", line_length = 1.0)
             problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
                 frequencies = [50.0, 1.0e5])
             compute(problem, CoaxialFormulation())
@@ -265,7 +266,7 @@ end
                                 Repeat(CircularPattern(6; r = 3.0e-3),
                                     Region(:w, Circular(rw), copper)))))))
             system = build(CableSystem, [design], [Placement(0.0, 10.0)];
-                connections = [(core = 1,)], id = "bare_stranded", line_length = 1.0)
+                connections = [[:core => 1]], id = "bare_stranded", line_length = 1.0)
             problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
                 frequencies = [50.0, 1.0e5])
             compute(problem, CoaxialFormulation())
@@ -303,7 +304,7 @@ end
     end
 
     @testset "Repeated source" begin
-        connections = [(core = 1,), (core = 1,)]
+        connections = [[:core => 1], [:core => 1]]
         one_source = compute(
             last(first(cases(; connections,
                 r_wire = measurement(0.0425, 1e-4)))), formulation)
@@ -349,7 +350,7 @@ end
                   Measurements.uncertainty(r_e) == Measurements.uncertainty(r)
         for r_e in input.r_ex[1:3])
         system = build(CableSystem, [design], [Placement(0, -1)];
-            connections = [(a = 1, b = 2, c = 3, pipe = 4)], id = "pipe", line_length = 1.0)
+            connections = [[:a => 1, :b => 2, :c => 3, :pipe => 4]], id = "pipe", line_length = 1.0)
         problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
             frequencies = [50.0, 1.0e3, 1.0e5])
         for order in (0, 20)
@@ -381,7 +382,7 @@ end
                 Terminal(:pipe, Region(:pipe, Offset(3.0e-3), steel)),
                 Region(:coating, Offset(5.0e-3), polymer))
             system = build(CableSystem, [design], [Placement(0.0, -1.0)];
-                connections = [(a = 1, pipe = 2)], id = "stranded", line_length = 1.0)
+                connections = [[:a => 1, :pipe => 2]], id = "stranded", line_length = 1.0)
             problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
                 frequencies = [50.0])
             return compute(problem,

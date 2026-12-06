@@ -84,9 +84,9 @@ macro at(part, coordinates)
     return :($Placement($(map(esc, coordinates.args)...)) => $(esc(part)))
 end
 macro at(design, coordinates, connection...)
-    indices = [Expr(:kw, line.args[1], esc(line.args[2])) for line in connection]
+    indices = [:($(QuoteNode(line.args[1])) => $(esc(line.args[2]))) for line in connection]
     return :(($Placement($(map(
-        esc, coordinates.args)...)) => $(esc(design))) => $(Expr(:tuple, Expr(:parameters, indices...))))
+        esc, coordinates.args)...)) => $(esc(design))) => $(Expr(:vect, indices...)))
 end
 
 """
@@ -231,8 +231,9 @@ macro trefoil(design, coordinates, assignments...)
     return :(let design = $(esc(design))
         broadcast(
             (placement,
-                indices...) -> (placement => design) => NamedTuple{$(Tuple(a.args[1]
-            for a in terminals))}(indices),
+                indices...) -> (placement => design) => collect(Pair.(
+                $(Tuple(a.args[1]
+                for a in terminals)), indices)),
             $trefoil(design; $(formation...), at = $Placement($(map(esc, coordinates.args)...))),
             $(map(a -> esc(a.args[2]), terminals)...))
     end)
@@ -290,8 +291,9 @@ macro flat(design, coordinates, assignments...)
     return :(let design = $(esc(design))
         broadcast(
             (placement,
-                indices...) -> (placement => design) => NamedTuple{$(Tuple(a.args[1]
-            for a in terminals))}(indices),
+                indices...) -> (placement => design) => collect(Pair.(
+                $(Tuple(a.args[1]
+                for a in terminals)), indices)),
             $flat(design; $(formation...), at = $Placement($(map(esc, coordinates.args)...))),
             $(map(a -> esc(a.args[2]), terminals)...))
     end)
@@ -553,8 +555,8 @@ own. Core ``k = 0, \\ldots, n - 1`` of ``n`` names lies at the angle
 
 - The design throws `DomainError` when two cores overlap.
 """
-function cores(member::Terminal; r::Real, names, start_angle::Real = 0)
-    angles = start_angle .+ 2π .* (0:(length(names) - 1)) ./ length(names)
+function cores(member::Terminal{T}; r::Real, names, start_angle::Real = 0) where {T}
+    angles = start_angle .+ 2T(π) .* (0:(length(names) - 1)) ./ length(names)
     return Tuple(Placement(r * cos(φ), r * sin(φ), φ) => Terminal(name, member.part)
     for (name, φ) in zip(names, angles))
 end
@@ -648,12 +650,12 @@ centers lie on the vertices of an equilateral triangle of side `spacing`, at ``9
 
 - Throws `DomainError` when `spacing` is less than the outer diameter of `design`.
 """
-function trefoil(design::CableDesign; spacing::Real, at::Placement = Placement(0, 0))
+function trefoil(design::CableDesign{T}; spacing::Real, at::Placement = Placement(0, 0)) where {T}
     radius = support(design.outer)
     spacing + tolerance(radius) >= 2radius || throw(DomainError(spacing,
         "a trefoil of the cable $(design.id) takes a spacing of at least its outer " *
         "diameter, $(2radius) m"))
-    course = placements(CircularPattern(3; r = spacing / sqrt(3), start_angle = π / 2),
+    course = placements(CircularPattern(3; r = spacing / sqrt(3), start_angle = T(π) / 2),
         Circular(radius))
     return [at * Placement(member.x, member.y) for member in course.placements]
 end

@@ -14,7 +14,7 @@ The members of a cable that has no conductor around them count as cables.
 
 $(TYPEDFIELDS)
 """
-struct CoaxialInput{T <: Real, L <: AbstractVector{<:Material{T}}}
+struct CoaxialInput{T <: Real}
     "Cable of each conductor."
     cable::Vector{Int}
     "Conductor index of each conductor in the circuit, `k ≥ 1` or zero."
@@ -44,7 +44,7 @@ struct CoaxialInput{T <: Real, L <: AbstractVector{<:Material{T}}}
     "Outer radius of each dielectric layer \\[m\\]."
     dielectric_r_ex::Vector{T}
     "Material of each dielectric layer."
-    dielectric_material::L
+    dielectric_material::Vector{Union{Material{T, :insulator}, Material{T, :semicon}}}
     "Range of the conductors of each concentric stack."
     stacks::Vector{UnitRange{Int}}
     "Stacks in the interior of each stack with a conductor, empty for a stack without one."
@@ -99,7 +99,8 @@ struct CoaxialInput{T <: Real, L <: AbstractVector{<:Material{T}}}
         system = problem.system
         rows = (r_in = T[], r_ex = T[], material = Material{T, :conductor}[],
             mu_r_ins = T[], dielectric_ranges = UnitRange{Int}[], dielectric_r_in = T[],
-            dielectric_r_ex = T[], dielectric_material = Material{T}[],
+            dielectric_r_ex = T[],
+            dielectric_material = Union{Material{T, :insulator}, Material{T, :semicon}}[],
             stacks = UnitRange{Int}[], members = Vector{Int}[],
             positions = Tuple{T, T}[], interior_ranges = UnitRange{Int}[])
         roots = Int[]
@@ -141,8 +142,7 @@ struct CoaxialInput{T <: Real, L <: AbstractVector{<:Material{T}}}
         (; label, bundles, kept, eliminated, terminals) = reductions(system, options)
         r_ins_ex = [isempty(span) ? outer : dielectric_r_ex[last(span)]
                     for (span, outer) in zip(dielectric_ranges, r_ex)]
-        dielectric_material = collect(
-            Union{map(typeof, rows.dielectric_material)...}, rows.dielectric_material)
+        dielectric_material = rows.dielectric_material
         # The cables that the earth formulas see: the root of a design, or each member of a
         # root without a conductor.
         cables = [(k, row)
@@ -175,7 +175,7 @@ struct CoaxialInput{T <: Real, L <: AbstractVector{<:Material{T}}}
         depths = cumsum([stratum.thickness for stratum in Base.tail(problem.earth.layers)])
         earth_layer = [center > 0 ? 1 : 1 + searchsortedfirst(depths, -center)
                        for center in y]
-        return new{T, typeof(dielectric_material)}(
+        return new{T}(
             cable, connection, label, r_in, r_ex, material,
             r_ins_ex, mu_r_ins, dielectric_ranges, dielectric_r_in,
             dielectric_r_ex, dielectric_material, stacks,

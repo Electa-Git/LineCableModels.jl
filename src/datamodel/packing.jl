@@ -23,18 +23,18 @@ A group without a packing moves nothing, and its contents lie within its contain
 
 $(TYPEDFIELDS)
 """
-struct Packing{L, P <: AbstractCablePart} <: AbstractCablePart
+struct Packing{L, T <: Real, P <: AbstractCablePart{T}} <: AbstractCablePart{T}
     "Wires of the strand: round regions and courses of round wires."
     part::P
-    function Packing{L}(part::P) where {L, P <: AbstractCablePart}
-        return new{L, P}(part)
+    function Packing{L}(part::P) where {L, T <: Real, P <: AbstractCablePart{T}}
+        return new{L, T, P}(part)
     end
 end
 
 Packing(part::AbstractCablePart) = Packing{Circular}(part)
 
 # The fill of the group declares the container, and the packing is its contents.
-function resolve(::Union{EmptyBoundary, AbstractShape}, ::Packing, ::Vector{CablePart})
+function resolve(::Union{EmptyBoundary, AbstractShape}, ::Packing, ::Vector{<:CablePart})
     throw(ArgumentError(
         "a Packing is the contents of a Group, whose fill declares the container of the wires"))
 end
@@ -54,22 +54,31 @@ wires.
   of the resolved wires, each round at the centroid of its outline.
 """
 function resolve(outline::Union{EmptyBoundary, AbstractShape},
-        group::Group{<:Region, <:Packing{L}}, regions::Vector{CablePart}) where {L}
+        group::Group{T, <:Region{T}, <:Packing{L, T}}, regions::Vector{<:CablePart{T}}) where {
+        T <: Real, L}
     container = resolve(outline, group.fill.primitive)
     start = length(regions)
     wires = resolve(outline, group.contents.part, regions).first
     shapes = [regions[index].shape for index in (start + 1):length(regions)]
-    outlines = pack(group.contents, container, shapes, group.fill)
+    # Inference knows the container and the outlines of the wires only as
+    # `AbstractShape{T}`. A direct call makes Julia compile `pack` for those abstract types.
+    # That code calls functions of Base, such as `float`, on numbers of abstract type. A
+    # package such as StaticArrays or Makie adds methods to them, and Julia then discards
+    # that code and its precompiled copy. Julia infers no call of a function read from a
+    # `Ref{Any}`, so it compiles `pack` at run time for the concrete types alone.
+    # `test/workload.jl` fails on a recompiled method of the package.
+    outlines = Ref{Any}(pack)[](
+        group.contents, container, shapes, group.fill)::Vector{<:AbstractShape{T}}
     if outlines !== shapes
         for (k, shape) in enumerate(outlines)
             regions[start + k] = CablePart(regions[start + k].source, shape)
         end
-        wires = pack([centroid(shape) for shape in outlines], wires)
+        wires = pack(NTuple{2, T}[centroid(shape) for shape in outlines], wires)
     end
-    holes = [boundary(regions[start + k].shape)
-             for k in findall(resolve(Bool[], wires))]
+    holes = AbstractShape{T}[boundary(regions[start + k].shape)
+                             for k in findall(resolve(Bool[], wires))]
     push!(regions, CablePart(group.fill, PerforatedShape(container, holes)))
-    return Pair{AbstractCablePart, AbstractShape}(
+    return Pair{AbstractCablePart{T}, AbstractShape{T}}(
         Group(last(regions), Packing{L}(wires)), boundary(container))
 end
 
@@ -87,7 +96,7 @@ end
 boundary(packing::Packing) = boundary(packing.part)
 Base.foreach(f, packing::Packing) = foreach(f, packing.part)
 Base.isempty(packing::Packing) = isempty(packing.part)
-Base.map(f, packing::Packing{L}) where {L} = Packing{L}(map(f, packing.part))
+Base.map(f::F, packing::Packing{L}) where {F, L} = Packing{L}(map(f, packing.part))
 Base.:(==)(a::Packing{L}, b::Packing{L}) where {L} = a.part == b.part
 function Base.hash(packing::Packing{L}, h::UInt) where {L}
     return hash(packing.part, hash(L, hash(:Packing, h)))
@@ -182,7 +191,7 @@ function pack(outline::Contour{T}, wires::Vector{Circular{T}}) where {T}
     for start in 0:11
         places = map(wires) do wire
             iszero(nominal(wire.at.x)) && iszero(nominal(wire.at.y)) && return o
-            θ = (atan(wire.at.y, wire.at.x) - φ) / 2π + start / 72
+            θ = (atan(wire.at.y, wire.at.x) - φ) / 2T(π) + start / 72
             along = (θ - floor(nominal(θ))) * ends[end]
             piece = min(searchsortedfirst(ends, along; by = nominal), length(ends))
             from = ends[piece] - turn(outline.outer[piece]).length
@@ -299,25 +308,28 @@ end
 # placement of its copy in the round strand, which gives its lay. A repeat of one copy
 # inside it moves the wire from there to its place.
 function pack(places::Vector{<:NTuple{2, Real}},
-        repeat::Repeat{<:AbstractVector{<:Placement}, <:CablePart})
-    return Stack(AbstractCablePart[Repeat([Placement(at.x, at.y)],
-                                       Repeat(
-                                           [Placement((popfirst!(places) .-
-                                                       (at.x, at.y))...)],
-                                           repeat.part))
-                                   for at in repeat.pattern])
+        repeat::Repeat{T, <:AbstractVector{Placement{T}}, <:CablePart{T}}) where {T <: Real}
+    return Stack{T}(AbstractCablePart{T}[Repeat([Placement(at.x, at.y)],
+                                             Repeat(
+                                                 [Placement((popfirst!(places) .-
+                                                             (at.x, at.y))...)],
+                                                 repeat.part))
+                                         for at in repeat.pattern])
 end
 function pack(places::Vector{<:NTuple{2, Real}},
-        lay::Lay{<:Helix, <:Repeat{<:AbstractVector{<:Placement}, <:CablePart}})
-    return Stack(AbstractCablePart[Lay(lay.helix, wire)
-                                   for wire in pack(places, lay.part).items])
+        lay::Lay{T, <:Repeat{T, <:AbstractVector{Placement{T}}, <:CablePart{T}}}) where {T <:
+                                                                                         Real}
+    return Stack{T}(AbstractCablePart{T}[Lay(lay.helix, wire)
+                                         for wire in
+                                             pack(places, lay.part).items])
 end
-function pack(places::Vector{<:NTuple{2, Real}}, stack::Stack)
-    return Stack(AbstractCablePart[pack(places, item) for item in stack.items])
+function pack(places::Vector{<:NTuple{2, Real}}, stack::Stack{T}) where {T <: Real}
+    return Stack{T}(AbstractCablePart{T}[pack(places, item) for item in stack.items])
 end
 # A wire that is a region of its own, beside the courses of its strand, lies round at its
 # place.
-function pack(places::Vector{<:NTuple{2, Real}}, wire::CablePart{<:Region, <:Circular})
+function pack(places::Vector{<:NTuple{2, Real}},
+        wire::CablePart{T, <:Region{T}, <:Circular{T}}) where {T <: Real}
     return CablePart(wire.source, Circular(wire.shape.r, Placement(popfirst!(places)...)))
 end
 function pack(::Vector{<:NTuple{2, Real}}, part::AbstractCablePart)

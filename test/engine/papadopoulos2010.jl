@@ -144,6 +144,7 @@ end
     s = complex(0.0, 2π * 50.0)
     Engine.to_buffer!(formulation, buffers, input, media, 50.0, reference.temperature)
     formula = formulation.earth_impedance.earth
+    Engine.to_buffer!(formula, buffers, input, media, s)
     formula(Val(:Z), 1, 1, buffers, input, media, s)
     formula(Val(:Z), 1, 2, buffers, input, media, s)
     @test only(map((f, b, c, m, z) -> @allocated(f(Val(:Z), 1, 1, b, c, m, z)),
@@ -152,6 +153,7 @@ end
         (f, b, c, m, z) -> @allocated(f(Val(:Z), 1, 2, b, c, m, z)),
         (formula,), (buffers,), (input,), (media,), (s,))) == 0
     formula = formulation.earth_admittance.earth
+    Engine.to_buffer!(formula, buffers, input, media, s)
     formula(Val(:P), 1, 1, buffers, input, media, s)
     formula(Val(:P), 1, 2, buffers, input, media, s)
     @test only(map((f, b, c, m, z) -> @allocated(f(Val(:P), 1, 1, b, c, m, z)),

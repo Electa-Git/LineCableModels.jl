@@ -42,7 +42,7 @@ let
 
     placements = trefoil(design; spacing = 2r_ex(design.outer), at = Placement(0.0, -1.0))
     system = build(CableSystem, fill(design, 3), placements;
-        connections = [(core = 2k - 1, sheath = 2k) for k in 1:3], id = "cable_30kv_na2xs2y_630mm2_trefoil",
+        connections = [[:core => 2k - 1, :sheath => 2k] for k in 1:3], id = "cable_30kv_na2xs2y_630mm2_trefoil",
         line_length = 1000.0)
     LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
         temperature = 20.0, frequencies = 10.0 .^ range(-1, 7; length = 101))

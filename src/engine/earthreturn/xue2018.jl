@@ -2,8 +2,9 @@
     Formula(Val(:xue2018); options...)
 
 Impedance and potential coefficients of conductors in a nonmagnetic earth, by the complete field of
-Xue and coauthors [XueEtAl2018](@cite). The voltage refers to infinite depth. The formulation's
-``\\Gamma_x`` takes the place of the modal constant of the source, ``\\Gamma_x = \\mathrm{j} k_v``. The symbols
+Xue and coauthors [XueEtAl2018](@cite). The voltage refers to infinite depth. The longitudinal
+wavenumber ``\\Gamma_x``, `buffers.Γx[]`, takes the place of the modal constant of the source,
+``\\Gamma_x = \\mathrm{j} k_v``. The symbols
 are ``\\kappa_t^2 = \\hat{z}_t \\hat{y}_t - \\Gamma_x^2`` \\[1/m²\\] and
 ``a_t = \\sqrt{\\lambda^2 + \\kappa_t^2}`` \\[1/m\\], the air ``t = 1`` and the earth ``t = 2``. Their equations
 (25) and (31) give:
@@ -30,8 +31,9 @@ the depth of the conductor. A diagonal entry takes ``y_{ii} = r_i``, ``D_{ii} = 
 ``D'_{ii} = \\sqrt{r_i^2 + 4 h_i^2}``.
 
 At ``\\Gamma_x = 0`` the formula is the quasi-TEM form of their equations (33) and (34), and the diagonal
-entry is the prescription of that form. The source solves a modal equation for ``k_v``, and the formula
-reads the prescribed ``\\Gamma_x`` instead. The integrals run on the path of [`SommerfeldIntegral`](@ref), under
+entry is the prescription of that form. The source solves a modal equation for ``k_v``. The formula
+reads ``\\Gamma_x`` instead: the value of its option `Γ`, or a root of the modal equation of the line
+under none. The integrals run on the path of [`SommerfeldIntegral`](@ref), under
 the options `integral` of [`integrate`](@ref). Each cable enters as a filament of its exterior radius. A
 computation warns for a magnetic earth layer.
 
@@ -53,6 +55,7 @@ with `i` the target and `j` the source, and `i == j` the conductor itself.
 Formula(::Val{:xue2018})
 
 defaults(::Type{Formula{:xue2018}}) = (integral = integrate => :quad, Γ = ())
+source_wavenumber(formula::Formula{:xue2018}) = formula.options.Γ
 domain(::Formula{:xue2018}) = (mu_r_earth = 1.0 .. 1.0,)
 
 validate(formula::Formula{:xue2018}, ::typeof(impedance!)) = formula
