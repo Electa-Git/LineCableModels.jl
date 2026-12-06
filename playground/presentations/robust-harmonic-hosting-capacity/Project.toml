@@ -1,0 +1,9 @@
+[deps]
+Bonito = "824d6782-a2ef-11e9-3a09-e5662e0c26f8"
+DelimitedFiles = "8bb1440f-4735-579b-a4ab-409b98df4dab"
+WGLMakie = "276b4fcb-3e11-5398-bf8b-a0c2d153d008"
+
+[compat]
+Bonito = "5"
+DelimitedFiles = "1"
+WGLMakie = "0.13.17"

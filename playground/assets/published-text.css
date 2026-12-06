@@ -1,0 +1,22 @@
+/*
+ * The deck keeps mouse selection and copying, but paints no browsing caret in
+ * read-only text. Only the deck loads this file.
+ *
+ * Editable inputs, textareas and contenteditable="true" take their caret from
+ * the stylesheet of the form controls. This file gives it to the other editable
+ * values of contenteditable.
+ */
+html {
+  caret-color: transparent;
+}
+
+[contenteditable=""],
+[contenteditable="plaintext-only"] {
+  caret-color: auto;
+}
+
+[contenteditable="false"],
+input[readonly],
+textarea[readonly] {
+  caret-color: transparent;
+}

@@ -1,0 +1,244 @@
+/*-- scss:rules --*/
+:root {
+  --r-background-color: var(--lc-bg);
+  --r-main-color: var(--lc-text);
+  --r-heading-color: var(--lc-heading);
+  --r-link-color: var(--lc-link);
+  --r-link-color-hover: var(--lc-focus);
+  --r-selection-background-color: var(--lc-active-bg);
+  --r-selection-color: var(--lc-heading);
+  --lcm-deck-status-height: 34px;
+  --lcm-deck-stage-width: min(100vw, calc((100dvh - var(--lcm-deck-status-height)) * 16 / 9));
+  --lcm-deck-stage-height: calc(var(--lcm-deck-stage-width) * 9 / 16);
+  --lcm-deck-gutter: calc(var(--lcm-deck-stage-width) * 0.024);
+  --lcm-deck-gap: calc(var(--lcm-deck-stage-width) * 0.012);
+  --lcm-deck-font: clamp(14px, calc(var(--lcm-deck-stage-width) * 0.0125), 21px);
+}
+html, body {
+  width: 100%; height: 100%; margin: 0; overflow: hidden;
+  background: var(--lc-sunken-bg);
+}
+.reveal {
+  width: 100vw;
+  height: calc(100dvh - var(--lcm-deck-status-height));
+  color: var(--lc-text); background: var(--lc-sunken-bg);
+  font-family: Lato, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: var(--lcm-deck-font);
+}
+/* The margins center the stage, and each line and border of a slide falls on whole pixels. A transform that centers
+   it moves the slide by a fraction of a pixel, and every line of 1 px then spreads over two at half its contrast.
+   Reveal gives the stage and each slide a perspective for 3D transitions, which the deck turns off. Under a
+   perspective, Chrome resamples each layer that it composites in the frame of a cell, such as an output that
+   scrolls or the editor while its cursor blinks, and that blurs the text of the layer. */
+.reveal .slides {
+  position: absolute; inset: 0;
+  width: var(--lcm-deck-stage-width); height: var(--lcm-deck-stage-height);
+  margin: auto; overflow: hidden; perspective: none;
+  background: var(--lc-bg); border: 1px solid var(--lc-border-soft); box-sizing: border-box;
+}
+.reveal .slides > section {
+  position: absolute; inset: 0; display: none !important; perspective: none;
+  width: 100%; height: 100%; margin: 0; padding: var(--lcm-deck-gutter);
+  overflow: hidden; color: var(--lc-text); background: var(--lc-bg);
+  text-align: left; box-sizing: border-box;
+  grid-template-rows: auto minmax(0, 1fr); align-content: stretch; gap: var(--lcm-deck-gap);
+}
+.reveal .slides > section.present { display: grid !important; }
+/* A slide that does not show lays out, unseen, while a frame of it loads, so that a figure there draws at its size.
+   Once its frames have loaded, it lays out no more: a WebGL canvas that lays out keeps the browser busy, unseen. */
+html:not(.print-pdf) .reveal:not(.overview) .slides > section:not(.present):has(.lcm-live-loading) {
+  display: grid !important; visibility: hidden;
+}
+.reveal .slides > section#title-slide { grid-template-rows: auto auto; align-content: center; }
+.reveal .slides > section > h1, .reveal .slides > section > h2 {
+  margin: 0; color: var(--lc-heading);
+  font-size: calc(var(--lcm-deck-stage-width) * 0.032); line-height: 1.1;
+}
+.reveal h1, .reveal h2, .reveal h3, .reveal h4 {
+  color: var(--lc-heading); font-weight: 700; letter-spacing: -0.02em; text-transform: none;
+}
+.reveal a { color: var(--lc-link); }
+.reveal a:hover { color: var(--lc-focus); }
+.reveal .controls, .reveal .progress { color: var(--lc-link); }
+.reveal .progress { background: var(--lc-border-soft); }
+.reveal > .slide-number, .reveal > .footer, .reveal .slide-menu-button { display: none !important; }
+/* The number of a slide stands in the right corner of its lower margin, larger than the text of the slide. */
+.reveal .slides > section > .slide-number {
+  inset: auto var(--lcm-deck-gutter) 0 auto; z-index: auto;
+  display: grid; align-items: center; height: var(--lcm-deck-gutter); padding: 0;
+  color: var(--lc-muted); background: none;
+  font-family: inherit; font-size: calc(var(--lcm-deck-stage-width) * 0.0175); font-weight: 700; line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.reveal p, .reveal li { line-height: 1.42; }
+.reveal li::marker { color: var(--lc-text); }
+.reveal figcaption { color: var(--lc-muted); }
+.reveal p { margin: 0 0 0.65em; }
+.reveal ul, .reveal ol { margin: 0.35em 0 0.6em 1.25em; }
+.reveal pre {
+  width: 100%; margin: 0; box-shadow: none;
+  border: 1px solid var(--lc-border-soft);
+}
+/* The page of a cell reads the size of the code of its slide from the element of its frame. */
+.reveal pre, .lcm-live-viewport > .lc-widget-frame { font-size: 0.78em; }
+.reveal pre, .reveal code {
+  color: var(--lc-code-text); background: var(--lc-code-bg);
+  font-family: "JuliaMono", "SFMono-Regular", Consolas, monospace;
+}
+.reveal div.sourceCode, .reveal pre.sourceCode, .reveal pre code, .reveal pre.sourceCode code {
+  max-height: none; overflow: visible; box-sizing: border-box;
+}
+.reveal pre code { white-space: pre-wrap; overflow-wrap: anywhere; }
+.reveal .lc-eyebrow {
+  display: block; color: var(--lc-focus);
+  font: 700 0.68em/1.2 "JuliaMono", "SFMono-Regular", Consolas, monospace; letter-spacing: 0.08em;
+}
+.lcm-layout {
+  display: grid; min-width: 0; min-height: 0; height: 100%; gap: var(--lcm-deck-gap);
+}
+.lcm-slot { min-width: 0; min-height: 0; overflow: hidden; box-sizing: border-box; }
+.lcm-slot-panel {
+  display: flex; flex-direction: column; align-items: stretch;
+  padding: var(--lcm-deck-gap); background: var(--lc-panel-bg);
+  border: 1px solid var(--lc-border); border-radius: var(--lc-radius);
+}
+.lcm-slot-panel > * { flex-shrink: 0; }
+.lcm-panel-title { color: var(--lc-heading); font-size: 1.15em; line-height: 1.2; }
+[data-lcm-layout="full-canvas"] { grid-template-columns: minmax(0, 1fr); }
+[data-lcm-layout="balanced"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+[data-lcm-layout="feature-sidebar"] { grid-template-columns: minmax(0, 2fr) minmax(0, 0.85fr); }
+[data-lcm-layout="top-split"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 0.42fr) minmax(0, 1fr);
+}
+[data-lcm-layout="top-split"] > .lcm-slot:first-child { grid-column: 1 / -1; }
+[data-lcm-layout="dashboard-grid"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr));
+}
+[data-lcm-layout="media-story"] { grid-template-columns: minmax(0, 1.55fr) minmax(0, 0.85fr); }
+/* Media uses the available remainder without evicting captions and controls.
+   Live views are never transform-scaled. */
+.lcm-slot img, .lcm-slot svg, .lcm-slot video, .lcm-slot canvas {
+  display: block; max-width: 100%; max-height: 100%; margin: 0; object-fit: contain;
+}
+.lcm-slot-panel > p:has(> img), .lcm-slot-panel > .quarto-figure {
+  flex: 1 1 0; min-height: 0; overflow: hidden;
+}
+.lcm-slot-panel > p > img { width: 100%; height: 100%; }
+.lcm-slot .quarto-figure figure { display: flex; flex-direction: column; height: 100%; margin: 0; }
+.lcm-slot .quarto-figure figure > p { flex: 1; min-height: 0; }
+.lcm-slot .quarto-figure img { width: 100%; height: 100%; }
+.lcm-live-viewport {
+  position: relative; display: grid; width: 100%; height: 100%;
+  min-width: 0; min-height: 0; margin: 0; overflow: hidden;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr); box-sizing: border-box;
+  contain: layout paint; isolation: isolate;
+}
+.lcm-live-viewport > .lc-widget-frame {
+  display: block; grid-area: 1 / 1; width: 100%; height: 100%;
+  max-width: none; max-height: none; min-height: 0; margin: 0; border: 0;
+}
+.lcm-live-placeholder, .lcm-live-wait {
+  display: none; grid-area: 1 / 1; z-index: 1; margin: 0;
+  width: 100%; height: 100%; min-width: 0; min-height: 0;
+  padding: var(--lcm-deck-gap); place-content: center; text-align: center;
+  box-sizing: border-box; background: var(--lc-panel-bg);
+}
+/* The placeholder of a cell is its own source, where the live card stands, or, when echo is false, one quiet line.
+   It keeps the size of the slot, which Quarto reduces in a caption. */
+.reveal .lcm-live-viewport > .lcm-live-placeholder { font-size: 1em; }
+.reveal .lcm-live-placeholder > p { margin: 0; color: var(--lc-muted); font-size: 0.85em; }
+.reveal .lcm-live-placeholder:has(> :is(.code-copy-outer-scaffold, div.sourceCode)) {
+  grid-template-columns: minmax(0, 1fr); align-content: start; padding: 0; text-align: left;
+}
+/* While its frame loads, a cell that shows its source shows its placeholder, and the live card takes its place. */
+.lcm-live-loading .lcm-live-placeholder:has(> :is(.code-copy-outer-scaffold, div.sourceCode)) {
+  display: grid; z-index: 2;
+}
+.reveal .lcm-live-placeholder > :is(.code-copy-outer-scaffold, div.sourceCode) {
+  max-height: 100%; min-height: 0; overflow: auto;
+}
+/* In print, the source and the output of a cell keep their whole height. The deck gives a placeholder the size of text
+   at which they fit its place. */
+html.print-pdf .reveal .lcm-live-placeholder > :is(.code-copy-outer-scaffold, div.sourceCode) {
+  max-height: none; overflow: visible;
+}
+/* In print, the output of a cell that hides its source fills the place of its frame. */
+.reveal .lcm-live-placeholder:has(> output) {
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr); padding: 0; place-content: stretch; text-align: left;
+}
+/* Frames in a panel share the height that its other content leaves. */
+.lcm-slot-panel > .lcm-live-viewport { flex: 1 1 0; height: auto; min-height: 4em; }
+/* The text that follows a cell in a panel stands apart from it, as text stands apart from the title above. */
+.lcm-slot-panel > .lcm-live-viewport + :not(.lcm-live-viewport) { margin-top: var(--lcm-deck-gap); }
+/* Where the placeholders show, the placeholder of a cell that shows its source takes the height of its content, as the
+   live card does, and a figure takes the height that the cards leave, as it stood on the live slide. */
+html.lcm-static-live .lcm-slot-panel > .lcm-live-viewport:has(> .lcm-live-placeholder > :is(.code-copy-outer-scaffold, div.sourceCode)) {
+  flex: 0 1 auto;
+}
+.lcm-live-loading .lcm-live-wait { display: grid; color: var(--lc-muted); font-size: 0.85em; }
+.lcm-live-unavailable .lcm-live-placeholder { display: grid; }
+.lcm-live-unavailable iframe { visibility: hidden; }
+/* In the overview, the neighboring thumbnails extend outside the stage. */
+.reveal.overview .slides { overflow: visible; border: 0; background: transparent; }
+.reveal.overview .slides > section { display: grid !important; }
+.reveal.overview .lcm-live-viewport { pointer-events: none; }
+/* In the overview, a frame lays out no more, as in print, and a figure keeps the canvas it drew for its slide. */
+.reveal.overview .lcm-live-viewport iframe { display: none; }
+.reveal.overview .lcm-live-placeholder { display: grid; }
+.reveal.overview .lcm-live-wait { display: none; }
+html.lcm-static-live .lcm-live-viewport iframe { display: none; }
+html.lcm-static-live .lcm-live-placeholder { display: grid; }
+html.lcm-static-live .lcm-live-wait { display: none; }
+/* The references take 0.85 of the deck's text, as its other secondary text, on the slide that Quarto sets at 0.7em.
+   The style `ieee.csl` puts the number of each entry in its own column, and the entries stand apart. */
+.reveal #refs { font-size: calc(var(--lcm-deck-font) * 0.85); }
+.reveal #refs div.csl-entry { margin-bottom: 0.7em; }
+/* The preview and PDF share one pagination model. deck-init normalizes all PDF
+   URLs before Reveal can create competing .pdf-page wrappers. */
+@mixin paged-deck {
+  height: auto !important; overflow: visible !important;
+  .reveal { width: 100%; height: auto; overflow: visible; }
+  .reveal .slides {
+    position: relative !important; inset: auto !important;
+    width: var(--lcm-deck-stage-width) !important; height: auto !important;
+    margin: 0 auto; overflow: visible !important; transform: none !important; border: 0;
+  }
+  .reveal .slides > section {
+    position: relative !important; inset: auto !important; display: grid !important;
+    width: 100% !important; height: var(--lcm-deck-stage-height) !important;
+    min-height: 0 !important; margin: 0 0 var(--lcm-deck-gap);
+    opacity: 1 !important; visibility: visible !important; transform: none !important;
+  }
+  .reveal .slides .fragment { opacity: 1 !important; visibility: visible !important; }
+  .reveal .controls, .reveal .progress, .reveal > .slide-number,
+  .reveal .slide-menu-button, .reveal .footer, .reveal aside.notes,
+  .reveal .speaker-notes, .slide-menu-wrapper { display: none !important; }
+}
+html.lcm-print-view {
+  --lcm-deck-stage-width: min(1536px, calc(100vw - 32px),
+    calc((100dvh - var(--lcm-deck-status-height) - 32px) * 16 / 9));
+  @include paged-deck;
+  body { height: auto; overflow: visible; padding: 16px 0 calc(var(--lcm-deck-status-height) + 16px); }
+  .reveal .slides > section { outline: 1px solid var(--lc-border-soft); }
+}
+@media print {
+  @page { size: 16in 9in; margin: 0; }
+  /* The stage of a print is the page, from the deck as from the preview: `:root` sets the stage on screen. */
+  :root { --lcm-deck-stage-width: 16in; --lcm-deck-stage-height: calc(9in - 1px); }
+  html, html.lcm-print-view {
+    --lcm-deck-stage-width: 16in;
+    --lcm-deck-stage-height: calc(9in - 1px);
+    @include paged-deck;
+    &, body { width: 16in; height: auto; margin: 0; padding: 0 !important; overflow: visible; }
+    body { background: var(--lc-bg); print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+    .reveal { background: var(--lc-bg); }
+    .reveal .slides > section {
+      margin: 0 !important; outline: 0; border: 0; break-after: page; page-break-after: always;
+    }
+    .reveal .slides > section:last-of-type { break-after: auto; page-break-after: auto; }
+    .lcm-live-viewport iframe, .lcm-live-wait { display: none !important; }
+    .lcm-live-placeholder { display: grid !important; }
+    .lcm-deck-status, .lcm-pointer { display: none !important; }
+  }
+}

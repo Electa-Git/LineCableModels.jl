@@ -1,0 +1,592 @@
+/* The landing page reads the palette of theme.css in the folder assets. */
+body {
+  background: var(--lc-bg);
+  color: var(--lc-text);
+  font-family: Lato, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+h1, h2, h3, h4, .title {
+  color: var(--lc-heading);
+}
+
+.subtitle {
+  color: var(--lc-muted);
+}
+
+a {
+  color: var(--lc-link);
+}
+
+a:focus-visible, button:focus-visible, select:focus-visible, pre:focus-visible {
+  outline: 2px solid var(--lc-focus-ring);
+  outline-offset: 2px;
+}
+
+/* The sidebar takes the look of the sidebar of Documenter. Under the logo and the name in bold, a search field
+   filters the presentations, which stand under the headings of _quarto.yml. The theme is at its foot. The menu of a
+   presentation opens with the same logo and name. */
+@media (min-width: 992px) {
+  body.docked #quarto-content.page-columns {
+    grid-template-columns:
+      [screen-start screen-start-inset page-start page-start-inset body-start-outset] 300px
+      [body-start] 2.5rem [body-content-start] minmax(0, 1fr)
+      [body-content-end body-end body-end-outset page-end-inset page-end] 2.5rem [screen-end-inset screen-end];
+  }
+
+  #quarto-sidebar.sidebar.docked {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    max-height: 100vh;
+    overflow: hidden;
+  }
+}
+
+/* Bootstrap's sidebar draws its right edge with !important, in a color of its light theme. */
+#quarto-sidebar.sidebar {
+  padding: 0;
+  background: var(--lc-panel-bg);
+  border-right: 1px solid var(--lc-border-soft) !important;
+}
+
+#quarto-sidebar.sidebar > * {
+  padding-right: 0;
+}
+
+#quarto-sidebar .sidebar-header {
+  order: 0;
+  margin: 0;
+  padding: 1.25rem 1rem 0;
+  text-align: center;
+}
+
+#quarto-sidebar .sidebar-logo {
+  max-width: 96px;
+  max-height: 96px;
+  margin: 0 auto;
+}
+
+#quarto-sidebar .quarto-sidebar-header {
+  order: 1;
+  padding: 0.35rem 1.25rem 1rem;
+  text-align: center;
+}
+
+#quarto-sidebar .quarto-sidebar-header p {
+  margin: 0;
+}
+
+.lcm-sidebar-title {
+  color: var(--lc-heading);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-decoration: none;
+}
+
+.lcm-sidebar-title:hover {
+  color: var(--lc-heading);
+}
+
+.lcm-search {
+  width: 100%;
+  margin-top: 0.9rem;
+  padding: 0.3rem 0.9rem;
+  color: var(--lc-text);
+  background: var(--lc-bg);
+  border: 1px solid var(--lc-border);
+  border-radius: 1rem;
+  font: inherit;
+  font-size: 0.9rem;
+}
+
+.lcm-search::placeholder {
+  color: var(--lc-muted);
+}
+
+.lcm-search:focus {
+  border-color: var(--lc-link);
+  outline: none;
+}
+
+#quarto-sidebar .sidebar-menu-container {
+  order: 2;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 0.25rem 0 1rem;
+  overflow-y: auto;
+  white-space: normal;
+  border-top: 1px solid var(--lc-border-soft);
+}
+
+#quarto-sidebar .sidebar-menu-container > ul {
+  margin: 0;
+}
+
+/* A heading is a section of Quarto's sidebar: bold, as the top entries of Documenter, and it folds. */
+#quarto-sidebar .sidebar-item-section > .sidebar-item-container {
+  padding: 0.55rem 0.75rem 0.25rem 1rem;
+}
+
+#quarto-sidebar .sidebar-item-section > .sidebar-item-container > .sidebar-link {
+  color: var(--lc-heading);
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+#quarto-sidebar .sidebar-item-toggle {
+  color: var(--lc-muted);
+}
+
+#quarto-sidebar .sidebar-section {
+  margin: 0 0.75rem 0.4rem 1.25rem;
+  padding: 0 0 0 0.5rem;
+  border-left: 1px solid var(--lc-border-soft);
+}
+
+#quarto-sidebar .sidebar-section .sidebar-item {
+  margin: 0;
+}
+
+#quarto-sidebar .sidebar-section .sidebar-link {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  padding: 0.4rem 0.5rem;
+  color: var(--lc-text);
+  border-radius: var(--lc-radius);
+}
+
+#quarto-sidebar .sidebar-section .sidebar-link:hover {
+  color: var(--lc-heading);
+  background: var(--lc-hover-bg);
+}
+
+/* An entry whose presentation the server does not serve has no link, and does not show. A search hides what it does
+   not find, and a heading with nothing under it. */
+#quarto-sidebar .sidebar-section > .sidebar-item:not(:has(a)),
+#quarto-sidebar .sidebar-item[hidden] {
+  display: none;
+}
+
+.lcm-search-none {
+  margin: 0.75rem 1.25rem;
+  color: var(--lc-muted);
+  font-size: 0.9rem;
+}
+
+/* While a search runs, a presentation lists the slides whose titles hold a word of it, numbered as the deck numbers
+   them. */
+.lcm-slides {
+  margin: 0 0 0.3rem 1.25rem;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
+}
+
+.lcm-slides a {
+  display: block;
+  padding: 0.12rem 0.4rem;
+  overflow: hidden;
+  color: var(--lc-muted);
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-radius: var(--lc-radius);
+}
+
+.lcm-slides a::before {
+  content: attr(data-number);
+  display: inline-block;
+  min-width: 1.3em;
+  margin-right: 0.45rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.lcm-slides a:hover {
+  color: var(--lc-link);
+  background: var(--lc-hover-bg);
+}
+
+.lcm-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: transparent;
+  transform: translateY(-1px);
+}
+
+.lcm-dot[data-state] {
+  background: var(--lc-disabled);
+}
+
+.lcm-dot[data-state="starting"] {
+  background: var(--lc-link);
+}
+
+.lcm-dot[data-state="running"] {
+  background: var(--lc-focus);
+}
+
+.lcm-dot[data-state="ended"] {
+  background: var(--lc-danger);
+}
+
+/* At the foot, a label and its select give the theme, as the version is given in Documenter. */
+#quarto-sidebar .quarto-sidebar-footer {
+  order: 3;
+  padding: 0.75rem 1rem 1rem;
+  border-top: 1px solid var(--lc-border-soft);
+}
+
+#quarto-sidebar .quarto-sidebar-footer p {
+  margin: 0;
+}
+
+.lcm-theme {
+  display: flex;
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.lcm-theme > span,
+.lcm-theme > select {
+  padding: 0.3rem 0.75rem;
+  border: 1px solid var(--lc-border-soft);
+}
+
+.lcm-theme > span {
+  color: var(--lc-text);
+  background: var(--lc-panel-soft);
+  border-right: 0;
+  border-radius: var(--lc-radius) 0 0 var(--lc-radius);
+}
+
+.lcm-theme > select {
+  flex: 1;
+  color: var(--lc-text);
+  background: var(--lc-option-bg);
+  border-radius: 0 var(--lc-radius) var(--lc-radius) 0;
+  font: inherit;
+}
+
+/* A card opens its presentation, and its foot gives the state of the presentation's process. Over the foot a line
+   moves while the process warms up. The control of a process that does not run is the card's one filled button. */
+.lcm-presentations {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  gap: 1.25rem;
+  margin-top: 0.5rem;
+}
+
+.lcm-presentations article {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--lc-panel-bg);
+  border: 1px solid var(--lc-border-soft);
+  border-radius: var(--lc-radius);
+  transition: border-color 120ms linear;
+}
+
+.lcm-presentations article[hidden] {
+  display: none;
+}
+
+.lcm-presentations article:has(> a:hover) {
+  border-color: var(--lc-border);
+}
+
+.lcm-presentations article > a,
+.lcm-presentations article > a:hover {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding-bottom: 0.5rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.lcm-presentations img {
+  height: 7rem;
+  padding: 0.75rem;
+  object-fit: contain;
+  background: var(--lc-sunken-bg);
+}
+
+.lcm-presentations h2,
+#julia-log h2 {
+  padding: 0;
+  border: 0;
+}
+
+.lcm-presentations h2 {
+  margin: 1rem 1rem 0.3rem;
+  color: var(--lc-heading);
+  font-size: 1.05rem;
+  line-height: 1.3;
+}
+
+.lcm-presentations p {
+  margin: 0 1rem 0.5rem;
+  color: var(--lc-muted);
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+.lcm-presentations p.subtitle {
+  color: var(--lc-text);
+}
+
+.lcm-presentations footer {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.9rem;
+  padding: 0.45rem 0.6rem 0.45rem 1rem;
+  overflow: hidden;
+  border-top: 1px solid var(--lc-border-soft);
+  font-size: 0.85rem;
+}
+
+.lcm-presentations footer[hidden] {
+  display: none;
+}
+
+.lcm-presentations article[data-state="starting"] footer::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: 0;
+  width: 30%;
+  height: 2px;
+  background: var(--lc-link);
+  animation: lcm-warming 1.6s ease-in-out infinite;
+}
+
+@keyframes lcm-warming {
+  from { left: -30%; }
+  to { left: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lcm-presentations article[data-state="starting"] footer::before {
+    animation: none;
+  }
+}
+
+.lcm-presentations footer output {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--lc-muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.lcm-presentations footer output::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 0.55rem;
+  border-radius: 50%;
+  background: var(--lc-disabled);
+  transform: translateY(-1px);
+}
+
+.lcm-presentations article[data-state="starting"] footer output::before {
+  background: var(--lc-link);
+}
+
+.lcm-presentations article[data-state="running"] footer output {
+  color: var(--lc-focus);
+  font-weight: 700;
+}
+
+.lcm-presentations article[data-state="running"] footer output::before {
+  background: var(--lc-focus);
+}
+
+.lcm-presentations article[data-state="ended"] footer output {
+  color: var(--lc-danger);
+}
+
+.lcm-presentations article[data-state="ended"] footer output::before {
+  background: var(--lc-danger);
+}
+
+.lcm-presentations footer button {
+  flex: none;
+  min-height: 1.9rem;
+  padding: 0.2rem 0.7rem;
+  color: var(--lc-text);
+  background: var(--lc-panel-bg);
+  border: 1px solid var(--lc-border-soft);
+  border-radius: var(--lc-radius);
+  font: inherit;
+  cursor: pointer;
+}
+
+.lcm-presentations footer button:hover {
+  color: var(--lc-heading);
+  background: var(--lc-hover-bg);
+  border-color: var(--lc-border);
+}
+
+.lcm-presentations footer button:disabled,
+.lcm-presentations footer button:disabled:hover {
+  color: var(--lc-muted);
+  background: var(--lc-panel-bg);
+  border-color: var(--lc-border-soft);
+  cursor: default;
+}
+
+.lcm-presentations article:is([data-state="stopped"], [data-state="ended"]) footer button,
+.lcm-presentations article:is([data-state="stopped"], [data-state="ended"]) footer button:hover {
+  color: var(--lc-bg);
+  background: var(--lc-focus);
+  border-color: var(--lc-focus);
+  font-weight: 700;
+}
+
+.lcm-presentations article:is([data-state="stopped"], [data-state="ended"]) footer button:hover {
+  background: color-mix(in srgb, var(--lc-focus) 78%, var(--lc-heading));
+  border-color: color-mix(in srgb, var(--lc-focus) 78%, var(--lc-heading));
+}
+
+/* The log shows the lines that the process of one presentation writes to its error stream. While the reader keeps it
+   at its end, it follows the new lines. */
+#julia-log {
+  margin-top: 2rem;
+  overflow: hidden;
+  background: var(--lc-console-bg);
+  border: 1px solid var(--lc-border-soft);
+  border-radius: var(--lc-radius);
+}
+
+#julia-log header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.6rem 0.4rem 1rem;
+  background: var(--lc-panel-bg);
+  border-bottom: 1px solid var(--lc-border-soft);
+}
+
+#julia-log h2 {
+  margin: 0 0.5rem 0 0;
+  color: var(--lc-muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* One list chooses the presentation whose log shows, however many there are. Its dot gives the state of the process
+   shown, and each option gives the state of its own process. In a browser that styles the options of a list, each
+   option also has a dot. */
+#julia-log select {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 1.7rem;
+  padding: 0.15rem 0.6rem;
+  color: var(--lc-text);
+  background: var(--lc-option-bg);
+  border: 1px solid var(--lc-border-soft);
+  border-radius: var(--lc-radius);
+  font: inherit;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+#julia-log select:hover {
+  color: var(--lc-heading);
+  border-color: var(--lc-border);
+}
+
+@supports (appearance: base-select) {
+  #julia-log select,
+  #julia-log ::picker(select) {
+    appearance: base-select;
+  }
+
+  #julia-log ::picker(select) {
+    margin-top: 0.25rem;
+    padding: 0.25rem;
+    color: var(--lc-text);
+    background: var(--lc-panel-bg);
+    border: 1px solid var(--lc-border);
+    border-radius: var(--lc-radius);
+  }
+
+  #julia-log option {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.25rem 0.6rem;
+    border-radius: var(--lc-radius);
+  }
+
+  #julia-log option::checkmark {
+    display: none;
+  }
+
+  #julia-log option:is(:hover, :focus-visible) {
+    color: var(--lc-heading);
+    background: var(--lc-hover-bg);
+  }
+
+  #julia-log option:checked {
+    color: var(--lc-heading);
+    background: var(--lc-active-bg);
+  }
+
+  #julia-log option::before {
+    content: "";
+    flex: none;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--lc-disabled);
+  }
+
+  #julia-log option[data-state="starting"]::before {
+    background: var(--lc-link);
+  }
+
+  #julia-log option[data-state="running"]::before {
+    background: var(--lc-focus);
+  }
+
+  #julia-log option[data-state="ended"]::before {
+    background: var(--lc-danger);
+  }
+}
+
+#julia-log pre {
+  height: 16rem;
+  margin: 0;
+  padding: 0.7rem 1rem;
+  overflow: auto;
+  color: var(--lc-text);
+  background: none;
+  border: 0;
+  font: 0.8rem/1.5 JuliaMono, ui-monospace, monospace;
+  white-space: pre-wrap;
+}
+
+#julia-log pre .info {
+  color: var(--lc-code-name);
+}
+
+#julia-log pre .warning {
+  color: var(--lc-warning);
+}
+
+#julia-log pre .error {
+  color: var(--lc-danger);
+}

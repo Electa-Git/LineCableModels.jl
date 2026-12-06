@@ -1,0 +1,34 @@
+---
+title: "Presentations"
+subtitle: "Each presentation runs its code cells in a Julia process of its own"
+listing:
+  id: presentations
+  contents: presentations/*/index.qmd
+  template: index.ejs
+  sort: false
+format:
+  html:
+    css:
+      - assets/theme.css
+      - index.css
+    include-in-header: assets/theme-init.html
+    page-layout: full
+    toc: false
+resources:
+  - index.js
+---
+
+::: {#presentations}
+:::
+
+```{=html}
+<section id="julia-log" aria-label="Julia log" hidden>
+  <header>
+    <h2 class="no-anchor">Julia log</h2>
+    <span class="lcm-dot"></span>
+    <select aria-label="Presentation"></select>
+  </header>
+  <pre tabindex="0"></pre>
+</section>
+<script src="index.js"></script>
+```

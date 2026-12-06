@@ -1,0 +1,399 @@
+/*
+ * A cell as one card, in the deck and in its frame. In the deck the card is the block that Quarto writes for a cell
+ * that shows its source. In the frame it is div.lcm-cell: the source with its run control and, under a line, the
+ * output. A cell that hides its source has no card: its value fills the frame.
+ */
+
+div.lcm-cell,
+.reveal div.sourceCode:has(> pre.lcm-cell) {
+  margin: 0;
+  overflow: hidden;
+  color: var(--lc-code-text);
+  background: var(--lc-code-bg);
+  border: 1px solid var(--lc-border-soft);
+  border-radius: 6px;
+}
+
+.reveal pre.lcm-cell {
+  border: 0;
+}
+
+/* The editor measures its line in whole pixels, so both forms round the line height. */
+div.lcm-cell,
+.reveal pre.lcm-cell code {
+  font-family: "JuliaMono", "SFMono-Regular", Consolas, monospace;
+  line-height: round(1.55em, 1px);
+}
+
+.reveal pre.lcm-cell code {
+  padding: 11px 14px;
+  white-space: pre-wrap;
+}
+
+/* The source keeps its height, and the output takes what the frame leaves. */
+div.lcm-cell {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* The text layer of the editor adds 4 px on each side. */
+div.lcm-cell > div {
+  position: relative;
+  flex: none;
+  padding: 11px 10px;
+}
+
+div.lcm-cell > output,
+.reveal div.sourceCode:has(> pre.lcm-cell) > output {
+  padding: 10px 14px;
+  overflow: hidden;
+  background: var(--lc-console-bg);
+  border-top: 1px solid var(--lc-border-soft);
+}
+
+/* The output contains the text of the last run, the value that Bonito renders and a line under them. It shows when
+   one of these parts shows. In print, the placeholder of the cell in the deck shows the same output. The output
+   stands under the source of the card, or in the place of the line.
+
+   The rules select the output of the cell, never an output inside its value. In the frame, that output is a child of
+   the page or of its card. In the deck, it is a child of the placeholder or of the source block in it. */
+:is(.lc-widget-shell, .lcm-live-placeholder) [hidden] {
+  display: none;
+}
+
+:is(.lc-widget-shell, .lcm-cell, .lcm-live-placeholder, .sourceCode) > output {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  scrollbar-color: var(--lc-scrollbar) var(--lc-console-bg);
+}
+
+:is(.lc-widget-shell, .lcm-cell, .lcm-live-placeholder, .sourceCode) > output:not(:has(> :not([hidden]))) {
+  display: none;
+}
+
+/* code-theme.css gives every pre the background of code, and the deck gives it a border. The text of a run stands on
+   the background of the output. */
+:is(.lc-widget-shell, .lcm-cell, .lcm-live-placeholder, .sourceCode) > output > pre {
+  flex: none;
+  margin: 0;
+  border: 0;
+  background: none !important;
+  font-family: "JuliaMono", "SFMono-Regular", Consolas, monospace;
+  white-space: pre-wrap;
+}
+
+:is(.lc-widget-shell, .lcm-cell, .lcm-live-placeholder, .sourceCode) > output > p {
+  margin: 4px 0 0;
+  font: 12px/1.3 Lato, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: var(--lc-muted);
+}
+
+/* While the cell runs, and after an edit of its source, the output of the last run dims. So do the copies of the
+   canvases of the last value, which stand in their places until the new value has drawn its canvas. */
+:is(.lc-widget-shell[aria-busy="true"], [aria-busy="true"] > .lcm-cell) > output > :is(pre, div),
+.lc-widget-shell[aria-busy="true"] > canvas,
+:is(.lc-widget-shell, .lcm-cell, .lcm-live-placeholder, .sourceCode) > output:has(> p:not([hidden])) > :is(pre, div) {
+  opacity: 0.42;
+}
+
+/* The spans of the text of a run have the colors of the REPL as classes. Each class takes a token of the theme. */
+:is(.lc-widget-shell, .lcm-cell, .lcm-live-placeholder, .sourceCode) > output > pre :is(.sgr30, .sgr37, .sgr97) {
+  color: var(--lc-code-text);
+}
+
+:is(.lc-widget-shell, .lcm-cell, .lcm-live-placeholder, .sourceCode) > output > pre :is(.sgr31, .sgr91) {
+  color: var(--lc-danger);
+}
+
+:is(.lc-widget-shell, .lcm-cell, .lcm-live-placeholder, .sourceCode) > output > pre :is(.sgr32, .sgr92) {
+  color: var(--lc-code-string);
+}
+
+:is(.lc-widget-shell, .lcm-cell, .lcm-live-placeholder, .sourceCode) > output > pre :is(.sgr33, .sgr93) {
+  color: var(--lc-warning);
+}
+
+:is(.lc-widget-shell, .lcm-cell, .lcm-live-placeholder, .sourceCode) > output > pre
+  :is(.sgr34, .sgr94, .sgr36, .sgr96) {
+  color: var(--lc-link);
+}
+
+:is(.lc-widget-shell, .lcm-cell, .lcm-live-placeholder, .sourceCode) > output > pre :is(.sgr35, .sgr95) {
+  color: var(--lc-code-preprocessor);
+}
+
+:is(.lc-widget-shell, .lcm-cell, .lcm-live-placeholder, .sourceCode) > output > pre .sgr90 {
+  color: var(--lc-muted);
+}
+
+:is(.lc-widget-shell, .lcm-cell, .lcm-live-placeholder, .sourceCode) > output > pre .sgr1 {
+  font-weight: 700;
+}
+
+:is(.lc-widget-shell, .lcm-cell, .lcm-live-placeholder, .sourceCode) > output > pre .sgr3 {
+  font-style: italic;
+}
+
+:is(.lc-widget-shell, .lcm-cell, .lcm-live-placeholder, .sourceCode) > output > pre .sgr4 {
+  text-decoration: underline;
+}
+
+:is(.lc-widget-shell, .lcm-cell, .lcm-live-placeholder, .sourceCode) > output > pre .sgr7 {
+  color: var(--lc-console-bg);
+  background: var(--lc-code-text);
+}
+
+:is(.lc-widget-shell, .lcm-cell, .lcm-live-placeholder, .sourceCode) > output > pre .sgr8 {
+  visibility: hidden;
+}
+
+/* The editor has no colors of its own: each token takes the color that code-theme.css gives it in Quarto's block. */
+div.lcm-cell .ace_editor {
+  font-family: inherit;
+  line-height: inherit;
+  color: inherit;
+  background: none;
+}
+
+div.lcm-cell .ace_editor .ace_cursor {
+  color: var(--lc-code-text);
+}
+
+div.lcm-cell .ace_editor:not(.ace_focus) .ace_cursor {
+  opacity: 0;
+}
+
+div.lcm-cell .ace_editor .ace_marker-layer .ace_selection {
+  background: var(--lc-active-bg);
+}
+
+div.lcm-cell .ace_editor .ace_marker-layer :is(.ace_bracket, .ace_selected-word) {
+  background: none;
+  border-color: var(--lc-border);
+}
+
+div.lcm-cell .ace_line span {
+  color: var(--lc-code-text);
+}
+
+div.lcm-cell .ace_line :is(.ace_keyword, .ace_support, .ace_entity.ace_name) {
+  color: var(--lc-code-keyword);
+}
+
+div.lcm-cell .ace_line .ace_keyword.ace_bracket {
+  color: var(--lc-code-text);
+}
+
+div.lcm-cell .ace_line :is(.ace_string, .ace_escape) {
+  color: var(--lc-code-string);
+}
+
+div.lcm-cell .ace_line .ace_numeric {
+  color: var(--lc-code-number);
+}
+
+div.lcm-cell .ace_line .ace_comment {
+  color: var(--lc-code-comment);
+}
+
+div.lcm-cell .ace_line .ace_macro {
+  color: var(--lc-code-preprocessor);
+}
+
+/* The run control is a quiet word in the corner of the source, or of the value of a cell that hides its source. */
+div.lcm-cell > div > button,
+.lc-widget-shell > button:not([aria-expanded]) {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 10;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 9px 5px 8px;
+  font: 600 12px/1 Lato, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  letter-spacing: 0.02em;
+  color: var(--lc-muted);
+  background: transparent;
+  border: 1px solid var(--lc-border-soft);
+  border-radius: 4px;
+}
+
+:is(div.lcm-cell > div, .lc-widget-shell) > button:not([aria-expanded]):is(:hover, :focus-visible) {
+  color: var(--lc-focus);
+  border-color: var(--lc-focus);
+  outline: 0;
+}
+
+div.lcm-cell > div > button::before {
+  content: "";
+  border-left: 7px solid currentColor;
+  border-block: 4.5px solid transparent;
+}
+
+div.lcm-cell > div > button kbd {
+  font: 11px/1 "JuliaMono", "SFMono-Regular", Consolas, monospace;
+  opacity: 0.75;
+}
+
+/* Over a value, the control stands 4 px inside its corner, on the background of a panel. */
+.lc-widget-shell > button:not([aria-expanded]) {
+  top: 4px;
+  right: 4px;
+  padding: 4px 8px;
+  background: var(--lc-panel-bg);
+  opacity: 0;
+}
+
+.lc-widget-shell:hover > button:not([aria-expanded]),
+.lc-widget-shell > button:not([aria-expanded]):focus-visible {
+  opacity: 1;
+}
+
+/* After an edit, the control of the card takes the focus color. While the cell runs, its control shows, and a ring
+   that turns takes the place of the triangle. */
+div.lcm-cell:has(> output > p:not([hidden])) > div > button {
+  color: var(--lc-focus);
+  border-color: var(--lc-focus);
+}
+
+.lc-widget-shell[aria-busy="true"] button:not([aria-expanded]) {
+  color: var(--lc-text);
+  opacity: 1;
+}
+
+.lc-widget-shell[aria-busy="true"] button:not([aria-expanded])::before {
+  content: "";
+  box-sizing: border-box;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--lc-border-soft);
+  border-top-color: var(--lc-focus);
+  border-radius: 50%;
+  animation: turn 0.9s linear infinite;
+}
+
+.lc-widget-shell[aria-busy="true"] button kbd {
+  display: none;
+}
+
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* The page of a cell fills its frame and sets its text in Lato. The slot shows through its transparent body. */
+:root:has(.lc-widget-shell) {
+  font-family: Lato, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: var(--lc-text);
+}
+
+body:has(.lc-widget-shell) {
+  margin: 0;
+}
+
+/* A page that shows text has the height of what it holds, up to that of its frame. Beyond, it folds: its output stops
+   at the foot of the frame, and the control under it unfolds the page over the slide. Unfolded, the page has the
+   background of a panel, and its output scrolls only where the slide is shorter than the page. A value that Bonito
+   renders fills the frame, and its output scrolls when the value passes it. */
+.lc-widget-shell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  max-height: 100vh;
+}
+
+.lc-widget-shell > output:has(> div[hidden]) {
+  overflow: hidden;
+}
+
+:is(.lc-widget-shell, div.lcm-cell):has(> button[aria-expanded="true"]) > output,
+div.lcm-cell > output:has(> div:not([hidden])) {
+  overflow: auto;
+}
+
+.lc-widget-shell:has(> button[aria-expanded="true"]) {
+  background: var(--lc-panel-bg);
+}
+
+/* The control stands under the output, on its background. Folded, it lies over the foot of the page, whatever part of
+   the page reaches there, and fades the line above it. */
+div.lcm-cell {
+  position: relative;
+}
+
+:is(.lc-widget-shell, div.lcm-cell) > button[aria-expanded] {
+  position: relative;
+  flex: none;
+  padding: 5px 14px;
+  font: 600 12px/1.3 Lato, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  letter-spacing: 0.02em;
+  color: var(--lc-muted);
+  background: var(--lc-panel-bg);
+  border: 0;
+  cursor: pointer;
+}
+
+div.lcm-cell > button[aria-expanded] {
+  background: var(--lc-console-bg);
+}
+
+:is(.lc-widget-shell, div.lcm-cell) > button[aria-expanded]:is(:hover, :focus-visible) {
+  color: var(--lc-focus);
+  outline: 0;
+}
+
+:is(.lc-widget-shell, div.lcm-cell) > button[aria-expanded="false"] {
+  position: absolute;
+  inset: auto 0 0;
+}
+
+:is(.lc-widget-shell, div.lcm-cell) > button[aria-expanded="false"]::before {
+  position: absolute;
+  inset: auto 0 100%;
+  height: 2.5em;
+  content: "";
+  background: inherit;
+  mask-image: linear-gradient(transparent, black);
+  pointer-events: none;
+}
+
+.lc-widget-shell:has(> output > div:not([hidden]), > .lcm-cell > output > div:not([hidden])) {
+  height: 100vh;
+}
+
+.lc-widget-shell > .lcm-cell:has(> output > div:not([hidden])),
+:is(.lc-widget-shell, .lcm-cell) > output:has(> div:not([hidden])) {
+  flex: 1 1 0;
+}
+
+:is(.lc-widget-shell, .lcm-cell, .lcm-live-placeholder, .sourceCode) > output > div {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+/* In the placeholder of a cell that shows its source, the value stands under the source. It takes the height of its
+   content, as in the live card: the source block gives it no height to fill. */
+.lcm-live-placeholder .sourceCode > output > div {
+  flex: none;
+}
+
+/* A value that holds a canvas clips what passes its place, and the page does not scroll for it. WGLMakie gives a
+   canvas whole pixels in a box of fractional size. A new canvas has the size of its figure until it fits its box. */
+:is(.lc-widget-shell, .lcm-cell) > output > div:has(canvas) {
+  overflow: hidden;
+}
+
+.lc-widget-shell > canvas {
+  position: absolute;
+  pointer-events: none;
+}
+
+.lc-widget-shell:has(> canvas) output div:has(> canvas) {
+  visibility: hidden;
+}
