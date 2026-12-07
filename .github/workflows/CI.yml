@@ -149,6 +149,9 @@ jobs:
           for project in playground playground/worker playground/test/fixtures/specimen; do
             julia --project="$project" --color=yes -e 'using Pkg; Pkg.instantiate()'
           done
+          # The server's test starts the specimen with the flags of `Pkg.test`, which keeps its own compiled files.
+          julia --project=playground/test/fixtures/specimen --check-bounds=yes --depwarn=yes --warn-overwrite=yes \
+            --color=yes -e 'using Pkg; Pkg.precompile()'
       - name: Test the server, which renders the fixtures
         run: julia --project=playground --color=yes -e 'using Pkg; Pkg.test()'
       - name: Test the worker
