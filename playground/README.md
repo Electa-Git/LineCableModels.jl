@@ -88,7 +88,7 @@ The specimen, `test/fixtures/specimen/`, shows every layout. The tests serve it
 with the other fixtures of `test/fixtures/`, and with no presentation of
 `presentations/`.
 
-## Sidebar
+## Landing page
 
 The sidebar of the landing page lists the presentations under the headings
 that `_quarto.yml` gives in `website.sidebar.contents`:
