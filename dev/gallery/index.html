@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="referrer" content="no-referrer"/><title>Cable gallery · LineCableModels.jl</title><meta name="title" content="Cable gallery · LineCableModels.jl"/><meta property="og:title" content="Cable gallery · LineCableModels.jl"/><meta property="twitter:title" content="Cable gallery · LineCableModels.jl"/><meta name="description" content="Documentation for LineCableModels.jl."/><meta property="og:description" content="Documentation for LineCableModels.jl."/><meta property="twitter:description" content="Documentation for LineCableModels.jl."/><meta property="og:url" content="https://electa-git.github.io/LineCableModels.jl/gallery/"/><meta property="twitter:url" content="https://electa-git.github.io/LineCableModels.jl/gallery/"/><link rel="canonical" href="https://electa-git.github.io/LineCableModels.jl/gallery/"/><script data-outdated-warner src="../assets/warner.js"></script><link href="https://cdnjs.cloudflare.com/ajax/libs/lato-font/3.0.0/css/lato-font.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/juliamono/0.63.2/juliamono.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/fontawesome.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/solid.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/brands.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.8/katex.min.css" rel="stylesheet" type="text/css"/><script>documenterBaseURL=".."</script><script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" data-main="../assets/documenter.js"></script><script src="../search_index.js"></script><script src="../siteinfo.js"></script><script src="../../versions.js"></script><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-mocha.css" data-theme-name="catppuccin-mocha"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-macchiato.css" data-theme-name="catppuccin-macchiato"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-frappe.css" data-theme-name="catppuccin-frappe"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-latte.css" data-theme-name="catppuccin-latte"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/documenter-dark.css" data-theme-name="documenter-dark" data-theme-primary-dark/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/documenter-light.css" data-theme-name="documenter-light" data-theme-primary/><script src="../assets/themeswap.js"></script><link href="../assets/documentercitations/citations-hover.css" rel="stylesheet" type="text/css"/><link href="../assets/documentercitations/citations.css" rel="stylesheet" type="text/css"/><link href="../assets/citations.css" rel="stylesheet" type="text/css"/><link href="../assets/favicon.ico" rel="icon" type="image/x-icon"/><link href="../assets/custom.css" rel="stylesheet" type="text/css"/><script src="../assets/custom.js"></script><script src="../assets/documentercitations/citations-data.js"></script><script src="../assets/documentercitations/citations-hover.js"></script><script src="../assets/documentercitations/citations-backlinks.js"></script></head><body><div id="documenter"><nav class="docs-sidebar"><a class="docs-logo" href="../"><img src="../assets/logo.svg" alt="LineCableModels.jl logo"/></a><div class="docs-package-name"><span class="docs-autofit"><a href="../">LineCableModels.jl</a></span></div><button class="docs-search-query input is-rounded is-small is-clickable my-2 mx-auto py-1 px-2" id="documenter-search-query">Search docs (Ctrl + /)</button><ul class="docs-menu"><li><a class="tocitem" href="../">Home</a></li><li><span class="tocitem">Examples</span><ul><li><a class="tocitem" href="../examples/">Contents</a></li><li><a class="tocitem" href="../examples/solid_1000mm2_single/">Single-core cable with a 1000 mm² solid aluminum conductor</a></li><li><a class="tocitem" href="../examples/cable_380kv_no_armour_ac_flat/">380 kV cables in flat formation</a></li><li><a class="tocitem" href="../examples/cable_320kv_armoured_dc_bipole/">320 kV armored cables of a bipole</a></li><li><a class="tocitem" href="../examples/cable_525kv_subsea_armoured_ac_flat/">525 kV subsea armored cables in flat formation</a></li><li><a class="tocitem" href="../examples/cable_30kv_630mm2_trefoil/">Positive-sequence parameters of 18/30 kV cables in trefoil</a></li></ul></li><li><span class="tocitem">User guide</span><ul><li><a class="tocitem" href="../data-model/">Cable data model</a></li><li class="is-active"><a class="tocitem" href>Cable gallery</a><ul class="internal"><li><a class="tocitem" href="#Cables-of-the-reference-systems"><span>Cables of the reference systems</span></a></li><li><a class="tocitem" href="#Segmental-conductors"><span>Segmental conductors</span></a></li><li><a class="tocitem" href="#Cores-in-one-jacket"><span>Cores in one jacket</span></a></li><li><a class="tocitem" href="#Pipes-and-ducts"><span>Pipes and ducts</span></a></li><li><a class="tocitem" href="#Ropes"><span>Ropes</span></a></li><li><a class="tocitem" href="#Sector-shaped-conductors"><span>Sector-shaped conductors</span></a></li><li><a class="tocitem" href="#Single-core-cables"><span>Single-core cables</span></a></li><li><a class="tocitem" href="#Cable-systems"><span>Cable systems</span></a></li></ul></li><li><a class="tocitem" href="../computing/">Line parameters</a></li><li><a class="tocitem" href="../fem/">Finite element solver</a></li><li><a class="tocitem" href="../uncertainty/">Uncertainty quantification</a></li></ul></li><li><span class="tocitem">Theory</span><ul><li><a class="tocitem" href="../theory/contents/">Contents</a></li><li><a class="tocitem" href="../theory/matrix/">Matrix formulation</a></li><li><a class="tocitem" href="../theory/conductors/">Conductors</a></li><li><a class="tocitem" href="../theory/dielectrics/">Dielectrics</a></li><li><a class="tocitem" href="../theory/earth/">Earth return</a></li></ul></li><li><a class="tocitem" href="../reference/">API reference</a></li><li><span class="tocitem">Developers</span><ul><li><a class="tocitem" href="../developers/architecture/">Architecture</a></li><li><a class="tocitem" href="../developers/architectural-tests/">Architectural tests</a></li><li><a class="tocitem" href="../developers/conventions/">Conventions</a></li></ul></li><li><a class="tocitem" href="../bibliography/">Bibliography</a></li></ul><div class="docs-version-selector field has-addons"><div class="control"><span class="docs-label button is-static is-size-7">Version</span></div><div class="docs-selector control is-expanded"><div class="select is-fullwidth is-size-7"><select id="documenter-version-selector"></select></div></div></div></nav><div class="docs-main"><header class="docs-navbar"><a class="docs-sidebar-button docs-navbar-link fa-solid fa-bars is-hidden-desktop" id="documenter-sidebar-button" href="#"></a><nav class="breadcrumb"><ul class="is-hidden-mobile"><li><a class="is-disabled">User guide</a></li><li class="is-active"><a href>Cable gallery</a></li></ul><ul class="is-hidden-tablet"><li class="is-active"><a href>Cable gallery</a></li></ul></nav><div class="docs-right"><a class="docs-navbar-link" href="https://github.com/Electa-Git/LineCableModels.jl" title="View the repository on GitHub"><span class="docs-icon fa-brands"></span><span class="docs-label is-hidden-touch">GitHub</span></a><a class="docs-navbar-link" href="https://github.com/Electa-Git/LineCableModels.jl/blob/main/docs/src/gallery.md" title="Edit source on GitHub"><span class="docs-icon fa-solid"></span></a><a class="docs-settings-button docs-navbar-link fa-solid fa-gear" id="documenter-settings-button" href="#" title="Settings"></a><a class="docs-article-toggle-button fa-solid fa-chevron-up" id="documenter-article-toggle-button" href="javascript:;" title="Collapse all docstrings"></a></div></header><article class="content" id="documenter-page"><h1 id="Cable-gallery"><a class="docs-heading-anchor" href="#Cable-gallery">Cable gallery</a><a id="Cable-gallery-1"></a><a class="docs-heading-anchor-permalink" href="#Cable-gallery" title="Permalink"></a></h1><p>Each block of this page declares one cable, or one system of the cables above it, and draws its cross-section with <code>plot</code>. The package adds the method of <code>plot</code> for designs, blueprints and systems when Makie loads, here through CairoMakie. Each declaration calls <code>build</code> with the parts and the builders. The macros of the section <a href="../data-model/#Convenience-macros">Convenience macros</a> write the same declarations as blocks.</p><h2 id="Cables-of-the-reference-systems"><a class="docs-heading-anchor" href="#Cables-of-the-reference-systems">Cables of the reference systems</a><a id="Cables-of-the-reference-systems-1"></a><a class="docs-heading-anchor-permalink" href="#Cables-of-the-reference-systems" title="Permalink"></a></h2><p>These cables are the designs of the <a href="../computing/#Reference-systems">reference systems</a>.</p><h3 id="Bare-wire"><a class="docs-heading-anchor" href="#Bare-wire">Bare wire</a><a id="Bare-wire-1"></a><a class="docs-heading-anchor-permalink" href="#Bare-wire" title="Permalink"></a></h3><p>A solid copper wire of 42.5 mm radius.</p><pre><code class="language-julia hljs">design = let
+    metal = Terminal(:core, Region(:core_metal, Circular(0.0425), library_copper))
+    build(CableDesign, &quot;bare_wire&quot;, metal)
+end
+plot(design)</code></pre><img src="5c435bd2.png" alt="Example block output" width="600" height="450"/><h3 id="Insulated-wire"><a class="docs-heading-anchor" href="#Insulated-wire">Insulated wire</a><a id="Insulated-wire-1"></a><a class="docs-heading-anchor-permalink" href="#Insulated-wire" title="Permalink"></a></h3><p>The copper wire of 42.5 mm radius under an insulation of 1 mm.</p><pre><code class="language-julia hljs">design = let
+    insulation = Material(:insulator, 1.97e14, 2.3)
+    metal = Terminal(:core, Region(:core_metal, Circular(0.0425), library_copper))
+    build(CableDesign, &quot;insulated_wire&quot;, metal,
+        Region(:core_insulation, Offset(1.0e-3), insulation))
+end
+plot(design)</code></pre><img src="6363b371.png" alt="Example block output" width="600" height="450"/><h3 id="Coaxial-cable-with-circular-strands"><a class="docs-heading-anchor" href="#Coaxial-cable-with-circular-strands">Coaxial cable with circular strands</a><a id="Coaxial-cable-with-circular-strands-1"></a><a class="docs-heading-anchor-permalink" href="#Coaxial-cable-with-circular-strands" title="Permalink"></a></h3><p>A copper core of 37 wires under an insulation between semiconductive screens, a sheath, a bedding, an armor of 40 steel wires and a jacket.</p><pre><code class="language-julia hljs">design = let
+    strand = Circular(1.5e-3)
+    courses = [Lay(Helix(LayRatio(12)),
+                   Repeat(CircularPattern(n; r = 3.0e-3k),
+                       Region(Symbol(:core_strands_, k), strand, copper)))
+               for (k, n) in enumerate((6, 12, 18))]
+    armour = Lay(Helix(LayRatio(10)),
+        Repeat(CircularPattern(40; r = 26.5e-3),
+            Region(:armour_wires, Circular(2.0e-3), steel)))
+    build(CableDesign, &quot;coaxial&quot;,
+        Terminal(:core,
+            Group(Region(:core_fill, Circular(10.5e-3), air),
+                Stack(Region(:core_centre, Circular(1.5e-3), copper), courses...))),
+        Region(:core_semicon_inner, Offset(1.0e-3), semicon),
+        Region(:core_insulation, Offset(8.0e-3), polymer),
+        Region(:core_semicon_outer, Offset(1.0e-3), semicon),
+        Terminal(:sheath, Region(:sheath_copper, Tubular(20.5e-3, 21.5e-3), copper)),
+        Region(:sheath_bedding, Offset(3.0e-3), polymer),
+        Terminal(:armour, Group(Region(:armour_fill, Offset(4.0e-3), air), armour)),
+        Region(:armour_jacket, Offset(4.0e-3), polymer))
+end
+plot(design)</code></pre><img src="e381da6f.png" alt="Example block output" width="600" height="450"/><h3 id="Coaxial-cable-with-rectangular-strands"><a class="docs-heading-anchor" href="#Coaxial-cable-with-rectangular-strands">Coaxial cable with rectangular strands</a><a id="Coaxial-cable-with-rectangular-strands-1"></a><a class="docs-heading-anchor-permalink" href="#Coaxial-cable-with-rectangular-strands" title="Permalink"></a></h3><p>The same cable with a core of a central copper wire and 36 rectangular strands, each bent into an annular sector of its area.</p><pre><code class="language-julia hljs">design = let
+    strand = Rectangular(3.0e-3, 3.0e-3)
+    courses = [Lay(Helix(LayRatio(12)),
+                   Repeat(CircularPattern(n; r = 3.0e-3k),
+                       Region(Symbol(:core_strands_, k), strand, copper)))
+               for (k, n) in enumerate((6, 12, 18))]
+    armour = Lay(Helix(LayRatio(10)),
+        Repeat(CircularPattern(40; r = 26.5e-3),
+            Region(:armour_wires, Circular(2.0e-3), steel)))
+    build(CableDesign, &quot;coaxial&quot;,
+        Terminal(:core,
+            Group(Region(:core_fill, Circular(10.5e-3), air),
+                Stack(Region(:core_centre, Circular(1.5e-3), copper), courses...))),
+        Region(:core_semicon_inner, Offset(1.0e-3), semicon),
+        Region(:core_insulation, Offset(8.0e-3), polymer),
+        Region(:core_semicon_outer, Offset(1.0e-3), semicon),
+        Terminal(:sheath, Region(:sheath_copper, Tubular(20.5e-3, 21.5e-3), copper)),
+        Region(:sheath_bedding, Offset(3.0e-3), polymer),
+        Terminal(:armour, Group(Region(:armour_fill, Offset(4.0e-3), air), armour)),
+        Region(:armour_jacket, Offset(4.0e-3), polymer))
+end
+plot(design)</code></pre><img src="b605f4cc.png" alt="Example block output" width="600" height="450"/><h3 id="Insulated-sector"><a class="docs-heading-anchor" href="#Insulated-sector">Insulated sector</a><a id="Insulated-sector-1"></a><a class="docs-heading-anchor-permalink" href="#Insulated-sector" title="Permalink"></a></h3><p>An aluminum sector of 119° with rounded corners, under a PVC insulation of 1.1 mm and a PVC jacket of 3 mm.</p><pre><code class="language-julia hljs">design = let
+    span, t = deg2rad(119.0), 1.1e-3
+    sector = SectorShaped(
+        0, 10.24e-3, span, t / sind(60), 1.02e-3, Placement(0, 0))
+    build(CableDesign, &quot;insulated_sector&quot;,
+        Terminal(:core, Region(:core, sector, aluminum)),
+        Region(:core_insulation, Offset(t), pvc),
+        Region(:jacket, Offset(3.0e-3), pvc))
+end
+plot(design)</code></pre><img src="74b6ac0a.png" alt="Example block output" width="600" height="450"/><h3 id="220-kV-cable-with-a-segmental-core"><a class="docs-heading-anchor" href="#220-kV-cable-with-a-segmental-core">220 kV cable with a segmental core</a><a id="220-kV-cable-with-a-segmental-core-1"></a><a class="docs-heading-anchor-permalink" href="#220-kV-cable-with-a-segmental-core" title="Permalink"></a></h3><p>A core of six aluminum segments under an XLPE insulation between semiconductive screens, a screen of 65 copper wires, an aluminum foil and a jacket.</p><pre><code class="language-julia hljs">design = let
+    semiconductive = Material(:semicon, 0.06, 1000.0)
+    segment = Region(:segment,
+        SectorShaped(0, 31.15e-3, π / 3, 0, 1.25e-3, Placement(0, 0)), aluminum)
+    build(CableDesign, &quot;milliken_220kv&quot;,
+        Terminal(:core,
+            Group(Region(:core_fill, Circular(31.15e-3), pe),
+                Repeat(CircularPattern(6; r = 0.0), segment))),
+        Region(:binder, Offset(0.5e-3), pe),
+        Region(:semicon_inner, Offset(1.6e-3), semiconductive),
+        Region(:xlpe, Offset(20.3e-3), xlpe),
+        Region(:semicon_outer, Offset(1.3e-3), semiconductive),
+        Region(:bedding_inner, Offset(0.3e-3), pe),
+        Terminal(:sheath,
+            wires(copper; shape = Circular(1.11e-3), n = 65,
+                lay = LayRatio(5.5012442232492), fill = pe, tag = :screen)),
+        Region(:bedding_outer, Offset(0.73e-3), pe),
+        Terminal(:foil, Region(:foil, Offset(0.2e-3), aluminum)),
+        Region(:jacket, Offset(4.8e-3), pe))
+end
+plot(design)</code></pre><img src="63d4932a.png" alt="Example block output" width="600" height="450"/><h3 id="1-kV-cable-of-three-sectors"><a class="docs-heading-anchor" href="#1-kV-cable-of-three-sectors">1 kV cable of three sectors</a><a id="1-kV-cable-of-three-sectors-1"></a><a class="docs-heading-anchor-permalink" href="#1-kV-cable-of-three-sectors" title="Permalink"></a></h3><p>A cable of three aluminum sectors, each under its PVC insulation, in a PVC filler under a neutral of 30 copper wires and a jacket.</p><pre><code class="language-julia hljs">design = let
+    span, t = deg2rad(119.0), 1.1e-3
+    sector = SectorShaped(
+        0, 10.24e-3, span, t / sind(60), 1.02e-3, Placement(0, 0))
+    function insulated(name, θ)
+        member = Stack(Terminal(name, Region(name, sector, aluminum)),
+            Region(Symbol(name, :_insulation), Offset(t), pvc))
+        return Placement(0.0, 0.0, θ) =&gt; member
+    end
+    r_wire, r_center, r_outer = 0.79e-3, 14.36e-3, 17.25e-3
+    build(CableDesign, &quot;NAYCWY_3x95_30x2_5&quot;,
+        Enclosure(Region(:filler, Circular(r_center - r_wire), pvc),
+            (insulated(:a, 0.0), insulated(:b, 2π / 3),
+                insulated(:c, 4π / 3))),
+        Terminal(:neutral,
+            Group(Region(:neutral_fill, Offset(2r_wire), pvc),
+                Repeat(CircularPattern(30; r = Offset(0)),
+                    Region(:neutral_wires, Circular(r_wire), copper)))),
+        Region(:jacket, Offset(r_outer - r_center - r_wire), pvc))
+end
+plot(design)</code></pre><img src="b131ec1b.png" alt="Example block output" width="600" height="450"/><h3 id="36-kV-pipe-type-cable"><a class="docs-heading-anchor" href="#36-kV-pipe-type-cable">36 kV pipe-type cable</a><a id="36-kV-pipe-type-cable-1"></a><a class="docs-heading-anchor-permalink" href="#36-kV-pipe-type-cable" title="Permalink"></a></h3><p>A pipe-type cable of three round aluminum cores, each under its XLPE insulation, in an XLPE filler inside a steel pipe under a polyethylene jacket.</p><pre><code class="language-julia hljs">design = let
+    pipe_aluminum = Material(:conductor, 3.365e-8, 1, 1, 20, 0.00429)
+    pipe_steel = Material(:conductor, 7.0e-8, 1, 10, 20, 0.0045)
+    offset = 2 * 28.0e-3 / sqrt(3)
+    function round_core(name, θ)
+        conductor = Region(name, Circular(19.5e-3, Placement(offset, 0.0)), pipe_aluminum)
+        member = Stack(Terminal(name, conductor),
+            Region(Symbol(name, :_insulation), Offset(8.5e-3), xlpe))
+        return Placement(0.0, 0.0, θ) =&gt; member
+    end
+    build(CableDesign, &quot;pipe_type_3x1000&quot;,
+        Enclosure(Region(:filler, Circular(62.0e-3), xlpe),
+            (round_core(:a, 0.0), round_core(:b, 2π / 3),
+                round_core(:c, 4π / 3))),
+        Terminal(:pipe, Region(:pipe, Offset(3.0e-3), pipe_steel)),
+        Region(:jacket, Offset(5.0e-3), pe))
+end
+plot(design)</code></pre><img src="2b0661a2.png" alt="Example block output" width="600" height="450"/><h3 id="18/30-kV-cable-with-a-solid-core"><a class="docs-heading-anchor" href="#18/30-kV-cable-with-a-solid-core">18/30 kV cable with a solid core</a><a id="18/30-kV-cable-with-a-solid-core-1"></a><a class="docs-heading-anchor-permalink" href="#18/30-kV-cable-with-a-solid-core" title="Permalink"></a></h3><p>A solid aluminum core of 630 mm² under an XLPE insulation of 8 mm between semiconductive screens, then a copper sheath under a polyethylene jacket.</p><pre><code class="language-julia hljs">cable_30kv = let
+    aluminum = Material(:conductor, 2.8264e-8, 1.0, 1.0, 20.0, 0.00403) # [Ω·m], [°C], [1/°C]
+    xlpe = Material(:insulator, 1.0e14, 2.3) # [Ω·m]
+    polyethylene = Material(:insulator, 1.0e14, 2.3) # [Ω·m]
+    build(CableDesign, &quot;xlpe_18_30kv_1x630al&quot;,
+        Terminal(:core, core(aluminum; r = 14.16e-3, tag = :core)), # [m]
+        screen(semicon; t = 0.8e-3, tag = :semicon_inner), # [m]
+        insulation(xlpe; t = 8.0e-3, tag = :insulation), # [m]
+        screen(semicon; t = 0.8e-3, tag = :semicon_outer), # [m]
+        Terminal(:sheath, sheath(copper; t = 0.3e-3, tag = :screen)), # [m]
+        jacket(polyethylene; t = 2.5e-3, tag = :jacket)) # [m]
+end
+plot(cable_30kv)</code></pre><img src="d5e7e504.png" alt="Example block output" width="600" height="450"/><h3 id="18/30-kV-NA2XS2Y-cable"><a class="docs-heading-anchor" href="#18/30-kV-NA2XS2Y-cable">18/30 kV NA2XS2Y cable</a><a id="18/30-kV-NA2XS2Y-cable-1"></a><a class="docs-heading-anchor-permalink" href="#18/30-kV-NA2XS2Y-cable" title="Permalink"></a></h3><p>An aluminum core of 61 wires under an insulation between semiconductive screens, and a screen of 60 copper wires with a tape under a jacket.</p><pre><code class="language-julia hljs">cable_30kv_na2xs2y = let
+    aluminum = Material(:conductor, 2.8264e-8, 1.0, 1.000022, 20.0, 0.00429)
+    copper = Material(:conductor, 1.7241e-8, 1.0, 0.999994, 20.0, 0.00393)
+    xlpe = Material(:insulator, 1.97e14, 2.5)
+    pe = Material(:insulator, 1.97e14, 2.3)
+    semicon1 = Material(:semicon, 1000.0, 1000.0)
+    semicon2 = Material(:semicon, 500.0, 1000.0)
+
+    r = 3.65e-3 / 2 # radius of a core wire [m]
+    r_screen = 0.85e-3 / 2 # radius of a screen wire [m]
+    build(CableDesign, &quot;na2xs2y_1x630_35_18_30kv&quot;,
+        Terminal(:core, Stack(
+            # The central wire is a strand at the radius 0. The courses start at the angle 0,
+            # and the even ones half a pitch further.
+            Group(Region(:core_fill, Circular(9r), air),
+                Stack(
+                    Repeat(CircularPattern(1; r = 0.0), Region(:core, Circular(r), aluminum)),
+                    (Lay(Helix(LayRatio(15.0)),
+                         Repeat(CircularPattern(n; r = Offset(0), start_angle = φ0),
+                             Region(:core, Circular(r), aluminum)))
+                    for (n, φ0) in zip((6, 12, 18, 24), (0.0, π / 12, 0.0, π / 24)))...)),
+            screen(semicon1; t = 0.5e-3, tag = :inner_semiconductor),
+            insulation(xlpe; t = 8.0e-3),
+            screen(semicon2; t = 0.4e-3, tag = :outer_semiconductor))),
+        Terminal(:sheath,
+            Group(Region(:screen_matrix, Offset(2r_screen + 0.1e-3), air),
+                Stack(
+                    Lay(Helix(LayRatio(15.0)),
+                        Repeat(CircularPattern(60; r = Offset(0)),
+                            Region(:sheath_wires, Circular(r_screen), copper))),
+                    Lay(Helix(LayRatio(15.0)),
+                        Repeat(CircularPattern(1; r = Offset(0)),
+                            Region(:sheath_copper_tape, Rectangular(15.0e-3, 0.1e-3), copper)))))),
+        jacket(pe; t = 2.7e-3))
+end
+plot(cable_30kv_na2xs2y)</code></pre><img src="21381c99.png" alt="Example block output" width="600" height="450"/><h3 id="132-kV-cable"><a class="docs-heading-anchor" href="#132-kV-cable">132 kV cable</a><a id="132-kV-cable-1"></a><a class="docs-heading-anchor-permalink" href="#132-kV-cable" title="Permalink"></a></h3><p>A copper core of 61 wires under an insulation of 16 mm and a screen of 19 wires, with an aluminum tape under the jacket.</p><pre><code class="language-julia hljs">cable_132kv = let
+    aluminum = Material(:conductor, 2.8264e-8, 1.0, 1.000022, 20.0, 0.00429)
+    copper = Material(:conductor, 1.7241e-8, 1.0, 0.999994, 20.0, 0.00393)
+    xlpe = Material(:insulator, 1.97e14, 2.5)
+    pe = Material(:insulator, 1.97e14, 2.3)
+    semicon1 = Material(:semicon, 1000.0, 1000.0)
+    semicon2 = Material(:semicon, 500.0, 1000.0)
+    polyacrylate = Material(:semicon, 5.3e3, 32.3)
+    matrix = Material(:insulator, Inf)
+
+    r = 0.0036648500338805653 / 2 # radius of a core wire [m]
+    r_screen = 0.0025881867280128637 / 2 # radius of a screen wire [m]
+    build(CableDesign, &quot;132kV_630mm2&quot;,
+        Terminal(:core,
+            # The central wire is a strand at the radius 0. The courses start at the angle 0,
+            # and the even ones half a pitch further.
+            Group(Region(:core_fill, Circular(9r), matrix),
+                Stack(
+                    Repeat(CircularPattern(1; r = 0.0), Region(:core, Circular(r), copper)),
+                    (Lay(Helix(LayRatio(13.0)),
+                         Repeat(CircularPattern(n; r = Offset(0), start_angle = φ0),
+                             Region(:core, Circular(r), copper)))
+                    for (n, φ0) in zip((6, 12, 18, 24), (0.0, π / 12, 0.0, π / 24)))...))),
+        screen(polyacrylate; t = 0.3e-3, tag = :core_semicon_tape_inner),
+        screen(semicon1; t = 0.768e-3, tag = :core_semicon_inner),
+        insulation(xlpe; t = 16.0e-3, tag = :core_insulation),
+        screen(semicon2; t = 0.472e-3, tag = :core_semicon_outer),
+        screen(polyacrylate; t = 0.3e-3, tag = :core_semicon_tape_outer),
+        Terminal(:sheath,
+            Group(Region(:screen_matrix, Offset(2r_screen + 0.1e-3), matrix),
+                Stack(
+                    Lay(Helix(LayRatio(10.0)),
+                        Repeat(CircularPattern(19; r = Offset(0)),
+                            Region(:sheath_wires, Circular(r_screen), copper))),
+                    Lay(Helix(LayRatio(10.0)),
+                        Repeat(CircularPattern(1; r = Offset(0)),
+                            Region(:sheath_copper_tape, Rectangular(10.0e-3, 0.1e-3), copper)))))),
+        screen(polyacrylate; t = 0.94e-3, tag = :sheath_water_blocking),
+        Terminal(:jacket, sheath(aluminum; t = 0.15e-3, tag = :jacket_aluminum_tape)),
+        jacket(pe; t = 5.05e-3, tag = :jacket_insulation))
+end
+plot(cable_132kv)</code></pre><img src="7c77bf38.png" alt="Example block output" width="600" height="450"/><h3 id="18-kV-cable"><a class="docs-heading-anchor" href="#18-kV-cable">18 kV cable</a><a id="18-kV-cable-1"></a><a class="docs-heading-anchor-permalink" href="#18-kV-cable" title="Permalink"></a></h3><p>An aluminum core of 61 wires under an insulation of 8.3 mm and a screen of 49 wires, with an aluminum tape under the jacket.</p><pre><code class="language-julia hljs">cable_18kv = let
+    aluminum = Material(:conductor, 2.8264e-8, 1.0, 1.000022, 20.0, 0.00429)
+    copper = Material(:conductor, 1.7241e-8, 1.0, 0.999994, 20.0, 0.00393)
+    xlpe = Material(:insulator, 1.97e14, 2.5)
+    pe = Material(:insulator, 1.97e14, 2.3)
+    semicon1 = Material(:semicon, 1000.0, 1000.0)
+    semicon2 = Material(:semicon, 500.0, 1000.0)
+    polyacrylate = Material(:semicon, 5.3e3, 32.3)
+    matrix = Material(:insulator, Inf)
+
+    r = 4.19e-3 / 2 # radius of a core wire [m]
+    build(CableDesign, &quot;18kV_1000mm2&quot;,
+        Terminal(:core,
+            # The central wire is a strand at the radius 0. The courses start at the angle 0,
+            # and the even ones half a pitch further.
+            Group(Region(:core_fill, Circular(9r), matrix),
+                Stack(
+                    Repeat(CircularPattern(1; r = 0.0), Region(:core, Circular(r), aluminum)),
+                    (Lay(Helix(LayRatio(q)),
+                         Repeat(CircularPattern(n; r = Offset(0), start_angle = φ0),
+                             Region(:core, Circular(r), aluminum)))
+                    for (n, q, φ0) in zip((6, 12, 18, 24), (15.0, 13.5, 12.5, 11.0),
+                        (0.0, π / 12, 0.0, π / 24)))...))),
+        screen(polyacrylate; t = 0.3e-3, tag = :core_semicon_tape_inner),
+        screen(semicon1; t = 0.768e-3, tag = :core_semicon_inner),
+        insulation(xlpe; t = 8.3e-3, tag = :core_insulation),
+        screen(semicon2; t = 0.472e-3, tag = :core_semicon_outer),
+        screen(polyacrylate; t = 0.3e-3, tag = :core_semicon_tape_outer),
+        Terminal(:sheath,
+            Group(Region(:screen_matrix, Offset(0.94e-3 + 0.1e-3), matrix),
+                Stack(
+                    Lay(Helix(LayRatio(10.0)),
+                        Repeat(CircularPattern(49; r = Offset(0)),
+                            Region(:sheath_wires, Circular(0.47e-3), copper))),
+                    Lay(Helix(LayRatio(10.0)),
+                        Repeat(CircularPattern(1; r = Offset(0)),
+                            Region(:sheath_copper_tape, Rectangular(10.0e-3, 0.1e-3), copper)))))),
+        screen(polyacrylate; t = 0.94e-3, tag = :sheath_water_blocking),
+        Terminal(:jacket, sheath(aluminum; t = 0.15e-3, tag = :jacket_aluminum_tape)),
+        jacket(pe; t = 5.0e-5, tag = :jacket_pe_face),
+        jacket(pe; t = 3.4e-3, tag = :jacket_insulation))
+end
+plot(cable_18kv)</code></pre><img src="04f21371.png" alt="Example block output" width="600" height="450"/><h3 id="380-kV-cable"><a class="docs-heading-anchor" href="#380-kV-cable">380 kV cable</a><a id="380-kV-cable-1"></a><a class="docs-heading-anchor-permalink" href="#380-kV-cable" title="Permalink"></a></h3><p>A copper core of 61 wires under an insulation of 28 mm and a screen of 14 wires, with an aluminum tape under the jacket.</p><pre><code class="language-julia hljs">cable_380kv = let
+    aluminum = Material(:conductor, 2.8264e-8, 1.0, 1.000022, 20.0, 0.00429)
+    copper = Material(:conductor, 1.7241e-8, 1.0, 0.999994, 20.0, 0.00393)
+    xlpe = Material(:insulator, 1.97e14, 2.5)
+    pe = Material(:insulator, 1.97e14, 2.3)
+    semicon1 = Material(:semicon, 1000.0, 1000.0)
+    semicon2 = Material(:semicon, 500.0, 1000.0)
+    polyacrylate = Material(:semicon, 5.3e3, 32.3)
+    matrix = Material(:insulator, Inf)
+
+    r = 0.006543707496202785 / 2 # radius of a core wire and of a screen wire [m]
+    build(CableDesign, &quot;380kV_2000mm2&quot;,
+        Terminal(:core,
+            # The central wire is a strand at the radius 0. The courses start at the angle 0,
+            # and the even ones half a pitch further.
+            Group(Region(:core_fill, Circular(9r), matrix),
+                Stack(
+                    Repeat(CircularPattern(1; r = 0.0), Region(:core, Circular(r), copper)),
+                    (Lay(Helix(LayRatio(13.0)),
+                         Repeat(CircularPattern(n; r = Offset(0), start_angle = φ0),
+                             Region(:core, Circular(r), copper)))
+                    for (n, φ0) in zip((6, 12, 18, 24), (0.0, π / 12, 0.0, π / 24)))...))),
+        screen(polyacrylate; t = 0.3e-3, tag = :core_semicon_tape_inner),
+        screen(semicon1; t = 0.768e-3, tag = :core_semicon_inner),
+        insulation(xlpe; t = 28.0e-3, tag = :core_insulation),
+        screen(semicon2; t = 0.472e-3, tag = :core_semicon_outer),
+        screen(polyacrylate; t = 0.3e-3, tag = :core_semicon_tape_outer),
+        Terminal(:sheath,
+            Group(Region(:screen_matrix, Offset(2r + 0.1e-3), matrix),
+                Stack(
+                    Lay(Helix(LayRatio(10.0)),
+                        Repeat(CircularPattern(14; r = Offset(0)),
+                            Region(:sheath_wires, Circular(r), copper))),
+                    Lay(Helix(LayRatio(10.0)),
+                        Repeat(CircularPattern(1; r = Offset(0)),
+                            Region(:sheath_copper_tape, Rectangular(10.0e-3, 0.1e-3), copper)))))),
+        screen(polyacrylate; t = 0.94e-3, tag = :sheath_water_blocking),
+        Terminal(:jacket, sheath(aluminum; t = 0.15e-3, tag = :jacket_aluminum_tape)),
+        jacket(pe; t = 5.05e-3, tag = :jacket_insulation))
+end
+plot(cable_380kv)</code></pre><img src="81107a23.png" alt="Example block output" width="600" height="450"/><h3 id="640-kV-cable"><a class="docs-heading-anchor" href="#640-kV-cable">640 kV cable</a><a id="640-kV-cable-1"></a><a class="docs-heading-anchor-permalink" href="#640-kV-cable" title="Permalink"></a></h3><p>A copper core of 61 wires under an insulation of 32 mm, with a lead screen and an aluminum tape under the jacket. A circle with a radius of 26.9 mm presses the wires. They fill 90 % of it, and each wire keeps the area that it has round.</p><pre><code class="language-julia hljs">cable_640kv = let
+    aluminum = Material(:conductor, 2.8264e-8, 1.0, 1.000022, 20.0, 0.00429)
+    copper = Material(:conductor, 1.7241e-8, 1.0, 0.999994, 20.0, 0.00393)
+    lead = Material(:conductor, 21.4e-8, 1.0, 0.999983, 20.0, 0.00400)
+    xlpe = Material(:insulator, 1.97e14, 2.5)
+    pe = Material(:insulator, 1.97e14, 2.3)
+    semicon1 = Material(:semicon, 1000.0, 1000.0)
+    semicon2 = Material(:semicon, 500.0, 1000.0)
+    polyacrylate = Material(:semicon, 5.3e3, 32.3)
+    matrix = Material(:insulator, Inf)
+
+    r = 0.0032718537481013924 # radius of a core wire [m]
+    build(CableDesign, &quot;640kV_2000mm2&quot;,
+        Terminal(:core,
+            stranded(copper; shape = Circular(r), n = (1, 6, 12, 18, 24),
+                lay = LayRatio(13.0), boundary = Circular(26.9e-3), fill = matrix, tag = :core,
+                packing = PowerDiagram())),
+        screen(polyacrylate; t = 0.3e-3, tag = :core_semicon_tape_inner),
+        screen(semicon1; t = 0.768e-3, tag = :core_semicon_inner),
+        insulation(xlpe; t = 32.0e-3, tag = :core_insulation),
+        screen(semicon2; t = 0.472e-3, tag = :core_semicon_outer),
+        screen(polyacrylate; t = 0.3e-3, tag = :core_semicon_tape_outer),
+        Terminal(:sheath, sheath(lead; t = 3.3e-3, tag = :sheath_lead_screen)),
+        jacket(pe; t = 3.0e-3, tag = :sheath_inner),
+        Terminal(:jacket, sheath(aluminum; t = 0.15e-3, tag = :jacket_aluminum_tape)),
+        jacket(pe; t = 6.05e-3, tag = :jacket_insulation))
+end
+plot(cable_640kv)</code></pre><img src="f246aea9.png" alt="Example block output" width="600" height="450"/><h3 id="220-kV-cable-with-segments-of-wires"><a class="docs-heading-anchor" href="#220-kV-cable-with-segments-of-wires">220 kV cable with segments of wires</a><a id="220-kV-cable-with-segments-of-wires-1"></a><a class="docs-heading-anchor-permalink" href="#220-kV-cable-with-segments-of-wires" title="Permalink"></a></h3><p>The <a href="#220-kV-cable-with-a-segmental-core">220 kV cable with a segmental core</a> with 61 aluminum wires in each segment of its core. A segment has a central wire and courses of 6, 12, 18 and 24 wires. Its sector presses the wires, and each wire keeps the area that it has round. The wires run straight.</p><pre><code class="language-julia hljs">cable_220kv = let
+    aluminum = Material(:conductor, 2.8264e-8, 1.0, 1.000022, 20.0, 0.00429)
+    copper = Material(:conductor, 1.7241e-8, 1.0, 0.999994, 20.0, 0.00393)
+    pe = Material(:insulator, 1.97e14, 2.3)
+    xlpe = material(kind = :insulator, rho = 1.97e14, eps_r = 2.5, tan_delta = 1.0e-3)
+    carbon_pe = Material(:semicon, 0.06, 1000.0)
+
+    R = 31.15e-3 # radius of the core [m]
+    wedge = SectorShaped(0, R, π / 3, 0, 0.04R, Placement(0, 0))
+    segment = Group(Region(:segment_fill, wedge, pe),
+        Packing(PowerDiagram(),
+            Stack((Repeat(CircularPattern(n; r = Offset(0), start_angle = π / 6),
+                       Region(:segment, Circular(1.475e-3), aluminum))
+            for n in (1, 6, 12, 18, 24))...)))
+    build(CableDesign, &quot;220kv_eaxecew_1x2500_252&quot;,
+        Terminal(:core,
+            Group(Region(:core_fill, Circular(R), pe),
+                Repeat(CircularPattern(6; r = 0), segment))),
+        Region(:conductor_binder, Offset(0.5e-3), pe),
+        Region(:inner_semicon, Offset(1.6e-3), carbon_pe),
+        Region(:xlpe, Offset(20.3e-3), xlpe),
+        Region(:outer_semicon, Offset(1.3e-3), carbon_pe),
+        Region(:screen_bedding_inner, Offset(0.3e-3), pe),
+        Terminal(:sheath,
+            wires(copper; shape = Circular(1.11e-3), n = 65,
+                lay = LayRatio(5.5012442232492), fill = pe, tag = :copper_screen_wires)),
+        Region(:screen_bedding_outer, Offset(0.73e-3), pe),
+        Terminal(:foil, Region(:aluminium_foil, Offset(0.2e-3), aluminum)),
+        Region(:hdpe_oversheath, Offset(4.8e-3), pe))
+end
+plot(cable_220kv)</code></pre><img src="e67ee50e.png" alt="Example block output" width="600" height="450"/><h3 id="Equivalent-of-the-220-kV-cable"><a class="docs-heading-anchor" href="#Equivalent-of-the-220-kV-cable">Equivalent of the 220 kV cable</a><a id="Equivalent-of-the-220-kV-cable-1"></a><a class="docs-heading-anchor-permalink" href="#Equivalent-of-the-220-kV-cable" title="Permalink"></a></h3><p>The blueprint of the cable above, as <code>make_blueprint</code> computes it. The 366 wires of the core and their fill are one circle of one material. The 65 wires of the screen are one annulus.</p><pre><code class="language-julia hljs">plot(make_blueprint(cable_220kv))</code></pre><img src="f8706645.png" alt="Example block output" width="600" height="450"/><h2 id="Segmental-conductors"><a class="docs-heading-anchor" href="#Segmental-conductors">Segmental conductors</a><a id="Segmental-conductors-1"></a><a class="docs-heading-anchor-permalink" href="#Segmental-conductors" title="Permalink"></a></h2><h3 id="Segmental-core-of-wires"><a class="docs-heading-anchor" href="#Segmental-core-of-wires">Segmental core of wires</a><a id="Segmental-core-of-wires-1"></a><a class="docs-heading-anchor-permalink" href="#Segmental-core-of-wires" title="Permalink"></a></h3><p>A round center of 61 copper wires and six segments of 61 wires each, in a paper fill under an insulation. The wires of the center are smaller than those of the segments. Each segment is a round strand, a central wire with courses of 6, 12, 18 and 24 wires around it. Its compaction presses it into its wedge, and each wire keeps the area that it has round. The wires fill 92 % of a segment.</p><pre><code class="language-julia hljs">design = let
+    paper = Material(:insulator, 1.0e12, 3.5)
+    center = stranded(copper; shape = Circular(5.6e-3 / 9), n = (1, 6, 12, 18, 24),
+        lay = LayRatio(12), boundary = Circular(5.6e-3), fill = air, tag = :center)
+    wedge = SectorShaped(
+        5.9e-3, 20.0e-3, deg2rad(58), 0, 0.8e-3, Placement(0, 0))
+    segment = stranded(copper; shape = Circular(0.94e-3), n = (1, 6, 12, 18, 24),
+        lay = LayRatio(14), boundary = wedge, fill = air, start_angle = π / 6, tag = :segment,
+        packing = PowerDiagram())
+    build(CableDesign, &quot;milliken&quot;,
+        Terminal(:core,
+            Group(Region(:core_fill, Circular(20.2e-3), paper),
+                Stack(center, Repeat(CircularPattern(6; r = 0), segment)))),
+        Region(:insulation, Offset(2.5e-3), polymer))
+end
+plot(design)</code></pre><img src="e4c8124d.png" alt="Example block output" width="600" height="450"/><h2 id="Cores-in-one-jacket"><a class="docs-heading-anchor" href="#Cores-in-one-jacket">Cores in one jacket</a><a id="Cores-in-one-jacket-1"></a><a class="docs-heading-anchor-permalink" href="#Cores-in-one-jacket" title="Permalink"></a></h2><h3 id="Phase-and-earth-cores"><a class="docs-heading-anchor" href="#Phase-and-earth-cores">Phase and earth cores</a><a id="Phase-and-earth-cores-1"></a><a class="docs-heading-anchor-permalink" href="#Phase-and-earth-cores" title="Permalink"></a></h3><p>A cable of three insulated copper phase cores and three smaller earth cores in the gaps, in a PVC filler under a PVC jacket.</p><pre><code class="language-julia hljs">design = let
+    pvc = Material(:insulator, 1.0e13, 4.0)
+    phase = Stack(core(copper; r = 1.5e-3), insulation(pvc; t = 0.8e-3))
+    earth = Stack(core(copper; r = 0.4e-3), insulation(pvc; t = 0.3e-3))
+    r, g = 2.3e-3 / sinpi(1 / 3), 3.6e-3
+    flexible = [Placement(d * cospi(θ), d * sinpi(θ)) =&gt; Terminal(name, part)
+                for (name, part, d, θ) in (
+        (:a, phase, r, 0), (:b, phase, r, 2 / 3), (:c, phase, r, 4 / 3),
+        (:e1, earth, g, 1 / 3), (:e2, earth, g, 1), (:e3, earth, g, 5 / 3))]
+    build(CableDesign, &quot;cores&quot;,
+        Enclosure(Region(:filler, Circular(5.5e-3), pvc), Tuple(flexible)),
+        jacket(pvc; t = 1.5e-3))
+end
+plot(design)</code></pre><img src="1ebcc211.png" alt="Example block output" width="600" height="450"/><h3 id="Cores-around-a-pilot-core"><a class="docs-heading-anchor" href="#Cores-around-a-pilot-core">Cores around a pilot core</a><a id="Cores-around-a-pilot-core-1"></a><a class="docs-heading-anchor-permalink" href="#Cores-around-a-pilot-core" title="Permalink"></a></h3><p>A pilot core with six insulated copper cores of the same size around it, in a PVC filler under a PVC jacket.</p><pre><code class="language-julia hljs">design = let
+    pvc = Material(:insulator, 1.0e13, 4.0)
+    signal = Stack(core(copper; r = 0.7e-3), insulation(pvc; t = 0.5e-3))
+    around = cores(Terminal(:core, signal); r = 2.4e-3,
+        names = (:c1, :c2, :c3, :c4, :c5, :c6))
+    pilot = [Placement(0.0, 0.0) =&gt; Terminal(:pilot, signal); around...]
+    build(CableDesign, &quot;cores&quot;,
+        Enclosure(Region(:filler, Circular(4.0e-3), pvc), Tuple(pilot)),
+        jacket(pvc; t = 1.5e-3))
+end
+plot(design)</code></pre><img src="ee384120.png" alt="Example block output" width="600" height="450"/><h3 id="Cores-in-two-layers"><a class="docs-heading-anchor" href="#Cores-in-two-layers">Cores in two layers</a><a id="Cores-in-two-layers-1"></a><a class="docs-heading-anchor-permalink" href="#Cores-in-two-layers" title="Permalink"></a></h3><p>Insulated copper cores in two rings of 8 and 16, in a PVC filler under a PVC jacket.</p><pre><code class="language-julia hljs">design = let
+    pvc = Material(:insulator, 1.0e13, 4.0)
+    signal = Stack(core(copper; r = 0.7e-3), insulation(pvc; t = 0.5e-3))
+    layers = [cores(Terminal(:core, signal); r = 1.2e-3 / sinpi(1 / n),
+                  names = Tuple(Symbol(prefix, k) for k in 1:n))
+              for (prefix, n) in ((:inner, 8), (:outer, 16))]
+    control = [first(layers)..., last(layers)...]
+    build(CableDesign, &quot;cores&quot;,
+        Enclosure(Region(:filler, Circular(8.0e-3), pvc), Tuple(control)),
+        jacket(pvc; t = 1.5e-3))
+end
+plot(design)</code></pre><img src="f5e501c1.png" alt="Example block output" width="600" height="450"/><h2 id="Pipes-and-ducts"><a class="docs-heading-anchor" href="#Pipes-and-ducts">Pipes and ducts</a><a id="Pipes-and-ducts-1"></a><a class="docs-heading-anchor-permalink" href="#Pipes-and-ducts" title="Permalink"></a></h2><h3 id="Pipe-inside-a-pipe"><a class="docs-heading-anchor" href="#Pipe-inside-a-pipe">Pipe inside a pipe</a><a id="Pipe-inside-a-pipe-1"></a><a class="docs-heading-anchor-permalink" href="#Pipe-inside-a-pipe" title="Permalink"></a></h3><p>A cable of three insulated cores in oil inside a steel pipe and its jacket, off the axis of a larger pipe with a coating.</p><pre><code class="language-julia hljs">design = let
+    oil = Material(:insulator, 1.0e14, 2.2)
+    phase = Terminal(:core,
+        Stack(core(copper; r = 2.0e-3), insulation(polymer; t = 1.0e-3)))
+    wall = (Terminal(:inner_pipe, sheath(steel; t = 1.0e-3, tag = :inner_pipe)),
+        jacket(polymer; t = 1.0e-3, tag = :inner_jacket))
+    inner = Assembly(
+        duct(oil; shape = Circular(8.0e-3), tag = :inner_fill,
+            components = cores(phase; r = 3.6e-3, names = (:a, :b, :c))), wall...)
+    place = Placement(12.0e-3, 5.0e-3)
+    build(CableDesign, &quot;nested&quot;,
+        Enclosure(Region(:fill, Circular(30.0e-3), air), (place =&gt; inner,)),
+        Terminal(:pipe, Region(:pipe, Offset(3.0e-3), steel)),
+        Region(:coating, Offset(2.0e-3), polymer))
+end
+plot(design)</code></pre><img src="d7023dc0.png" alt="Example block output" width="600" height="450"/><h3 id="Rectangular-duct"><a class="docs-heading-anchor" href="#Rectangular-duct">Rectangular duct</a><a id="Rectangular-duct-1"></a><a class="docs-heading-anchor-permalink" href="#Rectangular-duct" title="Permalink"></a></h3><p>A row of three insulated copper cores in the air of a rectangular duct of 60 mm by 30 mm, with a polymer wall.</p><pre><code class="language-julia hljs">design = let
+    part = Stack(core(copper; r = 5.0e-3), insulation(polymer; t = 3.0e-3))
+    members = [Placement(x, 0.0) =&gt; Terminal(name, part)
+               for (name, x) in ((:a, -18.0e-3), (:b, 0.0), (:c, 18.0e-3))]
+    components = Tuple(members)
+    w, h, t = 60.0e-3, 30.0e-3, 3.0e-3
+    build(CableDesign, &quot;duct&quot;, duct(air; shape = Rectangular(w, h), components),
+        jacket(polymer; t, tag = :wall))
+end
+plot(design)</code></pre><img src="4ab34420.png" alt="Example block output" width="600" height="450"/><h3 id="Rectangular-duct-with-a-metal-wall"><a class="docs-heading-anchor" href="#Rectangular-duct-with-a-metal-wall">Rectangular duct with a metal wall</a><a id="Rectangular-duct-with-a-metal-wall-1"></a><a class="docs-heading-anchor-permalink" href="#Rectangular-duct-with-a-metal-wall" title="Permalink"></a></h3><p>The same cores in the same duct with an aluminum wall under a polymer jacket.</p><pre><code class="language-julia hljs">design = let
+    part = Stack(core(copper; r = 5.0e-3), insulation(polymer; t = 3.0e-3))
+    members = [Placement(x, 0.0) =&gt; Terminal(name, part)
+               for (name, x) in ((:a, -18.0e-3), (:b, 0.0), (:c, 18.0e-3))]
+    components = Tuple(members)
+    w, h, t = 60.0e-3, 30.0e-3, 3.0e-3
+    build(CableDesign, &quot;trunk&quot;, duct(air; shape = Rectangular(w, h), components),
+        Terminal(:trunk, sheath(aluminum; t, tag = :trunk)), jacket(polymer; t = 2.0e-3))
+end
+plot(design)</code></pre><img src="692a9808.png" alt="Example block output" width="600" height="450"/><h2 id="Ropes"><a class="docs-heading-anchor" href="#Ropes">Ropes</a><a id="Ropes-1"></a><a class="docs-heading-anchor-permalink" href="#Ropes" title="Permalink"></a></h2><h3 id="Rope-of-stranded-conductors"><a class="docs-heading-anchor" href="#Rope-of-stranded-conductors">Rope of stranded conductors</a><a id="Rope-of-stranded-conductors-1"></a><a class="docs-heading-anchor-permalink" href="#Rope-of-stranded-conductors" title="Permalink"></a></h3><p>A rope of seven stranded conductors of 1 + 6 copper wires, one on the axis and six around it, under an insulation.</p><pre><code class="language-julia hljs">design = let
+    strand = stranded(copper; shape = Circular(1.5e-3), n = (1, 6), lay = LayRatio(12),
+        boundary = Circular(4.5e-3))
+    laid = rope(strand; n = (1, 6), lay = LayRatio(14), boundary = Circular(13.5e-3))
+    build(CableDesign, &quot;rope&quot;, Terminal(:core, laid),
+        Region(:insulation, Offset(4.0e-3), polymer))
+end
+plot(design)</code></pre><img src="0c35be65.png" alt="Example block output" width="600" height="450"/><h2 id="Sector-shaped-conductors"><a class="docs-heading-anchor" href="#Sector-shaped-conductors">Sector-shaped conductors</a><a id="Sector-shaped-conductors-1"></a><a class="docs-heading-anchor-permalink" href="#Sector-shaped-conductors" title="Permalink"></a></h2><h3 id="Solid-sector"><a class="docs-heading-anchor" href="#Solid-sector">Solid sector</a><a id="Solid-sector-1"></a><a class="docs-heading-anchor-permalink" href="#Solid-sector" title="Permalink"></a></h3><p>A copper sector of 120° with rounded corners under an insulation of 1 mm.</p><pre><code class="language-julia hljs">design = let
+    sector = SectorShaped(
+        0, 10.0e-3, 2π / 3, 1.0e-3 / sin(π / 3), 1.5e-3, Placement(0, 0))
+    build(CableDesign, &quot;sector_core&quot;,
+        Terminal(:core, Region(:core, sector, copper)),
+        Region(:insulation, Offset(1.0e-3), polymer))
+end
+plot(design)</code></pre><img src="66837f5d.png" alt="Example block output" width="600" height="450"/><h3 id="Stranded-sector"><a class="docs-heading-anchor" href="#Stranded-sector">Stranded sector</a><a id="Stranded-sector-1"></a><a class="docs-heading-anchor-permalink" href="#Stranded-sector" title="Permalink"></a></h3><p>An aluminum core of 19 wires in a sector-shaped air fill, under a PVC insulation. The core is a round strand of wires of 1.14 mm in radius, a central wire with courses of 6 and 12 wires around it. The sector does not leave the wires round. With <code>packing = PowerDiagram()</code>, the group presses them into it. Each wire keeps its area. The angle <code>start_angle</code> turns the round strand in the sector.</p><pre><code class="language-julia hljs">design = let
+    wedge = SectorShaped(
+        0, 10.24e-3, deg2rad(119.0), 1.1e-3 / sind(60), 1.02e-3, Placement(0, 0))
+    core = stranded(aluminum; shape = Circular(1.14e-3), n = (1, 6, 12),
+        lay = LayRatio(12), boundary = wedge, fill = air, start_angle = π / 6, tag = :wires,
+        packing = PowerDiagram())
+    build(CableDesign, &quot;sector&quot;, Terminal(:core, core),
+        Region(:insulation, Offset(1.1e-3), pvc))
+end
+plot(design)</code></pre><img src="2c714a49.png" alt="Example block output" width="600" height="450"/><h3 id="Sector-of-round-wires"><a class="docs-heading-anchor" href="#Sector-of-round-wires">Sector of round wires</a><a id="Sector-of-round-wires-1"></a><a class="docs-heading-anchor-permalink" href="#Sector-of-round-wires" title="Permalink"></a></h3><p>The same sector around 19 wires of 1.05 mm in radius. With the default <code>packing</code>, the group places the wires in the sector, and each wire keeps its radius. No wire crosses another wire or the sector, and each wire keeps the lay of its course.</p><pre><code class="language-julia hljs">design = let
+    wedge = SectorShaped(
+        0, 10.24e-3, deg2rad(119.0), 1.1e-3 / sind(60), 1.02e-3, Placement(0, 0))
+    core = stranded(aluminum; shape = Circular(1.05e-3), n = (1, 6, 12),
+        lay = LayRatio(12), boundary = wedge, fill = air, tag = :wires)
+    build(CableDesign, &quot;sector&quot;, Terminal(:core, core),
+        Region(:insulation, Offset(1.1e-3), pvc))
+end
+plot(design)</code></pre><img src="673546b1.png" alt="Example block output" width="600" height="450"/><h3 id="Three-core-cable-of-stranded-sectors"><a class="docs-heading-anchor" href="#Three-core-cable-of-stranded-sectors">Three-core cable of stranded sectors</a><a id="Three-core-cable-of-stranded-sectors-1"></a><a class="docs-heading-anchor-permalink" href="#Three-core-cable-of-stranded-sectors" title="Permalink"></a></h3><p>A cable of three such cores, each under its PVC insulation, in a PVC filler under a neutral of 30 copper wires and a jacket.</p><pre><code class="language-julia hljs">design = let
+    wedge = SectorShaped(
+        0, 10.24e-3, deg2rad(119.0), 1.1e-3 / sind(60), 1.02e-3, Placement(0, 0))
+    core = stranded(aluminum; shape = Circular(1.14e-3), n = (1, 6, 12),
+        lay = LayRatio(12), boundary = wedge, fill = air, start_angle = π / 6, tag = :wires,
+        packing = PowerDiagram())
+    r_wire, r_center = 0.79e-3, 14.36e-3
+    member = Terminal(:core, Stack(core, Region(:insulation, Offset(1.1e-3), pvc)))
+    build(CableDesign, &quot;three_sectors&quot;,
+        Enclosure(Region(:filler, Circular(r_center - r_wire), pvc),
+            cores(member; r = 0, names = (:a, :b, :c))),
+        Terminal(:neutral,
+            Group(Region(:neutral_fill, Offset(2r_wire), pvc),
+                Repeat(CircularPattern(30; r = Offset(0)),
+                    Region(:neutral_wires, Circular(r_wire), copper)))),
+        Region(:jacket, Offset(2.1e-3), pvc))
+end
+plot(design)</code></pre><img src="29e30fe4.png" alt="Example block output" width="600" height="450"/><h2 id="Single-core-cables"><a class="docs-heading-anchor" href="#Single-core-cables">Single-core cables</a><a id="Single-core-cables-1"></a><a class="docs-heading-anchor-permalink" href="#Single-core-cables" title="Permalink"></a></h2><h3 id="Solid-wire"><a class="docs-heading-anchor" href="#Solid-wire">Solid wire</a><a id="Solid-wire-1"></a><a class="docs-heading-anchor-permalink" href="#Solid-wire" title="Permalink"></a></h3><p>A solid copper wire of 4 mm radius.</p><pre><code class="language-julia hljs">design = build(CableDesign, &quot;solid_wire&quot;,
+    Terminal(:core, core(copper; r = 4.0e-3)))
+plot(design)</code></pre><img src="81161b5c.png" alt="Example block output" width="600" height="450"/><h3 id="Insulated-solid-wire"><a class="docs-heading-anchor" href="#Insulated-solid-wire">Insulated solid wire</a><a id="Insulated-solid-wire-1"></a><a class="docs-heading-anchor-permalink" href="#Insulated-solid-wire" title="Permalink"></a></h3><p>The copper wire of 4 mm radius under an insulation of 1 mm.</p><pre><code class="language-julia hljs">design = build(CableDesign, &quot;insulated_wire&quot;,
+    Terminal(:core, Stack(
+        core(copper; r = 4.0e-3),
+        insulation(polymer; t = 1.0e-3))))
+plot(design)</code></pre><img src="d08bc64d.png" alt="Example block output" width="600" height="450"/><h3 id="Core-with-a-sheath-and-an-armor"><a class="docs-heading-anchor" href="#Core-with-a-sheath-and-an-armor">Core with a sheath and an armor</a><a id="Core-with-a-sheath-and-an-armor-1"></a><a class="docs-heading-anchor-permalink" href="#Core-with-a-sheath-and-an-armor" title="Permalink"></a></h3><p>A solid copper core under an insulation between two semiconductive screens, a copper sheath, a bedding, a steel armor and a jacket.</p><pre><code class="language-julia hljs">design = build(CableDesign, &quot;core_and_tubes&quot;,
+    Terminal(:core, Stack(
+        core(copper; r = 10.0e-3),
+        screen(semicon; t = 1.0e-3),
+        insulation(polymer; t = 8.0e-3),
+        screen(semicon; t = 1.0e-3))),
+    Terminal(:sheath, Stack(
+        sheath(copper; t = 1.0e-3),
+        bedding(polymer; t = 2.0e-3))),
+    Terminal(:armor, Stack(
+        sheath(steel; t = 3.0e-3, tag = :armor),
+        jacket(polymer; t = 4.0e-3))))
+plot(design)</code></pre><img src="fda7a0e5.png" alt="Example block output" width="600" height="450"/><h3 id="Tube-around-a-filler"><a class="docs-heading-anchor" href="#Tube-around-a-filler">Tube around a filler</a><a id="Tube-around-a-filler-1"></a><a class="docs-heading-anchor-permalink" href="#Tube-around-a-filler" title="Permalink"></a></h3><p>A copper tube around an oil filler, under an insulation.</p><pre><code class="language-julia hljs">design = build(CableDesign, &quot;tube_and_filler&quot;,
+    filler(oil; shape = Circular(5.0e-3)),
+    Terminal(:core, Stack(
+        solid(copper; shape = Offset(5.0e-3)),
+        insulation(polymer; t = 8.0e-3))))
+plot(design)</code></pre><img src="8c131737.png" alt="Example block output" width="600" height="450"/><h3 id="Stranded-core"><a class="docs-heading-anchor" href="#Stranded-core">Stranded core</a><a id="Stranded-core-1"></a><a class="docs-heading-anchor-permalink" href="#Stranded-core" title="Permalink"></a></h3><p>A copper core of 1 + 6 + 12 round wires in an air fill.</p><pre><code class="language-julia hljs">design = let
+    a = 1.5e-3
+    strands = stranded(copper; shape = Circular(a), n = (1, 6, 12), lay = LayRatio(12),
+        boundary = Circular(5a), fill = air)
+    build(CableDesign, &quot;bare_strands&quot;,
+        Terminal(:core, strands))
+end
+plot(design)</code></pre><img src="f80dd97b.png" alt="Example block output" width="600" height="450"/><h3 id="Rods-around-a-central-wire"><a class="docs-heading-anchor" href="#Rods-around-a-central-wire">Rods around a central wire</a><a id="Rods-around-a-central-wire-1"></a><a class="docs-heading-anchor-permalink" href="#Rods-around-a-central-wire" title="Permalink"></a></h3><p>A central copper wire and 6 + 12 square copper rods, each bent into an annular sector of its area, in an air fill.</p><pre><code class="language-julia hljs">design = let
+    a = 1.5e-3
+    build(CableDesign, &quot;bare_rods&quot;,
+        Terminal(:core, Stack(
+            core(copper; r = a),
+            stranded(
+                copper; shape = Rectangular(2a, 2a), n = (6, 12), lay = LayRatio(12),
+                boundary = Offset(4a), fill = air))))
+end
+plot(design)</code></pre><img src="e9ee40e6.png" alt="Example block output" width="600" height="450"/><h3 id="Wires-around-a-filler"><a class="docs-heading-anchor" href="#Wires-around-a-filler">Wires around a filler</a><a id="Wires-around-a-filler-1"></a><a class="docs-heading-anchor-permalink" href="#Wires-around-a-filler" title="Permalink"></a></h3><p>A core of 12 + 18 copper wires in an oil fill, around an oil filler.</p><pre><code class="language-julia hljs">design = let
+    a = 1.5e-3
+    hollow = stranded(copper; shape = Circular(a), n = (12, 18), lay = LayRatio(12),
+        boundary = Offset(4a), fill = oil)
+    build(CableDesign, &quot;strands_and_filler&quot;,
+        filler(oil; shape = Circular(4a)),
+        Terminal(:core, hollow))
+end
+plot(design)</code></pre><img src="6b906827.png" alt="Example block output" width="600" height="450"/><h3 id="Insulated-stranded-core"><a class="docs-heading-anchor" href="#Insulated-stranded-core">Insulated stranded core</a><a id="Insulated-stranded-core-1"></a><a class="docs-heading-anchor-permalink" href="#Insulated-stranded-core" title="Permalink"></a></h3><p>The core of 1 + 6 + 12 copper wires under an insulation.</p><pre><code class="language-julia hljs">design = let
+    a = 1.5e-3
+    strands = stranded(copper; shape = Circular(a), n = (1, 6, 12), lay = LayRatio(12),
+        boundary = Circular(5a), fill = air)
+    build(CableDesign, &quot;insulated_strands&quot;,
+        Terminal(:core, Stack(
+            strands,
+            insulation(polymer; t = 8.0e-3))))
+end
+plot(design)</code></pre><img src="06b28afc.png" alt="Example block output" width="600" height="450"/><h3 id="Insulated-wires-around-a-filler"><a class="docs-heading-anchor" href="#Insulated-wires-around-a-filler">Insulated wires around a filler</a><a id="Insulated-wires-around-a-filler-1"></a><a class="docs-heading-anchor-permalink" href="#Insulated-wires-around-a-filler" title="Permalink"></a></h3><p>The core of 12 + 18 copper wires around an oil filler, under an insulation.</p><pre><code class="language-julia hljs">design = let
+    a = 1.5e-3
+    hollow = stranded(copper; shape = Circular(a), n = (12, 18), lay = LayRatio(12),
+        boundary = Offset(4a), fill = oil)
+    build(CableDesign, &quot;insulated_strands_and_filler&quot;,
+        filler(oil; shape = Circular(4a)),
+        Terminal(:core, Stack(
+            hollow,
+            insulation(polymer; t = 8.0e-3))))
+end
+plot(design)</code></pre><img src="f48f638e.png" alt="Example block output" width="600" height="450"/><h3 id="Screened-stranded-core"><a class="docs-heading-anchor" href="#Screened-stranded-core">Screened stranded core</a><a id="Screened-stranded-core-1"></a><a class="docs-heading-anchor-permalink" href="#Screened-stranded-core" title="Permalink"></a></h3><p>A core of 19 wires under a semiconductive tape of 12 strips and an insulation. The screen over the insulation has 40 wires and a copper tape of 16 strips, under a jacket. The strips of each tape cover about 90 % of the circle that they lie on.</p><pre><code class="language-julia hljs">design = let
+    a, b, w, t = 1.5e-3, 0.5e-3, 6.0e-3, 0.1e-3
+    strands = stranded(copper; shape = Circular(a), n = (1, 6, 12), lay = LayRatio(12),
+        boundary = Circular(5a), fill = air)
+    build(CableDesign, &quot;screened_strands&quot;,
+        Terminal(:core, Stack(
+            strands,
+            tape(semicon; w = 3.6e-3, t = 0.5e-3, n = 12, lay = LayRatio(10), fill = air,
+                tag = :binder),
+            insulation(polymer; t = 8.0e-3))),
+        Terminal(:screen, Stack(
+            wires(copper; shape = Circular(b), n = 40, lay = LayRatio(10), fill = air,
+                tag = :screen),
+            tape(copper; w, t, n = 16, lay = LayRatio(10)),
+            jacket(polymer; t = 2.0e-3))))
+end
+plot(design)</code></pre><img src="a456822b.png" alt="Example block output" width="600" height="450"/><h3 id="Stranded-core-with-a-screen-of-flat-wires"><a class="docs-heading-anchor" href="#Stranded-core-with-a-screen-of-flat-wires">Stranded core with a screen of flat wires</a><a id="Stranded-core-with-a-screen-of-flat-wires-1"></a><a class="docs-heading-anchor-permalink" href="#Stranded-core-with-a-screen-of-flat-wires" title="Permalink"></a></h3><p>The core of 19 wires under an insulation, then a screen of 24 flat copper wires of 4 mm by 0.8 mm under a jacket. The flat wires lie side by side on the insulation, each bent into an annular sector of its area.</p><pre><code class="language-julia hljs">design = let
+    a, w, t = 1.5e-3, 4.0e-3, 0.8e-3
+    strands = stranded(copper; shape = Circular(a), n = (1, 6, 12), lay = LayRatio(12),
+        boundary = Circular(5a), fill = air)
+    build(CableDesign, &quot;flat_wire_screen&quot;,
+        Terminal(:core, Stack(
+            strands,
+            insulation(polymer; t = 8.0e-3))),
+        Terminal(:screen, Stack(
+            tape(copper; w, t, n = 24, lay = LayRatio(10), fill = air, tag = :screen),
+            jacket(polymer; t = 2.0e-3))))
+end
+plot(design)</code></pre><img src="a00c669e.png" alt="Example block output" width="600" height="450"/><h2 id="Cable-systems"><a class="docs-heading-anchor" href="#Cable-systems">Cable systems</a><a id="Cable-systems-1"></a><a class="docs-heading-anchor-permalink" href="#Cable-systems" title="Permalink"></a></h2><p>Each system is one of the <a href="../computing/#Reference-systems">reference systems</a>, and its <code>id</code> is the name of its problem.</p><h3 id="18/30-kV-cables-with-a-solid-core-in-trefoil"><a class="docs-heading-anchor" href="#18/30-kV-cables-with-a-solid-core-in-trefoil">18/30 kV cables with a solid core in trefoil</a><a id="18/30-kV-cables-with-a-solid-core-in-trefoil-1"></a><a class="docs-heading-anchor-permalink" href="#18/30-kV-cables-with-a-solid-core-in-trefoil" title="Permalink"></a></h3><p>A trefoil of three copies of the <a href="#18/30-kV-cable-with-a-solid-core">18/30 kV cable with a solid core</a> that touch, the lower two at 1 m depth.</p><pre><code class="language-julia hljs">system = let
+    spacing = 2r_ex(cable_30kv.outer) # [m]
+    placements = trefoil(cable_30kv; spacing,
+        at = Placement(0.0, -1.0 + spacing / (2sqrt(3)))) # [m]
+    build(CableSystem, fill(cable_30kv, 3), placements;
+        connections = [[:core =&gt; k, :sheath =&gt; 0] for k in 1:3],
+        id = &quot;cable_30kv_630mm2_trefoil&quot;, line_length = 1.0) # [m]
+end
+plot(system)</code></pre><img src="e0337939.png" alt="Example block output" width="600" height="450"/><h3 id="18/30-kV-NA2XS2Y-cables-in-trefoil"><a class="docs-heading-anchor" href="#18/30-kV-NA2XS2Y-cables-in-trefoil">18/30 kV NA2XS2Y cables in trefoil</a><a id="18/30-kV-NA2XS2Y-cables-in-trefoil-1"></a><a class="docs-heading-anchor-permalink" href="#18/30-kV-NA2XS2Y-cables-in-trefoil" title="Permalink"></a></h3><p>A trefoil of three copies of the <a href="#18/30-kV-NA2XS2Y-cable">18/30 kV NA2XS2Y cable</a> that touch, about a center at 1 m depth.</p><pre><code class="language-julia hljs">system = let
+    placements = trefoil(cable_30kv_na2xs2y; spacing = 2r_ex(cable_30kv_na2xs2y.outer),
+        at = Placement(0.0, -1.0))
+    build(CableSystem, fill(cable_30kv_na2xs2y, 3), placements;
+        connections = [[:core =&gt; 2k - 1, :sheath =&gt; 2k] for k in 1:3],
+        id = &quot;cable_30kv_na2xs2y_630mm2_trefoil&quot;, line_length = 1000.0)
+end
+plot(system)</code></pre><img src="1f34bc06.png" alt="Example block output" width="600" height="450"/><h3 id="132-kV-cables-in-a-row"><a class="docs-heading-anchor" href="#132-kV-cables-in-a-row">132 kV cables in a row</a><a id="132-kV-cables-in-a-row-1"></a><a class="docs-heading-anchor-permalink" href="#132-kV-cables-in-a-row" title="Permalink"></a></h3><p>A horizontal row of three copies of the <a href="#132-kV-cable">132 kV cable</a> at 1 m depth, 0.5 m apart.</p><pre><code class="language-julia hljs">system = let
+    placements = flat(cable_132kv; n = 3, spacing = 0.5, at = Placement(0.0, -1.0))
+    build(CableSystem, fill(cable_132kv, 3), placements;
+        connections = [[:core =&gt; 3k - 2, :sheath =&gt; 3k - 1, :jacket =&gt; 3k] for k in 1:3],
+        id = &quot;cable_132kv_630mm2_flathor&quot;, line_length = 1000.0)
+end
+plot(system)</code></pre><img src="9ae70d53.png" alt="Example block output" width="600" height="450"/><h3 id="18-kV-cables-in-trefoil"><a class="docs-heading-anchor" href="#18-kV-cables-in-trefoil">18 kV cables in trefoil</a><a id="18-kV-cables-in-trefoil-1"></a><a class="docs-heading-anchor-permalink" href="#18-kV-cables-in-trefoil" title="Permalink"></a></h3><p>A trefoil of three copies of the <a href="#18-kV-cable">18 kV cable</a> about a center at 1 m depth, their axes 1.1 outer diameters apart.</p><pre><code class="language-julia hljs">system = let
+    placements = trefoil(cable_18kv; spacing = 2.2r_ex(cable_18kv.outer),
+        at = Placement(0.0, -1.0))
+    build(CableSystem, fill(cable_18kv, 3), placements;
+        connections = [[:core =&gt; 3k - 2, :sheath =&gt; 3k - 1, :jacket =&gt; 3k] for k in 1:3],
+        id = &quot;cable_18kv_1000mm2_trefoil&quot;, line_length = 1000.0)
+end
+plot(system)</code></pre><img src="b3894daa.png" alt="Example block output" width="600" height="450"/><h3 id="380-kV-cables-in-a-column"><a class="docs-heading-anchor" href="#380-kV-cables-in-a-column">380 kV cables in a column</a><a id="380-kV-cables-in-a-column-1"></a><a class="docs-heading-anchor-permalink" href="#380-kV-cables-in-a-column" title="Permalink"></a></h3><p>A vertical column of three copies of the <a href="#380-kV-cable">380 kV cable</a>, 0.5 m apart, the top one at 1 m depth.</p><pre><code class="language-julia hljs">system = let
+    placements = flat(cable_380kv; n = 3, spacing = 0.5, angle = -π / 2,
+        at = Placement(0.0, -1.5))
+    build(CableSystem, fill(cable_380kv, 3), placements;
+        connections = [[:core =&gt; 3k - 2, :sheath =&gt; 3k - 1, :jacket =&gt; 3k] for k in 1:3],
+        id = &quot;cable_380kv_2000mm2_flatver&quot;, line_length = 1000.0)
+end
+plot(system)</code></pre><img src="95646ab5.png" alt="Example block output" width="600" height="450"/><h3 id="220-kV-cables-with-a-segmental-core-in-trefoil"><a class="docs-heading-anchor" href="#220-kV-cables-with-a-segmental-core-in-trefoil">220 kV cables with a segmental core in trefoil</a><a id="220-kV-cables-with-a-segmental-core-in-trefoil-1"></a><a class="docs-heading-anchor-permalink" href="#220-kV-cables-with-a-segmental-core-in-trefoil" title="Permalink"></a></h3><p>A trefoil of three copies of the <a href="#220-kV-cable-with-segments-of-wires">220 kV cable with segments of wires</a> about a center at 1 m depth. Their axes are 1.1 outer diameters apart.</p><pre><code class="language-julia hljs">system = let
+    placements = trefoil(cable_220kv; spacing = 2.2r_ex(cable_220kv.outer),
+        at = Placement(0.0, -1.0))
+    build(CableSystem, fill(cable_220kv, 3), placements;
+        connections = [[:core =&gt; 3k - 2, :sheath =&gt; 3k - 1, :foil =&gt; 3k] for k in 1:3],
+        id = &quot;cable_220kv_milliken_1x2500_252_trefoil&quot;, line_length = 1000.0)
+end
+plot(system)</code></pre><img src="53c43f29.png" alt="Example block output" width="600" height="450"/><h3 id="640-kV-bipole"><a class="docs-heading-anchor" href="#640-kV-bipole">640 kV bipole</a><a id="640-kV-bipole-1"></a><a class="docs-heading-anchor-permalink" href="#640-kV-bipole" title="Permalink"></a></h3><p>A pair of the <a href="#640-kV-cable">640 kV cable</a> at 1 m depth, 1 m apart.</p><pre><code class="language-julia hljs">system = let
+    build(CableSystem, fill(cable_640kv, 2), [Placement(-0.5, -1.0), Placement(0.5, -1.0)];
+        connections = [[:core =&gt; 3k - 2, :sheath =&gt; 3k - 1, :jacket =&gt; 3k] for k in 1:2],
+        id = &quot;cable_640kv_2000mm2_bipole&quot;, line_length = 1000.0)
+end
+plot(system)</code></pre><img src="7e317638.png" alt="Example block output" width="600" height="450"/></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../data-model/">« Cable data model</a><a class="docs-footer-nextpage" href="../computing/">Line parameters »</a><div class="flexbox-break"></div><p class="footer-message"><a href="https://github.com/Electa-Git/LineCableModels.jl">LineCableModels.jl</a> v0.1.0 supported by the Etch Competence Hub of EnergyVille, financed by the Flemish Government.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Monday 7 December 2026 14:47">Monday 7 December 2026</span>. Using Julia version 1.12.7.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
