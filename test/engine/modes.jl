@@ -210,11 +210,36 @@ using LinearAlgebra: Diagonal, Eigen, diag, dot, eigen, norm, normalize, opnorm,
             line_length = 1.0),
         homogeneous(rho = 1.0e4); frequencies = 10.0 .^ range(5, 7; length = 5))
     @test compute(slow, formulation).parameters.frequencies == slow.frequencies
+    # Two of these cables 1 m apart, with the screens on index 0. Without the Kron reduction
+    # the first two rows are the cores and the last two the screens. The solved pair is the pair
+    # of the same cables with an index for each conductor, whose rows alternate core and screen.
+    apart = [Placement(-0.5, -1.0), Placement(0.5, -1.0)]
+    grounded = LineParametersProblem(
+        build(CableSystem, [cable, cable], apart;
+            connections = [[:core => 1, :sheath => 0], [:core => 2, :sheath => 0]],
+            id = "grounded_screens", line_length = 1.0),
+        homogeneous(rho = 100, eps_r = 10); frequencies = 10.0 .^ range(2, 3; length = 3))
+    numbered = LineParametersProblem(
+        build(CableSystem, [cable, cable], apart;
+            connections = [[:core => 1, :sheath => 2], [:core => 3, :sheath => 4]],
+            id = "numbered_screens", line_length = 1.0),
+        grounded.earth; frequencies = grounded.frequencies)
+    unreduced = CoaxialFormulation(; modes = :fan2009, kron = false)
+    rows = compute(grounded, unreduced)
+    alternating = compute(numbered, unreduced)
+    @test rows.parameters.frequencies == grounded.frequencies
+    @test isapprox(
+        rows.parameters.Z, alternating.parameters.Z[[1, 3, 2, 4], [1, 3, 2, 4], :];
+        rtol = 1e-9)
+    @test isapprox(
+        rows.parameters.Y, alternating.parameters.Y[[1, 3, 2, 4], [1, 3, 2, 4], :];
+        rtol = 1e-9)
     # A search that does not find a root leaves NaN, and its frequency has no pair.
     short = LineParametersProblem(overhead.system, overhead.earth;
         frequencies = [1.0, 10.0], temperature = overhead.temperature)
     lost = compute(short, formulation; max_evals = 1)
     @test all(isnan, lost.roots.Γ) && all(isnan, lost.roots.Ti)
+    @test all(isnan, alpha(lost)) && all(isnan, beta(lost)) && all(isnan, velocity(lost))
     @test isempty(lost.parameters.frequencies)
     # The controls of the loop are options of a computation with modes alone, and `trace` of
     # every computation. A computation without modes refuses each control as an unknown

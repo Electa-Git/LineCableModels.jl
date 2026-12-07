@@ -63,9 +63,9 @@ function modal!(formulation::CoaxialFormulation, M::AbstractMatrix, buffers,
         if isempty(input.bundles) && isempty(input.eliminated) &&
            !formulation.options.transposition && allequal(places)
             modal!(first(places), Mg, buffers, input, media, s)
-            for j in eachindex(input.cable), i in eachindex(input.cable)
+            for (b, j) in enumerate(input.kept), (a, i) in enumerate(input.kept)
 
-                M[i, j] = Zin[i, j] - w / s * Pin[i, j] + Mg[input.cable[i], input.cable[j]]
+                M[a, b] = Zin[i, j] - w / s * Pin[i, j] + Mg[input.cable[i], input.cable[j]]
             end
         else
             Y = similar(M)
@@ -820,8 +820,8 @@ function solve!(Z::AbstractMatrix{Complex{T}}, Y::AbstractMatrix{Complex{T}}, Γ
         ::Tuple{}, step, formulation::Union{CoaxialFormulation, FEM}, buffers, input,
         media, s, options)::Union{Nothing, AbstractMatrix{Complex{T}}} where {T <: Real}
     (; earth) = buffers
-    Γ .= ifelse.(step.accepted, sqrt.(step.modes.values), Complex{T}(NaN))
-    Ti .= ifelse.(transpose(step.accepted), step.modes.vectors, Complex{T}(NaN))
+    Γ .= ifelse.(step.accepted, sqrt.(step.modes.values), Complex{T}(NaN, NaN))
+    Ti .= ifelse.(transpose(step.accepted), step.modes.vectors, Complex{T}(NaN, NaN))
     (all(step.accepted) && all(g -> real(g) > 0 && imag(g) > 0, Γ)) || return nothing
     γ₂² = earth.ẑ[2] * earth.ŷ[2]
     for mode in eachindex(Γ)
