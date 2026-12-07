@@ -16,7 +16,8 @@ arrangements of underground and overhead power cables, with uncertainty propagat
 - **High-fidelity cable modeling.** Detailed representation of solid and stranded conductors,
   with round wires or rectangular strands laid on helices, semicon screens, insulation layers,
   sheaths, beddings, armors of round wires, jackets and fillers. Any number of cables can be
-  placed in the same cross-section to form a cable system.
+  placed in the same cross-section to form a cable system. A group can press the round wires
+  of its strand into its container, and each wire keeps its area.
 - **Equivalent tubular representation.** Each terminal of a cable is represented by an
   equivalent tubular conductor that preserves the DC resistance and the geometric mean radius
   of its regions, including the overlength of the round wires and rectangular strands laid on
@@ -39,6 +40,10 @@ arrangements of underground and overhead power cables, with uncertainty propagat
 - **Phase-domain matrices.** Series impedance and shunt admittance matrices of polyphase
   systems with any number of conductors per phase, with bundling of bonded conductors, Kron
   elimination of grounded conductors and ideal transposition.
+- **Modes of propagation.** With a formula in the slot `modes`, the computation returns the
+  propagation constant and the current eigenvectors of each mode. It also returns the
+  characteristic admittance and the propagation of the currents along the line. Where the
+  earth formulas prescribe no wavenumber, each mode solves the modal equation with its own Γ.
 - **Analytical and FEM solutions.** The same problem is solved by the analytical coaxial
   formulation of the package, which combines the closed-form internal impedances of the
   tubular conductors with the earth-return integrals, or by the finite-element backend, which
@@ -91,8 +96,8 @@ result.terminals
 
 ## Extension modules
 
-LineCableModels.jl provides extension modules that load with the packages they build on and
-add a backend or a number type to the same problems and results.
+LineCableModels.jl provides extension modules that load with the packages they build on. They
+add a backend or a number type to the same problems and results, or draw the cables.
 
 ### Gmsh.jl
 
@@ -113,6 +118,26 @@ can then be given as an uncertain value, such as `Circular(4.0e-3 ± 1.0e-5)`. T
 and `Y` have uncertain real and imaginary parts, which the extension propagates linearly
 through every formula. The [uncertainty quantification guide](https://electa-git.github.io/LineCableModels.jl/dev/uncertainty/) describes the propagation and the
 tests that verify it.
+
+### ForwardDiff.jl
+
+`using ForwardDiff` loads the extension that gives the derivatives of the line parameters. The
+data model and the problem then take dual numbers, such as a dimension, a material property
+or an earth property. The `Z` and `Y` of the computation have dual real and imaginary parts. The
+[uncertainty quantification guide](https://electa-git.github.io/LineCableModels.jl/dev/uncertainty/) describes the extension.
+
+### IntervalArithmetic.jl
+
+`using IntervalArithmetic, Arblib` loads the extension for interval inputs. It encloses
+the Bessel functions on an interval argument with the ball arithmetic of Arblib.jl. The
+[uncertainty quantification guide](https://electa-git.github.io/LineCableModels.jl/dev/uncertainty/) describes the branches and the breakpoints
+that a computation with interval inputs takes.
+
+### Makie.jl
+
+A Makie backend, such as `using CairoMakie`, loads the extension that draws the cross-section.
+It adds methods of `plot` for designs, blueprints and systems. The
+[gallery](https://electa-git.github.io/LineCableModels.jl/dev/gallery/) draws each of its designs with them.
 
 ## Documentation
 
