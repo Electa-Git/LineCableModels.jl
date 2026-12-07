@@ -46,10 +46,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for project in playground playground/worker playground/test/fixtures/specimen; do
+          for project in playground playground/worker; do
             julia --project="$project" --color=yes -e 'using Pkg; Pkg.instantiate()'
           done
-          # The server's test starts the specimen with the flags of `Pkg.test`, which keeps its own compiled files.
+          # The server's test starts the specimen with the flags of `Pkg.test`, which keep compiled files of their
+          # own: the specimen's packages, Makie's among them, are compiled under those flags alone.
+          JULIA_PKG_PRECOMPILE_AUTO=0 julia --project=playground/test/fixtures/specimen --color=yes \
+            -e 'using Pkg; Pkg.instantiate()'
           julia --project=playground/test/fixtures/specimen --check-bounds=yes --depwarn=yes --warn-overwrite=yes \
             --color=yes -e 'using Pkg; Pkg.precompile()'
       - name: Test the server, which renders the fixtures
