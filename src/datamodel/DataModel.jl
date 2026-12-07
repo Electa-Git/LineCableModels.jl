@@ -1,12 +1,13 @@
 """
     LineCableModels.DataModel
 
-Describe the cross-section of a cable. Its declared parts build a design, which holds the
-resolved parts, the placed regions and the tables of its terminals and repeats. Designs
-placed in one cross-section of a line, with the conductor index of each terminal, build a
-system. The macros [`@design`](@ref) and [`@terminal`](@ref) and the builders declare the
-parts of a cable, and [`@at`](@ref) places a part in an enclosure. The formations return the
-placements of the cables of a system, and [`@system`](@ref) builds it.
+Describe the cross-section of a cable. A design contains the resolved parts of a cable, its
+placed regions and the tables of its terminals and repeats, and [`build`](@ref) makes it
+from the declared parts. Designs placed in one cross-section of a line, with the conductor
+index of each terminal, form a system. The macros [`@design`](@ref) and [`@terminal`](@ref)
+and the builders declare the parts of a cable, and [`@at`](@ref) places a part in an
+enclosure. The formations return the placements of the cables of a system, and
+[`@system`](@ref) builds it.
 """
 module DataModel
 

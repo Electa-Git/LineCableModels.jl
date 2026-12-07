@@ -1,12 +1,13 @@
 """
     LineCableModels.Engine.EarthReturn
 
-Compute the earth-return impedances and potential coefficients of cables. A formula gives
-the impedance, the potential coefficients, or both, by the methods it defines. It treats the
-pairs of conductors it declares by their layers: `input.earth_layer` gives 1 for the air and `k` for
-the `(k - 1)`-th earth layer.
+Compute the earth-return impedances and potential coefficients of cables. The impedance, the
+potential coefficients, or both, are computed by the methods defined for a formula. A
+formula applies to the pairs of conductors declared for it by their layers, where
+`input.earth_layer` is 1 for the air and `k` for the `(k - 1)`-th earth layer.
 
-The docstring of `Formula(Val(:id))` gives the equations of the formula `:id` and its callables.
+The equations of the formula `:id` and its callables are documented in the docstring of
+`Formula(Val(:id))`.
 """
 module EarthReturn
 
@@ -91,7 +92,7 @@ function validate(formula::Formula{ID}, t::Int, s::Int) where {ID}
     throw(DomainError(formula,
         "the earth-return formula :$ID treats no pair of a receiver in the " *
         "$(t == 1 ? "air" : "earth") and a source in the $(s == 1 ? "air" : "earth"); " *
-        "select a formula for that domain"))
+        "select a formula for such pairs"))
 end
 
 # Formulas of one identifier are equal when their options are equal.

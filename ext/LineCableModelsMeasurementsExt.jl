@@ -1,18 +1,18 @@
 """
     LineCableModelsMeasurementsExt
 
-Compute linear propagation of uncertainty. A `Measurement` input gives series impedances
-`Z` \\[Ω/m\\] and shunt admittances `Y` \\[S/m\\] with uncertain real and imaginary parts.
-Define the `nominal` method and four methods of SpecialFunctions Bessel functions on an
-uncertain complex argument. The engine calls these functions for Schelkunoff surface
+Compute linear propagation of uncertainty. With a `Measurement` input, the series impedances
+`Z` \\[Ω/m\\] and the shunt admittances `Y` \\[S/m\\] have uncertain real and imaginary
+parts. Define the `nominal` method and four methods of SpecialFunctions Bessel functions on
+an uncertain complex argument. The engine calls these functions for Schelkunoff surface
 impedances and the integrals of `:martins2026`.
 
 For ``z = x + iy``, write the scaled functions as
 ``I^s_\\nu(z) = \\mathrm{e}^{-|x|} I_\\nu(z)`` (`besselix`),
 ``K^s_\\nu(z) = \\mathrm{e}^{z} K_\\nu(z)`` (`besselkx`), and
-``J^s_\\nu(z) = \\mathrm{e}^{-|y|} J_\\nu(z)`` (`besseljx`), with ``i^2 = -1``.
-The unscaled ``K_\\nu(z)`` is `besselk`.
-At the argument's value ``z_0 = x_0 + i y_0``, the order recurrences give the expansions
+``J^s_\\nu(z) = \\mathrm{e}^{-|y|} J_\\nu(z)`` (`besseljx`), with ``i^2 = -1``. The unscaled
+``K_\\nu(z)`` is `besselk`. At the argument's value ``z_0 = x_0 + i y_0``, the expansions
+follow from the order recurrences
 
 ```math
 \\begin{aligned}
@@ -33,7 +33,7 @@ The modified Bessel recurrences are equation 10.29.1 of the NIST Digital Library
 Mathematical Functions. The ordinary Bessel recurrence is equation 10.6.1.
 The absolute value has a cusp at ``x = 0`` for ``I^s_\\nu`` and at ``y = 0`` for ``J^s_\\nu``.
 `besselix` and `besseljx` evaluate the absolute value through the number type's own `abs`.
-A scaled function times the factor that removes its scaling keeps the derivative of the
+A scaled function times the factor that removes its scaling has the derivative of the
 unscaled function.
 """
 module LineCableModelsMeasurementsExt

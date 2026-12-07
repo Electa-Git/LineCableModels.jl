@@ -4,14 +4,14 @@
 CurrentModule = LineCableModels
 ```
 
-The Measurements extension propagates the uncertainties of the inputs to the line parameters
-by linear propagation, the first-order method of
-[Measurements.jl](https://github.com/JuliaPhysics/Measurements.jl). The extension is loaded
-by `using Measurements`.
+The uncertainties of the inputs are propagated to the line parameters by linear propagation,
+the first-order method of [Measurements.jl](https://github.com/JuliaPhysics/Measurements.jl).
+The Measurements extension is loaded by `using Measurements`.
 
 ## Measurements extension
 
-The extension defines only methods, of the functions of the package and of SpecialFunctions.
+The extension consists of methods only, of the functions of the package and of
+SpecialFunctions.
 The Bessel recurrences used in these methods are those of the NIST Digital Library of
 Mathematical Functions [NIST:DLMF](@cite).
 
@@ -21,10 +21,10 @@ Main.MeasurementsExt
 
 ## ForwardDiff extension
 
-The ForwardDiff extension gives the derivatives of the line parameters with respect to the
-inputs, by the dual numbers of [ForwardDiff.jl](https://github.com/JuliaDiff/ForwardDiff.jl).
-`using ForwardDiff` loads the extension. The data model and the problem take dual numbers,
-such as a dimension, a material property or an earth property. The computation then returns
+The derivatives of the line parameters with respect to the inputs are computed with the dual
+numbers of [ForwardDiff.jl](https://github.com/JuliaDiff/ForwardDiff.jl). `using ForwardDiff`
+loads the extension. Dual numbers are accepted for the numbers of the data model and of the
+problem, such as a dimension, a material property or an earth property. The computation then returns
 `Z` and `Y` with dual real and imaginary parts.
 
 ```@docs
@@ -33,11 +33,11 @@ Main.ForwardDiffExt
 
 ## IntervalArithmetic extension
 
-The IntervalArithmetic extension encloses the Bessel functions on an interval argument, with
-the ball arithmetic of [Arblib.jl](https://github.com/kalmarek/Arblib.jl).
-`using IntervalArithmetic, Arblib` loads the extension. Kernel branches and integration
-breakpoints decide on the midpoint of an interval. A computation with interval inputs takes
-the branches and the breakpoints of its midpoints.
+With the IntervalArithmetic extension, the Bessel functions on an interval argument are
+enclosed with the ball arithmetic of [Arblib.jl](https://github.com/kalmarek/Arblib.jl).
+`using IntervalArithmetic, Arblib` loads the extension. The branch of each kernel and the
+breakpoints of each integration are those of the computation at the midpoints of the interval
+inputs.
 
 ```@docs
 Main.IntervalArithmeticExt
@@ -46,28 +46,28 @@ Main.IntervalArithmeticExt
 ## Uncertain inputs
 
 Uncertain values, of type `Measurement`, are accepted for any number of the data model and of
-the problem, such as a material property, a dimension of a cable design, a placement in the
-system, a property of the earth or the operating temperature. The number type `T` of a design is a `Measurement` when any of
-its numbers is uncertain, and the problem promotes its numbers to the same type. In this
+the problem. These numbers include a material property, a dimension of a cable design, a
+placement in the system, a property of the earth and the operating temperature. The number type `T` of a
+design is a `Measurement` when any of its numbers is uncertain, and the numbers of the problem
+are promoted to the same type. In this
 case, the computation returns `Z` and `Y` with uncertain real and imaginary parts.
 
 The correlations between results that depend on the same uncertain input are retained by
-Measurements. Wires that share the same uncertain radius give correlated line
-parameters, and the test suite verifies that one uncertain radius shared by two wires
-gives √2 times the uncertainty obtained with two independent radii of the same value.
+Measurements. The line parameters of wires that share the same uncertain radius are
+correlated.
 
 ## Deterministic controls
 
-- Γ and the other options are controls of the formulation or of the backend, and take
-  deterministic values. A `Measurement` value given to an option throws a `MethodError` when
+- Γ and the other options are controls of the formulation or of the backend, and only
+  deterministic values are accepted for them. A `Measurement` value given to an option throws a `MethodError` when
   the record of options is built.
 - The finite-element backend computes the nominal problem and returns a result without
   uncertainty, as described in [Finite element solver](fem.md).
 
 ## Example
 
-The following example computes the reference case `two_insulated_wires` with uncertain values
-of the wire radius and of the copper resistivity.
+In the following example, the reference case `two_insulated_wires` is computed with uncertain
+values of the wire radius and of the copper resistivity.
 
 Define the materials and the cable design with the uncertain inputs:
 
@@ -114,21 +114,18 @@ Measurements.uncertainty(real(result.Z[1, 1, k])) # [Ω/m]
 ## Tests of the propagation
 
 The tests in `test/measurements/propagation.jl` compute the reference cases with uncertain
-inputs and verify that:
+inputs and check that:
 
 - The nominal values of `Z` and `Y` equal the deterministic results within 1e-14 of the
   largest diagonal entry.
 - The derivatives with respect to each input equal the central finite differences of the
   deterministic computation with a step of 1e-5, within 1e-5.
-- The uncertainties of independent inputs add as the root sum of squares, and one uncertain
-  input shared by two wires gives √2 times the uncertainty obtained with two independent
-  inputs of the same value, both within 1e-12.
+- The uncertainties of independent inputs add as the root sum of squares. With one uncertain
+  input shared by two wires, the uncertainty is √2 times that obtained with two independent
+  inputs of the same value. Both hold within 1e-12.
 
 ## Computational cost
 
-Each result evaluated inside the quadrature of the earth-return integrals stores its list of
-derivatives, with one entry per uncertain input, and the computation allocates memory for
-these lists at each evaluation of an integrand. On one workstation, for the reference case
-`two_insulated_wires` at 11 frequencies, the deterministic computation takes 6 ms, against
-83 ms with one uncertain material property and 236 ms with six uncertain inputs. The example
-above computes 101 frequencies in about 1 s, against 0.054 s without uncertainty.
+For each result evaluated inside the quadrature of the earth-return integrals, a list of
+derivatives is stored, with one entry per uncertain input. Memory for these lists is allocated
+at each evaluation of an integrand.

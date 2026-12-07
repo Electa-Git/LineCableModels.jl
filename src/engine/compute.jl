@@ -42,19 +42,19 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Write the terms of the two media at one frequency into the base buffers. Medium ``t`` of
-`media` takes
+Write the terms of the two media at one frequency into the base buffers. The terms of medium
+``t`` of `media` are
 
 ```math
 \\hat{y}_t = \\frac{1}{\\rho_t} + s \\varepsilon_0 \\varepsilon_{r,t}, \\qquad
 \\hat{z}_t = s \\mu_0 \\mu_{r,t},
 ```
 
-where ``\\rho_t`` is the resistivity \\[Ω·m\\], and ``\\varepsilon_{r,t}`` and ``\\mu_{r,t}`` are
-the relative permittivity and permeability \\[dimensionless\\] of medium ``t``. The point of
-the prescribed wave has the longitudinal wavenumber ``\\Gamma_x`` that the formulation or its
-earth formulas prescribe, zero where none prescribes one. Each medium takes the transverse
-wavenumber with a positive real part,
+where ``\\rho_t`` is the resistivity \\[Ω·m\\], and ``\\varepsilon_{r,t}`` and
+``\\mu_{r,t}`` are the relative permittivity and permeability \\[dimensionless\\] of medium
+``t``. At the point of the prescribed wave, the longitudinal wavenumber ``\\Gamma_x`` is the
+one prescribed by the formulation or its earth formulas, and zero where none is prescribed.
+The transverse wavenumber of each medium is the root with a positive real part,
 
 ```math
 \\kappa_t = \\sqrt{\\hat{z}_t \\hat{y}_t - \\Gamma_x^2}.
@@ -94,8 +94,8 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Evaluate the insulator admittivity law selected by the formulation, which reads the frequency
-and not the temperature.
+Evaluate the admittivity law of insulators in the formulation, which depends on the
+frequency and not on the temperature.
 
 # Arguments
 
@@ -138,8 +138,8 @@ validate(problem::LineParametersProblem, ::AbstractFormulation) = problem
 """
 $(TYPEDSIGNATURES)
 
-Allocate the coaxial computation arrays, and fill the equivalent earth at each frequency. Add the
-arrays of each formula from the distinct formulas of the formulation.
+Allocate the coaxial computation arrays, and fill the equivalent earth at each frequency. Add
+the arrays of each distinct formula of the formulation.
 
 # Arguments
 
@@ -167,17 +167,17 @@ arrays of each formula from the distinct formulas of the formulation.
 - The same tuple contains `interiors`, the record of each stack's interior.
 
 A record of `interiors` is empty where a stack has no members. Otherwise, it holds the
-arrays for the translations, sources, observations, reflections and returned fields.
-The last axis of `reflections` holds the fields: 1 for the impedances, 2 for the potentials.
-It also holds the factorization and its pivots, and the impedance and potential image
-matrices. The key `d` holds the radius in \\[m\\] of each gap term of [`impedance!`](@ref).
-The translations, sources and observations give the returned fields in closed form.
+arrays for the translations, sources, observations, reflections and returned fields. The
+last axis of `reflections` holds the fields: 1 for the impedances, 2 for the potentials. It
+also holds the factorization and its pivots, and the impedance and potential image matrices.
+The key `d` holds the radius in \\[m\\] of each gap term of [`impedance!`](@ref). The
+returned fields are given in closed form by the translations, sources and observations.
 
 # Notes
 
-A formula reads these terms and derives everything else itself:
+These terms are read by the formulas, and every other term is derived within each formula:
 
-| Term | Where a formula reads it | When the engine computes it |
+| Term | Where it is read | When it is computed |
 | --- | --- | --- |
 | `s` | the argument | the loop |
 | geometry and layer map | `input`, with `x`, `y`, `radius`, `earth_layer`, the tubes and the dielectric layers | once, in `CoaxialInput` |
@@ -185,7 +185,8 @@ A formula reads these terms and derives everything else itself:
 | `ẑ_i = s μ₀ μ_r,i`, the impedivity of the dielectric interval of conductor `i`, with the helical correction of its permeability | `buffers.insulation.ẑ[i]` | per frequency, by `to_buffer!` of the formulation |
 | `ŷ_l`, the admittivity of dielectric layer `l`, by its law, and `ẑ_l = s μ₀ μ_r,l` | `buffers.dielectric.ŷ[l]`, `buffers.dielectric.ẑ[l]` | per frequency, by `to_buffer!` of the formulation |
 | `Γ_x`, the longitudinal wavenumber | `buffers.Γx[]` | per frequency, by `to_buffer!` of the formulation, from the option `Γ` of the earth formulas. At each point of the loop of the modes, by `to_buffer!` of the point |
-| media as the law describes them and the model reduces them | `media[t]`, with `rho`, `eps_r`, `mu_r` | once, in `initialize_buffers` |
+| media, as described by the law and reduced by the model | `media[t]`, with `rho`, `eps_r`,
+`mu_r` | once, in `initialize_buffers` |
 | `ŷ_t = 1/ρ_t + s ε₀ ε_r,t`, the admittivity of medium `t`, and `ẑ_t = s μ₀ μ_r,t`, its impedivity | `buffers.earth.ŷ[t]`, `buffers.earth.ẑ[t]` | per frequency, by `to_buffer!` of the formulation |
 | `κ_t = sqrt(ẑ_t ŷ_t − Γ_x²)`, the transverse wavenumber of medium `t`. At the prescribed point it is the root with a positive real part. At a point of the loop of the modes it is the root that continues the mode's | `buffers.earth.κ[t]` | with `Γ_x` |
 """
@@ -322,10 +323,9 @@ and ``\\hat{y}`` its admittivity \\[S/m\\].
 
 # Notes
 
-The method applies a layer in either direction, inward or outward.
-At zero width it returns the load, with outer-radius derivative ``n(z^2 - Z^2)/(zr)``
-at the common radius ``r`` \\[m\\].
-In the continuous limit of zero order, the magnetic result approaches
+The layer may be traversed in either direction, inward or outward. At zero width it returns
+the load, with outer-radius derivative ``n(z^2 - Z^2)/(zr)`` at the common radius ``r``
+\\[m\\]. In the continuous limit of zero order, the magnetic result approaches
 ``Z + \\hat{z} \\ln(r_\\mathrm{ex}/r_\\mathrm{in})/(2\\pi)``.
 """
 function (::Union{AbstractInsulationImpedance, AbstractShunt})(
@@ -337,23 +337,25 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Fill the admittivity and the impedivity of every region at one frequency, the terms that the
-engine provides to every formula. A conductor and a dielectric layer take their admittivity
-from [`admittivity`](@ref), by the laws of the formulation. Their impedivity is
-``\\hat{z} = s \\mu_0 \\mu_r``, and the dielectric interval of a conductor takes its permeability
-with the helical correction. The complex frequency is ``s = \\mathrm{j} 2 \\pi f`` \\[1/s\\].
-The method of `to_buffer!` on the media writes the terms of the air and the equivalent
-earth, and the point of the prescribed wave.
+Fill the admittivity and the impedivity of every region at one frequency, the terms
+available to every formula. The admittivity of a conductor or a dielectric layer is that of
+[`admittivity`](@ref), by the laws of the formulation. Their impedivity is
+``\\hat{z} = s \\mu_0 \\mu_r``, and the permeability of the dielectric interval of a
+conductor includes the helical correction. The complex frequency is
+``s = \\mathrm{j} 2 \\pi f`` \\[1/s\\]. The method of `to_buffer!` on the media writes the
+terms of the air and the equivalent earth, and the point of the prescribed wave.
 
 Above order 0, solve the image matrices of each interior, for the impedances and for the
-potentials, as [`impedance!`](@ref) gives them. The impedances take the orders 1 to the option
-`order` of the insulation-impedance formula. The potentials take the orders 1 to that of the
-shunt formula.
+potentials, as defined in [`impedance!`](@ref). The image matrices of the impedances include
+the orders 1 to the option `order` of the insulation-impedance formula. Those of the
+potentials include the orders 1 to that of the shunt formula.
 
-The magnetic field uses one outward fold per member, through each conductor's surface impedances and each dielectric
-layer as a line. The bore folds them inward from the medium around the stack. A conductor presents zero to the
-electric field. For that field, each member folds its outer dielectric layers outward, and
-the bore folds its interior layers inward. One solve per field gives its image matrix.
+For the magnetic field, the impedance of each member is folded outward through the surface
+impedances of each conductor and through each dielectric layer as a line. The impedance of
+the bore is folded inward from the medium around the stack in the same way. A conductor
+presents zero to the electric field. For that field, the outer dielectric layers of each
+member are folded outward, and the interior layers of the bore inward. The image matrix of
+each field is the result of one solve.
 
 Then write the matrices inside the cables, `Zin` by [`impedance!`](@ref) of the internal and
 insulation impedances and `Pin` by [`potential!`](@ref) of the shunt.
@@ -517,8 +519,8 @@ frequency writes the frequency at that point.
 - `input`: numerical cable geometry and reduction indices.
 - `formulation`: formulas and formulation controls.
 - `buffers`: preallocated material, matrix, and formula arrays.
-- `options`: computation controls. The option `trace` selects copies of the intermediate
-  matrices before assembly.
+- `options`: computation controls. The intermediate matrices copied before assembly are
+  selected by the option `trace`.
 
 # Returns
 
@@ -560,8 +562,8 @@ $(TYPEDSIGNATURES)
 
 Write the series impedances and shunt admittances of one frequency at the point that
 `buffers` holds: the longitudinal wavenumber `Γx` and the transverse wavenumber `earth.κ` of
-each medium. Move the terms of each formula to its block, and write the earth-return matrices.
-The conductor matrices add them to the matrices inside the cables,
+each medium. Write the terms of each formula into its block, and write the earth-return
+matrices. The conductor matrices are their sums with the matrices inside the cables,
 
 ```math
 Z_{ij} = Z_{\\mathrm{in}, ij} + Z_{g, c_i c_j}, \\qquad
@@ -578,8 +580,9 @@ Y = s P_{\\mathrm{r}}^{-1},
 where ``P_{\\mathrm{r}}`` is the reduced potential matrix \\[m/F\\]. Apply the ideal
 transposition after reduction when selected.
 
-The method leaves `Zin` and `Pin` as the frequency has them. One frequency takes any number of
-points, and it need not be a frequency of a problem.
+The method does not change `Zin` and `Pin`, which depend on the frequency alone. It can be
+called at any number of points of one frequency, and that frequency need not be one of a
+problem.
 
 # Arguments
 
@@ -591,7 +594,7 @@ points, and it need not be a frequency of a problem.
 - `input`: numerical cable geometry and reduction indices.
 - `media`: the air and the equivalent earth at the frequency.
 - `s`: complex frequency, `j 2π f`, in \\[1/s\\].
-- `options`: computation controls, of which the coaxial formulas read none.
+- `options`: computation controls, none of which is used by the coaxial formulas.
 
 # Returns
 
@@ -628,16 +631,17 @@ end
 $(TYPEDSIGNATURES)
 
 Validate the problem for the formulation and its formulas, build numerical input and
-buffers, and return the line parameters that [`solve`](@ref) finds. Before it, warn once for
-each quantity that the computation presents outside the [`domain`](@ref) of a formula of the
-formulation.
+buffers, and return the line parameters found by [`solve`](@ref). Before it, warn once for
+each quantity whose values in the computation lie outside the [`domain`](@ref) of a formula
+of the formulation.
 
 # Arguments
 
-- `LCMBackend`: backend that executes the coaxial formulas.
+- `LCMBackend`: backend by which the coaxial formulas are evaluated.
 - `problem`: cable system, earth, temperature, and frequencies.
 - `formulation`: coaxial formulas and formulation controls.
-- `options`: backend controls. The option `trace` retains intermediate matrices when `true`.
+- `options`: backend controls. With the option `trace` set to `true`, the intermediate
+  matrices are retained.
 
 # Returns
 
@@ -675,7 +679,8 @@ arrays that this method allocates.
 - `input`: numerical cable geometry and reduction indices.
 - `formulation`: coaxial formulas and formulation controls, without modes.
 - `buffers`: preallocated material, matrix, and formula arrays.
-- `options`: backend controls. The option `trace` retains intermediate matrices when `true`.
+- `options`: backend controls. With the option `trace` set to `true`, the intermediate
+  matrices are retained.
 
 # Returns
 

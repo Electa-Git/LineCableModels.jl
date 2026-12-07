@@ -14,8 +14,8 @@ struct ArcPolygon{T <: Real} <: AbstractPrimitive{T}
     Construct a region from its counterclockwise `outer` path, with coordinates in \\[m\\]
     and angles in \\[rad\\], through `validate`.
 
-    `ArcPolygon{T}(outer)` does not check the path. It takes a path that the package
-    derives from a checked one, such as a placed outline.
+    `ArcPolygon{T}(outer)` does not check the path. It is used for a path that the
+    package derives from a checked one, such as a placed outline.
     """
     function ArcPolygon(outer::Vector{Curve{T}}) where {T <: Real}
         return validate(new{T}(outer))
@@ -114,12 +114,12 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Return `true` when the interiors of `B` and `hole` are disjoint, by a direction ``ψ``
-that separates them: ``support(hole,ψ)≤-support(B,ψ+π)+tol``. The directions are the
-outward normals of the segments of the hole and the reversed normals of the segments of
-`B`. The test is exact for polygonal outlines. Only segments give directions: beside an
-arc of a hole other than a circle, the method returns `false`.
-Lengths are in \\[m\\], angles in \\[rad\\], and the tolerance is that of a circular hole.
+Return `true` when the interiors of `B` and `hole` are disjoint, by a direction ``ψ`` that
+separates them: ``support(hole,ψ)≤-support(B,ψ+π)+tol``. The directions are the outward
+normals of the segments of the hole and the reversed normals of the segments of `B`. The
+test is exact for polygonal outlines. The directions are those of segments alone: beside an
+arc of a hole other than a circle, the method returns `false`. Lengths are in \\[m\\],
+angles in \\[rad\\], and the tolerance is that of a circular hole.
 """
 function Base.isdisjoint(B::AbstractShape, hole::AbstractShape)
     content = Contour(B)
@@ -160,7 +160,7 @@ $(TYPEDSIGNATURES)
 
 Place the outline by ``P\\mapsto\\mathrm{at}(P)`` for segment ends and
 ``c\\mapsto\\mathrm{at}\\,c`` for arc placements. Coordinates are in \\[m\\]
-and rotations in \\[rad\\]. Keep each elliptic arc's normal offset \\[m\\].
+and rotations in \\[rad\\]. The normal offset \\[m\\] of each elliptic arc is unchanged.
 """
 function resolve(at::Placement, shape::ArcPolygon)
     T = promote_type(eltype(at), eltype(shape))
@@ -214,10 +214,10 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Construct four counterclockwise arcs on each circle of `annulus`. Its outer radius bounds
-the outer path and its inner radius bounds one hole. Radii and center coordinates are in \\[m\\].
-Both paths start at the placement's rotation and each arc spans a quarter turn \\[rad\\].
-A zero inner radius gives the contour of a circle, with no hole.
+Construct four counterclockwise arcs on each circle of `annulus`. The outer path lies on its
+outer circle and the one hole on its inner circle. Radii and center coordinates are in
+\\[m\\]. Both paths start at the placement's rotation and each arc spans a quarter turn
+\\[rad\\]. With a zero inner radius, the contour is that of a circle, with no hole.
 """
 function Contour(annulus::Tubular{T}) where {T}
     disc = Contour(Circular(annulus.ro, annulus.at))
@@ -228,19 +228,19 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Construct the closed path of `sector`, whose radii and center coordinates are in \\[m\\]
-and whose angular span and placement rotation are in \\[rad\\]. A partial turn of span
+Construct the closed path of `sector`, whose radii and center coordinates are in \\[m\\] and
+whose angular span and placement rotation are in \\[rad\\]. A partial turn of span
 ``\\Delta\\phi`` about the rotation ``\\phi`` begins with the outer arc from
-``\\phi - \\Delta\\phi / 2`` with span ``\\Delta\\phi`` and the radial edge. The inner arc
-from ``\\phi + \\Delta\\phi / 2`` with span ``-\\Delta\\phi`` and the closing radial edge
-complete it. With a zero inner radius, two segments join the outer arc to the center. A
-full turn gives the contour of a circle or annulus.
+``\\phi - \\Delta\\phi / 2`` with span ``\\Delta\\phi`` and the radial edge. It ends with
+the inner arc from ``\\phi + \\Delta\\phi / 2`` with span ``-\\Delta\\phi`` and the closing
+radial edge. With a zero inner radius, two segments join the outer arc to the center. For a
+full turn, the contour is that of a circle or annulus.
 
-With displaced sides or fillets, let ``α=span/2``, ``g=apex\\sin α`` and ``ρ=fillet``.
-The upper fillet centers ``c`` satisfy ``(\\sin α,-\\cos α)\\cdot c=g+ρ``, with
-``|c|=ro-ρ`` at the back and ``ri+ρ`` at the base. The contacts are their projections on
-the side and on its circle. The tip center is ``(apex+ρ/\\sin α,0)``. Reflection gives
-the lower contacts, and the placement moves every curve to the frame of the cable.
+With displaced sides or fillets, let ``α=span/2``, ``g=apex\\sin α`` and ``ρ=fillet``. The
+upper fillet centers ``c`` satisfy ``(\\sin α,-\\cos α)\\cdot c=g+ρ``, with ``|c|=ro-ρ`` at
+the back and ``ri+ρ`` at the base. The contacts are their projections on the side and on its
+circle. The tip center is ``(apex+ρ/\\sin α,0)``. The lower contacts are their reflections,
+and every curve is moved to the frame of the cable by the placement.
 """
 function Contour(sector::SectorShaped{T}) where {T}
     c = sector.at
@@ -322,9 +322,9 @@ end
 $(TYPEDSIGNATURES)
 
 Construct the contour of `shape`, whose dimensions and positions are in \\[m\\] and angles
-in \\[rad\\]. Keep the contour of `shape.outer` and append `Contour(hole).outer` for each
-member of `shape.holes` to its holes. All paths run counterclockwise about the regions they
-bound.
+in \\[rad\\]. It is the contour of `shape.outer`, with `Contour(hole).outer` appended to its
+holes for each member of `shape.holes`. Each path runs counterclockwise about the region it
+bounds.
 """
 function Contour(shape::PerforatedShape{T}) where {T}
     contour = Contour(shape.outer)
@@ -350,8 +350,8 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Construct the placed edges ``Segment(at(v_i),at(v_{i+1}))`` \\[m\\] of `polygon`,
-Close the last edge to the first vertex. The contour has no holes.
+Construct the placed edges ``Segment(at(v_i),at(v_{i+1}))`` \\[m\\] of `polygon`. The last
+edge ends at the first vertex. The contour has no holes.
 """
 function Contour(polygon::Polygonal{T}) where {T}
     points = [polygon.at(vertex) for vertex in polygon.vertices]

@@ -1,24 +1,25 @@
 """
     newton(f, x₀, P = (x, y) -> y; rtol, max_evals)
 
-Return a zero of `f` by Newton's method. From the initial value `x₀`, each iterate is the root
-of the tangent at the last point, which `P` takes:
+Return a zero of `f` by Newton's method. From the initial value `x₀`, each iterate is the
+image under `P` of the root of the tangent at the last point:
 
 ```math
 y_{n+1} = x_n - \\frac{f(x_n)}{f'(x_n)}, \\qquad x_{n+1} = P(x_n, y_{n+1}).
 ```
 
-The relative step ``|y_{n+1} - x_n| / |x_n|`` estimates the distance of ``x_n`` from the zero.
-The method ends where it is at most `rtol`, where ``f(x_n) = 0``, where the tangent is flat,
-where `f` or `P` gives `nothing`, or after `max_evals` evaluations of `f`.
+The relative step ``|y_{n+1} - x_n| / |x_n|`` is an estimate of the distance of ``x_n`` from
+the zero. The method ends where it is at most `rtol`, where ``f(x_n) = 0``, where the
+tangent is flat, where `f` or `P` returns `nothing`, or after `max_evals` evaluations of
+`f`.
 
 # Arguments
 
-- `f`: the function. It gives its value and its derivative at a point, ``(f(x), f'(x))``, or
-  `nothing` at a point where it has no value.
+- `f`: the function. It returns its value and its derivative at a point, ``(f(x), f'(x))``,
+  or `nothing` at a point where it has no value.
 - `x₀`: the initial value.
-- `P`: the iterate that the method takes for a step from a point to the root of the tangent,
-  or `nothing` where it takes none.
+- `P`: the function that returns the iterate of a step from a point and the root of the
+  tangent. It returns `nothing` where the step has no iterate.
 - `rtol`: the largest relative step at a zero.
 - `max_evals`: the largest number of evaluations of `f`.
 

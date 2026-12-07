@@ -14,21 +14,21 @@ where ``z_{\\mathrm{outer}, k}`` is the outer surface impedance of conductor ``k
 ``z_{\\mathrm{insulation}, k}`` is the term of its dielectric interval. The inner surface
 impedance of the next conductor outward is ``z_{\\mathrm{inner}, k + 1}``, zero for the
 outermost conductor. With the conductors of the stack numbered ``1, \\ldots, n`` from the
-inside out, the loop impedances and the transfer impedances ``z_{\\mathrm{transfer}, k}``
-give the entries
+inside out, the entries follow from the loop impedances and the transfer impedances
+``z_{\\mathrm{transfer}, k}``:
 
 ```math
 Z_{\\mathrm{in}, ij} = \\sum_{k = \\max(i, j)}^{n}
     \\left(z_k - \\left([i < k] + [j < k]\\right) z_{\\mathrm{transfer}, k}\\right),
 ```
 
-where ``[\\cdot]`` is 1 when its condition holds and 0 otherwise. All impedance terms have
-units \\[Ω/m\\].
+where ``[\\cdot]`` is 1 when its condition holds and 0 otherwise. The impedance terms are in
+\\[Ω/m\\].
 
-A stack whose bore holds members adds their loops, and each loop of its chain also includes
-the currents of the members. Inside such a loop, the conductors begin at the first conductor of
-the first member. Between the conductors of the members ``m`` and ``m'``, each with its members'
-conductors, the entries add
+In a stack whose bore contains members, their loops are added, and each loop of its chain
+also includes the currents of the members. Inside such a loop, the conductors begin at the
+first conductor of the first member. Between the conductors of the members ``m`` and ``m'``,
+each with its members' conductors, the entries are increased by
 
 ```math
 z_{mm'} = z_\\mathrm{insulation}(d_{mm'}, c) + \\sum_l z_{\\mathrm{insulation}, l}
@@ -41,13 +41,14 @@ members, and ``d_{mm}`` is the outer radius of the interval of ``m``. The sum ru
 annuli between the filler and the bore ``\\beta``, whose inner surface impedance at order 0 is
 ``z_{\\mathrm{inner}, \\beta}``.
 
-The image matrix ``A`` holds the fields that the members and the bore return at the orders 1
-to the option `order` of the insulation-impedance formula [Hoidalen2025](@cite). Each body reflects the field of the order ``n`` by
-``R_n = (Z_n - z_n) / (Z_n + z_n)``. The impedance ``Z_n`` is the one it presents through its
-own conductors and layers, and ``z_n`` is that of the filler. The translations ``\\mathbf K``
-give each returned field on the other bodies, and the sources ``\\mathbf t`` give the field of
-the members' currents. The values ``\\mathbf o`` give the returned fields at the members' axes,
-and the returned fields ``\\mathbf x`` solve
+The image matrix ``A`` contains the fields reflected by the members and the bore at the
+orders 1 to the option `order` of the insulation-impedance formula [Hoidalen2025](@cite).
+Each body reflects the field of the order ``n`` by ``R_n = (Z_n - z_n) / (Z_n + z_n)``. The
+impedance ``Z_n`` is the one it presents through its own conductors and layers, and ``z_n``
+is that of the filler. Each returned field is translated onto the other bodies by
+``\\mathbf K``, the field of the members' currents is ``\\mathbf t``, and the returned
+fields at the members' axes are given by ``\\mathbf o``. The returned fields ``\\mathbf x``
+are the solution of
 
 ```math
 (\\mathbf I - \\mathbf R \\mathbf K) \\mathbf x = \\mathbf R \\mathbf t, \\qquad
@@ -126,7 +127,7 @@ end
 $(TYPEDSIGNATURES)
 
 Write into `Zg` the earth-return impedances of the cables, pair by pair, from the formula of
-each pair's domain in the slot `earth_impedance`. The recipe alone writes the matrix.
+the slot `earth_impedance` for the media of each pair. The recipe alone writes the matrix.
 
 # Arguments
 
@@ -150,8 +151,8 @@ end
 $(TYPEDSIGNATURES)
 
 Write into `Pg` the earth-return potential coefficients of the cables, pair by pair, from
-the formula of each pair's domain in the slot `earth_admittance`. The recipe alone writes
-the matrix.
+the formula of the slot `earth_admittance` for the media of each pair. The recipe alone
+writes the matrix.
 
 # Arguments
 
@@ -175,10 +176,11 @@ end
 $(TYPEDSIGNATURES)
 
 Write into `M` the earth-return terms of the cables for the quantity of the tag `quantity`,
-pair by pair, with `i` the target and `j` the source. Each pair takes the formula of its
-domain in `slot`. A pair above the earth takes the air formula, a pair in it the earth
-formula, and any other pair the mixed formula. The diagonal, `i == j`, is the conductor
-itself and takes the formula of its cable's domain.
+pair by pair, with `i` the target and `j` the source. The formula of `slot` for the media of
+each pair is applied to it. A pair above the earth is computed by the air formula and a pair
+in the earth by the earth formula. Any other pair is computed by the mixed formula. The
+diagonal, `i == j`, is the conductor itself, to which the formula for the medium of its
+cable is applied.
 
 # Arguments
 

@@ -5,68 +5,86 @@ CurrentModule = LineCableModels.Engine
 ```
 
 The dielectric layers between a conductor and the next conductor outward form its interval.
-The magnetic field in the interval adds a series term to the loop impedance of the conductor
-[Ametani1980](@cite), with the relative permeability `mu_r_ins` of the interval. For a
-stranded conductor, that permeability includes the solenoid factor of the helical current of
-its wires, as [Cable data model](../data-model.md) describes.
+A series term of the magnetic field in the interval is added to the loop impedance of the
+conductor [Ametani1980](@cite), with the relative permeability `mu_r_ins` of the interval. For
+a stranded conductor, that permeability includes the solenoid factor of the helical current of
+its wires, as described in [Cable data model](../data-model.md).
 
-Each layer also has an admittivity ``\hat{y}``, which the shunt formula reads to build the
-potential coefficients inside the cable by the series chain of the layers, which the
-[matrix formulation](matrix.md) page gives. An insulator takes the law of
-`insulation_admittance` and a semicon the law of `semicon_admittance`, by the class of its
+Each layer also has an admittivity ``\hat{y}``. The potential coefficients inside the cable
+are computed from these admittivities with the shunt formula, by the series chain of the layers
+given on the [matrix formulation](matrix.md) page. The admittivity of an insulator follows the law of
+`insulation_admittance`, and that of a semicon the law of `semicon_admittance`, by the class of
+its material. The law `:lossless`, the default of both slots, omits conduction and polarization
+loss. In the law `:lossy`, they are included from the fields `rho` and `tan_delta` of the
 material.
-The law `:lossless`, the default of both slots, leaves out conduction and polarization loss.
-The law `:lossy` adds them from the fields `rho` and `tan_delta` of the material.
 
 ## Insulation impedance
 
-```@autodocs
-Modules = [InsulationImpedance]
-Order = [:module, :constant, :type, :function]
-Public = true
-Private = false
+```@docs
+InsulationImpedance
+```
+
+```@eval
+Main.formulas(Main.LineCableModels.Engine.InsulationImpedance)
 ```
 
 ```@autodocs
 Modules = [InsulationImpedance]
-Order = [:type, :function]
-Public = false
-Private = true
-Filter = f -> Base.ispublic(parentmodule(f), nameof(f))
+Pages = ["insulationimpedance/$(id).jl" for id in InsulationImpedance.FORMULAS]
+Order = [:type]
+```
+
+```@autodocs
+Modules = [InsulationImpedance]
+Pages = ["insulationimpedance/InsulationImpedance.jl"]
+Order = [:constant, :type, :function]
+Private = false
 ```
 
 ## Insulation admittance
 
-```@autodocs
-Modules = [InsulationAdmittance]
-Order = [:module, :constant, :type, :function]
-Public = true
-Private = false
+```@docs
+InsulationAdmittance
+```
+
+```@eval
+Main.formulas(Main.LineCableModels.Engine.InsulationAdmittance)
 ```
 
 ```@autodocs
 Modules = [InsulationAdmittance]
-Order = [:type, :function]
-Public = false
-Private = true
-Filter = f -> Base.ispublic(parentmodule(f), nameof(f))
+Pages = ["insulationadmittance/$(id).jl" for id in InsulationAdmittance.FORMULAS]
+Order = [:type]
+```
+
+```@autodocs
+Modules = [InsulationAdmittance]
+Pages = ["insulationadmittance/InsulationAdmittance.jl"]
+Order = [:constant, :type, :function]
+Private = false
 ```
 
 ## Semicon admittance
 
-```@autodocs
-Modules = [SemiconAdmittance]
-Order = [:module, :constant, :type, :function]
-Public = true
-Private = false
+```@docs
+SemiconAdmittance
+```
+
+```@eval
+Main.formulas(Main.LineCableModels.Engine.SemiconAdmittance)
 ```
 
 ```@autodocs
 Modules = [SemiconAdmittance]
-Order = [:type, :function]
-Public = false
-Private = true
-Filter = f -> Base.ispublic(parentmodule(f), nameof(f))
+Pages = ["semiconadmittance/$(id).jl" for id in SemiconAdmittance.FORMULAS]
+Order = [:type]
+```
+
+```@autodocs
+Modules = [SemiconAdmittance]
+Pages = ["semiconadmittance/SemiconAdmittance.jl"]
+Order = [:constant, :type, :function]
+Private = false
 ```
 
 [Back to Contents](contents.md)

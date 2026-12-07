@@ -2,7 +2,8 @@
 $(TYPEDSIGNATURES)
 
 Compute the line parameters of `problem` with its modes by finite elements. The slot `modes`
-of `formulation` stores the formula that continues them from one frequency to the next.
+of `formulation` contains the formula with which they are continued from one frequency to
+the next.
 [`solve`](@ref), as for the coaxial formulation, returns the record that the loop of
 [`solve!`](@ref) over the frequencies writes. The model of the computation is the input of that loop. Each
 evaluation of the loop is one sample on the run directory of the computation. For any number type of
@@ -21,7 +22,7 @@ evaluation of the loop is one sample on the run directory of the computation. Fo
 
 - A [`PropagationParameters`](@ref LineCableModels.Engine.PropagationParameters) record without
   uncertainty. The arrays of the trace of its `parameters` are empty. Under the option
-  `trace`, its own trace keeps the steps of the loop.
+  `trace`, its own trace stores the steps of the loop.
 
 # Errors
 
@@ -110,8 +111,9 @@ $(TYPEDSIGNATURES)
 
 Write the series impedances and shunt admittances of one frequency at the longitudinal
 wavenumber in the buffers. They are those of the regular finite-element computation of the
-frequency at that wavenumber. It is one sample on the run directory in the buffers, with the
-earth of `media`. The native files compute the transverse wavenumbers of that sample.
+frequency at that wavenumber. That computation is one sample on the run directory in the
+buffers, with the earth of `media`. The native files compute the transverse wavenumbers of
+that sample.
 
 # Arguments
 
@@ -148,9 +150,8 @@ in ``\\Gamma_x`` into `∂M`, from one finite-element run. The run is one sample
 directory in the buffers. The sample has the longitudinal and the transverse wavenumbers of
 the point in the buffers and the earth of `media`. The run solves the derivative at constant
 transverse wavenumbers, and the evaluations of one search share those of its start (see
-`to_buffer!`). The buffers keep what
-each run returned. A point that the loop evaluates again takes the matrices of its run, and
-the method does not run it a second time.
+`to_buffer!`). The output of each run is stored in the buffers. For a point evaluated again
+by the loop, the matrices of its run are reused, and the run is not repeated.
 
 The run returns the primitive matrices ``\\mathbf Z`` and ``\\mathbf P`` of the terminals
 and their derivatives in ``\\Gamma_x^2``. With ``\\mathbf Z_r`` and ``\\mathbf P_r`` their
@@ -163,7 +164,8 @@ bundle and Kron reductions,
 \\Gamma_x^2 \\frac{\\partial \\mathbf P_r}{\\partial \\Gamma_x^2}\\right).
 ```
 
-A matrix reduces beside its derivative. The Kron reduction of the block matrix
+The reductions are applied to a matrix and its derivative together. The Kron reduction of
+the block matrix
 ``\\begin{bmatrix} \\mathbf A & \\partial\\mathbf A \\\\ \\mathbf 0 & \\mathbf A \\end{bmatrix}``
 is the same block matrix of the reduced ``\\mathbf A`` and its derivative. Under the ideal
 transposition, ``\\mathbf P_r`` is the inverse of the transposed ``\\mathbf P_r^{-1}``, as
@@ -174,8 +176,8 @@ in the regular computation.
 - `formulation`: finite-element material laws and reduction controls.
 - `M`: destination of the modal matrix \\[Ω/m\\].
 - `∂M`: destination of the derivative \\[Ω\\].
-- `buffers`: computation arrays, with the point set and the run directory. Its `runs` keep
-  what each run returned, and its `dual` has the arrays of the reduction of a matrix
+- `buffers`: computation arrays, with the point set and the run directory. Its `runs`
+  contain the output of each run, and its `dual` has the arrays of the reduction of a matrix
   beside its derivative.
 - `input`: the model of the computation.
 - `media`: the air and the equivalent earth at the frequency.
@@ -185,13 +187,13 @@ in the regular computation.
 # Returns
 
 - `M`, with computed entries \\[Ω/m\\]. The method also fills `∂M`. Where the run returns a
-  nonfinite matrix, at a point that the model does not solve, the method returns `nothing`.
-  It also returns `nothing` where the native files refuse the mesh of the point, whose
-  estimate of elements exceeds `max_elements`.
+  nonfinite matrix, at a point where the model has no solution, the method returns
+  `nothing`. It also returns `nothing` where the native files refuse the mesh of the point,
+  whose estimate of elements exceeds `max_elements`.
 
 # Errors
 
-- Throws the error of GetDP where its run fails, as where its solver does not solve.
+- Throws the error of GetDP where its run fails, as where its solver fails.
 """
 function modal!(formulation::FEM, M::AbstractMatrix{Complex{T}},
         ∂M::AbstractMatrix{Complex{T}}, buffers, input::FieldModel{T}, media, s,
@@ -257,7 +259,7 @@ end
 $(TYPEDSIGNATURES)
 
 Write the modal matrix of the line at the point in the buffers into `M`, from one
-finite-element run. The run also gives the derivative, which this method leaves in the
+finite-element run. The run also returns the derivative, which is left in the
 buffers.
 
 # Arguments

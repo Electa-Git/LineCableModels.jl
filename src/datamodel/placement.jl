@@ -1,11 +1,11 @@
 """
 $(TYPEDEF)
 
-Supertype of the patterns that place the copies of a [`Repeat`](@ref). A pattern resolves
-against the outline inside its members, and [`placements`](@ref) gives the placement of each
-member and the cross-section that the members share. The parameter `T` is the number type of
-the pattern. A pattern in another number type than its members also has a method of `map`,
-which converts its numbers.
+Supertype of the patterns at whose placements the copies of a [`Repeat`](@ref) lie. A
+pattern is resolved against the outline inside its members, and [`placements`](@ref) returns
+the placement of each member and the cross-section that the members share. The parameter `T`
+is the number type of the pattern. A pattern in another number type than its members also
+has a method of `map`, which converts its numbers.
 """
 abstract type AbstractLayoutPattern{T <: Real} end
 
@@ -14,8 +14,8 @@ $(TYPEDEF)
 
 Place `n` members evenly on a circle about the center of the enclosing part. The circle has
 a declared radius, or it lies at an [`Offset`](@ref) from the outline of the part inside the
-members, which the pattern resolves against with its members. The offset ``t`` gives the
-radius
+members, against which the pattern is resolved with its members. With the offset ``t``, the
+radius is
 
 ```math
 R = S + t + \\delta,
@@ -191,10 +191,11 @@ end
 """
     placements(pattern, member)
 
-Return the course that `pattern` lays with `member`, as `(placements, shape)`: the placement of
-each member in the frame of the enclosing part, and the cross-section that every member
-shares. A circular pattern of radius ``R``, first angle ``\\phi_0`` and span ``\\Delta\\phi``
-places member ``k = 0, \\ldots, n - 1`` at the angle ``\\phi_k = \\phi_0 + k \\delta``.
+Return the course of the copies of `member` in `pattern`, as `(placements, shape)`: the
+placement of each member in the frame of the enclosing part, and the cross-section that the
+members share. In a circular pattern of radius ``R``, first angle ``\\phi_0`` and span
+``\\Delta\\phi``, member ``k = 0, \\ldots, n - 1`` is placed at the angle
+``\\phi_k = \\phi_0 + k \\delta``.
 
 A circle is placed unchanged, centered at ``(R \\cos\\phi_k, R \\sin\\phi_k)``, with the
 step ``\\delta = \\Delta\\phi / n`` for a full turn, ``\\delta = \\Delta\\phi / (n - 1)`` for a
@@ -207,12 +208,12 @@ r_i = \\max\\left(0, R - \\frac{h}{2}\\right), \\qquad r_o = r_i + h, \\qquad
 \\Delta\\phi_\\mathrm{sector} = \\frac{2 w h}{r_o^2 - r_i^2}.
 ```
 
-A [`SectorShaped`](@ref) needs a pattern of radius ``R = 0``. Member ``k`` is the sector turned by
-``\\phi_k`` about the center of the part, with ``\\delta = \\Delta\\phi / n``.
+The pattern of a [`SectorShaped`](@ref) has the radius ``R = 0``. Member ``k`` is the sector
+turned by ``\\phi_k`` about the center of the part, with ``\\delta = \\Delta\\phi / n``.
 
 Radii, widths and heights are in \\[m\\], and angles in \\[rad\\].
 
-A [`LinearPattern`](@ref) places a circle unchanged at each of its points.
+In a [`LinearPattern`](@ref), a circle is placed unchanged at each of its points.
 
 # Errors
 
@@ -266,7 +267,7 @@ contains them. The distance between the centers of neighbors is `pitch`. Member
 \\mathbf p_k = \\left(k - \\frac{n - 1}{2}\\right) p \\, (\\cos\\phi, \\sin\\phi),
 ```
 
-where ``p`` is the pitch \\[m\\] and ``\\phi`` the direction \\[rad\\]. The members keep the
+where ``p`` is the pitch \\[m\\] and ``\\phi`` the direction \\[rad\\]. The members have the
 rotation of the part that contains them.
 
 $(TYPEDFIELDS)

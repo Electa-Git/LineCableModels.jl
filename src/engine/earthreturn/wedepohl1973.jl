@@ -1,21 +1,32 @@
 """
     Formula(Val(:wedepohl1973))
 
-Impedance of buried conductors by the low-order expansion of Wedepohl and Wilcox
-[Wedepohl1973](@cite). The earth has the permeability ``\\mu_2 = \\mu_0 \\mu_{r,2}``, with
-``m = \\sqrt{s \\mu_2 / \\rho_2}`` \\[1/m\\], and ``e_c`` is the exponential of Euler's constant:
+Earth-return impedance of buried conductors, by the low-order expansion of Wedepohl and
+Wilcox [Wedepohl1973](@cite).
+
+The impedances of conductors ``i`` and ``j`` are
 
 ```math
 \\begin{aligned}
 Z_{g,ii} &= \\frac{s \\mu_2}{2 \\pi} \\left[-\\ln\\frac{e_c m r_i}{2} + \\frac{1}{2} - \\frac{4 m h_i}{3}\\right], \\\\
-Z_{g,ij} &= \\frac{s \\mu_2}{2 \\pi} \\left[-\\ln\\frac{e_c m D_{ij}}{2} + \\frac{1}{2} - \\frac{2 m H_{ij}}{3}\\right],
+Z_{g,ij} &= \\frac{s \\mu_2}{2 \\pi} \\left[-\\ln\\frac{e_c m D_{ij}}{2} + \\frac{1}{2} - \\frac{2 m H_{ij}}{3}\\right], \\\\
+m &= \\sqrt{s \\mu_2 / \\rho_2}, \\qquad \\mu_2 = \\mu_0 \\mu_{r,2},
 \\end{aligned}
 ```
 
-where ``h_i`` is the depth \\[m\\]. The formula leaves out the displacement current of the earth, and it
-gives the impedance alone. The source bounds the entries by ``|m r_i| < 0.25`` and
-``|m D_{ij}| < 0.25``. A computation warns when the highest frequency of its scan leaves that bound, with
-``m`` from the static resistivity and permeability of the deepest layer.
+where
+
+- ``m`` is the propagation constant of the earth \\[1/m\\],
+- ``\\mu_2`` is the permeability of the earth \\[H/m\\],
+- ``e_c`` is the exponential of Euler's constant,
+- ``h_i`` is the depth of conductor ``i`` \\[m\\], and
+- ``r_i``, ``D_{ij}`` and ``H_{ij}`` are the lengths of [`Formula(::Val{:gary1976})`](@ref)
+  \\[m\\].
+
+The displacement current of the earth is neglected. Only the impedance is given. Wedepohl
+and Wilcox bound the expansion by ``|m r_i| < 0.25`` and ``|m D_{ij}| < 0.25``. A
+computation warns when the highest frequency of its scan exceeds that bound, with ``m`` from
+the static resistivity and permeability of the deepest layer.
 
 # Callables
 

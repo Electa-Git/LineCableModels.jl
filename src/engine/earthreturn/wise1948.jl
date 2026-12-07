@@ -1,34 +1,47 @@
 """
     Formula(Val(:wise1948); options...)
 
-Potential coefficients of conductors in the air over a nonmagnetic earth, by equations (7) and (8) of
-Wise [Wise1948](@cite), with the symbols of `Formula{:wise1934}`:
+Earth-return potential coefficients of conductors in the air over a nonmagnetic earth, by
+equations (7) and (8) of Wise [Wise1948](@cite).
+
+With the symbols of [`Formula(::Val{:wise1934})`](@ref), the potential coefficients of
+conductors ``i`` and ``j`` are
 
 ```math
 \\begin{aligned}
+P_{g,ii} &= \\frac{1}{2 \\pi \\varepsilon_1} \\left[\\ln\\frac{2 h_i}{r_i} + 2 (M_{ii} + \\mathrm{j} N_{ii})\\right], \\\\
+P_{g,ij} &= \\frac{1}{2 \\pi \\varepsilon_1} \\left[\\ln\\frac{D'_{ij}}{D_{ij}} + 2 (M_{ij} + \\mathrm{j} N_{ij})\\right], \\\\
 M_{ij} + \\mathrm{j} N_{ij} &= \\int_0^\\infty \\frac{e^{-H_{ij} \\lambda} \\cos(y_{ij} \\lambda)}
     {(\\hat{y}_2 / \\hat{y}_1) \\lambda + \\sqrt{\\lambda^2 + \\kappa_2^2 - \\kappa_1^2}}
     \\, \\mathrm{d}\\lambda, \\\\
-P_{g,ii} &= \\frac{1}{2 \\pi \\varepsilon_1} \\left[\\ln\\frac{2 h_i}{r_i} + 2 (M_{ii} + \\mathrm{j} N_{ii})\\right], \\\\
-P_{g,ij} &= \\frac{1}{2 \\pi \\varepsilon_1} \\left[\\ln\\frac{D'_{ij}}{D_{ij}} + 2 (M_{ij} + \\mathrm{j} N_{ij})\\right],
+\\varepsilon_1 &= \\varepsilon_0 \\varepsilon_{r,1},
 \\end{aligned}
 ```
 
-where ``\\varepsilon_1 = \\varepsilon_0 \\varepsilon_{r,1}`` \\[F/m\\], and ``M_{ij}`` and ``N_{ij}`` are in
-\\[dimensionless\\]. The source fixes the longitudinal constant at that of the air, as a first
-approximation. Its charts and its closed approximation evaluate the same integral.
+where
 
-The formula evaluates the integral on the path of [`SommerfeldIntegral`](@ref), under the options
-`integral` of [`integrate`](@ref), and it gives the potential coefficients alone. A computation warns for
-a magnetic earth layer.
+- ``\\varepsilon_1`` is the permittivity of the air \\[F/m\\], and
+- ``M_{ij}`` and ``N_{ij}`` are in \\[dimensionless\\].
 
-The formula states the integral as a [`SommerfeldIntegral`](@ref) with
-``\\kappa = (0, \\sqrt{\\kappa_2^2 - \\kappa_1^2})`` and ``y = y_{ij}``, so that ``a_1 = \\lambda``. Its term
-has these coefficients:
+Wise sets the longitudinal constant equal to that of the air, as a first approximation. The
+same integral is evaluated by the charts and by the closed approximation of Wise. Only the
+potential coefficients are given. A computation warns for a magnetic earth layer.
+
+# Evaluation
+
+The integral is evaluated on the path of [`SommerfeldIntegral`](@ref), under the options
+`integral` of [`integrate`](@ref). It is written as a [`SommerfeldIntegral`](@ref) with
+``\\kappa = (0, \\sqrt{\\kappa_2^2 - \\kappa_1^2})`` and ``y = y_{ij}``, so that
+``a_1 = \\lambda``. Its term has these coefficients:
 
 | Integral | ``c`` | ``N`` | ``D`` | ``h`` |
 | --- | --- | --- | --- | --- |
 | ``M_{ij} + \\mathrm{j} N_{ij}`` | ``\\hat{y}_1`` | 1 | ``\\hat{y}_2 a_1 + \\hat{y}_1 a_2`` | ``(H_{ij}, 0)`` |
+
+# Options
+
+- `integral`: the integration method and its controls, those of [`integrate`](@ref).
+  Default: `integrate => :quad`.
 
 # Callables
 

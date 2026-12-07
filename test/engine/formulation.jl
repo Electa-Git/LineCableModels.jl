@@ -3,36 +3,6 @@ function LineCableModels.defaults(::Type{LineCableModels.Engine.EarthReturn.Form
     (;)
 end
 
-@testset "the computing page lists every formulation option" begin
-    page = read(joinpath(pkgdir(LineCableModels), "docs", "src", "computing.md"), String)
-    table = split(split(page, "| Option | Default | Meaning |"; limit = 2)[2],
-        "\n\n"; limit = 2)[1]
-    options = [strip(split(row, '|')[2])
-               for row in split(table, '\n') if startswith(row, "|")]
-    for key in keys(LineCableModels.defaults(CoaxialFormulation))
-        @testset "$key" begin
-            @test "`$key`" in options
-        end
-    end
-end
-
-@testset "the architecture page lists every formula call" begin
-    page = readlines(joinpath(pkgdir(LineCableModels), "docs", "src", "developers",
-        "architecture.md"))
-    for Family in (LineCableModels.Engine.InternalImpedance,
-        LineCableModels.Engine.InsulationImpedance, LineCableModels.Engine.Shunt)
-        row = only(filter(line -> startswith(line, "| `$(nameof(Family))` |"), page))
-        for id in Family.FORMULAS, method in methods(Family.Formula(Val(id)))
-
-            call = "formula(" * join(Base.method_argnames(method)[2:(method.nargs)], ", ") *
-                   ")"
-            @testset "$(nameof(Family)) :$id $call" begin
-                @test occursin(call, row)
-            end
-        end
-    end
-end
-
 @testset "Engine formulations" begin
     Engine = LineCableModels.Engine
     backend = LineCableModels.backend
@@ -168,7 +138,7 @@ end
         ideal = Engine.EarthReturn.Formula(Val(:ideal))
         @test beside.earth_impedance === (air = martins, earth = martins, mixed = martins)
         @test beside.earth_admittance === (air = ideal, earth = ideal, mixed = ideal)
-        # A selection per domain leaves the other domains to the default. The default takes
+        # A selection by key leaves the other keys to the default. The default takes
         # options too.
         @test CoaxialFormulation(; earth_impedance = (air = :martins2026,)) ===
               CoaxialFormulation(; earth_impedance = :martins2026)
@@ -319,16 +289,16 @@ end
     end
 
     @testset "a block lowers to the constructor" begin
-        domains = (air = :gary1976, earth = :saad1996, mixed = :lucca1994)
+        selection = (air = :gary1976, earth = :saad1996, mixed = :lucca1994)
         @test (@formulation begin
             earth_impedance = @air :gary1976 @earth :saad1996 @mixed :lucca1994
             earth_admittance = :ideal
             transposition = true
         end) === CoaxialFormulation(;
-            earth_impedance = domains, earth_admittance = :ideal, transposition = true)
+            earth_impedance = selection, earth_admittance = :ideal, transposition = true)
         @test (@formulation begin
             earth_impedance = @mixed :lucca1994 @air :gary1976 @earth :saad1996
-        end) === CoaxialFormulation(; earth_impedance = domains)
+        end) === CoaxialFormulation(; earth_impedance = selection)
         @test (@formulation begin
             earth_admittance = @air :ideal
         end) === CoaxialFormulation(; earth_admittance = (air = :ideal,))

@@ -38,9 +38,9 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Return the geometric mean distance of the regions bounded by `A` and `B`, in \\[m\\].
-A region paired with itself gives its geometric mean radius. Grover's definition
-[grover1981inductance](@cite) and the double contour identity give
+Return the geometric mean distance of the regions bounded by `A` and `B`, in \\[m\\]. For a
+region paired with itself, the result is its geometric mean radius. By Grover's definition
+[grover1981inductance](@cite) and the double contour identity,
 
 ```math
 \\log g = \\frac{1}{|A||B|}\\int_A\\int_B \\log|x-y|\\,dA\\,dB
@@ -49,11 +49,11 @@ H(|x-y|)(n_x\\cdot n_y)\\,ds_x\\,ds_y,\\qquad
 H(r)=\\frac{r^2}{4}(\\log r-1).
 ```
 
-Here ``|A|`` and ``|B|`` are areas in \\[m²\\], ``x,y`` are positions in \\[m\\],
-and ``n_x,n_y`` are dimensionless outward unit normals. Distances inside logarithms
-are numerical values in meters. A hole's path takes the region's outward normal,
-opposite to the right-hand normal of its counterclockwise path.
-Quadrature splits at interior nearest projections of endpoints and of each outer quadrature point.
+Here ``|A|`` and ``|B|`` are areas in \\[m²\\], ``x,y`` are positions in \\[m\\], and
+``n_x,n_y`` are dimensionless outward unit normals. Distances inside logarithms are
+numerical values in meters. The normal of a hole's path is the region's outward normal,
+opposite to the right-hand normal of its counterclockwise path. The quadrature is split at
+interior nearest projections of endpoints and of each outer quadrature point.
 
 If disjoint disks about the centroids contain the regions, the area average follows
 
@@ -65,45 +65,42 @@ If disjoint disks about the centroids contain the regions, the area average foll
 \\overline{\\zeta}\\zeta^j\\,d\\zeta.
 ```
 
-Here ``D`` separates the centroids, and ``\\zeta,\\omega`` measure positions
-from the centroids of `A` and `B`, all in \\[m\\]. The contour rule includes signed
-hole paths.
+Here ``D`` is the separation of the centroids, and ``\\zeta,\\omega`` are positions measured
+from the centroids of `A` and `B`, all in \\[m\\]. The contour rule includes signed hole
+paths.
 
 The absolute tolerance on ``\\log g`` is ``τ=10^{-6}``.
-Three FEM meshes of the bare and plated bars gave an inductance error bar of
-0.35 nH/m in about 2900 nH/m. An error ``τ`` moves the inductance by at most
+An error ``τ`` changes the inductance by at most
 ``\\mu_0 τ/(2\\pi) = 2\\times10^{-4}`` nH/m, where ``\\mu_0`` is vacuum permeability.
 
 The calculation selects each regime by its computed remainder or quadrature error estimate.
-The series tail uses half this target. The moments use the remainder through
-an adaptive vector rule. The normalized moment error ``δ`` satisfies
-``(2δ+δ^2)\\sum_{k=1}^K χ^k/k=τ/2``. Here ``χ`` is the dimensionless ratio of the sum
-of the disks' radii to the distance between their centroids.
-The series applies when its cost estimate does not exceed
-the initial nested adaptive rule's cost estimate.
+Half this target is allotted to the tail of the series. The moments are computed with the
+remainder by an adaptive vector rule. The normalized moment error ``δ`` satisfies
+``(2δ+δ^2)\\sum_{k=1}^K χ^k/k=τ/2``. Here ``χ`` is the dimensionless ratio of the sum of the
+disks' radii to the distance between their centroids. The series is used when its cost
+estimate does not exceed the initial nested adaptive rule's cost estimate.
 
-Each curve pair receives ``τ|A||B|/N``, split equally among its pieces.
-For two straight pieces with midpoint separation ``ℓ`` and summed half-length
-``S<ℓ``, the ellipse semiaxis is ``α=(1+ℓ/S)/2``, and
-``R=α+\\sqrt{α^2-1}``. A one-dimensional Gauss rule integrates the outer
-curve, with the inner integral in closed form. The expression
-``8M R^{-2n}/(1-R^{-1})`` bounds its error, where ``M`` bounds the transformed kernel on
-that ellipse.
+The error budget of each curve pair is ``τ|A||B|/N``, split equally among its pieces. For
+two straight pieces with midpoint separation ``ℓ`` and summed half-length ``S<ℓ``, the
+ellipse semiaxis is ``α=(1+ℓ/S)/2``, and ``R=α+\\sqrt{α^2-1}``. The outer curve is
+integrated by a one-dimensional Gauss rule, with the inner integral in closed form. The
+expression ``8M R^{-2n}/(1-R^{-1})`` bounds its error, where ``M`` bounds the transformed
+kernel on that ellipse.
 
-The bound uses ``|\\log(1+z)| ≤ -\\log(1-|z|)`` for
+The bound is derived from ``|\\log(1+z)| ≤ -\\log(1-|z|)`` for
 ``|z|<1``, which includes the complex logarithm's argument. Its order is
 the least integer that meets the piece budget.
-This rule applies when it costs no more than the initial 31-point adaptive rule.
+This rule is used when its cost does not exceed that of the initial 31-point adaptive rule.
 
-Other pieces try Gauss–Kronrod orders 3, 4, 5, 6, 7, and 15 in that order.
-The first five use the initial panels only. A curve pair accepts the first order
-whose summed estimates meet its budget. Order 15 allows adaptive subdivision.
-The order is a runtime integer shared by the inner and outer rules.
+For the other pieces, the Gauss–Kronrod orders 3, 4, 5, 6, 7, and 15 are tried in that
+order. The first five are applied to the initial panels only. The first order whose summed
+estimates meet the budget of a curve pair is accepted. Order 15 is used with adaptive
+subdivision. The order is a runtime integer shared by the inner and outer rules.
 
-The relative tolerance is zero. The nested rule splits the piece budget equally
-between its inner and outer integrals.
+The relative tolerance is zero. The piece budget is split equally between the inner and
+outer integrals of the nested rule.
 
-When either curve has zero turn fraction, the inner integral follows its
+When either curve has zero turn fraction, the inner integral is evaluated along its
 straight line between the callable endpoints.
 Its value is the difference of the primitive
 
@@ -112,13 +109,13 @@ F(u,h)=(u^3/24+h^2u/8)\\log(u^2+h^2)-u^3/9-5h^2u/12
 +h^3\\arctan(u/h)/6,
 ```
 
-where ``u`` is distance along the segment from the perpendicular foot and ``h`` is
-its distance from the outer point, both in \\[m\\]. The calculation uses
-the limits directly at ``h=0`` and ``u=h=0``.
+where ``u`` is distance along the segment from the perpendicular foot and ``h`` is its
+distance from the outer point, both in \\[m\\]. At ``h=0`` and ``u=h=0``, the limits are
+used directly.
 
 # Notes
 
-If adaptive order 15 exceeds a curve pair's budget, a warning reports the pair's
+If adaptive order 15 exceeds a curve pair's budget, the computation warns with the pair's
 error estimate and budget.
 """
 function gmd(A::Contour{TA}, B::Contour{TB}) where {TA, TB}

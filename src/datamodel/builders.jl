@@ -63,9 +63,9 @@ end
     @at design (x, y) name = index ...
 
 Place `part` at the coordinates `x` and `y` \\[m\\], turned by the angle `φ` \\[rad\\], in
-the frame of the enclosure that lists it, as `Placement(x, y, φ) => part` does. In a
-[`@system`](@ref) block, the placed design is a cable of the system, and each `name = index`
-gives the conductor index of one of its terminals.
+the frame of the enclosure whose components include it, as `Placement(x, y, φ) => part`
+does. In a [`@system`](@ref) block, the placed design is a cable of the system, and each
+`name = index` is the conductor index of one of its terminals.
 
 # Arguments
 
@@ -73,7 +73,7 @@ gives the conductor index of one of its terminals.
 - `(x, y)` or `(x, y, φ)`: coordinates \\[m\\] and angle \\[rad\\] of its
   [`Placement`](@ref).
 - `name = index`: conductor index of the terminal `name` of the design, as
-  [`build`](@ref)`(CableSystem, …)` takes it in a connection.
+  [`build`](@ref)`(CableSystem, …)` accepts it in a connection.
 
 # Returns
 
@@ -195,16 +195,16 @@ three cables, or one per cable, such as `(1, 2, 3)` or `1:3`.
 - `(x, y)` or `(x, y, φ)`: coordinates \\[m\\] and angle \\[rad\\] of the center.
 - `spacing`: distance between the centers of neighbors \\[m\\].
 - `name = index`: conductor index of the terminal `name`, as
-  [`build`](@ref)`(CableSystem, …)` takes it in a connection.
+  [`build`](@ref)`(CableSystem, …)` accepts it in a connection.
 
 # Returns
 
 - A vector of the three cables, each the pair of its placed design and its connection, as
-  [`@at`](@ref) gives one.
+  [`@at`](@ref) returns one.
 
 # Errors
 
-- Throws `DimensionMismatch` when an index gives neither one value nor one per cable.
+- Throws `DimensionMismatch` when an index has neither one value nor one per cable.
 - Throws `DomainError` when `spacing` is less than the outer diameter of `design`.
 
 # Examples
@@ -255,16 +255,16 @@ for the `n` cables, or one per cable, such as `(1, 2, 3)` or `1:3`.
 - `spacing`: distance between the centers of neighbors \\[m\\].
 - `angle`: direction of the line \\[rad\\]. Default: `0`.
 - `name = index`: conductor index of the terminal `name`, as
-  [`build`](@ref)`(CableSystem, …)` takes it in a connection.
+  [`build`](@ref)`(CableSystem, …)` accepts it in a connection.
 
 # Returns
 
 - A vector of the `n` cables, each the pair of its placed design and its connection, as
-  [`@at`](@ref) gives one.
+  [`@at`](@ref) returns one.
 
 # Errors
 
-- Throws `DimensionMismatch` when an index gives neither one value nor one per cable.
+- Throws `DimensionMismatch` when an index has neither one value nor one per cable.
 - Throws `DomainError` when `spacing` is less than the outer diameter of `design`.
 
 # Examples
@@ -337,8 +337,8 @@ solid(material::Material; shape, tag = :core) = Region(tag, shape, material)
 $(TYPEDSIGNATURES)
 
 Declare a filler of `material` in the cross-section `shape`, such as the oil duct at the
-center of a hollow conductor. It takes the keywords of [`solid`](@ref), with the default tag
-`:filler`.
+center of a hollow conductor. It accepts the keywords of [`solid`](@ref), with the default
+tag `:filler`.
 """
 filler(material::Material; shape, tag = :filler) = Region(tag, shape, material)
 
@@ -362,7 +362,8 @@ it. A pipe is a duct with a conductive layer around it.
 
 # Errors
 
-- The design throws `DomainError` when a region of `components` leaves the container.
+- Building the design throws `DomainError` when a region of `components` extends beyond the
+  container.
 """
 function duct(material::Material; shape, components::Union{Tuple, Repeat, Lay},
         tag = :duct)
@@ -389,14 +390,14 @@ insulation(material::Material; t, tag = :insulation) = Region(tag, Offset(t), ma
 $(TYPEDSIGNATURES)
 
 Declare a screen layer of `material` around the part inside it, such as a semiconducting
-screen. It takes the keywords of [`insulation`](@ref), with the default tag `:screen`.
+screen. It accepts the keywords of [`insulation`](@ref), with the default tag `:screen`.
 """
 screen(material::Material; t, tag = :screen) = Region(tag, Offset(t), material)
 
 """
 $(TYPEDSIGNATURES)
 
-Declare a sheath layer of `material` around the part inside it. It takes the keywords of
+Declare a sheath layer of `material` around the part inside it. It accepts the keywords of
 [`insulation`](@ref), with the default tag `:sheath`.
 """
 sheath(material::Material; t, tag = :sheath) = Region(tag, Offset(t), material)
@@ -404,7 +405,7 @@ sheath(material::Material; t, tag = :sheath) = Region(tag, Offset(t), material)
 """
 $(TYPEDSIGNATURES)
 
-Declare a bedding layer of `material` around the part inside it. It takes the keywords of
+Declare a bedding layer of `material` around the part inside it. It accepts the keywords of
 [`insulation`](@ref), with the default tag `:bedding`.
 """
 bedding(material::Material; t, tag = :bedding) = Region(tag, Offset(t), material)
@@ -412,7 +413,7 @@ bedding(material::Material; t, tag = :bedding) = Region(tag, Offset(t), material
 """
 $(TYPEDSIGNATURES)
 
-Declare a jacket layer of `material` around the part inside it. It takes the keywords of
+Declare a jacket layer of `material` around the part inside it. It accepts the keywords of
 [`insulation`](@ref), with the default tag `:jacket`.
 """
 jacket(material::Material; t, tag = :jacket) = Region(tag, Offset(t), material)
@@ -421,24 +422,24 @@ jacket(material::Material; t, tag = :jacket) = Region(tag, Offset(t), material)
 $(TYPEDSIGNATURES)
 
 Declare a stranded conductor of `material`: courses of round wires or rectangular strands
-inside the outline that `boundary` declares. A fill takes `boundary` without the wires and
-sectors, and its region takes the name `<tag>_fill`.
+inside the outline declared by `boundary`. A fill occupies `boundary` outside the wires
+and sectors, and its region is named `<tag>_fill`.
 
 The first course lies on the part inside the conductor, such as a central wire, a tube or a
 filler. With no part inside, it lies about the center of the cable. A course of one wire is
 then the wire on the center, and the wires of a larger course touch each other. Each next
 course lies on the course inside it, at no offset from its outline. Each course has its own
-lay and the angle of its first member. A circular pattern bends a rectangular strand into an
-annular sector of the same area, around the part inside its course.
+lay and the angle of its first member. A rectangular strand is bent by a circular pattern
+into an annular sector of the same area, around the part inside its course.
 
-The group packs the wires into `boundary`. Where each wire lies within `boundary` as its
-course places it, the wires keep their places. Where a round wire crosses it, each wire
-takes a new place where no wire crosses another wire or `boundary`, round and of its
-radius. With the layout [`PowerDiagram`](@ref)`()`, the group presses the round wires
-into `boundary` instead, as rolls press a round strand into a sector. Each wire then
-keeps its area.
+The wires are packed into `boundary`. Where each wire lies within `boundary` at the place of
+its course, the wires are not moved. Where a round wire crosses it, each wire is moved to a
+new place where no wire crosses another wire or `boundary`. Each wire is round, of its own
+radius. With the layout [`PowerDiagram`](@ref)`()`, the round wires are pressed into
+`boundary` instead, as a round strand is pressed into a sector by rolls. The area of each
+wire is then preserved.
 
-A wire that moves keeps the lay of its course. Declare a strand whose wires move about the
+A moved wire has the lay of its course. Declare a strand whose wires are moved about the
 center of its own frame, with no part inside it. Its `boundary` is a primitive without a
 bore.
 
@@ -446,7 +447,7 @@ bore.
 
 - `shape`: cross-section of one strand, a circle or a rectangle.
 - `n`: number of members in each course, from the inside out.
-- `lay`: lay of every course or one per course, as [`Helix`](@ref) takes it.
+- `lay`: lay of every course or one per course, as [`Helix`](@ref) accepts it.
 - `boundary`: container of the fill: a primitive, or an [`Offset`](@ref) from the outline of
   the part inside the conductor.
 - `fill`: material of the fill. Default: an insulator with infinite resistivity and unit
@@ -454,10 +455,10 @@ bore.
 - `start_angle`: angle of the first member of every course \\[rad\\], or one angle per course.
   Default: `0`.
 - `tag`: name of the regions of the courses. Default: `:stranded`.
-- `packing`: declaration of how the group places the wires, applied to the courses.
-  Default: [`Packing`](@ref), which keeps each wire round. A layout such as
-  [`PowerDiagram`](@ref)`()` gives the wires other outlines. With `identity` the group moves
-  nothing.
+- `packing`: declaration of the placement of the wires in the group, applied to the courses.
+  Default: [`Packing`](@ref), with which each wire is round. With a layout such as
+  [`PowerDiagram`](@ref)`()`, the wires have other outlines. With `identity`, each wire is
+  left at the place of its course.
 
 # Returns
 
@@ -466,7 +467,7 @@ bore.
 
 # Errors
 
-- Throws `DimensionMismatch` when `lay` or `start_angle` gives neither one value nor one per course.
+- Throws `DimensionMismatch` when `lay` or `start_angle` has neither one value nor one per course.
 - Throws `DomainError` when a course does not fit on the course inside it.
 - Throws `DomainError` when round wires do not fit in `boundary` at their radii, or when
   a rectangular strand crosses `boundary`.
@@ -488,20 +489,20 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Declare a rope: courses of the part `member` inside the outline that `boundary` declares.
+Declare a rope: courses of the part `member` inside the outline declared by `boundary`.
 The member is a part such as a stranded conductor. The courses lie as those of
 [`stranded`](@ref) do. A course of one member with no part inside it is the member on the
-center of the cable. A fill takes `boundary` without the members, and its region takes the
-name `<tag>_fill`.
+center of the cable. A fill occupies `boundary` outside the members, and its region is
+named `<tag>_fill`.
 
-The lay of a course and the lays inside its members both lengthen a wire. The lay of a
-course gives its turns to every wire of its members. A lay inside a member gives turns to
-the conductor only for the member on the center of the cable.
+A wire is lengthened by the lay of its course and by the lays inside its member. The turns
+of the lay of a course apply to each wire of its members. The turns of a lay inside a member
+apply to the conductor only for the member on the center of the cable.
 
 # Keywords
 
 - `n`: number of members in each course, from the inside out.
-- `lay`: lay of every course or one per course, as [`Helix`](@ref) takes it.
+- `lay`: lay of every course or one per course, as [`Helix`](@ref) accepts it.
 - `boundary`: container of the fill: a primitive, or an [`Offset`](@ref) from the outline of
   the part inside the rope.
 - `fill`: material of the fill. Default: an insulator with infinite resistivity and unit
@@ -517,7 +518,7 @@ the conductor only for the member on the center of the cable.
 
 # Errors
 
-- Throws `DimensionMismatch` when `lay` or `start_angle` gives neither one value nor one per course.
+- Throws `DimensionMismatch` when `lay` or `start_angle` has neither one value nor one per course.
 - Throws `DomainError` when a course does not fit on the course inside it, or when a member
   crosses `boundary`.
 """
@@ -542,7 +543,7 @@ own. Core ``k = 0, \\ldots, n - 1`` of ``n`` names lies at the angle
 # Keywords
 
 - `r`: radius of the circle through the centers of the cores \\[m\\]. Cores declared about
-  the center, such as sectors, take `r = 0`.
+  the center, such as sectors, have `r = 0`.
 - `names`: name of the terminal of each core.
 - `start_angle`: angle of the first core \\[rad\\]. Default: `0`.
 
@@ -553,7 +554,7 @@ own. Core ``k = 0, \\ldots, n - 1`` of ``n`` names lies at the angle
 
 # Errors
 
-- The design throws `DomainError` when two cores overlap.
+- Building the design throws `DomainError` when two cores overlap.
 """
 function cores(member::Terminal{T}; r::Real, names, start_angle::Real = 0) where {T}
     angles = start_angle .+ 2T(π) .* (0:(length(names) - 1)) ./ length(names)
@@ -565,15 +566,15 @@ end
 $(TYPEDSIGNATURES)
 
 Declare a course of round wires of `material` laid on the part inside it. The wires lie at
-no offset from the outline of that part. A fill completes the layer that they occupy, as
-thick as their diameter. Its region takes the name `<tag>_fill`. The tag gives the role of
-the course, such as `:screen` or `:armor`.
+no offset from the outline of that part. The layer that they occupy is completed by a fill,
+as thick as their diameter. Its region is named `<tag>_fill`. The tag is the role of the
+course, such as `:screen` or `:armor`.
 
 # Keywords
 
 - `shape`: cross-section of one wire, a [`Circular`](@ref).
 - `n`: number of wires.
-- `lay`: lay of the course, as [`Helix`](@ref) takes it.
+- `lay`: lay of the course, as [`Helix`](@ref) accepts it.
 - `fill`: material of the fill. Default: an insulator with infinite resistivity and unit
   relative permittivity and permeability.
 - `tag`: name of the regions of the wires. Default: `:wires`.
@@ -597,17 +598,17 @@ end
 $(TYPEDSIGNATURES)
 
 Declare a tape of `material` wound on the part inside it, as `n` strips side by side on one
-course. The cross-section of a strip is a rectangle of width `w` and thickness `t`. A circular
-pattern of `n` members bends each strip into an annular sector of the same area on the outline
-of that part. A fill completes the layer that the tape occupies, as thick as the tape. Its
-region takes the name `<tag>_fill`.
+course. The cross-section of a strip is a rectangle of width `w` and thickness `t`. Each
+strip is bent by a circular pattern of `n` members into an annular sector of the same area
+on the outline of that part. The layer that the tape occupies is completed by a fill, as
+thick as the tape. Its region is named `<tag>_fill`.
 
 # Keywords
 
 - `w`: width of a strip \\[m\\].
 - `t`: thickness of the tape \\[m\\].
 - `n`: number of strips. Default: 1.
-- `lay`: lay of the tape, as [`Helix`](@ref) takes it.
+- `lay`: lay of the tape, as [`Helix`](@ref) accepts it.
 - `fill`: material of the fill. Default: an insulator with infinite resistivity and unit
   relative permittivity and permeability.
 - `tag`: name of the regions of the strips. Default: `:tape`.
@@ -634,7 +635,7 @@ $(TYPEDSIGNATURES)
 Return the placements of three cables of `design` in a trefoil formation about `at`. The
 centers lie on the vertices of an equilateral triangle of side `spacing`, at ``90°``,
 ``210°`` and ``330°`` on the circle of radius ``s / \\sqrt{3}``, where ``s`` is `spacing`
-\\[m\\]. Each cable keeps the rotation of `at`.
+\\[m\\]. Each cable has the rotation of `at`.
 
 # Keywords
 
@@ -663,9 +664,10 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Return the placements of `n` cables of `design` in a flat formation about `at`: the centers on
-a line in the direction `angle`, `spacing` apart, as [`LinearPattern`](@ref) places them. The
-direction `0` is horizontal and `π / 2` vertical. Each cable keeps the rotation of `at`.
+Return the placements of `n` cables of `design` in a flat formation about `at`: the centers
+on a line in the direction `angle`, `spacing` apart, at the placements of a
+[`LinearPattern`](@ref). The direction `0` is horizontal and `π / 2` vertical. Each cable
+has the rotation of `at`.
 
 # Keywords
 

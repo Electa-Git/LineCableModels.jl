@@ -41,7 +41,7 @@ geometric scales of a finite-element computation.
 
 A material group has the name of its constitutive law and the properties of its material.
 The native files evaluate the law at the frequency of a process. The air is the first layer of
-the earth model of the problem. A run gives each sample its frequency and its wavenumbers,
+the earth model of the problem. Each sample of a run has its frequency and its wavenumbers,
 with the equivalent earth of that frequency, and the model depends on none of them.
 
 $(TYPEDFIELDS)
@@ -52,7 +52,7 @@ struct FieldModel{T <: Real, P <: LineParametersProblem{T}}
     "Label of each terminal row, in system order."
     label::Vector{String}
     """
-    The groups of regions that share a material. `conductor` states whether the regions are
+    The groups of regions that share a material. `conductor` is `true` when the regions are
     conductive. `constitutive` is the name of the constitutive law of the group, the
     identifier of the formula that the formulation has for the class of the material.
 
@@ -83,10 +83,10 @@ struct FieldModel{T <: Real, P <: LineParametersProblem{T}}
 
     Group the regions of one material class that have equal properties. The constitutive law
     of each group has the identifier of the formula of the formulation for its class. A
-    conductor takes the resistivity law, an insulator the insulator admittivity law, and a
-    semicon the semicon admittivity law. The model evaluates no law of a material. The native
-    files have one file for each law, and they evaluate it from the properties of the group,
-    the temperature and the frequency.
+    conductor group has the resistivity law, an insulator group the insulator admittivity
+    law, and a semicon group the semicon admittivity law. No law of a material is evaluated
+    in the model. The native files contain one file for each law, and they evaluate it from
+    the properties of the group, the temperature and the frequency.
 
     The air has the declared properties of the first layer of the earth model. The native
     files compute the admittivity and the permeability of the two media from the resistivity,
@@ -186,7 +186,7 @@ Check the regions' conductivity and the cables' contact with the ground surface.
   temperature is not finite and positive.
 - Throws `DomainError` when a cable's outer circle touches the ground surface.
 
-An error about a cable identifies its index. A conductive region's error also identifies its
+The error for a cable contains its index, and the error for a conductive region also its
 tag.
 """
 function validate(model::FieldModel)

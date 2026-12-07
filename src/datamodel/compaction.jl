@@ -5,12 +5,13 @@
 """
 $(TYPEDEF)
 
-Lay out the pressed wires of a strand as the cells of a power diagram of their places in
-the round strand. Each wire keeps its area, and takes its share of the voids of the round
-strand. A wire is flat beside another wire or a straight side of the container, and round
-elsewhere. `compact` gives the rule.
+Lay out the pressed wires of a strand as the cells of a power diagram of their places in the
+round strand. The area of each wire is preserved, and its outline extends into its share of
+the voids of the round strand. A wire is flat beside another wire or a straight side of the
+container, and round elsewhere. The rule is that of `compact`.
 
-A layout applied to a part declares the [`Packing`](@ref) of that part by this layout.
+A layout applied to a part is the declaration of the [`Packing`](@ref) of that part by this
+layout.
 """
 struct PowerDiagram
     PowerDiagram() = new()
@@ -22,17 +23,17 @@ Packing(::PowerDiagram, part::AbstractCablePart) = Packing{PowerDiagram}(part)
 """
 $(TYPEDSIGNATURES)
 
-Press the round `wires` of a strand into `container` by the power diagram of their
-packing, and return the outline of each pressed wire. Each wire keeps its area. The outlines take
-the number type that the container and the wires promote to. `fill` is the fill region of
-the group, whose tag the errors give.
+Press the round `wires` of a strand into `container` by the power diagram of their packing,
+and return the outline of each pressed wire. The area of each wire is preserved. The
+outlines have the number type to which the container and the wires promote. `fill` is the
+fill region of the group, and its tag is part of the error messages.
 
 # Errors
 
 - Throws `DomainError` when the wires have the area of the container within the tolerance,
-  or more. The error gives both areas and the radii that fit.
+  or more. The error message contains both areas and the radii that fit.
 - Throws `DomainError` with the tag of `fill` when the method does not find the pressed
-  outlines. The error that says why follows it as its cause.
+  outlines. The error with the reason is attached to it as its cause.
 - Throws `ArgumentError` for contents other than round wires, and for a container with a
   bore.
 """
@@ -73,17 +74,17 @@ bounds, each of the area of its wire.
 
 The method divides the region into one cell for each wire. The cells are those of the
 `power_diagram` of the places ``y_i`` of the wires in the round strand, with weights
-``w_i``. The weights give cell ``i`` the area
+``w_i``. With the weights, cell ``i`` has the area
 
 ```math
 T_i = a_i + (Ω - \\textstyle\\sum_j a_j)\\,\\frac{c_i - a_i}{π R^2 - \\sum_j a_j}.
 ```
 
-Here ``a_i`` is the area of wire ``i`` and ``Ω`` the area of the region. ``R`` is the
-radius of the circle about the center around the round strand. ``c_i`` is the area of the
-cell of wire ``i`` in that circle, at the weights ``r_i^2`` of its radius. Each wire so
-takes its area and its share of the voids of the round strand. In that circle the cells
-are those of the round strand.
+Here ``a_i`` is the area of wire ``i`` and ``Ω`` the area of the region. ``R`` is the radius
+of the circle about the center around the round strand. ``c_i`` is the area of the cell of
+wire ``i`` in that circle, at the weights ``r_i^2`` of its radius. Each wire so has its area
+and its share of the voids of the round strand. In that circle the cells are those of the
+round strand.
 
 Newton's method finds the weights. The derivative of the area of cell ``i`` by the weight
 of site ``j`` is ``-f_{ij}/(2\\lvert y_i-y_j\\rvert)``, with ``f_{ij}`` the length of the face
@@ -92,22 +93,22 @@ region, about its centroid. A wire can have no cell at these weights. The first 
 are then those of the strand at the size that lies within the region about its centroid.
 There each wire lies in its own cell.
 
-The method takes the part ``α`` of a step, the first of 1, 1/2, 1/4, … that meets two
-conditions. The least area of a cell stays above 0.3 of the smaller of two areas: the
-least before the step and the least ``T_i``. The largest relative distance of an area from
-its ``T_i`` falls to ``1-α/2`` of its value or below. The method stops when each area lies
+The method scales a step by the part ``α``, the first of 1, 1/2, 1/4, … that meets two
+conditions. The least area of a cell is above 0.3 of the smaller of two areas: the least
+before the step and the least ``T_i``. The largest relative distance of an area from its
+``T_i`` falls to ``1-α/2`` of its value or below. The method stops when each area lies
 within ``√eps`` of its ``T_i``.
 
-The method then presses each wire into its cell. The wire starts at its place ``y_i``
-where that place lies in the cell, and at the centroid of the cell elsewhere. A wire that
-its cell leaves round is so the wire of the round strand. In a circle of little less than
-the radius ``R``, the pressed wires lie near those of the round strand.
+The method then presses each wire into its cell. Its initial position is its place ``y_i``
+where that place lies in the cell, and the centroid of the cell elsewhere. A wire that is
+round in its cell is so the wire of the round strand. In a circle of little less than the
+radius ``R``, the pressed wires lie near those of the round strand.
 
 # Errors
 
 - Throws `DomainError` when the centroid of the region lies outside it and a wire has no
   first cell.
-- Throws `DomainError` when the cells do not reach their areas.
+- Throws `DomainError` when the areas of the cells are not attained.
 """
 function compact(::PowerDiagram, outline::Contour{T}, wires::Vector{Circular{T}}) where {T}
     Ω = area(outline)
@@ -198,20 +199,20 @@ the wire. Let ``S`` be the area of the cut and ``m = ∫(x-c)\\,dS`` its first m
 \\frac{∂m}{∂ρ} = ρ^2 N,\\qquad \\frac{∂m}{∂c} = ρ^2∫n n^T dθ - S I = ρ^2 Q - S I.
 ```
 
-A step solves ``H\\,δc = m - ρN(S-a)/Θ`` with ``H = S I - ρ^2(Q - N N^T/Θ)``, and then
-``δρ = -((S-a)/ρ + N·δc)/Θ``. ``H`` vanishes for a circle that the cell leaves whole, and
-the method adds ``√eps\\,S`` to its diagonal. A step moves ``c`` and ``ρ`` by ``ρ`` at
-most. Where the centroid lies within its tolerance of ``c``, the step leaves ``c`` and the
-radius alone restores the area.
+In each step, the method solves ``H\\,δc = m - ρN(S-a)/Θ`` with
+``H = S I - ρ^2(Q - N N^T/Θ)``, and then ``δρ = -((S-a)/ρ + N·δc)/Θ``. ``H`` vanishes for a
+circle that lies whole in the cell, and the method adds ``√eps\\,S`` to its diagonal. In a
+step, ``c`` and ``ρ`` change by ``ρ`` at most. Where the centroid lies within its tolerance
+of ``c``, ``c`` is not changed in the step, and the area is restored by the radius alone.
 
 The method measures the distance of the centroid from ``c`` over the tolerance of the
-radius, and the distance of ``S`` from ``a`` over ``√eps\\,a``. It takes the part ``α``
-of a step, the first of 1, 1/2, 1/4, …. At that part the larger of the two falls to
-``1-α/2`` of its value. It stops when both are at most one.
+radius, and the distance of ``S`` from ``a`` over ``√eps\\,a``. It scales a step by the part
+``α``, the first of 1, 1/2, 1/4, …. At that part the larger of the two falls to ``1-α/2`` of
+its value. It stops when both are at most one.
 
 # Errors
 
-- Throws `DomainError` when the wire does not reach its area about its centroid.
+- Throws `DomainError` when the area of the wire is not attained about its centroid.
 """
 function compact(cell::Contour{T}, wire::Circular{T}) where {T}
     a = area(wire)

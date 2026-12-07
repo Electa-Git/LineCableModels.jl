@@ -1,9 +1,11 @@
 """
     Formula(Val(:wedepohl1996))
 
-Newton–Raphson continuation of each eigenpair of ``\\mathbf A = \\mathbf Y \\mathbf Z``
-[Wedepohl1996](@cite). From the predicted pair, with ``c = \\lVert \\mathbf A \\rVert_2``, the
-formula takes Newton steps on
+Continuation of each eigenpair of ``\\mathbf A = \\mathbf Y \\mathbf Z`` by Newton–Raphson
+steps [Wedepohl1996](@cite).
+
+Each pair ``(\\mathbf t, \\lambda)`` is a zero of the residual ``\\mathbf r``, with the
+Jacobian ``\\mathbf J``:
 
 ```math
 \\mathbf r(\\mathbf t, \\lambda) =
@@ -11,11 +13,22 @@ formula takes Newton steps on
 \\mathbf t^\\mathsf{T} \\mathbf t - 1 \\end{bmatrix}, \\qquad
 \\mathbf J =
 \\begin{bmatrix} \\mathbf A / c - \\lambda \\mathbf I & -\\mathbf t \\\\
-2 \\mathbf t^\\mathsf{T} & 0 \\end{bmatrix},
+2 \\mathbf t^\\mathsf{T} & 0 \\end{bmatrix}, \\qquad
+c = \\lVert \\mathbf A \\rVert_2,
 ```
 
-at most 60, until the largest entry of a step is within ``10^{-9}``. The eigenvalue of
-``\\mathbf A`` is ``c \\lambda``. A pair whose Newton matrix is singular keeps its last step.
+where
+
+- ``\\mathbf t`` is the eigenvector, and
+- ``\\lambda`` is the eigenvalue of ``\\mathbf A / c`` \\[dimensionless\\].
+
+The eigenvalue of ``\\mathbf A`` is ``c \\lambda``.
+
+# Evaluation
+
+Newton steps are taken from the predicted pair, at most 60, until the largest entry of a
+step is within ``10^{-9}``. For a pair whose Newton matrix is singular, the result of its
+last step is returned.
 
 # Callables
 

@@ -12,7 +12,8 @@ of inner radius ``a`` and outer radius ``b``, their own terms are
 \\left[\\frac{a^4\\log(b/a)}{(b^2-a^2)^2}-\\frac{3a^2-b^2}{4(b^2-a^2)}\\right].
 ```
 
-For ``s = (b-a)/(b+a)`` with `nominal(s) ≤ 1/3`, the annulus term uses the equivalent series:
+For ``s = (b-a)/(b+a)`` with `nominal(s) ≤ 1/3`, the annulus term is computed by the
+equivalent series:
 
 ```math
 \\delta = \\log b - \\log g = \\frac18 \\sum_{n=3}^{\\infty} c_n s^{n-2},
@@ -37,7 +38,7 @@ For an annulus and any region contained in its hole,
 ```
 
 For two disjoint disks or annuli, ``g`` is the distance between their centers.
-Radii and distances are in \\[m\\]. The own terms apply to coincident regions.
+Radii and distances are in \\[m\\]. The own terms are used for coincident regions.
 The disk expression also holds for an annulus with zero inner radius.
 For other pairs, [`gmd`](@ref) evaluates the two contours.
 """
@@ -112,7 +113,7 @@ relative permeability `μ` \\[dimensionless\\]. A circle or an annulus of outer 
 ```
 
 The difference in parentheses is the internal term of the tube, equal to ``1/4`` for a disk.
-Any other cross-section takes the disk's convention for the permeability:
+For any other cross-section, the permeability follows the convention of the disk:
 
 ```math
 \\log g = \\log \\operatorname{gmd}(S,S) - \\frac{\\mu - 1}{4}.

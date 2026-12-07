@@ -124,7 +124,7 @@ eliminate = "remove the eliminated rows and columns of a matrix by the Kron elim
 factorize = "decompose a square matrix in place into its lower and upper triangular factors, with the row interchanges of partial pivoting"
 integrate = "evaluate an integral by the method that its tag selects, with the controls of its section"
 solve = "find the line parameters of a problem at each of its frequencies, or those of one frequency: at one point, or from its modes"
-assemble = "write a matrix pair by pair from the formula of each pair's domain in a slot, air, earth or mixed, for the quantity of a tag"
+assemble = "write a matrix pair by pair from the formula that a slot contains for the media of each pair, air, earth or mixed, for the quantity of a tag"
 
 [modules.BaseGeometry]
 nouns = ["placement", "segment", "curve", "contour", "area", "centroid", "perimeter", "support",
@@ -276,9 +276,9 @@ AbstractEarthProperties = "the supertype of the laws of the earth's properties a
 LineParametersProblem = "the cables of a line, the earth, the operating temperature and the frequencies of a scan"
 CoaxialFormulation = "the methodology of concentric tubes: the formula of each step and the reductions"
 "@formulation" = "the formulation of a block of slot and option lines, lowered to the constructor"
-"@air" = "the selection of the air domain of an earth slot, merged with the tags after it"
-"@earth" = "the selection of the earth domain of an earth slot, merged with the tags after it"
-"@mixed" = "the selection of the mixed domain of an earth slot, merged with the tags after it"
+"@air" = "the selection of the formula of the pairs in the air, in an earth slot, merged with the tags after it"
+"@earth" = "the selection of the formula of the pairs in the earth, in an earth slot, merged with the tags after it"
+"@mixed" = "the selection of the formula of the mixed pairs, in an earth slot, merged with the tags after it"
 FEM = "the laws, the equivalent earth, the formula of the modes and the options of the finite-element computation of line parameters"
 LineParameters = "the series impedance and shunt admittance per unit length of a line at each frequency, with the labels of its rows and the formulation"
 admittivity = "the admittivity of a medium: of a material at a frequency and a temperature, by the law of its class in the formulation, a conductor's from its resistivity at the temperature and its permittivity; of an earth layer, or of a resistivity and a relative permittivity, at a complex frequency, the conductivity plus the complex frequency times the permittivity"
@@ -316,7 +316,7 @@ source_wavenumber = "the longitudinal wavenumber of the source: what an earth-re
 a = "the root a of λ² + κ², the vertical wavenumber of a medium in a Sommerfeld integral, on the sheet that its path needs: nearer in direction to κ inside the circle |λ| = |κ|, nearer in direction to λ outside it"
 modes = "the candidates for the modes of a line at one frequency continued from the predicted ones, the roots Γ² of its modal equation with their current vectors and the residual of the equation on each: under a prescription the eigenpairs of Y Z at the point by the formula of the slot modes, under none the root of each pending mode, which root seeks from its predictor within a radius"
 predictor = "the point that the continuation of one mode in frequency predicts at a frequency from its accepted points, the predictor step of predictor-corrector continuation: with none, its classical eigenpair; with one, Γ² grown as its classical eigenvalue; with two, Γ² by the power law of the frequency through them and the current vector on the line through them; with the transverse wavenumbers whose sheet the search continues"
-"assemble!" ="write a matrix pair by pair from the formula of each pair's domain in a slot, air, earth or mixed, for the quantity of a tag"
+"assemble!" ="write a matrix pair by pair from the formula that a slot contains for the media of each pair, air, earth or mixed, for the quantity of a tag"
 
 [register."Engine.InternalImpedance".public]
 Formula = "an internal-impedance formula, its identifier the type parameter"

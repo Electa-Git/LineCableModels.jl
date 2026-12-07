@@ -14,8 +14,8 @@ export Material, material
 $(TYPEDEF)
 
 Store the electromagnetic and thermal properties of one material. Its class, `:conductor`,
-`:insulator` or `:semicon`, is the type parameter `K`, so laws and formulations dispatch on
-it.
+`:insulator` or `:semicon`, is the type parameter `K`, so that dispatch selects the laws and
+the formulations by it.
 
 $(TYPEDFIELDS)
 """
@@ -34,7 +34,7 @@ struct Material{T <: Real, K}
     rho_thermal::T
     "Maximum continuous operating temperature \\[°C\\]."
     theta_max::T
-    "Polarization loss tangent, apart from the conduction that `rho` gives \\[dimensionless\\]."
+    "Polarization loss tangent, apart from the conduction given by `rho` \\[dimensionless\\]."
     tan_delta::T
     "Solar-absorption coefficient \\[dimensionless\\]."
     sigma_solar::T
@@ -48,7 +48,7 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Construct a material of class `K`, given as `Val(K)` so that the compiler knows the class. The arguments are the fields of [`Material`](@ref), in their order.
+Construct a material of class `K`, given as `Val(K)` so that the class is known at compile time. The arguments are the fields of [`Material`](@ref), in their order.
 
 # Returns
 
@@ -71,10 +71,10 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Construct the material of the class that two dielectrics combine into, with the properties
-`values` in the order of the fields of [`Material`](@ref). An insulator with an insulator
-gives an insulator. A semicon with an insulator or with another semicon gives a semicon. A conductor combines
-with neither, and the call has no method.
+Construct the material of the class of the combination of two dielectrics, with the
+properties `values` in the order of the fields of [`Material`](@ref). The combination of two
+insulators is an insulator, and that of a semicon with an insulator or another semicon is a
+semicon. A conductor is not combined with a dielectric, and the call has no method.
 """
 function Material(::Material{<:Real, :insulator}, ::Material{<:Real, :insulator},
         values::Real...)
@@ -90,7 +90,7 @@ $(TYPEDSIGNATURES)
 
 Construct the composite material of the dielectrics `media` that lie side by side in one
 layer, each with its fraction `f` of the area \\[dimensionless\\]. Under a radial field they
-act in parallel:
+are in parallel:
 
 ```math
 \\frac{1}{\\rho} = \\sum_k \\frac{f_k}{\\rho_k}, \\qquad

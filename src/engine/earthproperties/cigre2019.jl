@@ -1,3 +1,45 @@
+"""
+    Formula(Val(:cigre2019); options...)
+
+Conductivity and relative permittivity of an earth layer as functions of the frequency, by
+the soil law of CIGRE Technical Brochure 781 [CIGRE2019](@cite).
+
+The relative permittivity and the conductivity of the layer at the frequency ``f`` are
+
+```math
+\\begin{aligned}
+\\varepsilon_r(f) &= \\varepsilon_\\mathrm{high} + a \\sigma_\\mathrm{low}^{b} f^{c}, \\\\
+\\sigma(f) &= \\sigma_\\mathrm{low} + d \\sigma_\\mathrm{low}^{b} f^{e},
+\\end{aligned}
+```
+
+where
+
+- ``\\sigma_\\mathrm{low}`` is the conductivity of the layer \\[S/m\\],
+- ``f`` is the frequency \\[Hz\\], and
+- ``\\varepsilon_\\mathrm{high}``, ``a``, ``b``, ``c``, ``d`` and ``e`` are the options of
+  the law.
+
+A computation warns outside 100 Hz to 4 MHz.
+
+# Options
+
+- `epsilon_high`: ``\\varepsilon_\\mathrm{high}`` \\[dimensionless\\]. Default: 12.
+- `epsilon_scale`: ``a``. Default: 9.5e4.
+- `epsilon_sigma_exponent`: ``b``. Default: 0.27.
+- `epsilon_frequency_exponent`: ``c``. Default: -0.46.
+- `sigma_scale`: ``d``. Default: 4.7e-6.
+- `sigma_frequency_exponent`: ``e``. Default: 0.54.
+
+# Callables
+
+`formula(layer, f)` returns the layer described by the law at `f`.
+
+- `layer`: earth layer.
+- `f`: frequency \\[Hz\\].
+"""
+Formula(::Val{:cigre2019})
+
 function defaults(::Type{Formula{:cigre2019}})
     (epsilon_high = 12.0, epsilon_scale = 9.5e4,
         epsilon_sigma_exponent = 0.27, epsilon_frequency_exponent = -0.46,

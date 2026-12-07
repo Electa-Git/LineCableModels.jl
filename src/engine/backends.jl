@@ -1,14 +1,14 @@
 """
 $(TYPEDEF)
 
-Represent the backend that executes the coaxial formulation in process.
+Represent the backend by which the coaxial formulation is evaluated in process.
 """
 struct LCMBackend <: AbstractBackend end
 
 """
 $(TYPEDEF)
 
-Represent the backend that executes [`FEM`](@ref) through the Gmsh extension.
+Represent the backend by which [`FEM`](@ref) is evaluated through the Gmsh extension.
 """
 struct GmshBackend <: AbstractBackend end
 
@@ -73,7 +73,7 @@ Build the computation options once and compute line parameters on the supplied b
 
 # Arguments
 
-- `backend`: backend singleton that executes the computation.
+- `backend`: backend singleton by which the computation is executed.
 - `problem`: cable system, earth, temperature, and frequencies.
 - `formulation`: formulas and formulation controls.
 

@@ -62,7 +62,7 @@ end
 $(TYPEDSIGNATURES)
 
 Construct an arc at `at` with radius `r` \\[m\\] and signed angular `span` \\[rad\\].
-The placement translates in \\[m\\] and rotates in \\[rad\\].
+The translation of the placement is in \\[m\\] and its rotation in \\[rad\\].
 The arguments promote with `Float64`.
 
 # Errors
@@ -87,7 +87,7 @@ end
 $(TYPEDEF)
 
 Represent a placed elliptic curve with parametric angle ``θ=φ0+s\\,span``.
-A positive span runs counterclockwise. The normal offset moves the curve outward.
+A positive span runs counterclockwise. The curve is displaced outward by its normal offset.
 
 $(TYPEDFIELDS)
 """
@@ -108,8 +108,8 @@ struct EllipticArc{T <: Real}
     $(TYPEDSIGNATURES)
 
     Construct an elliptic arc with no check. Its semi-axes and normal `offset` are in
-    \\[m\\], and its parametric angles are in \\[rad\\]. It takes an arc that the package
-    derives from a checked one, such as a placed arc.
+    \\[m\\], and its parametric angles are in \\[rad\\]. It is used for an arc that the
+    package derives from a checked one, such as a placed arc.
     """
     function EllipticArc{T}(
             at::Placement{T}, a::T, b::T, φ0::T, span::T, offset::T) where {T <: Real}
@@ -343,10 +343,10 @@ $(TYPEDSIGNATURES)
 
 Return the turn of the parallel of `face` at the distance `d` \\[m\\] between the points `p`
 and `q`. The signed fraction of a revolution is ``θ/(2π)``, and the signed length is
-``θ(r+\\mathrm{sign}(span)\\,d)`` \\[m\\]. The angle ``θ=|span|-m_0+m_1`` \\[rad\\] takes
-the moves about the center from the start of `face` to `p` and from its end to `q`. Each
-move counts in the sense in which `face` turns. Both values are negative once the face has
-vanished.
+``θ(r+\\mathrm{sign}(span)\\,d)`` \\[m\\]. In the angle ``θ=|span|-m_0+m_1`` \\[rad\\],
+``m_0`` and ``m_1`` are the angles about the center from the start of `face` to `p` and from
+its end to `q`. Each angle is positive in the sense in which `face` turns. Both values are
+negative once the face has vanished.
 """
 function turn(face::Arc{T}, d::Real, p, q) where {T}
     P, Q = face(0), face(1)
@@ -391,8 +391,8 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Return the widest common angular range \\[rad\\] of two arcs of one center, an interval of the
-angle of `a`. Each arc gives the range ``[α, α+|span|]`` of its angle, with ``α`` its
+Return the widest common angular range \\[rad\\] of two arcs of one center, an interval of
+the angle of `a`. The angle of each arc ranges over ``[α, α+|span|]``, with ``α`` its
 counterclockwise start: `at.φ` or, for a negative span, `at.φ + span`. The caller checks
 that the arcs have one center.
 """
@@ -405,9 +405,9 @@ end
 $(TYPEDSIGNATURES)
 
 Return the widest common range \\[rad\\] of two elliptic arcs of one ellipse, an interval of
-the parametric angle of `a`. Each arc gives the range ``[α, α+|span|]`` of its parametric
-angle, with ``α`` its counterclockwise start: `φ0` or, for a negative span, `φ0 + span`.
-The caller checks that the arcs have one ellipse.
+the parametric angle of `a`. The parametric angle of each arc ranges over ``[α, α+|span|]``,
+with ``α`` its counterclockwise start: `φ0` or, for a negative span, `φ0 + span`. The
+caller checks that the arcs have one ellipse.
 """
 function overlap(a::EllipticArc, b::EllipticArc)
     return overlap(ClosedInterval(minmax(a.φ0, a.φ0 + a.span)...),
@@ -423,8 +423,8 @@ angle from the curve's start in the sense of its span, reduced modulo ``2π`` an
 elliptic arc's is its parametric angle in the frame of its ellipse, ``φ_0 + t\\,span``. The
 parameter lies in ``[0, 1]`` on the curve and above 1 off it.
 
-The `nominal` angle gives the number of turns that the reduction takes off. At the start of
-the curve the parameter so has the derivative of the angle.
+The number of turns removed by the reduction is computed from the `nominal` angle. At the
+start of the curve the parameter so has the derivative of the angle.
 
 # Errors
 
@@ -447,9 +447,10 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Return the stationary pairs `(s, t, d)` of two segments, empty when they have none. Segments
-that are not parallel give their crossing at ``d=0`` when both parameters lie in ``[0, 1]``.
-Parallel segments give the middle of their common range, at the distance between their lines.
+Return the stationary pairs `(s, t, d)` of two segments, empty when they have none. For
+segments that are not parallel, the pair is their crossing at ``d=0`` when both parameters
+lie in ``[0, 1]``. For parallel segments, it is the middle of their common range, at the
+distance between their lines.
 """
 function stationary(curve::Segment{S}, other::Segment{T}) where {S, T}
     R = promote_type(S, T)
@@ -481,9 +482,9 @@ end
 $(TYPEDSIGNATURES)
 
 Return the stationary pairs `(s, t, d)` of a segment and an arc, empty when they have none.
-Each point of the arc along the segment's normal gives a pair with its foot, where the foot
-lies on the segment. Each crossing of the line and the circle within both ranges gives a pair
-at ``d=0``.
+A pair is formed by each point of the arc along the segment's normal and its foot, where the
+foot lies on the segment. Each crossing of the line and the circle within both ranges is a
+pair at ``d=0``.
 """
 function stationary(curve::Segment{S}, other::Arc{T}) where {S, T}
     R = promote_type(S, T)
@@ -522,10 +523,10 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Return the stationary pairs `(s, t, d)` of two arcs, empty when they have none. Arcs of one
-center give the middle of their widest common interval, at ``|r_1-r_2|``.
-Other arcs give the pairs along their line of centers, toward and away from each
-center, and the crossings of their circles, at ``d=0``.
+Return the stationary pairs `(s, t, d)` of two arcs, empty when they have none. For arcs of
+one center, the pair is the middle of their widest common interval, at ``|r_1-r_2|``. For
+other arcs, the pairs lie along their line of centers, toward and away from each center, and
+the crossings of their circles are pairs at ``d=0``.
 """
 function stationary(curve::Arc{S}, other::Arc{T}) where {S, T}
     R = promote_type(S, T)
@@ -613,12 +614,12 @@ none. The method cuts `other` where it crosses the rays from the arc's center ``
 the arc's ends.
 
 On a piece inside the arc's angle, the distance to the arc is
-``\\lvert\\lvert q-O\\rvert-r\\rvert``. There, the piece's nearest apsis about ``O`` gives it
-outside the circle and its farthest apsis inside, each where it lies inside the piece.
-Otherwise `bisect` finds a crossing between them, at ``d=0``. It finds one more between
-the nearest apsis and the end of the piece beyond it, where that end lies outside the
-circle. It finds another between the farthest apsis and the end beyond it, where that end
-lies inside.
+``\\lvert\\lvert q-O\\rvert-r\\rvert``. There, the stationary point is the nearest apsis of
+the piece about ``O`` outside the circle and its farthest apsis inside, each where it lies
+inside the piece. Otherwise `bisect` finds a crossing between them, at ``d=0``. It finds one
+more between the nearest apsis and the end of the piece beyond it, where that end lies
+outside the circle. It finds another between the farthest apsis and the end beyond it, where
+that end lies inside.
 """
 function stationary(curve::Arc{S}, other::EllipticArc{T}) where {S, T}
     R = promote_type(S, T)
@@ -698,12 +699,12 @@ end
 $(TYPEDSIGNATURES)
 
 Return the stationary pairs `(s, t, d)` of two elliptic arcs of one ellipse, empty when they
-have none. Arcs with a common interval give its middle, at ``|o_1-o_2|`` for their offsets
-``o_1`` and ``o_2``. Other arcs give the pairs along the two axes.
+have none. For arcs with a common interval, the pair is its middle, at ``|o_1-o_2|`` for
+their offsets ``o_1`` and ``o_2``. For other arcs, the pairs lie along the two axes.
 
-Arcs of different ellipses throw `DomainError`. So do arcs of one ellipse with an offset at or below minus its least radius
-of curvature, ``\\min(b^2/a,a^2/b)``. There its parallels are no longer level sets of the
-distance from it.
+The method throws `DomainError` for arcs of different ellipses, and for arcs of one ellipse
+with an offset at or below minus its least radius of curvature, ``\\min(b^2/a,a^2/b)``.
+There its parallels are no longer level sets of the distance from it.
 """
 function stationary(curve::EllipticArc{S}, other::EllipticArc{T}) where {S, T}
     (nominal(curve.at.x), nominal(curve.at.y), nominal(curve.at.φ),
@@ -883,8 +884,8 @@ $(TYPEDSIGNATURES)
 
 Return the parameters `(lo, hi)`, adjacent in nominal value, between which `predicate`
 changes from true to false. The bracket starts where `predicate` holds at `lo` and fails at
-`hi`. Each step halves it at its midpoint, and `predicate` decides which half keeps the
-change.
+`hi`. Each step halves it at its midpoint, and the half that contains the change is selected
+by `predicate`.
 """
 function bisect(predicate, lo::Real, hi::Real)
     lo, hi = promote(lo, hi)
@@ -910,10 +911,10 @@ from it, each clamped to the span, or at an end.
 
 The points of an elliptic arc lie where its distance from `m` is stationary. In the
 ellipse's frame, with ``(x, y)`` the center less `m`, the condition
-``(b^2-a^2)\\sin θ\\cos θ-a x\\sin θ+b y\\cos θ=0`` holds there. Bracket its roots between
-the quadrant ends and the angles of ``\\tan^3 θ=-b y/(a x)``, bisect each bracket, and
-compare the roots in the arc with its ends. A regular normal offset keeps the stationary
-parameters.
+``(b^2-a^2)\\sin θ\\cos θ-a x\\sin θ+b y\\cos θ=0`` holds there. Its roots are bracketed
+between the quadrant ends and the angles of ``\\tan^3 θ=-b y/(a x)``. Each bracket is
+bisected, and the roots in the arc are compared with its ends. With a regular normal offset,
+the stationary parameters are the same.
 """
 function apsides(curve::Segment{T}, m) where {T}
     P = curve.p .- m
@@ -973,11 +974,11 @@ projection on the direction `φ` \\[rad\\]. Its ends are candidates. They are it
 point at infinity along `φ`.
 
 At the distance ``R`` along `φ`, a point's distance from the curve is ``R`` less the
-projection, to order ``1/R``. A segment's are its ends. An arc's lie
-in the directions `φ` and ``φ+π`` from its center, each clamped to the span, or at an end. An
-elliptic arc's lie at the parametric angles ``θ=\\operatorname{atan}(b\\sin ψ,a\\cos ψ)`` and
-``θ+π``, with ``ψ=φ-at.φ``, where its outward normal points along `φ` and against it. A
-regular normal offset keeps them.
+projection, to order ``1/R``. A segment's are its ends. An arc's lie in the directions `φ`
+and ``φ+π`` from its center, each clamped to the span, or at an end. An elliptic arc's lie
+at the parametric angles ``θ=\\operatorname{atan}(b\\sin ψ,a\\cos ψ)`` and ``θ+π``, with
+``ψ=φ-at.φ``, where its outward normal points along `φ` and against it. With a regular
+normal offset, they are the same.
 """
 function apsides(curve::Segment{T}, φ::Real) where {T}
     return apsides(curve, φ, (zero(T), one(T)))
@@ -1033,7 +1034,7 @@ function support(curve::EllipticArc{T}) where {T}
 end
 
 """
-A curve of a contour is a [`Segment`](@ref) an [`Arc`](@ref) or an [`EllipticArc`](@ref) in the floating type `T`.
+A curve of a contour is a [`Segment`](@ref), an [`Arc`](@ref) or an [`EllipticArc`](@ref) in the floating type `T`.
 """
 const Curve{T} = Union{Segment{T}, Arc{T}, EllipticArc{T}}
 
@@ -1067,12 +1068,12 @@ end
 $(TYPEDSIGNATURES)
 
 Return `(p, q, d, s, t)` for the nearest points `p` of `curve` and `q` of `other`. Their
-distance is `d` \\[m\\], and their parameters give ``p = curve(s)`` and ``q = other(t)``.
-Each parameter lies in ``[0, 1]`` and is exactly 0 or 1 at an end.
+distance is `d` \\[m\\], and ``p = curve(s)`` and ``q = other(t)`` are the points at their
+parameters. Each parameter lies in ``[0, 1]`` and is exactly 0 or 1 at an end.
 
-The candidates start with the pairs of `stationary(curve, other)`. Next come the pairs of
-ends, each end of one curve with each end of the other. Last comes each end with its nearest
-point on the other curve. The result is the nearest candidate, and the first of an exact tie.
+The candidates are, in order, the pairs of `stationary(curve, other)`, the pairs of ends,
+each end of one curve with each end of the other, and each end with its nearest point on the
+other curve. The result is the nearest candidate, and the first of an exact tie.
 
 # Errors
 
@@ -1096,7 +1097,7 @@ end
 $(TYPEDEF)
 
 Represent the closed paths that bound a region of the plane. Each path runs
-counterclockwise about the region it bounds. Each hole follows the same orientation.
+counterclockwise about the region it bounds. Each hole has the same orientation.
 
 $(TYPEDFIELDS)
 """
@@ -1113,8 +1114,8 @@ struct Contour{T <: Real}
     ends of consecutive curves meet within the [`tolerance`](@ref) of the largest absolute
     coordinate at the path's ends.
 
-    `Contour{T}(outer, holes)` does not check the paths. It takes paths that their builder
-    closes, such as the four arcs of a circle.
+    `Contour{T}(outer, holes)` does not check the paths. It is used for paths closed by
+    their builder, such as the four arcs of a circle.
 
     # Errors
 
@@ -1153,8 +1154,8 @@ $(TYPEDSIGNATURES)
 
 Place `contour` by `at`, each curve of its outer path and of its holes in order:
 ``P\\mapsto\\mathrm{at}(P)`` for segment ends and ``c\\mapsto\\mathrm{at}\\,c`` for arc
-placements. Coordinates are in \\[m\\] and rotations in \\[rad\\]. Keep each elliptic arc's
-normal offset \\[m\\].
+placements. Coordinates are in \\[m\\] and rotations in \\[rad\\]. The normal offset \\[m\\]
+of each elliptic arc is unchanged.
 """
 function resolve(at::Placement, contour::Contour{T}) where {T}
     S = promote_type(eltype(at), T)
@@ -1167,9 +1168,9 @@ end
     istangent(a, b)
 
 Return whether `a` and `b` are tangent: they meet at a point where their tangents agree.
-Consecutive curves are tangent at their junction when the direction of `a` at its end
-agrees with that of `b` at its start. Their sine is within the tolerance at one, and their
-cosine is positive. The data model adds the method for a cross-section and a circle, which
+Consecutive curves are tangent at their junction when the direction of `a` at its end agrees
+with that of `b` at its start. Their sine is within the tolerance at one, and their cosine
+is positive. The method for a cross-section and a circle is defined in the data model. They
 are tangent when the outline of the cross-section touches the circle.
 """
 function istangent end
@@ -1187,9 +1188,9 @@ $(TYPEDSIGNATURES)
 Return the end of the parallel of `a` and the start of the parallel of `b` at the distance
 `d` \\[m\\]. The curve `a` ends at ``j = a(1)``, where `b` starts. At a tangent junction,
 both points lie at the distance `d` from ``j`` along the outward normal. Where the two
-parallels converge, both points are their `vertex` nearest ``j``, which an elliptic arc
-refuses. Past the depth where they have ceased to meet, that is the one point of nearest
-approach. Where they diverge, each point is the end of its own parallel.
+parallels converge, both points are their `vertex` nearest ``j``, which throws `DomainError`
+for an elliptic arc. Past the depth where they have ceased to meet, that is the one point of
+nearest approach. Where they diverge, each point is the end of its own parallel.
 
 The third value is the discriminant of that `vertex`. It is negative where the parallels
 that converge have ceased to meet, and zero at a tangent junction and where they diverge.
@@ -1218,8 +1219,8 @@ end
 $(TYPEDSIGNATURES)
 
 Return the two points where the carriers of `A` and `B` cross, in \\[m\\]: the line of a
-segment and the circle of an arc. The record gives the points `p` and `q`, the parameters `s`
-of those points on `A`, and the discriminant `Δ`. The discriminant is positive where the
+segment and the circle of an arc. The record contains the points `p` and `q`, the parameters
+`s` of those points on `A`, and the discriminant `Δ`. The discriminant is positive where the
 carriers cross twice and zero where they touch or where two lines cross. It is negative
 where they have ceased to meet.
 
@@ -1285,9 +1286,9 @@ end
 $(TYPEDSIGNATURES)
 
 Return the parallel of `contour` at the distance `d` \\[m\\], signed along the outward
-normal of the region: positive outward, negative into it. Each curve of the outer path takes
-`parallel(curve, d)`. Each curve of a hole's path takes `parallel(curve, -d)`, since that
-path runs counterclockwise about the hole.
+normal of the region: positive outward, negative into it. For a curve of the outer path, the
+parallel is `parallel(curve, d)`. For a curve of a hole's path, it is `parallel(curve, -d)`,
+since that path runs counterclockwise about the hole.
 
 Each curve ends at its junction with the next, given by `parallel(a, b, d)`. Where the two
 parallels meet, both end at that point. Where they diverge, an arc of radius ``|d|`` about
@@ -1296,13 +1297,13 @@ the corner joins the two ends. The result is the offset outline.
 # Errors
 
 Throws `DomainError` where the parallel fails, and names the curve and its path. Inward, the
-message gives the `dimension` of `contour`. The tests read nominal values against the
+message contains the `dimension` of `contour`. The checks compare nominal values with the
 tolerance ``\\sqrt{ε}\\,s``, for the `support` ``s`` of `contour`:
 
-- A curve whose own parallel degenerates: ``|d|`` reaches half its `dimension` on the side
-  the parallel moves to.
+- A curve whose own parallel degenerates: ``|d|`` is at least half its `dimension` on the
+  side of the parallel.
 - A piece of a curve's parallel whose signed length is not above the tolerance.
-- Curves of the parallel closer to each other than the tolerance, except neighbours and the
+- Curves of the parallel closer to each other than the tolerance, except neighbors and the
   two pieces at one corner.
 """
 function parallel(contour::Contour, d::Real)
@@ -1379,7 +1380,7 @@ An arc or an elliptic arc sweeps the angle of its chord. When `m` lies in the bu
 the curve and its chord, it sweeps one revolution more, in the sense of its span. There `m`
 lies strictly on the inner side of the tangents at both ends and at the point of the curve
 nearest it. It also lies on the side of the chord where the curve lies, unless the curve
-makes a full turn. There the angle of the chord runs against the span.
+makes a full turn. There the angle of the chord is opposite in sense to the span.
 
 On the chord that angle is half a revolution in either sense, and the winding is the same
 from both sides. The points of the curve itself count as outside.
@@ -1428,12 +1429,12 @@ end
 $(TYPEDSIGNATURES)
 
 Return `true` when `curve` lies within the region that `contour` bounds, its curves
-included. The curves of `contour` cut `curve` at each parameter of their `stationary` pairs
-with it and at its point nearest each of their ends. Between two crossings a piece of
-`curve` lies wholly inside the region or wholly outside it. The test asks each cut and the
-middle of each piece between two cuts. Such a point passes when it lies in the region, by
-`in`, or on a curve of `contour` within the tolerance ``√eps(x)\\max(1,x)`` of the
-`support` ``x`` of `contour` \\[m\\]. Decisions use `nominal` values.
+included. `curve` is cut at each parameter of the `stationary` pairs of the curves of
+`contour` with it and at its point nearest each of their ends. Between two crossings a piece
+of `curve` lies wholly inside the region or wholly outside it. The test evaluates each cut
+and the middle of each piece between two cuts. Such a point passes when it lies in the
+region, by `in`, or on a curve of `contour` within the tolerance ``√eps(x)\\max(1,x)`` of
+the `support` ``x`` of `contour` \\[m\\]. Decisions are made on `nominal` values.
 
 # Errors
 
@@ -1467,22 +1468,22 @@ end
 $(TYPEDSIGNATURES)
 
 Return the contour of the region common to the regions that `A` and `B` bound, each inside
-one closed path. The curves of one path cut each curve of the other. The cuts are the
+one closed path. Each curve of one path is cut by the curves of the other. The cuts are the
 parameters of their `stationary` pairs and the point of the curve nearest each of their
 ends.
 
-The middle of a piece decides it. A piece on a curve of the other path belongs to the
-result when both run the same way there. It lies on that curve within the tolerance
-``√eps(x)\\max(1,x)`` of the larger `support` ``x`` of the two contours \\[m\\]. It also
-lies along that curve: the sine of the angle between the two is within ``√eps``. Any other
-piece belongs to the result when its middle lies in the other region, by `in`. A short
-piece that crosses the other path is such a piece.
+Whether a piece belongs to the result is tested at its middle. A piece on a curve of the
+other path belongs to the result when both run the same way there. It lies on that curve
+within the tolerance ``√eps(x)\\max(1,x)`` of the larger `support` ``x`` of the two contours
+\\[m\\]. It also lies along that curve: the sine of the angle between the two is within
+``√eps``. Any other piece belongs to the result when its middle lies in the other region, by
+`in`. A short piece that crosses the other path is such a piece.
 
 The result is one path of these pieces, each joined to the piece that starts at its end.
-A stretch that both paths give enters it once.
+A stretch common to both paths appears in it once.
 
-Regions with no common point give the contour of an empty outer path. Decisions use
-`nominal` values.
+For regions with no common point, the result is the contour of an empty outer path.
+Decisions are made on `nominal` values.
 
 # Errors
 
@@ -1562,8 +1563,8 @@ end
     power_diagram(outline, y, w)
 
 Return the cells of the power diagram of the sites `y` with the weights `w` in the region
-that `outline` bounds, one contour for each site. Cell ``i`` holds the points of the region
-``Ω`` where the power ``|x-y_i|^2-w_i`` of site ``i`` is the least:
+that `outline` bounds, one contour for each site. Cell ``i`` contains the points of the
+region ``Ω`` where the power ``|x-y_i|^2-w_i`` of site ``i`` is the least:
 
 ```math
 C_i = \\{x ∈ Ω : |x-y_i|^2-w_i ≤ |x-y_j|^2-w_j \\text{ for all } j\\}.
@@ -1571,9 +1572,9 @@ C_i = \\{x ∈ Ω : |x-y_i|^2-w_i ≤ |x-y_j|^2-w_j \\text{ for all } j\\}.
 
 The face of the cells ``i`` and ``j`` lies on the line
 ``2x·(y_j-y_i)=|y_j|^2-|y_i|^2-w_j+w_i``. Cell ``i`` is the region cut by that line for each
-``j``, by `intersect`, the nearest site first. A line that leaves the cell whole, by its
-`support`, cuts nothing. The cells of equal weights are those of the Voronoi diagram. A
-cell with no point is the contour of an empty outer path.
+``j``, by `intersect`, the nearest site first. A line that does not cross the cell, by its
+`support`, is skipped. The cells of equal weights are those of the Voronoi diagram. A cell
+with no point is the contour of an empty outer path.
 
 # Arguments
 
@@ -1616,20 +1617,20 @@ d = \\min\\left(\\min d_{ab},\\; 2 \\min \\rho,\\; 2 \\min e_c\\right).
 ```
 
 The width ``d_{ab}`` is the `clearance` of two curves that are not adjacent, or that lie on
-different paths. It counts where their inward parallels meet. There the chord between its
-two points lies in the inward normal cone of the contour at both ends. Its midpoint lies in
-the region.
+different paths. It is counted where their inward parallels meet. There the chord between
+its two points lies in the inward normal cone of the contour at both ends. Its midpoint lies
+in the region.
 
-A clearance of zero is a contact of two such curves, where the region has no thickness,
-and the distance is then 0. The bound ``2 \\min \\rho`` is the least `dimension` of a curve
-with the region on its left. The outer path's curves count as they run, and a hole's
-curves reversed.
+A clearance of zero is a contact of two such curves, where the region has no thickness, and
+the distance is then 0. The bound ``2 \\min \\rho`` is the least `dimension` of a curve with
+the region on its left. The curves of the outer path are counted in their direction, and
+those of a hole reversed.
 
 The depth ``e_c`` is where the `parallel` piece of a face ``c`` with a corner at an end
-vanishes between the parallels of its neighbours. The piece is there while its signed
-length is positive and the parallels that converge at each of its ends still meet.
-Bisection of that condition finds the depth. A segment of length ``L`` between two segments
-at the interior angles ``\\theta_1`` and ``\\theta_2`` \\[rad\\] has
+vanishes between the parallels of its neighbors. The piece is there while its signed length
+is positive and the parallels that converge at each of its ends still meet. The depth is
+found by bisection on that condition. A segment of length ``L`` between two segments at the
+interior angles ``\\theta_1`` and ``\\theta_2`` \\[rad\\] has
 ``e_c = L / (\\cot(\\theta_1/2) + \\cot(\\theta_2/2))``.
 """
 function dimension(contour::Contour{T}) where {T}
@@ -1728,12 +1729,12 @@ closed `path` is Green's integral about its first point ``\\mathbf o``,
 `area(curve, o)` over its curves.
 
 `area(curve, o)` is the signed area that the segments from the point `o` \\[m\\] to `curve`
-sweep. The formulas below measure every point and center from ``\\mathbf o``. A segment
-from ``P`` to ``Q`` sweeps ``(P \\times Q)/2``. An arc of radius ``ρ`` about ``c`` from
-``θ_1`` to ``θ_2`` sweeps ``ρ^2(θ_2-θ_1)/2 + c\\times(Q-P)/2``.
+sweep. In the formulas below, every point and center is measured from ``\\mathbf o``. A
+segment from ``P`` to ``Q`` sweeps ``(P \\times Q)/2``. An arc of radius ``ρ`` about ``c``
+from ``θ_1`` to ``θ_2`` sweeps ``ρ^2(θ_2-θ_1)/2 + c\\times(Q-P)/2``.
 
 An elliptic arc sweeps ``ab\\,span/2+c\\times(Q-P)/2``.
-Its normal offset ``d`` adds ``dL-d[p⋅τ̂]/2+d²Δα/2``, where
+With a normal offset ``d``, the term ``dL-d[p⋅τ̂]/2+d²Δα/2`` is added, where
 ``L=∫ρ\\,dθ``, ``ρ=hypot(b cos θ,a sin θ)``, and
 ``Δα=span+[atan((a-b)sin θ cos θ,b cos²θ+a sin²θ)]``.
 Here ``p`` is the base point and ``τ̂`` its unit tangent.
@@ -1792,24 +1793,25 @@ the origin, as a coordinate pair: ``\\mathbf M = \\mathbf M_o + A\\,\\mathbf o``
 point ``\\mathbf o``, and ``A`` is the area of `path`.
 
 `moment(curve, o)` is the first moment about the point `o` \\[m\\] of the region that the
-segments from `o` to `curve` sweep. The formulas below measure every point and center
-from ``\\mathbf o``. A segment from ``P`` to ``Q`` contributes ``(P+Q)(P\\times Q)/6``. An
-arc adds that chord moment and the circular segment's moment:
+segments from `o` to `curve` sweep. In the formulas below, every point and center is
+measured from ``\\mathbf o``. A segment from ``P`` to ``Q`` contributes
+``(P+Q)(P\\times Q)/6``. The moment of an arc is that chord moment plus the circular
+segment's moment:
 ``c ρ^2(Δ-\\sin Δ)/2 + ρ^3(\\sin θ_2-\\sin θ_1,\\cos θ_1-\\cos θ_2)/3
 -ρ^2\\sin Δ(P+Q-2c)/6``, where ``Δ=θ_2-θ_1``.
 
 For an elliptic arc, let ``L=R(at.φ)diag(a,b)``, ``u_i=(cos θ_i,sin θ_i)``,
 and ``B=ab(Δ-sin Δ)/2``. Its Green moment is the chord moment plus
 ``cB+abL((sin θ_2-sin θ_1,cos θ_1-cos θ_2)/3-sin Δ(u_1+u_2)/6)``.
-An offset ``d`` adds the band's moment
+With an offset ``d``, the terms added are the band's moment
 ``d∫p ds+(d²/2)∫p dα+(d²/2)[(p_y,-p_x)]+(d³/3)[(sin α,-cos α)]``
 and the segment moments from ``p_2`` to ``p_2+dn_2`` and from ``p_1+dn_1`` to ``p_1``.
-The integrals use ``∫p ds=cL+R(a[G(sin θ)],-b[H(cos θ)])`` and
+The integrals are evaluated with ``∫p ds=cL+R(a[G(sin θ)],-b[H(cos θ)])`` and
 ``∫p dα=cΔα+R(a²b[J(sin θ)],-ab²[K(cos θ)])``, with
 ``G′(u)=√(b²+(a²-b²)u²)``, ``H′(v)=√(a²+(b²-a²)v²)``,
 ``J′(u)=1/(b²+(a²-b²)u²)``, and ``K′(v)=1/(a²+(b²-a²)v²)``.
-These primitives use inverse hyperbolic and trigonometric functions that depend on
-the order of the semi-axes, and polynomials for equal axes.
+These primitives are expressed with inverse hyperbolic and trigonometric functions
+that depend on the order of the semi-axes, and polynomials for equal axes.
 """
 function moment end
 
@@ -1927,7 +1929,7 @@ Return the length of every outer and hole curve of `contour` \\[m\\], the sum of
 over its segments and of ``ρ|θ_2-θ_1|`` over its arcs. For an elliptic arc, QuadGK
 integrates ``√(a²sin²θ+b²cos²θ)`` over its parametric interval, the incomplete elliptic
 integral of the second kind.
-A normal offset ``d`` changes the signed length ``L`` to ``L+dΔα``,
+With a normal offset ``d``, the signed length ``L`` becomes ``L+dΔα``,
 where ``Δα=span+[atan((a-b)sin θ cos θ,b cos²θ+a sin²θ)]``.
 """
 function perimeter end
@@ -1946,20 +1948,20 @@ end
 
 Return the radius of the smallest circle about the origin that contains the region
 `contour` bounds \\[m\\], the distance of the farthest point of its outer curves from the
-origin. Holes leave the support unchanged.
+origin. Holes do not change the support.
 
 On an arc, the farthest point lies at the radius beyond the center when the direction of
 the center falls within the arc. Otherwise it lies at an end. Every point of an arc about
-the origin lies at its radius. An elliptic arc takes the point of its curve farthest from
-the origin, at its normal offset.
+the origin lies at its radius. For an elliptic arc, it is the point of its curve farthest
+from the origin, at its normal offset.
 
 `support(contour, φ)` returns the support function ``\\max(x\\cos φ+y\\sin φ)`` \\[m\\]
 of the region in the direction `φ` \\[rad\\]. It is the largest projection of the outer
 curves, each at the near parameter of its `apsides` along `φ`.
 
-A normal offset ``d`` adds ``d`` to the elliptic arc's interior directional maximum. Its
-ends use ``p+dn``. Each curve has the supports of its points, and a contour the largest of
-its outer curves' supports.
+With a normal offset ``d``, the elliptic arc's interior directional maximum is increased by
+``d``. At its ends, the points are ``p+dn``. Each curve has the supports of its points, and
+a contour the largest of its outer curves' supports.
 """
 function support end
 
@@ -1997,12 +1999,13 @@ end
     distance(contour)
     distance(curve)
 
-Return the radius of a circle about the origin that the region `contour` bounds does not
-enter \\[m\\]. It is zero when the origin lies in the region, by `in`, else the least
-distance of the curves of its paths.
+Return the radius of the largest circle about the origin that does not overlap the region
+that `contour` bounds \\[m\\]. It is zero when the origin lies in the region, by `in`, else
+the least distance of the curves of its paths.
 
 `distance(curve)` is the distance \\[m\\] of the nearest point of `curve` from the origin.
-A segment or an elliptic arc takes the near point of its `apsides` about the origin. On an
+For a segment or an elliptic arc, it is the distance of the near point of its `apsides`
+about the origin. On an
 arc about the origin, every point lies at the radius ``ρ``. For another arc, of center
 ``c``, the distance is ``\\lvert |c|-ρ \\rvert`` when the direction from ``c`` toward the
 origin falls within the arc, else that of its nearer end.
@@ -2054,8 +2057,8 @@ Evaluate the arc at `t` \\[dimensionless\\] in `[0, 1]`:
 ```
 
 where ``r`` is its radius \\[m\\], ``\\mathrm{span}`` its signed angular span \\[rad\\], and
-``\\mathrm{at}`` rotates by the initial direction \\[rad\\] and translates by the center
-coordinates \\[m\\]. Return coordinates in \\[m\\].
+``\\mathrm{at}`` is the rotation by the initial direction \\[rad\\] and the translation by
+the center coordinates \\[m\\]. Return coordinates in \\[m\\].
 """
 function (arc::Arc)(t::Real)
     return arc.at((arc.r * cos(t * arc.span), arc.r * sin(t * arc.span)))

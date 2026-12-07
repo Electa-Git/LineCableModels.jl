@@ -4,25 +4,25 @@
 CurrentModule = LineCableModels
 ```
 
-The data model describes the cross-section of each cable and the arrangement of the cables
-in a line. A cable is declared as a tree of parts, which [`build`](@ref) resolves into a
+The cross-section of each cable and the arrangement of the cables in a line are represented
+by the data model. A cable is declared as a tree of parts, which [`build`](@ref) resolves into a
 [`CableDesign`](@ref). The design contains the resolved tree, the placed regions of the cable
 and the tables that relate them to terminals and repeats. The designs placed in one cross-section, with a
-conductor index assigned to each terminal, form a [`CableSystem`](@ref). The computations
-receive the system through a problem, as described in [Line parameters](computing.md).
+conductor index assigned to each terminal, form a [`CableSystem`](@ref). A problem contains
+the system, as described in [Line parameters](computing.md).
 
-A design is a declaration, and its resolution is geometric. The resolution determines where
-each region lies and which part lies on which, and it computes no electric quantity. The
-function [`make_blueprint`](@ref) computes the equivalent electric parameters of a design and returns
-them as a [`CableBlueprint`](@ref). The [Cable gallery](gallery.md) declares and draws
-cables of each kind, such as segmental and sector-shaped conductors, ropes, cores in one
-jacket, pipes and ducts.
+A design is a declaration, and its resolution is geometric: the resolution determines where
+each region lies and which part lies on which. The equivalent electric parameters of a design
+are computed by the function [`make_blueprint`](@ref), which returns them as a
+[`CableBlueprint`](@ref). Cables of several kinds, such as segmental and sector-shaped
+conductors, ropes, cores in one jacket, pipes and ducts, are declared and drawn in the
+[Cable gallery](gallery.md).
 
 ## Materials
 
-A [`Material`](@ref) stores the properties of one material. The class of the material,
-`:conductor`, `:insulator` or `:semicon`, is the type parameter `K`, so that the material
-laws and the formulations dispatch on it. The properties of a material are, in order:
+A [`Material`](@ref) contains the properties of one material. The class of the material,
+`:conductor`, `:insulator` or `:semicon`, is the type parameter `K`, so that the methods of the
+material laws and of the formulations are dispatched on it. The properties of a material are, in order:
 
 | Field | Meaning | Unit |
 | --- | --- | --- |
@@ -47,8 +47,8 @@ The cross-section of a region is declared by a primitive, a subtype of
 
 - [`Circular`](@ref): circular cross-section, such as a solid conductor or a round wire.
 - [`Tubular`](@ref): annular cross-section, such as a tubular conductor.
-- [`Rectangular`](@ref): rectangular container, or rectangular strand that a circular pattern
-  bends onto its layer. The width of a strand lies along the layer and its height across it.
+- [`Rectangular`](@ref): rectangular container, or rectangular strand bent onto its layer in a
+  circular pattern. The width of a strand lies along the layer and its height across it.
 - [`SectorShaped`](@ref): sector-shaped cross-section, such as a sector-shaped conductor or a
   segment of a Milliken conductor.
 - [`Elliptic`](@ref): elliptical cross-section, such as an elliptical duct.
@@ -61,36 +61,36 @@ The cross-section of a region is declared by a primitive, a subtype of
   Around another outline, it lies between the outline and its parallel at the distance
   `t`, such as the wall of an elliptical duct.
 
-Every primitive and every resolved cross-section is an [`AbstractShape`](@ref). The function
+The primitives and the resolved cross-sections are subtypes of [`AbstractShape`](@ref). The function
 [`boundary`](@ref) returns the outline of a cross-section. The functions [`r_in`](@ref) and
 [`r_ex`](@ref) return the inner and outer radii of a circle, an annulus or a sector.
 
-The resolution also produces cross-sections that are not declared by any region, namely the
-[`SectorShaped`](@ref) of a bent rectangular strand, which keeps the area of the strand, and the
+Cross-sections that no region declares are also produced by the resolution, namely the
+[`SectorShaped`](@ref) of a bent rectangular strand, which has the area of the strand, and the
 [`PerforatedShape`](@ref), which is a cross-section with holes, such as the filler between
-the wires of a layer or a layer around an outline other than a circle. A pressed wire takes
-an arc polygon of its area. A [`Placement`](@ref) is a translation and a rotation relative to a
+the wires of a layer or a layer around an outline other than a circle. The cross-section of a
+pressed wire is an arc polygon with the area of the wire. A [`Placement`](@ref) is a translation and a rotation relative to a
 parent frame.
 
 The exact outline of a cross-section is its [`Contour`](@ref BaseGeometry.Contour): closed
 paths of segments and of circular or elliptic arcs, each counterclockwise. An elliptic arc
 moved along its outward normal by a distance is a piece of the parallel of an ellipse. An
-[`ArcPolygon`](@ref) is the region inside one such path. The outline gives the area, the
-centroid and the [`perimeter`](@ref) of an arc polygon. It does the same for a sector with
-fillets, or with sides that meet off its center.
+[`ArcPolygon`](@ref) is the region inside one such path. The area, the centroid and the
+[`perimeter`](@ref) of an arc polygon are computed from its outline, as are those of a sector
+with fillets or with sides that meet off its center.
 
 The parallel of a curve lies at a distance along its outward normal, positive outward and
-negative into the region. The function [`parallel`](@ref BaseGeometry.parallel) gives the
-parallel of a curve or of a whole contour. At the junction of two curves, it gives the ends
+negative into the region. The function [`parallel`](@ref BaseGeometry.parallel) returns the
+parallel of a curve or of a whole contour. At the junction of two curves, it returns the ends
 of their two parallels. The distance across the metal of a cross-section,
 [`dimension`](@ref BaseGeometry.dimension), is twice the depth at which the inward parallel of
-its outline first degenerates. The function [`clearance`](@ref BaseGeometry.clearance) gives
+its outline first degenerates. The function [`clearance`](@ref BaseGeometry.clearance) returns
 the nearest points of two curves, and [`turn`](@ref BaseGeometry.turn) the turn and length of
 one.
 
 ## Cable parts
 
-All parts are subtypes of [`AbstractCablePart`](@ref):
+The parts are subtypes of [`AbstractCablePart`](@ref):
 
 - [`Region`](@ref): one material in one cross-section, identified by a tag.
 - [`Stack`](@ref): parts layered outward, each one resolved against the outline of the parts
@@ -100,8 +100,8 @@ All parts are subtypes of [`AbstractCablePart`](@ref):
 - [`Repeat`](@ref): part repeated at the placements of a pattern. With a
   [`CircularPattern`](@ref), `n` copies are evenly distributed on a circle around the center
   of the enclosing part, either at a declared radius or at an [`Offset`](@ref) from the
-  outline beneath them. The pattern bends a rectangular strand into an annular sector of the
-  same area.
+  outline beneath them. In this pattern, a rectangular strand is bent into an annular sector
+  of the same area.
 - [`Lay`](@ref): copies of a repeat laid along the cable on a [`Helix`](@ref), whose
   [`LayRatio`](@ref) is the ratio of the lay length to the mean diameter of the layer. The
   functions [`pitch`](@ref) and [`overlength`](@ref) return the lay length and the length of
@@ -109,36 +109,38 @@ All parts are subtypes of [`AbstractCablePart`](@ref):
   along the axis, and its lay length is infinite.
 - [`Group`](@ref): primitives of one conductor or one dielectric layer in a container, with
   the filler between them.
-- [`Packing`](@ref): declaration that a group places the round wires of its strand inside
-  its container.
-- [`Enclosure`](@ref): filler of one material around the components placed in it, occupying
-  the container without their outlines.
+- [`Packing`](@ref): declaration that the round wires of the strand of a group are placed
+  inside its container.
+- [`Enclosure`](@ref): filler of one material around the components placed in it, filling
+  the container outside their outlines.
 - [`Assembly`](@ref): one unit of cable, its parts from the inside out.
 
 A component of an enclosure is a part at its placement, or a copy of a repeated part. Each design is one assembly. A
 cable that lies apart from others inside an enclosure, such as a cable of a pipe, is an
 assembly among its components. A core of a cable is a stack.
 
-The terminal of a conductor stands around its group, and a group contains no terminal. A
-packing is the contents of its group, around the wires. Each wire keeps its radius, and the
-wires take new places inside the container where one of them crosses it. With the layout
-[`PowerDiagram`](@ref), the group presses the wires into the container, and each wire keeps
-its area. A group without a packing leaves its contents as declared.
+The terminal of a conductor contains its group, and a group contains no terminal. A
+packing is the contents of its group and contains the wires. The radius of each wire is
+unchanged, and the wires are moved to new positions inside the container where one of them
+crosses it. With the layout [`PowerDiagram`](@ref), the wires are pressed into the container,
+and the area of each wire is preserved. In a group without a packing, the contents are placed as
+declared.
 
-A [`Pitch`](@ref) declares the lay of a helix by the lay length itself. A
-[`LayAngle`](@ref) declares it by the angle between the helix and the axis of the cable. A
-lay over one region declares a laid conductor by the one region that represents its metal.
+With a [`Pitch`](@ref), the lay of a helix is declared by the lay length itself. With a
+[`LayAngle`](@ref), it is declared by the angle between the helix and the axis of the cable. A
+laid conductor is declared by a lay over the one region that represents its metal.
 
-A [`LinearPattern`](@ref) places `n` copies on a line at a pitch, centered on the center of
-the part that contains them. Both patterns are subtypes of [`AbstractLayoutPattern`](@ref),
+In a [`LinearPattern`](@ref), `n` copies are placed on a line at a pitch, centered on the
+center of the part that contains them. Both patterns are subtypes of [`AbstractLayoutPattern`](@ref),
 and [`placements`](@ref) returns the placement of each copy and the cross-section that the
 copies share.
 
 ## Builders
 
 The call `build(CableDesign, id, parts...)` builds a design from its parts, from the inside
-out. A [`Terminal`](@ref) assigns the conductive regions of its part to one terminal. A
-[`Stack`](@ref) in a terminal can list the dielectric layers of the conductor after it.
+out. The conductive regions of the part of a [`Terminal`](@ref) are assigned to one terminal.
+The dielectric layers of the conductor can be listed after it in a [`Stack`](@ref) in the
+terminal.
 The builders below return the parts of the usual cable layers:
 
 - [`core`](@ref): solid conductor of radius `r`.
@@ -160,14 +162,14 @@ The builders below return the parts of the usual cable layers:
 - [`duct`](@ref): container filled with a material around the components inside it, such
   as the inside of a pipe.
 
-Each layer of [`stranded`](@ref) takes its own lay and the angle of its first member,
-or one value for all layers. The first layer lies on the part inside the conductor, such as
-a central wire or a filler. With no part inside, a layer of one wire is the wire on the
-center of the cable. A filler completes the layer of a [`tape`](@ref).
+The function [`stranded`](@ref) accepts a lay and an angle of the first member for each layer,
+or one value of each for all layers. The first layer lies on the part inside the conductor, such as
+a central wire or a filler. With no part inside, a layer of one wire is the wire at the
+center of the cable. The layer of a [`tape`](@ref) is completed by a filler.
 
-The keyword `packing` of [`stranded`](@ref) declares how the group places the wires inside
-`boundary`. The default, [`Packing`](@ref), keeps each wire round, `PowerDiagram()` presses
-the wires, and `identity` leaves them as declared.
+The placement of the wires inside `boundary` is declared with the keyword `packing` of
+[`stranded`](@ref). With the default, [`Packing`](@ref), each wire is round. With `PowerDiagram()`,
+the wires are pressed, and with `identity` they are placed as declared.
 
 The cable below has a core of seven wires and a screen of 30 wires, each in a terminal of
 its own. An insulation lies between them, and a jacket around the screen:
@@ -189,44 +191,45 @@ cable
 ```
 
 The REPL displays a design, and each part of one, as its resolved tree. Each terminal
-contains the group of its conductor. The line of a group gives the tag of its fill region,
+contains the group of its conductor. The line of a group contains the tag of its fill region,
 its container with the wires as holes, and the fill material. The group of the core contains
-a packing, around the stack of the center wire and the layer of six wires. Each layer, the
+a packing, which contains the stack of the center wire and the layer of six wires. Each layer, the
 center wire included, is a lay around a repeat, with the number of its placements above the
 region of one wire. The insulation and the jacket are the annuli that their offsets resolve
 to.
 
-The [Cable gallery](gallery.md) draws the cross-sections of further cables, each with its
-declaration.
+The cross-sections of further cables are drawn in the [Cable gallery](gallery.md), each with
+its declaration.
 
 ## Cable designs
 
 The call `build(CableDesign, id, parts...)` resolves the parts into a [`CableDesign`](@ref).
-The design stores the resolved tree, the placed regions from the inside out and the tables of
-terminals and repeats. The tree keeps the lays, the repeats, the groups and the enclosures as nodes. Each placed region is a
+The design contains the resolved tree, the placed regions from the inside out and the tables of
+terminals and repeats. The lays, the repeats, the groups and the enclosures are nodes of the tree. Each placed region is a
 [`CablePart`](@ref) containing its declaration and its resolved cross-section. The
 resolved values are stored in the floating-point type `T` of the design. The numbers of the
-cross-sections and the materials promote to `T` together with `Float64`.
+cross-sections and the materials are promoted to `T` together with `Float64`.
 
-The resolved tree has one form for the terminals of a cable, whichever way its parts declare
-them. It is one assembly from the inside out, and each terminal in it contains its conductor
-alone. The dielectric layers that a terminal lists lie beside it in the assembly.
+The resolved tree has one form for the terminals of a cable, whichever way they are declared.
+It is one assembly from the inside out, and each terminal in it contains its conductor alone.
+The dielectric layers listed in a terminal lie beside it in the assembly.
 
 ## Equivalent coaxial representation
 
-The coaxial formulations represent a cable as a set of concentric tubes. The function
+In the coaxial formulations, a cable is represented by a set of concentric tubes. The function
 `make_blueprint(design)` computes this representation and returns it as a
-[`CableBlueprint`](@ref). The design keeps its declaration and its geometry. The blueprint
-contains the tube and the material of each conductor. It also contains the dielectric layers
+[`CableBlueprint`](@ref). The design contains the declaration and the geometry. The
+blueprint contains the tube and the material of each conductor. It also contains the dielectric layers
 of the insulation interval of the conductor and the relative permeability of that interval,
 `mu_r_ins`. The function reduces the lays, the repeats, the offsets and the packings of the
 design to these values.
 
-The blueprint also lists the regions of the equivalent cable, in `regions`. Each conductor
+The regions of the equivalent cable are also listed in the blueprint, in `regions`. Each conductor
 is one region of one material, under the name of its terminal, and each dielectric layer is
-one region. A conductor that is not round keeps its cross-section, and so does a layer
-around it. With Makie loaded, `plot(blueprint)` draws these regions as `plot(design)` draws
-those of the design. A cable declared in several ways has one blueprint.
+one region. The region of a conductor that is not round has its declared cross-section, as
+does the region of a layer around it. With Makie loaded, `plot(blueprint)` draws these regions
+as `plot(design)` draws those of the design. Several declarations of one cable result in the
+same blueprint.
 
 In the blueprint of the cable declared above, one circle represents the seven wires of the
 core and their fill. One annulus represents the 30 wires of the screen. Each has the name of
@@ -239,74 +242,77 @@ make_blueprint(cable)
 
 The copper of the wires has the resistivity ``1.7241 \times 10^{-8}`` Ω·m and the relative
 permeability 1. The circle `:core` has ``2.28 \times 10^{-8}`` Ω·m, because it includes the
-fill and because the six laid wires are longer than the cable. Its relative permeability of
-1.29 gives the circle the geometric mean radius of the seven wires. The annulus `:screen`
+fill and because the six laid wires are longer than the cable. With its relative permeability
+of 1.29, the circle has the geometric mean radius of the seven wires. The annulus `:screen`
 has ``3.61 \times 10^{-8}`` Ω·m and 1.20 for the same reasons.
 
 Each terminal is one conductor. Its tube spans its conductive regions and the fillers
-between them. Its material reproduces the DC resistance and the geometric mean radius of
-those regions. The function [`equivalent_rlcg`](@ref DataModel.equivalent_rlcg) gives these
+between them. With its material, the tube has the DC resistance and the geometric mean radius
+of those regions. The function [`equivalent_rlcg`](@ref DataModel.equivalent_rlcg) returns these
 two quantities for the regions in parallel. The function
-[`equivalent_material`](@ref DataModel.equivalent_material) gives the material with which
+[`equivalent_material`](@ref DataModel.equivalent_material) returns the material with which
 the cross-section of the conductor has them. A strand laid on a helix is longer than the cable by its overlength,
 which increases the resistivity of the tube.
 
-The tube takes the outline that the conductor declares, such as the container of the fill
+The tube has the outline declared for the conductor, such as the container of the fill
 of a stranded conductor. Inside a round container it is a circle, or a tube that begins where
 the part inside it ends. The fill lies inside the tube, between the wires and out to the
-container, and is no layer of the interval. A conductor that is not round takes the
-equivalent cylinder of its area and its perimeter. The filler of a duct with another outline
-than a circle, such as a rectangular duct, ends at the circle of the duct's perimeter. A
+container, and is not a layer of the interval. A conductor that is not round is represented
+by the equivalent cylinder of its area and its perimeter. The filler of a duct with an outline
+other than a circle, such as a rectangular duct, ends at the circle of the duct's perimeter. A
 layer around such a duct is the annulus of its thickness outside that circle.
 
-The helical path of the current of a laid conductor introduces a solenoid correction in the
-relative permeability of its interval. Only a helix about the axis of the conductor adds
-turns. The strand lay of a rope member off that axis only lengthens its wires. A cable can
-lay its cores on a helix about its axis. Such cores are longer than the cable by the
+For the helical path of the current of a laid conductor, the relative permeability of its
+interval is corrected for the solenoid effect. The turns of the solenoid are those of the
+helices about the axis of the conductor. For a rope member off that axis, the strand lay
+increases only the length of its wires. The cores of a
+cable can be laid on a helix about its axis. Such cores are longer than the cable by the
 overlength of the helix, which increases the resistivity of their conductors. The equations
 are given in the docstring of [`make_blueprint`](@ref).
 
-The numerical input of the coaxial formulation, `CoaxialInput`, reads the blueprint of each
-design of a system, with the placements and the connections of the system.
+The numerical input of the coaxial formulation, `CoaxialInput`, is built from the blueprint
+of each design of a system, with the placements and the connections of the system.
 
 An [`Enclosure`](@ref), such as the inside of a pipe or of a duct, has no equivalent. Its
-fill is a region of the blueprint as the design places it. Each of its components reduces
-to its own concentric stack of conductors about its axis. The blueprint lists the conductors
-of each stack in `stacks`, the cable first, and the axis of each stack in `positions`. The
+fill is a region of the blueprint at its placement in the design. Each of its components is
+reduced to its own concentric stack of conductors about its axis. The conductors of each stack
+are listed in `stacks` of the blueprint, the cable first, and the axis of each stack in
+`positions`. The
 axis of a component is the centroid of its first conductor.
 
-The stacks inside a stack are its members, which `members` lists. The regions of a stack around its
-members, such as the fill inside a pipe, form its interior, whose
-layers `interior_ranges` gives. The interior is a filler around the members, then the
-annuli outside it. A component without a conductor of its own, such as three cores in one
-jacket, gives its members and regions to the stack around it. The coaxial formulation
-computes each member about its axis in the interior of that stack, and the finite element
-model computes every region as declared.
+The stacks inside a stack are its members, listed in `members`. The regions of a stack around
+its members, such as the fill inside a pipe, form its interior, whose layers are given by
+`interior_ranges`. The interior is a filler around the members, then the
+annuli outside it. The members and the regions of a component without a conductor of its own, such as three
+cores in one jacket, belong to the stack around it. In the coaxial formulation, each member is
+represented about its axis in the interior of that stack. In the finite element model, each
+region is represented as declared.
 
 ## Cable systems
 
 The call `build(CableSystem, designs, placements; connections, id, line_length)` places each
-design at its [`Placement`](@ref) in the frame of the system. The connections of each cable
-assign a conductor index to each terminal of its design:
+design at its [`Placement`](@ref) in the frame of the system. With the connections of each
+cable, a conductor index is assigned to each terminal of its design:
 
-- An index `k ≥ 1` connects the terminal to conductor `k` of the circuit.
+- With an index `k ≥ 1`, the terminal is connected to conductor `k` of the circuit.
 - Terminals with the same index are bonded and form one conductor, called a bundle.
-- The index `0` grounds the terminal, which is then eliminated by the Kron reduction.
+- With the index `0`, the terminal is grounded and then eliminated by the Kron reduction.
 
 The functions [`trefoil`](@ref) and [`flat`](@ref) return the placements of identical cables
-in a formation. A trefoil places three cables on the vertices of an equilateral triangle. A
-flat formation places `n` cables on a line in the direction `angle`. The keyword `spacing` is the
+in a formation. In a trefoil, three cables are placed on the vertices of an equilateral
+triangle. In a flat formation, `n` cables are placed on a line in the direction `angle`. The keyword `spacing` is the
 distance between the centers of neighbors, and cables touch when it equals their outer
 diameter.
 
 ## Convenience macros
 
-The macros [`@design`](@ref), [`@terminal`](@ref), [`@at`](@ref), [`@duct`](@ref),
-[`@system`](@ref), [`@trefoil`](@ref) and [`@flat`](@ref) write the calls of the sections
-above as blocks, with one part or one cable on each line.
+With the macros [`@design`](@ref), [`@terminal`](@ref), [`@at`](@ref), [`@duct`](@ref),
+[`@system`](@ref), [`@trefoil`](@ref) and [`@flat`](@ref), the calls of the sections above
+are written as blocks, with one part or one cable on each line.
 Each macro expands to such a call, and `@macroexpand` returns it.
 
-A block of `@terminal` lists the parts of one terminal from the inside out. It expands to a
+The parts of one terminal are listed, from the inside out, in a block of `@terminal`. The
+block expands to a
 [`Terminal`](@ref) of the [`Stack`](@ref) of its parts:
 
 ```@example data-model
@@ -316,7 +322,8 @@ A block of `@terminal` lists the parts of one terminal from the inside out. It e
 end
 ```
 
-A block of `@design` lists the parts of a cable from the inside out. It expands to
+The parts of a cable are listed, from the inside out, in a block of `@design`. The block
+expands to
 `build(CableDesign, id, parts...)`, and each block of `@terminal` in it expands in place:
 
 ```@example data-model
@@ -328,15 +335,16 @@ A block of `@design` lists the parts of a cable from the inside out. It expands 
 end
 ```
 
-The macro `@at` places a part at the coordinates `x` and `y`, turned by the angle `φ`. It
-expands to the pair of a [`Placement`](@ref) and the part, the form in which an
-[`Enclosure`](@ref) takes each of its components:
+With the macro `@at`, a part is placed at the coordinates `x` and `y`, turned by the angle
+`φ`. The macro expands to the pair of a [`Placement`](@ref) and the part, the form in which an
+[`Enclosure`](@ref) accepts each of its components:
 
 ```@example data-model
 @macroexpand @at member (0.0, 5.0e-3, π / 2)
 ```
 
-The macro `@duct` declares a duct as a block of the parts placed in it. It expands to
+With the macro `@duct`, a duct is declared as a block of the parts placed in it. The macro
+expands to
 [`duct`](@ref) with the parts as its `components`:
 
 ```@example data-model
@@ -346,11 +354,12 @@ The macro `@duct` declares a duct as a block of the parts placed in it. It expan
 end
 ```
 
-A block of `@system` lists the cables of a line. Each line of the block places one design
-with `@at` and gives the conductor index of each of its terminals after the coordinates.
+The cables of a line are listed in a block of `@system`. In each line of the block, one design
+is placed with `@at`, and the conductor index of each of its terminals is given after the
+coordinates.
 The block expands to `build(CableSystem, designs, placements; connections, id,
 line_length)`, with one design, one placement and one connection for each cable. The block
-below and the call after it build the same system:
+below and the call after it return the same system:
 
 ```@example data-model
 wire = build(CableDesign, "bare_wire", Terminal(:core, core(copper; r = 4.0e-3))) # [m]
@@ -363,10 +372,10 @@ same = build(CableSystem, [wire, wire], [Placement(0.0, -1.0), Placement(0.1, -1
 pair.terminals == same.terminals && pair.placements == same.placements
 ```
 
-A line of the block can also place the copies of one design in a formation, with `@trefoil`
-or `@flat`. In a formation, an index is one value for every copy or one value per copy. The
-system below contains two circuits of the cable of the section [Builders](@ref), and its
-table of terminals gives the conductor index of each:
+In a line of the block, the copies of one design can also be placed in a formation, with
+`@trefoil` or `@flat`. In a formation, an index is one value for every copy or one value per copy. The
+system below contains two circuits of the cable of the section [Builders](@ref), and the
+conductor index of each terminal is given in its table of terminals:
 
 ```@example data-model
 circuits = @system "two_circuits" line_length = 1000.0 begin
@@ -378,8 +387,8 @@ circuits.terminals
 
 ## Earth model
 
-An [`EarthModel`](@ref) consists of a semi-infinite air layer above the earth, each
-represented by an [`EarthLayer`](@ref) with its resistivity, relative permittivity and
+An [`EarthModel`](@ref) consists of a semi-infinite air layer above the layers of the earth.
+Each layer is an [`EarthLayer`](@ref) with its resistivity, relative permittivity and
 relative permeability. The last earth layer is semi-infinite, and each layer above it has a
 finite thickness. The function [`homogeneous`](@ref) builds the model of an air layer, with relative permittivity
 and permeability equal to 1, above a homogeneous earth. The macro [`@layers`](@ref) builds a
@@ -388,7 +397,7 @@ model from the layers of its block, from the top down.
 ## Interface between air and earth
 
 The earth surface corresponds to the line `y = 0` in the frame of the system. Cables above
-this line are located in air, and cables below it in the earth. A cable may touch
-the interface but cannot cross it, and [`LineParametersProblem`](@ref) throws an
-`ArgumentError` for a cable that crosses it. The earth-return formula `:martins2026` and the
-finite-element model also reject a cable that touches the interface.
+this line are located in air, and cables below it in the earth. A cable can touch the
+interface but cannot cross it. [`LineParametersProblem`](@ref) throws an `ArgumentError` for a
+cable that crosses it. A computation with the earth-return formula `:martins2026` or with the
+finite-element model also rejects a cable that touches the interface.

@@ -1,11 +1,11 @@
 """
 $(TYPEDEF)
 
-Describe one cable by its resolved parts and the regions that they place. The resolved
-parts stay in `tree`, where a copy of a repeat and a component of an enclosure lie in their
+Describe one cable by its resolved parts and the regions placed by them. The resolved parts
+are stored in `tree`, where a copy of a repeat and a component of an enclosure lie in their
 own frames. Its tables map the regions to terminals and to the copies of repeats. Each table
-row holds resolved values in the floating type `T`, to which numbers from shapes and
-materials promote. The resolved shapes of all regions are in `T`.
+row contains resolved values in the floating type `T`, to which numbers from shapes and
+materials promote. The resolved shapes of the regions are in `T`.
 
 $(TYPEDFIELDS)
 """
@@ -62,8 +62,8 @@ end
 $(TYPEDSIGNATURES)
 
 Build the cable `id` from its parts. The parts are one [`Assembly`](@ref), the unit of
-cable, and they resolve from the center of the cable outward into placed regions. The
-design keeps the resolved assembly, and its tables list the conductive regions of each
+cable, and they are resolved from the center of the cable outward into placed regions. The
+design stores the resolved assembly, and its tables list the conductive regions of each
 terminal and the copies of each repeat. The cable is the first sub-cable of its design, at
 the origin. Each component of an enclosure and each copy of a repeated part other than a
 region is a sub-cable inside it.
@@ -83,8 +83,8 @@ region is a sub-cable inside it.
   every [`Terminal`](@ref).
 - Throws `ArgumentError` when a [`Terminal`](@ref) contains no conductive region, or when a
   [`Group`](@ref) contains a terminal.
-- Throws `DomainError` when a part overlaps the part inside it or leaves a gap around it, or
-  when a region leaves its group or its enclosure.
+- Throws `DomainError` when a part overlaps the part inside it or leaves a gap around it.
+- Throws `DomainError` when a region extends beyond its group or its enclosure.
 """
 function build(::Type{CableDesign}, id::AbstractString,
         parts::Vararg{AbstractCablePart, N}) where {N}
@@ -106,8 +106,8 @@ end
 $(TYPEDSIGNATURES)
 
 Describe the cable `id` by its resolved parts `tree`, its outline `outer` and its placed
-regions `regions`, from the inside out. The rows of the tables come from one walk of `tree`.
-The cable is the first sub-cable.
+regions `regions`, from the inside out. The rows of the tables are computed in one walk of
+`tree`. The cable is the first sub-cable.
 """
 function CableDesign(id::String, tree::Assembly{T},
         outer::AbstractShape{T}, regions::Vector{CablePart{T}}) where {T <: Real}

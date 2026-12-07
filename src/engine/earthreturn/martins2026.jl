@@ -1,49 +1,66 @@
 """
     Formula(Val(:martins2026); options...)
 
-Earth-return impedances and potential coefficients of conductors in two homogeneous
-half-spaces, the air, medium 1 with ``y > 0``, and the earth, medium 2 with ``y < 0``, for
-fields with the dependence ``e^{-\\Gamma_x \\ell}`` along the line, where ``\\ell`` is the axial
-coordinate. Each cable enters as a solid conductor bounded by its exterior circumference,
-which lies wholly in one medium. The field of each conductor is that of one axial line
-source, and each conductor takes the circumferential mean of the field on its circumference, the
-zeroth azimuthal harmonic. The formula contains the solutions of the underground case
-[5437464](@cite) and of the mixed overhead and underground case [MartinsBritto2024](@cite).
-Its form follows [MartinsBritto2026](@cite).
+Earth-return impedances and potential coefficients of cables in two homogeneous half-spaces,
+from the field of each cable and its circumferential mean [MartinsBritto2026](@cite).
 
-For each medium ``t``, the admittivity ``\\hat{y}_t`` \\[S/m\\], the
-impedivity ``\\hat{z}_t`` \\[Ω/m\\], the transverse wavenumber ``\\kappa_t`` \\[1/m\\]
-and the vertical decay parameter ``a_t`` \\[1/m\\] are
+The air is medium 1, with ``y > 0``, and the earth is medium 2, with ``y < 0``. The fields
+have the dependence ``e^{-\\Gamma_x \\ell}`` along the line, where ``\\ell`` is the axial
+coordinate. Each cable is represented by a solid conductor bounded by its exterior
+circumference, which lies wholly in one medium. The field of each conductor is that of one
+axial line source, and the field on each circumference is represented by its circumferential
+mean, the zeroth azimuthal harmonic. The formula contains the solutions of the underground
+case [5437464](@cite) and of the mixed overhead and underground case
+[MartinsBritto2024](@cite).
+
+For each medium ``t``, the admittivity ``\\hat{y}_t`` \\[S/m\\], the impedivity
+``\\hat{z}_t`` \\[Ω/m\\], the transverse wavenumber ``\\kappa_t`` \\[1/m\\], the vertical
+decay parameter ``a_t`` \\[1/m\\] and the spectral denominators are
 
 ```math
-\\hat{y}_t = \\frac{1}{\\rho_t} + s \\varepsilon_0 \\varepsilon_{r,t}, \\qquad
+\\begin{aligned}
+\\hat{y}_t &= \\frac{1}{\\rho_t} + s \\varepsilon_0 \\varepsilon_{r,t}, \\qquad
 \\hat{z}_t = s \\mu_0 \\mu_{r,t}, \\qquad
 \\kappa_t^2 = \\hat{z}_t \\hat{y}_t - \\Gamma_x^2, \\qquad
-a_t = \\sqrt{\\lambda^2 + \\kappa_t^2},
+a_t = \\sqrt{\\lambda^2 + \\kappa_t^2}, \\\\
+\\Delta_{\\hat{z}} &= \\hat{z}_2 a_1 + \\hat{z}_1 a_2, \\qquad
+\\Delta_{\\hat{y}} = \\hat{y}_2 a_1 + \\hat{y}_1 a_2, \\qquad
+s = \\mathrm{j} 2 \\pi f,
+\\end{aligned}
 ```
 
-where ``s = \\mathrm{j} 2 \\pi f`` is the complex frequency \\[1/s\\], ``\\rho_t`` is the
-resistivity \\[Ω·m\\], ``\\varepsilon_{r,t}`` and ``\\mu_{r,t}`` are the relative permittivity
-and permeability \\[dimensionless\\], ``\\Gamma_x`` is the longitudinal wavenumber \\[1/m\\], and
-``\\lambda`` is the transverse Fourier variable \\[1/m\\]. The constants ``\\varepsilon_0`` and
-``\\mu_0`` are [`ε₀`](@ref) and [`μ₀`](@ref). The buffers store the admittivity
-``\\hat{y}_t``, the impedivity ``\\hat{z}_t`` and the wavenumber ``\\kappa_t`` of each medium.
+where
+
+- ``s`` is the complex frequency \\[1/s\\],
+- ``\\rho_t`` is the resistivity of medium ``t`` \\[Ω·m\\],
+- ``\\varepsilon_{r,t}`` and ``\\mu_{r,t}`` are its relative permittivity and permeability
+  \\[dimensionless\\],
+- ``\\Gamma_x`` is the longitudinal wavenumber \\[1/m\\],
+- ``\\lambda`` is the transverse Fourier variable \\[1/m\\], and
+- ``\\varepsilon_0`` and ``\\mu_0`` are the constants [`ε₀`](@ref) and [`μ₀`](@ref).
+
 At a prescribed ``\\Gamma_x``, ``\\kappa_t`` is the root with a nonnegative real part. At a
 solved ``\\Gamma_x`` it is the root nearer in direction to that of the point before. The
-root ``a_t`` takes the form of [`SommerfeldIntegral`](@ref). The spectral denominators are
+root ``a_t`` is that of [`SommerfeldIntegral`](@ref).
+
+In a coefficient ``ij``, conductor ``i`` is the target and conductor ``j`` the source. Their
+lengths are
 
 ```math
-\\Delta_{\\hat{z}} = \\hat{z}_2 a_1 + \\hat{z}_1 a_2, \\qquad
-\\Delta_{\\hat{y}} = \\hat{y}_2 a_1 + \\hat{y}_1 a_2.
+h_i = |y_i|, \\qquad x_{ij} = x_i - x_j, \\qquad
+D'_{ij} = \\sqrt{x_{ij}^2 + (h_i + h_j)^2}, \\qquad D'_{ii} = 2 h_i,
 ```
 
-Conductor ``i`` has its center at ``(x_i, y_i)``, the distance ``h_i = |y_i|`` to the
-interface, the exterior radius ``r_i`` \\[m\\] and the medium ``t = m(i)``. In a coefficient
-``ij``, conductor ``i`` is the target and conductor ``j`` the source, in the medium
-``u = m(j)``, and ``\\bar u`` is the other medium. The distance between the centers is
-``D_{ij}``, the distance from conductor ``i`` to the image of conductor ``j`` is
-``D'_{ij} = \\sqrt{x_{ij}^2 + (h_i + h_j)^2}``, with ``D'_{ii} = 2 h_i``, and
-``x_{ij} = x_i - x_j`` \\[m\\].
+where
+
+- ``(x_i, y_i)`` is the center of conductor ``i`` \\[m\\],
+- ``h_i`` is its distance to the interface and ``r_i`` its exterior radius \\[m\\],
+- ``x_{ij}`` is the horizontal distance between the conductors \\[m\\],
+- ``D_{ij}`` is the distance between the centers \\[m\\],
+- ``D'_{ij}`` is the distance from conductor ``i`` to the image of conductor ``j`` \\[m\\],
+  and
+- ``t = m(i)`` is the medium of the target, ``u = m(j)`` that of the source and ``\\bar u``
+  the other medium.
 
 For conductors in the same medium, ``t = u``, the means of the direct and image fields and
 the interface corrections are
@@ -61,9 +78,9 @@ M_{ij} = \\int_0^\\infty
 \\end{aligned}
 ```
 
-where ``I_\\nu`` and ``K_\\nu`` are the modified Bessel functions of order ``\\nu``. The axial
-vector-potential kernel ``\\widetilde L_{ij}`` \\[H/m\\] and the scalar-potential kernel
-``\\widetilde\\Phi_{ij}`` \\[m/F\\] are
+where ``I_\\nu`` and ``K_\\nu`` are the modified Bessel functions of order ``\\nu``. The
+axial vector-potential kernel ``\\widetilde L_{ij}`` \\[H/m\\] and the scalar-potential
+kernel ``\\widetilde\\Phi_{ij}`` \\[m/F\\] are
 
 ```math
 s \\widetilde L_{ij} = \\frac{\\hat{z}_u}{2 \\pi}
@@ -84,15 +101,17 @@ s \\widetilde L_{ij} &= \\frac{\\hat{z}_t \\hat{z}_u}{\\pi} I_0(\\kappa_t r_i) \
 \\end{aligned}
 ```
 
-for ``t \\neq u``. The kernel
-``\\widetilde K_{ij} = s \\widetilde L_{ij} - (\\Gamma_x^2 / s) \\widetilde\\Phi_{ij}`` \\[Ω/m\\] is
-the negative mean axial electric field at conductor ``i`` per source amplitude at conductor
-``j``.
+for ``t \\neq u``. The kernel ``\\widetilde K_{ij}`` \\[Ω/m\\], the negative mean axial
+electric field at conductor ``i`` per source amplitude at conductor ``j``, is
+
+```math
+\\widetilde K_{ij} = s \\widetilde L_{ij} - \\frac{\\Gamma_x^2}{s} \\widetilde\\Phi_{ij}.
+```
 
 The voltage of a conductor is the circumferential mean of the integral of the vertical
-electric field from infinite depth, in either medium. The
-source-normalized voltage coefficients ``\\widetilde P_{ij}`` \\[m/F\\] of a conductor in the earth,
-and of a conductor in the air referred to the interface below it, are
+electric field from infinite depth, in either medium. The source-normalized voltage
+coefficients ``\\widetilde P_{ij}`` \\[m/F\\] of a conductor in the earth, and of a
+conductor in the air referred to the interface below it, are
 
 ```math
 \\begin{aligned}
@@ -109,12 +128,12 @@ and of a conductor in the air referred to the interface below it, are
 ```
 
 where ``\\delta`` is the Kronecker delta and ``J_0`` is the Bessel function of order zero,
-which averages the interface endpoint over the horizontal extent of the circumference. For
-``u = 1``, the integral of the line ``t = 1`` is ``-\\Theta_{ij} / \\hat{y}_1``, with
+by which the interface endpoint is averaged over the horizontal extent of the circumference.
+For ``u = 1``, the integral of the line ``t = 1`` is ``-\\Theta_{ij} / \\hat{y}_1``, with
 ``\\Theta_{ij}`` the averaged interface correction of [MartinsBritto2026](@cite).
 
-A conductor in the air adds the voltage of the vertical below it from infinite depth to the
-interface, for a source in either medium [MartinsBritto2026](@cite):
+The voltage of a conductor in the air includes the voltage along the vertical below it, from
+infinite depth to the interface, for a source in either medium [MartinsBritto2026](@cite):
 
 ```math
 D_{ij} = \\frac{s}{\\pi} \\int_0^\\infty \\frac{a_1}{a_2 \\Delta_{\\hat{y}}} J_0(\\lambda r_i)
@@ -123,44 +142,54 @@ D_{ij} = \\frac{s}{\\pi} \\int_0^\\infty \\frac{a_1}{a_2 \\Delta_{\\hat{y}}} J_0
 
 so that its coefficients at infinite depth are ``\\widetilde P_{ij} + D_{ij}``.
 
-The enclosed currents follow from the complete field on the circumferences, with the reflected and mutual
-fields, through the dimensionless current matrix ``\\mathbf T``, the key `T` of the formula's
-block, and the diagonal matrices ``\\mathbf W`` \\[dimensionless\\] and ``\\mathbf F``
-\\[m/Ω\\]. Elimination of the source amplitudes gives the earth-return potential coefficients
-``\\mathbf P_g`` \\[m/F\\] and impedances ``\\mathbf Z_g`` \\[Ω/m\\]:
+The enclosed currents follow from the complete field on the circumferences, with the
+reflected and mutual fields, through the dimensionless current matrix ``\\mathbf T``, the
+key `T` of the formula's block. The earth-return potential coefficients ``\\mathbf P_g``
+\\[m/F\\] and impedances ``\\mathbf Z_g`` \\[Ω/m\\] follow from the elimination of the
+source amplitudes:
 
 ```math
-\\mathbf T = \\mathbf W^{-1} - \\mathbf F \\widetilde{\\mathbf K}, \\qquad
+\\begin{aligned}
+\\mathbf P_g &= \\widetilde{\\mathbf P} \\mathbf T^{-1}, \\qquad
+\\mathbf Z_g = \\left(\\widetilde{\\mathbf K}
+    + \\frac{\\Gamma_x^2}{s} \\widetilde{\\mathbf P}\\right) \\mathbf T^{-1}, \\\\
+\\mathbf T &= \\mathbf W^{-1} - \\mathbf F \\widetilde{\\mathbf K}, \\qquad
 W_{ii} = I_0(\\kappa_t r_i), \\qquad
 F_{ii} = \\frac{2 \\pi \\hat{y}_t r_i I_1(\\kappa_t r_i)}{\\kappa_t I_0(\\kappa_t r_i)},
+\\end{aligned}
 ```
+
+where ``\\mathbf W`` \\[dimensionless\\] and ``\\mathbf F`` \\[m/Ω\\] are diagonal matrices.
+The internal impedances of the conductors are in the impedance inside each cable, `Zin`, and
+not in ``\\mathbf Z_g``.
+
+# Evaluation
+
+The buffers store the admittivity ``\\hat{y}_t``, the impedivity ``\\hat{z}_t`` and the
+wavenumber ``\\kappa_t`` of each medium. [`integrate`](@ref) evaluates the integrals along
+the complex path of each [`SommerfeldIntegral`](@ref). The kernel ``\\widetilde\\Phi_{ij}``
+contributes only for ``\\Gamma_x \\neq 0``. With ``\\xi = \\kappa_t r_i``, the ratio
+``I_1(\\xi) / (\\xi I_0(\\xi))`` in ``F_{ii}`` is the series
 
 ```math
-\\mathbf P_g = \\widetilde{\\mathbf P} \\mathbf T^{-1}, \\qquad
-\\mathbf Z_g = \\left(\\widetilde{\\mathbf K}
-    + \\frac{\\Gamma_x^2}{s} \\widetilde{\\mathbf P}\\right) \\mathbf T^{-1}.
+\\frac{I_1(\\xi)}{\\xi I_0(\\xi)} = \\frac{1}{2} - \\frac{\\xi^2}{16} + \\frac{\\xi^4}{96}
+    - \\frac{11 \\xi^6}{6144}
 ```
 
-The internal impedances of the conductors are not part of ``\\mathbf Z_g``: the impedance
-inside each cable, `Zin`, gives them.
-
-The integrals run along the complex path that each [`SommerfeldIntegral`](@ref) lays, and
-[`integrate`](@ref) evaluates them. The kernel ``\\widetilde\\Phi_{ij}`` enters only for
-``\\Gamma_x \\neq 0``. With ``\\xi = \\kappa_t r_i``, the ratio ``I_1(\\xi) / (\\xi I_0(\\xi))`` in
-``F_{ii}`` is the series ``1/2 - \\xi^2/16 + \\xi^4/96 - 11 \\xi^6/6144`` for a nominal
-``|\\xi| < 10^{-3}``. The direct and image terms are evaluated together for a nominal
-``|\\kappa_u D'_{ij}| < 0.5``, and their difference is ``\\ln(D'_{ij} / D_{ij})`` for
-``\\kappa_u = 0``, with ``D_{ii} = r_i``. The implementation scales the column of each
+for a nominal ``|\\xi| < 10^{-3}``. The direct and image terms are evaluated together for a
+nominal ``|\\kappa_u D'_{ij}| < 0.5``, and their difference is ``\\ln(D'_{ij} / D_{ij})``
+for ``\\kappa_u = 0``, with ``D_{ii} = r_i``. The implementation scales the column of each
 source ``j`` by ``e^{|\\operatorname{Re} \\kappa_u r_j|}`` with exponentially scaled Bessel
 functions, and the scaling cancels in ``\\mathbf P_g`` and ``\\mathbf Z_g``.
 
-The formula states each integral as a [`SommerfeldIntegral`](@ref) with
-``\\kappa = (\\kappa_1, \\kappa_2)`` and ``y = |x_{ij}|``. The factor of a row multiplies its
-integral, and each term has the coefficients of its row. The rows of
-``\\widetilde P_{ij}`` at ``t = 1`` are the terms of one integral. The distance ``h`` of a term
-lies in the medium that its cell names. With ``w_i = |\\operatorname{Re} \\kappa_{m(i)} r_i|``, the means
-``I_0`` and ``I_0 - 1`` of a row have the factor ``e^{-w_i}``. The key `w` adds its value to the
-exponent, so that each term has the factor ``e^{w_j}`` of its column.
+Each integral is written as a [`SommerfeldIntegral`](@ref) with
+``\\kappa = (\\kappa_1, \\kappa_2)`` and ``y = |x_{ij}|``. The factor of a row multiplies
+its integral, and each term has the coefficients of its row. The rows of
+``\\widetilde P_{ij}`` at ``t = 1`` are the terms of one integral. The distance ``h`` of a
+term lies in the medium named in its cell. With
+``w_i = |\\operatorname{Re} \\kappa_{m(i)} r_i|``, the means ``I_0`` and ``I_0 - 1`` of a
+row have the factor ``e^{-w_i}``. The value under the key `w` is added to the exponent, so
+that each term has the factor ``e^{w_j}`` of its column.
 
 | Quantity | Factor | ``c`` | ``N`` | ``D`` | ``h`` | Other keys |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -172,10 +201,18 @@ exponent, so that each term has the factor ``e^{w_j}`` of its column.
 |  |  | ``-1`` | ``a_2`` | ``a_1 \\Delta_{\\hat{y}}`` | ``h_j`` in ``u`` | ``\\Delta r = r_i``, ``w = w_j`` |
 | ``D_{ij}`` | ``s / \\pi`` | 1 | ``a_1`` | ``a_2 \\Delta_{\\hat{y}}`` | ``h_j`` in ``u`` | ``r = r_i``, ``w = w_j`` |
 
+# Options
+
+- `integral`: the integration method and its controls, those of [`integrate`](@ref).
+  Default: `integrate => :quad`.
+- `Γ`: the prescribed longitudinal wavenumber, one value \\[1/m\\] or an
+  [`EarthLayer`](@ref LineCableModels.Earth.EarthLayer) whose propagation constant at each
+  frequency is the wavenumber. Default: none, `()`.
+
 # Callables
 
-The entries read the block of the formula, with `i` the target and `j` the source, and
-`i == j` the conductor itself:
+The entries are computed from the block of the formula, with `i` the target and `j` the
+source, and `i == j` the conductor itself:
 
 - `formula(Val(:Z), i, j, buffers, input, media, s)`: an entry of ``\\mathbf Z_g``
   \\[Ω/m\\].
@@ -197,7 +234,7 @@ Return the declared options of the earth-return formula `Formula{:martins2026}`.
 
 - `integral`: the default integration selection, `integrate => :quad`.
 - `Γ`: the prescribed longitudinal wavenumber: one value \\[1/m\\], or an `EarthLayer` whose
-  propagation constant the formula takes at each frequency. Default: none, `()`.
+  propagation constant at each frequency is the wavenumber. Default: none, `()`.
 """
 function defaults(::Type{Formula{:martins2026}})
     return (integral = integrate => :quad, Γ = ())
@@ -208,13 +245,13 @@ source_wavenumber(formula::Formula{:martins2026}) = formula.options.Γ
 $(TYPEDSIGNATURES)
 
 Check that each outer cable circumference lies strictly within one medium. The
-circumference-current formula requires an outer radius smaller than the distance from the
+circumference-current formula holds for an outer radius smaller than the distance from the
 cable center to the interface.
 
 # Arguments
 
 - `problem`: cable geometry and earth model.
-- `formula`: earth-return formula `Formula{:martins2026}` that consumes the problem.
+- `formula`: earth-return formula `Formula{:martins2026}` applied to the problem.
 
 # Returns
 
@@ -286,9 +323,10 @@ Write the earth-return term of the modal equation of the cables by the formula
 `Formula{:martins2026}` into `M`, at the point in the buffers. The term is
 ``\\tilde{\\mathbf K} \\mathbf T^{-1}``, the negative mean axial electric field on the outer
 circumference of each cable per unit current of each cable. Its equations are in the
-docstring of [`Formula(::Val{:martins2026})`](@ref). No voltage enters it. The state of each
-cable, the direct and image term ``\\Lambda_{ij}`` of each pair, ``\\tilde{\\mathbf K}`` and
-``\\mathbf T`` stay in `buffers.martins2026`, where the fill of the formula reads them.
+docstring of [`Formula(::Val{:martins2026})`](@ref). The term contains no voltage. The state
+of each cable, the direct and image term ``\\Lambda_{ij}`` of each pair,
+``\\tilde{\\mathbf K}`` and ``\\mathbf T`` are stored in `buffers.martins2026`, from which
+they are read by the fill of the formula.
 
 # Arguments
 
@@ -394,12 +432,12 @@ end
 $(TYPEDSIGNATURES)
 
 Compute the earth-return impedances and potential coefficients of the cables at one
-frequency by the formula `Formula{:martins2026}`, whose equations are in the
-docstring of [`Formula(::Val{:martins2026})`](@ref). The longitudinal wavenumber is
-`buffers.Γx[]`. The fill writes the term of the modal equation by [`modal!`](@ref) into
-`martins2026.Zg` first, then the potential coefficients into `martins2026.Pg`. The impedance
-entry adds the voltage reference. The results and the shared state of the two quantities stay
-in `buffers.martins2026`, which the entries read.
+frequency by the formula `Formula{:martins2026}`, whose equations are in the docstring of
+[`Formula(::Val{:martins2026})`](@ref). The longitudinal wavenumber is `buffers.Γx[]`. The
+fill writes the term of the modal equation by [`modal!`](@ref) into `martins2026.Zg` first,
+then the potential coefficients into `martins2026.Pg`. The voltage reference is added to the
+impedance entry. The results and the shared state of the two quantities are stored in
+`buffers.martins2026`, from which the entries are read.
 
 # Arguments
 

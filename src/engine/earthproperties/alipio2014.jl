@@ -1,3 +1,47 @@
+"""
+    Formula(Val(:alipio2014); options...)
+
+Conductivity and relative permittivity of an earth layer as functions of the frequency, by
+the causal soil law of Alipio and Visacro [Alipio2014](@cite).
+
+The conductivity and the relative permittivity of the layer at the frequency ``f`` are
+
+```math
+\\begin{aligned}
+\\sigma(f) &= \\sigma_\\mathrm{low} \\left[1 + D \\left(f / 10^6\\right)^\\gamma\\right], \\\\
+\\varepsilon_r(f) &= \\varepsilon_\\mathrm{high} + \\tan\\left(\\frac{\\pi \\gamma}{2}\\right)
+    \\frac{10^{-3} \\sigma_\\mathrm{low} D f^{\\gamma - 1}}{2 \\pi \\varepsilon_0 10^{6 \\gamma}}, \\\\
+\\rho(f) &= 1000 / \\sigma(f), \\qquad \\sigma_\\mathrm{low} = 1000 / \\rho_\\mathrm{low},
+\\qquad D = a \\sigma_\\mathrm{low}^{b},
+\\end{aligned}
+```
+
+where
+
+- ``\\sigma`` and ``\\sigma_\\mathrm{low}`` are in \\[mS/m\\],
+- ``\\rho_\\mathrm{low}`` is the resistivity of the layer \\[Ω·m\\],
+- ``f`` is the frequency \\[Hz\\],
+- ``\\varepsilon_0`` is [`ε₀`](@ref), and
+- ``\\gamma``, ``\\varepsilon_\\mathrm{high}``, ``a`` and ``b`` are the options of the law.
+
+A computation warns outside 100 Hz to 4 MHz.
+
+# Options
+
+- `exponent`: ``\\gamma``. Default: 0.54.
+- `epsilon_high`: ``\\varepsilon_\\mathrm{high}`` \\[dimensionless\\]. Default: 12.
+- `scale`: ``a``. Default: 1.26.
+- `sigma_exponent`: ``b``. Default: -0.73.
+
+# Callables
+
+`formula(layer, f)` returns the layer described by the law at `f`.
+
+- `layer`: earth layer.
+- `f`: frequency \\[Hz\\].
+"""
+Formula(::Val{:alipio2014})
+
 function defaults(::Type{Formula{:alipio2014}})
     (exponent = 0.54, epsilon_high = 12.0, scale = 1.26, sigma_exponent = -0.73)
 end

@@ -1,11 +1,11 @@
 """
     LineCableModels.Commons
 
-Define the grammar that the other modules extend with methods, and the option records of
-formulations and backends. Its functions [`validate`](@ref), [`resolve`](@ref),
+Define the grammar that is extended with methods in the other modules, and the option
+records of formulations and backends. Its functions [`validate`](@ref), [`resolve`](@ref),
 [`build`](@ref), [`compute`](@ref), [`defaults`](@ref) and [`select`](@ref) are the grammar,
 with the supertypes [`AbstractFormulation`](@ref) and [`AbstractBackend`](@ref). A type of
-another module takes part in the package through methods of these functions and of Julia's
+another module is integrated into the package by methods of these functions and of Julia's
 own, such as `==`, `map`, `convert`, `in` and `run`.
 """
 module Commons
@@ -21,10 +21,10 @@ export AbstractFormulation, AbstractBackend, FormulationOptions, ComputationOpti
 Reject an invalid input before its consumer uses it. Return `subject`, the first positional
 argument, unchanged.
 
-`subject` is user input or an input derived from it. The optional context says what the
+`subject` is user input or an input derived from it. The optional context is what the
 subject is checked for: its consumer, such as the problem, formulation, physical model or
 result being built, or, for the result of a law or record, the function that produced it.
-Data that the check needs follows the context. A method can warn on a value that it can
+The data required by the check follow the context. A method can warn on a value that it can
 compute but that is questionable, such as one outside a formula's range of validity.
 
 # Errors
@@ -37,11 +37,11 @@ function validate end
 """
     resolve(context, declaration)
 
-Give `declaration` what `context` determines. A declared part or layer takes its geometry
-against the outline of the part inside it, and a placement locates a cross-section in its
-frame. The tables of a design take their rows from its resolved parts, and a terminal takes
-the conductive regions of its resolved part. A fill takes the outermost regions of its
-resolved contents.
+Complete `declaration` with what `context` determines. The geometry of a declared part or
+layer follows from the outline of the part inside it. A cross-section is located in its
+frame by a placement. The rows of the tables of a design are derived from its resolved
+parts, and a terminal is assigned the conductive regions of its resolved part. A fill is
+assigned the outermost regions of its resolved contents.
 """
 function resolve end
 
@@ -58,7 +58,7 @@ function build end
     compute(backend, problem, formulation; kw...)
 
 Run one computation of `problem` with `formulation`. A method of `backend` selects the
-default backend. A backend passed first chooses another.
+default backend. Another backend is selected by passing it first.
 
 # Arguments
 
@@ -75,8 +75,8 @@ default backend. A backend passed first chooses another.
 
 # Notes
 
-A computation runs as its options set it. Where an error estimate exceeds the target of
-its options, as for an integral, it warns and keeps the result. The `validate`
+A computation runs with the controls set by its options. Where an error estimate exceeds the
+target of its options, as for an integral, it warns and returns the result. The `validate`
 of a computed medium or result warns once where it is nonphysical, as for an equivalent
 earth whose resistivity is not positive. The computation then returns its result.
 """
@@ -127,11 +127,11 @@ abstract type AbstractFormulation end
 """
 $(TYPEDEF)
 
-Represent the common supertype of backend singletons that execute a formulation.
-A backend `B` declares its computation options by `defaults(::Type{B})` and computes by
-its method `compute(::B, problem, formulation, options::ComputationOptions{B})`. For every
-backend, `compute(backend, problem, formulation; kw...)` builds the options once and calls
-that method.
+Represent the common supertype of backend singletons that execute a formulation. The
+computation options of a backend `B` are declared by `defaults(::Type{B})`, and the
+computation is executed by its method `compute(::B, problem, formulation,
+options::ComputationOptions{B})`. For every backend, `compute(backend, problem, formulation;
+kw...)` builds the options once and calls that method.
 """
 abstract type AbstractBackend end
 
@@ -139,10 +139,11 @@ abstract type AbstractBackend end
 $(TYPEDSIGNATURES)
 
 Return a real number unchanged or a complex number with nominal real and imaginary parts.
-Kernel branches and integration breakpoints use nominal values to exclude uncertainty
-from their decisions. The Measurements extension gives a `Measurement` its nominal value,
-and the ForwardDiff extension gives a `Dual` its value, the innermost value of a nested dual.
-The IntervalArithmetic extension gives an `Interval` its midpoint.
+Nominal values are used for the branches of kernels and the breakpoints of integrations, so
+that their selection does not depend on the uncertainty. The method of the Measurements
+extension returns the nominal value of a `Measurement`, and that of the ForwardDiff
+extension the value of a `Dual`, the innermost value of a nested dual. The method of the
+IntervalArithmetic extension returns the midpoint of an `Interval`.
 
 # Arguments
 
@@ -155,12 +156,12 @@ The IntervalArithmetic extension gives an `Interval` its midpoint.
 # Notes
 
 A branch at a degenerate value tests the nominal value where its branches agree to first
-order there. The internal-impedance formula `:schelkunoff1934` gives a tube whose inner
-radius is nominally zero the surface impedance of a solid conductor. A cusp is a point
+order there. In the internal-impedance formula `:schelkunoff1934`, a tube whose inner radius
+is nominally zero is given the surface impedance of a solid conductor. A cusp is a point
 where the exact value has no derivative, as the distance from the origin has at the origin.
-There the branch tests the nominal value, and the derivative is zero. A branch that drops
-a parameter whose derivative is nonzero there tests the exact value. The contour of a
-sector leaves out its displaced sides only where `apex` is exactly zero.
+There the branch tests the nominal value, and the derivative is zero. A branch that drops a
+parameter whose derivative is nonzero there tests the exact value. The displaced sides of a
+sector are omitted from its contour only where `apex` is exactly zero.
 """
 nominal(value::Real) = value
 nominal(value::Complex) = complex(nominal(real(value)), nominal(imag(value)))

@@ -1,37 +1,53 @@
 """
     Formula(Val(:wise1934); options...)
 
-Impedance of conductors in the air over a nonmagnetic earth, by the correction integral of Wise
-[Wise1934](@cite). The symbols are ``\\kappa_t^2 = s \\mu_0 \\hat{y}_t`` \\[1/m²\\], the air ``t = 1``
-and the earth ``t = 2``:
+Earth-return impedance of conductors in the air over a nonmagnetic earth, by the correction
+integral of Wise [Wise1934](@cite).
+
+The impedances of conductors ``i`` and ``j`` are
 
 ```math
 \\begin{aligned}
+Z_{g,ii} &= \\frac{s \\mu_0}{2 \\pi} \\left[\\ln\\frac{2 h_i}{r_i} + 2 J_{ii}\\right], \\\\
+Z_{g,ij} &= \\frac{s \\mu_0}{2 \\pi} \\left[\\ln\\frac{D'_{ij}}{D_{ij}} + 2 J_{ij}\\right], \\\\
 J_{ij} &= \\int_0^\\infty \\frac{e^{-H_{ij} \\lambda} \\cos(y_{ij} \\lambda)}
     {\\lambda + \\sqrt{\\lambda^2 + \\kappa_2^2 - \\kappa_1^2}} \\, \\mathrm{d}\\lambda, \\\\
-Z_{g,ii} &= \\frac{s \\mu_0}{2 \\pi} \\left[\\ln\\frac{2 h_i}{r_i} + 2 J_{ii}\\right], \\\\
-Z_{g,ij} &= \\frac{s \\mu_0}{2 \\pi} \\left[\\ln\\frac{D'_{ij}}{D_{ij}} + 2 J_{ij}\\right],
+\\kappa_t^2 &= s \\mu_0 \\hat{y}_t, \\qquad
+\\hat{y}_1 = s \\varepsilon_0 \\varepsilon_{r,1}, \\qquad
+\\hat{y}_2 = \\frac{1}{\\rho_2} + s \\varepsilon_0 \\varepsilon_{r,2},
 \\end{aligned}
 ```
 
-where ``\\hat{y}_1 = s \\varepsilon_0 \\varepsilon_{r,1}`` and
-``\\hat{y}_2 = 1 / \\rho_2 + s \\varepsilon_0 \\varepsilon_{r,2}`` \\[S/m\\], ``J_{ij}`` is in \\[dimensionless\\],
-and the lengths are those of `Formula{:gary1976}`. The displacement current of the earth enters through
-``\\kappa_2^2``. The source fixes the longitudinal constant at that of the air, as a first approximation. Where the earth has the permittivity of the air, ``J_{ij}`` is that of
-`Formula{:carson1926}`. Otherwise the series of Carson hold with their argument multiplied by
-``\\sqrt{(\\kappa_2^2 - \\kappa_1^2) \\rho_2 / (s \\mu_0)}``.
+where
 
-The formula evaluates the integral on the path of [`SommerfeldIntegral`](@ref), under the options
-`integral` of [`integrate`](@ref), and it gives the impedance alone. A computation warns for a magnetic
-earth layer.
+- ``t = 1`` is the air and ``t = 2`` the earth,
+- ``\\kappa_t`` is in \\[1/m\\],
+- ``\\hat{y}_t`` is the admittivity of medium ``t`` \\[S/m\\],
+- ``J_{ij}`` is the correction integral \\[dimensionless\\], and
+- the lengths are those of [`Formula(::Val{:gary1976})`](@ref) \\[m\\].
 
-The formula states ``J_{ij}`` as a [`SommerfeldIntegral`](@ref) with
-``\\kappa = (0, \\sqrt{\\kappa_2^2 - \\kappa_1^2})`` and ``y = y_{ij}``, so that ``a_1 = \\lambda``. Its term
-has these coefficients:
+The displacement current of the earth is represented in ``\\kappa_2^2``. Wise sets the
+longitudinal constant equal to that of the air, as a first approximation. Where the earth
+has the permittivity of the air, ``J_{ij}`` is that of
+[`Formula(::Val{:carson1926})`](@ref). Otherwise the series of Carson hold with their
+argument multiplied by ``\\sqrt{(\\kappa_2^2 - \\kappa_1^2) \\rho_2 / (s \\mu_0)}``. Only
+the impedance is given. A computation warns for a magnetic earth layer.
+
+# Evaluation
+
+The integral is evaluated on the path of [`SommerfeldIntegral`](@ref), under the options
+`integral` of [`integrate`](@ref). The integral ``J_{ij}`` is written as a
+[`SommerfeldIntegral`](@ref) with ``\\kappa = (0, \\sqrt{\\kappa_2^2 - \\kappa_1^2})`` and
+``y = y_{ij}``, so that ``a_1 = \\lambda``. Its term has these coefficients:
 
 | Integral | ``c`` | ``N`` | ``D`` | ``h`` |
 | --- | --- | --- | --- | --- |
 | ``J_{ij}`` | 1 | 1 | ``a_1 + a_2`` | ``(H_{ij}, 0)`` |
+
+# Options
+
+- `integral`: the integration method and its controls, those of [`integrate`](@ref).
+  Default: `integrate => :quad`.
 
 # Callables
 

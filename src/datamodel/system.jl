@@ -2,10 +2,10 @@
 $(TYPEDEF)
 
 Describe the cables of a line in one cross-section: the design of each cable, its placement
-and the conductor index of each of its terminals. A conductor index `k ≥ 1` connects a
-terminal to the conductor `k` of the circuit. Terminals with one index form one conductor,
-and the index zero eliminates a terminal. The system places the regions of each cable in its
-own frame. Cables can touch, and the system keeps their placements as declared.
+and the conductor index of each of its terminals. With a conductor index `k ≥ 1`, a terminal
+is connected to the conductor `k` of the circuit. Terminals with one index form one
+conductor, and a terminal of index zero is eliminated. The regions of each cable are placed
+in the frame of the system. Cables can touch, and their placements are stored as declared.
 
 $(TYPEDFIELDS)
 """
@@ -21,8 +21,8 @@ struct CableSystem{T <: Real}
     "Placed regions of the cables in the frame of the system, cable by cable."
     regions::Vector{CablePart{T}}
     """
-    Terminals, each as `(cable, terminal, connection, regions)`, cable by cable in the
-    order of the terminals of each design. A row gives the cable, the row of the terminal in
+    Terminals, each as `(cable, terminal, connection, regions)`, cable by cable in the order
+    of the terminals of each design. A row contains the cable, the row of the terminal in
     the terminals of its design, its conductor index and its regions in the system.
     """
     terminals::Vector{@NamedTuple{
@@ -75,11 +75,11 @@ end
 $(TYPEDSIGNATURES)
 
 Build the system `id` of the cables of a line in one cross-section. Each cable is a design
-at a placement in the frame of the system, which places the regions of the cable. The
-connection of a cable maps each terminal name of its design to a conductor index. Every
-terminal of that name takes the index, in each copy that declares the name, so copies that
-share a name form one conductor. The system keeps the placements as declared, so cables can
-touch.
+at a placement in the frame of the system, and the regions of the cable are placed there.
+The connection of a cable maps each terminal name of its design to a conductor index. Each
+terminal of that name is assigned the index, in each copy in which the name is declared, so
+copies that share a name form one conductor. The placements are stored as declared, so
+cables can touch.
 
 # Arguments
 
@@ -152,10 +152,10 @@ end
     draw(target, system)
 
 Draw the regions of a system or a design on `target`, each through the contour of its
-`shape`. The walk reads the system's or design's already placed regions, then
-`placed.shape` and its contour. A system or design returns a vector of results from its
-regions. A placed region returns the result for `placed.shape`. An `AbstractShape`
-returns the result for its contour.
+`shape`. The regions are drawn at their placements in the system or the design. For a
+system or a design, the result is a vector of the results of its regions. For a placed
+region, it is the result for `placed.shape`, and for an `AbstractShape` the result for its
+contour.
 """
 draw(target, system::CableSystem) = [draw(target, placed) for placed in system.regions]
 draw(target, design::CableDesign) = [draw(target, placed) for placed in design.regions]
