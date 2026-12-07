@@ -10,9 +10,11 @@ while IFS= read -r -d '' file; do
     case "$file" in
         LICENSE|*/Manifest.toml|Manifest.toml|.github/prose/package-lock.json) continue ;;
         .github/prose/fixtures/*|.github/prose/styles/config/*) continue ;;
+        # The presentations of the playground are no input of the checks: the playground's tests read its fixtures.
+        playground/presentations/*) continue ;;
     esac
     case "$file" in
-        *.md|*.markdown|*.txt|*.jl|*.js|*.css|*.pro|*.sh|*.yml|*.yaml|*.json|*.toml|.gitignore)
+        *.md|*.markdown|*.qmd|*.txt|*.jl|*.js|*.css|*.pro|*.sh|*.yml|*.yaml|*.json|*.toml|.gitignore)
             test -f "$file"
             printf '%s\n' "$file" >> "$source_files" ;;
     esac

@@ -8,7 +8,7 @@ temperature and the frequencies of interest, and by a formulation, which selects
 
 ## Documentation outline
 
-- [Examples](examples.md): construction of four cable systems and computation of their line
+- [Examples](examples.md): construction of five cable systems and computation of their line
   parameters.
 - [Cable data model](data-model.md): materials, shapes, cable parts, designs and systems.
 - [Line parameters](computing.md): problems, formulations, computations and results.
@@ -25,7 +25,8 @@ temperature and the frequencies of interest, and by a formulation, which selects
 - **High-fidelity cable modeling.** Detailed representation of solid and stranded conductors,
   with round wires or rectangular strands laid on helices, semicon screens, insulation layers,
   sheaths, beddings, armors of round wires, jackets and fillers. Any number of cables can be
-  placed in the same cross-section to form a cable system.
+  placed in the same cross-section to form a cable system. A group can press the round wires
+  of its strand into its container, and each wire keeps its area.
 - **Equivalent tubular representation.** Each terminal of a cable is represented by an
   equivalent tubular conductor that preserves the DC resistance and the geometric mean radius
   of its regions, including the overlength of the round wires and rectangular strands laid on
@@ -51,6 +52,10 @@ temperature and the frequencies of interest, and by a formulation, which selects
 - **Phase-domain matrices.** Series impedance and shunt admittance matrices of polyphase
   systems with any number of conductors per phase, with bundling of bonded conductors, Kron
   elimination of grounded conductors and ideal transposition.
+- **Modes of propagation.** With a formula in the slot `modes`, the computation returns the
+  propagation constant and the current eigenvectors of each mode. It also returns the
+  characteristic admittance and the propagation of the currents along the line. Where the
+  earth formulas prescribe no wavenumber, each mode solves the modal equation with its own Γ.
 - **Analytical and FEM solutions.** The same problem is solved by the analytical coaxial
   formulation of the package, which combines the closed-form internal impedances of the
   tubular conductors with the earth-return integrals, or by the finite-element backend, which
@@ -78,15 +83,16 @@ The extension modules are loaded with the packages they build on, as described b
 
 ## Extension modules
 
-LineCableModels.jl provides extension modules that load with the packages they build on and
-add a backend or a number type to the same problems and results.
+LineCableModels.jl provides extension modules that load with the packages they build on. They
+add a backend or a number type to the same problems and results, or draw the cables.
 
 ### Gmsh.jl
 
-Finite-element capabilities are introduced with `using Gmsh, getdp_jll`, which loads the
-finite-element extension. Gmsh.jl provides the Gmsh library that meshes the cross-section,
-and getdp_jll provides the GetDP 3.5.0 executable that solves the field equations in complex
-arithmetic. A build of your own is selected through getdp_jll's `getdp_path` preference,
+Finite-element capabilities are introduced with `using Gmsh, GetDP_jll`, which loads the
+finite-element extension. Its `OpenBLAS32_jll` and `OpenBLAS_jll` triggers load automatically.
+Gmsh.jl provides the Gmsh library that meshes the cross-section,
+and `GetDP_jll` provides the GetDP executable that solves the field equations in complex
+arithmetic. A build of your own is selected through `GetDP_jll`'s `getdp_path` preference,
 and the same problem is computed by `compute(problem, FEM())`. The
 [finite-element guide](fem.md) describes the options of the backend, its run directory and
 its accuracy on the reference systems.
@@ -94,22 +100,40 @@ its accuracy on the reference systems.
 ### Measurements.jl
 
 Uncertainty quantification is introduced with `using Measurements`. Any input of the problem
-can then be given as an uncertain value, such as `Circle(4.0e-3 ± 1.0e-5)`. The resulting `Z`
+can then be given as an uncertain value, such as `Circular(4.0e-3 ± 1.0e-5)`. The resulting `Z`
 and `Y` have uncertain real and imaginary parts, which the extension propagates linearly
 through every formula. The [uncertainty quantification guide](uncertainty.md) describes the propagation and the
 tests that verify it.
+
+### ForwardDiff.jl
+
+`using ForwardDiff` loads the extension that gives the derivatives of the line parameters. The
+data model and the problem then take dual numbers, such as a dimension, a material property
+or an earth property. The `Z` and `Y` of the computation have dual real and imaginary parts. The
+[uncertainty quantification guide](uncertainty.md) describes the extension.
+
+### IntervalArithmetic.jl
+
+`using IntervalArithmetic, Arblib` loads the extension for interval inputs. It encloses
+the Bessel functions on an interval argument with the ball arithmetic of Arblib.jl. The
+[uncertainty quantification guide](uncertainty.md) describes the branches and the breakpoints
+that a computation with interval inputs takes.
+
+### Makie.jl
+
+A Makie backend, such as `using CairoMakie`, loads the extension that draws the cross-section.
+It adds methods of `plot` for designs, blueprints and systems. The
+[gallery](gallery.md) draws each of its designs with them.
 
 ## Work in progress
 
 Many further features have already been prototyped, tested and validated in the development
 versions of the package, and are being progressively migrated to the stable release. These include:
 
-- **Cable components.** Pipe-type cables and ducts, sector and Milliken conductors, tapes,
-  rectangular armor wires and compacted conductors.
-- **Line and cable constants.** DC and AC parameters of cable designs, modal decomposition and
-  propagation along lines of finite length.
-- **Parametric studies.** Parameter grids, Monte Carlo evaluation, observables, plotting
-  through Makie, reports and tables.
+- **Cable components.** Rectangular armor wires.
+- **Line and cable constants.** DC and AC parameters of cable designs.
+- **Parametric studies.** Parameter grids, Monte Carlo evaluation, observables, reports and
+  tables.
 - **Interfaces and libraries.** Export to ATPDraw, PSCAD and TRALIN, material and cable
   libraries, saving and loading.
 - **Finite element tools.** Resuming of runs, mesh reuse, export to ONELAB, field maps and the

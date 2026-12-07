@@ -58,7 +58,7 @@ rings = [strand_radius * sqrt(1 + 3k * (k + 1)) for k in 0:6] # [m]
 courses = [Lay(Helix(LayRatio(15.0)), # core_lay_ratio
                Repeat(CircularPattern(6k; r = Offset(0)),
                    Region(Symbol(:core_strands_, k),
-                       Rectangle(strand_area / (rings[k + 1] - rings[k]),
+                       Rectangular(strand_area / (rings[k + 1] - rings[k]),
                            rings[k + 1] - rings[k]),
                        core_metal)))
            for k in 1:6]
@@ -75,7 +75,7 @@ jacket.
 =#
 
 # Build the cable design and inspect its outer radius:
-design = @cable "cable_380kv_no_armour" begin
+design = @design "cable_380kv_no_armour" begin
     @terminal :core begin
         core(core_metal; r = strand_radius, tag = :core_center)
         courses...
@@ -95,59 +95,52 @@ r_ex(design.outer) # [m]
 #=
 ## Lay parameters of the core
 
-Each strand layer corresponds to one row in the table of lays of the design, containing the
-lay radius of the rectangular strands, the pitch of the helix and the overlength, defined as the length
-of a strand per unit length of cable. For a constant lay ratio, the overlength is the same
-for all layers.
+Each strand layer follows its helix at the lay radius of its rectangular strands, the
+distance of their centroids from the axis. The helix gives the pitch and the overlength,
+defined as the length of a strand per unit length of cable. For a constant lay ratio, the
+overlength is the same for all layers.
 =#
 
-# Lay radius, pitch and overlength of each layer:
-[(radius = row.radii[1], pitch = row.pitches[1], overlength = row.overlengths[1])
- for row in design.lays] # [m], [m], [dimensionless]
+# Lay radius, pitch and overlength of each layer, from the helix of its declaration:
+map(1:6) do k
+    strand = first(filter(
+        placed -> placed.source.tag == Symbol(:core_strands_, k), design.regions))
+    radius = hypot(centroid(strand.shape)...)
+    helix = courses[k].helix
+    (radius = radius, pitch = pitch(helix, radius), overlength = overlength(helix, radius))
+end # [m], [m], [dimensionless]
 
 #=
 ## Equivalent coaxial representation
 
-The function `LineCableModels.flatten` reduces each terminal to one equivalent tubular
+The function `make_blueprint` reduces each terminal to one equivalent tubular
 conductor. The central wire and the six layers conduct in parallel. The central wire is
 straight, whereas the strands of each layer are longer than the cable by their overlength,
 which increases their resistance per unit length of cable. The equivalent tube of the core
 then has a resistivity higher than that of copper, and its relative permeability
 reproduces the geometric mean radius of the central wire and the rectangular strands.
-=#
 
-# Equivalent conductors, with radii in m and resistivity in Ω·m:
-blueprint = LineCableModels.flatten(design)
-[(terminal = conductor.terminal, r_in = conductor.r_in, r_ex = conductor.r_ex,
-     rho = conductor.material.rho, mu_r = conductor.material.mu_r)
- for conductor in blueprint.conductors] # [m], [m], [Ω·m], [dimensionless]
-
-# Ratio of the core equivalent resistivity to the copper resistivity:
-blueprint.conductors[1].material.rho / core_metal.rho
-
-#=
 The dielectric layers between the core and the sheath form the insulation interval of the
 core. The semicon screens are included in this interval as dielectrics with a relative
 permittivity of 1000. Due to this high permittivity, their contribution to the potential
 coefficient of the interval is small compared to that of the XLPE.
 =#
 
-# Dielectric layers of the core and sheath intervals:
-[(conductor = layer.conductor, r_in = layer.r_in, r_ex = layer.r_ex,
-     eps_r = layer.material.eps_r, mu_r = layer.material.mu_r)
- for layer in blueprint.dielectrics] # [m], [m], [dimensionless], [dimensionless]
+# Conductors of the blueprint of the cable, with radii in m and resistivity in Ω·m:
+blueprint = make_blueprint(design)
+conductors = [(terminal = design.terminals[i].name, r_in = blueprint.r_in[i],
+                  r_ex = blueprint.r_ex[i], rho = blueprint.material[i].rho,
+                  mu_r = blueprint.material[i].mu_r)
+              for i in eachindex(blueprint.r_in)] # [m], [m], [Ω·m], [dimensionless]
 
-#=
-The current in a stranded core follows the helices of its rectangular strands and also
-circulates around the cable axis, like the current in a solenoid. This effect introduces
-additional magnetic energy in the insulation interval. The relative permeability of each
-interval, `mu_r_ins`, combines this solenoid correction with the mean permeability of the
-layers. Since the sheath has no lay, the value of its interval is the mean permeability of
-its layers.
-=#
+# Dielectric layers of the blueprint, from the inside out:
+layers = [(r_in = blueprint.dielectric_r_in[l], r_ex = blueprint.dielectric_r_ex[l],
+              eps_r = blueprint.dielectric_material[l].eps_r,
+              mu_r = blueprint.dielectric_material[l].mu_r)
+          for l in eachindex(blueprint.dielectric_r_in)] # [m], [m], [dimensionless]
 
-# Relative permeability of the core and sheath intervals:
-blueprint.mu_r_ins
+# Ratio of the core equivalent resistivity to the copper resistivity:
+first(conductors).rho / core_metal.rho
 
 #=
 ## Three-phase system in flat formation
@@ -164,11 +157,23 @@ frequencies = 10.0 .^ range(-1, 7; length = 101) # [Hz]
 # Cable positions and cable system for a line 20 km long:
 placements = [Placement(x, -1.0) for x in (-1.0, 0.0, 1.0)] # [m]
 system = build(CableSystem, fill(design, 3), placements;
-    connections = [(core = 2i - 1, sheath = 2i) for i in 1:3],
+    connections = [[:core => 2i - 1, :sheath => 2i] for i in 1:3],
     id = "cable_380kv_no_armour_ac_flat", line_length = 20_000.0) # [m]
 
 # Line parameters problem at 70 °C:
 problem = LineParametersProblem(system, earth; temperature = 70.0, frequencies) # [°C]
+
+#=
+The current in a stranded core follows the helices of its rectangular strands and also
+circulates around the cable axis, like the current in a solenoid. This effect introduces
+additional magnetic energy in the insulation interval. The blueprint of the cable contains
+the relative permeability of each interval, `mu_r_ins`. This value combines the solenoid
+correction with the mean permeability of the layers. Since the sheath has no lay, the value
+of its interval is the mean permeability of its layers.
+=#
+
+# Relative permeability of the core and sheath intervals of the three cables:
+LineCableModels.Engine.CoaxialInput(problem, CoaxialFormulation().options).mu_r_ins
 
 #=
 ## Line parameters at power frequency
@@ -210,7 +215,7 @@ sheath currents included in the reduced matrices.
 
 # Cable system with grounded sheaths:
 grounded = build(CableSystem, fill(design, 3), placements;
-    connections = [(core = i, sheath = 0) for i in 1:3],
+    connections = [[:core => i, :sheath => 0] for i in 1:3],
     id = "cable_380kv_grounded_sheaths", line_length = 20_000.0) # [m]
 grounded_problem = LineParametersProblem(grounded, earth; temperature = 70.0, frequencies)
 

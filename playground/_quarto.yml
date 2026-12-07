@@ -1,0 +1,32 @@
+project:
+  type: website
+  output-dir: _site
+  render:
+    - index.qmd
+    - presentations/*/index.qmd
+    - test/fixtures/*/index.qmd
+
+# The sidebar of the landing page lists the presentations under the headings that it gives. An entry gives the folder
+# of a presentation as the server serves it, presentations/<name>/index.qmd, whichever folder holds it. A pattern lists
+# each presentation that it matches. An entry whose presentation the server does not serve does not show.
+# Quarto writes the title into each page as og:site_name, and the favicon: the menu of a presentation shows both.
+website:
+  title: "LineCableModels.jl Playground"
+  favicon: assets/logo.svg
+  search: false
+  open-graph: true
+  sidebar:
+    style: docked
+    logo: assets/logo.svg
+    header: |
+      [LineCableModels.jl Playground](index.qmd){.lcm-sidebar-title}
+
+      <input type="search" class="lcm-search" placeholder="Search presentations (Ctrl + /)" aria-label="Search presentations" aria-keyshortcuts="Control+/">
+    contents:
+      - section: Featured
+        contents:
+          - presentations/non-magnetic-armour/index.qmd
+      - section: All presentations
+        contents: presentations/*/index.qmd
+    footer: |
+      <label class="lcm-theme"><span>Theme</span><select data-lcm-theme-selector aria-label="Color theme" onchange="window.LineCableModelsTheme.select(this.value)"><option value="system">System</option><option value="dark">Dark</option><option value="light">Light</option></select></label>

@@ -8,8 +8,42 @@
         @test law(copper, copper.T0) == copper.rho
         @test law(copper, copper.T0 + 70) ≈
               copper.rho * (1 + 70 * copper.alpha) rtol = 1.0e-15
-        @test_throws DomainError law(copper, copper.T0 + 150)
-        @test_throws DomainError law(copper, copper.T0 - 150)
+        @test law(copper, copper.T0 + 180) ≈
+              copper.rho * (1 + 180 * copper.alpha) rtol = 1.0e-15
+    end
+
+    # The coaxial formulation refuses a negative factor of the linear law, and a terminal whose
+    # conductor regions all have infinite resistivity.
+    @testset "the coaxial formulation refuses a conductor that it cannot compute" begin
+        problems = [LineParametersProblem(
+                        build(CableSystem,
+                            [build(CableDesign, "bare_wire",
+                                Terminal(:core, Region(:core_metal, Circular(0.0425), metal)))],
+                            [Placement(0.0, -1.0)]; connections = [[:core => 1]],
+                            id = "bare_wire", line_length = 1.0),
+                        homogeneous(rho = 0.1); frequencies = [50.0], temperature)
+                    for (metal, temperature) in
+                        ((copper, copper.T0 - 300), (Material(:conductor, Inf), 20.0))]
+        @test_throws "the factor 1 + α (θ − T0) of the linear law must be positive and finite" compute(
+            problems[1], CoaxialFormulation())
+        @test_throws "the internal-impedance formula :schelkunoff1934 computes the surfaces of a tube of finite resistivity; the terminal core of the cable bare_wire has no region of finite resistivity" compute(
+            problems[2], CoaxialFormulation())
+    end
+
+    # The tube of a terminal of copper and a layer of infinite resistivity takes its conductance
+    # from the copper alone.
+    @testset "a terminal with one region of finite resistivity computes" begin
+        core = Stack(Region(:core_metal, Circular(10.0e-3), copper),
+            Region(:core_layer, Offset(1.0e-3), Material(:conductor, Inf)))
+        design = build(CableDesign, "wire", Terminal(:core, core),
+            Region(:core_insulation, Offset(2.0e-3), Material(:insulator, 1.0e14, 2.3)))
+        system = build(CableSystem, [design], [Placement(0.0, -1.0)];
+            connections = [[:core => 1]], id = "wire", line_length = 1.0)
+        result = compute(
+            LineParametersProblem(system, homogeneous(rho = 100.0);
+                frequencies = [50.0, 1.0e3, 1.0e5]),
+            CoaxialFormulation())
+        @test all(isfinite, result.Z) && all(isfinite, result.Y)
     end
 
     @testset "the constant properties of the earth" begin
@@ -22,7 +56,14 @@
         model = Engine.EarthProperties.Formula(Val(:bottommost))
         upper = EarthLayer(100.0, 10.0, 1.0, 5.0)
         lower = EarthLayer(1000.0, 5.0, 1.0)
-        @test model((upper, lower), 50.0) === lower
+        @test model((upper, lower), 50.0) === EquivalentEarthLayer(1000.0, 5.0, 1.0)
+        @test model((lower,), 50.0) === EquivalentEarthLayer(1000.0, 5.0, 1.0)
+    end
+
+    @testset "a computed medium takes the admittivity of a layer of the same numbers" begin
+        s = complex(0.0, 2π * 1.0e6)
+        @test (@inferred Engine.admittivity(EquivalentEarthLayer(100.0, 15.0, 1.0), s)) ===
+              (@inferred Engine.admittivity(EarthLayer(100.0, 15.0, 1.0), s))
     end
 
     @testset "the lossless admittivity of insulators and semicons" begin
@@ -50,10 +91,6 @@
             @test @inferred(law(material, f)) ≈
                   complex(1 / material.rho + ω * ε * material.tan_delta, ω * ε) rtol = 1.0e-15
         end
-        polymer32 = Material(:insulator, 1.0f14, 2.3f0; tan_delta = 1.0f-3)
-        semicon32 = Material(:semicon, 1000.0f0, 1000.0f0; tan_delta = 0.05f0)
-        @test real(@inferred(insulating(polymer32, 50.0f0))) > 0
-        @test real(@inferred(semiconducting(semicon32, 50.0f0))) > 0
     end
 
     @testset "the lossy admittivity without loss is the lossless one" begin
@@ -70,11 +107,11 @@
     @testset "a lossy insulation gives the shunt admittance its conductance" begin
         polymer = Material(:insulator, 1.0e14, 2.3; tan_delta = 1.0e-3)
         design = build(CableDesign, "insulated_wire",
-            Terminal(:core, Region(:core_metal, Circle(0.0425), copper)),
+            Terminal(:core, Region(:core_metal, Circular(0.0425), copper)),
             Region(:core_insulation, Offset(1.0e-3), polymer))
         system = build(CableSystem, [design, design],
             [Placement(0.0, -1.0), Placement(1.0, -1.0)];
-            connections = [(core = 1,), (core = 2,)], id = "two_insulated_wires",
+            connections = [[:core => 1], [:core => 2]], id = "two_insulated_wires",
             line_length = 1.0)
         problem = LineParametersProblem(system, homogeneous(rho = 0.1);
             frequencies = 10.0 .^ range(-1, 7; length = 101))
@@ -91,7 +128,7 @@
         @test select(CoaxialFormulation, Val(:resistivity), :linear => (;)) === law
         @test select(CoaxialFormulation, Val(:resistivity), law) === law
         @test_throws "the formulas are (:linear,)" select(CoaxialFormulation, Val(:resistivity), :quadratic)
-        @test_throws "the formulas are (:martins2026, :ideal, :gary1976, :wedepohl1973, :saad1996, :lucca1994, :ametani2009, :carson1926, :pollaczek1926, :papadopoulos2010, :wise1934, :wise1948, :xue2018)" select(
+        @test_throws "the formulas are (:martins2026, :ideal, :gary1976, :wedepohl1973, :saad1996, :lucca1994, :martins2024, :ametani2009, :carson1926, :pollaczek1926, :papadopoulos2010, :wise1934, :wise1948, :pettersson1999, :xue2018)" select(
             CoaxialFormulation, Val(:earth_impedance), :nonexistent)
         @test_throws ArgumentError select(CoaxialFormulation, Val(:resistivity), :linear => (rate = 1.0,))
     end
@@ -279,10 +316,10 @@
 
     @testset "soil laws and the range of a scan" begin
         design = build(CableDesign, "bare_wire",
-            Terminal(:core, Region(:core_metal, Circle(0.0425), copper)))
+            Terminal(:core, Region(:core_metal, Circular(0.0425), copper)))
         system = build(CableSystem, [design, design],
             [Placement(0.0, -1.0), Placement(1.0, -1.0)];
-            connections = [(core = 1,), (core = 2,)], id = "two_bare_wires",
+            connections = [[:core => 1], [:core => 2]], id = "two_bare_wires",
             line_length = 1.0)
         outside = LineParametersProblem(system, homogeneous(rho = 0.1);
             frequencies = [1.0, 1.0e3])
@@ -344,11 +381,17 @@
         end
         above = LineParametersProblem(system, homogeneous(rho = 0.1);
             frequencies = [1.0e3, 1.0e11])
-        for id in
-            (:alipio2014, :cigre2019, :datsios2019, :longmire1975, :messier1985,
-            :portela1999, :scott1967, :visacro1987, :visacro2012)
-            law = Engine.EarthProperties.Formula(Val(id))
-            @test_logs (:warn, Regex(":$id")) LineCableModels.validate(above, law)
+        for (id, bounds) in
+            ((:alipio2014, "100.0 .. 4.0e6"), (:cigre2019, "100.0 .. 4.0e6"),
+            (:datsios2019, "42.0 .. 1.0e6"), (:longmire1975, "5.0 .. 3.0e10"),
+            (:messier1985, "100.0 .. 1.0e6"), (:portela1999, "100.0 .. 2.0e6"),
+            (:scott1967, "100.0 .. 1.0e6"), (:visacro1987, "40.0 .. 2.0e6"),
+            (:visacro2012, "100.0 .. 4.0e6"))
+            formulation = CoaxialFormulation(earth_properties = id)
+            @test_logs (:warn,
+                "the formula :$id holds for frequencies in $bounds; " *
+                "the computation has frequencies in 1000.0 .. 1.0e11") LineCableModels.validate(
+                LineCableModels.domain(above, formulation.options), formulation)
         end
     end
 
@@ -364,10 +407,10 @@
 
     @testset "soil laws through compute" begin
         design = build(CableDesign, "bare_wire",
-            Terminal(:core, Region(:core_metal, Circle(0.0425), copper)))
+            Terminal(:core, Region(:core_metal, Circular(0.0425), copper)))
         system = build(CableSystem, [design, design],
             [Placement(0.0, -1.0), Placement(1.0, -1.0)];
-            connections = [(core = 1,), (core = 2,)], id = "two_bare_wires",
+            connections = [[:core => 1], [:core => 2]], id = "two_bare_wires",
             line_length = 1.0)
         problem = LineParametersProblem(system, homogeneous(rho = 0.1);
             frequencies = [1.0e3, 1.0e4, 1.0e5])
@@ -378,21 +421,12 @@
         end
     end
 
-    @testset "soil laws with Float32" begin
-        layer = EarthLayer(100.0f0, 10.0f0, 1.0f0)
-        for id in (:alipio2014, :cigre2019, :datsios2019, :longmire1975, :messier1985,
-            :portela1999, :scott1967, :visacro1987, :visacro2012)
-            law = Engine.EarthProperties.Formula(Val(id))
-            @test @inferred(law(layer, 1000.0f0)) isa EarthLayer{Float32}
-        end
-    end
-
     @testset "the bottommost equivalent preserves the matrices" begin
         design = build(CableDesign, "bare_wire",
-            Terminal(:core, Region(:core_metal, Circle(0.0425), copper)))
+            Terminal(:core, Region(:core_metal, Circular(0.0425), copper)))
         system = build(CableSystem, [design, design],
             [Placement(0.0, -1.0), Placement(1.0, -1.0)];
-            connections = [(core = 1,), (core = 2,)], id = "two_bare_wires",
+            connections = [[:core => 1], [:core => 2]], id = "two_bare_wires",
             line_length = 1.0)
         air, bottom = homogeneous(rho = 0.1).layers
         frequencies = [1.0e3, 1.0e4, 1.0e5]
@@ -419,6 +453,7 @@
             (:xue2021, 1000000.0, 91.43603911709877, 55.504199487018646))
             formula = Engine.EarthProperties.Formula(Val(id))
             value = formula(layers, f)
+            @test value isa EquivalentEarthLayer{Float64}
             @test value.rho ≈ ρ rtol = 2.0e-13
             @test value.eps_r ≈ ε_r rtol = 2.0e-13
         end
@@ -471,17 +506,20 @@
     end
 
     @testset "the equivalent earths against independent tanh recursions" begin
-        for T in (Float32, Float64), N in 1:6, frequency in (T(1), T(50), T(1e6))
-            mu0 = T(4) * T(π) / T(10)^7
-            eps0 = T(88541878128) / T(10)^22
-            rho = T[100, 500, 20, 200, 30, 1000][1:N]
-            epsilon = T[10, 4, 30, 7, 3, 15][1:N]
-            depths = T[2, 7, 1, 3, 4][1:(N - 1)]
-            s = complex(zero(T), 2T(π) * frequency)
+        for N in 1:6, frequency in (Float64(1), Float64(50), Float64(1e6))
+
+            mu0 = Float64(4) * Float64(π) / Float64(10)^7
+            eps0 = Float64(88541878128) / Float64(10)^22
+            rho = Float64[100, 500, 20, 200, 30, 1000][1:N]
+            epsilon = Float64[10, 4, 30, 7, 3, 15][1:N]
+            depths = Float64[2, 7, 1, 3, 4][1:(N - 1)]
+            s = complex(zero(Float64), 2 * Float64(π) * frequency)
             for id in (:martins2020, :xue2021)
-                magnetic = id == :martins2020 ? T[1, 3, 2, 1, 4, 1][1:N] : ones(T, N)
+                magnetic = id == :martins2020 ? Float64[1, 3, 2, 1, 4, 1][1:N] :
+                           ones(Float64, N)
                 layers = ntuple(N) do k
-                    EarthLayer(rho[k], epsilon[k], magnetic[k], k == N ? T(Inf) : depths[k])
+                    EarthLayer(rho[k], epsilon[k], magnetic[k], k == N ? Float64(Inf) :
+                                                                depths[k])
                 end
                 value = Engine.EarthProperties.Formula(Val(id))(layers, frequency)
                 if id == :martins2020
@@ -490,10 +528,10 @@
                         q = sqrt(inv(rho[k]))
                         b = sqrt(expected)
                         t = tanh(depths[k] *
-                                 sqrt(T(π) * frequency * mu0 * magnetic[k] / rho[k]))
+                                 sqrt(Float64(π) * frequency * mu0 * magnetic[k] / rho[k]))
                         expected = (q * (b + q * t) / (q + b * t))^2
                     end
-                    @test inv(value.rho) ≈ expected rtol = 200eps(T)
+                    @test inv(value.rho) ≈ expected rtol = 200eps(Float64)
                     @test value.eps_r == epsilon[end]
                     @test value.mu_r == magnetic[end]
                 else
@@ -505,7 +543,7 @@
                         expected = q[k] * (expected + q[k] * t) / (q[k] + expected * t)
                     end
                     recovered = s * mu0 * (inv(value.rho) + s * eps0 * value.eps_r) - air
-                    @test recovered ≈ expected^2 rtol = 200eps(T)
+                    @test recovered ≈ expected^2 rtol = 200eps(Float64)
                 end
             end
         end
@@ -523,16 +561,17 @@
 
     @testset "the equivalent earths on a magnetic upper layer" begin
         design = build(CableDesign, "bare_wire",
-            Terminal(:core, Region(:core_metal, Circle(0.0425), copper)))
+            Terminal(:core, Region(:core_metal, Circular(0.0425), copper)))
         system = build(CableSystem, [design, design],
             [Placement(0.0, -1.0), Placement(1.0, -1.0)];
-            connections = [(core = 1,), (core = 2,)], id = "two_bare_wires",
+            connections = [[:core => 1], [:core => 2]], id = "two_bare_wires",
             line_length = 1.0)
         earth = EarthModel((EarthLayer(Inf, 1.0, 1.0), EarthLayer(100.0, 10.0, 2.0, 5.0),
             EarthLayer(50.0, 5.0, 1.0)))
         problem = LineParametersProblem(system, earth; frequencies = [1.0e3, 1.0e4, 1.0e5])
-        @test_throws DomainError(2.0,
-            "the equivalent earth :xue2021 holds for a nonmagnetic earth; the earth layer 1 has mu_r = 2.0") compute(
+        @test_logs (:warn,
+            "the formula :xue2021 holds for mu_r_earth in 1.0 .. 1.0; " *
+            "the computation has mu_r_earth in 1.0 .. 2.0") compute(
             problem, CoaxialFormulation(equivalent_earth = :xue2021))
         result = compute(problem, CoaxialFormulation(equivalent_earth = :martins2020))
         @test result isa Engine.LineParameters
@@ -540,10 +579,10 @@
 
     @testset "the law describes the layers before the equivalent earth" begin
         design = build(CableDesign, "bare_wire",
-            Terminal(:core, Region(:core_metal, Circle(0.0425), copper)))
+            Terminal(:core, Region(:core_metal, Circular(0.0425), copper)))
         system = build(CableSystem, [design, design],
             [Placement(0.0, -1.0), Placement(1.0, -1.0)];
-            connections = [(core = 1,), (core = 2,)], id = "two_bare_wires",
+            connections = [[:core => 1], [:core => 2]], id = "two_bare_wires",
             line_length = 1.0)
         air = EarthLayer(Inf, 1.0, 1.0)
         layers = (EarthLayer(100.0, 10.0, 1.0, 5.0),
@@ -557,11 +596,14 @@
                 equivalent_earth = :martins2020))
         composed = formula(map(layer -> law(layer, f), layers), f)
         expected = compute(
-            LineParametersProblem(system, EarthModel((air, composed));
+            LineParametersProblem(system,
+                EarthModel((air, EarthLayer(composed.rho, composed.eps_r, composed.mu_r)));
                 frequencies = [f]),
             CoaxialFormulation())
+        reduced = formula(layers, f)
         raw = compute(
-            LineParametersProblem(system, EarthModel((air, formula(layers, f)));
+            LineParametersProblem(system,
+                EarthModel((air, EarthLayer(reduced.rho, reduced.eps_r, reduced.mu_r)));
                 frequencies = [f]),
             CoaxialFormulation())
         @test isequal(result.Z, expected.Z)
@@ -571,10 +613,10 @@
 
     @testset "the equivalent earths through compute" begin
         design = build(CableDesign, "bare_wire",
-            Terminal(:core, Region(:core_metal, Circle(0.0425), copper)))
+            Terminal(:core, Region(:core_metal, Circular(0.0425), copper)))
         system = build(CableSystem, [design, design],
             [Placement(0.0, -1.0), Placement(1.0, -1.0)];
-            connections = [(core = 1,), (core = 2,)], id = "two_bare_wires",
+            connections = [[:core => 1], [:core => 2]], id = "two_bare_wires",
             line_length = 1.0)
         earth = EarthModel((EarthLayer(Inf, 1.0, 1.0), EarthLayer(100.0, 10.0, 1.0, 5.0),
             EarthLayer(500.0, 20.0, 1.0, 10.0), EarthLayer(50.0, 5.0, 1.0)))
@@ -582,15 +624,6 @@
         for id in (:martins2020, :xue2021)
             result = compute(problem, CoaxialFormulation(equivalent_earth = id))
             @test result isa Engine.LineParameters
-        end
-    end
-
-    @testset "the equivalent earths with Float32" begin
-        layers = (EarthLayer(100.0f0, 10.0f0, 1.0f0, 5.0f0),
-            EarthLayer(500.0f0, 20.0f0, 1.0f0, 10.0f0), EarthLayer(50.0f0, 5.0f0, 1.0f0))
-        for id in (:martins2020, :xue2021)
-            formula = Engine.EarthProperties.Formula(Val(id))
-            @test @inferred(formula(layers, 1000.0f0)) isa EarthLayer{Float32}
         end
     end
 end

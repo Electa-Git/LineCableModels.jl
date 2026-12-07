@@ -1,0 +1,18 @@
+# The first entry covers the planted name that repeats a word of its module path. The second
+# names a function that has no such finding, and the check reports it as stale.
+
+[[waiver]]
+tool = "naming"
+rule = "context"
+file = "src/earth/Earth.jl"
+text = "earth_layer"
+kind = "exception"
+reason = "the planted name that the entry covers"
+
+[[waiver]]
+tool = "naming"
+rule = "context"
+file = "src/earth/Earth.jl"
+text = "mesh_build"
+kind = "exception"
+reason = "a name without the finding"

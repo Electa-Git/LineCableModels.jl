@@ -11,31 +11,31 @@ Magnetic term of the series impedance across an annular dielectric layer, from t
 between its radii [Ametani1980, Ametani2015b](@cite):
 
 ```math
-z = \\frac{s \\mu_0 \\mu_r}{2 \\pi} \\ln \\frac{r_\\mathrm{ex}}{r_\\mathrm{in}},
+z = \\frac{\\hat{z}}{2 \\pi} \\ln \\frac{r_\\mathrm{ex}}{r_\\mathrm{in}},
 ```
 
-where ``s`` is the complex frequency \\[1/s\\], ``r_\\mathrm{in}`` and
-``r_\\mathrm{ex}`` are the inner and outer radii of the layer \\[m\\], and ``\\mu_r`` is its
-relative permeability \\[dimensionless\\]. The constant ``\\mu_0`` is
-[`μ₀`](@ref). The term is zero when ``r_\\mathrm{in}`` is zero or equals
-``r_\\mathrm{ex}``.
+where ``\\hat{z}`` is the impedivity of the layer \\[Ω/m\\], and ``r_\\mathrm{in}`` and
+``r_\\mathrm{ex}`` are its inner and outer radii \\[m\\]. The calculation returns zero at
+``r_\\mathrm{in} = 0`` and evaluates the expression otherwise. At ``r_\\mathrm{in} = r_\\mathrm{ex}``, the expression has value zero.
 
 ### Callable
 
-`formula(r_in, r_ex, μ_r, s)` returns ``z`` \\[Ω/m\\].
+`formula(r_in, r_ex, ẑ)` returns ``z`` \\[Ω/m\\].
 
 - `r_in`: inner radius \\[m\\].
 - `r_ex`: outer radius, in \\[m\\].
-- `μ_r`: relative permeability \\[dimensionless\\].
-- `s`: complex frequency, `j 2π f` \\[1/s\\].
+- `ẑ`: impedivity of the layer \\[Ω/m\\].
+
+Above order 0, the layer is a loaded line at each order `n`, the form that every formula of the
+family takes from `AbstractInsulationImpedance`. The option `order`, default 0, is the
+highest harmonic order of the field around each member of an interior for the impedances.
 """
 module InsulationImpedance
 
 using DocStringExtensions: TYPEDEF, TYPEDFIELDS, TYPEDSIGNATURES
-import ...Commons: defaults
+import ...Commons: defaults, validate
 using ...Commons: FormulationOptions
 using ..Engine: AbstractInsulationImpedance
-using ..Engine: μ₀
 
 export Formula, FORMULAS
 
@@ -47,7 +47,7 @@ $(TYPEDEF)
 
 Represent a magnetic series-impedance formula for an annular dielectric.
 Its options form a record of type `FormulationOptions{Formula{ID}}`, with `ID` the formula
-identifier.
+identifier. Formulas of one identifier are equal when their options are equal.
 
 $(TYPEDFIELDS)
 """

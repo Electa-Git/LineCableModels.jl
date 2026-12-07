@@ -1,113 +1,57 @@
 """
 $(TYPEDEF)
 
-Represent one region as a cable or a system places it: its declaration and its resolved
-cross-section.
+Describe one cable by its resolved parts and the regions that they place. The resolved
+parts stay in `tree`, where a copy of a repeat and a component of an enclosure lie in their
+own frames. Its tables map the regions to terminals and to the copies of repeats. Each table
+row holds resolved values in the floating type `T`, to which numbers from shapes and
+materials promote. The resolved shapes of all regions are in `T`.
 
 $(TYPEDFIELDS)
 """
-struct PlacedRegion{R <: Region, S <: AbstractShape}
-    "Declared region."
-    source::R
-    "Resolved cross-section in the frame of the cable or the system that places the region."
-    shape::S
-    function PlacedRegion(source::R, shape::S) where {R <: Region, S <: AbstractShape}
-        return new{R, S}(source, shape)
-    end
-end
-
-"""
-$(TYPEDEF)
-
-Describe one cable by its declared parts and the regions that they resolve to, with tables
-that map the regions to terminals, sub-cables, repeats, lays, compactions and fills. Each
-table row holds resolved values in the floating type `T`, to which numbers from shapes and
-materials promote. A row exists only for a fact that holds. The declarations stay in `tree`.
-The resolved shapes of all regions are in `T`.
-
-$(TYPEDFIELDS)
-"""
-struct CableDesign{
-    T <: Real,
-    O <: AbstractCablePart,
-    V <: AbstractVector{<:PlacedRegion},
-    B <: AbstractShape
-}
+struct CableDesign{T <: Real}
     "Name of the cable."
     id::String
-    "Declared parts, as given to [`build`](@ref)."
-    tree::O
+    "Assembly of the resolved parts, from the inside out. Each terminal contains its conductor alone."
+    tree::Assembly{T}
     "Placed regions, from the inside out. Together they cover the cross-section."
-    regions::V
+    regions::Vector{CablePart{T}}
     "Outline of the cable."
-    outer::B
-    """
-    Terminals, each as `(name, scope, regions)`, in the order of their first region. A row
-    gives the declared name and the regions of the terminal. Its scope lists the copies that
-    contain the terminal as `(repeat, copy)` rows, from the outermost, and it is empty for a
-    terminal of the cable's own scope.
-    """
+    outer::AbstractShape{T}
     terminals::Vector{@NamedTuple{
-        name::Symbol, scope::Vector{@NamedTuple{repeat::Int, copy::Int}},
+        name::Symbol, scope::Vector{Int},
         regions::Vector{Int}}}
-    """
-    Sub-cables, each as `(at, regions, members)`: its placement, its own regions and the
-    rows of the sub-cables inside it. Row 1 is the cable.
-    """
-    assemblies::Vector{@NamedTuple{
-        at::Placement{T}, regions::Vector{Int}, members::Vector{Int}}}
     "Repeats, each as `(placements, copies)`: the placement and the regions of each copy."
     repeats::Vector{@NamedTuple{
         placements::Vector{Placement{T}}, copies::Vector{UnitRange{Int}}}}
-    """
-    Lays, each as `(repeat, radii, pitches, overlengths, axis)`. A row gives the row of the
-    laid repeat and the point that its copies wind about \\[m\\]. For each copy, it gives the
-    lay radius \\[m\\], the pitch signed by the handedness \\[m\\] and the overlength
-    \\[dimensionless\\].
-    """
-    lays::Vector{@NamedTuple{
-        repeat::Int, radii::Vector{T}, pitches::Vector{T}, overlengths::Vector{T},
-        axis::Tuple{T, T}}}
-    """
-    Compactions, each as `(repeat, factor)`: the row of a compacted repeat and its area
-    factor \\[dimensionless\\].
-    """
-    compactions::Vector{@NamedTuple{repeat::Int, factor::T}}
-    """
-    Fills, each as `(region, contents)`: the fill region of an enclosure and the regions
-    inside it. A fill whose conductive contents all belong to one terminal is interstitial
-    to that conductor.
-    """
-    fills::Vector{@NamedTuple{region::Int, contents::Vector{Int}}}
-    function CableDesign{T}(id::String, tree::O, regions::V, outer::B,
-            terminals::AbstractVector{<:NamedTuple},
-            assemblies::AbstractVector{<:NamedTuple},
-            repeats::AbstractVector{<:NamedTuple}, lays::AbstractVector{<:NamedTuple},
-            compactions::AbstractVector{<:NamedTuple},
-            fills::AbstractVector{<:NamedTuple}) where {
-            T <: Real, O <: AbstractCablePart, V <: AbstractVector{<:PlacedRegion},
-            B <: AbstractShape}
-        return validate(new{T, O, V, B}(id, tree, regions, outer, terminals, assemblies,
-            repeats, lays, compactions, fills))
+    function CableDesign{T}(id::String, tree::Assembly{T},
+            regions::Vector{CablePart{T}}, outer::AbstractShape{T},
+            terminals::Vector{@NamedTuple{
+                name::Symbol, scope::Vector{Int}, regions::Vector{Int}}},
+            repeats::Vector{@NamedTuple{
+                placements::Vector{Placement{T}}, copies::Vector{UnitRange{Int}}}}
+    ) where {T <: Real}
+        return validate(new{T}(id, tree, regions, outer, terminals, repeats))
     end
 end
 
 Base.eltype(::CableDesign{T}) where {T} = T
 
 # The regions cover the outline of the cable, and each conductive region has a terminal.
-function validate(design::CableDesign)
-    covered = sum(placed -> area(placed.shape), design.regions)
-    outline = area(design.outer)
+function validate(design::CableDesign{T}) where {T <: Real}
+    covered = sum(placed -> area(placed.shape)::T, design.regions)
+    outline = area(design.outer)::T
     isapprox(covered, outline; rtol = sqrt(eps(float(outline)))) ||
         throw(DomainError(covered,
             "the regions of the cable $(design.id) must cover its outline of " *
             "$outline m²: a gap or an overlap lies between its parts"))
-    conductive = [index
-                  for (index, placed) in pairs(design.regions)
-                  if placed.source.material isa Material{<:Real, :conductor}]
-    assigned = [index for row in design.terminals for index in row.regions]
+    assigned = falses(length(design.regions))
+    for row in design.terminals
+        assigned[row.regions] .= true
+    end
     loose = unique([design.regions[index].source.tag
-                    for index in setdiff(conductive, assigned)])
+                    for index in findall(!, assigned)
+                    if design.regions[index].source.material isa CONDUCTOR])
     isempty(loose) || throw(ArgumentError(
         "the conductive regions $loose of the cable $(design.id) must lie inside a " *
         "Terminal, which names their terminal"))
@@ -117,10 +61,12 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Build the cable `id` from its parts. The parts resolve from the center of the cable outward
-into placed regions. Each node of the declaration records its facts in the tables of the
-design, such as the conductive regions of a terminal or the copies of a repeat. The cable is
-the one sub-cable of its design, at the origin.
+Build the cable `id` from its parts. The parts are one [`Assembly`](@ref), the unit of
+cable, and they resolve from the center of the cable outward into placed regions. The
+design keeps the resolved assembly, and its tables list the conductive regions of each
+terminal and the copies of each repeat. The cable is the first sub-cable of its design, at
+the origin. Each component of an enclosure and each copy of a repeated part other than a
+region is a sub-cable inside it.
 
 # Arguments
 
@@ -135,26 +81,50 @@ the one sub-cable of its design, at the origin.
 
 - Throws `ArgumentError` when no part is given or when a conductive region lies outside
   every [`Terminal`](@ref).
+- Throws `ArgumentError` when a [`Terminal`](@ref) contains no conductive region, or when a
+  [`Group`](@ref) contains a terminal.
 - Throws `DomainError` when a part overlaps the part inside it or leaves a gap around it, or
-  when a region leaves its enclosure.
+  when a region leaves its group or its enclosure.
 """
-function build(::Type{CableDesign}, id::AbstractString, parts::AbstractCablePart...)
-    tree = Stack(parts...)
-    described = resolve(EmptyBoundary(), tree)
-    T = mapreduce(
-        placed -> promote_type(eltype(placed.shape), eltype(placed.source.material)),
-        promote_type, described.regions)
-    regions = [PlacedRegion(placed.source, map(x -> convert(T, x), placed.shape))
-               for placed in described.regions]
-    cable = (
-        at = Placement(zero(T), zero(T)), regions = collect(eachindex(regions)),
-        members = Int[])
-    return CableDesign{T}(
-        String(id), tree, regions, map(x -> convert(T, x), described.outer),
-        described.terminals, [cable], described.repeats, described.lays, NamedTuple[],
-        described.fills)
+function build(::Type{CableDesign}, id::AbstractString,
+        parts::Vararg{AbstractCablePart, N}) where {N}
+    return build(CableDesign, id, Assembly(parts...))
+end
+# The parts of a design have one number type, to which their numbers promote with `Float64`.
+# The type of the assembly records the type that they promote to.
+function build(::Type{CableDesign}, id::AbstractString, assembly::Assembly{S}) where {S <:
+                                                                                      Real}
+    T = promote_type(Float64, S)
+    regions = CablePart{T}[]
+    declared = convert(AbstractCablePart{T}, assembly)::Assembly{T}
+    resolved = resolve(EmptyBoundary(), declared, regions)
+    return CableDesign(String(id), resolved.first::Assembly{T},
+        resolved.second::AbstractShape{T}, regions)
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Describe the cable `id` by its resolved parts `tree`, its outline `outer` and its placed
+regions `regions`, from the inside out. The rows of the tables come from one walk of `tree`.
+The cable is the first sub-cable.
+"""
+function CableDesign(id::String, tree::Assembly{T},
+        outer::AbstractShape{T}, regions::Vector{CablePart{T}}) where {T <: Real}
+    rows = resolve(
+        (placed = regions, regions = sizehint!(CablePart{T}[], length(regions)),
+            conductive = Int[],
+            terminals = @NamedTuple{
+                name::Symbol, scope::Vector{Int}, regions::Vector{Int}}[],
+            scopes = [1],
+            repeats = @NamedTuple{
+                placements::Vector{Placement{T}}, copies::Vector{UnitRange{Int}}}[]),
+        [1], tree)
+    return CableDesign{T}(id, tree, regions, outer, rows.terminals, rows.repeats)
 end
 
 function Base.map(f, design::CableDesign)
-    return build(CableDesign, design.id, map.(f, design.tree.items)...)
+    tree = map(f, design.tree)
+    return CableDesign(design.id, tree, map(f, design.outer),
+        CablePart{eltype(tree)}[map(f, placed) for placed in design.regions])
 end

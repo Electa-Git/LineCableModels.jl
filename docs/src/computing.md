@@ -37,6 +37,7 @@ each slot and the other formulas that the slot admits.
 | `resistivity` | `Resistivity` | `:linear` | | resistivity of the conductors at the temperature |
 | `earth_properties` | `EarthProperties` | `:constant` | `:alipio2014`, `:cigre2019`, `:datsios2019`, `:longmire1975`, `:messier1985`, `:portela1999`, `:scott1967`, `:visacro1987`, `:visacro2012` | properties of each earth layer |
 | `equivalent_earth` | `EarthProperties` | `:bottommost` | `:martins2020`, `:xue2021` | equivalent earth of the layers below the air |
+| `modes` | `Modes` | none, `()` | `:chrysochos2014`, `:fan2009`, `:vieira2026`, `:wedepohl1996` | continuation of the modes from one frequency to the next |
 
 An earth slot records one formula per domain of a pair of cables:
 
@@ -69,13 +70,56 @@ buried system refuses it. The remaining keywords are the options of the formulat
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `Γ` | `0` | longitudinal wavenumber in 1/m, one value or one per frequency |
 | `bundle` | `true` | merge the conductors that share a positive connection index |
 | `kron` | `true` | remove the conductors of connection index zero by [`eliminate!`](@ref) |
 | `transposition` | `false` | apply the ideal cyclic transposition |
 
-A nonzero `Γ` needs a formula that reads it in each place of both earth slots, and the
-constructor refuses any other.
+A formula declares the range of each quantity that it applies to: `:carson1926` applies to an
+earth of relative permeability 1. A computation with a value outside a range warns once for
+each formula and quantity, and computes.
+
+The formulas `:martins2026`, `:martins2024`, `:xue2018` and `:pettersson1999` read the
+longitudinal wavenumber Γ of the fields along the line, in 1/m. Each takes the prescribed
+wavenumber as its option `Γ`. One value holds at every frequency, as in
+`earth_impedance = :martins2026 => (Γ = 1e-3im,)` with the same formula in `earth_admittance`.
+A medium, written as the
+[`EarthLayer`](@ref) of its resistivity, relative permittivity and relative permeability, gives
+its propagation constant at each frequency. `Γ = EarthLayer(Inf, 1.0, 1.0)` is the wavenumber
+of the air, `jω/c`.
+
+The earth formulas of one formulation prescribe the same wavenumber. Where none prescribes one,
+the computation takes `Γ = 0`. With a formula in the slot `modes`, the computation solves `Γ`
+of each mode instead, as the section [Results](@ref) states.
+
+Cores inside a pipe are close to each other and to its wall. The field around each core then
+varies around its axis, and harmonic orders above 0 describe that variation. The formulas that
+compute at an order take the highest one as their option `order`, default 0. The impedances
+take the order of `internal_impedance` and of `insulation_impedance`, which are equal. The
+potential coefficients take the order of `shunt`, which converges more slowly:
+
+```julia
+CoaxialFormulation(internal_impedance = :schelkunoff1934 => (order = 20,),
+    insulation_impedance = :ametani1980 => (order = 20,), shunt = :series => (order = 40,))
+```
+
+The formula `:wedepohl1973` computes at order 0 alone and has no option `order`. The orders
+enter the interior of a bore alone. Between separate cables, such as three single cores in
+trefoil, the earth formulas take each cable as a current on its axis. That leaves out the
+proximity of the cables at every order.
+
+The current and the charge of each conductor are then symmetric about its axis. The
+finite-element formulation computes how they crowd toward the other conductors and toward the
+earth. Its rows depart further from the coaxial ones as the frequency rises. They also depart
+further as the radius grows relative to the spacing and to the height or depth. The table gives
+the largest departure for a pair of bare copper conductors 1 m apart. Both formulations compute
+the overhead pairs at 1 kHz and 100 MHz, and the buried pair at each decade from 0.1 Hz to
+100 MHz.
+
+| Pair | Radius | Spacing over radius | Largest departure, at 100 MHz |
+| --- | --- | --- | --- |
+| 1 m above an earth of 100 Ω·m | 4.25 cm | 23.5 | 0.45 % of an entry of `Z` or `Y` |
+| 1 m above an earth of 100 Ω·m | 8.5 cm | 11.8 | 2.0 % of an entry of `Z` or `Y` |
+| 1 m deep in an earth of 1000 Ω·m, relative permittivity 10 | 8.5 cm | 11.8 | 3.70 % in `Y` and 2.81 % in `Z`, as the relative errors of [Finite element solver](fem.md#Accuracy) |
 
 The macro [`@formulation`](@ref) writes a formulation as a block, one keyword per line, and the
 tags [`@air`](@ref), [`@earth`](@ref) and [`@mixed`](@ref) write a selection per domain. The macro
@@ -159,9 +203,121 @@ fields:
 
 Each row is labeled as `cable:<i>:<terminal>`, where `i` is the index of the cable in the
 system and `terminal` is the name of the terminal. The label of a bundle joins the labels of
-its terminals with `+`. With `trace = true`, the trace of [`LCMBackend`](@ref) contains `Zin`
-in Ω/m and `Pin` in m/F per conductor, and `Zg` in Ω/m and `Pg` in m/F per cable, each with
-one slice per frequency. Otherwise, the four arrays are empty.
+its terminals with `+`.
+
+With `trace = true`, the trace contains six arrays, each with one slice per frequency. `Z`
+in Ω/m and `P` in m/F are the matrices per conductor before the bundle and Kron reductions.
+`Zin` in Ω/m and `Pin` in m/F are the matrices inside the cables, per conductor. `Zg` in Ω/m
+and `Pg` in m/F are the matrices of the earth return, per cable. [`GmshBackend`](@ref) keeps
+`Z` and `P` alone. Otherwise, the six arrays are empty.
+
+With a formula in the slot `modes`, the result is a [`PropagationParameters`](@ref) object, the
+line in its modes:
+
+| Field | Meaning | Unit |
+| --- | --- | --- |
+| `parameters` | the `LineParameters` at the frequencies where the modes form them | |
+| `frequencies` | frequencies of interest | Hz |
+| `roots` | the modes, with `Γ` (1/m) by mode and frequency and `Ti` by conductor, mode and frequency | |
+| `Yc` | characteristic admittance by row, column and frequency of `parameters` | S |
+| `H` | propagation of the currents over the length, by row, column and frequency of `parameters` | |
+
+The prescription of the earth formulas sets the modal condition. Under a written `Γ`, `Z` and
+`Y` are those of the point at each frequency, and the modes are the eigenpairs of `Y Z`. Where
+the formulas prescribe none, each mode solves the modal equation with its own `Γ`. The solved
+modes then give `Z` and `Y` wherever they form a pair, and `parameters` leaves out each other
+frequency. `roots` still stores the roots that the solve found there. An entry is NaN where
+its search did not find a root. The finite-element formulation takes the slot `modes` too,
+with the same prescription in its own option `Γ`.
+
+Where the loop solves `Γ`, the slot takes `:fan2009`, which matches eigenpairs by their
+vectors. The other three formulas continue eigenvalues of `Y Z` and serve a written `Γ`
+alone. A computation that solves `Γ` refuses them before it runs.
+
+`roots` holds the modes of the line, one per conductor, and `Yc`, `H`, [`alpha`](@ref),
+[`beta`](@ref) and [`velocity`](@ref) read them. The page on the matrices of the engine
+describes them.
+
+The current of the pair that the solved modes form is a sum of the currents of the modes. The
+current of the line also has a part that flows in the field of the air and of the earth,
+outside every mode. That part grows where the root of a mode lies near the propagation constant
+of the air or of the earth. There the pair departs from the line.
+
+The table compares the two currents on an infinite line of two copper conductors 1 m apart.
+The conductors have a radius of 1 cm or 8.5 cm, and the earth a resistivity of 0.1 Ω·m to
+1000 Ω·m. A series source at one point launches one mode alone. The departure is the relative
+difference of the two currents in amplitude and phase. It is the larger of its values at one
+and at two attenuation lengths of the mode. Each cell gives the median and the largest
+departure in its band.
+
+| Mode | 0.1 Hz to 100 kHz | 1 MHz to 10 MHz | 100 MHz |
+| --- | --- | --- | --- |
+| a conductor above the earth | 2.1e-10, 1.5e-3 | 3.1e-3, 0.84 | 0.55, 33 |
+| a coated conductor in the earth | 4.8e-9, 0.016 | 0.049, 0.31 | 0.20, 1.2 |
+| a bare conductor in the earth, without net current | 3.6e-6, 0.20 | 0.023, 0.80 | 0.13, 0.80 |
+| a bare conductor in the earth, with net current | 0.045, 0.66 | 0.28, 0.92 | 0.59, 0.99 |
+
+The mode with net current of a bare conductor in the earth departs by at least 0.019 at every
+frequency.
+
+Along the line, the radiation of a source of finite length decays algebraically and eventually
+dominates its field [Kuester1978](@cite). The discrete modes give the current of the
+conductors at low frequency [Bridges1988](@cite). At higher frequencies the current also needs
+the other parts of the spectrum. At 100 MHz the current of a wire 0.125 λ above the earth has
+four parts of comparable size [Olsen1976](@cite). Two of them nearly cancel in phase.
+
+A mode whose root lies close to the branch point of the air is a mode of guided radiation
+[Olsen2000](@cite). As the height grows, its root approaches that branch point and is no longer
+a pole in the limit [Olsen1978](@cite). For the band from 1 MHz to 10 MHz, these references give
+criteria of validity alone.
+
+Pawlik studies a bare wire 1.2 m deep in an earth of 50 Ω·m [Pawlik2021](@cite). At 100 Hz the
+line mode is within 5 % of the total current up to 65 m from the source. It is within 10 % up
+to 750 m. At 100 kHz the total current needs the other parts of the spectrum at every distance.
+These figures compare magnitudes, where the table compares amplitude and phase.
+
+For a bare cable, the root of the discrete mode approaches the branch point of the earth as the
+depth grows [Bridges1992](@cite). For a bare conductor in the earth, the continuous spectrum is
+part of the current at every frequency [Pawlik2020](@cite). Theethayi and coworkers drive bare
+wires 2 m deep by a pulse [Theethayi2008](@cite). On wires of 200 m and 600 m, the currents of
+the line model and of a full-wave model differ little. On a wire of 40 m the line model gives a
+current 30 % larger.
+
+For a covered conductor in the same earth, the line mode is within 2 % up to 1.3 km at 1 MHz
+[Pawlik2021](@cite). At 100 MHz it is valid up to 4.2 m from the source. For
+an insulated conductor, the continuous spectrum is part of the current at high frequencies
+[Pawlik2020](@cite). Away from the source, the discrete mode of an insulated cable gives most of
+its current [Bridges1995](@cite), [Bridges1992](@cite). No reference studies the mode without
+net current of a bare pair alone.
+
+A bare conductor in the earth at low frequency is a case where the solved modes do not form a
+pair. Its current flows out radially along the line. A mode with net current returns through remote earth, and its decay
+rate changes along the line. Its root is then not a propagation constant of the line.
+
+At that root, the imaginary part of `Γ²` over the square of the propagation constant of the
+earth is below −2.5. A mode
+without net current, such as the odd mode of a symmetric pair, keeps its field between the
+conductors and stays a mode. The method of `solve!` on the solved
+modes states the test.
+
+[`LCMBackend`](@ref) reads four controls of the loop. They are options of a formulation with
+modes, and a computation without modes refuses them as unknown options:
+
+- `max_evals`: the largest number of evaluations of the modal matrix in one search,
+- `rtol`: the largest relative distance of a solved `Γ²` from its root, and the largest
+  relative residual of an accepted mode,
+- `step_rtol`: the largest distance of a mode from its predictor in an accepted step,
+- `max_halvings`: the largest number of halvings of the step of a mode.
+
+The distance of a solved `Γ²` from its root is relative to its distance from the nearer of the
+`γ²` of the air and of the earth.
+
+With `trace = true`, the field `trace` of the record keeps the steps of the loop by mode and
+frequency: `relative_step`, `evaluations`, `halvings` and `accepted`.
+
+At a frequency of `parameters`, [`alpha`](@ref) returns the attenuation constant of each
+mode, [`beta`](@ref) its phase constant and [`velocity`](@ref) its phase velocity. At any
+other frequency, they return those parts of the root.
 
 ## Options
 
@@ -178,8 +334,9 @@ LineCableModels.defaults(CoaxialFormulation)
 
 ## Reference systems
 
-The test suite includes six reference systems, whose line parameters computed by the
-analytical and finite-element formulations are stored in `test/references/`:
+The test suite includes eighteen reference systems, whose line parameters computed by the
+analytical and finite-element formulations are stored in `test/references/`. The file
+`test/references/problems.jl` defines eleven of them:
 
 - `two_bare_wires`: two copper wires with a radius of 42.5 mm, buried at 1 m depth with a
   horizontal spacing of 1 m, in a homogeneous earth of 0.1 Ω·m.
@@ -190,11 +347,42 @@ analytical and finite-element formulations are stored in `test/references/`:
 - `overhead_bare_wires`: the two bare wires at a height of 1 m above an earth of 0.1 Ω·m.
 - `mixed_bare_wires`: the two bare wires with one placed above the earth and the other
   buried.
+- `one_bare_wire`: one bare copper wire with a radius of 42.5 mm, at a height of 10 m above
+  an earth of 0.1 Ω·m.
+- `one_insulated_sector`: one aluminum sector core with its PVC insulation and a PVC jacket,
+  buried at 1 m depth in a homogeneous earth of 100 Ω·m.
+- `milliken_solid_segments`: one 220 kV cable with a core of six solid aluminum segments,
+  buried at 1 m depth in the same earth.
+- `three_insulated_sectors`: one 1 kV cable of three aluminum sectors and 30 copper neutral
+  wires, buried at 1 m depth in the same earth.
+- `three_cores_steel_pipe`: one 36 kV pipe-type cable of three round aluminum cores in a
+  steel pipe, buried at 1 m depth in the same earth.
+
+The other seven are systems of single-core cables in an earth of 100 Ω·m, each defined in
+the file `problem.jl` of its folder. The last one has two cables, and the others three:
+
+- `cable_30kv_630mm2_trefoil`: 18/30 kV cables with a solid aluminum core and a copper
+  screen, in trefoil.
+- `cable_30kv_na2xs2y_630mm2_trefoil`: 18/30 kV cables with a stranded aluminum core and a
+  screen of copper wires, in trefoil.
+- `cable_132kv_630mm2_flathor`: 132 kV cables with a stranded copper core and a screen of
+  copper wires, in a row.
+- `cable_18kv_1000mm2_trefoil`: 18 kV cables with a stranded aluminum core and a screen of
+  copper wires, in trefoil.
+- `cable_380kv_2000mm2_flatver`: 380 kV cables with a stranded copper core and a screen of
+  copper wires, in a column.
+- `cable_220kv_milliken_1x2500_252_trefoil`: 220 kV cables with a core of six segments of
+  pressed wires and a screen of copper wires, in trefoil.
+- `cable_640kv_2000mm2_bipole`: 640 kV cables with a core of pressed copper wires and a lead
+  screen, 1 m apart.
+
+The 132 kV, 18 kV, 380 kV and 640 kV cables have an aluminum tape under the jacket. The README of `test/references/`
+describes each system.
 
 The validation consists of comparing the analytical and finite-element formulations on these
-systems. The analytical results of the package agree with the reference values of `Z` and
-`Y` within 1e-9 of the largest diagonal entry at each frequency, with `Zin` and `Pin` within
-1e-12 and `Zg` and `Pg` within 1e-9. The finite-element results are compared with the
+systems. The analytical results of the package agree with the reference values of `Z`, `Y`,
+`Zin`, `Pin`, `Zg` and `Pg` within 1e-12 of the largest diagonal entry at each frequency.
+The finite-element results are compared with the
 analytical ones by means of the relative errors defined in [Finite element solver](fem.md#Accuracy),
 at an accuracy level of 1 %. For each earth-return formula, the README of `test/references/`
 gives its frozen results on the systems that it treats and their deviation from those of

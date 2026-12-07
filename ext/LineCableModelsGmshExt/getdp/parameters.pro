@@ -1,250 +1,286 @@
 // Shared real constants for exp(j omega t - Gamma z). Both native parsers
-// evaluate these expressions. Julia supplies physical inputs and controls.
-// Native measurement sampling control. No conductor-interior size law.
-If(!Exists(MeasurementLineSizeFactor)) MeasurementLineSizeFactor = .25; EndIf
-If(MeasurementLineSizeFactor <= 0 || MeasurementLineSizeFactor > 1)
-  Error("MeasurementLineSizeFactor must be in (0,1]");
-EndIf
-If(!Exists(FrequencyIndex)) FrequencyIndex = 1; EndIf
-If(FrequencyIndex < 1 || FrequencyIndex > FrequencyCount || Floor[FrequencyIndex] != FrequencyIndex)
-  Error("Select an exported frequency case");
-EndIf
-FrequencyHz = Frequencies(FrequencyIndex-1);
-GammaRe = GammaReValues(FrequencyIndex-1);
-GammaIm = GammaImValues(FrequencyIndex-1);
+// evaluate these expressions. Julia supplies physical inputs and controls, each within its range.
+// Size of the measurement lines relative to the exterior. No conductor-interior size law.
+MeasurementLineSizeFactor = .25;
+// The command line of a process gives its sample. FrequencyHz is the frequency [Hz]. GammaRe and GammaIm are the
+// real and the imaginary part of the longitudinal wavenumber [1/m]. EarthSigma [S/m], EarthEpsR and EarthMuR are
+// the conductivity, the relative permittivity and the relative permeability of the equivalent earth.
+// SampleIndex labels the output files.
+
+// KappaRe_0, KappaIm_0, KappaRe_1 and KappaIm_1 are the transverse wavenumbers of the air and of the earth [1/m].
+// The native files continue a sample that gives them.
+Continued = Exists(KappaRe_0);
 
 // Geometry arithmetic and numerical sizing are native responsibilities.
-If(FrequencyHz <= 0 || DomainSizeFactor <= 0 || MeshSizeFactor <= 0 || ExteriorMeshSizeFactor < 1 || InterfaceRefinementFactor < 1)
-  Error("Frequency and physical mesh controls must be positive; exterior/interface factors must be at least one");
-EndIf
-// Guard CLI and ONELAB edits as well as Julia-generated controls.
-If(PhysicalVolumeQuadrature < 3 || (PhysicalVolumeQuadrature != 3 && PhysicalVolumeQuadrature != 4 && PhysicalVolumeQuadrature != 7 && PhysicalVolumeQuadrature != 12 && PhysicalVolumeQuadrature != 13))
-  Error("PhysicalVolumeQuadrature must be 3, 4, 7, 12 or 13 (at least 3)");
-EndIf
-If(VolumeQuadrature != 4 && VolumeQuadrature != 7 && VolumeQuadrature != 12 && VolumeQuadrature != 13)
-  Error("VolumeQuadrature must be 4, 7, 12 or 13");
-EndIf
-If(PmlQuadrature != 4 && PmlQuadrature != 9 && PmlQuadrature != 16)
-  Error("PmlQuadrature must be 4, 9 or 16");
-EndIf
-If(PmlQuadrangles != 0 && PmlQuadrangles != 1) Error("PmlQuadrangles must be 0 or 1"); EndIf
-If(ThinLayerStrips != 0 && ThinLayerStrips != 1) Error("ThinLayerStrips must be 0 or 1"); EndIf
-FEMPositiveFactors() = {DomainSizeFactor,MeshSizeFactor,ExteriorMeshSizeFactor,InterfaceRefinementFactor,
-  PmlSideThicknessFactor,PmlTopThicknessFactor,PmlBottomThicknessFactor,
-  ConductorGeometryTolerance,ConductorSkinDepthElements,ConductorMeshGrowth,ConductorSkinDepths};
-For FEMFactor In {0:#FEMPositiveFactors()-1}
-  If(!(FEMPositiveFactors(FEMFactor) > 0 && FEMPositiveFactors(FEMFactor) <= 1.7976931348623157e308))
-    Error("Native mesh factors must be finite and positive");
-  EndIf
-EndFor
 FEMOmega = 2*Pi*FrequencyHz;
-FEMLayoutRadius = 5;
+// The constitutive law of each material group, by its name in the formulation. Its file gives the admittivity
+// of the group [S/m] at the frequency from the properties of the material. Both parsers read it.
+For material In {1:NumMaterialRegions}
+  Include StrCat["constitutive/", MaterialConstitutive~{material}, ".pro"];
+  MaterialMu~{material} = Mu0*MaterialMuR(material-1);
+EndFor
+FEMLayoutRadius = 0;
 For cable In {0:NumCables-1}
-  FEMLayoutRadius = Max[FEMLayoutRadius,Sqrt[(CableX(cable)-Xcenter)^2+CableY(cable)^2]+CableRadius(cable)];
+  FEMLayoutRadius = Max[FEMLayoutRadius,2*Sqrt[(CableX(cable)-Xcenter)^2+CableY(cable)^2]+CableRadius(cable)];
   For other In {cable+1:NumCables-1}
     FEMLayoutRadius = Max[FEMLayoutRadius,2*Sqrt[(CableX(cable)-CableX(other))^2+(CableY(cable)-CableY(other))^2]];
   EndFor
 EndFor
-For direction In {0:2}
-  FEMLayers() = {PmlSideLayers,PmlTopLayers,PmlBottomLayers};
-  FEMGrading() = {PmlSideGrading,PmlTopGrading,PmlBottomGrading};
-  FEMThicknessFactor() = {PmlSideThicknessFactor,PmlTopThicknessFactor,PmlBottomThicknessFactor};
-  If(FEMLayers(direction) < 1 || FEMLayers(direction) > 2147483646 || FEMLayers(direction) != Floor[FEMLayers(direction)] || !(FEMGrading(direction) >= 0 && FEMGrading(direction) <= 1.7976931348623157e308) || FEMThicknessFactor(direction) <= 0)
-    Error("PML intervals must be positive integers; grading nonnegative and relative thickness positive");
-  EndIf
-EndFor
-If(PmlReflection <= 0 || PmlReflection >= 1) Error("PML reflection must lie strictly between zero and one"); EndIf
+FEMLayers() = {PmlSideLayers,PmlTopLayers,PmlBottomLayers};
 
-FEMOmega = 2*Pi*FrequencyHz;
-FEMMediumSigma() = {AirSigma, EarthSigma(FrequencyIndex-1)};
-FEMMediumEpsilon() = {AirEpsilon, EarthEpsilon(FrequencyIndex-1)};
-FEMMediumMu() = {AirMu, EarthMu(FrequencyIndex-1)};
-// Crash guard: cap finite-PML strengths at ten times the Gamma=0 calibration.
-// This sizing floor does not qualify near-cutoff conductance or change q^2.
-PmlSizingFloor = 0.1;
+FEMMediumYRe() = {AirSigma, EarthSigma};
+FEMMediumYIm() = {FEMOmega*(Eps0*AirEpsR), FEMOmega*(Eps0*EarthEpsR)};
+FEMMediumMu() = {Mu0*AirMuR, Mu0*EarthMuR};
 For medium In {0:1}
-  FEMBaseRe = -FEMOmega^2*FEMMediumMu(medium)*FEMMediumEpsilon(medium);
-  FEMBaseIm = FEMOmega*FEMMediumMu(medium)*FEMMediumSigma(medium);
+  FEMBaseRe = -FEMOmega*FEMMediumMu(medium)*FEMMediumYIm(medium);
+  FEMBaseIm = FEMOmega*FEMMediumMu(medium)*FEMMediumYRe(medium);
   FEMBaseAbs = Sqrt[FEMBaseRe^2+FEMBaseIm^2];
   FEMBaseB~{medium} = Sqrt[(FEMBaseAbs-FEMBaseRe)/2];
   FEMBaseA~{medium} = FEMBaseIm/(2*FEMBaseB~{medium});
-  FEMRootDRe = FEMBaseRe-GammaRe^2+GammaIm^2;
-  FEMRootDIm = FEMBaseIm-2*GammaRe*GammaIm;
-  FEMRootDAbs = Sqrt[FEMRootDRe^2+FEMRootDIm^2];
-  // Compute the larger root component directly, then obtain the smaller
-  // component from 2*a*b = Im(q^2), avoiding cancellation near an axis.
-  If(FEMRootDRe >= 0)
-    FEMRootA~{medium} = Sqrt[(FEMRootDAbs+FEMRootDRe)/2];
-    If(FEMRootA~{medium} == 0)
-      FEMRootB~{medium} = 0;
-    Else
-      FEMRootB~{medium} = FEMRootDIm/(2*FEMRootA~{medium});
-    EndIf
+  // Continued: the transverse wavenumber of the medium at the point of the solve, as the command line gives it.
+  // Otherwise the wavenumber of the prescribed Gamma.
+  If(Continued)
+    FEMKappaA~{medium} = KappaRe~{medium};
+    FEMKappaB~{medium} = KappaIm~{medium};
   Else
-    FEMRootB~{medium} = Sqrt[(FEMRootDAbs-FEMRootDRe)/2];
-    // This stable component evaluation initially gives Im(q) >= 0.
-    FEMRootA~{medium} = FEMRootDIm/(2*FEMRootB~{medium});
+    FEMKappaDRe = FEMBaseRe-GammaRe^2+GammaIm^2;
+    FEMKappaDIm = FEMBaseIm-2*GammaRe*GammaIm;
+    FEMKappaDAbs = Sqrt[FEMKappaDRe^2+FEMKappaDIm^2];
+    // Compute the larger root component directly, then obtain the smaller
+    // component from 2*a*b = Im(q^2), avoiding cancellation near an axis.
+    If(FEMKappaDRe >= 0)
+      FEMKappaA~{medium} = Sqrt[(FEMKappaDAbs+FEMKappaDRe)/2];
+      If(FEMKappaA~{medium} == 0)
+        FEMKappaB~{medium} = 0;
+      Else
+        FEMKappaB~{medium} = FEMKappaDIm/(2*FEMKappaA~{medium});
+      EndIf
+    Else
+      FEMKappaB~{medium} = Sqrt[(FEMKappaDAbs-FEMKappaDRe)/2];
+      // This stable component evaluation initially gives Im(q) >= 0.
+      FEMKappaA~{medium} = FEMKappaDIm/(2*FEMKappaB~{medium});
+    EndIf
+    // Faster prescribed waves use Im(q) >= 0. Otherwise use Re(q) >= 0.
+    // Re(q^2) alone cannot distinguish radiation from a slow lossy wave.
+    If((GammaIm < FEMBaseB~{medium} && FEMKappaB~{medium} < 0) || (GammaIm >= FEMBaseB~{medium} && FEMKappaA~{medium} < 0))
+      FEMKappaA~{medium} = -FEMKappaA~{medium};
+      FEMKappaB~{medium} = -FEMKappaB~{medium};
+    EndIf
   EndIf
-  // Faster prescribed waves use Im(q) >= 0. Otherwise use Re(q) >= 0.
-  // Re(q^2) alone cannot distinguish radiation from a slow lossy wave.
-  If((GammaIm < FEMBaseB~{medium} && FEMRootB~{medium} < 0) || (GammaIm >= FEMBaseB~{medium} && FEMRootA~{medium} < 0))
-    FEMRootA~{medium} = -FEMRootA~{medium};
-    FEMRootB~{medium} = -FEMRootB~{medium};
-  EndIf
-  FEMPmlNeed~{medium} = 0;
-  If(FEMRootB~{medium} > 0)
-    FEMPmlNeed~{medium} = Min[1,Max[0,(FEMRootB~{medium}-FEMRootA~{medium})/FEMRootB~{medium}]];
-  EndIf
-  FEMPmlEtaBound~{medium} = 1;
-  If(FEMRootB~{medium} < 0)
-    FEMPmlEtaBound~{medium} = Min[1,2*FEMRootA~{medium}/(9*Fabs[FEMRootB~{medium}])];
-  EndIf
-  FEMCutoff~{medium} = FEMRootDAbs == 0;
   FEMBaseMagnitude~{medium} = Sqrt[FEMBaseA~{medium}^2+FEMBaseB~{medium}^2];
-  FEMRootMagnitude~{medium} = Sqrt[FEMRootA~{medium}^2+FEMRootB~{medium}^2];
+  FEMKappaMagnitude~{medium} = Sqrt[FEMKappaA~{medium}^2+FEMKappaB~{medium}^2];
+  FEMCutoff~{medium} = FEMKappaMagnitude~{medium} == 0;
 EndFor
 // Resolve air waves only when cable fields can reach the interface.
-FEMAirExcited = FEMRootA~{1} == 0;
+FEMAirExcited = FEMKappaA~{1} == 0;
 FEMAirConductor = 0;
 For cable In {0:NumCables-1}
-  If(CableY(cable)+CableRadius(cable) > 0)
+  If(CableY(cable) > 0)
     FEMAirExcited = 1;
     FEMAirConductor = 1;
-  ElseIf(FEMRootA~{1} > 0)
-    If(-CableY(cable)-CableRadius(cable) < 6/FEMRootA~{1}) FEMAirExcited = 1; EndIf
+  ElseIf(FEMKappaA~{1} > 0)
+    If(-CableY(cable)-CableRadius(cable) < 6/FEMKappaA~{1}) FEMAirExcited = 1; EndIf
   EndIf
 EndFor
+// Continued: a field that does not decay in the earth excites the air.
+If(Continued && FEMKappaA~{1} <= 0) FEMAirExcited = 1; EndIf
 // Earth base-root length: true decay length or one wavelength, whichever is shorter.
 FEMEarthBaseLength = 2*Pi/FEMBaseMagnitude~{1};
 If(FEMBaseA~{1} > 0)
   FEMEarthBaseLength = Min[FEMEarthBaseLength,1/FEMBaseA~{1}];
 EndIf
 // Safety ceiling for near-lossless quasi-static earth. Physical coefficients remain unchanged.
-FEMEarthSizingCeiling = Sqrt[2*1e5/(FEMOmega*EarthMu(FrequencyIndex-1))];
+FEMEarthSizingCeiling = Sqrt[2*1e5/(FEMOmega*FEMMediumMu(1))];
 FEMEarthSizingCeilingActive = FEMEarthBaseLength > FEMEarthSizingCeiling;
 FEMEarthSizingLength = Min[FEMEarthBaseLength,FEMEarthSizingCeiling];
 FEMResolutionRadius = Max[FEMLayoutRadius,FEMEarthSizingLength];
-// Imaginary stretching is used only where a participating medium needs it.
-// The side uses the same eta in air and earth to keep their interface matched.
-PmlSideEta = Min[Max[FEMPmlNeed~{0},FEMPmlNeed~{1}],Min[FEMPmlEtaBound~{0},FEMPmlEtaBound~{1}]];
-PmlTopEta = Min[FEMPmlNeed~{0},FEMPmlEtaBound~{0}];
-PmlBottomEta = Min[FEMPmlNeed~{1},FEMPmlEtaBound~{1}];
-FEMPmlEtas() = {PmlSideEta,PmlTopEta,PmlBottomEta};
 // Gamma=0 keeps the earth base-root sizing length. A larger transverse rate
 // shortens its numerical length.  A small or cutoff root cannot enlarge it.
-FEMEarthDomainLength = FEMEarthSizingLength*(FEMBaseMagnitude~{1}/Max[FEMBaseMagnitude~{1},FEMRootMagnitude~{1}]);
+FEMEarthDomainLength = FEMEarthSizingLength*(FEMBaseMagnitude~{1}/Max[FEMBaseMagnitude~{1},FEMKappaMagnitude~{1}]);
 DomainHalfwidth = Max[FEMLayoutRadius,DomainSizeFactor*FEMEarthDomainLength];
 PmlSideThickness = PmlSideThicknessFactor*DomainHalfwidth;
 PmlTopThickness = PmlTopThicknessFactor*DomainHalfwidth;
 PmlBottomThickness = PmlBottomThicknessFactor*DomainHalfwidth;
-For medium In {0:1}
-  FEMCalibration~{medium} = (FEMBaseA~{medium}+FEMBaseB~{medium})/FEMBaseB~{medium};
-  FEMPmlFloorActive~{medium} = 0;
-EndFor
-For direction In {0:2}
-  For medium In {0:1}
-    If(direction == 0 || (direction == 1 && medium == 0) || (direction == 2 && medium == 1))
-      FEMPmlRate~{direction}~{medium} = (FEMRootA~{medium}+FEMPmlEtas(direction)*FEMRootB~{medium})/FEMCalibration~{medium};
-      FEMPmlSizingRate~{direction}~{medium} = Max[FEMPmlRate~{direction}~{medium},PmlSizingFloor*FEMBaseB~{medium}];
-    EndIf
-  EndFor
-EndFor
+// Unbounded layers. Along the coordinate u in [0, 1) of a layer of thickness L, the stretch is
+// s(u) = 1 + S e^(-j phi) u^3/(1-u), and the stretched path x~(u) = D + L (u + S e^(-j phi) G(u)),
+// G(u) = -ln(1-u) - u - u^2/2 - u^3/3, reaches infinity at the wall: the layer is the whole exterior. A field
+// exp(-q x~) falls there as (1-u)^(q L S e^(-j phi)), to zero wherever Re(q e^(-j phi)) > 0, however small q is.
+// The direction phi bisects the directions in which the fields of the layer decay: the real axis, along which a
+// quasi-static field decays by its spreading, and the wavenumber q of each medium of the layer. The strength gives
+// the slowest medium the power P = -ln(R)/2 at the wall.
 FEMPmlTarget = -Log[PmlReflection]/2;
-
-// Quasi-static engineering extent cap. The specified rate floor caps added stretch.
-// The original geometrical layer thickness remains part of its full length.
-// A conductor in air disables the cap: its voltage integrates the air field.
-FEMCapFactor = 100;
-FEMCapRate = FEMPmlTarget/(FEMCapFactor*DomainHalfwidth);
-FEMCapQuasistatic = !FEMAirConductor && FEMBaseMagnitude~{0}*FEMCapFactor*DomainHalfwidth <= .1;
-FEMCapActive() = {0,0,0};
-FEMCapThicknesses() = {PmlSideThickness,PmlTopThickness,PmlBottomThickness};
-For direction In {0:2}
-  FEMCapOldRate = 1e300;
-  For medium In {0:1}
-    If(direction == 0 || (direction == 1 && medium == 0) || (direction == 2 && medium == 1))
-      FEMCapOldRate = Min[FEMCapOldRate,FEMPmlSizingRate~{direction}~{medium}];
-    EndIf
-  EndFor
-  FEMCapActive(direction) = FEMCapQuasistatic && FEMCapOldRate < FEMCapRate;
-  If(FEMCapActive(direction))
-    FEMPmlEtas(direction) = 0;
-    For medium In {0:1}
-      If(direction == 0 || (direction == 1 && medium == 0) || (direction == 2 && medium == 1))
-        FEMPmlRate~{direction}~{medium} = FEMRootA~{medium}/FEMCalibration~{medium};
-        FEMPmlSizingRate~{direction}~{medium} = Max[FEMCapRate,Max[FEMPmlRate~{direction}~{medium},PmlSizingFloor*FEMBaseB~{medium}]];
-      EndIf
-    EndFor
-  EndIf
-EndFor
-PmlSideEta = FEMPmlEtas(0); PmlTopEta = FEMPmlEtas(1); PmlBottomEta = FEMPmlEtas(2);
-For direction In {0:2}
-  For medium In {0:1}
-    If(direction == 0 || (direction == 1 && medium == 0) || (direction == 2 && medium == 1))
-      FEMPmlFloorActive~{direction}~{medium} = FEMPmlRate~{direction}~{medium} < (1 - 1e-9)*PmlSizingFloor*FEMBaseB~{medium};
-      FEMPmlFloorActive~{medium} = FEMPmlFloorActive~{medium} || FEMPmlFloorActive~{direction}~{medium};
-    EndIf
-  EndFor
-EndFor
-
-
-PmlSideStrength = 4*FEMPmlTarget/(PmlSideThickness*Min[FEMPmlSizingRate~{0}~{0},FEMPmlSizingRate~{0}~{1}]);
-PmlTopStrength = 4*FEMPmlTarget/(PmlTopThickness*FEMPmlSizingRate~{1}~{0});
-PmlBottomStrength = 4*FEMPmlTarget/(PmlBottomThickness*FEMPmlSizingRate~{2}~{1});
 For medium In {0:1}
-  FEMPmlSideAttenuation~{medium} = PmlSideThickness*PmlSideStrength*(FEMRootA~{medium}+PmlSideEta*FEMRootB~{medium})/4;
-  // x_tilde_end = D + L*(1 + A/4 - j*eta*A/4), in outward coordinates.
-  FEMPmlSideNetAttenuation~{medium} = (DomainHalfwidth+PmlSideThickness)*FEMRootA~{medium}+FEMPmlSideAttenuation~{medium};
+  FEMKappaAngle~{medium} = 0;
+  If(!FEMCutoff~{medium}) FEMKappaAngle~{medium} = Atan2[FEMKappaB~{medium},FEMKappaA~{medium}]; EndIf
 EndFor
-FEMPmlTopAttenuation = PmlTopThickness*PmlTopStrength*(FEMRootA~{0}+PmlTopEta*FEMRootB~{0})/4;
-FEMPmlBottomAttenuation = PmlBottomThickness*PmlBottomStrength*(FEMRootA~{1}+PmlBottomEta*FEMRootB~{1})/4;
-FEMPmlTopNetAttenuation = (DomainHalfwidth+PmlTopThickness)*FEMRootA~{0}+FEMPmlTopAttenuation;
-FEMPmlBottomNetAttenuation = (DomainHalfwidth+PmlBottomThickness)*FEMRootA~{1}+FEMPmlBottomAttenuation;
-FEMPmlFloorUsed = FEMPmlFloorActive~{0} || FEMPmlFloorActive~{1};
+// The layers: 0 the side (air and earth), 1 the top (air), 2 the bottom (earth).
+FEMPmlThicknesses() = {PmlSideThickness,PmlTopThickness,PmlBottomThickness};
+For direction In {0:2}
+  FEMAngleLow = 0; FEMAngleHigh = 0;
+  For medium In {0:1}
+    If(direction == 0 || (direction == 1 && medium == 0) || (direction == 2 && medium == 1))
+      FEMAngleLow = Min[FEMAngleLow,FEMKappaAngle~{medium}]; FEMAngleHigh = Max[FEMAngleHigh,FEMKappaAngle~{medium}];
+    EndIf
+  EndFor
+  FEMLayerAngle~{direction} = (FEMAngleLow+FEMAngleHigh)/2;
+  FEMLayerSpread~{direction} = FEMAngleHigh-FEMAngleLow;
+EndFor
+// The side contains both media. Where their directions spread over more than about 168.5 degrees (a cosine of 0.1
+// at the bisector), each medium's half of the side takes its own bisector of the real axis and its wavenumber. The
+// halves meet at the interface inside the layer.
+FEMSideSplit = Cos[FEMLayerSpread~{0}/2] < .1;
+For medium In {0:1}
+  FEMSideAngle~{medium} = FEMLayerAngle~{0};
+  If(FEMSideSplit) FEMSideAngle~{medium} = FEMKappaAngle~{medium}/2; EndIf
+EndFor
+For direction In {0:2}
+  FEMLayerDecay~{direction} = 1e300;
+  For medium In {0:1}
+    If(direction == 0 || (direction == 1 && medium == 0) || (direction == 2 && medium == 1))
+      FEMAngle = FEMLayerAngle~{direction};
+      If(direction == 0) FEMAngle = FEMSideAngle~{medium}; EndIf
+      FEMDecay~{direction}~{medium} = FEMKappaMagnitude~{medium}*Cos[FEMKappaAngle~{medium}-FEMAngle];
+      If(!FEMCutoff~{medium} && !(direction == 0 && FEMSideSplit))
+        FEMLayerDecay~{direction} = Min[FEMLayerDecay~{direction},FEMDecay~{direction}~{medium}];
+      EndIf
+    EndIf
+  EndFor
+EndFor
+For medium In {0:1}
+  PmlSideCos~{medium} = Cos[FEMSideAngle~{medium}]; PmlSideSin~{medium} = Sin[FEMSideAngle~{medium}];
+  FEMSideDecay = FEMLayerDecay~{0};
+  If(FEMSideSplit) FEMSideDecay = FEMDecay~{0}~{medium}; EndIf
+  PmlSideStrength~{medium} = FEMPmlTarget/(PmlSideThickness*FEMSideDecay);
+EndFor
+PmlTopCos = Cos[FEMLayerAngle~{1}]; PmlTopSin = Sin[FEMLayerAngle~{1}];
+PmlTopStrength = FEMPmlTarget/(PmlTopThickness*FEMLayerDecay~{1});
+PmlBottomCos = Cos[FEMLayerAngle~{2}]; PmlBottomSin = Sin[FEMLayerAngle~{2}];
+PmlBottomStrength = FEMPmlTarget/(PmlBottomThickness*FEMLayerDecay~{2});
+If(Continued)
+  // Printed at a verbosity of 3 or more, in the Gmsh log and the GetDP log of each frequency.
+  Printf(Sprintf["Continued: f=%.6g Gamma=%.9g+j*%.9g; air wavenumber %.6g+j*%.6g, earth wavenumber %.6g+j*%.6g; unbounded layers, side split %g; angles side %.4g %.4g top %.4g bottom %.4g; strengths side %.6g %.6g top %.6g bottom %.6g",
+    FrequencyHz,GammaRe,GammaIm,FEMKappaA~{0},FEMKappaB~{0},FEMKappaA~{1},FEMKappaB~{1},FEMSideSplit,
+    FEMSideAngle~{0},FEMSideAngle~{1},FEMLayerAngle~{1},FEMLayerAngle~{2},PmlSideStrength~{0},PmlSideStrength~{1},PmlTopStrength,PmlBottomStrength]);
+EndIf
 
-// Resolve the stretched layer until its field has decayed by the target T.
-// Native calibrated medium weighting. prescribed interval floors are unchanged.
+// The nodes of each layer. Along the layer's coordinate u in [0, 1), the stretched path is
+// x~(u) = D + L (u + S e^(-j phi) G(u)), whose derivative is the stretch s(u) = 1 + S e^(-j phi) u^3/(1-u) of pml.pro.
+// In medium m, the logarithm of the field changes along the path at the rate L |s| (|q_m| + 1/|x~|): the decay and
+// phase of its wave, and its spreading from the conductors. The stretch is the coefficient of the operator in u, and
+// its logarithm changes at the rate |s'/s|. The intervals take equal steps of the larger of the two rates, one step
+// being a change of 2 pi over the points per wavelength, and each step is weighted by the cube root of the field's
+// amplitude a_m = exp(-Re(q_m (x~ - D))): the error of a second-order element is the amplitude times the cube of the
+// change across it. A medium whose field does not reach the layer counts its spreading alone. Near the wall the
+// weighted rate falls as (1-u)^(P/3-1), integrable for every P > 0.
 PmlPointsPerWavelength = 10;
 PmlPPWClampMin = 1; PmlPPWClampMax = 3;
 For medium In {0:1}
   FEMPmlPPWFactor~{medium} = PmlPPWClampMax;
-  If(FEMRootA~{medium} > 0) FEMPmlPPWFactor~{medium} = Min[PmlPPWClampMax,Max[PmlPPWClampMin,Sqrt[.1*FEMRootMagnitude~{medium}/FEMRootA~{medium}]]]; EndIf
+  If(FEMKappaA~{medium} > 0) FEMPmlPPWFactor~{medium} = Min[PmlPPWClampMax,Max[PmlPPWClampMin,Sqrt[.1*FEMKappaMagnitude~{medium}/FEMKappaA~{medium}]]]; EndIf
   FEMPmlPPW~{medium} = PmlPointsPerWavelength*FEMPmlPPWFactor~{medium}/MeshSizeFactor;
 EndFor
+// The rate is integrated over 250 samples at u = (1 - cos(pi i/250))/2, which refine toward the entry, where a
+// strong stretch rises, and toward the wall, where it diverges. The last sample stands 1e-12 inside the wall. The
+// count of a layer is its floor Pml*Layers or the integral, whichever is larger.
+FEMPmlSamples = 250;
+FEMPmlSampleU() = {};
+For sample In {0:FEMPmlSamples}
+  FEMPmlSampleU() += {Min[(1-Cos[Pi*sample/FEMPmlSamples])/2,1-1e-12]};
+EndFor
 For direction In {0:2}
-  FEMPmlStrengths() = {PmlSideStrength,PmlTopStrength,PmlBottomStrength};
-  FEMPmlThicknesses() = {PmlSideThickness,PmlTopThickness,PmlBottomThickness};
-  FEMPmlXRe = FEMPmlThicknesses(direction)*(1+FEMPmlStrengths(direction)/4);
-  FEMPmlXIm = -FEMPmlEtas(direction)*FEMPmlThicknesses(direction)*FEMPmlStrengths(direction)/4;
-  FEMPmlXAbs = Sqrt[FEMPmlXRe^2+FEMPmlXIm^2];
-  FEMPmlMaxPhase = 0;
-  For medium In {0:1}
-    If((medium != 0 || FEMAirExcited) && (direction == 0 || (direction == 1 && medium == 0) || (direction == 2 && medium == 1)))
-      FEMPmlLayerExponent = FEMRootA~{medium}*FEMPmlXRe-FEMRootB~{medium}*FEMPmlXIm;
-      FEMPmlPhase = FEMRootMagnitude~{medium}*FEMPmlXAbs;
-      If(FEMPmlLayerExponent > 0)
-        FEMPmlPhase = FEMPmlPhase*Min[1,FEMPmlTarget/FEMPmlLayerExponent];
+  FEMLayerL = FEMPmlThicknesses(direction);
+  // The integral of the rate at each sample, from the entry of the layer.
+  FEMPmlPhi~{direction}() = {0};
+  For sample In {0:FEMPmlSamples}
+    FEMU = FEMPmlSampleU(sample);
+    // G(u) by its series where -ln(1-u) - u - u^2/2 - u^3/3 cancels.
+    FEMG = 0;
+    If(FEMU < .25)
+      For power In {4:14}
+        FEMG += FEMU^power/power;
+      EndFor
+    Else
+      FEMG = -Log[1-FEMU]-FEMU-FEMU^2/2-FEMU^3/3;
+    EndIf
+    FEMShape = FEMU^3/(1-FEMU);
+    FEMShapeSlope = FEMU^2*(3-2*FEMU)/(1-FEMU)^2;
+    FEMRate = 0;
+    For medium In {0:1}
+      If(direction == 0 || (direction == 1 && medium == 0) || (direction == 2 && medium == 1))
+        If(direction == 0) FEMLayerC = PmlSideCos~{medium}; FEMLayerS = PmlSideSin~{medium}; FEMLayerK = PmlSideStrength~{medium}; EndIf
+        If(direction == 1) FEMLayerC = PmlTopCos; FEMLayerS = PmlTopSin; FEMLayerK = PmlTopStrength; EndIf
+        If(direction == 2) FEMLayerC = PmlBottomCos; FEMLayerS = PmlBottomSin; FEMLayerK = PmlBottomStrength; EndIf
+        FEMStretchRe = 1+FEMLayerK*FEMLayerC*FEMShape;
+        FEMStretchIm = -FEMLayerK*FEMLayerS*FEMShape;
+        FEMPathRe = DomainHalfwidth+FEMLayerL*(FEMU+FEMLayerK*FEMLayerC*FEMG);
+        FEMPathIm = -FEMLayerL*FEMLayerK*FEMLayerS*FEMG;
+        FEMReach = 0;
+        If(medium != 0 || FEMAirExcited) FEMReach = FEMKappaMagnitude~{medium}; EndIf
+        FEMPathAbs = Sqrt[FEMPathRe^2+FEMPathIm^2];
+        // The amplitude omits the spreading, because the field is logarithmic at the scale of the conductors. It weighs
+        // every medium, one whose field does not reach the layer included: the stretch diverges at the wall, and only
+        // the decay (1-u)^P of the medium's wave there keeps the integral of its rate finite.
+        FEMAmplitude = Exp[-(FEMKappaA~{medium}*(FEMPathRe-DomainHalfwidth)-FEMKappaB~{medium}*FEMPathIm)];
+        FEMSlopeRe = FEMLayerK*FEMLayerC*FEMShapeSlope;
+        FEMSlopeIm = -FEMLayerK*FEMLayerS*FEMShapeSlope;
+        FEMStretchAbs = Sqrt[FEMStretchRe^2+FEMStretchIm^2];
+        FEMRate = Max[FEMRate,Max[FEMLayerL*FEMStretchAbs*
+          (FEMPmlPPW~{medium}*FEMReach+PmlPointsPerWavelength/MeshSizeFactor/FEMPathAbs),
+          PmlPointsPerWavelength/MeshSizeFactor*Sqrt[FEMSlopeRe^2+FEMSlopeIm^2]/FEMStretchAbs]/(2*Pi)*
+          FEMAmplitude^(1/3)];
       EndIf
-      FEMPmlMaxPhase = Max[FEMPmlMaxPhase,FEMPmlPPW~{medium}*FEMPmlPhase];
+    EndFor
+    If(sample > 0)
+      FEMPmlPhi~{direction}() += {FEMPmlPhi~{direction}(sample-1)+(FEMRate+FEMPreviousRate)*(FEMU-FEMPreviousU)/2};
+    EndIf
+    FEMPreviousRate = FEMRate; FEMPreviousU = FEMU;
+  EndFor
+  FEMPmlEffectiveLayers~{direction} = Max[FEMLayers(direction),Ceil[FEMPmlPhi~{direction}(FEMPmlSamples)]];
+  FEMPmlAskedLayers~{direction} = FEMPmlEffectiveLayers~{direction};
+EndFor
+// Continued: a layer whose design asks for more than 300 intervals is meshed with 300. The row of the layers gives
+// the count asked. Such designs belong to wavenumbers of air and earth nearly opposite, where a mesh of the full
+// count does not fit in memory.
+If(Continued)
+  For direction In {0:2}
+    FEMPmlEffectiveLayers~{direction} = Min[FEMPmlEffectiveLayers~{direction},300];
+  EndFor
+EndIf
+// The coordinates u of the nodes of each layer, from its entry (0) to its wall (1), at equal steps of the integral.
+For direction In {0:2}
+  FEMLayerCount = FEMPmlEffectiveLayers~{direction};
+  FEMLayerTotal = FEMPmlPhi~{direction}(FEMPmlSamples);
+  FEMPmlU~{direction}() = {0};
+  FEMNext = 1;
+  For sample In {1:FEMPmlSamples}
+    FEMLow = FEMPmlPhi~{direction}(sample-1); FEMHigh = FEMPmlPhi~{direction}(sample);
+    FEMLast = Min[FEMLayerCount-1,Floor[FEMHigh*FEMLayerCount/FEMLayerTotal]];
+    If(FEMLast >= FEMNext)
+      For node In {FEMNext:FEMLast}
+        FEMTarget = node*FEMLayerTotal/FEMLayerCount;
+        FEMPmlU~{direction}() += {(FEMPmlSampleU(sample-1)*(FEMHigh-FEMTarget)+FEMPmlSampleU(sample)*(FEMTarget-FEMLow))/(FEMHigh-FEMLow)};
+      EndFor
+      FEMNext = FEMLast+1;
     EndIf
   EndFor
-  FEMPmlEffectiveLayers~{direction} = Max[FEMLayers(direction),Ceil[FEMPmlMaxPhase/(2*Pi)]];
+  FEMPmlU~{direction}() += {1};
 EndFor
 FEMPmlSideLayers = FEMPmlEffectiveLayers~{0};
 FEMPmlTopLayers = FEMPmlEffectiveLayers~{1};
 FEMPmlBottomLayers = FEMPmlEffectiveLayers~{2};
 
-// Physical mesh targets: one native law for managed and detached execution.
+// Physical mesh targets.
 MeshBulk = MeshSizeFactor*FEMResolutionRadius/20;
 MeshGrowth = 1.2; MeshGrowthSlope = MeshSizeFactor*(MeshGrowth-1);
 MeshExteriorStart = 2*FEMResolutionRadius;
 MeshRemote = Min[ExteriorMeshSizeFactor*MeshBulk,MeshBulk+MeshGrowthSlope*Max[0,DomainHalfwidth-MeshExteriorStart]];
 For medium In {0:1}
   FEMWaveLimit~{medium} = 1e300;
-  If(FEMRootMagnitude~{medium} > 0) FEMWaveLimit~{medium} = MeshSizeFactor/(8*FEMRootMagnitude~{medium}); EndIf
+  // Second-order functions outside the cables: about 12 elements per wavelength at factor 1.
+  If(FEMKappaMagnitude~{medium} > 0) FEMWaveLimit~{medium} = MeshSizeFactor/(2*FEMKappaMagnitude~{medium}); EndIf
   FEMWaveMesh~{medium} = Min[MeshBulk,FEMWaveLimit~{medium}];
   FEMDecayRadius~{medium} = 2*FEMResolutionRadius;
-  If(FEMRootA~{medium} > 0) FEMDecayRadius~{medium} = Min[FEMDecayRadius~{medium},6/FEMRootA~{medium}]; EndIf
+  If(FEMKappaA~{medium} > 0) FEMDecayRadius~{medium} = Min[FEMDecayRadius~{medium},6/FEMKappaA~{medium}]; EndIf
 EndFor
 MeshWaveAir = FEMWaveMesh~{0}; MeshWaveEarth = FEMWaveMesh~{1};
 MeshDecayAir = FEMDecayRadius~{0}; MeshDecayEarth = FEMDecayRadius~{1};
@@ -267,29 +303,10 @@ If(FEMWaveBoxRadius <= MeshDecayEarth)
 EndIf
 If(!FEMAirExcited) MeshWaveAir = MeshRemoteAir; EndIf
 MeshRemoteMax = Max[MeshBulk,Max[MeshRemoteAir,MeshRemoteEarth]];
-// Relative circle-area error also bounds aligned annular thickness error.
-FEMCircleSegments = 12*2^Max[0,Ceil[Log[Sqrt[2*Pi^2/(3*ConductorGeometryTolerance)]/12]/Log[2]]];
 FEMAnnularLayers = 0; MeshFine = 1e300;
 For region In {0:NumPhysicalRegions-1}
   FEMAnnularLayers += RegionAnnularPassive~{region};
-  FEMRegionTarget = 1e300;
-  // Several source sections may form one coalesced material region. Native
-  // sizing retains the smallest source target without altering its topology.
-  For member In {0:#RegionDimensionKinds~{region}()-1}
-    FEMKind = RegionDimensionKinds~{region}(member);
-    FEMD1 = RegionDimension1~{region}(member); FEMD2 = RegionDimension2~{region}(member);
-    FEMRepeated = RegionRepeated~{region}(member);
-    If(FEMKind == 1) FEMSize = FEMD1/(FEMRepeated ? 1 : 5);
-    ElseIf(FEMKind == 2)
-      FEMSize = (FEMD1-FEMD2)/2;
-      If(ThinLayerStrips && RegionAnnularPassive~{region}) FEMSize = Max[FEMSize,2*Pi*FEMD1/FEMCircleSegments]; EndIf
-    ElseIf(FEMKind == 3) FEMSize = Min[FEMD1,FEMD2]/(FEMRepeated ? 2 : 5);
-    ElseIf(FEMKind == 4) FEMSize = Min[FEMD1,FEMD2]/(FEMRepeated ? 1 : 5);
-    Else FEMSize = FEMD1/FEMD2;
-    EndIf
-    FEMRegionTarget = Min[FEMRegionTarget,FEMSize];
-  EndFor
-  RegionSize~{region} = MeshSizeFactor*FEMRegionTarget;
+  RegionSize~{region} = MeshSizeFactor*RegionTarget~{region};
   MeshFine = Min[MeshFine,RegionSize~{region}];
 EndFor
 MeshInterface = MeshBulk;
@@ -314,101 +331,14 @@ For cable In {0:NumCables-1}
 EndFor
 FEMEarthLayerActive = (MeshWaveEarth < MeshRemoteEarth) && (FEMEarthLayerThickness >= 2*MeshWaveEarth);
 If(!FEMEarthLayerActive) FEMEarthLayerThickness = 0; EndIf
-FEMEarthLayerClippedOrOmitted = (MeshWaveEarth < MeshRemoteEarth) && (FEMEarthLayerThickness < MeshDecayEarth);
 
-// Derived ONELAB values are observations of the native calculation.
-FEMBoundaryValue = DefineNumber[DomainHalfwidth, Name "Boundary/Derived/01Physical half-width [m]", ReadOnly 1];
-SetNumber["Boundary/Derived/01Physical half-width [m]",DomainHalfwidth];
-FEMBoundaryValue = DefineNumber[PmlSideThickness, Name "Boundary/Derived/02Side thickness [m]", ReadOnly 1];
-SetNumber["Boundary/Derived/02Side thickness [m]",PmlSideThickness];
-FEMBoundaryValue = DefineNumber[PmlTopThickness, Name "Boundary/Derived/03Top thickness [m]", ReadOnly 1];
-SetNumber["Boundary/Derived/03Top thickness [m]",PmlTopThickness];
-FEMBoundaryValue = DefineNumber[PmlBottomThickness, Name "Boundary/Derived/04Bottom thickness [m]", ReadOnly 1];
-SetNumber["Boundary/Derived/04Bottom thickness [m]",PmlBottomThickness];
-FEMBoundaryValue = DefineNumber[PmlSideEta, Name "Boundary/Derived/05Side eta", ReadOnly 1];
-SetNumber["Boundary/Derived/05Side eta",PmlSideEta];
-FEMBoundaryValue = DefineNumber[PmlTopEta, Name "Boundary/Derived/18Top eta", ReadOnly 1];
-SetNumber["Boundary/Derived/18Top eta",PmlTopEta];
-FEMBoundaryValue = DefineNumber[PmlBottomEta, Name "Boundary/Derived/19Bottom eta", ReadOnly 1];
-SetNumber["Boundary/Derived/19Bottom eta",PmlBottomEta];
-FEMBoundaryValue = DefineNumber[PmlSizingFloor, Name "Boundary/Derived/06Sizing-rate floor ratio", ReadOnly 1];
-SetNumber["Boundary/Derived/06Sizing-rate floor ratio",PmlSizingFloor];
-FEMBoundaryValue = DefineNumber[PmlSideStrength, Name "Boundary/Derived/07Side strength", ReadOnly 1];
-SetNumber["Boundary/Derived/07Side strength",PmlSideStrength];
-FEMBoundaryValue = DefineNumber[PmlTopStrength, Name "Boundary/Derived/08Top strength", ReadOnly 1];
-SetNumber["Boundary/Derived/08Top strength",PmlTopStrength];
-FEMBoundaryValue = DefineNumber[PmlBottomStrength, Name "Boundary/Derived/09Bottom strength", ReadOnly 1];
-SetNumber["Boundary/Derived/09Bottom strength",PmlBottomStrength];
-FEMBoundaryValue = DefineNumber[FEMPmlTopAttenuation, Name "Boundary/Derived/10Added top normal exponent", ReadOnly 1];
-SetNumber["Boundary/Derived/10Added top normal exponent",FEMPmlTopAttenuation];
-FEMBoundaryValue = DefineNumber[FEMPmlBottomAttenuation, Name "Boundary/Derived/11Added bottom normal exponent", ReadOnly 1];
-SetNumber["Boundary/Derived/11Added bottom normal exponent",FEMPmlBottomAttenuation];
-FEMBoundaryValue = DefineNumber[FEMPmlTopNetAttenuation, Name "Boundary/Derived/12Net top normal exponent", ReadOnly 1];
-SetNumber["Boundary/Derived/12Net top normal exponent",FEMPmlTopNetAttenuation];
-FEMBoundaryValue = DefineNumber[FEMPmlBottomNetAttenuation, Name "Boundary/Derived/13Net bottom normal exponent", ReadOnly 1];
-SetNumber["Boundary/Derived/13Net bottom normal exponent",FEMPmlBottomNetAttenuation];
-FEMBoundaryValue = DefineNumber[FEMPmlSideLayers, Name "Boundary/Derived/15Effective side intervals", ReadOnly 1];
-SetNumber["Boundary/Derived/15Effective side intervals",FEMPmlSideLayers];
-FEMBoundaryValue = DefineNumber[FEMPmlTopLayers, Name "Boundary/Derived/16Effective top intervals", ReadOnly 1];
-SetNumber["Boundary/Derived/16Effective top intervals",FEMPmlTopLayers];
-FEMBoundaryValue = DefineNumber[FEMPmlBottomLayers, Name "Boundary/Derived/17Effective bottom intervals", ReadOnly 1];
-SetNumber["Boundary/Derived/17Effective bottom intervals",FEMPmlBottomLayers];
-FEMBoundaryValue = DefineNumber[PmlPPWClampMin, Name "Boundary/Derived/18PPW clamp minimum", ReadOnly 1];
-SetNumber["Boundary/Derived/18PPW clamp minimum",PmlPPWClampMin];
-FEMBoundaryValue = DefineNumber[PmlPPWClampMax, Name "Boundary/Derived/19PPW clamp maximum", ReadOnly 1];
-SetNumber["Boundary/Derived/19PPW clamp maximum",PmlPPWClampMax];
-For medium In {0:1}
-  FEMBoundaryValue = DefineNumber[FEMRootA~{medium}, Name Sprintf["Boundary/Derived/Medium %g/01Root real",medium], Label "Root real [1/m]", ReadOnly 1];
-  SetNumber[Sprintf["Boundary/Derived/Medium %g/01Root real",medium],FEMRootA~{medium}];
-  FEMBoundaryValue = DefineNumber[FEMRootB~{medium}, Name Sprintf["Boundary/Derived/Medium %g/02Root imag",medium], Label "Root imag [1/m]", ReadOnly 1];
-  SetNumber[Sprintf["Boundary/Derived/Medium %g/02Root imag",medium],FEMRootB~{medium}];
-  FEMBoundaryValue = DefineNumber[FEMCutoff~{medium}, Name Sprintf["Boundary/Derived/Medium %g/03Exact-cutoff flag",medium], ReadOnly 1];
-  SetNumber[Sprintf["Boundary/Derived/Medium %g/03Exact-cutoff flag",medium],FEMCutoff~{medium}];
-  FEMBoundaryValue = DefineNumber[FEMPmlFloorActive~{medium}, Name Sprintf["Boundary/Derived/Medium %g/04Sizing-floor flag",medium], ReadOnly 1];
-  SetNumber[Sprintf["Boundary/Derived/Medium %g/04Sizing-floor flag",medium],FEMPmlFloorActive~{medium}];
-  FEMBoundaryValue = DefineNumber[FEMPmlSideAttenuation~{medium}, Name Sprintf["Boundary/Derived/Medium %g/05Added side normal exponent",medium], ReadOnly 1];
-  SetNumber[Sprintf["Boundary/Derived/Medium %g/05Added side normal exponent",medium],FEMPmlSideAttenuation~{medium}];
-  FEMBoundaryValue = DefineNumber[FEMPmlSideNetAttenuation~{medium}, Name Sprintf["Boundary/Derived/Medium %g/06Net side normal exponent",medium], ReadOnly 1];
-  SetNumber[Sprintf["Boundary/Derived/Medium %g/06Net side normal exponent",medium],FEMPmlSideNetAttenuation~{medium}];
+// Every medium of a layer must decay along the layer's direction, a cutoff medium excepted.
+For direction In {0:2}
+  For medium In {0:1}
+    If(direction == 0 || (direction == 1 && medium == 0) || (direction == 2 && medium == 1))
+      If(FEMDecay~{direction}~{medium} <= 0 && !FEMCutoff~{medium})
+        Error(Sprintf["PML failure: layer %g, medium %g does not decay along the layer (rate %.17g; f=%.17g, Gamma=%.17g+j*%.17g)",direction,medium,FEMDecay~{direction}~{medium},FrequencyHz,GammaRe,GammaIm]);
+      EndIf
+    EndIf
+  EndFor
 EndFor
-
-// A finite strength is not evidence of outgoing attenuation. Publish the
-// evaluated values before rejecting a non-attenuating non-cutoff case.
-// Exact q=0 is allowed to solve. Its zero exponent is below target and G is
-// explicitly unqualified. floor activation alone is informational.
-For medium In {0:1}
-  If(FEMPmlSideNetAttenuation~{medium} <= 0 && !FEMCutoff~{medium} && !(FEMCapActive(0) && FEMPmlSideNetAttenuation~{medium} == 0))
-    Error(Sprintf["PML failure: medium %g net side exponent %.17g is non-positive (f=%.17g, Gamma=%.17g+j*%.17g)",medium,FEMPmlSideNetAttenuation~{medium},FrequencyHz,GammaRe,GammaIm]);
-  EndIf
-EndFor
-If(FEMPmlTopNetAttenuation <= 0 && !FEMCutoff~{0} && !(FEMCapActive(1) && FEMPmlTopNetAttenuation == 0))
-  Error(Sprintf["PML failure: air net top exponent %.17g is non-positive (f=%.17g, Gamma=%.17g+j*%.17g)",FEMPmlTopNetAttenuation,FrequencyHz,GammaRe,GammaIm]);
-EndIf
-If(FEMPmlBottomNetAttenuation <= 0 && !FEMCutoff~{1} && !(FEMCapActive(2) && FEMPmlBottomNetAttenuation == 0))
-  Error(Sprintf["PML failure: earth net bottom exponent %.17g is non-positive (f=%.17g, Gamma=%.17g+j*%.17g)",FEMPmlBottomNetAttenuation,FrequencyHz,GammaRe,GammaIm]);
-EndIf
-
-FEMEarthSizingValue = DefineNumber[FEMEarthBaseLength, Name "Boundary/Derived/21Earth base-root length [m]", ReadOnly 1];
-SetNumber["Boundary/Derived/21Earth base-root length [m]",FEMEarthBaseLength];
-FEMEarthSizingValue = DefineNumber[FEMEarthSizingLength, Name "Boundary/Derived/22Earth sizing length [m]", ReadOnly 1];
-SetNumber["Boundary/Derived/22Earth sizing length [m]",FEMEarthSizingLength];
-FEMEarthSizingValue = DefineNumber[FEMEarthSizingCeilingActive, Name "Boundary/Derived/23Earth sizing ceiling active", ReadOnly 1];
-SetNumber["Boundary/Derived/23Earth sizing ceiling active",FEMEarthSizingCeilingActive];
-
-FEMBoundaryValue = DefineNumber[FEMEarthLayerThickness, Name "Mesh/Derived/01Earth interface layer thickness [m]", ReadOnly 1];
-SetNumber["Mesh/Derived/01Earth interface layer thickness [m]",FEMEarthLayerThickness];
-FEMBoundaryValue = DefineNumber[FEMEarthLayerClippedOrOmitted, Name "Mesh/Derived/02Earth layer clipped or omitted", ReadOnly 1];
-SetNumber["Mesh/Derived/02Earth layer clipped or omitted",FEMEarthLayerClippedOrOmitted];
-
-
-FEMBoundaryValue = DefineNumber[FEMCapActive(0), Name "Boundary/Derived/24Side quasi-static extent cap active", ReadOnly 1];
-SetNumber["Boundary/Derived/24Side quasi-static extent cap active",FEMCapActive(0)];
-
-FEMBoundaryValue = DefineNumber[FEMCapActive(1), Name "Boundary/Derived/25Top quasi-static extent cap active", ReadOnly 1];
-SetNumber["Boundary/Derived/25Top quasi-static extent cap active",FEMCapActive(1)];
-
-FEMBoundaryValue = DefineNumber[FEMCapActive(2), Name "Boundary/Derived/26Bottom quasi-static extent cap active", ReadOnly 1];
-SetNumber["Boundary/Derived/26Bottom quasi-static extent cap active",FEMCapActive(2)];
-
-FEMBoundaryValue = DefineNumber[FEMAirExcited, Name "Mesh/Derived/03Air excited", ReadOnly 1];
-SetNumber["Mesh/Derived/03Air excited",FEMAirExcited];

@@ -1,9 +1,54 @@
-defaults(::Type{Formula{:pollaczek1926}}) = (integral = integrate => :quad,)
+"""
+    Formula(Val(:pollaczek1926); options...)
 
-function validate(options::FormulationOptions{Formula{:pollaczek1926}})
-    validate(options.integral, integrate, options.integral.method)
-    return options
-end
+Impedance of conductors in a nonmagnetic earth and of a pair across the interface, by the Green
+functions of Pollaczek [Pollaczek1926](@cite). The symbols are ``\\gamma^2 = s \\mu_0 \\sigma_2``
+\\[1/m²\\] and ``a = \\sqrt{\\lambda^2 + \\gamma^2}`` \\[1/m\\]. For conductors in the earth, his equation
+(20b) gives:
+
+```math
+\\begin{aligned}
+J_{ij} &= \\int_0^\\infty \\frac{e^{-a H_{ij}} \\cos(y_{ij} \\lambda)}{\\lambda + a}
+    \\, \\mathrm{d}\\lambda, \\\\
+Z_{g,ii} &= \\frac{s \\mu_0}{2 \\pi} \\left[K_0(\\gamma r_i) - K_0(2 \\gamma h_i) + 2 J_{ii}\\right], \\\\
+Z_{g,ij} &= \\frac{s \\mu_0}{2 \\pi} \\left[K_0(\\gamma D_{ij}) - K_0(\\gamma D'_{ij}) + 2 J_{ij}\\right].
+\\end{aligned}
+```
+
+For a pair across the interface, his equations (19a) and (20a) are one expression, since (9) makes the
+field symmetric in the two points:
+
+```math
+Z_{g,ij} = \\frac{s \\mu_0}{\\pi} \\int_0^\\infty
+    \\frac{e^{-h_a \\lambda - h_g a} \\cos(y_{ij} \\lambda)}{\\lambda + a} \\, \\mathrm{d}\\lambda,
+```
+
+where ``\\sigma_2 = 1 / \\rho_2`` \\[S/m\\] and ``J_{ij}`` is in \\[dimensionless\\]. The lengths are those of
+`Formula{:gary1976}`, with ``h_i`` the depth of the conductor, and ``h_a`` and ``h_g`` those of `Formula{:lucca1994}`.
+The formula evaluates the integrals on the path of [`SommerfeldIntegral`](@ref), under the options
+`integral` of [`integrate`](@ref). Each cable enters as a filament of its exterior radius. The formula
+leaves out the displacement currents of the air and the earth, and it gives the impedance alone. A
+computation warns for a magnetic earth layer.
+
+The formula states each integral as a [`SommerfeldIntegral`](@ref) with ``\\kappa = (0, \\gamma)`` and
+``y = y_{ij}``, so that ``a_1 = \\lambda`` and ``a_2 = a``. Each term has these coefficients:
+
+| Integral | ``c`` | ``N`` | ``D`` | ``h`` |
+| --- | --- | --- | --- | --- |
+| ``J_{ij}`` of a pair in the earth | 1 | 1 | ``a_1 + a_2`` | ``(0, H_{ij})`` |
+| of ``Z_{g,ij}`` across the interface | 1 | 1 | ``a_1 + a_2`` | ``(h_a, h_g)`` |
+
+# Callables
+
+`formula(Val(:Z), i, j, buffers, input, media, s)` returns an entry of ``\\mathbf Z_g``
+\\[Ω/m\\], with `i` the target and `j` the source, and `i == j` the conductor itself. It
+takes the first integral for a pair in the earth and the second for a pair across the
+interface.
+"""
+Formula(::Val{:pollaczek1926})
+
+defaults(::Type{Formula{:pollaczek1926}}) = (integral = integrate => :quad,)
+domain(::Formula{:pollaczek1926}) = (mu_r_earth = 1.0 .. 1.0,)
 
 validate(formula::Formula{:pollaczek1926}, ::typeof(impedance!)) = formula
 function validate(formula::Formula{:pollaczek1926}, t::Int, s::Int)
@@ -11,108 +56,39 @@ function validate(formula::Formula{:pollaczek1926}, t::Int, s::Int)
     return formula
 end
 
-"""
-$(TYPEDSIGNATURES)
-
-Refuse a magnetic earth layer: the formula assumes the permeability of vacuum
-on both sides of the interface.
-
-# Arguments
-
-- `problem`: earth layers of the computation.
-- `formula`: earth-return formula `Formula{:pollaczek1926}` that consumes the problem.
-
-# Returns
-
-- `problem`, unchanged.
-
-# Errors
-
-- Throws `DomainError` for an earth layer whose relative permeability differs from 1.
-"""
-function validate(problem::LineParametersProblem, formula::Formula{:pollaczek1926})
-    for (k, layer) in enumerate(Base.tail(problem.earth.layers))
-        isone(layer.mu_r) || throw(DomainError(layer.mu_r,
-            "the earth-return formula :pollaczek1926 holds for a nonmagnetic earth; the earth layer $k has mu_r = $(layer.mu_r)"))
-    end
-    return problem
-end
-
 function initialize_buffers(f::Formula{:pollaczek1926}, input::CoaxialInput{T},
         buffers) where {T}
-    return initialize_buffers(SpectralIntegral, f.options.integral.method, T, buffers)
+    return initialize_buffers(SommerfeldIntegral, f.options.integral.method, T, buffers)
 end
 
-Λ(::Formula{:pollaczek1926}, ::Val{:self}, κ, r, h) = besselk(0, κ * r) - besselk(0, 2κ * h)
-function Λ(::Formula{:pollaczek1926}, ::Val{:mutual}, κ, r, D, D′)
-    besselk(0, κ * D) - besselk(0, κ * D′)
-end
+Λ(::Formula{:pollaczek1926}, κ, r, D, D′) = besselk(0, κ * D) - besselk(0, κ * D′)
 
-function (::Formula{:pollaczek1926})(::Val{:J}, ::Val{:earth}, λ, γ², H, y)
-    a = sqrt(λ^2 + γ²)
-    return (exp(-(H + im * y) * λ) + exp(-(H - im * y) * λ)) * exp(-H * γ² / (a + λ)) /
-           (2 * (λ + a))
-end
-
-function (::Formula{:pollaczek1926})(::Val{:J}, ::Val{:mixed}, λ, γ², h_g, H, y)
-    a = sqrt(λ^2 + γ²)
-    return (exp(-(H + im * y) * λ) + exp(-(H - im * y) * λ)) * exp(-h_g * γ² / (a + λ)) /
-           (2 * (λ + a))
-end
-
-function (f::Formula{:pollaczek1926})(
-        ::Val{:Z}, ::Val{:self}, i, buffers, input, media, s, k)
-    r_i = input.radius[i]
-    h_i = abs(input.y[i])
-    H = 2h_i
-    y = zero(H)
-    γ² = s * μ₀ * inv(media[2].rho)
-    section = f.options.integral
-    J = first(integrate(
-        SpectralIntegral(
-            λ -> f(Val(:J), Val(:earth), λ, γ², H, y), buffers,
-            (zero(s), sqrt(γ²)), (), (), H, y),
-        section.method, section, buffers))
-    return s * μ₀ / (2π) * (Λ(f, Val(:self), sqrt(γ²), r_i, h_i) + 2J)
-end
-
-function (f::Formula{:pollaczek1926})(
-        ::Val{:Z}, ::Val{:mutual}, i, j, buffers, input, media, s, k)
-    (input.earth_layer[i] == 1) == (input.earth_layer[j] == 1) &&
-        return f(Val(:Z), Val(:earth), i, j, buffers, input, media, s)
-    return f(Val(:Z), Val(:mixed), i, j, buffers, input, media, s)
-end
-
-function (f::Formula{:pollaczek1926})(
-        ::Val{:Z}, ::Val{:earth}, i, j, buffers, input, media, s)
+# A pair in the earth takes the Green function of (20b), and the diagonal takes y_ii = 0,
+# H_ii = 2h_i and D_ii = r_i. A pair across the interface takes that of (19a) and (20a),
+# with H = h_a + h_g.
+function (f::Formula{:pollaczek1926})(::Val{:Z}, i, j, buffers, input, media, s)
     h_i = abs(input.y[i])
     h_j = abs(input.y[j])
     y = abs(input.x[i] - input.x[j])
     H = h_i + h_j
-    D = hypot(y, h_i - h_j)
-    D′ = hypot(y, H)
     γ² = s * μ₀ * inv(media[2].rho)
     section = f.options.integral
-    J = first(integrate(
-        SpectralIntegral(
-            λ -> f(Val(:J), Val(:earth), λ, γ², H, y), buffers,
-            (zero(s), sqrt(γ²)), (), (), H, y),
-        section.method, section, buffers))
-    return s * μ₀ / (2π) * (Λ(f, Val(:mutual), sqrt(γ²), input.radius[i], D, D′) + 2J)
-end
-
-function (f::Formula{:pollaczek1926})(
-        ::Val{:Z}, ::Val{:mixed}, i, j, buffers, input, media, s)
-    h_a = max(input.y[i], input.y[j])
-    h_g = -min(input.y[i], input.y[j])
-    y = abs(input.x[i] - input.x[j])
-    H = h_a + h_g
-    γ² = s * μ₀ * inv(media[2].rho)
-    section = f.options.integral
-    J = first(integrate(
-        SpectralIntegral(
-            λ -> f(Val(:J), Val(:mixed), λ, γ², h_g, H, y), buffers,
-            (zero(s), sqrt(γ²)), (), (), H, y),
-        section.method, section, buffers))
-    return s * μ₀ / (2π) * 2J
+    if (input.earth_layer[i] == 1) == (input.earth_layer[j] == 1)
+        D = i == j ? input.radius[i] : hypot(y, h_i - h_j)
+        D′ = hypot(y, H)
+        # `1 / (a₁ + a₂)` over the depth in the earth, with `a₁ = λ`
+        J = first(integrate(
+            SommerfeldIntegral((zero(s), sqrt(γ²)), y, (d = ((1, 1),), h = (0, H))),
+            section.method, section, buffers))
+        return s * μ₀ / (2π) * (Λ(f, sqrt(γ²), input.radius[i], D, D′) + 2J)
+    else
+        h_a = max(input.y[i], input.y[j])
+        h_g = -min(input.y[i], input.y[j])
+        # `1 / (a₁ + a₂)` over the height in the air and the depth in the earth, with `a₁ = λ`
+        J = first(integrate(
+            SommerfeldIntegral(
+                (zero(s), sqrt(γ²)), y, (d = ((1, 1),), h = (h_a, h_g))),
+            section.method, section, buffers))
+        return s * μ₀ / (2π) * 2J
+    end
 end

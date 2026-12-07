@@ -1,4 +1,6 @@
 include("guards.jl")
+# With REPL, `Docs.doc` returns the description of a guard.
+import REPL
 
 # Loads a probe package from `probes/<directory>`: `src/<name>.jl` and, if given, the
 # extension `ext/<extension>.jl`. Returns its tree and its extension modules.
@@ -14,124 +16,218 @@ end
 @testset "architecture" begin
     extensions = [E
                   for E in (Base.get_extension(LineCableModels, :LineCableModelsGmshExt),
-                          Base.get_extension(LineCableModels, :LineCableModelsMeasurementsExt))
+                          Base.get_extension(LineCableModels, :LineCableModelsMeasurementsExt),
+                          Base.get_extension(LineCableModels, :LineCableModelsForwardDiffExt),
+                          Base.get_extension(LineCableModels, :LineCableModelsIntervalArithmeticExt),
+                          Base.get_extension(LineCableModels, :LineCableModelsMakieExt))
                   if E isa Module]
     tree = Guards.PackageTree(LineCableModels, extensions, pkgdir(LineCableModels))
     files = Guards.source_files(pkgdir(LineCableModels))
     directory = pkgdir(LineCableModels)
+    curve_members = nameof.(Base.uniontypes(LineCableModels.BaseGeometry.Curve{Float64}))
     methods = Guards.package_methods(tree)
     homes = Guards.home_directories(tree)
 
     @testset "ownership" begin
-        @test Guards.ownership(methods, tree) == Dict{String, Int}()
+        found = Guards.ownership(methods, tree)
+        isempty(found) || display(Docs.doc(Guards.ownership))
+        @test found == Dict{String, Int}()
     end
 
     @testset "placement" begin
-        @test Guards.placement(methods, tree, homes) == Dict{String, Int}()
+        found = Guards.placement(methods, tree, homes)
+        isempty(found) || display(Docs.doc(Guards.placement))
+        @test found == Dict{String, Int}()
     end
 
     @testset "names" begin
-        @test Guards.shared_names(tree) == Dict{String, Int}()
+        found = Guards.shared_names(tree)
+        isempty(found) || display(Docs.doc(Guards.shared_names))
+        @test found == Dict{String, Int}()
     end
 
     @testset "shadowing" begin
-        @test Guards.shadowing(tree, Guards.DEPENDENCIES) == Dict{String, Int}()
+        found = Guards.shadowing(tree, Guards.DEPENDENCIES)
+        isempty(found) || display(Docs.doc(Guards.shadowing))
+        @test found == Dict{String, Int}()
     end
 
     @testset "explicit imports" begin
-        @test Guards.explicit_imports(tree, extensions) == Dict{String, Int}()
+        found = Guards.explicit_imports(tree, extensions)
+        isempty(found) || display(Docs.doc(Guards.explicit_imports))
+        @test found == Dict{String, Int}()
     end
 
     @testset "direction" begin
         @test Set(nameof(M)
         for M in tree.core
         if M !== tree.root && parentmodule(M) === tree.root) ⊆ Set(Guards.ORDER)
-        @test Guards.direction(methods, tree, Guards.ORDER) == Dict{String, Int}()
+        found = Guards.direction(methods, tree, Guards.ORDER)
+        isempty(found) || display(Docs.doc(Guards.direction))
+        @test found == Dict{String, Int}()
     end
 
     @testset "validate returns its subject" begin
-        @test Guards.validate_returns(files, directory) == Dict{String, Int}()
+        found = Guards.validate_returns(files, directory)
+        isempty(found) || display(Docs.doc(Guards.validate_returns))
+        @test found == Dict{String, Int}()
     end
 
     @testset "reserved verbs" begin
-        @test Guards.reserved_verbs(files, directory) == Dict{String, Int}()
+        found = Guards.reserved_verbs(files, directory)
+        isempty(found) || display(Docs.doc(Guards.reserved_verbs))
+        @test found == Dict{String, Int}()
     end
 
     @testset "storage vocabulary" begin
-        @test Guards.storage_vocabulary(files, directory) == Dict{String, Int}()
+        found = Guards.storage_vocabulary(files, directory)
+        isempty(found) || display(Docs.doc(Guards.storage_vocabulary))
+        @test found == Dict{String, Int}()
     end
 
     @testset "repeated access names" begin
-        @test Guards.repeated_access_names(files, directory) == Dict{String, Int}()
+        found = Guards.repeated_access_names(files, directory)
+        isempty(found) || display(Docs.doc(Guards.repeated_access_names))
+        @test found == Dict{String, Int}()
     end
 
     @testset "symbol switches and probes" begin
-        @test Guards.symbol_switches(files, directory) == Dict{String, Int}()
+        found = Guards.symbol_switches(files, directory, curve_members)
+        isempty(found) || display(Docs.doc(Guards.symbol_switches))
+        @test found == Dict{String, Int}()
+    end
+
+    @testset "listed values" begin
+        found = Guards.listed_values(files, directory)
+        isempty(found) || display(Docs.doc(Guards.listed_values))
+        @test found == Dict{String, Int}()
+    end
+
+    @testset "literal arguments" begin
+        found = Guards.literal_arguments(files, directory)
+        isempty(found) || display(Docs.doc(Guards.literal_arguments))
+        @test found == Dict{String, Int}()
+    end
+
+    @testset "the method-table closure over the curves" begin
+        found = Guards.closure(methods, tree, LineCableModels.BaseGeometry.Curve{Float64})
+        isempty(found) || display(Docs.doc(Guards.closure))
+        @test found == Dict{String, Int}()
     end
 
     @testset "decisions by absence" begin
-        @test Guards.absences(files, directory) == Dict{String, Int}()
+        record = Guards.waivers(joinpath(directory, ".github", "waivers.toml"), "absences",
+            "decisions by absence")
+        found = Guards.absences(files, directory, record)
+        isempty(found) || display(Docs.doc(Guards.absences))
+        @test found == Dict{String, Int}()
     end
 
     @testset "file hygiene" begin
-        @test Guards.file_hygiene(files, directory) == Dict{String, Int}()
+        found = Guards.file_hygiene(files, directory)
+        isempty(found) || display(Docs.doc(Guards.file_hygiene))
+        @test found == Dict{String, Int}()
+    end
+
+    @testset "narrow floating types" begin
+        found = Guards.narrow_floats(directory)
+        isempty(found) || display(Docs.doc(Guards.narrow_floats))
+        @test found == Dict{String, Int}()
+    end
+
+    @testset "default tolerances" begin
+        sources = filter(endswith(".jl"), Guards.repository_files(joinpath(directory, "src")))
+        found = Guards.default_tolerances(sources, directory)
+        isempty(found) || display(Docs.doc(Guards.default_tolerances))
+        @test found == Dict{String, Int}()
     end
 
     @testset "Commons admission" begin
-        @test Guards.commons_admission(methods, tree, homes) == Dict{String, Int}()
+        found = Guards.commons_admission(methods, tree, homes)
+        isempty(found) || display(Docs.doc(Guards.commons_admission))
+        @test found == Dict{String, Int}()
     end
 
     @testset "reserved vocabulary" begin
-        @test Guards.reserved_vocabulary(files, directory, Guards.VOCABULARY) ==
-              Dict{String, Int}()
+        found = Guards.reserved_vocabulary(files, directory, Guards.VOCABULARY)
+        isempty(found) || display(Docs.doc(Guards.reserved_vocabulary))
+        @test found == Dict{String, Int}()
     end
 
     @testset "literal fingerprints" begin
-        @test Guards.fingerprints(files, directory) == Dict{String, Int}()
+        found = Guards.fingerprints(files, directory, first(Guards.VOCABULARY[:ε₀]))
+        isempty(found) || display(Docs.doc(Guards.fingerprints))
+        @test found == Dict{String, Int}()
     end
 
-    @testset "clones of Commons bodies" begin
-        @test Guards.clones(files, methods, tree) == Dict{String, Int}()
+    @testset "clones of every body" begin
+        record = Guards.waivers(joinpath(directory, ".github", "waivers.toml"), "clones",
+            "clones of every body")
+        found = Guards.body_clones(files, directory, record)
+        isempty(found) || display(Docs.doc(Guards.body_clones))
+        @test found == Dict{String, Int}()
     end
 
     @testset "register" begin
         names = Guards.TOML.parsefile(joinpath(@__DIR__, "names.toml"))
-        @test Guards.register_differences(tree, names) == Dict{String, Int}()
+        found = Guards.register_differences(tree, names)
+        isempty(found) || display(Docs.doc(Guards.register_differences))
+        @test found == Dict{String, Int}()
     end
 
     @testset "local functions" begin
-        @test Guards.local_functions(files, directory) == Dict{String, Int}()
+        found = Guards.local_functions(files, directory)
+        isempty(found) || display(Docs.doc(Guards.local_functions))
+        @test found == Dict{String, Int}()
     end
 
-    @testset "forwarders" begin
-        @test Guards.forwarders(tree) == Dict{String, Int}()
+    @testset "constructor docstrings" begin
+        found = Guards.constructor_docstrings(files, directory)
+        isempty(found) || display(Docs.doc(Guards.constructor_docstrings))
+        @test found == Dict{String, Int}()
     end
 
     @testset "root module" begin
-        @test Guards.root_definitions(tree) == Dict{String, Int}()
+        found = Guards.root_definitions(tree)
+        isempty(found) || display(Docs.doc(Guards.root_definitions))
+        @test found == Dict{String, Int}()
     end
 
     @testset "boxed captures" begin
-        @test Guards.boxed_captures(methods, tree) == Dict{String, Int}()
+        found = Guards.boxed_captures(methods, tree)
+        isempty(found) || display(Docs.doc(Guards.boxed_captures))
+        @test found == Dict{String, Int}()
     end
 
     @testset "typed values" begin
-        @test Guards.typed_values(tree) == Dict{String, Int}()
+        record = Guards.waivers(joinpath(directory, ".github", "waivers.toml"), "values",
+            "typed values")
+        found = Guards.typed_values(tree, record)
+        isempty(found) || display(Docs.doc(Guards.typed_values))
+        @test found == Dict{String, Int}()
     end
 
     @testset "Val tags" begin
         names = Guards.TOML.parsefile(joinpath(@__DIR__, "names.toml"))
-        @test Guards.val_tags(methods, tree, names) == Dict{String, Int}()
+        found = Guards.val_tags(methods, tree, names)
+        isempty(found) || display(Docs.doc(Guards.val_tags))
+        @test found == Dict{String, Int}()
     end
 
     @testset "formula registry" begin
         names = Guards.TOML.parsefile(joinpath(@__DIR__, "names.toml"))
-        @test Guards.formula_registry(methods, tree, names) == Dict{String, Int}()
+        found = Guards.formula_registry(methods, tree, names)
+        isempty(found) || display(Docs.doc(Guards.formula_registry))
+        @test found == Dict{String, Int}()
     end
 
     @testset "naming rule" begin
         names = Guards.TOML.parsefile(joinpath(@__DIR__, "names.toml"))
-        @test Guards.naming_rule(methods, tree, names) == Dict{String, Int}()
+        record = Guards.waivers(joinpath(directory, ".github", "waivers.toml"), "naming",
+            "context")
+        found = Guards.naming_rule(methods, tree, names, record)
+        isempty(found) || display(Docs.doc(Guards.naming_rule))
+        @test found == Dict{String, Int}()
     end
 
     @testset "negative controls" begin
@@ -213,24 +309,98 @@ end
             "src/storage.jl | work" => 2)
         @test Guards.repeated_access_names(files, directory) ==
               Dict{String, Int}("src/repeats.jl" => 3)
-        @test Guards.symbol_switches(files, directory) == Dict{String, Int}(
+        @test Guards.constructor_docstrings(files, directory) == Dict{String, Int}(
+            "src/docstrings.jl:3 | Layer" => 1,
+            "src/docstrings.jl:11 | Layer" => 1,
+            "src/docstrings.jl:17 | Layer" => 1,
+            "src/docstrings.jl:24 | Wire" => 1)
+        @test Guards.symbol_switches(
+            filter(file -> basename(file) == "curves.jl", files), directory, curve_members) ==
+              Dict{String, Int}("src/curves.jl | type test" => 6, "src/curves.jl | negation" => 1)
+        @test Guards.symbol_switches(
+            filter(file -> basename(file) != "curves.jl", files), directory, curve_members) ==
+              Dict{String, Int}(
             "src/switches.jl | applicable" => 2,
             "src/switches.jl | eval" => 2,
+            "src/switches.jl | negation" => 1,
             "src/switches.jl | symbol" => 9,
             "src/switches.jl | type test" => 9)
-        @test Guards.absences(files, directory) == Dict{String, Int}(
+        @test Guards.listed_values(files, directory) == Dict{String, Int}(
+            "src/listed.jl:3 | pass == 1" => 1,
+            "src/listed.jl:4 | pass == 1" => 1,
+            "src/listed.jl:9 | pass == 1" => 1,
+            "src/listed.jl:12 | magnetic" => 1,
+            "src/listed.jl:13 | !magnetic" => 1,
+            "src/listed.jl:18 | field.magnetic" => 1,
+            "src/listed.jl:19 | field[2]" => 1,
+            "src/listed.jl:24 | magnetic" => 1,
+            "src/listed.jl:31 | image === interior.impedance" => 1,
+            "src/listed.jl:32 | image == interior.potential" => 1,
+            "src/listed.jl:33 | image in (interior.impedance,)" => 1,
+            "src/listed.jl:34 | image !== first(interior)" => 1,
+            "src/listed.jl:40 | pass > 1" => 1,
+            "src/listed.jl:44 | k == 2" => 1,
+            "src/listed.jl:45 | flag" => 1,
+            "src/listed.jl:46 | isodd(pass)" => 1,
+            "src/listed.jl:47 | pass == 1" => 1,
+            "src/listed.jl:48 | pass - 1 == 0" => 1,
+            "src/listed.jl:49 | pass != 1" => 1,
+            "src/listed.jl:49 | pass == 1" => 1,
+            "src/listed.jl:50 | pass == 1" => 1,
+            "src/listed.jl:54 | i == j" => 1,
+            "src/listed.jl:58 | pass < 2" => 1,
+            "src/listed.jl:61 | pass == 1" => 1,
+            "src/listed.jl:63 | pass == 2" => 1,
+            "src/listed.jl:68 | pass == 1" => 1,
+            "src/listed.jl:71 | magnetic" => 1,
+            "src/listed.jl:74 | k == 1" => 1,
+            "src/listed.jl:89 | pass == 2" => 1,
+            "src/listed.jl:92 | pass in (1, 3)" => 1,
+            "src/listed.jl:98 | p == 1" => 1)
+        @test Guards.literal_arguments(files, directory) == Dict{String, Int}(
+            "src/listed.jl:76 | reflected | 2 = false" => 1,
+            "src/listed.jl:76 | reflected | 2 = true" => 1,
+            "src/listed.jl:78 | optioned | mode = 1" => 1,
+            "src/listed.jl:78 | optioned | mode = 2" => 1,
+            "src/listed.jl:85 | ordered | 2 = 2" => 1,
+            "src/listed.jl:95 | flipped | 2 = true" => 1,
+            "src/listed.jl:95 | typed | 2 = false" => 1)
+        absent = Dict{String, Int}(
             "src/absence.jl | argument" => 9,
-            "src/absence.jl | comparison" => 9,
+            "src/absence.jl | default" => 6,
             "src/absence.jl | ismissing" => 1,
-            "src/absence.jl | isnothing" => 4,
+            "src/absence.jl | isnothing" => 5,
             "src/absence.jl | parameter" => 7,
+            "src/absence.jl | passed" => 2,
             "src/absence.jl | something" => 1)
+        @test Guards.absences(files, directory, []) ==
+              merge(absent, Dict("src/absence.jl | comparison" => 11))
+        record = Guards.waivers(joinpath(directory, "waivers.toml"), "absences",
+            "decisions by absence")
+        @test Guards.absences(files, directory, record) ==
+              merge(
+            absent, Dict("src/absence.jl | comparison" => 10,
+                "waiver | src/*.jl | hypot( | stale" => 1))
         @test Guards.file_hygiene(files, directory) == Dict{String, Int}(
             "ext/hygiene.jl | homedir" => 1,
             "src/hygiene.jl | homedir" => 1,
-            "src/hygiene.jl | mktempdir" => 1,
+            "src/hygiene.jl | mktemp" => 1,
+            "src/hygiene.jl | mktempdir" => 4,
             "src/hygiene.jl | tempdir" => 1,
             "src/hygiene.jl | tempname" => 1)
+        @test Guards.default_tolerances(files, directory) == Dict{String, Int}(
+            "src/tolerances.jl:1 | isapprox" => 1,
+            "src/tolerances.jl:2 | ≈" => 1,
+            "src/tolerances.jl:3 | ≉" => 1,
+            "src/tolerances.jl:4 | isapprox" => 1,
+            "src/tolerances.jl:5 | isapprox" => 1,
+            "src/tolerances.jl:6 | ≈" => 1,
+            "src/tolerances.jl:7 | ≈" => 1,
+            "src/tolerances.jl:8 | isapprox" => 1,
+            "src/tolerances.jl:9 | isapprox" => 1,
+            "src/tolerances.jl:10 | isapprox" => 1,
+            "src/tolerances.jl:11 | isapprox" => 1,
+            "src/tolerances.jl:12 | ≈" => 1)
 
         directory = joinpath(@__DIR__, "probes", "sources", "clean")
         files = Guards.source_files(directory)
@@ -238,9 +408,38 @@ end
         @test Guards.reserved_verbs(files, directory) == Dict{String, Int}()
         @test Guards.storage_vocabulary(files, directory) == Dict{String, Int}()
         @test Guards.repeated_access_names(files, directory) == Dict{String, Int}()
-        @test Guards.symbol_switches(files, directory) == Dict{String, Int}()
-        @test Guards.absences(files, directory) == Dict{String, Int}()
+        @test Guards.constructor_docstrings(files, directory) == Dict{String, Int}()
+        @test Guards.symbol_switches(files, directory, curve_members) == Dict{String, Int}()
+        @test Guards.symbol_switches(
+            filter(file -> basename(file) == "curves.jl", files), directory, curve_members) ==
+              Dict{String, Int}()
+        @test Guards.listed_values(files, directory) == Dict{String, Int}()
+        @test Guards.literal_arguments(files, directory) == Dict{String, Int}()
+        @test Guards.absences(files, directory, []) == Dict{String, Int}()
         @test Guards.file_hygiene(files, directory) == Dict{String, Int}()
+        @test Guards.default_tolerances(files, directory) == Dict{String, Int}()
+
+        planted, _ = probe("closure/planted", "ClosureProbePlanted")
+        planted_methods = Base.invokelatest(Guards.package_methods, planted)
+        curves = Base.invokelatest(getproperty, planted.root, :Curve){Float64}
+        @test Base.invokelatest(Guards.closure, planted_methods, planted, curves) ==
+              Dict{String, Int}(
+            "src/ClosureProbePlanted.jl | extent | 1 | EllipticArc" => 1,
+            "src/ClosureProbePlanted.jl | kwcall | 3 | Arc" => 1,
+            "src/ClosureProbePlanted.jl | kwcall | 3 | EllipticArc" => 1,
+            "src/ClosureProbePlanted.jl | measure | 1 | Arc" => 1,
+            "src/ClosureProbePlanted.jl | measure | 1 | EllipticArc" => 1,
+            "src/ClosureProbePlanted.jl | pair | 1 | EllipticArc" => 1,
+            "src/ClosureProbePlanted.jl | pair | 1 | Segment" => 1,
+            "src/ClosureProbePlanted.jl | pair | 2 | EllipticArc" => 1,
+            "src/ClosureProbePlanted.jl | pair | 2 | Segment" => 1,
+            "src/ClosureProbePlanted.jl | reverse | 1 | EllipticArc" => 2)
+
+        clean, _ = probe("closure/clean", "ClosureProbeClean")
+        clean_methods = Base.invokelatest(Guards.package_methods, clean)
+        curves = Base.invokelatest(getproperty, clean.root, :Curve){Float64}
+        @test Base.invokelatest(Guards.closure, clean_methods, clean, curves) ==
+              Dict{String, Int}()
 
         vocabulary = Dict{Symbol, Pair{String, Regex}}(
             :ideal_transposition! => "src/commons" => r"transpos",
@@ -273,10 +472,13 @@ end
             "src/alpha/Alpha.jl | EPS0" => 1,
             "src/alpha/Alpha.jl | transposed!" => 1,
             "src/alpha/Alpha.jl | μ0" => 1)
-        @test Base.invokelatest(Guards.fingerprints, planted_files, planted.directory) ==
-              Dict{String, Int}("src/alpha/Alpha.jl" => 2, "src/beta/Beta.jl" => 2)
-        @test Base.invokelatest(Guards.clones, planted_files, planted_methods, planted) ==
-              Dict{String, Int}("src/beta/Beta.jl | average_cyclic! ~ ideal_transposition!" => 1)
+        @test Base.invokelatest(Guards.fingerprints, planted_files, planted.directory,
+            first(vocabulary[:vacuum_permittivity])) ==
+              Dict{String, Int}("src/alpha/Alpha.jl" => 2, "src/beta/Beta.jl" => 4)
+        @test Base.invokelatest(Guards.fingerprints,
+            filter(contains("alpha"), planted_files), planted.directory,
+            first(vocabulary[:vacuum_permittivity])) ==
+              Dict{String, Int}("src/alpha/Alpha.jl" => 2)
         @test Base.invokelatest(Guards.root_definitions, planted) ==
               Dict{String, Int}("CommonsProbePlanted" => 2)
 
@@ -290,11 +492,33 @@ end
               Dict{String, Int}()
         @test Base.invokelatest(Guards.reserved_vocabulary, clean_files, clean.directory, vocabulary) ==
               Dict{String, Int}()
-        @test Base.invokelatest(Guards.fingerprints, clean_files, clean.directory) ==
-              Dict{String, Int}()
-        @test Base.invokelatest(Guards.clones, clean_files, clean_methods, clean) ==
+        @test Base.invokelatest(Guards.fingerprints, clean_files, clean.directory,
+            first(vocabulary[:vacuum_permittivity])) ==
               Dict{String, Int}()
         @test Base.invokelatest(Guards.root_definitions, clean) == Dict{String, Int}()
+
+        planted, _ = probe("clones/planted", "ClonesProbePlanted")
+        planted_files = Guards.source_files(planted.directory)
+        repeated = Dict{String, Int}(
+            "src/ClonesProbePlanted.jl | Box ~ Crate" => 1,
+            "src/ClonesProbePlanted.jl | Box ~ sorted_sides" => 1,
+            "src/ClonesProbePlanted.jl | Crate ~ Box" => 1,
+            "src/ClonesProbePlanted.jl | Crate ~ sorted_sides" => 1,
+            "src/ClonesProbePlanted.jl | sorted_sides ~ Box" => 1,
+            "src/ClonesProbePlanted.jl | sorted_sides ~ Crate" => 1,
+            "src/ClonesProbePlanted.jl | spread_left ~ spread_right" => 1,
+            "src/ClonesProbePlanted.jl | spread_right ~ spread_left" => 1)
+        @test Base.invokelatest(Guards.body_clones, planted_files, planted.directory, []) ==
+              merge(repeated, Dict("src/ClonesProbePlanted.jl | anonymous ~ anonymous" => 6))
+        record = Guards.waivers(joinpath(planted.directory, "waivers.toml"), "clones",
+            "clones of every body")
+        @test Base.invokelatest(Guards.body_clones, planted_files, planted.directory, record) ==
+              merge(repeated, Dict("waiver | src/*.jl | hypot( | stale" => 1))
+
+        clean, _ = probe("clones/clean", "ClonesProbeClean")
+        clean_files = Guards.source_files(clean.directory)
+        @test Base.invokelatest(Guards.body_clones, clean_files, clean.directory, []) ==
+              Dict{String, Int}()
 
         planted, _ = probe("values/planted", "ValuesProbePlanted")
         planted_methods = Base.invokelatest(Guards.package_methods, planted)
@@ -302,31 +526,39 @@ end
               Dict{String, Int}(
             "ValuesProbePlanted | boxed | src/ValuesProbePlanted.jl" => 1,
             "ValuesProbePlanted | boxed_keyword | src/ValuesProbePlanted.jl" => 1)
-        @test Base.invokelatest(Guards.typed_values, planted) == Dict{String, Int}(
+        loose = Dict{String, Int}(
             "ValuesProbePlanted | Blend | x" => 1,
             "ValuesProbePlanted | Either | x" => 1,
             "ValuesProbePlanted | Loose | constructor | src/ValuesProbePlanted.jl" => 1,
-            "ValuesProbePlanted | Loose | x" => 1,
             "ValuesProbePlanted | Nested | x" => 1,
             "ValuesProbePlanted | Nested | y" => 1,
             "ValuesProbePlanted | Open | constructor | src/ValuesProbePlanted.jl" => 1,
             "ValuesProbePlanted | Open | x" => 1,
-            "ValuesProbePlanted | Plain | constructor | src/ValuesProbePlanted.jl" => 3,
             "ValuesProbePlanted | Wide | constructor | src/ValuesProbePlanted.jl" => 1,
             "ValuesProbePlanted | Wide | x" => 1)
+        @test Base.invokelatest(Guards.typed_values, planted, []) == merge(loose,
+            Dict("ValuesProbePlanted | Loose | x" => 1,
+                "ValuesProbePlanted | Plain | constructor | src/ValuesProbePlanted.jl" => 3))
+        record = Guards.waivers(joinpath(planted.directory, "waivers.toml"), "values",
+            "typed values")
+        @test Base.invokelatest(Guards.typed_values, planted, record) ==
+              merge(loose, Dict("waiver | src/*.jl | Wide.y | stale" => 1))
 
         clean, _ = probe("values/clean", "ValuesProbeClean")
         clean_methods = Base.invokelatest(Guards.package_methods, clean)
         @test Base.invokelatest(Guards.boxed_captures, clean_methods, clean) ==
               Dict{String, Int}()
-        @test Base.invokelatest(Guards.typed_values, clean) == Dict{String, Int}()
+        @test Base.invokelatest(Guards.typed_values, clean, []) == Dict{String, Int}()
 
         planted, _ = probe("tags/planted", "TagsProbePlanted")
         planted_methods = Base.invokelatest(Guards.package_methods, planted)
         planted_names = Guards.TOML.parsefile(joinpath(planted.directory, "names.toml"))
         @test Base.invokelatest(Guards.val_tags, planted_methods, planted, planted_names) ==
               Dict{String, Int}(
+            "Laws | bare | Val first" => 1,
             "Laws | choose | Val(x)" => 1,
+            "Laws | curly | Val(x)" => 1,
+            "Laws | either | Val first" => 1,
             "Laws | gone | stale lift" => 1,
             "Laws | Knob | Val first" => 1,
             "Laws | law | Val first" => 1,
@@ -350,7 +582,10 @@ end
             "Laws | ghost | defaults" => 1,
             "Laws | ghost | physics" => 1,
             "Laws | idle | physics" => 1,
-            "Laws | orphan | FORMULAS" => 1)
+            "Laws | orphan | FORMULAS" => 1,
+            "Laws | stray | FORMULAS" => 1,
+            "Laws | stray | defaults" => 1,
+            "Laws | stray | table" => 1)
 
         clean, _ = probe("formulas/clean", "FormulasProbeClean")
         clean_methods = Base.invokelatest(Guards.package_methods, clean)
@@ -361,8 +596,20 @@ end
         planted, _ = probe("names/planted", "NamesProbePlanted")
         planted_methods = Base.invokelatest(Guards.package_methods, planted)
         planted_names = Guards.TOML.parsefile(joinpath(planted.directory, "names.toml"))
-        @test Base.invokelatest(Guards.naming_rule, planted_methods, planted, planted_names) ==
+        planted_hits = Base.invokelatest(
+            Guards.naming_rule, planted_methods, planted, planted_names, [])
+        # A waiver covers the finding of its name, and one that covers none is stale.
+        record = Guards.waivers(joinpath(planted.directory, "waivers.toml"), "naming",
+            "context")
+        waived = Base.invokelatest(
+            Guards.naming_rule, planted_methods, planted, planted_names, record)
+        @test setdiff(keys(planted_hits), keys(waived)) ==
+              Set(["context | function | Earth | earth_layer | earth"])
+        @test setdiff(keys(waived), keys(planted_hits)) ==
+              Set(["waiver | src/earth/Earth.jl | mesh_build | stale"])
+        @test planted_hits ==
               Dict{String, Int}(
+            "base | function | Earth | filter" => 1,
             "base | function | Earth | length" => 1,
             "context | function | Earth | earth_layer | earth" => 1,
             "file | Earth | formula | sanctioned twice" => 1,
@@ -382,6 +629,7 @@ end
             "subject | function | Earth | ring_poses | ring" => 1,
             "terms | field | Engine | γ | unknown" => 1,
             "terms | function | Earth | abc | ambiguous" => 1,
+            "terms | function | Earth | filter | unknown" => 1,
             "terms | function | Earth | frobnicate | unknown" => 1,
             "terms | function | Earth | get_radius | rejected get -> the name of the quantity" => 1,
             "terms | function | Earth | get_radius | unknown" => 1,
@@ -393,7 +641,8 @@ end
         clean, _ = probe("names/clean", "NamesProbeClean")
         clean_methods = Base.invokelatest(Guards.package_methods, clean)
         clean_names = Guards.TOML.parsefile(joinpath(clean.directory, "names.toml"))
-        @test Base.invokelatest(Guards.naming_rule, clean_methods, clean, clean_names) ==
+        @test Base.invokelatest(
+            Guards.naming_rule, clean_methods, clean, clean_names, []) ==
               Dict{String, Int}()
         @test Base.invokelatest(Guards.shared_names, clean) == Dict{String, Int}()
 
@@ -425,9 +674,6 @@ end
             "src/alpha/Alpha.jl | inner" => 1,
             "src/alpha/Alpha.jl | shift" => 1,
             "src/alpha/Alpha.jl | shifted" => 1)
-        @test Base.invokelatest(Guards.forwarders, planted) == Dict{String, Int}(
-            "Alpha | alias" => 1,
-            "RegisterProbePlantedExt | draw" => 1)
 
         clean,
         _ = probe("register/clean", "RegisterProbeClean";
@@ -438,6 +684,5 @@ end
               Dict{String, Int}()
         @test Base.invokelatest(Guards.local_functions, clean_files, clean.directory) ==
               Dict{String, Int}()
-        @test Base.invokelatest(Guards.forwarders, clean) == Dict{String, Int}()
     end
 end

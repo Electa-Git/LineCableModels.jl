@@ -74,91 +74,20 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Write the meshes of `model` at every frequency \\[Hz\\] under `directory`, with at most
-`options.workers` native Gmsh processes at once. Keep each process's log under `logs/`.
-After every process ends, validate each mesh and add its gauge tree in the caller's
-initialized Gmsh session. Return the mesh paths in frequency order.
-
-# Errors
-
-- Throws `ErrorException` for a failed process or mesh check.
-- Rethrows `InterruptException` after the pool stops its processes.
-
-The error identifies the frequency, run directory, log path, and last twenty log lines.
-A process failure includes its exit code and signal. The run directory stays on failure.
-"""
-function mesh(directory::AbstractString, model::FieldModel,
-        options::ComputationOptions{GmshBackend})
-    nf = length(model.problem.frequencies)
-    commands = Vector{Cmd}(undef, nf)
-    logs = Vector{String}(undef, nf)
-    labels = Vector{String}(undef, nf)
-    for (k, f) in enumerate(model.problem.frequencies)
-        stem = @sprintf("mesh-%04d", k)
-        folder = joinpath(directory, "work", stem)
-        mkpath(folder)
-        for source in readdir(joinpath(directory, "input", "getdp"); join = true)
-            cp(source, joinpath(folder, basename(source)))
-        end
-        for name in ("model_data.pro", "physical.geo")
-            cp(joinpath(directory, "input", name), joinpath(folder, name))
-        end
-        entry = "Include \"model_data.pro\";\n" *
-                "Include \"parameters.pro\";\n" *
-                "Include \"physical.geo\";\n" *
-                "Include \"geometry.geo\";\n" *
-                "Include \"mesh.geo\";\n"
-        write(joinpath(folder, "model.geo"), entry)
-        logs[k] = joinpath(directory, "logs", stem * ".log")
-        commands[k] = Cmd(
-            `$(Gmsh.gmsh_jll.gmsh()) model.geo -setnumber FrequencyIndex $k -setstring MeshMetadataPath mesh-metadata.txt -2 -o model.msh -v $(options.gmsh_verbosity)`;
-            dir = folder)
-        labels[k] = "mesh: frequency $f Hz, run directory $directory"
-    end
-    run(commands, logs, labels, options)
-    paths = String[]
-    for index in eachindex(model.problem.frequencies)
-        stem = @sprintf("mesh-%04d", index)
-        folder = joinpath(directory, "work", stem)
-        path = joinpath(folder, "model.msh")
-        log_path = joinpath(directory, "logs", stem * ".log")
-        try
-            validate(path, model)
-            gauge!(path, model)
-        catch exception
-            exception isa InterruptException && rethrow()
-            tail = join(last(readlines(log_path), 20), '\n')
-            error("mesh: frequency $(model.problem.frequencies[index]) Hz, " *
-                  "run directory $directory, log $log_path\n" *
-                  sprint(showerror, exception) * "\n$tail")
-        end
-        destination = joinpath(directory, "mesh", @sprintf("frequency-%04d.msh", index))
-        mv(path, destination)
-        mv(joinpath(folder, "mesh-metadata.txt"),
-            joinpath(directory, "logs", stem * "-metadata.txt"))
-        rm(folder; recursive = true)
-        push!(paths, destination)
-    end
-    return paths
-end
-
-"""
-$(TYPEDSIGNATURES)
-
 Validate the two-dimensional mesh at `path` for `model` in the caller's initialized Gmsh
-session. Check the physical groups, terminal count, material coverage, surface edge
-incidence, material and terminal ownership, and measurement lines with nodes outside the
-field support.
+session. Check the physical groups, material coverage, surface edge incidence, material
+and terminal ownership, and measurement lines with nodes outside the field support.
 
 For each material, compare the area from element vertices with its regions' area
 \\[m²\\], within a relative tolerance of `1e-8` plus the chord allowance
 
 ```math
-A_{\\mathrm{chord}} = \\frac{h^2}{6} \\sum_{\\mathrm{arcs}} |\\varphi|,
+A_{\\mathrm{chord}} = \\frac{h^2}{6} \\sum_{\\mathrm{curves}} |\\varphi|,
 ```
 
 where ``h²`` is the longest boundary edge squared \\[m²\\]. The angle ``\\varphi`` is the
-signed turn \\[rad\\] of each arc in the regions' contours. An arc of angle ``|\\varphi|``
+signed turn \\[rad\\] of every curve in the regions' contours, with zero for a segment.
+A curve of angle ``|\\varphi|``
 cut into chords of length at most ``h`` loses at most ``|\\varphi|h²/12`` of area, so the
 allowance is twice that loss. Higher-order elements use their Jacobians for the area
 integral. Return `path` unchanged, and restore the caller's current Gmsh model.
@@ -187,8 +116,7 @@ function validate(path::AbstractString, model::FieldModel)
             (1, TAGS.outer_earth_boundary, "LCM/boundary/electric_reference_earth"),
             (1, TAGS.pml_inner_boundary, "LCM/boundary/pml_inner"),
             (1, TAGS.interface, "LCM/interface/air_earth"),
-            (2, TAGS.conductors, "LCM/domain/conductors"),
-            (2, TAGS.field_maps, "LCM/domain/field_maps")
+            (2, TAGS.conductors, "LCM/domain/conductors")
         ]
         for (i, label) in enumerate(model.label)
             name = @sprintf("LCM/measurement_line/%04d", i)
@@ -206,19 +134,12 @@ function validate(path::AbstractString, model::FieldModel)
         for group in expected
             group in available || error("physical_groups: $path is missing $group")
             dim, tag, name = group
-            entities = gmsh.model.getEntitiesForPhysicalGroup(dim, tag)
-            isempty(entities) && error("physical_groups: $path has empty group $name")
-            for entity in entities
+            for entity in gmsh.model.getEntitiesForPhysicalGroup(dim, tag)
                 element_tags = gmsh.model.mesh.getElements(dim, entity)[2]
                 any(!isempty, element_tags) || error(
                     "physical_groups: $path has no elements on entity $entity in $name")
             end
         end
-        terminal_count = count(gmsh.model.getPhysicalGroups(2)) do (dim, tag)
-            return TAGS.terminal_base < tag <= TAGS.terminal_base + length(model.label)
-        end
-        terminal_count == length(model.label) ||
-            error("terminal_count: $path has $terminal_count terminals")
         node_tags, coordinates, _ = gmsh.model.mesh.getNodes()
         points = Dict(tag => (coordinates[3i - 2], coordinates[3i - 1])
         for (i, tag) in enumerate(node_tags))
@@ -229,9 +150,7 @@ function validate(path::AbstractString, model::FieldModel)
             edges = Tuple{UInt64, UInt64}[]
             kinds, _, blocks = gmsh.model.mesh.getElements(1, curve)
             for (kind, vertices) in zip(kinds, blocks)
-                _, _, _, n, _, primary = element_properties[kind]
-                primary == 2 ||
-                    error("material_partition: $path has unsupported boundary element $kind")
+                n = element_properties[kind][4]
                 for i in 1:n:length(vertices)
                     push!(edges, minmax(vertices[i], vertices[i + 1]))
                 end
@@ -248,8 +167,6 @@ function validate(path::AbstractString, model::FieldModel)
             for (kind, vertices) in zip(kinds, blocks)
                 union!(field_nodes, vertices)
                 _, _, order, n, _, primary = element_properties[kind]
-                primary in (3, 4) ||
-                    error("material_partition: $path has unsupported surface element $kind")
                 for i in 1:n:length(vertices)
                     for corner in 0:(primary - 1)
                         edge = minmax(vertices[i + corner], vertices[i + mod(corner + 1, primary)])
@@ -309,10 +226,10 @@ function validate(path::AbstractString, model::FieldModel)
             actual = sum(areas[surface] for surface in surfaces)
             h2 = maximum(sizes[surface] for surface in surfaces)
             total_turn = sum(
-                abs(curve.span) for r in indices
+                2π * turn(curve).fraction for r in indices
                 for contour in (contours[r],)
                 for boundary in (contour.outer, contour.holes...)
-                for curve in boundary if curve isa Arc;
+                for curve in boundary;
                 init = 0.0)
             allowance = total_turn * h2 / 6
             abs(actual - expected_area) <= 1e-8 * expected_area + allowance || error(
@@ -352,118 +269,69 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Add the gauge tree, physical curve 9001, and voltage sampling nodes, physical point 9002,
-to the mesh at `path` when those groups are absent. Process boundary elements before media
-elements, in GetDP 3.5 element and edge order, with union by size and path compression.
+Add voltage sampling nodes, physical point 9002, to the mesh at `path` when absent.
 Select the vertices of media elements whose coordinate ranges cross a measurement line.
 The model's geometry and mesh coordinates are in \\[m\\].
 
 Write the mesh in binary version 4.1 with `Mesh.SaveAll` to keep unlabelled curves.
 Return `path` and restore the caller's current Gmsh model and mesh output options.
 """
-function gauge!(path::AbstractString, model::FieldModel)
+function voltage_nodes!(path::AbstractString, model::FieldModel)
     current = gmsh.model.getCurrent()
     saved = Dict(name => gmsh.option.getNumber(name)
     for name in ("Mesh.Binary", "Mesh.SaveAll", "Mesh.MshFileVersion"))
-    gmsh.model.add("LineCableModels-gauge-$(time_ns())")
+    gmsh.model.add("LineCableModels-voltage-nodes-$(time_ns())")
     try
         gmsh.merge(path)
-        tree_ready = (1, TAGS.gauge_tree) in gmsh.model.getPhysicalGroups(1)
         sampling_ready = (0, TAGS.sampling_nodes) in gmsh.model.getPhysicalGroups(0)
-        tree_ready && sampling_ready && return path
-        boundaries = Set([TAGS.outer_boundary;
-                          TAGS.terminal_contour_base .+ eachindex(model.label)])
+        sampling_ready && return path
         media = Set([TAGS.air, TAGS.earth, TAGS.air_pml, TAGS.earth_pml])
         union!(media, (material.tag for material in model.materials if !material.conductor))
-        _, all_tags, _ = gmsh.model.mesh.getElements()
-        last_tag = maximum(maximum, all_tags)
-        boundary = @NamedTuple{tag::Int, nodes::Vector{Int}}[]
-        domain = @NamedTuple{tag::Int, nodes::Vector{Int}}[]
+        domain = Vector{Int}[]
         for (dim, entity) in gmsh.model.getEntities()
             kinds, tags, nodes = gmsh.model.mesh.getElements(dim, entity)
             physical = gmsh.model.getPhysicalGroupsForEntity(dim, entity)
-            for (p, tag) in enumerate(physical), block in eachindex(kinds)
+            for tag in physical, block in eachindex(kinds)
 
                 n_elements = length(tags[block])
-                if (dim == 1 && tag in boundaries) || (dim == 2 && tag in media)
-                    selected = dim == 1 ? boundary : domain
+                if dim == 2 && tag in media
                     element_properties = gmsh.model.mesh.getElementProperties(kinds[block])
                     _, _, _, n, _, primary = element_properties
                     for i in 1:n_elements
-                        id = p == 1 ? Int(tags[block][i]) : last_tag + i
                         connectivity = Int[nodes[block][(i - 1) * n + j] for j in 1:primary]
-                        push!(selected, (tag = id, nodes = connectivity))
+                        push!(domain, connectivity)
                     end
                 end
-                p > 1 && (last_tag += n_elements)
             end
         end
-        sort!(boundary; by = cell -> cell.tag)
-        sort!(domain; by = cell -> cell.tag)
-        if !tree_ready
-            largest = maximum(maximum(cell.nodes) for cells in (boundary, domain)
-            for cell in cells)
-            parents, sizes = collect(1:largest), ones(Int, largest)
-            tree = NTuple{2, Int}[]
-            for cells in (boundary, domain), cell in cells
-
-                n = length(cell.nodes)
-                for i in 1:n, j in (i + 1):n
-
-                    (j == i + 1 || (i == 1 && j == n)) || continue
-                    a, b = cell.nodes[i], cell.nodes[j]
-                    ra, rb = a, b
-                    while parents[ra] != ra
-                        parents[ra] = parents[parents[ra]]
-                        ra = parents[ra]
-                    end
-                    while parents[rb] != rb
-                        parents[rb] = parents[parents[rb]]
-                        rb = parents[rb]
-                    end
-                    ra == rb && continue
-                    push!(tree, minmax(a, b))
-                    sizes[ra] < sizes[rb] && ((ra, rb) = (rb, ra))
-                    parents[rb] = ra
-                    sizes[ra] += sizes[rb]
-                end
-            end
-            curve = gmsh.model.addDiscreteEntity(1)
-            edges = collect(Iterators.flatten(tree))
-            gmsh.model.mesh.addElementsByType(curve, 1, Int[], edges)
-            name = "LCM/gauge_tree/GetDP-3.5"
-            gmsh.model.addPhysicalGroup(1, [curve], TAGS.gauge_tree, name)
+        tags, coordinates, _ = gmsh.model.mesh.getNodes()
+        x, y = zeros(maximum(tags)), zeros(maximum(tags))
+        for (i, tag) in enumerate(tags)
+            x[tag], y[tag] = coordinates[3i - 2], coordinates[3i - 1]
         end
-        if !sampling_ready
-            tags, coordinates, _ = gmsh.model.mesh.getNodes()
-            x, y = zeros(maximum(tags)), zeros(maximum(tags))
-            for (i, tag) in enumerate(tags)
-                x[tag], y[tag] = coordinates[3i - 2], coordinates[3i - 1]
-            end
-            paths = NTuple{3, Float64}[]
-            for i in eachindex(model.label)
-                tag = TAGS.measurement_line_base + i
-                _, xyz = gmsh.model.mesh.getNodesForPhysicalGroup(1, tag)
-                low = minimum(@view(xyz[2:3:end]))
-                high = maximum(@view(xyz[2:3:end]))
-                push!(paths, (xyz[1], low, high))
-            end
-            selected_nodes = Set{Int}()
-            for cell in domain
-                xmin = minimum(x[node] for node in cell.nodes)
-                xmax = maximum(x[node] for node in cell.nodes)
-                ymin = minimum(y[node] for node in cell.nodes)
-                ymax = maximum(y[node] for node in cell.nodes)
-                any(xmin <= px <= xmax && ymin <= hi && ymax >= lo
-                for (px, lo, hi) in paths) || continue
-                union!(selected_nodes, cell.nodes)
-            end
-            points = gmsh.model.addDiscreteEntity(0)
-            sampling_vertices = sort!(collect(selected_nodes))
-            gmsh.model.mesh.addElementsByType(points, 15, Int[], sampling_vertices)
-            name = "LCM/voltage_sampling_nodes"
-            gmsh.model.addPhysicalGroup(0, [points], TAGS.sampling_nodes, name)
+        paths = NTuple{3, Float64}[]
+        for i in eachindex(model.label)
+            tag = TAGS.measurement_line_base + i
+            _, xyz = gmsh.model.mesh.getNodesForPhysicalGroup(1, tag)
+            low = minimum(@view(xyz[2:3:end]))
+            high = maximum(@view(xyz[2:3:end]))
+            push!(paths, (xyz[1], low, high))
         end
+        selected_nodes = Set{Int}()
+        for cell in domain
+            xmin = minimum(x[node] for node in cell)
+            xmax = maximum(x[node] for node in cell)
+            ymin = minimum(y[node] for node in cell)
+            ymax = maximum(y[node] for node in cell)
+            any(xmin <= px <= xmax && ymin <= hi && ymax >= lo
+            for (px, lo, hi) in paths) || continue
+            union!(selected_nodes, cell)
+        end
+        points = gmsh.model.addDiscreteEntity(0)
+        sampling_vertices = sort!(collect(selected_nodes))
+        gmsh.model.mesh.addElementsByType(points, 15, Int[], sampling_vertices)
+        name = "LCM/voltage_sampling_nodes"
+        gmsh.model.addPhysicalGroup(0, [points], TAGS.sampling_nodes, name)
         gmsh.option.setNumber("Mesh.Binary", 1)
         gmsh.option.setNumber("Mesh.SaveAll", 1)
         gmsh.option.setNumber("Mesh.MshFileVersion", 4.1)

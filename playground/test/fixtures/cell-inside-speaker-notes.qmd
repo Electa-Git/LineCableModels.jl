@@ -1,0 +1,18 @@
+---
+title: A cell in the speaker notes
+format: lcm-deck-revealjs
+---
+
+## A slide
+
+::: {.lcm-layout-full-canvas}
+::: {.lcm-slot}
+One
+
+::: {.notes}
+```{.julia .lcm-cell}
+Z = 0.05 + 0.31im
+```
+:::
+:::
+:::

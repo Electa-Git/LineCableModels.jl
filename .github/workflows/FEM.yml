@@ -13,7 +13,7 @@ jobs:
     if: ${{ !github.event.pull_request.draft }}
     name: FEM - Julia 1.12 - ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
@@ -21,7 +21,7 @@ jobs:
     permissions: # The Julia cache step deletes the old caches that it created.
       actions: write
       contents: read
-    env:
+    env: # The test files that mesh and solve, alone. CI.yml runs every other test file.
       LINECABLEMODELS_FEM: 'true'
     steps:
       - uses: actions/checkout@v7

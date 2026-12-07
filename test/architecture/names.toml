@@ -29,7 +29,6 @@ require = "validate"
 assert = "validate"
 get = "the name of the quantity"
 set = "the name of the quantity, with !"
-make = "the constructor"
 create = "the constructor"
 calc = "the name of the quantity"
 calculate = "the name of the quantity"
@@ -47,25 +46,32 @@ work = "workspace, plan, buffers or the component's name"
 scratch = "workspace, plan, buffers or the component's name"
 storage = "workspace, plan, buffers or the component's name"
 cache = "workspace, plan, buffers or the component's name"
+armor = "wires, with the tag :armor"
+difference = "perforated"
+hflat = "flat"
+vflat = "flat"
 
 [global]
 nouns = ["commons", "materials", "earth", "data_model", "engine", "material", "formulation",
-    "options", "backend", "insulation", "system", "line_length", "terminals", "assemblies",
-    "layer", "model", "problem", "center", "label", "cad", "span", "holes",
-    "positions", "dielectric", "ranges"]
-qualifiers = ["cable", "outer"]
-symbols = ["rho", "eps_r", "mu_r", "y", "x", "r_in", "r_ex", "mu_r_ins", "r"]
+    "options", "backend", "insulation", "system", "line_length", "terminals",
+    "layer", "model", "problem", "label", "base_geometry", "holes",
+    "positions", "arc", "span", "offset", "members", "diagram", "stacks",
+    "dielectric", "ranges", "interior"]
+qualifiers = ["cable", "outer", "equivalent", "power"]
+symbols = ["rho", "eps_r", "mu_r", "y", "x", "r_in", "r_ex", "φ", "r", "a", "b", "q", "p",
+    "mu_r_ins"]
 prepositions = ["at"]
 
 [global.verbs]
-validate = "check an input before its consumer uses it; return it unchanged, or throw"
-resolve = "give a declared part or layer its geometry in its context, or place a shape in a frame"
+validate = "check an input, a computed medium or a result before its consumer uses it; return it unchanged, or throw; warn once where it is computable but questionable"
+resolve = "give a declaration what its context determines: a declared part or layer its geometry against the outline inside it, a shape its place in a frame, a resolved part its rows in the tables of its design and its outermost regions inside a fill"
 build = "construct a completed object of a type from its declarations"
 compute = "run one computation of a problem by a formulation, on the backend that runs it"
 select = "fit a user's selection to the slot or option key it fills, lifting a Symbol to its type"
 
 [modules.Commons]
-nouns = ["computation", "defaults", "values"]
+nouns = ["computation", "defaults", "values", "tolerance"]
+qualifiers = ["nominal"]
 
 [modules.Materials]
 nouns = ["kind"]
@@ -76,29 +82,38 @@ nouns = ["thickness", "layers"]
 qualifiers = ["homogeneous"]
 
 [modules.DataModel]
-nouns = ["placement", "shape", "primitive", "circle", "annulus", "rectangle", "offset", "sector",
-    "pattern", "helix", "lay", "ratio", "area", "centroid", "support", "boundary", "placements",
-    "overlength", "pitch", "distance", "part", "region", "stack", "terminal",
-    "repeat", "enclosure", "design", "tag", "items", "name", "contents", "fill", "source",
-    "regions", "id", "tree", "repeats", "lays", "compactions", "fills",
-    "designs", "connections", "blueprint", "conductor", "conductors",
-    "dielectrics", "assembly", "core", "screen", "sheath", "bedding",
-    "jacket", "armor"]
-qualifiers = ["annular", "circular", "empty", "difference", "placed", "stranded",
-    "layout"]
-symbols = ["φ", "ri", "ro", "w", "h", "t", "n", "φ0", "gap_frac", "q", "dir"]
+nouns = ["shape", "primitive",
+    "pattern", "helix", "lay", "ratio", "boundary", "placements",
+    "overlength", "pitch", "part", "region", "stack", "terminal",
+    "repeat", "group", "enclosure", "design", "tag", "items", "name", "contents", "fill", "source",
+    "parts", "components",
+    "regions", "id", "tree", "repeats",
+    "designs", "connections", "assembly", "core", "screen", "sheath", "bedding",
+    "jacket", "tape", "wires", "spacing", "trefoil", "apex", "fillet",
+    "polygon", "vertices", "gmr", "conductor", "angle", "filler", "duct", "rope",
+    "cores", "names", "packing", "blueprint", "rlcg"]
+qualifiers = ["circular", "tubular", "rectangular", "sector_shaped", "elliptic", "polygonal",
+    "empty", "perforated", "stranded", "start",
+    "layout", "flat", "linear", "solid"]
+symbols = ["ri", "ro", "w", "h", "t", "n", "gap_frac", "dir", "β"]
 
 [modules.DataModel.verbs]
-flatten = "reduce a cable design to the equivalent tubes and dielectric layers of its blueprint"
+compact = "press the round wires of a strand into a container: the wires their pressed outlines in the cells of a power diagram, and one wire its outline in its cell"
+pack = "place the wires of a strand inside a container: the wires of a packing their outlines by its layout, round wires their places where no wire crosses another wire or the container, wires at given places their places moved the least that parts them, and the resolved courses of the strand the places of the wires"
+make_blueprint = "reduce a cable to its equivalent: a design to its blueprint; a resolved part to its regions and its rows in that blueprint, a terminal to one region with the material that stands for its metal and to its tube, a dielectric layer to one region; the part of a terminal to its strands, each conductive region with its overlength, its turns and its geometric mean radius; and the outline of a conductor to the cross-section of its one region"
 
 [modules.Engine]
 nouns = ["formula", "formulas", "impedance", "potential", "admittivity", "resistivity",
     "properties", "admittance", "semicon", "temperature",
-    "line_parameters", "gmsh", "fem", "earth_return", "shunt", "buffers", "trace",
-    "frequencies", "input", "connection", "radius", "bundles",
-    "transposition", "integral", "integrand", "reductions", "air"]
-qualifiers = ["coaxial", "equivalent", "internal", "kept", "eliminated", "spectral", "nominal", "lcm", "mixed"]
-symbols = ["Z", "Y", "r_ins_ex", "Λ", "ζ", "ε₀", "μ₀"]
+    "line_parameters", "gmsh", "fem", "earth_return", "shunt", "modes", "buffers", "trace",
+    "frequencies", "input", "connection", "radius", "bundles", "exterior",
+    "transposition", "integral", "reductions", "air", "domain", "terms", "path",
+    "branch_points", "poles", "breakpoints", "propagation_parameters", "parameters",
+    "velocity", "root", "roots", "secant", "newton", "objective", "predictor", "wavenumber"]
+qualifiers = ["coaxial", "internal", "kept", "eliminated", "enclosed", "sommerfeld", "lcm", "mixed",
+    "modal", "source"]
+symbols = ["Z", "Y", "r_ins_ex", "Λ", "κ", "i0m1", "ε₀", "μ₀", "yc", "H", "alpha",
+    "beta", "rtol", "max_evals"]
 
 [modules.Engine.verbs]
 to_buffer = "move a formula's per-frequency terms into its block of the buffers, or the formulation's into the base buffers"
@@ -106,40 +121,44 @@ from_buffer = "the block of the buffers that holds a formula's terms, keyed by i
 initialize = "build the arrays of a computation once, before its loop"
 bundle = "merge each other conductor of a bundle into the first conductor of its index, in the rows and columns of a matrix"
 eliminate = "remove the eliminated rows and columns of a matrix by the Kron elimination, the Schur complement of the kept ones"
+factorize = "decompose a square matrix in place into its lower and upper triangular factors, with the row interchanges of partial pivoting"
 integrate = "evaluate an integral by the method that its tag selects, with the controls of its section"
-solve = "find the line parameters of a problem at each of its frequencies"
+solve = "find the line parameters of a problem at each of its frequencies, or those of one frequency: at one point, or from its modes"
+assemble = "write a matrix pair by pair from the formula of each pair's domain in a slot, air, earth or mixed, for the quantity of a tag"
 
-[modules."Engine.EarthReturn"]
-symbols = ["i0m1"]
+[modules.BaseGeometry]
+nouns = ["placement", "segment", "curve", "contour", "area", "centroid", "perimeter", "support",
+    "distance", "dimension", "parallel", "clearance", "turn", "direction", "overlap", "vertex",
+    "apsides", "winding", "moment", "parameter", "derivative", "gmd"]
+qualifiers = ["elliptic", "lowest", "stationary", "tangent"]
+symbols = ["φ0"]
 
-[modules.CAD]
-nouns = ["segment", "arc", "curve", "contour"]
-symbols = ["a", "b"]
-
-[modules.CAD.verbs]
-draw = "draw a system, a design, a placed region, a shape, a contour, a path or a curve on a target, in the target's own primitives"
+[modules.BaseGeometry.verbs]
+draw = "draw a system, a design, a blueprint, a placed region, a shape, a contour, a path or a curve on a target, in the target's own primitives"
+bisect = "halve a bracket of a parameter where a predicate changes, to two parameters adjacent in nominal value"
 
 [modules.LineCableModelsGmshExt]
-nouns = ["overrides", "interval", "field", "tags", "strand", "air", "scale",
-    "geometry", "key", "point", "points", "buckets", "lines", "arcs", "ends", "curves", "breaks",
-    "contacts", "loops", "surfaces", "patches", "outlines", "pockets", "anchors", "faces",
-    "compartments", "direction", "inside", "anchor", "dimension", "turn", "section", "directory"]
-qualifiers = ["low", "high", "closed", "lowest"]
-symbols = ["gamma"]
+nouns = ["overrides", "field", "tags", "strand", "solid", "construction", "air", "scale",
+    "geometry", "key", "point", "points", "buckets", "lines", "arcs", "elliptic_arcs", "ends",
+    "curves", "breaks", "contacts", "loops", "surfaces", "patches", "strips", "outlines", "pockets",
+    "anchors", "faces", "compartments", "anchor", "section", "directory", "segments", "nodes",
+    "center", "process", "getdp", "gmsh", "mesh"]
+qualifiers = ["voltage"]
 
 [modules.LineCableModelsGmshExt.verbs]
-scan = "scan the frequencies of a problem with GetDP"
-mesh = "write the validated meshes of the cross-section at every frequency with Gmsh, each with its gauge tree, at most workers processes at once"
-gauge = "write the gauge tree and the sampling nodes into a mesh"
 cut = "cut a circle of the geometry at angles so that every curve that ends there shares the point"
 walk = "walk oriented boundaries into the cycles that bound faces"
+setup = "prepare what the processes of a computation need before the first of them runs"
+make = "write to the disk a file that Julia declares for the native programs, as a makefile declares a build"
+run = "prepare the command lines of an external program for the samples of a run and run its processes"
+post_process = "derive from the files of a finite-element solution the quantities that Julia needs"
 
 [register.Commons]
 lifts = ["select"]
 
 [register.Commons.public]
-validate = "check an input before its consumer uses it; return it unchanged, or throw"
-resolve = "give a declared part or layer its geometry in its context, or place a shape in a frame"
+validate = "check an input, a computed medium or a result before its consumer uses it; return it unchanged, or throw; warn once where it is computable but questionable"
+resolve = "give a declaration what its context determines: a declared part or layer its geometry against the outline inside it, a shape its place in a frame, a resolved part its rows in the tables of its design and its outermost regions inside a fill"
 build = "construct a completed object of a type from its declarations"
 compute = "run one computation of a problem by a formulation, on the backend that runs it"
 select = "fit a user's selection to the slot or option key it fills, lifting a Symbol to its type"
@@ -148,117 +167,163 @@ AbstractFormulation = "the supertype of the formulations and of the formula fami
 AbstractBackend = "the supertype of the singletons that run a formulation"
 FormulationOptions = "the options of a formula or a formulation, its owner the first type parameter"
 ComputationOptions = "the options of a backend for one computation, its owner the first type parameter"
+nominal = "the nominal value of a quantity: the identity on a real number and componentwise on a complex number; the Measurements extension gives a measurement's nominal value"
+tolerance = "the absolute tolerance at the scale of a quantity, in its unit: the square root of the spacing of floating-point numbers at its nominal value, times the larger of one and that value"
 
 [register.Materials]
 lifts = ["material"]
 
 [register.Materials.public]
-Material = "the electromagnetic and thermal properties of one material, its class the type parameter"
+Material = "the electromagnetic and thermal properties of one material, its class the type parameter, or of the class two dielectrics combine into, with the given properties, or of the composite of dielectrics side by side in one layer, by their fractions of the area"
 material = "the Material of a class with the properties given as keywords"
 
 [register.Earth.public]
 EarthLayer = "the static properties and thickness of one earth or air layer"
+EquivalentEarthLayer = "the semi-infinite medium that a model of the equivalent earth computes for the earth layers at one frequency"
 EarthModel = "an ordered stack of earth layers, semi-infinite air first, the last layer semi-infinite"
 homogeneous = "the earth model of air above one semi-infinite earth layer"
+"@layers" = "the earth model built from the layers of a block, from the top down, semi-infinite air first"
 
 [register.DataModel.public]
-Placement = "a planar translation and rotation relative to a parent frame"
 AbstractShape = "the supertype of the exact cross-sections of cable parts"
-AbstractPrimitive = "the supertype of the shapes a part declares, with dimensions and a placement"
-Circle = "a circular cross-section with its placement"
-Annulus = "an annular cross-section with its placement"
-Rectangle = "a rectangular strand before a circular pattern bends it"
+AbstractPrimitive = "the supertype of the shapes a part declares, with dimensions and a placement, or with a path of curves in the frame of the part"
+Circular = "a circular cross-section with its placement"
+Tubular = "an annular cross-section with its placement"
+Elliptic = "an elliptical cross-section of two semi-axes along the axes of its placement"
+Polygonal = "a cross-section bounded by straight edges between vertices given counterclockwise in the frame of its placement, no two edges crossing"
+Rectangular = "a rectangular cross-section with its placement: a strand that a circular pattern bends, or a container"
 AbstractLayoutPattern = "the supertype of the patterns that place the copies of a repeat"
 Offset = "a distance outward from the outline inside: the thickness of a layer or the clearance of a circular pattern"
-AnnularSector = "an annular sector: the region between two radii over an angular span, symmetric about the x-axis of its placement; a circular pattern bends a rectangular strand into one of the same area"
+SectorShaped = "a sector: the region bounded by a back arc about its center of curvature, two straight sides symmetric about the x-axis of its placement, and an inner arc or the meeting point of the sides, each convex corner rounded by a fillet; a circular pattern bends a rectangular strand into one of the same area"
 CircularPattern = "n members placed evenly on a circle about the center of the enclosing part, at a radius or an offset"
 Helix = "the helical path of the members of a course along the cable"
 LayRatio = "the lay length of a helix over the mean diameter of its course"
-area = "the cross-sectional area of a shape, or the signed area of a closed polyline, positive counterclockwise"
-centroid = "the centroid of a shape in the cable cross-section"
-support = "the radius of a circle about the origin that contains a shape"
-boundary = "the outline of a shape: a circle or a sector itself, an annulus's outer circle, a difference's outer's; the next part resolves against it and an enclosure removes it from its fill"
+Pitch = "the lay length of a helix, the same at every radius"
+LayAngle = "the angle between a helix and the axis of the cable, the same at every radius"
+boundary = "the outline of a shape: a circle, a rectangle, a sector, an ellipse, a polygon or an arc polygon itself, an annulus's outer circle, a perforated shape's outer's; the next part resolves against it and an enclosure removes it from its fill; of a resolved part or of a region declared by a primitive, the outline of its outermost region, of an enclosure that of its fill, of an assembly that of its last part, and of the copies of a strand the circle about the center that contains them"
 r_in = "the inner radius of a circular shape"
 r_ex = "the outer radius of a circular shape"
+gmr = "the geometric mean radius of a conductor of a cross-section and a relative permeability: the geometric mean distance of the cross-section with itself, with the internal term of a circle or an annulus scaled by the permeability, and the disk's correction for any other cross-section"
 placements = "the placements and the shared cross-section of the members a pattern lays"
 overlength = "the length of a helical path over the length of the cable"
 pitch = "the lay length of a helix at a radius"
-DifferenceShape = "a cross-section without the cross-sections inside it, such as the fill between wires"
-distance = "the radius of a circle about the origin that a shape does not enter"
+PerforatedShape = "a cross-section perforated by the cross-sections inside it, such as the fill between wires or a layer around an outline other than a circle"
+ArcPolygon = "a region bounded by its outer path of segments, arcs and elliptic arcs, counterclockwise: a rounded polygon, an offset outline, the cell of a compaction; a part declares it as any other primitive, and it is the cross-section of a conductor merged into an offset outline"
+LinearPattern = "n members placed on a line at a pitch, centered on the center of the enclosing part"
 AbstractCablePart = "the supertype of the declared parts of a cable"
 Region = "a part of one material in one cross-section"
 Stack = "parts layered outward, each resolved against the outline of the parts inside it"
 Terminal = "the name that identifies, within its scope, the circuit node of the conductive regions of a part"
 Repeat = "copies of a part at the placements of a pattern, each copy a scope of its terminals"
-Lay = "the helix that the copies of a repeat follow along the cable"
-Enclosure = "a fill region whose cross-section is a container without the parts inside it"
-PlacedRegion = "a declared region with its resolved cross-section"
-CableDesign = "a cable described: its declared parts, its placed regions and the tables that map them"
+Lay = "the helix that the copies of a repeat follow along the cable, or that gives, at the outer radius of the one region that stands for a laid conductor, the turns of its current"
+Group = "the primitives of one conductor or of one dielectric layer inside a boundary, with the fill region between them"
+Packing = "the declaration that a group places the wires of its strand inside its container: round at places where no wire crosses, or with the outlines that a layout gives; the contents of that group, around the wires"
+PowerDiagram = "the layout of a packing that presses its wires: the cells of a power diagram of their places in the round strand, each wire keeping its area and its share of the voids"
+Enclosure = "a fill region whose cross-section is a container without the components placed inside it: the cores of a cable or the cables of a pipe"
+CablePart = "a declared region with its resolved cross-section, the leaf of a resolved part"
+Assembly = "one unit of cable: its parts from the inside out, in its own frame; each design is one, and a cable that lies apart inside an enclosure is one"
+CableDesign = "a cable described: its resolved parts, its placed regions and the tables of its terminals and repeats"
 CableSystem = "the cables of a line in one cross-section, placed, with the conductor index of each terminal"
-CableBlueprint = "a cable described for coaxial formulations: equivalent tubes, their dielectric layers and assemblies"
-BlueprintConductor = "one terminal of a cable as an equivalent tube and its material"
-BlueprintDielectric = "one dielectric layer of the interval of an equivalent tube"
-flatten = "the blueprint of a cable design"
-"@cable" = "the cable design built from the parts of a block, from the inside out"
+CableBlueprint = "the equivalent of a cable design that make_blueprint computes: the regions of the equivalent cable, one per conductor and per dielectric layer; the tube and the material of each conductor, the layers and the permeability of its interval, and the stacks with their members, axes and interior layers"
+make_blueprint = "reduce a cable to its equivalent: a design to its blueprint; a resolved part to its regions and its rows in that blueprint, a terminal to one region with the material that stands for its metal and to its tube, a dielectric layer to one region; the part of a terminal to its strands, each conductive region with its overlength, its turns and its geometric mean radius; and the outline of a conductor to the cross-section of its one region"
+"@design" = "the cable design built from the parts of a block, from the inside out"
 "@terminal" = "the terminal of a name around the parts of a block"
+"@at" = "a part at its coordinates and angle in the frame that lists it: a component of an enclosure, or, with the conductor index of each terminal, a cable of a system"
+"@system" = "the cable system of the cables of a block, each line a design placed with @at or the cables of a formation of @trefoil or @flat, with the conductor index of each of its terminals"
+"@duct" = "the duct of a material around the parts of a block, each a component placed with @at"
+"@trefoil" = "the three cables of a system in a trefoil of one design, each with the conductor index of each of its terminals"
+"@flat" = "the cables of a system in a flat formation of one design, each with the conductor index of each of its terminals"
 core = "a solid round conductor at the center of a cable"
+solid = "a solid conductor in any cross-section: a primitive, or an offset from the outline of the part inside it"
+filler = "a filler of a material in a cross-section, such as the duct at the center of a hollow conductor"
+duct = "a container filled with a material around the components inside it; a pipe is a duct with a conductive layer around it"
+rope = "a rope: courses of a part, such as a stranded conductor, on the part inside it or about the center of the cable, inside an outline that a fill completes"
+cores = "equal cores placed on a circle, each the part of one terminal under a name of its own"
 insulation = "an insulation layer of a thickness around the part inside it"
 screen = "a screen layer of a thickness around the part inside it"
 sheath = "a sheath layer of a thickness around the part inside it"
 bedding = "a bedding layer of a thickness around the part inside it"
 jacket = "a jacket layer of a thickness around the part inside it"
-stranded = "a stranded conductor: courses of round wires or rectangular strands around a center wire, inside an outline that a fill completes"
-armor = "a course of round armor wires laid on the part inside it, in a fill as thick as the wires"
+stranded = "a stranded conductor: courses of round wires or rectangular strands on the part inside it, or about the center of the cable, inside an outline that a fill completes; the group packs the wires into that outline: where a round wire crosses it, the wires take new places inside it, and with a power diagram the group presses them, each keeping its area"
+wires = "a course of round wires laid on the part inside it, in a fill as thick as the wires; its tag names its role"
+tape = "a tape wound on the part inside it: one or more rectangular strips that a circular pattern bends into sectors of their area"
+trefoil = "the placements of three cables on the vertices of an equilateral triangle at a spacing"
+flat = "the placements of cables on a line at a spacing"
+CONDUCTOR = "the type of a material of the class conductor, in any number type"
+equivalent_rlcg = "the lumped circuit quantities, at direct current, of the conductors of one terminal in parallel: their resistance, their geometric mean radius, their temperature coefficient and the turns of their current"
+equivalent_material = "the material that gives a cross-section the resistance and the geometric mean radius of a conductor"
 
 [register.DataModel.private]
 EmptyBoundary = "the outline at the center of a cable, before its first part"
+compact = "press the round wires of a strand into a container: the wires their pressed outlines in the cells of a power diagram, and one wire its outline in its cell"
+pack = "place the wires of a strand inside a container: the wires of a packing their outlines by its layout, round wires their places where no wire crosses another wire or the container, wires at given places their places moved the least that parts them, and the resolved courses of the strand the places of the wires"
 
 [register.Engine.public]
+i0m1 = "I₀(z) − 1 without the cancellation of the difference; three call sites: the earth-return family's Λ, the per-cable I₀ − 1 of :martins2026, the mean J₀ − 1 of integrate"
 "ε₀" = "the permittivity of vacuum [F/m]"
 "μ₀" = "the permeability of vacuum, 4π·1e-7 [H/m]"
 LCMBackend = "this package's own implementation of a formulation, in process"
 GmshBackend = "the backend that runs the finite-element computation, defined by the Gmsh extension"
 backend = "the default backend of a formulation type; a backend passed first to compute chooses another"
 AbstractInternalImpedance = "the supertype of the formulas of the surface impedances of a tubular conductor"
-AbstractInsulationImpedance = "the supertype of the formulas of the magnetic term across an annular dielectric"
+AbstractInsulationImpedance = "the supertype of the formulas of the magnetic term across an annular dielectric, which gives every formula of its family the line of the layer at a harmonic order above 0 (Schelkunoff 1934, (127), for the medium's impedance)"
 AbstractInsulationAdmittance = "the supertype of the admittivity laws of insulating layers"
 AbstractSemiconAdmittance = "the supertype of the admittivity laws of semiconducting layers"
 AbstractEarthReturn = "the supertype of the formulas of the earth-return impedance and potential coefficients"
-AbstractShunt = "the supertype of the formulas that form the potential coefficients inside a cable"
+AbstractShunt = "the supertype of the formulas that form the potential coefficients inside a cable, which gives every formula of its family the line of the layer at a harmonic order above 0 (Schelkunoff 1934, (127), for the medium's impedance)"
 AbstractResistivity = "the supertype of the temperature laws of a conductor's resistivity"
 AbstractEarthProperties = "the supertype of the laws of the earth's properties and of the models of the equivalent earth"
 LineParametersProblem = "the cables of a line, the earth, the operating temperature and the frequencies of a scan"
-CoaxialFormulation = "the methodology of concentric tubes: the formula of each step, Γ and the reductions"
+CoaxialFormulation = "the methodology of concentric tubes: the formula of each step and the reductions"
 "@formulation" = "the formulation of a block of slot and option lines, lowered to the constructor"
 "@air" = "the selection of the air domain of an earth slot, merged with the tags after it"
 "@earth" = "the selection of the earth domain of an earth slot, merged with the tags after it"
 "@mixed" = "the selection of the mixed domain of an earth slot, merged with the tags after it"
-FEM = "the laws, the equivalent earth and the options of the finite-element computation of line parameters"
+FEM = "the laws, the equivalent earth, the formula of the modes and the options of the finite-element computation of line parameters"
 LineParameters = "the series impedance and shunt admittance per unit length of a line at each frequency, with the labels of its rows and the formulation"
-admittivity = "the admittivity of a dielectric layer at a frequency, by the law of its class in the formulation"
+admittivity = "the admittivity of a medium: of a material at a frequency and a temperature, by the law of its class in the formulation, a conductor's from its resistivity at the temperature and its permittivity; of an earth layer, or of a resistivity and a relative permittivity, at a complex frequency, the conductivity plus the complex frequency times the permittivity"
+domain = "the closed interval of each quantity by its key: where a formula holds, or what a computation presents to the formulas of its formulation"
 "impedance!" = "series impedances per unit length written into a matrix [Ω/m]: the assembly of the cable-internal terms, and the earth step's recipe on the formulation"
 "potential!" = "potential coefficients per unit length written into a matrix [m/F]: the shunt step's chain, and the earth step's recipe on the formulation"
-"to_buffer!" = "move a formula's per-frequency terms into its block of the buffers, or the formulation's into the base buffers, at one frequency"
+"to_buffer!" = "move a formula's per-frequency terms into its block of the buffers, or the formulation's into the base buffers, at one frequency and at the point in the buffers: the media's terms and the prescribed point, or the point of one evaluation of the modal equation"
 from_buffer = "the block of the buffers that holds a formula's terms, keyed by its identifier"
 initialize_buffers = "build the preallocated arrays of a computation once, before its loop"
-CoaxialInput = "the numerical input of a computation in the coaxial model: each cable's equivalent tubular conductors and dielectric layers, the cables' centers and radii, and the reduction plan for the formulation's bundle and kron"
+CoaxialInput = "the numerical input of a computation in the coaxial model: each cable's equivalent tubular conductors and dielectric layers, its stacks with their members, axes and interior layers, the centers and radii of the bodies the earth formulas see, and the reduction plan for the formulation's bundle and kron"
 "bundle!" = "merge each other conductor of a bundle into the first conductor of its index, in the rows and columns of a matrix"
 "eliminate!" = "the Kron elimination: the Schur complement of the kept rows and columns of a matrix, written into a matrix the caller gives"
+"factorize!" = "the LU factorization of a square matrix, written over it, its row interchanges into the pivots the caller gives"
 "transposition!" = "the ideal transposition: the mean of a matrix over the cyclic permutations of its rows and columns"
-SpectralIntegral = "the integral of a kernel in λ over [0, ∞) along the path ζ its constructor chooses, which integrate evaluates by the method its tag selects"
+SommerfeldIntegral = "the integral of one fixed expression in λ over [0, ∞), with the coefficients a formula gives, along the path its constructor lays from them, which integrate evaluates by the method its tag selects"
 integrate = "evaluate an integral by the method that its tag selects, with the controls of its section"
-nominal = "the nominal value of a quantity: the identity on a real number and componentwise on a complex number; the Measurements extension gives a measurement's nominal value"
 "Λ" = "the circumferential mean of the direct and image fields of a source on a receiver in one medium, the family tool of the earth return; a formula overrides it"
 reductions = "the conductor indices that the bundle and Kron reductions of a system merge, keep and remove under the formulation's options, with the labels of its conductors and of the kept rows"
 
-"solve!" = "a backend's loop over the problem's frequencies that fills Z and Y and, when traced, its stage matrices"
+"solve!" = "fill given arrays with the line parameters Z and Y. Of each frequency of a problem: a backend's loop, with its stage matrices when traced, or with the roots the loop of the modes, which follows each mode by its own accepted points, fills the roots and, when traced, its steps, and fills Z and Y where the modes form the pair. Of one frequency: Z and Y at the point that the buffers hold, or from the modes of the frequency their roots, with the pair of the prescribed point or of the solved modes transformed to the phase domain, and nothing where the solved modes form no pair"
+PropagationParameters = "a line in its modes: its line parameters at the frequencies where its modes form them, the roots of the modal equation at every frequency, the modes guided by its conductors, each root with its current vector and NaN where the loop accepted none, its characteristic admittance and the propagation of its currents over its length, and, when traced, the steps of the loop by mode and frequency"
+alpha = "the real part of the root of each mode of a line in its modes, its attenuation constant at a frequency of its line parameters [Np/m]"
+beta = "the imaginary part of the root of each mode of a line in its modes, its phase constant at a frequency of its line parameters [rad/m]"
+velocity = "2πf over the imaginary part of the root of each mode of a line in its modes, its phase velocity at a frequency of its line parameters [m/s]"
+"modal!" = "the modal matrix at the point in the buffers, written into a matrix the caller gives: of an earth-return formula, its term of the modal equation; of a formulation, the line's, Z − Γx² Y⁻¹, and into a second matrix that the caller gives, its derivative in Γx, or nothing at a point outside the domain of the Sommerfeld integrals"
+root = "the root Γ² of the modal equation of a line for one mode, with its current vector and transverse wavenumbers: from its predictor, above the cut of the air or across it and within a radius of the predictor, the zero that roots finds of the objective of what the search follows"
+roots = "a zero of a function by the method that the evaluation of a formulation allows: the secant method under the coaxial formulation, Newton's method under the finite-element one, whose run gives the derivative"
+secant = "a zero of a function by the secant method from two initial values, each iterate the root of the line through the last two points taken through the step that the caller gives; the evaluated point with the smallest relative step, that step and the number of evaluations"
+newton = "a zero of a function by Newton's method from an initial value, each iterate the root of the tangent at the last point taken through the step that the caller gives; the evaluated point with the smallest relative step, that step and the number of evaluations"
+objective = "what the search of a mode drives to zero, from the modal matrix at a point: the eigenvalue of the matrix that the formula of the slot modes matches to the mode, or the determinant with the roots of other modes divided out; with the derivative of the matrix, also its derivative in Γ²"
+solve = "the line parameters of a problem at each of its frequencies in arrays that it allocates, the last step of compute: of a line, or of a line in its modes"
+source_wavenumber = "the longitudinal wavenumber of the source: what an earth-return formula or a formulation prescribes for it, () for none, a number or a medium; and what a prescription gives at a complex frequency, zero for none, the value written, or the propagation constant of the medium"
+
+[register.Engine.private]
+a = "the root a of λ² + κ², the vertical wavenumber of a medium in a Sommerfeld integral, on the sheet that its path needs: nearer in direction to κ inside the circle |λ| = |κ|, nearer in direction to λ outside it"
+modes = "the candidates for the modes of a line at one frequency continued from the predicted ones, the roots Γ² of its modal equation with their current vectors and the residual of the equation on each: under a prescription the eigenpairs of Y Z at the point by the formula of the slot modes, under none the root of each pending mode, which root seeks from its predictor within a radius"
+predictor = "the point that the continuation of one mode in frequency predicts at a frequency from its accepted points, the predictor step of predictor-corrector continuation: with none, its classical eigenpair; with one, Γ² grown as its classical eigenvalue; with two, Γ² by the power law of the frequency through them and the current vector on the line through them; with the transverse wavenumbers whose sheet the search continues"
+"assemble!" ="write a matrix pair by pair from the formula of each pair's domain in a slot, air, earth or mixed, for the quantity of a tag"
 
 [register."Engine.InternalImpedance".public]
 Formula = "an internal-impedance formula, its identifier the type parameter"
 FORMULAS = "the identifiers of the family's formulas, which the unknown-identifier error prints"
 
 [register."Engine.InternalImpedance".formulas]
-schelkunoff1934 = "the inner, outer and transfer surface impedances of a tubular conductor (Schelkunoff 1934; commit 989af96c, internalimpedance/formulas/schelkunoff1934.jl)"
+schelkunoff1934 = "the inner, outer and transfer surface impedances of a tubular conductor at a harmonic order (Schelkunoff 1934; the finite wall above order 0 as Kane, Ahmad and Auriol 1995, eqs. (5), (6); commit 989af96c, internalimpedance/formulas/schelkunoff1934.jl)"
 wedepohl1973 = "the surface impedances of a thin tube and of a solid conductor by Wedepohl and Wilcox's closed forms in coth and csch (Wedepohl and Wilcox 1973)"
 
 [register."Engine.InsulationImpedance".public]
@@ -273,45 +338,44 @@ Formula = "an insulation-admittance formula, its identifier the type parameter"
 FORMULAS = "the identifiers of the family's formulas, which the unknown-identifier error prints"
 
 [register."Engine.InsulationAdmittance".formulas]
-lossless = "κ = jωε₀εᵣ, conduction and polarization loss left out (commit 989af96c, insulationadmittance/formulas/lossless.jl)"
-lossy = "κ = 1/ρ + ω ε₀ ε_r tan δ + j ω ε₀ ε_r: conduction, polarization loss and displacement current of a dielectric"
+lossless = "ŷ = jωε₀εᵣ, conduction and polarization loss left out (commit 989af96c, insulationadmittance/formulas/lossless.jl)"
+lossy = "ŷ = 1/ρ + ω ε₀ ε_r tan δ + j ω ε₀ ε_r: conduction, polarization loss and displacement current of a dielectric"
 
 [register."Engine.SemiconAdmittance".public]
 Formula = "a semicon-admittance formula, its identifier the type parameter"
 FORMULAS = "the identifiers of the family's formulas, which the unknown-identifier error prints"
 
 [register."Engine.SemiconAdmittance".formulas]
-lossless = "κ = jωε₀εᵣ, conduction and polarization loss left out (commit 989af96c, semiconadmittance/formulas/lossless.jl)"
-lossy = "κ = 1/ρ + ω ε₀ ε_r tan δ + j ω ε₀ ε_r: conduction, polarization loss and displacement current of a dielectric"
+lossless = "ŷ = jωε₀εᵣ, conduction and polarization loss left out (commit 989af96c, semiconadmittance/formulas/lossless.jl)"
+lossy = "ŷ = 1/ρ + ω ε₀ ε_r tan δ + j ω ε₀ ε_r: conduction, polarization loss and displacement current of a dielectric"
 
 [register."Engine.EarthReturn".public]
 Formula = "an earth-return formula, its identifier the type parameter"
 FORMULAS = "the identifiers of the family's formulas, which the unknown-identifier error prints"
 
-[register."Engine.EarthReturn".private]
-i0m1 = "I₀(z) − 1 without the cancellation of the difference; three call sites: the family's Λ, the per-cable I₀ − 1, the interface kernel"
-
 [register."Engine.EarthReturn".formulas]
-martins2026 = "the circumferentially averaged earth return of air, earth and mixed systems with the complete current closure and a prescribed Γ, in the form of the paper (MartinsBritto2026); commit 989af96c for the implementation it continues"
+martins2026 = "the circumferentially averaged earth return of air, earth and mixed systems with the complete current closure and a prescribed or solved Γ, in the form of the paper (MartinsBritto2026); commit 989af96c for the implementation it continues"
 ideal = "the images of a perfectly conducting earth: the potential coefficients ln(2h/r) and ln(D′/D) over 2π ε₁ of overhead pairs, zero for a buried or mixed pair"
 gary1976 = "the impedance of overhead conductors from an image plane at a complex depth (Gary 1976; commit 9676ae6c, earthimpedance/formulas/gary1976.jl)"
 wedepohl1973 = "the impedance of buried conductors by the low-order expansion of Wedepohl and Wilcox (1973; commit 9676ae6c, earthimpedance/formulas/wedepohl1973.jl)"
 saad1996 = "the impedance of buried conductors by the closed form of Saad, Gaba and Giroux (1996; commit 9676ae6c, earthimpedance/formulas/saad1996.jl)"
 lucca1994 = "the mutual impedance between an overhead and a buried conductor from an image at a complex depth and one correction term (Lucca 1994; commit 9676ae6c, earthimpedance/formulas/lucca1994.jl)"
+martins2024 = "the mutual impedance and potential coefficient between air and earth filaments in two homogeneous half-spaces, with material permeabilities and a prescribed or solved Γ (MartinsBritto2024)"
+pettersson1999 = "the exact integral impedance and potential coefficients of overhead filaments for the vertical wire-to-ground voltage, with a prescribed or solved Γ (Pettersson1999, eqs. 1, 2, 4, 5)"
 ametani2009 = "the mutual impedance between an overhead and a buried conductor from a complex-depth logarithm with an exponential decay in the depth (Ametani, Yoneda, Baba and Nagaoka 2009, eq. 27)"
 carson1926 = "the impedance of overhead conductors by the correction integral of a homogeneous earth (Carson 1926; commit 88f5de54, earthimpedance/homogeneous.jl)"
 pollaczek1926 = "the impedance of buried and mixed pairs by the Green functions of a filament in a homogeneous earth (Pollaczek 1926; commit 88f5de54, earthimpedance/homogeneous.jl)"
 papadopoulos2010 = "the impedance and potential coefficients of buried conductors under the longitudinal constant of the earth (Papadopoulos, Tsiamitros and Papagiannis 2010; commit 88f5de54, earthimpedance/homogeneous.jl and earthadmittance/homogeneous.jl)"
 wise1934 = "the impedance of overhead conductors by the correction integral of a homogeneous earth with its displacement current (Wise 1934, Proc. IRE 22(4), p. 526)"
 wise1948 = "the potential coefficients of overhead conductors by the correction integral of a homogeneous earth (Wise 1948, Bell Syst. Tech. J. 27(2), eqs. 7, 8)"
-xue2018 = "the complete field of Xue, Ametani, Mahseredjian and Kocar for buried pairs, with the prescribed Γ in place of the modal k_v and the voltage referred to infinite depth; at Γ = 0 the paper's quasi-TEM reduction (TPWRD 33(6), 2018)"
+xue2018 = "the complete field of Xue, Ametani, Mahseredjian and Kocar for buried pairs, with a prescribed or solved Γ in place of the modal k_v and the voltage referred to infinite depth; at Γ = 0 the paper's quasi-TEM reduction (TPWRD 33(6), 2018)"
 
 [register."Engine.Shunt".public]
 Formula = "a shunt formula, its identifier the type parameter"
 FORMULAS = "the identifiers of the family's formulas, which the unknown-identifier error prints"
 
 [register."Engine.Shunt".formulas]
-series = "the series chain of the potential coefficients s ln(r_ex / r_in) / 2πκ of the annular layers, summed from each conductor outward (commit 989af96c, src/engine/admittance.jl)"
+series = "the series chain of the potential coefficients s ln(r_ex / r_in) / 2πŷ of the annular layers, summed from each conductor outward (commit 989af96c, src/engine/admittance.jl)"
 
 [register."Engine.Resistivity".public]
 Formula = "a resistivity formula, its identifier the type parameter"
@@ -339,40 +403,88 @@ visacro2012 = "ρ(f) and ε_r(f) of a soil layer by Visacro and Alipio (2012, co
 martins2020 = "the equivalent conductivity of the described layers by Martins-Britto, Lopes and Rondineau (2020, commit 49c5bb69, earthprops/ehem/formulas/martinsbritto2020.jl)"
 xue2021 = "the equivalent propagation constant of the described layers by Xue and coauthors (2021, commit 49c5bb69, earthprops/ehem/formulas/xue2021.jl)"
 
-[register.CAD.public]
-Segment = "a straight curve between two points of the cross-section plane"
+[register."Engine.Modes".public]
+Formula = "a formula of the modes, its identifier the type parameter"
+FORMULAS = "the identifiers of the family's formulas, which the unknown-identifier error prints"
+
+[register."Engine.Modes".formulas]
+chrysochos2014 = "the Levenberg–Marquardt continuation of each eigenpair of Y Z on the real system of S = A/γ₀² − I, by Chrysochos, Papadopoulos and Papagiannis (2014), under a prescribed Γ alone"
+fan2009 = "the eigenpairs of Y Z, or of the modal matrix in a search of the solved Γ, matched to the predicted ones by the Hungarian algorithm, coalescent groups turned by the Procrustes rotation, by Fan and coauthors (2009), the one formula where Γ is solved"
+vieira2026 = "the complex Levenberg–Marquardt continuation of each eigenpair of Y Z, then matched to the eigenpairs of S = A/γ₀² − I, the author's of 2026 after Vieira's eig_levenberg_marquardt, under a prescribed Γ alone"
+wedepohl1996 = "the Newton–Raphson continuation of each eigenpair of Y Z, by Wedepohl, Nguyen and Irwin (1996), under a prescribed Γ alone"
+
+[register.BaseGeometry.public]
+gmd ="the geometric mean distance of two regions, each bounded by a contour, or of one region with itself"
+Placement = "a planar translation and rotation relative to a parent frame"
+Segment = "a straight curve from its point p to its point q in the cross-section plane"
 Arc = "a circular curve of a radius about a placement, from its x-axis over a signed angular span"
-Curve = "a curve of a contour: a segment or an arc, the union of the two, written once"
+EllipticArc = "an elliptic curve of two semi-axes along the axes of a placement, from a parametric angle over a signed parametric span, moved by its offset along its outward normal"
+Curve = "a curve of a contour: a segment, an arc or an elliptic arc, their union written once"
 Contour = "the closed paths of curves that bound a shape: its outer path and the path of each hole, each counterclockwise"
-draw = "draw a system, a design, a placed region, a shape, a contour or a path on a target as the curves the target draws, returning what the target made"
+direction = "the direction of the tangent of a curve at a parameter; of an oriented curve stored in a geometry, its direction leaving its first point, measured at a distance along it, so that tangent arcs of different radii compare"
+turn = "the turn of a curve: the turn of its tangent as a fraction of a revolution and its length, zero for a segment, the span over a revolution for an arc, the turn of its normal for an elliptic arc; of the parallel of a face at a signed distance between two points, the signed fraction and length of that piece, negative once the face has vanished"
+parallel = "the parallel at a distance signed along the outward normal: of a curve, a segment moved along its normal, an arc of its radius and an elliptic arc of its offset, each plus the distance in its sense; of the piece of a curve's parallel between two points; of the junction of two consecutive curves, the end of the first parallel and the start of the second, one point where they meet and each end moved along its own normal where they diverge; of a contour, curve for curve, trimmed at its junctions, with an arc about each corner where the parallels diverge"
+vertex = "the vertex where two curves cross: of two curves, the two points where their carriers cross, their parameters on the first curve and the discriminant, positive where the carriers cross twice, zero where they touch or where two lines cross, negative where they have ceased to meet, the two points then one: the foot of the circle's center on the line, or the point of the line of centers on the radical axis; of two curves and a point, the one of the two nearest the point; refused for an elliptic arc. `parallel(a, b, d)` reads it with the two parallels and their junction, and `stationary` reads the crossings at zero distance"
+istangent = "whether two things are tangent, meeting at a point where their tangents agree: two consecutive curves whose directions agree at their junction within the tolerance at one; the outline of a shape touching a circle, within the tolerance with which containment compares a content with that circle"
+clearance = "the clearance between two curves: their two nearest points, its width and the parameters of the two points on their curves, for two arcs of one center the difference of their radii less the distance of their centers, for two arcs of one ellipse the difference of their offsets; the middle of the common range when the two points are not unique; refused for two ellipses, or past one ellipse's inner reach"
+overlap = "the widest common range of two angular intervals, the second shifted by whole turns, or of two arcs of one center or of one ellipse by their counterclockwise angles; empty when they share none, its endpoints then the two ends that bound the gap"
+lowest = "the lowest point: of a curve, the lowest of its ends and of its near apsis along `3π/2`, least y then least x; of a contour the lowest of its outer path's curves"
+area = "the cross-sectional area of a shape; of a closed path the signed area it bounds, positive counterclockwise; of a curve about a point the signed area that the segments from the point to the curve sweep"
+moment = "the first moment of area: of a curve about a point, that of the region the segments from the point to the curve sweep; of a closed path, that of the region it bounds, about the origin"
+centroid = "the centroid of a shape, or of the union of disjoint shapes, in the cable cross-section"
+perimeter = "the length of the outline of a shape"
+apsides = "the apsides of a curve about a point: the parameters of its point nearest to and of its point farthest from that point, its ends included; about the point at infinity along a direction, its points of greatest and of least projection on it"
+winding = "the winding about a point: of a closed path its winding number, of a curve the signed fraction of a revolution that its direction from the point sweeps"
+support = "the radius of a circle about the origin that contains a shape, or the support function of a shape in a direction: its largest projection on that direction"
+distance = "the radius of the largest circle about the origin that a shape does not enter; of a curve, the distance of its nearest point from the origin; of a point or a placement, its distance from the origin"
+dimension = "the distance across the metal of a shape: twice the depth at which the inward parallel of its outline first degenerates; a circle's diameter, an annulus's thickness, a rectangle's smaller side; of a curve, the metal on its left, twice the depth at which its inward parallel degenerates: twice its smallest convex radius, infinite for a segment or a curve that turns away from its left"
+draw = "draw a system, a design, a blueprint, a placed region, a shape, a contour or a path on a target as the curves the target draws, returning what the target made"
+power_diagram = "the cells of the power diagram of sites with weights in a region: for each site, the contour of the points of the region where the squared distance to the site less its weight is the least; the cells of the Voronoi diagram for equal weights, and a contour of an empty path for a site with no cell"
+
+[register.BaseGeometry.private]
+derivative = "the derivative of a curve's position with respect to its parameter"
+parameter = "the parameter of a curve at an angle of its parametrization, an arc's direction about its center or an elliptic arc's parametric angle: the angle from its start in the sense of its span, modulo a revolution, over the span, at most 1 on the curve"
+stationary = "the pairs of parameters inside two curves at which their squared distance is stationary, the common normals and the crossings, and one point of a parallel or concentric overlap, each with its distance"
+bisect = "the two parameters, adjacent in nominal value, between which a predicate changes from true to false, by halving their bracket; read by the apsides of an elliptic arc, the depth of `dimension` and the crossings of `stationary`"
 
 [register.LineCableModelsGmshExt.public]
 
 [register.LineCableModelsGmshExt.private]
-directory = "the run directory of a computation under .linecablemodels/fem"
-mesh = "write the validated meshes of the cross-section at every frequency with Gmsh, each with its gauge tree, at most workers processes at once"
-"gauge!" = "write the gauge tree and the sampling nodes into a mesh"
+directory = "the run directory of a computation under .linecablemodels/fem; with a function first, as Julia's mktempdir(f), that function applied to it: its processes set up and its inputs written before, the rows of its samples joined and the Gmsh session given back after, and the directory removed unless kept"
+"voltage_nodes!" = "write the voltage sampling nodes into a mesh"
+setup_process = "set up the processes of a computation on its run directory: its folders, the native files, the refusal of an unavailable GetDP executable, and the Gmsh session taken, whose state before it returns"
+make_getdp = "write to the run directory the model data that Julia declares for the native files: the model under the controls of the computation, without a sample"
+make_mesh = "build the geometry of the cross-section in the Gmsh session and write to the run directory what Julia declares of it for the meshes: its physical groups"
+run_gmsh = "mesh the samples of a run with Gmsh: label them, form their numbers as command-line arguments, run the processes, refuse a sample whose mesh the native files refused, check each mesh and add its voltage sampling nodes; the meshes, each with its label, its frequency and its arguments"
+run_getdp = "solve the finite-element problem on the meshes of a run with GetDP: form the command lines, run the processes, and move the job files and logs to the run directory"
+"post_process!" = "fill the matrices that the caller gives from the job files of the samples of a run, each file checked, with the warnings of the layers and of the solver"
 OVERRIDES = "the table of the native expert controls: each native name with its default and its range"
-Interval = "a real interval in the ranges of the native controls, the one range Base has no type for; its low bound is inside when it is closed, its high bound never"
+segments = "the segments per turn of the circle rule at a tolerance: the fewest of 12 times a power of 2 whose inscribed polygon bounds the relative error of a circle's area by the tolerance"
+Strand = "the construction of a region that is a copy of a repeat, such as a strand of a conductor or a wire of a screen"
+Solid = "the construction of a region laid alone, such as a solid conductor or a dielectric layer"
 FieldModel = "the finite-element model of a problem under a formulation: the material groups and the region, terminal and cable data that the later steps read"
 TAGS = "the tags of the physical groups that the native sources expect, by role"
-Geometry = "the Gmsh geometry of one cross-section under construction, built once per computation and read by the writer"
+Geometry = "the Gmsh geometry of one cross-section under construction, built once per computation by make_mesh, which writes its physical groups"
 key = "the registry key of a geometric entity: its defining numbers rounded to 15 significant digits, so that two constructions of one entity meet; of a coordinate pair, the registered pair within 64 eps of it, else its own key; of an angle on a circle, the circle's break within 1e-12 rad of it, else the angle in [0, 2π)"
 "point!" = "the Gmsh point at a coordinate pair, created once"
-"cut!" = "cut a circle at an angle, matched to its breaks within 1e-12 rad, keeping the exact contact point when given; with no angle, at its four quadrants; cut the circles of a contour or shape, a fill at its compartments, all circles at their contacts and concentric annuli at each other's breaks"
+"cut!" = "cut a circle at an angle, matched to its breaks within 1e-12 rad, keeping the exact contact point when given; with no angle, at the four quarter turns from its placement's rotation; cut an arc's circle at the arc's ends and at equal parts between them of at most a quarter turn; cut a parallel arc's circle at the junctions of its outline's pieces; register the ends of a segment, where a segment drawn through one of them is split; cut the circles and register the segment ends of a contour or shape, a fill at its compartments, all circles at their contacts, a contact within the tolerance of a corner of an outline being that corner, and concentric annuli at each other's breaks"
 "faces!" = "the plane surfaces of a contour: one of its outer loop with its holes' clockwise loops when no two loops share a point, the walked faces when they do; a shape by its contour; a fill by its compartments and the free spans of its shell when it is a course of wires, else by its contour"
-compartments = "the course of wires tangent to the inner circle of a fill: its center, the inner, contact and shell radii, the wires' angles and holes, and the free spans of the shell; with no wires when the fill is not such a course"
+compartments = "the course of wires tangent to the inner circle of a fill: its center, the inner, contact and shell radii, the wires' angles and holes, and the free spans of the shell; nothing when the fill is not such a course"
 "walk!" = "walk oriented boundaries, each with its material on the left, into their cycles: the plane surfaces of the positive cycles with the negative cycles they contain, and the negative cycles no face contains"
-direction = "the direction of an oriented curve leaving its first point, measured at a distance along it, so that tangent arcs of different radii compare"
-isinside = "whether a point lies inside a closed polygon, by the even-odd rule"
 "patches!" = "the four-sided patches of a passive annulus between its circles at their shared breaks, each with its arcs, spokes and corners, recorded for a region"
-lowest = "the lowest point: of a segment its lower end; of an arc the bottom of its circle when the arc passes it, else its lower end; of a contour the lowest of its outer path's curves, least y then least x"
-dimension = "the smallest metal dimension of a region: a circle's diameter, an annulus's thickness, a sector's shorter bounding-box side"
+"strips!" = "the four-sided strips of a conducting region, one per curve of each path of its contour, between the curve and its parallel at the depth of its section, each with the drawn pieces of its two sides, its spokes, corners and depth, recorded for the region, and the core inside the parallels; refused at a reflex corner"
 anchor = "the measurement anchor of terminal t: the first probe point inside its metal, upward from the lowest point of each of its regions at the offsets of its dimension, for a shift of 0 and 1 % of the terminal's smallest dimension; refused when none is"
 curves = "the boundary curves of plane surfaces, sorted"
-turn = "the turn of an arc about its circle's center: its fraction of a revolution and its length"
-scan = "scan the frequencies of a problem with GetDP: at most workers processes, one per frequency, from the meshes of the run directory, each process's job files read when it exits, results/Z.tsv and results/P.tsv written after the last, the primitive Z in Ω/m and P in Ω·m of every frequency returned by terminal"
-section = "the native section of a shape or region: its kind, 1 a Circle, 2 an Annulus, 3 a Rectangle, 0 an AnnularSector, a DifferenceShape its outer's, with the two lengths the native size law reads, (r, 0), (ro, ri), (w, h), a sector's bent height and width; of a placed region, its declared primitive's, or its resolved shape's when the primitive is an Offset"
+section = "the mesh parameters of a region of a model under the native controls: its size target, the width of its conductor's law, the divisions of that width for the bulk, the fraction of it that the boundary layer may take, and the depth of its strips, zero without strips; a round region by its radius and a strip by its sides and its `dimension`, each at the target of its construction, a strand or a region laid alone; a round wire that its group pressed by its radius, with no part of it for the boundary layer; an annular one by its thickness, a patched passive annulus at least at the arc of one of its segments; of a placed region by its declared primitive, or, when the primitive is an Offset, by its resolved shape: a layer by its thickness `dimension`, a fill by its container's"
 
-# LineCableModelsMeasurementsExt defines no name: its methods extend Engine's nominal and SpecialFunctions' Bessel functions.
+# LineCableModelsMeasurementsExt defines no name: its methods extend Commons' nominal and SpecialFunctions' Bessel functions.
 [register.LineCableModelsMeasurementsExt]
+
+# LineCableModelsForwardDiffExt defines no name: its methods extend Commons' nominal and SpecialFunctions' Bessel functions.
+[register.LineCableModelsForwardDiffExt]
+
+# LineCableModelsIntervalArithmeticExt defines no name: its methods extend Commons' nominal and SpecialFunctions' Bessel functions.
+[register.LineCableModelsIntervalArithmeticExt]
+
+# LineCableModelsMakieExt defines no name: its methods extend BaseGeometry's draw and Makie's plottype, convert_arguments, preferred_axis_attributes and to_color.
+[register.LineCableModelsMakieExt]

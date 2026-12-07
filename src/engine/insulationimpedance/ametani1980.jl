@@ -1,10 +1,14 @@
-defaults(::Type{Formula{:ametani1980}}) = (;)
+defaults(::Type{Formula{:ametani1980}}) = (order = 0,)
 
-function (::Formula{:ametani1980})(
-        r_in::T, r_ex::T, μ_r::T, s::Complex{T}) where {T <: Real}
-    factor = s * μ₀ * μ_r / 2π
-    if iszero(r_in) || r_in == r_ex
-        return zero(factor)
-    end
+# The highest order is a nonnegative integer.
+function validate(options::FormulationOptions{<:Formula{:ametani1980}})
+    options.order >= 0 || throw(DomainError(options.order,
+        "the option order must be a nonnegative integer: the highest harmonic order of the field around a member that the recipes keep"))
+    return options
+end
+
+function (::Formula{:ametani1980})(r_in::T, r_ex::T, ẑ::Complex{T}) where {T <: Real}
+    factor = ẑ / 2π
+    iszero(r_in) && return zero(factor)
     return factor * log(r_ex / r_in)
 end

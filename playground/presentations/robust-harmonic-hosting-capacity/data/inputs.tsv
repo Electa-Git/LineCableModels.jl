@@ -1,0 +1,40 @@
+coordinate	family	input	interval	basis	change	parameter	Hz	admitted	corner	corner_value
+theta_U33	33 kV cables	conductor temperature	10 to 90 °C	operating range	0.259813	z0	50	true	lower	10 °C
+eps_U33	33 kV cables	XLPE relative permittivity	2.1 to 2.5	XLPE compounds, IEC 60287-1-1	0.12494	y1	650	true	lower	2.1
+R20_U33	33 kV cables	conductor DC resistance at 20 °C	−8 % to nominal	IEC 60228 and type tests	0.0438329	z1	50	true	lower	−8 %
+t_ins_U33	33 kV cables	XLPE thickness	7.6 to 8.4 mm	IEC 60502-2 and type tests	0.0440394	y0	650	true	upper	8.4 mm
+Rscreen_U33	33 kV cables	screen DC resistance at 20 °C	0.251 to 0.263 Ω/km	catalogue, 48 copper wires	0.0378283	z0	50	true	lower	0.251 Ω/km
+t_jkt_U33	33 kV cables	jacket thickness	nominal to +35 %	IEC 60502-2 and type tests	0.020171	z1	50	true	lower	nominal
+d_c_U33	33 kV cables	conductor diameter	nominal to +0.4 mm	IEC 60228, manufacturer tolerance	0.0127447	y0	50	true	lower	nominal
+t_sc1_U33	33 kV cables	conductor screen thickness	±10 %	study interval	0.00647048	z0	1250	true	upper	+10 %
+t_sc2_U33	33 kV cables	insulation screen thickness	±10 %	study interval	0.00554461	z0	1250	true	upper	+10 %
+eps_semicon_U33	33 kV cables	semiconducting screen permittivity	100 to 10 000	study interval	0.00554279	y1	50	true	lower	100
+rho_copper_U33	33 kV cables	screen copper resistivity	17.07 to 17.86 nΩ·m	copper grades	0.000367047	z1	1250	false		
+d_wire_U33	33 kV cables	screen wire diameter	±1 %	copper wire tolerance	0.000241173	z1	50	false		
+depth_U33	33 kV cables	laying depth	0.7 to 1.0 m	installation	6.18794e-06	z0	50	false		
+eps_jacket_U33	33 kV cables	jacket permittivity	3.6 to 8.0	PVC compounds	4.61172e-16	y0	50	false		
+rho_inner_U33	33 kV cables	conductor screen resistivity	14 to 1000 Ω·m	IEC 60502-2 and type tests	0	z0	50	false		
+rho_outer_U33	33 kV cables	insulation screen resistivity	9 to 500 Ω·m	IEC 60502-2 and type tests	0	z0	50	false		
+tand_xlpe_U33	33 kV cables	XLPE loss tangent	1.6e-4 to 4e-3	IEC 60502-2 and type tests	0	z0	50	false		
+rho_xlpe_U33	33 kV cables	XLPE resistivity	1e14 to 1e16 Ω·m	XLPE compounds	0	z0	50	false		
+rho_jacket_U33	33 kV cables	jacket resistivity	1e14 to 1e16 Ω·m	PVC compounds	0	z0	50	false		
+theta_ACSR	ACSR phase conductors	conductor temperature	−5 to 75 °C	operating range	0.0693177	z1	50	true	lower	−5 °C
+d_aluminium_ACSR	ACSR phase conductors	aluminium wire diameter	±1 %	EN 50182	0.00619491	z1	50	true	upper	+1 %
+lay_inner_ACSR	ACSR phase conductors	inner aluminium lay ratio	10 to 16	EN 50182	0.00483406	z1	50	true	upper	16
+rho_aluminium_ACSR	ACSR phase conductors	aluminium resistivity	27.90 to 28.26 nΩ·m	EN 50182	0.00390942	z1	50	true	lower	27.90 nΩ·m
+lay_outer_ACSR	ACSR phase conductors	outer aluminium lay ratio	10 to 14	EN 50182	0.00254882	z1	50	true	upper	14
+mu_steel_ACSR	ACSR phase conductors	steel core permeability	50 to 300	study interval	0.00129885	z1	50	true	lower	50
+d_steel_ACSR	ACSR phase conductors	steel wire diameter	±0.05 mm	EN 50182	0.00128726	z1	50	true	lower	−0.05 mm
+rho_steel_ACSR	ACSR phase conductors	steel core resistivity	179 to 216 nΩ·m	steel grades	0.00120517	z1	50	true	upper	216 nΩ·m
+lay_steel_ACSR	ACSR phase conductors	steel lay ratio	16 to 26	EN 50182	7.24018e-05	z1	50	false		
+expansion_ACSR	ACSR phase conductors	thermal expansion	17.8 to 19.2 µm/(m·K)	ACSR designs	0	z0	50	false		
+E_ACSR	ACSR phase conductors	elastic modulus	80.4 to 82 GPa	ACSR designs	0	z0	50	false		
+ambient_O132	132 kV line and earth wire	ambient and earth-wire temperature	−5 to 45 °C	operating range	0.0315003	z1	50	true	lower	−5 °C
+mu_steel_O132	132 kV line and earth wire	earth-wire permeability	50 to 300	study interval	0.0311603	z0	650	true	lower	50
+rho_steel_O132	132 kV line and earth wire	earth-wire resistivity	179 to 216 nΩ·m	steel grades	0.00530452	z0	50	true	lower	179 nΩ·m
+diameter_O132	132 kV line and earth wire	earth-wire wire diameter	3.10 to 3.20 mm	IEC 63248	0.00150977	z0	50	true	upper	3.20 mm
+lay_O132	132 kV line and earth wire	earth-wire lay ratio	16 to 26	IEC 63248	0.000316726	z0	50	false		
+shield_sag_O132	132 kV line and earth wire	earth-wire sag at 20 °C	5.40 to 5.45 m	sag tolerance	0.000314749	z0	1250	false		
+phase_sag_O132	132 kV line and earth wire	phase sag at 20 °C	6.00 to 6.06 m	sag tolerance	0.000305406	z0	1250	false		
+E_O132	132 kV line and earth wire	earth-wire elastic modulus	190 to 196 GPa	steel wire designs	0	z0	50	false		
+rho_EARTH	earth	earth resistivity, logarithmic	10 to 1000 Ω·m	environment	0.145575	z0	50	true	lower	10 Ω·m

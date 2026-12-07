@@ -104,7 +104,7 @@ end
     for placements in ([Placement(0.0, 5.0), Placement(1.0, -0.5)],
         [Placement(1.0, -0.5), Placement(0.0, 5.0)])
         system = build(CableSystem, [design, design], placements;
-            connections = [(core = 1,), (core = 2,)], id = "uneven", line_length = 1.0)
+            connections = [[:core => 1], [:core => 2]], id = "uneven", line_length = 1.0)
         problem = LineParametersProblem(system, reference.earth;
             frequencies = [50.0, 1.0e4, 1.0e6])
         result = compute(problem, classical; trace = true)
@@ -120,9 +120,12 @@ end
     @test_throws "gives no potential!" CoaxialFormulation(earth_admittance = :pollaczek1926)
     magnetic = LineParametersProblem(Dict(REFERENCES)["two_bare_wires"].system,
         homogeneous(rho = 0.1, mu_r = 2.0); frequencies = [10.0, 100.0])
-    @test_throws r":pollaczek1926.*earth layer 1 has mu_r = 2.0" compute(magnetic, formulation)
-    @test_throws "does not read Γ" CoaxialFormulation(
-        earth_impedance = :pollaczek1926, Γ = 1e-3im)
+    @test_logs (:warn,
+        "the formula :pollaczek1926 holds for mu_r_earth in 1.0 .. 1.0; " *
+        "the computation has mu_r_earth in 2.0 .. 2.0") compute(magnetic, formulation)
+    # The formula does not read the longitudinal wavenumber and has no option `Γ`.
+    @test_throws "unknown options (:Γ,)" CoaxialFormulation(
+        earth_impedance = :pollaczek1926 => (Γ = 1e-3im,))
     @test_throws ArgumentError CoaxialFormulation(
         earth_impedance = :pollaczek1926 => (integral = (rtol = -1.0,),))
 
@@ -130,9 +133,9 @@ end
     media = reference.earth.layers
     s = complex(0.0, 2π * 50.0)
     formula = classical.earth_impedance.mixed
-    formula(Val(:Z), Val(:mutual), 1, 2, buffers, input, media, s, 1)
+    formula(Val(:Z), 1, 2, buffers, input, media, s)
     @test only(map(
-        (f, b, c, m, z) -> @allocated(f(Val(:Z), Val(:mutual), 1, 2, b, c, m, z, 1)),
+        (f, b, c, m, z) -> @allocated(f(Val(:Z), 1, 2, b, c, m, z)),
         (formula,), (buffers,), (input,), (media,), (s,))) == 0
 
     reference = Dict(REFERENCES)["two_bare_wires"]
@@ -140,11 +143,11 @@ end
     buffers = Engine.initialize_buffers(formulation, reference, input)
     media = reference.earth.layers
     formula = formulation.earth_impedance.earth
-    formula(Val(:Z), Val(:self), 1, buffers, input, media, s, 1)
-    formula(Val(:Z), Val(:mutual), 1, 2, buffers, input, media, s, 1)
-    @test only(map((f, b, c, m, z) -> @allocated(f(Val(:Z), Val(:self), 1, b, c, m, z, 1)),
+    formula(Val(:Z), 1, 1, buffers, input, media, s)
+    formula(Val(:Z), 1, 2, buffers, input, media, s)
+    @test only(map((f, b, c, m, z) -> @allocated(f(Val(:Z), 1, 1, b, c, m, z)),
         (formula,), (buffers,), (input,), (media,), (s,))) == 0
     @test only(map(
-        (f, b, c, m, z) -> @allocated(f(Val(:Z), Val(:mutual), 1, 2, b, c, m, z, 1)),
+        (f, b, c, m, z) -> @allocated(f(Val(:Z), 1, 2, b, c, m, z)),
         (formula,), (buffers,), (input,), (media,), (s,))) == 0
 end

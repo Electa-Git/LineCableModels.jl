@@ -1,0 +1,61 @@
+---
+title: "Presentation title"
+subtitle: "LineCableModels.jl Playground"
+description: "The smallest complete presentation, to copy when a new one starts."
+image: ../../assets/logo.svg
+format:
+  lcm-deck-revealjs:
+    menu: true
+    notes: true
+    slide-number: c/t
+---
+
+## One clear argument
+
+::: {.lcm-layout-full-canvas}
+::: {.lcm-slot .lcm-slot-panel}
+[CONTEXT]{.lc-eyebrow}
+
+Write ordinary Quarto Markdown here. The layout class of the slide,
+`lcm-layout-full-canvas`, places this panel.
+
+::: {.incremental}
+- State the question.
+- Show the evidence.
+  - Reveal supporting detail on the next advance.
+- Explain the conclusion.
+:::
+:::
+:::
+
+## A persistent live view
+
+::: {.lcm-layout-feature-sidebar}
+::: {.lcm-slot .lcm-slot-panel}
+[Engineering controls]{.lcm-panel-title}
+
+```{.julia .lcm-cell autorun="true"}
+using Bonito
+frequency = Slider(10:10:1000; value = 50)
+DOM.div(
+    DOM.label("Frequency f [Hz] ", frequency, " ", map(string, frequency.value)),
+    DOM.p(map(f -> "ω = 2πf = $(round(2π * f; digits = 1)) rad/s", frequency.value)))
+```
+:::
+
+::: {.lcm-slot .lcm-slot-panel}
+[INTERPRETATION]{.lc-eyebrow}
+
+The panel at the left contains a cell, a fenced block of class `lcm-cell`. Its
+frame shows the source in an editor, a Run button and the value. Marked
+`autorun`, the cell runs when its frame loads. Run evaluates the source in the
+editor again. The slider sets f, and the line below it gives ω.
+
+Replace the cell with your own, and explain here what it computes, with its
+units and assumptions.
+
+::: {.notes}
+Speaker notes remain ordinary Quarto notes.
+:::
+:::
+:::

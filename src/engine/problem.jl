@@ -75,7 +75,7 @@ function validate(problem::LineParametersProblem)
     any(row -> row.connection >= 1, system.terminals) || throw(ArgumentError(
         "the system $(system.id) needs a terminal connected to a conductor k ≥ 1"))
     for (k, design) in enumerate(system.designs)
-        y, R = system.placements[k].y, support(design.outer)
+        y, R = system.placements[k].y, support(design.outer)::eltype(system)
         abs(y) < R && throw(ArgumentError(
             "the cable $k of $(system.id) crosses the interface between the air and the " *
             "earth: its center lies $(abs(y)) m from it, closer than its outer radius $R m"))
