@@ -267,7 +267,7 @@ For `cable_30kv_630mm2_trefoil`, the script also compares the positive-sequence 
 -0.0215 % at every frequency. These deviations come from the proximity of the touching cables. With the cables five
 diameters apart, e_Z is at most 0.0620 %, and `R1` and `X1` lie within 0.093 % and 0.11 % of the analytical values.
 
-## A sector core against its equivalent tube
+## Sector core against its equivalent tube
 
 One copper sector core is alone in its cable, 10 m above earth of 100 Ω·m (εr 10):
 `SectorShaped(0, 10.0e-3, 2π / 3, 1.0e-3 / sin(π / 3), 1.5e-3, Placement(0, 0))`. Its sides meet

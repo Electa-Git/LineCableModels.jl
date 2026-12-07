@@ -3,7 +3,7 @@ title: A cell in a math note
 format: lcm-deck-revealjs
 ---
 
-## A slide
+## Slide
 
 ::: {.lcm-layout-full-canvas}
 ::: {.lcm-slot}

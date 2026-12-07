@@ -88,7 +88,7 @@ The specimen, `test/fixtures/specimen/`, shows every layout. The tests serve it
 with the other fixtures of `test/fixtures/`, and with no presentation of
 `presentations/`.
 
-## The landing page
+## Sidebar
 
 The sidebar of the landing page lists the presentations under the headings
 that `_quarto.yml` gives in `website.sidebar.contents`:
@@ -474,7 +474,7 @@ values.
 A canvas gives its pixels when its context keeps its drawing buffer, as the
 contexts of WGLMakie do. Without that buffer, a WebGL canvas prints empty.
 
-## The process of a presentation
+## Process of a presentation
 
 The cells of each presentation run in a Julia process of their own. A cell
 that fails, or a process that stops, leaves the slides, the landing page and

@@ -28,7 +28,7 @@ Write ordinary Quarto Markdown here. The layout class of the slide,
 :::
 :::
 
-## A persistent live view
+## Persistent live view
 
 ::: {.lcm-layout-feature-sidebar}
 ::: {.lcm-slot .lcm-slot-panel}

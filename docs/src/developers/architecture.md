@@ -404,7 +404,7 @@ After the first call, the loop of a computation in `Float64` does not allocate. 
 decomposition writes its row interchanges into the pivots of the buffers, and the test of
 the loop measures zero bytes.
 
-### The loop of the modes
+### Loop of the modes
 
 A formulation with a formula in the slot `modes` computes the line in its modes. A mode is a
 root ``\Gamma^2`` of the modal equation ``\det(\mathbf Z(\Gamma_x) -

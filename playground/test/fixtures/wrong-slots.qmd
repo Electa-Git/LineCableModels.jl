@@ -3,7 +3,7 @@ title: Wrong number of slots
 format: lcm-deck-revealjs
 ---
 
-## A slide
+## Slide
 
 ::: {.lcm-layout-balanced}
 ::: {.lcm-slot}

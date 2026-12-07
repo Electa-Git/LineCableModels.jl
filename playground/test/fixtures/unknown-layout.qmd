@@ -3,7 +3,7 @@ title: Unknown layout
 format: lcm-deck-revealjs
 ---
 
-## A slide
+## Slide
 
 ::: {.lcm-layout-mosaic}
 ::: {.lcm-slot}

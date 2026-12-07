@@ -147,7 +147,7 @@ Under the lossless potential-coefficient convention,
 
 Inversion applies to the full sum. In general, independently inverting the local and external potential blocks and adding their admittances does not recover ``\mathbf Y``.
 
-## The assembly in this release
+## Assembly
 
 The coaxial formulation fills the local blocks ``\mathbf B_j`` and ``\mathbf D_j`` of each
 cable with two methods. The loop recursion assembles the surface impedances of the conductors
@@ -207,7 +207,7 @@ initialize_buffers(::typeof(eliminate!), ::Type{T}, kept::AbstractVector{Int}, e
 transposition!
 ```
 
-## The scan
+## Scan
 
 The computation of [`LCMBackend`](@ref) evaluates the formulas at each frequency and writes
 `Z` and `Y`:
@@ -244,7 +244,7 @@ With a formula in the slot `modes`, `compute` follows the modes along the freque
 frequency of the scan, `predictor` predicts each mode from its accepted points, and `modes`
 gives the candidates from the predicted ones. `root` finds each solved mode. The methods of `solve!` on the modes give the pair of the frequency.
 
-### The roots of the modal equation
+### Roots of the modal equation
 
 Where the loop solves ``\Gamma_x``, ``\Gamma_x = \Gamma``, and the modal equation of the line
 [Wait1972](@cite), [Bridges1988](@cite) is

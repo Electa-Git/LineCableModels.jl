@@ -251,13 +251,13 @@ root = pkgdir(Playground)
             "missing-anchor.qmd" => "lcm-deck: missing \\cssId anchor for 'impedance-imag'",
             "anchor-elsewhere.qmd" => "lcm-deck: math note and anchor 'impedance-imag' must be on the same slide",
             "wrong-slots.qmd" => "lcm-deck: layout 'balanced' requires 2 direct .lcm-slot children; found 1",
-            "julia-engine.qmd" => "lcm-deck: slide 'A slide': a {julia} block runs in Quarto's Julia engine; write a cell as {.julia .lcm-cell}",
-            "cell-attribute.qmd" => "lcm-deck: slide 'A slide': a cell takes the attributes autorun and echo; found 'eval'",
-            "cell-value.qmd" => "lcm-deck: slide 'A slide': the attribute autorun of a cell is true or false; found 'yes'",
-            "cell-outside-slot.qmd" => "lcm-deck: slide 'A slide': a cell belongs inside a .lcm-slot",
-            "cell-inside-math-note.qmd" => "lcm-deck: slide 'A slide': a cell belongs outside a .lcm-math-note",
-            "cell-inside-speaker-notes.qmd" => "lcm-deck: slide 'A slide': a cell belongs outside the speaker notes",
-            "cell-never-runs.qmd" => "lcm-deck: slide 'A slide': a cell with echo=\"false\" and a final ; has no frame, and runs only with autorun=\"true\""
+            "julia-engine.qmd" => "lcm-deck: slide 'Slide': a {julia} block runs in Quarto's Julia engine; write a cell as {.julia .lcm-cell}",
+            "cell-attribute.qmd" => "lcm-deck: slide 'Slide': a cell takes the attributes autorun and echo; found 'eval'",
+            "cell-value.qmd" => "lcm-deck: slide 'Slide': the attribute autorun of a cell is true or false; found 'yes'",
+            "cell-outside-slot.qmd" => "lcm-deck: slide 'Slide': a cell belongs inside a .lcm-slot",
+            "cell-inside-math-note.qmd" => "lcm-deck: slide 'Slide': a cell belongs outside a .lcm-math-note",
+            "cell-inside-speaker-notes.qmd" => "lcm-deck: slide 'Slide': a cell belongs outside the speaker notes",
+            "cell-never-runs.qmd" => "lcm-deck: slide 'Slide': a cell with echo=\"false\" and a final ; has no frame, and runs only with autorun=\"true\""
         ]
         mktempdir(@__DIR__) do folder
             cp(joinpath(root, "_extensions"), joinpath(folder, "_extensions"))
