@@ -116,8 +116,8 @@ the overhead pairs at 1 kHz and 100 MHz, and the buried pair at each decade from
 
 | Pair | Radius | Spacing over radius | Largest departure, at 100 MHz |
 | --- | --- | --- | --- |
-| 1 m above an earth of 100 Ω·m | 4.25 cm | 23.5 | 0.35 % of an entry of `Z` or `Y` |
-| 1 m above an earth of 100 Ω·m | 8.5 cm | 11.8 | 1.9 % of an entry of `Z` or `Y` |
+| 1 m above an earth of 100 Ω·m | 4.25 cm | 23.5 | 0.45 % of an entry of `Z` or `Y` |
+| 1 m above an earth of 100 Ω·m | 8.5 cm | 11.8 | 2.0 % of an entry of `Z` or `Y` |
 | 1 m deep in an earth of 1000 Ω·m, relative permittivity 10 | 8.5 cm | 11.8 | 3.70 % in `Y` and 2.81 % in `Z`, as the relative errors of [Finite element solver](fem.md#Accuracy) |
 
 The macro [`@formulation`](@ref) writes a formulation as a block, one keyword per line, and the

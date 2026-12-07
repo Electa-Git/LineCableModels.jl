@@ -3,11 +3,11 @@
 Per-unit-length line parameters of the eleven cable systems of this release, computed with the
 earth-return formula `:martins2026` and with FEM. The tests compare the package against them.
 
-One run of `818194bf3`, of 2026-12-02, computed the FEM rows of the eleven cases of
+One run of `2cb64e1b9`, of 2026-12-06, computed the FEM rows of the eleven cases of
 `test/references/problems.jl`.
 
 The analytical rows come from `compute(problem, CoaxialFormulation())` at the 101 frequencies
-of the problem, computed at `5ed1e6646`.
+of the problem, computed at `2cb64e1b9`.
 The case `three_cores_steel_pipe` computes its interior at order 20, the option `order` of
 `:schelkunoff1934`, `:ametani1980` and `:series`. The FEM rows come from the formulation of
 the FEM test of the suite, `FEM(; bundle = false, kron = false, transposition = false)`. They
@@ -104,7 +104,7 @@ and `Y`, at the same 101 frequencies:
 - `Pg`, per cable: the earth-return potential coefficients of the cables from their outer
   surfaces in m/F.
 
-The reference problems of `problems.jl` computed them at `5ed1e6646`, with the formulation of
+The reference problems of `problems.jl` computed them at `2cb64e1b9`, with the formulation of
 the analytical rows of `matrices.csv`. With the keyword `trace = true`, `compute` returns these
 four matrices in `result.trace`.
 
@@ -140,8 +140,8 @@ homogeneous earth. So the field solve computes with the negative permittivity of
 layer within the FEM accuracy level. Both computations ran once on this tree.
 The test suite repeats the analytical one alone.
 
-For `one_insulated_sector`, e_Z falls from 0.0567 % (0.1 Hz) to 0.0235 % (158 Hz), then rises to
-0.812 % (10 MHz). Its e_Y is about 1.2 % up to 251 kHz, then falls to 1.02 % at 1.58 MHz. It is
+For `one_insulated_sector`, e_Z falls from 0.0567 % (0.1 Hz) to 0.0219 % (158 Hz), then rises to
+0.811 % (10 MHz). Its e_Y is about 1.2 % up to 251 kHz, then falls to 1.02 % at 1.58 MHz. It is
 1.07 % at 10 MHz.
 
 For `milliken_solid_segments`, e_Y is 36 % from 0.1 Hz to 40 kHz and 40.3 % at 10 MHz, in Y22.
@@ -173,9 +173,9 @@ grows with ω. The scale of e_Y is the largest magnitude on the analytical diago
 of the neutral. That scale grows with ω at every frequency, in proportion to ω below 1 kHz.
 At high frequency, `|Y44| / ω` falls. This fall raises e_Y.
 
-For `three_cores_steel_pipe` at order 20, e_Z decreases from 0.0487 % at 0.1 Hz to 0.0208 % at
-158 Hz, in Z44. It decreases to 0.0147 % at 1 kHz in Z22, then to 0.00352 % at 1.58 MHz in Z11. At
-10 MHz, it reaches 0.0536 % in Z31. Its e_Y stays near 0.134 % from 0.1 Hz to 158 Hz, then drops
+For `three_cores_steel_pipe` at order 20, e_Z decreases from 0.0487 % at 0.1 Hz to 0.0185 % at
+158 Hz, in Z44. It decreases to 0.0146 % at 1 kHz in Z22, then to 0.00274 % at 1.58 MHz in the
+entries between a core and the pipe. At 10 MHz, it reaches 0.0530 % in the entries between two cores. Its e_Y stays near 0.134 % from 0.1 Hz to 158 Hz, then drops
 to 0.0748 % at 1 kHz, in Y44. It returns to 0.134 % at 6.31 kHz, stays near it up to 1.58 MHz
 and is 0.130 % at 10 MHz, in Y44. Both deviations lie within the FEM accuracy level of 1 %.
 
@@ -189,7 +189,7 @@ terminal of its own. The suite compares the `analytical` rows of the seven syste
 largest diagonal entry.
 
 The `fem` rows of `cable_220kv_milliken_1x2500_252_trefoil` stop at the ninth of the 11 frequencies, 251 kHz. The mesh
-of its 1098 pressed wires takes 20 GB there and more than 48 GB at 1.58 MHz.
+of its 1098 pressed wires takes 21 GB there and 41 GB at 1.58 MHz.
 
 The seventh, `cable_30kv_630mm2_trefoil`, computes the cables of the example `examples/cable_30kv_630mm2_trefoil.jl` at
 the 50 multiples of 50 Hz up to 2500 Hz. Both formulations remove its grounded screens by Kron reduction and transpose its phases.
@@ -199,13 +199,13 @@ root as `julia --project=docs test/manual/cases/<case>.jl`.
 
 | Case | System | Run |
 |---|---|---|
-| `cable_30kv_630mm2_trefoil` | three 18/30 kV cables with a solid aluminum core of 630 mm² and a copper screen 0.3 mm thick, in trefoil with the cables in contact, the lower two at 1 m depth | `20261128-011545` |
-| `cable_30kv_na2xs2y_630mm2_trefoil` | three 18/30 kV cables with a stranded aluminum core of 630 mm² and a screen of 60 copper wires under a copper tape, in trefoil with the cables in contact, about 1 m deep | `20261128-012057` |
-| `cable_132kv_630mm2_flathor` | three 132 kV cables with a stranded copper core of 630 mm², a screen of 19 copper wires under a copper tape and an aluminum tape under the jacket, 0.5 m apart in a row at 1 m depth | `20261128-012810` |
-| `cable_18kv_1000mm2_trefoil` | three 18 kV cables with a stranded aluminum core of 1000 mm², a screen of 49 copper wires under a copper tape and an aluminum tape under the jacket, in trefoil with 1.1 diameters between centers, about 1 m deep | `20261128-013639` |
-| `cable_380kv_2000mm2_flatver` | three 380 kV cables with a stranded copper core of 2000 mm², a screen of 14 copper wires under a copper tape and an aluminum tape under the jacket, 0.5 m apart in a column from 1 m to 2 m depth | `20261128-015513` |
-| `cable_220kv_milliken_1x2500_252_trefoil` | three 220 kV cables with a segmental aluminum core of 2500 mm², a screen of 65 copper wires and an aluminum foil, in trefoil about 1 m deep | `20261128-030319` |
-| `cable_640kv_2000mm2_bipole` | two 640 kV cables with a stranded copper core of 2000 mm², a lead screen and an aluminum tape, 1 m apart, 1 m deep | `20261128-021340` |
+| `cable_30kv_630mm2_trefoil` | three 18/30 kV cables with a solid aluminum core of 630 mm² and a copper screen 0.3 mm thick, in trefoil with the cables in contact, the lower two at 1 m depth | `20261206-222406` |
+| `cable_30kv_na2xs2y_630mm2_trefoil` | three 18/30 kV cables with a stranded aluminum core of 630 mm² and a screen of 60 copper wires under a copper tape, in trefoil with the cables in contact, about 1 m deep | `20261206-223504` |
+| `cable_132kv_630mm2_flathor` | three 132 kV cables with a stranded copper core of 630 mm², a screen of 19 copper wires under a copper tape and an aluminum tape under the jacket, 0.5 m apart in a row at 1 m depth | `20261206-224832` |
+| `cable_18kv_1000mm2_trefoil` | three 18 kV cables with a stranded aluminum core of 1000 mm², a screen of 49 copper wires under a copper tape and an aluminum tape under the jacket, in trefoil with 1.1 diameters between centers, about 1 m deep | `20261206-230457` |
+| `cable_380kv_2000mm2_flatver` | three 380 kV cables with a stranded copper core of 2000 mm², a screen of 14 copper wires under a copper tape and an aluminum tape under the jacket, 0.5 m apart in a column from 1 m to 2 m depth | `20261206-233311` |
+| `cable_220kv_milliken_1x2500_252_trefoil` | three 220 kV cables with a segmental aluminum core of 2500 mm², a screen of 65 copper wires and an aluminum foil, in trefoil about 1 m deep | `20261207-004030` |
+| `cable_640kv_2000mm2_bipole` | two 640 kV cables with a stranded copper core of 2000 mm², a lead screen and an aluminum tape, 1 m apart, 1 m deep | `20261206-235122` |
 
 Each stranded core has a central wire and courses of 6, 12, 18 and 24 wires. The courses of 12 and 24 wires start half
 a pitch from the others.
@@ -227,11 +227,11 @@ entry of each maximum and the RMS over the frequencies:
 |---|---|---|---|---|---|---|
 | `cable_30kv_630mm2_trefoil` | 5.19 % | 350 Hz, (1,1) | 3.33 % | 0.0215 % | 2.5 kHz, (1,1) | 0.0215 % |
 | `cable_30kv_na2xs2y_630mm2_trefoil` | 10.3 % | 10 MHz, (1,1) | 5.60 % | 16.8 % | 10 MHz, (4,4) | 15.8 % |
-| `cable_132kv_630mm2_flathor` | 5.26 % | 10 MHz, (4,4) | 3.54 % | 91.4 % | 10 MHz, (5,5) | 90.5 % |
-| `cable_18kv_1000mm2_trefoil` | 9.26 % | 10 MHz, (1,1) | 5.31 % | 86.9 % | 10 MHz, (5,5) | 86.0 % |
+| `cable_132kv_630mm2_flathor` | 5.27 % | 10 MHz, (4,4) | 3.54 % | 91.4 % | 10 MHz, (5,5) | 90.5 % |
+| `cable_18kv_1000mm2_trefoil` | 9.26 % | 10 MHz, (1,1) | 5.30 % | 86.9 % | 10 MHz, (5,5) | 86.0 % |
 | `cable_380kv_2000mm2_flatver` | 5.43 % | 10 MHz, (4,4) | 3.54 % | 94.9 % | 10 MHz, (2,2) | 94.0 % |
 | `cable_220kv_milliken_1x2500_252_trefoil` | 5.95 % | 251 kHz, (3,3) | 3.76 % | 36.4 % | 251 kHz, (3,3) | 35.8 % |
-| `cable_640kv_2000mm2_bipole` | 6.94 % | 10 MHz, (1,1) | 3.81 % | 0.0571 % | 1.58 MHz, (6,6) | 0.0296 % |
+| `cable_640kv_2000mm2_bipole` | 6.94 % | 10 MHz, (1,1) | 3.81 % | 0.0569 % | 1.58 MHz, (6,6) | 0.0296 % |
 
 The coaxial formulation takes a screen of wires with its copper tape as one tube. The tube shields the field between
 the wires. The capacitance of the wires surrounded by the tape stays out of the analytical `Y`, while the FEM
@@ -241,25 +241,25 @@ and 93.8 %.
 
 The analytical rows correct the impedance of the helical core and screen wires for their lays, and the two-dimensional
 FEM model has no lay. With every lay straight in the analytical rows (lay ratio 10⁶), the maximum e_Z of the two flat
-formations is 1.64 % and 2.10 %. It lies in core entries at 10 MHz. The maximum e_Z of the two
+formations is 1.65 % and 2.10 %. It lies in core entries at 10 MHz. The maximum e_Z of the two
 trefoils is 7.29 % for `cable_18kv_1000mm2_trefoil` and 8.74 % for `cable_30kv_na2xs2y_630mm2_trefoil`, at 10 MHz. A FEM run of
-`cable_132kv_630mm2_flathor` with straight lays gives its `fem` rows again within 7.4e-10 of the largest diagonal entry,
+`cable_132kv_630mm2_flathor` with straight lays gives its `fem` rows again within 8.3e-12 of the largest diagonal entry,
 at 0.1 Hz and 10 MHz.
 
 In an analytical run of `cable_132kv_630mm2_flathor` with straight lays, the 61 core wires become one solid copper core
 of their area, inside the same fill. Its e_Z exceeds the stranded core's at every FEM frequency from 0.63 Hz to
-39.8 kHz, at most 1.82 % at 158 Hz.
+39.8 kHz, at most 1.81 % at 158 Hz.
 
 Both trefoils keep their e_Z at 10 MHz from the proximity of the cables. The coaxial formulation distributes the
 current of each conductor uniformly around its axis, and the FEM resolves the currents that the neighbors induce. With
-the cables five diameters apart and straight lays, e_Z is at most 0.930 % in both, at 10 MHz.
+the cables five diameters apart and straight lays, e_Z is at most 0.931 % in both, at 10 MHz.
 
 For `cable_220kv_milliken_1x2500_252_trefoil`, e_Y is the 36 % of `milliken_solid_segments`, whose screen it has. Its
 e_Z of 2.67 % at 0.1 Hz is the lay correction of that screen. From 158 Hz, its e_Z comes from the proximity of the
 cables. With the cables five diameters apart, e_Z is at most 0.498 % at 158 Hz, 1 kHz, 39.8 kHz and 251 kHz.
 
 For `cable_640kv_2000mm2_bipole`, e_Z comes from the lay of the core. With a straight lay in the analytical rows (lay
-ratio 10⁶), e_Z is at most 0.747 %, at 10 MHz in the core. Its RMS is 0.230 %.
+ratio 10⁶), e_Z is at most 0.751 %, at 10 MHz in the core. Its RMS is 0.231 %.
 
 For `cable_30kv_630mm2_trefoil`, the script also compares the positive-sequence parameters `z1 = zs - zm` and
 `y1 = ys - ym`. FEM against the analytical rows, the resistance `R1` deviates by +5.64 % at 50 Hz, -12.6 % at 650 Hz and
@@ -281,14 +281,14 @@ control.
 
 | Frequency | Core: e_Z | Core: e_Y | Control: e_Z | Control: e_Y |
 |---|---|---|---|---|
-| 0.1 Hz | 0.0678 % | 0.445 % | 0.0713 % | 0.000454 % |
-| 1 Hz | 0.0939 % | 0.446 % | 0.0705 % | 0.000531 % |
-| 10 Hz | 0.510 % | 0.444 % | 0.0529 % | 0.000510 % |
-| 100 Hz | 0.896 % | 0.446 % | 0.0107 % | 0.00512 % |
-| 1 kHz | 0.642 % | 0.449 % | 0.00227 % | 0.00286 % |
-| 10 kHz | 0.428 % | 0.445 % | 0.00168 % | 0.00656 % |
-| 100 kHz | 0.427 % | 0.450 % | 0.00271 % | 0.00145 % |
-| 1 MHz | 0.441 % | 0.448 % | 0.00731 % | 0.00817 % |
+| 0.1 Hz | 0.0678 % | 0.445 % | 0.0714 % | 0.000454 % |
+| 1 Hz | 0.0940 % | 0.446 % | 0.0706 % | 0.000531 % |
+| 10 Hz | 0.510 % | 0.444 % | 0.0526 % | 0.000511 % |
+| 100 Hz | 0.897 % | 0.446 % | 0.00877 % | 0.00511 % |
+| 1 kHz | 0.643 % | 0.449 % | 0.00131 % | 0.00288 % |
+| 10 kHz | 0.431 % | 0.445 % | 0.00383 % | 0.00647 % |
+| 100 kHz | 0.430 % | 0.449 % | 0.00797 % | 0.00258 % |
+| 1 MHz | 0.425 % | 0.433 % | 0.0115 % | 0.00862 % |
 
 The core and the tube agree within the FEM accuracy level at every frequency. The mesh of the core
 has the node counts of its curves and the interior target of a conductor, with strips along
@@ -329,7 +329,7 @@ error of the reactive part of its form for a solid conductor.
 Each earth-return formula of this section has one file in each case folder whose pairs it treats,
 named after the formula. The file gives the matrix `Zg` of the formula, and `Pg` where the formula
 gives it, in the form of `stages.csv`, at the same 101 frequencies. The reference problem of
-`problems.jl` computed it with `trace = true`, at the commit that adds the file.
+`problems.jl` computed it with `trace = true`, at `2cb64e1b9`.
 
 | Files | Formulation |
 | --- | --- |
@@ -363,10 +363,10 @@ rows of `matrices.csv`. The last column compares with the `fem` rows over the 11
 | `:saad1996` | `coaxial_circular_strands` | 0.058 | 0.0113 | 0.0993 |
 | `:saad1996` | `coaxial_rectangular_strands` | 0.0581 | 0.0113 | 0.102 |
 | `:carson1926` | `overhead_bare_wires` | 0.0285 | 0.00422 | 0.028 |
-| `:wise1934` | `overhead_bare_wires` | 0.0285 | 0.00422 | 0.0282 |
+| `:wise1934` | `overhead_bare_wires` | 0.0285 | 0.00422 | 0.028 |
 | `:pollaczek1926` | `two_bare_wires` | 0.568 | 0.126 | 0.568 |
 | `:pollaczek1926` | `two_insulated_wires` | 0.565 | 0.126 | 0.565 |
-| `:pollaczek1926` | `coaxial_circular_strands` | 0.0599 | 0.011 | 0.0983 |
+| `:pollaczek1926` | `coaxial_circular_strands` | 0.0599 | 0.011 | 0.0984 |
 | `:pollaczek1926` | `coaxial_rectangular_strands` | 0.06 | 0.011 | 0.101 |
 
 Each deviation follows from the approximation of the formula:
@@ -398,7 +398,7 @@ entries alone:
 | `:ametani2009` | `:gary1976`, `:saad1996` | 0.0921 | 0.0305 | 0.0921 |
 | `:ametani2009` | `:martins2026` | 0.0258 | 0.0122 | 0.0238 |
 | `:pollaczek1926` | `:carson1926`, `:pollaczek1926` | 0.0921 | 0.0277 | 0.0921 |
-| `:pollaczek1926` | `:martins2026` | 0.000341 | 0.000139 | 0.000535 |
+| `:pollaczek1926` | `:martins2026` | 0.000341 | 0.000139 | 0.000627 |
 
 At 631 kHz the mixed entry of `Zg` is `-4.61e-4 + 6.80e-4j` Ω/m under `:martins2026`,
 `5.98e-2 + 6.35e-2j` under `:lucca1994` and `-3.03e-4 + 5.10e-4j` under `:ametani2009`. `:lucca1994`

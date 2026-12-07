@@ -313,10 +313,10 @@ using LineCableModels.Engine: GmshBackend
                 result = compute(problem, FEM())
                 # The bound is the references' 1e-6 of the entry's modulus.
                 # On the build of record, the run folders under `.linecablemodels/fem` had
-                # paths of 147 to 179 characters.
+                # paths of 134 to 179 characters.
                 # Across those runs, Z moved by at most 1.3e-11 of its modulus.
                 expected = [0.8824668201949857 + 15.018502628020377im,
-                    24.388617492565952 + 72.16073322885218im]
+                    24.388617492896135 + 72.16073322854933im]
                 for k in 1:2
                     @test abs(result.Z[1, 1, k] - expected[k]) <= 1e-6 * abs(expected[k]) skip = !recorded
                 end
@@ -471,10 +471,10 @@ using LineCableModels.Engine: GmshBackend
     # keep the wavenumbers of the point and solve at Γ² ± h. Each run then meshes the design of
     # the point. The truncation error of the central difference falls as h².
     #
-    # For this pair of buried wires at 10 kHz, the build of record gives 2.6e-5 of ∂Z and 3.3e-5
-    # of ∂P at h = 0.01 |Γ²|. It gives 2.7e-7 and 3.5e-7 at a tenth of that step. The bound of
+    # For this pair of buried wires at 10 kHz, the build of record gives 2.6e-5 of ∂Z and 3.2e-5
+    # of ∂P at h = 0.01 |Γ²|. It gives 2.6e-7 and 3.3e-7 at a tenth of that step. The bound of
     # 1e-4 is three times the truncation error. The rest allows Z and P to move by 5e-8 between
-    # two meshes of the design, where two runs of one design moved by 1.6e-10.
+    # two meshes of the design, where two runs of one design moved by 4.0e-11.
     @testset "the derivatives with respect to Γ² are the central differences" begin
         copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
         wire = build(CableDesign, "bare_wire",
