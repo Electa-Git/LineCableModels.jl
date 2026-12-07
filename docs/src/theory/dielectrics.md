@@ -10,12 +10,12 @@ The magnetic field in the interval adds a series term to the loop impedance of t
 stranded conductor, that permeability includes the solenoid factor of the helical current of
 its wires, as [Cable data model](../data-model.md) describes.
 
-Each layer also has an admittivity ``\hat{y}``, which the shunt formula reads to build the
-potential coefficients inside the cable by the series chain of the layers, which the
-[matrix formulation](matrix.md) page gives. An insulator takes the law of
-`insulation_admittance` and a semicon the law of `semicon_admittance`, by the class of its
-material.
-The law `:lossless`, the default of both slots, leaves out conduction and polarization loss.
+Each layer also has an admittivity ``\hat{y}``. The shunt formula computes the potential
+coefficients inside the cable from these admittivities, by the series chain of the layers given
+on the [matrix formulation](matrix.md) page. The admittivity of an insulator follows the law of
+`insulation_admittance`, and that of a semicon the law of `semicon_admittance`, by the class of
+its material. The law `:lossless`, the default of both slots, omits conduction and polarization
+loss.
 The law `:lossy` adds them from the fields `rho` and `tan_delta` of the material.
 
 ## Insulation impedance

@@ -13,9 +13,10 @@ Z_{g,ij} &= \\frac{s \\mu_0}{2 \\pi} e^{-h_g / p} \\ln\\frac{S}{D},
 \\end{aligned}
 ```
 
-where ``h_a``, ``h_g`` and ``y_{ij}`` are the lengths of `Formula{:lucca1994}`. The exponential takes
-``h_g`` as a positive depth. The formula leaves out the displacement current of the earth. It gives
-the entries of a mixed pair alone, so other formulas fill the air and earth places. A computation
+where ``h_a``, ``h_g`` and ``y_{ij}`` are the lengths of `Formula{:lucca1994}`. In the
+exponential, ``h_g`` is a positive depth. The formula neglects the displacement current of the
+earth. It gives the entries of a mixed pair alone, and other formulas give those of the pairs
+in the air and in the earth. A computation
 warns for a magnetic earth layer.
 
 # Callables

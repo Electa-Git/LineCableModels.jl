@@ -16,9 +16,10 @@ Z_{g,ij} &= \\frac{s \\mu_0}{2 \\pi} \\left[\\ln\\frac{D'_{ij}}{D_{ij}} + 2 J_{i
 
 where ``\\hat{y}_1 = s \\varepsilon_0 \\varepsilon_{r,1}`` and
 ``\\hat{y}_2 = 1 / \\rho_2 + s \\varepsilon_0 \\varepsilon_{r,2}`` \\[S/m\\], ``J_{ij}`` is in \\[dimensionless\\],
-and the lengths are those of `Formula{:gary1976}`. The displacement current of the earth enters through
-``\\kappa_2^2``. The source fixes the longitudinal constant at that of the air, as a first approximation. Where the earth has the permittivity of the air, ``J_{ij}`` is that of
-`Formula{:carson1926}`. Otherwise the series of Carson hold with their argument multiplied by
+and the lengths are those of `Formula{:gary1976}`. The displacement current of the earth is
+represented in ``\\kappa_2^2``. Wise sets the longitudinal constant equal to that of the air,
+as a first approximation. Where the earth has the permittivity of the air, ``J_{ij}`` is that
+of `Formula{:carson1926}`. Otherwise the series of Carson hold with their argument multiplied by
 ``\\sqrt{(\\kappa_2^2 - \\kappa_1^2) \\rho_2 / (s \\mu_0)}``.
 
 The formula evaluates the integral on the path of [`SommerfeldIntegral`](@ref), under the options

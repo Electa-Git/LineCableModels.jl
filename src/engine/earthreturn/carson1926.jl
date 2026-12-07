@@ -15,10 +15,11 @@ Z_{g,ij} &= \\frac{s \\mu_0}{2 \\pi} \\left[\\ln\\frac{D'_{ij}}{D_{ij}} + 2 J_{i
 
 where ``\\sigma_2 = 1 / \\rho_2`` \\[S/m\\], ``J_{ij}`` is in \\[dimensionless\\], and the lengths are
 those of `Formula{:gary1976}`. The first logarithm of each entry is ``\\Lambda_{ii}`` or
-``\\Lambda_{ij}`` at ``\\kappa = 0``. The integral of the source is ``\\mathrm{j} J_{ij} = P + \\mathrm{j} Q``,
-at ``p = H_{ij} \\sqrt{\\omega \\mu_0 \\sigma_2}`` and ``q = y_{ij} \\sqrt{\\omega \\mu_0 \\sigma_2}``. Its series
-evaluate that integral, and this formula evaluates it on the path of [`SommerfeldIntegral`](@ref), under the
-options `integral` of [`integrate`](@ref). The formula leaves out the displacement currents of the air
+``\\Lambda_{ij}`` at ``\\kappa = 0``. In the notation of Carson,
+``\\mathrm{j} J_{ij} = P + \\mathrm{j} Q``, at ``p = H_{ij} \\sqrt{\\omega \\mu_0 \\sigma_2}`` and
+``q = y_{ij} \\sqrt{\\omega \\mu_0 \\sigma_2}``. Carson evaluates that integral by series, and
+this formula evaluates it on the path of [`SommerfeldIntegral`](@ref), under the options
+`integral` of [`integrate`](@ref). The formula neglects the displacement currents of the air
 and the earth, and it gives the impedance alone. A computation warns for a magnetic earth layer.
 
 The formula states ``J_{ij}`` as a [`SommerfeldIntegral`](@ref) with ``\\kappa = (0, \\gamma)`` and

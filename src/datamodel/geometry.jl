@@ -102,7 +102,7 @@ type that they promote to with `Float64`.
 
 - Throws `DomainError` when `ri` is negative or not finite, or when `ro` is not finite or
   lies below `ri` by more than `tolerance(ro)`, on `nominal` values. An annulus whose radii
-  tie has no width.
+  are equal has no width.
 """
 function Tubular(ri::Real, ro::Real, at::Placement)
     T = promote_type(Float64, typeof(ri), typeof(ro), eltype(at))
@@ -368,7 +368,8 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Check ``a>0`` and ``b>0`` finite semi-axes \\[m\\], and return `ellipse`.
+Check that the semi-axes ``a`` and ``b`` \\[m\\] are positive and finite, and return
+`ellipse`.
 Throw `DomainError` for a semi-axis outside these bounds.
 """
 function validate(ellipse::Elliptic)
@@ -394,7 +395,7 @@ struct Polygonal{T <: Real} <: AbstractPrimitive{T}
     @doc """
     $(TYPEDSIGNATURES)
 
-    Construct a polygon with no check, with vertex coordinates in \\[m\\]. It takes a
+    Construct a polygon with no check, with vertex coordinates in \\[m\\]. It is used for a
     polygon that the package derives from a checked one, such as a placed polygon.
     """
     function Polygonal{T}(vertices::Vector{Tuple{T, T}}, at::Placement{T}) where {T <: Real}
@@ -532,7 +533,7 @@ them, and the test compares it too. The comparison of a support ``x`` \\[m\\] us
 tolerance ``√eps(float(x))max(1,x)``.
 
 The arithmetic uses the promoted coordinate type. Decisions and the stop criterion use
-`nominal` values. The outer boundary of a perforated `B` stands for it.
+`nominal` values. A perforated `B` is tested by its outer boundary.
 """
 function Base.issubset(B::AbstractShape, A::Union{Circular, Tubular})
     C = resolve(Placement(-A.at.x, -A.at.y), B)
@@ -574,13 +575,14 @@ A_\\mathrm{sector} = \\frac{\\Delta\\phi}{2} \\left(r_o^2 - r_i^2\\right),
 where ``r`` is the radius of a circle and ``r_i`` and ``r_o`` are inner and outer radii
 \\[m\\]. The width and height of a rectangle are ``w`` and ``h`` \\[m\\], and
 ``\\Delta\\phi`` \\[rad\\] is the angular span of a sector. A [`PerforatedShape`](@ref)
-has the area of its outer cross-section less the areas of its holes. A sector with
-displaced sides or fillets, and an arc polygon, take the area of their contour by Green's
-theorem.
+has the area of its outer cross-section less the areas of its holes. The area of a sector
+with displaced sides or fillets, and of an arc polygon, is the area of its contour by
+Green's theorem.
 
 The area of an ellipse is ``A=πab``, and that of a polygon
 ``A=\\sum_i(x_i y_{i+1}-y_i x_{i+1})/2``.
-A layer subtracts the wrapped outline's area and gives ``Pt+πt²`` for a convex outline.
+The area of a layer is the area inside its outer parallel less that of the wrapped outline:
+``Pt+πt²`` for a convex outline of perimeter ``P``.
 """
 area(circle::Circular) = π * circle.r^2
 area(annulus::Tubular) = π * (annulus.ro^2 - annulus.ri^2)
@@ -618,11 +620,12 @@ are its inner and outer radii. A circle and an annulus have their centroid at th
 
 where ``\\mathbf c_o`` is the centroid of its outer cross-section, and ``A_h`` and
 ``\\mathbf c_h`` are the area and centroid of each hole. A rectangle's centroid is its
-center. A rounded sector or an arc polygon takes the centroid of its contour.
+center. The centroid of a rounded sector or of an arc polygon is that of its contour.
 
-An ellipse's centroid is its center. A polygon uses ``c=\\sum_i(v_i+v_{i+1})(v_i\\times
-v_{i+1})/(6A)``, then applies its placement. Disjoint shapes of areas ``A_i`` and centroids
-``\\mathbf c_i`` have together the centroid
+An ellipse's centroid is its center. The centroid of a polygon is
+``c=\\sum_i(v_i+v_{i+1})(v_i\\times v_{i+1})/(6A)`` in its frame, then placed by its
+placement. Disjoint shapes of areas ``A_i`` and centroids ``\\mathbf c_i`` have together the
+centroid
 
 ```math
 \\mathbf c = \\mathbf c_1 + \\frac{1}{A} \\sum_i A_i \\left(\\mathbf c_i - \\mathbf c_1\\right),
@@ -670,13 +673,13 @@ S = \\sqrt{x_c^2 + y_c^2} + r_o,
 
 where ``(x_c, y_c)`` is the center of `shape` and ``r_o`` its outer radius \\[m\\]. The
 support of a [`PerforatedShape`](@ref) is that of its outer cross-section. Of a polygon,
-it is the farthest vertex. A rectangle, a sector, an ellipse or an arc polygon takes the
-support of its contour.
+it is the distance of the farthest vertex. The support of a rectangle, a sector, an
+ellipse or an arc polygon is that of its contour.
 
 `support(shape, φ)` returns the support function ``\\max(x\\cos φ+y\\sin φ)`` \\[m\\]
-of `shape` in the direction `φ` \\[rad\\]: the support of its contour in that direction. A
-`PerforatedShape` takes that of its outer cross-section, and a layer that of its parallel
-boundary.
+of `shape` in the direction `φ` \\[rad\\]: the support of its contour in that direction. For
+a `PerforatedShape`, it is that of its outer cross-section, and for a layer that of its
+parallel boundary.
 
 Holes leave the support unchanged, so for an annulus or a sector it is the support of the
 convex hull.
@@ -689,7 +692,7 @@ support(shape::PerforatedShape) = support(shape.outer)
 """
     distance(shape)
 
-Return the radius of the largest circle about the origin that `shape` does not enter
+Return the radius of the largest circle about the origin that does not overlap `shape`
 \\[m\\]. For a circle or an annulus, it is
 
 ```math
@@ -699,7 +702,7 @@ Return the radius of the largest circle about the origin that `shape` does not e
 where ``d`` is the distance from the origin to the center of `shape`, and ``r_i`` and
 ``r_o`` are its inner and outer radii. The inner radius of a circle is zero.
 
-Any other shape takes the distance of its contour. When the origin lies in a hole of a
+For any other shape, it is the distance of its contour. When the origin lies in a hole of a
 perforated shape, the distance is that of the nearest point of the hole.
 """
 distance(circle::Circular) = max(zero(circle.r), distance(circle.at) - circle.r)
@@ -835,12 +838,14 @@ Return the length of every outer and hole curve of `shape` \\[m\\]:
 
 ``P_\\mathrm{circle}=2πr``, ``P_\\mathrm{annulus}=2π(r_i+r_o)`` and
 ``P_\\mathrm{rectangle}=2(w+h)``, where the radii, width and height are in \\[m\\].
-A sector, an arc polygon and a [`PerforatedShape`](@ref) sum the curves of their contour.
+For a sector, an arc polygon and a [`PerforatedShape`](@ref), it is the sum of the lengths
+of the curves of the contour.
 An ellipse has ``P=4aE(1-b²/a²)``, with ``E`` the complete elliptic integral of the
 second kind.
 
-The formula also holds for ``b>a``. Polygonal perimeters sum their edges' lengths.
-A layer sums the perimeters of its parallel boundary and its hole.
+The formula also holds for ``b>a``. The perimeter of a polygon is the sum of the lengths
+of its edges. The perimeter of a layer is the sum of the perimeters of its parallel boundary
+and its hole.
 """
 perimeter(circle::Circular{T}) where {T} = 2T(π) * circle.r
 perimeter(annulus::Tubular{T}) where {T} = 2T(π) * (annulus.ri + annulus.ro)
@@ -895,7 +900,7 @@ boundary(polygon::Polygonal) = polygon
 """
 $(TYPEDSIGNATURES)
 
-Place the ellipse by ``at_{new}=at\\,at_{ellipse}`` and keep its semi-axes \\[m\\].
+Place the ellipse by ``at_{new}=at\\,at_{ellipse}``. Its semi-axes \\[m\\] are unchanged.
 """
 function resolve(at::Placement, ellipse::Elliptic)
     placed = at * ellipse.at
@@ -906,7 +911,8 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Place the polygon by ``at_{new}=at\\,at_{polygon}`` and keep its local vertices \\[m\\].
+Place the polygon by ``at_{new}=at\\,at_{polygon}``. Its local vertices \\[m\\] are
+unchanged.
 """
 function resolve(at::Placement, polygon::Polygonal)
     placed = at * polygon.at
@@ -938,13 +944,13 @@ $(TYPEDSIGNATURES)
 
 Resolve a distance ``t`` \\[m\\] outward over the outer boundary of `shape`.
 Return the layer of thickness `t`, ``PerforatedShape(parallel,[boundary(shape)])``.
-The layer rests on the parallel of the contour of `boundary(shape)`, which is its
-`boundary`. Its one hole is `boundary(shape)`, whatever the holes of `shape`.
+The outer outline of the layer is the parallel of the contour of `boundary(shape)`, which
+is its `boundary`. Its one hole is `boundary(shape)`, whatever the holes of `shape`.
 
 # Errors
 
-Throws `DomainError` where the outward parallel of the contour self-intersects, as
-`parallel(contour, d)` refuses it.
+Throws `DomainError`, as `parallel(contour, d)` does, where the outward parallel of the
+contour self-intersects.
 """
 function resolve(shape::AbstractShape, offset::Offset)
     T = promote_type(eltype(shape), typeof(offset.t))

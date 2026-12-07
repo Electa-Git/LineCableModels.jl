@@ -22,7 +22,7 @@ that reports prints the same description in the log of the test run.
 A hit says that the form is in the code. It does not say that the failure is there: the
 last part of the description says how to find out. Code that changes only to pass a guard
 keeps the failure in a form that the guard does not read. Where the form is in the code
-without the failure, the code stays as it is and the hit goes to the maintainers.
+without the failure, the code stays as it is and the hit is brought to the maintainers.
 
 ## Guards
 

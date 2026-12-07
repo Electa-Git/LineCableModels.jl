@@ -37,18 +37,19 @@ The mutual entries follow by moving the observation point in the single-wire fie
 The interface endpoint retains the source height ``h_j``. Equal heights give symmetric
 mutual entries. At unequal heights the vertical-path coefficients generally differ under
 exchange of source and target. The axial-field residual
-``Z_{g,ij}-(\\Gamma_x^2/s)P_{g,ij}`` remains symmetric.
+``Z_{g,ij}-(\\Gamma_x^2/s)P_{g,ij}`` is symmetric.
 
 The thin-wire geometry retains the radius in the direct self term and uses the center
-height in the regular fields. So the factors ``I_0`` and ``J_0`` and the current
-transformation of `Formula{:martins2026}` take their filamentary limits.
+height in the regular fields. With this geometry, the factors ``I_0`` and ``J_0`` and the
+current transformation of `Formula{:martins2026}` reduce to their filamentary limits.
 For ``\\kappa_1=0``, the direct and image differences use their logarithmic limits.
 The integrals use `SommerfeldIntegral` and the `integral` options of `integrate`.
 
 The formula states its integrals as the terms of a [`SommerfeldIntegral`](@ref) with
-``\\kappa = (\\kappa_1, \\kappa_2)`` and ``y = |x_{ij}|``. The impedance takes the first three terms
-of the table as one integral, and the first alone at ``\\Gamma_x = 0``. The potential coefficient
-takes the last term. The key `Δh` gives the difference of the endpoint exponentials:
+``\\kappa = (\\kappa_1, \\kappa_2)`` and ``y = |x_{ij}|``. The impedance is one integral of
+the first three terms of the table, and of the first alone at ``\\Gamma_x = 0``. The
+potential coefficient is the integral of the last term. The key `Δh` gives the difference of
+the endpoint exponentials:
 
 | Term | ``c`` | ``N`` | ``D`` | ``h`` | ``\\Delta h`` |
 | --- | --- | --- | --- | --- | --- |

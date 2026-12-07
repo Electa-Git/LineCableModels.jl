@@ -37,11 +37,11 @@ function validate end
 """
     resolve(context, declaration)
 
-Give `declaration` what `context` determines. A declared part or layer takes its geometry
-against the outline of the part inside it, and a placement locates a cross-section in its
-frame. The tables of a design take their rows from its resolved parts, and a terminal takes
-the conductive regions of its resolved part. A fill takes the outermost regions of its
-resolved contents.
+Complete `declaration` with what `context` determines. The geometry of a declared part or
+layer follows from the outline of the part inside it. A placement locates a cross-section
+in its frame. The rows of the tables of a design come from its resolved
+parts, and a terminal is assigned the conductive regions of its resolved part. A fill is
+assigned the outermost regions of its resolved contents.
 """
 function resolve end
 
@@ -76,7 +76,7 @@ default backend. A backend passed first chooses another.
 # Notes
 
 A computation runs as its options set it. Where an error estimate exceeds the target of
-its options, as for an integral, it warns and keeps the result. The `validate`
+its options, as for an integral, it warns and returns the result. The `validate`
 of a computed medium or result warns once where it is nonphysical, as for an equivalent
 earth whose resistivity is not positive. The computation then returns its result.
 """
@@ -140,9 +140,9 @@ $(TYPEDSIGNATURES)
 
 Return a real number unchanged or a complex number with nominal real and imaginary parts.
 Kernel branches and integration breakpoints use nominal values to exclude uncertainty
-from their decisions. The Measurements extension gives a `Measurement` its nominal value,
-and the ForwardDiff extension gives a `Dual` its value, the innermost value of a nested dual.
-The IntervalArithmetic extension gives an `Interval` its midpoint.
+from their decisions. The Measurements extension returns the nominal value of a
+`Measurement`, and the ForwardDiff extension the value of a `Dual`, the innermost value of a
+nested dual. The IntervalArithmetic extension returns the midpoint of an `Interval`.
 
 # Arguments
 
@@ -155,8 +155,8 @@ The IntervalArithmetic extension gives an `Interval` its midpoint.
 # Notes
 
 A branch at a degenerate value tests the nominal value where its branches agree to first
-order there. The internal-impedance formula `:schelkunoff1934` gives a tube whose inner
-radius is nominally zero the surface impedance of a solid conductor. A cusp is a point
+order there. The internal-impedance formula `:schelkunoff1934` assigns to a tube whose
+inner radius is nominally zero the surface impedance of a solid conductor. A cusp is a point
 where the exact value has no derivative, as the distance from the origin has at the origin.
 There the branch tests the nominal value, and the derivative is zero. A branch that drops
 a parameter whose derivative is nonzero there tests the exact value. The contour of a

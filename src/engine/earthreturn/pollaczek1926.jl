@@ -26,9 +26,9 @@ Z_{g,ij} = \\frac{s \\mu_0}{\\pi} \\int_0^\\infty
 where ``\\sigma_2 = 1 / \\rho_2`` \\[S/m\\] and ``J_{ij}`` is in \\[dimensionless\\]. The lengths are those of
 `Formula{:gary1976}`, with ``h_i`` the depth of the conductor, and ``h_a`` and ``h_g`` those of `Formula{:lucca1994}`.
 The formula evaluates the integrals on the path of [`SommerfeldIntegral`](@ref), under the options
-`integral` of [`integrate`](@ref). Each cable enters as a filament of its exterior radius. The formula
-leaves out the displacement currents of the air and the earth, and it gives the impedance alone. A
-computation warns for a magnetic earth layer.
+`integral` of [`integrate`](@ref). Each cable is represented by a filament of its exterior
+radius. The formula neglects the displacement currents of the air and the earth, and it gives
+the impedance alone. A computation warns for a magnetic earth layer.
 
 The formula states each integral as a [`SommerfeldIntegral`](@ref) with ``\\kappa = (0, \\gamma)`` and
 ``y = y_{ij}``, so that ``a_1 = \\lambda`` and ``a_2 = a``. Each term has these coefficients:
@@ -42,7 +42,7 @@ The formula states each integral as a [`SommerfeldIntegral`](@ref) with ``\\kapp
 
 `formula(Val(:Z), i, j, buffers, input, media, s)` returns an entry of ``\\mathbf Z_g``
 \\[Ω/m\\], with `i` the target and `j` the source, and `i == j` the conductor itself. It
-takes the first integral for a pair in the earth and the second for a pair across the
+evaluates the first integral for a pair in the earth and the second for a pair across the
 interface.
 """
 Formula(::Val{:pollaczek1926})

@@ -11,7 +11,7 @@ Levenberg–Marquardt continuation of each eigenpair of ``\\mathbf A = \\mathbf 
 \\mathbf t^\\mathsf{T} \\mathbf t = 1
 ```
 
-comes from the predicted one by Levenberg–Marquardt steps on the real system of ``2n + 2``
+is obtained from the predicted one by Levenberg–Marquardt steps on the real system of ``2n + 2``
 equations in the real and imaginary parts of ``\\mathbf t`` and ``\\lambda``. Each step solves
 ``(\\mathbf J^\\mathsf{T} \\mathbf J + \\mu \\operatorname{diag}(\\mathbf J^\\mathsf{T} \\mathbf J))
 \\, \\boldsymbol\\delta = -\\mathbf J^\\mathsf{T} \\mathbf r``. The damping ``\\mu`` starts at

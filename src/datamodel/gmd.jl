@@ -112,7 +112,7 @@ relative permeability `μ` \\[dimensionless\\]. A circle or an annulus of outer 
 ```
 
 The difference in parentheses is the internal term of the tube, equal to ``1/4`` for a disk.
-Any other cross-section takes the disk's convention for the permeability:
+For any other cross-section, the permeability follows the convention of the disk:
 
 ```math
 \\log g = \\log \\operatorname{gmd}(S,S) - \\frac{\\mu - 1}{4}.

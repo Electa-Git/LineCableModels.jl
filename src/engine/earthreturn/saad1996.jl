@@ -11,9 +11,10 @@ Z_{g,ij} &= \\frac{s \\mu_0}{2 \\pi} \\left[K_0(m D_{ij}) + \\frac{2 e^{-m H_{ij
 \\end{aligned}
 ```
 
-where ``K_0`` is the modified Bessel function of the second kind and order zero. The source proves
-the form for ``y_{ij} / H_{ij} < 1``. The formula leaves out the displacement current of the earth, and it
-gives the impedance alone. A computation warns for a magnetic earth layer.
+where ``K_0`` is the modified Bessel function of the second kind and order zero. Saad, Gaba
+and Giroux prove the form for ``y_{ij} / H_{ij} < 1``. The formula neglects the displacement
+current of the earth, and it gives the impedance alone. A computation warns for a magnetic
+earth layer.
 
 # Callables
 

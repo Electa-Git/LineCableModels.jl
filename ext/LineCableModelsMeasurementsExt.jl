@@ -33,7 +33,7 @@ The modified Bessel recurrences are equation 10.29.1 of the NIST Digital Library
 Mathematical Functions. The ordinary Bessel recurrence is equation 10.6.1.
 The absolute value has a cusp at ``x = 0`` for ``I^s_\\nu`` and at ``y = 0`` for ``J^s_\\nu``.
 `besselix` and `besseljx` evaluate the absolute value through the number type's own `abs`.
-A scaled function times the factor that removes its scaling keeps the derivative of the
+A scaled function times the factor that removes its scaling has the derivative of the
 unscaled function.
 """
 module LineCableModelsMeasurementsExt

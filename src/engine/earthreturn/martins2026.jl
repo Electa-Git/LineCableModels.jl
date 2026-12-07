@@ -4,10 +4,10 @@
 Earth-return impedances and potential coefficients of conductors in two homogeneous
 half-spaces, the air, medium 1 with ``y > 0``, and the earth, medium 2 with ``y < 0``, for
 fields with the dependence ``e^{-\\Gamma_x \\ell}`` along the line, where ``\\ell`` is the axial
-coordinate. Each cable enters as a solid conductor bounded by its exterior circumference,
-which lies wholly in one medium. The field of each conductor is that of one axial line
-source, and each conductor takes the circumferential mean of the field on its circumference, the
-zeroth azimuthal harmonic. The formula contains the solutions of the underground case
+coordinate. Each cable is represented by a solid conductor bounded by its exterior
+circumference, which lies wholly in one medium. The field of each conductor is that of one
+axial line source, and the field on each circumference is represented by its circumferential
+mean, the zeroth azimuthal harmonic. The formula contains the solutions of the underground case
 [5437464](@cite) and of the mixed overhead and underground case [MartinsBritto2024](@cite).
 Its form follows [MartinsBritto2026](@cite).
 
@@ -30,7 +30,7 @@ and permeability \\[dimensionless\\], ``\\Gamma_x`` is the longitudinal wavenumb
 ``\\hat{y}_t``, the impedivity ``\\hat{z}_t`` and the wavenumber ``\\kappa_t`` of each medium.
 At a prescribed ``\\Gamma_x``, ``\\kappa_t`` is the root with a nonnegative real part. At a
 solved ``\\Gamma_x`` it is the root nearer in direction to that of the point before. The
-root ``a_t`` takes the form of [`SommerfeldIntegral`](@ref). The spectral denominators are
+root ``a_t`` is that of [`SommerfeldIntegral`](@ref). The spectral denominators are
 
 ```math
 \\Delta_{\\hat{z}} = \\hat{z}_2 a_1 + \\hat{z}_1 a_2, \\qquad
@@ -113,8 +113,8 @@ which averages the interface endpoint over the horizontal extent of the circumfe
 ``u = 1``, the integral of the line ``t = 1`` is ``-\\Theta_{ij} / \\hat{y}_1``, with
 ``\\Theta_{ij}`` the averaged interface correction of [MartinsBritto2026](@cite).
 
-A conductor in the air adds the voltage of the vertical below it from infinite depth to the
-interface, for a source in either medium [MartinsBritto2026](@cite):
+The voltage of a conductor in the air includes the voltage along the vertical below it, from
+infinite depth to the interface, for a source in either medium [MartinsBritto2026](@cite):
 
 ```math
 D_{ij} = \\frac{s}{\\pi} \\int_0^\\infty \\frac{a_1}{a_2 \\Delta_{\\hat{y}}} J_0(\\lambda r_i)
@@ -141,11 +141,11 @@ F_{ii} = \\frac{2 \\pi \\hat{y}_t r_i I_1(\\kappa_t r_i)}{\\kappa_t I_0(\\kappa_
     + \\frac{\\Gamma_x^2}{s} \\widetilde{\\mathbf P}\\right) \\mathbf T^{-1}.
 ```
 
-The internal impedances of the conductors are not part of ``\\mathbf Z_g``: the impedance
-inside each cable, `Zin`, gives them.
+The internal impedances of the conductors are in the impedance inside each cable, `Zin`, and
+not in ``\\mathbf Z_g``.
 
-The integrals run along the complex path that each [`SommerfeldIntegral`](@ref) lays, and
-[`integrate`](@ref) evaluates them. The kernel ``\\widetilde\\Phi_{ij}`` enters only for
+[`integrate`](@ref) evaluates the integrals along the complex path of each
+[`SommerfeldIntegral`](@ref). The kernel ``\\widetilde\\Phi_{ij}`` contributes only for
 ``\\Gamma_x \\neq 0``. With ``\\xi = \\kappa_t r_i``, the ratio ``I_1(\\xi) / (\\xi I_0(\\xi))`` in
 ``F_{ii}`` is the series ``1/2 - \\xi^2/16 + \\xi^4/96 - 11 \\xi^6/6144`` for a nominal
 ``|\\xi| < 10^{-3}``. The direct and image terms are evaluated together for a nominal
@@ -197,7 +197,7 @@ Return the declared options of the earth-return formula `Formula{:martins2026}`.
 
 - `integral`: the default integration selection, `integrate => :quad`.
 - `Γ`: the prescribed longitudinal wavenumber: one value \\[1/m\\], or an `EarthLayer` whose
-  propagation constant the formula takes at each frequency. Default: none, `()`.
+  propagation constant at each frequency is the wavenumber. Default: none, `()`.
 """
 function defaults(::Type{Formula{:martins2026}})
     return (integral = integrate => :quad, Γ = ())
@@ -286,9 +286,10 @@ Write the earth-return term of the modal equation of the cables by the formula
 `Formula{:martins2026}` into `M`, at the point in the buffers. The term is
 ``\\tilde{\\mathbf K} \\mathbf T^{-1}``, the negative mean axial electric field on the outer
 circumference of each cable per unit current of each cable. Its equations are in the
-docstring of [`Formula(::Val{:martins2026})`](@ref). No voltage enters it. The state of each
-cable, the direct and image term ``\\Lambda_{ij}`` of each pair, ``\\tilde{\\mathbf K}`` and
-``\\mathbf T`` stay in `buffers.martins2026`, where the fill of the formula reads them.
+docstring of [`Formula(::Val{:martins2026})`](@ref). The term contains no voltage. The state
+of each cable, the direct and image term ``\\Lambda_{ij}`` of each pair, ``\\tilde{\\mathbf K}``
+and ``\\mathbf T`` are stored in `buffers.martins2026`, from which the fill of the formula reads
+them.
 
 # Arguments
 
@@ -398,8 +399,8 @@ frequency by the formula `Formula{:martins2026}`, whose equations are in the
 docstring of [`Formula(::Val{:martins2026})`](@ref). The longitudinal wavenumber is
 `buffers.Γx[]`. The fill writes the term of the modal equation by [`modal!`](@ref) into
 `martins2026.Zg` first, then the potential coefficients into `martins2026.Pg`. The impedance
-entry adds the voltage reference. The results and the shared state of the two quantities stay
-in `buffers.martins2026`, which the entries read.
+entry adds the voltage reference. The results and the shared state of the two quantities are
+stored in `buffers.martins2026`, which the entries read.
 
 # Arguments
 

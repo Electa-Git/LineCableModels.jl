@@ -15,9 +15,9 @@ Z_{g,ij} &= \\frac{s \\mu_0}{2 \\pi} \\left[\\ln\\frac{D'_{ij}}{D_{ij}}
 
 where ``\\sigma_2 = 1 / \\rho_2`` \\[S/m\\] is the conductivity of the earth. The lengths \\[m\\] are the
 height ``h_i``, the exterior radius ``r_i``, the horizontal distance ``y_{ij}`` and
-``H_{ij} = h_i + h_j``. The first logarithm of each entry is ``\\Lambda_{ii}`` or ``\\Lambda_{ij}`` at ``\\kappa = 0``. The formula
-leaves out the displacement current of the earth, and it gives the impedance alone. A computation warns for a
-magnetic earth layer.
+``H_{ij} = h_i + h_j``. The first logarithm of each entry is ``\\Lambda_{ii}`` or
+``\\Lambda_{ij}`` at ``\\kappa = 0``. The formula neglects the displacement current of the
+earth, and it gives the impedance alone. A computation warns for a magnetic earth layer.
 
 # Callables
 

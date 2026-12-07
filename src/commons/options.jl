@@ -23,7 +23,7 @@ $(TYPEDSIGNATURES)
 
 Build the options of `O` from [`defaults`](@ref) and the supplied keywords.
 [`select`](@ref) converts each value to the type of its default. An option whose default is
-none, `()`, takes the type of the value that the caller gives. [`validate`](@ref) then
+none, `()`, has the type of the value that the caller gives. [`validate`](@ref) then
 checks the record.
 
 # Arguments

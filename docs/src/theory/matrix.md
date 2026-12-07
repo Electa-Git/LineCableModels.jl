@@ -121,7 +121,7 @@ The repeated coefficients result from representing each unit by its aggregate so
 
 Angular current or charge distributions omitted by the cylindrical approximation require a more detailed coupled formulation. When that formulation couples several units, the coupled response must remain in the combined matrix rather than in independent local blocks.
 
-### Assembly
+### Complete matrices
 
 Let ``\mathbf Z_{\mathrm{env}}`` and ``\mathbf P_{\mathrm{env}}`` describe the shared medium outside the individual cable boundaries. The complete matrices are
 
@@ -157,12 +157,12 @@ coefficients of the layers. The earth-return formula gives ``\mathbf Z_{\mathrm{
 ``\mathbf P_{\mathrm{env}}``, the matrices `Zg` and `Pg` by cable, as
 [Earth return](earth.md) describes.
 
-A cable can hold cables in the bore of a conductor, such as three cores in a steel pipe. Each
-loop of the bore's chain then includes the currents of these members, and the gap around each
-member adds its terms. At order 0 they are the logarithms of the distances between the axes.
+A cable can contain cables in the bore of a conductor, such as three cores in a steel pipe.
+Each loop of the chain of the bore then includes the currents of these members, and the gap
+around each member contributes its own terms. At order 0 they are the logarithms of the distances between the axes.
 Above order 0, each member and the bore return the field that the other currents set up around
 them [Hoidalen2025](@cite). That field accounts for their proximity. The option `order` of the
-formulas is the highest order kept.
+formulas is the highest order retained.
 
 The members of a cable that has no conductor around them are cables of their own, each with
 its own earth return.
@@ -192,10 +192,10 @@ Filter = f -> Base.ispublic(parentmodule(f), nameof(f))
 
 ## Reductions
 
-The reductions act on the assembled matrices in order. The bundle first merges the conductors
-that share a connection index, and the Kron elimination then removes the conductors at zero
-voltage. When selected, the ideal transposition acts on `Z` and `Y` after the admittance is
-computed. The elimination and the inversion of the reduced potential coefficients factor
+The reductions are applied to the assembled matrices in order. The bundle first merges the
+conductors that share a connection index, and the Kron elimination then removes the conductors
+at zero voltage. When selected, the ideal transposition is applied to `Z` and `Y` after the
+admittance is computed. The elimination and the inversion of the reduced potential coefficients factor
 their matrices by `factorize!`.
 
 ```@docs
@@ -242,7 +242,8 @@ Modes.Formula(::Val{ID}; kw...) where {ID}
 
 With a formula in the slot `modes`, `compute` follows the modes along the frequencies. At each
 frequency of the scan, `predictor` predicts each mode from its accepted points, and `modes`
-gives the candidates from the predicted ones. `root` finds each solved mode. The methods of `solve!` on the modes give the pair of the frequency.
+gives the candidates from the predicted ones. `root` finds each solved mode. The methods of
+`solve!` on the modes give `Z` and `Y` at the frequency.
 
 ### Roots of the modal equation
 
@@ -259,7 +260,7 @@ away from the conductors [Olsen2000](@cite), and their currents return through t
 of Carson's line [Carson1926](@cite), [Wait1972](@cite), [Olsen2000](@cite). The loop
 continues them from the eigenpairs of ``\mathbf Y \mathbf Z`` at ``\Gamma_x = 0``. On a
 symmetric pair they are the ground mode and the metallic mode [Bridges1988](@cite). `Z`, `Y`,
-`Yc` and `H` come from these roots.
+`Yc` and `H` are computed from these roots.
 
 The modal equation has other roots. One lies near the pole of the reflection coefficient of the air-earth
 interface for TM waves, at

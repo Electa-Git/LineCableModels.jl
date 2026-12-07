@@ -21,7 +21,7 @@ evaluation of the loop is one sample on the run directory of the computation. Fo
 
 - A [`PropagationParameters`](@ref LineCableModels.Engine.PropagationParameters) record without
   uncertainty. The arrays of the trace of its `parameters` are empty. Under the option
-  `trace`, its own trace keeps the steps of the loop.
+  `trace`, its own trace stores the steps of the loop.
 
 # Errors
 
@@ -110,8 +110,9 @@ $(TYPEDSIGNATURES)
 
 Write the series impedances and shunt admittances of one frequency at the longitudinal
 wavenumber in the buffers. They are those of the regular finite-element computation of the
-frequency at that wavenumber. It is one sample on the run directory in the buffers, with the
-earth of `media`. The native files compute the transverse wavenumbers of that sample.
+frequency at that wavenumber. That computation is one sample on the run directory in the
+buffers, with the earth of `media`. The native files compute the transverse wavenumbers of
+that sample.
 
 # Arguments
 
@@ -148,9 +149,8 @@ in ``\\Gamma_x`` into `∂M`, from one finite-element run. The run is one sample
 directory in the buffers. The sample has the longitudinal and the transverse wavenumbers of
 the point in the buffers and the earth of `media`. The run solves the derivative at constant
 transverse wavenumbers, and the evaluations of one search share those of its start (see
-`to_buffer!`). The buffers keep what
-each run returned. A point that the loop evaluates again takes the matrices of its run, and
-the method does not run it a second time.
+`to_buffer!`). The buffers store what each run returned. A point that the loop evaluates
+again reuses the matrices of its run, and the method does not run it a second time.
 
 The run returns the primitive matrices ``\\mathbf Z`` and ``\\mathbf P`` of the terminals
 and their derivatives in ``\\Gamma_x^2``. With ``\\mathbf Z_r`` and ``\\mathbf P_r`` their
@@ -163,18 +163,18 @@ bundle and Kron reductions,
 \\Gamma_x^2 \\frac{\\partial \\mathbf P_r}{\\partial \\Gamma_x^2}\\right).
 ```
 
-A matrix reduces beside its derivative. The Kron reduction of the block matrix
-``\\begin{bmatrix} \\mathbf A & \\partial\\mathbf A \\\\ \\mathbf 0 & \\mathbf A \\end{bmatrix}``
-is the same block matrix of the reduced ``\\mathbf A`` and its derivative. Under the ideal
-transposition, ``\\mathbf P_r`` is the inverse of the transposed ``\\mathbf P_r^{-1}``, as
-in the regular computation.
+The reductions apply to a matrix and its derivative together. The Kron reduction of the
+block matrix ``\\begin{bmatrix} \\mathbf A & \\partial\\mathbf A \\\\ \\mathbf 0 & \\mathbf
+A \\end{bmatrix}`` is the same block matrix of the reduced ``\\mathbf A`` and its
+derivative. Under the ideal transposition, ``\\mathbf P_r`` is the inverse of the transposed
+``\\mathbf P_r^{-1}``, as in the regular computation.
 
 # Arguments
 
 - `formulation`: finite-element material laws and reduction controls.
 - `M`: destination of the modal matrix \\[Ω/m\\].
 - `∂M`: destination of the derivative \\[Ω\\].
-- `buffers`: computation arrays, with the point set and the run directory. Its `runs` keep
+- `buffers`: computation arrays, with the point set and the run directory. Its `runs` store
   what each run returned, and its `dual` has the arrays of the reduction of a matrix
   beside its derivative.
 - `input`: the model of the computation.

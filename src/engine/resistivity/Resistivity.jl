@@ -15,9 +15,10 @@ reference value [IEC60287](@cite):
 ```
 
 where ``\\rho_0`` is the resistivity `rho` of the material at the reference temperature
-``T_0``, the field `T0` \\[°C\\], in \\[Ω·m\\], ``\\alpha`` is the temperature coefficient
-`alpha` \\[1/K\\], and ``\\theta`` is the conductor temperature \\[°C\\]. The law holds
-within 150 K of ``T_0`` and returns an infinite resistivity unchanged.
+\\[Ω·m\\], ``T_0`` is the reference temperature, the field `T0` \\[°C\\], ``\\alpha`` is the
+temperature coefficient `alpha` \\[1/K\\], and ``\\theta`` is the conductor temperature
+\\[°C\\]. The law holds within 150 K of ``T_0`` and returns an infinite resistivity
+unchanged.
 
 ### Callable
 
@@ -26,8 +27,8 @@ within 150 K of ``T_0`` and returns an infinite resistivity unchanged.
 - `material`: material of the conductor.
 - `θ`: temperature of the conductor \\[°C\\].
 
-A computation refuses a conductor whose factor in brackets is nonpositive or nonfinite at the
-operating temperature. It warns for a temperature more than 150 K from `T0`.
+A computation throws a `DomainError` for a conductor whose factor in brackets is nonpositive or
+nonfinite at the operating temperature. It warns for a temperature more than 150 K from `T0`.
 """
 module Resistivity
 

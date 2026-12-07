@@ -4,10 +4,10 @@
 Compute the resistivity, relative permittivity, and relative permeability of the earth layers,
 and their equivalent earth.
 
-A soil law reads the resistivity ``\\rho_\\mathrm{low}`` \\[Ω·m\\] of a layer, its conductivity
+A soil law depends on the resistivity ``\\rho_\\mathrm{low}`` \\[Ω·m\\] of a layer, its conductivity
 ``\\sigma_\\mathrm{low} = 1 / \\rho_\\mathrm{low}`` \\[S/m\\] and the frequency ``f`` \\[Hz\\]. It gives
 the resistivity ``\\rho(f)`` \\[Ω·m\\], which is ``1 / \\sigma(f)`` unless the law states otherwise,
-and the relative permittivity ``\\varepsilon_r(f)`` \\[dimensionless\\]. The described layer keeps
+and the relative permittivity ``\\varepsilon_r(f)`` \\[dimensionless\\]. The described layer has
 the relative permeability and the thickness of `layer`. The constant ``\\varepsilon_0`` is [`ε₀`](@ref).
 
 # Formulas
@@ -242,7 +242,7 @@ Empirical soil law of Visacro and Alipio [Visacro2012](@cite), with ``f_e = \\ma
 \\end{aligned}
 ```
 
-where the option `frequency_boundary` is ``f_0`` \\[Hz\\]. Below it, the law keeps its value at
+where the option `frequency_boundary` is ``f_0`` \\[Hz\\]. Below it, the law gives its value at
 ``f_0``. A computation warns outside 100 Hz to 4 MHz.
 
 ### Callable
@@ -255,8 +255,8 @@ where the option `frequency_boundary` is ``f_0`` \\[Hz\\]. Below it, the law kee
 ## `Formula{:martins2020}`
 
 Equivalent conductivity of Martins-Britto, Lopes and Rondineau [MartinsBritto2020](@cite). From
-``\\sigma_{\\mathrm{eq},N} = \\sigma_N`` at the deepest layer, the recursion climbs to the layer
-below the air, where ``\\sigma_\\mathrm{eq} = \\sigma_{\\mathrm{eq},1}``:
+``\\sigma_{\\mathrm{eq},N} = \\sigma_N`` at the deepest layer, the recursion is applied upward to
+the layer below the air, where ``\\sigma_\\mathrm{eq} = \\sigma_{\\mathrm{eq},1}``:
 
 ```math
 \\sigma_{\\mathrm{eq},k} = \\sigma_k \\left[
@@ -269,9 +269,9 @@ below the air, where ``\\sigma_\\mathrm{eq} = \\sigma_{\\mathrm{eq},1}``:
 
 where layer ``k`` has the conductivity ``\\sigma_k = 1 / \\rho_k`` \\[S/m\\], the thickness ``h_k``
 \\[m\\] and the permeability ``\\mu_k = \\mu_0 \\mu_{r,k}`` \\[H/m\\], and ``\\mu_0`` is [`μ₀`](@ref). The
-medium it returns has the resistivity ``1 / \\sigma_\\mathrm{eq}`` and takes the relative
-permittivity and the relative permeability of the deepest layer. The source validates the
-equivalent on overhead conductors from 1 Hz to 2 MHz.
+medium it returns has the resistivity ``1 / \\sigma_\\mathrm{eq}``, and the relative
+permittivity and the relative permeability of the deepest layer. The equivalent is validated
+in [MartinsBritto2020](@cite) on overhead conductors from 1 Hz to 2 MHz.
 
 ### Callable
 
@@ -282,12 +282,13 @@ equivalent on overhead conductors from 1 Hz to 2 MHz.
 
 ## `Formula{:xue2021}`
 
-Equivalent propagation constant of Xue and coauthors for a nonmagnetic earth [Xue2021](@cite). With
-``s = \\mathrm{j} \\omega``, ``\\omega = 2 \\pi f`` and the constants ``\\varepsilon_0`` and
-``\\mu_0``, layer ``k`` of conductivity ``\\sigma_k`` \\[S/m\\], relative permittivity
-``\\varepsilon_{r,k}`` and thickness ``h_k`` \\[m\\] has the constant ``\\gamma_k`` \\[1/m\\] relative
-to the air. From ``\\gamma_{\\mathrm{eq},N} = \\gamma_N`` at the deepest layer, the recursion climbs
-to the layer below the air, where ``\\gamma_\\mathrm{eq} = \\gamma_{\\mathrm{eq},1}``:
+Equivalent propagation constant of Xue and coauthors for a nonmagnetic earth
+[Xue2021](@cite). With ``s = \\mathrm{j} \\omega``, ``\\omega = 2 \\pi f`` and the constants
+``\\varepsilon_0`` and ``\\mu_0``, layer ``k`` of conductivity ``\\sigma_k`` \\[S/m\\],
+relative permittivity ``\\varepsilon_{r,k}`` and thickness ``h_k`` \\[m\\] has the constant
+``\\gamma_k`` \\[1/m\\] relative to the air. From ``\\gamma_{\\mathrm{eq},N} = \\gamma_N``
+at the deepest layer, the recursion is applied upward to the layer below the air, where
+``\\gamma_\\mathrm{eq} = \\gamma_{\\mathrm{eq},1}``:
 
 ```math
 \\begin{aligned}
@@ -309,10 +310,10 @@ The medium it returns parametrizes ``\\gamma_\\mathrm{eq}^2`` by its resistivity
 \\varepsilon_{r,\\mathrm{eq}} = 1 - \\frac{\\Re\\left(\\gamma_\\mathrm{eq}^2\\right)}{\\omega^2 \\mu_0 \\varepsilon_0}.
 ```
 
-This ``\\varepsilon_{r,\\mathrm{eq}}`` is negative where the layers are inductive. The medium takes
-the relative permeability of the deepest layer. A computation warns for an earth layer whose
-relative permeability differs from 1. The source reports errors below 4 % from 1 Hz to 5 MHz on
-overhead conductors.
+This ``\\varepsilon_{r,\\mathrm{eq}}`` is negative where the layers are inductive. The relative
+permeability of the medium is that of the deepest layer. A computation warns for an earth
+layer whose relative permeability differs from 1. Xue and coauthors report errors below 4 %
+from 1 Hz to 5 MHz on overhead conductors.
 
 ### Callable
 

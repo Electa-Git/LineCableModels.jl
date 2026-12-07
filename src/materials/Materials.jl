@@ -48,7 +48,7 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Construct a material of class `K`, given as `Val(K)` so that the compiler knows the class. The arguments are the fields of [`Material`](@ref), in their order.
+Construct a material of class `K`, given as `Val(K)` so that the class is known at compile time. The arguments are the fields of [`Material`](@ref), in their order.
 
 # Returns
 
@@ -90,7 +90,7 @@ $(TYPEDSIGNATURES)
 
 Construct the composite material of the dielectrics `media` that lie side by side in one
 layer, each with its fraction `f` of the area \\[dimensionless\\]. Under a radial field they
-act in parallel:
+are in parallel:
 
 ```math
 \\frac{1}{\\rho} = \\sum_k \\frac{f_k}{\\rho_k}, \\qquad

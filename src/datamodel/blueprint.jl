@@ -8,8 +8,8 @@ read.
 Each terminal of the design gives one region and one conductor. The region is the
 cross-section of the conductor in one material. That material reproduces the resistance and
 the geometric mean radius of the conductive regions of the terminal. The conductor is an
-equivalent tube. A circle or an annulus is its own tube, and any other region takes
-Ametani's cylinder.
+equivalent tube. A circle or an annulus is its own tube, and any other region is
+represented by Ametani's cylinder.
 
 The dielectric layers between a conductor and the next one are the layers of its interval,
 and each is one region. The conductors lie in concentric stacks, and each stack has its
@@ -80,33 +80,34 @@ $(TYPEDSIGNATURES)
 
 Reduce a cable design to its [`CableBlueprint`](@ref), in one walk of its resolved parts.
 The parts of the design form one stack of conductors about one axis, and the cable lies
-about its origin. A component of an [`Enclosure`](@ref) lies about the centroid of its
-first conductor. A component without a conductor lies at its placement, and it gives its
-components and its regions to the stack around it. The copies of a laid repeat follow its
-helix at the distance of their axes from its center. The overlength of the helix multiplies
-the resistivity of their conductors.
+about its origin. A component of an [`Enclosure`](@ref) lies about the centroid of its first
+conductor. A component without a conductor lies at its placement, and its components and its
+regions belong to the stack around it. The copies of a laid repeat follow its helix at the
+distance of their axes from its center. The overlength of the helix multiplies the
+resistivity of their conductors.
 
-Each terminal becomes one region under its name. The conductive regions of the terminal
-carry direct current in parallel, and [`equivalent_rlcg`](@ref) gives their lumped
-quantities. The cross-section of the one region is the outline that the conductor
-declares, such as the container of the fill of a stranded conductor. Inside a round
-outline it is a circle, or an annulus that begins where the part inside it ends. Any other
-outline is the cross-section itself.
+Each terminal is represented by one region under its name. The conductive regions of the
+terminal carry direct current in parallel, and [`equivalent_rlcg`](@ref) gives their lumped
+quantities. The cross-section of the one region is the outline that the conductor declares,
+such as the container of the fill of a stranded conductor. Inside a round outline it is a
+circle, or an annulus that begins where the part inside it ends. Any other outline is the
+cross-section itself.
 
 The material of the region is the [`equivalent_material`](@ref) of that cross-section for
 those quantities. One conductive region that fills the cross-section and lies straight is
 the conductor itself, with its own material. The fill of the group of a conductor lies
 inside its region and is no layer.
 
-The region gives the tube of the conductor. A circle or an annulus is its own tube. Any
-other region takes Ametani's cylinder of its area ``S`` and its perimeter ``l``:
+The tube of the conductor follows from the region. A circle or an annulus is its own
+tube. Any other region is represented by Ametani's cylinder of its area ``S`` and its
+perimeter ``l``:
 
 ```math
 r_e = \\frac{l}{2\\pi}, \\qquad r_i = \\sqrt{r_e^2 - \\frac{S}{\\pi}}.
 ```
 
 An inner radius within `tolerance(r_e)` of zero, decided on `nominal`, is zero. The
-cylinder keeps the resistance of the region. Its relative permeability gives it the
+cylinder has the resistance of the region. Its relative permeability gives it the
 geometric mean radius ``g`` of the region, with ``S_0`` its own section:
 
 ```math
@@ -115,18 +116,18 @@ geometric mean radius ``g`` of the region, with ``S_0`` its own section:
 
 A dielectric circle or annulus is one region. So is a group of dielectric regions in a
 circle or an annulus, such as a tape and its fill. The region of the group has the composite
-[`Material`](@ref) of its regions, each with its fraction of the area. Any other dielectric
-region keeps its cross-section.
+[`Material`](@ref) of its regions, each with its fraction of the area. The cross-section of
+any other dielectric region is unchanged.
 
 The dielectric regions after a terminal in its stack give the layers of its interval. The
-layer of a circle or an annulus has its radii. A region that an offset declares around
-another outline than a circle keeps its cross-section. Its layer is the annulus of its
-thickness outside the layer before it. A tube that such an offset declares around
-a filler other than a circle is the first conductor of its stack. It takes Ametani's
-cylinder of its own cross-section.
+layer of a circle or an annulus has its radii. The cross-section of a region that an
+offset declares around another outline than a circle is unchanged. Its layer is the annulus
+of its thickness outside the layer before it. A tube that such an offset declares around
+a filler other than a circle is the first conductor of its stack. It is represented by
+Ametani's cylinder of its own cross-section.
 
-The interval of a tube reaches from ``r_e`` to ``r_d``, and its layer ``k`` of relative
-permeability ``\\mu_k`` reaches from ``a_k`` to ``b_k``. The current of a laid conductor
+The interval of a tube extends from ``r_e`` to ``r_d``, and its layer ``k`` of relative
+permeability ``\\mu_k`` extends from ``a_k`` to ``b_k``. The current of a laid conductor
 makes ``N`` turns per unit length. The interval has
 
 ```math
@@ -145,8 +146,8 @@ container that is not round ends at the outer radius of Ametani's cylinder,
 ``l / 2\\pi`` for its perimeter ``l``.
 
 The regions of the stack inside the enclosure are regions of the blueprint as the design
-places them. So are the regions of a member without a conductor. Their materials join the
-filler, which then takes their composite [`Material`](@ref), each with its fraction of the
+places them. So are the regions of a member without a conductor. The filler then has the
+composite [`Material`](@ref) of its own material and theirs, each with its fraction of the
 area. The annuli between
 the enclosure and the first conductor of the stack are the other layers of the interior. A
 region inside the first conductor of a stack without members lies in no interval.
@@ -157,9 +158,9 @@ region inside the first conductor of a stack without members lies in no interval
 
 # Notes
 
-- The one region of a terminal stands for metals of one relative permeability. The method
-  warns when the conductive regions of the terminal have several. The region then keeps
-  their shares of the direct current. It leaves out the flux of the current of one metal in
+- The one region of a terminal represents metals of one relative permeability. The method
+  warns when the conductive regions of the terminal have several. The region then has
+  their shares of the direct current. It neglects the flux of the current of one metal in
   another, and the exchange of current between the metals above DC. Magnetic metal with a
   dielectric between it and the other metal is a terminal of its own, on the same
   connection.
@@ -171,7 +172,7 @@ region inside the first conductor of a stack without members lies in no interval
   of some width between them.
 - Throws `ArgumentError` when the conductive regions of a terminal have different
   reference temperatures.
-- Throws `ArgumentError` when a terminal stands around the components of an enclosure.
+- Throws `ArgumentError` when a terminal encloses the components of an enclosure.
 - Throws `ArgumentError` when several conductive regions of a terminal lie around a part,
   and their outline or the outline of that part is not a circle.
 - Throws `ArgumentError` when a stack contains a part other than a terminal, a region, an

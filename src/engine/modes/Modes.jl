@@ -4,15 +4,15 @@
 Continue the modes of a line from one frequency to the next. A formula takes the matrix
 ``\\mathbf A = \\mathbf Y \\mathbf Z`` of a frequency and the eigenpairs that the modal solve
 predicts there. It returns the eigenpairs of ``\\mathbf A`` in the order of the predicted
-ones, so that each mode keeps its index through the scan. The call is
+ones, so that the index of each mode is the same through the scan. The call is
 `formula(A, predicted, s)`, with `predicted` a `LinearAlgebra.Eigen` and `s` the complex
 frequency \\[1/s\\]. The docstring of `Formula(::Val{:id})` gives the equations of the
 formula `:id`.
 
 Where the earth formulas prescribe no ``\\Gamma``, the loop of the modes solves the
-``\\Gamma`` of each mode. A search then gives the formula the modal matrix and the predicted
-vectors, and zeros for the predicted eigenvalues. `:fan2009` matches eigenpairs by their
-vectors and serves both conditions. The other formulas continue eigenvalues, and `validate`
+``\\Gamma`` of each mode. A search then passes the modal matrix and the predicted vectors to
+the formula, with zeros for the predicted eigenvalues. `:fan2009` matches eigenpairs by their
+vectors and applies in both cases. The other formulas continue eigenvalues, and `validate`
 refuses them where the earth formulas prescribe no ``\\Gamma``.
 """
 module Modes

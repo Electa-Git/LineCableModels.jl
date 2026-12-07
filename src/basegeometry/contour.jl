@@ -108,8 +108,8 @@ struct EllipticArc{T <: Real}
     $(TYPEDSIGNATURES)
 
     Construct an elliptic arc with no check. Its semi-axes and normal `offset` are in
-    \\[m\\], and its parametric angles are in \\[rad\\]. It takes an arc that the package
-    derives from a checked one, such as a placed arc.
+    \\[m\\], and its parametric angles are in \\[rad\\]. It is used for an arc that the
+    package derives from a checked one, such as a placed arc.
     """
     function EllipticArc{T}(
             at::Placement{T}, a::T, b::T, φ0::T, span::T, offset::T) where {T <: Real}
@@ -343,10 +343,10 @@ $(TYPEDSIGNATURES)
 
 Return the turn of the parallel of `face` at the distance `d` \\[m\\] between the points `p`
 and `q`. The signed fraction of a revolution is ``θ/(2π)``, and the signed length is
-``θ(r+\\mathrm{sign}(span)\\,d)`` \\[m\\]. The angle ``θ=|span|-m_0+m_1`` \\[rad\\] takes
-the moves about the center from the start of `face` to `p` and from its end to `q`. Each
-move counts in the sense in which `face` turns. Both values are negative once the face has
-vanished.
+``θ(r+\\mathrm{sign}(span)\\,d)`` \\[m\\]. In the angle ``θ=|span|-m_0+m_1`` \\[rad\\],
+``m_0`` and ``m_1`` are the angles about the center from the start of `face` to `p` and from
+its end to `q`. Each angle is positive in the sense in which `face` turns. Both values are
+negative once the face has vanished.
 """
 function turn(face::Arc{T}, d::Real, p, q) where {T}
     P, Q = face(0), face(1)
@@ -910,10 +910,10 @@ from it, each clamped to the span, or at an end.
 
 The points of an elliptic arc lie where its distance from `m` is stationary. In the
 ellipse's frame, with ``(x, y)`` the center less `m`, the condition
-``(b^2-a^2)\\sin θ\\cos θ-a x\\sin θ+b y\\cos θ=0`` holds there. Bracket its roots between
-the quadrant ends and the angles of ``\\tan^3 θ=-b y/(a x)``, bisect each bracket, and
-compare the roots in the arc with its ends. A regular normal offset keeps the stationary
-parameters.
+``(b^2-a^2)\\sin θ\\cos θ-a x\\sin θ+b y\\cos θ=0`` holds there. Its roots are bracketed
+between the quadrant ends and the angles of ``\\tan^3 θ=-b y/(a x)``. Each bracket is
+bisected, and the roots in the arc are compared with its ends. A regular normal offset
+leaves the stationary parameters unchanged.
 """
 function apsides(curve::Segment{T}, m) where {T}
     P = curve.p .- m
@@ -977,7 +977,7 @@ projection, to order ``1/R``. A segment's are its ends. An arc's lie
 in the directions `φ` and ``φ+π`` from its center, each clamped to the span, or at an end. An
 elliptic arc's lie at the parametric angles ``θ=\\operatorname{atan}(b\\sin ψ,a\\cos ψ)`` and
 ``θ+π``, with ``ψ=φ-at.φ``, where its outward normal points along `φ` and against it. A
-regular normal offset keeps them.
+regular normal offset leaves them unchanged.
 """
 function apsides(curve::Segment{T}, φ::Real) where {T}
     return apsides(curve, φ, (zero(T), one(T)))
@@ -1033,7 +1033,7 @@ function support(curve::EllipticArc{T}) where {T}
 end
 
 """
-A curve of a contour is a [`Segment`](@ref) an [`Arc`](@ref) or an [`EllipticArc`](@ref) in the floating type `T`.
+A curve of a contour is a [`Segment`](@ref), an [`Arc`](@ref) or an [`EllipticArc`](@ref) in the floating type `T`.
 """
 const Curve{T} = Union{Segment{T}, Arc{T}, EllipticArc{T}}
 
@@ -1113,8 +1113,8 @@ struct Contour{T <: Real}
     ends of consecutive curves meet within the [`tolerance`](@ref) of the largest absolute
     coordinate at the path's ends.
 
-    `Contour{T}(outer, holes)` does not check the paths. It takes paths that their builder
-    closes, such as the four arcs of a circle.
+    `Contour{T}(outer, holes)` does not check the paths. It is used for paths that their
+    builder closes, such as the four arcs of a circle.
 
     # Errors
 
@@ -1153,8 +1153,8 @@ $(TYPEDSIGNATURES)
 
 Place `contour` by `at`, each curve of its outer path and of its holes in order:
 ``P\\mapsto\\mathrm{at}(P)`` for segment ends and ``c\\mapsto\\mathrm{at}\\,c`` for arc
-placements. Coordinates are in \\[m\\] and rotations in \\[rad\\]. Keep each elliptic arc's
-normal offset \\[m\\].
+placements. Coordinates are in \\[m\\] and rotations in \\[rad\\]. The normal offset \\[m\\]
+of each elliptic arc is unchanged.
 """
 function resolve(at::Placement, contour::Contour{T}) where {T}
     S = promote_type(eltype(at), T)
@@ -1187,9 +1187,9 @@ $(TYPEDSIGNATURES)
 Return the end of the parallel of `a` and the start of the parallel of `b` at the distance
 `d` \\[m\\]. The curve `a` ends at ``j = a(1)``, where `b` starts. At a tangent junction,
 both points lie at the distance `d` from ``j`` along the outward normal. Where the two
-parallels converge, both points are their `vertex` nearest ``j``, which an elliptic arc
-refuses. Past the depth where they have ceased to meet, that is the one point of nearest
-approach. Where they diverge, each point is the end of its own parallel.
+parallels converge, both points are their `vertex` nearest ``j``, which throws `DomainError`
+for an elliptic arc. Past the depth where they have ceased to meet, that is the one point of
+nearest approach. Where they diverge, each point is the end of its own parallel.
 
 The third value is the discriminant of that `vertex`. It is negative where the parallels
 that converge have ceased to meet, and zero at a tangent junction and where they diverge.
@@ -1285,9 +1285,9 @@ end
 $(TYPEDSIGNATURES)
 
 Return the parallel of `contour` at the distance `d` \\[m\\], signed along the outward
-normal of the region: positive outward, negative into it. Each curve of the outer path takes
-`parallel(curve, d)`. Each curve of a hole's path takes `parallel(curve, -d)`, since that
-path runs counterclockwise about the hole.
+normal of the region: positive outward, negative into it. A curve of the outer path gives
+`parallel(curve, d)`. A curve of a hole's path gives `parallel(curve, -d)`, since that path
+runs counterclockwise about the hole.
 
 Each curve ends at its junction with the next, given by `parallel(a, b, d)`. Where the two
 parallels meet, both end at that point. Where they diverge, an arc of radius ``|d|`` about
@@ -1296,13 +1296,13 @@ the corner joins the two ends. The result is the offset outline.
 # Errors
 
 Throws `DomainError` where the parallel fails, and names the curve and its path. Inward, the
-message gives the `dimension` of `contour`. The tests read nominal values against the
+message gives the `dimension` of `contour`. The checks compare nominal values with the
 tolerance ``\\sqrt{ε}\\,s``, for the `support` ``s`` of `contour`:
 
 - A curve whose own parallel degenerates: ``|d|`` reaches half its `dimension` on the side
   the parallel moves to.
 - A piece of a curve's parallel whose signed length is not above the tolerance.
-- Curves of the parallel closer to each other than the tolerance, except neighbours and the
+- Curves of the parallel closer to each other than the tolerance, except neighbors and the
   two pieces at one corner.
 """
 function parallel(contour::Contour, d::Real)
@@ -1430,9 +1430,9 @@ $(TYPEDSIGNATURES)
 Return `true` when `curve` lies within the region that `contour` bounds, its curves
 included. The curves of `contour` cut `curve` at each parameter of their `stationary` pairs
 with it and at its point nearest each of their ends. Between two crossings a piece of
-`curve` lies wholly inside the region or wholly outside it. The test asks each cut and the
-middle of each piece between two cuts. Such a point passes when it lies in the region, by
-`in`, or on a curve of `contour` within the tolerance ``√eps(x)\\max(1,x)`` of the
+`curve` lies wholly inside the region or wholly outside it. The test evaluates each cut and
+the middle of each piece between two cuts. Such a point passes when it lies in the region,
+by `in`, or on a curve of `contour` within the tolerance ``√eps(x)\\max(1,x)`` of the
 `support` ``x`` of `contour` \\[m\\]. Decisions use `nominal` values.
 
 # Errors
@@ -1471,15 +1471,15 @@ one closed path. The curves of one path cut each curve of the other. The cuts ar
 parameters of their `stationary` pairs and the point of the curve nearest each of their
 ends.
 
-The middle of a piece decides it. A piece on a curve of the other path belongs to the
-result when both run the same way there. It lies on that curve within the tolerance
-``√eps(x)\\max(1,x)`` of the larger `support` ``x`` of the two contours \\[m\\]. It also
-lies along that curve: the sine of the angle between the two is within ``√eps``. Any other
-piece belongs to the result when its middle lies in the other region, by `in`. A short
-piece that crosses the other path is such a piece.
+Whether a piece belongs to the result is tested at its middle. A piece on a curve of the
+other path belongs to the result when both run the same way there. It lies on that curve
+within the tolerance ``√eps(x)\\max(1,x)`` of the larger `support` ``x`` of the two contours
+\\[m\\]. It also lies along that curve: the sine of the angle between the two is within
+``√eps``. Any other piece belongs to the result when its middle lies in the other region, by
+`in`. A short piece that crosses the other path is such a piece.
 
 The result is one path of these pieces, each joined to the piece that starts at its end.
-A stretch that both paths give enters it once.
+A stretch that both paths give appears in it once.
 
 Regions with no common point give the contour of an empty outer path. Decisions use
 `nominal` values.
@@ -1950,8 +1950,8 @@ origin. Holes leave the support unchanged.
 
 On an arc, the farthest point lies at the radius beyond the center when the direction of
 the center falls within the arc. Otherwise it lies at an end. Every point of an arc about
-the origin lies at its radius. An elliptic arc takes the point of its curve farthest from
-the origin, at its normal offset.
+the origin lies at its radius. For an elliptic arc, it is the point of its curve farthest
+from the origin, at its normal offset.
 
 `support(contour, φ)` returns the support function ``\\max(x\\cos φ+y\\sin φ)`` \\[m\\]
 of the region in the direction `φ` \\[rad\\]. It is the largest projection of the outer
@@ -1997,12 +1997,13 @@ end
     distance(contour)
     distance(curve)
 
-Return the radius of a circle about the origin that the region `contour` bounds does not
-enter \\[m\\]. It is zero when the origin lies in the region, by `in`, else the least
-distance of the curves of its paths.
+Return the radius of the largest circle about the origin that does not overlap the region
+that `contour` bounds \\[m\\]. It is zero when the origin lies in the region, by `in`, else
+the least distance of the curves of its paths.
 
 `distance(curve)` is the distance \\[m\\] of the nearest point of `curve` from the origin.
-A segment or an elliptic arc takes the near point of its `apsides` about the origin. On an
+For a segment or an elliptic arc, it is the distance of the near point of its `apsides`
+about the origin. On an
 arc about the origin, every point lies at the radius ``ρ``. For another arc, of center
 ``c``, the distance is ``\\lvert |c|-ρ \\rvert`` when the direction from ``c`` toward the
 origin falls within the arc, else that of its nearer end.

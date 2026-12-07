@@ -4,9 +4,9 @@
 Compute the series impedances and shunt admittances of cables per unit length. The problem
 describes the cables, the earth, the operating temperature, and the frequencies. A
 formulation selects the formulas, and a backend executes the computation. The trait
-[`backend`](@ref) gives a formulation type's default backend. A backend passed first to
-[`compute`](@ref) chooses another. Each formula family is a child module with one `Formula`
-type whose identifier names the formula.
+[`backend`](@ref) gives a formulation type's default backend. A backend passed as the first
+argument of [`compute`](@ref) selects another. Each formula family is a child module with
+one `Formula` type whose identifier names the formula.
 """
 module Engine
 
@@ -97,12 +97,13 @@ abstract type AbstractEarthProperties <: AbstractFormulation end
 """
     admittivity(formulation, material, f, θ)
 
-Return the admittivity of a material at a frequency and a temperature, by the law of its class
-in the formulation. A conductor takes its resistivity at the temperature by the resistivity
-law, with its relative permittivity. An insulator or a semicon takes the admittivity law of its
-class, which does not depend on the temperature. The medium's forms, `admittivity(layer, s)`
-for an earth layer and `admittivity(rho, eps_r, s)` for a resistivity and a relative
-permittivity, return the conductivity plus the complex frequency times the permittivity.
+Return the admittivity of a material at a frequency and a temperature, by the law of its
+class in the formulation. The admittivity of a conductor depends on its resistivity at the
+temperature, by the resistivity law, and on its relative permittivity. The admittivity of an
+insulator or a semicon follows the law of its class, which does not depend on the
+temperature. The medium's forms, `admittivity(layer, s)` for an earth layer and
+`admittivity(rho, eps_r, s)` for a resistivity and a relative permittivity, return the
+conductivity plus the complex frequency times the permittivity.
 
 # Arguments
 
@@ -145,10 +146,10 @@ The key `mD` bounds the product ``m D``, where
 m = \\sqrt{2 \\pi f \\mu_0 \\mu_r / \\rho}
 ```
 
-takes the static resistivity and permeability of the deepest layer at the lowest and the
-highest frequency. The length ``D`` is the distance between the centers of two buried cables
-or the radius of one \\[m\\]. The earth formulas take these centers and, for each cable, the
-outer radius of its tube.
+is evaluated with the static resistivity and permeability of the deepest layer at the lowest
+and the highest frequency. The length ``D`` is the distance between the centers of two buried
+cables or the radius of one \\[m\\]. The earth formulas use these centers and, for each cable,
+the outer radius of its tube.
 
 # Arguments
 
@@ -211,7 +212,7 @@ function potential! end
 """
     to_buffer!(formula, buffers, input, media, s)
 
-Move the terms of a formula at one frequency into its block of `buffers`, at the longitudinal
+Write the terms of a formula at one frequency into its block of `buffers`, at the longitudinal
 wavenumber `buffers.Γx[]`. A formula without such terms returns `buffers` unchanged, by the
 method on the formula families.
 
@@ -248,15 +249,15 @@ function from_buffer end
 """
     initialize_buffers(formula, input, buffers)
 
-Add the preallocated arrays that a formula needs to `buffers` once, before the loop over
+Add the preallocated arrays of a formula to `buffers` once, before the loop over
 frequencies. A formula without arrays of its own returns `buffers` unchanged, by the method
-on the formula families. With arrays of its own, a formula returns `buffers` merged with its block under its
-identifier, which [`from_buffer`](@ref) returns, with the `integral` block of a
-[`SommerfeldIntegral`](@ref), or with both.
+on the formula families. With arrays of its own, a formula returns `buffers` merged with its
+block under its identifier, with the `integral` block of a [`SommerfeldIntegral`](@ref), or
+with both. [`from_buffer`](@ref) returns the block of the formula.
 
 # Arguments
 
-- `formula`: formula whose arrays the computation needs.
+- `formula`: formula whose arrays are allocated.
 - `input`: numerical cable geometry and connections.
 - `buffers`: arrays already allocated.
 
@@ -320,8 +321,8 @@ and ``D'_{ii} = 2 h``, the two means are
 
 # Notes
 
-The earth-return family defines the method that each of its formulas gets. A formula with
-another direct and image term defines its own method.
+The earth-return family defines one method for its formulas. A formula with other direct and
+image terms defines its own method.
 """
 function Λ end
 

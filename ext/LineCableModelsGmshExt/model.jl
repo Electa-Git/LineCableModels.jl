@@ -83,10 +83,10 @@ struct FieldModel{T <: Real, P <: LineParametersProblem{T}}
 
     Group the regions of one material class that have equal properties. The constitutive law
     of each group has the identifier of the formula of the formulation for its class. A
-    conductor takes the resistivity law, an insulator the insulator admittivity law, and a
-    semicon the semicon admittivity law. The model evaluates no law of a material. The native
-    files have one file for each law, and they evaluate it from the properties of the group,
-    the temperature and the frequency.
+    conductor group has the resistivity law, an insulator group the insulator admittivity
+    law, and a semicon group the semicon admittivity law. The model evaluates no law of a
+    material. The native files have one file for each law, and they evaluate it from the
+    properties of the group, the temperature and the frequency.
 
     The air has the declared properties of the first layer of the earth model. The native
     files compute the admittivity and the permeability of the two media from the resistivity,

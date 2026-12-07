@@ -25,13 +25,15 @@ P_{g,ij} = \\frac{s}{2 \\pi \\hat{y}_2} (\\Lambda_{ij} + 2 \\tilde P_{ij}),
 where ``\\hat{y}_1 = s \\varepsilon_0 \\varepsilon_{r,1}`` and
 ``\\hat{y}_2 = 1 / \\rho_2 + s \\varepsilon_0 \\varepsilon_{r,2}`` \\[S/m\\], ``\\mu_1 = \\mu_0`` and
 ``\\mu_2 = \\mu_0 \\mu_{r,2}`` \\[H/m\\], and ``J_{ij}`` and ``\\tilde P_{ij}`` are in \\[dimensionless\\]. The
-lengths are those of `Formula{:gary1976}`, with ``h_i`` the depth of the conductor. A diagonal entry takes
-``y_{ii} = r_i``, ``D_{ii} = r_i`` and ``D'_{ii} = \\sqrt{r_i^2 + 4 h_i^2}``, by the substitution of the source.
+lengths are those of `Formula{:gary1976}`, with ``h_i`` the depth of the conductor. A diagonal
+entry is evaluated at ``y_{ii} = r_i``, ``D_{ii} = r_i`` and
+``D'_{ii} = \\sqrt{r_i^2 + 4 h_i^2}``, the substitution of Papadopoulos and coauthors.
 
-The earth's displacement current cancels in ``\\kappa_2^2 = s \\mu_2 / \\rho_2``. The source writes the direct
-and image term as a spectral integral, and ``\\Lambda_{ij}`` is its closed form. The integrals run on the
-path of [`SommerfeldIntegral`](@ref), under the options `integral` of [`integrate`](@ref). Each cable enters
-as a filament of its exterior radius. At ``\\varepsilon_{r,2} = \\varepsilon_{r,1}`` for a nonmagnetic earth,
+The earth's displacement current cancels in ``\\kappa_2^2 = s \\mu_2 / \\rho_2``. Papadopoulos
+and coauthors write the direct and image term as a spectral integral, and ``\\Lambda_{ij}`` is
+its closed form. The integrals are evaluated on the path of [`SommerfeldIntegral`](@ref), under
+the options `integral` of [`integrate`](@ref). Each cable is represented by a filament of its
+exterior radius. At ``\\varepsilon_{r,2} = \\varepsilon_{r,1}`` for a nonmagnetic earth,
 ``a_1 = \\lambda``, and the integrand of ``\\tilde P_{ij}`` has a pole off the real axis near ``\\lambda = 0``.
 
 The formula states each integral as a [`SommerfeldIntegral`](@ref) with

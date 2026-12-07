@@ -5,10 +5,10 @@
 """
 $(TYPEDEF)
 
-Lay out the pressed wires of a strand as the cells of a power diagram of their places in
-the round strand. Each wire keeps its area, and takes its share of the voids of the round
-strand. A wire is flat beside another wire or a straight side of the container, and round
-elsewhere. `compact` gives the rule.
+Lay out the pressed wires of a strand as the cells of a power diagram of their places in the
+round strand. The area of each wire is preserved, and its outline extends into its share of
+the voids of the round strand. A wire is flat beside another wire or a straight side of the container,
+and round elsewhere. `compact` gives the rule.
 
 A layout applied to a part declares the [`Packing`](@ref) of that part by this layout.
 """

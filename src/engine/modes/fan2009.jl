@@ -14,7 +14,7 @@ the sum over the pairs of
 where ``\\hat{\\mathbf p}`` and ``\\hat{\\mathbf v}`` are the predicted and the computed vectors
 of unit norm, and ``\\lambda_p`` is the predicted eigenvalue. The predictor of the modal solve
 gives the trend of the eigenvalues. Eigenvalues closer than ``10^{-10}`` of the largest modulus
-form groups. The vectors ``\\mathbf V`` of a group turn by the unitary Procrustes rotation
+form groups. The vectors ``\\mathbf V`` of a group are rotated by the unitary Procrustes rotation
 ``\\mathbf U \\mathbf W^\\mathsf{H}``, from the singular-value decomposition
 ``\\mathbf V^\\mathsf{H} \\mathbf P = \\mathbf U \\boldsymbol\\Sigma \\mathbf W^\\mathsf{H}``, with
 ``\\mathbf P`` the predicted vectors of the group. The formula keeps the rotation where every

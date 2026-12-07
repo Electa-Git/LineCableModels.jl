@@ -12,10 +12,11 @@ Z_{g,ij} &= \\frac{s \\mu_2}{2 \\pi} \\left[-\\ln\\frac{e_c m D_{ij}}{2} + \\fra
 \\end{aligned}
 ```
 
-where ``h_i`` is the depth \\[m\\]. The formula leaves out the displacement current of the earth, and it
-gives the impedance alone. The source bounds the entries by ``|m r_i| < 0.25`` and
-``|m D_{ij}| < 0.25``. A computation warns when the highest frequency of its scan leaves that bound, with
-``m`` from the static resistivity and permeability of the deepest layer.
+where ``h_i`` is the depth \\[m\\]. The formula neglects the displacement current of the earth,
+and it gives the impedance alone. Wedepohl and Wilcox bound the expansion by
+``|m r_i| < 0.25`` and ``|m D_{ij}| < 0.25``. A computation warns when the highest frequency
+of its scan exceeds that bound, with ``m`` from the static resistivity and permeability of the
+deepest layer.
 
 # Callables
 

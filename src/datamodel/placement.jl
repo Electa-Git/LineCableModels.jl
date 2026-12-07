@@ -192,8 +192,8 @@ end
     placements(pattern, member)
 
 Return the course that `pattern` lays with `member`, as `(placements, shape)`: the placement of
-each member in the frame of the enclosing part, and the cross-section that every member
-shares. A circular pattern of radius ``R``, first angle ``\\phi_0`` and span ``\\Delta\\phi``
+each member in the frame of the enclosing part, and the cross-section that the members
+share. A circular pattern of radius ``R``, first angle ``\\phi_0`` and span ``\\Delta\\phi``
 places member ``k = 0, \\ldots, n - 1`` at the angle ``\\phi_k = \\phi_0 + k \\delta``.
 
 A circle is placed unchanged, centered at ``(R \\cos\\phi_k, R \\sin\\phi_k)``, with the
@@ -207,8 +207,8 @@ r_i = \\max\\left(0, R - \\frac{h}{2}\\right), \\qquad r_o = r_i + h, \\qquad
 \\Delta\\phi_\\mathrm{sector} = \\frac{2 w h}{r_o^2 - r_i^2}.
 ```
 
-A [`SectorShaped`](@ref) needs a pattern of radius ``R = 0``. Member ``k`` is the sector turned by
-``\\phi_k`` about the center of the part, with ``\\delta = \\Delta\\phi / n``.
+The pattern of a [`SectorShaped`](@ref) has the radius ``R = 0``. Member ``k`` is the sector
+turned by ``\\phi_k`` about the center of the part, with ``\\delta = \\Delta\\phi / n``.
 
 Radii, widths and heights are in \\[m\\], and angles in \\[rad\\].
 
@@ -266,7 +266,7 @@ contains them. The distance between the centers of neighbors is `pitch`. Member
 \\mathbf p_k = \\left(k - \\frac{n - 1}{2}\\right) p \\, (\\cos\\phi, \\sin\\phi),
 ```
 
-where ``p`` is the pitch \\[m\\] and ``\\phi`` the direction \\[rad\\]. The members keep the
+where ``p`` is the pitch \\[m\\] and ``\\phi`` the direction \\[rad\\]. The members have the
 rotation of the part that contains them.
 
 $(TYPEDFIELDS)

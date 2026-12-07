@@ -6,7 +6,7 @@ arithmetic of Arb. Define the `nominal` method, the midpoint of an interval, and
 methods of SpecialFunctions Bessel functions. Four take a complex interval argument, and
 `besseljx` also takes a real one.
 
-Each method forms the Arb ball of its argument at 128 bits, which holds the box of the
+Each method forms the Arb ball of its argument at 128 bits, which contains the box of the
 intervals exactly. It evaluates the function in Arb and returns the result as intervals
 rounded outward, in the number type of the argument's intervals. The conversions to and from
 Arb are those of IntervalArithmetic, which marks each enclosure as guaranteed.
@@ -20,7 +20,7 @@ their scaling, in ball arithmetic.
 The engine passes a complex argument to these functions, except in the integrals of
 `:martins2026`, whose `besseljx` takes the real argument ``r \\lambda``. The branches of an
 integrand and the integration breakpoints use the midpoint of an interval, `nominal`. A computation with
-interval inputs takes the branches and the breakpoints of its midpoints.
+interval inputs uses the branches and the breakpoints of its midpoints.
 """
 module LineCableModelsIntervalArithmeticExt
 

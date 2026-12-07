@@ -273,7 +273,7 @@ Add voltage sampling nodes, physical point 9002, to the mesh at `path` when abse
 Select the vertices of media elements whose coordinate ranges cross a measurement line.
 The model's geometry and mesh coordinates are in \\[m\\].
 
-Write the mesh in binary version 4.1 with `Mesh.SaveAll` to keep unlabelled curves.
+Write the mesh in binary version 4.1 with `Mesh.SaveAll` to keep unlabeled curves.
 Return `path` and restore the caller's current Gmsh model and mesh output options.
 """
 function voltage_nodes!(path::AbstractString, model::FieldModel)

@@ -6,21 +6,22 @@ CurrentModule = LineCableModels
 
 A computation of line parameters is composed of a problem, which defines what is computed,
 and a formulation, which selects the formulas. The computation is executed by a backend, and
-all computations are invoked by the same call, `compute(problem, formulation; kw...)`.
+it is invoked by the call `compute(problem, formulation; kw...)` whatever the backend.
 
 ## Problem definition
 
 The problem [`LineParametersProblem`](@ref)`(system, earth; temperature, frequencies)` is
 defined by the cables of a [`CableSystem`](@ref), the [`EarthModel`](@ref) below the air, the
-temperature of all conductors and dielectrics in °C, equal to 20 by default, and the
+temperature of the conductors and dielectrics in °C, equal to 20 by default, and the
 frequencies of interest in Hz. The frequencies must be positive, finite and sorted in strictly
-increasing order. All numbers of the system, earth, temperature and frequencies are promoted
-together with `Float64`, so that the number type `T` of the problem is at least `Float64`.
+increasing order. The numbers of the system, the earth, the temperature and the frequencies
+are promoted together with `Float64`. The number type `T` of the problem is at least
+`Float64`.
 
 ## Coaxial formulation
 
 The [`CoaxialFormulation`](@ref) selects one formula for each physical contribution. Each
-slot takes a formula of its family, and the corresponding keyword accepts `:id`,
+slot contains a formula of its family, and the corresponding keyword accepts `:id`,
 `:id => (key = value, ...)` with the options of the formula, a formula object, or `:default`,
 which selects the default formula of the slot. The table below gives the default formula of
 each slot and the other formulas that the slot admits.
@@ -46,8 +47,8 @@ An earth slot records one formula per domain of a pair of cables:
 - `mixed`: one cable lies above the interface and the other below it.
 
 One selection fills the three domains. With `earth_impedance = (air = :martins2026,)`, each
-domain not given takes the default of the slot. A formula that treats one domain goes in that
-place, as `earth_impedance = (air = :gary1976, earth = :saad1996, mixed = :lucca1994)`. Formulas of
+domain not given is filled with the default of the slot. A formula that treats one domain is
+given for that domain, as `earth_impedance = (air = :gary1976, earth = :saad1996, mixed = :lucca1994)`. Formulas of
 one identifier in the earth slots must be equal. `:martins2026` obtains the impedance and the
 potential coefficients from the same circumferential currents.
 
@@ -66,7 +67,7 @@ The earth-return formulas treat these domains and give these quantities:
 
 A computation refuses a formula placed in a domain that it does not treat when the system has
 a pair in that domain. So `earth_impedance = :carson1926` computes an overhead system, and a
-buried system refuses it. The remaining keywords are the options of the formulation:
+computation on a buried system refuses it. The remaining keywords are the options of the formulation:
 
 | Option | Default | Meaning |
 | --- | --- | --- |
@@ -76,11 +77,11 @@ buried system refuses it. The remaining keywords are the options of the formulat
 
 A formula declares the range of each quantity that it applies to: `:carson1926` applies to an
 earth of relative permeability 1. A computation with a value outside a range warns once for
-each formula and quantity, and computes.
+each formula and quantity, and proceeds.
 
-The formulas `:martins2026`, `:martins2024`, `:xue2018` and `:pettersson1999` read the
-longitudinal wavenumber Γ of the fields along the line, in 1/m. Each takes the prescribed
-wavenumber as its option `Γ`. One value holds at every frequency, as in
+The formulas `:martins2026`, `:martins2024`, `:xue2018` and `:pettersson1999` depend on the
+longitudinal wavenumber Γ of the fields along the line, in 1/m. The prescribed wavenumber is
+their option `Γ`. A number prescribes the same wavenumber at every frequency, as in
 `earth_impedance = :martins2026 => (Γ = 1e-3im,)` with the same formula in `earth_admittance`.
 A medium, written as the
 [`EarthLayer`](@ref) of its resistivity, relative permittivity and relative permeability, gives
@@ -88,28 +89,29 @@ its propagation constant at each frequency. `Γ = EarthLayer(Inf, 1.0, 1.0)` is 
 of the air, `jω/c`.
 
 The earth formulas of one formulation prescribe the same wavenumber. Where none prescribes one,
-the computation takes `Γ = 0`. With a formula in the slot `modes`, the computation solves `Γ`
-of each mode instead, as the section [Results](@ref) states.
+the computation uses `Γ = 0`. With a formula in the slot `modes`, the computation solves the
+`Γ` of each mode instead, as described in [Results](@ref).
 
 Cores inside a pipe are close to each other and to its wall. The field around each core then
-varies around its axis, and harmonic orders above 0 describe that variation. The formulas that
-compute at an order take the highest one as their option `order`, default 0. The impedances
-take the order of `internal_impedance` and of `insulation_impedance`, which are equal. The
-potential coefficients take the order of `shunt`, which converges more slowly:
+varies around its axis, and harmonic orders above 0 describe that variation. In the formulas
+that compute harmonic orders, the option `order` is the highest order, 0 by default. The
+impedances are computed at the order of `internal_impedance` and of `insulation_impedance`,
+which are equal. The potential coefficients are computed at the order of `shunt`, whose series
+converges more slowly:
 
 ```julia
 CoaxialFormulation(internal_impedance = :schelkunoff1934 => (order = 20,),
     insulation_impedance = :ametani1980 => (order = 20,), shunt = :series => (order = 40,))
 ```
 
-The formula `:wedepohl1973` computes at order 0 alone and has no option `order`. The orders
-enter the interior of a bore alone. Between separate cables, such as three single cores in
-trefoil, the earth formulas take each cable as a current on its axis. That leaves out the
-proximity of the cables at every order.
+The formula `:wedepohl1973` computes at order 0 alone and has no option `order`. The harmonic
+orders apply to the interior of a bore alone. Between separate cables, such as three single
+cores in trefoil, the earth formulas represent each cable by a current on its axis. This
+representation omits the proximity effect between the cables at every order.
 
 The current and the charge of each conductor are then symmetric about its axis. The
 finite-element formulation computes how they crowd toward the other conductors and toward the
-earth. Its rows depart further from the coaxial ones as the frequency rises. They also depart
+earth. Its results depart further from the coaxial ones as the frequency rises. They also depart
 further as the radius grows relative to the spacing and to the height or depth. The table gives
 the largest departure for a pair of bare copper conductors 1 m apart. Both formulations compute
 the overhead pairs at 1 kHz and 100 MHz, and the buried pair at each decade from 0.1 Hz to
@@ -123,8 +125,8 @@ the overhead pairs at 1 kHz and 100 MHz, and the buried pair at each decade from
 
 The macro [`@formulation`](@ref) writes a formulation as a block, one keyword per line, and the
 tags [`@air`](@ref), [`@earth`](@ref) and [`@mixed`](@ref) write a selection per domain. The macro
-lowers to the constructor and does not add a capability. The refusals above apply to it. With a
-type first, it builds that formulation:
+lowers to the constructor, and the refusals above apply to it. With a type first, it builds that
+formulation:
 
 ```@example computing
 using LineCableModels
@@ -139,9 +141,10 @@ end
 nothing # hide
 ```
 
-A layered earth takes a law in `earth_properties` and a model in `equivalent_earth`, which
-[Earth return](theory/earth.md) describes. Here the air lies over a layer 5 m thick and a
-semi-infinite layer:
+For a layered earth, the slot `earth_properties` selects the law of the layers and
+`equivalent_earth` the model of the equivalent earth, as described in
+[Earth return](theory/earth.md). Here the air lies over a layer 5 m thick and a semi-infinite
+layer:
 
 ```@example computing
 earth = EarthModel((EarthLayer(Inf, 1.0, 1.0), EarthLayer(100.0, 10.0, 1.0, 5.0),
@@ -208,11 +211,11 @@ its terminals with `+`.
 With `trace = true`, the trace contains six arrays, each with one slice per frequency. `Z`
 in Ω/m and `P` in m/F are the matrices per conductor before the bundle and Kron reductions.
 `Zin` in Ω/m and `Pin` in m/F are the matrices inside the cables, per conductor. `Zg` in Ω/m
-and `Pg` in m/F are the matrices of the earth return, per cable. [`GmshBackend`](@ref) keeps
-`Z` and `P` alone. Otherwise, the six arrays are empty.
+and `Pg` in m/F are the matrices of the earth return, per cable. [`GmshBackend`](@ref) stores
+`Z` and `P` alone. With `trace = false`, the six arrays are empty.
 
-With a formula in the slot `modes`, the result is a [`PropagationParameters`](@ref) object, the
-line in its modes:
+With a formula in the slot `modes`, the result is a [`PropagationParameters`](@ref) object,
+which describes the line by its modes:
 
 | Field | Meaning | Unit |
 | --- | --- | --- |
@@ -222,30 +225,30 @@ line in its modes:
 | `Yc` | characteristic admittance by row, column and frequency of `parameters` | S |
 | `H` | propagation of the currents over the length, by row, column and frequency of `parameters` | |
 
-The prescription of the earth formulas sets the modal condition. Under a written `Γ`, `Z` and
-`Y` are those of the point at each frequency, and the modes are the eigenpairs of `Y Z`. Where
-the formulas prescribe none, each mode solves the modal equation with its own `Γ`. The solved
-modes then give `Z` and `Y` wherever they form a pair, and `parameters` leaves out each other
-frequency. `roots` still stores the roots that the solve found there. An entry is NaN where
-its search did not find a root. The finite-element formulation takes the slot `modes` too,
-with the same prescription in its own option `Γ`.
+The prescription of the earth formulas sets the modal condition. Under a prescribed `Γ`, `Z`
+and `Y` are evaluated at that `Γ` at each frequency, and the modes are the eigenpairs of `Y Z`.
+Where the formulas prescribe none, the modal equation is solved for the `Γ` of each mode. The
+solved modes then give `Z` and `Y` wherever they form a pair, and `parameters` omits the other
+frequencies. At those frequencies, `roots` stores the roots that the search found. An entry is
+NaN where its search did not find a root. The finite-element formulation has the slot `modes`
+too, and its own option `Γ` prescribes the wavenumber in the same way.
 
-Where the loop solves `Γ`, the slot takes `:fan2009`, which matches eigenpairs by their
-vectors. The other three formulas continue eigenvalues of `Y Z` and serve a written `Γ`
+Where the loop solves `Γ`, the slot admits `:fan2009`, which matches eigenpairs by their
+vectors. The other three formulas continue eigenvalues of `Y Z` and apply to a prescribed `Γ`
 alone. A computation that solves `Γ` refuses them before it runs.
 
-`roots` holds the modes of the line, one per conductor, and `Yc`, `H`, [`alpha`](@ref),
-[`beta`](@ref) and [`velocity`](@ref) read them. The page on the matrices of the engine
-describes them.
+`roots` contains the modes of the line, one per conductor, and `Yc`, `H`, [`alpha`](@ref),
+[`beta`](@ref) and [`velocity`](@ref) are computed from them. The page
+[Matrix formulation](theory/matrix.md) describes the modes.
 
 The current of the pair that the solved modes form is a sum of the currents of the modes. The
 current of the line also has a part that flows in the field of the air and of the earth,
-outside every mode. That part grows where the root of a mode lies near the propagation constant
+outside the modes. That part grows where the root of a mode lies near the propagation constant
 of the air or of the earth. There the pair departs from the line.
 
 The table compares the two currents on an infinite line of two copper conductors 1 m apart.
 The conductors have a radius of 1 cm or 8.5 cm, and the earth a resistivity of 0.1 Ω·m to
-1000 Ω·m. A series source at one point launches one mode alone. The departure is the relative
+1000 Ω·m. A series source at one point excites one mode alone. The departure is the relative
 difference of the two currents in amplitude and phase. It is the larger of its values at one
 and at two attenuation lengths of the mode. Each cell gives the median and the largest
 departure in its band.
@@ -262,8 +265,8 @@ frequency.
 
 Along the line, the radiation of a source of finite length decays algebraically and eventually
 dominates its field [Kuester1978](@cite). The discrete modes give the current of the
-conductors at low frequency [Bridges1988](@cite). At higher frequencies the current also needs
-the other parts of the spectrum. At 100 MHz the current of a wire 0.125 λ above the earth has
+conductors at low frequency [Bridges1988](@cite). At higher frequencies the current also
+includes the other parts of the spectrum. At 100 MHz the current of a wire 0.125 λ above the earth has
 four parts of comparable size [Olsen1976](@cite). Two of them nearly cancel in phase.
 
 A mode whose root lies close to the branch point of the air is a mode of guided radiation
@@ -273,13 +276,13 @@ criteria of validity alone.
 
 Pawlik studies a bare wire 1.2 m deep in an earth of 50 Ω·m [Pawlik2021](@cite). At 100 Hz the
 line mode is within 5 % of the total current up to 65 m from the source. It is within 10 % up
-to 750 m. At 100 kHz the total current needs the other parts of the spectrum at every distance.
-These figures compare magnitudes, where the table compares amplitude and phase.
+to 750 m. At 100 kHz the total current includes the other parts of the spectrum at every distance.
+These figures compare magnitudes, whereas the table compares amplitude and phase.
 
 For a bare cable, the root of the discrete mode approaches the branch point of the earth as the
 depth grows [Bridges1992](@cite). For a bare conductor in the earth, the continuous spectrum is
-part of the current at every frequency [Pawlik2020](@cite). Theethayi and coworkers drive bare
-wires 2 m deep by a pulse [Theethayi2008](@cite). On wires of 200 m and 600 m, the currents of
+part of the current at every frequency [Pawlik2020](@cite). Theethayi and coworkers excite bare
+wires 2 m deep with a pulse [Theethayi2008](@cite). On wires of 200 m and 600 m, the currents of
 the line model and of a full-wave model differ little. On a wire of 40 m the line model gives a
 current 30 % larger.
 
@@ -291,8 +294,8 @@ its current [Bridges1995](@cite), [Bridges1992](@cite). No reference studies the
 net current of a bare pair alone.
 
 A bare conductor in the earth at low frequency is a case where the solved modes do not form a
-pair. Its current flows out radially along the line. A mode with net current returns through remote earth, and its decay
-rate changes along the line. Its root is then not a propagation constant of the line.
+pair. Its current flows out radially along the line. The current of a mode with net current returns
+through remote earth, and its decay rate changes along the line. Its root is then not a propagation constant of the line.
 
 At that root, the imaginary part of `Γ²` over the square of the propagation constant of the
 earth is below −2.5. A mode
@@ -312,7 +315,7 @@ modes, and a computation without modes refuses them as unknown options:
 The distance of a solved `Γ²` from its root is relative to its distance from the nearer of the
 `γ²` of the air and of the earth.
 
-With `trace = true`, the field `trace` of the record keeps the steps of the loop by mode and
+With `trace = true`, the field `trace` of the record stores the steps of the loop by mode and
 frequency: `relative_step`, `evaluations`, `halvings` and `accepted`.
 
 At a frequency of `parameters`, [`alpha`](@ref) returns the attenuation constant of each
@@ -324,7 +327,7 @@ other frequency, they return those parts of the root.
 The options of each owner are declared by [`defaults`](@ref), where the owner is a formula or
 a formulation type for [`FormulationOptions`](@ref), and a backend type for
 [`ComputationOptions`](@ref). The record of options is built once, from the defaults and the
-keywords given. An unknown key throws an `ArgumentError`, each value is converted to the type
+keywords given. An unknown key throws an `ArgumentError`. Each value is converted to the type
 of its default, and the record is checked by [`validate`](@ref). The defaults of the coaxial
 formulation are:
 
@@ -385,5 +388,5 @@ systems. The analytical results of the package agree with the reference values o
 The finite-element results are compared with the
 analytical ones by means of the relative errors defined in [Finite element solver](fem.md#Accuracy),
 at an accuracy level of 1 %. For each earth-return formula, the README of `test/references/`
-gives its frozen results on the systems that it treats and their deviation from those of
+gives its stored results on the systems that it treats and their deviation from those of
 `:martins2026`.

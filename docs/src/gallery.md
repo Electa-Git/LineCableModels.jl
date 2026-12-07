@@ -431,8 +431,8 @@ plot(cable_380kv)
 ### 640 kV cable
 
 A copper core of 61 wires under an insulation of 32 mm, with a lead screen and an aluminum
-tape under the jacket. A circle with a radius of 26.9 mm presses the wires. They fill 90 % of
-it, and each wire keeps the area that it has round.
+tape under the jacket. The wires are pressed into a circle of 26.9 mm radius. They fill 90 %
+of it, and each pressed wire has the area of the round wire.
 
 ```@example gallery
 cable_640kv = let
@@ -468,8 +468,8 @@ plot(cable_640kv)
 ### 220 kV cable with segments of wires
 
 The [220 kV cable with a segmental core](@ref) with 61 aluminum wires in each segment of its
-core. A segment has a central wire and courses of 6, 12, 18 and 24 wires. Its sector presses
-the wires, and each wire keeps the area that it has round. The wires run straight.
+core. A segment has a central wire and courses of 6, 12, 18 and 24 wires. The wires are pressed
+into its sector, and each pressed wire has the area of the round wire. The wires are straight.
 
 ```@example gallery
 cable_220kv = let
@@ -521,8 +521,8 @@ plot(make_blueprint(cable_220kv))
 
 A round center of 61 copper wires and six segments of 61 wires each, in a paper fill under
 an insulation. The wires of the center are smaller than those of the segments. Each segment
-is a round strand, a central wire with courses of 6, 12, 18 and 24 wires around it. Its
-compaction presses it into its wedge, and each wire keeps the area that it has round. The
+is a round strand, a central wire with courses of 6, 12, 18 and 24 wires around it. The
+segment is compacted into its wedge, and each pressed wire has the area of the round wire. The
 wires fill 92 % of a segment.
 
 ```@example gallery
@@ -706,9 +706,9 @@ plot(design)
 
 An aluminum core of 19 wires in a sector-shaped air fill, under a PVC insulation. The core
 is a round strand of wires of 1.14 mm in radius, a central wire with courses of 6 and 12
-wires around it. The sector does not leave the wires round. With
-`packing = PowerDiagram()`, the group presses them into it. Each wire keeps its area. The
-angle `start_angle` turns the round strand in the sector.
+wires around it. The round wires do not fit in the sector. With
+`packing = PowerDiagram()`, they are pressed into it, and the area of each wire is preserved.
+The angle `start_angle` rotates the round strand in the sector.
 
 ```@example gallery
 design = let
@@ -726,8 +726,8 @@ plot(design)
 ### Sector of round wires
 
 The same sector around 19 wires of 1.05 mm in radius. With the default `packing`, the
-group places the wires in the sector, and each wire keeps its radius. No wire crosses
-another wire or the sector, and each wire keeps the lay of its course.
+wires are placed in the sector with their radii unchanged. No wire crosses another wire or the
+sector, and each wire has the lay of its course.
 
 ```@example gallery
 design = let

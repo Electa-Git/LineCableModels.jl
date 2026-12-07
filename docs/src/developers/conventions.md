@@ -77,10 +77,11 @@ types alone, and two formulas of one family would share it. The programmatic
 methods of the formula state what they return and point to that text, without
 repeating the equations.
 
-In a family that keeps one file per formula, such as `EarthReturn` and `Modes`, that text
-stands at the top of the file of the formula, beside its code. It is a docstring before the bare call `Formula(::Val{:id})`. Julia
-files it under `Formula` with the key `Tuple{Val{:id}}`, one key per formula, and the
-call defines no method. Its last section, "Callables", lists the callables.
+In a family that keeps one file per formula, such as `EarthReturn` and `Modes`, that text is
+placed at the top of the file of the formula, beside its code. It is a docstring before the
+bare call `Formula(::Val{:id})`. Julia files it under `Formula` with the key
+`Tuple{Val{:id}}`, one key per formula, and the call defines no method. Its last section,
+"Callables", lists the callables.
 
 ````julia
 """
@@ -249,7 +250,7 @@ takes the type that `r` and the coordinates of `at` promote to with `Float64`. A
 that counts or controls a computation stays an integer, such as the number `n` of members
 of a `CircularPattern` or the option `order` of `:schelkunoff1934`.
 
-An operation takes the fastest implementation that solves it for `Float64`. Dispatch gives
+An operation uses the fastest implementation that solves it for `Float64`. Dispatch gives
 another number type, such as a dual, a `Measurement` or an interval, a method of its own
-where that implementation does not serve it. `factorize!` is the case: LAPACK's `getrf!`
+where that implementation does not apply to it. `factorize!` is the case: LAPACK's `getrf!`
 for the BLAS element types, and Julia's generic `lu!` for any other element type.

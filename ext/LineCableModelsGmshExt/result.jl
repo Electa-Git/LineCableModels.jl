@@ -22,10 +22,10 @@ directory at `path`, which `directory` prepares, in its Gmsh session. Mesh the s
 sample. Compute the shunt admittance from the reduced potential coefficient:
 
 ```math
-Y = P_{\\mathrm{r}}^{-1}.
+Y = P_{\\mathrm{r}}^{-1},
 ```
 
-Here ``P_{\\mathrm{r}}`` is the reduced potential coefficient \\[Ω·m\\]. Apply the ideal
+where ``P_{\\mathrm{r}}`` is the reduced potential coefficient \\[Ω·m\\]. Apply the ideal
 transposition to both result matrices when selected.
 
 # Arguments

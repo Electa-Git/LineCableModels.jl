@@ -9,7 +9,8 @@ Compute the inner, outer, and transfer surface impedances of a tubular conductor
 
 Surface impedances of a homogeneous tubular conductor of inner radius ``r_\\mathrm{in}`` and
 outer radius ``r_\\mathrm{ex}``, from the cylindrical solution of the field inside the metal
-[Schelkunoff1934](@cite), with the modified Bessel functions ``I_\\nu`` and ``K_\\nu``:
+[Schelkunoff1934](@cite), with the modified Bessel functions ``I_\\nu`` and ``K_\\nu`` of
+order ``\\nu``:
 
 ```math
 \\begin{aligned}
@@ -27,8 +28,7 @@ where
 ``D = I_1(w_\\mathrm{ex}) K_1(w_\\mathrm{in}) - I_1(w_\\mathrm{in}) K_1(w_\\mathrm{ex})``,
 ``w = m r`` and ``m = \\sqrt{\\hat{z} \\hat{y}}``. Here ``\\hat{y}`` is the admittivity of the
 conductor \\[S/m\\] and ``\\hat{z}`` is its impedivity \\[Ω/m\\]. The radius of the corresponding
-conductor surface is ``r`` \\[m\\], and ``m`` is the radial wavenumber \\[1/m\\]. The
-modified Bessel functions ``I_\\nu`` and ``K_\\nu`` have order ``\\nu``.
+conductor surface is ``r`` \\[m\\], and ``m`` is the radial wavenumber \\[1/m\\].
 
 A solid conductor, with ``r_\\mathrm{in} = 0``, has no inner surface: its inner and transfer
 impedances are zero, and its outer impedance is
@@ -66,9 +66,9 @@ and the primes denote derivatives in the argument.
 
 The implementation calls the Bessel functions at the orders 0 and 1 alone, and it forms the
 ratios of consecutive orders ``\\alpha_k(w) = w I_{k-1}(w) / I_k(w)`` and
-``\\beta_k(w) = w K_{k-1}(w) / K_k(w)``. It runs ``\\alpha_k = 2k + w^2/\\alpha_{k+1}``
+``\\beta_k(w) = w K_{k-1}(w) / K_k(w)``. It evaluates ``\\alpha_k = 2k + w^2/\\alpha_{k+1}``
 backward from ``\\alpha_N = 2N`` and ``\\beta_{k+1} = w^2/(\\beta_k + 2k)`` forward from
-``\\beta_1``. The backward run starts at ``N = n + \\lceil |w_\\mathrm{ex}| \\rceil + 80``,
+``\\beta_1``. The backward recurrence starts at ``N = n + \\lceil |w_\\mathrm{ex}| \\rceil + 80``,
 from the nominal value of ``|w_\\mathrm{ex}|``. The orders 0 and 1, in their exponentially scaled
 form, give the products
 ``\\lambda_n = I_n(w_\\mathrm{in}) K_n(w_\\mathrm{ex}) / (I_n(w_\\mathrm{ex}) K_n(w_\\mathrm{in}))``
@@ -98,11 +98,12 @@ impedances of the inner and outer surfaces and the transfer impedance between th
 \\[Ω/m\\].
 
 - `r_in`: inner radius \\[m\\].
-- `r_ex`: outer radius, in \\[m\\].
+- `r_ex`: outer radius \\[m\\].
 - `ŷ`: admittivity of the conductor \\[S/m\\].
 - `ẑ`: impedivity of the conductor \\[Ω/m\\].
 
-The radii are finite with `0 ≤ r_in < r_ex`, and `ŷ` and `ẑ` are finite and nonzero. A computation refuses a terminal whose conductor regions all have infinite
+The radii are finite with `0 ≤ r_in < r_ex`, and `ŷ` and `ẑ` are finite and nonzero. A
+computation throws a `DomainError` for a terminal whose conductor regions all have infinite
 resistivity.
 
 `formula(n, r_in, r_ex, ŷ, ẑ)` returns that record at the harmonic order `n`
@@ -130,14 +131,15 @@ z_\\mathrm{transfer} &= \\frac{\\rho m}{\\pi (r_\\mathrm{in} + r_\\mathrm{ex})
 ```
 
 where ``\\Delta = r_\\mathrm{ex} - r_\\mathrm{in}`` is the thickness of the tube \\[m\\] and
-``\\rho = 1 / \\hat{y}`` \\[Ω·m\\]. The other symbols are as in `Formula{:schelkunoff1934}`. At zero frequency each of the three
-impedances equals the direct-current resistance of the annulus. The paper states good accuracy
-for ``\\Delta / (r_\\mathrm{in} + r_\\mathrm{ex}) < 1/8``, and a computation warns for a thicker
+``\\rho = 1 / \\hat{y}`` \\[Ω·m\\]. The other symbols are as in `Formula{:schelkunoff1934}`.
+At zero frequency each of the three impedances equals the direct-current resistance of the
+annulus. Wedepohl and Wilcox state good accuracy for
+``\\Delta / (r_\\mathrm{in} + r_\\mathrm{ex}) < 1/8``, and a computation warns for a thicker
 tube. The closed forms are those of a net current, at order 0 alone, and the formula has no
 option `order`.
 
 A solid conductor, with ``r_\\mathrm{in} = 0``, has no inner surface: its inner and transfer
-impedances are zero, and its outer impedance is equation (3) of the paper:
+impedances are zero, and its outer impedance is equation (3) of [Wedepohl1973](@cite):
 
 ```math
 z_\\mathrm{outer} = \\frac{\\rho m}{2 \\pi r_\\mathrm{ex}} \\coth(0.777 m r_\\mathrm{ex})
@@ -151,7 +153,7 @@ impedances of the inner and outer surfaces and the transfer impedance between th
 \\[Ω/m\\].
 
 - `r_in`: inner radius \\[m\\].
-- `r_ex`: outer radius, in \\[m\\].
+- `r_ex`: outer radius \\[m\\].
 - `ŷ`: admittivity of the conductor \\[S/m\\].
 - `ẑ`: impedivity of the conductor \\[Ω/m\\].
 """

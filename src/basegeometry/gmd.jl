@@ -51,8 +51,8 @@ H(r)=\\frac{r^2}{4}(\\log r-1).
 
 Here ``|A|`` and ``|B|`` are areas in \\[m²\\], ``x,y`` are positions in \\[m\\],
 and ``n_x,n_y`` are dimensionless outward unit normals. Distances inside logarithms
-are numerical values in meters. A hole's path takes the region's outward normal,
-opposite to the right-hand normal of its counterclockwise path.
+are numerical values in meters. The normal of a hole's path is the region's outward
+normal, opposite to the right-hand normal of its counterclockwise path.
 Quadrature splits at interior nearest projections of endpoints and of each outer quadrature point.
 
 If disjoint disks about the centroids contain the regions, the area average follows
@@ -82,7 +82,7 @@ of the disks' radii to the distance between their centroids.
 The series applies when its cost estimate does not exceed
 the initial nested adaptive rule's cost estimate.
 
-Each curve pair receives ``τ|A||B|/N``, split equally among its pieces.
+The error budget of each curve pair is ``τ|A||B|/N``, split equally among its pieces.
 For two straight pieces with midpoint separation ``ℓ`` and summed half-length
 ``S<ℓ``, the ellipse semiaxis is ``α=(1+ℓ/S)/2``, and
 ``R=α+\\sqrt{α^2-1}``. A one-dimensional Gauss rule integrates the outer
@@ -95,15 +95,15 @@ The bound uses ``|\\log(1+z)| ≤ -\\log(1-|z|)`` for
 the least integer that meets the piece budget.
 This rule applies when it costs no more than the initial 31-point adaptive rule.
 
-Other pieces try Gauss–Kronrod orders 3, 4, 5, 6, 7, and 15 in that order.
-The first five use the initial panels only. A curve pair accepts the first order
-whose summed estimates meet its budget. Order 15 allows adaptive subdivision.
+For the other pieces, the Gauss–Kronrod orders 3, 4, 5, 6, 7, and 15 are tried in that
+order. The first five use the initial panels only. The first order whose summed estimates
+meet the budget of a curve pair is accepted. Order 15 allows adaptive subdivision.
 The order is a runtime integer shared by the inner and outer rules.
 
 The relative tolerance is zero. The nested rule splits the piece budget equally
 between its inner and outer integrals.
 
-When either curve has zero turn fraction, the inner integral follows its
+When either curve has zero turn fraction, the inner integral is evaluated along its
 straight line between the callable endpoints.
 Its value is the difference of the primitive
 

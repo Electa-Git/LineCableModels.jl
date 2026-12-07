@@ -156,9 +156,9 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Draw `segment`, whose endpoints are in \\[m\\]. Split it at the registered coordinate
-pairs on it: the points drawn before it and the ends of the segments cut before it. A cut
-end takes the tag of the drawn point that it matches. Return oriented line tags. Reuse each
+Draw `segment`, whose endpoints are in \\[m\\]. Split it at the registered coordinate pairs
+on it: the points drawn before it and the ends of the segments cut before it. A cut end has
+the tag of the drawn point that it matches. Return oriented line tags. Reuse each
 sorted endpoint pair.
 """
 function draw(geometry::Geometry, segment::Segment)
@@ -968,7 +968,7 @@ $(TYPEDSIGNATURES)
 Build the geometry of `model` in an initialized Gmsh session under `options`. Add the model
 named by the system's `id` and leave it in the session for the caller to remove. The native
 `ThinLayerStrips` control selects patches for passive annuli. Coordinates and radii are
-in \\[m\\] and angles in \\[rad\\]. Carry ``segments=segments(τ)`` from the options
+in \\[m\\] and angles in \\[rad\\]. Pass ``segments=segments(τ)`` from the options
 to the drawing. Return the completed geometry with terminal anchors.
 """
 function build(::Type{Geometry}, model::FieldModel, options::ComputationOptions{GmshBackend})

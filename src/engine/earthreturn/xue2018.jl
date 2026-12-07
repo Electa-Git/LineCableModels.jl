@@ -3,7 +3,7 @@
 
 Impedance and potential coefficients of conductors in a nonmagnetic earth, by the complete field of
 Xue and coauthors [XueEtAl2018](@cite). The voltage refers to infinite depth. The longitudinal
-wavenumber ``\\Gamma_x``, `buffers.Γx[]`, takes the place of the modal constant of the source,
+wavenumber ``\\Gamma_x``, `buffers.Γx[]`, replaces the modal constant of Xue and coauthors,
 ``\\Gamma_x = \\mathrm{j} k_v``. The symbols
 are ``\\kappa_t^2 = \\hat{z}_t \\hat{y}_t - \\Gamma_x^2`` \\[1/m²\\] and
 ``a_t = \\sqrt{\\lambda^2 + \\kappa_t^2}`` \\[1/m\\], the air ``t = 1`` and the earth ``t = 2``. Their equations
@@ -31,11 +31,12 @@ the depth of the conductor. A diagonal entry takes ``y_{ii} = r_i``, ``D_{ii} = 
 ``D'_{ii} = \\sqrt{r_i^2 + 4 h_i^2}``.
 
 At ``\\Gamma_x = 0`` the formula is the quasi-TEM form of their equations (33) and (34), and the diagonal
-entry is the prescription of that form. The source solves a modal equation for ``k_v``. The formula
-reads ``\\Gamma_x`` instead: the value of its option `Γ`, or a root of the modal equation of the line
-under none. The integrals run on the path of [`SommerfeldIntegral`](@ref), under
-the options `integral` of [`integrate`](@ref). Each cable enters as a filament of its exterior radius. A
-computation warns for a magnetic earth layer.
+entry is the prescription of that form. Xue and coauthors solve a modal equation for ``k_v``.
+The formula uses ``\\Gamma_x`` instead: the value of its option `Γ`, or, without one, a root of
+the modal equation of the line. The integrals are evaluated on the path of
+[`SommerfeldIntegral`](@ref), under the options `integral` of [`integrate`](@ref). Each cable is
+represented by a filament of its exterior radius. A computation warns for a magnetic earth
+layer.
 
 The formula states each integral as a [`SommerfeldIntegral`](@ref) with
 ``\\kappa = (\\kappa_1, \\kappa_2)`` and ``y = y_{ij}``. Each term has these coefficients:

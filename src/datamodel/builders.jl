@@ -362,7 +362,8 @@ it. A pipe is a duct with a conductive layer around it.
 
 # Errors
 
-- The design throws `DomainError` when a region of `components` leaves the container.
+- The design throws `DomainError` when a region of `components` extends beyond the
+  container.
 """
 function duct(material::Material; shape, components::Union{Tuple, Repeat, Lay},
         tag = :duct)
@@ -421,8 +422,8 @@ jacket(material::Material; t, tag = :jacket) = Region(tag, Offset(t), material)
 $(TYPEDSIGNATURES)
 
 Declare a stranded conductor of `material`: courses of round wires or rectangular strands
-inside the outline that `boundary` declares. A fill takes `boundary` without the wires and
-sectors, and its region takes the name `<tag>_fill`.
+inside the outline that `boundary` declares. A fill occupies `boundary` outside the wires
+and sectors, and its region is named `<tag>_fill`.
 
 The first course lies on the part inside the conductor, such as a central wire, a tube or a
 filler. With no part inside, it lies about the center of the cable. A course of one wire is
@@ -432,13 +433,13 @@ lay and the angle of its first member. A circular pattern bends a rectangular st
 annular sector of the same area, around the part inside its course.
 
 The group packs the wires into `boundary`. Where each wire lies within `boundary` as its
-course places it, the wires keep their places. Where a round wire crosses it, each wire
-takes a new place where no wire crosses another wire or `boundary`, round and of its
-radius. With the layout [`PowerDiagram`](@ref)`()`, the group presses the round wires
-into `boundary` instead, as rolls press a round strand into a sector. Each wire then
-keeps its area.
+course places it, the wires stay at their places. Where a round wire crosses it, each wire
+moves to a new place where no wire crosses another wire or `boundary`. Each wire is
+round, of its own radius. With the layout [`PowerDiagram`](@ref)`()`, the group presses the round
+wires into `boundary` instead, as rolls press a round strand into a sector. The area of each
+wire is then preserved.
 
-A wire that moves keeps the lay of its course. Declare a strand whose wires move about the
+A wire that moves has the lay of its course. Declare a strand whose wires move about the
 center of its own frame, with no part inside it. Its `boundary` is a primitive without a
 bore.
 
@@ -455,9 +456,9 @@ bore.
   Default: `0`.
 - `tag`: name of the regions of the courses. Default: `:stranded`.
 - `packing`: declaration of how the group places the wires, applied to the courses.
-  Default: [`Packing`](@ref), which keeps each wire round. A layout such as
-  [`PowerDiagram`](@ref)`()` gives the wires other outlines. With `identity` the group moves
-  nothing.
+  Default: [`Packing`](@ref), which leaves each wire round. A layout such as
+  [`PowerDiagram`](@ref)`()` gives the wires other outlines. With `identity`, the wires stay
+  where their courses place them.
 
 # Returns
 
@@ -491,12 +492,12 @@ $(TYPEDSIGNATURES)
 Declare a rope: courses of the part `member` inside the outline that `boundary` declares.
 The member is a part such as a stranded conductor. The courses lie as those of
 [`stranded`](@ref) do. A course of one member with no part inside it is the member on the
-center of the cable. A fill takes `boundary` without the members, and its region takes the
-name `<tag>_fill`.
+center of the cable. A fill occupies `boundary` outside the members, and its region is
+named `<tag>_fill`.
 
-The lay of a course and the lays inside its members both lengthen a wire. The lay of a
-course gives its turns to every wire of its members. A lay inside a member gives turns to
-the conductor only for the member on the center of the cable.
+The lay of a course and the lays inside its members both lengthen a wire. The turns of the
+lay of a course apply to each wire of its members. The turns of a lay inside a member apply
+to the conductor only for the member on the center of the cable.
 
 # Keywords
 
@@ -566,8 +567,8 @@ $(TYPEDSIGNATURES)
 
 Declare a course of round wires of `material` laid on the part inside it. The wires lie at
 no offset from the outline of that part. A fill completes the layer that they occupy, as
-thick as their diameter. Its region takes the name `<tag>_fill`. The tag gives the role of
-the course, such as `:screen` or `:armor`.
+thick as their diameter. Its region is named `<tag>_fill`. The tag states the role of the
+course, such as `:screen` or `:armor`.
 
 # Keywords
 
@@ -600,7 +601,7 @@ Declare a tape of `material` wound on the part inside it, as `n` strips side by 
 course. The cross-section of a strip is a rectangle of width `w` and thickness `t`. A circular
 pattern of `n` members bends each strip into an annular sector of the same area on the outline
 of that part. A fill completes the layer that the tape occupies, as thick as the tape. Its
-region takes the name `<tag>_fill`.
+region is named `<tag>_fill`.
 
 # Keywords
 
@@ -634,7 +635,7 @@ $(TYPEDSIGNATURES)
 Return the placements of three cables of `design` in a trefoil formation about `at`. The
 centers lie on the vertices of an equilateral triangle of side `spacing`, at ``90°``,
 ``210°`` and ``330°`` on the circle of radius ``s / \\sqrt{3}``, where ``s`` is `spacing`
-\\[m\\]. Each cable keeps the rotation of `at`.
+\\[m\\]. Each cable has the rotation of `at`.
 
 # Keywords
 
@@ -665,7 +666,7 @@ $(TYPEDSIGNATURES)
 
 Return the placements of `n` cables of `design` in a flat formation about `at`: the centers on
 a line in the direction `angle`, `spacing` apart, as [`LinearPattern`](@ref) places them. The
-direction `0` is horizontal and `π / 2` vertical. Each cable keeps the rotation of `at`.
+direction `0` is horizontal and `π / 2` vertical. Each cable has the rotation of `at`.
 
 # Keywords
 

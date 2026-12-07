@@ -91,7 +91,7 @@ $(TYPEDEF)
 
 Store the semi-infinite medium that a model of the formulation's slot `equivalent_earth`
 computes for the earth layers at one frequency. A model computes it, and no user declares it.
-Its resistivity takes any value but `NaN`, a negative or an infinite one included.
+Its resistivity can have any value except `NaN`, a negative or an infinite one included.
 
 $(TYPEDFIELDS)
 """

@@ -15,8 +15,8 @@ P_{g,ij} &= \\frac{1}{2 \\pi \\varepsilon_1} \\left[\\ln\\frac{D'_{ij}}{D_{ij}} 
 ```
 
 where ``\\varepsilon_1 = \\varepsilon_0 \\varepsilon_{r,1}`` \\[F/m\\], and ``M_{ij}`` and ``N_{ij}`` are in
-\\[dimensionless\\]. The source fixes the longitudinal constant at that of the air, as a first
-approximation. Its charts and its closed approximation evaluate the same integral.
+\\[dimensionless\\]. Wise sets the longitudinal constant equal to that of the air, as a first
+approximation. The charts and the closed approximation of Wise evaluate the same integral.
 
 The formula evaluates the integral on the path of [`SommerfeldIntegral`](@ref), under the options
 `integral` of [`integrate`](@ref), and it gives the potential coefficients alone. A computation warns for

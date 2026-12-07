@@ -109,9 +109,10 @@ equal formulas.
 - `insulation_admittance`: admittivity law for insulator layers. Default: `:lossless`.
 - `semicon_admittance`: admittivity law for semicon layers. Default: `:lossless`.
 - `earth_impedance`: earth-return impedance formula, or a record `(air, earth, mixed)` of them.
-  A domain left out takes the default. Default: `:martins2026`.
+  A domain left out has the default formula. Default: `:martins2026`.
 - `earth_admittance`: earth-return potential-coefficient formula, or a record
-  `(air, earth, mixed)` of them. A domain left out takes the default. Default: `:martins2026`.
+  `(air, earth, mixed)` of them. A domain left out has the default formula. Default:
+  `:martins2026`.
 - `shunt`: formula for potential coefficients inside cables. Default: `:series`.
 - `resistivity`: conductor resistivity law. Default: `:linear`.
 - `earth_properties`: frequency law of each earth layer. Default: `:constant`.
@@ -124,11 +125,11 @@ equal formulas.
   `true`.
 - `transposition`: apply ideal cyclic transposition. Default: `false`.
 
-An earth-return formula that reads the longitudinal wavenumber takes the prescribed one as
-its option `Γ`. The option is one value \\[1/m\\], or a medium as an [`EarthLayer`](@ref),
-whose propagation constant the formula takes at each frequency. The earth formulas of one
-formulation prescribe the same wavenumber. Where none prescribes one, the computation takes
-`Γ = 0`.
+An earth-return formula that depends on the longitudinal wavenumber has the prescribed
+wavenumber as its option `Γ`. The option is one value \\[1/m\\], or a medium as an
+[`EarthLayer`](@ref), whose propagation constant at each frequency is the wavenumber. The
+earth formulas of one formulation prescribe the same wavenumber. Where none prescribes one,
+the computation uses `Γ = 0`.
 
 # Returns
 
@@ -138,14 +139,15 @@ formulation prescribe the same wavenumber. Where none prescribes one, the comput
 
 A formula that computes at a harmonic order takes the option `order`, default 0, the highest
 order of the field around each member of an interior. The internal-impedance formula
-`:schelkunoff1934` takes it, and so does every insulation-impedance and shunt formula. The
-impedances take the order of the internal-impedance and the insulation-impedance formulas,
-which must be equal, and the potential coefficients that of the shunt formula. At order 0 the
-field is uniform around each conductor, which leaves out the proximity of the members to each
-other and to their bore.
+`:schelkunoff1934` takes it, and so do the insulation-impedance and shunt formulas. The
+impedances are computed at the order of the internal-impedance and the insulation-impedance
+formulas, which must be equal. The potential coefficients are computed at the order of the
+shunt formula. At order 0 the field is uniform around each conductor, which neglects the
+proximity effect between the members and between each member and its bore.
 
-The orders enter the interior of a bore alone. Between separate cables, the earth formulas take
-each cable as a current on its axis, which leaves out their proximity at every order.
+The orders apply to the interior of a bore alone. Between separate cables, the earth formulas
+represent each cable by a current on its axis, which neglects their proximity effect at every
+order.
 
 # Errors
 
@@ -457,7 +459,8 @@ Check the problem against each formula of the formulation.
 - Throws the errors of
   [`validate(problem, ::EarthReturn.Formula{:martins2026})`](@ref validate).
 - Throws `DomainError` when a terminal has no conductor region of finite resistivity.
-  The internal-impedance formula computes the surfaces of a tube of finite resistivity.
+  The internal-impedance formula computes the surface impedances of a tube of finite
+  resistivity.
 - Throws `DomainError` when the factor `1 + α (θ − T0)` of the linear law is not positive
   and finite.
 """
@@ -470,9 +473,9 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Check that the formula of each earth place treats the pairs of layers of the input, before the
-loop. A pair of two conductors in the air takes the place `air`, a pair of two conductors below
-the air takes `earth`, and any other pair takes `mixed`.
+Check that the formula of each earth place applies to the pairs of layers of the input, before
+the loop. The place `air` contains the pairs of two conductors in the air, and the place
+`earth` those of two conductors below the air. Any other pair is in the place `mixed`.
 
 # Arguments
 
@@ -485,7 +488,7 @@ the air takes `earth`, and any other pair takes `mixed`.
 
 # Errors
 
-- Throws `DomainError` for a place whose formula does not treat a pair of the input.
+- Throws `DomainError` for a place whose formula does not apply to a pair of the input.
 """
 function validate(input::CoaxialInput, formulation::CoaxialFormulation)
     present = sort!(unique(input.earth_layer))
@@ -516,9 +519,8 @@ its admittivity at a frequency of the problem. The body of the bore begins at th
 interior layer outside the filler whose medium differs, else at the bore's inner radius.
 Above order 0, the expansions about the members' axes converge outside these bodies. They
 do not converge where the conductor of a member touches that of another member or of the
-bore. It warns
-once for each member with members of its own above order 0, whose interior it computes as
-shielded by that member's conductor.
+bore. Above order 0, the method warns once for each member with members of its own. It
+computes the interior of such a member as shielded by the conductor of that member.
 
 # Arguments
 
@@ -652,7 +654,7 @@ end
 
 Select the formula of the air domain of an earth slot, in a line of [`@formulation`](@ref). The
 tags of a chain merge into one record with a key per domain, in any order. A domain not given
-takes the default of the slot.
+has the default formula of the slot.
 
 # Arguments
 

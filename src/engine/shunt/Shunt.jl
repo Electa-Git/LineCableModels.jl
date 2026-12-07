@@ -23,8 +23,7 @@ P_{\\mathrm{in}, ij} = \\sum_{k = \\max(i, j)}^{n} p_k,
 where ``s`` is the complex frequency \\[1/s\\], and ``a_l`` and ``b_l`` are in \\[m\\].
 The layer admittivity ``\\hat{y}_l`` is in \\[S/m\\], and the coefficients are in \\[m/F\\].
 The calculation returns zero at ``a_l = 0`` and evaluates the expression otherwise.
-At ``a_l = b_l``, the expression has value zero. Conductors of different cables have no
-entry in ``\\mathbf P_\\mathrm{in}``.
+Conductors of different cables have no entry in ``\\mathbf P_\\mathrm{in}``.
 
 A stack whose bore holds members adds the coefficients of the gap between them. The
 entries between the conductors of the members ``m`` and ``m'``, each with its members' conductors,
@@ -52,9 +51,10 @@ the impedances, with each conductor an equipotential.
 - `ŷ`: admittivity of the layer \\[S/m\\].
 - `s`: complex frequency, `j 2π f` \\[1/s\\].
 
-Above order 0, each layer is a loaded line at each order `n`, the form that every formula of
-the family takes from `AbstractShunt`. The option `order`, default 0, is the highest harmonic
-order of the field around each member of an interior for the potential coefficients.
+Above order 0, each layer is represented at each order `n` by a loaded line, the method that
+the formulas of the family inherit from `AbstractShunt`. The option `order`, default 0, is
+the highest harmonic order of the field around each member of an interior for the potential
+coefficients.
 """
 module Shunt
 

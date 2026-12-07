@@ -8,8 +8,8 @@ CurrentModule = LineCableModels.Engine
 
 The air above the interface `y = 0` and the earth below it are homogeneous half-spaces, each
 with its resistivity ``\rho``, relative permittivity ``\varepsilon_r`` and relative
-permeability ``\mu_r``. A layered earth enters as its equivalent earth, which
-[Properties of the air and the earth](@ref) describes. Each cable is a source of
+permeability ``\mu_r``. A layered earth is represented by its equivalent earth, as described
+in [Properties of the air and the earth](@ref). Each cable is a source of
 circumferential currents on its exterior circle, which lies wholly in one medium. A pair of
 cables lies in the air, in the earth or across the interface, the mixed domain.
 
@@ -20,14 +20,14 @@ matrices ``\mathbf Z_{\mathrm{env}}`` and ``\mathbf P_{\mathrm{env}}`` of the
 Each formula treats the domains that [Line parameters](../computing.md) lists.
 
 The default formula, `:martins2026`, treats the three domains and gives both quantities. It
-closes the circumferential currents of all cables completely through its current matrix
+accounts for the circumferential currents of the cables in full through its current matrix
 ``\mathbf T``. The fields vary along the line as ``e^{-\Gamma x}``, with a prescribed
 longitudinal wavenumber ``\Gamma``, zero by default.
 
 The other formulas are classical expressions of the literature, each with the assumptions that
-its block below states. They take each cable as a line source at its center, with the current
-matrix ``\mathbf T = \mathbf I``. Of these, `:xue2018` and `:pettersson1999` read the
-prescribed ``\Gamma``, and so does `:martins2024`.
+its block below states. They represent each cable by a line source at its center, with the
+current matrix ``\mathbf T = \mathbf I``. Of these, `:xue2018` and `:pettersson1999` depend on
+the prescribed ``\Gamma``, and so does `:martins2024`.
 
 The fields of each medium are spectral integrals over the real line of the transverse
 wavenumber. A spectral formula evaluates them on a complex path. The constructor of
@@ -46,17 +46,17 @@ The default formula, `:martins2026`, holds within two ranges.
   and ``\operatorname{Re} \Gamma \le \operatorname{Re} \gamma_{\mathrm{earth}}``.
   ``\Gamma = 0``, the default, always lies in range.
 - **Thick receiver.** The formula represents each receiving conductor by the mean field on
-  its exterior circumference. A conductor that is thick compared with the transverse
-  wavelength of its medium receives a voltage that departs from the full-field value. The
+  its exterior circumference. On a conductor that is thick compared with the transverse
+  wavelength of its medium, the induced voltage departs from the full-field value. The
   error grows as ``(\kappa_m r_p)^2``, where ``\kappa_m`` is the outgoing root of
   ``\gamma_m^2 - \Gamma^2`` in the medium of conductor ``p`` and ``r_p`` is its exterior
   radius, the jacket for an insulated cable. The range is ``|\kappa_m r_p| \le 0.1``.
   Emission from a thick conductor is accurate.
 
-The calibration below is indicative. It compares the default formula with a finite-element
-reference for two bare copper conductors buried at 1 m depth and 2 m apart, in earth of
-1000 Ω·m and relative permittivity 12, at 100 MHz with ``\Gamma = 0``, where
-``|\kappa_{\mathrm{earth}}| \approx 7.26`` 1/m.
+The calibration below compares the default formula with a finite-element
+reference. The system is two bare copper conductors buried at 1 m depth and 2 m apart, in
+earth of 1000 Ω·m and relative permittivity 12. Both are evaluated at 100 MHz with ``\Gamma = 0``,
+where ``|\kappa_{\mathrm{earth}}| \approx 7.26`` 1/m.
 
 | Radii (m) | ``\kappa r`` | Scaled Y error | P error, thick receiver | P error, thin receiver |
 | --- | ---: | ---: | ---: | ---: |
@@ -76,15 +76,16 @@ reaches ``\kappa r \approx 0.13`` at 300 MHz, a regime outside the calibration.
 ## Properties of the air and the earth
 
 The law of the slot `earth_properties` gives the resistivity, the relative permittivity and the
-relative permeability of each earth layer at each frequency. The air keeps its declared values.
-The model of the slot `equivalent_earth` then reduces the described layers below the air to the one earth that the earth-return formulas
-read. The default law, `:constant`, gives the static values of each layer at every frequency, and the
+relative permeability of each earth layer at each frequency. The properties of the air are its
+declared values at every frequency. The model of the slot `equivalent_earth` then reduces the
+layers below the air to one earth, which the earth-return formulas use. The default law, `:constant`, gives the static values of each layer at every frequency, and the
 nine soil laws of `EarthProperties` give values that vary with it. The default model,
-`:bottommost`, takes the deepest layer, and `:martins2020` and `:xue2021` reduce all the layers
+`:bottommost`, uses the deepest layer, and `:martins2020` and `:xue2021` reduce all the layers
 to one equivalent layer.
 
 The sources of both reductions validate them on overhead conductors. Where a model gives a
-resistivity that is not positive, the computation runs and warns once, with the frequencies.
+resistivity that is not positive, the computation proceeds and warns once, listing the
+frequencies.
 
 ## Earth-return formulas
 

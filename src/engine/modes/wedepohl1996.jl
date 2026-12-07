@@ -15,7 +15,8 @@ formula takes Newton steps on
 ```
 
 at most 60, until the largest entry of a step is within ``10^{-9}``. The eigenvalue of
-``\\mathbf A`` is ``c \\lambda``. A pair whose Newton matrix is singular keeps its last step.
+``\\mathbf A`` is ``c \\lambda``. For a pair whose Newton matrix is singular, the formula returns
+the result of its last step.
 
 # Callables
 

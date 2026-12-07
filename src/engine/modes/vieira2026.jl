@@ -25,12 +25,11 @@ singular-value decomposition, with ``\\mathbf D`` the column norms of ``\\mathbf
 ``10^{-6}``. The formula takes at most 100 steps, until
 ``\\lVert \\mathbf r \\rVert < 10^{-13}``.
 
-Each pair then takes its nearest eigenvalue of
-``\\mathbf S``, the nearest first, where every pair lies within
-``10^{-5} \\max(1, \\max |\\lambda(\\mathbf S)|)`` of its eigenvalue. The eigenvalues of
-``\\mathbf S`` closer than ``10^{-3} \\max(|1 + \\lambda|, 10^{-3})`` form clusters. The pairs
-in a cluster take its eigenvectors by the largest coefficients of those eigenvectors on the
-predicted vectors of the pairs. The eigenvalue of ``\\mathbf A`` is
+Each pair is then assigned its nearest eigenvalue of ``\\mathbf S``, the nearest first, where
+every pair lies within ``10^{-5} \\max(1, \\max |\\lambda(\\mathbf S)|)`` of its eigenvalue. The
+eigenvalues of ``\\mathbf S`` closer than ``10^{-3} \\max(|1 + \\lambda|, 10^{-3})`` form
+clusters. The eigenvectors of a cluster are assigned to its pairs by the largest coefficients
+of those eigenvectors on the predicted vectors of the pairs. The eigenvalue of ``\\mathbf A`` is
 ``\\gamma_0^2 (1 + \\lambda)``.
 
 # Callables

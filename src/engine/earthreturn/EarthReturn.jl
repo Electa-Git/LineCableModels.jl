@@ -2,9 +2,9 @@
     LineCableModels.Engine.EarthReturn
 
 Compute the earth-return impedances and potential coefficients of cables. A formula gives
-the impedance, the potential coefficients, or both, by the methods it defines. It treats the
-pairs of conductors it declares by their layers: `input.earth_layer` gives 1 for the air and `k` for
-the `(k - 1)`-th earth layer.
+the impedance, the potential coefficients, or both, by the methods it defines. It applies to
+the pairs of conductors that it declares by their layers: `input.earth_layer` gives 1 for the
+air and `k` for the `(k - 1)`-th earth layer.
 
 The docstring of `Formula(Val(:id))` gives the equations of the formula `:id` and its callables.
 """

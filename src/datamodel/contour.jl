@@ -14,8 +14,8 @@ struct ArcPolygon{T <: Real} <: AbstractPrimitive{T}
     Construct a region from its counterclockwise `outer` path, with coordinates in \\[m\\]
     and angles in \\[rad\\], through `validate`.
 
-    `ArcPolygon{T}(outer)` does not check the path. It takes a path that the package
-    derives from a checked one, such as a placed outline.
+    `ArcPolygon{T}(outer)` does not check the path. It is used for a path that the
+    package derives from a checked one, such as a placed outline.
     """
     function ArcPolygon(outer::Vector{Curve{T}}) where {T <: Real}
         return validate(new{T}(outer))
@@ -160,7 +160,7 @@ $(TYPEDSIGNATURES)
 
 Place the outline by ``P\\mapsto\\mathrm{at}(P)`` for segment ends and
 ``c\\mapsto\\mathrm{at}\\,c`` for arc placements. Coordinates are in \\[m\\]
-and rotations in \\[rad\\]. Keep each elliptic arc's normal offset \\[m\\].
+and rotations in \\[rad\\]. The normal offset \\[m\\] of each elliptic arc is unchanged.
 """
 function resolve(at::Placement, shape::ArcPolygon)
     T = promote_type(eltype(at), eltype(shape))
@@ -322,9 +322,9 @@ end
 $(TYPEDSIGNATURES)
 
 Construct the contour of `shape`, whose dimensions and positions are in \\[m\\] and angles
-in \\[rad\\]. Keep the contour of `shape.outer` and append `Contour(hole).outer` for each
-member of `shape.holes` to its holes. All paths run counterclockwise about the regions they
-bound.
+in \\[rad\\]. It is the contour of `shape.outer`, with `Contour(hole).outer` appended to its
+holes for each member of `shape.holes`. Each path runs counterclockwise about the region it
+bounds.
 """
 function Contour(shape::PerforatedShape{T}) where {T}
     contour = Contour(shape.outer)
@@ -350,8 +350,8 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Construct the placed edges ``Segment(at(v_i),at(v_{i+1}))`` \\[m\\] of `polygon`,
-Close the last edge to the first vertex. The contour has no holes.
+Construct the placed edges ``Segment(at(v_i),at(v_{i+1}))`` \\[m\\] of `polygon`. The last
+edge ends at the first vertex. The contour has no holes.
 """
 function Contour(polygon::Polygonal{T}) where {T}
     points = [polygon.at(vertex) for vertex in polygon.vertices]

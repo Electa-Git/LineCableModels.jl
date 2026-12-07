@@ -22,8 +22,8 @@ Z_{\\mathrm{in}, ij} = \\sum_{k = \\max(i, j)}^{n}
     \\left(z_k - \\left([i < k] + [j < k]\\right) z_{\\mathrm{transfer}, k}\\right),
 ```
 
-where ``[\\cdot]`` is 1 when its condition holds and 0 otherwise. All impedance terms have
-units \\[Ω/m\\].
+where ``[\\cdot]`` is 1 when its condition holds and 0 otherwise. The impedance terms are in
+\\[Ω/m\\].
 
 A stack whose bore holds members adds their loops, and each loop of its chain also includes
 the currents of the members. Inside such a loop, the conductors begin at the first conductor of

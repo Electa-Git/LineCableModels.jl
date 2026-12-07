@@ -18,12 +18,13 @@ P_{g,ij} = P_{g,ji} &= \\frac{s}{\\pi} \\int_0^\\infty
 ```
 
 where ``h_a > 0`` is the height of the conductor in the air, ``h_g > 0`` the depth of the
-buried conductor and ``x_{ij} = |x_i - x_j|`` their horizontal separation \\[m\\]. Both
-media keep their conduction and displacement currents and their material permeabilities.
-The longitudinal wavenumber ``\\Gamma_x`` is `buffers.Γx[]`, with
+buried conductor and ``x_{ij} = |x_i - x_j|`` their horizontal separation \\[m\\]. The
+formula includes the conduction and displacement currents and the material permeability of
+both media. The longitudinal wavenumber ``\\Gamma_x`` is `buffers.Γx[]`, with
 ``\\kappa_t^2 = \\hat{z}_t \\hat{y}_t - \\Gamma_x^2``. The formula gives the entries of a
-mixed pair alone, so other formulas fill the air and earth places. The integrals use the
-path of [`SommerfeldIntegral`](@ref) and the `integral` options of [`integrate`](@ref).
+mixed pair alone, and other formulas give those of the pairs in the air and in the earth.
+The integrals use the path of [`SommerfeldIntegral`](@ref) and the `integral` options of
+[`integrate`](@ref).
 
 The formula states each integral as a [`SommerfeldIntegral`](@ref) with
 ``\\kappa = (\\kappa_1, \\kappa_2)`` and ``y = x_{ij}``. Each term has these coefficients:

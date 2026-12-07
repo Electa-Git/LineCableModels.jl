@@ -8,18 +8,18 @@ $(TYPEDEF)
 
 Declare that a group places the wires of its strand inside its container. The packing is
 the contents of the [`Group`](@ref), around the round regions and the courses of round
-wires of the strand. `pack` gives each wire its outline in the container, and the regions
-of the wires take these outlines. In the resolved part each wire is the round wire at the
+wires of the strand. `pack` assigns each wire its outline in the container, and the regions
+of the wires have these outlines. In the resolved part each wire is the round wire at the
 centroid of its outline, with its lay of the round strand.
 
-The parameter `L` says which outlines the wires take. `Packing(part)` has `Circular`, and
-each wire keeps its radius. Where each wire lies within the container as its course
-places it, the wires keep their places. Where one wire crosses the container, each wire
-takes a new place, and no wire crosses another wire or the container.
+The parameter `L` is the kind of outline of the wires. `Packing(part)` has `Circular`, and
+each wire has its own radius. Where each wire lies within the container as its course
+places it, the wires stay at their places. Where one wire crosses the container, each wire
+moves to a new place, and no wire crosses another wire or the container.
 `Packing(layout, part)` has the type of a layout, such as
 [`PowerDiagram`](@ref), which gives the wires other outlines.
 
-A group without a packing moves nothing, and its contents lie within its container.
+In a group without a packing, the contents stay as declared and lie within its container.
 
 $(TYPEDFIELDS)
 """
@@ -43,10 +43,10 @@ end
 $(TYPEDSIGNATURES)
 
 Resolve a group that packs the wires of its strand into its container. The wires resolve
-as they lie in the round strand, and `pack` gives each its outline in the container.
-Where `pack` gives the wires other outlines than their own, the regions of the wires take
-them. The fill takes the container minus the outlines, and joins `regions` after the
-wires.
+as they lie in the round strand, and `pack` assigns each its outline in the container.
+Where `pack` gives the wires other outlines than their own, the regions of the wires have
+those outlines. The fill occupies the container minus the outlines, and it follows the
+wires in `regions`.
 
 # Returns
 

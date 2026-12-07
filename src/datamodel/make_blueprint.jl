@@ -1,7 +1,7 @@
 """
 $(TYPEDSIGNATURES)
 
-Return the cross-section of the one region that stands for a conductor. It is the outline
+Return the cross-section of the one region that represents a conductor. It is the outline
 `O` that the conductor declares, such as the container of the fill of a stranded conductor.
 `inner` is the part inside the conductor in its stack, or the outline of that part.
 
@@ -36,7 +36,7 @@ $(TYPEDSIGNATURES)
 Return the lumped circuit quantities, at direct current, of the conductors of one terminal
 in parallel. `S` gives their cross-sections and `media` their materials. `ℓ` gives their overlengths along their helices, `g` their geometric mean radii
 and `N` their turns per unit length. `tube` is the cross-section of the one conductor that
-stands for them.
+represents them.
 
 A conductor ``i`` of resistivity ``\\rho_i`` has the conductance
 ``G_i = A(S_i) / (\\rho_i \\ell_i)`` per unit length. Its share of the current is
@@ -112,7 +112,7 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Declare the region of the cross-section `S` that stands for a conductor of the resistance
+Declare the region of the cross-section `S` that represents a conductor of the resistance
 `R` per unit length and the geometric mean radius `g`. Its material is the
 [`equivalent_material`](@ref) of `S` for `R` and `g`.
 

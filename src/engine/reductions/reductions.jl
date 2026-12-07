@@ -56,9 +56,9 @@ end
 $(TYPEDSIGNATURES)
 
 Merge each other conductor of a bundle into the first conductor of its index, in the rows
-and columns of `matrix`. The conductors of a bundle share one voltage and carry its current
-together. For the pairs ``(i, j)`` of `pairs`, with ``i`` the first conductor of a bundle
-and ``j`` another one, the change of basis is
+and columns of `matrix`. The conductors of a bundle are at one voltage, and the current of
+the bundle is the sum of their currents. For the pairs ``(i, j)`` of `pairs`, with ``i`` the
+first conductor of a bundle and ``j`` another one, the change of basis is
 
 ```math
 M' = T M T^{\\mathsf{T}}, \\qquad T = I - \\sum_{(i, j)} e_j e_i^{\\mathsf{T}},
@@ -101,8 +101,8 @@ Factor the square matrix `A` in place into ``P A = L U``. ``L`` is unit lower tr
 ``U`` upper triangular. ``P`` holds the row interchanges that move the largest entry of each
 column to the diagonal. For a BLAS element type, LAPACK's `getrf!` writes the interchanges
 into the first `size(A, 1)` entries of `pivots`, and the factorization does not allocate.
-Any other element type takes Julia's generic LU of `lu!`, which allocates its own
-interchanges.
+For any other element type, the factorization is Julia's generic LU of `lu!`, which allocates
+its own interchanges.
 
 # Arguments
 
@@ -200,8 +200,8 @@ Allocate the arrays of the reductions of a computation: the Kron elimination by
 `m = length(kept)` and `e = length(eliminated)`, `M_r` has `m` rows and columns, `M_ee`
 `e`, `M_ke` `m` rows and `e` columns, `M_ek` `e` rows and `m` columns, and
 `identity` is the identity matrix of order `m`, each of `Complex{T}`. The integer vector
-`pivots` of `max(m, e)` entries serves each LU decomposition of a frequency, one after the
-other.
+`pivots` of `max(m, e)` entries is used by the LU decompositions of a frequency, one after
+the other.
 
 # Arguments
 
@@ -236,8 +236,8 @@ its rows and columns:
 \\bar{M}_{ij} = \\frac{1}{n} \\sum_{k = 0}^{n - 1} M_{i + k, j + k},
 ```
 
-with the indices taken cyclically, modulo ``n``. Each cyclic diagonal, the entries
-``(i, j)`` of one value of ``j - i`` modulo ``n``, takes the mean of its entries, so the
+with the indices taken cyclically, modulo ``n``. The entries of each cyclic diagonal, the
+entries ``(i, j)`` of one value of ``j - i`` modulo ``n``, are replaced by their mean, so the
 result is a circulant matrix.
 
 # Arguments

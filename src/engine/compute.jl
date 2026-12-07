@@ -42,8 +42,8 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Write the terms of the two media at one frequency into the base buffers. Medium ``t`` of
-`media` takes
+Write the terms of the two media at one frequency into the base buffers. The terms of medium
+``t`` of `media` are
 
 ```math
 \\hat{y}_t = \\frac{1}{\\rho_t} + s \\varepsilon_0 \\varepsilon_{r,t}, \\qquad
@@ -53,8 +53,8 @@ Write the terms of the two media at one frequency into the base buffers. Medium 
 where ``\\rho_t`` is the resistivity \\[Ω·m\\], and ``\\varepsilon_{r,t}`` and ``\\mu_{r,t}`` are
 the relative permittivity and permeability \\[dimensionless\\] of medium ``t``. The point of
 the prescribed wave has the longitudinal wavenumber ``\\Gamma_x`` that the formulation or its
-earth formulas prescribe, zero where none prescribes one. Each medium takes the transverse
-wavenumber with a positive real part,
+earth formulas prescribe, zero where none prescribes one. The transverse wavenumber of each
+medium is the root with a positive real part,
 
 ```math
 \\kappa_t = \\sqrt{\\hat{z}_t \\hat{y}_t - \\Gamma_x^2}.
@@ -94,8 +94,8 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Evaluate the insulator admittivity law selected by the formulation, which reads the frequency
-and not the temperature.
+Evaluate the insulator admittivity law selected by the formulation, which depends on the
+frequency and not on the temperature.
 
 # Arguments
 
@@ -138,8 +138,8 @@ validate(problem::LineParametersProblem, ::AbstractFormulation) = problem
 """
 $(TYPEDSIGNATURES)
 
-Allocate the coaxial computation arrays, and fill the equivalent earth at each frequency. Add the
-arrays of each formula from the distinct formulas of the formulation.
+Allocate the coaxial computation arrays, and fill the equivalent earth at each frequency. Add
+the arrays of each distinct formula of the formulation.
 
 # Arguments
 
@@ -338,22 +338,24 @@ end
 $(TYPEDSIGNATURES)
 
 Fill the admittivity and the impedivity of every region at one frequency, the terms that the
-engine provides to every formula. A conductor and a dielectric layer take their admittivity
-from [`admittivity`](@ref), by the laws of the formulation. Their impedivity is
-``\\hat{z} = s \\mu_0 \\mu_r``, and the dielectric interval of a conductor takes its permeability
-with the helical correction. The complex frequency is ``s = \\mathrm{j} 2 \\pi f`` \\[1/s\\].
+engine provides to every formula. The admittivity of a conductor or a dielectric layer is
+that of [`admittivity`](@ref), by the laws of the formulation. Their impedivity is
+``\\hat{z} = s \\mu_0 \\mu_r``, and the permeability of the dielectric interval of a conductor
+includes the helical correction. The complex frequency is ``s = \\mathrm{j} 2 \\pi f`` \\[1/s\\].
 The method of `to_buffer!` on the media writes the terms of the air and the equivalent
 earth, and the point of the prescribed wave.
 
 Above order 0, solve the image matrices of each interior, for the impedances and for the
-potentials, as [`impedance!`](@ref) gives them. The impedances take the orders 1 to the option
-`order` of the insulation-impedance formula. The potentials take the orders 1 to that of the
-shunt formula.
+potentials, as [`impedance!`](@ref) gives them. The image matrices of the impedances include
+the orders 1 to the option `order` of the insulation-impedance formula. Those of the
+potentials include the orders 1 to that of the shunt formula.
 
-The magnetic field uses one outward fold per member, through each conductor's surface impedances and each dielectric
-layer as a line. The bore folds them inward from the medium around the stack. A conductor presents zero to the
-electric field. For that field, each member folds its outer dielectric layers outward, and
-the bore folds its interior layers inward. One solve per field gives its image matrix.
+For the magnetic field, the impedance of each member is folded outward through the surface
+impedances of each conductor and through each dielectric layer as a line. The impedance of
+the bore is folded inward from the medium around the stack in the same way. A conductor
+presents zero to the electric field. For that field, the outer dielectric layers of
+each member are folded outward, and the interior layers of the bore inward. One solve per
+field gives its image matrix.
 
 Then write the matrices inside the cables, `Zin` by [`impedance!`](@ref) of the internal and
 insulation impedances and `Pin` by [`potential!`](@ref) of the shunt.
@@ -560,8 +562,8 @@ $(TYPEDSIGNATURES)
 
 Write the series impedances and shunt admittances of one frequency at the point that
 `buffers` holds: the longitudinal wavenumber `Γx` and the transverse wavenumber `earth.κ` of
-each medium. Move the terms of each formula to its block, and write the earth-return matrices.
-The conductor matrices add them to the matrices inside the cables,
+each medium. Write the terms of each formula into its block, and write the earth-return
+matrices. The conductor matrices are their sums with the matrices inside the cables,
 
 ```math
 Z_{ij} = Z_{\\mathrm{in}, ij} + Z_{g, c_i c_j}, \\qquad
@@ -578,8 +580,9 @@ Y = s P_{\\mathrm{r}}^{-1},
 where ``P_{\\mathrm{r}}`` is the reduced potential matrix \\[m/F\\]. Apply the ideal
 transposition after reduction when selected.
 
-The method leaves `Zin` and `Pin` as the frequency has them. One frequency takes any number of
-points, and it need not be a frequency of a problem.
+The method does not change `Zin` and `Pin`, which depend on the frequency alone. It can be
+called at any number of points of one frequency, and that frequency need not be one of a
+problem.
 
 # Arguments
 

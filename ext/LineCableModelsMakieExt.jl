@@ -2,21 +2,22 @@
     LineCableModelsMakieExt
 
 Draw the cross-section of a cable with Makie. `plot` draws a contour, an `AbstractShape`, a
-placed region, a cable design, a cable blueprint or a cable system as filled polygons. Each region takes the
-color of its material, and both axes have equal scale. The methods of `draw` take Makie's
-plot type `Poly` as the target. The other methods extend Makie's `plottype`,
-`convert_arguments`, `preferred_axis_attributes` and `to_color`. Coordinates are in \\[m\\].
+placed region, a cable design, a cable blueprint or a cable system as filled polygons. Each
+region has the color of its material, and both axes have equal scale. The methods
+of `draw` take Makie's plot type `Poly` as the target. The other methods extend Makie's
+`plottype`, `convert_arguments`, `preferred_axis_attributes` and `to_color`. Coordinates are
+in \\[m\\].
 
 A segment gives its end as a vertex. An arc or an elliptic arc gives the ends of its chords,
 their number per turn rounded up. A path joins the vertices of its curves, and a contour
 becomes a polygon whose interiors are its holes.
 
-A contour, an `AbstractShape` or a placed region plotted alone takes 256 chords per turn.
-The area of a circle is then 1.0e-4 below its exact value. A cable design, a cable blueprint
-or a cable system takes ``\\max(32, 128\\sqrt{r/R})`` chords per turn for an arc of radius
-``r``. The extent ``R`` is the support of the cable, the largest over the cables of a system.
-Every chord then lies at most ``3.0 \\times 10^{-4} R`` from its arc, and the area of the
-outermost circle is 4.0e-4 below its exact value.
+`plot` draws a contour, an `AbstractShape` or a placed region alone with 256 chords per
+turn. The area of a circle is then 1.0e-4 below its exact value. It draws a cable design, a
+cable blueprint or a cable system with ``\\max(32, 128\\sqrt{r/R})`` chords per turn for an
+arc of radius ``r``. The extent ``R`` is the support of the cable, the largest over the
+cables of a system. Every chord then lies at most ``3.0 \\times 10^{-4} R`` from its arc,
+and the area of the outermost circle is 4.0e-4 below its exact value.
 
 In a design, a blueprint or a system, a region occupies a hole of a perforated region when its
 cross-section equals that hole. A wire occupies its hole in the fill around it. The polygon of
@@ -24,11 +25,11 @@ the perforated region leaves out each hole that a region occupies. The plot draw
 perforated regions first and the other regions over them. With a translucent color, the fill
 shows through the region that occupies its hole.
 
-A material takes the color of its class, graded inside the class. The grade of a conductor
-is the logarithm of its resistivity, from 1.72e-8 Ω·m (copper) to 2.5e-7 Ω·m (steel). An
-insulator takes its relative permittivity, from 1 to 10, and a semiconductor the logarithm of
-its resistivity, from 1e-2 Ω·m to 1e4 Ω·m. Outside its range, a value takes the color of the
-nearer end. A keyword of `plot` replaces an attribute, as in
+The color of a material is that of its class, graded inside the class. The grade of a
+conductor is the logarithm of its resistivity, from 1.72e-8 Ω·m (copper) to 2.5e-7 Ω·m
+(steel). The grade of an insulator is its relative permittivity, from 1 to 10. The grade of
+a semicon is the logarithm of its resistivity, from 1e-2 Ω·m to 1e4 Ω·m. Outside its range,
+a value has the color of the nearer end. A keyword of `plot` replaces an attribute, as in
 `plot(design; color = :orange)`.
 """
 module LineCableModelsMakieExt
@@ -193,9 +194,9 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Return the `PlotSpec` of the placed region `placed`. Its polygon comes from `draw` and takes
-the color of the region's material. The stroke is black, of width 0.5. Coordinates are in
-\\[m\\].
+Return the `PlotSpec` of the placed region `placed`. Its polygon comes from `draw` and has
+the color of the region's material. The stroke is black, of width 0.5.
+Coordinates are in \\[m\\].
 """
 function Makie.convert_arguments(P::Type{<:Poly}, placed::CablePart)
     return PlotSpec(:Poly, draw(P, placed); color = placed.source.material,
@@ -207,7 +208,7 @@ $(TYPEDSIGNATURES)
 
 Return the `PlotSpec` of the placed `regions` of a subject of extent `R` \\[m\\]. It contains one
 polygon per region, from `draw`. The regions with a `PerforatedShape` come first, then the
-others, each in the order of `regions`. Each polygon takes the color of its region's
+others, each in the order of `regions`. Each polygon has the color of its region's
 material. The strokes are black, of width 0.5. Coordinates are in \\[m\\].
 """
 function Makie.convert_arguments(
@@ -246,7 +247,7 @@ $(TYPEDSIGNATURES)
 
 Return the `PlotSpec` of the regions of `system`, from `convert_arguments` of its placed
 regions. The extent is the largest support of the outlines of its designs \\[m\\]. Each
-cable then takes the chords that its design takes.
+cable then has the chords of its design.
 """
 function Makie.convert_arguments(P::Type{<:Poly}, system::CableSystem)
     return Makie.convert_arguments(P, system.regions,
@@ -257,7 +258,7 @@ end
 $(TYPEDSIGNATURES)
 
 Return the attributes of the axis of a contour, an `AbstractShape` or a placed region. The
-axes take equal scale, and the limits widen until the axis fills its place in the figure.
+axes have equal scale, and the limits widen until the axis fills its place in the figure.
 """
 function Makie.preferred_axis_attributes(
         ::Type{Axis}, ::Union{Contour, AbstractShape, CablePart})
@@ -268,8 +269,8 @@ end
 $(TYPEDSIGNATURES)
 
 Return the attributes of the axis of a cable design, a cable blueprint or a cable system,
-with the identifier `subject.id` as the title. The axes take equal scale, and the limits widen until the axis
-fills its place in the figure.
+with the identifier `subject.id` as the title. The axes have equal scale, and the limits
+widen until the axis fills its place in the figure.
 """
 function Makie.preferred_axis_attributes(
         ::Type{Axis}, subject::Union{CableDesign, CableSystem, CableBlueprint})
@@ -303,7 +304,7 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Return the color of a semiconductor: the colormap of `#596466` and `#997859` at the logarithm
+Return the color of a semicon: the colormap of `#596466` and `#997859` at the logarithm
 of its resistivity `rho` \\[Ω·m\\], from 1e-2 Ω·m to 1e4 Ω·m.
 """
 function Makie.to_color(material::Material{<:Real, :semicon})

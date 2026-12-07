@@ -34,7 +34,7 @@ struct Region{T <: Real, P <: Union{AbstractPrimitive{T}, Offset{T}}, M <: Mater
     tag::Symbol
     "Declared cross-section: a primitive, or an offset from the outline of the part inside."
     primitive::P
-    "Material of the region. Its class tells whether the region conducts."
+    "Material of the region. Its class determines whether the region conducts."
     material::M
 end
 
@@ -164,7 +164,7 @@ $(TYPEDEF)
 
 Assign the conductive regions of a part to one terminal, which its name identifies within
 its scope. The regions of one terminal form one node of the circuit. A terminal around a part
-takes the conductive regions of every terminal inside it, the copies of a repeat included,
+includes the conductive regions of each terminal inside it, the copies of a repeat included,
 and the parts of one name in one scope share one terminal.
 
 A terminal can list the dielectric layers of its conductor with it, in a [`Stack`](@ref).
@@ -305,7 +305,7 @@ on its course. Each copy is a scope: the terminals declared in the part are dist
 terminals in every copy. A copy of a part other than a region is a sub-cable of the design.
 The outline of the copies is the circle about the center that contains them.
 
-A resolved repeat keeps one copy in its own frame. Its pattern then lists the placements of
+A resolved repeat stores one copy in its own frame. Its pattern then lists the placements of
 the copies.
 
 $(TYPEDFIELDS)
@@ -563,7 +563,7 @@ The helix has the [`pitch`](@ref) and [`overlength`](@ref) at that radius, the p
 by the direction of the helix. A copy at the radius 0 lies straight, with an infinite pitch
 and an overlength of 1.
 
-A lay over one region declares a laid conductor by the one region that stands for its
+A lay over one region declares a laid conductor by the one region that represents its
 metal. The resistance of the region includes the overlength of the metal, and the helix
 gives the turns of its current per unit length. A helix that a lay ratio or a lay angle
 declares gives them at the outer radius of the region.
@@ -574,7 +574,7 @@ struct Lay{T <: Real, R <: Union{Repeat{T}, Region{T}, CablePart{T}},
     H <: Helix{<:Union{LayRatio{T}, Pitch{T}, LayAngle{T}}, T}} <: AbstractCablePart{T}
     "Helix that the copies follow."
     helix::H
-    "Repeat whose copies the helix lays, or the one region that stands for a laid conductor."
+    "Repeat whose copies the helix lays, or the one region representing a laid conductor."
     part::R
 end
 
@@ -599,12 +599,13 @@ resolve(rows::NamedTuple, scope::Vector{Int}, lay::Lay) = resolve(rows, scope, l
 $(TYPEDEF)
 
 Gather the primitives of one conductor, or of one dielectric layer, in a container and fill
-the space between them with a material. The [`Terminal`](@ref) of a conductor stands around
-its group, and a group contains no terminal. The fill region declares the container as its
+the space between them with a material. The [`Terminal`](@ref) of a conductor encloses its
+group, and a group contains no terminal. The fill region declares the container as its
 primitive. The primitive is the container itself, or an offset from the outline of the part
-before the group in its stack. The fill takes the container without the outlines of the
-outermost regions of its contents, those that lie inside no other content's outline. The
-design refuses an empty hollow inside such an outline as a gap.
+before the group in its stack. The fill occupies the container without the outlines of the
+outermost regions of its contents, those that lie inside no other content's outline.
+[`build`](@ref) throws `DomainError` for an empty hollow inside such an outline, as for a
+gap.
 
 The container is a primitive or a resolved cross-section. Its outline is the outline of the
 group, and `⊆` tests whether each content lies within it.
@@ -640,9 +641,9 @@ The components lie apart from each other and outside the part inside the enclosu
 
 The fill region declares the container as its primitive. The primitive is the container
 itself, or an offset from the outline of the part before the enclosure in its stack. The
-fill takes the container without the outlines of the outermost regions of its components,
-those that lie inside no other outline. The design refuses an empty hollow inside such an
-outline as a gap.
+fill occupies the container without the outlines of the outermost regions of its
+components, those that lie inside no other outline. [`build`](@ref) throws `DomainError`
+for an empty hollow inside such an outline, as for a gap.
 
 The container is a primitive or a resolved cross-section. Its outline is the outline of the
 enclosure, and `⊆` tests whether each component lies within it.
@@ -709,10 +710,10 @@ end
 $(TYPEDSIGNATURES)
 
 Resolve the fill of a group around its contents, or of an enclosure around its components.
-The fill takes its container minus the contents' outlines. The holes are the outlines of
-the outermost regions of the contents, and the resolved contents say which regions those
-are. Each region of the contents lies within the container, by `⊆`. The placed fill joins
-`regions` after its contents.
+The fill occupies its container minus the contents' outlines. The holes are the outlines of
+the outermost regions of the contents, and the resolved contents identify
+those regions. Each region of the contents lies within the container, by `⊆`. The placed fill
+follows its contents in `regions`.
 
 # Returns
 

@@ -71,7 +71,7 @@ formulation.
 - `workers`: number of Gmsh and GetDP processes at once.
 - `solver_threads`: number of BLAS and OpenMP threads of each GetDP process.
 - `keep_run_directory`: whether to keep the run directory.
-- `trace`: whether the result keeps `Z` \\[Ω/m\\] and `P` \\[m/F\\] by terminal, as they
+- `trace`: whether the result stores `Z` \\[Ω/m\\] and `P` \\[m/F\\] by terminal, as they
   are before the reductions.
 - `gmsh_verbosity`: Gmsh's `-v` level, from 0 to 5.
 - `getdp_verbosity`: GetDP's `-v` level, from 0 to 5.

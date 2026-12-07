@@ -648,9 +648,9 @@ its submodules, from `src/<root module>.jl`, and on each module of `extensions`,
   `Consumer.implicit` inside `Consumer`.
 
 Each check reports only the first module that fails it, in the root module and its
-submodules, and in each extension. A second module that fails the same check shows once the
-first passes it. ExplicitImports cannot analyze a module that includes a computed path, and
-such a module stops the guard with an error.
+submodules, and in each extension. A second module that fails the same check is reported
+once the first passes it. ExplicitImports cannot analyze a module that includes a computed
+path, and such a module stops the guard with an error.
 
 # Failure it prevents
 
@@ -866,7 +866,7 @@ end
 
 Each definition of a method named `validate`, short or long, qualified or not. The count
 of the methods that fail goes under the key `"<file>"`. The guard reads the spelling of
-the source and resolves no binding. A method passes when it meets these four conditions.
+the source and resolves no binding. A method passes when it meets each of these conditions.
 
 - Its first positional argument has a name: the subject. A default value does not hide
   the name, and a keyword argument is not positional.
@@ -1191,7 +1191,7 @@ Repeated access names: the field accesses of `files` whose base has the name of 
 
 Each access `x.x` or `x.:x` whose base is a name and whose field has the same name, counted
 per file under the key `"<file>"`. A chain counts when its first field repeats its base, as
-in `x.x.y`, and the base can stand in parentheses, as in `(x).x`. The guard reads the
+in `x.x.y`, and the base can be written in parentheses, as in `(x).x`. The guard reads the
 spelling and resolves no binding. A module and its member of the same name, `Foo.Foo`,
 count. An assignment to such a field, quoted code and an interpolation in a string count
 too.
@@ -1988,11 +1988,11 @@ in a constant, a parameter passed on to another call, or a keyword written `f(x;
 
 # Failure it prevents
 
-A method that branches on a parameter that every call gives as a literal has one
-computation per literal under one signature. Its name then applies in several ways, and
-dispatch does not see the choice that each call writes. The Gmsh extension takes its
-backend as a type: `make_getdp` of a `FieldModel` in `ext/LineCableModelsGmshExt/getdp.jl`
-takes `options::ComputationOptions{GmshBackend}`.
+A method that branches on a parameter that every call gives as a literal has one computation
+per literal under one signature. Its name then applies in several ways, and dispatch does
+not distinguish the choice that each call writes. The Gmsh extension takes its backend as a type:
+`make_getdp` of a `FieldModel` in `ext/LineCableModelsGmshExt/getdp.jl` takes
+`options::ComputationOptions{GmshBackend}`.
 
 # Exemptions
 
@@ -2278,7 +2278,7 @@ end
     absences(files, directory, waivers)
 
 Decisions by absence: the places where the code of `files` tests `nothing` or `missing`, or
-lets one enter a function.
+passes one to a function.
 
 # Measures
 
@@ -2312,17 +2312,17 @@ under the key `"waiver | <file> | <text> | stale"`, with the count 1.
 
 # Failure it prevents
 
-A `nothing` that enters a function and switches what it does makes two functions of one
-name, and dispatch does not see the branch. A made-up value of the result's type, such as
-a record of zeros, is one that each reader must test before it computes.
-`compartments(shape)` in the Gmsh extension declares `::Union{Nothing, NamedTuple}`, and
-its two callers test the result where they call it.
+A `nothing` passed to a function that switches on it makes two functions of one name, and
+dispatch does not select the branch. A made-up value of the result's type, such as a record
+of zeros, is one that each reader must test before it computes. `compartments(shape)` in the
+Gmsh extension declares `::Union{Nothing, NamedTuple}`, and its two callers test the result
+where they call it.
 
 # Exemptions
 
 The guard does not count a comparison with `nothing`, a call of `isnothing` or a call of
 `something` on the result of a function that declares `nothing`. For the two calls, the
-operand is the first argument. A function declares `nothing` in one of two ways:
+operand is the first argument. A function declares `nothing` in either of these ways:
 
 - A method of it has a return annotation that is a `Union` naming `Nothing`, as
   `pack(outline, places, radii)::Union{Nothing, Vector{NTuple{2, T}}} where {T}`. That
@@ -2362,7 +2362,7 @@ Find what the absent value decides at that place.
 The empty set and a quantity at its limit, such as `Inf` for a distance that never
 degenerates, are values of the domain. Do not write a value of the result's type for
 "none", such as a record of zeros or a tuple with its ends reversed. Each reader then
-tests it, and this guard does not read it. Bring the hit to the maintainers when a vacant
+tests it, and this guard does not detect it. Bring the hit to the maintainers when a vacant
 part has no type of its own, since the maintainers name types. Do the same for a function
 of Julia outside the eight, and for a form in the code without the failure.
 
@@ -3014,7 +3014,7 @@ The guard does not read a parameter, a keyword, a loop variable, a field, a type
 
 A definition under a reserved name is a second copy of the quantity or of the operation. A
 local `μ0 = 4π * 1e-7` in a formula is a second value of μ₀, and a change of the constant
-does not reach it. `src/engine/earthreturn/ametani2009.jl` writes `s * μ₀ / (2π)` with the
+does not change it. `src/engine/earthreturn/ametani2009.jl` writes `s * μ₀ / (2π)` with the
 constant of `src/engine/constants`.
 
 # Exemptions
@@ -3123,7 +3123,7 @@ its digits.
 
 The guard reads the numeric literals of each file of `files` outside `home`, a directory
 under `directory`. `architecture.jl` passes the files of `src/` and `ext/`, and the home of
-`ε₀` in `VOCABULARY`, `src/engine/constants`. A fingerprint is one of two forms.
+`ε₀` in `VOCABULARY`, `src/engine/constants`. A fingerprint has one of these forms.
 
 - A literal whose digits before its exponent contain `8854187` from ε₀, `125663706` from
   μ₀ or `299792458` from the speed of light. `2.99792458e8`, `1.25663706212e-6` and
@@ -3366,9 +3366,9 @@ written. A statement `x || throw(…)` or `x && throw(…)` drops out, `error` a
 included. A copy with every name changed is still a copy.
 
 The guard takes every body of at least `BODY_TOKENS` tokens as a reference, in any module. A
-candidate is any other body, short or long, that neither lies inside the reference nor holds
-it. It counts when its runs of `SHINGLE` tokens contain `share` of the distinct runs of the
-reference.
+candidate is any other body, short or long, that neither lies inside the reference nor
+contains it. It counts when its runs of `SHINGLE` tokens contain `share` of the distinct
+runs of the reference.
 
 The key is `"<file> | <candidate> ~ <reference>"`, with the file of the candidate. A body
 goes under the name of its function, and under `anonymous` for an anonymous function and for
@@ -3396,7 +3396,7 @@ have fewer than `BODY_TOKENS` tokens. The largest has 87: the constructor
 # Failure it prevents
 
 A computation written in two bodies is two implementations of one concept, and a fix of one
-body does not reach the other. `section(x::PerforatedShape, …)` in
+body does not change the other. `section(x::PerforatedShape, …)` in
 `ext/LineCableModelsGmshExt/geometry.jl` returns `section(x.outer, …)`: a perforated region
 takes the mesh parameters of its outer region by a call, with no copy of that body.
 
@@ -3412,9 +3412,9 @@ takes the mesh parameters of its outer region by a call, with no copy of that bo
   has its own integral.
 - An entry whose `file` matches no path of `files`, which the guard does not judge stale.
 
-An admission takes both bodies of the pair. A pair in which one body lacks the `text` of an
-entry or lies outside the files of its `file` counts. So does a pair of constructors, and an
-anonymous function that repeats a body outside the body around it.
+An entry covers a pair only when both bodies match it. A pair in which one body lacks the
+`text` of an entry or lies outside the files of its `file` counts. So does a pair of
+constructors, and an anonymous function that repeats a body outside the body around it.
 
 # Response to a hit
 
@@ -3506,11 +3506,11 @@ another table of a section, such as `lifts` or `formulas`.
 
 # Failure it prevents
 
-A name that the register does not list enters a module with no meaning written for it. It
-can give a second name to a concept that has one. A line for a name without a definition
-gives a meaning to nothing. `register.Commons.public` in `test/architecture/names.toml`
-gives `nominal` one meaning, the nominal value of a quantity, for its methods in Commons and
-in the extensions.
+A name that the register does not list is defined in a module with no meaning written for
+it. It can give a second name to a concept that has one. A line for a name without a
+definition gives a meaning to nothing. `register.Commons.public` in
+`test/architecture/names.toml` gives `nominal` one meaning, the nominal value of a quantity,
+for its methods in Commons and in the extensions.
 
 # Exemptions
 
@@ -3528,8 +3528,8 @@ maintainers'.
   that function or type. Where it fits a function of Base or of another package, make it a
   method of that function. Otherwise bring the hit to the maintainers, who give the name and
   its meaning.
-- `stale`: a name leaves the register with its definition. Where the change removed the
-  definition, remove its line.
+- `stale`: a name is removed from the register with its definition. Where the change removed
+  the definition, remove its line.
 - `twice`, `meaning`, a difference of visibility and `stale module`: bring the hit to the
   maintainers, who keep `names.toml`.
 
@@ -3610,7 +3610,7 @@ a field, a default or a destructuring assignment.
 The name of a function defined inside a body is local to that body, and its module does not
 bind it. The register of names,
 `test/architecture/names.toml`, does not list it, and `register_differences`, which reads
-the bindings of each module, does not see it.
+the bindings of each module, does not find it.
 `initialize_buffers(formulation, problem, input)` passes its anonymous function to `foldl`,
 as in `foldl((buffers, formula) -> initialize_buffers(formula, input, buffers), …)`.
 
@@ -4156,7 +4156,7 @@ For a field, find what it stores.
   abstract type of those values. `Region{T, P, M}` types its cross-section and its
   material that way.
 - One of a few behaviors that a method selects: make it a parameter with no field.
-  `Packing{L, T, P}` says with `L` which outline its wires take.
+  `Packing{L, T, P}` selects with `L` the outline of its wires.
 
 For a constructor, give each positional argument the type of the values that it accepts. A
 struct without type parameters that stores a field declares an inner constructor.
@@ -4404,8 +4404,8 @@ each term with its role. `is`, `has` and the marker `abstract` are terms too.
 
 Each check counts a name once, under the key
 `"<check> | <kind> | <module> | <name> | <detail>"`. An example is
-`"verbs | function | Earth | compute | compute"`. The module of the root drops out of the
-key, and so does a missing detail.
+`"verbs | function | Earth | compute | compute"`. The module of the root is omitted from the
+key, and so is a missing detail.
 
 - `terms`: the name splits into terms in exactly one way among its splits with the fewest
   terms. A term matches one chunk, a piece between `_` and case changes, or several chunks

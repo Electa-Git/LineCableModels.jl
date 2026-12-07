@@ -32,7 +32,7 @@ The modified Bessel recurrences are equation 10.29.1 of the NIST Digital Library
 Mathematical Functions. The ordinary Bessel recurrence is equation 10.6.1.
 The absolute value has a cusp at ``x = 0`` for ``I^s_\\nu`` and at ``y = 0`` for ``J^s_\\nu``.
 `besselix` and `besseljx` evaluate the absolute value through the number type's own `abs`.
-A scaled function times the factor that removes its scaling keeps the derivative of the
+A scaled function times the factor that removes its scaling has the derivative of the
 unscaled function.
 
 In dual expansions, ``z - z_0`` and differences of absolute values have the value zero
@@ -43,7 +43,7 @@ higher order follow.
 The internal impedance `:schelkunoff1934`, the direct and image means of the earth-return
 formulas and the cable states of `:martins2026` pass a complex argument. So do the closed
 forms of `:pollaczek1926`, `:papadopoulos2010`, `:saad1996` and `:xue2018`. The integrals of
-`:martins2026` call `besseljx` with the real argument ``r \\lambda``, which takes the rules
+`:martins2026` call `besseljx` with the real argument ``r \\lambda``, which uses the rules
 that ForwardDiff defines for these functions on a real dual.
 """
 module LineCableModelsForwardDiffExt

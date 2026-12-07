@@ -23,7 +23,7 @@ Main.MeasurementsExt
 
 The ForwardDiff extension gives the derivatives of the line parameters with respect to the
 inputs, by the dual numbers of [ForwardDiff.jl](https://github.com/JuliaDiff/ForwardDiff.jl).
-`using ForwardDiff` loads the extension. The data model and the problem take dual numbers,
+`using ForwardDiff` loads the extension. The data model and the problem accept dual numbers,
 such as a dimension, a material property or an earth property. The computation then returns
 `Z` and `Y` with dual real and imaginary parts.
 
@@ -35,9 +35,9 @@ Main.ForwardDiffExt
 
 The IntervalArithmetic extension encloses the Bessel functions on an interval argument, with
 the ball arithmetic of [Arblib.jl](https://github.com/kalmarek/Arblib.jl).
-`using IntervalArithmetic, Arblib` loads the extension. Kernel branches and integration
-breakpoints decide on the midpoint of an interval. A computation with interval inputs takes
-the branches and the breakpoints of its midpoints.
+`using IntervalArithmetic, Arblib` loads the extension. The branch of each kernel and the
+breakpoints of each integration are those of the computation at the midpoints of the interval
+inputs.
 
 ```@docs
 Main.IntervalArithmeticExt
@@ -46,19 +46,19 @@ Main.IntervalArithmeticExt
 ## Uncertain inputs
 
 Uncertain values, of type `Measurement`, are accepted for any number of the data model and of
-the problem, such as a material property, a dimension of a cable design, a placement in the
-system, a property of the earth or the operating temperature. The number type `T` of a design is a `Measurement` when any of
-its numbers is uncertain, and the problem promotes its numbers to the same type. In this
+the problem. These numbers include a material property, a dimension of a cable design, a
+placement in the system, a property of the earth and the operating temperature. The number type `T` of a
+design is a `Measurement` when any of its numbers is uncertain, and the numbers of the problem
+are promoted to the same type. In this
 case, the computation returns `Z` and `Y` with uncertain real and imaginary parts.
 
 The correlations between results that depend on the same uncertain input are retained by
 Measurements. Wires that share the same uncertain radius give correlated line
-parameters, and the test suite verifies that one uncertain radius shared by two wires
-gives √2 times the uncertainty obtained with two independent radii of the same value.
+parameters.
 
 ## Deterministic controls
 
-- Γ and the other options are controls of the formulation or of the backend, and take
+- Γ and the other options are controls of the formulation or of the backend, and accept only
   deterministic values. A `Measurement` value given to an option throws a `MethodError` when
   the record of options is built.
 - The finite-element backend computes the nominal problem and returns a result without

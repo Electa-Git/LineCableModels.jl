@@ -73,15 +73,15 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Return the root ``a`` of ``\\lambda^2 + \\kappa^2`` on the sheet that the path of a
-[`SommerfeldIntegral`](@ref) needs. Inside the circle ``|\\lambda| = |\\kappa|``, ``a`` is the root
+Return the root ``a`` of ``\\lambda^2 + \\kappa^2`` on the sheet of the path of a
+[`SommerfeldIntegral`](@ref). Inside the circle ``|\\lambda| = |\\kappa|``, ``a`` is the root
 nearer in direction to ``\\kappa``, and it is ``\\kappa`` at ``\\lambda = 0``. Outside the circle,
 ``a`` is the root nearer in direction to ``\\lambda``, and ``a / \\lambda`` approaches 1 at the far end.
 A zero ``\\kappa`` gives ``a = \\lambda``.
 
 The circle passes through the branch points ``\\pm\\mathrm{j}\\kappa``. The root of the disk and
 the root of the far end agree on its half with ``\\operatorname{Re}(\\lambda / \\kappa) > 0``. The
-choice reads nominal values.
+choice uses nominal values.
 
 # Arguments
 
@@ -116,10 +116,10 @@ Beyond it the coordinate is ``\\lambda = \\lambda_0 + \\zeta (u - |\\lambda_0| /
 leg has its own Jacobian.
 
 The quadrature subdivides at points of the coordinate ``u``. Each nonzero breakpoint
-contributes half, once, and twice its value. The knee is one more point. Each branch point
-and each nonzero pole contributes up to five positive points around its projection on the leg
-from the knee. For one behind the knee the points lie around the nearest point of the leg
-to the knee.
+contributes the points at half, once and twice its value. The knee is one more point. Each
+branch point and each nonzero pole contributes up to five positive points around its
+projection on the leg from the knee. For one behind the knee the points lie around the
+nearest point of the leg to the knee.
 
 Bridge gaps by factors of four, divide points by ``|\\zeta|``, include zero and one, then
 sort and remove duplicates. Map each point ``u_b`` to ``t_b = u_b / (1 + u_b)`` in ``[0, 1)``
@@ -134,10 +134,10 @@ the leg to the knee, of direction ``\\theta_a``, the geometric weight
 e^{\\left(x |\\sin\\theta_a| - h \\cos\\theta_a\\right) |\\lambda_0|}.
 ```
 
-The method refuses a path whose factor exceeds ``\\mathrm{rtol} / \\epsilon``, the digits that the
-relative tolerance leaves above the machine epsilon ``\\epsilon``.
+The method throws for a path whose factor exceeds ``\\mathrm{rtol} / \\epsilon``, the digits
+that the relative tolerance leaves above the machine epsilon ``\\epsilon``.
 
-The exponent of a term takes each root in the form
+In the exponent of a term, each root is evaluated in the form
 
 ```math
 a_t - \\lambda = \\frac{\\kappa_t^2}{a_t + \\lambda},
@@ -413,7 +413,7 @@ integrand values use `Complex{T}`.
 
 # Arguments
 
-- `SommerfeldIntegral`: integral type whose arrays the computation needs.
+- `SommerfeldIntegral`: integral type whose arrays are allocated.
 - `Val(:quad)`: adaptive quadrature method tag.
 - `T`: numerical type of the formula.
 - `buffers`: arrays already allocated.
@@ -504,9 +504,9 @@ and ``\\lambda_2 = -\\mathrm{j}\\kappa_2`` of the second. It passes below ``\\la
 wavenumbers with a positive real part. Otherwise ``\\theta`` is the mean of the limits.
 
 Where no ray lies between the limits, the path has a knee. This happens for wavenumbers off
-their principal roots. The branch point nearer the origin then has its direction at or beyond
-that of the farther one. Or its direction lies beyond the limit of the geometric weight. The
-path leaves the origin at
+their principal roots. The direction of the branch point nearer the origin is then at or
+beyond that of the farther one, or beyond the limit of the geometric weight. The path leaves
+the origin at
 
 ```math
 \\theta_a = \\frac{1}{2} \\left(\\max\\left(\\max_p \\arg p, 0\\right) + \\frac{\\pi}{2}\\right),
@@ -537,12 +537,13 @@ The branch points are ``\\pm\\mathrm{j}\\kappa_t`` of the two media. A factor
 \\lambda_p = \\pm\\sqrt{\\frac{d_2^2 \\kappa_2^2 - d_1^2 \\kappa_1^2}{d_1^2 - d_2^2}}.
 ```
 
-A candidate ``p`` is a pole where the factor vanishes on the roots [`a`](@ref) at ``p``. Each of the two candidates has its own test.
+A candidate ``p`` is a pole where the factor vanishes on the roots [`a`](@ref) at ``p``. Each
+of the two candidates is tested.
 
 Such a factor also gives the scales ``|\\kappa_2 d_2 / d_1|`` and ``|\\kappa_1 d_1 / d_2|``. For
 any other factor these entries are zero. The breakpoints are the magnitudes ``|\\kappa_t|`` and
-the scales of the factors. The reciprocal geometric decay is one more breakpoint. Use nominal
-values for all decisions.
+the scales of the factors. The reciprocal geometric decay is one more breakpoint. The
+choices of the path use nominal values.
 
 # Arguments
 

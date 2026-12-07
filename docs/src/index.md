@@ -25,8 +25,8 @@ temperature and the frequencies of interest, and by a formulation, which selects
 - **High-fidelity cable modeling.** Detailed representation of solid and stranded conductors,
   with round wires or rectangular strands laid on helices, semicon screens, insulation layers,
   sheaths, beddings, armors of round wires, jackets and fillers. Any number of cables can be
-  placed in the same cross-section to form a cable system. A group can press the round wires
-  of its strand into its container, and each wire keeps its area.
+  placed in the same cross-section to form a cable system. The round wires of a strand can be
+  pressed into their container, with the area of each wire preserved.
 - **Equivalent tubular representation.** Each terminal of a cable is represented by an
   equivalent tubular conductor that preserves the DC resistance and the geometric mean radius
   of its regions, including the overlength of the round wires and rectangular strands laid on
@@ -55,7 +55,7 @@ temperature and the frequencies of interest, and by a formulation, which selects
 - **Modes of propagation.** With a formula in the slot `modes`, the computation returns the
   propagation constant and the current eigenvectors of each mode. It also returns the
   characteristic admittance and the propagation of the currents along the line. Where the
-  earth formulas prescribe no wavenumber, each mode solves the modal equation with its own Γ.
+  earth formulas prescribe no wavenumber, the modal equation is solved for the Γ of each mode.
 - **Analytical and FEM solutions.** The same problem is solved by the analytical coaxial
   formulation of the package, which combines the closed-form internal impedances of the
   tubular conductors with the earth-return integrals, or by the finite-element backend, which
@@ -78,8 +78,6 @@ Then, in your Julia code, import the package:
 ```julia
 using LineCableModels
 ```
-
-The extension modules are loaded with the packages they build on, as described below.
 
 ## Extension modules
 
@@ -116,28 +114,14 @@ or an earth property. The `Z` and `Y` of the computation have dual real and imag
 
 `using IntervalArithmetic, Arblib` loads the extension for interval inputs. It encloses
 the Bessel functions on an interval argument with the ball arithmetic of Arblib.jl. The
-[uncertainty quantification guide](uncertainty.md) describes the branches and the breakpoints
-that a computation with interval inputs takes.
+[uncertainty quantification guide](uncertainty.md) describes how the branches and the
+breakpoints of a computation with interval inputs are selected.
 
 ### Makie.jl
 
 A Makie backend, such as `using CairoMakie`, loads the extension that draws the cross-section.
 It adds methods of `plot` for designs, blueprints and systems. The
 [gallery](gallery.md) draws each of its designs with them.
-
-## Work in progress
-
-Many further features have already been prototyped, tested and validated in the development
-versions of the package, and are being progressively migrated to the stable release. These include:
-
-- **Cable components.** Rectangular armor wires.
-- **Line and cable constants.** DC and AC parameters of cable designs.
-- **Parametric studies.** Parameter grids, Monte Carlo evaluation, observables, reports and
-  tables.
-- **Interfaces and libraries.** Export to ATPDraw, PSCAD and TRALIN, material and cable
-  libraries, saving and loading.
-- **Finite element tools.** Resuming of runs, mesh reuse, export to ONELAB, field maps and the
-  GMRES solver.
 
 ## User statistics
 

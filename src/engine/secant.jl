@@ -2,7 +2,7 @@
     secant(f, x₀, x₁, P = (x, y) -> y; rtol, max_evals)
 
 Return a zero of `f` by the secant method. From the two initial values `x₀` and `x₁`, each
-iterate is the root of the line through the last two points, which `P` takes:
+iterate is the image under `P` of the root of the line through the last two points:
 
 ```math
 y_{n+1} = x_n - f(x_n) \\frac{x_n - x_{n-1}}{f(x_n) - f(x_{n-1})}, \\qquad
@@ -18,8 +18,8 @@ The method ends where it is at most `rtol`, where ``f(x_n) = 0``, where the line
 - `f`: the function. It gives its value at a point, or `nothing` at a point where it has no
   value.
 - `x₀`, `x₁`: the initial values.
-- `P`: the iterate that the method takes for a step from a point to the root of the line, or
-  `nothing` where it takes none.
+- `P`: the function that gives the iterate of a step from a point and the root of the line.
+  It returns `nothing` where the step has no iterate.
 - `rtol`: the largest relative step at a zero.
 - `max_evals`: the largest number of evaluations of `f`.
 
