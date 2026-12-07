@@ -30,31 +30,31 @@ result.terminals</code></pre><pre class="documenter-example-output"><code class=
  &quot;cable:2:core&quot;
  &quot;cable:3:core&quot;</code></pre><p>Positive-sequence impedance and admittance at every frequency:</p><pre><code class="language-julia hljs">z1 = result.Z[1, 1, :] .- result.Z[1, 2, :] # [Ω/m]
 y1 = result.Y[1, 1, :] .- result.Y[1, 2, :] # [S/m]</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">50-element Vector{ComplexF64}:
-  1.3583144343354782e-28 + 9.379412658051064e-8im
+  2.7166288686709564e-28 + 9.379412658051064e-8im
   -1.086651547468383e-27 + 1.8758825316102127e-7im
-                     0.0 + 2.813823797415318e-7im
-                     0.0 + 3.7517650632204254e-7im
-  2.7166288686709558e-27 + 4.689706329025531e-7im
- -1.8619993899927264e-64 + 5.627647594830636e-7im
- -1.1409841248418013e-26 + 6.565588860635743e-7im
-   4.346606189873532e-27 + 7.503530126440851e-7im
-  -2.933959178164633e-26 + 8.441471392245957e-7im
-  -7.174648137343063e-42 + 9.379412658051062e-7im
+ -1.6299773212025738e-27 + 2.8138237974153187e-7im
+   2.173303094936766e-27 + 3.7517650632204254e-7im
+   5.433257737341912e-27 + 4.689706329025531e-7im
+   6.519909284810292e-27 + 5.627647594830636e-7im
+  -7.606560832278675e-27 + 6.565588860635743e-7im
+  -4.346606189873532e-27 + 7.503530126440851e-7im
+  -1.955972785443089e-26 + 8.441471392245955e-7im
+  -7.652910802923593e-42 + 9.379412658051062e-7im
                          ⋮
-   3.651149199493764e-25 + 3.9393533163814465e-6im
-   3.738081323291235e-25 + 4.033147442961956e-6im
+   5.476723799240648e-25 + 3.9393533163814465e-6im
+  1.8690406616456174e-25 + 4.033147442961956e-6im
    3.825013447088709e-25 + 4.126941569542469e-6im
-  1.9559727854430883e-25 + 4.220735696122977e-6im
- -1.9994388473418222e-25 + 4.314529822703487e-6im
-    4.08580981848112e-25 + 4.408323949284e-6im
-   6.259112913417881e-25 + 4.502118075864509e-6im
-   4.259674066076058e-25 + 4.5959122024450204e-6im
+  1.9559727854430885e-25 + 4.220735696122977e-6im
+  1.9994388473418226e-25 + 4.314529822703488e-6im
+   -2.04290490924056e-25 + 4.408323949284e-6im
+   8.345483884557174e-25 + 4.502118075864509e-6im
+  2.1298370330380286e-25 + 4.5959122024450204e-6im
   -2.173303094936765e-25 + 4.68970632902553e-6im</code></pre><p>Resistance, inductance and capacitance at 50 Hz:</p><pre><code class="language-julia hljs">ω = 2π * result.frequencies[1] # [rad/s]
-(R1 = real(z1[1]), L1 = imag(z1[1]) / ω, C1 = imag(y1[1]) / ω) # [Ω/m], [H/m], [F/m]</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">(R1 = 5.3110788077939954e-5, L1 = 3.107488745975523e-7, C1 = 2.9855597756550394e-10)</code></pre><h2 id="Resistance-at-the-harmonics"><a class="docs-heading-anchor" href="#Resistance-at-the-harmonics">Resistance at the harmonics</a><a id="Resistance-at-the-harmonics-1"></a><a class="docs-heading-anchor-permalink" href="#Resistance-at-the-harmonics" title="Permalink"></a></h2><p>The positive-sequence resistance increases with the harmonic order <span>$h$</span>, through the skin effect in the core and the currents induced in the grounded screens. The output below gives the ratio of the resistance at the harmonics 5, 7, 11, 13, 25 and 50 to the resistance at 50 Hz. Beside it stands <span>$\sqrt{h}$</span>, the growth of the resistance of a conductor whose skin depth is small against its radius.</p><p>Resistance at selected harmonics relative to 50 Hz:</p><pre><code class="language-julia hljs">[(h = h, ratio = real(z1[h]) / real(z1[1]), sqrt_h = sqrt(h))
+(R1 = real(z1[1]), L1 = imag(z1[1]) / ω, C1 = imag(y1[1]) / ω) # [Ω/m], [H/m], [F/m]</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">(R1 = 5.311078807793993e-5, L1 = 3.107488745975521e-7, C1 = 2.9855597756550394e-10)</code></pre><h2 id="Resistance-at-the-harmonics"><a class="docs-heading-anchor" href="#Resistance-at-the-harmonics">Resistance at the harmonics</a><a id="Resistance-at-the-harmonics-1"></a><a class="docs-heading-anchor-permalink" href="#Resistance-at-the-harmonics" title="Permalink"></a></h2><p>The positive-sequence resistance increases with the harmonic order <span>$h$</span>, through the skin effect in the core and the currents induced in the grounded screens. The output below gives the ratio of the resistance at the harmonics 5, 7, 11, 13, 25 and 50 to the resistance at 50 Hz. Beside it stands <span>$\sqrt{h}$</span>, the growth of the resistance of a conductor whose skin depth is small against its radius.</p><p>Resistance at selected harmonics relative to 50 Hz:</p><pre><code class="language-julia hljs">[(h = h, ratio = real(z1[h]) / real(z1[1]), sqrt_h = sqrt(h))
  for h in (5, 7, 11, 13, 25, 50)]</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">6-element Vector{@NamedTuple{h::Int64, ratio::Float64, sqrt_h::Float64}}:
- (h = 5, ratio = 3.5045717525274704, sqrt_h = 2.23606797749979)
- (h = 7, ratio = 4.852459506581547, sqrt_h = 2.6457513110645907)
- (h = 11, ratio = 6.771100162614204, sqrt_h = 3.3166247903554)
- (h = 13, ratio = 7.411594489153191, sqrt_h = 3.605551275463989)
- (h = 25, ratio = 9.345134420969286, sqrt_h = 5.0)
- (h = 50, ratio = 10.832045038048756, sqrt_h = 7.0710678118654755)</code></pre><h2 id="Conclusion"><a class="docs-heading-anchor" href="#Conclusion">Conclusion</a><a id="Conclusion-1"></a><a class="docs-heading-anchor-permalink" href="#Conclusion" title="Permalink"></a></h2><p>This example has demonstrated how to:</p><ol><li>Place three cables in a trefoil formation.</li><li>Remove the grounded screens with the connection index zero.</li><li>Apply the ideal transposition in the formulation and get the positive-sequence parameters.</li><li>Compute the line parameters at the harmonics of the power frequency.</li></ol></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../cable_525kv_subsea_armoured_ac_flat/">« 525 kV subsea armored cables in flat formation</a><a class="docs-footer-nextpage" href="../../data-model/">Cable data model »</a><div class="flexbox-break"></div><p class="footer-message"><a href="https://github.com/Electa-Git/LineCableModels.jl">LineCableModels.jl</a> v0.1.0 supported by the Etch Competence Hub of EnergyVille, financed by the Flemish Government.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Monday 7 December 2026 14:47">Monday 7 December 2026</span>. Using Julia version 1.12.7.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
+ (h = 5, ratio = 3.5045717525274713, sqrt_h = 2.23606797749979)
+ (h = 7, ratio = 4.852459506581545, sqrt_h = 2.6457513110645907)
+ (h = 11, ratio = 6.77110016261421, sqrt_h = 3.3166247903554)
+ (h = 13, ratio = 7.4115944891532, sqrt_h = 3.605551275463989)
+ (h = 25, ratio = 9.34513442096931, sqrt_h = 5.0)
+ (h = 50, ratio = 10.832045038048783, sqrt_h = 7.0710678118654755)</code></pre><h2 id="Conclusion"><a class="docs-heading-anchor" href="#Conclusion">Conclusion</a><a id="Conclusion-1"></a><a class="docs-heading-anchor-permalink" href="#Conclusion" title="Permalink"></a></h2><p>This example has demonstrated how to:</p><ol><li>Place three cables in a trefoil formation.</li><li>Remove the grounded screens with the connection index zero.</li><li>Apply the ideal transposition in the formulation and get the positive-sequence parameters.</li><li>Compute the line parameters at the harmonics of the power frequency.</li></ol></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../cable_525kv_subsea_armoured_ac_flat/">« 525 kV subsea armored cables in flat formation</a><a class="docs-footer-nextpage" href="../../data-model/">Cable data model »</a><div class="flexbox-break"></div><p class="footer-message"><a href="https://github.com/Electa-Git/LineCableModels.jl">LineCableModels.jl</a> v0.1.0 supported by the Etch Competence Hub of EnergyVille, financed by the Flemish Government.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Monday 7 December 2026 17:26">Monday 7 December 2026</span>. Using Julia version 1.12.7.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
