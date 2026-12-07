@@ -14,30 +14,15 @@ docstrings, pages, symbols and tests in the [conventions](docs/src/developers/co
 
 ## Structure of a change
 
-Each feature is placed in the existing structure. In the engine, a problem is computed by a
-formulation on a backend. In the data model, the description of a cable is resolved from its
-declaration, and its equivalents are computed from that description. New formulas compose with
-the formulas of their family, as the formulas of a pipe-type cable are added to those of the
-internal impedance. An expression that the package already computes is used again. One concept
-is computed in one way and in one place.
+Each feature is placed in the structure described in the
+[package design](docs/src/developers/design.md), where the description of a cable is resolved
+from its declaration and a problem is computed by a formulation on a backend. The structure is
+changed for a feature that does not fit it, and the structure before and after the change is
+shown in the pull request.
 
-When a feature does not fit, the structure is changed. A helper, a flag, a special case or a
-second path to the same result is the mark of a structure that did not change, and the
-structure before and after the change is then shown in the pull request. Code is written for
-the features that use it. A structure that a foreseeable feature extends by a new method is
-preferred to one that the feature would rebuild.
-
-Variation is expressed by dispatch on types and by the namespaces of the modules. Where a
-choice depends on `isa`, on `nothing` given as an argument, on a symbol that stands for a
-quantity or on a counter, a method is missing. `nothing` returned by a computation without a
-result is a result. A keyword is taken by one method and passed to the positional method that
-dispatches. An option belongs to the object that makes the approximation it controls, as the
-harmonic order belongs to the formulas computed at an order. A numerical limit is a cap, such
-as `max_evals`.
-
-A private function is written where its name states a concept of the physics and its arguments
-are the symbols of its equation, or where it is one self-contained step of a long workflow. The
-number of its callers does not decide. Small preparations stay inline.
+The rules of the architecture are the tests of `test/architecture/`. Each test is described on
+the [guards](docs/src/developers/guards.md) page by the failure that it prevents, its exemptions
+and what is asked of a change that it reports.
 
 Until version 1.0, a renamed or removed function is renamed or removed everywhere, with its
 sibling names, and the old name is not kept as an alias.
