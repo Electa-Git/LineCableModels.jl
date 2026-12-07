@@ -81,7 +81,8 @@ each formula and quantity, and computes.
 The formulas `:martins2026`, `:martins2024`, `:xue2018` and `:pettersson1999` read the
 longitudinal wavenumber Γ of the fields along the line, in 1/m. Each takes the prescribed
 wavenumber as its option `Γ`. One value holds at every frequency, as in
-`earth_impedance = :martins2026 => (Γ = 1e-3im,)`. A medium, written as the
+`earth_impedance = :martins2026 => (Γ = 1e-3im,)` with the same formula in `earth_admittance`.
+A medium, written as the
 [`EarthLayer`](@ref) of its resistivity, relative permittivity and relative permeability, gives
 its propagation constant at each frequency. `Γ = EarthLayer(Inf, 1.0, 1.0)` is the wavenumber
 of the air, `jω/c`.
