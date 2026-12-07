@@ -290,7 +290,7 @@ test "$(grep -cxE 'many.md:[0-9]+:[0-9]+:error:Project.BannedTerms:.*' "$scratch
     "$root/.github/prose/vale-unwrapped.jl" "${unwrapped_args[@]}" docstring.jl 2> /dev/null || true) |
     grep -q '^docstring.jl:6:77:error:ai-tells.StackedAnaphora:'
 grep -Fq 'julia --startup-file=no .github/prose/vale-unwrapped.jl --no-global --config=.github/prose/vale.ini --no-color "${files[@]}"' \
-    "$root/.github/workflows/CI.yml"
+    "$root/.github/workflows/Docs.yml"
 
 # A waiver accepts the alerts of its rule in its file whose paragraph contains its text. The
 # variable WAIVERS points the script at the waiver file of each case. The status of a run
@@ -427,7 +427,7 @@ test -z "$(added "$waivers_dir/change.toml" "$waivers_dir/base.toml")"
 test -z "$(added "$waivers_dir/change.toml" "$waivers_dir/none.toml")"
 test "$(added "$waivers_dir/none.toml" "$waivers_dir/change.toml" | wc -l)" -eq 3
 grep -Fq 'julia --startup-file=no .github/prose/waivers-added.jl "$base" .github/waivers.toml' \
-    "$root/.github/workflows/CI.yml"
+    "$root/.github/workflows/Docs.yml"
 
 # Known misspellings fail; unfamiliar names and identifiers are accepted.
 printf '"""Read and recieve the result."""\nf() = 1\n' > "$scratch/unpublished.jl"
@@ -521,9 +521,9 @@ grep -Fq 'Unknown word (recieve)' "$scratch/ignored.log"
 # Both native reports remain readable after independent checker failures.
 test -s "$scratch/invalid.json"
 test -s "$scratch/spelling.log"
-test "$(grep -c 'steps.prose_tools.outcome.*steps.prose_inputs.outcome' "$root/.github/workflows/CI.yml")" -eq 2
-grep -Fq 'if: ${{ success()' "$root/.github/workflows/CI.yml"
-grep -Fq 'steps.docs_build.outcome' "$root/.github/workflows/CI.yml"
+test "$(grep -c 'steps.prose_tools.outcome.*steps.prose_inputs.outcome' "$root/.github/workflows/Docs.yml")" -eq 2
+grep -Fq 'if: ${{ success()' "$root/.github/workflows/Docs.yml"
+grep -Fq 'steps.docs_build.outcome' "$root/.github/workflows/Docs.yml"
 
 if vale --no-global --config="$scratch/missing.ini" "$scratch/advisory.md" > "$scratch/bad-config.log" 2>&1; then
     echo 'Vale accepted a missing configuration.' >&2

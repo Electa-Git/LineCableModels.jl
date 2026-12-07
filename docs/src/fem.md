@@ -556,9 +556,10 @@ by frequency.
 
 ## Continuous integration
 
-The workflow `.github/workflows/FEM.yml` runs the finite-element test files on every push to
-`main` and on every pull request that is not a draft. These tests mesh and solve the reference
-cases. The workflow `.github/workflows/CI.yml` runs the other test files.
+The workflow `.github/workflows/FEM.yml` runs the finite-element test files on a push to `main`
+and on a pull request that is not a draft, when the change touches the package, the reference
+cases or these test files. These tests mesh and solve the reference cases. The workflow
+`.github/workflows/CI.yml` runs the other test files.
 
 ## Uncertain inputs
 

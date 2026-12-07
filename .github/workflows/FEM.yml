@@ -1,10 +1,27 @@
 name: FEM
+# The tests that mesh and solve, when a file that they read changes. They take one to two hours on each
+# system, so a change of this file alone does not start them: run the workflow by hand.
 on:
   push:
     branches:
       - main
+    paths:
+      - 'src/**'
+      - 'ext/**'
+      - 'Project.toml'
+      - 'test/runtests.jl'
+      - 'test/references/**'
+      - 'test/gmsh/**'
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - 'src/**'
+      - 'ext/**'
+      - 'Project.toml'
+      - 'test/runtests.jl'
+      - 'test/references/**'
+      - 'test/gmsh/**'
+  workflow_dispatch:
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
