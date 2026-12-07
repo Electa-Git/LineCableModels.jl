@@ -28,8 +28,8 @@ where
 - ``D'_{ij}`` is the distance from conductor ``i`` to the image of conductor ``j`` \\[m\\].
 
 The first logarithm of each entry is ``\\Lambda_{ii}`` or ``\\Lambda_{ij}`` at
-``\\kappa = 0``. The formula neglects the displacement current of the earth, and it gives
-the impedance alone. A computation warns for a magnetic earth layer.
+``\\kappa = 0``. The displacement current of the earth is neglected. Only the impedance is
+given. A computation warns for a magnetic earth layer.
 
 # Callables
 

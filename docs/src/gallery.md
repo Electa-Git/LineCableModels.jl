@@ -1,10 +1,10 @@
 # Cable gallery
 
-Each block of this page declares one cable, or one system of the cables above it, and draws
-its cross-section with `plot`. The
-package adds the method of `plot` for designs, blueprints and systems when Makie loads, here
-through CairoMakie. Each declaration calls `build` with the parts and the builders. The
-macros of the section [Convenience macros](@ref) write the same declarations as blocks.
+Each block of this page contains the declaration of one cable, or of one system of the cables
+above it, and the call of `plot` that draws its cross-section. The methods of `plot` for
+designs, blueprints and systems are defined when Makie is loaded, here through CairoMakie. In
+each declaration, `build` is called with the parts and the builders. The same declarations can
+be written as blocks with the macros of the section [Convenience macros](@ref).
 
 ```@setup gallery
 using LineCableModels, CairoMakie

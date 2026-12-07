@@ -1,8 +1,8 @@
 """
     LineCableModels.Engine.InsulationAdmittance
 
-Compute the admittivity of insulator layers. The docstring of `Formula(Val(:id))` gives the
-equations of the formula `:id` and its callables.
+Compute the admittivity of insulator layers. The equations of the formula `:id` and its
+callables are documented in the docstring of `Formula(Val(:id))`.
 """
 module InsulationAdmittance
 

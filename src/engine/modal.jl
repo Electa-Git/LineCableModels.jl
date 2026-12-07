@@ -28,15 +28,15 @@ matrix is the cable-internal term plus the formula's earth-return term by [`moda
 M_{ij} = Z_{\\mathrm{in},ij} - \\frac{\\Gamma_x^2}{s} P_{\\mathrm{in},ij} + M_{g,c_i c_j},
 ```
 
-where ``M_g`` is the earth-return term of the cables, which the formula writes into
-`buffers.Mg`, and ``c_i`` the cable of conductor ``i``. The matrix contains no voltage of the
-earth. For any other line, the matrix is computed from `Z` and `Y` of [`solve!`](@ref) at the
-point.
+where ``M_g`` is the earth-return term of the cables, written into `buffers.Mg` by the
+method of the formula, and ``c_i`` the cable of conductor ``i``. The matrix contains no
+voltage of the earth. For any other line, the matrix is computed from `Z` and `Y` of
+[`solve!`](@ref) at the point.
 
 A point where the Sommerfeld integrals of the earth have no path lies outside their domain:
-the integrals throw `DomainError` there, and the method returns `nothing`. The problem's data
-pass their checks before the loop of the modes, so that within it such an error is caused by
-the point.
+the integrals throw `DomainError` there, and the method returns `nothing`. The data of the
+problem are checked before the loop of the modes, so that within it such an error is caused
+by the point.
 
 # Arguments
 
@@ -47,7 +47,7 @@ the point.
 - `input`: numerical cable geometry and reduction indices.
 - `media`: the air and the equivalent earth at the frequency.
 - `s`: complex frequency, `j 2π f`, in \\[1/s\\].
-- `options`: computation controls, of which the coaxial formulas read none.
+- `options`: computation controls, none of which is used by the coaxial formulas.
 
 # Returns
 
@@ -169,12 +169,13 @@ predicted ones. A mode is a root ``\\Gamma^2`` of the modal equation
 \\Gamma^2 \\mathbf Y(\\Gamma_x)^{-1}\\right) \\mathbf q = 0
 ```
 
-with its current vector ``\\mathbf q``, in the order of the predicted ones. The prescription
-of the earth formulas gives ``\\Gamma_x``. Under a value or a medium, `Z` and `Y` do not depend
-on ``\\Gamma``. The modes are then the eigenpairs of `Y Z` at the point, which the loop wrote
-into `Z` and `Y`. The formula of the slot `modes` continues each of them. Where the
-earth formulas prescribe none, ``\\Gamma_x = \\Gamma``, and [`root`](@ref) seeks each pending
-mode from its predictor, within its radius.
+with its current vector ``\\mathbf q``, in the order of the predicted ones. The longitudinal
+wavenumber ``\\Gamma_x`` is given by the prescription of the earth formulas. Under a value
+or a medium, `Z` and `Y` do not depend on ``\\Gamma``. The modes are then the eigenpairs of
+`Y Z` at the point, which the loop wrote into `Z` and `Y`. Each of them is continued by the
+formula of the slot `modes`. Where none is prescribed to the earth formulas,
+``\\Gamma_x = \\Gamma``, and [`root`](@ref) seeks each pending mode from its predictor,
+within its radius.
 
 Each candidate is returned with the residual ``\\mathbf D(\\Gamma^2) \\mathbf q`` of the
 equation, undeflated, on the vector of the mode. The loop compares it with the terms of
@@ -195,8 +196,8 @@ equation, undeflated, on the vector of the mode. The loop compares it with the t
 - `predicted`: the `LinearAlgebra.Eigen` of the predicted ``\\Gamma^2`` \\[1/m²\\] and current
   vectors.
 - `κ`: the predicted transverse wavenumbers \\[1/m\\], medium × mode.
-- `pending`: whether the method seeks each mode. Under a prescription, the formula continues
-  each eigenpair.
+- `pending`: whether the method seeks each mode. Under a prescription, each eigenpair is
+  continued by the formula.
 - `radius`: the largest distance of the search of each mode from its predictor \\[1/m²\\].
   Under a prescription, not read.
 - `options`: computation controls, with `max_evals`, `rtol` and `step_rtol`.
@@ -345,23 +346,24 @@ Write a point of the modal equation into the buffers: the longitudinal wavenumbe
 \\kappa^2 = \\gamma^2 - w
 ```
 
-nearer in direction to its transverse wavenumber in `near`. The root continues the
-wavenumber of the medium from `near` across the cut of the square root. A bound mode starts
-from the directions ``1 - \\mathrm{j}`` for the air and ``1 + \\mathrm{j}`` for the earth. The
-roots nearer to them are ``(1 - \\mathrm{j}) \\sqrt{\\mathrm{j} \\kappa^2 / 2}`` and
-``(1 + \\mathrm{j}) \\sqrt{-\\mathrm{j} \\kappa^2 / 2}``. Their cuts lie on the positive and on
-the negative imaginary axis of ``\\kappa^2``.
+nearer in direction to its transverse wavenumber in `near`. The root is the continuation of
+the wavenumber of the medium from `near` across the cut of the square root. The directions
+of a bound mode are ``1 - \\mathrm{j}`` for the air and ``1 + \\mathrm{j}`` for the earth.
+The roots nearer to them are ``(1 - \\mathrm{j}) \\sqrt{\\mathrm{j} \\kappa^2 / 2}`` and
+``(1 + \\mathrm{j}) \\sqrt{-\\mathrm{j} \\kappa^2 / 2}``. Their cuts lie on the positive and
+on the negative imaginary axis of ``\\kappa^2``.
 
 A search of a mode continues the wavenumbers to its start with this method. The method of
-the formulation then writes the point of each evaluation. The formulas of the coaxial
-formulation read the transverse wavenumbers of the point, and each evaluation continues them
-from those of the start.
+the formulation then writes the point of each evaluation. In the formulas of the coaxial
+formulation, the transverse wavenumbers of the point are used, and at each evaluation they
+are continued from those of the start.
 
-The run of the finite-element formulation reads ``\\Gamma_x`` alone. Its native files select
-the sheet of each medium from the transverse wavenumbers in the buffers. They size from them
-the layers that damp the field at the edges of the domain. The run solves its derivative at
-constant transverse wavenumbers, and each evaluation of a search writes those of the start.
-The search restarts from its root until those are the root's own (see [`root`](@ref)).
+The run of the finite-element formulation reads ``\\Gamma_x`` alone. In its native files,
+the sheet of each medium is selected from the transverse wavenumbers in the buffers, and the
+layers that damp the field at the edges of the domain are sized from them. The run solves
+its derivative at constant transverse wavenumbers, and each evaluation of a search writes
+those of the start. The search restarts from its root until those are the root's own (see
+[`root`](@ref)).
 
 # Arguments
 
@@ -395,9 +397,9 @@ Return the value whose zero the search of a mode seeks, from the modal matrix `M
 point ``\\Gamma_x^2 = w``. Write into `q` the current vector of what the search follows.
 
 - For a mode alone, `follow` is its index, and the value is the eigenvalue ``\\mu`` of `M`
-  whose vector the formula of the slot `modes` matches to the mode's. The predicted vectors of
-  the other modes, the columns of `vectors`, are included in that match, and `q` is the
-  mode's column.
+  whose vector is matched to the mode's by the formula of the slot `modes`. The predicted
+  vectors of the other modes, the columns of `vectors`, are included in that match, and `q`
+  is the mode's column.
 - For a member of a cluster, `follow` is the roots ``t_i`` of the other members. The value
   is then ``\\det \\mathbf M / \\prod_i (w - t_i)``, the determinant over the factors of those
   roots. Its vector is the one of the eigenvalue of `M` nearest to zero.
@@ -462,17 +464,18 @@ end
 """
     roots(f, x₀, P, formulation; rtol, max_evals)
 
-Return a zero of `f` by the method that the evaluation of the formulation allows. Under the
-coaxial formulation it is the [`secant`](@ref) method, from `x₀` and ``(1 + 10^{-3}) x_0``.
-The run of the finite-element formulation gives the derivative, and the method is
-[`newton`](@ref). `f` gives what the method reads, the value or the value and its derivative.
+Return a zero of `f` by the method available for the evaluation of the formulation. Under
+the coaxial formulation it is the [`secant`](@ref) method, from `x₀` and
+``(1 + 10^{-3}) x_0``. The run of the finite-element formulation also returns the
+derivative, and the method is [`newton`](@ref). `f` returns what the method uses, the value
+or the value and its derivative.
 
 # Arguments
 
 - `f`: the function, or `nothing` where it has no value.
 - `x₀`: the initial value.
-- `P`: the function that gives the iterate of a step. It returns `nothing` where the step has
-  no iterate.
+- `P`: the function that returns the iterate of a step. It returns `nothing` where the step
+  has no iterate.
 - `formulation`: coaxial or finite-element formulation.
 - `rtol`: the largest relative step at a zero.
 - `max_evals`: the largest number of evaluations of `f`.
@@ -542,12 +545,12 @@ the method there is that of ``\\kappa^2``.
   - `κ`: its transverse wavenumbers \\[1/m\\].
   - `evaluations`: the number of evaluations of the modal matrix.
 
-A formulation can evaluate a point with wavenumbers other than its own. A run of the
-finite-element formulation sizes its layers from those of the start. Where the wavenumbers
-that the formulation evaluates at the root differ from the root's own, the search restarts from
-the root with the root's. It does so until they agree, within `max_evals` evaluations in all.
-When the search finds the root, it returns the last point that it evaluated, with the vector
-of that evaluation. The wavenumbers are those that the formulation evaluated at the root.
+A point can be evaluated with wavenumbers other than its own. A run of the finite-element
+formulation sizes its layers from those of the start. Where the wavenumbers of the
+evaluation at the root differ from the root's own, the search restarts from the root with
+the root's. It does so until they agree, within `max_evals` evaluations in all. When the
+search finds the root, it returns the last point that it evaluated, with the vector of that
+evaluation. The wavenumbers are those of the evaluation at the root.
 """
 function root(formulation::Union{CoaxialFormulation, FEM}, buffers, input, media, s,
         predicted::Eigen, mode::Integer, follow, start::Complex, crossing::Real, near,
@@ -593,7 +596,7 @@ end
 """
     predictor(points, classical, mode, f, γ²)
 
-Return the point that the continuation of one mode predicts at the frequency `f`, from the
+Return the point predicted by the continuation of one mode at the frequency `f`, from the
 accepted points of the mode, the last two at most. The search of the mode starts there (see
 [`root`](@ref)).
 
@@ -610,10 +613,10 @@ accepted points of the mode, the last two at most. The search of the mode starts
 
   where no other classical eigenvalue lies within ``10^{-3}`` of ``\\lambda^0(f)``. Where one
   does, ``\\Gamma^2 = \\lambda^0(f)``. The vector and the wavenumbers are those of the point.
-- With two points, at ``f_1 < f_2``, the law follows the medium whose ``\\gamma^2`` lies nearer
-  to ``\\Gamma^2`` at the second point. Near the ``\\gamma_2^2`` of the earth, its transverse
-  wavenumber at each point gives the distance ``d = \\kappa^2 = \\gamma_2^2 - \\Gamma^2``, which
-  obeys a power law of the frequency through the two points,
+- With two points, at ``f_1 < f_2``, the law is that of the medium whose ``\\gamma^2`` lies
+  nearer to ``\\Gamma^2`` at the second point. Near the ``\\gamma_2^2`` of the earth, the
+  distance at each point is ``d = \\kappa^2 = \\gamma_2^2 - \\Gamma^2``, from its transverse
+  wavenumber, and it obeys a power law of the frequency through the two points,
 
   ```math
   \\Gamma^2 = \\gamma_2^2 - d_2 \\left(\\frac{d_2}{d_1}\\right)^{\\log(f / f_2) / \\log(f_2 / f_1)},
@@ -633,11 +636,12 @@ accepted points of the mode, the last two at most. The search of the mode starts
   ```
 
   with ``\\kappa`` the transverse wavenumber of the air at each point and ``\\gamma_1`` the
-  propagation constant of the air at its frequency. Far from the wavenumber of the air, ``c``
-  is the ratio of ``\\Gamma^2`` to ``\\lambda^0``. Near it, ``c`` follows the departure of
-  ``\\Gamma^2`` from ``\\gamma_1^2``. The law applies where no other classical eigenvalue lies
-  within ``10^{-3}`` of ``\\lambda^0(f)``. In a cluster, ``\\Gamma^2`` itself follows the power
-  law, ``\\Gamma_2^2 (\\Gamma_2^2 / \\Gamma_1^2)^{\\log(f / f_2) / \\log(f_2 / f_1)}``. Under a
+  propagation constant of the air at its frequency. Far from the wavenumber of the air,
+  ``c`` is the ratio of ``\\Gamma^2`` to ``\\lambda^0``. Near it, ``c`` varies with the
+  departure of ``\\Gamma^2`` from ``\\gamma_1^2``. The law applies where no other classical
+  eigenvalue lies within ``10^{-3}`` of ``\\lambda^0(f)``. In a cluster, ``\\Gamma^2``
+  itself follows the power law,
+  ``\\Gamma_2^2 (\\Gamma_2^2 / \\Gamma_1^2)^{\\log(f / f_2) / \\log(f_2 / f_1)}``. Under a
   prescription the transverse wavenumbers of the points are the directions of a bound mode,
   and the law of the air applies.
 
@@ -647,7 +651,7 @@ accepted points of the mode, the last two at most. The search of the mode starts
   ``\\mathbf q_1' = \\mathbf q_1 (\\mathbf q_2^{\\mathsf H} \\mathbf q_2) /
   (\\mathbf q_2^{\\mathsf H} \\mathbf q_1)`` is the first vector at the scale and phase of
   the second. Where the extrapolated vector is at a right angle to the one before, the
-  predicted vector is the last one. A member of a cluster can give such a vector. The
+  predicted vector is the last one. Such a vector can occur for a member of a cluster. The
   wavenumbers are those of the second point.
 
 # Arguments
@@ -738,8 +742,8 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Write the series impedances and shunt admittances of one frequency that its solved modes
-`step` form: the modes transformed to the phase domain. With ``\\mathbf T`` the current
+Write the series impedances and shunt admittances of one frequency, built from its solved
+modes `step`: the modes transformed to the phase domain. With ``\\mathbf T`` the current
 vectors, ``\\boldsymbol\\Lambda`` the propagation constants and ``\\mathbf N`` the residues
 of the modes,
 
@@ -760,11 +764,12 @@ that basis. Within ``\\sqrt{\\mathrm{rtol}}``, the error of such vectors, of ord
 ``\\mathrm{rtol}`` over the distance of the roots, exceeds that of the block, of order the
 distance.
 
-The method of `modal!` with two destinations gives the derivative at the root, each medium
+The method of `modal!` with two destinations returns the derivative at the root, each medium
 with the transverse wavenumber of the mode. The residue ``N_{mm}`` of a mode alone is its
 characteristic impedance: series sources ``\\mathbf V_0`` at one point of the infinite line
-excite the current ``\\mathbf q_m (\\mathbf q_m^{\\mathsf T} \\mathbf V_0)
-e^{-\\Gamma_m x} / (2 N_{mm})`` in it.
+excite the current
+``\\mathbf q_m (\\mathbf q_m^{\\mathsf T} \\mathbf V_0) e^{-\\Gamma_m x} / (2 N_{mm})`` in
+it.
 
 The method writes the root of each accepted mode into the roots of the frequency. A mode that
 the loop did not accept has NaN there. The modes do not form a pair where:
@@ -782,8 +787,8 @@ A bare conductor in the earth has the resistance ``R``, the inductance ``L`` and
 conductance ``G`` to the earth per unit length. At the angular frequency ``\\omega``,
 ``\\Gamma^2 \\approx (R + \\mathrm{j} \\omega L) G`` and
 ``\\mathrm{j} \\omega L G \\approx \\gamma_2^2``. Then
-``\\Gamma^2 / \\gamma_2^2 \\approx 1 - \\mathrm{j} R / \\omega L``, and the condition
-compares ``R / \\omega L``, the resistance over the reactance, with 2.5.
+``\\Gamma^2 / \\gamma_2^2 \\approx 1 - \\mathrm{j} R / \\omega L``, and the condition is a
+comparison of ``R / \\omega L``, the resistance over the reactance, with 2.5.
 
 At low frequency the resistance exceeds the reactance, and the current flows out radially
 along the line. A mode with net current then returns through remote earth, and its decay
@@ -806,8 +811,8 @@ positive or small, so that the condition does not hold and the mode forms its pa
 - `Ti`: destination of the current vectors, by conductor and mode.
 - `()`: none prescribed.
 - `step`: the modes of the frequency. Its `modes` is the `Eigen` of ``\\Gamma^2`` and the
-  current vectors, and its `κ` the transverse wavenumbers of the modes. Its `accepted` tells
-  whether the loop accepted each.
+  current vectors, and its `κ` the transverse wavenumbers of the modes. Its `accepted` is
+  true for each mode accepted by the loop.
 - `formulation`: formulas and formulation controls.
 - `buffers`: computation arrays of the frequency, with `Zin` \\[Ω/m\\] and `Pin` \\[m/F\\] filled.
 - `input`: numerical input of the formulation.
@@ -857,19 +862,20 @@ end
 $(TYPEDSIGNATURES)
 
 Follow the modes of the line along the frequencies of `problem`. The method writes the roots
-of the modal equation into `roots`, and `Z` and `Y` where the modes form the pair. The
-prescription of the earth formulas sets the modal condition. Under a value or a medium, `Z`
-and `Y` are those of [`solve!`](@ref) at the point of the prescription. The modes are then the
-eigenpairs of `Y Z`.
+of the modal equation into `roots`, and `Z` and `Y` where the modes form the pair. The modal
+condition is set by the prescription of the earth formulas. Under a value or a medium, `Z`
+and `Y` are those of [`solve!`](@ref) at the point of the prescription. The modes are then
+the eigenpairs of `Y Z`.
 
-Where the earth formulas prescribe none, the loop solves ``\\Gamma_x``. At each frequency the
-loop writes the pair at the point of the prescription, or at zero,
-into the frequency's own `Z` and `Y`.
+Where none is prescribed to the earth formulas, the loop solves for ``\\Gamma_x``. At each
+frequency the loop writes the pair at the point of the prescription, or at zero, into the
+frequency's own `Z` and `Y`.
 
 Each mode is then a root of the modal equation of [`modal!`](@ref) with
-``\\Gamma_x = \\Gamma``. Where the solved modes form a pair, their transformation to the phase
-domain gives `Z` and `Y`. The method of [`solve!`](@ref) on the solved modes lists where they
-form none, as for a bare conductor in the earth at low frequency.
+``\\Gamma_x = \\Gamma``. Where the solved modes form a pair, `Z` and `Y` are given by their
+transformation to the phase domain. The conditions under which they form none are described
+in the method of [`solve!`](@ref) on the solved modes. A bare conductor in the earth at low
+frequency is one such case.
 
 The loop follows each mode along the frequencies by its own accepted points, the last two.
 Each point has the frequency, ``\\Gamma^2``, the current vector, the transverse wavenumbers
@@ -878,11 +884,11 @@ The points of a mode that the loop does not accept at a frequency are retained, 
 continues with the other modes.
 
 At every frequency that it evaluates, the loop writes the pair at the point of the
-prescription, or at zero. The formula of the slot `modes` continues the classical eigenpairs
-of `Y Z` there. At the first frequency they are in the order of the modulus of their
-eigenvalue. Under a prescription they are the modes. The [`predictor`](@ref) of each mode
-reads its accepted points and its classical eigenpair. After a frequency without acceptance,
-only the last point of the mode is retained.
+prescription, or at zero. The classical eigenpairs of `Y Z` there are continued by the
+formula of the slot `modes`. At the first frequency they are in the order of the modulus of
+their eigenvalue. Under a prescription they are the modes. The [`predictor`](@ref) of each
+mode reads its accepted points and its classical eigenpair. After a frequency without
+acceptance, only the last point of the mode is retained.
 
 From two points, the loop predicts no further than
 ``\\log(f / f_2) \\le \\log(f_2 / f_1) \\min\\left(2, \\sqrt{\\mathrm{step\\_rtol} / d_2}\\right)``,
@@ -901,8 +907,8 @@ of these holds.
   to its predictor than the other to its own.
 - For a mode with an accepted point, ``\\Gamma^2`` lies within the radius of its search. Its
   current vector lies within `step_rtol` of the span of the predicted vectors of its
-  cluster, its own alone outside a cluster. The vector distinguishes the modes, since the
-  root of another mode can lie within the radius of one.
+  cluster, its own alone outside a cluster. The modes are distinguished by the vector, since
+  the root of another mode can lie within the radius of one.
 - Without an accepted point, or after a frequency without acceptance, the mode corresponds to
   its classical eigenpair. The classical vector nearest to the current vector is the mode's own,
   or its eigenvalue lies within ``10^{-3}`` of the mode's.
@@ -937,8 +943,8 @@ discrete Fourier transform.
 - `roots`: destinations of the roots, `Γ` \\[1/m\\] and the current vectors `Ti`.
 - `trace`: destinations of the steps of the loop by mode and frequency, or empty arrays.
   `relative_step` is the relative step of the search at the candidate of each mode, and
-  `evaluations` the number of evaluations of the modal matrix for it. `halvings` counts its
-  halvings, and `accepted` tells whether the loop accepted it.
+  `evaluations` the number of evaluations of the modal matrix for it. `halvings` the number
+  of its halvings, and `accepted` is true where the loop accepted it.
 - `problem`: cable system, earth, temperature, and frequencies.
 - `input`: numerical input of the formulation.
 - `formulation`: coaxial or finite-element formulation, with a formula of [`Modes`](@ref) in
@@ -1179,11 +1185,11 @@ end
 $(TYPEDSIGNATURES)
 
 Check the controls of the loop of the modes in the options of a computation by a formulation
-with modes. The caps `max_evals` and `max_halvings` count evaluations of the modal matrix in
-one search and halvings of one frequency step. The tolerances `rtol` and `step_rtol` are
-relative, of a solved root and of a frequency step. Where the formulation prescribes no
-``\\Gamma``, the method also checks that the formula of its slot `modes` applies to the loop that
-solves it (see [`Modes`](@ref)).
+with modes. The caps `max_evals` and `max_halvings` are the largest numbers of evaluations
+of the modal matrix in one search and of halvings of one frequency step. The tolerances
+`rtol` and `step_rtol` are relative, of a solved root and of a frequency step. Where no
+``\\Gamma`` is prescribed in the formulation, the method also checks that the formula of its
+slot `modes` applies to the loop by which it is solved (see [`Modes`](@ref)).
 
 # Arguments
 
@@ -1198,8 +1204,8 @@ solves it (see [`Modes`](@ref)).
 
 - Throws `ArgumentError` for `max_evals` below 1 or `max_halvings` below 0.
 - Throws `ArgumentError` for an `rtol` or a `step_rtol` that is not finite and positive.
-- Throws `DomainError` for a formula other than `:fan2009` in the slot `modes` where the
-  formulation prescribes no ``\\Gamma``.
+- Throws `DomainError` for a formula other than `:fan2009` in the slot `modes` where no
+  ``\\Gamma`` is prescribed in the formulation.
 """
 function validate(options::ComputationOptions,
         formulation::Union{CoaxialFormulation{<:Modes.Formula}, FEM{<:Modes.Formula}})
@@ -1218,11 +1224,11 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Return the line parameters of `problem` with its modes, the last step of [`compute`](@ref) on
-either backend. The slot `modes` of `formulation` stores the formula that continues the modes
-from one frequency to the next. The method checks the controls of the loop, and the loop of
-[`solve!`](@ref) over the frequencies finds the roots and writes `Z` and `Y`. The terminals of
-the record are those that the reductions of the formulation keep.
+Return the line parameters of `problem` with its modes, the last step of [`compute`](@ref)
+on either backend. The slot `modes` of `formulation` contains the formula by which the modes
+are continued from one frequency to the next. The method checks the controls of the loop,
+and the loop of [`solve!`](@ref) over the frequencies finds the roots and writes `Z` and
+`Y`. The terminals of the record are those kept by the reductions of the formulation.
 
 # Arguments
 
@@ -1243,12 +1249,12 @@ the record are those that the reductions of the formulation keep.
 
 # Returns
 
-- A [`PropagationParameters`](@ref) record. Its `roots` cover every frequency of
-  `problem`, with the roots that the loop accepted, and NaN for a mode that it did not.
-  Under a prescription every mode is an eigenpair of `Y Z`, accepted or not. Its
-  `parameters`, `Yc` and `H` cover the frequencies where the modes form the pair. Under a
-  prescription, those are all the frequencies. The arrays of the trace of `parameters` are
-  empty. Under the option `trace`, its own trace records the steps of the loop.
+- A [`PropagationParameters`](@ref) record. Its `roots` cover every frequency of `problem`,
+  with the roots that the loop accepted, and NaN for a mode that it did not. Under a
+  prescription every mode is an eigenpair of `Y Z`, accepted or not. Its `parameters`, `Yc`
+  and `H` cover the frequencies where the modes form the pair. Under a prescription, those
+  are all the frequencies. The arrays of the trace of `parameters` are empty. Under the
+  option `trace`, the steps of the loop are recorded in its own trace.
 
 # Errors
 

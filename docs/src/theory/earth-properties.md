@@ -4,17 +4,17 @@
 CurrentModule = LineCableModels.Engine
 ```
 
-The law of the slot `earth_properties` gives the resistivity, the relative permittivity and the
-relative permeability of each earth layer at each frequency. The properties of the air are its
-declared values at every frequency. The model of the slot `equivalent_earth` then reduces the
-layers below the air to one earth, which the earth-return formulas use. The default law, `:constant`, gives the static values of each layer at every frequency, and the
-nine soil laws of `EarthProperties` give values that vary with it. The default model,
-`:bottommost`, uses the deepest layer, and `:martins2020` and `:xue2021` reduce all the layers
-to one equivalent layer.
+The resistivity, the relative permittivity and the relative permeability of each earth layer at
+each frequency are given by the law of the slot `earth_properties`. The properties of the air
+are its declared values at every frequency. The layers below the air are then reduced to one
+earth, used in the earth-return formulas, by the model of the slot `equivalent_earth`. With
+the default law, `:constant`, the properties of each layer are its static values at every
+frequency, and with the nine soil laws of `EarthProperties` they vary with the frequency. With
+the default model, `:bottommost`, the equivalent earth is the deepest layer, and with
+`:martins2020` and `:xue2021` all the layers are reduced to one equivalent layer.
 
-The sources of both reductions validate them on overhead conductors. Where a model gives a
-resistivity that is not positive, the computation proceeds and warns once, listing the
-frequencies.
+Both reductions are validated on overhead conductors in their sources. Where the resistivity of
+a model is not positive, the computation proceeds and warns once, listing the frequencies.
 
 ## Soil laws and equivalent earths
 

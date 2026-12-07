@@ -31,16 +31,16 @@ The first logarithm of each entry is ``\\Lambda_{ii}`` or ``\\Lambda_{ij}`` at
 p = H_{ij} \\sqrt{\\omega \\mu_0 \\sigma_2}, \\qquad q = y_{ij} \\sqrt{\\omega \\mu_0 \\sigma_2},
 ```
 
-and Carson evaluates the integral by series. The formula neglects the displacement currents
-of the air and the earth, and it gives the impedance alone. A computation warns for a
-magnetic earth layer.
+and Carson evaluates the integral by series. The displacement currents of the air and the
+earth are neglected. Only the impedance is given. A computation warns for a magnetic earth
+layer.
 
 # Evaluation
 
-The formula evaluates ``J_{ij}`` on the path of [`SommerfeldIntegral`](@ref), under the
-options `integral` of [`integrate`](@ref). It states ``J_{ij}`` as a
-[`SommerfeldIntegral`](@ref) with ``\\kappa = (0, \\gamma)`` and ``y = y_{ij}``, so that
-``a_1 = \\lambda``. Its term has these coefficients:
+The integral ``J_{ij}`` is evaluated on the path of [`SommerfeldIntegral`](@ref), under the
+options `integral` of [`integrate`](@ref). It is written as a [`SommerfeldIntegral`](@ref)
+with ``\\kappa = (0, \\gamma)`` and ``y = y_{ij}``, so that ``a_1 = \\lambda``. Its term has
+these coefficients:
 
 | Integral | ``c`` | ``N`` | ``D`` | ``h`` |
 | --- | --- | --- | --- | --- |
@@ -48,7 +48,7 @@ options `integral` of [`integrate`](@ref). It states ``J_{ij}`` as a
 
 # Options
 
-- `integral`: the integration method and its controls, as [`integrate`](@ref) describes.
+- `integral`: the integration method and its controls, those of [`integrate`](@ref).
   Default: `integrate => :quad`.
 
 # Callables

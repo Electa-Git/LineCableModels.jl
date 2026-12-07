@@ -1,9 +1,9 @@
 """
 $(TYPEDEF)
 
-Supertype of the declared parts of a cable: a region, or a node that layers, names, repeats,
-lays, groups or encloses parts. The parameter `T` is the number type of the part and of the
-parts inside it.
+Supertype of the declared parts of a cable: a region, or a node in which parts are layered,
+named, repeated, laid, grouped or enclosed. The parameter `T` is the number type of the part
+and of the parts inside it.
 """
 abstract type AbstractCablePart{T <: Real} end
 
@@ -34,7 +34,7 @@ struct Region{T <: Real, P <: Union{AbstractPrimitive{T}, Offset{T}}, M <: Mater
     tag::Symbol
     "Declared cross-section: a primitive, or an offset from the outline of the part inside."
     primitive::P
-    "Material of the region. Its class determines whether the region conducts."
+    "Material of the region. Whether the region conducts depends on its class."
     material::M
 end
 
@@ -49,15 +49,15 @@ end
 """
 $(TYPEDEF)
 
-Represent one region as a cable or a system places it: its declaration and its resolved
-cross-section. It is the leaf of a resolved part.
+Represent one region at its placement in a cable or a system: its declaration and its
+resolved cross-section. It is the leaf of a resolved part.
 
 $(TYPEDFIELDS)
 """
 struct CablePart{T <: Real, R <: Region{T}, S <: AbstractShape{T}} <: AbstractCablePart{T}
     "Declared region."
     source::R
-    "Resolved cross-section in the frame of the part, the cable or the system that places the region."
+    "Resolved cross-section in the frame of the part, the cable or the system in which the region is placed."
     shape::S
 end
 
@@ -103,7 +103,7 @@ end
 """
 $(TYPEDEF)
 
-Layer parts outward. Each part resolves against the outline of the parts inside it.
+Layer parts outward. Each part is resolved against the outline of the parts inside it.
 
 $(TYPEDFIELDS)
 """
@@ -162,16 +162,16 @@ end
 """
 $(TYPEDEF)
 
-Assign the conductive regions of a part to one terminal, which its name identifies within
-its scope. The regions of one terminal form one node of the circuit. A terminal around a part
+Assign the conductive regions of a part to one terminal, identified by its name within its
+scope. The regions of one terminal form one node of the circuit. A terminal around a part
 includes the conductive regions of each terminal inside it, the copies of a repeat included,
 and the parts of one name in one scope share one terminal.
 
-A terminal can list the dielectric layers of its conductor with it, in a [`Stack`](@ref).
-The design resolves each declaration to one form. The conductive parts of the terminal that
-follow one another are its conductor, and the resolved terminal contains them alone. Each
-dielectric part resolves as a layer of the stack around the terminal. A terminal contains a
-conductive region.
+The dielectric layers of the conductor of a terminal can be listed with it, in a
+[`Stack`](@ref). Each declaration is resolved to one form in the design. The conductive
+parts of the terminal that follow one another are its conductor, and the resolved terminal
+contains them alone. Each dielectric part is resolved as a layer of the stack around the
+terminal. A terminal contains a conductive region.
 
 $(TYPEDFIELDS)
 """
@@ -298,24 +298,24 @@ end
 """
 $(TYPEDEF)
 
-Repeat a part at the placements of a pattern. The part is declared in its own frame, and the
-pattern places each copy about the center of the enclosing part. A repeated region is a
-strand, and the pattern bends a rectangular strand into an annular sector of the same area
-on its course. Each copy is a scope: the terminals declared in the part are distinct
-terminals in every copy. A copy of a part other than a region is a sub-cable of the design.
-The outline of the copies is the circle about the center that contains them.
+Repeat a part at the placements of a pattern. The part is declared in its own frame, and
+each copy is placed by the pattern about the center of the enclosing part. A repeated region
+is a strand, and a rectangular strand is bent by the pattern into an annular sector of the
+same area on its course. Each copy is a scope: the terminals declared in the part are
+distinct terminals in every copy. A copy of a part other than a region is a sub-cable of the
+design. The outline of the copies is the circle about the center that contains them.
 
-A resolved repeat stores one copy in its own frame. Its pattern then lists the placements of
-the copies.
+A resolved repeat contains one copy in its own frame, and its pattern is the list of the
+placements of the copies.
 
 $(TYPEDFIELDS)
 """
 struct Repeat{T <: Real,
     P <: Union{AbstractLayoutPattern{T}, AbstractVector{Placement{T}}},
     R <: AbstractCablePart{T}} <: AbstractCablePart{T}
-    "Pattern that places the copies, or the placements themselves in a resolved repeat."
+    "Pattern of the placements of the copies, or the placements themselves in a resolved repeat."
     pattern::P
-    "Part that the pattern copies."
+    "Part copied at each placement of the pattern."
     part::R
 end
 
@@ -442,7 +442,7 @@ assembly, which [`build`](@ref) makes from the parts of the design. A cable that
 from others inside an [`Enclosure`](@ref), such as a cable of a pipe, is an assembly among
 its components.
 
-The parts of an assembly resolve as those of a stack do.
+The parts of an assembly are resolved as those of a stack.
 
 $(TYPEDFIELDS)
 """
@@ -563,10 +563,10 @@ The helix has the [`pitch`](@ref) and [`overlength`](@ref) at that radius, the p
 by the direction of the helix. A copy at the radius 0 lies straight, with an infinite pitch
 and an overlength of 1.
 
-A lay over one region declares a laid conductor by the one region that represents its
-metal. The resistance of the region includes the overlength of the metal, and the helix
-gives the turns of its current per unit length. A helix that a lay ratio or a lay angle
-declares gives them at the outer radius of the region.
+A lay over one region is the declaration of a laid conductor by the one region that
+represents its metal. The resistance of the region includes the overlength of the metal, and
+the turns of its current per unit length are those of the helix. For a helix declared by a
+lay ratio or a lay angle, they are those at the outer radius of the region.
 
 $(TYPEDFIELDS)
 """
@@ -574,7 +574,7 @@ struct Lay{T <: Real, R <: Union{Repeat{T}, Region{T}, CablePart{T}},
     H <: Helix{<:Union{LayRatio{T}, Pitch{T}, LayAngle{T}}, T}} <: AbstractCablePart{T}
     "Helix that the copies follow."
     helix::H
-    "Repeat whose copies the helix lays, or the one region representing a laid conductor."
+    "Repeat whose copies are laid along the helix, or the one region representing a laid conductor."
     part::R
 end
 
@@ -600,10 +600,10 @@ $(TYPEDEF)
 
 Gather the primitives of one conductor, or of one dielectric layer, in a container and fill
 the space between them with a material. The [`Terminal`](@ref) of a conductor encloses its
-group, and a group contains no terminal. The fill region declares the container as its
-primitive. The primitive is the container itself, or an offset from the outline of the part
-before the group in its stack. The fill occupies the container without the outlines of the
-outermost regions of its contents, those that lie inside no other content's outline.
+group, and a group contains no terminal. The container is declared as the primitive of the
+fill region. The primitive is the container itself, or an offset from the outline of the
+part before the group in its stack. The fill occupies the container without the outlines of
+the outermost regions of its contents, those that lie inside no other content's outline.
 [`build`](@ref) throws `DomainError` for an empty hollow inside such an outline, as for a
 gap.
 
@@ -614,7 +614,7 @@ $(TYPEDFIELDS)
 """
 struct Group{T <: Real, F <: Union{Region{T}, CablePart{T}}, C <: AbstractCablePart{T}} <:
        AbstractCablePart{T}
-    "Region of the fill material, whose primitive declares the container."
+    "Region of the fill material, whose primitive is the declaration of the container."
     fill::F
     "Primitives inside the container."
     contents::C
@@ -635,15 +635,15 @@ Contain components in a filler, such as the cores of a cable or the cables of a 
 component is a part in its own frame at its [`Placement`](@ref) in the frame of the
 enclosure, as `Placement(x, y) => part`. A core of the cable around the enclosure is a
 [`Stack`](@ref), and a cable that lies apart from the others is an [`Assembly`](@ref). A
-[`Repeat`](@ref) of a part, laid or straight, gives one component for each copy. Each
+[`Repeat`](@ref) of a part, laid or straight, is one component for each copy. Each
 component is a scope: the terminals declared in it are distinct terminals of the design.
 The components lie apart from each other and outside the part inside the enclosure.
 
-The fill region declares the container as its primitive. The primitive is the container
-itself, or an offset from the outline of the part before the enclosure in its stack. The
-fill occupies the container without the outlines of the outermost regions of its
-components, those that lie inside no other outline. [`build`](@ref) throws `DomainError`
-for an empty hollow inside such an outline, as for a gap.
+The container is declared as the primitive of the fill region. The primitive is the
+container itself, or an offset from the outline of the part before the enclosure in its
+stack. The fill occupies the container without the outlines of the outermost regions of its
+components, those that lie inside no other outline. [`build`](@ref) throws `DomainError` for
+an empty hollow inside such an outline, as for a gap.
 
 The container is a primitive or a resolved cross-section. Its outline is the outline of the
 enclosure, and `⊆` tests whether each component lies within it.
@@ -654,9 +654,9 @@ struct Enclosure{T <: Real, F <: Union{Region{T}, CablePart{T}},
     C <:
     Union{Tuple{Vararg{Pair{Placement{T}, <:AbstractCablePart{T}}}}, Repeat{T}, Lay{T}}} <:
        AbstractCablePart{T}
-    "Region of the fill material, whose primitive declares the container."
+    "Region of the fill material, whose primitive is the declaration of the container."
     fill::F
-    "Components inside the container: placed parts, or the repeat that places its copies."
+    "Components inside the container: placed parts, or a repeat of copies at the placements of its pattern."
     components::C
 end
 
@@ -711,8 +711,8 @@ $(TYPEDSIGNATURES)
 
 Resolve the fill of a group around its contents, or of an enclosure around its components.
 The fill occupies its container minus the contents' outlines. The holes are the outlines of
-the outermost regions of the contents, and the resolved contents identify
-those regions. Each region of the contents lies within the container, by `⊆`. The placed fill
+the outermost regions of the contents, and those regions are identified in the resolved
+contents. Each region of the contents lies within the container, by `⊆`. The placed fill
 follows its contents in `regions`.
 
 # Returns

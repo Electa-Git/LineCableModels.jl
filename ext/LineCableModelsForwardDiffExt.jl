@@ -1,17 +1,18 @@
 """
     LineCableModelsForwardDiffExt
 
-Compute derivatives with the dual numbers of ForwardDiff. A `Dual` input gives series
-impedances `Z` \\[Ω/m\\] and shunt admittances `Y` \\[S/m\\] with dual real and imaginary
-parts. Their partials are the derivatives with respect to the inputs. Define the `nominal`
-method and four methods of SpecialFunctions Bessel functions on a complex dual argument.
+Compute derivatives with the dual numbers of ForwardDiff. With a `Dual` input, the series
+impedances `Z` \\[Ω/m\\] and the shunt admittances `Y` \\[S/m\\] have dual real and
+imaginary parts. Their partials are the derivatives with respect to the inputs. Define the
+`nominal` method and four methods of SpecialFunctions Bessel functions on a complex dual
+argument.
 
 For ``z = x + iy``, write the scaled functions as
 ``I^s_\\nu(z) = \\mathrm{e}^{-|x|} I_\\nu(z)`` (`besselix`),
 ``K^s_\\nu(z) = \\mathrm{e}^{z} K_\\nu(z)`` (`besselkx`), and
-``J^s_\\nu(z) = \\mathrm{e}^{-|y|} J_\\nu(z)`` (`besseljx`), with ``i^2 = -1``.
-The unscaled ``K_\\nu(z)`` is `besselk`.
-At the argument's value ``z_0 = x_0 + i y_0``, the order recurrences give the expansions
+``J^s_\\nu(z) = \\mathrm{e}^{-|y|} J_\\nu(z)`` (`besseljx`), with ``i^2 = -1``. The unscaled
+``K_\\nu(z)`` is `besselk`. At the argument's value ``z_0 = x_0 + i y_0``, the expansions
+follow from the order recurrences
 
 ```math
 \\begin{aligned}
@@ -37,14 +38,15 @@ unscaled function.
 
 In dual expansions, ``z - z_0`` and differences of absolute values have the value zero
 and the partial derivatives of the argument and the number type's own `abs`, respectively.
-A nested dual passes its inner dual to the same method, so derivatives of
+For a nested dual, the inner dual is passed to the same method, so derivatives of
 higher order follow.
 
-The internal impedance `:schelkunoff1934`, the direct and image means of the earth-return
-formulas and the cable states of `:martins2026` pass a complex argument. So do the closed
-forms of `:pollaczek1926`, `:papadopoulos2010`, `:saad1996` and `:xue2018`. The integrals of
-`:martins2026` call `besseljx` with the real argument ``r \\lambda``, which uses the rules
-that ForwardDiff defines for these functions on a real dual.
+These functions are called with a complex argument in the internal impedance
+`:schelkunoff1934`, in the direct and image means of the earth-return formulas, in the cable
+states of `:martins2026` and in the closed forms of `:pollaczek1926`, `:papadopoulos2010`,
+`:saad1996` and `:xue2018`. In the integrals of `:martins2026`, `besseljx` is called with
+the real argument ``r \\lambda``, for which the rules that ForwardDiff defines for these
+functions on a real dual apply.
 """
 module LineCableModelsForwardDiffExt
 

@@ -2,14 +2,15 @@
 $(TYPEDSIGNATURES)
 
 Run `commands` with at most `options.workers` processes at once. Each process writes its
-output to the path of the same index in `logs`. The first failure stops the other processes
-with SIGTERM, then SIGKILL after two seconds. Return nothing after every process stops.
+output to the path of the same index in `logs`. After the first failure, the other processes
+are stopped with SIGTERM, then SIGKILL after two seconds. Return nothing after every process
+stops.
 
 # Errors
 
 - Throws `ErrorException` with the label, log path, cause, and last twenty log lines of the
   first failed command.
-- A process failure gives its exit code and signal in the cause.
+- The cause of a process failure contains its exit code and signal.
 - Rethrows `InterruptException` after all processes stop.
 """
 function Base.run(commands::Vector{Cmd}, logs::Vector{String}, labels::Vector{String},
@@ -89,8 +90,8 @@ where ``h²`` is the longest boundary edge squared \\[m²\\]. The angle ``\\varp
 signed turn \\[rad\\] of every curve in the regions' contours, with zero for a segment.
 A curve of angle ``|\\varphi|``
 cut into chords of length at most ``h`` loses at most ``|\\varphi|h²/12`` of area, so the
-allowance is twice that loss. Higher-order elements use their Jacobians for the area
-integral. Return `path` unchanged, and restore the caller's current Gmsh model.
+allowance is twice that loss. The area integral of a higher-order element is computed with
+its Jacobian. Return `path` unchanged, and restore the caller's current Gmsh model.
 
 # Errors
 

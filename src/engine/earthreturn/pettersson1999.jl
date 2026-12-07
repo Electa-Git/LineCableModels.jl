@@ -5,9 +5,9 @@ Earth-return impedances and potential coefficients of thin wires in the air abov
 homogeneous, nonmagnetic earth, for the wire-to-ground voltage of Pettersson
 [Pettersson1999](@cite).
 
-Equation (2) of [Pettersson1999](@cite) defines this voltage by vertical integration from
-the interface to the wire. The formula uses the voltage pair in (4), the exact field
-integrals in (1) and the identity (5). The propagation constant of the paper is the
+This voltage is defined by equation (2) of [Pettersson1999](@cite), by vertical integration
+from the interface to the wire. The formula is built from the voltage pair in (4), the exact
+field integrals in (1) and the identity (5). The propagation constant of the paper is the
 longitudinal wavenumber ``\\Gamma_x``, `buffers.Γx[]`. With the symbols of
 [`Formula(::Val{:martins2026})`](@ref), ``t = u = 1`` and
 ``\\hat{z}_1 = \\hat{z}_2 = s \\mu_0``, the potential coefficient and its paired impedance
@@ -43,19 +43,20 @@ entries. At unequal heights the vertical-path coefficients generally differ unde
 of source and target. The axial-field residual ``Z_{g,ij}-(\\Gamma_x^2/s)P_{g,ij}`` is
 symmetric.
 
-The thin-wire geometry retains the radius in the direct self term and uses the center height
-in the regular fields. With this geometry, the factors ``I_0`` and ``J_0`` and the current
-transformation of [`Formula(::Val{:martins2026})`](@ref) reduce to their filamentary limits.
+In the thin-wire geometry, the radius is retained in the direct self term and the center
+height is used in the regular fields. With this geometry, the factors ``I_0`` and ``J_0``
+and the current transformation of [`Formula(::Val{:martins2026})`](@ref) reduce to their
+filamentary limits.
 
 # Evaluation
 
-For ``\\kappa_1=0``, the direct and image differences use their logarithmic limits. The
-integrals use [`SommerfeldIntegral`](@ref) and the `integral` options of
-[`integrate`](@ref). The formula states its integrals as the terms of a
+For ``\\kappa_1=0``, the logarithmic limits of the direct and image differences are used.
+The integrals are evaluated on the path of [`SommerfeldIntegral`](@ref), under the options
+`integral` of [`integrate`](@ref), and written as the terms of a
 [`SommerfeldIntegral`](@ref) with ``\\kappa = (\\kappa_1, \\kappa_2)`` and ``y = |x_{ij}|``.
 The impedance is one integral of the first three terms of the table, and of the first alone
-at ``\\Gamma_x = 0``. The potential coefficient is the integral of the last term. The key
-`Δh` gives the difference of the endpoint exponentials:
+at ``\\Gamma_x = 0``. The potential coefficient is the integral of the last term. The
+difference of the endpoint exponentials is stored under the key `Δh`:
 
 | Term | ``c`` | ``N`` | ``D`` | ``h`` | ``\\Delta h`` |
 | --- | --- | --- | --- | --- | --- |
@@ -66,7 +67,7 @@ at ``\\Gamma_x = 0``. The potential coefficient is the integral of the last term
 
 # Options
 
-- `integral`: the integration method and its controls, as [`integrate`](@ref) describes.
+- `integral`: the integration method and its controls, those of [`integrate`](@ref).
   Default: `integrate => :quad`.
 - `Γ`: the prescribed longitudinal wavenumber, one value \\[1/m\\] or an
   [`EarthLayer`](@ref LineCableModels.Earth.EarthLayer) whose propagation constant at each

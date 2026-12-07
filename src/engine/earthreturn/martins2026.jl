@@ -128,8 +128,8 @@ conductor in the air referred to the interface below it, are
 ```
 
 where ``\\delta`` is the Kronecker delta and ``J_0`` is the Bessel function of order zero,
-which averages the interface endpoint over the horizontal extent of the circumference. For
-``u = 1``, the integral of the line ``t = 1`` is ``-\\Theta_{ij} / \\hat{y}_1``, with
+by which the interface endpoint is averaged over the horizontal extent of the circumference.
+For ``u = 1``, the integral of the line ``t = 1`` is ``-\\Theta_{ij} / \\hat{y}_1``, with
 ``\\Theta_{ij}`` the averaged interface correction of [MartinsBritto2026](@cite).
 
 The voltage of a conductor in the air includes the voltage along the vertical below it, from
@@ -144,8 +144,9 @@ so that its coefficients at infinite depth are ``\\widetilde P_{ij} + D_{ij}``.
 
 The enclosed currents follow from the complete field on the circumferences, with the
 reflected and mutual fields, through the dimensionless current matrix ``\\mathbf T``, the
-key `T` of the formula's block. Elimination of the source amplitudes gives the earth-return
-potential coefficients ``\\mathbf P_g`` \\[m/F\\] and impedances ``\\mathbf Z_g`` \\[Ω/m\\]:
+key `T` of the formula's block. The earth-return potential coefficients ``\\mathbf P_g``
+\\[m/F\\] and impedances ``\\mathbf Z_g`` \\[Ω/m\\] follow from the elimination of the
+source amplitudes:
 
 ```math
 \\begin{aligned}
@@ -181,14 +182,14 @@ for ``\\kappa_u = 0``, with ``D_{ii} = r_i``. The implementation scales the colu
 source ``j`` by ``e^{|\\operatorname{Re} \\kappa_u r_j|}`` with exponentially scaled Bessel
 functions, and the scaling cancels in ``\\mathbf P_g`` and ``\\mathbf Z_g``.
 
-The formula states each integral as a [`SommerfeldIntegral`](@ref) with
+Each integral is written as a [`SommerfeldIntegral`](@ref) with
 ``\\kappa = (\\kappa_1, \\kappa_2)`` and ``y = |x_{ij}|``. The factor of a row multiplies
 its integral, and each term has the coefficients of its row. The rows of
 ``\\widetilde P_{ij}`` at ``t = 1`` are the terms of one integral. The distance ``h`` of a
-term lies in the medium that its cell names. With
+term lies in the medium named in its cell. With
 ``w_i = |\\operatorname{Re} \\kappa_{m(i)} r_i|``, the means ``I_0`` and ``I_0 - 1`` of a
-row have the factor ``e^{-w_i}``. The key `w` adds its value to the exponent, so that each
-term has the factor ``e^{w_j}`` of its column.
+row have the factor ``e^{-w_i}``. The value under the key `w` is added to the exponent, so
+that each term has the factor ``e^{w_j}`` of its column.
 
 | Quantity | Factor | ``c`` | ``N`` | ``D`` | ``h`` | Other keys |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -202,7 +203,7 @@ term has the factor ``e^{w_j}`` of its column.
 
 # Options
 
-- `integral`: the integration method and its controls, as [`integrate`](@ref) describes.
+- `integral`: the integration method and its controls, those of [`integrate`](@ref).
   Default: `integrate => :quad`.
 - `Γ`: the prescribed longitudinal wavenumber, one value \\[1/m\\] or an
   [`EarthLayer`](@ref LineCableModels.Earth.EarthLayer) whose propagation constant at each
@@ -210,8 +211,8 @@ term has the factor ``e^{w_j}`` of its column.
 
 # Callables
 
-The entries read the block of the formula, with `i` the target and `j` the source, and
-`i == j` the conductor itself:
+The entries are computed from the block of the formula, with `i` the target and `j` the
+source, and `i == j` the conductor itself:
 
 - `formula(Val(:Z), i, j, buffers, input, media, s)`: an entry of ``\\mathbf Z_g``
   \\[Ω/m\\].
@@ -244,13 +245,13 @@ source_wavenumber(formula::Formula{:martins2026}) = formula.options.Γ
 $(TYPEDSIGNATURES)
 
 Check that each outer cable circumference lies strictly within one medium. The
-circumference-current formula requires an outer radius smaller than the distance from the
+circumference-current formula holds for an outer radius smaller than the distance from the
 cable center to the interface.
 
 # Arguments
 
 - `problem`: cable geometry and earth model.
-- `formula`: earth-return formula `Formula{:martins2026}` that consumes the problem.
+- `formula`: earth-return formula `Formula{:martins2026}` applied to the problem.
 
 # Returns
 
@@ -323,9 +324,9 @@ Write the earth-return term of the modal equation of the cables by the formula
 ``\\tilde{\\mathbf K} \\mathbf T^{-1}``, the negative mean axial electric field on the outer
 circumference of each cable per unit current of each cable. Its equations are in the
 docstring of [`Formula(::Val{:martins2026})`](@ref). The term contains no voltage. The state
-of each cable, the direct and image term ``\\Lambda_{ij}`` of each pair, ``\\tilde{\\mathbf K}``
-and ``\\mathbf T`` are stored in `buffers.martins2026`, from which the fill of the formula reads
-them.
+of each cable, the direct and image term ``\\Lambda_{ij}`` of each pair,
+``\\tilde{\\mathbf K}`` and ``\\mathbf T`` are stored in `buffers.martins2026`, from which
+they are read by the fill of the formula.
 
 # Arguments
 
@@ -431,12 +432,12 @@ end
 $(TYPEDSIGNATURES)
 
 Compute the earth-return impedances and potential coefficients of the cables at one
-frequency by the formula `Formula{:martins2026}`, whose equations are in the
-docstring of [`Formula(::Val{:martins2026})`](@ref). The longitudinal wavenumber is
-`buffers.Γx[]`. The fill writes the term of the modal equation by [`modal!`](@ref) into
-`martins2026.Zg` first, then the potential coefficients into `martins2026.Pg`. The impedance
-entry adds the voltage reference. The results and the shared state of the two quantities are
-stored in `buffers.martins2026`, which the entries read.
+frequency by the formula `Formula{:martins2026}`, whose equations are in the docstring of
+[`Formula(::Val{:martins2026})`](@ref). The longitudinal wavenumber is `buffers.Γx[]`. The
+fill writes the term of the modal equation by [`modal!`](@ref) into `martins2026.Zg` first,
+then the potential coefficients into `martins2026.Pg`. The voltage reference is added to the
+impedance entry. The results and the shared state of the two quantities are stored in
+`buffers.martins2026`, from which the entries are read.
 
 # Arguments
 

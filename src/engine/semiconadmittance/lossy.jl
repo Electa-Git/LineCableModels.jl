@@ -3,7 +3,7 @@
 
 Admittivity of a dielectric with conduction, polarization loss and displacement current.
 
-As [Dielectrics](@ref) describes, the admittivity of the layer at the frequency ``f`` is
+As described in [Dielectrics](@ref), the admittivity of the layer at the frequency ``f`` is
 
 ```math
 \\hat{y} = \\frac{1}{\\rho} + 2 \\pi f \\varepsilon_0 \\varepsilon_r \\tan\\delta

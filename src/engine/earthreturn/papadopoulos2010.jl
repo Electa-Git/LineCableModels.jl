@@ -4,8 +4,8 @@
 Earth-return impedance and potential coefficients of conductors in the earth, by
 Papadopoulos and coauthors [Papadopoulos2010](@cite).
 
-Under the longitudinal constant ``k_x`` of the earth, equations (5) and (6) of
-[Papadopoulos2010](@cite) give
+Under the longitudinal constant ``k_x`` of the earth, the entries are equations (5) and (6)
+of [Papadopoulos2010](@cite):
 
 ```math
 \\begin{aligned}
@@ -56,7 +56,7 @@ exterior radius.
 The integrals are evaluated on the path of [`SommerfeldIntegral`](@ref), under the options
 `integral` of [`integrate`](@ref). At ``\\varepsilon_{r,2} = \\varepsilon_{r,1}`` for a
 nonmagnetic earth, ``a_1 = \\lambda``, and the integrand of ``\\tilde P_{ij}`` has a pole
-off the real axis near ``\\lambda = 0``. The formula states each integral as a
+off the real axis near ``\\lambda = 0``. Each integral is written as a
 [`SommerfeldIntegral`](@ref) with ``\\kappa = (\\kappa_1, \\kappa_2)`` and ``y = y_{ij}``.
 Each term has these coefficients:
 
@@ -67,7 +67,7 @@ Each term has these coefficients:
 
 # Options
 
-- `integral`: the integration method and its controls, as [`integrate`](@ref) describes.
+- `integral`: the integration method and its controls, those of [`integrate`](@ref).
   Default: `integrate => :quad`.
 
 # Callables
@@ -75,8 +75,8 @@ Each term has these coefficients:
 `formula(Val(:Z), i, j, buffers, input, media, s)` returns an entry of ``\\mathbf Z_g``
 \\[Ω/m\\] and `formula(Val(:P), i, j, buffers, input, media, s)` an entry of
 ``\\mathbf P_g`` \\[m/F\\], with `i` the target and `j` the source, and `i == j` the
-conductor itself. The entries read ``\\gamma_t^2`` and ``\\kappa_t`` of the frequency from
-the block of the formula, which [`to_buffer!`](@ref) writes.
+conductor itself. The ``\\gamma_t^2`` and ``\\kappa_t`` of the frequency are read from the
+block of the formula, written by [`to_buffer!`](@ref).
 """
 Formula(::Val{:papadopoulos2010})
 

@@ -24,15 +24,15 @@ where
 - ``M_{ij}`` and ``N_{ij}`` are in \\[dimensionless\\].
 
 Wise sets the longitudinal constant equal to that of the air, as a first approximation. The
-charts and the closed approximation of Wise evaluate the same integral. The formula gives
-the potential coefficients alone. A computation warns for a magnetic earth layer.
+same integral is evaluated by the charts and by the closed approximation of Wise. Only the
+potential coefficients are given. A computation warns for a magnetic earth layer.
 
 # Evaluation
 
-The formula evaluates the integral on the path of [`SommerfeldIntegral`](@ref), under the
-options `integral` of [`integrate`](@ref). It states the integral as a
-[`SommerfeldIntegral`](@ref) with ``\\kappa = (0, \\sqrt{\\kappa_2^2 - \\kappa_1^2})`` and
-``y = y_{ij}``, so that ``a_1 = \\lambda``. Its term has these coefficients:
+The integral is evaluated on the path of [`SommerfeldIntegral`](@ref), under the options
+`integral` of [`integrate`](@ref). It is written as a [`SommerfeldIntegral`](@ref) with
+``\\kappa = (0, \\sqrt{\\kappa_2^2 - \\kappa_1^2})`` and ``y = y_{ij}``, so that
+``a_1 = \\lambda``. Its term has these coefficients:
 
 | Integral | ``c`` | ``N`` | ``D`` | ``h`` |
 | --- | --- | --- | --- | --- |
@@ -40,7 +40,7 @@ options `integral` of [`integrate`](@ref). It states the integral as a
 
 # Options
 
-- `integral`: the integration method and its controls, as [`integrate`](@ref) describes.
+- `integral`: the integration method and its controls, those of [`integrate`](@ref).
   Default: `integrate => :quad`.
 
 # Callables

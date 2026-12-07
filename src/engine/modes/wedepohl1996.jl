@@ -26,9 +26,9 @@ The eigenvalue of ``\\mathbf A`` is ``c \\lambda``.
 
 # Evaluation
 
-From the predicted pair, the formula takes Newton steps, at most 60, until the largest entry
-of a step is within ``10^{-9}``. For a pair whose Newton matrix is singular, the formula
-returns the result of its last step.
+Newton steps are taken from the predicted pair, at most 60, until the largest entry of a
+step is within ``10^{-9}``. For a pair whose Newton matrix is singular, the result of its
+last step is returned.
 
 # Callables
 

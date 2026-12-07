@@ -1,13 +1,14 @@
 # Package design
 
-This page describes the design of LineCableModels. Its sections give the modules and their
-dependencies, the grammar of the functions, the data model, the engine and the extensions. The
-[guards](guards.md) check parts of this structure on every test run, and the
-[conventions](conventions.md) say how the code and its documentation are written.
+The design of LineCableModels is described below. Its sections are the modules and their
+dependencies, the grammar of the functions, the data model, the engine and the extensions.
+The [guards](guards.md) check parts of this structure on every test run. The rules by which
+the code and its documentation are written are given in the [conventions](conventions.md).
 
 The package computes the series impedance and the shunt admittance of cable systems per unit
-length. A problem describes the cables, the earth, the temperature and the frequencies. The
-formulation selects the formula of each step, and the backend executes the computation.
+length. A problem contains the cables, the earth, the temperature and the frequencies. The
+formulation is the selection of the formula of each step, and the backend executes the
+computation.
 
 ## Axes of a computation
 
@@ -25,7 +26,7 @@ The problem, the formulation and the backend are orthogonal.
 To solve a problem, a backend implements a formulation, a methodology with its own formula
 for each step. A formulation is the same object on every backend. The result records that
 same object. A backend implements a formulation by a `compute` method. It implements each
-formula of the formulation by the methods of its own route. The trait `backend` gives the
+formula of the formulation by the methods of its own route. The trait `backend` returns the
 default backend of a formulation type and nothing more.
 
 ```julia
@@ -34,8 +35,8 @@ result = compute(problem, FEM(); workers = 4)                  # on GmshBackend,
 result = compute(LCMBackend(), problem, CoaxialFormulation(); trace = true)
 ```
 
-A backend refuses before it runs what it cannot honor: a formula it has no route for, or an
-option it cannot apply. Its result records only a computation that took place.
+Before it runs, a backend throws an error for a formula without a route on it and for an
+option that it cannot apply. Its result contains only a computation that took place.
 
 A control is an option of a formula, of a formulation or of a backend. A formula's numerical
 controls belong to the formula. A methodology's controls belong to the formulation. A
@@ -45,7 +46,7 @@ approximation it controls.
 The options of a backend are those of the formulation that it computes. The controls of the
 loop of the modes are options of each backend on a formulation with modes, with the defaults
 of that backend. On a formulation without modes they are unknown keys, and the backend
-refuses them.
+throws an error for them.
 
 ## Modules and ownership
 
@@ -55,7 +56,7 @@ The package is six modules in one load order, and five extensions.
 | --- | --- |
 | `Commons` | the grammar: `validate`, `resolve`, `build`, `compute`, `defaults`, `select`, the abstract types `AbstractFormulation` and `AbstractBackend`, the option records |
 | `Materials` | `Material{T, K}`, the properties of a material with its class `K` as a type parameter |
-| `Earth` | `EarthLayer`, `EarthModel`, `homogeneous`: the air and the earth as a stack of layers. `EquivalentEarthLayer` is the medium that a model computes for the layers at a frequency. |
+| `Earth` | `EarthLayer`, `EarthModel`, `homogeneous`: the air and the earth as a stack of layers. `EquivalentEarthLayer` is the medium computed by a model for the layers at a frequency. |
 | `BaseGeometry` | the plane geometry of the placement, the segments, arcs and elliptic arcs, the contour and every method on them, and the verb `draw`, which draws each curve of a contour on a target |
 | `DataModel` | the cross-sections with their contours, the declared parts, the cable design, the cable system, the blueprint and the builders of the surface syntax |
 | `Engine` | the problem, the formulations, the backends, the formula families, the numerical input, the buffers, the loop, the reductions, the spectral tools and the result |
@@ -90,26 +91,26 @@ The [guards](guards.md) `root module`, `direction`, `ownership`,
 | `defaults(owner)` | the declared option keys and default values of a formula, a formulation or a backend |
 | `select(default, value)` | convert an option to its declared type, or lift a formula selection into its slot |
 
-The grammar belongs to `Commons` however many modules extend it. The guard
-`Commons admission` states what else `Commons` contains.
+The grammar belongs to `Commons` however many modules extend it. What else `Commons`
+contains is stated in the guard `Commons admission`.
 
 The options are stored in records of two types. `FormulationOptions{O, NT}` is the record of
 a formula or a formulation `O`. `ComputationOptions{B, NT}` is the record of a backend `B`.
 Each record is built once, at construction, from `defaults(O)` and the keywords given. An
-unknown key throws. Each value takes the type of its default, and `validate` checks the
-values.
+unknown key throws. Each value is converted to the type of its default, and `validate`
+checks the values.
 
-An option whose default is none, `()`, takes the type of the value that the caller gives.
+An option whose default is none, `()`, has the type of the value that the caller gives.
 The option `Γ` is none, a number or the earth layer of a medium. Apart from such an option,
 the type of a record does not depend on which keys the caller passed, so one computation
 compiles one specialization.
 
 ## Data model
 
-The data model has three layers. It encodes a cable as a declaration and describes the cable
-as the tree of its resolved parts. From the description it computes the equivalents that the
-formulations use. It never rejects a physically valid design for a missing formula. A
-formula that cannot treat an input throws when it is called.
+The data model has three layers. A cable is encoded as a declaration and described as the
+tree of its resolved parts. The equivalents used by the formulations are computed from that
+description. A physically valid design is never rejected for a missing formula. A formula
+that cannot treat an input throws when it is called.
 
 ### Cross-sections
 
@@ -127,12 +128,12 @@ cross-section is one type and its methods. The structure above it does not chang
 
 ### Declaration
 
-A cable is a tree of parts. Each node has one job.
+A cable is a tree of parts, and each kind of node has one meaning.
 
-| Node | Job |
+| Node | Meaning |
 | --- | --- |
 | `Region(tag, primitive, material)` | one material in one cross-section, named by its tag |
-| `Stack(parts...)` | outward layering: each part resolves against the outline of the part inside it |
+| `Stack(parts...)` | outward layering: each part is resolved against the outline of the part inside it |
 | `Terminal(name, part)` | every conductive region of `part` belongs to the terminal `name` |
 | `Repeat(pattern, part)` | copies of `part` at the placements of a pattern, such as `CircularPattern` |
 | `Lay(helix, repeat)` | each copy follows a `Helix` of a `LayRatio` about the center of the repeat |
@@ -154,56 +155,56 @@ this tree and the outline.
 
 The resolved tree has one form for each cable. A stack inside a stack is merged into it. A
 terminal contains its conductor alone: its conductive parts that follow one another. The
-dielectric layers that the terminal lists lie beside it in the stack. A group contains no
-terminal, and `build` refuses a terminal without a conductive region. The type of a resolved
-part then determines how `make_blueprint` reduces it.
+dielectric layers declared in the terminal lie beside it in the stack. A group contains no
+terminal, and `build` throws for a terminal without a conductive region. The type of a
+resolved part then determines how `make_blueprint` reduces it.
 
-One walk of the tree gives the placed regions from the inside out and the tables of
-terminals and repeats. A table has a row only for a fact that exists, and the lays, the
-fills and the sub-cables stay nodes of the tree.
+The placed regions, from the inside out, and the tables of terminals and repeats are
+computed in one walk of the tree. A table has a row only for a fact that exists, and the
+lays, the fills and the sub-cables are nodes of the tree.
 
 The design's number type `T` is the promotion of the number types of its cross-sections and
-its materials. An uncertain material widens `T`. The design validates itself at
-construction. The regions cover the outline without gaps or overlaps. Every region of a
-group or an enclosure lies inside its container. Every conductive region belongs to a
-terminal.
+its materials. An uncertain material promotes `T` to its number type. The design is
+validated at construction. The regions cover the outline without gaps or overlaps. Every
+region of a group or an enclosure lies inside its container. Every conductive region belongs
+to a terminal.
 
 ### Equivalence
 
 `make_blueprint(design)` reduces a design to its `CableBlueprint` for the coaxial formulations.
 The design is the declaration and its geometry, and the blueprint is the equivalent that
 `make_blueprint` computes from them, in one walk of the resolved tree. The blueprint lists the
-regions of the equivalent cable and the rows that the coaxial formulations read.
+regions of the equivalent cable and the rows used by the coaxial formulations.
 
-Each terminal becomes one region of one material and one tube. A conductor that is not round
-is represented by Ametani's cylinder. The dielectric layers between two consecutive
+Each terminal is reduced to one region of one material and one tube. A conductor that is not
+round is represented by Ametani's cylinder. The dielectric layers between two consecutive
 conductors form the interval of the inner one. The regions of a stack around its members
 form the interior of that stack.
 
-A course of laid wires becomes a tube whose material reproduces the direct-current
+A course of laid wires is reduced to a tube whose material has the direct-current
 resistance and the geometric mean radius of the wires. The overlength of the helix is
 included in the resistivity. The solenoid effect of the helix is included in the relative
 permeability of the dielectric interval, `mu_r_ins`.
 
-`CoaxialInput` reads the blueprint of each design of a system and computes no equivalent of
-its own. The earth-return formulas do not depend on the lay correction.
+`CoaxialInput` is built from the blueprint of each design of a system, and no equivalent of
+its own is computed. The earth-return formulas do not depend on the lay correction.
 
 ### System
 
 `build(CableSystem, designs, placements; connections, id, line_length)` places cables in one
 cross-section. `connections` is one vector of pairs per cable, from each terminal name to
 its index. An index `k ≥ 1` is a live conductor, a repeated index bundles conductors, and
-`0` eliminates one. Every terminal name must appear once. The system rejects overlapping
-cables and keeps the declared placements. A cable may touch the interface between air and
-earth and may never cross it. `:martins2026` and the finite-element model refuse a cable
-that touches it.
+`0` eliminates one. Every terminal name must appear once. `build` throws for overlapping
+cables, and the system stores the declared placements. A cable may touch the interface
+between air and earth and may never cross it. A computation with `:martins2026` or with the
+finite-element model throws for a cable that touches it.
 
 ### Surface syntax
 
 `@design`, `@terminal` and `@at` and the builders `core`, `solid`, `filler`,
 `insulation`, `screen`, `sheath`, `bedding`, `jacket`, `stranded`, `rope`, `wires`, `tape`,
 `cores` and `duct` lower to the nodes above. `trefoil` and `flat` return the placements of
-the cables of a system, and `@system` lowers to its `build`. They do not add a capability.
+the cables of a system, and `@system` lowers to its `build`.
 
 ```julia
 copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
@@ -227,46 +228,49 @@ family module is the namespace: `EarthReturn.Formula{:martins2026}` and
 family exports `Formula` and `FORMULAS`, the tuple of its identifiers. The
 unknown-identifier error prints that tuple.
 
-A new formula is three parts and nothing else. It adds a `defaults` method for its options,
-a line of the registry in `names.toml` mirrored by `FORMULAS`, and its physics methods.
+A new formula is three parts and nothing else. It has a `defaults` method for its options, a
+line of the registry in `names.toml` mirrored by `FORMULAS`, and its physics methods.
 `:default` is never an
 identifier: it is the one router symbol, which `select` resolves at construction to the slot's
 default formula.
 
 The physics of a formula is its callable. Each mathematical expression is a method of the
-formula's own type. A literal tag selects the expression when the formula has more than one. A
+formula's own type. The expression is selected by a literal tag when the formula has more
+than one. A
 component of one expression is a field of the record it returns.
 
 Each formula has a file of its own in the folder of its family. The equations of a formula
-are given in one docstring, that of `Formula(::Val{:id})` at the top of its file. The
-[conventions](conventions.md) give its form.
+are given in one docstring, that of `Formula(::Val{:id})` at the top of its file, in the
+form given in the [conventions](conventions.md).
 
 A formula's programmatic methods take the formula object first: `defaults`, `domain`,
-`validate`, `initialize_buffers`, `to_buffer!` and `from_buffer`. `to_buffer!` moves the formula's
-per-frequency terms into its block of the buffers and does nothing by default. `from_buffer`
-returns the block. An earth-return formula with a term of its own in the modal equation,
-`:martins2026`, also defines `modal!`, which writes that term. The formulation's methods of `impedance!` and `potential!` assemble the
-matrices of a computation. A formula does not write a matrix of the computation.
+`validate`, `initialize_buffers`, `to_buffer!` and `from_buffer`. `to_buffer!` writes the
+formula's per-frequency terms into its block of the buffers and does nothing by default.
+`from_buffer` returns the block. An earth-return formula with a term of its own in the modal
+equation, `:martins2026`, also defines `modal!`, which writes that term. The formulation's
+methods of `impedance!` and `potential!` assemble the matrices of a computation. A formula
+does not write a matrix of the computation.
 
-`domain` gives, by key, the closed interval of each quantity inside the formula's range of
+`domain` returns, by key, the closed interval of each quantity inside the formula's range of
 validity. The fallback `(;)` in `Engine` is the domain of a formula without bounds.
 
 The callables of a formula, with their arguments and returns, are listed in the section
-"Callables" of its docstring. The [theory pages](../theory/contents.md) index the formulas of
-each family.
+"Callables" of its docstring. The formulas of each family are indexed on the
+[theory pages](../theory/contents.md).
 
 ### Formulation
 
 `CoaxialFormulation` is a struct of eleven typed slots, the tuple of its distinct formulas and
 one options record. A slot accepts `:id`, `:id => (key = value, ...)`, a `Formula` of its family
 or `:default`. The keyword constructor lifts each selection once, through the slot-tagged
-`select`, and one method of `select` per slot names its default formula. The slot `modes` has
-no default formula: it takes `()` for none, or a formula of `Modes`.
+`select`, and one method of `select` per slot returns its default formula. The slot `modes`
+has no default formula: it accepts `()` for none, or a formula of `Modes`.
 
-The options are the reductions `bundle`, `kron` and `transposition`. Each formula that reads a quantity of the
-computation takes it as an option of its own. The earth formulas that read the longitudinal
-wavenumber take `Γ`. The highest harmonic order of the field around each member of an
-interior is the option `order` of the formulas that compute at an order.
+The options are the reductions `bundle`, `kron` and `transposition`. A quantity of the
+computation that a formula depends on is an option of that formula. The earth formulas that
+depend on the longitudinal wavenumber have the option `Γ`. The highest harmonic order of the
+field around each member of an interior is the option `order` of the formulas that compute
+at an order.
 
 ```julia
 CoaxialFormulation(; internal_impedance = :default, insulation_impedance = :default,
@@ -276,45 +280,47 @@ CoaxialFormulation(; internal_impedance = :default, insulation_impedance = :defa
     modes = (), bundle = true, kron = true, transposition = false)
 ```
 
-Both earth slots are typed by one family, `EarthReturn`. Each records one formula per domain of
-a pair of conductors:
+Both earth slots are typed by one family, `EarthReturn`. Each contains one formula per
+domain of a pair of conductors:
 
 - `air`: both conductors lie above the interface.
 - `earth`: both conductors lie below the interface.
 - `mixed`: one conductor lies above the interface and the other below it.
 
-One selection fills the three places. A selection per domain,
-`earth_impedance = (air = :martins2026,)`, fills the places it names, and the others take the
-slot's default. A formula declares the pairs it treats. The computation refuses a formula in a
-place whose pairs it does not treat, before it runs.
+One selection is used in the three places. With a selection per domain,
+`earth_impedance = (air = :martins2026,)`, the places that it names have the formulas given,
+and the other places have the slot's default. A formula declares the pairs it treats. Before
+it runs, the computation throws for a formula in a place whose pairs the formula does not
+treat.
 
-`@formulation` writes the keywords of a constructor as the lines of a block, and the tags `@air`,
-`@earth` and `@mixed` write a selection per domain. They lower to the constructor and do not add
-a capability. The constructor refuses a line for a slot or option that the formulation lacks.
+With `@formulation`, the keywords of a constructor are written as the lines of a block, and
+with the tags `@air`, `@earth` and `@mixed`, a selection per domain. They lower to the
+constructor. The constructor throws for a line of a slot or an option that the formulation
+lacks.
 
-A formula of the family gives the impedance, the potential coefficients, or both, by the
-methods it defines. A formula in a slot whose quantity it does not give is refused at
-construction. Formulas of one identifier among the six places must be equal, because a formula
-that gives both quantities is one computation. The constructor stores each distinct formula
-once in the field `formulas`, so `to_buffer!` runs once per formula and frequency. A formula
-that reads the longitudinal wavenumber declares the option `Γ`, the prescribed one. The
-constructor refuses two earth formulas that prescribe different wavenumbers, because a
-computation has one point.
+A formula of the family computes the impedance, the potential coefficients, or both, by the
+methods it defines. A formula in a slot whose quantity it does not compute is refused at
+construction. Formulas of one identifier among the six places must be equal, because a
+formula that computes both quantities is one computation. The constructor stores each
+distinct formula once in the field `formulas`, so `to_buffer!` runs once per formula and
+frequency. A formula that depends on the longitudinal wavenumber has the option `Γ`, the
+prescribed one. The constructor throws for two earth formulas whose options `Γ` differ,
+because a computation has one point.
 
-The slots `earth_properties` and `equivalent_earth` hold formulas of one family, of two kinds.
-The law describes each layer of the earth model at a frequency. Then the model reduces the
-described layers below the air to the one medium that the earth-return formulas read, an
-`EquivalentEarthLayer`. The computation builds that medium at every frequency before the loop,
-and the air is used as declared. A law in the model's slot and a model in the
-law's are refused at construction.
+The slots `earth_properties` and `equivalent_earth` contain formulas of one family, of two
+kinds. The properties of each layer of the earth model at a frequency are given by the law.
+The described layers below the air are then reduced by the model to the one medium used by
+the earth-return formulas, an `EquivalentEarthLayer`. The computation builds that medium at
+every frequency before the loop, and the air is used as declared. A law in the model's slot
+and a model in the law's are refused at construction.
 
-`FEM` is the formulation of the field solve. It has the five slots that the field solve
-reads, `insulation_admittance`, `semicon_admittance`, `resistivity`, `earth_properties` and
-`equivalent_earth`, and the slot `modes`, with the tuple of those formulas. Its options are the
-reductions and `Γ`, the longitudinal wavenumber that the field solve prescribes: `()` for none,
-a number or a medium, as the option `Γ` of an earth formula. Before it runs, the
-computation validates the problem against each formula, as on the coaxial path. Every control
-of the field solve belongs to the Gmsh backend.
+`FEM` is the formulation of the field solve. It has the five slots used by the field solve,
+`insulation_admittance`, `semicon_admittance`, `resistivity`, `earth_properties` and
+`equivalent_earth`, and the slot `modes`, with the tuple of those formulas. Its options are
+the reductions and `Γ`, the longitudinal wavenumber prescribed to the field solve: `()` for
+none, a number or a medium, as the option `Γ` of an earth formula. Before it runs, the
+computation validates the problem against each formula, as on the coaxial path. Every
+control of the field solve belongs to the Gmsh backend.
 
 ### Backends and dispatch
 
@@ -326,19 +332,20 @@ compute(backend, problem, formulation; kw...)              # a chosen backend, t
 compute(::LCMBackend, problem, ::CoaxialFormulation, options)  # the computation in process
 ```
 
-The backend and the formulation type declare the options of a computation, by
-`defaults(B, F)`. A formulation with modes adds the controls of the loop of the modes. For a
+The options of a computation are declared by `defaults(B, F)`, for the backend and the
+formulation type. For a formulation with modes, the controls of the loop of the modes are
+added. For a
 formulation that the backend does not compute, the fallback of `defaults(B, F)` in `Commons`
 throws.
 
-`LCMBackend` computes a `CoaxialFormulation` in process. Without Gmsh, the options of
-`GmshBackend` refuse the computation: `defaults(::Type{<:GmshBackend}, ::Type{<:FEM})` throws
-in `Engine`. The Gmsh extension adds `defaults(::Type{GmshBackend}, ::Type{<:FEM})`, more
+`LCMBackend` computes a `CoaxialFormulation` in process. Without Gmsh, a computation on
+`GmshBackend` throws: `defaults(::Type{<:GmshBackend}, ::Type{<:FEM})` throws in `Engine`.
+The Gmsh extension defines `defaults(::Type{GmshBackend}, ::Type{<:FEM})`, more
 specific than the refusal, and the `compute` method of `GmshBackend` for `FEM`, each with a
 second method for `FEM` with modes. Loading Gmsh
-replaces an error by a computation without overwriting a method. A later backend adds a
+replaces an error by a computation without overwriting a method. A later backend is a
 singleton, a `defaults` method, a `compute` method and its refusals. The formulation types
-stay as they are.
+are unchanged.
 
 ### One computation
 
@@ -388,27 +395,28 @@ the loop measures zero bytes.
 
 ### Loop of the modes
 
-A formulation with a formula in the slot `modes` computes the line in its modes. A mode is a
-root ``\Gamma^2`` of the modal equation ``\det(\mathbf Z(\Gamma_x) -
-\Gamma^2 \mathbf Y(\Gamma_x)^{-1}) = 0``, with its current vector. The loop runs over the
-frequencies in order, and `predictor` gives each mode at the next frequency from its accepted
-points.
+With a formula in the slot `modes`, the line is computed in its modes. A mode is a root
+``\Gamma^2`` of the modal equation
+``\det(\mathbf Z(\Gamma_x) - \Gamma^2 \mathbf Y(\Gamma_x)^{-1}) = 0``, with its current
+vector. The loop runs over the frequencies in order, and `predictor` returns each mode at
+the next frequency from its accepted points.
 
-- Under a prescription, by the earth formulas of the coaxial formulation or by the option `Γ`
-  of `FEM`, the modes of a frequency are the eigenpairs of ``\mathbf Y \mathbf Z`` at the
-  prescribed point. The formula of the slot puts them in the order of the predicted ones.
+- Under a prescription, by the earth formulas of the coaxial formulation or by the option
+  `Γ` of `FEM`, the modes of a frequency are the eigenpairs of ``\mathbf Y \mathbf Z`` at
+  the prescribed point. They are put in the order of the predicted ones by the formula of
+  the slot.
 - Without a prescription, the root of each mode is a zero of the modal matrix of the
   formulation, which `modal!` writes. `root` seeks it from the predictor of the mode by the
   secant method on the coaxial formulation. On `FEM` it uses the Newton method, because each
-  run also gives the derivative in ``\Gamma^2``. The formula of the slot is `:fan2009`, the
-  one that tracks the vectors.
+  run also returns the derivative in ``\Gamma^2``. The formula of the slot is `:fan2009`,
+  the one that tracks the vectors.
 
-The loop accepts a step where each mode lies within `step_rtol` of its predictor and solves the
-modal equation within `rtol` of its terms. Otherwise it halves the step of the mode, at most
-`max_halvings` times. A search spends at most `max_evals` evaluations of the modal matrix. At
-the frequencies where the accepted modes form the line, a method of `solve!` gives ``\mathbf Z``
-and ``\mathbf Y`` from the roots, the vectors and their residues, and `nothing` at a frequency
-where they do not.
+The loop accepts a step where each mode lies within `step_rtol` of its predictor and its
+root satisfies the modal equation within `rtol` of its terms. Otherwise it halves the step
+of the mode, at most `max_halvings` times. A search uses at most `max_evals` evaluations of
+the modal matrix. At the frequencies where the accepted modes form the line, a method of
+`solve!` returns ``\mathbf Z`` and ``\mathbf Y`` from the roots, the vectors and their
+residues, and `nothing` at a frequency where they do not.
 
 The controls are options of the backend, with the defaults of each: `max_evals` 40 on both,
 `rtol` ``10^{-10}`` in process and ``10^{-5}`` under Gmsh, `step_rtol` 0.25 on both,
@@ -419,9 +427,9 @@ search builds its arrays.
 ### Buffers and tool levels
 
 `initialize_buffers` is the one action that builds buffers. It builds the base keys and
-folds over `formulation.formulas`, so that a formula adds its own arrays. A base key is a
-value computed once and read again, or a value one step hands to the next. A value made and
-used inside one step is inline. One formula's scratch is never a base key.
+folds over `formulation.formulas`, so that the arrays of each formula are added. A base key
+is a value computed once and read again, or a value passed from one step to the next. A
+value made and used inside one step is inline. One formula's scratch is never a base key.
 
 A name is defined at the level whose every member uses it, and nowhere higher. The engine
 defines two spectral tools. `SommerfeldIntegral` is an integral of one fixed expression in λ
@@ -433,68 +441,69 @@ formula uses them.
 The engine also defines `i0m1`, the difference ``I_0(z) - 1`` without cancellation. `integrate`
 and the family `EarthReturn` use it.
 
-A family defines what every formula of the family declares. `EarthReturn` gives each formula
-`Λ`, the mean of the direct and image fields, and a formula can override it. Everything else
-is the formula's, in the bodies of its physics methods. `:martins2026` writes its pair terms
-in `to_buffer!`.
+A family defines what every formula of the family declares. `EarthReturn` defines, for each
+of its formulas, `Λ`, the mean of the direct and image fields, and a formula can override
+it. Everything else is the formula's, in the bodies of its physics methods. The pair terms
+of `:martins2026` are written in `to_buffer!`.
 
 ### Result
 
 `LineParameters{T, F, N}` stores `Z` and `Y` as arrays indexed by row, column and frequency.
 It also stores the frequencies, the label of each retained conductor, the line length, the
-formulation and the trace. The trace `N` has one type on every backend: the conductor matrices
-`Z` and `P` before the reductions, and the stage matrices `Zin`, `Pin`, `Zg` and `Pg`, per
-frequency. `GmshBackend` keeps `Z` and `P` alone. An array that the computation did not keep
-is empty, never `nothing`.
+formulation and the trace. The trace `N` has one type on every backend: the conductor
+matrices `Z` and `P` before the reductions, and the stage matrices `Zin`, `Pin`, `Zg` and
+`Pg`, per frequency. `GmshBackend` stores `Z` and `P` alone. An array that the computation
+did not store is empty, never `nothing`.
 
-A formulation with modes returns a `PropagationParameters`. It keeps the `LineParameters` at the
-frequencies where the modes form the line, with an empty trace, and the frequencies of the
-problem. Its roots are the modes, with ``\Gamma`` by mode and frequency and the current
-vectors `Ti`. An entry is NaN where its
-search did not find a root. It also keeps the characteristic admittance `Yc` and the propagation of
-the currents `H` over the length of the line, at the frequencies of its `parameters`. Its own
-trace keeps the steps of the loop by mode and frequency, under the option `trace`. `alpha`,
-`beta` and `velocity` read the attenuation, the phase constant and the velocity of the modes.
+A formulation with modes returns a `PropagationParameters`. It contains the `LineParameters`
+at the frequencies where the modes form the line, with an empty trace, and the frequencies
+of the problem. Its roots are the modes, with ``\Gamma`` by mode and frequency and the
+current vectors `Ti`. An entry is NaN where its search did not find a root. It also contains
+the characteristic admittance `Yc` and the propagation of the currents `H` over the length
+of the line, at the frequencies of its `parameters`. Its own trace contains the steps of the
+loop by mode and frequency, under the option `trace`. `alpha`, `beta` and `velocity` return
+the attenuation, the phase constant and the velocity of the modes.
 
 ### Numbers
 
-A `Measurement` input keeps its type through the data model and the engine. `BigFloat` is
-unsupported: SpecialFunctions has no Bessel methods for it, and the error is the
-`MethodError` of the first call.
+The type of a `Measurement` input is preserved through the data model and the engine.
+`BigFloat` is unsupported: SpecialFunctions has no Bessel methods for it, and the error is
+the `MethodError` of the first call.
 
 ## Extensions
 
 ### Finite-element backend
 
 `using Gmsh, GetDP_jll` loads `LineCableModelsGmshExt`. Its triggers are Gmsh, `GetDP_jll`,
-`OpenBLAS32_jll` and `OpenBLAS_jll`, and both OpenBLAS packages load automatically. The
-extension reads the engine's problem, the laws of `FEM` and the reduction plan of
-`reductions`. From the data model it reads the placed regions, their cross-sections and the
-curves of their outlines. It defines the methods of `defaults` and `compute` of
+`OpenBLAS32_jll` and `OpenBLAS_jll`, and both OpenBLAS packages are loaded automatically.
+The methods of the extension read the engine's problem, the laws of `FEM` and the reduction
+plan of `reductions`. From the data model they read the placed regions, their cross-sections
+and the curves of their outlines. It defines the methods of `defaults` and `compute` of
 `GmshBackend` for `FEM` and for `FEM` with modes, and the methods of `to_buffer!`, `solve!`
 and `modal!` for `FEM` that the loop of the modes calls.
 
-Its files follow the steps of the computation. `options.jl` validates the record and defines
-the table of native controls. `model.jl` builds the field model of a
-problem: the material groups, the terminals and the medium of each cable. `geometry.jl`
-builds the Gmsh geometry through `draw` and writes `physical.geo`. `mesh.jl` runs the
-native processes, `options.workers` at once. It also checks a mesh and adds its voltage
-sampling nodes. `getdp.jl` writes the model data and prepares the run directory of a
-computation. It runs the samples of the computation: each sample is one mesh by Gmsh and one
-solve by GetDP, whose primitive matrices it then reads. `result.jl` names the run directory of
-a problem, and its method of `solve!` meshes, solves and reduces the samples of a run.
-`modal.jl` holds the `compute` of `FEM` with modes and the methods of the loop of the modes. The
-two `compute` methods build the result.
+Its files follow the steps of the computation. In `options.jl`, the record is validated and
+the table of native controls is defined. In `model.jl`, the field model of a problem is
+built: the material groups, the terminals and the medium of each cable. In `geometry.jl`,
+the Gmsh geometry is built through `draw`, and `physical.geo` is written. In `mesh.jl`, the
+native processes are run, `options.workers` at once, and a mesh is checked and given its
+voltage sampling nodes. In `getdp.jl`, the model data are written and the run directory of a
+computation is prepared. The samples of the computation are run there: each sample is one
+mesh by Gmsh and one solve by GetDP, whose primitive matrices are then read. In `result.jl`,
+the run directory of a problem is named, and its method of `solve!` meshes, solves and
+reduces the samples of a run. `modal.jl` contains the `compute` of `FEM` with modes and the
+methods of the loop of the modes. The result is built by the two `compute` methods.
 
-The native sources under `getdp/` are the library of the field problem: eight GetDP files and
-three Gmsh files. The folder `getdp/constitutive/` adds one file for each constitutive law of a
-material, named as the formula of the package. A run copies the library as it is, and the
-library defines each native expression and law once. Julia writes only the model data. It
-gives the numbers and lists of the model, the name of the law of each material group and the
-physical groups of the geometry. The command line of a process gives the numbers of its sample, the
-frequency, the wavenumbers and the equivalent earth, which Julia evaluates.
+The native sources under `getdp/` are the library of the field problem: eight GetDP files
+and three Gmsh files. The folder `getdp/constitutive/` contains one file for each
+constitutive law of a material, named as the formula of the package. A run copies the
+library as it is, and the library defines each native expression and law once. Only the
+model data are written from Julia: the numbers and lists of the model, the name of the law
+of each material group and the physical groups of the geometry. The numbers of each sample,
+the frequency, the wavenumbers and the equivalent earth, are evaluated in Julia and passed
+on the command line of its process.
 
-Before it runs, the backend refuses:
+Before it runs, the backend throws an error for:
 
 - A conductive region whose conductivity at the reference temperature is not finite and
   positive.
@@ -502,11 +511,11 @@ Before it runs, the backend refuses:
 - A sample whose earth conductivity is negative or not finite.
 - A native path argument of 256 bytes or more.
 
-Everything it writes goes under `.linecablemodels/fem/` of the working directory, removed
-after the run unless `keep_run_directory` is set. The result is a `LineParameters{Float64,
-FEM, N}`, or with modes a `PropagationParameters` that contains one. For any number type of
-the problem, the backend computes the nominal problem in `Float64` and returns no
-uncertainty.
+The files of a run are written under `.linecablemodels/fem/` of the working directory,
+removed after the run unless `keep_run_directory` is set. The result is a
+`LineParameters{Float64, FEM, N}`, or with modes a `PropagationParameters` that contains
+one. For any number type of the problem, the backend computes the nominal problem in
+`Float64` and returns no uncertainty.
 
 The extension is the owner of the native data. The string comparisons that decode Gmsh's and
 GetDP's outputs are in it and nowhere else.
@@ -516,34 +525,35 @@ GetDP's outputs are in it and nowhere else.
 `using Measurements` loads `LineCableModelsMeasurementsExt`. The extension is methods only.
 It defines `nominal` on a `Measurement` and four methods of the SpecialFunctions Bessel
 functions on an uncertain complex argument, with their derivative identities. It defines no
-name of its own. Everything else is the parametric `T` of the package. Γ and every option
-refuse a `Measurement`, because a control is not a physical input. The test tree checks the
-nominal parts against the deterministic engine and the sensitivities against finite
-differences.
+name of its own. Everything else is the parametric `T` of the package. A `Measurement` is
+not accepted for Γ or for any other option, because a control is not a physical input. The
+tests check the nominal parts against the deterministic engine and the sensitivities against
+finite differences.
 
 ### Derivatives
 
-`using ForwardDiff` loads `LineCableModelsForwardDiffExt`. The extension is methods only.
-It defines `nominal` on a `Dual` and four methods of the SpecialFunctions Bessel functions on
-a complex dual argument, with the derivative identities of the Measurements extension. It
-defines no name of its own. A real dual argument uses ForwardDiff's own rules. The test tree
-checks the partial derivatives of the Bessel functions and of the line parameters against
-central differences.
+`using ForwardDiff` loads `LineCableModelsForwardDiffExt`. The extension is methods only. It
+defines `nominal` on a `Dual` and four methods of the SpecialFunctions Bessel functions on a
+complex dual argument, with the derivative identities of the Measurements extension. It
+defines no name of its own. For a real dual argument, ForwardDiff's own rules apply. The
+tests check the partial derivatives of the Bessel functions and of the line parameters
+against central differences.
 
 ### Rigorous enclosures
 
 `using IntervalArithmetic, Arblib` loads `LineCableModelsIntervalArithmeticExt`. The extension
 is methods only. It defines `nominal` on an `Interval`, its midpoint, and five methods of the
 SpecialFunctions Bessel functions on an interval argument. Each method converts to and from
-Arb with the conversions of IntervalArithmetic. It defines no name of its own. The test
-tree checks each enclosure against the definition in Arb at 256 bits.
+Arb with the conversions of IntervalArithmetic. It defines no name of its own. The tests
+check each enclosure against the definition in Arb at 256 bits.
 
 ### Plots
 
-Makie and GeometryBasics are the triggers of `LineCableModelsMakieExt`, and a backend of
-Makie, such as CairoMakie, loads both. The extension is methods only, and it defines no name
-of its own. Its methods of `draw` take Makie's plot type `Poly` as the target. A curve gives
-its vertices after its start, and a contour gives a polygon whose interiors are its holes.
+Makie and GeometryBasics are the triggers of `LineCableModelsMakieExt`, and both are loaded
+with a backend of Makie, such as CairoMakie. The extension is methods only, and it defines
+no name of its own. Its methods of `draw` take Makie's plot type `Poly` as the target. On
+that target, `draw` returns the vertices of a curve after its start, and for a contour a
+polygon whose interiors are its holes.
 
 `plot` calls the methods of the extension on Makie's `plottype`, `convert_arguments`,
 `preferred_axis_attributes` and `to_color`. It draws a contour, an `AbstractShape`, a placed

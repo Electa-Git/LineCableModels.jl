@@ -81,7 +81,8 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Compose `child`, a placement in the frame of `parent`, into the frame that holds `parent`:
+Compose `child`, a placement in the frame of `parent`, into the frame that contains
+`parent`:
 
 ```math
 x = x_p + x_c \\cos\\phi_p - y_c \\sin\\phi_p, \\qquad

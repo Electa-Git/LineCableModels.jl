@@ -5,19 +5,18 @@ Supertype of the exact cross-sections of the parts of a cable, in the floating t
 
 A geometric quantity of a cross-section, such as its area, perimeter, support, distance,
 parallels or moments, is one computation over its contour, `Contour(shape)`. A method of
-such a quantity on one type of cross-section, such as `area` of a `Circular`, reads the fields
-of that type. It gives the value of the computation over the contour.
+such a quantity on one type of cross-section, such as `area` of a `Circular`, reads the
+fields of that type. It returns the value of the computation over the contour.
 """
 abstract type AbstractShape{T <: Real} end
 
 """
 $(TYPEDEF)
 
-Supertype of the cross-sections that a part declares. A primitive states its dimensions and
-its placement, or its path of curves in the frame of the part. Each primitive has its
-`Contour`, its [`boundary`](@ref), and the method `resolve(at, primitive)` that places it
-in the frame `at`. A circle, an annulus and a sector also have [`r_in`](@ref) and
-[`r_ex`](@ref).
+Supertype of the cross-sections declared by a part. A primitive has its dimensions and its
+placement, or its path of curves in the frame of the part. Each primitive has its `Contour`,
+its [`boundary`](@ref), and the method `resolve(at, primitive)` that places it in the frame
+`at`. A circle, an annulus and a sector also have [`r_in`](@ref) and [`r_ex`](@ref).
 """
 abstract type AbstractPrimitive{T <: Real} <: AbstractShape{T} end
 
@@ -130,8 +129,8 @@ end
 """
 $(TYPEDEF)
 
-Represent a rectangular cross-section: a container, or a strand before a circular pattern
-bends it onto its course. The width of a strand lies along the course and its height
+Represent a rectangular cross-section: a container, or a strand before it is bent onto its
+course by a circular pattern. The width of a strand lies along the course and its height
 across it.
 
 $(TYPEDFIELDS)
@@ -186,8 +185,8 @@ end
 """
 $(TYPEDEF)
 
-Declare a distance outward from the outline of the part inside, which the offset resolves
-against. As the cross-section of a region, it is a layer of that thickness around the
+Declare a distance outward from the outline of the part inside, against which the offset is
+resolved. As the cross-section of a region, it is a layer of that thickness around the
 outline, such as an insulation, a semiconducting screen or a jacket. As the radius of a
 [`CircularPattern`](@ref), it is the clearance between the outline and the members.
 
@@ -224,11 +223,11 @@ end
 """
 $(TYPEDEF)
 
-Represent a sector: the region between the inner radius ``r_i`` and the outer
-radius ``r_o`` over the angular span ``\\Delta\\phi``, symmetric about the x-axis of its
-placement. The sides meet at `apex` and each convex corner has radius `fillet`
-\\[m\\]. A circular pattern bends a rectangular strand of width ``w`` and height ``h``
-into an annular sector of the same area:
+Represent a sector: the region between the inner radius ``r_i`` and the outer radius ``r_o``
+over the angular span ``\\Delta\\phi``, symmetric about the x-axis of its placement. The
+sides meet at `apex` and each convex corner has radius `fillet` \\[m\\]. A rectangular
+strand of width ``w`` and height ``h`` is bent by a circular pattern into an annular sector
+of the same area:
 
 ```math
 \\frac{\\Delta\\phi}{2}\\left(r_o^2 - r_i^2\\right) = w h.
@@ -503,8 +502,8 @@ end
 """
 $(TYPEDEF)
 
-Represent the outline at the center of a cable, before its first part. The first part keeps
-its declared cross-section.
+Represent the outline at the center of a cable, before its first part. The cross-section of
+the first part is the declared one.
 """
 struct EmptyBoundary
     EmptyBoundary() = new()
@@ -522,18 +521,19 @@ For a circle or annulus `A`, translate `B` to the frame centered on `A` as
 and ``distance(C)+tol≥r_in(A)``, each tolerance computed from the radius it compares.
 
 For a rectangle, polygon, arc polygon or sector `A`, each curve of the outer path of `B`
-lies within the contour of `A`. That is `⊆` of a curve and a contour. The test is exact
-for any outline of segments and arcs, and a content in a pocket of `A` fails it. An elliptic arc of
-`B` beside an elliptic arc of another ellipse in `A` throws `DomainError`.
+lies within the contour of `A`. That is `⊆` of a curve and a contour. The test is exact for
+any outline of segments and arcs, and it is false for a content in a pocket of `A`. The
+method throws `DomainError` for an elliptic arc of `B` beside an elliptic arc of another
+ellipse in `A`.
 
-For an ellipse `A`, compare ``support(B,φ)≤support(A,φ)+tol`` at the outward normals of
-both contours, one at each end of every curve. Between two consecutive normals both
-supports are smooth. A ternary search finds the least ``g(φ)=support(A,φ)-support(B,φ)`` between
-them, and the test compares it too. The comparison of a support ``x`` \\[m\\] uses the
+For an ellipse `A`, compare ``support(B,φ)≤support(A,φ)+tol`` at the outward normals of both
+contours, one at each end of every curve. Between two consecutive normals both supports are
+smooth. A ternary search finds the least ``g(φ)=support(A,φ)-support(B,φ)`` between them,
+and the test compares it too. The comparison of a support ``x`` \\[m\\] is made with the
 tolerance ``√eps(float(x))max(1,x)``.
 
-The arithmetic uses the promoted coordinate type. Decisions and the stop criterion use
-`nominal` values. A perforated `B` is tested by its outer boundary.
+The arithmetic is done in the promoted coordinate type. Decisions and the stop criterion are
+made on `nominal` values. A perforated `B` is tested by its outer boundary.
 """
 function Base.issubset(B::AbstractShape, A::Union{Circular, Tubular})
     C = resolve(Placement(-A.at.x, -A.at.y), B)
@@ -547,11 +547,12 @@ end
 $(TYPEDSIGNATURES)
 
 Return whether the outline of `B` touches the circle `A`. Translate `B` to the frame
-centered on `A` as `C = resolve(Placement(-A.at.x, -A.at.y), B)`. Compare ``support(C)``
-and ``distance(C)`` with the radius ``r`` of `A` within the tolerance
-``√eps(float(r))max(1,r)``. Lengths are in \\[m\\], and the comparisons use `nominal`
-values. `⊆` and `isdisjoint` compare a content with a circle of its container within the
-same tolerance. A content that they admit within that tolerance of the circle touches it.
+centered on `A` as `C = resolve(Placement(-A.at.x, -A.at.y), B)`. Compare ``support(C)`` and
+``distance(C)`` with the radius ``r`` of `A` within the tolerance
+``√eps(float(r))max(1,r)``. Lengths are in \\[m\\], and the comparisons are made on
+`nominal` values. `⊆` and `isdisjoint` compare a content with a circle of its container
+within the same tolerance. A content that they accept within that tolerance of the circle
+touches it.
 """
 function istangent(B::AbstractShape, A::Circular)
     C = resolve(Placement(-A.at.x, -A.at.y), B)
@@ -681,7 +682,7 @@ of `shape` in the direction `φ` \\[rad\\]: the support of its contour in that d
 a `PerforatedShape`, it is that of its outer cross-section, and for a layer that of its
 parallel boundary.
 
-Holes leave the support unchanged, so for an annulus or a sector it is the support of the
+Holes do not change the support, so for an annulus or a sector it is the support of the
 convex hull.
 """
 support(circle::Circular) = distance(circle.at) + circle.r
@@ -717,10 +718,11 @@ distance(shape::AbstractShape) = distance(Contour(shape))
 """
     boundary(shape)
 
-Return the outline of `shape`. A circle, rectangle, sector, ellipse, polygon and arc polygon are their own outlines. The
-outline of an annulus is the circle of its outer radius. The outline of a
-[`PerforatedShape`](@ref) is the outline of its outer cross-section. The next part resolves
-against the outline, and a group or an enclosure removes it from its fill.
+Return the outline of `shape`. A circle, rectangle, sector, ellipse, polygon and arc polygon
+are their own outlines. The outline of an annulus is the circle of its outer radius. The
+outline of a [`PerforatedShape`](@ref) is the outline of its outer cross-section. The next
+part is resolved against the outline, and the outline is removed from the fill of a group or
+an enclosure.
 """
 function boundary end
 

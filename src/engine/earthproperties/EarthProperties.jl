@@ -4,21 +4,22 @@
 Compute the resistivity, relative permittivity and relative permeability of the earth
 layers, and their equivalent earth.
 
-A soil law, in the slot `earth_properties`, describes one earth layer at a frequency. It
-depends on the resistivity ``\\rho_\\mathrm{low}`` \\[Ω·m\\] of the layer, its conductivity
-``\\sigma_\\mathrm{low} = 1 / \\rho_\\mathrm{low}`` \\[S/m\\] and the frequency ``f``
-\\[Hz\\]. It gives the resistivity ``\\rho(f)`` \\[Ω·m\\], which is ``1 / \\sigma(f)``
-unless the law states otherwise, and the relative permittivity ``\\varepsilon_r(f)``
-\\[dimensionless\\]. The described layer has the relative permeability and the thickness of
-`layer`. The constant ``\\varepsilon_0`` is [`ε₀`](@ref).
+A soil law, in the slot `earth_properties`, is the expression of the resistivity
+``\\rho(f)`` \\[Ω·m\\] and the relative permittivity ``\\varepsilon_r(f)``
+\\[dimensionless\\] of one earth layer at the frequency ``f`` \\[Hz\\]. They depend on the
+resistivity ``\\rho_\\mathrm{low}`` \\[Ω·m\\] of the layer and its conductivity
+``\\sigma_\\mathrm{low} = 1 / \\rho_\\mathrm{low}`` \\[S/m\\], and
+``\\rho(f) = 1 / \\sigma(f)`` unless the law defines it otherwise. The described layer has
+the relative permeability and the thickness of `layer`. The constant ``\\varepsilon_0`` is
+[`ε₀`](@ref).
 
-A model of the equivalent earth, in the slot `equivalent_earth`, reduces the layers below
-the air to one medium. The layers are those that the law describes at the frequency. A model
-applied to a problem and a law, `model(problem, law)`, returns the equivalent earth at each
-frequency of the problem.
+By a model of the equivalent earth, in the slot `equivalent_earth`, the layers below the air
+are reduced to one medium. The layers are those described by the law at the frequency. A
+model applied to a problem and a law, `model(problem, law)`, returns the equivalent earth at
+each frequency of the problem.
 
-The docstring of `Formula(Val(:id))` gives the equations of the formula `:id` and its
-callables.
+The equations of the formula `:id` and its callables are documented in the docstring of
+`Formula(Val(:id))`.
 """
 module EarthProperties
 
@@ -107,7 +108,7 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Warn once when the medium that a model of the equivalent earth computes has a resistivity that
+Warn once when the medium computed by a model of the equivalent earth has a resistivity that
 is not positive at some frequency. The models hold for overhead conductors.
 
 # Arguments

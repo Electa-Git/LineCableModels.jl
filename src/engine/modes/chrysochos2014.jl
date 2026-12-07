@@ -23,9 +23,9 @@ The eigenvalue of ``\\mathbf A`` is ``\\gamma_0^2 (1 + \\lambda)``.
 
 # Evaluation
 
-From the predicted pair, the formula takes Levenberg–Marquardt steps on the real system of
-``2n + 2`` equations in the real and imaginary parts of ``\\mathbf t`` and ``\\lambda``.
-Each step ``\\boldsymbol\\delta`` solves
+Levenberg–Marquardt steps are taken from the predicted pair on the real system of ``2n + 2``
+equations in the real and imaginary parts of ``\\mathbf t`` and ``\\lambda``. Each step
+``\\boldsymbol\\delta`` is the solution of
 
 ```math
 \\left(\\mathbf J^\\mathsf{T} \\mathbf J
@@ -35,10 +35,10 @@ Each step ``\\boldsymbol\\delta`` solves
 ```
 
 where ``\\mathbf r`` is the residual of the system, ``\\mathbf J`` its Jacobian and ``\\mu``
-the damping. The damping starts at ``10^{-3}``. A step that lowers
-``\\lVert \\mathbf r \\rVert^2`` divides it by 3, and a step that does not multiplies it by
-10. The formula takes at most 100 steps, until the residual, the gradient or the step is
-within ``100 \\epsilon``.
+the damping. The damping starts at ``10^{-3}``. It is divided by 3 after a step that lowers
+``\\lVert \\mathbf r \\rVert^2``, and multiplied by 10 after a step that does not. At most
+100 steps are taken, until the residual, the gradient or the step is within
+``100 \\epsilon``.
 
 # Callables
 

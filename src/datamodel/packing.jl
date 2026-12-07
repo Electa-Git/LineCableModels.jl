@@ -6,20 +6,20 @@
 """
 $(TYPEDEF)
 
-Declare that a group places the wires of its strand inside its container. The packing is
-the contents of the [`Group`](@ref), around the round regions and the courses of round
+Declare that the wires of the strand of a group are placed inside its container. The packing
+is the contents of the [`Group`](@ref), around the round regions and the courses of round
 wires of the strand. `pack` assigns each wire its outline in the container, and the regions
 of the wires have these outlines. In the resolved part each wire is the round wire at the
 centroid of its outline, with its lay of the round strand.
 
 The parameter `L` is the kind of outline of the wires. `Packing(part)` has `Circular`, and
-each wire has its own radius. Where each wire lies within the container as its course
-places it, the wires stay at their places. Where one wire crosses the container, each wire
-moves to a new place, and no wire crosses another wire or the container.
-`Packing(layout, part)` has the type of a layout, such as
-[`PowerDiagram`](@ref), which gives the wires other outlines.
+each wire has its own radius. Where each wire lies within the container at the place of its
+course, the wires are not moved. Where one wire crosses the container, each wire is moved to
+a new place, and no wire crosses another wire or the container. `Packing(layout, part)` has
+the type of a layout, such as [`PowerDiagram`](@ref), with which the wires have other
+outlines.
 
-In a group without a packing, the contents stay as declared and lie within its container.
+In a group without a packing, the contents are as declared and lie within its container.
 
 $(TYPEDFIELDS)
 """
@@ -42,11 +42,11 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Resolve a group that packs the wires of its strand into its container. The wires resolve
-as they lie in the round strand, and `pack` assigns each its outline in the container.
-Where `pack` gives the wires other outlines than their own, the regions of the wires have
-those outlines. The fill occupies the container minus the outlines, and it follows the
-wires in `regions`.
+Resolve a group with the wires of its strand packed into its container. The wires are
+resolved as they lie in the round strand, and `pack` assigns each its outline in the
+container. Where `pack` returns other outlines than their own, the regions of the
+wires have those outlines. The fill occupies the container minus the outlines, and it
+follows the wires in `regions`.
 
 # Returns
 
@@ -105,18 +105,18 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Place the round `wires` of a strand inside `container`, and return the outline of each
-wire, a circle of its radius. Where each wire lies within `container` as its course places
-it, the method returns `wires` itself. Where one wire crosses `container`, each wire takes
-a new place, and no wire crosses another wire or `container`. The new outlines take the
-number type that the container and the wires promote to. `fill` is the fill region of the
-group, whose tag the errors give.
+Place the round `wires` of a strand inside `container`, and return the outline of each wire,
+a circle of its radius. Where each wire lies within `container` at the place of its course,
+the method returns `wires` itself. Where one wire crosses `container`, each wire is moved to
+a new place, and no wire crosses another wire or `container`. The new outlines have the
+number type to which the container and the wires promote. `fill` is the fill region of the
+group, and its tag is part of the error messages.
 
 # Errors
 
-- Throws `DomainError` with the tag of `fill` when the method gives the wires no places.
-  Its message gives the reason, either the size at which the wires lie apart or the
-  centroid of `container` outside it.
+- Throws `DomainError` with the tag of `fill` when the method does not find places for the
+  wires. Its message contains the reason, either the size at which the wires lie apart or
+  the centroid of `container` outside it.
 """
 function pack(::Packing{Circular},
         container::Union{
@@ -146,36 +146,36 @@ end
 $(TYPEDSIGNATURES)
 
 Return the round `wires` of a strand at places in the region that `outline` bounds, where
-no wire crosses another wire or the outline. Each wire keeps its radius.
+no wire crosses another wire or the outline. The radius of each wire is unchanged.
 
 The method first lays each wire on a copy of the outline, scaled about the centroid of
 the region by ``ρ/R``. Here ``ρ`` is the distance of the wire from the center of the round
 strand. ``R`` is the radius of the circle about that center around the strand.
 
-The angle ``θ`` of a wire in the round strand counts from the direction of the first
-point of the outline, as the centroid sees it. The wire lies at the part ``θ/2π`` of the
-length of its copy, from that first point. Inside one curve of the outline, the part of
-its length is the part of its parameter. The wire on the center lies on the centroid. A
-strand and a container turned together so have the same first places, turned.
+The angle ``θ`` of a wire in the round strand is counted from the direction of the first
+point of the outline, as seen from the centroid. The wire lies at the part ``θ/2π`` of the
+length of its copy, from that first point. Inside one curve of the outline, the part of its
+length is the part of its parameter. The wire on the center lies on the centroid. A strand
+and a container turned together so have the same first places, turned.
 
 The outer course so follows the outline, and the wires lie apart at some part ``s`` of
 their radii.
 
-The wires then grow in stages. A stage raises ``s`` by 2 %, and
-`pack(outline, places, radii)` moves the wires the least that parts them at that size.
-Wires that do not part halve the rise of the next stage. The growth ends at ``s = 1``,
+The wires are then grown in stages. Each stage raises ``s`` by 2 %, and
+`pack(outline, places, radii)` moves the wires the least that parts them at that size. The
+rise of the next stage is halved where the wires do not part. The growth ends at ``s = 1``,
 where each wire has its radius, or when the rise falls below 0.02 %.
 
-A growth that ends below ``s = 1`` starts again from other first places: each wire moves
-along its copy by 1/72 of its length. The method takes the first of twelve such starts
-that ends at ``s = 1``.
+A growth that ends below ``s = 1`` is started again from other first places: each wire is
+moved along its copy by 1/72 of its length. The method returns the places of the first of
+twelve such starts that ends at ``s = 1``.
 
 # Errors
 
 - Throws `DomainError` when the centroid of the region lies outside it: the copies of the
-  outline about it then leave the region.
+  outline about it then extend outside the region.
 - Throws `DomainError` when the growth ends below ``s = 1`` from each of the twelve
-  starts. The error gives the largest ``s`` of the twelve.
+  starts. The error message contains the largest ``s`` of the twelve.
 """
 function pack(outline::Contour{T}, wires::Vector{Circular{T}}) where {T}
     o = centroid(outline)
@@ -235,13 +235,13 @@ $(TYPEDSIGNATURES)
 
 Move the round wires of `radii` at `places` until no wire crosses another wire or the
 outline, and return their places. Return `nothing` when the wires still cross after 60
-moves, or when a wire leaves the region.
+moves, or when a wire is moved out of the region.
 
 A gap is the distance of two wires less their radii. The distance of a wire from a curve
 of the outline less its radius is a gap too. A move is the least one, in the sum of the
-squares of the displacements ``δ``, that opens each gap ``g_k`` to first order:
+squares of the displacements ``δ``, with which each gap ``g_k`` is opened to first order:
 ``g_k + a_k·δ ≥ ε``. Here ``a_k`` is the gradient of the gap by the places, and ``ε`` is
-``10^{-9}`` of the least radius. The gaps under the least radius count.
+``10^{-9}`` of the least radius. The gaps under the least radius are counted.
 
 Hildreth's method finds the move. It visits each gap, one after the other. For gap ``k``
 it adds ``Δ a_k`` to ``δ`` and ``Δ`` to the multiplier ``λ_k``, with
@@ -250,8 +250,8 @@ it adds ``Δ a_k`` to ``δ`` and ``Δ`` to the multiplier ``λ_k``, with
 Δ = \\max\\left(-λ_k,\\ \\frac{ε - g_k - a_k·δ}{|a_k|^2}\\right).
 ```
 
-It stops when no ``Δ`` exceeds ``10^{-10}`` of the least radius, or after 300 rounds. A
-move displaces no wire by more than a quarter of the least radius.
+It stops when no ``Δ`` exceeds ``10^{-10}`` of the least radius, or after 300 rounds. The
+displacement of each wire in a move is at most a quarter of the least radius.
 """
 function pack(outline::Contour{T}, places::Vector{NTuple{2, T}},
         radii::Vector{T})::Union{Nothing, Vector{NTuple{2, T}}} where {T}

@@ -4,11 +4,11 @@
 Compute finite-element series impedances and shunt admittances with Gmsh and GetDP.
 Build and mesh the cross-section, solve every frequency, and reduce the terminal matrices.
 
-Gmsh comes from Gmsh.jl and the `gmsh_jll` that it loads, GetDP from `GetDP_jll`, and the BLAS
-libraries of GetDP from `OpenBLAS_jll` and `OpenBLAS32_jll`. A build of GetDP of your own is
-selected through `GetDP_jll`'s `getdp_path` preference. A run writes its inputs, meshes, logs
-and results under `.linecablemodels/fem` of the current directory. The extension decodes
-the native outputs of its runs, and no module under `src/` reads a file.
+Gmsh is supplied by Gmsh.jl and the `gmsh_jll` that it loads, GetDP by `GetDP_jll`, and the
+BLAS libraries of GetDP by `OpenBLAS_jll` and `OpenBLAS32_jll`. A build of GetDP of your own
+is selected through `GetDP_jll`'s `getdp_path` preference. A run writes its inputs, meshes,
+logs and results under `.linecablemodels/fem` of the current directory. The native outputs
+of its runs are decoded in the extension, and no module under `src/` reads a file.
 """
 module LineCableModelsGmshExt
 
@@ -128,7 +128,7 @@ Validate the problem for the formulation and its formulas. Build and mesh its cr
 solve the finite-element problem at every frequency, and apply the selected conductor
 reductions. For any number type of `problem`, the backend computes the nominal problem with
 each number replaced by the `Float64` value of its `nominal`. Before the mesh, warn once for
-each quantity that the computation presents outside the `domain` of a formula of the
+each quantity of the computation that lies outside the `domain` of a formula of the
 formulation.
 
 # Arguments
@@ -147,8 +147,8 @@ formulation.
 # Errors
 
 - Throws for invalid problem data or unavailable native executables.
-- Retains the run directory on failure. Native process errors identify the frequency and
-  log, with its last twenty lines.
+- Retains the run directory on failure. The error of a native process contains the
+  frequency and the log, with its last twenty lines.
 """
 function compute(::GmshBackend, problem::LineParametersProblem, formulation::FEM,
         options::ComputationOptions{GmshBackend})

@@ -2,7 +2,7 @@
 $(TYPEDEF)
 
 Select the formulas for a coaxial line-parameters computation, with the matrix reductions as
-options. Equal earth formulas share one block at each frequency.
+options. One block at each frequency is shared by equal earth formulas.
 
 $(TYPEDFIELDS)
 """
@@ -118,8 +118,8 @@ equal formulas.
 - `earth_properties`: frequency law of each earth layer. Default: `:constant`.
 - `equivalent_earth`: model of the equivalent earth of the layers below the air. Default:
   `:bottommost`.
-- `modes`: formula that continues the modes from one frequency to the next, a formula of
-  [`Modes`](@ref). Default: none, `()`.
+- `modes`: formula by which the modes are continued from one frequency to the next, a
+  formula of [`Modes`](@ref). Default: none, `()`.
 - `bundle`: merge conductors with the same positive connection index. Default: `true`.
 - `kron`: remove conductors with connection index zero by [`eliminate!`](@ref). Default:
   `true`.
@@ -128,8 +128,8 @@ equal formulas.
 An earth-return formula that depends on the longitudinal wavenumber has the prescribed
 wavenumber as its option `Γ`. The option is one value \\[1/m\\], or a medium as an
 [`EarthLayer`](@ref), whose propagation constant at each frequency is the wavenumber. The
-earth formulas of one formulation prescribe the same wavenumber. Where none prescribes one,
-the computation uses `Γ = 0`.
+earth formulas of one formulation have the same prescribed wavenumber. Where none is
+prescribed, `Γ = 0` is used.
 
 # Returns
 
@@ -137,28 +137,30 @@ the computation uses `Γ = 0`.
 
 # Notes
 
-A formula that computes at a harmonic order takes the option `order`, default 0, the highest
-order of the field around each member of an interior. The internal-impedance formula
-`:schelkunoff1934` takes it, and so do the insulation-impedance and shunt formulas. The
-impedances are computed at the order of the internal-impedance and the insulation-impedance
-formulas, which must be equal. The potential coefficients are computed at the order of the
-shunt formula. At order 0 the field is uniform around each conductor, which neglects the
-proximity effect between the members and between each member and its bore.
+A formula evaluated at a harmonic order has the option `order`, default 0, the highest order
+of the field around each member of an interior. The option is defined for the
+internal-impedance formula `:schelkunoff1934` and for the insulation-impedance and shunt
+formulas. The impedances are computed at the order of the internal-impedance and the
+insulation-impedance formulas, which must be equal. The potential coefficients are computed
+at the order of the shunt formula. At order 0 the field is uniform around each conductor,
+and the proximity effect between the members and between each member and its bore is
+neglected.
 
-The orders apply to the interior of a bore alone. Between separate cables, the earth formulas
-represent each cable by a current on its axis, which neglects their proximity effect at every
-order.
+The orders apply to the interior of a bore alone. Between separate cables, each cable is
+represented in the earth formulas by a current on its axis, and their proximity effect is
+neglected at every order.
 
 # Errors
 
 - Throws `ArgumentError` for an unknown formula identifier or option, or invalid integration
   controls.
 - Throws `ArgumentError` for different formulas of one identifier in the earth slots.
-- Throws `DomainError` for an earth formula that does not give the quantity of its slot.
+- Throws `DomainError` for an earth formula that is not defined for the quantity of its
+  slot.
 - Throws `DomainError` for a model of the equivalent earth in `earth_properties`, or a law in
   `equivalent_earth`.
-- Throws `DomainError` when an earth formula prescribes a nonfinite `Γ`.
-- Throws `ArgumentError` when two earth formulas prescribe different `Γ`.
+- Throws `DomainError` when the option `Γ` of an earth formula is nonfinite.
+- Throws `ArgumentError` when the options `Γ` of two earth formulas differ.
 - Throws `ArgumentError` when the internal-impedance and the insulation-impedance formulas
   have different orders.
 - Throws `DomainError` when the option `order` of a formula is negative.
@@ -193,7 +195,7 @@ potential coefficients depend on the same circumference currents.
 # Arguments
 
 - `earth`: pair of earth-return formulas with the same identifier.
-- `CoaxialFormulation`: formulation type that consumes the slots.
+- `CoaxialFormulation`: formulation type of the slots.
 
 # Returns
 
@@ -237,9 +239,9 @@ end
 $(TYPEDEF)
 
 Select the material laws for a finite-element line-parameters computation, with the
-longitudinal wavenumber `Γ` \\[1/m\\] and matrix reductions as options. The Gmsh extension
-supplies the field solver. With a formula in the slot `modes`, the computation gives the line
-in its modes.
+longitudinal wavenumber `Γ` \\[1/m\\] and matrix reductions as options. The field solver is
+defined in the Gmsh extension. With a formula in the slot `modes`, the line is computed in
+its modes.
 
 $(TYPEDFIELDS)
 """
@@ -321,11 +323,12 @@ Other keywords set the formulation options.
 - `earth_properties`: frequency law of each earth layer. Default: `:constant`.
 - `equivalent_earth`: model of the equivalent earth of the layers below the air. Default:
   `:bottommost`.
-- `modes`: formula that continues the modes from one frequency to the next, a formula of
-  [`Modes`](@ref). Default: none, `()`.
-- `Γ`: longitudinal wavenumber \\[1/m\\]: one value, or the [`EarthLayer`](@ref) of a medium,
-  whose propagation constant it then is. Default: none, `()`. Without a formula in `modes`,
-  none computes at `Γ = 0`. With one, the modes solve `Γ`.
+- `modes`: formula by which the modes are continued from one frequency to the next, a
+  formula of [`Modes`](@ref). Default: none, `()`.
+- `Γ`: longitudinal wavenumber \\[1/m\\]: one value, or the [`EarthLayer`](@ref) of a
+  medium, whose propagation constant it then is. Default: none, `()`. Without a formula in
+  `modes`, `Γ = 0` is used where none is given. With one, the `Γ` of each mode is the
+  solution of the modal equation.
 - `bundle`: merge conductors with the same positive connection index. Default: `true`.
 - `kron`: remove conductors with connection index zero by [`eliminate!`](@ref). Default:
   `true`.
@@ -458,8 +461,8 @@ Check the problem against each formula of the formulation.
 
 - Throws the errors of
   [`validate(problem, ::EarthReturn.Formula{:martins2026})`](@ref validate).
-- Throws `DomainError` when a terminal has no conductor region of finite resistivity.
-  The internal-impedance formula computes the surface impedances of a tube of finite
+- Throws `DomainError` when a terminal has no conductor region of finite resistivity. The
+  surface impedances of the internal-impedance formula are those of a tube of finite
   resistivity.
 - Throws `DomainError` when the factor `1 + α (θ − T0)` of the linear law is not positive
   and finite.
@@ -508,10 +511,10 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Check the interiors of the input for the recipes of the formulation at the frequencies of the
-problem, before the loop.
-The data model's `isdisjoint`, `⊆` and `istangent` predicates compare `nominal` positions
-and radii to decide whether the circles overlap or touch within `tolerance`.
+Check the interiors of the input for the recipes of the formulation at the frequencies of
+the problem, before the loop. Whether the circles overlap or touch within `tolerance` is
+tested on the `nominal` positions and radii, by the predicates `isdisjoint`, `⊆` and
+`istangent` of the data model.
 
 The body of a member is its conductors and the layers of its interval out to the last one
 whose medium differs from the filler's. A medium differs by its relative permeability, or by
@@ -622,7 +625,8 @@ formulation.
 
 # Arguments
 
-- `presented`: the closed interval of each quantity that the computation presents, by its key.
+- `presented`: the closed interval of the values of each quantity in the computation, by its
+  key.
 - `formulation`: coaxial or finite-element formulation, the formulas of its slots.
 
 # Returns
@@ -652,9 +656,9 @@ end
 """
     @air(selection, rest...)
 
-Select the formula of the air domain of an earth slot, in a line of [`@formulation`](@ref). The
-tags of a chain merge into one record with a key per domain, in any order. A domain not given
-has the default formula of the slot.
+Select the formula of the air domain of an earth slot, in a line of [`@formulation`](@ref).
+The tags of a chain are merged into one record with a key per domain, in any order. A domain
+not given has the default formula of the slot.
 
 # Arguments
 
@@ -672,8 +676,8 @@ end
 """
     @earth(selection, rest...)
 
-Select the formula of the earth domain of an earth slot, in a chain of tags as [`@air`](@ref)
-describes.
+Select the formula of the earth domain of an earth slot, in a chain of tags as described in
+[`@air`](@ref).
 
 # Arguments
 
@@ -691,8 +695,8 @@ end
 """
     @mixed(selection, rest...)
 
-Select the formula of the mixed domain of an earth slot, in a chain of tags as [`@air`](@ref)
-describes.
+Select the formula of the mixed domain of an earth slot, in a chain of tags as described in
+[`@air`](@ref).
 
 # Arguments
 
@@ -723,12 +727,12 @@ the tags [`@air`](@ref), [`@earth`](@ref) and [`@mixed`](@ref).
 
 # Returns
 
-- The formulation that the constructor builds from the keywords.
+- The formulation built by the constructor from the keywords.
 
 # Errors
 
 - The constructor throws `ArgumentError` for a slot or option that the formulation lacks.
-- Julia refuses a line that is not an assignment when it lowers the call.
+- A line that is not an assignment is refused by Julia when the call is lowered.
 
 # Examples
 

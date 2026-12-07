@@ -4,7 +4,7 @@
 Admittivity of a dielectric without conduction or polarization loss, the frequency-domain
 constitutive relation of its displacement current.
 
-As [Dielectrics](@ref) describes, the admittivity of the layer at the frequency ``f`` is
+As described in [Dielectrics](@ref), the admittivity of the layer at the frequency ``f`` is
 
 ```math
 \\hat{y} = \\mathrm{j} 2 \\pi f \\varepsilon_0 \\varepsilon_r,

@@ -13,27 +13,27 @@ in [Earth properties](earth-properties.md). Each cable is a source of
 circumferential currents on its exterior circle, which lies wholly in one medium. A pair of
 cables lies in the air, in the earth or across the interface, the mixed domain.
 
-An earth-return formula gives the earth-return impedance `Zg`, the earth-return potential
-coefficients `Pg`, or both, per pair of cables and from their exterior surfaces. They are the
-matrices ``\mathbf Z_{\mathrm{env}}`` and ``\mathbf P_{\mathrm{env}}`` of the
+The earth-return impedance `Zg`, the earth-return potential coefficients `Pg`, or both, are
+given by an earth-return formula, per pair of cables and from their exterior surfaces. They are
+the matrices ``\mathbf Z_{\mathrm{env}}`` and ``\mathbf P_{\mathrm{env}}`` of the
 [matrix formulation](matrix.md), added to every pair of conductors of each pair of cables.
-Each formula treats the domains that [Line parameters](../computing.md) lists.
+The domains to which each formula applies are listed in [Line parameters](../computing.md).
 
-The default formula, `:martins2026`, treats the three domains and gives both quantities. It
-accounts for the circumferential currents of the cables in full through its current matrix
+The default formula, `:martins2026`, applies to the three domains, for both quantities. The
+circumferential currents of the cables are accounted for in full through its current matrix
 ``\mathbf T``. The fields vary along the line as ``e^{-\Gamma x}``, with a prescribed
 longitudinal wavenumber ``\Gamma``, zero by default.
 
 The other formulas are classical expressions of the literature, each with the assumptions
-that its docstring below states. They represent each cable by a line source at its center, with
-the current matrix ``\mathbf T = \mathbf I``. Of these, `:xue2018` and `:pettersson1999` depend on
+stated in its docstring below. In them, each cable is represented by a line source at its
+center, with the current matrix ``\mathbf T = \mathbf I``. Of these, `:xue2018` and `:pettersson1999` depend on
 the prescribed ``\Gamma``, and so does `:martins2024`.
 
 The fields of each medium are spectral integrals over the real line of the transverse
-wavenumber. A spectral formula evaluates them on a complex path. The constructor of
-[`SommerfeldIntegral`](@ref) lays the path from the coefficients of the integrand, and
-[`integrate`](@ref) evaluates each integral by adaptive quadrature. The option `integral` of
-the formula selects the method and its controls,
+wavenumber. In a spectral formula, they are evaluated on a complex path. The constructor of
+[`SommerfeldIntegral`](@ref) builds the path from the coefficients of the integrand, and
+[`integrate`](@ref) evaluates each integral by adaptive quadrature. The method and its controls
+are selected with the option `integral` of the formula,
 `integral = (method = :quad, rtol, atol, maxevals)`.
 
 ## Validity of the default formula
@@ -45,33 +45,16 @@ The default formula, `:martins2026`, holds within two ranges.
   ``\operatorname{Im} \gamma_{\mathrm{air}} \le \operatorname{Im} \Gamma \le \operatorname{Im} \gamma_{\mathrm{earth}}``
   and ``\operatorname{Re} \Gamma \le \operatorname{Re} \gamma_{\mathrm{earth}}``.
   ``\Gamma = 0``, the default, always lies in range.
-- **Thick receiver.** The formula represents each receiving conductor by the mean field on
-  its exterior circumference. On a conductor that is thick compared with the transverse
-  wavelength of its medium, the induced voltage departs from the full-field value. The
+- **Thick receiver.** In the formula, each receiving conductor is represented by the mean field
+  on its exterior circumference. On a conductor that is thick compared with the transverse
+  wavelength of its medium, the induced voltage differs from the full-field value. The
   error grows as ``(\kappa_m r_p)^2``, where ``\kappa_m`` is the outgoing root of
   ``\gamma_m^2 - \Gamma^2`` in the medium of conductor ``p`` and ``r_p`` is its exterior
   radius, the jacket for an insulated cable. The range is ``|\kappa_m r_p| \le 0.1``.
   Emission from a thick conductor is accurate.
 
-The calibration below compares the default formula with a finite-element
-reference. The system is two bare copper conductors buried at 1 m depth and 2 m apart, in
-earth of 1000 Ω·m and relative permittivity 12. Both are evaluated at 100 MHz with ``\Gamma = 0``,
-where ``|\kappa_{\mathrm{earth}}| \approx 7.26`` 1/m.
-
-| Radii (m) | ``\kappa r`` | Scaled Y error | P error, thick receiver | P error, thin receiver |
-| --- | ---: | ---: | ---: | ---: |
-| 0.002 / 0.002 | 0.015 | 0.0716 % | none | ≤ 0.548 % (all entries) |
-| 0.01 / 0.01 | 0.073 | 0.338 % | none | ≤ 1.51 % (all entries) |
-| 0.0425 / 0.002 | 0.31 / 0.015 | 1.59 % | 11.0 % (mutual) | 1.72 % self, 1.28 % mutual |
-| 0.0425 / 0.0425 | 0.31 | 5.40 % | 12.0 % mutual, 4.54 % self | none |
-
-The scaled Y error is
-``\max |\Delta \mathbf Y| / \max |\operatorname{diag} \mathbf Y_{\mathrm{ref}}|``, and
-``\mathbf P = \mathrm{j} \omega \mathbf Y^{-1}`` has one row per receiver. The
-reference itself has an error floor of about 0.07 % in the scaled Y error, the first row. Its
-mutual entries of ``\mathbf P`` for two equal conductors differ by up to 1.68 %. The calibration covers
-buried conductors only. In air at ``\Gamma = 0``, ``\kappa \approx k_0``, so a 20 mm radius
-reaches ``\kappa r \approx 0.13`` at 300 MHz, a regime outside the calibration.
+In air at ``\Gamma = 0``, ``\kappa \approx k_0``, and a conductor of radius 20 mm has
+``\kappa r \approx 0.13`` at 300 MHz, outside the range of a thick receiver.
 
 ## Earth-return formulas
 

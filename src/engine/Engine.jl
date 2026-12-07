@@ -1,12 +1,12 @@
 """
     LineCableModels.Engine
 
-Compute the series impedances and shunt admittances of cables per unit length. The problem
-describes the cables, the earth, the operating temperature, and the frequencies. A
-formulation selects the formulas, and a backend executes the computation. The trait
-[`backend`](@ref) gives a formulation type's default backend. A backend passed as the first
-argument of [`compute`](@ref) selects another. Each formula family is a child module with
-one `Formula` type whose identifier names the formula.
+Compute the series impedances and shunt admittances of cables per unit length, for a problem
+of cables, earth, operating temperature and frequencies. Formulas are selected by a
+formulation, and the computation is executed by a backend. The trait [`backend`](@ref)
+returns the default backend of a formulation type, and another backend is selected by
+passing it as the first argument of [`compute`](@ref). Each formula family is a child module
+with one `Formula` type whose identifier names the formula.
 """
 module Engine
 
@@ -107,7 +107,7 @@ conductivity plus the complex frequency times the permittivity.
 
 # Arguments
 
-- `formulation`: formulation that holds the material laws.
+- `formulation`: formulation that contains the material laws.
 - `material`: material of a conductor or a dielectric layer.
 - `f`: frequency \\[Hz\\].
 - `θ`: temperature \\[°C\\].
@@ -123,14 +123,15 @@ function admittivity end
     domain(problem, options)
     domain(input, problem)
 
-Return the closed interval of each quantity by its key: where a formula holds, or what a
-computation presents to the formulas of its formulation.
+Return the closed interval of each quantity by its key: the interval where a formula is
+valid, or the interval of the values that a computation passes to the formulas of its
+formulation.
 
-A formula that holds within bounds declares them in its own file. Any other formula holds for
-every value of every quantity, `(;)`. For each quantity, a computation presents the interval
-from its least to its greatest nominal value, empty when it has none.
-`validate(presented, formulation)` warns once for each quantity outside the domain of a
-formula of the formulation.
+The bounds of a formula valid within bounds are declared in its own file. Any other formula
+holds for every value of every quantity, `(;)`. For each quantity, the interval passed by a
+computation spans from its least to its greatest nominal value, and it is empty when the
+quantity has no value. `validate(presented, formulation)` warns once for each quantity
+outside the domain of a formula of the formulation.
 
 | Key | Quantity | Unit | Read from |
 | --- | --- | --- | --- |
@@ -140,16 +141,16 @@ formula of the formulation.
 | `Δθ` | the distance of the temperature from `T0` of each conductor material | \\[K\\] | `problem` |
 | `wall` | ``(r_\\mathrm{ex} - r_\\mathrm{in}) / (r_\\mathrm{ex} + r_\\mathrm{in})`` of each tube with a hole | \\[dimensionless\\] | `input` |
 
-The key `mD` bounds the product ``m D``, where
+The quantity of the key `mD` is the product ``m D``, where
 
 ```math
 m = \\sqrt{2 \\pi f \\mu_0 \\mu_r / \\rho}
 ```
 
 is evaluated with the static resistivity and permeability of the deepest layer at the lowest
-and the highest frequency. The length ``D`` is the distance between the centers of two buried
-cables or the radius of one \\[m\\]. The earth formulas use these centers and, for each cable,
-the outer radius of its tube.
+and the highest frequency. The length ``D`` is the distance between the centers of two
+buried cables or the radius of one \\[m\\]. These centers and, for each cable, the outer
+radius of its tube are those used by the earth formulas.
 
 # Arguments
 
@@ -212,13 +213,13 @@ function potential! end
 """
     to_buffer!(formula, buffers, input, media, s)
 
-Write the terms of a formula at one frequency into its block of `buffers`, at the longitudinal
-wavenumber `buffers.Γx[]`. A formula without such terms returns `buffers` unchanged, by the
-method on the formula families.
+Write the terms of a formula at one frequency into its block of `buffers`, at the
+longitudinal wavenumber `buffers.Γx[]`. For a formula without such terms, the method on the
+formula families returns `buffers` unchanged.
 
 # Arguments
 
-- `formula`: formula whose terms the recipes read.
+- `formula`: formula whose terms are read by the recipes.
 - `buffers`: preallocated computation arrays.
 - `input`: numerical cable geometry and connections.
 - `media`: the air and the equivalent earth at the frequency.
@@ -233,11 +234,11 @@ function to_buffer! end
 """
     from_buffer(formula, buffers)
 
-Return the block of `buffers` that holds the terms of `formula`, keyed by its identifier.
+Return the block of `buffers` that contains the terms of `formula`, keyed by its identifier.
 
 # Arguments
 
-- `formula`: formula whose block the method reads.
+- `formula`: formula whose block is returned.
 - `buffers`: preallocated computation arrays.
 
 # Returns
@@ -250,10 +251,11 @@ function from_buffer end
     initialize_buffers(formula, input, buffers)
 
 Add the preallocated arrays of a formula to `buffers` once, before the loop over
-frequencies. A formula without arrays of its own returns `buffers` unchanged, by the method
-on the formula families. With arrays of its own, a formula returns `buffers` merged with its
-block under its identifier, with the `integral` block of a [`SommerfeldIntegral`](@ref), or
-with both. [`from_buffer`](@ref) returns the block of the formula.
+frequencies. For a formula without arrays of its own, the method on the formula families
+returns `buffers` unchanged. For a formula with arrays of its own, its method returns
+`buffers` merged with its block under its identifier, with the `integral` block of a
+[`SommerfeldIntegral`](@ref), or with both. [`from_buffer`](@ref) returns the block of the
+formula.
 
 # Arguments
 
@@ -272,10 +274,10 @@ function initialize_buffers end
 
 Write the modal matrix into `M` at the point in `buffers`, the longitudinal wavenumber
 `buffers.Γx[]` and the transverse wavenumbers `buffers.earth.κ`. The modal equation is the
-boundary condition of the mean axial electric field on the outer circumference of each cable.
-The shift of the voltage reference leaves it unchanged. The method on an
-earth-return formula writes the formula's earth-return term of that equation. The method on a
-formulation writes the modal matrix of the line, `Z − Γx² Y⁻¹`.
+boundary condition of the mean axial electric field on the outer circumference of each
+cable. It is unchanged by the shift of the voltage reference. The method on an earth-return
+formula writes the formula's earth-return term of that equation. The method on a formulation
+writes the modal matrix of the line, `Z − Γx² Y⁻¹`.
 
 # Arguments
 
@@ -321,8 +323,8 @@ and ``D'_{ii} = 2 h``, the two means are
 
 # Notes
 
-The earth-return family defines one method for its formulas. A formula with other direct and
-image terms defines its own method.
+One method is defined for the formulas of the earth-return family, and a formula with other
+direct and image terms has a method of its own.
 """
 function Λ end
 
@@ -333,13 +335,13 @@ function Λ end
 
 Return what an earth-return formula or a formulation prescribes for the longitudinal
 wavenumber: `()` for none, a number \\[1/m\\], or the [`EarthLayer`](@ref) of a medium. A
-formula that does not read the longitudinal wavenumber prescribes none. The prescription of a
-coaxial formulation is that of its earth formulas, and the prescription of a finite-element
-formulation is the value of its option `Γ`.
+formula that does not depend on the longitudinal wavenumber prescribes none. The
+prescription of a coaxial formulation is that of its earth formulas, and the prescription of
+a finite-element formulation is the value of its option `Γ`.
 
-With a complex frequency `s`, return the longitudinal wavenumber that the prescription `Γ`
-gives at `s`. Without a prescription it is zero. Under a value it is that value, and under a
-medium the propagation constant of the medium:
+With a complex frequency `s`, return the longitudinal wavenumber of the prescription `Γ` at
+`s`. Without a prescription it is zero. Under a value it is that value, and under a medium
+the propagation constant of the medium:
 
 ```math
 \\Gamma_x = \\sqrt{\\hat{z} \\hat{y}}, \\qquad \\hat{z} = s \\mu_0 \\mu_r, \\qquad

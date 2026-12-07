@@ -1,10 +1,10 @@
 """
 $(TYPEDEF)
 
-Describe one cable by its resolved parts and the regions that they place. The resolved parts
+Describe one cable by its resolved parts and the regions placed by them. The resolved parts
 are stored in `tree`, where a copy of a repeat and a component of an enclosure lie in their
 own frames. Its tables map the regions to terminals and to the copies of repeats. Each table
-row holds resolved values in the floating type `T`, to which numbers from shapes and
+row contains resolved values in the floating type `T`, to which numbers from shapes and
 materials promote. The resolved shapes of the regions are in `T`.
 
 $(TYPEDFIELDS)
@@ -62,7 +62,7 @@ end
 $(TYPEDSIGNATURES)
 
 Build the cable `id` from its parts. The parts are one [`Assembly`](@ref), the unit of
-cable, and they resolve from the center of the cable outward into placed regions. The
+cable, and they are resolved from the center of the cable outward into placed regions. The
 design stores the resolved assembly, and its tables list the conductive regions of each
 terminal and the copies of each repeat. The cable is the first sub-cable of its design, at
 the origin. Each component of an enclosure and each copy of a repeated part other than a
@@ -106,8 +106,8 @@ end
 $(TYPEDSIGNATURES)
 
 Describe the cable `id` by its resolved parts `tree`, its outline `outer` and its placed
-regions `regions`, from the inside out. The rows of the tables come from one walk of `tree`.
-The cable is the first sub-cable.
+regions `regions`, from the inside out. The rows of the tables are computed in one walk of
+`tree`. The cable is the first sub-cable.
 """
 function CableDesign(id::String, tree::Assembly{T},
         outer::AbstractShape{T}, regions::Vector{CablePart{T}}) where {T <: Real}

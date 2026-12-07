@@ -6,7 +6,7 @@ eigenvalues [Fan2009](@cite).
 
 The matrix ``\\mathbf A`` is ``\\mathbf Y \\mathbf Z``, or the modal matrix of a search of
 the solved ``\\Gamma``. The eigenpairs are those of `eigen(A)`, each vector of unit norm.
-The match minimizes, by the Hungarian algorithm, the sum over the pairs of
+The pairs are matched by the Hungarian algorithm, which minimizes the sum over the pairs of
 
 ```math
 1 - \\left| \\hat{\\mathbf p}^\\mathsf{H} \\hat{\\mathbf v} \\right|
@@ -20,11 +20,11 @@ where
 - ``\\lambda`` is the computed eigenvalue, and
 - ``\\lambda_p`` is the predicted eigenvalue.
 
-The predictor of the modal solve gives the trend of the eigenvalues.
+The trend of the eigenvalues is given by the predictor of the modal solve.
 
 # Evaluation
 
-Eigenvalues closer than ``10^{-10}`` of the largest modulus form groups. The vectors
+Eigenvalues closer than ``10^{-10}`` of the largest modulus are grouped. The vectors
 ``\\mathbf V`` of a group are rotated by the unitary Procrustes rotation
 
 ```math
@@ -33,8 +33,7 @@ Eigenvalues closer than ``10^{-10}`` of the largest modulus form groups. The vec
 ```
 
 where ``\\mathbf P`` are the predicted vectors of the group and the second equation is the
-singular-value decomposition. The formula applies the rotation where every rotated pair
-satisfies
+singular-value decomposition. The rotation is applied where every rotated pair satisfies
 
 ```math
 \\lVert \\mathbf A \\mathbf v - \\lambda \\mathbf v \\rVert_\\infty \\le 10^{-6}

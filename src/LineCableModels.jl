@@ -1,12 +1,13 @@
 """
     LineCableModels
 
-Compute the series impedances and shunt admittances of cables per unit length. The data
-model declares the parts of a cable, and a problem places cables above or in the earth. A
-formulation selects the formulas, and a backend executes the computation. The Gmsh and
-Measurements extensions add the finite-element backend and the propagation of input
-uncertainty. The ForwardDiff and IntervalArithmetic extensions add the derivatives with
-respect to the inputs and the enclosures of the Bessel functions on an interval argument.
+Compute the series impedances and shunt admittances of cables per unit length. The parts of
+a cable are declared with the data model, and the cables are placed above or in the earth in
+a problem. The formulas are selected by a formulation, and the computation is executed by a
+backend. The finite-element backend is defined in the Gmsh extension, and the propagation of
+input uncertainty in the Measurements extension. The derivatives with respect to the inputs
+are defined in the ForwardDiff extension, and the enclosures of the Bessel functions on an
+interval argument in the IntervalArithmetic extension.
 """
 module LineCableModels
 

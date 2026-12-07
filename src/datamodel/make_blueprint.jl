@@ -2,7 +2,7 @@
 $(TYPEDSIGNATURES)
 
 Return the cross-section of the one region that represents a conductor. It is the outline
-`O` that the conductor declares, such as the container of the fill of a stranded conductor.
+`O` declared for the conductor, such as the container of the fill of a stranded conductor.
 `inner` is the part inside the conductor in its stack, or the outline of that part.
 
 Inside a circle, the cross-section is the circle `O`. Around a part, it is the annulus
@@ -34,15 +34,15 @@ end
 $(TYPEDSIGNATURES)
 
 Return the lumped circuit quantities, at direct current, of the conductors of one terminal
-in parallel. `S` gives their cross-sections and `media` their materials. `ℓ` gives their overlengths along their helices, `g` their geometric mean radii
-and `N` their turns per unit length. `tube` is the cross-section of the one conductor that
-represents them.
+in parallel. Their cross-sections are `S` and their materials `media`. Their overlengths
+along their helices are `ℓ`, their geometric mean radii `g` and their turns per unit length
+`N`. `tube` is the cross-section of the one conductor that represents them.
 
 A conductor ``i`` of resistivity ``\\rho_i`` has the conductance
 ``G_i = A(S_i) / (\\rho_i \\ell_i)`` per unit length. Its share of the current is
 ``w_i = G_i / \\sum_j G_j``. The conductors in parallel have the resistance
 ``R = 1 / \\sum_i G_i`` and the temperature coefficient ``\\alpha = \\sum_i w_i \\alpha_i``.
-Their geometric mean radius ``g`` gives their inductance, and it follows from
+Their inductance is determined by their geometric mean radius ``g``, which follows from
 
 ```math
 \\log g = \\sum_i w_i^2 \\log g_i + 2 \\sum_{i < j} w_i w_j \\log \\operatorname{gmd}(S_i,S_j).
@@ -53,10 +53,10 @@ The method sums the differences ``\\log \\operatorname{gmr}(S, 0) - \\log g_i`` 
 cross-section ``S`` of `tube`, because ``g`` lies close to ``\\operatorname{gmr}(S, 0)``
 for a thin tube.
 
-Their current makes ``N = \\sum_i w_i N_i`` turns per unit length. ``N_i`` sums the inverse
-pitches of the helices that conductor ``i`` follows about the axis of `tube`, signed by
-their direction. A helix about another axis only lengthens the conductor. The strand lay of
-a rope member off the axis of the rope is such a helix.
+The path of their current has ``N = \\sum_i w_i N_i`` turns per unit length. ``N_i`` is the
+sum of the inverse pitches of the helices that conductor ``i`` follows about the axis of
+`tube`, signed by their direction. On a helix about another axis, the conductor is only
+lengthened. The strand lay of a rope member off the axis of the rope is such a helix.
 
 # Returns
 
@@ -81,10 +81,10 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Return the material that gives the cross-section `S` the lumped quantities of a conductor:
-the resistance `R` per unit length and the geometric mean radius `g`. The material has the
-resistivity ``R A(S)``, where ``A(S)`` is the area of `S`, and the relative permeability
-that gives ``S`` the radius ``g``:
+Return the material with which the cross-section `S` has the lumped quantities of a
+conductor: the resistance `R` per unit length and the geometric mean radius `g`. The
+material has the resistivity ``R A(S)``, where ``A(S)`` is the area of `S`, and the relative
+permeability with which ``S`` has the radius ``g``:
 
 ```math
 \\mu = \\frac{\\log \\operatorname{gmr}(S, 0) - \\log g}

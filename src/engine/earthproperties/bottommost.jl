@@ -4,8 +4,8 @@
 Equivalent earth of the layers below the air, taken as the deepest described layer, as
 described in [Earth properties](@ref).
 
-The equivalent earth at the frequency ``f`` is the deepest layer ``N`` as the law describes
-it,
+The equivalent earth at the frequency ``f`` is the deepest layer ``N`` as described by the
+law,
 
 ```math
 \\rho_\\mathrm{eq} = \\rho_N(f), \\qquad \\varepsilon_{r,\\mathrm{eq}} = \\varepsilon_{r,N}(f),
@@ -24,7 +24,7 @@ For one layer, the model is the identity.
 
 `formula(layers, f)` returns the last of `layers` as an [`EquivalentEarthLayer`](@ref).
 
-- `layers`: the layers below the air, as the law describes them at `f`.
+- `layers`: the layers below the air, as described by the law at `f`.
 - `f`: frequency \\[Hz\\].
 """
 Formula(::Val{:bottommost})

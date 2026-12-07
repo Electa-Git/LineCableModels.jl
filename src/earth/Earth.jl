@@ -1,8 +1,8 @@
 """
     LineCableModels.Earth
 
-Describe the earth below the air as an ordered stack of layers, semi-infinite air first. A
-model of the equivalent earth reduces those layers to one medium at each frequency.
+Describe the earth below the air as an ordered stack of layers, semi-infinite air first.
+Those layers are reduced to one medium at each frequency by a model of the equivalent earth.
 """
 module Earth
 
@@ -21,7 +21,7 @@ $(TYPEDFIELDS)
 struct EarthLayer{T <: Real}
     "Electrical resistivity \\[Ω·m\\]."
     rho::T
-    "Relative permittivity, at least 1 where an earth model declares it \\[dimensionless\\]."
+    "Relative permittivity, at least 1 for a layer of an earth model \\[dimensionless\\]."
     eps_r::T
     "Relative permeability \\[dimensionless\\]."
     mu_r::T
@@ -89,9 +89,9 @@ select(::Tuple{}, layer::EarthLayer) = layer
 """
 $(TYPEDEF)
 
-Store the semi-infinite medium that a model of the formulation's slot `equivalent_earth`
-computes for the earth layers at one frequency. A model computes it, and no user declares it.
-Its resistivity can have any value except `NaN`, a negative or an infinite one included.
+Store the semi-infinite medium computed for the earth layers at one frequency by the model
+of the formulation's slot `equivalent_earth`. It is computed, never declared by a user. Its
+resistivity can have any value except `NaN`, a negative or an infinite one included.
 
 $(TYPEDFIELDS)
 """
@@ -100,7 +100,7 @@ struct EquivalentEarthLayer{T <: Real}
     rho::T
     "Relative permittivity, negative where the layers are inductive \\[dimensionless\\]."
     eps_r::T
-    "Relative permeability, as the deepest layer declares it \\[dimensionless\\]."
+    "Relative permeability, that of the deepest layer \\[dimensionless\\]."
     mu_r::T
     function EquivalentEarthLayer{T}(rho::T, eps_r::T, mu_r::T) where {T <: Real}
         return validate(new{T}(rho, eps_r, mu_r))

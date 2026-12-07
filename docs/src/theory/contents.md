@@ -4,21 +4,22 @@
 CurrentModule = LineCableModels.Engine
 ```
 
-- [Matrix formulation](matrix.md) gives the transmission-line equations and the block assembly
-  of the conductor matrices, with the reductions and the scan over the frequencies.
-- [Conductors](conductors.md) gives the internal impedance of a tubular conductor and the
-  resistivity at the operating temperature.
-- [Dielectrics](dielectrics.md) gives the magnetic series term of a dielectric interval and the
-  admittivity of insulators and semicons.
-- [Earth return](earth.md) gives the earth-return formulas of cables in two half-spaces and the
-  spectral integrals that they evaluate.
-- [Earth properties](earth-properties.md) gives the soil laws of the frequency dependence of an
-  earth layer and the equivalent earth of a layered model.
+- [Matrix formulation](matrix.md): transmission-line equations, block assembly of the
+  conductor matrices, reductions and scan over the frequencies.
+- [Conductors](conductors.md): internal impedance of a tubular conductor and resistivity at the
+  operating temperature.
+- [Dielectrics](dielectrics.md): magnetic series term of a dielectric interval and admittivity
+  of insulators and semicons.
+- [Earth return](earth.md): earth-return formulas of cables in two half-spaces and their
+  spectral integrals.
+- [Earth properties](earth-properties.md): soil laws of the frequency dependence of an earth
+  layer and equivalent earth of a layered model.
 
 ## Formulas
 
-Each family below fills one slot of a formulation. A formula is selected by its identifier, and
-its docstring gives its equations, its assumptions and its source.
+The formulas of each family below are selected in the slots of a formulation by their
+identifiers. The equations, the assumptions and the source of each formula are documented in
+its docstring.
 
 ### Internal-impedance formulas
 

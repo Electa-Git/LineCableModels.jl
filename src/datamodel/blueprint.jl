@@ -1,15 +1,15 @@
 """
 $(TYPEDEF)
 
-Hold the equivalent of a cable design that [`make_blueprint`](@ref) computes. It contains the
-regions of the equivalent cable, and the tubes and the layers that the coaxial formulations
-read.
+Hold the equivalent of a cable design that [`make_blueprint`](@ref) computes. It contains
+the regions of the equivalent cable, and the tubes and the layers used by the coaxial
+formulations.
 
-Each terminal of the design gives one region and one conductor. The region is the
-cross-section of the conductor in one material. That material reproduces the resistance and
-the geometric mean radius of the conductive regions of the terminal. The conductor is an
-equivalent tube. A circle or an annulus is its own tube, and any other region is
-represented by Ametani's cylinder.
+Each terminal of the design is represented by one region and one conductor. The region is
+the cross-section of the conductor in one material. With that material, the region has the
+resistance and the geometric mean radius of the conductive regions of the terminal. The
+conductor is an equivalent tube. A circle or an annulus is its own tube, and any other
+region is represented by Ametani's cylinder.
 
 The dielectric layers between a conductor and the next one are the layers of its interval,
 and each is one region. The conductors lie in concentric stacks, and each stack has its
@@ -26,9 +26,9 @@ struct CableBlueprint{T <: Real, V <: AbstractVector{<:CablePart}}
     id::String
     """
     Regions of the equivalent cable in the frame of the cable, from the inside out. Each has
-    one material, and a conductor has the name of its terminal. A region declares its
-    cross-section, or its outline when the parts inside it perforate that cross-section.
-    Together the regions cover the cross-section of the cable.
+    one material, and a conductor has the name of its terminal. A region has its declared
+    cross-section, or its outline where that cross-section is perforated by the parts inside
+    it. Together the regions cover the cross-section of the cable.
     """
     regions::V
     "Inner radius of the tube of each conductor \\[m\\]."
@@ -83,15 +83,15 @@ The parts of the design form one stack of conductors about one axis, and the cab
 about its origin. A component of an [`Enclosure`](@ref) lies about the centroid of its first
 conductor. A component without a conductor lies at its placement, and its components and its
 regions belong to the stack around it. The copies of a laid repeat follow its helix at the
-distance of their axes from its center. The overlength of the helix multiplies the
-resistivity of their conductors.
+distance of their axes from its center. The resistivity of their conductors is multiplied by
+the overlength of the helix.
 
 Each terminal is represented by one region under its name. The conductive regions of the
-terminal carry direct current in parallel, and [`equivalent_rlcg`](@ref) gives their lumped
-quantities. The cross-section of the one region is the outline that the conductor declares,
-such as the container of the fill of a stranded conductor. Inside a round outline it is a
-circle, or an annulus that begins where the part inside it ends. Any other outline is the
-cross-section itself.
+terminal carry direct current in parallel, and [`equivalent_rlcg`](@ref) returns their
+lumped quantities. The cross-section of the one region is the outline declared for the
+conductor, such as the container of the fill of a stranded conductor. Inside a round outline
+it is a circle, or an annulus that begins where the part inside it ends. Any other outline
+is the cross-section itself.
 
 The material of the region is the [`equivalent_material`](@ref) of that cross-section for
 those quantities. One conductive region that fills the cross-section and lies straight is
@@ -106,8 +106,8 @@ perimeter ``l``:
 r_e = \\frac{l}{2\\pi}, \\qquad r_i = \\sqrt{r_e^2 - \\frac{S}{\\pi}}.
 ```
 
-An inner radius within `tolerance(r_e)` of zero, decided on `nominal`, is zero. The
-cylinder has the resistance of the region. Its relative permeability gives it the
+An inner radius within `tolerance(r_e)` of zero, decided on `nominal`, is zero. The cylinder
+has the resistance of the region. Its relative permeability is set so that it has the
 geometric mean radius ``g`` of the region, with ``S_0`` its own section:
 
 ```math
@@ -119,12 +119,12 @@ circle or an annulus, such as a tape and its fill. The region of the group has t
 [`Material`](@ref) of its regions, each with its fraction of the area. The cross-section of
 any other dielectric region is unchanged.
 
-The dielectric regions after a terminal in its stack give the layers of its interval. The
-layer of a circle or an annulus has its radii. The cross-section of a region that an
-offset declares around another outline than a circle is unchanged. Its layer is the annulus
-of its thickness outside the layer before it. A tube that such an offset declares around
-a filler other than a circle is the first conductor of its stack. It is represented by
-Ametani's cylinder of its own cross-section.
+The dielectric regions after a terminal in its stack form the layers of its interval. The
+layer of a circle or an annulus has its radii. The cross-section of a region declared by an
+offset around an outline other than a circle is unchanged. Its layer is the annulus of its
+thickness outside the layer before it. A tube declared by such an offset around a filler
+other than a circle is the first conductor of its stack. It is represented by Ametani's
+cylinder of its own cross-section.
 
 The interval of a tube extends from ``r_e`` to ``r_d``, and its layer ``k`` of relative
 permeability ``\\mu_k`` extends from ``a_k`` to ``b_k``. The current of a laid conductor
@@ -159,15 +159,15 @@ region inside the first conductor of a stack without members lies in no interval
 # Notes
 
 - The one region of a terminal represents metals of one relative permeability. The method
-  warns when the conductive regions of the terminal have several. The region then has
-  their shares of the direct current. It neglects the flux of the current of one metal in
-  another, and the exchange of current between the metals above DC. Magnetic metal with a
-  dielectric between it and the other metal is a terminal of its own, on the same
+  warns when the conductive regions of the terminal have several. The region then has their
+  shares of the direct current. This representation neglects the flux of the current of one
+  metal in another, and the exchange of current between the metals above DC. Magnetic metal
+  with a dielectric between it and the other metal is a terminal of its own, on the same
   connection.
 
 # Errors
 
-- Throws `ArgumentError` when two parts of a stack declare one terminal.
+- Throws `ArgumentError` when one terminal is declared by two parts of a stack.
 - Throws `ArgumentError` when two terminals of a stack are in contact, with no dielectric
   of some width between them.
 - Throws `ArgumentError` when the conductive regions of a terminal have different
@@ -177,7 +177,7 @@ region inside the first conductor of a stack without members lies in no interval
   and their outline or the outline of that part is not a circle.
 - Throws `ArgumentError` when a stack contains a part other than a terminal, a region, an
   enclosure, or a group in a circle or an annulus.
-- Throws `ArgumentError` when an offset declares a dielectric layer directly around a
+- Throws `ArgumentError` when a dielectric layer is declared by an offset directly around a
   filler other than a circle.
 """
 function make_blueprint(design::CableDesign{T}) where {T <: Real}

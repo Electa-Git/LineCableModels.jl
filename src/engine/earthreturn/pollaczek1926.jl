@@ -4,7 +4,7 @@
 Earth-return impedance of conductors in a nonmagnetic earth and of a pair across the
 interface, by the Green functions of Pollaczek [Pollaczek1926](@cite).
 
-For conductors in the earth, equation (20b) of [Pollaczek1926](@cite) gives
+For conductors in the earth, the impedances are equation (20b) of [Pollaczek1926](@cite):
 
 ```math
 \\begin{aligned}
@@ -17,8 +17,8 @@ a &= \\sqrt{\\lambda^2 + \\gamma^2}, \\qquad \\gamma^2 = s \\mu_0 \\sigma_2, \\q
 \\end{aligned}
 ```
 
-For a pair across the interface, its equations (19a) and (20a) are one expression, since (9)
-makes the field symmetric in the two points:
+For a pair across the interface, its equations (19a) and (20a) are one expression, since the
+field is symmetric in the two points by (9):
 
 ```math
 Z_{g,ij} = \\frac{s \\mu_0}{\\pi} \\int_0^\\infty
@@ -36,14 +36,14 @@ where
   those of [`Formula(::Val{:gary1976})`](@ref) \\[m\\], and
 - ``h_a`` and ``h_g`` are the lengths of [`Formula(::Val{:lucca1994})`](@ref) \\[m\\].
 
-Each cable is represented by a filament of its exterior radius. The formula neglects the
-displacement currents of the air and the earth, and it gives the impedance alone. A
-computation warns for a magnetic earth layer.
+Each cable is represented by a filament of its exterior radius. The displacement currents of
+the air and the earth are neglected. Only the impedance is given. A computation warns for a
+magnetic earth layer.
 
 # Evaluation
 
-The formula evaluates the integrals on the path of [`SommerfeldIntegral`](@ref), under the
-options `integral` of [`integrate`](@ref). It states each integral as a
+The integrals are evaluated on the path of [`SommerfeldIntegral`](@ref), under the options
+`integral` of [`integrate`](@ref). Each integral is written as a
 [`SommerfeldIntegral`](@ref) with ``\\kappa = (0, \\gamma)`` and ``y = y_{ij}``, so that
 ``a_1 = \\lambda`` and ``a_2 = a``. Each term has these coefficients:
 
@@ -54,7 +54,7 @@ options `integral` of [`integrate`](@ref). It states each integral as a
 
 # Options
 
-- `integral`: the integration method and its controls, as [`integrate`](@ref) describes.
+- `integral`: the integration method and its controls, those of [`integrate`](@ref).
   Default: `integrate => :quad`.
 
 # Callables

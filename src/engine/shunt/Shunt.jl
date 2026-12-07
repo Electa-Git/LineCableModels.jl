@@ -3,8 +3,8 @@
 
 Compute the potential coefficients inside a cable from the admittivities of its layers.
 Above order 0, each layer is represented at each order ``n`` by a loaded line, the method
-that the formulas of the family inherit from `AbstractShunt`. The docstring of
-`Formula(Val(:id))` gives the equations of the formula `:id` and its callables.
+defined for `AbstractShunt` and common to the formulas of the family. The equations of the
+formula `:id` and its callables are documented in the docstring of `Formula(Val(:id))`.
 """
 module Shunt
 

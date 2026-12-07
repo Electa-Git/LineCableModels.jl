@@ -217,7 +217,7 @@ DataModel.
 
 # Response to a hit
 
-Find the function that the method extends and the types that the method serves.
+Find the function that the method extends and the types for which the method is written.
 
 - A type of its own module, or of a module inside it, that the signature does not mention:
   write that type in the signature. The same repair applies to a constructor.
@@ -298,9 +298,9 @@ directly under `src/`, the home of the root module.
 # Failure it prevents
 
 A method outside the home of its module lies in the directory of another module, and a
-reader takes it for code of that module. A core method in a file under `ext/` loads with the
-core, and a reader takes it for code of an extension. The Gmsh extension includes `mesh.jl`
-and `model.jl` from `ext/LineCableModelsGmshExt/`, the home of its
+reader takes it for code of that module. A core method in a file under `ext/` is loaded with
+the core, and a reader takes it for code of an extension. The Gmsh extension includes
+`mesh.jl` and `model.jl` from `ext/LineCableModelsGmshExt/`, the home of its
 `LineCableModelsGmshExt.jl`.
 
 # Exemptions
@@ -397,8 +397,8 @@ it in `order`.
 
 # Measures
 
-Each method in `methods` of a submodule of the root module, at any depth. A submodule takes
-the position in `order` of its ancestor below the root module, so a child of Engine takes
+Each method in `methods` of a submodule of the root module, at any depth. A submodule has
+the position in `order` of its ancestor below the root module, so a child of Engine has
 the position of Engine.
 
 The guard reads the lowered code of the method. Each global name of the body counts, and so
@@ -418,9 +418,9 @@ through its module.
 
 # Failure it prevents
 
-A body that references a later module makes an earlier module depend on code that loads
-after it. A test of the earlier module then needs the later one, and the order of the
-modules no longer says which module depends on which. `support(circle::Circular)` in
+A body that references a later module makes an earlier module depend on code that is loaded
+after it. A test of the earlier module then requires the later one, and the dependence of
+the modules no longer follows from their order. `support(circle::Circular)` in
 `src/datamodel/geometry.jl` calls `distance`, which DataModel imports from BaseGeometry, an
 earlier module.
 
@@ -572,8 +572,8 @@ exports.
 
 After `using LineCableModels`, a name that the package and Base export for two objects
 resolves to neither. Each use of the name without its module then throws an `UndefVarError`,
-for the function of Base as for the function of the package. The data model gives the
-`map` of Base a method for its circle, `Base.map(f, circle::Circular)` in
+for the function of Base as for the function of the package. The data model defines a
+method of the `map` of Base for its circle, `Base.map(f, circle::Circular)` in
 `src/datamodel/geometry.jl`, and so `map` names one object.
 
 # Exemptions
@@ -655,10 +655,10 @@ path, and such a module stops the guard with an error.
 # Failure it prevents
 
 A name taken through the `using` of a whole module, or through a module other than its
-owner, depends on what that other module binds. When that module drops the binding, the
-code that uses the name breaks, far from the change. A name that its owner does not declare
-public can change with no notice to the modules that use it. DataModel imports `Contour`,
-`area` and `distance` by name from BaseGeometry, their owner, in
+owner, depends on what that other module binds. When the binding is removed from that
+module, the code that uses the name breaks, far from the change. A name that its owner does
+not declare public can change with no notice to the modules that use it. DataModel imports
+`Contour`, `area` and `distance` by name from BaseGeometry, their owner, in
 `src/datamodel/DataModel.jl`.
 
 # Exemptions
@@ -909,7 +909,7 @@ Find each method of `validate` in the reported file that fails a condition.
   a named first positional argument, as in `validate(subject, context...)`.
 
 Do not assign a new value to the name of the subject before the method returns it. This
-guard reads the name, and the caller receives the new value. Bring the hit to the
+guard reads the name, and the new value is returned to the caller. Bring the hit to the
 maintainers when the method returns its subject on every path and reads it nowhere else,
 or when neither repair fits.
 """
@@ -966,7 +966,7 @@ Find whether the function checks an input.
   give. Bring the hit to them.
 
 Do not give a check another spelling of its verb. `checkinput` and `input_check` pass this
-guard, and the check keeps a name other than `validate`.
+guard, and the check still has a name other than `validate`.
 """
 function reserved_verbs(files, directory)
     found = Dict{String, Int}()
@@ -1097,8 +1097,9 @@ abstract type whose name ends in `Buffers` passes in any file.
 A storage type or function of one formula builds its arrays outside `initialize_buffers`,
 the one action that builds every buffer once, before the loop.
 `initialize_buffers(formulation, problem, input)` folds
-`initialize_buffers(formula, input, buffers)` over the formulas. `Formula{:carson1926}` adds
-the arrays of its spectral integral with a method of its own, as an entry of a named tuple.
+`initialize_buffers(formula, input, buffers)` over the formulas. The arrays of the spectral
+integral of `Formula{:carson1926}` are added by a method of its own, as an entry of a named
+tuple.
 
 # Exemptions
 
@@ -1116,13 +1117,13 @@ Find what the name declares.
 - A storage type or function for one formula or algorithm: give the formula a method of
   `initialize_buffers`, which usually returns a named tuple of preallocated arrays.
 - A `*Buffers` struct outside Commons: when several owners share the component, define it
-  in Commons. For one owner, a method of `initialize_buffers` replaces it.
+  in Commons. For one owner, a method of `initialize_buffers` is used in its place.
 - A local, a positional parameter, a loop variable or a key of a named tuple: name it for
   what it stores. A parameter of an anonymous function or a `do` block is one of these.
 - A field, a keyword parameter or a top-level binding of a module: this name belongs to
   the package. Bring the hit to the maintainers.
 
-The key gives the name and its file, and not which of these forms binds it.
+The key contains the name and its file, and not which of these forms binds it.
 
 Do not rename a storage type to an ending that this guard does not read. `FormulaWorkspace`
 passes, and it is still a storage type of one formula. Bring the hit to the maintainers when
@@ -1200,10 +1201,10 @@ The guard does not read `getproperty(x, :x)`, the same access written as a call.
 
 # Failure it prevents
 
-In a chain such as `placed.placed`, one name stands for a value and for one of its fields,
+In a chain such as `placed.placed`, one name denotes a value and one of its fields,
 and so has two meanings in one expression. In
 `resolve(rows::NamedTuple, scope::Vector{Int}, ::CablePart)`, the rows of the walk are
-`rows`, and `rows.placed` reads the placed regions of the cable.
+`rows`, and `rows.placed` are the placed regions of the cable.
 
 # Exemptions
 
@@ -1213,11 +1214,11 @@ and so has two meanings in one expression. In
 
 # Response to a hit
 
-The key gives the file and the count of the accesses. Find each access whose base has the
+The key contains the file and the count of the accesses. Find each access whose base has the
 name of its field, and give the base binding a name of its own.
 
-Do not write the access as `getproperty(x, :x)`: it passes this guard and keeps the base and
-its field under one name. Bring the hit to the maintainers for a module with a member of
+Do not write the access as `getproperty(x, :x)`: it passes this guard, and the base and its
+field still have one name. Bring the hit to the maintainers for a module with a member of
 its own name, or when the rename does not fit.
 """
 function repeated_access_names(files, directory)
@@ -1403,7 +1404,7 @@ of `eval`.
 
 A branch on a type or a Symbol computes per case inside one method, and `applicable`
 skips a case whose method is missing. A new member of the union, or a new Symbol, then
-takes another branch or none, with no error. Dispatch, one method per member, fails with a
+runs another branch or none, with no error. Dispatch, one method per member, fails with a
 `MethodError` until the new member has its method: `support` has a method for each of
 `Segment`, `Arc` and `EllipticArc` in `src/basegeometry/contour.jl`.
 
@@ -1416,8 +1417,8 @@ The guard admits a type test or a Symbol test in these places.
   The macro `@trefoil` in `src/datamodel/builders.jl` selects the keywords of its formation
   with the condition `a.args[1] === :spacing`.
 - Anywhere inside an anonymous function or a `do` block given to `filter`, `filter!`,
-  `findall`, `findfirst` or `findlast`, qualified or not. `src/datamodel/compaction.jl`
-  selects the segments of a path with `filter(curve -> curve isa Segment, …)`.
+  `findall`, `findfirst` or `findlast`, qualified or not. In `src/datamodel/compaction.jl`,
+  the segments of a path are selected with `filter(curve -> curve isa Segment, …)`.
 
 In such a selection, a test of a member of `curve_members` passes only where its method
 does not test another member. The guard collects the members of each type test of the
@@ -1431,7 +1432,7 @@ A `<:` between braces, after `where` or in a type declaration is no type test, a
 
 The guard reports some forms that look exempt. A test in the body of a comprehension
 counts, as in `[x isa Int for x in xs]`, and so does a test in a `try` or a `finally`
-block. A predicate counts when the code gives it by name, as in `filter(is_int, xs)`, or to
+block. A predicate counts when it is passed by name, as in `filter(is_int, xs)`, or to
 `findnext`, `count`, `any` or `map`. So does a predicate written `function (x) … end`.
 
 # Response to a hit
@@ -1823,7 +1824,7 @@ end
 """
     listed_values(files, directory)
 
-Listed values: the conditions and comparisons of `files` that decide on a value that the
+Listed values: the conditions and comparisons of `files` that branch on a value that the
 code itself lists.
 
 # Measures
@@ -1872,7 +1873,7 @@ name. A membership in a collection assigned to a name, as in `pass in xs`, passe
 
 A condition on a value that the code lists picks a computation per element inside one
 loop. The loop reads as one computation and runs several. A new element, or a new order of
-the elements, changes which branch each takes, with no error.
+the elements, changes which branch runs for each, with no error.
 `Base.intersect(A::Contour{T}, B::Contour{T})` in `src/basegeometry/contour.jl` loops over
 `((A, B), (B, A))` and computes the same for each order.
 
@@ -1881,7 +1882,7 @@ the elements, changes which branch each takes, with no error.
 - A name that the loop assigns again, as in `p = a[p]` or `p += 1`, outside the methods
   inside it. A keyword of a call, as in `g(a; p = 3)`, is no assignment.
 - A name that a parameter of an anonymous function or a `do` block shadows, or that a `let`
-  binds again. A method inside the loop does not see the listed values of the loop.
+  binds again. In a method inside the loop, the listed values of the loop are out of scope.
 - A collection with a splat, as `(contour.outer, contour.holes...)`, and a name assigned
   twice.
 
@@ -1990,8 +1991,8 @@ in a constant, a parameter passed on to another call, or a keyword written `f(x;
 
 A method that branches on a parameter that every call gives as a literal has one computation
 per literal under one signature. Its name then applies in several ways, and dispatch does
-not distinguish the choice that each call writes. The Gmsh extension takes its backend as a type:
-`make_getdp` of a `FieldModel` in `ext/LineCableModelsGmshExt/getdp.jl` takes
+not distinguish the choice that each call writes. In the Gmsh extension, the backend is a
+type: `make_getdp` of a `FieldModel` in `ext/LineCableModelsGmshExt/getdp.jl` takes
 `options::ComputationOptions{GmshBackend}`.
 
 # Exemptions
@@ -2017,9 +2018,9 @@ Find what each literal selects in the method.
   gives, one method per type.
 
 Do not move the literal into a constant, a name or a dot call, which this guard does not
-read. Bring the hit to the maintainers when the parameter takes data from calls outside
-`files`, such as those of code that uses the package. Do the same when a repair needs a
-function or a type that the package does not have.
+read. Bring the hit to the maintainers when the calls that give the parameter its data are
+outside `files`, such as those of code that uses the package. Do the same when a repair
+needs a function or a type that the package does not have.
 """
 function literal_arguments(files, directory)
     found = Dict{String, Int}()
@@ -2137,28 +2138,28 @@ extensions define, and `BaseGeometry.Curve{Float64}`, a union of `Segment`, `Arc
 
 The guard reads each method whose signature has members of `union` at an argument
 position, one member or a union of members, whatever their parameters. The function can be
-the package's, Base's or another package's. Each type variable of the signature goes to
+the package's, Base's or another package's. Each type variable of the signature is set to
 `Float64` where its bounds admit it, else to its upper bound.
 
-At each such position, the guard puts each member that the position lacks, one at a time,
-with the parameters written there, as `Arc{Float32}` for `Segment{Float32}`. A union at any
-position splits into its types. The signature passes when, for each combination, some
-method of the same function applies. A method on a supertype of the member applies, `Any`
-included, so a method of `show` passes through its fallback.
+At each such position, the guard substitutes each member that the position lacks, one at a
+time, with the parameters written there, as `Arc{Float32}` for `Segment{Float32}`. A union
+at any position is split into its types. The signature passes when, for each combination,
+some method of the same function applies. A method on a supertype of the member applies,
+`Any` included, so a method of `show` passes through its fallback.
 
 Each miss counts under the key `"<file> | <function> | <position> | <member>"`, as in
 `"src/ClosureProbePlanted.jl | pair | 2 | Segment"`. The position counts the arguments from
 1, and the count is the number of methods of the file that miss that member there.
 
-The guard asks at `Float64` alone, so a method on `Arc{BigFloat}` covers no `Arc` here. A
-method with keywords adds a method of `kwcall`, which takes the curve at position 3. A
-method with keywords on one member then counts under `kwcall`, as in
+The guard checks at `Float64` alone, so a method on `Arc{BigFloat}` covers no `Arc` here.
+For a method with keywords, Julia defines a method of `kwcall`, whose position 3 is the
+curve. A method with keywords on one member then counts under `kwcall`, as in
 `"src/ClosureProbePlanted.jl | kwcall | 3 | Arc"`.
 
 # Failure it prevents
 
-A function with methods on some members and none on another leaves the case of that member
-undecided. The gap shows as a `MethodError` when a run calls the function with that curve,
+For a function with methods on some members and none on another, the case of that member is
+undecided. The gap appears as a `MethodError` when the function is called with that curve,
 not at the definition of the function or of the member. The guard finds the gap whatever
 syntax skips the member. `vertex(A::Curve, B::Curve)` in `src/basegeometry/contour.jl`
 throws a `DomainError` for each pair of curves without a method of its own.
@@ -2179,14 +2180,14 @@ by members counts as its bound, as in `spread(c::C) where {C <: Union{Segment, A
 # Response to a hit
 
 Find the function, the position and the member of the key, and whether the function has a
-computation for that member. A key with `kwcall` points at a method with keywords in its
-file, and the repair takes the same keywords.
+computation for that member. A key with `kwcall` refers to a method with keywords in its
+file, and the repair has the same keywords.
 
 - It has: write its method on that member, a new method of the function.
 - It has none: write one method on the union, as `vertex(A::Curve, B::Curve)` does.
 
 Do not write the method on the member at `Float64` alone, as on `Arc{Float64}`. This guard
-asks at `Float64`, and the member at another number type still lacks a method. Bring the
+checks at `Float64`, and the member at another number type still has no method. Bring the
 hit to the maintainers when no repair fits.
 """
 function closure(methods, tree::PackageTree, union)
@@ -2300,12 +2301,12 @@ of the source and resolves no binding.
 The guard does not read a returned `nothing`, a `nothing` that the code assigns to a local
 or stores in a tuple, `x isa Nothing`, or a field typed `Nothing`. It does not read the
 result of a call that the code passes on, as in `g(f(x))`. It does not read another value
-that stands for "none", such as a count of `-1`, a `NaN` or a tuple with its ends reversed.
+that denotes "none", such as a count of `-1`, a `NaN` or a tuple with its ends reversed.
 
 The argument `waivers` lists the entries of `.github/waivers.toml` whose `tool` is
 `absences` and whose `rule` is `decisions by absence`, as `waivers(path, tool, rule)` reads
 them. An entry covers a hit when the path of its file matches the entry's `file` and the
-lines of the hit contain the entry's `text`. In `file`, `*` stands for any run of characters
+lines of the hit contain the entry's `text`. In `file`, `*` matches any run of characters
 without `/`. In `text` and in the lines, a run of whitespace counts as one space. An entry
 that covers no hit is stale when a path of `files` matches its `file`. The guard reports it
 under the key `"waiver | <file> | <text> | stale"`, with the count 1.
@@ -2332,7 +2333,7 @@ operand is the first argument. A function declares `nothing` in either of these 
 
 The result of such a function is its call, or an assignment from its call, as in
 `(i = findfirst(f, values)) === nothing`. A local is such a result too when every
-assignment in its scope takes its value from such a call. The scope is the nearest
+assignment in its scope assigns the result of such a call. The scope is the nearest
 enclosing function, anonymous function or `do` block.
 
 The guard compares the last name of a function. One method with the annotation exempts
@@ -2347,16 +2348,16 @@ entry whose `file` matches no path of `files`.
 
 # Response to a hit
 
-Find what the absent value decides at that place.
+Find what depends on the absent value at that place.
 
 - A function that finds none returns `nothing` and declares `::Union{Nothing, T}` in the
   return annotation of its method. Test the result where the code calls the function.
 - A caller that does not choose calls a method of the function without that argument. Or
-  the argument takes a default that is one of its values, as `packing = Packing` of
+  the argument has a default that is one of its values, as `packing = Packing` of
   `stranded`.
 - Dispatch on a type of its own for a part of a declaration that can be vacant, as in
   `resolve(::EmptyBoundary, primitive)`.
-- A function of Julia that says "none" with `nothing`: test its result where the call
+- A function of Julia that returns `nothing` for none: test its result where the call
   returns it.
 
 The empty set and a quantity at its limit, such as `Inf` for a distance that never
@@ -2366,7 +2367,7 @@ tests it, and this guard does not detect it. Bring the hit to the maintainers wh
 part has no type of its own, since the maintainers name types. Do the same for a function
 of Julia outside the eight, and for a form in the code without the failure.
 
-The maintainers decide whether such a form takes an entry of `waivers`. Never add an entry.
+The maintainers decide whether such a form has an entry of `waivers`. Never add an entry.
 Delete a stale entry from `.github/waivers.toml`.
 """
 function absences(files, directory, waivers)
@@ -2510,13 +2511,13 @@ Every file under `test/architecture/`: the guards and their probes.
 
 # Response to a hit
 
-The key gives the file and the match. Remove the narrow type from the code, the test or the
-text. The package gives a narrow type no method, test or sentence of its own. A constructor
-promotes a value of such a type like any other real number: `Offset(Float32(1))` is an
-`Offset{Float64}`.
+The key contains the file and the match. Remove the narrow type from the code, the test or
+the text. A narrow type has no method, test or sentence of its own in the package. A
+constructor promotes a value of such a type like any other real number: `Offset(Float32(1))`
+is an `Offset{Float64}`.
 
-Bring the hit to the maintainers when the text needs the match and does not target a narrow
-type.
+Bring the hit to the maintainers when the text requires the match and does not target a
+narrow type.
 """
 function narrow_floats(directory)
     found = Dict{String, Int}()
@@ -2555,7 +2556,7 @@ writes into the folder. It does not follow the path of the folder after the bloc
 
 # Failure it prevents
 
-A file that nothing removes builds up in the home folder or in the temporary folder, away
+A file that is never removed accumulates in the home folder or in the temporary folder, away
 from the folders where the package writes. On some systems the temporary folder is in
 memory, and a mesh there fills the memory of the machine. `directory(problem)` of the Gmsh
 extension returns the run directory of a problem under `.linecablemodels/fem` of the
@@ -2576,7 +2577,7 @@ its exit.
 
 Find what the code writes at that place. Write a result to the path that the caller gives,
 else under `.linecablemodels/<kind>` of the current directory. `directory(problem)` does so
-for a run of the Gmsh extension. Where one step needs a folder of its own, use
+for a run of the Gmsh extension. Where one step requires a folder of its own, use
 `mktempdir() do path … end` without the keyword `cleanup`. Write the result of the step
 outside that folder.
 
@@ -2663,8 +2664,8 @@ Find what the comparison decides.
 - Any other comparison: write its tolerance at the call, with `rtol` or `atol`.
 
 Do not write a tolerance only to pass this guard. Any `rtol` or `atol` passes, and a tie
-between two lengths still needs `tolerance`. Bring the hit to the maintainers when the
-comparison needs the default tolerance of `isapprox`.
+between two lengths still requires `tolerance`. Bring the hit to the maintainers when the
+comparison requires the default tolerance of `isapprox`.
 """
 function default_tolerances(files, directory)
     found = Dict{String, Int}()
@@ -2918,7 +2919,7 @@ A module uses a definition through a method of it, or through its name in a sign
 in lowered code. Types use their supertypes and the types of their fields. A call of a macro
 by its name, in a file under the home of a module, counts for that module. The owners of a
 public Commons definition also count for the Commons definitions that it uses, its anonymous
-functions and keyword bodies included. Those of a private definition stay with it.
+functions and keyword bodies included. Those of a private definition count for it alone.
 
 # Failure it prevents
 
@@ -2987,7 +2988,7 @@ against the names that `vocabulary` reserves.
 
 # Measures
 
-For each reserving name, `vocabulary` gives a home under `directory` and a pattern of the
+For each reserving name, `vocabulary` contains a home under `directory` and a pattern of the
 names that it reserves. `architecture.jl` passes `VOCABULARY`. With the home
 `src/engine/constants`, `ε₀` and `μ₀` reserve names such as `eps0`, `EPS0`, `epsilon_0`,
 `ε0`, `mu0` and `vacuum_permittivity`, alone or after a prefix and an underscore, as in
@@ -3026,13 +3027,13 @@ constant of `src/engine/constants`.
 
 # Response to a hit
 
-Find what the reported name stands for.
+Find what the reported name denotes.
 
-- Where it stands for the reserved quantity or operation, use the reserving definition
-  itself. Read `ε₀` or `μ₀` where the formula needs the value, and call `transposition!` or
+- Where it denotes the reserved quantity or operation, use the reserving definition
+  itself. Read `ε₀` or `μ₀` where the formula uses the value, and call `transposition!` or
   `eliminate!`.
-- Where a local stands for something else, rename the local.
-- Where a function or a constant stands for something else, bring the hit to the
+- Where a local denotes something else, rename the local.
+- Where a function or a constant denotes something else, bring the hit to the
   maintainers. Its name is theirs to give.
 
 Do not move the value into a keyword default or a parameter, which this guard does not
@@ -3277,9 +3278,9 @@ its opening. It reads the docstring of an inner constructor with `@doc` or witho
 
 # Failure it prevents
 
-A signature written by hand in a docstring stays as it is when the method changes, and an
-interpolation takes the signature from the method. `Offset(t::Real)` opens its docstring
-with `TYPEDSIGNATURES`, and the documentation shows the signature of the method.
+A signature written by hand in a docstring is not updated when the method changes, and an
+interpolation is filled with the signature of the method. The docstring of `Offset(t::Real)`
+opens with `TYPEDSIGNATURES`, and the signature of the method is shown in the documentation.
 
 # Exemptions
 
@@ -3361,8 +3362,8 @@ Clones of every body: the function bodies of `files` that repeat another body of
 
 The guard reads as tokens the body of each definition of `files`, short or long, and of
 each anonymous `function (x) … end`, without its spaces and its comments. Each name becomes
-its role, a field, a call or another name, and literals, operators and keywords stay as
-written. A statement `x || throw(…)` or `x && throw(…)` drops out, `error` and `rethrow`
+its role, a field, a call or another name, and literals, operators and keywords are kept as
+written. A statement `x || throw(…)` or `x && throw(…)` is removed, `error` and `rethrow`
 included. A copy with every name changed is still a copy.
 
 The guard takes every body of at least `BODY_TOKENS` tokens as a reference, in any module. A
@@ -3370,16 +3371,16 @@ candidate is any other body, short or long, that neither lies inside the referen
 contains it. It counts when its runs of `SHINGLE` tokens contain `share` of the distinct
 runs of the reference.
 
-The key is `"<file> | <candidate> ~ <reference>"`, with the file of the candidate. A body
-goes under the name of its function, and under `anonymous` for an anonymous function and for
-the method of a callable object, such as `(formula::Formula{:left})(x)`. The count is the
-number of pairs under the key. Where both copies have at least `BODY_TOKENS` tokens, each
-is a reference, and the pair counts under two keys.
+The key is `"<file> | <candidate> ~ <reference>"`, with the file of the candidate. A body is
+counted under the name of its function, and under `anonymous` for an anonymous function and
+for the method of a callable object, such as `(formula::Formula{:left})(x)`. The count is
+the number of pairs under the key. Where both copies have at least `BODY_TOKENS` tokens,
+each is a reference, and the pair counts under two keys.
 
 The argument `waivers` lists the entries of `.github/waivers.toml` whose `tool` is `clones`
 and whose `rule` is `clones of every body`, as `waivers(path, tool, rule)` reads them. An
 entry covers a pair when the paths of both files match its `file` and the source text of
-both bodies contains its `text`. In `file`, `*` stands for any run of characters
+both bodies contains its `text`. In `file`, `*` matches any run of characters
 without `/`. In `text` and in a body, a run of whitespace counts as one space. An entry that
 covers no pair is stale when a path of `files` matches its `file`. The guard reports it under
 the key `"waiver | <file> | <text> | stale"`, with the count 1.
@@ -3397,8 +3398,9 @@ have fewer than `BODY_TOKENS` tokens. The largest has 87: the constructor
 
 A computation written in two bodies is two implementations of one concept, and a fix of one
 body does not change the other. `section(x::PerforatedShape, …)` in
-`ext/LineCableModelsGmshExt/geometry.jl` returns `section(x.outer, …)`: a perforated region
-takes the mesh parameters of its outer region by a call, with no copy of that body.
+`ext/LineCableModelsGmshExt/geometry.jl` returns `section(x.outer, …)`. The mesh parameters
+of a perforated region are those of its outer region, obtained by a call with no copy of that
+body.
 
 # Exemptions
 
@@ -3425,9 +3427,9 @@ Find the candidate in the reported file and the reference by its name.
 - A block of one body repeated in the other: call the function that computes it, or make it
   a method of a function that exists.
 - A pair of formula methods that no entry covers: bring it to the maintainers, who grant an
-  entry where each formula states its own integral. Never add an entry.
+  entry where the integral of each formula is its own. Never add an entry.
 - A pair of constructors that no entry covers: bring it to the maintainers, who decide
-  whether it takes an entry. Never add an entry.
+  whether it is given an entry. Never add an entry.
 - A stale entry: bring it to the maintainers with the change that leaves it without a pair.
 
 Never write the repeated block as a function under a new name, which is for the maintainers
@@ -3477,9 +3479,9 @@ Register: the names that each module of `tree` defines, against the register in 
 # Measures
 
 `names` is `test/architecture/names.toml`. The guard reads each module of `tree`, the root
-module and the loaded extensions included. It takes the functions (macros included), the
+module and the loaded extensions included. It collects the functions (macros included), the
 types and the constants that the module defines. The tables `register."<path>".public` and
-`register."<path>".private` list names with their meanings, and the guard compares the
+`register."<path>".private` contain names with their meanings, and the guard compares the
 two. The path of a module is its path below the root module, such as `Engine.EarthReturn`,
 or from its extension module, such as `LineCableModelsGmshExt`. The path of the root module
 is empty: its tables are `register."".public` and `register."".private`.
@@ -3492,7 +3494,7 @@ a type of another module, such as `const total = sum`. Each key counts once.
 - `"<module> | <name> | unregistered"`: a name that neither table of its module lists.
 - `"<module> | <name> | public, registered private"`, or the reverse: a name in the table
   other than its visibility. A name is public when its own module exports it or declares it
-  `public`. An export by the root module alone leaves it private.
+  `public`. With an export by the root module alone, the name is private.
 - `"<module> | <name> | stale"`: a listed name that its module does not define.
 - `"<module> | <name> | twice"`: a name in both tables.
 - `"<module> | <name> | meaning"`: a meaning that is no text, or only blanks.
@@ -3507,10 +3509,10 @@ another table of a section, such as `lifts` or `formulas`.
 # Failure it prevents
 
 A name that the register does not list is defined in a module with no meaning written for
-it. It can give a second name to a concept that has one. A line for a name without a
-definition gives a meaning to nothing. `register.Commons.public` in
-`test/architecture/names.toml` gives `nominal` one meaning, the nominal value of a quantity,
-for its methods in Commons and in the extensions.
+it. Such a name can be a second name of a concept that has one. A line for a name without a
+definition is a meaning of nothing. `register.Commons.public` in
+`test/architecture/names.toml` contains one meaning of `nominal`, the nominal value of a
+quantity, for its methods in Commons and in the extensions.
 
 # Exemptions
 
@@ -3609,7 +3611,7 @@ a field, a default or a destructuring assignment.
 
 The name of a function defined inside a body is local to that body, and its module does not
 bind it. The register of names,
-`test/architecture/names.toml`, does not list it, and `register_differences`, which reads
+`test/architecture/names.toml`, does not contain it, and `register_differences`, which reads
 the bindings of each module, does not find it.
 `initialize_buffers(formulation, problem, input)` passes its anonymous function to `foldl`,
 as in `foldl((buffers, formula) -> initialize_buffers(formula, input, buffers), …)`.
@@ -3629,7 +3631,7 @@ Find the reported name in its file.
 
 - A method defined inside a body: write its code as an anonymous function at the call that
   takes it. Where a function that exists fits, make the code a method of that function. A
-  new function at the top level needs a name, which is for the maintainers to give.
+  new function at the top level requires a name, which is for the maintainers to give.
 - A local bound to an anonymous function: write the anonymous function at the call that
   takes it.
 
@@ -3793,7 +3795,7 @@ value, allocate, then loop.
   or bind it again with `let` at the anonymous function.
 - Where each branch of an `if` sets the value, assign it once from the `if` or a ternary.
 
-Where the loop needs a method of its own, make it a method of a function that exists.
+Where the loop requires a method of its own, make it a method of a function that exists.
 Otherwise bring the hit to the maintainers for the name. Never wrap the symptom in a
 helper. Do not store the variable in a `Ref{Any}` to pass this guard, which does not read
 it: inference still loses its type.
@@ -3901,12 +3903,12 @@ Find the method and what its tag selects.
   construction.
 - Where a `Val(x)` lies elsewhere, move it into the constructor, the lift or the options
   constructor that builds the object.
-- For `stale lift`, the register lists a function that its module does not define. Bring
+- For `stale lift`, the register contains a function that its module does not define. Bring
   the hit to the maintainers, who keep the register.
 
 Do not wrap the tag in another type such as `Type{Val{x}}`, splat it or pass it as a
-keyword, which this guard does not read. The method still selects by a symbol. Bring the
-hit to the maintainers when the function needs to be a lift: the register lists the lifts.
+keyword, which this guard does not read. The method still selects by a symbol. Bring the hit
+to the maintainers when the function must be a lift: the lifts are listed in the register.
 """
 function val_tags(methods, tree::PackageTree, names)
     found = Dict{String, Int}()
@@ -3984,9 +3986,9 @@ formula, or whether a family defines one `Formula`.
 # Failure it prevents
 
 An identifier listed in one place and missing from another is a formula that one part of
-the package offers and another does not have. `defaults` can accept the options of a
+the package defines and another lacks. `defaults` can accept the options of a
 formula with no method to compute it. The error for an unknown identifier prints
-`FORMULAS`, which can leave out a formula that exists. `Shunt.Formula{:series}` has its
+`FORMULAS`, in which a formula that exists can be missing. `Shunt.Formula{:series}` has its
 `defaults` method and its callable in `src/engine/shunt/series.jl`, its entry in
 `FORMULAS` and its line in the table.
 
@@ -4099,10 +4101,10 @@ The guard reads the declarations by reflection, and never a stored value.
   a parameter, such as `Vector{Real}` or `Dict{Symbol, Any}`.
 - A constructor, under the key `"<module> | <struct> | constructor | <file>"`, with the
   number of its positional arguments that have no type or the bound `Any`. A splat counts
-  as one argument. A constructor is a method that the package defines and that the name of
-  the struct calls with no parameters, `S(...)`. Julia gives a struct without type
-  parameters the converting constructor `S(x)`, which counts until an inner constructor
-  replaces it.
+  as one argument. A constructor is a method that the package defines and that is called by
+  the name of the struct with no parameters, `S(...)`. For a struct without type
+  parameters, Julia defines the converting constructor `S(x)`, which counts until it is
+  replaced by an inner constructor.
 
 A parameter of the struct with a bound other than `Any` passes, whatever the bound. So
 does a type whose parameter is a parameter of the struct, such as `Vector{T}`, with a
@@ -4114,14 +4116,14 @@ A parameter does not fix the type of the stored value. `PerforatedShape` declare
 abstract element type.
 
 The argument `waivers` lists the entries of `.github/waivers.toml` with the `tool` `values`
-and the `rule` `typed values`, as `waivers(path, tool, rule)` reads them. The `text` of
-an entry gives the field `x` of a struct `S` as `S.x`, and the constructors of `S` as `S`.
-An entry covers the hits that its `text` names when a file of those hits matches its `file`.
+and the `rule` `typed values`, as `waivers(path, tool, rule)` reads them. In the `text`
+of an entry, `S.x` is the field `x` of a struct `S`, and `S` the constructors of `S`. An
+entry covers the hits named in its `text` when a file of those hits matches its `file`.
 The file of a field is the file of a constructor of its struct, where Julia also places the
-constructors that it gives a struct. A constructor that the code calls with written
-parameters, `S{T}(...)`, gives the file as well.
+constructors that it defines for a struct. The file of a constructor called with written
+parameters, `S{T}(...)`, counts as well.
 
-In `file`, `*` stands for any run of characters without `/`, and a path starts at the
+In `file`, `*` matches any run of characters without `/`, and a path starts at the
 directory of `tree`. An entry that covers no hit is stale when the file of a struct of
 `tree` matches its `file`. The guard reports it under the key
 `"waiver | <file> | <text> | stale"`, with the count 1.
@@ -4129,19 +4131,19 @@ directory of `tree`. An entry that covers no hit is stale when the file of a str
 # Failure it prevents
 
 Julia reads a field that admits values of more than one layout through a dispatch at run
-time. `CoaxialFormulation` types the field of each formula by a parameter, and
+time. In `CoaxialFormulation`, the field of each formula is typed by a parameter, and
 `test/engine/compute.jl` measures zero bytes in the frequency loop `solve!` after its
 first call.
 
-A constructor argument without a type takes a value of any kind. The error then comes
-from `convert`, or from a method that reads the field. `Offset(t::Real)` refuses a string
-at the call, with a `MethodError`.
+A constructor argument without a type takes a value of any kind. The error then comes from
+`convert`, or from a method that reads the field. `Offset(t::Real)` throws a `MethodError`
+for a string at the call.
 
 # Exemptions
 
 The guard does not read a method that the code calls with written parameters,
 `S{T}(...)`. The inner constructors of a parametric struct are such methods, and so is the
-converting constructor that Julia gives it. Keyword arguments are not read either.
+converting constructor that Julia defines for it. Keyword arguments are not read either.
 
 The guard does not count a hit that an entry of `waivers` covers. It does not judge stale an
 entry whose `file` matches the file of no struct of `tree`.
@@ -4153,17 +4155,18 @@ For a field, find what it stores.
 - Values of one type: write that type.
 - A value whose type varies from one instance to the next, such as a number, a
   cross-section or a formula. Make its type a parameter of the struct, bounded by the
-  abstract type of those values. `Region{T, P, M}` types its cross-section and its
-  material that way.
+  abstract type of those values. In `Region{T, P, M}`, the cross-section and the
+  material are typed that way.
 - One of a few behaviors that a method selects: make it a parameter with no field.
-  `Packing{L, T, P}` selects with `L` the outline of its wires.
+  In `Packing{L, T, P}`, the outline of the wires is selected by `L`.
 
-For a constructor, give each positional argument the type of the values that it accepts. A
-struct without type parameters that stores a field declares an inner constructor.
+For a constructor, give each positional argument the type of the values that it accepts.
+For a struct without type parameters that stores a field, declare an inner constructor.
 
-Some values take no type that these repairs give, such as a value that the type of the
-struct cannot know. Bring such a hit to the maintainers, who decide whether it takes an
-entry of `waivers`. Never add an entry. Delete a stale entry from `.github/waivers.toml`.
+Some values have no type among those of these repairs, such as a value whose type is not
+known from the type of the struct. Bring such a hit to the maintainers, who decide whether
+it is given an entry of `waivers`. Never add an entry. Delete a stale entry from
+`.github/waivers.toml`.
 """
 function typed_values(tree::PackageTree, waivers)
     found = Dict{String, Int}()
@@ -4407,14 +4410,14 @@ Each check counts a name once, under the key
 `"verbs | function | Earth | compute | compute"`. The module of the root is omitted from the
 key, and so is a missing detail.
 
-- `terms`: the name splits into terms in exactly one way among its splits with the fewest
-  terms. A term matches one chunk, a piece between `_` and case changes, or several chunks
-  as a compound such as `line_length`, or part of a chunk. The detail is `unknown` or
+- `terms`: the name can be split into terms in exactly one way among its splits with the
+  fewest terms. A term matches one chunk, a piece between `_` and case changes, or several
+  chunks as a compound such as `line_length`, or part of a chunk. The detail is `unknown` or
   `ambiguous`, or `rejected <word> -> <replacement>` for a word of the section `rejected`
   among the terms, or among the chunks of a name without one split. The checks `shape`,
   `context`, `verbs` and `subject` skip a name without one split.
-- `shape`: the split has at most as many terms as the section `shape` sets for its kind, and
-  one more after the marker of an abstract type. Its roles have the form of its kind. A
+- `shape`: the split has at most as many terms as the section `shape` allows for its kind,
+  and one more after the marker of an abstract type. Its roles have the form of its kind. A
   function is a verb alone or before a noun or a symbol, or `is` or `has` before a term
   other than a verb. It can also be one term, or terms that end in a noun or a symbol. Any
   other name is a noun phrase that ends in a noun or a symbol. A type, a field or a keyword
@@ -4423,8 +4426,8 @@ key, and so is a missing detail.
   `form`.
 - `context`: the guard compares the words of a name with the words of its module path. It
   reads the functions, types, constants and modules that the root module does not export.
-  The path leaves out the words of the root's name and `ext`. An export by its own module or
-  a public declaration does not exempt the name. The detail is the shared words.
+  The words of the root's name and `ext` are left out of the path. An export by its own
+  module or a public declaration does not exempt the name. The detail is the shared words.
 - `verbs`: a function outside Commons whose first term is a verb of `global`. The detail is
   the verb.
 - `base`: a function whose name Base or Core exports, with one split or without.
@@ -4445,13 +4448,13 @@ hit as stale, under the key `"waiver | <file> | <text> | stale"`, with the count
 
 # Failure it prevents
 
-A name of words that the maintainers did not sanction gives a concept a second name, which
-a reader takes for a second concept. A word that the module path or the type of the subject
-already gives is said twice. A function of the package under a name of Base shadows the
-function of Base in its module. There, a call of that name on any other value throws a
-`MethodError`. `Base.in(m::Tuple{Real, Real}, contour::Contour)` in
-`src/basegeometry/contour.jl` is a method of `in`, a point in the region of a contour,
-under the name of Base.
+A name of words that the maintainers did not sanction can be a second name of a concept,
+which a reader takes for a second concept. A word already present in the module path or in
+the type of the subject is said twice. A function of the package under a name of Base
+shadows the function of Base in its module. There, a call of that name on any other value
+throws a `MethodError`. `Base.in(m::Tuple{Real, Real}, contour::Contour)` in
+`src/basegeometry/contour.jl` is a method of `in`, a point in the region of a contour, under
+the name of Base.
 
 # Exemptions
 
@@ -4472,15 +4475,15 @@ under the name of Base.
 Find the check of the key. A term, a name and each line of `names.toml` are the
 maintainers'. Where a repair needs a new one, bring the hit to them. Before that, try a
 method of a function of Base or of a standard library, such as `in` for a point in a
-region. The method keeps the meaning of that function exactly.
+region. The method must have exactly the meaning of that function.
 
 - `terms` with `rejected`: where the replacement is a function, `==` or the constructor,
   make the code a method of it. A name of the quantity is the maintainers' to give.
 - `terms` with `unknown` or `ambiguous`, `shape`, `context` and `subject`: where a function
-  of the package means the same, make the code a method of it. Dispatch gives the subject,
-  and the namespace gives the context.
+  of the package means the same, make the code a method of it. The subject is given by
+  dispatch, and the context by the namespace.
 - `verbs`: make the function a method of the Commons function of that verb.
-- `base`: where the function keeps the meaning of the function of Base, make it a method
+- `base`: where the function has the meaning of the function of Base, make it a method
   of the function of Base.
 - `file`: bring the hit to the maintainers, who keep `names.toml`.
 - A stale entry of `waivers`: delete it from `.github/waivers.toml`.

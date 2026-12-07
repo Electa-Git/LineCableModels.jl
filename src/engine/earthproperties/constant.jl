@@ -1,8 +1,8 @@
 """
     Formula(Val(:constant))
 
-Properties of an earth layer independent of the frequency, the static values that the layer
-declares, as described in [Earth properties](@ref).
+Properties of an earth layer independent of the frequency, the static values declared for
+the layer, as described in [Earth properties](@ref).
 
 The properties of the layer at the frequency ``f`` are
 

@@ -2,7 +2,7 @@
 $(TYPEDSIGNATURES)
 
 Return the plan of the bundle and Kron reductions of a system under the formulation's
-options. The plan lists the conductor indices of the reductions and the labels of the
+options. The plan contains the conductor indices of the reductions and the labels of the
 conductors and of the kept rows. The rows of the reduced matrices start with the first
 conductor of each conductor index `k ≥ 1`, in the order of the system. The other conductors
 of each index follow, and the conductors of index zero come last. With `bundle`, the
@@ -64,16 +64,16 @@ first conductor of a bundle and ``j`` another one, the change of basis is
 M' = T M T^{\\mathsf{T}}, \\qquad T = I - \\sum_{(i, j)} e_j e_i^{\\mathsf{T}},
 ```
 
-where ``e_i`` is the unit vector of row ``i``. It subtracts column ``i`` from column ``j``,
-then row ``i`` from row ``j``. Row ``j`` then gives the voltage of ``j`` less that of ``i``,
-zero inside a bundle. The Kron elimination of ``j`` by [`eliminate!`](@ref) completes the
-merge.
+where ``e_i`` is the unit vector of row ``i``. Column ``i`` is subtracted from column ``j``,
+then row ``i`` from row ``j``. Row ``j`` then holds the voltage of ``j`` less that of ``i``,
+zero inside a bundle. The merge is completed by the Kron elimination of ``j`` by
+[`eliminate!`](@ref).
 
 # Arguments
 
 - `matrix`: square matrix of impedances \\[Ω/m\\] or potential coefficients \\[m/F\\], one
   row per conductor.
-- `pairs`: the rows `(first, other)` of each conductor that a bundle merges into the first
+- `pairs`: the rows `(first, other)` of each conductor merged in a bundle into the first
   conductor of its index.
 
 # Returns
@@ -107,8 +107,8 @@ its own interchanges.
 # Arguments
 
 - `A`: square matrix, overwritten by its factors.
-- `pivots`: integer vector of at least `size(A, 1)` entries that receives the row
-  interchanges.
+- `pivots`: destination of the row interchanges, an integer vector of at least `size(A, 1)`
+  entries.
 
 # Returns
 
@@ -140,27 +140,26 @@ M_{\\mathrm{r}} = M_{kk} - M_{ke} M_{ee}^{-1} M_{ek},
 
 where ``k`` indexes the kept rows and columns in the order of `kept`, and ``e`` the
 eliminated ones in the order of `eliminated`. An eliminated conductor is at zero voltage:
-grounded, or merged into a bundle by [`bundle!`](@ref). The LU decomposition of ``M_{ee}``
-by [`factorize!`](@ref) solves for ``M_{ee}^{-1} M_{ek}``. Without an eliminated row,
-``M_{\\mathrm{r}} = M_{kk}``.
+grounded, or merged into a bundle by [`bundle!`](@ref). The product ``M_{ee}^{-1} M_{ek}``
+is computed from the LU decomposition of ``M_{ee}`` by [`factorize!`](@ref). Without an
+eliminated row, ``M_{\\mathrm{r}} = M_{kk}``.
 
 # Arguments
 
-- `M_r`: matrix with `length(kept)` rows and columns that receives ``M_{kk}`` and holds
+- `M_r`: destination of ``M_{kk}``, with `length(kept)` rows and columns. It holds
   ``M_{\\mathrm{r}}`` on return \\[Ω/m or m/F\\].
 - `M`: square matrix of impedances \\[Ω/m\\] or potential coefficients \\[m/F\\], one row
   per conductor.
 - `kept`: rows of `M` that the elimination keeps.
 - `eliminated`: rows of `M` that the elimination removes.
-- `M_ee`: square matrix with `length(eliminated)` rows that receives ``M_{ee}``
-  \\[Ω/m or m/F\\] and holds its LU factors on return.
-- `M_ke`: matrix of `length(kept)` rows and `length(eliminated)` columns that receives
-  ``M_{ke}`` \\[Ω/m or m/F\\].
-- `M_ek`: matrix of `length(eliminated)` rows and `length(kept)` columns that receives
-  ``M_{ek}`` \\[Ω/m or m/F\\] and holds ``M_{ee}^{-1} M_{ek}`` \\[dimensionless\\] on
-  return.
-- `pivots`: integer vector of at least `length(eliminated)` entries that receives the row
-  interchanges of the LU decomposition.
+- `M_ee`: destination of ``M_{ee}`` \\[Ω/m or m/F\\], a square matrix with
+  `length(eliminated)` rows. It holds its LU factors on return.
+- `M_ke`: destination of ``M_{ke}`` \\[Ω/m or m/F\\], with `length(kept)` rows and
+  `length(eliminated)` columns.
+- `M_ek`: destination of ``M_{ek}`` \\[Ω/m or m/F\\], with `length(eliminated)` rows and
+  `length(kept)` columns. It holds ``M_{ee}^{-1} M_{ek}`` \\[dimensionless\\] on return.
+- `pivots`: destination of the row interchanges of the LU decomposition, an integer vector
+  of at least `length(eliminated)` entries.
 
 # Returns
 

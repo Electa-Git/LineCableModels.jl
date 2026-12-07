@@ -4,7 +4,7 @@
 Earth-return impedance and potential coefficients of conductors in a nonmagnetic earth, by
 the complete field of Xue and coauthors [XueEtAl2018](@cite).
 
-Equations (25) and (31) of [XueEtAl2018](@cite) give
+The entries are equations (25) and (31) of [XueEtAl2018](@cite):
 
 ```math
 \\begin{aligned}
@@ -42,19 +42,19 @@ where
   [`Formula(::Val{:gary1976})`](@ref) \\[m\\].
 
 A diagonal entry is evaluated at ``y_{ii} = r_i``, ``D_{ii} = r_i`` and
-``D'_{ii} = \\sqrt{r_i^2 + 4 h_i^2}``. The voltage refers to infinite depth. The
+``D'_{ii} = \\sqrt{r_i^2 + 4 h_i^2}``. The voltage is referred to infinite depth. The
 longitudinal wavenumber ``\\Gamma_x`` replaces the modal constant of Xue and coauthors,
 ``\\Gamma_x = \\mathrm{j} k_v``. At ``\\Gamma_x = 0`` the formula is the quasi-TEM form of
 their equations (33) and (34), and the diagonal entry is the prescription of that form. Xue
-and coauthors solve a modal equation for ``k_v``. The formula uses ``\\Gamma_x`` instead:
-the value of its option `Γ`, or, without one, a root of the modal equation of the line. Each
+and coauthors solve a modal equation for ``k_v``. Here ``\\Gamma_x`` is used instead: the
+value of the option `Γ`, or, without one, a root of the modal equation of the line. Each
 cable is represented by a filament of its exterior radius. A computation warns for a
 magnetic earth layer.
 
 # Evaluation
 
 The integrals are evaluated on the path of [`SommerfeldIntegral`](@ref), under the options
-`integral` of [`integrate`](@ref). The formula states each integral as a
+`integral` of [`integrate`](@ref). Each integral is written as a
 [`SommerfeldIntegral`](@ref) with ``\\kappa = (\\kappa_1, \\kappa_2)`` and ``y = y_{ij}``.
 Each term has these coefficients:
 
@@ -66,7 +66,7 @@ Each term has these coefficients:
 
 # Options
 
-- `integral`: the integration method and its controls, as [`integrate`](@ref) describes.
+- `integral`: the integration method and its controls, those of [`integrate`](@ref).
   Default: `integrate => :quad`.
 - `Γ`: the prescribed longitudinal wavenumber, one value \\[1/m\\] or an
   [`EarthLayer`](@ref LineCableModels.Earth.EarthLayer) whose propagation constant at each

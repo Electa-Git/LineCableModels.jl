@@ -11,7 +11,7 @@ const MakieExt = Base.get_extension(LineCableModels, :LineCableModelsMakieExt)
 const REPOSITORY_URL = "https://github.com/Electa-Git/LineCableModels.jl"
 const SITE_URL = "https://electa-git.github.io/LineCableModels.jl"
 
-# The guards, whose docstrings the page of the developers shows.
+# The guards, whose docstrings are shown on the developer page of the guards.
 include(joinpath(@__DIR__, "..", "test", "architecture", "guards.jl"))
 
 project = TOML.parsefile(joinpath(@__DIR__, "..", "Project.toml"))
@@ -37,7 +37,7 @@ function formulas(family::Module)
     rows = map(family.FORMULAS) do id
         md = Documenter.DocSystem.parsedoc(docs[Tuple{Val{id}}])
         summary = first(block for block in md.content if block isa Markdown.Paragraph)
-        # The docstring cites the source, and the identifier names it.
+        # The source is cited in the docstring and named by the identifier.
         text = replace(Markdown.plain(summary), r"\s*\[[^\]]*\]\(@cite\)" => "", "\n" => " ")
         "| [`:$(id)`](@ref $(family).Formula(::Val{:$(id)})) | $(strip(text)) |"
     end

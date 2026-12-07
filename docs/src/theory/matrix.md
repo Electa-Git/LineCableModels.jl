@@ -1,8 +1,8 @@
 # Matrix formulation of line and cable parameters
 
-LineCableModels calculates line and cable parameters by assembling the per-unit-length series-impedance matrix ``\mathbf Z`` and shunt-admittance matrix ``\mathbf Y``. These matrices contain the conductor self and mutual coefficients in the multiconductor transmission-line equations. They determine the propagation of voltages and currents along the line.
+Line and cable parameters are calculated by assembling the per-unit-length series-impedance matrix ``\mathbf Z`` and shunt-admittance matrix ``\mathbf Y``. These matrices contain the conductor self and mutual coefficients in the multiconductor transmission-line equations. They determine the propagation of voltages and currents along the line.
 
-The matrix entries combine contributions from conducting materials, insulation and the external medium. Each contribution is evaluated with a selected formulation. Any formulation expressible in this framework can be incorporated with compatible conductor definitions, reference conventions and physical assumptions. The formulation sections linked below document the available equations and their domains of validity.
+The matrix entries combine contributions from conducting materials, insulation and the external medium. Each contribution is evaluated with a selected formulation. Any formulation expressible in this framework can be incorporated with compatible conductor definitions, reference conventions and physical assumptions. The available equations and their domains of validity are documented in the formulation sections linked below.
 
 ## Transmission-line equations
 
@@ -14,7 +14,7 @@ At angular frequency ``\omega``, with time dependence ``e^{j\omega t}``, the mul
 \frac{\mathrm d\mathbf I}{\mathrm dx}=-\mathbf Y\mathbf V.
 ```
 
-The coordinate ``x`` measures distance along the line. The matrices ``\mathbf Z`` and ``\mathbf Y`` have units ``\Omega/\mathrm m`` and ``\mathrm S/\mathrm m``, respectively. Their order equals the number of retained electrical conductors [Ametani1980, Ametani2015b](@cite).
+The coordinate ``x`` is the distance along the line. The matrices ``\mathbf Z`` and ``\mathbf Y`` have units ``\Omega/\mathrm m`` and ``\mathrm S/\mathrm m``, respectively. Their order equals the number of retained electrical conductors [Ametani1980, Ametani2015b](@cite).
 
 In the conductor representation, each component of ``\mathbf V`` and ``\mathbf I`` corresponds to one retained conductor. The same external reference is used for all voltages, and all currents are positive in the same longitudinal direction. Matrix indices enumerate conductors independently of their physical cross-sectional coordinates.
 
@@ -22,7 +22,7 @@ Sheaths and armor remain electrical conductors when retained in this representat
 
 ### Potential coefficients and shunt admittance
 
-Shunt formulations often provide Maxwell potential coefficients rather than admittance entries. Under electrostatic, lossless-dielectric assumptions, the potential-coefficient matrix ``\mathbf P`` relates conductor voltages to per-unit-length charges ``\mathbf q``:
+Shunt formulations are often expressed in Maxwell potential coefficients rather than admittance entries. Under electrostatic, lossless-dielectric assumptions, the potential-coefficient matrix ``\mathbf P`` relates conductor voltages to per-unit-length charges ``\mathbf q``:
 
 ```math
 \mathbf V=\mathbf P\mathbf q,
@@ -32,7 +32,7 @@ Shunt formulations often provide Maxwell potential coefficients rather than admi
 \mathbf Y=j\omega\mathbf P^{-1}.
 ```
 
-The units of ``\mathbf P`` and ``\mathbf C`` are ``\mathrm m/\mathrm F`` and ``\mathrm F/\mathrm m``, respectively. The admittance calculation requires the inverse of the complete potential-coefficient matrix [Ametani1980, Ametani2015b](@cite). Matrix inversion couples the coefficients, so ``Y_{jk}`` cannot be calculated as ``j\omega/P_{jk}``.
+The units of ``\mathbf P`` and ``\mathbf C`` are ``\mathrm m/\mathrm F`` and ``\mathrm F/\mathrm m``, respectively. The admittance is calculated from the inverse of the complete potential-coefficient matrix [Ametani1980, Ametani2015b](@cite). Matrix inversion couples the coefficients, so ``Y_{jk}`` cannot be calculated as ``j\omega/P_{jk}``.
 
 The normalization of a shunt formulation determines the conversion to ``\mathbf Y=\mathbf G+j\omega\mathbf C`` [Gustavsen2005](@cite). Under the charge-based, lossless definition above, ``\mathbf P=j\omega\mathbf Y^{-1}`` for invertible matrices and ``\omega\ne0``. The potential-coefficient matrix is distinct from an inverse-admittance matrix.
 
@@ -46,15 +46,15 @@ The formulation families correspond to the physical contributions required by th
 | Fields in insulation, jackets, and semiconducting regions | Series-field contributions and local potential-coefficient or shunt contributions | [Dielectrics](dielectrics.md) |
 | Series fields outside the local cable assemblies | External self and mutual impedances, including earth return | [Earth return](earth.md) |
 | Electric fields in the external medium | External potential coefficients used in the shunt-admittance calculation | [Earth return](earth.md) |
-| Earth conductivity, permittivity, and their frequency dependence | Material inputs to the external-field formulations | [Earth return](earth.md) |
+| Earth conductivity, permittivity, and their frequency dependence | Material inputs to the external-field formulations | [Earth properties](earth-properties.md) |
 
-Each contribution has a selectable formulation. Formulations used together require compatible geometry and material properties. Their voltage references and current conventions must agree, as must their propagation assumptions.
+Each contribution has a selectable formulation. Formulations used together must have compatible geometry and material properties. Their voltage references and current conventions must agree, as must their propagation assumptions.
 
-A formulation may provide a scalar coefficient, a coupled block or a complete matrix. Its output must correspond to the physical contribution and conductor representation required by the assembly. An earth-return correction requires the associated geometric term to form a complete external impedance. Radial branch admittances and loop impedances require conversion before use in a conductor matrix. Contributions already included in one term must not be repeated in another.
+The result of a formulation can be a scalar coefficient, a coupled block or a complete matrix. It must correspond to the physical contribution and conductor representation required by the assembly. An earth-return correction forms a complete external impedance only with its associated geometric term. Radial branch admittances and loop impedances are converted before use in a conductor matrix. Contributions already included in one term must not be repeated in another.
 
 ## Block matrix assembly
 
-In the cylindrical construction considered here, each local unit consists of one round conductor or a concentric assembly of metallic conductors and dielectric regions. The shared regions comprise the air and earth outside the individual units. The following arbitrary-dimension notation reformulates the block patterns in [Ametani1980, Ametani2015b](@cite). The cylindrical assumptions apply to this decomposition, rather than to the transmission-line matrix formulation itself.
+In the cylindrical construction considered here, each local unit consists of one round conductor or a concentric assembly of metallic conductors and dielectric regions. The shared regions comprise the air and earth outside the individual units. The block patterns of [Ametani1980, Ametani2015b](@cite) are reformulated below in a notation of arbitrary dimension. The cylindrical assumptions apply to this decomposition, rather than to the transmission-line matrix formulation itself.
 
 Consider ``m`` local units. Unit ``j`` contains ``N_j`` longitudinal metallic conductors, ordered from the center outward when the unit is coaxial. The conductor count is
 
@@ -72,7 +72,7 @@ Let ``\mathbf B_j`` and ``\mathbf D_j`` denote the local series-impedance and po
 \mathbf D=\operatorname{blockdiag}(\mathbf D_1,\ldots,\mathbf D_m).
 ```
 
-Each local block contains the self and mutual coefficients of the conductors within its unit. The block-diagonal structure excludes interactions between different units from ``\mathbf B`` and ``\mathbf D``.
+Each local block contains the self and mutual coefficients of the conductors within its unit. By their block-diagonal structure, ``\mathbf B`` and ``\mathbf D`` contain no interaction between different units.
 
 ### Current and charge aggregation
 
@@ -100,7 +100,7 @@ The corresponding total per-unit-length charge is
 Q_j=\sum_{k=1}^{N_j}q_{j,k}.
 ```
 
-Under the cylindrical approximation, the shared-region formulations use ``J_j`` and ``Q_j`` as source amplitudes. Multiplication by ``\mathbf S`` assigns the resulting voltage gradient or potential contribution to each conductor in the corresponding unit.
+Under the cylindrical approximation, ``J_j`` and ``Q_j`` are the source amplitudes of the shared-region formulations. The resulting voltage gradient or potential contribution is assigned to each conductor of the corresponding unit by multiplication by ``\mathbf S``.
 
 For a shared-region impedance matrix ``\mathbf H_Z`` and potential-coefficient matrix ``\mathbf H_P``, the conductor-matrix contributions are
 
@@ -119,11 +119,11 @@ The same membership matrix applies to both quantities. For impedance, the block 
 
 The repeated coefficients result from representing each unit by its aggregate source amplitude [Ametani1980, Ametani2015b](@cite).
 
-Angular current or charge distributions omitted by the cylindrical approximation require a more detailed coupled formulation. When that formulation couples several units, the coupled response must remain in the combined matrix rather than in independent local blocks.
+Angular current or charge distributions, omitted in the cylindrical approximation, are represented by a more detailed coupled formulation. When several units are coupled in that formulation, their coupled response belongs to the combined matrix and is not split into independent local blocks.
 
 ### Complete matrices
 
-Let ``\mathbf Z_{\mathrm{env}}`` and ``\mathbf P_{\mathrm{env}}`` describe the shared medium outside the individual cable boundaries. The complete matrices are
+Let ``\mathbf Z_{\mathrm{env}}`` and ``\mathbf P_{\mathrm{env}}`` be the matrices of the shared medium outside the individual cable boundaries. The complete matrices are
 
 ```math
 \boxed{
@@ -149,19 +149,21 @@ Inversion applies to the full sum. In general, independently inverting the local
 
 ## Assembly
 
-The coaxial formulation fills the local blocks ``\mathbf B_j`` and ``\mathbf D_j`` of each
-cable with two methods. The loop recursion assembles the surface impedances of the conductors
-and the magnetic terms of the dielectric intervals into ``\mathbf B_j``. The formula
-[`:series`](@ref LineCableModels.Engine.Shunt.Formula(::Val{:series})) fills ``\mathbf D_j`` by the series chain of the potential
-coefficients of the layers. The earth-return formula gives ``\mathbf Z_{\mathrm{env}}`` and
-``\mathbf P_{\mathrm{env}}``, the matrices `Zg` and `Pg` by cable, as
-[Earth return](earth.md) describes.
+In the coaxial formulation, the local blocks ``\mathbf B_j`` and ``\mathbf D_j`` of each
+cable are computed by two methods. The surface impedances of the conductors and the magnetic
+terms of the dielectric intervals are assembled into ``\mathbf B_j`` by the loop recursion.
+``\mathbf D_j`` is computed with the formula
+[`:series`](@ref LineCableModels.Engine.Shunt.Formula(::Val{:series})), by the series chain
+of the potential coefficients of the layers. ``\mathbf Z_{\mathrm{env}}`` and
+``\mathbf P_{\mathrm{env}}``, the matrices `Zg` and `Pg` by cable, are given by the
+earth-return formula, as described in [Earth return](earth.md).
 
 A cable can contain cables in the bore of a conductor, such as three cores in a steel pipe.
 Each loop of the chain of the bore then includes the currents of these members, and the gap
 around each member contributes its own terms. At order 0 they are the logarithms of the distances between the axes.
-Above order 0, each member and the bore return the field that the other currents set up around
-them [Hoidalen2025](@cite). That field accounts for their proximity. The option `order` of the
+Above order 0, the image fields of each member and of the bore, induced by the field of the
+other currents around them, are included [Hoidalen2025](@cite). These image fields account for
+the proximity. The option `order` of the
 formulas is the highest order retained.
 
 The members of a cable that has no conductor around them are cables of their own, each with
@@ -198,11 +200,11 @@ Private = false
 
 ## Reductions
 
-The reductions are applied to the assembled matrices in order. The bundle first merges the
-conductors that share a connection index, and the Kron elimination then removes the conductors
-at zero voltage. When selected, the ideal transposition is applied to `Z` and `Y` after the
-admittance is computed. The elimination and the inversion of the reduced potential coefficients factor
-their matrices by `factorize!`.
+The reductions are applied to the assembled matrices in order. The conductors that share a
+connection index are first merged by the bundle, and the conductors at zero voltage are then
+removed by the Kron elimination. When selected, the ideal transposition is applied to `Z` and `Y` after the
+admittance is computed. In the elimination and in the inversion of the reduced potential
+coefficients, the matrices are factored by `factorize!`.
 
 ```@docs
 reductions
@@ -223,8 +225,8 @@ solve!(Z::AbstractArray{Complex{T}, 3}, Y::AbstractArray{Complex{T}, 3}, trace::
 solve!(Z::AbstractMatrix{Complex{T}}, Y::AbstractMatrix{Complex{T}}, formulation::CoaxialFormulation, buffers, input::CoaxialInput{T}, media, s, options) where {T <: Real}
 ```
 
-At a point of the modal solve, the engine writes the modal matrix of the line. Each
-earth-return formula writes its term of the modal equation:
+At a point of the modal solve, the engine writes the modal matrix of the line. The term of each
+earth-return formula in the modal equation is written by its method of `modal!`:
 
 ```@docs
 modal!
@@ -232,8 +234,9 @@ modal!(formulation::CoaxialFormulation, M::AbstractMatrix, buffers, input::Coaxi
 modal!(formulation::CoaxialFormulation, M::AbstractMatrix, ∂M::AbstractMatrix, buffers, input::CoaxialInput, media, s, options)
 ```
 
-From one frequency to the next, a formula of the slot `modes` continues the modes. Each
-formula gives the eigenpairs of ``\mathbf Y \mathbf Z`` in the order of the predicted ones:
+From one frequency to the next, the modes are continued with a formula of the slot `modes`.
+Each formula returns the eigenpairs of ``\mathbf Y \mathbf Z`` in the order of the predicted
+ones:
 
 ```@docs
 Modes
@@ -258,8 +261,8 @@ Private = false
 
 With a formula in the slot `modes`, `compute` follows the modes along the frequencies. At each
 frequency of the scan, `predictor` predicts each mode from its accepted points, and `modes`
-gives the candidates from the predicted ones. `root` finds each solved mode. The methods of
-`solve!` on the modes give `Z` and `Y` at the frequency.
+returns the candidates from the predicted ones. `root` finds each solved mode. The methods of
+`solve!` on the modes compute `Z` and `Y` at the frequency.
 
 ### Roots of the modal equation
 
@@ -270,7 +273,8 @@ Where the loop solves ``\Gamma_x``, ``\Gamma_x = \Gamma``, and the modal equatio
 \det\left(\mathbf Z(\Gamma) - \Gamma^2 \mathbf Y(\Gamma)^{-1}\right) = 0.
 ```
 
-[`PropagationParameters`](@ref) stores the modes of the line in `roots`, one per conductor. Their field decays fast
+The modes of the line are stored in the field `roots` of [`PropagationParameters`](@ref), one
+per conductor. Their field decays fast
 away from the conductors [Olsen2000](@cite), and their currents return through the earth. At low frequency, where
 ``\Gamma^2`` is small against ``\gamma_2^2`` in the earth, they reduce to the quasi-TEM modes
 of Carson's line [Carson1926](@cite), [Wait1972](@cite), [Olsen2000](@cite). The loop
@@ -285,7 +289,7 @@ interface for TM waves, at
 \Gamma^2 = b = \frac{\gamma_1^2 \gamma_2^2}{\gamma_1^2 + \gamma_2^2}.
 ```
 
-That pole gives the Zenneck wave of a flat interface [Zenneck1907](@cite),
+That pole corresponds to the Zenneck wave of a flat interface [Zenneck1907](@cite),
 [Sommerfeld1909](@cite), [Wait1970](@cite). Near it the modal matrix grows as
 ``1/\sqrt{b - \Gamma^2}`` [Olsen1978](@cite). Above a lossy earth, a discrete root attached to
 the interface lies near the pole [Olsen1978](@cite), [Bridges1988](@cite). Its attenuation is
@@ -295,7 +299,7 @@ much less than that of the modes of the line, and a gap source excites it weakly
 A suitable source can excite any discrete mode [Kuester1978](@cite). For a pair of wires, two
 roots lie near the pole [Bridges1988](@cite). One of them is proper over a small band of
 frequencies alone. Elsewhere it lies on an improper Riemann sheet, where its field grows away
-from the line. Its residue adds little to the current [Bridges1988](@cite). For a conductor in the earth, Bridges expects a source to excite such
+from the line. Its residue contributes little to the current [Bridges1988](@cite). For a conductor in the earth, Bridges expects a source to excite such
 roots weakly [Bridges1995](@cite).
 
 The loop does not seek the roots near the pole. As the height or the frequency changes, a mode
@@ -318,8 +322,8 @@ solve!(Z::AbstractMatrix{Complex{T}}, Y::AbstractMatrix{Complex{T}}, Γ, Ti, ::U
 solve!(Z::AbstractMatrix{Complex{T}}, Y::AbstractMatrix{Complex{T}}, Γ, Ti, ::Tuple{}, step, formulation::Union{CoaxialFormulation, FEM}, buffers, input, media, s, options) where {T <: Real}
 ```
 
-The recipes of the formulation and the programmatic methods of the formulas extend these
-functions of the engine. A method of a formula takes the formula first.
+The recipes of the formulation and the programmatic methods of the formulas are methods of these
+functions of the engine. A method of a formula has the formula as its first argument.
 
 ```@docs
 impedance!

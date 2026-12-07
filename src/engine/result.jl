@@ -3,8 +3,9 @@ $(TYPEDEF)
 
 Store the line parameters of a problem: the series impedance and the shunt admittance per
 unit length of the retained conductors at each frequency. Each row has the label of its
-conductor, and the record stores the formulation that computed it and the length of the line.
-The constructor warns once where the series impedance is not passive at some frequency.
+conductor, and the record stores the formulation by which it was computed and the length of
+the line. The constructor warns once where the series impedance is not passive at some
+frequency.
 
 $(TYPEDFIELDS)
 """
@@ -22,12 +23,13 @@ struct LineParameters{T <: Real, F <: AbstractFormulation, N <: NamedTuple}
     terminals::Vector{String}
     "Length of the line \\[m\\]."
     line_length::T
-    "Formulation that computed the result."
+    "Formulation by which the result was computed."
     formulation::F
     """
-    The matrices that build `Z` and `Y`. Each is an `Array{Complex{T}, 3}` whose last index
-    is the frequency, and it is empty when the computation did not record it. The trace has
-    one type on every backend, whether or not the computation records the matrices.
+    The matrices of which `Z` and `Y` are built. Each is an `Array{Complex{T}, 3}` whose
+    last index is the frequency, and it is empty when the computation did not record it. The
+    trace has one type on every backend, whether or not the computation records the
+    matrices.
 
     - `Z` \\[Ω/m\\] and `P` \\[m/F\\]: by conductor, before the bundle and Kron reductions.
     - `Zin` \\[Ω/m\\] and `Pin` \\[m/F\\]: inside the cables, by conductor.
@@ -120,7 +122,10 @@ struct PropagationParameters{P <: LineParameters, F <: AbstractVector{<:Real},
     R <: NamedTuple{(:Γ, :Ti)}, C <: AbstractArray{<:Complex, 3},
     D <: AbstractArray{<:Complex, 3},
     S <: NamedTuple{(:relative_step, :evaluations, :halvings, :accepted)}}
-    "Series impedance and shunt admittance of the line, at the frequencies where its modes form them."
+    """
+    Series impedance and shunt admittance of the line, at the frequencies where they are
+    built from its modes.
+    """
     parameters::P
     "Frequencies of the modes \\[Hz\\]."
     frequencies::F
@@ -145,9 +150,9 @@ struct PropagationParameters{P <: LineParameters, F <: AbstractVector{<:Real},
     """
     The steps of the loop of the modes by mode and frequency. The arrays are empty where the
     computation did not record them. `relative_step` is the relative step of the search at the
-    candidate of the mode, zero for an eigenpair. `evaluations` counts the evaluations of the
-    modal matrix for it, and `halvings` the halvings of its step. `accepted` tells
-    whether the loop accepted it.
+    candidate of the mode, zero for an eigenpair. `evaluations` is the number of
+    evaluations of the modal matrix for it, and `halvings` the number of halvings of its
+    step. `accepted` is true where it was accepted by the loop.
     """
     trace::S
 end
@@ -170,7 +175,7 @@ where ``\\ell`` is the length of the line.
 # Arguments
 
 - `parameters`: series impedance and shunt admittance of the line, at the frequencies where
-  its modes form them.
+  they are built from its modes.
 - `frequencies`: frequencies of the modes \\[Hz\\]. They include those of `parameters`.
 - `roots`: the roots of the modal equation in two sets, each with `Γ` \\[1/m\\] and `Ti`.
 - `trace`: the steps of the loop of the modes by mode and frequency. The arrays are empty

@@ -22,9 +22,9 @@ where
 - ``r_i``, ``y_{ij}``, ``D_{ij}`` and ``H_{ij}`` are the lengths of
   [`Formula(::Val{:gary1976})`](@ref) \\[m\\].
 
-Saad, Gaba and Giroux prove the form for ``y_{ij} / H_{ij} < 1``. The formula neglects the
-displacement current of the earth, and it gives the impedance alone. A computation warns for
-a magnetic earth layer.
+Saad, Gaba and Giroux prove the form for ``y_{ij} / H_{ij} < 1``. The displacement current
+of the earth is neglected. Only the impedance is given. A computation warns for a magnetic
+earth layer.
 
 # Callables
 

@@ -1,8 +1,8 @@
 """
     LineCableModels.Engine.Resistivity
 
-Compute the resistivity of a conductor as a function of its temperature. The docstring of
-`Formula(Val(:id))` gives the equations of the formula `:id` and its callables.
+Compute the resistivity of a conductor as a function of its temperature. The equations of
+the formula `:id` and its callables are documented in the docstring of `Formula(Val(:id))`.
 """
 module Resistivity
 

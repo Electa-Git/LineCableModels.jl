@@ -36,7 +36,7 @@ in [MartinsBritto2020](@cite) on overhead conductors from 1 Hz to 2 MHz.
 
 `formula(layers, f)` returns an [`EquivalentEarthLayer`](@ref).
 
-- `layers`: the layers below the air, as the law describes them at `f`.
+- `layers`: the layers below the air, as described by the law at `f`.
 - `f`: frequency \\[Hz\\].
 """
 Formula(::Val{:martins2020})

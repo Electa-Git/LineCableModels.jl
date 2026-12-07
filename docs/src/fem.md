@@ -4,8 +4,8 @@
 CurrentModule = LineCableModels
 ```
 
-The Gmsh extension computes the series impedances and shunt admittances of a problem by means
-of the finite-element method. The cross-section of the system is built and meshed by Gmsh,
+With the Gmsh extension, the series impedances and shunt admittances of a problem are computed
+by the finite-element method. The cross-section of the system is built and meshed by Gmsh,
 and each frequency is solved by GetDP. The matrices of the terminals are then reduced in the
 same way as in the coaxial computation.
 
@@ -13,16 +13,16 @@ same way as in the coaxial computation.
 
 The extension is loaded by `using LineCableModels, Gmsh, GetDP_jll`.
 Its triggers are Gmsh, `GetDP_jll`, `OpenBLAS32_jll` and `OpenBLAS_jll`.
-Both OpenBLAS packages load automatically.
-Gmsh.jl provides the Gmsh library. The field equations are solved by GetDP in
+Both OpenBLAS packages are loaded automatically.
+The Gmsh library is provided by Gmsh.jl. The field equations are solved by GetDP in
 complex arithmetic, provided by `GetDP_jll` as described below. The
 finite-element computation is tested on Linux, macOS and Windows.
 
 ## GetDP executable
 
-`GetDP_jll` 3.5.1 provides GetDP's release candidate `getdp_4_0_0_rc2` (`c6c73876`) for the
-platforms of its Yggdrasil recipe. That GetDP links Yggdrasil's `gmsh_jll` and `PETSc_jll`, with PETSc
-in complex arithmetic and MUMPS. On a platform without a `GetDP_jll` build, the finite-element backend
+GetDP's release candidate `getdp_4_0_0_rc2` (`c6c73876`) is provided by `GetDP_jll` 3.5.1 for
+the platforms of its Yggdrasil recipe. That GetDP is linked against Yggdrasil's `gmsh_jll` and
+`PETSc_jll`, with PETSc in complex arithmetic and MUMPS. On a platform without a `GetDP_jll` build, the finite-element backend
 is unavailable.
 
 The backend runs `GetDP_jll`'s GetDP through `GetDP_jll.getdp()`. A build of your own is
@@ -33,16 +33,16 @@ using Preferences, GetDP_jll
 set_preferences!(GetDP_jll, "getdp_path" => "/opt/getdp/bin/getdp")
 ```
 
-Restart Julia after setting the preference: JLLWrappers reads it when `GetDP_jll` loads.
+Restart Julia after setting the preference: JLLWrappers reads it when `GetDP_jll` is loaded.
 
-The extension sets `LBT_DEFAULT_LIBS` to the ILP64 and LP64 OpenBLAS libraries for PETSc and
-MUMPS in each GetDP process. This includes a build selected through `GetDP_jll`'s `getdp_path` preference.
+In each GetDP process, `LBT_DEFAULT_LIBS` is set to the ILP64 and LP64 OpenBLAS libraries for
+PETSc and MUMPS, also for a build selected through `GetDP_jll`'s `getdp_path` preference.
 
 The executable path must be shorter than 256 bytes, a limit of the native path arguments.
 
 ## Finite-element formulation
 
-The [`FEM`](@ref) formulation selects the material laws of a finite-element computation. Its
+A [`FEM`](@ref) formulation contains the material laws of a finite-element computation. Its
 keywords are:
 
 | Keyword | Default | Meaning |
@@ -52,7 +52,7 @@ keywords are:
 | `resistivity` | `:linear` | conductor resistivity law |
 | `earth_properties` | `:constant` | frequency law of each earth layer |
 | `equivalent_earth` | `:bottommost` | model of the equivalent earth of the layers below the air |
-| `modes` | `()` | formula that continues the modes from one frequency to the next |
+| `modes` | `()` | formula for the continuation of the modes from one frequency to the next |
 | `Γ` | `()` | longitudinal wavenumber in 1/m: one value, or the propagation constant of a medium |
 | `bundle` | `true` | merge the conductors that share a positive connection index |
 | `kron` | `true` | remove the conductors of connection index zero |
@@ -63,7 +63,7 @@ Since the trait [`backend`](@ref) of [`FEM`](@ref) is [`GmshBackend`](@ref), the
 
 ## Field equations
 
-The finite-element model solves the fields of the cross-section with the dependence
+In the finite-element model, the fields of the cross-section are solved with the dependence
 ``e^{\mathrm{j}\omega t - \Gamma z}``, where ``z`` is the axial coordinate, ``x`` and ``y``
 are the horizontal and vertical coordinates of the cross-section, and the interface between
 air and earth lies at ``y = 0``. Each region has the admittivity
@@ -76,16 +76,16 @@ law. The air and the earth have the admittivity
 properties. Each region has the permeability ``\mu = \mu_0\mu_r`` and the impedivity
 ``\hat{z} = \mathrm{j}\omega\mu``.
 
-The native files include one file for each constitutive law
-of a material, named after its formula. They evaluate the law from the properties of the
-material, the temperature and the frequency. They compute ``\hat{y}`` and ``\mu`` of the
-air and of the equivalent earth from the conductivity, the relative permittivity and the
+The native files include one file for each constitutive law of a material, named after its
+formula. In that file, the law is evaluated from the properties of the material, the
+temperature and the frequency. ``\hat{y}`` and ``\mu`` of the air and of the equivalent earth
+are computed in the native files from the conductivity, the relative permittivity and the
 relative permeability of each.
 
 The fields are expressed by the normalized potentials ``a``, ``\mathbf b`` and ``v``, with
 ``A_z = a``, ``\mathbf A_t = \Gamma\mathbf b`` and ``\phi = \Gamma v``, in the framework of
-the potential formulation of [Ciuprina2024](@cite). The normalization retains every
-``\Gamma^2`` term and has a regular limit for ``\Gamma = 0``:
+the potential formulation of [Ciuprina2024](@cite). In this normalization, every ``\Gamma^2``
+term is retained, and the limit ``\Gamma = 0`` is regular:
 
 ```math
 \mathbf E_t = -\Gamma\left(\nabla_t v + \mathrm{j}\omega\mathbf b\right), \qquad
@@ -93,8 +93,9 @@ E_z = \Gamma^2 v - \mathrm{j}\omega a, \qquad
 \mathbf B_t = \nabla_t \times (a\hat{\mathbf z}) - \Gamma^2\hat{\mathbf z} \times \mathbf b.
 ```
 
-Outside the metal, the axial component of Ampère's law, its transverse component divided by
-``\Gamma``, and the continuity of the current divided by ``\Gamma`` give
+Outside the metal, the field equations follow from the axial component of Ampère's law, its
+transverse component divided by ``\Gamma`` and the continuity of the current divided by
+``\Gamma``:
 
 ```math
 \begin{aligned}
@@ -119,8 +120,8 @@ equipotential electrode at the floating potential ``V_k``, with ``\mathbf b \tim
 = 0``, and its outward leakage current per unit length is ``\Gamma I_k``, which follows from
 the continuity of the axial current. The physical axial drive of the terminal is
 ``w_k + \Gamma^2 V_k``. The outer boundary of the perfectly matched layer has ``a = 0``,
-``\mathbf b \times \mathbf n = 0`` and ``v = 0``, and a tree gauge, started on the conductor
-contours and on the outer boundary, removes the gradient part of ``\mathbf b``.
+``\mathbf b \times \mathbf n = 0`` and ``v = 0``, and the gradient part of ``\mathbf b`` is
+removed by a tree gauge, started on the conductor contours and on the outer boundary.
 
 GetDP solves
 the Galerkin form of these equations with nodal functions for ``a`` and ``v`` and edge
@@ -146,14 +147,15 @@ Z_{ij} = K_{ij} + \Gamma^2 P_{ij}, \qquad
 
 where ``w_i`` and ``V_i`` are the axial drive and the floating potential of terminal ``i`` in
 column ``j``, ``P`` is in Ω·m, ``K`` and ``Z`` in Ω/m, and ``Y`` in S/m. The potential
-coefficients of the coaxial computation correspond to ``\mathrm{j}\omega P``. The
-starting points of the lines reproduce the voltage reference of `:martins2026`, infinite depth
-for every conductor. Each line is shifted horizontally by ``\min(10^{-5}, 0.01 d_i)`` m from the anchor of
+coefficients of the coaxial computation correspond to ``\mathrm{j}\omega P``. With
+these starting points, the voltage reference is that of `:martins2026`, infinite depth for every
+conductor. Each line is shifted horizontally by ``\min(10^{-5}, 0.01 d_i)`` m from the anchor of
 the terminal, where ``d_i`` is the least distance across the metal of the regions of the
 terminal, and the metal interiors do not contribute to the integral. The matrices are then reduced by bundling, Kron
 elimination and ideal transposition, as in the coaxial computation.
 
-A sample can give the transverse wavenumbers of the two media, as the next section describes. The
+The transverse wavenumbers of the two media can be given in a sample, as described in the next
+section. The
 layers and the mesh of its run follow from these wavenumbers and do not depend on ``\Gamma``. The
 Galerkin system of the field equations is then ``\mathbf A = \mathbf A_0 + \Gamma^2\mathbf A_1``,
 and the excitation of a column does not depend on ``\Gamma``. Such a run also solves for the
@@ -199,7 +201,7 @@ where the index ``e`` denotes the earth, ``1/a_{0,e}`` is omitted for ``a_{0,e} 
 bottom layers have the thicknesses ``L_d = f_d D``, with ``f_d`` the overrides
 `PmlSideThicknessFactor`, `PmlTopThicknessFactor` and `PmlBottomThicknessFactor`.
 
-Each layer stretches its normal coordinate by
+In each layer, the normal coordinate is stretched by
 
 ```math
 s_d(u) = 1 + A_d e^{-\mathrm{j}\varphi_d} \frac{u^3}{1 - u},
@@ -213,7 +215,8 @@ where ``u`` is the normalized depth in the layer, ``(|x - x_c| - D)/L_d`` on the
 G(u) = -\ln(1 - u) - u - \frac{u^2}{2} - \frac{u^3}{3},
 ```
 
-grows without bound toward the outer wall ``u = 1``, so that the layer maps the whole exterior.
+grows without bound toward the outer wall ``u = 1``, so that the whole exterior is mapped into
+the layer.
 The stretches are applied to the materials as ``\nu\mathbf T^{-1}`` and ``\hat{y}\mathbf T`` in the
 transverse terms and as ``\hat{y} s_x s_y`` in the axial terms, with
 ``\mathbf T = \operatorname{diag}(s_y/s_x, s_x/s_y, s_x s_y)``. The set ``M_d`` of the media of
@@ -222,7 +225,7 @@ bottom layer.
 
 The field ``e^{-\kappa_m (\tilde x_d - D)}`` of medium ``m`` falls toward the wall as
 ``(1 - u)^{L_d A_d d_{m,d}}``, with the decay ``d_{m,d} = \operatorname{Re}(\kappa_m e^{-\mathrm{j}\varphi_d})``
-of the medium along the layer. It reaches zero at the wall for any ``d_{m,d} > 0``, however small
+of the medium along the layer. It vanishes at the wall for any ``d_{m,d} > 0``, however small
 ``|\kappa_m|`` is. The direction and the strength of a layer are
 
 ```math
@@ -235,17 +238,17 @@ T = -\frac{\ln R}{2},
 where ``R`` is `pml_reflection`. The direction bisects the arguments of the wavenumbers of the
 layer's media and the real axis, along which a quasi-static field decays by its spreading. A
 medium at the cutoff ``\kappa_m = 0`` has the argument zero and is left out of the minimum. The
-strength gives the medium that decays slowest the power ``T`` at the wall.
+strength is chosen so that the medium that decays slowest has the power ``T`` at the wall.
 
-The side stretch is the same in both media, which preserves the matching at the interface. Where the two
-arguments spread over more than about 168.5°, a cosine of 0.1 at half the spread, one stretch
-cannot absorb both. Each half of a side layer, above and below the interface, then
+The side stretch is the same in both media, so that the media remain matched at the interface.
+Where the two arguments spread over more than about 168.5°, a cosine of 0.1 at half the spread,
+both waves cannot be absorbed by one stretch. Each half of a side layer, above and below the interface, then
 has ``\varphi = \arg\kappa_m / 2`` and the strength ``T/(L_d d_{m,d})`` of its own medium.
 The decay ``d_{m,d}`` must be positive in each medium of each layer, except at the cutoff.
 Otherwise, Gmsh stops with an error when it reads the native parameters, before any mesh.
 
-A sample can give the transverse wavenumber ``\kappa_m`` of each medium. Its run then
-uses these wavenumbers in place of the rule above, with either sign of the square root.
+The transverse wavenumber ``\kappa_m`` of each medium can be given in a sample. In its run,
+these wavenumbers are used in place of the rule above, with either sign of the square root.
 
 ## Mesh
 
@@ -278,13 +281,13 @@ intervals, where ``\mathrm{PPW} = 10/m_h``,
 overrides `PmlSideLayers`, `PmlTopLayers` and `PmlBottomLayers`. The field of the air is excited
 where a cable lies in the air, where the exterior of a buried cable lies within ``6/a_e`` of the
 interface, and for ``a_e = 0``. Only then does the air contribute to the integral. The first rate
-of a medium that does not contribute counts its spreading alone, with
-``|\kappa_m| = 0``. Its weight ``w_m`` retains the decay of its wave, which makes the integral
+of a medium that does not contribute includes its spreading alone, with
+``|\kappa_m| = 0``. Its weight ``w_m`` includes the decay of its wave, so that the integral is
 finite at the wall. In a run whose sample
-gives the transverse wavenumbers, the air is also excited for ``a_e < 0``, where the field does not decay in the earth.
+contains the transverse wavenumbers, the air is also excited for ``a_e < 0``, where the field does not decay in the earth.
 Such a run meshes a layer with at most 300 intervals, and warns with the requested count when
-``N_d`` is larger. In a split side layer, each half of the side uses its own
-stretch in the integral.
+``N_d`` is larger. In a split side layer, each half of the side has its own stretch in the
+integral.
 
 The physical regions are meshed with triangles and the layers with quadrangles. With the
 resolution radius ``R_r = \max(R_l, L)``, the bulk target ``h_b``, the remote target
@@ -305,12 +308,12 @@ of the interface has the first size ``h_{w,e}``, the growth ratio 1.4 and the th
 ``h_p`` the target of the neighborhood of the cable. The layer is used when
 ``h_{w,e} < h_{r,e}`` and its thickness is at least ``2 h_{w,e}``.
 
-Before meshing, the native files estimate the number of triangles of each medium meshed at its
-remote size over the domain, ``N = \frac{16}{\sqrt 3} 2 D^2 (h_{r,a}^{-2} + h_{r,e}^{-2})``. Where
+Before meshing, the number of triangles of each medium meshed at its remote size over the
+domain is estimated in the native files, ``N = \frac{16}{\sqrt 3} 2 D^2 (h_{r,a}^{-2} + h_{r,e}^{-2})``. Where
 ``N`` exceeds `max_elements`, Gmsh does not write the mesh. The search of a mode then has no
 evaluation at that point, and a computation without modes throws an error. Where ``a_m \leq 0``, the
-field does not decay in the medium and its decay radius stays ``2 R_r``. A domain within that
-radius uses the wave target ``h_{w,m}`` as the remote size of the medium, and ``N`` grows as
+field does not decay in the medium and its decay radius is ``2 R_r``. In a domain within that
+radius, the wave target ``h_{w,m}`` is the remote size of the medium, and ``N`` grows as
 ``|\kappa_m|^2``.
 
 A circular arc of radius ``R`` has at least ``\max(n_c, 2\pi R/h)`` segments per turn,
@@ -334,14 +337,16 @@ the target ``m_h`` times half its thickness.
 A thin passive annulus is meshed as a
 strip of ``\max(2, \lceil 2/m_h \rceil)`` radial intervals, with the target of the region at
 least ``2\pi r_o/n_c``. Where a circle touches the inside of a larger one and either
-bounds a passive annulus, the larger circle's arc uses the smaller interval angle.
+bounds a passive annulus, the smaller interval angle is used for the arc of the larger circle.
 
 The parallel of an ellipse is a spline through points at equal steps of the angle of its
 normal. The spline has ``n_c`` intervals per turn and at least two in
 each quarter of the ellipse.
 
-In a conductor, a circle uses its radius as the width ``w``. An ellipse uses half its distance across the metal.
-An annulus or a layer around another outline uses its thickness. Sectors, rectangles, polygons and arc polygons use the distance across the metal, except a pressed wire, described below. The skin depth ``\delta`` and the phase rate ``\beta`` follow from
+In a conductor, the width ``w`` of a circle is its radius, that of an ellipse half its distance
+across the metal, and that of an annulus or a layer around another outline its thickness. For
+sectors, rectangles, polygons and arc polygons, ``w`` is the distance across the metal, except
+for a pressed wire, described below. The skin depth ``\delta`` and the phase rate ``\beta`` follow from
 ``\sqrt{\hat{z}\hat{y}} = 1/\delta + \mathrm{j}\beta``. A graded layer of
 elements along the contour of the conductor, of depth ``e`` and ``N`` intervals growing by
 the ratio ``g``, starts at the first size ``h_1``:
@@ -356,7 +361,8 @@ h_1^\ast = \min\left(\frac{m_h\delta}{n_\delta}, \frac{m_h w}{n_t}\right),
 where ``n_s``, ``n_\delta``, ``g`` and, for an annulus, ``n_t`` are the overrides
 `ConductorSkinDepths`, `ConductorSkinDepthElements`, `ConductorMeshGrowth` and
 `ConductorThicknessElements`. For every other outline, ``n_t = 5``. A circle, an ellipse, an annulus or a layer has the graded layer when its width ``w`` exceeds ``\delta``.
-Gmsh extrudes it inward from the contour. Circles and ellipses use ``f = 0.5``. Annuli and layers use ``f = 0.45``.
+Gmsh extrudes it inward from the contour. For circles and ellipses ``f = 0.5``, and for annuli
+and layers ``f = 0.45``.
 
 Ellipses have no strips.
 
@@ -370,31 +376,31 @@ The skin consists of the curves between the metal of the terminal and the materi
 It excludes the faces between two wires of the terminal and the outlines of the voids that
 its metal encloses, in which no current flows. The target starts from ``h_1^\ast`` on the
 skin and ends at the target ``h`` of the interior. Each curve of the skin has intervals
-of at most ``h_1^\ast``, and the target alone spaces the other curves of the wire.
+of at most ``h_1^\ast``, and the other curves of the wire are spaced by the target alone.
 
-Sectors, rectangles, polygons and arc polygons other than pressed wires use four-sided strips of depth ``e = 0.45 w`` at every frequency. Each curve of each path of the contour
+In sectors, rectangles, polygons and arc polygons other than pressed wires, four-sided strips of
+depth ``e = 0.45 w`` are used at every frequency. Each curve of each path of the contour
 bounds one strip with the piece of its parallel inside the metal. A straight line joins each
 junction of the contour to the junction of the parallels. These lines have the ``N``
 intervals of the layer, which grow by the ratio ``g`` from the contour.
 
-The extension cuts each arc parallel at its outline's junction angles.
-Where the outline and parallel have as many pieces, each parallel piece has the interval
-count and grading of its outline piece. Otherwise the parallel has as many intervals as its
+Each arc parallel is cut at the junction angles of its outline, and where the outline and the
+parallel have as many pieces, a piece of the parallel has the interval count and grading of its
+outline piece. Otherwise the parallel has as many intervals as its
 outline. Its pieces share those intervals in proportion to their lengths. An outline with a
 corner whose interior angle exceeds ``\pi`` has no strips, and the computation stops with an
 error.
 
-When a conductor region has strips and ``\delta < w``, a straight line between junctions
-that exceeds the strip depth
-identifies a vertex. When the first layer size ``h_1`` is below a side's uniform spacing,
+When a conductor region has strips and ``\delta < w``, a vertex is identified by each straight
+line between junctions that exceeds the strip depth. When the first layer size ``h_1`` is below a side's uniform spacing,
 Gmsh grades the side from ``h_1``. It uses a Bump for two vertices and a Progression for one
 vertex. A side whose ends are corners of two different regions is graded by the same Bump.
 Outside the region, the target
 grows from each vertex with distance ``d`` as
 ``\min(\mathtt{MeshRemoteMax}, h_1 + \mathtt{MeshGrowthSlope}\,d)``.
 
-A conductor curve left ungraded that touches a vertex starts from the smallest first layer
-there, and adjacent intervals grow by at most `ConductorMeshGrowth`. An arc of the structured
+The intervals of a conductor curve left ungraded that touches a vertex start from the smallest
+first layer there, and adjacent intervals grow by at most `ConductorMeshGrowth`. An arc of the structured
 patch of a thin layer has the uniform count of the patch, shared by its paired arcs.
 
 The interior of a conductor, inside the parallels where it has strips, has the target
@@ -404,27 +410,27 @@ The interior of a conductor, inside the parallels where it has strips, has the t
 ## Modes
 
 With a formula in the slot `modes`, `compute(problem, FEM(; modes = :fan2009))` returns a
-[`PropagationParameters`](@ref) record, which describes the line by its modes. The loop that follows the modes
-along the frequencies is the one of the coaxial formulation. The option `Γ` of the formulation
-sets the modal condition. Under a value or a medium, the line parameters are those of the
+[`PropagationParameters`](@ref) record, the description of the line by its modes. The loop that
+follows the modes along the frequencies is the one of the coaxial formulation. The modal
+condition is set by the option `Γ` of the formulation. Under a value or a medium, the line parameters are those of the
 regular computation at that wavenumber, and the modes are the eigenpairs of
 ``\mathbf Y \mathbf Z``. Where `Γ` is `()`, the modal equation is solved for the ``\Gamma`` of
 each mode.
 
 Each evaluation of the modal matrix ``\mathbf M = \mathbf Z - \Gamma^2 \mathbf P`` of the
-reduced matrices is one sample in the run directory of the computation. The sample passes its
-longitudinal wavenumber and the transverse wavenumber of the mode in each medium to the native
-files. The layers of the run follow from these transverse wavenumbers. The run also returns the
+reduced matrices is one sample in the run directory of the computation. The longitudinal
+wavenumber of the sample and the transverse wavenumber of the mode in each medium are passed to
+the native files. The layers of the run follow from these transverse wavenumbers. The run also returns the
 derivatives of the matrices with respect to ``\Gamma^2``.
 
-The search of a mode steps by Newton's method on that derivative. Its step then comes from
-one run on one mesh, whereas a secant step is a difference between two meshes. The residue of a
+The search of a mode steps by Newton's method on that derivative. Its step is then computed
+from one run on one mesh, whereas a secant step is a difference between two meshes. The residue of a
 mode is computed with the derivative at its root. The computation stores the output of each
 run, and a point that the loop evaluates again is not run a second time. The residue is
 then computed without another run.
 
-A finite-element matrix repeats from one mesh to the next to fewer digits than a formula
-gives. A search cannot converge below that, and `rtol` defaults to ``10^{-5}`` here. The
+A finite-element matrix is reproduced from one mesh to the next to fewer digits than the value
+of a formula. A search cannot converge below that, and `rtol` defaults to ``10^{-5}`` here. The
 distance of a solved ``\Gamma^2`` from its root is relative to its distance from the nearer
 of the ``\gamma^2`` of the air and of the earth.
 
@@ -438,7 +444,7 @@ The keywords of `compute(problem, FEM(); kw...)` are the computation options of
 | `mesh_size_factor` | `1.0` | factor ``m_h`` of every native resolution target (larger values coarsen the mesh) |
 | `domain_size_factor` | `2.0` | multiplier ``m_D`` of the earth sizing length for the half-width of the domain |
 | `pml_reflection` | `1e-3` | nominal attenuation target ``R`` of the perfectly matched layer, in the open interval (0, 1) |
-| `max_elements` | `10^7` | largest number of elements that the native files estimate for the mesh of a sample |
+| `max_elements` | `10^7` | largest number of elements estimated in the native files for the mesh of a sample |
 | `workers` | `clamp(Sys.CPU_THREADS ÷ 4, 1, 8)` | number of Gmsh and GetDP processes at once |
 | `solver_threads` | `1` | number of BLAS and OpenMP threads of each GetDP process |
 | `keep_run_directory` | `false` | whether to keep the run directory |
@@ -485,14 +491,14 @@ each evaluation. The files of a sample have its number, as `mesh/sample-0001.msh
 
 With the default `keep_run_directory = false`, the run directory is removed after the result is built. With
 `keep_run_directory = true`, the directory is kept and its path is logged. When a native
-process fails, the run directory is kept, and the error message gives the sample, its
+process fails, the run directory is kept, and the error message contains the sample, its
 frequency and the log file with its last twenty lines.
 
 ## Example
 
 The reference case `two_bare_wires` consists of two bare copper wires, buried at 1 m depth
-with a horizontal spacing of 1 m, in a homogeneous earth of 0.1 Ω·m. The example below
-computes this system at three frequencies of its range.
+with a horizontal spacing of 1 m, in a homogeneous earth of 0.1 Ω·m. This system is computed
+below at three frequencies of its range.
 
 Build the system and compute its line parameters:
 
@@ -515,46 +521,11 @@ Self admittance of the first wire at the three frequencies:
 result.Y[1, 1, :] # [S/m]
 ```
 
-## Accuracy
+## Reference systems
 
-The test suite compares the finite-element results with the analytical ones for the
-reference cases, at each frequency, by means of the relative errors
-
-```math
-e_Z = \frac{\max_{ij} |\Delta Z_{ij}|}{\max_i |Z_{ii}|}, \qquad
-e_Y = \frac{\max_{ij} |\Delta Y_{ij}|}{\max_i |Y_{ii}|}.
-```
-
-The accuracy level of the finite-element computation is 1 %. The table gives the maximum errors over the
-eleven finite-element frequencies for eleven of the reference cases:
-
-| Case | ``e_Z`` | ``e_Y`` |
-| --- | --- | --- |
-| `two_bare_wires` | 0.0628 % | 0.0645 % |
-| `two_insulated_wires` | 0.0627 % | 0.0446 % |
-| `coaxial_circular_strands` | 4.64 % | 10.5 % |
-| `coaxial_rectangular_strands` | 4.92 % | 10.6 % |
-| `overhead_bare_wires` | 0.0655 % | 0.0574 % |
-| `mixed_bare_wires` | 0.0627 % | 0.0327 % |
-| `one_bare_wire` | 0.0627 % | 0.0198 % |
-| `one_insulated_sector` | 0.811 % | 1.23 % |
-| `milliken_solid_segments` | 2.67 % | 40.3 % |
-| `three_insulated_sectors` | 5.78 % | 40.6 % |
-| `three_cores_steel_pipe` | 0.053 % | 0.134 % |
-
-The differences in the coaxial cases result from the different representations of the cable
-in the two models:
-
-- ``e_Y``: the analytical model represents the armor wires as a tube. In the finite-element
-  model, the wires touch the bedding of 3 mm only at their crowns, with a filler of relative
-  permittivity 1 in the wedges between them.
-- ``e_Z`` below about 25 Hz: the lay correction of the armor is included in the equivalent
-  conductor of the analytical model and absent from the two-dimensional model.
-- ``e_Z`` above about 40 kHz: the lay correction of the core, for the same reason.
-- ``e_Z`` from 25 Hz to 40 kHz: the magnetic armor wires compared with the equivalent tube.
-
-The README of `test/references/` explains the deviations of the four other cases frequency
-by frequency.
+The finite-element results are compared with the analytical ones on the reference systems of
+the test suite. The systems, their results and the deviations between the two formulations
+are documented with the [reference results](https://github.com/Electa-Git/LineCableModels.jl/tree/main/test/references).
 
 ## Continuous integration
 

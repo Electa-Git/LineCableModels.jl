@@ -24,8 +24,8 @@ where
 - ``p`` is the complex depth \\[m\\], and
 - ``\\sigma_2`` is the conductivity of the earth \\[S/m\\].
 
-The formula neglects the displacement current of the earth. It gives the entries of a mixed
-pair alone, and other formulas give those of the pairs in the air and in the earth. A
+The displacement current of the earth is neglected. Only the entries of a mixed pair are
+given, and those of the pairs in the air and in the earth are given by other formulas. A
 computation warns for a magnetic earth layer.
 
 # Callables

@@ -3,14 +3,14 @@
 
 Draw the cross-section of a cable with Makie. `plot` draws a contour, an `AbstractShape`, a
 placed region, a cable design, a cable blueprint or a cable system as filled polygons. Each
-region has the color of its material, and both axes have equal scale. The methods
-of `draw` take Makie's plot type `Poly` as the target. The other methods extend Makie's
+region has the color of its material, and both axes have equal scale. The methods of `draw`
+take Makie's plot type `Poly` as the target. The other methods are methods of Makie's
 `plottype`, `convert_arguments`, `preferred_axis_attributes` and `to_color`. Coordinates are
 in \\[m\\].
 
-A segment gives its end as a vertex. An arc or an elliptic arc gives the ends of its chords,
-their number per turn rounded up. A path joins the vertices of its curves, and a contour
-becomes a polygon whose interiors are its holes.
+The vertex of a segment is its end. The vertices of an arc or an elliptic arc are the ends
+of its chords, their number per turn rounded up. The vertices of a path are those of its
+curves, and a contour is drawn as a polygon whose interiors are its holes.
 
 `plot` draws a contour, an `AbstractShape` or a placed region alone with 256 chords per
 turn. The area of a circle is then 1.0e-4 below its exact value. It draws a cable design, a
@@ -19,18 +19,18 @@ arc of radius ``r``. The extent ``R`` is the support of the cable, the largest o
 cables of a system. Every chord then lies at most ``3.0 \\times 10^{-4} R`` from its arc,
 and the area of the outermost circle is 4.0e-4 below its exact value.
 
-In a design, a blueprint or a system, a region occupies a hole of a perforated region when its
-cross-section equals that hole. A wire occupies its hole in the fill around it. The polygon of
-the perforated region leaves out each hole that a region occupies. The plot draws the
-perforated regions first and the other regions over them. With a translucent color, the fill
-shows through the region that occupies its hole.
+In a design, a blueprint or a system, a region occupies a hole of a perforated region when
+its cross-section equals that hole. A wire occupies its hole in the fill around it. Each
+hole that a region occupies is omitted from the polygon of the perforated region. `plot`
+draws the perforated regions first and the other regions over them. With a translucent
+color, the fill is visible through the region that occupies its hole.
 
 The color of a material is that of its class, graded inside the class. The grade of a
 conductor is the logarithm of its resistivity, from 1.72e-8 Ω·m (copper) to 2.5e-7 Ω·m
 (steel). The grade of an insulator is its relative permittivity, from 1 to 10. The grade of
 a semicon is the logarithm of its resistivity, from 1e-2 Ω·m to 1e4 Ω·m. Outside its range,
-a value has the color of the nearer end. A keyword of `plot` replaces an attribute, as in
-`plot(design; color = :orange)`.
+a value has the color of the nearer end. An attribute is replaced by a keyword of `plot`, as
+in `plot(design; color = :orange)`.
 """
 module LineCableModelsMakieExt
 
@@ -57,7 +57,7 @@ $(TYPEDSIGNATURES)
 
 Return the vertices of `arc` after its start, for a Makie polygon. They are the ends of its
 ``n = \\lceil 256 f \\rceil`` chords, at least one. The fraction of a revolution ``f`` of the
-arc comes from `turn`. Each vertex is a `Point2d` of nominal coordinates \\[m\\].
+arc is returned by `turn`. Each vertex is a `Point2d` of nominal coordinates \\[m\\].
 """
 function draw(::Type{<:Poly}, arc::Union{Arc, EllipticArc})
     n = max(1, ceil(Int, 256 * nominal(turn(arc).fraction)))
@@ -90,10 +90,10 @@ end
 $(TYPEDSIGNATURES)
 
 Return the vertices of `arc` after its start, for a Makie polygon of a subject of extent `R`
-\\[m\\]. They are the ends of its ``n = \\lceil \\max(32, 128\\sqrt{r/R})\\, f \\rceil`` chords,
-at least one. The radius ``r`` \\[m\\] is the larger semi-axis plus the normal offset of the
-arc, and its fraction of a revolution ``f`` comes from `turn`. Each vertex is a `Point2d` of
-nominal coordinates \\[m\\].
+\\[m\\]. They are the ends of its ``n = \\lceil \\max(32, 128\\sqrt{r/R})\\, f \\rceil``
+chords, at least one. The radius ``r`` \\[m\\] is the larger semi-axis plus the normal
+offset of the arc, and its fraction of a revolution ``f`` is returned by `turn`. Each vertex
+is a `Point2d` of nominal coordinates \\[m\\].
 """
 function draw(::Type{<:Poly}, arc::EllipticArc, R::Real)
     r = nominal(max(arc.a, arc.b) + arc.offset)
@@ -104,9 +104,9 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Return the vertices of the closed `path`, for a Makie polygon. Each curve gives its vertices
-after its start, in path order. The last vertex is the start of the first curve, and no
-vertex repeats. Coordinates are in \\[m\\].
+Return the vertices of the closed `path`, for a Makie polygon. The vertices of each curve
+after its start are taken in path order. The last vertex is the start of the first curve,
+and no vertex repeats. Coordinates are in \\[m\\].
 """
 function draw(P::Type{<:Poly}, path::AbstractVector{<:Curve})
     return reduce(vcat, [draw(P, curve) for curve in path])
@@ -116,7 +116,8 @@ end
 $(TYPEDSIGNATURES)
 
 Return the vertices of the closed `path`, for a Makie polygon of a subject of extent `R`
-\\[m\\]. Each curve gives its vertices after its start, in path order, and no vertex repeats.
+\\[m\\]. The vertices of each curve after its start are taken in path order, and no vertex
+repeats.
 Coordinates are in \\[m\\].
 """
 function draw(P::Type{<:Poly}, path::AbstractVector{<:Curve}, R::Real)
@@ -161,9 +162,9 @@ end
 $(TYPEDSIGNATURES)
 
 Return the `GeometryBasics.Polygon` of the perforated `shape`, a region's cross-section in a
-subject of extent `R` \\[m\\] whose regions have the cross-sections `shapes`. The polygon
-leaves out each hole equal to one of `shapes`, since the region of that cross-section covers
-it. The other holes, and the holes of `shape.outer`, are interiors of the polygon.
+subject of extent `R` \\[m\\] whose regions have the cross-sections `shapes`. Each hole
+equal to one of `shapes` is omitted from the polygon, since the region of that cross-section
+covers it. The other holes, and the holes of `shape.outer`, are interiors of the polygon.
 Coordinates are in \\[m\\].
 """
 function draw(P::Type{<:Poly}, shape::PerforatedShape, R::Real, shapes::AbstractVector)
@@ -194,9 +195,9 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Return the `PlotSpec` of the placed region `placed`. Its polygon comes from `draw` and has
-the color of the region's material. The stroke is black, of width 0.5.
-Coordinates are in \\[m\\].
+Return the `PlotSpec` of the placed region `placed`. Its polygon is computed by `draw` and
+has the color of the region's material. The stroke is black, of width 0.5. Coordinates are
+in \\[m\\].
 """
 function Makie.convert_arguments(P::Type{<:Poly}, placed::CablePart)
     return PlotSpec(:Poly, draw(P, placed); color = placed.source.material,
@@ -258,7 +259,8 @@ end
 $(TYPEDSIGNATURES)
 
 Return the attributes of the axis of a contour, an `AbstractShape` or a placed region. The
-axes have equal scale, and the limits widen until the axis fills its place in the figure.
+axes have equal scale, and the limits are widened until the axis fills its place in the
+figure.
 """
 function Makie.preferred_axis_attributes(
         ::Type{Axis}, ::Union{Contour, AbstractShape, CablePart})
@@ -270,7 +272,7 @@ $(TYPEDSIGNATURES)
 
 Return the attributes of the axis of a cable design, a cable blueprint or a cable system,
 with the identifier `subject.id` as the title. The axes have equal scale, and the limits
-widen until the axis fills its place in the figure.
+are widened until the axis fills its place in the figure.
 """
 function Makie.preferred_axis_attributes(
         ::Type{Axis}, subject::Union{CableDesign, CableSystem, CableBlueprint})

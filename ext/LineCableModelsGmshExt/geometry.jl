@@ -208,9 +208,9 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Draw `arc`, whose center and radius are in \\[m\\] and signed span in \\[rad\\],
-split at its circle's breaks. Register its two ends, then draw. Create the center
-before the points along the arc in its sense. Return oriented arc tags. Arc ends use exact
+Draw `arc`, whose center and radius are in \\[m\\] and signed span in \\[rad\\], split at
+its circle's breaks. Register its two ends, then draw. Create the center before the points
+along the arc in its sense. Return oriented arc tags. The ends of an arc are the exact
 registered contacts when present.
 """
 function draw(geometry::Geometry, arc::Arc)
@@ -966,10 +966,10 @@ end
 $(TYPEDSIGNATURES)
 
 Build the geometry of `model` in an initialized Gmsh session under `options`. Add the model
-named by the system's `id` and leave it in the session for the caller to remove. The native
-`ThinLayerStrips` control selects patches for passive annuli. Coordinates and radii are
-in \\[m\\] and angles in \\[rad\\]. Pass ``segments=segments(τ)`` from the options
-to the drawing. Return the completed geometry with terminal anchors.
+named by the system's `id` and leave it in the session for the caller to remove. With the
+native `ThinLayerStrips` control, passive annuli are drawn as patches. Coordinates and radii
+are in \\[m\\] and angles in \\[rad\\]. Pass ``segments=segments(τ)`` from the options to
+the drawing. Return the completed geometry with terminal anchors.
 """
 function build(::Type{Geometry}, model::FieldModel, options::ComputationOptions{GmshBackend})
     system = model.problem.system

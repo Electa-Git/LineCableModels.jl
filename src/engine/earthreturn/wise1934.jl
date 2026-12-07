@@ -30,13 +30,13 @@ The displacement current of the earth is represented in ``\\kappa_2^2``. Wise se
 longitudinal constant equal to that of the air, as a first approximation. Where the earth
 has the permittivity of the air, ``J_{ij}`` is that of
 [`Formula(::Val{:carson1926})`](@ref). Otherwise the series of Carson hold with their
-argument multiplied by ``\\sqrt{(\\kappa_2^2 - \\kappa_1^2) \\rho_2 / (s \\mu_0)}``. The
-formula gives the impedance alone. A computation warns for a magnetic earth layer.
+argument multiplied by ``\\sqrt{(\\kappa_2^2 - \\kappa_1^2) \\rho_2 / (s \\mu_0)}``. Only
+the impedance is given. A computation warns for a magnetic earth layer.
 
 # Evaluation
 
-The formula evaluates the integral on the path of [`SommerfeldIntegral`](@ref), under the
-options `integral` of [`integrate`](@ref). It states ``J_{ij}`` as a
+The integral is evaluated on the path of [`SommerfeldIntegral`](@ref), under the options
+`integral` of [`integrate`](@ref). The integral ``J_{ij}`` is written as a
 [`SommerfeldIntegral`](@ref) with ``\\kappa = (0, \\sqrt{\\kappa_2^2 - \\kappa_1^2})`` and
 ``y = y_{ij}``, so that ``a_1 = \\lambda``. Its term has these coefficients:
 
@@ -46,7 +46,7 @@ options `integral` of [`integrate`](@ref). It states ``J_{ij}`` as a
 
 # Options
 
-- `integral`: the integration method and its controls, as [`integrate`](@ref) describes.
+- `integral`: the integration method and its controls, those of [`integrate`](@ref).
   Default: `integrate => :quad`.
 
 # Callables

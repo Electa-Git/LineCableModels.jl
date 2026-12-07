@@ -5,11 +5,11 @@ Continuation of each eigenpair of ``\\mathbf A = \\mathbf Y \\mathbf Z`` by comp
 Levenberg–Marquardt steps, on the condition of Chrysochos and coauthors
 [Chrysochos2014](@cite).
 
-The steps follow the function `eig_levenberg_marquardt` of P. H. N. Vieira, *Parametric
-Eigenvalues and Vectors of Transmission Lines*,
-<https://github.com/pedrohnv/Parametric-Eigenvalues-and-Vectors-of-Transmission-Lines>.
-Each pair ``(\\mathbf t, \\lambda)`` is a zero of the residual ``\\mathbf r``, with the
-Jacobian ``\\mathbf J``:
+The steps are those of the function `eig_levenberg_marquardt` of P. H. N. Vieira,
+*Parametric Eigenvalues and Vectors of Transmission Lines*,
+<https://github.com/pedrohnv/Parametric-Eigenvalues-and-Vectors-of-Transmission-Lines>. Each
+pair ``(\\mathbf t, \\lambda)`` is a zero of the residual ``\\mathbf r``, with the Jacobian
+``\\mathbf J``:
 
 ```math
 \\mathbf r(\\mathbf t, \\lambda) =
@@ -44,15 +44,15 @@ solution of
 by the singular-value decomposition, where ``\\mathbf D`` contains the column norms of
 ``\\mathbf J`` and ``\\mu`` is the damping. The damping, 0 at first, rises to ``10^{-6}``
 and then tenfold while a step does not lower ``\\lVert \\mathbf r \\rVert^2``. After a step
-that lowers it, it falls tenfold, to 0 below ``10^{-6}``. The formula takes at most 100
-steps, until ``\\lVert \\mathbf r \\rVert < 10^{-13}``.
+that lowers it, it falls tenfold, to 0 below ``10^{-6}``. At most 100 steps are taken, until
+``\\lVert \\mathbf r \\rVert < 10^{-13}``.
 
 Each pair is then assigned its nearest eigenvalue of ``\\mathbf S``, the nearest first,
 where every pair lies within ``10^{-5} \\max(1, \\max |\\lambda(\\mathbf S)|)`` of its
 eigenvalue. The eigenvalues of ``\\mathbf S`` closer than
-``10^{-3} \\max(|1 + \\lambda|, 10^{-3})`` form clusters. The eigenvectors of a cluster are
-assigned to its pairs by the largest coefficients of those eigenvectors on the predicted
-vectors of the pairs.
+``10^{-3} \\max(|1 + \\lambda|, 10^{-3})`` are grouped in clusters. The eigenvectors of a
+cluster are assigned to its pairs by the largest coefficients of those eigenvectors on the
+predicted vectors of the pairs.
 
 # Callables
 

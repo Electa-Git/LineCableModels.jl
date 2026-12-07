@@ -114,12 +114,12 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Return `true` when the interiors of `B` and `hole` are disjoint, by a direction ``ψ``
-that separates them: ``support(hole,ψ)≤-support(B,ψ+π)+tol``. The directions are the
-outward normals of the segments of the hole and the reversed normals of the segments of
-`B`. The test is exact for polygonal outlines. Only segments give directions: beside an
-arc of a hole other than a circle, the method returns `false`.
-Lengths are in \\[m\\], angles in \\[rad\\], and the tolerance is that of a circular hole.
+Return `true` when the interiors of `B` and `hole` are disjoint, by a direction ``ψ`` that
+separates them: ``support(hole,ψ)≤-support(B,ψ+π)+tol``. The directions are the outward
+normals of the segments of the hole and the reversed normals of the segments of `B`. The
+test is exact for polygonal outlines. The directions are those of segments alone: beside an
+arc of a hole other than a circle, the method returns `false`. Lengths are in \\[m\\],
+angles in \\[rad\\], and the tolerance is that of a circular hole.
 """
 function Base.isdisjoint(B::AbstractShape, hole::AbstractShape)
     content = Contour(B)
@@ -214,10 +214,10 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Construct four counterclockwise arcs on each circle of `annulus`. Its outer radius bounds
-the outer path and its inner radius bounds one hole. Radii and center coordinates are in \\[m\\].
-Both paths start at the placement's rotation and each arc spans a quarter turn \\[rad\\].
-A zero inner radius gives the contour of a circle, with no hole.
+Construct four counterclockwise arcs on each circle of `annulus`. The outer path lies on its
+outer circle and the one hole on its inner circle. Radii and center coordinates are in
+\\[m\\]. Both paths start at the placement's rotation and each arc spans a quarter turn
+\\[rad\\]. With a zero inner radius, the contour is that of a circle, with no hole.
 """
 function Contour(annulus::Tubular{T}) where {T}
     disc = Contour(Circular(annulus.ro, annulus.at))
@@ -228,19 +228,19 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Construct the closed path of `sector`, whose radii and center coordinates are in \\[m\\]
-and whose angular span and placement rotation are in \\[rad\\]. A partial turn of span
+Construct the closed path of `sector`, whose radii and center coordinates are in \\[m\\] and
+whose angular span and placement rotation are in \\[rad\\]. A partial turn of span
 ``\\Delta\\phi`` about the rotation ``\\phi`` begins with the outer arc from
-``\\phi - \\Delta\\phi / 2`` with span ``\\Delta\\phi`` and the radial edge. The inner arc
-from ``\\phi + \\Delta\\phi / 2`` with span ``-\\Delta\\phi`` and the closing radial edge
-complete it. With a zero inner radius, two segments join the outer arc to the center. A
-full turn gives the contour of a circle or annulus.
+``\\phi - \\Delta\\phi / 2`` with span ``\\Delta\\phi`` and the radial edge. It ends with
+the inner arc from ``\\phi + \\Delta\\phi / 2`` with span ``-\\Delta\\phi`` and the closing
+radial edge. With a zero inner radius, two segments join the outer arc to the center. For a
+full turn, the contour is that of a circle or annulus.
 
-With displaced sides or fillets, let ``α=span/2``, ``g=apex\\sin α`` and ``ρ=fillet``.
-The upper fillet centers ``c`` satisfy ``(\\sin α,-\\cos α)\\cdot c=g+ρ``, with
-``|c|=ro-ρ`` at the back and ``ri+ρ`` at the base. The contacts are their projections on
-the side and on its circle. The tip center is ``(apex+ρ/\\sin α,0)``. Reflection gives
-the lower contacts, and the placement moves every curve to the frame of the cable.
+With displaced sides or fillets, let ``α=span/2``, ``g=apex\\sin α`` and ``ρ=fillet``. The
+upper fillet centers ``c`` satisfy ``(\\sin α,-\\cos α)\\cdot c=g+ρ``, with ``|c|=ro-ρ`` at
+the back and ``ri+ρ`` at the base. The contacts are their projections on the side and on its
+circle. The tip center is ``(apex+ρ/\\sin α,0)``. The lower contacts are their reflections,
+and every curve is moved to the frame of the cable by the placement.
 """
 function Contour(sector::SectorShaped{T}) where {T}
     c = sector.at

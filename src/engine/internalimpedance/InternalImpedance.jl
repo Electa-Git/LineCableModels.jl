@@ -3,8 +3,8 @@
 
 Compute the inner, outer and transfer surface impedances of a tubular conductor of inner
 radius ``r_\\mathrm{in}`` and outer radius ``r_\\mathrm{ex}``, a solid conductor when
-``r_\\mathrm{in} = 0``. The docstring of `Formula(Val(:id))` gives the equations of the
-formula `:id` and its callables.
+``r_\\mathrm{in} = 0``. The equations of the formula `:id` and its callables are documented
+in the docstring of `Formula(Val(:id))`.
 """
 module InternalImpedance
 

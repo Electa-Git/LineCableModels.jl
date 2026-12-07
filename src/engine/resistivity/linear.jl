@@ -18,7 +18,7 @@ where
 - ``\\alpha`` is the temperature coefficient `alpha` \\[1/K\\], and
 - ``\\theta`` is the conductor temperature \\[°C\\].
 
-The law holds within 150 K of ``T_0`` and returns an infinite resistivity unchanged. A
+The law holds within 150 K of ``T_0``, and an infinite resistivity is returned unchanged. A
 computation throws a `DomainError` for a conductor whose factor in brackets is nonpositive
 or nonfinite at the operating temperature. It warns for a temperature more than 150 K from
 `T0`.

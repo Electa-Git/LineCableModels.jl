@@ -3,8 +3,10 @@
 [`LineCableModels.jl`](https://github.com/Electa-Git/LineCableModels.jl) is a Julia package
 for computing the series impedances and shunt admittances per unit length of arbitrary
 arrangements of underground and overhead power cables, with uncertainty propagation. A
-computation is defined by a problem, which describes the cables, the earth, the operating
-temperature and the frequencies of interest, and by a formulation, which selects the formulas for each physical contribution. The computation is carried out either by the coaxial analytical backend of the package or by the finite-element backend of the Gmsh extension.
+computation is defined by a problem, made of the cables, the earth, the operating temperature
+and the frequencies of interest, and by a formulation, the choice of the formula for each
+physical contribution. The computation is carried out either by the coaxial analytical backend
+of the package or by the finite-element backend of the Gmsh extension.
 
 ## Documentation outline
 
@@ -27,24 +29,24 @@ temperature and the frequencies of interest, and by a formulation, which selects
   placed in the same cross-section to form a cable system. The round wires of a strand can be
   pressed into their container, with the area of each wire preserved.
 - **Equivalent tubular representation.** Each terminal of a cable is represented by an
-  equivalent tubular conductor that preserves the DC resistance and the geometric mean radius
-  of its regions, including the overlength of the round wires and rectangular strands laid on
-  helices. The relative permeability of the insulation layers is corrected to account for the
-  solenoid effect introduced by the helical path of the current in stranded conductors.
+  equivalent tubular conductor with the DC resistance and the geometric mean radius of its
+  regions, including the overlength of the round wires and rectangular strands laid on
+  helices. The relative permeability of the insulation layers is corrected for the solenoid
+  effect of the helical path of the current in stranded conductors.
 - **Internal impedances and admittances.** Internal impedances of multilayered coaxial cables
   by the general formulation of Ametani [Ametani1980](@cite). The surface impedances of the
   conductors follow Schelkunoff [Schelkunoff1934](@cite) or Wedepohl and Wilcox
-  [Wedepohl1973](@cite), and their resistivities follow the operating temperature.
+  [Wedepohl1973](@cite), and their resistivities depend on the operating temperature.
 - **Lossy dielectrics.** The admittivity of an insulation or semicon layer includes its
-  conduction and polarization loss when the formulation selects the lossy law.
+  conduction and polarization loss when the lossy law is selected in the formulation.
 - **Earth-return impedances and admittances.** Earth-return impedances and potential
   coefficients of underground, overhead and mixed systems, computed by a unified formulation
   with a prescribed longitudinal wavenumber. The formulation includes the solutions of the
   underground case [5437464](@cite) and of the mixed overhead and underground case
   [MartinsBritto2024](@cite).
 - **Classical earth-return formulas.** Carson, Pollaczek, Wise, Gary, Wedepohl and Wilcox,
-  Saad, Papadopoulos, Xue, Lucca and Ametani, selected per domain of a pair of cables. The
-  macro `@formulation` writes a selection per domain as a block.
+  Saad, Papadopoulos, Xue, Lucca and Ametani, selected per domain of a pair of cables. A
+  selection per domain can be written as a block with the macro `@formulation`.
 - **Earth models.** Layered earth models, with nine soil laws for the frequency dependence of
   each layer and two models of an equivalent homogeneous earth
   [MartinsBritto2020, Xue2021](@cite).
@@ -56,10 +58,10 @@ temperature and the frequencies of interest, and by a formulation, which selects
   characteristic admittance and the propagation of the currents along the line. Where the
   earth formulas prescribe no wavenumber, the modal equation is solved for the Γ of each mode.
 - **Analytical and FEM solutions.** The same problem is solved by the analytical coaxial
-  formulation of the package, which combines the closed-form internal impedances of the
-  tubular conductors with the earth-return integrals, or by the finite-element backend, which
-  solves the field equations on a mesh of the actual cross-section of the cables with Gmsh
-  and GetDP. Both return a `LineParameters` record.
+  formulation of the package, in which the closed-form internal impedances of the tubular
+  conductors are combined with the earth-return integrals, or by the finite-element backend,
+  which solves the field equations on a mesh of the actual cross-section of the cables with
+  Gmsh and GetDP. Both computations return a `LineParameters` record.
 - **Uncertainty quantification.** Linear propagation of the uncertainties of materials,
   dimensions, positions, earth properties and temperature to the line parameters, by means of
   the [Measurements.jl](https://github.com/JuliaPhysics/Measurements.jl) package.
@@ -80,56 +82,55 @@ using LineCableModels
 
 ## Extension modules
 
-LineCableModels.jl provides extension modules that load with the packages they build on. They
-add a backend or a number type to the same problems and results, or draw the cables.
+Each extension below is loaded by Julia when its trigger packages are loaded in the same
+session as LineCableModels.
 
 ### Gmsh.jl
 
-Finite-element capabilities are introduced with `using Gmsh, GetDP_jll`, which loads the
-finite-element extension. Its `OpenBLAS32_jll` and `OpenBLAS_jll` triggers load automatically.
-Gmsh.jl provides the Gmsh library that meshes the cross-section,
-and `GetDP_jll` provides the GetDP executable that solves the field equations in complex
-arithmetic. A build of your own is selected through `GetDP_jll`'s `getdp_path` preference,
-and the same problem is computed by `compute(problem, FEM())`. The
-[finite-element guide](fem.md) describes the options of the backend, its run directory and
-its accuracy on the reference systems.
+`using Gmsh, GetDP_jll` loads the finite-element extension, which defines the methods of
+`compute` for the backend `GmshBackend` and the formulation `FEM`. Its other triggers,
+`OpenBLAS32_jll` and `OpenBLAS_jll`, are loaded automatically. The cross-section is meshed with
+the Gmsh library of Gmsh.jl, and the field equations are solved in complex arithmetic with the
+GetDP executable of `GetDP_jll`. A build of your own is selected through the `getdp_path`
+preference of `GetDP_jll`. The problem is then computed by `compute(problem, FEM())`. The
+options of the backend, its run directory and its reference systems are described in the
+[finite-element guide](fem.md).
 
 ### Measurements.jl
 
-Uncertainty quantification is introduced with `using Measurements`. Any input of the problem
-can then be given as an uncertain value, such as `Circular(4.0e-3 ± 1.0e-5)`. The resulting `Z`
-and `Y` have uncertain real and imaginary parts, which the extension propagates linearly
-through every formula. The [uncertainty quantification guide](uncertainty.md) describes the propagation and the
-tests that verify it.
+`using Measurements` loads the extension for uncertain inputs, which defines the methods of the
+Bessel functions of SpecialFunctions on an uncertain complex argument. Any input of the problem
+can then be given as an uncertain value, such as `Circular(4.0e-3 ± 1.0e-5)`. The computation
+returns `Z` and `Y` with uncertain real and imaginary parts, propagated linearly through every
+formula. The propagation and its tests are described in the
+[uncertainty quantification guide](uncertainty.md).
 
 ### ForwardDiff.jl
 
-`using ForwardDiff` loads the extension that gives the derivatives of the line parameters. The
-data model and the problem then take dual numbers, such as a dimension, a material property
-or an earth property. The `Z` and `Y` of the computation have dual real and imaginary parts. The
-[uncertainty quantification guide](uncertainty.md) describes the extension.
+`using ForwardDiff` loads the extension for dual numbers, which defines the methods of the
+Bessel functions of SpecialFunctions on a complex dual argument. A dimension, a material
+property or an earth property can then be given as a dual number. The computation returns `Z`
+and `Y` with dual real and imaginary parts, which contain the derivatives of the line parameters.
+The extension is described in the [uncertainty quantification guide](uncertainty.md).
 
 ### IntervalArithmetic.jl
 
-`using IntervalArithmetic, Arblib` loads the extension for interval inputs. It encloses
-the Bessel functions on an interval argument with the ball arithmetic of Arblib.jl. The
-[uncertainty quantification guide](uncertainty.md) describes how the branches and the
-breakpoints of a computation with interval inputs are selected.
+`using IntervalArithmetic, Arblib` loads the extension for interval inputs, which defines the
+methods of the Bessel functions of SpecialFunctions on an interval argument, enclosed with the
+ball arithmetic of Arblib.jl. The selection of the branches and of the breakpoints of a
+computation with interval inputs is described in the
+[uncertainty quantification guide](uncertainty.md).
 
 ### Makie.jl
 
-A Makie backend, such as `using CairoMakie`, loads the extension that draws the cross-section.
-It adds methods of `plot` for designs, blueprints and systems. The
-[gallery](gallery.md) draws each of its designs with them.
+A backend of Makie, such as `using CairoMakie`, loads the plotting extension, which defines the
+methods of `plot` for a design, a blueprint and a system. `plot` draws the cross-section as
+filled polygons in the colors of its materials. The designs of the [gallery](gallery.md) are
+drawn with these methods.
 
 ## User statistics
 
 ![Top Julia package-server regions observed for LineCableModels.jl](assets/user-statistics.svg)
-
-The map shows the regions of the Julia package servers from which LineCableModels.jl is
-downloaded. Each marker gives the sum of the request addresses recorded for the package in
-that region, over the requests classified as user traffic in the public request logs of the
-package servers. The map is generated at each build of the documentation.
 
 ## License
 

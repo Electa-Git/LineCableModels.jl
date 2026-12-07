@@ -28,14 +28,15 @@ where
 - ``\\Gamma_x`` is the longitudinal wavenumber, `buffers.Γx[]` \\[1/m\\].
 
 The formula includes the conduction and displacement currents and the material permeability
-of both media. It gives the entries of a mixed pair alone, and other formulas give those of
-the pairs in the air and in the earth.
+of both media. Only the entries of a mixed pair are given, and those of the pairs in the air
+and in the earth are given by other formulas.
 
 # Evaluation
 
-The integrals use the path of [`SommerfeldIntegral`](@ref) and the `integral` options of
-[`integrate`](@ref). The formula states each integral as a [`SommerfeldIntegral`](@ref) with
-``\\kappa = (\\kappa_1, \\kappa_2)`` and ``y = x_{ij}``. Each term has these coefficients:
+The integrals are evaluated on the path of [`SommerfeldIntegral`](@ref), under the options
+`integral` of [`integrate`](@ref). Each integral is written as a
+[`SommerfeldIntegral`](@ref) with ``\\kappa = (\\kappa_1, \\kappa_2)`` and ``y = x_{ij}``.
+Each term has these coefficients:
 
 | Integral | ``c`` | ``N`` | ``D`` | ``h`` |
 | --- | --- | --- | --- | --- |
@@ -44,7 +45,7 @@ The integrals use the path of [`SommerfeldIntegral`](@ref) and the `integral` op
 
 # Options
 
-- `integral`: the integration method and its controls, as [`integrate`](@ref) describes.
+- `integral`: the integration method and its controls, those of [`integrate`](@ref).
   Default: `integrate => :quad`.
 - `Γ`: the prescribed longitudinal wavenumber, one value \\[1/m\\] or an
   [`EarthLayer`](@ref LineCableModels.Earth.EarthLayer) whose propagation constant at each

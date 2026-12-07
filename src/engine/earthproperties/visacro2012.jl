@@ -19,7 +19,7 @@ where
 - ``\\sigma_\\mathrm{low}`` is the conductivity of the layer \\[S/m\\], and
 - ``f_0`` is the option `frequency_boundary` \\[Hz\\].
 
-Below ``f_0``, the law gives its value at ``f_0``. A computation warns outside 100 Hz to 4
+Below ``f_0``, the properties are those at ``f_0``. A computation warns outside 100 Hz to 4
 MHz.
 
 # Options
@@ -28,7 +28,7 @@ MHz.
 
 # Callables
 
-`formula(layer, f)` returns the layer that the law describes at `f`.
+`formula(layer, f)` returns the layer described by the law at `f`.
 
 - `layer`: earth layer.
 - `f`: frequency \\[Hz\\].

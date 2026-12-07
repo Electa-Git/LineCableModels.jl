@@ -1,12 +1,12 @@
 """
 $(TYPEDEF)
 
-Store the declared options of a formula or formulation owner `O` as a typed record.
-Read option values through properties of the record. Its keys are flat. A selectable
-sub-method is one section under its selector: the option
-`integral = (method = :quad, rtol = 1e-8)` sets the controls of the method `:quad`, which
-the record stores as the tag `Val(:quad)`. Records of one owner are equal when their values
-are equal, and equal records have one type.
+Store the declared options of a formula or formulation owner `O` as a typed record. Read
+option values through properties of the record. Its keys are flat. A selectable sub-method
+is one section under its selector: the option `integral = (method = :quad, rtol = 1e-8)`
+sets the controls of the method `:quad`, which is stored in the record as the tag
+`Val(:quad)`. Records of one owner are equal when their values are equal, and equal records
+have one type.
 
 $(TYPEDFIELDS)
 """
@@ -28,7 +28,7 @@ checks the record.
 
 # Arguments
 
-- `O`: formula or formulation type that declares the options.
+- `O`: formula or formulation type whose options are declared.
 
 # Keywords
 
@@ -72,7 +72,7 @@ declared type. [`validate`](@ref) checks the record after that.
 
 # Arguments
 
-- `B`: backend type that declares the options.
+- `B`: backend type whose options are declared.
 - `F`: formulation type of the computation.
 
 # Keywords

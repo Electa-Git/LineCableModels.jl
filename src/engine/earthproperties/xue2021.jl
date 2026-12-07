@@ -32,7 +32,7 @@ where
 - ``f`` is the frequency \\[Hz\\], and
 - ``\\varepsilon_0`` and ``\\mu_0`` are [`ε₀`](@ref) and [`μ₀`](@ref).
 
-The returned medium represents ``\\gamma_\\mathrm{eq}^2`` by its resistivity
+In the returned medium, ``\\gamma_\\mathrm{eq}^2`` is represented by its resistivity
 ``1 / \\sigma_\\mathrm{eq}`` and its relative permittivity:
 
 ```math
@@ -49,7 +49,7 @@ below 4 % from 1 Hz to 5 MHz on overhead conductors.
 
 `formula(layers, f)` returns one semi-infinite layer.
 
-- `layers`: the layers below the air, as the law describes them at `f`.
+- `layers`: the layers below the air, as described by the law at `f`.
 - `f`: frequency \\[Hz\\].
 """
 Formula(::Val{:xue2021})

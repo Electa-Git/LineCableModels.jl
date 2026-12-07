@@ -2,8 +2,7 @@
     Formula(Val(:ideal))
 
 Earth-return potential coefficients of conductors in the air over an earth of infinite
-conductivity, from the images of the sources as the direct and image term [`Λ`](@ref) gives
-them.
+conductivity, from the images of the sources, as in the direct and image term [`Λ`](@ref).
 
 The potential coefficients of conductors ``i`` and ``j`` in the air are
 
@@ -20,8 +19,8 @@ where
   [`Formula(::Val{:gary1976})`](@ref) \\[m\\].
 
 The coefficients are ``\\Lambda_{ii}`` and ``\\Lambda_{ij}`` at ``\\kappa = 0``. The earth
-shields a buried conductor, so each coefficient of a buried or mixed pair is zero. The
-formula gives the potential coefficients alone.
+shields a buried conductor, so each coefficient of a buried or mixed pair is zero. Only the
+potential coefficients are given.
 
 # Callables
 

@@ -6,8 +6,8 @@ is an equivalent tube, and the dielectric layers of its interval surround it. Ea
 a center and an outer radius. The plan of the reductions is that of [`reductions`](@ref)
 under the `bundle` and `kron` options of the formulation. `CoaxialInput(problem, options)`
 builds the input once from the blueprints of the designs and from the placements and the
-connections of the system. The values have the problem's type `T`, and the conductors follow
-the terminals of the system, cable by cable and from the inside out.
+connections of the system. The values have the problem's type `T`, and the conductors are in
+the order of the terminals of the system, cable by cable and from the inside out.
 
 The members of a cable that has no conductor around them are treated as cables.
 
@@ -83,9 +83,9 @@ struct CoaxialInput{T <: Real}
     @doc """
     $(TYPEDSIGNATURES)
 
-    Read the input from the blueprint of each cable design, as [`make_blueprint`](@ref) gives it,
-    and from the placements and the connections of the system. The conductors, the layers
-    and the stacks of the blueprints follow one another in the order of the designs.
+    Read the input from the blueprint of each cable design, as returned by
+    [`make_blueprint`](@ref), and from the placements and the connections of the system. The
+    conductors, the layers and the stacks of the blueprints are in the order of the designs.
     The center of a cable is the placement of its design, moved to the axis of its stack.
 
     # Errors

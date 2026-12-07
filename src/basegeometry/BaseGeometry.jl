@@ -2,10 +2,10 @@
     LineCableModels.BaseGeometry
 
 Describe the plane geometry of a cross-section, free of any cable part. It defines the
-placement, the segments, circular arcs and elliptic arcs, and the contour of closed
-paths, with their areas, supports, parallels, clearances and distance across. The function
-[`draw`](@ref) traverses a contour, its paths and their curves, and a target defines how
-each curve is drawn in its own primitives.
+placement, the segments, circular arcs and elliptic arcs, and the contour of closed paths,
+with their areas, supports, parallels, clearances and distance across. The function
+[`draw`](@ref) traverses a contour, its paths and their curves, and the methods of a target
+determine how each curve is drawn in its own primitives.
 """
 module BaseGeometry
 
@@ -32,8 +32,9 @@ $(TYPEDSIGNATURES)
 Draw on `target` in the target's own primitives. A contour is drawn path by path, and a
 path curve by curve. Coordinates are in \\[m\\] and angles in \\[rad\\].
 
-A target defines methods for [`Segment`](@ref) and [`Arc`](@ref), and can override any
-level above them. Each method returns the result of the target.
+Methods for [`Segment`](@ref) and [`Arc`](@ref) are defined for a target, and a method of
+the target for any level above them overrides the default. Each method returns the result of
+the target.
 
 For a contour, the result is a named tuple of the `outer` and `holes` results.
 For a path, the result is a vector of the results of its curves.

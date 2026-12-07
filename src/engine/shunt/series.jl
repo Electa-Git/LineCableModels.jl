@@ -4,11 +4,11 @@
 Potential coefficients inside a cable, from the series combination of its annular dielectric
 layers [Ametani1980, Ametani2015b](@cite).
 
-Each concentric stack numbers its conductors ``1, \\ldots, n`` from the inside out. A layer
-``l`` between the radii ``a_l`` and ``b_l`` has the coefficient ``p_l``, and the layers
-``\\mathcal{L}_i`` in the interval of conductor ``i`` add to its own coefficient ``p_i``.
-The entry between conductors ``i`` and ``j`` sums the own coefficients from the outer of the
-two to the outermost one:
+The conductors of each concentric stack are numbered ``1, \\ldots, n`` from the inside out.
+A layer ``l`` between the radii ``a_l`` and ``b_l`` has the coefficient ``p_l``, and the
+coefficients of the layers ``\\mathcal{L}_i`` in the interval of conductor ``i`` sum to its
+own coefficient ``p_i``. The entry between conductors ``i`` and ``j`` is the sum of the own
+coefficients from the outer of the two to the outermost one:
 
 ```math
 p_l = \\frac{s \\ln(b_l / a_l)}{2 \\pi \\hat{y}_l}, \\qquad
@@ -26,9 +26,9 @@ where
 The calculation returns zero at ``a_l = 0`` and evaluates the expression otherwise.
 Conductors of different cables have no entry in ``\\mathbf P_\\mathrm{in}``.
 
-A stack whose bore contains members adds the coefficients of the gap between them. The
-entries between the conductors of the members ``m`` and ``m'``, each with the conductors of
-its own members, add
+In a stack whose bore contains members, the coefficients of the gap between them are added.
+The entries between the conductors of the members ``m`` and ``m'``, each with the conductors
+of its own members, are increased by
 
 ```math
 p_{mm'} = \\frac{s \\ln(c / d_{mm'})}{2 \\pi \\hat{y}_f} + \\sum_l p_l + P_\\beta
@@ -48,8 +48,8 @@ where
 # Harmonic orders
 
 The image matrix ``A`` contains the image fields of the members and the bore at the orders 1
-to the option `order`. The formulation solves it as for the impedances, with each
-conductor an equipotential.
+to the option `order`. It is solved as for the impedances, with each conductor an
+equipotential.
 
 # Options
 

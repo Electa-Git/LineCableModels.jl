@@ -33,7 +33,7 @@ A computation warns outside 5 Hz to 30 GHz.
 
 # Callables
 
-`formula(layer, f)` returns the layer that the law describes at `f`.
+`formula(layer, f)` returns the layer described by the law at `f`.
 
 - `layer`: earth layer.
 - `f`: frequency \\[Hz\\].
