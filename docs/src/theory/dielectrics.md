@@ -20,53 +20,71 @@ The law `:lossy` adds them from the fields `rho` and `tan_delta` of the material
 
 ## Insulation impedance
 
-```@autodocs
-Modules = [InsulationImpedance]
-Order = [:module, :constant, :type, :function]
-Public = true
-Private = false
+```@docs
+InsulationImpedance
+```
+
+```@eval
+Main.formulas(Main.LineCableModels.Engine.InsulationImpedance)
 ```
 
 ```@autodocs
 Modules = [InsulationImpedance]
-Order = [:type, :function]
-Public = false
-Private = true
-Filter = f -> Base.ispublic(parentmodule(f), nameof(f))
+Pages = ["insulationimpedance/$(id).jl" for id in InsulationImpedance.FORMULAS]
+Order = [:type]
+```
+
+```@autodocs
+Modules = [InsulationImpedance]
+Pages = ["insulationimpedance/InsulationImpedance.jl"]
+Order = [:constant, :type, :function]
+Private = false
 ```
 
 ## Insulation admittance
 
-```@autodocs
-Modules = [InsulationAdmittance]
-Order = [:module, :constant, :type, :function]
-Public = true
-Private = false
+```@docs
+InsulationAdmittance
+```
+
+```@eval
+Main.formulas(Main.LineCableModels.Engine.InsulationAdmittance)
 ```
 
 ```@autodocs
 Modules = [InsulationAdmittance]
-Order = [:type, :function]
-Public = false
-Private = true
-Filter = f -> Base.ispublic(parentmodule(f), nameof(f))
+Pages = ["insulationadmittance/$(id).jl" for id in InsulationAdmittance.FORMULAS]
+Order = [:type]
+```
+
+```@autodocs
+Modules = [InsulationAdmittance]
+Pages = ["insulationadmittance/InsulationAdmittance.jl"]
+Order = [:constant, :type, :function]
+Private = false
 ```
 
 ## Semicon admittance
 
-```@autodocs
-Modules = [SemiconAdmittance]
-Order = [:module, :constant, :type, :function]
-Public = true
-Private = false
+```@docs
+SemiconAdmittance
+```
+
+```@eval
+Main.formulas(Main.LineCableModels.Engine.SemiconAdmittance)
 ```
 
 ```@autodocs
 Modules = [SemiconAdmittance]
-Order = [:type, :function]
-Public = false
-Private = true
-Filter = f -> Base.ispublic(parentmodule(f), nameof(f))
+Pages = ["semiconadmittance/$(id).jl" for id in SemiconAdmittance.FORMULAS]
+Order = [:type]
+```
+
+```@autodocs
+Modules = [SemiconAdmittance]
+Pages = ["semiconadmittance/SemiconAdmittance.jl"]
+Order = [:constant, :type, :function]
+Private = false
 ```
 
 [Back to Contents](contents.md)

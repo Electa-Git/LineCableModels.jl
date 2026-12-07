@@ -1,8 +1,8 @@
-# Architecture
+# Package design
 
-This page is the architectural specification of LineCableModels. It states the structure
-that the code implements and that every change preserves. The [architectural
-tests](architectural-tests.md) check that structure on every test run, and the
+This page describes the design of LineCableModels. Its sections give the modules and their
+dependencies, the grammar of the functions, the data model, the engine and the extensions. The
+[guards](guards.md) check parts of this structure on every test run, and the
 [conventions](conventions.md) say how the code and its documentation are written.
 
 The package computes the series impedance and the shunt admittance of cable systems per unit
@@ -74,7 +74,7 @@ their names, and it exports or declares public the names that users see. A modul
 the modules before it, its ancestors and its descendants. Each concept has one owner, one
 name and one implementation, and each name has one meaning.
 
-The [architectural tests](architectural-tests.md) `root module`, `direction`, `ownership`,
+The [guards](guards.md) `root module`, `direction`, `ownership`,
 `placement`, `explicit imports` and `names` check this structure in the code.
 
 ## Grammar
@@ -90,7 +90,7 @@ The [architectural tests](architectural-tests.md) `root module`, `direction`, `o
 | `defaults(owner)` | the declared option keys and default values of a formula, a formulation or a backend |
 | `select(default, value)` | convert an option to its declared type, or lift a formula selection into its slot |
 
-The grammar belongs to `Commons` however many modules extend it. The architectural test
+The grammar belongs to `Commons` however many modules extend it. The guard
 `Commons admission` states what else `Commons` contains.
 
 The options are stored in records of two types. `FormulationOptions{O, NT}` is the record of
@@ -237,10 +237,9 @@ The physics of a formula is its callable. Each mathematical expression is a meth
 formula's own type. A literal tag selects the expression when the formula has more than one. A
 component of one expression is a field of the record it returns.
 
-The equations of a formula are given in one docstring. In a family that keeps one file per
-formula, `EarthReturn` and `Modes`, it is the docstring of `Formula(::Val{:id})` at the top
-of that file. In the other families, it is a block of the docstring of the family module.
-The [conventions](conventions.md) give its form.
+Each formula has a file of its own in the folder of its family. The equations of a formula
+are given in one docstring, that of `Formula(::Val{:id})` at the top of its file. The
+[conventions](conventions.md) give its form.
 
 A formula's programmatic methods take the formula object first: `defaults`, `domain`,
 `validate`, `initialize_buffers`, `to_buffer!` and `from_buffer`. `to_buffer!` moves the formula's
@@ -250,30 +249,11 @@ returns the block. An earth-return formula with a term of its own in the modal e
 matrices of a computation. A formula does not write a matrix of the computation.
 
 `domain` gives, by key, the closed interval of each quantity inside the formula's range of
-validity. The fallback `(;)` in `Engine` stands for a formula without bounds.
+validity. The fallback `(;)` in `Engine` is the domain of a formula without bounds.
 
-| Family | Formula | Callable |
-| --- | --- | --- |
-| `InternalImpedance` | `:schelkunoff1934`, `:wedepohl1973` | `formula(r_in, r_ex, ŷ, ẑ)`, the inner, outer and transfer surface impedances, and `formula(n, r_in, r_ex, ŷ, ẑ)`, the surfaces at harmonic order `n`. Only `:schelkunoff1934` defines the order form, and it alone takes the option `order`. |
-| `InsulationImpedance` | `:ametani1980` | `formula(r_in, r_ex, ẑ)`, the magnetic term of an annular dielectric, and the inherited `formula(n, r_in, r_ex, z, Z)`, its loaded line at an order |
-| `InsulationAdmittance` | `:lossless`, `:lossy` | `formula(material, f)`, the admittivity of an insulator |
-| `SemiconAdmittance` | `:lossless`, `:lossy` | `formula(material, f)`, the admittivity of a semicon |
-| `EarthReturn` | `:martins2026` | the entries `formula(Val(:Z), i, j, ...)` and `formula(Val(:P), i, j, ...)`, and its term of the modal matrix by `modal!` |
-| `EarthReturn` | `:martins2024`, `:pettersson1999` | the entries `formula(Val(:Z), i, j, ...)` and `formula(Val(:P), i, j, ...)` |
-| `EarthReturn` | `:ideal` | the entries `formula(Val(:P), i, j, ...)` of an overhead pair |
-| `EarthReturn` | `:gary1976`, `:wedepohl1973`, `:saad1996` | the entries `formula(Val(:Z), i, j, ...)` of the domains each treats |
-| `EarthReturn` | `:lucca1994`, `:ametani2009` | the entry `formula(Val(:Z), i, j, ...)` of a mixed pair |
-| `EarthReturn` | `:carson1926` | the entries `formula(Val(:Z), i, j, ...)` |
-| `EarthReturn` | `:pollaczek1926` | the entries `formula(Val(:Z), i, j, ...)` |
-| `EarthReturn` | `:papadopoulos2010` | the entries `formula(Val(:Z), i, j, ...)` and `formula(Val(:P), i, j, ...)` |
-| `EarthReturn` | `:wise1934` | the entries `formula(Val(:Z), i, j, ...)` |
-| `EarthReturn` | `:wise1948` | the entries `formula(Val(:P), i, j, ...)` |
-| `EarthReturn` | `:xue2018` | the entries `formula(Val(:Z), i, j, ...)` and `formula(Val(:P), i, j, ...)` |
-| `Shunt` | `:series` | `formula(r_in, r_ex, ŷ, s)`, the coefficient of one layer, and the inherited `formula(n, r_in, r_ex, z, Z)`, its loaded line at an order, with the chain `potential!(formula, Pin, buffers, input, s)` |
-| `Resistivity` | `:linear` | `formula(material, θ)` |
-| `EarthProperties` | `:constant` and the nine soil laws | `formula(layer, f)`, a law: the layer at a frequency |
-| `EarthProperties` | `:bottommost`, `:martins2020` and `:xue2021` | `formula(layers, f)`, a model: the equivalent earth of the layers |
-| `Modes` | `:chrysochos2014`, `:fan2009`, `:vieira2026` and `:wedepohl1996` | `formula(A, predicted, s)`, the eigenpairs of `A` in the order of the predicted ones: `A = Y Z`, or for `:fan2009` the modal matrix of a search where the loop solves Γ |
+The callables of a formula, with their arguments and returns, are listed in the section
+"Callables" of its docstring. The [theory pages](../theory/contents.md) index the formulas of
+each family.
 
 ### Formulation
 
@@ -569,28 +549,3 @@ its vertices after its start, and a contour gives a polygon whose interiors are 
 `preferred_axis_attributes` and `to_color`. It draws a contour, an `AbstractShape`, a placed
 region, a design or a system as filled polygons in the colors of its materials. Both axes
 have equal scale.
-
-## Register and lexicon
-
-`test/architecture/names.toml` is the one record of every name the package defines. It has
-two halves.
-
-The lexicon lists the sanctioned terms, globally and per module, each with one role: verb,
-noun, qualifier, symbol or preposition. It also lists the rejected words, each with its
-replacement: `check` is `validate`, `get` is the name of the quantity, `data` is the name of
-what it stores.
-
-The register lists, per module and per extension, every function, type and constant the
-module defines, as public or private, each with its meaning. The families list their
-identifiers with a one-line reference each. The lists `lifts` mark the functions that lift a
-value to a type with a `Val`.
-
-```toml
-[register."Engine.EarthReturn".formulas]
-martins2026 = "the circumferentially averaged earth return of air, earth and mixed systems ..."
-```
-
-A name and a term are added to the file in the change that introduces them, with the
-maintainers' confirmation. A name is removed with its definition. The architectural tests
-`naming rule`, `register`, `Val tags` and `formula registry` read the file, and their
-descriptions state what each requires of a name.

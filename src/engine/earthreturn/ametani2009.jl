@@ -1,23 +1,31 @@
 """
     Formula(Val(:ametani2009))
 
-Mutual impedance between a conductor in the air and a conductor in a nonmagnetic earth, by
-equation (27) of Ametani, Yoneda, Baba and Nagaoka [Ametani2009](@cite). With
-``m = \\sqrt{s \\mu_0 / \\rho_2}`` \\[1/m\\] and the complex depth ``p = 1 / m`` \\[m\\]:
+Mutual earth-return impedance between a conductor in the air and a conductor in a
+nonmagnetic earth, by equation (27) of Ametani, Yoneda, Baba and Nagaoka
+[Ametani2009](@cite).
+
+The impedance of the mixed pair is
 
 ```math
 \\begin{aligned}
+Z_{g,ij} &= \\frac{s \\mu_0}{2 \\pi} e^{-h_g / p} \\ln\\frac{S}{D}, \\\\
 S &= \\sqrt{(h_a + h_g + 2 p)^2 + y_{ij}^2}, \\qquad
 D = \\sqrt{(h_a + h_g)^2 + y_{ij}^2}, \\\\
-Z_{g,ij} &= \\frac{s \\mu_0}{2 \\pi} e^{-h_g / p} \\ln\\frac{S}{D},
+p &= \\frac{1}{m}, \\qquad m = \\sqrt{s \\mu_0 / \\rho_2},
 \\end{aligned}
 ```
 
-where ``h_a``, ``h_g`` and ``y_{ij}`` are the lengths of `Formula{:lucca1994}`. In the
-exponential, ``h_g`` is a positive depth. The formula neglects the displacement current of the
-earth. It gives the entries of a mixed pair alone, and other formulas give those of the pairs
-in the air and in the earth. A computation
-warns for a magnetic earth layer.
+where
+
+- ``h_a``, ``h_g`` and ``y_{ij}`` are the lengths of [`Formula(::Val{:lucca1994})`](@ref)
+  \\[m\\], with ``h_g`` a positive depth,
+- ``m`` is the propagation constant of the earth \\[1/m\\], and
+- ``p`` is the complex depth \\[m\\].
+
+The formula neglects the displacement current of the earth. It gives the entries of a mixed
+pair alone, and other formulas give those of the pairs in the air and in the earth. A
+computation warns for a magnetic earth layer.
 
 # Callables
 

@@ -1,3 +1,48 @@
+"""
+    Formula(Val(:datsios2019); options...)
+
+Conductivity and relative permittivity of a layer of sandy soil as functions of the
+frequency, by the two-limit fit of Datsios and Mikropoulos [Datsios2019](@cite).
+
+The relative permittivity and the conductivity of the layer at the frequency ``f`` are
+
+```math
+\\begin{aligned}
+p &= 0.537 \\sigma_\\mathrm{low}^{0.16}, \\\\
+\\varepsilon_\\mathrm{high} &= 1.24 \\sigma_\\mathrm{low}^{0.415} \\varepsilon_\\mathrm{dry}, \\\\
+\\varepsilon_{3k} &= 4 \\sigma_\\mathrm{low}^{0.463} (2.9 \\varepsilon_\\mathrm{dry} - 3.8), \\\\
+\\varepsilon_r(f) &= \\varepsilon_\\mathrm{high}
+    + \\left(\\frac{3000}{\\max(f, 3000)}\\right)^p (\\varepsilon_{3k} - \\varepsilon_\\mathrm{high}), \\\\
+\\sigma_\\mathrm{high} &= \\sigma_\\mathrm{low} (1 + 0.65 \\sigma_\\mathrm{low}^{-0.57}), \\\\
+\\sigma(f) &= 10^{-6} \\sigma_\\mathrm{high} f + 42 \\left[1 - 10^{-6} (f - 42)\\right]
+    \\left(\\frac{\\sigma_\\mathrm{low}}{42} - 10^{-6} \\sigma_\\mathrm{high}\\right), \\\\
+\\rho(f) &= 10^4 / \\sigma(f), \\qquad \\sigma_\\mathrm{low} = 10^4 / \\rho_\\mathrm{low},
+\\end{aligned}
+```
+
+where
+
+- ``\\sigma_\\mathrm{low}`` is the conductivity of the layer at 42 Hz \\[μS/cm\\],
+- ``\\sigma`` is in \\[μS/cm\\],
+- ``\\rho_\\mathrm{low}`` is the resistivity of the layer \\[Ω·m\\],
+- ``f`` is the frequency \\[Hz\\], and
+- ``\\varepsilon_\\mathrm{dry}`` is the option `epsilon_dry`.
+
+A computation warns outside 42 Hz to 1 MHz.
+
+# Options
+
+- `epsilon_dry`: ``\\varepsilon_\\mathrm{dry}`` \\[dimensionless\\]. Default: 3.5.
+
+# Callables
+
+`formula(layer, f)` returns the layer that the law describes at `f`.
+
+- `layer`: earth layer.
+- `f`: frequency \\[Hz\\].
+"""
+Formula(::Val{:datsios2019})
+
 defaults(::Type{Formula{:datsios2019}}) = (epsilon_dry = 3.5,)
 domain(::Formula{:datsios2019}) = (frequencies = 42.0 .. 1.0e6,)
 

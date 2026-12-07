@@ -1,3 +1,37 @@
+"""
+    Formula(Val(:linear))
+
+Resistivity of a conductor at its operating temperature, by the linear correction of its
+value at the reference temperature [IEC60287](@cite).
+
+The resistivity at the temperature ``\\theta`` is
+
+```math
+\\rho(\\theta) = \\rho_0 \\left[1 + \\alpha (\\theta - T_0)\\right],
+```
+
+where
+
+- ``\\rho_0`` is the resistivity `rho` of the material at the reference temperature
+  \\[Ω·m\\],
+- ``T_0`` is the reference temperature, the field `T0` \\[°C\\],
+- ``\\alpha`` is the temperature coefficient `alpha` \\[1/K\\], and
+- ``\\theta`` is the conductor temperature \\[°C\\].
+
+The law holds within 150 K of ``T_0`` and returns an infinite resistivity unchanged. A
+computation throws a `DomainError` for a conductor whose factor in brackets is nonpositive
+or nonfinite at the operating temperature. It warns for a temperature more than 150 K from
+`T0`.
+
+# Callables
+
+`formula(material, θ)` returns ``\\rho(\\theta)`` \\[Ω·m\\].
+
+- `material`: material of the conductor.
+- `θ`: temperature of the conductor \\[°C\\].
+"""
+Formula(::Val{:linear})
+
 defaults(::Type{Formula{:linear}}) = (;)
 domain(::Formula{:linear}) = (Δθ = 0.0 .. 150.0,)
 

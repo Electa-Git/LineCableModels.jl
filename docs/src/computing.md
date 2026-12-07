@@ -67,13 +67,9 @@ The earth-return formulas treat these domains and give these quantities:
 
 A computation refuses a formula placed in a domain that it does not treat when the system has
 a pair in that domain. So `earth_impedance = :carson1926` computes an overhead system, and a
-computation on a buried system refuses it. The remaining keywords are the options of the formulation:
-
-| Option | Default | Meaning |
-| --- | --- | --- |
-| `bundle` | `true` | merge the conductors that share a positive connection index |
-| `kron` | `true` | remove the conductors of connection index zero by [`eliminate!`](@ref) |
-| `transposition` | `false` | apply the ideal cyclic transposition |
+computation on a buried system refuses it. The remaining keywords are the options of the formulation, `bundle`, `kron` and
+`transposition`, which the docstring of [`CoaxialFormulation`](@ref) describes with their
+defaults.
 
 A formula declares the range of each quantity that it applies to: `:carson1926` applies to an
 earth of relative permeability 1. A computation with a value outside a range warns once for

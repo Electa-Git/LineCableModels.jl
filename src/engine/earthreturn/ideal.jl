@@ -1,18 +1,27 @@
 """
     Formula(Val(:ideal))
 
-Potential coefficients of conductors over an earth of infinite conductivity, from the images of
-the sources, for conductors in the air:
+Earth-return potential coefficients of conductors in the air over an earth of infinite
+conductivity, from the images of the sources as the direct and image term [`Λ`](@ref) gives
+them.
+
+The potential coefficients of conductors ``i`` and ``j`` in the air are
 
 ```math
 P_{g,ii} = \\frac{\\ln(2 h_i / r_i)}{2 \\pi \\varepsilon_1}, \\qquad
-P_{g,ij} = \\frac{\\ln(D'_{ij} / D_{ij})}{2 \\pi \\varepsilon_1},
+P_{g,ij} = \\frac{\\ln(D'_{ij} / D_{ij})}{2 \\pi \\varepsilon_1}, \\qquad
+\\varepsilon_1 = \\varepsilon_0 \\varepsilon_{r,1},
 ```
 
-where ``\\varepsilon_1 = \\varepsilon_0 \\varepsilon_{r,1}`` is the permittivity of the air
-\\[F/m\\]. These are ``\\Lambda_{ii}`` and ``\\Lambda_{ij}`` at ``\\kappa = 0``. The earth shields
-a buried conductor, so each coefficient of a buried or mixed pair is zero. The formula gives
-the potential coefficients alone.
+where
+
+- ``\\varepsilon_1`` is the permittivity of the air \\[F/m\\], and
+- ``h_i``, ``r_i``, ``D_{ij}`` and ``D'_{ij}`` are the lengths of
+  [`Formula(::Val{:gary1976})`](@ref) \\[m\\].
+
+The coefficients are ``\\Lambda_{ii}`` and ``\\Lambda_{ij}`` at ``\\kappa = 0``. The earth
+shields a buried conductor, so each coefficient of a buried or mixed pair is zero. The
+formula gives the potential coefficients alone.
 
 # Callables
 

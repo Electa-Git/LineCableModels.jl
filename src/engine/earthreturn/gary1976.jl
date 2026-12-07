@@ -1,23 +1,35 @@
 """
     Formula(Val(:gary1976))
 
-Impedance of conductors in the air over a nonmagnetic earth, from an image plane at the complex
-depth ``p`` \\[m\\] [Gary1976, Deri1981](@cite):
+Earth-return impedance of conductors in the air over a nonmagnetic earth, from an image
+plane at a complex depth [Gary1976, Deri1981](@cite).
+
+The impedances of conductors ``i`` and ``j`` are
 
 ```math
 \\begin{aligned}
-p &= \\frac{1}{\\sqrt{s \\mu_0 \\sigma_2}}, \\\\
 Z_{g,ii} &= \\frac{s \\mu_0}{2 \\pi} \\left[\\ln\\frac{2 h_i}{r_i} + \\ln\\frac{h_i + p}{h_i}\\right], \\\\
 Z_{g,ij} &= \\frac{s \\mu_0}{2 \\pi} \\left[\\ln\\frac{D'_{ij}}{D_{ij}}
-    + \\ln\\frac{\\sqrt{y_{ij}^2 + (H_{ij} + 2 p)^2}}{D'_{ij}}\\right],
+    + \\ln\\frac{\\sqrt{y_{ij}^2 + (H_{ij} + 2 p)^2}}{D'_{ij}}\\right], \\\\
+p &= \\frac{1}{\\sqrt{s \\mu_0 \\sigma_2}}, \\qquad \\sigma_2 = \\frac{1}{\\rho_2}, \\qquad
+H_{ij} = h_i + h_j,
 \\end{aligned}
 ```
 
-where ``\\sigma_2 = 1 / \\rho_2`` \\[S/m\\] is the conductivity of the earth. The lengths \\[m\\] are the
-height ``h_i``, the exterior radius ``r_i``, the horizontal distance ``y_{ij}`` and
-``H_{ij} = h_i + h_j``. The first logarithm of each entry is ``\\Lambda_{ii}`` or
-``\\Lambda_{ij}`` at ``\\kappa = 0``. The formula neglects the displacement current of the
-earth, and it gives the impedance alone. A computation warns for a magnetic earth layer.
+where
+
+- ``s`` is the complex frequency \\[1/s\\],
+- ``p`` is the complex depth of the image plane \\[m\\],
+- ``\\sigma_2`` is the conductivity of the earth \\[S/m\\] and ``\\rho_2`` its resistivity
+  \\[Ω·m\\],
+- ``h_i`` is the height of conductor ``i`` and ``r_i`` its exterior radius \\[m\\],
+- ``y_{ij}`` is the horizontal distance between the conductors \\[m\\],
+- ``D_{ij}`` is the distance between the conductors \\[m\\], and
+- ``D'_{ij}`` is the distance from conductor ``i`` to the image of conductor ``j`` \\[m\\].
+
+The first logarithm of each entry is ``\\Lambda_{ii}`` or ``\\Lambda_{ij}`` at
+``\\kappa = 0``. The formula neglects the displacement current of the earth, and it gives
+the impedance alone. A computation warns for a magnetic earth layer.
 
 # Callables
 

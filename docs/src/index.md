@@ -17,8 +17,7 @@ temperature and the frequencies of interest, and by a formulation, which selects
 - [Theory](theory/contents.md): matrix formulation and formulas of each physical
   contribution.
 - [API reference](reference.md): public names of the package.
-- [Developers](developers/architecture.md): architecture, rules and conventions of the
-  package.
+- [Developers](developers/design.md): design, guards and conventions of the package.
 
 ## Main features
 

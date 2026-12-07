@@ -1,3 +1,45 @@
+"""
+    Formula(Val(:longmire1975); options...)
+
+Conductivity and relative permittivity of an earth layer as functions of the frequency, by
+the thirteen-term relaxation law of Longmire and Smith [Longmire1975](@cite).
+
+The relative permittivity and the conductivity of the layer at the frequency ``f`` are
+
+```math
+\\begin{aligned}
+\\varepsilon_r(f) &= \\varepsilon_\\mathrm{high} + \\sum_{n = 1}^{13} \\frac{a_n}{1 + (f / f_n)^2}, \\\\
+\\sigma(f) &= \\sigma_\\mathrm{low} + 2 \\pi f \\varepsilon_0
+    \\sum_{n = 1}^{13} \\frac{a_n (f / f_n)}{1 + (f / f_n)^2}, \\\\
+f_n &= 10^{n - 1} f_c, \\qquad f_c = (a \\sigma_\\mathrm{low})^{b},
+\\end{aligned}
+```
+
+where
+
+- ``a_n`` are the coefficients of the report,
+- ``f_c`` is the corner frequency \\[Hz\\],
+- ``\\sigma_\\mathrm{low}`` is the conductivity of the layer \\[S/m\\],
+- ``\\varepsilon_0`` is [`ε₀`](@ref), and
+- ``\\varepsilon_\\mathrm{high}``, ``a`` and ``b`` are the options of the law.
+
+A computation warns outside 5 Hz to 30 GHz.
+
+# Options
+
+- `epsilon_high`: ``\\varepsilon_\\mathrm{high}`` \\[dimensionless\\]. Default: 5.
+- `corner_scale`: ``a``. Default: 125.
+- `corner_exponent`: ``b``. Default: 0.8312.
+
+# Callables
+
+`formula(layer, f)` returns the layer that the law describes at `f`.
+
+- `layer`: earth layer.
+- `f`: frequency \\[Hz\\].
+"""
+Formula(::Val{:longmire1975})
+
 function defaults(::Type{Formula{:longmire1975}})
     (epsilon_high = 5.0, corner_scale = 125.0, corner_exponent = 0.8312)
 end

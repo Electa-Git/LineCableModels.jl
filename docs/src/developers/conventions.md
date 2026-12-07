@@ -69,25 +69,52 @@ where ``R`` is resistance, ``L`` is inductance, and ``f`` is frequency.
 Accessors, forwarding methods, and bookkeeping functions do not need a
 mathematical section unless they evaluate the documented expression.
 
-A formula of a family, `Formula{:id}`, keeps its equations in one place. That
-text gives its equations, defines their symbols and cites its references. It also
-lists each callable of the formula with its call form, arguments and return. A
-callable has no docstring of its own. Julia keys such a docstring by the argument
-types alone, and two formulas of one family would share it. The programmatic
-methods of the formula state what they return and point to that text, without
-repeating the equations.
+A formula of a family, `Formula{:id}`, keeps its equations in one docstring, at the top of the
+file of the formula and beside its code. The docstring precedes the bare call
+`Formula(::Val{:id})`. Julia files it under `Formula` with the key `Tuple{Val{:id}}`, one key
+per formula, and the call defines no method. A callable of the formula has no docstring of its
+own, because Julia keys such a docstring by the argument types alone and two formulas of one
+family would share it. The programmatic methods of the formula state what they return and
+point to that docstring, without repeating the equations.
 
-In a family that keeps one file per formula, such as `EarthReturn` and `Modes`, that text is
-placed at the top of the file of the formula, beside its code. It is a docstring before the
-bare call `Formula(::Val{:id})`. Julia files it under `Formula` with the key
-`Tuple{Val{:id}}`, one key per formula, and the call defines no method. Its last section,
-"Callables", lists the callables.
+The docstring of a formula has five parts, in this order:
+
+1. The signature, `Formula(Val(:id); options...)`, or `Formula(Val(:id))` for a formula
+   without options.
+2. A summary of one sentence, with the citation of the source. It states the computed
+   quantity and the configuration, and the method that computes it. The index of the family
+   on the theory pages shows this sentence.
+3. The equations, introduced by one sentence. After the display, "where" opens a list with
+   one item per symbol and its unit. A definition that is itself an equation, such as
+   ``w = m r``, belongs to the display.
+4. A paragraph on what the formula neglects and on the range of validity that its source
+   states. It also gives the warnings of a computation.
+5. The sections that apply, in this order: `# Harmonic orders`, `# Evaluation` for the
+   numerical method, `# Options` and `# Callables`.
+
+A formula without a source in the literature cites the section of the theory pages that
+derives it.
 
 ````julia
 """
     Formula(Val(:id); options...)
 
-The equations of the formula, with their symbols and its references.
+Earth-return impedance of conductors in the air over a homogeneous earth, by the
+approximation of its author [Author2000](@cite).
+
+The impedance between conductors ``i`` and ``j`` is
+
+```math
+Z_{g,ij} = \\frac{s \\mu_0}{2 \\pi} \\ln\\frac{D'_{ij}}{D_{ij}},
+```
+
+where
+
+- ``s`` is the complex frequency \\[1/s\\],
+- ``D_{ij}`` is the distance between the conductors \\[m\\], and
+- ``D'_{ij}`` is the distance between conductor ``i`` and the image of conductor ``j`` \\[m\\].
+
+The formula neglects the displacement current of the earth.
 
 # Callables
 
@@ -98,9 +125,10 @@ Formula(::Val{:id})
 defaults(::Type{Formula{:id}}) = (integral = integrate => :quad,)
 ````
 
-In the other families, that text is a block of the docstring of the family module.
-The docstring has a section "Formulas" with one block per formula, headed
-`Formula{:id}`.
+The docstring of the family module states what the family computes and the definitions that
+its formulas share. The theory page of the family shows that docstring and the index of the
+formulas of `FORMULAS`, with the summary of each. The docstrings of the formulas follow, in
+the order of `FORMULAS`.
 
 ### DocStringExtensions abbreviations
 

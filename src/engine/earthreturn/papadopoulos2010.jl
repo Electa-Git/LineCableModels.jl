@@ -1,55 +1,81 @@
 """
     Formula(Val(:papadopoulos2010); options...)
 
-Impedance and potential coefficients of conductors in the earth, by Papadopoulos and coauthors
-[Papadopoulos2010](@cite), under the longitudinal constant of the earth,
-``k_x^2 = \\omega^2 \\mu_2 \\varepsilon_0 \\varepsilon_{r,2}`` \\[1/m²\\]. The symbols are
-``\\gamma_t^2 = s \\mu_t \\hat{y}_t`` and ``\\kappa_t^2 = \\gamma_t^2 + k_x^2`` \\[1/m²\\], and
-``a_t = \\sqrt{\\lambda^2 + \\kappa_t^2}`` \\[1/m\\], the air ``t = 1`` and the earth ``t = 2``. Their equations
-(5) and (6) give:
+Earth-return impedance and potential coefficients of conductors in the earth, by
+Papadopoulos and coauthors [Papadopoulos2010](@cite).
+
+Under the longitudinal constant ``k_x`` of the earth, equations (5) and (6) of
+[Papadopoulos2010](@cite) give
 
 ```math
 \\begin{aligned}
-\\Delta &= a_2 \\mu_0 + a_1 \\mu_2, \\\\
+Z_{g,ij} &= \\frac{s \\mu_2}{2 \\pi} (\\Lambda_{ij} + 2 J_{ij}), \\qquad
+P_{g,ij} = \\frac{s}{2 \\pi \\hat{y}_2} (\\Lambda_{ij} + 2 \\tilde P_{ij}), \\\\
+\\Lambda_{ij} &= K_0(\\kappa_2 D_{ij}) - K_0(\\kappa_2 D'_{ij}), \\\\
 J_{ij} &= \\int_0^\\infty \\frac{\\mu_0}{\\Delta} e^{-a_2 H_{ij}} \\cos(y_{ij} \\lambda)
     \\, \\mathrm{d}\\lambda, \\\\
 \\tilde P_{ij} &= \\int_0^\\infty \\frac{\\mu_0}{\\Delta}
     \\left[1 + \\frac{\\mu_2 a_2 (\\gamma_2^2 - \\gamma_1^2)}{a_2 \\gamma_1^2 \\mu_2 + a_1 \\gamma_2^2 \\mu_0}\\right]
     e^{-a_2 H_{ij}} \\cos(y_{ij} \\lambda) \\, \\mathrm{d}\\lambda, \\\\
-\\Lambda_{ij} &= K_0(\\kappa_2 D_{ij}) - K_0(\\kappa_2 D'_{ij}), \\\\
-Z_{g,ij} &= \\frac{s \\mu_2}{2 \\pi} (\\Lambda_{ij} + 2 J_{ij}), \\qquad
-P_{g,ij} = \\frac{s}{2 \\pi \\hat{y}_2} (\\Lambda_{ij} + 2 \\tilde P_{ij}),
+\\Delta &= a_2 \\mu_0 + a_1 \\mu_2,
 \\end{aligned}
 ```
 
-where ``\\hat{y}_1 = s \\varepsilon_0 \\varepsilon_{r,1}`` and
-``\\hat{y}_2 = 1 / \\rho_2 + s \\varepsilon_0 \\varepsilon_{r,2}`` \\[S/m\\], ``\\mu_1 = \\mu_0`` and
-``\\mu_2 = \\mu_0 \\mu_{r,2}`` \\[H/m\\], and ``J_{ij}`` and ``\\tilde P_{ij}`` are in \\[dimensionless\\]. The
-lengths are those of `Formula{:gary1976}`, with ``h_i`` the depth of the conductor. A diagonal
-entry is evaluated at ``y_{ii} = r_i``, ``D_{ii} = r_i`` and
-``D'_{ii} = \\sqrt{r_i^2 + 4 h_i^2}``, the substitution of Papadopoulos and coauthors.
+with the media of the air, ``t = 1``, and of the earth, ``t = 2``,
 
-The earth's displacement current cancels in ``\\kappa_2^2 = s \\mu_2 / \\rho_2``. Papadopoulos
-and coauthors write the direct and image term as a spectral integral, and ``\\Lambda_{ij}`` is
-its closed form. The integrals are evaluated on the path of [`SommerfeldIntegral`](@ref), under
-the options `integral` of [`integrate`](@ref). Each cable is represented by a filament of its
-exterior radius. At ``\\varepsilon_{r,2} = \\varepsilon_{r,1}`` for a nonmagnetic earth,
-``a_1 = \\lambda``, and the integrand of ``\\tilde P_{ij}`` has a pole off the real axis near ``\\lambda = 0``.
+```math
+\\begin{aligned}
+k_x^2 &= \\omega^2 \\mu_2 \\varepsilon_0 \\varepsilon_{r,2}, \\qquad
+\\gamma_t^2 = s \\mu_t \\hat{y}_t, \\qquad
+\\kappa_t^2 = \\gamma_t^2 + k_x^2, \\qquad
+a_t = \\sqrt{\\lambda^2 + \\kappa_t^2}, \\\\
+\\hat{y}_1 &= s \\varepsilon_0 \\varepsilon_{r,1}, \\qquad
+\\hat{y}_2 = \\frac{1}{\\rho_2} + s \\varepsilon_0 \\varepsilon_{r,2}, \\qquad
+\\mu_1 = \\mu_0, \\qquad \\mu_2 = \\mu_0 \\mu_{r,2},
+\\end{aligned}
+```
 
-The formula states each integral as a [`SommerfeldIntegral`](@ref) with
-``\\kappa = (\\kappa_1, \\kappa_2)`` and ``y = y_{ij}``. Each term has these coefficients:
+where
+
+- ``k_x``, ``\\gamma_t``, ``\\kappa_t`` and ``a_t`` are in \\[1/m\\],
+- ``\\hat{y}_t`` is the admittivity of medium ``t`` \\[S/m\\],
+- ``\\mu_t`` is the permeability of medium ``t`` \\[H/m\\],
+- ``J_{ij}`` and ``\\tilde P_{ij}`` are in \\[dimensionless\\], and
+- ``h_i`` is the depth of conductor ``i``, and the other lengths are those of
+  [`Formula(::Val{:gary1976})`](@ref) \\[m\\].
+
+A diagonal entry is evaluated at ``y_{ii} = r_i``, ``D_{ii} = r_i`` and
+``D'_{ii} = \\sqrt{r_i^2 + 4 h_i^2}``, the substitution of Papadopoulos and coauthors. The
+displacement current of the earth cancels in ``\\kappa_2^2 = s \\mu_2 / \\rho_2``.
+Papadopoulos and coauthors write the direct and image term as a spectral integral, and
+``\\Lambda_{ij}`` is its closed form. Each cable is represented by a filament of its
+exterior radius.
+
+# Evaluation
+
+The integrals are evaluated on the path of [`SommerfeldIntegral`](@ref), under the options
+`integral` of [`integrate`](@ref). At ``\\varepsilon_{r,2} = \\varepsilon_{r,1}`` for a
+nonmagnetic earth, ``a_1 = \\lambda``, and the integrand of ``\\tilde P_{ij}`` has a pole
+off the real axis near ``\\lambda = 0``. The formula states each integral as a
+[`SommerfeldIntegral`](@ref) with ``\\kappa = (\\kappa_1, \\kappa_2)`` and ``y = y_{ij}``.
+Each term has these coefficients:
 
 | Integral | ``c`` | ``N`` | ``D`` | ``h`` |
 | --- | --- | --- | --- | --- |
 | ``J_{ij}`` | ``\\mu_0`` | 1 | ``\\mu_2 a_1 + \\mu_0 a_2`` | ``(0, H_{ij})`` |
 | ``\\tilde P_{ij}`` | ``\\mu_0 \\gamma_2^2`` | ``\\mu_0 a_1 + \\mu_2 a_2`` | ``(\\mu_2 a_1 + \\mu_0 a_2) (\\gamma_2^2 \\mu_0 a_1 + \\gamma_1^2 \\mu_2 a_2)`` | ``(0, H_{ij})`` |
 
+# Options
+
+- `integral`: the integration method and its controls, as [`integrate`](@ref) describes.
+  Default: `integrate => :quad`.
+
 # Callables
 
-`formula(Val(:Z), i, j, buffers, input, media, s)` returns an entry of
-``\\mathbf Z_g`` \\[Ω/m\\] and `formula(Val(:P), i, j, buffers, input, media, s)` an
-entry of ``\\mathbf P_g`` \\[m/F\\], with `i` the target and `j` the source, and `i == j`
-the conductor itself. The entries read ``\\gamma_t^2`` and ``\\kappa_t`` of the frequency from
+`formula(Val(:Z), i, j, buffers, input, media, s)` returns an entry of ``\\mathbf Z_g``
+\\[Ω/m\\] and `formula(Val(:P), i, j, buffers, input, media, s)` an entry of
+``\\mathbf P_g`` \\[m/F\\], with `i` the target and `j` the source, and `i == j` the
+conductor itself. The entries read ``\\gamma_t^2`` and ``\\kappa_t`` of the frequency from
 the block of the formula, which [`to_buffer!`](@ref) writes.
 """
 Formula(::Val{:papadopoulos2010})

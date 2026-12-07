@@ -1,26 +1,45 @@
 """
     Formula(Val(:fan2009))
 
-The eigenpairs of ``\\mathbf A``, ``\\mathbf Y \\mathbf Z`` or the modal matrix of a search of
-the solved ``\\Gamma``, matched to the predicted ones [Fan2009](@cite). The eigenpairs come
-from `eigen(A)`, each vector of unit norm. The match minimizes, by the Hungarian algorithm,
-the sum over the pairs of
+Eigenpairs of ``\\mathbf A``, matched to the predicted ones by their vectors and their
+eigenvalues [Fan2009](@cite).
+
+The matrix ``\\mathbf A`` is ``\\mathbf Y \\mathbf Z``, or the modal matrix of a search of
+the solved ``\\Gamma``. The eigenpairs are those of `eigen(A)`, each vector of unit norm.
+The match minimizes, by the Hungarian algorithm, the sum over the pairs of
 
 ```math
 1 - \\left| \\hat{\\mathbf p}^\\mathsf{H} \\hat{\\mathbf v} \\right|
     + 0.3 \\, \\frac{|\\lambda - \\lambda_p|}{\\max(|\\lambda_p|, |\\lambda|)},
 ```
 
-where ``\\hat{\\mathbf p}`` and ``\\hat{\\mathbf v}`` are the predicted and the computed vectors
-of unit norm, and ``\\lambda_p`` is the predicted eigenvalue. The predictor of the modal solve
-gives the trend of the eigenvalues. Eigenvalues closer than ``10^{-10}`` of the largest modulus
-form groups. The vectors ``\\mathbf V`` of a group are rotated by the unitary Procrustes rotation
-``\\mathbf U \\mathbf W^\\mathsf{H}``, from the singular-value decomposition
-``\\mathbf V^\\mathsf{H} \\mathbf P = \\mathbf U \\boldsymbol\\Sigma \\mathbf W^\\mathsf{H}``, with
-``\\mathbf P`` the predicted vectors of the group. The formula keeps the rotation where every
-rotated pair satisfies
-``\\lVert \\mathbf A \\mathbf v - \\lambda \\mathbf v \\rVert_\\infty \\le 10^{-6}
-\\lVert \\mathbf A \\rVert_\\infty \\lVert \\mathbf v \\rVert_\\infty``.
+where
+
+- ``\\hat{\\mathbf p}`` and ``\\hat{\\mathbf v}`` are the predicted and the computed vectors
+  of unit norm,
+- ``\\lambda`` is the computed eigenvalue, and
+- ``\\lambda_p`` is the predicted eigenvalue.
+
+The predictor of the modal solve gives the trend of the eigenvalues.
+
+# Evaluation
+
+Eigenvalues closer than ``10^{-10}`` of the largest modulus form groups. The vectors
+``\\mathbf V`` of a group are rotated by the unitary Procrustes rotation
+
+```math
+\\mathbf R = \\mathbf U \\mathbf W^\\mathsf{H}, \\qquad
+\\mathbf V^\\mathsf{H} \\mathbf P = \\mathbf U \\boldsymbol\\Sigma \\mathbf W^\\mathsf{H},
+```
+
+where ``\\mathbf P`` are the predicted vectors of the group and the second equation is the
+singular-value decomposition. The formula applies the rotation where every rotated pair
+satisfies
+
+```math
+\\lVert \\mathbf A \\mathbf v - \\lambda \\mathbf v \\rVert_\\infty \\le 10^{-6}
+    \\lVert \\mathbf A \\rVert_\\infty \\lVert \\mathbf v \\rVert_\\infty.
+```
 
 # Callables
 

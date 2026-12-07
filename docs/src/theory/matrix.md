@@ -152,7 +152,7 @@ Inversion applies to the full sum. In general, independently inverting the local
 The coaxial formulation fills the local blocks ``\mathbf B_j`` and ``\mathbf D_j`` of each
 cable with two methods. The loop recursion assembles the surface impedances of the conductors
 and the magnetic terms of the dielectric intervals into ``\mathbf B_j``. The formula
-`Shunt.Formula{:series}` fills ``\mathbf D_j`` by the series chain of the potential
+[`:series`](@ref LineCableModels.Engine.Shunt.Formula(::Val{:series})) fills ``\mathbf D_j`` by the series chain of the potential
 coefficients of the layers. The earth-return formula gives ``\mathbf Z_{\mathrm{env}}`` and
 ``\mathbf P_{\mathrm{env}}``, the matrices `Zg` and `Pg` by cable, as
 [Earth return](earth.md) describes.
@@ -175,19 +175,25 @@ CurrentModule = LineCableModels.Engine
 impedance!(internal::InternalImpedance.Formula, insulation::InsulationImpedance.Formula, Zin::AbstractMatrix{Complex{T}}, buffers, input::CoaxialInput{T}) where {T <: Real}
 ```
 
-```@autodocs
-Modules = [Shunt]
-Order = [:module, :constant, :type, :function]
-Public = true
-Private = false
+```@docs
+Shunt
+```
+
+```@eval
+Main.formulas(Main.LineCableModels.Engine.Shunt)
 ```
 
 ```@autodocs
 Modules = [Shunt]
-Order = [:type, :function]
-Public = false
-Private = true
-Filter = f -> Base.ispublic(parentmodule(f), nameof(f))
+Pages = ["shunt/$(id).jl" for id in Shunt.FORMULAS]
+Order = [:type]
+```
+
+```@autodocs
+Modules = [Shunt]
+Pages = ["shunt/Shunt.jl"]
+Order = [:constant, :type, :function]
+Private = false
 ```
 
 ## Reductions
@@ -231,13 +237,23 @@ formula gives the eigenpairs of ``\mathbf Y \mathbf Z`` in the order of the pred
 
 ```@docs
 Modes
-Modes.Formula(::Val{:chrysochos2014})
-Modes.Formula(::Val{:fan2009})
-Modes.Formula(::Val{:vieira2026})
-Modes.Formula(::Val{:wedepohl1996})
-Modes.FORMULAS
-Modes.Formula
-Modes.Formula(::Val{ID}; kw...) where {ID}
+```
+
+```@eval
+Main.formulas(Main.LineCableModels.Engine.Modes)
+```
+
+```@autodocs
+Modules = [Modes]
+Pages = ["modes/$(id).jl" for id in Modes.FORMULAS]
+Order = [:type]
+```
+
+```@autodocs
+Modules = [Modes]
+Pages = ["modes/Modes.jl"]
+Order = [:constant, :type, :function]
+Private = false
 ```
 
 With a formula in the slot `modes`, `compute` follows the modes along the frequencies. At each

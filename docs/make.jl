@@ -1,6 +1,6 @@
 using Documenter, DocumenterCitations, Literate, LineCableModels, Measurements, ForwardDiff,
       Gmsh, GetDP_jll, IntervalArithmetic, Arblib, CairoMakie
-using TOML
+using TOML, Markdown
 
 const GmshExt = Base.get_extension(LineCableModels, :LineCableModelsGmshExt)
 const MeasurementsExt = Base.get_extension(LineCableModels, :LineCableModelsMeasurementsExt)
@@ -11,7 +11,7 @@ const MakieExt = Base.get_extension(LineCableModels, :LineCableModelsMakieExt)
 const REPOSITORY_URL = "https://github.com/Electa-Git/LineCableModels.jl"
 const SITE_URL = "https://electa-git.github.io/LineCableModels.jl"
 
-# The architectural tests, whose docstrings the page of the developers shows.
+# The guards, whose docstrings the page of the developers shows.
 include(joinpath(@__DIR__, "..", "test", "architecture", "guards.jl"))
 
 project = TOML.parsefile(joinpath(@__DIR__, "..", "Project.toml"))
@@ -29,6 +29,20 @@ examples = [String(chopprefix(readline(joinpath(@__DIR__, "..", "examples", file
                 "# # ")) => joinpath("examples", replace(file, ".jl" => ".md"))
             for file in example_files]
 example_pages = last.(examples)
+
+# The index of a formula family: each formula of its `FORMULAS`, with a link to its docstring
+# and the first paragraph of that docstring.
+function formulas(family::Module)
+    docs = Docs.meta(family)[Docs.Binding(family, :Formula)].docs
+    rows = map(family.FORMULAS) do id
+        md = Documenter.DocSystem.parsedoc(docs[Tuple{Val{id}}])
+        summary = first(block for block in md.content if block isa Markdown.Paragraph)
+        # The docstring cites the source, and the identifier names it.
+        text = replace(Markdown.plain(summary), r"\s*\[[^\]]*\]\(@cite\)" => "", "\n" => " ")
+        "| [`:$(id)`](@ref $(family).Formula(::Val{:$(id)})) | $(strip(text)) |"
+    end
+    return Markdown.parse(join(["| Formula | Description |", "| :-- | :-- |", rows...], "\n"))
+end
 
 DocMeta.setdocmeta!(LineCableModels, :DocTestSetup, :(using LineCableModels);
     recursive = true)
@@ -82,12 +96,13 @@ makedocs(;
             "Matrix formulation" => "theory/matrix.md",
             "Conductors" => "theory/conductors.md",
             "Dielectrics" => "theory/dielectrics.md",
-            "Earth return" => "theory/earth.md"
+            "Earth return" => "theory/earth.md",
+            "Earth properties" => "theory/earth-properties.md"
         ],
         "API reference" => "reference.md",
         "Developers" => Any[
-            "Architecture" => "developers/architecture.md",
-            "Architectural tests" => "developers/architectural-tests.md",
+            "Package design" => "developers/design.md",
+            "Guards" => "developers/guards.md",
             "Conventions" => "developers/conventions.md"
         ],
         "Bibliography" => "bibliography.md"

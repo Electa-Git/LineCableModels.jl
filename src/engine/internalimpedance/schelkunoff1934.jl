@@ -1,3 +1,144 @@
+"""
+    Formula(Val(:schelkunoff1934); options...)
+
+Surface impedances of a homogeneous tubular conductor, from the cylindrical solution of the
+field in the metal [Schelkunoff1934](@cite).
+
+The inner, outer and transfer impedances of a tube of inner radius ``r_\\mathrm{in}`` and
+outer radius ``r_\\mathrm{ex}`` are
+
+```math
+\\begin{aligned}
+z_\\mathrm{inner} &= \\frac{\\hat{z}}{2 \\pi w_\\mathrm{in}}
+    \\frac{I_0(w_\\mathrm{in}) K_1(w_\\mathrm{ex}) + K_0(w_\\mathrm{in})
+      I_1(w_\\mathrm{ex})}{D}, \\\\
+z_\\mathrm{outer} &= \\frac{\\hat{z}}{2 \\pi w_\\mathrm{ex}}
+    \\frac{I_0(w_\\mathrm{ex}) K_1(w_\\mathrm{in}) + K_0(w_\\mathrm{ex})
+      I_1(w_\\mathrm{in})}{D}, \\\\
+z_\\mathrm{transfer} &= \\frac{1}{2 \\pi r_\\mathrm{in} r_\\mathrm{ex} \\hat{y} D}, \\\\
+D &= I_1(w_\\mathrm{ex}) K_1(w_\\mathrm{in}) - I_1(w_\\mathrm{in}) K_1(w_\\mathrm{ex}), \\qquad
+w = m r, \\qquad m = \\sqrt{\\hat{z} \\hat{y}},
+\\end{aligned}
+```
+
+where
+
+- ``I_\\nu`` and ``K_\\nu`` are the modified Bessel functions of order ``\\nu``,
+- ``r`` is the radius ``r_\\mathrm{in}`` or ``r_\\mathrm{ex}`` at which ``w`` is evaluated \\[m\\],
+- ``m`` is the radial wavenumber \\[1/m\\],
+- ``\\hat{y}`` is the admittivity of the conductor \\[S/m\\], and
+- ``\\hat{z}`` is the impedivity of the conductor \\[Ω/m\\].
+
+A solid conductor has no inner surface. Its inner and transfer impedances are zero, and its
+outer impedance is
+
+```math
+z_\\mathrm{outer} = \\frac{\\hat{z}}{2 \\pi w_\\mathrm{ex}}
+    \\frac{I_0(w_\\mathrm{ex})}{I_1(w_\\mathrm{ex})}.
+```
+
+# Harmonic orders
+
+At a harmonic order ``n``, the field varies around the axis of the conductor as
+``\\cos n\\varphi`` or ``\\sin n\\varphi``. The impedances relate the axial electric field
+``E`` to ``J = 2\\pi r H_\\varphi`` at the two surfaces:
+
+```math
+\\begin{aligned}
+E(r_\\mathrm{in}) &= -z_\\mathrm{inner} J_\\mathrm{in} + z_\\mathrm{transfer} J_\\mathrm{ex}, \\\\
+E(r_\\mathrm{ex}) &= -z_\\mathrm{transfer} J_\\mathrm{in} + z_\\mathrm{outer} J_\\mathrm{ex}.
+\\end{aligned}
+```
+
+At ``n = 0``, ``J_\\mathrm{in}`` and ``J_\\mathrm{ex}`` are the currents inside the radii
+``r_\\mathrm{in}`` and ``r_\\mathrm{ex}``, and the impedances are those above. Above order 0,
+the impedances of a finite wall are the solution of the boundary-value problem of equations
+(5) and (6) of [Kane1995](@cite), and the outer impedance of a solid conductor is that of
+[Schelkunoff1934](@cite):
+
+```math
+\\begin{aligned}
+z_\\mathrm{inner} &= \\frac{\\hat{z}}{2 \\pi w_\\mathrm{in}}
+    \\frac{K_n(w_\\mathrm{in}) I_n'(w_\\mathrm{ex})
+    - I_n(w_\\mathrm{in}) K_n'(w_\\mathrm{ex})}{D_n}, \\\\
+z_\\mathrm{outer} &= \\frac{\\hat{z}}{2 \\pi w_\\mathrm{ex}}
+    \\frac{I_n'(w_\\mathrm{in}) K_n(w_\\mathrm{ex})
+    - K_n'(w_\\mathrm{in}) I_n(w_\\mathrm{ex})}{D_n}, \\\\
+z_\\mathrm{transfer} &= \\frac{\\hat{z}}{2 \\pi w_\\mathrm{in} w_\\mathrm{ex} D_n}, \\\\
+z_\\mathrm{outer}\\big|_{r_\\mathrm{in}=0} &= \\frac{\\hat{z}}{2 \\pi}
+    \\frac{I_n(w_\\mathrm{ex})}{w_\\mathrm{ex} I_n'(w_\\mathrm{ex})}, \\\\
+D_n &= I_n'(w_\\mathrm{in}) K_n'(w_\\mathrm{ex}) - K_n'(w_\\mathrm{in}) I_n'(w_\\mathrm{ex}),
+\\end{aligned}
+```
+
+where the primes denote derivatives with respect to the argument.
+
+# Evaluation
+
+The Bessel functions are evaluated in their exponentially scaled form, at the orders 0 and 1
+alone. The impedances at a higher order are computed from the ratios of consecutive
+orders,
+
+```math
+\\alpha_k(w) = \\frac{w I_{k-1}(w)}{I_k(w)}, \\qquad
+\\beta_k(w) = \\frac{w K_{k-1}(w)}{K_k(w)},
+```
+
+computed by the recurrences ``\\alpha_k = 2k + w^2/\\alpha_{k+1}``, backward from
+``\\alpha_N = 2N`` with ``N = n + \\lceil |w_\\mathrm{ex}| \\rceil + 80`` at the nominal value
+of ``|w_\\mathrm{ex}|``, and ``\\beta_{k+1} = w^2/(\\beta_k + 2k)``, forward from ``\\beta_1``.
+With ``\\alpha_\\mathrm{in} = \\alpha_n(w_\\mathrm{in})``,
+``\\alpha_\\mathrm{ex} = \\alpha_n(w_\\mathrm{ex})``,
+``\\beta_\\mathrm{in} = \\beta_n(w_\\mathrm{in})``, ``\\beta_\\mathrm{ex} = \\beta_n(w_\\mathrm{ex})``
+and the products of the orders 0 and 1
+
+```math
+\\lambda_n = \\frac{I_n(w_\\mathrm{in}) K_n(w_\\mathrm{ex})}{I_n(w_\\mathrm{ex}) K_n(w_\\mathrm{in})},
+\\qquad \\Pi_n = I_n(w_\\mathrm{ex}) K_n(w_\\mathrm{in}),
+```
+
+the impedances at order ``n`` are
+
+```math
+\\begin{aligned}
+\\mathrm{den} &= (\\beta_\\mathrm{in} + n)(\\alpha_\\mathrm{ex} - n)
+    - \\lambda_n (\\alpha_\\mathrm{in} - n)(\\beta_\\mathrm{ex} + n), \\\\
+z_\\mathrm{inner} &= \\frac{\\hat{z}}{2 \\pi}
+    \\frac{(\\alpha_\\mathrm{ex} - n) + \\lambda_n (\\beta_\\mathrm{ex} + n)}{\\mathrm{den}}, \\\\
+z_\\mathrm{outer} &= \\frac{\\hat{z}}{2 \\pi}
+    \\frac{(\\beta_\\mathrm{in} + n) + \\lambda_n (\\alpha_\\mathrm{in} - n)}{\\mathrm{den}}, \\\\
+z_\\mathrm{transfer} &= \\frac{\\hat{z}}{2 \\pi \\Pi_n \\mathrm{den}}, \\\\
+z_\\mathrm{outer}\\big|_{r_\\mathrm{in}=0} &= \\frac{\\hat{z}}{2 \\pi (\\alpha_\\mathrm{ex} - n)}.
+\\end{aligned}
+```
+
+# Options
+
+- `order`: highest harmonic order of the field around each member of an interior, for the
+  impedances \\[dimensionless\\]. Default: 0.
+
+# Callables
+
+`formula(r_in, r_ex, ŷ, ẑ)` returns the record `(; inner, outer, transfer)`, the
+impedances of the inner and outer surfaces and the transfer impedance between them
+\\[Ω/m\\].
+
+- `r_in`: inner radius \\[m\\].
+- `r_ex`: outer radius \\[m\\].
+- `ŷ`: admittivity of the conductor \\[S/m\\].
+- `ẑ`: impedivity of the conductor \\[Ω/m\\].
+
+The radii are finite with `0 ≤ r_in < r_ex`, and `ŷ` and `ẑ` are finite and nonzero. A
+computation throws a `DomainError` for a terminal whose conductor regions all have infinite
+resistivity.
+
+`formula(n, r_in, r_ex, ŷ, ẑ)` returns that record at the harmonic order `n`
+\\[Ω/m\\]. The order `n` \\[dimensionless\\] is a nonnegative integer, and the other
+arguments are those of the first form. At `n = 0` it returns
+`formula(r_in, r_ex, ŷ, ẑ)`.
+"""
+Formula(::Val{:schelkunoff1934})
+
 defaults(::Type{Formula{:schelkunoff1934}}) = (order = 0,)
 
 # The highest order is a nonnegative integer.

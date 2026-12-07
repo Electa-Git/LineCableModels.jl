@@ -1,34 +1,8 @@
 """
     LineCableModels.Engine.Resistivity
 
-Compute conductor resistivity as a function of temperature.
-
-# Formulas
-
-## `Formula{:linear}`
-
-Resistivity of a conductor at the temperature ``\\theta``, by the linear correction of its
-reference value [IEC60287](@cite):
-
-```math
-\\rho(\\theta) = \\rho_0 \\left[1 + \\alpha (\\theta - T_0)\\right],
-```
-
-where ``\\rho_0`` is the resistivity `rho` of the material at the reference temperature
-\\[Ω·m\\], ``T_0`` is the reference temperature, the field `T0` \\[°C\\], ``\\alpha`` is the
-temperature coefficient `alpha` \\[1/K\\], and ``\\theta`` is the conductor temperature
-\\[°C\\]. The law holds within 150 K of ``T_0`` and returns an infinite resistivity
-unchanged.
-
-### Callable
-
-`formula(material, θ)` returns ``\\rho(\\theta)`` \\[Ω·m\\].
-
-- `material`: material of the conductor.
-- `θ`: temperature of the conductor \\[°C\\].
-
-A computation throws a `DomainError` for a conductor whose factor in brackets is nonpositive or
-nonfinite at the operating temperature. It warns for a temperature more than 150 K from `T0`.
+Compute the resistivity of a conductor as a function of its temperature. The docstring of
+`Formula(Val(:id))` gives the equations of the formula `:id` and its callables.
 """
 module Resistivity
 

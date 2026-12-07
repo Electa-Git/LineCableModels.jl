@@ -1,19 +1,19 @@
 """
     LineCableModels.Engine.Modes
 
-Continue the modes of a line from one frequency to the next. A formula takes the matrix
-``\\mathbf A = \\mathbf Y \\mathbf Z`` of a frequency and the eigenpairs that the modal solve
-predicts there. It returns the eigenpairs of ``\\mathbf A`` in the order of the predicted
-ones, so that the index of each mode is the same through the scan. The call is
-`formula(A, predicted, s)`, with `predicted` a `LinearAlgebra.Eigen` and `s` the complex
-frequency \\[1/s\\]. The docstring of `Formula(::Val{:id})` gives the equations of the
-formula `:id`.
+Continue the modes of a line from one frequency to the next. The call
+`formula(A, predicted, s)` of a formula returns the eigenpairs of the matrix
+``\\mathbf A = \\mathbf Y \\mathbf Z`` of a frequency in the order of the eigenpairs
+`predicted` that the modal solve predicts there, so that the index of each mode is the same
+through the scan. The eigenpairs `predicted` are a `LinearAlgebra.Eigen`, and `s` is the
+complex frequency \\[1/s\\]. The docstring of `Formula(Val(:id))` gives the equations of the
+formula `:id` and its callables.
 
 Where the earth formulas prescribe no ``\\Gamma``, the loop of the modes solves the
 ``\\Gamma`` of each mode. A search then passes the modal matrix and the predicted vectors to
-the formula, with zeros for the predicted eigenvalues. `:fan2009` matches eigenpairs by their
-vectors and applies in both cases. The other formulas continue eigenvalues, and `validate`
-refuses them where the earth formulas prescribe no ``\\Gamma``.
+the formula, with zeros for the predicted eigenvalues. `:fan2009` matches eigenpairs by
+their vectors and applies in both cases. The other formulas continue eigenvalues, and
+`validate` refuses them where the earth formulas prescribe no ``\\Gamma``.
 """
 module Modes
 

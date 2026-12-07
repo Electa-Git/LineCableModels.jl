@@ -1,49 +1,8 @@
 """
     LineCableModels.Engine.SemiconAdmittance
 
-Compute the admittivity of semicon layers.
-
-# Formulas
-
-## `Formula{:lossless}`
-
-Admittivity of a dielectric without conduction or polarization loss, the frequency-domain
-constitutive relation of its displacement current:
-
-```math
-\\hat{y} = \\mathrm{j} 2 \\pi f \\varepsilon_0 \\varepsilon_r,
-```
-
-where ``f`` is the frequency \\[Hz\\], ``\\hat{y}`` is the admittivity \\[S/m\\] and
-``\\varepsilon_r`` is the relative permittivity `eps_r` of the material \\[dimensionless\\].
-The constant ``\\varepsilon_0`` is [`ε₀`](@ref).
-
-### Callable
-
-`formula(material, f)` returns ``\\hat{y}`` \\[S/m\\] of a semicon layer.
-
-- `material`: material of the layer.
-- `f`: frequency \\[Hz\\].
-
-## `Formula{:lossy}`
-
-Admittivity of a dielectric with conduction, polarization loss and displacement current:
-
-```math
-\\hat{y} = \\frac{1}{\\rho} + 2 \\pi f \\varepsilon_0 \\varepsilon_r \\tan\\delta
-    + \\mathrm{j} 2 \\pi f \\varepsilon_0 \\varepsilon_r,
-```
-
-where ``\\rho`` is the resistivity `rho` of the material \\[Ω·m\\] and ``\\tan\\delta`` is its
-loss tangent `tan_delta` \\[dimensionless\\]. The other symbols are as in
-`Formula{:lossless}`.
-
-### Callable
-
-`formula(material, f)` returns ``\\hat{y}`` \\[S/m\\] of a semicon layer.
-
-- `material`: material of the layer.
-- `f`: frequency \\[Hz\\].
+Compute the admittivity of semicon layers. The docstring of `Formula(Val(:id))` gives the
+equations of the formula `:id` and its callables.
 """
 module SemiconAdmittance
 

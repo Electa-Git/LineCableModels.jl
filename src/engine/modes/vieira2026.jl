@@ -1,36 +1,58 @@
 """
     Formula(Val(:vieira2026))
 
-Complex Levenberg–Marquardt continuation of each eigenpair of
-``\\mathbf A = \\mathbf Y \\mathbf Z``, on the condition of [Chrysochos2014](@cite). It follows
-the function `eig_levenberg_marquardt` of P. H. N. Vieira, *Parametric Eigenvalues and Vectors
-of Transmission Lines*, <https://github.com/pedrohnv/Parametric-Eigenvalues-and-Vectors-of-Transmission-Lines>.
-With ``\\gamma_0^2 = s^2 \\mu_0 \\varepsilon_0``,
+Continuation of each eigenpair of ``\\mathbf A = \\mathbf Y \\mathbf Z`` by complex
+Levenberg–Marquardt steps, on the condition of Chrysochos and coauthors
+[Chrysochos2014](@cite).
+
+The steps follow the function `eig_levenberg_marquardt` of P. H. N. Vieira, *Parametric
+Eigenvalues and Vectors of Transmission Lines*,
+<https://github.com/pedrohnv/Parametric-Eigenvalues-and-Vectors-of-Transmission-Lines>.
+Each pair ``(\\mathbf t, \\lambda)`` is a zero of the residual ``\\mathbf r``, with the
+Jacobian ``\\mathbf J``:
 
 ```math
-\\mathbf S = \\mathbf A / \\gamma_0^2 - \\mathbf I, \\qquad
 \\mathbf r(\\mathbf t, \\lambda) =
 \\begin{bmatrix} (\\mathbf S - \\lambda \\mathbf I) \\, \\mathbf t \\\\
 \\mathbf t^\\mathsf{T} \\mathbf t - 1 \\end{bmatrix}, \\qquad
 \\mathbf J =
 \\begin{bmatrix} \\mathbf S - \\lambda \\mathbf I & -\\mathbf t \\\\
-2 \\mathbf t^\\mathsf{T} & 0 \\end{bmatrix}.
+2 \\mathbf t^\\mathsf{T} & 0 \\end{bmatrix}, \\qquad
+\\mathbf S = \\mathbf A / \\gamma_0^2 - \\mathbf I, \\qquad
+\\gamma_0^2 = s^2 \\mu_0 \\varepsilon_0,
 ```
 
-From the predicted pair, each step is the minimum-norm least-squares solution of
-``[\\mathbf J; \\sqrt{\\mu} \\, \\mathbf D] \\, \\boldsymbol\\delta = [-\\mathbf r; 0]`` by the
-singular-value decomposition, with ``\\mathbf D`` the column norms of ``\\mathbf J``. The damping
-``\\mu``, 0 at first, rises to ``10^{-6}`` and then tenfold while a step does not lower
-``\\lVert \\mathbf r \\rVert^2``. After a step that lowers it, it falls tenfold, to 0 below
-``10^{-6}``. The formula takes at most 100 steps, until
-``\\lVert \\mathbf r \\rVert < 10^{-13}``.
+where
 
-Each pair is then assigned its nearest eigenvalue of ``\\mathbf S``, the nearest first, where
-every pair lies within ``10^{-5} \\max(1, \\max |\\lambda(\\mathbf S)|)`` of its eigenvalue. The
-eigenvalues of ``\\mathbf S`` closer than ``10^{-3} \\max(|1 + \\lambda|, 10^{-3})`` form
-clusters. The eigenvectors of a cluster are assigned to its pairs by the largest coefficients
-of those eigenvectors on the predicted vectors of the pairs. The eigenvalue of ``\\mathbf A`` is
-``\\gamma_0^2 (1 + \\lambda)``.
+- ``\\mathbf t`` is the eigenvector,
+- ``\\lambda`` is the eigenvalue of ``\\mathbf S`` \\[dimensionless\\], and
+- ``s`` is the complex frequency \\[1/s\\].
+
+The eigenvalue of ``\\mathbf A`` is ``\\gamma_0^2 (1 + \\lambda)``.
+
+# Evaluation
+
+From the predicted pair, each step ``\\boldsymbol\\delta`` is the minimum-norm least-squares
+solution of
+
+```math
+\\begin{bmatrix} \\mathbf J \\\\ \\sqrt{\\mu} \\, \\mathbf D \\end{bmatrix}
+    \\boldsymbol\\delta
+    = \\begin{bmatrix} -\\mathbf r \\\\ 0 \\end{bmatrix}
+```
+
+by the singular-value decomposition, where ``\\mathbf D`` contains the column norms of
+``\\mathbf J`` and ``\\mu`` is the damping. The damping, 0 at first, rises to ``10^{-6}``
+and then tenfold while a step does not lower ``\\lVert \\mathbf r \\rVert^2``. After a step
+that lowers it, it falls tenfold, to 0 below ``10^{-6}``. The formula takes at most 100
+steps, until ``\\lVert \\mathbf r \\rVert < 10^{-13}``.
+
+Each pair is then assigned its nearest eigenvalue of ``\\mathbf S``, the nearest first,
+where every pair lies within ``10^{-5} \\max(1, \\max |\\lambda(\\mathbf S)|)`` of its
+eigenvalue. The eigenvalues of ``\\mathbf S`` closer than
+``10^{-3} \\max(|1 + \\lambda|, 10^{-3})`` form clusters. The eigenvectors of a cluster are
+assigned to its pairs by the largest coefficients of those eigenvectors on the predicted
+vectors of the pairs.
 
 # Callables
 

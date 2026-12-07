@@ -40,36 +40,48 @@ with its relative permittivity ``\varepsilon_r`` and the complex frequency
 
 ## Internal impedance
 
-```@autodocs
-Modules = [InternalImpedance]
-Order = [:module, :constant, :type, :function]
-Public = true
-Private = false
+```@docs
+InternalImpedance
+```
+
+```@eval
+Main.formulas(Main.LineCableModels.Engine.InternalImpedance)
 ```
 
 ```@autodocs
 Modules = [InternalImpedance]
-Order = [:type, :function]
-Public = false
-Private = true
-Filter = f -> Base.ispublic(parentmodule(f), nameof(f))
+Pages = ["internalimpedance/$(id).jl" for id in InternalImpedance.FORMULAS]
+Order = [:type]
+```
+
+```@autodocs
+Modules = [InternalImpedance]
+Pages = ["internalimpedance/InternalImpedance.jl"]
+Order = [:constant, :type, :function]
+Private = false
 ```
 
 ## Resistivity
 
-```@autodocs
-Modules = [Resistivity]
-Order = [:module, :constant, :type, :function]
-Public = true
-Private = false
+```@docs
+Resistivity
+```
+
+```@eval
+Main.formulas(Main.LineCableModels.Engine.Resistivity)
 ```
 
 ```@autodocs
 Modules = [Resistivity]
-Order = [:type, :function]
-Public = false
-Private = true
-Filter = f -> Base.ispublic(parentmodule(f), nameof(f))
+Pages = ["resistivity/$(id).jl" for id in Resistivity.FORMULAS]
+Order = [:type]
+```
+
+```@autodocs
+Modules = [Resistivity]
+Pages = ["resistivity/Resistivity.jl"]
+Order = [:constant, :type, :function]
+Private = false
 ```
 
 [Back to Contents](contents.md)

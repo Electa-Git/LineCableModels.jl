@@ -9,7 +9,7 @@ CurrentModule = LineCableModels.Engine
 The air above the interface `y = 0` and the earth below it are homogeneous half-spaces, each
 with its resistivity ``\rho``, relative permittivity ``\varepsilon_r`` and relative
 permeability ``\mu_r``. A layered earth is represented by its equivalent earth, as described
-in [Properties of the air and the earth](@ref). Each cable is a source of
+in [Earth properties](earth-properties.md). Each cable is a source of
 circumferential currents on its exterior circle, which lies wholly in one medium. A pair of
 cables lies in the air, in the earth or across the interface, the mixed domain.
 
@@ -24,9 +24,9 @@ accounts for the circumferential currents of the cables in full through its curr
 ``\mathbf T``. The fields vary along the line as ``e^{-\Gamma x}``, with a prescribed
 longitudinal wavenumber ``\Gamma``, zero by default.
 
-The other formulas are classical expressions of the literature, each with the assumptions that
-its block below states. They represent each cable by a line source at its center, with the
-current matrix ``\mathbf T = \mathbf I``. Of these, `:xue2018` and `:pettersson1999` depend on
+The other formulas are classical expressions of the literature, each with the assumptions
+that its docstring below states. They represent each cable by a line source at its center, with
+the current matrix ``\mathbf T = \mathbf I``. Of these, `:xue2018` and `:pettersson1999` depend on
 the prescribed ``\Gamma``, and so does `:martins2024`.
 
 The fields of each medium are spectral integrals over the real line of the transverse
@@ -73,42 +73,27 @@ mutual entries of ``\mathbf P`` for two equal conductors differ by up to 1.68 %.
 buried conductors only. In air at ``\Gamma = 0``, ``\kappa \approx k_0``, so a 20 mm radius
 reaches ``\kappa r \approx 0.13`` at 300 MHz, a regime outside the calibration.
 
-## Properties of the air and the earth
-
-The law of the slot `earth_properties` gives the resistivity, the relative permittivity and the
-relative permeability of each earth layer at each frequency. The properties of the air are its
-declared values at every frequency. The model of the slot `equivalent_earth` then reduces the
-layers below the air to one earth, which the earth-return formulas use. The default law, `:constant`, gives the static values of each layer at every frequency, and the
-nine soil laws of `EarthProperties` give values that vary with it. The default model,
-`:bottommost`, uses the deepest layer, and `:martins2020` and `:xue2021` reduce all the layers
-to one equivalent layer.
-
-The sources of both reductions validate them on overhead conductors. Where a model gives a
-resistivity that is not positive, the computation proceeds and warns once, listing the
-frequencies.
-
 ## Earth-return formulas
 
 ```@docs
 EarthReturn
-EarthReturn.Formula(::Val{:martins2026})
-EarthReturn.Formula(::Val{:ideal})
-EarthReturn.Formula(::Val{:gary1976})
-EarthReturn.Formula(::Val{:wedepohl1973})
-EarthReturn.Formula(::Val{:saad1996})
-EarthReturn.Formula(::Val{:lucca1994})
-EarthReturn.Formula(::Val{:martins2024})
-EarthReturn.Formula(::Val{:pettersson1999})
-EarthReturn.Formula(::Val{:ametani2009})
-EarthReturn.Formula(::Val{:carson1926})
-EarthReturn.Formula(::Val{:pollaczek1926})
-EarthReturn.Formula(::Val{:papadopoulos2010})
-EarthReturn.Formula(::Val{:wise1934})
-EarthReturn.Formula(::Val{:wise1948})
-EarthReturn.Formula(::Val{:xue2018})
-EarthReturn.FORMULAS
-EarthReturn.Formula
-EarthReturn.Formula(::Val{ID}; kw...) where {ID}
+```
+
+```@eval
+Main.formulas(Main.LineCableModels.Engine.EarthReturn)
+```
+
+```@autodocs
+Modules = [EarthReturn]
+Pages = ["earthreturn/$(id).jl" for id in EarthReturn.FORMULAS]
+Order = [:type]
+```
+
+```@autodocs
+Modules = [EarthReturn]
+Pages = ["earthreturn/EarthReturn.jl"]
+Order = [:constant, :type, :function]
+Private = false
 ```
 
 ```@autodocs
@@ -133,23 +118,6 @@ SommerfeldIntegral(κ::NTuple{2, Number}, y::Number, terms::Vararg{NamedTuple, N
 a
 integrate
 initialize_buffers(::Type{SommerfeldIntegral}, ::Val{:quad}, ::Type{T}, buffers) where {T}
-```
-
-## Earth properties
-
-```@autodocs
-Modules = [EarthProperties]
-Order = [:module, :constant, :type, :function]
-Public = true
-Private = false
-```
-
-```@autodocs
-Modules = [EarthProperties]
-Order = [:type, :function]
-Public = false
-Private = true
-Filter = f -> Base.ispublic(parentmodule(f), nameof(f))
 ```
 
 [Back to Contents](contents.md)

@@ -1,3 +1,38 @@
+"""
+    Formula(Val(:visacro1987); options...)
+
+Conductivity and relative permittivity of an earth layer as functions of the frequency, by
+the empirical law of Visacro and Portela [Visacro1987](@cite).
+
+The relative permittivity and the conductivity of the layer at the frequency ``f`` are
+
+```math
+\\begin{aligned}
+\\varepsilon_r(f) &= 2.34 \\cdot 10^6 \\sigma_\\mathrm{low}^{0.535} f^{-0.597}, \\\\
+\\sigma(f) &= \\sigma_\\mathrm{low} \\left(f / f_0\\right)^{0.072},
+\\end{aligned}
+```
+
+where
+
+- ``\\sigma_\\mathrm{low}`` is the conductivity of the layer \\[S/m\\], and
+- ``f_0`` is the option `normalization_frequency` \\[Hz\\].
+
+A computation warns outside 40 Hz to 2 MHz [Visacro1987, Pascoalato2021](@cite).
+
+# Options
+
+- `normalization_frequency`: ``f_0`` \\[Hz\\]. Default: 100.
+
+# Callables
+
+`formula(layer, f)` returns the layer that the law describes at `f`.
+
+- `layer`: earth layer.
+- `f`: frequency \\[Hz\\].
+"""
+Formula(::Val{:visacro1987})
+
 defaults(::Type{Formula{:visacro1987}}) = (normalization_frequency = 100.0,)
 domain(::Formula{:visacro1987}) = (frequencies = 40.0 .. 2.0e6,)
 

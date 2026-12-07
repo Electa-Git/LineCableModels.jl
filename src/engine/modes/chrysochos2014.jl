@@ -1,24 +1,44 @@
 """
     Formula(Val(:chrysochos2014))
 
-Levenberg–Marquardt continuation of each eigenpair of ``\\mathbf A = \\mathbf Y \\mathbf Z``
-[Chrysochos2014](@cite). With ``\\gamma_0^2 = s^2 \\mu_0 \\varepsilon_0``, the pair
-``(\\mathbf t, \\lambda)`` of
+Continuation of each eigenpair of ``\\mathbf A = \\mathbf Y \\mathbf Z`` by
+Levenberg–Marquardt steps [Chrysochos2014](@cite).
+
+Each pair ``(\\mathbf t, \\lambda)`` satisfies
 
 ```math
-\\mathbf S = \\mathbf A / \\gamma_0^2 - \\mathbf I, \\qquad
 (\\mathbf S - \\lambda \\mathbf I) \\, \\mathbf t = 0, \\qquad
-\\mathbf t^\\mathsf{T} \\mathbf t = 1
+\\mathbf t^\\mathsf{T} \\mathbf t = 1, \\qquad
+\\mathbf S = \\mathbf A / \\gamma_0^2 - \\mathbf I, \\qquad
+\\gamma_0^2 = s^2 \\mu_0 \\varepsilon_0,
 ```
 
-is obtained from the predicted one by Levenberg–Marquardt steps on the real system of ``2n + 2``
-equations in the real and imaginary parts of ``\\mathbf t`` and ``\\lambda``. Each step solves
-``(\\mathbf J^\\mathsf{T} \\mathbf J + \\mu \\operatorname{diag}(\\mathbf J^\\mathsf{T} \\mathbf J))
-\\, \\boldsymbol\\delta = -\\mathbf J^\\mathsf{T} \\mathbf r``. The damping ``\\mu`` starts at
-``10^{-3}``. A step that lowers ``\\lVert \\mathbf r \\rVert^2`` divides it by 3, and a step that
-does not multiplies it by 10. The formula takes at most 100 steps, until the residual, the
-gradient or the step is within ``100 \\epsilon``. The eigenvalue of ``\\mathbf A`` is
-``\\gamma_0^2 (1 + \\lambda)``.
+where
+
+- ``\\mathbf t`` is the eigenvector,
+- ``\\lambda`` is the eigenvalue of ``\\mathbf S`` \\[dimensionless\\], and
+- ``s`` is the complex frequency \\[1/s\\].
+
+The eigenvalue of ``\\mathbf A`` is ``\\gamma_0^2 (1 + \\lambda)``.
+
+# Evaluation
+
+From the predicted pair, the formula takes Levenberg–Marquardt steps on the real system of
+``2n + 2`` equations in the real and imaginary parts of ``\\mathbf t`` and ``\\lambda``.
+Each step ``\\boldsymbol\\delta`` solves
+
+```math
+\\left(\\mathbf J^\\mathsf{T} \\mathbf J
+    + \\mu \\operatorname{diag}(\\mathbf J^\\mathsf{T} \\mathbf J)\\right)
+    \\boldsymbol\\delta
+    = -\\mathbf J^\\mathsf{T} \\mathbf r,
+```
+
+where ``\\mathbf r`` is the residual of the system, ``\\mathbf J`` its Jacobian and ``\\mu``
+the damping. The damping starts at ``10^{-3}``. A step that lowers
+``\\lVert \\mathbf r \\rVert^2`` divides it by 3, and a step that does not multiplies it by
+10. The formula takes at most 100 steps, until the residual, the gradient or the step is
+within ``100 \\epsilon``.
 
 # Callables
 
