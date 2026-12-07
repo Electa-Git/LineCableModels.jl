@@ -215,7 +215,7 @@ DataModel.
 - A method of a function of its own module or of a module inside it. The root module is not
   exempt for the functions of its submodules.
 
-# A hit asks
+# Response to a hit
 
 Find the function that the method extends and the types that the method serves.
 
@@ -312,7 +312,7 @@ and `model.jl` from `ext/LineCableModelsGmshExt/`, the home of its
 - A file in a directory below the home of its module, such as
   `src/engine/reductions/reductions.jl` of Engine.
 
-# A hit asks
+# Response to a hit
 
 Find the module of the method and the home of that module.
 
@@ -433,7 +433,7 @@ earlier module.
 - A reference to an ancestor, a descendant or another child of Engine, which share one
   position.
 
-# A hit asks
+# Response to a hit
 
 Find the method in the file of the key, and the name of the later module that its body
 uses. Bring the hit to the maintainers with the method and that name. Whether the method
@@ -499,7 +499,7 @@ it, as `validate(layer::EarthLayer)` in `src/earth/Earth.jl`.
 - Types that each descend from one abstract type that Commons defines. The type `Formula` of
   each formula family descends from `AbstractFormulation` of Commons.
 
-# A hit asks
+# Response to a hit
 
 Find what each function or type under the name means.
 
@@ -583,7 +583,7 @@ for the function of Base as for the function of the package. The data model give
 - An exported name of an object of Base or of another package, such as a function of Base
   that the package extends.
 
-# A hit asks
+# Response to a hit
 
 Find what the function or the type of the package does under that name.
 
@@ -673,7 +673,7 @@ public can change with no notice to the modules that use it. DataModel imports `
 - A loaded extension that is not in `extensions`. `architecture.jl` passes the extensions
   that the test run loads.
 
-# A hit asks
+# Response to a hit
 
 Find the check, the module and the name of the key.
 
@@ -900,7 +900,7 @@ fails too. Among the calls that throw, the guard reads these three alone. A body
 in another function that throws fails, and so do `@assert` and
 `ArgumentError("…") |> throw`.
 
-# A hit asks
+# Response to a hit
 
 Find each method of `validate` in the reported file that fails a condition.
 
@@ -956,7 +956,7 @@ methods of `validate`: `validate(problem, formulation.options)` and
 The guard exempts nothing. A leading underscore, a qualified name and a declaration without
 a method do not exempt a name.
 
-# A hit asks
+# Response to a hit
 
 Find whether the function checks an input.
 
@@ -1109,7 +1109,7 @@ the arrays of its spectral integral with a method of its own, as an entry of a n
 - The target of a `const` assignment, such as `const cache = 1`.
 - An assignment inside a call, such as the keyword argument of `f(x; cache = 1)`.
 
-# A hit asks
+# Response to a hit
 
 Find what the name declares.
 
@@ -1211,7 +1211,7 @@ and so has two meanings in one expression. In
   `a` and the first field `x` differ.
 - The path of a `using` or an `import`, such as `using Foo.Foo`.
 
-# A hit asks
+# Response to a hit
 
 The key gives the file and the count of the accesses. Find each access whose base has the
 name of its field, and give the base binding a name of its own.
@@ -1434,7 +1434,7 @@ counts, as in `[x isa Int for x in xs]`, and so does a test in a `try` or a `fin
 block. A predicate counts when the code gives it by name, as in `filter(is_int, xs)`, or to
 `findnext`, `count`, `any` or `map`. So does a predicate written `function (x) … end`.
 
-# A hit asks
+# Response to a hit
 
 Find what the test, the comparison or the probe selects at that place.
 
@@ -1890,7 +1890,7 @@ its values, as in `() -> p == 1`. Code outside every method and quoted code coun
 listed beside each element counts when a condition reads it, as `magnetic` in
 `for (magnetic, image) in ((true, A), (false, B))`.
 
-# A hit asks
+# Response to a hit
 
 Find what the condition picks for each element.
 
@@ -2007,7 +2007,7 @@ The guard reports some forms that look exempt. If `f(x, flag = true)` has the ca
 `f(x, false)` alone, that call counts, since a default value is no call. The guard also
 reads an inner constructor as a method, and a call inside an anonymous function as a call.
 
-# A hit asks
+# Response to a hit
 
 Find what each literal selects in the method.
 
@@ -2176,7 +2176,7 @@ The guard reports some forms that look exempt. A method of a function of Base co
 `Base.reverse(curve::Segment)` without a method for `EllipticArc`. A type variable bounded
 by members counts as its bound, as in `spread(c::C) where {C <: Union{Segment, Arc}}`.
 
-# A hit asks
+# Response to a hit
 
 Find the function, the position and the member of the key, and whether the function has a
 computation for that member. A key with `kwcall` points at a method with keywords in its
@@ -2345,7 +2345,7 @@ an anonymous function inside it tests. It exempts no comparison with `missing` a
 The guard does not count a hit that an entry of `waivers` covers. It does not judge stale an
 entry whose `file` matches no path of `files`.
 
-# A hit asks
+# Response to a hit
 
 Find what the absent value decides at that place.
 
@@ -2508,7 +2508,7 @@ type. `Offset(t::Real)` promotes `t` with `Float64`, and `Offset(1)` is an
 
 Every file under `test/architecture/`: the guards and their probes.
 
-# A hit asks
+# Response to a hit
 
 The key gives the file and the match. Remove the narrow type from the code, the test or the
 text. The package gives a narrow type no method, test or sentence of its own. A constructor
@@ -2572,7 +2572,7 @@ with a named function counts too: the guard reads only the `do` block, and
 `mktempdir(parent)` has the same form. That call returns a folder that Julia removes only at
 its exit.
 
-# A hit asks
+# Response to a hit
 
 Find what the code writes at that place. Write a result to the path that the caller gives,
 else under `.linecablemodels/<kind>` of the current directory. `directory(problem)` does so
@@ -2654,7 +2654,7 @@ and not within `tolerance`, the one tolerance of the package. The radii 1 mm and
 Some forms look exempt, and the guard reports them: `isapprox(a, b; kw...)`, a call that
 writes another keyword, such as `nans = true`, and the broadcast `a .≈ b`.
 
-# A hit asks
+# Response to a hit
 
 Find what the comparison decides.
 
@@ -2936,7 +2936,7 @@ modules that use it. Commons exports and documents `tolerance(x::Real)`, and
 - A use through a private Commons definition, whose owners count for that definition
   alone.
 
-# A hit asks
+# Response to a hit
 
 Find the criterion of the key.
 
@@ -3024,7 +3024,7 @@ constant of `src/engine/constants`.
   argument, a default and a key of a named tuple are such assignments. The options of
   `src/engine/formulation.jl` contain the keys `kron` and `transposition`.
 
-# A hit asks
+# Response to a hit
 
 Find what the reported name stands for.
 
@@ -3150,7 +3150,7 @@ copies then differ once one of them changes or loses a digit.
 - A file under `home`.
 - A number in a string or a comment, such as a docstring that quotes ε₀.
 
-# A hit asks
+# Response to a hit
 
 Find the fingerprints of the reported file and replace each number with the constant, `ε₀`
 or `μ₀`. For the speed of light, which has no constant, bring the hit to the maintainers:
@@ -3290,7 +3290,7 @@ with `TYPEDSIGNATURES`, and the documentation shows the signature of the method.
 - A constructor of a type that `files` do not declare, such as `Base.Vector(layer::Layer)`.
 - The docstring of a binding, `@doc "…" Layer`.
 
-# A hit asks
+# Response to a hit
 
 Find the opening of the reported docstring.
 
@@ -3416,7 +3416,7 @@ An admission takes both bodies of the pair. A pair in which one body lacks the `
 entry or lies outside the files of its `file` counts. So does a pair of constructors, and an
 anonymous function that repeats a body outside the body around it.
 
-# A hit asks
+# Response to a hit
 
 Find the candidate in the reported file and the reference by its name.
 
@@ -3519,7 +3519,7 @@ in the extensions.
   that the module imports.
 - A submodule, which has a section of its own.
 
-# A hit asks
+# Response to a hit
 
 Find the name and the module of the key. A name and each line of `names.toml` are the
 maintainers'.
@@ -3623,7 +3623,7 @@ as in `foldl((buffers, formula) -> initialize_buffers(formula, input, buffers), 
 
 A `let` at the top level of a module is a body, and the guard reads it.
 
-# A hit asks
+# Response to a hit
 
 Find the reported name in its file.
 
@@ -3700,7 +3700,7 @@ its owner, as `using .Materials: Material, material`.
 - A submodule, a name that starts with `#`, and the name of the root module itself.
 - `eval` and `include`, which Julia defines in each module.
 
-# A hit asks
+# Response to a hit
 
 Find the concept of each reported name.
 
@@ -3782,7 +3782,7 @@ without a box.
   `let` binds again before the capture.
 - A captured `Ref` whose contents change, as in `total[] += value`.
 
-# A hit asks
+# Response to a hit
 
 Find the captured variable that the method assigns in more than one place. Decide its
 value, allocate, then loop.
@@ -3889,7 +3889,7 @@ inference does not know which method runs. `select(::Type{F}, slot::Val, id::Sym
   included.
 - A keyword sorter, which passes the call on.
 
-# A hit asks
+# Response to a hit
 
 Find the method and what its tag selects.
 
@@ -3998,7 +3998,7 @@ formula with no method to compute it. The error for an unknown identifier prints
   identifier in `src/engine/shunt/Shunt.jl`.
 - A keyword sorter.
 
-# A hit asks
+# Response to a hit
 
 Find the identifier and the place of the key.
 
@@ -4146,7 +4146,7 @@ converting constructor that Julia gives it. Keyword arguments are not read eithe
 The guard does not count a hit that an entry of `waivers` covers. It does not judge stale an
 entry whose `file` matches the file of no struct of `tree`.
 
-# A hit asks
+# Response to a hit
 
 For a field, find what it stores.
 
@@ -4467,7 +4467,7 @@ under the name of Base.
   `front`. Such a name is out of scope in a module of the package, so a function under it
   shadows nothing.
 
-# A hit asks
+# Response to a hit
 
 Find the check of the key. A term, a name and each line of `names.toml` are the
 maintainers'. Where a repair needs a new one, bring the hit to them. Before that, try a

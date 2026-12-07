@@ -11,7 +11,7 @@ format:
     footer: "LineCableModels.jl Playground · hostile specimen"
 ---
 
-## A deliberately long title must wrap without asking the whole browser scene to shrink
+## Deliberately long title that must wrap without asking the whole browser scene to shrink
 
 ::: {.lcm-layout-full-canvas}
 ::: {.lcm-slot .lcm-slot-panel}
@@ -300,7 +300,7 @@ end
 :::
 :::
 
-## A figure of a fixed size
+## Figure of a fixed size
 
 ::: {.lcm-layout-full-canvas}
 ::: {.lcm-slot .lcm-slot-panel}

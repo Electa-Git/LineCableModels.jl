@@ -3,7 +3,7 @@ title: Missing anchor
 format: lcm-deck-revealjs
 ---
 
-## A slide
+## Slide
 
 $$
 Z = R + j\omega L

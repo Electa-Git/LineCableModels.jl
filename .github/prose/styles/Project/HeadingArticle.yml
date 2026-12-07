@@ -1,0 +1,40 @@
+extends: existence
+message: "Heading '%s': start with the subject, and state what is."
+level: error
+ignorecase: false
+scope: heading
+nonword: true
+tokens:
+  # The subject opens the heading: "Scan", "Roots of the modal equation".
+  - '^(?:The|A|An)\s+\S+'
+  # The heading states what is, whatever the release.
+  - '(?i)\b(?:in|of|for|since|as of|until) (?:this|the current|the next|the previous|the last|a future) (?:release|version)\b'
+  - '(?i)\b(?:new|added|changed|removed|deprecated) in v?\d'
+tests:
+  - name: definite article first
+    input: "# The scan"
+    contains: Project.HeadingArticle
+  - name: indefinite article first
+    input: "## A model of the earth"
+    contains: Project.HeadingArticle
+  - name: article and release
+    input: "## The assembly in this release"
+    contains: Project.HeadingArticle
+  - name: release without article
+    input: "## Assembly in this release"
+    contains: Project.HeadingArticle
+  - name: version marker
+    input: "### Added in v0.2"
+    contains: Project.HeadingArticle
+  - name: subject first
+    input: "### Roots of the modal equation"
+    want: ""
+  - name: article inside the heading
+    input: "## Roots of the modal equation"
+    want: ""
+  - name: sentence in a paragraph
+    input: "The scan returns the roots."
+    want: ""
+  - name: symbol named A
+    input: "## A-matrix of the network"
+    want: ""

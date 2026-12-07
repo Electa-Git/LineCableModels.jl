@@ -1,5 +1,5 @@
 name: Docs
-# The documentation and the writing checks on every change; the site deploys from main and from tags.
+# The documentation and the writing checks on every change. The site deploys from main and from tags.
 on:
   push:
     branches:

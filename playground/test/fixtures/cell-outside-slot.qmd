@@ -3,7 +3,7 @@ title: A cell outside a slot
 format: lcm-deck-revealjs
 ---
 
-## A slide
+## Slide
 
 ```{.julia .lcm-cell}
 Z = 0.05 + 0.31im

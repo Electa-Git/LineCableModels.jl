@@ -3,7 +3,7 @@ title: A hidden cell without a value and without autorun
 format: lcm-deck-revealjs
 ---
 
-## A slide
+## Slide
 
 ::: {.lcm-layout-full-canvas}
 ::: {.lcm-slot}

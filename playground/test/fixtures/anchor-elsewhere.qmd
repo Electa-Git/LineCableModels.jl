@@ -3,13 +3,13 @@ title: Anchor on another slide
 format: lcm-deck-revealjs
 ---
 
-## The equation
+## Equation
 
 $$
 L = \frac{\cssId{impedance-imag}{\Im(Z)}}{\omega}
 $$
 
-## The note
+## Note
 
 ::: {.lcm-math-note target="impedance-imag"}
 The imaginary part.
