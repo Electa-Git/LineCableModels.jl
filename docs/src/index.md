@@ -45,8 +45,9 @@ of the package or by the finite-element backend of the Gmsh extension.
   underground case [5437464](@cite) and of the mixed overhead and underground case
   [MartinsBritto2024](@cite).
 - **Classical earth-return formulas.** Carson, Pollaczek, Wise, Gary, Wedepohl and Wilcox,
-  Saad, Papadopoulos, Xue, Lucca and Ametani, selected per domain of a pair of cables. A
-  selection per domain can be written as a block with the macro `@formulation`.
+  Saad, Papadopoulos, Xue, Lucca and Ametani, selected separately for the pairs of cables in the
+  air, in the earth and across the interface. Such a selection can be written as a block with
+  the macro `@formulation`.
 - **Earth models.** Layered earth models, with nine soil laws for the frequency dependence of
   each layer and two models of an equivalent homogeneous earth
   [MartinsBritto2020, Xue2021](@cite).

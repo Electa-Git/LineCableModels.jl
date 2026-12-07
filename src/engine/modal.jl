@@ -21,8 +21,9 @@ Write the modal matrix of the line at the point in the buffers into `M`:
 M = Z - \\Gamma_x^2 Y^{-1}.
 ```
 
-For the conductors of an untransposed line, with one earth formula in each earth place, the
-matrix is the cable-internal term plus the formula's earth-return term by [`modal!`](@ref):
+For the conductors of an untransposed line, with one earth formula for all pairs in both
+earth slots, the matrix is the cable-internal term plus the formula's earth-return term by
+[`modal!`](@ref):
 
 ```math
 M_{ij} = Z_{\\mathrm{in},ij} - \\frac{\\Gamma_x^2}{s} P_{\\mathrm{in},ij} + M_{g,c_i c_j},
@@ -58,11 +59,12 @@ function modal!(formulation::CoaxialFormulation, M::AbstractMatrix, buffers,
         input::CoaxialInput, media, s, options)::Union{Nothing, AbstractMatrix}
     (; Zin, Pin, Mg) = buffers
     w = buffers.Γx[]^2
-    places = (Tuple(formulation.earth_impedance)..., Tuple(formulation.earth_admittance)...)
+    formulas = (Tuple(formulation.earth_impedance)...,
+        Tuple(formulation.earth_admittance)...)
     try
         if isempty(input.bundles) && isempty(input.eliminated) &&
-           !formulation.options.transposition && allequal(places)
-            modal!(first(places), Mg, buffers, input, media, s)
+           !formulation.options.transposition && allequal(formulas)
+            modal!(first(formulas), Mg, buffers, input, media, s)
             for (b, j) in enumerate(input.kept), (a, i) in enumerate(input.kept)
 
                 M[a, b] = Zin[i, j] - w / s * Pin[i, j] + Mg[input.cable[i], input.cable[j]]

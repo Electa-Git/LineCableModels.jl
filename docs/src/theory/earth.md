@@ -11,15 +11,15 @@ with its resistivity ``\rho``, relative permittivity ``\varepsilon_r`` and relat
 permeability ``\mu_r``. A layered earth is represented by its equivalent earth, as described
 in [Earth properties](earth-properties.md). Each cable is a source of
 circumferential currents on its exterior circle, which lies wholly in one medium. A pair of
-cables lies in the air, in the earth or across the interface, the mixed domain.
+cables lies in the air, in the earth or across the interface, a mixed pair.
 
 The earth-return impedance `Zg`, the earth-return potential coefficients `Pg`, or both, are
 given by an earth-return formula, per pair of cables and from their exterior surfaces. They are
 the matrices ``\mathbf Z_{\mathrm{env}}`` and ``\mathbf P_{\mathrm{env}}`` of the
 [matrix formulation](matrix.md), added to every pair of conductors of each pair of cables.
-The domains to which each formula applies are listed in [Line parameters](../computing.md).
+The pairs to which each formula applies are listed in [Line parameters](../computing.md).
 
-The default formula, `:martins2026`, applies to the three domains, for both quantities. The
+The default formula, `:martins2026`, applies to all pairs, for both quantities. The
 circumferential currents of the cables are accounted for in full through its current matrix
 ``\mathbf T``. The fields vary along the line as ``e^{-\Gamma x}``, with a prescribed
 longitudinal wavenumber ``\Gamma``, zero by default.

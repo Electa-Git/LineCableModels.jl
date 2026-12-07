@@ -280,21 +280,21 @@ CoaxialFormulation(; internal_impedance = :default, insulation_impedance = :defa
     modes = (), bundle = true, kron = true, transposition = false)
 ```
 
-Both earth slots are typed by one family, `EarthReturn`. Each contains one formula per
-domain of a pair of conductors:
+Both earth slots are typed by one family, `EarthReturn`. Each contains three
+formulas, one under each key:
 
 - `air`: both conductors lie above the interface.
 - `earth`: both conductors lie below the interface.
 - `mixed`: one conductor lies above the interface and the other below it.
 
-One selection is used in the three places. With a selection per domain,
-`earth_impedance = (air = :martins2026,)`, the places that it names have the formulas given,
-and the other places have the slot's default. A formula declares the pairs it treats. Before
-it runs, the computation throws for a formula in a place whose pairs the formula does not
+One selection is used under the three keys. With a selection by key,
+`earth_impedance = (air = :martins2026,)`, the keys that it names have the formulas given,
+and the other keys have the slot's default. A formula declares the pairs it treats. Before
+it runs, the computation throws for a formula under a key whose pairs the formula does not
 treat.
 
 With `@formulation`, the keywords of a constructor are written as the lines of a block, and
-with the tags `@air`, `@earth` and `@mixed`, a selection per domain. They lower to the
+with the tags `@air`, `@earth` and `@mixed`, a selection by key. They lower to the
 constructor. The constructor throws for a line of a slot or an option that the formulation
 lacks.
 

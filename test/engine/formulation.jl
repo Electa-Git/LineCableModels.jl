@@ -138,7 +138,7 @@ end
         ideal = Engine.EarthReturn.Formula(Val(:ideal))
         @test beside.earth_impedance === (air = martins, earth = martins, mixed = martins)
         @test beside.earth_admittance === (air = ideal, earth = ideal, mixed = ideal)
-        # A selection per domain leaves the other domains to the default. The default takes
+        # A selection by key leaves the other keys to the default. The default takes
         # options too.
         @test CoaxialFormulation(; earth_impedance = (air = :martins2026,)) ===
               CoaxialFormulation(; earth_impedance = :martins2026)
@@ -289,16 +289,16 @@ end
     end
 
     @testset "a block lowers to the constructor" begin
-        domains = (air = :gary1976, earth = :saad1996, mixed = :lucca1994)
+        selection = (air = :gary1976, earth = :saad1996, mixed = :lucca1994)
         @test (@formulation begin
             earth_impedance = @air :gary1976 @earth :saad1996 @mixed :lucca1994
             earth_admittance = :ideal
             transposition = true
         end) === CoaxialFormulation(;
-            earth_impedance = domains, earth_admittance = :ideal, transposition = true)
+            earth_impedance = selection, earth_admittance = :ideal, transposition = true)
         @test (@formulation begin
             earth_impedance = @mixed :lucca1994 @air :gary1976 @earth :saad1996
-        end) === CoaxialFormulation(; earth_impedance = domains)
+        end) === CoaxialFormulation(; earth_impedance = selection)
         @test (@formulation begin
             earth_admittance = @air :ideal
         end) === CoaxialFormulation(; earth_admittance = (air = :ideal,))

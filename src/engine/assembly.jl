@@ -127,7 +127,7 @@ end
 $(TYPEDSIGNATURES)
 
 Write into `Zg` the earth-return impedances of the cables, pair by pair, from the formula of
-each pair's domain in the slot `earth_impedance`. The recipe alone writes the matrix.
+the slot `earth_impedance` for the media of each pair. The recipe alone writes the matrix.
 
 # Arguments
 
@@ -151,8 +151,8 @@ end
 $(TYPEDSIGNATURES)
 
 Write into `Pg` the earth-return potential coefficients of the cables, pair by pair, from
-the formula of each pair's domain in the slot `earth_admittance`. The recipe alone writes
-the matrix.
+the formula of the slot `earth_admittance` for the media of each pair. The recipe alone
+writes the matrix.
 
 # Arguments
 
@@ -176,11 +176,11 @@ end
 $(TYPEDSIGNATURES)
 
 Write into `M` the earth-return terms of the cables for the quantity of the tag `quantity`,
-pair by pair, with `i` the target and `j` the source. The formula of each pair's domain in
-`slot` is applied to it. A pair above the earth is computed by the air formula and a pair in
-the earth by the earth formula. Any other pair is computed by the mixed formula. The
-diagonal, `i == j`, is the conductor itself, to which the formula of its cable's domain is
-applied.
+pair by pair, with `i` the target and `j` the source. The formula of `slot` for the media of
+each pair is applied to it. A pair above the earth is computed by the air formula and a pair
+in the earth by the earth formula. Any other pair is computed by the mixed formula. The
+diagonal, `i == j`, is the conductor itself, to which the formula for the medium of its
+cable is applied.
 
 # Arguments
 

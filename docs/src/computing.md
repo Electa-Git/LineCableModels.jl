@@ -41,21 +41,21 @@ of the slot are:
 | `equivalent_earth` | `EarthProperties` | `:bottommost` | `:martins2020`, `:xue2021` | equivalent earth of the layers below the air |
 | `modes` | `Modes` | none, `()` | `:chrysochos2014`, `:fan2009`, `:vieira2026`, `:wedepohl1996` | continuation of the modes from one frequency to the next |
 
-An earth slot contains one formula per domain of a pair of cables:
+An earth slot contains three formulas, one under each key:
 
 - `air`: both cables lie above the interface.
 - `earth`: both cables lie below the interface.
 - `mixed`: one cable lies above the interface and the other below it.
 
-One selection is applied to the three domains. With `earth_impedance = (air = :martins2026,)`,
-each domain not given is filled with the default of the slot. A formula that applies to one
-domain is given for that domain, as `earth_impedance = (air = :gary1976, earth = :saad1996, mixed = :lucca1994)`. Formulas of
+One selection is applied to the three keys. With `earth_impedance = (air = :martins2026,)`,
+each key not given is filled with the default of the slot. A formula that applies to some
+pairs only is given under their key, as `earth_impedance = (air = :gary1976, earth = :saad1996, mixed = :lucca1994)`. Formulas of
 one identifier in the earth slots must be equal. In `:martins2026`, the impedance and the
 potential coefficients are obtained from the same circumferential currents.
 
-The domains and the quantities of the earth-return formulas are:
+The pairs and the quantities of the earth-return formulas are:
 
-| Formula | Domains | Quantities |
+| Formula | Pairs | Quantities |
 | --- | --- | --- |
 | `:martins2026` | air, earth, mixed | `Zg`, `Pg` |
 | `:ideal` | air, earth, mixed | `Pg`, zero for a pair in the earth or across the interface |
@@ -66,8 +66,8 @@ The domains and the quantities of the earth-return formulas are:
 | `:papadopoulos2010`, `:xue2018` | earth | `Zg`, `Pg` |
 | `:ametani2009`, `:lucca1994` | mixed | `Zg` |
 
-A computation refuses a formula placed in a domain that it does not apply to when the system
-has a pair in that domain. So an overhead system is computed with
+A computation refuses a formula placed under a key whose pairs it does not apply to when the
+system has such a pair. So an overhead system is computed with
 `earth_impedance = :carson1926`, and a computation on a buried system refuses it. The remaining
 keywords are the options of the formulation, `bundle`, `kron` and `transposition`, described
 with their defaults in the docstring of [`CoaxialFormulation`](@ref).
@@ -112,7 +112,7 @@ radius grows relative to the spacing and to the height or depth. These differenc
 documented with the [reference results](https://github.com/Electa-Git/LineCableModels.jl/tree/main/test/references).
 
 With the macro [`@formulation`](@ref), a formulation is written as a block, one keyword per
-line, and a selection per domain is written with the tags [`@air`](@ref), [`@earth`](@ref) and
+line, and a selection by key is written with the tags [`@air`](@ref), [`@earth`](@ref) and
 [`@mixed`](@ref). The macro
 lowers to the constructor, and the refusals above apply to it. With a type first, it builds that
 formulation:

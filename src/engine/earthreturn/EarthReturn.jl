@@ -92,7 +92,7 @@ function validate(formula::Formula{ID}, t::Int, s::Int) where {ID}
     throw(DomainError(formula,
         "the earth-return formula :$ID treats no pair of a receiver in the " *
         "$(t == 1 ? "air" : "earth") and a source in the $(s == 1 ? "air" : "earth"); " *
-        "select a formula for that domain"))
+        "select a formula for such pairs"))
 end
 
 # Formulas of one identifier are equal when their options are equal.

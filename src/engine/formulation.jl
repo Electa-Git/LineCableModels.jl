@@ -31,9 +31,15 @@ struct CoaxialFormulation{
     insulation_admittance::K
     "Admittivity law for semicon layers."
     semicon_admittance::S
-    "Earth-return impedance formula of each domain of a pair, `(air, earth, mixed)`."
+    """
+    Earth-return impedance formulas `(air, earth, mixed)` of the pairs in the air, in the
+    earth and across the interface.
+    """
     earth_impedance::Z
-    "Earth-return potential-coefficient formula of each domain of a pair, `(air, earth, mixed)`."
+    """
+    Earth-return potential-coefficient formulas `(air, earth, mixed)` of the pairs in the
+    air, in the earth and across the interface.
+    """
     earth_admittance::Y
     "Formula for potential coefficients inside each cable."
     shunt::U
@@ -109,9 +115,9 @@ equal formulas.
 - `insulation_admittance`: admittivity law for insulator layers. Default: `:lossless`.
 - `semicon_admittance`: admittivity law for semicon layers. Default: `:lossless`.
 - `earth_impedance`: earth-return impedance formula, or a record `(air, earth, mixed)` of them.
-  A domain left out has the default formula. Default: `:martins2026`.
+  A key left out has the default formula. Default: `:martins2026`.
 - `earth_admittance`: earth-return potential-coefficient formula, or a record
-  `(air, earth, mixed)` of them. A domain left out has the default formula. Default:
+  `(air, earth, mixed)` of them. A key left out has the default formula. Default:
   `:martins2026`.
 - `shunt`: formula for potential coefficients inside cables. Default: `:series`.
 - `resistivity`: conductor resistivity law. Default: `:linear`.
@@ -226,13 +232,13 @@ function validate(earth::Tuple{EarthReturn.Formula{A}, EarthReturn.Formula{B}},
     return earth
 end
 
-# Places of the earth slots with one identifier must store equal formulas.
-function validate(places::NTuple{6, EarthReturn.Formula}, ::Type{CoaxialFormulation})
-    for a in places, b in places
+# The formulas of the earth slots with one identifier must be equal.
+function validate(formulas::NTuple{6, EarthReturn.Formula}, ::Type{CoaxialFormulation})
+    for a in formulas, b in formulas
 
         validate((a, b), CoaxialFormulation)
     end
-    return places
+    return formulas
 end
 
 """
@@ -426,8 +432,9 @@ function select(::Type{FEM}, ::Val{:equivalent_earth}, ::Val{:default}; kw...)
     return EarthProperties.Formula(Val(:bottommost); kw...)
 end
 
-# An earth slot stores one formula per domain. One selection fills the three domains. A
-# selection per domain leaves the others to the default.
+# An earth slot stores the formulas of the pairs in the air, in the earth and across the
+# interface. One selection fills the three keys. A selection by key leaves the others to the
+# default.
 function select(::Type{CoaxialFormulation},
         ::Union{Val{:earth_impedance}, Val{:earth_admittance}}, ::Val{ID}; kw...) where {ID}
     formula = EarthReturn.Formula(Val(ID); kw...)
@@ -440,7 +447,7 @@ end
 function select(::Type{CoaxialFormulation},
         slot::Union{Val{:earth_impedance}, Val{:earth_admittance}}, selection::NamedTuple)
     return merge(select(CoaxialFormulation, slot, Val(:default)),
-        map(place -> select(CoaxialFormulation, slot, place).air, selection))
+        map(formula -> select(CoaxialFormulation, slot, formula).air, selection))
 end
 
 """
@@ -476,9 +483,10 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Check that the formula of each earth place applies to the pairs of layers of the input, before
-the loop. The place `air` contains the pairs of two conductors in the air, and the place
-`earth` those of two conductors below the air. Any other pair is in the place `mixed`.
+Check that each formula of the earth slots applies to the pairs of layers of the input,
+before the loop. The formula under `air` applies to the pairs of two conductors in the air,
+and the formula under `earth` to the pairs of two conductors below the air. Any other pair
+is computed by the formula under `mixed`.
 
 # Arguments
 
@@ -491,18 +499,18 @@ the loop. The place `air` contains the pairs of two conductors in the air, and t
 
 # Errors
 
-- Throws `DomainError` for a place whose formula does not apply to a pair of the input.
+- Throws `DomainError` for a key whose formula does not apply to a pair of the input.
 """
 function validate(input::CoaxialInput, formulation::CoaxialFormulation)
     present = sort!(unique(input.earth_layer))
-    for places in (formulation.earth_impedance, formulation.earth_admittance),
+    for slot in (formulation.earth_impedance, formulation.earth_admittance),
         t in present, s in present
         if t == 1 && s == 1
-            validate(places.air, t, s)
+            validate(slot.air, t, s)
         elseif t > 1 && s > 1
-            validate(places.earth, t, s)
+            validate(slot.earth, t, s)
         else
-            validate(places.mixed, t, s)
+            validate(slot.mixed, t, s)
         end
     end
     return input
@@ -656,9 +664,9 @@ end
 """
     @air(selection, rest...)
 
-Select the formula of the air domain of an earth slot, in a line of [`@formulation`](@ref).
-The tags of a chain are merged into one record with a key per domain, in any order. A domain
-not given has the default formula of the slot.
+Select the formula of the pairs in the air, in an earth slot, in a line of
+[`@formulation`](@ref). The tags of a chain are merged into one record with one key per tag,
+in any order. A key not given has the default formula of the slot.
 
 # Arguments
 
@@ -676,8 +684,8 @@ end
 """
     @earth(selection, rest...)
 
-Select the formula of the earth domain of an earth slot, in a chain of tags as described in
-[`@air`](@ref).
+Select the formula of the pairs in the earth, in an earth slot, in a chain of tags as
+described in [`@air`](@ref).
 
 # Arguments
 
@@ -695,7 +703,7 @@ end
 """
     @mixed(selection, rest...)
 
-Select the formula of the mixed domain of an earth slot, in a chain of tags as described in
+Select the formula of the mixed pairs, in an earth slot, in a chain of tags as described in
 [`@air`](@ref).
 
 # Arguments
@@ -717,7 +725,7 @@ end
     end
 
 Build a formulation from the lines of a block. Each line is a keyword of the constructor of
-`Type`, or of [`CoaxialFormulation`](@ref) without a type. A selection per domain is a chain of
+`Type`, or of [`CoaxialFormulation`](@ref) without a type. A selection by key is a chain of
 the tags [`@air`](@ref), [`@earth`](@ref) and [`@mixed`](@ref).
 
 # Arguments
