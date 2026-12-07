@@ -11,6 +11,7 @@ on:
       - 'Project.toml'
       - 'test/runtests.jl'
       - 'test/references/**'
+      - '!test/references/**/*.md'
       - 'test/gmsh/**'
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -20,6 +21,7 @@ on:
       - 'Project.toml'
       - 'test/runtests.jl'
       - 'test/references/**'
+      - '!test/references/**/*.md'
       - 'test/gmsh/**'
   workflow_dispatch:
 concurrency:
