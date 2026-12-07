@@ -11,13 +11,13 @@
 `LineCableModels.jl` is a Julia package for computing the series impedances and shunt
 admittances per unit length of arbitrary arrangements of underground, overhead and mixed power
 cables, with uncertainty propagation. These line parameters are the input of electromagnetic
-transient, harmonic and interference studies. They depend on the construction of the cables and
-on the earth around them, with stranded conductors and armor wires laid on helices, lossy
-dielectrics, layers of earth with frequency-dependent properties and the coupling between
-conductors in the air and in the earth. Each of these effects is represented in the model of
-the cables and of the earth, with a selectable formula for each physical contribution, and the
-same problem is computed either analytically or by the finite-element method on the actual
-cross-section of the cables.
+transient, harmonic and interference studies. They depend on the construction of the cables,
+such as stranded conductors and armor wires laid on helices and lossy dielectrics. They also
+depend on the frequency-dependent properties of the layers of the earth and on the coupling
+between conductors in the air and in the earth. Each of these effects is represented in the
+model of the cables and of the earth, with a selectable formula for each physical contribution,
+and the same problem is computed either analytically or by the finite-element method on the
+actual cross-section of the cables.
 
 ## Main features
 
@@ -25,10 +25,10 @@ cross-section of the cables.
 
 A computation is defined by three independent objects. The problem contains the cables, the
 earth, the operating temperature and the frequencies of interest. The formulation is the
-selection of one formula for each physical contribution: internal impedance, insulation
-impedance and admittance, semicon admittance, earth-return impedance and potential
-coefficients, soil law, equivalent earth and modes of propagation. The backend is the
-implementation by which the computation is executed.
+selection of one formula for each physical contribution, from the internal impedance of a
+conductor to the earth-return impedance and potential coefficients of a pair of conductors and
+the modes of propagation. The backend is the implementation by which the computation is
+executed.
 
 In process, the coaxial formulation is computed analytically, with the closed-form internal
 impedances of tubular conductors combined with the earth-return integrals. With Gmsh and GetDP,
@@ -122,10 +122,10 @@ arrangements. Their line parameters are computed by the analytical and finite-el
 formulations, and the results of each formulation and of each earth-return formula on the
 systems that it treats are documented with the [reference
 results](https://github.com/Electa-Git/LineCableModels.jl/tree/main/test/references). The
-surface impedances are checked against their values in arbitrary precision, the propagated
-uncertainties and derivatives against finite differences, and the interval enclosures against
-the definition in Arb. In continuous integration, the reference systems are meshed and solved
-with the finite-element backend.
+surface impedances are checked against their values in arbitrary precision, and the interval
+enclosures against the definition in Arb. The propagated uncertainties and derivatives are
+checked against finite differences. In continuous integration, the reference systems are meshed
+and solved with the finite-element backend.
 
 ## Installation
 
