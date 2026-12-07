@@ -1,5 +1,5 @@
 name: CI
-# The tests, the installation and the formatter, when a file that they read changes; a tag always.
+# The tests, the installation and the formatter, when a file that they read changes. A tag runs them all.
 on:
   push:
     branches:
