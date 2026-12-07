@@ -1,14 +1,17 @@
 # Conventions
 
-## Documentation language
+```@meta
+CurrentModule = LineCableModels
+```
 
-Use US English in docstrings and project documentation. Preserve API identifiers,
-file paths, quoted titles, and proper names. State what a calculation does,
-define its physical inputs and units, and distinguish implemented behavior from
-approximations and literature results. Omit promotional claims and process
-terminology when a concrete description suffices.
+The form in which the code, its docstrings, the documentation pages and the tests are written
+is given below, each rule with its reason. A case that a rule does not foresee is settled by
+that reason, and a case where the reason does not hold is brought to the maintainers. The
+structure of the code is given in the [package design](design.md) and its [guards](guards.md).
 
-LineCableModels follows the SciML formatter style. Run:
+## Code
+
+LineCableModels follows the SciML formatter style, set in `.JuliaFormatter.toml`. Run
 
 ```julia
 using JuliaFormatter
@@ -16,6 +19,66 @@ format(".")
 ```
 
 before committing Julia source.
+
+A comment states why a line that is not obvious is needed: the physics it encodes, the
+failure it avoids or the property of a dependency it relies on. A later reader of the line
+then finds its reason beside it.
+
+## Errors and warnings
+
+An exception has the meaning that Julia gives its type:
+
+- `DomainError(value, message)`: a value lies outside the set where its quantity is defined,
+  such as a negative thickness or a spacing smaller than the outer diameter of the cables in
+  [`trefoil`](@ref). The value is the first argument.
+- `ArgumentError(message)`: an argument is not accepted as a whole, such as an unknown key of
+  an options record or two terminals of one cable in contact.
+- `DimensionMismatch(message)`: two sizes that must agree differ, such as the number of indices
+  of a terminal in [`@trefoil`](@ref) and its three cables.
+
+The message states the quantity, the value or the parts involved and the condition, in the
+terms of the domain: `a trefoil of the cable … takes a spacing of at least its outer diameter,
+… m`. The reader of the message then knows what to change in the input.
+
+A warning is issued with `@warn` where a computation continues with a result that the user
+judges, as in these cases:
+
+- a quantity outside the [`domain`](@ref) of a formula
+- a result that is not physical, such as a series impedance that is not passive
+- a numerical target that was not met
+
+The message gives the quantity and the condition, with the frequencies where it occurs.
+
+## Documentation language
+
+Use US English in docstrings and pages. Identifiers, file paths, quoted titles and proper
+names are written as they are.
+
+The documentation describes the current interface and the implemented behavior of the package,
+and an approximation or a literature result is stated to be one. Development history, removed
+interfaces, plans and migration notes are not written in it, because a reader takes each
+sentence as a fact of the present code.
+
+Only an agent acts. A person, such as the user or the reader, and a function, a method or a
+program perform acts: [`trefoil`](@ref) returns placements, and GetDP solves the field
+equations. A page, a figure, a gallery, a mode, a cable or a module does not act. The sentence
+states the physical or mathematical relation, or uses the passive voice: "the modal equation
+is solved for each mode with its own Γ", where "each mode solves the modal equation" would give
+the mode an act. Literal motion stays: the return current moves into the sheath. The passive
+voice is also the form for a purpose, a use or a result: "is used for", "is computed from".
+
+Each sentence gives a quantity, a method, a condition or a result, and a sentence that gives
+none of them is removed. The contents of a page are listed as links and noun phrases.
+
+An accuracy, an error, a tolerance that was met or a run time is not written as a number in a
+page or a docstring, because it changes with the code. The page refers to the
+[reference results](https://github.com/Electa-Git/LineCableModels.jl/tree/main/test/references)
+instead. A warning to the reader is written where it prevents a mistake in the use of the
+package, and the text does not qualify its own method or coverage.
+
+Headings are noun phrases for the object or the operation of the section, with that noun as the
+first word: "Scan", "Roots of the modal equation". They open with no article and mention no
+release or version.
 
 ## Docstrings
 
@@ -29,10 +92,9 @@ aligned with the implementation.
 - Use triple double quotes, except for concise field and constant docstrings.
 - Describe implemented behavior. Do not infer equations, units, or defaults
   from a name.
-- Describe the current API directly. Keep development history, removed APIs,
-  and migration notes out of reference documentation and docstrings.
 - State each fact once.
-- Link related local bindings inline when the relationship helps the reader.
+- Link a type or a function of the package that the docstring names, as [`Placement`](@ref)
+  and [`build`](@ref) in the docstring of `trefoil` below.
 
 Use `@doc` for an inner constructor written inside a `struct`. An outer
 constructor at module scope uses an ordinary preceding docstring.
@@ -40,11 +102,12 @@ constructor at module scope uses an ordinary preceding docstring.
 ### Physical quantities and equations
 
 State the SI unit for every physical argument, return value, field, and
-constant. In Julia docstring source, escape square brackets and LaTeX commands:
+constant, in square brackets after the description. In Julia docstring source, escape square
+brackets and LaTeX commands:
 
 ```julia
-"Series resistance `\\[Ω/m\\]`."
-"Relative permeability `\\[dimensionless\\]`."
+"Series resistance \\[Ω/m\\]."
+"Relative permeability \\[dimensionless\\]."
 ```
 
 Comments inside Julia examples use ordinary brackets, such as `# [m]`.
@@ -132,17 +195,9 @@ of the formulas follow, in the order of `FORMULAS`.
 
 ### DocStringExtensions abbreviations
 
-- `$(TYPEDSIGNATURES)` is the default opening for functions and constructors.
-- `$(SIGNATURES)` is suitable when typed signatures obscure the public call.
-- `$(FUNCTIONNAME)` inserts the name of the function, so that executable examples follow
-  renames.
-- `$(TYPEDEF)` inserts a type declaration.
-- `$(TYPEDFIELDS)` inserts fields, declared types, and field docstrings.
-- `$(FIELDS)` omits declared field types when they would distract from the
-  public meaning.
-- `$(METHODLIST)` is reserved for a multi-method interface whose purpose is to
-  list implementations.
-- `$(IMPORTS)` and `$(EXPORTS)` insert the imports and the exports of a module.
+- `$(TYPEDSIGNATURES)` opens the docstring of a function or a constructor.
+- `$(TYPEDEF)` inserts the declaration of a type.
+- `$(TYPEDFIELDS)` inserts the fields of a type, their declared types and their docstrings.
 
 Do not repeat generated text by hand.
 
@@ -158,42 +213,51 @@ Use this section order, omitting sections that do not add information:
 6. `# Errors` for deliberate exceptions.
 7. `# Examples`.
 
+The docstring of [`trefoil`](@ref), in `src/datamodel/builders.jl`, has this form:
+
 ````julia
 """
 $(TYPEDSIGNATURES)
 
-Describe the implemented operation.
-
-# Arguments
-
-- `value`: Physical input `\\[unit\\]`.
+Return the placements of three cables of `design` in a trefoil formation about `at`. The
+centers lie on the vertices of an equilateral triangle of side `spacing`, at ``90°``,
+``210°`` and ``330°`` on the circle of radius ``s / \\sqrt{3}``, where ``s`` is `spacing`
+\\[m\\]. Each cable has the rotation of `at`.
 
 # Keywords
 
-- `length_prefix`: metric prefix of a per-length denominator. Default: `:kilo`.
+- `spacing`: distance between the centers of neighbors \\[m\\]. The cables touch when it equals
+  the outer diameter of `design`.
+- `at`: [`Placement`](@ref) of the center of the formation. Default: the origin.
 
 # Returns
 
-- Completed value in `\\[unit\\]`.
+- A vector of [`Placement`](@ref)s, one per cable, for [`build`](@ref)`(CableSystem, …)`.
 
 # Errors
 
-- Throws `ArgumentError` when `length_prefix` is unsupported.
-
-# Examples
-
-```jldoctest
-result = $(FUNCTIONNAME)(1.0; length_prefix=:kilo) # [unit]
-@assert isfinite(result)
-# output
-```
+- Throws `DomainError` when `spacing` is less than the outer diameter of `design`.
 """
 ````
 
 List arguments in declaration order and document each returned tuple member.
-Prefer `jldoctest` for a self-contained public example. Examples requiring an
-external executable, graphical interaction, network access, or repository
-fixtures belong in the developer guides.
+Prefer `jldoctest` for a self-contained public example. Its code ends with an `@assert` on
+the result and an empty `# output`, as in the docstring of [`@layers`](@ref):
+
+````julia
+```jldoctest
+earth = @layers begin
+    EarthLayer(Inf, 1.0, 1.0)
+    EarthLayer(100.0, 10.0, 1.0, 5.0)
+    EarthLayer(1000.0, 10.0, 1.0)
+end
+@assert length(earth.layers) == 3
+# output
+```
+````
+
+Examples requiring an external executable, graphical interaction, network access, or
+repository fixtures belong in the developer guides.
 
 ### Type and module structure
 
@@ -209,14 +273,13 @@ Represent a cable section.
 $(TYPEDFIELDS)
 """
 struct CableSection{T <: Real}
-    "Section thickness `\\[m\\]`."
+    "Section thickness \\[m\\]."
     thickness::T
 end
 ````
 
-Begin a module docstring with the indented module name and its purpose, then use
-`$(IMPORTS)` and `$(EXPORTS)` when those lists aid the reader. For a physical constant, use
-a concise single-line docstring with its symbol and SI unit.
+Begin a module docstring with the indented module name and its purpose. For a physical
+constant, use a concise single-line docstring with its symbol and SI unit.
 
 ## Prose checks
 
@@ -238,6 +301,20 @@ under test can produce. It does not test what a constructor or `validate` alread
 for, and it does not branch to defend against a failure that cannot occur. A test compares
 quantities, never the fields of a structure that happens to contain them.
 
+A property of a computation that the package states, such as a frequency loop free of
+allocations, is tested. The frequency loop is called once, and its second call is measured with
+`@allocated`, inside an anonymous function so that its arguments have concrete types:
+
+```julia
+Engine.solve!(Z, Y, trace, problem, input, formulation, buffers, options)
+@test only(map(
+    (z, y, t, p, i, f, b, o) -> @allocated(Engine.solve!(z, y, t, p, i, f, b, o)),
+    (Z,), (Y,), (trace,), (problem,), (input,), (formulation,), (buffers,),
+    (options,))) == 0
+```
+
+An inferred return type is tested with `@inferred`, and a warning with `@test_logs`.
+
 ## Symbols and identifiers
 
 A formula's expression is written with the symbols of its docstring and its source, in its
@@ -251,6 +328,19 @@ of a formulation are plain words, because a user types them.
 Wherever an equation is given in a docstring, an argument or a local for which the equation
 has a symbol is named by that symbol. The arguments `κ`, `r`, `h`, `D` and `D′` of
 `Λ` are the symbols of its equation.
+
+A printed display writes a quantity with its symbol, as `ρ`, `μr` and `εr` in the display of
+a material. A keyword that a user types is a word, such as `start_angle`, because a Greek
+letter is slow to type. The option `Γ` of the formulas that depend on the longitudinal
+wavenumber is the exception.
+
+Tolerances are `rtol` and `atol`, and a cap on a count is `max_` followed by what it counts:
+`max_evals`, `max_halvings`, `max_elements`. These are the forms of the numerical packages of
+Julia, read without a glossary. An option passed on to a dependency keeps the keyword of that
+dependency: `maxevals` of the option `integral` is the keyword of QuadGK.
+
+A function that modifies one of its arguments ends in `!`, as the functions of Julia do:
+`to_buffer!`, `solve!`, `factorize!`.
 
 Within a module, one letter is one quantity: `p` and `q` are points, `a`, `b`, `r`, `t`,
 `w` and `h` are lengths, and `φ` and `span` are angles. Fields use the subscripts of
