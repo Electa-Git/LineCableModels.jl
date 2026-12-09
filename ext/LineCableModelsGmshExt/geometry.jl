@@ -1332,8 +1332,8 @@ inside one another at its arcs' ends, the larger first, with both fractions.
 
 Each terminal lists its skin: the curves around its metal, without those around a void. A
 void is a part of a passive region that the metal of the terminal encloses alone. It
-encloses no current, and no skin forms on its outline. Each conductor region gives its
-terminal and states which of its curves are of that skin.
+encloses no current, and no skin forms on its outline. Each conductor region states which
+of its curves are of the skin of its terminal.
 """
 function make_mesh(path::AbstractString, model::FieldModel,
         options::ComputationOptions{GmshBackend})
@@ -1520,7 +1520,6 @@ function make_mesh(path::AbstractString, model::FieldModel,
             println(io, "FEMConductor~{", i - 1, "} = ", Int(conductor), ";")
             conductor || continue
             println(io, "FEMConductorMaterial~{", i - 1, "} = ", material, ";")
-            println(io, "FEMConductorTerminal~{", i - 1, "} = ", owner[i] - 1, ";")
             owned = [strip for strip in geometry.strips if strip.region == i]
             println(io, "FEMConductorStrips~{", i - 1, "} = ", length(owned), ";")
             if !isempty(owned)

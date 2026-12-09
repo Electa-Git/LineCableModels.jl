@@ -141,9 +141,8 @@ bisect = "halve a bracket of a parameter where a predicate changes, to two param
 nouns = ["overrides", "field", "tags", "strand", "solid", "construction", "air", "scale",
     "geometry", "key", "point", "points", "buckets", "lines", "arcs", "elliptic_arcs", "ends",
     "curves", "breaks", "contacts", "loops", "surfaces", "patches", "strips", "outlines", "pockets",
-    "anchors", "faces", "compartments", "anchor", "section", "directory", "segments", "nodes",
+    "anchors", "faces", "compartments", "anchor", "section", "directory", "segments",
     "center", "process", "getdp", "gmsh", "mesh"]
-qualifiers = ["voltage"]
 
 [modules.LineCableModelsGmshExt.verbs]
 cut = "cut a circle of the geometry at angles so that every curve that ends there shares the point"
@@ -451,11 +450,10 @@ bisect = "the two parameters, adjacent in nominal value, between which a predica
 
 [register.LineCableModelsGmshExt.private]
 directory = "the run directory of a computation under .linecablemodels/fem; with a function first, as Julia's mktempdir(f), that function applied to it: its processes set up and its inputs written before, the rows of its samples joined and the Gmsh session given back after, and the directory removed unless kept"
-"voltage_nodes!" = "write the voltage sampling nodes into a mesh"
 setup_process = "set up the processes of a computation on its run directory: its folders, the native files, the refusal of an unavailable GetDP executable, and the Gmsh session taken, whose state before it returns"
 make_getdp = "write to the run directory the model data that Julia declares for the native files: the model under the controls of the computation, without a sample"
 make_mesh = "build the geometry of the cross-section in the Gmsh session and write to the run directory what Julia declares of it for the meshes: its physical groups"
-run_gmsh = "mesh the samples of a run with Gmsh: label them, form their numbers as command-line arguments, run the processes, refuse a sample whose mesh the native files refused, check each mesh and add its voltage sampling nodes; the meshes, each with its label, its frequency and its arguments"
+run_gmsh = "mesh the samples of a run with Gmsh: label them, form their numbers as command-line arguments, run the processes, refuse a sample whose mesh the native files refused and check each mesh; the meshes, each with its label, its frequency and its arguments"
 run_getdp = "solve the finite-element problem on the meshes of a run with GetDP: form the command lines, run the processes, and move the job files and logs to the run directory"
 "post_process!" = "fill the matrices that the caller gives from the job files of the samples of a run, each file checked, with the warnings of the layers and of the solver"
 OVERRIDES = "the table of the native expert controls: each native name with its default and its range"

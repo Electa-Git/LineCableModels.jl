@@ -3,8 +3,8 @@
 Per-unit-length line parameters of the eleven cable systems of this release, computed with the
 earth-return formula `:martins2026` and with FEM. The tests compare the package against them.
 
-One run of `2cb64e1b9`, of 2026-12-06, computed the FEM rows of the eleven cases of
-`test/references/problems.jl`.
+One run of 2026-12-09, on the tree of the commit that records them, computed the FEM rows of
+the eleven cases of `test/references/problems.jl`.
 
 The analytical rows come from `compute(problem, CoaxialFormulation())` at the 101 frequencies
 of the problem, computed at `2cb64e1b9`.

@@ -6,8 +6,9 @@ Write the native model data of `model` to `input/model_data.pro` of the run dire
 and permeability of the package.
 Write ``FEMCircleSegments=segments(τ)``, where ``τ=ConductorGeometryTolerance``.
 Use 17 significant digits for numbers and braces for numerical lists. Each region's mesh
-parameters come from `section`, and passive annuli from `model.layer`. The data have no
-frequency, and one file serves every frequency of the model.
+parameters come from `section`, and passive annuli from `model.layer`. Each conductor
+region gives its terminal. The data have no frequency, and one file serves every frequency
+of the model.
 
 A material group gives the name of its constitutive law as `MaterialConstitutive_<index>`.
 It gives the properties of its material as lists by group, and the writer writes them as
@@ -68,9 +69,17 @@ function make_getdp(path::AbstractString, model::FieldModel,
             offset += length(design.regions)
             println(io, "CableSizingRegions~{", k - 1, "}() = {", offset - 1, "};")
         end
-        sampling_tag = ("VOLTAGE_SAMPLING_NODES", TAGS.sampling_nodes)
+        for (t, terminal) in enumerate(system.terminals), i in terminal.regions
+
+            model.materials[model.material[i]].conductor || continue
+            println(io, "FEMConductorTerminal~{", i - 1, "} = ", t - 1, ";")
+        end
         for (name, tag) in (("AIR_EM", TAGS.air), ("EARTH_EM", TAGS.earth),
             ("AIR_PML", TAGS.air_pml), ("EARTH_PML", TAGS.earth_pml),
+            ("PASSIVE_CABLE", TAGS.passive), ("METAL", TAGS.conductors),
+            ("RECEIVER_CABLE", TAGS.receiver_cable), ("RECEIVER_WAVE", TAGS.receiver_wave),
+            ("RECEIVER_PML", TAGS.receiver_pml), ("CHARGE_EARTH", TAGS.charge_earth),
+            ("DIRECT_EARTH", TAGS.direct_earth), ("CHARGE_BOUNDARY", TAGS.charge_boundary),
             ("DOMAIN_PML", TAGS.pml), ("OUTBND_EM", TAGS.outer_boundary),
             ("OUTBND_ELE_AIR", TAGS.outer_air_boundary),
             ("OUTBND_ELE_REF", TAGS.outer_earth_boundary),
@@ -78,7 +87,6 @@ function make_getdp(path::AbstractString, model::FieldModel,
             ("INNER_PML_BND", TAGS.pml_inner_boundary),
             ("TERMINAL", TAGS.terminal_base + 1),
             ("TERMINAL_CONTOUR", TAGS.terminal_contour_base + 1),
-            sampling_tag,
             ("MEASUREMENT_LINE", TAGS.measurement_line_base + 1))
             println(io, name, " = ", @sprintf("%.17g", tag), ";")
         end
@@ -226,8 +234,7 @@ end
 $(TYPEDSIGNATURES)
 
 Mesh `samples` of `model` on the run directory at `path`, with at most `options.workers`
-Gmsh processes at once. Check each mesh and add its voltage sampling nodes in the Gmsh
-session of the caller. Leave each mesh under `mesh/` and its log under `logs/`.
+Gmsh processes at once. Check each mesh in the Gmsh session of the caller. Leave each mesh under `mesh/` and its log under `logs/`.
 
 A sample has the frequency `f` \\[Hz\\], the longitudinal wavenumber `Γ` \\[1/m\\] and the
 equivalent earth `earth` of the frequency. It also has the transverse wavenumbers `κ`
@@ -311,7 +318,6 @@ function run_gmsh(path::AbstractString, model::FieldModel, samples,
             "$(options.max_elements) elements for its mesh, log $log"))
         try
             validate(msh, model)
-            voltage_nodes!(msh, model)
         catch exception
             exception isa InterruptException && rethrow()
             tail = join(last(readlines(log), 20), '\n')
@@ -415,13 +421,12 @@ transverse wavenumbers writes their files. The native files evaluate
 ```math
 \\frac{\\partial P_{ij}}{\\partial\\Gamma^2} = P_{ij}', \\qquad
 \\frac{\\partial Z_{ij}}{\\partial\\Gamma^2} =
-    K_{ij}' - \\frac{V_i}{I_j} + P_{ij} + \\Gamma^2 P_{ij}',
+    K_{ij}' + P_{ij} + \\Gamma^2 P_{ij}',
 ```
 
-where ``I_j`` is the current of basis ``j`` \\[A\\] and ``V_i`` is the floating potential of
-terminal ``i`` divided by ``\\Gamma`` \\[V·m\\]. A prime denotes a quantity evaluated with
-the derivative of the solution of basis ``j`` in ``\\Gamma^2``. ``K_{ij}`` is the
-longitudinal drive \\[Ω/m\\], with ``Z_{ij} = K_{ij} + \\Gamma^2 P_{ij}``.
+where a prime denotes a quantity evaluated with the derivative of the solution of basis ``j``
+in ``\\Gamma^2``. ``K_{ij}`` is the longitudinal drive \\[Ω/m\\], with
+``Z_{ij} = K_{ij} + \\Gamma^2 P_{ij}``.
 
 # Arguments
 

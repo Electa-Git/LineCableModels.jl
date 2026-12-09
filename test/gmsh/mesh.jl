@@ -46,10 +46,6 @@ end
                 @testset "$case" for (case, (; model, run, path)) in runs
                     @test "FEMCircleSegments = 96;" in readlines(joinpath(run, "input", "model_data.pro"))
                     @test extension.validate(path, model) == path
-                    gmsh.model.add("mesh-counts")
-                    gmsh.merge(path)
-                    @test (0, 9002) in gmsh.model.getPhysicalGroups(0)
-                    gmsh.model.remove()
                 end
                 # The faults derive from the mesh of the cable of three sectors, whose
                 # terminals consist of several surfaces and whose regions take three materials.
@@ -65,14 +61,9 @@ end
                     # package writes a mesh: binary, version 4.1, with the curves of no
                     # physical group.
                     faults = (
-                        # The mesh loses its surfaces and the voltage sampling nodes in
-                        # them.
+                        # The mesh loses its surfaces.
                         function ()
-                            sampling = gmsh.model.getEntitiesForPhysicalGroup(
-                                0, tags.sampling_nodes)
-                            gmsh.model.removeEntities(
-                                [gmsh.model.getEntities(2);
-                                 [(0, e) for e in sampling]])
+                            gmsh.model.removeEntities(gmsh.model.getEntities(2))
                             return "mesh_dimension: $faulty has no surfaces"
                         end,
                         # An empty volume makes the mesh three-dimensional.

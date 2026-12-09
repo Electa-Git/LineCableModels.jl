@@ -15,7 +15,12 @@ const TAGS = (air = 1_001,
     conductors = 6_001,
     passive = 6_002,
     measurement_line_base = 7_000,
-    sampling_nodes = 9_002,
+    receiver_cable = 1_011,
+    receiver_wave = 1_012,
+    receiver_pml = 1_013,
+    charge_earth = 1_006,
+    direct_earth = 1_007,
+    charge_boundary = 2_006,
     material_base = 10_000)
 
 """

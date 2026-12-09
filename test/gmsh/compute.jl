@@ -315,8 +315,8 @@ using LineCableModels.Engine: GmshBackend
                 # On the build of record, the run folders under `.linecablemodels/fem` had
                 # paths of 134 to 179 characters.
                 # Across those runs, Z moved by at most 1.3e-11 of its modulus.
-                expected = [0.8824668201949857 + 15.018502628020377im,
-                    24.388617492896135 + 72.16073322854933im]
+                expected = [0.88508359111020452 + 15.01983809682225im,
+                    24.386208631787682 + 72.160934293557148im]
                 for k in 1:2
                     @test abs(result.Z[1, 1, k] - expected[k]) <= 1e-6 * abs(expected[k]) skip = !recorded
                 end
@@ -350,7 +350,7 @@ using LineCableModels.Engine: GmshBackend
                 @test abs(real(result.Z[1, 1, 1]) / resistance - 1) <= 2e-3
                 # The bound is the references' 1e-6 of the entry's modulus, on the build
                 # of record. That build gave the same digits in a second run.
-                expected = 0.11106855386436035 + 1.0273143370775615im
+                expected = 0.11107129473032816 + 1.0273456264052625im
                 @test abs(result.Z[1, 1, 2] - expected) <= 1e-6 * abs(expected) skip = !recorded
             end
         end

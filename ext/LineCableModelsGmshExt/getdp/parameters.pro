@@ -1,7 +1,10 @@
 // Shared real constants for exp(j omega t - Gamma z). Both native parsers
 // evaluate these expressions. Julia supplies physical inputs and controls, each within its range.
-// Size of the measurement lines relative to the exterior. No conductor-interior size law.
-MeasurementLineSizeFactor = .25;
+// Size of the measurement lines relative to the exterior. The gradient of a second-order logarithmic potential has
+// an error of (h/r)^2, and its energy of (h/r)^4. A panel of the four-point rule that a jump of the field cuts
+// contributes at most half its length times the jump. The factor is the power of two below 2 sqrt(tau), with
+// tau = ConductorGeometryTolerance, which matches the two errors.
+MeasurementLineSizeFactor = Min[1,2^Floor[Log[2*Sqrt[ConductorGeometryTolerance]]/Log[2]]];
 // The command line of a process gives its sample. FrequencyHz is the frequency [Hz]. GammaRe and GammaIm are the
 // real and the imaginary part of the longitudinal wavenumber [1/m]. EarthSigma [S/m], EarthEpsR and EarthMuR are
 // the conductivity, the relative permittivity and the relative permeability of the equivalent earth.
@@ -84,6 +87,33 @@ For cable In {0:NumCables-1}
 EndFor
 // Continued: a field that does not decay in the earth excites the air.
 If(Continued && FEMKappaA~{1} <= 0) FEMAirExcited = 1; EndIf
+// The voltage of a terminal is the integral of the transverse field along its measurement line, from infinite depth
+// to its metal. The field is E = b + grad(v), and two integrals of it are equal in exact arithmetic (voltage.pro).
+// The first integrates E along the line. The second integrates b alone and adds the potential v of the metal. The
+// first is the accurate one on a line that reaches its metal through the earth. There v is zero on the outline of
+// the charge patch of the cable, so that across the first layer of elements inside the patch the integral of b is
+// the potential that the field has at that outline, with an error of the first order in proportion to that
+// potential: most of the voltage of a bare conductor in the earth, and a small part of the voltage of an insulated
+// or an overhead one. The second is the accurate one on every other line. Such a line crosses the outlines of the
+// wires, the sectors and the layers of a cable where the points of its mesh do not lie, and E jumps there while b
+// does not. FEMFieldVoltage of a terminal is 1 for the first integral and 0 for the second. A terminal takes the
+// first when one of its regions is the outermost region of a cable in the earth. VoltageReadout = 0 gives the first
+// integral to every terminal, and VoltageReadout = 1 the second.
+FEMTracedTerminals = 0;
+For terminal In {0:NumTerminals-1}
+  FEMFieldVoltage~{terminal} = VoltageReadout == 0;
+EndFor
+If(VoltageReadout < 0)
+  For cable In {0:NumCables-1}
+    region = CableSizingRegions~{cable}(0);
+    If(CableY(cable) < 0 && Exists(FEMConductorTerminal~{region}))
+      FEMFieldVoltage~{FEMConductorTerminal~{region}} = 1;
+    EndIf
+  EndFor
+EndIf
+For terminal In {0:NumTerminals-1}
+  FEMTracedTerminals += !FEMFieldVoltage~{terminal};
+EndFor
 // Earth base-root length: true decay length or one wavelength, whichever is shorter.
 FEMEarthBaseLength = 2*Pi/FEMBaseMagnitude~{1};
 If(FEMBaseA~{1} > 0)
@@ -177,7 +207,9 @@ PmlPPWClampMin = 1; PmlPPWClampMax = 3;
 For medium In {0:1}
   FEMPmlPPWFactor~{medium} = PmlPPWClampMax;
   If(FEMKappaA~{medium} > 0) FEMPmlPPWFactor~{medium} = Min[PmlPPWClampMax,Max[PmlPPWClampMin,Sqrt[.1*FEMKappaMagnitude~{medium}/FEMKappaA~{medium}]]]; EndIf
-  FEMPmlPPW~{medium} = PmlPointsPerWavelength*FEMPmlPPWFactor~{medium}/MeshSizeFactor;
+  // A second-order quadrangle spans two intervals of the wave's interpolation. The variation of the stretch keeps
+  // the density of the quadrature.
+  FEMPmlPPW~{medium} = PmlPointsPerWavelength/(1+PmlQuadrangles)*FEMPmlPPWFactor~{medium}/MeshSizeFactor;
 EndFor
 // The rate is integrated over 250 samples at u = (1 - cos(pi i/250))/2, which refine toward the entry, where a
 // strong stretch rises, and toward the wall, where it diverges. The last sample stands 1e-12 inside the wall. The
@@ -270,7 +302,8 @@ FEMPmlTopLayers = FEMPmlEffectiveLayers~{1};
 FEMPmlBottomLayers = FEMPmlEffectiveLayers~{2};
 
 // Physical mesh targets.
-MeshBulk = MeshSizeFactor*FEMResolutionRadius/20;
+// An edge of a second-order element has two intervals between nodes.
+MeshBulk = MeshSizeFactor*FEMResolutionRadius/10;
 MeshGrowth = 1.2; MeshGrowthSlope = MeshSizeFactor*(MeshGrowth-1);
 MeshExteriorStart = 2*FEMResolutionRadius;
 MeshRemote = Min[ExteriorMeshSizeFactor*MeshBulk,MeshBulk+MeshGrowthSlope*Max[0,DomainHalfwidth-MeshExteriorStart]];

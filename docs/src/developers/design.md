@@ -486,15 +486,14 @@ Its files follow the steps of the computation. In `options.jl`, the record is va
 the table of native controls is defined. In `model.jl`, the field model of a problem is
 built: the material groups, the terminals and the medium of each cable. In `geometry.jl`,
 the Gmsh geometry is built through `draw`, and `physical.geo` is written. In `mesh.jl`, the
-native processes are run, `options.workers` at once, and a mesh is checked and given its
-voltage sampling nodes. In `getdp.jl`, the model data are written and the run directory of a
+native processes are run, `options.workers` at once, and a mesh is checked. In `getdp.jl`, the model data are written and the run directory of a
 computation is prepared. The samples of the computation are run there: each sample is one
 mesh by Gmsh and one solve by GetDP, whose primitive matrices are then read. In `result.jl`,
 the run directory of a problem is named, and its method of `solve!` meshes, solves and
 reduces the samples of a run. `modal.jl` contains the `compute` of `FEM` with modes and the
 methods of the loop of the modes. The result is built by the two `compute` methods.
 
-The native sources under `getdp/` are the library of the field problem: eight GetDP files
+The native sources under `getdp/` are the library of the field problem: eleven GetDP files
 and three Gmsh files. The folder `getdp/constitutive/` contains one file for each
 constitutive law of a material, named as the formula of the package. A run copies the
 library as it is, and the library defines each native expression and law once. Only the
