@@ -109,6 +109,20 @@ end
                     @test parse(Float64, chop(last(split(line, " = ")))) === Float64(number)
                 end
             end
+            # The measurement line of each wire is the vertical under its center up to its insulation,
+            # 1 mm thick, then the segment to the nearest point of its metal.
+            system = model.problem.system
+            for (t, at) in enumerate(system.placements)
+                x, y = map(("X", "Y")) do axis
+                    name = "FEMReceiver$axis~{$(t - 1)}()"
+                    line = only(filter(startswith(name), lines))
+                    list = match(r"= \{([^}]*)\}", line)[1]
+                    return parse.(Float64, split(list, ','))
+                end
+                radius = LineCableModels.BaseGeometry.support(system.designs[t].outer)
+                @test x ≈ [at.x, at.x] atol = 1e-12
+                @test y ≈ [at.y - radius, at.y - radius + 1.0e-3] atol = 1e-12
+            end
         end
     end
 
@@ -484,6 +498,22 @@ end
                     @test length(actual.entities[name]) == length(frozen.entities[name])
                     @test actual.entities[name] == frozen.entities[name]
                 end
+                # The measurement line of each terminal has an even number of points. All but the last
+                # lie on one vertical, in ascending order.
+                mkpath(joinpath(directory, "input"))
+                extension.make_getdp(directory, geometry.model, options)
+                lines = readlines(joinpath(directory, "input", "model_data.pro"))
+                for t in eachindex(problem.system.terminals)
+                    x, y = map(("X", "Y")) do axis
+                        name = "FEMReceiver$axis~{$(t - 1)}()"
+                        line = only(filter(startswith(name), lines))
+                        list = match(r"= \{([^}]*)\}", line)[1]
+                        return parse.(Float64, split(list, ','))
+                    end
+                    @test iseven(length(y))
+                    @test allequal(x[1:(end - 1)])
+                    @test issorted(y[1:(end - 1)])
+                end
                 mkpath(joinpath(directory, "input"))
                 extension.make_mesh(directory, FieldModel(problem, FEM()), options)
                 written = joinpath(directory, "input", "physical.geo")
@@ -535,14 +565,6 @@ end
                 end
                 @test isempty(differing)
                 @test largest <= 1e-12
-                for (name, values) in (("FEMReceiverX", [p.x for p in geometry.anchors]),
-                    ("FEMReceiverY", [p.y for p in geometry.anchors]),
-                    ("FEMReceiverMetalDimension", [p.dimension for p in geometry.anchors]))
-                    line = only(filter(line -> startswith(line, name * "()"), expected_lines))
-                    frozen_values = parse.(Float64, split(match(r"\{([^}]*)\}", line)[1], ','))
-                    @test length(values) == length(frozen_values)
-                    @test all(abs.(values .- frozen_values) .<= 1e-12)
-                end
             end
         finally
             gmsh.model.remove()
@@ -635,6 +657,10 @@ end
                 @test parse.(Int, split(match(r"\{([^}]*)\}", earth)[1], ',')) ==
                       geometry.pockets.earth
                 @test isempty(match(r"\{([^}]*)\}", air)[1])
+                # The outlines of the cables around the pocket are one physical curve.
+                contact = only(filter(contains("LCM/contact/"), lines))
+                @test parse.(Int, split(match(r"\{([^}]*)\}", contact)[1], ',')) ==
+                      reduce(vcat, [abs.(outline.curves) for outline in geometry.outlines])
             end
         finally
             gmsh.model.remove()
@@ -670,6 +696,8 @@ end
                                                  "Pockets()"), lines))
                     @test isempty(match(r"\{([^}]*)\}", line)[1])
                 end
+                # Cables in contact that enclose no pocket have no common physical curve.
+                @test !any(contains("LCM/contact/"), lines)
             end
         finally
             gmsh.model.remove()

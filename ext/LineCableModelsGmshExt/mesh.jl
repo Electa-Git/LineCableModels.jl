@@ -77,7 +77,7 @@ $(TYPEDSIGNATURES)
 
 Validate the two-dimensional mesh at `path` for `model` in the caller's initialized Gmsh
 session. Check the physical groups, material coverage, surface edge incidence, material
-and terminal ownership, and measurement lines with nodes outside the field support.
+and terminal ownership, and measurement lines whose nodes are nodes of the field.
 
 For each material, compare the area from element vertices with its regions' area
 \\[m²\\], within a relative tolerance of `1e-8` plus the chord allowance
@@ -121,7 +121,7 @@ function validate(path::AbstractString, model::FieldModel)
         ]
         for (i, label) in enumerate(model.label)
             name = @sprintf("LCM/measurement_line/%04d", i)
-            push!(expected, (1, TAGS.measurement_line_base + i, name))
+            push!(expected, (1, TAGS.measurement_line_base + 2i - 1, name))
             name = @sprintf("LCM/terminal/%04d/%s", i, label)
             push!(expected, (2, TAGS.terminal_base + i, name))
             name = @sprintf("LCM/terminal_contour/%04d", i)
@@ -251,13 +251,15 @@ function validate(path::AbstractString, model::FieldModel)
         end
         terminals == conductor_surfaces ||
             error("material_partition: $path has a conductor surface with no terminal owner")
-        for i in eachindex(model.label)
-            for curve in
-                gmsh.model.getEntitiesForPhysicalGroup(1, TAGS.measurement_line_base + i)
-                for block in last(gmsh.model.mesh.getElements(1, curve))
-                    isdisjoint(field_nodes, block) ||
-                        error("measurement_line: $path line $i shares field nodes")
-                end
+        for i in eachindex(model.label), part in (2i - 1, 2i)
+
+            tag = TAGS.measurement_line_base + part
+            (1, tag) in gmsh.model.getPhysicalGroups(1) || continue
+            for curve in gmsh.model.getEntitiesForPhysicalGroup(1, tag),
+                block in last(gmsh.model.mesh.getElements(1, curve))
+
+                issubset(block, field_nodes) ||
+                    error("measurement_line: $path line $i has a node off the field")
             end
         end
     finally

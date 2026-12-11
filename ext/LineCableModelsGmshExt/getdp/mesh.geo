@@ -1,5 +1,5 @@
 // Shared native mesh prescription. Every field uses current physical inputs.
-// Bound size-field integration work along curves, including floating measurement lines.
+// Bound size-field integration work along curves, including the measurement lines.
 Mesh.LcIntegrationPrecision = 1e-6;
 Mesh.MshFileVersion = 4.1; Mesh.Binary = 1; Mesh.SaveAll = 1;
 Mesh.MeshSizeMin = Min(MeshFine,Min(MeshWaveAir,MeshWaveEarth));
@@ -172,8 +172,8 @@ For medium In {0:1}
     FEMDistance = FEMNextField; FEMNextField += 1; Field[FEMDistance] = Distance;
     Field[FEMDistance].CurvesList = {FEMCableCurves()}; Field[FEMDistance].Sampling = 200;
     FEMSources() = {FEMDistance};
-    // The interface layer replaces the earth footprint wave-zone sources.
-    If(medium == 0 || !FEMEarthLayerActive)
+    // The band of the earth's layer (geometry.geo) replaces the earth footprint wave-zone sources.
+    If(medium == 0 || FEMBandDepth == 0)
     For cable In {0:NumCables-1}
       FEMWidth = FEMCableWaveFootprint~{cable};
       FEML = newp; Point(FEML) = {CableX(cable)-FEMWidth,0,0,MeshBulk};
@@ -192,7 +192,7 @@ For medium In {0:1}
     FEMWaveSurfaces() = {FEMSurfaces()};
     If(FEMMaxOrder==3)
       If(FEMOrder==3)
-        FEMWaveSurfaces() = {FEMEarthSurface};
+        FEMWaveSurfaces() = {FEMEarthSurface()};
         // On a uniform line the leading relative wavenumber errors of conforming
         // P2 and P3 are -(kh)^4/1440 and -(kh)^6/201600. Equating these
         // interpolation estimates gives (k h3)^6=140(k h2)^4.
@@ -219,12 +219,14 @@ For medium In {0:1}
     FEMInterfaceDistance = FEMNextField; FEMNextField += 1;
     Field[FEMInterfaceDistance] = Distance;
     Field[FEMInterfaceDistance].CurvesList = {FEMFiniteInterface()};
-    Field[FEMInterfaceDistance].Sampling = 1+Ceil(2*DomainHalfwidth/(FEMWave*MeasurementLineSizeFactor));
+    // A Distance field samples each curve at points 1/16 of the wave size apart: the distance it gives errs by at
+    // most 1/32 of that size.
+    Field[FEMInterfaceDistance].Sampling = 1+Ceil(16*2*DomainHalfwidth/FEMWave);
     For receiver In {0:NumTerminals-1}
       FEMRayDistance~{receiver} = FEMNextField; FEMNextField += 1;
       Field[FEMRayDistance~{receiver}] = Distance;
       Field[FEMRayDistance~{receiver}].CurvesList = {FEMReceiverEarthCurves~{receiver}()};
-      Field[FEMRayDistance~{receiver}].Sampling = 1+Ceil(DomainHalfwidth/(FEMWave*MeasurementLineSizeFactor));
+      Field[FEMRayDistance~{receiver}].Sampling = 1+Ceil(16*DomainHalfwidth/FEMWave);
     EndFor
     For cable In {0:NumCables-1}
       If(CableY(cable)<0)
@@ -233,9 +235,8 @@ For medium In {0:1}
         FEMResolved = Min(-CableY(cable),FEMCR+FEMReach/(2-FEMAirConductor));
         Call FEMTransferSize;
         For receiver In {0:NumTerminals-1}
-          FEMAnchor() = Point{FEMSamplingPoints(receiver)};
-          FEMRX = FEMAnchor(0);
-          FEMDY = Max(0,CableY(cable)-Min(0,FEMAnchor(1)));
+          FEMRX = FEMReceiverX~{receiver}(#FEMReceiverX~{receiver}()-1);
+          FEMDY = Max(0,CableY(cable)-Min(0,FEMReceiverY~{receiver}(#FEMReceiverY~{receiver}()-1)));
           FEMSeparation = Sqrt((CableX(cable)-FEMRX)^2+FEMDY^2);
           FEMResolved = Min(FEMSeparation,FEMCR+FEMReach);
           FEMSecond = FEMRayDistance~{receiver}; Call FEMTransferSize;
@@ -762,7 +763,7 @@ For strip In {0:FEMStrips-1}
   Transfinite Surface {FEMStripSurface~{strip}} = {FEMStripCorners~{strip}()} AlternateLeft;
 EndFor
 If(ThinLayerStrips) Call FEMLayerBoundaryTargets; EndIf
-// Floating measurement curves and neighbouring fields see the final shared counts.
+// The measurement lines and neighbouring fields see the final shared counts.
 For region In {0:NumPhysicalRegions-1}
   If(FEMConductor~{region})
     FEMContourSize = FEMTangential~{region};
@@ -781,8 +782,8 @@ For region In {0:NumPhysicalRegions-1}
       Else FEMContourSize = Min(FEMContourSize,FEMConductorArcLengths~{region}(arc)/(FEMCurveNodes~{FEMCurve}-1)); EndIf
     EndFor
     // Reuse the native transfinite contour spacing and exterior growth law.
-    // Boundary-size Extend fields are unavailable while floating 1D curves
-    // are meshed, so this target is declared from the same arc counts above.
+    // Boundary-size Extend fields are unavailable while the curves of the
+    // measurement lines are meshed, so this target is declared from the same arc counts above.
     FEMGroup = -1;
     For group In {0:FEMContourGroups-1}
       If(Abs(FEMContourGroupSize~{group}-FEMContourSize) <= 1e-12*FEMContourSize) FEMGroup = group; EndIf
@@ -858,7 +859,7 @@ For cable In {0:NumCables-1}
           // gives (h3/r)^6 = (h2/r)^4 in the region carrying cubic modes.
           FEMLocalAngular = FEMAngular^(2./3.);
           FEMLocalSlope = MeshGrowthSlope^(2./3.);
-          FEMRadialSurfaces() = {FEMEarthSurface};
+          FEMRadialSurfaces() = {FEMEarthSurface()};
         Else
           FEMRadialSurfaces() = {FEMAirSurfaces(),FEMChargeSurfaces(),FEMEarthPockets()};
         EndIf
@@ -889,55 +890,34 @@ For region In {0:NumPhysicalRegions-1}
     Field[FEMField].SurfacesList = {FEMRegionSurfaces~{region}()}; FEMBackground() += {FEMField};
   EndIf
 EndFor
-// Earth-normal skin resolution, independent of the horizontal footprint law.
-If(FEMEarthLayerActive)
-  FEMEarthLayer = FEMNextField; FEMNextField += 1; Field[FEMEarthLayer] = BoundaryLayer;
-  Field[FEMEarthLayer].CurvesList = {FEMFiniteInterface()};
-  Field[FEMEarthLayer].Size = MeshWaveEarth; // A source or receiver below the interface transmits through the entire
-  // layer. The forward and adjoint attenuations cancel along that path,
-  // so its normal size is the constant bulk wave target.
-  // On a normal step of length h0 the amplitude decays by exp(-alpha h0).
-  // P2 gradient interpolation gives a transfer error proportional to h^4.
-  // A continued transverse wave with no outward attenuation has zero
-  // attenuation budget for mesh growth in the normal direction.
-  FEMNormalBudget = Max(0,FEMKappaA~{1})*MeshWaveEarth;
-  For cable In {0:NumCables-1}
-    If(CableY(cable)<0)
-      // Until the path reaches machine precision its target stays constant.
-      // Beyond that point only its excess attenuation can be spent on growth.
-      FEMExcess = (2-FEMAirConductor)*FEMKappaA~{1}*(-CableY(cable)-CableRadius(cable))+Log(2^-52);
-      FEMNormalBudget = Min(FEMNormalBudget,Max(0,FEMExcess));
-    EndIf
-  EndFor
-  Field[FEMEarthLayer].Ratio = Exp(FEMNormalBudget/4);
-  Field[FEMEarthLayer].Thickness = FEMEarthLayerThickness; Field[FEMEarthLayer].Quads = 0;
-  FEMExcluded() = Surface{:}; FEMExcluded() -= {FEMEarthSurfaces()};
-  Field[FEMEarthLayer].ExcludedSurfacesList = {FEMExcluded()};
-  BoundaryLayer Field = FEMEarthLayer;
+// The curves of the measurement lines below the band of the earth's layer (geometry.geo) continue its rows: the size
+// at the depth d is the height h0 + (r - 1) d of a row, and beyond the layer's thickness it grows by MeshGrowthSlope
+// up to MeshRemoteEarth.
+If(FEMBandDepth > 0)
   // The interface projection of a point on a vertical receiver is a CAD seed.
   FEMInterfaceDistance = FEMNextField; FEMNextField += 1; Field[FEMInterfaceDistance] = Distance;
   Field[FEMInterfaceDistance].PointsList = {FEMInterfacePoints()};
   FEMLayerSize = FEMNextField; FEMNextField += 1; Field[FEMLayerSize] = MathEval;
-  Field[FEMLayerSize].F = Sprintf("Min(%.17g,%.17g+%.17g*Max(0,F%g-%.17g))",MeshRemoteEarth,MeshWaveEarth,MeshGrowthSlope,FEMInterfaceDistance,FEMEarthLayerThickness);
+  Field[FEMLayerSize].F = Sprintf("Max(%.17g+%.17g*Min(F%g,%.17g),Min(%.17g,%.17g+%.17g*Min(F%g,%.17g)+%.17g*Max(0,F%g-%.17g)))",
+    MeshWaveEarth,FEMLayerRatio-1,FEMInterfaceDistance,FEMBandDepth,
+    MeshRemoteEarth,MeshWaveEarth,FEMLayerRatio-1,FEMInterfaceDistance,FEMBandDepth,
+    MeshGrowthSlope,FEMInterfaceDistance,FEMBandDepth);
   FEMMeasurementSources~{1}() += {FEMLayerSize};
-  // The shared interface also refines the adjacent air triangles. Floating
-  // air lines must resolve that boundary neighbourhood without sizing surfaces.
+  // The shared interface also refines the adjacent air triangles. The lines in
+  // the air take the same size near the interface.
   FEMInterfaceLineSize = FEMNextField; FEMNextField += 1; Field[FEMInterfaceLineSize] = MathEval;
   Field[FEMInterfaceLineSize].F = Sprintf("Min(%.17g,%.17g+%.17g*F%g)",MeshRemoteAir,MeshWaveEarth,MeshGrowthSlope,FEMInterfaceDistance);
   FEMMeasurementSources~{0}() += {FEMInterfaceLineSize};
 EndIf
-// Floating curves sample the minimum of all exterior targets; these fields never
-// participate on surface entities. PML curves retain their transfinite law.
+// The curves of the measurement lines (geometry.geo) are meshed before the surfaces, when no Extend field of a
+// boundary gives a size. They take the minimum of the targets of the surfaces around them, declared here from the
+// same laws. The lines through the outer layers keep the transfinite law of the layers.
 For medium In {0:1}
   If(#FEMMeasurementPhysical~{medium}() > 0)
     FEMLocal = FEMNextField; FEMNextField += 1; Field[FEMLocal] = Min;
     Field[FEMLocal].FieldsList = {FEMMeasurementSources~{medium}()};
-    FEMHalf = FEMNextField; FEMNextField += 1; Field[FEMHalf] = Threshold;
-    Field[FEMHalf].InField = FEMLocal; Field[FEMHalf].DistMin = 0;
-    Field[FEMHalf].DistMax = MeshRemoteMax; Field[FEMHalf].SizeMin = 0;
-    Field[FEMHalf].SizeMax = MeasurementLineSizeFactor*MeshRemoteMax; Field[FEMHalf].Sigmoid = 0;
     FEMField = FEMNextField; FEMNextField += 1; Field[FEMField] = Restrict;
-    Field[FEMField].InField = FEMHalf; Field[FEMField].IncludeBoundary = 0;
+    Field[FEMField].InField = FEMLocal; Field[FEMField].IncludeBoundary = 0;
     Field[FEMField].CurvesList = {FEMMeasurementPhysical~{medium}()};
     FEMBackground() += {FEMField};
   EndIf

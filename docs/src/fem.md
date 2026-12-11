@@ -156,10 +156,25 @@ hierarchical functions are those of GetDP [Geuzaine2001](@cite).
 
 The charge patch of a buried cable of radius ``r`` is the part of the earth inside the circle
 of radius ``\sqrt{r(r + c)}`` around it, where ``c`` is the smaller of ``1/a_e`` and half
-the clear distance from the cable to the interface and to the other buried cables, and
+the clear distance ``g`` from the cable to the interface and to the other buried cables, and
 ``a_e`` is the real part of the transverse wavenumber of the earth, defined in the next
 section, with ``1/a_e`` omitted for ``a_e \leq 0``. Where two buried cables touch, the buried
-cables share one rectangular patch around them.
+cables share one rectangular patch around them. The outline of a patch has a point of the
+geometry where a measurement line crosses it, as described under
+[Line parameters from the fields](@ref).
+
+Buried cables whose outlines share a point are in contact, and round cables in contact can
+enclose a pocket of earth, as the three cables of a trefoil formation do. In the plane of the
+cross-section, the pocket joins the earth around the cables only at the contact points. The
+current that the cables inject into the pocket has no path of finite width there. With a
+potential at each node of the outlines, the conductance of the screens to the earth has no
+limit as the mesh becomes finer.
+
+The outlines of the cables around a pocket have one potential, as under a conducting film on
+their jackets. The pocket then has the potential of the earth around those cables. In
+``\mathbf E`` and in the correction ``p``, all nodes of those outlines have one coefficient.
+Cables around pockets that share a cable form one group. Cables that enclose no pocket keep
+the nodal potentials of their outlines.
 
 At a prescribed ``\Gamma = 0``, the axial equation contains no transverse unknown. The axial
 system is then solved first, and the transverse system after it with ``a`` as its source. Each
@@ -193,7 +208,7 @@ computed from the corrected field ``\mathbf e + \nabla_t p``.
 ## Line parameters from the fields
 
 The voltage of terminal ``i`` divided by ``\Gamma`` is the integral of the corrected field
-along a vertical line ``\ell_i``, from the outer boundary of the bottom layer
+along a line ``\ell_i``, from the outer boundary of the bottom layer
 to the metal of terminal ``i``. The line of a terminal in the air has a segment in each medium,
 split at the interface. With the excitation of column ``j``,
 
@@ -209,42 +224,52 @@ where ``U_i`` is the axial drive of terminal ``i`` in column ``j``, ``P`` is in 
 ``Z`` in Ω/m, and ``Y`` in S/m. The potential
 coefficients of the coaxial computation correspond to ``\mathrm{j}\omega P``. With
 these starting points, the voltage reference is that of `:martins2026`, infinite depth for every
-conductor. Each line is shifted horizontally by ``\min(10^{-5}, 0.01 d_i)`` m from the anchor of
-the terminal, where ``d_i`` is the least distance across the metal of the regions of the
-terminal, and the metal interiors do not contribute to the integral. The matrices are then reduced by bundling, Kron
-elimination and ideal transposition, as in the coaxial computation.
+conductor. The matrices are then
+reduced by bundling, Kron elimination and ideal transposition, as in the coaxial computation.
 
-The line integral is evaluated in one of two forms, equal for the exact fields. The first
-integrates the corrected field along the line by a Gauss rule of four points on each
-element of the line, the field of each point being evaluated in the element of the mesh that
-contains it. The second uses that ``\nabla_t v`` and ``\nabla_t p`` are exact differentials
-that vanish on the outer boundary, so that
+Outside the cables, the line ``\ell_i`` is the vertical through the middle of the outline of the
+cable of terminal ``i``, up to the point ``A_i`` where it enters that cable. The cable of a
+terminal is the first one that has metal of the terminal. A conductor that floats in the field
+of the earth is polarized by it, and the voltage between the conductor and a point under it
+changes in the first order with the abscissa of that point. On the vertical through the center
+of a round conductor that term vanishes, and the integral is the voltage that the theory of
+thin wires gives the conductor.
+
+The vertical runs from the outer boundary of the bottom layer to
+the point where it enters a cable, and from each point where it leaves a cable to the next
+point where it enters one. Inside the cables the line is the shortest chain of curves of the
+cross-section from each point where it enters a cable to the point where it leaves it, and from
+``A_i`` to the metal of the terminal. On the contour of a terminal ``\mathbf b`` vanishes and
+``v`` and ``p`` each have one coefficient, so that the field has no component along the contour.
+The chain crosses a metal from any point of its contour to any other. Cables whose outlines
+lie within the tolerance of the sum of their radii are in contact, and a part of the line
+between the outlines of two cables of one group in contact lies inside the cables.
+
+The line is a chain of edges of the mesh. The layers have a column at the abscissa of each line,
+and the points where a line enters and leaves a cable, crosses the outline of a charge patch and
+crosses the interface are points of the geometry ([Mesh](@ref)).
+
+With ``\mathbf e = \mathbf b + \nabla_t v``, where ``\mathbf b`` stands for the edge functions
+of the field in every medium, the integral over a part of the line between the points ``A``
+and ``B`` is
 
 ```math
-\int_{\ell_i} \left(\mathbf e + \nabla_t p\right) \cdot \mathrm{d}\boldsymbol\ell
-= V_i + D_i + \int_{\ell_i} \mathbf b \cdot \mathrm{d}\boldsymbol\ell,
+\int_A^B \left(\mathbf e + \nabla_t p\right) \cdot \mathrm{d}\boldsymbol\ell
+= (v + p)(B) - (v + p)(A) + \int_A^B \mathbf b \cdot \mathrm{d}\boldsymbol\ell.
 ```
 
-where ``\mathbf b`` stands for the edge functions of the field in every medium. The integral
-of ``\mathbf b`` is the trace on the line of a mass projection of ``\mathbf b`` on the regions
-that the line crosses, by a Gauss–Legendre rule of sixteen points on each element of the line.
-
-Each form has its own error. In the first, the gradient of the nodal functions is
-discontinuous across the element edges that the line crosses, and the field jumps at the
-outlines of the wires, the sectors and the layers of a cable, which the line crosses at
-points that are not its nodes. The second form takes the integral of the gradient exactly, as
-``V_i + D_i``. Its error comes from the curves where the representation of the field changes:
-the outline of a charge patch for a buried cable, and the interface for a cable in the air.
-The potential ``v`` is zero on these curves, and across the first layer of elements inside
-them the integral of ``\mathbf b`` is the potential that the field has there. The trace of
-``\mathbf b`` across that layer has an error of the first order in the points of the line, in
-proportion to that potential. That potential is small against the voltage of an insulated conductor and of a
-conductor in the air, which lies across the insulation or the air. For a bare conductor in the
-earth, it is the larger part of the voltage.
-
-A terminal takes the first form when one of its regions is the outermost region of
-a cable in the earth, and the second form otherwise. The override `VoltageReadout` replaces
-this rule: 0 gives the first form to every terminal and 1 the second.
+The left side is integrated along the edges of the line, by a Gauss rule of three points on
+each. On an edge, the components along it of ``\mathbf b``, of ``\nabla_t v`` and of
+``\nabla_t p`` are those of the functions of the edge and of its nodes, the same in every
+element that shares the edge. The rule integrates them exactly, and the integral is that of the
+discrete field. Outside the cables ``\mathbf b`` has the voltage of the earth and, at high
+frequency, of the air. Under the tree gauge, ``\mathbf b`` on an edge of the co-tree is the
+circulation of the field around the loop that the edge closes in the tree, and that loop can
+enclose the field of the earth. Across an insulation, the integral of ``\mathbf b`` is then a
+part of the mutual voltages of the terminals. The readout replaces no part of the line, inside
+the cables or outside them, by the difference of ``v + p`` between its ends. On the outlines of a
+group of buried cables around a pocket of earth, ``\mathbf b`` vanishes and ``v`` and ``p`` each
+have one coefficient, and the integral along a chain on them is zero.
 
 The transverse wavenumbers of the two media can be given in a sample, as described in the next
 section. The
@@ -283,10 +308,11 @@ the following from the sample, the materials and the geometry:
 | The axial system, then the transverse system, each complex symmetric | ``\Gamma = 0`` prescribed | `Γ` of the formulation |
 | One system of the axial and transverse unknowns | finite ``\Gamma``, or a sample with its transverse wavenumbers | `Γ`, `modes` |
 | Third-order functions of ``a`` in the earth | a cable lies in the earth | none |
-| Form of the voltage integral of a terminal | a region of the terminal is the outermost region of a cable in the earth | `VoltageReadout` |
 | Waves of the air resolved in the layers | a cable in the air, a buried cable within ``6/a_e`` of the interface, or ``a_e = 0`` | none |
 | One stretch for each half of a side layer | arguments of ``\kappa_a`` and ``\kappa_e`` more than about 168.5° apart | none |
+| One potential on the outlines of a group of buried cables | the cables enclose a pocket of earth | none |
 | Graded layer of a conductor | skin depth below the width of the conductor | `ConductorSkinDepths`, `ConductorSkinDepthElements` |
+| Rows of triangles in the earth under the interface | ``h_{w,e} < h_{r,e}`` and ``b \geq 2 h_{w,e}`` | none |
 
 The sections below define each criterion.
 
@@ -446,15 +472,20 @@ h_{3,e} = \min\left(h_{r,e}, \max\left(h_{w,e},
 at which the dispersion error of the third order, ``(|\kappa| h)^6/201600``, equals that of the
 second order, ``(|\kappa| h)^4/1440``, at ``h_{w,e}`` [Ainsworth2004](@cite).
 
-A mesh boundary layer on the earth side
-of the interface has the first size ``h_{w,e}`` and the thickness
-``\min(r_{d,e}, \frac{1}{2}\min_p(|y_p| - r_p - h_p))`` over the buried cables ``p``, with
-``h_p`` the target of the neighborhood of the cable. Its growth ratio is ``e^{B/4}``, where the
-budget ``B`` is the smaller of ``\max(0, a_e) h_{w,e}`` and, over the buried cables,
-``\max(0, 2 a_e (|y_p| - r_p) + \ln 2^{-52})``, with ``a_e`` in place of ``2 a_e`` when a cable
-lies in the air: the sizes grow by the attenuation that the path of a cable through the layer
-has beyond the rounding of double precision. The layer is used when
-``h_{w,e} < h_{r,e}`` and its thickness is at least ``2 h_{w,e}``.
+Under the interface, a band of the earth of depth ``b`` has rows of triangles whose heights grow
+from at most ``h_{w,e}`` by the ratio ``r = e^{B/4}``. Each row has the nodes of the interface
+above it, so that the elements are as long along the interface as the edges of the interface.
+The ``N = \lceil \ln(1 + b (r - 1)/h_{w,e}) / \ln r \rceil`` rows have the heights ``a r^k``,
+``k = 0, \ldots, N - 1``, with ``a = b (r - 1)/(r^N - 1)``, or ``N = \lceil b/h_{w,e} \rceil``
+rows of equal height for ``r = 1``. The depth of the band is
+``b = \min(t_e, D - h_{r,e}, s/2)``, with ``t_e = \min(r_{d,e}, \frac{1}{2}\min_p(|y_p| - r_p - h_p))``
+over the buried cables ``p``, ``h_p`` the target of the neighborhood of the cable, and ``s`` the
+depth of the top of the shallowest charge patch. The budget ``B`` is the smaller of
+``\max(0, a_e) h_{w,e}`` and, over the buried cables, ``\max(0, 2 a_e (|y_p| - r_p) + \ln 2^{-52})``,
+with ``a_e`` in place of ``2 a_e`` when a cable lies in the air: the heights grow by the
+attenuation that the path of a cable through the band has beyond the rounding of double
+precision. Along the walls of the earth below the band, the size grows from the last row to
+``h_{r,e}``. The band is used when ``h_{w,e} < h_{r,e}`` and ``b \geq 2 h_{w,e}``.
 
 Around each cable of radius ``r`` at the distance ``\varrho`` from its center, the size in the
 air and in the earth is also at most
@@ -548,6 +579,34 @@ sagitta of the arc of radius ``R`` with ``n`` elements per turn. A circular arc 
 with the graded layer, or with the strips described below, has at least
 ``\pi\sqrt{R/(2h_1)}`` elements per turn, for which ``s \leq h_1``.
 
+A cusp lies between two arcs that leave a tangent contact on the same side, as between two round
+wires that touch. The element at the tip of the cusp has an edge on each arc. On an arc of
+radius ``r``, a second-order edge of span ``\theta`` leaves the tangent of the contact by
+``\theta^3/32`` toward the center of the arc. Its chord leaves that tangent by ``\theta/2``.
+The corner of the element opens by the sum of the two departures when the centers lie on
+opposite sides of the tangent.
+
+Gmsh sets the midside node of an edge where the two halves of the edge have equal lengths. It
+measures a length from differences of the curve over ``10^{-8}`` of its parameter. On a piece
+of length ``r\theta`` whose coordinates have the spacing ``\varepsilon`` in double precision,
+the node lies within ``\varepsilon/(2\cdot 10^{-8}\,r\theta)`` of the span from its middle.
+The edge then turns at its end by up to twice that part of ``\theta``. The extension draws a
+piece that encloses a cusp as its chord when
+
+```math
+r\theta^3 \leq 3.2\cdot 10^{9}\,\varepsilon,
+```
+
+for which the turn of the edge can exceed ``\theta^3/32``. The corner at the tip then opens
+by ``\theta/2``. The chord replaces the piece only where it opens every such corner at the
+ends of the piece. A circle that touches the circle of the piece at an end lies outside it or
+encloses it. At each end that another circle touches, an arc of that circle runs beside the
+piece.
+
+A point of the geometry divides a circle where an arc of another circle touches or crosses it,
+and each such point is a node of the mesh. Where an outline draws only a part of a circle, as
+that of a round wire pressed by its group, the rest of the circle divides no other one.
+
 Ellipses have no strips.
 
 A round wire pressed by its group into a sector or another outline has the width and the
@@ -591,8 +650,21 @@ The interior of a conductor, inside the parallels where it has strips, has the t
 ``\min(2h, 2 m_h w / n_t)``, with ``m_h w/n_t`` for a conductor with strips. That target is at
 most ``4\pi m_h / (12\beta)`` when ``w / \delta \leq n_s``.
 
-The measurement lines are meshed at the exterior targets times
-``\min(1, 2^{\lfloor \log_2(2\sqrt\tau) \rfloor})``.
+The measurement lines are curves of the mesh. The outer layers and the band of the earth have a
+column at the abscissa of each line, whose side is the line. Elsewhere a line is a curve
+embedded in the earth, in a charge patch or in the air. Gmsh meshes the curves before the faces,
+before the sizes that the faces give their curves are known. A curve of a line has the smallest
+of the targets of the faces next to it, declared from the same laws. Below the band, the target
+of a curve at the depth ``d`` is also at most the height of a row continued,
+``h_{w,e} + (r - 1) \min(d, b)``, growing by ``0.2 m_h`` per unit of depth below ``b``.
+
+Inside the cables the curves of a line are curves of the cables. A hole of a passive region drawn
+as faces floats in the face when no chain of holes in contact joins it to the outer outline of
+the region. Such a hole gets a bridge when it encloses metal of a terminal absent from the joined
+holes. The bridge is a segment embedded in the face, on the ray from the centroid of the outer
+outline through the centroid of the hole, or straight down when the two coincide. It starts where
+the ray leaves the hole and ends on the next curve of the region. The curves that a bridge ends
+on are cut there, and the annuli around the hole have a spoke at its end.
 
 ## Modes
 

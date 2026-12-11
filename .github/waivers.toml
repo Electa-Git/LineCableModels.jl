@@ -252,3 +252,11 @@ file = "ext/LineCableModelsGmshExt/getdp/parameters.pro"
 text = "// The layers: 0 the side (air and earth), 1 the top (air), 2 the bottom (earth)."
 kind = "misfire"
 reason = "The rule read three comma-separated items after a colon as three parallel verb phrases, but the text is the key of a three-entry index, each item a layer number followed by its noun phrase and medium, with no verb."
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.CataphoricForecasting"
+file = "ext/LineCableModelsGmshExt/geometry.jl"
+text = "Two arcs that leave a tangent contact on the same side enclose a cusp."
+kind = "misfire"
+reason = "The rule read a sentence-initial count as a lead-in to a list, but the sentence defines a cusp, which two arcs enclose by the geometry of a tangent contact, and no enumeration follows it."

@@ -33,8 +33,7 @@ using LineCableModels.Engine: GmshBackend
         MumpsErrorAnalysis = 2,
         MumpsRefinementMax = 0,
         MumpsBackwardErrorTolerance = 1e-9,
-        ThinLayerStrips = 1,
-        VoltageReadout = -1)
+        ThinLayerStrips = 1)
     @test defaults(GmshBackend, FEM).overrides == native
 
     options = ComputationOptions(GmshBackend, FEM; overrides = (PmlSideLayers = 48,))

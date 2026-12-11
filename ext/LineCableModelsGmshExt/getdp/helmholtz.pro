@@ -37,25 +37,32 @@ Group {
   EarthPml = Region[{EARTH_PML}];
   Terminals = Region[{}];
   TerminalContours = Region[{}];
+  // The measurement line of each terminal, edges of the mesh, and all of them (voltage.pro). Its curves inside the
+  // cables that run against it are a region of their own.
   MeasurementLines = Region[{}];
-  // The lines of the terminals whose voltage takes the potential of the metal (parameters.pro).
-  TracedLines = Region[{}];
 
   For t In {1:NumTerminals}
     Terminal~{t} = Region[{(TERMINAL + t - 1)}];
     TerminalContour~{t} = Region[{(TERMINAL_CONTOUR + t - 1)}];
-    MeasurementLine~{t} = Region[{(MEASUREMENT_LINE + t - 1)}];
+    MeasurementAlong~{t} = Region[{(MEASUREMENT_LINE + 2*t - 2)}];
+    MeasurementAgainst~{t} = Region[{(MEASUREMENT_LINE + 2*t - 1)}];
+    MeasurementLine~{t} = Region[{MeasurementAlong~{t}, MeasurementAgainst~{t}}];
     MeasurementLines += Region[{MeasurementLine~{t}}];
-    If(!FEMFieldVoltage~{t-1}) TracedLines += Region[{MeasurementLine~{t}}]; EndIf
     Terminals += Region[{Terminal~{t}}];
     TerminalContours += Region[{TerminalContour~{t}}];
+  EndFor
+  // The outlines of the buried cables in contact around a pocket of earth, one region per group of such cables.
+  // The first cable of a group gives its number. A cable around no pocket has no such region.
+  Contacts = Region[{}];
+  For k In {1:NumCables}
+    Contacts += Region[{(CONTACT + k - 1)}];
   EndFor
   Sur_Dirichlet_Mag = Region[{OUTBND_EM}];
   Sur_Dirichlet_Ele = Region[{OUTBND_EM}];
   // Complete the gauge tree on every conductor and outer boundary with prescribed bt circulation.
   // Omitting the electrode contours would constrain physical loop degrees of
   // freedom also to the potential gauge.
-  GaugeBoundary = Region[{Sur_Dirichlet_Mag, TerminalContours}];
+  GaugeBoundary = Region[{Sur_Dirichlet_Mag, TerminalContours, Contacts}];
 }
 
 Include "materials.pro";
@@ -74,10 +81,8 @@ Group {
   ChargeMedia = Region[{DomainCC,CHARGE_EARTH}];
   // The earth whose edge functions represent the whole field.
   ConductingEarth = Region[{DIRECT_EARTH,EarthPml}];
-  // The surfaces that the lines of the traced terminals cross (geometry.geo), and the same with the metal.
-  ReceiverMedia = Region[{RECEIVER_CABLE,RECEIVER_WAVE,RECEIVER_PML}];
-  ReceiverSearch = Region[{ReceiverMedia,ConductorMaterialRegions}];
-  EvaluationMedia = Region[{Domain_Mag,Terminals,CHARGE_EARTH,DIRECT_EARTH,DOMAIN_PML,PASSIVE_CABLE,METAL,ReceiverMedia}];
+  // The edges of the measurement lines are in the support of the fields that the voltage reads (voltage.pro).
+  EvaluationMedia = Region[{Domain_Mag,Terminals,CHARGE_EARTH,DIRECT_EARTH,DOMAIN_PML,PASSIVE_CABLE,METAL,MeasurementLines}];
   ExcitationRegions = Region[{DomainMedia_Ele,Terminals}];
   // The earth whose functions are of the third order: the wave of a buried cable crosses it.
   If(FEMBuried)
@@ -85,7 +90,7 @@ Group {
   Else
     PhaseEarth = Region[{}];
   EndIf
-  ChargeBoundary = Region[{CHARGE_BOUNDARY,TerminalContours}];
+  ChargeBoundary = Region[{CHARGE_BOUNDARY,TerminalContours,Contacts}];
 }
 
 Function {
@@ -122,7 +127,8 @@ Constraint {
   }
   { Name FEMTransverseBoundary; Type Assign;
     Case { { Region Sur_Dirichlet_Mag; Value 0.; }
-           { Region TerminalContours; Value 0.; } }
+           { Region TerminalContours; Value 0.; }
+           { Region Contacts; Value 0.; } }
   }
   { Name FEMTransverseGauge; Type Assign;
     Case {
@@ -170,10 +176,11 @@ FunctionSpace {
   // The space of the transverse field has the edge functions of b and the gradients of the nodal functions of v.
   { Name Hcurl_E; Type Form1;
     BasisFunction {
-      { Name se; NameOfCoef be; Function BF_Edge;
-        Support EvaluationMedia; Entity EdgesOf[ConductingEarth]; }
+      // The functions of b, sec, se, sfa and sfb, are the first of the space: voltage.pro reads them by those places.
       { Name sec; NameOfCoef bc; Function BF_Edge;
         Support EvaluationMedia; Entity EdgesOf[ChargeMedia, Not ConductingEarth]; }
+      { Name se; NameOfCoef be; Function BF_Edge;
+        Support EvaluationMedia; Entity EdgesOf[ConductingEarth]; }
       // Interior circulation functions complete the rotational part of the element.
       { Name sfa; NameOfCoef bfa; Function BF_Edge_3F_a;
         Support EvaluationMedia; Entity FacetsOf[DomainMedia_Ele, Not PassiveMaterialRegions]; }
@@ -190,15 +197,21 @@ FunctionSpace {
         Support EvaluationMedia; Entity FacetsOf[PhaseEarth]; }
       { Name se3; NameOfCoef ve3; Function BF_GradNode_3E;
         Support EvaluationMedia; Entity EdgesOf[PhaseEarth, Not {CHARGE_EARTH,Air,EarthPml,Terminals,PassiveMaterialRegions}]; }
-      { Name sn; NameOfCoef vn; Function BF_GradNode; Support EvaluationMedia; Entity NodesOf[ChargeMedia, Not {ConductingEarth,Terminals}]; }
+      { Name sn; NameOfCoef vn; Function BF_GradNode; Support EvaluationMedia; Entity NodesOf[ChargeMedia, Not {ConductingEarth,Terminals,Contacts}]; }
       // All the metal of a terminal has the coefficient vf.
       { Name sf; NameOfCoef vf; Function BF_GradGroupOfNodes; Support EvaluationMedia; Entity GroupsOfNodesOf[Terminals]; }
+      // Jackets in contact close a pocket of earth that joins the earth outside at the contact points alone. The
+      // current of the pocket has no path of finite width there. The outlines of the cables of one group have one
+      // potential, as under a conducting film on the jackets. The pocket then has the potential of the earth
+      // around the group.
+      { Name sk; NameOfCoef vk; Function BF_GradGroupOfNodes;
+        Support EvaluationMedia; Entity GroupsOfNodesOf[Contacts]; }
       { Name sn2; NameOfCoef vn2; Function BF_GradNode_2E;
         Support EvaluationMedia; Entity EdgesOf[ConductingEarth, Not Terminals]; }
     }
     GlobalQuantity { { Name V; Type AliasOf; NameOfCoef vf; } }
     SubSpace {
-      { Name circulation; NameOfBasisFunction {se,sec,sfa,sfb}; }
+      { Name circulation; NameOfBasisFunction {sec,se,sfa,sfb}; }
     }
     Constraint {
       { NameOfCoef bc; EntityType EdgesOf; NameOfConstraint FEMTransverseBoundary; }

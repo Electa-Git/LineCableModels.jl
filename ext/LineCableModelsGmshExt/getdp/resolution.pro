@@ -2,8 +2,7 @@
 //
 // The factors of the first column serve every other column and every derivative. A finite Gamma or a continued
 // solve has one system for the axial and the transverse unknowns. A prescribed Gamma = 0 has two, each complex
-// symmetric (helmholtz.pro). The correction of the charge (charge.pro) and the copy of the circulation field
-// (voltage.pro) follow each solve.
+// symmetric (helmholtz.pro). The correction of the charge (charge.pro) follows each solve.
 
 RawJobDirectory = StrCat[RawDirectory, "/jobs"];
 
@@ -34,21 +33,8 @@ Test[$FEMFirstSolve]{
 }
 Return
 
-// The outputs of the solution in hand: the quantities of each terminal, and the circulation along the line of
-// each traced terminal. The system of the copy is not symmetric and takes the LU factors at every Gamma.
+// The outputs of the solution in hand: the quantities of each terminal.
 Macro FEMStore
-If(FEMTracedTerminals)
-  SetGlobalSolverOptions[FEMSolverOptions];
-  Test[$FEMFirstCopy]{
-    Generate[Copied]; Solve[Copied]; Evaluate[$FEMFirstCopy = 0];
-  }{
-    GenerateRHSGroup[Copied, ReceiverMedia]; SolveAgain[Copied];
-  }
-  If(!FiniteGamma && !Continued)
-    SetGlobalSolverOptions[StrCat[FEMSolverOptions," -pc_type cholesky -pc_factor_mat_solver_type mumps"]];
-  EndIf
-  PostOperation[FEMStoreTraced];
-EndIf
 PostOperation[FEMStoreMetal];
 Return
 
@@ -60,9 +46,6 @@ Else
 { Name Axial; NameOfFormulation Magnetic; Type Complex; }
 { Name Sys_FEM; NameOfFormulation FEM_Helmholtz_2D; Type Complex; OriginSystem Axial; }
 { Name Correct; NameOfFormulation ChargeCorrection; Type Complex; OriginSystem {Axial,Sys_FEM}; }
-EndIf
-If(FEMTracedTerminals)
-{ Name Copied; NameOfFormulation CopyField; Type Complex; OriginSystem Sys_FEM; }
 EndIf
 Return
 
@@ -82,7 +65,6 @@ Macro FEMScan
         File StrCat[RawJobDirectory,Sprintf["/pml-s%04g.tsv",SampleIndex]]];
       If(!FiniteGamma && !Continued) InitSolution[Axial]; EndIf
       InitSolution[Sys_FEM]; InitSolution[Correct];
-      If(FEMTracedTerminals) InitSolution[Copied]; Evaluate[$FEMFirstCopy = 1]; EndIf
       Evaluate[$FEMSampleIndex = SampleIndex];
       Evaluate[$FEMFrequencyHz = FrequencyHz];
       SetTimeStep[1];
@@ -125,11 +107,9 @@ Resolution {
 }
 
 PostProcessing {
-  // The quantities of a terminal are its axial drive, its potential and its correcting voltage.
+  // The quantity of a terminal is its axial drive.
   { Name FEMMetal; NameOfFormulation ChargeCorrection; NameOfSystem Correct;
     PostQuantity {
-      { Name correction; Value { Term { [{D}]; In DomainCWithI; } } }
-      { Name potential; Value { Term { [{V}]; In DomainCWithI; } } }
       { Name ReZ; Value { Term { [-Re[{U}/UnitSource]]; In DomainCWithI; } } }
       { Name ImZ; Value { Term { [-Im[{U}/UnitSource]]; In DomainCWithI; } } }
     }
@@ -142,31 +122,14 @@ PostOperation {
     Operation { For t In {1:NumTerminals}
       Print[ReZ, OnRegion Terminal~{t}, File "", StoreInVariable $FEMDriveRe~{t}];
       Print[ImZ, OnRegion Terminal~{t}, File "", StoreInVariable $FEMDriveIm~{t}];
-      Print[correction, OnRegion Terminal~{t}, File "", StoreInVariable $FEMCorrection~{t}];
-      Print[potential, OnRegion Terminal~{t}, File "", StoreInVariable $FEMPotential~{t}];
     EndFor }
   }
-If(FEMTracedTerminals)
-  { Name FEMStoreTraced; NameOfPostProcessing FEMTraced;
-    LastTimeStepOnly 1; Format Table; NoMesh 1;
-    Operation { For t In {1:NumTerminals}
-      If(!FEMFieldVoltage~{t-1})
-        Print[circulation, OnRegion MeasurementLine~{t}, File "", StoreInVariable $FEMCirculation~{t}];
-      EndIf
-    EndFor }
-  }
-EndIf
 }
 
-// The voltage of the response terminal per unit current, from the solution in hand, in $FEMLineRe and $FEMLineIm
-// (voltage.pro).
+// The voltage of the response terminal per unit current, from the solution in hand, in $FEMLineRe and $FEMLineIm:
+// the integral along its measurement line, from infinite depth to its metal (voltage.pro).
 Macro FEMVoltage
-  If(FEMFieldVoltage~{response_terminal-1})
-    Print[voltage[MeasurementLine~{response_terminal}], OnGlobal, File "", StoreInVariable $FEMVoltage];
-  Else
-    Print[{$FEMVoltage = $FEMCirculation~{response_terminal}+$FEMPotential~{response_terminal}+$FEMCorrection~{response_terminal}},
-      Format "%g", File ""];
-  EndIf
+  Print[voltage[MeasurementLine~{response_terminal}], OnGlobal, File "", StoreInVariable $FEMVoltage];
   Print[{$FEMLineRe = Re[$FEMVoltage]/UnitSource, $FEMLineIm = Im[$FEMVoltage]/UnitSource}, Format "%g %g", File ""];
 Return
 

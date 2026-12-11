@@ -18,8 +18,8 @@ using IntervalSets: ClosedInterval, leftendpoint, rightendpoint
 
 export Placement, area, perimeter, centroid, support, distance
 public Segment, Arc, EllipticArc, Curve, Contour, turn, parallel, clearance, dimension,
-       direction, lowest, draw, overlap, vertex, apsides, winding, moment, istangent,
-       power_diagram
+       direction, lowest, draw, overlap, vertex, stationary, apsides, winding, moment,
+       istangent, power_diagram
 
 include("placement.jl")
 include("contour.jl")

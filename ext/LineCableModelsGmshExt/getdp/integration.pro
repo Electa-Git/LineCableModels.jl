@@ -4,8 +4,6 @@ Function {
   MassRule[Region[{AIR_PML,EARTH_PML}]] = 1;
   MassRule[Region[{EARTH_EM}]] = 2;
   VolumeRule[All] = 0;
-  VolumeRule[Region[{RECEIVER_PML}]] = 1;
-  VolumeRule[Region[{RECEIVER_WAVE}]] = 2;
   VolumeRule[Region[{AIR_PML, EARTH_PML}]] = 1;
   VolumeRule[Region[{AIR_EM, EARTH_EM}]] = 2;
 }
@@ -64,23 +62,12 @@ Integration {
       }
     }
   }
-  // The integral of the field along a measurement line (voltage.pro).
+  // The integral along a measurement line (voltage.pro). On a straight edge the tangential component of a function
+  // of the third order is a polynomial of the third order, which three points integrate exactly.
   { Name I2;
     Case {
       { Type Gauss;
-        Case { { GeoElement Line; NumberOfPoints 4; } { GeoElement Line2; NumberOfPoints 4; } }
-      }
-    }
-  }
-  // The trace of the circulation field on a measurement line (voltage.pro). An element of the line crosses edges of
-  // the two-dimensional mesh, where the tangential field along the line jumps, and the rule has no point on them. On the
-  // mesh of the three cores in a steel pipe at 10 MHz, the admittances changed by 1.377, 0.203 and 0.326 of the
-  // references' bound between 4 and 8, 8 and 16, and 16 and 32 points. Sixteen is the first of these rules whose
-  // two neighbours differ from it by less than the bound.
-  { Name TracedLine;
-    Case {
-      { Type GaussLegendre;
-        Case { { GeoElement Line; NumberOfPoints 16; } { GeoElement Line2; NumberOfPoints 16; } }
+        Case { { GeoElement Line; NumberOfPoints 3; } { GeoElement Line2; NumberOfPoints 3; } }
       }
     }
   }

@@ -17,19 +17,26 @@ analytical formulas.
 - A circular arc of a conductor has enough elements to keep its sagitta within the first layer
   of elements along the contour. The internal impedance of a thin magnetic wire is then
   resolved at high frequencies.
+- Where two circular arcs touch, a piece of an arc too short for Gmsh to place its midside
+  node is drawn as its chord. The curved element at the tip of the cusp between the two arcs
+  is then valid, as in a core of segments whose rounded corners touch.
+- A circle of the geometry is divided only where an arc of another circle meets it. The part
+  of a circle that pressing removes from a round wire divides no other circle. Pieces of some
+  nanometers between such divisions left curved elements that Gmsh could not make valid.
 - The voltage of a terminal is the integral of the transverse field along its measurement
-  line. GetDP first corrects that field for its residual of Gauss's law. The mesh has no
-  voltage sampling nodes.
+  line. GetDP first corrects that field for its residual of Gauss's law. Outside the cables,
+  the line is the vertical under the middle of the cable of the terminal. Inside the cables,
+  it is the shortest chain of curves of the cross-section through them, up to the metal of the
+  terminal. The whole line is a chain of edges of the mesh, and GetDP integrates the field
+  along those edges.
 - The admittance matrix of the reference cable with a sheath and an armor is symmetric. In 0.1.0
   two of its entries differed.
 
-### Added
-
-- The native control `VoltageReadout` of `overrides` selects the form of the voltage integral
-  of every terminal. By default, the rule of the page selects the form of each terminal.
-
 ### Changed
 
+- The outlines of buried cables in contact around a pocket of earth have one potential. The
+  pocket joins the earth around the cables only at the contact points. In 0.1.0, the
+  conductance of the screens of such cables to the earth grew with every refinement of the mesh.
 - The FEM rows of the eleven systems of `test/references/problems.jl` are computed with this
   release. The admittances of the cables with stranded cores, sectors or armor wires differ most
   from those of 0.1.0.

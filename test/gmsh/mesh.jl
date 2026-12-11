@@ -182,16 +182,17 @@ end
                             return "material_partition: $faulty has a conductor " *
                                    "surface with no terminal owner"
                         end,
-                        # The first measurement line gains an element on two nodes of the
-                        # field.
+                        # The first measurement line gains an element on a node of no element
+                        # of the field.
                         function ()
                             curve = first(gmsh.model.getEntitiesForPhysicalGroup(
                                 1, tags.measurement_line_base + 1))
-                            surface = first(gmsh.model.getEntitiesForPhysicalGroup(
-                                2, tags.terminal_base + 1))
-                            nodes = only(gmsh.model.mesh.getElements(2, surface)[3])
-                            gmsh.model.mesh.addElementsByType(curve, 1, Int[], nodes[1:2])
-                            return "measurement_line: $faulty line 1 shares field nodes"
+                            node = Int(gmsh.model.mesh.getMaxNodeTag()) + 1
+                            first_node = first(gmsh.model.mesh.getNodes(1, curve, true)[1])
+                            gmsh.model.mesh.addNodes(1, curve, [node], [0.0, 0.0, 0.0])
+                            gmsh.model.mesh.addElementsByType(curve, 1, Int[],
+                                [Int(first_node), node])
+                            return "measurement_line: $faulty line 1 has a node off the field"
                         end)
                     for (name, value) in
                         (("Mesh.Binary", 1), ("Mesh.SaveAll", 1),

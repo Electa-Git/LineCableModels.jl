@@ -20,6 +20,9 @@ The data of the air are its conductivity \\[S/m\\], its relative permittivity an
 relative permeability \\[dimensionless\\]. They come from the first layer of the earth model.
 Coordinates and lengths are in \\[m\\].
 
+Each terminal gives the points of its measurement line, `model.receivers`, as
+`FEMReceiverX_<t>` and `FEMReceiverY_<t>`.
+
 The data are the same for every sample of a run. Each process gets the frequency, the
 wavenumbers and the equivalent earth of its sample on its command line. Return `path`.
 """
@@ -54,6 +57,12 @@ function make_getdp(path::AbstractString, model::FieldModel,
             numbers = [@sprintf("%.17g", Float64(number)) for number in entries]
             println(io, name, "() = {", join(numbers, ", "), "};")
         end
+        for (t, vertices) in enumerate(model.receivers)
+            for (name, coordinate) in (("FEMReceiverX", 1), ("FEMReceiverY", 2))
+                numbers = [@sprintf("%.17g", point[coordinate]) for point in vertices]
+                println(io, name, "~{", t - 1, "}() = {", join(numbers, ", "), "};")
+            end
+        end
         println(io, "NumPhysicalRegions = ", @sprintf("%.17g", length(system.regions)), ";")
         for i in eachindex(system.regions)
             s = section(model, i, controls)
@@ -77,8 +86,7 @@ function make_getdp(path::AbstractString, model::FieldModel,
         for (name, tag) in (("AIR_EM", TAGS.air), ("EARTH_EM", TAGS.earth),
             ("AIR_PML", TAGS.air_pml), ("EARTH_PML", TAGS.earth_pml),
             ("PASSIVE_CABLE", TAGS.passive), ("METAL", TAGS.conductors),
-            ("RECEIVER_CABLE", TAGS.receiver_cable), ("RECEIVER_WAVE", TAGS.receiver_wave),
-            ("RECEIVER_PML", TAGS.receiver_pml), ("CHARGE_EARTH", TAGS.charge_earth),
+            ("CHARGE_EARTH", TAGS.charge_earth),
             ("DIRECT_EARTH", TAGS.direct_earth), ("CHARGE_BOUNDARY", TAGS.charge_boundary),
             ("DOMAIN_PML", TAGS.pml), ("OUTBND_EM", TAGS.outer_boundary),
             ("OUTBND_ELE_AIR", TAGS.outer_air_boundary),
@@ -87,7 +95,8 @@ function make_getdp(path::AbstractString, model::FieldModel,
             ("INNER_PML_BND", TAGS.pml_inner_boundary),
             ("TERMINAL", TAGS.terminal_base + 1),
             ("TERMINAL_CONTOUR", TAGS.terminal_contour_base + 1),
-            ("MEASUREMENT_LINE", TAGS.measurement_line_base + 1))
+            ("MEASUREMENT_LINE", TAGS.measurement_line_base + 1),
+            ("CONTACT", TAGS.contact_base + 1))
             println(io, name, " = ", @sprintf("%.17g", tag), ";")
         end
         for (name, key) in (("MaterialRegionTags", :tag),

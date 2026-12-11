@@ -15,9 +15,7 @@ const TAGS = (air = 1_001,
     conductors = 6_001,
     passive = 6_002,
     measurement_line_base = 7_000,
-    receiver_cable = 1_011,
-    receiver_wave = 1_012,
-    receiver_pml = 1_013,
+    contact_base = 8_000,
     charge_earth = 1_006,
     direct_earth = 1_007,
     charge_boundary = 2_006,
@@ -82,6 +80,24 @@ struct FieldModel{T <: Real, P <: LineParametersProblem{T}}
     center::T
     "Smallest radius of the cable outlines, used to size CAD points \\[m\\]."
     scale::T
+    """
+    The points of the measurement line of each terminal after its start at infinite depth
+    \\[m\\], in pairs. A pair starts where the line enters a cable and ends where it leaves
+    it, and the last pair ends on the metal of the terminal. Outside the cables the line is
+    the vertical through the middle of the outline of the first cable that has metal of the
+    terminal. Inside them it is a chain of curves of the cables, from the first point of each
+    pair to the second, or to the metal of the terminal for the last.
+
+    The vertical is cut where it meets the outlines of the cables, at their `stationary`
+    pairs. Cuts nearer than the `tolerance` of the `support` of that outline are one cut, and
+    a stretch between two cuts lies in a cable when its middle does. Cables touch where the
+    distance of their centers exceeds the sum of their `support` radii by at most the
+    `tolerance` of that sum, and touching cables form groups. A stretch between the outlines
+    of two cables of one group lies in the cables. Inside its own cable the line ends at the
+    point of the metal of the terminal nearest to where it enters, or there when that point
+    is on the metal.
+    """
+    receivers::Vector{Vector{NTuple{2, Float64}}}
 
     @doc """
     $(TYPEDSIGNATURES)
@@ -167,8 +183,70 @@ struct FieldModel{T <: Real, P <: LineParametersProblem{T}}
         center = convert(T, sum(at.x for at in problem.system.placements) /
                             length(problem.system.placements))
         scale = convert(T, minimum(design -> support(design.outer), problem.system.designs))
+        system = problem.system
+        outlines = [Contour(resolve(at, design.outer))
+                    for (at, design) in zip(system.placements, system.designs)]
+        radii = [support(design.outer) for design in system.designs]
+        group = collect(eachindex(outlines))
+        for k in eachindex(outlines), l in (k + 1):length(outlines)
+
+            a, b = system.placements[k], system.placements[l]
+            hypot(a.x - b.x, a.y - b.y) - radii[k] - radii[l] <=
+            tolerance(radii[k] + radii[l]) || continue
+            group[group .== group[l]] .= group[k]
+        end
+        low = minimum(outline -> -support(outline, 3π / 2), outlines) - scale
+        ends = cumsum([length(design.regions) for design in system.designs])
+        receivers = map(system.terminals) do terminal
+            metal = [i for i in terminal.regions if materials[material[i]].conductor]
+            k = searchsortedfirst(ends, first(metal))
+            own = outlines[k]
+            x = (support(own, 0) - support(own, π)) / 2
+            line = Segment((x, low), (x, support(own, π / 2)))
+            ε = tolerance(support(own))
+            crossings = sort!([(line(1)[2], k);
+                               [(line(s)[2], c)
+                                for (c, outline) in enumerate(outlines)
+                                for curve in outline.outer
+                                for (s, _, d) in stationary(line, curve) if d <= ε]])
+            heights, cables = NTuple{2, Float64}[], Vector{Int}[]
+            for (y, c) in crossings
+                if !isempty(heights) && y - first(last(heights)) <= ε
+                    heights[end] = (first(last(heights)), y)
+                    push!(last(cables), c)
+                else
+                    push!(heights, (y, y))
+                    push!(cables, [c])
+                end
+            end
+            heights = [(lo + hi) / 2 for (lo, hi) in heights]
+            vertices = NTuple{2, Float64}[]
+            inside = false
+            for i in 1:(length(heights) - 1)
+                m = (x, (heights[i] + heights[i + 1]) / 2)
+                if m in own
+                    inside || push!(vertices, (x, heights[i]))
+                    break
+                end
+                within = any(outline -> m in outline, outlines) ||
+                         any(c -> any(e -> group[c] == group[e], cables[i + 1]), cables[i])
+                within == inside && continue
+                push!(vertices, (x, heights[i]))
+                inside = within
+            end
+            entry = last(vertices)
+            near = argmin(point -> hypot((point .- entry)...),
+                [curve(apsides(curve, entry).near)
+                 for i in metal if searchsortedfirst(ends, i) == k
+                 for path in (Contour(system.regions[i].shape).outer,
+                    Contour(system.regions[i].shape).holes...)
+                 for curve in path])
+            push!(vertices, hypot((near .- entry)...) > ε ? near : entry)
+            return vertices
+        end
         return validate(new{T, typeof(problem)}(
-            problem, label, materials, material, construction, layer, air, center, scale))
+            problem, label, materials, material, construction, layer, air, center, scale,
+            receivers))
     end
 end
 

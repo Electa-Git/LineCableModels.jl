@@ -60,8 +60,10 @@ corners. Together the segments have 3 037.65 mm² of aluminum. The insulation is
 between semicon layers of 1.6 mm and 1.3 mm. A PE binder of 0.5 mm lies under it and a PE layer of
 0.3 mm over it.
 
-The screen of that cable is 65 copper wires of 2.22 mm at lay ratio 5.5 in a PE fill. A PE layer
-of 0.73 mm, an aluminum foil of 0.2 mm and a PE jacket of 4.8 mm follow. The core, the screen and
+The screen of that cable is 65 copper wires of 2.22 mm at lay ratio 5.5 in a PE fill. A copper
+tape of 0.1 mm lies over the wires, as 24 strips of 14.5 mm side by side at the same lay ratio.
+The strips cover 96 % of the circumference. A PE layer of 0.73 mm, an aluminum foil of 0.2 mm and
+a PE jacket of 4.8 mm follow. The core, the screen and
 the foil are the three terminals of the cable.
 
 The cable of `three_insulated_sectors` has three cores at 0°, 120° and 240°, each the sector of
@@ -144,11 +146,11 @@ For `one_insulated_sector`, e_Z falls from 0.0567 % (0.1 Hz) to 0.0219 % (158 Hz
 0.811 % (10 MHz). Its e_Y is about 1.2 % up to 251 kHz, then falls to 1.02 % at 1.58 MHz. It is
 1.07 % at 10 MHz.
 
-For `milliken_solid_segments`, e_Y is 36 % from 0.1 Hz to 40 kHz and 40.3 % at 10 MHz, in Y22.
-The analytical model treats the 65 screen wires as a tube 0.73 mm from the aluminum foil. The
-round wires touch the PE layer under the foil only at their crowns. Its e_Z is 2.67 % at 0.1 Hz
-in Z22. That is the lay correction of the screen, which the analytical equivalent conductor
-includes and a two-dimensional FEM model does not.
+For `milliken_solid_segments`, e_Y is 0.36 % from 0.1 Hz to 251 kHz and 0.415 % at 10 MHz, in Y22.
+The analytical model treats the screen as a tube, and the copper tape over the 65 wires closes
+the screen around the insulation. Its e_Z is 2.36 % at 0.1 Hz in Z22. That is the lay correction
+of the screen, which the analytical equivalent conductor includes and a two-dimensional FEM
+model does not. At 10 MHz, e_Z is 1.86 % in Z11.
 
 For `three_insulated_sectors`, e_Z is 0.0648 % at 0.1 Hz in Z11. It rises to 3.54 % at 6.31 kHz in Z11.
 It reaches 3.61 % at 39.8 kHz, then rises to 5.78 % at 10 MHz, in Z33. At order 0, the
@@ -254,9 +256,12 @@ Both trefoils keep their e_Z at 10 MHz from the proximity of the cables. The coa
 current of each conductor uniformly around its axis, and the FEM resolves the currents that the neighbors induce. With
 the cables five diameters apart and straight lays, e_Z is at most 0.931 % in both, at 10 MHz.
 
-For `cable_220kv_milliken_1x2500_252_trefoil`, e_Y is the 36 % of `milliken_solid_segments`, whose screen it has. Its
-e_Z of 2.67 % at 0.1 Hz is the lay correction of that screen. From 158 Hz, its e_Z comes from the proximity of the
-cables. With the cables five diameters apart, e_Z is at most 0.498 % at 158 Hz, 1 kHz, 39.8 kHz and 251 kHz.
+For `cable_220kv_milliken_1x2500_252_trefoil`, e_Y is 36 %. Its screen is the 65 wires of `milliken_solid_segments`
+without the copper tape. The analytical model treats the wires as a tube 0.73 mm from the aluminum foil. The round
+wires touch the PE layer under the foil only at their crowns.
+
+The e_Z of that case, 2.67 % at 0.1 Hz, is the lay correction of its screen. From 158 Hz, its e_Z comes from the
+proximity of the cables. With the cables five diameters apart, e_Z is at most 0.498 % at 158 Hz, 1 kHz, 39.8 kHz and 251 kHz.
 
 For `cable_640kv_2000mm2_bipole`, e_Z comes from the lay of the core. With a straight lay in the analytical rows (lay
 ratio 10⁶), e_Z is at most 0.751 %, at 10 MHz in the core. Its RMS is 0.231 %.
