@@ -78,7 +78,7 @@ Return
 Macro FEMLayerBoundaryTargets
 // Grade from the prescribed annular contour spacing into neighbours.
 // Layer-boundary targets are grouped by size to bound field evaluations.
-FEMLayerBoundaryTargetCurves() = {}; FEMLayerGroups = 0;
+FEMLayerGroups = 0;
 For boundary In {0:#FEMLayerBoundaryCurves()-1}
   FEMLayerRadius = FEMLayerBoundaryRadii(boundary);
   FEMLayerCurve = FEMLayerBoundaryCurves(boundary);
@@ -114,7 +114,6 @@ For boundary In {0:#FEMLayerBoundaryCurves()-1}
     FEMLayerGroupSpacing~{FEMGroup} = Min(FEMLayerGroupSpacing~{FEMGroup},FEMLayerSpacing);
     FEMLayerGroupIntervals~{FEMGroup} = Max(FEMLayerGroupIntervals~{FEMGroup},FEMLayerSegments*FEMLayerFraction);
     FEMLayerGroupCurves~{FEMGroup}() += {FEMLayerCurve};
-    FEMLayerBoundaryTargetCurves() += {FEMLayerCurve};
   EndIf
 EndFor
 For group In {0:FEMLayerGroups-1}

@@ -32,8 +32,6 @@ Formulation {
       { Name ur; Type Local; NameOfSpace Hregion_u_FEM_2D; }
       { Name U; Type Global; NameOfSpace Hregion_u_FEM_2D [U]; }
       { Name E; Type Local; NameOfSpace Hcurl_E; }
-      { Name b; Type Local; NameOfSpace Hcurl_E[circulation]; }
-      { Name V; Type Global; NameOfSpace Hcurl_E[V]; }
       { Name p; Type Local; NameOfSpace Hgrad_defect; }
       { Name D; Type Global; NameOfSpace Hgrad_defect [D]; }
     }

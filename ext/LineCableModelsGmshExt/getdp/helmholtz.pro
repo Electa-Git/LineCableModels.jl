@@ -176,7 +176,6 @@ FunctionSpace {
   // The space of the transverse field has the edge functions of b and the gradients of the nodal functions of v.
   { Name Hcurl_E; Type Form1;
     BasisFunction {
-      // The functions of b, sec, se, sfa and sfb, are the first of the space: voltage.pro reads them by those places.
       { Name sec; NameOfCoef bc; Function BF_Edge;
         Support EvaluationMedia; Entity EdgesOf[ChargeMedia, Not ConductingEarth]; }
       { Name se; NameOfCoef be; Function BF_Edge;
@@ -209,7 +208,6 @@ FunctionSpace {
       { Name sn2; NameOfCoef vn2; Function BF_GradNode_2E;
         Support EvaluationMedia; Entity EdgesOf[ConductingEarth, Not Terminals]; }
     }
-    GlobalQuantity { { Name V; Type AliasOf; NameOfCoef vf; } }
     SubSpace {
       { Name circulation; NameOfBasisFunction {sec,se,sfa,sfb}; }
     }
