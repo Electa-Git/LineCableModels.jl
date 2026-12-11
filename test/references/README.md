@@ -190,7 +190,7 @@ cores. FEM gives `C21` and `C23` of −309 pF/m, against −122 pF/m analyticall
 
 The analytical model treats the 30 neutral wires as a tube. The insulation, the filler and
 the neutral fill are the same PVC. A FEM run on this tree draws the neutral as its tube.
-It gives e_Y near 12.0 % up to 1 kHz and 42.9 % at 10 MHz, in `Y11`.
+It gives e_Y of 11.9 % up to 6.31 kHz and 42.6 % at 10 MHz, in `Y11`.
 The variant's analytical rows are those of the case. The sector taken as its tube remains the
 difference between the models.
 
