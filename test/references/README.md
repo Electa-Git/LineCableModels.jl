@@ -3,8 +3,8 @@
 Per-unit-length line parameters of the eleven cable systems of this release, computed with the
 earth-return formula `:martins2026` and with FEM. The tests compare the package against them.
 
-One run of 2026-12-09, on the tree of the commit that records them, computed the FEM rows of
-the eleven cases of `test/references/problems.jl`.
+A run on the tree of the commit that records them computed the FEM rows of each of the eleven
+cases of `test/references/problems.jl`.
 
 The analytical rows come from `compute(problem, CoaxialFormulation())` at the 101 frequencies
 of the problem, computed at `2cb64e1b9`.
@@ -128,8 +128,31 @@ computation gives every data row again, byte for byte.
 FEM against the analytical results, per FEM frequency, as e_Z = max|ΔZ_ij| / max|Z_ii| and
 e_Y = max|ΔY_ij| / max|Y_ii|. The FEM accuracy level is 1 %.
 
-The table in [Finite element solver, Accuracy](../../docs/src/fem.md#accuracy) gives the maxima
-against the analytical rows.
+The maxima over the 11 FEM frequencies:
+
+| Case | e_Z | e_Y |
+|---|---|---|
+| `two_bare_wires` | 0.0376 % | 0.0735 % |
+| `two_insulated_wires` | 0.0374 % | 0.000164 % |
+| `coaxial_circular_strands` | 4.60 % | 12.2 % |
+| `coaxial_rectangular_strands` | 4.91 % | 12.2 % |
+| `overhead_bare_wires` | 0.0555 % | 0.0508 % |
+| `mixed_bare_wires` | 0.0143 % | 0.0145 % |
+| `one_bare_wire` | 0.00186 % | 0.00187 % |
+| `one_insulated_sector` | 0.832 % | 1.78 % |
+| `milliken_solid_segments` | 2.36 % | 0.415 % |
+| `three_insulated_sectors` | 5.74 % | 40.3 % |
+| `three_cores_steel_pipe` | 0.0495 % | 0.0219 % |
+
+In the two coaxial cases, the two models represent the cable differently:
+
+- e_Y, largest in the armor: the analytical model represents the armor wires as a tube. In the
+  FEM model, the wires touch the bedding of 3 mm only at their crowns. The wedges between them
+  hold a filler of relative permittivity 1.
+- e_Z below about 25 Hz: the equivalent conductor of the analytical model includes the lay
+  correction of the armor, and the two-dimensional model has none.
+- e_Z above about 40 kHz: the lay correction of the core, for the same reason.
+- e_Z from 25 Hz to 40 kHz: the magnetic armor wires compared with the equivalent tube.
 
 The file `two_bare_wires/xue2021.csv` gives `analytical` and `fem` rows of `Z` and `Y` at 1 kHz
 for the wires of `two_bare_wires` on a layered earth. The upper layer is 100 Ω·m and 5 m thick
@@ -137,14 +160,14 @@ with εr 10. Below it lie 10 m of 500 Ω·m with εr 20 and a half-space of 50 �
 rows use the equivalent earth `:xue2021`, of 62.05 Ω·m and relative permittivity −48 962 at that
 frequency.
 
-The FEM row deviates by e_Z 0.0174 % and e_Y 0.0652 %, and the pair by 0.0628 % and 0.0645 % on its
+The FEM row deviates by e_Z 0.0174 % and e_Y 0.0652 %, and the pair by 0.0376 % and 0.0735 % on its
 homogeneous earth. So the field solve computes with the negative permittivity of the equivalent
 layer within the FEM accuracy level. Both computations ran once on this tree.
 The test suite repeats the analytical one alone.
 
-For `one_insulated_sector`, e_Z falls from 0.0567 % (0.1 Hz) to 0.0219 % (158 Hz), then rises to
-0.811 % (10 MHz). Its e_Y is about 1.2 % up to 251 kHz, then falls to 1.02 % at 1.58 MHz. It is
-1.07 % at 10 MHz.
+For `one_insulated_sector`, e_Z rises from 9.86e-5 % at 0.1 Hz to 0.0946 % at 1 kHz and 0.832 %
+at 10 MHz. Its e_Y is 1.78 % up to 6.31 kHz, then falls to 1.71 % at 251 kHz, 1.35 % at 1.58 MHz
+and 1.16 % at 10 MHz.
 
 For `milliken_solid_segments`, e_Y is 0.36 % from 0.1 Hz to 251 kHz and 0.415 % at 10 MHz, in Y22.
 The analytical model treats the screen as a tube, and the copper tape over the 65 wires closes
@@ -152,16 +175,17 @@ the screen around the insulation. Its e_Z is 2.36 % at 0.1 Hz in Z22. That is th
 of the screen, which the analytical equivalent conductor includes and a two-dimensional FEM
 model does not. At 10 MHz, e_Z is 1.86 % in Z11.
 
-For `three_insulated_sectors`, e_Z is 0.0648 % at 0.1 Hz in Z11. It rises to 3.54 % at 6.31 kHz in Z11.
-It reaches 3.61 % at 39.8 kHz, then rises to 5.78 % at 10 MHz, in Z33. At order 0, the
+For `three_insulated_sectors`, e_Z is 0.00257 % at 0.1 Hz, in the entries between cores. From
+158 Hz it lies in the self entries of the cores. It is 1.09 % at 158 Hz, 3.52 % at 6.31 kHz,
+3.60 % at 39.8 kHz and 5.74 % at 10 MHz. At order 0, the
 analytical model treats each sector as its equivalent tube. The model places each sector's
 current at its centroid for terms between cores and omits the proximity effect.
 
-Its e_Y stays near 11.3 % from 0.1 Hz to 1 kHz, then reaches 11.6 % at 39.8 kHz. It rises to
-14.3 % at 251 kHz, 28.9 % at 1.58 MHz and 40.6 % at 10 MHz, in `Y22` throughout. The largest
-difference is in the self-admittance of a core. With `C_ij = Im Y_ij / ω`, FEM gives `C22` of 1100 pF/m
+Its e_Y stays at 11.3 % from 0.1 Hz to 6.31 kHz, then reaches 11.5 % at 39.8 kHz. It rises to
+14.2 % at 251 kHz, 28.7 % at 1.58 MHz and 40.3 % at 10 MHz, equal in `Y11`, `Y22` and `Y33`. The largest
+difference is in the self-admittance of a core. With `C_ij = Im Y_ij / ω`, FEM gives `C22` of 1096 pF/m
 against the analytical 592 pF/m at all 11 frequencies. Most of the difference is between
-cores. FEM gives `C21` of −309 pF/m and `C23` of −308 pF/m, against −122 pF/m analytically at all
+cores. FEM gives `C21` and `C23` of −309 pF/m, against −122 pF/m analytically at all
 11 frequencies.
 
 The analytical model treats the 30 neutral wires as a tube. The insulation, the filler and
@@ -170,16 +194,15 @@ It gives e_Y near 12.0 % up to 1 kHz and 42.9 % at 10 MHz, in `Y11`.
 The variant's analytical rows are those of the case. The sector taken as its tube remains the
 difference between the models.
 
-The capacitance difference `|ΔY22| / ω` stays at 507 pF/m at all 11 frequencies, while `|ΔY22|`
+The capacitance difference `|ΔY22| / ω` stays at 504 pF/m at all 11 frequencies, while `|ΔY22|`
 grows with ω. The scale of e_Y is the largest magnitude on the analytical diagonal, here `|Y44|`
 of the neutral. That scale grows with ω at every frequency, in proportion to ω below 1 kHz.
 At high frequency, `|Y44| / ω` falls. This fall raises e_Y.
 
-For `three_cores_steel_pipe` at order 20, e_Z decreases from 0.0487 % at 0.1 Hz to 0.0185 % at
-158 Hz, in Z44. It decreases to 0.0146 % at 1 kHz in Z22, then to 0.00274 % at 1.58 MHz in the
-entries between a core and the pipe. At 10 MHz, it reaches 0.0530 % in the entries between two cores. Its e_Y stays near 0.134 % from 0.1 Hz to 158 Hz, then drops
-to 0.0748 % at 1 kHz, in Y44. It returns to 0.134 % at 6.31 kHz, stays near it up to 1.58 MHz
-and is 0.130 % at 10 MHz, in Y44. Both deviations lie within the FEM accuracy level of 1 %.
+For `three_cores_steel_pipe` at order 20, e_Z stays below 0.0014 % up to 1.58 MHz and reaches
+0.0495 % at 10 MHz, in the self entries of the cores. Its e_Y stays below 0.00075 % up to
+251 kHz, then reaches 0.0162 % at 1.58 MHz and 0.0219 % at 10 MHz, in Y44. Both deviations lie
+within the FEM accuracy level of 1 %.
 
 ## Cable systems of the case scripts
 
