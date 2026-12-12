@@ -9,7 +9,6 @@
 // The native files continue a sample that gives them.
 Continued = Exists(KappaRe_0);
 
-// Geometry arithmetic and numerical sizing are native responsibilities.
 FEMOmega = 2*Pi*FrequencyHz;
 // The constitutive law of each material group, by its name in the formulation. Its file gives the admittivity
 // of the group [S/m] at the frequency from the properties of the material. Both parsers read it.
@@ -111,14 +110,14 @@ For medium In {0:1}
   FEMKappaAngle~{medium} = 0;
   If(!FEMCutoff~{medium}) FEMKappaAngle~{medium} = Atan2[FEMKappaB~{medium},FEMKappaA~{medium}]; EndIf
 EndFor
-// The layers: 0 the side (air and earth), 1 the top (air), 2 the bottom (earth).
+// The layers are 0 the side, 1 the top and 2 the bottom. Layer d contains the media from FEMLayerMediumFirst(d) to
+// FEMLayerMediumLast(d), 0 the air and 1 the earth.
 FEMPmlThicknesses() = {PmlSideThickness,PmlTopThickness,PmlBottomThickness};
+FEMLayerMediumFirst() = {0,0,1}; FEMLayerMediumLast() = {1,0,1};
 For direction In {0:2}
   FEMAngleLow = 0; FEMAngleHigh = 0;
-  For medium In {0:1}
-    If(direction == 0 || (direction == 1 && medium == 0) || (direction == 2 && medium == 1))
-      FEMAngleLow = Min[FEMAngleLow,FEMKappaAngle~{medium}]; FEMAngleHigh = Max[FEMAngleHigh,FEMKappaAngle~{medium}];
-    EndIf
+  For medium In {FEMLayerMediumFirst(direction):FEMLayerMediumLast(direction)}
+    FEMAngleLow = Min[FEMAngleLow,FEMKappaAngle~{medium}]; FEMAngleHigh = Max[FEMAngleHigh,FEMKappaAngle~{medium}];
   EndFor
   FEMLayerAngle~{direction} = (FEMAngleLow+FEMAngleHigh)/2;
   FEMLayerSpread~{direction} = FEMAngleHigh-FEMAngleLow;
@@ -133,14 +132,12 @@ For medium In {0:1}
 EndFor
 For direction In {0:2}
   FEMLayerDecay~{direction} = 1e300;
-  For medium In {0:1}
-    If(direction == 0 || (direction == 1 && medium == 0) || (direction == 2 && medium == 1))
-      FEMAngle = FEMLayerAngle~{direction};
-      If(direction == 0) FEMAngle = FEMSideAngle~{medium}; EndIf
-      FEMDecay~{direction}~{medium} = FEMKappaMagnitude~{medium}*Cos[FEMKappaAngle~{medium}-FEMAngle];
-      If(!FEMCutoff~{medium} && !(direction == 0 && FEMSideSplit))
-        FEMLayerDecay~{direction} = Min[FEMLayerDecay~{direction},FEMDecay~{direction}~{medium}];
-      EndIf
+  For medium In {FEMLayerMediumFirst(direction):FEMLayerMediumLast(direction)}
+    FEMAngle = FEMLayerAngle~{direction};
+    If(direction == 0) FEMAngle = FEMSideAngle~{medium}; EndIf
+    FEMDecay~{direction}~{medium} = FEMKappaMagnitude~{medium}*Cos[FEMKappaAngle~{medium}-FEMAngle];
+    If(!FEMCutoff~{medium} && !(direction == 0 && FEMSideSplit))
+      FEMLayerDecay~{direction} = Min[FEMLayerDecay~{direction},FEMDecay~{direction}~{medium}];
     EndIf
   EndFor
 EndFor
@@ -205,30 +202,28 @@ For direction In {0:2}
     FEMShape = FEMU^3/(1-FEMU);
     FEMShapeSlope = FEMU^2*(3-2*FEMU)/(1-FEMU)^2;
     FEMRate = 0;
-    For medium In {0:1}
-      If(direction == 0 || (direction == 1 && medium == 0) || (direction == 2 && medium == 1))
-        If(direction == 0) FEMLayerC = PmlSideCos~{medium}; FEMLayerS = PmlSideSin~{medium}; FEMLayerK = PmlSideStrength~{medium}; EndIf
-        If(direction == 1) FEMLayerC = PmlTopCos; FEMLayerS = PmlTopSin; FEMLayerK = PmlTopStrength; EndIf
-        If(direction == 2) FEMLayerC = PmlBottomCos; FEMLayerS = PmlBottomSin; FEMLayerK = PmlBottomStrength; EndIf
-        FEMStretchRe = 1+FEMLayerK*FEMLayerC*FEMShape;
-        FEMStretchIm = -FEMLayerK*FEMLayerS*FEMShape;
-        FEMPathRe = DomainHalfwidth+FEMLayerL*(FEMU+FEMLayerK*FEMLayerC*FEMG);
-        FEMPathIm = -FEMLayerL*FEMLayerK*FEMLayerS*FEMG;
-        FEMReach = 0;
-        If(medium != 0 || FEMAirExcited) FEMReach = FEMKappaMagnitude~{medium}; EndIf
-        FEMPathAbs = Sqrt[FEMPathRe^2+FEMPathIm^2];
-        // The amplitude omits the spreading, because the field is logarithmic at the scale of the conductors. It weighs
-        // every medium, one whose field does not reach the layer included: the stretch diverges at the wall, and only
-        // the decay (1-u)^P of the medium's wave there keeps the integral of its rate finite.
-        FEMAmplitude = Exp[-(FEMKappaA~{medium}*(FEMPathRe-DomainHalfwidth)-FEMKappaB~{medium}*FEMPathIm)];
-        FEMSlopeRe = FEMLayerK*FEMLayerC*FEMShapeSlope;
-        FEMSlopeIm = -FEMLayerK*FEMLayerS*FEMShapeSlope;
-        FEMStretchAbs = Sqrt[FEMStretchRe^2+FEMStretchIm^2];
-        FEMRate = Max[FEMRate,Max[FEMLayerL*FEMStretchAbs*
-          (FEMPmlPPW~{medium}*FEMReach+PmlPointsPerWavelength/MeshSizeFactor/FEMPathAbs),
-          PmlPointsPerWavelength/MeshSizeFactor*Sqrt[FEMSlopeRe^2+FEMSlopeIm^2]/FEMStretchAbs]/(2*Pi)*
-          FEMAmplitude^(1/3)];
-      EndIf
+    For medium In {FEMLayerMediumFirst(direction):FEMLayerMediumLast(direction)}
+      If(direction == 0) FEMLayerC = PmlSideCos~{medium}; FEMLayerS = PmlSideSin~{medium}; FEMLayerK = PmlSideStrength~{medium}; EndIf
+      If(direction == 1) FEMLayerC = PmlTopCos; FEMLayerS = PmlTopSin; FEMLayerK = PmlTopStrength; EndIf
+      If(direction == 2) FEMLayerC = PmlBottomCos; FEMLayerS = PmlBottomSin; FEMLayerK = PmlBottomStrength; EndIf
+      FEMStretchRe = 1+FEMLayerK*FEMLayerC*FEMShape;
+      FEMStretchIm = -FEMLayerK*FEMLayerS*FEMShape;
+      FEMPathRe = DomainHalfwidth+FEMLayerL*(FEMU+FEMLayerK*FEMLayerC*FEMG);
+      FEMPathIm = -FEMLayerL*FEMLayerK*FEMLayerS*FEMG;
+      FEMReach = 0;
+      If(medium != 0 || FEMAirExcited) FEMReach = FEMKappaMagnitude~{medium}; EndIf
+      FEMPathAbs = Sqrt[FEMPathRe^2+FEMPathIm^2];
+      // The amplitude omits the spreading, because the field is logarithmic at the scale of the conductors. It weighs
+      // every medium, one whose field does not reach the layer included: the stretch diverges at the wall, and only
+      // the decay (1-u)^P of the medium's wave there keeps the integral of its rate finite.
+      FEMAmplitude = Exp[-(FEMKappaA~{medium}*(FEMPathRe-DomainHalfwidth)-FEMKappaB~{medium}*FEMPathIm)];
+      FEMSlopeRe = FEMLayerK*FEMLayerC*FEMShapeSlope;
+      FEMSlopeIm = -FEMLayerK*FEMLayerS*FEMShapeSlope;
+      FEMStretchAbs = Sqrt[FEMStretchRe^2+FEMStretchIm^2];
+      FEMRate = Max[FEMRate,Max[FEMLayerL*FEMStretchAbs*
+        (FEMPmlPPW~{medium}*FEMReach+PmlPointsPerWavelength/MeshSizeFactor/FEMPathAbs),
+        PmlPointsPerWavelength/MeshSizeFactor*Sqrt[FEMSlopeRe^2+FEMSlopeIm^2]/FEMStretchAbs]/(2*Pi)*
+        FEMAmplitude^(1/3)];
     EndFor
     If(sample > 0)
       FEMPmlPhi~{direction}() += {FEMPmlPhi~{direction}(sample-1)+(FEMRate+FEMPreviousRate)*(FEMU-FEMPreviousU)/2};
@@ -329,11 +324,9 @@ If(!FEMEarthLayerActive) FEMEarthLayerThickness = 0; EndIf
 
 // Every medium of a layer must decay along the layer's direction, a cutoff medium excepted.
 For direction In {0:2}
-  For medium In {0:1}
-    If(direction == 0 || (direction == 1 && medium == 0) || (direction == 2 && medium == 1))
-      If(FEMDecay~{direction}~{medium} <= 0 && !FEMCutoff~{medium})
-        Error(Sprintf["PML failure: layer %g, medium %g does not decay along the layer (rate %.17g; f=%.17g, Gamma=%.17g+j*%.17g)",direction,medium,FEMDecay~{direction}~{medium},FrequencyHz,GammaRe,GammaIm]);
-      EndIf
+  For medium In {FEMLayerMediumFirst(direction):FEMLayerMediumLast(direction)}
+    If(FEMDecay~{direction}~{medium} <= 0 && !FEMCutoff~{medium})
+      Error(Sprintf["PML failure: layer %g, medium %g does not decay along the layer (rate %.17g; f=%.17g, Gamma=%.17g+j*%.17g)",direction,medium,FEMDecay~{direction}~{medium},FrequencyHz,GammaRe,GammaIm]);
     EndIf
   EndFor
 EndFor
