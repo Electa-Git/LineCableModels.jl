@@ -64,17 +64,17 @@
         # finite-element test compares the deviation of a new solve with this maximum.
         @testset "the stored finite-element rows of $case deviate as recorded" begin
             facts = Dict(
-                "two_bare_wires" => (Z = 0.000376, Y = 0.000735),
-                "two_insulated_wires" => (Z = 0.000374, Y = 1.64e-6),
+                "two_bare_wires" => (Z = 0.000376, Y = 0.000732),
+                "two_insulated_wires" => (Z = 0.000374, Y = 1.38e-6),
                 "coaxial_circular_strands" => (Z = 0.046, Y = 0.122),
                 "coaxial_rectangular_strands" => (Z = 0.0491, Y = 0.122),
-                "overhead_bare_wires" => (Z = 0.000555, Y = 0.000508),
-                "mixed_bare_wires" => (Z = 0.000143, Y = 0.000145),
+                "overhead_bare_wires" => (Z = 0.000555, Y = 0.000507),
+                "mixed_bare_wires" => (Z = 0.000143, Y = 0.000136),
                 "one_bare_wire" => (Z = 1.86e-5, Y = 1.87e-5),
                 "one_insulated_sector" => (Z = 0.00832, Y = 0.0178),
                 "milliken_solid_segments" => (Z = 0.0236, Y = 0.00415),
                 "three_insulated_sectors" => (Z = 0.0574, Y = 0.403),
-                "three_cores_steel_pipe" => (Z = 0.000495, Y = 0.000219))
+                "three_cores_steel_pipe" => (Z = 0.000495, Y = 0.00019))
             for quantity in ("Z", "Y")
                 fem = matrices[("fem", quantity)]
                 analytical = matrices[("analytical", quantity)]

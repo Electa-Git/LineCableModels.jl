@@ -38,25 +38,26 @@ using LineCableModels.Engine: GmshBackend
     # Each conductor takes the conductor mesh controls on its arcs and its straight sides.
     # At 0.1 Hz, the real part of Z is the direct-current resistance plus ωμ₀/8, the earth
     # return resistance. Each of these outlines has straight sides or several arcs. The mesh
-    # gives each curve of its contour one transfinite strip at every frequency. The strip's
-    # depth is 0.45 of the distance across the metal.
+    # gives each piece of its contour one transfinite strip at every frequency. The strip's
+    # depth is 0.45 of the distance across the metal. The measurement line enters the outline
+    # at its lowest point and divides a straight side there into two straight curves.
     @testset "a $id meshes as a conductor" for (id, shape, straight, h, across) in (
         ("rounded-wedge",
             LineCableModels.SectorShaped(0, 10.0e-3, 2π / 3,
                 1.0e-3 / sin(π / 3), 1.5e-3, Placement(0, 0)), 2, 10.0e-3 / 5, 3.0e-3),
-        ("straight-bar", Rectangular(30.0e-3, 12.0e-3), 4, 12.0e-3 / 5, 12.0e-3),
+        ("straight-bar", Rectangular(30.0e-3, 12.0e-3), 5, 12.0e-3 / 5, 12.0e-3),
         ("bent-strand",
             LineCableModels.SectorShaped(8.5e-3, 11.5e-3, 0.3, 0, 0, Placement(0, 0)),
-            2, 3.0e-3 / 5, 2 * 8.5e-3 * sin(0.15) / (1 - sin(0.15))),
+            3, 3.0e-3 / 5, 2 * 8.5e-3 * sin(0.15) / (1 - sin(0.15))),
         ("bent-tape",
             LineCableModels.SectorShaped(14.95e-3, 15.05e-3, 5π / 3, 0, 0, Placement(0, 0)), 2,
             0.1e-3 / 5, 0.1e-3),
         ("milliken-segment",
-            LineCableModels.SectorShaped(0, 31.15e-3, π / 3, 0, 1.25e-3, Placement(0, 0)), 2,
+            LineCableModels.SectorShaped(0, 31.15e-3, π / 3, 0, 1.25e-3, Placement(0, 0)), 3,
             π / 3 * 31.15e-3 / 2 / 5, 2.5e-3),
         ("sharp-quarter",
             LineCableModels.SectorShaped(0, 10.0e-3, π / 2, 0, 0, Placement(0, 0)),
-            2, π / 2 * 10.0e-3 / 2 / 5, 2 * 10.0e-3 * sin(π / 4) / (1 + sin(π / 4))),
+            3, π / 2 * 10.0e-3 / 2 / 5, 2 * 10.0e-3 * sin(π / 4) / (1 + sin(π / 4))),
         ("sharp-third",
             LineCableModels.SectorShaped(0, 10.0e-3, 2π / 3, 0, 0, Placement(0, 0)),
             2, 10.0e-3 / 5, 2 * 10.0e-3 * sin(π / 3) / (1 + sin(π / 3))))

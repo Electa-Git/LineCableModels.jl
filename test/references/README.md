@@ -132,17 +132,17 @@ The maxima over the 11 FEM frequencies:
 
 | Case | e_Z | e_Y |
 |---|---|---|
-| `two_bare_wires` | 0.0376 % | 0.0735 % |
-| `two_insulated_wires` | 0.0374 % | 0.000164 % |
+| `two_bare_wires` | 0.0376 % | 0.0732 % |
+| `two_insulated_wires` | 0.0374 % | 0.000138 % |
 | `coaxial_circular_strands` | 4.60 % | 12.2 % |
 | `coaxial_rectangular_strands` | 4.91 % | 12.2 % |
-| `overhead_bare_wires` | 0.0555 % | 0.0508 % |
-| `mixed_bare_wires` | 0.0143 % | 0.0145 % |
+| `overhead_bare_wires` | 0.0555 % | 0.0507 % |
+| `mixed_bare_wires` | 0.0143 % | 0.0136 % |
 | `one_bare_wire` | 0.00186 % | 0.00187 % |
 | `one_insulated_sector` | 0.832 % | 1.78 % |
 | `milliken_solid_segments` | 2.36 % | 0.415 % |
 | `three_insulated_sectors` | 5.74 % | 40.3 % |
-| `three_cores_steel_pipe` | 0.0495 % | 0.0219 % |
+| `three_cores_steel_pipe` | 0.0495 % | 0.0190 % |
 
 In the two coaxial cases, the two models represent the cable differently:
 
@@ -160,14 +160,14 @@ with εr 10. Below it lie 10 m of 500 Ω·m with εr 20 and a half-space of 50 �
 rows use the equivalent earth `:xue2021`, of 62.05 Ω·m and relative permittivity −48 962 at that
 frequency.
 
-The FEM row deviates by e_Z 0.0174 % and e_Y 0.0652 %, and the pair by 0.0376 % and 0.0735 % on its
+The FEM row deviates by e_Z 0.0174 % and e_Y 0.0652 %, and the pair by 0.0376 % and 0.0732 % on its
 homogeneous earth. So the field solve computes with the negative permittivity of the equivalent
 layer within the FEM accuracy level. Both computations ran once on this tree.
 The test suite repeats the analytical one alone.
 
-For `one_insulated_sector`, e_Z rises from 9.86e-5 % at 0.1 Hz to 0.0946 % at 1 kHz and 0.832 %
+For `one_insulated_sector`, e_Z rises from 1.41e-4 % at 0.1 Hz to 0.0946 % at 1 kHz and 0.832 %
 at 10 MHz. Its e_Y is 1.78 % up to 6.31 kHz, then falls to 1.71 % at 251 kHz, 1.35 % at 1.58 MHz
-and 1.16 % at 10 MHz.
+and 1.15 % at 10 MHz.
 
 For `milliken_solid_segments`, e_Y is 0.36 % from 0.1 Hz to 251 kHz and 0.415 % at 10 MHz, in Y22.
 The analytical model treats the screen as a tube, and the copper tape over the 65 wires closes
@@ -201,7 +201,7 @@ At high frequency, `|Y44| / ω` falls. This fall raises e_Y.
 
 For `three_cores_steel_pipe` at order 20, e_Z stays below 0.0014 % up to 1.58 MHz and reaches
 0.0495 % at 10 MHz, in the self entries of the cores. Its e_Y stays below 0.00075 % up to
-251 kHz, then reaches 0.0162 % at 1.58 MHz and 0.0219 % at 10 MHz, in Y44. Both deviations lie
+39.8 kHz. In Y44 it reaches 0.00376 % at 251 kHz, 0.0131 % at 1.58 MHz and 0.0190 % at 10 MHz. Both deviations lie
 within the FEM accuracy level of 1 %.
 
 ## Cable systems of the case scripts

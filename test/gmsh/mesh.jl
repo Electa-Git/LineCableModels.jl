@@ -183,10 +183,16 @@ end
                                    "surface with no terminal owner"
                         end,
                         # The first measurement line gains an element on a node of no element
-                        # of the field.
+                        # of the field, on a curve of the line inside a face. The partition
+                        # of the materials already refuses such an element on a curve that
+                        # bounds a face.
                         function ()
-                            curve = first(gmsh.model.getEntitiesForPhysicalGroup(
-                                1, tags.measurement_line_base + 1))
+                            bounding = Set(abs(c) for (_, s) in gmsh.model.getEntities(2)
+                            for (_, c) in gmsh.model.getBoundary(
+                                [(2, s)], false, false, false))
+                            curve = first(c
+                            for c in gmsh.model.getEntitiesForPhysicalGroup(
+                                    1, tags.measurement_line_base + 1) if c ∉ bounding)
                             node = Int(gmsh.model.mesh.getMaxNodeTag()) + 1
                             first_node = first(gmsh.model.mesh.getNodes(1, curve, true)[1])
                             gmsh.model.mesh.addNodes(1, curve, [node], [0.0, 0.0, 0.0])
