@@ -273,8 +273,6 @@ FEMPmlBottomLayers = FEMPmlEffectiveLayers~{2};
 // An edge of a second-order element has two intervals between nodes.
 MeshBulk = MeshSizeFactor*FEMResolutionRadius/10;
 MeshGrowth = 1.2; MeshGrowthSlope = MeshSizeFactor*(MeshGrowth-1);
-MeshExteriorStart = 2*FEMResolutionRadius;
-MeshRemote = Min[ExteriorMeshSizeFactor*MeshBulk,MeshBulk+MeshGrowthSlope*Max[0,DomainHalfwidth-MeshExteriorStart]];
 For medium In {0:1}
   FEMWaveLimit~{medium} = 1e300;
   // Second-order functions outside the cables: about 12 elements per wavelength at factor 1.
@@ -294,23 +292,21 @@ For cable In {0:NumCables-1}
   FEMWaveBoxHorizontal = Max[0,Fabs[Xcenter-CableX(cable)]+DomainHalfwidth-FEMCableWaveFootprint~{cable}];
   FEMWaveBoxRadius = Min[FEMWaveBoxRadius,Sqrt[DomainHalfwidth^2+FEMWaveBoxHorizontal^2]];
 EndFor
-MeshRemoteAir = ExteriorMeshSizeFactor == 1 ? MeshBulk : MeshRemote;
+MeshRemoteAir = MeshBulk;
 If(FEMAirExcited && FEMWaveBoxRadius <= MeshDecayAir)
   MeshRemoteAir = Min[MeshRemoteAir,MeshWaveAir];
 EndIf
-MeshRemoteEarth = MeshRemote;
+MeshRemoteEarth = MeshBulk;
 If(FEMWaveBoxRadius <= MeshDecayEarth)
   MeshRemoteEarth = Min[MeshRemoteEarth,MeshWaveEarth];
 EndIf
 If(!FEMAirExcited) MeshWaveAir = MeshRemoteAir; EndIf
 MeshRemoteMax = Max[MeshBulk,Max[MeshRemoteAir,MeshRemoteEarth]];
-FEMAnnularLayers = 0; MeshFine = 1e300;
+FEMAnnularLayers = 0;
 For region In {0:NumPhysicalRegions-1}
   FEMAnnularLayers += RegionAnnularPassive~{region};
   RegionSize~{region} = MeshSizeFactor*RegionH~{region};
-  MeshFine = Min[MeshFine,RegionSize~{region}];
 EndFor
-MeshInterface = MeshBulk;
 // CableSize is the exterior neighbourhood size. Passive interiors use RegionSize.
 For cable In {0:NumCables-1}
   CableSize~{cable} = 1e300;
@@ -318,8 +314,6 @@ For cable In {0:NumCables-1}
     region = CableSizingRegions~{cable}(member);
     CableSize~{cable} = Min[CableSize~{cable},RegionSize~{region}];
   EndFor
-  MeshCableInterface~{cable} = Min[MeshBulk,CableSize~{cable}+MeshGrowthSlope*Max[0,Fabs[CableY(cable)]-CableRadius(cable)]];
-  MeshInterface = Min[MeshInterface,MeshCableInterface~{cable}];
 EndFor
 
 // Limit the interface layer thickness to avoid buried cable exterior mesh neighbourhoods.

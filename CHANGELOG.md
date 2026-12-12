@@ -37,6 +37,10 @@ analytical formulas.
 - The outlines of buried cables in contact around a pocket of earth have one potential. The
   pocket joins the earth around the cables only at the contact points. In 0.1.0, the
   conductance of the screens of such cables to the earth grew with every refinement of the mesh.
+- Gmsh takes every size of the mesh from its size fields, with one law for each size. It
+  grades a conductor curve of a stranded core from the first layer at its corner to its uniform
+  spacing. The mesh then has fewer elements at the same accuracy. The native option
+  `ExteriorMeshSizeFactor` left the mesh unchanged, and the package drops it.
 - The FEM rows of the eleven systems of `test/references/problems.jl` are computed with this
   release. The admittances of the cables with stranded cores, sectors or armor wires differ most
   from those of 0.1.0.

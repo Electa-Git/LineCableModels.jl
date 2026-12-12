@@ -432,18 +432,17 @@ integral.
 The physical regions are meshed with triangles and the layers with quadrangles
 [Geuzaine2009](@cite). The elements are of the second order: their midside nodes lie on the
 curves of the geometry, and an edge has two intervals between nodes. With the
-resolution radius ``R_r = \max(R_l, L)``, the bulk size ``h_b``, the remote size
-``h_r``, the wave size ``h_{w,m}`` and the decay radius ``r_{d,m}`` of each medium are
+resolution radius ``R_r = \max(R_l, L)``, the bulk size ``h_b``, the wave size
+``h_{w,m}`` and the decay radius ``r_{d,m}`` of each medium are
 
 ```math
 h_b = \frac{m_h R_r}{10}, \qquad
-h_r = \min\left(f_\mathrm{ext} h_b, h_b + 0.2 m_h \max(0, D - 2 R_r)\right), \qquad
 h_{w,m} = \min\left(h_b, \frac{m_h}{2 |\kappa_m|}\right), \qquad
 r_{d,m} = \min\left(2 R_r, \frac{6}{a_m}\right),
 ```
 
-where ``f_\mathrm{ext}`` is `ExteriorMeshSizeFactor` and ``6/a_m`` is omitted for
-``a_m \leq 0``. In a lossy earth, the exterior size grows with the distance ``d`` from the
+where ``6/a_m`` is omitted for ``a_m \leq 0``. The remote size ``h_{r,m}`` of a medium is
+``h_b``, or its wave size in a domain within its decay radius. In a lossy earth, the exterior size grows with the distance ``d`` from the
 cables as ``h(d) = \min(h_{r,e}, h_{w,e} e^{a_e d / 2})``. The field of a buried cable
 decays as ``e^{-a_e (d_1 + d_2)}`` along its paths to the interface, to the measurement line
 of each terminal and to each other buried cable, where ``d_1`` is the distance to the center of
@@ -540,9 +539,19 @@ half its distance across. A polygon or arc polygon has the size ``m_h d/5`` laid
 ``m_h d/2`` as a strand, where ``d`` is its distance across. A layer around another outline has
 the size ``m_h`` times half its thickness.
 
-A thin passive annulus is meshed as a
-strip of ``\max(2, \lceil 2/m_h \rceil)`` radial intervals, with the size of the region at
-least ``2\pi r_o/n_c``. Where a circle touches the inside of a larger one and either
+A passive region has its size ``h`` in its faces. Outside a cable, the size grows from the size
+``h`` of its outermost region by ``0.2 m_h`` per unit of distance from its outline. Gmsh meshes
+the curves before the faces, from the size fields alone. At the distance
+``d`` from the curves of a region of size ``h``, a curve has at most ``h + 0.2 m_h d``, the
+growth of the faces around that region.
+
+A thin passive annulus has the size of its region at least ``2\pi r_o/n_c``. Its thickness
+``t`` has ``\max(2, \lceil 2/m_h \rceil)`` radial intervals. Where such an interval is below
+the spacing of its arcs, the annulus is a strip of these intervals whose arcs share the larger
+count. Otherwise an arc of radius ``R`` of the annulus has at least
+``\max(n_q, n_t)`` elements per turn. Here ``n_t = 12 \cdot 2^k`` is the least such count
+with ``\pi^2 R/(3 n_t^2 t) \leq \tau``, and the chords leave out of the annulus at most the
+part ``\tau`` of its area. Where a circle touches the inside of a larger one and either
 bounds a passive annulus, the smaller interval angle is used for the arc of the larger circle.
 
 The parallel of an ellipse is a spline through points at equal steps of the angle of its
@@ -635,15 +644,16 @@ corner whose interior angle exceeds ``\pi`` has no strips, and the computation s
 error.
 
 When a conductor region has strips and ``\delta < w``, a vertex is identified by each straight
-line between junctions that exceeds the strip depth. When the first layer size ``h_1`` is below a side's uniform spacing,
-Gmsh grades the side from ``h_1``. It uses a Bump for two vertices and a Progression for one
-vertex. A side whose ends are corners of two different regions is graded by the same Bump.
-Outside the region, the size
+line between junctions that exceeds the strip depth. Let ``h_1`` be the smallest first layer at the
+vertices of a conductor curve. Where ``h_1`` is below the uniform spacing of the curve, the curve
+is graded from ``h_1`` to that spacing. The grading is a Bump for two vertices and a Progression
+for one. A
+curve of two conductor regions has the larger of their
+interval counts. Outside the region, the size
 grows from each vertex with distance ``d`` as
 ``\min(\mathtt{MeshRemoteMax}, h_1 + \mathtt{MeshGrowthSlope}\,d)``.
 
-The intervals of a conductor curve left ungraded that touches a vertex start from the smallest
-first layer there, and adjacent intervals grow by at most `ConductorMeshGrowth`. An arc of the structured
+An arc of the structured
 patch of a thin layer has the uniform count of the patch, shared by its paired arcs.
 
 The interior of a conductor, inside the parallels where it has strips, has the size
@@ -652,9 +662,12 @@ most ``4\pi m_h / (12\beta)`` when ``w / \delta \leq n_s``.
 
 The measurement lines are curves of the mesh. The outer layers and the band of the earth have a
 column at the abscissa of each line, whose side is the line. Elsewhere a line is a curve
-embedded in the earth, in a charge patch or in the air. Gmsh meshes the curves before the faces,
+embedded in the earth, in a charge patch or in the air.
+
+Gmsh meshes the curves before the faces,
 before the sizes that the faces give their curves are known. A curve of a line has the smallest
-of the sizes of the faces next to it, declared from the same laws. Below the band, the size
+of the sizes of the faces next to it, declared from the same laws. In an earth of the third
+order, it keeps the wave size ``h_{w,e}`` of the second order and its growth. Below the band, the size
 of a curve at the depth ``d`` is also at most the height of a row continued,
 ``h_{w,e} + (r - 1) \min(d, b)``, growing by ``0.2 m_h`` per unit of depth below ``b``.
 

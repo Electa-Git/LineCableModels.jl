@@ -6,7 +6,6 @@ const OVERRIDES = (
     PmlSideLayers = (default = 16, range = 1:(typemax(Cint) - 1)),
     PmlTopLayers = (default = 16, range = 1:(typemax(Cint) - 1)),
     PmlBottomLayers = (default = 16, range = 1:(typemax(Cint) - 1)),
-    ExteriorMeshSizeFactor = (default = 1.0, range = Interval{:closed, :open}(1.0, Inf)),
     InterfaceRefinementFactor = (default = 1.0, range = Interval{:closed, :open}(1.0, Inf)),
     ConductorGeometryTolerance = (default = 1e-3, range = Interval{:open, :open}(0.0, Inf)),
     ConductorSkinDepthElements = (default = 6.0, range = Interval{:open, :open}(0.0, Inf)),

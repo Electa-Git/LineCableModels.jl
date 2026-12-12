@@ -17,7 +17,6 @@ using LineCableModels.Engine: GmshBackend
         PmlSideLayers = 16,
         PmlTopLayers = 16,
         PmlBottomLayers = 16,
-        ExteriorMeshSizeFactor = 1.0,
         InterfaceRefinementFactor = 1.0,
         ConductorGeometryTolerance = 1e-3,
         ConductorSkinDepthElements = 6.0,

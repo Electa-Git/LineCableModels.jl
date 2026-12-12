@@ -35,9 +35,9 @@ Macro FEMChain
       FEMChainCoordinate = FEMChainInner+FEMChainSign*FEMChainThickness*FEMChainU;
       FEMChainNext = newp;
       If(FEMChainHorizontal)
-        Point(FEMChainNext) = {FEMChainCoordinate,FEMChainFixed,0,MeshBulk};
+        Point(FEMChainNext) = {FEMChainCoordinate,FEMChainFixed,0};
       Else
-        Point(FEMChainNext) = {FEMChainFixed,FEMChainCoordinate,0,MeshBulk};
+        Point(FEMChainNext) = {FEMChainFixed,FEMChainCoordinate,0};
       EndIf
     EndIf
     FEMChainLine = newl; Line(FEMChainLine) = {FEMChainPrevious,FEMChainNext};
@@ -102,7 +102,7 @@ EndFor
 If(FEMJoined || FEMBuriedIndex != #FEMEarthHoles())
   FEMPatchJoined = 1;
   For cable In {0:NumCables-1}
-    FEMCenter~{cable} = newp; Point(FEMCenter~{cable}) = {CableX(cable),CableY(cable),0,MeshBulk};
+    FEMCenter~{cable} = newp; Point(FEMCenter~{cable}) = {CableX(cable),CableY(cable),0};
   EndFor
   // Contacting outlines may form one exterior hole and interior pockets.
   // Surround the existing holes together. The margin is the same logarithmic
@@ -112,14 +112,14 @@ If(FEMJoined || FEMBuriedIndex != #FEMEarthHoles())
   FEMXX() = {FEMMinX-FEMMargin,FEMMaxX+FEMMargin,FEMMaxX+FEMMargin,FEMMinX-FEMMargin};
   FEMYY() = {FEMMinY-FEMMargin,FEMMinY-FEMMargin,FEMMaxY+FEMMargin,FEMMaxY+FEMMargin};
   For corner In {0:3}
-    FEMCorner~{corner} = newp; Point(FEMCorner~{corner}) = {FEMXX(corner),FEMYY(corner),0,MeshBulk};
+    FEMCorner~{corner} = newp; Point(FEMCorner~{corner}) = {FEMXX(corner),FEMYY(corner),0};
   EndFor
   // The bottom and the top of the rectangle have a point at each abscissa of a measurement line between its sides.
   FEMPrevious = FEMCorner~{0};
   For column In {0:FEMColumns-1}
     FEMJoinedCrosses~{column} = FEMVerticalX(column) > FEMXX(0)+CADGeometryTolerance && FEMVerticalX(column) < FEMXX(1)-CADGeometryTolerance;
     If(FEMJoinedCrosses~{column})
-      FEMJoinedBottom~{column} = newp; Point(FEMJoinedBottom~{column}) = {FEMVerticalX(column),FEMYY(0),0,MeshBulk};
+      FEMJoinedBottom~{column} = newp; Point(FEMJoinedBottom~{column}) = {FEMVerticalX(column),FEMYY(0),0};
       FEMEdge = newl; Line(FEMEdge) = {FEMPrevious,FEMJoinedBottom~{column}}; FEMChargeBoundary() += {FEMEdge};
       FEMPrevious = FEMJoinedBottom~{column};
     EndIf
@@ -129,7 +129,7 @@ If(FEMJoined || FEMBuriedIndex != #FEMEarthHoles())
   FEMPrevious = FEMCorner~{2};
   For column In {FEMColumns-1:0:-1}
     If(FEMJoinedCrosses~{column})
-      FEMJoinedTop~{column} = newp; Point(FEMJoinedTop~{column}) = {FEMVerticalX(column),FEMYY(2),0,MeshBulk};
+      FEMJoinedTop~{column} = newp; Point(FEMJoinedTop~{column}) = {FEMVerticalX(column),FEMYY(2),0};
       FEMEdge = newl; Line(FEMEdge) = {FEMPrevious,FEMJoinedTop~{column}}; FEMChargeBoundary() += {FEMEdge};
       FEMPrevious = FEMJoinedTop~{column};
     EndIf
@@ -141,7 +141,7 @@ If(FEMJoined || FEMBuriedIndex != #FEMEarthHoles())
   FEMChargeSurfaces() += {FEMAnnulus}; FEMEarthHoles() = {FEMRing}; FEMJoinedSurface = FEMAnnulus;
 Else
   For cable In {0:NumCables-1}
-    FEMCenter~{cable} = newp; Point(FEMCenter~{cable}) = {CableX(cable),CableY(cable),0,MeshBulk};
+    FEMCenter~{cable} = newp; Point(FEMCenter~{cable}) = {CableX(cable),CableY(cable),0};
     If(CableY(cable)<0)
       FEMCX = CableX(cable); FEMCY = CableY(cable); FEMR = CableRadius(cable); FEMGap = FEMGap~{cable};
       // Charge is resolved explicitly up to the logarithmic radial midpoint
@@ -168,7 +168,7 @@ Else
       FEMPatchPoints() = {};
       For i In {0:#FEMPatchAngles()-1}
         FEMPoint = newp;
-        Point(FEMPoint) = {FEMCX+FEMReach*Cos(FEMPatchAngles(i)),FEMCY+FEMReach*Sin(FEMPatchAngles(i)),0,MeshBulk};
+        Point(FEMPoint) = {FEMCX+FEMReach*Cos(FEMPatchAngles(i)),FEMCY+FEMReach*Sin(FEMPatchAngles(i)),0};
         FEMPatchPoints() += {FEMPoint};
         For column In {0:FEMColumns-1}
           If(FEMPatchCrosses~{cable}~{column} && FEMPatchAngles(i) == FEMTopAngle~{column}) FEMPatchTop~{cable}~{column} = FEMPoint; EndIf
@@ -244,7 +244,7 @@ FEMNx = #FEMGridX(); FEMNy = #FEMGridY();
 For ix In {0:FEMNx-1}
   For iy In {0:FEMNy-1}
     FEMGridPoint~{ix}~{iy} = newp;
-    Point(FEMGridPoint~{ix}~{iy}) = {FEMGridX(ix),FEMGridY(iy),0,MeshBulk};
+    Point(FEMGridPoint~{ix}~{iy}) = {FEMGridX(ix),FEMGridY(iy),0};
   EndFor
 EndFor
 For ix In {0:FEMNx-2}
@@ -284,7 +284,7 @@ For ix In {0:FEMNx-1}
         If(iy == 1 && FEMBandDepth > 0)
           // The wall of the earth in two at the depth of the band. The upper piece has the rows of the band, and
           // along the lower one the size grows from the last row to MeshRemoteEarth.
-          FEMWallPoint~{ix} = newp; Point(FEMWallPoint~{ix}) = {FEMGridX(ix),-FEMBandDepth,0,MeshBulk};
+          FEMWallPoint~{ix} = newp; Point(FEMWallPoint~{ix}) = {FEMGridX(ix),-FEMBandDepth,0};
           FEMWallLower~{ix} = newl; Line(FEMWallLower~{ix}) = {FEMGridPoint~{ix}~{1},FEMWallPoint~{ix}};
           FEMWallUpper~{ix} = newl; Line(FEMWallUpper~{ix}) = {FEMWallPoint~{ix},FEMGridPoint~{ix}~{2}};
           FEMEdgeCurve = FEMWallLower~{ix}; FEMEdgeLength = DomainHalfwidth-FEMBandDepth;
@@ -305,50 +305,17 @@ For ix In {0:FEMNx-1}
   EndFor
 EndFor
 
-// The seeds of the interface are the centres of the cables, the abscissae of the measurement lines and the central
-// seeds of the layout. The interface has a point at each abscissa of a measurement line, and a seed nearer to it
-// than its merge distance gives it its size.
-FEMInterfaceCandidates() = {FEMVerticalX(),CableX(),Xcenter,Xcenter-2,Xcenter+2};
-FEMInterfaceCandidates() = Unique[FEMInterfaceCandidates()];
-FEMInterfaceTolerance = Max(1e-9,1e-12*(FEMRight-FEMLeft));
-FEMInterfaceX() = {FEMLeft}; FEMInterfaceSizes() = {Min(MeshBulk,MeshInterface)}; FEMInterfaceColumn() = {-1};
-For i In {0:#FEMInterfaceCandidates()-1}
-  FEMX = FEMInterfaceCandidates(i); FEMSize = MeshBulk;
-  If(Abs(FEMX-Xcenter) <= FEMInterfaceTolerance) FEMSize = Min(FEMSize,MeshInterface); EndIf
-  For cable In {0:NumCables-1}
-    If(Abs(FEMX-CableX(cable)) <= FEMInterfaceTolerance) FEMSize = Min(FEMSize,MeshCableInterface~{cable}); EndIf
-  EndFor
-  FEMColumn = -1;
-  For column In {0:FEMColumns-1}
-    If(FEMX == FEMVerticalX(column)) FEMColumn = column; EndIf
-  EndFor
-  FEMLast = #FEMInterfaceX()-1;
-  FEMMergeDistance = Max(FEMInterfaceTolerance,.1*Min(FEMSize,FEMInterfaceSizes(FEMLast)));
-  If(FEMX-FEMInterfaceX(FEMLast) > FEMMergeDistance && FEMRight-FEMX > Max(FEMInterfaceTolerance,.1*FEMSize))
-    FEMInterfaceX() += {FEMX}; FEMInterfaceSizes() += {FEMSize}; FEMInterfaceColumn() += {FEMColumn};
-  ElseIf(Abs(FEMX-FEMInterfaceX(FEMLast)) <= FEMMergeDistance)
-    FEMInterfaceSizes(FEMLast) = Min(FEMInterfaceSizes(FEMLast),FEMSize);
-    If(FEMColumn >= 0 && FEMInterfaceColumn(FEMLast) < 0)
-      FEMInterfaceX(FEMLast) = FEMX; FEMInterfaceColumn(FEMLast) = FEMColumn;
-    ElseIf(FEMColumn >= 0)
-      FEMInterfaceX() += {FEMX}; FEMInterfaceSizes() += {FEMSize}; FEMInterfaceColumn() += {FEMColumn};
-    EndIf
-  EndIf
+// The interface has a point at each abscissa of a measurement line, between the walls of the domain: point i + 1 is
+// that of column i.
+FEMInterfaceX() = {FEMInnerX()}; FEMInterfacePoints() = {};
+For ix In {1:FEMNx-2}
+  FEMInterfacePoints() += {FEMGridPoint~{ix}~{2}};
 EndFor
-FEMInterfaceX() += {FEMRight}; FEMInterfaceSizes() += {Min(MeshBulk,MeshInterface)}; FEMInterfaceColumn() += {-1};
-FEMInterfacePoints() = {FEMGridPoint~{1}~{2}};
-For i In {1:#FEMInterfaceX()-2}
-  If(FEMInterfaceColumn(i) >= 0)
-    FEMPoint = FEMGridPoint~{2+FEMInterfaceColumn(i)}~{2}; FEMInterfaceIndex~{FEMInterfaceColumn(i)} = i;
-  Else
-    FEMPoint = newp; Point(FEMPoint) = {FEMInterfaceX(i),0,0,MeshInterface};
-  EndIf
-  FEMInterfacePoints() += {FEMPoint};
+For column In {0:FEMColumns-1}
+  FEMInterfaceIndex~{column} = column+1;
 EndFor
-FEMInterfacePoints() += {FEMGridPoint~{FEMNx-2}~{2}};
 FEMFiniteInterface() = {};
 For i In {0:#FEMInterfacePoints()-2}
-  If(FEMInterfaceX(i+1)-FEMInterfaceX(i) < FEMInterfaceTolerance) Error("Interface segment shorter than native tolerance"); EndIf
   FEMCurve = newl; Line(FEMCurve) = {FEMInterfacePoints(i),FEMInterfacePoints(i+1)};
   FEMFiniteInterface() += {FEMCurve};
 EndFor
@@ -372,7 +339,7 @@ FEMLoopCurves() = {FEMEarthOutline()};
 If(FEMBandDepth > 0)
   FEMBandUnder() = {FEMWallPoint~{1}};
   For k In {1:#FEMInterfacePoints()-2}
-    FEMPoint = newp; Point(FEMPoint) = {FEMInterfaceX(k),-FEMBandDepth,0,MeshRemoteMax}; FEMBandUnder() += {FEMPoint};
+    FEMPoint = newp; Point(FEMPoint) = {FEMInterfaceX(k),-FEMBandDepth,0}; FEMBandUnder() += {FEMPoint};
   EndFor
   FEMBandUnder() += {FEMWallPoint~{FEMNx-2}};
   For column In {0:FEMColumns-1}

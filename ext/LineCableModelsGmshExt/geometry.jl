@@ -1526,7 +1526,7 @@ $(TYPEDSIGNATURES)
 Build the geometry of the cross-section of `model` in the caller's Gmsh session, with
 [`build`](@ref). Write it to `input/physical.geo` of the run directory at `path`, as the
 frequency-independent physical CAD read by the native sources. Write Gmsh's unrolled
-geometry beside it, replace each point's size with `MeshFine`, append the native lists and
+geometry beside it, write each point by its coordinates alone, append the native lists and
 physical groups, and remove the unrolled file. Return `path`.
 
 The geometry has no frequency, and one file serves every sample of a run.
@@ -1629,7 +1629,7 @@ function make_mesh(path::AbstractString, model::FieldModel,
                 tag = parse(Int, matched[1])
                 xyz = gmsh.model.getValue(0, tag, Float64[])
                 numbers = [@sprintf("%.17g", Float64(number)) for number in xyz]
-                println(io, "Point(", tag, ") = {", join(numbers, ", "), ", MeshFine};")
+                println(io, "Point(", tag, ") = {", join(numbers, ", "), "};")
             else
                 println(io, line)
             end

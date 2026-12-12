@@ -1,9 +1,9 @@
 // Frequency-independent physical CAD; numerical sizing is native.
-Point(1) = {0, 10, 0, MeshFine};
-Point(2) = {0.042500000000000003, 10, 0, MeshFine};
-Point(3) = {0, 10.0425, 0, MeshFine};
-Point(4) = {-0.042500000000000003, 10, 0, MeshFine};
-Point(5) = {0, 9.9574999999999996, 0, MeshFine};
+Point(1) = {0, 10, 0};
+Point(2) = {0.042500000000000003, 10, 0};
+Point(3) = {0, 10.0425, 0};
+Point(4) = {-0.042500000000000003, 10, 0};
+Point(5) = {0, 9.9574999999999996, 0};
 Circle(1) = {2, 1, 3};
 Circle(2) = {3, 1, 4};
 Circle(3) = {4, 1, 5};
