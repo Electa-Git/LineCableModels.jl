@@ -13,7 +13,7 @@ using LineCableModels.Engine: GmshBackend
             temperature = reference.temperature, frequencies = reference.frequencies[1:1])
         mktempdir() do folder
             cd(folder) do
-                result = @test_logs (:warn, r"MUMPS backward-error target not met") match_mode = :any compute(
+                result = @test_logs (:warn, r"MUMPS backward error above") match_mode = :any compute(
                     problem, FEM(); overrides = (MumpsBackwardErrorTolerance = 1e-30,),
                     getdp_verbosity = 4, keep_run_directory = true)
                 @test result isa LineParameters{Float64}
@@ -38,25 +38,26 @@ using LineCableModels.Engine: GmshBackend
     # Each conductor takes the conductor mesh controls on its arcs and its straight sides.
     # At 0.1 Hz, the real part of Z is the direct-current resistance plus ωμ₀/8, the earth
     # return resistance. Each of these outlines has straight sides or several arcs. The mesh
-    # gives each curve of its contour one transfinite strip at every frequency. The strip's
-    # depth is 0.45 of the distance across the metal.
-    @testset "a $id meshes as a conductor" for (id, shape, straight, target, across) in (
+    # gives each piece of its contour one transfinite strip at every frequency. The strip's
+    # depth is 0.45 of the distance across the metal. The measurement line enters the outline
+    # at its lowest point and divides a straight side there into two straight curves.
+    @testset "a $id meshes as a conductor" for (id, shape, straight, h, across) in (
         ("rounded-wedge",
             LineCableModels.SectorShaped(0, 10.0e-3, 2π / 3,
                 1.0e-3 / sin(π / 3), 1.5e-3, Placement(0, 0)), 2, 10.0e-3 / 5, 3.0e-3),
-        ("straight-bar", Rectangular(30.0e-3, 12.0e-3), 4, 12.0e-3 / 5, 12.0e-3),
+        ("straight-bar", Rectangular(30.0e-3, 12.0e-3), 5, 12.0e-3 / 5, 12.0e-3),
         ("bent-strand",
             LineCableModels.SectorShaped(8.5e-3, 11.5e-3, 0.3, 0, 0, Placement(0, 0)),
-            2, 3.0e-3 / 5, 2 * 8.5e-3 * sin(0.15) / (1 - sin(0.15))),
+            3, 3.0e-3 / 5, 2 * 8.5e-3 * sin(0.15) / (1 - sin(0.15))),
         ("bent-tape",
             LineCableModels.SectorShaped(14.95e-3, 15.05e-3, 5π / 3, 0, 0, Placement(0, 0)), 2,
             0.1e-3 / 5, 0.1e-3),
         ("milliken-segment",
-            LineCableModels.SectorShaped(0, 31.15e-3, π / 3, 0, 1.25e-3, Placement(0, 0)), 2,
+            LineCableModels.SectorShaped(0, 31.15e-3, π / 3, 0, 1.25e-3, Placement(0, 0)), 3,
             π / 3 * 31.15e-3 / 2 / 5, 2.5e-3),
         ("sharp-quarter",
             LineCableModels.SectorShaped(0, 10.0e-3, π / 2, 0, 0, Placement(0, 0)),
-            2, π / 2 * 10.0e-3 / 2 / 5, 2 * 10.0e-3 * sin(π / 4) / (1 + sin(π / 4))),
+            3, π / 2 * 10.0e-3 / 2 / 5, 2 * 10.0e-3 * sin(π / 4) / (1 + sin(π / 4))),
         ("sharp-third",
             LineCableModels.SectorShaped(0, 10.0e-3, 2π / 3, 0, 0, Placement(0, 0)),
             2, 10.0e-3 / 5, 2 * 10.0e-3 * sin(π / 3) / (1 + sin(π / 3))))
@@ -95,7 +96,7 @@ using LineCableModels.Engine: GmshBackend
                         gmsh.parser.setNumber(name, [number])
                     end
                     gmsh.parser.parse(entry)
-                    @test isapprox(only(gmsh.parser.getNumber("RegionSize_0")), target;
+                    @test isapprox(only(gmsh.parser.getNumber("RegionSize_0")), h;
                         rtol = 1e-12)
                 finally
                     gmsh.finalize()
@@ -315,8 +316,8 @@ using LineCableModels.Engine: GmshBackend
                 # On the build of record, the run folders under `.linecablemodels/fem` had
                 # paths of 134 to 179 characters.
                 # Across those runs, Z moved by at most 1.3e-11 of its modulus.
-                expected = [0.8824668201949857 + 15.018502628020377im,
-                    24.388617492896135 + 72.16073322854933im]
+                expected = [0.88508359111020452 + 15.01983809682225im,
+                    24.386208631787682 + 72.160934293557148im]
                 for k in 1:2
                     @test abs(result.Z[1, 1, k] - expected[k]) <= 1e-6 * abs(expected[k]) skip = !recorded
                 end
@@ -350,7 +351,7 @@ using LineCableModels.Engine: GmshBackend
                 @test abs(real(result.Z[1, 1, 1]) / resistance - 1) <= 2e-3
                 # The bound is the references' 1e-6 of the entry's modulus, on the build
                 # of record. That build gave the same digits in a second run.
-                expected = 0.11106855386436035 + 1.0273143370775615im
+                expected = 0.11107129473032816 + 1.0273456264052625im
                 @test abs(result.Z[1, 1, 2] - expected) <= 1e-6 * abs(expected) skip = !recorded
             end
         end
@@ -360,18 +361,18 @@ using LineCableModels.Engine: GmshBackend
             temperature = reference.temperature, frequencies = reference.frequencies[1:10:end])
         formulation = FEM(; bundle = false, kron = false, transposition = false)
         n = length(problem.system.terminals)
-        targets = Dict((source, quantity) => zeros(ComplexF64, n, n, 11)
+        matrices = Dict((source, quantity) => zeros(ComplexF64, n, n, 11)
         for source in ("fem", "analytical"), quantity in ("Z", "Y"))
         for line in eachline(joinpath(@__DIR__, "..", "references", case, "matrices.csv"))
             fields = split(line, ',')
-            haskey(targets, (fields[1], get(fields, 3, ""))) || continue
+            haskey(matrices, (fields[1], get(fields, 3, ""))) || continue
             f = parse(Float64, fields[2])
             k = findfirst(==(f), problem.frequencies)
             k === nothing && continue
             row = parse(Int, fields[4])
             column = parse(Int, fields[5])
             value = complex(parse(Float64, fields[6]), parse(Float64, fields[7]))
-            targets[(fields[1], fields[3])][row, column, k] = value
+            matrices[(fields[1], fields[3])][row, column, k] = value
         end
         mktempdir() do folder
             cd(folder) do
@@ -389,22 +390,22 @@ using LineCableModels.Engine: GmshBackend
                        for row in problem.system.terminals]
                 @test result.line_length == problem.system.line_length
                 for (quantity, computed) in (("Z", result.Z), ("Y", result.Y))
-                    target = targets[("fem", quantity)]
+                    fem = matrices[("fem", quantity)]
                     @testset "$quantity k=$k f=$(problem.frequencies[k]) Hz" for k in
                                                                                  eachindex(problem.frequencies)
-                        bound = 1e-6 * maximum(abs(target[i, i, k]) for i in 1:n)
-                        @test maximum(abs, real.(computed[:, :, k] - target[:, :, k])) <=
+                        bound = 1e-6 * maximum(abs(fem[i, i, k]) for i in 1:n)
+                        @test maximum(abs, real.(computed[:, :, k] - fem[:, :, k])) <=
                               bound skip = !recorded
-                        @test maximum(abs, imag.(computed[:, :, k] - target[:, :, k])) <=
+                        @test maximum(abs, imag.(computed[:, :, k] - fem[:, :, k])) <=
                               bound skip = !recorded
-                        @test maximum(abs, computed[:, :, k] - target[:, :, k]) <=
+                        @test maximum(abs, computed[:, :, k] - fem[:, :, k]) <=
                               bound skip = !recorded
                     end
-                    analytical = targets[("analytical", quantity)]
+                    analytical = matrices[("analytical", quantity)]
                     errors = [maximum(abs, computed[:, :, k] - analytical[:, :, k]) /
                               maximum(abs(analytical[i, i, k]) for i in 1:n)
                               for k in eachindex(problem.frequencies)]
-                    stored = [maximum(abs, target[:, :, k] - analytical[:, :, k]) /
+                    stored = [maximum(abs, fem[:, :, k] - analytical[:, :, k]) /
                               maximum(abs(analytical[i, i, k]) for i in 1:n)
                               for k in eachindex(problem.frequencies)]
                     @test abs(maximum(errors) - maximum(stored)) <= 0.002
@@ -613,9 +614,9 @@ using LineCableModels.Engine: GmshBackend
                 @test result isa LineParameters{Float64}
                 for quantity in (:Z, :Y)
                     actual = getfield(result, quantity)
-                    target = getfield(expected, quantity)
-                    scaled = maximum(abs, actual - target) /
-                             maximum(abs(target[i, i, 1]) for i in axes(target, 1))
+                    ref = getfield(expected, quantity)
+                    scaled = maximum(abs, actual - ref) /
+                             maximum(abs(ref[i, i, 1]) for i in axes(ref, 1))
                     @test scaled <= 1e-6
                 end
             end

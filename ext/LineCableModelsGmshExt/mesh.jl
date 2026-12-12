@@ -77,7 +77,7 @@ $(TYPEDSIGNATURES)
 
 Validate the two-dimensional mesh at `path` for `model` in the caller's initialized Gmsh
 session. Check the physical groups, material coverage, surface edge incidence, material
-and terminal ownership, and measurement lines with nodes outside the field support.
+and terminal ownership, and measurement lines whose nodes are nodes of the field.
 
 For each material, compare the area from element vertices with its regions' area
 \\[m²\\], within a relative tolerance of `1e-8` plus the chord allowance
@@ -121,7 +121,7 @@ function validate(path::AbstractString, model::FieldModel)
         ]
         for (i, label) in enumerate(model.label)
             name = @sprintf("LCM/measurement_line/%04d", i)
-            push!(expected, (1, TAGS.measurement_line_base + i, name))
+            push!(expected, (1, TAGS.measurement_line_base + 2i - 1, name))
             name = @sprintf("LCM/terminal/%04d/%s", i, label)
             push!(expected, (2, TAGS.terminal_base + i, name))
             name = @sprintf("LCM/terminal_contour/%04d", i)
@@ -251,98 +251,20 @@ function validate(path::AbstractString, model::FieldModel)
         end
         terminals == conductor_surfaces ||
             error("material_partition: $path has a conductor surface with no terminal owner")
-        for i in eachindex(model.label)
-            for curve in
-                gmsh.model.getEntitiesForPhysicalGroup(1, TAGS.measurement_line_base + i)
-                for block in last(gmsh.model.mesh.getElements(1, curve))
-                    isdisjoint(field_nodes, block) ||
-                        error("measurement_line: $path line $i shares field nodes")
-                end
+        for i in eachindex(model.label), part in (2i - 1, 2i)
+
+            tag = TAGS.measurement_line_base + part
+            (1, tag) in gmsh.model.getPhysicalGroups(1) || continue
+            for curve in gmsh.model.getEntitiesForPhysicalGroup(1, tag),
+                block in last(gmsh.model.mesh.getElements(1, curve))
+
+                issubset(block, field_nodes) ||
+                    error("measurement_line: $path line $i has a node off the field")
             end
         end
     finally
         gmsh.model.remove()
         isempty(current) || gmsh.model.setCurrent(current)
-    end
-    return path
-end
-
-"""
-$(TYPEDSIGNATURES)
-
-Add voltage sampling nodes, physical point 9002, to the mesh at `path` when absent.
-Select the vertices of media elements whose coordinate ranges cross a measurement line.
-The model's geometry and mesh coordinates are in \\[m\\].
-
-Write the mesh in binary version 4.1 with `Mesh.SaveAll` to keep unlabeled curves.
-Return `path` and restore the caller's current Gmsh model and mesh output options.
-"""
-function voltage_nodes!(path::AbstractString, model::FieldModel)
-    current = gmsh.model.getCurrent()
-    saved = Dict(name => gmsh.option.getNumber(name)
-    for name in ("Mesh.Binary", "Mesh.SaveAll", "Mesh.MshFileVersion"))
-    gmsh.model.add("LineCableModels-voltage-nodes-$(time_ns())")
-    try
-        gmsh.merge(path)
-        sampling_ready = (0, TAGS.sampling_nodes) in gmsh.model.getPhysicalGroups(0)
-        sampling_ready && return path
-        media = Set([TAGS.air, TAGS.earth, TAGS.air_pml, TAGS.earth_pml])
-        union!(media, (material.tag for material in model.materials if !material.conductor))
-        domain = Vector{Int}[]
-        for (dim, entity) in gmsh.model.getEntities()
-            kinds, tags, nodes = gmsh.model.mesh.getElements(dim, entity)
-            physical = gmsh.model.getPhysicalGroupsForEntity(dim, entity)
-            for tag in physical, block in eachindex(kinds)
-
-                n_elements = length(tags[block])
-                if dim == 2 && tag in media
-                    element_properties = gmsh.model.mesh.getElementProperties(kinds[block])
-                    _, _, _, n, _, primary = element_properties
-                    for i in 1:n_elements
-                        connectivity = Int[nodes[block][(i - 1) * n + j] for j in 1:primary]
-                        push!(domain, connectivity)
-                    end
-                end
-            end
-        end
-        tags, coordinates, _ = gmsh.model.mesh.getNodes()
-        x, y = zeros(maximum(tags)), zeros(maximum(tags))
-        for (i, tag) in enumerate(tags)
-            x[tag], y[tag] = coordinates[3i - 2], coordinates[3i - 1]
-        end
-        paths = NTuple{3, Float64}[]
-        for i in eachindex(model.label)
-            tag = TAGS.measurement_line_base + i
-            _, xyz = gmsh.model.mesh.getNodesForPhysicalGroup(1, tag)
-            low = minimum(@view(xyz[2:3:end]))
-            high = maximum(@view(xyz[2:3:end]))
-            push!(paths, (xyz[1], low, high))
-        end
-        selected_nodes = Set{Int}()
-        for cell in domain
-            xmin = minimum(x[node] for node in cell)
-            xmax = maximum(x[node] for node in cell)
-            ymin = minimum(y[node] for node in cell)
-            ymax = maximum(y[node] for node in cell)
-            any(xmin <= px <= xmax && ymin <= hi && ymax >= lo
-            for (px, lo, hi) in paths) || continue
-            union!(selected_nodes, cell)
-        end
-        points = gmsh.model.addDiscreteEntity(0)
-        sampling_vertices = sort!(collect(selected_nodes))
-        gmsh.model.mesh.addElementsByType(points, 15, Int[], sampling_vertices)
-        name = "LCM/voltage_sampling_nodes"
-        gmsh.model.addPhysicalGroup(0, [points], TAGS.sampling_nodes, name)
-        gmsh.option.setNumber("Mesh.Binary", 1)
-        gmsh.option.setNumber("Mesh.SaveAll", 1)
-        gmsh.option.setNumber("Mesh.MshFileVersion", 4.1)
-        gmsh.write(path)
-    finally
-        gmsh.model.remove()
-        isempty(current) || gmsh.model.setCurrent(current)
-        for (name, value) in saved
-            gmsh.option.setNumber(name, value)
-        end
     end
     return path
 end

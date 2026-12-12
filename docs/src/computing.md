@@ -333,7 +333,7 @@ are defined in the file `test/references/problems.jl`:
 - `one_insulated_sector`: one aluminum sector core with its PVC insulation and a PVC jacket,
   buried at 1 m depth in a homogeneous earth of 100 Ω·m.
 - `milliken_solid_segments`: one 220 kV cable with a core of six solid aluminum segments,
-  buried at 1 m depth in the same earth.
+  buried at 1 m depth in the same earth. Its screen is copper wires under a copper tape.
 - `three_insulated_sectors`: one 1 kV cable of three aluminum sectors and 30 copper neutral
   wires, buried at 1 m depth in the same earth.
 - `three_cores_steel_pipe`: one 36 kV pipe-type cable of three round aluminum cores in a

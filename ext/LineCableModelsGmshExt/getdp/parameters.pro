@@ -1,7 +1,5 @@
 // Shared real constants for exp(j omega t - Gamma z). Both native parsers
 // evaluate these expressions. Julia supplies physical inputs and controls, each within its range.
-// Size of the measurement lines relative to the exterior. No conductor-interior size law.
-MeasurementLineSizeFactor = .25;
 // The command line of a process gives its sample. FrequencyHz is the frequency [Hz]. GammaRe and GammaIm are the
 // real and the imaginary part of the longitudinal wavenumber [1/m]. EarthSigma [S/m], EarthEpsR and EarthMuR are
 // the conductivity, the relative permittivity and the relative permeability of the equivalent earth.
@@ -108,7 +106,7 @@ PmlBottomThickness = PmlBottomThicknessFactor*DomainHalfwidth;
 // The direction phi bisects the directions in which the fields of the layer decay: the real axis, along which a
 // quasi-static field decays by its spreading, and the wavenumber q of each medium of the layer. The strength gives
 // the slowest medium the power P = -ln(R)/2 at the wall.
-FEMPmlTarget = -Log[PmlReflection]/2;
+FEMPmlT = -Log[PmlReflection]/2;
 For medium In {0:1}
   FEMKappaAngle~{medium} = 0;
   If(!FEMCutoff~{medium}) FEMKappaAngle~{medium} = Atan2[FEMKappaB~{medium},FEMKappaA~{medium}]; EndIf
@@ -150,12 +148,12 @@ For medium In {0:1}
   PmlSideCos~{medium} = Cos[FEMSideAngle~{medium}]; PmlSideSin~{medium} = Sin[FEMSideAngle~{medium}];
   FEMSideDecay = FEMLayerDecay~{0};
   If(FEMSideSplit) FEMSideDecay = FEMDecay~{0}~{medium}; EndIf
-  PmlSideStrength~{medium} = FEMPmlTarget/(PmlSideThickness*FEMSideDecay);
+  PmlSideStrength~{medium} = FEMPmlT/(PmlSideThickness*FEMSideDecay);
 EndFor
 PmlTopCos = Cos[FEMLayerAngle~{1}]; PmlTopSin = Sin[FEMLayerAngle~{1}];
-PmlTopStrength = FEMPmlTarget/(PmlTopThickness*FEMLayerDecay~{1});
+PmlTopStrength = FEMPmlT/(PmlTopThickness*FEMLayerDecay~{1});
 PmlBottomCos = Cos[FEMLayerAngle~{2}]; PmlBottomSin = Sin[FEMLayerAngle~{2}];
-PmlBottomStrength = FEMPmlTarget/(PmlBottomThickness*FEMLayerDecay~{2});
+PmlBottomStrength = FEMPmlT/(PmlBottomThickness*FEMLayerDecay~{2});
 If(Continued)
   // Printed at a verbosity of 3 or more, in the Gmsh log and the GetDP log of each frequency.
   Printf(Sprintf["Continued: f=%.6g Gamma=%.9g+j*%.9g; air wavenumber %.6g+j*%.6g, earth wavenumber %.6g+j*%.6g; unbounded layers, side split %g; angles side %.4g %.4g top %.4g bottom %.4g; strengths side %.6g %.6g top %.6g bottom %.6g",
@@ -177,7 +175,9 @@ PmlPPWClampMin = 1; PmlPPWClampMax = 3;
 For medium In {0:1}
   FEMPmlPPWFactor~{medium} = PmlPPWClampMax;
   If(FEMKappaA~{medium} > 0) FEMPmlPPWFactor~{medium} = Min[PmlPPWClampMax,Max[PmlPPWClampMin,Sqrt[.1*FEMKappaMagnitude~{medium}/FEMKappaA~{medium}]]]; EndIf
-  FEMPmlPPW~{medium} = PmlPointsPerWavelength*FEMPmlPPWFactor~{medium}/MeshSizeFactor;
+  // A second-order quadrangle spans two intervals of the wave's interpolation. The variation of the stretch keeps
+  // the density of the quadrature.
+  FEMPmlPPW~{medium} = PmlPointsPerWavelength/(1+PmlQuadrangles)*FEMPmlPPWFactor~{medium}/MeshSizeFactor;
 EndFor
 // The rate is integrated over 250 samples at u = (1 - cos(pi i/250))/2, which refine toward the entry, where a
 // strong stretch rises, and toward the wall, where it diverges. The last sample stands 1e-12 inside the wall. The
@@ -257,8 +257,8 @@ For direction In {0:2}
     FEMLast = Min[FEMLayerCount-1,Floor[FEMHigh*FEMLayerCount/FEMLayerTotal]];
     If(FEMLast >= FEMNext)
       For node In {FEMNext:FEMLast}
-        FEMTarget = node*FEMLayerTotal/FEMLayerCount;
-        FEMPmlU~{direction}() += {(FEMPmlSampleU(sample-1)*(FEMHigh-FEMTarget)+FEMPmlSampleU(sample)*(FEMTarget-FEMLow))/(FEMHigh-FEMLow)};
+        FEMPhi = node*FEMLayerTotal/FEMLayerCount;
+        FEMPmlU~{direction}() += {(FEMPmlSampleU(sample-1)*(FEMHigh-FEMPhi)+FEMPmlSampleU(sample)*(FEMPhi-FEMLow))/(FEMHigh-FEMLow)};
       EndFor
       FEMNext = FEMLast+1;
     EndIf
@@ -269,8 +269,9 @@ FEMPmlSideLayers = FEMPmlEffectiveLayers~{0};
 FEMPmlTopLayers = FEMPmlEffectiveLayers~{1};
 FEMPmlBottomLayers = FEMPmlEffectiveLayers~{2};
 
-// Physical mesh targets.
-MeshBulk = MeshSizeFactor*FEMResolutionRadius/20;
+// Physical element sizes.
+// An edge of a second-order element has two intervals between nodes.
+MeshBulk = MeshSizeFactor*FEMResolutionRadius/10;
 MeshGrowth = 1.2; MeshGrowthSlope = MeshSizeFactor*(MeshGrowth-1);
 MeshExteriorStart = 2*FEMResolutionRadius;
 MeshRemote = Min[ExteriorMeshSizeFactor*MeshBulk,MeshBulk+MeshGrowthSlope*Max[0,DomainHalfwidth-MeshExteriorStart]];
@@ -306,11 +307,11 @@ MeshRemoteMax = Max[MeshBulk,Max[MeshRemoteAir,MeshRemoteEarth]];
 FEMAnnularLayers = 0; MeshFine = 1e300;
 For region In {0:NumPhysicalRegions-1}
   FEMAnnularLayers += RegionAnnularPassive~{region};
-  RegionSize~{region} = MeshSizeFactor*RegionTarget~{region};
+  RegionSize~{region} = MeshSizeFactor*RegionH~{region};
   MeshFine = Min[MeshFine,RegionSize~{region}];
 EndFor
 MeshInterface = MeshBulk;
-// CableSize is the exterior neighbourhood target. Passive interiors use RegionSize.
+// CableSize is the exterior neighbourhood size. Passive interiors use RegionSize.
 For cable In {0:NumCables-1}
   CableSize~{cable} = 1e300;
   For member In {0:#CableSizingRegions~{cable}()-1}

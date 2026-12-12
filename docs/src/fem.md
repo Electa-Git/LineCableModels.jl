@@ -82,77 +82,194 @@ temperature and the frequency. ``\hat{y}`` and ``\mu`` of the air and of the equ
 are computed in the native files from the conductivity, the relative permittivity and the
 relative permeability of each.
 
-The fields are expressed by the normalized potentials ``a``, ``\mathbf b`` and ``v``, with
-``A_z = a``, ``\mathbf A_t = \Gamma\mathbf b`` and ``\phi = \Gamma v``, in the framework of
-the potential formulation of [Ciuprina2024](@cite). In this normalization, every ``\Gamma^2``
-term is retained, and the limit ``\Gamma = 0`` is regular:
+The fields are expressed by the axial potential ``a`` and the normalized transverse field
+``\mathbf e``. With the potentials ``A_z``, ``\mathbf A_t = \Gamma\mathbf b`` and
+``\phi = \Gamma v`` of the formulation of [Ciuprina2024](@cite), they are
+``a = A_z - \Gamma^2 v/(\mathrm{j}\omega)`` and
+``\mathbf e = \nabla_t v + \mathrm{j}\omega\mathbf b``, and
 
 ```math
-\mathbf E_t = -\Gamma\left(\nabla_t v + \mathrm{j}\omega\mathbf b\right), \qquad
-E_z = \Gamma^2 v - \mathrm{j}\omega a, \qquad
-\mathbf B_t = \nabla_t \times (a\hat{\mathbf z}) - \Gamma^2\hat{\mathbf z} \times \mathbf b.
+\mathbf E_t = -\Gamma\mathbf e, \qquad
+E_z = -\mathrm{j}\omega a, \qquad
+\mathbf B_t = \nabla_t \times (a\hat{\mathbf z})
+    - \frac{\Gamma^2}{\mathrm{j}\omega}\hat{\mathbf z} \times \mathbf e.
 ```
 
-Outside the metal, the field equations follow from the axial component of Ampère's law, its
-transverse component divided by ``\Gamma`` and the continuity of the current divided by
-``\Gamma``:
+In this normalization, every ``\Gamma^2`` term is retained, no term is divided by ``\Gamma``,
+and the limit ``\Gamma = 0`` is regular.
+
+Outside the metal, the field equations are the axial component of Ampère's law and its
+transverse component divided by ``-\Gamma/(\mathrm{j}\omega)``:
 
 ```math
 \begin{aligned}
-\hat{\mathbf z} \cdot \nabla_t \times (\nu\mathbf B_t) &= \hat{y} E_z, \\
-\nabla_t \times (\nu\nabla_t \times \mathbf b)
-    + (\mathrm{j}\omega\hat{y} - \Gamma^2\nu)\mathbf b
-    + \hat{y}\nabla_t v - \nu\nabla_t a &= 0, \\
-\nabla_t \cdot \left[\hat{y}\left(\nabla_t v + \mathrm{j}\omega\mathbf b\right)\right]
-    + \hat{y}\left(\Gamma^2 v - \mathrm{j}\omega a\right) &= 0.
+-\nabla_t \cdot (\nu\nabla_t a) - \frac{\Gamma^2}{\mathrm{j}\omega}\nabla_t \cdot (\nu\mathbf e)
+    + \mathrm{j}\omega\hat{y} a &= 0, \\
+\nabla_t \times (\nu\nabla_t \times \mathbf e)
+    + (\mathrm{j}\omega\hat{y} - \Gamma^2\nu)\mathbf e
+    - \mathrm{j}\omega\nu\nabla_t a &= 0.
 \end{aligned}
 ```
 
-In the metal of terminal ``k``, the axial field is ``E_z = -\mathrm{j}\omega a - w_k``, with
-one unknown ``w_k`` per terminal, and the axial equation holds with the total current
+The divergence of the second equation, with the first, gives the continuity of the current
+divided by ``\Gamma``,
+
+```math
+\nabla_t \cdot (\hat{y}\mathbf e) - \mathrm{j}\omega\hat{y} a = 0,
+```
+
+which the formulation does not impose as a separate equation.
+
+In the metal of terminal ``k``, the axial field is ``E_z = -\mathrm{j}\omega a - U_k``, with
+one unknown ``U_k`` per terminal, the axial drive of the terminal, and the axial equation holds
+with the total current
 
 ```math
 \int_{\Omega_k} \hat{y} E_z \, \mathrm{d}\Omega = I_k.
 ```
 
-The transverse fields are solved outside the metal only. The contour of each terminal is an
-equipotential electrode at the floating potential ``V_k``, with ``\mathbf b \times \mathbf n
-= 0``, and its outward leakage current per unit length is ``\Gamma I_k``, which follows from
-the continuity of the axial current. The physical axial drive of the terminal is
-``w_k + \Gamma^2 V_k``. The outer boundary of the perfectly matched layer has ``a = 0``,
-``\mathbf b \times \mathbf n = 0`` and ``v = 0``, and the gradient part of ``\mathbf b`` is
-removed by a tree gauge, started on the conductor contours and on the outer boundary.
+The transverse field is solved outside the metal only. The contour of each terminal is an
+equipotential electrode at the floating potential ``V_k``, with ``\mathbf e \times \mathbf n
+= 0``. The transverse equation, tested with the potential of the terminal, and the axial
+current of the terminal give its outward leakage current per unit length, ``\Gamma I_k``: the
+imposed axial current is the only excitation. The outer boundary of the perfectly matched
+layer has ``a = 0``, ``\mathbf e \times \mathbf n = 0`` and ``v = 0``.
 
-GetDP solves
-the Galerkin form of these equations with nodal functions for ``a`` and ``v`` and edge
-functions for ``\mathbf b``, by the direct solver MUMPS. The functions are of the second order
-in the air, the earth and their layers, and of the first order in the cables. In each column
-``j`` of the solution, ``I_j = 1`` A is imposed on terminal ``j`` and zero on the other
-terminals, in both the axial current and the leakage.
+GetDP [Dular1998](@cite) solves the Galerkin form of these equations by the direct solver
+MUMPS. The elements are of the second order and follow the curved outlines of the geometry.
+The potential ``a`` has nodal functions of the second order. Where a cable lies in the earth,
+it also has the hierarchical functions of the third order in the earth outside the charge
+patches defined below, where the wave of the cable accumulates its phase.
+
+The transverse field has two representations, each in its media. The earth conducts, and
+there the edge functions represent the whole field ``\mathbf e``, the gradient
+``\nabla_t v`` included. They are the edge functions of the first order, the interior
+functions of each element that complete its curl to the first order, and the gradients of the
+hierarchical nodal functions of the orders of ``a``. In
+the air, in the dielectrics of the cables and in a charge patch of the earth around each
+buried cable, the field is ``\mathbf e = \mathbf b + \nabla_t v``. The nodal functions of ``v``,
+of the first order, give the gradient, with one coefficient ``V_k`` for all the metal of
+terminal ``k`` and ``v = 0`` on the boundary curves of these media with the earth. A tree gauge
+[Albanese1988](@cite) removes the gradients from the edge functions of ``\mathbf b``. The tree
+is built first on these boundary curves and on the contours of the terminals. The
+hierarchical functions are those of GetDP [Geuzaine2001](@cite).
+
+The charge patch of a buried cable of radius ``r`` is the part of the earth inside the circle
+of radius ``\sqrt{r(r + c)}`` around it, where ``c`` is the smaller of ``1/a_e`` and half
+the clear distance ``g`` from the cable to the interface and to the other buried cables, and
+``a_e`` is the real part of the transverse wavenumber of the earth, defined in the next
+section, with ``1/a_e`` omitted for ``a_e \leq 0``. Where two buried cables touch, the buried
+cables share one rectangular patch around them. The outline of a patch has a point of the
+geometry where a measurement line crosses it, as described under
+[Line parameters from the fields](@ref).
+
+Buried cables whose outlines share a point are in contact, and round cables in contact can
+enclose a pocket of earth, as the three cables of a trefoil formation do. In the plane of the
+cross-section, the pocket joins the earth around the cables only at the contact points. The
+current that the cables inject into the pocket has no path of finite width there. With a
+potential at each node of the outlines, the conductance of the screens to the earth has no
+limit as the mesh becomes finer.
+
+The outlines of the cables around a pocket have one potential, as under a conducting film on
+their jackets. The pocket then has the potential of the earth around those cables. In
+``\mathbf E`` and in the correction ``p``, all nodes of those outlines have one coefficient.
+Cables around pockets that share a cable form one group. Cables that enclose no pocket keep
+the nodal potentials of their outlines.
+
+At a prescribed ``\Gamma = 0``, the axial equation contains no transverse unknown. The axial
+system is then solved first, and the transverse system after it with ``a`` as its source. Each
+of the two is complex symmetric. At a finite ``\Gamma``, the two equations are one system.
+
+In each column ``j`` of the solution, ``I_j = 1`` A is imposed on terminal ``j`` and zero on
+the other terminals.
+
+## Correction of the charge
+
+The edge functions of the earth represent the gradient of the potential to the first order, and
+the discrete field ``\mathbf e`` leaves a residual in the continuity of the current. After
+each solve, the scalar ``p`` is computed from that residual: for every test function ``q``,
+
+```math
+\int \hat{y}\,\nabla_t p \cdot \nabla_t q \,\mathrm{d}\Omega
+    + \int \hat{y}\kappa_m^2\, p\, q \,\mathrm{d}\Omega
+= -\int \hat{y}\,\mathbf e \cdot \nabla_t q \,\mathrm{d}\Omega
+    - \mathrm{j}\omega \int \hat{y}\, a\, q \,\mathrm{d}\Omega + \sum_k I_k q_k,
+```
+
+where the integrals extend over the media outside the metal,
+``\kappa_m^2 = \hat{z}_m\hat{y}_m - \Gamma^2`` is the square of the transverse wavenumber of
+the medium, and ``q_k`` is the value of ``q`` on terminal ``k``. The functions of ``p`` are
+nodal and of the first order, with one coefficient ``D_k`` for all the metal of terminal ``k``
+and ``p = 0`` on the outer boundary. The right-hand side is the weak form of
+``\nabla_t \cdot (\hat{y}\mathbf e) - \mathrm{j}\omega\hat{y} a`` with the leakage of each terminal,
+and it vanishes for the exact fields at every ``\Gamma``. The voltages of the terminals are
+computed from the corrected field ``\mathbf e + \nabla_t p``.
 
 ## Line parameters from the fields
 
-The voltage of terminal ``i`` divided by ``\Gamma`` is the integral of the normalized
-transverse field along a vertical line ``\ell_i``, from the outer boundary of the bottom layer
+The voltage of terminal ``i`` divided by ``\Gamma`` is the integral of the corrected field
+along a line ``\ell_i``, from the outer boundary of the bottom layer
 to the metal of terminal ``i``. The line of a terminal in the air has a segment in each medium,
 split at the interface. With the excitation of column ``j``,
 
 ```math
-P_{ij} = \frac{1}{I_j} \int_{\ell_i} \left(\nabla_t v + \mathrm{j}\omega\mathbf b\right)
+P_{ij} = \frac{1}{I_j} \int_{\ell_i} \left(\mathbf e + \nabla_t p\right)
     \cdot \mathrm{d}\boldsymbol\ell, \qquad
-K_{ij} = -\frac{w_i + \Gamma^2 V_i}{I_j}, \qquad
+K_{ij} = -\frac{U_i}{I_j}, \qquad
 Z_{ij} = K_{ij} + \Gamma^2 P_{ij}, \qquad
 \mathbf Y = \mathbf P^{-1},
 ```
 
-where ``w_i`` and ``V_i`` are the axial drive and the floating potential of terminal ``i`` in
-column ``j``, ``P`` is in Ω·m, ``K`` and ``Z`` in Ω/m, and ``Y`` in S/m. The potential
+where ``U_i`` is the axial drive of terminal ``i`` in column ``j``, ``P`` is in Ω·m, ``K`` and
+``Z`` in Ω/m, and ``Y`` in S/m. The potential
 coefficients of the coaxial computation correspond to ``\mathrm{j}\omega P``. With
 these starting points, the voltage reference is that of `:martins2026`, infinite depth for every
-conductor. Each line is shifted horizontally by ``\min(10^{-5}, 0.01 d_i)`` m from the anchor of
-the terminal, where ``d_i`` is the least distance across the metal of the regions of the
-terminal, and the metal interiors do not contribute to the integral. The matrices are then reduced by bundling, Kron
-elimination and ideal transposition, as in the coaxial computation.
+conductor. The matrices are then
+reduced by bundling, Kron elimination and ideal transposition, as in the coaxial computation.
+
+Outside the cables, the line ``\ell_i`` is the vertical through the middle of the outline of the
+cable of terminal ``i``, up to the point ``A_i`` where it enters that cable. The cable of a
+terminal is the first one that has metal of the terminal. A conductor that floats in the field
+of the earth is polarized by it, and the voltage between the conductor and a point under it
+changes in the first order with the abscissa of that point. On the vertical through the center
+of a round conductor that term vanishes, and the integral is the voltage that the theory of
+thin wires gives the conductor.
+
+The vertical runs from the outer boundary of the bottom layer to
+the point where it enters a cable, and from each point where it leaves a cable to the next
+point where it enters one. Inside the cables the line is the shortest chain of curves of the
+cross-section from each point where it enters a cable to the point where it leaves it, and from
+``A_i`` to the metal of the terminal. On the contour of a terminal ``\mathbf b`` vanishes and
+``v`` and ``p`` each have one coefficient, so that the field has no component along the contour.
+The chain crosses a metal from any point of its contour to any other. Cables whose outlines
+lie within the tolerance of the sum of their radii are in contact, and a part of the line
+between the outlines of two cables of one group in contact lies inside the cables.
+
+The line is a chain of edges of the mesh. The layers have a column at the abscissa of each line,
+and the points where a line enters and leaves a cable, crosses the outline of a charge patch and
+crosses the interface are points of the geometry ([Mesh](@ref)).
+
+With ``\mathbf e = \mathbf b + \nabla_t v``, where ``\mathbf b`` stands for the edge functions
+of the field in every medium, the integral over a part of the line between the points ``A``
+and ``B`` is
+
+```math
+\int_A^B \left(\mathbf e + \nabla_t p\right) \cdot \mathrm{d}\boldsymbol\ell
+= (v + p)(B) - (v + p)(A) + \int_A^B \mathbf b \cdot \mathrm{d}\boldsymbol\ell.
+```
+
+The left side is integrated along the edges of the line, by a Gauss rule of three points on
+each. On an edge, the components along it of ``\mathbf b``, of ``\nabla_t v`` and of
+``\nabla_t p`` are those of the functions of the edge and of its nodes, the same in every
+element that shares the edge. The rule integrates them exactly, and the integral is that of the
+discrete field. Outside the cables ``\mathbf b`` has the voltage of the earth and, at high
+frequency, of the air. Under the tree gauge, ``\mathbf b`` on an edge of the co-tree is the
+circulation of the field around the loop that the edge closes in the tree, and that loop can
+enclose the field of the earth. Across an insulation, the integral of ``\mathbf b`` is then a
+part of the mutual voltages of the terminals. The readout replaces no part of the line, inside
+the cables or outside them, by the difference of ``v + p`` between its ends. On the outlines of a
+group of buried cables around a pocket of earth, ``\mathbf b`` vanishes and ``v`` and ``p`` each
+have one coefficient, and the integral along a chain on them is zero.
 
 The transverse wavenumbers of the two media can be given in a sample, as described in the next
 section. The
@@ -166,17 +283,38 @@ derivative ``\mathbf x_j' = \partial\mathbf x_j/\partial\Gamma^2`` of the soluti
 \left(\mathbf A_0 + \Gamma^2\mathbf A_1\right)\mathbf x_j' = -\mathbf A_1\mathbf x_j.
 ```
 
-A prime denotes a quantity evaluated with ``\mathbf x_j'`` in place of ``\mathbf x_j``. The
+The derivative ``p'`` of the correction solves the equation of ``p`` with the derivatives of
+the fields on its right-hand side and the additional source ``\hat{y} p``, the derivative of
+its mass. A prime denotes a quantity evaluated with ``\mathbf x_j'`` and ``p'`` in place of
+``\mathbf x_j`` and ``p``. The
 derivatives of the matrices of the terminals at fixed transverse wavenumbers are
 
 ```math
-\frac{\partial K_{ij}}{\partial\Gamma^2} = -\frac{w_i' + V_i + \Gamma^2 V_i'}{I_j}, \qquad
+\frac{\partial K_{ij}}{\partial\Gamma^2} = -\frac{U_i'}{I_j}, \qquad
 \frac{\partial P_{ij}}{\partial\Gamma^2} = P_{ij}', \qquad
 \frac{\partial Z_{ij}}{\partial\Gamma^2} =
     \frac{\partial K_{ij}}{\partial\Gamma^2} + P_{ij} + \Gamma^2 P_{ij}',
 ```
 
 where ``\partial Z/\partial\Gamma^2`` is in Ω·m and ``\partial P/\partial\Gamma^2`` in Ω·m³.
+
+## Selections of a solve
+
+One formulation covers the quasi-static and the full-wave regimes, and the native files select
+the following from the sample, the materials and the geometry:
+
+| Selection | Criterion | Control |
+| :-- | :-- | :-- |
+| The axial system, then the transverse system, each complex symmetric | ``\Gamma = 0`` prescribed | `Γ` of the formulation |
+| One system of the axial and transverse unknowns | finite ``\Gamma``, or a sample with its transverse wavenumbers | `Γ`, `modes` |
+| Third-order functions of ``a`` in the earth | a cable lies in the earth | none |
+| Waves of the air resolved in the layers | a cable in the air, a buried cable within ``6/a_e`` of the interface, or ``a_e = 0`` | none |
+| One stretch for each half of a side layer | arguments of ``\kappa_a`` and ``\kappa_e`` more than about 168.5° apart | none |
+| One potential on the outlines of a group of buried cables | the cables enclose a pocket of earth | none |
+| Graded layer of a conductor | skin depth below the width of the conductor | `ConductorSkinDepths`, `ConductorSkinDepthElements` |
+| Rows of triangles in the earth under the interface | ``h_{w,e} < h_{r,e}`` and ``b \geq 2 h_{w,e}`` | none |
+
+The sections below define each criterion.
 
 ## Domain and perfectly matched layers
 
@@ -216,7 +354,7 @@ G(u) = -\ln(1 - u) - u - \frac{u^2}{2} - \frac{u^3}{3},
 ```
 
 grows without bound toward the outer wall ``u = 1``, so that the whole exterior is mapped into
-the layer.
+the layer. The stretch is an unbounded absorbing function [Bermudez2007](@cite).
 The stretches are applied to the materials as ``\nu\mathbf T^{-1}`` and ``\hat{y}\mathbf T`` in the
 transverse terms and as ``\hat{y} s_x s_y`` in the axial terms, with
 ``\mathbf T = \operatorname{diag}(s_y/s_x, s_x/s_y, s_x s_y)``. The set ``M_d`` of the media of
@@ -276,9 +414,11 @@ N_d = \max\left(N_{\min,d}, \left\lceil \Phi_d(1) \right\rceil\right)
 ```
 
 intervals, where ``\mathrm{PPW} = 10/m_h``,
-``\mathrm{PPW}_m = 10 \operatorname{clamp}\left(\sqrt{0.1|\kappa_m|/a_m}, 1, 3\right)/m_h`` for
-``a_m > 0`` and ``30/m_h`` otherwise, ``m_h`` is `mesh_size_factor`, and ``N_{\min,d}`` are the
-overrides `PmlSideLayers`, `PmlTopLayers` and `PmlBottomLayers`. The field of the air is excited
+``\mathrm{PPW}_m = 10 \operatorname{clamp}\left(\sqrt{0.1|\kappa_m|/a_m}, 1, 3\right)/(n_e m_h)`` for
+``a_m > 0`` and ``30/(n_e m_h)`` otherwise, ``m_h`` is `mesh_size_factor`, and ``N_{\min,d}`` are the
+overrides `PmlSideLayers`, `PmlTopLayers` and `PmlBottomLayers`. A second-order quadrangle
+spans two intervals of the interpolation of the wave: ``n_e = 2`` in layers of quadrangles,
+the default of the override `PmlQuadrangles`, and ``n_e = 1`` in layers of triangles. The field of the air is excited
 where a cable lies in the air, where the exterior of a buried cable lies within ``6/a_e`` of the
 interface, and for ``a_e = 0``. Only then does the air contribute to the integral. The first rate
 of a medium that does not contribute includes its spreading alone, with
@@ -289,12 +429,14 @@ Such a run meshes a layer with at most 300 intervals, and warns with the request
 ``N_d`` is larger. In a split side layer, each half of the side has its own stretch in the
 integral.
 
-The physical regions are meshed with triangles and the layers with quadrangles. With the
-resolution radius ``R_r = \max(R_l, L)``, the bulk target ``h_b``, the remote target
-``h_r``, the wave target ``h_{w,m}`` and the decay radius ``r_{d,m}`` of each medium are
+The physical regions are meshed with triangles and the layers with quadrangles
+[Geuzaine2009](@cite). The elements are of the second order: their midside nodes lie on the
+curves of the geometry, and an edge has two intervals between nodes. With the
+resolution radius ``R_r = \max(R_l, L)``, the bulk size ``h_b``, the remote size
+``h_r``, the wave size ``h_{w,m}`` and the decay radius ``r_{d,m}`` of each medium are
 
 ```math
-h_b = \frac{m_h R_r}{20}, \qquad
+h_b = \frac{m_h R_r}{10}, \qquad
 h_r = \min\left(f_\mathrm{ext} h_b, h_b + 0.2 m_h \max(0, D - 2 R_r)\right), \qquad
 h_{w,m} = \min\left(h_b, \frac{m_h}{2 |\kappa_m|}\right), \qquad
 r_{d,m} = \min\left(2 R_r, \frac{6}{a_m}\right),
@@ -302,40 +444,104 @@ r_{d,m} = \min\left(2 R_r, \frac{6}{a_m}\right),
 
 where ``f_\mathrm{ext}`` is `ExteriorMeshSizeFactor` and ``6/a_m`` is omitted for
 ``a_m \leq 0``. In a lossy earth, the exterior size grows with the distance ``d`` from the
-cables as ``h(d) = \min(h_{r,e}, h_{w,e} e^{a_e d / 2})``. A mesh boundary layer on the earth side
-of the interface has the first size ``h_{w,e}``, the growth ratio 1.4 and the thickness
-``\min(r_{d,e}, \frac{1}{2}\min_p(|y_p| - r_p - h_p))`` over the buried cables ``p``, with
-``h_p`` the target of the neighborhood of the cable. The layer is used when
-``h_{w,e} < h_{r,e}`` and its thickness is at least ``2 h_{w,e}``.
+cables as ``h(d) = \min(h_{r,e}, h_{w,e} e^{a_e d / 2})``. The field of a buried cable
+decays as ``e^{-a_e (d_1 + d_2)}`` along its paths to the interface, to the measurement line
+of each terminal and to each other buried cable, where ``d_1`` is the distance to the center of
+the cable and ``d_2`` the distance to the other object. For each such pair, the size is also
+at most
+
+```math
+h(d_1, d_2) = \min\left(h_{r,e},
+    h_{w,e} \exp\frac{a_e \max(0, d_1 + d_2 - \rho)}{2 o}\right),
+```
+
+where ``o`` is the order of the functions of ``a`` and ``\rho`` the resolved length of the
+pair. It is the separation of the two, and at most the radius of each cable of the pair plus
+``\ln(\tau/2^{-52})/a_e``, the distance at which the field has fallen from the tolerance
+``\tau`` of `ConductorGeometryTolerance` to the rounding of double precision. For the interface,
+that distance is halved when no cable lies in the air.
+
+In the earth of a buried cable outside the charge patches, where ``a`` has the functions of the
+third order, the wave size is
+
+```math
+h_{3,e} = \min\left(h_{r,e}, \max\left(h_{w,e},
+    \frac{\left(140\,(|\kappa_e| h_{w,e})^4\right)^{1/6}}{|\kappa_e|}\right)\right),
+```
+
+at which the dispersion error of the third order, ``(|\kappa| h)^6/201600``, equals that of the
+second order, ``(|\kappa| h)^4/1440``, at ``h_{w,e}`` [Ainsworth2004](@cite).
+
+Under the interface, a band of the earth of depth ``b`` has rows of triangles whose heights grow
+from at most ``h_{w,e}`` by the ratio ``r = e^{B/4}``. Each row has the nodes of the interface
+above it, so that the elements are as long along the interface as the edges of the interface.
+The ``N = \lceil \ln(1 + b (r - 1)/h_{w,e}) / \ln r \rceil`` rows have the heights ``a r^k``,
+``k = 0, \ldots, N - 1``, with ``a = b (r - 1)/(r^N - 1)``, or ``N = \lceil b/h_{w,e} \rceil``
+rows of equal height for ``r = 1``. The depth of the band is
+``b = \min(t_e, D - h_{r,e}, s/2)``, with ``t_e = \min(r_{d,e}, \frac{1}{2}\min_p(|y_p| - r_p - h_p))``
+over the buried cables ``p``, ``h_p`` the size of the neighborhood of the cable, and ``s`` the
+depth of the top of the shallowest charge patch. The budget ``B`` is the smaller of
+``\max(0, a_e) h_{w,e}`` and, over the buried cables, ``\max(0, 2 a_e (|y_p| - r_p) + \ln 2^{-52})``,
+with ``a_e`` in place of ``2 a_e`` when a cable lies in the air: the heights grow by the
+attenuation that the path of a cable through the band has beyond the rounding of double
+precision. Along the walls of the earth below the band, the size grows from the last row to
+``h_{r,e}``. The band is used when ``h_{w,e} < h_{r,e}`` and ``b \geq 2 h_{w,e}``.
+
+Around each cable of radius ``r`` at the distance ``\varrho`` from its center, the size in the
+air and in the earth is also at most
+
+```math
+h(\varrho) = \theta \min(\max(\varrho, r), \varrho_n) + 0.2 m_h \max(0, \varrho - \varrho_n),
+\qquad
+\theta = \frac{2\pi}{\max(n_c/2, n_q, N_c)},
+```
+
+so that an element near the cable has the same radial and tangential width in the logarithm of
+the radius, the coordinate of the potential of an isolated cable. ``N_c`` is the number of
+elements of the outline of a cable whose outline is one circle of metal, ``n_c`` and ``n_q``
+are the counts per turn defined below, and the near radius ``\varrho_n`` is the smallest of
+``|y|``, ``1/|\kappa_m|`` of the medium of the cable and, for each other cable, ``r`` plus half
+the clear distance to it. Where ``a`` has the functions of the third order, ``\theta`` and the
+slope are raised to the power ``2/3``. The elements that the bound on the sagitta of an arc,
+given below, adds to the outline resolve no variation of the field around the cable and are
+not counted in ``N_c``. With ``N_o`` the number of all the elements of such an outline, the
+size is also at most ``2\pi r/N_o + 0.2 m_h (\varrho - r)``: the medium grows from the
+edge of the outline to its own angular width.
 
 Before meshing, the number of triangles of each medium meshed at its remote size over the
 domain is estimated in the native files, ``N = \frac{16}{\sqrt 3} 2 D^2 (h_{r,a}^{-2} + h_{r,e}^{-2})``. Where
 ``N`` exceeds `max_elements`, Gmsh does not write the mesh. The search of a mode then has no
 evaluation at that point, and a computation without modes throws an error. Where ``a_m \leq 0``, the
 field does not decay in the medium and its decay radius is ``2 R_r``. In a domain within that
-radius, the wave target ``h_{w,m}`` is the remote size of the medium, and ``N`` grows as
+radius, the wave size ``h_{w,m}`` is the remote size of the medium, and ``N`` grows as
 ``|\kappa_m|^2``.
 
-A circular arc of radius ``R`` has at least ``\max(n_c, 2\pi R/h)`` segments per turn,
-with ``h`` the target of its region and
-``n_c = 12 \cdot 2^{\max(0, \lceil \log_2(\sqrt{2\pi^2/(3\tau)}/12) \rceil)}``, which bounds
-the relative error of the area of a circle by ``\tau``, the override
-`ConductorGeometryTolerance`. A straight side of length ``L`` of a conductor has
+A circular arc of radius ``R`` has at least ``\max(n_q, 2\pi R/h_t)`` elements per turn,
+with ``h_t`` the tangential size of its region and
+``n_q = 4\lceil(\pi/2)/\tau^{1/4}\rceil``, where ``\tau`` is the override
+`ConductorGeometryTolerance`: the energy error of a second-order element of width ``h`` at the
+radius ``r`` of a logarithmic potential is ``(h/r)^4``. On an arc of a conductor next to the
+air or the earth, ``n_q`` is multiplied by ``\sqrt{1 + R|\kappa_m|}`` of that medium. The
+tangential size ``h_t`` is ``2h`` for a circular annulus of metal with no jump of
+permeability on its outline, and the size ``h`` of the region otherwise. The count
+``n_c = 12 \cdot 2^{\max(0, \lceil \log_2(\sqrt{2\pi^2/(3\tau)}/12) \rceil)}`` bounds
+the relative error of the area of a circle of straight segments by ``\tau``. It sizes the thin
+passive annuli below. A straight side of length ``L`` of a conductor has
 at least ``\lceil L/h \rceil`` intervals. When the skin depth is below the conductor's width, Gmsh grades
-toward the corners as described below. Each region has the target ``h`` equal to ``m_h`` times
+toward the corners as described below. Each region has the size ``h`` equal to ``m_h`` times
 ``r/5`` for a solid circle of radius ``r``, ``r`` for a round strand, ``(r_o - r_i)/2`` for an
 annulus, ``\min(w, h_\square)/5`` for a rectangle of width ``w`` and height ``h_\square``,
 and ``\min(w, h_\square)/2`` for a rectangular strand. A sector of radii ``r_i`` and ``r_o``
-and angle ``\varphi`` has the target of the rectangle of width ``r_o - r_i`` and height
+and angle ``\varphi`` has the size of the rectangle of width ``r_o - r_i`` and height
 ``\varphi (r_o + r_i)/2``.
 
-An ellipse has the target ``m_h r/5`` laid alone and ``m_h r`` as a strand, where ``r`` is
-half its distance across. A polygon or arc polygon has the target ``m_h d/5`` laid alone and
+An ellipse has the size ``m_h r/5`` laid alone and ``m_h r`` as a strand, where ``r`` is
+half its distance across. A polygon or arc polygon has the size ``m_h d/5`` laid alone and
 ``m_h d/2`` as a strand, where ``d`` is its distance across. A layer around another outline has
-the target ``m_h`` times half its thickness.
+the size ``m_h`` times half its thickness.
 
 A thin passive annulus is meshed as a
-strip of ``\max(2, \lceil 2/m_h \rceil)`` radial intervals, with the target of the region at
+strip of ``\max(2, \lceil 2/m_h \rceil)`` radial intervals, with the size of the region at
 least ``2\pi r_o/n_c``. Where a circle touches the inside of a larger one and either
 bounds a passive annulus, the smaller interval angle is used for the arc of the larger circle.
 
@@ -355,28 +561,65 @@ the ratio ``g``, starts at the first size ``h_1``:
 e = \min(n_s\delta, f w), \qquad
 N = \left\lceil \frac{\ln\left(1 + (g - 1) e / h_1^\ast\right)}{\ln g} \right\rceil, \qquad
 h_1 = \frac{e (g - 1)}{g^N - 1}, \qquad
-h_1^\ast = \min\left(\frac{m_h\delta}{n_\delta}, \frac{m_h w}{n_t}\right),
+h_1^\ast = \min\left(\frac{2 m_h\delta}{n_\delta}, \frac{2 m_h w}{n_t}\right),
 ```
 
 where ``n_s``, ``n_\delta``, ``g`` and, for an annulus, ``n_t`` are the overrides
 `ConductorSkinDepths`, `ConductorSkinDepthElements`, `ConductorMeshGrowth` and
-`ConductorThicknessElements`. For every other outline, ``n_t = 5``. A circle, an ellipse, an annulus or a layer has the graded layer when its width ``w`` exceeds ``\delta``.
+`ConductorThicknessElements`. For every other outline, ``n_t = 5``. The factors 2 are the two
+intervals between nodes of a second-order element. A conductor with strips has
+``m_h w/n_t`` in place of ``2 m_h w/n_t``, the divisions of its strips. A circle, an ellipse, an annulus or a layer has the graded layer when its width ``w`` exceeds ``\delta``.
 Gmsh extrudes it inward from the contour. For circles and ellipses ``f = 0.5``, and for annuli
 and layers ``f = 0.45``.
+
+An element of the first layer on a circular arc of the contour has that arc as an edge, and the
+edges of the layers beneath it are chords. Over the height ``h_1`` of that element, the
+Jacobian of its second-order map varies by ``1 + 2s/h_1``, where ``s = R(\pi/n)^2/2`` is the
+sagitta of the arc of radius ``R`` with ``n`` elements per turn. A circular arc of a conductor
+with the graded layer, or with the strips described below, has at least
+``\pi\sqrt{R/(2h_1)}`` elements per turn, for which ``s \leq h_1``.
+
+A cusp lies between two arcs that leave a tangent contact on the same side, as between two round
+wires that touch. The element at the tip of the cusp has an edge on each arc. On an arc of
+radius ``r``, a second-order edge of span ``\theta`` leaves the tangent of the contact by
+``\theta^3/32`` toward the center of the arc. Its chord leaves that tangent by ``\theta/2``.
+The corner of the element opens by the sum of the two departures when the centers lie on
+opposite sides of the tangent.
+
+Gmsh sets the midside node of an edge where the two halves of the edge have equal lengths. It
+measures a length from differences of the curve over ``10^{-8}`` of its parameter. On a piece
+of length ``r\theta`` whose coordinates have the spacing ``\varepsilon`` in double precision,
+the node lies within ``\varepsilon/(2\cdot 10^{-8}\,r\theta)`` of the span from its middle.
+The edge then turns at its end by up to twice that part of ``\theta``. The extension draws a
+piece that encloses a cusp as its chord when
+
+```math
+r\theta^3 \leq 3.2\cdot 10^{9}\,\varepsilon,
+```
+
+for which the turn of the edge can exceed ``\theta^3/32``. The corner at the tip then opens
+by ``\theta/2``. The chord replaces the piece only where it opens every such corner at the
+ends of the piece. A circle that touches the circle of the piece at an end lies outside it or
+encloses it. At each end that another circle touches, an arc of that circle runs beside the
+piece.
+
+A point of the geometry divides a circle where an arc of another circle touches or crosses it,
+and each such point is a node of the mesh. Where an outline draws only a part of a circle, as
+that of a round wire pressed by its group, the rest of the circle divides no other one.
 
 Ellipses have no strips.
 
 A round wire pressed by its group into a sector or another outline has the width and the
-targets of the round wire before pressing. Its outline has corners and shares faces with the wires
+sizes of the round wire before pressing. Its outline has corners and shares faces with the wires
 beside it. Gmsh cannot extrude the graded layer from such an outline, and strips do not
-fit its short faces. When its width ``w`` exceeds ``\delta``, the target inside it grows
+fit its short faces. When its width ``w`` exceeds ``\delta``, the size inside it grows
 with the distance ``d`` to the skin of its terminal as ``\min(h, h_1^\ast + (g - 1) d)``.
 
 The skin consists of the curves between the metal of the terminal and the materials around it.
 It excludes the faces between two wires of the terminal and the outlines of the voids that
-its metal encloses, in which no current flows. The target starts from ``h_1^\ast`` on the
-skin and ends at the target ``h`` of the interior. Each curve of the skin has intervals
-of at most ``h_1^\ast``, and the other curves of the wire are spaced by the target alone.
+its metal encloses, in which no current flows. The size starts from ``h_1^\ast`` on the
+skin and ends at the size ``h`` of the interior. Each curve of the skin has intervals
+of at most ``h_1^\ast``, and the other curves of the wire are spaced by the size alone.
 
 In sectors, rectangles, polygons and arc polygons other than pressed wires, four-sided strips of
 depth ``e = 0.45 w`` are used at every frequency. Each curve of each path of the contour
@@ -395,7 +638,7 @@ When a conductor region has strips and ``\delta < w``, a vertex is identified by
 line between junctions that exceeds the strip depth. When the first layer size ``h_1`` is below a side's uniform spacing,
 Gmsh grades the side from ``h_1``. It uses a Bump for two vertices and a Progression for one
 vertex. A side whose ends are corners of two different regions is graded by the same Bump.
-Outside the region, the target
+Outside the region, the size
 grows from each vertex with distance ``d`` as
 ``\min(\mathtt{MeshRemoteMax}, h_1 + \mathtt{MeshGrowthSlope}\,d)``.
 
@@ -403,9 +646,25 @@ The intervals of a conductor curve left ungraded that touches a vertex start fro
 first layer there, and adjacent intervals grow by at most `ConductorMeshGrowth`. An arc of the structured
 patch of a thin layer has the uniform count of the patch, shared by its paired arcs.
 
-The interior of a conductor, inside the parallels where it has strips, has the target
-``\min(h, m_h w / n_t)``. That target is at most ``2\pi m_h / (12\beta)`` when
-``w / \delta \leq n_s``.
+The interior of a conductor, inside the parallels where it has strips, has the size
+``\min(2h, 2 m_h w / n_t)``, with ``m_h w/n_t`` for a conductor with strips. That size is at
+most ``4\pi m_h / (12\beta)`` when ``w / \delta \leq n_s``.
+
+The measurement lines are curves of the mesh. The outer layers and the band of the earth have a
+column at the abscissa of each line, whose side is the line. Elsewhere a line is a curve
+embedded in the earth, in a charge patch or in the air. Gmsh meshes the curves before the faces,
+before the sizes that the faces give their curves are known. A curve of a line has the smallest
+of the sizes of the faces next to it, declared from the same laws. Below the band, the size
+of a curve at the depth ``d`` is also at most the height of a row continued,
+``h_{w,e} + (r - 1) \min(d, b)``, growing by ``0.2 m_h`` per unit of depth below ``b``.
+
+Inside the cables the curves of a line are curves of the cables. A hole of a passive region drawn
+as faces floats in the face when no chain of holes in contact joins it to the outer outline of
+the region. Such a hole gets a bridge when it encloses metal of a terminal absent from the joined
+holes. The bridge is a segment embedded in the face, on the ray from the centroid of the outer
+outline through the centroid of the hole, or straight down when the two coincide. It starts where
+the ray leaves the hole and ends on the next curve of the region. The curves that a bridge ends
+on are cut there, and the annuli around the hole have a spoke at its end.
 
 ## Modes
 
@@ -441,9 +700,9 @@ The keywords of `compute(problem, FEM(); kw...)` are the computation options of
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `mesh_size_factor` | `1.0` | factor ``m_h`` of every native resolution target (larger values coarsen the mesh) |
+| `mesh_size_factor` | `1.0` | factor ``m_h`` of every native element size (larger values coarsen the mesh) |
 | `domain_size_factor` | `2.0` | multiplier ``m_D`` of the earth sizing length for the half-width of the domain |
-| `pml_reflection` | `1e-3` | nominal attenuation target ``R`` of the perfectly matched layer, in the open interval (0, 1) |
+| `pml_reflection` | `1e-3` | nominal reflection ``R`` of the perfectly matched layer, in the open interval (0, 1) |
 | `max_elements` | `10^7` | largest number of elements estimated in the native files for the mesh of a sample |
 | `workers` | `clamp(Sys.CPU_THREADS ÷ 4, 1, 8)` | number of Gmsh and GetDP processes at once |
 | `solver_threads` | `1` | number of BLAS and OpenMP threads of each GetDP process |

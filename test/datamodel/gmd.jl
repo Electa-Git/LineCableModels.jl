@@ -123,7 +123,7 @@ end
                      (3a^2 - b^2) / (4(b^2 - a^2))
     # The lay ratios that the reference designs declare, by the names of the laid regions.
     q = Dict(:core_strands_1 => 12, :core_strands_2 => 12, :core_strands_3 => 12,
-        :armour_wires => 10, :screen => 5.5012442232492)
+        :armour_wires => 10, :screen => 5.5012442232492, :tape => 5.5012442232492)
     for (case, problem) in REFERENCES, design in unique(problem.system.designs)
 
         input = coaxial_input(design)

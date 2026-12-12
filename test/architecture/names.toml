@@ -140,10 +140,10 @@ bisect = "halve a bracket of a parameter where a predicate changes, to two param
 [modules.LineCableModelsGmshExt]
 nouns = ["overrides", "field", "tags", "strand", "solid", "construction", "air", "scale",
     "geometry", "key", "point", "points", "buckets", "lines", "arcs", "elliptic_arcs", "ends",
-    "curves", "breaks", "contacts", "loops", "surfaces", "patches", "strips", "outlines", "pockets",
-    "anchors", "faces", "compartments", "anchor", "section", "directory", "segments", "nodes",
+    "curves", "breaks", "spans", "contacts", "loops", "surfaces", "patches", "strips", "outlines",
+    "pockets", "targets",
+    "faces", "compartments", "section", "directory", "segments",
     "center", "process", "getdp", "gmsh", "mesh"]
-qualifiers = ["voltage"]
 
 [modules.LineCableModelsGmshExt.verbs]
 cut = "cut a circle of the geometry at angles so that every curve that ends there shares the point"
@@ -440,22 +440,21 @@ distance = "the radius of the largest circle about the origin that a shape does 
 dimension = "the distance across the metal of a shape: twice the depth at which the inward parallel of its outline first degenerates; a circle's diameter, an annulus's thickness, a rectangle's smaller side; of a curve, the metal on its left, twice the depth at which its inward parallel degenerates: twice its smallest convex radius, infinite for a segment or a curve that turns away from its left"
 draw = "draw a system, a design, a blueprint, a placed region, a shape, a contour or a path on a target as the curves the target draws, returning what the target made"
 power_diagram = "the cells of the power diagram of sites with weights in a region: for each site, the contour of the points of the region where the squared distance to the site less its weight is the least; the cells of the Voronoi diagram for equal weights, and a contour of an empty path for a site with no cell"
+stationary = "the pairs of parameters inside two curves at which their squared distance is stationary, the common normals and the crossings, and one point of a parallel or concentric overlap, each with its distance"
 
 [register.BaseGeometry.private]
 derivative = "the derivative of a curve's position with respect to its parameter"
 parameter = "the parameter of a curve at an angle of its parametrization, an arc's direction about its center or an elliptic arc's parametric angle: the angle from its start in the sense of its span, modulo a revolution, over the span, at most 1 on the curve"
-stationary = "the pairs of parameters inside two curves at which their squared distance is stationary, the common normals and the crossings, and one point of a parallel or concentric overlap, each with its distance"
 bisect = "the two parameters, adjacent in nominal value, between which a predicate changes from true to false, by halving their bracket; read by the apsides of an elliptic arc, the depth of `dimension` and the crossings of `stationary`"
 
 [register.LineCableModelsGmshExt.public]
 
 [register.LineCableModelsGmshExt.private]
 directory = "the run directory of a computation under .linecablemodels/fem; with a function first, as Julia's mktempdir(f), that function applied to it: its processes set up and its inputs written before, the rows of its samples joined and the Gmsh session given back after, and the directory removed unless kept"
-"voltage_nodes!" = "write the voltage sampling nodes into a mesh"
 setup_process = "set up the processes of a computation on its run directory: its folders, the native files, the refusal of an unavailable GetDP executable, and the Gmsh session taken, whose state before it returns"
 make_getdp = "write to the run directory the model data that Julia declares for the native files: the model under the controls of the computation, without a sample"
 make_mesh = "build the geometry of the cross-section in the Gmsh session and write to the run directory what Julia declares of it for the meshes: its physical groups"
-run_gmsh = "mesh the samples of a run with Gmsh: label them, form their numbers as command-line arguments, run the processes, refuse a sample whose mesh the native files refused, check each mesh and add its voltage sampling nodes; the meshes, each with its label, its frequency and its arguments"
+run_gmsh = "mesh the samples of a run with Gmsh: label them, form their numbers as command-line arguments, run the processes, refuse a sample whose mesh the native files refused and check each mesh; the meshes, each with its label, its frequency and its arguments"
 run_getdp = "solve the finite-element problem on the meshes of a run with GetDP: form the command lines, run the processes, and move the job files and logs to the run directory"
 "post_process!" = "fill the matrices that the caller gives from the job files of the samples of a run, each file checked, with the warnings of the layers and of the solver"
 OVERRIDES = "the table of the native expert controls: each native name with its default and its range"
@@ -467,15 +466,14 @@ TAGS = "the tags of the physical groups that the native sources expect, by role"
 Geometry = "the Gmsh geometry of one cross-section under construction, built once per computation by make_mesh, which writes its physical groups"
 key = "the registry key of a geometric entity: its defining numbers rounded to 15 significant digits, so that two constructions of one entity meet; of a coordinate pair, the registered pair within 64 eps of it, else its own key; of an angle on a circle, the circle's break within 1e-12 rad of it, else the angle in [0, 2π)"
 "point!" = "the Gmsh point at a coordinate pair, created once"
-"cut!" = "cut a circle at an angle, matched to its breaks within 1e-12 rad, keeping the exact contact point when given; with no angle, at the four quarter turns from its placement's rotation; cut an arc's circle at the arc's ends and at equal parts between them of at most a quarter turn; cut a parallel arc's circle at the junctions of its outline's pieces; register the ends of a segment, where a segment drawn through one of them is split; cut the circles and register the segment ends of a contour or shape, a fill at its compartments, all circles at their contacts, a contact within the tolerance of a corner of an outline being that corner, and concentric annuli at each other's breaks"
+"cut!" = "cut a circle at an angle, matched to its breaks within 1e-12 rad, keeping the exact contact point when given; with no angle, at the four quarter turns from its placement's rotation; cut an arc's circle at the arc's ends and at equal parts between them of at most a quarter turn; cut a parallel arc's circle at the junctions of its outline's pieces; register the ends of a segment, where a segment drawn through one of them is split; cut a curve at a point: an arc's circle at the angle of the point, a segment at its nearest point, unless a break or an end lies within the tolerance, an elliptic arc not at all; cut the circles and register the segment ends of a contour or shape, a fill at its compartments, all circles at their contacts, a contact within the tolerance of a corner of an outline being that corner, and concentric annuli at each other's breaks"
 "faces!" = "the plane surfaces of a contour: one of its outer loop with its holes' clockwise loops when no two loops share a point, the walked faces when they do; a shape by its contour; a fill by its compartments and the free spans of its shell when it is a course of wires, else by its contour"
 compartments = "the course of wires tangent to the inner circle of a fill: its center, the inner, contact and shell radii, the wires' angles and holes, and the free spans of the shell; nothing when the fill is not such a course"
 "walk!" = "walk oriented boundaries, each with its material on the left, into their cycles: the plane surfaces of the positive cycles with the negative cycles they contain, and the negative cycles no face contains"
 "patches!" = "the four-sided patches of a passive annulus between its circles at their shared breaks, each with its arcs, spokes and corners, recorded for a region"
 "strips!" = "the four-sided strips of a conducting region, one per curve of each path of its contour, between the curve and its parallel at the depth of its section, each with the drawn pieces of its two sides, its spokes, corners and depth, recorded for the region, and the core inside the parallels; refused at a reflex corner"
-anchor = "the measurement anchor of terminal t: the first probe point inside its metal, upward from the lowest point of each of its regions at the offsets of its dimension, for a shift of 0 and 1 % of the terminal's smallest dimension; refused when none is"
 curves = "the boundary curves of plane surfaces, sorted"
-section = "the mesh parameters of a region of a model under the native controls: its size target, the width of its conductor's law, the divisions of that width for the bulk, the fraction of it that the boundary layer may take, and the depth of its strips, zero without strips; a round region by its radius and a strip by its sides and its `dimension`, each at the target of its construction, a strand or a region laid alone; a round wire that its group pressed by its radius, with no part of it for the boundary layer; an annular one by its thickness, a patched passive annulus at least at the arc of one of its segments; of a placed region by its declared primitive, or, when the primitive is an Offset, by its resolved shape: a layer by its thickness `dimension`, a fill by its container's"
+section = "the mesh parameters of a region of a model under the native controls: its element size h, the width of its conductor's law, the divisions of that width for the bulk, the fraction of it that the boundary layer may take, and the depth of its strips, zero without strips; a round region by its radius and a strip by its sides and its `dimension`, each at the size of its construction, a strand or a region laid alone; a round wire that its group pressed by its radius, with no part of it for the boundary layer; an annular one by its thickness, a patched passive annulus at least at the arc of one of its segments; of a placed region by its declared primitive, or, when the primitive is an Offset, by its resolved shape: a layer by its thickness `dimension`, a fill by its container's"
 
 # LineCableModelsMeasurementsExt defines no name: its methods extend Commons' nominal and SpecialFunctions' Bessel functions.
 [register.LineCableModelsMeasurementsExt]
