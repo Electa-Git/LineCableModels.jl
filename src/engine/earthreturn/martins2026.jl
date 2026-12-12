@@ -43,7 +43,7 @@ At a prescribed ``\\Gamma_x``, ``\\kappa_t`` is the root with a nonnegative real
 solved ``\\Gamma_x`` it is the root nearer in direction to that of the point before. The
 root ``a_t`` is that of [`SommerfeldIntegral`](@ref).
 
-In a coefficient ``ij``, conductor ``i`` is the target and conductor ``j`` the source. Their
+In a coefficient ``ij``, ``i`` is the target conductor and ``j`` the source. Their
 lengths are
 
 ```math
@@ -59,8 +59,8 @@ where
 - ``D_{ij}`` is the distance between the centers \\[m\\],
 - ``D'_{ij}`` is the distance from conductor ``i`` to the image of conductor ``j`` \\[m\\],
   and
-- ``t = m(i)`` is the medium of the target, ``u = m(j)`` that of the source and ``\\bar u``
-  the other medium.
+- ``t = m(i)`` is the medium of the target conductor, ``u = m(j)`` that of the source and
+  ``\\bar u`` the other medium.
 
 For conductors in the same medium, ``t = u``, the means of the direct and image fields and
 the interface corrections are
@@ -211,8 +211,8 @@ that each term has the factor ``e^{w_j}`` of its column.
 
 # Callables
 
-The entries are computed from the block of the formula, with `i` the target and `j` the
-source, and `i == j` the conductor itself:
+The entries are computed from the block of the formula, with `i` the target conductor and
+`j` the source, and `i == j` the conductor itself:
 
 - `formula(Val(:Z), i, j, buffers, input, media, s)`: an entry of ``\\mathbf Z_g``
   \\[Ω/m\\].
@@ -386,11 +386,12 @@ function modal!(f::Formula{:martins2026}, M, buffers, input::CoaxialInput, media
         h_j = abs(input.y[j])
         r = input.radius[i]
         y = abs(input.x[i] - input.x[j])
-        # The vertical distance of a term in each medium, from the source to the target.
+        # The vertical distance of a term in each medium, from the source to the target
+        # conductor.
         h_ts = ntuple(m -> (m == t) * h_i + (m == u) * h_j, 2)
         w = block.scaling[i] + block.scaling[j]
         # The direct and image term of two cables in one medium, averaged over the
-        # circumference of the receiver and scaled as the source column.
+        # circumference of the target conductor and scaled as the source column.
         Λ_ij = if t == u
             D = hypot(input.x[i] - input.x[j], input.y[i] - input.y[j])
             D′ = hypot(input.x[i] - input.x[j], h_i + h_j)
@@ -399,7 +400,7 @@ function modal!(f::Formula{:martins2026}, M, buffers, input::CoaxialInput, media
             zero(s)
         end
         block.Λ[i, j] = Λ_ij
-        # `ẑ₁ ẑ₂ / Δẑ` from the source to the target
+        # `ẑ₁ ẑ₂ / Δẑ` from the source to the target conductor
         sL̃ = block.W[i] / πT *
               first(integrate(
             SommerfeldIntegral(κ, y, (c = ẑ[1] * ẑ[2], d = (Δẑ,), h = h_ts, w)),
@@ -407,7 +408,7 @@ function modal!(f::Formula{:martins2026}, M, buffers, input::CoaxialInput, media
         t == u && (sL̃ += ẑ[t] / (2πT) * Λ_ij)
         Φ̃ = zero(sL̃)
         if !iszero(Γ)
-            # `(ẑ₁ a₁ + ẑ₂ a₂) / (Δẑ Δŷ)` from the source to the target
+            # `(ẑ₁ a₁ + ẑ₂ a₂) / (Δẑ Δŷ)` from the source to the target conductor
             Φ̃ = s / πT * block.W[i] *
                  first(integrate(
                      SommerfeldIntegral(
@@ -477,15 +478,16 @@ function to_buffer!(f::Formula{:martins2026}, buffers, input::CoaxialInput, medi
         h_j = abs(input.y[j])
         r = input.radius[i]
         y = abs(input.x[i] - input.x[j])
-        # The vertical distance of a term in each medium: from the source to the target, and
-        # from the source to the interface.
+        # The vertical distance of a term in each medium: from the source to the target
+        # conductor, and from the source to the interface.
         h_ts = ntuple(m -> (m == t) * h_i + (m == u) * h_j, 2)
         h_s = ntuple(m -> (m == u) * h_j, 2)
         w = block.scaling[i] + block.scaling[j]
         P̃_ij = if t == 1
-            # The potential of the air receiver to the interface, `a₂ / (a₁ Δŷ)` in three terms.
-            # The first has the mean I₀ − 1 at the receiver. The second is the vertical from the
-            # interface to the receiver, and the third has the mean J₀ − 1 at the interface.
+            # The potential of the target conductor in the air to the interface,
+            # `a₂ / (a₁ Δŷ)` in three terms. The first has the mean I₀ − 1 at the target
+            # conductor. The second is the vertical from the interface to the target
+            # conductor, and the third has the mean J₀ − 1 at the interface.
             s / πT * first(integrate(
                 SommerfeldIntegral(κ, y,
                     (c = block.i0minus[i], n = a₂, d = (a₁, Δŷ), h = h_ts, w),
@@ -494,15 +496,16 @@ function to_buffer!(f::Formula{:martins2026}, buffers, input::CoaxialInput, medi
                     (c = -1, n = a₂, d = (a₁, Δŷ), h = h_s, Δr = r, w = block.scaling[j])),
                 section.method, section, buffers))
         else
-            # `a₁ / (a₂ Δŷ)` from the source to the target
+            # `a₁ / (a₂ Δŷ)` from the source to the target conductor
             s / πT * block.W[i] *
             first(integrate(
                 SommerfeldIntegral(κ, y, (n = a₁, d = (a₂, Δŷ), h = h_ts, w)),
                 section.method, section, buffers))
         end
         t == u && (P̃_ij += s / (2πT * ŷ[t]) * block.Λ[i, j])
-        # A receiver in the air adds the voltage of the vertical below it, from infinite depth
-        # to the interface: `a₁ / (a₂ Δŷ)` with the mean J₀. Every voltage refers to that depth.
+        # A target conductor in the air adds the voltage of the vertical below it, from
+        # infinite depth to the interface: `a₁ / (a₂ Δŷ)` with the mean J₀. Every voltage
+        # refers to that depth.
         if t == 1
             P̃_ij += s / πT * first(integrate(
                 SommerfeldIntegral(

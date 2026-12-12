@@ -297,11 +297,11 @@ function modal! end
 """
     Λ(formula, κ, r, D, D′)
 
-Return the circumferential mean of the direct and image fields of a source on a target in
-one medium. For a source on the axis of the target, the mean of the direct field over the
-circumference of the target is ``K_0(\\kappa r)``. For a source outside it, the mean is
-``I_0(\\kappa r) K_0(\\kappa D)``. With ``h`` the distance from the target to the interface
-and ``D'_{ii} = 2 h``, the two means are
+Return the circumferential mean of the direct and image fields of a source on a target
+conductor in one medium. For a source on the axis of the target conductor, the mean of the
+direct field over the circumference of the target conductor is ``K_0(\\kappa r)``. For a
+source outside it, the mean is ``I_0(\\kappa r) K_0(\\kappa D)``. With ``h`` the distance
+from the target conductor to the interface and ``D'_{ii} = 2 h``, the two means are
 
 ```math
 \\Lambda_{ii} = K_0(\\kappa r) - I_0(\\kappa r) K_0(2 \\kappa h), \\qquad
@@ -312,10 +312,10 @@ and ``D'_{ii} = 2 h``, the two means are
 
 - `formula`: earth-return formula.
 - `κ`: transverse wavenumber of the medium \\[1/m\\].
-- `r`: exterior radius of the target \\[m\\].
-- `D`: distance from the center of the target to the source, zero for the conductor
-  itself \\[m\\].
-- `D′`: distance from the center of the target to the image of the source \\[m\\].
+- `r`: exterior radius of the target conductor \\[m\\].
+- `D`: distance from the center of the target conductor to the source, zero for the
+  conductor itself \\[m\\].
+- `D′`: distance from the center of the target conductor to the image of the source \\[m\\].
 
 # Returns
 

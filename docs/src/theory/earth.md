@@ -45,16 +45,16 @@ The default formula, `:martins2026`, holds within two ranges.
   ``\operatorname{Im} \gamma_{\mathrm{air}} \le \operatorname{Im} \Gamma \le \operatorname{Im} \gamma_{\mathrm{earth}}``
   and ``\operatorname{Re} \Gamma \le \operatorname{Re} \gamma_{\mathrm{earth}}``.
   ``\Gamma = 0``, the default, always lies in range.
-- **Thick receiver.** In the formula, each receiving conductor is represented by the mean field
-  on its exterior circumference. On a conductor that is thick compared with the transverse
-  wavelength of its medium, the induced voltage differs from the full-field value. The
-  error grows as ``(\kappa_m r_p)^2``, where ``\kappa_m`` is the outgoing root of
+- **Solid thin target conductor.** In the formula, each target conductor is represented by
+  the mean field on its exterior circumference. On a conductor that is thick compared with
+  the transverse wavelength of its medium, the induced voltage differs from the full-field
+  value. The error grows as ``(\kappa_m r_p)^2``, where ``\kappa_m`` is the outgoing root of
   ``\gamma_m^2 - \Gamma^2`` in the medium of conductor ``p`` and ``r_p`` is its exterior
   radius, the jacket for an insulated cable. The range is ``|\kappa_m r_p| \le 0.1``.
   Emission from a thick conductor is accurate.
 
 In air at ``\Gamma = 0``, ``\kappa \approx k_0``, and a conductor of radius 20 mm has
-``\kappa r \approx 0.13`` at 300 MHz, outside the range of a thick receiver.
+``\kappa r \approx 0.13`` at 300 MHz, outside the range of a solid thin target.
 
 ## Earth-return formulas
 

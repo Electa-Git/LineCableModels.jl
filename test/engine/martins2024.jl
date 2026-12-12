@@ -96,9 +96,9 @@ using SpecialFunctions: besselk
     end
 
     for slot in (:earth_impedance, :earth_admittance)
-        @test_throws "treats no pair of a receiver in the air and a source in the air" compute(
+        @test_throws "treats no pair of a target conductor in the air and a source in the air" compute(
             reference, CoaxialFormulation(; slot => :martins2024))
-        @test_throws "treats no pair of a receiver in the earth and a source in the earth" compute(
+        @test_throws "treats no pair of a target conductor in the earth and a source in the earth" compute(
             Dict(REFERENCES)["two_bare_wires"], CoaxialFormulation(; slot => :martins2024))
     end
     @test_throws ArgumentError CoaxialFormulation(

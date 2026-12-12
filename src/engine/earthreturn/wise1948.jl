@@ -46,7 +46,8 @@ The integral is evaluated on the path of [`SommerfeldIntegral`](@ref), under the
 # Callables
 
 `formula(Val(:P), i, j, buffers, input, media, s)` returns an entry of ``\\mathbf P_g``
-\\[m/F\\], with `i` the target and `j` the source, and `i == j` the conductor itself.
+\\[m/F\\], with `i` the target conductor and `j` the source, and `i == j` the conductor
+itself.
 """
 Formula(::Val{:wise1948})
 

@@ -57,7 +57,7 @@ The package is six modules in one load order, and five extensions.
 | `Commons` | the grammar: `validate`, `resolve`, `build`, `compute`, `defaults`, `select`, the abstract types `AbstractFormulation` and `AbstractBackend`, the option records |
 | `Materials` | `Material{T, K}`, the properties of a material with its class `K` as a type parameter |
 | `Earth` | `EarthLayer`, `EarthModel`, `homogeneous`: the air and the earth as a stack of layers. `EquivalentEarthLayer` is the medium computed by a model for the layers at a frequency. |
-| `BaseGeometry` | the plane geometry of the placement, the segments, arcs and elliptic arcs, the contour and every method on them, and the verb `draw`, which draws each curve of a contour on a target |
+| `BaseGeometry` | the plane geometry of the placement, the segments, arcs and elliptic arcs, the contour and every method on them, and the verb `draw`, which draws each curve of a contour on a canvas |
 | `DataModel` | the cross-sections with their contours, the declared parts, the cable design, the cable system, the blueprint and the builders of the surface syntax |
 | `Engine` | the problem, the formulations, the backends, the formula families, the numerical input, the buffers, the loop, the reductions, the spectral tools and the result |
 | `LineCableModelsGmshExt` | the finite-element backend, with its model, geometry, meshes, run and result |
@@ -86,7 +86,7 @@ The [guards](guards.md) `root module`, `direction`, `ownership`,
 | --- | --- |
 | `validate(subject, context...)` | reject an invalid input before its consumer uses it, and return `subject` unchanged |
 | `resolve(context, declaration)` | give a declared part or layer its geometry in its context, place a cross-section in a frame, or list the rows of a resolved part |
-| `build(Target, declarations...)` | construct one completed object of `Target` from its declarations |
+| `build(T, declarations...)` | construct one completed object of `T` from its declarations |
 | `compute(problem, formulation; kw...)` | run one computation of a problem by a formulation on the backend that runs it |
 | `defaults(owner)` | the declared option keys and default values of a formula, a formulation or a backend |
 | `select(default, value)` | convert an option to its declared type, or lift a formula selection into its slot |
@@ -551,8 +551,8 @@ check each enclosure against the definition in Arb at 256 bits.
 
 Makie and GeometryBasics are the triggers of `LineCableModelsMakieExt`, and both are loaded
 with a backend of Makie, such as CairoMakie. The extension is methods only, and it defines
-no name of its own. Its methods of `draw` take Makie's plot type `Poly` as the target. On
-that target, `draw` returns the vertices of a curve after its start, and for a contour a
+no name of its own. Its methods of `draw` take Makie's plot type `Poly` as the canvas. On
+that canvas, `draw` returns the vertices of a curve after its start, and for a contour a
 polygon whose interiors are its holes.
 
 `plot` calls the methods of the extension on Makie's `plottype`, `convert_arguments`,

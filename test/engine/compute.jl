@@ -251,7 +251,7 @@ end
         JET.@test_opt target_modules=(LineCableModels,) Engine.potential!(
             arms, Pg, buffers, input, media, s)
 
-        @test_throws "treats no pair of a receiver in the air and a source in the earth" compute(
+        @test_throws "treats no pair of a target conductor in the air and a source in the earth" compute(
             mixed, arms)
         closed = CoaxialFormulation(earth_impedance = (air = :gary1976, earth = :saad1996))
         places = CoaxialFormulation(earth_impedance = (

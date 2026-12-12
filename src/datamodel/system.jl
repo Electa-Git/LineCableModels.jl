@@ -149,15 +149,15 @@ function Base.map(f, system::CableSystem)
 end
 
 """
-    draw(target, system)
+    draw(canvas, system)
 
-Draw the regions of a system or a design on `target`, each through the contour of its
+Draw the regions of a system or a design on `canvas`, each through the contour of its
 `shape`. The regions are drawn at their placements in the system or the design. For a
 system or a design, the result is a vector of the results of its regions. For a placed
 region, it is the result for `placed.shape`, and for an `AbstractShape` the result for its
 contour.
 """
-draw(target, system::CableSystem) = [draw(target, placed) for placed in system.regions]
-draw(target, design::CableDesign) = [draw(target, placed) for placed in design.regions]
-draw(target, placed::CablePart) = draw(target, placed.shape)
-draw(target, shape::AbstractShape) = draw(target, Contour(shape))
+draw(canvas, system::CableSystem) = [draw(canvas, placed) for placed in system.regions]
+draw(canvas, design::CableDesign) = [draw(canvas, placed) for placed in design.regions]
+draw(canvas, placed::CablePart) = draw(canvas, placed.shape)
+draw(canvas, shape::AbstractShape) = draw(canvas, Contour(shape))

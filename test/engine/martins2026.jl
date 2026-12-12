@@ -10,10 +10,10 @@ using SpecialFunctions: besseli, besselk
 # `solve!` writes the option Γ of each frequency into the cell `Γx`, and the transverse
 # wavenumbers into `earth.κ`. Here the test writes them.
 #
-# The voltage terms of a receiver in the air come from the formula that refers every voltage to
-# infinite depth. Two of them, of the buried source at 1 kHz and 10 MHz, come from the Sommerfeld
-# integral on the path that its coefficients lay. They differ from the earlier targets by 2.5e-12
-# and 5.5e-11.
+# The voltage terms of a target conductor in the air come from the formula that refers every
+# voltage to infinite depth. Two of them, of the buried source at 1 kHz and 10 MHz, come
+# from the Sommerfeld integral on the path that its coefficients lay. They differ from the
+# earlier targets by 2.5e-12 and 5.5e-11.
 @testset "Engine martins2026 earth return" begin
     Engine = LineCableModels.Engine
     EarthReturn = Engine.EarthReturn
@@ -22,7 +22,7 @@ using SpecialFunctions: besseli, besselk
     reductions = LineCableModels.FormulationOptions(CoaxialFormulation)
     copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
     # Each case gives the outer radius of each cable in m, the placements and the earth. A row
-    # gives the frequency index, the receiver, the source, Zg in Ω/m and Pg in m/F.
+    # gives the frequency index, the target conductor, the source, Zg in Ω/m and Pg in m/F.
     cases = [
         (name = "two buried bare wires", radii = [0.0425, 0.0425],
             placements = [Placement(0.0, -1.0), Placement(1.0, -1.0)],
