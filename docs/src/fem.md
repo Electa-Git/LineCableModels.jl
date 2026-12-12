@@ -432,8 +432,8 @@ integral.
 The physical regions are meshed with triangles and the layers with quadrangles
 [Geuzaine2009](@cite). The elements are of the second order: their midside nodes lie on the
 curves of the geometry, and an edge has two intervals between nodes. With the
-resolution radius ``R_r = \max(R_l, L)``, the bulk target ``h_b``, the remote target
-``h_r``, the wave target ``h_{w,m}`` and the decay radius ``r_{d,m}`` of each medium are
+resolution radius ``R_r = \max(R_l, L)``, the bulk size ``h_b``, the remote size
+``h_r``, the wave size ``h_{w,m}`` and the decay radius ``r_{d,m}`` of each medium are
 
 ```math
 h_b = \frac{m_h R_r}{10}, \qquad
@@ -462,7 +462,7 @@ pair. It is the separation of the two, and at most the radius of each cable of t
 that distance is halved when no cable lies in the air.
 
 In the earth of a buried cable outside the charge patches, where ``a`` has the functions of the
-third order, the wave target is
+third order, the wave size is
 
 ```math
 h_{3,e} = \min\left(h_{r,e}, \max\left(h_{w,e},
@@ -479,7 +479,7 @@ The ``N = \lceil \ln(1 + b (r - 1)/h_{w,e}) / \ln r \rceil`` rows have the heigh
 ``k = 0, \ldots, N - 1``, with ``a = b (r - 1)/(r^N - 1)``, or ``N = \lceil b/h_{w,e} \rceil``
 rows of equal height for ``r = 1``. The depth of the band is
 ``b = \min(t_e, D - h_{r,e}, s/2)``, with ``t_e = \min(r_{d,e}, \frac{1}{2}\min_p(|y_p| - r_p - h_p))``
-over the buried cables ``p``, ``h_p`` the target of the neighborhood of the cable, and ``s`` the
+over the buried cables ``p``, ``h_p`` the size of the neighborhood of the cable, and ``s`` the
 depth of the top of the shallowest charge patch. The budget ``B`` is the smaller of
 ``\max(0, a_e) h_{w,e}`` and, over the buried cables, ``\max(0, 2 a_e (|y_p| - r_p) + \ln 2^{-52})``,
 with ``a_e`` in place of ``2 a_e`` when a cable lies in the air: the heights grow by the
@@ -513,35 +513,35 @@ domain is estimated in the native files, ``N = \frac{16}{\sqrt 3} 2 D^2 (h_{r,a}
 ``N`` exceeds `max_elements`, Gmsh does not write the mesh. The search of a mode then has no
 evaluation at that point, and a computation without modes throws an error. Where ``a_m \leq 0``, the
 field does not decay in the medium and its decay radius is ``2 R_r``. In a domain within that
-radius, the wave target ``h_{w,m}`` is the remote size of the medium, and ``N`` grows as
+radius, the wave size ``h_{w,m}`` is the remote size of the medium, and ``N`` grows as
 ``|\kappa_m|^2``.
 
 A circular arc of radius ``R`` has at least ``\max(n_q, 2\pi R/h_t)`` elements per turn,
-with ``h_t`` the tangential target of its region and
+with ``h_t`` the tangential size of its region and
 ``n_q = 4\lceil(\pi/2)/\tau^{1/4}\rceil``, where ``\tau`` is the override
 `ConductorGeometryTolerance`: the energy error of a second-order element of width ``h`` at the
 radius ``r`` of a logarithmic potential is ``(h/r)^4``. On an arc of a conductor next to the
 air or the earth, ``n_q`` is multiplied by ``\sqrt{1 + R|\kappa_m|}`` of that medium. The
-tangential target ``h_t`` is ``2h`` for a circular annulus of metal with no jump of
-permeability on its outline, and the target ``h`` of the region otherwise. The count
+tangential size ``h_t`` is ``2h`` for a circular annulus of metal with no jump of
+permeability on its outline, and the size ``h`` of the region otherwise. The count
 ``n_c = 12 \cdot 2^{\max(0, \lceil \log_2(\sqrt{2\pi^2/(3\tau)}/12) \rceil)}`` bounds
 the relative error of the area of a circle of straight segments by ``\tau``. It sizes the thin
 passive annuli below. A straight side of length ``L`` of a conductor has
 at least ``\lceil L/h \rceil`` intervals. When the skin depth is below the conductor's width, Gmsh grades
-toward the corners as described below. Each region has the target ``h`` equal to ``m_h`` times
+toward the corners as described below. Each region has the size ``h`` equal to ``m_h`` times
 ``r/5`` for a solid circle of radius ``r``, ``r`` for a round strand, ``(r_o - r_i)/2`` for an
 annulus, ``\min(w, h_\square)/5`` for a rectangle of width ``w`` and height ``h_\square``,
 and ``\min(w, h_\square)/2`` for a rectangular strand. A sector of radii ``r_i`` and ``r_o``
-and angle ``\varphi`` has the target of the rectangle of width ``r_o - r_i`` and height
+and angle ``\varphi`` has the size of the rectangle of width ``r_o - r_i`` and height
 ``\varphi (r_o + r_i)/2``.
 
-An ellipse has the target ``m_h r/5`` laid alone and ``m_h r`` as a strand, where ``r`` is
-half its distance across. A polygon or arc polygon has the target ``m_h d/5`` laid alone and
+An ellipse has the size ``m_h r/5`` laid alone and ``m_h r`` as a strand, where ``r`` is
+half its distance across. A polygon or arc polygon has the size ``m_h d/5`` laid alone and
 ``m_h d/2`` as a strand, where ``d`` is its distance across. A layer around another outline has
-the target ``m_h`` times half its thickness.
+the size ``m_h`` times half its thickness.
 
 A thin passive annulus is meshed as a
-strip of ``\max(2, \lceil 2/m_h \rceil)`` radial intervals, with the target of the region at
+strip of ``\max(2, \lceil 2/m_h \rceil)`` radial intervals, with the size of the region at
 least ``2\pi r_o/n_c``. Where a circle touches the inside of a larger one and either
 bounds a passive annulus, the smaller interval angle is used for the arc of the larger circle.
 
@@ -610,16 +610,16 @@ that of a round wire pressed by its group, the rest of the circle divides no oth
 Ellipses have no strips.
 
 A round wire pressed by its group into a sector or another outline has the width and the
-targets of the round wire before pressing. Its outline has corners and shares faces with the wires
+sizes of the round wire before pressing. Its outline has corners and shares faces with the wires
 beside it. Gmsh cannot extrude the graded layer from such an outline, and strips do not
-fit its short faces. When its width ``w`` exceeds ``\delta``, the target inside it grows
+fit its short faces. When its width ``w`` exceeds ``\delta``, the size inside it grows
 with the distance ``d`` to the skin of its terminal as ``\min(h, h_1^\ast + (g - 1) d)``.
 
 The skin consists of the curves between the metal of the terminal and the materials around it.
 It excludes the faces between two wires of the terminal and the outlines of the voids that
-its metal encloses, in which no current flows. The target starts from ``h_1^\ast`` on the
-skin and ends at the target ``h`` of the interior. Each curve of the skin has intervals
-of at most ``h_1^\ast``, and the other curves of the wire are spaced by the target alone.
+its metal encloses, in which no current flows. The size starts from ``h_1^\ast`` on the
+skin and ends at the size ``h`` of the interior. Each curve of the skin has intervals
+of at most ``h_1^\ast``, and the other curves of the wire are spaced by the size alone.
 
 In sectors, rectangles, polygons and arc polygons other than pressed wires, four-sided strips of
 depth ``e = 0.45 w`` are used at every frequency. Each curve of each path of the contour
@@ -638,7 +638,7 @@ When a conductor region has strips and ``\delta < w``, a vertex is identified by
 line between junctions that exceeds the strip depth. When the first layer size ``h_1`` is below a side's uniform spacing,
 Gmsh grades the side from ``h_1``. It uses a Bump for two vertices and a Progression for one
 vertex. A side whose ends are corners of two different regions is graded by the same Bump.
-Outside the region, the target
+Outside the region, the size
 grows from each vertex with distance ``d`` as
 ``\min(\mathtt{MeshRemoteMax}, h_1 + \mathtt{MeshGrowthSlope}\,d)``.
 
@@ -646,15 +646,15 @@ The intervals of a conductor curve left ungraded that touches a vertex start fro
 first layer there, and adjacent intervals grow by at most `ConductorMeshGrowth`. An arc of the structured
 patch of a thin layer has the uniform count of the patch, shared by its paired arcs.
 
-The interior of a conductor, inside the parallels where it has strips, has the target
-``\min(2h, 2 m_h w / n_t)``, with ``m_h w/n_t`` for a conductor with strips. That target is at
+The interior of a conductor, inside the parallels where it has strips, has the size
+``\min(2h, 2 m_h w / n_t)``, with ``m_h w/n_t`` for a conductor with strips. That size is at
 most ``4\pi m_h / (12\beta)`` when ``w / \delta \leq n_s``.
 
 The measurement lines are curves of the mesh. The outer layers and the band of the earth have a
 column at the abscissa of each line, whose side is the line. Elsewhere a line is a curve
 embedded in the earth, in a charge patch or in the air. Gmsh meshes the curves before the faces,
 before the sizes that the faces give their curves are known. A curve of a line has the smallest
-of the targets of the faces next to it, declared from the same laws. Below the band, the target
+of the sizes of the faces next to it, declared from the same laws. Below the band, the size
 of a curve at the depth ``d`` is also at most the height of a row continued,
 ``h_{w,e} + (r - 1) \min(d, b)``, growing by ``0.2 m_h`` per unit of depth below ``b``.
 
@@ -700,9 +700,9 @@ The keywords of `compute(problem, FEM(); kw...)` are the computation options of
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `mesh_size_factor` | `1.0` | factor ``m_h`` of every native resolution target (larger values coarsen the mesh) |
+| `mesh_size_factor` | `1.0` | factor ``m_h`` of every native element size (larger values coarsen the mesh) |
 | `domain_size_factor` | `2.0` | multiplier ``m_D`` of the earth sizing length for the half-width of the domain |
-| `pml_reflection` | `1e-3` | nominal attenuation target ``R`` of the perfectly matched layer, in the open interval (0, 1) |
+| `pml_reflection` | `1e-3` | nominal reflection ``R`` of the perfectly matched layer, in the open interval (0, 1) |
 | `max_elements` | `10^7` | largest number of elements estimated in the native files for the mesh of a sample |
 | `workers` | `clamp(Sys.CPU_THREADS ÷ 4, 1, 8)` | number of Gmsh and GetDP processes at once |
 | `solver_threads` | `1` | number of BLAS and OpenMP threads of each GetDP process |

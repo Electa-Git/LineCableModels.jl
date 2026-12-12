@@ -36,9 +36,9 @@ end
         for (x, radius) in ((LineCableModels.Elliptic(3.0e-3, 2.0e-3), 2.0e-3^2 / 3.0e-3),
             (LineCableModels.Elliptic(9.0e-3, 3.0e-3), 1.0e-3),
             (LineCableModels.Elliptic(3.0e-3, 3.0e-3), 3.0e-3), (Circular(2.0e-3), 2.0e-3))
-            for (construction, target) in ((Solid(), radius / 5), (Strand(), radius))
+            for (construction, h) in ((Solid(), radius / 5), (Strand(), radius))
                 s = @inferred extension.section(x, x, construction, controls)
-                @test s.target ≈ target atol = 1e-15
+                @test s.h ≈ h atol = 1e-15
                 @test s.width ≈ radius atol = 1e-15
                 @test (s.divisions, s.fraction, s.depth) == (5, 0.5, 0)
             end
@@ -46,17 +46,17 @@ end
         annulus = Tubular(1.0e-3, 3.0e-3)
         for construction in (Solid(), Strand())
             s = @inferred extension.section(annulus, annulus, construction, controls)
-            @test s.target ≈ 1.0e-3 rtol = 1e-12
+            @test s.h ≈ 1.0e-3 rtol = 1e-12
             @test s.width ≈ 2.0e-3 rtol = 1e-12
             @test (s.divisions, s.fraction, s.depth) == (3, 0.45, 0)
         end
         # The insulated wire's layer, 1 mm thick at the radius 43.5 mm, region 2 of its model.
         insulated = FieldModel(Dict(REFERENCES)["two_insulated_wires"], FEM())
-        for (patches, τ, target) in ((0, 1e-3, 0.5e-3), (1, 1e-3, 2π * 43.5e-3 / 96),
+        for (patches, τ, h) in ((0, 1e-3, 0.5e-3), (1, 1e-3, 2π * 43.5e-3 / 96),
             (1, 1e-2, 2π * 43.5e-3 / 48))
             override = (ThinLayerStrips = patches, ConductorGeometryTolerance = τ)
             s = extension.section(insulated, 2, merge(controls, override))
-            @test s.target ≈ target rtol = 1e-12
+            @test s.h ≈ h rtol = 1e-12
             @test s.width ≈ 1.0e-3 rtol = 1e-12
             @test (s.divisions, s.fraction, s.depth) == (3, 0.45, 0)
         end
@@ -65,11 +65,11 @@ end
             LineCableModels.AbstractShape{Float64}[Circular(0.2e-3, Placement(0, 1.25e-3))])
         for shape in (band, fill)
             s = @inferred extension.section(Offset(0.5e-3), shape, Solid(), controls)
-            @test s.target ≈ 0.25e-3 rtol = 1e-12
+            @test s.h ≈ 0.25e-3 rtol = 1e-12
             @test s.width ≈ 0.5e-3 rtol = 1e-12
             @test (s.divisions, s.fraction, s.depth) == (3, 0.45, 0)
         end
-        # A strip's target reads its declared sides, and its width the `dimension` of
+        # A strip's size h reads its declared sides, and its width the `dimension` of
         # `resolve(at, x)`. The band's outer is 1 mm across, the band 0.5 mm thick. At the
         # placement 1.2 m away, the rectangle's `dimension` is 2.9e-15 m off its 2 mm.
         sector = LineCableModels.SectorShaped(2.0e-3, 5.0e-3, π / 3, 0, 0, Placement(0, 0))
@@ -84,7 +84,7 @@ end
                 shape = LineCableModels.resolve(at, x)
                 for (construction, n) in ((Solid(), 5), (Strand(), 2))
                     s = @inferred extension.section(x, shape, construction, controls)
-                    @test s.target ≈ side / n rtol = 1e-12
+                    @test s.h ≈ side / n rtol = 1e-12
                     @test s.width === dimension(shape)
                     @test s.width ≈ width atol = 1e-14
                     @test s.depth === 0.45 * dimension(shape)
@@ -103,26 +103,28 @@ end
             for i in eachindex(model.problem.system.regions)
                 s = extension.section(model, i, options.overrides)
                 for (name, number) in
-                    (("RegionTarget", s.target), ("RegionWidth", s.width),
+                    (("RegionH", s.h), ("RegionWidth", s.width),
                     ("RegionDivisions", s.divisions), ("RegionFraction", s.fraction))
                     line = only(filter(startswith("$name~{$(i - 1)} = "), lines))
                     @test parse(Float64, chop(last(split(line, " = ")))) === Float64(number)
                 end
             end
-            # The measurement line of each wire is the vertical under its center up to its insulation,
-            # 1 mm thick, then the segment to the nearest point of its metal.
+        end
+        # The measurement line of each wire is the vertical under its center up to its insulation,
+        # 1 mm thick, then the segment to the nearest point of its metal.
+        gmsh.initialize()
+        try
+            geometry = build(Geometry, model, options)
             system = model.problem.system
             for (t, at) in enumerate(system.placements)
-                x, y = map(("X", "Y")) do axis
-                    name = "FEMReceiver$axis~{$(t - 1)}()"
-                    line = only(filter(startswith(name), lines))
-                    list = match(r"= \{([^}]*)\}", line)[1]
-                    return parse.(Float64, split(list, ','))
-                end
+                x, y = first.(geometry.targets[t]), last.(geometry.targets[t])
                 radius = LineCableModels.BaseGeometry.support(system.designs[t].outer)
                 @test x ≈ [at.x, at.x] atol = 1e-12
                 @test y ≈ [at.y - radius, at.y - radius + 1.0e-3] atol = 1e-12
             end
+        finally
+            gmsh.model.remove()
+            gmsh.finalize()
         end
     end
 
@@ -366,7 +368,7 @@ end
             frequencies = [0.1])
         wall = extension.section(FieldModel(problem, FEM()), length(system.regions),
             options.overrides)
-        @test wall.target ≈ 1.5e-3 rtol = 1e-12
+        @test wall.h ≈ 1.5e-3 rtol = 1e-12
         @test wall.width ≈ 3e-3 rtol = 1e-12
         gmsh.initialize()
         try
@@ -423,9 +425,9 @@ end
         @test last.(plan.outer_spans) ≈ fill(2π / 3 - 4 / 13, 3)
         model = FieldModel(problem, FEM())
         strand = extension.section(model, 8, options.overrides)
-        @test (strand.target, strand.width, strand.depth) == (0.001, 0.002, 0.45 * 0.002)
+        @test (strand.h, strand.width, strand.depth) == (0.001, 0.002, 0.45 * 0.002)
         container = extension.section(model, length(system.regions), options.overrides)
-        @test container.target ≈ 0.002 rtol = 1e-12
+        @test container.h ≈ 0.002 rtol = 1e-12
         @test container.width ≈ 0.004 rtol = 1e-12
         gmsh.initialize()
         try
@@ -500,16 +502,8 @@ end
                 end
                 # The measurement line of each terminal has an even number of points. All but the last
                 # lie on one vertical, in ascending order.
-                mkpath(joinpath(directory, "input"))
-                extension.make_getdp(directory, geometry.model, options)
-                lines = readlines(joinpath(directory, "input", "model_data.pro"))
                 for t in eachindex(problem.system.terminals)
-                    x, y = map(("X", "Y")) do axis
-                        name = "FEMReceiver$axis~{$(t - 1)}()"
-                        line = only(filter(startswith(name), lines))
-                        list = match(r"= \{([^}]*)\}", line)[1]
-                        return parse.(Float64, split(list, ','))
-                    end
+                    x, y = first.(geometry.targets[t]), last.(geometry.targets[t])
                     @test iseven(length(y))
                     @test allequal(x[1:(end - 1)])
                     @test issorted(y[1:(end - 1)])

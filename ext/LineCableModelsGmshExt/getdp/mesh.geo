@@ -71,13 +71,13 @@ For i In {1:#FEMInterfacePoints()-2}
 EndFor
 // Build the boundary fields once, at the native prescription's sizing stage.
 Macro FEMTransferSize
-  FEMTarget = FEMNextField; FEMNextField += 1; Field[FEMTarget] = MathEval;
-  Field[FEMTarget].F = Sprintf("Min(%.17g,%.17g*Exp(Min(%.17g,%.17g*Max(0,F%g+F%g-%.17g)/%g)))",FEMRemote,FEMWave,FEMMaxGrowth,FEMAlpha,FEMFocus,FEMSecond,FEMResolved,2*FEMOrder);
-  FEMCouplingFields() += {FEMTarget};
+  FEMTransferField = FEMNextField; FEMNextField += 1; Field[FEMTransferField] = MathEval;
+  Field[FEMTransferField].F = Sprintf("Min(%.17g,%.17g*Exp(Min(%.17g,%.17g*Max(0,F%g+F%g-%.17g)/%g)))",FEMRemote,FEMWave,FEMMaxGrowth,FEMAlpha,FEMFocus,FEMSecond,FEMResolved,2*FEMOrder);
+  FEMCouplingFields() += {FEMTransferField};
 Return
-Macro FEMLayerBoundaryTargets
+Macro FEMLayerBoundarySizes
 // Grade from the prescribed annular contour spacing into neighbours.
-// Layer-boundary targets are grouped by size to bound field evaluations.
+// Layer-boundary sizes are grouped by value to bound field evaluations.
 FEMLayerGroups = 0;
 For boundary In {0:#FEMLayerBoundaryCurves()-1}
   FEMLayerRadius = FEMLayerBoundaryRadii(boundary);
@@ -144,7 +144,7 @@ For cable In {0:NumCables-1}
   Field[FEMField].DistMax = Max(CableSize~{cable},(MeshRemoteMax-CableSize~{cable})/MeshGrowthSlope);
   FEMBackground() += {FEMField}; FEMMeasurementCommon() += {FEMField};
 EndFor
-If(!ThinLayerStrips) Call FEMLayerBoundaryTargets; EndIf
+If(!ThinLayerStrips) Call FEMLayerBoundarySizes; EndIf
 FEMConstant = FEMNextField; FEMNextField += 1; Field[FEMConstant] = MathEval; Field[FEMConstant].F = Sprintf("%.17g",MeshBulk);
 FEMField = FEMNextField; FEMNextField += 1; Field[FEMField] = Restrict;
 Field[FEMField].InField = FEMConstant; Field[FEMField].IncludeBoundary = 1;
@@ -201,7 +201,7 @@ For medium In {0:1}
         FEMWaveSurfaces() = {FEMEarthPml(),FEMChargeSurfaces(),FEMEarthPockets()};
       EndIf
     EndIf
-    // Grow the lossy-earth exterior wave target geometrically with distance.
+    // Grow the lossy-earth exterior wave size geometrically with distance.
     If(medium == 1 && FEMKappaA~{1} > 0)
     FEMWaveField = FEMNextField; FEMNextField += 1; Field[FEMWaveField] = MathEval;
     Field[FEMWaveField].F = Sprintf("Min(%.17g,%.17g*Exp(Min(%.17g,F%g*%.17g/2)))",FEMRemote,FEMWave,Log(FEMRemote/FEMWave),FEMDistance,FEMKappaA~{1});
@@ -221,11 +221,11 @@ For medium In {0:1}
     // A Distance field samples each curve at points 1/16 of the wave size apart: the distance it gives errs by at
     // most 1/32 of that size.
     Field[FEMInterfaceDistance].Sampling = 1+Ceil(16*2*DomainHalfwidth/FEMWave);
-    For receiver In {0:NumTerminals-1}
-      FEMRayDistance~{receiver} = FEMNextField; FEMNextField += 1;
-      Field[FEMRayDistance~{receiver}] = Distance;
-      Field[FEMRayDistance~{receiver}].CurvesList = {FEMReceiverEarthCurves~{receiver}()};
-      Field[FEMRayDistance~{receiver}].Sampling = 1+Ceil(16*DomainHalfwidth/FEMWave);
+    For target In {0:NumTerminals-1}
+      FEMRayDistance~{target} = FEMNextField; FEMNextField += 1;
+      Field[FEMRayDistance~{target}] = Distance;
+      Field[FEMRayDistance~{target}].CurvesList = {FEMTargetEarthCurves~{target}()};
+      Field[FEMRayDistance~{target}].Sampling = 1+Ceil(16*DomainHalfwidth/FEMWave);
     EndFor
     For cable In {0:NumCables-1}
       If(CableY(cable)<0)
@@ -233,12 +233,12 @@ For medium In {0:1}
         FEMSecond = FEMInterfaceDistance;
         FEMResolved = Min(-CableY(cable),FEMCR+FEMReach/(2-FEMAirConductor));
         Call FEMTransferSize;
-        For receiver In {0:NumTerminals-1}
-          FEMRX = FEMReceiverX~{receiver}(#FEMReceiverX~{receiver}()-1);
-          FEMDY = Max(0,CableY(cable)-Min(0,FEMReceiverY~{receiver}(#FEMReceiverY~{receiver}()-1)));
+        For target In {0:NumTerminals-1}
+          FEMRX = FEMTargetX~{target}(#FEMTargetX~{target}()-1);
+          FEMDY = Max(0,CableY(cable)-Min(0,FEMTargetY~{target}(#FEMTargetY~{target}()-1)));
           FEMSeparation = Sqrt((CableX(cable)-FEMRX)^2+FEMDY^2);
           FEMResolved = Min(FEMSeparation,FEMCR+FEMReach);
-          FEMSecond = FEMRayDistance~{receiver}; Call FEMTransferSize;
+          FEMSecond = FEMRayDistance~{target}; Call FEMTransferSize;
         EndFor
         For other In {cable+1:NumCables-1}
           If(CableY(other)<0)
@@ -264,11 +264,11 @@ For medium In {0:1}
     FEMWave = FEMWave2;
   EndIf
 EndFor
-// One resolution scale also controls angular, first-normal and interior targets.
-// FEMCurvedIntervals is shared with the annular target of the model data.
+// One resolution scale also controls angular, first-normal and interior sizes.
+// FEMCurvedIntervals is shared with the annular size of the model data.
 // Cache the first surface query; conductor sizing changes no surfaces.
 FEMAllSurfaces() = {};
-// Conductor contour targets are grouped by size to bound field evaluations.
+// Conductor contour sizes are grouped by value to bound field evaluations.
 FEMContourGroups = 0;
 FEMJunctionVertices() = {}; FEMGradedCurves() = {}; FEMBulkGroups = 0; FEMSkinGroups = 0;
 // Budgets belong to this prescription evaluation, including native reparses.
@@ -378,7 +378,7 @@ For region In {0:NumPhysicalRegions-1}
     For arc In {0:#FEMRegionCurves~{region}()-1}
       FEMCurve = FEMRegionCurves~{region}(arc);
       // The size field alone spaces a curve of a graded region inside the metal of its
-      // terminal. Its count is the one of the ungraded region, for the targets around it.
+      // terminal. Its count is the one of the ungraded region, for the sizes around it.
       If(FEMSkinGraded && !FEMConductorSkin~{region}(arc))
       If(!Exists(FEMCurveNodes~{FEMCurve}))
         FEMCurveNodes~{FEMCurve} = Ceil(FEMConductorArcLengths~{region}(arc)/RegionSize~{region})+1;
@@ -510,7 +510,7 @@ For region In {0:NumPhysicalRegions-1}
       EndIf
       FEMSkinGroupSurfaces~{FEMGroup}() += {FEMRegionSurfaces~{region}()};
     EndIf
-    // The bulk targets are grouped by size to bound field evaluations.
+    // The bulk sizes are grouped by value to bound field evaluations.
     FEMGroup = -1;
     For group In {0:FEMBulkGroups-1}
       If(FEMBulkGroupSize~{group} == FEMBulk) FEMGroup = group; EndIf
@@ -611,7 +611,7 @@ For region In {0:NumPhysicalRegions-1}
   EndIf
 EndFor
 If(ThinLayerStrips)
-// Annular patches separate normal resolution from the geometric contour target.
+// Annular patches separate normal resolution from the geometric contour size.
 // Angular budgets propagate before rounding to counts on individual CAD arcs.
 For patch In {0:FEMAnnularPatches-1}
   region = FEMAnnularRegion~{patch};
@@ -761,7 +761,7 @@ For strip In {0:FEMStrips-1}
   Transfinite Curve {FEMStripSpokes~{strip}()} = FEMConductorLayers~{region}+1 Using Progression ConductorMeshGrowth;
   Transfinite Surface {FEMStripSurface~{strip}} = {FEMStripCorners~{strip}()} AlternateLeft;
 EndFor
-If(ThinLayerStrips) Call FEMLayerBoundaryTargets; EndIf
+If(ThinLayerStrips) Call FEMLayerBoundarySizes; EndIf
 // The measurement lines and neighbouring fields see the final shared counts.
 For region In {0:NumPhysicalRegions-1}
   If(FEMConductor~{region})
@@ -782,7 +782,7 @@ For region In {0:NumPhysicalRegions-1}
     EndFor
     // Reuse the native transfinite contour spacing and exterior growth law.
     // Boundary-size Extend fields are unavailable while the curves of the
-    // measurement lines are meshed, so this target is declared from the same arc counts above.
+    // measurement lines are meshed, so this size is declared from the same arc counts above.
     FEMGroup = -1;
     For group In {0:FEMContourGroups-1}
       If(Abs(FEMContourGroupSize~{group}-FEMContourSize) <= 1e-12*FEMContourSize) FEMGroup = group; EndIf
@@ -798,11 +798,11 @@ EndFor
 For group In {0:FEMContourGroups-1}
   FEMContourDistance = FEMNextField; FEMNextField += 1; Field[FEMContourDistance] = Distance;
   Field[FEMContourDistance].CurvesList = {FEMContourGroupCurves~{group}()}; Field[FEMContourDistance].Sampling = 200;
-  FEMContourTarget = FEMNextField; FEMNextField += 1; Field[FEMContourTarget] = Threshold;
-  Field[FEMContourTarget].InField = FEMContourDistance;
-  Field[FEMContourTarget].SizeMin = FEMContourGroupSize~{group}; Field[FEMContourTarget].SizeMax = MeshRemoteMax;
-  Field[FEMContourTarget].DistMin = 0; Field[FEMContourTarget].DistMax = Max(FEMContourGroupSize~{group},(MeshRemoteMax-FEMContourGroupSize~{group})/MeshGrowthSlope);
-  FEMMeasurementSources~{0}() += {FEMContourTarget}; FEMMeasurementSources~{1}() += {FEMContourTarget};
+  FEMContourField = FEMNextField; FEMNextField += 1; Field[FEMContourField] = Threshold;
+  Field[FEMContourField].InField = FEMContourDistance;
+  Field[FEMContourField].SizeMin = FEMContourGroupSize~{group}; Field[FEMContourField].SizeMax = MeshRemoteMax;
+  Field[FEMContourField].DistMin = 0; Field[FEMContourField].DistMax = Max(FEMContourGroupSize~{group},(MeshRemoteMax-FEMContourGroupSize~{group})/MeshGrowthSlope);
+  FEMMeasurementSources~{0}() += {FEMContourField}; FEMMeasurementSources~{1}() += {FEMContourField};
 EndFor
 // The isolated logarithmic potential has radial derivatives proportional to 1/r^p.
 // Match the radial and tangential element width in logarithmic polar coordinates.
@@ -879,7 +879,7 @@ For cable In {0:NumCables-1}
     EndFor
   EndIf
 EndFor
-// Each passive region grades from its own boundary to its own size target.
+// Each passive region grades from its own boundary to its own size.
 For region In {0:NumPhysicalRegions-1}
   If(FEMPassive~{region} && #FEMRegionSurfaces~{region}())
     FEMExtension = FEMNextField; FEMNextField += 1; Field[FEMExtension] = Extend;
@@ -893,7 +893,7 @@ EndFor
 // at the depth d is the height h0 + (r - 1) d of a row, and beyond the layer's thickness it grows by MeshGrowthSlope
 // up to MeshRemoteEarth.
 If(FEMBandDepth > 0)
-  // The interface projection of a point on a vertical receiver is a CAD seed.
+  // The interface projection of a point on the vertical of a target conductor is a CAD seed.
   FEMInterfaceDistance = FEMNextField; FEMNextField += 1; Field[FEMInterfaceDistance] = Distance;
   Field[FEMInterfaceDistance].PointsList = {FEMInterfacePoints()};
   FEMLayerSize = FEMNextField; FEMNextField += 1; Field[FEMLayerSize] = MathEval;
@@ -909,7 +909,7 @@ If(FEMBandDepth > 0)
   FEMMeasurementSources~{0}() += {FEMInterfaceLineSize};
 EndIf
 // The curves of the measurement lines (geometry.geo) are meshed before the surfaces, when no Extend field of a
-// boundary gives a size. They take the minimum of the targets of the surfaces around them, declared here from the
+// boundary gives a size. They take the minimum of the sizes of the surfaces around them, declared here from the
 // same laws. The lines through the outer layers keep the transfinite law of the layers.
 For medium In {0:1}
   If(#FEMMeasurementPhysical~{medium}() > 0)

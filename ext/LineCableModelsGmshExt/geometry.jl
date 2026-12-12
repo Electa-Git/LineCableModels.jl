@@ -47,6 +47,24 @@ struct Geometry{M <: FieldModel}
     holes::@NamedTuple{air::Vector{Vector{Int}}, earth::Vector{Vector{Int}}}
     "Plane surface tags of the enclosed pockets of each medium."
     pockets::@NamedTuple{air::Vector{Int}, earth::Vector{Int}}
+    """
+    The points of the measurement line of each terminal after its start at infinite depth
+    \\[m\\], in pairs. A pair starts where the line enters a cable and ends where it leaves
+    it, and the last pair ends on the metal of the terminal. Outside the cables the line is
+    the vertical through the middle of the outline of the first cable that has metal of the
+    terminal. Inside them it is a chain of curves of the cables, from the first point of each
+    pair to the second, or to the metal of the terminal for the last.
+
+    The vertical is cut where it meets the outlines of the cables, at their `stationary`
+    pairs. Cuts nearer than the `tolerance` of the `support` of that outline are one cut, and
+    a stretch between two cuts lies in a cable when its middle does. Cables touch where the
+    distance of their centers exceeds the sum of their `support` radii by at most the
+    `tolerance` of that sum, and touching cables form groups. A stretch between the outlines
+    of two cables of one group lies in the cables. Inside its own cable the line ends at the
+    point of the metal of the terminal nearest to where it enters, or there when that point
+    is on the metal.
+    """
+    targets::Vector{Vector{NTuple{2, Float64}}}
     "Segments per turn of the circle rule, for curves drawn through points \\[dimensionless\\]."
     segments::Int
 end
@@ -80,6 +98,7 @@ function Geometry(model::FieldModel, options::ComputationOptions{GmshBackend})
         @NamedTuple{ccw::Int, cw::Int, curves::Vector{Int}}[],
         (air = Vector{Int}[], earth = Vector{Int}[]),
         (air = Int[], earth = Int[]),
+        Vector{NTuple{2, Float64}}[],
         segments(options.overrides.ConductorGeometryTolerance))
 end
 
@@ -418,6 +437,43 @@ function cut!(geometry::Geometry, segment::Segment)
         stored = get!(Vector{NTuple{2, Float64}}, geometry.buckets, cell)
         pair in stored || push!(stored, pair)
     end
+    return geometry
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Cut the circle of `arc` at the angle of the point `xy` \\[m\\] about its center. Where a
+break lies within `ε` \\[m\\] of that angle along the circle, leave the circle as it is.
+Return `geometry`.
+"""
+function cut!(geometry::Geometry, arc::Arc, xy::Tuple{Real, Real}, ε::Real)
+    a = atan(xy[2] - arc.at.y, xy[1] - arc.at.x)
+    breaks = get(geometry.breaks, key(arc.at.x, arc.at.y, arc.r), Float64[])
+    any(b -> abs(rem2pi(b - a, RoundNearest)) * arc.r <= ε, breaks) ||
+        cut!(geometry, Circular(arc.r, arc.at), a)
+    return geometry
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Register the point of `segment` nearest to `xy` \\[m\\], unless it lies within `ε`
+\\[m\\] of an end. `draw` splits the segment there. Return `geometry`.
+"""
+function cut!(geometry::Geometry, segment::Segment, xy::Tuple{Real, Real}, ε::Real)
+    p = segment(apsides(segment, xy).near)
+    min(hypot((p .- segment(0))...), hypot((p .- segment(1))...)) > ε &&
+        cut!(geometry, Segment(p, segment(1)))
+    return geometry
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Return `geometry` unchanged: an elliptic arc has no circle to cut at the point `xy`.
+"""
+function cut!(geometry::Geometry, ::EllipticArc, xy::Tuple{Real, Real}, ε::Real)
     return geometry
 end
 
@@ -1021,26 +1077,87 @@ $(TYPEDSIGNATURES)
 Build the geometry of `model` in an initialized Gmsh session under `options`. Add the model
 named by the system's `id` and leave it in the session for the caller to remove. With the
 native `ThinLayerStrips` control, passive annuli are drawn as patches. Cut the outlines where
-the measurement lines of `model.receivers` meet them. Embed a bridge in a passive face from
+the measurement lines of `geometry.targets` meet them. Embed a bridge in a passive face from
 each floating hole that encloses metal of a terminal absent from the holes joined to the
 outline of the face. Coordinates and radii are in \\[m\\] and angles in \\[rad\\].
 Pass ``segments=segments(τ)`` from the options to the drawing. Return the completed geometry.
 """
-function build(::Type{Geometry}, model::FieldModel, options::ComputationOptions{GmshBackend})
+function build(::Type{Geometry}, model::FieldModel{T},
+        options::ComputationOptions{GmshBackend}) where {T}
     system = model.problem.system
     gmsh.model.add(system.id)
     geometry = Geometry(model, options)
     for region in system.regions
         cut!(geometry, region.shape)
     end
-    contours = [Contour(resolve(at, design.outer))
-                for (at, design) in zip(system.placements, system.designs)]
+    contours = Contour{T}[Contour(resolve(at, design.outer))
+                          for (at, design) in zip(system.placements, system.designs)]
+    shapes = Contour{T}[Contour(region.shape) for region in system.regions]
     for contour in contours
         cut!(geometry, contour)
     end
     cut!(geometry)
     conductor = [model.materials[g].conductor for g in model.material]
     strips = options.overrides.ThinLayerStrips == 1
+    # The measurement line of each terminal, as the docstring of `Geometry.targets` states.
+    radii = T[support(design.outer) for design in system.designs]
+    group = collect(eachindex(contours))
+    for k in eachindex(contours), l in (k + 1):length(contours)
+
+        a, b = system.placements[k], system.placements[l]
+        hypot(a.x - b.x, a.y - b.y) - radii[k] - radii[l] <=
+        tolerance(radii[k] + radii[l]) || continue
+        group[group .== group[l]] .= group[k]
+    end
+    low::T = minimum(contour -> -support(contour, 3π / 2), contours) - model.scale
+    bounds = cumsum([length(design.regions) for design in system.designs])
+    for terminal in system.terminals
+        metal = [i for i in terminal.regions if conductor[i]]
+        k = searchsortedfirst(bounds, first(metal))
+        own = contours[k]
+        x::T = (support(own, 0) - support(own, π)) / 2
+        top::T = support(own, π / 2)
+        line = Segment((x, low), (x, top))
+        ε = tolerance(support(own))
+        crossings = sort!([(line(1)[2], k);
+                           [(line(s)[2], c)
+                            for (c, outline) in enumerate(contours)
+                            for curve in outline.outer
+                            for (s, _, d) in stationary(line, curve) if d <= ε]])
+        heights, cables = NTuple{2, Float64}[], Vector{Int}[]
+        for (y, c) in crossings
+            if !isempty(heights) && y - first(last(heights)) <= ε
+                heights[end] = (first(last(heights)), y)
+                push!(last(cables), c)
+            else
+                push!(heights, (y, y))
+                push!(cables, [c])
+            end
+        end
+        middles = [(lo + hi) / 2 for (lo, hi) in heights]
+        vertices = NTuple{2, Float64}[]
+        inside = false
+        for i in 1:(length(middles) - 1)
+            m = (x, (middles[i] + middles[i + 1]) / 2)
+            if m in own
+                inside || push!(vertices, (x, middles[i]))
+                break
+            end
+            within = any(outline -> m in outline, contours) ||
+                     any(c -> any(e -> group[c] == group[e], cables[i + 1]), cables[i])
+            within == inside && continue
+            push!(vertices, (x, middles[i]))
+            inside = within
+        end
+        entry = last(vertices)
+        near = argmin(point -> hypot((point .- entry)...),
+            [curve(apsides(curve, entry).near)
+             for i in metal if searchsortedfirst(bounds, i) == k
+             for path in (shapes[i].outer, shapes[i].holes...)
+             for curve in path])::NTuple{2, Float64}
+        push!(vertices, hypot((near .- entry)...) > ε ? near : entry)
+        push!(geometry.targets, vertices)
+    end
     # A hole of a passive region drawn as faces floats in the face when no chain of holes in
     # contact joins it to the outer path, and then no curve of the CAD leads to it. The metals
     # whose outlines start in a hole or on it give the terminals that it encloses. A floating
@@ -1052,12 +1169,12 @@ function build(::Type{Geometry}, model::FieldModel, options::ComputationOptions{
     for (t, terminal) in enumerate(system.terminals)
         owner[terminal.regions] .= t
     end
-    metals = [(owner[r], first(Contour(region.shape).outer)(0))
-              for (r, region) in enumerate(system.regions) if conductor[r]]
+    metals = [(owner[r], first(shapes[r].outer)(0))
+              for r in eachindex(shapes) if conductor[r]]
     bridges = Tuple{Int, NTuple{2, Float64}, NTuple{2, Float64}}[]
-    for (i, region) in enumerate(system.regions)
+    for i in eachindex(shapes)
         (conductor[i] || strips && model.layer[i]) && continue
-        contour = Contour(region.shape)
+        contour = shapes[i]
         isempty(contour.holes) && continue
         paths = [contour.outer, contour.holes...]
         ε = tolerance(support(contour))
@@ -1068,11 +1185,13 @@ function build(::Type{Geometry}, model::FieldModel, options::ComputationOptions{
             gaps = (d for a in paths[k], b in paths[j] for (_, _, d) in stationary(a, b))
             any(<=(ε), gaps) && push!(joined, k)
         end
-        holds = [Set(t
-                 for (t, xy) in metals
-                 if xy in Contour(path, Vector{Curve{Float64}}[]) ||
-                    any(curve -> hypot((curve(apsides(curve, xy).near) .- xy)...) <= ε, path))
-                 for path in paths]
+        holds = map(paths) do path
+            inside = Contour(path, Vector{Curve{T}}[])
+            return Set(t
+            for (t, xy) in metals
+            if xy in inside ||
+               any(curve -> hypot((curve(apsides(curve, xy).near) .- xy)...) <= ε, path))
+        end
         reached = reduce(union, holds[joined[2:end]]; init = Set{Int}())
         o = centroid(Contour(contour.outer, Vector{Curve{Float64}}[]))
         reach = 4support(contour)
@@ -1091,25 +1210,16 @@ function build(::Type{Geometry}, model::FieldModel, options::ComputationOptions{
     # The measurement line of a terminal enters and leaves the cables at points of their
     # outlines, and a bridge joins two curves of a region. A break of a circle within the
     # `tolerance` of the point along it is that point.
-    ends = [xy for vertices in model.receivers for xy in vertices[1:(end - 1)]]
+    ends = [xy for vertices in geometry.targets for xy in vertices[1:(end - 1)]]
     for (_, from, to) in bridges
         push!(ends, from, to)
     end
     for xy in ends,
-        contour in [contours; [Contour(region.shape) for region in system.regions]],
+        contour in [contours; shapes],
         path in (contour.outer, contour.holes...), curve in path
-        t = apsides(curve, xy).near
         ε = tolerance(support(contour))
-        hypot((curve(t) .- xy)...) <= ε || continue
-        if curve isa Arc
-            a = atan(xy[2] - curve.at.y, xy[1] - curve.at.x)
-            breaks = get(geometry.breaks, key(curve.at.x, curve.at.y, curve.r), Float64[])
-            any(b -> abs(rem2pi(b - a, RoundNearest)) * curve.r <= ε, breaks) ||
-                cut!(geometry, Circular(curve.r, curve.at), a)
-        elseif curve isa Segment
-            min(hypot((curve(t) .- curve(0))...), hypot((curve(t) .- curve(1))...)) > ε &&
-                cut!(geometry, Segment(curve(t), curve(1)))
-        end
+        hypot((curve(apsides(curve, xy).near) .- xy)...) <= ε &&
+            cut!(geometry, curve, xy, ε)
     end
     annuli = findall(model.layer)
     if strips
@@ -1143,9 +1253,10 @@ function build(::Type{Geometry}, model::FieldModel, options::ComputationOptions{
     end
     # Each bridge joins the points of the CAD at its ends, in the face of its region that
     # contains its middle.
-    points = collect(values(geometry.positions))
     drawn = map(bridges) do (i, from, to)
-        a, b = (argmin(q -> hypot((q .- xy)...), points) for xy in (from, to))
+        a,
+        b = (argmin(q -> hypot((q .- xy)...), values(geometry.positions))
+        for xy in (from, to))
         return (i, draw(geometry, Segment(a, b)), (from .+ to) ./ 2)
     end
     gmsh.model.geo.synchronize()
@@ -1177,15 +1288,15 @@ $(TYPEDSIGNATURES)
 Return the mesh parameters of region `i` of `model` under the native `controls`. The
 parameters are a named tuple of five numbers:
 
-- `target`, the target of the element size in the region \\[m\\], before `MeshSizeFactor`.
+- `h`, the element size in the region \\[m\\], before `MeshSizeFactor`.
 - `width`, the width of the law of its conductor \\[m\\].
 - `divisions`, the number of parts of that width in the bulk cap.
 - `fraction`, the part of that width that the graded layer can take.
 - `depth`, the depth of its strips \\[m\\], zero without strips.
 
-The construction of the region selects the target of a strand or of a region laid alone.
+The construction of the region selects the size of a strand or of a region laid alone.
 `ConductorThicknessElements` gives the divisions of an annular region. A patched passive
-annulus, a region of `model.layer` under `ThinLayerStrips` 1, takes at least the target
+annulus, a region of `model.layer` under `ThinLayerStrips` 1, takes at least the size
 ``2π r_o/n`` \\[m\\]. That is the arc of one of its ``n = segments(τ)`` segments on its
 outer circle ``r_o``, for ``τ`` the `ConductorGeometryTolerance` \\[m\\].
 """
@@ -1195,7 +1306,7 @@ function section(model::FieldModel, i::Integer, controls::NamedTuple)
         region.source.primitive, region.shape, model.construction[i], controls)
     model.layer[i] && controls.ThinLayerStrips == 1 || return parameters
     bound = 2π * region.shape.ro / segments(controls.ConductorGeometryTolerance)
-    return merge(parameters, (target = max(parameters.target, bound),))
+    return merge(parameters, (h = max(parameters.h, bound),))
 end
 
 """
@@ -1257,10 +1368,10 @@ end
 $(TYPEDSIGNATURES)
 
 Return the mesh parameters of the round strand `x`, a circle of radius ``r`` \\[m\\]. The
-target is ``r``, with the width ``r``, five divisions, the fraction ``0.5`` and no strips.
+size is ``h = r``, with the width ``r``, five divisions, the fraction ``0.5`` and no strips.
 """
 function section(x::Circular, ::AbstractShape, ::Strand, ::NamedTuple)
-    return (target = x.r, width = x.r, divisions = 5, fraction = 0.5, depth = zero(x.r))
+    return (h = x.r, width = x.r, divisions = 5, fraction = 0.5, depth = zero(x.r))
 end
 
 """
@@ -1273,53 +1384,53 @@ wires beside it, and Gmsh extrudes no layer from it.
 """
 function section(x::Circular, ::ArcPolygon, ::Strand, ::NamedTuple)
     return (
-        target = x.r, width = x.r, divisions = 5, fraction = zero(x.r), depth = zero(x.r))
+        h = x.r, width = x.r, divisions = 5, fraction = zero(x.r), depth = zero(x.r))
 end
 
 """
 $(TYPEDSIGNATURES)
 
 Return the mesh parameters of the round region `x` laid alone, a circle. They are those of
-a round strand, with the target ``r/5``.
+a round strand, with the size ``h = r/5``.
 """
 function section(x::Circular, ::AbstractShape, ::Solid, ::NamedTuple)
-    return (target = x.r / 5, width = x.r, divisions = 5, fraction = 0.5, depth = zero(x.r))
+    return (h = x.r / 5, width = x.r, divisions = 5, fraction = 0.5, depth = zero(x.r))
 end
 
 """
 $(TYPEDSIGNATURES)
 
 Return the mesh parameters of the round strand `x`, an ellipse of radius ``r`` \\[m\\]. The
-target is ``r``, with the width ``r``, five divisions, the fraction ``0.5`` and no strips.
+size is ``h = r``, with the width ``r``, five divisions, the fraction ``0.5`` and no strips.
 The radius ``r`` is half the `dimension` of the ellipse: the depth at which its inward
 parallel first degenerates, as for a circle.
 """
 function section(x::Elliptic, ::AbstractShape, ::Strand, ::NamedTuple)
     r = dimension(x) / 2
-    return (target = r, width = r, divisions = 5, fraction = 0.5, depth = zero(r))
+    return (h = r, width = r, divisions = 5, fraction = 0.5, depth = zero(r))
 end
 
 """
 $(TYPEDSIGNATURES)
 
 Return the mesh parameters of the round region `x` laid alone, an ellipse. They are those
-of a round strand, with the target ``r/5``.
+of a round strand, with the size ``h = r/5``.
 """
 function section(x::Elliptic, ::AbstractShape, ::Solid, ::NamedTuple)
     r = dimension(x) / 2
-    return (target = r / 5, width = r, divisions = 5, fraction = 0.5, depth = zero(r))
+    return (h = r / 5, width = r, divisions = 5, fraction = 0.5, depth = zero(r))
 end
 
 """
 $(TYPEDSIGNATURES)
 
 Return the mesh parameters of the annular region `x`, with the thickness
-``w = dimension(shape)`` \\[m\\] of its resolved `shape`. The target is ``w/2``, with the width ``w``,
+``w = dimension(shape)`` \\[m\\] of its resolved `shape`. The size is ``h = w/2``, with the width ``w``,
 `ConductorThicknessElements` divisions, the fraction ``0.45`` and no strips.
 """
 function section(x::Tubular, shape::AbstractShape, ::Union{Strand, Solid}, controls::NamedTuple)
     w = dimension(shape)
-    return (target = w / 2, width = w,
+    return (h = w / 2, width = w,
         divisions = controls.ConductorThicknessElements, fraction = 0.45, depth = zero(w))
 end
 
@@ -1327,14 +1438,14 @@ end
 $(TYPEDSIGNATURES)
 
 Return the mesh parameters of the layer that `offset` declares, of the thickness
-``w = offset.t`` \\[m\\]. The target is ``w/2``, with the width ``w``,
+``w = offset.t`` \\[m\\]. The size is ``h = w/2``, with the width ``w``,
 `ConductorThicknessElements` divisions, the fraction ``0.45`` and no strips.
 """
 function section(
         offset::Offset, ::PerforatedShape, ::AbstractShape, ::Union{Strand, Solid},
         controls::NamedTuple)
     w = offset.t
-    return (target = w / 2, width = w,
+    return (h = w / 2, width = w,
         divisions = controls.ConductorThicknessElements, fraction = 0.45, depth = zero(w))
 end
 
@@ -1342,7 +1453,7 @@ end
 $(TYPEDSIGNATURES)
 
 Return the mesh parameters of the strip strand `x`, a sector with the sides ``a`` and ``b``
-\\[m\\] of the rectangle that it bends. The target is ``\\min(a, b)/2``. Its resolved
+\\[m\\] of the rectangle that it bends. The size is ``h = \\min(a, b)/2``. Its resolved
 `shape` gives the width ``d = dimension(shape)`` \\[m\\], with five divisions, the fraction
 ``0.45`` and strips at the depth ``0.45 d``. The sides are
 
@@ -1357,7 +1468,7 @@ function section(x::SectorShaped, shape::AbstractShape, ::Strand, ::NamedTuple)
     a, b = x.ro - x.ri, x.span * (x.ro + x.ri) / 2
     width = dimension(shape)
     fraction = 0.45
-    return (target = min(a, b) / 2, width = width,
+    return (h = min(a, b) / 2, width = width,
         divisions = 5, fraction = fraction, depth = fraction * width)
 end
 
@@ -1365,13 +1476,13 @@ end
 $(TYPEDSIGNATURES)
 
 Return the mesh parameters of the strip region `x` laid alone, a sector. They are those of
-a strip strand, with the target ``\\min(a, b)/5``.
+a strip strand, with the size ``h = \\min(a, b)/5``.
 """
 function section(x::SectorShaped, shape::AbstractShape, ::Solid, ::NamedTuple)
     a, b = x.ro - x.ri, x.span * (x.ro + x.ri) / 2
     width = dimension(shape)
     fraction = 0.45
-    return (target = min(a, b) / 5, width = width,
+    return (h = min(a, b) / 5, width = width,
         divisions = 5, fraction = fraction, depth = fraction * width)
 end
 
@@ -1379,8 +1490,8 @@ end
 $(TYPEDSIGNATURES)
 
 Return the mesh parameters of the strip strand `x`, a rectangle, a polygon or an arc polygon
-of `dimension` ``d_x`` \\[m\\]. A rectangle's `dimension` is its smaller side. The target is
-``d_x/2``. Its resolved `shape` gives the width ``d = dimension(shape)`` \\[m\\], with five
+of `dimension` ``d_x`` \\[m\\]. A rectangle's `dimension` is its smaller side. The size is
+``h = d_x/2``. Its resolved `shape` gives the width ``d = dimension(shape)`` \\[m\\], with five
 divisions, the fraction ``0.45`` and strips at the depth ``0.45 d``.
 """
 function section(
@@ -1389,7 +1500,7 @@ function section(
     d = dimension(x)
     width = dimension(shape)
     fraction = 0.45
-    return (target = d / 2, width = width,
+    return (h = d / 2, width = width,
         divisions = 5, fraction = fraction, depth = fraction * width)
 end
 
@@ -1397,7 +1508,7 @@ end
 $(TYPEDSIGNATURES)
 
 Return the mesh parameters of the strip region `x` laid alone, a rectangle, a polygon or an
-arc polygon. They are those of a strip strand, with the target ``d_x/5``.
+arc polygon. They are those of a strip strand, with the size ``h = d_x/5``.
 """
 function section(
         x::Union{Rectangular, Polygonal, ArcPolygon}, shape::AbstractShape, ::Solid,
@@ -1405,7 +1516,7 @@ function section(
     d = dimension(x)
     width = dimension(shape)
     fraction = 0.45
-    return (target = d / 5, width = width,
+    return (h = d / 5, width = width,
         divisions = 5, fraction = fraction, depth = fraction * width)
 end
 
@@ -1429,9 +1540,9 @@ void is a part of a passive region that the metal of the terminal encloses alone
 encloses no current, and no skin forms on its outline. Each conductor region states which
 of its curves are of the skin of its terminal.
 
-Each terminal lists the point of the CAD at each point of its measurement line, and the curves
-of its line inside the cables, those that the line runs along from their first point and
-those that it runs the other way.
+Each terminal lists the points of its measurement line in \\[m\\] and the point of the CAD at
+each of them. It lists the curves of its line inside the cables, those that the line runs
+along from their first point and those that it runs the other way.
 """
 function make_mesh(path::AbstractString, model::FieldModel,
         options::ComputationOptions{GmshBackend})
@@ -1621,14 +1732,18 @@ function make_mesh(path::AbstractString, model::FieldModel,
                 join(reduce(vcat, cable_curves[cables]), ","), "};")
         end
         # The point of the CAD at each point of the measurement lines, 0 where there is none.
-        for (t, vertices) in enumerate(model.receivers)
+        for (t, vertices) in enumerate(geometry.targets)
             tags = map(vertices) do xy
                 tag = argmin(p -> hypot((geometry.positions[p] .- xy)...),
                     collect(keys(geometry.positions)))
                 hypot((geometry.positions[tag] .- xy)...) <= tolerance(model.scale) ?
                 tag : 0
             end
-            println(io, "FEMReceiverPoints~{", t - 1, "}() = {", join(tags, ", "), "};")
+            println(io, "FEMTargetPoints~{", t - 1, "}() = {", join(tags, ", "), "};")
+            for (name, coordinate) in (("FEMTargetX", 1), ("FEMTargetY", 2))
+                numbers = [@sprintf("%.17g", point[coordinate]) for point in vertices]
+                println(io, name, "~{", t - 1, "}() = {", join(numbers, ", "), "};")
+            end
         end
         # Inside the cables the line of a terminal is the shortest chain of curves of the CAD
         # from each point where it enters a cable to the point where it leaves it, and from the
@@ -1649,25 +1764,25 @@ function make_mesh(path::AbstractString, model::FieldModel,
 
             push!(get!(metals, p, Int[]), s)
         end
-        for (t, vertices) in enumerate(model.receivers)
+        for (t, vertices) in enumerate(geometry.targets)
             sense = Dict{Int, Int}()
             for k in 1:2:(length(vertices) - 1)
                 final = k + 1 == length(vertices)
-                source,
-                target = map(vertices[k:(k + 1)]) do xy
+                from,
+                to = map(vertices[k:(k + 1)]) do xy
                     tag = argmin(p -> hypot((geometry.positions[p] .- xy)...),
                         collect(keys(geometry.positions)))
                     return hypot((geometry.positions[tag] .- xy)...) <=
                            tolerance(model.scale) ? tag : 0
                 end
-                (source == 0 || target == 0 && !final) && throw(ArgumentError(
+                (from == 0 || to == 0 && !final) && throw(ArgumentError(
                     "the measurement line of terminal $t meets an outline at no point of the CAD"))
-                distance = Dict(source => 0.0)
+                distance = Dict(from => 0.0)
                 via = Dict{Int, NTuple{2, Int}}()
                 done = Set{Int}()
                 spread = Set{Int}()
-                p = source
-                while !(final ? p in contours[t] : p == target)
+                p = from
+                while !(final ? p in contours[t] : p == to)
                     push!(done, p)
                     steps = copy(get(adjacent, p, Tuple{Int, Int, Float64}[]))
                     for s in get(metals, p, Int[])
@@ -1686,13 +1801,13 @@ function make_mesh(path::AbstractString, model::FieldModel,
                         "no chain of curves joins the measurement line of terminal $t to its metal"))
                     p = last(minimum(open))
                 end
-                while p != source
+                while p != from
                     p, edge = via[p]
                     edge == 0 || (sense[abs(edge)] = get(sense, abs(edge), 0) + sign(edge))
                 end
             end
             for (name, s) in (("Along", 1), ("Against", -1))
-                println(io, "FEMReceiver", name, "~{", t - 1, "}() = {",
+                println(io, "FEMTarget", name, "~{", t - 1, "}() = {",
                     join(sort!([edge for (edge, n) in sense if n == s]), ", "), "};")
             end
         end

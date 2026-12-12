@@ -1,5 +1,5 @@
 // Cartesian exterior around the serialized physical CAD. Dimensions and
-// resolution targets have already been evaluated in parameters.pro.
+// element sizes have already been evaluated in parameters.pro.
 // GEO compares distances relative to the model's bounding-box diagonal. Keep
 // the declared physical CAD tolerance when the exterior grows near DC.
 FEMBoxWidth = 2*(DomainHalfwidth+PmlSideThickness);
@@ -56,15 +56,15 @@ FEMVerticalX() = {};
 For terminal In {0:NumTerminals-1}
   FEMNew = 1;
   For column In {0:#FEMVerticalX()-1}
-    If(Fabs(FEMVerticalX(column)-FEMReceiverX~{terminal}(0)) <= CADGeometryTolerance) FEMNew = 0; EndIf
+    If(Fabs(FEMVerticalX(column)-FEMTargetX~{terminal}(0)) <= CADGeometryTolerance) FEMNew = 0; EndIf
   EndFor
-  If(FEMNew) FEMVerticalX() += {FEMReceiverX~{terminal}(0)}; EndIf
+  If(FEMNew) FEMVerticalX() += {FEMTargetX~{terminal}(0)}; EndIf
 EndFor
 FEMVerticalX() = Unique[FEMVerticalX()];
 FEMColumns = #FEMVerticalX();
 For terminal In {0:NumTerminals-1}
   For column In {0:FEMColumns-1}
-    If(Fabs(FEMVerticalX(column)-FEMReceiverX~{terminal}(0)) <= CADGeometryTolerance) FEMColumn~{terminal} = column; EndIf
+    If(Fabs(FEMVerticalX(column)-FEMTargetX~{terminal}(0)) <= CADGeometryTolerance) FEMColumn~{terminal} = column; EndIf
   EndFor
 EndFor
 
@@ -197,9 +197,9 @@ EndIf
 // it has room for its elements. With no layer, or a band thinner than 2 h0, FEMBandDepth is 0 and there is no band.
 FEMBandDepth = 0; FEMLayerRatio = 1;
 If(FEMEarthLayerActive)
-  // A source or receiver below the interface transmits through the entire
+  // A source or target conductor below the interface transmits through the entire
   // layer. The forward and adjoint attenuations cancel along that path,
-  // so the height of the first row is the constant bulk wave target h0.
+  // so the height of the first row is the constant bulk wave size h0.
   // On a normal step of length h0 the amplitude decays by exp(-alpha h0).
   // P2 gradient interpolation gives a transfer error proportional to h^4.
   // A continued transverse wave with no outward attenuation has zero
@@ -207,7 +207,7 @@ If(FEMEarthLayerActive)
   FEMNormalBudget = Max(0,FEMKappaA~{1})*MeshWaveEarth;
   For cable In {0:NumCables-1}
     If(CableY(cable)<0)
-      // Until the path reaches machine precision its target stays constant.
+      // Until the path reaches machine precision its size stays constant.
       // Beyond that point only its excess attenuation can be spent on growth.
       FEMExcess = (2-FEMAirConductor)*FEMKappaA~{1}*(-CableY(cable)-CableRadius(cable))+Log(2^-52);
       FEMNormalBudget = Min(FEMNormalBudget,Max(0,FEMExcess));
@@ -534,18 +534,18 @@ Return
 
 // The line of a terminal runs up the vertical through the bottom layer, then along each stretch outside the cables,
 // from the point where it leaves a cable (at first the bottom of the earth) to the next point where it enters one. A
-// stretch is cut at each point of FEMBreakY between its ends. FEMReceiverPoints (physical.geo) has the point of the
-// CAD at each point of the line. FEMReceiverEarthCurves lists the curves of the line in the earth (mesh.geo).
-// Inside the cables the line is a chain of curves of the cables (physical.geo): FEMReceiverAlong lists those that
-// it runs along from their first point, and FEMReceiverAgainst those that it runs the other way. The integral
+// stretch is cut at each point of FEMBreakY between its ends. FEMTargetPoints (physical.geo) has the point of the
+// CAD at each point of the line. FEMTargetEarthCurves lists the curves of the line in the earth (mesh.geo).
+// Inside the cables the line is a chain of curves of the cables (physical.geo): FEMTargetAlong lists those that
+// it runs along from their first point, and FEMTargetAgainst those that it runs the other way. The integral
 // takes the curves along the line in the physical line of the terminal and the others in the next one.
 For terminal In {0:NumTerminals-1}
   FEMColumnNow = FEMColumn~{terminal};
   FEMMeasurement() = {FEMV~{2+FEMColumnNow}~{0}()};
-  FEMReceiverEarthCurves~{terminal}() = {};
+  FEMTargetEarthCurves~{terminal}() = {};
   FEMPartY = -DomainHalfwidth; FEMPartTag = FEMGridPoint~{2+FEMColumnNow}~{1};
-  For node In {0:#FEMReceiverY~{terminal}()-2:2}
-    FEMToY = FEMReceiverY~{terminal}(node); FEMToTag = FEMReceiverPoints~{terminal}(node);
+  For node In {0:#FEMTargetY~{terminal}()-2:2}
+    FEMToY = FEMTargetY~{terminal}(node); FEMToTag = FEMTargetPoints~{terminal}(node);
     If(FEMToTag == 0 || FEMPartTag == 0)
       Error("The measurement line of terminal %g meets an outline at no point of the CAD", terminal+1);
     EndIf
@@ -560,17 +560,17 @@ For terminal In {0:NumTerminals-1}
         FEMPieceFrom = FEMPartTag; FEMPieceTo = FEMNextTag; FEMPieceY = (FEMPartY+FEMNextY)/2;
         Call FEMPiece;
         FEMMeasurement() += {FEMPiece};
-        If(FEMPieceY < 0) FEMReceiverEarthCurves~{terminal}() += {FEMPiece}; EndIf
+        If(FEMPieceY < 0) FEMTargetEarthCurves~{terminal}() += {FEMPiece}; EndIf
         FEMPartY = FEMNextY; FEMPartTag = FEMNextTag;
       EndIf
     EndFor
-    FEMPartY = FEMReceiverY~{terminal}(node+1); FEMPartTag = FEMReceiverPoints~{terminal}(node+1);
+    FEMPartY = FEMTargetY~{terminal}(node+1); FEMPartTag = FEMTargetPoints~{terminal}(node+1);
   EndFor
   Physical Curve(Sprintf("LCM/measurement_line/%04g",terminal+1),MEASUREMENT_LINE+2*terminal) =
-    {FEMMeasurement(),FEMReceiverAlong~{terminal}()};
-  If(#FEMReceiverAgainst~{terminal}())
+    {FEMMeasurement(),FEMTargetAlong~{terminal}()};
+  If(#FEMTargetAgainst~{terminal}())
     Physical Curve(Sprintf("LCM/measurement_line/%04g/against",terminal+1),MEASUREMENT_LINE+2*terminal+1) =
-      {FEMReceiverAgainst~{terminal}()};
+      {FEMTargetAgainst~{terminal}()};
   EndIf
 EndFor
 Physical Surface("LCM/domain/air",AIR_EM) = {FEMAirSurfaces()};

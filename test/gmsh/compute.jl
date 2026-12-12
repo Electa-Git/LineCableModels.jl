@@ -13,7 +13,7 @@ using LineCableModels.Engine: GmshBackend
             temperature = reference.temperature, frequencies = reference.frequencies[1:1])
         mktempdir() do folder
             cd(folder) do
-                result = @test_logs (:warn, r"MUMPS backward-error target not met") match_mode = :any compute(
+                result = @test_logs (:warn, r"MUMPS backward error above") match_mode = :any compute(
                     problem, FEM(); overrides = (MumpsBackwardErrorTolerance = 1e-30,),
                     getdp_verbosity = 4, keep_run_directory = true)
                 @test result isa LineParameters{Float64}
@@ -40,7 +40,7 @@ using LineCableModels.Engine: GmshBackend
     # return resistance. Each of these outlines has straight sides or several arcs. The mesh
     # gives each curve of its contour one transfinite strip at every frequency. The strip's
     # depth is 0.45 of the distance across the metal.
-    @testset "a $id meshes as a conductor" for (id, shape, straight, target, across) in (
+    @testset "a $id meshes as a conductor" for (id, shape, straight, h, across) in (
         ("rounded-wedge",
             LineCableModels.SectorShaped(0, 10.0e-3, 2π / 3,
                 1.0e-3 / sin(π / 3), 1.5e-3, Placement(0, 0)), 2, 10.0e-3 / 5, 3.0e-3),
@@ -95,7 +95,7 @@ using LineCableModels.Engine: GmshBackend
                         gmsh.parser.setNumber(name, [number])
                     end
                     gmsh.parser.parse(entry)
-                    @test isapprox(only(gmsh.parser.getNumber("RegionSize_0")), target;
+                    @test isapprox(only(gmsh.parser.getNumber("RegionSize_0")), h;
                         rtol = 1e-12)
                 finally
                     gmsh.finalize()
@@ -360,18 +360,18 @@ using LineCableModels.Engine: GmshBackend
             temperature = reference.temperature, frequencies = reference.frequencies[1:10:end])
         formulation = FEM(; bundle = false, kron = false, transposition = false)
         n = length(problem.system.terminals)
-        targets = Dict((source, quantity) => zeros(ComplexF64, n, n, 11)
+        matrices = Dict((source, quantity) => zeros(ComplexF64, n, n, 11)
         for source in ("fem", "analytical"), quantity in ("Z", "Y"))
         for line in eachline(joinpath(@__DIR__, "..", "references", case, "matrices.csv"))
             fields = split(line, ',')
-            haskey(targets, (fields[1], get(fields, 3, ""))) || continue
+            haskey(matrices, (fields[1], get(fields, 3, ""))) || continue
             f = parse(Float64, fields[2])
             k = findfirst(==(f), problem.frequencies)
             k === nothing && continue
             row = parse(Int, fields[4])
             column = parse(Int, fields[5])
             value = complex(parse(Float64, fields[6]), parse(Float64, fields[7]))
-            targets[(fields[1], fields[3])][row, column, k] = value
+            matrices[(fields[1], fields[3])][row, column, k] = value
         end
         mktempdir() do folder
             cd(folder) do
@@ -389,22 +389,22 @@ using LineCableModels.Engine: GmshBackend
                        for row in problem.system.terminals]
                 @test result.line_length == problem.system.line_length
                 for (quantity, computed) in (("Z", result.Z), ("Y", result.Y))
-                    target = targets[("fem", quantity)]
+                    fem = matrices[("fem", quantity)]
                     @testset "$quantity k=$k f=$(problem.frequencies[k]) Hz" for k in
                                                                                  eachindex(problem.frequencies)
-                        bound = 1e-6 * maximum(abs(target[i, i, k]) for i in 1:n)
-                        @test maximum(abs, real.(computed[:, :, k] - target[:, :, k])) <=
+                        bound = 1e-6 * maximum(abs(fem[i, i, k]) for i in 1:n)
+                        @test maximum(abs, real.(computed[:, :, k] - fem[:, :, k])) <=
                               bound skip = !recorded
-                        @test maximum(abs, imag.(computed[:, :, k] - target[:, :, k])) <=
+                        @test maximum(abs, imag.(computed[:, :, k] - fem[:, :, k])) <=
                               bound skip = !recorded
-                        @test maximum(abs, computed[:, :, k] - target[:, :, k]) <=
+                        @test maximum(abs, computed[:, :, k] - fem[:, :, k]) <=
                               bound skip = !recorded
                     end
-                    analytical = targets[("analytical", quantity)]
+                    analytical = matrices[("analytical", quantity)]
                     errors = [maximum(abs, computed[:, :, k] - analytical[:, :, k]) /
                               maximum(abs(analytical[i, i, k]) for i in 1:n)
                               for k in eachindex(problem.frequencies)]
-                    stored = [maximum(abs, target[:, :, k] - analytical[:, :, k]) /
+                    stored = [maximum(abs, fem[:, :, k] - analytical[:, :, k]) /
                               maximum(abs(analytical[i, i, k]) for i in 1:n)
                               for k in eachindex(problem.frequencies)]
                     @test abs(maximum(errors) - maximum(stored)) <= 0.002
@@ -613,9 +613,9 @@ using LineCableModels.Engine: GmshBackend
                 @test result isa LineParameters{Float64}
                 for quantity in (:Z, :Y)
                     actual = getfield(result, quantity)
-                    target = getfield(expected, quantity)
-                    scaled = maximum(abs, actual - target) /
-                             maximum(abs(target[i, i, 1]) for i in axes(target, 1))
+                    ref = getfield(expected, quantity)
+                    scaled = maximum(abs, actual - ref) /
+                             maximum(abs(ref[i, i, 1]) for i in axes(ref, 1))
                     @test scaled <= 1e-6
                 end
             end

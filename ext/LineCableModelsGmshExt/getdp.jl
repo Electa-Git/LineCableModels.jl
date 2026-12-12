@@ -20,9 +20,6 @@ The data of the air are its conductivity \\[S/m\\], its relative permittivity an
 relative permeability \\[dimensionless\\]. They come from the first layer of the earth model.
 Coordinates and lengths are in \\[m\\].
 
-Each terminal gives the points of its measurement line, `model.receivers`, as
-`FEMReceiverX_<t>` and `FEMReceiverY_<t>`.
-
 The data are the same for every sample of a run. Each process gets the frequency, the
 wavenumbers and the equivalent earth of its sample on its command line. Return `path`.
 """
@@ -57,17 +54,11 @@ function make_getdp(path::AbstractString, model::FieldModel,
             numbers = [@sprintf("%.17g", Float64(number)) for number in entries]
             println(io, name, "() = {", join(numbers, ", "), "};")
         end
-        for (t, vertices) in enumerate(model.receivers)
-            for (name, coordinate) in (("FEMReceiverX", 1), ("FEMReceiverY", 2))
-                numbers = [@sprintf("%.17g", point[coordinate]) for point in vertices]
-                println(io, name, "~{", t - 1, "}() = {", join(numbers, ", "), "};")
-            end
-        end
         println(io, "NumPhysicalRegions = ", @sprintf("%.17g", length(system.regions)), ";")
         for i in eachindex(system.regions)
             s = section(model, i, controls)
             println(io, "RegionAnnularPassive~{", i - 1, "} = ", Int(model.layer[i]), ";")
-            for (name, number) in (("RegionTarget", s.target), ("RegionWidth", s.width),
+            for (name, number) in (("RegionH", s.h), ("RegionWidth", s.width),
                 ("RegionDivisions", s.divisions), ("RegionFraction", s.fraction))
                 println(
                     io, name, "~{", i - 1, "} = ", @sprintf("%.17g", Float64(number)), ";")
@@ -487,7 +478,7 @@ function post_process!(primitives, path::AbstractString, model::FieldModel{T}, m
                 error("$file: completion frequency does not match $frequency Hz")
             entries[3] == basis || error("$file: completion basis does not match $basis")
             entries[4] == n || error("$file: completion terminal count does not match $n")
-            for (key, target) in pairs(primitives)
+            for (key, primitive) in pairs(primitives)
                 name = replace(String(key), "∂" => "d")
                 file = joinpath(path, "results", "jobs", stem * "-$name.tsv")
                 isfile(file) || error("$file: matrix file is missing")
@@ -520,7 +511,7 @@ function post_process!(primitives, path::AbstractString, model::FieldModel{T}, m
                     imaginary_part = T(entries[6])
                     isfinite(real_part) && isfinite(imaginary_part) ||
                         error("$file: converted value in row $index is nonfinite")
-                    target[response, basis, i] = complex(real_part, imaginary_part)
+                    primitive[response, basis, i] = complex(real_part, imaginary_part)
                     seen[response] = true
                 end
                 all(seen) || error("$file: one or more response terminals are missing")
@@ -576,9 +567,9 @@ function post_process!(primitives, path::AbstractString, model::FieldModel{T}, m
                     continue
                 end
                 backward_error = omega1 + omega2
-                target = controls.MumpsBackwardErrorTolerance
-                if !isfinite(backward_error) || backward_error > target
-                    @warn "MUMPS backward-error target not met; result retained" frequency_hz=frequency basis backward_error target log=log_path
+                if !isfinite(backward_error) ||
+                   backward_error > controls.MumpsBackwardErrorTolerance
+                    @warn "MUMPS backward error above MumpsBackwardErrorTolerance; result retained" frequency_hz=frequency basis backward_error tolerance=controls.MumpsBackwardErrorTolerance log=log_path
                 end
             end
         end

@@ -56,7 +56,7 @@ Macro FEMScan
         SetGlobalSolverOptions[StrCat[FEMSolverOptions," -pc_type cholesky -pc_factor_mat_solver_type mumps"]];
       EndIf
       If(MumpsErrorAnalysis)
-        Print[{MumpsBackwardErrorTolerance}, Format "MUMPS target: backward error %.6g"];
+        Print[{MumpsBackwardErrorTolerance}, Format "MUMPS tolerance: backward error %.6g"];
       EndIf
       // Julia reads this row for the sample with its frequency and for the cutoff of each medium. It also reads the
       // ceiling of the earth domain and the intervals of each layer, as meshed and as its design asks.
