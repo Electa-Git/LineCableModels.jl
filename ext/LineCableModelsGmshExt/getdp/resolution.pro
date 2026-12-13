@@ -50,8 +50,14 @@ EndIf
 Return
 
 Macro FEMScan
-      If(FiniteGamma || Continued)
+      // The system of a finite or continued Gamma has terms in both a and the whole E. Its rows then pass the 100
+      // entries that GetDP reserves for a row of a PETSc matrix. A row past its reserve makes PETSc reallocate the matrix
+      // during the assembly. With 150 entries the systems of the modes test assemble without a reallocation.
+      // PetscPrealloc, when set, gives the reserve instead.
+      If((FiniteGamma || Continued) && PetscPrealloc > 0)
         SetGlobalSolverOptions[FEMSolverOptions];
+      ElseIf(FiniteGamma || Continued)
+        SetGlobalSolverOptions[StrCat[FEMSolverOptions," -petsc_prealloc 150"]];
       Else
         SetGlobalSolverOptions[StrCat[FEMSolverOptions," -pc_type cholesky -pc_factor_mat_solver_type mumps"]];
       EndIf
