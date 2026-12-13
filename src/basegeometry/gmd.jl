@@ -74,7 +74,7 @@ An error ``τ`` changes the inductance by at most
 ``\\mu_0 τ/(2\\pi) = 2\\times10^{-4}`` nH/m, where ``\\mu_0`` is vacuum permeability.
 
 The calculation selects each regime by its computed remainder or quadrature error estimate.
-Half this target is allotted to the tail of the series. The moments are computed with the
+Half this tolerance is allotted to the tail of the series. The moments are computed with the
 remainder by an adaptive vector rule. The normalized moment error ``δ`` satisfies
 ``(2δ+δ^2)\\sum_{k=1}^K χ^k/k=τ/2``. Here ``χ`` is the dimensionless ratio of the sum of the
 disks' radii to the distance between their centroids. The series is used when its cost
@@ -162,7 +162,7 @@ function gmd(A::Contour{TA}, B::Contour{TB}) where {TA, TB}
        31 * sum(counts) + order * (order + 1) / 2 <= nearcost
         degree = order
         harmonic = sum(χ^k / k for k in 1:degree)
-        target = (τ / (2 * harmonic)) / (sqrt(1 + τ / (2 * harmonic)) + 1)
+        ε = (τ / (2 * harmonic)) / (sqrt(1 + τ / (2 * harmonic)) + 1)
         moments = map((A, B), centers, radii, counts) do contour, center, radius, terms
             local values, value
             values = zeros(Complex{T}, degree + 1)
@@ -192,7 +192,7 @@ function gmd(A::Contour{TA}, B::Contour{TB}) where {TA, TB}
                         powers
                     end, zeros(Complex{T}, degree + 1), 0.0,
                     1.0; order = cfg.order, rtol = cfg.rtol,
-                    atol = target * abs(nominal(area(contour))) / terms,
+                    atol = ε * abs(nominal(area(contour))) / terms,
                     norm = x -> maximum(y -> abs(nominal(y)), x))::Tuple{
                     Vector{Complex{T}}, N}
                 values .+= value

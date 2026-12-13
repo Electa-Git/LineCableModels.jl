@@ -302,10 +302,10 @@ function integrate(integral::SommerfeldIntegral, ::Val{:quad}, section::NamedTup
         maxevals = section.maxevals, segbuf = block.segments,
         eval_segbuf = seeds, norm = z -> abs(nominal(z)))
     isfinite(value) || throw(DomainError(value, "QuadGK returned a nonfinite integral"))
-    target = max(section.atol, section.rtol * abs(nominal(value)))
-    if !isfinite(estimate) || estimate > target
-        @warn("QuadGK returned an estimated error above the requested target", value,
-            estimate, target, rtol=section.rtol, atol=section.atol,
+    ε = max(section.atol, section.rtol * abs(nominal(value)))
+    if !isfinite(estimate) || estimate > ε
+        @warn("QuadGK returned an estimated error above the requested tolerance", value,
+            estimate, ε, rtol=section.rtol, atol=section.atol,
             maxevals=section.maxevals)
     end
     return value, estimate

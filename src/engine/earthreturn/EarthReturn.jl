@@ -87,10 +87,11 @@ function validate(formula::Formula{ID}, verb) where {ID}
     throw(DomainError(formula, "the earth-return formula :$ID gives no $(nameof(verb))"))
 end
 
-# A formula treats the pairs it declares, each the layer of a target and of a source, 1 the air.
+# A formula treats the pairs it declares, each the layer of a target conductor and of a
+# source, 1 the air.
 function validate(formula::Formula{ID}, t::Int, s::Int) where {ID}
     throw(DomainError(formula,
-        "the earth-return formula :$ID treats no pair of a receiver in the " *
+        "the earth-return formula :$ID treats no pair of a target conductor in the " *
         "$(t == 1 ? "air" : "earth") and a source in the $(s == 1 ? "air" : "earth"); " *
         "select a formula for such pairs"))
 end
@@ -101,11 +102,11 @@ Base.:(==)(a::Formula{ID}, b::Formula{ID}) where {ID} = a.options == b.options
 # A formula's block in the buffers, keyed by its identifier.
 from_buffer(::Formula{ID}, buffers) where {ID} = getproperty(buffers, ID)
 
-# The direct and image mean of the family, the paper's Λ_ii and Λ_ij. A source on the axis of
-# the target, D = 0, is the conductor itself. The nominal value of D selects it, since a
-# distance of zero has no derivative. Below a nominal |κ D′| of 0.5 it evaluates the two
-# terms together, with their logarithmic limit at κ = 0. Above, it combines the exponents of
-# the exponentially scaled Bessel functions.
+# The direct and image mean of the family, the paper's Λ_ii and Λ_ij. A source on the axis
+# of the target conductor, D = 0, is the conductor itself. The nominal value of D selects
+# it, since a distance of zero has no derivative. Below a nominal |κ D′| of 0.5 it evaluates
+# the two terms together, with their logarithmic limit at κ = 0. Above, it combines the
+# exponents of the exponentially scaled Bessel functions.
 function Λ(::Formula, κ, r, D, D′)
     if iszero(nominal(D))
         if abs(nominal(κ * D′)) < 0.5

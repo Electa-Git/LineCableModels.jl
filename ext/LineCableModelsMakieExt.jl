@@ -4,7 +4,7 @@
 Draw the cross-section of a cable with Makie. `plot` draws a contour, an `AbstractShape`, a
 placed region, a cable design, a cable blueprint or a cable system as filled polygons. Each
 region has the color of its material, and both axes have equal scale. The methods of `draw`
-take Makie's plot type `Poly` as the target. The other methods are methods of Makie's
+take Makie's plot type `Poly` as the canvas. The other methods are methods of Makie's
 `plottype`, `convert_arguments`, `preferred_axis_attributes` and `to_color`. Coordinates are
 in \\[m\\].
 

@@ -60,9 +60,9 @@ The integrals are evaluated on the path of [`SommerfeldIntegral`](@ref), under t
 # Callables
 
 `formula(Val(:Z), i, j, buffers, input, media, s)` returns an entry of ``\\mathbf Z_g``
-\\[Ω/m\\], with `i` the target and `j` the source, and `i == j` the conductor itself. It
-evaluates the first integral for a pair in the earth and the second for a pair across the
-interface.
+\\[Ω/m\\], with `i` the target conductor and `j` the source, and `i == j` the conductor
+itself. It evaluates the first integral for a pair in the earth and the second for a pair
+across the interface.
 """
 Formula(::Val{:pollaczek1926})
 

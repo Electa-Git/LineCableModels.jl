@@ -74,9 +74,9 @@ Each term has these coefficients:
 
 `formula(Val(:Z), i, j, buffers, input, media, s)` returns an entry of ``\\mathbf Z_g``
 \\[Ω/m\\] and `formula(Val(:P), i, j, buffers, input, media, s)` an entry of
-``\\mathbf P_g`` \\[m/F\\], with `i` the target and `j` the source, and `i == j` the
-conductor itself. The ``\\gamma_t^2`` and ``\\kappa_t`` of the frequency are read from the
-block of the formula, written by [`to_buffer!`](@ref).
+``\\mathbf P_g`` \\[m/F\\], with `i` the target conductor and `j` the source, and `i == j`
+the conductor itself. The ``\\gamma_t^2`` and ``\\kappa_t`` of the frequency are read from
+the block of the formula, written by [`to_buffer!`](@ref).
 """
 Formula(::Val{:papadopoulos2010})
 

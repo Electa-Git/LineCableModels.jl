@@ -134,7 +134,7 @@ qualifiers = ["elliptic", "lowest", "stationary", "tangent"]
 symbols = ["φ0"]
 
 [modules.BaseGeometry.verbs]
-draw = "draw a system, a design, a blueprint, a placed region, a shape, a contour, a path or a curve on a target, in the target's own primitives"
+draw = "draw a system, a design, a blueprint, a placed region, a shape, a contour, a path or a curve on a canvas, in the canvas's own primitives"
 bisect = "halve a bracket of a parameter where a predicate changes, to two parameters adjacent in nominal value"
 
 [modules.LineCableModelsGmshExt]
@@ -295,7 +295,7 @@ CoaxialInput = "the numerical input of a computation in the coaxial model: each 
 "transposition!" = "the ideal transposition: the mean of a matrix over the cyclic permutations of its rows and columns"
 SommerfeldIntegral = "the integral of one fixed expression in λ over [0, ∞), with the coefficients a formula gives, along the path its constructor lays from them, which integrate evaluates by the method its tag selects"
 integrate = "evaluate an integral by the method that its tag selects, with the controls of its section"
-"Λ" = "the circumferential mean of the direct and image fields of a source on a receiver in one medium, the family tool of the earth return; a formula overrides it"
+"Λ" = "the circumferential mean of the direct and image fields of a source on a target conductor in one medium, the family tool of the earth return; a formula overrides it"
 reductions = "the conductor indices that the bundle and Kron reductions of a system merge, keep and remove under the formulation's options, with the labels of its conductors and of the kept rows"
 
 "solve!" = "fill given arrays with the line parameters Z and Y. Of each frequency of a problem: a backend's loop, with its stage matrices when traced, or with the roots the loop of the modes, which follows each mode by its own accepted points, fills the roots and, when traced, its steps, and fills Z and Y where the modes form the pair. Of one frequency: Z and Y at the point that the buffers hold, or from the modes of the frequency their roots, with the pair of the prescribed point or of the solved modes transformed to the phase domain, and nothing where the solved modes form no pair"
@@ -438,7 +438,7 @@ winding = "the winding about a point: of a closed path its winding number, of a 
 support = "the radius of a circle about the origin that contains a shape, or the support function of a shape in a direction: its largest projection on that direction"
 distance = "the radius of the largest circle about the origin that a shape does not enter; of a curve, the distance of its nearest point from the origin; of a point or a placement, its distance from the origin"
 dimension = "the distance across the metal of a shape: twice the depth at which the inward parallel of its outline first degenerates; a circle's diameter, an annulus's thickness, a rectangle's smaller side; of a curve, the metal on its left, twice the depth at which its inward parallel degenerates: twice its smallest convex radius, infinite for a segment or a curve that turns away from its left"
-draw = "draw a system, a design, a blueprint, a placed region, a shape, a contour or a path on a target as the curves the target draws, returning what the target made"
+draw = "draw a system, a design, a blueprint, a placed region, a shape, a contour or a path on a canvas as the curves the canvas draws, returning what the canvas made"
 power_diagram = "the cells of the power diagram of sites with weights in a region: for each site, the contour of the points of the region where the squared distance to the site less its weight is the least; the cells of the Voronoi diagram for equal weights, and a contour of an empty path for a site with no cell"
 stationary = "the pairs of parameters inside two curves at which their squared distance is stationary, the common normals and the crossings, and one point of a parallel or concentric overlap, each with its distance"
 

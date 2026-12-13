@@ -94,9 +94,9 @@ end
     end
     @test maximum(deviations) < 0.01
 
-    @test_throws "treats no pair of a receiver in the earth and a source in the earth" compute(
+    @test_throws "treats no pair of a target conductor in the earth and a source in the earth" compute(
         Dict(REFERENCES)["two_bare_wires"], formulation)
-    @test_throws "treats no pair of a receiver in the air and a source in the earth" compute(
+    @test_throws "treats no pair of a target conductor in the air and a source in the earth" compute(
         Dict(REFERENCES)["mixed_bare_wires"],
         CoaxialFormulation(earth_admittance =
         (air = :wise1948, earth = :ideal, mixed = :wise1948)))

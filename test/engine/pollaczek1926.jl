@@ -115,7 +115,7 @@ end
         for k in eachindex(problem.frequencies)) <= 1.0e-8
     end
 
-    @test_throws "treats no pair of a receiver in the air and a source in the air" compute(
+    @test_throws "treats no pair of a target conductor in the air and a source in the air" compute(
         Dict(REFERENCES)["overhead_bare_wires"], formulation)
     @test_throws "gives no potential!" CoaxialFormulation(earth_admittance = :pollaczek1926)
     magnetic = LineParametersProblem(Dict(REFERENCES)["two_bare_wires"].system,
