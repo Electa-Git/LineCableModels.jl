@@ -17,7 +17,9 @@ const OVERRIDES = (
     PhysicalVolumeQuadrature = (default = 3, range = (3, 4, 7, 12, 13)),
     PmlQuadrangles = (default = 1, range = (0, 1)),
     PmlQuadrature = (default = 9, range = (4, 9, 16)),
-    MumpsOrdering = (default = 0, range = (-1, 0, 2, 3, 4, 5, 6, 7)),
+    # METIS (5) and the automatic choice (7) end GetDP_jll 3.5.1 with signal 11.
+    MumpsOrdering = (default = 0, range = (-1, 0, 2, 3, 4, 6)),
+    # Entries reserved per matrix row. Below a row's count, PETSc reallocates during the assembly.
     PetscPrealloc = (default = 0, range = 0:typemax(Cint)),
     MumpsErrorAnalysis = (default = 2, range = (0, 1, 2)),
     MumpsRefinementMax = (default = 0, range = 0:typemax(Cint)),

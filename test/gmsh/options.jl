@@ -44,7 +44,8 @@ using LineCableModels.Engine: GmshBackend
         ((PmlSideLayers = 0,), "PmlSideLayers"),
         ((ConductorMeshGrowth = 0.5,), "ConductorMeshGrowth"),
         ((ConductorSkinDepths = Inf,), "ConductorSkinDepths"),
-        ((VolumeQuadrature = 5,), "VolumeQuadrature"))
+        ((VolumeQuadrature = 5,), "VolumeQuadrature"),
+        ((MumpsOrdering = 5,), "MumpsOrdering"))
         @test_throws ArgumentError ComputationOptions(GmshBackend, FEM; overrides)
         @test_throws name ComputationOptions(GmshBackend, FEM; overrides)
     end

@@ -750,6 +750,11 @@ rows = ["| `$(name)` | `$(repr(entry.default))` | `$(entry.range)` |"
 Markdown.parse(join(["| Control | Default | Range |", "| :-- | :-- | :-- |", rows...], "\n"))
 ```
 
+`PetscPrealloc` is the number of entries that GetDP reserves for each row of the matrix. A
+value below the number of entries of a row makes PETSc reallocate the matrix during the
+assembly. At `0`, a solve with a finite or continued ``\Gamma`` reserves 150 entries, and a
+solve at ``\Gamma = 0`` keeps the reserve of GetDP.
+
 ## Run directory
 
 Each computation writes its inputs and outputs under the current directory, in
