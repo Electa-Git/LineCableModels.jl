@@ -1017,18 +1017,18 @@ function solve!(
         evaluations = zeros(Int, m)
         # A mode that fails with no halving left has no root at f.
         unresolved = falses(m)
-        # A target is a frequency on the way to f, with its media and the candidates of its
+        # A stop is a frequency on the way to f, with its media and the candidates of its
         # modes. It keeps the candidates that passed while the loop halved the step of another
         # mode.
-        targets = [(f = f, media = (air, earth.equivalent[k]), passed = falses(m),
+        stops = [(f = f, media = (air, earth.equivalent[k]), passed = falses(m),
             w = zeros(C, m), q = zeros(C, m, m), κ = zeros(C, 2, m), λ = zeros(C, m),
             d = zeros(T, m), relative_step = fill(T(Inf), m))]
         local candidate
-        while !isempty(targets)
-            target = targets[end]
-            g = target.f
+        while !isempty(stops)
+            stop = stops[end]
+            g = stop.f
             # The loop seeks a mode that restarts after a frequency without acceptance at f alone.
-            pending = .!(unresolved .| target.passed .| (gap .& (g != f)))
+            pending = .!(unresolved .| stop.passed .| (gap .& (g != f)))
             halvable = [!gap[mode] && !isempty(history[mode]) &&
                         halvings[mode] < max_halvings for mode in 1:m]
             # A frequency further than the last spacing and correction of a mode allow is no
@@ -1041,7 +1041,7 @@ function solve!(
             if !any(failed .& halvable)
                 unresolved .|= failed
                 pending .&= .!failed
-                media = target.media
+                media = stop.media
                 s = C(im * (2 * π * g))
                 to_buffer!(formulation, buffers, input, media, g, problem.temperature)
                 # The pair at the point of the prescription, or at zero.
@@ -1049,11 +1049,11 @@ function solve!(
                 classical = formulation.modes(Yk * Zk, classical, s)
                 γ² = (earth.ẑ[1] * earth.ŷ[1], earth.ẑ[2] * earth.ŷ[2])
                 # The predictor of each mode.
-                values = copy(target.w)
-                vectors = copy(target.q)
-                near = copy(target.κ)
+                values = copy(stop.w)
+                vectors = copy(stop.q)
+                near = copy(stop.κ)
                 for mode in 1:m
-                    target.passed[mode] && continue
+                    stop.passed[mode] && continue
                     w, q, κ = predictor(history[mode], classical, mode, g, γ²)
                     values[mode] = w
                     vectors[:, mode] .= q
@@ -1072,15 +1072,15 @@ function solve!(
                 # The sizes of the two terms of the modal equation, Z and Γ² Y⁻¹, per Γ².
                 sizes = (opnorm(Zk, Inf), opnorm(inv(Yk), Inf))
                 for mode in 1:m
-                    target.passed[mode] && continue
+                    stop.passed[mode] && continue
                     w = found.modes.values[mode]
                     q = view(found.modes.vectors, :, mode)
-                    target.w[mode] = w
-                    target.q[:, mode] .= q
-                    target.κ[:, mode] .= view(found.κ, :, mode)
-                    target.λ[mode] = classical.values[mode]
-                    target.d[mode] = abs(w - values[mode]) / reach[mode]
-                    target.relative_step[mode] = found.relative_step[mode]
+                    stop.w[mode] = w
+                    stop.q[:, mode] .= q
+                    stop.κ[:, mode] .= view(found.κ, :, mode)
+                    stop.λ[mode] = classical.values[mode]
+                    stop.d[mode] = abs(w - values[mode]) / reach[mode]
+                    stop.relative_step[mode] = found.relative_step[mode]
                     pending[mode] || continue
                     # A mode with an accepted point keeps its root within the radius of its
                     # search. Its vector lies in the span of the predicted vectors of its
@@ -1098,29 +1098,29 @@ function solve!(
                         overlap = abs(dot(c, q)) / norm(c)
                         overlap > nearest[1] && (nearest = (overlap, other))
                     end
-                    target.passed[mode] = target.relative_step[mode] <= rtol &&
-                                          norm(view(found.residual, :, mode), Inf) <=
-                                          rtol * (sizes[1] + abs(w) * sizes[2]) *
-                                          norm(q, Inf) &&
-                                          (gap[mode] || isempty(history[mode]) ?
-                                           abs(classical.values[nearest[2]] -
-                                               classical.values[mode]) <=
-                                           abs(classical.values[mode]) / 1000 :
-                                           abs(w - values[mode]) <= radius[mode] &&
-                                           isapprox(Q * (Q \ q), q; rtol = step_rtol,
-                                              norm = x -> norm(x, Inf)))
+                    stop.passed[mode] = stop.relative_step[mode] <= rtol &&
+                                        norm(view(found.residual, :, mode), Inf) <=
+                                        rtol * (sizes[1] + abs(w) * sizes[2]) *
+                                        norm(q, Inf) &&
+                                        (gap[mode] || isempty(history[mode]) ?
+                                         abs(classical.values[nearest[2]] -
+                                             classical.values[mode]) <=
+                                         abs(classical.values[mode]) / 1000 :
+                                         abs(w - values[mode]) <= radius[mode] &&
+                                         isapprox(Q * (Q \ q), q; rtol = step_rtol,
+                                            norm = x -> norm(x, Inf)))
                 end
                 # Of two modes that share both a root and a current vector, the one further
                 # from its predictor fails.
                 for a in 1:m, b in 1:m
 
-                    a != b && target.passed[a] && target.passed[b] &&
-                        isapprox(target.w[a], target.w[b]; rtol = sqrt(rtol)) &&
-                        abs(dot(view(target.q, :, a), view(target.q, :, b))) >
-                        0.999 * norm(view(target.q, :, a)) * norm(view(target.q, :, b)) &&
-                        (target.passed[target.d[a] < target.d[b] ? b : a] = false)
+                    a != b && stop.passed[a] && stop.passed[b] &&
+                        isapprox(stop.w[a], stop.w[b]; rtol = sqrt(rtol)) &&
+                        abs(dot(view(stop.q, :, a), view(stop.q, :, b))) >
+                        0.999 * norm(view(stop.q, :, a)) * norm(view(stop.q, :, b)) &&
+                        (stop.passed[stop.d[a] < stop.d[b] ? b : a] = false)
                 end
-                failed .= pending .& .!target.passed
+                failed .= pending .& .!stop.passed
             end
             # A mode that fails with halvings left takes the middle frequency from its last
             # accepted point. Without halvings, it has no root at f.
@@ -1130,7 +1130,7 @@ function solve!(
                 h = (maximum(last(history[mode]).f
                 for mode in 1:m
                 if failed[mode] && halvable[mode]) + g) / 2
-                push!(targets,
+                push!(stops,
                     (f = h,
                         media = (air,
                             formulation.equivalent_earth(
@@ -1141,17 +1141,17 @@ function solve!(
                         relative_step = fill(T(Inf), m)))
                 continue
             end
-            pop!(targets)
+            pop!(stops)
             # Each mode that passed enters its point beside its last, or alone where it has
             # none or restarts.
             for mode in 1:m
-                target.passed[mode] || continue
-                point = P((g, target.w[mode], target.q[:, mode], target.κ[:, mode],
-                    target.λ[mode], target.d[mode]))
+                stop.passed[mode] || continue
+                point = P((g, stop.w[mode], stop.q[:, mode], stop.κ[:, mode],
+                    stop.λ[mode], stop.d[mode]))
                 history[mode] = gap[mode] || isempty(history[mode]) ? (point,) :
                                 (history[mode][end], point)
             end
-            candidate = target
+            candidate = stop
         end
         accepted = candidate.passed
         # A mode left without a root keeps its last accepted point alone, from which it

@@ -40,8 +40,8 @@ where
 The mutual entries follow by moving the observation point in the single-wire field. The
 interface endpoint retains the source height ``h_j``. Equal heights give symmetric mutual
 entries. At unequal heights the vertical-path coefficients generally differ under exchange
-of source and target. The axial-field residual ``Z_{g,ij}-(\\Gamma_x^2/s)P_{g,ij}`` is
-symmetric.
+of source and target conductor. The axial-field residual
+``Z_{g,ij}-(\\Gamma_x^2/s)P_{g,ij}`` is symmetric.
 
 In the thin-wire geometry, the radius is retained in the direct self term and the center
 height is used in the regular fields. With this geometry, the factors ``I_0`` and ``J_0``
@@ -77,8 +77,8 @@ difference of the endpoint exponentials is stored under the key `Δh`:
 
 `formula(Val(:Z), i, j, buffers, input, media, s)` returns an entry of ``\\mathbf Z_g``
 \\[Ω/m\\] and `formula(Val(:P), i, j, buffers, input, media, s)` an entry of
-``\\mathbf P_g`` \\[m/F\\], with `i` the target and `j` the source, and `i == j` the
-conductor itself.
+``\\mathbf P_g`` \\[m/F\\], with `i` the target conductor and `j` the source, and `i == j`
+the conductor itself.
 """
 Formula(::Val{:pettersson1999})
 
@@ -117,8 +117,8 @@ function (f::Formula{:pettersson1999})(::Val{:Z}, i, j, buffers, input, media, s
     a₁, a₂, Δŷ = (1, 0), (0, 1), (ŷ[2], ŷ[1])
     section = f.options.integral
     # `s μ₀ / (a₁ + a₂)` and `−Γ² / Δŷ` over the two heights. Then `−Γ² a₂ / (a₁ Δŷ)` at the
-    # height of the source, over the vertical from the interface to the target. At Γ = 0 the
-    # first term is the integral.
+    # height of the source, over the vertical from the interface to the target conductor. At
+    # Γ = 0 the first term is the integral.
     Z = iszero(Γ) ?
         first(integrate(
         SommerfeldIntegral((κ[1], κ[2]), y, (c = s * μ₀, d = ((1, 1),), h = (H, 0))),
@@ -145,7 +145,7 @@ function (f::Formula{:pettersson1999})(::Val{:P}, i, j, buffers, input, media, s
     a₁, a₂, Δŷ = (1, 0), (0, 1), (ŷ[2], ŷ[1])
     section = f.options.integral
     # `ŷ₁ a₂ / (a₁ Δŷ)` at the height of the source, over the vertical from the interface to
-    # the target
+    # the target conductor
     Θ = first(integrate(
         SommerfeldIntegral((κ[1], κ[2]), y,
             (c = ŷ[1], n = a₂, d = (a₁, Δŷ), h = (h_j, 0), Δh = (h_i, 0))),

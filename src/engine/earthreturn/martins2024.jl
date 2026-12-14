@@ -55,8 +55,8 @@ Each term has these coefficients:
 
 `formula(Val(:Z), i, j, buffers, input, media, s)` returns an entry of ``\\mathbf Z_g``
 \\[Ω/m\\] and `formula(Val(:P), i, j, buffers, input, media, s)` an entry of
-``\\mathbf P_g`` \\[m/F\\], with `i` the target and `j` the source, in either order of a
-mixed pair.
+``\\mathbf P_g`` \\[m/F\\], with `i` the target conductor and `j` the source, in either
+order of a mixed pair.
 """
 Formula(::Val{:martins2024})
 

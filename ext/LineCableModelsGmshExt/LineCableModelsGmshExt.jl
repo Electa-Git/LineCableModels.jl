@@ -30,8 +30,8 @@ using LineCableModels.DataModel: AbstractShape, Circular, Tubular,
                                  PerforatedShape
 using LineCableModels.BaseGeometry: Placement, support, Segment, Arc, EllipticArc, Curve,
                                     Contour,
-                                    turn, parallel,
-                                    dimension, lowest, area, apsides, istangent
+                                    turn, parallel, centroid,
+                                    dimension, area, apsides, istangent, stationary
 import LineCableModels.Engine: solve!
 import LineCableModels.Engine: modal!, to_buffer!
 using LineCableModels.Engine: GmshBackend, FEM, LineParametersProblem, LineParameters,
@@ -60,11 +60,11 @@ formulation.
 
 # Returns
 
-- `mesh_size_factor`: factor that scales every native resolution target
+- `mesh_size_factor`: factor that scales every native element size
   \\[dimensionless\\]. Larger values coarsen the mesh.
 - `domain_size_factor`: multiplier of the earth length scale for the domain's half-width
   \\[dimensionless\\].
-- `pml_reflection`: nominal attenuation target of the PML in the open interval (0, 1)
+- `pml_reflection`: nominal reflection of the PML in the open interval (0, 1)
   \\[dimensionless\\].
 - `max_elements`: largest number of elements that the native files estimate for the mesh
   of a sample. The native files refuse a sample above it before meshing.

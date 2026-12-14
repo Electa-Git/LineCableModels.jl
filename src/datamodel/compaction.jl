@@ -117,9 +117,9 @@ function compact(::PowerDiagram, outline::Contour{T}, wires::Vector{Circular{T}}
     R = maximum(support, wires)
     sites = [(wire.at.x, wire.at.y) for wire in wires]
     strand = power_diagram(Contour(Circular(R)), sites, radii .^ 2)
-    targets = metal .+
-              (Ω - sum(metal)) .* ([area(cell) for cell in strand] .- metal) ./
-              (π * R^2 - sum(metal))
+    areas = metal .+
+            (Ω - sum(metal)) .* ([area(cell) for cell in strand] .- metal) ./
+            (π * R^2 - sum(metal))
     # The cells that the weights give depend on the form of the round strand alone. The
     # sites take the area and the place of the region.
     o = centroid(outline)
@@ -141,7 +141,7 @@ function compact(::PowerDiagram, outline::Contour{T}, wires::Vector{Circular{T}}
         cells = power_diagram(outline, y, w)
     end
     A = [isempty(cell.outer) ? zero(Ω) : area(cell) for cell in cells]
-    while maximum(abs, nominal.((targets .- A) ./ targets)) > tolerance(one(T))
+    while maximum(abs, nominal.((areas .- A) ./ areas)) > tolerance(one(T))
         J = zeros(T, length(y), length(y))
         for i in eachindex(y), face in filter(curve -> curve isa Segment, cells[i].outer),
             j in eachindex(y)
@@ -158,14 +158,14 @@ function compact(::PowerDiagram, outline::Contour{T}, wires::Vector{Circular{T}}
         end
         # A constant added to every weight leaves the cells. The first weight keeps its
         # value.
-        δ = [zero(Ω); J[2:end, 2:end] \ (targets .- A)[2:end]]
-        spread = maximum(abs, nominal.((targets .- A) ./ targets))
+        δ = [zero(Ω); J[2:end, 2:end] \ (areas .- A)[2:end]]
+        spread = maximum(abs, nominal.((areas .- A) ./ areas))
         α = 1.0
         while true
             trial = power_diagram(outline, y, w .+ α .* δ)
             B = [isempty(cell.outer) ? zero(Ω) : area(cell) for cell in trial]
-            if nominal(minimum(B)) > 0.3 * nominal(min(minimum(A), minimum(targets))) &&
-               maximum(abs, nominal.((targets .- B) ./ targets)) <= (1 - α / 2) * spread
+            if nominal(minimum(B)) > 0.3 * nominal(min(minimum(A), minimum(areas))) &&
+               maximum(abs, nominal.((areas .- B) ./ areas)) <= (1 - α / 2) * spread
                 cells, A, w = trial, B, w .+ α .* δ
                 break
             end

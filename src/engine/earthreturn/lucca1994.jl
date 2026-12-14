@@ -31,7 +31,8 @@ computation warns for a magnetic earth layer.
 # Callables
 
 `formula(Val(:Z), i, j, buffers, input, media, s)` returns an entry of ``\\mathbf Z_g``
-\\[Ω/m\\], with `i` the target and `j` the source, in either order of a mixed pair.
+\\[Ω/m\\], with `i` the target conductor and `j` the source, in either order of a mixed
+pair.
 """
 Formula(::Val{:lucca1994})
 

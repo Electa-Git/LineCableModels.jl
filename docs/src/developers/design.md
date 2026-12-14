@@ -57,7 +57,7 @@ The package is six modules in one load order, and five extensions.
 | `Commons` | the grammar: `validate`, `resolve`, `build`, `compute`, `defaults`, `select`, the abstract types `AbstractFormulation` and `AbstractBackend`, the option records |
 | `Materials` | `Material{T, K}`, the properties of a material with its class `K` as a type parameter |
 | `Earth` | `EarthLayer`, `EarthModel`, `homogeneous`: the air and the earth as a stack of layers. `EquivalentEarthLayer` is the medium computed by a model for the layers at a frequency. |
-| `BaseGeometry` | the plane geometry of the placement, the segments, arcs and elliptic arcs, the contour and every method on them, and the verb `draw`, which draws each curve of a contour on a target |
+| `BaseGeometry` | the plane geometry of the placement, the segments, arcs and elliptic arcs, the contour and every method on them, and the verb `draw`, which draws each curve of a contour on a canvas |
 | `DataModel` | the cross-sections with their contours, the declared parts, the cable design, the cable system, the blueprint and the builders of the surface syntax |
 | `Engine` | the problem, the formulations, the backends, the formula families, the numerical input, the buffers, the loop, the reductions, the spectral tools and the result |
 | `LineCableModelsGmshExt` | the finite-element backend, with its model, geometry, meshes, run and result |
@@ -85,7 +85,7 @@ The test run checks the imports of each module with ExplicitImports.
 | --- | --- |
 | `validate(subject, context...)` | reject an invalid input before its consumer uses it, and return `subject` unchanged |
 | `resolve(context, declaration)` | give a declared part or layer its geometry in its context, place a cross-section in a frame, or list the rows of a resolved part |
-| `build(Target, declarations...)` | construct one completed object of `Target` from its declarations |
+| `build(T, declarations...)` | construct one completed object of `T` from its declarations |
 | `compute(problem, formulation; kw...)` | run one computation of a problem by a formulation on the backend that runs it |
 | `defaults(owner)` | the declared option keys and default values of a formula, a formulation or a backend |
 | `select(default, value)` | convert an option to its declared type, or lift a formula selection into its slot |
@@ -485,15 +485,14 @@ Its files follow the steps of the computation. In `options.jl`, the record is va
 the table of native controls is defined. In `model.jl`, the field model of a problem is
 built: the material groups, the terminals and the medium of each cable. In `geometry.jl`,
 the Gmsh geometry is built through `draw`, and `physical.geo` is written. In `mesh.jl`, the
-native processes are run, `options.workers` at once, and a mesh is checked and given its
-voltage sampling nodes. In `getdp.jl`, the model data are written and the run directory of a
+native processes are run, `options.workers` at once, and a mesh is checked. In `getdp.jl`, the model data are written and the run directory of a
 computation is prepared. The samples of the computation are run there: each sample is one
 mesh by Gmsh and one solve by GetDP, whose primitive matrices are then read. In `result.jl`,
 the run directory of a problem is named, and its method of `solve!` meshes, solves and
 reduces the samples of a run. `modal.jl` contains the `compute` of `FEM` with modes and the
 methods of the loop of the modes. The result is built by the two `compute` methods.
 
-The native sources under `getdp/` are the library of the field problem: eight GetDP files
+The native sources under `getdp/` are the library of the field problem: eleven GetDP files
 and three Gmsh files. The folder `getdp/constitutive/` contains one file for each
 constitutive law of a material, named as the formula of the package. A run copies the
 library as it is, and the library defines each native expression and law once. Only the
@@ -550,8 +549,8 @@ check each enclosure against the definition in Arb at 256 bits.
 
 Makie and GeometryBasics are the triggers of `LineCableModelsMakieExt`, and both are loaded
 with a backend of Makie, such as CairoMakie. The extension is methods only, and it defines
-no name of its own. Its methods of `draw` take Makie's plot type `Poly` as the target. On
-that target, `draw` returns the vertices of a curve after its start, and for a contour a
+no name of its own. Its methods of `draw` take Makie's plot type `Poly` as the canvas. On
+that canvas, `draw` returns the vertices of a curve after its start, and for a contour a
 polygon whose interiors are its holes.
 
 `plot` calls the methods of the extension on Makie's `plottype`, `convert_arguments`,

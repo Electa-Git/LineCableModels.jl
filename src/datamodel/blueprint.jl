@@ -71,8 +71,8 @@ function Base.hash(blueprint::CableBlueprint, h::UInt)
 end
 
 # A blueprint draws its regions as a design does, each through its contour.
-function draw(target, blueprint::CableBlueprint)
-    return [draw(target, placed) for placed in blueprint.regions]
+function draw(canvas, blueprint::CableBlueprint)
+    return [draw(canvas, placed) for placed in blueprint.regions]
 end
 
 """

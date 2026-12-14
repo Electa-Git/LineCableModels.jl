@@ -46,10 +46,6 @@ end
                 @testset "$case" for (case, (; model, run, path)) in runs
                     @test "FEMCircleSegments = 96;" in readlines(joinpath(run, "input", "model_data.pro"))
                     @test extension.validate(path, model) == path
-                    gmsh.model.add("mesh-counts")
-                    gmsh.merge(path)
-                    @test (0, 9002) in gmsh.model.getPhysicalGroups(0)
-                    gmsh.model.remove()
                 end
                 # The faults derive from the mesh of the cable of three sectors, whose
                 # terminals consist of several surfaces and whose regions take three materials.
@@ -65,14 +61,9 @@ end
                     # package writes a mesh: binary, version 4.1, with the curves of no
                     # physical group.
                     faults = (
-                        # The mesh loses its surfaces and the voltage sampling nodes in
-                        # them.
+                        # The mesh loses its surfaces.
                         function ()
-                            sampling = gmsh.model.getEntitiesForPhysicalGroup(
-                                0, tags.sampling_nodes)
-                            gmsh.model.removeEntities(
-                                [gmsh.model.getEntities(2);
-                                 [(0, e) for e in sampling]])
+                            gmsh.model.removeEntities(gmsh.model.getEntities(2))
                             return "mesh_dimension: $faulty has no surfaces"
                         end,
                         # An empty volume makes the mesh three-dimensional.
@@ -191,16 +182,23 @@ end
                             return "material_partition: $faulty has a conductor " *
                                    "surface with no terminal owner"
                         end,
-                        # The first measurement line gains an element on two nodes of the
-                        # field.
+                        # The first measurement line gains an element on a node of no element
+                        # of the field, on a curve of the line inside a face. The partition
+                        # of the materials already refuses such an element on a curve that
+                        # bounds a face.
                         function ()
-                            curve = first(gmsh.model.getEntitiesForPhysicalGroup(
-                                1, tags.measurement_line_base + 1))
-                            surface = first(gmsh.model.getEntitiesForPhysicalGroup(
-                                2, tags.terminal_base + 1))
-                            nodes = only(gmsh.model.mesh.getElements(2, surface)[3])
-                            gmsh.model.mesh.addElementsByType(curve, 1, Int[], nodes[1:2])
-                            return "measurement_line: $faulty line 1 shares field nodes"
+                            bounding = Set(abs(c) for (_, s) in gmsh.model.getEntities(2)
+                            for (_, c) in gmsh.model.getBoundary(
+                                [(2, s)], false, false, false))
+                            curve = first(c
+                            for c in gmsh.model.getEntitiesForPhysicalGroup(
+                                    1, tags.measurement_line_base + 1) if c ∉ bounding)
+                            node = Int(gmsh.model.mesh.getMaxNodeTag()) + 1
+                            first_node = first(gmsh.model.mesh.getNodes(1, curve, true)[1])
+                            gmsh.model.mesh.addNodes(1, curve, [node], [0.0, 0.0, 0.0])
+                            gmsh.model.mesh.addElementsByType(curve, 1, Int[],
+                                [Int(first_node), node])
+                            return "measurement_line: $faulty line 1 has a node off the field"
                         end)
                     for (name, value) in
                         (("Mesh.Binary", 1), ("Mesh.SaveAll", 1),

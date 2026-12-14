@@ -44,7 +44,7 @@
         end
     end
 
-    @test_throws "treats no pair of a receiver in the earth and a source in the earth" compute(
+    @test_throws "treats no pair of a target conductor in the earth and a source in the earth" compute(
         Dict(REFERENCES)["two_bare_wires"], formulation)
     @test_throws "gives no potential!" CoaxialFormulation(earth_admittance = :gary1976)
     @test_throws DomainError compute(Dict(REFERENCES)["mixed_bare_wires"], formulation)

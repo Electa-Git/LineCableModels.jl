@@ -95,9 +95,14 @@ const REFERENCES = let
         Region(:semicon_outer, Offset(1.3e-3), semiconductive),
         Region(:bedding_inner, Offset(0.3e-3), pe),
         # The package's builder `wires`, since the local `wires` above is a list of designs.
+        # The copper tape over the wires is 24 strips of 14.5 mm side by side, 96 % of the
+        # circumference. With the wires, it closes the screen around the insulation.
         Terminal(:sheath,
-            LineCableModels.wires(copper; shape = Circular(1.11e-3), n = 65,
-                lay = LayRatio(5.5012442232492), fill = pe, tag = :screen)),
+            Stack(
+                LineCableModels.wires(copper; shape = Circular(1.11e-3), n = 65,
+                    lay = LayRatio(5.5012442232492), fill = pe, tag = :screen),
+                LineCableModels.tape(copper; w = 14.5e-3, t = 0.1e-3, n = 24,
+                    lay = LayRatio(5.5012442232492), fill = pe, tag = :tape))),
         Region(:bedding_outer, Offset(0.73e-3), pe),
         Terminal(:foil, Region(:foil, Offset(0.2e-3), aluminum)),
         Region(:jacket, Offset(4.8e-3), pe))

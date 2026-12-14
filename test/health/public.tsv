@@ -20,6 +20,7 @@ BaseGeometry.overlap
 BaseGeometry.parallel
 BaseGeometry.perimeter
 BaseGeometry.power_diagram
+BaseGeometry.stationary
 BaseGeometry.support
 BaseGeometry.turn
 BaseGeometry.vertex

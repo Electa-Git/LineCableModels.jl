@@ -45,7 +45,7 @@ judges, as in these cases:
 
 - a quantity outside the [`domain`](@ref) of a formula
 - a result that is not physical, such as a series impedance that is not passive
-- a numerical target that was not met
+- a numerical tolerance that was not met
 
 The message gives the quantity and the condition, with the frequencies where it occurs.
 

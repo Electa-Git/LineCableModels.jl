@@ -176,11 +176,11 @@ end
 $(TYPEDSIGNATURES)
 
 Write into `M` the earth-return terms of the cables for the quantity of the tag `quantity`,
-pair by pair, with `i` the target and `j` the source. The formula of `slot` for the media of
-each pair is applied to it. A pair above the earth is computed by the air formula and a pair
-in the earth by the earth formula. Any other pair is computed by the mixed formula. The
-diagonal, `i == j`, is the conductor itself, to which the formula for the medium of its
-cable is applied.
+pair by pair, with `i` the target conductor and `j` the source. The formula of `slot` for
+the media of each pair is applied to it. A pair above the earth is computed by the air
+formula and a pair in the earth by the earth formula. Any other pair is computed by the
+mixed formula. The diagonal, `i == j`, is the conductor itself, to which the formula for the
+medium of its cable is applied.
 
 # Arguments
 

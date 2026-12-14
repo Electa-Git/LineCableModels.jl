@@ -91,9 +91,9 @@ end
         @test maximum(abs, Zg - expected) / maximum(abs, diag(expected)) <= 1.0e-8
     end
 
-    @test_throws "treats no pair of a receiver in the earth and a source in the earth" compute(
+    @test_throws "treats no pair of a target conductor in the earth and a source in the earth" compute(
         Dict(REFERENCES)["two_bare_wires"], formulation)
-    @test_throws "treats no pair of a receiver in the air and a source in the earth" compute(
+    @test_throws "treats no pair of a target conductor in the air and a source in the earth" compute(
         Dict(REFERENCES)["mixed_bare_wires"],
         CoaxialFormulation(earth_impedance =
         (air = :carson1926, earth = :saad1996, mixed = :carson1926)))

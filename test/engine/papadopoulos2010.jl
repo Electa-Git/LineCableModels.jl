@@ -125,9 +125,9 @@ end
         for k in eachindex(frequencies)) <= 1.0e-8
     end
 
-    @test_throws "treats no pair of a receiver in the air and a source in the air" compute(
+    @test_throws "treats no pair of a target conductor in the air and a source in the air" compute(
         Dict(REFERENCES)["overhead_bare_wires"], formulation)
-    @test_throws "treats no pair of a receiver in the air and a source in the earth" compute(
+    @test_throws "treats no pair of a target conductor in the air and a source in the earth" compute(
         Dict(REFERENCES)["mixed_bare_wires"], CoaxialFormulation(earth_impedance = (
             air = :carson1926, earth = :saad1996, mixed = :papadopoulos2010)))
     # The formula does not read the longitudinal wavenumber and has no option `Γ`.
