@@ -76,8 +76,8 @@ Each term has these coefficients:
 
 `formula(Val(:Z), i, j, buffers, input, media, s)` returns an entry of ``\\mathbf Z_g``
 \\[Ω/m\\] and `formula(Val(:P), i, j, buffers, input, media, s)` an entry of
-``\\mathbf P_g`` \\[m/F\\], with `i` the target and `j` the source, and `i == j` the
-conductor itself.
+``\\mathbf P_g`` \\[m/F\\], with `i` the target conductor and `j` the source, and `i == j`
+the conductor itself.
 """
 Formula(::Val{:xue2018})
 

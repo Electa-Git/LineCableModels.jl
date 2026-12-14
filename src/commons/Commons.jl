@@ -46,9 +46,9 @@ assigned the outermost regions of its resolved contents.
 function resolve end
 
 """
-    build(Target, declarations...)
+    build(T, declarations...)
 
-Construct one completed `Target` from its declarations, such as the design of a cable from
+Construct one completed `T` from its declarations, such as the design of a cable from
 its declared parts.
 """
 function build end
@@ -76,9 +76,9 @@ default backend. Another backend is selected by passing it first.
 # Notes
 
 A computation runs with the controls set by its options. Where an error estimate exceeds the
-target of its options, as for an integral, it warns and returns the result. The `validate`
-of a computed medium or result warns once where it is nonphysical, as for an equivalent
-earth whose resistivity is not positive. The computation then returns its result.
+tolerance of its options, as for an integral, it warns and returns the result. The
+`validate` of a computed medium or result warns once where it is nonphysical, as for an
+equivalent earth whose resistivity is not positive. The computation then returns its result.
 """
 function compute end
 

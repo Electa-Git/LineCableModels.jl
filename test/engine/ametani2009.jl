@@ -46,9 +46,9 @@
         end
     end
 
-    @test_throws "treats no pair of a receiver in the air and a source in the air" compute(
+    @test_throws "treats no pair of a target conductor in the air and a source in the air" compute(
         reference, CoaxialFormulation(earth_impedance = :ametani2009))
-    @test_throws "treats no pair of a receiver in the earth and a source in the earth" compute(
+    @test_throws "treats no pair of a target conductor in the earth and a source in the earth" compute(
         Dict(REFERENCES)["two_bare_wires"], CoaxialFormulation(earth_impedance = :ametani2009))
     @test_throws "gives no potential!" CoaxialFormulation(earth_admittance = :ametani2009)
     magnetic = LineParametersProblem(reference.system, homogeneous(rho = 0.1, mu_r = 2.0);

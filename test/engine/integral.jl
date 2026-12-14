@@ -29,7 +29,7 @@
     value, estimate = integrate(decay, section.method, section, buffers)
     @test isapprox(value, 1; rtol = 1e-8)
     @test estimate <= 1e-8 * abs(value)
-    @test_logs (:warn, r"estimated error above the requested target") integrate(
+    @test_logs (:warn, r"estimated error above the requested tolerance") integrate(
         Engine.SommerfeldIntegral(still, 0.0, unit, axis, (), (), ()),
         section.method, select(integrate => :quad, (rtol = 1e-15, maxevals = 10)), buffers)
     @test_throws DomainError integrate(

@@ -19,7 +19,7 @@ using LineCableModels.Engine: admittivity, reductions, μ₀
         "mixed_bare_wires" => (2, 1, 0, Symbol[], [true, false]),
         "one_bare_wire" => (1, 1, 0, Symbol[], [true]),
         "one_insulated_sector" => (3, 2, 0, Symbol[], [false]),
-        "milliken_solid_segments" => (81, 5, 7,
+        "milliken_solid_segments" => (106, 5, 7,
             [:binder, :semicon_inner, :xlpe, :semicon_outer, :bedding_inner,
                 :bedding_outer, :jacket], [false]),
         "three_insulated_sectors" => (39, 3, 1, [:jacket], [false]),
@@ -31,7 +31,7 @@ using LineCableModels.Engine: admittivity, reductions, μ₀
         :armour_wires => 40]
     strands = Dict("coaxial_circular_strands" => coaxial,
         "coaxial_rectangular_strands" => coaxial,
-        "milliken_solid_segments" => [:segment => 6, :screen => 65],
+        "milliken_solid_segments" => [:segment => 6, :screen => 65, :tape => 24],
         "three_insulated_sectors" => [:neutral_wires => 30])
     @testset "$case" for (case, reference) in REFERENCES
         regions, groups, layers, expected_layers, air = facts[case]

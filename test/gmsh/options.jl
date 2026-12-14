@@ -17,7 +17,6 @@ using LineCableModels.Engine: GmshBackend
         PmlSideLayers = 16,
         PmlTopLayers = 16,
         PmlBottomLayers = 16,
-        ExteriorMeshSizeFactor = 1.0,
         InterfaceRefinementFactor = 1.0,
         ConductorGeometryTolerance = 1e-3,
         ConductorSkinDepthElements = 6.0,
@@ -45,7 +44,8 @@ using LineCableModels.Engine: GmshBackend
         ((PmlSideLayers = 0,), "PmlSideLayers"),
         ((ConductorMeshGrowth = 0.5,), "ConductorMeshGrowth"),
         ((ConductorSkinDepths = Inf,), "ConductorSkinDepths"),
-        ((VolumeQuadrature = 5,), "VolumeQuadrature"))
+        ((VolumeQuadrature = 5,), "VolumeQuadrature"),
+        ((MumpsOrdering = 5,), "MumpsOrdering"))
         @test_throws ArgumentError ComputationOptions(GmshBackend, FEM; overrides)
         @test_throws name ComputationOptions(GmshBackend, FEM; overrides)
     end

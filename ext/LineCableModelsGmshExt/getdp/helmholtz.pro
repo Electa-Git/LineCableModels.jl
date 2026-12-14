@@ -1,45 +1,34 @@
-
-// Maxwell formulation for exp(j omega t - Gamma z), with prescribed Gamma.
-// A_z=a, A_t=Gamma*bt, phi=Gamma*v is exact for nonzero Gamma when all
-// Gamma^2 terms are retained. At exactly zero, the normalized limit remains
-// regular without division by Gamma. Gamma^2 means the complex square.
-// In finite metal, ur stores w = u - Gamma^2 V, so Ez = -j omega a - w.
-// Cancel the identical metal u/V basis contributions before assembly. keeping
-// them separate loses the small driven current through large-term cancellation.
-// The physical drive u = w + Gamma^2 V is restored in K. At Gamma=0, w=u.
+// Maxwell's equations for exp(j omega t - Gamma z), with s = j omega and q = Gamma^2.
 //
-// One imposed axial current supplies both the magnetic equation and the
-// normalized transverse leakage. There is no independent electric drive.
-// The transverse domain treats metal contours as equipotential electrodes.
-// The magnetic block retains the specified finite metal conductivity.
+// The unknowns are the axial potential a, the axial drive U of each terminal and the normalized transverse field
+// E = b + grad(v). The axial unknown is a0 = a - q v/s, and the drive of the metal is U0 = w + q V. The transverse
+// field and both axial quantities have finite limits at q = 0, and no term divides by Gamma.
 //
-// Gauge-invariant voltage/Gamma = integral((grad v+j omega bt).dl).
-// Independent, horizontally shifted sampling lines run upward from the same
-// reference to the receiver's own metal. Stored fields exclude metal interiors.
-// No endpoint potentials or extra stretch factor enter the measurement.
-// Raw P has units ohm m (inverse admittance). analytical Pe = j omega P.
-// The longitudinal drive K=-(U+Gamma^2 V)/I (U aliases w) and series coefficient obey
-// Z=K+Gamma^2*P.
+// The earth outside the charge patches of the cables conducts, and the edge functions of E carry its whole field
+// there. In the air, in the dielectrics of the cables and in the charge patch around each cable in the earth, a
+// tree gauge takes the gradients out of the edge functions, and the nodal functions of v carry them. All the metal
+// of a terminal has one coefficient of v, its potential V.
 //
-// Continued=1 takes the layers from the transverse wavenumbers of the command line. The system is then
-// A = A0 + Gamma^2 A1 on its mesh. Each column x has the derivative x' = dx/d(Gamma^2), which solves
-// A x' = -A1 x on the column's factors. K[x] is the drive above, and V[x] and P[x] belong to a solution x.
-// dK/d(Gamma^2) = K[x'] - V[x]/I.
-// dP/d(Gamma^2) = P[x'].
-// dZ/d(Gamma^2) = dK/d(Gamma^2) + P[x] + Gamma^2 P[x'].
-// K is linear in the solution, and Gamma^2 multiplies V alone in it.
+// The current imposed on a terminal is the source of the axial equation and gives the normalized leakage current.
+// The axial flux tests the whole transverse field, gradients included, so that the right-hand side does not depend
+// on the tree of the gauge. The axial equation has the finite admittivity of the metal.
 //
-// Reference: G. Ciuprina and R. V. Sabriego, "Electric circuit element boundary
-// conditions for electromagneto-quasistatic and full wave models in A, phi
-// potentials and their finite element implementation", J. Math. Ind. 14, 27
-// (2024), https://doi.org/10.1186/s13362-024-00165-6, Sec. 4 and Appendix B.
-// The paper gives the full-vector A/phi equations, terminal conditions and
-// gauge framework. This 2D longitudinal substitution and the vertical voltage
-// paths are our reduction, not the paper's 3D ECE model or its Darwin model.
-// The page fem.md of the documentation gives the equations, units and limits.
+// Z = -U0/I + q P [ohm/m], where P [ohm m] is the voltage of a terminal per unit current (voltage.pro), from the
+// field corrected for its residual of Gauss's law (charge.pro). At a prescribed q = 0 the axial equations have no
+// transverse unknown: the axial block is factored first and the transverse block after it. At a finite q the two
+// are one system.
+//
+// Continued = 1 holds the mesh and the transverse wavenumbers of the command line. The system is A(q) x = f, and
+// the derivative x' = dx/dq of each column obeys A x' = -A' x on the factors of the column. The output derivative
+// is Z' = -U0'/I + P + q P'.
+//
+// G. Ciuprina and R. V. Sabariego, Electric circuit element boundary conditions for electromagneto-quasistatic and
+// full wave models in A, phi potentials and their finite element implementation, J. Math. Ind. 14, 27 (2024),
+// Sec. 4 and Appendix B. https://doi.org/10.1186/s13362-024-00165-6
+// The paper gives the equations in A and phi with their terminal conditions. The longitudinal reduction, the
+// normalized field and the vertical voltage path are of this package.
 
 FiniteGamma = GammaRe != 0. || GammaIm != 0.;
-RawJobDirectory = StrCat[RawDirectory, "/jobs"];
 
 Group {
   Air = Region[{AIR_EM}];
@@ -48,25 +37,33 @@ Group {
   EarthPml = Region[{EARTH_PML}];
   Terminals = Region[{}];
   TerminalContours = Region[{}];
+  // The measurement line of each terminal, edges of the mesh, and all of them (voltage.pro). Its curves inside the
+  // cables that run against it are a region of their own.
   MeasurementLines = Region[{}];
 
   For t In {1:NumTerminals}
     Terminal~{t} = Region[{(TERMINAL + t - 1)}];
     TerminalContour~{t} = Region[{(TERMINAL_CONTOUR + t - 1)}];
-    MeasurementLine~{t} = Region[{(MEASUREMENT_LINE + t - 1)}];
+    MeasurementAlong~{t} = Region[{(MEASUREMENT_LINE + 2*t - 2)}];
+    MeasurementAgainst~{t} = Region[{(MEASUREMENT_LINE + 2*t - 1)}];
+    MeasurementLine~{t} = Region[{MeasurementAlong~{t}, MeasurementAgainst~{t}}];
     MeasurementLines += Region[{MeasurementLine~{t}}];
     Terminals += Region[{Terminal~{t}}];
     TerminalContours += Region[{TerminalContour~{t}}];
+  EndFor
+  // The outlines of the buried cables in contact around a pocket of earth, one region per group of such cables.
+  // The first cable of a group gives its number. A cable around no pocket has no such region.
+  Contacts = Region[{}];
+  For k In {1:NumCables}
+    Contacts += Region[{(CONTACT + k - 1)}];
   EndFor
   Sur_Dirichlet_Mag = Region[{OUTBND_EM}];
   Sur_Dirichlet_Ele = Region[{OUTBND_EM}];
   // Complete the gauge tree on every conductor and outer boundary with prescribed bt circulation.
   // Omitting the electrode contours would constrain physical loop degrees of
   // freedom also to the potential gauge.
-  GaugeBoundary = Region[{Sur_Dirichlet_Mag, TerminalContours}];
+  GaugeBoundary = Region[{Sur_Dirichlet_Mag, TerminalContours, Contacts}];
 }
-
-Jacobian { { Name VoltageLine; Case { { Region All; Jacobian Sur; } } } }
 
 Include "materials.pro";
 Group {
@@ -74,10 +71,26 @@ Group {
   DomainMedia_Ele = Region[{Air, AirPml, Earth, EarthPml, PassiveMaterialRegions}];
 }
 
+FEMBuried = 0;
+For cable In {0:NumCables-1}
+  If(CableY(cable)<0) FEMBuried = 1; EndIf
+EndFor
 Group {
-  VoltageSamplingNodes = Region[{VOLTAGE_SAMPLING_NODES}];
-  // One-ring band around the elements crossed by the floating lines.
-  VoltageSamplingElements = ElementsOf[DomainMedia_Ele, OnOneSideOf VoltageSamplingNodes];
+  // The media where the gradients have their own functions: the air, the dielectrics of the cables and the charge
+  // patches of the earth.
+  ChargeMedia = Region[{DomainCC,CHARGE_EARTH}];
+  // The earth whose edge functions represent the whole field.
+  ConductingEarth = Region[{DIRECT_EARTH,EarthPml}];
+  // The edges of the measurement lines are in the support of the fields that the voltage reads (voltage.pro).
+  EvaluationMedia = Region[{Domain_Mag,Terminals,CHARGE_EARTH,DIRECT_EARTH,DOMAIN_PML,PASSIVE_CABLE,METAL,MeasurementLines}];
+  ExcitationRegions = Region[{DomainMedia_Ele,Terminals}];
+  // The earth whose functions are of the third order: the wave of a buried cable crosses it.
+  If(FEMBuried)
+    PhaseEarth = Region[{DIRECT_EARTH}];
+  Else
+    PhaseEarth = Region[{}];
+  EndIf
+  ChargeBoundary = Region[{CHARGE_BOUNDARY,TerminalContours,Contacts}];
 }
 
 Function {
@@ -101,6 +114,12 @@ Function {
 }
 
 Constraint {
+  // The tree of the gauge in the charge media. It is complete on the boundary curves of those media and on the
+  // contours of the terminals, where the circulation of b is prescribed.
+  { Name ChargeTree; Type Assign; Case {
+    { Region ChargeMedia; SubRegion ChargeBoundary; Value 0.; }
+  } }
+
   { Name FEMMagneticVectorPotential;
     Case {
       { Region Sur_Dirichlet_Mag; Value 0.; }
@@ -108,7 +127,8 @@ Constraint {
   }
   { Name FEMTransverseBoundary; Type Assign;
     Case { { Region Sur_Dirichlet_Mag; Value 0.; }
-           { Region TerminalContours; Value 0.; } }
+           { Region TerminalContours; Value 0.; }
+           { Region Contacts; Value 0.; } }
   }
   { Name FEMTransverseGauge; Type Assign;
     Case {
@@ -123,20 +143,22 @@ Constraint {
   }
 }
 
-// The air, the earth and their layers take second-order functions, the cables first-order ones. The second-order
-// functions of the edges on the cables' outlines are left out: the fields are continuous across them.
 FunctionSpace {
+  // The axial potential, continuous across the contours of the conductors. The perpendicular edge function takes
+  // the six nodes of a curved triangle and the nine of a second-order quadrangle. In the earth of a buried cable it
+  // has also the functions of the third order, of the faces and of the edges: the phase of the outgoing wave
+  // accumulates over the wavelengths that it crosses inside the layout.
   { Name Hcurl_a_FEM_2D; Type Form1P;
     BasisFunction {
       { Name se; NameOfCoef ae; Function BF_PerpendicularEdge;
         Support Domain_Mag; Entity NodesOf[All]; }
-      { Name se2; NameOfCoef ae2; Function BF_PerpendicularEdge_2E;
-        Support DomainMedia_Ele; Entity EdgesOf[DomainMedia_Ele, Not {ConductorMaterialRegions, PassiveMaterialRegions}]; }
+      { Name sf3; NameOfCoef af3; Function BF_PerpendicularEdge_3F;
+        Support Earth; Entity FacetsOf[PhaseEarth]; }
+      { Name se3; NameOfCoef ae3; Function BF_PerpendicularEdge_3E;
+        Support Earth; Entity EdgesOf[PhaseEarth, Not {CHARGE_EARTH,Air,EarthPml,Terminals,PassiveMaterialRegions}]; }
     }
     Constraint {
       { NameOfCoef ae; EntityType NodesOf;
-        NameOfConstraint FEMMagneticVectorPotential; }
-      { NameOfCoef ae2; EntityType EdgesOf;
         NameOfConstraint FEMMagneticVectorPotential; }
     }
   }
@@ -151,55 +173,67 @@ FunctionSpace {
       { Name U; Type AliasOf; NameOfCoef ur; }
     }
   }
-  { Name Hcurl_bt_FEM_2D; Type Form1;
+  // The space of the transverse field has the edge functions of b and the gradients of the nodal functions of v.
+  { Name Hcurl_E; Type Form1;
     BasisFunction {
+      { Name sec; NameOfCoef bc; Function BF_Edge;
+        Support EvaluationMedia; Entity EdgesOf[ChargeMedia, Not ConductingEarth]; }
       { Name se; NameOfCoef be; Function BF_Edge;
-        Support DomainMedia_Ele; Entity EdgesOf[All]; }
-      // The second order's gradient functions stay out, as the tree gauge keeps the first order's: v carries them.
+        Support EvaluationMedia; Entity EdgesOf[ConductingEarth]; }
+      // Interior circulation functions complete the rotational part of the element.
       { Name sfa; NameOfCoef bfa; Function BF_Edge_3F_a;
-        Support DomainMedia_Ele; Entity FacetsOf[DomainMedia_Ele, Not PassiveMaterialRegions]; }
+        Support EvaluationMedia; Entity FacetsOf[DomainMedia_Ele, Not PassiveMaterialRegions]; }
       { Name sfb; NameOfCoef bfb; Function BF_Edge_3F_b;
-        Support DomainMedia_Ele; Entity FacetsOf[DomainMedia_Ele, Not PassiveMaterialRegions]; }
+        Support EvaluationMedia; Entity FacetsOf[DomainMedia_Ele, Not PassiveMaterialRegions]; }
+      If(PmlQuadrangles)
+      // Tensor-product quadratic interior degree of the mapped element.
+      { Name sq; NameOfCoef vq; Function BF_GradNode_2F;
+        Support EvaluationMedia; Entity FacetsOf[EarthPml]; }
+      EndIf
+      // Where the axial potential is of the third order, the gradient has the functions of that order, of the faces
+      // and of the edges: the vector field is then complete to the second order.
+      { Name sf3; NameOfCoef vf3; Function BF_GradNode_3F;
+        Support EvaluationMedia; Entity FacetsOf[PhaseEarth]; }
+      { Name se3; NameOfCoef ve3; Function BF_GradNode_3E;
+        Support EvaluationMedia; Entity EdgesOf[PhaseEarth, Not {CHARGE_EARTH,Air,EarthPml,Terminals,PassiveMaterialRegions}]; }
+      { Name sn; NameOfCoef vn; Function BF_GradNode; Support EvaluationMedia; Entity NodesOf[ChargeMedia, Not {ConductingEarth,Terminals,Contacts}]; }
+      // All the metal of a terminal has the coefficient vf.
+      { Name sf; NameOfCoef vf; Function BF_GradGroupOfNodes; Support EvaluationMedia; Entity GroupsOfNodesOf[Terminals]; }
+      // Jackets in contact close a pocket of earth that joins the earth outside at the contact points alone. The
+      // current of the pocket has no path of finite width there. The outlines of the cables of one group have one
+      // potential, as under a conducting film on the jackets. The pocket then has the potential of the earth
+      // around the group.
+      { Name sk; NameOfCoef vk; Function BF_GradGroupOfNodes;
+        Support EvaluationMedia; Entity GroupsOfNodesOf[Contacts]; }
+      { Name sn2; NameOfCoef vn2; Function BF_GradNode_2E;
+        Support EvaluationMedia; Entity EdgesOf[ConductingEarth, Not Terminals]; }
+    }
+    SubSpace {
+      { Name circulation; NameOfBasisFunction {sec,se,sfa,sfb}; }
     }
     Constraint {
+      { NameOfCoef bc; EntityType EdgesOf; NameOfConstraint FEMTransverseBoundary; }
+      { NameOfCoef bc; EntityType EdgesOfTreeIn; EntitySubType StartingOn; NameOfConstraint ChargeTree; }
       { NameOfCoef be; EntityType EdgesOf;
         NameOfConstraint FEMTransverseBoundary; }
-      { NameOfCoef be; EntityType EdgesOfTreeIn; EntitySubType StartingOn;
-        NameOfConstraint FEMTransverseGauge; }
-    }
-  }
-  { Name Hgrad_v_FEM_2D; Type Form0;
-    BasisFunction {
-      { Name sn; NameOfCoef vn; Function BF_Node;
-        Support Domain_Mag; Entity NodesOf[All, Not Terminals]; }
-      { Name sn2; NameOfCoef vn2; Function BF_Node_2E;
-        Support DomainMedia_Ele; Entity EdgesOf[DomainMedia_Ele, Not {ConductorMaterialRegions, PassiveMaterialRegions}]; }
-      { Name sf; NameOfCoef vf; Function BF_GroupOfNodes;
-        Support Domain_Mag; Entity GroupsOfNodesOf[Terminals]; }
-    }
-    GlobalQuantity {
-      { Name V; Type AliasOf; NameOfCoef vf; }
-
-    }
-    Constraint {
-
-      { NameOfCoef vn; EntityType NodesOf;
-        NameOfConstraint FEMScalarPotential; }
-      { NameOfCoef vn2; EntityType EdgesOf;
-        NameOfConstraint FEMScalarPotential; }
+      { NameOfCoef vn; EntityType NodesOf; NameOfConstraint FEMScalarPotential; }
+      { NameOfCoef vn2; EntityType EdgesOf; NameOfConstraint FEMScalarPotential; }
     }
   }
 }
 
+// The axial equations lose their transverse trial functions identically at Γ²=0.
+// Factor that triangular system in two blocks for a prescribed zero Γ. A finite
+// Γ or a continued solve retains their coupling and its derivative.
+If(FiniteGamma || Continued)
 Formulation {
   { Name FEM_Helmholtz_2D; Type FemEquation;
     Quantity {
       { Name a; Type Local; NameOfSpace Hcurl_a_FEM_2D; }
       { Name ur; Type Local; NameOfSpace Hregion_u_FEM_2D; }
       { Name U; Type Global; NameOfSpace Hregion_u_FEM_2D [U]; }
-      { Name bt; Type Local; NameOfSpace Hcurl_bt_FEM_2D; }
-      { Name v; Type Local; NameOfSpace Hgrad_v_FEM_2D; }
-      { Name V; Type Global; NameOfSpace Hgrad_v_FEM_2D [V]; }
+      { Name E; Type Local; NameOfSpace Hcurl_E; }
+      { Name b; Type Local; NameOfSpace Hcurl_E[circulation]; }
 
     }
     Equation {
@@ -211,7 +245,7 @@ Formulation {
       // ur is supported only in metal.
       // Consolidate the identical trial and test pairs before harmonic assembly.
       Galerkin { [Complex[0,omega[]] * seZ[] * Dof{a}, {a}];
-        In Domain_Mag; Jacobian Vol; Integration I1; }
+        In Domain_Mag; Jacobian Vol; Integration CubicMass; }
       Galerkin { [seZ[] * Dof{ur}, {a}];
         In ConductorMaterialRegions; Jacobian Vol; Integration I1; }
       Galerkin { [Complex[0,omega[]] * seZ[] * Dof{a}, {ur}];
@@ -220,269 +254,70 @@ Formulation {
         In ConductorMaterialRegions; Jacobian Vol; Integration I1; }
 
       GlobalTerm { [FEMTerminalDrive[], {U}]; In DomainCWithI; }
+      Galerkin { [nuPml[] * Dof{d b}, {d b}]; In DomainMedia_Ele; Jacobian Vol; Integration I1; }
+      Galerkin { [Complex[0,omega[]] * sePml[] * Dof{E}, {E}]; In DomainMedia_Ele; Jacobian Vol; Integration I1; }
       If(FiniteGamma)
-        // B_t = curl_t(a zhat) - Gamma^2 zhat x bt.
-        Galerkin { [-gamma2[] * nuPml[] * (Vector[0,0,1] /\ Dof{bt}), {d a}];
-          In DomainMedia_Ele; Jacobian Vol; Integration I1; }
-        // In media E_z = -j omega a + Gamma^2 v. In finite metal the
-        // Gamma^2 V contribution is already absorbed into the unknown ur.
-        Galerkin { [-gamma2[] * seZ[] * Dof{v} * Vector[0,0,1], {a}];
-          In DomainMedia_Ele; Jacobian Vol; Integration I1; }
+      Galerkin { [-gamma2[]/Complex[0,omega[]] * nuPml[] * (Vector[0,0,1] /\ Dof{E}), {d a}]; In DomainMedia_Ele; Jacobian Vol; Integration I1; }
+      Galerkin { [gamma2[] * (Vector[0,0,1] /\ (nuPml[] * (Vector[0,0,1] /\ Dof{E}))), {E}]; In DomainMedia_Ele; Jacobian Vol; Integration I1; }
       EndIf
-      // Normalized transverse Ampere uses `A_t = Gamma * bt` and `phi = Gamma * v`.
-      // `C*(nu C bt) + (j omega se-Gamma^2 nu) bt + se grad(v) - nu grad(a) = 0`
-      // in isotropic physical media. PML needs the explicit tensor rotations.
-      // The tree gauge removes gradient degrees of freedom from bt. The
-      // continuity rows below supply that part of Ampere in the nodal space.
-      Galerkin { [nuPml[] * Dof{d bt}, {d bt}];
-        In DomainMedia_Ele; Jacobian Vol; Integration I1; }
-      Galerkin { [Complex[0,omega[]] * sePml[] * Dof{bt}, {bt}];
-        In DomainMedia_Ele; Jacobian Vol; Integration I1; }
-      Galerkin { [sePml[] * Dof{d v}, {bt}];
-        In DomainMedia_Ele; Jacobian Vol; Integration I1; }
-      // d a = (d_y a, -d_x a, 0). rotating restores grad_t(a).
-      Galerkin { [-(Vector[0,0,1] /\ (nuPml[] * Dof{d a})), {bt}];
-        In DomainMedia_Ele; Jacobian Vol; Integration I1; }
-      If(FiniteGamma)
-        Galerkin { [gamma2[] * (Vector[0,0,1] /\ (nuPml[] * (Vector[0,0,1] /\ Dof{bt}))), {bt}];
-          In DomainMedia_Ele; Jacobian Vol; Integration I1; }
-      EndIf
-      // Normalized continuity. The source is the axial current, not a second drive.
-      Galerkin { [sePml[] * Dof{d v}, {d v}];
-        In DomainMedia_Ele; Jacobian Vol; Integration I1; }
-      Galerkin { [Complex[0,omega[]] * sePml[] * Dof{bt}, {d v}];
-        In DomainMedia_Ele; Jacobian Vol; Integration I1; }
-      Galerkin { [Complex[0,omega[]] * seZ[] * (Dof{a} * Vector[0,0,1]), {v}];
-        In DomainMedia_Ele; Jacobian Vol; Integration I1; }
-      If(FiniteGamma)
-        Galerkin { [-gamma2[] * seZ[] * Dof{v}, {v}];
-          In DomainMedia_Ele; Jacobian Vol; Integration I1; }
-      EndIf
+      Galerkin { [-Complex[0,omega[]] * (Vector[0,0,1] /\ (nuPml[] * Dof{d a})), {E}]; In DomainMedia_Ele; Jacobian Vol; Integration I1; }
       If(Continued)
-        // The derivative has the right-hand side -A1 x. Its terms are the four Gamma^2 terms above with
-        // gamma2[] -> 1 and Dof{q} -> the column's solution {q}. GetDP moves a term without Dof to the
-        // right-hand side with a minus. $FEMDerivative is 1 only while GetDP generates that right-hand side.
-        Galerkin { [-$FEMDerivative * nuPml[] * (Vector[0,0,1] /\ {bt}), {d a}];
-          In DomainMedia_Ele; Jacobian Vol; Integration I1; }
-        Galerkin { [-$FEMDerivative * seZ[] * {v} * Vector[0,0,1], {a}];
-          In DomainMedia_Ele; Jacobian Vol; Integration I1; }
-        Galerkin { [$FEMDerivative * (Vector[0,0,1] /\ (nuPml[] * (Vector[0,0,1] /\ {bt}))), {bt}];
-          In DomainMedia_Ele; Jacobian Vol; Integration I1; }
-        Galerkin { [-$FEMDerivative * seZ[] * {v}, {v}];
-          In DomainMedia_Ele; Jacobian Vol; Integration I1; }
+      // The derivative has the right-hand side -A' x: the two terms in Gamma^2 above with gamma2[] -> 1 and Dof{E}
+      // -> the column's solution {E}. GetDP moves a term without Dof to the right-hand side with a minus.
+      // $FEMDerivative is 1 only while GetDP generates that right-hand side.
+      Galerkin { [-$FEMDerivative * nuPml[]/Complex[0,omega[]] * (Vector[0,0,1] /\ {E}), {d a}]; In DomainMedia_Ele; Jacobian Vol; Integration I1; }
+      Galerkin { [$FEMDerivative * (Vector[0,0,1] /\ (nuPml[] * (Vector[0,0,1] /\ {E}))), {E}]; In DomainMedia_Ele; Jacobian Vol; Integration I1; }
       EndIf
-      GlobalTerm { [-FEMTerminalDrive[], {V}]; In Terminals; }
     }
   }
 }
 
-Macro FEMSolveBasis
-// Boundary conditions and the gauge are fixed by preprocessing. Only the terminal
-// drive changes, and GenerateRHSGroup evaluates it without a constraint pass.
-Test[$FEMFirstSolve]{
-  Generate[Sys_FEM];
-  Solve[Sys_FEM];
-}{
-  GenerateRHSGroup[Sys_FEM, Terminals];
-  SolveAgain[Sys_FEM];
-}
-Return
+Else
+Formulation {
+  // Divide current tests by s and multiply charge tests by s. At
+  // prescribed zero propagation constant this makes each diagonal
+  // Galerkin block complex symmetric, including the stretched tensors.
+  { Name Magnetic; Type FemEquation;
+    Quantity {
+      { Name a; Type Local; NameOfSpace Hcurl_a_FEM_2D; }
+      { Name ur; Type Local; NameOfSpace Hregion_u_FEM_2D; }
+      { Name U; Type Global; NameOfSpace Hregion_u_FEM_2D [U]; }
+    }
+    Equation {
+      Galerkin {
+        [nuPml[] * Dof{d a}, {d a}];
+        In Domain_Mag; Jacobian Vol; Integration I1;
+      }
+      // exp(+j omega t): j omega se = j omega Re(se) - omega Im(se).
+      // ur is supported only in metal.
+      // Consolidate the identical trial and test pairs before harmonic assembly.
+      Galerkin { [Complex[0,omega[]] * seZ[] * Dof{a}, {a}];
+        In Domain_Mag; Jacobian Vol; Integration CubicMass; }
+      Galerkin { [seZ[] * Dof{ur}, {a}];
+        In ConductorMaterialRegions; Jacobian Vol; Integration I1; }
+      Galerkin { [seZ[] * Dof{a}, {ur}];
+        In ConductorMaterialRegions; Jacobian Vol; Integration I1; }
+      Galerkin { [seZ[]/Complex[0,omega[]] * Dof{ur}, {ur}];
+        In ConductorMaterialRegions; Jacobian Vol; Integration I1; }
 
-Macro FEMFieldSystem
-{ Name Sys_FEM; NameOfFormulation FEM_Helmholtz_2D; Type Complex; }
-Return
-
-Macro FEMScan
-      SetGlobalSolverOptions[FEMSolverOptions];
-      If(MumpsErrorAnalysis)
-        Print[{MumpsBackwardErrorTolerance}, Format "MUMPS target: backward error %.6g"];
-      EndIf
-      // Julia reads this row for the sample with its frequency and for the cutoff of each medium. It also reads the
-      // ceiling of the earth domain and the intervals of each layer, as meshed and as its design asks.
-      Print[{SampleIndex,FrequencyHz,FEMCutoff~{0},FEMCutoff~{1},FEMPmlSideLayers,FEMPmlTopLayers,FEMPmlBottomLayers,FEMEarthSizingCeilingActive,FEMPmlAskedLayers~{0},FEMPmlAskedLayers~{1},FEMPmlAskedLayers~{2}},
-        Format "%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g	%.17g",
-        File StrCat[RawJobDirectory,Sprintf["/pml-s%04g.tsv",SampleIndex]]];
-      InitSolution[Sys_FEM];
-      Evaluate[$FEMSampleIndex = SampleIndex];
-      Evaluate[$FEMFrequencyHz = FrequencyHz];
-      SetTimeStep[1];
-      // GetDP time is an output-step identity, not the physical frequency. The scan index prevents failures due to
-      // a time range. No term of the formulation has a time derivative, and omega[] gives the frequency.
-      SetTime[SampleIndex];
-      Evaluate[$FEMFirstSolve = 1];
-      If(Continued)
-        Evaluate[$FEMDerivative = 0];
-      EndIf
-      For basis In {1:NumTerminals}
-        Evaluate[$FEMBasisTerminal = basis];
-        Call FEMSolveBasis;
-        PostOperation[FEMAppendRaw~{basis}];
-        If(Continued)
-          // FEMAppendRaw has written the column's outputs. The column's solution is the source of the
-          // derivative, which then replaces it in the system. The drive of each terminal is zero while
-          // GetDP generates the right-hand side.
-          Evaluate[$FEMBasisTerminal = 0];
-          Evaluate[$FEMDerivative = 1];
-          GenerateRHSGroup[Sys_FEM, DomainMedia_Ele];
-          SolveAgain[Sys_FEM];
-          Evaluate[$FEMDerivative = 0];
-          Evaluate[$FEMBasisTerminal = basis];
-          PostOperation[FEMAppendDerivative~{basis}];
-        EndIf
-        PostOperation[FEMCompleteColumn~{basis}];
-        Evaluate[$FEMFirstSolve = 0];
-      EndFor
-Return
-
-Resolution {
-  { Name LineCableModelsFEMScan;
-    System { Call FEMFieldSystem; }
-    Operation { Call FEMScan; }
+      GlobalTerm { [FEMTerminalDrive[]/Complex[0,omega[]], {U}]; In DomainCWithI; }
+    }
   }
-}
+  { Name FEM_Helmholtz_2D; Type FemEquation;
+    Quantity {
+      { Name a; Type Local; NameOfSpace Hcurl_a_FEM_2D; }
+      { Name ur; Type Local; NameOfSpace Hregion_u_FEM_2D; }
+      { Name U; Type Global; NameOfSpace Hregion_u_FEM_2D [U]; }
+      { Name E; Type Local; NameOfSpace Hcurl_E; }
+      { Name b; Type Local; NameOfSpace Hcurl_E[circulation]; }
 
-PostProcessing {
-  { Name FEMFields; NameOfFormulation FEM_Helmholtz_2D; NameOfSystem Sys_FEM;
-    PostQuantity {
-      { Name voltage_gradient; Value { Term {
-        [{d v}+Complex[0,omega[]]*{bt}]; In DomainMedia_Ele; Jacobian Vol;
-      } } }
-      For field_basis In {1:NumTerminals}
-        { Name ReVoltageLine~{field_basis}; Value { Integral {
-          [Re[CompY[ComplexVectorField[XYZ[]]{100000+field_basis}]]];
-          In MeasurementLines; Jacobian VoltageLine; Integration I2;
-        } } }
-        { Name ImVoltageLine~{field_basis}; Value { Integral {
-          [Im[CompY[ComplexVectorField[XYZ[]]{100000+field_basis}]]];
-          In MeasurementLines; Jacobian VoltageLine; Integration I2;
-        } } }
-      EndFor
-      { Name ReZ; Value {
-        Term { [-Re[({U}+gamma2[]*{V}) / UnitSource]]; In DomainCWithI; }
-      }}
-      { Name ImZ; Value {
-        Term { [-Im[({U}+gamma2[]*{V}) / UnitSource]]; In DomainCWithI; }
-      }}
-      { Name ReP; Value {
-        Term { [Re[{V} / UnitSource]]; In Terminals; }
-      }}
-      { Name ImP; Value {
-        Term { [Im[{V} / UnitSource]]; In Terminals; }
-      }}
+    }
+    Equation {
+      Galerkin { [nuPml[] * Dof{d b}, {d b}]; In DomainMedia_Ele; Jacobian Vol; Integration I1; }
+      Galerkin { [Complex[0,omega[]] * sePml[] * Dof{E}, {E}]; In DomainMedia_Ele; Jacobian Vol; Integration I1; }
+      Galerkin { [-Complex[0,omega[]] * (Vector[0,0,1] /\ (nuPml[] * {d a})), {E}]; In DomainMedia_Ele; Jacobian Vol; Integration I1; }
     }
   }
 }
 
-// Expand output declarations only for the requested terminal columns.
-For basis In {1:NumTerminals}
-  ColumnStem = Sprintf["getdp-s%04.0f-b%04.0f", SampleIndex, basis];
-  RawZPath = StrCat[RawJobDirectory, "/", ColumnStem, "-Z.tsv"];
-  RawPPath = StrCat[RawJobDirectory, "/", ColumnStem, "-P.tsv"];
-  RawDZPath = StrCat[RawJobDirectory, "/", ColumnStem, "-dZ.tsv"];
-  RawDPPath = StrCat[RawJobDirectory, "/", ColumnStem, "-dP.tsv"];
-  CompletePath = StrCat[RawJobDirectory, "/", ColumnStem, ".done"];
-PostOperation {
-  { Name FEMAppendRaw~{basis}; NameOfPostProcessing FEMFields;
-    LastTimeStepOnly 1;
-    Format Table;
-    NoMesh 1;
-    Operation {
-      DeleteFile[RawZPath];
-      DeleteFile[RawPPath];
-      Print[voltage_gradient, OnElementsOf VoltageSamplingElements, Format Gmsh,
-        StoreInField 100000+basis, File "", NoMesh 0];
-      For response_terminal In {1:NumTerminals}
-        If(Continued)
-          // The scalar potential of the response terminal enters the derivative of Z.
-          Print[ReP, OnRegion Terminal~{response_terminal}, Format Table,
-            File "", StoreInVariable $FEMScalarRe];
-          Print[ImP, OnRegion Terminal~{response_terminal}, Format Table,
-            File "", StoreInVariable $FEMScalarIm];
-          Print[{$FEMScalar~{response_terminal}~{basis} = Complex[$FEMScalarRe, $FEMScalarIm]},
-            Format "%g", File ""];
-        EndIf
-        Print[ReZ, OnRegion Terminal~{response_terminal}, Format Table,
-          File "", StoreInVariable $FEMRawRe];
-        Print[ImZ, OnRegion Terminal~{response_terminal}, Format Table,
-          File "", StoreInVariable $FEMRawIm];
-        Print[{$FEMLongitudinalDrive = Complex[$FEMRawRe, $FEMRawIm]},
-          Format "%g", File ""];
-
-        Print[ReVoltageLine~{basis}[MeasurementLine~{response_terminal}], OnGlobal,
-          File "", StoreInVariable $FEMLineRe];
-        Print[ImVoltageLine~{basis}[MeasurementLine~{response_terminal}], OnGlobal,
-          File "", StoreInVariable $FEMLineIm];
-        Print[{$FEMSampleIndex, $FEMFrequencyHz, response_terminal,
-            $FEMBasisTerminal,
-            $FEMLineRe/UnitSource,
-            $FEMLineIm/UnitSource},
-          Format "%g	%.17g	%g	%g	%.17g	%.17g",
-          File RawPPath, AppendToExistingFile 1];
-        Print[{$FEMP~{response_terminal}~{basis} = Complex[$FEMLineRe/UnitSource, $FEMLineIm/UnitSource]},
-          Format "%g", File ""];
-        Print[{$FEMZ~{response_terminal}~{basis} = $FEMLongitudinalDrive + gamma2[]*$FEMP~{response_terminal}~{basis}},
-          Format "%g", File ""];
-        Print[{$FEMSampleIndex, $FEMFrequencyHz, response_terminal,
-            $FEMBasisTerminal, Re[$FEMZ~{response_terminal}~{basis}], Im[$FEMZ~{response_terminal}~{basis}]},
-          Format "%g	%.17g	%g	%g	%.17g	%.17g",
-          File RawZPath, AppendToExistingFile 1];
-      EndFor
-    }
-  }
-
-}
-
-If(Continued)
-PostOperation {
-  // The prints of FEMAppendRaw with the derivative in the solution. Its voltage gradient replaces the column's
-  // in the stored field. The same line integrals then give dP/d(Gamma^2).
-  { Name FEMAppendDerivative~{basis}; NameOfPostProcessing FEMFields;
-    LastTimeStepOnly 1;
-    Format Table;
-    NoMesh 1;
-    Operation {
-      DeleteFile[RawDZPath];
-      DeleteFile[RawDPPath];
-      Print[voltage_gradient, OnElementsOf VoltageSamplingElements, Format Gmsh,
-        StoreInField 100000+basis, File "", NoMesh 0];
-      For response_terminal In {1:NumTerminals}
-        Print[ReZ, OnRegion Terminal~{response_terminal}, Format Table,
-          File "", StoreInVariable $FEMRawRe];
-        Print[ImZ, OnRegion Terminal~{response_terminal}, Format Table,
-          File "", StoreInVariable $FEMRawIm];
-        Print[ReVoltageLine~{basis}[MeasurementLine~{response_terminal}], OnGlobal,
-          File "", StoreInVariable $FEMLineRe];
-        Print[ImVoltageLine~{basis}[MeasurementLine~{response_terminal}], OnGlobal,
-          File "", StoreInVariable $FEMLineIm];
-        Print[{$FEMSampleIndex, $FEMFrequencyHz, response_terminal,
-            $FEMBasisTerminal,
-            $FEMLineRe/UnitSource,
-            $FEMLineIm/UnitSource},
-          Format "%g	%.17g	%g	%g	%.17g	%.17g",
-          File RawDPPath, AppendToExistingFile 1];
-        Print[{$FEMDerivativeZ = Complex[$FEMRawRe, $FEMRawIm] - $FEMScalar~{response_terminal}~{basis}
-            + $FEMP~{response_terminal}~{basis}
-            + gamma2[]*Complex[$FEMLineRe/UnitSource, $FEMLineIm/UnitSource]},
-          Format "%g", File ""];
-        Print[{$FEMSampleIndex, $FEMFrequencyHz, response_terminal,
-            $FEMBasisTerminal, Re[$FEMDerivativeZ], Im[$FEMDerivativeZ]},
-          Format "%g	%.17g	%g	%g	%.17g	%.17g",
-          File RawDZPath, AppendToExistingFile 1];
-      EndFor
-    }
-  }
-}
 EndIf
-
-PostOperation {
-  { Name FEMCompleteColumn~{basis}; NameOfPostProcessing FEMFields;
-    LastTimeStepOnly 1;
-    Format Table;
-    Operation {
-      // Written last, after the raw outputs have closed.
-      Print[{$FEMSampleIndex, $FEMFrequencyHz, $FEMBasisTerminal, NumTerminals},
-        Format "%g	%.17g	%g	%g", File CompletePath];
-    }
-  }
-}
-EndFor
