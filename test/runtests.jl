@@ -1,5 +1,6 @@
 using Test
 using Aqua
+using ExplicitImports: test_explicit_imports
 using LineCableModels
 using Measurements
 using ForwardDiff
@@ -91,7 +92,28 @@ end
         include("gmsh/model.jl")
         include("gmsh/geometry.jl")
         include("gmsh/rotated_pieces.jl")
-        include("architecture/architecture.jl")
+        @testset "explicit imports" begin
+            checks = (no_implicit_imports = (; skip = (Base, Core)),
+                all_explicit_imports_via_owners = (; allow_internal_imports = false),
+                all_explicit_imports_are_public = (;
+                    from = (LineCableModels,), allow_internal_imports = false),
+                all_qualified_accesses_via_owners = (; allow_internal_accesses = false),
+                all_qualified_accesses_are_public = (;
+                    from = (LineCableModels,), allow_internal_accesses = false))
+            test_explicit_imports(LineCableModels; checks...)
+            # An extension is one file `ext/<name>.jl` or a folder `ext/<name>/<name>.jl`.
+            for name in (:LineCableModelsGmshExt, :LineCableModelsMeasurementsExt,
+                :LineCableModelsForwardDiffExt, :LineCableModelsIntervalArithmeticExt,
+                :LineCableModelsMakieExt)
+                E = Base.get_extension(LineCableModels, name)
+                E isa Module || continue
+                path = joinpath(pkgdir(LineCableModels), "ext", string(name))
+                test_explicit_imports(
+                    E, isfile(path * ".jl") ? path * ".jl" :
+                       joinpath(path, string(name, ".jl"));
+                    checks...)
+            end
+        end
     end
     include("datamodel/invariants.jl")
 end

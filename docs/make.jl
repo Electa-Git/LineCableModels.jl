@@ -11,9 +11,6 @@ const MakieExt = Base.get_extension(LineCableModels, :LineCableModelsMakieExt)
 const REPOSITORY_URL = "https://github.com/Electa-Git/LineCableModels.jl"
 const SITE_URL = "https://electa-git.github.io/LineCableModels.jl"
 
-# The guards, whose docstrings are shown on the developer page of the guards.
-include(joinpath(@__DIR__, "..", "test", "architecture", "guards.jl"))
-
 project = TOML.parsefile(joinpath(@__DIR__, "..", "Project.toml"))
 
 # The examples, in the order of the contents, rendered from their scripts at every build.
@@ -102,7 +99,6 @@ makedocs(;
         "API reference" => "reference.md",
         "Developers" => Any[
             "Package design" => "developers/design.md",
-            "Guards" => "developers/guards.md",
             "Conventions" => "developers/conventions.md"
         ],
         "Bibliography" => "bibliography.md"

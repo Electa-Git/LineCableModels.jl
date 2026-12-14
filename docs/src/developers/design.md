@@ -2,8 +2,8 @@
 
 The design of LineCableModels is described below. Its sections are the modules and their
 dependencies, the grammar of the functions, the data model, the engine and the extensions.
-The [guards](guards.md) check parts of this structure on every test run. The rules by which
-the code and its documentation are written are given in the [conventions](conventions.md).
+The rules by which the code and its documentation are written are given in the
+[conventions](conventions.md).
 
 The package computes the series impedance and the shunt admittance of cable systems per unit
 length. A problem contains the cables, the earth, the temperature and the frequencies. The
@@ -75,8 +75,7 @@ their names, and it exports or declares public the names that users see. A modul
 the modules before it, its ancestors and its descendants. Each concept has one owner, one
 name and one implementation, and each name has one meaning.
 
-The [guards](guards.md) `root module`, `direction`, `ownership`,
-`placement`, `explicit imports` and `names` check this structure in the code.
+The test run checks the imports of each module with ExplicitImports.
 
 ## Grammar
 
@@ -228,8 +227,8 @@ family module is the namespace: `EarthReturn.Formula{:martins2026}` and
 family exports `Formula` and `FORMULAS`, the tuple of its identifiers. The
 unknown-identifier error prints that tuple.
 
-A new formula is three parts and nothing else. It has a `defaults` method for its options, a
-line of the registry in `names.toml` mirrored by `FORMULAS`, and its physics methods.
+A new formula is three parts and nothing else. Its identifier is in
+`FORMULAS`, and it has a `defaults` method for its options and its physics methods.
 `:default` is never an
 identifier: it is the one router symbol, which `select` resolves at construction to the slot's
 default formula.

@@ -7,7 +7,7 @@ CurrentModule = LineCableModels
 The form in which the code, its docstrings, the documentation pages and the tests are written
 is given below, each rule with its reason. A case that a rule does not foresee is settled by
 that reason, and a case where the reason does not hold is brought to the maintainers. The
-structure of the code is given in the [package design](design.md) and its [guards](guards.md).
+structure of the code is given in the [package design](design.md).
 
 ## Code
 

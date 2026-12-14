@@ -22,7 +22,7 @@ by the finite-element method on the actual cross-section of the cables.
 - [Theory](theory/contents.md): matrix formulation and formulas of each physical
   contribution.
 - [API reference](reference.md): public names of the package.
-- [Developers](developers/design.md): design, guards and conventions of the package.
+- [Developers](developers/design.md): design and conventions of the package.
 
 ## Main features
 
