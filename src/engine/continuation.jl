@@ -138,7 +138,10 @@ step of the search goes in ``\\Gamma_x^2`` where ``|\\kappa|`` of both media exc
 ``|\\Gamma_x|``. Otherwise it goes in the signed ``\\kappa`` of the medium nearer to its
 branch point, by at most half of its modulus. The transverse wavenumbers of each point are
 continued along the path of its step by [`atsheet`](@ref), and a step whose path passes too
-near a branch point is halved.
+near a branch point is halved. The second start of the secant is the start times
+``1 + 10^{-3} \\min(1, |\\kappa|^2 / |\\Gamma_x|^2)``, with ``\\kappa`` of the medium nearer
+to its branch point: its step in ``\\Gamma_x^2`` is at most two thousandths of the distance of
+``\\Gamma_x^2`` from zero and from the ``\\gamma^2`` of that medium.
 
 The root is accepted where the relative step of the search is at most `rtol`, and where the
 residual of the modal equation on its vector is at most `rtol`:
@@ -219,8 +222,12 @@ function root(state::Computation{<:Any, T}, start::NamedTuple, workspace::NamedT
     evaluations = 0
     tolerance = rtol
     while true
-        found = roots(value, point[].Γ, iterate, state.formulation; rtol = tolerance,
-            max_evals = max_evals - evaluations)
+        # The second start of the secant moves Γx² by at most two thousandths of its distance
+        # from zero and from the γ² of the medium nearer to its branch point.
+        Γ₀, κ₀ = point[].Γ, point[].κ
+        t = abs2(κ₀[1]) < abs2(κ₀[2]) ? 1 : 2
+        found = roots(value, (Γ₀, Γ₀ + Γ₀ * min(1, abs2(κ₀[t]) / abs2(Γ₀)) / 1000),
+            iterate, state.formulation; rtol = tolerance, max_evals = max_evals - evaluations)
         evaluations += found.evaluations
         (; Γ, κ) = point[]
         q = eigen.VR[:, index[]]
@@ -261,9 +268,9 @@ A root that converged is accepted for a mode without an accepted point. For a mo
 it is accepted where these hold.
 
 - ``\\Gamma^2`` lies within `step_rtol` of the predicted value, relative to the distance of
-  the latter from the ``\\gamma^2`` of the medium nearer to it, at least a thousandth of the
-  modulus of that ``\\gamma^2``. Near the branch point of a medium the predictor extrapolates
-  the ``\\kappa^2`` of that medium, and its error is a part of that distance.
+  the latter from the ``\\gamma^2`` of the medium nearer to it. Near the branch point of a
+  medium that distance is the predicted ``\\kappa^2`` of the medium, which the predictor
+  extrapolates, and the window is relative to it.
 - The predicted vector lies within `step_rtol` of the span of the vectors of the modal matrix
   at the root whose eigenvalues are roots within ``\\sqrt{\\mathrm{rtol}}``: the largest entry
   of its difference from its projection on them, relative to its own largest entry. The root
@@ -347,7 +354,7 @@ function step!(state::Computation{<:Any, T}, workspace::NamedTuple, mode::Intege
     found = κ === nothing || any(i -> real(conj(near[i]) * κ[i]) <= 0, 1:2) ? nothing :
             root(state, (; f, media, bulk, Γ = sqrt(w), κ, q), workspace; rtol, max_evals)
     nearer = abs(w - bulk[2]) < abs(w - bulk[1]) ? 2 : 1
-    reach = max(abs(w - bulk[nearer]), abs(bulk[nearer]) / 1000)
+    reach = abs(w - bulk[nearer])
     accepted = found !== nothing && found.converged &&
                (isempty(previous[mode]) ||
                 abs(found.Γ^2 - w) <= step_rtol * reach &&

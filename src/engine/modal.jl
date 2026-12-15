@@ -457,14 +457,15 @@ end
 
 Return a zero of `f` by the method available for the evaluation of the formulation. Under
 the coaxial formulation it is the [`secant`](@ref) method, from `x₀` and
-``(1 + 10^{-3}) x_0``. The run of the finite-element formulation also returns the
-derivative, and the method is [`newton`](@ref). `f` returns what the method uses, the value
-or the value and its derivative.
+``(1 + 10^{-3}) x_0``, or from the two initial values of a pair `x₀`. The run of the
+finite-element formulation also returns the derivative, and the method is
+[`newton`](@ref), from `x₀` or from the first value of the pair. `f` returns what the method
+uses, the value or the value and its derivative.
 
 # Arguments
 
 - `f`: the function, or `nothing` where it has no value.
-- `x₀`: the initial value.
+- `x₀`: the initial value, or a pair of initial values.
 - `P`: the function that returns the iterate of a step. It returns `nothing` where the step
   has no iterate.
 - `formulation`: coaxial or finite-element formulation.
@@ -482,6 +483,12 @@ function roots(f, x₀, P, ::CoaxialFormulation; rtol, max_evals)
 end
 
 roots(f, x₀, P, ::FEM; rtol, max_evals) = newton(f, x₀, P; rtol, max_evals)
+
+function roots(f, x₀::Tuple, P, ::CoaxialFormulation; rtol, max_evals)
+    return secant(f, x₀[1], x₀[2], P; rtol, max_evals)
+end
+
+roots(f, x₀::Tuple, P, ::FEM; rtol, max_evals) = newton(f, x₀[1], P; rtol, max_evals)
 
 """
 $(TYPEDSIGNATURES)

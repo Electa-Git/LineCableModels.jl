@@ -24,10 +24,10 @@ cognitive	28	cut!	ext/LineCableModelsGmshExt/geometry.jl
 cognitive	27	draw	ext/LineCableModelsGmshExt/geometry.jl
 cognitive	26	make_getdp	ext/LineCableModelsGmshExt/getdp.jl
 cognitive	25	walk!	ext/LineCableModelsGmshExt/geometry.jl
+cognitive	25	root	src/engine/continuation.jl
 cognitive	24	gmd	src/datamodel/gmd.jl
 cognitive	23	compact	src/datamodel/compaction.jl
 cognitive	22	validate	src/datamodel/geometry.jl
-cognitive	22	root	src/engine/continuation.jl
 cognitive	22	potential!	src/engine/shunt/series.jl
 cognitive	21	pack	src/datamodel/packing.jl
 cognitive	21	step!	src/engine/continuation.jl
@@ -63,8 +63,8 @@ cyclomatic	19	validate	src/datamodel/geometry.jl
 cyclomatic	18	walk!	ext/LineCableModelsGmshExt/geometry.jl
 cyclomatic	18	initialize_buffers	src/engine/compute.jl
 cyclomatic	17	step!	src/engine/continuation.jl
+cyclomatic	16	root	src/engine/continuation.jl
 cyclomatic	16	validate	src/materials/Materials.jl
-cyclomatic	15	root	src/engine/continuation.jl
 cyclomatic	15	validate	src/engine/result.jl
 cyclomatic	14	cut!	ext/LineCableModelsGmshExt/geometry.jl
 cyclomatic	14	make_getdp	ext/LineCableModelsGmshExt/getdp.jl
@@ -152,6 +152,8 @@ arguments	6	impedance!	src/engine/assembly.jl
 arguments	6	potential!	src/engine/assembly.jl
 arguments	6	modal!	src/engine/earthreturn/martins2026.jl
 arguments	6	modal!	src/engine/modal.jl
+arguments	6	roots	src/engine/modal.jl
+arguments	6	roots	src/engine/modal.jl
 arguments	6	roots	src/engine/modal.jl
 arguments	6	roots	src/engine/modal.jl
 arguments	6	secant	src/engine/secant.jl
