@@ -2,7 +2,7 @@ cognitive	172	make_mesh	ext/LineCableModelsGmshExt/geometry.jl
 cognitive	160	gmd	src/basegeometry/gmd.jl
 cognitive	75	post_process!	ext/LineCableModelsGmshExt/getdp.jl
 cognitive	70	dimension	src/basegeometry/contour.jl
-cognitive	67	to_buffer!	src/engine/compute.jl
+cognitive	66	stepfrequency!	src/engine/compute.jl
 cognitive	65	validate	ext/LineCableModelsGmshExt/mesh.jl
 cognitive	65	SommerfeldIntegral	src/engine/integral.jl
 cognitive	64	integrate	src/engine/integral.jl
@@ -28,6 +28,7 @@ cognitive	23	compact	src/datamodel/compaction.jl
 cognitive	22	validate	src/datamodel/geometry.jl
 cognitive	22	potential!	src/engine/shunt/series.jl
 cognitive	21	pack	src/datamodel/packing.jl
+cognitive	21	root	src/engine/modal.jl
 cognitive	20	validate	src/datamodel/geometry.jl
 cognitive	18	compact	src/datamodel/compaction.jl
 cognitive	18	pack	src/datamodel/packing.jl
@@ -45,7 +46,7 @@ cyclomatic	38	integrate	src/engine/integral.jl
 cyclomatic	33	compartments	ext/LineCableModelsGmshExt/geometry.jl
 cyclomatic	33	dimension	src/basegeometry/contour.jl
 cyclomatic	31	modes	src/engine/modal.jl
-cyclomatic	25	to_buffer!	src/engine/compute.jl
+cyclomatic	25	stepfrequency!	src/engine/compute.jl
 cyclomatic	22	draw	ext/LineCableModelsGmshExt/geometry.jl
 cyclomatic	22	validate	src/datamodel/geometry.jl
 cyclomatic	22	Formula	src/engine/modes/vieira2026.jl
@@ -71,6 +72,7 @@ cyclomatic	12	draw	ext/LineCableModelsGmshExt/geometry.jl
 cyclomatic	12	strips!	ext/LineCableModelsGmshExt/geometry.jl
 cyclomatic	12	compact	src/datamodel/compaction.jl
 cyclomatic	12	phase!	src/engine/modal.jl
+cyclomatic	12	root	src/engine/modal.jl
 cyclomatic	11	stationary	src/basegeometry/contour.jl
 cyclomatic	11	validate	src/basegeometry/contour.jl
 cyclomatic	11	Base.issubset	src/datamodel/contour.jl

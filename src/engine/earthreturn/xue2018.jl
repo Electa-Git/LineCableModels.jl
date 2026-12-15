@@ -32,7 +32,7 @@ a_t = \\sqrt{\\lambda^2 + \\kappa_t^2}, \\qquad
 
 where
 
-- ``\\Gamma_x`` is the longitudinal wavenumber, `buffers.Γx[]` \\[1/m\\],
+- ``\\Gamma_x`` is the longitudinal wavenumber, `sample.Γ` \\[1/m\\],
 - ``\\kappa_t`` and ``a_t`` are in \\[1/m\\],
 - ``\\hat{y}_t`` is the admittivity of medium ``t`` \\[S/m\\],
 - ``\\hat{z}_t`` is the impedivity of medium ``t`` \\[Ω/m\\],
@@ -74,8 +74,8 @@ Each term has these coefficients:
 
 # Callables
 
-`formula(Val(:Z), i, j, buffers, input, media, s)` returns an entry of ``\\mathbf Z_g``
-\\[Ω/m\\] and `formula(Val(:P), i, j, buffers, input, media, s)` an entry of
+`formula(Val(:Z), i, j, buffers, input, sample, s)` returns an entry of ``\\mathbf Z_g``
+\\[Ω/m\\] and `formula(Val(:P), i, j, buffers, input, sample, s)` an entry of
 ``\\mathbf P_g`` \\[m/F\\], with `i` the target conductor and `j` the source, and `i == j`
 the conductor itself.
 """
@@ -100,9 +100,10 @@ end
 Λ(::Formula{:xue2018}, κ, r, D, D′) = besselk(0, κ * D) - besselk(0, κ * D′)
 
 # The diagonal takes y_ii = r_i, so that D_ii = r_i and D′_ii = hypot(r_i, 2h_i).
-function (f::Formula{:xue2018})(::Val{:Z}, i, j, buffers, input, media, s)
-    Γ = buffers.Γx[]
-    (; ŷ, κ) = buffers.earth
+function (f::Formula{:xue2018})(::Val{:Z}, i, j, buffers, input, sample, s)
+    Γ = sample.Γ
+    (; ŷ) = buffers.earth
+    (; κ) = sample
     h_i = abs(input.y[i])
     h_j = abs(input.y[j])
     y = i == j ? input.radius[i] : abs(input.x[i] - input.x[j])
@@ -127,8 +128,9 @@ function (f::Formula{:xue2018})(::Val{:Z}, i, j, buffers, input, media, s)
 end
 
 # The diagonal takes y_ii = r_i, so that D_ii = r_i and D′_ii = hypot(r_i, 2h_i).
-function (f::Formula{:xue2018})(::Val{:P}, i, j, buffers, input, media, s)
-    (; ŷ, κ) = buffers.earth
+function (f::Formula{:xue2018})(::Val{:P}, i, j, buffers, input, sample, s)
+    (; ŷ) = buffers.earth
+    (; κ) = sample
     h_i = abs(input.y[i])
     h_j = abs(input.y[j])
     y = i == j ? input.radius[i] : abs(input.x[i] - input.x[j])

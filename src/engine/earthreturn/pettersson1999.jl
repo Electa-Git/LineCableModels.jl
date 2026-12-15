@@ -8,7 +8,7 @@ homogeneous, nonmagnetic earth, for the wire-to-ground voltage of Pettersson
 This voltage is defined by equation (2) of [Pettersson1999](@cite), by vertical integration
 from the interface to the wire. The formula is built from the voltage pair in (4), the exact
 field integrals in (1) and the identity (5). The propagation constant of the paper is the
-longitudinal wavenumber ``\\Gamma_x``, `buffers.Γx[]`. With the symbols of
+longitudinal wavenumber ``\\Gamma_x``, `sample.Γ`. With the symbols of
 [`Formula(::Val{:martins2026})`](@ref), ``t = u = 1`` and
 ``\\hat{z}_1 = \\hat{z}_2 = s \\mu_0``, the potential coefficient and its paired impedance
 are
@@ -75,8 +75,8 @@ difference of the endpoint exponentials is stored under the key `Δh`:
 
 # Callables
 
-`formula(Val(:Z), i, j, buffers, input, media, s)` returns an entry of ``\\mathbf Z_g``
-\\[Ω/m\\] and `formula(Val(:P), i, j, buffers, input, media, s)` an entry of
+`formula(Val(:Z), i, j, buffers, input, sample, s)` returns an entry of ``\\mathbf Z_g``
+\\[Ω/m\\] and `formula(Val(:P), i, j, buffers, input, sample, s)` an entry of
 ``\\mathbf P_g`` \\[m/F\\], with `i` the target conductor and `j` the source, and `i == j`
 the conductor itself.
 """
@@ -104,9 +104,10 @@ function Λ(::Formula{:pettersson1999}, κ, r, D, D′)
 end
 
 # The diagonal takes D_ii = r_i and D′_ii = 2h_i.
-function (f::Formula{:pettersson1999})(::Val{:Z}, i, j, buffers, input, media, s)
-    Γ = buffers.Γx[]
-    (; ŷ, κ) = buffers.earth
+function (f::Formula{:pettersson1999})(::Val{:Z}, i, j, buffers, input, sample, s)
+    Γ = sample.Γ
+    (; ŷ) = buffers.earth
+    (; κ) = sample
     h_i, h_j = input.y[i], input.y[j]
     H = h_i + h_j
     y = abs(input.x[i] - input.x[j])
@@ -133,8 +134,9 @@ function (f::Formula{:pettersson1999})(::Val{:Z}, i, j, buffers, input, media, s
 end
 
 # The diagonal takes D_ii = r_i and D′_ii = 2h_i.
-function (f::Formula{:pettersson1999})(::Val{:P}, i, j, buffers, input, media, s)
-    (; ŷ, κ) = buffers.earth
+function (f::Formula{:pettersson1999})(::Val{:P}, i, j, buffers, input, sample, s)
+    (; ŷ) = buffers.earth
+    (; κ) = sample
     h_i, h_j = input.y[i], input.y[j]
     H = h_i + h_j
     y = abs(input.x[i] - input.x[j])

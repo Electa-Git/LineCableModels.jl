@@ -502,7 +502,10 @@ using LineCableModels.Engine: GmshBackend
                 extension.directory(model, options) do path
                     return map((Γ², Γ² + h, Γ² - h)) do w
                         meshes = extension.run_gmsh(
-                            path, model, [(; f, Γ = sqrt(w), earth, κ)], options)
+                            path, model,
+                            [(; f, media = (first(problem.earth.layers), earth),
+                                Γ = sqrt(w),
+                                κ)], options)
                         extension.run_getdp(path, meshes, options)
                         return extension.post_process!(
                             NamedTuple{(:Z, :P, :∂Z, :∂P)}(ntuple(

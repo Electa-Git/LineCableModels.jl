@@ -59,7 +59,7 @@ The integrals are evaluated on the path of [`SommerfeldIntegral`](@ref), under t
 
 # Callables
 
-`formula(Val(:Z), i, j, buffers, input, media, s)` returns an entry of ``\\mathbf Z_g``
+`formula(Val(:Z), i, j, buffers, input, sample, s)` returns an entry of ``\\mathbf Z_g``
 \\[Ω/m\\], with `i` the target conductor and `j` the source, and `i == j` the conductor
 itself. It evaluates the first integral for a pair in the earth and the second for a pair
 across the interface.
@@ -85,12 +85,12 @@ end
 # A pair in the earth takes the Green function of (20b), and the diagonal takes y_ii = 0,
 # H_ii = 2h_i and D_ii = r_i. A pair across the interface takes that of (19a) and (20a),
 # with H = h_a + h_g.
-function (f::Formula{:pollaczek1926})(::Val{:Z}, i, j, buffers, input, media, s)
+function (f::Formula{:pollaczek1926})(::Val{:Z}, i, j, buffers, input, sample, s)
     h_i = abs(input.y[i])
     h_j = abs(input.y[j])
     y = abs(input.x[i] - input.x[j])
     H = h_i + h_j
-    γ² = s * μ₀ * inv(media[2].rho)
+    γ² = s * μ₀ * inv(sample.media[2].rho)
     section = f.options.integral
     if (input.earth_layer[i] == 1) == (input.earth_layer[j] == 1)
         D = i == j ? input.radius[i] : hypot(y, h_i - h_j)

@@ -278,14 +278,15 @@ function run_gmsh(path::AbstractString, model::FieldModel, samples,
     # meshes labels the next one.
     labels = length(readdir(joinpath(path, "mesh"))) .+ eachindex(samples)
     meshes = map(labels, samples) do k, sample
-        σ = inv(sample.earth.rho)
+        earth = last(sample.media)
+        σ = inv(earth.rho)
         isfinite(σ) && σ >= 0 || throw(DomainError(σ,
             "earth conductivity must be finite and at least zero at frequency $(sample.f) Hz"))
         all(isfinite, sample.κ) ||
             throw(DomainError(sample.κ, "the transverse wavenumbers must be finite"))
         numbers = Pair{String, Float64}["SampleIndex" => k, "FrequencyHz" => sample.f,
         "GammaRe" => real(sample.Γ), "GammaIm" => imag(sample.Γ), "EarthSigma" => σ,
-        "EarthEpsR" => sample.earth.eps_r, "EarthMuR" => sample.earth.mu_r]
+        "EarthEpsR" => earth.eps_r, "EarthMuR" => earth.mu_r]
         # A sample without transverse wavenumbers has no medium to give.
         for (medium, κ) in enumerate(sample.κ),
             (name, part) in (("KappaRe", real), ("KappaIm", imag))

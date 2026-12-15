@@ -31,14 +31,14 @@ export ε₀, μ₀
 export AbstractInternalImpedance, AbstractInsulationImpedance, AbstractInsulationAdmittance,
        AbstractSemiconAdmittance, AbstractEarthReturn, AbstractShunt, AbstractResistivity,
        AbstractEarthProperties
-export admittivity, impedance!, potential!, to_buffer!, from_buffer,
-       initialize_buffers
+export admittivity, impedance!, potential!, evaluate!, initialize_buffers
 export LineParametersProblem, CoaxialFormulation, FEM, LCMBackend, GmshBackend,
        backend, LineParameters, PropagationParameters, alpha, beta, velocity
 export @formulation, @air, @earth, @mixed
 export bundle!, eliminate!, factorize!, transposition!, reductions
 export SommerfeldIntegral, integrate
-public CoaxialInput, Computation, domain, init, solve!, step!, modal!, root, roots,
+public CoaxialInput, Computation, domain, init, solve!, step!, stepfrequency!, modal!, root,
+       roots,
        objective, secant, newton,
        Λ,
        i0m1, Γx
@@ -172,7 +172,7 @@ function domain end
 
 Write the series-impedance matrix of a formula. A method that combines formulas takes
 them all before `Z`. The method on a formulation is the
-recipe of the earth step, and it takes `buffers, input, media, s` after `Z`.
+recipe of the earth step, and it takes `buffers, input, sample, s` after `Z`.
 
 # Arguments
 
@@ -180,7 +180,8 @@ recipe of the earth step, and it takes `buffers, input, media, s` after `Z`.
 - `Z`: destination for the matrix in \\[Ω/m\\].
 - `buffers`: preallocated computation arrays for the earth step.
 - `input`: numerical cable geometry and connections.
-- `media`: air and earth properties at the frequency.
+- `sample`: the frequency `f` \\[Hz\\] and the `media` of the point of the evaluation, with
+  its longitudinal wavenumber `Γ` \\[1/m\\] and its transverse wavenumbers `κ` \\[1/m\\].
 - `s`: complex frequency, `j 2π f`, \\[1/s\\].
 - `…`: inputs of another selected method.
 
@@ -194,7 +195,7 @@ function impedance! end
     potential!(formula, P, …)
 
 Write the potential-coefficient matrix of a formula. The method on a formulation is the
-recipe of the earth step, and it takes `buffers, input, media, s` after `P`.
+recipe of the earth step, and it takes `buffers, input, sample, s` after `P`.
 
 # Arguments
 
@@ -202,7 +203,8 @@ recipe of the earth step, and it takes `buffers, input, media, s` after `P`.
 - `P`: destination for the matrix in \\[m/F\\].
 - `buffers`: preallocated computation arrays for the earth step.
 - `input`: numerical cable geometry and connections.
-- `media`: air and earth properties at the frequency.
+- `sample`: the frequency `f` \\[Hz\\] and the `media` of the point of the evaluation, with
+  its longitudinal wavenumber `Γ` \\[1/m\\] and its transverse wavenumbers `κ` \\[1/m\\].
 - `s`: complex frequency, `j 2π f`, \\[1/s\\].
 - `…`: inputs of another selected method.
 
@@ -213,41 +215,32 @@ recipe of the earth step, and it takes `buffers, input, media, s` after `P`.
 function potential! end
 
 """
-    to_buffer!(formula, buffers, input, media, s)
+    evaluate!(formula, buffers, input, media, s)
+    evaluate!(formula, buffers, input, sample, s)
 
-Write the terms of a formula at one frequency into its block of `buffers`, at the
-longitudinal wavenumber `buffers.Γx[]`. For a formula without such terms, the method on the
-formula families returns `buffers` unchanged.
+Write the constants of a formula into its block of `buffers`, each at the level at which it
+changes: at the frequency from the `media`, at a point from the `sample`. The formulas read
+them there. For a formula without constants at a level, the method on the formula families
+returns `buffers` unchanged. The method on a formulation writes, at the frequency, the
+admittivity `ŷ` \\[S/m\\], the impedivity `ẑ` \\[Ω/m\\] and `γ² = ẑ ŷ` \\[1/m²\\] of
+the air and the equivalent earth into the record `earth`, and then, at each level, the
+constants of each of its formulas.
 
 # Arguments
 
-- `formula`: formula whose terms are read by the recipes.
+- `formula`: formula or formulation whose constants are written.
 - `buffers`: preallocated computation arrays.
 - `input`: numerical cable geometry and connections.
 - `media`: the air and the equivalent earth at the frequency.
+- `sample`: the frequency `f` \\[Hz\\] and the `media` of the point of the evaluation, with
+  its longitudinal wavenumber `Γ` \\[1/m\\] and its transverse wavenumbers `κ` \\[1/m\\].
 - `s`: complex frequency, `j 2π f`, \\[1/s\\].
 
 # Returns
 
 - `buffers`.
 """
-function to_buffer! end
-
-"""
-    from_buffer(formula, buffers)
-
-Return the block of `buffers` that contains the terms of `formula`, keyed by its identifier.
-
-# Arguments
-
-- `formula`: formula whose block is returned.
-- `buffers`: preallocated computation arrays.
-
-# Returns
-
-- The block of the formula, a named tuple of arrays.
-"""
-function from_buffer end
+function evaluate! end
 
 """
     initialize_buffers(formula, input, buffers)
@@ -256,8 +249,7 @@ Add the preallocated arrays of a formula to `buffers` once, before the loop over
 frequencies. For a formula without arrays of its own, the method on the formula families
 returns `buffers` unchanged. For a formula with arrays of its own, its method returns
 `buffers` merged with its block under its identifier, with the `integral` block of a
-[`SommerfeldIntegral`](@ref), or with both. [`from_buffer`](@ref) returns the block of the
-formula.
+[`SommerfeldIntegral`](@ref), or with both.
 
 # Arguments
 
@@ -272,10 +264,10 @@ formula.
 function initialize_buffers end
 
 """
-    modal!(formula, M, buffers, input, media, s)
+    modal!(formula, M, buffers, input, sample, s)
 
-Write the modal matrix into `M` at the point in `buffers`, the longitudinal wavenumber
-`buffers.Γx[]` and the transverse wavenumbers `buffers.earth.κ`. The modal equation is the
+Write the modal matrix into `M` at the `sample`, with its longitudinal wavenumber `Γ` and its
+transverse wavenumbers `κ`. The modal equation is the
 boundary condition of the mean axial electric field on the outer circumference of each
 cable. It is unchanged by the shift of the voltage reference. The method on an earth-return
 formula writes the formula's earth-return term of that equation. The method on a formulation
@@ -285,9 +277,10 @@ writes the modal matrix of the line, `Z − Γx² Y⁻¹`.
 
 - `formula`: earth-return formula, or the coaxial formulation of the line.
 - `M`: destination for the matrix in \\[Ω/m\\].
-- `buffers`: preallocated computation arrays, with the point.
+- `buffers`: preallocated computation arrays.
 - `input`: numerical cable geometry and connections.
-- `media`: the air and the equivalent earth at the frequency.
+- `sample`: the frequency `f` \\[Hz\\] and the `media` of the point, with its longitudinal
+  wavenumber `Γ` \\[1/m\\] and its transverse wavenumbers `κ` \\[1/m\\].
 - `s`: complex frequency, `j 2π f`, \\[1/s\\].
 
 # Returns
@@ -391,11 +384,11 @@ include("modal.jl")
 
 # The fallbacks of a formula take the formula families. A formulation has methods of its own,
 # and one called in the form of a formula throws.
-function to_buffer!(
+function evaluate!(
         ::Union{AbstractInternalImpedance, AbstractInsulationImpedance,
             AbstractInsulationAdmittance, AbstractSemiconAdmittance, AbstractEarthReturn,
             AbstractShunt, AbstractResistivity, AbstractEarthProperties, Modes.Formula},
-        buffers, input, media, s)
+        buffers, input, ::Union{Tuple, NamedTuple}, s)
     return buffers
 end
 

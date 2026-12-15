@@ -243,9 +243,10 @@ are given in one docstring, that of `Formula(::Val{:id})` at the top of its file
 form given in the [conventions](conventions.md).
 
 A formula's programmatic methods take the formula object first: `defaults`, `domain`,
-`validate`, `initialize_buffers`, `to_buffer!` and `from_buffer`. `to_buffer!` writes the
-formula's per-frequency terms into its block of the buffers and does nothing by default.
-`from_buffer` returns the block. An earth-return formula with a term of its own in the modal
+`validate`, `initialize_buffers` and `evaluate!`. `evaluate!` writes the formula's constants
+into its block of the buffers, each at the level at which it changes: at the frequency from
+the media, at a point from the sample. It does nothing by default. The block is the field of
+the buffers named by the formula's identifier, such as `buffers.martins2026`. An earth-return formula with a term of its own in the modal
 equation, `:martins2026`, also defines `modal!`, which writes that term. The formulation's
 methods of `impedance!` and `potential!` assemble the matrices of a computation. A formula
 does not write a matrix of the computation.
@@ -301,8 +302,8 @@ A formula of the family computes the impedance, the potential coefficients, or b
 methods it defines. A formula in a slot whose quantity it does not compute is refused at
 construction. Formulas of one identifier among the six places must be equal, because a
 formula that computes both quantities is one computation. The constructor stores each
-distinct formula once in the field `formulas`, so `to_buffer!` runs once per formula and
-frequency. A formula that depends on the longitudinal wavenumber has the option `Γ`, the
+distinct formula once in the field `formulas`, so `evaluate!` runs once per formula at each
+frequency and each sample. A formula that depends on the longitudinal wavenumber has the option `Γ`, the
 prescribed one. The constructor throws for two earth formulas whose options `Γ` differ,
 because a computation has one point.
 
@@ -373,33 +374,33 @@ a parametric study, calls it per point, never the reverse. Its steps are fixed.
 `compute` of `LCMBackend` is `solve!(init(problem, formulation, options))`, and `init` runs
 the steps 1 to 8. The functions `init`, `solve!` and `step!` are those of CommonSolve.jl.
 
-At each frequency the step of a formulation without modes runs these steps in order.
+At each frequency the step of a formulation without modes builds the sample of the prescribed
+wave, a named tuple of the frequency, the air and the equivalent earth of the frequency, the longitudinal
+wavenumber of the option `Γ` of the earth formulas, and no transverse wavenumber. It calls the
+state at that sample, `state(Z, Y, sample)`, on the matrices of the frequency. That call runs
+these steps in order.
 
-1. `to_buffer!(state, f, media)`, which sets the frequency of the state and fills the
-   admittivity and the impedivity of every region. The equivalent earth of the frequency is
-   read from the buffers.
+1. When the frequency of the sample is not that of the state, `stepfrequency!(state, f,
+   media)`, which sets the frequency of the state and fills the admittivity and the impedivity
+   of every region, and `γ² = ẑ ŷ` of the air and the equivalent earth.
 2. In the same call, the series matrix inside each cable, by the loop recursion of the
    surface impedances.
 3. In the same call, the potential matrix inside each cable, by the series chain of the layers.
-4. The point of the prescribed wave: the longitudinal wavenumber of the option `Γ` of the
-   earth formulas, and the transverse wavenumber of each medium.
-5. The state called at that point, `state(Z, Y)`, on the matrices of the frequency.
-
-That call runs these steps in order. It does not change `Zin` and `Pin`.
-
-1. `to_buffer!` of each distinct formula, then `impedance!` and `potential!` of the
-   formulation, which fill `Zg` and `Pg` pair by pair.
-2. The earth matrices added to every pair of conductors, in the conductor matrices `Z` and `P`.
-3. The bundle and Kron reductions.
-4. `Y = s P⁻¹` from the reduced potential matrix.
-5. The ideal transposition, when selected.
+4. The transverse wavenumber of each medium, the principal root of `γ² − Γ²`, when the sample
+   has none.
+5. `evaluate!` of the formulation at the sample, then `impedance!` and `potential!`, which fill
+   `Zg` and `Pg` pair by pair.
+6. The earth matrices added to every pair of conductors, in the conductor matrices `Z` and `P`.
+7. The bundle and Kron reductions.
+8. `Y = s P⁻¹` from the reduced potential matrix.
+9. The ideal transposition, when selected.
 
 After `init`, a computation of the coaxial formulation in `Float64` allocates in two places:
 the record that `solve!` returns, and the tracking of the modes at each frequency. On a line
 with reductions, the ideal transposition or more than one earth formula, `modal!` also builds
-`Y` and its inverse at each point. The loop of the steps of each formula without modes, both
-methods of `to_buffer!`, `state(Z, Y)` and, on the other lines, both methods of `modal!`
-write into the arrays that `init` allocated, and a test measures zero bytes for each. Each LU
+`Y` and its inverse at each point. The loop of the steps of each formula without modes,
+`stepfrequency!`, `atsheet`, `state(Z, Y, sample)` and, on the other lines, both methods of
+`modal!` write into the arrays that `init` allocated, and a test measures zero bytes for each. Each LU
 decomposition writes its row interchanges into the pivots of the buffers. `solve!` of every path, with modes or
 without, is free of runtime dispatch, which `JET.@test_opt` tests.
 
@@ -455,7 +456,7 @@ and the family `EarthReturn` use it.
 A family defines what every formula of the family declares. `EarthReturn` defines, for each
 of its formulas, `Λ`, the mean of the direct and image fields, and a formula can override
 it. Everything else is the formula's, in the bodies of its physics methods. The pair terms
-of `:martins2026` are written in `to_buffer!`.
+of `:martins2026` are written in its method of `evaluate!` at a sample.
 
 ### Result
 
@@ -491,8 +492,8 @@ The methods of the extension read the engine's problem, the laws of `FEM` and th
 plan of `reductions`. From the data model they read the placed regions, their cross-sections
 and the curves of their outlines. It defines the methods of `defaults` and `compute` of
 `GmshBackend` for `FEM` and for `FEM` with modes, the constructor of `Computation` and the
-`solve!` of `FEM`, and the methods of `to_buffer!` and `modal!`, and the call of the state at a
-point, for `FEM` that the loop of the modes calls.
+`solve!` of `FEM`, and the methods of `stepfrequency!` and `modal!`, and the call of the state
+at a sample, for `FEM` that the loop of the modes calls.
 
 Its files follow the steps of the computation. In `options.jl`, the record is validated and
 the table of native controls is defined. In `model.jl`, the field model of a problem is

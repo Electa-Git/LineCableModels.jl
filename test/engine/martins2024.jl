@@ -55,11 +55,11 @@ using SpecialFunctions: besselk
         buffers.earth.ŷ .= (0.0, inv(low.earth.layers[2].rho))
         s = im * (2π * only(low.frequencies))
         buffers.earth.ẑ .= s * μ₀
-        buffers.earth.κ .= sqrt.(buffers.earth.ẑ .* buffers.earth.ŷ .- buffers.Γx[]^2)
-        Z = formulation.earth_impedance.mixed(Val(:Z), 1, 2,
-            buffers, input, low.earth.layers, s)
-        Z₀ = classical.earth_impedance.mixed(Val(:Z), 1, 2,
-            buffers, input, low.earth.layers, s)
+        (; ŷ, ẑ) = buffers.earth
+        sample = (; f = only(low.frequencies), media = low.earth.layers, Γ = zero(s),
+            κ = (sqrt(ẑ[1] * ŷ[1]), sqrt(ẑ[2] * ŷ[2])))
+        Z = formulation.earth_impedance.mixed(Val(:Z), 1, 2, buffers, input, sample, s)
+        Z₀ = classical.earth_impedance.mixed(Val(:Z), 1, 2, buffers, input, sample, s)
         # Each integral requests rtol = 1e-11.
         @test isapprox(Z, Z₀; rtol = 5e-11)
     end
@@ -74,21 +74,18 @@ using SpecialFunctions: besselk
         for (k, frequency) in enumerate(problem.frequencies)
             s = im * (2π * frequency)
             buffers.earth.ẑ .= s * 2μ₀
-            buffers.Γx[] = Γ[k]
             ŷ = 0.01 + s * Engine.ε₀ * 10
             buffers.earth.ŷ .= ŷ
-            buffers.earth.κ .= sqrt.(buffers.earth.ẑ .* buffers.earth.ŷ .- buffers.Γx[]^2)
-            κ = sqrt(s * 2μ₀ * ŷ - buffers.Γx[]^2)
+            κ = sqrt(s * 2μ₀ * ŷ - Γ[k]^2)
+            sample = (; f = frequency, media = problem.earth.layers, Γ = Γ[k], κ = (κ, κ))
             target = besselk(0, κ * sqrt(5.0)) / (2π)
             for (i, j) in ((1, 2), (2, 1))
                 @test isapprox(
-                    formula(Val(:Z), i, j, buffers,
-                        input, problem.earth.layers, s),
+                    formula(Val(:Z), i, j, buffers, input, sample, s),
                     s * 2μ₀ * target;
                     rtol = 5e-11)
                 @test isapprox(
-                    formula(Val(:P), i, j, buffers,
-                        input, problem.earth.layers, s),
+                    formula(Val(:P), i, j, buffers, input, sample, s),
                     s / ŷ * target;
                     rtol = 5e-11)
             end

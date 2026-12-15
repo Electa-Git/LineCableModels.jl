@@ -47,9 +47,9 @@ sample.
 - `Z`: destination for the series impedances in \\[Ω/m\\], by row, column, and sample, or
   of the one frequency.
 - `Y`: destination shunt admittances \\[S/m\\], in the same order.
-- `samples`: the samples of the run. A sample has the frequency `f` \\[Hz\\] and the
-  longitudinal wavenumber `Γ` \\[1/m\\]. It also has the equivalent earth `earth` and the
-  transverse wavenumbers `κ`, `()` here.
+- `samples`: the samples of the run. A sample has the frequency `f` \\[Hz\\], the `media`,
+  the air and the equivalent earth at it, the longitudinal wavenumber `Γ` \\[1/m\\], and the
+  transverse wavenumbers `κ` \\[1/m\\], `()` for those of the native files.
 
 # Returns
 

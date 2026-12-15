@@ -29,7 +29,7 @@ computation warns for a magnetic earth layer.
 
 # Callables
 
-`formula(Val(:Z), i, j, buffers, input, media, s)` returns an entry of ``\\mathbf Z_g``
+`formula(Val(:Z), i, j, buffers, input, sample, s)` returns an entry of ``\\mathbf Z_g``
 \\[Ω/m\\], with `i` the target conductor and `j` the source, in either order of a mixed
 pair.
 """
@@ -44,11 +44,11 @@ function validate(formula::Formula{:ametani2009}, t::Int, s::Int)
     return formula
 end
 
-function (f::Formula{:ametani2009})(::Val{:Z}, i, j, buffers, input, media, s)
+function (f::Formula{:ametani2009})(::Val{:Z}, i, j, buffers, input, sample, s)
     h_a = max(input.y[i], input.y[j])
     h_g = -min(input.y[i], input.y[j])
     y = abs(input.x[i] - input.x[j])
-    m = sqrt(s * μ₀ / media[2].rho)
+    m = sqrt(s * μ₀ / sample.media[2].rho)
     p = inv(m)
     S = sqrt((h_a + h_g + 2p)^2 + y^2)
     D = hypot(h_a + h_g, y)

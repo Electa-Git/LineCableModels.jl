@@ -33,11 +33,11 @@ using LineCableModels.BaseGeometry: Placement, support, Segment, Arc, EllipticAr
                                     turn, parallel, centroid,
                                     dimension, area, apsides, istangent, stationary
 import LineCableModels.Engine: Computation, solve!
-import LineCableModels.Engine: modal!, to_buffer!
+import LineCableModels.Engine: modal!, stepfrequency!
 using LineCableModels.Engine: GmshBackend, FEM, LineParametersProblem, LineParameters,
                               Modes, Γx,
                               bundle!, eliminate!, factorize!, transposition!,
-                              domain, initialize_buffers, reductions, ε₀, μ₀
+                              domain, evaluate!, initialize_buffers, reductions, ε₀, μ₀
 
 include("options.jl")
 include("model.jl")
@@ -213,7 +213,7 @@ $(TYPEDSIGNATURES)
 
 Compute every frequency of the problem in one run of samples, and return the record of the
 computation. A sample has the frequency, the longitudinal wavenumber prescribed by the
-formulation and the equivalent earth of the frequency.
+formulation and the air and the equivalent earth of the frequency.
 
 # Arguments
 
@@ -228,8 +228,8 @@ formulation and the equivalent earth of the frequency.
 function solve!(state::Computation{<:FEM{Tuple{}}, T}) where {T <: Real}
     (; problem, formulation, buffers, Z, Y, trace) = state
     samples = [(f = f,
-                   Γ = Γx(formulation.options.Γ, complex(0.0, 2π * f)),
-                   earth = buffers.earth.equivalent[k], κ = ())
+                   media = (first(problem.earth.layers), buffers.earth.equivalent[k]),
+                   Γ = Γx(formulation.options.Γ, complex(0.0, 2π * f)), κ = ())
                for (k, f) in enumerate(problem.frequencies)]
     state(Z, Y, samples)
     state.k = length(problem.frequencies)

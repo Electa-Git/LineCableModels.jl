@@ -2,12 +2,12 @@
 # writes that method beside its fill, as `:martins2026` does.
 
 # A formula's term of the modal equation from its two entries, `Z − (Γx²/s) P`.
-function modal!(f::EarthReturn.Formula, M, buffers, input::CoaxialInput, media, s)
-    to_buffer!(f, buffers, input, media, s)
+function modal!(f::EarthReturn.Formula, M, buffers, input::CoaxialInput, sample, s)
+    evaluate!(f, buffers, input, sample, s)
     for j in eachindex(input.radius), i in eachindex(input.radius)
 
-        M[i, j] = f(Val(:Z), i, j, buffers, input, media, s) -
-                  buffers.Γx[]^2 / s * f(Val(:P), i, j, buffers, input, media, s)
+        M[i, j] = f(Val(:Z), i, j, buffers, input, sample, s) -
+                  sample.Γ^2 / s * f(Val(:P), i, j, buffers, input, sample, s)
     end
     return M
 end
@@ -15,7 +15,7 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Write the modal matrix of the line at the point in the buffers into `M`:
+Write the modal matrix of the line at the `sample` into `M`:
 
 ```math
 M = Z - \\Gamma_x^2 Y^{-1}.
@@ -32,7 +32,8 @@ M_{ij} = Z_{\\mathrm{in},ij} - \\frac{\\Gamma_x^2}{s} P_{\\mathrm{in},ij} + M_{g
 where ``M_g`` is the earth-return term of the cables, written into `buffers.Mg` by the
 method of the formula, and ``c_i`` the cable of conductor ``i``. The matrix contains no
 voltage of the earth. For any other line, the matrix is computed from `Z` and `Y` of the
-state at the point (see [`Computation`](@ref)).
+state at the sample (see [`Computation`](@ref)). Where the frequency of the sample is not
+that of `state`, the terms of the frequency are computed first by [`stepfrequency!`](@ref).
 
 A point where the Sommerfeld integrals of the earth have no path lies outside their domain:
 the integrals throw `DomainError` there, and the method returns `nothing`. The data of the
@@ -41,34 +42,36 @@ by the point.
 
 # Arguments
 
-- `state`: computation of the coaxial formulation, at its frequency with `Zin` \\[Ω/m\\] and
-  `Pin` \\[m/F\\] filled and the point set.
+- `state`: computation of the coaxial formulation.
 - `M`: destination of the order of the kept conductors \\[Ω/m\\].
+- `sample`: the frequency `f` \\[Hz\\] and the `media` of the point, with its longitudinal
+  wavenumber `Γ` \\[1/m\\] and the transverse wavenumbers `κ` \\[1/m\\] of the two media.
 
 # Returns
 
 - `M`, with computed entries \\[Ω/m\\], or `nothing` at a point outside the domain of the
   Sommerfeld integrals.
 """
-function modal!(state::Computation{<:CoaxialFormulation, T},
-        M::AbstractMatrix)::Union{Nothing, AbstractMatrix} where {T <: Real}
-    (; formulation, buffers, input, media) = state
+function modal!(state::Computation{<:CoaxialFormulation, T}, M::AbstractMatrix,
+        sample::NamedTuple)::Union{Nothing, AbstractMatrix} where {T <: Real}
+    sample.f == state.f || stepfrequency!(state, sample.f, sample.media)
+    (; formulation, buffers, input) = state
     (; Zin, Pin, Mg) = buffers
-    s = Complex{T}(im * (2 * π * state.f))
-    w = buffers.Γx[]^2
+    s = Complex{T}(im * (2 * π * sample.f))
+    w = sample.Γ^2
     formulas = (Tuple(formulation.earth_impedance)...,
         Tuple(formulation.earth_admittance)...)
     try
         if isempty(input.bundles) && isempty(input.eliminated) &&
            !formulation.options.transposition && allequal(formulas)
-            modal!(first(formulas), Mg, buffers, input, media, s)
+            modal!(first(formulas), Mg, buffers, input, sample, s)
             for (b, j) in enumerate(input.kept), (a, i) in enumerate(input.kept)
 
                 M[a, b] = Zin[i, j] - w / s * Pin[i, j] + Mg[input.cable[i], input.cable[j]]
             end
         else
             Y = similar(M)
-            state(M, Y)
+            state(M, Y, sample)
             M .-= w .* inv(Y)
         end
     catch err
@@ -81,8 +84,8 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Write the modal matrix of the line at the point in the buffers into `M`, and its derivative
-in ``\\Gamma_x`` into `∂M`. The derivative is the Cauchy integral of the modal matrix on
+Write the modal matrix of the line at the `sample` into `M`, and its derivative in
+``\\Gamma_x`` into `∂M`. The derivative is the Cauchy integral of the modal matrix on
 a circle of radius ``\\rho`` about ``\\Gamma_x``, by the trapezoidal rule on ``N`` points:
 
 ```math
@@ -99,16 +102,17 @@ at which ``\\kappa_m`` vanishes. The error of the sum falls as ``(\\rho / R)^N``
 The method evaluates the sum at ``N = 2, 4, 8, 16`` on nested points. It stops where two
 successive sums agree entry by entry within the square root of `rtol` of `options`, the
 tolerance of a root. Where no two agree, `∂M` is the sum on 16 points. The modal matrix at
-each point is written into `buffers.M`, which must be an array other than `M`. At each of the
-points, [`to_buffer!`](@ref) sets for each medium the root of
-``\\kappa^2 = \\gamma^2 - \\Gamma_x^2`` nearer to its transverse wavenumber at the point.
+each point is written into `buffers.M`, which must be an array other than `M`. Each point is
+the sample of [`atsheet`](@ref), with for each medium the root of
+``\\kappa^2 = \\gamma^2 - \\Gamma_x^2`` nearer to its transverse wavenumber at the sample.
 
 # Arguments
 
-- `state`: computation of the coaxial formulation, at its frequency with `Zin` \\[Ω/m\\] and
-  `Pin` \\[m/F\\] filled and the point set. Its options have `rtol`.
+- `state`: computation of the coaxial formulation. Its options have `rtol`.
 - `M`: destination of the modal matrix \\[Ω/m\\].
 - `∂M`: destination of the derivative \\[Ω\\].
+- `sample`: the frequency `f` \\[Hz\\] and the `media` of the point, with its longitudinal
+  wavenumber `Γ` \\[1/m\\] and the transverse wavenumbers `κ` \\[1/m\\] of the two media.
 
 # Returns
 
@@ -116,13 +120,14 @@ points, [`to_buffer!`](@ref) sets for each medium the root of
   points lies outside the domain of the Sommerfeld integrals, `nothing`.
 """
 function modal!(state::Computation{<:CoaxialFormulation}, M::AbstractMatrix,
-        ∂M::AbstractMatrix)::Union{Nothing, AbstractMatrix}
+        ∂M::AbstractMatrix, sample::NamedTuple)::Union{Nothing, AbstractMatrix}
+    sample.f == state.f || stepfrequency!(state, sample.f, sample.media)
     (; buffers, options) = state
     (; earth) = buffers
-    Γ = buffers.Γx[]
-    near = (earth.κ[1], earth.κ[2])
+    Γ = sample.Γ
+    near = sample.κ
     R = minimum(1:2) do t
-        γ = sqrt(earth.ẑ[t] * earth.ŷ[t])
+        γ = sqrt(earth.γ²[t])
         return min(abs(Γ - γ), abs(Γ + γ))
     end
     ρ = min(abs(Γ) / 10000, R / 8)
@@ -135,7 +140,7 @@ function modal!(state::Computation{<:CoaxialFormulation}, M::AbstractMatrix,
         # The points of N not among those of N / 2: the angles in the order of bit reversal.
         for k in (N ÷ 2):(N - 1)
             θ = angle(Γ) + π * (bitreverse(UInt8(k)) >> 4) / 8
-            modal!(to_buffer!(state, (Γ + ρ * cis(θ))^2, near), Mk) === nothing &&
+            modal!(state, Mk, atsheet(state, (Γ + ρ * cis(θ))^2, near)) === nothing &&
                 return nothing
             ∂M .+= Mk .* cis(-θ)
         end
@@ -146,9 +151,7 @@ function modal!(state::Computation{<:CoaxialFormulation}, M::AbstractMatrix,
         agree && break
     end
     ∂M .= M
-    buffers.Γx[] = Γ
-    earth.κ .= near
-    return modal!(state, M)
+    return modal!(state, M, sample)
 end
 
 """
@@ -232,7 +235,7 @@ function modes(::Tuple{}, state::Computation{<:Any, T}, Z, Y, predicted::Eigen{C
     m = length(predicted.values)
     C = Complex{T}
     wp = predicted.values
-    γ₁² = earth.ẑ[1] * earth.ŷ[1]
+    γ₁² = earth.γ²[1]
     # A search that stays above the cut of the air starts above it.
     above = [imag(x) > 0 ? x : complex(real(x), max(abs(imag(x)), eps(T) * abs(x)))
              for x in wp]
@@ -281,7 +284,9 @@ function modes(::Tuple{}, state::Computation{<:Any, T}, Z, Y, predicted::Eigen{C
         seen[members] .= true
         length(members) > 1 || continue
         # A root where the modal matrix is not available keeps the vectors of its search.
-        modal!(to_buffer!(state, w[mode], view(κ, :, mode)), M) === nothing && continue
+        modal!(state, M,
+            (f = state.f, media = state.media, Γ = sqrt(w[mode]),
+                κ = (κ[1, mode], κ[2, mode]))) === nothing && continue
         E = formulation.modes(M, Eigen(zeros(C, m), q), s)
         q[:, members] .= E.vectors[:, members]
     end
@@ -315,7 +320,9 @@ function modes(::Tuple{}, state::Computation{<:Any, T}, Z, Y, predicted::Eigen{C
     residual = fill(C(Inf), m, m)
     for mode in 1:m
         miss[mode] <= rtol || continue
-        D = modal!(to_buffer!(state, w[mode], view(κ, :, mode)), M)
+        D = modal!(state, M,
+            (f = state.f, media = state.media, Γ = sqrt(w[mode]),
+                κ = (κ[1, mode], κ[2, mode])))
         evaluations[mode] += 1
         D === nothing || mul!(view(residual, :, mode), D, view(q, :, mode))
     end
@@ -323,11 +330,10 @@ function modes(::Tuple{}, state::Computation{<:Any, T}, Z, Y, predicted::Eigen{C
 end
 
 """
-    to_buffer!(buffers, w, near)
-    to_buffer!(state, w, κ)
+    atsheet(state, w, near)
 
-Write a point of the modal equation into the buffers: the longitudinal wavenumber
-``\\Gamma_x = \\sqrt{w}``, and for each medium the root of
+Return the sample at the point ``\\Gamma_x^2 = w`` of the frequency of `state`: the
+longitudinal wavenumber ``\\Gamma_x = \\sqrt{w}``, and for each medium the root of
 
 ```math
 \\kappa^2 = \\gamma^2 - w
@@ -340,43 +346,36 @@ The roots nearer to them are ``(1 - \\mathrm{j}) \\sqrt{\\mathrm{j} \\kappa^2 / 
 ``(1 + \\mathrm{j}) \\sqrt{-\\mathrm{j} \\kappa^2 / 2}``. Their cuts lie on the positive and
 on the negative imaginary axis of ``\\kappa^2``.
 
-A search of a mode continues the wavenumbers to its start with this method. The method of
-the state then writes the point of each evaluation. In the formulas of the coaxial
-formulation, the transverse wavenumbers of the point are used, and at each evaluation they
-are continued from those of the start.
+A search of a mode continues the wavenumbers to its start with this method. The coaxial
+formulation evaluates each point of the search at the sample of this method, continued from
+the wavenumbers of the start.
 
-The run of the finite-element formulation reads ``\\Gamma_x`` alone. In its native files,
-the sheet of each medium is selected from the transverse wavenumbers in the buffers, and the
-layers that damp the field at the edges of the domain are sized from them. The run solves
-its derivative at constant transverse wavenumbers, and each evaluation of a search writes
-those of the start. The search restarts from its root until those are the root's own (see
-[`root`](@ref)).
+The run of the finite-element formulation reads ``\\Gamma_x`` and the transverse wavenumbers
+of its sample. In its native files, the sheet of each medium is selected from those
+wavenumbers, and the layers that damp the field at the edges of the domain are sized from
+them. The run solves its derivative at constant transverse wavenumbers, and each evaluation
+of a search has those of the start. The search restarts from its root until those are the
+root's own (see [`root`](@ref)).
 
 # Arguments
 
-- `buffers`: computation arrays of the frequency, with the record `earth` filled.
-- `state`: computation of the coaxial or the finite-element formulation, at its frequency.
+- `state`: computation of the coaxial or the finite-element formulation at its frequency,
+  with the record `earth` of its buffers filled.
 - `w`: the point ``\\Gamma_x^2`` \\[1/m²\\].
 - `near`: a transverse wavenumber of each medium, or a direction \\[1/m\\].
-- `κ`: the transverse wavenumbers of the start of the search \\[1/m\\].
 
 # Returns
 
-- `buffers`, or `state` with its buffers, with `Γx` \\[1/m\\] and `earth.κ` \\[1/m\\] set.
+- The sample of the frequency `f` and the `media` of `state`, with the longitudinal
+  wavenumber `Γ` \\[1/m\\] and the transverse wavenumbers `κ` of the two media \\[1/m\\].
 """
-function to_buffer!(buffers, w::Complex, near)
-    (; earth) = buffers
-    buffers.Γx[] = sqrt(w)
-    for t in 1:2
-        κ = sqrt(earth.ẑ[t] * earth.ŷ[t] - w)
-        earth.κ[t] = real(nominal(κ) * conj(nominal(near[t]))) < 0 ? -κ : κ
+function atsheet(state::Computation, w::Complex, near)
+    (; γ²) = state.buffers.earth
+    κ = map((1, 2)) do t
+        root = sqrt(γ²[t] - w)
+        return real(nominal(root) * conj(nominal(near[t]))) < 0 ? -root : root
     end
-    return buffers
-end
-
-function to_buffer!(state::Computation{<:CoaxialFormulation}, w::Complex, κ)
-    to_buffer!(state.buffers, w, κ)
-    return state
+    return (f = state.f, media = state.media, Γ = sqrt(w), κ)
 end
 
 """
@@ -490,9 +489,10 @@ $(TYPEDSIGNATURES)
 Return the root ``\\Gamma^2`` of the modal equation for one mode of `predicted`, with its
 current vector. The search seeks a zero of the [`objective`](@ref) of `follow` by
 [`roots`](@ref). It continues the transverse wavenumber of each medium from `near` to its
-start. At each evaluation, [`to_buffer!`](@ref) of the state sets the point
-``\\Gamma_x^2 = \\Gamma^2`` with the wavenumbers of the start, and [`modal!`](@ref) writes
-the modal matrix into `buffers.M`. The search ends at a point where the modal matrix is not
+start. At each evaluation, [`modal!`](@ref) writes the modal matrix into `buffers.M` at the
+point ``\\Gamma_x^2 = \\Gamma^2``. The coaxial formulation evaluates it at the sample of
+[`atsheet`](@ref) from the wavenumbers of the start. The finite-element formulation evaluates
+it with the wavenumbers of the start. The search ends at a point where the modal matrix is not
 available.
 
 A step is at most half of ``|\\Gamma^2|``. The search constrains ``\\Gamma^2`` to lie above
@@ -546,15 +546,22 @@ function root(state::Computation, predicted::Eigen, mode::Integer, follow, start
     (; earth) = buffers
     vectors = copy(predicted.vectors)
     q = view(vectors, :, mode)
-    κ = copy(to_buffer!(buffers, start, near).earth.κ)
+    κ = collect(atsheet(state, start, near).κ)
+    # A run of the finite-element formulation solves its derivative at constant transverse
+    # wavenumbers: each evaluation of its search has those of the start. The coaxial
+    # formulation evaluates each point on the sheet continued from them.
+    held = formulation isa FEM
     # The method runs in the distance of Γ² from the origin, the γ² of the air or of the earth,
     # whichever lies nearer to the start.
-    origin = argmin(o -> abs(start - o), (earth.ẑ[1] * earth.ŷ[1], earth.ẑ[2] * earth.ŷ[2]))
+    origin = argmin(o -> abs(start - o), (earth.γ²[1], earth.γ²[2]))
     evaluations = 0
     point = start
     while true
         found = roots(
-            v -> modal!(to_buffer!(state, v + origin, κ), buffers.M) === nothing ? nothing :
+            v -> modal!(state, buffers.M,
+                held ?
+                (f = state.f, media = state.media, Γ = sqrt(v + origin), κ = (κ[1], κ[2])) :
+                atsheet(state, v + origin, κ)) === nothing ? nothing :
                  objective(follow, q, state, vectors, v + origin),
             point - origin,
             (u,
@@ -569,8 +576,8 @@ function root(state::Computation, predicted::Eigen, mode::Integer, follow, start
         evaluations += found.evaluations
         w = found.x + origin
         # The wavenumbers of the root, and those that the formulation evaluates there.
-        own = copy(to_buffer!(buffers, w, κ).earth.κ)
-        evaluated = copy(to_buffer!(state, w, κ).buffers.earth.κ)
+        own = collect(atsheet(state, w, κ).κ)
+        evaluated = held ? copy(κ) : own
         (found.miss > options.rtol || evaluations >= options.max_evals ||
          isapprox(evaluated, own; rtol = options.rtol)) &&
             return (; w, q = collect(q), found.miss, κ = evaluated, evaluations)
@@ -590,7 +597,7 @@ mode, the last two at most. The search of the mode starts there (see
   vector. `Y` and `Z` are the pair at the prescribed ``\\Gamma_x``, or at ``\\Gamma_x = 0``.
   The transverse wavenumbers
   are the directions ``1 - \\mathrm{j}`` for the air and ``1 + \\mathrm{j}`` for the earth,
-  those of a bound mode (see [`to_buffer!`](@ref)).
+  those of a bound mode (see [`atsheet`](@ref)).
 - With one point, at ``f_1``, ``\\Gamma^2`` scales with the eigenvalue of `Y Z` of the mode,
 
   ```math
@@ -804,7 +811,7 @@ function phase!(::Tuple{}, state::Computation{<:Any, T},
     Γ .= ifelse.(step.accepted, sqrt.(step.modes.values), Complex{T}(NaN, NaN))
     Ti .= ifelse.(transpose(step.accepted), step.modes.vectors, Complex{T}(NaN, NaN))
     (all(step.accepted) && all(g -> real(g) > 0 && imag(g) > 0, Γ)) || return nothing
-    γ₂² = earth.ẑ[2] * earth.ŷ[2]
+    γ₂² = earth.γ²[2]
     for mode in eachindex(Γ)
         q = view(Ti, :, mode)
         -imag(Γ[mode]^2 / γ₂²) > 2.5 && abs(sum(q)) > 1e-6 * norm(q) && return nothing
@@ -813,7 +820,9 @@ function phase!(::Tuple{}, state::Computation{<:Any, T},
     N = zeros(Complex{T}, length(Γ), length(Γ))
     for mode in eachindex(Γ)
         # Where the modal matrix is not available, the modes do not form a pair.
-        modal!(to_buffer!(state, w[mode], view(step.κ, :, mode)), Z, Y) === nothing &&
+        modal!(state, Z, Y,
+            (f = state.f, media = state.media, Γ = sqrt(w[mode]),
+                κ = (step.κ[1, mode], step.κ[2, mode]))) === nothing &&
             return nothing
         # The residues of the modes that share its root, within √rtol, form one block.
         for other in eachindex(Γ)
@@ -897,8 +906,9 @@ function Computation(problem::LineParametersProblem{T}, input,
         end
     end
     # The eigenpairs of Y Z at the prescribed Γx, or at Γx = 0, at the first frequency.
-    to_buffer!(state, first(problem.frequencies), media)
-    state(view(Z,:,:,1), view(Y,:,:,1))
+    f₁ = first(problem.frequencies)
+    state(view(Z,:,:,1), view(Y,:,:,1),
+        (f = f₁, media, Γ = C(Γx(Γx(formulation), C(im * (2 * π * f₁)))), κ = ()))
     A = view(Y,:,:,1) * view(Z,:,:,1)
     E = formulation.options.transposition ?
         Eigen(diag(transpose(basis) * A * basis), C.(basis)) : eigen(A)
@@ -980,7 +990,7 @@ the start of each search, the wavenumber of each medium is the root of
 ``\\kappa^2 = \\gamma^2 - \\Gamma^2`` nearer to that of the mode at its last accepted point.
 Without one, the roots are nearer to ``1 - \\mathrm{j}`` for the air and to ``1 + \\mathrm{j}``
 for the earth. That is the sheet of a bound mode. Each evaluation of the search uses the sheet
-of its start (see [`to_buffer!`](@ref)).
+of its start (see [`atsheet`](@ref)).
 
 The current vectors of the modes of a transposed line start from the real basis of the
 discrete Fourier transform.
@@ -1044,11 +1054,11 @@ function step!(state::Computation{
             unresolved .|= failed
             pending .&= .!failed
             s = C(im * (2 * π * g))
-            to_buffer!(state, g, stop.media)
             # The pair at the prescribed Γx, or at Γx = 0.
-            state(Zk, Yk)
+            state(Zk, Yk, (
+                f = g, media = stop.media, Γ = C(Γx(Γx(formulation), s)), κ = ()))
             eigenpairs = formulation.modes(Yk * Zk, eigenpairs, s)
-            γ² = (earth.ẑ[1] * earth.ŷ[1], earth.ẑ[2] * earth.ŷ[2])
+            γ² = (earth.γ²[1], earth.γ²[2])
             # The predictor of each mode.
             values = copy(stop.w)
             vectors = copy(stop.q)

@@ -189,8 +189,8 @@ end
                 slot => id => (order = -1,))
         end
         # A formulation called in the form of a formula has no method: it is no formula.
-        @test_throws MethodError Engine.to_buffer!(CoaxialFormulation(), (;), nothing,
-            nothing, 0.0im)
+        @test_throws MethodError CoaxialFormulation()(Val(:Z), 1, 1, (;), nothing, (;),
+            0.0im)
         @test_throws MethodError Engine.initialize_buffers(FEM(), nothing, (;))
         # The formulation has no wavenumber of its own, and neither has a formula that reads
         # none.

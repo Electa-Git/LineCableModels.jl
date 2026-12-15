@@ -45,7 +45,7 @@ The integral is evaluated on the path of [`SommerfeldIntegral`](@ref), under the
 
 # Callables
 
-`formula(Val(:P), i, j, buffers, input, media, s)` returns an entry of ``\\mathbf P_g``
+`formula(Val(:P), i, j, buffers, input, sample, s)` returns an entry of ``\\mathbf P_g``
 \\[m/F\\], with `i` the target conductor and `j` the source, and `i == j` the conductor
 itself.
 """
@@ -66,8 +66,8 @@ function initialize_buffers(f::Formula{:wise1948}, input::CoaxialInput{T},
 end
 
 # The diagonal takes y_ii = 0 and H_ii = 2h_i, and D_ii = 0 gives Λ_ii.
-function (f::Formula{:wise1948})(::Val{:P}, i, j, buffers, input, media, s)
-    ε₁ = ε₀ * media[1].eps_r
+function (f::Formula{:wise1948})(::Val{:P}, i, j, buffers, input, sample, s)
+    ε₁ = ε₀ * sample.media[1].eps_r
     ŷ₁ = buffers.earth.ŷ[1]
     ŷ₂ = buffers.earth.ŷ[2]
     κ₁² = s * μ₀ * ŷ₁

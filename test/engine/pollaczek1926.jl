@@ -131,23 +131,25 @@ end
 
     buffers = Engine.initialize_buffers(classical, reference, input)
     media = reference.earth.layers
+    sample = (; f = 50.0, media, Γ = 0.0im, κ = ())
     s = complex(0.0, 2π * 50.0)
     formula = classical.earth_impedance.mixed
-    formula(Val(:Z), 1, 2, buffers, input, media, s)
+    formula(Val(:Z), 1, 2, buffers, input, sample, s)
     @test only(map(
         (f, b, c, m, z) -> @allocated(f(Val(:Z), 1, 2, b, c, m, z)),
-        (formula,), (buffers,), (input,), (media,), (s,))) == 0
+        (formula,), (buffers,), (input,), (sample,), (s,))) == 0
 
     reference = Dict(REFERENCES)["two_bare_wires"]
     input = Engine.CoaxialInput(reference, formulation.options)
     buffers = Engine.initialize_buffers(formulation, reference, input)
     media = reference.earth.layers
+    sample = (; f = 50.0, media, Γ = 0.0im, κ = ())
     formula = formulation.earth_impedance.earth
-    formula(Val(:Z), 1, 1, buffers, input, media, s)
-    formula(Val(:Z), 1, 2, buffers, input, media, s)
+    formula(Val(:Z), 1, 1, buffers, input, sample, s)
+    formula(Val(:Z), 1, 2, buffers, input, sample, s)
     @test only(map((f, b, c, m, z) -> @allocated(f(Val(:Z), 1, 1, b, c, m, z)),
-        (formula,), (buffers,), (input,), (media,), (s,))) == 0
+        (formula,), (buffers,), (input,), (sample,), (s,))) == 0
     @test only(map(
         (f, b, c, m, z) -> @allocated(f(Val(:Z), 1, 2, b, c, m, z)),
-        (formula,), (buffers,), (input,), (media,), (s,))) == 0
+        (formula,), (buffers,), (input,), (sample,), (s,))) == 0
 end

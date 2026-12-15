@@ -18,7 +18,7 @@ using ...BaseGeometry: support
 using ..Engine: AbstractEarthReturn, CoaxialInput, LineParametersProblem,
                 SommerfeldIntegral,
                 factorize!, i0m1, integrate, ε₀, μ₀
-import ..Engine: domain, impedance!, potential!, to_buffer!, from_buffer,
+import ..Engine: domain, impedance!, potential!, evaluate!,
                  initialize_buffers, modal!, Λ, Γx
 using IntervalSets: (..)
 using LinearAlgebra: BlasInt, ldiv!
@@ -98,9 +98,6 @@ end
 
 # Formulas of one identifier are equal when their options are equal.
 Base.:(==)(a::Formula{ID}, b::Formula{ID}) where {ID} = a.options == b.options
-
-# A formula's block in the buffers, keyed by its identifier.
-from_buffer(::Formula{ID}, buffers) where {ID} = getproperty(buffers, ID)
 
 # The direct and image mean of the family, the paper's Λ_ii and Λ_ij. A source on the axis
 # of the target conductor, D = 0, is the conductor itself. The nominal value of D selects

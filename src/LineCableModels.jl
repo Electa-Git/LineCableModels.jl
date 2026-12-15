@@ -46,7 +46,7 @@ using .Engine: ε₀, μ₀, AbstractInternalImpedance,
                AbstractInsulationImpedance, AbstractInsulationAdmittance,
                AbstractSemiconAdmittance, AbstractEarthReturn, AbstractShunt,
                AbstractResistivity, AbstractEarthProperties, admittivity, domain,
-               impedance!, potential!, to_buffer!, from_buffer, initialize_buffers,
+               impedance!, potential!, evaluate!, initialize_buffers,
                LineParametersProblem, CoaxialFormulation, FEM, LCMBackend,
                GmshBackend, backend, LineParameters, PropagationParameters, alpha, beta,
                velocity, bundle!, eliminate!, factorize!,
@@ -83,7 +83,7 @@ public ε₀, μ₀, LCMBackend, GmshBackend, backend
 public AbstractInternalImpedance, AbstractInsulationImpedance, AbstractInsulationAdmittance,
        AbstractSemiconAdmittance, AbstractEarthReturn, AbstractShunt, AbstractResistivity,
        AbstractEarthProperties
-public admittivity, domain, impedance!, potential!, to_buffer!, from_buffer,
+public admittivity, domain, impedance!, potential!, evaluate!,
        initialize_buffers, bundle!, eliminate!, factorize!, transposition!,
        SommerfeldIntegral, integrate, nominal, tolerance, Λ, reductions
 

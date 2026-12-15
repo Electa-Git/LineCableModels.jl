@@ -24,7 +24,7 @@ potential coefficients are given.
 
 # Callables
 
-`formula(Val(:P), i, j, buffers, input, media, s)` returns an entry of ``\\mathbf P_g``
+`formula(Val(:P), i, j, buffers, input, sample, s)` returns an entry of ``\\mathbf P_g``
 \\[m/F\\], with `i` the target conductor and `j` the source, and `i == j` the conductor
 itself.
 """
@@ -37,8 +37,8 @@ domain(::Formula{:ideal}) = (;)
 validate(formula::Formula{:ideal}, ::typeof(potential!)) = formula
 validate(formula::Formula{:ideal}, ::Int, ::Int) = formula
 
-function (f::Formula{:ideal})(::Val{:P}, i, j, buffers, input, media, s)
-    ε₁ = ε₀ * media[1].eps_r
+function (f::Formula{:ideal})(::Val{:P}, i, j, buffers, input, sample, s)
+    ε₁ = ε₀ * sample.media[1].eps_r
     input.earth_layer[i] == 1 && input.earth_layer[j] == 1 || return zero(complex(ε₁))
     D = hypot(input.x[i] - input.x[j], input.y[i] - input.y[j])
     D′ = hypot(input.x[i] - input.x[j], input.y[i] + input.y[j])

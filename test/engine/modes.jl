@@ -97,12 +97,12 @@ using LinearAlgebra: Diagonal, Eigen, diag, dot, eigen, norm, normalize, opnorm,
     M = Matrix{ComplexF64}(undef, 2, 2)
     for k in (11, 51, 91)
         f = overhead.frequencies[k]
-        Engine.to_buffer!(state, f, (
-            first(overhead.earth.layers), buffers.earth.equivalent[k]))
+        media = (first(overhead.earth.layers), buffers.earth.equivalent[k])
+        Engine.stepfrequency!(state, f, media)
+        (; γ²) = buffers.earth
         for Γ in solved.roots.Γ[:, k]
-            buffers.Γx[] = Γ
-            buffers.earth.κ .= sqrt.(buffers.earth.ẑ .* buffers.earth.ŷ .- Γ^2)
-            Engine.modal!(state, M)
+            Engine.modal!(state, M,
+                (; f, media, Γ, κ = (sqrt(γ²[1] - Γ^2), sqrt(γ²[2] - Γ^2))))
             σ = svdvals(M)
             @test σ[end] <= 1e-8 * σ[1]
         end

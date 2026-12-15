@@ -12,7 +12,7 @@ function LineCableModels.validate(
     return formula
 end
 function (::LineCableModels.Engine.EarthReturn.Formula{:crossing})(
-        ::Val{:P}, i, j, buffers, input, media, s)
+        ::Val{:P}, i, j, buffers, input, sample, s)
     return complex(1.0e10)
 end
 
@@ -242,7 +242,7 @@ end
             LineCableModels.ComputationOptions(Engine.LCMBackend, typeof(formulation)))
         (; buffers) = state
         s = im * (2π * 50.0)
-        Engine.to_buffer!(state, 50.0, state.media)
+        Engine.stepfrequency!(state, 50.0, state.media)
         ε₀ = 8.8541878128e-12
         μ₀ = 4π * 1e-7
         @test isapprox(buffers.earth.ŷ, [s * ε₀, 1 / 0.1 + s * ε₀]; rtol = 1.0e-15) &&
@@ -261,18 +261,20 @@ end
         state = Engine.Computation(mixed, input, arms, buffers,
             LineCableModels.ComputationOptions(Engine.LCMBackend, typeof(arms)))
         (; media) = state
-        s = complex(0.0, 2π * first(mixed.frequencies))
-        Engine.to_buffer!(state, first(mixed.frequencies), media)
-        buffers.earth.κ .= sqrt.(buffers.earth.ẑ .* buffers.earth.ŷ .- buffers.Γx[]^2)
-        map(formula -> Engine.to_buffer!(formula, buffers, input, media, s), arms.formulas)
+        f = first(mixed.frequencies)
+        s = complex(0.0, 2π * f)
+        Engine.stepfrequency!(state, f, media)
+        (; γ²) = buffers.earth
+        sample = (; f, media, Γ = zero(s), κ = (sqrt(γ²[1]), sqrt(γ²[2])))
+        Engine.evaluate!(arms, buffers, input, sample, s)
         Pg = zeros(ComplexF64, 2, 2)
-        Engine.potential!(arms, Pg, buffers, input, media, s)
+        Engine.potential!(arms, Pg, buffers, input, sample, s)
         @test Pg[1, 1] ==
-              arms.earth_admittance.air(Val(:P), 1, 1, buffers, input, media, s)
-        @test Pg[2, 2] == Engine.from_buffer(arms.earth_admittance.earth, buffers).Pg[2, 2]
+              arms.earth_admittance.air(Val(:P), 1, 1, buffers, input, sample, s)
+        @test Pg[2, 2] == buffers.martins2026.Pg[2, 2]
         @test Pg[1, 2] == Pg[2, 1] == complex(1.0e10)
         JET.@test_opt target_modules=(LineCableModels,) Engine.potential!(
-            arms, Pg, buffers, input, media, s)
+            arms, Pg, buffers, input, sample, s)
 
         @test_throws "treats no pair of a target conductor in the air and a source in the earth" compute(
             mixed, arms)
@@ -309,66 +311,61 @@ end
         state = Engine.init(insulated, formulation, options)
         (; buffers, input) = state
         media = (first(insulated.earth.layers), buffers.earth.equivalent[k])
-        Engine.to_buffer!(state, f, media)
         m = length(input.kept)
         Z = Matrix{ComplexF64}(undef, m, m)
         Y = similar(Z)
-        (; ŷ, ẑ, κ) = buffers.earth
-        # At the point of the prescribed wave, the matrices are the slice of the scan.
-        κ .= sqrt.(ẑ .* ŷ .- buffers.Γx[]^2)
-        state(Z, Y)
+        # At the sample of the prescribed wave, the matrices are the slice of the scan. The
+        # sample of another frequency than that of the state computes the frequency first.
+        principal = (; f, media, Γ = zero(s), κ = ())
+        state(Z, Y, principal)
+        @test state.f == f
         @test Z == scan.Z[:, :, k] && Y == scan.Y[:, :, k]
-        # A second point of the frequency reads the wavenumbers that the buffers have.
-        buffers.Γx[] = Γ
-        κ .= sqrt.(ẑ .* ŷ .- buffers.Γx[]^2)
-        state(Z, Y)
+        # A second sample of the frequency, with the principal roots at its Γx.
+        (; γ²) = buffers.earth
+        point = (sqrt(γ²[1] - Γ^2), sqrt(γ²[2] - Γ^2))
+        sample = (; f, media, Γ, κ = point)
+        state(Z, Y, sample)
         @test Z == prescribed.Z[:, :, k] && Y == prescribed.Y[:, :, k]
         @test Z != scan.Z[:, :, k]
-        # At that point, the modal matrix of a line without reductions under one earth formula
+        # At that sample, the modal matrix of a line without reductions under one earth formula
         # is the cable-internal term plus the formula's earth-return term. It equals
         # `Z − Γx² Y⁻¹` of the pair, and a second call allocates 0 bytes.
         M = similar(Z)
-        Engine.modal!(state, M)
+        Engine.modal!(state, M, sample)
         @test isapprox(M, Z - Γ^2 * inv(Y); rtol = 1e-12)
-        @test only(map((c, m) -> @allocated(LineCableModels.Engine.modal!(c, m)),
-            (state,), (M,))) == 0
-        # The method with two destinations writes the same matrix and its derivative in Γx,
-        # and it leaves the point as it was. A central difference of step Γx/10³ gives the same
-        # derivative, to the square of that step.
+        @test only(map((c, m, x) -> @allocated(LineCableModels.Engine.modal!(c, m, x)),
+            (state,), (M,), (sample,))) == 0
+        # The method with two destinations writes the same matrix and its derivative in Γx. A
+        # central difference of step Γx/10³ gives the same derivative, to the square of that
+        # step.
         ∂M = similar(M)
-        point = copy(κ)
-        # It reads `rtol` of the options of a formulation with modes, at the same frequency and
-        # point.
+        # It reads `rtol` of the options of a formulation with modes. Its state is at no
+        # frequency before the call.
         modes = CoaxialFormulation(; modes = :fan2009)
         modal = Engine.init(insulated, modes,
             LineCableModels.ComputationOptions(Engine.LCMBackend, typeof(modes)))
-        Engine.to_buffer!(modal, f, media)
-        modal.buffers.Γx[] = Γ
-        modal.buffers.earth.κ .= point
-        @test Engine.modal!(modal, similar(M), ∂M) == M
-        @test modal.buffers.Γx[] == Γ && modal.buffers.earth.κ == point
-        # Each evaluation at a point allocates 0 bytes: the frequency, the point, and the
+        @test Engine.modal!(modal, similar(M), ∂M, sample) == M
+        # Each evaluation allocates 0 bytes: the frequency, the sample at a point, and the
         # modal matrix with its derivative.
-        @test only(map((c, f, m) -> @allocated(LineCableModels.Engine.to_buffer!(c, f, m)),
+        @test only(map(
+            (c, f, m) -> @allocated(LineCableModels.Engine.stepfrequency!(c, f, m)),
             (modal,), (f,), (media,))) == 0
-        @test only(map((c, w, κ) -> @allocated(LineCableModels.Engine.to_buffer!(c, w, κ)),
+        @test only(map((c, w, κ) -> @allocated(LineCableModels.Engine.atsheet(c, w, κ)),
             (modal,), (Γ^2,), (point,))) == 0
-        @test only(map((c, m, d) -> @allocated(LineCableModels.Engine.modal!(c, m, d)),
-            (modal,), (similar(M),), (similar(∂M),))) == 0
+        @test only(map(
+            (c, m, d, x) -> @allocated(LineCableModels.Engine.modal!(c, m, d, x)),
+            (modal,), (similar(M),), (similar(∂M),), (sample,))) == 0
         wide = map((Γ + Γ / 1000, Γ - Γ / 1000)) do at
-            buffers.Γx[] = at
-            κ .= sqrt.(ẑ .* ŷ .- at^2)
-            return Engine.modal!(state, similar(M))
+            return Engine.modal!(state, similar(M),
+                (; f, media, Γ = at, κ = (sqrt(γ²[1] - at^2), sqrt(γ²[2] - at^2))))
         end
         @test isapprox(∂M, (wide[1] - wide[2]) / (Γ / 500); rtol = 1e-5)
-        buffers.Γx[] = Γ
-        κ .= point
         # The term of `:martins2026` is `K̃ T⁻¹`. Its entries give the same as `Z − (Γx²/s) P`.
         formula = formulation.earth_impedance.air
-        term = Engine.modal!(formula, similar(buffers.Zg), buffers, input, media, s)
-        Engine.to_buffer!(formula, buffers, input, media, s)
-        entries = [formula(Val(:Z), i, j, buffers, input, media, s) -
-                   Γ^2 / s * formula(Val(:P), i, j, buffers, input, media, s)
+        term = Engine.modal!(formula, similar(buffers.Zg), buffers, input, sample, s)
+        Engine.evaluate!(formula, buffers, input, sample, s)
+        entries = [formula(Val(:Z), i, j, buffers, input, sample, s) -
+                   Γ^2 / s * formula(Val(:P), i, j, buffers, input, sample, s)
                    for i in axes(term, 1), j in axes(term, 2)]
         @test isapprox(term, entries; rtol = 1e-12)
         # Another formula in every earth slot gives its term from its two entries, and a line
@@ -380,23 +377,21 @@ end
                 earth_admittance = :papadopoulos2010),
             CoaxialFormulation(; transposition = true))
             other_state = Engine.init(insulated, other, options)
-            Engine.to_buffer!(other_state, f, media)
-            (; earth) = other_state.buffers
-            other_state.buffers.Γx[] = Γ
-            earth.κ .= sqrt.(earth.ẑ .* earth.ŷ .- Γ^2)
-            other_state(Z, Y)
-            Engine.modal!(other_state, M)
+            other_state(Z, Y, sample)
+            Engine.modal!(other_state, M, sample)
             @test isapprox(M, Z - Γ^2 * inv(Y); rtol = 1e-12)
         end
-        # The matrices inside the cables are as the frequency has them, and the first point
+        # The matrices inside the cables are as the frequency has them, and the first sample
         # gives the first matrices again.
-        buffers.Γx[] = 0
-        κ .= sqrt.(ẑ .* ŷ .- buffers.Γx[]^2)
-        state(Z, Y)
+        state(Z, Y, principal)
         @test Z == scan.Z[:, :, k] && Y == scan.Y[:, :, k]
         # The arguments pass through an anonymous function, where their types are concrete.
-        @test only(map((c, z, y) -> @allocated(c(z, y)), (state,), (Z,), (Y,))) == 0
-        JET.@test_opt target_modules=(LineCableModels,) state(Z, Y)
+        @test only(map((c, z, y, x) -> @allocated(c(z, y, x)),
+            (state,), (Z,), (Y,), (principal,))) == 0
+        @test only(map((c, z, y, x) -> @allocated(c(z, y, x)),
+            (state,), (Z,), (Y,), (sample,))) == 0
+        JET.@test_opt target_modules=(LineCableModels,) state(Z, Y, principal)
+        JET.@test_opt target_modules=(LineCableModels,) state(Z, Y, sample)
     end
 end
 

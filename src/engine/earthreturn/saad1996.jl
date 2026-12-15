@@ -28,7 +28,7 @@ earth layer.
 
 # Callables
 
-`formula(Val(:Z), i, j, buffers, input, media, s)` returns an entry of ``\\mathbf Z_g``
+`formula(Val(:Z), i, j, buffers, input, sample, s)` returns an entry of ``\\mathbf Z_g``
 \\[Ω/m\\], with `i` the target conductor and `j` the source, and `i == j` the conductor
 itself.
 """
@@ -44,13 +44,13 @@ function validate(formula::Formula{:saad1996}, t::Int, s::Int)
 end
 
 # The diagonal takes y_ii = r_i, so that D_ii = r_i and H_ii = 2h_i.
-function (f::Formula{:saad1996})(::Val{:Z}, i, j, buffers, input, media, s)
+function (f::Formula{:saad1996})(::Val{:Z}, i, j, buffers, input, sample, s)
     h_i = abs(input.y[i])
     h_j = abs(input.y[j])
     y = i == j ? input.radius[i] : abs(input.x[i] - input.x[j])
     H = h_i + h_j
     D = hypot(y, h_i - h_j)
-    m = sqrt(s * μ₀ / media[2].rho)
+    m = sqrt(s * μ₀ / sample.media[2].rho)
     return s * μ₀ / (2π) *
            (besselk(0, m * D) + 2exp(-m * H) / (4 + m^2 * y^2))
 end

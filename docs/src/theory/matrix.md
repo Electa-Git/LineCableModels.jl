@@ -220,24 +220,24 @@ transposition!
 The computation of [`LCMBackend`](@ref) is one state, from [`init`](@ref) to its record. At
 each frequency, [`step!`](@ref) evaluates the formulas and writes `Z` and `Y`, and
 [`solve!`](@ref) returns the record after the last frequency. Called with two destinations,
-the state writes `Z` and `Y` at its point:
+the state writes `Z` and `Y` at a sample:
 
 ```@docs
 Computation
 init(problem::LineParametersProblem, formulation::CoaxialFormulation, options::ComputationOptions{LCMBackend})
 Computation(problem::LineParametersProblem{T}, input::CoaxialInput, formulation::CoaxialFormulation{Tuple{}}, buffers, options::ComputationOptions{LCMBackend}) where {T <: Real}
-step!(state::Computation{<:CoaxialFormulation{Tuple{}}})
-Computation(Z::AbstractMatrix{Complex{T}}, Y::AbstractMatrix{Complex{T}}) where {T <: Real}
+step!(state::Computation{<:CoaxialFormulation{Tuple{}}, T}) where {T <: Real}
+Computation(Z::AbstractMatrix{Complex{T}}, Y::AbstractMatrix{Complex{T}}, sample::NamedTuple) where {T <: Real}
 solve!(state::Computation{<:CoaxialFormulation{Tuple{}}, T}) where {T <: Real}
 ```
 
-At a point of the modal solve, the engine writes the modal matrix of the line. The term of each
+At a sample of the modal solve, the engine writes the modal matrix of the line. The term of each
 earth-return formula in the modal equation is written by its method of `modal!`:
 
 ```@docs
 modal!
-modal!(state::Computation{<:CoaxialFormulation, T}, M::AbstractMatrix) where {T <: Real}
-modal!(state::Computation{<:CoaxialFormulation}, M::AbstractMatrix, ∂M::AbstractMatrix)
+modal!(state::Computation{<:CoaxialFormulation, T}, M::AbstractMatrix, sample::NamedTuple) where {T <: Real}
+modal!(state::Computation{<:CoaxialFormulation}, M::AbstractMatrix, ∂M::AbstractMatrix, sample::NamedTuple)
 ```
 
 From one frequency to the next, the modes are continued with a formula of the slot `modes`.
@@ -321,6 +321,7 @@ solve!(state::Computation{<:Union{CoaxialFormulation{<:Modes.Formula}, FEM{<:Mod
 predictor
 modes
 root
+atsheet
 roots
 objective
 secant
@@ -335,9 +336,9 @@ functions of the engine. A method of a formula has the formula as its first argu
 ```@docs
 impedance!
 potential!
-to_buffer!
-to_buffer!(state::Computation{<:CoaxialFormulation, T}, f::Real, media::Tuple) where {T <: Real}
-from_buffer
+evaluate!
+evaluate!(formulation::Union{CoaxialFormulation, FEM}, buffers, input, media::Tuple, s::Complex)
+stepfrequency!(state::Computation{<:CoaxialFormulation, T}, f::Real, media::Tuple) where {T <: Real}
 initialize_buffers
 initialize_buffers(formulation::CoaxialFormulation, problem::LineParametersProblem, input::CoaxialInput{T}) where {T <: Real}
 admittivity

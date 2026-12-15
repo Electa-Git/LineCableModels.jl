@@ -43,7 +43,7 @@ function compute(::GmshBackend, problem::LineParametersProblem,
     n = length(plan.label)
     m = length(plan.kept)
     return directory(model, options) do path
-        # The arrays of the reductions, the media and the point of the loop, the modal matrix
+        # The arrays of the reductions, the media of the loop, the modal matrix
         # and its derivative, and the run directory. `primitives` and `trace` are the
         # primitive matrices of one run and their copy. `dual` has the arrays of the reduction
         # of a matrix beside its derivative, on the rows of both. Its `M` is the block matrix that the reduction
@@ -55,8 +55,7 @@ function compute(::GmshBackend, problem::LineParametersProblem,
             initialize_buffers(eliminate!, Float64, plan.kept, plan.eliminated),
             (
                 earth = (ŷ = Vector{C}(undef, 2), ẑ = Vector{C}(undef, 2),
-                    κ = Vector{C}(undef, 2), equivalent),
-                Γx = Ref(zero(C)),
+                    γ² = Vector{C}(undef, 2), equivalent),
                 M = Matrix{C}(undef, m, m),
                 ∂M = Matrix{C}(undef, m, m),
                 primitives = (Z = Array{C, 3}(undef, n, n, 1),
@@ -77,10 +76,9 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Set the frequency of a computation by finite elements, and write the admittivity and the
-impedivity of the air and the equivalent earth at that frequency into the buffers of the loop
-of the modes. The method of `to_buffer!` on the media writes them, with the point of the
-prescribed wave.
+Set the frequency of a computation by finite elements, and write the admittivity, the
+impedivity and ``\\gamma^2`` of the air and the equivalent earth at that frequency into the
+buffers of the loop of the modes, by the method of [`evaluate!`](@ref) on the media.
 
 # Arguments
 
@@ -91,25 +89,22 @@ prescribed wave.
 # Returns
 
 - `state`, at the frequency `f` and the `media`. Its buffers have `earth.ŷ` \\[S/m\\],
-  `earth.ẑ` \\[Ω/m\\], `Γx` \\[1/m\\] and `earth.κ` \\[1/m\\] set.
+  `earth.ẑ` \\[Ω/m\\] and `earth.γ²` \\[1/m²\\] set.
 """
-function to_buffer!(state::Computation{<:FEM, T}, f::Real, media::Tuple) where {T <: Real}
+function stepfrequency!(state::Computation{<:FEM, T}, f::Real,
+        media::Tuple) where {T <: Real}
     state.f = f
     state.media = media
-    to_buffer!(state.formulation, state.buffers, media, Complex{T}(im * (2 * π * f)))
+    evaluate!(state.formulation, state.buffers, state.input, media,
+        Complex{T}(im * (2 * π * f)))
     return state
 end
 
-function to_buffer!(state::Computation{<:FEM}, w::Complex, κ)
-    state.buffers.Γx[] = sqrt(w)
-    state.buffers.earth.κ .= κ
-    return state
-end
-
-# The call of the state on one sample, documented with the call on `samples`.
+# The call of the state on one sample, documented with the call on `samples`. A sample of
+# another frequency sets that frequency first.
 function (state::Computation{<:FEM, T})(Z::AbstractMatrix{Complex{T}},
-        Y::AbstractMatrix{Complex{T}}) where {T <: Real}
-    sample = (f = state.f, Γ = state.buffers.Γx[], earth = last(state.media), κ = ())
+        Y::AbstractMatrix{Complex{T}}, sample::NamedTuple) where {T <: Real}
+    sample.f == state.f || stepfrequency!(state, sample.f, sample.media)
     state(reshape(Z, size(Z)..., 1), reshape(Y, size(Y)..., 1), [sample])
     return Z
 end
@@ -117,12 +112,10 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Write the modal matrix of the line at the point of `state` into `M`, and its derivative in
-``\\Gamma_x`` into `∂M`, from one finite-element run. The run is one sample on the run
-directory in the buffers. The sample has the frequency of `state`, the longitudinal and the
-transverse wavenumbers of the point in the buffers and the earth of the media of `state`.
-The run solves the derivative at constant transverse wavenumbers, and the evaluations of one
-search share those of its start (see `to_buffer!`). The output of each run is stored in the buffers. For a point evaluated again
+Write the modal matrix of the line at the `sample` into `M`, and its derivative in
+``\\Gamma_x`` into `∂M`, from one finite-element run of the sample on the run directory in
+the buffers. The run solves the derivative at constant transverse wavenumbers, and the
+evaluations of one search share those of its start (see `atsheet`). The output of each run is stored in the buffers. For a point evaluated again
 by the loop, the matrices of its run are reused, and the run is not repeated.
 
 The run returns the primitive matrices ``\\mathbf Z`` and ``\\mathbf P`` of the terminals
@@ -145,11 +138,13 @@ in the regular computation.
 
 # Arguments
 
-- `state`: computation by finite elements, at its frequency. Its buffers have the point set
-  and the run directory, the output of each run in `runs`, and in `dual` the arrays of the
-  reduction of a matrix beside its derivative.
+- `state`: computation by finite elements. Its buffers have the run directory, the output of
+  each run in `runs`, and in `dual` the arrays of the reduction of a matrix beside its
+  derivative.
 - `M`: destination of the modal matrix \\[Ω/m\\].
 - `∂M`: destination of the derivative \\[Ω\\].
+- `sample`: the frequency `f` \\[Hz\\] and the `media` of the point, with its longitudinal
+  wavenumber `Γ` \\[1/m\\] and the transverse wavenumbers `κ` \\[1/m\\] of the two media.
 
 # Returns
 
@@ -163,16 +158,16 @@ in the regular computation.
 - Throws the error of GetDP where its run fails, as where its solver fails.
 """
 function modal!(state::Computation{<:FEM, T}, M::AbstractMatrix{Complex{T}},
-        ∂M::AbstractMatrix{Complex{T}})::Union{Nothing, AbstractMatrix} where {T <: Real}
-    (; formulation, buffers, input, media, options) = state
-    s = Complex{T}(im * (2 * π * state.f))
-    Γ = buffers.Γx[]
-    κ = buffers.earth.κ
+        ∂M::AbstractMatrix{Complex{T}},
+        sample::NamedTuple)::Union{Nothing, AbstractMatrix} where {T <: Real}
+    sample.f == state.f || stepfrequency!(state, sample.f, sample.media)
+    (; formulation, buffers, input, options) = state
+    s = Complex{T}(im * (2 * π * sample.f))
+    (; Γ, κ) = sample
     n = length(input.label)
     m = size(M, 1)
     primitives = try
         get!(buffers.runs, (s, Γ, κ[1], κ[2])) do
-            sample = (f = state.f, Γ = Γ, earth = last(media), κ = (κ[1], κ[2]))
             meshes = run_gmsh(buffers.directory, input, [sample], options)
             run_getdp(buffers.directory, meshes, options)
             return post_process!(
@@ -225,22 +220,22 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Write the modal matrix of the line at the point of `state` into `M`, from one
-finite-element run. The run also returns the derivative, which is left in the
-buffers.
+Write the modal matrix of the line at the `sample` into `M`, from one finite-element run.
+The run also returns the derivative, which is left in the buffers.
 
 # Arguments
 
-- `state`: computation by finite elements at its frequency, with the point set and the run
-  directory in its buffers.
+- `state`: computation by finite elements, with the run directory in its buffers.
 - `M`: destination of the modal matrix \\[Ω/m\\].
+- `sample`: the frequency `f` \\[Hz\\] and the `media` of the point, with its longitudinal
+  wavenumber `Γ` \\[1/m\\] and the transverse wavenumbers `κ` \\[1/m\\] of the two media.
 
 # Returns
 
 - `M`, with computed entries \\[Ω/m\\], or `nothing` where the run returns a nonfinite
   matrix or the native files refuse the mesh of the point.
 """
-function modal!(state::Computation{<:FEM, T},
-        M::AbstractMatrix{Complex{T}})::Union{Nothing, AbstractMatrix} where {T <: Real}
-    return modal!(state, M, state.buffers.∂M)
+function modal!(state::Computation{<:FEM, T}, M::AbstractMatrix{Complex{T}},
+        sample::NamedTuple)::Union{Nothing, AbstractMatrix} where {T <: Real}
+    return modal!(state, M, state.buffers.∂M, sample)
 end

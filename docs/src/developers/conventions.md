@@ -342,7 +342,7 @@ Julia, read without a glossary. An option passed on to a dependency keeps the ke
 dependency: `maxevals` of the option `integral` is the keyword of QuadGK.
 
 A function that modifies one of its arguments ends in `!`, as the functions of Julia do:
-`to_buffer!`, `solve!`, `factorize!`.
+`evaluate!`, `solve!`, `factorize!`.
 
 Within a module, one letter is one quantity: `p` and `q` are points, `a`, `b`, `r`, `t`,
 `w` and `h` are lengths, and `φ` and `span` are angles. Fields use the subscripts of

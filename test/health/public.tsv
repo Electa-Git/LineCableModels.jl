@@ -151,8 +151,8 @@ Engine.beta
 Engine.bundle!
 Engine.domain
 Engine.eliminate!
+Engine.evaluate!
 Engine.factorize!
-Engine.from_buffer
 Engine.i0m1
 Engine.impedance!
 Engine.init
@@ -168,7 +168,7 @@ Engine.roots
 Engine.secant
 Engine.solve!
 Engine.step!
-Engine.to_buffer!
+Engine.stepfrequency!
 Engine.transposition!
 Engine.velocity
 Engine.Γx
@@ -275,10 +275,10 @@ LineCableModels.distance
 LineCableModels.domain
 LineCableModels.duct
 LineCableModels.eliminate!
+LineCableModels.evaluate!
 LineCableModels.factorize!
 LineCableModels.filler
 LineCableModels.flat
-LineCableModels.from_buffer
 LineCableModels.homogeneous
 LineCableModels.impedance!
 LineCableModels.initialize_buffers
@@ -306,7 +306,6 @@ LineCableModels.solid
 LineCableModels.stranded
 LineCableModels.support
 LineCableModels.tape
-LineCableModels.to_buffer!
 LineCableModels.tolerance
 LineCableModels.transposition!
 LineCableModels.trefoil

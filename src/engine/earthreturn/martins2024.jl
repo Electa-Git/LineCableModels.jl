@@ -25,7 +25,7 @@ where
 - ``h_a > 0`` is the height of the conductor in the air \\[m\\],
 - ``h_g > 0`` is the depth of the buried conductor \\[m\\],
 - ``x_{ij} = |x_i - x_j|`` is the horizontal separation of the conductors \\[m\\], and
-- ``\\Gamma_x`` is the longitudinal wavenumber, `buffers.Γx[]` \\[1/m\\].
+- ``\\Gamma_x`` is the longitudinal wavenumber, `sample.Γ` \\[1/m\\].
 
 The formula includes the conduction and displacement currents and the material permeability
 of both media. Only the entries of a mixed pair are given, and those of the pairs in the air
@@ -53,8 +53,8 @@ Each term has these coefficients:
 
 # Callables
 
-`formula(Val(:Z), i, j, buffers, input, media, s)` returns an entry of ``\\mathbf Z_g``
-\\[Ω/m\\] and `formula(Val(:P), i, j, buffers, input, media, s)` an entry of
+`formula(Val(:Z), i, j, buffers, input, sample, s)` returns an entry of ``\\mathbf Z_g``
+\\[Ω/m\\] and `formula(Val(:P), i, j, buffers, input, sample, s)` an entry of
 ``\\mathbf P_g`` \\[m/F\\], with `i` the target conductor and `j` the source, in either
 order of a mixed pair.
 """
@@ -76,8 +76,9 @@ function initialize_buffers(f::Formula{:martins2024}, input::CoaxialInput{T},
     return initialize_buffers(SommerfeldIntegral, f.options.integral.method, T, buffers)
 end
 
-function (f::Formula{:martins2024})(::Val{:Z}, i, j, buffers, input, media, s)
-    (; ẑ, κ) = buffers.earth
+function (f::Formula{:martins2024})(::Val{:Z}, i, j, buffers, input, sample, s)
+    (; ẑ) = buffers.earth
+    (; κ) = sample
     h_a = max(input.y[i], input.y[j])
     h_g = -min(input.y[i], input.y[j])
     y = abs(input.x[i] - input.x[j])
@@ -90,8 +91,9 @@ function (f::Formula{:martins2024})(::Val{:Z}, i, j, buffers, input, media, s)
     return ẑ[1] * ẑ[2] / π * J
 end
 
-function (f::Formula{:martins2024})(::Val{:P}, i, j, buffers, input, media, s)
-    (; ŷ, ẑ, κ) = buffers.earth
+function (f::Formula{:martins2024})(::Val{:P}, i, j, buffers, input, sample, s)
+    (; ŷ, ẑ) = buffers.earth
+    (; κ) = sample
     h_a = max(input.y[i], input.y[j])
     h_g = -min(input.y[i], input.y[j])
     y = abs(input.x[i] - input.x[j])

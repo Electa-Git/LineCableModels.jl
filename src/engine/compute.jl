@@ -42,44 +42,50 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Write the terms of the two media at one frequency into the base buffers. The terms of medium
-``t`` of `media` are
+Write the constants of the two media at one frequency into the record `earth` of the
+buffers, and then those of each formula of the formulation at the frequency. The constants
+of medium ``t`` of `media` are
 
 ```math
 \\hat{y}_t = \\frac{1}{\\rho_t} + s \\varepsilon_0 \\varepsilon_{r,t}, \\qquad
-\\hat{z}_t = s \\mu_0 \\mu_{r,t},
+\\hat{z}_t = s \\mu_0 \\mu_{r,t}, \\qquad
+\\gamma_t^2 = \\hat{z}_t \\hat{y}_t,
 ```
 
 where ``\\rho_t`` is the resistivity \\[Ω·m\\], and ``\\varepsilon_{r,t}`` and
 ``\\mu_{r,t}`` are the relative permittivity and permeability \\[dimensionless\\] of medium
-``t``. At the point of the prescribed wave, the longitudinal wavenumber ``\\Gamma_x`` is the
-one prescribed by the formulation or its earth formulas, and zero where none is prescribed.
-The transverse wavenumber of each medium is the root with a positive real part,
-
-```math
-\\kappa_t = \\sqrt{\\hat{z}_t \\hat{y}_t - \\Gamma_x^2}.
-```
+``t``.
 
 # Arguments
 
 - `formulation`: coaxial or finite-element formulation.
-- `buffers`: computation arrays with the record `earth` and the cell `Γx`.
+- `buffers`: computation arrays with the record `earth`.
+- `input`: numerical input of the formulation.
 - `media`: the air and the equivalent earth at the frequency.
 - `s`: complex frequency, `j 2π f`, in \\[1/s\\].
 
 # Returns
 
-- `buffers`, with `earth.ŷ` \\[S/m\\], `earth.ẑ` \\[Ω/m\\], `Γx` \\[1/m\\] and `earth.κ` \\[1/m\\]
-  set.
+- `buffers`, with `earth.ŷ` \\[S/m\\], `earth.ẑ` \\[Ω/m\\] and `earth.γ²` \\[1/m²\\] set.
 """
-function to_buffer!(formulation::Union{CoaxialFormulation, FEM}, buffers, media::Tuple,
-        s::Complex)
+function evaluate!(formulation::Union{CoaxialFormulation, FEM}, buffers, input,
+        media::Tuple, s::Complex)
     (; earth) = buffers
     # The air and the equivalent earth are of two types: the map compiles each medium's call.
     earth.ŷ .= map(medium -> admittivity(medium, s), media)
     earth.ẑ .= map(medium -> s * (μ₀ * medium.mu_r), media)
-    buffers.Γx[] = Γx(Γx(formulation), s)
-    earth.κ .= sqrt.(earth.ẑ .* earth.ŷ .- buffers.Γx[]^2)
+    earth.γ² .= earth.ẑ .* earth.ŷ
+    # The map compiles each call over the tuple of formulas, where foreach's fold dispatches
+    # at run time.
+    map(formula -> evaluate!(formula, buffers, input, media, s), formulation.formulas)
+    return buffers
+end
+
+# At a sample, the coaxial formulation writes the constants of each of its formulas at the
+# point.
+function evaluate!(formulation::CoaxialFormulation, buffers, input, sample::NamedTuple,
+        s::Complex)
+    map(formula -> evaluate!(formula, buffers, input, sample, s), formulation.formulas)
     return buffers
 end
 
@@ -152,10 +158,10 @@ the arrays of each distinct formula of the formulation.
 - A named tuple with the records `conductor`, `insulation`, `dielectric` and `earth`. A record
   has the admittivity `ŷ` \\[S/m\\] and the impedivity `ẑ` \\[Ω/m\\] of its regions.
 - The record `insulation` has the impedivity alone, of the dielectric interval of each conductor.
-- The record `earth` also contains `κ`, the transverse wavenumber of each medium \\[1/m\\].
+- The record `earth` also contains `γ²`, the square of the propagation constant of each medium
+  \\[1/m²\\].
 - The record `earth` also contains `equivalent`, the [`EquivalentEarthLayer`](@ref) of each
   frequency by the formulation's laws.
-- The same tuple contains the cell `Γx` of the longitudinal wavenumber \\[1/m\\].
 - The same tuple contains `Zin`, `Zg` \\[Ω/m\\], `Pin`, `Pg` \\[m/F\\], reduction arrays, an
   identity matrix, and formula-specific arrays.
 - The same tuple contains `Z` \\[Ω/m\\] and `P` \\[m/F\\], the conductor matrices before the
@@ -181,14 +187,13 @@ These terms are read by the formulas, and every other term is derived within eac
 | --- | --- | --- |
 | `s` | the argument | the loop |
 | geometry and layer map | `input`, with `x`, `y`, `radius`, `earth_layer`, the tubes and the dielectric layers | once, in `CoaxialInput` |
-| `ŷ_i = 1/ρ_i + s ε₀ ε_r,i`, the admittivity of conductor `i`, with its resistivity at the operating temperature by the resistivity law, and `ẑ_i = s μ₀ μ_r,i`, its impedivity | `buffers.conductor.ŷ[i]`, `buffers.conductor.ẑ[i]` | per frequency, by `to_buffer!` of the formulation |
-| `ẑ_i = s μ₀ μ_r,i`, the impedivity of the dielectric interval of conductor `i`, with the helical correction of its permeability | `buffers.insulation.ẑ[i]` | per frequency, by `to_buffer!` of the formulation |
-| `ŷ_l`, the admittivity of dielectric layer `l`, by its law, and `ẑ_l = s μ₀ μ_r,l` | `buffers.dielectric.ŷ[l]`, `buffers.dielectric.ẑ[l]` | per frequency, by `to_buffer!` of the formulation |
-| `Γ_x`, the longitudinal wavenumber | `buffers.Γx[]` | per frequency, by `to_buffer!` of the formulation, from the option `Γ` of the earth formulas. At each point of the loop of the modes, by `to_buffer!` of the point |
-| media, as described by the law and reduced by the model | `media[t]`, with `rho`, `eps_r`,
-`mu_r` | once, in `initialize_buffers` |
-| `ŷ_t = 1/ρ_t + s ε₀ ε_r,t`, the admittivity of medium `t`, and `ẑ_t = s μ₀ μ_r,t`, its impedivity | `buffers.earth.ŷ[t]`, `buffers.earth.ẑ[t]` | per frequency, by `to_buffer!` of the formulation |
-| `κ_t = sqrt(ẑ_t ŷ_t − Γ_x²)`, the transverse wavenumber of medium `t`. At the prescribed point it is the root with a positive real part. At a point of the loop of the modes it is the root that continues the mode's | `buffers.earth.κ[t]` | with `Γ_x` |
+| `ŷ_i = 1/ρ_i + s ε₀ ε_r,i`, the admittivity of conductor `i`, with its resistivity at the operating temperature by the resistivity law, and `ẑ_i = s μ₀ μ_r,i`, its impedivity | `buffers.conductor.ŷ[i]`, `buffers.conductor.ẑ[i]` | per frequency, by [`stepfrequency!`](@ref) |
+| `ẑ_i = s μ₀ μ_r,i`, the impedivity of the dielectric interval of conductor `i`, with the helical correction of its permeability | `buffers.insulation.ẑ[i]` | per frequency, by [`stepfrequency!`](@ref) |
+| `ŷ_l`, the admittivity of dielectric layer `l`, by its law, and `ẑ_l = s μ₀ μ_r,l` | `buffers.dielectric.ŷ[l]`, `buffers.dielectric.ẑ[l]` | per frequency, by [`stepfrequency!`](@ref) |
+| media, as described by the law and reduced by the model | `sample.media[t]`, with `rho`, `eps_r`, `mu_r` | once, in `initialize_buffers` |
+| `ŷ_t = 1/ρ_t + s ε₀ ε_r,t`, the admittivity of medium `t`, `ẑ_t = s μ₀ μ_r,t`, its impedivity, and `γ_t² = ẑ_t ŷ_t` | `buffers.earth.ŷ[t]`, `buffers.earth.ẑ[t]`, `buffers.earth.γ²[t]` | per frequency, by [`evaluate!`](@ref) of the formulation |
+| `Γ_x`, the longitudinal wavenumber | `sample.Γ` | per sample. At the prescribed wave, from the option `Γ` of the earth formulas |
+| `κ_t = sqrt(γ_t² − Γ_x²)`, the transverse wavenumber of medium `t`. At the prescribed wave it is the root with a positive real part. At a point of the loop of the modes it is the root that continues the mode's | `sample.κ[t]` | per sample |
 """
 function initialize_buffers(
         formulation::CoaxialFormulation, problem::LineParametersProblem,
@@ -272,9 +277,8 @@ function initialize_buffers(
             dielectric = (
                 ŷ = Vector{Complex{T}}(undef, l), ẑ = Vector{Complex{T}}(undef, l)),
             earth = (ŷ = Vector{Complex{T}}(undef, 2), ẑ = Vector{Complex{T}}(undef, 2),
-                κ = Vector{Complex{T}}(undef, 2),
+                γ² = Vector{Complex{T}}(undef, 2),
                 equivalent = formulation.equivalent_earth(problem, formulation.earth_properties)),
-            Γx = Ref(zero(Complex{T})),
             Zin = Matrix{Complex{T}}(undef, n, n),
             Pin = Matrix{Complex{T}}(undef, n, n),
             Zg = Matrix{Complex{T}}(undef, c, c),
@@ -340,12 +344,11 @@ $(TYPEDEF)
 The state of a computation of line parameters, from [`init`](@ref) to the record that
 [`solve!`](@ref) returns. It holds the problem with its numerical input, the formulation with
 the options of the computation, the buffers, and the destinations of the record. It is at one
-point, which [`to_buffer!`](@ref) sets: the frequency `f` with its media, and the longitudinal
-and the transverse wavenumbers in the buffers. [`step!`](@ref) computes the next frequency of the
-problem.
+frequency, `f` with its media, whose terms [`stepfrequency!`](@ref) computes into the buffers.
+[`step!`](@ref) computes the next frequency of the problem.
 
-Called with two destinations, `state(Z, Y)`, the state writes the series impedances and the
-shunt admittances at its point.
+Called with two destinations and a sample, `state(Z, Y, sample)`, the state writes the series
+impedances and the shunt admittances at the sample.
 
 $(TYPEDFIELDS)
 """
@@ -379,7 +382,7 @@ mutable struct Computation{
     const eigentracking::C
     "Index of the last frequency of the problem computed, 0 before the first."
     k::Int
-    "Frequency of the point \\[Hz\\]."
+    "Frequency of the terms in the buffers \\[Hz\\], zero before the first."
     f::T
     "The air and the equivalent earth at `f`."
     media::M
@@ -393,8 +396,8 @@ available to every formula. The admittivity of a conductor or a dielectric layer
 [`admittivity`](@ref), by the laws of the formulation. Their impedivity is
 ``\\hat{z} = s \\mu_0 \\mu_r``, and the permeability of the dielectric interval of a
 conductor includes the helical correction. The complex frequency is
-``s = \\mathrm{j} 2 \\pi f`` \\[1/s\\]. The method of `to_buffer!` on the media writes the
-terms of the air and the equivalent earth, and the point of the prescribed wave.
+``s = \\mathrm{j} 2 \\pi f`` \\[1/s\\]. The method of [`evaluate!`](@ref) on the media writes
+the terms of the air and the equivalent earth, and those of each formula at the frequency.
 
 Above order 0, solve the image matrices of each interior, for the impedances and for the
 potentials, as defined in [`impedance!`](@ref). The image matrices of the impedances include
@@ -426,7 +429,7 @@ The materials are at the temperature of the problem.
   and the impedivity \\[Ω/m\\] of every record, the image matrices of the interiors, and
   `Zin` \\[Ω/m\\] and `Pin` \\[m/F\\] filled.
 """
-function to_buffer!(state::Computation{<:CoaxialFormulation, T}, f::Real,
+function stepfrequency!(state::Computation{<:CoaxialFormulation, T}, f::Real,
         media::Tuple) where {T <: Real}
     (; formulation, buffers, input) = state
     (; conductor, insulation, dielectric) = buffers
@@ -443,7 +446,7 @@ function to_buffer!(state::Computation{<:CoaxialFormulation, T}, f::Real,
         dielectric.ŷ[l] = admittivity(formulation, input.dielectric_material[l], f, θ)
         dielectric.ẑ[l] = s * (μ₀ * input.dielectric_material[l].mu_r)
     end
-    to_buffer!(formulation, buffers, media, s)
+    evaluate!(formulation, buffers, input, media, s)
     (; internal_impedance, insulation_impedance, shunt) = formulation
     # The impedances take the order of the insulation-impedance formula, equal to that of the
     # internal-impedance formula. The potentials take the order of the shunt.
@@ -558,10 +561,11 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Compute the next frequency of the problem. Fill the terms of every region, the point of the
-prescribed wave and the matrices inside the cables at that frequency by
-[`to_buffer!`](@ref). Then write the series impedances and the shunt admittances at that
-point into the arrays of the record, and under the option `trace` the intermediate matrices.
+Compute the next frequency of the problem: write the series impedances and the shunt
+admittances at the sample of the prescribed wave into the arrays of the record, and under the
+option `trace` the intermediate matrices. The sample has the frequency, its media, the
+longitudinal wavenumber prescribed by the formulation or its earth formulas, zero where none
+is prescribed, and no transverse wavenumbers, so that each medium takes its principal root.
 
 # Arguments
 
@@ -571,15 +575,14 @@ point into the arrays of the record, and under the option `trace` the intermedia
 
 - `state`, with `k` the index of the frequency.
 """
-function step!(state::Computation{<:CoaxialFormulation{Tuple{}}})
-    (; problem, input, buffers, Z, Y, trace, options) = state
+function step!(state::Computation{<:CoaxialFormulation{Tuple{}}, T}) where {T <: Real}
+    (; problem, formulation, input, buffers, Z, Y, trace, options) = state
     (; earth, Zin, Pin, Zg, Pg) = buffers
     k = state.k += 1
-    # The frequency fills the media, the point of the prescribed wave, the interiors and the
-    # matrices inside the cables.
-    to_buffer!(state, problem.frequencies[k],
-        (first(problem.earth.layers), earth.equivalent[k]))
-    state(view(Z,:,:,k), view(Y,:,:,k))
+    f = problem.frequencies[k]
+    state(view(Z,:,:,k), view(Y,:,:,k),
+        (; f, media = (first(problem.earth.layers), earth.equivalent[k]),
+            Γ = Complex{T}(Γx(Γx(formulation), Complex{T}(im * (2 * π * f)))), κ = ()))
     if options.trace
         copyto!(view(trace.Zin,:,:,k), Zin)
         copyto!(view(trace.Pin,:,:,k), Pin)
@@ -596,13 +599,20 @@ function step!(state::Computation{<:CoaxialFormulation{Tuple{}}})
 end
 
 """
-    (state::Computation)(Z, Y)
+    (state::Computation)(Z, Y, sample)
 
-Write the series impedances and shunt admittances of the frequency of `state` at the point
-in its buffers: the longitudinal wavenumber `Γx` and the transverse wavenumber
-`earth.κ` of each medium. Write the terms of each formula into its block, and write the
-earth-return matrices. The conductor matrices are their sums with the matrices inside the
-cables,
+Write the series impedances and shunt admittances at a sample: the frequency `f` with its
+`media`, the longitudinal wavenumber `Γ` and the transverse wavenumbers `κ` of the two media.
+Where the frequency of the sample is not that of `state`, compute the terms of the frequency
+first by [`stepfrequency!`](@ref). A sample without transverse wavenumbers, `κ = ()`, takes for
+each medium the root with a positive real part,
+
+```math
+\\kappa_t = \\sqrt{\\gamma_t^2 - \\Gamma_x^2}.
+```
+
+Write the constants of each formula at the sample into its block, and write the earth-return
+matrices. The conductor matrices are their sums with the matrices inside the cables,
 
 ```math
 Z_{ij} = Z_{\\mathrm{in}, ij} + Z_{g, c_i c_j}, \\qquad
@@ -620,31 +630,34 @@ where ``P_{\\mathrm{r}}`` is the reduced potential matrix \\[m/F\\] and
 ``s = \\mathrm{j} 2 \\pi f`` the complex frequency \\[1/s\\]. Apply the ideal transposition
 after reduction when selected.
 
-The method does not change `Zin` and `Pin`, which depend on the frequency alone. It can be
-called at any number of points of one frequency, and that frequency need not be one of the
-problem.
+At a sample of the frequency of `state`, the method does not change `Zin` and `Pin`, which
+depend on the frequency alone. The frequency of a sample need not be one of the problem.
 
 # Arguments
 
-- `state`: computation of the coaxial formulation, at its frequency with `Zin` \\[Ω/m\\] and
-  `Pin` \\[m/F\\] filled and the point set.
+- `state`: computation of the coaxial formulation.
 - `Z`: destination series-impedance matrix \\[Ω/m\\].
 - `Y`: destination shunt-admittance matrix \\[S/m\\].
+- `sample`: the frequency `f` \\[Hz\\] and the `media` of the point, with its longitudinal
+  wavenumber `Γ` \\[1/m\\] and its transverse wavenumbers `κ` \\[1/m\\]. With `κ = ()`, the
+  method takes the principal roots.
 
 # Returns
 
 - `Z`, with computed entries \\[Ω/m\\]. The method also fills `Y`.
 """
 function (state::Computation{<:CoaxialFormulation, T})(Z::AbstractMatrix{Complex{T}},
-        Y::AbstractMatrix{Complex{T}}) where {T <: Real}
-    (; formulation, buffers, input, media) = state
-    (; Zin, Pin, Zg, Pg, M_r, M_ee, M_ke, M_ek, identity, pivots) = buffers
-    s = Complex{T}(im * (2 * π * state.f))
-    # The map compiles each call over the tuple of formulas, where foreach's fold dispatches at run time.
-    map(formula -> to_buffer!(formula, buffers, input, media, s),
-        formulation.formulas)
-    impedance!(formulation, Zg, buffers, input, media, s)
-    potential!(formulation, Pg, buffers, input, media, s)
+        Y::AbstractMatrix{Complex{T}}, sample::NamedTuple) where {T <: Real}
+    sample.f == state.f || stepfrequency!(state, sample.f, sample.media)
+    (; formulation, buffers, input) = state
+    (; earth, Zin, Pin, Zg, Pg, M_r, M_ee, M_ke, M_ek, identity, pivots) = buffers
+    κ = sample.κ === () ?
+        (sqrt(earth.γ²[1] - sample.Γ^2), sqrt(earth.γ²[2] - sample.Γ^2)) : sample.κ
+    sample = merge(sample, (; κ))
+    s = Complex{T}(im * (2 * π * sample.f))
+    evaluate!(formulation, buffers, input, sample, s)
+    impedance!(formulation, Zg, buffers, input, sample, s)
+    potential!(formulation, Pg, buffers, input, sample, s)
     for j in eachindex(input.cable), i in eachindex(input.cable)
 
         buffers.Z[i, j] = Zin[i, j] + Zg[input.cable[i], input.cable[j]]

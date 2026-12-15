@@ -214,9 +214,9 @@ that each term has the factor ``e^{w_j}`` of its column.
 The entries are computed from the block of the formula, with `i` the target conductor and
 `j` the source, and `i == j` the conductor itself:
 
-- `formula(Val(:Z), i, j, buffers, input, media, s)`: an entry of ``\\mathbf Z_g``
+- `formula(Val(:Z), i, j, buffers, input, sample, s)`: an entry of ``\\mathbf Z_g``
   \\[Ω/m\\].
-- `formula(Val(:P), i, j, buffers, input, media, s)`: an entry of ``\\mathbf P_g``
+- `formula(Val(:P), i, j, buffers, input, sample, s)`: an entry of ``\\mathbf P_g``
   \\[m/F\\].
 """
 Formula(::Val{:martins2026})
@@ -292,8 +292,8 @@ the selected quadrature method.
 
 # Returns
 
-- `buffers` extended with the `martins2026` and `integral` blocks. [`to_buffer!`](@ref) fills the
-  `martins2026` arrays.
+- `buffers` extended with the `martins2026` and `integral` blocks. [`evaluate!`](@ref) fills the
+  `martins2026` arrays at each sample.
 """
 function initialize_buffers(formula::Formula{:martins2026}, input::CoaxialInput{T},
         buffers) where {T}
@@ -320,7 +320,7 @@ end
 $(TYPEDSIGNATURES)
 
 Write the earth-return term of the modal equation of the cables by the formula
-`Formula{:martins2026}` into `M`, at the point in the buffers. The term is
+`Formula{:martins2026}` into `M`, at the `sample`. The term is
 ``\\tilde{\\mathbf K} \\mathbf T^{-1}``, the negative mean axial electric field on the outer
 circumference of each cable per unit current of each cable. Its equations are in the
 docstring of [`Formula(::Val{:martins2026})`](@ref). The term contains no voltage. The state
@@ -332,10 +332,10 @@ they are read by the fill of the formula.
 
 - `f`: earth-return formula `Formula{:martins2026}` with integration controls.
 - `M`: destination of the order of the cables \\[Ω/m\\].
-- `buffers`: computation arrays with `Γx`, `integral`, and `martins2026`.
+- `buffers`: computation arrays with the record `earth`, `integral`, and `martins2026`.
 - `input`: cable centers and outer radii.
-- `media`: air and earth records with resistivity `rho` in \\[Ω·m\\] and relative `eps_r`,
-  `mu_r` \\[dimensionless\\].
+- `sample`: the frequency `f` \\[Hz\\] and the `media` of the point, with its longitudinal
+  wavenumber `Γ` \\[1/m\\] and its transverse wavenumbers `κ` \\[1/m\\].
 - `s`: complex frequency, `j 2π f`, \\[1/s\\].
 
 # Returns
@@ -347,14 +347,13 @@ they are read by the fill of the formula.
 - Throws `DomainError` for a nonfinite integral, or a spectral path whose geometric weight
   grows.
 """
-function modal!(f::Formula{:martins2026}, M, buffers, input::CoaxialInput, media, s)
-    block = from_buffer(f, buffers)
+function modal!(f::Formula{:martins2026}, M, buffers, input::CoaxialInput, sample, s)
+    block = buffers.martins2026
     section = f.options.integral
-    Γ = buffers.Γx[]
+    (; Γ, κ) = sample
     # The medium state of the air and of the earth.
     ŷ = (buffers.earth.ŷ[1], buffers.earth.ŷ[2])
     ẑ = (buffers.earth.ẑ[1], buffers.earth.ẑ[2])
-    κ = (buffers.earth.κ[1], buffers.earth.κ[2])
     # The magnetic and electric denominators in the roots.
     Δẑ, Δŷ = (ẑ[2], ẑ[1]), (ŷ[2], ŷ[1])
     # The state of each cable.
@@ -432,10 +431,9 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Compute the earth-return impedances and potential coefficients of the cables at one
-frequency by the formula `Formula{:martins2026}`, whose equations are in the docstring of
-[`Formula(::Val{:martins2026})`](@ref). The longitudinal wavenumber is `buffers.Γx[]`. The
-fill writes the term of the modal equation by [`modal!`](@ref) into `martins2026.Zg` first,
+Compute the earth-return impedances and potential coefficients of the cables at a sample by
+the formula `Formula{:martins2026}`, whose equations are in the docstring of
+[`Formula(::Val{:martins2026})`](@ref). The fill writes the term of the modal equation by [`modal!`](@ref) into `martins2026.Zg` first,
 then the potential coefficients into `martins2026.Pg`. The voltage reference is added to the
 impedance entry. The results and the shared state of the two quantities are stored in
 `buffers.martins2026`, from which the entries are read.
@@ -443,10 +441,10 @@ impedance entry. The results and the shared state of the two quantities are stor
 # Arguments
 
 - `f`: earth-return formula `Formula{:martins2026}` with integration controls.
-- `buffers`: computation arrays with `Γx`, `integral`, and `martins2026`.
+- `buffers`: computation arrays with the record `earth`, `integral`, and `martins2026`.
 - `input`: cable centers and outer radii.
-- `media`: air and earth records with resistivity `rho` in \\[Ω·m\\] and relative `eps_r`,
-  `mu_r` \\[dimensionless\\].
+- `sample`: the frequency `f` \\[Hz\\] and the `media` of the point, with its longitudinal
+  wavenumber `Γ` \\[1/m\\] and its transverse wavenumbers `κ` \\[1/m\\].
 - `s`: complex frequency, `j 2π f`, \\[1/s\\].
 
 # Returns
@@ -459,13 +457,14 @@ impedance entry. The results and the shared state of the two quantities are stor
 - Throws `DomainError` for a nonfinite integral, or a spectral path whose geometric weight
   grows.
 """
-function to_buffer!(f::Formula{:martins2026}, buffers, input::CoaxialInput, media, s)
-    block = from_buffer(f, buffers)
+function evaluate!(f::Formula{:martins2026}, buffers, input::CoaxialInput,
+        sample::NamedTuple, s)
+    block = buffers.martins2026
     section = f.options.integral
-    modal!(f, block.Zg, buffers, input, media, s)
+    modal!(f, block.Zg, buffers, input, sample, s)
     # The medium state of the air and of the earth.
     ŷ = (buffers.earth.ŷ[1], buffers.earth.ŷ[2])
-    κ = (buffers.earth.κ[1], buffers.earth.κ[2])
+    (; κ) = sample
     # The forms of the two roots and the electric denominators in the roots.
     a₁, a₂ = (1, 0), (0, 1)
     Δŷ = (ŷ[2], ŷ[1])
@@ -523,11 +522,11 @@ function to_buffer!(f::Formula{:martins2026}, buffers, input::CoaxialInput, medi
     return buffers
 end
 
-function (f::Formula{:martins2026})(::Val{:Z}, i, j, buffers, input, media, s)
-    block = from_buffer(f, buffers)
-    return block.Zg[i, j] + buffers.Γx[]^2 / s * block.Pg[i, j]
+function (f::Formula{:martins2026})(::Val{:Z}, i, j, buffers, input, sample, s)
+    block = buffers.martins2026
+    return block.Zg[i, j] + sample.Γ^2 / s * block.Pg[i, j]
 end
 
-function (f::Formula{:martins2026})(::Val{:P}, i, j, buffers, input, media, s)
-    from_buffer(f, buffers).Pg[i, j]
+function (f::Formula{:martins2026})(::Val{:P}, i, j, buffers, input, sample, s)
+    buffers.martins2026.Pg[i, j]
 end

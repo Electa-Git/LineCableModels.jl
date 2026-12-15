@@ -135,7 +135,8 @@ the slot `earth_impedance` for the media of each pair. The recipe alone writes t
 - `Zg`: destination matrix of cable impedances \\[Ω/m\\].
 - `buffers`: preallocated computation arrays.
 - `input`: numerical cable geometry and connections.
-- `media`: the air and the equivalent earth at the frequency.
+- `sample`: the frequency `f` \\[Hz\\] and the `media` of the point of the evaluation, with
+  its longitudinal wavenumber `Γ` \\[1/m\\] and its transverse wavenumbers `κ` \\[1/m\\].
 - `s`: complex frequency, `j 2π f`, in \\[1/s\\].
 
 # Returns
@@ -143,8 +144,8 @@ the slot `earth_impedance` for the media of each pair. The recipe alone writes t
 - `Zg`, its entries in \\[Ω/m\\].
 """
 function impedance!(formulation::CoaxialFormulation, Zg::AbstractMatrix, buffers,
-        input::CoaxialInput, media, s)
-    return assemble!(Zg, formulation.earth_impedance, Val(:Z), buffers, input, media, s)
+        input::CoaxialInput, sample, s)
+    return assemble!(Zg, formulation.earth_impedance, Val(:Z), buffers, input, sample, s)
 end
 
 """
@@ -160,7 +161,8 @@ writes the matrix.
 - `Pg`: destination matrix of cable potential coefficients \\[m/F\\].
 - `buffers`: preallocated computation arrays.
 - `input`: numerical cable geometry and connections.
-- `media`: the air and the equivalent earth at the frequency.
+- `sample`: the frequency `f` \\[Hz\\] and the `media` of the point of the evaluation, with
+  its longitudinal wavenumber `Γ` \\[1/m\\] and its transverse wavenumbers `κ` \\[1/m\\].
 - `s`: complex frequency, `j 2π f`, in \\[1/s\\].
 
 # Returns
@@ -168,8 +170,8 @@ writes the matrix.
 - `Pg`, its entries in \\[m/F\\].
 """
 function potential!(formulation::CoaxialFormulation, Pg::AbstractMatrix, buffers,
-        input::CoaxialInput, media, s)
-    return assemble!(Pg, formulation.earth_admittance, Val(:P), buffers, input, media, s)
+        input::CoaxialInput, sample, s)
+    return assemble!(Pg, formulation.earth_admittance, Val(:P), buffers, input, sample, s)
 end
 
 """
@@ -190,7 +192,8 @@ medium of its cable is applied.
   potential coefficients \\[m/F\\].
 - `buffers`: preallocated computation arrays.
 - `input`: numerical cable geometry and connections.
-- `media`: the air and the equivalent earth at the frequency.
+- `sample`: the frequency `f` \\[Hz\\] and the `media` of the point of the evaluation, with
+  its longitudinal wavenumber `Γ` \\[1/m\\] and its transverse wavenumbers `κ` \\[1/m\\].
 - `s`: complex frequency, `j 2π f`, in \\[1/s\\].
 
 # Returns
@@ -198,17 +201,17 @@ medium of its cable is applied.
 - `M`, in the unit of the quantity.
 """
 function assemble!(M::AbstractMatrix, slot, quantity::Val, buffers, input::CoaxialInput,
-        media, s)
+        sample, s)
     (; air, earth, mixed) = slot
     for j in eachindex(input.radius), i in eachindex(input.radius)
 
         above_i, above_j = input.earth_layer[i] == 1, input.earth_layer[j] == 1
         M[i, j] = if above_i && above_j
-            air(quantity, i, j, buffers, input, media, s)
+            air(quantity, i, j, buffers, input, sample, s)
         elseif !above_i && !above_j
-            earth(quantity, i, j, buffers, input, media, s)
+            earth(quantity, i, j, buffers, input, sample, s)
         else
-            mixed(quantity, i, j, buffers, input, media, s)
+            mixed(quantity, i, j, buffers, input, sample, s)
         end
     end
     return M

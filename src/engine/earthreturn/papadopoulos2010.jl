@@ -46,7 +46,10 @@ where
 
 A diagonal entry is evaluated at ``y_{ii} = r_i``, ``D_{ii} = r_i`` and
 ``D'_{ii} = \\sqrt{r_i^2 + 4 h_i^2}``, the substitution of Papadopoulos and coauthors. The
-displacement current of the earth cancels in ``\\kappa_2^2 = s \\mu_2 / \\rho_2``.
+formula computes
+``\\kappa_t^2 = s \\mu_t / \\rho_t + s^2 (\\mu_t \\varepsilon_t - \\mu_2 \\varepsilon_2)``.
+The displacement current of the earth cancels in ``\\kappa_2^2 = s \\mu_2 / \\rho_2``, and
+``\\kappa_1 = 0`` for an air whose ``\\mu \\varepsilon`` is that of the earth.
 Papadopoulos and coauthors write the direct and image term as a spectral integral, and
 ``\\Lambda_{ij}`` is its closed form. Each cable is represented by a filament of its
 exterior radius.
@@ -72,11 +75,12 @@ Each term has these coefficients:
 
 # Callables
 
-`formula(Val(:Z), i, j, buffers, input, media, s)` returns an entry of ``\\mathbf Z_g``
-\\[Ω/m\\] and `formula(Val(:P), i, j, buffers, input, media, s)` an entry of
+`formula(Val(:Z), i, j, buffers, input, sample, s)` returns an entry of ``\\mathbf Z_g``
+\\[Ω/m\\] and `formula(Val(:P), i, j, buffers, input, sample, s)` an entry of
 ``\\mathbf P_g`` \\[m/F\\], with `i` the target conductor and `j` the source, and `i == j`
-the conductor itself. The ``\\gamma_t^2`` and ``\\kappa_t`` of the frequency are read from
-the block of the formula, written by [`to_buffer!`](@ref).
+the conductor itself. The ``\\gamma_t^2`` of the frequency are read from the record `earth`
+of the buffers, and the ``\\kappa_t`` from the block of the formula, which
+[`evaluate!`](@ref) writes at the frequency.
 """
 Formula(::Val{:papadopoulos2010})
 
@@ -92,20 +96,22 @@ end
 
 function initialize_buffers(f::Formula{:papadopoulos2010}, input::CoaxialInput{T},
         buffers) where {T}
-    block = (γ² = Vector{Complex{T}}(undef, 2), κ = Vector{Complex{T}}(undef, 2))
+    block = (κ = Vector{Complex{T}}(undef, 2),)
     return initialize_buffers(SommerfeldIntegral, f.options.integral.method, T,
         merge(buffers, (papadopoulos2010 = block,)))
 end
 
-# The media of the frequency under the longitudinal constant of the earth: γ_t² and κ_t.
-function to_buffer!(f::Formula{:papadopoulos2010}, buffers, input::CoaxialInput, media, s)
-    block = from_buffer(f, buffers)
-    μ₂ = μ₀ * media[2].mu_r
-    k_x² = -s^2 * μ₂ * (ε₀ * media[2].eps_r)
-    block.γ²[1] = s^2 * μ₀ * (ε₀ * media[1].eps_r)
-    block.γ²[2] = s * μ₂ * buffers.earth.ŷ[2]
-    block.κ[1] = sqrt(block.γ²[1] + k_x²)
-    block.κ[2] = sqrt(block.γ²[2] + k_x²)
+# The media of the frequency under the longitudinal constant of the earth: κ_t. The
+# displacement terms of γ_t² and k_x² are differenced before they meet s², so that they cancel
+# exactly where μ_t ε_t = μ₂ ε₂.
+function evaluate!(f::Formula{:papadopoulos2010}, buffers, input::CoaxialInput,
+        media::Tuple, s)
+    (; κ) = buffers.papadopoulos2010
+    (; ẑ) = buffers.earth
+    μ₁ε₁ = (μ₀ * media[1].mu_r) * (ε₀ * media[1].eps_r)
+    μ₂ε₂ = (μ₀ * media[2].mu_r) * (ε₀ * media[2].eps_r)
+    κ[1] = sqrt(ẑ[1] * inv(media[1].rho) + s^2 * (μ₁ε₁ - μ₂ε₂))
+    κ[2] = sqrt(ẑ[2] * inv(media[2].rho) + s^2 * (μ₂ε₂ - μ₂ε₂))
     return buffers
 end
 
@@ -114,9 +120,9 @@ function Λ(::Formula{:papadopoulos2010}, κ, r, D, D′)
 end
 
 # The diagonal takes y_ii = r_i, so that D_ii = r_i and D′_ii = hypot(r_i, 2h_i).
-function (f::Formula{:papadopoulos2010})(::Val{:Z}, i, j, buffers, input, media, s)
-    (; κ) = from_buffer(f, buffers)
-    μ₂ = μ₀ * media[2].mu_r
+function (f::Formula{:papadopoulos2010})(::Val{:Z}, i, j, buffers, input, sample, s)
+    (; κ) = buffers.papadopoulos2010
+    μ₂ = μ₀ * sample.media[2].mu_r
     h_i = abs(input.y[i])
     h_j = abs(input.y[j])
     y = i == j ? input.radius[i] : abs(input.x[i] - input.x[j])
@@ -133,9 +139,10 @@ function (f::Formula{:papadopoulos2010})(::Val{:Z}, i, j, buffers, input, media,
 end
 
 # The diagonal takes y_ii = r_i, so that D_ii = r_i and D′_ii = hypot(r_i, 2h_i).
-function (f::Formula{:papadopoulos2010})(::Val{:P}, i, j, buffers, input, media, s)
-    (; γ², κ) = from_buffer(f, buffers)
-    μ₂ = μ₀ * media[2].mu_r
+function (f::Formula{:papadopoulos2010})(::Val{:P}, i, j, buffers, input, sample, s)
+    (; κ) = buffers.papadopoulos2010
+    (; γ²) = buffers.earth
+    μ₂ = μ₀ * sample.media[2].mu_r
     ŷ₂ = buffers.earth.ŷ[2]
     h_i = abs(input.y[i])
     h_j = abs(input.y[j])

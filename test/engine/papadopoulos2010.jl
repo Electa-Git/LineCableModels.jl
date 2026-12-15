@@ -143,23 +143,23 @@ end
         LineCableModels.ComputationOptions(Engine.LCMBackend, typeof(formulation)))
     (; buffers, media) = state
     s = complex(0.0, 2π * 50.0)
-    Engine.to_buffer!(state, 50.0, media)
+    Engine.stepfrequency!(state, 50.0, media)
+    (; γ²) = buffers.earth
+    sample = (; f = 50.0, media, Γ = zero(s), κ = (sqrt(γ²[1]), sqrt(γ²[2])))
     formula = formulation.earth_impedance.earth
-    Engine.to_buffer!(formula, buffers, input, media, s)
-    formula(Val(:Z), 1, 1, buffers, input, media, s)
-    formula(Val(:Z), 1, 2, buffers, input, media, s)
+    formula(Val(:Z), 1, 1, buffers, input, sample, s)
+    formula(Val(:Z), 1, 2, buffers, input, sample, s)
     @test only(map((f, b, c, m, z) -> @allocated(f(Val(:Z), 1, 1, b, c, m, z)),
-        (formula,), (buffers,), (input,), (media,), (s,))) == 0
+        (formula,), (buffers,), (input,), (sample,), (s,))) == 0
     @test only(map(
         (f, b, c, m, z) -> @allocated(f(Val(:Z), 1, 2, b, c, m, z)),
-        (formula,), (buffers,), (input,), (media,), (s,))) == 0
+        (formula,), (buffers,), (input,), (sample,), (s,))) == 0
     formula = formulation.earth_admittance.earth
-    Engine.to_buffer!(formula, buffers, input, media, s)
-    formula(Val(:P), 1, 1, buffers, input, media, s)
-    formula(Val(:P), 1, 2, buffers, input, media, s)
+    formula(Val(:P), 1, 1, buffers, input, sample, s)
+    formula(Val(:P), 1, 2, buffers, input, sample, s)
     @test only(map((f, b, c, m, z) -> @allocated(f(Val(:P), 1, 1, b, c, m, z)),
-        (formula,), (buffers,), (input,), (media,), (s,))) == 0
+        (formula,), (buffers,), (input,), (sample,), (s,))) == 0
     @test only(map(
         (f, b, c, m, z) -> @allocated(f(Val(:P), 1, 2, b, c, m, z)),
-        (formula,), (buffers,), (input,), (media,), (s,))) == 0
+        (formula,), (buffers,), (input,), (sample,), (s,))) == 0
 end

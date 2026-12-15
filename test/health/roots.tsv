@@ -41,6 +41,7 @@ Engine.@formulation	2	2
 Engine.admittivity	5	5
 Engine.backend	2	2
 Engine.domain	29	3
+Engine.evaluate!	5	3
 Engine.factorize!	2	1
 Engine.impedance!	2	2
 Engine.initialize_buffers	13	4
@@ -53,6 +54,5 @@ Engine.potential!	2	2
 Engine.predictor	3	3
 Engine.roots	2	2
 Engine.secant	2	2
-Engine.to_buffer!	7	4
 Engine.Γx	10	6
 Engine.Λ	5	1
