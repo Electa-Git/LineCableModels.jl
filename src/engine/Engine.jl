@@ -20,6 +20,7 @@ using ..Materials: Material
 using ..Earth: EarthLayer, EquivalentEarthLayer, EarthModel
 using ..BaseGeometry: Placement, support, istangent
 using ..DataModel: CableSystem, Circular, make_blueprint
+using FastLapackInterface: EigenWs
 using IntervalSets: ClosedInterval
 using LinearAlgebra: BlasFloat, BlasInt, Diagonal, Eigen, Hermitian, I, LAPACK, LU,
                      SingularException, checksquare, diag, dot, eigen, isposdef!,
@@ -381,6 +382,7 @@ include("secant.jl")
 include("newton.jl")
 include("compute.jl")
 include("modal.jl")
+include("continuation.jl")
 
 # The fallbacks of a formula take the formula families. A formulation has methods of its own,
 # and one called in the form of a formula throws.

@@ -78,6 +78,7 @@ end
         include("engine/formulation.jl")
         include("engine/compute.jl")
         include("engine/modes.jl")
+        include("engine/continuation.jl")
         include("engine/interior.jl")
         include("engine/result.jl")
         include("measurements/extension.jl")

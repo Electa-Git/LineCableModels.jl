@@ -39,6 +39,7 @@ DataModel.r_ex	3	3
 DataModel.r_in	3	3
 Engine.@formulation	2	2
 Engine.admittivity	5	5
+Engine.atsheet	5	5
 Engine.backend	2	2
 Engine.domain	29	3
 Engine.evaluate!	5	3
@@ -48,10 +49,11 @@ Engine.initialize_buffers	13	4
 Engine.modal!	4	3
 Engine.modes	2	2
 Engine.newton	2	2
-Engine.objective	6	6
+Engine.objective	9	9
 Engine.phase!	2	2
 Engine.potential!	2	2
 Engine.predictor	3	3
+Engine.root	2	2
 Engine.roots	2	2
 Engine.secant	2	2
 Engine.Γx	10	6
