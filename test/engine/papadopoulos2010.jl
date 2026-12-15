@@ -139,10 +139,11 @@ end
 
     reference = Dict(REFERENCES)["two_bare_wires"]
     input = Engine.CoaxialInput(reference, formulation.options)
-    buffers = Engine.initialize_buffers(formulation, reference, input)
-    media = reference.earth.layers
+    state = Engine.init(reference, formulation,
+        LineCableModels.ComputationOptions(Engine.LCMBackend, typeof(formulation)))
+    (; buffers, media) = state
     s = complex(0.0, 2π * 50.0)
-    Engine.to_buffer!(formulation, buffers, input, media, 50.0, reference.temperature)
+    Engine.to_buffer!(state, 50.0, media)
     formula = formulation.earth_impedance.earth
     Engine.to_buffer!(formula, buffers, input, media, s)
     formula(Val(:Z), 1, 1, buffers, input, media, s)

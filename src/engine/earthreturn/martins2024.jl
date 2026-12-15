@@ -61,7 +61,7 @@ order of a mixed pair.
 Formula(::Val{:martins2024})
 
 defaults(::Type{Formula{:martins2024}}) = (integral = integrate => :quad, Γ = ())
-source_wavenumber(formula::Formula{:martins2024}) = formula.options.Γ
+Γx(formula::Formula{:martins2024}) = formula.options.Γ
 domain(::Formula{:martins2024}) = (;)
 
 validate(formula::Formula{:martins2024}, ::typeof(impedance!)) = formula

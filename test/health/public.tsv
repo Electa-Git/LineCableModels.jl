@@ -127,6 +127,7 @@ Engine.AbstractSemiconAdmittance
 Engine.AbstractShunt
 Engine.CoaxialFormulation
 Engine.CoaxialInput
+Engine.Computation
 Engine.EarthProperties
 Engine.EarthReturn
 Engine.FEM
@@ -154,6 +155,7 @@ Engine.factorize!
 Engine.from_buffer
 Engine.i0m1
 Engine.impedance!
+Engine.init
 Engine.initialize_buffers
 Engine.integrate
 Engine.modal!
@@ -164,12 +166,12 @@ Engine.reductions
 Engine.root
 Engine.roots
 Engine.secant
-Engine.solve
 Engine.solve!
-Engine.source_wavenumber
+Engine.step!
 Engine.to_buffer!
 Engine.transposition!
 Engine.velocity
+Engine.Γx
 Engine.Λ
 Engine.ε₀
 Engine.μ₀

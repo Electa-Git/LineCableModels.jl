@@ -111,10 +111,11 @@ end
         earth_admittance = :wise1948 => (Γ = 1e-3im,))
     @test_throws ArgumentError CoaxialFormulation(
         earth_admittance = :wise1948 => (integral = (rtol = -1.0,),))
-    buffers = Engine.initialize_buffers(formulation, reference, input)
-    media = reference.earth.layers
+    state = Engine.init(reference, formulation,
+        LineCableModels.ComputationOptions(Engine.LCMBackend, typeof(formulation)))
+    (; buffers, media) = state
     s = complex(0.0, 2π * 50.0)
-    Engine.to_buffer!(formulation, buffers, input, media, 50.0, reference.temperature)
+    Engine.to_buffer!(state, 50.0, media)
     formula = formulation.earth_admittance.air
     formula(Val(:P), 1, 1, buffers, input, media, s)
     formula(Val(:P), 1, 2, buffers, input, media, s)

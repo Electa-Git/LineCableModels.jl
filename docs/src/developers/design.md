@@ -363,23 +363,29 @@ a parametric study, calls it per point, never the reverse. Its steps are fixed.
 6. `initialize_buffers(formulation, problem, input)`: every array once, before the loop.
 7. `validate(buffers.earth.equivalent, formulation.equivalent_earth, problem.frequencies)`: one
    warning if the equivalent earth has nonpositive resistivity at any frequency.
-8. `solve`, by the formulation. A formulation without modes runs the loop `solve!` over the
-   frequencies, and a formulation with modes the loop of the modes below.
-9. `LineParameters` from the filled arrays, validated once, or with modes a
-   `PropagationParameters`.
+8. `Computation(problem, input, formulation, buffers, options)`: the state of the computation,
+   with the destinations of its record. With modes, it also holds the tracking of the modes
+   and the flags of the frequencies where they form the pair, and the constructor computes
+   the eigenpairs of ``\mathbf Y \mathbf Z`` at the first frequency.
+9. `solve!(state)`: `step!(state)` at each frequency in order, then `LineParameters` from the
+   filled arrays, validated once, or with modes a `PropagationParameters`.
 
-At each frequency the loop runs these steps in order.
+`compute` of `LCMBackend` is `solve!(init(problem, formulation, options))`, and `init` runs
+the steps 1 to 8. The functions `init`, `solve!` and `step!` are those of CommonSolve.jl.
 
-1. `to_buffer!` of the formulation, which fills the admittivity and the impedivity of every
-   region. The equivalent earth of the frequency is read from the buffers.
+At each frequency the step of a formulation without modes runs these steps in order.
+
+1. `to_buffer!(state, f, media)`, which sets the frequency of the state and fills the
+   admittivity and the impedivity of every region. The equivalent earth of the frequency is
+   read from the buffers.
 2. In the same call, the series matrix inside each cable, by the loop recursion of the
    surface impedances.
 3. In the same call, the potential matrix inside each cable, by the series chain of the layers.
 4. The point of the prescribed wave: the longitudinal wavenumber of the option `Γ` of the
    earth formulas, and the transverse wavenumber of each medium.
-5. The method of `solve!` on the matrices of one frequency, at that point.
+5. The state called at that point, `state(Z, Y)`, on the matrices of the frequency.
 
-That method runs these steps in order. It does not change `Zin` and `Pin`.
+That call runs these steps in order. It does not change `Zin` and `Pin`.
 
 1. `to_buffer!` of each distinct formula, then `impedance!` and `potential!` of the
    formulation, which fill `Zg` and `Pg` pair by pair.
@@ -388,23 +394,28 @@ That method runs these steps in order. It does not change `Zin` and `Pin`.
 4. `Y = s P⁻¹` from the reduced potential matrix.
 5. The ideal transposition, when selected.
 
-After the first call, the loop of a computation in `Float64` does not allocate. Each LU
-decomposition writes its row interchanges into the pivots of the buffers, and the test of
-the loop measures zero bytes.
+After `init`, a computation of the coaxial formulation in `Float64` allocates in two places:
+the record that `solve!` returns, and the tracking of the modes at each frequency. On a line
+with reductions, the ideal transposition or more than one earth formula, `modal!` also builds
+`Y` and its inverse at each point. The loop of the steps of each formula without modes, both
+methods of `to_buffer!`, `state(Z, Y)` and, on the other lines, both methods of `modal!`
+write into the arrays that `init` allocated, and a test measures zero bytes for each. Each LU
+decomposition writes its row interchanges into the pivots of the buffers. `solve!` of every path, with modes or
+without, is free of runtime dispatch, which `JET.@test_opt` tests.
 
 ### Loop of the modes
 
 With a formula in the slot `modes`, the line is computed in its modes. A mode is a root
 ``\Gamma^2`` of the modal equation
 ``\det(\mathbf Z(\Gamma_x) - \Gamma^2 \mathbf Y(\Gamma_x)^{-1}) = 0``, with its current
-vector. The loop runs over the frequencies in order, and `predictor` returns each mode at
-the next frequency from its accepted points.
+vector. The loop runs over the frequencies in order, one `step!` for each with its halvings,
+and `predictor` returns each mode at the next frequency from its accepted points.
 
-- Under a prescription, by the earth formulas of the coaxial formulation or by the option
-  `Γ` of `FEM`, the modes of a frequency are the eigenpairs of ``\mathbf Y \mathbf Z`` at
-  the prescribed point. They are put in the order of the predicted ones by the formula of
+- Under a prescribed ``\Gamma_x``, by the earth formulas of the coaxial formulation or by the
+  option `Γ` of `FEM`, the modes of a frequency are the eigenpairs of ``\mathbf Y \mathbf Z``
+  at that ``\Gamma_x``. They are put in the order of the predicted ones by the formula of
   the slot.
-- Without a prescription, the root of each mode is a zero of the modal matrix of the
+- Where none is prescribed, the root of each mode is a zero of the modal matrix of the
   formulation, which `modal!` writes. `root` seeks it from the predictor of the mode by the
   secant method on the coaxial formulation. On `FEM` it uses the Newton method, because each
   run also returns the derivative in ``\Gamma^2``. The formula of the slot is `:fan2009`,
@@ -414,14 +425,15 @@ The loop accepts a step where each mode lies within `step_rtol` of its predictor
 root satisfies the modal equation within `rtol` of its terms. Otherwise it halves the step
 of the mode, at most `max_halvings` times. A search uses at most `max_evals` evaluations of
 the modal matrix. At the frequencies where the accepted modes form the line, a method of
-`solve!` returns ``\mathbf Z`` and ``\mathbf Y`` from the roots, the vectors and their
+`phase!` returns ``\mathbf Z`` and ``\mathbf Y`` from the roots, the vectors and their
 residues, and `nothing` at a frequency where they do not.
 
 The controls are options of the backend, with the defaults of each: `max_evals` 40 on both,
 `rtol` ``10^{-10}`` in process and ``10^{-5}`` under Gmsh, `step_rtol` 0.25 on both,
 and `max_halvings` 12 in process and 4 under Gmsh. Unlike the loop of a
-formulation without modes, the loop of the modes allocates: each eigendecomposition and each
-search builds its arrays.
+formulation without modes, the loop of the modes allocates at each frequency. Its stops, each
+eigendecomposition and its matching, each search and the test of acceptance build their
+arrays.
 
 ### Buffers and tool levels
 
@@ -478,8 +490,9 @@ the `MethodError` of the first call.
 The methods of the extension read the engine's problem, the laws of `FEM` and the reduction
 plan of `reductions`. From the data model they read the placed regions, their cross-sections
 and the curves of their outlines. It defines the methods of `defaults` and `compute` of
-`GmshBackend` for `FEM` and for `FEM` with modes, and the methods of `to_buffer!`, `solve!`
-and `modal!` for `FEM` that the loop of the modes calls.
+`GmshBackend` for `FEM` and for `FEM` with modes, the constructor of `Computation` and the
+`solve!` of `FEM`, and the methods of `to_buffer!` and `modal!`, and the call of the state at a
+point, for `FEM` that the loop of the modes calls.
 
 Its files follow the steps of the computation. In `options.jl`, the record is validated and
 the table of native controls is defined. In `model.jl`, the field model of a problem is
@@ -488,8 +501,8 @@ the Gmsh geometry is built through `draw`, and `physical.geo` is written. In `me
 native processes are run, `options.workers` at once, and a mesh is checked. In `getdp.jl`, the model data are written and the run directory of a
 computation is prepared. The samples of the computation are run there: each sample is one
 mesh by Gmsh and one solve by GetDP, whose primitive matrices are then read. In `result.jl`,
-the run directory of a problem is named, and its method of `solve!` meshes, solves and
-reduces the samples of a run. `modal.jl` contains the `compute` of `FEM` with modes and the
+the run directory of a problem is named, and the state called on a batch of samples meshes,
+solves and reduces them. `modal.jl` contains the `compute` of `FEM` with modes and the
 methods of the loop of the modes. The result is built by the two `compute` methods.
 
 The native sources under `getdp/` are the library of the field problem: eleven GetDP files

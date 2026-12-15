@@ -48,12 +48,11 @@ Engine.modal!	4	3
 Engine.modes	2	2
 Engine.newton	2	2
 Engine.objective	6	6
+Engine.phase!	2	2
 Engine.potential!	2	2
 Engine.predictor	3	3
 Engine.roots	2	2
 Engine.secant	2	2
-Engine.solve	2	2
-Engine.solve!	5	5
-Engine.source_wavenumber	10	6
-Engine.to_buffer!	7	5
+Engine.to_buffer!	7	4
+Engine.Γx	10	6
 Engine.Λ	5	1

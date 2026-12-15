@@ -13,10 +13,11 @@ function directory(problem::LineParametersProblem)
 end
 
 """
-$(TYPEDSIGNATURES)
+    (state::Computation)(Z, Y, samples)
+    (state::Computation)(Z, Y)
 
-Compute the series impedances and shunt admittances of `model` at `samples` on the run
-directory at `path`, which `directory` prepares, in its Gmsh session. Mesh the samples with
+Compute the series impedances and shunt admittances of the model of `state` at `samples` on
+its run directory, which `directory` prepares, in its Gmsh session. Mesh the samples with
 `run_gmsh`, solve them with `run_getdp`, and read their primitive matrices with
 `post_process!`. Then apply the bundle and Kron reductions to the primitive matrices of each
 sample. Compute the shunt admittance from the reduced potential coefficient:
@@ -28,31 +29,38 @@ Y = P_{\\mathrm{r}}^{-1},
 where ``P_{\\mathrm{r}}`` is the reduced potential coefficient \\[Ω·m\\]. Apply the ideal
 transposition to both result matrices when selected.
 
+Called with the matrices of one frequency, the state computes one sample: the regular
+finite-element computation of its frequency at the longitudinal wavenumber in its buffers,
+with the earth of its media. The native files compute the transverse wavenumbers of that
+sample.
+
 # Arguments
 
-- `Z`: destination for the series impedances in \\[Ω/m\\], by row, column, and sample.
+- `state`: computation by finite elements. Its buffers have:
+  - `trace`: destinations for the primitive `Z` \\[Ω/m\\] and `P` \\[m/F\\] by terminal. The
+    traced `P` is ``s`` times the `P` of `primitives`, with ``s = \\mathrm{j} 2 \\pi f``.
+  - `primitives`: destinations for the primitive matrices `Z` \\[Ω/m\\] and `P` \\[Ω·m\\] of
+    the run, by terminal and by sample. The reductions overwrite them.
+  - `directory`: the run directory of the computation.
+  - `M_r`, `M_ee`, `M_ke`, `M_ek`, `identity`, and `pivots`: the arrays of
+    [`eliminate!`](@ref) and the inversion of ``P_{\\mathrm{r}}``.
+- `Z`: destination for the series impedances in \\[Ω/m\\], by row, column, and sample, or
+  of the one frequency.
 - `Y`: destination shunt admittances \\[S/m\\], in the same order.
-- `trace`: destinations for the primitive `Z` \\[Ω/m\\] and `P` \\[m/F\\] by terminal. The
-  traced `P` is ``s`` times the `P` of `primitives`, with ``s = \\mathrm{j} 2 \\pi f``.
-- `primitives`: destinations for the primitive matrices `Z` \\[Ω/m\\] and `P` \\[Ω·m\\] of the
-  run, by terminal and by sample. The reductions overwrite them.
-- `path`: the run directory of the computation.
 - `samples`: the samples of the run. A sample has the frequency `f` \\[Hz\\] and the
   longitudinal wavenumber `Γ` \\[1/m\\]. It also has the equivalent earth `earth` and the
   transverse wavenumbers `κ`, `()` here.
-- `model`: field model with the problem and terminal order.
-- `formulation`: material laws and reduction controls.
-- `buffers`: preallocated `M_r`, `M_ee`, `M_ke`, `M_ek`, `identity`, and `pivots` arrays
-  of [`eliminate!`](@ref) and the inversion of ``P_{\\mathrm{r}}``.
-- `options`: mesh, solver and concurrency controls, and the selection of the trace.
 
 # Returns
 
 - `Z`, with computed entries. Also fill `Y` and the selected trace arrays.
 """
-function solve!(Z::AbstractArray{Complex{T}, 3}, Y::AbstractArray{Complex{T}, 3}, trace,
-        primitives, path::AbstractString, samples, model::FieldModel{T}, formulation::FEM,
-        buffers, options::ComputationOptions{GmshBackend}) where {T <: Real}
+function (state::Computation{<:FEM, T})(Z::AbstractArray{Complex{T}, 3},
+        Y::AbstractArray{Complex{T}, 3}, samples) where {T <: Real}
+    (; formulation, buffers, options) = state
+    (; trace, primitives) = buffers
+    model = state.input
+    path = buffers.directory
     meshes = run_gmsh(path, model, samples, options)
     run_getdp(path, meshes, options)
     post_process!(primitives, path, model, meshes, options)

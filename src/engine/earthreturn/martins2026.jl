@@ -239,7 +239,7 @@ Return the declared options of the earth-return formula `Formula{:martins2026}`.
 function defaults(::Type{Formula{:martins2026}})
     return (integral = integrate => :quad, Γ = ())
 end
-source_wavenumber(formula::Formula{:martins2026}) = formula.options.Γ
+Γx(formula::Formula{:martins2026}) = formula.options.Γ
 
 """
 $(TYPEDSIGNATURES)

@@ -120,3 +120,19 @@ file = "ext/LineCableModelsGmshExt/geometry.jl"
 text = "Two arcs that leave a tangent contact on the same side enclose a cusp."
 kind = "misfire"
 reason = "The rule read a sentence-initial count as a lead-in to a list, but the sentence defines a cusp, which two arcs enclose by the geometry of a tangent contact, and no enumeration follows it."
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.VerbTricolon"
+file = "ext/LineCableModelsGmshExt/LineCableModelsGmshExt.jl"
+text = "`buffers`: the arrays of [`eliminate!`](@ref), the equivalent earth of each frequency under `earth`, and the run directory"
+kind = "misfire"
+reason = "The rule read a colon followed by three comma-separated phrases as a series of verb phrases, but the text is the field entry of `buffers` listing three noun phrases (the arrays, the equivalent earth, the run directory), and no verb is in the series."
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.VerbTricolon"
+file = "docs/build/reference.html"
+text = "buffers: the arrays of eliminate!, the equivalent earth of each frequency under earth, and the run directory"
+kind = "misfire"
+reason = "The rule read the plural noun arrays as a third-person verb and the series after the colon as three verb phrases, but the text lists three noun phrases opened by the (the arrays of eliminate!, the equivalent earth of each frequency under earth, the run directory), with no verb in it."

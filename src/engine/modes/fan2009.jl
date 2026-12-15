@@ -102,7 +102,8 @@ function (::Formula{:fan2009})(A, predicted::Eigen, s)
     for c in 1:n
         match[matching[c + 1]] = c
     end
-    values = E.values[match]
+    # The eigenvalues of a Hermitian `A` come real from `eigen`, and the pairs are complex.
+    values = complex(E.values[match])
     vectors = V[:, match]
     # The groups of coalescent eigenvalues, as connected components.
     rotated = copy(vectors)

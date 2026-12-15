@@ -452,20 +452,9 @@ end
         for (name, (v, σ, which)) in pairs(inputs) if 2 in which)...)
         problem = last(cases(; sources...)[2])
         input = Engine.CoaxialInput(problem, formulation.options)
-        buffers = Engine.initialize_buffers(formulation, problem, input)
-        n = length(input.cable)
-        c = length(input.radius)
-        m = length(input.kept)
-        nf = length(problem.frequencies)
-        Z = Array{Complex{Measurement{Float64}}, 3}(undef, m, m, nf)
-        Y = Array{Complex{Measurement{Float64}}, 3}(undef, m, m, nf)
-        trace = (Zin = Array{Complex{Measurement{Float64}}, 3}(undef, n, n, nf),
-            Pin = Array{Complex{Measurement{Float64}}, 3}(undef, n, n, nf),
-            Zg = Array{Complex{Measurement{Float64}}, 3}(undef, c, c, nf),
-            Pg = Array{Complex{Measurement{Float64}}, 3}(undef, c, c, nf))
         options = LineCableModels.ComputationOptions(Engine.LCMBackend, typeof(formulation); trace = true)
-        JET.@test_opt target_modules=(LineCableModels,) Engine.solve!(
-            Z, Y, trace, problem, input, formulation, buffers, options)
+        state = Engine.init(problem, formulation, options)
+        JET.@test_opt target_modules=(LineCableModels,) Engine.solve!(state)
         # The check reads the nominal values of an uncertain problem.
         given = @inferred Engine.domain(problem, formulation.options)
         tubes = @inferred Engine.domain(input, problem)

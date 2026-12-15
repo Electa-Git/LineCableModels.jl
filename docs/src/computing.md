@@ -39,7 +39,7 @@ of the slot are:
 | `resistivity` | `Resistivity` | `:linear` | | resistivity of the conductors at the temperature |
 | `earth_properties` | `EarthProperties` | `:constant` | `:alipio2014`, `:cigre2019`, `:datsios2019`, `:longmire1975`, `:messier1985`, `:portela1999`, `:scott1967`, `:visacro1987`, `:visacro2012` | properties of each earth layer |
 | `equivalent_earth` | `EarthProperties` | `:bottommost` | `:martins2020`, `:xue2021` | equivalent earth of the layers below the air |
-| `modes` | `Modes` | none, `()` | `:chrysochos2014`, `:fan2009`, `:vieira2026`, `:wedepohl1996` | continuation of the modes from one frequency to the next |
+| `modes` | `Modes` | none, `()` | `:chrysochos2014`, `:fan2009`, `:vieira2026`, `:wedepohl1996` | tracking of the modes from one frequency to the next |
 
 An earth slot contains three formulas, one under each key:
 
@@ -175,8 +175,8 @@ the following steps:
 7. Computation of the admittance `Y = s P⁻¹` from the reduced potential matrix `P`.
 8. Ideal transposition of `Z` and `Y`, when `transposition` is `true`.
 
-The same steps are given in the docstring of `solve!`, in the
-[Matrix formulation](theory/matrix.md) page.
+The same steps are given in the docstrings of `step!` and of the computation called at a
+point, in the [Matrix formulation](theory/matrix.md) page.
 
 ## Results
 
@@ -279,7 +279,7 @@ At that root, the imaginary part of `Γ²` over the square of the propagation co
 earth is below −2.5. A mode
 without net current, such as the odd mode of a symmetric pair, is a mode of the line, with its
 field confined between the conductors. The test is stated in the docstring of the method of
-`solve!` on the solved modes.
+`phase!` on the solved modes.
 
 [`LCMBackend`](@ref) reads four controls of the loop. They are options of a formulation with
 modes, and a computation without modes refuses them as unknown options:

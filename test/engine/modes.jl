@@ -1,3 +1,4 @@
+using JET
 using LinearAlgebra: Diagonal, Eigen, diag, dot, eigen, norm, normalize, opnorm, svdvals
 
 @testset "Modes" begin
@@ -90,18 +91,18 @@ using LinearAlgebra: Diagonal, Eigen, diag, dot, eigen, norm, normalize, opnorm,
     @test isapprox(solved.parameters.Z[:, :, 1], plain.Z[:, :, 1]; rtol = 1e-6)
     @test isapprox(solved.parameters.Y[:, :, 1], plain.Y[:, :, 1]; rtol = 1e-6)
     # Each solved Γ is a root of the modal equation: the modal matrix at Γx = Γ is singular.
-    input = Engine.CoaxialInput(overhead, formulation.options)
-    buffers = Engine.initialize_buffers(formulation, overhead, input)
+    state = Engine.init(overhead, formulation,
+        LineCableModels.ComputationOptions(Engine.LCMBackend, typeof(formulation)))
+    (; buffers) = state
     M = Matrix{ComplexF64}(undef, 2, 2)
     for k in (11, 51, 91)
         f = overhead.frequencies[k]
-        media = (first(overhead.earth.layers), buffers.earth.equivalent[k])
-        Engine.to_buffer!(formulation, buffers, input, media, f, overhead.temperature)
+        Engine.to_buffer!(state, f, (
+            first(overhead.earth.layers), buffers.earth.equivalent[k]))
         for Γ in solved.roots.Γ[:, k]
             buffers.Γx[] = Γ
             buffers.earth.κ .= sqrt.(buffers.earth.ẑ .* buffers.earth.ŷ .- Γ^2)
-            Engine.modal!(formulation, M, buffers, input, media, im * 2π * f,
-                LineCableModels.ComputationOptions(Engine.LCMBackend, typeof(formulation)))
+            Engine.modal!(state, M)
             σ = svdvals(M)
             @test σ[end] <= 1e-8 * σ[1]
         end
@@ -241,6 +242,14 @@ using LinearAlgebra: Diagonal, Eigen, diag, dot, eigen, norm, normalize, opnorm,
     @test all(isnan, lost.roots.Γ) && all(isnan, lost.roots.Ti)
     @test all(isnan, alpha(lost)) && all(isnan, beta(lost)) && all(isnan, velocity(lost))
     @test isempty(lost.parameters.frequencies)
+    # The loop of the modes is free of runtime dispatch, with Γ solved and under a
+    # prescribed Γ with each formula of the modes.
+    for formulation in (formulation,
+        (CoaxialFormulation(; point..., modes = id) for id in Engine.Modes.FORMULAS)...)
+        options = LineCableModels.ComputationOptions(Engine.LCMBackend, typeof(formulation))
+        JET.@test_opt target_modules=(LineCableModels,) Engine.solve!(
+            Engine.init(overhead, formulation, options))
+    end
     # The controls of the loop are options of a computation with modes alone, and `trace` of
     # every computation. A computation without modes refuses each control as an unknown
     # option.

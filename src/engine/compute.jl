@@ -33,9 +33,9 @@ function admittivity(layer::Union{EarthLayer, EquivalentEarthLayer}, s::Complex)
     return admittivity(layer.rho, layer.eps_r, s)
 end
 
-source_wavenumber(::Tuple{}, s::Complex) = zero(s)
-source_wavenumber(Γ::Number, ::Complex) = Γ
-function source_wavenumber(medium::EarthLayer, s::Complex)
+Γx(::Tuple{}, s::Complex) = zero(s)
+Γx(Γ::Number, ::Complex) = Γ
+function Γx(medium::EarthLayer, s::Complex)
     sqrt(s * (μ₀ * medium.mu_r) * admittivity(medium, s))
 end
 
@@ -78,7 +78,7 @@ function to_buffer!(formulation::Union{CoaxialFormulation, FEM}, buffers, media:
     # The air and the equivalent earth are of two types: the map compiles each medium's call.
     earth.ŷ .= map(medium -> admittivity(medium, s), media)
     earth.ẑ .= map(medium -> s * (μ₀ * medium.mu_r), media)
-    buffers.Γx[] = source_wavenumber(source_wavenumber(formulation), s)
+    buffers.Γx[] = Γx(Γx(formulation), s)
     earth.κ .= sqrt.(earth.ẑ .* earth.ŷ .- buffers.Γx[]^2)
     return buffers
 end
@@ -335,6 +335,57 @@ function (::Union{AbstractInsulationImpedance, AbstractShunt})(
 end
 
 """
+$(TYPEDEF)
+
+The state of a computation of line parameters, from [`init`](@ref) to the record that
+[`solve!`](@ref) returns. It holds the problem with its numerical input, the formulation with
+the options of the computation, the buffers, and the destinations of the record. It is at one
+point, which [`to_buffer!`](@ref) sets: the frequency `f` with its media, and the longitudinal
+and the transverse wavenumbers in the buffers. [`step!`](@ref) computes the next frequency of the
+problem.
+
+Called with two destinations, `state(Z, Y)`, the state writes the series impedances and the
+shunt admittances at its point.
+
+$(TYPEDFIELDS)
+"""
+mutable struct Computation{
+    F <: AbstractFormulation, T <: Real, P, O, I, B, A, R, Q, V, C, M}
+    "Formulation of the computation."
+    const formulation::F
+    "Cable system, earth, temperature, and frequencies."
+    const problem::P
+    "Backend controls."
+    const options::O
+    "Numerical input of the formulation: the cable geometry or the field model."
+    const input::I
+    "Preallocated arrays of the formulation."
+    const buffers::B
+    "Series impedances of the record \\[Ω/m\\], by row, column, and frequency."
+    const Z::A
+    "Shunt admittances of the record \\[S/m\\], in the same order."
+    const Y::A
+    "Arrays of the trace of the record, empty where the option `trace` is not set."
+    const trace::R
+    "Roots `Γ` \\[1/m\\] and current vectors `Ti` of the modes by frequency, `()` without modes."
+    const roots::Q
+    "Whether the modes form the pair at each frequency, `()` without modes."
+    const valid::V
+    """
+    The tracking of the modes from one frequency to the next, `()` without modes: the
+    eigenpairs of `Y Z` at the last frequency, the last accepted points of each mode, and
+    whether the loop accepted each mode there.
+    """
+    const eigentracking::C
+    "Index of the last frequency of the problem computed, 0 before the first."
+    k::Int
+    "Frequency of the point \\[Hz\\]."
+    f::T
+    "The air and the equivalent earth at `f`."
+    media::M
+end
+
+"""
 $(TYPEDSIGNATURES)
 
 Fill the admittivity and the impedivity of every region at one frequency, the terms
@@ -360,25 +411,28 @@ each field is the result of one solve.
 Then write the matrices inside the cables, `Zin` by [`impedance!`](@ref) of the internal and
 insulation impedances and `Pin` by [`potential!`](@ref) of the shunt.
 
+The materials are at the temperature of the problem.
+
 # Arguments
 
-- `formulation`: coaxial formulation, with its material laws and the orders of its formulas.
-- `buffers`: computation arrays with the records `conductor`, `insulation`, `dielectric` and
-  `earth`, and the interiors.
-- `input`: numerical cable geometry.
-- `media`: the air and the equivalent earth at the frequency.
+- `state`: computation of the coaxial formulation, with the records `conductor`,
+  `insulation`, `dielectric` and `earth` and the interiors in its buffers.
 - `f`: frequency \\[Hz\\].
-- `θ`: temperature \\[°C\\].
+- `media`: the air and the equivalent earth at the frequency.
 
 # Returns
 
-- `buffers`, with the admittivity \\[S/m\\] and the impedivity \\[Ω/m\\] of every record, the
-  image matrices of the interiors, and `Zin` \\[Ω/m\\] and `Pin` \\[m/F\\] filled.
+- `state`, at the frequency `f` and the `media`. Its buffers have the admittivity \\[S/m\\]
+  and the impedivity \\[Ω/m\\] of every record, the image matrices of the interiors, and
+  `Zin` \\[Ω/m\\] and `Pin` \\[m/F\\] filled.
 """
-function to_buffer!(
-        formulation::CoaxialFormulation, buffers, input::CoaxialInput{T}, media,
-        f, θ) where {T <: Real}
+function to_buffer!(state::Computation{<:CoaxialFormulation, T}, f::Real,
+        media::Tuple) where {T <: Real}
+    (; formulation, buffers, input) = state
     (; conductor, insulation, dielectric) = buffers
+    θ = state.problem.temperature
+    state.f = f
+    state.media = media
     s = Complex{T}(im * (2 * π * f))
     for i in eachindex(conductor.ŷ)
         conductor.ŷ[i] = admittivity(formulation, input.material[i], f, θ)
@@ -498,72 +552,57 @@ function to_buffer!(
     # The matrices inside the cables at the frequency.
     impedance!(internal_impedance, insulation_impedance, buffers.Zin, buffers, input)
     potential!(shunt, buffers.Pin, buffers, input, s)
-    return buffers
+    return state
 end
 
 """
 $(TYPEDSIGNATURES)
 
-Write the series impedances and shunt admittances at every frequency of the problem. At each
-frequency ``f`` \\[Hz\\], fill the terms of every region, the point of the prescribed wave and
-the matrices inside the cables by [`to_buffer!`](@ref). The method on the matrices of one
-frequency writes the frequency at that point.
+Compute the next frequency of the problem. Fill the terms of every region, the point of the
+prescribed wave and the matrices inside the cables at that frequency by
+[`to_buffer!`](@ref). Then write the series impedances and the shunt admittances at that
+point into the arrays of the record, and under the option `trace` the intermediate matrices.
 
 # Arguments
 
-- `Z`: destination series-impedance array, indexed by row, column, and frequency \\[Ω/m\\].
-- `Y`: destination shunt-admittance array in the same order \\[S/m\\].
-- `trace`: destinations for `Z`, `Zin`, `Zg` \\[Ω/m\\] and `P`, `Pin`, `Pg` \\[m/F\\] at each
-  frequency.
-- `problem`: cable system, earth, temperature, and frequencies.
-- `input`: numerical cable geometry and reduction indices.
-- `formulation`: formulas and formulation controls.
-- `buffers`: preallocated material, matrix, and formula arrays.
-- `options`: computation controls. The intermediate matrices copied before assembly are
-  selected by the option `trace`.
+- `state`: computation of the coaxial formulation without modes.
 
 # Returns
 
-- `Z`, with computed entries \\[Ω/m\\]. The method also fills `Y` and the selected trace
-  arrays.
+- `state`, with `k` the index of the frequency.
 """
-function solve!(
-        Z::AbstractArray{Complex{T}, 3}, Y::AbstractArray{Complex{T}, 3}, trace::NamedTuple,
-        problem::LineParametersProblem{T}, input::CoaxialInput{T},
-        formulation::CoaxialFormulation, buffers,
-        options::ComputationOptions
-) where {T <: Real}
+function step!(state::Computation{<:CoaxialFormulation{Tuple{}}})
+    (; problem, input, buffers, Z, Y, trace, options) = state
     (; earth, Zin, Pin, Zg, Pg) = buffers
-    for (k, f) in enumerate(problem.frequencies)
-        s = Complex{T}(im * (2 * π * f))
-        media = (first(problem.earth.layers), earth.equivalent[k])
-        # The frequency fills the media, the point of the prescribed wave, the interiors and the
-        # matrices inside the cables.
-        to_buffer!(formulation, buffers, input, media, f, problem.temperature)
-        solve!(view(Z,:,:,k), view(Y,:,:,k), formulation, buffers, input, media, s, options)
-        if options.trace
-            copyto!(view(trace.Zin,:,:,k), Zin)
-            copyto!(view(trace.Pin,:,:,k), Pin)
-            copyto!(view(trace.Zg,:,:,k), Zg)
-            copyto!(view(trace.Pg,:,:,k), Pg)
-            # The conductor matrices before the reductions, which overwrite them in the buffers.
-            for j in eachindex(input.cable), i in eachindex(input.cable)
+    k = state.k += 1
+    # The frequency fills the media, the point of the prescribed wave, the interiors and the
+    # matrices inside the cables.
+    to_buffer!(state, problem.frequencies[k],
+        (first(problem.earth.layers), earth.equivalent[k]))
+    state(view(Z,:,:,k), view(Y,:,:,k))
+    if options.trace
+        copyto!(view(trace.Zin,:,:,k), Zin)
+        copyto!(view(trace.Pin,:,:,k), Pin)
+        copyto!(view(trace.Zg,:,:,k), Zg)
+        copyto!(view(trace.Pg,:,:,k), Pg)
+        # The conductor matrices before the reductions, which overwrite them in the buffers.
+        for j in eachindex(input.cable), i in eachindex(input.cable)
 
-                trace.Z[i, j, k] = Zin[i, j] + Zg[input.cable[i], input.cable[j]]
-                trace.P[i, j, k] = Pin[i, j] + Pg[input.cable[i], input.cable[j]]
-            end
+            trace.Z[i, j, k] = Zin[i, j] + Zg[input.cable[i], input.cable[j]]
+            trace.P[i, j, k] = Pin[i, j] + Pg[input.cable[i], input.cable[j]]
         end
     end
-    return Z
+    return state
 end
 
 """
-$(TYPEDSIGNATURES)
+    (state::Computation)(Z, Y)
 
-Write the series impedances and shunt admittances of one frequency at the point that
-`buffers` holds: the longitudinal wavenumber `Γx` and the transverse wavenumber `earth.κ` of
-each medium. Write the terms of each formula into its block, and write the earth-return
-matrices. The conductor matrices are their sums with the matrices inside the cables,
+Write the series impedances and shunt admittances of the frequency of `state` at the point
+in its buffers: the longitudinal wavenumber `Γx` and the transverse wavenumber
+`earth.κ` of each medium. Write the terms of each formula into its block, and write the
+earth-return matrices. The conductor matrices are their sums with the matrices inside the
+cables,
 
 ```math
 Z_{ij} = Z_{\\mathrm{in}, ij} + Z_{g, c_i c_j}, \\qquad
@@ -577,33 +616,30 @@ admittance is
 Y = s P_{\\mathrm{r}}^{-1},
 ```
 
-where ``P_{\\mathrm{r}}`` is the reduced potential matrix \\[m/F\\]. Apply the ideal
-transposition after reduction when selected.
+where ``P_{\\mathrm{r}}`` is the reduced potential matrix \\[m/F\\] and
+``s = \\mathrm{j} 2 \\pi f`` the complex frequency \\[1/s\\]. Apply the ideal transposition
+after reduction when selected.
 
 The method does not change `Zin` and `Pin`, which depend on the frequency alone. It can be
-called at any number of points of one frequency, and that frequency need not be one of a
+called at any number of points of one frequency, and that frequency need not be one of the
 problem.
 
 # Arguments
 
+- `state`: computation of the coaxial formulation, at its frequency with `Zin` \\[Ω/m\\] and
+  `Pin` \\[m/F\\] filled and the point set.
 - `Z`: destination series-impedance matrix \\[Ω/m\\].
 - `Y`: destination shunt-admittance matrix \\[S/m\\].
-- `formulation`: formulas and formulation controls.
-- `buffers`: computation arrays of the frequency, with `Zin` \\[Ω/m\\] and `Pin` \\[m/F\\] filled
-  and the point set.
-- `input`: numerical cable geometry and reduction indices.
-- `media`: the air and the equivalent earth at the frequency.
-- `s`: complex frequency, `j 2π f`, in \\[1/s\\].
-- `options`: computation controls, none of which is used by the coaxial formulas.
 
 # Returns
 
 - `Z`, with computed entries \\[Ω/m\\]. The method also fills `Y`.
 """
-function solve!(Z::AbstractMatrix{Complex{T}}, Y::AbstractMatrix{Complex{T}},
-        formulation::CoaxialFormulation, buffers, input::CoaxialInput{T}, media,
-        s, options) where {T <: Real}
+function (state::Computation{<:CoaxialFormulation, T})(Z::AbstractMatrix{Complex{T}},
+        Y::AbstractMatrix{Complex{T}}) where {T <: Real}
+    (; formulation, buffers, input, media) = state
     (; Zin, Pin, Zg, Pg, M_r, M_ee, M_ke, M_ek, identity, pivots) = buffers
+    s = Complex{T}(im * (2 * π * state.f))
     # The map compiles each call over the tuple of formulas, where foreach's fold dispatches at run time.
     map(formula -> to_buffer!(formula, buffers, input, media, s),
         formulation.formulas)
@@ -630,10 +666,45 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Validate the problem for the formulation and its formulas, build numerical input and
-buffers, and return the line parameters found by [`solve`](@ref). Before it, warn once for
-each quantity whose values in the computation lie outside the [`domain`](@ref) of a formula
-of the formulation.
+Validate the problem for the coaxial formulation and its formulas, and return its computation
+before the first frequency, with its numerical input, its buffers and the destinations of its
+record. Before it, warn once for each quantity whose values in the computation lie outside
+the [`domain`](@ref) of a formula of the formulation.
+
+# Arguments
+
+- `problem`: cable system, earth, temperature, and frequencies.
+- `formulation`: coaxial formulas and formulation controls.
+- `options`: backend controls.
+
+# Returns
+
+- A [`Computation`](@ref).
+
+# Errors
+
+- Throws the errors of [`validate(problem, formulation)`](@ref validate),
+  the [`CoaxialInput`](@ref) constructor, [`validate(input, formulation)`](@ref validate),
+  [`validate(input, formulation, problem)`](@ref validate), and the constructor of
+  [`Computation`](@ref).
+"""
+function init(problem::LineParametersProblem, formulation::CoaxialFormulation,
+        options::ComputationOptions{LCMBackend})
+    validate(problem, formulation)
+    input = CoaxialInput(problem, formulation.options)
+    validate(input, formulation)
+    validate(input, formulation, problem)
+    validate(merge(domain(problem, formulation.options), domain(input, problem)), formulation)
+    buffers = initialize_buffers(formulation, problem, input)
+    validate(buffers.earth.equivalent, formulation.equivalent_earth, problem.frequencies)
+    return Computation(problem, input, formulation, buffers, options)
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Return the line parameters of `problem` by the coaxial formulas: the record of
+[`solve!`](@ref) on the computation of [`init`](@ref).
 
 # Arguments
 
@@ -645,33 +716,25 @@ of the formulation.
 
 # Returns
 
-- The record of [`solve`](@ref): a [`LineParameters`](@ref) record, or with a formula of
-  [`Modes`](@ref) in the slot `modes` a [`PropagationParameters`](@ref) record.
+- A [`LineParameters`](@ref) record, or with a formula of [`Modes`](@ref) in the slot `modes`
+  a [`PropagationParameters`](@ref) record.
 
 # Errors
 
-- Throws the errors of [`validate(problem, formulation)`](@ref validate),
-  the [`CoaxialInput`](@ref) constructor, [`validate(input, formulation)`](@ref validate),
-  [`validate(input, formulation, problem)`](@ref validate), and [`solve`](@ref).
+- Throws the errors of [`init`](@ref) and [`solve!`](@ref).
 """
 function compute(::LCMBackend, problem::LineParametersProblem,
         formulation::CoaxialFormulation, options::ComputationOptions{LCMBackend})
-    validate(problem, formulation)
-    input = CoaxialInput(problem, formulation.options)
-    validate(input, formulation)
-    validate(input, formulation, problem)
-    validate(merge(domain(problem, formulation.options), domain(input, problem)), formulation)
-    buffers = initialize_buffers(formulation, problem, input)
-    validate(buffers.earth.equivalent, formulation.equivalent_earth, problem.frequencies)
-    return solve(problem, input, formulation, buffers, options)
+    return solve!(init(problem, formulation, options))
 end
 
 """
 $(TYPEDSIGNATURES)
 
-Return the line parameters of `problem` at each of its frequencies, the last step of
-[`compute`](@ref) on the coaxial formulation. The loop of [`solve!`](@ref) writes them into
-arrays that this method allocates.
+Return the computation of `problem` before its first frequency, with the destinations of its
+record allocated: the arrays of `Z` and `Y`, and those of the trace. The trace has the
+conductor matrices before the reductions, the matrices inside the cables and those of the
+earth return, or six empty arrays.
 
 # Arguments
 
@@ -684,10 +747,9 @@ arrays that this method allocates.
 
 # Returns
 
-- A [`LineParameters`](@ref) record with series impedances in \\[Ω/m\\], shunt admittances
-  in \\[S/m\\], conductor labels, and the selected trace arrays.
+- A [`Computation`](@ref) with `k = 0`.
 """
-function solve(problem::LineParametersProblem{T}, input::CoaxialInput,
+function Computation(problem::LineParametersProblem{T}, input::CoaxialInput,
         formulation::CoaxialFormulation{Tuple{}}, buffers,
         options::ComputationOptions{LCMBackend}) where {T <: Real}
     n = length(input.cable)
@@ -696,12 +758,34 @@ function solve(problem::LineParametersProblem{T}, input::CoaxialInput,
     nf = length(problem.frequencies)
     Z = Array{Complex{T}, 3}(undef, m, m, nf)
     Y = Array{Complex{T}, 3}(undef, m, m, nf)
-    # The trace has the conductor matrices before the reductions, the matrices inside the
-    # cables and those of the earth return, or six empty arrays.
     sizes = options.trace ? (n, n, n, n, c, c) : (0, 0, 0, 0, 0, 0)
     trace = NamedTuple{(:Z, :P, :Zin, :Pin, :Zg, :Pg)}(map(
         order -> Array{Complex{T}, 3}(undef, order, order, options.trace ? nf : 0), sizes))
-    solve!(Z, Y, trace, problem, input, formulation, buffers, options)
+    return Computation(
+        formulation, problem, options, input, buffers, Z, Y, trace, (), (), (), 0,
+        zero(T), (first(problem.earth.layers), buffers.earth.equivalent[1]))
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Compute the frequencies of the problem that remain by [`step!`](@ref), and return the record
+of the computation.
+
+# Arguments
+
+- `state`: computation of the coaxial formulation without modes.
+
+# Returns
+
+- A [`LineParameters`](@ref) record with series impedances in \\[Ω/m\\], shunt admittances
+  in \\[S/m\\], conductor labels, and the selected trace arrays.
+"""
+function solve!(state::Computation{<:CoaxialFormulation{Tuple{}}, T}) where {T <: Real}
+    (; problem, input, formulation, Z, Y, trace) = state
+    while state.k < length(problem.frequencies)
+        step!(state)
+    end
     return LineParameters{T}(Z, Y, problem.frequencies, input.terminals,
         convert(T, problem.system.line_length), formulation, trace)
 end

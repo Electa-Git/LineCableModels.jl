@@ -109,7 +109,7 @@ end
         # with εr = 1.01² gives j·1.01·2π·f_k·√(μ₀ε₀), with the μ₀ = 4π·10⁻⁷ H/m of the
         # package: 2.7e-10 away. The bound 1e-9 of the comparison takes that difference.
         medium = EarthLayer(Inf, 1.0201, 1.0)
-        Γ_k = [Engine.source_wavenumber(medium, im * (2π * f)) for f in frequencies]
+        Γ_k = [Engine.Γx(medium, im * (2π * f)) for f in frequencies]
         gamma = CoaxialFormulation(earth_impedance = :xue2018 => (Γ = medium,),
             earth_admittance = :xue2018 => (Γ = medium,))
         reference = Dict(REFERENCES)["two_insulated_wires"]
@@ -190,10 +190,11 @@ end
 
     reference = Dict(REFERENCES)["two_bare_wires"]
     input = Engine.CoaxialInput(reference, formulation.options)
-    buffers = Engine.initialize_buffers(formulation, reference, input)
-    media = reference.earth.layers
+    state = Engine.init(reference, formulation,
+        LineCableModels.ComputationOptions(Engine.LCMBackend, typeof(formulation)))
+    (; buffers, media) = state
     s = complex(0.0, 2π * 50.0)
-    Engine.to_buffer!(formulation, buffers, input, media, 50.0, reference.temperature)
+    Engine.to_buffer!(state, 50.0, media)
     buffers.earth.κ .= sqrt.(buffers.earth.ẑ .* buffers.earth.ŷ .- buffers.Γx[]^2)
     formula = formulation.earth_impedance.earth
     formula(Val(:Z), 1, 1, buffers, input, media, s)

@@ -82,7 +82,7 @@ the conductor itself.
 Formula(::Val{:xue2018})
 
 defaults(::Type{Formula{:xue2018}}) = (integral = integrate => :quad, Γ = ())
-source_wavenumber(formula::Formula{:xue2018}) = formula.options.Γ
+Γx(formula::Formula{:xue2018}) = formula.options.Γ
 domain(::Formula{:xue2018}) = (mu_r_earth = 1.0 .. 1.0,)
 
 validate(formula::Formula{:xue2018}, ::typeof(impedance!)) = formula

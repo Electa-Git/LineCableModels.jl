@@ -32,12 +32,12 @@ using LineCableModels.BaseGeometry: Placement, support, Segment, Arc, EllipticAr
                                     Contour,
                                     turn, parallel, centroid,
                                     dimension, area, apsides, istangent, stationary
-import LineCableModels.Engine: solve!
+import LineCableModels.Engine: Computation, solve!
 import LineCableModels.Engine: modal!, to_buffer!
 using LineCableModels.Engine: GmshBackend, FEM, LineParametersProblem, LineParameters,
-                              Modes, source_wavenumber,
+                              Modes, Γx,
                               bundle!, eliminate!, factorize!, transposition!,
-                              domain, initialize_buffers, reductions, solve, ε₀, μ₀
+                              domain, initialize_buffers, reductions, ε₀, μ₀
 
 include("options.jl")
 include("model.jl")
@@ -158,31 +158,84 @@ function compute(::GmshBackend, problem::LineParametersProblem, formulation::FEM
     model = FieldModel(mapped, formulation)
     earth = formulation.equivalent_earth(mapped, formulation.earth_properties)
     validate(earth, formulation.equivalent_earth, mapped.frequencies)
-    samples = [(f = f,
-                   Γ = source_wavenumber(formulation.options.Γ, complex(0.0, 2π * f)),
-                   earth = earth[k], κ = ())
-               for (k, f) in enumerate(mapped.frequencies)]
     plan = reductions(mapped.system, formulation.options)
+    buffers = merge(initialize_buffers(eliminate!, Float64, plan.kept, plan.eliminated),
+        (earth = (; equivalent = earth),))
+    return directory(model, options) do path
+        return solve!(Computation(mapped, model, formulation,
+            merge(buffers, (directory = path,)), options))
+    end
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Return the computation of `problem` by finite elements without modes, with the destinations
+of its record allocated: the arrays of `Z` and `Y` and those of the trace. Its buffers also
+have the primitive matrices of the run. Of the six arrays of the trace, the backend fills the terminal
+matrices before the reductions. The other four are empty, since one field solution gives the
+terminal matrices whole.
+
+# Arguments
+
+- `problem`: cables, earth, temperature \\[°C\\], and frequencies \\[Hz\\], in `Float64`.
+- `model`: the field model of the computation.
+- `formulation`: finite-element material laws and reduction controls.
+- `buffers`: the arrays of [`eliminate!`](@ref), the equivalent earth of each frequency
+  under `earth`, and the run directory.
+- `options`: mesh, solver, trace, and run-directory controls.
+
+# Returns
+
+- A `Computation` with `k = 0`, whose buffers also have the primitive matrices and the
+  trace.
+"""
+function Computation(problem::LineParametersProblem{T}, model::FieldModel{T},
+        formulation::FEM{Tuple{}}, buffers,
+        options::ComputationOptions{GmshBackend}) where {T <: Real}
     n = length(model.label)
-    m = length(plan.kept)
-    nf = length(mapped.frequencies)
-    Z = Array{ComplexF64, 3}(undef, m, m, nf)
-    Y = Array{ComplexF64, 3}(undef, m, m, nf)
-    # Of the six arrays of the trace, the backend fills the terminal matrices before the
-    # reductions. The other four are empty, since one field solution gives the terminal
-    # matrices whole.
+    m = length(reductions(problem.system, formulation.options).kept)
+    nf = length(problem.frequencies)
+    Z = Array{Complex{T}, 3}(undef, m, m, nf)
+    Y = Array{Complex{T}, 3}(undef, m, m, nf)
     sizes = options.trace ? (n, n, 0, 0, 0, 0) : (0, 0, 0, 0, 0, 0)
     trace = NamedTuple{(:Z, :P, :Zin, :Pin, :Zg, :Pg)}(map(
-        order -> Array{ComplexF64, 3}(undef, order, order, order == 0 ? 0 : nf), sizes))
-    primitives = (Z = Array{ComplexF64, 3}(undef, n, n, nf),
-        P = Array{ComplexF64, 3}(undef, n, n, nf))
-    buffers = initialize_buffers(eliminate!, Float64, plan.kept, plan.eliminated)
-    directory(model, options) do path
-        return solve!(Z, Y, trace, primitives, path, samples, model, formulation, buffers,
-            options)
-    end
-    return LineParameters{Float64}(Z, Y, mapped.frequencies, plan.terminals,
-        mapped.system.line_length, formulation, trace)
+        order -> Array{Complex{T}, 3}(undef, order, order, order == 0 ? 0 : nf), sizes))
+    primitives = (Z = Array{Complex{T}, 3}(undef, n, n, nf),
+        P = Array{Complex{T}, 3}(undef, n, n, nf))
+    return Computation(formulation, problem, options, model,
+        merge(buffers, (; primitives, trace)), Z, Y, trace, (), (), (), 0, zero(T),
+        (first(problem.earth.layers), buffers.earth.equivalent[1]))
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Compute every frequency of the problem in one run of samples, and return the record of the
+computation. A sample has the frequency, the longitudinal wavenumber prescribed by the
+formulation and the equivalent earth of the frequency.
+
+# Arguments
+
+- `state`: computation by finite elements without modes.
+
+# Returns
+
+- A `LineParameters{Float64}` record without uncertainty, with series impedances
+  \\[Ω/m\\], shunt admittances \\[S/m\\], terminal labels, and primitive matrices when
+  traced.
+"""
+function solve!(state::Computation{<:FEM{Tuple{}}, T}) where {T <: Real}
+    (; problem, formulation, buffers, Z, Y, trace) = state
+    samples = [(f = f,
+                   Γ = Γx(formulation.options.Γ, complex(0.0, 2π * f)),
+                   earth = buffers.earth.equivalent[k], κ = ())
+               for (k, f) in enumerate(problem.frequencies)]
+    state(Z, Y, samples)
+    state.k = length(problem.frequencies)
+    return LineParameters{T}(Z, Y, problem.frequencies,
+        reductions(problem.system, formulation.options).terminals, problem.system.line_length,
+        formulation, trace)
 end
 
 end

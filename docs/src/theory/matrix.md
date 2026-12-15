@@ -217,12 +217,18 @@ transposition!
 
 ## Scan
 
-The computation of [`LCMBackend`](@ref) evaluates the formulas at each frequency and writes
-`Z` and `Y`:
+The computation of [`LCMBackend`](@ref) is one state, from [`init`](@ref) to its record. At
+each frequency, [`step!`](@ref) evaluates the formulas and writes `Z` and `Y`, and
+[`solve!`](@ref) returns the record after the last frequency. Called with two destinations,
+the state writes `Z` and `Y` at its point:
 
 ```@docs
-solve!(Z::AbstractArray{Complex{T}, 3}, Y::AbstractArray{Complex{T}, 3}, trace::NamedTuple, problem::LineParametersProblem{T}, input::CoaxialInput{T}, formulation::CoaxialFormulation, buffers, options::ComputationOptions) where {T <: Real}
-solve!(Z::AbstractMatrix{Complex{T}}, Y::AbstractMatrix{Complex{T}}, formulation::CoaxialFormulation, buffers, input::CoaxialInput{T}, media, s, options) where {T <: Real}
+Computation
+init(problem::LineParametersProblem, formulation::CoaxialFormulation, options::ComputationOptions{LCMBackend})
+Computation(problem::LineParametersProblem{T}, input::CoaxialInput, formulation::CoaxialFormulation{Tuple{}}, buffers, options::ComputationOptions{LCMBackend}) where {T <: Real}
+step!(state::Computation{<:CoaxialFormulation{Tuple{}}})
+Computation(Z::AbstractMatrix{Complex{T}}, Y::AbstractMatrix{Complex{T}}) where {T <: Real}
+solve!(state::Computation{<:CoaxialFormulation{Tuple{}}, T}) where {T <: Real}
 ```
 
 At a point of the modal solve, the engine writes the modal matrix of the line. The term of each
@@ -230,8 +236,8 @@ earth-return formula in the modal equation is written by its method of `modal!`:
 
 ```@docs
 modal!
-modal!(formulation::CoaxialFormulation, M::AbstractMatrix, buffers, input::CoaxialInput, media, s, options)
-modal!(formulation::CoaxialFormulation, M::AbstractMatrix, ∂M::AbstractMatrix, buffers, input::CoaxialInput, media, s, options)
+modal!(state::Computation{<:CoaxialFormulation, T}, M::AbstractMatrix) where {T <: Real}
+modal!(state::Computation{<:CoaxialFormulation}, M::AbstractMatrix, ∂M::AbstractMatrix)
 ```
 
 From one frequency to the next, the modes are continued with a formula of the slot `modes`.
@@ -309,8 +315,9 @@ of the line and the root near the pole can exchange their character [Olsen1978](
 The functions of the loop:
 
 ```@docs
-solve
-solve!(Z::AbstractArray{Complex{T}, 3}, Y::AbstractArray{Complex{T}, 3}, roots::NamedTuple{(:Γ, :Ti)}, trace::NamedTuple, problem::LineParametersProblem{T}, input, formulation::Union{CoaxialFormulation{<:Modes.Formula}, FEM{<:Modes.Formula}}, buffers, options::ComputationOptions) where {T <: Real}
+Computation(problem::LineParametersProblem{T}, input, formulation::Union{CoaxialFormulation{<:Modes.Formula}, FEM{<:Modes.Formula}}, buffers, options::ComputationOptions) where {T <: Real}
+step!(state::Computation{<:Union{CoaxialFormulation{<:Modes.Formula}, FEM{<:Modes.Formula}}, T}) where {T <: Real}
+solve!(state::Computation{<:Union{CoaxialFormulation{<:Modes.Formula}, FEM{<:Modes.Formula}}, T}) where {T <: Real}
 predictor
 modes
 root
@@ -318,8 +325,8 @@ roots
 objective
 secant
 newton
-solve!(Z::AbstractMatrix{Complex{T}}, Y::AbstractMatrix{Complex{T}}, Γ, Ti, ::Union{Number, EarthLayer}, step, formulation::Union{CoaxialFormulation, FEM}, buffers, input, media, s, options) where {T <: Real}
-solve!(Z::AbstractMatrix{Complex{T}}, Y::AbstractMatrix{Complex{T}}, Γ, Ti, ::Tuple{}, step, formulation::Union{CoaxialFormulation, FEM}, buffers, input, media, s, options) where {T <: Real}
+phase!(::Union{Number, EarthLayer}, state::Computation, step)
+phase!(::Tuple{}, state::Computation{<:Any, T}, step) where {T <: Real}
 ```
 
 The recipes of the formulation and the programmatic methods of the formulas are methods of these
@@ -329,7 +336,7 @@ functions of the engine. A method of a formula has the formula as its first argu
 impedance!
 potential!
 to_buffer!
-to_buffer!(formulation::CoaxialFormulation, buffers, input::CoaxialInput{T}, media, f, θ) where {T <: Real}
+to_buffer!(state::Computation{<:CoaxialFormulation, T}, f::Real, media::Tuple) where {T <: Real}
 from_buffer
 initialize_buffers
 initialize_buffers(formulation::CoaxialFormulation, problem::LineParametersProblem, input::CoaxialInput{T}) where {T <: Real}

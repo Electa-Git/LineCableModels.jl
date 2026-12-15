@@ -11,6 +11,7 @@ with one `Formula` type whose identifier names the formula.
 module Engine
 
 using DocStringExtensions: TYPEDEF, TYPEDFIELDS, TYPEDSIGNATURES
+import CommonSolve: init, solve!, step!
 import ..Commons: compute, defaults, select, validate
 using ..Commons: nominal, tolerance
 using ..Commons: AbstractFormulation, AbstractBackend, FormulationOptions,
@@ -37,9 +38,10 @@ export LineParametersProblem, CoaxialFormulation, FEM, LCMBackend, GmshBackend,
 export @formulation, @air, @earth, @mixed
 export bundle!, eliminate!, factorize!, transposition!, reductions
 export SommerfeldIntegral, integrate
-public CoaxialInput, domain, solve!, solve, modal!, root, roots, objective, secant, newton,
+public CoaxialInput, Computation, domain, init, solve!, step!, modal!, root, roots,
+       objective, secant, newton,
        Λ,
-       i0m1, source_wavenumber
+       i0m1, Γx
 public InternalImpedance, InsulationImpedance, InsulationAdmittance, SemiconAdmittance,
        EarthReturn, Shunt, Resistivity, EarthProperties, Modes
 
@@ -329,19 +331,19 @@ direct and image terms has a method of its own.
 function Λ end
 
 """
-    source_wavenumber(formula)
-    source_wavenumber(formulation)
-    source_wavenumber(Γ, s)
+    Γx(formula)
+    Γx(formulation)
+    Γx(Γ, s)
 
-Return what an earth-return formula or a formulation prescribes for the longitudinal
-wavenumber: `()` for none, a number \\[1/m\\], or the [`EarthLayer`](@ref) of a medium. A
-formula that does not depend on the longitudinal wavenumber prescribes none. The
-prescription of a coaxial formulation is that of its earth formulas, and the prescription of
-a finite-element formulation is the value of its option `Γ`.
+Return the longitudinal wavenumber ``\\Gamma_x`` that an earth-return formula or a
+formulation prescribes: `()` for none, a number \\[1/m\\], or the [`EarthLayer`](@ref) of a
+medium. A formula that does not depend on the longitudinal wavenumber prescribes none. The
+``\\Gamma_x`` of a coaxial formulation is that of its earth formulas, and that of a
+finite-element formulation is the value of its option `Γ`.
 
-With a complex frequency `s`, return the longitudinal wavenumber of the prescription `Γ` at
-`s`. Without a prescription it is zero. Under a value it is that value, and under a medium
-the propagation constant of the medium:
+With a complex frequency `s`, return the value at `s` of the prescribed `Γ`. Where none is
+prescribed it is zero. Under a value it is that value, and under a medium the propagation
+constant of the medium:
 
 ```math
 \\Gamma_x = \\sqrt{\\hat{z} \\hat{y}}, \\qquad \\hat{z} = s \\mu_0 \\mu_r, \\qquad
@@ -360,9 +362,9 @@ and ``\\mu_r`` the relative permeability of the medium \\[dimensionless\\].
 
 # Returns
 
-- The prescription, or with `s` the longitudinal wavenumber \\[1/m\\].
+- The prescribed `Γ`, or with `s` the longitudinal wavenumber \\[1/m\\].
 """
-function source_wavenumber end
+function Γx end
 
 include("constants/constants.jl")
 include("problem.jl")

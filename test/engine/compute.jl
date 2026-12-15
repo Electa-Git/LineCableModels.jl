@@ -76,33 +76,19 @@ end
           reinterpret(UInt64, vec(untraced.Y)) == reinterpret(UInt64, vec(result.Y))
     @test (@inferred compute(problem, CoaxialFormulation())).Z == result.Z
 
-    input = Engine.CoaxialInput(problem, formulation.options)
-    buffers = Engine.initialize_buffers(formulation, problem, input)
     # The equivalent earth in the buffers is the model applied to the problem and its law,
     # at each frequency.
     reference = last(first(REFERENCES))
     @test Engine.initialize_buffers(formulation, reference,
         Engine.CoaxialInput(reference, formulation.options)).earth.equivalent ==
           formulation.equivalent_earth(reference, formulation.earth_properties)
-    n = length(input.cable)
-    c = length(input.radius)
-    m = length(input.kept)
-    nf = length(problem.frequencies)
-    Z = Array{ComplexF64, 3}(undef, m, m, nf)
-    Y = Array{ComplexF64, 3}(undef, m, m, nf)
-    trace = (Z = Array{ComplexF64, 3}(undef, n, n, nf),
-        P = Array{ComplexF64, 3}(undef, n, n, nf),
-        Zin = Array{ComplexF64, 3}(undef, n, n, nf),
-        Pin = Array{ComplexF64, 3}(undef, n, n, nf),
-        Zg = Array{ComplexF64, 3}(undef, c, c, nf),
-        Pg = Array{ComplexF64, 3}(undef, c, c, nf))
     options = LineCableModels.ComputationOptions(Engine.LCMBackend, typeof(formulation); trace = true)
     JET.@test_opt target_modules=(LineCableModels,) Engine.solve!(
-        Z, Y, trace, problem, input, formulation, buffers, options)
+        Engine.init(problem, formulation, options))
 
-    # After the first call, the loop does not allocate: each LU decomposition writes its
-    # row interchanges into the pivots of the buffers. The pipe at order 20 solves the image
-    # matrices of its interior in its buffers.
+    # After a first computation, the loop of the steps does not allocate: each LU
+    # decomposition writes its row interchanges into the pivots of the buffers. The pipe at
+    # order 20 solves the image matrices of its interior in its buffers.
     pipe = Dict(REFERENCES)["three_cores_steel_pipe"]
     for (system, earth, formulation) in (
             (pipe.system, pipe.earth,
@@ -114,22 +100,57 @@ end
 
         problem = LineParametersProblem(system, earth;
             frequencies = 10.0 .^ range(1, 6; length = nf))
-        input = Engine.CoaxialInput(problem, formulation.options)
-        buffers = Engine.initialize_buffers(formulation, problem, input)
-        m = length(input.kept)
-        Z = Array{ComplexF64, 3}(undef, m, m, nf)
-        Y = Array{ComplexF64, 3}(undef, m, m, nf)
-        trace = NamedTuple{(:Z, :P, :Zin, :Pin, :Zg, :Pg)}(ntuple(
-            _ -> Array{ComplexF64, 3}(undef, 0, 0, 0), 6))
         options = LineCableModels.ComputationOptions(Engine.LCMBackend, typeof(formulation); trace = false)
-        Engine.solve!(Z, Y, trace, problem, input, formulation, buffers, options)
-        # The arguments pass through an anonymous function, where their types are concrete.
-        @test only(map(
-            (z, y, t, p, i, f, b,
-                o) -> @allocated(LineCableModels.Engine.solve!(
-                z, y, t, p, i, f, b, o)),
-            (Z,), (Y,), (trace,), (problem,), (input,), (formulation,), (buffers,),
-            (options,))) == 0
+        state = Engine.init(problem, formulation, options)
+        Engine.solve!(state)
+        state.k = 0
+        # The state passes through an anonymous function, where its type is concrete.
+        @test only(map(s -> @allocated(while s.k < nf
+                LineCableModels.Engine.step!(s)
+            end), (state,))) == 0
+    end
+    # So does the loop of each formula of each slot, on a reference case with the pairs, the
+    # regions or the earth that the formula treats.
+    @testset "the loop of $variant on $case does not allocate" for (case, variants) in (
+            "overhead_bare_wires" => [
+                (:earth_impedance => id
+                for id in (:carson1926, :gary1976, :pettersson1999, :wise1934))...,
+                (:earth_admittance => id for id in (:pettersson1999, :wise1948))...],
+            "two_insulated_wires" => [
+                (:earth_impedance => id
+                for id in (:martins2026, :papadopoulos2010, :pollaczek1926, :saad1996,
+                    :wedepohl1973, :xue2018))...,
+                (:earth_admittance => id
+                for id in (:ideal, :martins2026, :papadopoulos2010, :xue2018))...,
+                (:earth_properties => id
+                for id in
+                    (:alipio2014, :cigre2019, :constant, :datsios2019, :longmire1975,
+                    :messier1985, :portela1999, :scott1967, :visacro1987, :visacro2012))...,
+                (:equivalent_earth => id
+                for id in (:bottommost, :martins2020, :xue2021))...],
+            "coaxial_circular_strands" => [
+                (:internal_impedance => id for id in (:schelkunoff1934, :wedepohl1973))...,
+                (:insulation_admittance => id for id in (:lossless, :lossy))...,
+                (:semicon_admittance => id for id in (:lossless, :lossy))...],
+            "mixed_bare_wires" => [
+                (:earth_impedance => (air = :gary1976, earth = :saad1996, mixed = id)
+                for id in (:ametani2009, :martins2024, :martins2026, :pollaczek1926))...,
+                :earth_admittance => (air = :martins2026, earth = :martins2026,
+                    mixed = :martins2024)]),
+        variant in variants
+
+        reference = Dict(REFERENCES)[case]
+        nf = 11
+        problem = LineParametersProblem(reference.system, reference.earth;
+            frequencies = 10.0 .^ range(1, 6; length = nf))
+        formulation = CoaxialFormulation(; (variant,)...)
+        options = LineCableModels.ComputationOptions(Engine.LCMBackend, typeof(formulation); trace = false)
+        state = Engine.init(problem, formulation, options)
+        Engine.solve!(state)
+        state.k = 0
+        @test only(map(s -> @allocated(while s.k < nf
+                LineCableModels.Engine.step!(s)
+            end), (state,))) == 0
     end
 
     @test_throws ArgumentError("LCMBackend does not implement FEM") compute(
@@ -217,12 +238,11 @@ end
         problem = LineParametersProblem(
             reference.system, homogeneous(rho = 0.1, mu_r = 2.0);
             frequencies = [50.0])
-        input = Engine.CoaxialInput(problem, formulation.options)
-        buffers = Engine.initialize_buffers(formulation, problem, input)
-        media = problem.earth.layers
+        state = Engine.init(problem, formulation,
+            LineCableModels.ComputationOptions(Engine.LCMBackend, typeof(formulation)))
+        (; buffers) = state
         s = im * (2π * 50.0)
-        Engine.to_buffer!(
-            CoaxialFormulation(), buffers, input, media, 50.0, problem.temperature)
+        Engine.to_buffer!(state, 50.0, state.media)
         ε₀ = 8.8541878128e-12
         μ₀ = 4π * 1e-7
         @test isapprox(buffers.earth.ŷ, [s * ε₀, 1 / 0.1 + s * ε₀]; rtol = 1.0e-15) &&
@@ -236,10 +256,13 @@ end
         @test length(unique(map(typeof, Tuple(arms.earth_admittance)))) == 3
         input = Engine.CoaxialInput(mixed, arms.options)
         buffers = Engine.initialize_buffers(arms, mixed, input)
-        media = mixed.earth.layers
+        # The computation refuses this formulation below, so the state is built without its
+        # checks.
+        state = Engine.Computation(mixed, input, arms, buffers,
+            LineCableModels.ComputationOptions(Engine.LCMBackend, typeof(arms)))
+        (; media) = state
         s = complex(0.0, 2π * first(mixed.frequencies))
-        Engine.to_buffer!(
-            arms, buffers, input, media, first(mixed.frequencies), mixed.temperature)
+        Engine.to_buffer!(state, first(mixed.frequencies), media)
         buffers.earth.κ .= sqrt.(buffers.earth.ẑ .* buffers.earth.ŷ .- buffers.Γx[]^2)
         map(formula -> Engine.to_buffer!(formula, buffers, input, media, s), arms.formulas)
         Pg = zeros(ComplexF64, 2, 2)
@@ -257,36 +280,18 @@ end
         places = CoaxialFormulation(earth_impedance = (
             air = :gary1976, earth = :saad1996, mixed = :lucca1994))
         @test compute(mixed, closed) isa Engine.LineParameters
-        bytes = Int[]
+        # The loop of the steps of each does not allocate after a first computation.
         for formulation in (CoaxialFormulation(), closed, places)
-            input = Engine.CoaxialInput(mixed, formulation.options)
-            buffers = Engine.initialize_buffers(formulation, mixed, input)
-            m = length(input.kept)
             nf = length(mixed.frequencies)
-            Z = Array{ComplexF64, 3}(undef, m, m, nf)
-            Y = similar(Z)
-            trace = (Zin = Array{ComplexF64, 3}(undef, 0, 0, 0),
-                Pin = Array{ComplexF64, 3}(undef, 0, 0, 0),
-                Zg = Array{ComplexF64, 3}(undef, 0, 0, 0),
-                Pg = Array{ComplexF64, 3}(undef, 0, 0, 0))
             options = LineCableModels.ComputationOptions(Engine.LCMBackend, typeof(formulation); trace = false)
-            Engine.solve!(Z, Y, trace, mixed, input, formulation, buffers, options)
-            push!(bytes,
-                only(map(
-                    (z,
-                        y,
-                        t,
-                        p,
-                        i,
-                        f,
-                        b,
-                        o) -> @allocated(LineCableModels.Engine.solve!(
-                        z, y, t, p, i, f, b, o)),
-                    (Z,), (Y,), (trace,), (mixed,), (input,), (formulation,), (buffers,),
-                    (options,))))
+            state = Engine.init(mixed, formulation, options)
+            Engine.solve!(state)
+            state.k = 0
+            @test only(map(
+                s -> @allocated(while s.k < nf
+                    LineCableModels.Engine.step!(s)
+                end), (state,))) == 0
         end
-        @test bytes[1] == bytes[2]
-        @test bytes[1] == bytes[3]
     end
 
     @testset "one frequency at a point" begin
@@ -301,49 +306,59 @@ end
         prescribed = compute(insulated,
             CoaxialFormulation(; earth_impedance = :martins2026 => (; Γ),
                 earth_admittance = :martins2026 => (; Γ)))
-        input = Engine.CoaxialInput(insulated, formulation.options)
-        buffers = Engine.initialize_buffers(formulation, insulated, input)
+        state = Engine.init(insulated, formulation, options)
+        (; buffers, input) = state
         media = (first(insulated.earth.layers), buffers.earth.equivalent[k])
-        Engine.to_buffer!(formulation, buffers, input, media, f, insulated.temperature)
+        Engine.to_buffer!(state, f, media)
         m = length(input.kept)
         Z = Matrix{ComplexF64}(undef, m, m)
         Y = similar(Z)
         (; ŷ, ẑ, κ) = buffers.earth
         # At the point of the prescribed wave, the matrices are the slice of the scan.
         κ .= sqrt.(ẑ .* ŷ .- buffers.Γx[]^2)
-        Engine.solve!(Z, Y, formulation, buffers, input, media, s, options)
+        state(Z, Y)
         @test Z == scan.Z[:, :, k] && Y == scan.Y[:, :, k]
         # A second point of the frequency reads the wavenumbers that the buffers have.
         buffers.Γx[] = Γ
         κ .= sqrt.(ẑ .* ŷ .- buffers.Γx[]^2)
-        Engine.solve!(Z, Y, formulation, buffers, input, media, s, options)
+        state(Z, Y)
         @test Z == prescribed.Z[:, :, k] && Y == prescribed.Y[:, :, k]
         @test Z != scan.Z[:, :, k]
         # At that point, the modal matrix of a line without reductions under one earth formula
         # is the cable-internal term plus the formula's earth-return term. It equals
         # `Z − Γx² Y⁻¹` of the pair, and a second call allocates 0 bytes.
         M = similar(Z)
-        Engine.modal!(formulation, M, buffers, input, media, s, options)
+        Engine.modal!(state, M)
         @test isapprox(M, Z - Γ^2 * inv(Y); rtol = 1e-12)
-        @test only(map(
-            (c, m, b, i, e, w,
-                o) -> @allocated(LineCableModels.Engine.modal!(c, m, b, i, e, w, o)),
-            (formulation,), (M,), (buffers,), (input,), (media,), (s,), (options,))) == 0
+        @test only(map((c, m) -> @allocated(LineCableModels.Engine.modal!(c, m)),
+            (state,), (M,))) == 0
         # The method with two destinations writes the same matrix and its derivative in Γx,
         # and it leaves the point as it was. A central difference of step Γx/10³ gives the same
         # derivative, to the square of that step.
         ∂M = similar(M)
         point = copy(κ)
-        # It reads `rtol` of the options of a formulation with modes.
-        modal = LineCableModels.ComputationOptions(Engine.LCMBackend,
-            typeof(CoaxialFormulation(; modes = :fan2009)))
-        @test Engine.modal!(
-            formulation, similar(M), ∂M, buffers, input, media, s, modal) == M
-        @test buffers.Γx[] == Γ && κ == point
+        # It reads `rtol` of the options of a formulation with modes, at the same frequency and
+        # point.
+        modes = CoaxialFormulation(; modes = :fan2009)
+        modal = Engine.init(insulated, modes,
+            LineCableModels.ComputationOptions(Engine.LCMBackend, typeof(modes)))
+        Engine.to_buffer!(modal, f, media)
+        modal.buffers.Γx[] = Γ
+        modal.buffers.earth.κ .= point
+        @test Engine.modal!(modal, similar(M), ∂M) == M
+        @test modal.buffers.Γx[] == Γ && modal.buffers.earth.κ == point
+        # Each evaluation at a point allocates 0 bytes: the frequency, the point, and the
+        # modal matrix with its derivative.
+        @test only(map((c, f, m) -> @allocated(LineCableModels.Engine.to_buffer!(c, f, m)),
+            (modal,), (f,), (media,))) == 0
+        @test only(map((c, w, κ) -> @allocated(LineCableModels.Engine.to_buffer!(c, w, κ)),
+            (modal,), (Γ^2,), (point,))) == 0
+        @test only(map((c, m, d) -> @allocated(LineCableModels.Engine.modal!(c, m, d)),
+            (modal,), (similar(M),), (similar(∂M),))) == 0
         wide = map((Γ + Γ / 1000, Γ - Γ / 1000)) do at
             buffers.Γx[] = at
             κ .= sqrt.(ẑ .* ŷ .- at^2)
-            return Engine.modal!(formulation, similar(M), buffers, input, media, s, options)
+            return Engine.modal!(state, similar(M))
         end
         @test isapprox(∂M, (wide[1] - wide[2]) / (Γ / 500); rtol = 1e-5)
         buffers.Γx[] = Γ
@@ -364,32 +379,24 @@ end
             CoaxialFormulation(; earth_impedance = :xue2018 => (; Γ),
                 earth_admittance = :papadopoulos2010),
             CoaxialFormulation(; transposition = true))
-            other_input = Engine.CoaxialInput(insulated, other.options)
-            other_buffers = Engine.initialize_buffers(other, insulated, other_input)
-            Engine.to_buffer!(
-                other, other_buffers, other_input, media, f, insulated.temperature)
-            other_buffers.Γx[] = Γ
-            other_buffers.earth.κ .= sqrt.(other_buffers.earth.ẑ .* other_buffers.earth.ŷ .-
-                                           Γ^2)
-            Engine.solve!(Z, Y, other, other_buffers, other_input, media, s, options)
-            Engine.modal!(other, M, other_buffers, other_input, media, s, options)
+            other_state = Engine.init(insulated, other, options)
+            Engine.to_buffer!(other_state, f, media)
+            (; earth) = other_state.buffers
+            other_state.buffers.Γx[] = Γ
+            earth.κ .= sqrt.(earth.ẑ .* earth.ŷ .- Γ^2)
+            other_state(Z, Y)
+            Engine.modal!(other_state, M)
             @test isapprox(M, Z - Γ^2 * inv(Y); rtol = 1e-12)
         end
         # The matrices inside the cables are as the frequency has them, and the first point
         # gives the first matrices again.
         buffers.Γx[] = 0
         κ .= sqrt.(ẑ .* ŷ .- buffers.Γx[]^2)
-        Engine.solve!(Z, Y, formulation, buffers, input, media, s, options)
+        state(Z, Y)
         @test Z == scan.Z[:, :, k] && Y == scan.Y[:, :, k]
         # The arguments pass through an anonymous function, where their types are concrete.
-        @test only(map(
-            (z, y, c, b, i, e, w,
-                o) -> @allocated(LineCableModels.Engine.solve!(
-                z, y, c, b, i, e, w, o)),
-            (Z,), (Y,), (formulation,), (buffers,), (input,), (media,), (s,), (options,))) ==
-              0
-        JET.@test_opt target_modules=(LineCableModels,) Engine.solve!(
-            Z, Y, formulation, buffers, input, media, s, options)
+        @test only(map((c, z, y) -> @allocated(c(z, y)), (state,), (Z,), (Y,))) == 0
+        JET.@test_opt target_modules=(LineCableModels,) state(Z, Y)
     end
 end
 

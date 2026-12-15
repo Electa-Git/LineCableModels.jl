@@ -302,15 +302,17 @@ for, and it does not branch to defend against a failure that cannot occur. A tes
 quantities, never the fields of a structure that happens to contain them.
 
 A property of a computation that the package states, such as a frequency loop free of
-allocations, is tested. The frequency loop is called once, and its second call is measured with
-`@allocated`, inside an anonymous function so that its arguments have concrete types:
+allocations, is tested. The computation runs once. Then `@allocated` measures its loop of
+steps from the first frequency, inside an anonymous function so that the state has a concrete
+type:
 
 ```julia
-Engine.solve!(Z, Y, trace, problem, input, formulation, buffers, options)
-@test only(map(
-    (z, y, t, p, i, f, b, o) -> @allocated(Engine.solve!(z, y, t, p, i, f, b, o)),
-    (Z,), (Y,), (trace,), (problem,), (input,), (formulation,), (buffers,),
-    (options,))) == 0
+state = Engine.init(problem, formulation, options)
+Engine.solve!(state)
+state.k = 0
+@test only(map(s -> @allocated(while s.k < nf
+        Engine.step!(s)
+    end), (state,))) == 0
 ```
 
 An inferred return type is tested with `@inferred`, and a warning with `@test_logs`.

@@ -52,7 +52,7 @@ keywords are:
 | `resistivity` | `:linear` | conductor resistivity law |
 | `earth_properties` | `:constant` | frequency law of each earth layer |
 | `equivalent_earth` | `:bottommost` | model of the equivalent earth of the layers below the air |
-| `modes` | `()` | formula for the continuation of the modes from one frequency to the next |
+| `modes` | `()` | formula for the tracking of the modes from one frequency to the next |
 | `Γ` | `()` | longitudinal wavenumber in 1/m: one value, or the propagation constant of a medium |
 | `bundle` | `true` | merge the conductors that share a positive connection index |
 | `kron` | `true` | remove the conductors of connection index zero |
