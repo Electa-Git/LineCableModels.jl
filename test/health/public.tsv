@@ -163,8 +163,10 @@ Engine.newton
 Engine.objective
 Engine.potential!
 Engine.reductions
+Engine.regular!
 Engine.root
 Engine.roots
+Engine.roots!
 Engine.secant
 Engine.solve!
 Engine.step!

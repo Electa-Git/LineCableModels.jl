@@ -578,7 +578,16 @@ function Computation(problem::LineParametersProblem{T}, input,
     # loop did not accept at a frequency restarts at the next.
     media = (first(problem.earth.layers), buffers.earth.equivalent[1])
     P = @NamedTuple{f::T, media::typeof(media), Γ::C, κ::NTuple{2, C}, q::Vector{C}, λ::C}
-    eigentracking = (eigenpairs = Ref{Eigen{C, C, Matrix{C}, Vector{C}}}(),
+    # The real basis of the discrete Fourier transform, the cosines and the sines: the current
+    # vectors of the modes of a transposed line. Each order j has its cosine, and its sine
+    # where that is not zero. A line without the transposition has no such basis.
+    basis = zeros(T, m, formulation.options.transposition ? m : 0)
+    for (column, q) in enumerate(eachcol(basis))
+        j = column ÷ 2
+        q .= (column > 1 && isodd(column) ? sin : cos).(2π * j .* (0:(m - 1)) ./ m)
+        q ./= norm(q)
+    end
+    eigentracking = (; basis, eigenpairs = Ref{Eigen{C, C, Matrix{C}, Vector{C}}}(),
         previous = Union{Tuple{}, Tuple{P}, NTuple{2, P}}[() for _ in 1:m])
     A = zeros(C, m, m)
     search = (; A, eigen = EigenWs(A; lvecs = true, rvecs = true), direction = zeros(C, m),

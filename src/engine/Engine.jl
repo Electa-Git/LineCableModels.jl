@@ -39,7 +39,7 @@ export @formulation, @air, @earth, @mixed
 export bundle!, eliminate!, factorize!, transposition!, reductions
 export SommerfeldIntegral, integrate
 public CoaxialInput, Computation, domain, init, solve!, step!, stepfrequency!, modal!, root,
-       roots,
+       roots, roots!, regular!,
        objective, secant, newton,
        Λ,
        i0m1, Γx

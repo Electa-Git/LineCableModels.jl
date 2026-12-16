@@ -319,6 +319,8 @@ Computation(problem::LineParametersProblem{T}, input, formulation::Union{Coaxial
 step!(state::Computation{<:Union{CoaxialFormulation{<:Modes.Formula}, FEM{<:Modes.Formula}}, T}) where {T <: Real}
 step!(state::Computation{<:Any, T}, mode::Integer, f::Real, media, depth::Integer) where {T <: Real}
 solve!(state::Computation{<:Union{CoaxialFormulation{<:Modes.Formula}, FEM{<:Modes.Formula}}, T}) where {T <: Real}
+roots!
+regular!
 predictor
 root
 atsheet

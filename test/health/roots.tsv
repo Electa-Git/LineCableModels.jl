@@ -52,6 +52,7 @@ Engine.objective	3	3
 Engine.potential!	2	2
 Engine.predictor	3	3
 Engine.roots	2	2
+Engine.roots!	2	1
 Engine.secant	2	2
 Engine.Γx	10	6
 Engine.Λ	5	1
