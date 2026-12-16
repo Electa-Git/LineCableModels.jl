@@ -1,0 +1,45 @@
+extends: existence
+message: "AI tricolon: '%s'. Exactly three parallel verbs in series. Restructure or vary the count."
+level: error
+nonword: true
+# The rule of the package, except in its three tokens after a colon. There an item that opens
+# on an article, a possessive, a preposition or a relative word is no verb phrase. An entry
+# "name: the arrays of the search, with `A`, the copy of `M`" lists noun phrases.
+tokens:
+  - "\\b(?:\\w+ly )?\\w+ing [^,.!?]+, (?:\\w+ly )?\\w+ing [^,.!?]+, and (?:\\w+ly )?\\w+ing [^.!?]+"
+  - "\\b(?:\\w+ly )?\\w+ing [^,.!?]+, (?:\\w+ly )?\\w+ing [^,.!?]+, or (?:\\w+ly )?\\w+ing [^.!?]+"
+  - "\\b(?:\\w+ly )?\\w+ed [^,.!?]+, (?:\\w+ly )?\\w+ed [^,.!?]+, and (?:\\w+ly )?\\w+ed [^.!?]+"
+  - "\\b(?:\\w+ly )?\\w+ed [^,.!?]+, (?:\\w+ly )?\\w+ed [^,.!?]+, or (?:\\w+ly )?\\w+ed [^.!?]+"
+  - "\\b(?:\\w+ly )?\\w+s [^,.!?]+, (?:\\w+ly )?\\w+s [^,.!?]+, and (?:\\w+ly )?\\w+s [^.!?]+"
+  - "\\b(?:\\w+ly )?\\w+s [^,.!?]+, (?:\\w+ly )?\\w+s [^,.!?]+, or (?:\\w+ly )?\\w+s [^.!?]+"
+  - "\\b(?:can|could|will|would|should|shall|may|might|must) (?:\\w+ly )?\\w+ [^,.!?]+, (?:\\w+ly )?\\w+ [^,.!?]+, and (?:\\w+ly )?\\w+ [^.!?]+"
+  - "\\b(?:can|could|will|would|should|shall|may|might|must) (?:\\w+ly )?\\w+ [^,.!?]+, (?:\\w+ly )?\\w+ [^,.!?]+, or (?:\\w+ly )?\\w+ [^.!?]+"
+  - "\\b(?:[Tt]hey|[Ww]e|[Yy]ou) (?:\\w+ly )?\\w+ [^,.!?]+, (?:\\w+ly )?\\w+ [^,.!?]+, and (?:\\w+ly )?\\w+ [^.!?]+"
+  - "\\b(?:[Tt]hey|[Ww]e|[Yy]ou) (?:\\w+ly )?\\w+ [^,.!?]+, (?:\\w+ly )?\\w+ [^,.!?]+, or (?:\\w+ly )?\\w+ [^.!?]+"
+  - "\\bto (?:\\w+ly )?\\w+ [^,.!?]+, (?:\\w+ly )?\\w+ [^,.!?]+, and (?:\\w+ly )?\\w+ [^.!?]+"
+  - "\\bto (?:\\w+ly )?\\w+ [^,.!?]+, (?:\\w+ly )?\\w+ [^,.!?]+, or (?:\\w+ly )?\\w+ [^.!?]+"
+  - "\\bto (?:\\w+ly )?\\w+ [^,.!?]+, to (?:\\w+ly )?\\w+ [^,.!?]+, and to (?:\\w+ly )?\\w+ [^.!?]+"
+  - "\\bto (?:\\w+ly )?\\w+ [^,.!?]+, to (?:\\w+ly )?\\w+ [^,.!?]+, or to (?:\\w+ly )?\\w+ [^.!?]+"
+  - "(?<!^(?:feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(?:\\([^)]{1,30}\\))?!?): (?!(?:[Tt]he|[Aa]n?|[Ii]ts|[Tt]heir|[Hh]is|[Hh]er|[Oo]ur|[Yy]our|[Tt]his|[Tt]hat|[Tt]hese|[Tt]hose|[Ee]ach|[Ee]very|[Aa]ll|[Ss]ome|[Aa]ny|[Nn]o|[Ww]ith|[Ww]ithout|[Oo]f|[Ii]n|[Oo]n|[Aa]t|[Ff]or|[Ff]rom|[Bb]y|[Ii]nto|[Ww]ithin|[Ww]hose|[Ww]hich|[Ww]here|[Aa]s|[Ss]uch)\\b)(?:\\w+ly )?\\w+ [^,.!?]+, (?!(?:[Tt]he|[Aa]n?|[Ii]ts|[Tt]heir|[Hh]is|[Hh]er|[Oo]ur|[Yy]our|[Tt]his|[Tt]hat|[Tt]hese|[Tt]hose|[Ee]ach|[Ee]very|[Aa]ll|[Ss]ome|[Aa]ny|[Nn]o|[Ww]ith|[Ww]ithout|[Oo]f|[Ii]n|[Oo]n|[Aa]t|[Ff]or|[Ff]rom|[Bb]y|[Ii]nto|[Ww]ithin|[Ww]hose|[Ww]hich|[Ww]here|[Aa]s|[Ss]uch)\\b)(?:\\w+ly )?\\w+ [^,.!?]+, and (?!(?:[Tt]he|[Aa]n?|[Ii]ts|[Tt]heir|[Hh]is|[Hh]er|[Oo]ur|[Yy]our|[Tt]his|[Tt]hat|[Tt]hese|[Tt]hose|[Ee]ach|[Ee]very|[Aa]ll|[Ss]ome|[Aa]ny|[Nn]o|[Ww]ith|[Ww]ithout|[Oo]f|[Ii]n|[Oo]n|[Aa]t|[Ff]or|[Ff]rom|[Bb]y|[Ii]nto|[Ww]ithin|[Ww]hose|[Ww]hich|[Ww]here|[Aa]s|[Ss]uch)\\b)(?:\\w+ly )?\\w+ [^.!?]+"
+  - "(?<!^(?:feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(?:\\([^)]{1,30}\\))?!?): (?!(?:[Tt]he|[Aa]n?|[Ii]ts|[Tt]heir|[Hh]is|[Hh]er|[Oo]ur|[Yy]our|[Tt]his|[Tt]hat|[Tt]hese|[Tt]hose|[Ee]ach|[Ee]very|[Aa]ll|[Ss]ome|[Aa]ny|[Nn]o|[Ww]ith|[Ww]ithout|[Oo]f|[Ii]n|[Oo]n|[Aa]t|[Ff]or|[Ff]rom|[Bb]y|[Ii]nto|[Ww]ithin|[Ww]hose|[Ww]hich|[Ww]here|[Aa]s|[Ss]uch)\\b)(?:\\w+ly )?\\w+ [^,.!?]+, (?!(?:[Tt]he|[Aa]n?|[Ii]ts|[Tt]heir|[Hh]is|[Hh]er|[Oo]ur|[Yy]our|[Tt]his|[Tt]hat|[Tt]hese|[Tt]hose|[Ee]ach|[Ee]very|[Aa]ll|[Ss]ome|[Aa]ny|[Nn]o|[Ww]ith|[Ww]ithout|[Oo]f|[Ii]n|[Oo]n|[Aa]t|[Ff]or|[Ff]rom|[Bb]y|[Ii]nto|[Ww]ithin|[Ww]hose|[Ww]hich|[Ww]here|[Aa]s|[Ss]uch)\\b)(?:\\w+ly )?\\w+ [^,.!?]+, or (?!(?:[Tt]he|[Aa]n?|[Ii]ts|[Tt]heir|[Hh]is|[Hh]er|[Oo]ur|[Yy]our|[Tt]his|[Tt]hat|[Tt]hese|[Tt]hose|[Ee]ach|[Ee]very|[Aa]ll|[Ss]ome|[Aa]ny|[Nn]o|[Ww]ith|[Ww]ithout|[Oo]f|[Ii]n|[Oo]n|[Aa]t|[Ff]or|[Ff]rom|[Bb]y|[Ii]nto|[Ww]ithin|[Ww]hose|[Ww]hich|[Ww]here|[Aa]s|[Ss]uch)\\b)(?:\\w+ly )?\\w+ [^.!?]+"
+  - "\\b(?:\\w+ly )?\\w+ing [^,.!?]+, (?:\\w+ly )?\\w+ing [^,.!?]+, (?:\\w+ly )?\\w+ing [^,.!?]+"
+  - "\\b(?:\\w+ly )?\\w+ed [^,.!?]+, (?:\\w+ly )?\\w+ed [^,.!?]+, (?:\\w+ly )?\\w+ed [^,.!?]+"
+  - "\\b(?:\\w+ly )?\\w+s [^,.!?]+, (?:\\w+ly )?\\w+s [^,.!?]+, (?:\\w+ly )?\\w+s [^,.!?]+"
+  - "\\b(?:can|could|will|would|should|shall|may|might|must) (?:\\w+ly )?\\w+ [^,.!?]+, (?:\\w+ly )?\\w+ [^,.!?]+, (?:\\w+ly )?\\w+ [^,.!?]+"
+  - "\\b(?:[Tt]hey|[Ww]e|[Yy]ou) (?:\\w+ly )?\\w+ [^,.!?]+, (?:\\w+ly )?\\w+ [^,.!?]+, (?:\\w+ly )?\\w+ [^,.!?]+"
+  - "(?<!^(?:feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(?:\\([^)]{1,30}\\))?!?): (?!(?:[Tt]he|[Aa]n?|[Ii]ts|[Tt]heir|[Hh]is|[Hh]er|[Oo]ur|[Yy]our|[Tt]his|[Tt]hat|[Tt]hese|[Tt]hose|[Ee]ach|[Ee]very|[Aa]ll|[Ss]ome|[Aa]ny|[Nn]o|[Ww]ith|[Ww]ithout|[Oo]f|[Ii]n|[Oo]n|[Aa]t|[Ff]or|[Ff]rom|[Bb]y|[Ii]nto|[Ww]ithin|[Ww]hose|[Ww]hich|[Ww]here|[Aa]s|[Ss]uch)\\b)(?:\\w+ly )?\\w+ [^,.!?]+, (?!(?:[Tt]he|[Aa]n?|[Ii]ts|[Tt]heir|[Hh]is|[Hh]er|[Oo]ur|[Yy]our|[Tt]his|[Tt]hat|[Tt]hese|[Tt]hose|[Ee]ach|[Ee]very|[Aa]ll|[Ss]ome|[Aa]ny|[Nn]o|[Ww]ith|[Ww]ithout|[Oo]f|[Ii]n|[Oo]n|[Aa]t|[Ff]or|[Ff]rom|[Bb]y|[Ii]nto|[Ww]ithin|[Ww]hose|[Ww]hich|[Ww]here|[Aa]s|[Ss]uch)\\b)(?:\\w+ly )?\\w+ [^,.!?]+, (?!(?:[Tt]he|[Aa]n?|[Ii]ts|[Tt]heir|[Hh]is|[Hh]er|[Oo]ur|[Yy]our|[Tt]his|[Tt]hat|[Tt]hese|[Tt]hose|[Ee]ach|[Ee]very|[Aa]ll|[Ss]ome|[Aa]ny|[Nn]o|[Ww]ith|[Ww]ithout|[Oo]f|[Ii]n|[Oo]n|[Aa]t|[Ff]or|[Ff]rom|[Bb]y|[Ii]nto|[Ww]ithin|[Ww]hose|[Ww]hich|[Ww]here|[Aa]s|[Ss]uch)\\b)(?:\\w+ly )?\\w+ [^,.!?]+"
+  - "\\b[Tt]he (?:\\w+ ){1,3}\\w+s [^,.!?]+, the (?:\\w+ ){1,3}\\w+s [^,.!?]+, and the (?:\\w+ ){1,3}\\w+s [^.!?]+"
+  - "\\b[Tt]he (?:\\w+ ){1,3}\\w+s [^,.!?]+, the (?:\\w+ ){1,3}\\w+s [^,.!?]+, or the (?:\\w+ ){1,3}\\w+s [^.!?]+"
+tests:
+  - name: verbs after a colon
+    input: "The parser has one discipline: parse the input, call a service method, and format the output."
+    contains: Project.VerbTricolon
+  - name: verbs after a colon with no conjunction
+    input: "Each worker does three things: reads the queue, writes the log, validates the result."
+    contains: Project.VerbTricolon
+  - name: argument entry of noun phrases
+    input: "- `workspace`: the arrays of the search, with `A`, the copy of `M` that LAPACK overwrites."
+    want: ""
+  - name: argument entry with prepositions
+    input: "- `state`: computation of the formulation, with a formula of the slot, at the frequency of index k."
+    want: ""
