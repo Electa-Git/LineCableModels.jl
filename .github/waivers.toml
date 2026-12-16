@@ -136,3 +136,91 @@ file = "docs/build/reference.html"
 text = "buffers: the arrays of eliminate!, the equivalent earth of each frequency under earth, and the run directory"
 kind = "misfire"
 reason = "The rule read the plural noun arrays as a third-person verb and the series after the colon as three verb phrases, but the text lists three noun phrases opened by the (the arrays of eliminate!, the equivalent earth of each frequency under earth, the run directory), with no verb in it."
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.VerbTricolon"
+file = "src/engine/continuation.jl"
+text = "the arrays of the search, with `A`, the copy of `M` that LAPACK overwrites"
+kind = "misfire"
+reason = "The rule read the colon-series pattern with 'the', 'with' and 'the' as its three verbs, but the text is one noun phrase with an appositive ('the arrays of the search, with `A`, the copy of `M`'), and its only verb is 'overwrites'."
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.VerbTricolon"
+file = "src/engine/continuation.jl"
+text = "the arrays of the search, with `M` and `∂M`, the destinations of the modal matrix and its derivative"
+kind = "misfire"
+reason = "The rule read three comma-separated phrases after a colon as three parallel verbs, but the text is an argument entry whose noun phrase `the arrays of the search` takes a `with` phrase and an appositive, with no verb in series."
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.VerbTricolon"
+file = "src/engine/continuation.jl"
+text = "the `media`, their"
+kind = "misfire"
+reason = "The colon arm of the rule read the noun phrases 'the frequency f [Hz]', 'the media' and 'their gamma^2 as bulk' as three parallel verb phrases, but the entry is a list of quantities with their units and holds no verb series."
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.VerbTricolon"
+file = "src/engine/continuation.jl"
+text = "The step converged before the residual: the search continues from its point"
+kind = "misfire"
+reason = "The rule read a clause, the parenthetical 'in proportion to it' and 'reaches rtol' as three comma-separated verb phrases, but the text is one sentence of two verbs (continues, reaches) with an interposed qualifier, not a series of three parallel verbs."
+
+[[waiver]]
+tool = "vale"
+rule = "Project.Semicolons"
+file = "src/engine/continuation.jl"
+text = "its imaginary part by the ratio of the frequencies;"
+kind = "misfire"
+reason = "The rule reads a semicolon as joining two statements, but here it only closes the first item of a bulleted list whose second item follows, so one clause is not split into two."
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.VerbTricolon"
+file = "src/engine/continuation.jl"
+text = "computation of the coaxial or the finite-element formulation, with a formula of"
+kind = "misfire"
+reason = "The rule read a colon followed by three comma-separated phrases as three parallel verbs, but the entry 'state: computation of ... formulation, with a formula of Modes in its slot, at the frequency of index k' is one noun phrase with two prepositional qualifiers and holds no verb."
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.VerbTricolon"
+file = "test/engine/continuation.jl"
+text = "every root is found, within 1e-9 of the roots of `compute` on the whole list,"
+kind = "misfire"
+reason = "The rule read a colon followed by three comma-separated spans as three parallel verbs, but the text is one main clause (every root is found) with a tolerance phrase and a relative clause, so it holds no series of verb phrases."
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.ConclusionMarkers"
+file = "test/engine/continuation.jl"
+text = "on the whole list"
+kind = "misfire"
+reason = "The rule reads the closer 'On the whole' that ends an argument, but here 'the whole list' is a noun phrase, the full list of frequencies of each case, inside a sentence of a code comment."
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.CataphoricForecasting"
+file = "test/engine/continuation.jl"
+text = "Two cables buried 0.2 m apart, at 50 Hz, 10 kHz and 1 MHz."
+kind = "misfire"
+reason = "The rule read a sentence-initial count as a lead-in to a list, but the text states the physical setup of the test (two cables at a spacing, three frequencies) and no list of items follows it."
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.BareReaches"
+file = "test/engine/continuation.jl"
+text = "Each mode reaches"
+kind = "misfire"
+reason = "The rule reads an inanimate subject that arrives somewhere without a named handler, but here the sentence names the step that does it (the mode is continued from one frequency to the next by its own halvings), so the transit idiom that hides the handler is not there."
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.VerbTricolon"
+file = "test/engine/compute.jl"
+text = "the frequency, the sample at a point, and the"
+kind = "misfire"
+reason = "The rule's colon arm read the article \"the\" as a verb, but the series is three noun phrases (the frequency, the sample at a point, the modal matrix with its derivative) and holds no verb."

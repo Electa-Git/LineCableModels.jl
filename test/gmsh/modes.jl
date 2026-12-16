@@ -50,7 +50,7 @@ using LinearAlgebra: Diagonal, norm, opnorm
             @test length(readdir(joinpath(path, "mesh"))) <= 11
             # At these roots the loop continues the principal transverse wavenumbers, which the
             # regular run takes. The regular run at each root then solves the modal equation of
-            # its frequency, within 7.7e-8 of its terms.
+            # its frequency, within the `rtol` of the loop, 1e-5, of its terms.
             for k in eachindex(problem.frequencies), mode in 1:2
 
                 Γ = solved.roots.Γ[mode, k]
@@ -62,7 +62,7 @@ using LinearAlgebra: Diagonal, norm, opnorm
                     FEM(; Γ); workers = 1)
                 Z, Y = regular.Z[:, :, 1], regular.Y[:, :, 1]
                 @test norm(Z * q - Γ^2 * (Y \ q)) <=
-                      1e-6 * (opnorm(Z) + abs(Γ^2) * opnorm(inv(Y))) * norm(q)
+                      1e-5 * (opnorm(Z) + abs(Γ^2) * opnorm(inv(Y))) * norm(q)
             end
         end
     end

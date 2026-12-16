@@ -47,14 +47,12 @@ Engine.factorize!	2	1
 Engine.impedance!	2	2
 Engine.initialize_buffers	13	4
 Engine.modal!	4	3
-Engine.modes	2	2
 Engine.newton	2	2
-Engine.objective	9	9
+Engine.objective	3	3
 Engine.phase!	2	2
 Engine.potential!	2	2
 Engine.predictor	3	3
-Engine.root	2	2
-Engine.roots	4	2
+Engine.roots	2	2
 Engine.secant	2	2
 Engine.Γx	10	6
 Engine.Λ	5	1

@@ -376,8 +376,8 @@ mutable struct Computation{
     const valid::V
     """
     The tracking of the modes from one frequency to the next, `()` without modes: the
-    eigenpairs of `Y Z` at the last frequency, the last accepted points of each mode, and
-    whether the loop accepted each mode there.
+    eigenpairs of `Y Z`, each mode's at its last accepted point, and the last accepted points
+    of each mode.
     """
     const eigentracking::C
     "Index of the last frequency of the problem computed, 0 before the first."

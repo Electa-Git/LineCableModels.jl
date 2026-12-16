@@ -6,12 +6,11 @@ using LinearAlgebra: norm, normalize
     options = Engine.ComputationOptions(Engine.LCMBackend, typeof(formulation); trace = true)
     # Each reference case on five frequencies, two decades apart, and three cases on their own
     # lists: every root is found, within 1e-9 of the roots of `compute` on the whole list,
-    # whose searches stop at a relative step of 1e-10. Z and Y come from the residues, which
-    # both layers take from the Cauchy sum of `modal!`, stopped where two sums agree within
-    # √rtol: they agree within 1e-7.
+    # whose searches stop at a relative step of 1e-10. Z and Y come from the residues at the
+    # roots: they agree within 1e-7.
     sparse = [1, 26, 51, 76, 101]
     for (case, problem) in REFERENCES
-        old = compute(problem, formulation)
+        whole = compute(problem, formulation)
         lists = case in ("two_bare_wires", "two_insulated_wires", "three_cores_steel_pipe") ?
                 (sparse, eachindex(problem.frequencies)) : (sparse,)
         for list in lists
@@ -20,14 +19,12 @@ using LinearAlgebra: norm, normalize
                     temperature = problem.temperature,
                     frequencies = problem.frequencies[list]),
                 formulation, options)
-            for k in eachindex(list)
-                Engine.step!(state, k)
-            end
-            Γ = old.roots.Γ[:, list]
+            foreach(_ -> Engine.step!(state), list)
+            Γ = whole.roots.Γ[:, list]
             @test all(state.valid)
             @test maximum(abs.(state.roots.Γ .- Γ) ./ abs.(Γ)) <= 1e-9
             for (k, j) in enumerate(list)
-                Z, Y = old.parameters.Z[:, :, j], old.parameters.Y[:, :, j]
+                Z, Y = whole.parameters.Z[:, :, j], whole.parameters.Y[:, :, j]
                 @test maximum(abs, state.Z[:, :, k] - Z) <= 1e-7 * maximum(abs, Z)
                 @test maximum(abs, state.Y[:, :, k] - Y) <= 1e-7 * maximum(abs, Y)
             end
@@ -57,39 +54,16 @@ using LinearAlgebra: norm, normalize
     grid = sort(unique([frequencies; 10.0 .^ range(log10(50.0), 6; length = 108)]))
     dense = compute(LineParametersProblem(system, earth; frequencies = grid), formulation)
     state = Engine.init(LineParametersProblem(system, earth; frequencies), formulation, options)
-    for k in eachindex(frequencies)
-        Engine.step!(state, k)
-    end
+    foreach(_ -> Engine.step!(state), frequencies)
     Γ = dense.roots.Γ[:, [findfirst(==(f), grid) for f in frequencies]]
     @test all(state.valid)
     @test maximum(abs.(state.roots.Γ .- Γ) ./ abs.(Γ)) <= 1e-9
     @test any(>(0), state.trace.halvings)
-    # Under a prescribed Γ no root is sought: Z and Y are the pair at the point, and the modes
-    # are the eigenpairs of `Y Z`, continued by the formula of the slot, as in `compute`. Where
-    # two eigenvalues coincide, as two of the three cores in the pipe, the old layer continues
-    # them from predicted vectors and the new one from the eigenpairs before, and their order
-    # can differ.
-    point = :martins2026 => (Γ = EarthLayer(Inf, 1.0, 1.0),)
-    prescribed = CoaxialFormulation(;
-        earth_impedance = point, earth_admittance = point, modes = :fan2009)
-    for case in ("two_insulated_wires", "three_cores_steel_pipe")
-        problem = Dict(REFERENCES)[case]
-        old = compute(problem, prescribed)
-        state = Engine.init(problem, prescribed,
-            Engine.ComputationOptions(Engine.LCMBackend, typeof(prescribed)))
-        for k in eachindex(problem.frequencies)
-            Engine.step!(state, k)
-        end
-        @test state.Z == old.parameters.Z && state.Y == old.parameters.Y
-        for k in eachindex(problem.frequencies)
-            @test sort(state.roots.Γ[:, k]; by = reim) == sort(old.roots.Γ[:, k]; by = reim)
-        end
-    end
     # The value of a search, the eigenvalue followed by its vector, takes no bytes: the
     # eigendecomposition runs in its workspace. At an accepted root it vanishes.
     problem = Dict(REFERENCES)["two_insulated_wires"]
     state = Engine.init(problem, formulation, options)
-    Engine.step!(state, 1)
+    Engine.step!(state)
     m = size(state.buffers.M, 1)
     A = zeros(ComplexF64, m, m)
     workspace = (; M = zeros(ComplexF64, m, m), A,

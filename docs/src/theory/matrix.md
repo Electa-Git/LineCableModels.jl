@@ -317,9 +317,9 @@ The functions of the loop:
 ```@docs
 Computation(problem::LineParametersProblem{T}, input, formulation::Union{CoaxialFormulation{<:Modes.Formula}, FEM{<:Modes.Formula}}, buffers, options::ComputationOptions) where {T <: Real}
 step!(state::Computation{<:Union{CoaxialFormulation{<:Modes.Formula}, FEM{<:Modes.Formula}}, T}) where {T <: Real}
+step!(state::Computation{<:Any, T}, workspace::NamedTuple, mode::Integer, f::Real, depth::Integer) where {T <: Real}
 solve!(state::Computation{<:Union{CoaxialFormulation{<:Modes.Formula}, FEM{<:Modes.Formula}}, T}) where {T <: Real}
 predictor
-modes
 root
 atsheet
 roots

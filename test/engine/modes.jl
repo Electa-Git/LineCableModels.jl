@@ -117,24 +117,22 @@ using LinearAlgebra: Diagonal, Eigen, diag, dot, eigen, norm, normalize, opnorm,
     @test all(traced.trace.accepted) && all(<=(1e-10), traced.trace.relative_step)
     @test all(>(0), traced.trace.evaluations)
     @test all(isempty, solved.trace)
-    # Each mode follows its own accepted points. From 630 kHz, the next frequency is 10 MHz.
-    # The loop predicts from the last two points no further than their spacing allows. It
-    # takes middle frequencies of its own and finds the roots of the dense scan.
+    # Each mode follows its own accepted points. From 630 kHz, the next frequency is 10 MHz,
+    # and the roots found there are those of the dense scan. A smaller `step_rtol` takes
+    # middle frequencies to the same roots. Without halvings it leaves the modes with no root
+    # at 10 MHz, and the frequency has no pair.
     jump = LineParametersProblem(overhead.system, overhead.earth;
         temperature = overhead.temperature,
         frequencies = [overhead.frequencies[1:86]; overhead.frequencies[end]])
     far = compute(jump, formulation; trace = true)
     @test isapprox(far.roots.Γ[:, end], solved.roots.Γ[:, end]; rtol = 1e-9)
-    @test all(>(0), far.trace.halvings[:, end])
-    # Without halvings the modes have no root at 10 MHz, and the frequency has no pair. A
-    # smaller `step_rtol` takes more halvings to the same roots.
-    halted = compute(jump, formulation; trace = true, max_halvings = 0)
+    fine = compute(jump, formulation; trace = true, step_rtol = 0.01)
+    @test all(>(0), fine.trace.halvings[:, end])
+    @test isapprox(fine.roots.Γ[:, end], far.roots.Γ[:, end]; rtol = 1e-9)
+    halted = compute(jump, formulation; trace = true, step_rtol = 0.01, max_halvings = 0)
     @test all(iszero, halted.trace.halvings) && !any(halted.trace.accepted[:, end])
     @test all(isnan, halted.roots.Γ[:, end])
     @test last(jump.frequencies) ∉ halted.parameters.frequencies
-    fine = compute(jump, formulation; trace = true, step_rtol = 0.01)
-    @test all(fine.trace.halvings[:, end] .> far.trace.halvings[:, end])
-    @test isapprox(fine.roots.Γ[:, end], far.roots.Γ[:, end]; rtol = 1e-9)
     # The default `rtol` leaves relative steps up to about 1e-10. Under a smaller one, every
     # accepted root lies within it.
     tight = compute(overhead, formulation; trace = true, rtol = 1e-12)

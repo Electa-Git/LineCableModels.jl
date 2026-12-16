@@ -24,7 +24,7 @@ using FastLapackInterface: EigenWs
 using IntervalSets: ClosedInterval
 using LinearAlgebra: BlasFloat, BlasInt, Diagonal, Eigen, Hermitian, I, LAPACK, LU,
                      SingularException, checksquare, diag, dot, eigen, isposdef!,
-                     ldiv!, lu!, mul!, norm, opnorm, tr
+                     ldiv!, lu!, mul!, norm
 using QuadGK: alloc_segbuf, quadgk
 using SpecialFunctions: besselix, besseljx
 

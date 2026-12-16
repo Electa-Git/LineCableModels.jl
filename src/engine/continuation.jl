@@ -1,6 +1,5 @@
-# The new modal layer, beside that of `modal.jl` until it replaces it. Each mode is
-# continued on its own across frequency, and its root is found by one search on one
-# eigenvalue of the modal matrix.
+# The continuation of the modes across frequency. Each mode is continued on its own, and its
+# root is found by one search on one eigenvalue of the modal matrix.
 
 """
 $(TYPEDSIGNATURES)
@@ -40,9 +39,9 @@ function atsheet(curve::Function, near::NTuple{2, Complex}, a::Real = 0.0, b::Re
         return real(conj(near[i]) * root) > 0 ? root : -root
     end
     depth >= 40 && return nothing
-    near = atsheet(curve, near, a, middle, depth + 1)
-    near === nothing && return nothing
-    return atsheet(curve, near, middle, b, depth + 1)
+    κ = atsheet(curve, near, a, middle, depth + 1)
+    κ === nothing && return nothing
+    return atsheet(curve, κ, middle, b, depth + 1)
 end
 
 """
@@ -209,10 +208,11 @@ function root(state::Computation{<:Any, T}, start::NamedTuple, workspace::NamedT
                 near = atsheet(u -> (; bulk, w = bulk[t] - (κ[t] + u * dκ)^2), κ)
             else
                 g = sqrt(Γ^2 + 2 * factor * Γ * (y - Γ))
-                near = atsheet(u -> (; bulk, w = (1 - u) * Γ^2 + u * g^2), κ)
+                near = let g = g
+                    atsheet(u -> (; bulk, w = (1 - u) * Γ^2 + u * g^2), κ)
+                end
             end
-            (near === nothing || any(i -> real(conj(κ[i]) * near[i]) <= 0, 1:2)) &&
-                continue
+            (near === nothing || any(<=(0), real.(conj.(κ) .* near))) && continue
             pending[] = (Γ = g, κ = near)
             return g
         end
@@ -379,9 +379,9 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Compute the frequency of index `k` of the problem of `state` by the modes of the line. The
-method writes the roots of the modal equation at the frequency into the roots of `state`,
-and its `Z` and `Y` where the modes form the pair, by [`phase!`](@ref).
+Compute the next frequency of the problem by the modes of the line. The method writes the
+roots of the modal equation at the frequency into the roots of `state`, and its `Z` and `Y`
+where the modes form the pair, by [`phase!`](@ref).
 
 Under a ``\\Gamma_x`` prescribed to the earth formulas, `Z` and `Y` are the pair of the
 state there, and the modes are the eigenpairs of `Y Z`, continued from those of the
@@ -391,10 +391,11 @@ Where none is prescribed, each mode is continued on its own from its accepted po
 [`step!`](@ref), and the pair at ``\\Gamma_x = 0`` is written into the frequency's own `Z`
 and `Y`, before the pair of the modes. Roots that lie within
 ``\\sqrt{\\mathrm{rtol}}`` of each other form a cluster. Its vectors are those of the modal
-matrix at its root, matched to the vectors of the modes by the formula of the slot `modes`;
-with the residues in blocks on the cluster, the pair does not depend on that basis. Each
-current vector takes a largest entry of one. Where entries share the largest modulus, as on
-a symmetric line, the first of them is the one.
+matrix at its root, matched to the vectors of the modes by the formula of the slot `modes`.
+With the residues in blocks on the cluster, the pair does not depend on that basis.
+
+In both cases each current vector takes a largest entry of one. Where entries share the
+largest modulus, as on a symmetric line, the first of them is the one.
 
 # Arguments
 
@@ -405,7 +406,6 @@ a symmetric line, the first of them is the one.
   accepted root of each mode, `evaluations`, the number of evaluations of the modal matrix
   for it, `halvings`, the number of its halvings, and `accepted`, true where the loop
   accepted it.
-- `k`: index of the frequency.
 
 # Returns
 
@@ -413,81 +413,86 @@ a symmetric line, the first of them is the one.
   pair.
 """
 function step!(state::Computation{
-            <:Union{CoaxialFormulation{<:Modes.Formula}, FEM{<:Modes.Formula}}, T},
-        k::Integer) where {T <: Real}
+            <:Union{CoaxialFormulation{<:Modes.Formula}, FEM{<:Modes.Formula}}, T}) where {T <:
+                                                                                       Real}
     (; problem, formulation, buffers, options, trace, valid, eigentracking) = state
     (; previous) = eigentracking
     C = Complex{T}
     m = size(buffers.M, 1)
+    k = state.k += 1
     f = problem.frequencies[k]
     media = (first(problem.earth.layers), buffers.earth.equivalent[k])
     s = C(im * (2 * π * f))
     Zk, Yk = view(state.Z,:,:,k), view(state.Y,:,:,k)
-    state.k = k
+    done = falses(m)
     if Γx(formulation) !== ()
         state(Zk, Yk, (; f, media, Γ = C(Γx(Γx(formulation), s)), κ = ()))
         modes = formulation.modes(Yk * Zk, eigentracking.eigenpairs[], s)
         eigentracking.eigenpairs[] = modes
-        valid[k] = phase!(Γx(formulation), state, (; modes)) !== nothing
+        w, Q, κ = modes.values, copy(modes.vectors), ()
+        done .= true
         if options.trace
             trace.relative_step[:, k] .= 0
             trace.evaluations[:, k] .= 0
             trace.halvings[:, k] .= 0
             trace.accepted[:, k] .= true
         end
-        return state
-    end
-    A = zeros(C, m, m)
-    workspace = (; M = zeros(C, m, m), ∂M = zeros(C, m, m), A,
-        eigen = EigenWs(A; lvecs = true, rvecs = true), direction = zeros(C, m),
-        index = Ref(0), Z₀ = zeros(C, m, m), Y₀ = zeros(C, m, m), P₀ = zeros(C, m, m),
-        f = Ref(T(NaN)),
-        evaluations = zeros(Int, m), halvings = zeros(Int, m),
-        relative_step = fill(T(Inf), m))
-    done = falses(m)
-    for mode in 1:m
-        done[mode] = step!(state, workspace, mode, f, 0)
-    end
-    # Each search ends at f: the workspace holds the pair at Γx = 0 of the frequency.
-    Zk .= workspace.Z₀
-    Yk .= workspace.Y₀
-    seen = falses(m)
-    for a in 1:m
-        (done[a] && !seen[a]) || continue
-        p = last(previous[a])
-        members = [b
-                   for b in a:m
-                   if done[b] && !seen[b] &&
-                      isapprox(last(previous[b]).w, p.w; rtol = sqrt(options.rtol))]
-        seen[members] .= true
-        length(members) > 1 || continue
-        modal!(state, workspace.M, (; f, media, Γ = sqrt(p.w), κ = (p.κ[1], p.κ[2]))) ===
-        nothing && continue
-        vectors = all(done) ? reduce(hcat, (last(previous[b]).q for b in 1:m)) :
-                  Matrix{C}(I, m, m)
-        F = formulation.modes(workspace.M, Eigen(zeros(C, m), vectors), s)
-        for b in members
-            previous[b] = (Base.front(previous[b])...,
-                merge(last(previous[b]), (; q = F.vectors[:, b])))
+    else
+        A = zeros(C, m, m)
+        workspace = (; M = zeros(C, m, m), ∂M = zeros(C, m, m), A,
+            eigen = EigenWs(A; lvecs = true, rvecs = true), direction = zeros(C, m),
+            index = Ref(0), Z₀ = zeros(C, m, m), Y₀ = zeros(C, m, m), P₀ = zeros(C, m, m),
+            f = Ref(T(NaN)),
+            evaluations = zeros(Int, m), halvings = zeros(Int, m),
+            relative_step = fill(T(Inf), m))
+        for mode in 1:m
+            done[mode] = step!(state, workspace, mode, f, 0)
+        end
+        # Each search ends at f: the workspace stores the pair at Γx = 0 of the frequency.
+        Zk .= workspace.Z₀
+        Yk .= workspace.Y₀
+        seen = falses(m)
+        for a in 1:m
+            (done[a] && !seen[a]) || continue
+            p = last(previous[a])
+            members = [b
+                       for b in a:m
+                       if done[b] && !seen[b] &&
+                          isapprox(last(previous[b]).w, p.w; rtol = sqrt(options.rtol))]
+            seen[members] .= true
+            length(members) > 1 || continue
+            modal!(state, workspace.M, (; f, media, Γ = sqrt(p.w), κ = (p.κ[1], p.κ[2]))) ===
+            nothing && continue
+            vectors = all(done) ? reduce(hcat, (last(previous[b]).q for b in 1:m)) :
+                      Matrix{C}(I, m, m)
+            F = formulation.modes(workspace.M, Eigen(zeros(C, m), vectors), s)
+            for b in members
+                previous[b] = (Base.front(previous[b])...,
+                    merge(last(previous[b]), (; q = F.vectors[:, b])))
+            end
+        end
+        w = C[done[mode] ? last(previous[mode]).w : C(NaN, NaN) for mode in 1:m]
+        Q = fill(C(NaN, NaN), m, m)
+        κ = fill(C(NaN, NaN), 2, m)
+        for mode in 1:m
+            done[mode] || continue
+            Q[:, mode] .= last(previous[mode]).q
+            κ[:, mode] .= last(previous[mode]).κ
+        end
+        if options.trace
+            trace.relative_step[:, k] .= workspace.relative_step
+            trace.evaluations[:, k] .= workspace.evaluations
+            trace.halvings[:, k] .= workspace.halvings
+            trace.accepted[:, k] .= done
         end
     end
-    w = C[done[mode] ? last(previous[mode]).w : C(NaN, NaN) for mode in 1:m]
-    Q = fill(C(NaN, NaN), m, m)
-    κ = fill(C(NaN, NaN), 2, m)
     for mode in 1:m
         done[mode] || continue
         q = view(Q, :, mode)
-        q .= last(previous[mode]).q
         largest = maximum(abs, q)
         q ./= q[findfirst(x -> abs(x) >= (1 - 1e-10) * largest, q)]
-        κ[:, mode] .= last(previous[mode]).κ
     end
-    valid[k] = phase!((), state, (; modes = Eigen(w, Q), κ, accepted = done)) !== nothing
-    if options.trace
-        trace.relative_step[:, k] .= workspace.relative_step
-        trace.evaluations[:, k] .= workspace.evaluations
-        trace.halvings[:, k] .= workspace.halvings
-        trace.accepted[:, k] .= done
-    end
+    valid[k] = phase!(Γx(formulation), state, (; modes = Eigen(w, Q), κ, accepted = done)) !==
+               nothing
     return state
 end
