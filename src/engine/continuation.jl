@@ -227,7 +227,8 @@ function root(state::Computation{<:Any, T}, start::NamedTuple, workspace::NamedT
         Γ₀, κ₀ = point[].Γ, point[].κ
         t = abs2(κ₀[1]) < abs2(κ₀[2]) ? 1 : 2
         found = roots(value, (Γ₀, Γ₀ + Γ₀ * min(1, abs2(κ₀[t]) / abs2(Γ₀)) / 1000),
-            iterate, state.formulation; rtol = tolerance, max_evals = max_evals - evaluations)
+            iterate, state.formulation; rtol = tolerance, max_evals = max_evals -
+                                                                      evaluations)
         evaluations += found.evaluations
         (; Γ, κ) = point[]
         q = eigen.VR[:, index[]]
@@ -236,9 +237,9 @@ function root(state::Computation{<:Any, T}, start::NamedTuple, workspace::NamedT
         converged = stepped && residual <= rtol
         if converged || !stepped || evaluations >= max_evals
             null = eigen.VR[:, [n
-                                for n in axes(eigen.VR, 2)
-                                if abs(eigen.W[n]) <=
-                                   sqrt(rtol) * scale(view(eigen.VR, :, n), Γ)]]
+                                            for n in axes(eigen.VR, 2)
+                                            if abs(eigen.W[n]) <=
+                                               sqrt(rtol) * scale(view(eigen.VR, :, n), Γ)]]
             return (; converged, Γ, κ, q, null, found.miss, evaluations)
         end
         # The step converged before the residual: the search continues from its point
@@ -364,7 +365,12 @@ function step!(state::Computation{<:Any, T}, workspace::NamedTuple, mode::Intege
     if accepted
         point = (f = T(f), w = found.Γ^2, q = found.q, κ = [found.κ[1], found.κ[2]],
             λ = eigenpairs.values[mode], d = T(abs(found.Γ^2 - w) / reach))
-        previous[mode] = isempty(previous[mode]) ? (point,) : (last(previous[mode]), point)
+        # A point at the frequency of the last one, to rounding, replaces it: the law of
+        # the predictor divides by the logarithm of the ratio of their frequencies.
+        previous[mode] = isempty(previous[mode]) ? (point,) :
+                         isapprox(last(previous[mode]).f, point.f) ?
+                         (Base.front(previous[mode])..., point) :
+                         (last(previous[mode]), point)
         eigentracking.eigenpairs[].values[mode] = eigenpairs.values[mode]
         eigentracking.eigenpairs[].vectors[:, mode] .= view(eigenpairs.vectors, :, mode)
         f == problem.frequencies[state.k] && (workspace.relative_step[mode] = found.miss)
@@ -413,7 +419,7 @@ largest modulus, as on a symmetric line, the first of them is the one.
   pair.
 """
 function step!(state::Computation{
-            <:Union{CoaxialFormulation{<:Modes.Formula}, FEM{<:Modes.Formula}}, T}) where {T <:
+        <:Union{CoaxialFormulation{<:Modes.Formula}, FEM{<:Modes.Formula}}, T}) where {T <:
                                                                                        Real}
     (; problem, formulation, buffers, options, trace, valid, eigentracking) = state
     (; previous) = eigentracking
@@ -461,7 +467,8 @@ function step!(state::Computation{
                           isapprox(last(previous[b]).w, p.w; rtol = sqrt(options.rtol))]
             seen[members] .= true
             length(members) > 1 || continue
-            modal!(state, workspace.M, (; f, media, Γ = sqrt(p.w), κ = (p.κ[1], p.κ[2]))) ===
+            modal!(state, workspace.M, (;
+                f, media, Γ = sqrt(p.w), κ = (p.κ[1], p.κ[2]))) ===
             nothing && continue
             vectors = all(done) ? reduce(hcat, (last(previous[b]).q for b in 1:m)) :
                       Matrix{C}(I, m, m)
@@ -492,7 +499,8 @@ function step!(state::Computation{
         largest = maximum(abs, q)
         q ./= q[findfirst(x -> abs(x) >= (1 - 1e-10) * largest, q)]
     end
-    valid[k] = phase!(Γx(formulation), state, (; modes = Eigen(w, Q), κ, accepted = done)) !==
+    valid[k] = phase!(Γx(formulation), state, (;
+        modes = Eigen(w, Q), κ, accepted = done)) !==
                nothing
     return state
 end

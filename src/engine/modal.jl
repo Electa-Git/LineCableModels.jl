@@ -261,8 +261,9 @@ mode, the last two at most. The search of the mode starts there (see
   \\Gamma^2 = \\gamma_2^2 - d_2 \\left(\\frac{d_2}{d_1}\\right)^{\\log(f / f_2) / \\log(f_2 / f_1)},
   ```
 
-  with ``\\gamma_2`` the propagation constant of the earth at ``f``. The eigenvalues of `Y Z`
-  of buried conductors coincide there and contain no information on ``\\kappa^2``.
+  with ``\\gamma_2`` the propagation constant of the earth at ``f``. Across a decade the
+  ratio of the law of one point can miss ``\\kappa^2`` by less. From points a fraction of a
+  decade apart, as after a halving, it misses ``\\kappa^2`` by more than this law.
 
   Near the ``\\gamma_1^2`` of the air, the distance ``\\kappa^2 = \\gamma_1^2 - \\Gamma^2`` of
   ``\\Gamma^2`` from it, over its value at ``\\Gamma^2 = \\lambda^0``,

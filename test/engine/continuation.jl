@@ -11,7 +11,8 @@ using LinearAlgebra: norm, normalize
     sparse = [1, 26, 51, 76, 101]
     for (case, problem) in REFERENCES
         whole = compute(problem, formulation)
-        lists = case in ("two_bare_wires", "two_insulated_wires", "three_cores_steel_pipe") ?
+        lists = case in (
+            "two_bare_wires", "two_insulated_wires", "three_cores_steel_pipe") ?
                 (sparse, eachindex(problem.frequencies)) : (sparse,)
         for list in lists
             state = Engine.init(
@@ -46,7 +47,8 @@ using LinearAlgebra: norm, normalize
         end
         jacket(xlpe; t = 2e-3)
     end
-    system = build(CableSystem, [design, design], [Placement(0.0, -1.0), Placement(0.2, -1.0)];
+    system = build(
+        CableSystem, [design, design], [Placement(0.0, -1.0), Placement(0.2, -1.0)];
         connections = [[:core => 1, :sheath => 0], [:core => 2, :sheath => 0]], id = "s208",
         line_length = 1.0)
     earth = homogeneous(rho = 100.0, eps_r = 10.0)
@@ -73,10 +75,22 @@ using LinearAlgebra: norm, normalize
     workspace.direction .= normalize(p.q)
     sample = (f = problem.frequencies[1], media = state.media, Γ = sqrt(p.w),
         κ = (p.κ[1], p.κ[2]))
-    bytes = (state, sample, workspace) -> @allocated LineCableModels.Engine.objective(
+    bytes = (state, sample,
+        workspace) -> @allocated LineCableModels.Engine.objective(
         state, sample, workspace)
     @test abs(Engine.objective(state, sample, workspace)) <=
-          1e-9 * maximum(abs, view(state.Z, :, :, 1))
+          1e-9 * maximum(abs, view(state.Z,:,:,1))
     bytes(state, sample, workspace)
     @test bytes(state, sample, workspace) == 0
+    # Two frequencies one ulp apart, as a list joined with a `range` holds them: each mode
+    # keeps one point there, and its roots are those of the list without the first.
+    near,
+    apart = (compute(
+                 LineParametersProblem(problem.system, problem.earth;
+                     temperature = problem.temperature, frequencies),
+                 formulation)
+    for frequencies in ([prevfloat(50.0), 50.0, 1e3], [50.0, 1e3]))
+    @test !any(isnan, near.roots.Γ)
+    @test maximum(abs.(near.roots.Γ[:, 2:3] .- apart.roots.Γ) ./ abs.(apart.roots.Γ)) <=
+          1e-9
 end
