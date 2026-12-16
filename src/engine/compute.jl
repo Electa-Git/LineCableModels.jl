@@ -696,13 +696,14 @@ the [`domain`](@ref) of a formula of the formulation.
 
 # Errors
 
-- Throws the errors of [`validate(problem, formulation)`](@ref validate),
-  the [`CoaxialInput`](@ref) constructor, [`validate(input, formulation)`](@ref validate),
-  [`validate(input, formulation, problem)`](@ref validate), and the constructor of
-  [`Computation`](@ref).
+- Throws the errors of [`validate(options, formulation)`](@ref validate) on the controls of
+  the loop of the modes, [`validate(problem, formulation)`](@ref validate),
+  the [`CoaxialInput`](@ref) constructor, [`validate(input, formulation)`](@ref validate) and
+  [`validate(input, formulation, problem)`](@ref validate).
 """
 function init(problem::LineParametersProblem, formulation::CoaxialFormulation,
         options::ComputationOptions{LCMBackend})
+    validate(options, formulation)
     validate(problem, formulation)
     input = CoaxialInput(problem, formulation.options)
     validate(input, formulation)

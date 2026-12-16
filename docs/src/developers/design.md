@@ -352,7 +352,8 @@ are unchanged.
 The scalar `compute` of `LCMBackend` depends on nothing above it. A caller above it, such as
 a parametric study, calls it per point, never the reverse. Its steps are fixed.
 
-1. `validate(problem, formulation)`: `validate(problem, formula)` for each formula.
+1. `validate(options, formulation)` on the controls of the loop of the modes, and
+   `validate(problem, formulation)`: `validate(problem, formula)` for each formula.
 2. `CoaxialInput(problem, options)` reads the blueprint of every cable, the placements and
    the reduction plan from `reductions(system, options)`.
 3. `validate(input, formulation)`: the formula of each earth place against the pairs of layers
@@ -365,9 +366,9 @@ a parametric study, calls it per point, never the reverse. Its steps are fixed.
 7. `validate(buffers.earth.equivalent, formulation.equivalent_earth, problem.frequencies)`: one
    warning if the equivalent earth has nonpositive resistivity at any frequency.
 8. `Computation(problem, input, formulation, buffers, options)`: the state of the computation,
-   with the destinations of its record. With modes, it also holds the tracking of the modes
-   and the flags of the frequencies where they form the pair, and the constructor computes
-   the eigenpairs of ``\mathbf Y \mathbf Z`` at the first frequency.
+   with the destinations of its record. With modes, it also holds the tracking of the modes,
+   the flags of the frequencies where they form the pair, and the arrays of the search of a
+   root in its buffers.
 9. `solve!(state)`: `step!(state)` at each frequency in order, then `LineParameters` from the
    filled arrays, validated once, or with modes a `PropagationParameters`.
 
@@ -425,8 +426,8 @@ and `predictor` returns each mode at the next frequency from its accepted points
 The loop accepts a step where each mode lies within `step_rtol` of its predictor and its
 root satisfies the modal equation within `rtol` of its terms. Otherwise it halves the step
 of the mode, at most `max_halvings` times. A search uses at most `max_evals` evaluations of
-the modal matrix. At the frequencies where the accepted modes form the line, a method of
-`phase!` returns ``\mathbf Z`` and ``\mathbf Y`` from the roots, the vectors and their
+the modal matrix. At the frequencies where the accepted modes form the line, `phase!`
+returns ``\mathbf Z`` and ``\mathbf Y`` from the roots, the vectors and their
 residues, and `nothing` at a frequency where they do not.
 
 The controls are options of the backend, with the defaults of each: `max_evals` 40 on both,

@@ -278,8 +278,7 @@ through remote earth, and its decay rate changes along the line. Its root is the
 At that root, the imaginary part of `Γ²` over the square of the propagation constant of the
 earth is below −2.5. A mode
 without net current, such as the odd mode of a symmetric pair, is a mode of the line, with its
-field confined between the conductors. The test is stated in the docstring of the method of
-`phase!` on the solved modes.
+field confined between the conductors. The test is stated in the docstring of `phase!`.
 
 [`LCMBackend`](@ref) reads four controls of the loop. They are options of a formulation with
 modes, and a computation without modes refuses them as unknown options:

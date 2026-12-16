@@ -62,26 +62,17 @@ using LinearAlgebra: norm, normalize
     @test maximum(abs.(state.roots.Γ .- Γ) ./ abs.(Γ)) <= 1e-9
     @test any(>(0), state.trace.halvings)
     # The value of a search, the eigenvalue followed by its vector, takes no bytes: the
-    # eigendecomposition runs in its workspace. At an accepted root it vanishes.
+    # eigendecomposition runs in the arrays of the search. At an accepted root it vanishes.
     problem = Dict(REFERENCES)["two_insulated_wires"]
     state = Engine.init(problem, formulation, options)
     Engine.step!(state)
-    m = size(state.buffers.M, 1)
-    A = zeros(ComplexF64, m, m)
-    workspace = (; M = zeros(ComplexF64, m, m), A,
-        eigen = Engine.EigenWs(A; lvecs = true, rvecs = true),
-        direction = zeros(ComplexF64, m), index = Ref(0))
     p = last(state.eigentracking.previous[1])
-    workspace.direction .= normalize(p.q)
-    sample = (f = problem.frequencies[1], media = state.media, Γ = sqrt(p.w),
-        κ = (p.κ[1], p.κ[2]))
-    bytes = (state, sample,
-        workspace) -> @allocated LineCableModels.Engine.objective(
-        state, sample, workspace)
-    @test abs(Engine.objective(state, sample, workspace)) <=
-          1e-9 * maximum(abs, view(state.Z,:,:,1))
-    bytes(state, sample, workspace)
-    @test bytes(state, sample, workspace) == 0
+    state.buffers.search.direction .= normalize(p.q)
+    sample = (; p.f, p.media, p.Γ, p.κ)
+    bytes = (state, sample) -> @allocated LineCableModels.Engine.objective(state, sample)
+    @test abs(Engine.objective(state, sample)) <= 1e-9 * maximum(abs, view(state.Z,:,:,1))
+    bytes(state, sample)
+    @test bytes(state, sample) == 0
     # Two frequencies one ulp apart, as a list joined with a `range` holds them: each mode
     # keeps one point there, and its roots are those of the list without the first.
     near,

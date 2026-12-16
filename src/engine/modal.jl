@@ -171,8 +171,8 @@ The roots nearer to them are ``(1 - \\mathrm{j}) \\sqrt{\\mathrm{j} \\kappa^2 / 
 ``(1 + \\mathrm{j}) \\sqrt{-\\mathrm{j} \\kappa^2 / 2}``. Their cuts lie on the positive and
 on the negative imaginary axis of ``\\kappa^2``.
 
-The continuation of a mode across the frequency gives its predicted point the wavenumbers
-of this method (see [`step!`](@ref)). The coaxial formulation evaluates the points of the
+The continuation of a mode across the frequency takes the end of its path from this method
+(see [`atsheet(::Computation, ::Complex, ::NamedTuple)`](@ref)). The coaxial formulation evaluates the points of the
 contour of its derivative at the samples of this method (see [`modal!`](@ref)).
 
 The run of the finite-element formulation reads ``\\Gamma_x`` and the transverse wavenumbers
@@ -199,6 +199,50 @@ function atsheet(state::Computation, w::Complex, near)
         return real(nominal(root) * conj(nominal(near[t]))) < 0 ? -root : root
     end
     return (f = state.f, media = state.media, Γ = sqrt(w), κ)
+end
+
+"""
+    atsheet(state, w, p)
+
+Return the sample at the point ``\\Gamma_x^2 = w`` of the frequency of `state`, with the
+transverse wavenumbers continued across the frequency from those of the point `p` of another
+frequency. Along the path the ``\\gamma^2`` of each medium is scaled from its value at the
+frequency of `state` as that of a medium of constant properties, its real part by the square
+and its imaginary part by the ratio of the frequencies. The path is straight in the
+``\\kappa^2`` of one medium, from its value at `p` to the root at `w` nearer in direction to
+that of `p` (see [`atsheet(::Computation, ::Complex, ::Any)`](@ref)). That medium is the
+earth where its transverse wavenumber is the smaller at both ends, and the air otherwise. The
+wavenumber of the other medium is continued along the path (see
+[`atsheet(::Function, ::NTuple{2, Complex})`](@ref)).
+
+# Arguments
+
+- `state`: computation of the coaxial or the finite-element formulation at its frequency,
+  with the record `earth` of its buffers filled.
+- `w`: the point ``\\Gamma_x^2`` \\[1/m²\\].
+- `p`: a point of another frequency, with its frequency `f` \\[Hz\\] and the transverse
+  wavenumbers `κ` of the two media \\[1/m\\].
+
+# Returns
+
+- The sample of the frequency `f` and the `media` of `state`, with the longitudinal
+  wavenumber `Γ` \\[1/m\\] and the transverse wavenumbers `κ` of the two media \\[1/m\\].
+  Where the path passes too near a branch point, or turns a wavenumber more than a right
+  angle from that of `p`, `nothing`.
+"""
+function atsheet(state::Computation, w::Complex, p::NamedTuple)
+    (; f) = state
+    (; γ²) = state.buffers.earth
+    C = eltype(γ²)
+    target = atsheet(state, w, p.κ).κ
+    t = argmin(abs2.(p.κ)) == argmin(abs2.(target)) == 2 ? 2 : 1
+    κ = atsheet(p.κ) do u
+        r = ((1 - u) * p.f + u * f) / f
+        bulk = map(g -> C(real(g) * r^2, imag(g) * r), (γ²[1], γ²[2]))
+        return (; bulk, w = bulk[t] - ((1 - u) * p.κ[t]^2 + u * target[t]^2))
+    end
+    (κ === nothing || any(i -> real(conj(p.κ[i]) * κ[i]) <= 0, 1:2)) && return nothing
+    return (; f, media = state.media, Γ = sqrt(w), κ)
 end
 
 """
@@ -233,17 +277,19 @@ end
 roots(f, x₀::Tuple, P, ::FEM; rtol, max_evals) = newton(f, x₀[1], P; rtol, max_evals)
 
 """
-    predictor(previous, eigenpairs, mode, f, γ²)
+    predictor(state, previous, eigenpairs, mode)
 
-Return the point predicted for one mode at the frequency `f`, from the accepted points of the
-mode, the last two at most. The search of the mode starts there (see
-[`root`](@ref)).
+Return the point predicted for one mode at the frequency of `state`, from the accepted points
+of the mode, the last two at most: the sample there, with the current vector of the mode and
+its eigenvalue ``\\lambda^0`` of `Y Z`, where `Y` and `Z` are the pair at
+``\\Gamma_x = 0``. The search of the mode starts there (see [`root`](@ref)).
 
 - With no point, the mode is its eigenpair of `Y Z`, the eigenvalue ``\\lambda^0`` with its
-  vector. `Y` and `Z` are the pair at the prescribed ``\\Gamma_x``, or at ``\\Gamma_x = 0``.
-  The transverse wavenumbers
-  are the directions ``1 - \\mathrm{j}`` for the air and ``1 + \\mathrm{j}`` for the earth,
-  those of a bound mode (see [`atsheet`](@ref)).
+  vector. The transverse wavenumbers are continued from ``\\Gamma_x = 0`` around the branch
+  point of the air, then out of its loop, on the sheet of a bound mode, whose directions are
+  ``1 - \\mathrm{j}`` for the air and ``1 + \\mathrm{j}`` for the earth (see
+  [`atsheet`](@ref)). The path leaves that branch point at the scale ``d`` of its loop, with
+  stops at ``2^n d`` along its last leg.
 - With one point, at ``f_1``, ``\\Gamma^2`` scales with the eigenvalue of `Y Z` of the mode,
 
   ```math
@@ -251,7 +297,7 @@ mode, the last two at most. The search of the mode starts there (see
   ```
 
   where no other eigenvalue of `Y Z` lies within ``10^{-3}`` of ``\\lambda^0(f)``. Where one
-  does, ``\\Gamma^2 = \\lambda^0(f)``. The vector and the wavenumbers are those of the point.
+  does, ``\\Gamma^2 = \\lambda^0(f)``. The vector is that of the point.
 - With two points, at ``f_1 < f_2``, the law is that of the medium whose ``\\gamma^2`` lies
   nearer to ``\\Gamma^2`` at the second point. Near the ``\\gamma_2^2`` of the earth, the
   distance at each point is ``d = \\kappa^2 = \\gamma_2^2 - \\Gamma^2``, from its transverse
@@ -281,9 +327,7 @@ mode, the last two at most. The search of the mode starts there (see
   departure of ``\\Gamma^2`` from ``\\gamma_1^2``. The law applies where no other eigenvalue of
   `Y Z` lies within ``10^{-3}`` of ``\\lambda^0(f)``. In a cluster, ``\\Gamma^2``
   itself follows the power law,
-  ``\\Gamma_2^2 (\\Gamma_2^2 / \\Gamma_1^2)^{\\log(f / f_2) / \\log(f_2 / f_1)}``. Under a
-  prescribed ``\\Gamma_x`` the transverse wavenumbers of the points are the directions of a
-  bound mode, and the law of the air applies.
+  ``\\Gamma_2^2 (\\Gamma_2^2 / \\Gamma_1^2)^{\\log(f / f_2) / \\log(f_2 / f_1)}``.
 
   The vector is extrapolated along the line through the two,
   ``\\mathbf q_2 + a (\\mathbf q_2 - \\mathbf q_1')``. Here ``a = (f - f_2) / (f_2 - f_1)``,
@@ -291,84 +335,83 @@ mode, the last two at most. The search of the mode starts there (see
   ``\\mathbf q_1' = \\mathbf q_1 (\\mathbf q_2^{\\mathsf H} \\mathbf q_2) /
   (\\mathbf q_2^{\\mathsf H} \\mathbf q_1)`` is the first vector at the scale and phase of
   the second. Where the extrapolated vector is at a right angle to the one before, the
-  predicted vector is the last one. Such a vector can occur for a member of a cluster. The
-  wavenumbers are those of the second point.
+  predicted vector is the last one. Such a vector can occur for a member of a cluster.
+
+With one point or two, the transverse wavenumbers of the predicted point are continued across
+the frequency from those of the last point (see
+[`atsheet(::Computation, ::Complex, ::NamedTuple)`](@ref)).
 
 # Arguments
 
-- `previous`: the accepted points of the mode, a tuple of at most two. Each has the
-  frequency `f` \\[Hz\\], ``\\Gamma^2`` as `w` \\[1/m²\\], the current vector `q`, the
-  transverse wavenumbers `κ` \\[1/m\\] and the eigenvalue `λ` of `Y Z` \\[1/m²\\].
-- `eigenpairs`: the `LinearAlgebra.Eigen` of `Y Z` at `f`, in the order of the modes.
+- `state`: computation of the coaxial or the finite-element formulation at the frequency,
+  with the record `earth` of its buffers filled.
+- `previous`: the accepted points of the mode, a tuple of at most two. Each is the sample at
+  its root, the frequency `f` \\[Hz\\], the `media`, `Γ` \\[1/m\\] and the transverse
+  wavenumbers `κ` \\[1/m\\] of the air and the earth, with the current vector `q` and the
+  eigenvalue `λ` of `Y Z` \\[1/m²\\].
+- `eigenpairs`: the `LinearAlgebra.Eigen` of `Y Z` at the frequency, in the order of the
+  modes.
 - `mode`: index of the mode.
-- `f`: frequency \\[Hz\\].
-- `γ²`: the ``\\gamma^2`` of the air and the earth at `f` \\[1/m²\\].
 
 # Returns
 
-- The predicted ``\\Gamma^2`` \\[1/m²\\] and current vector, and the transverse wavenumbers of
-  the air and the earth \\[1/m\\] whose sheet each evaluation continues.
+- The predicted point, of the form of those of `previous`, the start of the search. Where the
+  path of the transverse wavenumbers passes too near a branch point, or turns them more than
+  a right angle, `nothing`.
 """
 function predictor end
 
-function predictor(::Tuple{}, eigenpairs::Eigen, mode::Integer, f::Real, γ²)
-    return (eigenpairs.values[mode], eigenpairs.vectors[:, mode],
-        eltype(eigenpairs.values)[1 - im, 1 + im])
+function predictor(state::Computation, ::Tuple{}, eigenpairs::Eigen, mode::Integer)
+    C = eltype(eigenpairs.values)
+    (; γ²) = state.buffers.earth
+    bulk = (γ²[1], γ²[2])
+    λ⁰ = eigenpairs.values[mode]
+    # From Γx = 0 around the branch point of the air, then out of its loop, each piece of the
+    # last leg spanning a factor of two of the distance from the loop.
+    d = min(-real(bulk[1]), imag(bulk[2]) / 4)
+    turn = real(bulk[1]) - d
+    P, Q = C(turn, d), C(real(λ⁰), imag(bulk[2]) / 2)
+    L = abs(Q - P)
+    stops = [zero(C); C(turn, -d); P;
+             [P + (Q - P) * min(1, 2^n * d / L) for n in 1:ceil(Int, log2(max(L / d, 1)))];
+             Q; λ⁰]
+    κ = sqrt.(bulk)
+    for (a, b) in zip(stops, Iterators.drop(stops, 1))
+        κ = atsheet(t -> (; bulk, w = (1 - t) * a + t * b), κ)
+        κ === nothing && return nothing
+    end
+    # The sheet of a bound mode: within a right angle of 1 - j for the air, 1 + j for the earth.
+    (real((1 + im) * κ[1]) <= 0 || real((1 - im) * κ[2]) <= 0) && return nothing
+    return (; f = state.f, media = state.media, Γ = sqrt(λ⁰), κ,
+        q = eigenpairs.vectors[:, mode], λ = λ⁰)
 end
 
-function predictor((p,)::Tuple{Any}, eigenpairs::Eigen, mode::Integer, f::Real, γ²)
+function predictor(state::Computation, (p,)::Tuple{Any}, eigenpairs::Eigen, mode::Integer)
     λ⁰ = eigenpairs.values[mode]
     isolated = all(j -> j == mode || abs(eigenpairs.values[j] - λ⁰) > abs(λ⁰) / 1000,
         eachindex(eigenpairs.values))
-    return (isolated ? p.w * λ⁰ / p.λ : λ⁰, p.q, p.κ)
+    sample = atsheet(state, isolated ? p.Γ^2 * λ⁰ / p.λ : λ⁰, p)
+    return sample === nothing ? nothing : (; sample..., p.q, λ = λ⁰)
 end
 
-function predictor((p₁, p₂)::NTuple{2, Any}, eigenpairs::Eigen, mode::Integer, f::Real, γ²)
+function predictor(state::Computation, (p₁, p₂)::NTuple{2, Any}, eigenpairs::Eigen,
+        mode::Integer)
+    (; f) = state
+    (; γ²) = state.buffers.earth
     a = clamp((f - p₂.f) / (p₂.f - p₁.f), -one(f), one(f))
     back = p₁.q .* (dot(p₂.q, p₂.q) / dot(p₂.q, p₁.q))
     λ⁰ = eigenpairs.values[mode]
     isolated = all(j -> j == mode || abs(eigenpairs.values[j] - λ⁰) > abs(λ⁰) / 1000,
         eachindex(eigenpairs.values))
     t = log(f / p₂.f) / log(p₂.f / p₁.f)
-    c₁ = p₁.κ[1]^2 / (p₁.κ[1]^2 + p₁.w - p₁.λ)
-    c₂ = p₂.κ[1]^2 / (p₂.κ[1]^2 + p₂.w - p₂.λ)
-    # Under a prescribed Γx the transverse wavenumbers of the points are the directions of a
-    # bound mode, of one modulus, and the law of the air applies.
-    return (
-        abs(p₂.κ[2]^2) < abs(p₂.κ[1]^2) ?
-        γ²[2] - p₂.κ[2]^2 * (p₂.κ[2]^2 / p₁.κ[2]^2)^t :
-        isolated ? γ²[1] - (γ²[1] - λ⁰) * c₂ * (c₂ / c₁)^t : p₂.w * (p₂.w / p₁.w)^t,
-        all(isfinite, back) ? p₂.q .+ a .* (p₂.q .- back) : p₂.q, p₂.κ)
-end
-
-"""
-$(TYPEDSIGNATURES)
-
-Return the series impedances of the frequency of `state`, whose modes `step` are the
-eigenpairs of `Y Z` at a value or a medium prescribed: the modes transformed to the phase
-domain. The loop wrote the pair of that point into the arrays of the frequency, and the pair
-of the modes is that pair. Each eigenpair is a mode, and the method writes each into the
-roots of the frequency, including one that the loop did not accept. `Y Z` has no other
-eigenpairs, and the pair does not depend on the labels of the modes.
-
-# Arguments
-
-- `Γx`: the prescribed ``\\Gamma_x``, a number \\[1/m\\] or the [`EarthLayer`](@ref) of a
-  medium.
-- `state`: computation at its frequency `k`, with the pair of the point in its arrays.
-- `step`: the modes of the frequency, with the `Eigen` of ``\\Gamma^2`` and the current
-  vectors under `modes`.
-
-# Returns
-
-- The series impedances of the frequency, unchanged \\[Ω/m\\]. The method also writes `Γ`
-  and `Ti` of the frequency into the roots of `state`.
-"""
-function phase!(::Union{Number, EarthLayer}, state::Computation, step)
-    (; k, roots) = state
-    view(roots.Γ, :, k) .= sqrt.(step.modes.values)
-    view(roots.Ti,:,:,k) .= step.modes.vectors
-    return view(state.Z,:,:,k)
+    c₁ = p₁.κ[1]^2 / (p₁.κ[1]^2 + p₁.Γ^2 - p₁.λ)
+    c₂ = p₂.κ[1]^2 / (p₂.κ[1]^2 + p₂.Γ^2 - p₂.λ)
+    sample = atsheet(state,
+        argmin(abs2.(p₂.κ)) == 2 ? γ²[2] - p₂.κ[2]^2 * (p₂.κ[2]^2 / p₁.κ[2]^2)^t :
+        isolated ? γ²[1] - (γ²[1] - λ⁰) * c₂ * (c₂ / c₁)^t : p₂.Γ^2 * (p₂.Γ^2 / p₁.Γ^2)^t, p₂)
+    sample === nothing && return nothing
+    return (; sample..., q = all(isfinite, back) ? p₂.q .+ a .* (p₂.q .- back) : p₂.q,
+        λ = λ⁰)
 end
 
 """
@@ -403,8 +446,9 @@ excite the current
 ``\\mathbf q_m (\\mathbf q_m^{\\mathsf T} \\mathbf V_0) e^{-\\Gamma_m x} / (2 N_{mm})`` in
 it.
 
-The method writes the root of each accepted mode into the roots of the frequency. A mode that
-the loop did not accept has NaN there. The modes do not form a pair where:
+The method reads the root and the current vector of each mode from the roots of the
+frequency, where a mode that the loop did not accept has NaN (see [`step!`](@ref)). The modes
+do not form a pair where:
 
 - the loop did not accept a mode,
 - the real or the imaginary part of a ``\\Gamma_m`` is not positive,
@@ -435,45 +479,41 @@ positive or small, so that the condition does not hold and the mode forms its pa
 
 # Arguments
 
-- `()`: none prescribed.
-- `state`: computation at its frequency `k`, with `Zin` \\[Ω/m\\] and `Pin` \\[m/F\\] filled.
-  Before the pair, the arrays of the series impedances and the shunt admittances of the
-  frequency store the modal matrix at a root and its derivative.
-- `step`: the modes of the frequency. Its `modes` is the `Eigen` of ``\\Gamma^2`` and the
-  current vectors, and its `κ` the transverse wavenumbers of the modes. Its `accepted` is
-  true for each mode accepted by the loop.
+- `state`: computation at its frequency `k`, with `Zin` \\[Ω/m\\] and `Pin` \\[m/F\\] filled,
+  the roots of the frequency written, and the last accepted point of each mode, at the
+  frequency, in `eigentracking.previous`. Before the pair, the arrays of the series impedances
+  and the shunt admittances of the frequency store the modal matrix at a root and its
+  derivative.
 
 # Returns
 
 - `Z` of the frequency, with computed entries \\[Ω/m\\], and `Y` of the frequency filled.
-  Where the modes do not form a pair, `nothing`. The method also writes
-  `Γ` and `Ti` of the frequency into the roots of `state`.
+  Where the modes do not form a pair, `nothing`.
 """
-function phase!(::Tuple{}, state::Computation{<:Any, T},
-        step)::Union{Nothing, AbstractMatrix{Complex{T}}} where {T <: Real}
-    (; k, buffers, options, roots) = state
-    (; earth) = buffers
+function phase!(state::Computation{
+        <:Any, T})::Union{Nothing, AbstractMatrix{Complex{T}}} where {
+        T <: Real}
+    (; k, buffers, options, roots, eigentracking) = state
+    (; previous) = eigentracking
     Z, Y = view(state.Z,:,:,k), view(state.Y,:,:,k)
     Γ, Ti = view(roots.Γ, :, k), view(roots.Ti,:,:,k)
-    Γ .= ifelse.(step.accepted, sqrt.(step.modes.values), Complex{T}(NaN, NaN))
-    Ti .= ifelse.(transpose(step.accepted), step.modes.vectors, Complex{T}(NaN, NaN))
-    (all(step.accepted) && all(g -> real(g) > 0 && imag(g) > 0, Γ)) || return nothing
-    γ₂² = earth.γ²[2]
+    # A mode that the loop did not accept has NaN, which fails the test.
+    all(g -> real(g) > 0 && imag(g) > 0, Γ) || return nothing
+    γ₂² = buffers.earth.γ²[2]
     for mode in eachindex(Γ)
         q = view(Ti, :, mode)
         -imag(Γ[mode]^2 / γ₂²) > 2.5 && abs(sum(q)) > 1e-6 * norm(q) && return nothing
     end
-    w = step.modes.values
     N = zeros(Complex{T}, length(Γ), length(Γ))
     for mode in eachindex(Γ)
+        p = last(previous[mode])
         # Where the modal matrix is not available, the modes do not form a pair.
-        modal!(state, Z, Y,
-            (f = state.f, media = state.media, Γ = sqrt(w[mode]),
-                κ = (step.κ[1, mode], step.κ[2, mode]))) === nothing &&
+        modal!(state, Z, Y, (; p.f, p.media, Γ = Γ[mode], p.κ)) === nothing &&
             return nothing
         # The residues of the modes that share its root, within √rtol, form one block.
         for other in eachindex(Γ)
-            other == mode || isapprox(w[other], w[mode]; rtol = sqrt(options.rtol)) ||
+            other == mode ||
+                isapprox(last(previous[other]).Γ^2, p.Γ^2; rtol = sqrt(options.rtol)) ||
                 continue
             N[mode, other] = -transpose(view(Ti, :, mode)) * Y * view(Ti, :, other) / 2
         end
@@ -489,11 +529,14 @@ end
 $(TYPEDSIGNATURES)
 
 Return the computation of `problem` with its modes before its first frequency, with the
-destinations of its record allocated and the eigenpairs of `Y Z` at the first frequency,
-from which [`step!`](@ref) follows the modes. Those are taken at the prescribed ``\\Gamma_x``, or at
-``\\Gamma_x = 0``, in the order of the modulus of their eigenvalue. Under the ideal
-transposition they are taken on the real basis of the discrete Fourier transform, the current
-vectors of the modes of a transposed line. The method first checks the controls of the loop.
+destinations of its record allocated. The arrays of the search of a root join its buffers
+under `search`.
+
+- `A`: the copy of the modal matrix that LAPACK overwrites.
+- `eigen`: the eigendecomposition of `A`.
+- `direction` and `index`: the right vector that the search follows, and its index.
+- `Z₀` and `Y₀`: the pair at ``\\Gamma_x = 0`` of one frequency, and `P₀` the inverse of `Y₀`.
+- `f`: that frequency \\[Hz\\], NaN before the first.
 
 # Arguments
 
@@ -501,21 +544,17 @@ vectors of the modes of a transposed line. The method first checks the controls 
 - `input`: numerical input of the formulation.
 - `formulation`: coaxial or finite-element formulation, with a formula of [`Modes`](@ref) in
   its slot `modes`.
-- `buffers`: preallocated arrays of the formulation, with the modal matrix `M`.
+- `buffers`: preallocated arrays of the formulation, with the modal matrix `M` and its
+  derivative `∂M`, which the search writes.
 - `options`: backend controls, with those of the loop of the modes.
 
 # Returns
 
 - A [`Computation`](@ref) with `k = 0`.
-
-# Errors
-
-- Throws the errors of [`validate`](@ref) on the controls of the loop.
 """
 function Computation(problem::LineParametersProblem{T}, input,
         formulation::Union{CoaxialFormulation{<:Modes.Formula}, FEM{<:Modes.Formula}},
         buffers, options::ComputationOptions) where {T <: Real}
-    validate(options, formulation)
     C = Complex{T}
     m = size(buffers.M, 1)
     nf = length(problem.frequencies)
@@ -526,41 +565,21 @@ function Computation(problem::LineParametersProblem{T}, input,
     shape = options.trace ? (m, nf) : (0, 0)
     trace = (relative_step = Matrix{T}(undef, shape), evaluations = zeros(Int, shape),
         halvings = zeros(Int, shape), accepted = falses(shape))
-    # The last accepted points of each mode, a tuple of at most two. A point has the
-    # frequency, Γ², the current vector and the transverse wavenumbers of the air and the
-    # earth. It also has the eigenvalue of `Y Z` of the mode and the distance of Γ² from its
-    # predictor. A mode that the loop did not accept at a frequency restarts at the next.
-    P = @NamedTuple{f::T, w::C, q::Vector{C}, κ::Vector{C}, λ::C, d::T}
+    # The last accepted points of each mode, a tuple of at most two. A point is the sample at
+    # its root, the frequency, the media, Γ and the transverse wavenumbers of the air and the
+    # earth, with its current vector and the eigenvalue of `Y Z` of the mode. A mode that the
+    # loop did not accept at a frequency restarts at the next.
+    media = (first(problem.earth.layers), buffers.earth.equivalent[1])
+    P = @NamedTuple{f::T, media::typeof(media), Γ::C, κ::NTuple{2, C}, q::Vector{C}, λ::C}
     eigentracking = (eigenpairs = Ref{Eigen{C, C, Matrix{C}, Vector{C}}}(),
         previous = Union{Tuple{}, Tuple{P}, NTuple{2, P}}[() for _ in 1:m])
-    media = (first(problem.earth.layers), buffers.earth.equivalent[1])
-    state = Computation(formulation, problem, options, input, buffers, Z, Y, trace, roots,
-        falses(nf), eigentracking, 0, zero(T), media)
-    # The real basis of the discrete Fourier transform, the cosines and the sines: the current
-    # vectors of the modes of a transposed line.
-    # Each order j has its cosine, and its sine where that is not zero.
-    basis = zeros(T, m, m)
-    column = 0
-    for j in 0:div(m, 2)
-        column += 1
-        basis[:, column] .= cos.(2π * j .* (0:(m - 1)) ./ m)
-        basis[:, column] ./= norm(view(basis, :, column))
-        if 0 < j && 2j != m
-            column += 1
-            basis[:, column] .= sin.(2π * j .* (0:(m - 1)) ./ m)
-            basis[:, column] ./= norm(view(basis, :, column))
-        end
-    end
-    # The eigenpairs of Y Z at the prescribed Γx, or at Γx = 0, at the first frequency.
-    f₁ = first(problem.frequencies)
-    state(view(Z,:,:,1), view(Y,:,:,1),
-        (f = f₁, media, Γ = C(Γx(Γx(formulation), C(im * (2 * π * f₁)))), κ = ()))
-    A = view(Y,:,:,1) * view(Z,:,:,1)
-    E = formulation.options.transposition ?
-        Eigen(diag(transpose(basis) * A * basis), C.(basis)) : eigen(A)
-    order = formulation.options.transposition ? (1:m) : sortperm(E.values; by = abs)
-    eigentracking.eigenpairs[] = Eigen(E.values[order], E.vectors[:, order])
-    return state
+    A = zeros(C, m, m)
+    search = (; A, eigen = EigenWs(A; lvecs = true, rvecs = true), direction = zeros(C, m),
+        index = Ref(0), Z₀ = zeros(C, m, m), Y₀ = zeros(C, m, m), P₀ = zeros(C, m, m),
+        f = Ref(T(NaN)))
+    return Computation(
+        formulation, problem, options, input, merge(buffers, (; search)), Z, Y,
+        trace, roots, falses(nf), eigentracking, 0, zero(T), media)
 end
 
 """
@@ -602,6 +621,14 @@ function validate(options::ComputationOptions,
     Γx(formulation) === () && validate(formulation.modes, ())
     return options
 end
+
+"""
+$(TYPEDSIGNATURES)
+
+Return `options` unchanged: a coaxial formulation without modes has no loop of the modes, and
+none of its controls applies.
+"""
+validate(options::ComputationOptions, ::CoaxialFormulation{Tuple{}}) = options
 
 """
 $(TYPEDSIGNATURES)

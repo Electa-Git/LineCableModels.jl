@@ -317,7 +317,7 @@ The functions of the loop:
 ```@docs
 Computation(problem::LineParametersProblem{T}, input, formulation::Union{CoaxialFormulation{<:Modes.Formula}, FEM{<:Modes.Formula}}, buffers, options::ComputationOptions) where {T <: Real}
 step!(state::Computation{<:Union{CoaxialFormulation{<:Modes.Formula}, FEM{<:Modes.Formula}}, T}) where {T <: Real}
-step!(state::Computation{<:Any, T}, workspace::NamedTuple, mode::Integer, f::Real, depth::Integer) where {T <: Real}
+step!(state::Computation{<:Any, T}, mode::Integer, f::Real, media, depth::Integer) where {T <: Real}
 solve!(state::Computation{<:Union{CoaxialFormulation{<:Modes.Formula}, FEM{<:Modes.Formula}}, T}) where {T <: Real}
 predictor
 root
@@ -326,8 +326,7 @@ roots
 objective
 secant
 newton
-phase!(::Union{Number, EarthLayer}, state::Computation, step)
-phase!(::Tuple{}, state::Computation{<:Any, T}, step) where {T <: Real}
+phase!(state::Computation{<:Any, T}) where {T <: Real}
 ```
 
 The recipes of the formulation and the programmatic methods of the formulas are methods of these

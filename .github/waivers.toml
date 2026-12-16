@@ -75,14 +75,6 @@ reason = "The rule read a sentence-initial count as a lead-in to a list, but the
 
 [[waiver]]
 tool = "vale"
-rule = "Project.Semicolons"
-file = "src/engine/continuation.jl"
-text = "its imaginary part by the ratio of the frequencies;"
-kind = "misfire"
-reason = "The rule reads a semicolon as joining two statements, but here it only closes the first item of a bulleted list whose second item follows, so one clause is not split into two."
-
-[[waiver]]
-tool = "vale"
 rule = "ai-tells.ConclusionMarkers"
 file = "test/engine/continuation.jl"
 text = "on the whole list"
