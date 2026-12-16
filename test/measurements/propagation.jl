@@ -451,7 +451,7 @@ end
             (name => measurement(v, σ)
         for (name, (v, σ, which)) in pairs(inputs) if 2 in which)...)
         problem = last(cases(; sources...)[2])
-        input = Engine.CoaxialInput(problem, formulation.options)
+        input = Engine.CoaxialInput(problem)
         options = LineCableModels.ComputationOptions(Engine.LCMBackend, typeof(formulation); trace = true)
         state = Engine.init(problem, formulation, options)
         JET.@test_opt target_modules=(LineCableModels,) Engine.solve!(state)

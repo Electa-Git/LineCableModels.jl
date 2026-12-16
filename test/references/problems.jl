@@ -160,6 +160,5 @@ function coaxial_input(design::CableDesign)
         connections = [[name => k for (k, name) in enumerate(names)]],
         id = design.id, line_length = 1.0)
     return LineCableModels.Engine.CoaxialInput(
-        LineParametersProblem(system, homogeneous(rho = 100.0); frequencies = [50.0]),
-        LineCableModels.FormulationOptions(CoaxialFormulation))
+        LineParametersProblem(system, homogeneous(rho = 100.0); frequencies = [50.0]))
 end

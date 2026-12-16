@@ -56,7 +56,7 @@ function modal!(state::Computation{<:CoaxialFormulation, T}, M::AbstractMatrix,
         sample::NamedTuple)::Union{Nothing, AbstractMatrix} where {T <: Real}
     sample.f == state.f || stepfrequency!(state, sample.f, sample.media)
     (; formulation, buffers, input) = state
-    (; Zin, Pin, Mg) = buffers
+    (; Zin, Pin, Mg, bundle, kron) = buffers
     s = Complex{T}(im * (2 * π * sample.f))
     w = sample.Γ^2
     formulas = (Tuple(formulation.earth_impedance)...,
@@ -64,11 +64,13 @@ function modal!(state::Computation{<:CoaxialFormulation, T}, M::AbstractMatrix,
     try
         # The map over the tuple of formulas unrolls, where `allequal` dispatches on each
         # formula at run time.
-        if isempty(input.bundles) && isempty(input.eliminated) &&
+        if isempty(bundle.kron.eliminated) && isempty(kron.eliminated) &&
            !formulation.options.transposition &&
            all(map(isequal(first(formulas)), formulas))
             modal!(first(formulas), Mg, buffers, input, sample, s)
-            for (b, j) in enumerate(input.kept), (a, i) in enumerate(input.kept)
+            # Without an eliminated row, the bundle reduction alone orders the rows.
+            rows = bundle.kron.kept
+            for (b, j) in enumerate(rows), (a, i) in enumerate(rows)
 
                 M[a, b] = Zin[i, j] - w / s * Pin[i, j] + Mg[input.cable[i], input.cable[j]]
             end
@@ -649,14 +651,14 @@ are those kept by the reductions of the formulation.
 function solve!(state::Computation{
         <:Union{CoaxialFormulation{<:Modes.Formula}, FEM{<:Modes.Formula}}, T}) where {T <:
                                                                                        Real}
-    (; problem, formulation, Z, Y, roots, trace, valid) = state
+    (; problem, formulation, buffers, Z, Y, roots, trace, valid) = state
     while state.k < length(problem.frequencies)
         step!(state)
     end
     C = Complex{T}
     empty = Array{C, 3}(undef, 0, 0, 0)
     parameters = LineParameters{T}(Z[:, :, valid], Y[:, :, valid],
-        problem.frequencies[valid], reductions(problem.system, formulation.options).terminals,
+        problem.frequencies[valid], buffers.kron.terminals,
         convert(T, problem.system.line_length), formulation,
         (Z = empty, P = empty, Zin = empty, Pin = empty, Zg = empty, Pg = empty))
     return PropagationParameters(parameters, problem.frequencies, roots, trace)

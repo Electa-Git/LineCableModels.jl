@@ -6,37 +6,37 @@ using LinearAlgebra: BlasInt, I, SingularException, ldiv!, lu!
     M = [complex(sin(i + 2j), cos(3i - j)) for i in 1:5, j in 1:5] + 6I
     kept = [4, 1, 3]
     eliminated = [5, 2]
-    M_r = similar(M, 3, 3)
-    M_ee = similar(M, 2, 2)
-    M_ke = similar(M, 3, 2)
-    M_ek = similar(M, 2, 3)
-    pivots = Vector{BlasInt}(undef, 3)
-    schur = M[kept, kept] -
-            M[kept, eliminated] * inv(M[eliminated, eliminated]) * M[eliminated, kept]
-    @test isapprox(
-        Engine.eliminate!(M_r, M, kept, eliminated, M_ee, M_ke, M_ek, pivots),
-        schur; rtol = 1e-13)
-    # Without an eliminated row, the elimination copies the kept block in the order of
-    # `kept`.
-    @test Engine.eliminate!(similar(M, 3, 3), M, kept, Int[], similar(M, 0, 0),
-        similar(M, 3, 0), similar(M, 0, 3), pivots) == M[kept, kept]
-    # A bundle of the conductors 1, 3 and 4 changes the basis of the matrix by `basis`.
-    pairs = [(1, 3), (1, 4)]
-    basis = Matrix{ComplexF64}(I, 5, 5)
-    basis[3, 1] = basis[4, 1] = -1
-    @test isapprox(Engine.bundle!(copy(M), pairs), basis * M * transpose(basis);
-        rtol = 1e-14)
+    schur(A, k, e) = A[k, k] - A[k, e] * inv(A[e, e]) * A[e, k]
+    kron = Engine.KronReduction{Float64}(kept, eliminated, ["d", "a", "c"])
+    original = copy(M)
+    @test isapprox(Engine.evaluate!(kron, M), schur(M, kept, eliminated); rtol = 1e-13)
+    @test M == original
+    # Without an eliminated row, the reduction orders the kept block by `kept`.
+    @test Engine.evaluate!(Engine.KronReduction{Float64}(kept, Int[], ["d", "a", "c"]), M) ==
+          M[kept, kept]
+    # The bundle of the conductors 1, 3 and 4 is at one voltage, and its current is the sum of
+    # theirs. Conductor 5 is at zero voltage. The reduced admittance is then that of the
+    # incidence C of the conductors on the bundle and on conductor 2.
+    options = LineCableModels.FormulationOptions(CoaxialFormulation)
+    connection, label = [1, 2, 1, 1, 0], ["a", "b", "c", "d", "e"]
+    (; bundle, kron) = Engine.initialize_buffers(Float64, connection, label, options)
+    C = [1 0; 0 1; 1 0; 1 0; 0 0]
+    reduced = Engine.evaluate!(kron, Engine.evaluate!(bundle, copy(M)))
+    @test isapprox(reduced, inv(transpose(C) * inv(M) * C); rtol = 1e-13)
+    @test kron.terminals == ["a+c+d", "b"]
     mean = sum(M[circshift(1:5, k), circshift(1:5, k)] for k in 0:4) / 5
     @test isapprox(Engine.transposition!(copy(M)), mean; rtol = 1e-14)
     @test_throws DimensionMismatch Engine.transposition!(similar(M, 2, 3))
-    # After the first calls above, the bundle, the transposition and the elimination do
-    # not allocate. The LU decomposition of the elimination writes into the pivots of the
-    # caller.
+    # After the first calls above, the reductions and the transposition do not allocate. The
+    # LU decomposition of an elimination writes into the pivots of its reduction.
+    # The function and its arguments pass through an anonymous function, where their types are
+    # concrete, and the reduced matrix is copied into a destination, as in a computation.
     target = copy(M)
-    @test (@allocated Engine.bundle!(target, pairs)) == 0
+    copyto!(similar(M, 2, 2), Engine.evaluate!(kron, Engine.evaluate!(bundle, target)))
+    bytes = only(map((f, R, k, b, A) -> @allocated(copyto!(R, f(k, f(b, A)))),
+        (Engine.evaluate!,), (similar(M, 2, 2),), (kron,), (bundle,), (target,)))
+    @test bytes == 0
     @test (@allocated Engine.transposition!(target)) == 0
-    @test (@allocated Engine.eliminate!(
-        M_r, M, kept, eliminated, M_ee, M_ke, M_ek, pivots)) == 0
 end
 
 @testset "factorize! by the element type" begin

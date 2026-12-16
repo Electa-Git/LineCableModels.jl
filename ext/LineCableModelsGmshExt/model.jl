@@ -112,7 +112,9 @@ struct FieldModel{T <: Real, P <: LineParametersProblem{T}}
     """
     function FieldModel(problem::LineParametersProblem{T}, formulation::FEM) where {T <:
                                                                                     Real}
-        label = reductions(problem.system, formulation.options).label
+        (; designs, terminals) = problem.system
+        label = ["cable:$(row.cable):$(designs[row.cable].terminals[row.terminal].name)"
+                 for row in terminals]
         sources = [convert(Material{T}, region.source.material)
                    for region in problem.system.regions]
         conductive = findall(source -> source isa Material{T, :conductor}, sources)

@@ -29,7 +29,7 @@ end
         "coaxial_circular_strands", "coaxial_rectangular_strands")
         @testset "$case" begin
             reference = Dict(REFERENCES)[case]
-            input = Engine.CoaxialInput(reference, formulation.options)
+            input = Engine.CoaxialInput(reference)
             n = length(input.radius)
             target = zeros(ComplexF64, n, n, length(reference.frequencies))
             for line in eachline(joinpath(
@@ -73,7 +73,7 @@ end
     end
 
     reference = Dict(REFERENCES)["mixed_bare_wires"]
-    input = Engine.CoaxialInput(reference, classical.options)
+    input = Engine.CoaxialInput(reference)
     n = length(input.radius)
     target = zeros(ComplexF64, n, n, length(reference.frequencies))
     for line in eachline(joinpath(
@@ -140,7 +140,7 @@ end
         (formula,), (buffers,), (input,), (sample,), (s,))) == 0
 
     reference = Dict(REFERENCES)["two_bare_wires"]
-    input = Engine.CoaxialInput(reference, formulation.options)
+    input = Engine.CoaxialInput(reference)
     buffers = Engine.initialize_buffers(formulation, reference, input)
     media = reference.earth.layers
     sample = (; f = 50.0, media, Γ = 0.0im, κ = ())

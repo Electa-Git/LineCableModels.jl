@@ -354,15 +354,16 @@ a parametric study, calls it per point, never the reverse. Its steps are fixed.
 
 1. `validate(options, formulation)` on the controls of the loop of the modes, and
    `validate(problem, formulation)`: `validate(problem, formula)` for each formula.
-2. `CoaxialInput(problem, options)` reads the blueprint of every cable, the placements and
-   the reduction plan from `reductions(system, options)`.
+2. `CoaxialInput(problem)` reads the blueprint of every cable, the placements and the
+   connections.
 3. `validate(input, formulation)`: the formula of each earth place against the pairs of layers
    of the input.
 4. `validate(input, formulation, problem)`: interior media at the orders of the formulas, with
    body separation above order 0.
 5. `validate(presented, formulation)`: one warning for each quantity of the problem and the
    input outside the `domain` of a formula.
-6. `initialize_buffers(formulation, problem, input)`: every array once, before the loop.
+6. `initialize_buffers(formulation, problem, input)`: every array once, before the loop, and
+   the `BundleReduction` and the `KronReduction` under the options of the formulation.
 7. `validate(buffers.earth.equivalent, formulation.equivalent_earth, problem.frequencies)`: one
    warning if the equivalent earth has nonpositive resistivity at any frequency.
 8. `Computation(problem, input, formulation, buffers, options)`: the state of the computation,

@@ -36,8 +36,8 @@ import LineCableModels.Engine: Computation, solve!
 import LineCableModels.Engine: modal!, stepfrequency!
 using LineCableModels.Engine: GmshBackend, FEM, LineParametersProblem, LineParameters,
                               Modes, Γx,
-                              bundle!, eliminate!, factorize!, transposition!,
-                              domain, evaluate!, initialize_buffers, reductions, ε₀, μ₀
+                              BundleReduction, KronReduction, factorize!, transposition!,
+                              domain, evaluate!, initialize_buffers, ε₀, μ₀
 
 include("options.jl")
 include("model.jl")
@@ -158,8 +158,9 @@ function compute(::GmshBackend, problem::LineParametersProblem, formulation::FEM
     model = FieldModel(mapped, formulation)
     earth = formulation.equivalent_earth(mapped, formulation.earth_properties)
     validate(earth, formulation.equivalent_earth, mapped.frequencies)
-    plan = reductions(mapped.system, formulation.options)
-    buffers = merge(initialize_buffers(eliminate!, Float64, plan.kept, plan.eliminated),
+    connection = [row.connection for row in mapped.system.terminals]
+    buffers = merge(
+        initialize_buffers(Float64, connection, model.label, formulation.options),
         (earth = (; equivalent = earth),))
     return directory(model, options) do path
         return solve!(Computation(mapped, model, formulation,
@@ -181,8 +182,8 @@ terminal matrices whole.
 - `problem`: cables, earth, temperature \\[°C\\], and frequencies \\[Hz\\], in `Float64`.
 - `model`: the field model of the computation.
 - `formulation`: finite-element material laws and reduction controls.
-- `buffers`: the arrays of [`eliminate!`](@ref), the equivalent earth of each frequency
-  under `earth`, and the run directory.
+- `buffers`: the reductions and the arrays of the inversions after them, the equivalent
+  earth of each frequency under `earth`, and the run directory.
 - `options`: mesh, solver, trace, and run-directory controls.
 
 # Returns
@@ -194,7 +195,7 @@ function Computation(problem::LineParametersProblem{T}, model::FieldModel{T},
         formulation::FEM{Tuple{}}, buffers,
         options::ComputationOptions{GmshBackend}) where {T <: Real}
     n = length(model.label)
-    m = length(reductions(problem.system, formulation.options).kept)
+    m = length(buffers.kron.kept)
     nf = length(problem.frequencies)
     Z = Array{Complex{T}, 3}(undef, m, m, nf)
     Y = Array{Complex{T}, 3}(undef, m, m, nf)
@@ -234,7 +235,7 @@ function solve!(state::Computation{<:FEM{Tuple{}}, T}) where {T <: Real}
     state(Z, Y, samples)
     state.k = length(problem.frequencies)
     return LineParameters{T}(Z, Y, problem.frequencies,
-        reductions(problem.system, formulation.options).terminals, problem.system.line_length,
+        buffers.kron.terminals, problem.system.line_length,
         formulation, trace)
 end
 

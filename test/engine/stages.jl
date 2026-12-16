@@ -1,6 +1,5 @@
 @testset "Engine matrices inside the cables" begin
     Engine = LineCableModels.Engine
-    reductions = LineCableModels.FormulationOptions(CoaxialFormulation)
     internal = Engine.InternalImpedance.Formula(Val(:schelkunoff1934))
     term = Engine.InsulationImpedance.Formula(Val(:ametani1980))
     shunt = Engine.Shunt.Formula(Val(:series))
@@ -60,7 +59,7 @@
         # The recipes of the formulation, called with the default formulas, give the rows
         # of Zin and Pin within the same bound.
         if isfile(stages)
-            input = Engine.CoaxialInput(problem, reductions)
+            input = Engine.CoaxialInput(problem)
             buffers = Engine.initialize_buffers(CoaxialFormulation(), problem, input)
             n = length(input.cable)
             rho = [law(tube, problem.temperature)

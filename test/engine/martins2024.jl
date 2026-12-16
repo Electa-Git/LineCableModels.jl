@@ -50,7 +50,7 @@ using SpecialFunctions: besselk
         @test isapprox(result.trace.Zg[1, 2, 1], target.trace.Zg[1, 2, 1]; rtol = 1e-9)
 
         # Suppress both displacement currents for the exact limiting comparison.
-        input = Engine.CoaxialInput(low, formulation.options)
+        input = Engine.CoaxialInput(low)
         buffers = Engine.initialize_buffers(formulation, low, input)
         buffers.earth.ŷ .= (0.0, inv(low.earth.layers[2].rho))
         s = im * (2π * only(low.frequencies))
@@ -67,7 +67,7 @@ using SpecialFunctions: besselk
     @testset "identical media with longitudinal propagation" begin
         # With identical media the mixed kernels reduce to K₀(κ D)/(2π).
         # Distinct Γ values check that the callable reads the wavenumber of the point.
-        input = Engine.CoaxialInput(problem, formulation.options)
+        input = Engine.CoaxialInput(problem)
         buffers = Engine.initialize_buffers(formulation, problem, input)
         Γ = [0.03 + 0.02im, 0.3 + 0.1im]
         formula = formulation.earth_impedance.mixed

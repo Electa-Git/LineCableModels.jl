@@ -80,7 +80,6 @@ arguments	10	Material	src/materials/Materials.jl
 arguments	10	material	src/materials/Materials.jl
 arguments	9	stranded	src/datamodel/builders.jl
 arguments	9	Material	src/materials/Materials.jl
-arguments	8	eliminate!	src/engine/reductions/reductions.jl
 arguments	7	rope	src/datamodel/builders.jl
 arguments	7	tape	src/datamodel/builders.jl
 arguments	7	assemble!	src/engine/assembly.jl

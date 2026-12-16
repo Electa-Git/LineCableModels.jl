@@ -3,11 +3,10 @@ $(TYPEDEF)
 
 Hold the numerical input of a computation in the coaxial model. Each conductor of the system
 is an equivalent tube, and the dielectric layers of its interval surround it. Each cable has
-a center and an outer radius. The plan of the reductions is that of [`reductions`](@ref)
-under the `bundle` and `kron` options of the formulation. `CoaxialInput(problem, options)`
-builds the input once from the blueprints of the designs and from the placements and the
-connections of the system. The values have the problem's type `T`, and the conductors are in
-the order of the terminals of the system, cable by cable and from the inside out.
+a center and an outer radius. `CoaxialInput(problem)` builds the input once from the
+blueprints of the designs and from the placements and the connections of the system. The
+values have the problem's type `T`, and the conductors are in the order of the terminals of
+the system, cable by cable and from the inside out.
 
 The members of a cable that has no conductor around them are treated as cables.
 
@@ -67,19 +66,6 @@ struct CoaxialInput{T <: Real}
     radius::Vector{T}
     "Layer of the earth model at the center of each cable: 1 for the air, `k` for the `(k - 1)`-th earth layer."
     earth_layer::Vector{Int}
-    "Conductor pairs `(first, other)` to merge with [`bundle!`](@ref), or an empty list."
-    bundles::Vector{Tuple{Int, Int}}
-    """
-    Indices to keep in result order, with the first conductor of each positive index first.
-    """
-    kept::Vector{Int}
-    "Indices to remove: other conductors with `bundle`, index zero with `kron`."
-    eliminated::Vector{Int}
-    """
-    Label of each kept row: the label of its conductor, or the labels of a bundle joined by
-    `+`.
-    """
-    terminals::Vector{String}
     @doc """
     $(TYPEDSIGNATURES)
 
@@ -92,9 +78,7 @@ struct CoaxialInput{T <: Real}
 
     - Throws the errors of [`make_blueprint`](@ref).
     """
-    function CoaxialInput(
-            problem::LineParametersProblem{T}, options::FormulationOptions) where {T <:
-                                                                                   Real}
+    function CoaxialInput(problem::LineParametersProblem{T}) where {T <: Real}
         system = problem.system
         rows = (r_in = T[], r_ex = T[], material = Material{T, :conductor}[],
             mu_r_ins = T[], dielectric_ranges = UnitRange{Int}[], dielectric_r_in = T[],
@@ -138,7 +122,8 @@ struct CoaxialInput{T <: Real}
         (; r_in, r_ex, material, mu_r_ins, dielectric_ranges, dielectric_r_in,
             dielectric_r_ex, stacks, positions, interior_ranges) = rows
         connection = [row.connection for row in system.terminals]
-        (; label, bundles, kept, eliminated, terminals) = reductions(system, options)
+        label = ["cable:$(row.cable):$(system.designs[row.cable].terminals[row.terminal].name)"
+                 for row in system.terminals]
         r_ins_ex = [isempty(span) ? outer : dielectric_r_ex[last(span)]
                     for (span, outer) in zip(dielectric_ranges, r_ex)]
         dielectric_material = rows.dielectric_material
@@ -179,8 +164,7 @@ struct CoaxialInput{T <: Real}
             r_ins_ex, mu_r_ins, dielectric_ranges, dielectric_r_in,
             dielectric_r_ex, dielectric_material, stacks,
             members, enclosed, positions, interior_ranges, exterior_ranges,
-            x, y, radius, earth_layer, bundles, kept,
-            eliminated, terminals)
+            x, y, radius, earth_layer)
     end
 end
 

@@ -26,9 +26,7 @@
             interior_ranges = [1:0, 1:0],
             exterior_ranges = [1:0, 1:0],
             earth_layer = [2, 2],
-            bundles = Tuple{Int, Int}[],
             kept = [1, 2],
-            eliminated = Int[],
             terminals = ["cable:1:core", "cable:2:core"]
         ),
         "two_insulated_wires" => (
@@ -54,9 +52,7 @@
             interior_ranges = [1:0, 2:1],
             exterior_ranges = [1:0, 1:0],
             earth_layer = [2, 2],
-            bundles = Tuple{Int, Int}[],
             kept = [1, 2],
-            eliminated = Int[],
             terminals = ["cable:1:core", "cable:2:core"]
         ),
         "coaxial_circular_strands" => (
@@ -84,9 +80,7 @@
             interior_ranges = [1:0],
             exterior_ranges = [1:0],
             earth_layer = [2],
-            bundles = Tuple{Int, Int}[],
             kept = [1, 2, 3],
-            eliminated = Int[],
             terminals = ["cable:1:core", "cable:1:sheath", "cable:1:armour"]
         ),
         "coaxial_rectangular_strands" => (
@@ -114,9 +108,7 @@
             interior_ranges = [1:0],
             exterior_ranges = [1:0],
             earth_layer = [2],
-            bundles = Tuple{Int, Int}[],
             kept = [1, 2, 3],
-            eliminated = Int[],
             terminals = ["cable:1:core", "cable:1:sheath", "cable:1:armour"]
         ),
         "overhead_bare_wires" => (
@@ -141,9 +133,7 @@
             interior_ranges = [1:0, 1:0],
             exterior_ranges = [1:0, 1:0],
             earth_layer = [1, 1],
-            bundles = Tuple{Int, Int}[],
             kept = [1, 2],
-            eliminated = Int[],
             terminals = ["cable:1:core", "cable:2:core"]
         ),
         "mixed_bare_wires" => (
@@ -168,9 +158,7 @@
             interior_ranges = [1:0, 1:0],
             exterior_ranges = [1:0, 1:0],
             earth_layer = [1, 2],
-            bundles = Tuple{Int, Int}[],
             kept = [1, 2],
-            eliminated = Int[],
             terminals = ["cable:1:core", "cable:2:core"]
         ),
         "one_bare_wire" => (
@@ -192,9 +180,7 @@
             interior_ranges = [1:0],
             exterior_ranges = [1:0],
             earth_layer = [1],
-            bundles = Tuple{Int, Int}[],
             kept = [1],
-            eliminated = Int[],
             terminals = ["cable:1:core"]
         ),
         "one_insulated_sector" => (
@@ -217,9 +203,7 @@
             interior_ranges = [1:0],
             exterior_ranges = [1:0],
             earth_layer = [2],
-            bundles = Tuple{Int, Int}[],
             kept = [1],
-            eliminated = Int[],
             terminals = ["cable:1:core"]
         ),
         "milliken_solid_segments" => (
@@ -250,9 +234,7 @@
             interior_ranges = [1:0],
             exterior_ranges = [1:0],
             earth_layer = [2],
-            bundles = Tuple{Int, Int}[],
             kept = [1, 2, 3],
-            eliminated = Int[],
             terminals = ["cable:1:core", "cable:1:sheath", "cable:1:foil"]
         ),
         "three_insulated_sectors" => (
@@ -285,9 +267,7 @@
             interior_ranges = [4:4, 1:0, 2:1, 3:2],
             exterior_ranges = [1:0, 4:4, 4:4, 4:4],
             earth_layer = [2],
-            bundles = Tuple{Int, Int}[],
             kept = [1, 2, 3, 4],
-            eliminated = Int[],
             terminals = ["cable:1:a", "cable:1:b", "cable:1:c", "cable:1:neutral"]
         ),
         "three_cores_steel_pipe" => (
@@ -319,9 +299,7 @@
             interior_ranges = [4:4, 1:0, 2:1, 3:2],
             exterior_ranges = [1:0, 4:4, 4:4, 4:4],
             earth_layer = [2],
-            bundles = Tuple{Int, Int}[],
             kept = [1, 2, 3, 4],
-            eliminated = Int[],
             terminals = ["cable:1:a", "cable:1:b", "cable:1:c", "cable:1:pipe"]
         ),
         "cable_30kv_630mm2_trefoil" => (
@@ -365,9 +343,7 @@
             interior_ranges = [1:0, 5:4, 9:8],
             exterior_ranges = [1:0, 1:0, 1:0],
             earth_layer = [2, 2, 2],
-            bundles = Tuple{Int, Int}[],
             kept = [1, 3, 5],
-            eliminated = [2, 4, 6],
             terminals = ["cable:1:core", "cable:2:core", "cable:3:core"]
         ),
         "cable_30kv_na2xs2y_630mm2_trefoil" => (
@@ -412,9 +388,7 @@
             interior_ranges = [1:0, 5:4, 9:8],
             exterior_ranges = [1:0, 1:0, 1:0],
             earth_layer = [2, 2, 2],
-            bundles = Tuple{Int, Int}[],
             kept = [1, 2, 3, 4, 5, 6],
-            eliminated = Int[],
             terminals = ["cable:1:core", "cable:1:sheath", "cable:2:core",
                 "cable:2:sheath", "cable:3:core", "cable:3:sheath"]
         ),
@@ -477,9 +451,7 @@
             interior_ranges = [1:0, 8:7, 15:14],
             exterior_ranges = [1:0, 1:0, 1:0],
             earth_layer = [2, 2, 2],
-            bundles = Tuple{Int, Int}[],
             kept = [1, 2, 3, 4, 5, 6, 7, 8, 9],
-            eliminated = Int[],
             terminals = ["cable:1:core", "cable:1:sheath", "cable:1:jacket",
                 "cable:2:core", "cable:2:sheath", "cable:2:jacket",
                 "cable:3:core", "cable:3:sheath", "cable:3:jacket"]
@@ -546,9 +518,7 @@
             interior_ranges = [1:0, 9:8, 17:16],
             exterior_ranges = [1:0, 1:0, 1:0],
             earth_layer = [2, 2, 2],
-            bundles = Tuple{Int, Int}[],
             kept = [1, 2, 3, 4, 5, 6, 7, 8, 9],
-            eliminated = Int[],
             terminals = ["cable:1:core", "cable:1:sheath", "cable:1:jacket",
                 "cable:2:core", "cable:2:sheath", "cable:2:jacket",
                 "cable:3:core", "cable:3:sheath", "cable:3:jacket"]
@@ -612,9 +582,7 @@
             interior_ranges = [1:0, 8:7, 15:14],
             exterior_ranges = [1:0, 1:0, 1:0],
             earth_layer = [2, 2, 2],
-            bundles = Tuple{Int, Int}[],
             kept = [1, 2, 3, 4, 5, 6, 7, 8, 9],
-            eliminated = Int[],
             terminals = ["cable:1:core", "cable:1:sheath", "cable:1:jacket",
                 "cable:2:core", "cable:2:sheath", "cable:2:jacket",
                 "cable:3:core", "cable:3:sheath", "cable:3:jacket"]
@@ -677,9 +645,7 @@
             interior_ranges = [1:0, 8:7, 15:14],
             exterior_ranges = [1:0, 1:0, 1:0],
             earth_layer = [2, 2, 2],
-            bundles = Tuple{Int, Int}[],
             kept = [1, 2, 3, 4, 5, 6, 7, 8, 9],
-            eliminated = Int[],
             terminals = ["cable:1:core", "cable:1:sheath", "cable:1:foil",
                 "cable:2:core", "cable:2:sheath", "cable:2:foil",
                 "cable:3:core", "cable:3:sheath", "cable:3:foil"]
@@ -727,21 +693,20 @@
             interior_ranges = [1:0, 8:7],
             exterior_ranges = [1:0, 1:0],
             earth_layer = [2, 2],
-            bundles = Tuple{Int, Int}[],
             kept = [1, 2, 3, 4, 5, 6],
-            eliminated = Int[],
             terminals = ["cable:1:core", "cable:1:sheath", "cable:1:jacket",
                 "cable:2:core", "cable:2:sheath", "cable:2:jacket"]
         )
     ]
     options = LineCableModels.FormulationOptions(CoaxialFormulation)
+    (; initialize_buffers) = LineCableModels.Engine
     references = Dict(REFERENCES)
     properties = (:rho, :eps_r, :mu_r, :T0, :alpha, :tan_delta)
 
     @testset "$case" for (case, record) in records
         problem = haskey(references, case) ? references[case] :
                   include(joinpath(@__DIR__, case, "problem.jl"))
-        input = LineCableModels.Engine.CoaxialInput(problem, options)
+        input = LineCableModels.Engine.CoaxialInput(problem)
         tubes = hcat(input.r_in, input.r_ex,
             [getfield(tube, property) for tube in input.material, property in properties])
         layers = hcat(input.dielectric_r_in, input.dielectric_r_ex,
@@ -768,9 +733,12 @@
                 rtol = 0, atol = 1.0e-12 * maximum(abs, target)))
         end
         for field in (:cable, :connection, :label, :dielectric_ranges, :stacks,
-            :members, :enclosed, :interior_ranges, :exterior_ranges, :earth_layer,
-            :bundles, :kept, :eliminated, :terminals)
+            :members, :enclosed, :interior_ranges, :exterior_ranges, :earth_layer)
             @test getfield(input, field) == getfield(record, field)
         end
+        (; connection, label) = input
+        (; bundle, kron) = initialize_buffers(Float64, connection, label, options)
+        @test bundle.kron.kept[kron.kept] == record.kept
+        @test kron.terminals == record.terminals
     end
 end

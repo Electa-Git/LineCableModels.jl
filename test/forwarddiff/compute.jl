@@ -101,7 +101,7 @@ end
     Engine = LineCableModels.Engine
     problem = trefoil_problem(ForwardDiff.Dual.([10.0e-3, 8.0e-3, 100.0], 1.0))
     formulation = CoaxialFormulation()
-    input = Engine.CoaxialInput(problem, formulation.options)
+    input = Engine.CoaxialInput(problem)
     given = @inferred Engine.domain(problem, formulation.options)
     tubes = @inferred Engine.domain(input, problem)
     presented = merge(given, tubes)

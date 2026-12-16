@@ -4,7 +4,7 @@
     formulation = CoaxialFormulation(earth_impedance = :gary1976)
     @testset "$case" for case in ("overhead_bare_wires",)
         problem = Dict(REFERENCES)[case]
-        input = Engine.CoaxialInput(problem, formulation.options)
+        input = Engine.CoaxialInput(problem)
         n = length(input.radius)
         target = zeros(ComplexF64, n, n, length(problem.frequencies))
         for line in eachline(joinpath(@__DIR__, "..", "references", case, "gary1976.csv"))
@@ -25,7 +25,7 @@
         reference = Dict(REFERENCES)[case]
         problem = LineParametersProblem(reference.system, reference.earth;
             frequencies = [50.0, 1.0e4, 1.0e6])
-        input = Engine.CoaxialInput(problem, formulation.options)
+        input = Engine.CoaxialInput(problem)
         result = compute(problem, formulation; trace = true)
         for (k, frequency) in enumerate(problem.frequencies)
             s = im * (2π * frequency)

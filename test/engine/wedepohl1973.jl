@@ -5,7 +5,7 @@
     @testset "$case" for case in ("two_bare_wires", "two_insulated_wires",
         "coaxial_circular_strands", "coaxial_rectangular_strands")
         problem = Dict(REFERENCES)[case]
-        input = Engine.CoaxialInput(problem, formulation.options)
+        input = Engine.CoaxialInput(problem)
         n = length(input.radius)
         target = zeros(ComplexF64, n, n, length(problem.frequencies))
         for line in
@@ -36,7 +36,7 @@
         reference = Dict(REFERENCES)[case]
         problem = LineParametersProblem(reference.system, reference.earth;
             frequencies = [50.0, 1.0e4, 1.0e6])
-        input = Engine.CoaxialInput(problem, formulation.options)
+        input = Engine.CoaxialInput(problem)
         result = if case == "two_bare_wires"
             @test_logs (:warn, r":wedepohl1973") compute(problem, formulation; trace = true)
         else
@@ -67,7 +67,7 @@
     magnetic = LineParametersProblem(reference.system, homogeneous(rho = 0.1, mu_r = 2.0);
         frequencies = [10.0, 100.0])
     result = @test_logs compute(magnetic, formulation; trace = true)
-    input = Engine.CoaxialInput(magnetic, formulation.options)
+    input = Engine.CoaxialInput(magnetic)
     μ = 2μ₀
     for (k, frequency) in enumerate(magnetic.frequencies)
         s = im * (2π * frequency)

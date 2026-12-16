@@ -49,9 +49,9 @@ using .Engine: ε₀, μ₀, AbstractInternalImpedance,
                impedance!, potential!, evaluate!, initialize_buffers,
                LineParametersProblem, CoaxialFormulation, FEM, LCMBackend,
                GmshBackend, backend, LineParameters, PropagationParameters, alpha, beta,
-               velocity, bundle!, eliminate!, factorize!,
+               velocity, BundleReduction, KronReduction, factorize!,
                transposition!,
-               SommerfeldIntegral, integrate, Λ, reductions,
+               SommerfeldIntegral, integrate, Λ,
                @formulation, @air, @earth, @mixed
 using PrecompileTools: @setup_workload, @compile_workload
 
@@ -84,8 +84,8 @@ public AbstractInternalImpedance, AbstractInsulationImpedance, AbstractInsulatio
        AbstractSemiconAdmittance, AbstractEarthReturn, AbstractShunt, AbstractResistivity,
        AbstractEarthProperties
 public admittivity, domain, impedance!, potential!, evaluate!,
-       initialize_buffers, bundle!, eliminate!, factorize!, transposition!,
-       SommerfeldIntegral, integrate, nominal, tolerance, Λ, reductions
+       initialize_buffers, BundleReduction, KronReduction, factorize!, transposition!,
+       SommerfeldIntegral, integrate, nominal, tolerance, Λ
 
 include("workload.jl")
 

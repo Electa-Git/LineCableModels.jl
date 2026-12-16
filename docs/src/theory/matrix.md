@@ -207,11 +207,12 @@ admittance is computed. In the elimination and in the inversion of the reduced p
 coefficients, the matrices are factored by `factorize!`.
 
 ```@docs
-reductions
-bundle!
-eliminate!
+BundleReduction
+evaluate!(reduction::BundleReduction, M::AbstractMatrix)
+KronReduction
+evaluate!(reduction::KronReduction, M::AbstractMatrix)
 factorize!
-initialize_buffers(::typeof(eliminate!), ::Type{T}, kept::AbstractVector{Int}, eliminated::AbstractVector{Int}) where {T <: Real}
+initialize_buffers(::Type{T}, connection::Vector{Int}, label::Vector{String}, options::FormulationOptions) where {T <: Real}
 transposition!
 ```
 

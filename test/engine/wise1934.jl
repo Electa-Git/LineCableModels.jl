@@ -46,7 +46,7 @@ end
     reference = Dict(REFERENCES)["overhead_bare_wires"]
     wet = LineParametersProblem(reference.system, homogeneous(rho = 100.0, eps_r = 10.0);
         frequencies = reference.frequencies)
-    input = Engine.CoaxialInput(reference, formulation.options)
+    input = Engine.CoaxialInput(reference)
     n = length(input.radius)
     target = zeros(ComplexF64, n, n, length(reference.frequencies))
     for line in eachline(joinpath(

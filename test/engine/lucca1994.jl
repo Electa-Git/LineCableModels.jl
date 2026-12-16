@@ -4,7 +4,7 @@
     formulation = CoaxialFormulation(earth_impedance = (
         air = :gary1976, earth = :saad1996, mixed = :lucca1994))
     reference = Dict(REFERENCES)["mixed_bare_wires"]
-    input = Engine.CoaxialInput(reference, formulation.options)
+    input = Engine.CoaxialInput(reference)
     n = length(input.radius)
     target = zeros(ComplexF64, n, n, length(reference.frequencies))
     for line in eachline(joinpath(

@@ -151,7 +151,7 @@ the arrays of each distinct formula of the formulation.
 
 - `formulation`: formulas and reduction controls.
 - `problem`: line-parameters problem.
-- `input`: numerical cable geometry and reduction indices.
+- `input`: numerical cable geometry and connections.
 
 # Returns
 
@@ -162,8 +162,9 @@ the arrays of each distinct formula of the formulation.
   \\[1/m²\\].
 - The record `earth` also contains `equivalent`, the [`EquivalentEarthLayer`](@ref) of each
   frequency by the formulation's laws.
-- The same tuple contains `Zin`, `Zg` \\[Ω/m\\], `Pin`, `Pg` \\[m/F\\], reduction arrays, an
-  identity matrix, and formula-specific arrays.
+- The same tuple contains `Zin`, `Zg` \\[Ω/m\\], `Pin`, `Pg` \\[m/F\\], the reductions
+  `bundle` and `kron` with the arrays of the inversions after them, and formula-specific
+  arrays.
 - The same tuple contains `Z` \\[Ω/m\\] and `P` \\[m/F\\], the conductor matrices before the
   reductions.
 - The same tuple contains `M` \\[Ω/m\\] and `∂M` \\[Ω\\], the modal matrix of the kept
@@ -273,6 +274,8 @@ function initialize_buffers(
             end
         end
     end
+    reductions = initialize_buffers(T, input.connection, input.label, formulation.options)
+    m = length(reductions.kron.kept)
     base = merge(
         (conductor = (ŷ = Vector{Complex{T}}(undef, n), ẑ = Vector{Complex{T}}(undef, n)),
             insulation = (ẑ = Vector{Complex{T}}(undef, n),),
@@ -287,12 +290,12 @@ function initialize_buffers(
             Pg = Matrix{Complex{T}}(undef, c, c),
             Z = Matrix{Complex{T}}(undef, n, n),
             P = Matrix{Complex{T}}(undef, n, n),
-            M = Matrix{Complex{T}}(undef, length(input.kept), length(input.kept)),
-            ∂M = Matrix{Complex{T}}(undef, length(input.kept), length(input.kept)),
-            Y = Matrix{Complex{T}}(undef, length(input.kept), length(input.kept)),
+            M = Matrix{Complex{T}}(undef, m, m),
+            ∂M = Matrix{Complex{T}}(undef, m, m),
+            Y = Matrix{Complex{T}}(undef, m, m),
             Mg = Matrix{Complex{T}}(undef, c, c),
             interiors),
-        initialize_buffers(eliminate!, T, input.kept, input.eliminated))
+        reductions)
     return foldl(
         (buffers, formula) -> initialize_buffers(formula, input, buffers),
         formulation.formulas; init = base)
@@ -653,7 +656,7 @@ function (state::Computation{<:CoaxialFormulation, T})(Z::AbstractMatrix{Complex
         Y::AbstractMatrix{Complex{T}}, sample::NamedTuple) where {T <: Real}
     sample.f == state.f || stepfrequency!(state, sample.f, sample.media)
     (; formulation, buffers, input) = state
-    (; earth, Zin, Pin, Zg, Pg, M_r, M_ee, M_ke, M_ek, identity, pivots) = buffers
+    (; earth, Zin, Pin, Zg, Pg, bundle, kron, identity, pivots) = buffers
     κ = sample.κ === () ?
         (sqrt(earth.γ²[1] - sample.Γ^2), sqrt(earth.γ²[2] - sample.Γ^2)) : sample.κ
     sample = merge(sample, (; κ))
@@ -666,11 +669,10 @@ function (state::Computation{<:CoaxialFormulation, T})(Z::AbstractMatrix{Complex
         buffers.Z[i, j] = Zin[i, j] + Zg[input.cable[i], input.cable[j]]
         buffers.P[i, j] = Pin[i, j] + Pg[input.cable[i], input.cable[j]]
     end
-    bundle!(buffers.Z, input.bundles)
-    bundle!(buffers.P, input.bundles)
-    eliminate!(Z, buffers.Z, input.kept, input.eliminated, M_ee, M_ke, M_ek, pivots)
-    eliminate!(M_r, buffers.P, input.kept, input.eliminated, M_ee, M_ke, M_ek, pivots)
-    ldiv!(Y, factorize!(M_r, pivots), identity)
+    # The reduced matrix is a view of the reduction, so Z is copied before P reduces.
+    copyto!(Z, evaluate!(kron, evaluate!(bundle, buffers.Z)))
+    P_r = evaluate!(kron, evaluate!(bundle, buffers.P))
+    ldiv!(Y, factorize!(P_r, pivots), identity)
     Y .*= s
     if formulation.options.transposition
         transposition!(Z)
@@ -708,7 +710,7 @@ function init(problem::LineParametersProblem, formulation::CoaxialFormulation,
         options::ComputationOptions{LCMBackend})
     validate(options, formulation)
     validate(problem, formulation)
-    input = CoaxialInput(problem, formulation.options)
+    input = CoaxialInput(problem)
     validate(input, formulation)
     validate(input, formulation, problem)
     validate(merge(domain(problem, formulation.options), domain(input, problem)), formulation)
@@ -756,7 +758,7 @@ earth return, or six empty arrays.
 # Arguments
 
 - `problem`: cable system, earth, temperature, and frequencies.
-- `input`: numerical cable geometry and reduction indices.
+- `input`: numerical cable geometry and connections.
 - `formulation`: coaxial formulas and formulation controls, without modes.
 - `buffers`: preallocated material, matrix, and formula arrays.
 - `options`: backend controls. With the option `trace` set to `true`, the intermediate
@@ -771,7 +773,7 @@ function Computation(problem::LineParametersProblem{T}, input::CoaxialInput,
         options::ComputationOptions{LCMBackend}) where {T <: Real}
     n = length(input.cable)
     c = length(input.radius)
-    m = length(input.kept)
+    m = length(buffers.kron.kept)
     nf = length(problem.frequencies)
     Z = Array{Complex{T}, 3}(undef, m, m, nf)
     Y = Array{Complex{T}, 3}(undef, m, m, nf)
@@ -799,10 +801,10 @@ of the computation.
   in \\[S/m\\], conductor labels, and the selected trace arrays.
 """
 function solve!(state::Computation{<:CoaxialFormulation{Tuple{}}, T}) where {T <: Real}
-    (; problem, input, formulation, Z, Y, trace) = state
+    (; problem, buffers, formulation, Z, Y, trace) = state
     while state.k < length(problem.frequencies)
         step!(state)
     end
-    return LineParameters{T}(Z, Y, problem.frequencies, input.terminals,
+    return LineParameters{T}(Z, Y, problem.frequencies, buffers.kron.terminals,
         convert(T, problem.system.line_length), formulation, trace)
 end

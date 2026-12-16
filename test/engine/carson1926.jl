@@ -35,7 +35,7 @@ end
     μ₀ = 4π * 1e-7
     formulation = CoaxialFormulation(earth_impedance = :carson1926)
     reference = Dict(REFERENCES)["overhead_bare_wires"]
-    input = Engine.CoaxialInput(reference, formulation.options)
+    input = Engine.CoaxialInput(reference)
     n = length(input.radius)
     target = zeros(ComplexF64, n, n, length(reference.frequencies))
     for line in eachline(joinpath(

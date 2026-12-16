@@ -68,7 +68,7 @@ end
         "coaxial_circular_strands", "coaxial_rectangular_strands")
         @testset "$case" begin
             reference = Dict(REFERENCES)[case]
-            input = Engine.CoaxialInput(reference, formulation.options)
+            input = Engine.CoaxialInput(reference)
             n = length(input.radius)
             target_Z = zeros(ComplexF64, n, n, length(reference.frequencies))
             target_P = zeros(ComplexF64, n, n, length(reference.frequencies))
@@ -113,7 +113,7 @@ end
         gamma = CoaxialFormulation(earth_impedance = :xue2018 => (Γ = medium,),
             earth_admittance = :xue2018 => (Γ = medium,))
         reference = Dict(REFERENCES)["two_insulated_wires"]
-        input = Engine.CoaxialInput(reference, gamma.options)
+        input = Engine.CoaxialInput(reference)
         n = length(input.radius)
         target_Z = zeros(ComplexF64, n, n, length(reference.frequencies))
         target_P = zeros(ComplexF64, n, n, length(reference.frequencies))
@@ -189,7 +189,7 @@ end
     for k in eachindex(frequencies))
 
     reference = Dict(REFERENCES)["two_bare_wires"]
-    input = Engine.CoaxialInput(reference, formulation.options)
+    input = Engine.CoaxialInput(reference)
     state = Engine.init(reference, formulation,
         LineCableModels.ComputationOptions(Engine.LCMBackend, typeof(formulation)))
     (; buffers, media) = state

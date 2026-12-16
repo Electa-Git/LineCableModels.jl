@@ -173,7 +173,7 @@ of its interval is the mean permeability of its layers.
 =#
 
 # Relative permeability of the core and sheath intervals of the three cables:
-LineCableModels.Engine.CoaxialInput(problem, CoaxialFormulation().options).mu_r_ins
+LineCableModels.Engine.CoaxialInput(problem).mu_r_ins
 
 #=
 ## Line parameters at power frequency

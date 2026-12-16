@@ -125,6 +125,7 @@ Engine.AbstractInternalImpedance
 Engine.AbstractResistivity
 Engine.AbstractSemiconAdmittance
 Engine.AbstractShunt
+Engine.BundleReduction
 Engine.CoaxialFormulation
 Engine.CoaxialInput
 Engine.Computation
@@ -135,6 +136,7 @@ Engine.GmshBackend
 Engine.InsulationAdmittance
 Engine.InsulationImpedance
 Engine.InternalImpedance
+Engine.KronReduction
 Engine.LCMBackend
 Engine.LineParameters
 Engine.LineParametersProblem
@@ -148,9 +150,7 @@ Engine.admittivity
 Engine.alpha
 Engine.backend
 Engine.beta
-Engine.bundle!
 Engine.domain
-Engine.eliminate!
 Engine.evaluate!
 Engine.factorize!
 Engine.i0m1
@@ -161,7 +161,6 @@ Engine.integrate
 Engine.modal!
 Engine.objective
 Engine.potential!
-Engine.reductions
 Engine.regular!
 Engine.root
 Engine.roots!
@@ -209,6 +208,7 @@ LineCableModels.AbstractShunt
 LineCableModels.ArcPolygon
 LineCableModels.Assembly
 LineCableModels.BaseGeometry
+LineCableModels.BundleReduction
 LineCableModels.CableBlueprint
 LineCableModels.CableDesign
 LineCableModels.CablePart
@@ -231,6 +231,7 @@ LineCableModels.FormulationOptions
 LineCableModels.GmshBackend
 LineCableModels.Group
 LineCableModels.Helix
+LineCableModels.KronReduction
 LineCableModels.LCMBackend
 LineCableModels.Lay
 LineCableModels.LayAngle
@@ -264,7 +265,6 @@ LineCableModels.bedding
 LineCableModels.beta
 LineCableModels.boundary
 LineCableModels.build
-LineCableModels.bundle!
 LineCableModels.centroid
 LineCableModels.compute
 LineCableModels.core
@@ -273,7 +273,6 @@ LineCableModels.defaults
 LineCableModels.distance
 LineCableModels.domain
 LineCableModels.duct
-LineCableModels.eliminate!
 LineCableModels.evaluate!
 LineCableModels.factorize!
 LineCableModels.filler
@@ -295,7 +294,6 @@ LineCableModels.placements
 LineCableModels.potential!
 LineCableModels.r_ex
 LineCableModels.r_in
-LineCableModels.reductions
 LineCableModels.resolve
 LineCableModels.rope
 LineCableModels.screen

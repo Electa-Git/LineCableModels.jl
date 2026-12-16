@@ -185,7 +185,7 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
         problem = Dict(REFERENCES)["three_cores_steel_pipe"]
         schelkunoff = LineCableModels.Engine.InternalImpedance.Formula(Val(:schelkunoff1934))
         result = compute(problem, CoaxialFormulation(); trace = true)
-        input = LineCableModels.Engine.CoaxialInput(problem, CoaxialFormulation().options)
+        input = LineCableModels.Engine.CoaxialInput(problem)
         tubes = input.material
         centers = [complex(position...) for position in input.positions[2:4]]
         c = input.r_in[4]
@@ -346,7 +346,7 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
                 build(CableSystem, [design], [Placement(0, -1)];
                     connections = [[:a => 1, :b => 2, :c => 3]], id = "interior", line_length = 1.0),
                 homogeneous(rho = 100.0, eps_r = 10.0); frequencies = [50.0])
-            input = LineCableModels.Engine.CoaxialInput(problem, CoaxialFormulation().options)
+            input = LineCableModels.Engine.CoaxialInput(problem)
             @test isempty(input.members[1])
             @test isempty(input.enclosed[1])
             @test all(isempty, input.exterior_ranges)
@@ -367,7 +367,7 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
                 connections = [[:a => 1, :b => 2, :c => 3]], id = "interior", line_length = 1.0)
             problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
                 frequencies = [50.0, 1.0e3, 1.0e5, 1.0e6])
-            input = LineCableModels.Engine.CoaxialInput(problem, CoaxialFormulation().options)
+            input = LineCableModels.Engine.CoaxialInput(problem)
             presented = LineCableModels.Engine.domain(input, problem).mD
             deepest = last(problem.earth.layers)
             m_high = sqrt(2π * last(problem.frequencies) * LineCableModels.μ₀ *
@@ -459,7 +459,7 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
             build(CableSystem, [nested], [Placement(0, -1)]; connections = [connections],
                 id = "nested", line_length = 1.0), homogeneous(rho = 100.0, eps_r = 10.0);
             frequencies = [50.0])
-        input = LineCableModels.Engine.CoaxialInput(problem, CoaxialFormulation().options)
+        input = LineCableModels.Engine.CoaxialInput(problem)
         @test input.enclosed == [1:6, 1:3, 1:1, 2:2, 4:5]
         @test input.exterior_ranges == [1:0, 7:7, 3:3, 3:3, 7:7]
         @test input.members == [[2, 5], [3, 4], Int[], Int[], Int[]]

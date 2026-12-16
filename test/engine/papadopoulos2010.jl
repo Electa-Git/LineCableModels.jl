@@ -66,7 +66,7 @@ end
         "coaxial_circular_strands", "coaxial_rectangular_strands")
         @testset "$case" begin
             reference = Dict(REFERENCES)[case]
-            input = Engine.CoaxialInput(reference, formulation.options)
+            input = Engine.CoaxialInput(reference)
             n = length(input.radius)
             target_Z = zeros(ComplexF64, n, n, length(reference.frequencies))
             target_P = zeros(ComplexF64, n, n, length(reference.frequencies))
@@ -107,7 +107,7 @@ end
         (homogeneous(rho = 100.0, eps_r = 10.0, mu_r = 2.0), [50.0, 1.0e4, 1.0e6]))
         reference = LineParametersProblem(Dict(REFERENCES)["two_bare_wires"].system,
             earth; frequencies)
-        input = Engine.CoaxialInput(reference, formulation.options)
+        input = Engine.CoaxialInput(reference)
         n = length(input.radius)
         target_Z = zeros(ComplexF64, n, n, length(frequencies))
         target_P = zeros(ComplexF64, n, n, length(frequencies))
@@ -138,7 +138,7 @@ end
         earth_impedance = :papadopoulos2010 => (integral = (rtol = -1.0,),))
 
     reference = Dict(REFERENCES)["two_bare_wires"]
-    input = Engine.CoaxialInput(reference, formulation.options)
+    input = Engine.CoaxialInput(reference)
     state = Engine.init(reference, formulation,
         LineCableModels.ComputationOptions(Engine.LCMBackend, typeof(formulation)))
     (; buffers, media) = state

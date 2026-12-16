@@ -19,7 +19,6 @@ using SpecialFunctions: besseli, besselk
     EarthReturn = Engine.EarthReturn
     formula = EarthReturn.Formula(Val(:martins2026))
     law = LineCableModels.Engine.EarthProperties.Formula(Val(:constant))
-    reductions = LineCableModels.FormulationOptions(CoaxialFormulation)
     copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
     # Each case gives the outer radius of each cable in m, the placements and the earth. A row
     # gives the frequency index, the target conductor, the source, Zg in Ω/m and Pg in m/F.
@@ -129,7 +128,7 @@ using SpecialFunctions: besseli, besselk
         problem = LineParametersProblem(system, case.earth; frequencies = [
             0.1, 1.0e3, 1.0e7])
         @test Engine.validate(problem, formula) === problem
-        input = Engine.CoaxialInput(problem, reductions)
+        input = Engine.CoaxialInput(problem)
         buffers = Engine.initialize_buffers(formula, input,
             (earth = (ŷ = zeros(ComplexF64, 2), ẑ = zeros(ComplexF64, 2)),))
         Zg = zeros(ComplexF64, length(case.radii), length(case.radii))
@@ -197,7 +196,7 @@ using SpecialFunctions: besseli, besselk
             connections = [[:core => i] for i in eachindex(designs)], id = case,
             line_length = 1.0)
         problem = LineParametersProblem(system, earth; frequencies)
-        input = Engine.CoaxialInput(problem, reductions)
+        input = Engine.CoaxialInput(problem)
         buffers = Engine.initialize_buffers(formula, input,
             (earth = (ŷ = zeros(ComplexF64, 2), ẑ = zeros(ComplexF64, 2)),))
         c = length(placements)
@@ -258,7 +257,7 @@ using SpecialFunctions: besseli, besselk
     # The formula computes cables in contact, with no guard between them. After the first call,
     # the preparation does not allocate: its LU decomposition writes into the block's pivots.
     contact = LineCableModels.Engine.EarthReturn.Formula(Val(:martins2026))
-    input = LineCableModels.Engine.CoaxialInput(buried, reductions)
+    input = LineCableModels.Engine.CoaxialInput(buried)
     buffers = LineCableModels.initialize_buffers(contact, input,
         (earth = (ŷ = zeros(ComplexF64, 2), ẑ = zeros(ComplexF64, 2)),))
     media = map(layer -> law(layer, 1.0e3), buried.earth.layers)

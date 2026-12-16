@@ -1,102 +1,6 @@
 """
 $(TYPEDSIGNATURES)
 
-Return the plan of the bundle and Kron reductions of a system under the formulation's
-options. The plan contains the conductor indices of the reductions and the labels of the
-conductors and of the kept rows. The rows of the reduced matrices start with the first
-conductor of each conductor index `k ≥ 1`, in the order of the system. The other conductors
-of each index follow, and the conductors of index zero come last. With `bundle`, the
-reductions merge each of the other conductors into the first of its index and remove its
-row. With `kron`, they remove the rows of index zero.
-
-# Arguments
-
-- `system`: cable designs, placements, and conductor connections.
-- `options`: formulation options that select the bundle and Kron reductions.
-
-# Returns
-
-- `label`: label of each conductor, `cable:<i>:<terminal>`.
-- `bundles`: conductor pairs `(first, other)` to merge, empty when `bundle` is false.
-- `kept`: conductor indices to keep, in result order.
-- `eliminated`: conductor indices to remove.
-- `terminals`: labels of the kept rows, with a bundle's conductor labels joined by `+`.
-"""
-function reductions(system::CableSystem, options::FormulationOptions)
-    connection = [row.connection for row in system.terminals]
-    label = ["cable:$(row.cable):$(system.designs[row.cable].terminals[row.terminal].name)"
-             for row in system.terminals]
-    firsts = [i
-              for i in eachindex(connection)
-              if connection[i] > 0 && connection[i] ∉ view(connection, 1:(i - 1))]
-    others = [i
-              for j in firsts
-              for i in eachindex(connection)
-              if i > j && connection[i] == connection[j]]
-    grounded = [i for i in eachindex(connection) if iszero(connection[i])]
-    permutation = [firsts; others; grounded]
-    merged = length(firsts) .+ eachindex(others)
-    zeroed = (length(firsts) + length(others)) .+ eachindex(grounded)
-    bundles = [(k, row)
-               for (row, i) in zip(merged, others)
-               for k in eachindex(firsts) if connection[firsts[k]] == connection[i]]
-    eliminated = [options.bundle ? merged : Int[]; options.kron ? zeroed : Int[]]
-    kept = setdiff(eachindex(permutation), eliminated)
-    terminals = [options.bundle && connection[i] > 0 ?
-                 join(label[connection .== connection[i]], "+") : label[i]
-                 for i in permutation[kept]]
-    bundles = [(permutation[first], permutation[other]) for (first, other) in bundles]
-    kept = permutation[kept]
-    eliminated = permutation[eliminated]
-    return (; label, bundles = options.bundle ? bundles : Tuple{Int, Int}[], kept,
-        eliminated, terminals)
-end
-
-"""
-$(TYPEDSIGNATURES)
-
-Merge each other conductor of a bundle into the first conductor of its index, in the rows
-and columns of `matrix`. The conductors of a bundle are at one voltage, and the current of
-the bundle is the sum of their currents. For the pairs ``(i, j)`` of `pairs`, with ``i`` the
-first conductor of a bundle and ``j`` another one, the change of basis is
-
-```math
-M' = T M T^{\\mathsf{T}}, \\qquad T = I - \\sum_{(i, j)} e_j e_i^{\\mathsf{T}},
-```
-
-where ``e_i`` is the unit vector of row ``i``. Column ``i`` is subtracted from column ``j``,
-then row ``i`` from row ``j``. Row ``j`` then holds the voltage of ``j`` less that of ``i``,
-zero inside a bundle. The merge is completed by the Kron elimination of ``j`` by
-[`eliminate!`](@ref).
-
-# Arguments
-
-- `matrix`: square matrix of impedances \\[Ω/m\\] or potential coefficients \\[m/F\\], one
-  row per conductor.
-- `pairs`: the rows `(first, other)` of each conductor merged in a bundle into the first
-  conductor of its index.
-
-# Returns
-
-- `matrix`, with transformed columns and rows, in its original unit \\[Ω/m or m/F\\].
-"""
-function bundle!(matrix::AbstractMatrix, pairs::AbstractVector{Tuple{Int, Int}})
-    for (first, other) in pairs
-        for row in axes(matrix, 1)
-            matrix[row, other] -= matrix[row, first]
-        end
-    end
-    for (first, other) in pairs
-        for column in axes(matrix, 2)
-            matrix[other, column] -= matrix[first, column]
-        end
-    end
-    return matrix
-end
-
-"""
-$(TYPEDSIGNATURES)
-
 Factor the square matrix `A` in place into ``P A = L U``. ``L`` is unit lower triangular and
 ``U`` upper triangular. ``P`` holds the row interchanges that move the largest entry of each
 column to the diagonal. For a BLAS element type, LAPACK's `getrf!` writes the interchanges
@@ -129,100 +33,192 @@ end
 factorize!(A::AbstractMatrix, ::AbstractVector{BlasInt}) = lu!(A)
 
 """
-$(TYPEDSIGNATURES)
+$(TYPEDEF)
 
-Write into `M_r` the Kron elimination of `M`, the Schur complement of the block of
-eliminated rows and columns, retained on the kept rows and columns:
+The Kron reduction of a matrix of impedances or potential coefficients: the rows that it
+keeps, the rows that it eliminates, and the arrays in which [`evaluate!`](@ref) computes it.
+An eliminated conductor is at zero voltage.
 
-```math
-M_{\\mathrm{r}} = M_{kk} - M_{ke} M_{ee}^{-1} M_{ek},
-```
+`KronReduction{T}(connection, label, options)` eliminates the conductors with the connection
+index zero, or none when the option `kron` is false.
+`KronReduction{T}(kept, eliminated, terminals)` takes the rows as given.
 
-where ``k`` indexes the kept rows and columns in the order of `kept`, and ``e`` the
-eliminated ones in the order of `eliminated`. An eliminated conductor is at zero voltage:
-grounded, or merged into a bundle by [`bundle!`](@ref). The product ``M_{ee}^{-1} M_{ek}``
-is computed from the LU decomposition of ``M_{ee}`` by [`factorize!`](@ref). Without an
-eliminated row, ``M_{\\mathrm{r}} = M_{kk}``.
-
-# Arguments
-
-- `M_r`: destination of ``M_{kk}``, with `length(kept)` rows and columns. It holds
-  ``M_{\\mathrm{r}}`` on return \\[Ω/m or m/F\\].
-- `M`: square matrix of impedances \\[Ω/m\\] or potential coefficients \\[m/F\\], one row
-  per conductor.
-- `kept`: rows of `M` that the elimination keeps.
-- `eliminated`: rows of `M` that the elimination removes.
-- `M_ee`: destination of ``M_{ee}`` \\[Ω/m or m/F\\], a square matrix with
-  `length(eliminated)` rows. It holds its LU factors on return.
-- `M_ke`: destination of ``M_{ke}`` \\[Ω/m or m/F\\], with `length(kept)` rows and
-  `length(eliminated)` columns.
-- `M_ek`: destination of ``M_{ek}`` \\[Ω/m or m/F\\], with `length(eliminated)` rows and
-  `length(kept)` columns. It holds ``M_{ee}^{-1} M_{ek}`` \\[dimensionless\\] on return.
-- `pivots`: destination of the row interchanges of the LU decomposition, an integer vector
-  of at least `length(eliminated)` entries.
-
-# Returns
-
-- `M_r`, in the unit of `M` \\[Ω/m or m/F\\].
+$(TYPEDFIELDS)
 """
-function eliminate!(
-        M_r::AbstractMatrix{Complex{T}}, M::AbstractMatrix{Complex{T}},
-        kept::AbstractVector{Int}, eliminated::AbstractVector{Int},
-        M_ee::AbstractMatrix{Complex{T}}, M_ke::AbstractMatrix{Complex{T}},
-        M_ek::AbstractMatrix{Complex{T}}, pivots::AbstractVector{BlasInt}) where {T <: Real}
-    for column in eachindex(kept), row in eachindex(kept)
+struct KronReduction{T <: Real}
+    "Rows to keep, in result order."
+    kept::Vector{Int}
+    "Rows to eliminate."
+    eliminated::Vector{Int}
+    "Label of each kept row."
+    terminals::Vector{String}
+    """
+    The matrix with its kept rows and columns first and the eliminated ones after them. An
+    evaluation writes its result over the kept block \\[Ω/m or m/F\\].
+    """
+    matrix::Matrix{Complex{T}}
+    "Row interchanges of the LU decomposition of the eliminated block."
+    pivots::Vector{BlasInt}
+end
 
-        M_r[row, column] = M[kept[row], kept[column]]
-    end
-    isempty(eliminated) && return M_r
-    for column in eachindex(eliminated), row in eachindex(eliminated)
+function KronReduction{T}(kept::Vector{Int}, eliminated::Vector{Int},
+        terminals::Vector{String}) where {T <: Real}
+    n = length(kept) + length(eliminated)
+    return KronReduction{T}(kept, eliminated, terminals, Matrix{Complex{T}}(undef, n, n),
+        Vector{BlasInt}(undef, length(eliminated)))
+end
 
-        M_ee[row, column] = M[eliminated[row], eliminated[column]]
-    end
-    for column in eachindex(eliminated), row in eachindex(kept)
+function KronReduction{T}(connection::Vector{Int}, label::Vector{String},
+        options::FormulationOptions) where {T <: Real}
+    eliminated = options.kron ? findall(iszero, connection) : Int[]
+    kept = setdiff(eachindex(connection), eliminated)
+    return KronReduction{T}(kept, eliminated, label[kept])
+end
 
-        M_ke[row, column] = M[kept[row], eliminated[column]]
-    end
-    for column in eachindex(kept), row in eachindex(eliminated)
+"""
+$(TYPEDEF)
 
-        M_ek[row, column] = M[eliminated[row], kept[column]]
+The reduction of the conductors of each bundle to one. The conductors of a bundle are at one
+voltage, and the current of the bundle is the sum of their currents. The first conductor of a
+bundle stands for it, and the voltages of the others less that of the first are zero, so that
+a [`KronReduction`](@ref) eliminates them.
+
+`BundleReduction{T}(connection, label, options)` bundles the conductors of each connection
+index `k ≥ 1`. The kept rows start with the first conductor of each index, in the order of
+`connection`, and the conductors of index zero come last. The label of a bundle joins those
+of its conductors by `+`. When the option `bundle` is false, each conductor stays a row of
+its own, and the other conductors of each index follow the first ones.
+
+$(TYPEDFIELDS)
+"""
+struct BundleReduction{T <: Real}
+    "Rows of each bundle. A conductor that shares its voltage with no other is a bundle of one."
+    bundles::Vector{Vector{Int}}
+    "Elimination of every row of a bundle but the first."
+    kron::KronReduction{T}
+end
+
+function BundleReduction{T}(connection::Vector{Int}, label::Vector{String},
+        options::FormulationOptions) where {T <: Real}
+    bundles = [findall(==(k), connection) for k in unique(filter(>(0), connection))]
+    if !options.bundle
+        others = Int[i for rows in bundles for i in rows[2:end]]
+        bundles = [[i] for i in [first.(bundles); others]]
     end
-    ldiv!(factorize!(M_ee, pivots), M_ek)
-    return mul!(M_r, M_ke, M_ek, -one(Complex{T}), one(Complex{T}))
+    append!(bundles, [[i] for i in findall(iszero, connection)])
+    return BundleReduction{T}(bundles,
+        KronReduction{T}(first.(bundles), Int[i for rows in bundles for i in rows[2:end]],
+            [join(label[rows], "+") for rows in bundles]))
 end
 
 """
 $(TYPEDSIGNATURES)
 
-Allocate the arrays of the reductions of a computation: the Kron elimination by
-[`eliminate!`](@ref) and the inversion of the reduced potential coefficients after it. With
-`m = length(kept)` and `e = length(eliminated)`, `M_r` has `m` rows and columns, `M_ee`
-`e`, `M_ke` `m` rows and `e` columns, `M_ek` `e` rows and `m` columns, and
-`identity` is the identity matrix of order `m`, each of `Complex{T}`. The integer vector
-`pivots` of `max(m, e)` entries is used by the LU decompositions of a frequency, one after
-the other.
+Write the Kron reduction of `M` into the matrix of the `reduction`, the Schur complement of
+the block of the eliminated rows and columns:
+
+```math
+M_{\\mathrm{r}} = M_{kk} - M_{ke} M_{ee}^{-1} M_{ek},
+```
+
+where ``k`` indexes the kept rows and columns and ``e`` the eliminated ones, each in the
+order of the reduction. The product ``M_{ee}^{-1} M_{ek}`` is computed from the LU
+decomposition of ``M_{ee}`` by [`factorize!`](@ref). Without an eliminated row,
+``M_{\\mathrm{r}} = M_{kk}``.
 
 # Arguments
 
-- `eliminate!`: the reduction whose arrays these are.
-- `T`: real number type of the computation.
-- `kept`: conductors that the reductions keep.
-- `eliminated`: conductors that the Kron elimination removes.
+- `reduction`: the rows and the arrays of the reduction.
+- `M`: square matrix of impedances \\[Ω/m\\] or potential coefficients \\[m/F\\], one row
+  per conductor.
 
 # Returns
 
-- A named tuple of `M_r`, `M_ee`, `M_ke`, `M_ek`, `identity` and `pivots`.
+- ``M_{\\mathrm{r}}``, in the unit of `M`. It is a view of the matrix of the `reduction`,
+  which the next evaluation overwrites.
 """
-function initialize_buffers(::typeof(eliminate!), ::Type{T}, kept::AbstractVector{Int},
-        eliminated::AbstractVector{Int}) where {T <: Real}
-    m = length(kept)
-    e = length(eliminated)
-    return (M_r = Matrix{Complex{T}}(undef, m, m),
-        M_ee = Matrix{Complex{T}}(undef, e, e),
-        M_ke = Matrix{Complex{T}}(undef, m, e),
-        M_ek = Matrix{Complex{T}}(undef, e, m),
-        identity = Matrix{Complex{T}}(I, m, m),
-        pivots = Vector{BlasInt}(undef, max(m, e)))
+function evaluate!(reduction::KronReduction, M::AbstractMatrix)
+    (; kept, eliminated, matrix, pivots) = reduction
+    rows = Iterators.flatten((kept, eliminated))
+    for (j, column) in enumerate(rows), (i, row) in enumerate(rows)
+
+        matrix[i, j] = M[row, column]
+    end
+    k = eachindex(kept)
+    e = length(kept) .+ eachindex(eliminated)
+    M_kk, M_ke = view(matrix, k, k), view(matrix, k, e)
+    M_ek, M_ee = view(matrix, e, k), view(matrix, e, e)
+    isempty(eliminated) && return M_kk
+    ldiv!(factorize!(M_ee, pivots), M_ek)
+    return mul!(M_kk, M_ke, M_ek, -true, true)
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Reduce the conductors of each bundle of `M` to one. For each row ``j`` of a bundle after its
+first row ``i``, the change of basis is
+
+```math
+M' = T M T^{\\mathsf{T}}, \\qquad T = I - \\sum_{(i, j)} e_j e_i^{\\mathsf{T}},
+```
+
+where ``e_i`` is the unit vector of row ``i``. Column ``i`` is subtracted from column ``j``,
+then row ``i`` from row ``j``. Row ``j`` then holds the voltage of ``j`` less that of ``i``,
+which is zero, and the [`KronReduction`](@ref) of the `reduction` eliminates it.
+
+# Arguments
+
+- `reduction`: the rows of the bundles and the elimination of the merged ones.
+- `M`: square matrix of impedances \\[Ω/m\\] or potential coefficients \\[m/F\\], one row
+  per conductor. It holds ``M'`` on return.
+
+# Returns
+
+- The matrix with one row per bundle, in the unit of `M`. It is a view of the matrix of the
+  elimination, which the next evaluation overwrites.
+"""
+function evaluate!(reduction::BundleReduction, M::AbstractMatrix)
+    (; bundles, kron) = reduction
+    for rows in bundles, j in Iterators.drop(rows, 1)
+
+        view(M, :, j) .-= view(M, :, first(rows))
+    end
+    for rows in bundles, j in Iterators.drop(rows, 1)
+
+        view(M, j, :) .-= view(M, first(rows), :)
+    end
+    return evaluate!(kron, M)
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Allocate the reductions of a computation and the arrays of the inversions after them. The
+Kron reduction acts on the matrix that the bundle reduction returns. With `m` the number of
+rows that both keep, `M_r` has `m` rows and columns, `identity` is the identity matrix of
+order `m`, each of `Complex{T}`, and the integer vector `pivots` has `m` entries.
+
+# Arguments
+
+- `T`: real number type of the computation.
+- `connection`: connection index of each conductor, `k ≥ 1` or zero.
+- `label`: label of each conductor.
+- `options`: formulation options that select the bundle and Kron reductions.
+
+# Returns
+
+- A named tuple of `bundle`, a [`BundleReduction`](@ref), `kron`, a [`KronReduction`](@ref),
+  `M_r`, `identity` and `pivots`.
+"""
+function initialize_buffers(::Type{T}, connection::Vector{Int}, label::Vector{String},
+        options::FormulationOptions) where {T <: Real}
+    bundle = BundleReduction{T}(connection, label, options)
+    kron = KronReduction{T}(
+        connection[bundle.kron.kept], bundle.kron.terminals, options)
+    m = length(kron.kept)
+    return (; bundle, kron, M_r = Matrix{Complex{T}}(undef, m, m),
+        identity = Matrix{Complex{T}}(I, m, m), pivots = Vector{BlasInt}(undef, m))
 end
 
 """

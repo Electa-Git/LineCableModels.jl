@@ -127,8 +127,8 @@ equal formulas.
 - `modes`: formula by which the modes are continued from one frequency to the next, a
   formula of [`Modes`](@ref). Default: none, `()`.
 - `bundle`: merge conductors with the same positive connection index. Default: `true`.
-- `kron`: remove conductors with connection index zero by [`eliminate!`](@ref). Default:
-  `true`.
+- `kron`: remove conductors with connection index zero by a [`KronReduction`](@ref).
+  Default: `true`.
 - `transposition`: apply ideal cyclic transposition. Default: `false`.
 
 An earth-return formula that depends on the longitudinal wavenumber has the prescribed
@@ -335,8 +335,8 @@ Other keywords set the formulation options.
   `modes`, `Γ = 0` is used where none is given. With one, the `Γ` of each mode is the
   solution of the modal equation.
 - `bundle`: merge conductors with the same positive connection index. Default: `true`.
-- `kron`: remove conductors with connection index zero by [`eliminate!`](@ref). Default:
-  `true`.
+- `kron`: remove conductors with connection index zero by a [`KronReduction`](@ref).
+  Default: `true`.
 - `transposition`: apply ideal cyclic transposition. Default: `false`.
 
 # Returns

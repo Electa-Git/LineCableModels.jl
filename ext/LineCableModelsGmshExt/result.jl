@@ -42,8 +42,8 @@ sample.
   - `primitives`: destinations for the primitive matrices `Z` \\[Ω/m\\] and `P` \\[Ω·m\\] of
     the run, by terminal and by sample. The reductions overwrite them.
   - `directory`: the run directory of the computation.
-  - `M_r`, `M_ee`, `M_ke`, `M_ek`, `identity`, and `pivots`: the arrays of
-    [`eliminate!`](@ref) and the inversion of ``P_{\\mathrm{r}}``.
+  - `bundle` and `kron`: the [`BundleReduction`](@ref) and the [`KronReduction`](@ref).
+  - `identity` and `pivots`: the arrays of the inversion of ``P_{\\mathrm{r}}``.
 - `Z`: destination for the series impedances in \\[Ω/m\\], by row, column, and sample, or
   of the one frequency.
 - `Y`: destination shunt admittances \\[S/m\\], in the same order.
@@ -73,18 +73,14 @@ function (state::Computation{<:FEM, T})(Z::AbstractArray{Complex{T}, 3},
                                    view(primitives.P,:,:,k)
         end
     end
-    (; bundles, kept, eliminated) = reductions(model.problem.system, formulation.options)
-    (; M_ee, M_ke, M_ek, M_r, identity, pivots) = buffers
+    (; bundle, kron, identity, pivots) = buffers
     for k in axes(primitives.Z, 3)
         Zk = view(Z,:,:,k)
         Yk = view(Y,:,:,k)
-        primitive_Z = view(primitives.Z,:,:,k)
-        primitive_P = view(primitives.P,:,:,k)
-        bundle!(primitive_Z, bundles)
-        bundle!(primitive_P, bundles)
-        eliminate!(Zk, primitive_Z, kept, eliminated, M_ee, M_ke, M_ek, pivots)
-        eliminate!(M_r, primitive_P, kept, eliminated, M_ee, M_ke, M_ek, pivots)
-        ldiv!(Yk, factorize!(M_r, pivots), identity)
+        # The reduced matrix is a view of the reduction, so Z is copied before P reduces.
+        copyto!(Zk, evaluate!(kron, evaluate!(bundle, view(primitives.Z,:,:,k))))
+        P_r = evaluate!(kron, evaluate!(bundle, view(primitives.P,:,:,k)))
+        ldiv!(Yk, factorize!(P_r, pivots), identity)
         if formulation.options.transposition
             transposition!(Zk)
             transposition!(Yk)

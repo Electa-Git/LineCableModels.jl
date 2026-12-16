@@ -1,5 +1,5 @@
 using Gmsh: gmsh
-using LineCableModels.Engine: admittivity, reductions, μ₀
+using LineCableModels.Engine: CoaxialInput, admittivity, μ₀
 
 @testset "Gmsh field model" begin
     extension = Base.get_extension(LineCableModels, :LineCableModelsGmshExt)
@@ -40,7 +40,7 @@ using LineCableModels.Engine: admittivity, reductions, μ₀
             frequencies = reference.frequencies[1:10:end])
         model = FieldModel(problem, formulation)
         @test length(model.material) == length(problem.system.regions) == regions
-        @test model.label == reductions(problem.system, FEM().options).label
+        @test model.label == CoaxialInput(problem).label
         @test length(model.label) == length(problem.system.terminals)
         @test model.air == air
         @test length(model.materials) == groups
