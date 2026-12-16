@@ -161,8 +161,8 @@ eigendecomposition at the root are those of the last evaluation, which stay in t
 # Arguments
 
 - `state`: computation of the coaxial or the finite-element formulation at the frequency of
-  `start`, with `Z₀` and `P₀` of that frequency in the arrays of the search, `search` in its
-  buffers.
+  `start`, with `Z₀` and `P₀` of that frequency in a slot of the arrays of the search,
+  `search` in its buffers.
 - `start`: the point of the [`predictor`](@ref), the start of the search: the frequency `f`
   \\[Hz\\], the `media`, `Γ` \\[1/m\\], its transverse wavenumbers `κ` \\[1/m\\], the current
   vector `q`, and the eigenvalue `λ` of `Y Z` of the mode \\[1/m²\\].
@@ -185,7 +185,9 @@ function root(state::Computation{<:Any, T}, start::NamedTuple; rtol,
     C = Complex{T}
     (; f, media) = start
     (; M, search, earth) = state.buffers
-    (; eigen, direction, index, Z₀, P₀) = search
+    (; eigen, direction, index) = search
+    j = search.f[1] == f ? 1 : 2
+    Z₀, P₀ = view(search.Z₀,:,:,j), view(search.P₀,:,:,j)
     bulk = (earth.γ²[1], earth.γ²[2])
     direction .= start.q ./ norm(start.q)
     # The last point evaluated, and the iterate of the last step with its wavenumbers.
@@ -281,10 +283,13 @@ Where the root is not accepted, the mode takes the frequency ``\\sqrt{f_2 f}`` f
 its last accepted point at ``f_2``, at most `max_halvings` times, with the air and the
 equivalent earth of that frequency as its media. At a frequency whose pair they do not hold,
 the method writes the pair at ``\\Gamma_x = 0`` into `Z₀` and `Y₀` of the arrays of the
-search, `search` in the buffers, and the inverse of `Y₀` into `P₀`. The eigenpairs of `Y Z`
-there are continued by the formula of the slot `modes` from `state.eigentracking.eigenpairs`,
-which holds the eigenpair of each mode at its last accepted point, and on acceptance the
-mode's own replaces its column there.
+search, `search` in the buffers, and the inverse of `Y₀` into `P₀`: in their first slot at
+the frequency of index `state.k` of the problem, in their second at a halving. The pair of
+that frequency serves the returns to it after each halving, where the state takes the
+frequency again by `stepfrequency!`. The eigenpairs of `Y Z` there are continued by the
+formula of the slot `modes` from `state.eigentracking.eigenpairs`, which holds the eigenpair
+of each mode at its last accepted point, and on acceptance the mode's own replaces its
+column there.
 
 # Arguments
 
@@ -311,13 +316,19 @@ function step!(state::Computation{<:Any, T}, mode::Integer, f::Real, media,
     (; rtol, step_rtol, max_evals, max_halvings) = options
     C = Complex{T}
     k = state.k
-    if search.f[] != f
-        state(search.Z₀, search.Y₀, (; f, media, Γ = zero(C), κ = ()))
-        copyto!(buffers.M_r, search.Y₀)
-        ldiv!(search.P₀, factorize!(buffers.M_r, buffers.pivots), buffers.identity)
-        search.f[] = f
+    j = f == problem.frequencies[k] ? 1 : 2
+    Z₀, Y₀ = view(search.Z₀,:,:,j), view(search.Y₀,:,:,j)
+    if search.f[j] != f
+        state(Z₀, Y₀, (; f, media, Γ = zero(C), κ = ()))
+        copyto!(buffers.M_r, Y₀)
+        ldiv!(view(search.P₀,:,:,j), factorize!(buffers.M_r, buffers.pivots),
+            buffers.identity)
+        search.f[j] = f
+    elseif state.f != f
+        # The pair is held, but a halving left the state at its own frequency.
+        stepfrequency!(state, f, media)
     end
-    eigenpairs = formulation.modes(search.Y₀ * search.Z₀, eigentracking.eigenpairs[],
+    eigenpairs = formulation.modes(Y₀ * Z₀, eigentracking.eigenpairs[],
         C(im * (2 * π * f)))
     start = predictor(state, previous[mode], eigenpairs, mode)
     found = start === nothing ? nothing : root(state, start; rtol, max_evals)
@@ -382,12 +393,12 @@ state there, and the modes are the eigenpairs of `Y Z`, continued from those of 
 frequency before by the formula of the slot `modes`. Each eigenpair is a mode, accepted, and
 the pair does not depend on the labels of the modes.
 
-Where none is prescribed, the pair at ``\\Gamma_x = 0`` is written into the arrays of the
-search, `search` in the buffers, and each mode is continued on its own from its accepted
-points by [`step!`](@ref). A mode that the loop did not accept has NaN in the roots. Roots
-that lie within ``\\sqrt{\\mathrm{rtol}}`` of each other form a cluster, whose vectors are the
-projections of the predicted ones. With the residues in blocks on the cluster, the pair does
-not depend on that basis.
+Where none is prescribed, the pair at ``\\Gamma_x = 0`` is written into the first slot of the
+arrays of the search, `search` in the buffers, and each mode is continued on its own from its
+accepted points by [`step!`](@ref). A mode that the loop did not accept has NaN in the roots.
+Roots that lie within ``\\sqrt{\\mathrm{rtol}}`` of each other form a cluster, whose vectors
+are the projections of the predicted ones. With the residues in blocks on the cluster, the
+pair does not depend on that basis.
 
 In both cases each current vector takes a largest entry of one. Where entries share the
 largest modulus, as on a symmetric line, the first of them is the one.
@@ -421,13 +432,14 @@ function step!(state::Computation{
     solved = Γx(formulation) === ()
     Γ, Ti = view(roots.Γ, :, k), view(roots.Ti,:,:,k)
     Z₀,
-    Y₀ = solved ? (buffers.search.Z₀, buffers.search.Y₀) :
+    Y₀ = solved ? (view(buffers.search.Z₀,:,:,1), view(buffers.search.Y₀,:,:,1)) :
          (view(state.Z,:,:,k), view(state.Y,:,:,k))
     state(Z₀, Y₀, (; f, media, Γ = C(Γx(Γx(formulation), s)), κ = ()))
     if solved
         copyto!(buffers.M_r, Y₀)
-        ldiv!(buffers.search.P₀, factorize!(buffers.M_r, buffers.pivots), buffers.identity)
-        buffers.search.f[] = f
+        ldiv!(view(buffers.search.P₀,:,:,1), factorize!(buffers.M_r, buffers.pivots),
+            buffers.identity)
+        buffers.search.f[1] = f
     end
     if k == 1
         # The real basis of the discrete Fourier transform, the cosines and the sines: the

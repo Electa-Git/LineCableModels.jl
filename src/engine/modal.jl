@@ -540,8 +540,10 @@ under `search`.
 - `A`: the copy of the modal matrix that LAPACK overwrites.
 - `eigen`: the eigendecomposition of `A`.
 - `direction` and `index`: the right vector that the search follows, and its index.
-- `Z₀` and `Y₀`: the pair at ``\\Gamma_x = 0`` of one frequency, and `P₀` the inverse of `Y₀`.
-- `f`: that frequency \\[Hz\\], NaN before the first.
+- `Z₀` and `Y₀`: the pairs at ``\\Gamma_x = 0`` of two frequencies, in two slots, and `P₀` the
+  inverses of `Y₀`. The first slot stores the pair of the frequency of index `k` of the
+  problem, the second that of a halving.
+- `f`: those frequencies \\[Hz\\], NaN before the first.
 
 # Arguments
 
@@ -580,8 +582,8 @@ function Computation(problem::LineParametersProblem{T}, input,
         previous = Union{Tuple{}, Tuple{P}, NTuple{2, P}}[() for _ in 1:m])
     A = zeros(C, m, m)
     search = (; A, eigen = EigenWs(A; lvecs = true, rvecs = true), direction = zeros(C, m),
-        index = Ref(0), Z₀ = zeros(C, m, m), Y₀ = zeros(C, m, m), P₀ = zeros(C, m, m),
-        f = Ref(T(NaN)))
+        index = Ref(0), Z₀ = zeros(C, m, m, 2), Y₀ = zeros(C, m, m, 2),
+        P₀ = zeros(C, m, m, 2), f = fill(T(NaN), 2))
     return Computation(
         formulation, problem, options, input, merge(buffers, (; search)), Z, Y,
         trace, roots, falses(nf), eigentracking, 0, zero(T), media)

@@ -61,6 +61,10 @@ using LinearAlgebra: norm, normalize
     @test all(state.valid)
     @test maximum(abs.(state.roots.Γ .- Γ) ./ abs.(Γ)) <= 1e-9
     @test any(>(0), state.trace.halvings)
+    # The pair of the list's frequency stays in the first slot of the search through the
+    # halvings below it. The second stores the pair of a halving.
+    @test state.buffers.search.f[1] == last(frequencies)
+    @test state.buffers.search.f[2] < last(frequencies)
     # The value of a search, the eigenvalue followed by its vector, takes no bytes: the
     # eigendecomposition runs in the arrays of the search. At an accepted root it vanishes.
     problem = Dict(REFERENCES)["two_insulated_wires"]
