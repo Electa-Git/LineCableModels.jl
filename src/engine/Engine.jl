@@ -23,7 +23,7 @@ using ..DataModel: CableSystem, Circular, make_blueprint
 using FastLapackInterface: EigenWs
 using IntervalSets: ClosedInterval
 using LinearAlgebra: BlasFloat, BlasInt, Diagonal, Eigen, Hermitian, I, LAPACK, LU,
-                     SingularException, checksquare, diag, dot, eigen, isposdef!,
+                     SingularException, checksquare, dot, eigen, isposdef!,
                      ldiv!, lu!, mul!, norm
 using QuadGK: alloc_segbuf, quadgk
 using SpecialFunctions: besselix, besseljx
@@ -39,8 +39,7 @@ export @formulation, @air, @earth, @mixed
 export bundle!, eliminate!, factorize!, transposition!, reductions
 export SommerfeldIntegral, integrate
 public CoaxialInput, Computation, domain, init, solve!, step!, stepfrequency!, modal!, root,
-       roots, roots!, regular!,
-       objective, secant, newton,
+       roots!, regular!, objective,
        Λ,
        i0m1, Γx
 public InternalImpedance, InsulationImpedance, InsulationAdmittance, SemiconAdmittance,
@@ -378,11 +377,9 @@ include("formulation.jl")
 include("backends.jl")
 include("result.jl")
 include("assembly.jl")
-include("secant.jl")
-include("newton.jl")
 include("compute.jl")
 include("modal.jl")
-include("continuation.jl")
+include("eigentracking.jl")
 
 # The fallbacks of a formula take the formula families. A formulation has methods of its own,
 # and one called in the form of a formula throws.

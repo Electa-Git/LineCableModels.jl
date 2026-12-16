@@ -324,10 +324,7 @@ regular!
 predictor
 root
 atsheet
-roots
 objective
-secant
-newton
 phase!(state::Computation{<:Any, T}) where {T <: Real}
 ```
 

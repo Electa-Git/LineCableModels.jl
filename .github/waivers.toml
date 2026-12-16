@@ -76,39 +76,39 @@ reason = "The rule read a sentence-initial count as a lead-in to a list, but the
 [[waiver]]
 tool = "vale"
 rule = "ai-tells.ConclusionMarkers"
-file = "test/engine/continuation.jl"
+file = "test/engine/eigentracking.jl"
 text = "on the whole list"
 kind = "misfire"
-reason = "The rule reads the closer 'On the whole' that ends an argument, but here 'the whole list' is a noun phrase, the full list of frequencies of each case, inside a sentence of a code comment."
+reason = "The rule read the closer 'on the whole'; the text is 'on the whole list', a noun phrase for the full list of frequencies of a case, which the comment sets against the five frequencies of the test."
 
 [[waiver]]
 tool = "vale"
 rule = "ai-tells.CataphoricForecasting"
-file = "test/engine/continuation.jl"
-text = "Two cables buried 0.2 m apart, at 50 Hz, 10 kHz and 1 MHz."
+file = "test/engine/eigentracking.jl"
+text = "Two cables buried"
 kind = "misfire"
-reason = "The rule read a sentence-initial count as a lead-in to a list, but the text states the physical setup of the test (two cables at a spacing, three frequencies) and no list of items follows it."
+reason = "The rule read a sentence-initial cardinal followed by two words as a count that announces a list, but 'Two cables buried 0.2 m apart' is the subject of a comment that states the physical test case, and no enumerated items follow."
 
 [[waiver]]
 tool = "vale"
 rule = "ai-tells.BareReaches"
-file = "test/engine/continuation.jl"
+file = "test/engine/eigentracking.jl"
 text = "Each mode reaches"
 kind = "misfire"
-reason = "The rule reads an inanimate subject that arrives somewhere without a named handler, but here the sentence names the step that does it (the mode is continued from one frequency to the next by its own halvings), so the transit idiom that hides the handler is not there."
+reason = "The rule reads a transport figure that hides which step handles a record; here the sentence names the step (the mode is continued to the next frequency by its own step halvings), and the parameter value that the continuation arrives at is the continuation vocabulary of the domain."
 
 [[waiver]]
 tool = "vale"
 rule = "ai-tells.CataphoricForecasting"
-file = "test/engine/continuation.jl"
+file = "test/engine/eigentracking.jl"
 text = "Two frequencies one"
 kind = "misfire"
-reason = "The rule read a sentence-initial count as a lead-in to a list, but the sentence states the setup of the test, two frequencies one ulp apart, and no list of items follows it."
+reason = "Pattern G read a sentence-initial cardinal as a lead-in to a list, but the comment states the setup of the test (two frequencies one ulp apart) and no list of items or figures follows it."
 
 [[waiver]]
 tool = "vale"
 rule = "Project.VerbTricolon"
-file = "test/engine/continuation.jl"
+file = "test/engine/eigentracking.jl"
 text = "frequencies one ulp apart, as a list joined with a `range` holds them: each mode keeps one point there, and its roots are those of the list without the first"
 kind = "misfire"
-reason = "The arm of words ending in s read the noun 'frequencies', the conjunction 'as' and the verb 'keeps' as a series of parallel verbs, but the sentence is a noun phrase with an appositive clause and then two clauses with different subjects ('each mode keeps', 'its roots are'), so no three verbs run in parallel."
+reason = "The rule read 'frequencies', 'as' and 'its' as the openers of three parallel verb phrases, but the text is one setup noun phrase followed by two clauses ('each mode keeps one point there', 'its roots are those of the list without the first'), with no series of three verbs."

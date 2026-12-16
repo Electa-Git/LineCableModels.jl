@@ -117,7 +117,7 @@ Modules = [LineCableModels.Engine]
 Order = [:module, :constant, :type, :function, :macro]
 Public = true
 Private = false
-Filter = t -> !(t in (LineCableModels.Engine.impedance!, LineCableModels.Engine.potential!, LineCableModels.Engine.evaluate!, LineCableModels.Engine.Λ, LineCableModels.Engine.initialize_buffers, LineCableModels.Engine.admittivity, LineCableModels.Engine.reductions, LineCableModels.Engine.bundle!, LineCableModels.Engine.eliminate!, LineCableModels.Engine.factorize!, LineCableModels.Engine.transposition!, LineCableModels.Engine.Computation, LineCableModels.Engine.init, LineCableModels.Engine.solve!, LineCableModels.Engine.step!, LineCableModels.Engine.stepfrequency!, LineCableModels.Engine.modal!, LineCableModels.Engine.roots, LineCableModels.Engine.roots!, LineCableModels.Engine.regular!, LineCableModels.Engine.objective, LineCableModels.Engine.SommerfeldIntegral, LineCableModels.Engine.integrate))
+Filter = t -> !(t in (LineCableModels.Engine.impedance!, LineCableModels.Engine.potential!, LineCableModels.Engine.evaluate!, LineCableModels.Engine.Λ, LineCableModels.Engine.initialize_buffers, LineCableModels.Engine.admittivity, LineCableModels.Engine.reductions, LineCableModels.Engine.bundle!, LineCableModels.Engine.eliminate!, LineCableModels.Engine.factorize!, LineCableModels.Engine.transposition!, LineCableModels.Engine.Computation, LineCableModels.Engine.init, LineCableModels.Engine.solve!, LineCableModels.Engine.step!, LineCableModels.Engine.stepfrequency!, LineCableModels.Engine.modal!, LineCableModels.Engine.roots!, LineCableModels.Engine.regular!, LineCableModels.Engine.objective, LineCableModels.Engine.SommerfeldIntegral, LineCableModels.Engine.integrate))
 ```
 
 ```@autodocs

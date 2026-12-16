@@ -251,37 +251,6 @@ function atsheet(state::Computation, w::Complex, p::NamedTuple)
 end
 
 """
-    roots(f, x₀, P, formulation; rtol, max_evals)
-
-Return a zero of `f` by the method available for the evaluation of the formulation. Under
-the coaxial formulation it is the [`secant`](@ref) method, from the two initial values of
-`x₀`. The run of the finite-element formulation also returns the derivative, and the method
-is [`newton`](@ref), from the first of them. `f` returns what the method uses, the value or
-the value and its derivative.
-
-# Arguments
-
-- `f`: the function, or `nothing` where it has no value.
-- `x₀`: the pair of initial values.
-- `P`: the function that returns the iterate of a step. It returns `nothing` where the step
-  has no iterate.
-- `formulation`: coaxial or finite-element formulation.
-- `rtol`: the largest relative step at a zero.
-- `max_evals`: the largest number of evaluations of `f`.
-
-# Returns
-
-- The named tuple of [`secant`](@ref) or [`newton`](@ref).
-"""
-function roots end
-
-function roots(f, x₀::Tuple, P, ::CoaxialFormulation; rtol, max_evals)
-    return secant(f, x₀[1], x₀[2], P; rtol, max_evals)
-end
-
-roots(f, x₀::Tuple, P, ::FEM; rtol, max_evals) = newton(f, x₀[1], P; rtol, max_evals)
-
-"""
     predictor(state, previous, eigenpairs, mode)
 
 Return the point predicted for one mode at the frequency of `state`, from the accepted points

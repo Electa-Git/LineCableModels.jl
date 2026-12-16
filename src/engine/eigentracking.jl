@@ -80,10 +80,13 @@ $(TYPEDSIGNATURES)
 
 Return the value whose zero the search of a mode seeks at `sample`: the eigenvalue ``\\mu``
 of the modal matrix whose right vector is nearest to that of the evaluation before (see
-[`objective(::AbstractMatrix, ::NamedTuple)`](@ref)). The coaxial formulation returns the
-value alone, for the [`secant`](@ref) method. The run of the finite-element formulation also
-returns the derivative of the modal matrix, and the method returns the value with its
-derivative, for [`newton`](@ref):
+[`objective(::AbstractMatrix, ::NamedTuple)`](@ref)), with the slope of its line there. The
+search of the [`root`](@ref) then steps toward the zero of that line.
+
+The coaxial formulation returns the slope of the line through this point and the one before,
+and the search is the secant method. The run of the finite-element formulation also returns
+the derivative of the modal matrix. The slope is then that of the tangent, and the search is
+Newton's method:
 
 ```math
 \\frac{\\mathrm d \\mu}{\\mathrm d \\Gamma_x} = \\frac{\\boldsymbol\\ell^{\\mathsf T}
@@ -100,19 +103,22 @@ with ``\\mathbf q`` and ``\\boldsymbol\\ell`` the right and left vectors of ``\\
   arrays of the search, `search` there.
 - `sample`: the frequency `f` \\[Hz\\] and the `media` of the point, with its longitudinal
   wavenumber `Γ` \\[1/m\\] and the transverse wavenumbers `κ` \\[1/m\\] of the two media.
+- `before`: the point evaluated before, with its `Γ` \\[1/m\\] and its value `μ` \\[Ω/m\\], or
+  `nothing` at the first point of a search.
 
 # Returns
 
-- ``\\mu`` \\[Ω/m\\], or ``\\mu`` and its derivative \\[Ω\\]. Where the modal matrix is not
-  available, `nothing`.
+- ``\\mu`` \\[Ω/m\\] and the slope \\[Ω\\], which is `nothing` on the coaxial formulation at
+  the first point. Where the modal matrix is not available, `nothing`.
 """
-function objective(state::Computation{<:CoaxialFormulation}, sample::NamedTuple)
+function objective(state::Computation{<:CoaxialFormulation}, sample::NamedTuple, before)
     (; M, search) = state.buffers
     modal!(state, M, sample) === nothing && return nothing
-    return objective(M, search)
+    μ = objective(M, search)
+    return μ, before === nothing ? nothing : (μ - before.μ) / (sample.Γ - before.Γ)
 end
 
-function objective(state::Computation{<:FEM}, sample::NamedTuple)
+function objective(state::Computation{<:FEM}, sample::NamedTuple, _)
     (; M, ∂M, search) = state.buffers
     (; eigen, index) = search
     modal!(state, M, ∂M, sample) === nothing && return nothing
@@ -132,19 +138,24 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Return the root of the modal equation for one mode at one frequency, sought from `start` by
-[`roots`](@ref) on the [`objective`](@ref) of the eigenvalue followed by its vector. Each
-step of the search goes in ``\\Gamma_x^2`` where ``|\\kappa|`` of both media exceeds
-``|\\Gamma_x|``. Otherwise it goes in the signed ``\\kappa`` of the medium nearer to its
-branch point, by at most half of its modulus. The transverse wavenumbers of each point are
-continued along the path of its step by [`atsheet`](@ref), and a step whose path passes too
-near a branch point is halved. The second start of the secant is the start times
+Return the root of the modal equation for one mode at one frequency, sought from `start` on
+the eigenvalue ``\\mu`` followed by its vector. [`objective`](@ref) returns ``\\mu`` at each
+point with the slope ``m`` of its line, and the line vanishes at
+
+```math
+y = \\Gamma_x - \\frac{\\mu}{m}.
+```
+
+The search then takes a step toward ``y`` (see
+[`atsheet(::NamedTuple, ::Complex, ::NTuple{2, Complex})`](@ref)). Where the first point has
+no slope, the second is the start times
 ``1 + 10^{-3} \\min(1, |\\kappa|^2 / |\\Gamma_x|^2)``, with ``\\kappa`` of the medium nearer
-to its branch point: its step in ``\\Gamma_x^2`` is at most two thousandths of the distance of
+to its branch point. Its step in ``\\Gamma_x^2`` is at most two thousandths of the distance of
 ``\\Gamma_x^2`` from zero and from the ``\\gamma^2`` of that medium.
 
-The root is accepted where the relative step of the search is at most `rtol`, and where the
-residual of the modal equation on its vector is at most `rtol`:
+The root is accepted at the point where two values are at most `rtol`. The first is the
+relative step ``|y - \\Gamma_x| / |\\Gamma_x|``, an estimate of the distance of the point from
+the root. The second is the residual of the modal equation on the vector of ``\\mu``:
 
 ```math
 \\frac{\\lVert \\mathbf M \\mathbf q \\rVert}{\\lVert \\mathbf Z_0 \\mathbf q \\rVert +
@@ -152,11 +163,10 @@ residual of the modal equation on its vector is at most `rtol`:
 ```
 
 with ``\\mathbf Z_0`` and ``\\mathbf P_0 = \\mathbf Y_0^{-1}`` the pair of the frequency at
-``\\Gamma_x = 0``. A search whose relative step reaches `rtol` before its residual continues
-from its point, to the relative step at which the residual, in proportion to the step,
-reaches `rtol`, within `max_evals` evaluations in all. The vector of the root is the
-projection of the predicted vector on the vectors of the modal matrix there whose eigenvalues
-are roots within ``\\sqrt{\\mathrm{rtol}}``, by the same residual. The modal matrix and its
+``\\Gamma_x = 0``. The search ends without a root where a point has no modal matrix, where a
+step has no path, or after `max_evals` evaluations. The vector of the root is the projection
+of the predicted vector on the vectors of the modal matrix there whose eigenvalues are roots
+within ``\\sqrt{\\mathrm{rtol}}``, by the same residual. The modal matrix and its
 eigendecomposition at the root are those of the last evaluation, which stay in the buffers of
 `state` (see [`objective`](@ref)).
 
@@ -175,82 +185,88 @@ eigendecomposition at the root are those of the last evaluation, which stay in t
   - `converged`: whether the root is accepted.
   - `point`: the last point evaluated, the root where it converged: `start` with its `Γ`
     \\[1/m\\], its transverse wavenumbers `κ` \\[1/m\\] and its current vector `q`.
-  - `miss`: the relative step of the search at the point.
+  - `miss`: the relative step at the point, or `Inf` where no point had a slope.
   - `evaluations`: the number of evaluations of the modal matrix.
 """
 function root(state::Computation{<:Any, T}, start::NamedTuple; rtol,
         max_evals) where {T <: Real}
-    C = Complex{T}
     (; f, media) = start
     (; M, search, earth) = state.buffers
     (; eigen, direction, index) = search
     Z₀, _, P₀ = regular!(state, f, media)
+    scale(v, Γ) = norm(Z₀ * v) + abs2(Γ) * norm(P₀ * v)
     bulk = (earth.γ²[1], earth.γ²[2])
     direction .= start.q ./ norm(start.q)
-    # The last point evaluated, and the iterate of the last step with its wavenumbers.
-    point = Ref((Γ = C(start.Γ), κ = (C(start.κ[1]), C(start.κ[2]))))
-    pending = Ref(point[])
-    value = function (x)
-        last = point[]
-        κ = x == pending[].Γ ? pending[].κ :
-            atsheet(t -> (; bulk, w = (1 - t) * last.Γ^2 + t * x^2), last.κ)
-        (κ === nothing || any(i -> real(conj(last.κ[i]) * κ[i]) <= 0, 1:2)) &&
-            return nothing
-        point[] = (Γ = C(x), κ)
-        return objective(state, (; f, media, Γ = C(x), κ))
+    trial = point = (; f, media, start.Γ, start.κ)
+    before, miss, converged, evaluations = nothing, T(Inf), false, 0
+    while trial !== nothing && evaluations < max_evals
+        value = objective(state, trial, before)
+        evaluations += 1
+        value === nothing && break
+        point = trial
+        μ, slope = value
+        q = view(eigen.VR, :, index[])
+        # The first step of the secant has no slope: it goes to a second start.
+        y = slope === nothing ?
+            point.Γ * (1 + min(1, minimum(abs2, point.κ) / abs2(point.Γ)) / 1000) :
+            point.Γ - μ / slope
+        slope === nothing || (miss = abs(y - point.Γ) / abs(point.Γ))
+        converged = miss <= rtol && norm(M * q) <= rtol * scale(q, point.Γ)
+        (converged || isnan(miss)) && break
+        before = (; point.Γ, μ)
+        trial = atsheet(point, y, bulk)
     end
-    iterate = function (_, y)
-        (; Γ, κ) = point[]
-        t = argmin(abs2.(κ))
-        for halving in 0:40
-            factor = T(2)^(-halving)
-            if abs2(κ[t]) < abs2(Γ)
-                increment = -Γ * (y - Γ) / κ[t]
-                dκ = min(1, abs(κ[t]) / (2 * abs(increment))) * factor * increment
-                g = sqrt(Γ^2 - dκ * (2 * κ[t] + dκ))
-                near = atsheet(u -> (; bulk, w = bulk[t] - (κ[t] + u * dκ)^2), κ)
-            else
-                g = sqrt(Γ^2 + 2 * factor * Γ * (y - Γ))
-                near = let g = g
-                    atsheet(u -> (; bulk, w = (1 - u) * Γ^2 + u * g^2), κ)
-                end
-            end
-            (near === nothing || any(<=(0), real.(conj.(κ) .* near))) && continue
-            pending[] = (Γ = g, κ = near)
-            return g
+    (; Γ) = point
+    null = [n
+            for n in axes(eigen.VR, 2)
+            if abs(eigen.W[n]) <= sqrt(rtol) * scale(view(eigen.VR, :, n), Γ)]
+    q = converged ? eigen.VR[:, null] * (eigen.VR[:, null] \ start.q) : start.q
+    return (; converged, point = (; point..., q, start.λ), miss, evaluations)
+end
+
+"""
+    atsheet(p, y, bulk)
+
+Return the sample of a step of the search of a [`root`](@ref) from the point `p` toward the
+longitudinal wavenumber `y`, at the same frequency. With ``\\Delta = \\Gamma_x (y - \\Gamma_x)``
+at `p`, the step goes in ``\\Gamma_x^2`` by ``2 \\Delta`` where ``|\\kappa|`` of both media is
+at least ``|\\Gamma_x|``. Otherwise it goes by ``-\\Delta / \\kappa`` in the signed
+``\\kappa`` of the medium nearer to its branch point, at most half of ``|\\kappa|``.
+
+The transverse wavenumbers are continued along the path of the step (see
+[`atsheet(::Function, ::NTuple{2, Complex})`](@ref)). A step is halved where its path passes
+too near a branch point, or turns a wavenumber by a right angle or more, at most 40 times.
+
+# Arguments
+
+- `p`: the point, with its frequency `f` \\[Hz\\], the `media`, its longitudinal wavenumber
+  `Γ` \\[1/m\\] and the transverse wavenumbers `κ` of the two media \\[1/m\\].
+- `y`: the longitudinal wavenumber toward which the step goes \\[1/m\\].
+- `bulk`: ``\\gamma^2`` of each medium \\[1/m²\\].
+
+# Returns
+
+- `p` with the `Γ` and the `κ` of the end of the step, or `nothing` where no step has a path.
+"""
+function atsheet(p::NamedTuple, y::Complex, bulk::NTuple{2, Complex})
+    (; Γ, κ) = p
+    t = argmin(abs2.(κ))
+    near = abs2(κ[t]) < abs2(Γ)
+    increment = -Γ * (y - Γ) / κ[t]
+    dκ = min(1, abs(κ[t]) / (2 * abs(increment))) * increment
+    for halving in 0:40
+        factor = oftype(abs(Γ), 2)^(-halving)
+        g = near ? sqrt(Γ^2 - factor * dκ * (2 * κ[t] + factor * dκ)) :
+            sqrt(Γ^2 + 2 * factor * Γ * (y - Γ))
+        κ′ = atsheet(κ) do u
+            return (; bulk,
+                w = near ? bulk[t] - (κ[t] + u * factor * dκ)^2 :
+                    (1 - u) * Γ^2 + u * g^2)
         end
-        return nothing
+        κ′ === nothing || any(<=(0), real.(conj.(κ) .* κ′)) ||
+            return (; p..., Γ = g, κ = κ′)
     end
-    scale(v, Γ) = norm(Z₀ * v) + abs2(Γ) * norm(P₀ * v)
-    evaluations = 0
-    tolerance = rtol
-    while true
-        # The second start of the secant moves Γx² by at most two thousandths of its distance
-        # from zero and from the γ² of the medium nearer to its branch point.
-        Γ₀, κ₀ = point[].Γ, point[].κ
-        t = argmin(abs2.(κ₀))
-        found = roots(value, (Γ₀, Γ₀ + Γ₀ * min(1, abs2(κ₀[t]) / abs2(Γ₀)) / 1000),
-            iterate, state.formulation; rtol = tolerance, max_evals = max_evals -
-                                                                      evaluations)
-        evaluations += found.evaluations
-        (; Γ, κ) = point[]
-        q = eigen.VR[:, index[]]
-        stepped = found.miss <= tolerance && found.x == Γ
-        residual = norm(M * q) / scale(q, Γ)
-        converged = stepped && residual <= rtol
-        if converged || !stepped || evaluations >= max_evals
-            null = eigen.VR[:, [n
-                                            for n in axes(eigen.VR, 2)
-                                            if abs(eigen.W[n]) <=
-                                               sqrt(rtol) * scale(view(eigen.VR, :, n), Γ)]]
-            converged && (q = null * (null \ start.q))
-            return (; converged, point = (; start..., Γ, κ, q), found.miss, evaluations)
-        end
-        # The step converged before the residual: the search continues from its point
-        # to the step at which the residual, in proportion to it, reaches rtol.
-        tolerance = found.miss * rtol / residual
-        pending[] = point[]
-    end
+    return nothing
 end
 
 """

@@ -159,15 +159,12 @@ Engine.init
 Engine.initialize_buffers
 Engine.integrate
 Engine.modal!
-Engine.newton
 Engine.objective
 Engine.potential!
 Engine.reductions
 Engine.regular!
 Engine.root
-Engine.roots
 Engine.roots!
-Engine.secant
 Engine.solve!
 Engine.step!
 Engine.stepfrequency!

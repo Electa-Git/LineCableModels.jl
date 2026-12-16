@@ -73,8 +73,10 @@ using LinearAlgebra: norm, normalize
     p = last(state.eigentracking.previous[1])
     state.buffers.search.direction .= normalize(p.q)
     sample = (; p.f, p.media, p.Γ, p.κ)
-    bytes = (state, sample) -> @allocated LineCableModels.Engine.objective(state, sample)
-    @test abs(Engine.objective(state, sample)) <= 1e-9 * maximum(abs, view(state.Z,:,:,1))
+    bytes = (state,
+        sample) -> @allocated LineCableModels.Engine.objective(state, sample, nothing)
+    @test abs(first(Engine.objective(state, sample, nothing))) <=
+          1e-9 * maximum(abs, view(state.Z,:,:,1))
     bytes(state, sample)
     @test bytes(state, sample) == 0
     # Two frequencies one ulp apart, as a list joined with a `range` holds them: each mode
