@@ -261,8 +261,12 @@ Continue one mode of `state` to the frequency `f` from its accepted points in
 `state.eigentracking.previous`, and add its root there to them on acceptance. The
 [`root`](@ref) is sought from the point of the [`predictor`](@ref) of the mode.
 
-A root that converged is accepted for a mode without an accepted point. For a mode with one,
-it is accepted where these hold.
+The vector of a root is the projection of the predicted vector on the vectors of the modal
+matrix at the root whose eigenvalues are roots within ``\\sqrt{\\mathrm{rtol}}``. A root that
+converged is accepted where its vector is independent of those of the modes accepted at `f`
+whose roots lie within ``\\sqrt{\\mathrm{rtol}}`` of it: the largest entry of its difference
+from its projection on their vectors exceeds `step_rtol` of its own largest entry. For a mode
+with an accepted point, these also hold.
 
 - ``\\Gamma^2`` lies within `step_rtol` of the predicted value, relative to the distance of
   the latter from the ``\\gamma^2`` of the medium nearer to it. Near the branch point of a
@@ -316,30 +320,40 @@ function step!(state::Computation{<:Any, T}, mode::Integer, f::Real, media,
         C(im * (2 * π * f)))
     start = predictor(state, previous[mode], eigenpairs, mode)
     found = start === nothing ? nothing : root(state, start; rtol, max_evals)
-    accepted = found !== nothing && found.converged &&
-               (isempty(previous[mode]) ||
-                abs(found.point.Γ^2 - start.Γ^2) <=
-                step_rtol *
-                min(abs(start.Γ^2 - earth.γ²[1]), abs(start.Γ^2 - earth.γ²[2])) &&
-                norm(found.null * (found.null \ start.q) - start.q, Inf) <=
-                step_rtol * norm(start.q, Inf))
     if options.trace
         found === nothing || (trace.evaluations[mode, k] += found.evaluations)
         trace.halvings[mode, k] = max(trace.halvings[mode, k], depth)
     end
-    if accepted
-        (; point) = found
-        # A point at the frequency of the last one, to rounding, replaces it: the law of the
-        # predictor divides by the logarithm of the ratio of their frequencies.
-        previous[mode] = isempty(previous[mode]) ? (point,) :
-                         isapprox(last(previous[mode]).f, point.f) ?
-                         (Base.front(previous[mode])..., point) :
-                         (last(previous[mode]), point)
-        eigentracking.eigenpairs[].values[mode] = eigenpairs.values[mode]
-        eigentracking.eigenpairs[].vectors[:, mode] .= view(eigenpairs.vectors, :, mode)
-        options.trace && f == problem.frequencies[k] &&
-            (trace.relative_step[mode, k] = found.miss)
-        return true
+    if found !== nothing && found.converged
+        # The vector of the mode is the projection of its predicted vector on the null space at
+        # the root. The columns of V are the vectors of the modes accepted at f on the same
+        # root, within √rtol.
+        Γ² = found.point.Γ^2
+        q = found.null * (found.null \ start.q)
+        V = reduce(hcat,
+            (last(p).q
+            for (other, p) in pairs(previous)
+            if other != mode && !isempty(p) && last(p).f == f &&
+               isapprox(last(p).Γ^2, Γ²; rtol = sqrt(rtol)));
+            init = zeros(C, length(q), 0))
+        if (isempty(previous[mode]) ||
+            abs(Γ² - start.Γ^2) <=
+            step_rtol * min(abs(start.Γ^2 - earth.γ²[1]), abs(start.Γ^2 - earth.γ²[2])) &&
+            norm(q - start.q, Inf) <= step_rtol * norm(start.q, Inf)) &&
+           norm(q - V * (V \ q), Inf) > step_rtol * norm(q, Inf)
+            point = merge(found.point, (; q))
+            # A point at the frequency of the last one, to rounding, replaces it: the law of
+            # the predictor divides by the logarithm of the ratio of their frequencies.
+            previous[mode] = isempty(previous[mode]) ? (point,) :
+                             isapprox(last(previous[mode]).f, point.f) ?
+                             (Base.front(previous[mode])..., point) :
+                             (last(previous[mode]), point)
+            eigentracking.eigenpairs[].values[mode] = eigenpairs.values[mode]
+            eigentracking.eigenpairs[].vectors[:, mode] .= view(eigenpairs.vectors, :, mode)
+            options.trace && f == problem.frequencies[k] &&
+                (trace.relative_step[mode, k] = found.miss)
+            return true
+        end
     end
     (isempty(previous[mode]) || depth >= max_halvings) && return false
     middle = sqrt(last(previous[mode]).f * f)
@@ -370,10 +384,9 @@ the pair does not depend on the labels of the modes.
 Where none is prescribed, the pair at ``\\Gamma_x = 0`` is written into the arrays of the
 search, `search` in the buffers, and each mode is continued on its own from its accepted
 points by [`step!`](@ref). A mode that the loop did not accept has NaN in the roots. Roots
-that lie within ``\\sqrt{\\mathrm{rtol}}`` of each other form a cluster. Its vectors are those
-of the modal matrix at its root, matched to the vectors of the modes by the formula of the
-slot `modes`. With the residues in blocks on the cluster, the pair does not depend on that
-basis.
+that lie within ``\\sqrt{\\mathrm{rtol}}`` of each other form a cluster, whose vectors are the
+projections of the predicted ones. With the residues in blocks on the cluster, the pair does
+not depend on that basis.
 
 In both cases each current vector takes a largest entry of one. Where entries share the
 largest modulus, as on a symmetric line, the first of them is the one.
@@ -446,32 +459,12 @@ function step!(state::Computation{
         for mode in 1:m
             accepted[mode] = step!(state, mode, f, media, 0)
         end
-        seen = falses(m)
-        for a in 1:m
-            (accepted[a] && !seen[a]) || continue
-            p = last(previous[a])
-            members = [b
-                       for b in a:m
-                       if accepted[b] && !seen[b] &&
-                          isapprox(last(previous[b]).Γ^2, p.Γ^2; rtol = sqrt(options.rtol))]
-            seen[members] .= true
-            length(members) > 1 || continue
-            modal!(state, buffers.M, (; f, media, Γ = sqrt(p.Γ^2), p.κ)) === nothing &&
-                continue
-            vectors = all(accepted) ? reduce(hcat, (last(previous[b]).q for b in 1:m)) :
-                      Matrix{C}(I, m, m)
-            F = formulation.modes(buffers.M, Eigen(zeros(C, m), vectors), s)
-            for b in members
-                previous[b] = (Base.front(previous[b])...,
-                    merge(last(previous[b]), (; q = F.vectors[:, b])))
-            end
-        end
         Γ .= C(NaN, NaN)
         Ti .= C(NaN, NaN)
         for mode in 1:m
             accepted[mode] || continue
             p = last(previous[mode])
-            Γ[mode] = sqrt(p.Γ^2)
+            Γ[mode] = p.Γ
             Ti[:, mode] .= p.q
         end
     else

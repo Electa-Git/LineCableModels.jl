@@ -73,8 +73,9 @@ function defaults(::Type{Formula{ID}}) where {ID}
     throw(ArgumentError("unknown formula of the modes :$ID; the formulas are $FORMULAS"))
 end
 
-# Where the earth formulas prescribe no Γ, a search of the loop gives the formula zeros for
-# the predicted eigenvalues. A formula that continues eigenvalues starts from them.
+# Where the earth formulas prescribe no Γ, each mode's step! takes its eigenpair of Y Z at
+# Γx = 0 from this formula. Across a sparse step, a formula that continues eigenvalues can give
+# two modes parallel vectors. The formula :fan2009 matches the vectors.
 function validate(formula::Formula{ID}, ::Tuple{}) where {ID}
     throw(DomainError(formula,
         "the formula :$ID continues eigenvalues of Y Z; " *

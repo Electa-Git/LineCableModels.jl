@@ -335,7 +335,7 @@ its eigenvalue ``\\lambda^0`` of `Y Z`, where `Y` and `Z` are the pair at
   ``\\mathbf q_1' = \\mathbf q_1 (\\mathbf q_2^{\\mathsf H} \\mathbf q_2) /
   (\\mathbf q_2^{\\mathsf H} \\mathbf q_1)`` is the first vector at the scale and phase of
   the second. Where the extrapolated vector is at a right angle to the one before, the
-  predicted vector is the last one. Such a vector can occur for a member of a cluster.
+  predicted vector is the last one.
 
 With one point or two, the transverse wavenumbers of the predicted point are continued across
 the frequency from those of the last point (see
