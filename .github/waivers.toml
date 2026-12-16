@@ -112,3 +112,11 @@ file = "test/engine/eigentracking.jl"
 text = "frequencies one ulp apart, as a list joined with a `range` holds them: each mode keeps one point there, and its roots are those of the list without the first"
 kind = "misfire"
 reason = "The rule read 'frequencies', 'as' and 'its' as the openers of three parallel verb phrases, but the text is one setup noun phrase followed by two clauses ('each mode keeps one point there', 'its roots are those of the list without the first'), with no series of three verbs."
+
+[[waiver]]
+tool = "vale"
+rule = "Project.VerbTricolon"
+file = "src/datamodel/system.jl"
+text = "terminal in the terminals of its design, its label `cable:<i>:<terminal>` with the cable"
+kind = "misfire"
+reason = "The rule read the plural noun 'terminals' and the possessive 'its' as the verbs of three parallel clauses, but the sentence has one verb, 'contains', and its objects are the five columns of a row, all noun phrases."
