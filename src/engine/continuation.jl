@@ -265,8 +265,8 @@ The vector of a root is the projection of the predicted vector on the vectors of
 matrix at the root whose eigenvalues are roots within ``\\sqrt{\\mathrm{rtol}}``. A root that
 converged is accepted where its vector is independent of those of the modes accepted at `f`
 whose roots lie within ``\\sqrt{\\mathrm{rtol}}`` of it: the largest entry of its difference
-from its projection on their vectors exceeds `step_rtol` of its own largest entry. For a mode
-with an accepted point, these also hold.
+from its projection on their vectors exceeds ``\\sqrt{\\mathrm{rtol}}`` of its own largest
+entry. For a mode with an accepted point, these also hold.
 
 - ``\\Gamma^2`` lies within `step_rtol` of the predicted value, relative to the distance of
   the latter from the ``\\gamma^2`` of the medium nearer to it. Near the branch point of a
@@ -341,7 +341,7 @@ function step!(state::Computation{<:Any, T}, mode::Integer, f::Real, media,
             abs(Γ² - start.Γ^2) <=
             step_rtol * min(abs(start.Γ^2 - earth.γ²[1]), abs(start.Γ^2 - earth.γ²[2])) &&
             norm(q - start.q, Inf) <= step_rtol * norm(start.q, Inf)) &&
-           norm(q - V * (V \ q), Inf) > step_rtol * norm(q, Inf)
+           norm(q - V * (V \ q), Inf) > sqrt(rtol) * norm(q, Inf)
             point = merge(found.point, (; q))
             # A point at the frequency of the last one, to rounding, replaces it: the law of
             # the predictor divides by the logarithm of the ratio of their frequencies.
