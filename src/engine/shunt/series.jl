@@ -92,8 +92,8 @@ the formula `Formula{:series}`, whose equations are in the docstring of
 
 - `shunt`: annular dielectric series-chain formula.
 - `Pin`: destination matrix of potential coefficients \\[m/F\\].
-- `buffers`: computation arrays, with the admittivity of each dielectric layer and the image
-  matrix of each interior.
+- `buffers`: computation arrays, with the admittivity of each dielectric layer and the
+  `Proximity` of each stack.
 - `input`: numerical input of the cables.
 - `s`: complex frequency, `j 2π f`, in \\[1/s\\].
 
@@ -133,10 +133,11 @@ function potential!(shunt::Formula{:series}, Pin::AbstractMatrix{Complex{T}}, bu
         shell = running + sum(
             shunt(input.dielectric_r_in[l], input.dielectric_r_ex[l], ŷ[l], s)
             for l in input.interior_ranges[a][2:end]; init = zero(s))
-        (; potential, d) = buffers.interiors[a]
+        (; d) = buffers.proximity.P[a]
+        A = evaluate!(buffers.proximity.P[a], shunt, buffers, input, s)
         for (κ, n) in enumerate(input.members[a]), (β, m) in enumerate(input.members[a])
 
-            term = shunt(d[β, κ], c, ŷ[f], s) + shell + p_1 * potential[β, κ]
+            term = shunt(d[β, κ], c, ŷ[f], s) + shell + p_1 * A[β, κ]
             for column in input.enclosed[n], row in input.enclosed[m]
 
                 Pin[row, column] += term

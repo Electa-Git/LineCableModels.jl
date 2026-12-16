@@ -42,21 +42,9 @@ annuli between the filler and the bore ``\\beta``, whose inner surface impedance
 ``z_{\\mathrm{inner}, \\beta}``.
 
 The image matrix ``A`` contains the fields reflected by the members and the bore at the
-orders 1 to the option `order` of the insulation-impedance formula [Hoidalen2025](@cite).
-Each body reflects the field of the order ``n`` by ``R_n = (Z_n - z_n) / (Z_n + z_n)``. The
-impedance ``Z_n`` is the one it presents through its own conductors and layers, and ``z_n``
-is that of the filler. Each returned field is translated onto the other bodies by
-``\\mathbf K``, the field of the members' currents is ``\\mathbf t``, and the returned
-fields at the members' axes are given by ``\\mathbf o``. The returned fields ``\\mathbf x``
-are the solution of
-
-```math
-(\\mathbf I - \\mathbf R \\mathbf K) \\mathbf x = \\mathbf R \\mathbf t, \\qquad
-\\mathbf A = \\mathbf o^\\mathsf{T} \\mathbf x,
-```
-
-where ``\\mathbf R`` is the diagonal of the reflections. At order 0 the image matrix is
-zero.
+orders 1 to the option `order` of the insulation-impedance formula [Hoidalen2025](@cite). It
+is the value of the [`Proximity`](@ref) of the stack, computed by [`evaluate!`](@ref). At order
+0 it is zero.
 
 # Arguments
 
@@ -64,21 +52,17 @@ zero.
 - `insulation`: formula of the term of each dielectric interval.
 - `Zin`: destination matrix of internal impedances \\[Ω/m\\].
 - `buffers`: computation arrays, with the admittivity and the impedivity of the cable regions and
-  the image matrix of each interior.
+  the [`Proximity`](@ref) of each stack.
 - `input`: numerical input of the cables.
+- `s`: complex frequency, `j 2π f`, in \\[1/s\\].
 
 # Returns
 
 - `Zin`, its entries in \\[Ω/m\\].
-
-# Notes
-
-Above order 0, the medium beyond a cable is free space. A member with members of its own
-presents its conductors and layers, with its filler inside them.
 """
 function impedance!(internal::InternalImpedance.Formula,
         insulation::InsulationImpedance.Formula, Zin::AbstractMatrix{Complex{T}}, buffers,
-        input::CoaxialInput{T}) where {T <: Real}
+        input::CoaxialInput{T}, s::Complex{T}) where {T <: Real}
     (; conductor, dielectric) = buffers
     fill!(Zin, zero(Complex{T}))
     for (a, conductors) in enumerate(input.stacks)
@@ -110,10 +94,11 @@ function impedance!(internal::InternalImpedance.Formula,
         shell = inside + sum(
             insulation(input.dielectric_r_in[l], input.dielectric_r_ex[l], dielectric.ẑ[l])
             for l in input.interior_ranges[a][2:end]; init = zero(Complex{T}))
-        (; impedance, d) = buffers.interiors[a]
+        (; d) = buffers.proximity.Z[a]
+        A = evaluate!(buffers.proximity.Z[a], (internal, insulation), buffers, input, s)
         for (κ, n) in enumerate(input.members[a]), (β, m) in enumerate(input.members[a])
 
-            term = insulation(d[β, κ], c, dielectric.ẑ[f]) + shell + z_1 * impedance[β, κ]
+            term = insulation(d[β, κ], c, dielectric.ẑ[f]) + shell + z_1 * A[β, κ]
             for column in input.enclosed[n], row in input.enclosed[m]
 
                 Zin[row, column] += term

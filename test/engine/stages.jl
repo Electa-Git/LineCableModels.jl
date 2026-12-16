@@ -81,7 +81,7 @@
                 buffers.dielectric.ŷ .= kappa
                 buffers.dielectric.ẑ .= [s * (Engine.μ₀ * dielectric.mu_r)
                                          for dielectric in input.dielectric_material]
-                Engine.impedance!(internal, term, view(Zin,:,:,k), buffers, input)
+                Engine.impedance!(internal, term, view(Zin,:,:,k), buffers, input, s)
                 Engine.potential!(shunt, view(Pin,:,:,k), buffers, input, s)
             end
             for (matrix, target) in ((Zin, targets["Zin"]), (Pin, targets["Pin"]))

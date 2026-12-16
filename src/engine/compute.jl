@@ -173,14 +173,8 @@ the arrays of each distinct formula of the formulation.
   of the kept conductors at a point, then its inverse.
 - The same tuple contains `Mg` \\[Ω/m\\], the earth-return term of the modal equation of the
   cables (see [`modal!`](@ref)).
-- The same tuple contains `interiors`, the record of each stack's interior.
-
-A record of `interiors` is empty where a stack has no members. Otherwise, it holds the
-arrays for the translations, sources, observations, reflections and returned fields. The
-last axis of `reflections` holds the fields: 1 for the impedances, 2 for the potentials. It
-also holds the factorization and its pivots, and the impedance and potential image matrices.
-The key `d` holds the radius in \\[m\\] of each gap term of [`impedance!`](@ref). The
-returned fields are given in closed form by the translations, sources and observations.
+- The same tuple contains `proximity`, with a [`Proximity`](@ref) per stack in `Z`, at the
+  order of the insulation impedance, and in `P`, at the order of the shunt.
 
 # Notes
 
@@ -204,76 +198,12 @@ function initialize_buffers(
     n = length(input.cable)
     l = length(input.dielectric_material)
     c = length(input.radius)
-    # Each interior sizes its arrays for the larger of two orders. The impedances take the order
-    # of the insulation-impedance formula, the potentials that of the shunt.
-    N = max(formulation.insulation_impedance.options.order, formulation.shunt.options.order)
-    # Each interior has its members and its bore as bodies. A stack where no conductor
-    # holds members has none.
-    bodies = [isempty(input.members[a]) ? 0 : length(input.members[a]) + 1
-              for a in eachindex(input.stacks)]
-    interiors = [(translations = zeros(T, 2N * B, 2N * B),
-                     sources = zeros(T, 2N * B, max(B - 1, 0)),
-                     observations = zeros(T, 2N * B, max(B - 1, 0)),
-                     reflections = Array{Complex{T}, 4}(undef, 2, N, B, 2),
-                     factor = Matrix{Complex{T}}(undef, 2N * B, 2N * B),
-                     pivots = Vector{BlasInt}(undef, 2N * B),
-                     returned = Matrix{Complex{T}}(undef, 2N * B, max(B - 1, 0)),
-                     impedance = zeros(Complex{T}, max(B - 1, 0), max(B - 1, 0)),
-                     potential = zeros(Complex{T}, max(B - 1, 0), max(B - 1, 0)),
-                     d = zeros(T, max(B - 1, 0), max(B - 1, 0)))
-                 for B in bodies]
-    # The translations, sources and observations of the fields of the members and the bore,
-    # in closed form. Each is a 2 × 2 block that acts on the cos and sin amplitudes of an order.
-    # A binomial coefficient has the type of the nominal values of the radii.
-    for (a, interior) in enumerate(interiors)
-        isempty(input.members[a]) && continue
-        (; translations, sources, observations, d) = interior
-        P = bodies[a] - 1
-        c_f = input.dielectric_r_ex[first(input.interior_ranges[a])]
-        q = [complex(input.positions[m][1] - input.positions[a][1],
-                 input.positions[m][2] - input.positions[a][2]) for m in input.members[a]]
-        b = [input.r_ins_ex[last(input.stacks[m])] for m in input.members[a]]
-        # The radius of each gap term: a member's outer radius, or the distance between two axes.
-        for (κ, n) in enumerate(input.members[a]), (β, m) in enumerate(input.members[a])
-
-            d[β, κ] = m == n ? b[β] :
-                      hypot(input.positions[m][1] - input.positions[n][1],
-                input.positions[m][2] - input.positions[n][2])
-        end
-        for β in 1:bodies[a], ν in 1:N
-
-            column = ((β - 1) * N + (ν - 1)) * 2 + 1
-            for κ in 1:bodies[a], μ in 1:N
-
-                row = ((κ - 1) * N + (μ - 1)) * 2 + 1
-                if β == κ
-                    continue
-                elseif β <= P && κ <= P
-                    δ = q[β] - q[κ]
-                    t = binomial(oftype(nominal(c_f), ν + μ - 1), μ) * (b[β] / -δ)^ν *
-                        (b[κ] / δ)^μ
-                    translations[row:(row + 1), column:(column + 1)] .= [real(t) -imag(t);
-                                                                         -imag(t) -real(t)]
-                elseif β <= P && μ >= ν
-                    t = binomial(oftype(nominal(c_f), μ - 1), ν - 1) * (b[β] / c_f)^ν *
-                        (q[β] / c_f)^(μ - ν)
-                    translations[row:(row + 1), column:(column + 1)] .= [real(t) -imag(t);
-                                                                         imag(t) real(t)]
-                elseif β > P && μ <= ν
-                    t = binomial(oftype(nominal(c_f), ν), μ) * (q[κ] / c_f)^(ν - μ) *
-                        (b[κ] / c_f)^μ
-                    translations[row:(row + 1), column:(column + 1)] .= [real(t) imag(t);
-                                                                         -imag(t) real(t)]
-                end
-            end
-            for j in 1:P
-                j == β && continue
-                ζ = β <= P ? conj((b[β] / (q[j] - q[β]))^ν) : (q[j] / c_f)^ν
-                observations[column:(column + 1), j] .= (real(ζ), imag(ζ))
-                sources[column:(column + 1), j] .= (real(ζ) / ν, imag(ζ) / ν)
-            end
-        end
-    end
+    # The proximity effect in each stack, for each field at the order of its formula.
+    (; insulation_impedance, shunt) = formulation
+    proximity = map(
+        formula -> [Proximity{T}(input, a, formula.options.order)
+                    for a in eachindex(input.stacks)],
+        (Z = insulation_impedance, P = shunt))
     reductions = initialize_buffers(T, problem.system, formulation.options)
     m = length(reductions.kron.kept)
     base = merge(
@@ -294,7 +224,7 @@ function initialize_buffers(
             ∂M = Matrix{Complex{T}}(undef, m, m),
             Y = Matrix{Complex{T}}(undef, m, m),
             Mg = Matrix{Complex{T}}(undef, c, c),
-            interiors),
+            proximity),
         reductions)
     return foldl(
         (buffers, formula) -> initialize_buffers(formula, input, buffers),
@@ -405,18 +335,6 @@ conductor includes the helical correction. The complex frequency is
 ``s = \\mathrm{j} 2 \\pi f`` \\[1/s\\]. The method of [`evaluate!`](@ref) on the media writes
 the terms of the air and the equivalent earth, and those of each formula at the frequency.
 
-Above order 0, solve the image matrices of each interior, for the impedances and for the
-potentials, as defined in [`impedance!`](@ref). The image matrices of the impedances include
-the orders 1 to the option `order` of the insulation-impedance formula. Those of the
-potentials include the orders 1 to that of the shunt formula.
-
-For the magnetic field, the impedance of each member is folded outward through the surface
-impedances of each conductor and through each dielectric layer as a line. The impedance of
-the bore is folded inward from the medium around the stack in the same way. A conductor
-presents zero to the electric field. For that field, the outer dielectric layers of each
-member are folded outward, and the interior layers of the bore inward. The image matrix of
-each field is the result of one solve.
-
 Then write the matrices inside the cables, `Zin` by [`impedance!`](@ref) of the internal and
 insulation impedances and `Pin` by [`potential!`](@ref) of the shunt.
 
@@ -425,15 +343,14 @@ The materials are at the temperature of the problem.
 # Arguments
 
 - `state`: computation of the coaxial formulation, with the records `conductor`,
-  `insulation`, `dielectric` and `earth` and the interiors in its buffers.
+  `insulation`, `dielectric` and `earth`, and `proximity`, in its buffers.
 - `f`: frequency \\[Hz\\].
 - `media`: the air and the equivalent earth at the frequency.
 
 # Returns
 
 - `state`, at the frequency `f` and the `media`. Its buffers have the admittivity \\[S/m\\]
-  and the impedivity \\[Ω/m\\] of every record, the image matrices of the interiors, and
-  `Zin` \\[Ω/m\\] and `Pin` \\[m/F\\] filled.
+  and the impedivity \\[Ω/m\\] of every record, `Zin` \\[Ω/m\\] and `Pin` \\[m/F\\] filled.
 """
 function stepfrequency!(state::Computation{<:CoaxialFormulation, T}, f::Real,
         media::Tuple) where {T <: Real}
@@ -454,112 +371,8 @@ function stepfrequency!(state::Computation{<:CoaxialFormulation, T}, f::Real,
     end
     evaluate!(formulation, buffers, input, media, s)
     (; internal_impedance, insulation_impedance, shunt) = formulation
-    # The impedances take the order of the insulation-impedance formula, equal to that of the
-    # internal-impedance formula. The potentials take the order of the shunt.
-    orders = (insulation_impedance.options.order, shunt.options.order)
-    for (a, interior) in enumerate(buffers.interiors)
-        (; translations, sources, observations,
-            reflections, factor, pivots, returned) = interior
-        # The arrays of the interior have room for the orders 1 to N of each body, with N the
-        # larger of the two.
-        N = size(reflections, 2)
-        (N == 0 || isempty(input.members[a])) && continue
-        bodies = length(input.members[a]) + 1
-        # The filler of the interior, the region around its members.
-        ẑ_f = dielectric.ẑ[first(input.interior_ranges[a])]
-        ŷ_f = dielectric.ŷ[first(input.interior_ranges[a])]
-        # Beyond the stack lies the filler of the interior around it, or free space.
-        around = input.exterior_ranges[a]
-        # The magnetic field reflects each member outward and the bore inward.
-        for n in 1:first(orders)
-            z_n = ẑ_f / (2π * n)
-            for (β, m) in enumerate(input.members[a])
-                inner = input.interior_ranges[m]
-                Z = (isempty(inner) ? s * μ₀ : dielectric.ẑ[first(inner)]) / (2π * n)
-                for l in inner[2:end]
-                    Z = insulation_impedance(
-                        n, input.dielectric_r_in[l], input.dielectric_r_ex[l],
-                        dielectric.ẑ[l] / (2π * n), Z)
-                end
-                for i in input.stacks[m]
-                    surfaces = internal_impedance(n, input.r_in[i], input.r_ex[i],
-                        conductor.ŷ[i], conductor.ẑ[i])
-                    Z = surfaces.outer - surfaces.transfer^2 / (surfaces.inner + Z)
-                    for l in input.dielectric_ranges[i]
-                        Z = insulation_impedance(
-                            n, input.dielectric_r_in[l], input.dielectric_r_ex[l],
-                            dielectric.ẑ[l] / (2π * n), Z)
-                    end
-                end
-                reflections[1, n, β, 1] = reflections[2, n, β, 1] = (Z - z_n) / (Z + z_n)
-            end
-            Z = (isempty(around) ? s * μ₀ : dielectric.ẑ[first(around)]) / (2π * n)
-            for i in reverse(input.stacks[a])
-                for l in reverse(input.dielectric_ranges[i])
-                    Z = insulation_impedance(
-                        n, input.dielectric_r_in[l], input.dielectric_r_ex[l],
-                        dielectric.ẑ[l] / (2π * n), Z)
-                end
-                surfaces = internal_impedance(n, input.r_in[i], input.r_ex[i],
-                    conductor.ŷ[i], conductor.ẑ[i])
-                Z = surfaces.inner - surfaces.transfer^2 / (surfaces.outer + Z)
-            end
-            for l in reverse(input.interior_ranges[a][2:end])
-                Z = insulation_impedance(
-                    n, input.dielectric_r_in[l], input.dielectric_r_ex[l],
-                    dielectric.ẑ[l] / (2π * n), Z)
-            end
-            reflections[1, n, bodies, 1] = reflections[2, n, bodies, 1] = (Z - z_n) /
-                                                                          (Z + z_n)
-        end
-        # The electric load is zero at a conductor. The fold applies its dielectric layers.
-        for n in 1:last(orders)
-            p_n = s / (2π * n * ŷ_f)
-            for (β, m) in enumerate(input.members[a])
-                P = zero(s)
-                for l in input.dielectric_ranges[last(input.stacks[m])]
-                    P = shunt(n, input.dielectric_r_in[l], input.dielectric_r_ex[l],
-                        s / (2π * n * dielectric.ŷ[l]), P)
-                end
-                reflections[1, n, β, 2] = reflections[2, n, β, 2] = (P - p_n) / (P + p_n)
-            end
-            P = zero(s)
-            for l in reverse(input.interior_ranges[a][2:end])
-                P = shunt(n, input.dielectric_r_in[l], input.dielectric_r_ex[l],
-                    s / (2π * n * dielectric.ŷ[l]), P)
-            end
-            reflections[1, n, bodies, 2] = reflections[2, n, bodies, 2] = (P - p_n) /
-                                                                          (P + p_n)
-        end
-        # Each field solves at its own order, on the amplitudes of the orders 1 to it of each
-        # body. Row (κ - 1) 2order + k of its problem is row (κ - 1) 2N + k of the arrays. At
-        # order 0 its image matrix is zero.
-        for (reflection, image, order) in zip(eachslice(reflections; dims = 4),
-            (interior.impedance, interior.potential), orders)
-            order == 0 && continue
-            U = 2order * bodies
-            # The returned fields solve (I − R K) x = R t, one column per source member.
-            for β in 1:bodies, l in 1:(2order), κ in 1:bodies, k in 1:(2order)
-                row, column = (κ - 1) * 2order + k, (β - 1) * 2order + l
-                factor[row, column] = (row == column) -
-                                      reflection[(κ - 1) * 2N + k] *
-                                      translations[(κ - 1) * 2N + k, (β - 1) * 2N + l]
-            end
-            for j in axes(returned, 2), κ in 1:bodies, k in 1:(2order)
-                returned[(κ - 1) * 2order + k, j] = reflection[(κ - 1) * 2N + k] *
-                                                    sources[(κ - 1) * 2N + k, j]
-            end
-            ldiv!(factorize!(view(factor, 1:U, 1:U), pivots), view(returned, 1:U, :))
-            for j in axes(image, 2), i in axes(image, 1)
-
-                image[i, j] = sum(
-                    observations[(κ - 1) * 2N + k, i] * returned[(κ - 1) * 2order + k, j]
-                for κ in 1:bodies for k in 1:(2order))
-            end
-        end
-    end
     # The matrices inside the cables at the frequency.
-    impedance!(internal_impedance, insulation_impedance, buffers.Zin, buffers, input)
+    impedance!(internal_impedance, insulation_impedance, buffers.Zin, buffers, input, s)
     potential!(shunt, buffers.Pin, buffers, input, s)
     return state
 end

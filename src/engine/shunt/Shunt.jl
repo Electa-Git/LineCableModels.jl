@@ -13,7 +13,7 @@ import ...Commons: defaults, validate
 using ...Commons: FormulationOptions
 using ..Engine: AbstractShunt
 import ..Engine: potential!
-using ..Engine: CoaxialInput
+using ..Engine: CoaxialInput, evaluate!
 
 export Formula, FORMULAS
 

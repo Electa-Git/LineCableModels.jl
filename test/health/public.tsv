@@ -142,6 +142,7 @@ Engine.LineParameters
 Engine.LineParametersProblem
 Engine.Modes
 Engine.PropagationParameters
+Engine.Proximity
 Engine.Resistivity
 Engine.SemiconAdmittance
 Engine.Shunt

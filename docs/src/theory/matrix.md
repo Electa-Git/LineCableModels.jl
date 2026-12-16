@@ -174,7 +174,11 @@ CurrentModule = LineCableModels.Engine
 ```
 
 ```@docs
-impedance!(internal::InternalImpedance.Formula, insulation::InsulationImpedance.Formula, Zin::AbstractMatrix{Complex{T}}, buffers, input::CoaxialInput{T}) where {T <: Real}
+impedance!(internal::InternalImpedance.Formula, insulation::InsulationImpedance.Formula, Zin::AbstractMatrix{Complex{T}}, buffers, input::CoaxialInput{T}, s::Complex{T}) where {T <: Real}
+Proximity
+evaluate!(proximity::Proximity)
+evaluate!(proximity::Proximity{T}, formulas::Tuple{InternalImpedance.Formula, InsulationImpedance.Formula}, buffers, input::CoaxialInput{T}, s::Complex{T}) where {T <: Real}
+evaluate!(proximity::Proximity{T}, shunt::Shunt.Formula, buffers, input::CoaxialInput{T}, s::Complex{T}) where {T <: Real}
 ```
 
 ```@docs

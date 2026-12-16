@@ -38,8 +38,8 @@ export LineParametersProblem, CoaxialFormulation, FEM, LCMBackend, GmshBackend,
 export @formulation, @air, @earth, @mixed
 export BundleReduction, KronReduction, factorize!, transposition!
 export SommerfeldIntegral, integrate
-public CoaxialInput, Computation, domain, init, solve!, step!, stepfrequency!, modal!, root,
-       roots!, regular!, objective,
+public CoaxialInput, Proximity, Computation, domain, init, solve!, step!, stepfrequency!,
+       modal!, root, roots!, regular!, objective,
        Λ,
        i0m1, Γx
 public InternalImpedance, InsulationImpedance, InsulationAdmittance, SemiconAdmittance,
@@ -218,17 +218,18 @@ function potential! end
     evaluate!(formula, buffers, input, media, s)
     evaluate!(formula, buffers, input, sample, s)
     evaluate!(reduction, M)
+    evaluate!(proximity, …)
 
 Compute the value of an operation or of a formula's constants, and write it into the arrays
 allocated for it. A [`BundleReduction`](@ref) or a [`KronReduction`](@ref) writes the reduced
-matrix of `M` into its own arrays. The constants of a formula are written into its block of
-`buffers`, each at the level at which it changes: at the frequency from the `media`, at a
-point from the `sample`. The formulas read them there. For a formula without constants at a
-level, the method on the formula families returns `buffers` unchanged. The method on a
-formulation writes, at the frequency, the admittivity `ŷ` \\[S/m\\], the impedivity `ẑ`
-\\[Ω/m\\] and `γ² = ẑ ŷ` \\[1/m²\\] of
-the air and the equivalent earth into the record `earth`, and then, at each level, the
-constants of each of its formulas.
+matrix of `M` into its own arrays, and a [`Proximity`](@ref) its image matrix. The constants
+of a formula are written into its block of `buffers`, each at the level at which it changes:
+at the frequency from the `media`, at a point from the `sample`. The formulas read them
+there. For a formula without constants at a level, the method on the formula families returns
+`buffers` unchanged. The method on a formulation writes, at the frequency, the admittivity
+`ŷ` \\[S/m\\], the impedivity `ẑ` \\[Ω/m\\] and `γ² = ẑ ŷ` \\[1/m²\\] of the air and the
+equivalent earth into the record `earth`, and then, at each level, the constants of each of
+its formulas.
 
 # Arguments
 
@@ -380,6 +381,7 @@ include("modes/Modes.jl")
 include("formulation.jl")
 include("backends.jl")
 include("result.jl")
+include("proximity.jl")
 include("assembly.jl")
 include("compute.jl")
 include("modal.jl")

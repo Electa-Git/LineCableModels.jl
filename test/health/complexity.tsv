@@ -2,7 +2,6 @@ cognitive	172	make_mesh	ext/LineCableModelsGmshExt/geometry.jl
 cognitive	160	gmd	src/basegeometry/gmd.jl
 cognitive	75	post_process!	ext/LineCableModelsGmshExt/getdp.jl
 cognitive	70	dimension	src/basegeometry/contour.jl
-cognitive	66	stepfrequency!	src/engine/compute.jl
 cognitive	65	validate	ext/LineCableModelsGmshExt/mesh.jl
 cognitive	65	SommerfeldIntegral	src/engine/integral.jl
 cognitive	64	integrate	src/engine/integral.jl
@@ -13,7 +12,6 @@ cognitive	39	Base.run	ext/LineCableModelsGmshExt/mesh.jl
 cognitive	38	Formula	src/engine/modes/vieira2026.jl
 cognitive	37	Base.intersect	src/basegeometry/contour.jl
 cognitive	37	parallel	src/basegeometry/contour.jl
-cognitive	35	initialize_buffers	src/engine/compute.jl
 cognitive	32	strips!	ext/LineCableModelsGmshExt/geometry.jl
 cognitive	31	draw	ext/LineCableModelsGmshExt/geometry.jl
 cognitive	29	Formula	src/engine/modes/fan2009.jl
@@ -22,6 +20,7 @@ cognitive	27	draw	ext/LineCableModelsGmshExt/geometry.jl
 cognitive	26	make_getdp	ext/LineCableModelsGmshExt/getdp.jl
 cognitive	26	step!	src/engine/eigentracking.jl
 cognitive	25	walk!	ext/LineCableModelsGmshExt/geometry.jl
+cognitive	25	Proximity	src/engine/proximity.jl
 cognitive	24	gmd	src/datamodel/gmd.jl
 cognitive	23	compact	src/datamodel/compaction.jl
 cognitive	22	validate	src/datamodel/geometry.jl
@@ -33,6 +32,7 @@ cognitive	18	pack	src/datamodel/packing.jl
 cognitive	18	modal!	src/engine/earthreturn/martins2026.jl
 cognitive	17	validate	src/engine/result.jl
 cognitive	16	validate	src/engine/formulation.jl
+cognitive	16	evaluate!	src/engine/proximity.jl
 cyclomatic	70	make_mesh	ext/LineCableModelsGmshExt/geometry.jl
 cyclomatic	48	post_process!	ext/LineCableModelsGmshExt/getdp.jl
 cyclomatic	44	gmd	src/basegeometry/gmd.jl
@@ -42,7 +42,6 @@ cyclomatic	41	validate	ext/LineCableModelsGmshExt/mesh.jl
 cyclomatic	38	integrate	src/engine/integral.jl
 cyclomatic	33	compartments	ext/LineCableModelsGmshExt/geometry.jl
 cyclomatic	33	dimension	src/basegeometry/contour.jl
-cyclomatic	25	stepfrequency!	src/engine/compute.jl
 cyclomatic	22	draw	ext/LineCableModelsGmshExt/geometry.jl
 cyclomatic	22	validate	src/datamodel/geometry.jl
 cyclomatic	22	Formula	src/engine/modes/vieira2026.jl
@@ -54,7 +53,7 @@ cyclomatic	19	Base.intersect	src/basegeometry/contour.jl
 cyclomatic	19	parallel	src/basegeometry/contour.jl
 cyclomatic	19	validate	src/datamodel/geometry.jl
 cyclomatic	18	walk!	ext/LineCableModelsGmshExt/geometry.jl
-cyclomatic	18	initialize_buffers	src/engine/compute.jl
+cyclomatic	16	Proximity	src/engine/proximity.jl
 cyclomatic	16	validate	src/materials/Materials.jl
 cyclomatic	15	validate	src/engine/result.jl
 cyclomatic	14	cut!	ext/LineCableModelsGmshExt/geometry.jl
@@ -130,6 +129,7 @@ arguments	6	Region	src/datamodel/make_blueprint.jl
 arguments	6	equivalent_rlcg	src/datamodel/make_blueprint.jl
 arguments	6	CableSystem	src/datamodel/system.jl
 arguments	6	build	src/datamodel/system.jl
+arguments	6	impedance!	src/engine/assembly.jl
 arguments	6	impedance!	src/engine/assembly.jl
 arguments	6	potential!	src/engine/assembly.jl
 arguments	6	modal!	src/engine/earthreturn/martins2026.jl
