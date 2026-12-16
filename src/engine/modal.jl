@@ -62,17 +62,22 @@ function modal!(state::Computation{<:CoaxialFormulation, T}, M::AbstractMatrix,
     formulas = (Tuple(formulation.earth_impedance)...,
         Tuple(formulation.earth_admittance)...)
     try
+        # The map over the tuple of formulas unrolls, where `allequal` dispatches on each
+        # formula at run time.
         if isempty(input.bundles) && isempty(input.eliminated) &&
-           !formulation.options.transposition && allequal(formulas)
+           !formulation.options.transposition &&
+           all(map(isequal(first(formulas)), formulas))
             modal!(first(formulas), Mg, buffers, input, sample, s)
             for (b, j) in enumerate(input.kept), (a, i) in enumerate(input.kept)
 
                 M[a, b] = Zin[i, j] - w / s * Pin[i, j] + Mg[input.cable[i], input.cable[j]]
             end
         else
-            Y = similar(M)
+            (; Y, M_r, pivots, identity) = buffers
             state(M, Y, sample)
-            M .-= w .* inv(Y)
+            copyto!(M_r, Y)
+            ldiv!(Y, factorize!(M_r, pivots), identity)
+            M .-= w .* Y
         end
     catch err
         err isa DomainError || rethrow()

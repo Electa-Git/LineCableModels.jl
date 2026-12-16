@@ -369,7 +369,8 @@ end
                    for i in axes(term, 1), j in axes(term, 2)]
         @test isapprox(term, entries; rtol = 1e-12)
         # Another formula in every earth slot gives its term from its two entries, and a line
-        # with formulas of several identifiers takes the pair.
+        # with formulas of several identifiers or with the ideal transposition takes the pair.
+        # A second call allocates 0 bytes on each.
         for other in (
             CoaxialFormulation(; earth_impedance = :xue2018 => (; Γ),
                 earth_admittance = :xue2018 => (; Γ)),
@@ -380,6 +381,8 @@ end
             other_state(Z, Y, sample)
             Engine.modal!(other_state, M, sample)
             @test isapprox(M, Z - Γ^2 * inv(Y); rtol = 1e-12)
+            @test only(map((c, m, x) -> @allocated(LineCableModels.Engine.modal!(c, m, x)),
+                (other_state,), (M,), (sample,))) == 0
         end
         # The matrices inside the cables are as the frequency has them, and the first sample
         # gives the first matrices again.

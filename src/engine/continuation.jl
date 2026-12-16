@@ -313,7 +313,8 @@ function step!(state::Computation{<:Any, T}, mode::Integer, f::Real, media,
     k = state.k
     if search.f[] != f
         state(search.Z₀, search.Y₀, (; f, media, Γ = zero(C), κ = ()))
-        search.P₀ .= inv(search.Y₀)
+        copyto!(buffers.M_r, search.Y₀)
+        ldiv!(search.P₀, factorize!(buffers.M_r, buffers.pivots), buffers.identity)
         search.f[] = f
     end
     eigenpairs = formulation.modes(search.Y₀ * search.Z₀, eigentracking.eigenpairs[],
@@ -424,7 +425,8 @@ function step!(state::Computation{
          (view(state.Z,:,:,k), view(state.Y,:,:,k))
     state(Z₀, Y₀, (; f, media, Γ = C(Γx(Γx(formulation), s)), κ = ()))
     if solved
-        buffers.search.P₀ .= inv(Y₀)
+        copyto!(buffers.M_r, Y₀)
+        ldiv!(buffers.search.P₀, factorize!(buffers.M_r, buffers.pivots), buffers.identity)
         buffers.search.f[] = f
     end
     if k == 1

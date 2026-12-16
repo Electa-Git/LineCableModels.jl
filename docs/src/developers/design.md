@@ -397,11 +397,10 @@ these steps in order.
 9. The ideal transposition, when selected.
 
 After `init`, a computation of the coaxial formulation in `Float64` allocates in two places:
-the record that `solve!` returns, and the tracking of the modes at each frequency. On a line
-with reductions, the ideal transposition or more than one earth formula, `modal!` also builds
-`Y` and its inverse at each point. The loop of the steps of each formula without modes,
-`stepfrequency!`, `atsheet`, `state(Z, Y, sample)` and, on the other lines, both methods of
-`modal!` write into the arrays that `init` allocated, and a test measures zero bytes for each. Each LU
+the record that `solve!` returns, and the tracking of the modes at each frequency. The loop
+of the steps of each formula without modes, `stepfrequency!`, `atsheet`, `state(Z, Y, sample)`
+and both methods of `modal!` write into the arrays that `init` allocated, and a test measures
+zero bytes for each. Each LU
 decomposition writes its row interchanges into the pivots of the buffers. `solve!` of every path, with modes or
 without, is free of runtime dispatch, which `JET.@test_opt` tests.
 

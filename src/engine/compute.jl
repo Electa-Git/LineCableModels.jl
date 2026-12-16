@@ -168,6 +168,8 @@ the arrays of each distinct formula of the formulation.
   reductions.
 - The same tuple contains `M` \\[Ω/m\\] and `∂M` \\[Ω\\], the modal matrix of the kept
   conductors and its derivative in ``\\Gamma_x``.
+- The same tuple contains `Y`, where [`modal!`](@ref) writes the shunt admittance \\[S/m\\]
+  of the kept conductors at a point, then its inverse.
 - The same tuple contains `Mg` \\[Ω/m\\], the earth-return term of the modal equation of the
   cables (see [`modal!`](@ref)).
 - The same tuple contains `interiors`, the record of each stack's interior.
@@ -287,6 +289,7 @@ function initialize_buffers(
             P = Matrix{Complex{T}}(undef, n, n),
             M = Matrix{Complex{T}}(undef, length(input.kept), length(input.kept)),
             ∂M = Matrix{Complex{T}}(undef, length(input.kept), length(input.kept)),
+            Y = Matrix{Complex{T}}(undef, length(input.kept), length(input.kept)),
             Mg = Matrix{Complex{T}}(undef, c, c),
             interiors),
         initialize_buffers(eliminate!, T, input.kept, input.eliminated))
