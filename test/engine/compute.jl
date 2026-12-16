@@ -60,8 +60,8 @@ end
     # are also the sum of the matrices inside the cables and of the earth return.
     @test keys(result.trace) == (:Z, :P, :Zin, :Pin, :Zg, :Pg)
     input = Engine.CoaxialInput(problem)
-    rows = Engine.BundleReduction{Float64}(
-        input.connection, input.label, unreduced.formulation.options).kron.kept
+    rows = Engine.initialize_buffers(
+        Float64, problem.system, unreduced.formulation.options).bundle.kron.kept
     @test result.trace.Z[rows, rows, :] == unreduced.Z
     for (k, f) in enumerate(problem.frequencies)
         @test norm(unreduced.Y[:, :, k] -

@@ -17,7 +17,6 @@
             centers = [0.0 -1.0
                        1.0 -1.0],
             cable = [1, 2],
-            connection = [1, 2],
             label = ["cable:1:core", "cable:2:core"],
             dielectric_ranges = [1:0, 1:0],
             stacks = [1:1, 2:2],
@@ -43,7 +42,6 @@
             centers = [0.0 -1.0
                        1.0 -1.0],
             cable = [1, 2],
-            connection = [1, 2],
             label = ["cable:1:core", "cable:2:core"],
             dielectric_ranges = [1:1, 2:2],
             stacks = [1:1, 2:2],
@@ -71,7 +69,6 @@
             positions = [0.0 0.0],
             centers = [0.0 -1.0],
             cable = [1, 1, 1],
-            connection = [1, 2, 3],
             label = ["cable:1:core", "cable:1:sheath", "cable:1:armour"],
             dielectric_ranges = [1:3, 4:4, 5:5],
             stacks = [1:3],
@@ -99,7 +96,6 @@
             positions = [0.0 0.0],
             centers = [0.0 -1.0],
             cable = [1, 1, 1],
-            connection = [1, 2, 3],
             label = ["cable:1:core", "cable:1:sheath", "cable:1:armour"],
             dielectric_ranges = [1:3, 4:4, 5:5],
             stacks = [1:3],
@@ -124,7 +120,6 @@
             centers = [0.0 1.0
                        1.0 1.0],
             cable = [1, 2],
-            connection = [1, 2],
             label = ["cable:1:core", "cable:2:core"],
             dielectric_ranges = [1:0, 1:0],
             stacks = [1:1, 2:2],
@@ -149,7 +144,6 @@
             centers = [0.0 1.0
                        1.0 -1.0],
             cable = [1, 2],
-            connection = [1, 2],
             label = ["cable:1:core", "cable:2:core"],
             dielectric_ranges = [1:0, 1:0],
             stacks = [1:1, 2:2],
@@ -171,7 +165,6 @@
             positions = [0.0 0.0],
             centers = [0.0 10.0],
             cable = [1],
-            connection = [1],
             label = ["cable:1:core"],
             dielectric_ranges = [1:0],
             stacks = [1:1],
@@ -194,7 +187,6 @@
             positions = [0.0 0.0],
             centers = [0.0 -1.0],
             cable = [1],
-            connection = [1],
             label = ["cable:1:core"],
             dielectric_ranges = [1:2],
             stacks = [1:1],
@@ -225,7 +217,6 @@
             positions = [0.0 0.0],
             centers = [0.0 -1.0],
             cable = [1, 1, 1],
-            connection = [1, 2, 3],
             label = ["cable:1:core", "cable:1:sheath", "cable:1:foil"],
             dielectric_ranges = [1:5, 6:6, 7:7],
             stacks = [1:3],
@@ -258,7 +249,6 @@
                          -0.003147522428092184 -0.005451668763418213],
             centers = [0.0 -1.0],
             cable = [1, 1, 1, 1],
-            connection = [1, 2, 3, 4],
             label = ["cable:1:a", "cable:1:b", "cable:1:c", "cable:1:neutral"],
             dielectric_ranges = [1:1, 2:2, 3:3, 5:5],
             stacks = [4:4, 1:1, 2:2, 3:3],
@@ -290,7 +280,6 @@
                          -0.016165807537309538 -0.028],
             centers = [0.0 -1.0],
             cable = [1, 1, 1, 1],
-            connection = [1, 2, 3, 4],
             label = ["cable:1:a", "cable:1:b", "cable:1:c", "cable:1:pipe"],
             dielectric_ranges = [1:1, 2:2, 3:3, 5:5],
             stacks = [4:4, 1:1, 2:2, 3:3],
@@ -333,7 +322,6 @@
                        -0.026560000000000007 -1.0
                        0.026559999999999993 -1.0],
             cable = [1, 1, 2, 2, 3, 3],
-            connection = [1, 0, 2, 0, 3, 0],
             label = ["cable:1:core", "cable:1:sheath", "cable:2:core",
                 "cable:2:sheath", "cable:3:core", "cable:3:sheath"],
             dielectric_ranges = [1:3, 4:4, 5:7, 8:8, 9:11, 12:12],
@@ -378,7 +366,6 @@
                        -0.028975000000000008 -1.0167287240497693
                        0.028974999999999994 -1.0167287240497693],
             cable = [1, 1, 2, 2, 3, 3],
-            connection = [1, 2, 3, 4, 5, 6],
             label = ["cable:1:core", "cable:1:sheath", "cable:2:core",
                 "cable:2:sheath", "cable:3:core", "cable:3:sheath"],
             dielectric_ranges = [1:3, 4:4, 5:7, 8:8, 9:11, 12:12],
@@ -440,7 +427,6 @@
                        0.0 -1.0
                        0.5 -1.0],
             cable = [1, 1, 1, 2, 2, 2, 3, 3, 3],
-            connection = [1, 2, 3, 4, 5, 6, 7, 8, 9],
             label = ["cable:1:core", "cable:1:sheath", "cable:1:jacket",
                 "cable:2:core", "cable:2:sheath", "cable:2:jacket",
                 "cable:3:core", "cable:3:sheath", "cable:3:jacket"],
@@ -507,7 +493,6 @@
                        -0.03803250000000002 -1.0219580741129544
                        0.0380325 -1.0219580741129544],
             cable = [1, 1, 1, 2, 2, 2, 3, 3, 3],
-            connection = [1, 2, 3, 4, 5, 6, 7, 8, 9],
             label = ["cable:1:core", "cable:1:sheath", "cable:1:jacket",
                 "cable:2:core", "cable:2:sheath", "cable:2:jacket",
                 "cable:3:core", "cable:3:sheath", "cable:3:jacket"],
@@ -571,7 +556,6 @@
                        0.0 -1.5
                        3.061616997868383e-17 -2.0],
             cable = [1, 1, 1, 2, 2, 2, 3, 3, 3],
-            connection = [1, 2, 3, 4, 5, 6, 7, 8, 9],
             label = ["cable:1:core", "cable:1:sheath", "cable:1:jacket",
                 "cable:2:core", "cable:2:sheath", "cable:2:jacket",
                 "cable:3:core", "cable:3:sheath", "cable:3:jacket"],
@@ -634,7 +618,6 @@
                        -0.06941000000000003 -1.040073882184452
                        0.06940999999999999 -1.040073882184452],
             cable = [1, 1, 1, 2, 2, 2, 3, 3, 3],
-            connection = [1, 2, 3, 4, 5, 6, 7, 8, 9],
             label = ["cable:1:core", "cable:1:sheath", "cable:1:foil",
                 "cable:2:core", "cable:2:sheath", "cable:2:foil",
                 "cable:3:core", "cable:3:sheath", "cable:3:foil"],
@@ -683,7 +666,6 @@
             centers = [-0.5 -1.0
                        0.5 -1.0],
             cable = [1, 1, 1, 2, 2, 2],
-            connection = [1, 2, 3, 4, 5, 6],
             label = ["cable:1:core", "cable:1:sheath", "cable:1:jacket",
                 "cable:2:core", "cable:2:sheath", "cable:2:jacket"],
             dielectric_ranges = [1:5, 6:6, 7:7, 8:12, 13:13, 14:14],
@@ -732,12 +714,11 @@
                   all(isapprox.(computed, target;
                 rtol = 0, atol = 1.0e-12 * maximum(abs, target)))
         end
-        for field in (:cable, :connection, :label, :dielectric_ranges, :stacks,
+        for field in (:cable, :label, :dielectric_ranges, :stacks,
             :members, :enclosed, :interior_ranges, :exterior_ranges, :earth_layer)
             @test getfield(input, field) == getfield(record, field)
         end
-        (; connection, label) = input
-        (; bundle, kron) = initialize_buffers(Float64, connection, label, options)
+        (; bundle, kron) = initialize_buffers(Float64, problem.system, options)
         @test bundle.kron.kept[kron.kept] == record.kept
         @test kron.terminals == record.terminals
     end

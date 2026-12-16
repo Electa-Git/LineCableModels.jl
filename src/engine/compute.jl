@@ -151,7 +151,7 @@ the arrays of each distinct formula of the formulation.
 
 - `formulation`: formulas and reduction controls.
 - `problem`: line-parameters problem.
-- `input`: numerical cable geometry and connections.
+- `input`: numerical cable geometry.
 
 # Returns
 
@@ -274,7 +274,7 @@ function initialize_buffers(
             end
         end
     end
-    reductions = initialize_buffers(T, input.connection, input.label, formulation.options)
+    reductions = initialize_buffers(T, problem.system, formulation.options)
     m = length(reductions.kron.kept)
     base = merge(
         (conductor = (ŷ = Vector{Complex{T}}(undef, n), ẑ = Vector{Complex{T}}(undef, n)),
@@ -758,7 +758,7 @@ earth return, or six empty arrays.
 # Arguments
 
 - `problem`: cable system, earth, temperature, and frequencies.
-- `input`: numerical cable geometry and connections.
+- `input`: numerical cable geometry.
 - `formulation`: coaxial formulas and formulation controls, without modes.
 - `buffers`: preallocated material, matrix, and formula arrays.
 - `options`: backend controls. With the option `trace` set to `true`, the intermediate

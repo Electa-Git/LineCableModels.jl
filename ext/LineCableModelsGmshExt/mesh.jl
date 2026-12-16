@@ -119,10 +119,10 @@ function validate(path::AbstractString, model::FieldModel)
             (1, TAGS.interface, "LCM/interface/air_earth"),
             (2, TAGS.conductors, "LCM/domain/conductors")
         ]
-        for (i, label) in enumerate(model.label)
+        for (i, terminal) in enumerate(model.problem.system.terminals)
             name = @sprintf("LCM/measurement_line/%04d", i)
             push!(expected, (1, TAGS.measurement_line_base + 2i - 1, name))
-            name = @sprintf("LCM/terminal/%04d/%s", i, label)
+            name = @sprintf("LCM/terminal/%04d/%s", i, terminal.label)
             push!(expected, (2, TAGS.terminal_base + i, name))
             name = @sprintf("LCM/terminal_contour/%04d", i)
             push!(expected, (1, TAGS.terminal_contour_base + i, name))
@@ -242,7 +242,7 @@ function validate(path::AbstractString, model::FieldModel)
             union!(conductor_surfaces, gmsh.model.getEntitiesForPhysicalGroup(2, material.tag))
         end
         terminals = Set{Int}()
-        for i in eachindex(model.label)
+        for i in eachindex(model.problem.system.terminals)
             surfaces = gmsh.model.getEntitiesForPhysicalGroup(2, TAGS.terminal_base + i)
             any(surface -> surface in terminals || surface ∉ conductor_surfaces, surfaces) &&
                 error(
@@ -251,7 +251,7 @@ function validate(path::AbstractString, model::FieldModel)
         end
         terminals == conductor_surfaces ||
             error("material_partition: $path has a conductor surface with no terminal owner")
-        for i in eachindex(model.label), part in (2i - 1, 2i)
+        for i in eachindex(model.problem.system.terminals), part in (2i - 1, 2i)
 
             tag = TAGS.measurement_line_base + part
             (1, tag) in gmsh.model.getPhysicalGroups(1) || continue

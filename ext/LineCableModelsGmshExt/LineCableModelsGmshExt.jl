@@ -158,9 +158,8 @@ function compute(::GmshBackend, problem::LineParametersProblem, formulation::FEM
     model = FieldModel(mapped, formulation)
     earth = formulation.equivalent_earth(mapped, formulation.earth_properties)
     validate(earth, formulation.equivalent_earth, mapped.frequencies)
-    connection = [row.connection for row in mapped.system.terminals]
     buffers = merge(
-        initialize_buffers(Float64, connection, model.label, formulation.options),
+        initialize_buffers(Float64, mapped.system, formulation.options),
         (earth = (; equivalent = earth),))
     return directory(model, options) do path
         return solve!(Computation(mapped, model, formulation,
@@ -194,7 +193,7 @@ terminal matrices whole.
 function Computation(problem::LineParametersProblem{T}, model::FieldModel{T},
         formulation::FEM{Tuple{}}, buffers,
         options::ComputationOptions{GmshBackend}) where {T <: Real}
-    n = length(model.label)
+    n = length(problem.system.terminals)
     m = length(buffers.kron.kept)
     nf = length(problem.frequencies)
     Z = Array{Complex{T}, 3}(undef, m, m, nf)

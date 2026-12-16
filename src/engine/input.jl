@@ -4,9 +4,9 @@ $(TYPEDEF)
 Hold the numerical input of a computation in the coaxial model. Each conductor of the system
 is an equivalent tube, and the dielectric layers of its interval surround it. Each cable has
 a center and an outer radius. `CoaxialInput(problem)` builds the input once from the
-blueprints of the designs and from the placements and the connections of the system. The
-values have the problem's type `T`, and the conductors are in the order of the terminals of
-the system, cable by cable and from the inside out.
+blueprints of the designs and from the placements and the terminals of the system. The values
+have the problem's type `T`, and the conductors are in the order of the terminals of the
+system, cable by cable and from the inside out.
 
 The members of a cable that has no conductor around them are treated as cables.
 
@@ -15,9 +15,7 @@ $(TYPEDFIELDS)
 struct CoaxialInput{T <: Real}
     "Cable of each conductor."
     cable::Vector{Int}
-    "Conductor index of each conductor in the circuit, `k ≥ 1` or zero."
-    connection::Vector{Int}
-    "Label of each conductor, `cable:<i>:<terminal>`."
+    "Label of each conductor, that of its terminal in the [`CableSystem`](@ref)."
     label::Vector{String}
     "Inner radius of the tube of each conductor \\[m\\]."
     r_in::Vector{T}
@@ -70,7 +68,7 @@ struct CoaxialInput{T <: Real}
     $(TYPEDSIGNATURES)
 
     Read the input from the blueprint of each cable design, as returned by
-    [`make_blueprint`](@ref), and from the placements and the connections of the system. The
+    [`make_blueprint`](@ref), and from the placements and the terminals of the system. The
     conductors, the layers and the stacks of the blueprints are in the order of the designs.
     The center of a cable is the placement of its design, moved to the axis of its stack.
 
@@ -121,9 +119,7 @@ struct CoaxialInput{T <: Real}
         end
         (; r_in, r_ex, material, mu_r_ins, dielectric_ranges, dielectric_r_in,
             dielectric_r_ex, stacks, positions, interior_ranges) = rows
-        connection = [row.connection for row in system.terminals]
-        label = ["cable:$(row.cable):$(system.designs[row.cable].terminals[row.terminal].name)"
-                 for row in system.terminals]
+        label = [row.label for row in system.terminals]
         r_ins_ex = [isempty(span) ? outer : dielectric_r_ex[last(span)]
                     for (span, outer) in zip(dielectric_ranges, r_ex)]
         dielectric_material = rows.dielectric_material
@@ -160,7 +156,7 @@ struct CoaxialInput{T <: Real}
         earth_layer = [center > 0 ? 1 : 1 + searchsortedfirst(depths, -center)
                        for center in y]
         return new{T}(
-            cable, connection, label, r_in, r_ex, material,
+            cable, label, r_in, r_ex, material,
             r_ins_ex, mu_r_ins, dielectric_ranges, dielectric_r_in,
             dielectric_r_ex, dielectric_material, stacks,
             members, enclosed, positions, interior_ranges, exterior_ranges,

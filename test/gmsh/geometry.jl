@@ -526,7 +526,7 @@ end
                     if startswith(expected_line, "Physical Surface(\"LCM/terminal/")
                         terminal += 1
                         pattern = r"^Physical Surface\(\"([^\"]+)\",(\d+)\) = \{([^}]*)\};$"
-                        name = "LCM/terminal/$(lpad(terminal, 4, '0'))/$(geometry.model.label[terminal])"
+                        name = "LCM/terminal/$(lpad(terminal, 4, '0'))/$(problem.system.terminals[terminal].label)"
                     elseif startswith(expected_line, "Physical Curve(\"LCM/cable_contour/")
                         cable += 1
                         pattern = r"^Physical Curve\(\"([^\"]+)\",(\d+)\) = \{([^}]*)\};$"

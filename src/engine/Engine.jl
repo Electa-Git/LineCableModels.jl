@@ -179,7 +179,7 @@ recipe of the earth step, and it takes `buffers, input, sample, s` after `Z`.
 - `formula`: series-impedance formula.
 - `Z`: destination for the matrix in \\[Ω/m\\].
 - `buffers`: preallocated computation arrays for the earth step.
-- `input`: numerical cable geometry and connections.
+- `input`: numerical cable geometry.
 - `sample`: the frequency `f` \\[Hz\\] and the `media` of the point of the evaluation, with
   its longitudinal wavenumber `Γ` \\[1/m\\] and its transverse wavenumbers `κ` \\[1/m\\].
 - `s`: complex frequency, `j 2π f`, \\[1/s\\].
@@ -202,7 +202,7 @@ recipe of the earth step, and it takes `buffers, input, sample, s` after `P`.
 - `formula`: potential-coefficient formula.
 - `P`: destination for the matrix in \\[m/F\\].
 - `buffers`: preallocated computation arrays for the earth step.
-- `input`: numerical cable geometry and connections.
+- `input`: numerical cable geometry.
 - `sample`: the frequency `f` \\[Hz\\] and the `media` of the point of the evaluation, with
   its longitudinal wavenumber `Γ` \\[1/m\\] and its transverse wavenumbers `κ` \\[1/m\\].
 - `s`: complex frequency, `j 2π f`, \\[1/s\\].
@@ -234,7 +234,7 @@ constants of each of its formulas.
 
 - `formula`: formula or formulation whose constants are written.
 - `buffers`: preallocated computation arrays.
-- `input`: numerical cable geometry and connections.
+- `input`: numerical cable geometry.
 - `media`: the air and the equivalent earth at the frequency.
 - `sample`: the frequency `f` \\[Hz\\] and the `media` of the point of the evaluation, with
   its longitudinal wavenumber `Γ` \\[1/m\\] and its transverse wavenumbers `κ` \\[1/m\\].
@@ -258,7 +258,7 @@ returns `buffers` unchanged. For a formula with arrays of its own, its method re
 # Arguments
 
 - `formula`: formula whose arrays are allocated.
-- `input`: numerical cable geometry and connections.
+- `input`: numerical cable geometry.
 - `buffers`: arrays already allocated.
 
 # Returns
@@ -282,7 +282,7 @@ writes the modal matrix of the line, `Z − Γx² Y⁻¹`.
 - `formula`: earth-return formula, or the coaxial formulation of the line.
 - `M`: destination for the matrix in \\[Ω/m\\].
 - `buffers`: preallocated computation arrays.
-- `input`: numerical cable geometry and connections.
+- `input`: numerical cable geometry.
 - `sample`: the frequency `f` \\[Hz\\] and the `media` of the point, with its longitudinal
   wavenumber `Γ` \\[1/m\\] and its transverse wavenumbers `κ` \\[1/m\\].
 - `s`: complex frequency, `j 2π f`, \\[1/s\\].

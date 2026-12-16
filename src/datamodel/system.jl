@@ -21,16 +21,18 @@ struct CableSystem{T <: Real}
     "Placed regions of the cables in the frame of the system, cable by cable."
     regions::Vector{CablePart{T}}
     """
-    Terminals, each as `(cable, terminal, connection, regions)`, cable by cable in the order
-    of the terminals of each design. A row contains the cable, the row of the terminal in
-    the terminals of its design, its conductor index and its regions in the system.
+    Terminals, each as `(cable, terminal, label, connection, regions)`, cable by cable in
+    the order of the terminals of each design. A row contains the cable, the row of the
+    terminal in the terminals of its design, its label `cable:<i>:<terminal>` with the cable
+    and the name of the terminal, its conductor index and its regions in the system.
     """
     terminals::Vector{@NamedTuple{
-        cable::Int, terminal::Int, connection::Int, regions::Vector{Int}}}
+        cable::Int, terminal::Int, label::String, connection::Int, regions::Vector{Int}}}
     function CableSystem{T}(id::String, line_length::T, designs::Vector{CableDesign{T}},
             placements::Vector{Placement{T}}, regions::Vector{CablePart{T}},
             terminals::Vector{@NamedTuple{
-                cable::Int, terminal::Int, connection::Int, regions::Vector{Int}}}
+                cable::Int, terminal::Int, label::String, connection::Int,
+                regions::Vector{Int}}}
     ) where {T <: Real}
         return validate(new{T}(id, line_length, designs, placements, regions, terminals))
     end
@@ -121,7 +123,7 @@ function build(::Type{CableSystem}, designs::AbstractVector{CableDesign{D}},
     starts = cumsum([0; [length(own[k].regions) for k in cables]])
     regions = CablePart{T}[CablePart(placed.source, resolve(frames[k], placed.shape))
                            for k in cables for placed in own[k].regions]
-    terminals = [(cable = k, terminal = index,
+    terminals = [(cable = k, terminal = index, label = "cable:$k:$(row.name)",
                      connection = Int(last(links[k][findfirst(==(row.name) ∘ first, links[k])])),
                      regions = row.regions .+ starts[k])
                  for k in cables for (index, row) in enumerate(own[k].terminals)]

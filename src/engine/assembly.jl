@@ -134,7 +134,7 @@ the slot `earth_impedance` for the media of each pair. The recipe alone writes t
 - `formulation`: coaxial formulation with its earth-return formulas.
 - `Zg`: destination matrix of cable impedances \\[Ω/m\\].
 - `buffers`: preallocated computation arrays.
-- `input`: numerical cable geometry and connections.
+- `input`: numerical cable geometry.
 - `sample`: the frequency `f` \\[Hz\\] and the `media` of the point of the evaluation, with
   its longitudinal wavenumber `Γ` \\[1/m\\] and its transverse wavenumbers `κ` \\[1/m\\].
 - `s`: complex frequency, `j 2π f`, in \\[1/s\\].
@@ -160,7 +160,7 @@ writes the matrix.
 - `formulation`: coaxial formulation with its earth-return formulas.
 - `Pg`: destination matrix of cable potential coefficients \\[m/F\\].
 - `buffers`: preallocated computation arrays.
-- `input`: numerical cable geometry and connections.
+- `input`: numerical cable geometry.
 - `sample`: the frequency `f` \\[Hz\\] and the `media` of the point of the evaluation, with
   its longitudinal wavenumber `Γ` \\[1/m\\] and its transverse wavenumbers `κ` \\[1/m\\].
 - `s`: complex frequency, `j 2π f`, in \\[1/s\\].
@@ -191,7 +191,7 @@ medium of its cable is applied.
 - `quantity`: tag of the quantity, `Val(:Z)` for impedances \\[Ω/m\\] or `Val(:P)` for
   potential coefficients \\[m/F\\].
 - `buffers`: preallocated computation arrays.
-- `input`: numerical cable geometry and connections.
+- `input`: numerical cable geometry.
 - `sample`: the frequency `f` \\[Hz\\] and the `media` of the point of the evaluation, with
   its longitudinal wavenumber `Γ` \\[1/m\\] and its transverse wavenumbers `κ` \\[1/m\\].
 - `s`: complex frequency, `j 2π f`, in \\[1/s\\].

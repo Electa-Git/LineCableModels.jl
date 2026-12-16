@@ -355,7 +355,7 @@ a parametric study, calls it per point, never the reverse. Its steps are fixed.
 1. `validate(options, formulation)` on the controls of the loop of the modes, and
    `validate(problem, formulation)`: `validate(problem, formula)` for each formula.
 2. `CoaxialInput(problem)` reads the blueprint of every cable, the placements and the
-   connections.
+   terminals.
 3. `validate(input, formulation)`: the formula of each earth place against the pairs of layers
    of the input.
 4. `validate(input, formulation, problem)`: interior media at the orders of the formulas, with
@@ -498,10 +498,11 @@ at a sample, for `FEM` that the loop of the modes calls.
 
 Its files follow the steps of the computation. In `options.jl`, the record is validated and
 the table of native controls is defined. In `model.jl`, the field model of a problem is
-built: the material groups, the terminals and the medium of each cable. In `geometry.jl`,
-the Gmsh geometry is built through `draw`, and `physical.geo` is written. In `mesh.jl`, the
-native processes are run, `options.workers` at once, and a mesh is checked. In `getdp.jl`, the model data are written and the run directory of a
-computation is prepared. The samples of the computation are run there: each sample is one
+built: the material groups and the medium of each cable. In `geometry.jl`, the Gmsh geometry
+is built through `draw`, and `physical.geo` is written. In `mesh.jl`, the native processes
+are run, `options.workers` at once, and a mesh is checked. In `getdp.jl`, the model data are
+written and the run directory of a computation is prepared. The samples of the computation
+are run there: each sample is one
 mesh by Gmsh and one solve by GetDP, whose primitive matrices are then read. In `result.jl`,
 the run directory of a problem is named, and the state called on a batch of samples meshes,
 solves and reduces them. `modal.jl` contains the `compute` of `FEM` with modes and the

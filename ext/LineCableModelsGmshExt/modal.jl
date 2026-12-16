@@ -39,9 +39,8 @@ function compute(::GmshBackend, problem::LineParametersProblem,
     equivalent = formulation.equivalent_earth(mapped, formulation.earth_properties)
     validate(equivalent, formulation.equivalent_earth, mapped.frequencies)
     C = ComplexF64
-    n = length(model.label)
-    connection = [row.connection for row in mapped.system.terminals]
-    reductions = initialize_buffers(Float64, connection, model.label, formulation.options)
+    n = length(mapped.system.terminals)
+    reductions = initialize_buffers(Float64, mapped.system, formulation.options)
     (; bundle, kron) = reductions
     m = length(kron.kept)
     b = length(bundle.kron.kept)
@@ -170,7 +169,7 @@ function modal!(state::Computation{<:FEM, T}, M::AbstractMatrix{Complex{T}},
     (; formulation, buffers, input, options) = state
     s = Complex{T}(im * (2 * π * sample.f))
     (; Γ, κ) = sample
-    n = length(input.label)
+    n = length(state.problem.system.terminals)
     m = size(M, 1)
     primitives = try
         get!(buffers.runs, (s, Γ, κ[1], κ[2])) do

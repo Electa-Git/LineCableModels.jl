@@ -21,8 +21,7 @@
                 connections = [[:core => 1], [:core => 2]], id = design.id, line_length = 1.0)
             problem = LineParametersProblem(system, homogeneous(rho = 0.1); frequencies = [50.0])
             input = CoaxialInput(problem)
-            (; connection, label) = input
-            (; bundle, kron) = initialize_buffers(Float64, connection, label, options)
+            (; bundle, kron) = initialize_buffers(Float64, system, options)
             @test input.cable == [1, 2] && input.label == ["cable:1:core", "cable:2:core"]
             @test input.r_in == [0.0, 0.0] && input.r_ex == [0.0425, 0.0425]
             @test [tube.rho for tube in input.material] ≈ [copper.rho, copper.rho]
@@ -70,8 +69,7 @@
             problem = LineParametersProblem(system, homogeneous(rho = 100, eps_r = 10);
                 frequencies = [50.0])
             input = CoaxialInput(problem)
-            (; connection, label) = input
-            (; bundle, kron) = initialize_buffers(Float64, connection, label, options)
+            (; bundle, kron) = initialize_buffers(Float64, system, options)
             @test input.r_in ≈ [0.0, 20.5e-3, 24.5e-3]
             @test input.r_ex ≈ [10.5e-3, 21.5e-3, 28.5e-3]
             values = [(tube.rho, tube.mu_r, mu)
@@ -88,7 +86,6 @@
             @test input.dielectric_r_ex ≈ [11.5e-3, 19.5e-3, 20.5e-3, 24.5e-3, 32.5e-3]
             @test input.x == [0.0] && input.y == [-1.0]
             @test input.radius == [support(design.outer)] && input.stacks == [1:3]
-            @test input.connection == [1, 2, 3]
             @test bundle.kron.kept == kron.kept == [1, 2, 3]
             @test kron.terminals == ["cable:1:core", "cable:1:sheath", "cable:1:armour"]
         end
@@ -126,7 +123,6 @@
             line_length = 1.0)
         problem = LineParametersProblem(bonded, earth; frequencies = [50.0])
         joined = "cable:1:core+cable:1:armour"
-        (; connection, label) = CoaxialInput(problem)
         # `merged` and `grounded` are the conductors that each reduction eliminates.
         for (selected, bundles, merged, grounded, kept, terminals) in (
             ((bundle = true, kron = true), [[1, 3], [2]], [3], [2], [1], [joined]),
@@ -137,7 +133,7 @@
             ((bundle = false, kron = false), [[1], [3], [2]], Int[], Int[], [1, 3, 2],
                 ["cable:1:core", "cable:1:armour", "cable:1:sheath"]))
             choice = FormulationOptions(CoaxialFormulation; selected...)
-            (; bundle, kron) = initialize_buffers(Float64, connection, label, choice)
+            (; bundle, kron) = initialize_buffers(Float64, bonded, choice)
             @test bundle.bundles == bundles && bundle.kron.eliminated == merged
             @test bundle.kron.kept[kron.eliminated] == grounded
             @test bundle.kron.kept[kron.kept] == kept && kron.terminals == terminals
@@ -150,8 +146,7 @@
             id = "two_cables", line_length = 1.0)
         problem = LineParametersProblem(two, earth; frequencies = [50.0])
         input = CoaxialInput(problem)
-        (; connection, label) = input
-        (; bundle, kron) = initialize_buffers(Float64, connection, label, options)
+        (; bundle, kron) = initialize_buffers(Float64, two, options)
         @test bundle.kron.kept[kron.kept] == [1, 4]
         @test kron.terminals == ["cable:1:core", "cable:2:core"]
         @test input.dielectric_ranges == [1:1, 2:2, 3:2, 3:3, 4:4, 5:4]

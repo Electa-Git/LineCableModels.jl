@@ -19,7 +19,9 @@ using LinearAlgebra: BlasInt, I, SingularException, ldiv!, lu!
     # incidence C of the conductors on the bundle and on conductor 2.
     options = LineCableModels.FormulationOptions(CoaxialFormulation)
     connection, label = [1, 2, 1, 1, 0], ["a", "b", "c", "d", "e"]
-    (; bundle, kron) = Engine.initialize_buffers(Float64, connection, label, options)
+    bundle = Engine.BundleReduction{Float64}(connection, label, options)
+    kron = Engine.KronReduction{Float64}(
+        connection[bundle.kron.kept], bundle.kron.terminals, options)
     C = [1 0; 0 1; 1 0; 1 0; 0 0]
     reduced = Engine.evaluate!(kron, Engine.evaluate!(bundle, copy(M)))
     @test isapprox(reduced, inv(transpose(C) * inv(M) * C); rtol = 1e-13)

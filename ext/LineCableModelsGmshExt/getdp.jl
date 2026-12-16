@@ -29,7 +29,7 @@ function make_getdp(path::AbstractString, model::FieldModel,
     controls = options.overrides
     open(joinpath(path, "input", "model_data.pro"), "w") do io
         println(io, "// Resolved LineCableModels FEM inputs; solver logic lives in getdp/*.pro")
-        for (name, number) in (("NumTerminals", length(model.label)),
+        for (name, number) in (("NumTerminals", length(system.terminals)),
             ("NumCables", length(system.designs)),
             ("NumMaterialRegions", length(model.materials)),
             ("CADGeometryTolerance", 1e-8))
@@ -454,7 +454,7 @@ The error identifies the file and the failed check.
 """
 function post_process!(primitives, path::AbstractString, model::FieldModel{T}, meshes,
         options::ComputationOptions{GmshBackend}) where {T}
-    n = length(model.label)
+    n = length(model.problem.system.terminals)
     controls = options.overrides
     for (i, mesh) in enumerate(meshes)
         k = mesh.k

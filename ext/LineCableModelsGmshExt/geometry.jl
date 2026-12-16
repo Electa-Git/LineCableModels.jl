@@ -1881,7 +1881,7 @@ function make_mesh(path::AbstractString, model::FieldModel,
         for (t, surfaces) in enumerate(terminal_surfaces)
             groups = (
                 ("Surface", TAGS.terminal_base + t,
-                    @sprintf("LCM/terminal/%04d/%s", t, model.label[t]), surfaces),
+                    @sprintf("LCM/terminal/%04d/%s", t, system.terminals[t].label), surfaces),
                 ("Curve", TAGS.terminal_contour_base + t,
                     @sprintf("LCM/terminal_contour/%04d", t), curves(surfaces)))
             for (entity, tag, name, entities) in groups

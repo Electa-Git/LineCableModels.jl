@@ -375,7 +375,7 @@ pair.terminals == same.terminals && pair.placements == same.placements
 In a line of the block, the copies of one design can also be placed in a formation, with
 `@trefoil` or `@flat`. In a formation, an index is one value for every copy or one value per copy. The
 system below contains two circuits of the cable of the section [Builders](@ref), and the
-conductor index of each terminal is given in its table of terminals:
+label and the conductor index of each terminal are given in its table of terminals:
 
 ```@example data-model
 circuits = @system "two_circuits" line_length = 1000.0 begin

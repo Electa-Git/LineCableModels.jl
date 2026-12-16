@@ -496,7 +496,7 @@ using LineCableModels.Engine: GmshBackend
         κ = [sqrt(s * (LineCableModels.μ₀ * medium.mu_r) *
                   LineCableModels.admittivity(medium, s) - Γ²)
              for medium in (first(problem.earth.layers), earth)]
-        n = length(model.label)
+        n = length(system.terminals)
         primitives = mktempdir() do folder
             cd(folder) do
                 extension.directory(model, options) do path

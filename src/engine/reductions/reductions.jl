@@ -202,8 +202,8 @@ order `m`, each of `Complex{T}`, and the integer vector `pivots` has `m` entries
 # Arguments
 
 - `T`: real number type of the computation.
-- `connection`: connection index of each conductor, `k ≥ 1` or zero.
-- `label`: label of each conductor.
+- `system`: cable system, whose terminals have the conductor index and the label of each
+  conductor.
 - `options`: formulation options that select the bundle and Kron reductions.
 
 # Returns
@@ -211,9 +211,10 @@ order `m`, each of `Complex{T}`, and the integer vector `pivots` has `m` entries
 - A named tuple of `bundle`, a [`BundleReduction`](@ref), `kron`, a [`KronReduction`](@ref),
   `M_r`, `identity` and `pivots`.
 """
-function initialize_buffers(::Type{T}, connection::Vector{Int}, label::Vector{String},
+function initialize_buffers(::Type{T}, system::CableSystem,
         options::FormulationOptions) where {T <: Real}
-    bundle = BundleReduction{T}(connection, label, options)
+    connection = [row.connection for row in system.terminals]
+    bundle = BundleReduction{T}(connection, [row.label for row in system.terminals], options)
     kron = KronReduction{T}(
         connection[bundle.kron.kept], bundle.kron.terminals, options)
     m = length(kron.kept)

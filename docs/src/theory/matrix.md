@@ -212,7 +212,7 @@ evaluate!(reduction::BundleReduction, M::AbstractMatrix)
 KronReduction
 evaluate!(reduction::KronReduction, M::AbstractMatrix)
 factorize!
-initialize_buffers(::Type{T}, connection::Vector{Int}, label::Vector{String}, options::FormulationOptions) where {T <: Real}
+initialize_buffers(::Type{T}, system::CableSystem, options::FormulationOptions) where {T <: Real}
 transposition!
 ```
 

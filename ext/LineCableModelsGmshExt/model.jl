@@ -39,8 +39,8 @@ struct Solid end
 """
 $(TYPEDEF)
 
-Store the terminal labels, material groups, region constructions, cable media, and
-geometric scales of a finite-element computation.
+Store the material groups, region constructions, cable media, and geometric scales of a
+finite-element computation.
 
 A material group has the name of its constitutive law and the properties of its material.
 The native files evaluate the law at the frequency of a process. The air is the first layer of
@@ -52,8 +52,6 @@ $(TYPEDFIELDS)
 struct FieldModel{T <: Real, P <: LineParametersProblem{T}}
     "Problem that supplies the cable system, earth, temperature, and frequencies."
     problem::P
-    "Label of each terminal row, in system order."
-    label::Vector{String}
     """
     The groups of regions that share a material. `conductor` is `true` when the regions are
     conductive. `constitutive` is the name of the constitutive law of the group, the
@@ -112,9 +110,6 @@ struct FieldModel{T <: Real, P <: LineParametersProblem{T}}
     """
     function FieldModel(problem::LineParametersProblem{T}, formulation::FEM) where {T <:
                                                                                     Real}
-        (; designs, terminals) = problem.system
-        label = ["cable:$(row.cable):$(designs[row.cable].terminals[row.terminal].name)"
-                 for row in terminals]
         sources = [convert(Material{T}, region.source.material)
                    for region in problem.system.regions]
         conductive = findall(source -> source isa Material{T, :conductor}, sources)
@@ -168,7 +163,7 @@ struct FieldModel{T <: Real, P <: LineParametersProblem{T}}
                             length(problem.system.placements))
         scale = convert(T, minimum(design -> support(design.outer), problem.system.designs))
         return validate(new{T, typeof(problem)}(
-            problem, label, materials, material, construction, layer, air, center, scale))
+            problem, materials, material, construction, layer, air, center, scale))
     end
 end
 

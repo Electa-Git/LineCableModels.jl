@@ -17,8 +17,9 @@ using LineCableModels.DataModel: SectorShaped
                 connections = [[:core => 1], [:core => 2]], id = "two_wires", line_length = 1.0)
             n = length(design.regions)
             @test length(system.regions) == 2n
-            @test [(row.cable, row.terminal, row.connection, row.regions)
-                   for row in system.terminals] == [(1, 1, 1, [1]), (2, 1, 2, [n + 1])]
+            @test [(row.cable, row.terminal, row.label, row.connection, row.regions)
+                   for row in system.terminals] ==
+                  [(1, 1, "cable:1:core", 1, [1]), (2, 1, "cable:2:core", 2, [n + 1])]
             @test centroid(system.regions[n + 1].shape) == (1.0, -1.0)
         end
     end
