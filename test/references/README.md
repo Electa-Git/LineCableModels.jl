@@ -7,7 +7,8 @@ A run on the tree of the commit that records them computed the FEM rows of each 
 cases of `test/references/problems.jl`.
 
 The analytical rows come from `compute(problem, CoaxialFormulation())` at the 101 frequencies
-of the problem, computed at `2cb64e1b9`.
+of the problem, computed at `2cb64e1b9`. In the nine cases with a laid conductor whose axial field
+changes `Z`, the rows of `Z` come from `4dd7ac684`.
 The case `three_cores_steel_pipe` computes its interior at order 20, the option `order` of
 `:schelkunoff1934`, `:ametani1980` and `:series`. The FEM rows come from the formulation of
 the FEM test of the suite, `FEM(; bundle = false, kron = false, transposition = false)`. They
@@ -107,7 +108,8 @@ and `Y`, at the same 101 frequencies:
   surfaces in m/F.
 
 The reference problems of `problems.jl` computed them at `2cb64e1b9`, with the formulation of
-the analytical rows of `matrices.csv`. With the keyword `trace = true`, `compute` returns these
+the analytical rows of `matrices.csv`. The rows of `Zin` in the two coaxial cases come from `4dd7ac684`.
+With the keyword `trace = true`, `compute` returns these
 four matrices in `result.trace`.
 
 The comment lines give the conductors and the cables in row and column order, and the units. Each
@@ -135,12 +137,12 @@ The maxima over the 11 FEM frequencies:
 | `two_bare_wires` | 0.0376 % | 0.0732 % |
 | `two_insulated_wires` | 0.0374 % | 0.000138 % |
 | `coaxial_circular_strands` | 4.60 % | 12.2 % |
-| `coaxial_rectangular_strands` | 4.91 % | 12.2 % |
+| `coaxial_rectangular_strands` | 4.60 % | 12.2 % |
 | `overhead_bare_wires` | 0.0555 % | 0.0507 % |
 | `mixed_bare_wires` | 0.0143 % | 0.0136 % |
 | `one_bare_wire` | 0.00186 % | 0.00187 % |
 | `one_insulated_sector` | 0.832 % | 1.78 % |
-| `milliken_solid_segments` | 2.36 % | 0.415 % |
+| `milliken_solid_segments` | 3.40 % | 0.415 % |
 | `three_insulated_sectors` | 5.74 % | 40.3 % |
 | `three_cores_steel_pipe` | 0.0495 % | 0.0190 % |
 
@@ -151,8 +153,10 @@ In the two coaxial cases, the two models represent the cable differently:
   hold a filler of relative permittivity 1.
 - e_Z below about 25 Hz: the equivalent conductor of the analytical model includes the lay
   correction of the armor, and the two-dimensional model has none.
-- e_Z above about 40 kHz: the lay correction of the core, for the same reason.
 - e_Z from 25 Hz to 40 kHz: the magnetic armor wires compared with the equivalent tube.
+
+The analytical rows include the axial fields of the helical core and armor. Above 40 kHz, e_Z is at
+most 1.12 % in both cases. Without the axial terms it is at most 1.60 %.
 
 The file `two_bare_wires/xue2021.csv` gives `analytical` and `fem` rows of `Z` and `Y` at 1 kHz
 for the wires of `two_bare_wires` on a layered earth. The upper layer is 100 Ω·m and 5 m thick
@@ -173,7 +177,11 @@ For `milliken_solid_segments`, e_Y is 0.36 % from 0.1 Hz to 251 kHz and 0.415 % 
 The analytical model treats the screen as a tube, and the copper tape over the 65 wires closes
 the screen around the insulation. Its e_Z is 2.36 % at 0.1 Hz in Z22. That is the lay correction
 of the screen, which the analytical equivalent conductor includes and a two-dimensional FEM
-model does not. At 10 MHz, e_Z is 1.86 % in Z11.
+model does not.
+
+From 158 Hz to 10 MHz, e_Z rises from 1.71 % to 3.40 % in Z22. The axial field of the helical
+screen and tape gives that deviation, and a two-dimensional FEM model has no such field. Without
+the axial terms, e_Z is at most 0.240 % from 1 kHz to 1.58 MHz, and 1.96 % at 10 MHz in Z11.
 
 For `three_insulated_sectors`, e_Z is 0.00257 % at 0.1 Hz, in the entries between cores. From
 158 Hz it lies in the self entries of the cores. It is 1.09 % at 158 Hz, 3.52 % at 6.31 kHz,
@@ -251,12 +259,12 @@ entry of each maximum and the RMS over the frequencies:
 | Case | e_Z | At | RMS | e_Y | At | RMS |
 |---|---|---|---|---|---|---|
 | `cable_30kv_630mm2_trefoil` | 5.19 % | 350 Hz, (1,1) | 3.33 % | 0.0215 % | 2.5 kHz, (1,1) | 0.0215 % |
-| `cable_30kv_na2xs2y_630mm2_trefoil` | 10.3 % | 10 MHz, (1,1) | 5.60 % | 16.8 % | 10 MHz, (4,4) | 15.8 % |
-| `cable_132kv_630mm2_flathor` | 5.27 % | 10 MHz, (4,4) | 3.54 % | 91.4 % | 10 MHz, (5,5) | 90.5 % |
-| `cable_18kv_1000mm2_trefoil` | 9.26 % | 10 MHz, (1,1) | 5.30 % | 86.9 % | 10 MHz, (5,5) | 86.0 % |
-| `cable_380kv_2000mm2_flatver` | 5.43 % | 10 MHz, (4,4) | 3.54 % | 94.9 % | 10 MHz, (2,2) | 94.0 % |
-| `cable_220kv_milliken_1x2500_252_trefoil` | 5.95 % | 251 kHz, (3,3) | 3.76 % | 36.4 % | 251 kHz, (3,3) | 35.8 % |
-| `cable_640kv_2000mm2_bipole` | 6.94 % | 10 MHz, (1,1) | 3.81 % | 0.0569 % | 1.58 MHz, (6,6) | 0.0296 % |
+| `cable_30kv_na2xs2y_630mm2_trefoil` | 9.16 % | 10 MHz, (2,2) | 4.92 % | 16.8 % | 10 MHz, (4,4) | 15.8 % |
+| `cable_132kv_630mm2_flathor` | 1.67 % | 1 kHz, (4,4) | 1.09 % | 91.4 % | 10 MHz, (5,5) | 90.5 % |
+| `cable_18kv_1000mm2_trefoil` | 7.98 % | 10 MHz, (2,2) | 4.48 % | 86.9 % | 10 MHz, (5,5) | 86.0 % |
+| `cable_380kv_2000mm2_flatver` | 2.22 % | 158 Hz, (4,4) | 1.15 % | 94.9 % | 10 MHz, (2,2) | 94.0 % |
+| `cable_220kv_milliken_1x2500_252_trefoil` | 8.55 % | 251 kHz, (2,2) | 5.14 % | 36.4 % | 251 kHz, (3,3) | 35.8 % |
+| `cable_640kv_2000mm2_bipole` | 0.541 % | 10 MHz, (5,4) | 0.224 % | 0.0569 % | 1.58 MHz, (6,6) | 0.0296 % |
 
 The coaxial formulation takes a screen of wires with its copper tape as one tube. The tube shields the field between
 the wires. The capacitance of the wires surrounded by the tape stays out of the analytical `Y`, while the FEM
@@ -284,10 +292,12 @@ without the copper tape. The analytical model treats the wires as a tube 0.73 mm
 wires touch the PE layer under the foil only at their crowns.
 
 The e_Z of that case, 2.67 % at 0.1 Hz, is the lay correction of its screen. From 158 Hz, its e_Z comes from the
-proximity of the cables. With the cables five diameters apart, e_Z is at most 0.498 % at 158 Hz, 1 kHz, 39.8 kHz and 251 kHz.
+proximity of the cables and from the axial field of the screen, which the FEM model does not have. Without the axial
+terms, e_Z is at most 5.96 %, at 251 kHz in (3,3). At `2cb64e1b9`, the rows had no axial term for this screen. There,
+with the cables five diameters apart, e_Z was at most 0.498 % at 158 Hz, 1 kHz, 39.8 kHz and 251 kHz.
 
-For `cable_640kv_2000mm2_bipole`, e_Z comes from the lay of the core. With a straight lay in the analytical rows (lay
-ratio 10⁶), e_Z is at most 0.751 %, at 10 MHz in the core. Its RMS is 0.231 %.
+For `cable_640kv_2000mm2_bipole`, e_Z stays below 0.27 % up to 1.58 MHz. With a straight lay in the analytical rows
+(lay ratio 10⁶), e_Z is at most 0.751 %, at 10 MHz in the core. Its RMS is 0.231 %.
 
 For `cable_30kv_630mm2_trefoil`, the script also compares the positive-sequence parameters `z1 = zs - zm` and
 `y1 = ys - ym`. FEM against the analytical rows, the resistance `R1` deviates by +5.64 % at 50 Hz, -12.6 % at 650 Hz and
@@ -344,8 +354,8 @@ The formula enters `Z` alone, and `Y` of each reference is unchanged to the bit.
 | --- | --- | --- |
 | `two_bare_wires` | 1.43e-3 | 14 Hz |
 | `two_insulated_wires` | 1.43e-3 | 14 Hz |
-| `coaxial_circular_strands` | 1.10e-3 | 275 Hz |
-| `coaxial_rectangular_strands` | 1.04e-3 | 229 Hz |
+| `coaxial_circular_strands` | 1.12e-3 | 275 Hz |
+| `coaxial_rectangular_strands` | 1.06e-3 | 229 Hz |
 | `overhead_bare_wires` | 1.42e-3 | 14 Hz |
 | `mixed_bare_wires` | 1.42e-3 | 14 Hz |
 
@@ -384,18 +394,18 @@ rows of `matrices.csv`. The last column compares with the `fem` rows over the 11
 | `:gary1976` | `overhead_bare_wires` | 0.0285 | 0.00748 | 0.028 |
 | `:wedepohl1973` | `two_bare_wires` | 62.2 | 12 | 62.2 |
 | `:wedepohl1973` | `two_insulated_wires` | 61.5 | 11.9 | 61.4 |
-| `:wedepohl1973` | `coaxial_circular_strands` | 0.105 | 0.0202 | 0.109 |
-| `:wedepohl1973` | `coaxial_rectangular_strands` | 0.105 | 0.0203 | 0.109 |
+| `:wedepohl1973` | `coaxial_circular_strands` | 0.111 | 0.0213 | 0.111 |
+| `:wedepohl1973` | `coaxial_rectangular_strands` | 0.111 | 0.0213 | 0.111 |
 | `:saad1996` | `two_bare_wires` | 0.568 | 0.126 | 0.568 |
 | `:saad1996` | `two_insulated_wires` | 0.565 | 0.126 | 0.565 |
-| `:saad1996` | `coaxial_circular_strands` | 0.058 | 0.0113 | 0.0993 |
-| `:saad1996` | `coaxial_rectangular_strands` | 0.0581 | 0.0113 | 0.102 |
+| `:saad1996` | `coaxial_circular_strands` | 0.0613 | 0.0119 | 0.0657 |
+| `:saad1996` | `coaxial_rectangular_strands` | 0.0613 | 0.0119 | 0.066 |
 | `:carson1926` | `overhead_bare_wires` | 0.0285 | 0.00422 | 0.028 |
 | `:wise1934` | `overhead_bare_wires` | 0.0285 | 0.00422 | 0.028 |
 | `:pollaczek1926` | `two_bare_wires` | 0.568 | 0.126 | 0.568 |
 | `:pollaczek1926` | `two_insulated_wires` | 0.565 | 0.126 | 0.565 |
-| `:pollaczek1926` | `coaxial_circular_strands` | 0.0599 | 0.011 | 0.0984 |
-| `:pollaczek1926` | `coaxial_rectangular_strands` | 0.06 | 0.011 | 0.101 |
+| `:pollaczek1926` | `coaxial_circular_strands` | 0.0633 | 0.0116 | 0.0675 |
+| `:pollaczek1926` | `coaxial_rectangular_strands` | 0.0633 | 0.0116 | 0.0678 |
 
 Each deviation follows from the approximation of the formula:
 
@@ -452,8 +462,8 @@ last two columns compare with the `fem` rows over the 11 FEM frequencies:
 | --- | --- | --- | --- | --- | --- | --- |
 | `two_bare_wires` | 0.568 | 0.126 | 1.95 | 0.374 | 0.568 | 0.791 |
 | `two_insulated_wires` | 0.565 | 0.126 | 0.00202 | 0.000336 | 0.565 | 0.00214 |
-| `coaxial_circular_strands` | 0.0778 | 0.0162 | 0.0668 | 0.0249 | 0.116 | 0.119 |
-| `coaxial_rectangular_strands` | 0.0779 | 0.0162 | 0.0668 | 0.0249 | 0.119 | 0.12 |
+| `coaxial_circular_strands` | 0.0822 | 0.017 | 0.0668 | 0.0249 | 0.0862 | 0.14 |
+| `coaxial_rectangular_strands` | 0.0822 | 0.017 | 0.0668 | 0.0249 | 0.0865 | 0.14 |
 
 `e_Z` follows from the filament and from the longitudinal constant. `e_Y` follows from the term `G` of
 equation (6c) of the source. On `two_bare_wires`, that term of a diagonal entry is 8 to 9 times the rest
