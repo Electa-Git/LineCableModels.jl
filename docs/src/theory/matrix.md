@@ -340,8 +340,7 @@ functions of the engine. A method of a formula has the formula as its first argu
 impedance!
 potential!
 evaluate!
-evaluate!(formulation::Union{CoaxialFormulation, FEM}, buffers, input, media::Tuple, s::Complex)
-stepfrequency!(state::Computation{<:CoaxialFormulation, T}, f::Real, media::Tuple) where {T <: Real}
+stepfrequency!(state::Computation{<:CoaxialFormulation, T}, f::Real, media::NTuple{2, Medium}) where {T <: Real}
 initialize_buffers
 initialize_buffers(formulation::CoaxialFormulation, problem::LineParametersProblem, input::CoaxialInput{T}) where {T <: Real}
 admittivity

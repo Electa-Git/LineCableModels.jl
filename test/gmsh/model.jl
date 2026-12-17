@@ -97,7 +97,6 @@ using LineCableModels.Engine: admittivity, μ₀
         @testset "$law" for law in (:lossless, :lossy)
             formulation = FEM(insulation_admittance = law, semicon_admittance = law)
             model = FieldModel(problem, formulation)
-            equivalent = formulation.equivalent_earth(problem, formulation.earth_properties)
             mktempdir() do directory
                 mkpath(joinpath(directory, "input"))
                 extension.make_getdp(directory, model, ComputationOptions(GmshBackend, FEM))
@@ -107,20 +106,20 @@ using LineCableModels.Engine: admittivity, μ₀
                     "Include \"$data\";\nInclude \"$(joinpath(library, "parameters.pro"))\";\n")
                 gmsh.initialize(String[], false, false)
                 try
-                    for (k, f) in enumerate(problem.frequencies)
+                    for f in problem.frequencies
                         gmsh.parser.clear()
-                        earth = equivalent[k]
+                        media = formulation.equivalent_earth(
+                            problem.earth, formulation.earth_properties, f)
+                        earth = last(media)
                         for (name, number) in (("FrequencyHz", f), ("GammaRe", 0.0),
                             ("GammaIm", 0.0), ("EarthSigma", inv(earth.rho)),
                             ("EarthEpsR", earth.eps_r), ("EarthMuR", earth.mu_r))
                             gmsh.parser.setNumber(name, [number])
                         end
                         gmsh.parser.parse(entry)
-                        s = im * (2 * π * f)
-                        media = (first(problem.earth.layers), earth)
                         @test complex.(gmsh.parser.getNumber("FEMMediumYRe"),
                             gmsh.parser.getNumber("FEMMediumYIm")) ==
-                              [admittivity(medium, s) for medium in media]
+                              [medium.ŷ for medium in media]
                         @test gmsh.parser.getNumber("FEMMediumMu") ==
                               [μ₀ * medium.mu_r for medium in media]
                         for (r, region) in enumerate(problem.system.regions)

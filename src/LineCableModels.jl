@@ -24,7 +24,7 @@ using .Commons: build, resolve, validate, compute, defaults, select, nominal, to
                 AbstractFormulation,
                 AbstractBackend, FormulationOptions, ComputationOptions
 using .Materials: Material, material
-using .Earth: EarthLayer, EquivalentEarthLayer, EarthModel, homogeneous, @layers
+using .Earth: EarthLayer, EarthModel, homogeneous, @layers
 using .BaseGeometry: Placement, area, perimeter, centroid, support, distance, istangent
 using .DataModel: AbstractShape, AbstractPrimitive, Circular, Tubular, Rectangular,
                   Offset, SectorShaped, Elliptic, Polygonal, AbstractLayoutPattern,
@@ -55,7 +55,7 @@ using .Engine: ε₀, μ₀, AbstractInternalImpedance,
                @formulation, @air, @earth, @mixed
 using PrecompileTools: @setup_workload, @compile_workload
 
-export Material, material, EarthLayer, EquivalentEarthLayer, EarthModel, homogeneous,
+export Material, material, EarthLayer, EarthModel, homogeneous,
        @layers
 export Placement, AbstractShape, AbstractPrimitive, Circular, Tubular, Rectangular,
        SectorShaped, Elliptic, Polygonal, Offset

@@ -93,13 +93,13 @@ using LinearAlgebra: Diagonal, Eigen, diag, dot, eigen, norm, normalize, opnorm,
     # Each solved Γ is a root of the modal equation: the modal matrix at Γx = Γ is singular.
     state = Engine.init(overhead, formulation,
         LineCableModels.ComputationOptions(Engine.LCMBackend, typeof(formulation)))
-    (; buffers) = state
     M = Matrix{ComplexF64}(undef, 2, 2)
     for k in (11, 51, 91)
         f = overhead.frequencies[k]
-        media = (first(overhead.earth.layers), buffers.earth.equivalent[k])
+        media = formulation.equivalent_earth(
+            overhead.earth, formulation.earth_properties, f)
         Engine.stepfrequency!(state, f, media)
-        (; γ²) = buffers.earth
+        γ² = map(medium -> medium.γ², media)
         for Γ in solved.roots.Γ[:, k]
             Engine.modal!(state, M,
                 (; f, media, Γ, κ = (sqrt(γ²[1] - Γ^2), sqrt(γ²[2] - Γ^2))))

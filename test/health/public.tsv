@@ -107,7 +107,6 @@ DataModel.wires
 Earth.@layers
 Earth.EarthLayer
 Earth.EarthModel
-Earth.EquivalentEarthLayer
 Earth.homogeneous
 EarthProperties.FORMULAS
 EarthProperties.Formula
@@ -140,6 +139,7 @@ Engine.KronReduction
 Engine.LCMBackend
 Engine.LineParameters
 Engine.LineParametersProblem
+Engine.Medium
 Engine.Modes
 Engine.PropagationParameters
 Engine.Proximity
@@ -226,7 +226,6 @@ LineCableModels.EarthModel
 LineCableModels.Elliptic
 LineCableModels.Enclosure
 LineCableModels.Engine
-LineCableModels.EquivalentEarthLayer
 LineCableModels.FEM
 LineCableModels.FormulationOptions
 LineCableModels.GmshBackend

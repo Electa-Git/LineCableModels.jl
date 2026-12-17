@@ -77,7 +77,7 @@ function initialize_buffers(f::Formula{:martins2024}, input::CoaxialInput{T},
 end
 
 function (f::Formula{:martins2024})(::Val{:Z}, i, j, buffers, input, sample, s)
-    (; ẑ) = buffers.earth
+    ẑ = map(medium -> medium.ẑ, sample.media)
     (; κ) = sample
     h_a = max(input.y[i], input.y[j])
     h_g = -min(input.y[i], input.y[j])
@@ -92,7 +92,8 @@ function (f::Formula{:martins2024})(::Val{:Z}, i, j, buffers, input, sample, s)
 end
 
 function (f::Formula{:martins2024})(::Val{:P}, i, j, buffers, input, sample, s)
-    (; ŷ, ẑ) = buffers.earth
+    ŷ = map(medium -> medium.ŷ, sample.media)
+    ẑ = map(medium -> medium.ẑ, sample.media)
     (; κ) = sample
     h_a = max(input.y[i], input.y[j])
     h_g = -min(input.y[i], input.y[j])

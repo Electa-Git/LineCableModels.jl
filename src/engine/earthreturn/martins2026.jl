@@ -332,7 +332,7 @@ they are read by the fill of the formula.
 
 - `f`: earth-return formula `Formula{:martins2026}` with integration controls.
 - `M`: destination of the order of the cables \\[Ω/m\\].
-- `buffers`: computation arrays with the record `earth`, `integral`, and `martins2026`.
+- `buffers`: computation arrays with the blocks `integral` and `martins2026`.
 - `input`: cable centers and outer radii.
 - `sample`: the frequency `f` \\[Hz\\] and the `media` of the point, with its longitudinal
   wavenumber `Γ` \\[1/m\\] and its transverse wavenumbers `κ` \\[1/m\\].
@@ -352,8 +352,8 @@ function modal!(f::Formula{:martins2026}, M, buffers, input::CoaxialInput, sampl
     section = f.options.integral
     (; Γ, κ) = sample
     # The medium state of the air and of the earth.
-    ŷ = (buffers.earth.ŷ[1], buffers.earth.ŷ[2])
-    ẑ = (buffers.earth.ẑ[1], buffers.earth.ẑ[2])
+    ŷ = map(medium -> medium.ŷ, sample.media)
+    ẑ = map(medium -> medium.ẑ, sample.media)
     # The magnetic and electric denominators in the roots.
     Δẑ, Δŷ = (ẑ[2], ẑ[1]), (ŷ[2], ŷ[1])
     # The state of each cable.
@@ -441,7 +441,7 @@ impedance entry. The results and the shared state of the two quantities are stor
 # Arguments
 
 - `f`: earth-return formula `Formula{:martins2026}` with integration controls.
-- `buffers`: computation arrays with the record `earth`, `integral`, and `martins2026`.
+- `buffers`: computation arrays with the blocks `integral` and `martins2026`.
 - `input`: cable centers and outer radii.
 - `sample`: the frequency `f` \\[Hz\\] and the `media` of the point, with its longitudinal
   wavenumber `Γ` \\[1/m\\] and its transverse wavenumbers `κ` \\[1/m\\].
@@ -463,7 +463,7 @@ function evaluate!(f::Formula{:martins2026}, buffers, input::CoaxialInput,
     section = f.options.integral
     modal!(f, block.Zg, buffers, input, sample, s)
     # The medium state of the air and of the earth.
-    ŷ = (buffers.earth.ŷ[1], buffers.earth.ŷ[2])
+    ŷ = map(medium -> medium.ŷ, sample.media)
     (; κ) = sample
     # The forms of the two roots and the electric denominators in the roots.
     a₁, a₂ = (1, 0), (0, 1)

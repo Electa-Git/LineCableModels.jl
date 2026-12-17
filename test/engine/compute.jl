@@ -78,12 +78,6 @@ end
           reinterpret(UInt64, vec(untraced.Y)) == reinterpret(UInt64, vec(result.Y))
     @test (@inferred compute(problem, CoaxialFormulation())).Z == result.Z
 
-    # The equivalent earth in the buffers is the model applied to the problem and its law,
-    # at each frequency.
-    reference = last(first(REFERENCES))
-    @test Engine.initialize_buffers(formulation, reference,
-        Engine.CoaxialInput(reference)).earth.equivalent ==
-          formulation.equivalent_earth(reference, formulation.earth_properties)
     options = LineCableModels.ComputationOptions(Engine.LCMBackend, typeof(formulation); trace = true)
     JET.@test_opt target_modules=(LineCableModels,) Engine.solve!(
         Engine.init(problem, formulation, options))
@@ -242,13 +236,12 @@ end
             frequencies = [50.0])
         state = Engine.init(problem, formulation,
             LineCableModels.ComputationOptions(Engine.LCMBackend, typeof(formulation)))
-        (; buffers) = state
         s = im * (2π * 50.0)
         Engine.stepfrequency!(state, 50.0, state.media)
         ε₀ = 8.8541878128e-12
         μ₀ = 4π * 1e-7
-        @test isapprox(buffers.earth.ŷ, [s * ε₀, 1 / 0.1 + s * ε₀]; rtol = 1.0e-15) &&
-              isapprox(buffers.earth.ẑ, s * [μ₀, 2μ₀]; rtol = 1.0e-15)
+        @test isapprox([medium.ŷ for medium in state.media], [s * ε₀, 1 / 0.1 + s * ε₀]; rtol = 1.0e-15) &&
+              isapprox([medium.ẑ for medium in state.media], s * [μ₀, 2μ₀]; rtol = 1.0e-15)
     end
 
     @testset "the three arms of a slot" begin
@@ -266,7 +259,7 @@ end
         f = first(mixed.frequencies)
         s = complex(0.0, 2π * f)
         Engine.stepfrequency!(state, f, media)
-        (; γ²) = buffers.earth
+        γ² = map(medium -> medium.γ², media)
         sample = (; f, media, Γ = zero(s), κ = (sqrt(γ²[1]), sqrt(γ²[2])))
         Engine.evaluate!(arms, buffers, input, sample, s)
         Pg = zeros(ComplexF64, 2, 2)
@@ -312,7 +305,8 @@ end
                 earth_admittance = :martins2026 => (; Γ)))
         state = Engine.init(insulated, formulation, options)
         (; buffers, input) = state
-        media = (first(insulated.earth.layers), buffers.earth.equivalent[k])
+        media = formulation.equivalent_earth(
+            insulated.earth, formulation.earth_properties, f)
         m = length(buffers.kron.kept)
         Z = Matrix{ComplexF64}(undef, m, m)
         Y = similar(Z)
@@ -323,7 +317,7 @@ end
         @test state.f == f
         @test Z == scan.Z[:, :, k] && Y == scan.Y[:, :, k]
         # A second sample of the frequency, with the principal roots at its Γx.
-        (; γ²) = buffers.earth
+        γ² = map(medium -> medium.γ², media)
         point = (sqrt(γ²[1] - Γ^2), sqrt(γ²[2] - Γ^2))
         sample = (; f, media, Γ, κ = point)
         state(Z, Y, sample)

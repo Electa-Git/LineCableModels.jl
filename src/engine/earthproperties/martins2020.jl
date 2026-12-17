@@ -34,7 +34,7 @@ in [MartinsBritto2020](@cite) on overhead conductors from 1 Hz to 2 MHz.
 
 # Callables
 
-`formula(layers, f)` returns an [`EquivalentEarthLayer`](@ref).
+`formula(layers, f)` returns a [`Medium`](@ref).
 
 - `layers`: the layers below the air, as described by the law at `f`.
 - `f`: frequency \\[Hz\\].
@@ -57,5 +57,5 @@ function (::Formula{:martins2020})(layers::Tuple{Vararg{EarthLayer{T}}}, f::T) w
                ((sqrt(σ_k) + sqrt(σ_eq) - (sqrt(σ_k) - sqrt(σ_eq)) * decay) /
                 (sqrt(σ_k) + sqrt(σ_eq) + (sqrt(σ_k) - sqrt(σ_eq)) * decay))^convert(T, 2)
     end
-    return EquivalentEarthLayer{T}(inv(σ_eq), last(layers).eps_r, last(layers).mu_r)
+    return Medium{T}(inv(σ_eq), last(layers).eps_r, last(layers).mu_r, f)
 end

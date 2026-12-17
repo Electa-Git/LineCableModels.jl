@@ -21,7 +21,11 @@
     input = Engine.CoaxialInput(mixed)
     formula = Engine.EarthReturn.Formula(Val(:ideal))
     s = im * (2π * 50.0)
-    sample = (; f = 50.0, media = mixed.earth.layers, Γ = zero(s), κ = ())
+    sample = (; f = 50.0,
+        media = Engine.init(mixed, CoaxialFormulation(),
+            LineCableModels.ComputationOptions(Engine.LCMBackend, CoaxialFormulation)).media,
+        Γ = zero(s),
+        κ = ())
     @test iszero(formula(Val(:P), 2, 2, (;), input, sample, s))
     @test iszero(formula(Val(:P), 1, 2, (;), input, sample, s))
 end

@@ -52,12 +52,10 @@ using SpecialFunctions: besselk
         # Suppress both displacement currents for the exact limiting comparison.
         input = Engine.CoaxialInput(low)
         buffers = Engine.initialize_buffers(formulation, low, input)
-        buffers.earth.ŷ .= (0.0, inv(low.earth.layers[2].rho))
-        s = im * (2π * only(low.frequencies))
-        buffers.earth.ẑ .= s * μ₀
-        (; ŷ, ẑ) = buffers.earth
-        sample = (; f = only(low.frequencies), media = low.earth.layers, Γ = zero(s),
-            κ = (sqrt(ẑ[1] * ŷ[1]), sqrt(ẑ[2] * ŷ[2])))
+        f = only(low.frequencies)
+        s = im * (2π * f)
+        media = map(layer -> Engine.Medium(layer.rho, 0.0, layer.mu_r, f), low.earth.layers)
+        sample = (; f, media, Γ = zero(s), κ = map(medium -> sqrt(medium.γ²), media))
         Z = formulation.earth_impedance.mixed(Val(:Z), 1, 2, buffers, input, sample, s)
         Z₀ = classical.earth_impedance.mixed(Val(:Z), 1, 2, buffers, input, sample, s)
         # Each integral requests rtol = 1e-11.
@@ -73,11 +71,10 @@ using SpecialFunctions: besselk
         formula = formulation.earth_impedance.mixed
         for (k, frequency) in enumerate(problem.frequencies)
             s = im * (2π * frequency)
-            buffers.earth.ẑ .= s * 2μ₀
-            ŷ = 0.01 + s * Engine.ε₀ * 10
-            buffers.earth.ŷ .= ŷ
-            κ = sqrt(s * 2μ₀ * ŷ - Γ[k]^2)
-            sample = (; f = frequency, media = problem.earth.layers, Γ = Γ[k], κ = (κ, κ))
+            medium = Engine.Medium(100.0, 10.0, 2.0, frequency)
+            (; ŷ) = medium
+            κ = sqrt(medium.γ² - Γ[k]^2)
+            sample = (; f = frequency, media = (medium, medium), Γ = Γ[k], κ = (κ, κ))
             target = besselk(0, κ * sqrt(5.0)) / (2π)
             for (i, j) in ((1, 2), (2, 1))
                 @test isapprox(

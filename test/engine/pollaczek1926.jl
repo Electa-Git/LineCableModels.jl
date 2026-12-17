@@ -130,7 +130,8 @@ end
         earth_impedance = :pollaczek1926 => (integral = (rtol = -1.0,),))
 
     buffers = Engine.initialize_buffers(classical, reference, input)
-    media = reference.earth.layers
+    media = classical.equivalent_earth(
+        reference.earth, classical.earth_properties, 50.0)
     sample = (; f = 50.0, media, Γ = 0.0im, κ = ())
     s = complex(0.0, 2π * 50.0)
     formula = classical.earth_impedance.mixed
@@ -142,7 +143,8 @@ end
     reference = Dict(REFERENCES)["two_bare_wires"]
     input = Engine.CoaxialInput(reference)
     buffers = Engine.initialize_buffers(formulation, reference, input)
-    media = reference.earth.layers
+    media = classical.equivalent_earth(
+        reference.earth, classical.earth_properties, 50.0)
     sample = (; f = 50.0, media, Γ = 0.0im, κ = ())
     formula = formulation.earth_impedance.earth
     formula(Val(:Z), 1, 1, buffers, input, sample, s)

@@ -115,7 +115,8 @@ end
             earth_admittance = :ideal))) isa Engine.LineParameters
 
     buffers = Engine.initialize_buffers(formulation, reference, input)
-    media = reference.earth.layers
+    media = formulation.equivalent_earth(
+        reference.earth, formulation.earth_properties, 50.0)
     sample = (; f = 50.0, media, Γ = 0.0im, κ = ())
     s = complex(0.0, 2π * 50.0)
     formula = formulation.earth_impedance.air

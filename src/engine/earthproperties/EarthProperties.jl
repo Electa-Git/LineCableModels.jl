@@ -15,8 +15,9 @@ the relative permeability and the thickness of `layer`. The constant ``\\varepsi
 
 By a model of the equivalent earth, in the slot `equivalent_earth`, the layers below the air
 are reduced to one medium. The layers are those described by the law at the frequency. A
-model applied to a problem and a law, `model(problem, law)`, returns the equivalent earth at
-each frequency of the problem.
+model applied to an earth model, a law and a frequency, `model(earth, law, f)`, returns the
+two media of the line at that frequency, the air and the equivalent earth, each a
+[`Medium`](@ref).
 
 The equations of the formula `:id` and its callables are documented in the docstring of
 `Formula(Val(:id))`.
@@ -26,9 +27,9 @@ module EarthProperties
 using DocStringExtensions: TYPEDEF, TYPEDFIELDS, TYPEDSIGNATURES
 import ...Commons: defaults, validate
 using ...Commons: FormulationOptions, nominal
-using ..Engine: AbstractEarthProperties, admittivity, ε₀, μ₀, LineParametersProblem
+using ..Engine: AbstractEarthProperties, Medium, admittivity, ε₀, μ₀
 import ..Engine: domain
-using ...Earth: EarthLayer, EquivalentEarthLayer, EarthModel
+using ...Earth: EarthLayer, EarthModel
 using IntervalSets: (..)
 
 export Formula, FORMULAS
@@ -98,11 +99,12 @@ include("visacro2012.jl")
 include("martins2020.jl")
 include("xue2021.jl")
 
-# A model reduces the layers below the air, as the law describes them, at every frequency of
-# the problem.
-function (model::Formula)(problem::LineParametersProblem, law::Formula)
-    return [model(map(layer -> law(layer, f), Base.tail(problem.earth.layers)), f)
-            for f in problem.frequencies]
+# The media of the line at the frequency: the air as declared, and the layers below it as the
+# law describes them, reduced by the model.
+function (model::Formula)(earth::EarthModel{T}, law::Formula, f::T) where {T <: Real}
+    air, layers... = earth.layers
+    return (Medium{T}(air.rho, air.eps_r, air.mu_r, f),
+        model(map(layer -> law(layer, f), layers), f))
 end
 
 """
@@ -113,25 +115,25 @@ is not positive at some frequency. The models hold for overhead conductors.
 
 # Arguments
 
-- `earth`: the computed medium at each frequency.
-- `formula`: the model of the slot `equivalent_earth` that computed `earth`.
+- `media`: the air and the equivalent earth at each frequency.
+- `formula`: the model of the slot `equivalent_earth` that computed `media`.
 - `frequencies`: the frequency of each medium \\[Hz\\].
 
 # Returns
 
-- `earth`, unchanged.
+- `media`, unchanged.
 """
-function validate(earth::AbstractVector{<:EquivalentEarthLayer}, formula::Formula{ID},
+function validate(media::AbstractVector{<:NTuple{2, Medium}}, formula::Formula{ID},
         frequencies::AbstractVector{<:Real}) where {ID}
-    negative = findall(layer -> nominal(layer.rho) <= 0, earth)
+    negative = findall(((_, earth),) -> nominal(earth.rho) <= 0, media)
     isempty(negative) ||
         @warn "the equivalent earth of :$ID has a resistivity that is not " *
-              "positive at $(length(negative)) of $(length(earth)) frequencies, " *
+              "positive at $(length(negative)) of $(length(media)) frequencies, " *
               "from $(nominal(frequencies[first(negative)])) Hz to " *
               "$(nominal(frequencies[last(negative)])) Hz; the models of the " *
               "equivalent earth hold for overhead conductors, and the results " *
               "may be nonphysical"
-    return earth
+    return media
 end
 
 # A law describes a layer, and a model reduces the described layers of an earth model to one.

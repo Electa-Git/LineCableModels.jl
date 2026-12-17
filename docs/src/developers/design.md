@@ -56,10 +56,10 @@ The package is six modules in one load order, and five extensions.
 | --- | --- |
 | `Commons` | the grammar: `validate`, `resolve`, `build`, `compute`, `defaults`, `select`, the abstract types `AbstractFormulation` and `AbstractBackend`, the option records |
 | `Materials` | `Material{T, K}`, the properties of a material with its class `K` as a type parameter |
-| `Earth` | `EarthLayer`, `EarthModel`, `homogeneous`: the air and the earth as a stack of layers. `EquivalentEarthLayer` is the medium computed by a model for the layers at a frequency. |
+| `Earth` | `EarthLayer`, `EarthModel`, `homogeneous`: the air and the earth as a stack of layers. |
 | `BaseGeometry` | the plane geometry of the placement, the segments, arcs and elliptic arcs, the contour and every method on them, and the verb `draw`, which draws each curve of a contour on a canvas |
 | `DataModel` | the cross-sections with their contours, the declared parts, the cable design, the cable system, the blueprint and the builders of the surface syntax |
-| `Engine` | the problem, the formulations, the backends, the formula families, the numerical input, the buffers, the loop, the reductions, the spectral tools and the result |
+| `Engine` | the problem, the formulations, the backends, the formula families, `Medium`, the air or the equivalent earth at a frequency, the numerical input, the buffers, the loop, the reductions, the spectral tools and the result |
 | `LineCableModelsGmshExt` | the finite-element backend, with its model, geometry, meshes, run and result |
 | `LineCableModelsMeasurementsExt` | the propagation of input uncertainty: methods only |
 | `LineCableModelsForwardDiffExt` | the derivatives with respect to the inputs: methods only |
@@ -244,10 +244,10 @@ form given in the [conventions](conventions.md).
 
 A formula's programmatic methods take the formula object first: `defaults`, `domain`,
 `validate`, `initialize_buffers` and `evaluate!`. `evaluate!` writes the formula's constants
-into its block of the buffers, each at the level at which it changes: at the frequency from
-the media, at a point from the sample. It does nothing by default. The block is the field of
-the buffers named by the formula's identifier, such as `buffers.martins2026`. An earth-return formula with a term of its own in the modal
-equation, `:martins2026`, also defines `modal!`, which writes that term. The formulation's
+at a sample into its block of the buffers. It does nothing by default. The block is the field
+of the buffers named by the formula's identifier, such as `buffers.martins2026`. An
+earth-return formula with a term of its own in the modal equation, `:martins2026`, also
+defines `modal!`, which writes that term. The formulation's
 methods of `impedance!` and `potential!` assemble the matrices of a computation. A formula
 does not write a matrix of the computation.
 
@@ -303,15 +303,18 @@ methods it defines. A formula in a slot whose quantity it does not compute is re
 construction. Formulas of one identifier among the six places must be equal, because a
 formula that computes both quantities is one computation. The constructor stores each
 distinct formula once in the field `formulas`, so `evaluate!` runs once per formula at each
-frequency and each sample. A formula that depends on the longitudinal wavenumber has the option `Γ`, the
+sample. A formula that depends on the longitudinal wavenumber has the option `Γ`, the
 prescribed one. The constructor throws for two earth formulas whose options `Γ` differ,
 because a computation has one point.
 
 The slots `earth_properties` and `equivalent_earth` contain formulas of one family, of two
 kinds. The properties of each layer of the earth model at a frequency are given by the law.
 The described layers below the air are then reduced by the model to the one medium used by
-the earth-return formulas, an `EquivalentEarthLayer`. The computation builds that medium at
-every frequency before the loop, and the air is used as declared. A law in the model's slot
+the earth-return formulas. The model applied to the earth model, the law and a frequency
+returns the air, as declared, and the equivalent earth. Each is a `Medium`, with its
+resistivity, relative permittivity, relative permeability, admittivity, impedivity and
+`γ² = ẑ ŷ` at that frequency. Every step of both backends takes the two media from that call,
+the halved steps of the loop of the modes included. A law in the model's slot
 and a model in the law's are refused at construction.
 
 `FEM` is the formulation of the field solve. It has the five slots used by the field solve,
@@ -364,8 +367,9 @@ a parametric study, calls it per point, never the reverse. Its steps are fixed.
    input outside the `domain` of a formula.
 6. `initialize_buffers(formulation, problem, input)`: every array once, before the loop, and
    the `BundleReduction` and the `KronReduction` under the options of the formulation.
-7. `validate(buffers.earth.equivalent, formulation.equivalent_earth, problem.frequencies)`: one
-   warning if the equivalent earth has nonpositive resistivity at any frequency.
+7. `validate(media, formulation.equivalent_earth, problem.frequencies)`, with the media of
+   every frequency: one warning if the equivalent earth has nonpositive resistivity at any
+   frequency.
 8. `Computation(problem, input, formulation, buffers, options)`: the state of the computation,
    with the destinations of its record. With modes, it also holds the tracking of the modes,
    the flags of the frequencies where they form the pair, and the arrays of the search of a
@@ -383,8 +387,8 @@ state at that sample, `state(Z, Y, sample)`, on the matrices of the frequency. T
 these steps in order.
 
 1. When the frequency of the sample is not that of the state, `stepfrequency!(state, f,
-   media)`, which sets the frequency of the state and fills the admittivity and the impedivity
-   of every region, and `γ² = ẑ ŷ` of the air and the equivalent earth.
+   media)`, which sets the frequency and the media of the state and fills the admittivity and
+   the impedivity of every region of the cables.
 2. In the same call, the series matrix inside each cable, by the loop recursion of the
    surface impedances.
 3. In the same call, the potential matrix inside each cable, by the series chain of the layers.

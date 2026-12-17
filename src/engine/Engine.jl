@@ -17,7 +17,7 @@ using ..Commons: nominal, tolerance
 using ..Commons: AbstractFormulation, AbstractBackend, FormulationOptions,
                  ComputationOptions
 using ..Materials: Material
-using ..Earth: EarthLayer, EquivalentEarthLayer, EarthModel
+using ..Earth: EarthLayer, EarthModel
 using ..BaseGeometry: Placement, support, istangent
 using ..DataModel: CableSystem, Circular, make_blueprint
 using FastLapackInterface: EigenWs
@@ -38,8 +38,8 @@ export LineParametersProblem, CoaxialFormulation, FEM, LCMBackend, GmshBackend,
 export @formulation, @air, @earth, @mixed
 export BundleReduction, KronReduction, factorize!, transposition!
 export SommerfeldIntegral, integrate
-public CoaxialInput, Proximity, Computation, domain, init, solve!, step!, stepfrequency!,
-       modal!, root, roots!, regular!, objective,
+public CoaxialInput, Medium, Proximity, Computation, domain, init, solve!, step!,
+       stepfrequency!, modal!, root, roots!, regular!, objective,
        Λ,
        i0m1, Γx
 public InternalImpedance, InsulationImpedance, InsulationAdmittance, SemiconAdmittance,
@@ -215,7 +215,6 @@ recipe of the earth step, and it takes `buffers, input, sample, s` after `P`.
 function potential! end
 
 """
-    evaluate!(formula, buffers, input, media, s)
     evaluate!(formula, buffers, input, sample, s)
     evaluate!(reduction, M)
     evaluate!(proximity, …)
@@ -223,20 +222,15 @@ function potential! end
 Compute the value of an operation or of a formula's constants, and write it into the arrays
 allocated for it. A [`BundleReduction`](@ref) or a [`KronReduction`](@ref) writes the reduced
 matrix of `M` into its own arrays, and a [`Proximity`](@ref) its image matrix. The constants
-of a formula are written into its block of `buffers`, each at the level at which it changes:
-at the frequency from the `media`, at a point from the `sample`. The formulas read them
-there. For a formula without constants at a level, the method on the formula families returns
-`buffers` unchanged. The method on a formulation writes, at the frequency, the admittivity
-`ŷ` \\[S/m\\], the impedivity `ẑ` \\[Ω/m\\] and `γ² = ẑ ŷ` \\[1/m²\\] of the air and the
-equivalent earth into the record `earth`, and then, at each level, the constants of each of
-its formulas.
+of a formula at a `sample` are written into its block of `buffers`, where the formula reads
+them. For a formula without constants, the method on the formula families returns `buffers`
+unchanged. The method on a formulation writes the constants of each of its formulas.
 
 # Arguments
 
 - `formula`: formula or formulation whose constants are written.
 - `buffers`: preallocated computation arrays.
 - `input`: numerical cable geometry.
-- `media`: the air and the equivalent earth at the frequency.
 - `sample`: the frequency `f` \\[Hz\\] and the `media` of the point of the evaluation, with
   its longitudinal wavenumber `Γ` \\[1/m\\] and its transverse wavenumbers `κ` \\[1/m\\].
 - `s`: complex frequency, `j 2π f`, \\[1/s\\].
@@ -365,6 +359,7 @@ and ``\\mu_r`` the relative permeability of the medium \\[dimensionless\\].
 function Γx end
 
 include("constants/constants.jl")
+include("medium.jl")
 include("problem.jl")
 include("input.jl")
 include("integral.jl")
@@ -393,7 +388,7 @@ function evaluate!(
         ::Union{AbstractInternalImpedance, AbstractInsulationImpedance,
             AbstractInsulationAdmittance, AbstractSemiconAdmittance, AbstractEarthReturn,
             AbstractShunt, AbstractResistivity, AbstractEarthProperties, Modes.Formula},
-        buffers, input, ::Union{Tuple, NamedTuple}, s)
+        buffers, input, ::NamedTuple, s)
     return buffers
 end
 

@@ -16,6 +16,14 @@ the default model, `:bottommost`, the equivalent earth is the deepest layer, and
 Both reductions are validated on overhead conductors in their sources. Where the resistivity of
 a model is not positive, the computation proceeds and warns once, listing the frequencies.
 
+## Media of the line
+
+The air and the equivalent earth at a frequency are the two media of the earth-return formulas.
+
+```@docs
+Medium
+```
+
 ## Soil laws and equivalent earths
 
 ```@docs

@@ -492,10 +492,9 @@ using LineCableModels.Engine: GmshBackend
         model = extension.FieldModel(problem, formulation)
         f = only(problem.frequencies)
         s = im * (2 * π * f)
-        earth = only(formulation.equivalent_earth(problem, formulation.earth_properties))
-        κ = [sqrt(s * (LineCableModels.μ₀ * medium.mu_r) *
-                  LineCableModels.admittivity(medium, s) - Γ²)
-             for medium in (first(problem.earth.layers), earth)]
+        media = formulation.equivalent_earth(
+            problem.earth, formulation.earth_properties, f)
+        κ = map(medium -> sqrt(medium.γ² - Γ²), media)
         n = length(system.terminals)
         primitives = mktempdir() do folder
             cd(folder) do
@@ -503,7 +502,7 @@ using LineCableModels.Engine: GmshBackend
                     return map((Γ², Γ² + h, Γ² - h)) do w
                         meshes = extension.run_gmsh(
                             path, model,
-                            [(; f, media = (first(problem.earth.layers), earth),
+                            [(; f, media,
                                 Γ = sqrt(w),
                                 κ)], options)
                         extension.run_getdp(path, meshes, options)
@@ -536,7 +535,8 @@ using LineCableModels.Engine: GmshBackend
                 EarthLayer(500.0, 20.0, 1.0, 10.0), EarthLayer(50.0, 5.0, 1.0)));
             frequencies = [1.0e6])
         formulation = FEM(earth_properties = :alipio2014, equivalent_earth = :xue2021)
-        equivalent = only(formulation.equivalent_earth(layered, formulation.earth_properties))
+        equivalent = last(formulation.equivalent_earth(
+            layered.earth, formulation.earth_properties, 1.0e6))
         homogeneous = LineParametersProblem(reference.system,
             EarthModel((
                 air, EarthLayer(equivalent.rho, equivalent.eps_r, equivalent.mu_r)));

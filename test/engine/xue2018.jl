@@ -195,7 +195,7 @@ end
     (; buffers, media) = state
     s = complex(0.0, 2π * 50.0)
     Engine.stepfrequency!(state, 50.0, media)
-    (; γ²) = buffers.earth
+    γ² = map(medium -> medium.γ², media)
     sample = (; f = 50.0, media, Γ = zero(s), κ = (sqrt(γ²[1]), sqrt(γ²[2])))
     formula = formulation.earth_impedance.earth
     formula(Val(:Z), 1, 1, buffers, input, sample, s)

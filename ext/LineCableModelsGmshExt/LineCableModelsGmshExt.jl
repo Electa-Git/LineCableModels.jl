@@ -35,7 +35,7 @@ using LineCableModels.BaseGeometry: Placement, support, Segment, Arc, EllipticAr
 import LineCableModels.Engine: Computation, solve!
 import LineCableModels.Engine: modal!, stepfrequency!
 using LineCableModels.Engine: GmshBackend, FEM, LineParametersProblem, LineParameters,
-                              Modes, Γx,
+                              Medium, Modes, Γx,
                               BundleReduction, KronReduction, factorize!, transposition!,
                               domain, evaluate!, initialize_buffers, ε₀, μ₀
 
@@ -156,11 +156,10 @@ function compute(::GmshBackend, problem::LineParametersProblem, formulation::FEM
     validate(mapped, formulation)
     validate(domain(mapped, formulation.options), formulation)
     model = FieldModel(mapped, formulation)
-    earth = formulation.equivalent_earth(mapped, formulation.earth_properties)
-    validate(earth, formulation.equivalent_earth, mapped.frequencies)
-    buffers = merge(
-        initialize_buffers(Float64, mapped.system, formulation.options),
-        (earth = (; equivalent = earth),))
+    media = [formulation.equivalent_earth(mapped.earth, formulation.earth_properties, f)
+             for f in mapped.frequencies]
+    validate(media, formulation.equivalent_earth, mapped.frequencies)
+    buffers = initialize_buffers(Float64, mapped.system, formulation.options)
     return directory(model, options) do path
         return solve!(Computation(mapped, model, formulation,
             merge(buffers, (directory = path,)), options))
@@ -181,8 +180,8 @@ terminal matrices whole.
 - `problem`: cables, earth, temperature \\[°C\\], and frequencies \\[Hz\\], in `Float64`.
 - `model`: the field model of the computation.
 - `formulation`: finite-element material laws and reduction controls.
-- `buffers`: the reductions and the arrays of the inversions after them, the equivalent
-  earth of each frequency under `earth`, and the run directory.
+- `buffers`: the reductions and the arrays of the inversions after them, and the run
+  directory.
 - `options`: mesh, solver, trace, and run-directory controls.
 
 # Returns
@@ -205,7 +204,8 @@ function Computation(problem::LineParametersProblem{T}, model::FieldModel{T},
         P = Array{Complex{T}, 3}(undef, n, n, nf))
     return Computation(formulation, problem, options, model,
         merge(buffers, (; primitives, trace)), Z, Y, trace, (), (), (), 0, zero(T),
-        (first(problem.earth.layers), buffers.earth.equivalent[1]))
+        formulation.equivalent_earth(problem.earth, formulation.earth_properties,
+            first(problem.frequencies)))
 end
 
 """
@@ -228,9 +228,10 @@ formulation and the air and the equivalent earth of the frequency.
 function solve!(state::Computation{<:FEM{Tuple{}}, T}) where {T <: Real}
     (; problem, formulation, buffers, Z, Y, trace) = state
     samples = [(f = f,
-                   media = (first(problem.earth.layers), buffers.earth.equivalent[k]),
+                   media = formulation.equivalent_earth(
+                       problem.earth, formulation.earth_properties, f),
                    Γ = Γx(formulation.options.Γ, complex(0.0, 2π * f)), κ = ())
-               for (k, f) in enumerate(problem.frequencies)]
+               for f in problem.frequencies]
     state(Z, Y, samples)
     state.k = length(problem.frequencies)
     return LineParameters{T}(Z, Y, problem.frequencies,

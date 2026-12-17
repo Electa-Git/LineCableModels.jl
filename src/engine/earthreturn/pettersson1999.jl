@@ -106,7 +106,7 @@ end
 # The diagonal takes D_ii = r_i and D′_ii = 2h_i.
 function (f::Formula{:pettersson1999})(::Val{:Z}, i, j, buffers, input, sample, s)
     Γ = sample.Γ
-    (; ŷ) = buffers.earth
+    ŷ = map(medium -> medium.ŷ, sample.media)
     (; κ) = sample
     h_i, h_j = input.y[i], input.y[j]
     H = h_i + h_j
@@ -135,7 +135,7 @@ end
 
 # The diagonal takes D_ii = r_i and D′_ii = 2h_i.
 function (f::Formula{:pettersson1999})(::Val{:P}, i, j, buffers, input, sample, s)
-    (; ŷ) = buffers.earth
+    ŷ = map(medium -> medium.ŷ, sample.media)
     (; κ) = sample
     h_i, h_j = input.y[i], input.y[j]
     H = h_i + h_j

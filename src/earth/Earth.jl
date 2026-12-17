@@ -9,7 +9,7 @@ module Earth
 using DocStringExtensions: TYPEDEF, TYPEDFIELDS, TYPEDSIGNATURES
 import ..Commons: select, validate
 
-export EarthLayer, EquivalentEarthLayer, EarthModel, homogeneous, @layers
+export EarthLayer, EarthModel, homogeneous, @layers
 
 """
 $(TYPEDEF)
@@ -85,55 +85,6 @@ end
 
 # An option whose default is none takes an earth layer as it is.
 select(::Tuple{}, layer::EarthLayer) = layer
-
-"""
-$(TYPEDEF)
-
-Store the semi-infinite medium computed for the earth layers at one frequency by the model
-of the formulation's slot `equivalent_earth`. It is computed, never declared by a user. Its
-resistivity can have any value except `NaN`, a negative or an infinite one included.
-
-$(TYPEDFIELDS)
-"""
-struct EquivalentEarthLayer{T <: Real}
-    "Electrical resistivity, negative where the equivalent conductivity is negative \\[Ω·m\\]."
-    rho::T
-    "Relative permittivity, negative where the layers are inductive \\[dimensionless\\]."
-    eps_r::T
-    "Relative permeability, that of the deepest layer \\[dimensionless\\]."
-    mu_r::T
-    function EquivalentEarthLayer{T}(rho::T, eps_r::T, mu_r::T) where {T <: Real}
-        return validate(new{T}(rho, eps_r, mu_r))
-    end
-end
-
-"""
-$(TYPEDSIGNATURES)
-
-Construct the medium in the type that its properties promote to with `Float64`. The arguments
-are the fields of [`EquivalentEarthLayer`](@ref).
-
-# Errors
-
-- Throws `DomainError` when `rho` is `NaN`, when `eps_r` is not finite, or when `mu_r` is not
-  positive and finite.
-"""
-function EquivalentEarthLayer(rho::Real, eps_r::Real, mu_r::Real)
-    values = promote(rho, eps_r, mu_r)
-    T = promote_type(Float64, eltype(values))
-    return EquivalentEarthLayer{T}(convert.(T, values)...)
-end
-
-# The checks refuse only the values that break the formulas.
-function validate(layer::EquivalentEarthLayer)
-    isnan(layer.rho) &&
-        throw(DomainError(layer.rho, "EquivalentEarthLayer.rho must not be NaN"))
-    isfinite(layer.eps_r) ||
-        throw(DomainError(layer.eps_r, "EquivalentEarthLayer.eps_r must be finite"))
-    isfinite(layer.mu_r) && layer.mu_r > zero(layer.mu_r) ||
-        throw(DomainError(layer.mu_r, "EquivalentEarthLayer.mu_r must be positive and finite"))
-    return layer
-end
 
 """
 $(TYPEDEF)

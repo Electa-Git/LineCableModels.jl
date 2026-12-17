@@ -81,7 +81,7 @@ function (f::Formula{:wise1934})(::Val{:Z}, i, j, buffers, input, sample, s)
     D = hypot(y, h_i - h_j)
     D′ = hypot(y, H)
     κ₁² = s^2 * μ₀ * (ε₀ * sample.media[1].eps_r)
-    κ₂² = s * μ₀ * buffers.earth.ŷ[2]
+    κ₂² = s * μ₀ * sample.media[2].ŷ
     section = f.options.integral
     # `1 / (a₁ + a₂)` over the height in the air, with `a₁ = λ` and `a₂² = λ² + κ₂² − κ₁²`
     J = first(integrate(

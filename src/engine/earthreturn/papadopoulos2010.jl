@@ -78,9 +78,7 @@ Each term has these coefficients:
 `formula(Val(:Z), i, j, buffers, input, sample, s)` returns an entry of ``\\mathbf Z_g``
 \\[Ω/m\\] and `formula(Val(:P), i, j, buffers, input, sample, s)` an entry of
 ``\\mathbf P_g`` \\[m/F\\], with `i` the target conductor and `j` the source, and `i == j`
-the conductor itself. The ``\\gamma_t^2`` of the frequency are read from the record `earth`
-of the buffers, and the ``\\kappa_t`` from the block of the formula, which
-[`evaluate!`](@ref) writes at the frequency.
+the conductor itself.
 """
 Formula(::Val{:papadopoulos2010})
 
@@ -96,23 +94,17 @@ end
 
 function initialize_buffers(f::Formula{:papadopoulos2010}, input::CoaxialInput{T},
         buffers) where {T}
-    block = (κ = Vector{Complex{T}}(undef, 2),)
-    return initialize_buffers(SommerfeldIntegral, f.options.integral.method, T,
-        merge(buffers, (papadopoulos2010 = block,)))
+    return initialize_buffers(SommerfeldIntegral, f.options.integral.method, T, buffers)
 end
 
-# The media of the frequency under the longitudinal constant of the earth: κ_t. The
+# The transverse wavenumbers κ_t of the media under the longitudinal constant of the earth. The
 # displacement terms of γ_t² and k_x² are differenced before they meet s², so that they cancel
 # exactly where μ_t ε_t = μ₂ ε₂.
-function evaluate!(f::Formula{:papadopoulos2010}, buffers, input::CoaxialInput,
-        media::Tuple, s)
-    (; κ) = buffers.papadopoulos2010
-    (; ẑ) = buffers.earth
-    μ₁ε₁ = (μ₀ * media[1].mu_r) * (ε₀ * media[1].eps_r)
-    μ₂ε₂ = (μ₀ * media[2].mu_r) * (ε₀ * media[2].eps_r)
-    κ[1] = sqrt(ẑ[1] * inv(media[1].rho) + s^2 * (μ₁ε₁ - μ₂ε₂))
-    κ[2] = sqrt(ẑ[2] * inv(media[2].rho) + s^2 * (μ₂ε₂ - μ₂ε₂))
-    return buffers
+function κ(::Formula{:papadopoulos2010}, media, s)
+    με(medium) = (μ₀ * medium.mu_r) * (ε₀ * medium.eps_r)
+    return map(media) do medium
+        sqrt(medium.ẑ * inv(medium.rho) + s^2 * (με(medium) - με(last(media))))
+    end
 end
 
 function Λ(::Formula{:papadopoulos2010}, κ, r, D, D′)
@@ -121,7 +113,7 @@ end
 
 # The diagonal takes y_ii = r_i, so that D_ii = r_i and D′_ii = hypot(r_i, 2h_i).
 function (f::Formula{:papadopoulos2010})(::Val{:Z}, i, j, buffers, input, sample, s)
-    (; κ) = buffers.papadopoulos2010
+    κ₁, κ₂ = κ(f, sample.media, s)
     μ₂ = μ₀ * sample.media[2].mu_r
     h_i = abs(input.y[i])
     h_j = abs(input.y[j])
@@ -133,17 +125,17 @@ function (f::Formula{:papadopoulos2010})(::Val{:Z}, i, j, buffers, input, sample
     # `μ₀ / (μ₂ a₁ + μ₀ a₂)` over the depth in the earth
     J = first(integrate(
         SommerfeldIntegral(
-            (κ[1], κ[2]), y, (c = μ₀, d = ((μ₂, μ₀),), h = (0, H))),
+            (κ₁, κ₂), y, (c = μ₀, d = ((μ₂, μ₀),), h = (0, H))),
         section.method, section, buffers))
-    return s * μ₂ / (2π) * (Λ(f, κ[2], input.radius[i], D, D′) + 2J)
+    return s * μ₂ / (2π) * (Λ(f, κ₂, input.radius[i], D, D′) + 2J)
 end
 
 # The diagonal takes y_ii = r_i, so that D_ii = r_i and D′_ii = hypot(r_i, 2h_i).
 function (f::Formula{:papadopoulos2010})(::Val{:P}, i, j, buffers, input, sample, s)
-    (; κ) = buffers.papadopoulos2010
-    (; γ²) = buffers.earth
+    κ₁, κ₂ = κ(f, sample.media, s)
+    γ² = map(medium -> medium.γ², sample.media)
     μ₂ = μ₀ * sample.media[2].mu_r
-    ŷ₂ = buffers.earth.ŷ[2]
+    ŷ₂ = sample.media[2].ŷ
     h_i = abs(input.y[i])
     h_j = abs(input.y[j])
     y = i == j ? input.radius[i] : abs(input.x[i] - input.x[j])
@@ -153,9 +145,9 @@ function (f::Formula{:papadopoulos2010})(::Val{:P}, i, j, buffers, input, sample
     section = f.options.integral
     # `μ₀ γ₂² (μ₀ a₁ + μ₂ a₂) / ((μ₂ a₁ + μ₀ a₂) (γ₂² μ₀ a₁ + γ₁² μ₂ a₂))` over the depth
     P̃ = first(integrate(
-        SommerfeldIntegral((κ[1], κ[2]), y,
+        SommerfeldIntegral((κ₁, κ₂), y,
             (c = μ₀ * γ²[2], n = (μ₀, μ₂),
                 d = ((μ₂, μ₀), (γ²[2] * μ₀, γ²[1] * μ₂)), h = (0, H))),
         section.method, section, buffers))
-    return s / (2π * ŷ₂) * (Λ(f, κ[2], input.radius[i], D, D′) + 2P̃)
+    return s / (2π * ŷ₂) * (Λ(f, κ₂, input.radius[i], D, D′) + 2P̃)
 end

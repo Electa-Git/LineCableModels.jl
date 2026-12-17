@@ -36,8 +36,9 @@ function compute(::GmshBackend, problem::LineParametersProblem,
     validate(mapped, formulation)
     validate(domain(mapped, formulation.options), formulation)
     model = FieldModel(mapped, formulation)
-    equivalent = formulation.equivalent_earth(mapped, formulation.earth_properties)
-    validate(equivalent, formulation.equivalent_earth, mapped.frequencies)
+    media = [formulation.equivalent_earth(mapped.earth, formulation.earth_properties, f)
+             for f in mapped.frequencies]
+    validate(media, formulation.equivalent_earth, mapped.frequencies)
     C = ComplexF64
     n = length(mapped.system.terminals)
     reductions = initialize_buffers(Float64, mapped.system, formulation.options)
@@ -45,18 +46,15 @@ function compute(::GmshBackend, problem::LineParametersProblem,
     m = length(kron.kept)
     b = length(bundle.kron.kept)
     return directory(model, options) do path
-        # The reductions with the arrays of the inversions after them, the media of the loop,
-        # the modal matrix and its derivative, and the run directory. `primitives` and
-        # `trace` are the primitive matrices of one run and their copy. `dual` has the
-        # reductions of a matrix beside its derivative, on the rows of both. Its `M` is the
-        # block matrix that the reductions read. `runs` keeps what each run of the modal
-        # matrix returned, by its point: the complex frequency, Γx, and the transverse
-        # wavenumbers of the two media.
+        # The reductions with the arrays of the inversions after them, the modal matrix and
+        # its derivative, and the run directory. `primitives` and `trace` are the primitive
+        # matrices of one run and their copy. `dual` has the reductions of a matrix beside its
+        # derivative, on the rows of both. Its `M` is the block matrix that the reductions
+        # read. `runs` keeps what each run of the modal matrix returned, by its point: the
+        # complex frequency, Γx, and the transverse wavenumbers of the two media.
         buffers = merge(
             reductions,
             (
-                earth = (ŷ = Vector{C}(undef, 2), ẑ = Vector{C}(undef, 2),
-                    γ² = Vector{C}(undef, 2), equivalent),
                 M = Matrix{C}(undef, m, m),
                 ∂M = Matrix{C}(undef, m, m),
                 primitives = (Z = Array{C, 3}(undef, n, n, 1),
@@ -82,27 +80,22 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Set the frequency of a computation by finite elements, and write the admittivity, the
-impedivity and ``\\gamma^2`` of the air and the equivalent earth at that frequency into the
-buffers of the loop of the modes, by the method of [`evaluate!`](@ref) on the media.
+Set the frequency of a computation by finite elements and its media.
 
 # Arguments
 
-- `state`: computation by finite elements, with the record `earth` in its buffers.
+- `state`: computation by finite elements.
 - `f`: frequency \\[Hz\\].
 - `media`: the air and the equivalent earth at the frequency.
 
 # Returns
 
-- `state`, at the frequency `f` and the `media`. Its buffers have `earth.ŷ` \\[S/m\\],
-  `earth.ẑ` \\[Ω/m\\] and `earth.γ²` \\[1/m²\\] set.
+- `state`, at the frequency `f` and the `media`.
 """
 function stepfrequency!(state::Computation{<:FEM, T}, f::Real,
-        media::Tuple) where {T <: Real}
+        media::NTuple{2, Medium}) where {T <: Real}
     state.f = f
     state.media = media
-    evaluate!(state.formulation, state.buffers, state.input, media,
-        Complex{T}(im * (2 * π * f)))
     return state
 end
 

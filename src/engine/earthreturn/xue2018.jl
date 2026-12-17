@@ -102,7 +102,7 @@ end
 # The diagonal takes y_ii = r_i, so that D_ii = r_i and D′_ii = hypot(r_i, 2h_i).
 function (f::Formula{:xue2018})(::Val{:Z}, i, j, buffers, input, sample, s)
     Γ = sample.Γ
-    (; ŷ) = buffers.earth
+    ŷ = map(medium -> medium.ŷ, sample.media)
     (; κ) = sample
     h_i = abs(input.y[i])
     h_j = abs(input.y[j])
@@ -129,7 +129,7 @@ end
 
 # The diagonal takes y_ii = r_i, so that D_ii = r_i and D′_ii = hypot(r_i, 2h_i).
 function (f::Formula{:xue2018})(::Val{:P}, i, j, buffers, input, sample, s)
-    (; ŷ) = buffers.earth
+    ŷ = map(medium -> medium.ŷ, sample.media)
     (; κ) = sample
     h_i = abs(input.y[i])
     h_j = abs(input.y[j])

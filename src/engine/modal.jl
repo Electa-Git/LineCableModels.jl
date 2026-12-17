@@ -130,11 +130,10 @@ function modal!(state::Computation{<:CoaxialFormulation}, M::AbstractMatrix,
         ∂M::AbstractMatrix, sample::NamedTuple)::Union{Nothing, AbstractMatrix}
     sample.f == state.f || stepfrequency!(state, sample.f, sample.media)
     (; buffers, options) = state
-    (; earth) = buffers
     Γ = sample.Γ
     near = sample.κ
-    R = minimum(1:2) do t
-        γ = sqrt(earth.γ²[t])
+    R = minimum(sample.media) do medium
+        γ = sqrt(medium.γ²)
         return min(abs(Γ - γ), abs(Γ + γ))
     end
     ρ = min(abs(Γ) / 10000, R / 8)
@@ -189,8 +188,7 @@ them. The run solves its derivative at the constant transverse wavenumbers of it
 
 # Arguments
 
-- `state`: computation of the coaxial or the finite-element formulation at its frequency,
-  with the record `earth` of its buffers filled.
+- `state`: computation of the coaxial or the finite-element formulation at its frequency.
 - `w`: the point ``\\Gamma_x^2`` \\[1/m²\\].
 - `near`: a transverse wavenumber of each medium, or a direction \\[1/m\\].
 
@@ -200,10 +198,9 @@ them. The run solves its derivative at the constant transverse wavenumbers of it
   wavenumber `Γ` \\[1/m\\] and the transverse wavenumbers `κ` of the two media \\[1/m\\].
 """
 function atsheet(state::Computation, w::Complex, near)
-    (; γ²) = state.buffers.earth
-    κ = map((1, 2)) do t
-        root = sqrt(γ²[t] - w)
-        return real(nominal(root) * conj(nominal(near[t]))) < 0 ? -root : root
+    κ = map(state.media, (near[1], near[2])) do medium, direction
+        root = sqrt(medium.γ² - w)
+        return real(nominal(root) * conj(nominal(direction))) < 0 ? -root : root
     end
     return (f = state.f, media = state.media, Γ = sqrt(w), κ)
 end
@@ -224,8 +221,7 @@ wavenumber of the other medium is continued along the path (see
 
 # Arguments
 
-- `state`: computation of the coaxial or the finite-element formulation at its frequency,
-  with the record `earth` of its buffers filled.
+- `state`: computation of the coaxial or the finite-element formulation at its frequency.
 - `w`: the point ``\\Gamma_x^2`` \\[1/m²\\].
 - `p`: a point of another frequency, with its frequency `f` \\[Hz\\] and the transverse
   wavenumbers `κ` of the two media \\[1/m\\].
@@ -238,18 +234,17 @@ wavenumber of the other medium is continued along the path (see
   angle from that of `p`, `nothing`.
 """
 function atsheet(state::Computation, w::Complex, p::NamedTuple)
-    (; f) = state
-    (; γ²) = state.buffers.earth
-    C = eltype(γ²)
+    (; f, media) = state
+    C = typeof(first(media).γ²)
     target = atsheet(state, w, p.κ).κ
     t = argmin(abs2.(p.κ)) == argmin(abs2.(target)) == 2 ? 2 : 1
     κ = atsheet(p.κ) do u
         r = ((1 - u) * p.f + u * f) / f
-        bulk = map(g -> C(real(g) * r^2, imag(g) * r), (γ²[1], γ²[2]))
+        bulk = map(medium -> C(real(medium.γ²) * r^2, imag(medium.γ²) * r), media)
         return (; bulk, w = bulk[t] - ((1 - u) * p.κ[t]^2 + u * target[t]^2))
     end
     (κ === nothing || any(i -> real(conj(p.κ[i]) * κ[i]) <= 0, 1:2)) && return nothing
-    return (; f, media = state.media, Γ = sqrt(w), κ)
+    return (; f, media, Γ = sqrt(w), κ)
 end
 
 """
@@ -319,8 +314,7 @@ the frequency from those of the last point (see
 
 # Arguments
 
-- `state`: computation of the coaxial or the finite-element formulation at the frequency,
-  with the record `earth` of its buffers filled.
+- `state`: computation of the coaxial or the finite-element formulation at the frequency.
 - `previous`: the accepted points of the mode, a tuple of at most two. Each is the sample at
   its root, the frequency `f` \\[Hz\\], the `media`, `Γ` \\[1/m\\] and the transverse
   wavenumbers `κ` \\[1/m\\] of the air and the earth, with the current vector `q` and the
@@ -339,8 +333,7 @@ function predictor end
 
 function predictor(state::Computation, ::Tuple{}, eigenpairs::Eigen, mode::Integer)
     C = eltype(eigenpairs.values)
-    (; γ²) = state.buffers.earth
-    bulk = (γ²[1], γ²[2])
+    bulk = map(medium -> medium.γ², state.media)
     λ⁰ = eigenpairs.values[mode]
     # From Γx = 0 around the branch point of the air, then out of its loop, each piece of the
     # last leg spanning a factor of two of the distance from the loop.
@@ -373,7 +366,7 @@ end
 function predictor(state::Computation, (p₁, p₂)::NTuple{2, Any}, eigenpairs::Eigen,
         mode::Integer)
     (; f) = state
-    (; γ²) = state.buffers.earth
+    γ² = map(medium -> medium.γ², state.media)
     a = clamp((f - p₂.f) / (p₂.f - p₁.f), -one(f), one(f))
     back = p₁.q .* (dot(p₂.q, p₂.q) / dot(p₂.q, p₁.q))
     λ⁰ = eigenpairs.values[mode]
@@ -475,7 +468,7 @@ function phase!(state::Computation{
     Γ, Ti = view(roots.Γ, :, k), view(roots.Ti,:,:,k)
     # A mode that the loop did not accept has NaN, which fails the test.
     all(g -> real(g) > 0 && imag(g) > 0, Γ) || return nothing
-    γ₂² = buffers.earth.γ²[2]
+    γ₂² = last(state.media).γ²
     for mode in eachindex(Γ)
         q = view(Ti, :, mode)
         -imag(Γ[mode]^2 / γ₂²) > 2.5 && abs(sum(q)) > 1e-6 * norm(q) && return nothing
@@ -547,7 +540,8 @@ function Computation(problem::LineParametersProblem{T}, input,
     # its root, the frequency, the media, Γ and the transverse wavenumbers of the air and the
     # earth, with its current vector and the eigenvalue of `Y Z` of the mode. A mode that the
     # loop did not accept at a frequency restarts at the next.
-    media = (first(problem.earth.layers), buffers.earth.equivalent[1])
+    media = formulation.equivalent_earth(problem.earth, formulation.earth_properties,
+        first(problem.frequencies))
     P = @NamedTuple{f::T, media::typeof(media), Γ::C, κ::NTuple{2, C}, q::Vector{C}, λ::C}
     # The real basis of the discrete Fourier transform, the cosines and the sines: the current
     # vectors of the modes of a transposed line. Each order j has its cosine, and its sine

@@ -56,13 +56,30 @@
         model = Engine.EarthProperties.Formula(Val(:bottommost))
         upper = EarthLayer(100.0, 10.0, 1.0, 5.0)
         lower = EarthLayer(1000.0, 5.0, 1.0)
-        @test model((upper, lower), 50.0) === EquivalentEarthLayer(1000.0, 5.0, 1.0)
-        @test model((lower,), 50.0) === EquivalentEarthLayer(1000.0, 5.0, 1.0)
+        @test model((upper, lower), 50.0) === Engine.Medium(1000.0, 5.0, 1.0, 50.0)
+        @test model((lower,), 50.0) === Engine.Medium(1000.0, 5.0, 1.0, 50.0)
+    end
+
+    @testset "a computed medium takes any resistivity but NaN" begin
+        @test Engine.Medium(-393, 333 // 2, 1, 50) ===
+              Engine.Medium{Float64}(-393.0, 166.5, 1.0, 50.0)
+        @test Engine.Medium(Inf, 1.0, 1.0, 50.0).rho == Inf
+        @test Engine.Medium(52.4, -300334.5, 1.0, 50.0).eps_r == -300334.5
+        @test_throws "Medium.rho must not be NaN" Engine.Medium(
+            NaN, 1.0, 1.0, 50.0)
+        @test_throws "Medium.eps_r must be finite" Engine.Medium(
+            100.0, Inf, 1.0, 50.0)
+        @test_throws "Medium.eps_r must be finite" Engine.Medium(
+            100.0, NaN, 1.0, 50.0)
+        @test_throws "Medium.mu_r must be positive and finite" Engine.Medium(
+            100.0, 1.0, 0.0, 50.0)
+        @test_throws "Medium.mu_r must be positive and finite" Engine.Medium(
+            100.0, 1.0, Inf, 50.0)
     end
 
     @testset "a computed medium takes the admittivity of a layer of the same numbers" begin
         s = complex(0.0, 2π * 1.0e6)
-        @test (@inferred Engine.admittivity(EquivalentEarthLayer(100.0, 15.0, 1.0), s)) ===
+        @test (@inferred Engine.Medium(100.0, 15.0, 1.0, 1.0e6)).ŷ ===
               (@inferred Engine.admittivity(EarthLayer(100.0, 15.0, 1.0), s))
     end
 
@@ -453,7 +470,7 @@
             (:xue2021, 1000000.0, 91.43603911709877, 55.504199487018646))
             formula = Engine.EarthProperties.Formula(Val(id))
             value = formula(layers, f)
-            @test value isa EquivalentEarthLayer{Float64}
+            @test value isa Engine.Medium{Float64}
             @test value.rho ≈ ρ rtol = 2.0e-13
             @test value.eps_r ≈ ε_r rtol = 2.0e-13
         end

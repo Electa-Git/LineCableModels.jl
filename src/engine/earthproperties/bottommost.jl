@@ -22,7 +22,7 @@ For one layer, the model is the identity.
 
 # Callables
 
-`formula(layers, f)` returns the last of `layers` as an [`EquivalentEarthLayer`](@ref).
+`formula(layers, f)` returns the last of `layers` as a [`Medium`](@ref).
 
 - `layers`: the layers below the air, as described by the law at `f`.
 - `f`: frequency \\[Hz\\].
@@ -34,5 +34,5 @@ defaults(::Type{Formula{:bottommost}}) = (;)
 function (::Formula{:bottommost})(layers::Tuple{Vararg{EarthLayer{T}}}, f::T) where {T <:
                                                                                      Real}
     deepest = last(layers)
-    return EquivalentEarthLayer{T}(deepest.rho, deepest.eps_r, deepest.mu_r)
+    return Medium{T}(deepest.rho, deepest.eps_r, deepest.mu_r, f)
 end

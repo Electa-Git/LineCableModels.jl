@@ -68,8 +68,8 @@ end
 # The diagonal takes y_ii = 0 and H_ii = 2h_i, and D_ii = 0 gives Λ_ii.
 function (f::Formula{:wise1948})(::Val{:P}, i, j, buffers, input, sample, s)
     ε₁ = ε₀ * sample.media[1].eps_r
-    ŷ₁ = buffers.earth.ŷ[1]
-    ŷ₂ = buffers.earth.ŷ[2]
+    ŷ₁ = sample.media[1].ŷ
+    ŷ₂ = sample.media[2].ŷ
     κ₁² = s * μ₀ * ŷ₁
     κ₂² = s * μ₀ * ŷ₂
     r_i = input.radius[i]

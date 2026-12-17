@@ -191,11 +191,11 @@ eigendecomposition at the root are those of the last evaluation, which stay in t
 function root(state::Computation{<:Any, T}, start::NamedTuple; rtol,
         max_evals) where {T <: Real}
     (; f, media) = start
-    (; M, search, earth) = state.buffers
+    (; M, search) = state.buffers
     (; eigen, direction, index) = search
     Z₀, _, P₀ = regular!(state, f, media)
     scale(v, Γ) = norm(Z₀ * v) + abs2(Γ) * norm(P₀ * v)
-    bulk = (earth.γ²[1], earth.γ²[2])
+    bulk = map(medium -> medium.γ², media)
     direction .= start.q ./ norm(start.q)
     trial = point = (; f, media, start.Γ, start.κ)
     before, miss, converged, evaluations = nothing, T(Inf), false, 0
@@ -318,7 +318,6 @@ function step!(state::Computation{<:Any, T}, mode::Integer, f::Real, media,
         depth::Integer) where {T <: Real}
     (; problem, formulation, buffers, options, trace, eigentracking) = state
     (; previous) = eigentracking
-    (; earth) = buffers
     (; rtol, step_rtol, max_evals, max_halvings) = options
     C = Complex{T}
     k = state.k
@@ -344,7 +343,7 @@ function step!(state::Computation{<:Any, T}, mode::Integer, f::Real, media,
             init = zeros(C, length(q), 0))
         if (isempty(previous[mode]) ||
             abs(Γ² - start.Γ^2) <=
-            step_rtol * min(abs(start.Γ^2 - earth.γ²[1]), abs(start.Γ^2 - earth.γ²[2])) &&
+            step_rtol * minimum(medium -> abs(start.Γ^2 - medium.γ²), media) &&
             norm(q - start.q, Inf) <= step_rtol * norm(start.q, Inf)) &&
            norm(q - V * (V \ q), Inf) > sqrt(rtol) * norm(q, Inf)
             point = found.point
@@ -363,12 +362,9 @@ function step!(state::Computation{<:Any, T}, mode::Integer, f::Real, media,
     end
     (isempty(previous[mode]) || depth >= max_halvings) && return false
     middle = sqrt(last(previous[mode]).f * f)
-    layers = problem.earth.layers
     step!(state, mode, middle,
-        (first(layers),
-            formulation.equivalent_earth(
-                map(layer -> formulation.earth_properties(layer, middle), Base.tail(layers)),
-                middle)), depth + 1) || return false
+        formulation.equivalent_earth(problem.earth, formulation.earth_properties, middle),
+        depth + 1) || return false
     return step!(state, mode, f, media, depth + 1)
 end
 
@@ -410,7 +406,8 @@ function step!(state::Computation{
         trace.halvings[:, k] .= 0
     end
     accepted = roots!(state, Γx(formulation), problem.frequencies[k],
-        (first(problem.earth.layers), buffers.earth.equivalent[k]))
+        formulation.equivalent_earth(problem.earth, formulation.earth_properties,
+            problem.frequencies[k]))
     options.trace && (trace.accepted[:, k] .= accepted)
     for mode in eachindex(accepted)
         accepted[mode] || continue
