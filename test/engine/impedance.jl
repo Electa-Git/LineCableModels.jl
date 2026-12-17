@@ -74,10 +74,12 @@ using IntervalArithmetic: interval, in_interval, inf, sup
     @testset "the magnetic term across the layers" begin
         for (part, f, term) in terms
             r_in, r_ex, μ_r = layers[part]
-            @test isapprox(ametani(r_in, r_ex, im * (2π * f) * (μ₀ * μ_r)), term;
+            s = im * (2π * f)
+            @test isapprox(ametani(r_in, r_ex, 1.0e-9 + s, s * (μ₀ * μ_r), s), term;
                 rtol = 1.0e-13)
         end
-        @test iszero(ametani(10.5e-3, 10.5e-3, im * (2π * 50.0) * (μ₀ * 1.0)))
+        s = im * (2π * 50.0)
+        @test iszero(ametani(10.5e-3, 10.5e-3, 1.0e-9 + s, s * μ₀, s))
     end
 
     @testset "the impedances are inferred" begin
@@ -86,7 +88,7 @@ using IntervalArithmetic: interval, in_interval, inf, sup
         ŷ, ẑ = complex(inv(ρ)), s * (μ₀ * μ_r)
         @test @inferred(schelkunoff(r_in, r_ex, ŷ, ẑ)).outer isa ComplexF64
         r_in, r_ex, μ_r = layers["insulation"]
-        @test @inferred(ametani(r_in, r_ex, s * (μ₀ * μ_r))) isa ComplexF64
+        @test @inferred(ametani(r_in, r_ex, ŷ, s * (μ₀ * μ_r), s)) isa ComplexF64
     end
 
     # With SpecialFunctions 2.9.1 on Julia 1.12.7, the bounds below hold against the surfaces at

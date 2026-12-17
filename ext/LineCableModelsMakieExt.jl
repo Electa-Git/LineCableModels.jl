@@ -37,6 +37,7 @@ module LineCableModelsMakieExt
 using DocStringExtensions: TYPEDSIGNATURES
 using Makie: Makie, Poly, Axis, PlotSpec
 using GeometryBasics: Point2d, Polygon
+using AbstractTrees: PostOrderDFS
 using LineCableModels.Commons: nominal
 using LineCableModels.Materials: Material
 import LineCableModels.BaseGeometry: draw
@@ -239,8 +240,9 @@ Return the `PlotSpec` of the regions of `data`, from `convert_arguments` of its 
 regions. The extent is the largest support of their cross-sections \\[m\\].
 """
 function Makie.convert_arguments(P::Type{<:Poly}, data::CableData)
-    return Makie.convert_arguments(P, data.regions,
-        maximum(placed -> nominal(support(placed.shape)), data.regions))
+    regions = [node for node in PostOrderDFS(data) if node isa CablePart]
+    return Makie.convert_arguments(P, regions,
+        maximum(placed -> nominal(support(placed.shape)), regions))
 end
 
 """

@@ -28,7 +28,7 @@ using LineCableModels.DataModel: CONDUCTOR, PerforatedShape
         # The tolerance is the one with which a design checks its own regions.
         @test [design.id
                for (design, data) in built
-               if !isapprox(sum(placed -> area(placed.shape), data.regions),
+               if !isapprox(sum(placed -> area(placed.shape), regions(data)),
             area(design.outer); rtol = sqrt(eps(float(area(design.outer)))))] ==
               String[]
     end
@@ -36,22 +36,23 @@ using LineCableModels.DataModel: CONDUCTOR, PerforatedShape
     @testset "The conductors of the data are the terminals of its design, in their order" begin
         @test [design.id
                for (design, data) in built
-               if length(data.conductors) != length(design.terminals) ||
+               if length(conductors(data)) != length(design.terminals) ||
                   [placed.source.tag
-                   for placed in data.regions
+                   for placed in regions(data)
                    if placed.source.material isa CONDUCTOR] !=
                   [row.name for row in design.terminals]] == String[]
     end
 
     @testset "A region that the data keep is a region of its design, with its cross-section and its material" begin
-        # The dielectric regions of the data follow the regions of its design in their
-        # order. Each is a region of the design with its tag, its cross-section and its
+        # The dielectric regions of each cable of the data follow the regions of its design in
+        # their order. Each is a region of the design with its tag, its cross-section and its
         # material. A dielectric group gives instead one region, in the outline of the fill
         # of the group.
         violating = String[]
-        for (design, data) in built
+        for (design, data) in built, cable in nodes(data)
+
             k = 0
-            for placed in data.regions
+            for placed in cable.regions
                 placed.source.material isa CONDUCTOR && continue
                 k = findnext(
                     region -> region.source.tag == placed.source.tag &&
@@ -71,7 +72,7 @@ using LineCableModels.DataModel: CONDUCTOR, PerforatedShape
     @testset "No region of the data is declared by an Offset, and no field but its regions holds a part" begin
         @test [design.id
                for (design, data) in built
-               if any(placed -> placed.source.primitive isa Offset, data.regions)] ==
+               if any(placed -> placed.source.primitive isa Offset, regions(data))] ==
               String[]
         # The types of the fields are those of the data, each type once. An empty
         # vector of dielectric layers has the element type `Union{}`, a subtype of every

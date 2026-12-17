@@ -116,10 +116,10 @@ function strands(packing::Packing{L, T}) where {L, T <: Real}
     isempty(packing.places) && return table
     metal = Bool[]
     foreach(wire -> push!(metal, wire.source.material isa CONDUCTOR), packing.part)
-    return [merge(strand,
-                (S = Circular((strand.S::Circular{T}).r,
-                    Placement(at(centroid(strand.S::Circular{T}))...)),))
-            for (strand, at) in zip(table, packing.places[metal])]
+    return Strand{T}[merge(strand,
+                         (S = Circular((strand.S::Circular{T}).r,
+                             Placement(at(centroid(strand.S::Circular{T}))...)),))
+                     for (strand, at) in zip(table, packing.places[metal])]
 end
 boundary(packing::Packing) = boundary(packing.part)
 Base.foreach(f, packing::Packing) = foreach(f, packing.part)

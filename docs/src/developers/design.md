@@ -171,14 +171,15 @@ to a terminal.
 ### Equivalence
 
 `CableData(design)` reduces a design to its equivalent for the coaxial formulations, in one
-walk of the resolved tree. The design is the declaration and its geometry. The data list the
-regions of the equivalent cable, and the conductors, the layers and the stacks used by the
-coaxial formulations. Each list is a vector of rows, one per conductor, layer or stack.
+walk of the resolved tree. The design is the declaration and its geometry. The data are a
+cable again: its regions, its concentric tubes from the inside out, and its members, the
+cables inside its first tube. A member is a `CableData`, so that a computation on a cable is
+one method that calls itself on the members.
 
 Each terminal is reduced to one region of one material and one tube. A conductor that is not
-round is represented by Ametani's cylinder. The dielectric layers between two consecutive
-conductors form the interval of the inner one. The regions of a stack around its members
-form the interior of that stack.
+round is represented by Ametani's cylinder. Each dielectric layer is one tube, and the filler
+around the members is the first tube of the cable. The conductors of a cable are the rows of its
+matrices, those of its members first, in their order.
 
 A course of laid wires is reduced to a tube whose material has the direct-current
 resistance and the geometric mean radius of the wires. The overlength of the helix is
@@ -187,7 +188,7 @@ numbers of the conductor, its `turns`, its `flux` and its `linkage`, which
 `solenoid_correction` computes. `impedance!` adds their terms to the matrix inside the cables.
 
 `CableData(system)` places the data of each design, computed once for a design placed several
-times, and its cables are the members of one stack without a conductor. The earth-return formulas do not depend on the lay correction.
+times, and its cables are the members of data without a tube. The earth-return formulas do not depend on the lay correction.
 
 ### System
 
@@ -358,7 +359,7 @@ a parametric study, calls it per point, never the reverse. Its steps are fixed.
 
 1. `validate(options, formulation)` on the controls of the loop of the modes, and
    `validate(problem, formulation)`: `validate(problem, formula)` for each formula.
-2. `CableData(problem.system)` gives the conductors, the layers and the stacks of every cable.
+2. `CableData(problem.system)` gives the data of every cable.
    The circle of each cable and the earth layer at its center follow from them, as the earth
    formulas take them.
 3. `validate(cables, formulation)`: the formula of each earth place against the pairs of layers
@@ -389,11 +390,12 @@ state at that sample, `state(Z, Y, sample)`, on the matrices of the frequency. T
 these steps in order.
 
 1. When the frequency of the sample is not that of the state, `stepfrequency!(state, f,
-   media)`, which sets the frequency and the media of the state and fills the admittivity and
-   the impedivity of every region of the cables.
-2. In the same call, the series matrix inside each cable, by the loop recursion of the
-   surface impedances.
-3. In the same call, the potential matrix inside each cable, by the series chain of the layers.
+   media)`, which sets the frequency and the media of the state.
+2. In the same call, the series matrix inside the cables, by the loop recursion of the
+   surface impedances. `assemble!` walks the tubes of each cable and computes the
+   admittivity and the impedivity of a tube where a formula takes them.
+3. In the same call, the potential matrix inside the cables, by the same walk with the shunt
+   formula.
 4. The transverse wavenumber of each medium, the principal root of `γ² − Γ²`, when the sample
    has none.
 5. `evaluate!` of the formulation at the sample, then `impedance!` and `potential!`, which fill

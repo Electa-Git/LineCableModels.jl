@@ -27,11 +27,13 @@ otherwise.
 
 # Callables
 
-`formula(r_in, r_ex, ẑ)` returns ``z`` \\[Ω/m\\].
+`formula(r_in, r_ex, ŷ, ẑ, s)` returns ``z`` \\[Ω/m\\].
 
 - `r_in`: inner radius \\[m\\].
 - `r_ex`: outer radius \\[m\\].
+- `ŷ`: admittivity of the layer \\[S/m\\], of which ``z`` is independent.
 - `ẑ`: impedivity of the layer \\[Ω/m\\].
+- `s`: complex frequency \\[1/s\\], of which ``z`` is independent beyond ``\\hat{z}``.
 """
 Formula(::Val{:ametani1980})
 
@@ -44,7 +46,8 @@ function validate(options::FormulationOptions{<:Formula{:ametani1980}})
     return options
 end
 
-function (::Formula{:ametani1980})(r_in::T, r_ex::T, ẑ::Complex{T}) where {T <: Real}
+function (::Formula{:ametani1980})(
+        r_in::T, r_ex::T, ŷ::Complex{T}, ẑ::Complex{T}, s::Complex{T}) where {T <: Real}
     factor = ẑ / 2π
     iszero(r_in) && return zero(factor)
     return factor * log(r_ex / r_in)

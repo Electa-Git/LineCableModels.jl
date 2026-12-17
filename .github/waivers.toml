@@ -176,3 +176,27 @@ file = "src/datamodel/equivalents.jl"
 text = "conductor of cross-section `tube`, whose strands follow helices"
 kind = "misfire"
 reason = "The rule reads the verb strand (a row that strands, as a shipwreck), and the text uses the plural noun for the physical wires of a stranded conductor, whose strands follow helices."
+
+[[waiver]]
+tool = "vale"
+rule = "Project.VerbTricolon"
+file = "docs/src/developers/design.md"
+text = "its regions, its concentric tubes from the inside out"
+kind = "misfire"
+reason = "The pattern for three verbs ending in s read the possessive 'its' as a third-person verb in 'its regions, its concentric tubes from the inside out, and its members'; the sentence has one verb, 'are', and the series is three noun phrases, the fields of CableData."
+
+[[waiver]]
+tool = "vale"
+rule = "Project.VerbTricolon"
+file = "src/datamodel/equivalents.jl"
+text = "has its cross-section `S`, its `material`"
+kind = "misfire"
+reason = "The rule read 'has', 'its' and 'its' as three verbs ending in s, but the sentence has one verb, 'has', whose object lists five fields of a strand as possessive noun phrases."
+
+[[waiver]]
+tool = "vale"
+rule = "Project.VerbTricolon"
+file = "docs/build/reference.html"
+text = "row of the terminal in the terminals of its design, its label"
+kind = "misfire"
+reason = "The rule read the plural noun 'terminals' and the possessive 'its' as the verbs of three parallel clauses, but the sentence has one verb, 'contains', and its objects are the five columns of a row, all noun phrases."

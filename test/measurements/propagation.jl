@@ -222,8 +222,8 @@ end
             compute(problem, CoaxialFormulation())
         end
         # No layer lies around the screen, which is the last part of the cable.
-        @test all(isempty(last(getproperty.(CableData(design).conductors, :layers)))
-        for design in designs[1:3])
+        @test all(last(data.tubes) == last(conductors(data))
+        for data in CableData.(designs[1:3]))
         @test all(isfinite(ForwardDiff.value(part(q))) &&
                   isfinite(ForwardDiff.partials(part(q))[1])
         for Q in (results[1].Z, results[1].Y) for q in Q for part in (real, imag))
@@ -345,12 +345,13 @@ end
         input = CableData(design)
         @test all(isfinite(Measurements.uncertainty(radius))
         for radii in
-            (getproperty.(input.conductors, :r_in), getproperty.(input.conductors, :r_ex),
-            getproperty.(input.layers, :r_in), getproperty.(input.layers, :r_ex))
+            (
+            getproperty.(conductors(input), :r_in), getproperty.(conductors(input), :r_ex),
+            getproperty.(dielectrics(input), :r_in), getproperty.(dielectrics(input), :r_ex))
         for radius in radii)
         @test all(Measurements.value(r_e) == Measurements.value(r) &&
                   Measurements.uncertainty(r_e) == Measurements.uncertainty(r)
-        for r_e in getproperty.(input.conductors[1:3], :r_ex))
+        for r_e in getproperty.(conductors(input)[1:3], :r_ex))
         system = build(CableSystem, [design], [Placement(0, -1)];
             connections = [[:a => 1, :b => 2, :c => 3, :pipe => 4]], id = "pipe", line_length = 1.0)
         problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
@@ -410,7 +411,7 @@ end
                     stranded(copper; shape = Circular(a), n = (1, 6), lay = LayRatio(12),
                         boundary = Circular(R), fill = air,
                         packing = PowerDiagram())))
-            return first(LineCableModels.CableData(design).conductors).material.mu_r
+            return first(conductors(LineCableModels.CableData(design))).material.mu_r
         end
         a, R = 1.05e-3, 2.8 * 1.05e-3
         # The uncertainty is the derivative times the uncertainty of the radius. Julia
@@ -434,7 +435,7 @@ end
                     stranded(
                         copper; shape = Circular(a), n = (1, 6, 12), lay = LayRatio(12),
                         boundary = sector, fill = air)))
-            return first(LineCableModels.CableData(design).conductors).material.mu_r
+            return first(conductors(LineCableModels.CableData(design))).material.mu_r
         end
         a, R = 1.0e-3, 10.24e-3
         # The uncertainty is the derivative times the uncertainty of the radius. Julia

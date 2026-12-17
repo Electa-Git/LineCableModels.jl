@@ -331,8 +331,8 @@ end
         # The data in Float64 round the same numbers.
         rounded, exact = CableData.(designs)
         @test all(isapprox(Float64(getfield(b, name)), getfield(a, name); rtol = 1.0e-14)
-        for (a, b) in zip([rounded.conductors; rounded.layers],
-            [exact.conductors; exact.layers])
+        for (a, b) in zip([conductors(rounded); dielectrics(rounded)],
+            [conductors(exact); dielectrics(exact)])
         for name in (:r_in, :r_ex))
     end
 
@@ -699,7 +699,8 @@ end
               "Region  :jacket  Offset(0.001)  insulator, εr = 2.3"
         # The 1 kV cable of the references places three insulated sectors in an enclosure,
         # inside a neutral of 30 wires. A placed part prints below its placement, and a
-        # region of the data prints with its placement off the origin.
+        # region of the data prints with its placement off the origin. Each member of the data
+        # prints as a branch.
         span, t = deg2rad(119.0), 1.1e-3
         sector = SectorShaped(0, 10.24e-3, span, t / sind(60), 1.02e-3, Placement(0, 0))
         r_wire, r_center, r_outer = 0.79e-3, 14.36e-3, 17.25e-3
@@ -749,12 +750,15 @@ end
         @test sprint(show, MIME"text/plain"(), CableData(three)) ==
               """
               CableData "NAYCWY_3x95_30x2_5"
-              ├─ Region  :a  SectorShaped(0.0, 0.01024, 2.07694, 0.00127017, 0.00102)  conductor, ρ = 2.8264e-8, μr = 1.0
-              ├─ Region  :a_insulation  ArcPolygon of 6 curves with 1 hole  insulator, εr = 8.0
-              ├─ Region  :b  SectorShaped(0.0, 0.01024, 2.07694, 0.00127017, 0.00102) at (0.0, 0.0), φ = 2.0944  conductor, ρ = 2.8264e-8, μr = 1.0
-              ├─ Region  :b_insulation  ArcPolygon of 6 curves with 1 hole  insulator, εr = 8.0
-              ├─ Region  :c  SectorShaped(0.0, 0.01024, 2.07694, 0.00127017, 0.00102) at (0.0, 0.0), φ = 4.18879  conductor, ρ = 2.8264e-8, μr = 1.0
-              ├─ Region  :c_insulation  ArcPolygon of 6 curves with 1 hole  insulator, εr = 8.0
+              ├─ CableData "NAYCWY_3x95_30x2_5"
+              │  ├─ Region  :a  SectorShaped(0.0, 0.01024, 2.07694, 0.00127017, 0.00102)  conductor, ρ = 2.8264e-8, μr = 1.0
+              │  └─ Region  :a_insulation  ArcPolygon of 6 curves with 1 hole  insulator, εr = 8.0
+              ├─ CableData "NAYCWY_3x95_30x2_5"
+              │  ├─ Region  :b  SectorShaped(0.0, 0.01024, 2.07694, 0.00127017, 0.00102) at (0.0, 0.0), φ = 2.0944  conductor, ρ = 2.8264e-8, μr = 1.0
+              │  └─ Region  :b_insulation  ArcPolygon of 6 curves with 1 hole  insulator, εr = 8.0
+              ├─ CableData "NAYCWY_3x95_30x2_5"
+              │  ├─ Region  :c  SectorShaped(0.0, 0.01024, 2.07694, 0.00127017, 0.00102) at (0.0, 0.0), φ = 4.18879  conductor, ρ = 2.8264e-8, μr = 1.0
+              │  └─ Region  :c_insulation  ArcPolygon of 6 curves with 1 hole  insulator, εr = 8.0
               ├─ Region  :filler  Circular(0.01357) with 3 holes  insulator, εr = 8.0
               ├─ Region  :neutral  Tubular(0.01357, 0.01515)  conductor, ρ = 4.17858e-8, μr = 1.30136
               └─ Region  :jacket  Tubular(0.01515, 0.01725)  insulator, εr = 8.0"""

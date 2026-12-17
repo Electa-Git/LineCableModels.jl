@@ -62,16 +62,11 @@ constructor [`CableData`](@ref) computes this representation from the design. Th
 of this cable consists of one solid conductor and one insulation layer.
 =#
 
-# Equivalent conductors of the cable, with radii in m and resistivity in Ω·m:
+# Equivalent tubes of the cable from the inside out, with radii in m and resistivity in Ω·m:
 equivalent = CableData(design)
-conductors = [(terminal = terminal.name, r_in = row.r_in, r_ex = row.r_ex,
-                  rho = row.material.rho, mu_r = row.material.mu_r)
-              for (terminal, row) in zip(design.terminals, equivalent.conductors)] # [m], [m], [Ω·m], [dimensionless]
-
-# Dielectric layers of the equivalent cable, from the inside out:
-layers = [(r_in = layer.r_in, r_ex = layer.r_ex, eps_r = layer.material.eps_r,
-              mu_r = layer.material.mu_r)
-          for layer in equivalent.layers] # [m], [m], [dimensionless]
+tubes = [(region = region.source.tag, r_in = tube.r_in, r_ex = tube.r_ex,
+             rho = tube.material.rho, eps_r = tube.material.eps_r, mu_r = tube.material.mu_r)
+         for (region, tube) in zip(equivalent.regions, equivalent.tubes)] # [m], [m], [Ω·m], [dimensionless], [dimensionless]
 
 #=
 ## Cable system and problem definition

@@ -24,6 +24,18 @@ function LineCableModels.Commons.build(::Type{CableDesign}, id::String, assembly
         CableDesign, id, assembly)
 end
 
+# The data of a cable and of its members, each after its own members, as the rows of its
+# matrices.
+nodes(data) = [mapreduce(nodes, vcat, data.members; init = empty(data.members)); data]
+tubes(data) = mapreduce(node -> node.tubes, vcat, nodes(data))
+regions(data) = mapreduce(node -> node.regions, vcat, nodes(data))
+function conductors(data)
+    filter(tube -> tube.material isa Material{<:Any, :conductor}, tubes(data))
+end
+function dielectrics(data)
+    filter(tube -> !(tube.material isa Material{<:Any, :conductor}), tubes(data))
+end
+
 @testset "LineCableModels" begin
     # The FEM workflow sets LINECABLEMODELS_FEM to run the tests that mesh and solve, and
     # those alone. They take the reference problems. The plain run has every other file.

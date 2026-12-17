@@ -133,11 +133,12 @@ end
         return CableData(design)
     end
     axis_partials = ForwardDiff.derivative(
-        r -> reduce(vcat, [collect(row.axis) for row in input(r).stacks[2:end]]), 10.0e-3)
+        r -> reduce(vcat, [collect(LineCableModels.centroid(member))
+                           for member in input(r).members]), 10.0e-3)
     @test all(iszero, axis_partials)
     tube_partials = ForwardDiff.derivative(
         r -> [row.r_ex
-              for row in input(r).conductors[1:3]], 10.0e-3)
+              for row in conductors(input(r))[1:3]], 10.0e-3)
     @test all(==(1), tube_partials)
 end
 
@@ -194,8 +195,8 @@ end
     strand = only(LineCableModels.DataModel.strands(first(laid.tree.parts)))
     @test strand.N == 0
     @test strand.ℓ == 1
-    rho = only(CableData(laid).conductors).material.rho
-    expected = only(CableData(straight).conductors).material.rho
+    rho = only(conductors(CableData(laid))).material.rho
+    expected = only(conductors(CableData(straight))).material.rho
     @test ForwardDiff.value(rho) == ForwardDiff.value(expected)
     @test ForwardDiff.partials(rho) == ForwardDiff.partials(expected)
     @test iszero(ForwardDiff.partials(rho)[1])

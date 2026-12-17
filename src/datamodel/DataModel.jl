@@ -17,7 +17,7 @@ using ..Materials: Material
 using ..Commons: nominal, tolerance
 using SpecialFunctions: ellipe
 import AbstractTrees: children, printnode
-using AbstractTrees: print_tree
+using AbstractTrees: PostOrderDFS, print_tree
 import ..BaseGeometry: Contour, area, perimeter, centroid, support, distance, dimension,
                        draw, istangent, gmd
 using ..BaseGeometry: Placement, Segment, Arc, EllipticArc, Curve, parallel, direction,
@@ -39,6 +39,8 @@ public gmr, CONDUCTOR, equivalent_circuit, equivalent_material, equivalent_tubul
 export @design, @terminal, @at, @system, @duct, @trefoil, @flat, core, solid, filler,
        insulation, screen,
        sheath, bedding, jacket, stranded, rope, wires, tape, cores, duct, trefoil, flat
+
+Base.Experimental.@max_methods 1
 
 include("geometry.jl")
 include("contour.jl")

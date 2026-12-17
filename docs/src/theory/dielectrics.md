@@ -4,11 +4,9 @@
 CurrentModule = LineCableModels.Engine
 ```
 
-The dielectric layers between a conductor and the next conductor outward form its interval.
-A series term of the magnetic field in the interval is added to the loop impedance of the
-conductor [Ametani1980](@cite), with the relative permeability `mu_r_ins` of the interval, the
-mean of its layers weighted by ``\log(r_\mathrm{ex} / r_\mathrm{in})``. The axial field of a laid
-conductor is a separate term of the [matrix formulation](matrix.md).
+A series term of the magnetic field in each dielectric layer between a conductor and the next
+conductor outward is added to the loop impedance of the conductor [Ametani1980](@cite), with the relative permeability of the layer. The axial field of
+a laid conductor is a separate term of the [matrix formulation](matrix.md).
 
 Each layer also has an admittivity ``\hat{y}``. The potential coefficients inside the cable
 are computed from these admittivities with the shunt formula, by the series chain of the layers

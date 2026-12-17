@@ -23,16 +23,14 @@
             (; data, cables, cable) = coaxial_input(problem)
             (; bundle, kron) = initialize_buffers(Float64, system, options)
             @test cable == [1, 2] && kron.terminals == ["cable:1:core", "cable:2:core"]
-            @test getproperty.(data.conductors, :r_in) == [0.0, 0.0] &&
-                  getproperty.(data.conductors, :r_ex) == [0.0425, 0.0425]
-            @test [row.material.rho for row in data.conductors] ≈ [copper.rho, copper.rho]
-            @test [row.material.mu_r for row in data.conductors] ≈ [1, 1] &&
-                  getproperty.(data.conductors, :mu_r_ins) == [1, 1]
-            @test getproperty.(data.conductors, :r_ins_ex) ≈ [outer, outer] &&
-                  getproperty.(cables, :radius) ≈ [outer, outer]
+            @test getproperty.(conductors(data), :r_in) == [0.0, 0.0] &&
+                  getproperty.(conductors(data), :r_ex) == [0.0425, 0.0425]
+            @test [row.material.rho for row in conductors(data)] ≈ [copper.rho, copper.rho]
+            @test [row.material.mu_r for row in conductors(data)] ≈ [1, 1]
+            @test getproperty.(cables, :radius) ≈ [outer, outer]
             @test getproperty.(cables, :x) == [0.0, 1.0] &&
                   getproperty.(cables, :y) == [-1.0, -1.0]
-            @test getproperty.(data.stacks[2:end], :conductors) == [1:1, 2:2]
+            @test length.(data.members) == [1, 1]
             @test bundle.bundles == [[1], [2]] && kron.kept == [1, 2]
             @test isempty(bundle.kron.eliminated) && isempty(kron.eliminated)
         end
@@ -72,9 +70,9 @@
                 frequencies = [50.0])
             (; data, cables, cable) = coaxial_input(problem)
             (; bundle, kron) = initialize_buffers(Float64, system, options)
-            @test getproperty.(data.conductors, :r_in) ≈ [0.0, 20.5e-3, 24.5e-3]
-            @test getproperty.(data.conductors, :r_ex) ≈ [10.5e-3, 21.5e-3, 28.5e-3]
-            values = [(row.material.rho, row.material.mu_r) for row in data.conductors]
+            @test getproperty.(conductors(data), :r_in) ≈ [0.0, 20.5e-3, 24.5e-3]
+            @test getproperty.(conductors(data), :r_ex) ≈ [10.5e-3, 21.5e-3, 28.5e-3]
+            values = [(row.material.rho, row.material.mu_r) for row in conductors(data)]
             expected = [core, (copper.rho, 1.0),
                 (2.4270115498150639e-7, 5.8715848278702119)]
             @test all(isapprox(value, target; rtol = 1.0e-12)
@@ -90,25 +88,23 @@
             a = area.(laid) ./ (π * 1.5e-3^2) ./ sqrt(1 + (π / 12)^2)
             w = 6 .* (1:3) .* a ./ (1 + 6sum((1:3) .* a))
             N = inv.(24 .* r)
-            @test [row.turns for row in data.conductors] ≈
+            @test [row.turns for row in conductors(data)] ≈
                   [sum(w .* N), 0, 1 / (20 * 26.5e-3)]
-            @test [row.flux for row in data.conductors] ≈
+            @test [row.flux for row in conductors(data)] ≈
                   [sum(w .* r) / 24, 0, 26.5e-3 / 20]
-            @test [row.linkage for row in data.conductors] ≈ [
+            @test [row.linkage for row in conductors(data)] ≈ [
                 sum(w[i] * w[j] * min(r[i], r[j]) / max(r[i], r[j])
                 for i in 1:3, j in 1:3) / 24^2, 0, 1 / 20^2]
-            @test all(isone, getproperty.(data.conductors, :mu_r_ins))
-            @test getproperty.(data.conductors, :r_ins_ex) ≈ [20.5e-3, 24.5e-3, 32.5e-3]
-            @test getproperty.(data.conductors, :layers) == [1:3, 4:4, 5:5]
-            @test getproperty.(data.layers, :material) ==
+            @test indexin(conductors(data), only(data.members).tubes) == [1, 5, 7]
+            @test getproperty.(dielectrics(data), :material) ==
                   [semicon, polymer, semicon, polymer, polymer]
-            @test getproperty.(data.layers, :r_in) ≈
+            @test getproperty.(dielectrics(data), :r_in) ≈
                   [10.5e-3, 11.5e-3, 19.5e-3, 21.5e-3, 28.5e-3]
-            @test getproperty.(data.layers, :r_ex) ≈
+            @test getproperty.(dielectrics(data), :r_ex) ≈
                   [11.5e-3, 19.5e-3, 20.5e-3, 24.5e-3, 32.5e-3]
             @test only(cables).x == 0.0 && only(cables).y == -1.0
             @test only(cables).radius == support(design.outer) &&
-                  getproperty.(data.stacks[2:end], :conductors) == [1:3]
+                  length(only(data.members)) == 3
             @test bundle.kron.kept == kron.kept == [1, 2, 3]
             @test kron.terminals == ["cable:1:core", "cable:1:sheath", "cable:1:armour"]
         end
@@ -172,7 +168,7 @@
         (; bundle, kron) = initialize_buffers(Float64, two, options)
         @test bundle.kron.kept[kron.kept] == [1, 4]
         @test kron.terminals == ["cable:1:core", "cable:2:core"]
-        @test getproperty.(data.conductors, :layers) == [1:1, 2:2, 3:2, 3:3, 4:4, 5:4]
-        @test getproperty.(data.stacks[2:end], :conductors) == [1:3, 4:6]
+        @test [indexin(conductors(cable), cable.tubes) for cable in data.members] ==
+              [[1, 3, 5], [1, 3, 5]]
     end
 end

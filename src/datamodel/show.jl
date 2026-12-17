@@ -2,7 +2,7 @@
 # below it. The data of a cable print as their regions below their name.
 
 children(design::CableDesign) = design.tree.parts
-children(data::CableData) = data.regions
+children(data::CableData) = [data.members; data.regions]
 children(stack::Stack) = stack.items
 children(assembly::Assembly) = assembly.parts
 children(node::Union{Terminal, Repeat, Lay, Packing}) = (node.part,)

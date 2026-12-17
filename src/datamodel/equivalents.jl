@@ -1,3 +1,8 @@
+# A strand of a conductor is one conductive region, with its overlength `ℓ`, its turns per unit
+# length `N` and its geometric mean radius `g`.
+const Strand{T} = @NamedTuple{
+    S::AbstractShape{T}, material::Material{T, :conductor}, ℓ::T, N::T, g::T}
+
 # The annulus from the outline `inner` of the part inside a conductor to its own outline `O`.
 Tubular(inner::Circular, O::Circular) = Tubular(inner.r, O.r, O.at)
 function Tubular(inner::AbstractShape, O::AbstractShape)
@@ -28,32 +33,36 @@ function equivalent_tubular(S::AbstractShape{T}) where {T}
     return iszero(nominal(r_i)) ? Circular(r_e) : Tubular(r_i, r_e)
 end
 
-# A dielectric part of a stack around `before`, the outside of the last tube of the stack.
-# A dielectric annulus and the container of a group are their own tubes. An offset around an
-# outline other than a circle is the annulus of its thickness around `before`. Any other
-# dielectric lies in a filler and has no tube.
-equivalent_tubular(placed::CablePart, ::Any) = nothing
-function equivalent_tubular(
-        placed::CablePart{T, <:Region{T}, <:Tubular{T}}, ::Any) where {T <: Real}
-    return placed.shape
-end
+# The tube of a part whose cross-section is `S`, around `before`, the outside of the last tube.
+# An offset around an outline other than a circle is the annulus of its thickness around
+# `before`.
+equivalent_tubular(::AbstractCablePart, S::AbstractShape, ::Any) = equivalent_tubular(S)
 function equivalent_tubular(
         placed::CablePart{T, <:Region{T, <:Offset{T}}, <:PerforatedShape{T}},
-        before::Circular) where {T <: Real}
+        ::AbstractShape, before::Circular) where {T <: Real}
     return resolve(before, placed.source.primitive)
 end
-function equivalent_tubular(group::Group, ::Any)
-    container = group.fill.shape.outer
-    return Tubular(r_in(container), r_ex(container), container.at)
+function equivalent_tubular(
+        lay::Lay{T, <:CablePart{T}}, S::AbstractShape, before) where {T <: Real}
+    return equivalent_tubular(lay.part, S, before)
+end
+
+# The cross-section of the part of a terminal around `regions`: that of its one region, or its
+# outline from the region inside it.
+cross_section(placed::CablePart, ::Vector) = placed.shape
+cross_section(lay::Lay{T, <:CablePart{T}}, ::Vector) where {T <: Real} = lay.part.shape
+function cross_section(part::AbstractCablePart, regions::Vector)
+    return isempty(regions) ? boundary(part) :
+           Tubular(boundary(last(regions)), boundary(part))
 end
 
 """
 $(TYPEDSIGNATURES)
 
 Return the lumped circuit quantities, at direct current, of the conductors of one terminal
-in parallel. Their cross-sections are `S` and their materials `media`. Their overlengths
-along their helices are `ℓ`, their geometric mean radii `g` and their turns per unit length
-`N`. `tube` is the cross-section of the one conductor that represents them.
+in parallel. Each of the `strands` has its cross-section `S`, its `material`, its overlength `ℓ`
+along its helix, its turns per unit length `N` and its geometric mean radius `g`. `tube` is the
+cross-section of the one conductor that represents them.
 
 A conductor ``i`` of resistivity ``\\rho_i`` has the conductance
 ``G_i = A(S_i) / (\\rho_i \\ell_i)`` per unit length. Its share of the current is
@@ -81,20 +90,22 @@ lengthened. The strand lay of a rope member off the axis of the rope is such a h
   coefficient `alpha` \\[1/°C\\], and the `turns`, `flux` and `linkage` of
   [`solenoid_correction`](@ref), as a named tuple.
 """
-function equivalent_circuit(tube::AbstractPrimitive, S::Vector{<:AbstractShape},
-        media::Vector{<:Material}, ℓ::Vector{T}, g::Vector{T},
-        N::Vector{T}) where {T <: Real}
-    G = [area(S[i])::T / (media[i].rho * ℓ[i]) for i in eachindex(S)]
+function equivalent_circuit(
+        tube::AbstractShape, strands::Vector{Strand{T}}) where {T <: Real}
+    S = AbstractShape{T}[strand.S for strand in strands]
+    G = T[area(strand.S)::T / (strand.material.rho * strand.ℓ) for strand in strands]
     w = G ./ sum(G)
-    b = log(gmr(tube, 0))
-    gap = sum(w[i]^2 * (b - log(g[i])) for i in eachindex(S)) +
+    # The sums take the differences from a radius near `g`, the strand's where there is one,
+    # else the tube's.
+    b = log(length(S) == 1 ? only(strands).g : gmr(tube, 0)::T)
+    gap = sum(w[i]^2 * (b - log(strands[i].g)) for i in eachindex(S)) +
           2sum(
         (w[i] * w[j] * (b - log(gmd(S[i], S[j])::T))
         for i in eachindex(S) for j in (i + 1):length(S));
-        init = zero(eltype(w)))
+        init = zero(T))
     return (R = 1 / sum(G), g = exp(b - gap),
-        alpha = sum(w .* [medium.alpha for medium in media]),
-        solenoid_correction(tube, w, N, S)...)
+        alpha = sum(w[i] * strands[i].material.alpha for i in eachindex(w)),
+        solenoid_correction(tube, w, T[strand.N for strand in strands], S)...)
 end
 
 """
@@ -121,11 +132,11 @@ permeability ``\\mu``.
 - `T0`: reference temperature of the resistance \\[°C\\].
 - `alpha`: temperature coefficient of the resistance \\[1/°C\\].
 """
-function equivalent_material(
-        S::AbstractPrimitive, R::Real, g::Real, T0::Real, alpha::Real)
-    b = log(gmr(S, 0))
-    return Material(Val(:conductor), R * area(S), 1,
-        (b - log(g)) / (b - log(gmr(S, 1))), T0, alpha, 0, 90, 0, 0)
+function equivalent_material(S::AbstractShape{T}, R::Real, g::Real, T0::Real,
+        alpha::Real) where {T <: Real}
+    b = log(gmr(S, 0)::T)
+    return Material(Val(:conductor), R * area(S)::T, 1,
+        (b - log(g)) / (b - log(gmr(S, 1)::T)), T0, alpha, 0, 90, 0, 0)
 end
 
 """
@@ -210,6 +221,15 @@ function solenoid_correction(tube::AbstractShape, w::Vector{T}, N::Vector{T},
         for i in eachindex(w), j in eachindex(w)))
 end
 
+# The composite of the dielectric `regions`, each with its fraction of their area.
+function equivalent_material(regions::AbstractVector{CablePart{T}}) where {T <: Real}
+    A = T[area(placed.shape) for placed in regions]
+    return equivalent_material(
+        Union{Material{T, :insulator}, Material{T, :semicon}}[placed.source.material
+                                                              for placed in regions],
+        A ./ sum(A))
+end
+
 # The tube `tube` stands for the conductor `placed`. Its material gives it the resistance and
 # the geometric mean radius of that conductor. A conductor that is its own tube keeps its
 # material.
@@ -234,7 +254,7 @@ function CablePart(tag::Symbol, S::PerforatedShape, medium::Material)
     return CablePart(Region(tag, boundary(S), medium), S)
 end
 
-# The one region that represents a dielectric part of a stack. The regions of a group tile its
+# The one region that represents a dielectric part of a cable. The regions of a group tile its
 # container, a circle or an annulus, and are one region of their equivalent material.
 function CablePart(placed::CablePart)
     return CablePart(placed.source.tag, placed.shape, placed.source.material)
@@ -245,17 +265,13 @@ function CablePart(group::Group{T,
                                                                                           Real}
     pieces = CablePart{T}[]
     foreach(placed -> push!(pieces, placed), group)
-    A = T[area(placed.shape) for placed in pieces]
-    medium = equivalent_material(
-        Union{Material{T, :insulator}, Material{T, :semicon}}[placed.source.material
-                                                              for placed in pieces],
-        A ./ sum(A))
-    return CablePart(group.fill.source.tag, group.fill.shape.outer, medium)
+    return CablePart(group.fill.source.tag, group.fill.shape.outer,
+        equivalent_material(pieces))
 end
 function CablePart(part::AbstractCablePart)
     throw(ArgumentError(
-        "CableData forms a layer of a stack from a region or from a group in a circle or " *
-        "an annulus; a $(nameof(typeof(part))) of the stack is neither"))
+        "CableData forms a dielectric tube from a region or from a group in a circle or " *
+        "an annulus; a $(nameof(typeof(part))) is neither"))
 end
 
 # The strands of a resolved part: its conductive regions, each in the frame of the part,
@@ -264,11 +280,13 @@ function strands(placed::CablePart{T,
         <:Region{T, <:Union{AbstractPrimitive{T}, Offset{T}},
             <:Material{T, :conductor}}}) where {T <: Real}
     (; source, shape) = placed
-    return NamedTuple[(S = shape, material = source.material, ℓ = T(1), N = zero(T),
+    return Strand{T}[(S = shape, material = source.material, ℓ = T(1), N = zero(T),
         g = gmr(shape, source.material.mu_r))]
 end
-strands(::CablePart) = NamedTuple[]
-strands(stack::Stack) = mapreduce(strands, append!, stack.items; init = NamedTuple[])
+strands(::CablePart{T}) where {T <: Real} = Strand{T}[]
+function strands(stack::Stack{T}) where {T <: Real}
+    return mapreduce(strands, append!, stack.items; init = Strand{T}[])
+end
 strands(terminal::Terminal) = strands(terminal.part)
 strands(group::Group) = strands(group.contents)
 
@@ -283,15 +301,10 @@ end
 # The turns of the part are turns about its own axis. They count for a copy on the axis of
 # the repeat, and a helix about another axis only lengthens its strands.
 function strands(repeat::Repeat{T, <:AbstractVector{Placement{T}}}) where {T <: Real}
-    own, all = strands(repeat.part), NamedTuple[]
-    for at in repeat.pattern, strand in own
-
-        push!(all,
-            merge(strand,
-                (S = resolve(at, strand.S),
-                    N = iszero(nominal(distance(at))) ? strand.N::T : zero(T))))
-    end
-    return all
+    own = strands(repeat.part)
+    return Strand{T}[(S = resolve(at, S), material, ℓ,
+                         N = iszero(nominal(distance(at))) ? N : zero(T), g)
+                     for at in repeat.pattern for (; S, material, ℓ, N, g) in own]
 end
 
 # A lay over one region declares a laid conductor by that region. The resistance of the
@@ -300,7 +313,8 @@ end
 function strands(lay::Lay{T, <:CablePart{T}}) where {T <: Real}
     N = convert(T, inv(lay.helix.dir *
                        pitch(lay.helix, r_ex(equivalent_tubular(lay.part.shape)))))
-    return NamedTuple[merge(strand, (; N)) for strand in strands(lay.part)]
+    return Strand{T}[(; S, material, ℓ, N, g)
+                     for (; S, material, ℓ, g) in strands(lay.part)]
 end
 
 # A laid member follows the helix at the lay radius `r` of the centroid of its outline, and
@@ -315,9 +329,9 @@ function strands(lay::Lay{
     for (k, at) in enumerate(part.pattern), i in ((k - 1) * own + 1):(k * own)
 
         r = distance(at(c))
-        table[i] = merge(table[i],
-            (ℓ = overlength(helix, r) * table[i].ℓ::T,
-                N = inv(helix.dir * pitch(helix, r)) + table[i].N::T))
+        (; S, material, ℓ, N, g) = table[i]
+        table[i] = (; S, material, ℓ = overlength(helix, r) * ℓ,
+            N = inv(helix.dir * pitch(helix, r)) + N, g)
     end
     return table
 end

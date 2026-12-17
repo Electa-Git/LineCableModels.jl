@@ -186,19 +186,19 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
         schelkunoff = LineCableModels.Engine.InternalImpedance.Formula(Val(:schelkunoff1934))
         result = compute(problem, CoaxialFormulation(); trace = true)
         input = coaxial_input(problem).data
-        tubes = getproperty.(input.conductors, :material)
+        tubes = getproperty.(conductors(input), :material)
         centers = [complex(position...)
-                   for position in getproperty.(input.stacks[3:5], :axis)]
-        c = input.conductors[4].r_in
+                   for position in LineCableModels.centroid.(only(input.members).members)]
+        c = conductors(input)[4].r_in
         for (k, f) in enumerate(problem.frequencies)
             s = im * (2π * f)
             ŷ = [LineCableModels.admittivity(tube.rho, tube.eps_r, s) for tube in tubes]
-            bore = schelkunoff(c, input.conductors[4].r_ex, ŷ[4],
+            bore = schelkunoff(c, conductors(input)[4].r_ex, ŷ[4],
                 s * (LineCableModels.μ₀ * tubes[4].mu_r)).inner
             expected = [bore + (i == j ?
-                         schelkunoff(0.0, input.conductors[i].r_ex, ŷ[i],
+                         schelkunoff(0.0, conductors(input)[i].r_ex, ŷ[i],
                             s * (LineCableModels.μ₀ * tubes[i].mu_r)).outer +
-                         s * LineCableModels.μ₀ / 2π * log(c / input.conductors[i].r_ex) :
+                         s * LineCableModels.μ₀ / 2π * log(c / conductors(input)[i].r_ex) :
                          s * LineCableModels.μ₀ / 2π *
                          log(c / abs(centers[i] - centers[j])))
                         for i in 1:3, j in 1:3]
@@ -272,7 +272,7 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
         @test size(interior_result(
             [on_member], [Placement(0, -1)], [[:a => 1, :b => 2, :pipe => 3]]).Z) ==
               (3, 3, 4)
-        @test_throws ArgumentError("the conductor cable:1:a, of radius 0.005 m at 0.025 m from the axis, touches its bore cable:1:pipe, of inner radius 0.03 m: the expansions about the axes diverge above order 0; `order = 0` in the insulation-impedance formula and in the shunt formula computes them") interior_result(
+        @test_throws ArgumentError("the conductor cable:1:a, of radius 0.005 m at 0.025 m from the axis, touches its bore cable:1:pipe, of inner radius 0.03 m: the expansions about their axes diverge above order 0; `order = 0` in the insulation-impedance formula and in the shunt formula computes them") interior_result(
             [on_bore], [Placement(0, -1)], [single]; order = 20)
         @test_throws ArgumentError("the conductor cable:1:a, of radius 0.005 m, touches the conductor cable:1:b, of radius 0.005 m, at 0.01 m between their axes in the interior of cable:1:pipe: the expansions about their axes diverge above order 0; `order = 0` in the insulation-impedance formula and in the shunt formula computes them") interior_result(
             [on_member], [Placement(0, -1)], [[:a => 1, :b => 2, :pipe => 3]]; order = 20)
@@ -348,8 +348,7 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
                     connections = [[:a => 1, :b => 2, :c => 3]], id = "interior", line_length = 1.0),
                 homogeneous(rho = 100.0, eps_r = 10.0); frequencies = [50.0])
             (; data, cables) = coaxial_input(problem)
-            @test length(cables) == 3 && length(data.stacks) == 4
-            @test first(data.stacks).members == [2, 3, 4]
+            @test length(cables) == 3 && length.(data.members) == [1, 1, 1]
             result = interior_result([design], [Placement(0, -1)], [[
                 :a => 1, :b => 2, :c => 3]])
             apart = interior_result(
@@ -405,7 +404,8 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
               all(iszero, result.trace.Pin[1, 2:3, :])
         # The earth terms between two cores are those of the earth formulas between their
         # axes. The mutual terms of Papadopoulos read the axes alone, so wires on the axes of
-        # the cores have the same. Measured: 2.4e-16 for Zg and 1.4e-16 for Pg.
+        # the cores have the same. An axis 1 m deep is known within 1.1e-16 m, which is 1e-14 of
+        # the distance between two axes. Measured: 1.7e-15 for Zg and 1.0e-15 for Pg.
         earth = (earth_impedance = :papadopoulos2010, earth_admittance = :papadopoulos2010)
         cores = interior_result([design], [Placement(0, -1)],
             [[:phase_a => 1, :phase_b => 2, :phase_c => 3]]; earth...)
@@ -416,8 +416,8 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
             [Placement(c * cos(φ), -1 + c * sin(φ)) for φ in (0, 2π / 3, 4π / 3)],
             [[:a => 1], [:b => 2], [:c => 3]]; earth...)
         for j in 1:3, i in 1:(j - 1), k in 1:4
-            @test isapprox(cores.trace.Zg[i, j, k], wires.trace.Zg[i, j, k]; rtol = 1.0e-15)
-            @test isapprox(cores.trace.Pg[i, j, k], wires.trace.Pg[i, j, k]; rtol = 1.0e-15)
+            @test isapprox(cores.trace.Zg[i, j, k], wires.trace.Zg[i, j, k]; rtol = 1.0e-14)
+            @test isapprox(cores.trace.Pg[i, j, k], wires.trace.Pg[i, j, k]; rtol = 1.0e-14)
         end
     end
 
@@ -460,10 +460,10 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
             build(CableSystem, [nested], [Placement(0, -1)]; connections = [connections],
                 id = "nested", line_length = 1.0), homogeneous(rho = 100.0, eps_r = 10.0);
             frequencies = [50.0])
-        stacks = coaxial_input(problem).data.stacks[2:end]
-        @test getproperty.(stacks, :enclosed) == [1:6, 1:3, 1:1, 2:2, 4:5]
-        @test getproperty.(stacks, :members) == [[3, 6], [4, 5], Int[], Int[], Int[]]
-        @test getproperty.(stacks, :conductors) == [6:6, 3:3, 1:1, 2:2, 4:5]
+        cable = only(coaxial_input(problem).data.members)
+        @test length(cable) == 6 && length.(cable.members) == [3, 2]
+        @test length.(first(cable.members).members) == [1, 1]
+        @test isempty(last(cable.members).members)
     end
 
     # A pipe-type cable of three cores is a member of a larger pipe, off its axis. Inside

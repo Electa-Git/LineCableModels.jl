@@ -2,7 +2,7 @@
 $(TYPEDSIGNATURES)
 
 Write into `Zin` the series impedances inside the cables, conductor by conductor, by the
-loop recursion of Ametani. In each concentric stack, the current of a conductor returns
+loop recursion of Ametani. In each cable, the current of a conductor returns
 through the conductor outside it, from the outermost conductor inward. Conductor ``k`` has
 the loop impedance
 
@@ -11,11 +11,11 @@ z_k = z_{\\mathrm{outer}, k} + z_{\\mathrm{inner}, k + 1} + z_{\\mathrm{insulati
 ```
 
 where ``z_{\\mathrm{outer}, k}`` is the outer surface impedance of conductor ``k`` and
-``z_{\\mathrm{insulation}, k}`` is the term of its dielectric interval. The inner surface
-impedance of the next conductor outward is ``z_{\\mathrm{inner}, k + 1}``, zero for the
-outermost conductor. With the conductors of the stack numbered ``1, \\ldots, n`` from the
-inside out, the entries follow from the loop impedances and the transfer impedances
-``z_{\\mathrm{transfer}, k}``:
+``z_{\\mathrm{insulation}, k}`` is the sum of the terms of the dielectric layers between it
+and the next conductor outward. The inner surface impedance of the next conductor outward is
+``z_{\\mathrm{inner}, k + 1}``, zero for the outermost conductor. With the conductors of the
+cable numbered ``1, \\ldots, n`` from the inside out, the entries follow from the loop
+impedances and the transfer impedances ``z_{\\mathrm{transfer}, k}``:
 
 ```math
 Z_{\\mathrm{in}, ij} = \\sum_{k = \\max(i, j)}^{n}
@@ -37,7 +37,7 @@ With its turns ``N_i``, its flux ``\\Phi_i`` and its linkage ``\\Lambda_i`` from
 for each conductor ``j`` inside ``i``. The term leaves out the eddy currents of that field in
 solid metal and the flux along wires of magnetic metal.
 
-In a stack whose bore contains members, their loops are added, and each loop of its chain
+In a cable whose bore contains members, their loops are added, and each loop of its chain
 also includes the currents of the members. Inside such a loop, the conductors begin at the
 first conductor of the first member. Between the conductors of the members ``m`` and ``m'``,
 each with its members' conductors, the entries are increased by
@@ -49,84 +49,127 @@ z_{mm'} = z_\\mathrm{insulation}(d_{mm'}, c) + \\sum_l z_{\\mathrm{insulation}, 
 
 where ``c`` is the outer radius of the filler, the region around the members, and ``\\hat{z}_f``
 its impedivity \\[Ω/m\\]. The radius ``d_{mm'}`` is the distance between the axes of two
-members, and ``d_{mm}`` is the outer radius of the interval of ``m``. The sum runs over the
+members, and ``d_{mm}`` is the outer radius of ``m``. The sum runs over the
 annuli between the filler and the bore ``\\beta``, whose inner surface impedance at order 0 is
 ``z_{\\mathrm{inner}, \\beta}``.
 
 The image matrix ``A`` contains the fields reflected by the members and the bore at the
 orders 1 to the option `order` of the insulation-impedance formula [Hoidalen2025](@cite). It
-is the value of the [`Proximity`](@ref) of the stack, computed by [`evaluate!`](@ref). At order
+is the value of the [`Proximity`](@ref) of the cable, computed by [`evaluate!`](@ref). At order
 0 it is zero.
 
 # Arguments
 
 - `internal`: formula of the surface impedances of each conductor.
-- `insulation`: formula of the term of each dielectric interval.
+- `insulation`: formula of the term of each dielectric layer.
 - `Zin`: destination matrix of internal impedances \\[Ω/m\\].
-- `buffers`: computation arrays, with the admittivity and the impedivity of the cable regions and
-  the [`Proximity`](@ref) of each stack.
-- `data`: [`CableData`](@ref) of the system.
-- `s`: complex frequency, `j 2π f`, in \\[1/s\\].
+- `state`: computation at the frequency.
 
 # Returns
 
 - `Zin`, its entries in \\[Ω/m\\].
 """
 function impedance!(internal::InternalImpedance.Formula,
-        insulation::InsulationImpedance.Formula, Zin::AbstractMatrix{Complex{T}}, buffers,
-        data::CableData{T}, s::Complex{T}) where {T <: Real}
-    (; conductor, dielectric) = buffers
-    (; conductors, layers, stacks) = data
-    fill!(Zin, zero(Complex{T}))
-    for (a, stack) in enumerate(stacks)
-        isempty(stack.conductors) && continue
-        # The loops of the chain carry the currents of its members, whose conductors precede
-        # the chain's from the first conductor of its first member.
-        start = first(stack.enclosed)
-        inside = zero(Complex{T})
-        for i in reverse(stack.conductors)
-            (; r_in, r_ex, r_ins_ex) = conductors[i]
-            surfaces = internal(r_in, r_ex, conductor.ŷ[i], conductor.ẑ[i])
-            term = insulation(r_ex, r_ins_ex, buffers.insulation.ẑ[i])
-            loop = surfaces.outer + inside + term
-            for row in start:(i - 1), column in start:(i - 1)
+        insulation::InsulationImpedance.Formula, Zin::AbstractMatrix, state)
+    (; buffers, input) = state
+    s = eltype(Zin)(im * (2 * π * state.f))
+    Zin .= (s * μ₀ * π) .* buffers.solenoid
+    return assemble!(
+        Zin, internal, insulation, input.data, buffers.proximity.Z, s * μ₀, state)
+end
 
-                Zin[row, column] += loop - 2 * surfaces.transfer
-            end
-            for row in start:(i - 1)
-                Zin[i, row] += loop - surfaces.transfer
-                Zin[row, i] += loop - surfaces.transfer
-            end
-            Zin[i, i] += loop + s * μ₀ * π * conductors[i].linkage
-            # The axial field of a helix crosses every conductor inside it.
-            for row in start:(i - 1)
-                axial = s * μ₀ * π * conductors[i].turns * conductors[row].flux
-                Zin[i, row] += axial
-                Zin[row, i] += axial
-            end
-            inside = surfaces.inner
-        end
-        isempty(stack.members) && continue
-        # The members' outermost loops and their returned fields, in the bore of the chain.
-        f = first(stack.interior)
-        c = layers[f].r_ex
-        z_1 = dielectric.ẑ[f] / 2π
-        shell = inside + sum(
-            insulation(layers[l].r_in, layers[l].r_ex, dielectric.ẑ[l])
-            for l in stack.interior[2:end]; init = zero(Complex{T}))
-        (; d) = buffers.proximity.Z[a]
-        A = evaluate!(
-            buffers.proximity.Z[a], (internal, insulation), buffers, data, s)
-        for (κ, n) in enumerate(stack.members), (β, m) in enumerate(stack.members)
+"""
+$(TYPEDSIGNATURES)
 
-            term = insulation(d[β, κ], c, dielectric.ẑ[f]) + shell + z_1 * A[β, κ]
-            for column in stacks[n].enclosed, row in stacks[m].enclosed
+Write into `Pin` the potential coefficients inside the cables, conductor by conductor, by
+the formula `Formula{:series}`, whose equations are in the docstring of
+[`Formula(Val(:series))`](@ref LineCableModels.Engine.Shunt.Formula(::Val{:series})).
 
-                Zin[row, column] += term
-            end
+# Arguments
+
+- `shunt`: annular dielectric series-chain formula.
+- `Pin`: destination matrix of potential coefficients \\[m/F\\].
+- `state`: computation at the frequency.
+
+# Returns
+
+- `Pin`, its entries in \\[m/F\\].
+"""
+function potential!(shunt::Shunt.Formula{:series}, Pin::AbstractMatrix, state)
+    (; buffers, input) = state
+    # The surfaces of a conductor are at one potential.
+    none = zero(eltype(Pin))
+    conductor = Returns((inner = none, outer = none, transfer = none))
+    return assemble!(fill!(Pin, none), conductor, shunt, input.data, buffers.proximity.P,
+        eltype(Pin)(im * (2 * π * state.f)) * μ₀, state)
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Add to `M` the terms of the tubes of `cable` and of its members: the impedances \\[Ω/m\\], or
+the potential coefficients \\[m/F\\]. The field in a tube is that of the current or the charge
+of every conductor inside it, so the term of the tube is added to all their entries. The
+members of the cable are the first rows of `M`, in their order, and its own conductors follow
+from the inside out.
+
+# Arguments
+
+- `M`: destination matrix, one row and one column per conductor.
+- `conductor`: formula of the surface terms of a conductor, the internal impedance, or zeros for
+  the potential coefficients.
+- `dielectric`: formula of a dielectric layer, the insulation impedance or the shunt.
+- `cable`: the cable or the system.
+- `proximity`: proximity effect in the filler of the cable.
+- `around`: impedivity of the medium around the cable \\[Ω/m\\].
+- `state`: computation at the frequency.
+
+# Returns
+
+- `M`, in the unit of the quantity.
+"""
+function assemble!(M::AbstractMatrix, conductor::F,
+        dielectric::Union{InsulationImpedance.Formula, Shunt.Formula}, cable::CableData,
+        proximity::Proximity, around::Complex, state) where {F}
+    (; tubes, members) = cable
+    s = typeof(around)(im * (2 * π * state.f))
+    i = size(M, 1)
+    for (; r_in, r_ex, material) in Iterators.reverse(tubes)
+        ŷ, ẑ = admittivity(state, material), s * (μ₀ * material.mu_r)
+        if material isa CONDUCTOR
+            (; inner, outer, transfer) = conductor(r_in, r_ex, ŷ, ẑ)
+            @views M[1:i, 1:i] .+= outer
+            i -= 1
+            @views M[1:i, i + 1] .-= transfer
+            @views M[i + 1, 1:i] .-= transfer
+            @views M[1:i, 1:i] .+= inner - 2transfer
+        else
+            @views M[1:i, 1:i] .+= dielectric(r_in, r_ex, ŷ, ẑ, s)
         end
     end
-    return Zin
+    ẑ_f = isempty(tubes) ? around : s * (μ₀ * first(tubes).material.mu_r)
+    k = 0
+    for (member, inside) in zip(members, proximity.members)
+        own = (k + 1):(k += length(member))
+        assemble!(view(M, own, own), conductor, dielectric, member, inside, ẑ_f, state)
+    end
+    (isempty(tubes) || isempty(members)) && return M
+    # The gap between each pair of members and the bore, and the fields that the bodies reflect.
+    A = evaluate!(proximity, conductor, dielectric, cable, around, state)
+    ŷ_f = admittivity(state, first(tubes).material)
+    z = dielectric(1, ŷ_f, ẑ_f, s)
+    l = 0
+    for (κ, source) in enumerate(members)
+        columns = (l + 1):(l += length(source))
+        k = 0
+        for (β, member) in enumerate(members)
+            rows = (k + 1):(k += length(member))
+            @views M[rows, columns] .+= z * A[β, κ] +
+                                        dielectric(
+                proximity.d[β, κ], first(tubes).r_ex, ŷ_f, ẑ_f, s)
+        end
+    end
+    return M
 end
 
 """

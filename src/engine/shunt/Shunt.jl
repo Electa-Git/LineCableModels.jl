@@ -12,9 +12,6 @@ using DocStringExtensions: TYPEDEF, TYPEDFIELDS, TYPEDSIGNATURES
 import ...Commons: defaults, validate
 using ...Commons: FormulationOptions
 using ..Engine: AbstractShunt
-import ..Engine: potential!
-using ..Engine: evaluate!
-using ...DataModel: CableData
 
 export Formula, FORMULAS
 

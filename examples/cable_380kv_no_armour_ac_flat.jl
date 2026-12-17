@@ -120,25 +120,19 @@ which increases their resistance per unit length of cable. The equivalent tube o
 then has a resistivity higher than that of copper, and its relative permeability
 reproduces the geometric mean radius of the central wire and the rectangular strands.
 
-The dielectric layers between the core and the sheath form the insulation interval of the
-core. The semicon screens are included in this interval as dielectrics with a relative
-permittivity of 1000. Due to this high permittivity, their contribution to the potential
-coefficient of the interval is small compared to that of the XLPE.
+Each dielectric layer between the core and the sheath is a tube of its own. The semicon screens
+are dielectrics with a relative permittivity of 1000. Due to this high permittivity, their
+contribution to the potential coefficient of the core is small compared to that of the XLPE.
 =#
 
-# Equivalent conductors of the cable, with radii in m and resistivity in Ω·m:
+# Equivalent tubes of the cable from the inside out, with radii in m and resistivity in Ω·m:
 equivalent = CableData(design)
-conductors = [(terminal = terminal.name, r_in = row.r_in, r_ex = row.r_ex,
-                  rho = row.material.rho, mu_r = row.material.mu_r)
-              for (terminal, row) in zip(design.terminals, equivalent.conductors)] # [m], [m], [Ω·m], [dimensionless]
-
-# Dielectric layers of the equivalent cable, from the inside out:
-layers = [(r_in = layer.r_in, r_ex = layer.r_ex, eps_r = layer.material.eps_r,
-              mu_r = layer.material.mu_r)
-          for layer in equivalent.layers] # [m], [m], [dimensionless]
+tubes = [(region = region.source.tag, r_in = tube.r_in, r_ex = tube.r_ex,
+             rho = tube.material.rho, eps_r = tube.material.eps_r, mu_r = tube.material.mu_r)
+         for (region, tube) in zip(equivalent.regions, equivalent.tubes)] # [m], [m], [Ω·m], [dimensionless], [dimensionless]
 
 # Ratio of the core equivalent resistivity to the copper resistivity:
-first(conductors).rho / core_metal.rho
+first(tubes).rho / core_metal.rho
 
 #=
 ## Three-phase system in flat formation
@@ -172,9 +166,9 @@ The layers of the core are laid in one direction, so that their turns add. The s
 lay, and its three quantities are zero.
 =#
 
-# Turns, axial flux and linkage of the core and the sheath:
-[(terminal = terminal.name, turns = row.turns, flux = row.flux, linkage = row.linkage)
- for (terminal, row) in zip(design.terminals, equivalent.conductors)] # [1/m], [m], [dimensionless]
+# Turns, axial flux and linkage of each tube, zero for a dielectric:
+[(region = region.source.tag, turns = tube.turns, flux = tube.flux, linkage = tube.linkage)
+ for (region, tube) in zip(equivalent.regions, equivalent.tubes)] # [1/m], [m], [dimensionless]
 
 #=
 ## Line parameters at power frequency

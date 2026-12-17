@@ -18,8 +18,9 @@ using ..Commons: AbstractFormulation, AbstractBackend, FormulationOptions,
                  ComputationOptions
 using ..Materials: Material
 using ..Earth: EarthLayer, EarthModel
-using ..BaseGeometry: Placement, support, istangent
-using ..DataModel: CableSystem, Circular, CableData
+using ..BaseGeometry: Placement, support, istangent, centroid
+using ..DataModel: CableSystem, Circular, CableData, CONDUCTOR,
+                   solenoid_correction
 using FastLapackInterface: EigenWs
 using IntervalSets: ClosedInterval
 using LinearAlgebra: BlasFloat, BlasInt, Diagonal, Eigen, Hermitian, I, LAPACK, LU,
@@ -381,9 +382,9 @@ include("modes/Modes.jl")
 include("formulation.jl")
 include("backends.jl")
 include("result.jl")
+include("compute.jl")
 include("proximity.jl")
 include("assembly.jl")
-include("compute.jl")
 include("modal.jl")
 include("eigentracking.jl")
 

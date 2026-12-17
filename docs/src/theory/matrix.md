@@ -151,7 +151,7 @@ Inversion applies to the full sum. In general, independently inverting the local
 
 In the coaxial formulation, the local blocks ``\mathbf B_j`` and ``\mathbf D_j`` of each
 cable are computed by two methods. The surface impedances of the conductors and the magnetic
-terms of the dielectric intervals are assembled into ``\mathbf B_j`` by the loop recursion.
+terms of the dielectric layers are assembled into ``\mathbf B_j`` by the loop recursion.
 ``\mathbf D_j`` is computed with the formula
 [`:series`](@ref LineCableModels.Engine.Shunt.Formula(::Val{:series})), by the series chain
 of the potential coefficients of the layers. ``\mathbf Z_{\mathrm{env}}`` and
@@ -174,11 +174,12 @@ CurrentModule = LineCableModels.Engine
 ```
 
 ```@docs
-impedance!(internal::InternalImpedance.Formula, insulation::InsulationImpedance.Formula, Zin::AbstractMatrix{Complex{T}}, buffers, data::CableData{T}, s::Complex{T}) where {T <: Real}
+impedance!(internal::InternalImpedance.Formula, insulation::InsulationImpedance.Formula, Zin::AbstractMatrix, state)
+assemble!(M::AbstractMatrix, conductor::F, dielectric::Union{InsulationImpedance.Formula, Shunt.Formula}, cable::CableData, proximity::Proximity, around::Complex, state) where {F}
 Proximity
 evaluate!(proximity::Proximity)
-evaluate!(proximity::Proximity{T}, formulas::Tuple{InternalImpedance.Formula, InsulationImpedance.Formula}, buffers, data::CableData{T}, s::Complex{T}) where {T <: Real}
-evaluate!(proximity::Proximity{T}, shunt::Shunt.Formula, buffers, data::CableData{T}, s::Complex{T}) where {T <: Real}
+evaluate!(proximity::Proximity, conductor::F, dielectric, cable::CableData, around::Complex, state) where {F}
+across
 ```
 
 ```@docs
@@ -340,7 +341,7 @@ functions of the engine. A method of a formula has the formula as its first argu
 impedance!
 potential!
 evaluate!
-stepfrequency!(state::Computation{<:CoaxialFormulation, T}, f::Real, media::NTuple{2, Medium}) where {T <: Real}
+stepfrequency!(state::Computation{<:CoaxialFormulation}, f::Real, media::NTuple{2, Medium})
 initialize_buffers
 initialize_buffers(formulation::CoaxialFormulation, problem::LineParametersProblem{T}, input::NamedTuple) where {T <: Real}
 admittivity

@@ -217,10 +217,9 @@ The dielectric layers listed in a terminal lie beside it in the assembly.
 
 In the coaxial formulations, a cable is represented by a set of concentric tubes. The
 constructor `CableData(design)` computes this representation, the [`CableData`](@ref) of the
-cable. The design contains the declaration and the geometry. The data contain the tube and
-the material of each conductor, in `conductors`, and the dielectric layers of their
-insulation intervals, in `layers`. Each conductor also has the relative permeability of its
-interval, `mu_r_ins`. The lays, the repeats, the offsets and the packings of the design are
+cable. The design contains the declaration and the geometry. The data contain the `tubes` of
+the cable from the inside out, each with its radii and its material. A tube is a conductor or
+a dielectric layer. The lays, the repeats, the offsets and the packings of the design are
 reduced to these values.
 
 The regions of the equivalent cable are listed in `regions`. Each conductor
@@ -256,7 +255,7 @@ which increases the resistivity of the tube.
 The tube has the outline declared for the conductor, such as the container of the fill
 of a stranded conductor. Inside a round container it is a circle, or a tube that begins where
 the part inside it ends. The fill lies inside the tube, between the wires and out to the
-container, and is not a layer of the interval. A conductor that is not round is represented
+container, and has no tube of its own. A conductor that is not round is represented
 by the equivalent cylinder of its area and its perimeter. The filler of a duct with an outline
 other than a circle, such as a rectangular duct, ends at the circle of the duct's perimeter. A
 layer around such a duct is the annulus of its thickness outside that circle.
@@ -274,21 +273,16 @@ rope member off that axis, the strand lay increases only the length of its wires
 The cores of a cable can be laid on a helix about its axis. Such cores are longer than the
 cable by the overlength of the helix, which increases the resistivity of their conductors.
 
-The constructor `CableData(system)` computes the data of a system, in which the cables are the
-members of one stack without a conductor. The coaxial formulation is computed from these data.
+A cable can contain other cables, such as three cores in a steel pipe. Each component of an
+[`Enclosure`](@ref) is then reduced to a `CableData` of its own, about the centroid of its first
+conductor. These data are the `members` of the cable around them, and the first tube of that
+cable is the filler around the members. The members and the regions of a component without a
+conductor of its own, such as three cores in one jacket, belong to the cable around it. In the
+coaxial formulation, each member is represented about its own axis inside the filler. In the
+finite element model, each region is represented as declared.
 
-An [`Enclosure`](@ref), such as the inside of a pipe or of a duct, has no equivalent. Its
-fill is a region of the data at its placement in the design. Each of its components is
-reduced to its own concentric stack of conductors about its axis. The stacks are listed in
-`stacks`, the cable first, each with its `axis` and its `conductors`. The axis of a component
-is the centroid of its first conductor.
-
-The stacks inside a stack are its `members`. The regions of a stack around its members, such
-as the fill inside a pipe, form its `interior`. The interior is a filler around the members, then the
-annuli outside it. The members and the regions of a component without a conductor of its own, such as three
-cores in one jacket, belong to the stack around it. In the coaxial formulation, each member is
-represented about its axis in the interior of that stack. In the finite element model, each
-region is represented as declared.
+The constructor `CableData(system)` computes the data of a system. Its members are the cables,
+and it has no tubes. The coaxial formulation is computed from these data.
 
 ## Cable systems
 

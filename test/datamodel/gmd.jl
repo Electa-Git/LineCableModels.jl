@@ -80,8 +80,8 @@ using LineCableModels.DataModel: ArcPolygon, gmr
         Region(:core_insulation, Offset(1e-3), polymer))
     bare = build(CableDesign, "bare", Terminal(:core, bar),
         Region(:core_insulation, Offset(1.5e-3), polymer))
-    @test only(CableData(plated).conductors).material.mu_r ≈ 2.050 rtol = 1e-3
-    @test only(CableData(bare).conductors).material.mu_r ≈ 2.423 rtol = 1e-3
+    @test only(conductors(CableData(plated))).material.mu_r ≈ 2.050 rtol = 1e-3
+    @test only(conductors(CableData(bare))).material.mu_r ≈ 2.423 rtol = 1e-3
     shapes = [plated.regions[i].shape for i in only(plated.terminals).regions]
     shares = area.(shapes) ./ sum(area, shapes)
     weighted = sum(shares[i] * shares[j] * log(gmd(shapes[i], shapes[j]))
@@ -127,10 +127,12 @@ end
     for (case, problem) in REFERENCES, design in unique(problem.system.designs)
 
         input = CableData(design)
+        # The cable of each conductor, whose axis is that of its tube.
+        cables = [node for node in nodes(input)
+                  for tube in node.tubes if tube in conductors(input)]
         for (k, terminal) in enumerate(design.terminals)
-            tube = input.conductors[k].material
-            axis = Placement(
-                input.stacks[findfirst(row -> k in row.conductors, input.stacks)].axis...)
+            tube = conductors(input)[k].material
+            axis = Placement(centroid(cables[k])...)
             regions = design.regions[terminal.regions]
             shapes = [LineCableModels.resolve(inv(axis), region.shape)
                       for region in regions]
@@ -150,7 +152,7 @@ end
                 (w[i] * w[j] * log(gmd(shapes[i], shapes[j]))
                 for i in eachindex(shapes) for j in (i + 1):length(shapes));
                 init = 0.0)
-            r_i, r_e = input.conductors[k].r_in, input.conductors[k].r_ex
+            r_i, r_e = conductors(input)[k].r_in, conductors(input)[k].r_ex
             # Both sides evaluate `gmd` on the same centered shapes of the regions. Each copy of a strand has its own term here, where the tube takes one per course. The summation order and the own terms differ, with roundoff far below the default `≈` tolerance. A chain fault moves either quantity by 1e-3 or more.
             @test tube.rho / (π * (r_e^2 - r_i^2)) ≈ inv(sum(G))
             @test log(r_e) - tube.mu_r * internal(r_i, r_e) ≈ log_g
