@@ -24,7 +24,7 @@ potential coefficients are given.
 
 # Callables
 
-`formula(Val(:P), i, j, buffers, input, sample, s)` returns an entry of ``\\mathbf P_g``
+`formula(Val(:P), i, j, buffers, cables, sample, s)` returns an entry of ``\\mathbf P_g``
 \\[m/F\\], with `i` the target conductor and `j` the source, and `i == j` the conductor
 itself.
 """
@@ -37,10 +37,10 @@ domain(::Formula{:ideal}) = (;)
 validate(formula::Formula{:ideal}, ::typeof(potential!)) = formula
 validate(formula::Formula{:ideal}, ::Int, ::Int) = formula
 
-function (f::Formula{:ideal})(::Val{:P}, i, j, buffers, input, sample, s)
+function (f::Formula{:ideal})(::Val{:P}, i, j, buffers, cables, sample, s)
     ε₁ = ε₀ * sample.media[1].eps_r
-    input.earth_layer[i] == 1 && input.earth_layer[j] == 1 || return zero(complex(ε₁))
-    D = hypot(input.x[i] - input.x[j], input.y[i] - input.y[j])
-    D′ = hypot(input.x[i] - input.x[j], input.y[i] + input.y[j])
-    return Λ(f, zero(s), input.radius[i], D, D′) / (2π * ε₁)
+    cables[i].earth_layer == 1 && cables[j].earth_layer == 1 || return zero(complex(ε₁))
+    D = hypot(cables[i].x - cables[j].x, cables[i].y - cables[j].y)
+    D′ = hypot(cables[i].x - cables[j].x, cables[i].y + cables[j].y)
+    return Λ(f, zero(s), cables[i].radius, D, D′) / (2π * ε₁)
 end

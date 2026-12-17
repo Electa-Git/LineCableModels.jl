@@ -1,12 +1,18 @@
-using LineCableModels.DataModel: gmr, EmptyBoundary
+using LineCableModels.DataModel: equivalent_material, gmr, solenoid_correction
 using LineCableModels.BaseGeometry: Contour, gmd
 using LineCableModels.Commons: tolerance
 
-@testset "DataModel make_blueprint" begin
+@testset "DataModel CableData" begin
     copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
     steel = Material(:conductor, 1.7475e-7, 1.0, 36.6326, 20.0, 0.0045)
     polymer = Material(:insulator, 1.0e14, 2.3)
     air = material(kind = :insulator, rho = Inf)
+    # The linkage of the axial field with the turns: strand `i` links the field of strand
+    # `j` over the smaller of their two circles.
+    linked(w,
+        N,
+        r) = sum(w[i] * w[j] * N[i] * N[j] * min(r[i], r[j])^2
+    for i in eachindex(w), j in eachindex(w))
 
     @testset "a region stands for a conductor of a resistance and a geometric mean radius" begin
         for S in (Circular(3.0e-3), Tubular(1.0e-3, 3.0e-3), Rectangular(10.0e-3, 5.0e-3))
@@ -17,41 +23,55 @@ using LineCableModels.Commons: tolerance
         end
     end
 
+    # A sector that is laid on its own lies on its axis, and its current flows at the radius of
+    # its perimeter. The derivatives of the terms of two courses are those of their sums.
+    @testset "the axial terms of a sector and their derivatives" begin
+        sector = LineCableModels.SectorShaped(
+            0, 10.24e-3, deg2rad(119.0), 1.27e-3, 1.02e-3, Placement(0, 0))
+        r = perimeter(sector) / 2π
+        @test collect(solenoid_correction(sector, [1.0], [2.0], [sector])) ≈
+              [2.0, 2r^2, 4r^2] rtol = 1e-12
+        function terms(a)
+            wires = [Circular(a, Placement(k * 2a, zero(a))) for k in 1:2]
+            return collect(solenoid_correction(
+                Circular(5a), [one(a) / 3, 2one(a) / 3], [one(a), -2one(a)], wires))
+        end
+        a = 1.5e-3
+        Φ, Λ = 4 / 3 - 64 / 3, 4 / 9 + 2 * (-4 / 9) * 4 + 16 / 9 * 16
+        @test terms(a) ≈ [-1, Φ * a^2, Λ * a^2] rtol = 1e-12
+        @test ForwardDiff.derivative(terms, a) ≈ [0, 2Φ * a, 2Λ * a] rtol = 1e-12
+    end
+
     @testset "a terminal over one circle or annulus is its own equivalent" begin
         design = build(CableDesign, "thin_tube",
             Region(:bore, Circular(0.03 * (1 - 1e-8)), polymer),
             Terminal(:core, Region(:tube, Tubular(0.03 * (1 - 1e-8), 0.03), steel)),
             Region(:jacket, Offset(1e-3), polymer))
-        blueprint = make_blueprint(design)
+        data = CableData(design)
         # The region of the conductor has the name of its terminal and its own material.
-        core = blueprint.regions[2]
+        core = data.regions[2]
         @test core.source == Region(:core, Tubular(0.03 * (1 - 1e-8), 0.03), steel)
         @test core.shape == Tubular(0.03 * (1 - 1e-8), 0.03)
-        @test (blueprint.r_in, blueprint.r_ex) == ([0.03 * (1 - 1e-8)], [0.03])
-        @test only(blueprint.material) == steel
+        (; r_in, r_ex, material) = only(data.conductors)
+        @test (r_in, r_ex) == (0.03 * (1 - 1e-8), 0.03)
+        @test material == steel
         wire = build(CableDesign, "wire",
             Terminal(:core, Region(:wire, Circular(2e-3, Placement(5e-3, 0)), copper)))
-        @test only(make_blueprint(wire).regions).shape == Circular(2e-3, Placement(5e-3, 0))
+        @test only(CableData(wire).regions).shape == Circular(2e-3, Placement(5e-3, 0))
     end
 
     @testset "a round outline is the cross-section, from where the part inside it ends" begin
-        tube = make_blueprint(Circular(5e-3), Circular(2e-3))
+        tube = Tubular(Circular(2e-3), Circular(5e-3))
         @test [r_in(tube), r_ex(tube)] == [2e-3, 5e-3]
-        @test make_blueprint(Circular(5e-3), EmptyBoundary()) === Circular(5e-3)
         # The tube lies about the center of its outline.
         at = Placement(20e-3, -5e-3)
-        moved = make_blueprint(Circular(5e-3, at), Circular(2e-3, at))
+        moved = Tubular(Circular(2e-3, at), Circular(5e-3, at))
         @test [r_in(moved), r_ex(moved)] == [2e-3, 5e-3]
         @test moved.at == at
     end
 
-    @testset "any other outline is the cross-section itself" begin
-        bar = Rectangular(10e-3, 5e-3)
-        @test make_blueprint(bar, EmptyBoundary()) === bar
-    end
-
     # A tape and a foil in contact around the insulation of a sector core are one terminal
-    # of two regions. Their outline is no circle, and `make_blueprint` refuses to merge them.
+    # of two regions. Their outline is no circle, and `CableData` refuses to merge them.
     @testset "metal of several regions merges around a round part alone" begin
         sector = LineCableModels.SectorShaped(
             0, 10.24e-3, deg2rad(119.0), 1.1e-3 / sind(60), 1.02e-3, Placement(0, 0))
@@ -60,11 +80,11 @@ using LineCableModels.Commons: tolerance
             Region(:insulation, Offset(1.1e-3), polymer),
             Terminal(:screen, parts...), Region(:jacket, Offset(2.0e-3), polymer))
         tape = Region(:tape, Offset(0.2e-3), copper)
-        @test_throws "merges the conductive regions of a terminal around a part into an annulus" make_blueprint(
+        @test_throws "merges the conductive regions of a terminal around a part into an annulus" CableData(
             layers(Stack(tape, Region(:foil, Offset(0.1e-3), copper))))
-        # One region of the two thicknesses is the conductor, and the design has a blueprint.
-        screen = make_blueprint(layers(Region(:tape, Offset(0.3e-3), copper)))
-        @test length(screen.r_in) == 2
+        # One region of the two thicknesses is the conductor, and the design has its data.
+        screen = CableData(layers(Region(:tape, Offset(0.3e-3), copper)))
+        @test length(screen.conductors) == 2
     end
 
     @testset "a terminal over one region that is not round keeps its cross-section" begin
@@ -72,14 +92,14 @@ using LineCableModels.Commons: tolerance
         screen = Region(:screen_tube, Offset(0.2e-3), copper)
         design = build(CableDesign, "bar", Terminal(:core, bar),
             Region(:insulation, Offset(1e-3), polymer), Terminal(:screen, screen))
-        blueprint = make_blueprint(design)
-        core, insulation, tube = blueprint.regions
+        data = CableData(design)
+        core, insulation, tube = data.regions
         @test core.source == Region(:core, Rectangular(10e-3, 5e-3), copper)
         # A layer around the bar has the cross-section that the design resolved. Its region
-        # declares its outline, and the blueprint contains no offset.
-        @test [placed.shape for placed in blueprint.regions] ==
+        # declares its outline, and the data contain no offset.
+        @test [placed.shape for placed in data.regions] ==
               [placed.shape for placed in design.regions]
-        @test [placed.source.tag for placed in blueprint.regions] ==
+        @test [placed.source.tag for placed in data.regions] ==
               [:core, :insulation, :screen]
         @test insulation.source.primitive == boundary(insulation.shape)
         @test tube.source.primitive == boundary(tube.shape)
@@ -94,7 +114,7 @@ using LineCableModels.Commons: tolerance
             Terminal(:core,
                 Group(Region(:fill, square, polymer), Region(:wire, Circular(5.0e-3), copper))),
             Region(:insulation, Offset(2.0e-3), polymer))
-        core, insulation = make_blueprint(design).regions
+        core, insulation = CableData(design).regions
         @test core.source.tag == :core
         @test core.shape == square
         # The square has the resistance and the geometric mean radius of the wire.
@@ -111,10 +131,10 @@ using LineCableModels.Commons: tolerance
         design = build(CableDesign, "plated",
             Terminal(:core, Stack(bar, Region(:plating, Offset(0.5e-3), steel))),
             Region(:insulation, Offset(1e-3), polymer))
-        # The plating is magnetic and the bar is not, and `make_blueprint` warns of the merge.
-        blueprint = @test_logs (
-            :warn, r"merges metals of different relative permeability") make_blueprint(design)
-        core, insulation = blueprint.regions
+        # The plating is magnetic and the bar is not, and `CableData` warns of the merge.
+        data = @test_logs (
+            :warn, r"merges metals of different relative permeability") CableData(design)
+        core, insulation = data.regions
         metal = design.regions[1:2]
         outline = core.shape
         @test area(outline) ≈ sum(placed -> area(placed.shape), metal) rtol = 1e-12
@@ -123,13 +143,13 @@ using LineCableModels.Commons: tolerance
         @test insulation.shape == last(design.regions).shape
         # The one material of the conductor has one reference temperature.
         warm = Material(:conductor, 1.7241e-8, 1, 1, 25, 0.00393)
-        @test_throws "the materials of the terminal :core must share one reference temperature" make_blueprint(
+        @test_throws "the materials of the terminal :core must share one reference temperature" CableData(
             build(CableDesign, "warm",
             Terminal(:core, Stack(bar, Region(:plating, Offset(0.5e-3), warm)))))
-        # The cable that declares the one region of the conductor has the same blueprint.
+        # The cable that declares the one region of the conductor has the same data.
         cable = build(CableDesign, "plated", Terminal(:core, core.source),
             Region(:insulation, Offset(1e-3), polymer))
-        @test make_blueprint(cable) == blueprint
+        @test CableData(cable) == data
     end
 
     @testset "the strands of a terminal associate in parallel" begin
@@ -142,7 +162,7 @@ using LineCableModels.Commons: tolerance
                 Group(Region(:core_fill, Circular(7.5e-3), air),
                     Stack(Region(:core_centre, Circular(1.5e-3), copper), courses...))),
             Region(:insulation, Offset(3.0e-3), polymer))
-        region = first(make_blueprint(design).regions).source
+        region = first(CableData(design).regions).source
         @test region.tag == :core
         @test r_in(region.primitive) == 0
         @test r_ex(region.primitive) ≈ 7.5e-3
@@ -185,8 +205,8 @@ using LineCableModels.Commons: tolerance
                     Stack(center, Repeat(CircularPattern(6; r = 0), segment)))),
             Region(:insulation, Offset(10.0e-3), polymer))
         @test [(row.name, length(row.regions)) for row in design.terminals] == [(:core, 37)]
-        blueprint = make_blueprint(design)
-        region = first(blueprint.regions).source
+        data = CableData(design)
+        region = first(data.regions).source
         @test region.primitive == Circular(7.9e-3)
         # The 7 wires of the center come first, then the 5 wires of each segment. Equal
         # wires have conductances in the inverse ratio of their overlengths.
@@ -216,18 +236,19 @@ using LineCableModels.Commons: tolerance
         # unit length.
         turns = [0; fill(inv(2 * 2a * 12), 6);
                  repeat([fill(inv(2 * 4.7e-3 * 14), 2); fill(inv(2 * 6.7e-3 * 14), 3)], 6)]
-        N = sum(G .* turns) / sum(G)
-        # The turns enter the permeability of the interval of the core, whose one layer has
-        # the relative permeability 1.
-        r_e, r_d = 7.9e-3, 7.9e-3 + 10.0e-3
-        u = log(r_d / r_e)
-        @test only(blueprint.mu_r_ins) ≈ 1 + 4π^2 * N^2 * r_d * r_e * sinh(u) / u rtol = 1e-12
-        # The core computes as the solid conductor of that resistance, that geometric mean
-        # radius and those turns does.
+        axial = (
+            w = G ./ sum(G), N = turns, r = [hypot(centroid(wire)...) for wire in wires])
+        conductor = only(data.conductors)
+        @test conductor.turns ≈ sum(axial.w .* axial.N) rtol = 1e-12
+        @test conductor.flux ≈ sum(axial.w .* axial.N .* axial.r .^ 2) rtol = 1e-12
+        @test conductor.linkage ≈ linked(axial...) rtol = 1e-12
+        # The turns leave the permeability of the interval as that of its one layer.
+        @test conductor.mu_r_ins == 1
+        # The core computes as the solid conductor of that resistance and that geometric
+        # mean radius does, with the axial energy of its own helices.
         solid = build(CableDesign, "solid",
-            Terminal(:core,
-                Lay(Helix(LayRatio(1 / (2 * 7.9e-3 * N))),
-                    Region(:core, Circular(7.9e-3), R, exp(log_g), 20, copper.alpha))),
+            Terminal(:core, Region(
+                :core, Circular(7.9e-3), R, exp(log_g), 20, copper.alpha)),
             Region(:insulation, Offset(10.0e-3), polymer))
         results = map((design, solid)) do cable
             system = build(CableSystem, [cable], [Placement(0.0, -1.0)];
@@ -237,7 +258,8 @@ using LineCableModels.Commons: tolerance
                     frequencies = [50.0, 1.0e4]),
                 CoaxialFormulation())
         end
-        @test first(results).Z ≈ last(results).Z rtol = 1e-12
+        ΔZ = [im * 2π * f * 4π * 1e-7 * π * conductor.linkage for f in (50.0, 1.0e4)]
+        @test first(results).Z[1, 1, :] ≈ last(results).Z[1, 1, :] .+ ΔZ rtol = 1e-9
         @test first(results).Y ≈ last(results).Y rtol = 1e-12
     end
 
@@ -266,8 +288,8 @@ using LineCableModels.Commons: tolerance
                 Region(:insulation, Offset(4.0e-3), polymer))
             @test [(row.name, length(row.regions)) for row in design.terminals] ==
                   [(:core, 49)]
-            blueprint = make_blueprint(design)
-            region = first(blueprint.regions).source
+            data = CableData(design)
+            region = first(data.regions).source
             @test [r_in(region.primitive), r_ex(region.primitive)] ≈ [0, 9a]
             # The 7 wires of the member on the axis come first, then the 7 of each member
             # around it.
@@ -283,10 +305,12 @@ using LineCableModels.Commons: tolerance
                             hypot((centroid(wires[i]) .- centroid(wires[j]))...))
             for i in eachindex(wires), j in eachindex(wires))
             @test log(gmr(region.primitive, region.material.mu_r)) ≈ log_g rtol = 1e-12
-            N = sum(w .* [turns[1:7]; repeat(turns[8:14], 6)])
-            r_e, r_d = 9a, 9a + 4.0e-3
-            u = log(r_d / r_e)
-            @test only(blueprint.mu_r_ins) ≈ 1 + 4π^2 * N^2 * r_d * r_e * sinh(u) / u rtol = 1e-12
+            N = [turns[1:7]; repeat(turns[8:14], 6)]
+            r = [hypot(centroid(wire)...) for wire in wires]
+            conductor = only(data.conductors)
+            @test conductor.turns ≈ sum(w .* N) rtol = 1e-12
+            @test conductor.flux ≈ sum(w .* N .* r .^ 2) rtol = 1e-12
+            @test conductor.linkage ≈ linked(w, N, r) rtol = 1e-12
         end
     end
 
@@ -307,17 +331,15 @@ using LineCableModels.Commons: tolerance
                         Lay(Helix(LayRatio(14)),
                             Repeat(CircularPattern(6; r = 0), segment))))),
             Region(:insulation, Offset(10.0e-3), polymer))
-        blueprint = make_blueprint(design)
-        region = first(blueprint.regions).source
+        data = CableData(design)
+        region = first(data.regions).source
         # The center is one wire of 3 mm, straight on the axis. Each of the 30 wires of the
         # segments is longer by the overlength of the lay.
         G = [9; fill(inv(hypot(1, π / 14)), 30)]
         @test region.material.rho / area(region.primitive) ≈
               copper.rho / (π * a^2 * sum(G)) rtol = 1e-12
         N = sum(G[2:end]) / sum(G) * inv(2 * hypot(centroid(wedge)...) * 14)
-        r_e, r_d = 7.9e-3, 7.9e-3 + 10.0e-3
-        u = log(r_d / r_e)
-        @test only(blueprint.mu_r_ins) ≈ 1 + 4π^2 * N^2 * r_d * r_e * sinh(u) / u rtol = 1e-12
+        @test only(data.conductors).turns ≈ N rtol = 1e-12
     end
 
     @testset "a terminal resolves to its conductor, with its layers beside it" begin
@@ -341,37 +363,37 @@ using LineCableModels.Commons: tolerance
         @test inside.tree == alone.tree
         # One region with all the metal of its terminal is the region of its conductor,
         # under the name of the terminal.
-        @test first(make_blueprint(alone).regions).source ==
+        @test first(CableData(alone).regions).source ==
               Region(:core, bar.primitive, copper)
-        @test make_blueprint(inside) == make_blueprint(alone)
-        # A group of one wire that fills its container is that wire in the blueprint. A wire
+        @test CableData(inside) == CableData(alone)
+        # A group of one wire that fills its container is that wire in the data. A wire
         # inside a wider container is the circle of the container, with the resistance of
         # the wire.
         wire = Region(:wire, Circular(5e-3), copper)
         filling = build(CableDesign, "filling",
             Terminal(:core, Group(Region(:fill, Circular(5e-3), polymer), wire)))
-        @test only(make_blueprint(filling).regions).source ==
+        @test only(CableData(filling).regions).source ==
               Region(:core, Circular(5e-3), copper)
         grouped = build(CableDesign, "grouped",
             Terminal(:core, Group(Region(:fill, Circular(6e-3), polymer), wire)))
-        conductor = only(make_blueprint(grouped).regions).source
+        conductor = only(CableData(grouped).regions).source
         @test conductor.primitive == Circular(6e-3)
         @test conductor.material.rho / 6e-3^2 ≈ copper.rho / 5e-3^2 rtol = 1e-12
         # One region that fills a container other than a circle is that region in the
-        # blueprint too.
+        # data too.
         for shape in
             (LineCableModels.SectorShaped(0, 10e-3, 2π / 3, 1e-3, 1.5e-3, Placement(0, 0)),
             Rectangular(10e-3, 5e-3), LineCableModels.Elliptic(6e-3, 4e-3))
             core = Region(:core, shape, copper)
             filled = build(CableDesign, "filled",
                 Terminal(:core, Group(Region(:fill, shape, polymer), core)))
-            @test only(make_blueprint(filled).regions).source == core
+            @test only(CableData(filled).regions).source == core
         end
         single = build(CableDesign, "single",
             Terminal(:core,
                 stranded(copper; shape = Circular(5e-3), n = (1,), lay = LayRatio(12),
                     boundary = Circular(5e-3))))
-        @test only(make_blueprint(single).regions).source ==
+        @test only(CableData(single).regions).source ==
               Region(:core, Circular(5e-3), copper)
         # A tube around a filler, with the filler and the insulation inside the terminal.
         duct = Region(:duct, Circular(5e-3), polymer)
@@ -380,20 +402,20 @@ using LineCableModels.Commons: tolerance
         for block in (Stack(duct, tube, layer), Stack(Stack(duct, tube), layer))
             @test build(CableDesign, "cable", Terminal(:core, block)).tree == outside.tree
         end
-        hollow = make_blueprint(outside)
+        hollow = CableData(outside)
         @test [placed.source.tag for placed in hollow.regions] ==
               [:duct, :core, :insulation]
-        @test (hollow.r_in, hollow.r_ex) == ([5e-3], [10e-3])
+        @test [(row.r_in, row.r_ex) for row in hollow.conductors] == [(5e-3, 10e-3)]
         # A conductor that one region and its lay declare has the turns of its helix, with
         # its layer inside its terminal or after it.
         reduced = Lay(Helix(Pitch(0.2)), Region(:core, Circular(5e-3), copper))
         inside = build(CableDesign, "cable", Terminal(:core, Stack(reduced, layer)))
         outside = build(CableDesign, "cable", Terminal(:core, reduced), layer)
         @test inside.tree == outside.tree
-        @test make_blueprint(inside) == make_blueprint(outside)
-        u = log(6e-3 / 5e-3)
-        @test only(make_blueprint(inside).mu_r_ins) ≈
-              1 + 4π^2 * 0.2^-2 * 6e-3 * 5e-3 * sinh(u) / u rtol = 1e-12
+        @test CableData(inside) == CableData(outside)
+        # One region follows its helix at its outer radius.
+        (; turns, flux, linkage) = only(CableData(inside).conductors)
+        @test [turns, flux, linkage] ≈ [1 / 0.2, 5e-3^2 / 0.2, 5e-3^2 / 0.2^2] rtol = 1e-12
         # A screen that an offset declares around the insulation of the bar keeps its
         # resolved part, with its jacket inside the terminal or after it.
         screen = Region(:screen, Offset(0.2e-3), copper)
@@ -403,8 +425,8 @@ using LineCableModels.Commons: tolerance
         outside = build(CableDesign, "cable", Terminal(:core, bar), layer,
             Terminal(:screen, screen), jacket)
         @test inside.tree == outside.tree
-        @test make_blueprint(inside) == make_blueprint(outside)
-        @test make_blueprint(inside).regions[3].shape == inside.regions[3].shape
+        @test CableData(inside) == CableData(outside)
+        @test CableData(inside).regions[3].shape == inside.regions[3].shape
         # The conductive parts of a terminal that follow one another are one conductor.
         sheath = Region(:sheath, Offset(1e-3), copper)
         joined = build(CableDesign, "cable", Terminal(:core, Stack(bar, sheath, layer)))
@@ -418,7 +440,7 @@ using LineCableModels.Commons: tolerance
               build(CableDesign, "cable", Terminal(:core, bar), layer,
             Terminal(:core, sheath)).tree
         @test only(apart.terminals).regions == [1, 3]
-        @test_throws "the terminal :core is declared in two parts of its stack" make_blueprint(apart)
+        @test_throws "the terminal :core is declared in two parts of its stack" CableData(apart)
     end
 
     @testset "a stack declares the conductor of a terminal in one part" begin
@@ -427,9 +449,9 @@ using LineCableModels.Commons: tolerance
         core = Region(:bore, Circular(2e-3), polymer)
         twice = build(CableDesign, "twice", core, Terminal(:sheath, tape),
             Terminal(:sheath, wires))
-        @test_throws ArgumentError make_blueprint(twice)
+        @test_throws ArgumentError CableData(twice)
         once = build(CableDesign, "once", core, Terminal(:sheath, Stack(tape, wires)))
-        bore, sheath = make_blueprint(once).regions
+        bore, sheath = CableData(once).regions
         @test sheath.source.tag == :sheath
         @test [r_in(sheath.shape), r_ex(sheath.shape)] ≈ [2e-3, 3.2e-3]
     end
@@ -441,26 +463,26 @@ using LineCableModels.Commons: tolerance
         contact = "the terminals :core and :screen are in contact with no dielectric between them"
         screen = Terminal(:screen, Region(:screen, Offset(1.0e-3), copper))
         wire = Terminal(:core, Region(:core, Circular(10.0e-3), copper))
-        @test_throws contact make_blueprint(build(CableDesign, "tubes", wire, screen))
-        @test_throws contact make_blueprint(build(CableDesign, "no_thickness", wire,
+        @test_throws contact CableData(build(CableDesign, "tubes", wire, screen))
+        @test_throws contact CableData(build(CableDesign, "no_thickness", wire,
             Region(:film, Offset(0.0), polymer), screen))
-        film = make_blueprint(build(CableDesign, "film", wire,
+        film = CableData(build(CableDesign, "film", wire,
             Region(:film, Offset(1.0e-6), polymer), screen))
         @test [placed.source.tag for placed in film.regions] == [:core, :film, :screen]
-        @test length(film.r_in) == 2
+        @test length(film.conductors) == 2
         strands = Stack(Region(:center, Circular(1.0e-3), copper),
             Repeat(CircularPattern(6; r = 2.0e-3), Region(:wire, Circular(1.0e-3), copper)))
-        @test_throws contact make_blueprint(build(CableDesign, "reached",
+        @test_throws contact CableData(build(CableDesign, "reached",
             Terminal(:core, Group(Region(:core_fill, Circular(3.0e-3), air), strands)), screen))
-        @test_throws contact make_blueprint(build(CableDesign, "short",
+        @test_throws contact CableData(build(CableDesign, "short",
             Terminal(:core, Group(Region(:core_fill, Circular(3.5e-3), air), strands)), screen))
         sector = Terminal(:core,
             Region(:core,
                 LineCableModels.SectorShaped(
                     0, 10.0e-3, 2π / 3, 1.0e-3 / sin(π / 3), 1.5e-3, Placement(0, 0)),
                 copper))
-        @test_throws contact make_blueprint(build(CableDesign, "sector", sector, screen))
-        @test length(make_blueprint(build(CableDesign, "insulated_sector", sector,
+        @test_throws contact CableData(build(CableDesign, "sector", sector, screen))
+        @test length(CableData(build(CableDesign, "insulated_sector", sector,
             Region(:insulation, Offset(1.0e-3), polymer), screen)).regions) == 3
     end
 
@@ -488,7 +510,7 @@ using LineCableModels.Commons: tolerance
         @test !isempty(only(design.tree.parts).part.contents)
     end
 
-    @testset "the blueprint of a stack has the tubes of its terminals and their layers" begin
+    @testset "the data of a stack have the tubes of its terminals and their layers" begin
         helix = Helix(LayRatio(12))
         courses = [Lay(helix,
                        Repeat(CircularPattern(n; r = 3.0e-3k),
@@ -500,29 +522,29 @@ using LineCableModels.Commons: tolerance
             Region(:insulation, Offset(3.0e-3), polymer),
             Terminal(:sheath, Region(:sheath, Offset(1.0e-3), copper)),
             Region(:jacket, Offset(2.0e-3), polymer))
-        blueprint = make_blueprint(design)
-        core, insulation, sheath, jacket = blueprint.regions
-        @test [placed.source.tag for placed in blueprint.regions] ==
+        data = CableData(design)
+        core, insulation, sheath, jacket = data.regions
+        @test [placed.source.tag for placed in data.regions] ==
               [:core, :insulation, :sheath, :jacket]
         # The wires end 0.5 mm inside the container of their fill. The conductor is the
         # circle of the container, and the insulation is its annulus.
         tube = core.shape
         @test tube == Circular(8.0e-3)
         @test [r_in(insulation.shape), r_ex(insulation.shape)] ≈ [8.0e-3, 11.0e-3]
-        # The turns of the current of the core enter the permeability of its interval. The
-        # layers of the interval have the materials of their declarations.
+        # The current of the core has the turns of its two courses, weighed by their
+        # conductances. The layers of the interval have the materials of their declarations.
         radii = [3.0e-3, 6.0e-3]
         G = [1; fill(inv(overlength(helix, radii[1])), 6);
              fill(inv(overlength(helix, radii[2])), 12)]
         turns = [0; fill(inv(helix.dir * pitch(helix, radii[1])), 6);
                  fill(inv(helix.dir * pitch(helix, radii[2])), 12)]
-        N = sum(G .* turns) / sum(G)
-        r_e, r_d = 8.0e-3, 11.0e-3
-        u = log(r_d / r_e)
-        @test blueprint.mu_r_ins[1] ≈ 1 + 4π^2 * N^2 * r_d * r_e * sinh(u) / u rtol = 1e-12
+        w, r = G ./ sum(G), [0; fill(radii[1], 6); fill(radii[2], 12)]
+        @test data.conductors[1].turns ≈ sum(w .* turns) rtol = 1e-12
+        @test data.conductors[1].flux ≈ sum(w .* turns .* r .^ 2) rtol = 1e-12
+        @test data.conductors[1].linkage ≈ linked(w, turns, r) rtol = 1e-12
         @test insulation.source.material === polymer
         # A tube of one annulus has no turns.
-        @test blueprint.mu_r_ins[2] == 1
+        @test iszero(data.conductors[2].turns) && iszero(data.conductors[2].linkage)
         @test sheath.source.material === copper
         @test jacket.source.material === polymer
 
@@ -530,14 +552,14 @@ using LineCableModels.Commons: tolerance
             Terminal(:core, Group(Region(:core_fill, Circular(7.5e-3), air), strands)),
             Region(:insulation, Offset(3.0e-3), polymer))
         # Wires that reach the container of their group give the same two parts.
-        core, insulation = make_blueprint(reached).regions
+        core, insulation = CableData(reached).regions
         @test core.shape == Circular(7.5e-3)
 
         nested = build(CableDesign, "nested",
             Stack(Terminal(:core, Region(:wire, Circular(2e-3), copper)),
                 Region(:insulation, Offset(1e-3), polymer)),
             Region(:jacket, Offset(1e-3), polymer))
-        @test length(make_blueprint(nested).regions) == 3
+        @test length(CableData(nested).regions) == 3
     end
 
     @testset "a tape and its fill are one layer of the composite material" begin
@@ -547,8 +569,8 @@ using LineCableModels.Commons: tolerance
             Terminal(:core, Region(:core, Circular(10.0e-3), copper)),
             tape(polyester; w = 10.0e-3, t = 0.2e-3, lay = LayRatio(10), fill = compound),
             Region(:insulation, Offset(1.0e-3), polymer))
-        blueprint = make_blueprint(design)
-        core, layer, insulation = blueprint.regions
+        data = CableData(design)
+        core, layer, insulation = data.regions
         f = 10.0e-3 * 0.2e-3 / (π * (10.2e-3^2 - 10.0e-3^2))
         medium = layer.source.material
         @test layer.source.tag == :tape_fill
@@ -560,7 +582,7 @@ using LineCableModels.Commons: tolerance
               f * 3.3 * 2.0e-3 + (1 - f) * 2.2 * 5.0e-4 rtol = 1e-12
         @test insulation.source.material === polymer
         # The composite is the material of the first layer of the interval of the core.
-        @test first(blueprint.dielectric_material) == medium
+        @test first(data.layers).material == medium
     end
 
     @testset "the group of a terminal gives its conductor the outline of its container" begin
@@ -571,7 +593,7 @@ using LineCableModels.Commons: tolerance
                     Region(:core, Circular(10.0e-3), copper))),
             Region(:insulation, Offset(4.0e-3), polymer),
             Terminal(:screen, Region(:screen, Offset(1.0e-3), copper)))
-        core, insulation, screen = make_blueprint(filled).regions
+        core, insulation, screen = CableData(filled).regions
         @test core.source.tag == :core
         @test core.shape == Circular(16.0e-3)
         @test core.source.material.rho / 16.0e-3^2 ≈ copper.rho / 10.0e-3^2 rtol = 1e-12
@@ -586,7 +608,7 @@ using LineCableModels.Commons: tolerance
                 Group(Region(:core_fill, Circular(7.5e-3), air),
                     Stack(Region(:rod, Circular(1.5e-3), polymer), courses...))),
             Region(:insulation, Offset(3.0e-3), polymer))
-        tube, insulation = make_blueprint(rod).regions
+        tube, insulation = CableData(rod).regions
         region = tube.source
         @test region.tag == :core
         @test [r_in(region.primitive), r_ex(region.primitive)] ≈ [0, 7.5e-3] rtol = 1e-12
@@ -645,17 +667,17 @@ using LineCableModels.Commons: tolerance
             Terminal(:core, Region(:tube, Tubular(1e-3, 2e-3), copper)),
             Repeat(CircularPattern(2; r = Offset(0)),
                 Region(:insulation, Rectangular(2.5π * 1e-3, 1e-3), polymer)))
-        @test_throws ArgumentError make_blueprint(design)
+        @test_throws ArgumentError CableData(design)
     end
 
-    @testset "a group about a center lies about that center in the blueprint" begin
+    @testset "a group about a center lies about that center in the data" begin
         at = Placement(30e-3, 0)
         design = build(CableDesign, "aside",
             Terminal(:core,
                 Group(Region(:core_fill, Circular(16.0e-3, at), polymer),
                     Region(:core, Circular(10.0e-3, at), copper))),
             Region(:jacket, Offset(2.0e-3), polymer))
-        core, jacket = make_blueprint(design).regions
+        core, jacket = CableData(design).regions
         @test core.shape == Circular(16.0e-3, at)
         @test jacket.source ==
               Region(:jacket, Tubular(16.0e-3, 16.0e-3 + 2.0e-3, at), polymer)
@@ -679,10 +701,10 @@ using LineCableModels.Commons: tolerance
         @test all(wire -> wire ⊆ sector, wires)
         @test all(isempty((Contour(wires[i]) ∩ Contour(wires[j])).outer)
         for i in 1:19 for j in (i + 1):19)
-        # The conductor of the blueprint is the sector. Its metal is 19 round wires at the
+        # The conductor of the data is the sector. Its metal is 19 round wires at the
         # centroids of the pressed wires. The lays are those of the round strand. The
         # central wire lies straight, and the others have the overlength of their lay ratio.
-        region = first(make_blueprint(design).regions).source
+        region = first(CableData(design).regions).source
         @test region.primitive == sector
         ℓ = sqrt(1 + (π / 12)^2)
         @test region.material.rho / area(sector) ≈ aluminum.rho / (π * a^2 * (1 + 18 / ℓ)) rtol = 1e-7
@@ -753,7 +775,7 @@ using LineCableModels.Commons: tolerance
         # Each wire lies within a hundred thousandth of its radius of its round place.
         @test all(hypot((centroid(wire.shape) .- centroid(disk.shape))...) <= 1e-5 * a
         for (wire, disk) in zip(pressed.regions[1:19], round.regions[1:19]))
-        μ = [first(make_blueprint(design).regions).source.material.mu_r
+        μ = [first(CableData(design).regions).source.material.mu_r
              for design in (round, pressed)]
         @test μ[2] ≈ μ[1] rtol = 1e-5
     end
@@ -845,7 +867,7 @@ using LineCableModels.Commons: tolerance
             design.regions[1:7])
         # The central wire lies straight, and the six others have the overlength of their
         # lay ratio.
-        region = first(make_blueprint(design).regions).source
+        region = first(CableData(design).regions).source
         ℓ = sqrt(1 + (π / 12)^2)
         @test region.material.rho / area(Circular(2.9a)) ≈
               copper.rho / (π * a^2 * (1 + 6 / ℓ)) rtol = 1e-7
@@ -901,9 +923,9 @@ using LineCableModels.Commons: tolerance
         @test all(hypot(wires[i].at.x - wires[j].at.x, wires[i].at.y - wires[j].at.y) >= 2a
         for i in 1:19 for j in (i + 1):19)
         @test area(design.regions[20].shape) ≈ area(sector) - 19π * a^2 rtol = 1e-9
-        # The conductor of the blueprint is the sector. Its metal is the 19 wires at their
+        # The conductor of the data is the sector. Its metal is the 19 wires at their
         # places, with the lays of the round strand.
-        region = first(make_blueprint(design).regions).source
+        region = first(CableData(design).regions).source
         @test region.primitive == sector
         ℓ = sqrt(1 + (π / 12)^2)
         @test region.material.rho / area(sector) ≈ aluminum.rho / (π * a^2 * (1 + 18 / ℓ)) rtol = 1e-9
@@ -930,7 +952,7 @@ using LineCableModels.Commons: tolerance
         packed, declared = strand(), strand(; packing = identity)
         @test [placed.shape for placed in packed.regions] ==
               [placed.shape for placed in declared.regions]
-        @test make_blueprint(packed) == make_blueprint(declared)
+        @test CableData(packed) == CableData(declared)
         # The tree of the design shows the `Packing` around the wires.
         @test packed.tree.parts[1].part.contents isa Packing
         @test packed.tree.parts[1].part.contents.part ==
@@ -953,7 +975,7 @@ using LineCableModels.Commons: tolerance
         for i in 1:7 for j in (i + 1):7)
         # The central wire lies straight, and the six others have the overlength of their
         # lay ratio.
-        region = first(make_blueprint(design).regions).source
+        region = first(CableData(design).regions).source
         ℓ = sqrt(1 + (π / 12)^2)
         @test region.material.rho / area(container) ≈
               copper.rho / (π * (0.95e-3^2 + 6 * 0.85e-3^2 / ℓ)) rtol = 1e-9
@@ -1038,22 +1060,24 @@ using LineCableModels.Commons: tolerance
                 Region(:insulation, Offset(1.1e-3), polymer), Terminal(:screen, part),
                 Region(:jacket, Offset(2.0e-3), polymer))
         end
-        blueprint = make_blueprint(straight)
-        # The regions of the blueprint are those of the design, each conductor under the
+        data = CableData(straight)
+        # The regions of the data are those of the design, each conductor under the
         # name of its terminal.
-        @test [placed.shape for placed in blueprint.regions] ==
+        @test [placed.shape for placed in data.regions] ==
               [placed.shape for placed in straight.regions]
-        @test [placed.source.tag for placed in blueprint.regions] ==
+        @test [placed.source.tag for placed in data.regions] ==
               [:core, :insulation, :screen, :jacket]
-        @test [placed.source.material for placed in blueprint.regions] ==
+        @test [placed.source.material for placed in data.regions] ==
               [aluminum, polymer, copper, polymer]
-        # A lay over the screen turns its current, in the permeability of its interval.
-        # Each other value of the blueprint is that of the straight screen.
-        turned = make_blueprint(laid)
-        @test blueprint.mu_r_ins[2] == 1
-        @test turned.mu_r_ins[2] > 1
-        @test all(getfield(turned, field) == getfield(blueprint, field)
-        for field in fieldnames(typeof(turned)) if field != :mu_r_ins)
+        # A lay over the screen turns its current. Each other value of the data is that of
+        # the straight screen.
+        turned = CableData(laid)
+        @test iszero(data.conductors[2].turns)
+        @test turned.conductors[2].turns > 0
+        axial = (; turns = 0.0, flux = 0.0, linkage = 0.0)
+        @test [(; row..., axial...) for row in turned.conductors] == data.conductors
+        @test all(getfield(turned, field) == getfield(data, field)
+        for field in fieldnames(typeof(turned)) if field != :conductors)
     end
 
     @testset "an enclosure keeps its fill around the regions of its components" begin
@@ -1070,8 +1094,8 @@ using LineCableModels.Commons: tolerance
             Enclosure(Region(:filler, Circular(62.0e-3), polymer), members),
             Terminal(:pipe, Region(:pipe, Offset(3.0e-3), steel)),
             Region(:jacket, Offset(5.0e-3), polymer))
-        blueprint = make_blueprint(design)
-        regions = blueprint.regions
+        data = CableData(design)
+        regions = data.regions
         @test [placed.source.tag for placed in regions] ==
               [:a, :insulation, :b, :insulation, :c, :insulation, :filler, :pipe, :jacket]
         # Each core lies at its place in the cable, with its insulation about it.
@@ -1097,7 +1121,7 @@ using LineCableModels.Commons: tolerance
             Enclosure(Region(:fill, Offset(3.0e-3), air),
                 Tuple(at => wire for at in placements)),
             Region(:binder, Offset(0.2e-3), polymer))
-        regions = make_blueprint(rod).regions
+        regions = CableData(rod).regions
         @test [placed.source.tag for placed in regions] ==
               [:rod, :core, :insulation, :core, :insulation, :core, :insulation, :fill,
             :binder]
@@ -1116,8 +1140,8 @@ using LineCableModels.Commons: tolerance
         design = build(CableDesign, "three_cores",
             Enclosure(Region(:pipe_fill, Circular(6.5e-3), polymer),
                 Repeat(CircularPattern(3; r = 3.5e-3), core)))
-        blueprint = make_blueprint(design)
-        regions = blueprint.regions
+        data = CableData(design)
+        regions = data.regions
         @test [placed.source.tag for placed in regions] ==
               [:core, :core_insulation, :core, :core_insulation, :core, :core_insulation,
             :pipe_fill]
@@ -1129,13 +1153,13 @@ using LineCableModels.Commons: tolerance
         @test last(regions).source == Region(:pipe_fill, Circular(6.5e-3), polymer)
         @test area(last(regions).shape) ≈ π * (6.5e-3^2 - 3 * 1.5e-3^2) rtol = 1e-12
         # The cable has no conductor around its cores. Each core is a stack about its axis.
-        @test blueprint.stacks == [4:3, 1:1, 2:2, 3:3]
-        @test blueprint.positions[2:4] == [(at.x, at.y) for at in places]
+        @test [stack.conductors for stack in data.stacks] == [4:3, 1:1, 2:2, 3:3]
+        @test [stack.axis for stack in data.stacks[2:4]] == [(at.x, at.y) for at in places]
     end
 
-    # The regions of the blueprint of each reference cover its outline. Its conductors are
+    # The regions of the data of each reference cover its outline. Its conductors are
     # the terminals of the design, in their order.
-    @testset "the blueprint of a reference covers its outline, one region per terminal" begin
+    @testset "the data of a reference cover its outline, one region per terminal" begin
         cases = [REFERENCES;
                  [case => include(joinpath(
                       @__DIR__, "..", "references", case, "problem.jl"))
@@ -1146,18 +1170,18 @@ using LineCableModels.Commons: tolerance
                      "cable_640kv_2000mm2_bipole")]]
         for (case, problem) in cases, design in unique(problem.system.designs)
 
-            blueprint = make_blueprint(design)
-            @test sum(placed -> area(placed.shape), blueprint.regions) ≈ area(design.outer) rtol = 1e-9
+            data = CableData(design)
+            @test sum(placed -> area(placed.shape), data.regions) ≈ area(design.outer) rtol = 1e-9
             @test [placed.source.tag
-                   for placed in blueprint.regions
+                   for placed in data.regions
                    if placed.source.material isa LineCableModels.DataModel.CONDUCTOR] ==
                   [row.name for row in design.terminals]
-            @test length(blueprint.r_in) == length(design.terminals)
-            # A region that the blueprint keeps has the cross-section of one region of the
+            @test length(data.conductors) == length(design.terminals)
+            # A region that the data keep has the cross-section of one region of the
             # design, with the material of that region. A dielectric region also has its
             # tag, and a conductor the name of its terminal.
             kept = [(placed, other)
-                    for placed in blueprint.regions
+                    for placed in data.regions
                     for other in design.regions
                     if other.shape == placed.shape]
             @test !isempty(kept)
@@ -1174,21 +1198,21 @@ using LineCableModels.Commons: tolerance
         wires = [Circular(a, Placement(-d / 2, 0.0)), Circular(a, Placement(d / 2, 0.0))]
         g = LineCableModels.DataModel.gmr(first(wires), copper.mu_r)
         tube = Circular(d / 2 + a)
-        lumped = LineCableModels.DataModel.equivalent_rlcg(
+        lumped = LineCableModels.DataModel.equivalent_circuit(
             tube, wires, [copper, copper], [1.0, 1.0], [g, g], [0.0, 2.0])
         # Equal wires share the current. Their resistance is half that of one wire. Their
         # radius is the geometric mean of the radius of one wire and of their distance.
         @test lumped.R ≈ copper.rho / (2π * a^2) rtol = 1e-14
         @test lumped.g ≈ sqrt(g * d) rtol = 1e-13
         @test lumped.alpha ≈ copper.alpha rtol = 1e-14
-        @test lumped.N ≈ 1.0 rtol = 1e-14
+        @test lumped.turns ≈ 1.0 rtol = 1e-14
         # A wire of twice the length takes a third of the current.
-        longer = LineCableModels.DataModel.equivalent_rlcg(
+        longer = LineCableModels.DataModel.equivalent_circuit(
             tube, wires, [copper, copper], [1.0, 2.0], [g, g], [0.0, 3.0])
         @test longer.R ≈ copper.rho / (1.5π * a^2) rtol = 1e-14
-        @test longer.N ≈ 1.0 rtol = 1e-14
+        @test longer.turns ≈ 1.0 rtol = 1e-14
         # The material gives the tube that resistance and that radius.
-        medium = LineCableModels.DataModel.equivalent_material(
+        medium = equivalent_material(
             tube, lumped.R, lumped.g, copper.T0, lumped.alpha)
         @test medium.rho ≈ lumped.R * area(tube) rtol = 1e-14
         @test LineCableModels.DataModel.gmr(tube, medium.mu_r) ≈ lumped.g rtol = 1e-12
@@ -1197,7 +1221,7 @@ using LineCableModels.Commons: tolerance
               medium
     end
 
-    @testset "one cable declared in several ways has one blueprint" begin
+    @testset "one cable declared in several ways has one equivalent" begin
         wires = Lay(Helix(LayRatio(12)),
             Repeat(CircularPattern(6; r = 2.0e-3), Region(:wire, Circular(1.0e-3), copper)))
         strands = Stack(Region(:centre, Circular(1.0e-3), copper), wires)
@@ -1211,12 +1235,12 @@ using LineCableModels.Commons: tolerance
                         Region(:insulation, Tubular(3.5e-3, 3.5e-3 + 4.0e-3), polymer)))),
             build(CableDesign, "cable", Terminal(:core, Group(fill, Packing(strands))),
                 Region(:insulation, Offset(4.0e-3), polymer))]
-        blueprints = make_blueprint.(declared)
-        @test first(blueprints) isa LineCableModels.CableBlueprint
-        @test all(==(first(blueprints)), blueprints)
-        @test allequal(hash.(blueprints))
+        equivalents = CableData.(declared)
+        @test first(equivalents) isa CableData
+        @test all(==(first(equivalents)), equivalents)
+        @test allequal(hash.(equivalents))
         # A wire is the core of a cable in a pipe that lies in a pipe. The wire alone has
-        # the blueprint of the wire that fills a group of its own. The place of each region
+        # the data of the wire that fills a group of its own. The place of each region
         # is equal to the last bit.
         wire = Region(:core, Circular(1.0e-3, Placement(0.1e-3, 0.05e-3)), copper)
         nested = map((
@@ -1228,16 +1252,17 @@ using LineCableModels.Commons: tolerance
                     for θ in (0.1, 0.1 + 2π / 3, 0.1 + 4π / 3))),
                 Terminal(:pipe, Region(:pipe, Offset(0.5e-3), steel)),
                 Region(:jacket, Offset(0.5e-3), polymer))
-            return make_blueprint(build(CableDesign, "nested",
+            return CableData(build(CableDesign, "nested",
                 Enclosure(Region(:outer_fill, Circular(30.0e-3), air),
                     (Placement(10.3e-3, 2.1e-3, 0.7) => inner,
                         Placement(-10.1e-3, -1.3e-3, -1.1) => inner))))
         end
         @test first(nested) == last(nested)
-        # The tube of the core, its turns in the permeability of its interval, and one layer.
-        @test first(blueprints).r_ex == [3.5e-3]
-        @test only(first(blueprints).mu_r_ins) > 1
-        @test first(blueprints).dielectric_ranges == [1:1]
+        # The tube of the core, the turns of its current and one layer.
+        core = only(first(equivalents).conductors)
+        @test core.r_ex == 3.5e-3
+        @test core.turns > 0
+        @test core.layers == 1:1
     end
 
     @testset "laid cores are longer than the cable by the overlength of their helix" begin
@@ -1245,27 +1270,46 @@ using LineCableModels.Commons: tolerance
             Region(:wire_insulation, Offset(0.5e-3), polymer))
         cores = Repeat(CircularPattern(3; r = 6.0e-3), insulated)
         fill = Region(:cores_fill, Circular(7.5e-3), air)
-        straight = make_blueprint(build(CableDesign, "cores", Enclosure(fill, cores)))
+        straight = CableData(build(CableDesign, "cores", Enclosure(fill, cores)))
         for helix in (Helix(LayRatio(12)), Helix(Pitch(0.2); dir = -1))
-            laid = make_blueprint(build(CableDesign, "cores", Enclosure(fill, Lay(helix, cores))))
+            laid = CableData(build(CableDesign, "cores", Enclosure(fill, Lay(helix, cores))))
             ℓ = overlength(helix, 6.0e-3)
             @test ℓ > 1
-            @test [medium.rho for medium in laid.material] ≈
-                  ℓ .* [medium.rho for medium in straight.material] rtol = 1e-14
+            @test [row.material.rho for row in laid.conductors] ≈
+                  ℓ .* [row.material.rho for row in straight.conductors] rtol = 1e-14
             # The helix lies about the axis of the cable and does not turn the current of
-            # the cores. Every other value of the blueprint is that of the straight cores.
-            @test [medium.mu_r for medium in laid.material] ==
-                  [medium.mu_r for medium in straight.material]
+            # the cores. Every other value of the data is that of the straight cores.
+            @test [row.material.mu_r for row in laid.conductors] ==
+                  [row.material.mu_r for row in straight.conductors]
+            @test [(; row..., material = copper) for row in laid.conductors] ==
+                  [(; row..., material = copper) for row in straight.conductors]
             @test all(getfield(laid, field) == getfield(straight, field)
-            for field in fieldnames(typeof(laid)) if !(field in (:material, :regions)))
+            for field in (:id, :layers, :stacks))
             # The region of each core has the resistivity of its tube, and each region its
             # cross-section in the straight cable.
             @test [placed.shape for placed in laid.regions] ==
                   [placed.shape for placed in straight.regions]
             @test [placed.source.material for placed in laid.regions[1:2:5]] ==
-                  laid.material
+                  [row.material for row in laid.conductors]
             @test [placed.source.material for placed in laid.regions[2:2:6]] ==
                   [placed.source.material for placed in straight.regions[2:2:6]]
         end
+    end
+
+    @testset "dielectrics side by side combine by their fractions of the area" begin
+        polyester = material(kind = :insulator, rho = 1.0e15, eps_r = 3.3, tan_delta = 2.0e-3)
+        compound = material(kind = :insulator, rho = 1.0e13, eps_r = 2.2, tan_delta = 5.0e-4)
+        semicon = Material(:semicon, 1000.0, 1000.0)
+        composite = equivalent_material([polyester, compound], [0.25, 0.75])
+        @test composite isa Material{Float64, :insulator}
+        @test 1 / composite.rho ≈ 0.25 / 1.0e15 + 0.75 / 1.0e13
+        @test composite.eps_r ≈ 0.25 * 3.3 + 0.75 * 2.2
+        @test composite.eps_r * composite.tan_delta ≈
+              0.25 * 3.3 * 2.0e-3 + 0.75 * 2.2 * 5.0e-4
+        @test equivalent_material([polyester, semicon], [0.5, 0.5]) isa
+              Material{Float64, :semicon}
+        @test equivalent_material([compound], [1.0]) === compound
+        # The weighted sums of these fractions give a loss tangent of 0.0004999999999999999.
+        @test equivalent_material([compound, compound], [0.3, 0.7]) === compound
     end
 end

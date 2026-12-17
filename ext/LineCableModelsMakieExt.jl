@@ -2,7 +2,7 @@
     LineCableModelsMakieExt
 
 Draw the cross-section of a cable with Makie. `plot` draws a contour, an `AbstractShape`, a
-placed region, a cable design, a cable blueprint or a cable system as filled polygons. Each
+placed region, a cable design, the data of a cable or a cable system as filled polygons. Each
 region has the color of its material, and both axes have equal scale. The methods of `draw`
 take Makie's plot type `Poly` as the canvas. The other methods are methods of Makie's
 `plottype`, `convert_arguments`, `preferred_axis_attributes` and `to_color`. Coordinates are
@@ -13,13 +13,13 @@ of its chords, their number per turn rounded up. The vertices of a path are thos
 curves, and a contour is drawn as a polygon whose interiors are its holes.
 
 `plot` draws a contour, an `AbstractShape` or a placed region alone with 256 chords per
-turn. The area of a circle is then 1.0e-4 below its exact value. It draws a cable design, a
-cable blueprint or a cable system with ``\\max(32, 128\\sqrt{r/R})`` chords per turn for an
+turn. The area of a circle is then 1.0e-4 below its exact value. It draws a cable design,
+the data of a cable or a cable system with ``\\max(32, 128\\sqrt{r/R})`` chords per turn for an
 arc of radius ``r``. The extent ``R`` is the support of the cable, the largest over the
 cables of a system. Every chord then lies at most ``3.0 \\times 10^{-4} R`` from its arc,
 and the area of the outermost circle is 4.0e-4 below its exact value.
 
-In a design, a blueprint or a system, a region occupies a hole of a perforated region when
+In a design, the data of a cable or a system, a region occupies a hole of a perforated region when
 its cross-section equals that hole. A wire occupies its hole in the fill around it. Each
 hole that a region occupies is omitted from the polygon of the perforated region. `plot`
 draws the perforated regions first and the other regions over them. With a translucent
@@ -42,7 +42,7 @@ using LineCableModels.Materials: Material
 import LineCableModels.BaseGeometry: draw
 using LineCableModels.BaseGeometry: Segment, Arc, EllipticArc, Curve, Contour, turn, support
 using LineCableModels.DataModel: AbstractShape, PerforatedShape, CablePart, CableDesign,
-                                 CableSystem, CableBlueprint
+                                 CableSystem, CableData
 
 """
 $(TYPEDSIGNATURES)
@@ -175,10 +175,10 @@ end
 $(TYPEDSIGNATURES)
 
 Return `Poly`, the plot type of a contour, an `AbstractShape`, a placed region, a cable
-design, a cable blueprint and a cable system. `plot(subject)` draws filled polygons.
+design, the data of a cable and a cable system. `plot(subject)` draws filled polygons.
 """
 function Makie.plottype(::Union{
-        Contour, AbstractShape, CablePart, CableDesign, CableSystem, CableBlueprint})
+        Contour, AbstractShape, CablePart, CableDesign, CableSystem, CableData})
     return Poly
 end
 
@@ -235,12 +235,12 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Return the `PlotSpec` of the regions of `blueprint`, from `convert_arguments` of its placed
+Return the `PlotSpec` of the regions of `data`, from `convert_arguments` of its placed
 regions. The extent is the largest support of their cross-sections \\[m\\].
 """
-function Makie.convert_arguments(P::Type{<:Poly}, blueprint::CableBlueprint)
-    return Makie.convert_arguments(P, blueprint.regions,
-        maximum(placed -> nominal(support(placed.shape)), blueprint.regions))
+function Makie.convert_arguments(P::Type{<:Poly}, data::CableData)
+    return Makie.convert_arguments(P, data.regions,
+        maximum(placed -> nominal(support(placed.shape)), data.regions))
 end
 
 """
@@ -270,12 +270,12 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Return the attributes of the axis of a cable design, a cable blueprint or a cable system,
+Return the attributes of the axis of a cable design, the data of a cable or a cable system,
 with the identifier `subject.id` as the title. The axes have equal scale, and the limits
 are widened until the axis fills its place in the figure.
 """
 function Makie.preferred_axis_attributes(
-        ::Type{Axis}, subject::Union{CableDesign, CableSystem, CableBlueprint})
+        ::Type{Axis}, subject::Union{CableDesign, CableSystem, CableData})
     return (autolimitaspect = 1, title = subject.id)
 end
 

@@ -35,8 +35,9 @@ end
     μ₀ = 4π * 1e-7
     formulation = CoaxialFormulation(earth_impedance = :carson1926)
     reference = Dict(REFERENCES)["overhead_bare_wires"]
-    input = Engine.CoaxialInput(reference)
-    n = length(input.radius)
+    input = coaxial_input(reference)
+    (; cables) = input
+    n = length(cables)
     target = zeros(ComplexF64, n, n, length(reference.frequencies))
     for line in eachline(joinpath(
         @__DIR__, "..", "references", "overhead_bare_wires", "carson1926.csv"))
@@ -120,11 +121,11 @@ end
     sample = (; f = 50.0, media, Γ = 0.0im, κ = ())
     s = complex(0.0, 2π * 50.0)
     formula = formulation.earth_impedance.air
-    formula(Val(:Z), 1, 1, buffers, input, sample, s)
-    formula(Val(:Z), 1, 2, buffers, input, sample, s)
+    formula(Val(:Z), 1, 1, buffers, cables, sample, s)
+    formula(Val(:Z), 1, 2, buffers, cables, sample, s)
     @test only(map((f, b, c, m, z) -> @allocated(f(Val(:Z), 1, 1, b, c, m, z)),
-        (formula,), (buffers,), (input,), (sample,), (s,))) == 0
+        (formula,), (buffers,), (cables,), (sample,), (s,))) == 0
     @test only(map(
         (f, b, c, m, z) -> @allocated(f(Val(:Z), 1, 2, b, c, m, z)),
-        (formula,), (buffers,), (input,), (sample,), (s,))) == 0
+        (formula,), (buffers,), (cables,), (sample,), (s,))) == 0
 end

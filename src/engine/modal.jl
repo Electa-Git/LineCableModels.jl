@@ -2,12 +2,12 @@
 # writes that method beside its fill, as `:martins2026` does.
 
 # A formula's term of the modal equation from its two entries, `Z − (Γx²/s) P`.
-function modal!(f::EarthReturn.Formula, M, buffers, input::CoaxialInput, sample, s)
-    evaluate!(f, buffers, input, sample, s)
-    for j in eachindex(input.radius), i in eachindex(input.radius)
+function modal!(f::EarthReturn.Formula, M, buffers, cables, sample, s)
+    evaluate!(f, buffers, cables, sample, s)
+    for j in eachindex(cables), i in eachindex(cables)
 
-        M[i, j] = f(Val(:Z), i, j, buffers, input, sample, s) -
-                  sample.Γ^2 / s * f(Val(:P), i, j, buffers, input, sample, s)
+        M[i, j] = f(Val(:Z), i, j, buffers, cables, sample, s) -
+                  sample.Γ^2 / s * f(Val(:P), i, j, buffers, cables, sample, s)
     end
     return M
 end
@@ -67,12 +67,12 @@ function modal!(state::Computation{<:CoaxialFormulation, T}, M::AbstractMatrix,
         if isempty(bundle.kron.eliminated) && isempty(kron.eliminated) &&
            !formulation.options.transposition &&
            all(map(isequal(first(formulas)), formulas))
-            modal!(first(formulas), Mg, buffers, input, sample, s)
+            modal!(first(formulas), Mg, buffers, input.cables, sample, s)
             # Without an eliminated row, the bundle reduction alone orders the rows.
-            rows = bundle.kron.kept
+            rows, cable = bundle.kron.kept, input.cable
             for (b, j) in enumerate(rows), (a, i) in enumerate(rows)
 
-                M[a, b] = Zin[i, j] - w / s * Pin[i, j] + Mg[input.cable[i], input.cable[j]]
+                M[a, b] = Zin[i, j] - w / s * Pin[i, j] + Mg[cable[i], cable[j]]
             end
         else
             (; Y, M_r, pivots, identity) = buffers

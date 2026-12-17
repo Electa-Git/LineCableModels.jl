@@ -51,7 +51,7 @@ using SpecialFunctions: besselix, besselkx, besseljx, besselk
                 Enclosure(Region(:filler, Circular(30.0e-3), air), components...))
             @test eltype(design) == typeof(δ)
             @test all(placed -> eltype(placed.shape) == typeof(δ), design.regions)
-            @test make_blueprint(design) isa LineCableModels.CableBlueprint
+            @test LineCableModels.CableData(design) isa LineCableModels.CableData
         end
     end
 

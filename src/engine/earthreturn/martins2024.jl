@@ -53,8 +53,8 @@ Each term has these coefficients:
 
 # Callables
 
-`formula(Val(:Z), i, j, buffers, input, sample, s)` returns an entry of ``\\mathbf Z_g``
-\\[Ω/m\\] and `formula(Val(:P), i, j, buffers, input, sample, s)` an entry of
+`formula(Val(:Z), i, j, buffers, cables, sample, s)` returns an entry of ``\\mathbf Z_g``
+\\[Ω/m\\] and `formula(Val(:P), i, j, buffers, cables, sample, s)` an entry of
 ``\\mathbf P_g`` \\[m/F\\], with `i` the target conductor and `j` the source, in either
 order of a mixed pair.
 """
@@ -71,17 +71,18 @@ function validate(formula::Formula{:martins2024}, t::Int, s::Int)
     return formula
 end
 
-function initialize_buffers(f::Formula{:martins2024}, input::CoaxialInput{T},
+function initialize_buffers(
+        f::Formula{:martins2024}, cables::Vector{<:NamedTuple{<:Any, <:Tuple{T, Vararg}}},
         buffers) where {T}
     return initialize_buffers(SommerfeldIntegral, f.options.integral.method, T, buffers)
 end
 
-function (f::Formula{:martins2024})(::Val{:Z}, i, j, buffers, input, sample, s)
+function (f::Formula{:martins2024})(::Val{:Z}, i, j, buffers, cables, sample, s)
     ẑ = map(medium -> medium.ẑ, sample.media)
     (; κ) = sample
-    h_a = max(input.y[i], input.y[j])
-    h_g = -min(input.y[i], input.y[j])
-    y = abs(input.x[i] - input.x[j])
+    h_a = max(cables[i].y, cables[j].y)
+    h_g = -min(cables[i].y, cables[j].y)
+    y = abs(cables[i].x - cables[j].x)
     section = f.options.integral
     # `1 / (ẑ₂ a₁ + ẑ₁ a₂)` over the height in the air and the depth in the earth
     J = first(integrate(
@@ -91,13 +92,13 @@ function (f::Formula{:martins2024})(::Val{:Z}, i, j, buffers, input, sample, s)
     return ẑ[1] * ẑ[2] / π * J
 end
 
-function (f::Formula{:martins2024})(::Val{:P}, i, j, buffers, input, sample, s)
+function (f::Formula{:martins2024})(::Val{:P}, i, j, buffers, cables, sample, s)
     ŷ = map(medium -> medium.ŷ, sample.media)
     ẑ = map(medium -> medium.ẑ, sample.media)
     (; κ) = sample
-    h_a = max(input.y[i], input.y[j])
-    h_g = -min(input.y[i], input.y[j])
-    y = abs(input.x[i] - input.x[j])
+    h_a = max(cables[i].y, cables[j].y)
+    h_g = -min(cables[i].y, cables[j].y)
+    y = abs(cables[i].x - cables[j].x)
     # The forms of the magnetic and of the electric denominator in the roots.
     Δẑ, Δŷ = (ẑ[2], ẑ[1]), (ŷ[2], ŷ[1])
     section = f.options.integral

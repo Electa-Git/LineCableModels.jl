@@ -50,14 +50,15 @@ using SpecialFunctions: besselk
         @test isapprox(result.trace.Zg[1, 2, 1], target.trace.Zg[1, 2, 1]; rtol = 1e-9)
 
         # Suppress both displacement currents for the exact limiting comparison.
-        input = Engine.CoaxialInput(low)
+        input = coaxial_input(low)
+        (; cables) = input
         buffers = Engine.initialize_buffers(formulation, low, input)
         f = only(low.frequencies)
         s = im * (2π * f)
         media = map(layer -> Engine.Medium(layer.rho, 0.0, layer.mu_r, f), low.earth.layers)
         sample = (; f, media, Γ = zero(s), κ = map(medium -> sqrt(medium.γ²), media))
-        Z = formulation.earth_impedance.mixed(Val(:Z), 1, 2, buffers, input, sample, s)
-        Z₀ = classical.earth_impedance.mixed(Val(:Z), 1, 2, buffers, input, sample, s)
+        Z = formulation.earth_impedance.mixed(Val(:Z), 1, 2, buffers, cables, sample, s)
+        Z₀ = classical.earth_impedance.mixed(Val(:Z), 1, 2, buffers, cables, sample, s)
         # Each integral requests rtol = 1e-11.
         @test isapprox(Z, Z₀; rtol = 5e-11)
     end
@@ -65,7 +66,8 @@ using SpecialFunctions: besselk
     @testset "identical media with longitudinal propagation" begin
         # With identical media the mixed kernels reduce to K₀(κ D)/(2π).
         # Distinct Γ values check that the callable reads the wavenumber of the point.
-        input = Engine.CoaxialInput(problem)
+        input = coaxial_input(problem)
+        (; cables) = input
         buffers = Engine.initialize_buffers(formulation, problem, input)
         Γ = [0.03 + 0.02im, 0.3 + 0.1im]
         formula = formulation.earth_impedance.mixed
@@ -78,11 +80,11 @@ using SpecialFunctions: besselk
             target = besselk(0, κ * sqrt(5.0)) / (2π)
             for (i, j) in ((1, 2), (2, 1))
                 @test isapprox(
-                    formula(Val(:Z), i, j, buffers, input, sample, s),
+                    formula(Val(:Z), i, j, buffers, cables, sample, s),
                     s * 2μ₀ * target;
                     rtol = 5e-11)
                 @test isapprox(
-                    formula(Val(:P), i, j, buffers, input, sample, s),
+                    formula(Val(:P), i, j, buffers, cables, sample, s),
                     s / ŷ * target;
                     rtol = 5e-11)
             end

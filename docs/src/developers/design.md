@@ -58,7 +58,7 @@ The package is six modules in one load order, and five extensions.
 | `Materials` | `Material{T, K}`, the properties of a material with its class `K` as a type parameter |
 | `Earth` | `EarthLayer`, `EarthModel`, `homogeneous`: the air and the earth as a stack of layers. |
 | `BaseGeometry` | the plane geometry of the placement, the segments, arcs and elliptic arcs, the contour and every method on them, and the verb `draw`, which draws each curve of a contour on a canvas |
-| `DataModel` | the cross-sections with their contours, the declared parts, the cable design, the cable system, the blueprint and the builders of the surface syntax |
+| `DataModel` | the cross-sections with their contours, the declared parts, the cable design, the cable system, the equivalent of a cable in `CableData` and the builders of the surface syntax |
 | `Engine` | the problem, the formulations, the backends, the formula families, `Medium`, the air or the equivalent earth at a frequency, the numerical input, the buffers, the loop, the reductions, the spectral tools and the result |
 | `LineCableModelsGmshExt` | the finite-element backend, with its model, geometry, meshes, run and result |
 | `LineCableModelsMeasurementsExt` | the propagation of input uncertainty: methods only |
@@ -156,7 +156,7 @@ The resolved tree has one form for each cable. A stack inside a stack is merged 
 terminal contains its conductor alone: its conductive parts that follow one another. The
 dielectric layers declared in the terminal lie beside it in the stack. A group contains no
 terminal, and `build` throws for a terminal without a conductive region. The type of a
-resolved part then determines how `make_blueprint` reduces it.
+resolved part then determines how `CableData` reduces it.
 
 The placed regions, from the inside out, and the tables of terminals and repeats are
 computed in one walk of the tree. A table has a row only for a fact that exists, and the
@@ -170,10 +170,10 @@ to a terminal.
 
 ### Equivalence
 
-`make_blueprint(design)` reduces a design to its `CableBlueprint` for the coaxial formulations.
-The design is the declaration and its geometry, and the blueprint is the equivalent that
-`make_blueprint` computes from them, in one walk of the resolved tree. The blueprint lists the
-regions of the equivalent cable and the rows used by the coaxial formulations.
+`CableData(design)` reduces a design to its equivalent for the coaxial formulations, in one
+walk of the resolved tree. The design is the declaration and its geometry. The data list the
+regions of the equivalent cable, and the conductors, the layers and the stacks used by the
+coaxial formulations. Each list is a vector of rows, one per conductor, layer or stack.
 
 Each terminal is reduced to one region of one material and one tube. A conductor that is not
 round is represented by Ametani's cylinder. The dielectric layers between two consecutive
@@ -182,11 +182,12 @@ form the interior of that stack.
 
 A course of laid wires is reduced to a tube whose material has the direct-current
 resistance and the geometric mean radius of the wires. The overlength of the helix is
-included in the resistivity. The solenoid effect of the helix is included in the relative
-permeability of the dielectric interval, `mu_r_ins`.
+included in the resistivity. The axial field of the helical current is described by three
+numbers of the conductor, its `turns`, its `flux` and its `linkage`, which
+`solenoid_correction` computes. `impedance!` adds their terms to the matrix inside the cables.
 
-`CoaxialInput` is built from the blueprint of each design of a system, and no equivalent of
-its own is computed. The earth-return formulas do not depend on the lay correction.
+`CableData(system)` places the data of each design, computed once for a design placed several
+times, and its cables are the members of one stack without a conductor. The earth-return formulas do not depend on the lay correction.
 
 ### System
 
@@ -357,11 +358,12 @@ a parametric study, calls it per point, never the reverse. Its steps are fixed.
 
 1. `validate(options, formulation)` on the controls of the loop of the modes, and
    `validate(problem, formulation)`: `validate(problem, formula)` for each formula.
-2. `CoaxialInput(problem)` reads the blueprint of every cable, the placements and the
-   terminals.
-3. `validate(input, formulation)`: the formula of each earth place against the pairs of layers
-   of the input.
-4. `validate(input, formulation, problem)`: interior media at the orders of the formulas, with
+2. `CableData(problem.system)` gives the conductors, the layers and the stacks of every cable.
+   The circle of each cable and the earth layer at its center follow from them, as the earth
+   formulas take them.
+3. `validate(cables, formulation)`: the formula of each earth place against the pairs of layers
+   of the cables.
+4. `validate(data, formulation, problem)`: interior media at the orders of the formulas, with
    body separation above order 0.
 5. `validate(presented, formulation)`: one warning for each quantity of the problem and the
    input outside the `domain` of a formula.

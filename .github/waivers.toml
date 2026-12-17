@@ -120,3 +120,59 @@ file = "src/datamodel/system.jl"
 text = "terminal in the terminals of its design, its label `cable:<i>:<terminal>` with the cable"
 kind = "misfire"
 reason = "The rule read the plural noun 'terminals' and the possessive 'its' as the verbs of three parallel clauses, but the sentence has one verb, 'contains', and its objects are the five columns of a row, all noun phrases."
+
+[[waiver]]
+tool = "vale"
+rule = "Project.VerbTricolon"
+file = "docs/src/examples/cable_380kv_no_armour_ac_flat.md"
+text = "contains the net turns of each conductor per unit length, its axial"
+kind = "misfire"
+reason = "The rule read 'contains', 'its' and 'returns' as three verbs in series, but the sentence has one verb, 'contains', and its object lists three noun phrases: the net turns, the axial flux and the linkage of that flux."
+
+[[waiver]]
+tool = "vale"
+rule = "Project.MotionMetaphors"
+file = "src/datamodel/equivalents.jl"
+text = "each of its strands"
+kind = "misfire"
+reason = "The rule reads the verb 'strands' (a row or record shipwrecked), and in this comment 'strands' is the plural noun for the physical wires of a laid member."
+
+[[waiver]]
+tool = "vale"
+rule = "Project.VerbTricolon"
+file = "examples/cable_380kv_no_armour_ac_flat.jl"
+text = "contains the net turns of each conductor per unit length, its axial"
+kind = "misfire"
+reason = "The rule read 'contains', 'its' and 'returns' as three verbs in series, but the sentence has one verb, 'contains', and 'its' is a possessive that opens the second noun phrase of its object."
+
+[[waiver]]
+tool = "vale"
+rule = "Project.VerbTricolon"
+file = "docs/src/developers/design.md"
+text = "numbers of the conductor, its `turns`, its `flux` and its `linkage`, which"
+kind = "misfire"
+reason = "The rule read 'is described by three numbers of the conductor, its turns, its flux and its linkage' as three parallel verbs in series, but the sentence has one verb and the series lists three nouns, the fields of the conductor's row."
+
+[[waiver]]
+tool = "vale"
+rule = "Project.MotionMetaphors"
+file = "src/engine/assembly.jl"
+text = "The axial field of a conductor whose strands follow helices crosses the conductors inside it"
+kind = "misfire"
+reason = "The rule reads 'strands' as the verb of a row or record left stranded, but here it is the plural noun for the physical wires of a stranded conductor, the subject of 'follow helices'."
+
+[[waiver]]
+tool = "vale"
+rule = "Project.MotionMetaphors"
+file = "src/datamodel/equivalents.jl"
+text = "The part of a repeat lists its strands once, in its own frame"
+kind = "misfire"
+reason = "The rule read 'strands' as the verb of a row that is stranded like a ship, but in this sentence it is the plural noun for the physical wires of a stranded conductor, the object of 'lists'."
+
+[[waiver]]
+tool = "vale"
+rule = "Project.MotionMetaphors"
+file = "src/datamodel/equivalents.jl"
+text = "conductor of cross-section `tube`, whose strands follow helices"
+kind = "misfire"
+reason = "The rule reads the verb strand (a row that strands, as a shipwreck), and the text uses the plural noun for the physical wires of a stranded conductor, whose strands follow helices."

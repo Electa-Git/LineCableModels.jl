@@ -9,8 +9,8 @@ formation, with a horizontal spacing of 1 m, in a homogeneous earth of 1000 Ω·
 This example covers:
 
 1. Representing a compacted stranded core with rectangular strands.
-2. Examining the equivalent tubular conductor of the stranded core and the solenoid
-   correction of the insulation permeability.
+2. Examining the equivalent tubular conductor of the stranded core and the axial field of
+   its helical current.
 3. Computing the line parameters of the six conductors of the system.
 4. Eliminating the sheaths of a system with sheaths grounded at both ends.
 5. Applying the ideal transposition to the phase conductors.
@@ -24,18 +24,18 @@ using LineCableModels
 
 The semicon screens are defined as materials of the `:semicon` class, with resistivities of
 1000 Ω·m and 500 Ω·m for the inner and outer screens, respectively, and a relative
-permittivity of 1000. The XLPE and the outer jacket include the relative permeability given
-by the cable data.
+permittivity of 1000. The insulation and the jackets are nonmagnetic, with the default
+relative permeability of 1.
 =#
 
 # Conductor, semicon and insulation materials:
 core_metal = Material(:conductor, 2.3853e-8, 1.0, 1.01663, 20.0, 0.00393) # [Ω·m]
 semicon_inner = Material(:semicon, 1_000.0, 1_000.0) # [Ω·m]
 semicon_outer = Material(:semicon, 500.0, 1_000.0) # [Ω·m]
-xlpe = Material(:insulator, 1.0e14, 2.77781, 1.59891) # [Ω·m]
+xlpe = Material(:insulator, 1.0e14, 2.77781) # [Ω·m]
 lead = Material(:conductor, 2.14e-7, 1.0, 0.999983, 20.0, 0.004) # [Ω·m], [°C], [1/°C]
 pe = Material(:insulator, 1.97e14, 2.51862) # [Ω·m]
-pp = Material(:insulator, 1.0e15, 2.8, 1.1263) # [Ω·m]
+pp = Material(:insulator, 1.0e15, 2.8) # [Ω·m]
 
 #=
 ## Stranded core with rectangular strands
@@ -113,7 +113,7 @@ end # [m], [m], [dimensionless]
 #=
 ## Equivalent coaxial representation
 
-The function `make_blueprint` reduces each terminal to one equivalent tubular
+The constructor [`CableData`](@ref) reduces each terminal to one equivalent tubular
 conductor. The central wire and the six layers conduct in parallel. The central wire is
 straight, whereas the strands of each layer are longer than the cable by their overlength,
 which increases their resistance per unit length of cable. The equivalent tube of the core
@@ -126,18 +126,16 @@ permittivity of 1000. Due to this high permittivity, their contribution to the p
 coefficient of the interval is small compared to that of the XLPE.
 =#
 
-# Conductors of the blueprint of the cable, with radii in m and resistivity in Ω·m:
-blueprint = make_blueprint(design)
-conductors = [(terminal = design.terminals[i].name, r_in = blueprint.r_in[i],
-                  r_ex = blueprint.r_ex[i], rho = blueprint.material[i].rho,
-                  mu_r = blueprint.material[i].mu_r)
-              for i in eachindex(blueprint.r_in)] # [m], [m], [Ω·m], [dimensionless]
+# Equivalent conductors of the cable, with radii in m and resistivity in Ω·m:
+equivalent = CableData(design)
+conductors = [(terminal = terminal.name, r_in = row.r_in, r_ex = row.r_ex,
+                  rho = row.material.rho, mu_r = row.material.mu_r)
+              for (terminal, row) in zip(design.terminals, equivalent.conductors)] # [m], [m], [Ω·m], [dimensionless]
 
-# Dielectric layers of the blueprint, from the inside out:
-layers = [(r_in = blueprint.dielectric_r_in[l], r_ex = blueprint.dielectric_r_ex[l],
-              eps_r = blueprint.dielectric_material[l].eps_r,
-              mu_r = blueprint.dielectric_material[l].mu_r)
-          for l in eachindex(blueprint.dielectric_r_in)] # [m], [m], [dimensionless]
+# Dielectric layers of the equivalent cable, from the inside out:
+layers = [(r_in = layer.r_in, r_ex = layer.r_ex, eps_r = layer.material.eps_r,
+              mu_r = layer.material.mu_r)
+          for layer in equivalent.layers] # [m], [m], [dimensionless]
 
 # Ratio of the core equivalent resistivity to the copper resistivity:
 first(conductors).rho / core_metal.rho
@@ -165,15 +163,18 @@ problem = LineParametersProblem(system, earth; temperature = 70.0, frequencies) 
 
 #=
 The current in a stranded core follows the helices of its rectangular strands and also
-circulates around the cable axis, like the current in a solenoid. This effect introduces
-additional magnetic energy in the insulation interval. The blueprint of the cable contains
-the relative permeability of each interval, `mu_r_ins`. This value combines the solenoid
-correction with the mean permeability of the layers. Since the sheath has no lay, the value
-of its interval is the mean permeability of its layers.
+circulates around the cable axis, like the current in a solenoid. The axial field of this
+current lies inside the helices and increases the internal inductance of the core. The
+equivalent of the cable contains the net turns of each conductor per unit length, its axial
+flux and the linkage of that flux with its own turns, as
+[`solenoid_correction`](@ref LineCableModels.DataModel.solenoid_correction) returns them.
+The layers of the core are laid in one direction, so that their turns add. The sheath has no
+lay, and its three quantities are zero.
 =#
 
-# Relative permeability of the core and sheath intervals of the three cables:
-LineCableModels.Engine.CoaxialInput(problem).mu_r_ins
+# Turns, axial flux and linkage of the core and the sheath:
+[(terminal = terminal.name, turns = row.turns, flux = row.flux, linkage = row.linkage)
+ for (terminal, row) in zip(design.terminals, equivalent.conductors)] # [1/m], [m], [dimensionless]
 
 #=
 ## Line parameters at power frequency

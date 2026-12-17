@@ -13,8 +13,7 @@ the system, as described in [Line parameters](computing.md).
 
 A design is a declaration, and its resolution is geometric: the resolution determines where
 each region lies and which part lies on which. The equivalent electric parameters of a design
-are computed by the function [`make_blueprint`](@ref), which returns them as a
-[`CableBlueprint`](@ref). Cables of several kinds, such as segmental and sector-shaped
+are computed by the constructor [`CableData`](@ref). Cables of several kinds, such as segmental and sector-shaped
 conductors, ropes, cores in one jacket, pipes and ducts, are declared and drawn in the
 [Cable gallery](gallery.md).
 
@@ -216,28 +215,28 @@ The dielectric layers listed in a terminal lie beside it in the assembly.
 
 ## Equivalent coaxial representation
 
-In the coaxial formulations, a cable is represented by a set of concentric tubes. The function
-`make_blueprint(design)` computes this representation and returns it as a
-[`CableBlueprint`](@ref). The design contains the declaration and the geometry. The
-blueprint contains the tube and the material of each conductor. It also contains the dielectric layers
-of the insulation interval of the conductor and the relative permeability of that interval,
-`mu_r_ins`. The function reduces the lays, the repeats, the offsets and the packings of the
-design to these values.
+In the coaxial formulations, a cable is represented by a set of concentric tubes. The
+constructor `CableData(design)` computes this representation, the [`CableData`](@ref) of the
+cable. The design contains the declaration and the geometry. The data contain the tube and
+the material of each conductor, in `conductors`, and the dielectric layers of their
+insulation intervals, in `layers`. Each conductor also has the relative permeability of its
+interval, `mu_r_ins`. The lays, the repeats, the offsets and the packings of the design are
+reduced to these values.
 
-The regions of the equivalent cable are also listed in the blueprint, in `regions`. Each conductor
+The regions of the equivalent cable are listed in `regions`. Each conductor
 is one region of one material, under the name of its terminal, and each dielectric layer is
 one region. The region of a conductor that is not round has its declared cross-section, as
-does the region of a layer around it. With Makie loaded, `plot(blueprint)` draws these regions
-as `plot(design)` draws those of the design. Several declarations of one cable result in the
-same blueprint.
+does the region of a layer around it. With Makie loaded, `plot(CableData(design))` draws these
+regions as `plot(design)` draws those of the design. Several declarations of one cable result
+in the same data.
 
-In the blueprint of the cable declared above, one circle represents the seven wires of the
+In the data of the cable declared above, one circle represents the seven wires of the
 core and their fill. One annulus represents the 30 wires of the screen. Each has the name of
 its terminal and its equivalent material. The insulation and the jacket are the regions of
 the design:
 
 ```@example data-model
-make_blueprint(cable)
+CableData(cable)
 ```
 
 The copper of the wires has the resistivity ``1.7241 \times 10^{-8}`` Ω·m and the relative
@@ -248,8 +247,8 @@ has ``3.61 \times 10^{-8}`` Ω·m and 1.20 for the same reasons.
 
 Each terminal is one conductor. Its tube spans its conductive regions and the fillers
 between them. With its material, the tube has the DC resistance and the geometric mean radius
-of those regions. The function [`equivalent_rlcg`](@ref DataModel.equivalent_rlcg) returns these
-two quantities for the regions in parallel. The function
+of those regions. The function [`equivalent_circuit`](@ref DataModel.equivalent_circuit)
+returns these two quantities for the regions in parallel. The function
 [`equivalent_material`](@ref DataModel.equivalent_material) returns the material with which
 the cross-section of the conductor has them. A strand laid on a helix is longer than the cable by its overlength,
 which increases the resistivity of the tube.
@@ -262,27 +261,30 @@ by the equivalent cylinder of its area and its perimeter. The filler of a duct w
 other than a circle, such as a rectangular duct, ends at the circle of the duct's perimeter. A
 layer around such a duct is the annulus of its thickness outside that circle.
 
-For the helical path of the current of a laid conductor, the relative permeability of its
-interval is corrected for the solenoid effect. The turns of the solenoid are those of the
-helices about the axis of the conductor. For a rope member off that axis, the strand lay
-increases only the length of its wires. The cores of a
-cable can be laid on a helix about its axis. Such cores are longer than the cable by the
-overlength of the helix, which increases the resistivity of their conductors. The equations
-are given in the docstring of [`make_blueprint`](@ref).
+The current of a laid conductor follows the helices of its wires and has an axial field, as
+in a solenoid. The field of each wire layer fills the space inside its helix. It links the
+turns of the layer itself and the turns of every laid conductor inside it, such as a stranded
+core inside a wire screen. The function
+[`solenoid_correction`](@ref DataModel.solenoid_correction) returns the turns, the flux and the
+linkage of a conductor, with their equations. In the coaxial formulation, the linkage adds to
+the self impedance of the conductor, and the flux to its mutual impedance with each laid
+conductor inside it. The turns are those of the helices about the axis of the conductor. For a
+rope member off that axis, the strand lay increases only the length of its wires.
 
-The numerical input of the coaxial formulation, `CoaxialInput`, is built from the blueprint
-of each design of a system, with the placements and the connections of the system.
+The cores of a cable can be laid on a helix about its axis. Such cores are longer than the
+cable by the overlength of the helix, which increases the resistivity of their conductors.
+
+The constructor `CableData(system)` computes the data of a system, in which the cables are the
+members of one stack without a conductor. The coaxial formulation is computed from these data.
 
 An [`Enclosure`](@ref), such as the inside of a pipe or of a duct, has no equivalent. Its
-fill is a region of the blueprint at its placement in the design. Each of its components is
-reduced to its own concentric stack of conductors about its axis. The conductors of each stack
-are listed in `stacks` of the blueprint, the cable first, and the axis of each stack in
-`positions`. The
-axis of a component is the centroid of its first conductor.
+fill is a region of the data at its placement in the design. Each of its components is
+reduced to its own concentric stack of conductors about its axis. The stacks are listed in
+`stacks`, the cable first, each with its `axis` and its `conductors`. The axis of a component
+is the centroid of its first conductor.
 
-The stacks inside a stack are its members, listed in `members`. The regions of a stack around
-its members, such as the fill inside a pipe, form its interior, whose layers are given by
-`interior_ranges`. The interior is a filler around the members, then the
+The stacks inside a stack are its `members`. The regions of a stack around its members, such
+as the fill inside a pipe, form its `interior`. The interior is a filler around the members, then the
 annuli outside it. The members and the regions of a component without a conductor of its own, such as three
 cores in one jacket, belong to the stack around it. In the coaxial formulation, each member is
 represented about its axis in the interior of that stack. In the finite element model, each

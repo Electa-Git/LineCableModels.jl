@@ -77,23 +77,21 @@ r_ex(design.outer) # [m]
 #=
 ## Equivalent coaxial representation
 
-The function `make_blueprint` returns one tubular conductor per terminal. The tube
-of the solid core retains the resistivity of the core, whereas the tube of the armor takes
+The data of the cable, [`CableData`](@ref), contain one tubular conductor per terminal. The
+tube of the solid core retains the resistivity of the core, whereas the tube of the armor takes
 the resistance of the wires along their helices.
 =#
 
-# Conductors of the blueprint of the cable, with radii in m and resistivity in Ω·m:
-blueprint = make_blueprint(design)
-conductors = [(terminal = design.terminals[i].name, r_in = blueprint.r_in[i],
-                  r_ex = blueprint.r_ex[i], rho = blueprint.material[i].rho,
-                  mu_r = blueprint.material[i].mu_r)
-              for i in eachindex(blueprint.r_in)] # [m], [m], [Ω·m], [dimensionless]
+# Equivalent conductors of the cable, with radii in m and resistivity in Ω·m:
+equivalent = CableData(design)
+conductors = [(terminal = terminal.name, r_in = row.r_in, r_ex = row.r_ex,
+                  rho = row.material.rho, mu_r = row.material.mu_r)
+              for (terminal, row) in zip(design.terminals, equivalent.conductors)] # [m], [m], [Ω·m], [dimensionless]
 
-# Dielectric layers of the blueprint, from the inside out:
-layers = [(r_in = blueprint.dielectric_r_in[l], r_ex = blueprint.dielectric_r_ex[l],
-              eps_r = blueprint.dielectric_material[l].eps_r,
-              mu_r = blueprint.dielectric_material[l].mu_r)
-          for l in eachindex(blueprint.dielectric_r_in)] # [m], [m], [dimensionless]
+# Dielectric layers of the equivalent cable, from the inside out:
+layers = [(r_in = layer.r_in, r_ex = layer.r_ex, eps_r = layer.material.eps_r,
+              mu_r = layer.material.mu_r)
+          for layer in equivalent.layers] # [m], [m], [dimensionless]
 
 #=
 ## Three-phase system in flat formation

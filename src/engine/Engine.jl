@@ -19,7 +19,7 @@ using ..Commons: AbstractFormulation, AbstractBackend, FormulationOptions,
 using ..Materials: Material
 using ..Earth: EarthLayer, EarthModel
 using ..BaseGeometry: Placement, support, istangent
-using ..DataModel: CableSystem, Circular, make_blueprint
+using ..DataModel: CableSystem, Circular, CableData
 using FastLapackInterface: EigenWs
 using IntervalSets: ClosedInterval
 using LinearAlgebra: BlasFloat, BlasInt, Diagonal, Eigen, Hermitian, I, LAPACK, LU,
@@ -38,7 +38,7 @@ export LineParametersProblem, CoaxialFormulation, FEM, LCMBackend, GmshBackend,
 export @formulation, @air, @earth, @mixed
 export BundleReduction, KronReduction, factorize!, transposition!
 export SommerfeldIntegral, integrate
-public CoaxialInput, Medium, Proximity, Computation, domain, init, solve!, step!,
+public Medium, Proximity, Computation, domain, init, solve!, step!,
        stepfrequency!, modal!, root, roots!, regular!, objective,
        Λ,
        i0m1, Γx
@@ -172,14 +172,15 @@ function domain end
 
 Write the series-impedance matrix of a formula. A method that combines formulas takes
 them all before `Z`. The method on a formulation is the
-recipe of the earth step, and it takes `buffers, input, sample, s` after `Z`.
+recipe of the earth step, and it takes `buffers, cables, sample, s` after `Z`.
 
 # Arguments
 
 - `formula`: series-impedance formula.
 - `Z`: destination for the matrix in \\[Ω/m\\].
 - `buffers`: preallocated computation arrays for the earth step.
-- `input`: numerical cable geometry.
+- `cables`: numerical cables, each with its center `x`, `y` and its outer `radius` in
+  \\[m\\], and its `earth_layer`.
 - `sample`: the frequency `f` \\[Hz\\] and the `media` of the point of the evaluation, with
   its longitudinal wavenumber `Γ` \\[1/m\\] and its transverse wavenumbers `κ` \\[1/m\\].
 - `s`: complex frequency, `j 2π f`, \\[1/s\\].
@@ -195,14 +196,15 @@ function impedance! end
     potential!(formula, P, …)
 
 Write the potential-coefficient matrix of a formula. The method on a formulation is the
-recipe of the earth step, and it takes `buffers, input, sample, s` after `P`.
+recipe of the earth step, and it takes `buffers, cables, sample, s` after `P`.
 
 # Arguments
 
 - `formula`: potential-coefficient formula.
 - `P`: destination for the matrix in \\[m/F\\].
 - `buffers`: preallocated computation arrays for the earth step.
-- `input`: numerical cable geometry.
+- `cables`: numerical cables, each with its center `x`, `y` and its outer `radius` in
+  \\[m\\], and its `earth_layer`.
 - `sample`: the frequency `f` \\[Hz\\] and the `media` of the point of the evaluation, with
   its longitudinal wavenumber `Γ` \\[1/m\\] and its transverse wavenumbers `κ` \\[1/m\\].
 - `s`: complex frequency, `j 2π f`, \\[1/s\\].
@@ -215,7 +217,7 @@ recipe of the earth step, and it takes `buffers, input, sample, s` after `P`.
 function potential! end
 
 """
-    evaluate!(formula, buffers, input, sample, s)
+    evaluate!(formula, buffers, cables, sample, s)
     evaluate!(reduction, M)
     evaluate!(proximity, …)
 
@@ -230,7 +232,8 @@ unchanged. The method on a formulation writes the constants of each of its formu
 
 - `formula`: formula or formulation whose constants are written.
 - `buffers`: preallocated computation arrays.
-- `input`: numerical cable geometry.
+- `cables`: numerical cables, each with its center `x`, `y` and its outer `radius` in
+  \\[m\\], and its `earth_layer`.
 - `sample`: the frequency `f` \\[Hz\\] and the `media` of the point of the evaluation, with
   its longitudinal wavenumber `Γ` \\[1/m\\] and its transverse wavenumbers `κ` \\[1/m\\].
 - `s`: complex frequency, `j 2π f`, \\[1/s\\].
@@ -242,7 +245,7 @@ unchanged. The method on a formulation writes the constants of each of its formu
 function evaluate! end
 
 """
-    initialize_buffers(formula, input, buffers)
+    initialize_buffers(formula, cables, buffers)
 
 Add the preallocated arrays of a formula to `buffers` once, before the loop over
 frequencies. For a formula without arrays of its own, the method on the formula families
@@ -253,7 +256,8 @@ returns `buffers` unchanged. For a formula with arrays of its own, its method re
 # Arguments
 
 - `formula`: formula whose arrays are allocated.
-- `input`: numerical cable geometry.
+- `cables`: numerical cables, each with its center `x`, `y` and its outer `radius` in
+  \\[m\\], and its `earth_layer`.
 - `buffers`: arrays already allocated.
 
 # Returns
@@ -263,7 +267,7 @@ returns `buffers` unchanged. For a formula with arrays of its own, its method re
 function initialize_buffers end
 
 """
-    modal!(formula, M, buffers, input, sample, s)
+    modal!(formula, M, buffers, cables, sample, s)
 
 Write the modal matrix into `M` at the `sample`, with its longitudinal wavenumber `Γ` and its
 transverse wavenumbers `κ`. The modal equation is the
@@ -277,7 +281,8 @@ writes the modal matrix of the line, `Z − Γx² Y⁻¹`.
 - `formula`: earth-return formula, or the coaxial formulation of the line.
 - `M`: destination for the matrix in \\[Ω/m\\].
 - `buffers`: preallocated computation arrays.
-- `input`: numerical cable geometry.
+- `cables`: numerical cables, each with its center `x`, `y` and its outer `radius` in
+  \\[m\\], and its `earth_layer`.
 - `sample`: the frequency `f` \\[Hz\\] and the `media` of the point, with its longitudinal
   wavenumber `Γ` \\[1/m\\] and its transverse wavenumbers `κ` \\[1/m\\].
 - `s`: complex frequency, `j 2π f`, \\[1/s\\].
@@ -388,7 +393,7 @@ function evaluate!(
         ::Union{AbstractInternalImpedance, AbstractInsulationImpedance,
             AbstractInsulationAdmittance, AbstractSemiconAdmittance, AbstractEarthReturn,
             AbstractShunt, AbstractResistivity, AbstractEarthProperties, Modes.Formula},
-        buffers, input, ::NamedTuple, s)
+        buffers, cables, ::NamedTuple, s)
     return buffers
 end
 
@@ -396,7 +401,7 @@ function initialize_buffers(
         ::Union{AbstractInternalImpedance, AbstractInsulationImpedance,
             AbstractInsulationAdmittance, AbstractSemiconAdmittance, AbstractEarthReturn,
             AbstractShunt, AbstractResistivity, AbstractEarthProperties, Modes.Formula},
-        input, buffers)
+        cables, buffers)
     return buffers
 end
 

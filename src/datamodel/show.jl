@@ -1,8 +1,8 @@
 # A design and each of its parts print as a tree: one line for a node, and its parts
-# below it. A blueprint prints as its regions below its name.
+# below it. The data of a cable print as their regions below their name.
 
 children(design::CableDesign) = design.tree.parts
-children(blueprint::CableBlueprint) = blueprint.regions
+children(data::CableData) = data.regions
 children(stack::Stack) = stack.items
 children(assembly::Assembly) = assembly.parts
 children(node::Union{Terminal, Repeat, Lay, Packing}) = (node.part,)
@@ -15,8 +15,8 @@ children(node::Enclosure) = (node.components,)
 children(::Union{Region, CablePart}) = ()
 
 printnode(io::IO, design::CableDesign) = print(io, "CableDesign \"", design.id, "\"")
-function printnode(io::IO, blueprint::CableBlueprint)
-    return print(io, "CableBlueprint \"", blueprint.id, "\"")
+function printnode(io::IO, data::CableData)
+    return print(io, "CableData \"", data.id, "\"")
 end
 printnode(io::IO, ::Stack) = print(io, "Stack")
 printnode(io::IO, terminal::Terminal) = print(io, "Terminal :", terminal.name)
@@ -122,11 +122,11 @@ printnode(io::IO, lay::LayAngle) = print(io, "LayAngle(", lay.β, ")")
 """
 $(TYPEDSIGNATURES)
 
-Show a cable design, a part of one or a blueprint as a tree: one line for each node, and its
+Show a cable design, a part of one or a data as a tree: one line for each node, and its
 parts below it. Lengths are in \\[m\\], angles in \\[rad\\] and resistivities in \\[Ω·m\\].
 """
 function Base.show(io::IO, ::MIME"text/plain",
-        part::Union{CableDesign, AbstractCablePart, CableBlueprint})
+        part::Union{CableDesign, AbstractCablePart, CableData})
     text = sprint(; context = IOContext(io, :compact => true)) do buffer
         return print_tree(buffer, part; maxdepth = typemax(Int))
     end

@@ -51,7 +51,7 @@ DataModel.AbstractShape
 DataModel.ArcPolygon
 DataModel.Assembly
 DataModel.CONDUCTOR
-DataModel.CableBlueprint
+DataModel.CableData
 DataModel.CableDesign
 DataModel.CablePart
 DataModel.CableSystem
@@ -83,14 +83,14 @@ DataModel.boundary
 DataModel.core
 DataModel.cores
 DataModel.duct
+DataModel.equivalent_circuit
 DataModel.equivalent_material
-DataModel.equivalent_rlcg
+DataModel.equivalent_tubular
 DataModel.filler
 DataModel.flat
 DataModel.gmr
 DataModel.insulation
 DataModel.jacket
-DataModel.make_blueprint
 DataModel.overlength
 DataModel.pitch
 DataModel.placements
@@ -99,6 +99,7 @@ DataModel.r_in
 DataModel.rope
 DataModel.screen
 DataModel.sheath
+DataModel.solenoid_correction
 DataModel.solid
 DataModel.stranded
 DataModel.tape
@@ -126,7 +127,6 @@ Engine.AbstractSemiconAdmittance
 Engine.AbstractShunt
 Engine.BundleReduction
 Engine.CoaxialFormulation
-Engine.CoaxialInput
 Engine.Computation
 Engine.EarthProperties
 Engine.EarthReturn
@@ -210,7 +210,7 @@ LineCableModels.ArcPolygon
 LineCableModels.Assembly
 LineCableModels.BaseGeometry
 LineCableModels.BundleReduction
-LineCableModels.CableBlueprint
+LineCableModels.CableData
 LineCableModels.CableDesign
 LineCableModels.CablePart
 LineCableModels.CableSystem
@@ -284,7 +284,6 @@ LineCableModels.insulation
 LineCableModels.integrate
 LineCableModels.istangent
 LineCableModels.jacket
-LineCableModels.make_blueprint
 LineCableModels.material
 LineCableModels.nominal
 LineCableModels.overlength

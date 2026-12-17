@@ -76,9 +76,9 @@ phase-domain matrices is selected in the formulation.
 The declared cross-section is meshed for the finite-element formulation. For the coaxial
 formulation, each terminal is represented by an equivalent tubular conductor with the DC
 resistance and the geometric mean radius of its regions, including the overlength of the round
-wires and rectangular strands laid on helices. The relative permeability of the insulation
-layers is corrected for the solenoid effect of the helical path of the current in stranded
-conductors. With a Makie backend loaded, designs, blueprints and systems are drawn by `plot`.
+wires and rectangular strands laid on helices. The axial magnetic field of the helical current
+is included in the self and mutual impedances of the laid conductors. With a Makie backend
+loaded, designs, their equivalents and systems are drawn by `plot`.
 
 ### Extension of the engine
 
@@ -149,7 +149,7 @@ The capabilities below are loaded with their packages, in the same session:
 | `using Measurements` | linear propagation of input uncertainties | [uncertainty quantification](https://electa-git.github.io/LineCableModels.jl/dev/uncertainty/) |
 | `using ForwardDiff` | derivatives of the line parameters | [uncertainty quantification](https://electa-git.github.io/LineCableModels.jl/dev/uncertainty/) |
 | `using IntervalArithmetic, Arblib` | interval inputs | [uncertainty quantification](https://electa-git.github.io/LineCableModels.jl/dev/uncertainty/) |
-| a Makie backend, such as `using CairoMakie` | `plot` of designs, blueprints and systems | [cable gallery](https://electa-git.github.io/LineCableModels.jl/dev/gallery/) |
+| a Makie backend, such as `using CairoMakie` | `plot` of designs, their equivalents and systems | [cable gallery](https://electa-git.github.io/LineCableModels.jl/dev/gallery/) |
 
 ## Example
 

@@ -95,36 +95,26 @@ end
 function build(::Type{CableDesign}, id::AbstractString, assembly::Assembly{S}) where {S <:
                                                                                       Real}
     T = promote_type(Float64, S)
-    regions = CablePart{T}[]
+    # The tables of the frame of the cable. Each region says in `outermost` whether it lies
+    # inside no other, and `cables` has the numbers of the sub-cables.
+    tables = (regions = CablePart{T}[], outermost = Bool[],
+        terminals = @NamedTuple{
+            name::Symbol, scope::Vector{Int}, regions::Vector{Int}}[],
+        repeats = @NamedTuple{
+            placements::Vector{Placement{T}}, copies::Vector{UnitRange{Int}}}[],
+        cables = Int[])
     declared = convert(AbstractCablePart{T}, assembly)::Assembly{T}
-    resolved = resolve(EmptyBoundary(), declared, regions)
-    return CableDesign(String(id), resolved.first::Assembly{T},
-        resolved.second::AbstractShape{T}, regions)
-end
-
-"""
-$(TYPEDSIGNATURES)
-
-Describe the cable `id` by its resolved parts `tree`, its outline `outer` and its placed
-regions `regions`, from the inside out. The rows of the tables are computed in one walk of
-`tree`. The cable is the first sub-cable.
-"""
-function CableDesign(id::String, tree::Assembly{T},
-        outer::AbstractShape{T}, regions::Vector{CablePart{T}}) where {T <: Real}
-    rows = resolve(
-        (placed = regions, regions = sizehint!(CablePart{T}[], length(regions)),
-            conductive = Int[],
-            terminals = @NamedTuple{
-                name::Symbol, scope::Vector{Int}, regions::Vector{Int}}[],
-            scopes = [1],
-            repeats = @NamedTuple{
-                placements::Vector{Placement{T}}, copies::Vector{UnitRange{Int}}}[]),
-        [1], tree)
-    return CableDesign{T}(id, tree, regions, outer, rows.terminals, rows.repeats)
+    resolved = resolve(EmptyBoundary(), declared, tables)
+    return CableDesign{T}(String(id), resolved.first::Assembly{T}, tables.regions,
+        resolved.second::AbstractShape{T}, tables.terminals, tables.repeats)
 end
 
 function Base.map(f, design::CableDesign)
     tree = map(f, design.tree)
-    return CableDesign(design.id, tree, map(f, design.outer),
-        CablePart{eltype(tree)}[map(f, placed) for placed in design.regions])
+    T = eltype(tree)
+    return CableDesign{T}(design.id, tree,
+        CablePart{T}[map(f, placed) for placed in design.regions], map(f, design.outer),
+        copy(design.terminals),
+        [(placements = Placement{T}[map(f, at) for at in row.placements],
+             copies = row.copies) for row in design.repeats])
 end

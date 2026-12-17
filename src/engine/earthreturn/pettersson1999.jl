@@ -75,8 +75,8 @@ difference of the endpoint exponentials is stored under the key `Δh`:
 
 # Callables
 
-`formula(Val(:Z), i, j, buffers, input, sample, s)` returns an entry of ``\\mathbf Z_g``
-\\[Ω/m\\] and `formula(Val(:P), i, j, buffers, input, sample, s)` an entry of
+`formula(Val(:Z), i, j, buffers, cables, sample, s)` returns an entry of ``\\mathbf Z_g``
+\\[Ω/m\\] and `formula(Val(:P), i, j, buffers, cables, sample, s)` an entry of
 ``\\mathbf P_g`` \\[m/F\\], with `i` the target conductor and `j` the source, and `i == j`
 the conductor itself.
 """
@@ -93,7 +93,8 @@ function validate(formula::Formula{:pettersson1999}, t::Int, s::Int)
     return formula
 end
 
-function initialize_buffers(f::Formula{:pettersson1999}, input::CoaxialInput{T},
+function initialize_buffers(f::Formula{:pettersson1999},
+        cables::Vector{<:NamedTuple{<:Any, <:Tuple{T, Vararg}}},
         buffers) where {T}
     return initialize_buffers(SommerfeldIntegral, f.options.integral.method, T, buffers)
 end
@@ -104,16 +105,16 @@ function Λ(::Formula{:pettersson1999}, κ, r, D, D′)
 end
 
 # The diagonal takes D_ii = r_i and D′_ii = 2h_i.
-function (f::Formula{:pettersson1999})(::Val{:Z}, i, j, buffers, input, sample, s)
+function (f::Formula{:pettersson1999})(::Val{:Z}, i, j, buffers, cables, sample, s)
     Γ = sample.Γ
     ŷ = map(medium -> medium.ŷ, sample.media)
     (; κ) = sample
-    h_i, h_j = input.y[i], input.y[j]
+    h_i, h_j = cables[i].y, cables[j].y
     H = h_i + h_j
-    y = abs(input.x[i] - input.x[j])
-    D = i == j ? input.radius[i] : hypot(y, h_i - h_j)
+    y = abs(cables[i].x - cables[j].x)
+    D = i == j ? cables[i].radius : hypot(y, h_i - h_j)
     D′ = hypot(y, H)
-    Λij = Λ(f, κ[1], input.radius[i], D, D′)
+    Λij = Λ(f, κ[1], cables[i].radius, D, D′)
     # The forms of the two roots and of the electric denominator in the roots.
     a₁, a₂, Δŷ = (1, 0), (0, 1), (ŷ[2], ŷ[1])
     section = f.options.integral
@@ -134,15 +135,15 @@ function (f::Formula{:pettersson1999})(::Val{:Z}, i, j, buffers, input, sample, 
 end
 
 # The diagonal takes D_ii = r_i and D′_ii = 2h_i.
-function (f::Formula{:pettersson1999})(::Val{:P}, i, j, buffers, input, sample, s)
+function (f::Formula{:pettersson1999})(::Val{:P}, i, j, buffers, cables, sample, s)
     ŷ = map(medium -> medium.ŷ, sample.media)
     (; κ) = sample
-    h_i, h_j = input.y[i], input.y[j]
+    h_i, h_j = cables[i].y, cables[j].y
     H = h_i + h_j
-    y = abs(input.x[i] - input.x[j])
-    D = i == j ? input.radius[i] : hypot(y, h_i - h_j)
+    y = abs(cables[i].x - cables[j].x)
+    D = i == j ? cables[i].radius : hypot(y, h_i - h_j)
     D′ = hypot(y, H)
-    Λij = Λ(f, κ[1], input.radius[i], D, D′)
+    Λij = Λ(f, κ[1], cables[i].radius, D, D′)
     # The forms of the two roots and of the electric denominator in the roots.
     a₁, a₂, Δŷ = (1, 0), (0, 1), (ŷ[2], ŷ[1])
     section = f.options.integral

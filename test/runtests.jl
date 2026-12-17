@@ -6,7 +6,7 @@ using Measurements
 using ForwardDiff
 
 # Each design that a test builds joins `DESIGNS` once, in the order of its first build.
-# `datamodel/invariants.jl` checks the invariants of a design and of its blueprint on each.
+# `datamodel/invariants.jl` checks the invariants of a design and of its data on each.
 # Each method calls the package's own and returns its design. The second keeps a design of
 # one assembly from an ambiguity between the first and the package's method.
 const DESIGNS = Pair{UInt, CableDesign}[]
@@ -55,7 +55,7 @@ end
         include("basegeometry/basegeometry.jl")
         include("basegeometry/gmd.jl")
         include("datamodel/gmd.jl")
-        include("datamodel/make_blueprint.jl")
+        include("datamodel/data.jl")
         include("engine/stages.jl")
         include("references/input.jl")
         include("engine/reductions.jl")

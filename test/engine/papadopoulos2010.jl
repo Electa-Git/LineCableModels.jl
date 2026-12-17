@@ -8,7 +8,7 @@ function papadopoulos_axis(integrand, H, κ₁², κ₂², c)
         rtol = 1.0e-13, atol = 0.0, maxevals = 10^8, order = 11))
 end
 
-function papadopoulos_entries(input, earth, s)
+function papadopoulos_entries(cables, earth, s)
     μ₀ = 4π * 1e-7
     ε₀ = 8.8541878128e-12
     air, layer = earth.layers
@@ -21,16 +21,16 @@ function papadopoulos_entries(input, earth, s)
     κ₁² = -s^2 * μ₀ * ε₀ * (layer.mu_r * layer.eps_r - air.eps_r)
     κ₂² = γ₂² + kx²
     c = sqrt(κ₂²) * ŷ₁ / ŷ₂
-    n = length(input.radius)
+    n = length(cables)
     Zg = zeros(ComplexF64, n, n)
     Pg = zeros(ComplexF64, n, n)
     for i in 1:n, j in 1:n
 
-        r_i = input.radius[i]
-        h_i = abs(input.y[i])
-        h_j = abs(input.y[j])
+        r_i = cables[i].radius
+        h_i = abs(cables[i].y)
+        h_j = abs(cables[j].y)
         H = h_i + h_j
-        y = i == j ? r_i : abs(input.x[i] - input.x[j])
+        y = i == j ? r_i : abs(cables[i].x - cables[j].x)
         D = i == j ? r_i : hypot(y, h_i - h_j)
         D′ = hypot(y, H)
         Λ = besselk(0, sqrt(κ₂²) * D) - besselk(0, sqrt(κ₂²) * D′)
@@ -66,8 +66,8 @@ end
         "coaxial_circular_strands", "coaxial_rectangular_strands")
         @testset "$case" begin
             reference = Dict(REFERENCES)[case]
-            input = Engine.CoaxialInput(reference)
-            n = length(input.radius)
+            (; cables) = coaxial_input(reference)
+            n = length(cables)
             target_Z = zeros(ComplexF64, n, n, length(reference.frequencies))
             target_P = zeros(ComplexF64, n, n, length(reference.frequencies))
             for line in eachline(joinpath(
@@ -90,7 +90,7 @@ end
             for (k, frequency) in enumerate(reference.frequencies)
                 target_Z[:, :, k],
                 target_P[:, :, k] = papadopoulos_entries(
-                    input, reference.earth, im * (2π * frequency))
+                    cables, reference.earth, im * (2π * frequency))
             end
             @test maximum(maximum(abs, result.trace.Zg[:, :, k] - target_Z[:, :, k]) /
                           maximum(abs(target_Z[i, i, k]) for i in 1:n)
@@ -107,15 +107,15 @@ end
         (homogeneous(rho = 100.0, eps_r = 10.0, mu_r = 2.0), [50.0, 1.0e4, 1.0e6]))
         reference = LineParametersProblem(Dict(REFERENCES)["two_bare_wires"].system,
             earth; frequencies)
-        input = Engine.CoaxialInput(reference)
-        n = length(input.radius)
+        (; cables) = coaxial_input(reference)
+        n = length(cables)
         target_Z = zeros(ComplexF64, n, n, length(frequencies))
         target_P = zeros(ComplexF64, n, n, length(frequencies))
         result = compute(reference, formulation; trace = true)
         for (k, frequency) in enumerate(frequencies)
             target_Z[:, :, k],
             target_P[:, :, k] = papadopoulos_entries(
-                input, earth, im * (2π * frequency))
+                cables, earth, im * (2π * frequency))
         end
         @test maximum(maximum(abs, result.trace.Zg[:, :, k] - target_Z[:, :, k]) /
                       maximum(abs(target_Z[i, i, k]) for i in 1:n)
@@ -138,7 +138,7 @@ end
         earth_impedance = :papadopoulos2010 => (integral = (rtol = -1.0,),))
 
     reference = Dict(REFERENCES)["two_bare_wires"]
-    input = Engine.CoaxialInput(reference)
+    (; cables) = coaxial_input(reference)
     state = Engine.init(reference, formulation,
         LineCableModels.ComputationOptions(Engine.LCMBackend, typeof(formulation)))
     (; buffers, media) = state
@@ -147,19 +147,19 @@ end
     γ² = map(medium -> medium.γ², media)
     sample = (; f = 50.0, media, Γ = zero(s), κ = (sqrt(γ²[1]), sqrt(γ²[2])))
     formula = formulation.earth_impedance.earth
-    formula(Val(:Z), 1, 1, buffers, input, sample, s)
-    formula(Val(:Z), 1, 2, buffers, input, sample, s)
+    formula(Val(:Z), 1, 1, buffers, cables, sample, s)
+    formula(Val(:Z), 1, 2, buffers, cables, sample, s)
     @test only(map((f, b, c, m, z) -> @allocated(f(Val(:Z), 1, 1, b, c, m, z)),
-        (formula,), (buffers,), (input,), (sample,), (s,))) == 0
+        (formula,), (buffers,), (cables,), (sample,), (s,))) == 0
     @test only(map(
         (f, b, c, m, z) -> @allocated(f(Val(:Z), 1, 2, b, c, m, z)),
-        (formula,), (buffers,), (input,), (sample,), (s,))) == 0
+        (formula,), (buffers,), (cables,), (sample,), (s,))) == 0
     formula = formulation.earth_admittance.earth
-    formula(Val(:P), 1, 1, buffers, input, sample, s)
-    formula(Val(:P), 1, 2, buffers, input, sample, s)
+    formula(Val(:P), 1, 1, buffers, cables, sample, s)
+    formula(Val(:P), 1, 2, buffers, cables, sample, s)
     @test only(map((f, b, c, m, z) -> @allocated(f(Val(:P), 1, 1, b, c, m, z)),
-        (formula,), (buffers,), (input,), (sample,), (s,))) == 0
+        (formula,), (buffers,), (cables,), (sample,), (s,))) == 0
     @test only(map(
         (f, b, c, m, z) -> @allocated(f(Val(:P), 1, 2, b, c, m, z)),
-        (formula,), (buffers,), (input,), (sample,), (s,))) == 0
+        (formula,), (buffers,), (cables,), (sample,), (s,))) == 0
 end

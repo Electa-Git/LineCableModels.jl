@@ -482,26 +482,27 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Check that each formula of the earth slots applies to the pairs of layers of the input,
+Check that each formula of the earth slots applies to the pairs of layers of the cables,
 before the loop. The formula under `air` applies to the pairs of two conductors in the air,
 and the formula under `earth` to the pairs of two conductors below the air. Any other pair
 is computed by the formula under `mixed`.
 
 # Arguments
 
-- `input`: numerical cable geometry with the layer of each cable.
+- `cables`: numerical cables, each with its center `x`, `y` and its outer `radius` in
+  \\[m\\], and its `earth_layer`.
 - `formulation`: coaxial formulation with its earth-return formulas.
 
 # Returns
 
-- `input`, unchanged.
+- `cables`, unchanged.
 
 # Errors
 
-- Throws `DomainError` for a key whose formula does not apply to a pair of the input.
+- Throws `DomainError` for a key whose formula does not apply to a pair of the cables.
 """
-function validate(input::CoaxialInput, formulation::CoaxialFormulation)
-    present = sort!(unique(input.earth_layer))
+function validate(cables::Vector{<:NamedTuple}, formulation::CoaxialFormulation)
+    present = sort!(unique(cable.earth_layer for cable in cables))
     for slot in (formulation.earth_impedance, formulation.earth_admittance),
         t in present, s in present
         if t == 1 && s == 1
@@ -512,13 +513,13 @@ function validate(input::CoaxialInput, formulation::CoaxialFormulation)
             validate(slot.mixed, t, s)
         end
     end
-    return input
+    return cables
 end
 
 """
 $(TYPEDSIGNATURES)
 
-Check the interiors of the input for the recipes of the formulation at the frequencies of
+Check the interiors of the cables for the recipes of the formulation at the frequencies of
 the problem, before the loop. Whether the circles overlap or touch within `tolerance` is
 tested on the `nominal` positions and radii, by the predicates `isdisjoint`, `⊆` and
 `istangent` of the data model.
@@ -534,13 +535,13 @@ computes the interior of such a member as shielded by the conductor of that memb
 
 # Arguments
 
-- `input`: numerical input of the cables, with the members of each stack.
+- `data`: [`CableData`](@ref) of the system.
 - `formulation`: coaxial formulation, with its formulas and their orders.
 - `problem`: line-parameters problem, with its frequencies and temperature.
 
 # Returns
 
-- `input`, unchanged.
+- `data`, unchanged.
 
 # Errors
 
@@ -549,39 +550,42 @@ computes the interior of such a member as shielded by the conductor of that memb
 - Throws `ArgumentError` above order 0 when the outermost conductor of a member touches that
   of another member or the bore's conductor.
 """
-function validate(input::CoaxialInput, formulation::CoaxialFormulation,
+function validate(data::CableData, formulation::CoaxialFormulation,
         problem::LineParametersProblem)
     # The impedances take the order of the insulation-impedance formula, the potentials that of
     # the shunt.
     orders = (
         formulation.insulation_impedance.options.order, formulation.shunt.options.order)
     θ = problem.temperature
-    for (a, members) in enumerate(input.members)
-        isempty(members) && continue
-        bore = input.label[first(input.stacks[a])]
+    (; conductors, layers, stacks) = data
+    label = [row.label for row in problem.system.terminals]
+    for stack in stacks
+        (; members) = stack
+        (isempty(members) || isempty(stack.conductors)) && continue
+        bore = label[first(stack.conductors)]
         all(iszero, orders) && continue
-        labels = [input.label[last(input.stacks[m])] for m in members]
-        centers = [nominal.(input.positions[m] .- input.positions[a]) for m in members]
-        filler = input.dielectric_material[first(input.interior_ranges[a])]
+        labels = [label[last(stacks[m].conductors)] for m in members]
+        centers = [nominal.(stacks[m].axis) for m in members]
+        filler = layers[first(stack.interior)].material
         ŷ_f = [nominal(admittivity(formulation, filler, f, θ)) for f in problem.frequencies]
         distinct = [nominal(medium.mu_r) != nominal(filler.mu_r) ||
                     any(nominal(admittivity(formulation, medium, f, θ)) != ŷ
                     for (f, ŷ) in zip(problem.frequencies, ŷ_f))
-                    for medium in input.dielectric_material]
+                    for medium in (layer.material for layer in layers)]
         radii = [nominal(maximum(
-                     (input.dielectric_r_ex[l]
-                     for l in input.dielectric_ranges[last(input.stacks[m])]
+                     (layers[l].r_ex
+                     for l in conductors[last(stacks[m].conductors)].layers
                      if distinct[l]);
-                     init = input.r_ex[last(input.stacks[m])])) for m in members]
+                     init = conductors[last(stacks[m].conductors)].r_ex)) for m in members]
         c = nominal(minimum(
-            (input.dielectric_r_in[l]
-            for l in input.interior_ranges[a][2:end] if distinct[l]);
-            init = input.r_in[first(input.stacks[a])]))
+            (layers[l].r_in
+            for l in stack.interior[2:end] if distinct[l]);
+            init = conductors[first(stack.conductors)].r_in))
         bodies = [Circular(radius, Placement(center...))
                   for (radius, center) in zip(radii, centers)]
-        metal = [Circular(nominal(input.r_ex[last(input.stacks[m])]), Placement(center...))
+        metal = [Circular(nominal(conductors[last(stacks[m].conductors)].r_ex), Placement(center...))
                  for (m, center) in zip(members, centers)]
-        wall = Circular(nominal(input.r_in[first(input.stacks[a])]))
+        wall = Circular(nominal(conductors[first(stack.conductors)].r_in))
         for j in eachindex(members)
             for i in 1:(j - 1)
                 isdisjoint(bodies[i], bodies[j]) ||
@@ -599,11 +603,11 @@ function validate(input::CoaxialInput, formulation::CoaxialFormulation,
                     "the conductor $(labels[j]), of radius $(metal[j].r) m at $(hypot(centers[j]...)) m from the axis, touches its bore $bore, of inner radius $(wall.r) m: the expansions about the axes diverge above order 0; `order = 0` in the insulation-impedance formula and in the shunt formula computes them"))
         end
         for m in members
-            isempty(input.members[m]) ||
-                @warn("the coaxial formulation computes the $(join(("impedances", "potentials")[collect(orders .> 0)], " and ")) above order 0 of the interior of $(input.label[first(input.stacks[m])]) as shielded by that conductor from the interior around it: the field that crosses that conductor is left out")
+            isempty(stacks[m].members) ||
+                @warn("the coaxial formulation computes the $(join(("impedances", "potentials")[collect(orders .> 0)], " and ")) above order 0 of the interior of $(label[first(stacks[m].conductors)]) as shielded by that conductor from the interior around it: the field that crosses that conductor is left out")
         end
     end
-    return input
+    return data
 end
 
 # The quantities of a problem are the hull of each one's nominal values, empty where the

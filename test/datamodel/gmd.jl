@@ -80,8 +80,8 @@ using LineCableModels.DataModel: ArcPolygon, gmr
         Region(:core_insulation, Offset(1e-3), polymer))
     bare = build(CableDesign, "bare", Terminal(:core, bar),
         Region(:core_insulation, Offset(1.5e-3), polymer))
-    @test only(coaxial_input(plated).material).mu_r ≈ 2.050 rtol = 1e-3
-    @test only(coaxial_input(bare).material).mu_r ≈ 2.423 rtol = 1e-3
+    @test only(CableData(plated).conductors).material.mu_r ≈ 2.050 rtol = 1e-3
+    @test only(CableData(bare).conductors).material.mu_r ≈ 2.423 rtol = 1e-3
     shapes = [plated.regions[i].shape for i in only(plated.terminals).regions]
     shares = area.(shapes) ./ sum(area, shapes)
     weighted = sum(shares[i] * shares[j] * log(gmd(shapes[i], shapes[j]))
@@ -126,11 +126,11 @@ end
         :armour_wires => 10, :screen => 5.5012442232492, :tape => 5.5012442232492)
     for (case, problem) in REFERENCES, design in unique(problem.system.designs)
 
-        input = coaxial_input(design)
+        input = CableData(design)
         for (k, terminal) in enumerate(design.terminals)
-            tube = input.material[k]
+            tube = input.conductors[k].material
             axis = Placement(
-                input.positions[findfirst(span -> k in span, input.stacks)]...)
+                input.stacks[findfirst(row -> k in row.conductors, input.stacks)].axis...)
             regions = design.regions[terminal.regions]
             shapes = [LineCableModels.resolve(inv(axis), region.shape)
                       for region in regions]
@@ -150,7 +150,7 @@ end
                 (w[i] * w[j] * log(gmd(shapes[i], shapes[j]))
                 for i in eachindex(shapes) for j in (i + 1):length(shapes));
                 init = 0.0)
-            r_i, r_e = input.r_in[k], input.r_ex[k]
+            r_i, r_e = input.conductors[k].r_in, input.conductors[k].r_ex
             # Both sides evaluate `gmd` on the same centered shapes of the regions. Each copy of a strand has its own term here, where the tube takes one per course. The summation order and the own terms differ, with roundoff far below the default `≈` tolerance. A chain fault moves either quantity by 1e-3 or more.
             @test tube.rho / (π * (r_e^2 - r_i^2)) ≈ inv(sum(G))
             @test log(r_e) - tube.mu_r * internal(r_i, r_e) ≈ log_g

@@ -53,7 +53,7 @@ these coefficients:
 
 # Callables
 
-`formula(Val(:Z), i, j, buffers, input, sample, s)` returns an entry of ``\\mathbf Z_g``
+`formula(Val(:Z), i, j, buffers, cables, sample, s)` returns an entry of ``\\mathbf Z_g``
 \\[Ω/m\\], with `i` the target conductor and `j` the source, and `i == j` the conductor
 itself.
 """
@@ -68,17 +68,18 @@ function validate(formula::Formula{:carson1926}, t::Int, s::Int)
     return formula
 end
 
-function initialize_buffers(f::Formula{:carson1926}, input::CoaxialInput{T},
+function initialize_buffers(
+        f::Formula{:carson1926}, cables::Vector{<:NamedTuple{<:Any, <:Tuple{T, Vararg}}},
         buffers) where {T}
     return initialize_buffers(SommerfeldIntegral, f.options.integral.method, T, buffers)
 end
 
 # The diagonal takes y_ii = 0 and H_ii = 2h_i, and D_ii = 0 gives Λ_ii.
-function (f::Formula{:carson1926})(::Val{:Z}, i, j, buffers, input, sample, s)
-    r_i = input.radius[i]
-    h_i = abs(input.y[i])
-    h_j = abs(input.y[j])
-    y = abs(input.x[i] - input.x[j])
+function (f::Formula{:carson1926})(::Val{:Z}, i, j, buffers, cables, sample, s)
+    r_i = cables[i].radius
+    h_i = abs(cables[i].y)
+    h_j = abs(cables[j].y)
+    y = abs(cables[i].x - cables[j].x)
     H = h_i + h_j
     D = hypot(y, h_i - h_j)
     D′ = hypot(y, H)

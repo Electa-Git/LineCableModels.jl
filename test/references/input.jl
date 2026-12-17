@@ -2,7 +2,8 @@
     # The coaxial input of each case, computed on Julia 1.12.7, x86_64
     # Linux. A row of `tubes` or of `layers` is the inner radius, the outer radius, and
     # `rho`, `eps_r`, `mu_r`, `T0`, `alpha` and `tan_delta` of the material. A row of
-    # `positions` is the axis of a stack, and a row of `centers` the center of a cable.
+    # `positions` is the axis of a stack, and a row of `centers` the center of a cable. A row
+    # of `axial` is the `turns`, the `flux` and the `linkage` of a conductor.
     records = [
         "two_bare_wires" => (
             tubes = [0.0 0.0425 1.7241e-8 1.0 0.999994 20.0 0.00393 0.0
@@ -10,20 +11,19 @@
             layers = zeros(0, 8),
             kinds = Symbol[],
             r_ins_ex = [0.0425, 0.0425],
-            mu_r_ins = [1.0, 1.0],
+            axial = [0.0 0.0 0.0
+                     0.0 0.0 0.0],
             radius = [0.0425, 0.0425],
             positions = [0.0 0.0
                          0.0 0.0],
             centers = [0.0 -1.0
                        1.0 -1.0],
             cable = [1, 2],
-            label = ["cable:1:core", "cable:2:core"],
             dielectric_ranges = [1:0, 1:0],
             stacks = [1:1, 2:2],
             members = [Int[], Int[]],
             enclosed = [1:1, 2:2],
             interior_ranges = [1:0, 1:0],
-            exterior_ranges = [1:0, 1:0],
             earth_layer = [2, 2],
             kept = [1, 2],
             terminals = ["cable:1:core", "cable:2:core"]
@@ -35,20 +35,19 @@
                       0.0425 0.043500000000000004 1.97e14 2.3 1.0 20.0 0.0 0.0],
             kinds = [:insulator, :insulator],
             r_ins_ex = [0.043500000000000004, 0.043500000000000004],
-            mu_r_ins = [1.0, 1.0],
+            axial = [0.0 0.0 0.0
+                     0.0 0.0 0.0],
             radius = [0.043500000000000004, 0.043500000000000004],
             positions = [0.0 0.0
                          0.0 0.0],
             centers = [0.0 -1.0
                        1.0 -1.0],
             cable = [1, 2],
-            label = ["cable:1:core", "cable:2:core"],
             dielectric_ranges = [1:1, 2:2],
             stacks = [1:1, 2:2],
             members = [Int[], Int[]],
             enclosed = [1:1, 2:2],
             interior_ranges = [1:0, 2:1],
-            exterior_ranges = [1:0, 1:0],
             earth_layer = [2, 2],
             kept = [1, 2],
             terminals = ["cable:1:core", "cable:2:core"]
@@ -64,18 +63,18 @@
                       0.028499999999999998 0.0325 1.0e14 2.3 1.0 20.0 0.0 0.0],
             kinds = [:semicon, :insulator, :semicon, :insulator, :insulator],
             r_ins_ex = [0.0205, 0.024499999999999997, 0.0325],
-            mu_r_ins = [1.4167915188820972, 1.0, 1.130552152342497],
+            axial = [6.750607945060654 0.0002835255336925475 0.0011848383983258212
+                     0.0 0.0 0.0
+                     1.8867924528301887 0.0013249999999999994 0.0024999999999999797],
             radius = [0.0325],
             positions = [0.0 0.0],
             centers = [0.0 -1.0],
             cable = [1, 1, 1],
-            label = ["cable:1:core", "cable:1:sheath", "cable:1:armour"],
             dielectric_ranges = [1:3, 4:4, 5:5],
             stacks = [1:3],
             members = [Int[]],
             enclosed = [1:3],
             interior_ranges = [1:0],
-            exterior_ranges = [1:0],
             earth_layer = [2],
             kept = [1, 2, 3],
             terminals = ["cable:1:core", "cable:1:sheath", "cable:1:armour"]
@@ -91,18 +90,18 @@
                       0.028499999999999998 0.0325 1.0e14 2.3 1.0 20.0 0.0 0.0],
             kinds = [:semicon, :insulator, :semicon, :insulator, :insulator],
             r_ins_ex = [0.0205, 0.024499999999999997, 0.0325],
-            mu_r_ins = [1.407330266710193, 1.0, 1.130552152342497],
+            axial = [6.673548029695938 0.0002876998696161683 0.0012069739875381223
+                     0.0 0.0 0.0
+                     1.8867924528301887 0.0013249999999999994 0.0024999999999999797],
             radius = [0.0325],
             positions = [0.0 0.0],
             centers = [0.0 -1.0],
             cable = [1, 1, 1],
-            label = ["cable:1:core", "cable:1:sheath", "cable:1:armour"],
             dielectric_ranges = [1:3, 4:4, 5:5],
             stacks = [1:3],
             members = [Int[]],
             enclosed = [1:3],
             interior_ranges = [1:0],
-            exterior_ranges = [1:0],
             earth_layer = [2],
             kept = [1, 2, 3],
             terminals = ["cable:1:core", "cable:1:sheath", "cable:1:armour"]
@@ -113,20 +112,19 @@
             layers = zeros(0, 8),
             kinds = Symbol[],
             r_ins_ex = [0.0425, 0.0425],
-            mu_r_ins = [1.0, 1.0],
+            axial = [0.0 0.0 0.0
+                     0.0 0.0 0.0],
             radius = [0.0425, 0.0425],
             positions = [0.0 0.0
                          0.0 0.0],
             centers = [0.0 1.0
                        1.0 1.0],
             cable = [1, 2],
-            label = ["cable:1:core", "cable:2:core"],
             dielectric_ranges = [1:0, 1:0],
             stacks = [1:1, 2:2],
             members = [Int[], Int[]],
             enclosed = [1:1, 2:2],
             interior_ranges = [1:0, 1:0],
-            exterior_ranges = [1:0, 1:0],
             earth_layer = [1, 1],
             kept = [1, 2],
             terminals = ["cable:1:core", "cable:2:core"]
@@ -137,20 +135,19 @@
             layers = zeros(0, 8),
             kinds = Symbol[],
             r_ins_ex = [0.0425, 0.0425],
-            mu_r_ins = [1.0, 1.0],
+            axial = [0.0 0.0 0.0
+                     0.0 0.0 0.0],
             radius = [0.0425, 0.0425],
             positions = [0.0 0.0
                          0.0 0.0],
             centers = [0.0 1.0
                        1.0 -1.0],
             cable = [1, 2],
-            label = ["cable:1:core", "cable:2:core"],
             dielectric_ranges = [1:0, 1:0],
             stacks = [1:1, 2:2],
             members = [Int[], Int[]],
             enclosed = [1:1, 2:2],
             interior_ranges = [1:0, 1:0],
-            exterior_ranges = [1:0, 1:0],
             earth_layer = [1, 2],
             kept = [1, 2],
             terminals = ["cable:1:core", "cable:2:core"]
@@ -160,18 +157,16 @@
             layers = zeros(0, 8),
             kinds = Symbol[],
             r_ins_ex = [0.0425],
-            mu_r_ins = [1.0],
+            axial = [0.0 0.0 0.0],
             radius = [0.0425],
             positions = [0.0 0.0],
             centers = [0.0 10.0],
             cable = [1],
-            label = ["cable:1:core"],
             dielectric_ranges = [1:0],
             stacks = [1:1],
             members = [Int[]],
             enclosed = [1:1],
             interior_ranges = [1:0],
-            exterior_ranges = [1:0],
             earth_layer = [1],
             kept = [1],
             terminals = ["cable:1:core"]
@@ -182,18 +177,16 @@
                       0.00694878960554347 0.009948789605543469 Inf 8.0 1.0 20.0 0.0 0.0],
             kinds = [:insulator, :insulator],
             r_ins_ex = [0.009948789605543469],
-            mu_r_ins = [1.0],
+            axial = [0.0 0.0 0.0],
             radius = [0.009948789605543469],
             positions = [0.0 0.0],
             centers = [0.0 -1.0],
             cable = [1],
-            label = ["cable:1:core"],
             dielectric_ranges = [1:2],
             stacks = [1:1],
             members = [Int[]],
             enclosed = [1:1],
             interior_ranges = [1:0],
-            exterior_ranges = [1:0],
             earth_layer = [2],
             kept = [1],
             terminals = ["cable:1:core"]
@@ -212,18 +205,18 @@
             kinds = [:insulator, :semicon, :insulator, :semicon,
                 :insulator, :insulator, :insulator],
             r_ins_ex = [0.05515, 0.0582, 0.0632],
-            mu_r_ins = [1.0, 1.3431589008971692, 1.0],
+            axial = [0.0 0.0 0.0
+                     1.6120551998734203 0.005124516028694343 0.008229696490319868
+                     0.0 0.0 0.0],
             radius = [0.0632],
             positions = [0.0 0.0],
             centers = [0.0 -1.0],
             cable = [1, 1, 1],
-            label = ["cable:1:core", "cable:1:sheath", "cable:1:foil"],
             dielectric_ranges = [1:5, 6:6, 7:7],
             stacks = [1:3],
             members = [Int[]],
             enclosed = [1:3],
             interior_ranges = [1:0],
-            exterior_ranges = [1:0],
             earth_layer = [2],
             kept = [1, 2, 3],
             terminals = ["cable:1:core", "cable:1:sheath", "cable:1:foil"]
@@ -241,7 +234,10 @@
             kinds = [:insulator, :insulator, :insulator, :insulator, :insulator],
             r_ins_ex = [
                 0.00694878960554347, 0.00694878960554347, 0.00694878960554347, 0.01725],
-            mu_r_ins = [1.0, 1.0, 1.0, 1.0],
+            axial = [0.0 0.0 0.0
+                     0.0 0.0 0.0
+                     0.0 0.0 0.0
+                     0.0 0.0 0.0],
             radius = [0.01725],
             positions = [0.0 0.0
                          0.006295044856184361 -1.2242851886684876e-18
@@ -249,13 +245,11 @@
                          -0.003147522428092184 -0.005451668763418213],
             centers = [0.0 -1.0],
             cable = [1, 1, 1, 1],
-            label = ["cable:1:a", "cable:1:b", "cable:1:c", "cable:1:neutral"],
             dielectric_ranges = [1:1, 2:2, 3:3, 5:5],
             stacks = [4:4, 1:1, 2:2, 3:3],
             members = [[2, 3, 4], Int[], Int[], Int[]],
             enclosed = [1:4, 1:1, 2:2, 3:3],
             interior_ranges = [4:4, 1:0, 2:1, 3:2],
-            exterior_ranges = [1:0, 4:4, 4:4, 4:4],
             earth_layer = [2],
             kept = [1, 2, 3, 4],
             terminals = ["cable:1:a", "cable:1:b", "cable:1:c", "cable:1:neutral"]
@@ -272,7 +266,10 @@
                       0.065 0.07 1.0e15 2.3 1.0 20.0 0.0 0.0],
             kinds = [:insulator, :insulator, :insulator, :insulator, :insulator],
             r_ins_ex = [0.028, 0.028, 0.028, 0.07],
-            mu_r_ins = [1.0, 1.0, 1.0, 1.0],
+            axial = [0.0 0.0 0.0
+                     0.0 0.0 0.0
+                     0.0 0.0 0.0
+                     0.0 0.0 0.0],
             radius = [0.07],
             positions = [0.0 0.0
                          0.03233161507461905 0.0
@@ -280,13 +277,11 @@
                          -0.016165807537309538 -0.028],
             centers = [0.0 -1.0],
             cable = [1, 1, 1, 1],
-            label = ["cable:1:a", "cable:1:b", "cable:1:c", "cable:1:pipe"],
             dielectric_ranges = [1:1, 2:2, 3:3, 5:5],
             stacks = [4:4, 1:1, 2:2, 3:3],
             members = [[2, 3, 4], Int[], Int[], Int[]],
             enclosed = [1:4, 1:1, 2:2, 3:3],
             interior_ranges = [4:4, 1:0, 2:1, 3:2],
-            exterior_ranges = [1:0, 4:4, 4:4, 4:4],
             earth_layer = [2],
             kept = [1, 2, 3, 4],
             terminals = ["cable:1:a", "cable:1:b", "cable:1:c", "cable:1:pipe"]
@@ -313,7 +308,12 @@
             kinds = [:semicon, :insulator, :semicon, :insulator, :semicon, :insulator,
                 :semicon, :insulator, :semicon, :insulator, :semicon, :insulator],
             r_ins_ex = [0.02376, 0.02656, 0.02376, 0.02656, 0.02376, 0.02656],
-            mu_r_ins = [1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
+            axial = [0.0 0.0 0.0
+                     0.0 0.0 0.0
+                     0.0 0.0 0.0
+                     0.0 0.0 0.0
+                     0.0 0.0 0.0
+                     0.0 0.0 0.0],
             radius = [0.02656, 0.02656, 0.02656],
             positions = [0.0 0.0
                          0.0 0.0
@@ -322,14 +322,11 @@
                        -0.026560000000000007 -1.0
                        0.026559999999999993 -1.0],
             cable = [1, 1, 2, 2, 3, 3],
-            label = ["cable:1:core", "cable:1:sheath", "cable:2:core",
-                "cable:2:sheath", "cable:3:core", "cable:3:sheath"],
             dielectric_ranges = [1:3, 4:4, 5:7, 8:8, 9:11, 12:12],
             stacks = [1:2, 3:4, 5:6],
             members = [Int[], Int[], Int[]],
             enclosed = [1:2, 3:4, 5:6],
             interior_ranges = [1:0, 5:4, 9:8],
-            exterior_ranges = [1:0, 1:0, 1:0],
             earth_layer = [2, 2, 2],
             kept = [1, 3, 5],
             terminals = ["cable:1:core", "cable:2:core", "cable:3:core"]
@@ -356,8 +353,12 @@
             kinds = [:semicon, :insulator, :semicon, :insulator, :semicon, :insulator,
                 :semicon, :insulator, :semicon, :insulator, :semicon, :insulator],
             r_ins_ex = [0.025325, 0.028975, 0.025325, 0.028975, 0.025325, 0.028975],
-            mu_r_ins = [1.2185377990194406, 1.0504257798339331, 1.2185377990194406,
-                1.0504257798339331, 1.2185377990194406, 1.0504257798339331],
+            axial = [3.5918057462496713 0.00035888874040808437 0.0007519508733695576
+                     1.2942470875182528 0.0008585007272736652 0.0011106979260454408
+                     3.5918057462496713 0.00035888874040808437 0.0007519508733695576
+                     1.2942470875182528 0.0008585007272736652 0.0011106979260454408
+                     3.5918057462496713 0.00035888874040808437 0.0007519508733695576
+                     1.2942470875182528 0.0008585007272736652 0.0011106979260454408],
             radius = [0.028975, 0.028975, 0.028975],
             positions = [0.0 0.0
                          0.0 0.0
@@ -366,14 +367,11 @@
                        -0.028975000000000008 -1.0167287240497693
                        0.028974999999999994 -1.0167287240497693],
             cable = [1, 1, 2, 2, 3, 3],
-            label = ["cable:1:core", "cable:1:sheath", "cable:2:core",
-                "cable:2:sheath", "cable:3:core", "cable:3:sheath"],
             dielectric_ranges = [1:3, 4:4, 5:7, 8:8, 9:11, 12:12],
             stacks = [1:2, 3:4, 5:6],
             members = [Int[], Int[], Int[]],
             enclosed = [1:2, 3:4, 5:6],
             interior_ranges = [1:0, 5:4, 9:8],
-            exterior_ranges = [1:0, 1:0, 1:0],
             earth_layer = [2, 2, 2],
             kept = [1, 2, 3, 4, 5, 6],
             terminals = ["cable:1:core", "cable:1:sheath", "cable:2:core",
@@ -417,8 +415,15 @@
             r_ins_ex = [0.034331825152462546, 0.03796001188047541, 0.043160011880475406,
                 0.034331825152462546, 0.03796001188047541, 0.043160011880475406,
                 0.034331825152462546, 0.03796001188047541, 0.043160011880475406],
-            mu_r_ins = [1.415773867240481, 1.1092165625510002, 1.0, 1.415773867240481,
-                1.1092165625510002, 1.0, 1.415773867240481, 1.1092165625510002, 1.0],
+            axial = [4.127118672867321 0.0004157388747483008 0.0010008854759228295
+                     1.4030081129475054 0.0017819058164698725 0.0024983616606123714
+                     0.0 0.0 0.0
+                     4.127118672867321 0.0004157388747483008 0.0010008854759228295
+                     1.4030081129475054 0.0017819058164698725 0.0024983616606123714
+                     0.0 0.0 0.0
+                     4.127118672867321 0.0004157388747483008 0.0010008854759228295
+                     1.4030081129475054 0.0017819058164698725 0.0024983616606123714
+                     0.0 0.0 0.0],
             radius = [0.043160011880475406, 0.043160011880475406, 0.043160011880475406],
             positions = [0.0 0.0
                          0.0 0.0
@@ -427,15 +432,11 @@
                        0.0 -1.0
                        0.5 -1.0],
             cable = [1, 1, 1, 2, 2, 2, 3, 3, 3],
-            label = ["cable:1:core", "cable:1:sheath", "cable:1:jacket",
-                "cable:2:core", "cable:2:sheath", "cable:2:jacket",
-                "cable:3:core", "cable:3:sheath", "cable:3:jacket"],
             dielectric_ranges = [1:5, 6:6, 7:7, 8:12, 13:13, 14:14, 15:19, 20:20, 21:21],
             stacks = [1:3, 4:6, 7:9],
             members = [Int[], Int[], Int[]],
             enclosed = [1:3, 4:6, 7:9],
             interior_ranges = [1:0, 8:7, 15:14],
-            exterior_ranges = [1:0, 1:0, 1:0],
             earth_layer = [2, 2, 2],
             kept = [1, 2, 3, 4, 5, 6, 7, 8, 9],
             terminals = ["cable:1:core", "cable:1:sheath", "cable:1:jacket",
@@ -483,8 +484,15 @@
             r_ins_ex = [0.028995000000000007, 0.030975000000000006, 0.03457500000000001,
                 0.028995000000000007, 0.030975000000000006, 0.03457500000000001,
                 0.028995000000000007, 0.030975000000000006, 0.03457500000000001],
-            mu_r_ins = [1.2987508591901755, 1.1057006154311142, 1.0, 1.2987508591901755,
-                1.1057006154311142, 1.0, 1.2987508591901755, 1.1057006154311142, 1.0],
+            axial = [3.6638550159428336 0.0005212964798535789 0.0011591580381205362
+                     1.6963093057175511 0.0014737945840667525 0.0024982274942857295
+                     0.0 0.0 0.0
+                     3.6638550159428336 0.0005212964798535789 0.0011591580381205362
+                     1.6963093057175511 0.0014737945840667525 0.0024982274942857295
+                     0.0 0.0 0.0
+                     3.6638550159428336 0.0005212964798535789 0.0011591580381205362
+                     1.6963093057175511 0.0014737945840667525 0.0024982274942857295
+                     0.0 0.0 0.0],
             radius = [0.03457500000000001, 0.03457500000000001, 0.03457500000000001],
             positions = [0.0 0.0
                          0.0 0.0
@@ -493,15 +501,11 @@
                        -0.03803250000000002 -1.0219580741129544
                        0.0380325 -1.0219580741129544],
             cable = [1, 1, 1, 2, 2, 2, 3, 3, 3],
-            label = ["cable:1:core", "cable:1:sheath", "cable:1:jacket",
-                "cable:2:core", "cable:2:sheath", "cable:2:jacket",
-                "cable:3:core", "cable:3:sheath", "cable:3:jacket"],
             dielectric_ranges = [1:5, 6:6, 7:8, 9:13, 14:14, 15:16, 17:21, 22:22, 23:24],
             stacks = [1:3, 4:6, 7:9],
             members = [Int[], Int[], Int[]],
             enclosed = [1:3, 4:6, 7:9],
             interior_ranges = [1:0, 9:8, 17:16],
-            exterior_ranges = [1:0, 1:0, 1:0],
             earth_layer = [2, 2, 2],
             kept = [1, 2, 3, 4, 5, 6, 7, 8, 9],
             terminals = ["cable:1:core", "cable:1:sheath", "cable:1:jacket",
@@ -546,8 +550,15 @@
             r_ins_ex = [0.059286683732912536, 0.06687039122911531, 0.07207039122911531,
                 0.059286683732912536, 0.06687039122911531, 0.07207039122911531,
                 0.059286683732912536, 0.06687039122911531, 0.07207039122911531],
-            mu_r_ins = [1.3990230946408186, 1.111165351772439, 1.0, 1.3990230946408186,
-                1.111165351772439, 1.0, 1.3990230946408186, 1.111165351772439, 1.0],
+            axial = [2.3114222353098595 0.0007423151195828779 0.0010008854759228295
+                     0.7991675539412019 0.00312827219197134 0.0024994764496533476
+                     0.0 0.0 0.0
+                     2.3114222353098595 0.0007423151195828779 0.0010008854759228295
+                     0.7991675539412019 0.00312827219197134 0.0024994764496533476
+                     0.0 0.0 0.0
+                     2.3114222353098595 0.0007423151195828779 0.0010008854759228295
+                     0.7991675539412019 0.00312827219197134 0.0024994764496533476
+                     0.0 0.0 0.0],
             radius = [0.07207039122911531, 0.07207039122911531, 0.07207039122911531],
             positions = [0.0 0.0
                          0.0 0.0
@@ -556,15 +567,11 @@
                        0.0 -1.5
                        3.061616997868383e-17 -2.0],
             cable = [1, 1, 1, 2, 2, 2, 3, 3, 3],
-            label = ["cable:1:core", "cable:1:sheath", "cable:1:jacket",
-                "cable:2:core", "cable:2:sheath", "cable:2:jacket",
-                "cable:3:core", "cable:3:sheath", "cable:3:jacket"],
             dielectric_ranges = [1:5, 6:6, 7:7, 8:12, 13:13, 14:14, 15:19, 20:20, 21:21],
             stacks = [1:3, 4:6, 7:9],
             members = [Int[], Int[], Int[]],
             enclosed = [1:3, 4:6, 7:9],
             interior_ranges = [1:0, 8:7, 15:14],
-            exterior_ranges = [1:0, 1:0, 1:0],
             earth_layer = [2, 2, 2],
             kept = [1, 2, 3, 4, 5, 6, 7, 8, 9],
             terminals = ["cable:1:core", "cable:1:sheath", "cable:1:jacket",
@@ -608,8 +615,15 @@
                 :insulator, :semicon, :insulator, :insulator, :insulator],
             r_ins_ex = [
                 0.05515, 0.0581, 0.0631, 0.05515, 0.0581, 0.0631, 0.05515, 0.0581, 0.0631],
-            mu_r_ins = [1.0, 1.3434400929279409, 1.0, 1.0, 1.3434400929279409,
-                1.0, 1.0, 1.3434400929279409, 1.0],
+            axial = [0.0 0.0 0.0
+                     1.6155088852988706 0.005113388691437804 0.008260724865005127
+                     0.0 0.0 0.0
+                     0.0 0.0 0.0
+                     1.6155088852988706 0.005113388691437804 0.008260724865005127
+                     0.0 0.0 0.0
+                     0.0 0.0 0.0
+                     1.6155088852988706 0.005113388691437804 0.008260724865005127
+                     0.0 0.0 0.0],
             radius = [0.0631, 0.0631, 0.0631],
             positions = [0.0 0.0
                          0.0 0.0
@@ -618,15 +632,11 @@
                        -0.06941000000000003 -1.040073882184452
                        0.06940999999999999 -1.040073882184452],
             cable = [1, 1, 1, 2, 2, 2, 3, 3, 3],
-            label = ["cable:1:core", "cable:1:sheath", "cable:1:foil",
-                "cable:2:core", "cable:2:sheath", "cable:2:foil",
-                "cable:3:core", "cable:3:sheath", "cable:3:foil"],
             dielectric_ranges = [1:5, 6:6, 7:7, 8:12, 13:13, 14:14, 15:19, 20:20, 21:21],
             stacks = [1:3, 4:6, 7:9],
             members = [Int[], Int[], Int[]],
             enclosed = [1:3, 4:6, 7:9],
             interior_ranges = [1:0, 8:7, 15:14],
-            exterior_ranges = [1:0, 1:0, 1:0],
             earth_layer = [2, 2, 2],
             kept = [1, 2, 3, 4, 5, 6, 7, 8, 9],
             terminals = ["cable:1:core", "cable:1:sheath", "cable:1:foil",
@@ -659,21 +669,23 @@
                 :semicon, :semicon, :insulator, :insulator],
             r_ins_ex = [0.06074000000000001, 0.06704000000000002, 0.07324000000000001,
                 0.06074000000000001, 0.06704000000000002, 0.07324000000000001],
-            mu_r_ins = [1.3840101061512144, 1.0, 1.0, 1.3840101061512144, 1.0, 1.0],
+            axial = [2.3114222353098595 0.0006233124434082954 0.0008495233884872451
+                     0.0 0.0 0.0
+                     0.0 0.0 0.0
+                     2.3114222353098595 0.0006233124434082954 0.0008495233884872451
+                     0.0 0.0 0.0
+                     0.0 0.0 0.0],
             radius = [0.07324000000000001, 0.07324000000000001],
             positions = [0.0 0.0
                          0.0 0.0],
             centers = [-0.5 -1.0
                        0.5 -1.0],
             cable = [1, 1, 1, 2, 2, 2],
-            label = ["cable:1:core", "cable:1:sheath", "cable:1:jacket",
-                "cable:2:core", "cable:2:sheath", "cable:2:jacket"],
             dielectric_ranges = [1:5, 6:6, 7:7, 8:12, 13:13, 14:14],
             stacks = [1:3, 4:6],
             members = [Int[], Int[]],
             enclosed = [1:3, 4:6],
             interior_ranges = [1:0, 8:7],
-            exterior_ranges = [1:0, 1:0],
             earth_layer = [2, 2],
             kept = [1, 2, 3, 4, 5, 6],
             terminals = ["cable:1:core", "cable:1:sheath", "cable:1:jacket",
@@ -688,36 +700,51 @@
     @testset "$case" for (case, record) in records
         problem = haskey(references, case) ? references[case] :
                   include(joinpath(@__DIR__, case, "problem.jl"))
-        input = LineCableModels.Engine.CoaxialInput(problem)
-        tubes = hcat(input.r_in, input.r_ex,
-            [getfield(tube, property) for tube in input.material, property in properties])
-        layers = hcat(input.dielectric_r_in, input.dielectric_r_ex,
-            [getfield(layer, property)
-             for layer in input.dielectric_material, property in properties])
-        # Each radius and each property lies within 1e-12 of its value of record, in an
-        # array of the size of record.
-        for (computed, target) in ((tubes, record.tubes), (layers, record.layers),
-            (input.r_ins_ex, record.r_ins_ex), (input.mu_r_ins, record.mu_r_ins),
-            (input.radius, record.radius))
+        (; data, cables, cable) = coaxial_input(problem)
+        (; conductors, layers) = data
+        tubes = [f(row)
+                 for row in conductors,
+        f in (row -> row.r_in, row -> row.r_ex,
+            (row -> getfield(row.material, name) for name in properties)...)]
+        dielectrics = Float64[f(row)
+                              for row in layers,
+        f in (row -> row.r_in, row -> row.r_ex,
+            (row -> getfield(row.material, name) for name in properties)...)]
+        axial = [getfield(row, name)
+                 for row in conductors, name in (:turns, :flux, :linkage)]
+        # Every value lies within 1e-12 of that of record, in an array of the size of record.
+        for (computed, target) in ((tubes, record.tubes), (dielectrics, record.layers),
+            ([row.r_ins_ex for row in conductors], record.r_ins_ex), (axial, record.axial),
+            ([row.radius for row in cables], record.radius))
             @test size(computed) == size(target) &&
                   all(isapprox.(computed, target; rtol = 1.0e-12))
         end
-        @test length(input.dielectric_material) == length(record.kinds) &&
-              all(layer isa Material{Float64, kind}
-        for (layer, kind) in zip(input.dielectric_material, record.kinds))
+        # Each dielectric of the references is nonmagnetic.
+        @test all(row -> row.mu_r_ins == 1, conductors)
+        @test length(layers) == length(record.kinds) &&
+              all(row.material isa Material{Float64, kind}
+        for (row, kind) in zip(layers, record.kinds))
+        # The first stack is the system, and its members are the cables. The records contain
+        # the stacks after it, with the axis of a cable at its own origin.
+        root, stacks = first(data.stacks), data.stacks[2:end]
+        axes = [row.axis .- (k + 1 in root.members ? row.axis : (0.0, 0.0))
+                for (k, row) in enumerate(stacks)]
         # Each coordinate lies within 1e-12 of the largest coordinate of record, since a
         # coordinate on an axis of the frame is a rounding residue.
         for (computed, target) in (
-            ([position[i] for position in input.positions, i in 1:2], record.positions),
-            (hcat(input.x, input.y), record.centers))
+            ([axis[i] for axis in axes, i in 1:2], record.positions),
+            ([getfield(row, name) for row in cables, name in (:x, :y)], record.centers))
             @test size(computed) == size(target) &&
                   all(isapprox.(computed, target;
                 rtol = 0, atol = 1.0e-12 * maximum(abs, target)))
         end
-        for field in (:cable, :label, :dielectric_ranges, :stacks,
-            :members, :enclosed, :interior_ranges, :exterior_ranges, :earth_layer)
-            @test getfield(input, field) == getfield(record, field)
-        end
+        @test cable == record.cable
+        @test [row.layers for row in conductors] == record.dielectric_ranges
+        @test [row.conductors for row in stacks] == record.stacks
+        @test [row.members .- 1 for row in stacks] == record.members
+        @test [row.enclosed for row in stacks] == record.enclosed
+        @test [row.interior for row in stacks] == record.interior_ranges
+        @test [row.earth_layer for row in cables] == record.earth_layer
         (; bundle, kron) = initialize_buffers(Float64, problem.system, options)
         @test bundle.kron.kept[kron.kept] == record.kept
         @test kron.terminals == record.terminals

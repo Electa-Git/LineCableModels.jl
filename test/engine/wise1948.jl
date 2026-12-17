@@ -26,8 +26,8 @@ end
     reference = Dict(REFERENCES)["overhead_bare_wires"]
     wet = LineParametersProblem(reference.system, homogeneous(rho = 100.0, eps_r = 10.0);
         frequencies = reference.frequencies)
-    input = Engine.CoaxialInput(reference)
-    n = length(input.radius)
+    (; cables) = coaxial_input(reference)
+    n = length(cables)
     target = zeros(ComplexF64, n, n, length(reference.frequencies))
     for line in eachline(joinpath(
         @__DIR__, "..", "references", "overhead_bare_wires", "wise1948.csv"))
@@ -56,13 +56,13 @@ end
                   s * ε₀ * (problem.earth.layers[2].eps_r - problem.earth.layers[1].eps_r))
             for i in 1:n, j in 1:n
 
-                h_i = abs(input.y[i])
-                h_j = abs(input.y[j])
+                h_i = abs(cables[i].y)
+                h_j = abs(cables[j].y)
                 H = h_i + h_j
-                y = abs(input.x[i] - input.x[j])
+                y = abs(cables[i].x - cables[j].x)
                 D = hypot(y, h_i - h_j)
                 D′ = hypot(y, H)
-                target[i, j, k] = ((i == j ? log(2h_i / input.radius[i]) : log(D′ / D)) +
+                target[i, j, k] = ((i == j ? log(2h_i / cables[i].radius) : log(D′ / D)) +
                                    2wise_potential(H, y, β², a)) / (2π * ε₁)
             end
         end
@@ -119,11 +119,11 @@ end
     γ² = map(medium -> medium.γ², media)
     sample = (; f = 50.0, media, Γ = zero(s), κ = (sqrt(γ²[1]), sqrt(γ²[2])))
     formula = formulation.earth_admittance.air
-    formula(Val(:P), 1, 1, buffers, input, sample, s)
-    formula(Val(:P), 1, 2, buffers, input, sample, s)
+    formula(Val(:P), 1, 1, buffers, cables, sample, s)
+    formula(Val(:P), 1, 2, buffers, cables, sample, s)
     @test only(map((f, b, c, m, z) -> @allocated(f(Val(:P), 1, 1, b, c, m, z)),
-        (formula,), (buffers,), (input,), (sample,), (s,))) == 0
+        (formula,), (buffers,), (cables,), (sample,), (s,))) == 0
     @test only(map(
         (f, b, c, m, z) -> @allocated(f(Val(:P), 1, 2, b, c, m, z)),
-        (formula,), (buffers,), (input,), (sample,), (s,))) == 0
+        (formula,), (buffers,), (cables,), (sample,), (s,))) == 0
 end

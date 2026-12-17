@@ -313,7 +313,7 @@ design = cable(μₜ.steel)
 ```{.julia .lcm-cell autorun="true" echo="false"}
 let figure = Figure()
     for (column, subject, title) in
-        ((1, design, "the design, μₜ = $(round(μₜ.steel; digits = 2))"), (2, make_blueprint(design), "the blueprint"))
+        ((1, design, "the design, μₜ = $(round(μₜ.steel; digits = 2))"), (2, CableData(design), "the equivalent"))
         axis = Axis(figure[1, column]; aspect = DataAspect(), title)
         hidedecorations!(axis)
         hidespines!(axis)

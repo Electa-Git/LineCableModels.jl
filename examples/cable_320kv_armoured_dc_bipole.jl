@@ -31,10 +31,10 @@ of 36.6.
 core_metal = Material(:conductor, 2.3853e-8, 1.0, 1.01663, 20.0, 0.00393) # [Ω·m]
 semicon_inner = Material(:semicon, 1_000.0, 1_000.0) # [Ω·m]
 semicon_outer = Material(:semicon, 500.0, 1_000.0) # [Ω·m]
-xlpe = Material(:insulator, 1.0e14, 2.77781, 1.59891) # [Ω·m]
+xlpe = Material(:insulator, 1.0e14, 2.77781) # [Ω·m]
 lead = Material(:conductor, 2.14e-7, 1.0, 0.999983, 20.0, 0.004) # [Ω·m], [°C], [1/°C]
 pe = Material(:insulator, 1.97e14, 2.51862) # [Ω·m]
-pp = Material(:insulator, 1.0e15, 2.8, 1.1263) # [Ω·m]
+pp = Material(:insulator, 1.0e15, 2.8) # [Ω·m]
 steel = Material(:conductor, 1.7475e-7, 1.0, 36.6326, 20.0, 0.0045) # [Ω·m], [°C], [1/°C]
 
 #=
@@ -111,24 +111,22 @@ armor_radius = hypot(centroid(armor_wire.shape)...)
 #=
 ## Equivalent coaxial representation
 
-The function `make_blueprint` reduces the armor to a tubular conductor that spans
+The constructor [`CableData`](@ref) reduces the armor to a tubular conductor that spans
 the layer of wires. The resistance of the tube equals that of the 68 wires along their
 helices. Its relative permeability, which reproduces the geometric mean radius of the wires,
 differs from the permeability of steel.
 =#
 
-# Conductors of the blueprint of the cable, with radii in m and resistivity in Ω·m:
-blueprint = make_blueprint(design)
-conductors = [(terminal = design.terminals[i].name, r_in = blueprint.r_in[i],
-                  r_ex = blueprint.r_ex[i], rho = blueprint.material[i].rho,
-                  mu_r = blueprint.material[i].mu_r)
-              for i in eachindex(blueprint.r_in)] # [m], [m], [Ω·m], [dimensionless]
+# Equivalent conductors of the cable, with radii in m and resistivity in Ω·m:
+equivalent = CableData(design)
+conductors = [(terminal = terminal.name, r_in = row.r_in, r_ex = row.r_ex,
+                  rho = row.material.rho, mu_r = row.material.mu_r)
+              for (terminal, row) in zip(design.terminals, equivalent.conductors)] # [m], [m], [Ω·m], [dimensionless]
 
-# Dielectric layers of the blueprint, from the inside out:
-layers = [(r_in = blueprint.dielectric_r_in[l], r_ex = blueprint.dielectric_r_ex[l],
-              eps_r = blueprint.dielectric_material[l].eps_r,
-              mu_r = blueprint.dielectric_material[l].mu_r)
-          for l in eachindex(blueprint.dielectric_r_in)] # [m], [m], [dimensionless]
+# Dielectric layers of the equivalent cable, from the inside out:
+layers = [(r_in = layer.r_in, r_ex = layer.r_ex, eps_r = layer.material.eps_r,
+              mu_r = layer.material.mu_r)
+          for layer in equivalent.layers] # [m], [m], [dimensionless]
 
 #=
 ## Bipole system

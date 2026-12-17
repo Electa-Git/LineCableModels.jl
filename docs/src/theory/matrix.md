@@ -174,11 +174,11 @@ CurrentModule = LineCableModels.Engine
 ```
 
 ```@docs
-impedance!(internal::InternalImpedance.Formula, insulation::InsulationImpedance.Formula, Zin::AbstractMatrix{Complex{T}}, buffers, input::CoaxialInput{T}, s::Complex{T}) where {T <: Real}
+impedance!(internal::InternalImpedance.Formula, insulation::InsulationImpedance.Formula, Zin::AbstractMatrix{Complex{T}}, buffers, data::CableData{T}, s::Complex{T}) where {T <: Real}
 Proximity
 evaluate!(proximity::Proximity)
-evaluate!(proximity::Proximity{T}, formulas::Tuple{InternalImpedance.Formula, InsulationImpedance.Formula}, buffers, input::CoaxialInput{T}, s::Complex{T}) where {T <: Real}
-evaluate!(proximity::Proximity{T}, shunt::Shunt.Formula, buffers, input::CoaxialInput{T}, s::Complex{T}) where {T <: Real}
+evaluate!(proximity::Proximity{T}, formulas::Tuple{InternalImpedance.Formula, InsulationImpedance.Formula}, buffers, data::CableData{T}, s::Complex{T}) where {T <: Real}
+evaluate!(proximity::Proximity{T}, shunt::Shunt.Formula, buffers, data::CableData{T}, s::Complex{T}) where {T <: Real}
 ```
 
 ```@docs
@@ -230,7 +230,7 @@ the state writes `Z` and `Y` at a sample:
 ```@docs
 Computation
 init(problem::LineParametersProblem, formulation::CoaxialFormulation, options::ComputationOptions{LCMBackend})
-Computation(problem::LineParametersProblem{T}, input::CoaxialInput, formulation::CoaxialFormulation{Tuple{}}, buffers, options::ComputationOptions{LCMBackend}) where {T <: Real}
+Computation(problem::LineParametersProblem{T}, input::NamedTuple, formulation::CoaxialFormulation{Tuple{}}, buffers, options::ComputationOptions{LCMBackend}) where {T <: Real}
 step!(state::Computation{<:CoaxialFormulation{Tuple{}}, T}) where {T <: Real}
 Computation(Z::AbstractMatrix{Complex{T}}, Y::AbstractMatrix{Complex{T}}, sample::NamedTuple) where {T <: Real}
 solve!(state::Computation{<:CoaxialFormulation{Tuple{}}, T}) where {T <: Real}
@@ -342,7 +342,7 @@ potential!
 evaluate!
 stepfrequency!(state::Computation{<:CoaxialFormulation, T}, f::Real, media::NTuple{2, Medium}) where {T <: Real}
 initialize_buffers
-initialize_buffers(formulation::CoaxialFormulation, problem::LineParametersProblem, input::CoaxialInput{T}) where {T <: Real}
+initialize_buffers(formulation::CoaxialFormulation, problem::LineParametersProblem{T}, input::NamedTuple) where {T <: Real}
 admittivity
 admittivity(rho::Real, eps_r::Real, s::Complex)
 admittivity(formulation::Union{CoaxialFormulation, FEM}, material::Material{T, :insulator}, f, θ) where {T <: Real}

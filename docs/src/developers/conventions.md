@@ -181,7 +181,7 @@ The displacement current of the earth is neglected.
 
 # Callables
 
-`formula(Val(:Z), i, j, buffers, input, media, s)` returns an entry of ``\\mathbf Z_g``.
+`formula(Val(:Z), i, j, buffers, cables, sample, s)` returns an entry of ``\\mathbf Z_g``.
 """
 Formula(::Val{:id})
 

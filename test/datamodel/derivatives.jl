@@ -121,7 +121,7 @@ using LineCableModels.DataModel: SectorShaped
                 Enclosure(Region(:filler, Circular(30.0e-3), air), components...))
             @test eltype(design) == typeof(δ)
             @test all(placed -> eltype(placed.shape) == typeof(δ), design.regions)
-            @test make_blueprint(design) isa LineCableModels.CableBlueprint
+            @test LineCableModels.CableData(design) isa LineCableModels.CableData
         end
     end
 
@@ -143,7 +143,7 @@ using LineCableModels.DataModel: SectorShaped
     @testset "a pressed strand carries the derivatives of its wires and its container" begin
         copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
         air = Material(:insulator, Inf)
-        # The relative permeability in the blueprint of the strand reads the places of the
+        # The relative permeability in the data of the strand reads the places of the
         # pressed wires.
         function μ(a, R)
             design = build(CableDesign, "pressed",
@@ -151,7 +151,7 @@ using LineCableModels.DataModel: SectorShaped
                     stranded(copper; shape = Circular(a), n = (1, 6), lay = LayRatio(12),
                         boundary = Circular(R), fill = air,
                         packing = PowerDiagram())))
-            return make_blueprint(design).material[1].mu_r
+            return first(LineCableModels.CableData(design).conductors).material.mu_r
         end
         a, R = 1.05e-3, 2.8 * 1.05e-3
         for (f, x) in ((x -> μ(x, R), a), (x -> μ(a, x), R))
@@ -166,7 +166,7 @@ using LineCableModels.DataModel: SectorShaped
     @testset "a packed strand carries the derivatives of its wires and its container" begin
         copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
         air = Material(:insulator, Inf)
-        # The relative permeability in the blueprint of the strand reads the places of the
+        # The relative permeability in the data of the strand reads the places of the
         # packed wires.
         function μ(a, R)
             sector = LineCableModels.SectorShaped(
@@ -176,7 +176,7 @@ using LineCableModels.DataModel: SectorShaped
                     stranded(
                         copper; shape = Circular(a), n = (1, 6, 12), lay = LayRatio(12),
                         boundary = sector, fill = air)))
-            return make_blueprint(design).material[1].mu_r
+            return first(LineCableModels.CableData(design).conductors).material.mu_r
         end
         a, R = 1.0e-3, 10.24e-3
         for (f, x) in ((x -> μ(x, R), a), (x -> μ(a, x), R))

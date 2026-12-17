@@ -65,11 +65,9 @@ end
             # The strands of the core and of the armour, each with the overlength and the
             # turns per unit length of its lay.
             core,
-            armour = [make_blueprint(
-                          NamedTuple[], Placement(0, 0), 1.0, 0.0, design.tree.parts[k])
+            armour = [LineCableModels.DataModel.strands(design.tree.parts[k])
                       for k in (1, 7)]
-            others = [make_blueprint(
-                          NamedTuple[], Placement(0, 0), 1.0, 0.0, contextual.tree.parts[k])
+            others = [LineCableModels.DataModel.strands(contextual.tree.parts[k])
                       for k in (1, 7)]
             @test all(hypot(centroid(a.S)...) ≈ hypot(centroid(b.S)...)
             for (strands, declared) in zip((core, armour), others)
@@ -149,8 +147,7 @@ end
         # copies. The wires around the centre wire of the core follow a helix.
         copies = only(separate.tree.parts).components
         @test [!iszero(strand.N)
-               for strand in make_blueprint(
-            NamedTuple[], Placement(0, 0), 1.0, 0.0, first(copies.part.items))] ==
+               for strand in LineCableModels.DataModel.strands(first(copies.part.items))] ==
               [false; trues(6)]
         @test first(separate.repeats).copies == [1:10, 11:20, 21:30]
         @test all(isapprox(collect((at.x, at.y, at.φ)),
@@ -331,12 +328,12 @@ end
         s = t + big(3.0e-3)
         @test area(single.regions[2].shape) ≈ steiner(t) rtol = 1.0e-70
         @test area(single.regions[3].shape) ≈ steiner(s) - steiner(t) rtol = 1.0e-70
-        # The blueprint in Float64 rounds the same numbers.
-        blueprints = make_blueprint.(designs)
-        @test all(
-            name -> isapprox(Float64.(getfield(last(blueprints), name)),
-                getfield(first(blueprints), name); rtol = 1.0e-14),
-            (:r_in, :r_ex, :dielectric_r_in, :dielectric_r_ex))
+        # The data in Float64 round the same numbers.
+        rounded, exact = CableData.(designs)
+        @test all(isapprox(Float64(getfield(b, name)), getfield(a, name); rtol = 1.0e-14)
+        for (a, b) in zip([rounded.conductors; rounded.layers],
+            [exact.conductors; exact.layers])
+        for name in (:r_in, :r_ex))
     end
 
     @testset "each stage returns a type that the compiler knows" begin
@@ -359,8 +356,7 @@ end
         @test (@inferred build(CableDesign, "known_cores",
             Enclosure(Region(:filler, Circular(62.0e-3), polymer), cores),
             Region(:jacket, Offset(5.0e-3), polymer))) isa CableDesign{Float64}
-        @test (@inferred make_blueprint(design)) isa
-              LineCableModels.DataModel.CableBlueprint{Float64}
+        @test (@inferred CableData(design)) isa CableData{Float64}
         system = @inferred build(CableSystem, [design], [Placement(0.0, -1.0)];
             connections = [[:core => 1]], id = "known", line_length = 1.0)
         @test system isa CableSystem{Float64}
@@ -538,7 +534,7 @@ end
         @test apart.terminals == cores.terminals
         @test [(row.name, row.scope) for row in apart.terminals] ==
               [(:core, [2]), (:core, [3]), (:pipe, Int[])]
-        @test make_blueprint(apart) == make_blueprint(cores)
+        @test CableData(apart) == CableData(cores)
     end
 
     # The sector cores touch along their sides, each in its frame at its centroid. A core
@@ -682,9 +678,9 @@ end
               │        └─ Repeat  40 placements
               │           └─ Region  :armour_wires  Circular(0.002)  conductor, ρ = 1.7475e-7, μr = 36.6326
               └─ Region  :armour_jacket  Tubular(0.0285, 0.0325)  insulator, εr = 2.3"""
-        @test sprint(show, MIME"text/plain"(), make_blueprint(coaxial)) ==
+        @test sprint(show, MIME"text/plain"(), CableData(coaxial)) ==
               """
-              CableBlueprint "coaxial"
+              CableData "coaxial"
               ├─ Region  :core  Circular(0.0105)  conductor, ρ = 2.35807e-8, μr = 1.05888
               ├─ Region  :core_semicon_inner  Tubular(0.0105, 0.0115)  semicon, ρ = 1000.0, εr = 1000.0
               ├─ Region  :core_insulation  Tubular(0.0115, 0.0195)  insulator, εr = 2.3
@@ -703,7 +699,7 @@ end
               "Region  :jacket  Offset(0.001)  insulator, εr = 2.3"
         # The 1 kV cable of the references places three insulated sectors in an enclosure,
         # inside a neutral of 30 wires. A placed part prints below its placement, and a
-        # region of the blueprint prints with its placement off the origin.
+        # region of the data prints with its placement off the origin.
         span, t = deg2rad(119.0), 1.1e-3
         sector = SectorShaped(0, 10.24e-3, span, t / sind(60), 1.02e-3, Placement(0, 0))
         r_wire, r_center, r_outer = 0.79e-3, 14.36e-3, 17.25e-3
@@ -750,9 +746,9 @@ end
               ├─ Terminal :b
               │  └─ Region  :b  SectorShaped(0.0, 0.01024, 2.07694, 0.00127017, 0.00102)  conductor, ρ = 2.8264e-8, μr = 1.0
               └─ Region  :b_insulation  ArcPolygon of 6 curves with 1 hole  insulator, εr = 8.0"""
-        @test sprint(show, MIME"text/plain"(), make_blueprint(three)) ==
+        @test sprint(show, MIME"text/plain"(), CableData(three)) ==
               """
-              CableBlueprint "NAYCWY_3x95_30x2_5"
+              CableData "NAYCWY_3x95_30x2_5"
               ├─ Region  :a  SectorShaped(0.0, 0.01024, 2.07694, 0.00127017, 0.00102)  conductor, ρ = 2.8264e-8, μr = 1.0
               ├─ Region  :a_insulation  ArcPolygon of 6 curves with 1 hole  insulator, εr = 8.0
               ├─ Region  :b  SectorShaped(0.0, 0.01024, 2.07694, 0.00127017, 0.00102) at (0.0, 0.0), φ = 2.0944  conductor, ρ = 2.8264e-8, μr = 1.0

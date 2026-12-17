@@ -94,7 +94,7 @@ the formula `Formula{:series}`, whose equations are in the docstring of
 - `Pin`: destination matrix of potential coefficients \\[m/F\\].
 - `buffers`: computation arrays, with the admittivity of each dielectric layer and the
   `Proximity` of each stack.
-- `input`: numerical input of the cables.
+- `data`: [`CableData`](@ref) of the system.
 - `s`: complex frequency, `j 2π f`, in \\[1/s\\].
 
 # Returns
@@ -102,22 +102,22 @@ the formula `Formula{:series}`, whose equations are in the docstring of
 - `Pin`, its entries in \\[m/F\\].
 """
 function potential!(shunt::Formula{:series}, Pin::AbstractMatrix{Complex{T}}, buffers,
-        input::CoaxialInput{T}, s::Complex{T}) where {T <: Real}
+        data::CableData{T}, s::Complex{T}) where {T <: Real}
     (; ŷ) = buffers.dielectric
+    (; conductors, layers, stacks) = data
     fill!(Pin, zero(Complex{T}))
-    for (a, conductors) in enumerate(input.stacks)
+    for (a, stack) in enumerate(stacks)
+        isempty(stack.conductors) && continue
         # The members' conductors precede the chain's from the first conductor of its first
         # member, and each charge inside a layer adds the layer's coefficient.
-        start = first(input.enclosed[a])
-        count = length(conductors)
+        start = first(stack.enclosed)
         running = zero(s)
-        for position in count:-1:1
-            i = conductors[position]
+        for i in reverse(stack.conductors)
             own = zero(s)
-            for l in input.dielectric_ranges[i]
-                own += shunt(input.dielectric_r_in[l], input.dielectric_r_ex[l], ŷ[l], s)
+            for l in conductors[i].layers
+                own += shunt(layers[l].r_in, layers[l].r_ex, ŷ[l], s)
             end
-            running = position == count ? own : own + running
+            running = i == last(stack.conductors) ? own : own + running
             for row in start:i
                 Pin[row, i] += running
             end
@@ -125,20 +125,20 @@ function potential!(shunt::Formula{:series}, Pin::AbstractMatrix{Complex{T}}, bu
                 Pin[i, column] += running
             end
         end
-        isempty(input.members[a]) && continue
+        isempty(stack.members) && continue
         # The gap between the members and the bore, and the returned fields, in the bore.
-        f = first(input.interior_ranges[a])
-        c = input.dielectric_r_ex[f]
+        f = first(stack.interior)
+        c = layers[f].r_ex
         p_1 = s / (2π * ŷ[f])
         shell = running + sum(
-            shunt(input.dielectric_r_in[l], input.dielectric_r_ex[l], ŷ[l], s)
-            for l in input.interior_ranges[a][2:end]; init = zero(s))
+            shunt(layers[l].r_in, layers[l].r_ex, ŷ[l], s)
+            for l in stack.interior[2:end]; init = zero(s))
         (; d) = buffers.proximity.P[a]
-        A = evaluate!(buffers.proximity.P[a], shunt, buffers, input, s)
-        for (κ, n) in enumerate(input.members[a]), (β, m) in enumerate(input.members[a])
+        A = evaluate!(buffers.proximity.P[a], shunt, buffers, data, s)
+        for (κ, n) in enumerate(stack.members), (β, m) in enumerate(stack.members)
 
             term = shunt(d[β, κ], c, ŷ[f], s) + shell + p_1 * A[β, κ]
-            for column in input.enclosed[n], row in input.enclosed[m]
+            for column in stacks[n].enclosed, row in stacks[m].enclosed
 
                 Pin[row, column] += term
             end

@@ -185,19 +185,20 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
         problem = Dict(REFERENCES)["three_cores_steel_pipe"]
         schelkunoff = LineCableModels.Engine.InternalImpedance.Formula(Val(:schelkunoff1934))
         result = compute(problem, CoaxialFormulation(); trace = true)
-        input = LineCableModels.Engine.CoaxialInput(problem)
-        tubes = input.material
-        centers = [complex(position...) for position in input.positions[2:4]]
-        c = input.r_in[4]
+        input = coaxial_input(problem).data
+        tubes = getproperty.(input.conductors, :material)
+        centers = [complex(position...)
+                   for position in getproperty.(input.stacks[3:5], :axis)]
+        c = input.conductors[4].r_in
         for (k, f) in enumerate(problem.frequencies)
             s = im * (2π * f)
             ŷ = [LineCableModels.admittivity(tube.rho, tube.eps_r, s) for tube in tubes]
-            bore = schelkunoff(c, input.r_ex[4], ŷ[4],
+            bore = schelkunoff(c, input.conductors[4].r_ex, ŷ[4],
                 s * (LineCableModels.μ₀ * tubes[4].mu_r)).inner
             expected = [bore + (i == j ?
-                         schelkunoff(0.0, input.r_ex[i], ŷ[i],
+                         schelkunoff(0.0, input.conductors[i].r_ex, ŷ[i],
                             s * (LineCableModels.μ₀ * tubes[i].mu_r)).outer +
-                         s * LineCableModels.μ₀ / 2π * log(c / input.r_ex[i]) :
+                         s * LineCableModels.μ₀ / 2π * log(c / input.conductors[i].r_ex) :
                          s * LineCableModels.μ₀ / 2π *
                          log(c / abs(centers[i] - centers[j])))
                         for i in 1:3, j in 1:3]
@@ -346,10 +347,9 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
                 build(CableSystem, [design], [Placement(0, -1)];
                     connections = [[:a => 1, :b => 2, :c => 3]], id = "interior", line_length = 1.0),
                 homogeneous(rho = 100.0, eps_r = 10.0); frequencies = [50.0])
-            input = LineCableModels.Engine.CoaxialInput(problem)
-            @test isempty(input.members[1])
-            @test isempty(input.enclosed[1])
-            @test all(isempty, input.exterior_ranges)
+            (; data, cables) = coaxial_input(problem)
+            @test length(cables) == 3 && length(data.stacks) == 4
+            @test first(data.stacks).members == [2, 3, 4]
             result = interior_result([design], [Placement(0, -1)], [[
                 :a => 1, :b => 2, :c => 3]])
             apart = interior_result(
@@ -367,14 +367,15 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
                 connections = [[:a => 1, :b => 2, :c => 3]], id = "interior", line_length = 1.0)
             problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
                 frequencies = [50.0, 1.0e3, 1.0e5, 1.0e6])
-            input = LineCableModels.Engine.CoaxialInput(problem)
+            input = coaxial_input(problem)
+            (; cables) = input
             presented = LineCableModels.Engine.domain(input, problem).mD
             deepest = last(problem.earth.layers)
             m_high = sqrt(2π * last(problem.frequencies) * LineCableModels.μ₀ *
                           deepest.mu_r / deepest.rho)
-            reach = maximum([input.radius;
-                             [hypot(input.x[i] - input.x[j], input.y[i] - input.y[j])
-                              for i in eachindex(input.x) for j in 1:(i - 1)]])
+            reach = maximum([getproperty.(cables, :radius);
+                             [hypot(cables[i].x - cables[j].x, cables[i].y - cables[j].y)
+                              for i in eachindex(cables) for j in 1:(i - 1)]])
             @test isapprox(maximum(presented), m_high * reach; rtol = 1.0e-12)
         end
     end
@@ -459,11 +460,10 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
             build(CableSystem, [nested], [Placement(0, -1)]; connections = [connections],
                 id = "nested", line_length = 1.0), homogeneous(rho = 100.0, eps_r = 10.0);
             frequencies = [50.0])
-        input = LineCableModels.Engine.CoaxialInput(problem)
-        @test input.enclosed == [1:6, 1:3, 1:1, 2:2, 4:5]
-        @test input.exterior_ranges == [1:0, 7:7, 3:3, 3:3, 7:7]
-        @test input.members == [[2, 5], [3, 4], Int[], Int[], Int[]]
-        @test input.stacks == [6:6, 3:3, 1:1, 2:2, 4:5]
+        stacks = coaxial_input(problem).data.stacks[2:end]
+        @test getproperty.(stacks, :enclosed) == [1:6, 1:3, 1:1, 2:2, 4:5]
+        @test getproperty.(stacks, :members) == [[3, 6], [4, 5], Int[], Int[], Int[]]
+        @test getproperty.(stacks, :conductors) == [6:6, 3:3, 1:1, 2:2, 4:5]
     end
 
     # A pipe-type cable of three cores is a member of a larger pipe, off its axis. Inside

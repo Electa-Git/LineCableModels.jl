@@ -4,7 +4,7 @@
 Compute the earth-return impedances and potential coefficients of cables. The impedance, the
 potential coefficients, or both, are computed by the methods defined for a formula. A
 formula applies to the pairs of conductors declared for it by their layers, where
-`input.earth_layer` is 1 for the air and `k` for the `(k - 1)`-th earth layer.
+`earth_layer` is 1 for the air and `k` for the `(k - 1)`-th earth layer.
 
 The equations of the formula `:id` and its callables are documented in the docstring of
 `Formula(Val(:id))`.
@@ -15,7 +15,7 @@ using DocStringExtensions: TYPEDEF, TYPEDFIELDS, TYPEDSIGNATURES
 import ...Commons: defaults, validate
 using ...Commons: FormulationOptions, nominal
 using ...BaseGeometry: support
-using ..Engine: AbstractEarthReturn, CoaxialInput, LineParametersProblem,
+using ..Engine: AbstractEarthReturn, LineParametersProblem,
                 SommerfeldIntegral,
                 factorize!, i0m1, integrate, ε₀, μ₀
 import ..Engine: domain, impedance!, potential!, evaluate!,

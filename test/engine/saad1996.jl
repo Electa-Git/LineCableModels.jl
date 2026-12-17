@@ -7,8 +7,8 @@ using SpecialFunctions: besselk
     @testset "$case" for case in ("two_bare_wires", "two_insulated_wires",
         "coaxial_circular_strands", "coaxial_rectangular_strands")
         problem = Dict(REFERENCES)[case]
-        input = Engine.CoaxialInput(problem)
-        n = length(input.radius)
+        (; cables) = coaxial_input(problem)
+        n = length(cables)
         target = zeros(ComplexF64, n, n, length(problem.frequencies))
         for line in eachline(joinpath(@__DIR__, "..", "references", case, "saad1996.csv"))
             fields = split(line, ',')
@@ -28,18 +28,18 @@ using SpecialFunctions: besselk
         reference = Dict(REFERENCES)[case]
         problem = LineParametersProblem(reference.system, reference.earth;
             frequencies = [50.0, 1.0e4, 1.0e6])
-        input = Engine.CoaxialInput(problem)
+        (; cables) = coaxial_input(problem)
         result = compute(problem, formulation; trace = true)
         for (k, frequency) in enumerate(problem.frequencies)
             s = im * (2π * frequency)
             m = sqrt(s * μ₀ / last(problem.earth.layers).rho)
-            for i in eachindex(input.radius), j in eachindex(input.radius)
+            for i in eachindex(cables), j in eachindex(cables)
 
-                r = input.radius[i]
-                h = abs(input.y[i])
-                H = h + abs(input.y[j])
-                y = abs(input.x[i] - input.x[j])
-                D = hypot(y, input.y[i] - input.y[j])
+                r = cables[i].radius
+                h = abs(cables[i].y)
+                H = h + abs(cables[j].y)
+                y = abs(cables[i].x - cables[j].x)
+                D = hypot(y, cables[i].y - cables[j].y)
                 expected = s * μ₀ / (2π) * (i == j ?
                             besselk(0, m * r) + 2exp(-2m * h) / (4 + m^2 * r^2) :
                             besselk(0, m * D) + 2exp(-m * H) / (4 + m^2 * y^2))

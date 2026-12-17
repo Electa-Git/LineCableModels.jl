@@ -57,23 +57,21 @@ r_ex(design.outer) # [m]
 ## Equivalent coaxial representation
 
 Coaxial formulations represent each terminal of the cable by an equivalent tubular
-conductor, with the dielectric layers located between consecutive conductors. The function
-`make_blueprint` returns this representation of the design as a blueprint. The
-blueprint of this cable consists of one solid conductor and one insulation layer.
+conductor, with the dielectric layers located between consecutive conductors. The
+constructor [`CableData`](@ref) computes this representation from the design. The equivalent
+of this cable consists of one solid conductor and one insulation layer.
 =#
 
-# Conductors of the blueprint of the cable, with radii in m and resistivity in Ω·m:
-blueprint = make_blueprint(design)
-conductors = [(terminal = design.terminals[i].name, r_in = blueprint.r_in[i],
-                  r_ex = blueprint.r_ex[i], rho = blueprint.material[i].rho,
-                  mu_r = blueprint.material[i].mu_r)
-              for i in eachindex(blueprint.r_in)] # [m], [m], [Ω·m], [dimensionless]
+# Equivalent conductors of the cable, with radii in m and resistivity in Ω·m:
+equivalent = CableData(design)
+conductors = [(terminal = terminal.name, r_in = row.r_in, r_ex = row.r_ex,
+                  rho = row.material.rho, mu_r = row.material.mu_r)
+              for (terminal, row) in zip(design.terminals, equivalent.conductors)] # [m], [m], [Ω·m], [dimensionless]
 
-# Dielectric layers of the blueprint, from the inside out:
-layers = [(r_in = blueprint.dielectric_r_in[l], r_ex = blueprint.dielectric_r_ex[l],
-              eps_r = blueprint.dielectric_material[l].eps_r,
-              mu_r = blueprint.dielectric_material[l].mu_r)
-          for l in eachindex(blueprint.dielectric_r_in)] # [m], [m], [dimensionless]
+# Dielectric layers of the equivalent cable, from the inside out:
+layers = [(r_in = layer.r_in, r_ex = layer.r_ex, eps_r = layer.material.eps_r,
+              mu_r = layer.material.mu_r)
+          for layer in equivalent.layers] # [m], [m], [dimensionless]
 
 #=
 ## Cable system and problem definition

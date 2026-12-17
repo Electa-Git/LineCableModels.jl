@@ -74,8 +74,8 @@ Each term has these coefficients:
 
 # Callables
 
-`formula(Val(:Z), i, j, buffers, input, sample, s)` returns an entry of ``\\mathbf Z_g``
-\\[Ω/m\\] and `formula(Val(:P), i, j, buffers, input, sample, s)` an entry of
+`formula(Val(:Z), i, j, buffers, cables, sample, s)` returns an entry of ``\\mathbf Z_g``
+\\[Ω/m\\] and `formula(Val(:P), i, j, buffers, cables, sample, s)` an entry of
 ``\\mathbf P_g`` \\[m/F\\], with `i` the target conductor and `j` the source, and `i == j`
 the conductor itself.
 """
@@ -92,7 +92,8 @@ function validate(formula::Formula{:xue2018}, t::Int, s::Int)
     return formula
 end
 
-function initialize_buffers(f::Formula{:xue2018}, input::CoaxialInput{T},
+function initialize_buffers(
+        f::Formula{:xue2018}, cables::Vector{<:NamedTuple{<:Any, <:Tuple{T, Vararg}}},
         buffers) where {T}
     return initialize_buffers(SommerfeldIntegral, f.options.integral.method, T, buffers)
 end
@@ -100,13 +101,13 @@ end
 Λ(::Formula{:xue2018}, κ, r, D, D′) = besselk(0, κ * D) - besselk(0, κ * D′)
 
 # The diagonal takes y_ii = r_i, so that D_ii = r_i and D′_ii = hypot(r_i, 2h_i).
-function (f::Formula{:xue2018})(::Val{:Z}, i, j, buffers, input, sample, s)
+function (f::Formula{:xue2018})(::Val{:Z}, i, j, buffers, cables, sample, s)
     Γ = sample.Γ
     ŷ = map(medium -> medium.ŷ, sample.media)
     (; κ) = sample
-    h_i = abs(input.y[i])
-    h_j = abs(input.y[j])
-    y = i == j ? input.radius[i] : abs(input.x[i] - input.x[j])
+    h_i = abs(cables[i].y)
+    h_j = abs(cables[j].y)
+    y = i == j ? cables[i].radius : abs(cables[i].x - cables[j].x)
     H = h_i + h_j
     D = hypot(y, h_i - h_j)
     D′ = hypot(y, H)
@@ -124,16 +125,16 @@ function (f::Formula{:xue2018})(::Val{:Z}, i, j, buffers, input, sample, s)
             (κ[1], κ[2]), y, (c = ŷ[2] - ŷ[1], d = (a₂, (1, 1), Δŷ), h = (0, H))),
         section.method, section, buffers))
     return s * μ₀ / (2π) *
-           (Λ(f, κ[2], input.radius[i], D, D′) + 2J - 2Γ^2 * M)
+           (Λ(f, κ[2], cables[i].radius, D, D′) + 2J - 2Γ^2 * M)
 end
 
 # The diagonal takes y_ii = r_i, so that D_ii = r_i and D′_ii = hypot(r_i, 2h_i).
-function (f::Formula{:xue2018})(::Val{:P}, i, j, buffers, input, sample, s)
+function (f::Formula{:xue2018})(::Val{:P}, i, j, buffers, cables, sample, s)
     ŷ = map(medium -> medium.ŷ, sample.media)
     (; κ) = sample
-    h_i = abs(input.y[i])
-    h_j = abs(input.y[j])
-    y = i == j ? input.radius[i] : abs(input.x[i] - input.x[j])
+    h_i = abs(cables[i].y)
+    h_j = abs(cables[j].y)
+    y = i == j ? cables[i].radius : abs(cables[i].x - cables[j].x)
     H = h_i + h_j
     D = hypot(y, h_i - h_j)
     D′ = hypot(y, H)
@@ -145,5 +146,5 @@ function (f::Formula{:xue2018})(::Val{:P}, i, j, buffers, input, sample, s)
         SommerfeldIntegral(
             (κ[1], κ[2]), y, (c = ŷ[2], n = a₁, d = (a₂, Δŷ), h = (0, H))),
         section.method, section, buffers))
-    return s / (2π * ŷ[2]) * (Λ(f, κ[2], input.radius[i], D, D′) + 2P̃)
+    return s / (2π * ŷ[2]) * (Λ(f, κ[2], cables[i].radius, D, D′) + 2P̃)
 end

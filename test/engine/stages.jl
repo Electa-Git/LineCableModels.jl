@@ -59,30 +59,36 @@
         # The recipes of the formulation, called with the default formulas, give the rows
         # of Zin and Pin within the same bound.
         if isfile(stages)
-            input = Engine.CoaxialInput(problem)
+            input = coaxial_input(problem)
+            (; data, cable) = input
             buffers = Engine.initialize_buffers(CoaxialFormulation(), problem, input)
-            n = length(input.cable)
+            n = length(cable)
             rho = [law(tube, problem.temperature)
-                   for tube in input.material]
+                   for tube in getproperty.(data.conductors, :material)]
             semicons = findall(dielectric -> dielectric isa Material{Float64, :semicon},
-                input.dielectric_material)
+                getproperty.(data.layers, :material))
             Zin = Array{ComplexF64}(undef, n, n, length(problem.frequencies))
             Pin = similar(Zin)
             for (k, f) in enumerate(problem.frequencies)
                 s = im * (2π * f)
                 kappa = ComplexF64[(i in semicons ? semiconducting : insulating)(dielectric, f)
                                    for (i, dielectric) in
-                                       enumerate(input.dielectric_material)]
+                                       enumerate(getproperty.(data.layers, :material))]
                 buffers.conductor.ŷ .= [Engine.admittivity(ρ, tube.eps_r, s)
-                                        for (ρ, tube) in zip(rho, input.material)]
+                                        for (ρ, tube) in
+                                            zip(rho, getproperty.(data.conductors, :material))]
                 buffers.conductor.ẑ .= [s * (Engine.μ₀ * tube.mu_r)
-                                        for tube in input.material]
-                buffers.insulation.ẑ .= [s * (Engine.μ₀ * mu_r) for mu_r in input.mu_r_ins]
+                                        for tube in
+                                            getproperty.(data.conductors, :material)]
+                buffers.insulation.ẑ .= [s * (Engine.μ₀ * mu_r)
+                                         for mu_r in
+                                             getproperty.(data.conductors, :mu_r_ins)]
                 buffers.dielectric.ŷ .= kappa
                 buffers.dielectric.ẑ .= [s * (Engine.μ₀ * dielectric.mu_r)
-                                         for dielectric in input.dielectric_material]
-                Engine.impedance!(internal, term, view(Zin,:,:,k), buffers, input, s)
-                Engine.potential!(shunt, view(Pin,:,:,k), buffers, input, s)
+                                         for dielectric in
+                                             getproperty.(data.layers, :material)]
+                Engine.impedance!(internal, term, view(Zin,:,:,k), buffers, data, s)
+                Engine.potential!(shunt, view(Pin,:,:,k), buffers, data, s)
             end
             for (matrix, target) in ((Zin, targets["Zin"]), (Pin, targets["Pin"]))
                 @test all(maximum(abs, matrix[:, :, k] - target[:, :, k]) <=

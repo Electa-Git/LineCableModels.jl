@@ -152,13 +152,11 @@ const REFERENCES = let
     cases
 end
 
-# The coaxial input of one cable buried at 1 m in a homogeneous earth. Each terminal name of
-# the design is a conductor of its own.
-function coaxial_input(design::CableDesign)
-    names = unique([row.name for row in design.terminals])
-    system = build(CableSystem, [design], [Placement(0.0, -1.0)];
-        connections = [[name => k for (k, name) in enumerate(names)]],
-        id = design.id, line_length = 1.0)
-    return LineCableModels.Engine.CoaxialInput(
-        LineParametersProblem(system, homogeneous(rho = 100.0); frequencies = [50.0]))
+# The numerical input of a problem in the computation of the coaxial formulation. It contains
+# the data of the system, the circle of each cable and the cable of each conductor.
+function coaxial_input(problem::LineParametersProblem)
+    (; Engine) = LineCableModels
+    formulation = CoaxialFormulation()
+    options = LineCableModels.ComputationOptions(Engine.LCMBackend, typeof(formulation))
+    return Engine.init(problem, formulation, options).input
 end

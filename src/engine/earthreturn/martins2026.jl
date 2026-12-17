@@ -214,9 +214,9 @@ that each term has the factor ``e^{w_j}`` of its column.
 The entries are computed from the block of the formula, with `i` the target conductor and
 `j` the source, and `i == j` the conductor itself:
 
-- `formula(Val(:Z), i, j, buffers, input, sample, s)`: an entry of ``\\mathbf Z_g``
+- `formula(Val(:Z), i, j, buffers, cables, sample, s)`: an entry of ``\\mathbf Z_g``
   \\[Ω/m\\].
-- `formula(Val(:P), i, j, buffers, input, sample, s)`: an entry of ``\\mathbf P_g``
+- `formula(Val(:P), i, j, buffers, cables, sample, s)`: an entry of ``\\mathbf P_g``
   \\[m/F\\].
 """
 Formula(::Val{:martins2026})
@@ -287,7 +287,8 @@ the selected quadrature method.
 # Arguments
 
 - `formula`: earth-return formula `Formula{:martins2026}` with integration controls.
-- `input`: numerical cable geometry.
+- `cables`: numerical cables, each with its center `x`, `y` and its outer `radius` in
+  \\[m\\], and its `earth_layer`.
 - `buffers`: computation arrays already allocated.
 
 # Returns
@@ -295,9 +296,10 @@ the selected quadrature method.
 - `buffers` extended with the `martins2026` and `integral` blocks. [`evaluate!`](@ref) fills the
   `martins2026` arrays at each sample.
 """
-function initialize_buffers(formula::Formula{:martins2026}, input::CoaxialInput{T},
+function initialize_buffers(formula::Formula{:martins2026},
+        cables::Vector{<:NamedTuple{<:Any, <:Tuple{T, Vararg}}},
         buffers) where {T}
-    c = length(input.radius)
+    c = length(cables)
     block = (K̃ = Matrix{Complex{T}}(undef, c, c),
         P̃ = Matrix{Complex{T}}(undef, c, c),
         T = Matrix{Complex{T}}(undef, c, c),
@@ -333,7 +335,8 @@ they are read by the fill of the formula.
 - `f`: earth-return formula `Formula{:martins2026}` with integration controls.
 - `M`: destination of the order of the cables \\[Ω/m\\].
 - `buffers`: computation arrays with the blocks `integral` and `martins2026`.
-- `input`: cable centers and outer radii.
+- `cables`: numerical cables, each with its center `x`, `y` and its outer `radius` in
+  \\[m\\], and its `earth_layer`.
 - `sample`: the frequency `f` \\[Hz\\] and the `media` of the point, with its longitudinal
   wavenumber `Γ` \\[1/m\\] and its transverse wavenumbers `κ` \\[1/m\\].
 - `s`: complex frequency, `j 2π f`, \\[1/s\\].
@@ -347,7 +350,7 @@ they are read by the fill of the formula.
 - Throws `DomainError` for a nonfinite integral, or a spectral path whose geometric weight
   grows.
 """
-function modal!(f::Formula{:martins2026}, M, buffers, input::CoaxialInput, sample, s)
+function modal!(f::Formula{:martins2026}, M, buffers, cables, sample, s)
     block = buffers.martins2026
     section = f.options.integral
     (; Γ, κ) = sample
@@ -357,13 +360,13 @@ function modal!(f::Formula{:martins2026}, M, buffers, input::CoaxialInput, sampl
     # The magnetic and electric denominators in the roots.
     Δẑ, Δŷ = (ẑ[2], ẑ[1]), (ŷ[2], ŷ[1])
     # The state of each cable.
-    for i in eachindex(input.radius)
-        t = min(input.earth_layer[i], 2)
-        ξ = κ[t] * input.radius[i]
+    for i in eachindex(cables)
+        t = min(cables[i].earth_layer, 2)
+        ξ = κ[t] * cables[i].radius
         block.ξ[i] = ξ
         block.scaling[i] = abs(real(ξ))
         block.W[i] = besselix(0, ξ)
-        block.F[i] = 2 * (one(s) * π) * ŷ[t] * input.radius[i]^2 *
+        block.F[i] = 2 * (one(s) * π) * ŷ[t] * cables[i].radius^2 *
                      (if abs(nominal(ξ)) < 1e-3
                          begin
                              x2 = ξ * ξ
@@ -377,14 +380,14 @@ function modal!(f::Formula{:martins2026}, M, buffers, input::CoaxialInput, sampl
                            i0m1(ξ) * exp(-block.scaling[i])
     end
     πT = one(s) * π
-    for j in eachindex(input.radius), i in eachindex(input.radius)
+    for j in eachindex(cables), i in eachindex(cables)
 
-        t = min(input.earth_layer[i], 2)
-        u = min(input.earth_layer[j], 2)
-        h_i = abs(input.y[i])
-        h_j = abs(input.y[j])
-        r = input.radius[i]
-        y = abs(input.x[i] - input.x[j])
+        t = min(cables[i].earth_layer, 2)
+        u = min(cables[j].earth_layer, 2)
+        h_i = abs(cables[i].y)
+        h_j = abs(cables[j].y)
+        r = cables[i].radius
+        y = abs(cables[i].x - cables[j].x)
         # The vertical distance of a term in each medium, from the source to the target
         # conductor.
         h_ts = ntuple(m -> (m == t) * h_i + (m == u) * h_j, 2)
@@ -392,8 +395,8 @@ function modal!(f::Formula{:martins2026}, M, buffers, input::CoaxialInput, sampl
         # The direct and image term of two cables in one medium, averaged over the
         # circumference of the target conductor and scaled as the source column.
         Λ_ij = if t == u
-            D = hypot(input.x[i] - input.x[j], input.y[i] - input.y[j])
-            D′ = hypot(input.x[i] - input.x[j], h_i + h_j)
+            D = hypot(cables[i].x - cables[j].x, cables[i].y - cables[j].y)
+            D′ = hypot(cables[i].x - cables[j].x, h_i + h_j)
             exp(block.scaling[j]) * Λ(f, κ[t], r, D, D′)
         else
             zero(s)
@@ -442,7 +445,8 @@ impedance entry. The results and the shared state of the two quantities are stor
 
 - `f`: earth-return formula `Formula{:martins2026}` with integration controls.
 - `buffers`: computation arrays with the blocks `integral` and `martins2026`.
-- `input`: cable centers and outer radii.
+- `cables`: numerical cables, each with its center `x`, `y` and its outer `radius` in
+  \\[m\\], and its `earth_layer`.
 - `sample`: the frequency `f` \\[Hz\\] and the `media` of the point, with its longitudinal
   wavenumber `Γ` \\[1/m\\] and its transverse wavenumbers `κ` \\[1/m\\].
 - `s`: complex frequency, `j 2π f`, \\[1/s\\].
@@ -457,11 +461,11 @@ impedance entry. The results and the shared state of the two quantities are stor
 - Throws `DomainError` for a nonfinite integral, or a spectral path whose geometric weight
   grows.
 """
-function evaluate!(f::Formula{:martins2026}, buffers, input::CoaxialInput,
+function evaluate!(f::Formula{:martins2026}, buffers, cables,
         sample::NamedTuple, s)
     block = buffers.martins2026
     section = f.options.integral
-    modal!(f, block.Zg, buffers, input, sample, s)
+    modal!(f, block.Zg, buffers, cables, sample, s)
     # The medium state of the air and of the earth.
     ŷ = map(medium -> medium.ŷ, sample.media)
     (; κ) = sample
@@ -469,14 +473,14 @@ function evaluate!(f::Formula{:martins2026}, buffers, input::CoaxialInput,
     a₁, a₂ = (1, 0), (0, 1)
     Δŷ = (ŷ[2], ŷ[1])
     πT = one(s) * π
-    for j in eachindex(input.radius), i in eachindex(input.radius)
+    for j in eachindex(cables), i in eachindex(cables)
 
-        t = min(input.earth_layer[i], 2)
-        u = min(input.earth_layer[j], 2)
-        h_i = abs(input.y[i])
-        h_j = abs(input.y[j])
-        r = input.radius[i]
-        y = abs(input.x[i] - input.x[j])
+        t = min(cables[i].earth_layer, 2)
+        u = min(cables[j].earth_layer, 2)
+        h_i = abs(cables[i].y)
+        h_j = abs(cables[j].y)
+        r = cables[i].radius
+        y = abs(cables[i].x - cables[j].x)
         # The vertical distance of a term in each medium: from the source to the target
         # conductor, and from the source to the interface.
         h_ts = ntuple(m -> (m == t) * h_i + (m == u) * h_j, 2)
@@ -522,11 +526,11 @@ function evaluate!(f::Formula{:martins2026}, buffers, input::CoaxialInput,
     return buffers
 end
 
-function (f::Formula{:martins2026})(::Val{:Z}, i, j, buffers, input, sample, s)
+function (f::Formula{:martins2026})(::Val{:Z}, i, j, buffers, cables, sample, s)
     block = buffers.martins2026
     return block.Zg[i, j] + sample.Γ^2 / s * block.Pg[i, j]
 end
 
-function (f::Formula{:martins2026})(::Val{:P}, i, j, buffers, input, sample, s)
+function (f::Formula{:martins2026})(::Val{:P}, i, j, buffers, cables, sample, s)
     buffers.martins2026.Pg[i, j]
 end

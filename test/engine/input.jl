@@ -1,5 +1,5 @@
 @testset "Engine numerical input" begin
-    (; CoaxialInput, initialize_buffers) = LineCableModels.Engine
+    (; initialize_buffers) = LineCableModels.Engine
     FormulationOptions = LineCableModels.FormulationOptions
     copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
     polymer = Material(:insulator, 1.0e14, 2.3)
@@ -20,19 +20,21 @@
                 [Placement(0.0, -1.0), Placement(1.0, -1.0)];
                 connections = [[:core => 1], [:core => 2]], id = design.id, line_length = 1.0)
             problem = LineParametersProblem(system, homogeneous(rho = 0.1); frequencies = [50.0])
-            input = CoaxialInput(problem)
+            (; data, cables, cable) = coaxial_input(problem)
             (; bundle, kron) = initialize_buffers(Float64, system, options)
-            @test input.cable == [1, 2] && input.label == ["cable:1:core", "cable:2:core"]
-            @test input.r_in == [0.0, 0.0] && input.r_ex == [0.0425, 0.0425]
-            @test [tube.rho for tube in input.material] ≈ [copper.rho, copper.rho]
-            @test [tube.mu_r for tube in input.material] ≈ [1, 1] &&
-                  input.mu_r_ins == [1, 1]
-            @test input.r_ins_ex ≈ [outer, outer] && input.radius ≈ [outer, outer]
-            @test input.x == [0.0, 1.0] && input.y == [-1.0, -1.0]
-            @test input.stacks == [1:1, 2:2]
+            @test cable == [1, 2] && kron.terminals == ["cable:1:core", "cable:2:core"]
+            @test getproperty.(data.conductors, :r_in) == [0.0, 0.0] &&
+                  getproperty.(data.conductors, :r_ex) == [0.0425, 0.0425]
+            @test [row.material.rho for row in data.conductors] ≈ [copper.rho, copper.rho]
+            @test [row.material.mu_r for row in data.conductors] ≈ [1, 1] &&
+                  getproperty.(data.conductors, :mu_r_ins) == [1, 1]
+            @test getproperty.(data.conductors, :r_ins_ex) ≈ [outer, outer] &&
+                  getproperty.(cables, :radius) ≈ [outer, outer]
+            @test getproperty.(cables, :x) == [0.0, 1.0] &&
+                  getproperty.(cables, :y) == [-1.0, -1.0]
+            @test getproperty.(data.stacks[2:end], :conductors) == [1:1, 2:2]
             @test bundle.bundles == [[1], [2]] && kron.kept == [1, 2]
             @test isempty(bundle.kron.eliminated) && isempty(kron.eliminated)
-            @test kron.terminals == input.label
         end
     end
 
@@ -41,9 +43,9 @@
     @testset "the coaxial cables of the references" begin
         for (strand, core) in (
             (Circular(1.5e-3),
-                (2.3580693965940444e-8, 1.0588802203492307, 1.416791518882097)),
+                (2.3580693965940444e-8, 1.0588802203492307)),
             (Rectangular(3.0e-3, 3.0e-3),
-                (1.8631839650067386e-8, 1.0034147138418703, 1.4073302667101928)))
+                (1.8631839650067386e-8, 1.0034147138418703)))
             courses = [Lay(Helix(LayRatio(12)),
                            Repeat(CircularPattern(n; r = 3.0e-3k),
                                Region(Symbol(:core_strands_, k), strand, copper)))
@@ -68,24 +70,45 @@
                 line_length = 1.0)
             problem = LineParametersProblem(system, homogeneous(rho = 100, eps_r = 10);
                 frequencies = [50.0])
-            input = CoaxialInput(problem)
+            (; data, cables, cable) = coaxial_input(problem)
             (; bundle, kron) = initialize_buffers(Float64, system, options)
-            @test input.r_in ≈ [0.0, 20.5e-3, 24.5e-3]
-            @test input.r_ex ≈ [10.5e-3, 21.5e-3, 28.5e-3]
-            values = [(tube.rho, tube.mu_r, mu)
-                      for (tube, mu) in zip(input.material, input.mu_r_ins)]
-            expected = [core, (copper.rho, 1.0, 1.0),
-                (2.4270115498150639e-7, 5.8715848278702119, 1.1305521523424971)]
+            @test getproperty.(data.conductors, :r_in) ≈ [0.0, 20.5e-3, 24.5e-3]
+            @test getproperty.(data.conductors, :r_ex) ≈ [10.5e-3, 21.5e-3, 28.5e-3]
+            values = [(row.material.rho, row.material.mu_r) for row in data.conductors]
+            expected = [core, (copper.rho, 1.0),
+                (2.4270115498150639e-7, 5.8715848278702119)]
             @test all(isapprox(value, target; rtol = 1.0e-12)
             for (row, targets) in zip(values, expected)
             for (value, target) in zip(row, targets))
-            @test input.r_ins_ex ≈ [20.5e-3, 24.5e-3, 32.5e-3]
-            @test input.dielectric_ranges == [1:3, 4:4, 5:5]
-            @test input.dielectric_material == [semicon, polymer, semicon, polymer, polymer]
-            @test input.dielectric_r_in ≈ [10.5e-3, 11.5e-3, 19.5e-3, 21.5e-3, 28.5e-3]
-            @test input.dielectric_r_ex ≈ [11.5e-3, 19.5e-3, 20.5e-3, 24.5e-3, 32.5e-3]
-            @test input.x == [0.0] && input.y == [-1.0]
-            @test input.radius == [support(design.outer)] && input.stacks == [1:3]
+            # At the lay ratio q, the strands of a course of radius r have 1 / (2 q r) turns
+            # per unit length. A rectangular strand bends around its course, and its centroid
+            # moves inwards.
+            laid = [first(placed
+                    for placed in design.regions
+                    if placed.source.tag == Symbol(:core_strands_, k)).shape for k in 1:3]
+            r = [hypot(centroid(shape)...) for shape in laid]
+            a = area.(laid) ./ (π * 1.5e-3^2) ./ sqrt(1 + (π / 12)^2)
+            w = 6 .* (1:3) .* a ./ (1 + 6sum((1:3) .* a))
+            N = inv.(24 .* r)
+            @test [row.turns for row in data.conductors] ≈
+                  [sum(w .* N), 0, 1 / (20 * 26.5e-3)]
+            @test [row.flux for row in data.conductors] ≈
+                  [sum(w .* r) / 24, 0, 26.5e-3 / 20]
+            @test [row.linkage for row in data.conductors] ≈ [
+                sum(w[i] * w[j] * min(r[i], r[j]) / max(r[i], r[j])
+                for i in 1:3, j in 1:3) / 24^2, 0, 1 / 20^2]
+            @test all(isone, getproperty.(data.conductors, :mu_r_ins))
+            @test getproperty.(data.conductors, :r_ins_ex) ≈ [20.5e-3, 24.5e-3, 32.5e-3]
+            @test getproperty.(data.conductors, :layers) == [1:3, 4:4, 5:5]
+            @test getproperty.(data.layers, :material) ==
+                  [semicon, polymer, semicon, polymer, polymer]
+            @test getproperty.(data.layers, :r_in) ≈
+                  [10.5e-3, 11.5e-3, 19.5e-3, 21.5e-3, 28.5e-3]
+            @test getproperty.(data.layers, :r_ex) ≈
+                  [11.5e-3, 19.5e-3, 20.5e-3, 24.5e-3, 32.5e-3]
+            @test only(cables).x == 0.0 && only(cables).y == -1.0
+            @test only(cables).radius == support(design.outer) &&
+                  getproperty.(data.stacks[2:end], :conductors) == [1:3]
             @test bundle.kron.kept == kron.kept == [1, 2, 3]
             @test kron.terminals == ["cable:1:core", "cable:1:sheath", "cable:1:armour"]
         end
@@ -105,9 +128,9 @@
             connections = [[:core => 1]], id = "one_insulated_sector", line_length = 1.0)
         problem = LineParametersProblem(system, homogeneous(rho = 100, eps_r = 10);
             frequencies = 10.0 .^ range(-1, 7; length = 101))
-        input = CoaxialInput(problem)
-        @test only(input.radius) ≈ 9.949e-3 rtol = 1e-3
-        @test only(input.radius) < support(design.outer)
+        (; radius) = only(coaxial_input(problem).cables)
+        @test radius ≈ 9.949e-3 rtol = 1e-3
+        @test radius < support(design.outer)
     end
 
     @testset "the rows of the reductions" begin
@@ -145,11 +168,11 @@
                     :core => 2, :sheath => 0, :armour => 0]],
             id = "two_cables", line_length = 1.0)
         problem = LineParametersProblem(two, earth; frequencies = [50.0])
-        input = CoaxialInput(problem)
+        (; data) = coaxial_input(problem)
         (; bundle, kron) = initialize_buffers(Float64, two, options)
         @test bundle.kron.kept[kron.kept] == [1, 4]
         @test kron.terminals == ["cable:1:core", "cable:2:core"]
-        @test input.dielectric_ranges == [1:1, 2:2, 3:2, 3:3, 4:4, 5:4]
-        @test input.stacks == [1:3, 4:6]
+        @test getproperty.(data.conductors, :layers) == [1:1, 2:2, 3:2, 3:3, 4:4, 5:4]
+        @test getproperty.(data.stacks[2:end], :conductors) == [1:3, 4:6]
     end
 end

@@ -29,8 +29,9 @@ end
         "coaxial_circular_strands", "coaxial_rectangular_strands")
         @testset "$case" begin
             reference = Dict(REFERENCES)[case]
-            input = Engine.CoaxialInput(reference)
-            n = length(input.radius)
+            input = coaxial_input(reference)
+            (; cables) = input
+            n = length(cables)
             target = zeros(ComplexF64, n, n, length(reference.frequencies))
             for line in eachline(joinpath(
                 @__DIR__, "..", "references", case, "pollaczek1926.csv"))
@@ -51,15 +52,15 @@ end
                 γ = sqrt(γ²)
                 for i in 1:n, j in 1:n
 
-                    h_i = abs(input.y[i])
-                    h_j = abs(input.y[j])
+                    h_i = abs(cables[i].y)
+                    h_j = abs(cables[j].y)
                     H = h_i + h_j
-                    y = abs(input.x[i] - input.x[j])
+                    y = abs(cables[i].x - cables[j].x)
                     D = hypot(y, h_i - h_j)
                     D′ = hypot(y, H)
                     target[i, j, k] = s * μ₀ / (2π) *
                                       (i == j ?
-                                       besselk(0, γ * input.radius[i]) -
+                                       besselk(0, γ * cables[i].radius) -
                                        besselk(0, 2γ * h_i) +
                                        2pollaczek_integral(2h_i, 0.0, γ²) :
                                        besselk(0, γ * D) - besselk(0, γ * D′) +
@@ -73,8 +74,9 @@ end
     end
 
     reference = Dict(REFERENCES)["mixed_bare_wires"]
-    input = Engine.CoaxialInput(reference)
-    n = length(input.radius)
+    input = coaxial_input(reference)
+    (; cables) = input
+    n = length(cables)
     target = zeros(ComplexF64, n, n, length(reference.frequencies))
     for line in eachline(joinpath(
         @__DIR__, "..", "references", "mixed_bare_wires", "pollaczek1926.csv"))
@@ -135,23 +137,24 @@ end
     sample = (; f = 50.0, media, Γ = 0.0im, κ = ())
     s = complex(0.0, 2π * 50.0)
     formula = classical.earth_impedance.mixed
-    formula(Val(:Z), 1, 2, buffers, input, sample, s)
+    formula(Val(:Z), 1, 2, buffers, cables, sample, s)
     @test only(map(
         (f, b, c, m, z) -> @allocated(f(Val(:Z), 1, 2, b, c, m, z)),
-        (formula,), (buffers,), (input,), (sample,), (s,))) == 0
+        (formula,), (buffers,), (cables,), (sample,), (s,))) == 0
 
     reference = Dict(REFERENCES)["two_bare_wires"]
-    input = Engine.CoaxialInput(reference)
+    input = coaxial_input(reference)
+    (; cables) = input
     buffers = Engine.initialize_buffers(formulation, reference, input)
     media = classical.equivalent_earth(
         reference.earth, classical.earth_properties, 50.0)
     sample = (; f = 50.0, media, Γ = 0.0im, κ = ())
     formula = formulation.earth_impedance.earth
-    formula(Val(:Z), 1, 1, buffers, input, sample, s)
-    formula(Val(:Z), 1, 2, buffers, input, sample, s)
+    formula(Val(:Z), 1, 1, buffers, cables, sample, s)
+    formula(Val(:Z), 1, 2, buffers, cables, sample, s)
     @test only(map((f, b, c, m, z) -> @allocated(f(Val(:Z), 1, 1, b, c, m, z)),
-        (formula,), (buffers,), (input,), (sample,), (s,))) == 0
+        (formula,), (buffers,), (cables,), (sample,), (s,))) == 0
     @test only(map(
         (f, b, c, m, z) -> @allocated(f(Val(:Z), 1, 2, b, c, m, z)),
-        (formula,), (buffers,), (input,), (sample,), (s,))) == 0
+        (formula,), (buffers,), (cables,), (sample,), (s,))) == 0
 end

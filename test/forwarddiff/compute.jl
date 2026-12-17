@@ -101,7 +101,7 @@ end
     Engine = LineCableModels.Engine
     problem = trefoil_problem(ForwardDiff.Dual.([10.0e-3, 8.0e-3, 100.0], 1.0))
     formulation = CoaxialFormulation()
-    input = Engine.CoaxialInput(problem)
+    input = coaxial_input(problem)
     given = @inferred Engine.domain(problem, formulation.options)
     tubes = @inferred Engine.domain(input, problem)
     presented = merge(given, tubes)
@@ -130,12 +130,14 @@ end
             Enclosure(Region(:fill, Circular(62.0e-3), polymer), Tuple(members)),
             Terminal(:pipe, Region(:pipe, Offset(3.0e-3), steel)),
             Region(:coating, Offset(5.0e-3), polymer))
-        return coaxial_input(design)
+        return CableData(design)
     end
     axis_partials = ForwardDiff.derivative(
-        r -> reduce(vcat, [collect(axis) for axis in input(r).positions[2:end]]), 10.0e-3)
+        r -> reduce(vcat, [collect(row.axis) for row in input(r).stacks[2:end]]), 10.0e-3)
     @test all(iszero, axis_partials)
-    tube_partials = ForwardDiff.derivative(r -> input(r).r_ex[1:3], 10.0e-3)
+    tube_partials = ForwardDiff.derivative(
+        r -> [row.r_ex
+              for row in input(r).conductors[1:3]], 10.0e-3)
     @test all(==(1), tube_partials)
 end
 
@@ -189,12 +191,11 @@ end
         Region(:core_insulation, Offset(1.0e-3), polymer))
     straight = build(CableDesign, "straight_wire", Terminal(:core, strand),
         Region(:core_insulation, Offset(1.0e-3), polymer))
-    strand = only(make_blueprint(
-        NamedTuple[], Placement(0, 0), 1.0, 0.0, first(laid.tree.parts)))
+    strand = only(LineCableModels.DataModel.strands(first(laid.tree.parts)))
     @test strand.N == 0
     @test strand.ℓ == 1
-    rho = only(coaxial_input(laid).material).rho
-    expected = only(coaxial_input(straight).material).rho
+    rho = only(CableData(laid).conductors).material.rho
+    expected = only(CableData(straight).conductors).material.rho
     @test ForwardDiff.value(rho) == ForwardDiff.value(expected)
     @test ForwardDiff.partials(rho) == ForwardDiff.partials(expected)
     @test iszero(ForwardDiff.partials(rho)[1])

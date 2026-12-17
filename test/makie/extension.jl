@@ -31,16 +31,16 @@ include("../datamodel/shape_gallery.jl")
         end
     end
 
-    @testset "a design, a system and a blueprint are one polygon per region, in its material" begin
+    @testset "a design, a system and the data of a cable are one polygon per region, in its material" begin
         problem = only(problem
         for (name, problem) in REFERENCES
         if name == "coaxial_circular_strands")
         design = only(problem.system.designs)
-        blueprint = make_blueprint(design)
-        # The blueprint has one region per conductor and per layer, where the design has
+        data = CableData(design)
+        # The data have one region per conductor and per layer, where the design has
         # one per wire.
-        @test length(blueprint.regions) == 8 < length(design.regions)
-        for subject in (design, problem.system, blueprint)
+        @test length(data.regions) == 8 < length(design.regions)
+        for subject in (design, problem.system, data)
             spec = Makie.convert_arguments(Poly, subject)
             polygons = only(spec.args)
             @test length(polygons) == length(subject.regions)
@@ -68,9 +68,9 @@ include("../datamodel/shape_gallery.jl")
         @test 1 - abs(GeometryBasics.area(tagged[:armour_jacket].exterior)) / (π * R^2) ≈
               4.0e-4 rtol = 0.01
         @test Makie.plottype(design) === Poly
-        @test Makie.plottype(blueprint) === Poly
+        @test Makie.plottype(data) === Poly
         @test Makie.preferred_axis_attributes(Axis, design).title == design.id
-        @test Makie.preferred_axis_attributes(Axis, blueprint).title == design.id
+        @test Makie.preferred_axis_attributes(Axis, data).title == design.id
     end
 
     @testset "a hole that no region has as its cross-section stays a hole" begin

@@ -33,9 +33,9 @@ export boundary, r_in, r_ex, placements,
 export PerforatedShape, ArcPolygon
 export AbstractCablePart, Region, Stack, Terminal, Repeat, Lay, Group, Enclosure, Assembly
 export Packing, PowerDiagram
-export CablePart, CableDesign, CableSystem, CableBlueprint
-export make_blueprint
-public gmr, CONDUCTOR, equivalent_rlcg, equivalent_material
+export CablePart, CableDesign, CableSystem, CableData
+public gmr, CONDUCTOR, equivalent_circuit, equivalent_material, equivalent_tubular,
+       solenoid_correction
 export @design, @terminal, @at, @system, @duct, @trefoil, @flat, core, solid, filler,
        insulation, screen,
        sheath, bedding, jacket, stranded, rope, wires, tape, cores, duct, trefoil, flat
@@ -47,8 +47,8 @@ include("gmd.jl")
 include("parts.jl")
 include("design.jl")
 include("system.jl")
-include("make_blueprint.jl")
-include("blueprint.jl")
+include("equivalents.jl")
+include("data.jl")
 include("packing.jl")
 include("compaction.jl")
 include("builders.jl")

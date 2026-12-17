@@ -4,8 +4,8 @@
     formulation = CoaxialFormulation(earth_impedance = :gary1976)
     @testset "$case" for case in ("overhead_bare_wires",)
         problem = Dict(REFERENCES)[case]
-        input = Engine.CoaxialInput(problem)
-        n = length(input.radius)
+        (; cables) = coaxial_input(problem)
+        n = length(cables)
         target = zeros(ComplexF64, n, n, length(problem.frequencies))
         for line in eachline(joinpath(@__DIR__, "..", "references", case, "gary1976.csv"))
             fields = split(line, ',')
@@ -25,19 +25,19 @@
         reference = Dict(REFERENCES)[case]
         problem = LineParametersProblem(reference.system, reference.earth;
             frequencies = [50.0, 1.0e4, 1.0e6])
-        input = Engine.CoaxialInput(problem)
+        (; cables) = coaxial_input(problem)
         result = compute(problem, formulation; trace = true)
         for (k, frequency) in enumerate(problem.frequencies)
             s = im * (2π * frequency)
             σ = inv(last(problem.earth.layers).rho)
             p = 1 / sqrt(s * μ₀ * σ)
-            for i in eachindex(input.radius), j in eachindex(input.radius)
+            for i in eachindex(cables), j in eachindex(cables)
 
-                r = input.radius[i]
-                h = abs(input.y[i])
-                D = hypot(input.x[i] - input.x[j], input.y[i] - input.y[j])
-                S = sqrt((input.x[i] - input.x[j])^2 +
-                         (abs(input.y[i]) + abs(input.y[j]) + 2p)^2)
+                r = cables[i].radius
+                h = abs(cables[i].y)
+                D = hypot(cables[i].x - cables[j].x, cables[i].y - cables[j].y)
+                S = sqrt((cables[i].x - cables[j].x)^2 +
+                         (abs(cables[i].y) + abs(cables[j].y) + 2p)^2)
                 expected = s * μ₀ / (2π) * (i == j ? log(2(h + p) / r) : log(S / D))
                 @test isapprox(result.trace.Zg[i, j, k], expected; rtol = 1.0e-12)
             end

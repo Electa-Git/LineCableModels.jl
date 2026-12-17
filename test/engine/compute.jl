@@ -59,7 +59,7 @@ end
     # its rows, they are those of the computation without reductions, with Y = s P⁻¹. They
     # are also the sum of the matrices inside the cables and of the earth return.
     @test keys(result.trace) == (:Z, :P, :Zin, :Pin, :Zg, :Pg)
-    input = Engine.CoaxialInput(problem)
+    input = coaxial_input(problem)
     rows = Engine.initialize_buffers(
         Float64, problem.system, unreduced.formulation.options).bundle.kron.kept
     @test result.trace.Z[rows, rows, :] == unreduced.Z
@@ -212,7 +212,7 @@ end
 
     @testset "the layer map and the media terms" begin
         mixed = Dict(REFERENCES)["mixed_bare_wires"]
-        @test Engine.CoaxialInput(mixed).earth_layer == [1, 2]
+        @test getproperty.(coaxial_input(mixed).cables, :earth_layer) == [1, 2]
         reference = Dict(REFERENCES)["two_bare_wires"]
         air, bottom = reference.earth.layers
         design = first(reference.system.designs)
@@ -223,7 +223,7 @@ end
             EarthModel((air, EarthLayer(100.0, 1.0, 1.0, 5.0), bottom));
             frequencies = [50.0, 1.0e4])
         formulation = CoaxialFormulation()
-        @test Engine.CoaxialInput(problem).earth_layer == [2, 3]
+        @test getproperty.(coaxial_input(problem).cables, :earth_layer) == [2, 3]
         result = compute(problem, formulation)
         expected = compute(
             LineParametersProblem(system, EarthModel((air, bottom));
@@ -249,7 +249,8 @@ end
         arms = CoaxialFormulation(;
             earth_admittance = (air = :ideal, earth = :martins2026, mixed = :crossing))
         @test length(unique(map(typeof, Tuple(arms.earth_admittance)))) == 3
-        input = Engine.CoaxialInput(mixed)
+        input = coaxial_input(mixed)
+        (; cables) = input
         buffers = Engine.initialize_buffers(arms, mixed, input)
         # The computation refuses this formulation below, so the state is built without its
         # checks.
@@ -261,15 +262,15 @@ end
         Engine.stepfrequency!(state, f, media)
         γ² = map(medium -> medium.γ², media)
         sample = (; f, media, Γ = zero(s), κ = (sqrt(γ²[1]), sqrt(γ²[2])))
-        Engine.evaluate!(arms, buffers, input, sample, s)
+        Engine.evaluate!(arms, buffers, cables, sample, s)
         Pg = zeros(ComplexF64, 2, 2)
-        Engine.potential!(arms, Pg, buffers, input, sample, s)
+        Engine.potential!(arms, Pg, buffers, cables, sample, s)
         @test Pg[1, 1] ==
-              arms.earth_admittance.air(Val(:P), 1, 1, buffers, input, sample, s)
+              arms.earth_admittance.air(Val(:P), 1, 1, buffers, cables, sample, s)
         @test Pg[2, 2] == buffers.martins2026.Pg[2, 2]
         @test Pg[1, 2] == Pg[2, 1] == complex(1.0e10)
         JET.@test_opt target_modules=(LineCableModels,) Engine.potential!(
-            arms, Pg, buffers, input, sample, s)
+            arms, Pg, buffers, cables, sample, s)
 
         @test_throws "treats no pair of a target conductor in the air and a source in the earth" compute(
             mixed, arms)
@@ -304,7 +305,8 @@ end
             CoaxialFormulation(; earth_impedance = :martins2026 => (; Γ),
                 earth_admittance = :martins2026 => (; Γ)))
         state = Engine.init(insulated, formulation, options)
-        (; buffers, input) = state
+        (; buffers) = state
+        (; cables) = state.input
         media = formulation.equivalent_earth(
             insulated.earth, formulation.earth_properties, f)
         m = length(buffers.kron.kept)
@@ -358,10 +360,10 @@ end
         @test isapprox(∂M, (wide[1] - wide[2]) / (Γ / 500); rtol = 1e-5)
         # The term of `:martins2026` is `K̃ T⁻¹`. Its entries give the same as `Z − (Γx²/s) P`.
         formula = formulation.earth_impedance.air
-        term = Engine.modal!(formula, similar(buffers.Zg), buffers, input, sample, s)
-        Engine.evaluate!(formula, buffers, input, sample, s)
-        entries = [formula(Val(:Z), i, j, buffers, input, sample, s) -
-                   Γ^2 / s * formula(Val(:P), i, j, buffers, input, sample, s)
+        term = Engine.modal!(formula, similar(buffers.Zg), buffers, cables, sample, s)
+        Engine.evaluate!(formula, buffers, cables, sample, s)
+        entries = [formula(Val(:Z), i, j, buffers, cables, sample, s) -
+                   Γ^2 / s * formula(Val(:P), i, j, buffers, cables, sample, s)
                    for i in axes(term, 1), j in axes(term, 2)]
         @test isapprox(term, entries; rtol = 1e-12)
         # Another formula in every earth slot gives its term from its two entries, and a line
@@ -454,14 +456,14 @@ end
 
     @testset "the domain of a sector cable takes its tube radius" begin
         problem = Dict(REFERENCES)["one_insulated_sector"]
-        input = Engine.CoaxialInput(problem)
+        input = coaxial_input(problem)
         presented = Engine.domain(input, problem).mD
         deepest = last(problem.earth.layers)
         m_low,
         m_high = map(f -> sqrt(2π * f * LineCableModels.μ₀ * deepest.mu_r / deepest.rho),
             (first(problem.frequencies), last(problem.frequencies)))
-        @test isapprox(minimum(presented), m_low * input.radius[1]; rtol = 1.0e-12)
-        @test isapprox(maximum(presented), m_high * input.radius[1]; rtol = 1.0e-12)
+        @test isapprox(minimum(presented), m_low * input.cables[1].radius; rtol = 1.0e-12)
+        @test isapprox(maximum(presented), m_high * input.cables[1].radius; rtol = 1.0e-12)
         radius = LineCableModels.support(first(problem.system.designs).outer)
         @test minimum(presented) < m_low * radius
         @test maximum(presented) < m_high * radius
@@ -506,7 +508,7 @@ end
         reference = Dict(REFERENCES)["coaxial_circular_strands"]
         coaxial = CoaxialFormulation()
         presented = keys(merge(Engine.domain(reference, coaxial.options),
-            Engine.domain(Engine.CoaxialInput(reference), reference)))
+            Engine.domain(coaxial_input(reference), reference)))
         for family in (Engine.InternalImpedance, Engine.InsulationImpedance,
                 Engine.InsulationAdmittance, Engine.SemiconAdmittance, Engine.EarthReturn,
                 Engine.Shunt, Engine.Resistivity, Engine.EarthProperties),
@@ -526,7 +528,7 @@ end
     @testset "the check and its readers are inferred, with no runtime dispatch" begin
         problem = Dict(REFERENCES)["coaxial_circular_strands"]
         formulation = CoaxialFormulation()
-        input = Engine.CoaxialInput(problem)
+        input = coaxial_input(problem)
         given = @inferred Engine.domain(problem, formulation.options)
         tubes = @inferred Engine.domain(input, problem)
         presented = merge(given, tubes)

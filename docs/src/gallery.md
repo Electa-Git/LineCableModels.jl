@@ -2,7 +2,7 @@
 
 Each block of this page contains the declaration of one cable, or of one system of the cables
 above it, and the call of `plot` that draws its cross-section. The methods of `plot` for
-designs, blueprints and systems are defined when Makie is loaded, here through CairoMakie. In
+designs, their equivalents and systems are defined when Makie is loaded, here through CairoMakie. In
 each declaration, `build` is called with the parts and the builders. The same declarations can
 be written as blocks with the macros of the section [Convenience macros](@ref).
 
@@ -507,12 +507,12 @@ plot(cable_220kv)
 
 ### Equivalent of the 220 kV cable
 
-The blueprint of the cable above, as `make_blueprint` computes it. The 366 wires of
+The equivalent of the cable above, as [`CableData`](@ref) computes it. The 366 wires of
 the core and their fill are one circle of one material. The 65 wires of the screen are one
 annulus.
 
 ```@example gallery
-plot(make_blueprint(cable_220kv))
+plot(CableData(cable_220kv))
 ```
 
 ## Segmental conductors

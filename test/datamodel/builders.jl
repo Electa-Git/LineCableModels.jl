@@ -66,20 +66,20 @@
             @test [row.copies for row in design.repeats] ==
                   [row.copies for row in reference.repeats]
 
-            input, expected = coaxial_input(design), coaxial_input(reference)
-            @test input.label == expected.label
-            @test all(isapprox(a, b; rtol = 1.0e-12, atol = 1.0e-15)
-            for f in (input -> input.r_in, input -> input.r_ex)
-            for (a, b) in zip(f(input), f(expected)))
-            @test all(isapprox(f(a), f(b); rtol = 1.0e-12, atol = 1.0e-15)
-            for (a, b) in zip(input.material, expected.material)
-            for f in (tube -> tube.rho, tube -> tube.mu_r, tube -> tube.alpha))
-            @test all(isapprox(a, b; rtol = 1.0e-12)
-            for f in (input -> input.dielectric_r_in, input -> input.dielectric_r_ex)
-            for (a, b) in zip(f(input), f(expected)))
-            @test input.dielectric_material == expected.dielectric_material
-            @test input.dielectric_ranges == expected.dielectric_ranges
-            @test isapprox(input.mu_r_ins, expected.mu_r_ins; rtol = 1.0e-12)
+            input, expected = CableData(design), CableData(reference)
+            @test all(isapprox(getfield(a, name), getfield(b, name);
+                          rtol = 1.0e-12, atol = 1.0e-15)
+            for (a, b) in zip(input.conductors, expected.conductors)
+            for name in (:r_in, :r_ex, :r_ins_ex, :mu_r_ins, :turns, :flux, :linkage))
+            @test all(isapprox(getfield(a.material, name), getfield(b.material, name);
+                          rtol = 1.0e-12, atol = 1.0e-15)
+            for (a, b) in zip(input.conductors, expected.conductors)
+            for name in (:rho, :mu_r, :alpha))
+            @test getproperty.(input.conductors, :layers) ==
+                  getproperty.(expected.conductors, :layers)
+            @test all(isapprox(a.r_in, b.r_in; rtol = 1.0e-12) &&
+                      isapprox(a.r_ex, b.r_ex; rtol = 1.0e-12) && a.material == b.material
+            for (a, b) in zip(input.layers, expected.layers))
         end
     end
 
@@ -148,11 +148,12 @@
                 insulation(polymer; t = 8.0e-3)
             end
         end
-        input, expected = coaxial_input(centered), coaxial_input(composed)
-        @test all(isapprox(only(f(input)), only(f(expected)); rtol = 1.0e-12)
-        for f in (input -> input.r_ex, input -> first(input.dielectric_r_ex),
-            input -> only(input.material).rho, input -> only(input.material).mu_r,
-            input -> input.mu_r_ins))
+        input, expected = CableData(centered), CableData(composed)
+        @test first(input.layers).r_ex ≈ first(expected.layers).r_ex rtol = 1.0e-12
+        a, b = only(input.conductors), only(expected.conductors)
+        @test all(isapprox(f(a), f(b); rtol = 1.0e-12)
+        for f in (row -> row.r_ex, row -> row.material.rho, row -> row.material.mu_r,
+            row -> row.turns, row -> row.flux, row -> row.linkage))
         # Courses around a filler have no wire on the center.
         hollow = @design "hollow" begin
             Region(:duct, Circular(6.0e-3), oil)
@@ -162,8 +163,8 @@
             end
             insulation(polymer; t = 8.0e-3)
         end
-        input = coaxial_input(hollow)
-        @test [only(input.r_in), only(input.r_ex)] ≈ [6.0e-3, 12.0e-3]
+        input = CableData(hollow)
+        @test [only(input.conductors).r_in, only(input.conductors).r_ex] ≈ [6.0e-3, 12.0e-3]
         # The wires of a first course of three touch each other about the center.
         r = 1.5e-3 / sinpi(1 / 3)
         three = build(CableDesign, "three",
@@ -192,14 +193,13 @@
                     wires(copper; shape = Circular(0.5e-3), n = 12, lay, tag = :screen)
                 end
             end
-            return coaxial_input(design)
+            return CableData(design)
         end
         @test all(isapprox(f(a), f(b); rtol = 1.0e-12)
         for input in inputs[2:3]
-        for (a, b) in zip(input.material, first(inputs).material)
-        for f in (tube -> tube.rho, tube -> tube.mu_r))
-        @test all(isapprox(input.mu_r_ins, first(inputs).mu_r_ins; rtol = 1.0e-12)
-        for input in inputs[2:3])
+        for (a, b) in zip(input.conductors, first(inputs).conductors)
+        for f in (row -> row.material.rho, row -> row.material.mu_r, row -> row.turns,
+            row -> row.flux, row -> row.linkage))
     end
 
     @testset "a tube around a filler, a sector and a pipe" begin
@@ -214,9 +214,9 @@
                 insulation(polymer; t = 8.0e-3)
             end
         end
-        input = coaxial_input(hollow)
-        @test [only(input.r_in), only(input.r_ex)] ≈ [5.0e-3, 10.0e-3]
-        @test [only(input.dielectric_r_in), only(input.dielectric_r_ex)] ≈
+        input = CableData(hollow)
+        @test [only(input.conductors).r_in, only(input.conductors).r_ex] ≈ [5.0e-3, 10.0e-3]
+        @test [only(input.layers).r_in, only(input.layers).r_ex] ≈
               [10.0e-3, 18.0e-3]
 
         # The sector cable and the pipe of the references, declared with the builders.
@@ -279,8 +279,6 @@
         end
         @test [(row.name, length(row.regions)) for row in design.terminals] ==
               [(:a, 1), (:b, 1), (:c, 1)]
-        input = coaxial_input(design)
-        @test input.label == ["cable:1:a", "cable:1:b", "cable:1:c"]
         # A rope of seven members of seven wires: one member on the center and six around it.
         strand = stranded(copper; shape = Circular(1.5e-3), n = (1, 6), lay = LayRatio(12),
             boundary = Circular(4.5e-3))
@@ -332,8 +330,8 @@
         @test [placed.source.tag
                for placed in taped.regions
                if placed.shape isa LineCableModels.PerforatedShape] == [:tape_fill]
-        input = coaxial_input(taped)
-        @test [last(input.r_in), last(input.r_ex)] ≈ [2.0e-3, 2.1e-3]
+        input = CableData(taped)
+        @test [last(input.conductors).r_in, last(input.conductors).r_ex] ≈ [2.0e-3, 2.1e-3]
         conductor = stranded(copper; shape = Circular(1.5e-3), n = (1, 6, 12),
             lay = (LayRatio(10), LayRatio(10), LayRatio(12)), boundary = Circular(7.5e-3),
             start_angle = (0, 0, π / 12))

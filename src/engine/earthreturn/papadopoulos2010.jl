@@ -75,8 +75,8 @@ Each term has these coefficients:
 
 # Callables
 
-`formula(Val(:Z), i, j, buffers, input, sample, s)` returns an entry of ``\\mathbf Z_g``
-\\[Ω/m\\] and `formula(Val(:P), i, j, buffers, input, sample, s)` an entry of
+`formula(Val(:Z), i, j, buffers, cables, sample, s)` returns an entry of ``\\mathbf Z_g``
+\\[Ω/m\\] and `formula(Val(:P), i, j, buffers, cables, sample, s)` an entry of
 ``\\mathbf P_g`` \\[m/F\\], with `i` the target conductor and `j` the source, and `i == j`
 the conductor itself.
 """
@@ -92,7 +92,8 @@ function validate(formula::Formula{:papadopoulos2010}, t::Int, s::Int)
     return formula
 end
 
-function initialize_buffers(f::Formula{:papadopoulos2010}, input::CoaxialInput{T},
+function initialize_buffers(f::Formula{:papadopoulos2010},
+        cables::Vector{<:NamedTuple{<:Any, <:Tuple{T, Vararg}}},
         buffers) where {T}
     return initialize_buffers(SommerfeldIntegral, f.options.integral.method, T, buffers)
 end
@@ -112,12 +113,12 @@ function Λ(::Formula{:papadopoulos2010}, κ, r, D, D′)
 end
 
 # The diagonal takes y_ii = r_i, so that D_ii = r_i and D′_ii = hypot(r_i, 2h_i).
-function (f::Formula{:papadopoulos2010})(::Val{:Z}, i, j, buffers, input, sample, s)
+function (f::Formula{:papadopoulos2010})(::Val{:Z}, i, j, buffers, cables, sample, s)
     κ₁, κ₂ = κ(f, sample.media, s)
     μ₂ = μ₀ * sample.media[2].mu_r
-    h_i = abs(input.y[i])
-    h_j = abs(input.y[j])
-    y = i == j ? input.radius[i] : abs(input.x[i] - input.x[j])
+    h_i = abs(cables[i].y)
+    h_j = abs(cables[j].y)
+    y = i == j ? cables[i].radius : abs(cables[i].x - cables[j].x)
     H = h_i + h_j
     D = hypot(y, h_i - h_j)
     D′ = hypot(y, H)
@@ -127,18 +128,18 @@ function (f::Formula{:papadopoulos2010})(::Val{:Z}, i, j, buffers, input, sample
         SommerfeldIntegral(
             (κ₁, κ₂), y, (c = μ₀, d = ((μ₂, μ₀),), h = (0, H))),
         section.method, section, buffers))
-    return s * μ₂ / (2π) * (Λ(f, κ₂, input.radius[i], D, D′) + 2J)
+    return s * μ₂ / (2π) * (Λ(f, κ₂, cables[i].radius, D, D′) + 2J)
 end
 
 # The diagonal takes y_ii = r_i, so that D_ii = r_i and D′_ii = hypot(r_i, 2h_i).
-function (f::Formula{:papadopoulos2010})(::Val{:P}, i, j, buffers, input, sample, s)
+function (f::Formula{:papadopoulos2010})(::Val{:P}, i, j, buffers, cables, sample, s)
     κ₁, κ₂ = κ(f, sample.media, s)
     γ² = map(medium -> medium.γ², sample.media)
     μ₂ = μ₀ * sample.media[2].mu_r
     ŷ₂ = sample.media[2].ŷ
-    h_i = abs(input.y[i])
-    h_j = abs(input.y[j])
-    y = i == j ? input.radius[i] : abs(input.x[i] - input.x[j])
+    h_i = abs(cables[i].y)
+    h_j = abs(cables[j].y)
+    y = i == j ? cables[i].radius : abs(cables[i].x - cables[j].x)
     H = h_i + h_j
     D = hypot(y, h_i - h_j)
     D′ = hypot(y, H)
@@ -149,5 +150,5 @@ function (f::Formula{:papadopoulos2010})(::Val{:P}, i, j, buffers, input, sample
             (c = μ₀ * γ²[2], n = (μ₀, μ₂),
                 d = ((μ₂, μ₀), (γ²[2] * μ₀, γ²[1] * μ₂)), h = (0, H))),
         section.method, section, buffers))
-    return s / (2π * ŷ₂) * (Λ(f, κ₂, input.radius[i], D, D′) + 2P̃)
+    return s / (2π * ŷ₂) * (Λ(f, κ₂, cables[i].radius, D, D′) + 2P̃)
 end

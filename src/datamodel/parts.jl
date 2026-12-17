@@ -65,39 +65,24 @@ end
 # the regions that it places to `regions`, in the frame that it resolves in. It returns its
 # resolved part and its outline as a pair.
 function resolve(outline::Union{EmptyBoundary, AbstractShape}, region::Region{T},
-        regions::Vector{<:CablePart}) where {T <: Real}
+        tables::NamedTuple) where {T <: Real}
     shape = resolve(outline, region.primitive)
-    push!(regions, CablePart(region, shape))
-    return Pair{AbstractCablePart{T}, AbstractShape{T}}(last(regions), boundary(shape))
+    push!(tables.regions, CablePart(region, shape))
+    push!(fill!(tables.outermost, false), true)
+    return Pair{AbstractCablePart{T}, AbstractShape{T}}(last(tables.regions), boundary(shape))
 end
 
 # An offset is a distance from the outline of the part before it in its stack, and a first
 # part has none. The fill of a first group or enclosure is such a region.
-function resolve(::EmptyBoundary, region::Region{T, <:Offset{T}}, ::Vector{<:CablePart{T}}) where {T <:
-                                                                                                   Real}
+function resolve(::EmptyBoundary, region::Region{T, <:Offset{T}}, ::NamedTuple) where {T <:
+                                                                                       Real}
     throw(ArgumentError(
         "the region :$(region.tag) declares an Offset from the outline of the part before it in its stack, " *
         "and a first part has none; a first part declares its cross-section as a primitive, such as a Circular"))
 end
 function resolve(outline::EmptyBoundary, fill::Region{T, <:Offset{T}}, ::AbstractCablePart,
-        regions::Vector{<:CablePart{T}}) where {T <: Real}
-    return resolve(outline, fill, regions)
-end
-
-# A leaf of the resolved part takes the next placed region of the cable. A conductive leaf
-# also lists the number of its region in `rows.conductive`.
-function resolve(rows::NamedTuple, scope::Vector{Int}, ::CablePart)
-    push!(rows.regions, rows.placed[length(rows.regions) + 1])
-    return rows
-end
-function resolve(rows::NamedTuple, scope::Vector{Int},
-        ::CablePart{T,
-            <:Region{
-                T, <:Union{AbstractPrimitive{T}, Offset{T}}, <:Material{T, :conductor}}}) where {T <:
-                                                                                                 Real}
-    push!(rows.regions, rows.placed[length(rows.regions) + 1])
-    push!(rows.conductive, length(rows.regions))
-    return rows
+        tables::NamedTuple) where {T <: Real}
+    return resolve(outline, fill, tables)
 end
 
 """
@@ -138,10 +123,10 @@ end
 # the stack gives its parts to it in their order, and so does the stack of a terminal with
 # its layers. The resolved stack contains no stack.
 function resolve(outline::Union{EmptyBoundary, AbstractShape}, stack::Stack{T},
-        regions::Vector{<:CablePart}) where {T <: Real}
+        tables::NamedTuple) where {T <: Real}
     items = AbstractCablePart{T}[]
     for item in stack.items
-        resolved = resolve(outline, item, regions)::Pair{
+        resolved = resolve(outline, item, tables)::Pair{
             AbstractCablePart{T}, AbstractShape{T}}
         push!(items, resolved.first)
         outline = resolved.second
@@ -152,11 +137,6 @@ function resolve(outline::Union{EmptyBoundary, AbstractShape}, stack::Stack{T},
         k = findfirst(item -> item isa Stack, items)
     end
     return Pair{AbstractCablePart{T}, AbstractShape{T}}(Stack{T}(items), outline)
-end
-
-function resolve(rows::NamedTuple, scope::Vector{Int}, stack::Stack)
-    foreach(item -> resolve(rows, scope, item), stack.items)
-    return rows
 end
 
 """
@@ -182,27 +162,39 @@ struct Terminal{T <: Real, P <: AbstractCablePart{T}} <: AbstractCablePart{T}
     part::P
 end
 
-# A terminal around one part resolves to itself around the resolved part.
-function resolve(outline::Union{EmptyBoundary, AbstractShape}, terminal::Terminal{T},
-        regions::Vector{<:CablePart}) where {T <: Real}
-    resolved = resolve(outline, terminal.part, regions)
-    return Pair{AbstractCablePart{T}, AbstractShape{T}}(
-        Terminal(terminal.name, resolved.first), resolved.second)
-end
-
-# The parts of a terminal around a stack resolve as those of a stack do. Its conductive
+# The part of a terminal, or the parts of its stack, resolve as those of a stack do. Its conductive
 # parts that follow one another are one conductor, and the resolved terminal contains them
 # alone: one part, or their stack. A dielectric part of the terminal is a layer beside the
 # terminal, in its place. The terminal then resolves to the stack of its conductor and its
 # layers. Conductive parts with a dielectric part between them resolve to one terminal of
 # the name on each side of it.
 function resolve(outline::Union{EmptyBoundary, AbstractShape},
-        terminal::Terminal{T, <:Union{Stack{T}, Terminal{T}}},
-        regions::Vector{<:CablePart{T}}) where {T <: Real}
+        terminal::Terminal{T}, tables::NamedTuple) where {T <: Real}
     items, metal = AbstractCablePart{T}[], Bool[]
-    outline = resolve(items, metal, outline, terminal.part, regions)
-    any(metal) || throw(ArgumentError(
-        "the terminal :$(terminal.name) does not contain a conductive region"))
+    start = length(tables.regions)
+    outline = resolve(items, metal, outline, terminal.part, tables)
+    # The conductive regions leave every terminal inside this one and join the terminal of
+    # its name in the same scope. A terminal left without regions has no row. The scope of a
+    # row lists the numbers of the sub-cables that contain its terminal, below the cable of
+    # the frame.
+    (; regions, terminals) = tables
+    conductive = [index
+                  for index in (start + 1):length(regions)
+                  if regions[index].source.material isa CONDUCTOR]
+    name = terminal.name
+    isempty(conductive) && throw(ArgumentError(
+        "the terminal :$name does not contain a conductive region"))
+    named = Int[index
+                for row in terminals
+                if row.name == name && isempty(row.scope)
+                for index in row.regions]
+    kept = [(name = row.name, scope = row.scope,
+                regions = setdiff(row.regions, conductive))
+            for row in terminals
+            if !(row.name == name && isempty(row.scope))]
+    push!(kept, (name = name, scope = Int[], regions = sort!(union(named, conductive))))
+    filter!(row -> !isempty(row.regions), kept)
+    append!(empty!(terminals), sort!(kept; by = row -> first(row.regions)))
     # The terminal of each run of conductive parts takes the place of the run in `items`.
     # `n` counts the items that are in place, and the run in progress begins at `start`.
     n, start = 0, 1
@@ -228,21 +220,21 @@ end
 # region says whether it conducts. Each method returns the outline around its parts.
 function resolve(items::Vector{<:AbstractCablePart}, metal::Vector{Bool},
         outline::Union{EmptyBoundary, AbstractShape}, stack::Stack,
-        regions::Vector{<:CablePart})
+        tables::NamedTuple)
     for item in stack.items
-        outline = resolve(items, metal, outline, item, regions)
+        outline = resolve(items, metal, outline, item, tables)
     end
     return outline
 end
 function resolve(items::Vector{<:AbstractCablePart}, metal::Vector{Bool},
         outline::Union{EmptyBoundary, AbstractShape}, terminal::Terminal,
-        regions::Vector{<:CablePart})
-    return resolve(items, metal, outline, terminal.part, regions)
+        tables::NamedTuple)
+    return resolve(items, metal, outline, terminal.part, tables)
 end
 function resolve(items::Vector{<:AbstractCablePart}, metal::Vector{Bool},
         outline::Union{EmptyBoundary, AbstractShape}, region::Region,
-        regions::Vector{<:CablePart})
-    resolved = resolve(outline, region, regions)
+        tables::NamedTuple)
+    resolved = resolve(outline, region, tables)
     push!(items, resolved.first)
     push!(metal, false)
     return resolved.second
@@ -251,48 +243,22 @@ function resolve(items::Vector{<:AbstractCablePart}, metal::Vector{Bool},
         outline::Union{EmptyBoundary, AbstractShape},
         region::Region{
             T, <:Union{AbstractPrimitive{T}, Offset{T}}, <:Material{T, :conductor}},
-        regions::Vector{<:CablePart{T}}) where {T <: Real}
-    resolved = resolve(outline, region, regions)
+        tables::NamedTuple) where {T <: Real}
+    resolved = resolve(outline, region, tables)
     push!(items, resolved.first)
     push!(metal, true)
     return resolved.second
 end
 function resolve(items::Vector{<:AbstractCablePart}, metal::Vector{Bool},
         outline::Union{EmptyBoundary, AbstractShape}, part::AbstractCablePart,
-        regions::Vector{<:CablePart})
-    start = length(regions)
-    resolved = resolve(outline, part, regions)
+        tables::NamedTuple)
+    start = length(tables.regions)
+    resolved = resolve(outline, part, tables)
     push!(items, resolved.first)
     push!(metal,
         findfirst(placed -> placed.source.material isa CONDUCTOR,
-            view(regions, (start + 1):length(regions))) !== nothing)
+            view(tables.regions, (start + 1):length(tables.regions))) !== nothing)
     return resolved.second
-end
-
-# A terminal contains a conductive region. The conductive regions of the part leave every
-# terminal inside it and join the terminal of its name in the scope of the part. A terminal
-# inside it, left without regions, has no row. The scope of a row lists the numbers of the
-# sub-cables that contain its terminal, below the cable itself.
-function resolve(rows::NamedTuple, scope::Vector{Int}, terminal::Terminal)
-    start = length(rows.regions)
-    resolve(rows, scope, terminal.part)
-    conductive = rows.conductive[searchsortedfirst(rows.conductive, start + 1):end]
-    name = terminal.name
-    isempty(conductive) && throw(ArgumentError(
-        "the terminal :$name does not contain a conductive region"))
-    own = scope[2:end]
-    named = Int[index
-                for row in rows.terminals
-                if row.name == name && row.scope == own
-                for index in row.regions]
-    kept = [(name = row.name, scope = row.scope,
-                regions = setdiff(row.regions, conductive))
-            for row in rows.terminals
-            if !(row.name == name && row.scope == own)]
-    push!(kept, (name = name, scope = own, regions = sort!(union(named, conductive))))
-    filter!(row -> !isempty(row.regions), kept)
-    append!(empty!(rows.terminals), sort!(kept; by = row -> first(row.regions)))
-    return rows
 end
 
 """
@@ -348,12 +314,17 @@ end
 # its course.
 function resolve(outline::Union{EmptyBoundary, AbstractShape},
         repeat::Repeat{T, <:AbstractLayoutPattern{T}, <:Region{T}},
-        regions::Vector{<:CablePart{T}}) where {T <: Real}
+        tables::NamedTuple) where {T <: Real}
     course = placements(resolve(outline, repeat.pattern, repeat.part.primitive),
         repeat.part.primitive)
     shapes = [validate(resolve(at, course.shape), repeat, outline)
               for at in course.placements]
-    append!(regions, [CablePart(repeat.part, shape) for shape in shapes])
+    start = length(tables.regions)
+    append!(tables.regions, [CablePart(repeat.part, shape) for shape in shapes])
+    append!(tables.outermost, fill(true, length(shapes)))
+    push!(tables.repeats,
+        (placements = course.placements,
+            copies = [index:index for index in (start + 1):length(tables.regions)]))
     return Pair{AbstractCablePart{T}, AbstractShape{T}}(
         Repeat(course.placements, CablePart(repeat.part, course.shape)),
         Circular(maximum(support, shapes)))
@@ -363,9 +334,9 @@ end
 # frame, and every region of every copy lies outside the part inside the repeat.
 function resolve(outline::Union{EmptyBoundary, AbstractShape},
         repeat::Repeat{T, <:AbstractLayoutPattern{T}},
-        regions::Vector{<:CablePart{T}}) where {T <: Real}
-    inner = CablePart{T}[]
-    resolved = resolve(EmptyBoundary(), repeat.part, inner)::Pair{
+        tables::NamedTuple) where {T <: Real}
+    own = map(empty, tables)
+    resolved = resolve(EmptyBoundary(), repeat.part, own)::Pair{
         AbstractCablePart{T}, AbstractShape{T}}
     # Inference knows the outline of the part and of each copy only as `AbstractShape{T}`. A
     # direct call makes Julia compile `placements` and `validate` for those abstract types.
@@ -378,58 +349,42 @@ function resolve(outline::Union{EmptyBoundary, AbstractShape},
         resolve(outline, repeat.pattern, resolved.second),
         resolved.second)
     at = course.placements::Vector{Placement{T}}
-    copies = CablePart{T}[CablePart(placed.source,
-                              Ref{Any}(validate)[](
-                                  resolve(at[k], placed.shape), repeat, outline))
-                          for k in eachindex(at) for placed in inner]
-    append!(regions, copies)
+    start, count = length(tables.regions), length(own.regions)
+    push!(tables.repeats,
+        (placements = at,
+            copies = [(start + (k - 1) * count + 1):(start + k * count)
+                      for k in eachindex(at)]))
+    foreach(place -> resolve(tables, place => own), at)
+    copies = view(tables.regions, (start + 1):length(tables.regions))
+    foreach(placed -> Ref{Any}(validate)[](placed.shape, repeat, outline), copies)
     return Pair{AbstractCablePart{T}, AbstractShape{T}}(
         Repeat(at, resolved.first),
         Circular(maximum(placed -> support(placed.shape)::T, copies)))
 end
 
-# Each copy of a strand is a region of the sub-cable around the repeat.
-function resolve(rows::NamedTuple, scope::Vector{Int},
-        repeat::Repeat{T, <:AbstractVector{Placement{T}}, <:CablePart{T}}) where {T <: Real}
-    start = length(rows.regions)
-    foreach(at -> resolve(rows, scope, repeat.part), repeat.pattern)
-    push!(rows.repeats,
-        (placements = repeat.pattern,
-            copies = [index:index for index in (start + 1):length(rows.regions)]))
-    return rows
-end
-
-# Each copy of a composite part is a sub-cable. The row of the repeat precedes those of its
-# copies.
-function resolve(rows::NamedTuple, scope::Vector{Int},
-        repeat::Repeat{T, <:AbstractVector{Placement{T}}}) where {T <: Real}
-    copies = UnitRange{Int}[]
-    push!(rows.repeats, (placements = repeat.pattern, copies = copies))
-    for at in repeat.pattern
-        start = length(rows.regions)
-        resolve(rows, scope, at => repeat.part)
-        push!(copies, (start + 1):length(rows.regions))
+# A component at its placement is a sub-cable with the tables `own` of its own frame. Its
+# placement puts them after the rows of the frame around it. The cable of each frame has
+# the number 1 there, and a sub-cable takes the next number of that frame. The terminals of
+# the component take that number as their outermost scope.
+function resolve(tables::NamedTuple, (at, own)::Pair{<:Placement, <:NamedTuple})
+    start, cables = length(tables.regions), length(tables.cables) + 1
+    for placed in own.regions
+        push!(tables.regions, CablePart(placed.source, resolve(at, placed.shape)))
     end
-    return rows
-end
-
-# A component at its placement is a sub-cable, with the next number of `rows.scopes`. The
-# terminals declared in it take that number as their innermost scope. The component lists
-# its rows in its own frame. The placement then puts the repeats inside it in the enclosing
-# frame.
-function resolve(rows::NamedTuple, scope::Vector{Int},
-        member::Pair{<:Placement, <:AbstractCablePart})
-    at, part = member
-    push!(rows.scopes, length(rows.scopes) + 1)
-    repeats = length(rows.repeats)
-    resolve(rows, [scope; last(rows.scopes)], part)
-    for index in (repeats + 1):length(rows.repeats)
-        nested = rows.repeats[index]
-        rows.repeats[index] = (
-            placements = [at * placement for placement in nested.placements],
-            copies = nested.copies)
+    append!(tables.outermost, own.outermost)
+    for (; name, scope, regions) in own.terminals
+        push!(tables.terminals,
+            (name = name, scope = [cables + 1; scope .+ cables],
+                regions = regions .+ start))
     end
-    return rows
+    for (; placements, copies) in own.repeats
+        push!(tables.repeats,
+            (placements = [at * placement for placement in placements],
+                copies = [copy .+ start for copy in copies]))
+    end
+    push!(tables.cables, cables + 1)
+    append!(tables.cables, own.cables .+ cables)
+    return tables
 end
 
 """
@@ -476,15 +431,10 @@ end
 
 # An assembly resolves as the stack of its parts.
 function resolve(outline::Union{EmptyBoundary, AbstractShape}, assembly::Assembly{T},
-        regions::Vector{<:CablePart}) where {T <: Real}
-    resolved = resolve(outline, Stack{T}(assembly.parts), regions)
+        tables::NamedTuple) where {T <: Real}
+    resolved = resolve(outline, Stack{T}(assembly.parts), tables)
     return Pair{AbstractCablePart{T}, AbstractShape{T}}(
         Assembly{T}((resolved.first::Stack{T}).items), resolved.second)
-end
-
-function resolve(rows::NamedTuple, scope::Vector{Int}, assembly::Assembly)
-    foreach(part -> resolve(rows, scope, part), assembly.parts)
-    return rows
 end
 
 # A component of an enclosure lies apart from its other components when there is no part
@@ -513,17 +463,20 @@ end
 # contains their regions.
 function resolve(outline::Union{EmptyBoundary, AbstractShape},
         components::Tuple{Vararg{Pair{<:Placement, <:AbstractCablePart}}},
-        regions::Vector{<:CablePart})
+        tables::NamedTuple)
     T = mapreduce(component -> eltype(component.first), promote_type, components)
-    inner = [CablePart{T}[] for component in components]
-    resolved = [resolve(EmptyBoundary(), part, own)::Pair{
-                    AbstractCablePart{T}, AbstractShape{T}}
-                for ((at, part), own) in zip(components, inner)]
+    start = length(tables.regions)
+    resolved = map(components) do (at, part)
+        own = map(empty, tables)
+        resolution = resolve(EmptyBoundary(), part, own)::Pair{
+            AbstractCablePart{T}, AbstractShape{T}}
+        resolve(tables, at => own)
+        return resolution
+    end
     outlines = AbstractShape{T}[resolve(component.first, part.second)
                                 for (component, part) in zip(components, resolved)]
-    copies = CablePart{T}[CablePart(placed.source, resolve(at, placed.shape))
-                          for ((at, part), own) in zip(components, inner) for placed in own]
-    circle = Circular(maximum(placed -> support(placed.shape)::T, copies))
+    circle = Circular(maximum(placed -> support(placed.shape)::T,
+        view(tables.regions, (start + 1):length(tables.regions))))
     # Inference knows each outline only as an `AbstractShape{T}`. A direct call makes Julia
     # compile `validate` for those abstract types. That code calls functions of Base, such
     # as `float`, on numbers of abstract type. A package such as StaticArrays or Makie adds
@@ -535,17 +488,10 @@ function resolve(outline::Union{EmptyBoundary, AbstractShape},
         others = AbstractShape{T}[other for (j, other) in enumerate(outlines) if j != k]
         Ref{Any}(validate)[](shape, components, circle, others, outline)
     end
-    append!(regions, copies)
     return Pair{Any, AbstractShape{T}}(
         Tuple(component.first => part.first
         for (component, part) in zip(components, resolved)),
         circle)
-end
-
-function resolve(rows::NamedTuple, scope::Vector{Int},
-        components::Tuple{Vararg{Pair{<:Placement, <:AbstractCablePart}}})
-    foreach(component -> resolve(rows, scope, component), components)
-    return rows
 end
 
 """
@@ -587,13 +533,10 @@ function Lay(helix::Helix, part::Union{Repeat, Region, CablePart})
 end
 
 function resolve(outline::Union{EmptyBoundary, AbstractShape}, lay::Lay{T},
-        regions::Vector{<:CablePart}) where {T <: Real}
-    resolved = resolve(outline, lay.part, regions)
+        tables::NamedTuple) where {T <: Real}
+    resolved = resolve(outline, lay.part, tables)
     return Pair{AbstractCablePart{T}, AbstractShape{T}}(Lay(lay.helix, resolved.first), resolved.second)
 end
-
-# A lay adds the rows of its part.
-resolve(rows::NamedTuple, scope::Vector{Int}, lay::Lay) = resolve(rows, scope, lay.part)
 
 """
 $(TYPEDEF)
@@ -722,10 +665,11 @@ follows its contents in `regions`.
 function resolve(outline::Union{EmptyBoundary, AbstractShape}, fill::Region{T},
         contents::Union{
             AbstractCablePart, Tuple{Vararg{Pair{<:Placement, <:AbstractCablePart}}}},
-        regions::Vector{<:CablePart}) where {T <: Real}
+        tables::NamedTuple) where {T <: Real}
     container = resolve(outline, fill.primitive)
+    (; regions, outermost) = tables
     start = length(regions)
-    resolved = resolve(outline, contents, regions)::Pair{<:Any, <:AbstractShape}
+    resolved = resolve(outline, contents, tables)::Pair{<:Any, <:AbstractShape}
     # Inference knows the outline of each region only as an `AbstractShape{T}`. A direct
     # call makes Julia compile `validate` for those abstract types. That code calls
     # functions of Base, such as `float`, on numbers of abstract type. A package such as
@@ -736,84 +680,39 @@ function resolve(outline::Union{EmptyBoundary, AbstractShape}, fill::Region{T},
     for index in (start + 1):length(regions)
         Ref{Any}(validate)[](regions[index].shape, fill, container)
     end
-    holes = AbstractShape{eltype(container)}[boundary(regions[start + k].shape)
-                                             for k in
-                                                 findall(resolve(Bool[], resolved.first))]
+    holes = AbstractShape{eltype(container)}[boundary(regions[k].shape)
+                                             for k in (start + 1):length(regions)
+                                             if outermost[k]]
     push!(regions, CablePart(fill, PerforatedShape(container, holes)))
+    push!(fill!(outermost, false), true)
     return Pair{Any, AbstractShape{T}}(resolved.first, boundary(container))
 end
 
-# A resolved part says which of its regions are outermost, inside no other region of the
-# part. `outermost` takes one value per region, in the order of the regions. A region, a
-# group and an enclosure contain the parts inside them in their stack. The copies of a
-# repeat and the components of an enclosure lie beside those parts.
-resolve(outermost::Vector{Bool}, ::CablePart) = push!(fill!(outermost, false), true)
-function resolve(outermost::Vector{Bool}, group::Group{T, <:CablePart{T}}) where {T <: Real}
-    resolve(outermost, group.contents)
-    return push!(fill!(outermost, false), true)
-end
-function resolve(outermost::Vector{Bool}, enclosure::Enclosure{
-        T, <:CablePart{T}}) where {T <: Real}
-    resolve(outermost, enclosure.components)
-    return push!(fill!(outermost, false), true)
-end
-function resolve(outermost::Vector{Bool}, stack::Stack)
-    foreach(item -> resolve(outermost, item), stack.items)
-    return outermost
-end
-function resolve(outermost::Vector{Bool}, assembly::Assembly)
-    foreach(part -> resolve(outermost, part), assembly.parts)
-    return outermost
-end
-resolve(outermost::Vector{Bool}, terminal::Terminal) = resolve(outermost, terminal.part)
-resolve(outermost::Vector{Bool}, lay::Lay) = resolve(outermost, lay.part)
-function resolve(outermost::Vector{Bool}, repeat::Repeat{
-        T, <:AbstractVector{Placement{T}}}) where {T <: Real}
-    own = resolve(Bool[], repeat.part)
-    foreach(at -> append!(outermost, own), repeat.pattern)
-    return outermost
-end
-function resolve(outermost::Vector{Bool}, components::Tuple{Vararg{Pair{
-        <:Placement, <:AbstractCablePart}}})
-    foreach(
-        component -> append!(outermost, resolve(Bool[], component.second)), components)
-    return outermost
-end
-
 function resolve(outline::Union{EmptyBoundary, AbstractShape}, group::Group{T},
-        regions::Vector{<:CablePart}) where {T <: Real}
-    resolved = resolve(outline, group.fill, group.contents, regions)
+        tables::NamedTuple) where {T <: Real}
+    start = length(tables.regions)
+    resolved = resolve(outline, group.fill, group.contents, tables)
     return Pair{AbstractCablePart{T}, AbstractShape{T}}(
-        Group(last(regions), resolved.first::AbstractCablePart{T}), resolved.second)
+        validate(Group(last(tables.regions), resolved.first::AbstractCablePart{T}),
+            tables, start),
+        resolved.second)
 end
 
 function resolve(outline::Union{EmptyBoundary, AbstractShape}, enclosure::Enclosure{T},
-        regions::Vector{<:CablePart}) where {T <: Real}
-    resolved = resolve(outline, enclosure.fill, enclosure.components, regions)
+        tables::NamedTuple) where {T <: Real}
+    resolved = resolve(outline, enclosure.fill, enclosure.components, tables)
     return Pair{AbstractCablePart{T}, AbstractShape{T}}(
-        Enclosure(last(regions),
+        Enclosure(last(tables.regions),
             resolved.first::Union{
                 Tuple{Vararg{Pair{Placement{T}, <:AbstractCablePart{T}}}},
                 Repeat{T}, Lay{T}}),
         resolved.second)
 end
 
-# The fill is the region after its contents.
-function resolve(rows::NamedTuple, scope::Vector{Int}, enclosure::Enclosure)
-    resolve(rows, scope, enclosure.components)
-    return resolve(rows, scope, enclosure.fill)
-end
-function resolve(rows::NamedTuple, scope::Vector{Int}, group::Group)
-    start = length(rows.regions)
-    resolve(rows, scope, group.contents)
-    validate(group,
-        Symbol[row.name for row in rows.terminals if any(>(start), row.regions)])
-    return resolve(rows, scope, group.fill)
-end
-
 # A group is the primitives of one conductor or of one dielectric layer. The terminal of a
 # conductor stands around its group, and a group contains no terminal.
-function validate(group::Group, names::Vector{Symbol})
+function validate(group::Group, tables::NamedTuple, start::Int)
+    names = Symbol[row.name for row in tables.terminals if any(>(start), row.regions)]
     isempty(names) || throw(ArgumentError(
         "the group :$(group.fill.source.tag) contains the terminal :$(first(names)); " *
         "a Group is the primitives of one conductor, and its Terminal stands around it, " *

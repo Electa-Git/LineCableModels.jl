@@ -129,19 +129,19 @@ using SpecialFunctions: besseli, besselk
         problem = LineParametersProblem(system, case.earth; frequencies = [
             0.1, 1.0e3, 1.0e7])
         @test Engine.validate(problem, formula) === problem
-        input = Engine.CoaxialInput(problem)
-        buffers = Engine.initialize_buffers(formula, input, (;))
+        (; cables) = coaxial_input(problem)
+        buffers = Engine.initialize_buffers(formula, cables, (;))
         Zg = zeros(ComplexF64, length(case.radii), length(case.radii))
         Pg = zeros(ComplexF64, length(case.radii), length(case.radii))
         for (k, f) in enumerate(problem.frequencies)
             media = model(problem.earth, law, f)
             sample = (; f, media, Γ = zero(ComplexF64),
                 κ = map(medium -> sqrt(medium.γ²), media))
-            Engine.evaluate!(formula, buffers, input, sample, im * (2 * π * f))
+            Engine.evaluate!(formula, buffers, cables, sample, im * (2 * π * f))
             Engine.impedance!(
-                CoaxialFormulation(), Zg, buffers, input, sample, im * (2 * π * f))
+                CoaxialFormulation(), Zg, buffers, cables, sample, im * (2 * π * f))
             Engine.potential!(
-                CoaxialFormulation(), Pg, buffers, input, sample, im * (2 * π * f))
+                CoaxialFormulation(), Pg, buffers, cables, sample, im * (2 * π * f))
             for (index, i, j, z, p) in case.targets
                 index == k || continue
                 @test isapprox(Zg[i, j], z; rtol = 1e-12)
@@ -191,8 +191,8 @@ using SpecialFunctions: besseli, besselk
             connections = [[:core => i] for i in eachindex(designs)], id = case,
             line_length = 1.0)
         problem = LineParametersProblem(system, earth; frequencies)
-        input = Engine.CoaxialInput(problem)
-        buffers = Engine.initialize_buffers(formula, input, (;))
+        (; cables) = coaxial_input(problem)
+        buffers = Engine.initialize_buffers(formula, cables, (;))
         c = length(placements)
         targets = Dict(matrix => zeros(ComplexF64, c, c, length(frequencies))
         for matrix in ("Zg", "Pg"))
@@ -210,11 +210,11 @@ using SpecialFunctions: besseli, besselk
             media = model(problem.earth, law, f)
             Γ = gamma[k]
             sample = (; f, media, Γ, κ = map(medium -> sqrt(medium.γ² - Γ^2), media))
-            Engine.evaluate!(formula, buffers, input, sample, im * (2 * π * f))
+            Engine.evaluate!(formula, buffers, cables, sample, im * (2 * π * f))
             Engine.impedance!(
-                CoaxialFormulation(), Zg, buffers, input, sample, im * (2 * π * f))
+                CoaxialFormulation(), Zg, buffers, cables, sample, im * (2 * π * f))
             Engine.potential!(
-                CoaxialFormulation(), Pg, buffers, input, sample, im * (2 * π * f))
+                CoaxialFormulation(), Pg, buffers, cables, sample, im * (2 * π * f))
             for (matrix, target) in
                 ((Zg, targets["Zg"][:, :, k]), (Pg, targets["Pg"][:, :, k]))
                 @test maximum(abs, matrix - target) <= 1e-9 * maximum(abs, diag(target))
@@ -246,15 +246,15 @@ using SpecialFunctions: besseli, besselk
     # The formula computes cables in contact, with no guard between them. After the first call,
     # the preparation does not allocate: its LU decomposition writes into the block's pivots.
     contact = LineCableModels.Engine.EarthReturn.Formula(Val(:martins2026))
-    input = LineCableModels.Engine.CoaxialInput(buried)
-    buffers = LineCableModels.initialize_buffers(contact, input, (;))
+    (; cables) = coaxial_input(buried)
+    buffers = LineCableModels.initialize_buffers(contact, cables, (;))
     media = model(buried.earth, law, 1.0e3)
     s = im * (2 * π * 1.0e3)
     sample = (; f = 1.0e3, media, Γ = zero(s), κ = map(medium -> sqrt(medium.γ²), media))
-    LineCableModels.evaluate!(contact, buffers, input, sample, s)
+    LineCableModels.evaluate!(contact, buffers, cables, sample, s)
     @test all(isfinite, buffers.martins2026.Zg) && all(isfinite, buffers.martins2026.Pg)
     # The arguments pass through an anonymous function, where their types are concrete.
     @test only(map(
         (f, b, c, x, z) -> @allocated(LineCableModels.evaluate!(f, b, c, x, z)),
-        (contact,), (buffers,), (input,), (sample,), (s,))) == 0
+        (contact,), (buffers,), (cables,), (sample,), (s,))) == 0
 end

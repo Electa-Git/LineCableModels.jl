@@ -30,7 +30,7 @@ the static resistivity and permeability of the deepest layer.
 
 # Callables
 
-`formula(Val(:Z), i, j, buffers, input, sample, s)` returns an entry of ``\\mathbf Z_g``
+`formula(Val(:Z), i, j, buffers, cables, sample, s)` returns an entry of ``\\mathbf Z_g``
 \\[Ω/m\\], with `i` the target conductor and `j` the source, and `i == j` the conductor
 itself.
 """
@@ -46,12 +46,12 @@ function validate(formula::Formula{:wedepohl1973}, t::Int, s::Int)
 end
 
 # The diagonal takes D_ii = r_i and H_ii = 2h_i.
-function (f::Formula{:wedepohl1973})(::Val{:Z}, i, j, buffers, input, sample, s)
-    h_i = abs(input.y[i])
-    h_j = abs(input.y[j])
-    y = abs(input.x[i] - input.x[j])
+function (f::Formula{:wedepohl1973})(::Val{:Z}, i, j, buffers, cables, sample, s)
+    h_i = abs(cables[i].y)
+    h_j = abs(cables[j].y)
+    y = abs(cables[i].x - cables[j].x)
     H = h_i + h_j
-    D = i == j ? input.radius[i] : hypot(y, h_i - h_j)
+    D = i == j ? cables[i].radius : hypot(y, h_i - h_j)
     μ₂ = μ₀ * sample.media[2].mu_r
     m = sqrt(s * μ₂ / sample.media[2].rho)
     return s * μ₂ / (2π) *
