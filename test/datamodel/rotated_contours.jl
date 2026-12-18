@@ -11,7 +11,9 @@ include("shape_gallery.jl")
             append!(family, subtypes(type))
         end
         @test Set(Base.typename(typeof(shape)).wrapper for shape in gallery) ==
-              Set(filter(!isabstracttype, family))
+              Set(filter(
+            type -> !isabstracttype(type) &&
+                    parentmodule(type) === LineCableModels.DataModel, family))
     end
     # A placement rounds each coordinate in two products, two sums, a sine and a cosine.
     # Each magnitude is below 1/16 m, with error at most 4eps(1/16). Either order places
@@ -25,8 +27,8 @@ include("shape_gallery.jl")
         at = Placement(0.0, 0.0, α)
         placed = Contour(LineCableModels.resolve(at, shape))
         turned = LineCableModels.resolve(at, Contour(shape))
-        paths = [placed.outer, placed.holes...]
-        turned_paths = [turned.outer, turned.holes...]
+        paths = placed.paths
+        turned_paths = turned.paths
         @test length.(paths) == length.(turned_paths)
         @test [typeof.(path) for path in paths] == [typeof.(path) for path in turned_paths]
         @test maximum(maximum(abs, curve(t) .- turned_curve(t))
@@ -72,12 +74,12 @@ end
 
         outline = Contour(boundary(shape))
         layer = Contour(LineCableModels.resolve(shape, Offset(t)))
-        @test length(layer.holes) == 1
-        for (drawn, expected) in ((layer.outer, parallel(outline, t).outer),
-            (only(layer.holes), outline.outer))
+        @test length(layer.paths[2:end]) == 1
+        for (drawn, expected) in ((first(layer.paths), first(parallel(outline, t).paths)),
+            (only(layer.paths[2:end]), first(outline.paths)))
             for (path, other) in ((drawn, expected), (expected, drawn))
                 @test maximum(
-                    minimum(distance(LineCableModels.resolve(Placement(-p[1], -p[2]), curve))
+                    minimum(distance(LineCableModels.resolve(Placement(-p), curve))
                     for curve in other)
                 for p in (curve(s) for curve in path for s in 0:(1 / 8):1)) <= bound
             end

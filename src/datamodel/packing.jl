@@ -86,8 +86,7 @@ function resolve(outline::Union{EmptyBoundary, AbstractShape},
             (; copies) = tables.repeats[c]
             tables.repeats[c] = (
                 placements = Placement{T}[Placement(
-                                              centroid(regions[only(copy)].shape)::Tuple{
-                                              T, T}...)
+                                              centroid(regions[only(copy)].shape)::Complex{T})
                                           for copy in copies],
                 copies = copies)
         end
@@ -95,8 +94,8 @@ function resolve(outline::Union{EmptyBoundary, AbstractShape},
     packing = outlines === shapes ? Packing{L}(wires) :
               validate(
         Packing{L}(wires,
-            Placement{T}[Placement(((centroid(shape)::Tuple{T, T}) .-
-                                    (centroid(wire)::Tuple{T, T}))...)
+            Placement{T}[Placement((centroid(shape)::Complex{T}) -
+                                   (centroid(wire)::Complex{T}))
                          for (shape, wire) in zip(outlines, shapes)]),
         wires)
     holes = AbstractShape{T}[boundary(regions[k].shape)
@@ -118,7 +117,7 @@ function strands(packing::Packing{L, T}) where {L, T <: Real}
     foreach(wire -> push!(metal, wire.source.material isa CONDUCTOR), packing.part)
     return Strand{T}[merge(strand,
                          (S = Circular((strand.S::Circular{T}).r,
-                             Placement(at(centroid(strand.S::Circular{T}))...)),))
+                             Placement(at(centroid(strand.S::Circular{T})))),))
                      for (strand, at) in zip(table, packing.places[metal])]
 end
 boundary(packing::Packing) = boundary(packing.part)
@@ -215,32 +214,32 @@ function pack(outline::Contour{T}, wires::Vector{Circular{T}}) where {T}
     o in outline || throw(DomainError(o,
         "the centroid of the container lies outside it, and this layout places the " *
         "courses on copies of its outline about the centroid"))
-    origin = outline.outer[1](zero(T))
-    φ = atan(origin[2] - o[2], origin[1] - o[1])
+    origin = first(outline.paths)[1](zero(T))
+    φ = angle(origin - o)
     radii = [wire.r for wire in wires]
     R = maximum(support, wires)
-    ends = cumsum([turn(curve).length for curve in outline.outer])
+    ends = cumsum([perimeter(curve) for curve in first(outline.paths)])
     reached = zero(nominal(R))
     for start in 0:11
         places = map(wires) do wire
-            iszero(nominal(wire.at.x)) && iszero(nominal(wire.at.y)) && return o
-            θ = (atan(wire.at.y, wire.at.x) - φ) / 2T(π) + start / 72
+            iszero(nominal(wire.at(0))) && return o
+            θ = (angle(wire.at(0)) - φ) / 2T(π) + start / 72
             along = (θ - floor(nominal(θ))) * ends[end]
             piece = min(searchsortedfirst(ends, along; by = nominal), length(ends))
-            from = ends[piece] - turn(outline.outer[piece]).length
-            return o .+
-                   (distance(wire.at) / R) .*
-                   (outline.outer[piece]((along - from) / (ends[piece] - from)) .- o)
+            from = ends[piece] - perimeter(first(outline.paths)[piece])
+            return o +
+                   distance(wire.at) / R *
+                   (first(outline.paths)[piece]((along - from) / (ends[piece] - from)) - o)
         end
         all(in(outline), places) || continue
         s = one(T)
         for i in eachindex(places), j in (i + 1):length(places)
 
-            s = min(s, hypot((places[i] .- places[j])...) / (radii[i] + radii[j]))
+            s = min(s, abs(places[i] - places[j]) / (radii[i] + radii[j]))
         end
-        for (place, r) in zip(places, radii), curve in outline.outer
+        for (place, r) in zip(places, radii), curve in first(outline.paths)
 
-            s = min(s, hypot((place .- curve(apsides(curve, place).near))...) / r)
+            s = min(s, abs(place - curve(apsides(curve, place).near)) / r)
         end
         # Wires on one first place lie apart at no size.
         nominal(s) > 0 || continue
@@ -255,7 +254,7 @@ function pack(outline::Contour{T}, wires::Vector{Circular{T}}) where {T}
             end
         end
         nominal(s) < 1 ||
-            return [Circular(wire.r, Placement(place...))
+            return [Circular(wire.r, Placement(place))
                     for (wire, place) in zip(wires, places)]
         reached = max(reached, nominal(s))
     end
@@ -286,51 +285,50 @@ it adds ``Δ a_k`` to ``δ`` and ``Δ`` to the multiplier ``λ_k``, with
 It stops when no ``Δ`` exceeds ``10^{-10}`` of the least radius, or after 300 rounds. The
 displacement of each wire in a move is at most a quarter of the least radius.
 """
-function pack(outline::Contour{T}, places::Vector{NTuple{2, T}},
-        radii::Vector{T})::Union{Nothing, Vector{NTuple{2, T}}} where {T}
+function pack(outline::Contour{T}, places::Vector{Complex{T}},
+        radii::Vector{T})::Union{Nothing, Vector{Complex{T}}} where {T}
     reach = minimum(radii)
     for move in 0:60
-        pairs = Tuple{Int, Int, T, NTuple{2, T}}[]
+        pairs = Tuple{Int, Int, T, Complex{T}}[]
         for i in eachindex(places), j in (i + 1):length(places)
 
-            d = hypot((places[i] .- places[j])...)
+            d = abs(places[i] - places[j])
             nominal(d - radii[i] - radii[j]) < nominal(reach) && push!(pairs,
-                (i, j, d - radii[i] - radii[j], (places[i] .- places[j]) ./ d))
+                (i, j, d - radii[i] - radii[j], (places[i] - places[j]) / d))
         end
-        walls = Tuple{Int, T, NTuple{2, T}}[]
-        for i in eachindex(places), curve in outline.outer
+        walls = Tuple{Int, T, Complex{T}}[]
+        for i in eachindex(places), curve in first(outline.paths)
 
             foot = curve(apsides(curve, places[i]).near)
-            d = hypot((places[i] .- foot)...)
+            d = abs(places[i] - foot)
             nominal(d - radii[i]) < nominal(reach) &&
-                push!(walls, (i, d - radii[i], (places[i] .- foot) ./ d))
+                push!(walls, (i, d - radii[i], (places[i] - foot) / d))
         end
         all(gap -> nominal(gap[3]) >= 0, pairs) &&
             all(gap -> nominal(gap[2]) >= 0, walls) && return places
-        δ = fill((zero(T), zero(T)), length(places))
+        δ = zeros(Complex{T}, length(places))
         λ, μ = zeros(T, length(pairs)), zeros(T, length(walls))
         for round in 1:300
             worst = zero(T)
             for (k, (i, j, g, a)) in enumerate(pairs)
                 Δ = max(-λ[k],
-                    (reach / 1e9 - g - a[1] * (δ[i][1] - δ[j][1]) -
-                     a[2] * (δ[i][2] - δ[j][2])) / 2)
+                    (reach / 1e9 - g - real(conj(a) * (δ[i] - δ[j]))) / 2)
                 λ[k] += Δ
-                δ[i] = δ[i] .+ Δ .* a
-                δ[j] = δ[j] .- Δ .* a
+                δ[i] += Δ * a
+                δ[j] -= Δ * a
                 worst = max(worst, abs(Δ))
             end
             for (k, (i, g, a)) in enumerate(walls)
-                Δ = max(-μ[k], reach / 1e9 - g - a[1] * δ[i][1] - a[2] * δ[i][2])
+                Δ = max(-μ[k], reach / 1e9 - g - real(conj(a) * δ[i]))
                 μ[k] += Δ
-                δ[i] = δ[i] .+ Δ .* a
+                δ[i] += Δ * a
                 worst = max(worst, abs(Δ))
             end
             nominal(worst) < nominal(reach) / 1e10 && break
         end
-        far = hypot(δ[argmax([hypot(nominal.(shift)...) for shift in δ])]...)
+        far = abs(δ[argmax(abs.(nominal.(δ)))])
         part = nominal(far) > nominal(reach) / 4 ? reach / 4far : one(T)
-        places = [place .+ part .* shift for (place, shift) in zip(places, δ)]
+        places = places .+ part .* δ
         all(in(outline), places) || break
     end
     return nothing

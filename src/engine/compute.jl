@@ -454,7 +454,7 @@ function init(problem::LineParametersProblem, formulation::CoaxialFormulation,
     # at its center, 1 for the air. `cable` is the cable of each conductor.
     depths = cumsum([layer.thickness for layer in Base.tail(problem.earth.layers)])
     cables = map(data.members) do member
-        x, y = centroid(member)
+        x, y = reim(centroid(member))
         return (; x, y, radius = last(member.tubes).r_ex,
             earth_layer = y > 0 ? 1 : 1 + searchsortedfirst(depths, -y))
     end

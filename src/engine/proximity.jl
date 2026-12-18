@@ -49,7 +49,7 @@ function Proximity{T}(data::CableData{T}, N::Int) where {T <: Real}
     P = length(members)
     B = P == 0 ? 0 : P + 1
     # The axis of each member from that of the bore, and its outer radius.
-    q = Complex{T}[complex((centroid(member) .- centroid(data))...) for member in members]
+    q = Complex{T}[centroid(member) - centroid(data) for member in members]
     b = T[last(member.tubes).r_ex for member in members]
     d = T[β == κ ? b[β] : abs(q[β] - q[κ]) for β in 1:P, κ in 1:P]
     K, t, o = zeros(T, 2, N, B, 2, N, B), zeros(T, 2, N, B, P), zeros(T, 2, N, B, P)
@@ -291,12 +291,12 @@ function validate(cable::CableData, labels::AbstractVector{String}, orders, medi
     circle(member,
         kind) = Circular(
         nominal(maximum(tube.r_ex for tube in member.tubes if kind(tube))),
-        Placement(nominal.(centroid(member) .- centroid(cable))...))
+        Placement(nominal(centroid(member) - centroid(cable))))
     wall(kind) = Circular(nominal(minimum(tube.r_in for tube in around if kind(tube))))
     names = labels[ends]
     bore = labels[last(ends) + 1]
     remedy = "the expansions about their axes diverge above order 0; `order = 0` in the insulation-impedance formula and in the shunt formula computes them"
-    distance(a, b) = hypot(a.at.x - b.at.x, a.at.y - b.at.y)
+    distance(a, b) = abs(a.at(0) - b.at(0))
     for (j, member) in enumerate(members)
         own, core = circle(member, body), circle(member, metal)
         for i in 1:(j - 1)

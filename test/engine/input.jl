@@ -36,14 +36,14 @@
         end
     end
 
-    # On Julia 1.12.7, x86_64 Linux, gmd at τ = 1e-6 gives
+    # On Julia 1.12.7, x86_64 Linux, gmd gives
     # the rectangular core permeability below.
     @testset "the coaxial cables of the references" begin
         for (strand, core) in (
             (Circular(1.5e-3),
                 (2.3580693965940444e-8, 1.0588802203492307)),
             (Rectangular(3.0e-3, 3.0e-3),
-                (1.8631839650067386e-8, 1.0034147138418703)))
+                (1.8631839650067386e-8, 1.0034147138283984)))
             courses = [Lay(Helix(LayRatio(12)),
                            Repeat(CircularPattern(n; r = 3.0e-3k),
                                Region(Symbol(:core_strands_, k), strand, copper)))
@@ -84,7 +84,7 @@
             laid = [first(placed
                     for placed in design.regions
                     if placed.source.tag == Symbol(:core_strands_, k)).shape for k in 1:3]
-            r = [hypot(centroid(shape)...) for shape in laid]
+            r = [abs(centroid(shape)) for shape in laid]
             a = area.(laid) ./ (π * 1.5e-3^2) ./ sqrt(1 + (π / 12)^2)
             w = 6 .* (1:3) .* a ./ (1 + 6sum((1:3) .* a))
             N = inv.(24 .* r)

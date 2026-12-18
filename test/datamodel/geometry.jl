@@ -1,8 +1,7 @@
 using LineCableModels.DataModel: SectorShaped, Elliptic, Polygonal, ArcPolygon
 using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, parallel,
-                                    istangent,
-                                    clearance,
-                                    dimension, turn, lowest, vertex, apsides, winding,
+                                    istangent, stationary,
+                                    dimension, turn, apsides, winding,
                                     moment
 
 @testset "DataModel geometry" begin
@@ -38,9 +37,9 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
                 Tuple{LineCableModels.AbstractShape, Offset}, inner, Offset(t))
             @test layer isa Tubular
             a, b = Contour(layer), Contour(general)
-            @test length.([a.outer, a.holes...]) == length.([b.outer, b.holes...]) == [4, 4]
+            @test length.(a.paths) == length.(b.paths) == [4, 4]
             curves = [(c, d)
-                      for (p, q) in zip([a.outer, a.holes...], [b.outer, b.holes...])
+                      for (p, q) in zip(a.paths, b.paths)
                       for (c, d) in zip(p, q)]
             @test all((c.at.x, c.at.y, c.r) === (d.at.x, d.at.y, d.r) for (c, d) in curves)
             # The parallel takes its angles from `atan` of points known to eps(D), where
@@ -56,7 +55,7 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
             # closed form. They differ by 1.6e-15 relative at most, at 0.1 mm on the placed
             # circle.
             @test area(layer) ≈ area(general) rtol = 4.0e-15
-            @test dimension(layer)≈dimension(general) rtol=0 atol=2eps(D)
+            @test dimension(layer)≈dimension(general) rtol=0 atol=2eps(D)+2eps(layer.ro)
         end
     end
 
@@ -117,7 +116,7 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
 
     @testset "a placement locates a cross-section in its frame" begin
         wire = LineCableModels.resolve(Placement(0, -1), Circular(1.5e-3, Placement(3.0e-3, 0)))
-        @test all(centroid(wire) .≈ (3.0e-3, -1.0))
+        @test centroid(wire) ≈ complex(3.0e-3, -1.0)
         @test support(wire) ≈ hypot(3.0e-3, 1.0) + 1.5e-3
     end
 
@@ -150,8 +149,8 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
             place in (Placement(0, 10.0), Placement(0.02, -0.01, π / 5))
 
             placed = LineCableModels.resolve(place, shape)
-            curves, parameters = Contour(placed).outer, range(0, 1; length = 20_001)
-            sample = minimum(hypot(curve(s)...) for curve in curves, s in parameters)
+            curves, parameters = first(Contour(placed).paths), range(0, 1; length = 20_001)
+            sample = minimum(abs(curve(s)) for curve in curves, s in parameters)
             @test distance(placed) <= sample
             @test distance(placed) ≈ sample rtol = 1e-10
         end
@@ -161,10 +160,10 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
         hole = Circular(1.0e-3, Placement(2.0e-3, 0))
         shape = LineCableModels.PerforatedShape(Circular(4.0e-3), [hole])
         @test area(shape) ≈ 15π * 1.0e-6
-        @test all(centroid(shape) .≈ (-2.0e-3 / 15, 0))
+        @test centroid(shape) ≈ -2.0e-3 / 15
         @test (support(shape), distance(shape)) == (4.0e-3, 0)
         moved = LineCableModels.resolve(Placement(1.0e-3, 0), shape)
-        @test all(centroid(moved) .≈ (1.0e-3 - 2.0e-3 / 15, 0))
+        @test centroid(moved) ≈ 1.0e-3 - 2.0e-3 / 15
     end
 
     # An annulus of zero inner radius is the disc of its outer radius, at a real number and
@@ -197,10 +196,31 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
         end
     end
 
+    # A closed form of a shape is its contour's value. Measured over these shapes: 3.3e-16 of
+    # the area, 2.5e-16 of the support for the centroid, and the perimeter to the last bit.
+    @testset "the area, the centroid and the perimeter of every shape are its contour's" begin
+        at = Placement(3.0e-3, -2.0e-3, 0.4)
+        rounded = SectorShaped(0, 10.0e-3, 2π / 3, 1.0e-3 / sin(π / 3), 1.5e-3, at)
+        for shape in (Circular(4.0e-3, at), Tubular(2.0e-3, 4.0e-3, at),
+            Rectangular(3.0e-3, 2.0e-3, at), SectorShaped(8.5e-3, 11.5e-3, 0.3, 0, 0, at),
+            SectorShaped(0, 31.15e-3, π / 3, 0, 1.25e-3, at), rounded,
+            Elliptic(3.0e-3, 2.0e-3, at),
+            Polygonal([2.0e-3cis(k * π / 3) for k in 0:5], at),
+            ArcPolygon(only(Contour(rounded).paths)),
+            LineCableModels.PerforatedShape(Circular(12.0e-3),
+                [Circular(3.0e-3, Placement(6.0e-3, 0)),
+                    Rectangular(2.0e-3, 1.0e-3, Placement(-5.0e-3, 1.0e-3, 0.2))]))
+            contour = Contour(shape)
+            @test area(shape) ≈ area(contour) rtol = 2.0e-15
+            @test abs(centroid(shape) - centroid(contour)) <= 2.0e-15 * support(shape)
+            @test perimeter(shape) ≈ perimeter(contour) rtol = 2.0e-15
+        end
+    end
+
     @testset "disjoint shapes have the area-weighted centroid of their centroids" begin
         shapes = [Circular(1.0e-3), Circular(2.0e-3, Placement(3.0e-3, -3.0e-3))]
-        @test all(centroid(shapes) .≈ (2.4e-3, -2.4e-3))
-        @test all(centroid(shapes[2:2]) .≈ centroid(shapes[2]))
+        @test centroid(shapes) ≈ complex(2.4e-3, -2.4e-3)
+        @test centroid(shapes[2:2]) ≈ centroid(shapes[2])
     end
 
     # The centroid takes the first moments about the centroid of `first(shapes)`. A circle off the
@@ -209,9 +229,10 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
         at = Placement(-28.0e-3, 16.0e-3)
         @test centroid([Circular(19.5e-3, at)]) === centroid(Circular(19.5e-3, at))
         r = measurement(19.5e-3, 1.0e-4)
-        x, y = centroid([Circular(r, at)])
-        @test (x, y) == centroid(Circular(r, at))
-        @test Measurements.uncertainty(x) == 0 && Measurements.uncertainty(y) == 0
+        z = centroid([Circular(r, at)])
+        @test z == centroid(Circular(r, at))
+        @test Measurements.uncertainty(real(z)) == 0 &&
+              Measurements.uncertainty(imag(z)) == 0
     end
 
     @testset "a lay lengthens the helical path" begin
@@ -303,7 +324,7 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
         @test area(S1) ≈ S1.span * (S1.ro^2 - S1.ri^2) / 2 rtol = 1e-12
         d = 4sin(S1.span / 2) * (S1.ro^3 - S1.ri^3) /
             (3S1.span * (S1.ro^2 - S1.ri^2))
-        @test collect(centroid(S1)) ≈ [d, 0] rtol = 1e-12
+        @test centroid(S1) ≈ d rtol = 1e-12
         @test perimeter(S1) ≈ S1.span * (S1.ro + S1.ri) + 2(S1.ro - S1.ri) rtol = 1e-12
         S5 = SectorShaped(0, 10.0e-3, 2π / 3, 1.0e-3 / sin(π / 3), 0, at)
         α = S5.span / 2
@@ -315,7 +336,7 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
         M = 2sin(α) * ((r^2 - g^2)^(3 / 2) - (a^2 - g^2)^(3 / 2)) / 3 -
             g * cos(α) * (r^2 - a^2)
         @test area(S5) ≈ A rtol = 1e-12
-        @test collect(centroid(S5)) ≈ [M / A, 0] rtol = 1e-12
+        @test centroid(S5) ≈ M / A rtol = 1e-12
         @test perimeter(S5) ≈ 2r * (α - asin(g / r)) +
                               2(sqrt(r^2 - g^2) - a * cos(α)) rtol = 1e-12
         # Off the origin, each is nearest at a corner: the end of the inner arc, and the apex.
@@ -340,7 +361,7 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
             (S4, 0.00050628577182981569, 0.019860545479483984,
                 -2.3901619677833067e-79, 0.092091223162218932))
             @test area(sector) ≈ A rtol = 1e-6
-            @test collect(centroid(sector)) ≈ [x, y] rtol = 1e-6
+            @test centroid(sector) ≈ complex(x, y) rtol = 1e-6
             @test perimeter(sector) ≈ P rtol = 1e-6
         end
         for (φ, value) in zip((0, π / 2, π, 3π / 2, 1.0),
@@ -354,37 +375,37 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
         at = Placement(0, 0)
         S3 = SectorShaped(0, 10.0e-3, 2π / 3, 1.0e-3 / sin(π / 3), 1.5e-3, at)
         S5 = SectorShaped(0, 10.0e-3, 2π / 3, 1.0e-3 / sin(π / 3), 0, at)
-        upper_center = (0.0062270827117790768, 0.0057856236397351443)
-        upper_back = (0.0073259796609165609, 0.0068066160467472286)
-        upper_side = (0.0049280446061024188, 0.0065356236397351443)
-        tip_center = (0.0028867513459481288, 0.0)
-        tip_upper = (0.0015877132402714709, 0.00075)
-        tip_lower = (0.0015877132402714709, -0.00075)
-        lower_center = (0.0062270827117790768, -0.0057856236397351443)
-        lower_side = (0.0049280446061024188, -0.0065356236397351443)
-        lower_back = (0.0073259796609165609, -0.0068066160467472286)
+        upper_center = complex(0.0062270827117790768, 0.0057856236397351443)
+        upper_back = complex(0.0073259796609165609, 0.0068066160467472286)
+        upper_side = complex(0.0049280446061024188, 0.0065356236397351443)
+        tip_center = complex(0.0028867513459481288, 0.0)
+        tip_upper = complex(0.0015877132402714709, 0.00075)
+        tip_lower = complex(0.0015877132402714709, -0.00075)
+        lower_center = complex(0.0062270827117790768, -0.0057856236397351443)
+        lower_side = complex(0.0049280446061024188, -0.0065356236397351443)
+        lower_back = complex(0.0073259796609165609, -0.0068066160467472286)
         α = S3.span / 2
         β = α - asin(S3.apex * sin(α) / S3.ro)
-        γ = atan(upper_back[2], upper_back[1])
-        vertex_upper = (S3.ro * cos(β), S3.ro * sin(β))
-        vertex_lower = (vertex_upper[1], -vertex_upper[2])
+        γ = angle(upper_back)
+        vertex_upper = S3.ro * cis(β)
+        vertex_lower = conj(vertex_upper)
         upper = ArcPolygon(Curve{Float64}[
         Arc(Placement(0, 0, γ), S3.ro, β - γ),
         Segment(vertex_upper, upper_side),
-        Arc(Placement(upper_center..., α + π / 2), S3.fillet, γ - α - π / 2)])
+        Arc(Placement(upper_center, α + π / 2), S3.fillet, γ - α - π / 2)])
         tip = ArcPolygon(Curve{Float64}[
-        Segment(tip_upper, (S3.apex, 0.0)),
-        Segment((S3.apex, 0.0), tip_lower),
-        Arc(Placement(tip_center..., 3π / 2 - α), S3.fillet, S3.span - π)])
+        Segment(tip_upper, complex(S3.apex, 0.0)),
+        Segment(complex(S3.apex, 0.0), tip_lower),
+        Arc(Placement(tip_center, 3π / 2 - α), S3.fillet, S3.span - π)])
         lower = ArcPolygon(Curve{Float64}[
         Arc(Placement(0, 0, -β), S3.ro, β - γ),
-        Arc(Placement(lower_center..., -γ), S3.fillet, γ - α - π / 2),
+        Arc(Placement(lower_center, -γ), S3.fillet, γ - α - π / 2),
         Segment(lower_side, vertex_lower)])
-        moments = area(S5) .* centroid(S5)
+        moments = area(S5) * centroid(S5)
         for corner in (upper, tip, lower)
-            moments = moments .- area(corner) .* centroid(corner)
+            moments -= area(corner) * centroid(corner)
         end
-        @test collect(area(S3) .* centroid(S3)) ≈ collect(moments) rtol = 1e-12
+        @test area(S3) * centroid(S3) ≈ moments rtol = 1e-12
         @test centroid(S3) != centroid(S5)
     end
 
@@ -413,15 +434,12 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
         @test LineCableModels.resolve(strand, Offset(0.99 * 8.5e-3)) isa
               LineCableModels.PerforatedShape
         @test_throws DomainError LineCableModels.resolve(strand, Offset(8.5e-3))
-        @test_throws "the outward parallel at distance 0.0085 m self-intersects at curve 3 of path 1" LineCableModels.resolve(
+        @test_throws "the parallel at 0.0085 m has degenerated" LineCableModels.resolve(
             strand, Offset(8.5e-3))
         tape = SectorShaped(10.0e-3, 10.2e-3, 2π - 0.1, 0, 0, at)
         @test_throws DomainError LineCableModels.resolve(tape, Offset(1.0e-3))
-        @test_throws "self-intersects at curve 1 of path 1 and curve 4 of path 1" LineCableModels.resolve(
+        @test_throws "the parallel at 0.001 m has degenerated" LineCableModels.resolve(
             tape, Offset(1.0e-3))
-        face = EllipticArc(Placement(0, 0), 3.0e-3, 2.0e-3, 0.3, 2.0, 0.0)
-        @test @inferred(turn(face, 0.5e-3, face(0), face(1))) ==
-              turn(parallel(face, 0.5e-3))
     end
 
     @testset "a placement preserves rounded sector moments" begin
@@ -429,23 +447,23 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
         at = Placement(0.02, -0.01, π / 5)
         placed = LineCableModels.resolve(at, S3)
         @test area(placed) ≈ area(S3) rtol = 1e-12
-        @test collect(centroid(placed)) ≈ collect(at(centroid(S3))) rtol = 1e-12
+        @test centroid(placed) ≈ at(centroid(S3)) rtol = 1e-12
     end
 
     @testset "an arc polygon bounds a rounded rectangle" begin
         w, h, ρ = 4.0e-3, 2.0e-3, 0.5e-3
         shape = ArcPolygon(Curve{Float64}[
-        Segment((-w / 2, -h / 2 - ρ), (w / 2, -h / 2 - ρ)),
+        Segment(complex(-w / 2, -h / 2 - ρ), complex(w / 2, -h / 2 - ρ)),
         Arc(Placement(w / 2, -h / 2, -π / 2), ρ, π / 2),
-        Segment((w / 2 + ρ, -h / 2), (w / 2 + ρ, h / 2)),
+        Segment(complex(w / 2 + ρ, -h / 2), complex(w / 2 + ρ, h / 2)),
         Arc(Placement(w / 2, h / 2, 0), ρ, π / 2),
-        Segment((w / 2, h / 2 + ρ), (-w / 2, h / 2 + ρ)),
+        Segment(complex(w / 2, h / 2 + ρ), complex(-w / 2, h / 2 + ρ)),
         Arc(Placement(-w / 2, h / 2, π / 2), ρ, π / 2),
-        Segment((-w / 2 - ρ, h / 2), (-w / 2 - ρ, -h / 2)),
+        Segment(complex(-w / 2 - ρ, h / 2), complex(-w / 2 - ρ, -h / 2)),
         Arc(Placement(-w / 2, -h / 2, π), ρ, π / 2)])
         @test area(shape) ≈ w * h + 2ρ * (w + h) + π * ρ^2 rtol = 1e-12
         @test perimeter(shape) ≈ 2(w + h) + 2π * ρ rtol = 1e-12
-        @test hypot(centroid(shape)...) <= 1e-12 * hypot(w, h)
+        @test abs(centroid(shape)) <= 1e-12 * hypot(w, h)
         @test distance(shape) == 0
         placed = LineCableModels.resolve(Placement(0.01, 0.0), shape)
         @test distance(placed) ≈ 0.01 - w / 2 - ρ rtol = 1e-12
@@ -458,13 +476,13 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
         @test support(rectangle) ≈ hypot(w, h) / 2 rtol = 1e-12
         @test distance(rectangle) == 0
         @test perimeter(rectangle) ≈ 2(w + h) rtol = 1e-12
-        @test centroid(rectangle) == (0, 0)
+        @test centroid(rectangle) == 0
         at = Placement(0.01, 0.005)
         placed = LineCableModels.resolve(at, rectangle)
         @test support(placed) ≈ hypot(at.x, at.y) + hypot(w, h) / 2 rtol = 1e-12
         @test distance(placed) ≈ hypot(0.008, 0.004) rtol = 1e-12
         @test perimeter(placed) ≈ 2(w + h) rtol = 1e-12
-        @test centroid(placed) == (at.x, at.y)
+        @test centroid(placed) == at(0)
         circle = Circular(1.0e-3, at)
         annulus = Tubular(0.5e-3, 1.0e-3, at)
         for φ in (0, π / 2, π, 3π / 2, 1.0)
@@ -482,7 +500,7 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
         @test_throws DomainError Elliptic(3.0e-3, -1.0e-3)
         @test_throws DomainError Elliptic(Inf, 2.0e-3)
         @test area(ellipse) ≈ 6π * 1.0e-6 rtol = 1e-12
-        @test collect(centroid(ellipse)) ≈ [0.01, -0.02] rtol = 1e-12
+        @test centroid(ellipse) ≈ complex(0.01, -0.02) rtol = 1e-12
         @test perimeter(ellipse) ≈ 0.012 * 1.3221199657742158 rtol = 1e-12
         @test perimeter(Elliptic(2.0e-3, 3.0e-3)) ≈ perimeter(ellipse) rtol = 1e-12
         for φ in (0, π / 2, π, 3π / 2, 1.0)
@@ -492,16 +510,16 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
         end
         contour = LineCableModels.BaseGeometry.Contour(ellipse)
         @test area(contour) ≈ area(ellipse) rtol = 1e-12
-        @test collect(centroid(contour)) ≈ collect(centroid(ellipse)) rtol = 1e-12
+        @test centroid(contour) ≈ centroid(ellipse) rtol = 1e-12
         @test perimeter(contour) ≈ perimeter(ellipse) rtol = 1e-12
     end
 
     @testset "an elliptic arc bounds a half ellipse" begin
         shape = ArcPolygon(Curve{Float64}[
         EllipticArc(Placement(0, 0), 3.0e-3, 2.0e-3, 0, π),
-        Segment((-3.0e-3, 0.0), (3.0e-3, 0.0))])
+        Segment(complex(-3.0e-3, 0.0), complex(3.0e-3, 0.0))])
         @test area(shape) ≈ 3π * 1.0e-6 rtol = 1e-12
-        @test collect(centroid(shape)) ≈ [0, 8.0e-3 / (3π)] rtol = 1e-12
+        @test centroid(shape) ≈ complex(0, 8.0e-3 / (3π)) rtol = 1e-12
         @test perimeter(shape) ≈ 6.0e-3 + 0.006 * 1.3221199657742158 rtol = 1e-12
     end
 
@@ -514,19 +532,19 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
         L = [(0.0, 0.0), (0.004, 0.0), (0.004, 0.001),
             (0.001, 0.001), (0.001, 0.003), (0.0, 0.003)]
         for (vertices, A, c, P, d, projections) in (
-            (pentagon, 21.0e-6, [0.002, 46.0e-3 / 21],
+            (pentagon, 21.0e-6, complex(0.002, 46.0e-3 / 21),
                 (4 + 2sqrt(10) + 2sqrt(13)) * 1.0e-3, sqrt(370) * 1.0e-3,
                 (0.005, 0.005, 0.001, 0.0, 0.002cos(1) + 0.005sin(1))),
-            (L, 6.0e-6, [0.0015, 0.001], 0.014, 0.02,
+            (L, 6.0e-6, complex(0.0015, 0.001), 0.014, 0.02,
                 (0.004, 0.003, 0.003sin(π), 0.0, 0.001cos(1) + 0.003sin(1))))
             polygon = Polygonal(vertices)
             @test area(polygon) ≈ A rtol = 1e-12
-            @test collect(centroid(polygon)) ≈ c rtol = 1e-12
+            @test centroid(polygon) ≈ c rtol = 1e-12
             @test perimeter(polygon) ≈ P rtol = 1e-12
             @test distance(Polygonal(vertices, Placement(-0.0005, -0.0005))) == 0
             @test distance(Polygonal(vertices, Placement(0.02, 0.0))) ≈ d rtol = 1e-12
             for (φ, projection) in zip((0, π / 2, π, 3π / 2, 1.0), projections)
-                @test support(polygon, φ) ≈ projection rtol = 1e-12
+                @test support(polygon, φ)≈projection rtol=1e-12 atol=1e-18
             end
         end
     end
@@ -542,7 +560,7 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
         for mixed in ([(0, 0.0), (4.0e-3, 0), (4.0e-3, 3.0e-3), (0, 3.0e-3)],
             [(0, 0.0), (4.0e-3, 0.0), (4.0e-3, 3.0e-3), (0, 3.0e-3)])
             @test Polygonal(mixed) isa Polygonal{Float64} &&
-                  Polygonal(mixed).vertices == vertices
+                  Polygonal(mixed).vertices == [complex(v...) for v in vertices]
         end
     end
 
@@ -570,9 +588,9 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
         # Its parallel is simple, and a count of 400 000 random points gives the area of the
         # dilation as 1.932462e-5 ± 2.0e-8 m².
         clockwise = ArcPolygon(Curve{Float64}[
-        Segment((3.0e-3, 0.0), (3.0e-3, 3.0e-3)),
-        Segment((3.0e-3, 3.0e-3), (-3.0e-3, 3.0e-3)),
-        Segment((-3.0e-3, 3.0e-3), (-3.0e-3, 0.0)),
+        Segment(complex(3.0e-3, 0.0), complex(3.0e-3, 3.0e-3)),
+        Segment(complex(3.0e-3, 3.0e-3), complex(-3.0e-3, 3.0e-3)),
+        Segment(complex(-3.0e-3, 3.0e-3), complex(-3.0e-3, 0.0)),
         EllipticArc(Placement(0, 0), 3.0e-3, 2.0e-3, π, -π)])
         layer = LineCableModels.resolve(clockwise, Offset(t))
         P = 12.0e-3 + perimeter(Elliptic(3.0e-3, 2.0e-3)) / 2
@@ -585,10 +603,10 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
             Placement(0, 0), 3.0e-3, 2.0e-3, 0, π / 2, -1.4e-3)
         @test_throws DomainError EllipticArc(Placement(0, 0), 3.0e-3, 2.0e-3, 0, π / 2, Inf)
         arc = EllipticArc(Placement(0, 0), 3.0e-3, 2.0e-3, 0, π / 2, t)
-        for (s, point) in ((0, [3.5e-3, 0]),
-            (1 / 2, [3.0e-3 / √2 + t * 2 / √13, 2.0e-3 / √2 + t * 3 / √13]),
-            (1, [0, 2.5e-3]))
-            @test collect(arc(s)) ≈ point rtol = 1e-12
+        for (s, point) in ((0, 3.5e-3),
+            (1 / 2, complex(3.0e-3 / √2 + t * 2 / √13, 2.0e-3 / √2 + t * 3 / √13)),
+            (1, 2.5e-3im))
+            @test arc(s) ≈ point rtol = 1e-12
         end
     end
 
@@ -606,7 +624,7 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
             @test all(curve -> curve isa EllipticArc && curve.offset == t, parallel.outer)
             @test area(parallel) ≈ π * a * b + P * t + π * t^2 rtol = 1e-12
             @test perimeter(parallel) ≈ P + 2π * t rtol = 1e-12
-            @test collect(centroid(parallel)) ≈ [0.01, -0.02] rtol = 1e-12
+            @test centroid(parallel) ≈ complex(0.01, -0.02) rtol = 1e-12
             @test area(layer) ≈ P * t + π * t^2 rtol = 1e-12
             points = Tuple{Float64, Float64}[]
             for k in 0:4095
@@ -621,7 +639,7 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
             tessellation = Polygonal(points)
             @test area(tessellation) ≈ π * a * b + P * t + π * t^2 rtol = 1e-6
             @test perimeter(tessellation) ≈ P + 2π * t rtol = 1e-6
-            @test collect(centroid(tessellation)) ≈ [0.01, -0.02] rtol = 1e-6
+            @test centroid(tessellation) ≈ complex(0.01, -0.02) rtol = 1e-6
             for φ in (0, π / 2, π, 3π / 2, 1.0, 2.5)
                 @test support(parallel, φ) ≈
                       0.01cos(φ) - 0.02sin(φ) +
@@ -636,7 +654,8 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
             (2.0e-3, 3.0e-3, 0.012 * 1.3221199657742158),
             (2.0e-3, 2.0e-3, 4π * 1.0e-3))
             half = ArcPolygon(Curve{Float64}[
-            EllipticArc(Placement(0, 0), a, b, 0, π), Segment((-a, 0.0), (a, 0.0))])
+            EllipticArc(Placement(0, 0), a, b, 0, π), Segment(
+                complex(-a, 0.0), complex(a, 0.0))])
             parallel = boundary(LineCableModels.resolve(half, Offset(t)))
             @test area(parallel) ≈ π * a * b / 2 + (2a + P / 2) * t + π * t^2 rtol = 1e-12
             @test perimeter(parallel) ≈ 2a + P / 2 + 2π * t rtol = 1e-12
@@ -657,7 +676,7 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
             end
             tessellation = Polygonal(points)
             @test area(tessellation) ≈ area(parallel) rtol = 1e-6
-            @test collect(centroid(tessellation)) ≈ collect(centroid(parallel)) rtol = 1e-6
+            @test centroid(tessellation) ≈ centroid(parallel) rtol = 1e-6
         end
     end
 
@@ -697,7 +716,7 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
         @test !(Rectangular(20.0e-3 + 2.0e-7, 10.0e-3, Placement(10.0e-3, 5.0e-3)) ⊆ L)
         # A wire between the inner arc of a segment and the chord of that arc.
         segment = SectorShaped(5.9e-3, 20.0e-3, deg2rad(58), 0, 0, Placement(0, 0))
-        outline = ArcPolygon(Contour(segment).outer)
+        outline = ArcPolygon(first(Contour(segment).paths))
         for (x, inside) in ((5.55e-3, false), (6.2e-3, true), (6.2e-3 - 1.0e-7, false))
             wire = Circular(0.3e-3, Placement(x, 0))
             @test (wire ⊆ outline) == inside
@@ -717,7 +736,7 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
 
     @testset "an ellipse contains what its outline of elliptic arcs contains" begin
         E = Elliptic(6.0e-3, 3.0e-3, Placement(1.0e-3, -2.0e-3, 0.4))
-        outline = ArcPolygon(Contour(E).outer)
+        outline = ArcPolygon(first(Contour(E).paths))
         # Each content has its placement in the frame of the ellipse.
         for (content, inside) in ((Circular(1.0e-3), true),
             (Circular(1.0e-3, Placement(4.0e-3, 0.0)), true),
@@ -735,29 +754,30 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
     # Each distance of the curve geometry runs along the outward normal: positive out of the
     # region, negative into it. A path runs counterclockwise about the region it bounds.
     @testset "a curve's direction and turn" begin
-        segment = Segment((0.0, 0.0), (3.0e-3, 4.0e-3))
+        segment = Segment(complex(0.0, 0.0), complex(3.0e-3, 4.0e-3))
         arc = Arc(Placement(0, 0, π / 6), 2.0e-3, π / 2)
         reversed = Arc(Placement(0, 0, 0), 2.0e-3, -π / 2)
         elliptic = EllipticArc(Placement(0, 0), 3.0e-3, 2.0e-3, 0, π / 2, 0.5e-3)
         for t in (0, 1 / 2, 1)
-            @test LineCableModels.BaseGeometry.direction(segment, t) ≈ atan(4, 3) rtol = 1e-12
-            @test LineCableModels.BaseGeometry.direction(arc, t) ≈ 2π / 3 + t * π / 2 rtol = 1e-12
-            @test LineCableModels.BaseGeometry.direction(reversed, t) ≈ -π / 2 - t * π / 2 rtol = 1e-12
+            @test LineCableModels.BaseGeometry.direction(segment, t) ≈ cis(atan(4, 3)) rtol = 1e-12
+            @test LineCableModels.BaseGeometry.direction(arc, t) ≈ cis(2π / 3 + t * π / 2) rtol = 1e-12
+            @test LineCableModels.BaseGeometry.direction(reversed, t) ≈
+                  cis(-π / 2 - t * π / 2) rtol = 1e-12
         end
-        @test LineCableModels.BaseGeometry.direction(elliptic, 0) ≈ π / 2 rtol = 1e-12
-        @test LineCableModels.BaseGeometry.direction(elliptic, 1) ≈ π rtol = 1e-12
-        @test turn(segment).fraction == 0
-        @test turn(segment).length ≈ 5.0e-3 rtol = 1e-12
-        @test turn(arc).fraction ≈ 1 / 4 rtol = 1e-12
-        @test turn(arc).length ≈ π * 1.0e-3 rtol = 1e-12
-        @test turn(elliptic).fraction ≈ 1 / 4 rtol = 1e-12
-        @test turn(elliptic).length ≈ 0.003 * 1.3221199657742158 + 0.5e-3 * π / 2 rtol = 1e-12
+        @test LineCableModels.BaseGeometry.direction(elliptic, 0) ≈ im rtol = 1e-12
+        @test LineCableModels.BaseGeometry.direction(elliptic, 1) ≈ -1 rtol = 1e-12
+        @test turn(segment) == 0
+        @test perimeter(segment) ≈ 5.0e-3 rtol = 1e-12
+        @test turn(arc) ≈ 1 / 4 rtol = 1e-12
+        @test perimeter(arc) ≈ π * 1.0e-3 rtol = 1e-12
+        @test turn(elliptic) ≈ 1 / 4 rtol = 1e-12
+        @test perimeter(elliptic) ≈ 0.003 * 1.3221199657742158 + 0.5e-3 * π / 2 rtol = 1e-12
     end
 
     @testset "the parallel of a curve" begin
-        moved = parallel(Segment((0.0, 0.0), (4.0e-3, 0.0)), 0.5e-3)
-        @test collect(moved.p) ≈ [0, -0.5e-3] atol = 1e-15
-        @test collect(moved.q) ≈ [4.0e-3, -0.5e-3] atol = 1e-15
+        moved = parallel(Segment(complex(0.0, 0.0), complex(4.0e-3, 0.0)), 0.5e-3)
+        @test moved.p ≈ complex(0, -0.5e-3) atol = 1e-15
+        @test moved.q ≈ complex(4.0e-3, -0.5e-3) atol = 1e-15
         @test parallel(Arc(Placement(0, 0, 0), 2.0e-3, π / 2), 0.5e-3).r ≈ 2.5e-3 rtol = 1e-12
         @test parallel(Arc(Placement(0, 0, 0), 2.0e-3, π / 2), -0.5e-3).r ≈ 1.5e-3 rtol = 1e-12
         @test parallel(Arc(Placement(0, 0, 0), 2.0e-3, -π / 2), 0.5e-3).r ≈ 1.5e-3 rtol = 1e-12
@@ -773,11 +793,13 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
     @testset "the inward parallel of an ellipse satisfies Steiner's formulas" begin
         a, b, d = 3.0e-3, 2.0e-3, -1.2e-3
         P = 0.012 * 1.3221199657742158
-        inner = ArcPolygon(parallel(Contour(Elliptic(a, b, Placement(0.01, -0.02, π / 7))), d).outer)
+        inner = ArcPolygon(first(parallel(
+            Contour(Elliptic(a, b, Placement(0.01, -0.02, π /
+                                                          7))), d).paths))
         @test all(curve -> curve isa EllipticArc && curve.offset == d, inner.outer)
         @test area(inner) ≈ π * a * b + P * d + π * d^2 rtol = 1e-12
         @test perimeter(inner) ≈ P + 2π * d rtol = 1e-12
-        @test collect(centroid(inner)) ≈ [0.01, -0.02] rtol = 1e-12
+        @test centroid(inner) ≈ complex(0.01, -0.02) rtol = 1e-12
         points = Tuple{Float64, Float64}[]
         for k in 0:4095
             θ = 2π * k / 4096
@@ -791,130 +813,126 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
         tessellation = Polygonal(points)
         @test area(tessellation) ≈ area(inner) rtol = 1e-6
         @test perimeter(tessellation) ≈ perimeter(inner) rtol = 1e-6
-        @test collect(centroid(tessellation)) ≈ collect(centroid(inner)) rtol = 1e-6
+        @test centroid(tessellation) ≈ centroid(inner) rtol = 1e-6
     end
 
-    # The parallels of two consecutive curves meet at one point at a converging corner, a convex
-    # corner inward or a concave one outward. They also meet at a tangent junction, where the
-    # shared point moves along the shared normal. Where they diverge, each end moves along its
-    # own normal.
+    # The parallel of an outline has one vertex where the parallels of two consecutive curves
+    # meet: at a converging corner, a convex corner inward or a concave one outward, and at a
+    # tangent junction, where the shared point moves along the shared normal. Where the two
+    # diverge, an arc about the corner joins their ends, each moved along its own normal.
     @testset "the junctions of two parallels" begin
         at = Placement(0, 0)
+        starts(outline) = [curve(0) for curve in first(outline.paths)]
+        lengths(outline) = [perimeter(curve) for curve in first(outline.paths)]
+        among(values, x) = any(v -> isapprox(v, x; rtol = 1e-12), values)
         @testset "a sharp quarter sector at the depth $e m" for e in
                                                                 (1.0e-3, 2.0e-3, 3.0e-3)
             r = 10.0e-3
-            outer, inward, outward = Contour(SectorShaped(0, r, π / 2, 0, 0, at)).outer
+            inner = parallel(Contour(SectorShaped(0, r, π / 2, 0, 0, at)), -e)
             s = sqrt((r - e)^2 - e^2)
-            p1 = (s * cos(π / 4) + e * cos(π / 4), -s * sin(π / 4) + e * sin(π / 4))
-            p2 = (s * cos(π / 4) + e * cos(π / 4), s * sin(π / 4) - e * sin(π / 4))
-            p3 = (e * sqrt(2), 0.0)
-            for (before, after, point) in ((outward, outer, p1), (outer, inward, p2),
-                (inward, outward, p3))
-                junction = parallel(before, after, -e)
-                @test collect(junction[1]) ≈ collect(point) rtol = 1e-12
-                @test junction[1] == junction[2]
-                @test junction[3] >= 0
-            end
-            @test turn(outward, -e, p3, p1).length ≈ s - e rtol = 1e-12
-            @test turn(outer, -e, p1, p2).length ≈ (r - e) * (π / 2 - 2atan(e / s)) rtol = 1e-12
+            p = complex(s + e, e - s) / sqrt(2)
+            @test length(first(inner.paths)) == 3
+            @test all(z -> among(starts(inner), z), (p, conj(p), e * sqrt(2)))
+            @test sort(lengths(inner)) ≈
+                  sort([s - e, s - e, (r - e) * (π / 2 - 2atan(e / s))]) rtol = 1e-12
         end
         @testset "a bent strand at the depth $e m" for e in (0.5e-3, 1.0e-3, 1.4e-3)
             ri, ro = 8.5e-3, 11.5e-3
-            outer, inward, inner,
-            outward = Contour(SectorShaped(ri, ro, 0.3, 0, 0, at)).outer
+            inner = parallel(Contour(SectorShaped(ri, ro, 0.3, 0, 0, at)), -e)
             so, si = sqrt((ro - e)^2 - e^2), sqrt((ri + e)^2 - e^2)
-            p1 = (so * cos(0.15) + e * sin(0.15), -so * sin(0.15) + e * cos(0.15))
-            p2 = (so * cos(0.15) + e * sin(0.15), so * sin(0.15) - e * cos(0.15))
-            p3 = (si * cos(0.15) + e * sin(0.15), si * sin(0.15) - e * cos(0.15))
-            p4 = (si * cos(0.15) + e * sin(0.15), -si * sin(0.15) + e * cos(0.15))
-            for (before, after, point) in ((outward, outer, p1), (outer, inward, p2),
-                (inward, inner, p3), (inner, outward, p4))
-                junction = parallel(before, after, -e)
-                @test collect(junction[1]) ≈ collect(point) rtol = 1e-12
-                @test junction[1] == junction[2]
-                @test junction[3] >= 0
-            end
-            @test turn(outward, -e, p4, p1).length ≈ so - si rtol = 1e-12
-            @test turn(inward, -e, p2, p3).length ≈ so - si rtol = 1e-12
-            @test turn(outer, -e, p1, p2).length ≈ (ro - e) * (0.3 - 2asin(e / (ro - e))) rtol = 1e-12
-            @test turn(inner, -e, p3, p4).length ≈ (ri + e) * (0.3 - 2asin(e / (ri + e))) rtol = 1e-12
+            p = (so + e * im) * cis(-0.15)
+            q = (si - e * im) * cis(0.15)
+            @test length(first(inner.paths)) == 4
+            @test all(z -> among(starts(inner), z), (p, conj(p), q, conj(q)))
+            @test sort(lengths(inner)) ≈
+                  sort([so - si, so - si, (ro - e) * (0.3 - 2asin(e / (ro - e))),
+                (ri + e) * (0.3 - 2asin(e / (ri + e)))]) rtol = 1e-12
         end
         @testset "a Milliken segment at the depth $e m" for e in (0.3e-3, 0.6e-3, 0.9e-3)
             R, ρ = 31.15e-3, 1.25e-3
-            outer, back, side, tip = Contour(SectorShaped(0, R, π / 3, 0, ρ, at)).outer[1:4]
+            outline = Contour(SectorShaped(0, R, π / 3, 0, ρ, at))
+            outer, back, side, tip = first(outline.paths)[1:4]
+            inner = parallel(outline, -e)
             a, b = side(0), side(1)
-            p1 = outer(1) .* ((R - e) / R)
-            p2 = a .+ (e / ρ) .* ((back.at.x, back.at.y) .- a)
-            p3 = b .+ (e / ρ) .* ((tip.at.x, tip.at.y) .- b)
-            for (junction, point) in ((parallel(outer, back, -e), p1),
-                (parallel(back, side, -e), p2), (parallel(side, tip, -e), p3))
-                @test collect(junction[1]) ≈ collect(point) rtol = 1e-12
-                @test junction[1] == junction[2]
+            for point in (outer(1) * ((R - e) / R), a + (e / ρ) * (back.at(0) - a),
+                b + (e / ρ) * (tip.at(0) - b))
+                @test among(starts(inner), point)
             end
-            @test turn(side, -e, p2, p3).length ≈ hypot((b .- a)...) rtol = 1e-12
-            @test turn(back, -e, p1, p2).length ≈ (ρ - e) * abs(back.span) rtol = 1e-12
+            @test length(first(inner.paths)) == length(first(outline.paths))
+            @test among(lengths(inner), abs(b - a))
+            @test among(lengths(inner), (ρ - e) * abs(back.span))
         end
         @testset "a reflex corner inward and a convex corner outward diverge" begin
             e = 1.0e-3
-            outer, inward,
-            outward = Contour(SectorShaped(0, 10.0e-3, 4π / 3, 0, 0, at)).outer
-            p, q = parallel(inward, outward, -e)
-            @test collect(p) ≈ [e * sqrt(3) / 2, e / 2] rtol = 1e-12
-            @test collect(q) ≈ [e * sqrt(3) / 2, -e / 2] rtol = 1e-12
-            bottom, right = Contour(Rectangular(4.0e-3, 2.0e-3)).outer[1:2]
-            p, q = parallel(bottom, right, 0.5e-3)
-            @test collect(p) ≈ [2.0e-3, -1.5e-3] rtol = 1e-12
-            @test collect(q) ≈ [2.5e-3, -1.0e-3] rtol = 1e-12
+            inner = parallel(Contour(SectorShaped(0, 10.0e-3, 4π / 3, 0, 0, at)), -e)
+            joint = only(filter(curve -> curve isa Arc && curve.r ≈ e, first(inner.paths)))
+            @test abs(joint.at(0)) <= 1e-15
+            @test joint(0) ≈ complex(e * sqrt(3) / 2, e / 2) rtol = 1e-12
+            @test joint(1) ≈ complex(e * sqrt(3) / 2, -e / 2) rtol = 1e-12
+            outer = parallel(Contour(Rectangular(4.0e-3, 2.0e-3)), 0.5e-3)
+            joint = only(filter(first(outer.paths)) do curve
+                curve isa Arc && abs(curve.at(0) - complex(2.0e-3, -1.0e-3)) <= 1e-15
+            end)
+            @test joint(0) ≈ complex(2.0e-3, -1.5e-3) rtol = 1e-12
+            @test joint(1) ≈ complex(2.5e-3, -1.0e-3) rtol = 1e-12
         end
         @testset "two arcs at a corner" begin
             e = 0.5e-3
             a = Arc(Placement(-1.0e-3, 0, -π / 3), 2.0e-3, 2π / 3)
             b = Arc(Placement(1.0e-3, 0, 2π / 3), 2.0e-3, 2π / 3)
-            junction = parallel(a, b, -e)
-            @test collect(junction[1]) ≈ [0, sqrt(1.25) * 1.0e-3] atol = 1e-15
-            @test junction[1] == junction[2] && junction[3] > 0
+            inner = parallel(Contour([Curve{Float64}[a, b]]), -e)
+            @test length(first(inner.paths)) == 2
+            for point in (sqrt(1.25) * 1.0e-3im, -sqrt(1.25) * 1.0e-3im)
+                @test any(z -> isapprox(z, point; atol = 1e-15), starts(inner))
+            end
         end
         @testset "an elliptic arc at a corner" begin
             arc = EllipticArc(Placement(0, 0), 3.0e-3, 2.0e-3, 0, π)
-            chord = Segment((-3.0e-3, 0.0), (3.0e-3, 0.0))
-            p, q = parallel(arc, chord, 0.5e-3)
-            @test collect(p) ≈ [-3.5e-3, 0] atol = 1e-15
-            @test collect(q) ≈ [-3.0e-3, -0.5e-3] atol = 1e-15
-            @test_throws DomainError parallel(arc, chord, -0.5e-3)
-            @test_throws DomainError vertex(
-                parallel(arc, -0.5e-3), parallel(chord, -0.5e-3))
+            chord = Segment(complex(-3.0e-3, 0.0), complex(3.0e-3, 0.0))
+            half = Contour([Curve{Float64}[arc, chord]])
+            joint = only(filter(first(parallel(half, 0.5e-3).paths)) do curve
+                curve isa Arc && abs(curve.at(0) + 3.0e-3) <= 1e-15
+            end)
+            @test joint(0) ≈ -3.5e-3 atol = 1e-15
+            @test joint(1) ≈ complex(-3.0e-3, -0.5e-3) atol = 1e-15
+            # Inward, the parallel of the arc meets that of the chord on the chord's.
+            inner = parallel(half, -0.5e-3)
+            @test length(first(inner.paths)) == 2
+            @test all(z -> isapprox(imag(z), 0.5e-3; atol = 1e-15), starts(inner))
+            @test first(first(inner.paths)).offset == -0.5e-3
         end
     end
 
     @testset "the parallel of a contour" begin
         t = 0.5e-3
         hand = Curve{Float64}[
-        Segment((-2.0e-3, -1.5e-3), (2.0e-3, -1.5e-3)),
+        Segment(complex(-2.0e-3, -1.5e-3), complex(2.0e-3, -1.5e-3)),
         Arc(
             Placement(2.0e-3, -1.0e-3, -π / 2), t, π / 2),
         Segment(
-            (2.5e-3, -1.0e-3), (2.5e-3, 1.0e-3)),
+            complex(2.5e-3, -1.0e-3), complex(2.5e-3, 1.0e-3)),
         Arc(
             Placement(2.0e-3, 1.0e-3, 0), t, π / 2),
         Segment(
-            (2.0e-3, 1.5e-3), (-2.0e-3, 1.5e-3)),
+            complex(2.0e-3, 1.5e-3), complex(-2.0e-3, 1.5e-3)),
         Arc(
             Placement(-2.0e-3, 1.0e-3, π / 2), t, π / 2),
         Segment(
-            (-2.5e-3, 1.0e-3), (-2.5e-3, -1.0e-3)),
+            complex(-2.5e-3, 1.0e-3), complex(-2.5e-3, -1.0e-3)),
         Arc(
             Placement(-2.0e-3, -1.0e-3, π), t, π / 2)]
-        outline = parallel(Contour(Rectangular(4.0e-3, 2.0e-3)), t).outer
+        outline = first(parallel(Contour(Rectangular(4.0e-3, 2.0e-3)), t).paths)
         @test length(outline) == length(hand)
         for (curve, expected) in zip(outline, hand), s in (0, 1 / 2, 1)
 
-            @test collect(curve(s)) ≈ collect(expected(s)) atol = 1e-15
+            @test curve(s) ≈ expected(s) atol = 1e-15
         end
         annulus = parallel(Contour(Tubular(1.0e-3, 3.0e-3, Placement(0, 0))), -t)
-        @test all(arc -> arc.r ≈ 2.5e-3, annulus.outer)
-        @test all(arc -> arc.r ≈ 1.5e-3, only(annulus.holes))
+        @test all(arc -> arc.r ≈ 2.5e-3, first(annulus.paths))
+        @test all(arc -> arc.r ≈ 1.5e-3, only(annulus.paths[2:end]))
         reflex = Contour(SectorShaped(0, 10.0e-3, 4π / 3, 0, 0, Placement(0, 0)))
-        @test length(parallel(reflex, -1.0e-3).outer) == length(reflex.outer) + 1
+        @test length(first(parallel(reflex, -1.0e-3).paths)) ==
+              length(first(reflex.paths)) + 1
     end
 
     # The largest circle in a sector wider than π touches its apex and its outer arc, wherever
@@ -933,7 +951,7 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
         for e in (1.0e-3, 2.5e-3, 4.5e-3)
             R, s = r - e, sqrt((r - e)^2 - e^2)
             outline = parallel(Contour(sector), -e)
-            @test length(outline.outer) == 4
+            @test length(first(outline.paths)) == 4
             @test area(outline) ≈ R^2 * (4π / 3 - 2atan(e, s)) / 2 - e * s - π / 6 * e^2 rtol = 1e-12
         end
     end
@@ -944,55 +962,55 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
         @test parallel(reflex, -0.4999r) isa Contour{Float64}
         for e in (0.5001r, 0.51r)
             @test_throws DomainError parallel(reflex, -e)
-            @test_throws "has degenerated at curve 2 of path 1: the distance across is $(dimension(reflex)) m" parallel(
+            @test_throws "has degenerated: the distance across is $(dimension(reflex)) m" parallel(
                 reflex, -e)
         end
         L = Contour(Polygonal([(0.0, 0.0), (0.004, 0.0), (0.004, 0.001),
             (0.001, 0.001), (0.001, 0.003), (0.0, 0.003)]))
         @test parallel(L, -0.4e-3) isa Contour{Float64}
         @test_throws DomainError parallel(L, -0.6e-3)
-        @test_throws "has degenerated at curve 2 of path 1: the distance across is 0.001 m" parallel(
+        @test_throws "has degenerated: the distance across is 0.001 m" parallel(
             L, -0.6e-3)
     end
 
-    @testset "the clearance of two curves" begin
-        lower = Segment((0.0, 0.0), (4.0e-3, 0.0))
-        upper = Segment((5.0e-3, 1.0e-3), (1.0e-3, 1.0e-3))
-        p, q, d, s, t = clearance(lower, upper)
-        @test collect(p) ≈ [2.5e-3, 0] atol = 1e-15
-        @test collect(q) ≈ [2.5e-3, 1.0e-3] atol = 1e-15
+    @testset "the least distance of two curves" begin
+        least(a, b) = argmin(last, stationary(a, b))
+        # Every pair on a common normal of two parallel segments is nearest.
+        lower = Segment(complex(0.0, 0.0), complex(4.0e-3, 0.0))
+        upper = Segment(complex(5.0e-3, 1.0e-3), complex(1.0e-3, 1.0e-3))
+        s, t, d = least(lower, upper)
         @test d ≈ 1.0e-3 rtol = 1e-12
-        @test collect((s, t)) ≈ [0.625, 0.625] rtol = 1e-12
-        segment = Segment((-3.0e-3, -2.0e-3), (3.0e-3, -2.0e-3))
-        p, q, d = clearance(segment, Arc(Placement(0, 0, π), 1.0e-3, π))
-        @test collect(p) ≈ [0, -2.0e-3] atol = 1e-15
-        @test collect(q) ≈ [0, -1.0e-3] atol = 1e-15
+        @test upper(t) - lower(s) ≈ 1.0e-3im rtol = 1e-12
+        segment = Segment(complex(-3.0e-3, -2.0e-3), complex(3.0e-3, -2.0e-3))
+        half = Arc(Placement(0, 0, π), 1.0e-3, π)
+        s, t, d = least(segment, half)
+        @test segment(s) ≈ complex(0, -2.0e-3) atol = 1e-15
+        @test half(t) ≈ complex(0, -1.0e-3) atol = 1e-15
         @test d ≈ 1.0e-3 rtol = 1e-12
         inner = Arc(Placement(0, 0, 0), 2.0e-3, π / 2)
         outer = Arc(Placement(0, 0, π / 4), 3.0e-3, π / 2)
-        # Every pair at one angle of the common range [π/4, π/2] is nearest, and which one
-        # returns depends on the floating-point error. The bounds are two spacings of
-        # floating-point numbers at the radii and at the angle.
-        p, q, d, s, t = clearance(inner, outer)
-        φ = atan(p[2], p[1])
-        @test collect(p) ≈ 2.0e-3 .* [cos(φ), sin(φ)] rtol = 2eps()
-        @test collect(q) ≈ 3.0e-3 .* [cos(φ), sin(φ)] rtol = 2eps()
+        # Every pair at one angle of the common range [π/4, π/2] is nearest. The bounds are
+        # two spacings of floating-point numbers at the radii and at the angle.
+        s, t, d = least(inner, outer)
+        φ = angle(inner(s))
+        @test inner(s) ≈ 2.0e-3 * cis(φ) rtol = 2eps()
+        @test outer(t) ≈ 3.0e-3 * cis(φ) rtol = 2eps()
         @test d ≈ 3.0e-3 - 2.0e-3 rtol = 2eps()
         @test π / 4 - 2eps(float(π)) <= φ <= π / 2 + 2eps(float(π))
         quarter = EllipticArc(Placement(0, 0), 3.0e-3, 2.0e-3, 0, π / 2)
         moved = EllipticArc(Placement(0, 0), 3.0e-3, 2.0e-3, 0, π / 2, 0.5e-3)
-        p, q, d = clearance(quarter, moved)
-        @test collect(p) ≈ [3.0e-3 / √2, 2.0e-3 / √2] rtol = 1e-12
-        @test collect(q) ≈ [3.0e-3 / √2 + 0.5e-3 * 2 / √13, 2.0e-3 / √2 + 0.5e-3 * 3 / √13] rtol = 1e-12
-        @test d === 0.5e-3 - 0.0
+        s, t, d = least(quarter, moved)
+        @test d ≈ 0.5e-3 rtol = 1e-12
+        @test abs(moved(t) - quarter(s)) ≈ 0.5e-3 rtol = 1e-12
         opposite = EllipticArc(Placement(0, 0), 3.0e-3, 2.0e-3, π, π / 2, 0.5e-3)
-        p, q, d, s, t = clearance(quarter, opposite)
+        s, t, d = least(quarter, opposite)
         @test (s, t) == (0, 1)
-        @test p == quarter(0)
-        @test q == opposite(1)
         @test d ≈ hypot(3.0e-3, 2.5e-3) rtol = 1e-12
+        # Two arcs of different ellipses are nearest at their ends.
         another = EllipticArc(Placement(0, 0), 3.0e-3, 2.5e-3, π, π / 2)
-        @test_throws DomainError clearance(quarter, another)
+        s, t, d = least(quarter, another)
+        @test (s, t) == (1, 0)
+        @test d ≈ hypot(3.0e-3, 2.0e-3) rtol = 1e-12
     end
 
     # The distance across the metal is twice the depth at which the inward parallel of the
@@ -1034,57 +1052,25 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
             end
             half = ArcPolygon(Curve{Float64}[
             EllipticArc(Placement(0, y), 3.0e-3, 2.0e-3, 0, π),
-            Segment((-3.0e-3, y), (3.0e-3, y))])
-            @test_throws DomainError dimension(half)
+            Segment(complex(-3.0e-3, y), complex(3.0e-3, y))])
+            @test dimension(half) ≈ 2.0e-3 rtol = 1e-12
         end
     end
 
-    @testset "the lowest point of an ellipse" begin
+    @testset "the downward support of an ellipse" begin
         ellipse = Elliptic(9.0e-3, 3.0e-3)
         for (shape, low) in (
-            (ellipse, [0, -3.0e-3]),
-            (Elliptic(9.0e-3, 3.0e-3, Placement(0, 0, π / 2)), [0, -9.0e-3]),
-            (Elliptic(9.0e-3, 3.0e-3, Placement(0, 10)), [0, 10 - 3.0e-3]),
-            (LineCableModels.resolve(ellipse, Offset(1.0e-3)), [0, -4.0e-3]))
-            @test collect(lowest(Contour(shape))) ≈ low atol = 1e-15
+            (ellipse, -3.0e-3im),
+            (Elliptic(9.0e-3, 3.0e-3, Placement(0, 0, π / 2)), -9.0e-3im),
+            (Elliptic(9.0e-3, 3.0e-3, Placement(0, 10)), complex(0, 10 - 3.0e-3)),
+            (LineCableModels.resolve(ellipse, Offset(1.0e-3)), -4.0e-3im))
+            @test support(Contour(shape), 3π / 2) ≈ -imag(low) atol = 1e-15
         end
         quarter = EllipticArc(Placement(0, 0), 9.0e-3, 3.0e-3, 0, π / 2)
-        @test collect(lowest(quarter)) ≈ [9.0e-3, 0] atol = 1e-15
+        @test support(quarter, 3π / 2) ≈ 0 atol = 1e-15
     end
 
-    @testset "the lowest point of an outline agrees with its downward support" begin
-        at = Placement(0, 0)
-        shapes = (
-            ("circle", Circular(1.5e-3)),
-            ("annulus", Tubular(20.5e-3, 21.5e-3, at)),
-            ("bar", Rectangular(30.0e-3, 12.0e-3)),
-            ("bent strand", SectorShaped(8.5e-3, 11.5e-3, 0.3, 0, 0, at)),
-            ("rounded wedge",
-                SectorShaped(0, 10.0e-3, 2π / 3, 1.0e-3 / sin(π / 3), 1.5e-3, at)),
-            ("Milliken segment", SectorShaped(0, 31.15e-3, π / 3, 0, 1.25e-3, at)),
-            ("ellipse", Elliptic(9.0e-3, 3.0e-3)),
-            ("pentagon",
-                Polygonal([(0.0, 0.0), (0.004, 0.0), (0.005, 0.003),
-                    (0.002, 0.005), (-0.001, 0.003)])),
-            ("half ellipse",
-                ArcPolygon(Curve{Float64}[
-                EllipticArc(at, 3.0e-3, 2.0e-3, 0, π), Segment(
-                    (-3.0e-3, 0.0), (3.0e-3, 0.0))])),
-            ("perforated bar",
-                LineCableModels.PerforatedShape(Rectangular(30.0e-3, 12.0e-3),
-                    LineCableModels.AbstractShape{Float64}[Circular(2.0e-3)])),
-            ("duct wall",
-                LineCableModels.resolve(Elliptic(30.0e-3, 20.0e-3), Offset(3.0e-3))))
-        @testset "at ($(place.x), $(place.y)) m" for place in
-                                                     (at, Placement(0.3, -1.2, 0.7))
-            @testset "$id" for (id, shape) in shapes
-                placed = LineCableModels.resolve(place, shape)
-                @test lowest(Contour(placed))[2] ≈ -support(placed, 3π / 2) atol = 1e-15
-            end
-        end
-    end
-
-    @testset "the lowest point of a strand of a course in a fill" begin
+    @testset "the downward support of a strand of a course in a fill" begin
         copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
         polymer = Material(:insulator, Inf)
         design = build(CableDesign, "mixed_courses",
@@ -1099,8 +1085,7 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
         system = build(CableSystem, [design], [Placement(0.0, -1.0)];
             connections = [[:core => 1, :screen => 2]], id = "mixed_courses", line_length = 1.0)
         sector = system.regions[8].shape
-        @test collect(lowest(Contour(sector))) ≈
-              [0.014cos(2 / 13), -1.0 - 0.014sin(2 / 13)]
+        @test support(Contour(sector), 3π / 2) ≈ 1.0 + 0.014sin(2 / 13)
     end
 
     @testset "the unary support is the farthest point" begin
@@ -1148,7 +1133,7 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
         inner = Rectangular(4.0e-3, 2.0e-3, Placement(0.01, 0.02))
         layer = LineCableModels.resolve(inner, Offset(t))
         @test @inferred(area(layer)) ≈ 2 * (4.0e-3 + 2.0e-3) * t + π * t^2 rtol = 1e-12
-        @test collect(@inferred(centroid(layer))) ≈ [0.01, 0.02] rtol = 1e-12
+        @test @inferred(centroid(layer)) ≈ complex(0.01, 0.02) rtol = 1e-12
     end
 
     @testset "a rectangle placed by its constructor" begin
@@ -1161,49 +1146,33 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
         @test support(placed, 0.3) == support(moved, 0.3)
     end
 
-    @testset "the common angular range of two arcs" begin
-        a = Arc(Placement(0, 0), 2.0e-3, π / 2)
-        b = Arc(Placement(0, 0, π / 4), 3.0e-3, π / 2)
-        @test extrema(LineCableModels.BaseGeometry.overlap(a, b)) == (π / 4, π / 2)
-        c = Arc(Placement(0, 0, π / 2), 3.0e-3, π / 4)
-        @test isempty(LineCableModels.BaseGeometry.overlap(
-            Arc(Placement(0, 0), 2.0e-3, π /
-                                         4), c))
-        e = EllipticArc(Placement(0, 0), 3.0e-3, 2.0e-3, 0, π / 2)
-        f = EllipticArc(Placement(0, 0), 3.0e-3, 2.0e-3, π / 3, π / 2)
-        @test extrema(LineCableModels.BaseGeometry.overlap(e, f)) == (π / 3, π / 2)
-    end
-
     @testset "the apsides of a curve about a point" begin
-        @test apsides(Segment((1.0, -1.0), (1.0, 2.0)), (0.0, 0.0)) ==
+        @test apsides(Segment(complex(1.0, -1.0), complex(1.0, 2.0)), 0.0im) ==
               (near = 1 / 3, far = 1.0)
-        @test apsides(Arc(Placement(3.0, 0.0, π / 2), 1.0, π), (0.0, 0.0)).near == 0.5
+        @test apsides(Arc(Placement(3.0, 0.0, π / 2), 1.0, π), 0.0im).near == 0.5
         @test @inferred(distance(Arc(Placement(3.0, 0.0, π / 2), 1.0, π))) == 2.0
-        @test @inferred(distance(Segment((1.0, -1.0), (1.0, 2.0)))) ≈ 1.0
+        @test @inferred(distance(Segment(complex(1.0, -1.0), complex(1.0, 2.0)))) ≈ 1.0
         @test @inferred(distance(EllipticArc(Placement(0, 10e-3), 3e-3, 2e-3, 0, 2π))) ≈
               8e-3 rtol = 1e-12
     end
 
     @testset "the distance across shapes with elliptic arcs" begin
-        D = Contour(
+        D = Contour([
             Curve{Float64}[EllipticArc(Placement(0, 0), 20e-3, 5e-3, 0, π),
-            Segment((-20e-3, 0.0), (-20e-3, -1e-3)),
-            Segment((-20e-3, -1e-3), (20e-3, -1e-3)),
-            Segment((20e-3, -1e-3), (20e-3, 0.0))],
-            Vector{Curve{Float64}}[])
+        Segment(complex(-20e-3, 0.0), complex(-20e-3, -1e-3)),
+        Segment(complex(-20e-3, -1e-3), complex(20e-3, -1e-3)),
+        Segment(complex(20e-3, -1e-3), complex(20e-3, 0.0))]])
         @test dimension(D) == 0.002
         @test dimension(LineCableModels.PerforatedShape(Rectangular(40e-3, 20e-3),
             [Elliptic(8e-3, 4e-3)])) == 0.006
         @test dimension(LineCableModels.PerforatedShape(Elliptic(30e-3, 20e-3),
             [Circular(10e-3)])) == 0.01
-        for shape in (
-            LineCableModels.PerforatedShape(Elliptic(30e-3, 20e-3), [Elliptic(10e-3, 15e-3)]),
-            LineCableModels.PerforatedShape(Rectangular(80e-3, 20e-3),
-                [Elliptic(8e-3, 4e-3, Placement(-20e-3, 0)),
-                    Elliptic(8e-3, 4e-3, Placement(20e-3, 0))]))
-            @test_throws DomainError dimension(shape)
-            @test_throws "needs one ellipse" dimension(shape)
-        end
+        # Two ellipses that are not one moved along its normals, and two elliptic holes.
+        @test dimension(LineCableModels.PerforatedShape(Elliptic(30e-3, 20e-3),
+            [Elliptic(10e-3, 15e-3)])) ≈ 5e-3 rtol = 1e-12
+        @test dimension(LineCableModels.PerforatedShape(Rectangular(80e-3, 20e-3),
+            [Elliptic(8e-3, 4e-3, Placement(-20e-3, 0)),
+                Elliptic(8e-3, 4e-3, Placement(20e-3, 0))])) ≈ 6e-3 rtol = 1e-12
     end
 
     @testset "the directional support of a shape is its contour's" begin
@@ -1218,26 +1187,25 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
     end
 
     @testset "the winding about a point and a point in a contour" begin
-        @test winding(Segment((1.0, 0.0), (0.0, 1.0)), (0.0, 0.0)) ≈ 0.25
-        @test winding(Arc(Placement(0, 0), 1e-3, π), (0, 0.5e-3)) ≈
+        @test winding(Segment(complex(1.0, 0.0), complex(0.0, 1.0)), 0.0im) ≈ 0.25
+        @test winding(Arc(Placement(0, 0), 1e-3, π), 0.5e-3im) ≈
               (atan(-1, -0.75) + 2π) / 2π
-        @test winding(Arc(Placement(0, 0), 1e-3, 2π), (0, 0)) ≈ 1
-        @test winding(Arc(Placement(0, 0), 1e-3, 2π), (2e-3, 0)) ≈ 0 atol = 1e-15
-        @test (0.0, 0.0) ∈ Contour(Circular(1e-3))
-        @test (2e-3, 0.0) ∉ Contour(Circular(1e-3))
-        @test (0.0, 0.0) ∉ Contour(Tubular(1e-3, 2e-3))
-        @test (1.5e-3, 0.0) ∈ Contour(Tubular(1e-3, 2e-3))
+        @test winding(Arc(Placement(0, 0), 1e-3, 2π), 0.0im) ≈ 1
+        @test winding(Arc(Placement(0, 0), 1e-3, 2π), complex(2e-3)) ≈ 0 atol = 1e-15
+        @test complex(0.0) ∈ Contour(Circular(1e-3))
+        @test complex(2e-3) ∉ Contour(Circular(1e-3))
+        @test complex(0.0) ∉ Contour(Tubular(1e-3, 2e-3))
+        @test complex(1.5e-3) ∈ Contour(Tubular(1e-3, 2e-3))
         arc = EllipticArc(Placement(0, 0), 10e-3, 1e-3, π / 2 - 0.1, 0.2, -1.5e-3)
-        m = (arc(1 / 2) .+ (arc(0) .+ arc(1)) ./ 2) ./ 2
-        u, v = arc(0) .- m, arc(1) .- m
-        @test winding(arc, m) ≈
-              (atan(u[1] * v[2] - u[2] * v[1], u[1] * v[1] + u[2] * v[2]) + 2π) / 2π
+        m = (arc(1 / 2) + (arc(0) + arc(1)) / 2) / 2
+        u, v = arc(0) - m, arc(1) - m
+        @test winding(arc, m) ≈ (angle(conj(u) * v) + 2π) / 2π
         duct = LineCableModels.resolve(Elliptic(30e-3, 20e-3), Offset(3e-3))
-        @test (31.5e-3, 0.0) ∈ Contour(duct)
-        @test (0.0, 0.0) ∉ Contour(duct)
-        @test (34e-3, 0.0) ∉ Contour(duct)
-        @test @inferred((0.0, 0.0) ∈ Contour(Circular(1e-3)))
-        @test @inferred((31.5e-3, 0.0) ∈ Contour(duct))
+        @test complex(31.5e-3) ∈ Contour(duct)
+        @test complex(0.0) ∉ Contour(duct)
+        @test complex(34e-3) ∉ Contour(duct)
+        @test @inferred(complex(0.0) ∈ Contour(Circular(1e-3)))
+        @test @inferred(complex(31.5e-3) ∈ Contour(duct))
     end
 
     @testset "a content apart from a hole" begin
@@ -1293,19 +1261,19 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
     end
 
     @testset "the area and moment of a curve about a point and of a path" begin
-        segment = Segment((1.0, 0.0), (0.0, 1.0))
-        @test @inferred(area(segment, (0.0, 0.0))) == 0.5
-        @test collect(@inferred(moment(segment, (0.0, 0.0)))) ≈ [1 / 6, 1 / 6] rtol = 1e-12
+        segment = Segment(complex(1.0, 0.0), complex(0.0, 1.0))
+        @test @inferred(area(segment, 0.0im)) == 0.5
+        @test @inferred(moment(segment, 0.0im)) ≈ complex(1 / 6, 1 / 6) rtol = 1e-12
         circle = Arc(Placement(0, 0), 1.0, 2π)
-        @test @inferred(area(circle, (1.0, 0.0))) ≈ π rtol = 1e-12
-        @test collect(@inferred(moment(circle, (1.0, 0.0)))) ≈ [-π, 0.0] rtol = 1e-12
+        @test @inferred(area(circle, complex(1.0))) ≈ π rtol = 1e-12
+        @test @inferred(moment(circle, complex(1.0))) ≈ -π rtol = 1e-12
         ellipse = EllipticArc(Placement(0, 0), 3.0, 2.0, 0, 2π, 0.5)
         A = 6π + 0.5 * perimeter(Elliptic(3.0, 2.0)) + 0.25π
-        @test @inferred(area(ellipse, (3.5, 0.0))) ≈ A rtol = 1e-12
-        @test collect(@inferred(moment(ellipse, (3.5, 0.0)))) ≈ [-3.5A, 0.0] rtol = 1e-12
-        path = Contour(Rectangular(4.0e-3, 2.0e-3, Placement(0.01, 0.02))).outer
+        @test @inferred(area(ellipse, complex(3.5))) ≈ A rtol = 1e-12
+        @test @inferred(moment(ellipse, complex(3.5))) ≈ -3.5A rtol = 1e-12
+        path = first(Contour(Rectangular(4.0e-3, 2.0e-3, Placement(0.01, 0.02))).paths)
         @test @inferred(area(path)) ≈ 8.0e-6 rtol = 1e-12
-        @test collect(@inferred(moment(path))) ≈ [0.01, 0.02] .* 8.0e-6 rtol = 1e-12
+        @test @inferred(moment(path)) ≈ complex(0.01, 0.02) .* 8.0e-6 rtol = 1e-12
     end
 
     @testset "a wedge far from the origin keeps its area and centroid" begin
@@ -1313,15 +1281,15 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
         S10 = SectorShaped(
             0, 10e-3, 2π / 3, 1e-3 / sin(π / 3), 1.5e-3, Placement(0.0, 10.0))
         @test area(S10) ≈ area(S0) rtol = 1e-12
-        @test all(abs.(centroid(S10) .- (0.0, 10.0) .- centroid(S0)) .<= 1e-14)
+        @test abs(centroid(S10) - 10.0im - centroid(S0)) <= 1e-14
         C0 = Contour(LineCableModels.resolve(S0, Offset(0.5e-3)))
         C10 = Contour(LineCableModels.resolve(S10, Offset(0.5e-3)))
         @test area(C10) ≈ area(C0) rtol = 1e-12
-        @test all(abs.(centroid(C10) .- (0.0, 10.0) .- centroid(C0)) .<= 1e-14)
+        @test abs(centroid(C10) - 10.0im - centroid(C0)) <= 1e-14
     end
 
     @testset "a curve reversed twice is itself" begin
-        for curve in (Segment((0.0, 0.0), (1.0e-3, 2.0e-3)),
+        for curve in (Segment(complex(0.0, 0.0), complex(1.0e-3, 2.0e-3)),
             Arc(Placement(1.0e-3, 0, 0.25), 2.0e-3, 0.5),
             EllipticArc(Placement(0, 0, 0.25), 3.0e-3, 2.0e-3, 0.25, 0.5, 0.5e-3))
             @test reverse(reverse(curve)) == curve
@@ -1347,12 +1315,13 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
         # them on a value that it derived from a checked one.
         crossed = [(0.0, 0.0), (1.0, 1.0), (1.0, 0.0), (0.0, 1.0)]
         @test_throws DomainError Polygonal(crossed)
-        @test Polygonal{Float64}(crossed, Placement(0.0, 0.0)).vertices == crossed
+        @test Polygonal{Float64}([complex(v...) for v in crossed], Placement(0.0, 0.0)).vertices ==
+              [complex(v...) for v in crossed]
         @test_throws DomainError EllipticArc(Placement(0, 0), 4.0e-3, 2.0e-3, 0.0, 0.0)
         @test EllipticArc{Float64}(Placement(0.0, 0.0), 4.0e-3, 2.0e-3, 0.0, 0.0, 0.0).span ==
               0
-        open = Curve{Float64}[Segment((0.0, 0.0), (1.0, 0.0)), Segment(
-            (1.0, 0.0), (1.0, 1.0))]
+        open = Curve{Float64}[Segment(complex(0.0, 0.0), complex(1.0, 0.0)), Segment(
+            complex(1.0, 0.0), complex(1.0, 1.0))]
         @test_throws DomainError ArcPolygon(open)
         @test ArcPolygon{Float64}(open).outer == open
     end

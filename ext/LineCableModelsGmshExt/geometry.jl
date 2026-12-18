@@ -9,12 +9,12 @@ $(TYPEDFIELDS)
 struct Geometry{M <: FieldModel}
     "Model that supplies the regions, materials, placements, and point scale."
     model::M
-    "Drawn coordinate pairs \\[m\\] and their Gmsh point tags."
-    points::Dict{NTuple{2, Float64}, Int}
+    "Drawn points \\[m\\] and their Gmsh point tags."
+    points::Dict{ComplexF64, Int}
     "Gmsh point tags and their registered coordinates \\[m\\]."
-    positions::Dict{Int, NTuple{2, Float64}}
-    "Registered coordinate pairs \\[m\\], drawn or cut, in cells of side `model.scale` \\[m\\]."
-    buckets::Dict{NTuple{2, Int}, Vector{NTuple{2, Float64}}}
+    positions::Dict{Int, ComplexF64}
+    "Registered points \\[m\\], drawn or cut, in cells of side `model.scale` \\[m\\]."
+    buckets::Dict{NTuple{2, Int}, Vector{ComplexF64}}
     "Sorted endpoint tags and their Gmsh line tags."
     lines::Dict{NTuple{2, Int}, Int}
     "Circle centers and radii \\[m\\], sorted endpoint tags, and Gmsh arc tags."
@@ -30,9 +30,9 @@ struct Geometry{M <: FieldModel}
     "Start angles and signed spans \\[rad\\] of the arcs cut on each circle, keyed by center and radius in \\[m\\]."
     spans::Dict{NTuple{3, Float64}, Vector{NTuple{2, Float64}}}
     "Coordinates in \\[m\\] of contacts, keyed by circle and angle in \\[rad\\]."
-    contacts::Dict{Tuple{NTuple{3, Float64}, Float64}, NTuple{2, Float64}}
+    contacts::Dict{Tuple{NTuple{3, Float64}, Float64}, ComplexF64}
     "Counterclockwise and clockwise loop tags and oriented curves, keyed by unsigned tags."
-    loops::Dict{Vector{Int}, @NamedTuple{ccw::Int, cw::Int, curves::Vector{Int}}}
+    loops::Dict{Vector{Int}, @NamedTuple{loop::Int, curves::Vector{Int}}}
     "Plane surface tags of each region in system order."
     surfaces::Vector{Vector{Int}}
     "Annular patch tags, region indices, and angular fractions \\[dimensionless\\]."
@@ -41,8 +41,8 @@ struct Geometry{M <: FieldModel}
     "The strips of the conductors and the depth of each \\[m\\]."
     strips::Vector{@NamedTuple{region::Int, surface::Int, curves::NTuple{2, Vector{Int}},
         spokes::NTuple{2, Int}, corners::NTuple{4, Int}, depth::Float64}}
-    "Counterclockwise and clockwise outline loops and oriented curves of each cable."
-    outlines::Vector{@NamedTuple{ccw::Int, cw::Int, curves::Vector{Int}}}
+    "Outline loop and oriented curves of each cable, counterclockwise."
+    outlines::Vector{@NamedTuple{loop::Int, curves::Vector{Int}}}
     "Clockwise curve lists of the holes in each medium's main face."
     holes::@NamedTuple{air::Vector{Vector{Int}}, earth::Vector{Vector{Int}}}
     "Plane surface tags of the enclosed pockets of each medium."
@@ -64,7 +64,7 @@ struct Geometry{M <: FieldModel}
     point of the metal of the terminal nearest to where it enters, or there when that point
     is on the metal.
     """
-    targets::Vector{Vector{NTuple{2, Float64}}}
+    targets::Vector{Vector{ComplexF64}}
     "Segments per turn of the circle rule, for curves drawn through points \\[dimensionless\\]."
     segments::Int
 end
@@ -78,9 +78,9 @@ for curves drawn through points.
 """
 function Geometry(model::FieldModel, options::ComputationOptions{GmshBackend})
     return Geometry(model,
-        Dict{NTuple{2, Float64}, Int}(),
-        Dict{Int, NTuple{2, Float64}}(),
-        Dict{NTuple{2, Int}, Vector{NTuple{2, Float64}}}(),
+        Dict{ComplexF64, Int}(),
+        Dict{Int, ComplexF64}(),
+        Dict{NTuple{2, Int}, Vector{ComplexF64}}(),
         Dict{NTuple{2, Int}, Int}(),
         Dict{Tuple{NTuple{3, Float64}, NTuple{2, Int}}, Int}(),
         Dict{Tuple{NTuple{6, Float64}, NTuple{2, Int}}, Int}(),
@@ -88,17 +88,17 @@ function Geometry(model::FieldModel, options::ComputationOptions{GmshBackend})
         Dict{Int, Curve{Float64}}(),
         Dict{NTuple{3, Float64}, Vector{Float64}}(),
         Dict{NTuple{3, Float64}, Vector{NTuple{2, Float64}}}(),
-        Dict{Tuple{NTuple{3, Float64}, Float64}, NTuple{2, Float64}}(),
-        Dict{Vector{Int}, @NamedTuple{ccw::Int, cw::Int, curves::Vector{Int}}}(),
+        Dict{Tuple{NTuple{3, Float64}, Float64}, ComplexF64}(),
+        Dict{Vector{Int}, @NamedTuple{loop::Int, curves::Vector{Int}}}(),
         [Int[] for _ in model.problem.system.regions],
         @NamedTuple{region::Int, surface::Int, arcs::NTuple{2, Int},
             spokes::NTuple{2, Int}, corners::NTuple{4, Int}, fraction::Float64}[],
         @NamedTuple{region::Int, surface::Int, curves::NTuple{2, Vector{Int}},
             spokes::NTuple{2, Int}, corners::NTuple{4, Int}, depth::Float64}[],
-        @NamedTuple{ccw::Int, cw::Int, curves::Vector{Int}}[],
+        @NamedTuple{loop::Int, curves::Vector{Int}}[],
         (air = Vector{Int}[], earth = Vector{Int}[]),
         (air = Int[], earth = Int[]),
-        Vector{NTuple{2, Float64}}[],
+        Vector{ComplexF64}[],
         segments(options.overrides.ConductorGeometryTolerance))
 end
 
@@ -115,23 +115,23 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Return the drawn coordinate pair within 64 machine spacings of `xy` \\[m\\], or its
-rounded key. The spacing uses the largest absolute coordinate, with a minimum scale of 1 m.
+Return the drawn point within 64 machine spacings of `z` \\[m\\], or its
+rounded coordinates. The spacing uses the largest absolute coordinate, with a minimum scale of 1 m.
 """
-function key(geometry::Geometry, xy::Tuple{Real, Real})
-    pair = key(xy...)
+function key(geometry::Geometry, z::Complex)
+    pair = complex(key(reim(z)...)...)
     haskey(geometry.points, pair) && return pair
-    tolerance = 64eps(max(abs(Float64(xy[1])), abs(Float64(xy[2])), 1.0))
+    tolerance = 64eps(max(abs(Float64(real(z))), abs(Float64(imag(z))), 1.0))
     scale = geometry.model.scale
     for x in
-        floor(Int, (pair[1] - tolerance) / scale):floor(Int, (pair[1] + tolerance) / scale),
+        floor(Int, (real(pair) - tolerance) / scale):floor(Int, (real(pair) + tolerance) / scale),
         y in
-        floor(Int, (pair[2] - tolerance) / scale):floor(Int, (pair[2] + tolerance) / scale)
+        floor(Int, (imag(pair) - tolerance) / scale):floor(Int, (imag(pair) + tolerance) / scale)
 
         for stored in get(geometry.buckets, (x, y), ())
             haskey(geometry.points, stored) || continue
-            abs(stored[1] - pair[1]) <= tolerance &&
-                abs(stored[2] - pair[2]) <= tolerance && return stored
+            abs(real(stored - pair)) <= tolerance &&
+                abs(imag(stored - pair)) <= tolerance && return stored
         end
     end
     return pair
@@ -156,17 +156,17 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Return the Gmsh point tag at `xy` \\[m\\]. Reuse a drawn coordinate pair when it
+Return the Gmsh point tag at `z` \\[m\\]. Reuse a drawn coordinate pair when it
 matches. New points use `geometry.model.scale` \\[m\\] as their provisional mesh size.
 """
-function point!(geometry::Geometry, xy::Tuple{Real, Real})
-    pair = key(geometry, xy)
+function point!(geometry::Geometry, z::Complex)
+    pair = key(geometry, z)
     return get!(geometry.points, pair) do
         scale = geometry.model.scale
-        cell = (floor(Int, pair[1] / scale), floor(Int, pair[2] / scale))
-        stored = get!(Vector{NTuple{2, Float64}}, geometry.buckets, cell)
+        cell = floor.(Int, reim(pair) ./ scale)
+        stored = get!(Vector{ComplexF64}, geometry.buckets, cell)
         pair in stored || push!(stored, pair)
-        tag = gmsh.model.geo.addPoint(pair[1], pair[2], 0.0, Float64(scale))
+        tag = gmsh.model.geo.addPoint(reim(pair)..., 0.0, Float64(scale))
         geometry.positions[tag] = pair
         return tag
     end
@@ -183,25 +183,25 @@ sorted endpoint pair.
 function draw(geometry::Geometry, segment::Segment)
     a, b = segment(0), segment(1)
     p, q = point!(geometry, a), point!(geometry, b)
-    dx, dy = b[1] - a[1], b[2] - a[2]
-    distance = hypot(dx, dy)
-    tolerance = 64eps(max(abs(a[1]), abs(a[2]), abs(b[1]), abs(b[2]), 1.0))
+    chord = b - a
+    distance = abs(chord)
+    tolerance = 64eps(max(abs.(reim(a))..., abs.(reim(b))..., 1.0))
     ordered = Tuple{Float64, Int}[(0.0, p), (1.0, q)]
     scale = geometry.model.scale
-    x_bins = range(floor(Int, (min(a[1], b[1]) - tolerance) / scale),
-        floor(Int, (max(a[1], b[1]) + tolerance) / scale))
-    y_bins = range(floor(Int, (min(a[2], b[2]) - tolerance) / scale),
-        floor(Int, (max(a[2], b[2]) + tolerance) / scale))
+    x_bins = range(floor(Int, (min(real(a), real(b)) - tolerance) / scale),
+        floor(Int, (max(real(a), real(b)) + tolerance) / scale))
+    y_bins = range(floor(Int, (min(imag(a), imag(b)) - tolerance) / scale),
+        floor(Int, (max(imag(a), imag(b)) + tolerance) / scale))
     bins = length(x_bins) <= length(geometry.buckets) ÷ length(y_bins) ?
            Iterators.product(x_bins, y_bins) : keys(geometry.buckets)
     for (x, y) in bins
         x in x_bins && y in y_bins || continue
-        for xy in get(geometry.buckets, (x, y), ())
-            px, py = xy[1] - a[1], xy[2] - a[2]
-            t = (px * dx + py * dy) / distance^2
+        for z in get(geometry.buckets, (x, y), ())
+            along, across = reim(conj(chord) * (z - a))
+            t = along / distance^2
             tolerance / distance < t < 1 - tolerance / distance || continue
-            abs(px * dy - py * dx) <= tolerance * distance || continue
-            tag = point!(geometry, xy)
+            abs(across) <= tolerance * distance || continue
+            tag = point!(geometry, z)
             tag in (p, q) && continue
             any(entry -> last(entry) == tag, ordered) && continue
             push!(ordered, (t, tag))
@@ -245,11 +245,11 @@ inside this one, and one of them has an arc beside the piece. The piece stays th
 `curves`.
 """
 function draw(geometry::Geometry, arc::Arc)
-    cx, cy, radius = Float64(arc.at.x), Float64(arc.at.y), Float64(arc.r)
-    circle = Circular(radius, Placement(cx, cy))
+    c, radius = ComplexF64(arc.at(0)), Float64(arc.r)
+    circle = Circular(radius, Placement(c))
     cut!(geometry, circle, arc.at.φ)
     cut!(geometry, circle, arc.at.φ + arc.span)
-    circle_key = key(cx, cy, radius)
+    circle_key = key(reim(c)..., radius)
     sense = sign(Float64(arc.span))
     distance = abs(Float64(arc.span))
     distances = Float64[0.0, distance]
@@ -262,15 +262,15 @@ function draw(geometry::Geometry, arc::Arc)
     end
     sort!(distances)
     angles = Float64(arc.at.φ) .+ sense .* distances
-    center_tag = point!(geometry, (cx, cy))
+    center_tag = point!(geometry, c)
     point_tags = Int[]
     for a in angles
         cosine, sine = cos(a), sin(a)
         isapprox(cosine, 0; rtol = 0, atol = 128eps(Float64)) && (cosine = 0.0)
         isapprox(sine, 0; rtol = 0, atol = 128eps(Float64)) && (sine = 0.0)
-        xy = get(geometry.contacts, (circle_key, key(geometry, circle, a)),
-            (cx + radius * cosine, cy + radius * sine))
-        push!(point_tags, point!(geometry, xy))
+        z = get(geometry.contacts, (circle_key, key(geometry, circle, a)),
+            c + radius * complex(cosine, sine))
+        push!(point_tags, point!(geometry, z))
     end
     tags = Int[]
     for i in 1:(length(point_tags) - 1)
@@ -278,22 +278,23 @@ function draw(geometry::Geometry, arc::Arc)
         p == q && continue
         tag = get!(geometry.arcs, (circle_key, minmax(p, q))) do
             θ = angles[i + 1] - angles[i]
-            chord = radius * abs(θ)^3 <= 3.2e9 * eps(max(abs(cx), abs(cy)) + radius)
+            chord = radius * abs(θ)^3 <= 3.2e9 * eps(maximum(abs, reim(c)) + radius)
             cusps = 0
             for (a, corner, into) in ((angles[i], p, sense), (angles[i + 1], q, -sense))
                 chord || break
                 haskey(geometry.contacts, (circle_key, key(geometry, circle, a))) ||
                     continue
-                x, y = geometry.positions[corner]
+                z = geometry.positions[corner]
                 touching, beside = 0, false
                 for ((qx, qy, s), spans) in geometry.spans
                     (qx, qy, s) == circle_key && continue
-                    abs(hypot(x - qx, y - qy) - s) <= tolerance(s) || continue
-                    other = Circular(s, Placement(qx, qy))
+                    o = complex(qx, qy)
+                    abs(abs(z - o) - s) <= tolerance(s) || continue
+                    other = Circular(s, Placement(o))
                     istangent(circle, other) || istangent(other, circle) || continue
                     touching += 1
-                    chord &= s > radius || hypot(qx - cx, qy - cy) > radius
-                    b = atan(y - qy, x - qx)
+                    chord &= s > radius || abs(o - c) > radius
+                    b = angle(z - o)
                     probe = b + sign(into * cos(a - b)) * abs(θ) * radius / 2s
                     beside |= any(spans) do (φ, span)
                         return mod(sign(span) * (probe - φ), 2π) <= abs(span)
@@ -306,7 +307,7 @@ function draw(geometry::Geometry, arc::Arc)
             native = chord && cusps > 0 ? gmsh.model.geo.addLine(p, q) :
                      gmsh.model.geo.addCircleArc(p, center_tag, q)
             geometry.ends[native] = (p, q)
-            geometry.curves[native] = Arc(Placement(cx, cy, angles[i]), radius, θ)
+            geometry.curves[native] = Arc(Placement(c, angles[i]), radius, θ)
             return native
         end
         push!(tags, (p, q) == geometry.ends[tag] ? tag : -tag)
@@ -317,22 +318,20 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Register the corners of `path` in path order, draw its curves, and return its
-counterclockwise and clockwise Gmsh loops and oriented curves. Coordinates are in
-\\[m\\] and angles in \\[rad\\]. Reuse the loop with the same unsigned curve tags.
+Register the corners of `path` in path order, draw its curves, and return its Gmsh loop
+and oriented curves. Coordinates are in \\[m\\] and angles in \\[rad\\]. Reuse the
+loop with the same oriented curve tags.
 """
 function draw(geometry::Geometry, path::AbstractVector{<:Curve})
     corners = [curve(0)
                for (previous, curve) in zip(circshift(path, 1), path)
                if previous isa Segment || curve isa Segment]
-    for xy in corners
-        point!(geometry, xy)
+    for z in corners
+        point!(geometry, z)
     end
     tags = reduce(vcat, [draw(geometry, curve) for curve in path]; init = Int[])
-    return get!(geometry.loops, sort(abs.(tags))) do
-        ccw = gmsh.model.geo.addCurveLoop(tags)
-        cw = gmsh.model.geo.addCurveLoop(-reverse(tags))
-        return (ccw = ccw, cw = cw, curves = tags)
+    return get!(geometry.loops, sort(tags)) do
+        return (loop = gmsh.model.geo.addCurveLoop(tags), curves = tags)
     end
 end
 
@@ -353,13 +352,13 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Register `a` \\[rad\\] on `circle`. Keep `xy` in \\[m\\] as the exact contact.
+Register `a` \\[rad\\] on `circle`. Keep `z` in \\[m\\] as the exact contact.
 Keep the first contact recorded at the matched break. Return its angle \\[rad\\].
 """
-function cut!(geometry::Geometry, circle::Circular, a::Real, xy::Tuple{Real, Real})
+function cut!(geometry::Geometry, circle::Circular, a::Real, z::Complex)
     stored = cut!(geometry, circle, a)
     get!(geometry.contacts, (key(circle.at.x, circle.at.y, circle.r), stored),
-        (Float64(xy[1]), Float64(xy[2])))
+        ComplexF64(z))
     return stored
 end
 
@@ -431,10 +430,10 @@ share the face comes first. Return `geometry`.
 """
 function cut!(geometry::Geometry, segment::Segment)
     scale = geometry.model.scale
-    for xy in (segment(0), segment(1))
-        pair = key(xy...)
-        cell = (floor(Int, pair[1] / scale), floor(Int, pair[2] / scale))
-        stored = get!(Vector{NTuple{2, Float64}}, geometry.buckets, cell)
+    for z in (segment(0), segment(1))
+        pair = complex(key(reim(z)...)...)
+        cell = floor.(Int, reim(pair) ./ scale)
+        stored = get!(Vector{ComplexF64}, geometry.buckets, cell)
         pair in stored || push!(stored, pair)
     end
     return geometry
@@ -443,12 +442,12 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Cut the circle of `arc` at the angle of the point `xy` \\[m\\] about its center. Where a
+Cut the circle of `arc` at the angle of the point `z` \\[m\\] about its center. Where a
 break lies within `ε` \\[m\\] of that angle along the circle, leave the circle as it is.
 Return `geometry`.
 """
-function cut!(geometry::Geometry, arc::Arc, xy::Tuple{Real, Real}, ε::Real)
-    a = atan(xy[2] - arc.at.y, xy[1] - arc.at.x)
+function cut!(geometry::Geometry, arc::Arc, z::Complex, ε::Real)
+    a = angle(z - arc.at(0))
     breaks = get(geometry.breaks, key(arc.at.x, arc.at.y, arc.r), Float64[])
     any(b -> abs(rem2pi(b - a, RoundNearest)) * arc.r <= ε, breaks) ||
         cut!(geometry, Circular(arc.r, arc.at), a)
@@ -458,12 +457,12 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Register the point of `segment` nearest to `xy` \\[m\\], unless it lies within `ε`
+Register the point of `segment` nearest to `z` \\[m\\], unless it lies within `ε`
 \\[m\\] of an end. `draw` splits the segment there. Return `geometry`.
 """
-function cut!(geometry::Geometry, segment::Segment, xy::Tuple{Real, Real}, ε::Real)
-    p = segment(apsides(segment, xy).near)
-    min(hypot((p .- segment(0))...), hypot((p .- segment(1))...)) > ε &&
+function cut!(geometry::Geometry, segment::Segment, z::Complex, ε::Real)
+    p = segment(apsides(segment, z).near)
+    min(abs(p - segment(0)), abs(p - segment(1))) > ε &&
         cut!(geometry, Segment(p, segment(1)))
     return geometry
 end
@@ -471,9 +470,9 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Return `geometry` unchanged: an elliptic arc has no circle to cut at the point `xy`.
+Return `geometry` unchanged: an elliptic arc has no circle to cut at the point `z`.
 """
-function cut!(geometry::Geometry, ::EllipticArc, xy::Tuple{Real, Real}, ε::Real)
+function cut!(geometry::Geometry, ::EllipticArc, z::Complex, ε::Real)
     return geometry
 end
 
@@ -484,7 +483,7 @@ Cut the circles of every curve in `contour` and register the ends of its segment
 Coordinates and radii are in \\[m\\] and angles in \\[rad\\]. Return `geometry`.
 """
 function cut!(geometry::Geometry, contour::Contour)
-    for path in (contour.outer, contour.holes...), curve in path
+    for path in contour.paths, curve in path
 
         cut!(geometry, curve)
     end
@@ -513,21 +512,21 @@ function cut!(geometry::Geometry, shape::PerforatedShape)
     cut!(geometry, Contour(shape))
     plan = compartments(shape)
     plan === nothing && return geometry
-    cx, cy = plan.center
-    inner = Circular(plan.inner_radius, Placement(cx, cy))
-    outer = Circular(plan.outer_radius, Placement(cx, cy))
+    (; center) = plan
+    inner = Circular(plan.inner_radius, Placement(center))
+    outer = Circular(plan.outer_radius, Placement(center))
     for (a, wire) in zip(plan.angles, plan.holes)
-        outer_xy = Placement(cx, cy, a)((plan.outer_radius, 0.0))
-        inner_xy = Placement(cx, cy, a)((plan.inner_radius, 0.0))
-        cut!(geometry, outer, a, outer_xy)
-        cut!(geometry, inner, a, inner_xy)
-        cut!(geometry, wire, a, outer_xy)
-        cut!(geometry, wire, a + π, inner_xy)
+        far = Placement(center, a)(plan.outer_radius)
+        near = Placement(center, a)(plan.inner_radius)
+        cut!(geometry, outer, a, far)
+        cut!(geometry, inner, a, near)
+        cut!(geometry, wire, a, far)
+        cut!(geometry, wire, a + π, near)
         cut!(geometry, wire, a + π / 2)
         cut!(geometry, wire, a - π / 2)
     end
     for (start, span) in plan.outer_spans
-        cut!(geometry, Arc(Placement(cx, cy, start), plan.outer_radius, span))
+        cut!(geometry, Arc(Placement(center, start), plan.outer_radius, span))
     end
     return geometry
 end
@@ -553,35 +552,32 @@ function cut!(geometry::Geometry)
         cx, cy, r = circles[i]
         for j in (i + 1):length(circles)
             qx, qy, s = circles[j]
-            dx, dy = qx - cx, qy - cy
-            distance = hypot(dx, dy)
+            c, o = complex(cx, cy), complex(qx, qy)
+            distance = abs(o - c)
             distance <= 1e-12 * max(r, s, distance, 1.0) && continue
-            p = Circular(r, Placement(cx, cy))
-            q = Circular(s, Placement(qx, qy))
+            p = Circular(r, Placement(c))
+            q = Circular(s, Placement(o))
             tangent = istangent(p, q) || istangent(q, p)
             tangent || abs(r - s) < distance < r + s || continue
             along = (r^2 - s^2 + distance^2) / (2distance)
             height = tangent ? 0.0 : sqrt(r^2 - along^2)
-            ux, uy = dx / distance, dy / distance
-            bx, by = cx + along * ux, cy + along * uy
-            contacts = tangent ? ((bx, by),) :
-                       ((bx - height * uy, by + height * ux),
-                (bx + height * uy, by - height * ux))
-            for xy in contacts
+            u = (o - c) / distance
+            foot = c + along * u
+            contacts = tangent ? (foot,) : (foot + height * im * u, foot - height * im * u)
+            for z in contacts
                 for circle in (p, q)
-                    a = atan(xy[2] - circle.at.y, xy[1] - circle.at.x)
+                    a = angle(z - circle.at(0))
                     breaks = geometry.breaks[key(circle.at.x, circle.at.y, circle.r)]
                     corner = findfirst(breaks) do stored
                         return 1e-12 < abs(rem2pi(stored - a, RoundNearest)) <=
                                tolerance(circle.r) / circle.r
                     end
                     corner === nothing && continue
-                    xy = (circle.at.x + circle.r * cos(breaks[corner]),
-                        circle.at.y + circle.r * sin(breaks[corner]))
+                    z = circle.at(0) + circle.r * cis(breaks[corner])
                     break
                 end
                 for (circle, other) in ((p, q), (q, p))
-                    a = atan(xy[2] - other.at.y, xy[1] - other.at.x)
+                    a = angle(z - other.at(0))
                     slack = tolerance(other.r) / other.r
                     full = ((0.0, 2π),)
                     spans = get(geometry.spans, key(other.at.x, other.at.y, other.r), full)
@@ -589,8 +585,7 @@ function cut!(geometry::Geometry)
                         return mod(sign(span) * (a - φ) + slack, 2π) <=
                                abs(span) + 2slack
                     end || continue
-                    cut!(geometry, circle,
-                        atan(xy[2] - circle.at.y, xy[1] - circle.at.x), xy)
+                    cut!(geometry, circle, angle(z - circle.at(0)), z)
                 end
             end
         end
@@ -653,7 +648,7 @@ Record the free spans' start angles in the page's frame.
 function compartments(shape::PerforatedShape, outer::Tubular)
     isempty(shape.holes) && return nothing
     iszero(outer.ri) && return nothing
-    center = (Float64(outer.at.x), Float64(outer.at.y))
+    center = ComplexF64(outer.at(0))
     wires = [hole for hole in shape.holes if hole isa Circular]
     cutouts = [hole
                for hole in shape.holes
@@ -668,8 +663,7 @@ function compartments(shape::PerforatedShape, outer::Tubular)
     elseif all(wire -> istangent(wire, rim), wires)
         Float64(outer.ro)
     else
-        hypot(Float64(first(wires).at.x) - center[1],
-            Float64(first(wires).at.y) - center[2]) + Float64(first(wires).r)
+        abs(ComplexF64(first(wires).at(0)) - center) + Float64(first(wires).r)
     end
     contact = Circular(contact_radius, outer.at)
     all(wire -> istangent(wire, contact), wires) || return nothing
@@ -678,8 +672,7 @@ function compartments(shape::PerforatedShape, outer::Tubular)
     φ = Float64(outer.at.φ)
     entries = Tuple{Float64, Circular{Float64}}[]
     for wire in wires
-        dx, dy = Float64(wire.at.x) - center[1], Float64(wire.at.y) - center[2]
-        start = mod(atan(dy, dx) - φ, 2π)
+        start = mod(angle(ComplexF64(wire.at(0)) - center) - φ, 2π)
         isapprox(start, 2π; rtol = 0, atol = 128eps(Float64)) && (start = 0.0)
         push!(entries, (
             start, Circular(Float64(wire.r), convert(Placement{Float64}, wire.at))))
@@ -689,8 +682,7 @@ function compartments(shape::PerforatedShape, outer::Tubular)
                    convert(Placement{Float64}, sector.at)) for sector in cutouts]
     tolerance = 1e-12 * max(Float64(outer.ro), contact_radius, 1.0)
     for sector in sectors
-        isapprox(sector.at.x, center[1]; rtol = 0, atol = tolerance) || return nothing
-        isapprox(sector.at.y, center[2]; rtol = 0, atol = tolerance) || return nothing
+        abs(sector.at(0) - center) <= tolerance || return nothing
         1e-12 < sector.span < 2π - 1e-12 || return nothing
     end
     shell = contact_radius != Float64(outer.ro)
@@ -747,23 +739,22 @@ $(TYPEDSIGNATURES)
 
 Build the plane surfaces of `contour`, whose coordinates and radii are in \\[m\\]
 and angles in \\[rad\\]. If loops share a point, walk their material boundaries.
-Otherwise add plane surfaces with clockwise holes. Return their tags.
+Otherwise add the plane surface of its loops. Return their tags.
 """
 function faces!(geometry::Geometry, contour::Contour)
-    outer = draw(geometry, contour.outer)
-    holes = [draw(geometry, path) for path in contour.holes]
-    isempty(holes) && return Int[gmsh.model.geo.addPlaneSurface([outer.ccw])]
+    drawn = [draw(geometry, path) for path in contour.paths]
+    length(drawn) == 1 && return Int[gmsh.model.geo.addPlaneSurface([only(drawn).loop])]
     seen = Set{Int}()
     touching = false
-    for loop in (outer, holes...)
+    for loop in drawn
         points = Set(p for edge in loop.curves for p in geometry.ends[abs(edge)])
         touching |= any(p -> p in seen, points)
         union!(seen, points)
     end
     if !touching
-        return Int[gmsh.model.geo.addPlaneSurface([outer.ccw; [hole.cw for hole in holes]])]
+        return Int[gmsh.model.geo.addPlaneSurface([loop.loop for loop in drawn])]
     end
-    surfaces, outside = walk!(geometry, (outer.curves, (-hole.curves for hole in holes)...))
+    surfaces, outside = walk!(geometry, [loop.curves for loop in drawn])
     isempty(surfaces) && throw(ArgumentError("FEM material has no positive-area face"))
     isempty(outside) || throw(ArgumentError("uncontained FEM material hole"))
     return surfaces
@@ -790,18 +781,18 @@ function faces!(geometry::Geometry, shape::PerforatedShape)
     plan = compartments(shape)
     plan === nothing && return faces!(geometry, Contour(shape))
     surfaces = Int[]
-    cx, cy = plan.center
+    (; center) = plan
     for i in eachindex(plan.holes)
         j = mod1(i + 1, length(plan.holes))
         a, b = plan.angles[i], plan.angles[j]
         span = mod(b - a, 2π)
         span <= 1e-12 && (span = 2π)
         wire, next_wire = plan.holes[i], plan.holes[j]
-        outer_arc = Arc(Placement(cx, cy, a), plan.outer_radius, span)
-        next_at = Placement(next_wire.at.x, next_wire.at.y, b)
+        outer_arc = Arc(Placement(center, a), plan.outer_radius, span)
+        next_at = Placement(next_wire.at(0), b)
         next_wire_arc = Arc(next_at, next_wire.r, -π)
-        inner_arc = Arc(Placement(cx, cy, b), plan.inner_radius, -span)
-        wire_at = Placement(wire.at.x, wire.at.y, a + π)
+        inner_arc = Arc(Placement(center, b), plan.inner_radius, -span)
+        wire_at = Placement(wire.at(0), a + π)
         wire_arc = Arc(wire_at, wire.r, -π)
         tags = vcat(draw(geometry, outer_arc), draw(geometry, next_wire_arc),
             draw(geometry, inner_arc), draw(geometry, wire_arc))
@@ -812,7 +803,7 @@ function faces!(geometry::Geometry, shape::PerforatedShape)
     end
     for (a, span) in plan.outer_spans
         sector = SectorShaped(plan.outer_radius, plan.shell_outer_radius, span, 0.0, 0.0,
-            Placement(cx, cy, a + span / 2))
+            Placement(center, a + span / 2))
         append!(surfaces, faces!(geometry, Contour(sector)))
     end
     return surfaces
@@ -835,8 +826,7 @@ Return the direction \\[rad\\] of the stored `segment` along oriented `edge`.
 The probe distance `ds` is in \\[m\\].
 """
 function direction(::Geometry, segment::Segment, edge::Int, ds::Real)
-    a, b = segment(0), segment(1)
-    return atan(sign(edge) * (b[2] - a[2]), sign(edge) * (b[1] - a[1]))
+    return angle(sign(edge) * (segment(1) - segment(0)))
 end
 
 """
@@ -848,12 +838,13 @@ to distance `ds` \\[m\\] along its stored `arc`. With sense ``s`` and radius ``r
 """
 function direction(geometry::Geometry, arc::Arc, edge::Int, ds::Real)
     cx, cy, radius = key(arc.at.x, arc.at.y, arc.r)
+    c = complex(cx, cy)
     p, q = geometry.ends[abs(edge)]
     a, b = geometry.positions[p], geometry.positions[q]
-    orientation = sign((a[1] - cx) * (b[2] - cy) - (a[2] - cy) * (b[1] - cx))
-    xy = edge > 0 ? a : b
+    orientation = sign(imag(conj(a - c) * (b - c)))
+    z = edge > 0 ? a : b
     sense = sign(edge) * orientation
-    return atan(sense * (xy[1] - cx), -sense * (xy[2] - cy)) + sense * ds / (2radius)
+    return angle(sense * im * (z - c)) + sense * ds / (2radius)
 end
 
 """
@@ -873,16 +864,14 @@ the parametric angle of the point.
 """
 function direction(geometry::Geometry, arc::EllipticArc, edge::Int, ds::Real)
     p, q = geometry.ends[abs(edge)]
-    xy = geometry.positions[edge > 0 ? p : q]
-    start, finish = arc(0), arc(1)
-    forward = hypot(xy[1] - start[1], xy[2] - start[2]) <=
-              hypot(xy[1] - finish[1], xy[2] - finish[2])
+    z = geometry.positions[edge > 0 ? p : q]
+    forward = abs(z - arc(0)) <= abs(z - arc(1))
     t = forward ? 0 : 1
     θ = arc.φ0 + t * arc.span
     κ₀ = arc.a * arc.b / (arc.a^2 * sin(θ)^2 + arc.b^2 * cos(θ)^2)^(3 / 2)
     κ = κ₀ / (1 + arc.offset * κ₀)
     sense = forward ? sign(arc.span) : -sign(arc.span)
-    return rem2pi(direction(arc, t) + (forward ? 0 : π), RoundNearest) + sense * ds * κ / 2
+    return angle(forward ? direction(arc, t) : -direction(arc, t)) + sense * ds * κ / 2
 end
 
 """
@@ -919,7 +908,7 @@ function walk!(geometry::Geometry, boundaries)
     distances = Dict{Int, Float64}()
     for (p, q) in values(endpoints)
         a, b = geometry.positions[p], geometry.positions[q]
-        ds = hypot(b[1] - a[1], b[2] - a[2]) / 64
+        ds = abs(b - a) / 64
         for tag in (p, q)
             distances[tag] = min(get(distances, tag, Inf), ds)
         end
@@ -956,7 +945,7 @@ function walk!(geometry::Geometry, boundaries)
     end
     areas = area.(paths)
     outers = findall(>(0), areas)
-    contours = Dict(i => Contour(paths[i], Vector{Curve{Float64}}[]) for i in outers)
+    contours = Dict(i => Contour([paths[i]]) for i in outers)
     interiors = Dict(i => Int[] for i in outers)
     outside = Int[]
     for i in findall(<(0), areas)
@@ -985,23 +974,24 @@ arcs, spokes, corners, and fraction of a revolution. Return tags of plane surfac
 """
 function patches!(geometry::Geometry, annulus::Tubular, i::Int)
     contour = Contour(annulus)
-    outer = reduce(vcat, [draw(geometry, curve) for curve in contour.outer]; init = Int[])
-    inner = reduce(vcat, [draw(geometry, curve) for curve in only(contour.holes)]; init = Int[])
+    outer,
+    inner = [reduce(vcat, [draw(geometry, curve) for curve in path]; init = Int[])
+             for path in contour.paths]
     surfaces = Int[]
-    for (oc, ic) in zip(outer, inner)
+    for (oc, ic) in zip(outer, reverse(inner))
         a, b = geometry.ends[abs(oc)]
         p, q = oc > 0 ? (a, b) : (b, a)
         a, b = geometry.ends[abs(ic)]
-        ip, iq = ic > 0 ? (a, b) : (b, a)
+        iq, ip = ic > 0 ? (a, b) : (b, a)
         start_tag = only(draw(geometry, Segment(geometry.positions[ip], geometry.positions[p])))
         stop_tag = only(draw(geometry, Segment(geometry.positions[iq], geometry.positions[q])))
-        loop = gmsh.model.geo.addCurveLoop([oc, -stop_tag, -ic, start_tag])
+        loop = gmsh.model.geo.addCurveLoop([oc, -stop_tag, ic, start_tag])
         surface = gmsh.model.geo.addPlaneSurface([loop])
         push!(geometry.patches,
             (region = i, surface = surface,
                 arcs = (abs(oc), abs(ic)), spokes = (abs(start_tag), abs(stop_tag)),
                 corners = (p, q, iq, ip),
-                fraction = turn(geometry.curves[abs(oc)]).fraction))
+                fraction = turn(geometry.curves[abs(oc)])))
         push!(surfaces, surface)
     end
     return surfaces
@@ -1029,8 +1019,7 @@ and of the core.
 function strips!(geometry::Geometry, shape::AbstractShape, i::Int, depth::Real)
     contour = Contour(shape)
     inner = parallel(contour, -depth)
-    for (path, innerpath) in
-        zip((contour.outer, contour.holes...), (inner.outer, inner.holes...))
+    for (path, innerpath) in zip(contour.paths, inner.paths)
         length(innerpath) > length(path) &&
             throw(DomainError(shape,
                 "region $i has a reflex corner: the inward parallel of its outline " *
@@ -1038,8 +1027,7 @@ function strips!(geometry::Geometry, shape::AbstractShape, i::Int, depth::Real)
     end
     surfaces = Int[]
     loops = Int[]
-    for (k, (path, innerpath)) in
-        enumerate(zip((contour.outer, contour.holes...), (inner.outer, inner.holes...)))
+    for (path, innerpath) in zip(contour.paths, inner.paths)
         tags = Int[]
         for j in eachindex(path)
             outer = draw(geometry, path[j])
@@ -1055,9 +1043,8 @@ function strips!(geometry::Geometry, shape::AbstractShape, i::Int, depth::Real)
             q′ = last(pieces) > 0 ? ends[2] : ends[1]
             s = only(draw(geometry, Segment(geometry.positions[p], geometry.positions[p′])))
             t = only(draw(geometry, Segment(geometry.positions[q], geometry.positions[q′])))
-            loop = k == 1 ? [outer; t; -reverse(pieces); -s] :
-                   [s; pieces; -t; -reverse(outer)]
-            corners = k == 1 ? (p, q, q′, p′) : (p, p′, q′, q)
+            loop = [outer; t; -reverse(pieces); -s]
+            corners = (p, q, q′, p′)
             surface = gmsh.model.geo.addPlaneSurface([gmsh.model.geo.addCurveLoop(loop)])
             push!(geometry.strips,
                 (region = i, surface = surface, curves = (abs.(outer), abs.(pieces)),
@@ -1065,7 +1052,7 @@ function strips!(geometry::Geometry, shape::AbstractShape, i::Int, depth::Real)
             push!(surfaces, surface)
             append!(tags, pieces)
         end
-        push!(loops, gmsh.model.geo.addCurveLoop(k == 1 ? tags : -reverse(tags)))
+        push!(loops, gmsh.model.geo.addCurveLoop(tags))
     end
     push!(surfaces, gmsh.model.geo.addPlaneSurface(loops))
     return surfaces
@@ -1117,12 +1104,12 @@ function build(::Type{Geometry}, model::FieldModel{T},
         own = contours[k]
         x::T = (support(own, 0) - support(own, π)) / 2
         top::T = support(own, π / 2)
-        line = Segment((x, low), (x, top))
+        line = Segment(complex(x, low), complex(x, top))
         ε = tolerance(support(own))
-        crossings = sort!([(line(1)[2], k);
-                           [(line(s)[2], c)
+        crossings = sort!([(imag(line(1)), k);
+                           [(imag(line(s)), c)
                             for (c, outline) in enumerate(contours)
-                            for curve in outline.outer
+                            for curve in first(outline.paths)
                             for (s, _, d) in stationary(line, curve) if d <= ε]])
         heights, cables = NTuple{2, Float64}[], Vector{Int}[]
         for (y, c) in crossings
@@ -1135,27 +1122,27 @@ function build(::Type{Geometry}, model::FieldModel{T},
             end
         end
         middles = [(lo + hi) / 2 for (lo, hi) in heights]
-        vertices = NTuple{2, Float64}[]
+        vertices = ComplexF64[]
         inside = false
         for i in 1:(length(middles) - 1)
-            m = (x, (middles[i] + middles[i + 1]) / 2)
+            m = complex(x, (middles[i] + middles[i + 1]) / 2)
             if m in own
-                inside || push!(vertices, (x, middles[i]))
+                inside || push!(vertices, complex(x, middles[i]))
                 break
             end
             within = any(outline -> m in outline, contours) ||
                      any(c -> any(e -> group[c] == group[e], cables[i + 1]), cables[i])
             within == inside && continue
-            push!(vertices, (x, middles[i]))
+            push!(vertices, complex(x, middles[i]))
             inside = within
         end
         entry = last(vertices)
-        near = argmin(point -> hypot((point .- entry)...),
+        near = argmin(point -> abs(point - entry),
             [curve(apsides(curve, entry).near)
              for i in metal if searchsortedfirst(bounds, i) == k
-             for path in (shapes[i].outer, shapes[i].holes...)
-             for curve in path])::NTuple{2, Float64}
-        push!(vertices, hypot((near .- entry)...) > ε ? near : entry)
+             for path in shapes[i].paths
+             for curve in path])::ComplexF64
+        push!(vertices, abs(near - entry) > ε ? near : entry)
         push!(geometry.targets, vertices)
     end
     # A hole of a passive region drawn as faces floats in the face when no chain of holes in
@@ -1169,14 +1156,14 @@ function build(::Type{Geometry}, model::FieldModel{T},
     for (t, terminal) in enumerate(system.terminals)
         owner[terminal.regions] .= t
     end
-    metals = [(owner[r], first(shapes[r].outer)(0))
+    metals = [(owner[r], first(first(shapes[r].paths))(0))
               for r in eachindex(shapes) if conductor[r]]
-    bridges = Tuple{Int, NTuple{2, Float64}, NTuple{2, Float64}}[]
+    bridges = Tuple{Int, ComplexF64, ComplexF64}[]
     for i in eachindex(shapes)
         (conductor[i] || strips && model.layer[i]) && continue
         contour = shapes[i]
-        isempty(contour.holes) && continue
-        paths = [contour.outer, contour.holes...]
+        paths = contour.paths
+        length(paths) == 1 && continue
         ε = tolerance(support(contour))
         joined = [1]
         for j in joined, k in eachindex(paths)
@@ -1186,20 +1173,19 @@ function build(::Type{Geometry}, model::FieldModel{T},
             any(<=(ε), gaps) && push!(joined, k)
         end
         holds = map(paths) do path
-            inside = Contour(path, Vector{Curve{T}}[])
             return Set(t
-            for (t, xy) in metals
-            if xy in inside ||
-               any(curve -> hypot((curve(apsides(curve, xy).near) .- xy)...) <= ε, path))
+            for (t, z) in metals
+            if winding(path, z) != 0 ||
+               any(curve -> distance(curve, z) <= ε, path))
         end
         reached = reduce(union, holds[joined[2:end]]; init = Set{Int}())
-        o = centroid(Contour(contour.outer, Vector{Curve{Float64}}[]))
+        o = centroid(Contour([first(paths)]))
         reach = 4support(contour)
         for k in 2:length(paths)
             (k in joined || issubset(holds[k], reached)) && continue
-            c = centroid(Contour(paths[k], Vector{Curve{Float64}}[]))
-            u = hypot((c .- o)...) > ε ? (c .- o) ./ hypot((c .- o)...) : (0.0, -1.0)
-            ray = Segment(c, c .+ reach .* u)
+            c = centroid(Contour([paths[k]]))
+            u = abs(c - o) > ε ? sign(c - o) : complex(0.0, -1.0)
+            ray = Segment(c, c + reach * u)
             crossings = [(s, j) for (j, path) in enumerate(paths) for curve in path
                          for (s, _, d) in stationary(ray, curve) if d <= ε]
             leave = maximum(s for (s, j) in crossings if j == k)
@@ -1210,16 +1196,16 @@ function build(::Type{Geometry}, model::FieldModel{T},
     # The measurement line of a terminal enters and leaves the cables at points of their
     # outlines, and a bridge joins two curves of a region. A break of a circle within the
     # `tolerance` of the point along it is that point.
-    ends = [xy for vertices in geometry.targets for xy in vertices[1:(end - 1)]]
+    ends = [z for vertices in geometry.targets for z in vertices[1:(end - 1)]]
     for (_, from, to) in bridges
         push!(ends, from, to)
     end
-    for xy in ends,
+    for z in ends,
         contour in [contours; shapes],
-        path in (contour.outer, contour.holes...), curve in path
+        path in contour.paths, curve in path
         ε = tolerance(support(contour))
-        hypot((curve(apsides(curve, xy).near) .- xy)...) <= ε &&
-            cut!(geometry, curve, xy, ε)
+        distance(curve, z) <= ε &&
+            cut!(geometry, curve, z, ε)
     end
     annuli = findall(model.layer)
     if strips
@@ -1234,7 +1220,7 @@ function build(::Type{Geometry}, model::FieldModel{T},
                                faces!(geometry, region.shape)
     end
     for contour in contours
-        push!(geometry.outlines, draw(geometry, contour.outer))
+        push!(geometry.outlines, draw(geometry, first(contour.paths)))
     end
     for (in_air, holes, pockets) in ((true, geometry.holes.air, geometry.pockets.air),
         (false, geometry.holes.earth, geometry.pockets.earth))
@@ -1255,13 +1241,13 @@ function build(::Type{Geometry}, model::FieldModel{T},
     # contains its middle.
     drawn = map(bridges) do (i, from, to)
         a,
-        b = (argmin(q -> hypot((q .- xy)...), values(geometry.positions))
-        for xy in (from, to))
-        return (i, draw(geometry, Segment(a, b)), (from .+ to) ./ 2)
+        b = (argmin(q -> abs(q - z), values(geometry.positions))
+        for z in (from, to))
+        return (i, draw(geometry, Segment(a, b)), (from + to) / 2)
     end
     gmsh.model.geo.synchronize()
     for (i, tags, middle) in drawn
-        face = only(filter(s -> gmsh.model.isInside(2, s, [middle..., 0.0]) == 1,
+        face = only(filter(s -> gmsh.model.isInside(2, s, [reim(middle)..., 0.0]) == 1,
             geometry.surfaces[i]))
         gmsh.model.mesh.embed(1, abs.(tags), 2, face)
     end
@@ -1584,13 +1570,12 @@ function make_mesh(path::AbstractString, model::FieldModel,
         adjacent = filter(layer -> edge in layer.curves, layers)
         shape = first(adjacent).shape
         p = first(geometry.ends[edge])
-        xy = geometry.positions[p]
-        radius = hypot(xy[1] - shape.at.x, xy[2] - shape.at.y)
+        radius = abs(geometry.positions[p] - shape.at(0))
         thickness = minimum(dimension(layer.shape) for layer in adjacent)
         points = unique(last.(gmsh.model.getBoundary([(1, edge)], false, false, false)))
         cables = [k - 1 for (k, tags) in enumerate(cable_curves) if edge in tags]
         return (radius = radius, thickness = thickness, points = points,
-            cables = cables, fraction = turn(geometry.curves[abs(edge)]).fraction)
+            cables = cables, fraction = turn(geometry.curves[abs(edge)]))
     end
     incident = Dict{Int, Vector{Int}}()
     for ((circle, (p, q)), tag) in geometry.arcs
@@ -1603,15 +1588,15 @@ function make_mesh(path::AbstractString, model::FieldModel,
             N == A && continue
             a = first(geometry.ends[A]) == e ? A : -A
             n = first(geometry.ends[N]) == e ? N : -N
-            ds = turn(geometry.curves[A]).length
+            ds = perimeter(geometry.curves[A])
             δa = direction(geometry, a, ds) - direction(geometry, a, 0)
             δn = direction(geometry, n, ds) - direction(geometry, n, 0)
             Δ = direction(geometry, n, 0) - direction(geometry, a, 0)
             cos(Δ) > 0 && abs(sin(Δ)) <= tolerance(one(sin(Δ))) || continue
             sign(δa) * sign(δn) > 0 || continue
             L, S = abs(δa) < abs(δn) ? (A, N) : (N, A)
-            push!(entries, (L, S, turn(geometry.curves[L]).fraction,
-                turn(geometry.curves[S]).fraction))
+            push!(entries, (L, S, turn(geometry.curves[L]),
+                turn(geometry.curves[S])))
         end
         return entries
     end
@@ -1679,7 +1664,7 @@ function make_mesh(path::AbstractString, model::FieldModel,
             for (name, entries) in
                 (("OuterCurves", strip.curves[1]), ("InnerCurves", strip.curves[2]),
                 ("InnerLengths",
-                    [turn(geometry.curves[c]).length for c in strip.curves[2]]),
+                    [perimeter(geometry.curves[c]) for c in strip.curves[2]]),
                 ("Spokes", strip.spokes), ("Corners", strip.corners))
                 numbers = [@sprintf("%.17g", Float64(number)) for number in entries]
                 println(
@@ -1733,15 +1718,15 @@ function make_mesh(path::AbstractString, model::FieldModel,
         end
         # The point of the CAD at each point of the measurement lines, 0 where there is none.
         for (t, vertices) in enumerate(geometry.targets)
-            tags = map(vertices) do xy
-                tag = argmin(p -> hypot((geometry.positions[p] .- xy)...),
+            tags = map(vertices) do z
+                tag = argmin(p -> abs(geometry.positions[p] - z),
                     collect(keys(geometry.positions)))
-                hypot((geometry.positions[tag] .- xy)...) <= tolerance(model.scale) ?
+                abs(geometry.positions[tag] - z) <= tolerance(model.scale) ?
                 tag : 0
             end
             println(io, "FEMTargetPoints~{", t - 1, "}() = {", join(tags, ", "), "};")
-            for (name, coordinate) in (("FEMTargetX", 1), ("FEMTargetY", 2))
-                numbers = [@sprintf("%.17g", point[coordinate]) for point in vertices]
+            for (name, coordinate) in (("FEMTargetX", real), ("FEMTargetY", imag))
+                numbers = [@sprintf("%.17g", coordinate(point)) for point in vertices]
                 println(io, name, "~{", t - 1, "}() = {", join(numbers, ", "), "};")
             end
         end
@@ -1755,7 +1740,7 @@ function make_mesh(path::AbstractString, model::FieldModel,
                     for surfaces in terminal_surfaces]
         adjacent = Dict{Int, Vector{Tuple{Int, Int, Float64}}}()
         for (edge, (p, q)) in geometry.ends
-            ds = turn(geometry.curves[edge]).length
+            ds = perimeter(geometry.curves[edge])
             push!(get!(adjacent, p, Tuple{Int, Int, Float64}[]), (edge, q, ds))
             push!(get!(adjacent, q, Tuple{Int, Int, Float64}[]), (-edge, p, ds))
         end
@@ -1769,10 +1754,10 @@ function make_mesh(path::AbstractString, model::FieldModel,
             for k in 1:2:(length(vertices) - 1)
                 final = k + 1 == length(vertices)
                 from,
-                to = map(vertices[k:(k + 1)]) do xy
-                    tag = argmin(p -> hypot((geometry.positions[p] .- xy)...),
+                to = map(vertices[k:(k + 1)]) do z
+                    tag = argmin(p -> abs(geometry.positions[p] - z),
                         collect(keys(geometry.positions)))
-                    return hypot((geometry.positions[tag] .- xy)...) <=
+                    return abs(geometry.positions[tag] - z) <=
                            tolerance(model.scale) ? tag : 0
                 end
                 (from == 0 || to == 0 && !final) && throw(ArgumentError(
@@ -1833,7 +1818,7 @@ function make_mesh(path::AbstractString, model::FieldModel,
                 println(io, "FEMStripDepth~{", i - 1, "} = ",
                     @sprintf("%.17g", first(owned).depth), ";")
             end
-            arcs = [turn(geometry.curves[abs(edge)]) for edge in edges]
+            arcs = [geometry.curves[abs(edge)] for edge in edges]
             thicknesses = map(edges) do edge
                 thickness = Inf
                 for layer in layers
@@ -1842,8 +1827,8 @@ function make_mesh(path::AbstractString, model::FieldModel,
                 end
                 return isfinite(thickness) ? thickness : 0.0
             end
-            for (name, entries) in (("ArcLengths", [arc.length for arc in arcs]),
-                ("ArcFractions", [arc.fraction for arc in arcs]),
+            for (name, entries) in (("ArcLengths", [perimeter(arc) for arc in arcs]),
+                ("ArcFractions", [turn(arc) for arc in arcs]),
                 ("LayerThickness", thicknesses),
                 ("Skin", [edge in skins[owner[i]] for edge in edges]),
                 ("BulkSurfaces", setdiff(surfaces, [strip.surface for strip in owned])))
@@ -1875,7 +1860,7 @@ function make_mesh(path::AbstractString, model::FieldModel,
                 "};")
             println(io, "FEMTerminalSkinLength~{", t - 1, "} = ",
                 @sprintf("%.17g",
-                    maximum(turn(geometry.curves[edge]).length for edge in skin)),
+                    maximum(perimeter(geometry.curves[edge]) for edge in skin)),
                 ";")
         end
         for (t, surfaces) in enumerate(terminal_surfaces)
@@ -1913,8 +1898,8 @@ projection on ``α_j``, by [`apsides`](@ref). Angles are in \\[rad\\] and the of
 function draw(geometry::Geometry, arc::EllipticArc)
     tags = Int[]
     n = ceil(Int, abs(arc.span) / (π / 2))
-    center = point!(geometry, (arc.at.x, arc.at.y))
-    major = point!(geometry, arc.at(arc.a >= arc.b ? (arc.a, 0) : (0, arc.b)))
+    center = point!(geometry, arc.at(0))
+    major = point!(geometry, arc.at(arc.a >= arc.b ? arc.a : arc.b * im))
     for k in 0:(n - 1)
         curve = EllipticArc(
             arc.at, arc.a, arc.b, arc.φ0 + k * arc.span / n, arc.span / n, arc.offset)
@@ -1926,12 +1911,15 @@ function draw(geometry::Geometry, arc::EllipticArc)
             if iszero(curve.offset)
                 native = gmsh.model.geo.addEllipseArc(start_tag, center, major, stop_tag)
             else
-                α₁ = direction(curve, 0) - sign(curve.span) * π / 2
-                Δα = sign(curve.span) * 2π * turn(curve).fraction
-                m = max(2, ceil(Int, geometry.segments * turn(curve).fraction))
+                # The tangent turns with the normal: the points where it has turned by j Δα / m.
+                u = direction(curve, 0)
+                Δα = sign(curve.span) * 2π * turn(curve)
+                m = max(2, ceil(Int, geometry.segments * turn(curve)))
                 points = [p]
                 for j in 1:(m - 1)
-                    push!(points, point!(geometry, curve(apsides(curve, α₁ + j * Δα / m).near)))
+                    push!(points, point!(geometry, curve(parameter(curve, u *
+                                                                          cis(j * Δα /
+                                                                              m)))))
                 end
                 push!(points, q)
                 native = gmsh.model.geo.addSpline(curve.span > 0 ? points : reverse(points))

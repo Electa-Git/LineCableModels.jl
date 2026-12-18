@@ -55,8 +55,8 @@
                   [placed.source.material for placed in reference.regions]
             @test all(isapprox(f(a.shape), f(b.shape); rtol = 1.0e-12, atol = 1.0e-15)
             for (a, b) in zip(design.regions, reference.regions)
-            for f in (area, support, distance, shape -> first(centroid(shape)),
-                shape -> last(centroid(shape))))
+            for f in (area, support, distance, shape -> real(centroid(shape)),
+                shape -> imag(centroid(shape))))
             @test [placed.source.tag
                    for placed in design.regions
                    if placed.shape isa LineCableModels.PerforatedShape] ==
@@ -139,7 +139,7 @@
                 insulation(polymer; t = 8.0e-3)
             end
         end
-        @test centroid(first(centered.regions).shape) == (0.0, 0.0)
+        @test centroid(first(centered.regions).shape) == 0.0
         composed = @design "composed" begin
             @terminal :core begin
                 core(copper; r = 1.5e-3)
@@ -172,7 +172,7 @@
             Terminal(:core,
                 stranded(copper; shape = wire, n = (3, 9), lay = LayRatio(12),
                     boundary = Circular(r + 4.5e-3), fill = air)))
-        @test all(placed -> hypot(centroid(placed.shape)...) ≈ r, three.regions[1:3])
+        @test all(placed -> abs(centroid(placed.shape)) ≈ r, three.regions[1:3])
         # A rectangular strand bends around the part inside its course.
         @test_throws DomainError build(CableDesign, "rods",
             Terminal(:core,

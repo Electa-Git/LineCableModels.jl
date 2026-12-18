@@ -388,7 +388,7 @@ $(TYPEDFIELDS)
 """
 struct Polygonal{T <: Real} <: AbstractPrimitive{T}
     "Counterclockwise vertices in the local frame \\[m\\]."
-    vertices::Vector{Tuple{T, T}}
+    vertices::Vector{Complex{T}}
     "Placement of the local frame."
     at::Placement{T}
     @doc """
@@ -397,7 +397,7 @@ struct Polygonal{T <: Real} <: AbstractPrimitive{T}
     Construct a polygon with no check, with vertex coordinates in \\[m\\]. It is used for a
     polygon that the package derives from a checked one, such as a placed polygon.
     """
-    function Polygonal{T}(vertices::Vector{Tuple{T, T}}, at::Placement{T}) where {T <: Real}
+    function Polygonal{T}(vertices::Vector{Complex{T}}, at::Placement{T}) where {T <: Real}
         return new{T}(vertices, at)
     end
 end
@@ -408,24 +408,13 @@ $(TYPEDSIGNATURES)
 Construct a polygon at the origin from `vertices` \\[m\\], promoted with `Float64`,
 through `validate`.
 """
-function Polygonal(vertices::AbstractVector{<:Tuple{Real, Real}})
-    T = mapreduce(vertex -> promote_type(map(typeof, vertex)...), promote_type, vertices;
-        init = Float64)
-    return validate(Polygonal{T}(Tuple{T, T}[convert.(T, vertex) for vertex in vertices],
-        Placement(zero(T), zero(T))))
+function Polygonal(vertices::AbstractVector{<:Tuple{Real, Real}}, at::Placement = Placement(0, 0))
+    return Polygonal([complex(vertex...) for vertex in vertices], at)
 end
-
-"""
-$(TYPEDSIGNATURES)
-
-Construct a polygon from local `vertices` \\[m\\] at `at`, promoted with `Float64`,
-through `validate`.
-"""
-function Polygonal(vertices::AbstractVector{<:Tuple{Real, Real}}, at::Placement)
-    T = mapreduce(vertex -> promote_type(map(typeof, vertex)...), promote_type, vertices;
+function Polygonal(vertices::AbstractVector{<:Complex}, at::Placement = Placement(0, 0))
+    T = mapreduce(vertex -> real(typeof(vertex)), promote_type, vertices;
         init = promote_type(Float64, eltype(at)))
-    return validate(Polygonal{T}(Tuple{T, T}[convert.(T, vertex) for vertex in vertices],
-        convert(Placement{T}, at)))
+    return validate(Polygonal{T}(convert(Vector{Complex{T}}, vertices), convert(Placement{T}, at)))
 end
 
 """
@@ -439,35 +428,28 @@ function validate(polygon::Polygonal)
     vertices = polygon.vertices
     n = length(vertices)
     n >= 3 || throw(DomainError(vertices, "Polygonal needs at least three vertices"))
-    all(isfinite(nominal(x)) for vertex in vertices for x in vertex) ||
+    all(isfinite ∘ nominal, vertices) ||
         throw(DomainError(vertices, "Polygonal coordinates must be finite"))
     nominal(area(polygon)) > 0 ||
         throw(DomainError(vertices, "Polygonal signed area must be positive"))
     for i in 1:n
         P, Q = vertices[i], vertices[mod1(i + 1, n)]
-        any(!iszero(nominal(x)) for x in Q .- P) ||
+        iszero(nominal(Q - P)) &&
             throw(DomainError(vertices, "Polygonal edges must have distinct ends"))
         for j in (i + 1):n
             R, S = vertices[j], vertices[mod1(j + 1, n)]
             if j == i + 1 || (i == 1 && j == n)
                 a, b, c = j == i + 1 ? (P, Q, S) : (R, S, Q)
-                cross = (b[1] - a[1]) * (c[2] - b[2]) -
-                        (b[2] - a[2]) * (c[1] - b[1])
-                dot = sum((b .- a) .* (c .- b))
-                iszero(nominal(cross)) && nominal(dot) <= zero(nominal(dot)) &&
+                dot, cross = nominal.(reim(conj(b - a) * (c - b)))
+                iszero(cross) && dot <= 0 &&
                     throw(DomainError(vertices, "Polygonal adjacent edges must not overlap"))
                 continue
             end
-            crosses = ((Q[1] - P[1]) * (R[2] - P[2]) - (Q[2] - P[2]) * (R[1] - P[1]),
-                (Q[1] - P[1]) * (S[2] - P[2]) - (Q[2] - P[2]) * (S[1] - P[1]),
-                (S[1] - R[1]) * (P[2] - R[2]) - (S[2] - R[2]) * (P[1] - R[1]),
-                (S[1] - R[1]) * (Q[2] - R[2]) - (S[2] - R[2]) * (Q[1] - R[1]))
-            if min(nominal(P[1]), nominal(Q[1])) <= max(nominal(R[1]), nominal(S[1])) &&
-               min(nominal(R[1]), nominal(S[1])) <= max(nominal(P[1]), nominal(Q[1])) &&
-               min(nominal(P[2]), nominal(Q[2])) <= max(nominal(R[2]), nominal(S[2])) &&
-               min(nominal(R[2]), nominal(S[2])) <= max(nominal(P[2]), nominal(Q[2])) &&
-               nominal(crosses[1]) * nominal(crosses[2]) <= 0 &&
-               nominal(crosses[3]) * nominal(crosses[4]) <= 0
+            side(a, b, c) = nominal(imag(conj(b - a) * (c - a)))
+            apart(x) = max(x(P), x(Q)) < min(x(R), x(S)) ||
+                       max(x(R), x(S)) < min(x(P), x(Q))
+            if !apart(real ∘ nominal) && !apart(imag ∘ nominal) &&
+               side(P, Q, R) * side(P, Q, S) <= 0 && side(R, S, P) * side(R, S, Q) <= 0
                 throw(DomainError(vertices, "Polygonal edges must not cross or touch"))
             end
         end
@@ -585,6 +567,7 @@ The area of an ellipse is ``A=πab``, and that of a polygon
 The area of a layer is the area inside its outer parallel less that of the wrapped outline:
 ``Pt+πt²`` for a convex outline of perimeter ``P``.
 """
+area(shape::AbstractShape) = area(Contour(shape))
 area(circle::Circular) = π * circle.r^2
 area(annulus::Tubular) = π * (annulus.ro^2 - annulus.ri^2)
 area(rectangle::Rectangular) = rectangle.w * rectangle.h
@@ -602,9 +585,9 @@ end
     centroid(shape)
     centroid(shapes)
 
-Return the centroid `(x, y)` of `shape`, or of the disjoint `shapes` together, in the cable
-cross-section \\[m\\]. For an annular sector, the centroid lies on its symmetry axis at the
-distance
+Return the centroid ``x+\\mathrm{i}y`` of `shape`, or of the disjoint `shapes` together, in
+the cable cross-section \\[m\\]. For an annular sector, the centroid lies on its symmetry
+axis at the distance
 
 ```math
 d = \\frac{4 \\sin(\\Delta\\phi / 2) \\left(r_o^3 - r_i^3\\right)}
@@ -634,7 +617,8 @@ centroid
 
 where ``A = \\sum_i A_i`` and ``\\mathbf c_1`` is the centroid of `first(shapes)`.
 """
-centroid(shape::Union{Circular, Tubular}) = (shape.at.x, shape.at.y)
+centroid(shape::AbstractShape) = centroid(Contour(shape))
+centroid(shape::Union{Circular, Tubular, Rectangular, Elliptic}) = shape.at(0)
 
 function centroid(sector::SectorShaped)
     if !(iszero(sector.apex) && iszero(nominal(sector.fillet)))
@@ -642,24 +626,19 @@ function centroid(sector::SectorShaped)
     end
     d = 4sin(sector.span / 2) * (sector.ro^3 - sector.ri^3) /
         (3sector.span * (sector.ro^2 - sector.ri^2))
-    return sector.at((d, zero(d)))
+    return sector.at(d)
 end
 
 function centroid(shape::PerforatedShape{T}) where {T}
-    x₀, y₀ = centroid(shape.outer)
-    x, y = zero(T), zero(T)
-    for hole in shape.holes
-        x, y = (x, y) .- (area(hole)::T) .* ((centroid(hole)::Tuple{T, T}) .- (x₀, y₀))
-    end
-    return (x₀, y₀) .+ (x, y) ./ area(shape)
+    c = centroid(shape.outer)
+    return c -
+           sum(hole -> (area(hole)::T) * ((centroid(hole)::Complex{T}) - c), shape.holes;
+        init = zero(Complex{T})) / area(shape)
 end
 
 function centroid(shapes::AbstractVector{<:AbstractShape})
-    x₀, y₀ = centroid(first(shapes))
-    total = sum(area, shapes)
-    x = x₀ + sum(shape -> area(shape) * (first(centroid(shape)) - x₀), shapes) / total
-    y = y₀ + sum(shape -> area(shape) * (last(centroid(shape)) - y₀), shapes) / total
-    return (x, y)
+    c = centroid(first(shapes))
+    return c + sum(shape -> area(shape) * (centroid(shape) - c), shapes) / sum(area, shapes)
 end
 
 """
@@ -718,17 +697,15 @@ distance(shape::AbstractShape) = distance(Contour(shape))
 """
     boundary(shape)
 
-Return the outline of `shape`. A circle, rectangle, sector, ellipse, polygon and arc polygon
-are their own outlines. The outline of an annulus is the circle of its outer radius. The
-outline of a [`PerforatedShape`](@ref) is the outline of its outer cross-section. The next
-part is resolved against the outline, and the outline is removed from the fill of a group or
-an enclosure.
+Return the outline of `shape`. A shape with no hole is its own outline. The outline of an
+annulus is the circle of its outer radius. The outline of a [`PerforatedShape`](@ref) is the
+outline of its outer cross-section. The next part is resolved against the outline, and the
+outline is removed from the fill of a group or an enclosure.
 """
 function boundary end
 
-boundary(circle::Circular) = circle
+boundary(shape::AbstractShape) = shape
 boundary(annulus::Tubular) = Circular(annulus.ro, annulus.at)
-boundary(sector::SectorShaped) = sector
 boundary(shape::PerforatedShape) = boundary(shape.outer)
 
 """
@@ -766,7 +743,7 @@ resolve(::EmptyBoundary, primitive::AbstractPrimitive) = primitive
 
 # An offset around a circle or an annulus is an annulus: its outer radius is the parallel's.
 function resolve(inner::Union{Circular, Tubular}, offset::Offset)
-    arc = first(parallel(Contour(boundary(inner)), offset.t).outer)::Arc
+    arc = first(first(parallel(Contour(boundary(inner)), offset.t).paths))::Arc
     return Tubular(r_ex(inner), arc.r, inner.at)
 end
 
@@ -827,9 +804,6 @@ function Base.map(f::F, shape::PerforatedShape) where {F}
         AbstractShape{eltype(outer)}[map(f, hole) for hole in shape.holes])
 end
 
-centroid(rectangle::Rectangular) = (rectangle.at.x, rectangle.at.y)
-boundary(rectangle::Rectangular) = rectangle
-
 support(shape::AbstractShape, φ::Real) = support(Contour(shape), φ)
 support(shape::PerforatedShape, φ::Real) = support(shape.outer, φ)
 
@@ -849,11 +823,10 @@ The formula also holds for ``b>a``. The perimeter of a polygon is the sum of the
 of its edges. The perimeter of a layer is the sum of the perimeters of its parallel boundary
 and its hole.
 """
+perimeter(shape::AbstractShape) = perimeter(Contour(shape))
 perimeter(circle::Circular{T}) where {T} = 2T(π) * circle.r
 perimeter(annulus::Tubular{T}) where {T} = 2T(π) * (annulus.ri + annulus.ro)
 perimeter(rectangle::Rectangular) = 2 * (rectangle.w + rectangle.h)
-perimeter(sector::SectorShaped) = perimeter(Contour(sector))
-perimeter(shape::PerforatedShape) = perimeter(Contour(shape))
 
 """
 $(TYPEDSIGNATURES)
@@ -871,33 +844,22 @@ end
 
 area(ellipse::Elliptic) = π * ellipse.a * ellipse.b
 function area(polygon::Polygonal)
-    vertices = polygon.vertices
-    return sum(vertices[i][1] * vertices[mod1(i + 1, length(vertices))][2] -
-               vertices[i][2] * vertices[mod1(i + 1, length(vertices))][1]
-    for i in eachindex(vertices)) / 2
+    (; vertices) = polygon
+    return sum(imag(conj(P) * Q) for (P, Q) in zip(vertices, circshift(vertices, -1))) / 2
 end
-centroid(ellipse::Elliptic) = (ellipse.at.x, ellipse.at.y)
-function centroid(polygon::Polygonal{T}) where {T}
-    x, y = zero(T), zero(T)
-    vertices = polygon.vertices
-    for i in eachindex(vertices)
-        P, Q = vertices[i], vertices[mod1(i + 1, length(vertices))]
-        cross = P[1] * Q[2] - P[2] * Q[1]
-        x += (P[1] + Q[1]) * cross
-        y += (P[2] + Q[2]) * cross
-    end
-    return polygon.at((x, y) ./ (6area(polygon)))
+function centroid(polygon::Polygonal)
+    (; vertices) = polygon
+    return polygon.at(sum((P + Q) * imag(conj(P) * Q)
+    for (P, Q) in zip(vertices, circshift(vertices, -1))) / (6area(polygon)))
 end
 function support(polygon::Polygonal)
-    return maximum(hypot(polygon.at(vertex)...) for vertex in polygon.vertices)
+    return maximum(abs(polygon.at(vertex)) for vertex in polygon.vertices)
 end
 perimeter(ellipse::Elliptic) = 4ellipse.a * ellipe(1 - ellipse.b^2 / ellipse.a^2)
 function perimeter(polygon::Polygonal)
-    return sum(hypot((polygon.vertices[mod1(i + 1, length(polygon.vertices))] .-
-                      polygon.vertices[i])...) for i in eachindex(polygon.vertices))
+    (; vertices) = polygon
+    return sum(abs(Q - P) for (P, Q) in zip(vertices, circshift(vertices, -1)))
 end
-boundary(ellipse::Elliptic) = ellipse
-boundary(polygon::Polygonal) = polygon
 
 """
 $(TYPEDSIGNATURES)
@@ -919,8 +881,7 @@ unchanged.
 function resolve(at::Placement, polygon::Polygonal)
     placed = at * polygon.at
     T = promote_type(eltype(placed), eltype(polygon))
-    return Polygonal{T}(Tuple{T, T}[convert.(T, vertex) for vertex in polygon.vertices],
-        convert(Placement{T}, placed))
+    return Polygonal{T}(convert(Vector{Complex{T}}, polygon.vertices), convert(Placement{T}, placed))
 end
 
 """
@@ -938,7 +899,7 @@ $(TYPEDSIGNATURES)
 Map the local vertex coordinates \\[m\\] and placement of `polygon` by ``x\\mapsto f(x)``.
 """
 function Base.map(f, polygon::Polygonal)
-    return Polygonal([map(f, vertex) for vertex in polygon.vertices], map(f, polygon.at))
+    return Polygonal([complex(map(f, reim(vertex))...) for vertex in polygon.vertices], map(f, polygon.at))
 end
 
 """
@@ -957,6 +918,6 @@ contour self-intersects.
 function resolve(shape::AbstractShape, offset::Offset)
     T = promote_type(eltype(shape), typeof(offset.t))
     return PerforatedShape(
-        ArcPolygon{T}(parallel(Contour(boundary(shape)), offset.t).outer),
+        ArcPolygon{T}(first(parallel(Contour(boundary(shape)), offset.t).paths)),
         AbstractShape{eltype(shape)}[boundary(shape)])
 end

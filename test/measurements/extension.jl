@@ -143,9 +143,9 @@ using SpecialFunctions: besselix, besselkx, besseljx, besselk
         Placement(0, 0))
     @test Measurements.value(area(sharp)) ≈ π * 1.0e-4 / 3 rtol = 1e-12
     @test Measurements.uncertainty(area(sharp)) == 0
-    @test length(LineCableModels.BaseGeometry.Contour(sharp).outer) ==
-          length(LineCableModels.BaseGeometry.Contour(
-        LineCableModels.SectorShaped(0, 10.0e-3, 2π / 3, 0, 0, Placement(0, 0))).outer)
+    @test length(first(LineCableModels.BaseGeometry.Contour(sharp).paths)) ==
+          length(first(LineCableModels.BaseGeometry.Contour(
+        LineCableModels.SectorShaped(0, 10.0e-3, 2π / 3, 0, 0, Placement(0, 0))).paths))
 
     @testset "the surfaces of a conductor at a harmonic order carry the uncertainty of its data" begin
         # Measured: the nominal record within 9.4e-16 of the record of the nominal data.

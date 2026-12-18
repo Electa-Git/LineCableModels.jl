@@ -43,8 +43,7 @@
             end
         end
         # Each matrix lies within 1e-12 of its rows of record, relative to the largest
-        # diagonal entry of the record at the frequency. The rectangular core's Zin rows
-        # use gmd at τ = 1e-6, measured on Julia 1.12.7, x86_64 Linux.
+        # diagonal entry of the record at the frequency.
         @testset "$matrix" for (matrix, target) in targets
             @test all(maximum(abs, computed[matrix][:, :, k] - target[:, :, k]) <=
                       1.0e-12 * maximum(abs(target[i, i, k]) for i in axes(target, 1))

@@ -98,9 +98,14 @@ function equivalent_circuit(
     # The sums take the differences from a radius near `g`, the strand's where there is one,
     # else the tube's.
     b = log(length(S) == 1 ? only(strands).g : gmr(tube, 0)::T)
+    # Each strand is prepared once for all its pairs.
+    section = defaults(LogEnergyIntegral)
+    P = Any[initialize_buffers(LogEnergyIntegral, s, section) for s in S]
     gap = sum(w[i]^2 * (b - log(strands[i].g)) for i in eachindex(S)) +
           2sum(
-        (w[i] * w[j] * (b - log(gmd(S[i], S[j])::T))
+        (w[i] * w[j] *
+         (b + integrate(LogEnergyIntegral(S[i], S[j]), section,
+             (P[i], P[j]))::T)
         for i in eachindex(S) for j in (i + 1):length(S));
         init = zero(T))
     return (R = 1 / sum(G), g = exp(b - gap),
@@ -117,12 +122,12 @@ material has the resistivity ``R A(S)``, where ``A(S)`` is the area of `S`, and 
 permeability with which ``S`` has the radius ``g``:
 
 ```math
-\\mu = \\frac{\\log \\operatorname{gmr}(S, 0) - \\log g}
-    {\\log \\operatorname{gmr}(S, 0) - \\log \\operatorname{gmr}(S, 1)},
+\\mu = \\frac{\\log \\operatorname{gmr}(S, 0) - \\log g}{δ(S)},
 ```
 
 where ``\\operatorname{gmr}(S, \\mu)`` is the [`gmr`](@ref) of `S` at the relative
-permeability ``\\mu``.
+permeability ``\\mu``, and ``δ(S) = \\log \\operatorname{gmr}(S, 0) -
+\\log \\operatorname{gmr}(S, 1)`` its internal term.
 
 # Arguments
 
@@ -135,8 +140,8 @@ permeability ``\\mu``.
 function equivalent_material(S::AbstractShape{T}, R::Real, g::Real, T0::Real,
         alpha::Real) where {T <: Real}
     b = log(gmr(S, 0)::T)
-    return Material(Val(:conductor), R * area(S)::T, 1,
-        (b - log(g)) / (b - log(gmr(S, 1)::T)), T0, alpha, 0, 90, 0, 0)
+    return Material(Val(:conductor), R * area(S)::T, 1, (b - log(g)) / δ(S)::T, T0, alpha,
+        0, 90, 0, 0)
 end
 
 """
@@ -210,9 +215,9 @@ the flux of the conductor and its linkage with its own turns are
 """
 function solenoid_correction(tube::AbstractShape, w::Vector{T}, N::Vector{T},
         S::Vector{<:AbstractShape}) where {T <: Real}
-    axis = centroid(tube)::NTuple{2, T}
+    axis = centroid(tube)::Complex{T}
     r = map(S) do s
-        offset = hypot(((centroid(s)::NTuple{2, T}) .- axis)...)
+        offset = abs((centroid(s)::Complex{T}) - axis)
         iszero(nominal(offset)) || return offset
         return r_ex(Ref{Any}(equivalent_tubular)[](s)::Union{Circular{T}, Tubular{T}})
     end

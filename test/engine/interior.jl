@@ -305,7 +305,7 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
     @testset "an insulation of the material of a filler of two regions is no body" begin
         sector = LineCableModels.SectorShaped(
             0, 10.0e-3, 2π / 3, 1.0e-3 / sin(π / 3), 1.5e-3, Placement(0, 0))
-        c = first(LineCableModels.centroid(sector))
+        c = real(LineCableModels.centroid(sector))
         core = LineCableModels.SectorShaped(
             0, 10.0e-3, 2π / 3, 1.0e-3 / sin(π / 3), 1.5e-3, Placement(-c, 0))
         designs = map((paper, oil)) do filler
@@ -383,7 +383,7 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
     @testset "the sector cores of a cable without metal compute as cables" begin
         sector = LineCableModels.SectorShaped(
             0, 10.0e-3, 2π / 3, 1.0e-3 / sin(π / 3), 1.5e-3, Placement(0, 0))
-        c = first(LineCableModels.centroid(sector))
+        c = real(LineCableModels.centroid(sector))
         core = LineCableModels.SectorShaped(
             0, 10.0e-3, 2π / 3, 1.0e-3 / sin(π / 3), 1.5e-3, Placement(-c, 0))
         design = build(CableDesign, "three_sector_cores",

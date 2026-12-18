@@ -8,7 +8,10 @@ cases of `test/references/problems.jl`.
 
 The analytical rows come from `compute(problem, CoaxialFormulation())` at the 101 frequencies
 of the problem, computed at `2cb64e1b9`. In the nine cases with a laid conductor whose axial field
-changes `Z`, the rows of `Z` come from `4dd7ac684`.
+changes `Z`, the rows of `Z` come from `4dd7ac684`. The rows of `Z` of `one_insulated_sector`,
+`milliken_solid_segments` and `three_insulated_sectors`, and those of `Zin` of
+`coaxial_rectangular_strands`, come from the commit that records the exact curves of the
+outlines with the geometric mean distance of their contours by a fixed rule.
 The case `three_cores_steel_pipe` computes its interior at order 20, the option `order` of
 `:schelkunoff1934`, `:ametani1980` and `:series`. The FEM rows come from the formulation of
 the FEM test of the suite, `FEM(; bundle = false, kron = false, transposition = false)`. They

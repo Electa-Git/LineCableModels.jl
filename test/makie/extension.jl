@@ -9,7 +9,7 @@ include("../datamodel/shape_gallery.jl")
     @testset "a shape is a polygon with the holes and the area of its contour" begin
         for shape in shape_gallery()
             polygon = only(Makie.convert_arguments(Poly, shape))
-            @test length(polygon.interiors) == length(Contour(shape).holes)
+            @test length(polygon.interiors) == length(Contour(shape).paths[2:end])
             # 256 chords per turn: the polygon of a circle is 1.0e-4 below its area.
             @test abs(GeometryBasics.area(polygon.exterior)) -
                   sum(hole -> abs(GeometryBasics.area(hole)), polygon.interiors;
@@ -19,15 +19,15 @@ include("../datamodel/shape_gallery.jl")
 
     @testset "a path gives each vertex once, the start of its first curve last" begin
         for (shape, count) in ((Rectangular(4.0e-3, 2.0e-3), 4), (Circular(2.0e-3), 256))
-            path = Contour(shape).outer
+            path = first(Contour(shape).paths)
             vertices = draw(Poly, path)
             @test length(vertices) == count
             @test allunique(vertices)
             # The end of each curve is a vertex. The end of the last curve is the start of
             # the first.
             @test vertices[(count ÷ length(path)) .* (1:length(path))] ≈
-                  [Point2d(nominal.(curve(1))) for curve in path]
-            @test last(vertices) ≈ Point2d(nominal.(first(path)(0)))
+                  [Point2d(reim(nominal(curve(1)))) for curve in path]
+            @test last(vertices) ≈ Point2d(reim(nominal(first(path)(0))))
         end
     end
 
@@ -83,7 +83,7 @@ include("../datamodel/shape_gallery.jl")
         drawn = design.regions[sortperm([!(placed.shape isa PerforatedShape)
                                                         for placed in design.regions])]
         @test [length(polygon.interiors) for polygon in polygons] ==
-              [length(Contour(placed.shape).holes) for placed in drawn]
+              [length(Contour(placed.shape).paths[2:end]) for placed in drawn]
         @test length(first(polygons).interiors) == 3
     end
 

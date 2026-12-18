@@ -1,5 +1,6 @@
 using LineCableModels.DataModel: equivalent_material, gmr, solenoid_correction
-using LineCableModels.BaseGeometry: Contour, gmd
+using LineCableModels.BaseGeometry: Contour
+using QuadGK: quadgk
 using LineCableModels.Commons: tolerance
 
 @testset "DataModel CableData" begin
@@ -178,7 +179,7 @@ using LineCableModels.Commons: tolerance
         w ./= sum(w)
         log_g = sum(w[i] * w[j] *
                     log(i == j ? gmr(wires[i], 1.0) :
-                        hypot((centroid(wires[i]) .- centroid(wires[j]))...))
+                        abs(centroid(wires[i]) - centroid(wires[j])))
         for i in eachindex(wires), j in eachindex(wires))
         @test log(7.5e-3) - region.material.mu_r / 4 ≈ log_g
     end
@@ -223,7 +224,7 @@ using LineCableModels.Commons: tolerance
         function mutual(A, B)
             return sum(G[i] * G[j] *
                        log(i == j ? gmr(wires[i], 1.0) :
-                           hypot((centroid(wires[i]) .- centroid(wires[j]))...))
+                           abs(centroid(wires[i]) - centroid(wires[j])))
             for i in A, j in B) / (sum(G[A]) * sum(G[B]))
         end
         own = [mutual(members[1], members[1]); fill(mutual(members[2], members[2]), 6)]
@@ -237,7 +238,7 @@ using LineCableModels.Commons: tolerance
         turns = [0; fill(inv(2 * 2a * 12), 6);
                  repeat([fill(inv(2 * 4.7e-3 * 14), 2); fill(inv(2 * 6.7e-3 * 14), 3)], 6)]
         axial = (
-            w = G ./ sum(G), N = turns, r = [hypot(centroid(wire)...) for wire in wires])
+            w = G ./ sum(G), N = turns, r = [abs(centroid(wire)) for wire in wires])
         conductor = only(conductors(data))
         @test conductor.turns ≈ sum(axial.w .* axial.N) rtol = 1e-12
         @test conductor.flux ≈ sum(axial.w .* axial.N .* axial.r .^ 2) rtol = 1e-12
@@ -302,11 +303,11 @@ using LineCableModels.Commons: tolerance
             w = G ./ sum(G)
             log_g = sum(w[i] * w[j] *
                         log(i == j ? gmr(wires[i], 1.0) :
-                            hypot((centroid(wires[i]) .- centroid(wires[j]))...))
+                            abs(centroid(wires[i]) - centroid(wires[j])))
             for i in eachindex(wires), j in eachindex(wires))
             @test log(gmr(region.primitive, region.material.mu_r)) ≈ log_g rtol = 1e-12
             N = [turns[1:7]; repeat(turns[8:14], 6)]
-            r = [hypot(centroid(wire)...) for wire in wires]
+            r = [abs(centroid(wire)) for wire in wires]
             conductor = only(conductors(data))
             @test conductor.turns ≈ sum(w .* N) rtol = 1e-12
             @test conductor.flux ≈ sum(w .* N .* r .^ 2) rtol = 1e-12
@@ -338,7 +339,7 @@ using LineCableModels.Commons: tolerance
         G = [9; fill(inv(hypot(1, π / 14)), 30)]
         @test region.material.rho / area(region.primitive) ≈
               copper.rho / (π * a^2 * sum(G)) rtol = 1e-12
-        N = sum(G[2:end]) / sum(G) * inv(2 * hypot(centroid(wedge)...) * 14)
+        N = sum(G[2:end]) / sum(G) * inv(2 * abs(centroid(wedge)) * 14)
         @test only(conductors(data)).turns ≈ N rtol = 1e-12
     end
 
@@ -699,7 +700,7 @@ using LineCableModels.Commons: tolerance
         # wires is empty.
         @test all(wire -> isapprox(area(wire), π * a^2; rtol = 1e-7), wires)
         @test all(wire -> wire ⊆ sector, wires)
-        @test all(isempty((Contour(wires[i]) ∩ Contour(wires[j])).outer)
+        @test all(isempty((Contour(wires[i]) ∩ Contour(wires[j])).paths)
         for i in 1:19 for j in (i + 1):19)
         # The conductor of the data is the sector. Its metal is 19 round wires at the
         # centroids of the pressed wires. The lays are those of the round strand. The
@@ -710,10 +711,20 @@ using LineCableModels.Commons: tolerance
         @test region.material.rho / area(sector) ≈ aluminum.rho / (π * a^2 * (1 + 18 / ℓ)) rtol = 1e-7
         w = [1; fill(1 / ℓ, 18)] ./ (1 + 18 / ℓ)
         # Round wires that overlap at their places have the geometric mean distance of
-        # their disks.
-        round = [Circular(a, Placement(centroid(wire)...)) for wire in wires]
+        # their disks: the mean over one disk of the potential of the other, log ρ outside
+        # and log a - (a² - ρ²)/(2a²) inside at the distance ρ from its center, taken on the
+        # arcs of the circles about that center that lie in the first disk.
+        function radial(d)
+            d >= 2a && return log(d)
+            U(ρ) = ρ >= a ? log(ρ) : log(a) - (a^2 - ρ^2) / (2a^2)
+            ℓ(ρ) = 2ρ * acos(clamp((ρ^2 + d^2 - a^2) / (2ρ * d), -1, 1))
+            knots = sort!(filter(x -> 0 < x < a + d, [abs(a - d), a]))
+            return first(quadgk(ρ -> U(ρ) * ℓ(ρ), 0, knots..., a + d; rtol = 1e-13)) /
+                   (π * a^2)
+        end
+        centers = [complex(centroid(wire)...) for wire in wires]
         g = exp(sum(w .^ 2) * log(a * exp(-1 / 4)) +
-                2sum(w[i] * w[j] * log(gmd(round[i], round[j]))
+                2sum(w[i] * w[j] * radial(abs(centers[i] - centers[j]))
         for i in 1:19 for j in (i + 1):19))
         @test gmr(region.primitive, region.material.mu_r) ≈ g rtol = 1e-9
 
@@ -733,8 +744,8 @@ using LineCableModels.Commons: tolerance
         seven(R) = seven(R; packing = PowerDiagram())
         pressed = [placed.shape for placed in seven(2.8a).regions[1:7]]
         @test all(wire -> isapprox(area(wire), π * a^2; rtol = 1e-7), pressed)
-        @test hypot(centroid(pressed[1])...) <= 1e-9
-        @test all(hypot(centroid(pressed[k])...) ≈ hypot(centroid(pressed[2])...)
+        @test abs(centroid(pressed[1])) <= 1e-9
+        @test all(abs(centroid(pressed[k])) ≈ abs(centroid(pressed[2]))
         for k in 3:7)
         # Wires of more area than their container do not fit in it. Wires of the area of
         # their container leave their fill no area, and do not fit either.
@@ -773,7 +784,7 @@ using LineCableModels.Commons: tolerance
         @test !all(placed -> placed.shape ⊆ container, round.regions[1:19])
         @test all(placed -> placed.shape ⊆ container, pressed.regions[1:19])
         # Each wire lies within a hundred thousandth of its radius of its round place.
-        @test all(hypot((centroid(wire.shape) .- centroid(disk.shape))...) <= 1e-5 * a
+        @test all(abs(centroid(wire.shape) - centroid(disk.shape)) <= 1e-5 * a
         for (wire, disk) in zip(pressed.regions[1:19], round.regions[1:19]))
         μ = [first(CableData(design).regions).source.material.mu_r
              for design in (round, pressed)]
@@ -798,7 +809,7 @@ using LineCableModels.Commons: tolerance
             @test length(wires) == sum(n)
             @test all(wire -> isapprox(area(wire), π * a^2; rtol = 1e-7), wires)
             @test all(wire -> wire ⊆ container, wires)
-            @test all(isempty((Contour(wires[i]) ∩ Contour(wires[j])).outer)
+            @test all(isempty((Contour(wires[i]) ∩ Contour(wires[j])).paths)
             for i in eachindex(wires) for j in (i + 1):lastindex(wires))
         end
         # A cell of a wire in an L is several regions, and the error gives the tag of
@@ -885,7 +896,7 @@ using LineCableModels.Commons: tolerance
             [placed.shape for placed in design.regions[1:7]]
         end
         @test all(isapprox(area(wire), π * a^2; rtol = 1e-7) for wire in own)
-        @test all(hypot((centroid(u) .- centroid(v))...) <= 1e-9
+        @test all(abs(centroid(u) - centroid(v)) <= 1e-9
         for (u, v) in zip(own, copy))
     end
 
@@ -930,8 +941,9 @@ using LineCableModels.Commons: tolerance
         ℓ = sqrt(1 + (π / 12)^2)
         @test region.material.rho / area(sector) ≈ aluminum.rho / (π * a^2 * (1 + 18 / ℓ)) rtol = 1e-9
         w = [1; fill(1 / ℓ, 18)] ./ (1 + 18 / ℓ)
+        # Disks apart lie at the distance of their centers.
         g = exp(sum(w .^ 2) * log(a * exp(-1 / 4)) +
-                2sum(w[i] * w[j] * log(gmd(wires[i], wires[j]))
+                2sum(w[i] * w[j] * log(abs(wires[j].at(0) - wires[i].at(0)))
         for i in 1:19 for j in (i + 1):19))
         @test gmr(region.primitive, region.material.mu_r) ≈ g rtol = 1e-9
         # A group that packs nothing refuses the same wires.
@@ -1100,9 +1112,9 @@ using LineCableModels.Commons: tolerance
         for (k, θ) in enumerate(angles)
             core, insulation = placed[2k - 1], placed[2k]
             @test core.shape isa Circular && r_ex(core.shape) == 19.5e-3
-            @test collect(centroid(core.shape)) ≈ offset .* [cos(θ), sin(θ)] atol = 1e-15
+            @test centroid(core.shape) ≈ offset * cis(θ) atol = 1e-15
             @test [r_in(insulation.shape), r_ex(insulation.shape)] ≈ [19.5e-3, 28.0e-3]
-            @test collect(centroid(insulation.shape)) ≈ collect(centroid(core.shape))
+            @test centroid(insulation.shape) ≈ centroid(core.shape)
         end
         # The enclosure keeps its resolved fill: the container without its three members.
         @test area(placed[7].shape) ≈ π * (62.0e-3^2 - 3 * 28.0e-3^2) rtol = 1e-12
@@ -1153,7 +1165,7 @@ using LineCableModels.Commons: tolerance
         # The cable has no conductor around its cores. Each core is a member about its axis.
         @test length.(data.members) == [1, 1, 1]
         @test isempty(conductors(data) ∩ data.tubes)
-        @test centroid.(data.members) == [(at.x, at.y) for at in places]
+        @test centroid.(data.members) == [at(0) for at in places]
     end
 
     # The regions of the data of each reference cover its outline. Its conductors are

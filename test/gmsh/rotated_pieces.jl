@@ -18,7 +18,7 @@ function drawn_pieces(draw!, model, options, shape)
     ends = [(geometry.positions[p], geometry.positions[q])
             for (p, q) in (geometry.ends[abs(tag)] for tag in tags)]
     pieces = (curves = [geometry.curves[abs(tag)] for tag in tags], ends = ends,
-        chords = [hypot((p .- q)...) for (p, q) in ends])
+        chords = [abs(p - q) for (p, q) in ends])
     gmsh.model.remove()
     return pieces
 end
@@ -27,7 +27,7 @@ end
 function contour_tags(geometry, shape)
     contour = Contour(shape)
     return reduce(vcat, [draw(geometry, path).curves
-                         for path in (contour.outer, contour.holes...)])
+                         for path in contour.paths])
 end
 
 # Draw the strips of `shape` at `depth`, and return the outer side, the inner side and the

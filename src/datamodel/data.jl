@@ -168,7 +168,7 @@ function centroid(data::CableData{T}) where {T <: Real}
     core = something(
         findfirst(placed -> placed.source.material isa CONDUCTOR, data.regions),
         lastindex(data.regions))
-    return centroid(boundary(data.regions[core].shape))::Tuple{T, T}
+    return centroid(boundary(data.regions[core].shape))::Complex{T}
 end
 
 # The outline of the tubes placed so far.

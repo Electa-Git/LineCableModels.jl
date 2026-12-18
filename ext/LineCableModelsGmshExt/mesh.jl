@@ -227,9 +227,9 @@ function validate(path::AbstractString, model::FieldModel)
             actual = sum(areas[surface] for surface in surfaces)
             h2 = maximum(sizes[surface] for surface in surfaces)
             total_turn = sum(
-                2π * turn(curve).fraction for r in indices
+                2π * turn(curve) for r in indices
                 for contour in (contours[r],)
-                for boundary in (contour.outer, contour.holes...)
+                for boundary in contour.paths
                 for curve in boundary;
                 init = 0.0)
             allowance = total_turn * h2 / 6

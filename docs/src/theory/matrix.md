@@ -343,6 +343,7 @@ potential!
 evaluate!
 stepfrequency!(state::Computation{<:CoaxialFormulation}, f::Real, media::NTuple{2, Medium})
 initialize_buffers
+initialize_buffers(::Union{AbstractInternalImpedance, AbstractInsulationImpedance, AbstractInsulationAdmittance, AbstractSemiconAdmittance, AbstractEarthReturn, AbstractShunt, AbstractResistivity, AbstractEarthProperties, Modes.Formula}, cables, buffers)
 initialize_buffers(formulation::CoaxialFormulation, problem::LineParametersProblem{T}, input::NamedTuple) where {T <: Real}
 admittivity
 admittivity(rho::Real, eps_r::Real, s::Complex)

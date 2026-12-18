@@ -83,9 +83,10 @@ negative into the region. The function [`parallel`](@ref BaseGeometry.parallel) 
 parallel of a curve or of a whole contour. At the junction of two curves, it returns the ends
 of their two parallels. The distance across the metal of a cross-section,
 [`dimension`](@ref BaseGeometry.dimension), is twice the depth at which the inward parallel of
-its outline first degenerates. The function [`clearance`](@ref BaseGeometry.clearance) returns
-the nearest points of two curves, and [`turn`](@ref BaseGeometry.turn) the turn and length of
-one.
+its outline first degenerates. The function [`stationary`](@ref BaseGeometry.stationary)
+returns the points of two curves where their distance is stationary, the nearest among them.
+[`turn`](@ref BaseGeometry.turn) returns the turn of a curve as a fraction of a revolution,
+and [`perimeter`](@ref) its length.
 
 ## Cable parts
 

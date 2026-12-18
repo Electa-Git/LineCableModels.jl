@@ -12,7 +12,7 @@ enclosure. The formations return the placements of the cables of a system, and
 module DataModel
 
 using DocStringExtensions: TYPEDEF, TYPEDFIELDS, TYPEDSIGNATURES
-import ..Commons: build, resolve, validate
+import ..Commons: build, resolve, validate, defaults, integrate, initialize_buffers
 using ..Materials: Material
 using ..Commons: nominal, tolerance
 using SpecialFunctions: ellipe
@@ -21,7 +21,7 @@ using AbstractTrees: PostOrderDFS, print_tree
 import ..BaseGeometry: Contour, area, perimeter, centroid, support, distance, dimension,
                        draw, istangent, gmd
 using ..BaseGeometry: Placement, Segment, Arc, EllipticArc, Curve, parallel, direction,
-                      apsides, power_diagram, turn
+                      apsides, power_diagram, clip, meets, LogEnergyIntegral
 
 export AbstractShape, AbstractPrimitive, Circular, Tubular, Rectangular, SectorShaped,
        Elliptic, Polygonal, Offset

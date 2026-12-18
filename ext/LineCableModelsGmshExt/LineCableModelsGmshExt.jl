@@ -30,8 +30,10 @@ using LineCableModels.DataModel: AbstractShape, Circular, Tubular,
                                  PerforatedShape
 using LineCableModels.BaseGeometry: Placement, support, Segment, Arc, EllipticArc, Curve,
                                     Contour,
-                                    turn, parallel, centroid,
-                                    dimension, area, apsides, istangent, stationary
+                                    turn, perimeter, parallel, centroid,
+                                    dimension, area, apsides, distance, istangent,
+                                    stationary, winding,
+                                    parameter
 import LineCableModels.Engine: Computation, solve!
 import LineCableModels.Engine: modal!, stepfrequency!
 using LineCableModels.Engine: GmshBackend, FEM, LineParametersProblem, LineParameters,

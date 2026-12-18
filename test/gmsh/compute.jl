@@ -79,7 +79,7 @@ using LineCableModels.Engine: GmshBackend
                 line = only(filter(startswith("FEMConductorArcFractions~{0}()"), lines))
                 fractions = parse.(Float64, split(match(r"= \{([^}]*)\};$", line)[1], ','))
                 @test count(iszero, fractions) == straight
-                @test "FEMConductorStrips~{0} = $(length(Contour(shape).outer));" in lines
+                @test "FEMConductorStrips~{0} = $(length(first(Contour(shape).paths)));" in lines
                 line = only(filter(startswith("FEMStripDepth~{0} = "), lines))
                 @test isapprox(parse(Float64, match(r"= (.*);$", line)[1]), 0.45 * across;
                     rtol = 1e-12)

@@ -3,7 +3,8 @@
 
 Define the grammar that is extended with methods in the other modules, and the option
 records of formulations and backends. Its functions [`validate`](@ref), [`resolve`](@ref),
-[`build`](@ref), [`compute`](@ref), [`defaults`](@ref) and [`select`](@ref) are the grammar,
+[`build`](@ref), [`compute`](@ref), [`defaults`](@ref), [`select`](@ref), [`integrate`](@ref)
+and [`initialize_buffers`](@ref) are the grammar,
 with the supertypes [`AbstractFormulation`](@ref) and [`AbstractBackend`](@ref). A type of
 another module is integrated into the package by methods of these functions and of Julia's
 own, such as `==`, `map`, `convert`, `in` and `run`.
@@ -12,7 +13,8 @@ module Commons
 
 using DocStringExtensions: TYPEDEF, TYPEDFIELDS, TYPEDSIGNATURES
 
-export build, resolve, validate, compute, defaults, select, nominal, tolerance
+export build, resolve, validate, compute, defaults, select, integrate, initialize_buffers,
+       nominal, tolerance
 export AbstractFormulation, AbstractBackend, FormulationOptions, ComputationOptions
 
 """
@@ -89,13 +91,34 @@ Return the declared option keys and default values of an owner.
 
 # Arguments
 
-- `owner`: formula, formulation, or backend type.
+- `owner`: formula, formulation, backend or integral type.
 
 # Returns
 
 - A `NamedTuple` whose value types define the option types.
 """
 function defaults end
+
+"""
+    integrate(integral, method, section, buffers)
+    integrate(integral, section, buffers)
+
+Evaluate `integral`, a type that states an integral, by the method of the tag `method`, with
+the controls `section` from [`defaults`](@ref) and what [`initialize_buffers`](@ref)
+prepared in `buffers`. Without the tag, the method is chosen by the integral itself, where
+the choice is no option of a user. `integrate(f, domain..., section)` integrates the
+function `f` over a domain by the rule of `section`.
+"""
+function integrate end
+
+"""
+    initialize_buffers(owner, data..., buffers)
+
+Prepare once, before a loop of evaluations, what every evaluation of `owner` reads, and
+return it: the arrays of a formula or an integral before the loop over frequencies, or the
+data of a region before the loop over its pairs.
+"""
+function initialize_buffers end
 
 """
     select(default, value)

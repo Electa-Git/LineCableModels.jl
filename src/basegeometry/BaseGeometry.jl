@@ -10,21 +10,28 @@ determine how each curve is drawn in its own primitives.
 module BaseGeometry
 
 using DocStringExtensions: TYPEDEF, TYPEDFIELDS, TYPEDSIGNATURES
-import ..Commons: resolve, validate
+import ..Commons: resolve, validate, defaults, integrate, initialize_buffers
 using ..Commons: nominal, tolerance
 using QuadGK: QuadGK, quadgk
-using LinearAlgebra: dot
-using IntervalSets: ClosedInterval, leftendpoint, rightendpoint
+
+# A path holds curves of three types, so a call on two curves is dispatched at run time.
+# Julia would also compile each candidate method for a pair of unknown curves. In that
+# code the closures lose the types of the curves, and the complex arithmetic calls
+# `Complex`, `hypot` and `abs` on unknown reals. A package that adds a method to one of
+# those functions makes the session discard that code, with the callers that the workload
+# compiled. With one candidate at most, no method is compiled for unknown curves.
+Base.Experimental.@max_methods 1
 
 export Placement, area, perimeter, centroid, support, distance
-public Segment, Arc, EllipticArc, Curve, Contour, turn, parallel, clearance, dimension,
-       direction, lowest, draw, overlap, vertex, stationary, apsides, winding, moment,
-       istangent, power_diagram
+public Segment, Arc, EllipticArc, Curve, Contour, turn, parallel, dimension,
+       direction, draw, stationary, apsides, parameter, winding, moment,
+       istangent, power_diagram, meets, clip
 
 include("placement.jl")
 include("contour.jl")
+include("parallel.jl")
 include("gmd.jl")
-public gmd
+public gmd, LogEnergyIntegral
 
 """
 $(TYPEDSIGNATURES)
@@ -36,15 +43,12 @@ Methods for [`Segment`](@ref) and [`Arc`](@ref) are defined for a canvas, and a 
 the canvas for any level above them overrides the default. Each method returns the result of
 the canvas.
 
-For a contour, the result is a named tuple of the `outer` and `holes` results.
+For a contour, the result is a vector of the results of its paths.
 For a path, the result is a vector of the results of its curves.
 """
 function draw end
 
-function draw(canvas, contour::Contour)
-    return (outer = draw(canvas, contour.outer),
-        holes = [draw(canvas, hole) for hole in contour.holes])
-end
+draw(canvas, contour::Contour) = [draw(canvas, path) for path in contour.paths]
 draw(canvas, path::AbstractVector{<:Curve}) = [draw(canvas, curve) for curve in path]
 
 end

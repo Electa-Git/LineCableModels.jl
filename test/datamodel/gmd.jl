@@ -2,26 +2,27 @@ using LineCableModels.BaseGeometry: Contour, gmd
 using LineCableModels.DataModel: ArcPolygon, gmr
 
 @testset "Shape geometric mean distance" begin
-    # Float64 bounds measured with gmd at τ = 1e-6 on Julia 1.12.7, x86_64 Linux.
+    # On Julia 1.12.7, x86_64 Linux, the largest gap was 1.4e-14, and both orders of the pair
+    # gave the same bits.
     disk = Circular(3e-3)
     for (A, B) in ((disk, disk),
         (Tubular(1e-3, 3e-3), Tubular(1e-3, 3e-3)),
         (Tubular(2.7e-3, 3e-3), Tubular(2.7e-3, 3e-3)),
         (Tubular(4e-3, 5e-3), disk),
         (Tubular(4e-3, 5e-3), Rectangular(3e-3, 2e-3, Placement(0.5e-3, 0.3e-3))),
-        (Tubular(4e-3, 5e-3), ArcPolygon(Contour(Rectangular(3e-3, 2e-3)).outer)),
+        (Tubular(4e-3, 5e-3), ArcPolygon(first(Contour(Rectangular(3e-3, 2e-3)).paths))),
         (Tubular(4e-3, 5e-3), Rectangular(3e-3, 2e-3, Placement(8e-3, 0))),
         (disk, Rectangular(3e-3, 2e-3, Placement(8e-3, 0))),
         (disk, Circular(2e-3, Placement(8e-3, 1e-3))))
-        @test abs(log(gmd(A, B)) - log(gmd(Contour(A), Contour(B)))) <= 1e-9
+        @test abs(log(gmd(A, B)) - log(gmd(Contour(A), Contour(B)))) <= 1e-12
         @test gmd(A, B) ≈ gmd(B, A) rtol = 1e-12
     end
     @test isempty(Test.detect_ambiguities(LineCableModels.BaseGeometry,
         LineCableModels.DataModel; recursive = true))
 
     @testset "Thin annulus own term" begin
-        # On Julia 1.12.7, x86_64 Linux, the measured log g error was at most 0.583 ulp.
-        # The 1 ulp bound leaves a margin of 0.417 ulp.
+        # On Julia 1.12.7, x86_64 Linux, the measured log g error was at most 0.582 ulp.
+        # The 1 ulp bound leaves a margin of 0.418 ulp.
         # Compare log g and its inner-radius derivative with the closed form at 256 bits.
         b = 0.03
         for ε in (1e-12, 1e-8, 1e-4, 0.3, 0.5)
@@ -37,7 +38,7 @@ using LineCableModels.DataModel: ArcPolygon, gmr
                   eps(abs(Float64(expected)))
         end
         # Julia 1.12.7 on x86_64 Linux with ForwardDiff 1.4.8 gives the errors below the 6 ulp bound.
-        # The inner-radius partial errors were 1.05 ulps at ε = 1e-6 and 0.154 ulp at ε = 0.5.
+        # The inner-radius partial errors were 0.952 ulp at ε = 1e-6 and 1.15 ulps at ε = 0.5.
         for ε in (1e-6, 0.5)
             a = b * (1 - ε)
             annulus = Tubular(ForwardDiff.Dual(a, 1.0), b)
@@ -52,23 +53,31 @@ using LineCableModels.DataModel: ArcPolygon, gmr
             @test abs(BigFloat(only(ForwardDiff.partials(log(gmd(annulus, annulus))))) -
                       expected) <= 6eps(abs(Float64(expected)))
         end
-        @testset "Two further terms preserve the inner-radius partial" begin
-            # The largest improvement in the 400-width sweep occurs at its upper endpoint.
-            # On Julia 1.12.7, x86_64 Linux, with ForwardDiff 1.4.8, the error was 0.154149 ulp.
-            # Without the two further terms, it was 5.845851 ulps. The bound is 4 ulps.
-            ε = 0.5
-            a = b * (1 - ε)
-            annulus = Tubular(ForwardDiff.Dual(a, 1.0), b)
-            expected = setprecision(BigFloat, 256) do
-                let b = BigFloat(b)
-                    ForwardDiff.derivative(BigFloat(a)) do a
-                        log(b) - (a^4 * log(b / a) / (b^2 - a^2)^2 -
-                         (3a^2 - b^2) / (4(b^2 - a^2)))
-                    end
-                end
-            end
-            @test abs(BigFloat(only(ForwardDiff.partials(log(gmd(annulus, annulus))))) -
-                      expected) <= 4eps(abs(Float64(expected)))
+    end
+
+    @testset "a region in the bore of a tube sees the constant potential of the bore" begin
+        # The mean of log r over the wall from a to b, however near the center of the bore
+        # the region lies. On Julia 1.12.7, x86_64 Linux, the gaps were 0.
+        a, b = 4e-3, 5e-3
+        bore = log(b) - 1 / 2 + a^2 * log(b / a) / (b^2 - a^2)
+        for x in (1.0001e-3, 1.001e-3, 1.1e-3)
+            square = Rectangular(2e-3, 2e-3, Placement(x, 0))
+            @test log(gmd(Tubular(a, b), square)) ≈ bore rtol = 1e-14
+        end
+    end
+
+    @testset "a plated ellipse against a fine cut of its outline" begin
+        # The references are the double contour of the outline cut where its normal turns by
+        # 1/64 of a revolution, each part at most 2π/64 of its parameter, by Gauss–Legendre
+        # rules of order 64. On Julia 1.12.7, x86_64 Linux, the gaps were 6.4e-12 at most
+        # for the plated ellipse with itself, 7.5e-14 for the ellipse with its plating.
+        for (a, b, d, plated, pair) in
+            ((6e-3, 4e-3, 0.5e-3, -5.2375357182395, -5.2580743178493),
+            (10e-3, 0.5e-3, 0.05e-3, -5.3407982475920, -5.3917066695903))
+            ellipse = Elliptic(a, b)
+            outer = LineCableModels.resolve(ellipse, Offset(d))
+            @test abs(log(gmd(outer, outer)) - plated) <= 1e-10
+            @test abs(log(gmd(ellipse, outer)) - pair) <= 1e-12
         end
     end
 
@@ -87,7 +96,7 @@ using LineCableModels.DataModel: ArcPolygon, gmr
     weighted = sum(shares[i] * shares[j] * log(gmd(shapes[i], shapes[j]))
     for i in eachindex(shapes), j in eachindex(shapes))
     outline = Contour(last(shapes))
-    outer = Contour(outline.outer, empty(outline.holes))
+    outer = Contour([first(outline.paths)])
     @test abs(weighted - log(gmd(outer, outer))) <= 1e-9
 end
 

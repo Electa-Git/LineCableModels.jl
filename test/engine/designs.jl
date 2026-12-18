@@ -96,14 +96,14 @@
         @test dielectrics(input) == dielectrics(expected)
     end
 
-    # On Julia 1.12.7, x86_64 Linux, gmd at τ = 1e-6 gives
+    # On Julia 1.12.7, x86_64 Linux, gmd gives
     # the rectangular core permeability below.
     @testset "the coaxial cables of the references" begin
         for (strand, core) in (
             (Circular(1.5e-3),
                 (2.3580693965940444e-8, 1.0588802203492307)),
             (Rectangular(3.0e-3, 3.0e-3),
-                (1.8631839650067386e-8, 1.0034147138418703)))
+                (1.8631839650067386e-8, 1.0034147138283984)))
             courses = [Lay(Helix(LayRatio(12)),
                            Repeat(CircularPattern(n; r = 3.0e-3k),
                                Region(Symbol(:core_strands_, k), strand, copper)))
@@ -145,7 +145,7 @@
             laid = [first(placed
                     for placed in design.regions
                     if placed.source.tag == Symbol(:core_strands_, k)).shape for k in 1:3]
-            r = [hypot(centroid(shape)...) for shape in laid]
+            r = [abs(centroid(shape)) for shape in laid]
             a = area.(laid) ./ (π * 1.5e-3^2) ./ sqrt(1 + (π / 12)^2)
             w = 6 .* (1:3) .* a ./ (1 + 6sum((1:3) .* a))
             N = inv.(24 .* r)
@@ -158,7 +158,7 @@
                 for i in 1:3, j in 1:3) / 24^2, 0, 1 / 20^2]
             @test [row.material.alpha for row in conductors(input)] ≈
                   [0.00393, 0.00393, 0.0045]
-            @test isempty(input.members) && centroid(input) == (0.0, 0.0)
+            @test isempty(input.members) && centroid(input) == 0.0
         end
         # 37 round wires in parallel, the 36 laid ones longer by their overlength.
         wire = copper.rho / (π * 1.5e-3^2)
@@ -305,7 +305,7 @@
         cores = Repeat(CircularPattern(3; r = 3.5e-3), core)
         pipe = Region(:pipe_fill, Circular(6.5e-3), polymer)
         three = CableData(build(CableDesign, "three_cores", Enclosure(pipe, cores)))
-        @test length.(three.members) == [2, 2, 2] && centroid(three) == (0.0, 0.0)
+        @test length.(three.members) == [2, 2, 2] && centroid(three) == 0.0
         @test getproperty.(three.tubes, :material) == [polymer]
         @test_throws ArgumentError CableData(build(CableDesign, "bonded",
             Terminal(:phase, Enclosure(pipe, cores))))
@@ -422,9 +422,9 @@
         input = CableData(cable)
         @test [getproperty.(conductors(input)[1:3], :r_in) getproperty.(conductors(input)[1:3], :r_ex)] ≈
               repeat([r_i r_e], 3) rtol = 1e-9
-        c = first(LineCableModels.centroid(wedge))
-        @test [collect(centroid(member)) for member in input.members] ≈
-              [[c * cos(φ), c * sin(φ)] for φ in (0, 2π / 3, 4π / 3)] rtol = 1e-9
+        c = real(LineCableModels.centroid(wedge))
+        @test [centroid(member) for member in input.members] ≈
+              [c * cis(φ) for φ in (0, 2π / 3, 4π / 3)] rtol = 1e-9
         system = build(CableSystem, [cable], [Placement(0.0, -1.0)];
             connections = [[:a => 1, :b => 2, :c => 3, :neutral => 4]], id = "three_sectors",
             line_length = 1.0)
@@ -624,7 +624,7 @@
     @testset "the cores of a three-core sector cable sit at their centroids" begin
         sector = LineCableModels.SectorShaped(
             0, 10.0e-3, 2π / 3, 1.0e-3 / sin(π / 3), 1.5e-3, Placement(0, 0))
-        c = first(LineCableModels.centroid(sector))
+        c = real(LineCableModels.centroid(sector))
         core = LineCableModels.SectorShaped(
             0, 10.0e-3, 2π / 3, 1.0e-3 / sin(π / 3), 1.5e-3, Placement(-c, 0))
         angles = (0, 2π / 3, 4π / 3)
@@ -641,8 +641,8 @@
         @test all(isapprox([row.r_in, row.r_ex],
                       [2.3105861599593243e-3, 5.652135443739411e-3]; rtol = 1e-12)
         for row in conductors(input))
-        @test [collect(centroid(node)) for node in nodes(input)] ≈
-              vcat([[c * cos(φ), c * sin(φ)] for φ in angles], [[0.0, 0.0]]) rtol = 1e-12
+        @test [centroid(node) for node in nodes(input)] ≈
+              [[c * cis(φ) for φ in angles]; 0] rtol = 1e-12
         @test [getproperty.(member.tubes, :material)[2:end] for member in input.members] ==
               [[polymer], [polymer], [polymer]]
         @test getproperty.(input.tubes, :material) == [air, polymer]
@@ -679,8 +679,8 @@
               [polymer, polymer, polymer, polymer, polymer, polymer, air, polymer]
         @test [findall(in(conductors(input)), node.tubes) for node in nodes(input)] ==
               [[1, 3], [1, 3], [1, 3], [2]]
-        @test [collect(centroid(node)) for node in nodes(input)] ≈
-              vcat([[d * cos(θ), d * sin(θ)] for θ in θs], [[0.0, 0.0]]) rtol = 1e-12
+        @test [centroid(node) for node in nodes(input)] ≈
+              [[d * cis(θ) for θ in θs]; 0] rtol = 1e-12
         system = build(CableSystem, [design], [Placement(0, -1)];
             connections = [[:core => 1, :screen => 0, :pipe => 0]], id = "pipe", line_length = 1.0)
         problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
@@ -738,8 +738,8 @@
                    Terminal(:pipe, Region(:pipe, Offset(3.0e-3), steel)),
                    Region(:jacket, Offset(5.0e-3), polymer)))
                for members in (turned, placed)]
-        centers = vcat([[offset * cos(θ), offset * sin(θ)] for θ in angles], [[0.0, 0.0]])
-        @test [collect(centroid(node)) for node in nodes(pipe)] ≈ centers rtol = 1e-12
+        centers = [[offset * cis(θ) for θ in angles]; 0]
+        @test [centroid(node) for node in nodes(pipe)] ≈ centers rtol = 1e-12
         @test [getproperty.(conductors(pipe), :r_in) getproperty.(conductors(pipe), :r_ex)] ≈
               [0 19.5e-3; 0 19.5e-3; 0 19.5e-3; 62.0e-3 65.0e-3] rtol = 1e-12
         @test [getproperty.(dielectrics(pipe), :r_in) getproperty.(dielectrics(pipe), :r_ex)] ≈
@@ -796,8 +796,8 @@
                 Terminal(:duct, Region(:duct, Offset(2.0e-3), steel)),
                 Region(:coating, Offset(1.0e-3), polymer)))
             @test length.(input.members) == [1, 1, 1]
-            @test [collect(centroid(member)) for member in input.members] ≈
-                  [[x + d * cos(θ), d * sin(θ)] for θ in angles] rtol = 1e-12
+            @test [centroid(member) for member in input.members] ≈
+                  [x + d * cis(θ) for θ in angles] rtol = 1e-12
             filler = first(input.tubes)
             @test [filler.r_in, filler.r_ex] ≈ [0, 12.0e-3] rtol = 1e-12
             @test filler.material.eps_r ≈
@@ -833,7 +833,7 @@
             Terminal(:pipe, Region(:pipe, Offset(3.0e-3), steel)),
             Region(:coating, Offset(2.0e-3), polymer)))
         @test length.(input.members) == [1, 1, 1]
-        @test [first(centroid(member)) for member in input.members] ≈
+        @test [real(centroid(member)) for member in input.members] ≈
               [-9.0e-3, -15.0e-3, 14.0e-3]
     end
 
@@ -873,7 +873,7 @@
             filler = first(input.tubes)
             @test [filler.r_in, filler.r_ex] ≈ [0, 30.0e-3] rtol = 1e-12
             @test filler.material == air
-            @test collect(centroid(only(input.members))) ≈ [offset, 0.0] rtol = 1e-12
+            @test centroid(only(input.members)) ≈ offset rtol = 1e-12
         end
     end
 

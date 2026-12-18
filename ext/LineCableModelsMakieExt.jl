@@ -51,7 +51,7 @@ $(TYPEDSIGNATURES)
 Return the vertex of `segment` after its start, for a Makie polygon. It is the end of the
 segment, a `Point2d` of nominal coordinates \\[m\\].
 """
-draw(::Type{<:Poly}, segment::Segment) = [Point2d(nominal.(segment.q))]
+draw(::Type{<:Poly}, segment::Segment) = [Point2d(reim(nominal(segment.q)))]
 
 """
 $(TYPEDSIGNATURES)
@@ -61,8 +61,8 @@ Return the vertices of `arc` after its start, for a Makie polygon. They are the 
 arc is returned by `turn`. Each vertex is a `Point2d` of nominal coordinates \\[m\\].
 """
 function draw(::Type{<:Poly}, arc::Union{Arc, EllipticArc})
-    n = max(1, ceil(Int, 256 * nominal(turn(arc).fraction)))
-    return [Point2d(nominal.(arc(k / n))) for k in 1:n]
+    n = max(1, ceil(Int, 256 * nominal(turn(arc))))
+    return [Point2d(reim(nominal(arc(k / n)))) for k in 1:n]
 end
 
 """
@@ -83,8 +83,8 @@ Each vertex is a `Point2d` of nominal coordinates \\[m\\].
 """
 function draw(::Type{<:Poly}, arc::Arc, R::Real)
     n = max(1, ceil(Int, max(32, 128 * sqrt(nominal(arc.r) / R)) *
-                         nominal(turn(arc).fraction)))
-    return [Point2d(nominal.(arc(k / n))) for k in 1:n]
+                         nominal(turn(arc))))
+    return [Point2d(reim(nominal(arc(k / n)))) for k in 1:n]
 end
 
 """
@@ -98,8 +98,8 @@ is a `Point2d` of nominal coordinates \\[m\\].
 """
 function draw(::Type{<:Poly}, arc::EllipticArc, R::Real)
     r = nominal(max(arc.a, arc.b) + arc.offset)
-    n = max(1, ceil(Int, max(32, 128 * sqrt(r / R)) * nominal(turn(arc).fraction)))
-    return [Point2d(nominal.(arc(k / n))) for k in 1:n]
+    n = max(1, ceil(Int, max(32, 128 * sqrt(r / R)) * nominal(turn(arc))))
+    return [Point2d(reim(nominal(arc(k / n)))) for k in 1:n]
 end
 
 """
@@ -132,8 +132,8 @@ Return the `GeometryBasics.Polygon` of `contour`. Its exterior is the vertices o
 path, and its interiors are the vertices of the holes. Coordinates are in \\[m\\].
 """
 function draw(P::Type{<:Poly}, contour::Contour)
-    return Polygon(draw(P, contour.outer),
-        Vector{Point2d}[draw(P, hole) for hole in contour.holes])
+    outer, holes... = contour.paths
+    return Polygon(draw(P, outer), Vector{Point2d}[draw(P, hole) for hole in holes])
 end
 
 """
@@ -144,8 +144,8 @@ exterior is the vertices of the outer path, and its interiors are the vertices o
 Coordinates are in \\[m\\].
 """
 function draw(P::Type{<:Poly}, contour::Contour, R::Real)
-    return Polygon(draw(P, contour.outer, R),
-        Vector{Point2d}[draw(P, hole, R) for hole in contour.holes])
+    outer, holes... = contour.paths
+    return Polygon(draw(P, outer, R), Vector{Point2d}[draw(P, hole, R) for hole in holes])
 end
 
 """

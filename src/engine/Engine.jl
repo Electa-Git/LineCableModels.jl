@@ -12,7 +12,7 @@ module Engine
 
 using DocStringExtensions: TYPEDEF, TYPEDFIELDS, TYPEDSIGNATURES
 import CommonSolve: init, solve!, step!
-import ..Commons: compute, defaults, select, validate
+import ..Commons: compute, defaults, select, validate, integrate, initialize_buffers
 using ..Commons: nominal, tolerance
 using ..Commons: AbstractFormulation, AbstractBackend, FormulationOptions,
                  ComputationOptions
@@ -246,28 +246,6 @@ unchanged. The method on a formulation writes the constants of each of its formu
 function evaluate! end
 
 """
-    initialize_buffers(formula, cables, buffers)
-
-Add the preallocated arrays of a formula to `buffers` once, before the loop over
-frequencies. For a formula without arrays of its own, the method on the formula families
-returns `buffers` unchanged. For a formula with arrays of its own, its method returns
-`buffers` merged with its block under its identifier, with the `integral` block of a
-[`SommerfeldIntegral`](@ref), or with both.
-
-# Arguments
-
-- `formula`: formula whose arrays are allocated.
-- `cables`: numerical cables, each with its center `x`, `y` and its outer `radius` in
-  \\[m\\], and its `earth_layer`.
-- `buffers`: arrays already allocated.
-
-# Returns
-
-- `buffers`.
-"""
-function initialize_buffers end
-
-"""
     modal!(formula, M, buffers, cables, sample, s)
 
 Write the modal matrix into `M` at the `sample`, with its longitudinal wavenumber `Γ` and its
@@ -398,6 +376,26 @@ function evaluate!(
     return buffers
 end
 
+"""
+    initialize_buffers(formula, cables, buffers)
+
+Add the preallocated arrays of a formula to `buffers` once, before the loop over
+frequencies. For a formula without arrays of its own, the method on the formula families
+returns `buffers` unchanged. For a formula with arrays of its own, its method returns
+`buffers` merged with its block under its identifier, with the `integral` block of a
+[`SommerfeldIntegral`](@ref), or with both.
+
+# Arguments
+
+- `formula`: formula whose arrays are allocated.
+- `cables`: numerical cables, each with its center `x`, `y` and its outer `radius` in
+  \\[m\\], and its `earth_layer`.
+- `buffers`: arrays already allocated.
+
+# Returns
+
+- `buffers`.
+"""
 function initialize_buffers(
         ::Union{AbstractInternalImpedance, AbstractInsulationImpedance,
             AbstractInsulationAdmittance, AbstractSemiconAdmittance, AbstractEarthReturn,

@@ -32,6 +32,7 @@ Modules = [LineCableModels.Commons]
 Order = [:module, :constant, :type, :function, :macro]
 Public = true
 Private = false
+Filter = t -> !(t in (LineCableModels.Commons.integrate, LineCableModels.Commons.initialize_buffers))
 ```
 
 ```@autodocs

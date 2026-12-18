@@ -115,7 +115,7 @@ function compact(::PowerDiagram, outline::Contour{T}, wires::Vector{Circular{T}}
     metal = [area(wire) for wire in wires]
     radii = [wire.r for wire in wires]
     R = maximum(support, wires)
-    sites = [(wire.at.x, wire.at.y) for wire in wires]
+    sites = [wire.at(0) for wire in wires]
     strand = power_diagram(Contour(Circular(R)), sites, radii .^ 2)
     areas = metal .+
             (Ω - sum(metal)) .* ([area(cell) for cell in strand] .- metal) ./
@@ -124,37 +124,38 @@ function compact(::PowerDiagram, outline::Contour{T}, wires::Vector{Circular{T}}
     # sites take the area and the place of the region.
     o = centroid(outline)
     s = sqrt(Ω / (π * R^2))
-    y = [o .+ s .* site for site in sites]
+    y = o .+ s .* sites
     w = (s .* radii) .^ 2
     cells = power_diagram(outline, y, w)
-    if any(cell -> isempty(cell.outer), cells)
+    if any(cell -> isempty(cell.paths), cells)
         o in outline || throw(DomainError(o,
             "the centroid of the container lies outside it, and a wire has no first cell"))
         # The strand within the region about its centroid, at the part `k` of its size.
         # Sites at `o + k (y - o)` with the weights `(k s r)^2` have the cells of the sites
         # `y` with the weights below.
-        k = minimum(curve -> hypot((curve(apsides(curve, o).near) .- o)...), outline.outer) /
+        k = minimum(curve -> distance(curve, o), first(outline.paths)) /
             (s * R)
-        w = [site[1]^2 + site[2]^2 -
-             (hypot((o .+ k .* (site .- o))...)^2 - (k * s * r)^2) / k
+        w = [abs2(site) -
+             (abs2(o + k * (site - o)) - (k * s * r)^2) / k
              for (site, r) in zip(y, radii)]
         cells = power_diagram(outline, y, w)
     end
-    A = [isempty(cell.outer) ? zero(Ω) : area(cell) for cell in cells]
+    A = [isempty(cell.paths) ? zero(Ω) : area(cell) for cell in cells]
     while maximum(abs, nominal.((areas .- A) ./ areas)) > tolerance(one(T))
         J = zeros(T, length(y), length(y))
-        for i in eachindex(y), face in filter(curve -> curve isa Segment, cells[i].outer),
+        for i in eachindex(y), path in cells[i].paths,
+            face in path,
             j in eachindex(y)
             j == i && continue
-            n = y[j] .- y[i]
-            d = hypot(n...)
-            c = (y[j][1]^2 + y[j][2]^2 - y[i][1]^2 - y[i][2]^2 - w[j] + w[i]) / 2d
+            n = y[j] - y[i]
+            d = abs(n)
+            c = (abs2(y[j]) - abs2(y[i]) - w[j] + w[i]) / 2d
             all(
-                t -> abs(nominal((n[1] * face(t)[1] + n[2] * face(t)[2]) / d - c)) <=
+                t -> abs(nominal(real(conj(n) * face(t)) / d - c)) <=
                      tolerance(R),
-                (0, 1)) || continue
-            J[i, i] += hypot((face.q .- face.p)...) / 2d
-            J[i, j] -= hypot((face.q .- face.p)...) / 2d
+                (0, 1 / 2, 1)) || continue
+            J[i, i] += perimeter(face) / 2d
+            J[i, j] -= perimeter(face) / 2d
         end
         # A constant added to every weight leaves the cells. The first weight keeps its
         # value.
@@ -163,7 +164,7 @@ function compact(::PowerDiagram, outline::Contour{T}, wires::Vector{Circular{T}}
         α = 1.0
         while true
             trial = power_diagram(outline, y, w .+ α .* δ)
-            B = [isempty(cell.outer) ? zero(Ω) : area(cell) for cell in trial]
+            B = [isempty(cell.paths) ? zero(Ω) : area(cell) for cell in trial]
             if nominal(minimum(B)) > 0.3 * nominal(min(minimum(A), minimum(areas))) &&
                maximum(abs, nominal.((areas .- B) ./ areas)) <= (1 - α / 2) * spread
                 cells, A, w = trial, B, w .+ α .* δ
@@ -176,8 +177,7 @@ function compact(::PowerDiagram, outline::Contour{T}, wires::Vector{Circular{T}}
     end
     # A wire starts at its place in the round strand where that place lies in its cell, and
     # at the centroid of its cell elsewhere.
-    return [compact(cell, Circular(r, Placement((site in cell ? site :
-                                                 centroid(cell))...)))
+    return [compact(cell, Circular(r, Placement(site in cell ? site : centroid(cell))))
             for (cell, site, r) in zip(cells, y, radii)]
 end
 
@@ -216,46 +216,40 @@ its value. It stops when both are at most one.
 """
 function compact(cell::Contour{T}, wire::Circular{T}) where {T}
     a = area(wire)
-    nominal(area(cell)) <= nominal(a) && return ArcPolygon(cell.outer)
-    c, ρ = (wire.at.x, wire.at.y), wire.r
-    δc, δρ = (zero(T), zero(T)), zero(T)
+    nominal(area(cell)) <= nominal(a) && return ArcPolygon(only(cell.paths))
+    c, ρ = wire.at(0), wire.r
+    δc, δρ = zero(Complex{T}), zero(T)
     α, rest = 1.0, Inf
     while true
-        p, r = c .+ α .* δc, ρ + α * δρ
-        trial = cell ∩ Contour(
-            Curve{T}[Arc(Placement(p[1], p[2], zero(T)), r, 2T(π))], Vector{Curve{T}}[])
-        Θ, N, Q = zero(T), (zero(T), zero(T)), (zero(T), zero(T), zero(T))
-        for arc in filter(curve -> curve isa Arc, trial.outer)
-            nominal(arc.r) == nominal(r) && nominal(arc.at.x) == nominal(p[1]) &&
-            nominal(arc.at.y) == nominal(p[2]) || continue
-            θ = (arc.at.φ, arc.at.φ + arc.span)
-            Θ += arc.span
-            N = N .+ (sin(θ[2]) - sin(θ[1]), cos(θ[1]) - cos(θ[2]))
-            Q = Q .+ ((arc.span + (sin(2θ[2]) - sin(2θ[1])) / 2) / 2,
-                (cos(2θ[1]) - cos(2θ[2])) / 4,
-                (arc.span - (sin(2θ[2]) - sin(2θ[1])) / 2) / 2)
+        p, r = c + α * δc, ρ + α * δρ
+        circle = Contour([Curve{T}[Arc(Placement(p), r, 2T(π))]])
+        trial = cell ∩ circle
+        Θ, N, M = zero(T), zero(Complex{T}), zero(Complex{T})
+        for (s, t, place) in clip(only(only(circle.paths)), cell,
+            tolerance(max(support(cell), support(circle))))
+            place === :inside || continue
+            α₁, α₂ = 2T(π) * s, 2T(π) * t
+            Θ += α₂ - α₁
+            N -= im * (cis(α₂) - cis(α₁))
+            M -= im * (cis(2α₂) - cis(2α₁)) / 2
         end
         # A circle around the whole cell, or beside it, has no arc in the cut.
         if nominal(Θ) > 0
             S = area(trial)
-            m = S .* (centroid(trial) .- p)
-            far = max(nominal(hypot(m...) / S) / tolerance(nominal(wire.r)),
+            m = S * (centroid(trial) - p)
+            far = max(nominal(abs(m) / S) / tolerance(nominal(wire.r)),
                 abs(nominal(S - a)) / (tolerance(1.0) * nominal(a)))
             if far <= (1 - α / 2) * rest
-                far <= 1 && return ArcPolygon(trial.outer)
+                far <= 1 && return ArcPolygon(only(trial.paths))
                 c, ρ, rest = p, r, far
-                H = (S * (1 + tolerance(1.0)) - ρ^2 * (Q[1] - N[1]^2 / Θ),
-                    -ρ^2 * (Q[2] - N[1] * N[2] / Θ),
-                    S * (1 + tolerance(1.0)) - ρ^2 * (Q[3] - N[2]^2 / Θ))
-                v = m .- (ρ * (S - a) / Θ) .* N
-                # A centroid within its tolerance of the center is at rest, and the radius
-                # alone restores the area.
-                δc = nominal(hypot(m...) / S) <= tolerance(nominal(wire.r)) ?
-                     (zero(T), zero(T)) :
-                     (H[3] * v[1] - H[2] * v[2], H[1] * v[2] - H[2] * v[1]) ./
-                     (H[1] * H[3] - H[2]^2)
-                δρ = -((S - a) / ρ + N[1] * δc[1] + N[2] * δc[2]) / Θ
-                α = min(1.0, nominal(ρ) / nominal(max(hypot(δc...), abs(δρ))))
+                # The matrix of the centroid is h I + g (x ↦ conj(x)) on complex numbers.
+                h = S * (1 + tolerance(1.0)) - ρ^2 * (Θ - abs2(N) / Θ) / 2
+                g = -ρ^2 * (M - N^2 / Θ) / 2
+                v = m - ρ * (S - a) / Θ * N
+                δc = nominal(abs(m) / S) <= tolerance(nominal(wire.r)) ? zero(v) :
+                     (h * v - g * conj(v)) / (h^2 - abs2(g))
+                δρ = -((S - a) / ρ + real(conj(N) * δc)) / Θ
+                α = min(1.0, nominal(ρ) / nominal(max(abs(δc), abs(δρ))))
                 continue
             end
         end

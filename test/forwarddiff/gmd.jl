@@ -12,9 +12,8 @@
     end
     fine = (values[2] - values[3]) / (2h)
     partial = only(ForwardDiff.partials(values[1]))
-    # The partial has a 1e-6 relative bound, at the scale of τ, which bounds ln GMD.
-    # On Julia 1.12.7, x86_64 Linux, gmd at τ = 1e-6 gave a gap of 2.2533e-7
-    # for a partial of 89.6856562353.
-    @test abs(partial - fine) <= 1e-6 * abs(fine)
+    # The bound is that of the central difference. On Julia 1.12.7, x86_64 Linux, the gap
+    # was 2.2566e-7 for a partial of 89.6856566913, 2.5e-9 of it.
+    @test abs(partial - fine) <= 1e-8 * abs(fine)
     @test ForwardDiff.value(values[1]) ≈ 2.050 rtol = 1e-3
 end

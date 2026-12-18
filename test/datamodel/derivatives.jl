@@ -132,7 +132,7 @@ using LineCableModels.DataModel: SectorShaped
 
     @testset "a cell with a face through the origin has finite derivatives" begin
         cells = power_diagram(Contour(Circular(ForwardDiff.Dual(3.0e-3, 1.0))),
-            [(ForwardDiff.Dual(x, 0.0), ForwardDiff.Dual(0.0, 0.0))
+            [complex(ForwardDiff.Dual(x, 0.0), ForwardDiff.Dual(0.0, 0.0))
              for x in (-1.0e-3, 1.0e-3)],
             fill(ForwardDiff.Dual(0.0, 0.0), 2))
         @test all(ForwardDiff.partials(area(cell))[1] ≈ π * 3.0e-3 for cell in cells)

@@ -117,7 +117,7 @@ end
             geometry = build(Geometry, model, options)
             system = model.problem.system
             for (t, at) in enumerate(system.placements)
-                x, y = first.(geometry.targets[t]), last.(geometry.targets[t])
+                x, y = real.(geometry.targets[t]), imag.(geometry.targets[t])
                 radius = LineCableModels.BaseGeometry.support(system.designs[t].outer)
                 @test x ≈ [at.x, at.x] atol = 1e-12
                 @test y ≈ [at.y - radius, at.y - radius + 1.0e-3] atol = 1e-12
@@ -137,29 +137,26 @@ end
             geometry = Geometry(model, options)
             @test geometry.segments == 96
             # Draw the smaller neighbor first to register its vertices on the edge.
-            neighbor = Contour(
+            neighbor = Contour([
                 Curve{Float64}[
-                Segment((2.0, 0.5), (3.0, 0.5)),
-                Segment((3.0, 0.5), (3.0, 1.5)),
-                Segment((3.0, 1.5), (2.0, 1.5)),
-                Segment((2.0, 1.5), (2.0, 0.5))],
-                Vector{Curve{Float64}}[])
-            rectangle = Contour(
+            Segment(complex(2.0, 0.5), complex(3.0, 0.5)),
+            Segment(complex(3.0, 0.5), complex(3.0, 1.5)),
+            Segment(complex(3.0, 1.5), complex(2.0, 1.5)),
+            Segment(complex(2.0, 1.5), complex(2.0, 0.5))]])
+            rectangle = Contour([
                 Curve{Float64}[
-                Segment((0.0, 0.0), (2.0, 0.0)),
-                Segment((2.0, 0.0), (2.0, 2.0)),
-                Segment((2.0, 2.0), (0.0, 2.0)),
-                Segment((0.0, 2.0), (0.0, 0.0))],
-                Vector{Curve{Float64}}[])
-            neighbor = draw(geometry, neighbor.outer)
-            rectangle = draw(geometry, rectangle.outer)
+            Segment(complex(0.0, 0.0), complex(2.0, 0.0)),
+            Segment(complex(2.0, 0.0), complex(2.0, 2.0)),
+            Segment(complex(2.0, 2.0), complex(0.0, 2.0)),
+            Segment(complex(0.0, 2.0), complex(0.0, 0.0))]])
+            neighbor = draw(geometry, first(neighbor.paths))
+            rectangle = draw(geometry, first(rectangle.paths))
             @test length(rectangle.curves) == 6
             @test length(intersect(abs.(rectangle.curves), abs.(neighbor.curves))) == 1
-            @test Set(minmax(geometry.positions[p], geometry.positions[q])
+            @test Set(minmax(imag(geometry.positions[p]), imag(geometry.positions[q]))
             for (p, q) in keys(geometry.lines)
-            if geometry.positions[p][1] == geometry.positions[q][1] == 2.0) ==
-                  Set([((2.0, 0.0), (2.0, 0.5)),
-                ((2.0, 0.5), (2.0, 1.5)), ((2.0, 1.5), (2.0, 2.0))])
+            if real(geometry.positions[p]) == real(geometry.positions[q]) == 2.0) ==
+                  Set([(0.0, 0.5), (0.5, 1.5), (1.5, 2.0)])
         finally
             gmsh.model.remove()
             gmsh.finalize()
@@ -175,25 +172,23 @@ end
         try
             gmsh.model.add("rectangles")
             geometry = Geometry(model, options)
-            neighbor = Contour(
+            neighbor = Contour([
                 Curve{Float64}[
-                Segment((2.0, 0.5), (3.0, 0.5)),
-                Segment((3.0, 0.5), (3.0, 1.5)),
-                Segment((3.0, 1.5), (2.0, 1.5)),
-                Segment((2.0, 1.5), (2.0, 0.5))],
-                Vector{Curve{Float64}}[])
-            rectangle = Contour(
+            Segment(complex(2.0, 0.5), complex(3.0, 0.5)),
+            Segment(complex(3.0, 0.5), complex(3.0, 1.5)),
+            Segment(complex(3.0, 1.5), complex(2.0, 1.5)),
+            Segment(complex(2.0, 1.5), complex(2.0, 0.5))]])
+            rectangle = Contour([
                 Curve{Float64}[
-                Segment((0.0, 0.0), (2.0, 0.0)),
-                Segment((2.0, 0.0), (2.0, 2.0)),
-                Segment((2.0, 2.0), (0.0, 2.0)),
-                Segment((0.0, 2.0), (0.0, 0.0))],
-                Vector{Curve{Float64}}[])
+            Segment(complex(0.0, 0.0), complex(2.0, 0.0)),
+            Segment(complex(2.0, 0.0), complex(2.0, 2.0)),
+            Segment(complex(2.0, 2.0), complex(0.0, 2.0)),
+            Segment(complex(0.0, 2.0), complex(0.0, 0.0))]])
             extension.cut!(geometry, rectangle)
             extension.cut!(geometry, neighbor)
             @test isempty(geometry.points)
-            rectangle = draw(geometry, rectangle.outer)
-            neighbor = draw(geometry, neighbor.outer)
+            rectangle = draw(geometry, first(rectangle.paths))
+            neighbor = draw(geometry, first(neighbor.paths))
             @test length(rectangle.curves) == 6
             @test length(intersect(abs.(rectangle.curves), abs.(neighbor.curves))) == 1
         finally
@@ -246,9 +241,9 @@ end
             geometry = Geometry(model, options)
             # The hole passes 1 µm inside the circle at the angle 17π/64.
             at = Placement(8.999e-3 * cos(17π / 64), 8.999e-3 * sin(17π / 64))
-            circle = draw(geometry, Contour(Circular(10e-3)).outer)
-            hole = draw(geometry, Contour(Circular(1e-3, at)).outer)
-            apart = draw(geometry, Contour(Circular(1e-3, Placement(20e-3, 0.0))).outer)
+            circle = draw(geometry, first(Contour(Circular(10e-3)).paths))
+            hole = draw(geometry, first(Contour(Circular(1e-3, at)).paths))
+            apart = draw(geometry, first(Contour(Circular(1e-3, Placement(20e-3, 0.0))).paths))
             surfaces, outside = extension.walk!(geometry, (circle.curves, -hole.curves))
             @test length(surfaces) == 1
             @test isempty(outside)
@@ -316,26 +311,25 @@ end
     @testset "the boundary walk turns at the elliptic arcs of the D and the duct" begin
         reference = last(first(REFERENCES))
         model = FieldModel(reference, FEM())
-        D = Contour(
+        D = Contour([
             LineCableModels.BaseGeometry.Curve{Float64}[
-            LineCableModels.BaseGeometry.EllipticArc(Placement(0, 0), 20e-3, 5e-3, 0, π),
-            LineCableModels.BaseGeometry.Segment((-20e-3, 0.0), (-20e-3, -1e-3)),
-            LineCableModels.BaseGeometry.Segment((-20e-3, -1e-3), (20e-3, -1e-3)),
-            LineCableModels.BaseGeometry.Segment((20e-3, -1e-3), (20e-3, 0.0))],
-            Vector{LineCableModels.BaseGeometry.Curve{Float64}}[])
+        LineCableModels.BaseGeometry.EllipticArc(Placement(0, 0), 20e-3, 5e-3, 0, π),
+        LineCableModels.BaseGeometry.Segment(complex(-20e-3, 0.0), complex(-20e-3, -1e-3)),
+        LineCableModels.BaseGeometry.Segment(complex(-20e-3, -1e-3), complex(20e-3, -1e-3)),
+        LineCableModels.BaseGeometry.Segment(complex(20e-3, -1e-3), complex(20e-3, 0.0))]])
         gmsh.initialize()
         try
             gmsh.model.add("D")
             geometry = Geometry(model, options)
-            outline = draw(geometry, D.outer)
+            outline = draw(geometry, first(D.paths))
             surfaces, outside = extension.walk!(geometry, (outline.curves,))
             @test length(surfaces) == 1
             @test isempty(outside)
             gmsh.model.remove()
             gmsh.model.add("duct")
             geometry = Geometry(model, options)
-            duct = draw(geometry, Contour(LineCableModels.Elliptic(30e-3, 20e-3)).outer)
-            core = draw(geometry, Contour(Circular(10e-3)).outer)
+            duct = draw(geometry, first(Contour(LineCableModels.Elliptic(30e-3, 20e-3)).paths))
+            core = draw(geometry, first(Contour(Circular(10e-3)).paths))
             surfaces, outside = extension.walk!(geometry, (duct.curves, -core.curves))
             @test length(surfaces) == 1
             @test isempty(outside)
@@ -358,11 +352,11 @@ end
             connections = [[:core => 1]], id = "duct_wall", line_length = 1.0)
         arc = LineCableModels.BaseGeometry.EllipticArc(
             Placement(0, 0), 3.0e-3, 2.0e-3, 0, π / 2, 0.5e-3)
-        @test LineCableModels.BaseGeometry.turn(arc).fraction ≈ 1 / 4 rtol = 1e-12
-        @test LineCableModels.BaseGeometry.turn(arc).length ≈
+        @test LineCableModels.BaseGeometry.turn(arc) ≈ 1 / 4 rtol = 1e-12
+        @test LineCableModels.BaseGeometry.perimeter(arc) ≈
               0.003 * 1.3221199657742158 + 0.5e-3 * π / 2 rtol = 1e-12
-        @test LineCableModels.BaseGeometry.turn(LineCableModels.BaseGeometry.EllipticArc(
-            Placement(0, 0), 3.0e-3, 2.0e-3, 0, π / 2, 0)).length ≈
+        @test LineCableModels.BaseGeometry.perimeter(LineCableModels.BaseGeometry.EllipticArc(
+            Placement(0, 0), 3.0e-3, 2.0e-3, 0, π / 2, 0)) ≈
               0.003 * 1.3221199657742158 rtol = 1e-12
         problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
             frequencies = [0.1])
@@ -391,7 +385,8 @@ end
             for k in eachindex(points)) / 2
             @test abs((A_d - π * 30e-3 * 20e-3) /
                       (0.12 * 1.3221199657742158 * 3e-3 + π * 3e-3^2) - 1) <= 1e-3
-            repeated = draw(geometry, Contour(LineCableModels.resolve(Placement(0, -1), design.outer)).outer)
+            repeated = draw(
+                geometry, first(Contour(LineCableModels.resolve(Placement(0, -1), design.outer)).paths))
             @test repeated.curves == geometry.outlines[1].curves
         finally
             gmsh.model.remove()
@@ -417,7 +412,7 @@ end
         plan = extension.compartments(last(system.regions).shape)
         @test (
             plan.center, plan.inner_radius, plan.outer_radius, plan.shell_outer_radius) ==
-              ((0.0, -1.0), 0.01, 0.012, 0.014)
+              (complex(0.0, -1.0), 0.01, 0.012, 0.014)
         @test plan.angles ≈ collect(0:5) .* (π / 3)
         @test length(plan.holes) == 6
         @test length(plan.outer_spans) == 3
@@ -425,7 +420,7 @@ end
         @test last.(plan.outer_spans) ≈ fill(2π / 3 - 4 / 13, 3)
         model = FieldModel(problem, FEM())
         strand = extension.section(model, 8, options.overrides)
-        @test (strand.h, strand.width, strand.depth) == (0.001, 0.002, 0.45 * 0.002)
+        @test [strand.h, strand.width, strand.depth] ≈ [0.001, 0.002, 0.45 * 0.002] rtol = 1e-12
         container = extension.section(model, length(system.regions), options.overrides)
         @test container.h ≈ 0.002 rtol = 1e-12
         @test container.width ≈ 0.004 rtol = 1e-12
@@ -503,7 +498,7 @@ end
                 # The measurement line of each terminal has an even number of points. All but the last
                 # lie on one vertical, in ascending order.
                 for t in eachindex(problem.system.terminals)
-                    x, y = first.(geometry.targets[t]), last.(geometry.targets[t])
+                    x, y = real.(geometry.targets[t]), imag.(geometry.targets[t])
                     @test iseven(length(y))
                     @test allequal(x[1:(end - 1)])
                     @test issorted(y[1:(end - 1)])
@@ -610,9 +605,9 @@ end
                     ComputationOptions(GmshBackend, FEM; overrides = (ThinLayerStrips = 0,)))
                 # Calls to draw visit two conductors and two insulations with an outer path
                 # and a hole each. With the two outlines, there are eight paths.
-                # Each conductor's loop serves its region and its
-                # insulation's hole. Each insulation's outer circle serves the outline.
-                @test length(geometry.loops) == 4
+                # Each insulation's outer circle serves the outline. The hole of an
+                # insulation runs clockwise and has its own loop, beside its conductor's.
+                @test length(geometry.loops) == 6
                 @test isempty(geometry.patches)
                 @test all(==(1), length.(geometry.surfaces))
                 @test length(gmsh.model.getEntities(2)) == 4

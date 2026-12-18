@@ -20,7 +20,7 @@ using LineCableModels.DataModel: SectorShaped
             @test [(row.cable, row.terminal, row.label, row.connection, row.regions)
                    for row in system.terminals] ==
                   [(1, 1, "cable:1:core", 1, [1]), (2, 1, "cable:2:core", 2, [n + 1])]
-            @test centroid(system.regions[n + 1].shape) == (1.0, -1.0)
+            @test centroid(system.regions[n + 1].shape) == complex(1.0, -1.0)
         end
     end
 
@@ -74,9 +74,9 @@ using LineCableModels.DataModel: SectorShaped
             @test length(system.regions) == 85
             @test [(row.terminal, row.connection, length(row.regions))
                    for row in system.terminals] == [(1, 1, 37), (2, 2, 1), (3, 3, 40)]
-            @test centroid(system.regions[1].shape) == (0.0, -1.0)
-            x, y = centroid(system.regions[first(system.terminals[3].regions)].shape)
-            @test hypot(x, y + 1.0) ≈ 26.5e-3
+            @test centroid(system.regions[1].shape) == complex(0.0, -1.0)
+            z = centroid(system.regions[first(system.terminals[3].regions)].shape)
+            @test abs(z + 1.0im) ≈ 26.5e-3
         end
     end
 

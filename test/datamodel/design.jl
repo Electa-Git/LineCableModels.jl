@@ -10,6 +10,27 @@ function LineCableModels.placements(pattern::Listed, circle::Circular)
     return (placements = pattern.at, shape = circle)
 end
 
+# A shape of this file, to test what a shape owes: a rectangle `w` by `2r` closed by two half circles.
+struct Stadium{T <: Real} <: LineCableModels.DataModel.AbstractPrimitive{T}
+    w::T
+    r::T
+    at::Placement{T}
+end
+function LineCableModels.BaseGeometry.Contour(s::Stadium{T}) where {T}
+    (; w, r, at) = s
+    return LineCableModels.BaseGeometry.Contour([LineCableModels.BaseGeometry.Curve{T}[
+        LineCableModels.BaseGeometry.Segment(at(complex(-w / 2, -r)), at(complex(w / 2, -r))),
+        LineCableModels.BaseGeometry.Arc(
+            Placement(at(complex(w / 2, zero(T))), at.φ -
+                                                   T(π) / 2), r, T(π)),
+        LineCableModels.BaseGeometry.Segment(at(complex(w / 2, r)), at(complex(-w / 2, r))),
+        LineCableModels.BaseGeometry.Arc(
+            Placement(at(complex(-w / 2, zero(T))), at.φ +
+                                                    T(π) / 2), r, T(π))]])
+end
+LineCableModels.resolve(at::Placement, s::Stadium) = Stadium(s.w, s.r, at * s.at)
+Base.map(f, s::Stadium) = Stadium(f(s.w), f(s.r), map(f, s.at))
+
 @testset "DataModel designs" begin
     copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
     polymer = Material(:insulator, 1.0e14, 2.3)
@@ -69,7 +90,7 @@ end
                       for k in (1, 7)]
             others = [LineCableModels.DataModel.strands(contextual.tree.parts[k])
                       for k in (1, 7)]
-            @test all(hypot(centroid(a.S)...) ≈ hypot(centroid(b.S)...)
+            @test all(abs(centroid(a.S)) ≈ abs(centroid(b.S))
             for (strands, declared) in zip((core, armour), others)
             for (a, b) in zip(strands, declared))
             @test all(map((a, b) -> support(a.shape) ≈ support(b.shape), design.regions,
@@ -83,7 +104,7 @@ end
             # of the armour follow helices.
             @test [!iszero(strand.N) for strand in core] == [false; fill(true, 36)]
             @test length(armour) == 40
-            @test all(strand -> hypot(centroid(strand.S)...) ≈ 26.5e-3, armour)
+            @test all(strand -> abs(centroid(strand.S)) ≈ 26.5e-3, armour)
             @test all(strand -> inv(strand.N) ≈ 2 * 10 * 26.5e-3, armour)
             @test all(strand -> strand.ℓ ≈ sqrt(1 + (π / 10)^2), armour)
             # The fill of each group is the region after its contents.
@@ -117,14 +138,14 @@ end
         design = build(CableDesign, "pair",
             Terminal(:pair, Group(Region(:pair_fill, Circular(3.0e-3), air), pair)))
         @test [centroid(placed.shape) for placed in design.regions[1:2]] ==
-              [(-2.0e-3, 0.0), (2.0e-3, 0.0)]
+              [-2.0e-3, 2.0e-3]
         linear = build(CableDesign, "linear_pair",
             Terminal(:pair,
                 Group(Region(:pair_fill, Circular(3.0e-3), air),
                     Repeat(LinearPattern(2, 4.0e-3),
                         Region(:pair_wires, Circular(1.0e-3), copper)))))
         @test [centroid(placed.shape) for placed in linear.regions[1:2]] ==
-              [(-2.0e-3, 0.0), (2.0e-3, 0.0)]
+              [-2.0e-3, 2.0e-3]
     end
 
     @testset "each copy of a repeat is a scope of its own terminals" begin
@@ -207,7 +228,7 @@ end
         hole = only(fill.holes)
         @test hole isa Circular
         @test hole.r ≈ 2.5e-3
-        @test centroid(hole) == (0.0, 0.0)
+        @test centroid(hole) == 0.0
         @test area(fill) ≈ π * (5.0e-3^2 - 2.5e-3^2)
 
         hollow = Group(Region(:core_fill, Circular(5.0e-3), polymer),
@@ -303,9 +324,7 @@ end
                         Repeat(CircularPattern(6; r = big"3.0e-3"),
                             Region(:core_strands, Circular(big"1.5e-3"), copper))))))
         @test all(zip(course.regions[2:7], 0:5)) do (placed, k)
-            all(abs.(centroid(placed.shape) .-
-                     big"3.0e-3" .* (cos(k * 2big(π) / 6), sin(k * 2big(π) / 6))) .<=
-                1.0e-75)
+            abs(centroid(placed.shape) - big"3.0e-3" * cis(k * 2big(π) / 6)) <= 1.0e-75
         end
         # The sector of `one_insulated_sector`. The parallel of a convex outline of perimeter
         # P at the distance s encloses the area P s + π s² more, by Steiner's formula.
@@ -363,6 +382,31 @@ end
         problem = @inferred LineParametersProblem(
             system, homogeneous(rho = 100.0); frequencies = [50.0])
         @test (@inferred compute(problem, CoaxialFormulation())) isa LineParameters
+    end
+    # A shape owes its contour, its placement by `resolve` and its `map`. Its measures, its
+    # outline, the layer on it and its inclusion in a container and as a container follow.
+    @testset "a shape that gives its contour is a part of a design" begin
+        s = Stadium(4.0e-3, 1.0e-3, Placement(0.0, 0.0, 0.0))
+        @test area(s) ≈ 8.0e-6 + π * 1.0e-6 rtol = 1e-14
+        @test perimeter(s) ≈ 8.0e-3 + 2π * 1.0e-3 rtol = 1e-14
+        @test abs(centroid(s)) <= 1e-15 * support(s)
+        @test support(s) ≈ 3.0e-3 rtol = 1e-14
+        @test LineCableModels.DataModel.boundary(s) === s
+        within(shape) = build(CableDesign, "within",
+            Enclosure(Region(:container, Circular(5.0e-3), air),
+                Placement(0.0, 0.0) => Terminal(:core, Region(:core, shape, copper))))
+        drawn = LineCableModels.DataModel.ArcPolygon(
+            only(LineCableModels.BaseGeometry.Contour(s).paths))
+        @test CableData(within(s)).tubes == CableData(within(drawn)).tubes
+        holds(wire) = build(CableDesign, "holds",
+            Enclosure(Region(:container, s, air),
+                Placement(0.0, 0.0) => Terminal(:core, Region(:core, wire, copper))))
+        @test CableData(holds(Circular(0.5e-3))) isa CableData{Float64}
+        @test_throws DomainError holds(Circular(0.5e-3, Placement(0.0, 0.8e-3)))
+        layered = build(CableDesign, "layered",
+            Stack(Terminal(:core, Region(:core, s, copper)),
+                Region(:insulation, Offset(1.0e-3), polymer)))
+        @test CableData(layered) isa CableData{Float64}
     end
     @testset "rectangular polygonal and elliptical containers" begin
         pentagon = Polygonal([
@@ -434,8 +478,8 @@ end
                         Placement(0.0, 0.0) => Terminal(:core, Region(:core, Circular(0.01), copper))))))
         @test [region.source.tag for region in design.regions] ==
               [:core, :hole, :core, :hole, :bank]
-        @test [collect(centroid(region.shape)) for region in design.regions] ≈
-              [[-0.06, 0.0], [-0.06, 0.0], [0.06, 0.0], [0.06, 0.0], [0.0, 0.0]] rtol = 1e-12
+        @test [centroid(region.shape) for region in design.regions] ≈
+              [-0.06, -0.06, 0.06, 0.06, 0.0] rtol = 1e-12
         @test [area(region.shape) for region in design.regions] ≈
               [π * 0.01^2, π * (0.05^2 - 0.01^2), π * 0.01^2,
             π * (0.05^2 - 0.01^2), 0.06 - 2π * 0.05^2] rtol = 1e-12
@@ -495,8 +539,8 @@ end
                         Placement(0.0, 0.0) => Terminal(:core, Region(:core, Circular(0.01), copper))))))
         @test [region.source.tag for region in design.regions] ==
               [:core, :hole, :core, :hole, :bank]
-        @test [collect(centroid(region.shape)) for region in design.regions[1:4]] ≈
-              [[-0.07, -0.07], [-0.07, -0.07], [0.07, 0.07], [0.07, 0.07]] rtol = 1e-12
+        @test [centroid(region.shape) for region in design.regions[1:4]] ≈
+              [-0.07 - 0.07im, -0.07 - 0.07im, 0.07 + 0.07im, 0.07 + 0.07im] rtol = 1e-12
         @test [area(region.shape) for region in design.regions] ≈
               [π * 0.01^2, π * (0.05^2 - 0.01^2), π * 0.01^2, π * (0.04^2 - 0.01^2),
             0.09 - π * 0.05^2 - π * 0.04^2] rtol = 1e-12
@@ -542,7 +586,7 @@ end
     @testset "the components of an enclosure lie apart" begin
         sector = SectorShaped(
             0, 10.0e-3, 2π / 3, 1.0e-3 / sin(π / 3), 1.5e-3, Placement(0, 0))
-        c = first(centroid(sector))
+        c = real(centroid(sector))
         core = SectorShaped(
             0, 10.0e-3, 2π / 3, 1.0e-3 / sin(π / 3), 1.5e-3, Placement(-c, 0))
         for (angles, apart) in

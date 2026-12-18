@@ -33,6 +33,13 @@ function Placement(x::Real, y::Real, φ::Real = 0)
     return Placement{T}(convert.(T, values)...)
 end
 
+"""
+$(TYPEDSIGNATURES)
+
+Construct the placement at the point `z` \\[m\\] with the rotation `φ` \\[rad\\].
+"""
+Placement(z::Complex, φ::Real = 0) = Placement(reim(z)..., φ)
+
 function validate(placement::Placement)
     all(isfinite, (placement.x, placement.y, placement.φ)) || throw(DomainError(
         (placement.x, placement.y, placement.φ),
@@ -43,18 +50,18 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Return, in \\[m\\], the distance of `point` from the origin:
+Return, in \\[m\\], the distance of the point `z` from the origin:
 
 ```math
-d = \\sqrt{x^2 + y^2},
+d = |z|.
 ```
 
-where ``x`` and ``y`` are the coordinates of `point`, in \\[m\\]. When the nominal value of
+When the nominal value of
 ``d`` is zero, the result is the exact zero. A number type with derivatives, such as a dual
 number, has zero derivatives there, where those of `hypot` are undefined.
 """
-function distance(point::Tuple{Real, Real})
-    d = hypot(point...)
+function distance(z::Complex)
+    d = abs(z)
     return iszero(nominal(d)) ? zero(d) : d
 end
 
@@ -65,7 +72,7 @@ Return, in \\[m\\], the distance of the position of `at` from the origin of its 
 frame. It is the distance of the point ``(x, y)``, the horizontal and vertical translations
 of `at`.
 """
-distance(at::Placement) = distance((at.x, at.y))
+distance(at::Placement) = distance(at(0))
 
 Base.eltype(::Placement{T}) where {T} = T
 
@@ -119,21 +126,16 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Rotate `point` by the rotation of `placement`, then translate it by the position of
-`placement`:
+Rotate the point `z` \\[m\\] by the rotation of `at`, then translate it by the position of
+`at`:
 
 ```math
-x = x_0 + u \\cos\\phi - v \\sin\\phi, \\qquad y = y_0 + u \\sin\\phi + v \\cos\\phi,
+z ↦ x_0 + \\mathrm{i} y_0 + e^{\\mathrm{i}\\phi} z,
 ```
 
-where ``(u, v)`` is `point` \\[m\\], ``(x_0, y_0)`` is the position of `placement` \\[m\\] and
-``\\phi`` is its rotation \\[rad\\].
-
-# Returns
-
-- The point `(x, y)` in the parent frame \\[m\\].
+where ``(x_0, y_0)`` is the position of `at` \\[m\\] and ``\\phi`` its rotation \\[rad\\].
+A point is the complex number of its coordinates, and the position of `at` is `at(0)`.
 """
-function (placement::Placement)(point::Tuple{Real, Real})
-    return (placement.x + cos(placement.φ) * point[1] - sin(placement.φ) * point[2],
-        placement.y + sin(placement.φ) * point[1] + cos(placement.φ) * point[2])
+function (at::Placement)(z::Number)
+    return complex(at.x, at.y) + cis(at.φ) * z
 end

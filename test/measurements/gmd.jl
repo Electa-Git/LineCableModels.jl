@@ -1,14 +1,17 @@
 @testset "Plated bar permeability spread" begin
     copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
     polymer = Material(:insulator, 1e14, 2.5)
-    width = Measurements.measurement(10e-3, 1e-5)
-    design = build(CableDesign, "plated",
+    μ(width) = only(conductors(CableData(build(CableDesign, "plated",
         Terminal(:core,
             Stack(Region(:core_bar, Rectangular(width, 5e-3), copper),
                 Region(:core_plating, Offset(0.5e-3), copper))),
-        Region(:core_insulation, Offset(1e-3), polymer))
-    mu = only(conductors(CableData(design))).material.mu_r
-    @test isfinite(Measurements.uncertainty(mu)) && Measurements.uncertainty(mu) > 0
-    # Julia 1.12.7 on x86_64 Linux, with gmd at τ = 1e-6, gave this nominal bound.
+        Region(:core_insulation, Offset(1e-3), polymer))))).material.mu_r
+    w, σ = 10e-3, 1e-5
+    mu = μ(Measurements.measurement(w, σ))
+    ∂ = only(ForwardDiff.partials(μ(ForwardDiff.Dual(w, 1.0))))
+    # The spread is the first-order one, |∂μ/∂w| σ. On Julia 1.12.7, x86_64 Linux, the
+    # relative gap was 1.38e-14.
+    @test Measurements.uncertainty(mu) ≈ abs(∂) * σ rtol = 1e-12
+    # Julia 1.12.7 on x86_64 Linux gave this nominal bound.
     @test Measurements.value(mu) ≈ 2.050 rtol = 1e-3
 end

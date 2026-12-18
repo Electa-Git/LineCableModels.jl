@@ -200,3 +200,171 @@ file = "docs/build/reference.html"
 text = "row of the terminal in the terminals of its design, its label"
 kind = "misfire"
 reason = "The rule read the plural noun 'terminals' and the possessive 'its' as the verbs of three parallel clauses, but the sentence has one verb, 'contains', and its objects are the five columns of a row, all noun phrases."
+
+[[waiver]]
+tool = "vale"
+rule = "Project.Closure"
+file = "src/basegeometry/BaseGeometry.jl"
+text = "code the closures lose the types of the curves"
+kind = "misfire"
+reason = "The rule read the word closures as a figurative closing; here it names the anonymous functions that capture the curves, a construct of Julia."
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.ContrastiveNegation"
+file = "src/basegeometry/BaseGeometry.jl"
+text = "With one candidate at most, no method is compiled for unknown curves."
+kind = "misfire"
+reason = "The rule read the comma and \"no\" as a negated fragment paired with a positive spec, but the text is one full clause, \"no method is compiled\", after an introductory phrase, and it sets no positive against it."
+
+[[waiver]]
+tool = "vale"
+rule = "Project.Boundary"
+file = "src/basegeometry/gmd.jl"
+text = "boundary form of the integral over its region's area"
+kind = "misfire"
+reason = "The rule read 'boundary' of 'boundary form' as software use, but the text names the integral over the geometric boundary curve of a region, which is geometry."
+
+[[waiver]]
+tool = "vale"
+rule = "Project.FigurativeShape"
+file = "docs/build/reference.html"
+text = "or by a shape of the data model"
+kind = "misfire"
+reason = "The rule reads 'a shape' as a figure of speech for a form or a model's definition, but here it names a region of the plane given by a geometric type of the data model (AbstractShape: Circular, Rectangular and the others), which is literal geometry."
+
+[[waiver]]
+tool = "vale"
+rule = "Project.VerbTricolon"
+file = "src/basegeometry/gmd.jl"
+text = "its curves cut in pieces on which the normal turns"
+kind = "misfire"
+reason = "The rule read the possessives 'its' as third-person verbs ending in s, but the sentence has one verb, 'Return', and the three items after the colon are noun phrases that list the data of a region."
+
+[[waiver]]
+tool = "vale"
+rule = "Project.FigurativeShape"
+file = "docs/build/reference.html"
+text = "or a shape of the data model"
+kind = "misfire"
+reason = "The rule reads 'a shape' as a figure of speech, but here it is a region of the plane (a Contour or a geometric shape of the data model) whose geometric mean distance gmd returns, so the word is literal geometry."
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.ConclusionMarkers"
+file = "src/basegeometry/parallel.jl"
+text = "on the whole line, circle or ellipse of each"
+kind = "misfire"
+reason = "The rule read 'on the whole' as a closing marker, but here 'whole' modifies 'line, circle or ellipse' (the full carrier curve beyond its ends) and the comment concludes nothing."
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.CataphoricForecasting"
+file = "src/basegeometry/parallel.jl"
+text = "Two curves at one distance all along give the middles"
+kind = "misfire"
+reason = "The rule read a sentence-initial count as a lead-in to a list, but 'Two curves' is the subject of a finished statement about a pair of curves at constant distance, and it announces no item or figure for a later line."
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.CataphoricForecasting"
+file = "src/basegeometry/parallel.jl"
+text = "Two lengths of the contour are equal within the rounding"
+kind = "misfire"
+reason = "The rule reads a sentence-initial count as a lead-in to an enumeration, but 'Two lengths of the contour' is the subject of a tolerance statement about the two quantities compared, and the list that follows enumerates the roundings, not the two lengths."
+
+[[waiver]]
+tool = "vale"
+rule = "Project.Boundary"
+file = "src/basegeometry/parallel.jl"
+text = "its boundary"
+kind = "misfire"
+reason = "The rule reads the word boundary outside its listed geometric phrases, but here it is the boundary of the plane region that the contour bounds, touched by the inscribed circle: geometry, not a software or abstract boundary."
+
+[[waiver]]
+tool = "vale"
+rule = "Project.FigurativeNouns"
+file = "ext/LineCableModelsGmshExt/geometry.jl"
+text = "the plane surface"
+kind = "misfire"
+reason = "The rule reads 'surface' as the set of things a reader or caller sees, but 'the plane surface' here is the Gmsh entity that addPlaneSurface adds on the loops of the contour, a literal surface of the geometry."
+
+[[waiver]]
+tool = "vale"
+rule = "Project.FigurativeShape"
+file = "docs/build/reference.html"
+text = "A shape"
+kind = "misfire"
+reason = "The rule reads 'A shape' as a stand-in for a skipped noun, but in the docstring of boundary the word is the literal geometric region of the cross-section whose outline is returned, with an annulus and a perforated shape as its cases."
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.CataphoricForecasting"
+file = "test/basegeometry/basegeometry.jl"
+text = "Two circles that"
+kind = "misfire"
+reason = "The rule read a sentence-initial count as a lead-in to a list, but 'Two circles that touch' is the geometric subject of a one-line comment on the single test below it, which enumerates nothing."
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.UniversalSubject"
+file = "test/basegeometry/basegeometry.jl"
+text = "Every pair has the"
+kind = "misfire"
+reason = "The rule reads a universal subject that sweeps an unnamed universe, but here 'every pair' ranges over the pairs that stationary returns for the one small-and-large circle case named in the previous sentence, and the sentence gives the measured gap (2.2e-13 of the small radius) that the test below asserts."
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.CataphoricForecasting"
+file = "test/basegeometry/basegeometry.jl"
+text = "Two rings about"
+kind = "misfire"
+reason = "The rule read a sentence-initial count as a lead-in to a list, but the comment states the geometry of two concentric rings and a disk under test, and no list of items or figures follows it."
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.BareReaches"
+file = "test/basegeometry/basegeometry.jl"
+text = "A strip that reaches the"
+kind = "misfire"
+reason = "The rule reads 'reaches' as the arrival of a record or task at a step, but here it states the spatial extent of a rectangle (x from 0 to 3 mm) that extends from the ring into its hole, which is geometry and no transport."
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.CataphoricForecasting"
+file = "test/datamodel/geometry.jl"
+text = "Two arcs of"
+kind = "misfire"
+reason = "The rule reads a sentence-initial count as a lead-in to an enumeration; here 'Two arcs of different ellipses' is the literal subject of a one-line test comment, and no list or figures follow it."
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.CataphoricForecasting"
+file = "test/datamodel/geometry.jl"
+text = "Two ellipses that"
+kind = "misfire"
+reason = "the rule read a sentence-initial cardinal as a numbered lead-in, but the comment states the geometry of the two tests below (two ellipses not offset from one another, and two elliptic holes), a literal count of operands and no announced list of items or figures."
+
+[[waiver]]
+tool = "vale"
+rule = "Project.ColonUsage"
+file = "src/basegeometry/contour.jl"
+text = "not real(cis(-φ) * z): Base's sine of the"
+kind = "misfire"
+reason = "The rule read a capitalised word after a colon as a sentence start, but Base here is the name of Julia's standard module, a proper noun that keeps its capital, which the rule's own message exempts."
+
+[[waiver]]
+tool = "vale"
+rule = "Project.FigurativeShape"
+file = "docs/build/reference.html"
+text = "reads of the shape"
+kind = "misfire"
+reason = "The rule read 'the shape' as a figure of speech, but in this docstring it is the AbstractShape S, the geometric region of the cross-section whose contour the integral reads, which is the geometry the rule allows."
+
+[[waiver]]
+tool = "vale"
+rule = "Project.FigurativeShape"
+file = "docs/build/reference.html"
+text = "logarithmic energy of two shapes"
+kind = "misfire"
+reason = "The rule read 'two shapes' as a figure of speech, but the text is the docstring of the logarithmic energy of two regions of the cross-section, whose next sentences speak of round regions, discs, holes and contours, so the word names geometry."
