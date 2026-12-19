@@ -228,8 +228,7 @@ conductor. The matrices are then
 reduced by bundling, Kron elimination and ideal transposition, as in the coaxial computation.
 
 Outside the cables, the line ``\ell_i`` is the vertical through the middle of the outline of the
-cable of terminal ``i``, up to the point ``A_i`` where it enters that cable. The cable of a
-terminal is the first one that has metal of the terminal. A conductor that floats in the field
+cable of terminal ``i``, up to the point ``A_i`` where it enters that cable. A conductor that floats in the field
 of the earth is polarized by it, and the voltage between the conductor and a point under it
 changes in the first order with the abscissa of that point. On the vertical through the center
 of a round conductor that term vanishes, and the integral is the voltage that the theory of

@@ -54,7 +54,7 @@ struct Geometry{M <: FieldModel}
     inside the cables, `along` it from their first point to their last and `against` it. A
     pair starts where the line enters a cable and ends where it leaves it, and the last pair
     ends on the metal of the terminal. Outside the cables the line is the vertical through
-    the middle of the outline of the first cable that has metal of the terminal. Inside them
+    the middle of the outline of the cable of the terminal. Inside them
     it is the shortest chain of curves of the CAD from the first point of each pair to the
     second, or to the metal of the terminal for the last. The field E + grad(p) has no
     tangential component on the outline of a terminal, where v and p have one coefficient
@@ -248,9 +248,9 @@ two halves have equal lengths. It measures a length from differences of the curv
 spacing ``ε`` the mid node lies within ``ε/(2\\cdot 10^{-8}\\,rθ)`` of the span from the
 middle, and the edge turns by up to twice that part of ``θ``. A piece with
 ``rθ^3 ≤ 3.2\\cdot 10^{9}\\,ε`` is drawn as its chord when it encloses a cusp at one of
-its ends. At each of its ends where `contacts` holds circles tangent to its own, none of
-those circles lies inside this one, and one of them has an arc beside the piece. The piece
-stays that arc in `curves`.
+its ends. At each of its ends that another cut circle touches, none of those circles lies
+inside this one, and one of them has an arc beside the piece. The piece stays that arc in
+`curves`.
 """
 function draw(geometry::Geometry, arc::Arc)
     c, radius = ComplexF64(arc.at(0)), Float64(arc.r)
@@ -1071,11 +1071,9 @@ $(TYPEDSIGNATURES)
 
 Build the geometry of `model` in an initialized Gmsh session under `options`. Add the model
 named by the system's `id` and leave it in the session for the caller to remove. With the
-native `ThinLayerStrips` control, passive annuli are drawn as patches. Cut the outlines where
-the measurement lines of `geometry.targets` meet them, and find the curves of each line once
-the faces exist. Embed a bridge in a passive face from each floating hole that encloses metal
-of a terminal absent from the holes joined to the outline of the face. Coordinates and radii
-are in \\[m\\] and angles in \\[rad\\].
+native `ThinLayerStrips` control, passive annuli are drawn as patches. Cut the curves where
+the measurement lines and their bridges meet them, then draw the faces and walk the curves of
+each line. Coordinates and radii are in \\[m\\] and angles in \\[rad\\].
 Pass ``segments=segments(τ)`` from the options to the drawing. Return the completed geometry.
 """
 function build(::Type{Geometry}, model::FieldModel{T},
@@ -1088,132 +1086,13 @@ function build(::Type{Geometry}, model::FieldModel{T},
     end
     contours = Contour{T}[Contour(resolve(at, design.outer))
                           for (at, design) in zip(system.placements, system.designs)]
-    shapes = Contour{T}[Contour(region.shape) for region in system.regions]
     for contour in contours
         cut!(geometry, contour)
     end
     cut!(geometry)
     conductor = [model.materials[g].class === :conductor for g in model.material]
     strips = options.overrides.ThinLayerStrips == 1
-    # The vertices of the measurement line of each terminal, as the docstring of
-    # `Geometry.targets` states. Its curves are found once the faces exist.
-    radii = T[far(design.outer) for design in system.designs]
-    group = collect(eachindex(contours))
-    for k in eachindex(contours), l in (k + 1):length(contours)
-
-        a, b = system.placements[k], system.placements[l]
-        hypot(a.x - b.x, a.y - b.y) - radii[k] - radii[l] <=
-        tolerance(radii[k] + radii[l]) || continue
-        group[group .== group[l]] .= group[k]
-    end
-    low::T = minimum(contour -> -support(contour, 3π / 2), contours) - model.scale
-    bounds = cumsum([length(design.regions) for design in system.designs])
-    for terminal in system.terminals
-        metal = [i for i in terminal.regions if conductor[i]]
-        k = searchsortedfirst(bounds, first(metal))
-        own = contours[k]
-        x::T = (support(own, 0) - support(own, π)) / 2
-        top::T = support(own, π / 2)
-        line = Segment(complex(x, low), complex(x, top))
-        ε = tolerance(far(own))
-        crossings = sort!([(imag(line(1)), k);
-                           [(imag(line(s)), c)
-                            for (c, outline) in enumerate(contours)
-                            for curve in first(outline.paths)
-                            for (s, _, d) in stationary(line, curve) if d <= ε]])
-        heights, cables = NTuple{2, Float64}[], Vector{Int}[]
-        for (y, c) in crossings
-            if !isempty(heights) && y - first(last(heights)) <= ε
-                heights[end] = (first(last(heights)), y)
-                push!(last(cables), c)
-            else
-                push!(heights, (y, y))
-                push!(cables, [c])
-            end
-        end
-        middles = [(lo + hi) / 2 for (lo, hi) in heights]
-        vertices = ComplexF64[]
-        inside = false
-        for i in 1:(length(middles) - 1)
-            m = complex(x, (middles[i] + middles[i + 1]) / 2)
-            if m in own
-                inside || push!(vertices, complex(x, middles[i]))
-                break
-            end
-            within = any(outline -> m in outline, contours) ||
-                     any(c -> any(e -> group[c] == group[e], cables[i + 1]), cables[i])
-            within == inside && continue
-            push!(vertices, complex(x, middles[i]))
-            inside = within
-        end
-        entry = last(vertices)
-        near = argmin(point -> abs(point - entry),
-            [curve(apsides(curve, entry).near)
-             for i in metal if searchsortedfirst(bounds, i) == k
-             for path in shapes[i].paths
-             for curve in path])::ComplexF64
-        push!(vertices, abs(near - entry) > ε ? near : entry)
-        push!(geometry.targets, (;
-            vertices, points = Int[], along = Int[], against = Int[]))
-    end
-    # A hole of a passive region drawn as faces floats in the face when no chain of holes in
-    # contact joins it to the outer path, and then no curve of the CAD leads to it. The metals
-    # whose outlines start in a hole or on it give the terminals that it encloses. A floating
-    # hole gets a bridge when it encloses a terminal absent from the joined holes. The bridge
-    # lies on the ray from the centroid of the outer path through the centroid of the hole, or
-    # straight down when the two coincide. It starts where the ray leaves the hole and ends on
-    # the next curve of the region.
-    metals = [(model.terminal[r], first(first(shapes[r].paths))(0))
-              for r in eachindex(shapes) if conductor[r]]
-    bridges = Tuple{Int, ComplexF64, ComplexF64}[]
-    for i in eachindex(shapes)
-        (conductor[i] || strips && model.layer[i]) && continue
-        contour = shapes[i]
-        paths = contour.paths
-        length(paths) == 1 && continue
-        ε = tolerance(far(contour))
-        joined = [1]
-        for j in joined, k in eachindex(paths)
-
-            k in joined && continue
-            gaps = (d for a in paths[k], b in paths[j] for (_, _, d) in stationary(a, b))
-            any(<=(ε), gaps) && push!(joined, k)
-        end
-        holds = map(paths) do path
-            return Set(t
-            for (t, z) in metals
-            if winding(path, z) != 0 ||
-               any(curve -> distance(curve, z) <= ε, path))
-        end
-        reached = reduce(union, holds[joined[2:end]]; init = Set{Int}())
-        o = centroid(Contour([first(paths)]))
-        reach = 4far(contour)
-        for k in 2:length(paths)
-            (k in joined || issubset(holds[k], reached)) && continue
-            c = centroid(Contour([paths[k]]))
-            u = abs(c - o) > ε ? sign(c - o) : complex(0.0, -1.0)
-            ray = Segment(c, c + reach * u)
-            crossings = [(s, j) for (j, path) in enumerate(paths) for curve in path
-                         for (s, _, d) in stationary(ray, curve) if d <= ε]
-            leave = maximum(s for (s, j) in crossings if j == k)
-            meet = minimum(s for (s, j) in crossings if s > leave + ε / reach)
-            push!(bridges, (i, ray(leave), ray(meet)))
-        end
-    end
-    # The measurement line of a terminal enters and leaves the cables at points of their
-    # outlines, and a bridge joins two curves of a region. A break of a circle within the
-    # `tolerance` of the point along it is that point.
-    ends = [z for target in geometry.targets for z in target.vertices[1:(end - 1)]]
-    for (_, from, to) in bridges
-        push!(ends, from, to)
-    end
-    for z in ends,
-        contour in [contours; shapes],
-        path in contour.paths, curve in path
-        ε = tolerance(far(contour))
-        distance(curve, z) <= ε &&
-            cut!(geometry, curve, z, ε)
-    end
+    bridges = cut!(geometry, system.terminals, contours, strips)
     annuli = findall(model.layer)
     if strips
         cut!(geometry, Tubular[system.regions[i].shape for i in annuli])
@@ -1258,8 +1137,152 @@ function build(::Type{Geometry}, model::FieldModel{T},
             geometry.surfaces[i]))
         gmsh.model.mesh.embed(1, abs.(tags), 2, face)
     end
-    # The curves of the measurement line of each terminal. A metal is one node, -s, at no
-    # length from each point of its outline.
+    return walk!(geometry, geometry.targets)
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Cut the curves of the cables where the measurement lines of `terminals` meet the outlines
+`contours` of the cables, and where the bridges of the lines end. Push the vertices of each
+line to `geometry.targets`, as the docstring of that field states. With `strips`, passive
+annuli are drawn as patches and take no bridge. Return the bridges: the region, the start
+and the end \\[m\\] of each. Coordinates and radii are in \\[m\\].
+
+A hole of a passive region drawn as faces floats in the face when no chain of holes in
+contact joins it to the outer path, and then no curve of the CAD leads to it. The metals
+whose outlines start in a hole or on it give the terminals that it encloses. A floating hole
+gets a bridge when it encloses a terminal absent from the joined holes. The bridge lies on the
+ray from the centroid of the outer path through the centroid of the hole, or straight down
+when the two coincide. It starts where the ray leaves the hole and ends on the next curve of
+the region. A break of a circle within the `tolerance` of a point along it is that point.
+"""
+function cut!(geometry::Geometry{<:FieldModel{T}}, terminals::AbstractVector{<:NamedTuple},
+        contours::AbstractVector{<:Contour}, strips::Bool) where {T}
+    model = geometry.model
+    system = model.problem.system
+    shapes = Contour{T}[Contour(region.shape) for region in system.regions]
+    conductor = [model.materials[g].class === :conductor for g in model.material]
+    radii = T[far(design.outer) for design in system.designs]
+    group = collect(eachindex(contours))
+    for k in eachindex(contours), l in (k + 1):length(contours)
+
+        a, b = system.placements[k], system.placements[l]
+        hypot(a.x - b.x, a.y - b.y) - radii[k] - radii[l] <=
+        tolerance(radii[k] + radii[l]) || continue
+        group[group .== group[l]] .= group[k]
+    end
+    low::T = minimum(contour -> -support(contour, 3π / 2), contours) - model.scale
+    for terminal in terminals
+        k = terminal.cable
+        own = contours[k]
+        x::T = (support(own, 0) - support(own, π)) / 2
+        top::T = support(own, π / 2)
+        line = Segment(complex(x, low), complex(x, top))
+        ε = tolerance(far(own))
+        crossings = sort!([(imag(line(1)), k);
+                           [(imag(line(s)), c)
+                            for (c, outline) in enumerate(contours)
+                            for curve in first(outline.paths)
+                            for (s, _, d) in stationary(line, curve) if d <= ε]])
+        heights, cables = NTuple{2, Float64}[], Vector{Int}[]
+        for (y, c) in crossings
+            if !isempty(heights) && y - first(last(heights)) <= ε
+                heights[end] = (first(last(heights)), y)
+                push!(last(cables), c)
+            else
+                push!(heights, (y, y))
+                push!(cables, [c])
+            end
+        end
+        middles = [(lo + hi) / 2 for (lo, hi) in heights]
+        vertices = ComplexF64[]
+        inside = false
+        for i in 1:(length(middles) - 1)
+            m = complex(x, (middles[i] + middles[i + 1]) / 2)
+            if m in own
+                inside || push!(vertices, complex(x, middles[i]))
+                break
+            end
+            within = any(outline -> m in outline, contours) ||
+                     any(c -> any(e -> group[c] == group[e], cables[i + 1]), cables[i])
+            within == inside && continue
+            push!(vertices, complex(x, middles[i]))
+            inside = within
+        end
+        entry = last(vertices)
+        near = argmin(point -> abs(point - entry),
+            [curve(apsides(curve, entry).near)
+             for i in terminal.regions if conductor[i]
+             for path in shapes[i].paths
+             for curve in path])::ComplexF64
+        push!(vertices, abs(near - entry) > ε ? near : entry)
+        push!(geometry.targets, (;
+            vertices, points = Int[], along = Int[], against = Int[]))
+    end
+    metals = [(model.terminal[r], first(first(shapes[r].paths))(0))
+              for r in eachindex(shapes) if conductor[r]]
+    bridges = Tuple{Int, ComplexF64, ComplexF64}[]
+    for i in eachindex(shapes)
+        (conductor[i] || strips && model.layer[i]) && continue
+        contour = shapes[i]
+        paths = contour.paths
+        length(paths) == 1 && continue
+        ε = tolerance(far(contour))
+        joined = [1]
+        for j in joined, k in eachindex(paths)
+
+            k in joined && continue
+            gaps = (d for a in paths[k], b in paths[j] for (_, _, d) in stationary(a, b))
+            any(<=(ε), gaps) && push!(joined, k)
+        end
+        holds = map(paths) do path
+            return Set(t
+            for (t, z) in metals
+            if winding(path, z) != 0 ||
+               any(curve -> distance(curve, z) <= ε, path))
+        end
+        reached = reduce(union, holds[joined[2:end]]; init = Set{Int}())
+        o = centroid(Contour([first(paths)]))
+        reach = 4far(contour)
+        for k in 2:length(paths)
+            (k in joined || issubset(holds[k], reached)) && continue
+            c = centroid(Contour([paths[k]]))
+            u = abs(c - o) > ε ? sign(c - o) : complex(0.0, -1.0)
+            ray = Segment(c, c + reach * u)
+            crossings = [(s, j) for (j, path) in enumerate(paths) for curve in path
+                         for (s, _, d) in stationary(ray, curve) if d <= ε]
+            leave = maximum(s for (s, j) in crossings if j == k)
+            meet = minimum(s for (s, j) in crossings if s > leave + ε / reach)
+            push!(bridges, (i, ray(leave), ray(meet)))
+        end
+    end
+    ends = [z for target in geometry.targets for z in target.vertices[1:(end - 1)]]
+    for (_, from, to) in bridges
+        push!(ends, from, to)
+    end
+    for z in ends,
+        contour in [contours; shapes],
+        path in contour.paths, curve in path
+        ε = tolerance(far(contour))
+        distance(curve, z) <= ε &&
+            cut!(geometry, curve, z, ε)
+    end
+    return bridges
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Walk the curves of the CAD along each measurement line of `targets`, as the docstring of
+`Geometry.targets` states. Record the point of the CAD at each vertex, and the curves along
+the line and against it. A metal is one node of the walk, at no length from each point of its
+outline. Lengths are in \\[m\\]. Return `geometry`.
+"""
+function walk!(
+        geometry::Geometry, targets::AbstractVector{<:NamedTuple{
+            (:vertices, :points, :along, :against)}})
+    system = geometry.model.problem.system
     adjacent = Dict{Int, Vector{Tuple{Int, Int, Float64}}}()
     for (edge, (p, q)) in geometry.ends
         ds = perimeter(geometry.curves[edge])
@@ -1273,12 +1296,13 @@ function build(::Type{Geometry}, model::FieldModel{T},
             push!(get!(adjacent, -s, Tuple{Int, Int, Float64}[]), (0, p, 0.0))
         end
     end
-    for (t, target) in enumerate(geometry.targets)
+    for (t, target) in enumerate(targets)
         append!(target.points,
             map(target.vertices) do z
                 tag = argmin(p -> abs(geometry.positions[p] - z),
                     collect(keys(geometry.positions)))
-                return abs(geometry.positions[tag] - z) <= tolerance(model.scale) ? tag : 0
+                return abs(geometry.positions[tag] - z) <=
+                       tolerance(geometry.model.scale) ? tag : 0
             end)
         sense = Dict{Int, Int}()
         for k in 1:2:(length(target.vertices) - 1)
