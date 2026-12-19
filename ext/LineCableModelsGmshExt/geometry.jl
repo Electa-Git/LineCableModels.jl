@@ -29,8 +29,9 @@ struct Geometry{M <: FieldModel}
     breaks::Dict{NTuple{3, Float64}, Vector{Float64}}
     "Start angles and signed spans \\[rad\\] of the arcs cut on each circle, keyed by center and radius in \\[m\\]."
     spans::Dict{NTuple{3, Float64}, Vector{NTuple{2, Float64}}}
-    "Coordinates in \\[m\\] of contacts, keyed by circle and angle in \\[rad\\]."
-    contacts::Dict{Tuple{NTuple{3, Float64}, Float64}, ComplexF64}
+    "Contacts keyed by circle and angle in \\[rad\\]: the point `z` \\[m\\] and the keys of the circles `tangent` there."
+    contacts::Dict{Tuple{NTuple{3, Float64}, Float64},
+        @NamedTuple{z::ComplexF64, tangent::Vector{NTuple{3, Float64}}}}
     "Counterclockwise and clockwise loop tags and oriented curves, keyed by unsigned tags."
     loops::Dict{Vector{Int}, @NamedTuple{loop::Int, curves::Vector{Int}}}
     "Plane surface tags of each region in system order."
@@ -48,12 +49,16 @@ struct Geometry{M <: FieldModel}
     "Plane surface tags of the enclosed pockets of each medium."
     pockets::@NamedTuple{air::Vector{Int}, earth::Vector{Int}}
     """
-    The points of the measurement line of each terminal after its start at infinite depth
-    \\[m\\], in pairs. A pair starts where the line enters a cable and ends where it leaves
-    it, and the last pair ends on the metal of the terminal. Outside the cables the line is
-    the vertical through the middle of the outline of the first cable that has metal of the
-    terminal. Inside them it is a chain of curves of the cables, from the first point of each
-    pair to the second, or to the metal of the terminal for the last.
+    The measurement line of each terminal: its `vertices` after its start at infinite depth
+    \\[m\\], in pairs, the point of the CAD at each, 0 where there is none, and its curves
+    inside the cables, `along` it from their first point to their last and `against` it. A
+    pair starts where the line enters a cable and ends where it leaves it, and the last pair
+    ends on the metal of the terminal. Outside the cables the line is the vertical through
+    the middle of the outline of the first cable that has metal of the terminal. Inside them
+    it is the shortest chain of curves of the CAD from the first point of each pair to the
+    second, or to the metal of the terminal for the last. The field E + grad(p) has no
+    tangential component on the outline of a terminal, where v and p have one coefficient
+    each: the chain crosses a metal from any point of its outline to any other at no length.
 
     The vertical is cut where it meets the outlines of the cables, at their `stationary`
     pairs. Cuts nearer than the `tolerance` of the `far` distance of that outline are one
@@ -64,7 +69,8 @@ struct Geometry{M <: FieldModel}
     ends at the point of the metal of the terminal nearest to where it enters, or there when
     that point is on the metal.
     """
-    targets::Vector{Vector{ComplexF64}}
+    targets::Vector{@NamedTuple{vertices::Vector{ComplexF64}, points::Vector{Int},
+        along::Vector{Int}, against::Vector{Int}}}
     "Segments per turn of the circle rule, for curves drawn through points \\[dimensionless\\]."
     segments::Int
 end
@@ -88,7 +94,8 @@ function Geometry(model::FieldModel, options::ComputationOptions{GmshBackend})
         Dict{Int, Curve{Float64}}(),
         Dict{NTuple{3, Float64}, Vector{Float64}}(),
         Dict{NTuple{3, Float64}, Vector{NTuple{2, Float64}}}(),
-        Dict{Tuple{NTuple{3, Float64}, Float64}, ComplexF64}(),
+        Dict{Tuple{NTuple{3, Float64}, Float64},
+            @NamedTuple{z::ComplexF64, tangent::Vector{NTuple{3, Float64}}}}(),
         Dict{Vector{Int}, @NamedTuple{loop::Int, curves::Vector{Int}}}(),
         [Int[] for _ in model.problem.system.regions],
         @NamedTuple{region::Int, surface::Int, arcs::NTuple{2, Int},
@@ -98,7 +105,8 @@ function Geometry(model::FieldModel, options::ComputationOptions{GmshBackend})
         @NamedTuple{loop::Int, curves::Vector{Int}}[],
         (air = Vector{Int}[], earth = Vector{Int}[]),
         (air = Int[], earth = Int[]),
-        Vector{ComplexF64}[],
+        @NamedTuple{vertices::Vector{ComplexF64}, points::Vector{Int},
+            along::Vector{Int}, against::Vector{Int}}[],
         segments(options.overrides.ConductorGeometryTolerance))
 end
 
@@ -240,9 +248,9 @@ two halves have equal lengths. It measures a length from differences of the curv
 spacing ``ε`` the mid node lies within ``ε/(2\\cdot 10^{-8}\\,rθ)`` of the span from the
 middle, and the edge turns by up to twice that part of ``θ``. A piece with
 ``rθ^3 ≤ 3.2\\cdot 10^{9}\\,ε`` is drawn as its chord when it encloses a cusp at one of
-its ends. At each of its ends that another cut circle touches, none of those circles lies
-inside this one, and one of them has an arc beside the piece. The piece stays that arc in
-`curves`.
+its ends. At each of its ends where `contacts` holds circles tangent to its own, none of
+those circles lies inside this one, and one of them has an arc beside the piece. The piece
+stays that arc in `curves`.
 """
 function draw(geometry::Geometry, arc::Arc)
     c, radius = ComplexF64(arc.at(0)), Float64(arc.r)
@@ -268,8 +276,8 @@ function draw(geometry::Geometry, arc::Arc)
         cosine, sine = cos(a), sin(a)
         isapprox(cosine, 0; rtol = 0, atol = 128eps(Float64)) && (cosine = 0.0)
         isapprox(sine, 0; rtol = 0, atol = 128eps(Float64)) && (sine = 0.0)
-        z = get(geometry.contacts, (circle_key, key(geometry, circle, a)),
-            c + radius * complex(cosine, sine))
+        contact = get(geometry.contacts, (circle_key, key(geometry, circle, a)), nothing)
+        z = isnothing(contact) ? c + radius * complex(cosine, sine) : contact.z
         push!(point_tags, point!(geometry, z))
     end
     tags = Int[]
@@ -282,25 +290,19 @@ function draw(geometry::Geometry, arc::Arc)
             cusps = 0
             for (a, corner, into) in ((angles[i], p, sense), (angles[i + 1], q, -sense))
                 chord || break
-                haskey(geometry.contacts, (circle_key, key(geometry, circle, a))) ||
-                    continue
+                contact = get(geometry.contacts, (circle_key, key(geometry, circle, a)), nothing)
+                (isnothing(contact) || isempty(contact.tangent)) && continue
                 z = geometry.positions[corner]
-                touching, beside = 0, false
-                for ((qx, qy, s), spans) in geometry.spans
-                    (qx, qy, s) == circle_key && continue
+                beside = false
+                for (qx, qy, s) in contact.tangent
                     o = complex(qx, qy)
-                    abs(abs(z - o) - s) <= tolerance(s) || continue
-                    other = Circular(s, Placement(o))
-                    istangent(circle, other) || istangent(other, circle) || continue
-                    touching += 1
                     chord &= s > radius || abs(o - c) > radius
                     b = angle(z - o)
                     probe = b + sign(into * cos(a - b)) * abs(θ) * radius / 2s
-                    beside |= any(spans) do (φ, span)
+                    beside |= any(get(geometry.spans, (qx, qy, s), ())) do (φ, span)
                         return mod(sign(span) * (probe - φ), 2π) <= abs(span)
                     end
                 end
-                touching == 0 && continue
                 chord &= beside
                 cusps += 1
             end
@@ -353,13 +355,13 @@ end
 $(TYPEDSIGNATURES)
 
 Register `a` \\[rad\\] on `circle`. Keep `z` in \\[m\\] as the exact contact.
-Keep the first contact recorded at the matched break. Return its angle \\[rad\\].
+Keep the first contact recorded at the matched break. Return the contact.
 """
 function cut!(geometry::Geometry, circle::Circular, a::Real, z::Complex)
     stored = cut!(geometry, circle, a)
-    get!(geometry.contacts, (key(circle.at.x, circle.at.y, circle.r), stored),
-        ComplexF64(z))
-    return stored
+    return get!(geometry.contacts, (key(circle.at.x, circle.at.y, circle.r), stored)) do
+        return (z = ComplexF64(z), tangent = NTuple{3, Float64}[])
+    end
 end
 
 """
@@ -537,8 +539,9 @@ $(TYPEDSIGNATURES)
 Cut each pair of tangent or intersecting registered circles at their shared contacts.
 A pair is tangent when one of its circles is tangent to the other by `istangent`. A circle
 is cut at a contact that lies on an arc cut on the other circle, within `tolerance` along
-it. A circle with breaks and no arc counts as a full turn. Centers, radii, and contact
-coordinates are in \\[m\\]. Return `geometry`.
+it, and the contact of a tangent pair records the other circle. A circle with breaks and no
+arc counts as a full turn. Centers, radii, and contact coordinates are in \\[m\\]. Return
+`geometry`.
 
 Circles that cross at a shallow angle give their contact along them far less closely than
 across them. Where an outline has a corner at such a contact, a break of one of the circles
@@ -589,7 +592,8 @@ function cut!(geometry::Geometry)
                         return mod(sign(span) * (a - φ) + slack, 2π) <=
                                abs(span) + 2slack
                     end || continue
-                    cut!(geometry, circle, angle(z - circle.at(0)), z)
+                    contact = cut!(geometry, circle, angle(z - circle.at(0)), z)
+                    tangent && push!(contact.tangent, key(other.at.x, other.at.y, other.r))
                 end
             end
         end
@@ -1068,9 +1072,10 @@ $(TYPEDSIGNATURES)
 Build the geometry of `model` in an initialized Gmsh session under `options`. Add the model
 named by the system's `id` and leave it in the session for the caller to remove. With the
 native `ThinLayerStrips` control, passive annuli are drawn as patches. Cut the outlines where
-the measurement lines of `geometry.targets` meet them. Embed a bridge in a passive face from
-each floating hole that encloses metal of a terminal absent from the holes joined to the
-outline of the face. Coordinates and radii are in \\[m\\] and angles in \\[rad\\].
+the measurement lines of `geometry.targets` meet them, and find the curves of each line once
+the faces exist. Embed a bridge in a passive face from each floating hole that encloses metal
+of a terminal absent from the holes joined to the outline of the face. Coordinates and radii
+are in \\[m\\] and angles in \\[rad\\].
 Pass ``segments=segments(τ)`` from the options to the drawing. Return the completed geometry.
 """
 function build(::Type{Geometry}, model::FieldModel{T},
@@ -1090,7 +1095,8 @@ function build(::Type{Geometry}, model::FieldModel{T},
     cut!(geometry)
     conductor = [model.materials[g].class === :conductor for g in model.material]
     strips = options.overrides.ThinLayerStrips == 1
-    # The measurement line of each terminal, as the docstring of `Geometry.targets` states.
+    # The vertices of the measurement line of each terminal, as the docstring of
+    # `Geometry.targets` states. Its curves are found once the faces exist.
     radii = T[far(design.outer) for design in system.designs]
     group = collect(eachindex(contours))
     for k in eachindex(contours), l in (k + 1):length(contours)
@@ -1147,7 +1153,8 @@ function build(::Type{Geometry}, model::FieldModel{T},
              for path in shapes[i].paths
              for curve in path])::ComplexF64
         push!(vertices, abs(near - entry) > ε ? near : entry)
-        push!(geometry.targets, vertices)
+        push!(geometry.targets, (;
+            vertices, points = Int[], along = Int[], against = Int[]))
     end
     # A hole of a passive region drawn as faces floats in the face when no chain of holes in
     # contact joins it to the outer path, and then no curve of the CAD leads to it. The metals
@@ -1196,7 +1203,7 @@ function build(::Type{Geometry}, model::FieldModel{T},
     # The measurement line of a terminal enters and leaves the cables at points of their
     # outlines, and a bridge joins two curves of a region. A break of a circle within the
     # `tolerance` of the point along it is that point.
-    ends = [z for vertices in geometry.targets for z in vertices[1:(end - 1)]]
+    ends = [z for target in geometry.targets for z in target.vertices[1:(end - 1)]]
     for (_, from, to) in bridges
         push!(ends, from, to)
     end
@@ -1250,6 +1257,59 @@ function build(::Type{Geometry}, model::FieldModel{T},
         face = only(filter(s -> gmsh.model.isInside(2, s, [reim(middle)..., 0.0]) == 1,
             geometry.surfaces[i]))
         gmsh.model.mesh.embed(1, abs.(tags), 2, face)
+    end
+    # The curves of the measurement line of each terminal. A metal is one node, -s, at no
+    # length from each point of its outline.
+    adjacent = Dict{Int, Vector{Tuple{Int, Int, Float64}}}()
+    for (edge, (p, q)) in geometry.ends
+        ds = perimeter(geometry.curves[edge])
+        push!(get!(adjacent, p, Tuple{Int, Int, Float64}[]), (edge, q, ds))
+        push!(get!(adjacent, q, Tuple{Int, Int, Float64}[]), (-edge, p, ds))
+    end
+    for (s, terminal) in enumerate(system.terminals)
+        outline = curves(reduce(vcat, geometry.surfaces[terminal.regions]; init = Int[]))
+        for p in Set(p for edge in outline for p in geometry.ends[edge])
+            push!(get!(adjacent, p, Tuple{Int, Int, Float64}[]), (0, -s, 0.0))
+            push!(get!(adjacent, -s, Tuple{Int, Int, Float64}[]), (0, p, 0.0))
+        end
+    end
+    for (t, target) in enumerate(geometry.targets)
+        append!(target.points,
+            map(target.vertices) do z
+                tag = argmin(p -> abs(geometry.positions[p] - z),
+                    collect(keys(geometry.positions)))
+                return abs(geometry.positions[tag] - z) <= tolerance(model.scale) ? tag : 0
+            end)
+        sense = Dict{Int, Int}()
+        for k in 1:2:(length(target.vertices) - 1)
+            from = target.points[k]
+            to = k + 1 == length(target.vertices) ? -t : target.points[k + 1]
+            (from == 0 || to == 0) && throw(ArgumentError(
+                "the measurement line of terminal $t meets an outline at no point of the CAD"))
+            distance = Dict(from => 0.0)
+            via = Dict{Int, NTuple{2, Int}}()
+            done = Set{Int}()
+            p = from
+            while p != to
+                push!(done, p)
+                for (edge, q, ds) in get(adjacent, p, ())
+                    if distance[p] + ds < get(distance, q, Inf)
+                        distance[q] = distance[p] + ds
+                        via[q] = (p, edge)
+                    end
+                end
+                open = [(d, q) for (q, d) in distance if !(q in done)]
+                isempty(open) && throw(ArgumentError(
+                    "no chain of curves joins the measurement line of terminal $t to its metal"))
+                p = last(minimum(open))
+            end
+            while p != from
+                p, edge = via[p]
+                edge == 0 || (sense[abs(edge)] = get(sense, abs(edge), 0) + sign(edge))
+            end
+        end
+        append!(target.along, sort!([edge for (edge, n) in sense if n == 1]))
+        append!(target.against, sort!([edge for (edge, n) in sense if n == -1]))
     end
     return geometry
 end
@@ -1570,133 +1630,66 @@ function make_geometry(path::AbstractString, model::FieldModel,
     conductor_curves = reduce(vcat, conductor_boundaries; init = Int[])
     layer_boundaries = reduce(vcat, [layer.curves for layer in layers]; init = Int[])
     layer_curves = sort!(setdiff(unique(layer_boundaries), conductor_curves))
+    # The thickness [m] of the thinnest layer that each curve bounds.
+    thinnest = Dict{Int, Float64}()
+    for layer in layers, edge in layer.curves
+
+        thinnest[edge] = min(get(thinnest, edge, Inf), dimension(layer.shape))
+    end
     boundaries = map(layer_curves) do edge
-        adjacent = filter(layer -> edge in layer.curves, layers)
-        shape = first(adjacent).shape
+        shape = first(layer for layer in layers if edge in layer.curves).shape
         p = first(geometry.ends[edge])
         radius = abs(geometry.positions[p] - shape.at(0))
-        thickness = minimum(dimension(layer.shape) for layer in adjacent)
-        points = unique(last.(gmsh.model.getBoundary([(1, edge)], false, false, false)))
         cables = [k - 1 for (k, tags) in enumerate(cable_curves) if edge in tags]
-        return (radius = radius, thickness = thickness, points = points,
-            cables = cables, fraction = turn(geometry.curves[abs(edge)]))
+        return (radius = radius, thickness = thinnest[edge],
+            points = unique(geometry.ends[edge]), cables = cables,
+            fraction = turn(geometry.curves[abs(edge)]))
     end
-    incident = Dict{Int, Vector{Int}}()
-    for ((circle, (p, q)), tag) in geometry.arcs
-        push!(get!(incident, p, Int[]), tag)
-        push!(get!(incident, q, Int[]), tag)
-    end
+    # At each end of an arc of a patch, the arcs of the circles tangent there that leave it
+    # with the arc and turn the same way, the larger circle's arc first.
     tangencies = map(geometry.patches) do patch
         entries = NTuple{4, Float64}[]
-        for A in patch.arcs, e in geometry.ends[A], N in get(incident, e, Int[])
-            N == A && continue
+        for A in patch.arcs, e in geometry.ends[A]
+
+            arc = geometry.curves[A]
+            c = arc.at(0)
+            circle = Circular(arc.r, Placement(c))
+            contact = get(geometry.contacts,
+                (key(reim(c)..., arc.r),
+                    key(geometry, circle, angle(geometry.positions[e] - c))), nothing)
+            isnothing(contact) && continue
             a = first(geometry.ends[A]) == e ? A : -A
-            n = first(geometry.ends[N]) == e ? N : -N
-            ds = perimeter(geometry.curves[A])
+            ds = perimeter(arc)
             δa = direction(geometry, a, ds) - direction(geometry, a, 0)
-            δn = direction(geometry, n, ds) - direction(geometry, n, 0)
-            Δ = direction(geometry, n, 0) - direction(geometry, a, 0)
-            cos(Δ) > 0 && abs(sin(Δ)) <= tolerance(one(sin(Δ))) || continue
-            sign(δa) * sign(δn) > 0 || continue
-            L, S = abs(δa) < abs(δn) ? (A, N) : (N, A)
-            push!(entries, (L, S, turn(geometry.curves[L]),
-                turn(geometry.curves[S])))
+            for ((other, ends), N) in geometry.arcs
+                other in contact.tangent && e in ends || continue
+                n = first(geometry.ends[N]) == e ? N : -N
+                δn = direction(geometry, n, ds) - direction(geometry, n, 0)
+                cos(direction(geometry, n, 0) - direction(geometry, a, 0)) > 0 || continue
+                sign(δa) * sign(δn) > 0 || continue
+                L, S = abs(δa) < abs(δn) ? (A, N) : (N, A)
+                push!(entries, (L, S, turn(geometry.curves[L]),
+                    turn(geometry.curves[S])))
+            end
         end
         return entries
-    end
-    # The measurement line of each terminal: its points [m], the point of the CAD at each, 0
-    # where there is none, and its curves inside the cables. There the line is the shortest
-    # chain of curves of the CAD from each point where it enters a cable to the point
-    # where it leaves it, and from the last to the metal of the terminal. The field
-    # E + grad(p) has no tangential component on the contour of a terminal, where v and p
-    # have one coefficient each: the chain crosses a metal from any point of its contour to
-    # any other at no length. A curve is along the line when the chain runs from its first
-    # point to its last.
-    targets = let
-        contour_points = [Set(p for edge in contour for p in geometry.ends[edge])
-                          for contour in contours]
-        adjacent = Dict{Int, Vector{Tuple{Int, Int, Float64}}}()
-        for (edge, (p, q)) in geometry.ends
-            ds = perimeter(geometry.curves[edge])
-            push!(get!(adjacent, p, Tuple{Int, Int, Float64}[]), (edge, q, ds))
-            push!(get!(adjacent, q, Tuple{Int, Int, Float64}[]), (-edge, p, ds))
-        end
-        metals = Dict{Int, Vector{Int}}()
-        for (s, points) in enumerate(contour_points), p in points
-
-            push!(get!(metals, p, Int[]), s)
-        end
-        map(enumerate(geometry.targets)) do (t, vertices)
-            points = map(vertices) do z
-                tag = argmin(p -> abs(geometry.positions[p] - z),
-                    collect(keys(geometry.positions)))
-                return abs(geometry.positions[tag] - z) <= tolerance(model.scale) ? tag : 0
-            end
-            sense = Dict{Int, Int}()
-            for k in 1:2:(length(vertices) - 1)
-                final = k + 1 == length(vertices)
-                from, to = points[k], points[k + 1]
-                (from == 0 || to == 0 && !final) && throw(ArgumentError(
-                    "the measurement line of terminal $t meets an outline at no point of the CAD"))
-                distance = Dict(from => 0.0)
-                via = Dict{Int, NTuple{2, Int}}()
-                done = Set{Int}()
-                spread = Set{Int}()
-                p = from
-                while !(final ? p in contour_points[t] : p == to)
-                    push!(done, p)
-                    steps = copy(get(adjacent, p, Tuple{Int, Int, Float64}[]))
-                    for s in get(metals, p, Int[])
-                        s in spread && continue
-                        push!(spread, s)
-                        append!(steps, [(0, q, 0.0) for q in contour_points[s]])
-                    end
-                    for (edge, q, ds) in steps
-                        if distance[p] + ds < get(distance, q, Inf)
-                            distance[q] = distance[p] + ds
-                            via[q] = (p, edge)
-                        end
-                    end
-                    open = [(d, q) for (q, d) in distance if !(q in done)]
-                    isempty(open) && throw(ArgumentError(
-                        "no chain of curves joins the measurement line of terminal $t to its metal"))
-                    p = last(minimum(open))
-                end
-                while p != from
-                    p, edge = via[p]
-                    edge == 0 || (sense[abs(edge)] = get(sense, abs(edge), 0) + sign(edge))
-                end
-            end
-            return (X = real.(vertices), Y = imag.(vertices), Points = points,
-                Along = sort!([edge for (edge, n) in sense if n == 1]),
-                Against = sort!([edge for (edge, n) in sense if n == -1]))
-        end
     end
     regions = map(enumerate(geometry.surfaces)) do (i, surfaces)
         edges = curves(surfaces)
         g = model.material[i]
         conductor = model.materials[g].class === :conductor
         region = (RegionSurfaces = surfaces, RegionCurves = edges,
-            RegionPoints = unique(last.(gmsh.model.getBoundary(
-                [(1, edge) for edge in edges], false, false, false))),
+            RegionPoints = unique(p for edge in edges for p in geometry.ends[edge]),
             Conductor = conductor)
         conductor || return region
         owned = [strip for strip in geometry.strips if strip.region == i]
         depth = isempty(owned) ? (;) : (; StripDepth = first(owned).depth)
         arcs = [geometry.curves[abs(edge)] for edge in edges]
-        thicknesses = map(edges) do edge
-            thickness = Inf
-            for layer in layers
-                edge in layer.curves || continue
-                thickness = min(thickness, dimension(layer.shape))
-            end
-            return isfinite(thickness) ? thickness : 0.0
-        end
         return (; region..., ConductorMaterial = g, ConductorStrips = length(owned),
             ConductorTerminal = model.terminal[i] - 1, depth...,
             ConductorArcLengths = [perimeter(arc) for arc in arcs],
             ConductorArcFractions = [turn(arc) for arc in arcs],
-            ConductorLayerThickness = thicknesses,
+            ConductorLayerThickness = [get(thinnest, edge, 0.0) for edge in edges],
             ConductorSkin = [edge in skins[model.terminal[i]] for edge in edges],
             ConductorBulkSurfaces = setdiff(surfaces, [strip.surface for strip in owned]))
     end
@@ -1744,7 +1737,10 @@ function make_geometry(path::AbstractString, model::FieldModel,
         FEMEarthPockets = geometry.pockets.earth,
         FEMCable = [(Curves = tags, Label = design.id, Contact = k - 1)
                     for (tags, design, k) in zip(cable_curves, system.designs, group)],
-        FEMTarget = targets, FEM = regions,
+        FEMTarget = [(X = real.(target.vertices), Y = imag.(target.vertices),
+                         Points = target.points, Along = target.along,
+                         Against = target.against) for target in geometry.targets],
+        FEM = regions,
         FEMTerminal = [(Surfaces = surfaces, Contour = contour, Label = terminal.label,
                            Skin = sort!(collect(skin)),
                            SkinLength = maximum(e -> perimeter(geometry.curves[e]), skin))

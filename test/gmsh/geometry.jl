@@ -103,7 +103,7 @@ end
             geometry = build(Geometry, model, options)
             system = model.problem.system
             for (t, at) in enumerate(system.placements)
-                x, y = real.(geometry.targets[t]), imag.(geometry.targets[t])
+                x, y = reim(geometry.targets[t].vertices)
                 radius = LineCableModels.BaseGeometry.far(system.designs[t].outer)
                 @test x ≈ [at.x, at.x] atol = 1e-12
                 @test y ≈ [at.y - radius, at.y - radius + 1.0e-3] atol = 1e-12
@@ -484,7 +484,7 @@ end
                 # The measurement line of each terminal has an even number of points. All but the last
                 # lie on one vertical, in ascending order.
                 for t in eachindex(problem.system.terminals)
-                    x, y = real.(geometry.targets[t]), imag.(geometry.targets[t])
+                    x, y = reim(geometry.targets[t].vertices)
                     @test iseven(length(y))
                     @test allequal(x[1:(end - 1)])
                     @test issorted(y[1:(end - 1)])
