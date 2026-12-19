@@ -1,4 +1,4 @@
-# A pair of solid copper wires 1 m apart over a homogeneous earth, at 91 frequencies. Each
+# A pair of solid copper wires 1 m apart over a homogeneous earth, at 71 frequencies. Each
 # earth is a resistivity with its relative permittivity. The script computes the line
 # parameters with FEM, with the default coaxial formulation and with four combinations of
 # published earth-return formulas. It writes them to one `matrices.csv` per case.
@@ -6,7 +6,8 @@
 # FEM and the default formulation, `:martins2026`, compute at Γ = 0, the value a computation
 # takes when no formula prescribes one, and refer every voltage to infinite depth. Each
 # published formula computes as its authors proposed it, at its own Γ and with its own
-# voltage.
+# voltage. For a wire in air above the two most conductive earths, the side and top PMLs
+# are thicker to resolve the change of sign of the self conductance.
 #
 # Run from the repository root:
 #     `julia --project=docs test/manual/cases/copper_wire_pairs.jl [folder]`
@@ -16,7 +17,7 @@
 using LineCableModels, Gmsh, GetDP_jll, Dates, Printf
 
 copper = Material(:conductor, 1.7241e-8, 1.0, 0.999994, 20.0, 0.00393) # [Ω·m], [°C], [1/°C]
-frequencies = 10.0 .^ range(-1.0, 8.0; length = 91) # [Hz]
+frequencies = 10.0 .^ range(-1.0, 6.0; length = 71) # [Hz]
 heights = (overhead = (1.0, 1.0), underground = (-1.0, -1.0), mixed = (1.0, -1.0)) # [m]
 radii = [0.1, 1.0, 4.25, 8.5] # [cm]
 earths = [(rho = 0.1, eps_r = 80.0), (rho = 1.0, eps_r = 80.0),
@@ -65,16 +66,29 @@ stamp = Dates.format(now(), "yyyymmdd-HHMMSS")
 root = get(ARGS, 1, joinpath(
     pwd(), ".linecablemodels", "cases", "copper_wire_pairs", stamp))
 
-# The largest entry error of `A` against `B` over the frequencies, scaled by the largest
-# entry of `B` at each frequency.
-function deviation(A, B)
-    maximum(k -> maximum(abs, A[:, :, k] - B[:, :, k]) / maximum(abs, B[:, :, k]),
-        axes(B, 3))
+# The largest entry difference relative to the largest FEM self term at each frequency.
+function deviation(A, F)
+    maximum(axes(F, 3)) do k
+        maximum(abs, A[:, :, k] - F[:, :, k]) / maximum(i -> abs(F[i, i, k]), axes(F, 1))
+    end
 end
 
 foreach(cases) do (; placement, radius, earth)
     folder = joinpath(root, String(placement), @sprintf("r%gcm-rho%g", radius, earth.rho))
-    isfile(joinpath(folder, "matrices.csv")) && return # a case already written stays
+    overrides = if placement == :underground
+        (;)
+    elseif earth.rho <= 1.0
+        (PmlSideLayers = 64, PmlTopLayers = 64,
+            PmlSideThicknessFactor = 1000.0, PmlTopThicknessFactor = 1000.0)
+    else
+        (PmlSideLayers = 150, PmlTopLayers = 150)
+    end
+    path = joinpath(folder, "matrices.csv")
+    if isfile(path)
+        any(==("# FEM overrides: $overrides"), eachline(path)) ||
+            error("Different FEM settings in $path. Choose a new output folder.")
+        return
+    end
 
     wire = @design "wire" begin
         @terminal :core begin
@@ -87,10 +101,13 @@ foreach(cases) do (; placement, radius, earth)
         line_length = 1000.0) # [m]
     problem = LineParametersProblem(system, homogeneous(; earth...);
         temperature = 20.0, frequencies)
-    results = map(((name, formulation),) -> name => compute(problem, formulation), sources)
+    results = map(sources) do (name, formulation)
+        options = formulation isa FEM ? (; overrides) : (;)
+        name => compute(problem, formulation; options...)
+    end
 
     mkpath(folder)
-    open(joinpath(folder, "matrices.csv"), "w") do io
+    open(path * ".tmp", "w") do io
         println(io, "# Placement: ", placement, "; heights (y1, y2) = ", (y1, y2), " m")
         println(io, "# Radius: ", radius / 100, " m (", radius,
             " cm), equal for both wires")
@@ -101,7 +118,8 @@ foreach(cases) do (; placement, radius, earth)
         println(io, "# Units: frequency in Hz; Z in ohm/m and Y in S/m, per unit length")
         println(io, "# Conductors in row/column order: 1 at (x, y) = (0, ", y1,
             ") m, 2 at (1, ", y2, ") m")
-        println(io, "# Frequencies: 10.0 .^ range(-1.0, 8.0; length = 91) Hz")
+        println(io, "# Frequencies: 10.0 .^ range(-1.0, 6.0; length = 71) Hz")
+        println(io, "# FEM overrides: ", overrides)
         println(io, "# Sources: the formulations of ",
             "test/manual/cases/copper_wire_pairs.jl, LineCableModels at ", commit)
         println(io, "source,frequency_hz,quantity,row,column,real,imaginary")
@@ -114,10 +132,12 @@ foreach(cases) do (; placement, radius, earth)
         end
     end
 
-    # FEM against the default formulation.
+    mv(path * ".tmp", path)
+
+    # Default formulation relative to FEM.
     fem, proposed = Dict(results)["fem"], Dict(results)["martins2026"]
     @printf("%-11s r %5g cm  rho %6g  eps_r %4g   e_Z %9.3e  e_Y %9.3e\n",
         placement, radius, earth.rho, earth.eps_r,
-        deviation(fem.Z, proposed.Z), deviation(fem.Y, proposed.Y))
+        deviation(proposed.Z, fem.Z), deviation(proposed.Y, fem.Y))
 end
 println("Results: ", root)
