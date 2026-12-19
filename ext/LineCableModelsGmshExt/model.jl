@@ -161,7 +161,7 @@ struct FieldModel{T <: Real, P <: LineParametersProblem{T}}
         air = [at.y > 0 for at in problem.system.placements]
         center = convert(T, sum(at.x for at in problem.system.placements) /
                             length(problem.system.placements))
-        scale = convert(T, minimum(design -> support(design.outer), problem.system.designs))
+        scale = convert(T, minimum(design -> far(design.outer), problem.system.designs))
         return validate(new{T, typeof(problem)}(
             problem, materials, material, construction, layer, air, center, scale))
     end
@@ -201,7 +201,7 @@ function validate(model::FieldModel)
             end
         end
         at = model.problem.system.placements[k]
-        R = support(design.outer)
+        R = far(design.outer)
         abs(at.y) == R && throw(DomainError(at.y,
             "cable $k ($(design.id)) touches the ground surface at outer radius $R m"))
         offset += length(design.regions)

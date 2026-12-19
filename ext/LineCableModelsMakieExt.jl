@@ -15,9 +15,9 @@ curves, and a contour is drawn as a polygon whose interiors are its holes.
 `plot` draws a contour, an `AbstractShape` or a placed region alone with 256 chords per
 turn. The area of a circle is then 1.0e-4 below its exact value. It draws a cable design,
 the data of a cable or a cable system with ``\\max(32, 128\\sqrt{r/R})`` chords per turn for an
-arc of radius ``r``. The extent ``R`` is the support of the cable, the largest over the
-cables of a system. Every chord then lies at most ``3.0 \\times 10^{-4} R`` from its arc,
-and the area of the outermost circle is 4.0e-4 below its exact value.
+arc of radius ``r``. The extent ``R`` is the far distance of the cable, the largest over
+the cables of a system. Every chord then lies at most ``3.0 \\times 10^{-4} R`` from its
+arc, and the area of the outermost circle is 4.0e-4 below its exact value.
 
 In a design, the data of a cable or a system, a region occupies a hole of a perforated region when
 its cross-section equals that hole. A wire occupies its hole in the fill around it. Each
@@ -41,7 +41,7 @@ using AbstractTrees: PostOrderDFS
 using LineCableModels.Commons: nominal
 using LineCableModels.Materials: Material
 import LineCableModels.BaseGeometry: draw
-using LineCableModels.BaseGeometry: Segment, Arc, EllipticArc, Curve, Contour, turn, support
+using LineCableModels.BaseGeometry: Segment, Arc, EllipticArc, Curve, Contour, turn, far
 using LineCableModels.DataModel: AbstractShape, PerforatedShape, CablePart, CableDesign,
                                  CableSystem, CableData
 
@@ -227,34 +227,34 @@ end
 $(TYPEDSIGNATURES)
 
 Return the `PlotSpec` of the regions of `design`, from `convert_arguments` of its placed
-regions. The extent is the support of `design.outer` \\[m\\].
+regions. The extent is the far distance of `design.outer` \\[m\\].
 """
 function Makie.convert_arguments(P::Type{<:Poly}, design::CableDesign)
-    return Makie.convert_arguments(P, design.regions, nominal(support(design.outer)))
+    return Makie.convert_arguments(P, design.regions, nominal(far(design.outer)))
 end
 
 """
 $(TYPEDSIGNATURES)
 
 Return the `PlotSpec` of the regions of `data`, from `convert_arguments` of its placed
-regions. The extent is the largest support of their cross-sections \\[m\\].
+regions. The extent is the largest far distance of their cross-sections \\[m\\].
 """
 function Makie.convert_arguments(P::Type{<:Poly}, data::CableData)
     regions = [node for node in PostOrderDFS(data) if node isa CablePart]
     return Makie.convert_arguments(P, regions,
-        maximum(placed -> nominal(support(placed.shape)), regions))
+        maximum(placed -> nominal(far(placed.shape)), regions))
 end
 
 """
 $(TYPEDSIGNATURES)
 
 Return the `PlotSpec` of the regions of `system`, from `convert_arguments` of its placed
-regions. The extent is the largest support of the outlines of its designs \\[m\\]. Each
-cable then has the chords of its design.
+regions. The extent is the largest far distance of the outlines of its designs \\[m\\].
+Each cable then has the chords of its design.
 """
 function Makie.convert_arguments(P::Type{<:Poly}, system::CableSystem)
     return Makie.convert_arguments(P, system.regions,
-        maximum(design -> nominal(support(design.outer)), system.designs))
+        maximum(design -> nominal(far(design.outer)), system.designs))
 end
 
 """

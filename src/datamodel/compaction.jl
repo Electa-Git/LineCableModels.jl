@@ -114,7 +114,7 @@ function compact(::PowerDiagram, outline::Contour{T}, wires::Vector{Circular{T}}
     Ω = area(outline)
     metal = [area(wire) for wire in wires]
     radii = [wire.r for wire in wires]
-    R = maximum(support, wires)
+    R = maximum(far, wires)
     sites = [wire.at(0) for wire in wires]
     strand = power_diagram(Contour(Circular(R)), sites, radii .^ 2)
     areas = metal .+
@@ -226,7 +226,7 @@ function compact(cell::Contour{T}, wire::Circular{T}) where {T}
         trial = cell ∩ circle
         Θ, N, M = zero(T), zero(Complex{T}), zero(Complex{T})
         for (s, t, place) in clip(only(only(circle.paths)), cell,
-            tolerance(max(support(cell), support(circle))))
+            tolerance(max(far(cell), far(circle))))
             place === :inside || continue
             α₁, α₂ = 2T(π) * s, 2T(π) * t
             Θ += α₂ - α₁
@@ -237,11 +237,11 @@ function compact(cell::Contour{T}, wire::Circular{T}) where {T}
         if nominal(Θ) > 0
             S = area(trial)
             m = S * (centroid(trial) - p)
-            far = max(nominal(abs(m) / S) / tolerance(nominal(wire.r)),
+            ratio = max(nominal(abs(m) / S) / tolerance(nominal(wire.r)),
                 abs(nominal(S - a)) / (tolerance(1.0) * nominal(a)))
-            if far <= (1 - α / 2) * rest
-                far <= 1 && return ArcPolygon(only(trial.paths))
-                c, ρ, rest = p, r, far
+            if ratio <= (1 - α / 2) * rest
+                ratio <= 1 && return ArcPolygon(only(trial.paths))
+                c, ρ, rest = p, r, ratio
                 # The matrix of the centroid is h I + g (x ↦ conj(x)) on complex numbers.
                 h = S * (1 + tolerance(1.0)) - ρ^2 * (Θ - abs2(N) / Θ) / 2
                 g = -ρ^2 * (M - N^2 / Θ) / 2

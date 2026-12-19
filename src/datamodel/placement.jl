@@ -21,8 +21,9 @@ radius is
 R = S + t + \\delta,
 ```
 
-where ``S`` is the [`support`](@ref) of that outline \\[m\\], and ``\\delta`` is the radial half
-extent of a member: the radius of a circle, or half the height of a rectangle \\[m\\].
+where ``S`` is the [`far`](@ref) distance of that outline \\[m\\], and ``\\delta`` is the
+radial half extent of a member: the radius of a circle, or half the height of a rectangle
+\\[m\\].
 
 $(TYPEDFIELDS)
 """
@@ -171,20 +172,20 @@ function resolve(::EmptyBoundary, pattern::CircularPattern{T, Offset{T}},
         "declare that part, such as a central wire, before the rectangular strands"))
 end
 
-# The members' centers lie at the support of the outline plus the clearance and the member's
-# radial half extent. That radius is the support of the parallel of the outline at that
-# distance.
+# The members' centers lie at the far distance of the outline plus the clearance and the
+# member's radial half extent. That radius is the far distance of the parallel of the
+# outline at that distance.
 function resolve(outline::AbstractShape, pattern::CircularPattern{T, Offset{T}},
         circle::Circular) where {T}
     return CircularPattern(
-        pattern.n; r = support(outline) + pattern.r.t + circle.r,
+        pattern.n; r = far(outline) + pattern.r.t + circle.r,
         start_angle = pattern.start_angle, span = pattern.span, gap_frac = pattern.gap_frac)
 end
 
 function resolve(outline::AbstractShape, pattern::CircularPattern{T, Offset{T}},
         rectangle::Rectangular) where {T}
     return CircularPattern(
-        pattern.n; r = support(outline) + pattern.r.t + rectangle.h / 2,
+        pattern.n; r = far(outline) + pattern.r.t + rectangle.h / 2,
         start_angle = pattern.start_angle, span = pattern.span, gap_frac = pattern.gap_frac)
 end
 

@@ -22,7 +22,7 @@ using QuadGK: QuadGK, quadgk
 # compiled. With one candidate at most, no method is compiled for unknown curves.
 Base.Experimental.@max_methods 1
 
-export Placement, area, perimeter, centroid, support, distance
+export Placement, area, perimeter, centroid, support, distance, far
 public Segment, Arc, EllipticArc, Curve, Contour, turn, parallel, dimension,
        direction, draw, stationary, apsides, parameter, winding, moment,
        istangent, power_diagram, meets, clip

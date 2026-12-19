@@ -93,7 +93,7 @@ Base.map(f, s::Stadium) = Stadium(f(s.w), f(s.r), map(f, s.at))
             @test all(abs(centroid(a.S)) ≈ abs(centroid(b.S))
             for (strands, declared) in zip((core, armour), others)
             for (a, b) in zip(strands, declared))
-            @test all(map((a, b) -> support(a.shape) ≈ support(b.shape), design.regions,
+            @test all(map((a, b) -> far(a.shape) ≈ far(b.shape), design.regions,
                 contextual.regions))
             @test length(design.regions) == 85
             @test [row.name for row in design.terminals] == [:core, :sheath, :armour]
@@ -389,8 +389,8 @@ Base.map(f, s::Stadium) = Stadium(f(s.w), f(s.r), map(f, s.at))
         s = Stadium(4.0e-3, 1.0e-3, Placement(0.0, 0.0, 0.0))
         @test area(s) ≈ 8.0e-6 + π * 1.0e-6 rtol = 1e-14
         @test perimeter(s) ≈ 8.0e-3 + 2π * 1.0e-3 rtol = 1e-14
-        @test abs(centroid(s)) <= 1e-15 * support(s)
-        @test support(s) ≈ 3.0e-3 rtol = 1e-14
+        @test abs(centroid(s)) <= 1e-15 * far(s)
+        @test far(s) ≈ 3.0e-3 rtol = 1e-14
         @test LineCableModels.DataModel.boundary(s) === s
         within(shape) = build(CableDesign, "within",
             Enclosure(Region(:container, Circular(5.0e-3), air),

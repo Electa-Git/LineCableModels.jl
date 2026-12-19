@@ -100,8 +100,8 @@ function apsides(c::EllipticArc{T}, m::Complex) where {T}
         t = parameter(c, π * u)
         nominal(t) <= 1 && push!(ts, t)
     end
-    far(t) = nominal(abs(c(t) - m))
-    (near = argmin(far, ts), far = argmax(far, ts))
+    return (near = argmin(t -> nominal(abs(c(t) - m)), ts),
+        far = argmax(t -> nominal(abs(c(t) - m)), ts))
 end
 
 # The pairs (s, t) with a normal in common, on the whole line, circle or ellipse of each.

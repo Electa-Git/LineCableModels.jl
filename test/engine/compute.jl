@@ -464,7 +464,7 @@ end
             (first(problem.frequencies), last(problem.frequencies)))
         @test isapprox(minimum(presented), m_low * input.cables[1].radius; rtol = 1.0e-12)
         @test isapprox(maximum(presented), m_high * input.cables[1].radius; rtol = 1.0e-12)
-        radius = LineCableModels.support(first(problem.system.designs).outer)
+        radius = LineCableModels.far(first(problem.system.designs).outer)
         @test minimum(presented) < m_low * radius
         @test maximum(presented) < m_high * radius
     end

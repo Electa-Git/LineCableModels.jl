@@ -13,6 +13,7 @@ BaseGeometry.dimension
 BaseGeometry.direction
 BaseGeometry.distance
 BaseGeometry.draw
+BaseGeometry.far
 BaseGeometry.gmd
 BaseGeometry.istangent
 BaseGeometry.meets
@@ -280,6 +281,7 @@ LineCableModels.domain
 LineCableModels.duct
 LineCableModels.evaluate!
 LineCableModels.factorize!
+LineCableModels.far
 LineCableModels.filler
 LineCableModels.flat
 LineCableModels.homogeneous

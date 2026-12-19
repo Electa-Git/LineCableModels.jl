@@ -18,7 +18,7 @@ using ..Commons: AbstractFormulation, AbstractBackend, FormulationOptions,
                  ComputationOptions
 using ..Materials: Material
 using ..Earth: EarthLayer, EarthModel
-using ..BaseGeometry: Placement, support, istangent, centroid
+using ..BaseGeometry: Placement, far, istangent, centroid
 using ..DataModel: CableSystem, Circular, CableData, CONDUCTOR,
                    solenoid_correction
 using FastLapackInterface: EigenWs

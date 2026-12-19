@@ -8,8 +8,8 @@ cognitive	46	compartments	ext/LineCableModelsGmshExt/geometry.jl
 cognitive	39	Base.run	ext/LineCableModelsGmshExt/mesh.jl
 cognitive	38	Formula	src/engine/modes/vieira2026.jl
 cognitive	31	draw	ext/LineCableModelsGmshExt/geometry.jl
+cognitive	29	cut!	ext/LineCableModelsGmshExt/geometry.jl
 cognitive	29	Formula	src/engine/modes/fan2009.jl
-cognitive	28	cut!	ext/LineCableModelsGmshExt/geometry.jl
 cognitive	27	draw	ext/LineCableModelsGmshExt/geometry.jl
 cognitive	26	make_getdp	ext/LineCableModelsGmshExt/getdp.jl
 cognitive	26	zeros_of	src/basegeometry/parallel.jl
@@ -44,8 +44,8 @@ cyclomatic	18	walk!	ext/LineCableModelsGmshExt/geometry.jl
 cyclomatic	18	validate	src/datamodel/geometry.jl
 cyclomatic	16	Proximity	src/engine/proximity.jl
 cyclomatic	16	validate	src/materials/Materials.jl
+cyclomatic	15	cut!	ext/LineCableModelsGmshExt/geometry.jl
 cyclomatic	15	validate	src/engine/result.jl
-cyclomatic	14	cut!	ext/LineCableModelsGmshExt/geometry.jl
 cyclomatic	14	make_getdp	ext/LineCableModelsGmshExt/getdp.jl
 cyclomatic	14	dimension	src/basegeometry/parallel.jl
 cyclomatic	14	compact	src/datamodel/compaction.jl

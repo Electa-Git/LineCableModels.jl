@@ -63,7 +63,7 @@ using LineCableModels.Engine: admittivity, μ₀
 
     reference = last(first(REFERENCES))
     system = build(CableSystem, reference.system.designs,
-        [Placement(0.0, -support(reference.system.designs[1].outer)),
+        [Placement(0.0, -far(reference.system.designs[1].outer)),
             reference.system.placements[2]];
         connections = [[:core => 1], [:core => 2]], id = "two_bare_wires", line_length = 1.0)
     problem = LineParametersProblem(system, reference.earth;

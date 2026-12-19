@@ -56,13 +56,13 @@ struct Geometry{M <: FieldModel}
     pair to the second, or to the metal of the terminal for the last.
 
     The vertical is cut where it meets the outlines of the cables, at their `stationary`
-    pairs. Cuts nearer than the `tolerance` of the `support` of that outline are one cut, and
-    a stretch between two cuts lies in a cable when its middle does. Cables touch where the
-    distance of their centers exceeds the sum of their `support` radii by at most the
-    `tolerance` of that sum, and touching cables form groups. A stretch between the outlines
-    of two cables of one group lies in the cables. Inside its own cable the line ends at the
-    point of the metal of the terminal nearest to where it enters, or there when that point
-    is on the metal.
+    pairs. Cuts nearer than the `tolerance` of the `far` distance of that outline are one
+    cut, and a stretch between two cuts lies in a cable when its middle does. Cables touch
+    where the distance of their centers exceeds the sum of their `far` distances by at most
+    the `tolerance` of that sum, and touching cables form groups. A stretch between the
+    outlines of two cables of one group lies in the cables. Inside its own cable the line
+    ends at the point of the metal of the terminal nearest to where it enters, or there when
+    that point is on the metal.
     """
     targets::Vector{Vector{ComplexF64}}
     "Segments per turn of the circle rule, for curves drawn through points \\[dimensionless\\]."
@@ -555,6 +555,10 @@ function cut!(geometry::Geometry)
             c, o = complex(cx, cy), complex(qx, qy)
             distance = abs(o - c)
             distance <= 1e-12 * max(r, s, distance, 1.0) && continue
+            # Circles apart, or one inside the other, by more than the tolerance of either
+            # radius neither touch nor cross.
+            gap = max(distance - r - s, abs(r - s) - distance)
+            gap > max(tolerance(r), tolerance(s)) && continue
             p = Circular(r, Placement(c))
             q = Circular(s, Placement(o))
             tangent = istangent(p, q) || istangent(q, p)
@@ -1087,7 +1091,7 @@ function build(::Type{Geometry}, model::FieldModel{T},
     conductor = [model.materials[g].conductor for g in model.material]
     strips = options.overrides.ThinLayerStrips == 1
     # The measurement line of each terminal, as the docstring of `Geometry.targets` states.
-    radii = T[support(design.outer) for design in system.designs]
+    radii = T[far(design.outer) for design in system.designs]
     group = collect(eachindex(contours))
     for k in eachindex(contours), l in (k + 1):length(contours)
 
@@ -1105,7 +1109,7 @@ function build(::Type{Geometry}, model::FieldModel{T},
         x::T = (support(own, 0) - support(own, π)) / 2
         top::T = support(own, π / 2)
         line = Segment(complex(x, low), complex(x, top))
-        ε = tolerance(support(own))
+        ε = tolerance(far(own))
         crossings = sort!([(imag(line(1)), k);
                            [(imag(line(s)), c)
                             for (c, outline) in enumerate(contours)
@@ -1164,7 +1168,7 @@ function build(::Type{Geometry}, model::FieldModel{T},
         contour = shapes[i]
         paths = contour.paths
         length(paths) == 1 && continue
-        ε = tolerance(support(contour))
+        ε = tolerance(far(contour))
         joined = [1]
         for j in joined, k in eachindex(paths)
 
@@ -1180,7 +1184,7 @@ function build(::Type{Geometry}, model::FieldModel{T},
         end
         reached = reduce(union, holds[joined[2:end]]; init = Set{Int}())
         o = centroid(Contour([first(paths)]))
-        reach = 4support(contour)
+        reach = 4far(contour)
         for k in 2:length(paths)
             (k in joined || issubset(holds[k], reached)) && continue
             c = centroid(Contour([paths[k]]))
@@ -1203,7 +1207,7 @@ function build(::Type{Geometry}, model::FieldModel{T},
     for z in ends,
         contour in [contours; shapes],
         path in contour.paths, curve in path
-        ε = tolerance(support(contour))
+        ε = tolerance(far(contour))
         distance(curve, z) <= ε &&
             cut!(geometry, curve, z, ε)
     end

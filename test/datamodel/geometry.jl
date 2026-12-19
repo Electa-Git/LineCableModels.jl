@@ -117,7 +117,7 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
     @testset "a placement locates a cross-section in its frame" begin
         wire = LineCableModels.resolve(Placement(0, -1), Circular(1.5e-3, Placement(3.0e-3, 0)))
         @test centroid(wire) ≈ complex(3.0e-3, -1.0)
-        @test support(wire) ≈ hypot(3.0e-3, 1.0) + 1.5e-3
+        @test far(wire) ≈ hypot(3.0e-3, 1.0) + 1.5e-3
     end
 
     @testset "the inverse of a placement undoes it" begin
@@ -161,7 +161,7 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
         shape = LineCableModels.PerforatedShape(Circular(4.0e-3), [hole])
         @test area(shape) ≈ 15π * 1.0e-6
         @test centroid(shape) ≈ -2.0e-3 / 15
-        @test (support(shape), distance(shape)) == (4.0e-3, 0)
+        @test (far(shape), distance(shape)) == (4.0e-3, 0)
         moved = LineCableModels.resolve(Placement(1.0e-3, 0), shape)
         @test centroid(moved) ≈ 1.0e-3 - 2.0e-3 / 15
     end
@@ -179,9 +179,7 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
 
     # The origin lies in a hole centered on it, in a hole off it, in the region, or far
     # outside the cross-section. Far outside, the distance is that of the outer cross-section.
-    # The centroid from the areas of the holes is the centroid of the contour. Measured:
-    # 2.9e-16 of the support.
-    @testset "the distance and the centroid of a cross-section with holes are its contour's" begin
+    @testset "the distance of a cross-section with holes from the origin" begin
         far = Circular(3.0e-3, Placement(10.0e-3, 0))
         for (outer, hole, nearest) in (
             (Circular(12.0e-3), Circular(8.0e-3), 8.0e-3),
@@ -190,49 +188,7 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
             (far, Circular(1.0e-3, Placement(10.0e-3, 0)), distance(far)))
             shape = LineCableModels.PerforatedShape(outer, [hole])
             @test distance(shape) ≈ nearest rtol = 1e-12
-            @test distance(shape) == distance(Contour(shape))
-            @test maximum(abs, centroid(shape) .- centroid(Contour(shape))) <=
-                  1.0e-15 * support(shape)
         end
-    end
-
-    # A closed form of a shape is its contour's value. Measured over these shapes: 3.3e-16 of
-    # the area, 2.5e-16 of the support for the centroid, and the perimeter to the last bit.
-    @testset "the area, the centroid and the perimeter of every shape are its contour's" begin
-        at = Placement(3.0e-3, -2.0e-3, 0.4)
-        rounded = SectorShaped(0, 10.0e-3, 2π / 3, 1.0e-3 / sin(π / 3), 1.5e-3, at)
-        for shape in (Circular(4.0e-3, at), Tubular(2.0e-3, 4.0e-3, at),
-            Rectangular(3.0e-3, 2.0e-3, at), SectorShaped(8.5e-3, 11.5e-3, 0.3, 0, 0, at),
-            SectorShaped(0, 31.15e-3, π / 3, 0, 1.25e-3, at), rounded,
-            Elliptic(3.0e-3, 2.0e-3, at),
-            Polygonal([2.0e-3cis(k * π / 3) for k in 0:5], at),
-            ArcPolygon(only(Contour(rounded).paths)),
-            LineCableModels.PerforatedShape(Circular(12.0e-3),
-                [Circular(3.0e-3, Placement(6.0e-3, 0)),
-                    Rectangular(2.0e-3, 1.0e-3, Placement(-5.0e-3, 1.0e-3, 0.2))]))
-            contour = Contour(shape)
-            @test area(shape) ≈ area(contour) rtol = 2.0e-15
-            @test abs(centroid(shape) - centroid(contour)) <= 2.0e-15 * support(shape)
-            @test perimeter(shape) ≈ perimeter(contour) rtol = 2.0e-15
-        end
-    end
-
-    @testset "disjoint shapes have the area-weighted centroid of their centroids" begin
-        shapes = [Circular(1.0e-3), Circular(2.0e-3, Placement(3.0e-3, -3.0e-3))]
-        @test centroid(shapes) ≈ complex(2.4e-3, -2.4e-3)
-        @test centroid(shapes[2:2]) ≈ centroid(shapes[2])
-    end
-
-    # The centroid takes the first moments about the centroid of `first(shapes)`. A circle off the
-    # origin keeps its centroid to the bit, and at a measured radius a zero spread.
-    @testset "the centroid of one shape is the centroid of that shape" begin
-        at = Placement(-28.0e-3, 16.0e-3)
-        @test centroid([Circular(19.5e-3, at)]) === centroid(Circular(19.5e-3, at))
-        r = measurement(19.5e-3, 1.0e-4)
-        z = centroid([Circular(r, at)])
-        @test z == centroid(Circular(r, at))
-        @test Measurements.uncertainty(real(z)) == 0 &&
-              Measurements.uncertainty(imag(z)) == 0
     end
 
     @testset "a lay lengthens the helical path" begin
@@ -318,7 +274,7 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
         end
     end
 
-    @testset "sharp sectors retain their closed forms" begin
+    @testset "the area, the centroid and the perimeter of a sharp sector" begin
         at = Placement(0, 0)
         S1 = SectorShaped(5.0e-3, 10.0e-3, π / 3, 0, 0, at)
         @test area(S1) ≈ S1.span * (S1.ro^2 - S1.ri^2) / 2 rtol = 1e-12
@@ -467,19 +423,19 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
         @test distance(shape) == 0
         placed = LineCableModels.resolve(Placement(0.01, 0.0), shape)
         @test distance(placed) ≈ 0.01 - w / 2 - ρ rtol = 1e-12
-        @test support(placed) ≈ hypot(0.01 + w / 2, h / 2) + ρ rtol = 1e-12
+        @test far(placed) ≈ hypot(0.01 + w / 2, h / 2) + ρ rtol = 1e-12
     end
 
     @testset "rectangles contain regions and shapes have directional supports" begin
         w, h = 4.0e-3, 2.0e-3
         rectangle = Rectangular(w, h)
-        @test support(rectangle) ≈ hypot(w, h) / 2 rtol = 1e-12
+        @test far(rectangle) ≈ hypot(w, h) / 2 rtol = 1e-12
         @test distance(rectangle) == 0
         @test perimeter(rectangle) ≈ 2(w + h) rtol = 1e-12
         @test centroid(rectangle) == 0
         at = Placement(0.01, 0.005)
         placed = LineCableModels.resolve(at, rectangle)
-        @test support(placed) ≈ hypot(at.x, at.y) + hypot(w, h) / 2 rtol = 1e-12
+        @test far(placed) ≈ hypot(at.x, at.y) + hypot(w, h) / 2 rtol = 1e-12
         @test distance(placed) ≈ hypot(0.008, 0.004) rtol = 1e-12
         @test perimeter(placed) ≈ 2(w + h) rtol = 1e-12
         @test centroid(placed) == at(0)
@@ -508,10 +464,12 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
                   0.01cos(φ) - 0.02sin(φ) +
                   sqrt(9.0e-6 * cos(φ - π / 7)^2 + 4.0e-6 * sin(φ - π / 7)^2) rtol = 1e-12
         end
-        contour = LineCableModels.BaseGeometry.Contour(ellipse)
-        @test area(contour) ≈ area(ellipse) rtol = 1e-12
-        @test centroid(contour) ≈ centroid(ellipse) rtol = 1e-12
-        @test perimeter(contour) ≈ perimeter(ellipse) rtol = 1e-12
+        # A semi-axis with an uncertainty gives the perimeter the uncertainty of its
+        # derivative.
+        P = perimeter(Elliptic(measurement(3.0e-3, 1.0e-5), 2.0e-3))
+        dP = ForwardDiff.derivative(a -> perimeter(Elliptic(a, 2.0e-3)), 3.0e-3)
+        @test Measurements.value(P) ≈ perimeter(Elliptic(3.0e-3, 2.0e-3)) rtol = 1e-14
+        @test Measurements.uncertainty(P) ≈ dP * 1.0e-5 rtol = 1e-8
     end
 
     @testset "an elliptic arc bounds a half ellipse" begin
@@ -1088,18 +1046,18 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
         @test support(Contour(sector), 3π / 2) ≈ 1.0 + 0.014sin(2 / 13)
     end
 
-    @testset "the unary support is the farthest point" begin
+    @testset "the far distance is that of the farthest point" begin
         rectangle = LineCableModels.resolve(Placement(0.01, 0), Rectangular(4.0e-3, 2.0e-3))
-        @test support(rectangle) ≈ hypot(0.012, 0.001) rtol = 1e-14
+        @test far(rectangle) ≈ hypot(0.012, 0.001) rtol = 1e-14
         sector = LineCableModels.resolve(Placement(0.02, 0, π / 2),
             SectorShaped(8.5e-3, 11.5e-3, 0.3, 0, 0, Placement(0, 0)))
-        @test support(sector) ≈
+        @test far(sector) ≈
               sqrt(0.02^2 + 11.5e-3^2 + 2 * 0.02 * 11.5e-3 * sin(0.15)) rtol = 1e-14
         ellipse = Elliptic(3.0e-3, 2.0e-3, Placement(0, 0.01))
-        @test support(ellipse) ≈ 0.012 rtol = 1e-14
-        @test support(Contour(ellipse)) ≈ 0.012 rtol = 1e-14
+        @test far(ellipse) ≈ 0.012 rtol = 1e-14
+        @test far(Contour(ellipse)) ≈ 0.012 rtol = 1e-14
         arc = EllipticArc(Placement(0, 0.01), 3.0e-3, 2.0e-3, π, π / 2)
-        @test support(arc) ≈ hypot(3.0e-3, 0.01) rtol = 1e-14
+        @test far(arc) ≈ hypot(3.0e-3, 0.01) rtol = 1e-14
     end
 
     @testset "a hole that touches its outer leaves no metal" begin
@@ -1142,7 +1100,7 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
         moved = LineCableModels.resolve(at, Rectangular(4.0e-3, 2.0e-3))
         @test area(placed) == area(moved)
         @test centroid(placed) == centroid(moved)
-        @test support(placed) == support(moved)
+        @test far(placed) == far(moved)
         @test support(placed, 0.3) == support(moved, 0.3)
     end
 
@@ -1150,6 +1108,10 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
         @test apsides(Segment(complex(1.0, -1.0), complex(1.0, 2.0)), 0.0im) ==
               (near = 1 / 3, far = 1.0)
         @test apsides(Arc(Placement(3.0, 0.0, π / 2), 1.0, π), 0.0im).near == 0.5
+        # About its center, both apsides of an arc are its start, with no derivative.
+        @test apsides(Arc(Placement(0.0, 0.0, 0.3), 1.0, π), 0.0im) == (near = 0, far = 0)
+        @test ForwardDiff.derivative(
+            r -> apsides(Arc(Placement(0.0, 0.0, 0.3), r, π), 0.0im).far, 0.5) == 0
         @test @inferred(distance(Arc(Placement(3.0, 0.0, π / 2), 1.0, π))) == 2.0
         @test @inferred(distance(Segment(complex(1.0, -1.0), complex(1.0, 2.0)))) ≈ 1.0
         @test @inferred(distance(EllipticArc(Placement(0, 10e-3), 3e-3, 2e-3, 0, 2π))) ≈

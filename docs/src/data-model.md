@@ -72,11 +72,12 @@ pressed wire is an arc polygon with the area of the wire. A [`Placement`](@ref) 
 parent frame.
 
 The exact outline of a cross-section is its [`Contour`](@ref BaseGeometry.Contour): closed
-paths of segments and of circular or elliptic arcs, each counterclockwise. An elliptic arc
-moved along its outward normal by a distance is a piece of the parallel of an ellipse. An
-[`ArcPolygon`](@ref) is the region inside one such path. The area, the centroid and the
-[`perimeter`](@ref) of an arc polygon are computed from its outline, as are those of a sector
-with fillets or with sides that meet off its center.
+paths of segments and of circular or elliptic arcs. The region lies to the left of each
+path: the outer path runs counterclockwise and the path around a hole clockwise. An
+elliptic arc moved along its outward normal by a distance is a piece of the parallel of an
+ellipse. An [`ArcPolygon`](@ref) is the region inside one such path. The area, the centroid
+and the [`perimeter`](@ref) of an arc polygon are computed from its outline, as are those of
+a sector with fillets or with sides that meet off its center.
 
 The parallel of a curve lies at a distance along its outward normal, positive outward and
 negative into the region. The function [`parallel`](@ref BaseGeometry.parallel) returns the

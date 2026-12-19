@@ -53,7 +53,7 @@ include("../datamodel/shape_gallery.jl")
         end
         # In the design, the outermost circle takes 128 chords and a wire max(32, 128√(r/R)).
         # The fill between the wires has no interior left, and an annulus keeps its one hole.
-        R = support(design.outer)
+        R = far(design.outer)
         polygons = only(Makie.convert_arguments(Poly, design).args)
         drawn = design.regions[sortperm([!(placed.shape isa PerforatedShape)
                                                         for placed in design.regions])]

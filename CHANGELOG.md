@@ -5,8 +5,19 @@ meets. The version numbers follow [Semantic Versioning](https://semver.org/spec/
 
 ## Unreleased
 
+### Added
+
+- `distance(x, m)` and `far(x, m)` of a shape, a contour or a curve `x` give the radius of
+  the largest circle about the point `m` that does not overlap `x`, and of the smallest
+  circle about `m` that contains it. The point `m` defaults to the origin.
+
 ### Changed
 
+- `support(x)` of a shape, a contour or a curve, the distance of its farthest point from the
+  origin, is `far(x)`. `support(x, φ)`, the support function in the direction `φ`, is
+  unchanged.
+- `centroid(x)` returns the complex number `x + iy`. In 0.1.1 it returned the tuple
+  `(x, y)`.
 - The models of the equivalent earth, `:bottommost`, `:martins2020` and `:xue2021`, are the
   formulas of the module `Engine.EquivalentEarth`, and the slot `equivalent_earth`
   takes no other. A model built as `EarthProperties.Formula(Val(:xue2021))` is built as
@@ -23,6 +34,11 @@ meets. The version numbers follow [Semantic Versioning](https://semver.org/spec/
 - A built law in the slot `equivalent_earth`, or a built model in the slot
   `earth_properties`, throws `MethodError`, because the type of the slot does not admit a
   formula of the other family. In 0.1.1 it threw `DomainError`.
+
+### Removed
+
+- `centroid(shapes)` of a vector of shapes. The centroid of their union, when they do not
+  overlap, is `sum(area.(shapes) .* centroid.(shapes)) / sum(area.(shapes))`.
 
 ## 0.1.1 (2026-12-09)
 

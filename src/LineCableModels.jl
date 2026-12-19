@@ -25,7 +25,7 @@ using .Commons: build, resolve, validate, compute, defaults, select, nominal, to
                 AbstractBackend, FormulationOptions, ComputationOptions
 using .Materials: Material, material
 using .Earth: EarthLayer, EarthModel, homogeneous, @layers
-using .BaseGeometry: Placement, area, perimeter, centroid, support, distance, istangent
+using .BaseGeometry: Placement, area, perimeter, centroid, support, distance, far, istangent
 using .DataModel: AbstractShape, AbstractPrimitive, Circular, Tubular, Rectangular,
                   Offset, SectorShaped, Elliptic, Polygonal, AbstractLayoutPattern,
                   CircularPattern,
@@ -61,7 +61,7 @@ export Placement, AbstractShape, AbstractPrimitive, Circular, Tubular, Rectangul
        SectorShaped, Elliptic, Polygonal, Offset
 export AbstractLayoutPattern, CircularPattern, LinearPattern, Helix, LayRatio, Pitch,
        LayAngle
-export area, perimeter, centroid, support, distance, boundary, r_in, r_ex, placements,
+export area, perimeter, centroid, support, distance, far, boundary, r_in, r_ex, placements,
        overlength,
        pitch
 export AbstractCablePart, Region, Stack, Terminal, Repeat, Lay, Group, Enclosure, Assembly,

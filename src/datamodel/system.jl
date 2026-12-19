@@ -63,7 +63,7 @@ function validate(system::CableSystem{T}) where {T <: Real}
             "CableSystem.line_length must be positive and finite"))
     for i in eachindex(system.designs), j in firstindex(system.designs):(i - 1)
 
-        reach = support(system.designs[i].outer)::T + support(system.designs[j].outer)::T
+        reach = far(system.designs[i].outer)::T + far(system.designs[j].outer)::T
         a, b = system.placements[i], system.placements[j]
         d = hypot(a.x - b.x, a.y - b.y)
         d + tolerance(reach) >= reach || throw(DomainError(d,

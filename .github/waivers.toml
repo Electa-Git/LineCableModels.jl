@@ -368,3 +368,51 @@ file = "docs/build/reference.html"
 text = "logarithmic energy of two shapes"
 kind = "misfire"
 reason = "The rule read 'two shapes' as a figure of speech, but the text is the docstring of the logarithmic energy of two regions of the cross-section, whose next sentences speak of round regions, discs, holes and contours, so the word names geometry."
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.AffirmativeFormulas"
+file = "src/datamodel/geometry.jl"
+text = "it is the distance of the nearest point of the hole. Without `m`, the point is the origin."
+kind = "misfire"
+reason = "The rule reads 'The point is ...' as a rhetorical revelation, but 'the point' here is the argument `m`, a point of the plane, and the sentence gives its default value, the origin."
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.AffirmativeFormulas"
+file = "src/datamodel/geometry.jl"
+text = "sector it is that of the convex hull. Without `m`, the point is the origin."
+kind = "misfire"
+reason = "The rule read 'the point is the origin' as a revelation formula, but 'the point' is the argument m, a point of the plane, and the sentence states its default value, the origin."
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.AffirmativeFormulas"
+file = "src/basegeometry/contour.jl"
+text = "its paths. Without `m`, the point is the origin."
+kind = "misfire"
+reason = "The rule read 'the point is' as the revelation formula 'the point is X', but 'the point' is the point `m` of the call and the clause states the default value of that argument, the origin."
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.AffirmativeFormulas"
+file = "src/basegeometry/contour.jl"
+text = "the point is the origin"
+kind = "misfire"
+reason = "The rule read 'The point is ...' as the announcement of a key point, but 'the point' is the geometric point `m` of the call, and the sentence states its default, the origin."
+
+[[waiver]]
+tool = "vale"
+rule = "Project.FigurativeShape"
+file = "CHANGELOG.md"
+text = "`support(x)` of a shape, a contour or a curve, the distance of its farthest point from the"
+kind = "misfire"
+reason = "The rule read \"a shape\" as a figure of speech for code, but here it is the geometric cross-section, listed with a contour and a curve, whose farthest point from the origin `far` measures."
+
+[[waiver]]
+tool = "vale"
+rule = "Project.FigurativeShape"
+file = "CHANGELOG.md"
+text = "far(x, m)` of a shape"
+kind = "misfire"
+reason = "the rule read a determiner and the noun shape as a stand-in for a skipped noun, but here a shape is the geometric outline, listed beside a contour and a curve, whose distance and far radii the entry gives."

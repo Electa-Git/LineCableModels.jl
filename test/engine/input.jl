@@ -103,7 +103,7 @@
             @test getproperty.(dielectrics(data), :r_ex) ≈
                   [11.5e-3, 19.5e-3, 20.5e-3, 24.5e-3, 32.5e-3]
             @test only(cables).x == 0.0 && only(cables).y == -1.0
-            @test only(cables).radius == support(design.outer) &&
+            @test only(cables).radius == far(design.outer) &&
                   length(only(data.members)) == 3
             @test bundle.kron.kept == kron.kept == [1, 2, 3]
             @test kron.terminals == ["cable:1:core", "cable:1:sheath", "cable:1:armour"]
@@ -126,7 +126,7 @@
             frequencies = 10.0 .^ range(-1, 7; length = 101))
         (; radius) = only(coaxial_input(problem).cables)
         @test radius ≈ 9.949e-3 rtol = 1e-3
-        @test radius < support(design.outer)
+        @test radius < far(design.outer)
     end
 
     @testset "the rows of the reductions" begin

@@ -38,23 +38,25 @@ include("shape_gallery.jl")
     end
 end
 
-# A circle computes its area from its radius. The contour of the circle gives the area by
-# the integrals that serve every outline. The gallery has every concrete type of
-# cross-section, and each quantity below has one value by either computation. The closed
-# forms and the integrals differ by 1.1e-15 relative at most, on the area of the rectangle.
-# A coordinate of a centroid differs by 1.4e-17 m at most.
-@testset "each quantity of a shape is its contour's" begin
-    @testset "$(nameof(typeof(shape)))" for shape in shape_gallery()
+# A circle, an annulus, a rectangle and an ellipse take their centroid from their center,
+# and the first three their dimension from their sizes. The contour gives both by the
+# integrals and the search that serve every outline, and the other cross-sections take both
+# from it. A coordinate of a centroid differs by 1.4e-17 m at most.
+@testset "the centroid and the dimension of a shape are its contour's" begin
+    @testset "$(nameof(typeof(shape)))" for shape in filter(
+        shape -> shape isa Union{Circular, Tubular, Rectangular, Elliptic}, shape_gallery())
+
         contour = Contour(shape)
-        @test area(shape) ≈ area(contour) rtol = 1.0e-14
-        @test perimeter(shape) ≈ perimeter(contour) rtol = 1.0e-14
         @test maximum(abs, centroid(shape) .- centroid(contour)) <= 8eps(1 / 16)
-        @test support(shape) ≈ support(contour) rtol = 1.0e-14
-        @test distance(shape) ≈ distance(contour) rtol = 1.0e-14
-        @test dimension(shape) ≈ dimension(contour) rtol = 1.0e-14
-        for φ in (0.0, 0.7, 2.1, 3.9, 5.5)
-            @test support(shape, φ) ≈ support(contour, φ) rtol = 1.0e-14
-        end
+        shape isa Elliptic || @test dimension(shape) ≈ dimension(contour) rtol = 1.0e-14
+    end
+    # The near and the far distance of a shape from a point are those of the shape moved by
+    # the opposite of the point, from the origin.
+    @testset "$(nameof(typeof(shape))) from a point" for shape in shape_gallery()
+        m = complex(4.0e-3, -3.0e-3)
+        moved = LineCableModels.resolve(Placement(-real(m), -imag(m)), shape)
+        @test distance(shape, m) ≈ distance(moved) rtol = 1.0e-12 atol = 1.0e-15
+        @test far(shape, m) ≈ far(moved) rtol = 1.0e-12
     end
 end
 

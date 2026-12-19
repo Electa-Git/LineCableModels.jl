@@ -652,7 +652,7 @@ centers lie on the vertices of an equilateral triangle of side `spacing`, at ``9
 - Throws `DomainError` when `spacing` is less than the outer diameter of `design`.
 """
 function trefoil(design::CableDesign{T}; spacing::Real, at::Placement = Placement(0, 0)) where {T}
-    radius = support(design.outer)
+    radius = far(design.outer)
     spacing + tolerance(radius) >= 2radius || throw(DomainError(spacing,
         "a trefoil of the cable $(design.id) takes a spacing of at least its outer " *
         "diameter, $(2radius) m"))
@@ -687,6 +687,6 @@ has the rotation of `at`.
 """
 function flat(design::CableDesign; n::Integer, spacing::Real, angle::Real = 0,
         at::Placement = Placement(0, 0))
-    course = placements(LinearPattern(n, spacing, angle), Circular(support(design.outer)))
+    course = placements(LinearPattern(n, spacing, angle), Circular(far(design.outer)))
     return [at * member for member in course.placements]
 end

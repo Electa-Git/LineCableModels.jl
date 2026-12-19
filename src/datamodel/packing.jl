@@ -217,7 +217,7 @@ function pack(outline::Contour{T}, wires::Vector{Circular{T}}) where {T}
     origin = first(outline.paths)[1](zero(T))
     φ = angle(origin - o)
     radii = [wire.r for wire in wires]
-    R = maximum(support, wires)
+    R = maximum(far, wires)
     ends = cumsum([perimeter(curve) for curve in first(outline.paths)])
     reached = zero(nominal(R))
     for start in 0:11
@@ -239,7 +239,7 @@ function pack(outline::Contour{T}, wires::Vector{Circular{T}}) where {T}
         end
         for (place, r) in zip(places, radii), curve in first(outline.paths)
 
-            s = min(s, abs(place - curve(apsides(curve, place).near)) / r)
+            s = min(s, distance(curve, place) / r)
         end
         # Wires on one first place lie apart at no size.
         nominal(s) > 0 || continue

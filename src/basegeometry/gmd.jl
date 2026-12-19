@@ -205,10 +205,7 @@ function initialize_buffers(::Type{LogEnergyIntegral}, C::Contour{T}, section) w
         end
     end
     A, o = area(C), centroid(C)
-    R = maximum(pieces) do q
-        n = map(nominal, q)
-        abs(n(apsides(n, nominal(o)).far) - nominal(o))
-    end
+    R = maximum(q -> far(map(nominal, q), nominal(o)), pieces)
     v, w = section.rule
     m = zeros(Complex{T}, section.order + 1)
     for q in pieces, k in eachindex(v)

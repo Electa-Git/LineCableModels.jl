@@ -15,11 +15,10 @@ using DocStringExtensions: TYPEDEF, TYPEDFIELDS, TYPEDSIGNATURES
 import ..Commons: build, resolve, validate, defaults, integrate, initialize_buffers
 using ..Materials: Material
 using ..Commons: nominal, tolerance
-using SpecialFunctions: ellipe
 import AbstractTrees: children, printnode
 using AbstractTrees: PostOrderDFS, print_tree
-import ..BaseGeometry: Contour, area, perimeter, centroid, support, distance, dimension,
-                       draw, istangent, gmd
+import ..BaseGeometry: Contour, area, perimeter, centroid, support, distance, far,
+                       dimension, draw, istangent, gmd
 using ..BaseGeometry: Placement, Segment, Arc, EllipticArc, Curve, parallel, direction,
                       apsides, power_diagram, clip, meets, LogEnergyIntegral
 

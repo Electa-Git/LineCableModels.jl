@@ -118,7 +118,7 @@ end
             system = model.problem.system
             for (t, at) in enumerate(system.placements)
                 x, y = real.(geometry.targets[t]), imag.(geometry.targets[t])
-                radius = LineCableModels.BaseGeometry.support(system.designs[t].outer)
+                radius = LineCableModels.BaseGeometry.far(system.designs[t].outer)
                 @test x ≈ [at.x, at.x] atol = 1e-12
                 @test y ≈ [at.y - radius, at.y - radius + 1.0e-3] atol = 1e-12
             end

@@ -48,7 +48,7 @@ function make_getdp(path::AbstractString, model::FieldModel,
             ("Eps0", ε₀), ("Mu0", μ₀))
             println(io, name, " = ", @sprintf("%.17g", Float64(number)), ";")
         end
-        radii = [support(design.outer) for design in system.designs]
+        radii = [far(design.outer) for design in system.designs]
         for (name, entries) in (("CableX", [at.x for at in system.placements]),
             ("CableY", [at.y for at in system.placements]), ("CableRadius", radii))
             numbers = [@sprintf("%.17g", Float64(number)) for number in entries]

@@ -113,8 +113,10 @@ that cannot treat an input throws when it is called.
 
 ### Cross-sections
 
-A cross-section is one type with the methods of one unary interface: `area`, `centroid`,
-`support`, `distance`, `perimeter`, `boundary`, `resolve` and its exact outline, `Contour`.
+A cross-section is one type with its exact outline, `Contour`, its placement by `resolve`,
+and its `boundary`. Its `area`, `centroid`, `perimeter`, `support`, `distance` and `far` are
+those of its contour. The centroid of a `Circular`, a `Tubular`, a `Rectangular` or an
+`Elliptic` is its center.
 `r_in` and `r_ex` exist on circular cross-sections only. No method takes two cross-sections.
 The primitives are `Circular`, `Tubular`, `Rectangular`, `SectorShaped`, `Elliptic`, `Polygonal` and
 `ArcPolygon`, the region inside a closed path of segments and of circular or elliptic

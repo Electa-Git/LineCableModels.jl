@@ -14,7 +14,7 @@ module EarthReturn
 using DocStringExtensions: TYPEDEF, TYPEDFIELDS, TYPEDSIGNATURES
 import ...Commons: defaults, validate
 using ...Commons: FormulationOptions, nominal
-using ...BaseGeometry: support
+using ...BaseGeometry: far
 using ..Engine: AbstractEarthReturn, LineParametersProblem,
                 SommerfeldIntegral,
                 factorize!, i0m1, integrate, ε₀, μ₀

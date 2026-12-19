@@ -101,8 +101,7 @@ hole lies apart from it, as a content that touches its container lies within it.
 """
 function Base.isdisjoint(B::AbstractShape, hole::Circular)
     radius = hole.r
-    return nominal(distance(resolve(Placement(-hole.at.x, -hole.at.y), B))) +
-           tolerance(radius) >= nominal(radius)
+    return nominal(distance(B, hole.at(0))) + tolerance(radius) >= nominal(radius)
 end
 
 """
@@ -312,14 +311,14 @@ end
 $(TYPEDSIGNATURES)
 
 Construct the contour of `shape`, whose dimensions and positions are in \\[m\\] and angles
-in \\[rad\\]. It is the contour of `shape.outer`, with the path of `reverse(Contour(hole))`
-appended for each member of `shape.holes`. The outer path runs counterclockwise and the
-path of each hole clockwise.
+in \\[rad\\]. It is the contour of `shape.outer`, with the paths of `reverse(Contour(hole))`
+appended for each member of `shape.holes`. The outline of each hole runs clockwise, and
+the inner path of a hole that is an annulus counterclockwise.
 """
 function Contour(shape::PerforatedShape{T}) where {T}
     paths = copy(Contour(shape.outer).paths)
     for hole in shape.holes
-        push!(paths, first(reverse(Contour(hole)::Contour{T}).paths))
+        append!(paths, reverse(Contour(hole)::Contour{T}).paths)
     end
     return Contour{T}(paths)
 end

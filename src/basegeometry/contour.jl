@@ -371,7 +371,8 @@ $(TYPEDSIGNATURES)
 Return the parameters `(near, far)` of the points of `curve` nearest to and farthest from
 the point `m` \\[m\\], its ends included. A segment's nearest point is the foot of `m`,
 clamped to the segment. An arc's lie in the directions from its center toward `m` and away
-from it, each clamped to the span, or at an end.
+from it, each clamped to the span, or at an end. About its center, every point of an arc
+lies at its radius, and both are its start.
 
 The points of an elliptic arc lie where its distance from `m` is stationary. In the
 ellipse's frame, with ``(x, y)`` the center less `m`, the condition
@@ -386,8 +387,10 @@ function apsides(curve::Segment{T}, m::Complex) where {T}
 end
 
 function apsides(curve::Arc{T}, m::Complex) where {T}
+    z = curve.at(0) - m
+    iszero(nominal(z)) && return (near = zero(real(z)), far = zero(real(z)))
     toward = clamp(foot(curve, m), zero(T), one(T))
-    away = clamp(parameter(curve, angle(curve.at(0) - m)), zero(T), one(T))
+    away = clamp(parameter(curve, angle(z)), zero(T), one(T))
     return (near = argmin(t -> nominal(abs(curve(t) - m)), (zero(T), one(T), toward)),
         far = argmax(t -> nominal(abs(curve(t) - m)), (zero(T), one(T), away)))
 end
@@ -420,41 +423,6 @@ function support(curve::EllipticArc{T}, φ::Real) where {T}
     toward = clamp(parameter(curve, atan(curve.b * sin(ψ), curve.a * cos(ψ))), zero(T), one(T))
     u = conj(cis(φ))
     return argmax(nominal, map(t -> real(u * curve(t)), (zero(T), one(T), toward)))
-end
-
-"""
-$(TYPEDSIGNATURES)
-
-Return the distance \\[m\\] of the farther endpoint of `curve` from the origin.
-"""
-function support(curve::Segment)
-    return max(distance(curve.p), distance(curve.q))
-end
-
-"""
-$(TYPEDSIGNATURES)
-
-Return the farthest distance \\[m\\] from the origin on `curve`: the center's
-distance plus its radius when that direction lies in its span, otherwise an endpoint.
-For a center at the origin, every point lies at the radius.
-"""
-function support(curve::Arc)
-    iszero(distance(curve.at)) && return curve.r
-    φ = angle(curve.at(0))
-    if nominal(parameter(curve, φ)) <= 1
-        return distance(curve.at) + curve.r
-    end
-    return max(distance(curve(0)), distance(curve(1)))
-end
-
-"""
-$(TYPEDSIGNATURES)
-
-Return the distance of the farthest point of `curve` from the origin, at its normal offset,
-in \\[m\\]: the far point of its `apsides` about the origin.
-"""
-function support(curve::EllipticArc{T}) where {T}
-    return distance(curve(apsides(curve, zero(Complex{T})).far))
 end
 
 """
@@ -656,7 +624,7 @@ of their ends. Between two crossings a piece of `curve` lies wholly inside the r
 wholly outside it. The test evaluates each cut and the middle of each piece between two
 cuts. Such a point passes when it lies in the
 region, by `in`, or on a curve of `contour` within the tolerance ``√eps(x)\\max(1,x)`` of
-the `support` ``x`` of `contour` \\[m\\]. Decisions are made on `nominal` values.
+the `far` distance ``x`` of `contour` \\[m\\]. Decisions are made on `nominal` values.
 
 # Errors
 
@@ -664,7 +632,7 @@ the `support` ``x`` of `contour` \\[m\\]. Decisions are made on `nominal` values
 """
 function Base.issubset(curve::Curve{S}, contour::Contour{T}) where {S, T}
     edges = reduce(vcat, contour.paths)
-    reach = support(contour)
+    reach = far(contour)
     cuts = meets(curve, contour, tolerance(reach))
     for edge in edges
         push!(cuts, apsides(curve, edge(0)).near)
@@ -690,10 +658,10 @@ parameters of their `stationary` pairs at no distance, within the tolerance belo
 
 Whether a piece belongs to the result is tested at its middle. A piece on a curve of the
 other path belongs to the result when both run the same way there. It lies on that curve
-within the tolerance ``√eps(x)\\max(1,x)`` of the larger `support` ``x`` of the two contours
-\\[m\\]. It also lies along that curve: the sine of the angle between the two is within
-``√eps``. Any other piece belongs to the result when its middle lies in the other region, by
-`in`. A short piece that crosses the other path is such a piece.
+within the tolerance ``√eps(x)\\max(1,x)`` of the larger `far` distance ``x`` of the two
+contours \\[m\\]. It also lies along that curve: the sine of the angle between the two is
+within ``√eps``. Any other piece belongs to the result when its middle lies in the other
+region, by `in`. A short piece that crosses the other path is such a piece.
 
 The result is one path of these pieces, each joined to the piece that starts at its end.
 A stretch common to both paths appears in it once.
@@ -707,7 +675,7 @@ Decisions are made on `nominal` values.
 - Throws `DomainError` for an elliptic arc beside an elliptic arc of another ellipse.
 """
 function Base.intersect(A::Contour{T}, B::Contour{T}) where {T}
-    tol = tolerance(max(support(A), support(B)))
+    tol = tolerance(max(far(A), far(B)))
     kept = Curve{T}[]
     for (own, other, takes) in ((A, B, true), (B, A, false))
         foreach(Iterators.flatten(own.paths)) do curve
@@ -771,7 +739,7 @@ function power_diagram(outline::Contour{T}, y::Vector{Complex{T}},
         w::Vector{T}) where {T}
     # The disc and the half-planes reach past the region. Those lengths are no quantity of
     # the sites, and the distance of a face through the origin has no derivative.
-    ρ = 2 * nominal(support(outline))
+    ρ = 2 * nominal(far(outline))
     return map(eachindex(y)) do i
         cell = Contour([Curve{T}[Arc(Placement(zero(T), zero(T), φ), ρ, π) for φ in (0, π)]])
         for j in sortperm([nominal(abs(site - y[i])) for site in y])
@@ -1031,84 +999,89 @@ function perimeter(arc::EllipticArc{T}) where {T}
 end
 
 """
-    support(contour)
+    support(contour, φ)
 
-Return the radius of the smallest circle about the origin that contains the region
-`contour` bounds \\[m\\], the distance of the farthest point of its first path from the
-origin. Holes do not change the support.
-
-On an arc, the farthest point lies at the radius beyond the center when the direction of
-the center falls within the arc. Otherwise it lies at an end. Every point of an arc about
-the origin lies at its radius. For an elliptic arc, it is the point of its curve farthest
-from the origin, at its normal offset.
-
-`support(contour, φ)` returns the support function ``\\max(x\\cos φ+y\\sin φ)`` \\[m\\]
-of the region in the direction `φ` \\[rad\\]. It is the largest `support` of the curves of
-its first path along `φ`. `support(contour)` is the greatest of `support(contour, φ)` over
-the directions.
-
-With a normal offset ``d``, the elliptic arc's interior directional maximum is increased by
-``d``. At its ends, the points are ``p+dn``. Each curve has the supports of its points, and
-a contour the largest of the supports of the curves of its first path.
+Return the support function ``\\max(x\\cos φ+y\\sin φ)`` \\[m\\] of the region that
+`contour` bounds, in the direction `φ` \\[rad\\]: the largest `support` of the curves of its
+first path along `φ`. Holes do not change it. With a normal offset ``d``, the elliptic arc's
+interior directional maximum is increased by ``d``. At its ends, the points are ``p+dn``.
 """
 function support end
-
-function support(contour::Contour)
-    # A loop, where `maximum(support, first(contour.paths))` under the `maximum` of a caller over
-    # shapes meets Julia's limit on nested calls of one method: `support` is then compiled
-    # for an arc of unknown floating type.
-    outer = first(contour.paths)
-    reach = support(first(outer))
-    for curve in outer
-        reach = max(reach, support(curve))
-    end
-    return reach
-end
 
 function support(contour::Contour, φ::Real)
     return maximum(curve -> support(curve, φ), first(contour.paths))
 end
 
 """
-    distance(contour)
-    distance(curve)
     distance(curve, m)
+    distance(contour, m)
 
-Return the radius of the largest circle about the origin that does not overlap the region
-that `contour` bounds \\[m\\]. It is zero when the origin lies in the region, by `in`, else
-the least distance of the curves of its paths.
-
-`distance(curve, m)` is the distance \\[m\\] of the point `m` from the nearest point of
-`curve`, the near point of its `apsides` about `m`. `distance(curve)` is that distance from
-the origin. On an
-arc about the origin, every point lies at the radius ``ρ``. For another arc, of center
-``c``, the distance is ``\\lvert |c|-ρ \\rvert`` when the direction from ``c`` toward the
-origin falls within the arc, else that of its nearer end.
+Return the distance \\[m\\] of the point `m` from the nearest point of `curve`, the near
+point of its `apsides` about `m`. For an arc of center ``c`` and radius ``ρ``, it is
+``\\lvert |c-m|-ρ \\rvert`` when the direction from ``c`` toward `m` falls within the arc,
+else that of its nearer end. About its center, every point of the arc lies at the radius.
+For the region that `contour` bounds, it is the radius of the largest circle about `m` that
+does not overlap the region: zero when `m` lies in the region, by `in`, else the least
+distance of the curves of its paths. Without `m`, the point is the origin.
 """
 function distance end
 
-function distance(curve::Arc)
-    iszero(distance(curve.at)) && return curve.r
-    φ = angle(-curve.at(0))
-    if nominal(parameter(curve, φ)) <= 1
-        return abs(distance(curve.at) - curve.r)
-    end
-    return min(distance(curve(0)), distance(curve(1)))
+function distance(curve::Curve, m::Complex = zero(Complex{eltype(curve)}))
+    return distance(curve(apsides(curve, m).near) - m)
 end
 
-distance(curve::Curve, m::Complex) = distance(curve(apsides(curve, m).near) - m)
-function distance(curve::Union{Segment{T}, EllipticArc{T}}) where {T}
-    distance(curve, zero(Complex{T}))
+function distance(curve::Arc, m::Complex = zero(Complex{eltype(curve)}))
+    t, d = apsides(curve, m).near, distance(curve.at(0) - m)
+    # Inside the span, the near point lies on the line from the center toward m.
+    (iszero(nominal(d)) || 0 < nominal(t) < 1) && return abs(d - curve.r)
+    return distance(curve(t) - m)
 end
 
-function distance(contour::Contour{T}) where {T}
-    zero(Complex{T}) ∈ contour && return zero(T)
+function distance(contour::Contour{T}, m::Complex = zero(Complex{T})) where {T}
+    m ∈ contour && return zero(T)
     d = T(Inf)
     for path in contour.paths, curve in path
 
-        d = min(d, distance(curve))
+        d = min(d, distance(curve, m))
     end
     return d
+end
+
+"""
+    far(curve, m)
+    far(contour, m)
+
+Return the distance \\[m\\] of the point `m` from the farthest point of `curve`, the far
+point of its `apsides` about `m`. For an arc of center ``c`` and radius ``ρ``, it is
+``|c-m|+ρ`` when the direction from `m` through ``c`` falls within the arc, else that of its
+farther end. About its center, every point of the arc lies at the radius. For the region
+that `contour` bounds, it is the radius of the smallest circle about `m` that contains the
+region: the greatest of the curves of its first path. Holes do not change it. Without `m`,
+the point is the origin.
+"""
+function far end
+
+function far(curve::Curve, m::Complex = zero(Complex{eltype(curve)}))
+    return distance(curve(apsides(curve, m).far) - m)
+end
+
+function far(curve::Arc, m::Complex = zero(Complex{eltype(curve)}))
+    t, d = apsides(curve, m).far, distance(curve.at(0) - m)
+    # Inside the span, the far point lies on the line from m through the center.
+    (iszero(nominal(d)) || 0 < nominal(t) < 1) && return d + curve.r
+    return distance(curve(t) - m)
+end
+
+function far(contour::Contour{T}, m::Complex = zero(Complex{T})) where {T}
+    # A loop, where `maximum(far, first(contour.paths))` under the `maximum` of a caller
+    # over shapes meets Julia's limit on nested calls of one method: `far` is then compiled
+    # for an arc of unknown floating type.
+    outer = first(contour.paths)
+    r = far(first(outer), m)
+    for curve in outer
+        r = max(r, far(curve, m))
+    end
+    return r
 end
 
 """

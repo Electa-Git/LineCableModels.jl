@@ -4,9 +4,8 @@ $(TYPEDEF)
 Supertype of the exact cross-sections of the parts of a cable, in the floating type `T`.
 
 A geometric quantity of a cross-section, such as its area, perimeter, support, distance,
-parallels or moments, is one computation over its contour, `Contour(shape)`. A method of
-such a quantity on one type of cross-section, such as `area` of a `Circular`, reads the
-fields of that type. It returns the value of the computation over the contour.
+parallels or moments, is one computation over its contour, `Contour(shape)`. The centroid
+of a cross-section symmetric about its center is that center, read from its placement.
 """
 abstract type AbstractShape{T <: Real} end
 
@@ -498,9 +497,8 @@ Base.eltype(::Offset{T}) where {T} = T
     issubset(B::AbstractShape, A::AbstractShape)
 
 Return whether the outline `B` lies within the region of `A`, written `B ⊆ A`.
-For a circle or annulus `A`, translate `B` to the frame centered on `A` as
-`C = resolve(Placement(-A.at.x, -A.at.y), B)`. Compare ``support(C)≤r_ex(A)+tol``
-and ``distance(C)+tol≥r_in(A)``, each tolerance computed from the radius it compares.
+For a circle or annulus `A` of center ``c``, compare ``far(B,c)≤r_ex(A)+tol`` and
+``distance(B,c)+tol≥r_in(A)``, each tolerance computed from the radius it compares.
 
 For a rectangle, polygon, arc polygon or sector `A`, each curve of the outer path of `B`
 lies within the contour of `A`. That is `⊆` of a curve and a contour. The test is exact for
@@ -515,184 +513,81 @@ and the test compares it too. The comparison of a support ``x`` \\[m\\] is made 
 tolerance ``√eps(float(x))max(1,x)``.
 
 The arithmetic is done in the promoted coordinate type. Decisions and the stop criterion are
-made on `nominal` values. A perforated `B` is tested by its outer boundary.
+made on `nominal` values. Each test of a perforated `B` reads its outer path, except
+``distance(B,c)``, whose nearest point can lie on a hole.
 """
 function Base.issubset(B::AbstractShape, A::Union{Circular, Tubular})
-    C = resolve(Placement(-A.at.x, -A.at.y), B)
+    C, c = Contour(B), A.at(0)
     outer = nominal(r_ex(A))
     inner = nominal(r_in(A))
-    return nominal(support(C)) <= outer + tolerance(outer) &&
-           nominal(distance(C)) + tolerance(inner) >= inner
+    return nominal(far(C, c)) <= outer + tolerance(outer) &&
+           nominal(distance(C, c)) + tolerance(inner) >= inner
 end
 
 """
 $(TYPEDSIGNATURES)
 
-Return whether the outline of `B` touches the circle `A`. Translate `B` to the frame
-centered on `A` as `C = resolve(Placement(-A.at.x, -A.at.y), B)`. Compare ``support(C)`` and
-``distance(C)`` with the radius ``r`` of `A` within the tolerance
+Return whether the outline of `B` touches the circle `A` of center ``c``: whether the
+nearest or the farthest point of `B` from ``c`` lies on that circle. Compare ``far(B,c)``
+and ``distance(B,c)`` with the radius ``r`` of `A` within the tolerance
 ``√eps(float(r))max(1,r)``. Lengths are in \\[m\\], and the comparisons are made on
-`nominal` values. `⊆` and `isdisjoint` compare a content with a circle of its container
-within the same tolerance. A content that they accept within that tolerance of the circle
-touches it.
+`nominal` values.
+
+The test misses a circle `A` in the region of `B` that touches its outline from inside,
+since ``distance(B,c)`` is zero there. For a circle `B`, `istangent(A, B)` finds it. `⊆` and
+`isdisjoint` compare a content with a circle of its container within the same tolerance. A
+content that they accept within that tolerance of the circle touches it.
 """
 function istangent(B::AbstractShape, A::Circular)
-    C = resolve(Placement(-A.at.x, -A.at.y), B)
+    C, c = Contour(B), A.at(0)
     radius = nominal(A.r)
-    return abs(nominal(support(C)) - radius) <= tolerance(radius) ||
-           abs(nominal(distance(C)) - radius) <= tolerance(radius)
+    return abs(nominal(far(C, c)) - radius) <= tolerance(radius) ||
+           abs(nominal(distance(C, c)) - radius) <= tolerance(radius)
 end
 
 """
     area(shape)
 
-Return the cross-sectional area of `shape` \\[m²\\]:
-
-```math
-A_\\mathrm{circle} = \\pi r^2, \\qquad
-A_\\mathrm{annulus} = \\pi \\left(r_o^2 - r_i^2\\right), \\qquad
-A_\\mathrm{rectangle} = w h, \\qquad
-A_\\mathrm{sector} = \\frac{\\Delta\\phi}{2} \\left(r_o^2 - r_i^2\\right),
-```
-
-where ``r`` is the radius of a circle and ``r_i`` and ``r_o`` are inner and outer radii
-\\[m\\]. The width and height of a rectangle are ``w`` and ``h`` \\[m\\], and
-``\\Delta\\phi`` \\[rad\\] is the angular span of a sector. A [`PerforatedShape`](@ref)
-has the area of its outer cross-section less the areas of its holes. The area of a sector
-with displaced sides or fillets, and of an arc polygon, is the area of its contour by
-Green's theorem.
-
-The area of an ellipse is ``A=πab``, and that of a polygon
-``A=\\sum_i(x_i y_{i+1}-y_i x_{i+1})/2``.
-The area of a layer is the area inside its outer parallel less that of the wrapped outline:
-``Pt+πt²`` for a convex outline of perimeter ``P``.
+Return the cross-sectional area of `shape` \\[m²\\]: the area of its contour by Green's
+theorem, that of its outer path less those of its holes. The area of a layer is the area
+inside its outer parallel less that of the wrapped outline: ``Pt+πt²`` for a convex outline
+of perimeter ``P``.
 """
 area(shape::AbstractShape) = area(Contour(shape))
-area(circle::Circular) = π * circle.r^2
-area(annulus::Tubular) = π * (annulus.ro^2 - annulus.ri^2)
-area(rectangle::Rectangular) = rectangle.w * rectangle.h
-function area(sector::SectorShaped)
-    if iszero(sector.apex) && iszero(nominal(sector.fillet))
-        return sector.span * (sector.ro^2 - sector.ri^2) / 2
-    end
-    return area(Contour(sector))
-end
-function area(shape::PerforatedShape{T}) where {T}
-    return area(shape.outer) - sum(hole -> area(hole)::T, shape.holes; init = zero(T))
-end
 
 """
     centroid(shape)
-    centroid(shapes)
 
-Return the centroid ``x+\\mathrm{i}y`` of `shape`, or of the disjoint `shapes` together, in
-the cable cross-section \\[m\\]. For an annular sector, the centroid lies on its symmetry
-axis at the distance
-
-```math
-d = \\frac{4 \\sin(\\Delta\\phi / 2) \\left(r_o^3 - r_i^3\\right)}
-    {3 \\Delta\\phi \\left(r_o^2 - r_i^2\\right)}
-```
-
-from its center of curvature, where ``\\Delta\\phi`` is its angular span and ``r_i`` and ``r_o``
-are its inner and outer radii. A circle and an annulus have their centroid at their center. A
-[`PerforatedShape`](@ref) of area ``A`` has the centroid
-
-```math
-\\mathbf c = \\mathbf c_o - \\frac{1}{A} \\sum_h A_h \\left(\\mathbf c_h - \\mathbf c_o\\right),
-```
-
-where ``\\mathbf c_o`` is the centroid of its outer cross-section, and ``A_h`` and
-``\\mathbf c_h`` are the area and centroid of each hole. A rectangle's centroid is its
-center. The centroid of a rounded sector or of an arc polygon is that of its contour.
-
-An ellipse's centroid is its center. The centroid of a polygon is
-``c=\\sum_i(v_i+v_{i+1})(v_i\\times v_{i+1})/(6A)`` in its frame, then placed by its
-placement. Disjoint shapes of areas ``A_i`` and centroids ``\\mathbf c_i`` have together the
-centroid
-
-```math
-\\mathbf c = \\mathbf c_1 + \\frac{1}{A} \\sum_i A_i \\left(\\mathbf c_i - \\mathbf c_1\\right),
-```
-
-where ``A = \\sum_i A_i`` and ``\\mathbf c_1`` is the centroid of `first(shapes)`.
+Return the centroid ``x+\\mathrm{i}y`` of `shape` in the cable cross-section \\[m\\]: that
+of its contour. A circle, an annulus, a rectangle and an ellipse are symmetric about their
+center, which is their centroid exactly. A member of a lay whose center lies on the axis
+then has the lay radius zero, and its wire runs straight.
 """
 centroid(shape::AbstractShape) = centroid(Contour(shape))
 centroid(shape::Union{Circular, Tubular, Rectangular, Elliptic}) = shape.at(0)
 
-function centroid(sector::SectorShaped)
-    if !(iszero(sector.apex) && iszero(nominal(sector.fillet)))
-        return centroid(Contour(sector))
-    end
-    d = 4sin(sector.span / 2) * (sector.ro^3 - sector.ri^3) /
-        (3sector.span * (sector.ro^2 - sector.ri^2))
-    return sector.at(d)
-end
+"""
+    distance(shape, m)
 
-function centroid(shape::PerforatedShape{T}) where {T}
-    c = centroid(shape.outer)
-    return c -
-           sum(hole -> (area(hole)::T) * ((centroid(hole)::Complex{T}) - c), shape.holes;
-        init = zero(Complex{T})) / area(shape)
-end
-
-function centroid(shapes::AbstractVector{<:AbstractShape})
-    c = centroid(first(shapes))
-    return c + sum(shape -> area(shape) * (centroid(shape) - c), shapes) / sum(area, shapes)
+Return the radius of the largest circle about the point `m` that does not overlap `shape`
+\\[m\\]: the distance of its contour from `m`. When `m` lies in a hole of a perforated
+shape, it is the distance of the nearest point of the hole. Without `m`, the point is the
+origin.
+"""
+function distance(shape::AbstractShape, m::Complex = zero(Complex{eltype(shape)}))
+    return distance(Contour(shape), m)
 end
 
 """
-    support(shape)
+    far(shape, m)
 
-Return the radius of the smallest circle about the origin that contains `shape` \\[m\\],
-the distance of its farthest point from the origin. For a circle or an annulus, it is
-
-```math
-S = \\sqrt{x_c^2 + y_c^2} + r_o,
-```
-
-where ``(x_c, y_c)`` is the center of `shape` and ``r_o`` its outer radius \\[m\\]. The
-support of a [`PerforatedShape`](@ref) is that of its outer cross-section. Of a polygon,
-it is the distance of the farthest vertex. The support of a rectangle, a sector, an
-ellipse or an arc polygon is that of its contour.
-
-`support(shape, φ)` returns the support function ``\\max(x\\cos φ+y\\sin φ)`` \\[m\\]
-of `shape` in the direction `φ` \\[rad\\]: the support of its contour in that direction. For
-a `PerforatedShape`, it is that of its outer cross-section, and for a layer that of its
-parallel boundary.
-
-Holes do not change the support, so for an annulus or a sector it is the support of the
-convex hull.
+Return the radius of the smallest circle about the point `m` that contains `shape` \\[m\\]:
+the far distance of its contour from `m`. Holes do not change it, so for an annulus or a
+sector it is that of the convex hull. Without `m`, the point is the origin.
 """
-support(circle::Circular) = distance(circle.at) + circle.r
-support(annulus::Tubular) = distance(annulus.at) + annulus.ro
-support(shape::AbstractShape) = support(Contour(shape))
-support(shape::PerforatedShape) = support(shape.outer)
-
-"""
-    distance(shape)
-
-Return the radius of the largest circle about the origin that does not overlap `shape`
-\\[m\\]. For a circle or an annulus, it is
-
-```math
-\\max(0, d - r_o, r_i - d),
-```
-
-where ``d`` is the distance from the origin to the center of `shape`, and ``r_i`` and
-``r_o`` are its inner and outer radii. The inner radius of a circle is zero.
-
-For any other shape, it is the distance of its contour. When the origin lies in a hole of a
-perforated shape, the distance is that of the nearest point of the hole.
-"""
-distance(circle::Circular) = max(zero(circle.r), distance(circle.at) - circle.r)
-
-function distance(shape::Tubular)
-    offset = distance(shape.at)
-    return max(zero(offset), offset - shape.ro, shape.ri - offset)
+function far(shape::AbstractShape, m::Complex = zero(Complex{eltype(shape)}))
+    return far(Contour(shape), m)
 end
-
-distance(shape::AbstractShape) = distance(Contour(shape))
 
 """
     boundary(shape)
@@ -804,29 +699,23 @@ function Base.map(f::F, shape::PerforatedShape) where {F}
         AbstractShape{eltype(outer)}[map(f, hole) for hole in shape.holes])
 end
 
+"""
+    support(shape, φ)
+
+Return the support function ``\\max(x\\cos φ+y\\sin φ)`` \\[m\\] of `shape` in the direction
+`φ` \\[rad\\]: that of its contour. Holes do not change it, so for an annulus or a sector it
+is the support of the convex hull, and for a layer that of its parallel boundary.
+"""
 support(shape::AbstractShape, φ::Real) = support(Contour(shape), φ)
-support(shape::PerforatedShape, φ::Real) = support(shape.outer, φ)
 
 """
     perimeter(shape)
 
-Return the length of every outer and hole curve of `shape` \\[m\\]:
-
-``P_\\mathrm{circle}=2πr``, ``P_\\mathrm{annulus}=2π(r_i+r_o)`` and
-``P_\\mathrm{rectangle}=2(w+h)``, where the radii, width and height are in \\[m\\].
-For a sector, an arc polygon and a [`PerforatedShape`](@ref), it is the sum of the lengths
-of the curves of the contour.
-An ellipse has ``P=4aE(1-b²/a²)``, with ``E`` the complete elliptic integral of the
-second kind.
-
-The formula also holds for ``b>a``. The perimeter of a polygon is the sum of the lengths
-of its edges. The perimeter of a layer is the sum of the perimeters of its parallel boundary
-and its hole.
+Return the length of every outer and hole curve of `shape` \\[m\\]: the sum of the lengths
+of the curves of its contour. The perimeter of a layer is the sum of the perimeters of its
+parallel boundary and its hole.
 """
 perimeter(shape::AbstractShape) = perimeter(Contour(shape))
-perimeter(circle::Circular{T}) where {T} = 2T(π) * circle.r
-perimeter(annulus::Tubular{T}) where {T} = 2T(π) * (annulus.ri + annulus.ro)
-perimeter(rectangle::Rectangular) = 2 * (rectangle.w + rectangle.h)
 
 """
 $(TYPEDSIGNATURES)
@@ -840,25 +729,6 @@ function resolve(at::Placement, rectangle::Rectangular)
     T = promote_type(Float64, eltype(rectangle), eltype(placed))
     return Rectangular{T}(convert(T, rectangle.w), convert(T, rectangle.h),
         convert(Placement{T}, placed))
-end
-
-area(ellipse::Elliptic) = π * ellipse.a * ellipse.b
-function area(polygon::Polygonal)
-    (; vertices) = polygon
-    return sum(imag(conj(P) * Q) for (P, Q) in zip(vertices, circshift(vertices, -1))) / 2
-end
-function centroid(polygon::Polygonal)
-    (; vertices) = polygon
-    return polygon.at(sum((P + Q) * imag(conj(P) * Q)
-    for (P, Q) in zip(vertices, circshift(vertices, -1))) / (6area(polygon)))
-end
-function support(polygon::Polygonal)
-    return maximum(abs(polygon.at(vertex)) for vertex in polygon.vertices)
-end
-perimeter(ellipse::Elliptic) = 4ellipse.a * ellipe(1 - ellipse.b^2 / ellipse.a^2)
-function perimeter(polygon::Polygonal)
-    (; vertices) = polygon
-    return sum(abs(Q - P) for (P, Q) in zip(vertices, circshift(vertices, -1)))
 end
 
 """

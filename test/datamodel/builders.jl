@@ -55,7 +55,7 @@
                   [placed.source.material for placed in reference.regions]
             @test all(isapprox(f(a.shape), f(b.shape); rtol = 1.0e-12, atol = 1.0e-15)
             for (a, b) in zip(design.regions, reference.regions)
-            for f in (area, support, distance, shape -> real(centroid(shape)),
+            for f in (area, far, distance, shape -> real(centroid(shape)),
                 shape -> imag(centroid(shape))))
             @test [placed.source.tag
                    for placed in design.regions
@@ -335,6 +335,14 @@
         input = CableData(taped)
         @test [last(conductors(input)).r_in, last(conductors(input)).r_ex] ≈
               [2.0e-3, 2.1e-3]
+        # A strip as wide as the turn of its course covers the course: its fill is empty.
+        R, t = 2.0e-3, 0.5e-3
+        full = build(CableDesign, "full_turn", Region(:center, Circular(R), polymer),
+            Terminal(:screen,
+                tape(copper; w = 2π * (R + t / 2), t, lay = LayRatio(12), fill = polymer)))
+        fill = only(placed.shape for placed in full.regions
+                    if placed.shape isa LineCableModels.PerforatedShape)
+        @test area(fill) ≈ 0 atol = 1.0e-20
         conductor = stranded(copper; shape = Circular(1.5e-3), n = (1, 6, 12),
             lay = (LayRatio(10), LayRatio(10), LayRatio(12)), boundary = Circular(7.5e-3),
             start_angle = (0, 0, π / 12))

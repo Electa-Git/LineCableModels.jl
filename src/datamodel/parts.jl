@@ -304,7 +304,7 @@ validate(shape::AbstractShape, ::Repeat, ::EmptyBoundary) = shape
 
 # A copy lies outside the outline of the parts inside the repeat.
 function validate(shape::AbstractShape, repeat::Repeat, outline::AbstractShape)
-    radius = support(outline)
+    radius = far(outline)
     distance(shape) + tolerance(radius) >= radius || throw(DomainError(distance(shape),
         "a copy in a repeat must not enter the part inside it, of outer radius $radius m"))
     return shape
@@ -325,9 +325,8 @@ function resolve(outline::Union{EmptyBoundary, AbstractShape},
     push!(tables.repeats,
         (placements = course.placements,
             copies = [index:index for index in (start + 1):length(tables.regions)]))
-    return Pair{AbstractCablePart{T}, AbstractShape{T}}(
-        Repeat(course.placements, CablePart(repeat.part, course.shape)),
-        Circular(maximum(support, shapes)))
+    repeated = Repeat(course.placements, CablePart(repeat.part, course.shape))
+    return Pair{AbstractCablePart{T}, AbstractShape{T}}(repeated, boundary(repeated))
 end
 
 # The pattern places a composite part by its outline. The part resolves once, in its own
@@ -357,9 +356,8 @@ function resolve(outline::Union{EmptyBoundary, AbstractShape},
     foreach(place -> resolve(tables, place => own), at)
     copies = view(tables.regions, (start + 1):length(tables.regions))
     foreach(placed -> Ref{Any}(validate)[](placed.shape, repeat, outline), copies)
-    return Pair{AbstractCablePart{T}, AbstractShape{T}}(
-        Repeat(at, resolved.first),
-        Circular(maximum(placed -> support(placed.shape)::T, copies)))
+    repeated = Repeat(at, resolved.first)
+    return Pair{AbstractCablePart{T}, AbstractShape{T}}(repeated, boundary(repeated))
 end
 
 # A component at its placement is a sub-cable with the tables `own` of its own frame. Its
@@ -475,7 +473,7 @@ function resolve(outline::Union{EmptyBoundary, AbstractShape},
     end
     outlines = AbstractShape{T}[resolve(component.first, part.second)
                                 for (component, part) in zip(components, resolved)]
-    circle = Circular(maximum(placed -> support(placed.shape)::T,
+    circle = Circular(maximum(placed -> far(placed.shape)::T,
         view(tables.regions, (start + 1):length(tables.regions))))
     # Inference knows each outline only as an `AbstractShape{T}`. A direct call makes Julia
     # compile `validate` for those abstract types. That code calls functions of Base, such
@@ -644,7 +642,7 @@ end
 
 # A region inside a group or an enclosure lies within the container of its fill.
 function validate(shape::AbstractShape, fill::Region, container::AbstractShape)
-    shape ⊆ container || throw(DomainError(support(shape),
+    shape ⊆ container || throw(DomainError(far(shape),
         "a region inside :$(fill.tag) must lie within its container"))
     return shape
 end
@@ -721,8 +719,8 @@ function validate(group::Group, tables::NamedTuple, start::Int)
 end
 
 # The outline of a resolved part is that of its outermost region, and that of an enclosure is
-# the outline of its fill. The copies of a strand lie in the circle about the center that
-# contains them.
+# the outline of its fill. The copies of a repeat lie in the circle about the center that
+# contains their outlines.
 boundary(placed::CablePart) = boundary(placed.shape)
 function boundary(region::Region{T, <:AbstractPrimitive{T}}) where {T <: Real}
     boundary(region.primitive)
@@ -733,9 +731,9 @@ boundary(lay::Lay) = boundary(lay.part)
 boundary(group::Group{T, <:CablePart{T}}) where {T <: Real} = boundary(group.fill.shape)
 boundary(enclosure::Enclosure) = boundary(enclosure.fill)
 boundary(assembly::Assembly) = boundary(last(assembly.parts))
-function boundary(repeat::Repeat{
-        T, <:AbstractVector{Placement{T}}, <:CablePart{T}}) where {T <: Real}
-    return Circular(maximum(at -> support(resolve(at, repeat.part.shape)), repeat.pattern))
+function boundary(repeat::Repeat{T, <:AbstractVector{Placement{T}}}) where {T <: Real}
+    part = boundary(repeat.part)
+    return Circular(maximum(at -> far(resolve(at, part))::T, repeat.pattern))
 end
 
 # A part equals another of its node when their fields are equal, and equal parts have one

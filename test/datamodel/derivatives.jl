@@ -2,16 +2,27 @@ using LineCableModels.BaseGeometry: Contour, Arc, parameter, power_diagram
 using LineCableModels.DataModel: SectorShaped
 
 @testset "DataModel derivatives" begin
-    @testset "a centered shape carries the derivatives of its radii" begin
-        @test ForwardDiff.derivative(r -> support(Circular(r)), 0.01) == 1
-        @test ForwardDiff.derivative(r -> support(Tubular(5e-3, r)), 0.01) == 1
-        @test ForwardDiff.derivative(r -> distance(Circular(r)), 0.01) == 0
-        @test ForwardDiff.derivative(r -> distance(Tubular(r, 2e-2)), 0.01) == 1
+    # The angle of a placement turns the start of each arc. About its center, every point of
+    # an arc lies at the radius, and the far point of a sector at its outer radius.
+    @testset "a centered shape carries the derivatives of its radii at any angle" begin
+        turns = [Placement(0.0, 0.0, 2π * k / 96) for k in 0:95]
+        @test all(at -> far(Circular(0.0425, at)) === 0.0425, turns)
+        @test all(at -> ForwardDiff.derivative(r -> far(Circular(r, at)), 0.01) == 1, turns)
+        @test all(at -> ForwardDiff.derivative(r -> far(Tubular(5e-3, r, at)), 0.01) == 1,
+            turns)
+        @test all(at -> ForwardDiff.derivative(r -> distance(Circular(r, at)), 0.01) == 0,
+            turns)
+        @test all(
+            at -> ForwardDiff.derivative(r -> distance(Tubular(r, 2e-2, at)), 0.01) == 1,
+            turns)
+        @test all(at -> isapprox(ForwardDiff.derivative(
+                r -> far(SectorShaped(5e-3, r, 2π / 3, 0, 0, at)), 0.01), 1; rtol = 4eps()),
+            turns)
     end
 
     @testset "a shape off the origin carries the derivative of its radius" begin
         at = Placement(0.05, 0.0)
-        @test ForwardDiff.derivative(r -> support(Circular(r, at)), 0.01) == 1
+        @test ForwardDiff.derivative(r -> far(Circular(r, at)), 0.01) == 1
         @test ForwardDiff.derivative(r -> distance(Circular(r, at)), 0.01) == -1
     end
 
@@ -22,7 +33,7 @@ using LineCableModels.DataModel: SectorShaped
     end
 
     @testset "a contour about the origin carries the derivatives of its radii" begin
-        @test ForwardDiff.derivative(r -> support(Contour(Circular(r))), 0.01) == 1
+        @test ForwardDiff.derivative(r -> far(Contour(Circular(r))), 0.01) == 1
         @test ForwardDiff.derivative(r -> distance(Contour(Tubular(1e-3, r))), 2e-3) == 0
         @test ForwardDiff.derivative(
             r -> distance(Contour(SectorShaped(0, r, π / 3, 0, 0, Placement(0, 0)))), 10e-3) ==
