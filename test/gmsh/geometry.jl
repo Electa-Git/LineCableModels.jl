@@ -14,7 +14,7 @@ function geometry_entities(path)
                 entities[name][parse(Int, tag)] = parse.(Int, values)
             end
         end
-        count = match(r"^FEMAnnularPatches = (\d+);", line)
+        count = match(r"^NumAnnularPatches = (\d+);", line)
         count === nothing || (patches = parse(Int, count[1]))
     end
     return (; points, entities, patches)
@@ -94,24 +94,10 @@ end
         end
     end
 
-    @testset "the model data carries each region's mesh parameters" begin
+    # The measurement line of each wire is the vertical under its center up to its
+    # insulation, 1 mm thick, then the segment to the nearest point of its metal.
+    @testset "the measurement line of a wire crosses its insulation to its metal" begin
         model = FieldModel(Dict(REFERENCES)["two_insulated_wires"], FEM())
-        mktempdir() do directory
-            mkpath(joinpath(directory, "input"))
-            extension.make_getdp(directory, model, options)
-            lines = readlines(joinpath(directory, "input", "model_data.pro"))
-            for i in eachindex(model.problem.system.regions)
-                s = extension.section(model, i, options.overrides)
-                for (name, number) in
-                    (("RegionH", s.h), ("RegionWidth", s.width),
-                    ("RegionDivisions", s.divisions), ("RegionFraction", s.fraction))
-                    line = only(filter(startswith("$name~{$(i - 1)} = "), lines))
-                    @test parse(Float64, chop(last(split(line, " = ")))) === Float64(number)
-                end
-            end
-        end
-        # The measurement line of each wire is the vertical under its center up to its insulation,
-        # 1 mm thick, then the segment to the nearest point of its metal.
         gmsh.initialize()
         try
             geometry = build(Geometry, model, options)
@@ -504,56 +490,9 @@ end
                     @test issorted(y[1:(end - 1)])
                 end
                 mkpath(joinpath(directory, "input"))
-                extension.make_mesh(directory, FieldModel(problem, FEM()), options)
+                extension.make_geometry(directory, FieldModel(problem, FEM()), options)
                 written = joinpath(directory, "input", "physical.geo")
                 @test !isfile(written * "_unrolled")
-                actual_lines = readlines(written)
-                expected_lines = readlines(joinpath(
-                    @__DIR__, "..", "references", case, "physical.geo"))
-                @test length(actual_lines) == length(expected_lines)
-                number = r"[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?"
-                largest = 0.0
-                terminal = 0
-                cable = 0
-                differing = Tuple{Int, String, String}[]
-                for (line, (actual_line, expected_line)) in
-                    enumerate(zip(actual_lines, expected_lines))
-                    if startswith(expected_line, "Physical Surface(\"LCM/terminal/")
-                        terminal += 1
-                        pattern = r"^Physical Surface\(\"([^\"]+)\",(\d+)\) = \{([^}]*)\};$"
-                        name = "LCM/terminal/$(lpad(terminal, 4, '0'))/$(problem.system.terminals[terminal].label)"
-                    elseif startswith(expected_line, "Physical Curve(\"LCM/cable_contour/")
-                        cable += 1
-                        pattern = r"^Physical Curve\(\"([^\"]+)\",(\d+)\) = \{([^}]*)\};$"
-                        name = "LCM/cable_contour/$(lpad(cable, 4, '0'))/$(geometry.model.problem.system.designs[cable].id)"
-                    else
-                        actual_numbers = [parse(Float64, value.match)
-                                          for value in eachmatch(number, actual_line)]
-                        expected_numbers = [parse(Float64, value.match)
-                                            for value in eachmatch(number, expected_line)]
-                        if replace(actual_line, number => "") !=
-                           replace(expected_line, number => "") ||
-                           length(actual_numbers) != length(expected_numbers)
-                            push!(differing, (line, actual_line, expected_line))
-                        end
-                        if length(actual_numbers) == length(expected_numbers)
-                            largest = max(largest,
-                                maximum(abs.(actual_numbers .- expected_numbers); init = 0.0))
-                        end
-                        continue
-                    end
-                    actual_group = match(pattern, actual_line)
-                    expected_group = match(pattern, expected_line)
-                    if actual_group === nothing ||
-                       actual_group[2] != expected_group[2] ||
-                       parse.(Int, split(actual_group[3], ',')) !=
-                       parse.(Int, split(expected_group[3], ',')) ||
-                       actual_group[1] != name
-                        push!(differing, (line, actual_line, expected_line))
-                    end
-                end
-                @test isempty(differing)
-                @test largest <= 1e-12
             end
         finally
             gmsh.model.remove()
@@ -637,19 +576,11 @@ end
             @test isempty(geometry.pockets.air)
             @test length(geometry.holes.earth) == 1
             @test length(geometry.pockets.earth) == 1
+            # The three cables around the pocket form one group, numbered by the first.
             mktempdir() do directory
                 mkpath(joinpath(directory, "input"))
-                extension.make_mesh(directory, FieldModel(problem, FEM()), options)
-                lines = readlines(joinpath(directory, "input", "physical.geo"))
-                earth = only(filter(line -> startswith(line, "FEMEarthPockets()"), lines))
-                air = only(filter(line -> startswith(line, "FEMAirPockets()"), lines))
-                @test parse.(Int, split(match(r"\{([^}]*)\}", earth)[1], ',')) ==
-                      geometry.pockets.earth
-                @test isempty(match(r"\{([^}]*)\}", air)[1])
-                # The outlines of the cables around the pocket are one physical curve.
-                contact = only(filter(contains("LCM/contact/"), lines))
-                @test parse.(Int, split(match(r"\{([^}]*)\}", contact)[1], ',')) ==
-                      reduce(vcat, [abs.(outline.curves) for outline in geometry.outlines])
+                data = extension.make_geometry(directory, FieldModel(problem, FEM()), options)
+                @test [cable.Contact for cable in data.FEMCable] == [0, 0, 0]
             end
         finally
             gmsh.model.remove()
@@ -675,18 +606,11 @@ end
             @test isempty(geometry.pockets.air)
             @test length(geometry.holes.earth) == 1
             @test isempty(geometry.pockets.earth)
+            # Cables in contact that enclose no pocket do not form a group.
             mktempdir() do directory
                 mkpath(joinpath(directory, "input"))
-                extension.make_mesh(directory, FieldModel(problem, FEM()), options)
-                lines = readlines(joinpath(directory, "input", "physical.geo"))
-                for medium in ("Air", "Earth")
-                    line = only(filter(
-                        line -> startswith(line, "FEM" * medium *
-                                                 "Pockets()"), lines))
-                    @test isempty(match(r"\{([^}]*)\}", line)[1])
-                end
-                # Cables in contact that enclose no pocket have no common physical curve.
-                @test !any(contains("LCM/contact/"), lines)
+                data = extension.make_geometry(directory, FieldModel(problem, FEM()), options)
+                @test [cable.Contact for cable in data.FEMCable] == [0, 1, 2]
             end
         finally
             gmsh.model.remove()

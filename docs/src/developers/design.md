@@ -512,7 +512,7 @@ Its files follow the steps of the computation. In `options.jl`, the record is va
 the table of native controls is defined. In `model.jl`, the field model of a problem is
 built: the material groups and the medium of each cable. In `geometry.jl`, the Gmsh geometry
 is built through `draw`, and `physical.geo` is written. In `mesh.jl`, the native processes
-are run, `options.workers` at once, and a mesh is checked. In `getdp.jl`, the model data are
+are run, `options.workers` at once, and `meshreport` measures a mesh that a run kept. In `getdp.jl`, the model data are
 written and the run directory of a computation is prepared. The samples of the computation
 are run there: each sample is one
 mesh by Gmsh and one solve by GetDP, whose primitive matrices are then read. In `result.jl`,
@@ -524,8 +524,10 @@ The native sources under `getdp/` are the library of the field problem: eleven G
 and three Gmsh files. The folder `getdp/constitutive/` contains one file for each
 constitutive law of a material, named as the formula of the package. A run copies the
 library as it is, and the library defines each native expression and law once. Only the
-model data are written from Julia: the numbers and lists of the model, the name of the law
-of each material group and the physical groups of the geometry. The numbers of each sample,
+model data are written from Julia: the numbers and lists of the model and the name of the
+law of each material group in `model_data.pro`, and the lists of entities of the geometry in
+`physical.geo`. The native file `geometry.geo` declares the physical groups from these
+lists. The numbers of each sample,
 the frequency, the wavenumbers and the equivalent earth, are evaluated in Julia and passed
 on the command line of its process.
 

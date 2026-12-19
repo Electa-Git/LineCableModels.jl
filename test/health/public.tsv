@@ -163,6 +163,7 @@ Engine.impedance!
 Engine.init
 Engine.initialize_buffers
 Engine.integrate
+Engine.meshreport
 Engine.modal!
 Engine.objective
 Engine.potential!
@@ -292,6 +293,7 @@ LineCableModels.integrate
 LineCableModels.istangent
 LineCableModels.jacket
 LineCableModels.material
+LineCableModels.meshreport
 LineCableModels.nominal
 LineCableModels.overlength
 LineCableModels.perimeter

@@ -31,6 +31,17 @@ function backend end
 backend(::Type{<:CoaxialFormulation}) = LCMBackend()
 backend(::Type{<:FEM}) = GmshBackend()
 
+"""
+    meshreport(path)
+
+Return the measurements of the mesh written at `path` by a run of [`GmshBackend`](@ref):
+its connected parts and holes, the elements, area and quality of each surface, and the
+name, entities and measure of each physical group. The method is defined in the Gmsh
+extension. A run keeps its meshes under `mesh/` of its directory when
+`keep_run_directory = true`.
+"""
+function meshreport end
+
 # `trace` keeps the stage matrices of the scan. A formulation with modes adds the controls of
 # the loop of the modes.
 defaults(::Type{LCMBackend}, ::Type{<:CoaxialFormulation}) = (trace = false,)

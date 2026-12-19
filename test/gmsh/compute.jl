@@ -74,22 +74,21 @@ using LineCableModels.Engine: GmshBackend
                 @test size(result.Z) == (1, 1, 2)
                 retained = only(readdir(
                     joinpath(folder, ".linecablemodels", "fem", id); join = true))
-                lines = readlines(joinpath(retained, "input", "physical.geo"))
-                @test "FEMConductor~{0} = 1;" in lines
-                line = only(filter(startswith("FEMConductorArcFractions~{0}()"), lines))
-                fractions = parse.(Float64, split(match(r"= \{([^}]*)\};$", line)[1], ','))
-                @test count(iszero, fractions) == straight
-                @test "FEMConductorStrips~{0} = $(length(first(Contour(shape).paths)));" in lines
-                line = only(filter(startswith("FEMStripDepth~{0} = "), lines))
-                @test isapprox(parse(Float64, match(r"= (.*);$", line)[1]), 0.45 * across;
-                    rtol = 1e-12)
-                # The native files size the region from the model data of the run.
                 entry = joinpath(folder, "entry.geo")
                 write(entry,
                     "Include \"$(joinpath(retained, "input", "model_data.pro"))\";\n" *
                     "Include \"$(joinpath(retained, "input", "getdp", "parameters.pro"))\";\n")
                 gmsh.initialize(String[], false, false)
                 try
+                    mkpath(joinpath(folder, "input"))
+                    region = only(extension.make_geometry(folder,
+                        extension.FieldModel(problem, FEM()),
+                        ComputationOptions(GmshBackend, FEM)).FEM)
+                    @test region.Conductor
+                    @test count(iszero, region.ConductorArcFractions) == straight
+                    @test region.ConductorStrips == length(first(Contour(shape).paths))
+                    @test region.StripDepth ≈ 0.45 * across rtol = 1e-12
+                    # The native files size the region from the model data of the run.
                     for (name, number) in (("FrequencyHz", 0.1), ("GammaRe", 0.0),
                         ("GammaIm", 0.0), ("EarthSigma", 0.01), ("EarthEpsR", 10.0),
                         ("EarthMuR", 1.0))
@@ -444,7 +443,7 @@ using LineCableModels.Engine: GmshBackend
                     @test isfile(joinpath(retained, "mesh", "sample-$index.msh"))
                     @test isfile(joinpath(retained, "logs", "sample-$index-gmsh.log"))
                     @test isfile(joinpath(retained, "logs", "sample-$index-getdp.log"))
-                    for b in 1:n, suffix in (".done", "-Z.tsv", "-P.tsv")
+                    for b in 1:n, suffix in ("-Z.tsv", "-P.tsv")
 
                         basis = lpad(b, 4, '0')
                         @test isfile(joinpath(retained, "results", "jobs",
@@ -501,10 +500,7 @@ using LineCableModels.Engine: GmshBackend
                 extension.directory(model, options) do path
                     return map((Γ², Γ² + h, Γ² - h)) do w
                         meshes = extension.run_gmsh(
-                            path, model,
-                            [(; f, media,
-                                Γ = sqrt(w),
-                                κ)], options)
+                            path, [(; f, media, Γ = sqrt(w), κ)], options)
                         extension.run_getdp(path, meshes, options)
                         return extension.post_process!(
                             NamedTuple{(:Z, :P, :∂Z, :∂P)}(ntuple(

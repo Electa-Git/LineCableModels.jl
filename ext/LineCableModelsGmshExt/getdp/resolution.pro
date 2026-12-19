@@ -100,7 +100,6 @@ Macro FEMScan
           Call FEMStore;
           PostOperation[FEMAppendDerivative~{basis}];
         EndIf
-        PostOperation[FEMCompleteColumn~{basis}];
         Evaluate[$FEMFirstSolve = 0];
       EndFor
 Return
@@ -146,7 +145,6 @@ For basis In {1:NumTerminals}
   RawPPath = StrCat[RawJobDirectory, "/", ColumnStem, "-P.tsv"];
   RawDZPath = StrCat[RawJobDirectory, "/", ColumnStem, "-dZ.tsv"];
   RawDPPath = StrCat[RawJobDirectory, "/", ColumnStem, "-dP.tsv"];
-  CompletePath = StrCat[RawJobDirectory, "/", ColumnStem, ".done"];
 PostOperation {
   { Name FEMAppendRaw~{basis}; NameOfPostProcessing FEMFields;
     LastTimeStepOnly 1;
@@ -196,16 +194,4 @@ PostOperation {
   }
 }
 EndIf
-
-PostOperation {
-  { Name FEMCompleteColumn~{basis}; NameOfPostProcessing FEMFields;
-    LastTimeStepOnly 1;
-    Format Table;
-    Operation {
-      // Written last, after the raw outputs have closed.
-      Print[{$FEMSampleIndex, $FEMFrequencyHz, basis, NumTerminals},
-        Format "%g	%.17g	%g	%g", File CompletePath];
-    }
-  }
-}
 EndFor

@@ -39,7 +39,7 @@ export LineParametersProblem, CoaxialFormulation, FEM, LCMBackend, GmshBackend,
 export @formulation, @air, @earth, @mixed
 export BundleReduction, KronReduction, factorize!, transposition!
 export SommerfeldIntegral, integrate
-public Medium, Proximity, Computation, domain, init, solve!, step!,
+public Medium, Proximity, Computation, domain, init, solve!, step!, meshreport,
        stepfrequency!, modal!, root, roots!, regular!, objective,
        Λ,
        i0m1, Γx

@@ -35,7 +35,7 @@ using LineCableModels.BaseGeometry: Placement, support, far, Segment, Arc, Ellip
                                     stationary, winding,
                                     parameter
 import LineCableModels.Engine: Computation, solve!
-import LineCableModels.Engine: modal!, stepfrequency!
+import LineCableModels.Engine: modal!, stepfrequency!, meshreport
 using LineCableModels.Engine: GmshBackend, FEM, LineParametersProblem, LineParameters,
                               Medium, Modes, Γx,
                               BundleReduction, KronReduction, factorize!, transposition!,

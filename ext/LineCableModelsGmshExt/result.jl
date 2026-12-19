@@ -61,7 +61,7 @@ function (state::Computation{<:FEM, T})(Z::AbstractArray{Complex{T}, 3},
     (; trace, primitives) = buffers
     model = state.input
     path = buffers.directory
-    meshes = run_gmsh(path, model, samples, options)
+    meshes = run_gmsh(path, samples, options)
     run_getdp(path, meshes, options)
     post_process!(primitives, path, model, meshes, options)
     if options.trace

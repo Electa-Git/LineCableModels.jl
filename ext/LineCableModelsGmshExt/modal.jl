@@ -166,7 +166,7 @@ function modal!(state::Computation{<:FEM, T}, M::AbstractMatrix{Complex{T}},
     m = size(M, 1)
     primitives = try
         get!(buffers.runs, (s, Γ, κ[1], κ[2])) do
-            meshes = run_gmsh(buffers.directory, input, [sample], options)
+            meshes = run_gmsh(buffers.directory, [sample], options)
             run_getdp(buffers.directory, meshes, options)
             return post_process!(
                 (Z = Array{Complex{T}, 3}(undef, n, n, 1),

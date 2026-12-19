@@ -1088,7 +1088,7 @@ function build(::Type{Geometry}, model::FieldModel{T},
         cut!(geometry, contour)
     end
     cut!(geometry)
-    conductor = [model.materials[g].conductor for g in model.material]
+    conductor = [model.materials[g].class === :conductor for g in model.material]
     strips = options.overrides.ThinLayerStrips == 1
     # The measurement line of each terminal, as the docstring of `Geometry.targets` states.
     radii = T[far(design.outer) for design in system.designs]
@@ -1156,11 +1156,7 @@ function build(::Type{Geometry}, model::FieldModel{T},
     # lies on the ray from the centroid of the outer path through the centroid of the hole, or
     # straight down when the two coincide. It starts where the ray leaves the hole and ends on
     # the next curve of the region.
-    owner = zeros(Int, length(system.regions))
-    for (t, terminal) in enumerate(system.terminals)
-        owner[terminal.regions] .= t
-    end
-    metals = [(owner[r], first(first(shapes[r].paths))(0))
+    metals = [(model.terminal[r], first(first(shapes[r].paths))(0))
               for r in eachindex(shapes) if conductor[r]]
     bridges = Tuple{Int, ComplexF64, ComplexF64}[]
     for i in eachindex(shapes)
@@ -1516,25 +1512,32 @@ $(TYPEDSIGNATURES)
 Build the geometry of the cross-section of `model` in the caller's Gmsh session, with
 [`build`](@ref). Write it to `input/physical.geo` of the run directory at `path`, as the
 frequency-independent physical CAD read by the native sources. Write Gmsh's unrolled
-geometry beside it, write each point by its coordinates alone, append the native lists and
-physical groups, and remove the unrolled file. Return `path`.
+geometry beside it, write each point by its coordinates alone, append the native lists with
+`define`, and remove the unrolled file. Return the native lists. The native sources define
+the physical groups from them.
 
 The geometry has no frequency, and one file serves every sample of a run.
 Coordinates, radii, thicknesses and arc lengths are in \\[m\\].
 Angular fractions are dimensionless, and the angular match is in \\[rad\\].
-Numbers use 17 significant digits. Each patch lists the pairs of circular arcs that touch
-inside one another at its arcs' ends, the larger first, with both fractions.
+Each patch lists the pairs of circular arcs that touch inside one another at its arcs' ends,
+the larger first, with both fractions. Each medium lists the curves of each hole of its main
+face, clockwise, and its pockets.
 
-Each terminal lists its skin: the curves around its metal, without those around a void. A
+Each material lists its surfaces and its class. Each cable lists its outline, the identifier
+of its design and its group: the cables in contact around pockets of earth form one, which
+the first of them numbers.
+
+Each terminal lists its surfaces, the curves around them and its label. It lists its skin:
+the curves around its metal, without those around a void. A
 void is a part of a passive region that the metal of the terminal encloses alone. It
-encloses no current, and no skin forms on its outline. Each conductor region states which
-of its curves are of the skin of its terminal.
+encloses no current, and no skin forms on its outline. Each conductor region states its
+terminal and which of its curves are of the skin of that terminal.
 
 Each terminal lists the points of its measurement line in \\[m\\] and the point of the CAD at
 each of them. It lists the curves of its line inside the cables, those that the line runs
 along from their first point and those that it runs the other way.
 """
-function make_mesh(path::AbstractString, model::FieldModel,
+function make_geometry(path::AbstractString, model::FieldModel,
         options::ComputationOptions{GmshBackend})
     geometry = build(Geometry, model, options)
     gmsh.model.geo.synchronize()
@@ -1546,27 +1549,24 @@ function make_mesh(path::AbstractString, model::FieldModel,
     terminal_surfaces = [reduce(vcat, geometry.surfaces[terminal.regions]; init = Int[])
                          for terminal in system.terminals]
     cable_curves = [abs.(outline.curves) for outline in geometry.outlines]
-    owner = zeros(Int, length(system.regions))
-    for (t, terminal) in enumerate(system.terminals)
-        owner[terminal.regions] .= t
-    end
     passive_boundaries = [curves([surface])
                           for (i, g) in enumerate(model.material)
-                          if !model.materials[g].conductor
+                          if model.materials[g].class !== :conductor
                           for surface in geometry.surfaces[i]]
-    skins = map(terminal_surfaces) do surfaces
-        contour = Set(curves(surfaces))
+    contours = curves.(terminal_surfaces)
+    skins = map(contours) do contour
+        skin = Set(contour)
         voids = reduce(
-            vcat, filter(boundary -> issubset(boundary, contour), passive_boundaries);
+            vcat, filter(boundary -> issubset(boundary, skin), passive_boundaries);
             init = Int[])
-        return setdiff!(contour, voids)
+        return setdiff!(skin, voids)
     end
     layers = [(shape = region.shape, curves = curves(geometry.surfaces[i]))
               for (i, region) in enumerate(system.regions)
               if model.layer[i]]
     conductor_boundaries = [curves(geometry.surfaces[i])
                             for i in eachindex(system.regions)
-                            if model.materials[model.material[i]].conductor]
+                            if model.materials[model.material[i]].class === :conductor]
     conductor_curves = reduce(vcat, conductor_boundaries; init = Int[])
     layer_boundaries = reduce(vcat, [layer.curves for layer in layers]; init = Int[])
     layer_curves = sort!(setdiff(unique(layer_boundaries), conductor_curves))
@@ -1604,6 +1604,152 @@ function make_mesh(path::AbstractString, model::FieldModel,
         end
         return entries
     end
+    # The measurement line of each terminal: its points [m], the point of the CAD at each, 0
+    # where there is none, and its curves inside the cables. There the line is the shortest
+    # chain of curves of the CAD from each point where it enters a cable to the point
+    # where it leaves it, and from the last to the metal of the terminal. The field
+    # E + grad(p) has no tangential component on the contour of a terminal, where v and p
+    # have one coefficient each: the chain crosses a metal from any point of its contour to
+    # any other at no length. A curve is along the line when the chain runs from its first
+    # point to its last.
+    targets = let
+        contour_points = [Set(p for edge in contour for p in geometry.ends[edge])
+                          for contour in contours]
+        adjacent = Dict{Int, Vector{Tuple{Int, Int, Float64}}}()
+        for (edge, (p, q)) in geometry.ends
+            ds = perimeter(geometry.curves[edge])
+            push!(get!(adjacent, p, Tuple{Int, Int, Float64}[]), (edge, q, ds))
+            push!(get!(adjacent, q, Tuple{Int, Int, Float64}[]), (-edge, p, ds))
+        end
+        metals = Dict{Int, Vector{Int}}()
+        for (s, points) in enumerate(contour_points), p in points
+
+            push!(get!(metals, p, Int[]), s)
+        end
+        map(enumerate(geometry.targets)) do (t, vertices)
+            points = map(vertices) do z
+                tag = argmin(p -> abs(geometry.positions[p] - z),
+                    collect(keys(geometry.positions)))
+                return abs(geometry.positions[tag] - z) <= tolerance(model.scale) ? tag : 0
+            end
+            sense = Dict{Int, Int}()
+            for k in 1:2:(length(vertices) - 1)
+                final = k + 1 == length(vertices)
+                from, to = points[k], points[k + 1]
+                (from == 0 || to == 0 && !final) && throw(ArgumentError(
+                    "the measurement line of terminal $t meets an outline at no point of the CAD"))
+                distance = Dict(from => 0.0)
+                via = Dict{Int, NTuple{2, Int}}()
+                done = Set{Int}()
+                spread = Set{Int}()
+                p = from
+                while !(final ? p in contour_points[t] : p == to)
+                    push!(done, p)
+                    steps = copy(get(adjacent, p, Tuple{Int, Int, Float64}[]))
+                    for s in get(metals, p, Int[])
+                        s in spread && continue
+                        push!(spread, s)
+                        append!(steps, [(0, q, 0.0) for q in contour_points[s]])
+                    end
+                    for (edge, q, ds) in steps
+                        if distance[p] + ds < get(distance, q, Inf)
+                            distance[q] = distance[p] + ds
+                            via[q] = (p, edge)
+                        end
+                    end
+                    open = [(d, q) for (q, d) in distance if !(q in done)]
+                    isempty(open) && throw(ArgumentError(
+                        "no chain of curves joins the measurement line of terminal $t to its metal"))
+                    p = last(minimum(open))
+                end
+                while p != from
+                    p, edge = via[p]
+                    edge == 0 || (sense[abs(edge)] = get(sense, abs(edge), 0) + sign(edge))
+                end
+            end
+            return (X = real.(vertices), Y = imag.(vertices), Points = points,
+                Along = sort!([edge for (edge, n) in sense if n == 1]),
+                Against = sort!([edge for (edge, n) in sense if n == -1]))
+        end
+    end
+    regions = map(enumerate(geometry.surfaces)) do (i, surfaces)
+        edges = curves(surfaces)
+        g = model.material[i]
+        conductor = model.materials[g].class === :conductor
+        region = (RegionSurfaces = surfaces, RegionCurves = edges,
+            RegionPoints = unique(last.(gmsh.model.getBoundary(
+                [(1, edge) for edge in edges], false, false, false))),
+            Conductor = conductor)
+        conductor || return region
+        owned = [strip for strip in geometry.strips if strip.region == i]
+        depth = isempty(owned) ? (;) : (; StripDepth = first(owned).depth)
+        arcs = [geometry.curves[abs(edge)] for edge in edges]
+        thicknesses = map(edges) do edge
+            thickness = Inf
+            for layer in layers
+                edge in layer.curves || continue
+                thickness = min(thickness, dimension(layer.shape))
+            end
+            return isfinite(thickness) ? thickness : 0.0
+        end
+        return (; region..., ConductorMaterial = g, ConductorStrips = length(owned),
+            ConductorTerminal = model.terminal[i] - 1, depth...,
+            ConductorArcLengths = [perimeter(arc) for arc in arcs],
+            ConductorArcFractions = [turn(arc) for arc in arcs],
+            ConductorLayerThickness = thicknesses,
+            ConductorSkin = [edge in skins[model.terminal[i]] for edge in edges],
+            ConductorBulkSurfaces = setdiff(surfaces, [strip.surface for strip in owned]))
+    end
+    # The cables in contact around a pocket of earth form a group, with the cables around
+    # every pocket that shares a cable with it. The first cable of a group gives its number.
+    group = collect(eachindex(cable_curves))
+    for pocket in geometry.pockets.earth
+        edges = abs.(last.(gmsh.model.getBoundary([(2, pocket)], false, false, false)))
+        cables = findall(tags -> !isdisjoint(tags, edges), cable_curves)
+        isempty(cables) && continue
+        merged = group[cables]
+        group[in(merged).(group)] .= minimum(merged)
+    end
+    data = (;
+        FEMMaterial = [(Surfaces = surfaces, Class = String(material.class))
+                       for (surfaces, material) in zip(material_surfaces, model.materials)],
+        FEMCableCurves = unique(reduce(vcat, cable_curves; init = Int[])),
+        FEMLayerBoundaryCurves = layer_curves,
+        FEMLayerBoundaryRadii = [boundary.radius for boundary in boundaries],
+        FEMLayerBoundaryThicknesses = [boundary.thickness for boundary in boundaries],
+        FEMLayerBoundaryFractions = [boundary.fraction for boundary in boundaries],
+        FEMLayerBoundary = [(Points = boundary.points, Cables = boundary.cables)
+                            for boundary in boundaries],
+        FEMAnnular = map(enumerate(geometry.patches)) do (i, patch)
+            shape = system.regions[patch.region].shape
+            return (Arcs = patch.arcs, Spokes = patch.spokes, Corners = patch.corners,
+                Surface = patch.surface, Region = patch.region - 1,
+                Fraction = patch.fraction, Radius = shape.ro, Thickness = dimension(shape),
+                Contacts = [number for pair in tangencies[i] for number in pair[1:2]],
+                ContactFractions = [number
+                                    for pair in tangencies[i] for number in pair[3:4]])
+        end,
+        NumAnnularPatches = length(geometry.patches), FEMAngularMatch = tolerance(1.0),
+        FEMStrip = [(Region = strip.region - 1, Surface = strip.surface,
+                        OuterCurves = strip.curves[1], InnerCurves = strip.curves[2],
+                        InnerLengths = [perimeter(geometry.curves[c])
+                                        for c in strip.curves[2]],
+                        Spokes = strip.spokes, Corners = strip.corners)
+                    for strip in geometry.strips],
+        NumStrips = length(geometry.strips),
+        FEMAirHole = [(Curves = tags,) for tags in geometry.holes.air],
+        NumAirHoles = length(geometry.holes.air), FEMAirPockets = geometry.pockets.air,
+        FEMEarthHole = [(Curves = tags,) for tags in geometry.holes.earth],
+        NumEarthHoles = length(geometry.holes.earth),
+        FEMEarthPockets = geometry.pockets.earth,
+        FEMCable = [(Curves = tags, Label = design.id, Contact = k - 1)
+                    for (tags, design, k) in zip(cable_curves, system.designs, group)],
+        FEMTarget = targets, FEM = regions,
+        FEMTerminal = [(Surfaces = surfaces, Contour = contour, Label = terminal.label,
+                           Skin = sort!(collect(skin)),
+                           SkinLength = maximum(e -> perimeter(geometry.curves[e]), skin))
+                       for (terminal, surfaces, contour, skin) in
+                           zip(system.terminals, terminal_surfaces, contours, skins)])
     file = joinpath(path, "input", "physical.geo")
     raw = file * "_unrolled"
     gmsh.write(raw)
@@ -1623,266 +1769,10 @@ function make_mesh(path::AbstractString, model::FieldModel,
                 println(io, line)
             end
         end
-        boundary_radii = [boundary.radius for boundary in boundaries]
-        boundary_thicknesses = [boundary.thickness for boundary in boundaries]
-        boundary_fractions = [boundary.fraction for boundary in boundaries]
-        for (name, entries) in (
-            ("FEMMaterialSurfaces", reduce(vcat, material_surfaces; init = Int[])),
-            ("FEMCableCurves", unique(reduce(vcat, cable_curves; init = Int[]))),
-            ("FEMLayerBoundaryCurves", layer_curves),
-            ("FEMLayerBoundaryRadii", boundary_radii),
-            ("FEMLayerBoundaryThicknesses", boundary_thicknesses),
-            ("FEMLayerBoundaryFractions", boundary_fractions))
-            numbers = [@sprintf("%.17g", Float64(number)) for number in entries]
-            println(io, name, "() = {", join(numbers, ", "), "};")
-        end
-        for (i, patch) in enumerate(geometry.patches)
-            for (name, entries) in (("Arcs", patch.arcs), ("Spokes", patch.spokes),
-                ("Corners", patch.corners))
-                numbers = [@sprintf("%.17g", Float64(number)) for number in entries]
-                println(io, "FEMAnnular", name, "~{", i - 1, "}() = {",
-                    join(numbers, ", "), "};")
-            end
-            println(io, "FEMAnnularSurface~{", i - 1, "} = ", patch.surface, ";")
-            println(io, "FEMAnnularRegion~{", i - 1, "} = ", patch.region - 1, ";")
-            shape = system.regions[patch.region].shape
-            for (name, number) in (("Fraction", patch.fraction), ("Radius", shape.ro),
-                ("Thickness", dimension(shape)))
-                println(io, "FEMAnnular", name, "~{", i - 1, "} = ",
-                    @sprintf("%.17g", Float64(number)), ";")
-            end
-            for (name, entries) in (
-                ("Contacts", [number for pair in tangencies[i] for number in pair[1:2]]),
-                ("ContactFractions",
-                    [number for pair in tangencies[i] for number in pair[3:4]]))
-                numbers = [@sprintf("%.17g", Float64(number)) for number in entries]
-                println(io, "FEMAnnular", name, "~{", i - 1, "}() = {",
-                    join(numbers, ", "), "};")
-            end
-        end
-        println(io, "FEMAnnularPatches = ", length(geometry.patches), ";")
-        println(io, "FEMAngularMatch = ", @sprintf("%.17g", tolerance(1.0)), ";")
-        for (k, strip) in enumerate(geometry.strips)
-            println(io, "FEMStripRegion~{", k - 1, "} = ", strip.region - 1, ";")
-            println(io, "FEMStripSurface~{", k - 1, "} = ", strip.surface, ";")
-            for (name, entries) in
-                (("OuterCurves", strip.curves[1]), ("InnerCurves", strip.curves[2]),
-                ("InnerLengths",
-                    [perimeter(geometry.curves[c]) for c in strip.curves[2]]),
-                ("Spokes", strip.spokes), ("Corners", strip.corners))
-                numbers = [@sprintf("%.17g", Float64(number)) for number in entries]
-                println(
-                    io, "FEMStrip", name, "~{", k - 1, "}() = {", join(numbers, ", "), "};")
-            end
-        end
-        println(io, "FEMStrips = ", length(geometry.strips), ";")
-        for (i, boundary) in enumerate(boundaries)
-            lists = (("Points", boundary.points), ("Cables", boundary.cables))
-            for (name, entries) in lists
-                numbers = [@sprintf("%.17g", Float64(number)) for number in entries]
-                println(io, "FEMLayerBoundary", name, "~{", i - 1, "}() = {",
-                    join(numbers, ", "), "};")
-            end
-        end
-        for (medium, holes, pockets) in (("Air", geometry.holes.air, geometry.pockets.air),
-            ("Earth", geometry.holes.earth, geometry.pockets.earth))
-            println(io, "FEM", medium, "Holes() = {};")
-            for tags in holes
-                println(io, "FEMHole = newll; Curve Loop(FEMHole) = {", join(tags, ","), "};")
-                println(io, "FEM", medium, "Holes() += {FEMHole};")
-            end
-            numbers = [@sprintf("%.17g", Float64(number)) for number in pockets]
-            println(io, "FEM", medium, "Pockets() = {", join(numbers, ", "), "};")
-        end
-        for (k, tags) in enumerate(cable_curves)
-            numbers = [@sprintf("%.17g", Float64(number)) for number in tags]
-            println(io, "FEMCableCurves~{", k - 1, "}() = {", join(numbers, ", "), "};")
-            name = @sprintf("LCM/cable_contour/%04d/%s", k, system.designs[k].id)
-            escaped = replace(name, '\\' => "\\\\", '"' => "\\\"")
-            println(io, "Physical Curve(\"", escaped, "\",", TAGS.cable_contour_base + k,
-                ") = {", join(tags, ","), "};")
-        end
-        # The cables in contact around a pocket of earth form a group, with the cables around every
-        # pocket that shares a cable with it. The outlines of the cables of a group are one physical
-        # curve, numbered by the first cable of the group.
-        group = collect(eachindex(cable_curves))
-        for pocket in geometry.pockets.earth
-            edges = abs.(last.(gmsh.model.getBoundary([(2, pocket)], false, false, false)))
-            cables = findall(tags -> !isdisjoint(tags, edges), cable_curves)
-            for k in cables
-                group[group .== group[k]] .= group[first(cables)]
-            end
-        end
-        for k in unique(group)
-            cables = findall(==(k), group)
-            length(cables) > 1 || continue
-            println(io, "Physical Curve(\"", @sprintf("LCM/contact/%04d", k), "\",",
-                TAGS.contact_base + k, ") = {",
-                join(reduce(vcat, cable_curves[cables]), ","), "};")
-        end
-        # The point of the CAD at each point of the measurement lines, 0 where there is none.
-        for (t, vertices) in enumerate(geometry.targets)
-            tags = map(vertices) do z
-                tag = argmin(p -> abs(geometry.positions[p] - z),
-                    collect(keys(geometry.positions)))
-                abs(geometry.positions[tag] - z) <= tolerance(model.scale) ?
-                tag : 0
-            end
-            println(io, "FEMTargetPoints~{", t - 1, "}() = {", join(tags, ", "), "};")
-            for (name, coordinate) in (("FEMTargetX", real), ("FEMTargetY", imag))
-                numbers = [@sprintf("%.17g", coordinate(point)) for point in vertices]
-                println(io, name, "~{", t - 1, "}() = {", join(numbers, ", "), "};")
-            end
-        end
-        # Inside the cables the line of a terminal is the shortest chain of curves of the CAD
-        # from each point where it enters a cable to the point where it leaves it, and from the
-        # last to the metal of the terminal. The field E + grad(p) has no tangential component
-        # on the contour of a terminal, where v and p have one coefficient each: the chain
-        # crosses a metal from any point of its contour to any other at no length. A curve is
-        # along the line when the chain runs from its first point to its last.
-        contours = [Set(p for edge in curves(surfaces) for p in geometry.ends[edge])
-                    for surfaces in terminal_surfaces]
-        adjacent = Dict{Int, Vector{Tuple{Int, Int, Float64}}}()
-        for (edge, (p, q)) in geometry.ends
-            ds = perimeter(geometry.curves[edge])
-            push!(get!(adjacent, p, Tuple{Int, Int, Float64}[]), (edge, q, ds))
-            push!(get!(adjacent, q, Tuple{Int, Int, Float64}[]), (-edge, p, ds))
-        end
-        metals = Dict{Int, Vector{Int}}()
-        for (s, points) in enumerate(contours), p in points
-
-            push!(get!(metals, p, Int[]), s)
-        end
-        for (t, vertices) in enumerate(geometry.targets)
-            sense = Dict{Int, Int}()
-            for k in 1:2:(length(vertices) - 1)
-                final = k + 1 == length(vertices)
-                from,
-                to = map(vertices[k:(k + 1)]) do z
-                    tag = argmin(p -> abs(geometry.positions[p] - z),
-                        collect(keys(geometry.positions)))
-                    return abs(geometry.positions[tag] - z) <=
-                           tolerance(model.scale) ? tag : 0
-                end
-                (from == 0 || to == 0 && !final) && throw(ArgumentError(
-                    "the measurement line of terminal $t meets an outline at no point of the CAD"))
-                distance = Dict(from => 0.0)
-                via = Dict{Int, NTuple{2, Int}}()
-                done = Set{Int}()
-                spread = Set{Int}()
-                p = from
-                while !(final ? p in contours[t] : p == to)
-                    push!(done, p)
-                    steps = copy(get(adjacent, p, Tuple{Int, Int, Float64}[]))
-                    for s in get(metals, p, Int[])
-                        s in spread && continue
-                        push!(spread, s)
-                        append!(steps, [(0, q, 0.0) for q in contours[s]])
-                    end
-                    for (edge, q, ds) in steps
-                        if distance[p] + ds < get(distance, q, Inf)
-                            distance[q] = distance[p] + ds
-                            via[q] = (p, edge)
-                        end
-                    end
-                    open = [(d, q) for (q, d) in distance if !(q in done)]
-                    isempty(open) && throw(ArgumentError(
-                        "no chain of curves joins the measurement line of terminal $t to its metal"))
-                    p = last(minimum(open))
-                end
-                while p != from
-                    p, edge = via[p]
-                    edge == 0 || (sense[abs(edge)] = get(sense, abs(edge), 0) + sign(edge))
-                end
-            end
-            for (name, s) in (("Along", 1), ("Against", -1))
-                println(io, "FEMTarget", name, "~{", t - 1, "}() = {",
-                    join(sort!([edge for (edge, n) in sense if n == s]), ", "), "};")
-            end
-        end
-        for (i, surfaces) in enumerate(geometry.surfaces)
-            edges = curves(surfaces)
-            dimtags = [(1, edge) for edge in edges]
-            tags = unique(last.(gmsh.model.getBoundary(dimtags, false, false, false)))
-            lists = (("Surfaces", surfaces), ("Curves", edges), ("Points", tags))
-            for (name, entries) in lists
-                numbers = [@sprintf("%.17g", Float64(number)) for number in entries]
-                println(io, "FEMRegion", name, "~{", i - 1, "}() = {",
-                    join(numbers, ", "), "};")
-            end
-            material = model.material[i]
-            conductor = model.materials[material].conductor
-            println(io, "FEMPassive~{", i - 1, "} = ", Int(!conductor), ";")
-            println(io, "FEMConductor~{", i - 1, "} = ", Int(conductor), ";")
-            conductor || continue
-            println(io, "FEMConductorMaterial~{", i - 1, "} = ", material, ";")
-            owned = [strip for strip in geometry.strips if strip.region == i]
-            println(io, "FEMConductorStrips~{", i - 1, "} = ", length(owned), ";")
-            if !isempty(owned)
-                println(io, "FEMStripDepth~{", i - 1, "} = ",
-                    @sprintf("%.17g", first(owned).depth), ";")
-            end
-            arcs = [geometry.curves[abs(edge)] for edge in edges]
-            thicknesses = map(edges) do edge
-                thickness = Inf
-                for layer in layers
-                    edge in layer.curves || continue
-                    thickness = min(thickness, dimension(layer.shape))
-                end
-                return isfinite(thickness) ? thickness : 0.0
-            end
-            for (name, entries) in (("ArcLengths", [perimeter(arc) for arc in arcs]),
-                ("ArcFractions", [turn(arc) for arc in arcs]),
-                ("LayerThickness", thicknesses),
-                ("Skin", [edge in skins[owner[i]] for edge in edges]),
-                ("BulkSurfaces", setdiff(surfaces, [strip.surface for strip in owned])))
-                numbers = [@sprintf("%.17g", Float64(number)) for number in entries]
-                println(io, "FEMConductor", name, "~{", i - 1, "}() = {",
-                    join(numbers, ", "), "};")
-            end
-        end
-        for (g, material) in enumerate(model.materials)
-            escaped = replace(material.name, '\\' => "\\\\", '"' => "\\\"")
-            println(io, "Physical Surface(\"", escaped, "\",", material.tag, ") = {",
-                join(material_surfaces[g], ","), "};")
-        end
-        conductor = Int[]
-        passive = Int[]
-        for (g, material) in enumerate(model.materials)
-            append!(material.conductor ? conductor : passive, material_surfaces[g])
-        end
-        for (tag, name, entities) in
-            ((TAGS.conductors, "LCM/domain/conductors", conductor),
-            (TAGS.passive, "LCM/domain/passive_cable_media", passive))
-            isempty(entities) && continue
-            println(io, "Physical Surface(\"", name, "\",", tag, ") = {",
-                join(entities, ","), "};")
-        end
-        for (t, skin) in enumerate(skins)
-            println(
-                io, "FEMTerminalSkin~{", t - 1, "}() = {", join(sort!(collect(skin)), ", "),
-                "};")
-            println(io, "FEMTerminalSkinLength~{", t - 1, "} = ",
-                @sprintf("%.17g",
-                    maximum(perimeter(geometry.curves[edge]) for edge in skin)),
-                ";")
-        end
-        for (t, surfaces) in enumerate(terminal_surfaces)
-            groups = (
-                ("Surface", TAGS.terminal_base + t,
-                    @sprintf("LCM/terminal/%04d/%s", t, system.terminals[t].label), surfaces),
-                ("Curve", TAGS.terminal_contour_base + t,
-                    @sprintf("LCM/terminal_contour/%04d", t), curves(surfaces)))
-            for (entity, tag, name, entities) in groups
-                escaped = replace(name, '\\' => "\\\\", '"' => "\\\"")
-                println(io, "Physical ", entity, "(\"", escaped, "\",", tag, ") = {",
-                    join(entities, ","), "};")
-            end
-        end
-        return
+        define(io, "", data)
     end
     rm(raw)
-    return path
+    return data
 end
 
 """

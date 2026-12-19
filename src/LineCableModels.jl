@@ -48,7 +48,8 @@ using .Engine: ε₀, μ₀, AbstractInternalImpedance,
                AbstractResistivity, AbstractEarthProperties, admittivity, domain,
                impedance!, potential!, evaluate!, initialize_buffers,
                LineParametersProblem, CoaxialFormulation, FEM, LCMBackend,
-               GmshBackend, backend, LineParameters, PropagationParameters, alpha, beta,
+               GmshBackend, backend, meshreport, LineParameters, PropagationParameters,
+               alpha, beta,
                velocity, BundleReduction, KronReduction, factorize!,
                transposition!,
                SommerfeldIntegral, integrate, Λ,
@@ -79,7 +80,7 @@ export @formulation, @air, @earth, @mixed
 public Engine, BaseGeometry, defaults, select, AbstractFormulation, AbstractBackend,
        FormulationOptions,
        ComputationOptions
-public ε₀, μ₀, LCMBackend, GmshBackend, backend
+public ε₀, μ₀, LCMBackend, GmshBackend, backend, meshreport
 public AbstractInternalImpedance, AbstractInsulationImpedance, AbstractInsulationAdmittance,
        AbstractSemiconAdmittance, AbstractEarthReturn, AbstractShunt, AbstractResistivity,
        AbstractEarthProperties

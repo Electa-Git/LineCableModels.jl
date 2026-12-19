@@ -39,8 +39,8 @@ struct Solid end
 """
 $(TYPEDEF)
 
-Store the material groups, region constructions, cable media, and geometric scales of a
-finite-element computation.
+Store the material groups, the terminal and the construction of each region, the cable
+media, and the geometric scales of a finite-element computation.
 
 A material group has the name of its constitutive law and the properties of its material.
 The native files evaluate the law at the frequency of a process. The air is the first layer of
@@ -53,21 +53,21 @@ struct FieldModel{T <: Real, P <: LineParametersProblem{T}}
     "Problem that supplies the cable system, earth, temperature, and frequencies."
     problem::P
     """
-    The groups of regions that share a material. `conductor` is `true` when the regions are
-    conductive. `constitutive` is the name of the constitutive law of the group, the
-    identifier of the formula that the formulation has for the class of the material.
+    The groups of regions that share a material. `class` is the class of the material,
+    `:conductor`, `:insulator` or `:semicon`. `constitutive` is the name of the constitutive
+    law of the group, the identifier of the formula that the formulation has for its class.
 
     The properties of the material are the conductivity `σ` \\[S/m\\] at the reference
     temperature `T0` \\[°C\\], the relative permittivity `εr` and the relative permeability
     `μr` \\[dimensionless\\]. They are also the temperature coefficient of resistivity `α`
-    \\[1/°C\\] and the loss tangent `tanδ` \\[dimensionless\\]. `tag` is the physical tag,
-    and `name` is the physical name, `LCM/material/<index>/<class>`.
+    \\[1/°C\\] and the loss tangent `tanδ` \\[dimensionless\\].
     """
     materials::Vector{@NamedTuple{
-        conductor::Bool, constitutive::Symbol, σ::T, εr::T, μr::T, T0::T, α::T,
-        tanδ::T, tag::Int, name::String}}
+        class::Symbol, constitutive::Symbol, σ::T, εr::T, μr::T, T0::T, α::T, tanδ::T}}
     "Material group of each region, in system order."
     material::Vector{Int}
+    "Terminal of each region, in system order, or 0 for a region of no terminal."
+    terminal::Vector{Int}
     "Construction of each region, in system order: a copy of a repeat or a region laid alone."
     construction::Vector{Union{Strand, Solid}}
     "Whether each region is a passive annulus, partitioned into thin-layer strips."
@@ -112,7 +112,6 @@ struct FieldModel{T <: Real, P <: LineParametersProblem{T}}
                                                                                     Real}
         sources = [convert(Material{T}, region.source.material)
                    for region in problem.system.regions]
-        conductive = findall(source -> source isa Material{T, :conductor}, sources)
         class = map(function (material::Material{<:Real, K}) where {K}
                 return K
             end, sources)
@@ -120,28 +119,21 @@ struct FieldModel{T <: Real, P <: LineParametersProblem{T}}
             insulator = nameof(formulation.insulation_admittance),
             semicon = nameof(formulation.semicon_admittance))
         materials = @NamedTuple{
-            conductor::Bool, constitutive::Symbol, σ::T, εr::T, μr::T, T0::T, α::T,
-            tanδ::T, tag::Int, name::String}[]
+            class::Symbol, constitutive::Symbol, σ::T, εr::T, μr::T, T0::T, α::T,
+            tanδ::T}[]
         material = Vector{Int}(undef, length(sources))
-        first_region = Int[]
         for (r, source) in enumerate(sources)
             properties = (σ = inv(source.rho), εr = source.eps_r, μr = source.mu_r,
                 T0 = source.T0, α = source.alpha, tanδ = source.tan_delta)
-            found = findfirst(
-                i -> class[r] == class[first_region[i]] &&
-                     materials[i][keys(properties)] == properties,
-                eachindex(materials))
-            if found === nothing
-                g = length(materials) + 1
-                push!(materials,
-                    (conductor = r in conductive, constitutive = constitutive[class[r]],
-                        properties..., tag = TAGS.material_base + g,
-                        name = "LCM/material/$(lpad(g, 4, '0'))/$(class[r])"))
-                push!(first_region, r)
-                material[r] = g
-            else
-                material[r] = found
-            end
+            group = (class = class[r], constitutive = constitutive[class[r]],
+                properties...)
+            found = findfirst(==(group), materials)
+            found === nothing && push!(materials, group)
+            material[r] = something(found, length(materials))
+        end
+        terminal = zeros(Int, length(sources))
+        for (t, connected) in enumerate(problem.system.terminals)
+            terminal[connected.regions] .= t
         end
         construction = Union{Strand, Solid}[Solid() for _ in sources]
         offset = 0
@@ -154,7 +146,7 @@ struct FieldModel{T <: Real, P <: LineParametersProblem{T}}
         layer = fill(false, length(sources))
         for r in findall(
             i -> problem.system.regions[i].shape isa Tubular &&
-                 !materials[material[i]].conductor,
+                 materials[material[i]].class !== :conductor,
             eachindex(problem.system.regions))
             layer[r] = true
         end
@@ -163,7 +155,8 @@ struct FieldModel{T <: Real, P <: LineParametersProblem{T}}
                             length(problem.system.placements))
         scale = convert(T, minimum(design -> far(design.outer), problem.system.designs))
         return validate(new{T, typeof(problem)}(
-            problem, materials, material, construction, layer, air, center, scale))
+            problem, materials, material, terminal, construction, layer, air, center,
+            scale))
     end
 end
 
@@ -194,7 +187,7 @@ function validate(model::FieldModel)
     for (k, design) in enumerate(model.problem.system.designs)
         for r in eachindex(design.regions)
             group = model.materials[model.material[offset + r]]
-            if group.conductor && !(isfinite(group.σ) && group.σ > 0)
+            if group.class === :conductor && !(isfinite(group.σ) && group.σ > 0)
                 throw(DomainError(group.σ,
                     "conductive region $(design.regions[r].source.tag) of cable $k " *
                     "($(design.id)) must have finite positive conductivity"))

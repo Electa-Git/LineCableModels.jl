@@ -28,34 +28,34 @@ reason = "the count names the two operands of an equality definition and leads i
 [[waiver]]
 tool = "vale"
 rule = "Project.FigurativeNouns"
-file = "test/gmsh/mesh.jl"
-text = "# A surface of the first terminal keeps one element, so most edges"
+file = "ext/LineCableModelsGmshExt/mesh.jl"
+text = "`surfaces`: for the tag of each surface, its number of `elements`"
 kind = "misfire"
-reason = "surface is the entity of dimension 2 of a Gmsh mesh, named so in the refusals of the check; the rule read a reader-facing surface"
+reason = "The rule reads 'each surface' as a figure for an abstract thing, but here it is the literal Gmsh entity of dimension 2, named by its tag and measured in elements and area."
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.CataphoricForecasting"
+file = "test/gmsh/geometry.jl"
+text = "# The three cables around the pocket form one group, numbered by the first."
+kind = "misfire"
+reason = "Pattern F of the rule read the sentence-initial 'The three cables' as a numbered lead-in, but the text is a comment on the assertion below it (the trefoil's three cables share one contact group), and no list or figures follow the count."
+
+[[waiver]]
+tool = "vale"
+rule = "Project.VerbTricolon"
+file = "ext/LineCableModelsGmshExt/mesh.jl"
+text = "its dimension and tag, its `name`, its `entities` and its `measure`"
+kind = "misfire"
+reason = "The rule read the possessive 'its' as a verb ending in s in three parallel items; the text lists three noun phrases, the fields name, entities and measure of the record of a physical group, and has no verb in series."
 
 [[waiver]]
 tool = "vale"
 rule = "Project.FigurativeNouns"
-file = "test/gmsh/mesh.jl"
-text = "# A surface of the first terminal lacks one element whose nodes all"
+file = "src/engine/backends.jl"
+text = "each surface"
 kind = "misfire"
-reason = "surface is the entity of dimension 2 of a Gmsh mesh, named so in the refusals of the check; the rule read a reader-facing surface"
-
-[[waiver]]
-tool = "vale"
-rule = "Project.FigurativeNouns"
-file = "test/gmsh/mesh.jl"
-text = "# The nodes of a surface of the first terminal meet at one point."
-kind = "misfire"
-reason = "surface is the entity of dimension 2 of a Gmsh mesh, named so in the refusals of the check; the rule read a reader-facing surface"
-
-[[waiver]]
-tool = "vale"
-rule = "Project.FigurativeNouns"
-file = "test/gmsh/mesh.jl"
-text = "# A surface of the first terminal also joins the group of the last"
-kind = "misfire"
-reason = "surface is the entity of dimension 2 of a Gmsh mesh, named so in the refusals of the check; the rule read a reader-facing surface"
+reason = "The rule reads 'surface' as a figure for the set of things a caller sees, and here it is the dimension-2 entity of the Gmsh mesh, whose elements, area and quality the function measures."
 
 [[waiver]]
 tool = "vale"
@@ -416,3 +416,11 @@ file = "CHANGELOG.md"
 text = "far(x, m)` of a shape"
 kind = "misfire"
 reason = "the rule read a determiner and the noun shape as a stand-in for a skipped noun, but here a shape is the geometric outline, listed beside a contour and a curve, whose distance and far radii the entry gives."
+
+[[waiver]]
+tool = "vale"
+rule = "Project.FigurativeNouns"
+file = "docs/src/fem.md"
+text = "and the quality of each surface. For each physical group"
+kind = "misfire"
+reason = "The rule reads 'each surface' as a figure for the set of things a caller sees, and here it is the dimension-2 entity of the Gmsh mesh, whose elements, area and quality meshreport measures."

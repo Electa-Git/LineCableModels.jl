@@ -36,7 +36,7 @@ Mesh.Algorithm = 5;
 // derivative of the longitudinal potential. Keep the declared metal
 // contour interval on each annulus with such a transmission interface.
 FEMUniformMu = FEMMediumMu(0) == FEMMediumMu(1);
-For mediumMaterial In {1:NumMaterialRegions}
+For mediumMaterial In {1:NumMaterialGroups}
   If(MaterialMu~{mediumMaterial} != FEMMediumMu(0)) FEMUniformMu = 0; EndIf
 EndFor
 // A copper curve on the boundary of a host uses that host's radial wave scale.
@@ -49,8 +49,8 @@ For medium In {0:1}
   EndFor
 EndFor
 If(!FEMUniformMu)
-  For mediumMaterial In {1:NumMaterialRegions}
-    FEMMagneticSurfaces() = Physical Surface{MaterialRegionTags(mediumMaterial-1)};
+  For mediumMaterial In {1:NumMaterialGroups}
+    FEMMagneticSurfaces() = Physical Surface{MATERIAL+mediumMaterial-1};
     FEMMagneticBoundary() = CombinedBoundary{ Surface{FEMMagneticSurfaces()}; };
     For member In {0:#FEMMagneticBoundary()-1}
       FEMMagneticCurve = Abs(FEMMagneticBoundary(member));
@@ -168,7 +168,7 @@ For size In {0:#FEMSizes()-1}
   For region In {0:NumPhysicalRegions-1}
     If(RegionSize~{region} == FEMSizes(size))
       FEMSizeCurves() += {FEMRegionCurves~{region}()};
-      If(FEMPassive~{region}) FEMSizeSurfaces() += {FEMRegionSurfaces~{region}()}; EndIf
+      If(!FEMConductor~{region}) FEMSizeSurfaces() += {FEMRegionSurfaces~{region}()}; EndIf
     EndIf
   EndFor
   If(#FEMSizeSurfaces())
@@ -413,7 +413,7 @@ For region In {0:NumPhysicalRegions-1}
   If(FEMConductor~{region})
   If(FEMConductorStrips~{region} > 0 && FEMDelta~{region} < RegionWidth~{region})
     FEMVertices() = {};
-    For strip In {0:FEMStrips-1}
+    For strip In {0:NumStrips-1}
       If(FEMStripRegion~{strip} == region)
         For member In {0:#FEMStripSpokes~{strip}()-1}
           FEMCurve = Abs(FEMStripSpokes~{strip}(member));
@@ -495,7 +495,7 @@ If(ThinLayerStrips)
 // has at least max(n_q, 2 Pi R/h) elements per turn, with h the size of its region, and keeps FEMAnnularGapSegments,
 // the count whose chords leave out of the patch at most the part tau of its area. An arc shared by two patches takes
 // the counts of both, so each count stays a real number of elements per turn until every law has raised it.
-For patch In {0:FEMAnnularPatches-1}
+For patch In {0:NumAnnularPatches-1}
   region = FEMAnnularRegion~{patch};
   FEMAnnularRadialNodes~{patch} = Max(2,Ceil(2/MeshSizeFactor))+1;
   FEMAnnularGapSegments~{patch}() = {};
@@ -513,7 +513,7 @@ EndFor
 // The second sweep carries the raises at internal contacts along the chains.
 For sweep In {0:1}
   For pass In {0:FEMAnnularLayers-1}
-    For patch In {0:FEMAnnularPatches-1}
+    For patch In {0:NumAnnularPatches-1}
       FEMOuter = FEMAnnularArcs~{patch}(0); FEMInner = FEMAnnularArcs~{patch}(1);
       FEMSpacing = 2*Pi*Min(FEMAnnularRadius~{patch}/FEMCurveSegments~{FEMOuter},(FEMAnnularRadius~{patch}-FEMAnnularThickness~{patch})/FEMCurveSegments~{FEMInner});
       FEMAnnularThin~{patch} = FEMAnnularThickness~{patch}/(FEMAnnularRadialNodes~{patch}-1) < FEMSpacing;
@@ -530,7 +530,7 @@ For sweep In {0:1}
   If(sweep == 0)
     // Where a circle touches the inside of a larger circle, the larger arc's first chord
     // leaves the contact strictly inside the smaller arc's first chord.
-    For patch In {0:FEMAnnularPatches-1}
+    For patch In {0:NumAnnularPatches-1}
       FEMPairs = #FEMAnnularContacts~{patch}()/2;
       For pair In {0:FEMPairs-1}
         FEMLarger = FEMAnnularContacts~{patch}(2*pair); FEMSmaller = FEMAnnularContacts~{patch}(2*pair+1);
@@ -570,7 +570,7 @@ For sweep In {0:1}
     EndFor
   EndIf
 EndFor
-For patch In {0:FEMAnnularPatches-1}
+For patch In {0:NumAnnularPatches-1}
   For member In {0:1}
     FEMCurve = FEMAnnularArcs~{patch}(member);
     FEMIntervals = FEMCurveSegments~{FEMCurve}*FEMAnnularFraction~{patch};
@@ -583,7 +583,7 @@ For patch In {0:FEMAnnularPatches-1}
   EndIf
 EndFor
 // Every recorded contact meets the order once every count is declared.
-For patch In {0:FEMAnnularPatches-1}
+For patch In {0:NumAnnularPatches-1}
   FEMPairs = #FEMAnnularContacts~{patch}()/2;
   For pair In {0:FEMPairs-1}
     FEMLarger = FEMAnnularContacts~{patch}(2*pair); FEMSmaller = FEMAnnularContacts~{patch}(2*pair+1);
@@ -599,7 +599,7 @@ EndIf
 // law where both have as many pieces, so the strip's layers stay normal to the outline; else
 // shared among its pieces by their lengths, each piece keeping one interval for every piece
 // after it. Its spokes take the layer count of its region, graded from the outline.
-For strip In {0:FEMStrips-1}
+For strip In {0:NumStrips-1}
   region = FEMStripRegion~{strip};
   If(#FEMStripOuterCurves~{strip}() == #FEMStripInnerCurves~{strip}())
   For member In {0:#FEMStripOuterCurves~{strip}()-1}
@@ -800,7 +800,7 @@ For cable In {0:NumCables-1}
 EndFor
 // Each passive region grades from its own boundary to its own size.
 For region In {0:NumPhysicalRegions-1}
-  If(FEMPassive~{region} && #FEMRegionSurfaces~{region}())
+  If(!FEMConductor~{region} && #FEMRegionSurfaces~{region}())
     FEMExtension = newf; Field[FEMExtension] = Extend;
     Field[FEMExtension].CurvesList = {FEMRegionCurves~{region}()};
     Field[FEMExtension].SizeMax = RegionSize~{region}; Field[FEMExtension].DistMax = RegionSize~{region}/MeshGrowthSlope;

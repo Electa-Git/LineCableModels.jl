@@ -68,6 +68,16 @@ For terminal In {0:NumTerminals-1}
   EndFor
 EndFor
 
+// The holes of the main face of each medium are curve loops of the curves that physical.geo lists for each.
+FEMAirHoles() = {};
+For hole In {0:NumAirHoles-1}
+  FEMHole = newll; Curve Loop(FEMHole) = {FEMAirHoleCurves~{hole}()}; FEMAirHoles() += {FEMHole};
+EndFor
+FEMEarthHoles() = {};
+For hole In {0:NumEarthHoles-1}
+  FEMHole = newll; Curve Loop(FEMHole) = {FEMEarthHoleCurves~{hole}()}; FEMEarthHoles() += {FEMHole};
+EndFor
+
 // A logarithmic radial midpoint lies strictly between each cable and the
 // midpoint of its clear gap. The charge annuli therefore have disjoint closures.
 FEMChargeSurfaces() = {}; FEMChargeBoundary() = {};
@@ -538,6 +548,50 @@ For terminal In {0:NumTerminals-1}
   If(#FEMTargetAgainst~{terminal}())
     Physical Curve(Sprintf("LCM/measurement_line/%04g/against",terminal+1),MEASUREMENT_LINE+2*terminal+1) =
       {FEMTargetAgainst~{terminal}()};
+  EndIf
+EndFor
+// The physical groups of the CAD (physical.geo). Each material lists its surfaces and its class; the surfaces of
+// the conductive materials are the conductors and the others the passive media of the cables. All of them, in the
+// order of the materials, are the surfaces of the cables (FEMMaterialSurfaces).
+FEMMaterialSurfaces() = {}; FEMConductorSurfaces() = {}; FEMPassiveSurfaces() = {};
+For material In {0:NumMaterialGroups-1}
+  Physical Surface(StrCat(Sprintf("LCM/material/%04g/",material+1),FEMMaterialClass~{material}),MATERIAL+material) =
+    {FEMMaterialSurfaces~{material}()};
+  FEMMaterialSurfaces() += {FEMMaterialSurfaces~{material}()};
+  If(MaterialIsConductor(material))
+    FEMConductorSurfaces() += {FEMMaterialSurfaces~{material}()};
+  Else
+    FEMPassiveSurfaces() += {FEMMaterialSurfaces~{material}()};
+  EndIf
+EndFor
+If(#FEMConductorSurfaces())
+  Physical Surface("LCM/domain/conductors",METAL) = {FEMConductorSurfaces()};
+EndIf
+If(#FEMPassiveSurfaces())
+  Physical Surface("LCM/domain/passive_cable_media",PASSIVE_CABLE) = {FEMPassiveSurfaces()};
+EndIf
+// Each terminal is its surfaces and the curves around them.
+For terminal In {0:NumTerminals-1}
+  Physical Surface(StrCat(Sprintf("LCM/terminal/%04g/",terminal+1),FEMTerminalLabel~{terminal}),TERMINAL+terminal) =
+    {FEMTerminalSurfaces~{terminal}()};
+  Physical Curve(Sprintf("LCM/terminal_contour/%04g",terminal+1),TERMINAL_CONTOUR+terminal) =
+    {FEMTerminalContour~{terminal}()};
+EndFor
+// Each cable is its outline, under the identifier of its design. The outlines of the cables in contact around
+// pockets of earth are one group, numbered by its first cable (FEMCableContact).
+For cable In {0:NumCables-1}
+  Physical Curve(StrCat(Sprintf("LCM/cable_contour/%04g/",cable+1),FEMCableLabel~{cable}),CABLE_CONTOUR+cable) =
+    {FEMCableCurves~{cable}()};
+EndFor
+For cable In {0:NumCables-1}
+  FEMContactCurves() = {}; FEMContactCables = 0;
+  For other In {0:NumCables-1}
+    If(FEMCableContact~{other} == cable)
+      FEMContactCurves() += {FEMCableCurves~{other}()}; FEMContactCables += 1;
+    EndIf
+  EndFor
+  If(FEMContactCables > 1)
+    Physical Curve(Sprintf("LCM/contact/%04g",cable+1),CONTACT+cable) = {FEMContactCurves()};
   EndIf
 EndFor
 Physical Surface("LCM/domain/air",AIR_EM) = {FEMAirSurfaces()};

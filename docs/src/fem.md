@@ -771,6 +771,11 @@ With the default `keep_run_directory = false`, the run directory is removed afte
 process fails, the run directory is kept, and the error message contains the sample, its
 frequency and the log file with its last twenty lines.
 
+`meshreport(path)` measures a kept mesh, where `path` is a file under `mesh/`. It returns
+the number of connected parts and holes of the mesh, and the number of elements, the area
+and the quality of each surface. For each physical group, keyed by its dimension and tag,
+it returns the name, the entities and the measure.
+
 ## Example
 
 The reference case `two_bare_wires` consists of two bare copper wires, buried at 1 m depth
