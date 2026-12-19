@@ -43,8 +43,6 @@ Formula(::Val{:martins2020})
 
 defaults(::Type{Formula{:martins2020}}) = (;)
 
-validate(formula::Formula{:martins2020}, ::Type{EarthModel}) = formula
-
 function (::Formula{:martins2020})(layers::Tuple{Vararg{EarthLayer{T}}}, f::T) where {T <:
                                                                                       Real}
     σ_eq = inv(last(layers).rho)

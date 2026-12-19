@@ -57,8 +57,6 @@ Formula(::Val{:xue2021})
 defaults(::Type{Formula{:xue2021}}) = (;)
 domain(::Formula{:xue2021}) = (mu_r_earth = 1.0 .. 1.0,)
 
-validate(formula::Formula{:xue2021}, ::Type{EarthModel}) = formula
-
 function (::Formula{:xue2021})(layers::Tuple{Vararg{EarthLayer{T}}}, f::T) where {T <: Real}
     μ = convert(T, μ₀)
     ε = convert(T, ε₀)

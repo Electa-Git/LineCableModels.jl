@@ -45,8 +45,6 @@ function defaults(::Type{Formula{:longmire1975}})
 end
 domain(::Formula{:longmire1975}) = (frequencies = 5.0 .. 3.0e10,)
 
-validate(formula::Formula{:longmire1975}, ::Type{EarthLayer}) = formula
-
 function (formula::Formula{:longmire1975})(layer::EarthLayer{T}, f::T) where {T <: Real}
     ε_high = convert(T, formula.options.epsilon_high)
     a = convert(T, formula.options.corner_scale)

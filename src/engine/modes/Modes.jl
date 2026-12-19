@@ -71,11 +71,6 @@ options.
 """
 Formula(::Val{ID}; kw...) where {ID} = Formula{ID}(FormulationOptions(Formula{ID}; kw...))
 
-# An identifier without a formula has no defaults.
-function defaults(::Type{Formula{ID}}) where {ID}
-    throw(ArgumentError("unknown formula of the modes :$ID; the formulas are $FORMULAS"))
-end
-
 # Where the earth formulas prescribe no Γ, each mode's step! takes its eigenpair of Y Z at
 # Γx = 0 from this formula. Across a sparse step, a formula that continues eigenvalues can give
 # two modes parallel vectors. The formula :fan2009 matches the vectors.

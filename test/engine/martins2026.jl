@@ -19,7 +19,7 @@ using SpecialFunctions: besseli, besselk
     EarthReturn = Engine.EarthReturn
     formula = EarthReturn.Formula(Val(:martins2026))
     law = LineCableModels.Engine.EarthProperties.Formula(Val(:constant))
-    model = LineCableModels.Engine.EarthProperties.Formula(Val(:bottommost))
+    model = LineCableModels.Engine.EquivalentEarth.Formula(Val(:bottommost))
     copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
     # Each case gives the outer radius of each cable in m, the placements and the earth. A row
     # gives the frequency index, the target conductor, the source, Zg in Ω/m and Pg in m/F.

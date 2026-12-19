@@ -38,8 +38,6 @@ Formula(::Val{:messier1985})
 defaults(::Type{Formula{:messier1985}}) = (epsilon_high = 8.0,)
 domain(::Formula{:messier1985}) = (frequencies = 100.0 .. 1.0e6,)
 
-validate(formula::Formula{:messier1985}, ::Type{EarthLayer}) = formula
-
 function (formula::Formula{:messier1985})(layer::EarthLayer{T}, f::T) where {T <: Real}
     ε_high = convert(T, formula.options.epsilon_high)
     σ_low = inv(layer.rho)

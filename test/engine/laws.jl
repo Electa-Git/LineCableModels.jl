@@ -53,7 +53,7 @@
     end
 
     @testset "the deepest layer of a stack" begin
-        model = Engine.EarthProperties.Formula(Val(:bottommost))
+        model = Engine.EquivalentEarth.Formula(Val(:bottommost))
         upper = EarthLayer(100.0, 10.0, 1.0, 5.0)
         lower = EarthLayer(1000.0, 5.0, 1.0)
         @test model((upper, lower), 50.0) === Engine.Medium(1000.0, 5.0, 1.0, 50.0)
@@ -468,7 +468,7 @@
             (:xue2021, 50.0, 52.38636207201525, -300334.53712609364),
             (:xue2021, 1000.0, 62.04897181935256, -48961.760747672524),
             (:xue2021, 1000000.0, 91.43603911709877, 55.504199487018646))
-            formula = Engine.EarthProperties.Formula(Val(id))
+            formula = Engine.EquivalentEarth.Formula(Val(id))
             value = formula(layers, f)
             @test value isa Engine.Medium{Float64}
             @test value.rho ≈ ρ rtol = 2.0e-13
@@ -515,7 +515,7 @@
             (:xue2021, 3, 100000.0, 365.1781754107517, -275.07541059415456),
             (:xue2021, 3, 2.0e6, 237.57893986457557, 85.50805728494925)
         )
-            formula = Engine.EarthProperties.Formula(Val(id))
+            formula = Engine.EquivalentEarth.Formula(Val(id))
             value = formula(stratifications[index], f)
             @test value.rho ≈ ρ rtol = 1.0e-12
             @test value.eps_r ≈ ε_r rtol = 1.0e-12
@@ -538,7 +538,7 @@
                     EarthLayer(rho[k], epsilon[k], magnetic[k], k == N ? Float64(Inf) :
                                                                 depths[k])
                 end
-                value = Engine.EarthProperties.Formula(Val(id))(layers, frequency)
+                value = Engine.EquivalentEarth.Formula(Val(id))(layers, frequency)
                 if id == :martins2020
                     expected = inv(rho[end])
                     for k in (N - 1):-1:1
@@ -567,7 +567,7 @@
     end
 
     @testset "Martins-Britto Table VII model 1 at printed input precision" begin
-        formula = Engine.EarthProperties.Formula(Val(:martins2020))
+        formula = Engine.EquivalentEarth.Formula(Val(:martins2020))
         bounds = [1000 / formula(
                       (EarthLayer(1000 / (2.68 + ds1), 1.0, 1.0, 2.69 + dh),
                           EarthLayer(1000 / (6.88 + ds2), 1.0, 1.0)),
@@ -606,7 +606,7 @@
             EarthLayer(500.0, 20.0, 1.0, 10.0), EarthLayer(50.0, 5.0, 1.0))
         f = 1.0e3
         law = Engine.EarthProperties.Formula(Val(:alipio2014))
-        formula = Engine.EarthProperties.Formula(Val(:martins2020))
+        formula = Engine.EquivalentEarth.Formula(Val(:martins2020))
         problem = LineParametersProblem(system, EarthModel((air, layers...)); frequencies = [f])
         result = compute(problem,
             CoaxialFormulation(earth_properties = :alipio2014,

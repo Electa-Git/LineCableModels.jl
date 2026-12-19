@@ -63,10 +63,16 @@ Main.formulas(Main.LineCableModels.Engine.Shunt)
 Main.formulas(Main.LineCableModels.Engine.EarthReturn)
 ```
 
-### Soil laws and equivalent earths
+### Soil laws
 
 ```@eval
 Main.formulas(Main.LineCableModels.Engine.EarthProperties)
+```
+
+### Models of the equivalent earth
+
+```@eval
+Main.formulas(Main.LineCableModels.Engine.EquivalentEarth)
 ```
 
 ### Modal formulas

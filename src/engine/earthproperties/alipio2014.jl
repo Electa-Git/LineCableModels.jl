@@ -47,8 +47,6 @@ function defaults(::Type{Formula{:alipio2014}})
 end
 domain(::Formula{:alipio2014}) = (frequencies = 100.0 .. 4.0e6,)
 
-validate(formula::Formula{:alipio2014}, ::Type{EarthLayer}) = formula
-
 function (formula::Formula{:alipio2014})(layer::EarthLayer{T}, f::T) where {T <: Real}
     γ = convert(T, formula.options.exponent)
     ε_high = convert(T, formula.options.epsilon_high)

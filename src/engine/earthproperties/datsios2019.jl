@@ -46,8 +46,6 @@ Formula(::Val{:datsios2019})
 defaults(::Type{Formula{:datsios2019}}) = (epsilon_dry = 3.5,)
 domain(::Formula{:datsios2019}) = (frequencies = 42.0 .. 1.0e6,)
 
-validate(formula::Formula{:datsios2019}, ::Type{EarthLayer}) = formula
-
 function (formula::Formula{:datsios2019})(layer::EarthLayer{T}, f::T) where {T <: Real}
     ε_dry = convert(T, formula.options.epsilon_dry)
     σ_low = convert(T, 1e4) / layer.rho

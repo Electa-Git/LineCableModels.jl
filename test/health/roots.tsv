@@ -21,13 +21,13 @@ BaseGeometry.turn	3	3
 BaseGeometry.winding	3	3
 Commons.build	4	2
 Commons.compute	3	3
-Commons.defaults	59	14
+Commons.defaults	51	6
 Commons.initialize_buffers	16	6
 Commons.integrate	18	13
 Commons.nominal	2	2
 Commons.resolve	44	35
 Commons.select	28	6
-Commons.validate	129	63
+Commons.validate	114	61
 DataModel.@at	2	2
 DataModel.boundary	14	12
 DataModel.compact	2	2

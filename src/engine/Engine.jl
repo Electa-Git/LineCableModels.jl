@@ -44,7 +44,7 @@ public Medium, Proximity, Computation, domain, init, solve!, step!,
        Λ,
        i0m1, Γx
 public InternalImpedance, InsulationImpedance, InsulationAdmittance, SemiconAdmittance,
-       EarthReturn, Shunt, Resistivity, EarthProperties, Modes
+       EarthReturn, Shunt, Resistivity, EarthProperties, EquivalentEarth, Modes
 
 """
 $(TYPEDEF)
@@ -92,8 +92,7 @@ abstract type AbstractResistivity <: AbstractFormulation end
 """
 $(TYPEDEF)
 
-Represent the common supertype of the laws of earth properties and of the models of the
-equivalent earth.
+Represent the common supertype of the laws of the properties of an earth layer.
 """
 abstract type AbstractEarthProperties <: AbstractFormulation end
 
@@ -356,6 +355,7 @@ include("earthreturn/EarthReturn.jl")
 include("shunt/Shunt.jl")
 include("resistivity/Resistivity.jl")
 include("earthproperties/EarthProperties.jl")
+include("equivalentearth/EquivalentEarth.jl")
 include("modes/Modes.jl")
 include("formulation.jl")
 include("backends.jl")
@@ -371,7 +371,8 @@ include("eigentracking.jl")
 function evaluate!(
         ::Union{AbstractInternalImpedance, AbstractInsulationImpedance,
             AbstractInsulationAdmittance, AbstractSemiconAdmittance, AbstractEarthReturn,
-            AbstractShunt, AbstractResistivity, AbstractEarthProperties, Modes.Formula},
+            AbstractShunt, AbstractResistivity, AbstractEarthProperties,
+            EquivalentEarth.Formula, Modes.Formula},
         buffers, cables, ::NamedTuple, s)
     return buffers
 end
@@ -399,7 +400,8 @@ returns `buffers` unchanged. For a formula with arrays of its own, its method re
 function initialize_buffers(
         ::Union{AbstractInternalImpedance, AbstractInsulationImpedance,
             AbstractInsulationAdmittance, AbstractSemiconAdmittance, AbstractEarthReturn,
-            AbstractShunt, AbstractResistivity, AbstractEarthProperties, Modes.Formula},
+            AbstractShunt, AbstractResistivity, AbstractEarthProperties,
+            EquivalentEarth.Formula, Modes.Formula},
         cables, buffers)
     return buffers
 end

@@ -75,12 +75,6 @@ Build the formula named by `ID` with its declared defaults and supplied options.
 """
 Formula(::Val{ID}; kw...) where {ID} = Formula{ID}(FormulationOptions(Formula{ID}; kw...))
 
-# An identifier without a formula has no defaults.
-function defaults(::Type{Formula{ID}}) where {ID}
-    throw(ArgumentError(
-        "unknown earth-return formula :$ID; the formulas are $FORMULAS"))
-end
-
 # A formula gives the quantities it has a method for, and a slot refuses a formula that does
 # not give its quantity.
 function validate(formula::Formula{ID}, verb) where {ID}

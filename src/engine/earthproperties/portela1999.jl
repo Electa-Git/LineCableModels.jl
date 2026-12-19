@@ -40,8 +40,6 @@ Formula(::Val{:portela1999})
 defaults(::Type{Formula{:portela1999}}) = (beta = 0.1, exponent = 0.72)
 domain(::Formula{:portela1999}) = (frequencies = 100.0 .. 2.0e6,)
 
-validate(formula::Formula{:portela1999}, ::Type{EarthLayer}) = formula
-
 function (formula::Formula{:portela1999})(layer::EarthLayer{T}, f::T) where {T <: Real}
     β = convert(T, formula.options.beta)
     α = convert(T, formula.options.exponent)

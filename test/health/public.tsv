@@ -132,6 +132,7 @@ Engine.CoaxialFormulation
 Engine.Computation
 Engine.EarthProperties
 Engine.EarthReturn
+Engine.EquivalentEarth
 Engine.FEM
 Engine.GmshBackend
 Engine.InsulationAdmittance
@@ -176,6 +177,8 @@ Engine.Γx
 Engine.Λ
 Engine.ε₀
 Engine.μ₀
+EquivalentEarth.FORMULAS
+EquivalentEarth.Formula
 InsulationAdmittance.FORMULAS
 InsulationAdmittance.Formula
 InsulationImpedance.FORMULAS

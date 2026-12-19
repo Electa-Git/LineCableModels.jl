@@ -511,14 +511,15 @@ end
             Engine.domain(coaxial_input(reference), reference)))
         for family in (Engine.InternalImpedance, Engine.InsulationImpedance,
                 Engine.InsulationAdmittance, Engine.SemiconAdmittance, Engine.EarthReturn,
-                Engine.Shunt, Engine.Resistivity, Engine.EarthProperties),
+                Engine.Shunt, Engine.Resistivity, Engine.EarthProperties,
+                Engine.EquivalentEarth),
             id in family.FORMULAS
 
             @test keys(Engine.domain(family.Formula(Val(id)))) ⊆ presented
         end
         presented = keys(Engine.domain(reference, FEM().options))
         for family in (Engine.InsulationAdmittance, Engine.SemiconAdmittance,
-                Engine.Resistivity, Engine.EarthProperties),
+                Engine.Resistivity, Engine.EarthProperties, Engine.EquivalentEarth),
             id in family.FORMULAS
 
             @test keys(Engine.domain(family.Formula(Val(id)))) ⊆ presented

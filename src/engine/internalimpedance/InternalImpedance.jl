@@ -63,12 +63,6 @@ Build the formula named by `ID` with its declared defaults and supplied options.
 """
 Formula(::Val{ID}; kw...) where {ID} = Formula{ID}(FormulationOptions(Formula{ID}; kw...))
 
-# An identifier without a formula has no defaults.
-function defaults(::Type{Formula{ID}}) where {ID}
-    throw(ArgumentError(
-        "unknown internal-impedance formula :$ID; the formulas are $FORMULAS"))
-end
-
 # A computation refuses a terminal whose conductor regions all have infinite resistivity. Its
 # tube has no conductance, and a material admits an infinite resistivity.
 function validate(problem::LineParametersProblem, formula::Formula)

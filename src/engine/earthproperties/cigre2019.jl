@@ -47,8 +47,6 @@ function defaults(::Type{Formula{:cigre2019}})
 end
 domain(::Formula{:cigre2019}) = (frequencies = 100.0 .. 4.0e6,)
 
-validate(formula::Formula{:cigre2019}, ::Type{EarthLayer}) = formula
-
 function (formula::Formula{:cigre2019})(layer::EarthLayer{T}, f::T) where {T <: Real}
     ε_high = convert(T, formula.options.epsilon_high)
     a = convert(T, formula.options.epsilon_scale)

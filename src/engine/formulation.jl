@@ -19,7 +19,7 @@ struct CoaxialFormulation{
     U <: Shunt.Formula,
     R <: Resistivity.Formula,
     P <: EarthProperties.Formula,
-    E <: EarthProperties.Formula,
+    E <: EquivalentEarth.Formula,
     L <: Tuple{Vararg{AbstractFormulation}},
     O <: FormulationOptions
 } <: AbstractFormulation
@@ -69,7 +69,7 @@ struct CoaxialFormulation{
             U <: Shunt.Formula,
             R <: Resistivity.Formula,
             P <: EarthProperties.Formula,
-            E <: EarthProperties.Formula,
+            E <: EquivalentEarth.Formula,
             M <: Union{Tuple{}, Modes.Formula},
             O <: FormulationOptions{CoaxialFormulation}
     }
@@ -77,8 +77,6 @@ struct CoaxialFormulation{
         map(formula -> validate(formula, potential!), earth_admittance)
         validate(internal_impedance, insulation_impedance)
         validate((Tuple(earth_impedance)..., Tuple(earth_admittance)...), CoaxialFormulation)
-        validate(earth_properties, EarthLayer)
-        validate(equivalent_earth, EarthModel)
         # The distinct formulas of the slots, without none, `()`.
         formulas = foldl(
             (found,
@@ -163,8 +161,6 @@ neglected at every order.
 - Throws `ArgumentError` for different formulas of one identifier in the earth slots.
 - Throws `DomainError` for an earth formula that is not defined for the quantity of its
   slot.
-- Throws `DomainError` for a model of the equivalent earth in `earth_properties`, or a law in
-  `equivalent_earth`.
 - Throws `DomainError` when the option `Γ` of an earth formula is nonfinite.
 - Throws `ArgumentError` when the options `Γ` of two earth formulas differ.
 - Throws `ArgumentError` when the internal-impedance and the insulation-impedance formulas
@@ -257,7 +253,7 @@ struct FEM{
     S <: SemiconAdmittance.Formula,
     R <: Resistivity.Formula,
     P <: EarthProperties.Formula,
-    E <: EarthProperties.Formula,
+    E <: EquivalentEarth.Formula,
     L <: Tuple{Vararg{AbstractFormulation}},
     O <: FormulationOptions
 } <: AbstractFormulation
@@ -284,12 +280,10 @@ struct FEM{
             S <: SemiconAdmittance.Formula,
             R <: Resistivity.Formula,
             P <: EarthProperties.Formula,
-            E <: EarthProperties.Formula,
+            E <: EquivalentEarth.Formula,
             M <: Union{Tuple{}, Modes.Formula},
             O <: FormulationOptions{FEM}
     }
-        validate(earth_properties, EarthLayer)
-        validate(equivalent_earth, EarthModel)
         # The laws, of five families, and the formula of the modes where the slot has one.
         laws = (insulation_admittance, semicon_admittance, resistivity,
             earth_properties, equivalent_earth)
@@ -346,8 +340,6 @@ Other keywords set the formulation options.
 # Errors
 
 - Throws `ArgumentError` for an unknown formula identifier or option.
-- Throws `DomainError` for a model of the equivalent earth in `earth_properties`, or a law in
-  `equivalent_earth`.
 - Throws `DomainError` when `Γ` is nonfinite.
 """
 function FEM(; insulation_admittance = :default, semicon_admittance = :default,
@@ -412,7 +404,7 @@ function select(::Type{CoaxialFormulation}, ::Val{:earth_properties}, ::Val{:def
     return EarthProperties.Formula(Val(:constant); kw...)
 end
 function select(::Type{CoaxialFormulation}, ::Val{:equivalent_earth}, ::Val{:default}; kw...)
-    return EarthProperties.Formula(Val(:bottommost); kw...)
+    return EquivalentEarth.Formula(Val(:bottommost); kw...)
 end
 
 function select(::Type{FEM}, ::Val{:insulation_admittance}, ::Val{:default}; kw...)
@@ -428,7 +420,7 @@ function select(::Type{FEM}, ::Val{:earth_properties}, ::Val{:default}; kw...)
     return EarthProperties.Formula(Val(:constant); kw...)
 end
 function select(::Type{FEM}, ::Val{:equivalent_earth}, ::Val{:default}; kw...)
-    return EarthProperties.Formula(Val(:bottommost); kw...)
+    return EquivalentEarth.Formula(Val(:bottommost); kw...)
 end
 
 # An earth slot stores the formulas of the pairs in the air, in the earth and across the
@@ -566,8 +558,22 @@ function Base.nameof(::Union{
         InternalImpedance.Formula{ID}, InsulationImpedance.Formula{ID},
         InsulationAdmittance.Formula{ID}, SemiconAdmittance.Formula{ID},
         EarthReturn.Formula{ID}, Shunt.Formula{ID}, Resistivity.Formula{ID},
-        EarthProperties.Formula{ID}, Modes.Formula{ID}}) where {ID}
+        EarthProperties.Formula{ID}, EquivalentEarth.Formula{ID},
+        Modes.Formula{ID}}) where {ID}
     return ID
+end
+
+# A formula declares its options, and an identifier of a family without a formula has none.
+# The family is the module of the formula's type.
+function defaults(F::Union{
+        Type{InternalImpedance.Formula{ID}}, Type{InsulationImpedance.Formula{ID}},
+        Type{InsulationAdmittance.Formula{ID}}, Type{SemiconAdmittance.Formula{ID}},
+        Type{EarthReturn.Formula{ID}}, Type{Shunt.Formula{ID}},
+        Type{Resistivity.Formula{ID}}, Type{EarthProperties.Formula{ID}},
+        Type{EquivalentEarth.Formula{ID}}, Type{Modes.Formula{ID}}}) where {ID}
+    family = parentmodule(F)
+    throw(ArgumentError(
+        "unknown $(nameof(family)) formula :$ID; the formulas are $(family.FORMULAS)"))
 end
 
 """

@@ -34,8 +34,6 @@ Formula(::Val{:scott1967})
 defaults(::Type{Formula{:scott1967}}) = (;)
 domain(::Formula{:scott1967}) = (frequencies = 100.0 .. 1.0e6,)
 
-validate(formula::Formula{:scott1967}, ::Type{EarthLayer}) = formula
-
 function (formula::Formula{:scott1967})(layer::EarthLayer{T}, f::T) where {T <: Real}
     u = log10(convert(T, 1000) / layer.rho)
     x = log10(f)

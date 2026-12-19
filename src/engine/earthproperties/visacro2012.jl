@@ -38,8 +38,6 @@ Formula(::Val{:visacro2012})
 defaults(::Type{Formula{:visacro2012}}) = (frequency_boundary = 100.0,)
 domain(::Formula{:visacro2012}) = (frequencies = 100.0 .. 4.0e6,)
 
-validate(formula::Formula{:visacro2012}, ::Type{EarthLayer}) = formula
-
 function (formula::Formula{:visacro2012})(layer::EarthLayer{T}, f::T) where {T <: Real}
     f_0 = convert(T, formula.options.frequency_boundary)
     f_e = max(f, f_0)

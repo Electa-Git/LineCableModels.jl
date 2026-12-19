@@ -58,12 +58,6 @@ Build the formula named by `ID` with its declared defaults and supplied options.
 """
 Formula(::Val{ID}; kw...) where {ID} = Formula{ID}(FormulationOptions(Formula{ID}; kw...))
 
-# An identifier without a formula has no defaults.
-function defaults(::Type{Formula{ID}}) where {ID}
-    throw(ArgumentError(
-        "unknown insulation-impedance formula :$ID; the formulas are $FORMULAS"))
-end
-
 include("ametani1980.jl")
 
 end

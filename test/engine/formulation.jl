@@ -30,7 +30,7 @@ end
                     (:earth_properties, Engine.EarthProperties,
                         (:constant, :alipio2014, :cigre2019, :datsios2019, :longmire1975,
                             :messier1985, :portela1999, :scott1967, :visacro1987, :visacro2012)),
-                    (:equivalent_earth, Engine.EarthProperties,
+                    (:equivalent_earth, Engine.EquivalentEarth,
                         (:bottommost, :martins2020, :xue2021)))),
             (FEM,
                 (
@@ -41,7 +41,7 @@ end
                     (:earth_properties, Engine.EarthProperties,
                         (:constant, :alipio2014, :cigre2019, :datsios2019, :longmire1975,
                             :messier1985, :portela1999, :scott1967, :visacro1987, :visacro2012)),
-                    (:equivalent_earth, Engine.EarthProperties,
+                    (:equivalent_earth, Engine.EquivalentEarth,
                         (:bottommost, :martins2020, :xue2021)))))
             for (slot, Family, identifiers) in slots, id in identifiers
 
@@ -73,11 +73,16 @@ end
             (CoaxialFormulation, :semicon_admittance, Engine.SemiconAdmittance),
             (CoaxialFormulation, :shunt, Engine.Shunt),
             (CoaxialFormulation, :earth_properties, Engine.EarthProperties),
+            (CoaxialFormulation, :equivalent_earth, Engine.EquivalentEarth),
+            (CoaxialFormulation, :modes, Engine.Modes),
             (FEM, :insulation_admittance, Engine.InsulationAdmittance))
             @test_throws ArgumentError LineCableModels.select(constructor, Val(slot), :unknown)
             @test_throws "formula :unknown; the formulas are $(Family.FORMULAS)" LineCableModels.select(
                 constructor, Val(slot), :unknown)
         end
+        # The type of a built formula, with its options, is no identifier.
+        @test_throws MethodError LineCableModels.defaults(
+            typeof(CoaxialFormulation().equivalent_earth))
     end
 
     @testset "a backend runs each formulation type" begin
@@ -145,10 +150,11 @@ end
         @test CoaxialFormulation(; earth_impedance = :default => section,
             earth_admittance = :default => section) === shared
         @test CoaxialFormulation(; earth_admittance = ideal) === beside
-        # A law describes a layer, and a model reduces a stack.
-        @test_throws "describes no layer" CoaxialFormulation(;
+        # A law describes a layer, and a model reduces the layers: each slot takes the
+        # formulas of its own family.
+        @test_throws "unknown EarthProperties formula :bottommost" CoaxialFormulation(;
             earth_properties = :bottommost)
-        @test_throws "reduces no earth model" CoaxialFormulation(;
+        @test_throws "unknown EquivalentEarth formula :constant" CoaxialFormulation(;
             equivalent_earth = :constant)
         # A formula that reads the longitudinal wavenumber takes the prescribed one as its
         # option: none, one value, or a medium as an earth layer.
@@ -225,9 +231,11 @@ end
         @test FEM(; insulation_admittance = :default, semicon_admittance = :default,
             resistivity = :default, earth_properties = :default,
             equivalent_earth = :default) === fem
-        @test_throws "describes no layer" FEM(; earth_properties = :bottommost)
+        @test_throws "unknown EarthProperties formula :bottommost" FEM(;
+            earth_properties = :bottommost)
         @test FEM(; equivalent_earth = :bottommost) === fem
-        @test_throws "reduces no earth model" FEM(; equivalent_earth = :constant)
+        @test_throws "unknown EquivalentEarth formula :constant" FEM(;
+            equivalent_earth = :constant)
         for material in
             (Material(:insulator, 1.0e14, 2.3), Material(:semicon, 1000.0, 1000.0),
             Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393))
@@ -246,7 +254,7 @@ end
         @test modal.modes === Engine.Modes.Formula(Val(:fan2009))
         @test modal.formulas === (fem.formulas..., modal.modes)
         @test modal === FEM(; modes = Engine.Modes.Formula(Val(:fan2009)))
-        @test_throws "unknown formula of the modes :nope" FEM(; modes = :nope)
+        @test_throws "unknown Modes formula :nope" FEM(; modes = :nope)
         @test_throws DomainError FEM(; Γ = complex(NaN))
     end
 

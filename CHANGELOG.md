@@ -3,6 +3,27 @@
 This file lists the changes of each release of LineCableModels.jl that a user of the package
 meets. The version numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Changed
+
+- The models of the equivalent earth, `:bottommost`, `:martins2020` and `:xue2021`, are the
+  formulas of the module `Engine.EquivalentEarth`, and the slot `equivalent_earth`
+  takes no other. A model built as `EarthProperties.Formula(Val(:xue2021))` is built as
+  `EquivalentEarth.Formula(Val(:xue2021))`. A selection by identifier,
+  `equivalent_earth = :xue2021`, is unchanged.
+- `EarthProperties` and its abstract type `AbstractEarthProperties` hold the soil laws alone.
+  A method that took the models through `AbstractEarthProperties` dispatches on
+  `EquivalentEarth.Formula`.
+- An identifier that a family of formulas does not have, with or without options, throws
+  `ArgumentError` with the message `unknown <family> formula :id; the formulas are (...)`,
+  where `<family>` is the name of the module of the family. The identifier of a law in the
+  slot `equivalent_earth`, or of a model in the slot `earth_properties`, is such an
+  identifier. In 0.1.1 it threw `DomainError`.
+- A built law in the slot `equivalent_earth`, or a built model in the slot
+  `earth_properties`, throws `MethodError`, because the type of the slot does not admit a
+  formula of the other family. In 0.1.1 it threw `DomainError`.
+
 ## 0.1.1 (2026-12-09)
 
 This release repairs the mesh of the finite-element computation. The page

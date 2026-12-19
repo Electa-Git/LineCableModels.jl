@@ -66,9 +66,9 @@ The package is six modules in one load order, and five extensions.
 | `LineCableModelsIntervalArithmeticExt` | the enclosures of the Bessel functions on an interval argument: methods only |
 | `LineCableModelsMakieExt` | the drawing of contours, shapes, designs and systems with Makie: methods only |
 
-The formula families are the nine child modules of `Engine`: `InternalImpedance`,
+The formula families are the ten child modules of `Engine`: `InternalImpedance`,
 `InsulationImpedance`, `InsulationAdmittance`, `SemiconAdmittance`, `EarthReturn`, `Shunt`,
-`Resistivity`, `EarthProperties` and `Modes`.
+`Resistivity`, `EarthProperties`, `EquivalentEarth` and `Modes`.
 
 The root module `LineCableModels` defines nothing. It includes the modules and imports
 their names, and it exports or declares public the names that users see. A module references
@@ -309,15 +309,17 @@ sample. A formula that depends on the longitudinal wavenumber has the option `Γ
 prescribed one. The constructor throws for two earth formulas whose options `Γ` differ,
 because a computation has one point.
 
-The slots `earth_properties` and `equivalent_earth` contain formulas of one family, of two
-kinds. The properties of each layer of the earth model at a frequency are given by the law.
+The slot `earth_properties` contains a law of `EarthProperties`, and the slot
+`equivalent_earth` a model of `EquivalentEarth`. The properties of each layer of the earth
+model at a frequency are given by the law.
 The described layers below the air are then reduced by the model to the one medium used by
 the earth-return formulas. The model applied to the earth model, the law and a frequency
 returns the air, as declared, and the equivalent earth. Each is a `Medium`, with its
 resistivity, relative permittivity, relative permeability, admittivity, impedivity and
 `γ² = ẑ ŷ` at that frequency. Every step of both backends takes the two media from that call,
-the halved steps of the loop of the modes included. A law in the model's slot
-and a model in the law's are refused at construction.
+the halved steps of the loop of the modes included. The constructor refuses a formula of the
+other family in either slot, because the type parameter of each slot is bounded by the
+`Formula` of its family.
 
 `FEM` is the formulation of the field solve. It has the five slots used by the field solve,
 `insulation_admittance`, `semicon_admittance`, `resistivity`, `earth_properties` and

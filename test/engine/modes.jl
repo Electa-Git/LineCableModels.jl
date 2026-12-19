@@ -10,7 +10,7 @@ using LinearAlgebra: Diagonal, Eigen, diag, dot, eigen, norm, normalize, opnorm,
     @test (@formulation begin
         modes = :wedepohl1996
     end) === CoaxialFormulation(; modes = :wedepohl1996)
-    @test_throws "unknown formula of the modes :nope" CoaxialFormulation(; modes = :nope)
+    @test_throws "unknown Modes formula :nope" CoaxialFormulation(; modes = :nope)
     # With a formula in the slot `modes`, `compute` gives the line in its modes. Under a
     # prescribed Γ, the line parameters are those of `compute` at the point, at every
     # frequency, and the modes are eigenpairs of `Y Z`.

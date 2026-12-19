@@ -36,8 +36,6 @@ Formula(::Val{:visacro1987})
 defaults(::Type{Formula{:visacro1987}}) = (normalization_frequency = 100.0,)
 domain(::Formula{:visacro1987}) = (frequencies = 40.0 .. 2.0e6,)
 
-validate(formula::Formula{:visacro1987}, ::Type{EarthLayer}) = formula
-
 function (formula::Formula{:visacro1987})(layer::EarthLayer{T}, f::T) where {T <: Real}
     f_0 = convert(T, formula.options.normalization_frequency)
     σ_low = inv(layer.rho)
