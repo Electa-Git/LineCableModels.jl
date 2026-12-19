@@ -1,5 +1,6 @@
 [deps]
 CodeComplexity = "6a833b0f-2137-4092-987b-66bce4e6b438"
+JuliaSyntax = "70703baa-626e-46a2-a12c-08ffd08c73b4"
 LineCableModels = "dffb7669-8cd4-4628-99dd-7694e356ba37"
 
 [sources]
@@ -7,3 +8,4 @@ LineCableModels = {path = "../.."}
 
 [compat]
 CodeComplexity = "0.2"
+JuliaSyntax = "1"
