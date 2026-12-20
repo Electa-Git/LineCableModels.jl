@@ -3,7 +3,7 @@
 
 Compute the potential coefficients inside a cable from the admittivities of its layers.
 Above order 0, each layer is represented at each order ``n`` by a loaded line, the method
-defined for `AbstractShunt` and common to the formulas of the family. The equations of the
+defined for `Formula` and common to the formulas of the family. The equations of the
 formula `:id` and its callables are documented in the docstring of `Formula(Val(:id))`.
 """
 module Shunt
@@ -11,7 +11,7 @@ module Shunt
 using DocStringExtensions: TYPEDEF, TYPEDFIELDS, TYPEDSIGNATURES
 import ...Commons: defaults, validate
 using ...Commons: FormulationOptions
-using ..Engine: AbstractShunt
+using ..Engine: AbstractFormula
 
 export Formula, FORMULAS
 
@@ -27,7 +27,7 @@ identifier. Formulas of one identifier are equal when their options are equal.
 
 $(TYPEDFIELDS)
 """
-struct Formula{ID, O <: FormulationOptions} <: AbstractShunt
+struct Formula{ID, O <: FormulationOptions} <: AbstractFormula{ID}
     "Options of the formula."
     options::O
     function Formula{ID}(options::O) where {ID, O <: FormulationOptions{Formula{ID}}}

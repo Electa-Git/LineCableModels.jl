@@ -208,15 +208,15 @@ the load, with outer-radius derivative ``n(z^2 - Z^2)/(zr)`` at the common radiu
 \\[m\\]. In the continuous limit of zero order, the magnetic result approaches
 ``Z + \\hat{z} \\ln(r_\\mathrm{ex}/r_\\mathrm{in})/(2\\pi)``.
 """
-function (::Union{AbstractInsulationImpedance, AbstractShunt})(
+function (::Union{InsulationImpedance.Formula, Shunt.Formula})(
         n::Int, r_in::T, r_ex::T, z::Complex{T}, Z::Complex{T}) where {T <: Real}
     τ = tanh(n * log1p((r_ex - r_in) / r_in))
     return z * (Z + z * τ) / (z + Z * τ)
 end
 
 # The constant of a medium at the order `n`, by which a layer transforms its load: `z` above.
-(::AbstractInsulationImpedance)(n::Int, ŷ::Complex, ẑ::Complex, s::Complex) = ẑ / (2π * n)
-(::AbstractShunt)(n::Int, ŷ::Complex, ẑ::Complex, s::Complex) = s / (2π * n * ŷ)
+(::InsulationImpedance.Formula)(n::Int, ŷ::Complex, ẑ::Complex, s::Complex) = ẑ / (2π * n)
+(::Shunt.Formula)(n::Int, ŷ::Complex, ẑ::Complex, s::Complex) = s / (2π * n * ŷ)
 
 """
 $(TYPEDEF)

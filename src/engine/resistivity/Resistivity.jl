@@ -9,7 +9,7 @@ module Resistivity
 using DocStringExtensions: TYPEDEF, TYPEDFIELDS, TYPEDSIGNATURES
 import ...Commons: defaults, validate
 using ...Commons: FormulationOptions
-using ..Engine: AbstractResistivity, LineParametersProblem
+using ..Engine: AbstractFormula, LineParametersProblem
 import ..Engine: domain
 using IntervalSets: (..)
 using ...Materials: Material
@@ -28,7 +28,7 @@ identifier. Formulas of one identifier are equal when their options are equal.
 
 $(TYPEDFIELDS)
 """
-struct Formula{ID, O <: FormulationOptions} <: AbstractResistivity
+struct Formula{ID, O <: FormulationOptions} <: AbstractFormula{ID}
     "Options of the formula."
     options::O
     function Formula{ID}(options::O) where {ID, O <: FormulationOptions{Formula{ID}}}

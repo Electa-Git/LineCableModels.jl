@@ -23,9 +23,8 @@ meets. The version numbers follow [Semantic Versioning](https://semver.org/spec/
   takes no other. A model built as `EarthProperties.Formula(Val(:xue2021))` is built as
   `EquivalentEarth.Formula(Val(:xue2021))`. A selection by identifier,
   `equivalent_earth = :xue2021`, is unchanged.
-- `EarthProperties` and its abstract type `AbstractEarthProperties` hold the soil laws alone.
-  A method that took the models through `AbstractEarthProperties` dispatches on
-  `EquivalentEarth.Formula`.
+- The module `EarthProperties` holds the soil laws alone. A method that took the models
+  through `AbstractEarthProperties` dispatches on `EquivalentEarth.Formula`.
 - An identifier that a family of formulas does not have, with or without options, throws
   `ArgumentError` with the message `unknown <family> formula :id; the formulas are (...)`,
   where `<family>` is the name of the module of the family. The identifier of a law in the
@@ -39,6 +38,13 @@ meets. The version numbers follow [Semantic Versioning](https://semver.org/spec/
 
 - `centroid(shapes)` of a vector of shapes. The centroid of their union, when they do not
   overlap, is `sum(area.(shapes) .* centroid.(shapes)) / sum(area.(shapes))`.
+- The abstract types of the families of formulas: `AbstractInternalImpedance`,
+  `AbstractInsulationImpedance`, `AbstractInsulationAdmittance`, `AbstractSemiconAdmittance`,
+  `AbstractEarthReturn`, `AbstractShunt`, `AbstractResistivity` and `AbstractEarthProperties`.
+  Each had one subtype, the `Formula` of its family, and a method of one family dispatches on
+  it, as `EarthReturn.Formula`. A method of every formula dispatches on `AbstractFormula`,
+  the supertype of the formulas of every family, whose parameter is the identifier of the
+  formula.
 
 ## 0.1.1 (2026-12-09)
 

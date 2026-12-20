@@ -143,7 +143,7 @@ function select end
 """
 $(TYPEDEF)
 
-Represent the common supertype of formulations and formula families.
+Represent the common supertype of formulations and formulas.
 """
 abstract type AbstractFormulation end
 

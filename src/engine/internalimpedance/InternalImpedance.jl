@@ -11,8 +11,7 @@ module InternalImpedance
 using DocStringExtensions: TYPEDEF, TYPEDFIELDS, TYPEDSIGNATURES
 import ...Commons: defaults, validate
 using ...Commons: FormulationOptions, nominal
-using ..Engine: AbstractInternalImpedance, AbstractInsulationImpedance,
-                LineParametersProblem
+using ..Engine: AbstractFormula, InsulationImpedance, LineParametersProblem
 using ...Materials: Material
 import ..Engine: domain
 using IntervalSets: (..)
@@ -32,7 +31,7 @@ identifier. Formulas of one identifier are equal when their options are equal.
 
 $(TYPEDFIELDS)
 """
-struct Formula{ID, O <: FormulationOptions} <: AbstractInternalImpedance
+struct Formula{ID, O <: FormulationOptions} <: AbstractFormula{ID}
     "Options of the formula."
     options::O
     function Formula{ID}(options::O) where {ID, O <: FormulationOptions{Formula{ID}}}
@@ -82,7 +81,7 @@ end
 
 # The impedances of an interior take the surfaces and the layers at one order. A formula
 # without the option `order` computes at order 0 alone.
-function validate(internal::Formula, insulation::AbstractInsulationImpedance)
+function validate(internal::Formula, insulation::InsulationImpedance.Formula)
     iszero(insulation.options.order) || throw(ArgumentError(
         "the internal-impedance formula :$(nameof(internal)) has order 0 and the insulation-impedance formula :$(nameof(insulation)) has order $(insulation.options.order); the impedances of an interior take the surfaces and the layers at one order"))
     return internal

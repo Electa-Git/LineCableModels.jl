@@ -42,10 +42,7 @@ using .DataModel: AbstractShape, AbstractPrimitive, Circular, Tubular, Rectangul
                   solid, filler, insulation, screen,
                   sheath, bedding,
                   jacket, stranded, rope, wires, tape, cores, duct, trefoil, flat
-using .Engine: ε₀, μ₀, AbstractInternalImpedance,
-               AbstractInsulationImpedance, AbstractInsulationAdmittance,
-               AbstractSemiconAdmittance, AbstractEarthReturn, AbstractShunt,
-               AbstractResistivity, AbstractEarthProperties, admittivity, domain,
+using .Engine: ε₀, μ₀, AbstractFormula, admittivity, domain,
                impedance!, potential!, evaluate!, initialize_buffers,
                LineParametersProblem, CoaxialFormulation, FEM, LCMBackend,
                GmshBackend, backend, meshreport, LineParameters, PropagationParameters,
@@ -81,9 +78,7 @@ public Engine, BaseGeometry, defaults, select, AbstractFormulation, AbstractBack
        FormulationOptions,
        ComputationOptions
 public ε₀, μ₀, LCMBackend, GmshBackend, backend, meshreport
-public AbstractInternalImpedance, AbstractInsulationImpedance, AbstractInsulationAdmittance,
-       AbstractSemiconAdmittance, AbstractEarthReturn, AbstractShunt, AbstractResistivity,
-       AbstractEarthProperties
+public AbstractFormula
 public admittivity, domain, impedance!, potential!, evaluate!,
        initialize_buffers, BundleReduction, KronReduction, factorize!, transposition!,
        SommerfeldIntegral, integrate, nominal, tolerance, Λ

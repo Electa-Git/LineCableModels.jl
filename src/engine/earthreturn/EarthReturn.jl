@@ -15,7 +15,7 @@ using DocStringExtensions: TYPEDEF, TYPEDFIELDS, TYPEDSIGNATURES
 import ...Commons: defaults, validate
 using ...Commons: FormulationOptions, nominal
 using ...BaseGeometry: far
-using ..Engine: AbstractEarthReturn, LineParametersProblem,
+using ..Engine: AbstractFormula, LineParametersProblem,
                 SommerfeldIntegral,
                 factorize!, i0m1, integrate, ε₀, μ₀
 import ..Engine: domain, impedance!, potential!, evaluate!,
@@ -40,7 +40,7 @@ identifier. Formulas of one identifier are equal when their options are equal.
 
 $(TYPEDFIELDS)
 """
-struct Formula{ID, O <: FormulationOptions} <: AbstractEarthReturn
+struct Formula{ID, O <: FormulationOptions} <: AbstractFormula{ID}
     "Options of the formula."
     options::O
     function Formula{ID}(options::O) where {ID, O <: FormulationOptions{Formula{ID}}}

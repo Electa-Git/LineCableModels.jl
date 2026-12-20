@@ -30,9 +30,7 @@ using QuadGK: Segment, alloc_segbuf, quadgk
 using SpecialFunctions: besselix, besseljx
 
 export ε₀, μ₀
-export AbstractInternalImpedance, AbstractInsulationImpedance, AbstractInsulationAdmittance,
-       AbstractSemiconAdmittance, AbstractEarthReturn, AbstractShunt, AbstractResistivity,
-       AbstractEarthProperties
+export AbstractFormula
 export admittivity, impedance!, potential!, evaluate!, initialize_buffers
 export LineParametersProblem, CoaxialFormulation, FEM, LCMBackend, GmshBackend,
        backend, LineParameters, PropagationParameters, alpha, beta, velocity
@@ -49,52 +47,10 @@ public InternalImpedance, InsulationImpedance, InsulationAdmittance, SemiconAdmi
 """
 $(TYPEDEF)
 
-Represent the common supertype of surface-impedance formulas for tubular conductors.
+Represent the common supertype of the formulas of every family, with `ID` the identifier of
+the formula. Each family is a module whose `Formula{ID}` subtypes it.
 """
-abstract type AbstractInternalImpedance <: AbstractFormulation end
-"""
-$(TYPEDEF)
-
-Represent the common supertype of magnetic series-impedance formulas across annular
-dielectrics.
-"""
-abstract type AbstractInsulationImpedance <: AbstractFormulation end
-"""
-$(TYPEDEF)
-
-Represent the common supertype of admittivity laws for insulator layers.
-"""
-abstract type AbstractInsulationAdmittance <: AbstractFormulation end
-"""
-$(TYPEDEF)
-
-Represent the common supertype of admittivity laws for semicon layers.
-"""
-abstract type AbstractSemiconAdmittance <: AbstractFormulation end
-"""
-$(TYPEDEF)
-
-Represent the common supertype of earth-return impedance and potential-coefficient formulas.
-"""
-abstract type AbstractEarthReturn <: AbstractFormulation end
-"""
-$(TYPEDEF)
-
-Represent the common supertype of formulas for potential coefficients inside cables.
-"""
-abstract type AbstractShunt <: AbstractFormulation end
-"""
-$(TYPEDEF)
-
-Represent the common supertype of temperature laws for conductor resistivity.
-"""
-abstract type AbstractResistivity <: AbstractFormulation end
-"""
-$(TYPEDEF)
-
-Represent the common supertype of the laws of the properties of an earth layer.
-"""
-abstract type AbstractEarthProperties <: AbstractFormulation end
+abstract type AbstractFormula{ID} <: AbstractFormulation end
 
 """
     admittivity(formulation, material, f, θ)
@@ -347,8 +303,8 @@ include("problem.jl")
 include("input.jl")
 include("integral.jl")
 include("reductions/reductions.jl")
-include("internalimpedance/InternalImpedance.jl")
 include("insulationimpedance/InsulationImpedance.jl")
+include("internalimpedance/InternalImpedance.jl")
 include("insulationadmittance/InsulationAdmittance.jl")
 include("semiconadmittance/SemiconAdmittance.jl")
 include("earthreturn/EarthReturn.jl")
@@ -366,22 +322,14 @@ include("assembly.jl")
 include("modal.jl")
 include("eigentracking.jl")
 
-# The fallbacks of a formula take the formula families. A formulation has methods of its own,
-# and one called in the form of a formula throws.
-function evaluate!(
-        ::Union{AbstractInternalImpedance, AbstractInsulationImpedance,
-            AbstractInsulationAdmittance, AbstractSemiconAdmittance, AbstractEarthReturn,
-            AbstractShunt, AbstractResistivity, AbstractEarthProperties,
-            EquivalentEarth.Formula, Modes.Formula},
-        buffers, cables, ::NamedTuple, s)
-    return buffers
-end
+# The fallbacks of a formula. A formulation has methods of its own.
+evaluate!(::AbstractFormula, buffers, cables, ::NamedTuple, s) = buffers
 
 """
     initialize_buffers(formula, cables, buffers)
 
 Add the preallocated arrays of a formula to `buffers` once, before the loop over
-frequencies. For a formula without arrays of its own, the method on the formula families
+frequencies. For a formula without arrays of its own, the method on [`AbstractFormula`](@ref)
 returns `buffers` unchanged. For a formula with arrays of its own, its method returns
 `buffers` merged with its block under its identifier, with the `integral` block of a
 [`SommerfeldIntegral`](@ref), or with both.
@@ -397,13 +345,6 @@ returns `buffers` unchanged. For a formula with arrays of its own, its method re
 
 - `buffers`.
 """
-function initialize_buffers(
-        ::Union{AbstractInternalImpedance, AbstractInsulationImpedance,
-            AbstractInsulationAdmittance, AbstractSemiconAdmittance, AbstractEarthReturn,
-            AbstractShunt, AbstractResistivity, AbstractEarthProperties,
-            EquivalentEarth.Formula, Modes.Formula},
-        cables, buffers)
-    return buffers
-end
+initialize_buffers(::AbstractFormula, cables, buffers) = buffers
 
 end

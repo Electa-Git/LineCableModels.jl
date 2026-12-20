@@ -23,8 +23,8 @@ module Modes
 
 using DocStringExtensions: TYPEDEF, TYPEDFIELDS, TYPEDSIGNATURES
 import ...Commons: defaults, validate
-using ...Commons: AbstractFormulation, FormulationOptions
-using ..Engine: ε₀, μ₀
+using ...Commons: FormulationOptions
+using ..Engine: AbstractFormula, ε₀, μ₀
 using LinearAlgebra: Diagonal, Eigen, I, diag, eigen, issuccess, lu, norm, opnorm, pinv, svd
 
 export Formula, FORMULAS
@@ -39,7 +39,7 @@ A formula of the modes, its identifier the type parameter `ID`.
 
 $(TYPEDFIELDS)
 """
-struct Formula{ID, O <: FormulationOptions} <: AbstractFormulation
+struct Formula{ID, O <: FormulationOptions} <: AbstractFormula{ID}
     "Options of the formula."
     options::O
     function Formula{ID}(options::O) where {ID, O <: FormulationOptions{Formula{ID}}}

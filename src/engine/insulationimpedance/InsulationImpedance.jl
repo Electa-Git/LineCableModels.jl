@@ -3,7 +3,7 @@
 
 Compute the magnetic term of the series impedance across an annular dielectric layer. Above
 order 0, the layer is represented at each order ``n`` by a loaded line, the method defined
-for `AbstractInsulationImpedance` and common to the formulas of the family. The equations of
+for `Formula` and common to the formulas of the family. The equations of
 the formula `:id` and its callables are documented in the docstring of `Formula(Val(:id))`.
 """
 module InsulationImpedance
@@ -11,7 +11,7 @@ module InsulationImpedance
 using DocStringExtensions: TYPEDEF, TYPEDFIELDS, TYPEDSIGNATURES
 import ...Commons: defaults, validate
 using ...Commons: FormulationOptions
-using ..Engine: AbstractInsulationImpedance
+using ..Engine: AbstractFormula
 
 export Formula, FORMULAS
 
@@ -27,7 +27,7 @@ identifier. Formulas of one identifier are equal when their options are equal.
 
 $(TYPEDFIELDS)
 """
-struct Formula{ID, O <: FormulationOptions} <: AbstractInsulationImpedance
+struct Formula{ID, O <: FormulationOptions} <: AbstractFormula{ID}
     "Options of the formula."
     options::O
     function Formula{ID}(options::O) where {ID, O <: FormulationOptions{Formula{ID}}}

@@ -20,7 +20,7 @@ struct CoaxialFormulation{
     R <: Resistivity.Formula,
     P <: EarthProperties.Formula,
     E <: EquivalentEarth.Formula,
-    L <: Tuple{Vararg{AbstractFormulation}},
+    L <: Tuple{Vararg{AbstractFormula}},
     O <: FormulationOptions
 } <: AbstractFormulation
     "Formula for the surface impedances of each equivalent conductor."
@@ -254,7 +254,7 @@ struct FEM{
     R <: Resistivity.Formula,
     P <: EarthProperties.Formula,
     E <: EquivalentEarth.Formula,
-    L <: Tuple{Vararg{AbstractFormulation}},
+    L <: Tuple{Vararg{AbstractFormula}},
     O <: FormulationOptions
 } <: AbstractFormulation
     "Admittivity law for insulator layers."
@@ -553,15 +553,8 @@ function validate(presented::NamedTuple, formulation::Union{CoaxialFormulation, 
     return presented
 end
 
-# A formula's identifier, its type's parameter, in every family.
-function Base.nameof(::Union{
-        InternalImpedance.Formula{ID}, InsulationImpedance.Formula{ID},
-        InsulationAdmittance.Formula{ID}, SemiconAdmittance.Formula{ID},
-        EarthReturn.Formula{ID}, Shunt.Formula{ID}, Resistivity.Formula{ID},
-        EarthProperties.Formula{ID}, EquivalentEarth.Formula{ID},
-        Modes.Formula{ID}}) where {ID}
-    return ID
-end
+# A formula's identifier, its type's parameter.
+Base.nameof(::AbstractFormula{ID}) where {ID} = ID
 
 # A formula declares its options, and an identifier of a family without a formula has none.
 # The family is the module of the formula's type.

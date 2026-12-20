@@ -16,8 +16,8 @@ module EquivalentEarth
 
 using DocStringExtensions: TYPEDEF, TYPEDFIELDS, TYPEDSIGNATURES
 import ...Commons: defaults, validate
-using ...Commons: AbstractFormulation, FormulationOptions, nominal
-using ..Engine: EarthProperties, Medium, admittivity, ε₀, μ₀
+using ...Commons: FormulationOptions, nominal
+using ..Engine: AbstractFormula, EarthProperties, Medium, admittivity, ε₀, μ₀
 import ..Engine: domain
 using ...Earth: EarthLayer, EarthModel
 using IntervalSets: (..)
@@ -36,7 +36,7 @@ of one identifier are equal when their options are equal.
 
 $(TYPEDFIELDS)
 """
-struct Formula{ID, O <: FormulationOptions} <: AbstractFormulation
+struct Formula{ID, O <: FormulationOptions} <: AbstractFormula{ID}
     "Options of the formula."
     options::O
     function Formula{ID}(options::O) where {ID, O <: FormulationOptions{Formula{ID}}}

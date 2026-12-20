@@ -509,18 +509,15 @@ end
         coaxial = CoaxialFormulation()
         presented = keys(merge(Engine.domain(reference, coaxial.options),
             Engine.domain(coaxial_input(reference), reference)))
-        for family in (Engine.InternalImpedance, Engine.InsulationImpedance,
-                Engine.InsulationAdmittance, Engine.SemiconAdmittance, Engine.EarthReturn,
-                Engine.Shunt, Engine.Resistivity, Engine.EarthProperties,
-                Engine.EquivalentEarth),
+        # The families of the slots, read from the formulas of the formulation.
+        for family in unique(map(parentmodule ∘ typeof, coaxial.formulas)),
             id in family.FORMULAS
 
             @test keys(Engine.domain(family.Formula(Val(id)))) ⊆ presented
         end
-        presented = keys(Engine.domain(reference, FEM().options))
-        for family in (Engine.InsulationAdmittance, Engine.SemiconAdmittance,
-                Engine.Resistivity, Engine.EarthProperties, Engine.EquivalentEarth),
-            id in family.FORMULAS
+        fem = FEM()
+        presented = keys(Engine.domain(reference, fem.options))
+        for family in unique(map(parentmodule ∘ typeof, fem.formulas)), id in family.FORMULAS
 
             @test keys(Engine.domain(family.Formula(Val(id)))) ⊆ presented
         end

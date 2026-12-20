@@ -9,7 +9,7 @@ module SemiconAdmittance
 using DocStringExtensions: TYPEDEF, TYPEDFIELDS, TYPEDSIGNATURES
 import ...Commons: defaults
 using ...Commons: FormulationOptions
-using ..Engine: AbstractSemiconAdmittance
+using ..Engine: AbstractFormula
 using ..Engine: ε₀
 using ...Materials: Material
 
@@ -27,7 +27,7 @@ identifier. Formulas of one identifier are equal when their options are equal.
 
 $(TYPEDFIELDS)
 """
-struct Formula{ID, O <: FormulationOptions} <: AbstractSemiconAdmittance
+struct Formula{ID, O <: FormulationOptions} <: AbstractFormula{ID}
     "Options of the formula."
     options::O
     function Formula{ID}(options::O) where {ID, O <: FormulationOptions{Formula{ID}}}
