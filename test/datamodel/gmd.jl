@@ -55,6 +55,30 @@ using LineCableModels.DataModel: ArcPolygon, gmr
         end
     end
 
+    @testset "Thin rectangle own term" begin
+        # Compare log g and its derivative in the height with Maxwell, §692 (6), at 256 bits.
+        # On Julia 1.12.7, x86_64 Linux, with ForwardDiff 1.4.8, log g was within 1.7 ulp, and
+        # the derivative within 181 ulp, 4e-14 relative, at 1000:1, where the double contour of
+        # the rectangle with itself gave 5.1e-7.
+        w = 10e-3
+        for h in (w, w / 10, w / 100, w / 1000)
+            rectangle = Rectangular(w, ForwardDiff.Dual(h, 1.0))
+            expected = setprecision(BigFloat, 256) do
+                let w = BigFloat(w), h = ForwardDiff.Dual(BigFloat(h), one(BigFloat))
+                    log(hypot(w, h)) - w^2 / (12h^2) * log1p(h^2 / w^2) -
+                    h^2 / (12w^2) * log1p(w^2 / h^2) + 2w / (3h) * atan(h / w) +
+                    2h / (3w) * atan(w / h) - 25 / 12
+                end
+            end
+            g = log(gmd(rectangle, rectangle))
+            @test abs(BigFloat(ForwardDiff.value(g)) - ForwardDiff.value(expected)) <=
+                  2eps(abs(ForwardDiff.value(g)))
+            @test abs(BigFloat(only(ForwardDiff.partials(g))) -
+                      only(ForwardDiff.partials(expected))) <=
+                  1e-12 * abs(only(ForwardDiff.partials(expected)))
+        end
+    end
+
     @testset "a region in the bore of a tube sees the constant potential of the bore" begin
         # The mean of log r over the wall from a to b, however near the center of the bore
         # the region lies. On Julia 1.12.7, x86_64 Linux, the gaps were 0.

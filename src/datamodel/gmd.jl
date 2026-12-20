@@ -139,6 +139,29 @@ function integrate(
 end
 
 """
+    integrate(integral::LogEnergyIntegral, section, buffers)
+
+Return the logarithmic energy of a rectangle of sides ``w`` and ``h`` \\[m\\] with itself,
+by Maxwell, §692 (6) [maxwell1881treatise](@cite):
+
+```math
+-I = \\log\\sqrt{w^2+h^2} - \\frac{w^2}{12h^2}\\log\\Bigl(1+\\frac{h^2}{w^2}\\Bigr)
+- \\frac{h^2}{12w^2}\\log\\Bigl(1+\\frac{w^2}{h^2}\\Bigr) + \\frac{2w}{3h}\\arctan\\frac{h}{w}
++ \\frac{2h}{3w}\\arctan\\frac{w}{h} - \\frac{25}{12},
+```
+
+each logarithm of one plus a ratio taken by `log1p`, which keeps the digits of a thin
+rectangle. Of two rectangles, the term is that of their contours.
+"""
+function integrate(I::LogEnergyIntegral{<:Rectangular, <:Rectangular}, section, (a, b))
+    I.A === I.B || return integrate(LogEnergyIntegral(a.C, b.C), section, (a, b))
+    w, h = I.A.w, I.A.h
+    return -(log(hypot(w, h)) - w^2 / (12h^2) * log1p(h^2 / w^2) -
+             h^2 / (12w^2) * log1p(w^2 / h^2) + 2w / (3h) * atan(h / w) +
+             2h / (3w) * atan(w / h) - 25 / 12)
+end
+
+"""
 $(TYPEDSIGNATURES)
 
 Return the internal term ``δ = \\log b - \\log g`` \\[dimensionless\\] of the region `S` with
