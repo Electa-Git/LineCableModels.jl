@@ -20,20 +20,21 @@
             Val(id); integral = (rtol = 0.0,))
     end
     buffers = Engine.initialize_buffers(Engine.SommerfeldIntegral, Val(:quad), Float64, (;))
-    # On the real axis the path is the identity, and the test gives the breakpoints. With zero
-    # wavenumbers the term a₁ / a₁ over a unit height is exp(-λ).
+    # On the real axis the path is the identity. With zero wavenumbers the term a₁ / a₁ over a
+    # unit height is exp(-λ).
     still = (complex(0.0), complex(0.0))
     unit = ((n = (1, 0), d = ((1, 0),), h = (1.0, 0.0)),)
     axis = (complex(0.0), complex(1.0))
-    decay = Engine.SommerfeldIntegral(still, 0.0, unit, axis, (), (), (0.5, 2.0))
+    decay = Engine.SommerfeldIntegral(still, 0.0, unit, axis)
     value, estimate = integrate(decay, section.method, section, buffers)
     @test isapprox(value, 1; rtol = 1e-8)
     @test estimate <= 1e-8 * abs(value)
     @test_logs (:warn, r"estimated error above the requested tolerance") integrate(
-        Engine.SommerfeldIntegral(still, 0.0, unit, axis, (), (), ()),
-        section.method, select(integrate => :quad, (rtol = 1e-15, maxevals = 10)), buffers)
-    @test_throws DomainError integrate(
-        Engine.SommerfeldIntegral(still, 0.0, unit, axis, (), (), (-1.0,)),
+        decay, section.method, select(integrate => :quad, (rtol = 1e-15, maxevals = 10)),
+        buffers)
+    # Along the negative real axis the geometric weight grows.
+    @test_throws "does not decay along the leg from the knee" integrate(
+        Engine.SommerfeldIntegral(still, 0.0, unit, (complex(0.0), complex(-1.0))),
         section.method, section, buffers)
 
     # Along the path, the geometric factor of a buried and of an overhead pair integrates to
@@ -45,8 +46,7 @@
     for (height, separation) in ((2.0, 1.0), (11.0, 1.0))
         laid = Engine.SommerfeldIntegral(
             wavenumbers, separation, (n = (1, 0), d = ((1, 0),), h = (height, 0.0)))
-        factor = Engine.SommerfeldIntegral(still, separation, laid.terms, laid.path,
-            laid.branch_points, laid.poles, laid.breakpoints)
+        factor = Engine.SommerfeldIntegral(still, separation, laid.terms, laid.path)
         @test 0 < angle(last(factor.path)) <= π / 6
         @test height * cos(angle(last(factor.path))) -
               separation * sin(angle(last(factor.path))) > 0
@@ -56,8 +56,7 @@
         knee, step = cis(1.1) / height, cis(0.2) / height
         @test isapprox(
             first(integrate(
-                Engine.SommerfeldIntegral(still, separation, laid.terms, (knee, step),
-                    laid.branch_points, laid.poles, laid.breakpoints),
+                Engine.SommerfeldIntegral(still, separation, laid.terms, (knee, step)),
                 tight.method, tight, buffers)),
             height / (height^2 + separation^2); rtol = 1e-12)
     end
@@ -73,8 +72,7 @@
     @test angle(-im * principal) < angle(last(ray.path)) < angle(im * κ₁)
     straight = first(integrate(ray, tight.method, tight, buffers))
     bent = Engine.SommerfeldIntegral((κ₁, principal), 1.0, ray.terms,
-        (5.0 * cis(deg2rad(68.0)), 40.0 * cis(deg2rad(20.0))),
-        ray.branch_points, ray.poles, ray.breakpoints)
+        (5.0 * cis(deg2rad(68.0)), 40.0 * cis(deg2rad(20.0))))
     @test isapprox(first(integrate(bent, tight.method, tight, buffers)), straight; rtol = 1e-10)
     # A wavenumber of the second medium off its principal root brings −jκ₂ into the first
     # quadrant. While jκ₁ lies above −jκ₂ a ray passes between them, and a path with a knee
@@ -86,8 +84,7 @@
     @test isapprox(
         first(integrate(
             Engine.SommerfeldIntegral((κ₁, κ₂), 1.0, between.terms,
-                (5.0 * cis(deg2rad(68.0)), 40.0 * cis(deg2rad(20.0))),
-                between.branch_points, between.poles, between.breakpoints),
+                (5.0 * cis(deg2rad(68.0)), 40.0 * cis(deg2rad(20.0)))),
             tight.method, tight, buffers)),
         first(integrate(between, tight.method, tight, buffers)); rtol = 1e-10)
     # Once −jκ₂ lies above the direction of jκ₁ no ray does, and the path has a knee. It
@@ -102,8 +99,7 @@
     @test 2.0 * cos(angle(step)) - 1.0 * abs(sin(angle(step))) > 0
     value = first(integrate(kneed, tight.method, tight, buffers))
     other = Engine.SommerfeldIntegral((κ₁, above), 1.0, kneed.terms,
-        (3.0 * cis(deg2rad(75.0)), 40.0 * cis(deg2rad(10.0))),
-        kneed.branch_points, kneed.poles, kneed.breakpoints)
+        (3.0 * cis(deg2rad(75.0)), 40.0 * cis(deg2rad(10.0))))
     @test isapprox(first(integrate(other, tight.method, tight, buffers)), value; rtol = 1e-10)
     # The integral has two media, and a third wavenumber has no place in it.
     @test_throws MethodError Engine.SommerfeldIntegral((κ₁, κ₂, κ₂), 1.0, sum_of_roots)
@@ -133,8 +129,8 @@
     at_p = (κ₁ * sqrt(1 + p^2 / κ₁^2), p * sqrt(1 + above^2 / p^2))
     poled = Engine.SommerfeldIntegral(
         (κ₁, above), 1.0, (d = ((at_p[2], -at_p[1]),), h = (1.0, 1.0)))
-    @test isapprox(first(poled.poles), p; rtol = 1e-12)
-    @test iszero(last(poled.poles))
+    @test isapprox(first(Engine.poles((κ₁, above), poled.terms)), p; rtol = 1e-12)
+    @test iszero(last(Engine.poles((κ₁, above), poled.terms)))
     @test !iszero(first(poled.path))
     @test angle(last(poled.path)) < angle(p - first(poled.path))
     # The path passes below a pole in the first quadrant: the factor a₂(p) a₁ - a₁(p) a₂
@@ -142,18 +138,13 @@
     roots = map(k -> sqrt(complex(2.0, 0.5)^2 + k^2), wavenumbers)
     below = Engine.SommerfeldIntegral(
         wavenumbers, 1.0, (d = ((roots[2], -roots[1]),), h = (2.0, 0.0)))
-    pole = first(below.poles)
+    pole = first(Engine.poles(wavenumbers, below.terms))
     @test angle(last(below.path)) <= angle(pole) / 2
     path = last(Engine.SommerfeldIntegral(
         wavenumbers, 1.0, (d = (), h = (2.0, 0.0))).path)
     zeroed = Engine.SommerfeldIntegral(
         wavenumbers, 1.0, (d = ((1, 1),), h = (2.0, 0.0)))
     @test last(zeroed.path) == path
-    @test integrate(zeroed, section.method, section, buffers) ==
-          integrate(
-        Engine.SommerfeldIntegral(wavenumbers, 1.0, zeroed.terms, zeroed.path,
-            zeroed.branch_points, (), zeroed.breakpoints),
-        section.method, section, buffers)
     @test_throws DomainError Engine.SommerfeldIntegral(
         wavenumbers, 1.0, (d = ((1, 1),), h = (0.0, 0.0)))
     # After the first calls above, the constructor and the quadrature do not allocate.

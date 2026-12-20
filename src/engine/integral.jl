@@ -33,9 +33,6 @@ has the last bracket only with the key `Δh`.
 | ``\\Delta h_{kt}`` | vertical length in medium ``t`` between the two heights of the bracket \\[m\\] | key `Δh` |
 | ``w_k`` | real exponent added to that of the term \\[dimensionless\\], 0 by default | key `w` |
 | ``\\lambda_0``, ``\\zeta`` | knee and step of the path \\[1/m\\] | field `path` |
-| ``\\pm\\mathrm{j}\\kappa_t`` | branch points of the two media \\[1/m\\] | field `branch_points` |
-| ``\\lambda_p`` | poles, the zeros of the factors of the denominators \\[1/m\\] | field `poles` |
-|  | real scales of the path \\[1/m\\] | field `breakpoints` |
 
 The path runs straight from the origin to its knee ``\\lambda_0``. From the knee it runs along
 ``\\lambda = \\lambda_0 + \\zeta u`` for ``u \\geq 0``. With a zero knee the path is the ray
@@ -47,13 +44,11 @@ joins ``\\kappa_t`` at the origin to ``\\lambda`` at the far end. The constructo
 checks it.
 
 `SommerfeldIntegral(κ, y, terms...)` lays the path from the coefficients. The constructor
-with every field takes the path, the branch points, the poles and the breakpoints as given.
+with every field takes the path as given.
 
 $(TYPEDFIELDS)
 """
-struct SommerfeldIntegral{
-    K <: NTuple{2, Number}, Y <: Number, T <: Tuple, C <: Number, B <: Tuple,
-    P <: Tuple, Q <: Tuple}
+struct SommerfeldIntegral{K <: NTuple{2, Number}, Y <: Number, T <: Tuple, C <: Number}
     "Wavenumber of each medium \\[1/m\\]. Its sign selects the sheet of the root of that medium."
     κ::K
     "Horizontal separation of the cosine \\[m\\]."
@@ -62,12 +57,6 @@ struct SommerfeldIntegral{
     terms::T
     "Knee λ₀ and step ζ of the path \\[1/m\\]. The path runs straight from the origin to λ₀, then along λ = λ₀ + ζ u for u ≥ 0. A zero knee makes it a ray."
     path::Tuple{C, C}
-    "Branch points of the two media \\[1/m\\]."
-    branch_points::B
-    "Poles of the integrand \\[1/m\\]. A zero entry is no pole."
-    poles::P
-    "Real scales of the path \\[1/m\\]. A zero entry is no scale."
-    breakpoints::Q
 end
 
 """
@@ -101,112 +90,132 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Evaluate a Sommerfeld integral along its path by adaptive Gauss–Kronrod quadrature with
-QuadGK. Substitute ``\\lambda = \\zeta u`` for ``u \\geq 0`` and transform ``u`` into ``t``:
-
-```math
-\\int_0^{\\infty} g(\\zeta u)\\,\\zeta\\,\\mathrm{d}u
-= \\int_0^1 \\zeta\\, g\\!\\left(\\frac{\\zeta t}{1-t}\\right)\\frac{\\mathrm{d}t}{(1-t)^2}.
-```
-
-Here ``g`` is the integrand of [`SommerfeldIntegral`](@ref) and ``\\zeta`` the step of its
-path. On a path with a knee ``\\lambda_0`` the variable ``|\\zeta| u`` is the length along the
-path. Up to ``|\\lambda_0|`` the coordinate is ``\\lambda = \\lambda_0 |\\zeta| u / |\\lambda_0|``.
-Beyond it the coordinate is ``\\lambda = \\lambda_0 + \\zeta (u - |\\lambda_0| / |\\zeta|)``. Each
-leg has its own Jacobian.
-
-The quadrature subdivides at points of the coordinate ``u``. For each nonzero breakpoint,
-the points at half, once and twice its value are added. The knee is one more point. For each
-branch point and each nonzero pole, up to five positive points are added around its
-projection on the leg from the knee. For one behind the knee the points lie around the
-nearest point of the leg to the knee.
-
-Bridge gaps by factors of four, divide points by ``|\\zeta|``, include zero and one, then
-sort and remove duplicates. Map each point ``u_b`` to ``t_b = u_b / (1 + u_b)`` in ``[0, 1)``
-and seed one segment between adjacent points. The error norm is the magnitude of the nominal
-value.
-
-The roots are those of [`a`](@ref). Along
-the leg to the knee, of direction ``\\theta_a``, the geometric weight
-``e^{-h\\lambda}\\cos(x\\lambda)`` of the constructor grows by the factor
-
-```math
-e^{\\left(x |\\sin\\theta_a| - h \\cos\\theta_a\\right) |\\lambda_0|}.
-```
-
-The method throws for a path whose factor exceeds ``\\mathrm{rtol} / \\epsilon``, the digits
-left by the relative tolerance above the machine epsilon ``\\epsilon``.
-
-In the exponent of a term, each root is evaluated in the form
-
-```math
-a_t - \\lambda = \\frac{\\kappa_t^2}{a_t + \\lambda},
-```
-
-which has no cancellation for a large ``\\lambda``. The cosine is the mean of two
-exponentials, and the mean ``J_0`` is the exponentially scaled Bessel function. The bracket
-of the key `Δh` is `-expm1` of its exponent. With the key `Δr` the mean is `i0m1` of
-``\\mathrm{j} \\Delta r \\lambda`` for a nominal ``|\\Delta r \\lambda| < 0.5``. Above, it is the
-scaled Bessel term less the term without the mean.
+Return the height ``h`` and the reach ``x`` of the geometric weight
+``e^{-h\\lambda}\\cos(x\\lambda)`` that bounds the weight of every term of a
+[`SommerfeldIntegral`](@ref). The height is the least ``\\sum_t h_{kt}`` of the terms, and the
+reach is ``y`` plus the largest radius ``r_k`` or ``\\Delta r_k``. In the complex plane the
+weight is at most ``e^{x|\\operatorname{Im}\\lambda| - h\\operatorname{Re}\\lambda}``. Nominal
+values are used.
 
 # Arguments
 
-- `integral`: Sommerfeld integral with its path.
-- `Val(:quad)`: adaptive quadrature method tag.
-- `section`: controls `rtol`, `atol`, and `maxevals` from [`defaults`](@ref).
-- `buffers`: computation arrays with the `integral` block. The method writes the points
-  into `points` of that block.
+- `y`: horizontal separation of the cosine \\[m\\].
+- `terms`: named tuples of coefficients, with the keys of [`SommerfeldIntegral`](@ref).
 
 # Returns
 
-- The integral value, in the unit of the integrand times its coordinate.
-- The estimated absolute error, in the unit of the integral value.
-
-# Notes
-
-The method warns for an estimated error above `max(atol, rtol * abs(nominal(value)))`, or a
-nonfinite estimate. The method still returns the value.
-
-# Errors
-
-- Throws `DomainError` for a negative or nonfinite breakpoint, or a nonfinite integral
-  value.
-- Throws `DomainError` for a step of the path that gives a nonfinite point.
-- Throws `DomainError` when the geometric weight grows along the leg to the knee by more than
-  ``\\mathrm{rtol} / \\epsilon``.
+- The height ``h`` \\[m\\].
+- The reach ``x`` \\[m\\].
 """
-function integrate(integral::SommerfeldIntegral, ::Val{:quad}, section::NamedTuple, buffers)
-    block = buffers.integral
-    R = eltype(block.mapped)
-    (; κ, y, terms) = integral
+function envelope(y, terms)
+    height = minimum(map(term -> nominal(sum(term.h)), terms))
+    reach = nominal(y) +
+            maximum(map(term -> nominal(max(get(term, :r, 0), get(term, :Δr, 0))), terms))
+    return height, reach
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Return the poles of the integrand of a [`SommerfeldIntegral`](@ref): the zeros of the factors
+of its denominators on the roots [`a`](@ref). For a factor ``d_1 a_1 + d_2 a_2`` with two
+nonzero coefficients and ``d_1^2 \\neq d_2^2``, the candidates are
+
+```math
+\\lambda_p = \\pm\\sqrt{\\frac{d_2^2 \\kappa_2^2 - d_1^2 \\kappa_1^2}{d_1^2 - d_2^2}}.
+```
+
+A candidate ``p`` is a pole where the factor vanishes on the roots at ``p``, within the square
+root of the machine epsilon. Each of the two candidates is tested, since ``a`` at ``-p`` is
+not always ``-a`` at ``p``. Nominal values are used.
+
+# Arguments
+
+- `κ`: the wavenumbers of the two half-spaces \\[1/m\\], in the order of the media.
+- `terms`: named tuples of coefficients, with the keys of [`SommerfeldIntegral`](@ref).
+
+# Returns
+
+- The candidates ``+\\lambda_p`` of the factors, then the candidates ``-\\lambda_p``, in
+  \\[1/m\\]. A zero entry is no pole.
+"""
+function poles(κ, terms)
+    κ₁, κ₂ = map(nominal, κ)
+    R = real(typeof(κ₁))
+    candidates = map(foldl((factors, term) -> (factors..., term.d...), terms; init = ())) do factor
+        d₁, d₂ = nominal(factor[1]), nominal(factor[2])
+        if iszero(d₁) || iszero(d₂) || d₁^2 == d₂^2
+            return (zero(κ₁), zero(κ₁))
+        end
+        λ_p = sqrt((d₂^2 * κ₂^2 - d₁^2 * κ₁^2) / (d₁^2 - d₂^2))
+        return map((λ_p, -λ_p)) do p
+            a₁, a₂ = a(p, κ₁), a(p, κ₂)
+            return abs(d₁ * a₁ + d₂ * a₂) <= sqrt(eps(R)) * (abs(d₁ * a₁) + abs(d₂ * a₂)) ?
+                   p : zero(p)
+        end
+    end
+    return (map(first, candidates)..., map(last, candidates)...)
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Write into `points` the breakpoints of the quadrature of a [`SommerfeldIntegral`](@ref), in the
+coordinate ``t = u / (1 + u)`` of [`integrate`](@ref). In ``u``, they are:
+
+- for each scale ``s``, the points ``s/2``, ``s`` and ``2s``. The scales are the
+  magnitudes ``|\\kappa_t|`` over ``|\\zeta|``; for each factor of a denominator with two
+  nonzero coefficients and ``d_1^2 \\neq d_2^2``, ``|\\kappa_2 d_2 / d_1|`` and
+  ``|\\kappa_1 d_1 / d_2|`` over ``|\\zeta|``; and the reciprocal decay of the geometric weight;
+- the knee ``u_0 = |\\lambda_0| / |\\zeta|``;
+- for each branch point ``\\pm\\mathrm{j}\\kappa_t`` and each nonzero pole ``p`` of
+  [`poles`](@ref), up to five positive points ``c + o w``, ``o \\in \\{-4, -1, 0, 1, 4\\}``,
+  around the point of the leg from the knee nearest to ``p``. With
+  ``\\omega = (p - \\lambda_0) / \\zeta``, the centre is ``c = u_0 + \\operatorname{Re}\\omega``
+  and the width ``w = |\\operatorname{Im}\\omega|``. For a ``p`` behind the knee they lie on the
+  leg to the knee: with ``\\omega = p\\, u_0 / \\lambda_0``, ``c`` is
+  ``\\operatorname{Re}\\omega`` clamped to ``[0, u_0]`` and ``w = |\\omega - c|``. The width is
+  at least ``64 \\epsilon c``;
+- zero and one.
+
+Gaps between the points are bridged by factors of four. Nominal values are used.
+
+# Arguments
+
+- `points`: vector of the breakpoints, emptied first.
+- `integral`: Sommerfeld integral with its path.
+- `decay`: decay of the geometric weight per unit of ``u`` along the leg from the knee
+  \\[dimensionless\\], positive.
+
+# Returns
+
+- `points`, sorted and unique, from 0 to 1.
+"""
+function breakpoints!(points, integral::SommerfeldIntegral, decay)
+    R = eltype(points)
+    κ₁, κ₂ = map(nominal, integral.κ)
     λ₀, ζ = integral.path
-    magnitude = R(abs(ζ))
-    rotation = ζ / magnitude
-    # The leg from the origin to the knee: its length and its direction. A ray has none.
-    knee = R(abs(λ₀))
-    turn = iszero(knee) ? rotation : λ₀ / knee
-    empty!(block.scales)
-    for scale in integral.breakpoints
-        isfinite(scale) && scale >= 0 ||
-            throw(DomainError(scale, "breakpoints must be finite nonnegative real scales"))
-        iszero(scale) || push!(block.scales, R(scale))
+    m = R(abs(ζ))
+    u₀ = R(abs(λ₀)) / m
+    empty!(points)
+    push!(points, zero(R), u₀)
+    scales = map(foldl((factors, term) -> (factors..., term.d...), integral.terms;
+        init = ())) do factor
+        d₁, d₂ = nominal(factor[1]), nominal(factor[2])
+        iszero(d₁) || iszero(d₂) || d₁^2 == d₂^2 ? (zero(R), zero(R)) :
+        (R(abs(κ₂ * d₂ / d₁)) / m, R(abs(κ₁ * d₁ / d₂)) / m)
     end
-    unique!(sort!(block.scales; alg = Base.Sort.QuickSort))
-    points = empty!(block.points)
-    push!(points, zero(R))
-    for scale in block.scales
-        append!(points, (scale / 2, scale, 2scale))
+    for s in (R(abs(κ₁)) / m, R(abs(κ₂)) / m, map(first, scales)..., map(last, scales)...,
+        inv(decay))
+        append!(points, (s / 2, s, 2s))
     end
-    iszero(knee) || push!(points, knee)
-    for location in (integral.branch_points..., integral.poles...)
-        # The points lie around the point of the leg from the knee nearest to the location.
-        # For a location behind the knee they lie on the leg to the knee.
-        projected = (location - λ₀) / rotation
-        centre = knee + R(real(projected))
-        width = R(abs(imag(projected)))
-        if !iszero(knee) && real(projected) < 0
-            centre = clamp(R(real(location / turn)), zero(R), knee)
-            width = R(abs(location - turn * centre))
+    for p in (-im * κ₁, -im * κ₂, im * κ₁, im * κ₂, poles(integral.κ, integral.terms)...)
+        ω = (p - λ₀) / ζ
+        centre, width = u₀ + R(real(ω)), R(abs(imag(ω)))
+        if real(ω) < 0 && !iszero(u₀)
+            ω = p * u₀ / λ₀
+            centre = clamp(R(real(ω)), zero(R), u₀)
+            width = R(abs(ω - centre))
         end
         centre > 0 || continue
         width = max(width, 64eps(R) * centre)
@@ -223,44 +232,102 @@ function integrate(integral::SommerfeldIntegral, ::Val{:quad}, section::NamedTup
             point *= 4
         end
     end
-    points ./= magnitude
     push!(points, one(R))
     unique!(sort!(points; alg = Base.Sort.QuickSort))
-    mapped = empty!(block.mapped)
-    push!(mapped, zero(R))
-    for point in block.points
-        isfinite(point) && point >= 0 ||
-            throw(DomainError(point, "integration points must be finite nonnegative real coordinates"))
-        push!(mapped, R(point) / (one(R) + R(point)))
-    end
-    push!(mapped, one(R))
-    unique!(sort!(mapped; alg = Base.Sort.QuickSort))
+    map!(u -> u / (one(R) + u), points, points)
+    return unique!(push!(points, one(R)))
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Evaluate a Sommerfeld integral along its path by adaptive Gauss–Kronrod quadrature with
+QuadGK. Substitute ``\\lambda = \\zeta u`` for ``u \\geq 0`` and transform ``u`` into ``t``:
+
+```math
+\\int_0^{\\infty} g(\\zeta u)\\,\\zeta\\,\\mathrm{d}u
+= \\int_0^1 \\zeta\\, g\\!\\left(\\frac{\\zeta t}{1-t}\\right)\\frac{\\mathrm{d}t}{(1-t)^2}.
+```
+
+Here ``g`` is the integrand of [`SommerfeldIntegral`](@ref) and ``\\zeta`` the step of its
+path. On a path with a knee ``\\lambda_0``, the leg to the knee is
+``\\lambda = \\lambda_0 u / u_0`` for ``u < u_0 = |\\lambda_0| / |\\zeta|``, and the leg from the
+knee is ``\\lambda = \\lambda_0 + \\zeta (u - u_0)``; ``|\\zeta| u`` is the length along the path.
+Each leg has its own Jacobian. The quadrature starts from one segment between each two
+adjacent points of [`breakpoints!`](@ref). The error norm is the magnitude of the nominal
+value.
+
+The geometric weight of [`envelope`](@ref) is at most ``e^{\\ell(\\lambda)}``, with
+``\\ell(\\lambda) = x |\\operatorname{Im}\\lambda| - h \\operatorname{Re}\\lambda``. Along the leg to
+the knee it grows by the factor ``e^{\\ell(\\lambda_0)}``, and the method throws for a factor
+above ``\\mathrm{rtol} / \\epsilon``, the digits left by the relative tolerance above the
+machine epsilon ``\\epsilon``. Along the leg from the knee it decays as
+``e^{\\ell(\\zeta) u}``, and the method throws for a nonnegative ``\\ell(\\zeta)``.
+
+In the exponent of a term, each root is evaluated in the form
+
+```math
+a_t - \\lambda = \\frac{\\kappa_t^2}{a_t + \\lambda},
+```
+
+which has no cancellation for a large ``\\lambda``. The cosine is the mean of two
+exponentials, and the mean ``M_k`` enters scaled by ``e^{-|\\operatorname{Im} \\rho\\lambda|}``,
+with ``\\rho`` its radius, whose factor joins the exponentials: ``J_0`` is the exponentially
+scaled Bessel function. The bracket of the key `Δh` is `-expm1` of its exponent. With the key
+`Δr` the mean is `i0m1` of ``\\mathrm{j} \\Delta r \\lambda`` for a nominal
+``|\\Delta r \\lambda| < 0.5``, and above it the scaled Bessel function less the scale.
+
+# Arguments
+
+- `integral`: Sommerfeld integral with its path.
+- `Val(:quad)`: adaptive quadrature method tag.
+- `section`: controls `rtol`, `atol`, and `maxevals` from [`defaults`](@ref).
+- `buffers`: computation arrays with the `integral` block. The method writes the breakpoints
+  into `points` of that block.
+
+# Returns
+
+- The integral value, in the unit of the integrand times its coordinate.
+- The estimated absolute error, in the unit of the integral value.
+
+# Notes
+
+The method warns for an estimated error above `max(atol, rtol * abs(nominal(value)))`, or a
+nonfinite estimate. The method still returns the value.
+
+# Errors
+
+- Throws `DomainError` when the geometric weight grows along the leg to the knee by more than
+  ``\\mathrm{rtol} / \\epsilon``, or does not decay along the leg from the knee.
+- Throws `DomainError` for a nonfinite integral value.
+"""
+function integrate(integral::SommerfeldIntegral, ::Val{:quad}, section::NamedTuple, buffers)
+    block = buffers.integral
+    R = eltype(block.points)
+    (; κ, y, terms) = integral
+    λ₀, ζ = integral.path
+    height, reach = map(R, envelope(y, terms))
+    rise = reach * abs(imag(λ₀)) - height * real(λ₀)
+    rise <= log(max(section.rtol, eps(R)) / eps(R)) || throw(DomainError(rise,
+        "the geometric weight grows along the leg to the knee by more than the tolerance leaves"))
+    decay = height * real(ζ) - reach * abs(imag(ζ))
+    decay > 0 || throw(DomainError(decay,
+        "the geometric weight does not decay along the leg from the knee"))
+    points = breakpoints!(block.points, integral, decay)
     seeds = empty!(block.seeds)
-    sample = block.prototype
-    for i in 1:(length(mapped) - 1)
-        quadgk(_ -> sample, mapped[i], mapped[i + 1];
-            segbuf = block.seed, norm = z -> abs(nominal(z)))
-        append!(seeds, block.seed)
+    for i in 1:(length(points) - 1)
+        push!(seeds, Segment(points[i], points[i + 1]))
     end
     κ² = map(k -> k^2, κ)
-    # Along the leg to the knee the geometric weight grows by e^rise. The digits it takes are
-    # those that the relative tolerance leaves above the precision.
-    height = R(minimum(map(term -> nominal(sum(term.h)), terms)))
-    reach = R(nominal(y) +
-              maximum(map(term -> nominal(max(get(term, :r, 0), get(term, :Δr, 0))), terms)))
-    rise = (reach * abs(imag(turn)) - height * real(turn)) * knee
-    rise > log(max(section.rtol, eps(R)) / eps(R)) && throw(DomainError(rise,
-        "the geometric weight grows along the leg to the knee by more than the tolerance leaves"))
-    # The knee in the coordinate u. A ray is on the leg from the knee everywhere.
-    bend = knee / magnitude
+    u₀ = R(abs(λ₀)) / R(abs(ζ))
     value,
     estimate = quadgk(
         t -> begin
             scale = inv(one(R) - t)
             u = t * scale
-            λ = u < bend ? turn * (magnitude * u) : λ₀ + ζ * (u - bend)
+            λ, dλ = u < u₀ ? (λ₀ * (u / u₀), λ₀ / u₀) : (λ₀ + ζ * (u - u₀), ζ)
             a₁, a₂ = a(λ, κ[1]), a(λ, κ[2])
-            (u < bend ? turn * magnitude : ζ) *
+            dλ *
             sum(map(terms) do term
                 n, Δh, h = get(term, :n, ()), get(term, :Δh, ()), term.h
                 amplitude = get(term, :c, 1) *
@@ -274,28 +341,21 @@ function integrate(integral::SommerfeldIntegral, ::Val{:quad}, section::NamedTup
                            (iszero(h[2]) || iszero(κ²[2]) ? zero(λ) :
                             h[2] * κ²[2] / (a₂ + λ))
                 H = h[1] + h[2]
-                r, Δr = get(term, :r, 0), get(term, :Δr, ())
-                if !isempty(Δr)
-                    growth = abs(imag(Δr * λ))
-                    plain = (exp(exponent - (H + im * y) * λ) +
-                             exp(exponent - (H - im * y) * λ)) / 2
-                    abs(nominal(Δr * λ)) < 0.5 &&
-                        return amplitude * plain * i0m1(im * (Δr * λ))
-                    weight = (exp(exponent - (H + im * y) * λ + growth) +
-                              exp(exponent - (H - im * y) * λ + growth)) / 2
-                    return amplitude *
-                           ((iszero(abs(nominal(weight))) ? zero(weight) :
-                             weight * besseljx(0, Δr * λ)) - plain)
+                z = get(term, :Δr, get(term, :r, 0)) * λ
+                g = abs(imag(z))
+                weight = (exp(exponent - (H + im * y) * λ + g) +
+                          exp(exponent - (H - im * y) * λ + g)) / 2
+                mean = if iszero(abs(nominal(weight))) ||
+                              !(haskey(term, :r) || haskey(term, :Δr))
+                    one(weight)
+                elseif !haskey(term, :Δr)
+                    besseljx(0, z)
+                elseif abs(nominal(z)) < 0.5
+                    i0m1(im * z) * exp(-g)
+                else
+                    besseljx(0, z) - exp(-g)
                 end
-                if iszero(r)
-                    return amplitude * (exp(exponent - (H + im * y) * λ) +
-                            exp(exponent - (H - im * y) * λ)) / 2
-                end
-                growth = abs(imag(r * λ))
-                weight = (exp(exponent - (H + im * y) * λ + growth) +
-                          exp(exponent - (H - im * y) * λ + growth)) / 2
-                return iszero(abs(nominal(weight))) ? amplitude * weight :
-                       amplitude * weight * besseljx(0, r * λ)
+                return amplitude * weight * mean
             end) * scale^2
         end, zero(R),
         one(R); rtol = section.rtol, atol = section.atol,
@@ -420,8 +480,8 @@ integrand values use `Complex{T}`.
 
 # Returns
 
-- `buffers` extended with the `integral` block. It holds breakpoint and scale vectors plus
-  mapped points, QuadGK segment arrays, and a zero prototype.
+- `buffers` extended with the `integral` block. It holds the vector of the breakpoints, the
+  segments that QuadGK subdivides, and the segments that it starts from.
 """
 function initialize_buffers(
         ::Type{SommerfeldIntegral}, ::Val{:quad}, ::Type{T}, buffers) where {T}
@@ -429,12 +489,8 @@ function initialize_buffers(
     return merge(buffers,
         (integral = (
             points = sizehint!(R[], 128),
-            scales = sizehint!(R[], 16),
             segments = alloc_segbuf(R, Complex{T}, R; size = 128),
-            seeds = alloc_segbuf(R, Complex{T}, R; size = 128),
-            seed = alloc_segbuf(R, Complex{T}, R; size = 1),
-            prototype = zero(Complex{T}),
-            mapped = sizehint!(R[], 128)),))
+            seeds = sizehint!(Segment{R, Nothing, Nothing}[], 128)),))
 end
 
 """
@@ -483,8 +539,7 @@ R = \\max\\!\\left(\\max_t |\\kappa_t|,\\frac{1}{h}\\right), \\qquad
 h\\cos\\theta-x|\\sin\\theta| > 0.
 ```
 
-Here ``h`` is the least ``\\sum_t h_{kt}`` of the terms, and ``x`` is ``y`` plus the largest
-``r_k``. The angle is
+Here ``h`` and ``x`` are the height and the reach of [`envelope`](@ref). The angle is
 
 ```math
 \\theta = \\min\\left(\\frac{\\pi}{6},
@@ -493,8 +548,8 @@ Here ``h`` is the least ``\\sum_t h_{kt}`` of the terms, and ``x`` is ``y`` plus
 ```
 
 where ``\\epsilon`` is the machine epsilon of the coordinate type and ``p`` runs over the
-branch points and the poles in the open first quadrant. With these choices, the geometric
-weight ``e^{-h\\lambda}\\cos(x\\lambda)`` decays along the path.
+branch points and the poles of [`poles`](@ref) in the open first quadrant. With these
+choices, the geometric weight ``e^{-h\\lambda}\\cos(x\\lambda)`` decays along the path.
 
 The path lies between the branch points ``\\lambda_1 = \\mathrm{j}\\kappa_1`` of the first medium
 and ``\\lambda_2 = -\\mathrm{j}\\kappa_2`` of the second. It passes below ``\\lambda_1`` and above
@@ -529,21 +584,6 @@ the knee.
 
 The roots on the path are those of [`a`](@ref). The path crosses each circle
 ``|\\lambda| = |\\kappa_t|`` only where ``\\operatorname{Re}(\\lambda / \\kappa_t) \\geq 0``.
-
-The branch points are ``\\pm\\mathrm{j}\\kappa_t`` of the two media. For a factor
-``d_1 a_1 + d_2 a_2`` of a denominator with two nonzero coefficients and
-``d_1^2 \\neq d_2^2``, the candidates are
-
-```math
-\\lambda_p = \\pm\\sqrt{\\frac{d_2^2 \\kappa_2^2 - d_1^2 \\kappa_1^2}{d_1^2 - d_2^2}}.
-```
-
-A candidate ``p`` is a pole where the factor vanishes on the roots [`a`](@ref) at ``p``. Each
-of the two candidates is tested.
-
-The scales of such a factor are ``|\\kappa_2 d_2 / d_1|`` and ``|\\kappa_1 d_1 / d_2|``. For
-any other factor these entries are zero. The breakpoints are the magnitudes ``|\\kappa_t|``
-and the scales of the factors. The reciprocal geometric decay is one more breakpoint.
 Nominal values are used in the choices of the path.
 
 # Arguments
@@ -554,12 +594,11 @@ Nominal values are used in the choices of the path.
 
 # Returns
 
-- The integral with its path, branch points, poles and breakpoints, all in \\[1/m\\].
+- The integral with its path, in \\[1/m\\].
 
 # Errors
 
 - Throws `DomainError` when neither a ray nor a path with a knee lies between the limits.
-- Throws `DomainError` when the geometric weight does not decay along the path.
 - Throws `DomainError` when the path crosses a circle ``|\\lambda| = |\\kappa_t|`` where
   ``\\operatorname{Re}(\\lambda / \\kappa_t) < 0``.
 """
@@ -567,63 +606,35 @@ function SommerfeldIntegral(
         κ::NTuple{2, Number}, y::Number, terms::Vararg{NamedTuple, N}) where {N}
     κ₁, κ₂ = map(nominal, κ)
     R = real(typeof(κ₁))
-    height = R(minimum(map(term -> nominal(sum(term.h)), terms)))
-    reach = R(nominal(y) +
-              maximum(map(term -> nominal(max(get(term, :r, 0), get(term, :Δr, 0))), terms)))
-    # A factor of a denominator gives λ_p where it vanishes at λ_p, then where it vanishes at
-    # −λ_p, on the roots that `integrate` writes. It also gives its two scales.
-    singular = map(foldl((factors, term) -> (factors..., term.d...), terms; init = ())) do factor
-        d₁, d₂ = nominal(factor[1]), nominal(factor[2])
-        if iszero(d₁) || iszero(d₂) || d₁^2 == d₂^2
-            return (zero(κ₁), zero(κ₁), zero(R), zero(R))
-        end
-        λ_p = sqrt((d₂^2 * κ₂^2 - d₁^2 * κ₁^2) / (d₁^2 - d₂^2))
-        # Each candidate has its own test, since `a` at −λ_p is not always −`a` at λ_p.
-        kept = map((λ_p, -λ_p)) do p
-            a₁, a₂ = a(p, κ₁), a(p, κ₂)
-            return abs(d₁ * a₁ + d₂ * a₂) <= sqrt(eps(R)) * (abs(d₁ * a₁) + abs(d₂ * a₂)) ?
-                   λ_p : zero(λ_p)
-        end
-        return (kept..., R(abs(κ₂ * d₂ / d₁)), R(abs(κ₁ * d₁ / d₂)))
-    end
-    branch_points = (-im * κ₁, -im * κ₂, im * κ₁, im * κ₂)
-    poles = (map(first, singular)..., map(x -> -x[2], singular)...)
-    θ = min(R(π) / 6, atan(height / (2max(reach, eps(R)))))
-    for location in (branch_points..., poles...)
-        real(location) > 0 && imag(location) > 0 || continue
-        θ = min(θ, atan(imag(location), real(location)) / 2)
-    end
-    # The geometric weight limits the angle of a ray, and so do the branch points and the poles.
-    geometric = R(9) / 10 * atan(height / max(reach, eps(R)))
-    upper = geometric
-    lower = -upper
+    height, reach = map(R, envelope(y, terms))
+    # The points that the path passes above and below, in the right half-plane. A zero entry
+    # is no point.
     λ₁, λ₂ = im * κ₁, -im * κ₂
-    real(λ₁) > 0 && (upper = min(upper, R(angle(λ₁))))
-    real(λ₁) < 0 && (lower = max(lower, R(angle(-λ₁))))
-    real(λ₂) > 0 && (lower = max(lower, R(angle(λ₂))))
-    real(λ₂) < 0 && (upper = min(upper, R(angle(-λ₂))))
-    for p in poles
-        real(p) > 0 && imag(p) > 0 && (upper = min(upper, R(angle(p))))
-    end
+    above = (real(λ₁) < 0 ? -λ₁ : zero(λ₁), real(λ₂) > 0 ? λ₂ : zero(λ₂))
+    below = (real(λ₁) > 0 ? λ₁ : zero(λ₁), real(λ₂) < 0 ? -λ₂ : zero(λ₂),
+        map(p -> real(p) > 0 && imag(p) > 0 ? p : zero(p), poles(κ, terms))...)
+    # The geometric weight limits the angle of a ray, and so do the points.
+    geometric = R(9) / 10 * atan(height / max(reach, eps(R)))
+    upper = min(geometric, minimum(p -> iszero(p) ? R(Inf) : R(angle(p)), below))
+    lower = max(-geometric, maximum(p -> iszero(p) ? R(-Inf) : R(angle(p)), above))
+    steepest = min(R(π) / 6, atan(height / (2max(reach, eps(R)))))
+    θ = min(steepest,
+        minimum(p -> imag(p) > 0 ? R(angle(p)) / 2 : R(Inf), (above..., below...)))
     magnitude = max(R(abs(κ₁)), R(abs(κ₂)), inv(height))
     λ₀ = zero(magnitude * cis(θ))
     if upper > lower
         lower < θ < upper || (θ = lower + (upper - lower) / 2)
     else
-        # No ray lies between the limits: a path with a knee. A zero entry is no point.
-        above = (real(λ₁) < 0 ? -λ₁ : zero(λ₁), real(λ₂) > 0 ? λ₂ : zero(λ₂))
-        below = (real(λ₁) > 0 ? λ₁ : zero(λ₁), real(λ₂) < 0 ? -λ₂ : zero(λ₂),
-            map(p -> real(p) > 0 && imag(p) > 0 ? p : zero(p), poles)...)
+        # No ray lies between the limits: a path with a knee.
         inner = maximum(p -> R(abs(p)), above)
         iszero(inner) && throw(DomainError((lower, upper),
             "no spectral ray lies between the branch points"))
-        θa = (max(maximum(p -> iszero(p) ? zero(R) : R(angle(p)), above), zero(R)) +
-              R(π) / 2) / 2
+        θa = (maximum(p -> max(R(angle(p)), zero(R)), above) + R(π) / 2) / 2
         outer = minimum(p -> iszero(p) || angle(p) > θa ? R(Inf) : R(abs(p)), below)
         λ₀ = (isfinite(outer) ? sqrt(inner * outer) : 4inner) * cis(θa)
         abs(λ₀) > inner || throw(DomainError((inner, outer),
             "no knee of the spectral path lies between the branch points"))
-        θ = min(R(π) / 6, atan(height / (2max(reach, eps(R)))), R(99) / 100 * geometric)
+        θ = min(steepest, R(99) / 100 * geometric)
         for p in below
             iszero(p) && continue
             φ = R(angle(p - λ₀))
@@ -649,10 +660,5 @@ function SommerfeldIntegral(
          s₋ >= 0 && real((λ₀ + cis(θ) * s₋) * conj(k)) < 0) && throw(DomainError((k, θ),
             "the leg from the knee crosses the circle |λ| = |κ| where the roots of the disk and of the far end differ"))
     end
-    decay = height * cos(θ) - reach * abs(sin(θ))
-    decay > 0 ||
-        throw(DomainError(θ, "spectral contour has a growing geometric weight"))
-    return SommerfeldIntegral(κ, y, terms, (λ₀, magnitude * cis(θ)), branch_points, poles,
-        (R(abs(κ₁)), R(abs(κ₂)), map(x -> x[3], singular)..., map(last, singular)...,
-            inv(decay)))
+    return SommerfeldIntegral(κ, y, terms, (λ₀, magnitude * cis(θ)))
 end

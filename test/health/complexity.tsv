@@ -1,5 +1,4 @@
-cognitive	65	SommerfeldIntegral	src/engine/integral.jl
-cognitive	64	integrate	src/engine/integral.jl
+cognitive	48	SommerfeldIntegral	src/engine/integral.jl
 cognitive	46	compartments	ext/LineCableModelsGmshExt/geometry.jl
 cognitive	43	cut!	ext/LineCableModelsGmshExt/geometry.jl
 cognitive	41	make_geometry	ext/LineCableModelsGmshExt/geometry.jl
@@ -7,6 +6,7 @@ cognitive	39	Base.run	ext/LineCableModelsGmshExt/mesh.jl
 cognitive	38	Formula	src/engine/modes/vieira2026.jl
 cognitive	34	walk!	ext/LineCableModelsGmshExt/geometry.jl
 cognitive	34	post_process!	ext/LineCableModelsGmshExt/getdp.jl
+cognitive	32	integrate	src/engine/integral.jl
 cognitive	31	draw	ext/LineCableModelsGmshExt/geometry.jl
 cognitive	30	cut!	ext/LineCableModelsGmshExt/geometry.jl
 cognitive	29	Formula	src/engine/modes/fan2009.jl
@@ -27,9 +27,9 @@ cognitive	18	modal!	src/engine/earthreturn/martins2026.jl
 cognitive	17	build	ext/LineCableModelsGmshExt/geometry.jl
 cognitive	17	compact	src/datamodel/compaction.jl
 cognitive	17	validate	src/engine/result.jl
-cyclomatic	44	SommerfeldIntegral	src/engine/integral.jl
-cyclomatic	38	integrate	src/engine/integral.jl
+cognitive	16	breakpoints!	src/engine/integral.jl
 cyclomatic	32	compartments	ext/LineCableModelsGmshExt/geometry.jl
+cyclomatic	31	SommerfeldIntegral	src/engine/integral.jl
 cyclomatic	29	cut!	ext/LineCableModelsGmshExt/geometry.jl
 cyclomatic	22	make_geometry	ext/LineCableModelsGmshExt/geometry.jl
 cyclomatic	22	validate	src/datamodel/geometry.jl
@@ -38,6 +38,7 @@ cyclomatic	20	step!	src/engine/eigentracking.jl
 cyclomatic	20	Formula	src/engine/modes/fan2009.jl
 cyclomatic	19	draw	ext/LineCableModelsGmshExt/geometry.jl
 cyclomatic	19	Base.run	ext/LineCableModelsGmshExt/mesh.jl
+cyclomatic	19	integrate	src/engine/integral.jl
 cyclomatic	18	walk!	ext/LineCableModelsGmshExt/geometry.jl
 cyclomatic	18	validate	src/datamodel/geometry.jl
 cyclomatic	17	post_process!	ext/LineCableModelsGmshExt/getdp.jl
@@ -49,6 +50,7 @@ cyclomatic	15	validate	src/engine/result.jl
 cyclomatic	14	dimension	src/basegeometry/parallel.jl
 cyclomatic	14	compact	src/datamodel/compaction.jl
 cyclomatic	14	pack	src/datamodel/packing.jl
+cyclomatic	14	breakpoints!	src/engine/integral.jl
 cyclomatic	13	build	ext/LineCableModelsGmshExt/geometry.jl
 cyclomatic	13	validate	ext/LineCableModelsGmshExt/options.jl
 cyclomatic	13	Base.intersect	src/basegeometry/contour.jl

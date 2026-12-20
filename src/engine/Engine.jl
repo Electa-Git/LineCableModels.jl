@@ -26,7 +26,7 @@ using IntervalSets: ClosedInterval
 using LinearAlgebra: BlasFloat, BlasInt, Diagonal, Eigen, Hermitian, I, LAPACK, LU,
                      SingularException, checksquare, dot, eigen, isposdef!,
                      ldiv!, lu!, mul!, norm
-using QuadGK: alloc_segbuf, quadgk
+using QuadGK: Segment, alloc_segbuf, quadgk
 using SpecialFunctions: besselix, besseljx
 
 export ε₀, μ₀
