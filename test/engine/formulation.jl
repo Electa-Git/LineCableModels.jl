@@ -66,16 +66,12 @@ end
     end
 
     @testset "unknown formula identifiers name the available formulas" begin
-        for (constructor, slot, Family) in (
-            (CoaxialFormulation, :internal_impedance, Engine.InternalImpedance),
-            (CoaxialFormulation, :insulation_impedance, Engine.InsulationImpedance),
-            (CoaxialFormulation, :insulation_admittance, Engine.InsulationAdmittance),
-            (CoaxialFormulation, :semicon_admittance, Engine.SemiconAdmittance),
-            (CoaxialFormulation, :shunt, Engine.Shunt),
-            (CoaxialFormulation, :earth_properties, Engine.EarthProperties),
-            (CoaxialFormulation, :equivalent_earth, Engine.EquivalentEarth),
-            (CoaxialFormulation, :modes, Engine.Modes),
-            (FEM, :insulation_admittance, Engine.InsulationAdmittance))
+        # The slots of a formula, and their families, read from the formulations.
+        for constructor in (CoaxialFormulation, FEM), slot in fieldnames(constructor)
+            Formula = typeintersect(
+                fieldtype(constructor, slot), LineCableModels.AbstractFormula)
+            Formula === Union{} && continue
+            Family = parentmodule(Formula)
             @test_throws ArgumentError LineCableModels.select(constructor, Val(slot), :unknown)
             @test_throws "formula :unknown; the formulas are $(Family.FORMULAS)" LineCableModels.select(
                 constructor, Val(slot), :unknown)
