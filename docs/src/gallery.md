@@ -59,13 +59,11 @@ bedding, an armor of 40 steel wires and a jacket.
 ```@example gallery
 design = let
     strand = Circular(1.5e-3)
-    courses = [Lay(Helix(LayRatio(12)),
-                   Repeat(CircularPattern(n; r = 3.0e-3k),
-                       Region(Symbol(:core_strands_, k), strand, copper)))
+    courses = [Repeat(CircularPattern(n; r = 3.0e-3k, lay = Helix(LayRatio(12))),
+                   Region(Symbol(:core_strands_, k), strand, copper))
                for (k, n) in enumerate((6, 12, 18))]
-    armour = Lay(Helix(LayRatio(10)),
-        Repeat(CircularPattern(40; r = 26.5e-3),
-            Region(:armour_wires, Circular(2.0e-3), steel)))
+    armour = Repeat(CircularPattern(40; r = 26.5e-3, lay = Helix(LayRatio(10))),
+        Region(:armour_wires, Circular(2.0e-3), steel))
     build(CableDesign, "coaxial",
         Terminal(:core,
             Group(Region(:core_fill, Circular(10.5e-3), air),
@@ -89,13 +87,11 @@ into an annular sector of its area.
 ```@example gallery
 design = let
     strand = Rectangular(3.0e-3, 3.0e-3)
-    courses = [Lay(Helix(LayRatio(12)),
-                   Repeat(CircularPattern(n; r = 3.0e-3k),
-                       Region(Symbol(:core_strands_, k), strand, copper)))
+    courses = [Repeat(CircularPattern(n; r = 3.0e-3k, lay = Helix(LayRatio(12))),
+                   Region(Symbol(:core_strands_, k), strand, copper))
                for (k, n) in enumerate((6, 12, 18))]
-    armour = Lay(Helix(LayRatio(10)),
-        Repeat(CircularPattern(40; r = 26.5e-3),
-            Region(:armour_wires, Circular(2.0e-3), steel)))
+    armour = Repeat(CircularPattern(40; r = 26.5e-3, lay = Helix(LayRatio(10))),
+        Region(:armour_wires, Circular(2.0e-3), steel))
     build(CableDesign, "coaxial",
         Terminal(:core,
             Group(Region(:core_fill, Circular(10.5e-3), air),
@@ -257,9 +253,9 @@ cable_30kv_na2xs2y = let
             Group(Region(:core_fill, Circular(9r), air),
                 Stack(
                     Repeat(CircularPattern(1; r = 0.0), Region(:core, Circular(r), aluminum)),
-                    (Lay(Helix(LayRatio(15.0)),
-                         Repeat(CircularPattern(n; r = Offset(0), start_angle = φ0),
-                             Region(:core, Circular(r), aluminum)))
+                    (Repeat(
+                         CircularPattern(n; r = Offset(0), start_angle = φ0, lay = Helix(LayRatio(15.0))),
+                         Region(:core, Circular(r), aluminum))
                     for (n, φ0) in zip((6, 12, 18, 24), (0.0, π / 12, 0.0, π / 24)))...)),
             screen(semicon1; t = 0.5e-3, tag = :inner_semiconductor),
             insulation(xlpe; t = 8.0e-3),
@@ -267,12 +263,10 @@ cable_30kv_na2xs2y = let
         Terminal(:sheath,
             Group(Region(:screen_matrix, Offset(2r_screen + 0.1e-3), air),
                 Stack(
-                    Lay(Helix(LayRatio(15.0)),
-                        Repeat(CircularPattern(60; r = Offset(0)),
-                            Region(:sheath_wires, Circular(r_screen), copper))),
-                    Lay(Helix(LayRatio(15.0)),
-                        Repeat(CircularPattern(1; r = Offset(0)),
-                            Region(:sheath_copper_tape, Rectangular(15.0e-3, 0.1e-3), copper)))))),
+                    Repeat(CircularPattern(60; r = Offset(0), lay = Helix(LayRatio(15.0))),
+                        Region(:sheath_wires, Circular(r_screen), copper)),
+                    Repeat(CircularPattern(1; r = Offset(0), lay = Helix(LayRatio(15.0))),
+                        Region(:sheath_copper_tape, Rectangular(15.0e-3, 0.1e-3), copper))))),
         jacket(pe; t = 2.7e-3))
 end
 plot(cable_30kv_na2xs2y)
@@ -303,9 +297,9 @@ cable_132kv = let
             Group(Region(:core_fill, Circular(9r), matrix),
                 Stack(
                     Repeat(CircularPattern(1; r = 0.0), Region(:core, Circular(r), copper)),
-                    (Lay(Helix(LayRatio(13.0)),
-                         Repeat(CircularPattern(n; r = Offset(0), start_angle = φ0),
-                             Region(:core, Circular(r), copper)))
+                    (Repeat(
+                         CircularPattern(n; r = Offset(0), start_angle = φ0, lay = Helix(LayRatio(13.0))),
+                         Region(:core, Circular(r), copper))
                     for (n, φ0) in zip((6, 12, 18, 24), (0.0, π / 12, 0.0, π / 24)))...))),
         screen(polyacrylate; t = 0.3e-3, tag = :core_semicon_tape_inner),
         screen(semicon1; t = 0.768e-3, tag = :core_semicon_inner),
@@ -315,12 +309,10 @@ cable_132kv = let
         Terminal(:sheath,
             Group(Region(:screen_matrix, Offset(2r_screen + 0.1e-3), matrix),
                 Stack(
-                    Lay(Helix(LayRatio(10.0)),
-                        Repeat(CircularPattern(19; r = Offset(0)),
-                            Region(:sheath_wires, Circular(r_screen), copper))),
-                    Lay(Helix(LayRatio(10.0)),
-                        Repeat(CircularPattern(1; r = Offset(0)),
-                            Region(:sheath_copper_tape, Rectangular(10.0e-3, 0.1e-3), copper)))))),
+                    Repeat(CircularPattern(19; r = Offset(0), lay = Helix(LayRatio(10.0))),
+                        Region(:sheath_wires, Circular(r_screen), copper)),
+                    Repeat(CircularPattern(1; r = Offset(0), lay = Helix(LayRatio(10.0))),
+                        Region(:sheath_copper_tape, Rectangular(10.0e-3, 0.1e-3), copper))))),
         screen(polyacrylate; t = 0.94e-3, tag = :sheath_water_blocking),
         Terminal(:jacket, sheath(aluminum; t = 0.15e-3, tag = :jacket_aluminum_tape)),
         jacket(pe; t = 5.05e-3, tag = :jacket_insulation))
@@ -352,9 +344,9 @@ cable_18kv = let
             Group(Region(:core_fill, Circular(9r), matrix),
                 Stack(
                     Repeat(CircularPattern(1; r = 0.0), Region(:core, Circular(r), aluminum)),
-                    (Lay(Helix(LayRatio(q)),
-                         Repeat(CircularPattern(n; r = Offset(0), start_angle = φ0),
-                             Region(:core, Circular(r), aluminum)))
+                    (Repeat(
+                         CircularPattern(n; r = Offset(0), start_angle = φ0, lay = Helix(LayRatio(q))),
+                         Region(:core, Circular(r), aluminum))
                     for (n, q, φ0) in zip((6, 12, 18, 24), (15.0, 13.5, 12.5, 11.0),
                         (0.0, π / 12, 0.0, π / 24)))...))),
         screen(polyacrylate; t = 0.3e-3, tag = :core_semicon_tape_inner),
@@ -365,12 +357,10 @@ cable_18kv = let
         Terminal(:sheath,
             Group(Region(:screen_matrix, Offset(0.94e-3 + 0.1e-3), matrix),
                 Stack(
-                    Lay(Helix(LayRatio(10.0)),
-                        Repeat(CircularPattern(49; r = Offset(0)),
-                            Region(:sheath_wires, Circular(0.47e-3), copper))),
-                    Lay(Helix(LayRatio(10.0)),
-                        Repeat(CircularPattern(1; r = Offset(0)),
-                            Region(:sheath_copper_tape, Rectangular(10.0e-3, 0.1e-3), copper)))))),
+                    Repeat(CircularPattern(49; r = Offset(0), lay = Helix(LayRatio(10.0))),
+                        Region(:sheath_wires, Circular(0.47e-3), copper)),
+                    Repeat(CircularPattern(1; r = Offset(0), lay = Helix(LayRatio(10.0))),
+                        Region(:sheath_copper_tape, Rectangular(10.0e-3, 0.1e-3), copper))))),
         screen(polyacrylate; t = 0.94e-3, tag = :sheath_water_blocking),
         Terminal(:jacket, sheath(aluminum; t = 0.15e-3, tag = :jacket_aluminum_tape)),
         jacket(pe; t = 5.0e-5, tag = :jacket_pe_face),
@@ -403,9 +393,9 @@ cable_380kv = let
             Group(Region(:core_fill, Circular(9r), matrix),
                 Stack(
                     Repeat(CircularPattern(1; r = 0.0), Region(:core, Circular(r), copper)),
-                    (Lay(Helix(LayRatio(13.0)),
-                         Repeat(CircularPattern(n; r = Offset(0), start_angle = φ0),
-                             Region(:core, Circular(r), copper)))
+                    (Repeat(
+                         CircularPattern(n; r = Offset(0), start_angle = φ0, lay = Helix(LayRatio(13.0))),
+                         Region(:core, Circular(r), copper))
                     for (n, φ0) in zip((6, 12, 18, 24), (0.0, π / 12, 0.0, π / 24)))...))),
         screen(polyacrylate; t = 0.3e-3, tag = :core_semicon_tape_inner),
         screen(semicon1; t = 0.768e-3, tag = :core_semicon_inner),
@@ -415,12 +405,10 @@ cable_380kv = let
         Terminal(:sheath,
             Group(Region(:screen_matrix, Offset(2r + 0.1e-3), matrix),
                 Stack(
-                    Lay(Helix(LayRatio(10.0)),
-                        Repeat(CircularPattern(14; r = Offset(0)),
-                            Region(:sheath_wires, Circular(r), copper))),
-                    Lay(Helix(LayRatio(10.0)),
-                        Repeat(CircularPattern(1; r = Offset(0)),
-                            Region(:sheath_copper_tape, Rectangular(10.0e-3, 0.1e-3), copper)))))),
+                    Repeat(CircularPattern(14; r = Offset(0), lay = Helix(LayRatio(10.0))),
+                        Region(:sheath_wires, Circular(r), copper)),
+                    Repeat(CircularPattern(1; r = Offset(0), lay = Helix(LayRatio(10.0))),
+                        Region(:sheath_copper_tape, Rectangular(10.0e-3, 0.1e-3), copper))))),
         screen(polyacrylate; t = 0.94e-3, tag = :sheath_water_blocking),
         Terminal(:jacket, sheath(aluminum; t = 0.15e-3, tag = :jacket_aluminum_tape)),
         jacket(pe; t = 5.05e-3, tag = :jacket_insulation))

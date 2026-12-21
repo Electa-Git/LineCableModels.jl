@@ -34,7 +34,7 @@ struct Medium{T <: Real}
         s = Complex{T}(im * (2 * π * f))
         ŷ = admittivity(rho, eps_r, s)
         ẑ = s * (μ₀ * mu_r)
-        return validate(new{T}(rho, eps_r, mu_r, ŷ, ẑ, ẑ * ŷ))
+        return new{T}(rho, eps_r, mu_r, ŷ, ẑ, ẑ * ŷ)
     end
 end
 
@@ -52,11 +52,8 @@ with `Float64`. The other arguments are the first fields of [`Medium`](@ref).
 function Medium(rho::Real, eps_r::Real, mu_r::Real, f::Real)
     values = promote(rho, eps_r, mu_r, f)
     T = promote_type(Float64, eltype(values))
-    return Medium{T}(convert.(T, values)...)
-end
-
-# The checks refuse only the values that break the formulas.
-function validate(medium::Medium)
+    medium = Medium{T}(convert.(T, values)...)
+    # The checks refuse only the values that break the formulas.
     isnan(medium.rho) && throw(DomainError(medium.rho, "Medium.rho must not be NaN"))
     isfinite(medium.eps_r) ||
         throw(DomainError(medium.eps_r, "Medium.eps_r must be finite"))

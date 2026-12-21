@@ -20,9 +20,9 @@ let
             Group(Region(:core_fill, Circular(9r), matrix),
                 Stack(
                     Repeat(CircularPattern(1; r = 0.0), Region(:core, Circular(r), aluminum)),
-                    (Lay(Helix(LayRatio(q)),
-                         Repeat(CircularPattern(n; r = Offset(0), start_angle = φ0),
-                             Region(:core, Circular(r), aluminum)))
+                    (Repeat(
+                         CircularPattern(n; r = Offset(0), start_angle = φ0, lay = Helix(LayRatio(q))),
+                         Region(:core, Circular(r), aluminum))
                     for (n, q, φ0) in zip((6, 12, 18, 24), (15.0, 13.5, 12.5, 11.0),
                         (0.0, π / 12, 0.0, π / 24)))...))
         end
@@ -34,12 +34,10 @@ let
         @terminal :sheath begin
             Group(Region(:screen_matrix, Offset(0.94e-3 + 0.1e-3), matrix),
                 Stack(
-                    Lay(Helix(LayRatio(10.0)),
-                        Repeat(CircularPattern(49; r = Offset(0)),
-                            Region(:sheath_wires, Circular(0.47e-3), copper))),
-                    Lay(Helix(LayRatio(10.0)),
-                        Repeat(CircularPattern(1; r = Offset(0)),
-                            Region(:sheath_copper_tape, Rectangular(10.0e-3, 0.1e-3), copper)))))
+                    Repeat(CircularPattern(49; r = Offset(0), lay = Helix(LayRatio(10.0))),
+                        Region(:sheath_wires, Circular(0.47e-3), copper)),
+                    Repeat(CircularPattern(1; r = Offset(0), lay = Helix(LayRatio(10.0))),
+                        Region(:sheath_copper_tape, Rectangular(10.0e-3, 0.1e-3), copper))))
         end
         screen(polyacrylate; t = 0.94e-3, tag = :sheath_water_blocking)
         @terminal :jacket begin

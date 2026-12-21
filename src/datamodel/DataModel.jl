@@ -30,7 +30,7 @@ export boundary, r_in, r_ex, placements,
        overlength,
        pitch
 export PerforatedShape, ArcPolygon
-export AbstractCablePart, Region, Stack, Terminal, Repeat, Lay, Group, Enclosure, Assembly
+export AbstractCablePart, Region, Stack, Terminal, Repeat, Group, Enclosure, Assembly
 export Packing, PowerDiagram
 export CablePart, CableDesign, CableSystem, CableData
 public gmr, CONDUCTOR, equivalent_circuit, equivalent_material, equivalent_tubular,

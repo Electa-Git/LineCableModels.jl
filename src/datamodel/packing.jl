@@ -337,9 +337,8 @@ end
 # The packed wires are regions and the copies of the courses of a strand.
 function validate(packing::Packing,
         ::Union{CablePart{T, <:Region{T}, <:Circular{T}},
-            Repeat{T, <:AbstractVector{Placement{T}}, <:CablePart{T}},
-            Lay{T, <:Repeat{T, <:AbstractVector{Placement{T}}, <:CablePart{T}}}}) where {T <:
-                                                                                         Real}
+            Repeat{T, <:AbstractLayoutPattern{T}, <:CablePart{T}}}) where {T <:
+                                                                           Real}
     return packing
 end
 validate(packing::Packing, stack::Stack) = foldl(validate, stack.items; init = packing)

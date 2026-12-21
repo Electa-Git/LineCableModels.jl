@@ -5,7 +5,7 @@ children(design::CableDesign) = design.tree.parts
 children(data::CableData) = [data.members; data.regions]
 children(stack::Stack) = stack.items
 children(assembly::Assembly) = assembly.parts
-children(node::Union{Terminal, Repeat, Lay, Packing}) = (node.part,)
+children(node::Union{Terminal, Repeat, Packing}) = (node.part,)
 children(node::Group) = (node.contents,)
 function children(node::Enclosure{T, <:Union{Region{T}, CablePart{T}},
         <:Tuple{Vararg{Pair{Placement{T}, <:AbstractCablePart{T}}}}}) where {T <: Real}
@@ -32,10 +32,6 @@ function printnode(io::IO, node::Repeat)
     print(io, "Repeat  ")
     return printnode(io, node.pattern)
 end
-function printnode(io::IO, node::Lay)
-    print(io, "Lay  ")
-    return printnode(io, node.helix)
-end
 
 # The line of a region gives its tag, its cross-section and its material after the word of
 # its node.
@@ -43,13 +39,19 @@ function printnode(io::IO, region::Region, node::String = "Region")
     print(io, node, "  :", region.tag, "  ")
     printnode(io, region.primitive)
     print(io, "  ")
-    return printnode(io, region.material)
+    printnode(io, region.material)
+    region.lay === nothing && return
+    print(io, ", lay = ")
+    return printnode(io, region.lay)
 end
 function printnode(io::IO, part::CablePart, node::String = "Region")
     print(io, node, "  :", part.source.tag, "  ")
     printnode(io, part.shape)
     print(io, "  ")
-    return printnode(io, part.source.material)
+    printnode(io, part.source.material)
+    part.source.lay === nothing && return
+    print(io, ", lay = ")
+    return printnode(io, part.source.lay)
 end
 
 function printnode(io::IO, material::CONDUCTOR)
@@ -99,6 +101,7 @@ function printnode(io::IO, pattern::CircularPattern)
     iszero(pattern.start_angle) || print(io, ", φ0 = ", pattern.start_angle)
     pattern.span == 2π || print(io, ", span = ", pattern.span)
     iszero(pattern.gap_frac) || print(io, ", gap_frac = ", pattern.gap_frac)
+    pattern.lay === nothing || (print(io, ", lay = "); printnode(io, pattern.lay))
     return print(io, ")")
 end
 function printnode(io::IO, pattern::LinearPattern)
@@ -106,13 +109,9 @@ function printnode(io::IO, pattern::LinearPattern)
     iszero(pattern.φ) || print(io, ", ", pattern.φ)
     return print(io, ")")
 end
-function printnode(io::IO, placements::AbstractVector{<:Placement})
-    print(io, length(placements), length(placements) == 1 ? " placement" : " placements")
-end
 function printnode(io::IO, helix::Helix)
     printnode(io, helix.lay)
     helix.dir == 1 || print(io, ", dir = -1")
-    iszero(helix.start_angle) || print(io, ", φ0 = ", helix.start_angle)
     return nothing
 end
 printnode(io::IO, lay::LayRatio) = print(io, "LayRatio(", lay.q, ")")

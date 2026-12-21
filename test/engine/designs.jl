@@ -85,7 +85,7 @@
         strand = Repeat(CircularPattern(1; r = 0),
             Region(:core_metal, Circular(0.0425), copper))
         laid = build(CableDesign, "laid_wire",
-            Terminal(:core, Lay(Helix(LayRatio(12)), strand)),
+            Terminal(:core, Repeat(CircularPattern(1; r = 0, lay = Helix(LayRatio(12))), strand.part)),
             Region(:core_insulation, Offset(1.0e-3), polymer))
         straight = build(CableDesign, "straight_wire", Terminal(:core, strand),
             Region(:core_insulation, Offset(1.0e-3), polymer))
@@ -104,13 +104,11 @@
                 (2.3580693965940444e-8, 1.0588802203492307)),
             (Rectangular(3.0e-3, 3.0e-3),
                 (1.8631839650067386e-8, 1.0034147138283984)))
-            courses = [Lay(Helix(LayRatio(12)),
-                           Repeat(CircularPattern(n; r = 3.0e-3k),
-                               Region(Symbol(:core_strands_, k), strand, copper)))
+            courses = [Repeat(CircularPattern(n; r = 3.0e-3k, lay = Helix(LayRatio(12))),
+                           Region(Symbol(:core_strands_, k), strand, copper))
                        for (k, n) in enumerate((6, 12, 18))]
-            armour = Lay(Helix(LayRatio(10)),
-                Repeat(CircularPattern(40; r = 26.5e-3),
-                    Region(:armour_wires, Circular(2.0e-3), steel)))
+            armour = Repeat(CircularPattern(40; r = 26.5e-3, lay = Helix(LayRatio(10))),
+                Region(:armour_wires, Circular(2.0e-3), steel))
             design = build(CableDesign, "coaxial",
                 Terminal(:core,
                     Group(Region(:core_fill, Circular(10.5e-3), air),
@@ -169,13 +167,11 @@
     # The wires of 1.4 mm end 0.1 mm inside the fill of 10.5 mm. The conductor is the circle
     # of the fill, with the resistance of the wires. The fill is no layer.
     @testset "wires smaller than their boundary leave the conductor its outline" begin
-        courses = [Lay(Helix(LayRatio(12)),
-                       Repeat(CircularPattern(n; r = 3.0e-3k),
-                           Region(Symbol(:core_strands_, k), Circular(1.4e-3), copper)))
+        courses = [Repeat(CircularPattern(n; r = 3.0e-3k, lay = Helix(LayRatio(12))),
+                       Region(Symbol(:core_strands_, k), Circular(1.4e-3), copper))
                    for (k, n) in enumerate((6, 12, 18))]
-        armour = Lay(Helix(LayRatio(10)),
-            Repeat(CircularPattern(40; r = 26.5e-3),
-                Region(:armour_wires, Circular(2.0e-3), steel)))
+        armour = Repeat(CircularPattern(40; r = 26.5e-3, lay = Helix(LayRatio(10))),
+            Region(:armour_wires, Circular(2.0e-3), steel))
         input = CableData(build(CableDesign, "coaxial_circular_strands",
             Terminal(:core,
                 Group(Region(:core_fill, Circular(10.5e-3), air),
@@ -227,9 +223,9 @@
                 Stack(
                     Group(Region(:fill, Circular(3.0e-3), compound),
                         Stack(Region(:centre, Circular(1.0e-3), copper),
-                            Lay(Helix(LayRatio(12)),
-                                Repeat(CircularPattern(6; r = 2.0e-3),
-                                    Region(:w, Circular(1.0e-3), copper))))),
+                            Repeat(
+                                CircularPattern(6; r = 2.0e-3, lay = Helix(LayRatio(12))),
+                                Region(:w, Circular(1.0e-3), copper)))),
                     Region(:tube, Offset(1.0e-3), copper))),
             Region(:ins, Offset(2.0e-3), polymer),
             Terminal(:screen, Region(:screen, Offset(0.5e-3), copper)),
@@ -264,9 +260,10 @@
     @testset "opposite lays cancel turns" begin
         aligned,
         opposed = map((1, -1)) do dir
-            courses = [Lay(Helix(LayRatio(12); dir = k == 2 ? dir : 1),
-                           Repeat(CircularPattern(n; r = 3.0e-3k),
-                               Region(Symbol(:core_strands_, k), Circular(1.5e-3), copper)))
+            courses = [Repeat(
+                           CircularPattern(n; r = 3.0e-3k,
+                               lay = Helix(LayRatio(12); dir = k == 2 ? dir : 1)),
+                           Region(Symbol(:core_strands_, k), Circular(1.5e-3), copper))
                        for (k, n) in enumerate((6, 12))]
             core = CableData(build(CableDesign, "core",
                 Terminal(:core,
@@ -294,8 +291,8 @@
     end
 
     @testset "designs without coaxial tubes" begin
-        strands = Lay(Helix(LayRatio(12)),
-            Repeat(CircularPattern(6; r = 1.0e-3), Region(:core_wires, Circular(0.5e-3), copper)))
+        strands = Repeat(CircularPattern(6; r = 1.0e-3, lay = Helix(LayRatio(12))),
+            Region(:core_wires, Circular(0.5e-3), copper))
         core = Stack(
             Terminal(:core,
                 Group(Region(:core_fill, Circular(1.5e-3), air),
@@ -470,9 +467,8 @@
     # entry from ε = 1e-2 down to 1e-10: at most 0.0631 ε for Z and 0.275 ε for Y.
     @testset "wires in an elliptical fill compute as in the circle that it approaches" begin
         function result(container)
-            courses = [Lay(Helix(LayRatio(12)),
-                           Repeat(CircularPattern(n; r = 3.0e-3k),
-                               Region(Symbol(:wires_, k), Circular(1.4e-3), copper)))
+            courses = [Repeat(CircularPattern(n; r = 3.0e-3k, lay = Helix(LayRatio(12))),
+                           Region(Symbol(:wires_, k), Circular(1.4e-3), copper))
                        for (k, n) in enumerate((6, 12, 18))]
             design = build(CableDesign, "core",
                 Terminal(:core,
@@ -518,17 +514,16 @@
                 Terminal(:core,
                     Group(Region(:core_fill, Circular(3a), air),
                         Stack(Region(:center, Circular(a), copper),
-                            Lay(Helix(LayRatio(12)),
-                                Repeat(CircularPattern(6; r = 2a),
-                                    Region(:course, Circular(a), copper)))))),
+                            Repeat(CircularPattern(6; r = 2a, lay = Helix(LayRatio(12))),
+                                Region(:course, Circular(a), copper))))),
                 Region(:insulation, Offset(5.5e-3), polymer),
                 Terminal(:tube, Region(:tube, Offset(1.0e-3), copper)),
                 Region(:bedding, Offset(1.0e-3), polymer),
                 Terminal(:screen,
                     Group(Region(:screen_fill, Offset(2b), air),
-                        Lay(Helix(LayRatio(10); dir),
-                            Repeat(CircularPattern(12; r = r_screen),
-                                Region(:wires, Circular(b), copper))))),
+                        Repeat(
+                            CircularPattern(12; r = r_screen, lay = Helix(LayRatio(10); dir)),
+                            Region(:wires, Circular(b), copper)))),
                 Region(:jacket, Offset(2.0e-3), polymer))
             straight = build(CableDesign, "straight",
                 (placed.source.material isa LineCableModels.DataModel.CONDUCTOR ?
@@ -843,9 +838,8 @@
     # the resistance of the 18 wires, each longer by its overlength. It is an equivalent
     # tube, as Ametani's is.
     @testset "a fill around a rod and the wires of a terminal gives a tube from the axis" begin
-        courses = [Lay(Helix(LayRatio(12)),
-                       Repeat(CircularPattern(n; r = 3.0e-3k),
-                           Region(Symbol(:wires_, k), Circular(1.5e-3), copper)))
+        courses = [Repeat(CircularPattern(n; r = 3.0e-3k, lay = Helix(LayRatio(12))),
+                       Region(Symbol(:wires_, k), Circular(1.5e-3), copper))
                    for (k, n) in enumerate((6, 12))]
         input = CableData(build(CableDesign, "rod",
             Terminal(:core,

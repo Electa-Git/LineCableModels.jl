@@ -1,15 +1,5 @@
 using LineCableModels.DataModel: Elliptic, Polygonal, SectorShaped
 
-# A pattern of explicit placements, declared outside the package: a repeat takes any
-# pattern.
-struct Listed <: AbstractLayoutPattern{Float64}
-    at::Vector{Placement{Float64}}
-end
-LineCableModels.resolve(_, pattern::Listed, ::Circular) = pattern
-function LineCableModels.placements(pattern::Listed, circle::Circular)
-    return (placements = pattern.at, shape = circle)
-end
-
 # A shape of this file, to test what a shape owes: a rectangle `w` by `2r` closed by two half circles.
 struct Stadium{T <: Real} <: LineCableModels.DataModel.AbstractPrimitive{T}
     w::T
@@ -62,13 +52,13 @@ Base.map(f, s::Stadium) = Stadium(f(s.w), f(s.r), map(f, s.at))
             design,
             contextual = map(((3.0e-3, 6.0e-3, 9.0e-3, 26.5e-3),
                 ntuple(_ -> Offset(0), 4))) do radii
-                courses = [Lay(Helix(LayRatio(12)),
-                               Repeat(CircularPattern(n; r = radii[k]),
-                                   Region(Symbol(:core_strands_, k), strand, copper)))
+                courses = [Repeat(
+                               CircularPattern(n; r = radii[k], lay = Helix(LayRatio(12))),
+                               Region(Symbol(:core_strands_, k), strand, copper))
                            for (k, n) in enumerate((6, 12, 18))]
-                armour = Lay(Helix(LayRatio(10)),
-                    Repeat(CircularPattern(40; r = radii[4]),
-                        Region(:armour_wires, Circular(2.0e-3), steel)))
+                armour = Repeat(
+                    CircularPattern(40; r = radii[4], lay = Helix(LayRatio(10))),
+                    Region(:armour_wires, Circular(2.0e-3), steel))
                 return build(CableDesign, "coaxial",
                     Terminal(:core,
                         Group(Region(:core_fill, Circular(10.5e-3), air),
@@ -132,13 +122,7 @@ Base.map(f, s::Stadium) = Stadium(f(s.w), f(s.r), map(f, s.at))
         @test [(row.name, row.regions) for row in shared.terminals] == [(:core, [1, 3])]
     end
 
-    @testset "a repeat places its copies by any pattern" begin
-        pair = Repeat(Listed([Placement(-2.0e-3, 0.0), Placement(2.0e-3, 0.0)]),
-            Region(:pair_wires, Circular(1.0e-3), copper))
-        design = build(CableDesign, "pair",
-            Terminal(:pair, Group(Region(:pair_fill, Circular(3.0e-3), air), pair)))
-        @test [centroid(placed.shape) for placed in design.regions[1:2]] ==
-              [-2.0e-3, 2.0e-3]
+    @testset "a repeat places its copies at the placements of its pattern" begin
         linear = build(CableDesign, "linear_pair",
             Terminal(:pair,
                 Group(Region(:pair_fill, Circular(3.0e-3), air),
@@ -149,8 +133,8 @@ Base.map(f, s::Stadium) = Stadium(f(s.w), f(s.r), map(f, s.at))
     end
 
     @testset "each copy of a repeat is a scope of its own terminals" begin
-        strands = Lay(Helix(LayRatio(12)),
-            Repeat(CircularPattern(6; r = 1.0e-3), Region(:core_wires, Circular(0.5e-3), copper)))
+        strands = Repeat(CircularPattern(6; r = 1.0e-3, lay = Helix(LayRatio(12))),
+            Region(:core_wires, Circular(0.5e-3), copper))
         core = Stack(
             Terminal(:core,
                 Group(Region(:core_fill, Circular(1.5e-3), air),
@@ -164,7 +148,7 @@ Base.map(f, s::Stadium) = Stadium(f(s.w), f(s.r), map(f, s.at))
               [(name, [k + 1]) for k in 1:3 for name in (:core, :screen)]
         @test [length(row.regions) for row in separate.terminals] == [7, 1, 7, 1, 7, 1]
         @test [length(row.copies) for row in separate.repeats] == [3, 6, 6, 6]
-        # The resolved repeat keeps one core in its own frame, with the placements of the
+        # The resolved repeat keeps one core in its own frame, and its pattern places the
         # copies. The wires around the centre wire of the core follow a helix.
         copies = only(separate.tree.parts).components
         @test [!iszero(strand.N)
@@ -173,7 +157,7 @@ Base.map(f, s::Stadium) = Stadium(f(s.w), f(s.r), map(f, s.at))
         @test first(separate.repeats).copies == [1:10, 11:20, 21:30]
         @test all(isapprox(collect((at.x, at.y, at.φ)),
                       [3.5e-3 * cos(φ), 3.5e-3 * sin(φ), φ]; atol = 1.0e-15)
-        for (at, φ) in zip(copies.pattern, (k * (2π / 3) for k in 0:2)))
+        for (at, φ) in zip(placements(copies).placements, (k * (2π / 3) for k in 0:2)))
         @test [separate.regions[index].source.tag for index in (8, 18, 28, 31)] ==
               [:core_fill, :core_fill, :core_fill, :pipe_fill]
         fill = separate.regions[31].shape
@@ -195,24 +179,24 @@ Base.map(f, s::Stadium) = Stadium(f(s.w), f(s.r), map(f, s.at))
     @testset "a laid repeat of a composite part" begin
         insulated = Stack(Terminal(:core, Region(:wire, Circular(1.0e-3), copper)),
             Region(:wire_insulation, Offset(0.5e-3), polymer))
-        laid = Lay(Helix(LayRatio(12)), Repeat(CircularPattern(3; r = 6.0e-3), insulated))
+        laid = Repeat(CircularPattern(3; r = 6.0e-3, lay = Helix(LayRatio(12))), insulated)
         cores = Enclosure(Region(:cores_fill, Circular(7.5e-3), air), laid)
         design = build(CableDesign, "laid_cores", cores)
         @test [placed.source.tag for placed in design.regions] ==
               [repeat([:wire, :wire_insulation], 3); :cores_fill]
         @test [(row.name, row.scope, row.regions) for row in design.terminals] ==
               [(:core, [2], [1]), (:core, [3], [3]), (:core, [4], [5])]
-        # The resolved lay keeps its helix over the repeat, with the placements of the copies.
-        # Each copy follows the helix at the radius of its placement.
-        lay = only(design.tree.parts).components
+        # The resolved repeat keeps the helix in its pattern, which places the copies. Each
+        # copy follows the helix at the radius of its placement.
+        copies = only(design.tree.parts).components
         @test all(isapprox(collect((at.x, at.y, at.φ)),
                       [6.0e-3 * cos(φ), 6.0e-3 * sin(φ), φ]; atol = 1.0e-15)
-        for (at, φ) in zip(lay.part.pattern, (k * (2π / 3) for k in 0:2)))
+        for (at, φ) in zip(placements(copies).placements, (k * (2π / 3) for k in 0:2)))
         @test [row.copies for row in design.repeats] == [[1:2, 3:4, 5:6]]
-        radii = [hypot(at.x, at.y) for at in lay.part.pattern]
+        radii = [hypot(at.x, at.y) for at in placements(copies).placements]
         @test all(radius -> radius ≈ 6.0e-3, radii)
-        @test all(radius -> pitch(lay.helix, radius) ≈ 2 * 12 * 6.0e-3, radii)
-        @test all(radius -> overlength(lay.helix, radius) ≈ sqrt(1 + (π / 12)^2), radii)
+        @test all(radius -> pitch(copies.pattern.lay, radius) ≈ 2 * 12 * 6.0e-3, radii)
+        @test all(radius -> overlength(copies.pattern.lay, radius) ≈ sqrt(1 + (π / 12)^2), radii)
         @test length(last(design.regions).shape.holes) == 3
     end
 
@@ -272,6 +256,14 @@ Base.map(f, s::Stadium) = Stadium(f(s.w), f(s.r), map(f, s.at))
             @test_throws "a first part declares its cross-section as a primitive" build(
                 CableDesign, "offset_first", parts...)
         end
+    end
+
+    @testset "a stack and an assembly refuse no items" begin
+        none = LineCableModels.DataModel.AbstractCablePart{Float64}[]
+        @test_throws "Stack.items must hold at least one part" Stack()
+        @test_throws "Assembly.parts must hold at least one part" Assembly()
+        @test_throws MethodError Stack(none)
+        @test_throws MethodError Assembly(none)
     end
 
     @testset "mixed inputs" begin
@@ -609,8 +601,8 @@ Base.map(f, s::Stadium) = Stadium(f(s.w), f(s.r), map(f, s.at))
     end
 
     @testset "equal parts built apart are equal and have one hash" begin
-        strands() = Lay(Helix(LayRatio(12)),
-            Repeat(CircularPattern(6; r = 3.0e-3), Region(:strand, Circular(1.0e-3), copper)))
+        strands() = Repeat(CircularPattern(6; r = 3.0e-3, lay = Helix(LayRatio(12))),
+            Region(:strand, Circular(1.0e-3), copper))
         cable() = Stack(
             Terminal(:core,
                 Group(Region(:core_fill, Circular(4.0e-3), polymer),
@@ -619,9 +611,10 @@ Base.map(f, s::Stadium) = Stadium(f(s.w), f(s.r), map(f, s.at))
         pipe() = Enclosure(Region(:filler, Circular(20.0e-3), polymer),
             (
                 Placement(8.0e-3, 0.0) => cable(), Placement(-8.0e-3, 0.0) => cable()))
-        # A lay, a group, a terminal, a stack, placed components, an enclosure and a resolved repeat.
+        # A laid repeat, a group, a terminal, a stack, placed components, an enclosure and a
+        # repeat of a composite part.
         nodes() = (strands(), first(cable().items).part, first(cable().items), cable(),
-            pipe().components, pipe(), Repeat([Placement(8.0e-3, 0.0)], cable()))
+            pipe().components, pipe(), Repeat(CircularPattern(1; r = 8.0e-3), cable()))
         for (a, b) in zip(nodes(), nodes())
             @test a == b
             @test hash(a) == hash(b)
@@ -667,6 +660,14 @@ Base.map(f, s::Stadium) = Stadium(f(s.w), f(s.r), map(f, s.at))
         @test eltype(plain) === Float64
         @test [placed.shape for placed in plain.regions] ==
               [placed.shape for placed in pipe.regions]
+        # The five wires of a ring touch. Their fit is checked when the ring is built, and
+        # the wires mapped to BigFloat are read as they are.
+        ring = build(CableDesign, "ring",
+            Terminal(:core,
+                Group(Region(:core_fill, Circular(6.0e-3), air),
+                    Repeat(CircularPattern(5; r = Offset(0)),
+                        Region(:core_wires, Circular(1.0e-3), copper)))))
+        @test CableData(map(BigFloat, ring)) isa CableData{BigFloat}
     end
 
     @testset "a design and a part print as a tree" begin
@@ -676,13 +677,11 @@ Base.map(f, s::Stadium) = Stadium(f(s.w), f(s.r), map(f, s.at))
         pvc = Material(:insulator, Inf, 8.0)
         # The coaxial cable of the references has a core of 37 wires, a sheath and an armour
         # of 40 wires. Its tree is seven levels deep, and it prints whole.
-        courses = [Lay(Helix(LayRatio(12)),
-                       Repeat(CircularPattern(n; r = 3.0e-3k),
-                           Region(Symbol(:core_strands_, k), Circular(1.5e-3), copper)))
+        courses = [Repeat(CircularPattern(n; r = 3.0e-3k, lay = Helix(LayRatio(12))),
+                       Region(Symbol(:core_strands_, k), Circular(1.5e-3), copper))
                    for (k, n) in enumerate((6, 12, 18))]
-        armour = Lay(Helix(LayRatio(10)),
-            Repeat(CircularPattern(40; r = 26.5e-3),
-                Region(:armour_wires, Circular(2.0e-3), steel)))
+        armour = Repeat(CircularPattern(40; r = 26.5e-3, lay = Helix(LayRatio(10))),
+            Region(:armour_wires, Circular(2.0e-3), steel))
         coaxial = build(CableDesign, "coaxial",
             Terminal(:core,
                 Group(Region(:core_fill, Circular(10.5e-3), air),
@@ -701,15 +700,12 @@ Base.map(f, s::Stadium) = Stadium(f(s.w), f(s.r), map(f, s.at))
               │  └─ Group  :core_fill  Circular(0.0105) with 37 holes  insulator, εr = 1.0
               │     └─ Stack
               │        ├─ Region  :core_centre  Circular(0.0015)  conductor, ρ = 1.7241e-8, μr = 1.0
-              │        ├─ Lay  LayRatio(12.0)
-              │        │  └─ Repeat  6 placements
-              │        │     └─ Region  :core_strands_1  Circular(0.0015)  conductor, ρ = 1.7241e-8, μr = 1.0
-              │        ├─ Lay  LayRatio(12.0)
-              │        │  └─ Repeat  12 placements
-              │        │     └─ Region  :core_strands_2  Circular(0.0015)  conductor, ρ = 1.7241e-8, μr = 1.0
-              │        └─ Lay  LayRatio(12.0)
-              │           └─ Repeat  18 placements
-              │              └─ Region  :core_strands_3  Circular(0.0015)  conductor, ρ = 1.7241e-8, μr = 1.0
+              │        ├─ Repeat  CircularPattern(6; r = 0.003, lay = LayRatio(12.0))
+              │        │  └─ Region  :core_strands_1  Circular(0.0015)  conductor, ρ = 1.7241e-8, μr = 1.0
+              │        ├─ Repeat  CircularPattern(12; r = 0.006, lay = LayRatio(12.0))
+              │        │  └─ Region  :core_strands_2  Circular(0.0015)  conductor, ρ = 1.7241e-8, μr = 1.0
+              │        └─ Repeat  CircularPattern(18; r = 0.009, lay = LayRatio(12.0))
+              │           └─ Region  :core_strands_3  Circular(0.0015)  conductor, ρ = 1.7241e-8, μr = 1.0
               ├─ Region  :core_semicon_inner  Tubular(0.0105, 0.0115)  semicon, ρ = 1000.0, εr = 1000.0
               ├─ Region  :core_insulation  Tubular(0.0115, 0.0195)  insulator, εr = 2.3
               ├─ Region  :core_semicon_outer  Tubular(0.0195, 0.0205)  semicon, ρ = 1000.0, εr = 1000.0
@@ -718,9 +714,8 @@ Base.map(f, s::Stadium) = Stadium(f(s.w), f(s.r), map(f, s.at))
               ├─ Region  :sheath_bedding  Tubular(0.0215, 0.0245)  insulator, εr = 2.3
               ├─ Terminal :armour
               │  └─ Group  :armour_fill  Tubular(0.0245, 0.0285) with 40 holes  insulator, εr = 1.0
-              │     └─ Lay  LayRatio(10.0)
-              │        └─ Repeat  40 placements
-              │           └─ Region  :armour_wires  Circular(0.002)  conductor, ρ = 1.7475e-7, μr = 36.6326
+              │     └─ Repeat  CircularPattern(40; r = 0.0265, lay = LayRatio(10.0))
+              │        └─ Region  :armour_wires  Circular(0.002)  conductor, ρ = 1.7475e-7, μr = 36.6326
               └─ Region  :armour_jacket  Tubular(0.0285, 0.0325)  insulator, εr = 2.3"""
         @test sprint(show, MIME"text/plain"(), CableData(coaxial)) ==
               """
@@ -736,9 +731,8 @@ Base.map(f, s::Stadium) = Stadium(f(s.w), f(s.r), map(f, s.at))
         # A declared part prints its pattern and its offset, which the design resolves.
         @test sprint(show, MIME"text/plain"(), armour) ==
               """
-              Lay  LayRatio(10.0)
-              └─ Repeat  CircularPattern(40; r = 0.0265)
-                 └─ Region  :armour_wires  Circular(0.002)  conductor, ρ = 1.7475e-7, μr = 36.6326"""
+              Repeat  CircularPattern(40; r = 0.0265, lay = LayRatio(10.0))
+              └─ Region  :armour_wires  Circular(0.002)  conductor, ρ = 1.7475e-7, μr = 36.6326"""
         @test sprint(show, MIME"text/plain"(), Region(:jacket, Offset(1.0e-3), polymer)) ==
               "Region  :jacket  Offset(0.001)  insulator, εr = 2.3"
         # The 1 kV cable of the references places three insulated sectors in an enclosure,
@@ -782,7 +776,7 @@ Base.map(f, s::Stadium) = Stadium(f(s.w), f(s.r), map(f, s.at))
               │        └─ Region  :c_insulation  ArcPolygon of 6 curves with 1 hole  insulator, εr = 8.0
               ├─ Terminal :neutral
               │  └─ Group  :neutral_fill  Tubular(0.01357, 0.01515) with 30 holes  insulator, εr = 8.0
-              │     └─ Repeat  30 placements
+              │     └─ Repeat  CircularPattern(30; r = 0.01436)
               │        └─ Region  :neutral_wires  Circular(0.00079)  conductor, ρ = 1.7241e-8, μr = 1.0
               └─ Region  :jacket  Tubular(0.01515, 0.01725)  insulator, εr = 8.0"""
         @test sprint(show, MIME"text/plain"(), last(first(three.tree.parts).components[2])) ==
@@ -817,12 +811,13 @@ Base.map(f, s::Stadium) = Stadium(f(s.w), f(s.r), map(f, s.at))
         # A declared pattern and a helix print each argument that differs from its default.
         wire = Region(:wire, Circular(1.0e-3), copper)
         @test sprint(show, MIME"text/plain"(),
-            Lay(Helix(Pitch(0.2); dir = -1, start_angle = 0.1),
-                Repeat(CircularPattern(3; r = Offset(0), start_angle = 0.3, span = π), wire))) ==
+            Repeat(
+                CircularPattern(3; r = Offset(0), start_angle = 0.3,
+                    span = π, lay = Helix(Pitch(0.2); dir = -1)),
+                wire)) ==
               """
-              Lay  Pitch(0.2), dir = -1, φ0 = 0.1
-              └─ Repeat  CircularPattern(3; r = Offset(0.0), φ0 = 0.3, span = 3.14159)
-                 └─ Region  :wire  Circular(0.001)  conductor, ρ = 1.7241e-8, μr = 1.0"""
+              Repeat  CircularPattern(3; r = Offset(0.0), φ0 = 0.3, span = 3.14159, lay = Pitch(0.2), dir = -1)
+              └─ Region  :wire  Circular(0.001)  conductor, ρ = 1.7241e-8, μr = 1.0"""
         @test sprint(show, MIME"text/plain"(), Repeat(LinearPattern(2, 4.0e-3, 0.5), wire)) ==
               """
               Repeat  LinearPattern(2, 0.004, 0.5)

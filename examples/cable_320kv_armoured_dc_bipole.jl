@@ -51,12 +51,12 @@ strand_area = π * strand_radius^2 # [m²]
 rings = [strand_radius * sqrt(1 + 3k * (k + 1)) for k in 0:6] # [m]
 
 # Layers of rectangular strands, laid on helices around the central wire:
-courses = [Lay(Helix(LayRatio(15.0)), # core_lay_ratio
-               Repeat(CircularPattern(6k; r = Offset(0)),
-                   Region(Symbol(:core_strands_, k),
-                       Rectangular(strand_area / (rings[k + 1] - rings[k]),
-                           rings[k + 1] - rings[k]),
-                       core_metal)))
+courses = [Repeat(CircularPattern(6k; r = Offset(0),
+                   lay = Helix(LayRatio(15.0))), # core_lay_ratio
+               Region(Symbol(:core_strands_, k),
+                   Rectangular(strand_area / (rings[k + 1] - rings[k]),
+                       rings[k + 1] - rings[k]),
+                   core_metal))
            for k in 1:6]
 rings[end] # [m]
 
@@ -102,7 +102,7 @@ their pitch and overlength.
 =#
 
 # Lay radius, pitch and overlength of the armor wires:
-armor_helix = armor.contents.helix
+armor_helix = armor.contents.pattern.lay
 armor_wire = first(filter(placed -> placed.source.tag == :armor_wires, design.regions))
 armor_radius = hypot(centroid(armor_wire.shape)...)
 (radius = armor_radius, pitch = pitch(armor_helix, armor_radius),

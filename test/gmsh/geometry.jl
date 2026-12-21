@@ -427,9 +427,9 @@ end
         steel = Material(:conductor, 1.7475e-7, 1.0, 36.6326, 20.0, 0.0045)
         moves = (-1.5e-9, -1e-10, 1e-12, 1e-10, 1.5e-9)
         @testset "the pattern radius moved by $δ m" for δ in moves
-            armour = Lay(Helix(LayRatio(10)),
-                Repeat(CircularPattern(40; r = 26.5e-3 + δ),
-                    Region(:armour_wires, Circular(2.0e-3), steel)))
+            armour = Repeat(
+                CircularPattern(40; r = 26.5e-3 + δ, lay = Helix(LayRatio(10))),
+                Region(:armour_wires, Circular(2.0e-3), steel))
             design = build(CableDesign, "armour",
                 Terminal(:core, Region(:core, Circular(21.5e-3), copper)),
                 Region(:bedding, Offset(3.0e-3), polymer),

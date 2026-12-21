@@ -90,10 +90,17 @@ end
 
 @testset "a negative equivalent resistivity of a Dual problem warns on its nominal value" begin
     formulation = CoaxialFormulation(equivalent_earth = :xue2021)
-    J = @test_logs (:warn, r"the equivalent earth of :xue2021") (:warn,
-        r"the series impedance Z is not passive at 1 of 1") ForwardDiff.jacobian(
+    J = @test_logs (:warn, r"the equivalent earth of :xue2021") ForwardDiff.jacobian(
         p -> line_parameters(layered_problem, formulation, p), [50.0])
     @test all(isfinite, J)
+end
+
+# The segments of Milliken's conductor touch. The fit is checked when the design is built, and
+# the segments mapped to Dual numbers are read as they are.
+@testset "a reference of touching segments mapped to Dual numbers reduces" begin
+    reference = Dict(REFERENCES)["milliken_solid_segments"]
+    problem = map(x -> ForwardDiff.Dual(x, 1.0), reference)
+    @test CableData(problem.system) isa CableData{<:ForwardDiff.Dual}
 end
 
 # Each quantity of the check is the hull of the nominal values.
@@ -188,7 +195,7 @@ end
     polymer = Material(:insulator, 1.0e14, 2.3)
     strand = Repeat(CircularPattern(1; r = 0), Region(:core_metal, Circular(r), copper))
     laid = build(CableDesign, "laid_wire",
-        Terminal(:core, Lay(Helix(LayRatio(12)), strand)),
+        Terminal(:core, Repeat(CircularPattern(1; r = 0, lay = Helix(LayRatio(12))), strand.part)),
         Region(:core_insulation, Offset(1.0e-3), polymer))
     straight = build(CableDesign, "straight_wire", Terminal(:core, strand),
         Region(:core_insulation, Offset(1.0e-3), polymer))
@@ -210,12 +217,16 @@ end
     r = ForwardDiff.Dual(3.0e-3, 1.0)
     results = map((true, false)) do centre_laid
         centre = Repeat(CircularPattern(1; r = 0), Region(:core_centre, Circular(r), copper))
-        wires = Lay(Helix(LayRatio(12)),
-            Repeat(CircularPattern(6; r = 2r), Region(:core_wires, Circular(r), copper)))
+        wires = Repeat(CircularPattern(6; r = 2r, lay = Helix(LayRatio(12))),
+            Region(:core_wires, Circular(r), copper))
         design = build(CableDesign, "core",
             Terminal(:core,
                 Group(Region(:core_fill, Circular(3r), polymer),
-                    Stack(centre_laid ? Lay(Helix(LayRatio(12)), centre) : centre, wires))),
+                    Stack(
+                        centre_laid ?
+                        Repeat(CircularPattern(1; r = 0, lay = Helix(LayRatio(12))), centre.part) :
+                        centre,
+                        wires))),
             Region(:core_insulation, Offset(3.0e-3), polymer))
         system = build(CableSystem, [design], [Placement(0.0, -1.0)];
             connections = [[:core => 1]], id = "core", line_length = 1.0)

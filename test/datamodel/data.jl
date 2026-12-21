@@ -154,9 +154,8 @@ using LineCableModels.Commons: tolerance
     end
 
     @testset "the strands of a terminal associate in parallel" begin
-        courses = [Lay(Helix(LayRatio(12)),
-                       Repeat(CircularPattern(n; r = 3.0e-3k),
-                           Region(Symbol(:wires_, k), Circular(1.5e-3), copper)))
+        courses = [Repeat(CircularPattern(n; r = 3.0e-3k, lay = Helix(LayRatio(12))),
+                       Region(Symbol(:wires_, k), Circular(1.5e-3), copper))
                    for (k, n) in enumerate((6, 12))]
         design = build(CableDesign, "stranded",
             Terminal(:core,
@@ -193,9 +192,10 @@ using LineCableModels.Commons: tolerance
         a = 1.0e-3
         center = stranded(copper; shape = Circular(a), n = (1, 6), lay = LayRatio(12),
             boundary = Circular(3a), fill = air, tag = :center)
-        arcs = [Lay(Helix(LayRatio(14)),
-                    Repeat(CircularPattern(n; r, start_angle = -φ, span = 2φ),
-                        Region(:segment_wires, Circular(a), copper)))
+        arcs = [Repeat(
+                    CircularPattern(
+                        n; r, start_angle = -φ, span = 2φ, lay = Helix(LayRatio(14))),
+                    Region(:segment_wires, Circular(a), copper))
                 for (n, r, φ) in ((2, 4.7e-3, 0.25), (3, 6.7e-3, 0.33))]
         wedge = LineCableModels.SectorShaped(
             3.5e-3, 7.7e-3, deg2rad(58), 0, 0.5e-3, Placement(0, 0))
@@ -280,7 +280,7 @@ using LineCableModels.Commons: tolerance
         # Each case gives the members around the axis. Then come the overlengths and the
         # turns of the wires, for the member on the axis and for a member around it.
         for (course, lengths, turns) in (
-            (Lay(Helix(LayRatio(14)), around),
+            (Repeat(CircularPattern(6; r = Offset(0), lay = Helix(LayRatio(14))), member),
                 [1; fill(ℓ_s, 6); ℓ_r; fill(ℓ_s * ℓ_r, 6)], [0; fill(N_s, 6); fill(N_r, 7)]),
             (around, [1; fill(ℓ_s, 6); 1; fill(ℓ_s, 6)], [0; fill(N_s, 6); zeros(7)]))
             design = build(CableDesign, "rope",
@@ -329,8 +329,7 @@ using LineCableModels.Commons: tolerance
             Terminal(:core,
                 Group(Region(:core_fill, Circular(7.9e-3), air),
                     Stack(Region(:center, Circular(3.0e-3), copper),
-                        Lay(Helix(LayRatio(14)),
-                            Repeat(CircularPattern(6; r = 0), segment))))),
+                        Repeat(CircularPattern(6; r = 0, lay = Helix(LayRatio(14))), segment)))),
             Region(:insulation, Offset(10.0e-3), polymer))
         data = CableData(design)
         region = first(data.regions).source
@@ -409,7 +408,7 @@ using LineCableModels.Commons: tolerance
         @test [(row.r_in, row.r_ex) for row in conductors(hollow)] == [(5e-3, 10e-3)]
         # A conductor that one region and its lay declare has the turns of its helix, with
         # its layer inside its terminal or after it.
-        reduced = Lay(Helix(Pitch(0.2)), Region(:core, Circular(5e-3), copper))
+        reduced = Region(:core, Circular(5e-3), copper; lay = Helix(Pitch(0.2)))
         inside = build(CableDesign, "cable", Terminal(:core, Stack(reduced, layer)))
         outside = build(CableDesign, "cable", Terminal(:core, reduced), layer)
         @test inside.tree == outside.tree
@@ -502,8 +501,8 @@ using LineCableModels.Commons: tolerance
 
     # A packing holds round wires, and a circle has a width.
     @testset "a packing of round wires is never empty" begin
-        course = Lay(Helix(LayRatio(12)),
-            Repeat(CircularPattern(6; r = Offset(0)), Region(:wires, Circular(0.85e-3), copper)))
+        course = Repeat(CircularPattern(6; r = Offset(0), lay = Helix(LayRatio(12))),
+            Region(:wires, Circular(0.85e-3), copper))
         design = build(CableDesign, "packed",
             Terminal(:core,
                 Group(Region(:core_fill, Rectangular(6.0e-3, 4.6e-3), air),
@@ -513,9 +512,8 @@ using LineCableModels.Commons: tolerance
 
     @testset "the data of a stack have the tubes of its terminals and their layers" begin
         helix = Helix(LayRatio(12))
-        courses = [Lay(helix,
-                       Repeat(CircularPattern(n; r = 3.0e-3k),
-                           Region(Symbol(:wires_, k), Circular(1.5e-3), copper)))
+        courses = [Repeat(CircularPattern(n; r = 3.0e-3k, lay = helix),
+                       Region(Symbol(:wires_, k), Circular(1.5e-3), copper))
                    for (k, n) in enumerate((6, 12))]
         strands = Stack(Region(:core_centre, Circular(1.5e-3), copper), courses...)
         design = build(CableDesign, "loose",
@@ -600,9 +598,8 @@ using LineCableModels.Commons: tolerance
         @test core.source.material.rho / 16.0e-3^2 ≈ copper.rho / 10.0e-3^2 rtol = 1e-12
         @test screen.shape == Tubular(20.0e-3, 21.0e-3)
         # A fill around a rod and the wires of a terminal gives a tube from the axis.
-        courses = [Lay(Helix(LayRatio(12)),
-                       Repeat(CircularPattern(n; r = 3.0e-3k),
-                           Region(Symbol(:wires_, k), Circular(1.5e-3), copper)))
+        courses = [Repeat(CircularPattern(n; r = 3.0e-3k, lay = Helix(LayRatio(12))),
+                       Region(Symbol(:wires_, k), Circular(1.5e-3), copper))
                    for (k, n) in enumerate((6, 12))]
         rod = build(CableDesign, "rod",
             Terminal(:core,
@@ -640,17 +637,16 @@ using LineCableModels.Commons: tolerance
         pipe = first(Dict(REFERENCES)["three_cores_steel_pipe"].system.designs)
         laid = build(CableDesign, "laid_cores",
             Enclosure(Region(:cores_fill, Circular(7.5e-3), air),
-                Lay(Helix(LayRatio(12)),
-                    Repeat(CircularPattern(3; r = 6.0e-3),
-                        Stack(Terminal(:core, Region(:wire, Circular(1.0e-3), copper)),
-                            Region(:wire_insulation, Offset(0.5e-3), polymer))))))
+                Repeat(CircularPattern(3; r = 6.0e-3, lay = Helix(LayRatio(12))),
+                    Stack(Terminal(:core, Region(:wire, Circular(1.0e-3), copper)),
+                        Region(:wire_insulation, Offset(0.5e-3), polymer)))))
         bank = build(CableDesign, "bank",
             Enclosure(Region(:bank, Rectangular(0.3, 0.2), polymer),
                 Repeat(LinearPattern(2, 0.12),
                     Enclosure(Region(:hole, Circular(0.05), air),
                         Placement(0.0, 0.0) => Terminal(:core, Region(:core, Circular(0.01), copper))))))
-        course = Lay(Helix(LayRatio(12)),
-            Repeat(CircularPattern(6; r = Offset(0)), Region(:wires, Circular(0.85e-3), copper)))
+        course = Repeat(CircularPattern(6; r = Offset(0), lay = Helix(LayRatio(12))),
+            Region(:wires, Circular(0.85e-3), copper))
         packed = build(CableDesign, "packed",
             Terminal(:core,
                 Group(Region(:core_fill, Rectangular(6.0e-3, 4.6e-3), air),
@@ -843,8 +839,8 @@ using LineCableModels.Commons: tolerance
 
     @testset "a long rectangle holds the pressed wires of two radii" begin
         container = Rectangular(30.0e-3, 2.4e-3)
-        course(n) = Lay(Helix(LayRatio(12)),
-            Repeat(CircularPattern(n; r = Offset(0)), Region(:wires, Circular(0.6e-3), copper)))
+        course(n) = Repeat(CircularPattern(n; r = Offset(0), lay = Helix(LayRatio(12))),
+            Region(:wires, Circular(0.6e-3), copper))
         design = build(CableDesign, "pressed",
             Terminal(:core,
                 Group(Region(:core_fill, container, air),
@@ -867,8 +863,8 @@ using LineCableModels.Commons: tolerance
 
     @testset "a group presses a central wire that is a region of its own" begin
         a = 1.0e-3
-        course = Lay(Helix(LayRatio(12)),
-            Repeat(CircularPattern(6; r = Offset(0)), Region(:wires, Circular(a), copper)))
+        course = Repeat(CircularPattern(6; r = Offset(0), lay = Helix(LayRatio(12))),
+            Region(:wires, Circular(a), copper))
         design = build(CableDesign, "pressed",
             Terminal(:core,
                 Group(Region(:core_fill, Circular(2.9a), air),
@@ -973,8 +969,8 @@ using LineCableModels.Commons: tolerance
 
     @testset "a packing places wires of two radii, and regions beside their courses" begin
         container = Rectangular(6.0e-3, 4.6e-3)
-        course = Lay(Helix(LayRatio(12)),
-            Repeat(CircularPattern(6; r = Offset(0)), Region(:wires, Circular(0.85e-3), copper)))
+        course = Repeat(CircularPattern(6; r = Offset(0), lay = Helix(LayRatio(12))),
+            Region(:wires, Circular(0.85e-3), copper))
         design = build(CableDesign, "packed",
             Terminal(:core,
                 Group(Region(:core_fill, container, air),
@@ -1066,7 +1062,8 @@ using LineCableModels.Commons: tolerance
             0, 10.24e-3, deg2rad(119.0), 1.1e-3 / sind(60), 1.02e-3, Placement(0, 0))
         screen = Region(:screen_tube, Offset(0.2e-3), copper)
         straight,
-        laid = map((screen, Lay(Helix(LayRatio(10)), screen))) do part
+        laid = map((screen,
+            Region(:screen_tube, Offset(0.2e-3), copper; lay = Helix(LayRatio(10))))) do part
             return build(CableDesign, "screened_sector",
                 Terminal(:core, Region(:sector, sector, aluminum)),
                 Region(:insulation, Offset(1.1e-3), polymer), Terminal(:screen, part),
@@ -1155,7 +1152,7 @@ using LineCableModels.Commons: tolerance
         @test [region.source.tag for region in placed] ==
               [:core, :core_insulation, :core, :core_insulation, :core, :core_insulation,
             :pipe_fill]
-        places = only(design.tree.parts).components.pattern
+        places = placements(only(design.tree.parts).components).placements
         @test [region.shape for region in placed[1:2:5]] ==
               [Circular(1.0e-3, at) for at in places]
         @test [region.shape for region in placed[2:2:6]] ==
@@ -1238,8 +1235,8 @@ using LineCableModels.Commons: tolerance
     end
 
     @testset "one cable declared in several ways has one equivalent" begin
-        wires = Lay(Helix(LayRatio(12)),
-            Repeat(CircularPattern(6; r = 2.0e-3), Region(:wire, Circular(1.0e-3), copper)))
+        wires = Repeat(CircularPattern(6; r = 2.0e-3, lay = Helix(LayRatio(12))),
+            Region(:wire, Circular(1.0e-3), copper))
         strands = Stack(Region(:centre, Circular(1.0e-3), copper), wires)
         fill = Region(:core_fill, Circular(3.5e-3), air)
         declared = [
@@ -1288,7 +1285,9 @@ using LineCableModels.Commons: tolerance
         fill = Region(:cores_fill, Circular(7.5e-3), air)
         straight = CableData(build(CableDesign, "cores", Enclosure(fill, cores)))
         for helix in (Helix(LayRatio(12)), Helix(Pitch(0.2); dir = -1))
-            laid = CableData(build(CableDesign, "cores", Enclosure(fill, Lay(helix, cores))))
+            laid = CableData(build(CableDesign,
+                "cores",
+                Enclosure(fill, Repeat(CircularPattern(3; r = 6.0e-3, lay = helix), insulated))))
             ℓ = overlength(helix, 6.0e-3)
             @test ℓ > 1
             @test [row.material.rho for row in conductors(laid)] ≈

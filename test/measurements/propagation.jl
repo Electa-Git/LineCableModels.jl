@@ -33,13 +33,11 @@ function cases(; r_wire = 0.0425, t_ins = 1.0e-3, eps_ins = 2.3, rho_cu = 1.7241
                                                  for (case, (a, b)) in wires]
     for (case, strand) in (("coaxial_circular_strands", Circular(r_strand)),
         ("coaxial_rectangular_strands", Rectangular(w_strand, w_strand)))
-        courses = [Lay(Helix(LayRatio(12)),
-                       Repeat(CircularPattern(n; r = 3.0e-3k),
-                           Region(Symbol(:core_strands_, k), strand, copper)))
+        courses = [Repeat(CircularPattern(n; r = 3.0e-3k, lay = Helix(LayRatio(12))),
+                       Region(Symbol(:core_strands_, k), strand, copper))
                    for (k, n) in enumerate((6, 12, 18))]
-        armour = Lay(Helix(LayRatio(10)),
-            Repeat(CircularPattern(40; r = 26.5e-3),
-                Region(:armour_wires, Circular(2.0e-3), steel)))
+        armour = Repeat(CircularPattern(40; r = 26.5e-3, lay = Helix(LayRatio(10))),
+            Region(:armour_wires, Circular(2.0e-3), steel))
         design = build(CableDesign, "coaxial",
             Terminal(:core,
                 Group(Region(:core_fill, Circular(10.5e-3), air),
@@ -210,9 +208,8 @@ end
                 Region(:ins, Offset(2.0e-3), polymer),
                 Terminal(:sheath,
                     Group(Region(:sheath_fill, Offset(2.0e-3), air),
-                        Lay(Helix(LayRatio(10)),
-                            Repeat(CircularPattern(20; r = 8.0e-3),
-                                Region(:w, Circular(rw), copper))))))
+                        Repeat(CircularPattern(20; r = 8.0e-3, lay = Helix(LayRatio(10))),
+                            Region(:w, Circular(rw), copper)))))
         end
         results = map(designs) do design
             system = build(CableSystem, [design], [Placement(0.0, -1.0)];
@@ -262,9 +259,9 @@ end
                 Terminal(:core,
                     Group(Region(:fill, Circular(4.5e-3), air),
                         Stack(Region(:centre, Circular(1.5e-3), copper),
-                            Lay(Helix(LayRatio(12)),
-                                Repeat(CircularPattern(6; r = 3.0e-3),
-                                    Region(:w, Circular(rw), copper)))))))
+                            Repeat(
+                                CircularPattern(6; r = 3.0e-3, lay = Helix(LayRatio(12))),
+                                Region(:w, Circular(rw), copper))))))
             system = build(CableSystem, [design], [Placement(0.0, 10.0)];
                 connections = [[:core => 1]], id = "bare_stranded", line_length = 1.0)
             problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);

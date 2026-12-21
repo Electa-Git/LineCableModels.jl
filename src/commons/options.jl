@@ -14,7 +14,7 @@ struct FormulationOptions{O, NT <: NamedTuple}
     "Options, each in the type of its default."
     values::NT
     function FormulationOptions{O}(values::NT) where {O, NT <: NamedTuple}
-        return validate(new{O, NT}(values))
+        return new{O, NT}(values)
     end
 end
 
@@ -43,7 +43,7 @@ checks the record.
 - Throws `ArgumentError` for a keyword that is not an option of `O`.
 """
 function FormulationOptions(::Type{O}; kw...) where {O}
-    return FormulationOptions{O}(select(defaults(O), NamedTuple(kw)))
+    return validate(FormulationOptions{O}(select(defaults(O), NamedTuple(kw))))
 end
 
 """
@@ -59,7 +59,7 @@ struct ComputationOptions{B, NT <: NamedTuple}
     "Options, each in the type of its default."
     values::NT
     function ComputationOptions{B}(values::NT) where {B, NT <: NamedTuple}
-        return validate(new{B, NT}(values))
+        return new{B, NT}(values)
     end
 end
 
@@ -88,7 +88,7 @@ declared type. [`validate`](@ref) checks the record after that.
 - Throws `ArgumentError` for a keyword that is not an option of `B`.
 """
 function ComputationOptions(::Type{B}, ::Type{F}; kw...) where {B, F}
-    return ComputationOptions{B}(select(defaults(B, F), NamedTuple(kw)))
+    return validate(ComputationOptions{B}(select(defaults(B, F), NamedTuple(kw))))
 end
 
 # A backend declares options for the formulations that it computes.

@@ -12,8 +12,8 @@ Each terminal of the design is one region and one tube. The region is the cross-
 conductor, and the tube is its [`equivalent_tubular`](@ref). The material of each gives it the
 resistance and the geometric mean radius of the conductor.
 
-The data contain cross-sections, radii and materials. They contain no `Lay`, `Repeat`,
-`Offset` or `Packing` of the design.
+The data contain cross-sections, radii and materials. They contain no `Repeat`, `Offset`,
+`Packing` or helix of the design.
 
 $(TYPEDFIELDS)
 """
@@ -85,9 +85,9 @@ any other dielectric region is unchanged.
 
 Each dielectric region outside the members is one tube. The tube of a circle or an annulus has
 its radii. The cross-section of a region declared by an offset around an outline other than a
-circle is unchanged, and its tube is the annulus of its thickness outside the tube before it. A
-conductor declared by such an offset around a filler other than a circle is represented by
-Ametani's cylinder of its own cross-section.
+circle is unchanged. Its tube, dielectric or conductor, is Ametani's cylinder of its own
+cross-section. For an outline with no reflex corner, that cylinder is the annulus of the
+thickness of the offset outside the tube before it.
 
 The current of a laid conductor also has an axial field, described by
 [`solenoid_correction`](@ref).
@@ -171,18 +171,13 @@ function centroid(data::CableData{T}) where {T <: Real}
     return centroid(boundary(data.regions[core].shape))::Complex{T}
 end
 
-# The outline of the tubes placed so far.
-function boundary(data::CableData)
-    return isempty(data.tubes) ? EmptyBoundary() : Circular(last(data.tubes).r_ex)
-end
-
 Base.push!(data::CableData, stack::Stack) = foldl(push!, stack.items; init = data)
 Base.push!(data::CableData, assembly::Assembly) = foldl(push!, assembly.parts; init = data)
 
 # A dielectric part is one region and one tube around the others.
 function Base.push!(data::CableData{T}, part::AbstractCablePart{T}) where {T <: Real}
     region = CablePart(part)
-    tube = equivalent_tubular(part, region.shape, boundary(data))
+    tube = equivalent_tubular(region.shape)
     push!(data.regions, region)
     push!(data.tubes,
         (r_in = r_in(tube), r_ex = r_ex(tube), material = region.source.material,
@@ -237,7 +232,7 @@ function Base.push!(data::CableData{T}, terminal::Terminal{T}) where {T <: Real}
     whole = length(table) == 1 && only(table).S == S && isone(nominal(only(table).ℓ))
     region = CablePart(
         name, S, whole ? only(media) : equivalent_material(S, R, g, T0, alpha))
-    tube = equivalent_tubular(part, S, boundary(data))
+    tube = equivalent_tubular(S)
     push!(regions, region)
     push!(tubes,
         (r_in = r_in(tube), r_ex = r_ex(tube),
@@ -249,10 +244,12 @@ end
 # data of a component are made once, in its own frame, and each copy of it is placed. A copy
 # of a laid repeat follows the helix at the distance of its axis from the center of the lay. A
 # component without a conductor is no member: its regions and its members join those of `data`.
-Base.append!(data::CableData, lay::Lay) = append!(data, lay.part, lay.helix)
-function Base.append!(data::CableData, repeat::Repeat,
-        helix::Union{Nothing, Helix} = nothing)
-    return append!(data, [at => repeat.part for at in repeat.pattern], helix)
+function Base.append!(data::CableData, repeat::Repeat{T}) where {T}
+    return append!(data, [at => repeat.part for at in placements(repeat).placements])
+end
+function Base.append!(data::CableData, repeat::Repeat{
+        T, <:CircularPattern{T, T, <:Helix}}) where {T}
+    return append!(data, [at => repeat.part for at in placements(repeat).placements], repeat.pattern.lay)
 end
 function Base.append!(data::CableData{T}, components::Union{Tuple, Vector{<:Pair}},
         helix::Union{Nothing, Helix} = nothing) where {T <: Real}
@@ -285,12 +282,15 @@ function resolve(at::Placement{T}, data::CableData{T}, ℓ::Real) where {T <: Re
         CableData{T}[resolve(at, member, ℓ) for member in data.members])
 end
 
-# The numbers of the data under `f`, such as a conversion to another number type.
-function Base.map(f, data::CableData{S}) where {S}
-    return CableData{typeof(f(zero(S)))}(
+# The numbers of the data under `f`, such as a conversion to another number type, promoted
+# with `Float64`.
+function Base.map(f, data::CableData{T}) where {T}
+    S = promote_type(Float64, typeof(f(zero(T))))
+    return CableData{S}(
         data.id, [map(f, placed) for placed in data.regions],
-        [(r_in = f(tube.r_in), r_ex = f(tube.r_ex), material = map(f, tube.material),
-             turns = f(tube.turns), flux = f(tube.flux), linkage = f(tube.linkage))
+        [(r_in = convert(S, f(tube.r_in)), r_ex = convert(S, f(tube.r_ex)),
+             material = map(f, tube.material), turns = convert(S, f(tube.turns)),
+             flux = convert(S, f(tube.flux)), linkage = convert(S, f(tube.linkage)))
          for tube in data.tubes],
         [map(f, member) for member in data.members])
 end

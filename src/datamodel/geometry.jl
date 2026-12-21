@@ -31,8 +31,8 @@ struct Circular{T <: Real} <: AbstractPrimitive{T}
     r::T
     "Placement of the center in the cable cross-section."
     at::Placement{T}
-    function Circular{T}(r::T, at::Placement{T}) where {T <: Real}
-        return validate(new{T}(r, at))
+    function Circular{T}(r, at) where {T <: Real}
+        return new{T}(r, at)
     end
 end
 
@@ -55,10 +55,7 @@ promote to with `Float64`.
 """
 function Circular(r::Real, at::Placement)
     T = promote_type(Float64, typeof(r), eltype(at))
-    return Circular{T}(convert(T, r), convert(Placement{T}, at))
-end
-
-function validate(circle::Circular)
+    circle = Circular{T}(convert(T, r), convert(Placement{T}, at))
     isfinite(circle.r) && circle.r > zero(circle.r) ||
         throw(DomainError(circle.r, "Circular.r must be positive and finite"))
     return circle
@@ -78,8 +75,8 @@ struct Tubular{T <: Real} <: AbstractPrimitive{T}
     ro::T
     "Placement of the center in the cable cross-section."
     at::Placement{T}
-    function Tubular{T}(ri::T, ro::T, at::Placement{T}) where {T <: Real}
-        return validate(new{T}(ri, ro, at))
+    function Tubular{T}(ri, ro, at) where {T <: Real}
+        return new{T}(ri, ro, at)
     end
 end
 
@@ -104,10 +101,7 @@ type that they promote to with `Float64`.
 """
 function Tubular(ri::Real, ro::Real, at::Placement)
     T = promote_type(Float64, typeof(ri), typeof(ro), eltype(at))
-    return Tubular{T}(convert(T, ri), convert(T, ro), convert(Placement{T}, at))
-end
-
-function validate(annulus::Tubular)
+    annulus = Tubular{T}(convert(T, ri), convert(T, ro), convert(Placement{T}, at))
     isfinite(annulus.ri) && annulus.ri >= zero(annulus.ri) ||
         throw(DomainError(annulus.ri, "Tubular.ri must be nonnegative and finite"))
     isfinite(annulus.ro) &&
@@ -142,7 +136,7 @@ struct Rectangular{T <: Real} <: AbstractPrimitive{T}
     "Placement of the center in the cable cross-section."
     at::Placement{T}
     function Rectangular{T}(w::T, h::T, at::Placement{T}) where {T <: Real}
-        return validate(new{T}(w, h, at))
+        return new{T}(w, h, at)
     end
 end
 
@@ -170,10 +164,7 @@ type that they promote to with `Float64`.
 """
 function Rectangular(w::Real, h::Real, at::Placement)
     T = promote_type(Float64, typeof(w), typeof(h), eltype(at))
-    return Rectangular{T}(convert(T, w), convert(T, h), convert(Placement{T}, at))
-end
-
-function validate(rectangle::Rectangular)
+    rectangle = Rectangular{T}(convert(T, w), convert(T, h), convert(Placement{T}, at))
     isfinite(rectangle.w) && rectangle.w > zero(rectangle.w) ||
         throw(DomainError(rectangle.w, "Rectangular.w must be positive and finite"))
     isfinite(rectangle.h) && rectangle.h > zero(rectangle.h) ||
@@ -195,7 +186,7 @@ struct Offset{T <: Real}
     "Distance outward from the outline \\[m\\]."
     t::T
     function Offset{T}(t::T) where {T <: Real}
-        return validate(new{T}(t))
+        return new{T}(t)
     end
 end
 
@@ -210,10 +201,7 @@ Declare the distance `t` \\[m\\] outward from the outline of the part inside.
 """
 function Offset(t::Real)
     T = promote_type(Float64, typeof(t))
-    return Offset{T}(convert(T, t))
-end
-
-function validate(offset::Offset)
+    offset = Offset{T}(convert(T, t))
     isfinite(offset.t) && offset.t >= zero(offset.t) ||
         throw(DomainError(offset.t, "Offset.t must be nonnegative and finite"))
     return offset
@@ -247,9 +235,8 @@ struct SectorShaped{T <: Real} <: AbstractPrimitive{T}
     fillet::T
     "Placement of the center of curvature. Its x-axis is the symmetry axis of the sector."
     at::Placement{T}
-    function SectorShaped{T}(ri::T, ro::T, span::T, apex::T, fillet::T,
-            at::Placement{T}) where {T <: Real}
-        return validate(new{T}(ri, ro, span, apex, fillet, at))
+    function SectorShaped{T}(ri, ro, span, apex, fillet, at) where {T <: Real}
+        return new{T}(ri, ro, span, apex, fillet, at)
     end
 end
 
@@ -268,12 +255,9 @@ function SectorShaped(
         ri::Real, ro::Real, span::Real, apex::Real, fillet::Real, at::Placement)
     T = promote_type(Float64, typeof(ri), typeof(ro), typeof(span), typeof(apex),
         typeof(fillet), eltype(at))
-    return SectorShaped{T}(
+    sector = SectorShaped{T}(
         convert(T, ri), convert(T, ro), convert(T, span), convert(T, apex),
         convert(T, fillet), convert(Placement{T}, at))
-end
-
-function validate(sector::SectorShaped)
     isfinite(nominal(sector.ri)) && nominal(sector.ri) >= zero(nominal(sector.ri)) ||
         throw(DomainError(sector.ri, "SectorShaped.ri must be nonnegative and finite"))
     isfinite(nominal(sector.ro)) && nominal(sector.ro) > nominal(sector.ri) ||
@@ -336,10 +320,10 @@ struct Elliptic{T <: Real} <: AbstractPrimitive{T}
     @doc """
     $(TYPEDSIGNATURES)
 
-    Construct an ellipse through `validate`, with semi-axes in \\[m\\].
+    Construct an ellipse with no check, with semi-axes in \\[m\\].
     """
     function Elliptic{T}(a::T, b::T, at::Placement{T}) where {T <: Real}
-        return validate(new{T}(a, b, at))
+        return new{T}(a, b, at)
     end
 end
 
@@ -348,29 +332,20 @@ $(TYPEDSIGNATURES)
 
 Construct an ellipse at the origin with semi-axes `a` and `b` \\[m\\], promoted with `Float64`.
 """
-function Elliptic(a::Real, b::Real)
-    T = promote_type(Float64, typeof(a), typeof(b))
-    return Elliptic{T}(convert(T, a), convert(T, b), Placement(zero(T), zero(T)))
-end
+Elliptic(a::Real, b::Real) = Elliptic(a, b, Placement(0, 0))
 
 """
 $(TYPEDSIGNATURES)
 
 Construct an ellipse at `at` with semi-axes `a` and `b` \\[m\\], promoted with `Float64`.
+
+# Errors
+
+- Throws `DomainError` when a semi-axis is not positive and finite.
 """
 function Elliptic(a::Real, b::Real, at::Placement)
     T = promote_type(Float64, typeof(a), typeof(b), eltype(at))
-    return Elliptic{T}(convert(T, a), convert(T, b), convert(Placement{T}, at))
-end
-
-"""
-$(TYPEDSIGNATURES)
-
-Check that the semi-axes ``a`` and ``b`` \\[m\\] are positive and finite, and return
-`ellipse`.
-Throw `DomainError` for a semi-axis outside these bounds.
-"""
-function validate(ellipse::Elliptic)
+    ellipse = Elliptic{T}(convert(T, a), convert(T, b), convert(Placement{T}, at))
     isfinite(nominal(ellipse.a)) && nominal(ellipse.a) > zero(nominal(ellipse.a)) ||
         throw(DomainError(ellipse.a, "Elliptic.a must be positive and finite"))
     isfinite(nominal(ellipse.b)) && nominal(ellipse.b) > zero(nominal(ellipse.b)) ||
@@ -404,8 +379,13 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Construct a polygon at the origin from `vertices` \\[m\\], promoted with `Float64`,
-through `validate`.
+Construct a polygon at the origin from `vertices` \\[m\\], promoted with `Float64`.
+
+# Errors
+
+- Throws `DomainError` unless the polygon has at least three finite vertices, a positive
+  `area` \\[m²\\], and edges that meet only at adjacent shared ends. Segment intersections
+  use the signs of ``(Q-P)\\times(R-P)``.
 """
 function Polygonal(vertices::AbstractVector{<:Tuple{Real, Real}}, at::Placement = Placement(0, 0))
     return Polygonal([complex(vertex...) for vertex in vertices], at)
@@ -413,17 +393,7 @@ end
 function Polygonal(vertices::AbstractVector{<:Complex}, at::Placement = Placement(0, 0))
     T = mapreduce(vertex -> real(typeof(vertex)), promote_type, vertices;
         init = promote_type(Float64, eltype(at)))
-    return validate(Polygonal{T}(convert(Vector{Complex{T}}, vertices), convert(Placement{T}, at)))
-end
-
-"""
-$(TYPEDSIGNATURES)
-
-Check for at least three finite vertices, a positive `area` \\[m²\\], and edges that
-meet only at adjacent shared ends. Segment intersections use the signs of
-``(Q-P)\\times(R-P)``. Return `polygon`, or throw `DomainError`.
-"""
-function validate(polygon::Polygonal)
+    polygon = Polygonal{T}(convert(Vector{Complex{T}}, vertices), convert(Placement{T}, at))
     vertices = polygon.vertices
     n = length(vertices)
     n >= 3 || throw(DomainError(vertices, "Polygonal needs at least three vertices"))
@@ -465,18 +435,19 @@ constructs it in the type that `outer` and `holes` promote to.
 
 $(TYPEDFIELDS)
 """
-struct PerforatedShape{
-    T <: Real, O <: AbstractShape{T}, H <: AbstractVector{<:AbstractShape{T}}} <:
-       AbstractShape{T}
+struct PerforatedShape{T <: Real, O <: AbstractShape{T}} <: AbstractShape{T}
     "Outer cross-section."
     outer::O
     "Outlines removed from the outer one. They lie inside it, and each lies outside the others."
-    holes::H
+    holes::Vector{AbstractShape{T}}
+    function PerforatedShape{T}(outer::O, holes::AbstractVector) where {T <: Real, O}
+        return new{T, O}(outer, holes)
+    end
 end
 
 function PerforatedShape(outer::AbstractShape, holes::AbstractVector)
     T = mapreduce(eltype, promote_type, holes; init = eltype(outer))
-    return PerforatedShape(map(x -> convert(T, x), outer),
+    return PerforatedShape{T}(map(x -> convert(T, x), outer),
         AbstractShape{T}[map(x -> convert(T, x), hole) for hole in holes])
 end
 
@@ -600,7 +571,7 @@ outline is removed from the fill of a group or an enclosure.
 function boundary end
 
 boundary(shape::AbstractShape) = shape
-boundary(annulus::Tubular) = Circular(annulus.ro, annulus.at)
+boundary(annulus::Tubular{T}) where {T} = Circular{T}(annulus.ro, annulus.at)
 boundary(shape::PerforatedShape) = boundary(shape.outer)
 
 """
@@ -639,7 +610,7 @@ resolve(::EmptyBoundary, primitive::AbstractPrimitive) = primitive
 # An offset around a circle or an annulus is an annulus: its outer radius is the parallel's.
 function resolve(inner::Union{Circular, Tubular}, offset::Offset)
     arc = first(first(parallel(Contour(boundary(inner)), offset.t).paths))::Arc
-    return Tubular(r_ex(inner), arc.r, inner.at)
+    return Tubular{eltype(arc)}(r_ex(inner), arc.r, inner.at)
 end
 
 # A declared annulus keeps its radii and takes the placement of the part inside it.
@@ -648,13 +619,18 @@ function resolve(inner::Union{Circular, Tubular}, annulus::Tubular)
 end
 
 # Each method composes `at` with the placement of the part that it places.
-resolve(at::Placement, circle::Circular) = Circular(circle.r, at * circle.at)
+function resolve(at::Placement, circle::Circular)
+    placed = at * circle.at
+    return Circular{eltype(placed)}(circle.r, placed)
+end
 function resolve(at::Placement, annulus::Tubular)
-    return Tubular(annulus.ri, annulus.ro, at * annulus.at)
+    placed = at * annulus.at
+    return Tubular{eltype(placed)}(annulus.ri, annulus.ro, placed)
 end
 function resolve(at::Placement, sector::SectorShaped)
-    return SectorShaped(
-        sector.ri, sector.ro, sector.span, sector.apex, sector.fillet, at * sector.at)
+    placed = at * sector.at
+    return SectorShaped{eltype(placed)}(
+        sector.ri, sector.ro, sector.span, sector.apex, sector.fillet, placed)
 end
 function resolve(at::Placement, shape::PerforatedShape)
     outer = resolve(at, shape.outer)
@@ -662,24 +638,8 @@ function resolve(at::Placement, shape::PerforatedShape)
         AbstractShape{eltype(outer)}[resolve(at, hole) for hole in shape.holes])
 end
 
-Base.map(f, circle::Circular) = Circular(f(circle.r), map(f, circle.at))
-function Base.map(f, annulus::Tubular)
-    return Tubular(f(annulus.ri), f(annulus.ro), map(f, annulus.at))
-end
-function Base.map(f, rectangle::Rectangular)
-    w, h = f(rectangle.w), f(rectangle.h)
-    at = map(f, rectangle.at)
-    T = promote_type(Float64, typeof(w), typeof(h), eltype(at))
-    return Rectangular{T}(convert(T, w), convert(T, h), convert(Placement{T}, at))
-end
-Base.map(f, offset::Offset) = Offset(f(offset.t))
-
 # The line of an offset in the printed tree of a part.
 printnode(io::IO, offset::Offset) = print(io, "Offset(", offset.t, ")")
-function Base.map(f, sector::SectorShaped)
-    return SectorShaped(f(sector.ri), f(sector.ro), f(sector.span), f(sector.apex),
-        f(sector.fillet), map(f, sector.at))
-end
 # A perforated cross-section or a polygon equals another when their fields are equal, and
 # equal ones have one hash.
 function Base.:(==)(a::PerforatedShape, b::PerforatedShape)
@@ -691,12 +651,6 @@ end
 Base.:(==)(a::Polygonal, b::Polygonal) = a.vertices == b.vertices && a.at == b.at
 function Base.hash(polygon::Polygonal, h::UInt)
     return hash(polygon.at, hash(polygon.vertices, hash(:Polygonal, h)))
-end
-
-function Base.map(f::F, shape::PerforatedShape) where {F}
-    outer = map(f, shape.outer)
-    return PerforatedShape(outer,
-        AbstractShape{eltype(outer)}[map(f, hole) for hole in shape.holes])
 end
 
 """
@@ -759,18 +713,6 @@ $(TYPEDSIGNATURES)
 
 Map the semi-axes \\[m\\] and placement of `ellipse` by ``x\\mapsto f(x)``.
 """
-function Base.map(f, ellipse::Elliptic)
-    return Elliptic(f(ellipse.a), f(ellipse.b), map(f, ellipse.at))
-end
-
-"""
-$(TYPEDSIGNATURES)
-
-Map the local vertex coordinates \\[m\\] and placement of `polygon` by ``x\\mapsto f(x)``.
-"""
-function Base.map(f, polygon::Polygonal)
-    return Polygonal([complex(map(f, reim(vertex))...) for vertex in polygon.vertices], map(f, polygon.at))
-end
 
 """
 $(TYPEDSIGNATURES)

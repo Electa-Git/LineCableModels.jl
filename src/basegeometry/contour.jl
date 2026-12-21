@@ -10,8 +10,8 @@ struct Segment{T <: Real}
     p::Complex{T}
     "Coordinates at `t = 1` in \\[m\\]."
     q::Complex{T}
-    function Segment{T}(p::Complex{T}, q::Complex{T}) where {T <: Real}
-        return validate(new{T}(p, q))
+    function Segment{T}(p, q) where {T <: Real}
+        return new{T}(p, q)
     end
 end
 
@@ -27,10 +27,7 @@ coordinates promote to with `Float64`.
 """
 function Segment(p::Number, q::Number)
     T = promote_type(Float64, real(typeof(p)), real(typeof(q)))
-    return Segment{T}(convert(Complex{T}, p), convert(Complex{T}, q))
-end
-
-function validate(segment::Segment)
+    segment = Segment{T}(convert(Complex{T}, p), convert(Complex{T}, q))
     all(isfinite, (segment.p, segment.q)) || throw(DomainError(
         (segment.p, segment.q), "Segment coordinates must be finite"))
     segment.p != segment.q || throw(DomainError(
@@ -53,8 +50,8 @@ struct Arc{T <: Real}
     r::T
     "Signed angular span \\[rad\\]."
     span::T
-    function Arc{T}(at::Placement{T}, r::T, span::T) where {T <: Real}
-        return validate(new{T}(at, r, span))
+    function Arc{T}(at, r, span) where {T <: Real}
+        return new{T}(at, r, span)
     end
 end
 
@@ -72,10 +69,7 @@ The arguments promote with `Float64`.
 """
 function Arc(at::Placement, r::Real, span::Real)
     T = promote_type(Float64, eltype(at), typeof(r), typeof(span))
-    return Arc{T}(convert(Placement{T}, at), convert(T, r), convert(T, span))
-end
-
-function validate(arc::Arc{T}) where {T}
+    arc = Arc{T}(convert(Placement{T}, at), convert(T, r), convert(T, span))
     isfinite(arc.r) && arc.r > zero(arc.r) ||
         throw(DomainError(arc.r, "Arc.r must be positive and finite"))
     isfinite(arc.span) && zero(arc.span) < abs(arc.span) <= 2T(π) ||
@@ -122,25 +116,22 @@ $(TYPEDSIGNATURES)
 
 Construct an elliptic arc from its placement, semi-axes \\[m\\], initial parametric
 angle and signed span \\[rad\\], and normal `offset` \\[m\\] (zero by default),
-promoted with `Float64`, through `validate`.
+promoted with `Float64`.
+
+# Errors
+
+- Throws `DomainError` when a semi-axis is not positive and finite, the initial angle is not
+  finite, or the span does not satisfy ``0<|span|≤2π`` \\[rad\\].
+- Throws `DomainError` when the normal offset is not finite or not above ``-ρ_{min}``
+  \\[m\\]. The radius ``ρ_{min}`` is the least of
+  ``ρ(θ)=(a^2\\sin^2θ+b^2\\cos^2θ)^{3/2}/(ab)`` over the range of the arc.
 """
 function EllipticArc(
         at::Placement, a::Real, b::Real, φ0::Real, span::Real, offset::Real = 0)
     T = promote_type(
         Float64, eltype(at), typeof(a), typeof(b), typeof(φ0), typeof(span), typeof(offset))
-    return validate(EllipticArc{T}(convert(Placement{T}, at), convert(T, a), convert(T, b),
-        convert(T, φ0), convert(T, span), convert(T, offset)))
-end
-
-"""
-$(TYPEDSIGNATURES)
-
-Check that the semi-axes are positive and finite \\[m\\], the initial angle finite and
-``0<|span|≤2π`` \\[rad\\]. The normal offset is finite and above ``-ρ_{min}`` \\[m\\]. The
-radius ``ρ_{min}`` is the least of ``ρ(θ)=(a^2\\sin^2θ+b^2\\cos^2θ)^{3/2}/(ab)`` over the
-range of the arc. Return `arc`, or throw `DomainError`.
-"""
-function validate(arc::EllipticArc)
+    arc = EllipticArc{T}(convert(Placement{T}, at), convert(T, a), convert(T, b),
+        convert(T, φ0), convert(T, span), convert(T, offset))
     isfinite(nominal(arc.a)) && nominal(arc.a) > 0 ||
         throw(DomainError(arc.a, "EllipticArc.a must be positive and finite"))
     isfinite(nominal(arc.b)) && nominal(arc.b) > 0 ||
@@ -223,7 +214,7 @@ Return the parallel of `curve` at outward distance `d` in \\[m\\].
 """
 function parallel(curve::Segment, d::Real)
     n = -im * sign(curve.q - curve.p)
-    return Segment(curve.p + d * n, curve.q + d * n)
+    return Segment{promote_type(eltype(curve), typeof(d))}(curve.p + d * n, curve.q + d * n)
 end
 
 """
@@ -234,7 +225,9 @@ Return the parallel of `curve` at outward distance `d` in \\[m\\].
 ``r_d=r+sign(span)d``.
 """
 function parallel(curve::Arc, d::Real)
-    return Arc(curve.at, curve.r + sign(curve.span) * d, curve.span)
+    return Arc{promote_type(eltype(curve), typeof(d))}(
+        curve.at, curve.r +
+                  sign(curve.span) * d, curve.span)
 end
 
 """
@@ -278,7 +271,7 @@ Place the endpoints of `curve` \\[m\\] by `at`, whose translation is in \\[m\\]
 and rotation in \\[rad\\].
 """
 function resolve(at::Placement, curve::Segment)
-    return Segment(at(curve.p), at(curve.q))
+    return Segment{promote_type(eltype(at), eltype(curve))}(at(curve.p), at(curve.q))
 end
 
 """
@@ -288,7 +281,7 @@ Place the center and initial direction of `curve` by `at`. Coordinates and radiu
 are in \\[m\\], and angles in \\[rad\\].
 """
 function resolve(at::Placement, curve::Arc)
-    return Arc(at * curve.at, curve.r, curve.span)
+    return Arc{promote_type(eltype(at), eltype(curve))}(at * curve.at, curve.r, curve.span)
 end
 
 """
@@ -308,40 +301,11 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Map the endpoint coordinates \\[m\\] of `curve` by `f`.
-"""
-function Base.map(f, curve::Segment)
-    return Segment(complex(map(f, reim(curve.p))...), complex(map(f, reim(curve.q))...))
-end
-
-"""
-$(TYPEDSIGNATURES)
-
-Map the center coordinates and radius \\[m\\], and angles \\[rad\\], of `curve` by `f`.
-"""
-function Base.map(f, curve::Arc)
-    return Arc(map(f, curve.at), f(curve.r), f(curve.span))
-end
-
-"""
-$(TYPEDSIGNATURES)
-
-Map the coordinates, semi-axes and normal offset \\[m\\], and angles \\[rad\\],
-of `curve` by `f`.
-"""
-function Base.map(f, curve::EllipticArc)
-    return EllipticArc(map(f, curve.at), f(curve.a), f(curve.b),
-        f(curve.φ0), f(curve.span), f(curve.offset))
-end
-
-"""
-$(TYPEDSIGNATURES)
-
 Return `curve` traversed in the opposite direction. Coordinates and lengths are in \\[m\\],
 and angles are in \\[rad\\].
 """
 function Base.reverse(curve::Segment)
-    return Segment(curve.q, curve.p)
+    return Segment{eltype(curve)}(curve.q, curve.p)
 end
 
 """
@@ -351,7 +315,8 @@ Return `curve` traversed in the opposite direction. Coordinates and lengths are 
 and angles are in \\[rad\\].
 """
 function Base.reverse(curve::Arc)
-    return Arc(Placement(curve.at.x, curve.at.y, curve.at.φ + curve.span), curve.r, -curve.span)
+    T = eltype(curve)
+    return Arc{T}(Placement{T}(curve.at.x, curve.at.y, curve.at.φ + curve.span), curve.r, -curve.span)
 end
 
 """
@@ -1126,12 +1091,18 @@ own kind: ``\\mathrm{piece}(τ)=\\mathrm{curve}(s+τ(t-s))``. A segment runs fro
 `s` to the point at `t`. An arc and an elliptic arc start at the angle of `s` and take the
 fraction ``t-s`` of the span. A piece past the end of an arc of a full turn has `t` above 1.
 """
-(segment::Segment)(s::Real, t::Real) = Segment(segment(s), segment(t))
+function (segment::Segment)(s::Real, t::Real)
+    Segment{promote_type(eltype(segment), typeof(s), typeof(t))}(segment(s), segment(t))
+end
 function (arc::Arc)(s::Real, t::Real)
-    return Arc(Placement(arc.at.x, arc.at.y, arc.at.φ + s * arc.span), arc.r,
+    T = promote_type(eltype(arc), typeof(s), typeof(t))
+    return Arc{T}(Placement{T}(arc.at.x, arc.at.y, arc.at.φ + s * arc.span), arc.r,
         (t - s) * arc.span)
 end
 function (arc::EllipticArc)(s::Real, t::Real)
-    return EllipticArc(arc.at, arc.a, arc.b, arc.φ0 + s * arc.span, (t - s) * arc.span,
-        arc.offset)
+    T = promote_type(eltype(arc), typeof(s), typeof(t))
+    return EllipticArc{T}(convert(Placement{T}, arc.at), convert(T, arc.a),
+        convert(T, arc.b), convert(T, arc.φ0 + s * arc.span), convert(T, (t - s) *
+                                                                         arc.span),
+        convert(T, arc.offset))
 end

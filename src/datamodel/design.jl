@@ -31,7 +31,7 @@ struct CableDesign{T <: Real}
             repeats::Vector{@NamedTuple{
                 placements::Vector{Placement{T}}, copies::Vector{UnitRange{Int}}}}
     ) where {T <: Real}
-        return validate(new{T}(id, tree, regions, outer, terminals, repeats))
+        return new{T}(id, tree, regions, outer, terminals, repeats)
     end
 end
 
@@ -105,11 +105,11 @@ function build(::Type{CableDesign}, id::AbstractString, assembly::Assembly{S}) w
         cables = Int[])
     declared = convert(AbstractCablePart{T}, assembly)::Assembly{T}
     resolved = resolve(EmptyBoundary(), declared, tables)
-    return CableDesign{T}(String(id), resolved.first::Assembly{T}, tables.regions,
-        resolved.second::AbstractShape{T}, tables.terminals, tables.repeats)
+    return validate(CableDesign{T}(String(id), resolved.first::Assembly{T}, tables.regions,
+        resolved.second::AbstractShape{T}, tables.terminals, tables.repeats))
 end
 
-function Base.map(f, design::CableDesign)
+function Base.map(f::F, design::CableDesign) where {F}
     tree = map(f, design.tree)
     T = eltype(tree)
     return CableDesign{T}(design.id, tree,

@@ -352,7 +352,7 @@ spelling of the API, such as `r_in` and `r_ex`.
 A physical element is named by a physical noun: `CircularPattern`, `Helix`. A primitive
 cross-section is named by an adjective of the cable trade: `Circular`, `Tubular`,
 `SectorShaped`. An operator on an element is named after its action: `Offset`, `Repeat`,
-`Lay`, `Enclosure`. A selector symbol denotes a definite act, law or source, such as
+`Enclosure`. A selector symbol denotes a definite act, law or source, such as
 `:martins2026` or `:schelkunoff1934`, and never a vague quality such as `:auto`.
 `:default` is not a formula: the formulation's constructor resolves it to the default
 formula of the slot.

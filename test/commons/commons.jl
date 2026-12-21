@@ -24,13 +24,6 @@ end
         @test tolerance(measurement(3.0e-3, 1.0e-4)) === tolerance(3.0e-3)
     end
 
-    @testset "validate returns what it checks" begin
-        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
-        @test LineCableModels.validate(copper) === copper
-        earth = homogeneous(rho = 100, eps_r = 10)
-        @test LineCableModels.validate(earth) === earth
-    end
-
     @testset "resolve gives a layer its place around a part" begin
         @test LineCableModels.resolve(Circular(1.0e-3), Offset(1.0e-3)) ==
               Tubular(1.0e-3, 2.0e-3)

@@ -365,7 +365,7 @@ it. A pipe is a duct with a conductive layer around it.
 - Building the design throws `DomainError` when a region of `components` extends beyond the
   container.
 """
-function duct(material::Material; shape, components::Union{Tuple, Repeat, Lay},
+function duct(material::Material; shape, components::Union{Tuple, Repeat},
         tag = :duct)
     return Enclosure(Region(tag, shape, material), components)
 end
@@ -463,7 +463,7 @@ bore.
 # Returns
 
 - A [`Group`](@ref) of the fill region around the [`Packing`](@ref) of a [`Stack`](@ref)
-  of the [`Lay`](@ref) of each course.
+  of the laid [`Repeat`](@ref) of each course.
 
 # Errors
 
@@ -479,9 +479,9 @@ function stranded(material::Material; shape,
         n::Union{Tuple{Vararg{Integer}}, AbstractVector{<:Integer}}, lay, boundary,
         fill = Material(:insulator, Inf), start_angle = 0, tag = :stranded, packing = Packing)
     courses = broadcast(n, lay, start_angle) do count, ratio, angle
-        return Lay(Helix(ratio),
-            Repeat(CircularPattern(count; r = Offset(0), start_angle = angle),
-                Region(tag, shape, material)))
+        return Repeat(
+            CircularPattern(count; r = Offset(0), start_angle = angle, lay = Helix(ratio)),
+            Region(tag, shape, material))
     end
     return Group(Region(Symbol(tag, "_fill"), boundary, fill), packing(Stack(courses...)))
 end
@@ -513,8 +513,8 @@ apply to the conductor only for the member on the center of the cable.
 
 # Returns
 
-- A [`Group`](@ref) of the fill region around a [`Stack`](@ref) of the [`Lay`](@ref) of
-  each course.
+- A [`Group`](@ref) of the fill region around a [`Stack`](@ref) of the laid
+  [`Repeat`](@ref) of each course.
 
 # Errors
 
@@ -526,8 +526,9 @@ function rope(member::AbstractCablePart;
         n::Union{Tuple{Vararg{Integer}}, AbstractVector{<:Integer}}, lay, boundary,
         fill = Material(:insulator, Inf), start_angle = 0, tag = :rope)
     courses = broadcast(n, lay, start_angle) do count, ratio, angle
-        return Lay(Helix(ratio),
-            Repeat(CircularPattern(count; r = Offset(0), start_angle = angle), member))
+        return Repeat(
+            CircularPattern(count; r = Offset(0), start_angle = angle, lay = Helix(ratio)),
+            member)
     end
     return Group(Region(Symbol(tag, "_fill"), boundary, fill), Stack(courses...))
 end
@@ -581,7 +582,7 @@ course, such as `:screen` or `:armor`.
 
 # Returns
 
-- A [`Group`](@ref) of the fill region around the [`Lay`](@ref) of the wires.
+- A [`Group`](@ref) of the fill region around the laid [`Repeat`](@ref) of the wires.
 
 # Errors
 
@@ -589,8 +590,8 @@ course, such as `:screen` or `:armor`.
 """
 function wires(material::Material; shape::Circular, n::Integer, lay,
         fill = Material(:insulator, Inf), tag = :wires)
-    course = Lay(Helix(lay),
-        Repeat(CircularPattern(n; r = Offset(0)), Region(tag, shape, material)))
+    course = Repeat(CircularPattern(n; r = Offset(0), lay = Helix(lay)),
+        Region(tag, shape, material))
     return Group(Region(Symbol(tag, "_fill"), Offset(2shape.r), fill), course)
 end
 
@@ -615,8 +616,8 @@ thick as the tape. Its region is named `<tag>_fill`.
 
 # Returns
 
-- A [`Group`](@ref) of the fill region around the [`Lay`](@ref) of a
-  [`Repeat`](@ref) of the `n` strips.
+- A [`Group`](@ref) of the fill region around the laid [`Repeat`](@ref) of the `n`
+  strips.
 
 # Errors
 
@@ -624,8 +625,8 @@ thick as the tape. Its region is named `<tag>_fill`.
 """
 function tape(material::Material; w, t, n::Integer = 1, lay,
         fill = Material(:insulator, Inf), tag = :tape)
-    course = Lay(Helix(lay),
-        Repeat(CircularPattern(n; r = Offset(0)), Region(tag, Rectangular(w, t), material)))
+    course = Repeat(CircularPattern(n; r = Offset(0), lay = Helix(lay)),
+        Region(tag, Rectangular(w, t), material))
     return Group(Region(Symbol(tag, "_fill"), Offset(t), fill), course)
 end
 
@@ -687,6 +688,7 @@ has the rotation of `at`.
 """
 function flat(design::CableDesign; n::Integer, spacing::Real, angle::Real = 0,
         at::Placement = Placement(0, 0))
-    course = placements(LinearPattern(n, spacing, angle), Circular(far(design.outer)))
-    return [at * member for member in course.placements]
+    pattern, member = LinearPattern(n, spacing, angle), Circular(far(design.outer))
+    course = placements(validate(pattern, member), member)
+    return [at * place for place in course.placements]
 end

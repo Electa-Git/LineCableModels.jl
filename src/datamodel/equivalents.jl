@@ -30,27 +30,13 @@ function equivalent_tubular(S::AbstractShape{T}) where {T}
     r_e = perimeter(boundary(S)) / 2T(π)
     r_i = nominal(r_e^2 - area(S) / π) <= tolerance(r_e)^2 ? zero(r_e) :
           sqrt(r_e^2 - area(S) / π)
-    return iszero(nominal(r_i)) ? Circular(r_e) : Tubular(r_i, r_e)
-end
-
-# The tube of a part whose cross-section is `S`, around `before`, the outside of the last tube.
-# An offset around an outline other than a circle is the annulus of its thickness around
-# `before`.
-equivalent_tubular(::AbstractCablePart, S::AbstractShape, ::Any) = equivalent_tubular(S)
-function equivalent_tubular(
-        placed::CablePart{T, <:Region{T, <:Offset{T}}, <:PerforatedShape{T}},
-        ::AbstractShape, before::Circular) where {T <: Real}
-    return resolve(before, placed.source.primitive)
-end
-function equivalent_tubular(
-        lay::Lay{T, <:CablePart{T}}, S::AbstractShape, before) where {T <: Real}
-    return equivalent_tubular(lay.part, S, before)
+    at = Placement{T}(zero(T), zero(T), zero(T))
+    return iszero(nominal(r_i)) ? Circular{T}(r_e, at) : Tubular{T}(r_i, r_e, at)
 end
 
 # The cross-section of the part of a terminal around `regions`: that of its one region, or its
 # outline from the region inside it.
 cross_section(placed::CablePart, ::Vector) = placed.shape
-cross_section(lay::Lay{T, <:CablePart{T}}, ::Vector) where {T <: Real} = lay.part.shape
 function cross_section(part::AbstractCablePart, regions::Vector)
     return isempty(regions) ? boundary(part) :
            Tubular(boundary(last(regions)), boundary(part))
@@ -284,8 +270,13 @@ end
 function strands(placed::CablePart{T,
         <:Region{T, <:Union{AbstractPrimitive{T}, Offset{T}},
             <:Material{T, :conductor}}}) where {T <: Real}
+    # A region that represents a laid conductor: its helix gives the turns of its current at
+    # the outer radius of its tube.
     (; source, shape) = placed
-    return Strand{T}[(S = shape, material = source.material, ℓ = T(1), N = zero(T),
+    helix = source.lay
+    N = helix === nothing ? zero(T) :
+        convert(T, inv(helix.dir * pitch(helix, r_ex(equivalent_tubular(shape)))))
+    return Strand{T}[(S = shape, material = source.material, ℓ = T(1), N,
         g = gmr(shape, source.material.mu_r))]
 end
 strands(::CablePart{T}) where {T <: Real} = Strand{T}[]
@@ -305,38 +296,31 @@ end
 # The part of a repeat lists its strands once, in its own frame, and each copy places them.
 # The turns of the part are turns about its own axis. They count for a copy on the axis of
 # the repeat, and a helix about another axis only lengthens its strands.
-function strands(repeat::Repeat{T, <:AbstractVector{Placement{T}}}) where {T <: Real}
+function strands(repeat::Repeat{T}) where {T <: Real}
     own = strands(repeat.part)
     return Strand{T}[(S = resolve(at, S), material, ℓ,
                          N = iszero(nominal(distance(at))) ? N : zero(T), g)
-                     for at in repeat.pattern for (; S, material, ℓ, N, g) in own]
+                     for at in placements(repeat).placements
+                     for (; S, material, ℓ, N, g) in own]
 end
 
-# A lay over one region declares a laid conductor by that region. The resistance of the
-# region includes the overlength of its metal, and its helix adds the turns of its current at the
-# outer radius of its tube.
-function strands(lay::Lay{T, <:CablePart{T}}) where {T <: Real}
-    N = convert(T, inv(lay.helix.dir *
-                       pitch(lay.helix, r_ex(equivalent_tubular(lay.part.shape)))))
-    return Strand{T}[(; S, material, ℓ, N, g)
-                     for (; S, material, ℓ, g) in strands(lay.part)]
-end
-
-# A laid member follows the helix at the lay radius `r` of the centroid of its outline, and
-# so does each of its strands. The overlengths of nested lays multiply, and the turns of the
-# lay add to those of the member on its axis.
-function strands(lay::Lay{
-        T, <:Repeat{T, <:AbstractVector{Placement{T}}}}) where {T <: Real}
-    (; helix, part) = lay
-    c = centroid(boundary(part.part))
-    table = strands(part)
-    own = length(table) ÷ length(part.pattern)
-    for (k, at) in enumerate(part.pattern), i in ((k - 1) * own + 1):(k * own)
-
+# The members of a laid course follow the helix of its pattern at the lay radius `r`, and so
+# does each of their strands. The overlengths of nested lays multiply, and the turns of the
+# lay add to those of the member on its axis. `r` is the distance of the centroid of the
+# member's outline.
+function strands(repeat::Repeat{T, <:CircularPattern{T, T, <:Helix}}) where {T <: Real}
+    helix = repeat.pattern.lay
+    c = centroid(boundary(repeat.part))
+    own = strands(repeat.part)
+    table = Strand{T}[]
+    for at in placements(repeat).placements
         r = distance(at(c))
-        (; S, material, ℓ, N, g) = table[i]
-        table[i] = (; S, material, ℓ = overlength(helix, r) * ℓ,
-            N = inv(helix.dir * pitch(helix, r)) + N, g)
+        for (; S, material, ℓ, N, g) in own
+            push!(table,
+                (S = resolve(at, S), material, ℓ = overlength(helix, r) * ℓ,
+                    N = inv(helix.dir * pitch(helix, r)) +
+                        (iszero(nominal(distance(at))) ? N : zero(T)), g))
+        end
     end
     return table
 end

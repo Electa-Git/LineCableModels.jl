@@ -102,12 +102,11 @@ The parts are subtypes of [`AbstractCablePart`](@ref):
   [`CircularPattern`](@ref), `n` copies are evenly distributed on a circle around the center
   of the enclosing part, either at a declared radius or at an [`Offset`](@ref) from the
   outline beneath them. In this pattern, a rectangular strand is bent into an annular sector
-  of the same area.
-- [`Lay`](@ref): copies of a repeat laid along the cable on a [`Helix`](@ref), whose
-  [`LayRatio`](@ref) is the ratio of the lay length to the mean diameter of the layer. The
-  functions [`pitch`](@ref) and [`overlength`](@ref) return the lay length and the length of
-  the helix per unit length of cable, respectively. A copy at the radius 0 lies straight
-  along the axis, and its lay length is infinite.
+  of the same area. The keyword `lay` of the pattern lays the copies along the cable on a
+  [`Helix`](@ref), whose [`LayRatio`](@ref) is the ratio of the lay length to the mean
+  diameter of the layer. The functions [`pitch`](@ref) and [`overlength`](@ref) return the
+  lay length and the length of the helix per unit length of cable, respectively. A copy at
+  the radius 0 lies straight along the axis, and its lay length is infinite.
 - [`Group`](@ref): primitives of one conductor or one dielectric layer in a container, with
   the filler between them.
 - [`Packing`](@ref): declaration that the round wires of the strand of a group are placed
@@ -129,7 +128,8 @@ declared.
 
 With a [`Pitch`](@ref), the lay of a helix is declared by the lay length itself. With a
 [`LayAngle`](@ref), it is declared by the angle between the helix and the axis of the cable. A
-laid conductor is declared by a lay over the one region that represents its metal.
+laid conductor that one region represents is declared by the keyword `lay` of that region,
+`Region(tag, primitive, material; lay = helix)`.
 
 In a [`LinearPattern`](@ref), `n` copies are placed on a line at a pitch, centered on the
 center of the part that contains them. Both patterns are subtypes of [`AbstractLayoutPattern`](@ref),

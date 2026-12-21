@@ -7,7 +7,7 @@ Those layers are reduced to one medium at each frequency by a model of the equiv
 module Earth
 
 using DocStringExtensions: TYPEDEF, TYPEDFIELDS, TYPEDSIGNATURES
-import ..Commons: select, validate
+import ..Commons: select
 
 export EarthLayer, EarthModel, homogeneous, @layers
 
@@ -28,7 +28,7 @@ struct EarthLayer{T <: Real}
     "Thickness, infinite for a semi-infinite layer \\[m\\]."
     thickness::T
     function EarthLayer{T}(rho::T, eps_r::T, mu_r::T, thickness::T) where {T <: Real}
-        return validate(new{T}(rho, eps_r, mu_r, thickness))
+        return new{T}(rho, eps_r, mu_r, thickness)
     end
 end
 
@@ -46,31 +46,7 @@ are the fields of [`EarthLayer`](@ref).
 function EarthLayer(rho::Real, eps_r::Real, mu_r::Real, thickness::Real)
     values = promote(rho, eps_r, mu_r, thickness)
     T = promote_type(Float64, eltype(values))
-    return EarthLayer{T}(convert.(T, values)...)
-end
-
-"""
-$(TYPEDSIGNATURES)
-
-Construct one semi-infinite layer: its thickness is infinite in the type that its properties
-promote to with `Float64`.
-"""
-function EarthLayer(rho::Real, eps_r::Real, mu_r::Real)
-    values = promote(rho, eps_r, mu_r)
-    T = promote_type(Float64, eltype(values))
-    return EarthLayer{T}(convert.(T, values)..., T(Inf))
-end
-
-function Base.map(f, layer::EarthLayer)
-    return EarthLayer(f(layer.rho), f(layer.eps_r), f(layer.mu_r), f(layer.thickness))
-end
-
-function Base.convert(::Type{EarthLayer{T}}, layer::EarthLayer) where {T <: Real}
-    return EarthLayer{T}(convert(T, layer.rho), convert(T, layer.eps_r),
-        convert(T, layer.mu_r), convert(T, layer.thickness))
-end
-
-function validate(layer::EarthLayer)
+    layer = EarthLayer{T}(convert.(T, values)...)
     isnan(layer.rho) && throw(DomainError(layer.rho, "EarthLayer.rho must not be NaN"))
     layer.rho > zero(layer.rho) ||
         throw(DomainError(layer.rho, "EarthLayer.rho must be positive"))
@@ -81,6 +57,24 @@ function validate(layer::EarthLayer)
     layer.thickness > zero(layer.thickness) ||
         throw(DomainError(layer.thickness, "EarthLayer.thickness must be positive"))
     return layer
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Construct one semi-infinite layer: its thickness is infinite in the type that its properties
+promote to with `Float64`.
+"""
+function EarthLayer(rho::Real, eps_r::Real, mu_r::Real)
+    T = promote_type(Float64, typeof(rho), typeof(eps_r), typeof(mu_r))
+    return EarthLayer(rho, eps_r, mu_r, T(Inf))
+end
+
+Base.eltype(::EarthLayer{T}) where {T} = T
+
+function Base.convert(::Type{EarthLayer{T}}, layer::EarthLayer) where {T <: Real}
+    return EarthLayer{T}(convert(T, layer.rho), convert(T, layer.eps_r),
+        convert(T, layer.mu_r), convert(T, layer.thickness))
 end
 
 # An option whose default is none takes an earth layer as it is.
@@ -97,8 +91,8 @@ $(TYPEDFIELDS)
 struct EarthModel{T <: Real, N}
     "Layers from the top down, semi-infinite air first."
     layers::NTuple{N, EarthLayer{T}}
-    function EarthModel{T, N}(layers::NTuple{N, EarthLayer{T}}) where {T <: Real, N}
-        return validate(new{T, N}(layers))
+    function EarthModel{T}(layers::NTuple{N, EarthLayer{T}}) where {T <: Real, N}
+        return new{T, N}(layers)
     end
 end
 
@@ -111,18 +105,34 @@ Construct an earth model from its layers, semi-infinite air first.
 
 - Throws `ArgumentError` unless the first layer is semi-infinite air, the last is semi-infinite
   and each layer between has a finite thickness.
+- Throws `ArgumentError` when a layer below the air has an infinite resistivity.
 - Throws `ArgumentError` when the relative permittivity of a layer is below 1.
 """
 function EarthModel(layers::Tuple{EarthLayer{T}, Vararg{EarthLayer{T}}}) where {T <: Real}
-    return EarthModel{T, length(layers)}(layers)
+    length(layers) >= 2 || throw(ArgumentError(
+        "EarthModel.layers must be air and at least one earth layer; received " *
+        "$(length(layers)) layers"))
+    air = first(layers)
+    isinf(air.rho) && isinf(air.thickness) ||
+        throw(ArgumentError("EarthModel.layers[1] must be semi-infinite air"))
+    isinf(last(layers).thickness) ||
+        throw(ArgumentError("EarthModel.layers[$(length(layers))] must be semi-infinite"))
+    all(layer -> isfinite(layer.thickness), layers[2:(end - 1)]) || throw(ArgumentError(
+        "EarthModel.layers between the air and the last layer must have a finite thickness"))
+    for (k, layer) in enumerate(layers)
+        k == 1 || isfinite(layer.rho) ||
+            throw(ArgumentError(
+                "EarthModel.layers[$k].rho must be finite below the air; received $(layer.rho)"))
+        layer.eps_r >= 1 || throw(ArgumentError(
+            "EarthModel.layers[$k].eps_r must be at least 1; received $(layer.eps_r)"))
+    end
+    return EarthModel{T}(layers)
 end
-
-Base.map(f, model::EarthModel) = EarthModel(map.(f, model.layers))
 
 Base.eltype(::EarthModel{T}) where {T} = T
 
 function Base.convert(::Type{EarthModel{T}}, model::EarthModel) where {T <: Real}
-    return EarthModel(map(layer -> convert(EarthLayer{T}, layer), model.layers))
+    return EarthModel{T}(map(layer -> convert(EarthLayer{T}, layer), model.layers))
 end
 
 """
@@ -156,25 +166,6 @@ end
 macro layers(block)
     layers = [esc(layer) for layer in block.args if !(layer isa LineNumberNode)]
     return :($EarthModel(($(layers...),)))
-end
-
-function validate(model::EarthModel)
-    layers = model.layers
-    length(layers) >= 2 || throw(ArgumentError(
-        "EarthModel.layers must be air and at least one earth layer; received " *
-        "$(length(layers)) layers"))
-    air = first(layers)
-    isinf(air.rho) && isinf(air.thickness) ||
-        throw(ArgumentError("EarthModel.layers[1] must be semi-infinite air"))
-    isinf(last(layers).thickness) ||
-        throw(ArgumentError("EarthModel.layers[$(length(layers))] must be semi-infinite"))
-    all(layer -> isfinite(layer.thickness), layers[2:(end - 1)]) || throw(ArgumentError(
-        "EarthModel.layers between the air and the last layer must have a finite thickness"))
-    for (k, layer) in enumerate(layers)
-        layer.eps_r >= 1 || throw(ArgumentError(
-            "EarthModel.layers[$k].eps_r must be at least 1; received $(layer.eps_r)"))
-    end
-    return model
 end
 
 """

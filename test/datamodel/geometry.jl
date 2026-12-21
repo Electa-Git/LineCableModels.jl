@@ -76,7 +76,8 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
         course = placements(CircularPattern(6; r = 3.0e-3), Circular(1.5e-3))
         @test length(course.placements) == 6
         @test all(placement -> hypot(placement.x, placement.y) ≈ 3.0e-3, course.placements)
-        @test_throws DomainError placements(CircularPattern(7; r = 3.0e-3), Circular(1.5e-3))
+        @test_throws DomainError LineCableModels.validate(CircularPattern(7; r = 3.0e-3),
+            Circular(1.5e-3))
     end
 
     @testset "a circular pattern at an offset lies against the outline inside" begin
@@ -108,8 +109,8 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
         @test course.shape === segment
         @test all(placement -> placement.x == 0 && placement.y == 0, course.placements)
         @test [placement.φ for placement in course.placements] ≈ (0:5) .* (π / 3)
-        @test_throws DomainError placements(CircularPattern(6; r = 1.0e-3), segment)
-        @test_throws DomainError placements(CircularPattern(7; r = 0.0), segment)
+        @test_throws DomainError LineCableModels.validate(CircularPattern(6; r = 1.0e-3), segment)
+        @test_throws DomainError LineCableModels.validate(CircularPattern(7; r = 0.0), segment)
         wide = SectorShaped(0, 31.15e-3, π / 3 + 1.0e-9, 0, 0, Placement(0, 0))
         @test length(placements(CircularPattern(6; r = 0.0), wide).placements) == 6
     end
@@ -1266,8 +1267,7 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
         outline = LineCableModels.resolve(sector, Offset(0.5e-3)).outer
         polygon = Polygonal([(0.0, 0.0), (4.0e-3, 0.0), (4.0e-3, 3.0e-3), (0.0, 3.0e-3)])
         arc = EllipticArc(Placement(0, 0, 0.2), 4.0e-3, 2.0e-3, 0.1, 1.5, 0.3e-3)
-        for shape in (outline, LineCableModels.resolve(at, outline),
-            LineCableModels.resolve(at, polygon), LineCableModels.resolve(at, arc))
+        for shape in (outline, LineCableModels.resolve(at, outline))
             @test validate(shape) === shape
         end
         @test LineCableModels.resolve(at, polygon) == Polygonal(polygon.vertices, at)

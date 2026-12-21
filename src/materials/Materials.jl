@@ -6,7 +6,6 @@ Define the electromagnetic and thermal properties of the materials of a cable.
 module Materials
 
 using DocStringExtensions: TYPEDEF, TYPEDFIELDS, TYPEDSIGNATURES
-import ..Commons: validate
 
 export Material, material
 
@@ -40,8 +39,8 @@ struct Material{T <: Real, K}
     sigma_solar::T
     function Material{T, K}(rho::T, eps_r::T, mu_r::T, T0::T, alpha::T, rho_thermal::T,
             theta_max::T, tan_delta::T, sigma_solar::T) where {T <: Real, K}
-        return validate(new{T, K}(
-            rho, eps_r, mu_r, T0, alpha, rho_thermal, theta_max, tan_delta, sigma_solar))
+        return new{T, K}(
+            rho, eps_r, mu_r, T0, alpha, rho_thermal, theta_max, tan_delta, sigma_solar)
     end
 end
 
@@ -65,7 +64,28 @@ function Material(::Val{K}, rho::Real, eps_r::Real, mu_r::Real, T0::Real, alpha:
     values = promote(
         rho, eps_r, mu_r, T0, alpha, rho_thermal, theta_max, tan_delta, sigma_solar)
     T = promote_type(Float64, eltype(values))
-    return Material{T, K}(convert.(T, values)...)
+    rho, eps_r, mu_r, T0, alpha, rho_thermal, theta_max,
+    tan_delta, sigma_solar = convert.(T, values)
+    K === :conductor || K === :insulator || K === :semicon ||
+        throw(DomainError(K, "Material class :$K must be :conductor, :insulator or :semicon"))
+    isnan(rho) && throw(DomainError(rho, "Material.rho must not be NaN"))
+    rho > zero(rho) || throw(DomainError(rho, "Material.rho must be positive"))
+    isfinite(eps_r) && eps_r >= zero(eps_r) ||
+        throw(DomainError(eps_r, "Material.eps_r must be nonnegative and finite"))
+    isfinite(mu_r) && mu_r > zero(mu_r) ||
+        throw(DomainError(mu_r, "Material.mu_r must be positive and finite"))
+    isfinite(T0) || throw(DomainError(T0, "Material.T0 must be finite"))
+    isfinite(alpha) || throw(DomainError(alpha, "Material.alpha must be finite"))
+    isfinite(rho_thermal) && rho_thermal >= zero(rho_thermal) ||
+        throw(DomainError(rho_thermal, "Material.rho_thermal must be nonnegative and finite"))
+    isfinite(theta_max) ||
+        throw(DomainError(theta_max, "Material.theta_max must be finite"))
+    isfinite(tan_delta) && tan_delta >= zero(tan_delta) ||
+        throw(DomainError(tan_delta, "Material.tan_delta must be nonnegative and finite"))
+    isfinite(sigma_solar) && sigma_solar >= zero(sigma_solar) ||
+        throw(DomainError(sigma_solar, "Material.sigma_solar must be nonnegative and finite"))
+    return Material{T, K}(
+        rho, eps_r, mu_r, T0, alpha, rho_thermal, theta_max, tan_delta, sigma_solar)
 end
 
 """
@@ -128,11 +148,12 @@ function material(;
         tan_delta, sigma_solar)
 end
 
+# A material maps field by field into its storing constructor, at the number type that `f`
+# gives promoted with `Float64`; its class is a parameter of its type and stays.
 function Base.map(f, value::Material{T, K}) where {T, K}
-    return material(; kind = K, rho = f(value.rho), eps_r = f(value.eps_r),
-        mu_r = f(value.mu_r), T0 = f(value.T0), alpha = f(value.alpha),
-        rho_thermal = f(value.rho_thermal), theta_max = f(value.theta_max),
-        tan_delta = f(value.tan_delta), sigma_solar = f(value.sigma_solar))
+    S = promote_type(Float64, typeof(f(zero(T))))
+    return Material{S, K}(
+        ntuple(i -> convert(S, f(getfield(value, i))), Val(fieldcount(Material)))...)
 end
 
 Base.eltype(::Material{T, K}) where {T, K} = T
@@ -143,37 +164,6 @@ function Base.convert(::Type{Material{T}}, material::Material{
         convert(T, material.mu_r), convert(T, material.T0), convert(T, material.alpha),
         convert(T, material.rho_thermal), convert(T, material.theta_max),
         convert(T, material.tan_delta), convert(T, material.sigma_solar))
-end
-
-function validate(material::Material{<:Real, K}) where {K}
-    throw(DomainError(material,
-        "Material class :$K must be :conductor, :insulator or :semicon"))
-end
-
-function validate(material::Union{Material{T, :conductor}, Material{T, :insulator},
-        Material{T, :semicon}}) where {T}
-    isnan(material.rho) && throw(DomainError(material.rho, "Material.rho must not be NaN"))
-    material.rho > zero(material.rho) ||
-        throw(DomainError(material.rho, "Material.rho must be positive"))
-    isfinite(material.eps_r) && material.eps_r >= zero(material.eps_r) ||
-        throw(DomainError(material.eps_r, "Material.eps_r must be nonnegative and finite"))
-    isfinite(material.mu_r) && material.mu_r > zero(material.mu_r) ||
-        throw(DomainError(material.mu_r, "Material.mu_r must be positive and finite"))
-    isfinite(material.T0) || throw(DomainError(material.T0, "Material.T0 must be finite"))
-    isfinite(material.alpha) ||
-        throw(DomainError(material.alpha, "Material.alpha must be finite"))
-    isfinite(material.rho_thermal) && material.rho_thermal >= zero(material.rho_thermal) ||
-        throw(DomainError(material.rho_thermal,
-            "Material.rho_thermal must be nonnegative and finite"))
-    isfinite(material.theta_max) ||
-        throw(DomainError(material.theta_max, "Material.theta_max must be finite"))
-    isfinite(material.tan_delta) && material.tan_delta >= zero(material.tan_delta) ||
-        throw(DomainError(material.tan_delta,
-            "Material.tan_delta must be nonnegative and finite"))
-    isfinite(material.sigma_solar) && material.sigma_solar >= zero(material.sigma_solar) ||
-        throw(DomainError(material.sigma_solar,
-            "Material.sigma_solar must be nonnegative and finite"))
-    return material
 end
 
 end

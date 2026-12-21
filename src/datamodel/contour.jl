@@ -21,7 +21,7 @@ struct ArcPolygon{T <: Real} <: AbstractPrimitive{T}
         return validate(new{T}(outer))
     end
     # A path that the package derives from a checked one takes no check of its ends.
-    function ArcPolygon{T}(outer::Vector{Curve{T}}) where {T <: Real}
+    function ArcPolygon{T}(outer) where {T <: Real}
         return new{T}(outer)
     end
 end
@@ -166,17 +166,6 @@ Base.hash(shape::ArcPolygon, h::UInt) = hash(shape.outer, hash(:ArcPolygon, h))
 """
 $(TYPEDSIGNATURES)
 
-Map the curves' coordinates \\[m\\], radii \\[m\\], angles \\[rad\\] and normal offsets \\[m\\] of `shape` by ``x\\mapsto f(x)``.
-"""
-function Base.map(f, shape::ArcPolygon)
-    outer = [map(f, curve) for curve in shape.outer]
-    T = mapreduce(eltype, promote_type, outer)
-    return ArcPolygon{T}(Vector{Curve{T}}(outer))
-end
-
-"""
-$(TYPEDSIGNATURES)
-
 Construct four counterclockwise segments from
 ``\\mathrm{at}((-w/2,-h/2))`` around `rectangle`.
 Width, height and coordinates are in \\[m\\].
@@ -184,7 +173,7 @@ Width, height and coordinates are in \\[m\\].
 function Contour(rectangle::Rectangular{T}) where {T}
     w, h, at = rectangle.w, rectangle.h, rectangle.at
     points = [at(complex(x, y) / 2) for (x, y) in ((-w, -h), (w, -h), (w, h), (-w, h))]
-    return Contour{T}([Curve{T}[Segment(points[k], points[mod1(k + 1, 4)]) for k in 1:4]])
+    return Contour{T}([Curve{T}[Segment{T}(points[k], points[mod1(k + 1, 4)]) for k in 1:4]])
 end
 
 """
@@ -197,7 +186,7 @@ contour has no holes.
 """
 function Contour(circle::Circular{T}) where {T}
     c = circle.at
-    outer = Curve{T}[Arc(Placement(c.x, c.y, c.φ + k * T(π) / 2), circle.r, T(π) / 2)
+    outer = Curve{T}[Arc{T}(Placement{T}(c.x, c.y, c.φ + k * T(π) / 2), circle.r, T(π) / 2)
                      for k in 0:3]
     return Contour{T}([outer])
 end
@@ -211,10 +200,10 @@ four clockwise arcs on its inner circle, its one hole. Radii and center coordina
 \\[rad\\]. With a zero inner radius, the contour is that of a circle, with no hole.
 """
 function Contour(annulus::Tubular{T}) where {T}
-    disc = Contour(Circular(annulus.ro, annulus.at))
+    disc = Contour(Circular{T}(annulus.ro, annulus.at))
     iszero(nominal(annulus.ri)) && return disc
     return Contour{T}([first(disc.paths),
-        first(reverse(Contour(Circular(annulus.ri, annulus.at))).paths)])
+        first(reverse(Contour(Circular{T}(annulus.ri, annulus.at))).paths)])
 end
 
 """
@@ -241,19 +230,19 @@ function Contour(sector::SectorShaped{T}) where {T}
         g = sector.apex * sin(α)
         ρ = sector.fillet
         β = α - asin((g + ρ) / (sector.ro - ρ))
-        outer = Arc(Placement(c.x, c.y, c.φ - β), sector.ro, 2β)
+        outer = Arc{T}(Placement{T}(c.x, c.y, c.φ - β), sector.ro, 2β)
         if iszero(nominal(ρ))
             if iszero(nominal(sector.ri))
                 tip = c(sector.apex)
                 return Contour{T}([
-                    Curve{T}[outer, Segment(outer(1), tip),
-                    Segment(tip, outer(0))]])
+                    Curve{T}[outer, Segment{T}(outer(1), tip),
+                    Segment{T}(tip, outer(0))]])
             end
             γ = α - asin(g / sector.ri)
-            inner = Arc(Placement(c.x, c.y, c.φ + γ), sector.ri, -2γ)
+            inner = Arc{T}(Placement{T}(c.x, c.y, c.φ + γ), sector.ri, -2γ)
             return Contour{T}([
-                Curve{T}[outer, Segment(outer(1), inner(0)), inner,
-                Segment(inner(1), outer(0))]])
+                Curve{T}[outer, Segment{T}(outer(1), inner(0)), inner,
+                Segment{T}(inner(1), outer(0))]])
         end
         # The upper side has inward normal (sin α, -cos α).
         # Its inner parallel meets the back circle at the back fillet's center.
@@ -262,8 +251,9 @@ function Contour(sector::SectorShaped{T}) where {T}
         y = d * sin(α) - (g + ρ) * cos(α)
         upper = c(complex(x, y))
         lower = c(complex(x, -y))
-        upper_back = Arc(Placement(upper, c.φ + β), ρ, α + T(π) / 2 - β)
-        lower_back = Arc(Placement(lower, c.φ - α - T(π) / 2), ρ, α + T(π) / 2 - β)
+        upper_back = Arc{T}(Placement{T}(reim(upper)..., c.φ + β), ρ, α + T(π) / 2 - β)
+        lower_back = Arc{T}(
+            Placement{T}(reim(lower)..., c.φ - α - T(π) / 2), ρ, α + T(π) / 2 - β)
         if nominal(sector.ri) > zero(nominal(sector.ri))
             d = sqrt((sector.ri + ρ)^2 - (g + ρ)^2)
             x = d * cos(α) + (g + ρ) * sin(α)
@@ -271,39 +261,39 @@ function Contour(sector::SectorShaped{T}) where {T}
             upper = c(complex(x, y))
             lower = c(complex(x, -y))
             γ = α - asin((g + ρ) / (sector.ri + ρ))
-            upper_base = Arc(Placement(upper, c.φ + α + T(π) / 2),
+            upper_base = Arc{T}(Placement{T}(reim(upper)..., c.φ + α + T(π) / 2),
                 ρ, γ + T(π) / 2 - α)
-            inner = Arc(Placement(c.x, c.y, c.φ + γ), sector.ri, -2γ)
-            lower_base = Arc(Placement(lower, c.φ + π - γ),
+            inner = Arc{T}(Placement{T}(c.x, c.y, c.φ + γ), sector.ri, -2γ)
+            lower_base = Arc{T}(Placement{T}(reim(lower)..., c.φ + π - γ),
                 ρ, γ + T(π) / 2 - α)
             return Contour{T}([
                 Curve{T}[outer, upper_back,
-                Segment(upper_back(1), upper_base(0)), upper_base, inner, lower_base,
-                Segment(lower_base(1), lower_back(0)), lower_back]])
+                Segment{T}(upper_back(1), upper_base(0)), upper_base, inner, lower_base,
+                Segment{T}(lower_base(1), lower_back(0)), lower_back]])
         end
         tip = c(sector.apex + ρ / sin(α))
-        tip_arc = Arc(Placement(tip, c.φ + α + T(π) / 2), ρ, π - sector.span)
+        tip_arc = Arc{T}(Placement{T}(reim(tip)..., c.φ + α + T(π) / 2), ρ, π - sector.span)
         return Contour{T}([
             Curve{T}[outer, upper_back,
-            Segment(upper_back(1), tip_arc(0)), tip_arc,
-            Segment(tip_arc(1), lower_back(0)), lower_back]])
+            Segment{T}(upper_back(1), tip_arc(0)), tip_arc,
+            Segment{T}(tip_arc(1), lower_back(0)), lower_back]])
     end
     if sector.span == 2π
         if iszero(nominal(sector.ri))
-            return Contour(Circular(sector.ro, c))
+            return Contour(Circular{T}(sector.ro, c))
         end
-        return Contour(Tubular(sector.ri, sector.ro, c))
+        return Contour(Tubular{T}(sector.ri, sector.ro, c))
     end
-    outer = Arc(Placement(c.x, c.y, c.φ - sector.span / 2), sector.ro, sector.span)
+    outer = Arc{T}(Placement{T}(c.x, c.y, c.φ - sector.span / 2), sector.ro, sector.span)
     if iszero(nominal(sector.ri))
         center = c(0)
-        inward = Segment(outer(1), center)
-        outward = Segment(center, outer(0))
+        inward = Segment{T}(outer(1), center)
+        outward = Segment{T}(center, outer(0))
         return Contour{T}([Curve{T}[outer, inward, outward]])
     end
-    inner = Arc(Placement(c.x, c.y, c.φ + sector.span / 2), sector.ri, -sector.span)
-    inward = Segment(outer(1), inner(0))
-    outward = Segment(inner(1), outer(0))
+    inner = Arc{T}(Placement{T}(c.x, c.y, c.φ + sector.span / 2), sector.ri, -sector.span)
+    inward = Segment{T}(outer(1), inner(0))
+    outward = Segment{T}(inner(1), outer(0))
     return Contour{T}([Curve{T}[outer, inward, inner, outward]])
 end
 

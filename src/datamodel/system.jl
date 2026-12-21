@@ -28,13 +28,18 @@ struct CableSystem{T <: Real}
     """
     terminals::Vector{@NamedTuple{
         cable::Int, terminal::Int, label::String, connection::Int, regions::Vector{Int}}}
+    # The regions are those of each design at its placement. `build` checks the system that
+    # it places; a system derived from a checked one, such as its map, takes no check.
     function CableSystem{T}(id::String, line_length::T, designs::Vector{CableDesign{T}},
-            placements::Vector{Placement{T}}, regions::Vector{CablePart{T}},
+            placements::Vector{Placement{T}},
             terminals::Vector{@NamedTuple{
                 cable::Int, terminal::Int, label::String, connection::Int,
                 regions::Vector{Int}}}
     ) where {T <: Real}
-        return validate(new{T}(id, line_length, designs, placements, regions, terminals))
+        regions = CablePart{T}[CablePart(placed.source, resolve(placements[k], placed.shape))
+                               for k in eachindex(designs, placements)
+                               for placed in designs[k].regions]
+        return new{T}(id, line_length, designs, placements, regions, terminals)
     end
 end
 
@@ -121,14 +126,12 @@ function build(::Type{CableSystem}, designs::AbstractVector{CableDesign{D}},
     frames = Placement{T}[convert(Placement{T}, placements[k]) for k in cables]
     links = [validate(connections[k], own[k]) for k in cables]
     starts = cumsum([0; [length(own[k].regions) for k in cables]])
-    regions = CablePart{T}[CablePart(placed.source, resolve(frames[k], placed.shape))
-                           for k in cables for placed in own[k].regions]
     terminals = [(cable = k, terminal = index, label = "cable:$k:$(row.name)",
                      connection = Int(last(links[k][findfirst(==(row.name) ∘ first, links[k])])),
                      regions = row.regions .+ starts[k])
                  for k in cables for (index, row) in enumerate(own[k].terminals)]
-    return CableSystem{T}(
-        String(id), convert(T, line_length), own, frames, regions, terminals)
+    return validate(CableSystem{T}(
+        String(id), convert(T, line_length), own, frames, terminals))
 end
 # Designs of several number types, or placements of several, are brought to the type that
 # each promotes to.
@@ -142,12 +145,11 @@ function build(::Type{CableSystem}, designs::AbstractVector{<:CableDesign},
         Placement{P}[convert(Placement{P}, at) for at in placements]; kwargs...)
 end
 
-function Base.map(f, system::CableSystem)
-    connections = [unique([design.terminals[row.terminal].name => row.connection
-                           for row in system.terminals if row.cable == k])
-                   for (k, design) in enumerate(system.designs)]
-    return build(CableSystem, map.(f, system.designs), map.(f, system.placements);
-        connections, id = system.id, line_length = f(system.line_length))
+function Base.map(f, system::CableSystem{T}) where {T}
+    S = promote_type(Float64, typeof(f(zero(T))))
+    return CableSystem{S}(system.id, convert(S, f(system.line_length)),
+        CableDesign{S}[map(f, design) for design in system.designs],
+        Placement{S}[map(f, at) for at in system.placements], copy(system.terminals))
 end
 
 """

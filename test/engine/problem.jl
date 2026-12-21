@@ -30,6 +30,13 @@
         end
     end
 
+    @testset "a problem mapped to Float32 takes Float64, as a declared one" begin
+        problem = LineParametersProblem(system, earth; frequencies = [50.0, 1000.0])
+        mapped = map(Float32, problem)
+        @test mapped isa LineParametersProblem{Float64}
+        @test CableData(mapped.system) isa CableData{Float64}
+    end
+
     @testset "the frequencies increase, positive and finite, at a finite temperature" begin
         for frequencies in
             (Float64[], [0.0, 50.0], [50.0, Inf], [1000.0, 50.0], [50.0, 50.0])

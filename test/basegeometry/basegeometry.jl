@@ -112,8 +112,8 @@ end
         copper = Material(:conductor, 1.7241e-8)
         polymer = Material(:insulator, 1.0e14, 2.3)
         air = material(kind = :insulator, rho = Inf)
-        strands = Lay(Helix(LayRatio(12)),
-            Repeat(CircularPattern(6; r = 1.0e-3), Region(:core_wires, Circular(0.5e-3), copper)))
+        strands = Repeat(CircularPattern(6; r = 1.0e-3, lay = Helix(LayRatio(12))),
+            Region(:core_wires, Circular(0.5e-3), copper))
         core = Stack(
             Terminal(:core,
                 Group(Region(:core_fill, Circular(1.5e-3), air),

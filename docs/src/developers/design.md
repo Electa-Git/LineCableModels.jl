@@ -137,7 +137,7 @@ A cable is a tree of parts, and each kind of node has one meaning.
 | `Stack(parts...)` | outward layering: each part is resolved against the outline of the part inside it |
 | `Terminal(name, part)` | every conductive region of `part` belongs to the terminal `name` |
 | `Repeat(pattern, part)` | copies of `part` at the placements of a pattern, such as `CircularPattern` |
-| `Lay(helix, repeat)` | each copy follows a `Helix` of a `LayRatio` about the center of the repeat |
+| `CircularPattern(n; r, lay = helix)` | with `lay`, each copy follows a `Helix` of a `LayRatio` about the center of the repeat |
 | `Group(fill, contents)` | the primitives of one conductor or of one dielectric layer, in a fill region whose primitive is their container |
 | `Enclosure(fill, components...)` | a fill region, whose primitive is the container, around the parts placed in it, each as `Placement => part` |
 | `Assembly(parts...)` | one unit of cable, its parts from the inside out. A design is one, and so is a cable that lies apart inside an enclosure |
@@ -165,8 +165,8 @@ computed in one walk of the tree. A table has a row only for a fact that exists,
 lays, the fills and the sub-cables are nodes of the tree.
 
 The design's number type `T` is the promotion of the number types of its cross-sections and
-its materials. An uncertain material promotes `T` to its number type. The design is
-validated at construction. The regions cover the outline without gaps or overlaps. Every
+its materials. An uncertain material promotes `T` to its number type. `build` checks the
+design once, when it makes it. The regions cover the outline without gaps or overlaps. Every
 region of a group or an enclosure lies inside its container. Every conductive region belongs
 to a terminal.
 

@@ -64,7 +64,6 @@ DataModel.Elliptic
 DataModel.Enclosure
 DataModel.Group
 DataModel.Helix
-DataModel.Lay
 DataModel.LayAngle
 DataModel.LayRatio
 DataModel.LinearPattern
@@ -226,7 +225,6 @@ LineCableModels.Group
 LineCableModels.Helix
 LineCableModels.KronReduction
 LineCableModels.LCMBackend
-LineCableModels.Lay
 LineCableModels.LayAngle
 LineCableModels.LayRatio
 LineCableModels.LineParameters

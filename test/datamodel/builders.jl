@@ -86,19 +86,16 @@
     @testset "a tape, a course of wires and the formations of cables" begin
         @test tape(copper; w = 10.0e-3, t = 0.1e-3, lay = LayRatio(10)) ==
               Group(Region(:tape_fill, Offset(0.1e-3), Material(:insulator, Inf)),
-            Lay(Helix(LayRatio(10)),
-                Repeat(CircularPattern(1; r = Offset(0)),
-                    Region(:tape, Rectangular(10.0e-3, 0.1e-3), copper))))
+            Repeat(CircularPattern(1; r = Offset(0), lay = Helix(LayRatio(10))),
+                Region(:tape, Rectangular(10.0e-3, 0.1e-3), copper)))
         @test tape(semicon; w = 23.0e-3, t = 0.5e-3, n = 2, lay = LayRatio(10)) ==
               Group(Region(:tape_fill, Offset(0.5e-3), Material(:insulator, Inf)),
-            Lay(Helix(LayRatio(10)),
-                Repeat(CircularPattern(2; r = Offset(0)),
-                    Region(:tape, Rectangular(23.0e-3, 0.5e-3), semicon))))
+            Repeat(CircularPattern(2; r = Offset(0), lay = Helix(LayRatio(10))),
+                Region(:tape, Rectangular(23.0e-3, 0.5e-3), semicon)))
         @test wires(copper; shape = Circular(1.0e-3), n = 12, lay = LayRatio(8)) ==
               Group(Region(:wires_fill, Offset(2.0e-3), Material(:insulator, Inf)),
-            Lay(Helix(LayRatio(8)),
-                Repeat(CircularPattern(12; r = Offset(0)),
-                    Region(:wires, Circular(1.0e-3), copper))))
+            Repeat(CircularPattern(12; r = Offset(0), lay = Helix(LayRatio(8))),
+                Region(:wires, Circular(1.0e-3), copper)))
         wire = @design "insulated_wire" begin
             @terminal :core begin
                 core(copper; r = 0.0425)
@@ -288,10 +285,8 @@
         @test laid ==
               Group(Region(:rope_fill, Circular(13.5e-3), Material(:insulator, Inf)),
             Stack(
-                Lay(Helix(LayRatio(14)),
-                    Repeat(CircularPattern(1; r = Offset(0)), strand)),
-                Lay(Helix(LayRatio(14)),
-                    Repeat(CircularPattern(6; r = Offset(0)), strand))))
+                Repeat(CircularPattern(1; r = Offset(0), lay = Helix(LayRatio(14))), strand),
+                Repeat(CircularPattern(6; r = Offset(0), lay = Helix(LayRatio(14))), strand)))
         roped = build(CableDesign, "rope", Terminal(:core, laid),
             Region(:insulation, Offset(4.0e-3), polymer))
         @test only(roped.terminals).name == :core
@@ -340,8 +335,9 @@
         full = build(CableDesign, "full_turn", Region(:center, Circular(R), polymer),
             Terminal(:screen,
                 tape(copper; w = 2π * (R + t / 2), t, lay = LayRatio(12), fill = polymer)))
-        fill = only(placed.shape for placed in full.regions
-                    if placed.shape isa LineCableModels.PerforatedShape)
+        fill = only(placed.shape
+        for placed in full.regions
+        if placed.shape isa LineCableModels.PerforatedShape)
         @test area(fill) ≈ 0 atol = 1.0e-20
         conductor = stranded(copper; shape = Circular(1.5e-3), n = (1, 6, 12),
             lay = (LayRatio(10), LayRatio(10), LayRatio(12)), boundary = Circular(7.5e-3),
@@ -350,15 +346,13 @@
         @test (conductor.fill, conductor.contents.part.items) ==
               (Region(:stranded_fill, Circular(7.5e-3), Material(:insulator, Inf)),
             [
-                Lay(Helix(LayRatio(10)),
-                    Repeat(CircularPattern(1; r = Offset(0)),
-                        Region(:stranded, Circular(1.5e-3), copper))),
-                Lay(Helix(LayRatio(10)),
-                    Repeat(CircularPattern(6; r = Offset(0)),
-                        Region(:stranded, Circular(1.5e-3), copper))),
-                Lay(Helix(LayRatio(12)),
-                    Repeat(CircularPattern(12; r = Offset(0), start_angle = π / 12),
-                        Region(:stranded, Circular(1.5e-3), copper)))])
+                Repeat(CircularPattern(1; r = Offset(0), lay = Helix(LayRatio(10))),
+                    Region(:stranded, Circular(1.5e-3), copper)),
+                Repeat(CircularPattern(6; r = Offset(0), lay = Helix(LayRatio(10))),
+                    Region(:stranded, Circular(1.5e-3), copper)),
+                Repeat(
+                    CircularPattern(12; r = Offset(0), start_angle = π / 12, lay = Helix(LayRatio(12))),
+                    Region(:stranded, Circular(1.5e-3), copper))])
     end
 
     @testset "the terminal of a conductor stands around its group" begin

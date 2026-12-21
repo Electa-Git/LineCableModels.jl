@@ -13,7 +13,7 @@ module Engine
 using DocStringExtensions: TYPEDEF, TYPEDFIELDS, TYPEDSIGNATURES
 import CommonSolve: init, solve!, step!
 import ..Commons: compute, defaults, select, validate, integrate, initialize_buffers
-using ..Commons: nominal, tolerance
+using ..Commons: nominal
 using ..Commons: AbstractFormulation, AbstractBackend, FormulationOptions,
                  ComputationOptions
 using ..Materials: Material
@@ -23,8 +23,8 @@ using ..DataModel: CableSystem, Circular, CableData, CONDUCTOR,
                    solenoid_correction
 using FastLapackInterface: EigenWs
 using IntervalSets: ClosedInterval
-using LinearAlgebra: BlasFloat, BlasInt, Diagonal, Eigen, Hermitian, I, LAPACK, LU,
-                     SingularException, checksquare, dot, eigen, isposdef!,
+using LinearAlgebra: BlasFloat, BlasInt, Diagonal, Eigen, I, LAPACK, LU,
+                     SingularException, checksquare, dot, eigen,
                      ldiv!, lu!, mul!, norm
 using QuadGK: Segment, alloc_segbuf, quadgk
 using SpecialFunctions: besselix, besseljx

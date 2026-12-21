@@ -17,9 +17,11 @@ struct LineParametersProblem{T <: Real, S <: CableSystem, E <: EarthModel{T}}
     frequencies::Vector{T}
     function LineParametersProblem{T}(system::S, earth::E, temperature::T,
             frequencies::Vector{T}) where {T <: Real, S <: CableSystem, E <: EarthModel{T}}
-        return validate(new{T, S, E}(system, earth, temperature, frequencies))
+        return new{T, S, E}(system, earth, temperature, frequencies)
     end
 end
+
+Base.eltype(::LineParametersProblem{T}) where {T} = T
 
 """
 $(TYPEDSIGNATURES)
@@ -54,14 +56,8 @@ function LineParametersProblem(system::CableSystem, earth::EarthModel;
         temperature::Real = 20, frequencies::AbstractVector{<:Real})
     T = promote_type(Float64, eltype(system), eltype(earth), typeof(float(temperature)),
         float(eltype(frequencies)))
-    return LineParametersProblem{T}(system, convert(EarthModel{T}, earth),
+    problem = LineParametersProblem{T}(system, convert(EarthModel{T}, earth),
         convert(T, temperature), convert(Vector{T}, frequencies))
-end
-
-# The frequencies increase, the temperature is finite, and a terminal connects to a live
-# conductor. A cable at height `y` with outer radius `R` crosses the interface between the
-# air and the earth when |y| < R.
-function validate(problem::LineParametersProblem)
     frequencies = problem.frequencies
     isempty(frequencies) && throw(DomainError(frequencies,
         "LineParametersProblem.frequencies must not be empty"))
@@ -74,6 +70,8 @@ function validate(problem::LineParametersProblem)
     system = problem.system
     any(row -> row.connection >= 1, system.terminals) || throw(ArgumentError(
         "the system $(system.id) needs a terminal connected to a conductor k ≥ 1"))
+    # A cable at height `y` with outer radius `R` crosses the interface between the air and
+    # the earth when |y| < R.
     for (k, design) in enumerate(system.designs)
         y, R = system.placements[k].y, far(design.outer)::eltype(system)
         abs(y) < R && throw(ArgumentError(
@@ -81,9 +79,4 @@ function validate(problem::LineParametersProblem)
             "earth: its center lies $(abs(y)) m from it, closer than its outer radius $R m"))
     end
     return problem
-end
-
-function Base.map(f, problem::LineParametersProblem)
-    return LineParametersProblem(map(f, problem.system), map(f, problem.earth);
-        temperature = f(problem.temperature), frequencies = map(f, problem.frequencies))
 end

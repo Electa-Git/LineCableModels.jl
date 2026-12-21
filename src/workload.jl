@@ -21,13 +21,11 @@
         # A stranded core under a sheath and an armour of wires. The core takes round wires
         # first and rectangular ones second.
         for strand in (Circular(1.5e-3), Rectangular(3.0e-3, 3.0e-3))
-            courses = [Lay(Helix(LayRatio(12)),
-                           Repeat(CircularPattern(n; r = 3.0e-3k),
-                               Region(:core_strands, strand, copper)))
+            courses = [Repeat(CircularPattern(n; r = 3.0e-3k, lay = Helix(LayRatio(12))),
+                           Region(:core_strands, strand, copper))
                        for (k, n) in enumerate((6, 12, 18))]
-            armour = Lay(Helix(LayRatio(10)),
-                Repeat(CircularPattern(40; r = 26.5e-3),
-                    Region(:armour_wires, Circular(2.0e-3), steel)))
+            armour = Repeat(CircularPattern(40; r = 26.5e-3, lay = Helix(LayRatio(10))),
+                Region(:armour_wires, Circular(2.0e-3), steel))
             push!(cables,
                 build(CableDesign, "stranded",
                     Terminal(:core,

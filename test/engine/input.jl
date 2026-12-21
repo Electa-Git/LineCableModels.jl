@@ -44,13 +44,11 @@
                 (2.3580693965940444e-8, 1.0588802203492307)),
             (Rectangular(3.0e-3, 3.0e-3),
                 (1.8631839650067386e-8, 1.0034147138283984)))
-            courses = [Lay(Helix(LayRatio(12)),
-                           Repeat(CircularPattern(n; r = 3.0e-3k),
-                               Region(Symbol(:core_strands_, k), strand, copper)))
+            courses = [Repeat(CircularPattern(n; r = 3.0e-3k, lay = Helix(LayRatio(12))),
+                           Region(Symbol(:core_strands_, k), strand, copper))
                        for (k, n) in enumerate((6, 12, 18))]
-            armour = Lay(Helix(LayRatio(10)),
-                Repeat(CircularPattern(40; r = 26.5e-3),
-                    Region(:armour_wires, Circular(2.0e-3), steel)))
+            armour = Repeat(CircularPattern(40; r = 26.5e-3, lay = Helix(LayRatio(10))),
+                Region(:armour_wires, Circular(2.0e-3), steel))
             design = build(CableDesign, "coaxial",
                 Terminal(:core,
                     Group(Region(:core_fill, Circular(10.5e-3), air),

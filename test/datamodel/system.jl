@@ -49,13 +49,11 @@ using LineCableModels.DataModel: SectorShaped
         semicon = Material(:semicon, 1000.0, 1000.0)
         steel = Material(:conductor, 1.7475e-7, 1.0, 36.6326, 20.0, 0.0045)
         for strand in (Circular(1.5e-3), Rectangular(3.0e-3, 3.0e-3))
-            courses = [Lay(Helix(LayRatio(12)),
-                           Repeat(CircularPattern(n; r = 3.0e-3k),
-                               Region(Symbol(:core_strands_, k), strand, copper)))
+            courses = [Repeat(CircularPattern(n; r = 3.0e-3k, lay = Helix(LayRatio(12))),
+                           Region(Symbol(:core_strands_, k), strand, copper))
                        for (k, n) in enumerate((6, 12, 18))]
-            armour = Lay(Helix(LayRatio(10)),
-                Repeat(CircularPattern(40; r = 26.5e-3),
-                    Region(:armour_wires, Circular(2.0e-3), steel)))
+            armour = Repeat(CircularPattern(40; r = 26.5e-3, lay = Helix(LayRatio(10))),
+                Region(:armour_wires, Circular(2.0e-3), steel))
             design = build(CableDesign, "coaxial",
                 Terminal(:core,
                     Group(Region(:core_fill, Circular(10.5e-3), air),
@@ -97,8 +95,8 @@ using LineCableModels.DataModel: SectorShaped
     end
 
     @testset "a name connects every terminal of that name" begin
-        strands = Lay(Helix(LayRatio(12)),
-            Repeat(CircularPattern(6; r = 1.0e-3), Region(:core_wires, Circular(0.5e-3), copper)))
+        strands = Repeat(CircularPattern(6; r = 1.0e-3, lay = Helix(LayRatio(12))),
+            Region(:core_wires, Circular(0.5e-3), copper))
         core = Stack(
             Terminal(:core,
                 Group(Region(:core_fill, Circular(1.5e-3), air),

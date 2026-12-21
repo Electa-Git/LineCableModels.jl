@@ -12,8 +12,8 @@ struct Placement{T <: Real}
     y::T
     "Counterclockwise rotation \\[rad\\]."
     φ::T
-    function Placement{T}(x::T, y::T, φ::T) where {T <: Real}
-        return validate(new{T}(x, y, φ))
+    function Placement{T}(x, y, φ) where {T <: Real}
+        return new{T}(x, y, φ)
     end
 end
 
@@ -30,7 +30,11 @@ arguments are the fields of [`Placement`](@ref), and the rotation is zero unless
 function Placement(x::Real, y::Real, φ::Real = 0)
     values = promote(x, y, φ)
     T = promote_type(Float64, eltype(values))
-    return Placement{T}(convert.(T, values)...)
+    placement = Placement{T}(convert.(T, values)...)
+    all(isfinite, (placement.x, placement.y, placement.φ)) || throw(DomainError(
+        (placement.x, placement.y, placement.φ),
+        "Placement coordinates and rotation must be finite"))
+    return placement
 end
 
 """
@@ -39,13 +43,6 @@ $(TYPEDSIGNATURES)
 Construct the placement at the point `z` \\[m\\] with the rotation `φ` \\[rad\\].
 """
 Placement(z::Complex, φ::Real = 0) = Placement(reim(z)..., φ)
-
-function validate(placement::Placement)
-    all(isfinite, (placement.x, placement.y, placement.φ)) || throw(DomainError(
-        (placement.x, placement.y, placement.φ),
-        "Placement coordinates and rotation must be finite"))
-    return placement
-end
 
 """
 $(TYPEDSIGNATURES)
@@ -76,10 +73,6 @@ distance(at::Placement) = distance(at(0))
 
 Base.eltype(::Placement{T}) where {T} = T
 
-function Base.map(f, placement::Placement)
-    return Placement(f(placement.x), f(placement.y), f(placement.φ))
-end
-
 function Base.convert(::Type{Placement{T}}, placement::Placement) where {T <: Real}
     return Placement{T}(
         convert(T, placement.x), convert(T, placement.y), convert(T, placement.φ))
@@ -101,7 +94,8 @@ where ``(x_p, y_p)`` and ``(x_c, y_c)`` are the positions of `parent` and `child
 ``\\phi_p`` and ``\\phi_c`` are their rotations \\[rad\\].
 """
 function Base.:*(parent::Placement, child::Placement)
-    return Placement(parent.x + cos(parent.φ) * child.x - sin(parent.φ) * child.y,
+    return Placement{promote_type(eltype(parent), eltype(child))}(
+        parent.x + cos(parent.φ) * child.x - sin(parent.φ) * child.y,
         parent.y + sin(parent.φ) * child.x + cos(parent.φ) * child.y, parent.φ + child.φ)
 end
 
@@ -119,7 +113,7 @@ x = -(x_p \\cos\\phi_p + y_p \\sin\\phi_p), \\qquad y = x_p \\sin\\phi_p - y_p \
 where ``(x_p, y_p)`` is the position of `p` \\[m\\] and ``\\phi_p`` its rotation \\[rad\\].
 """
 function Base.inv(p::Placement)
-    return Placement(-(p.x * cos(p.φ) + p.y * sin(p.φ)),
+    return Placement{eltype(p)}(-(p.x * cos(p.φ) + p.y * sin(p.φ)),
         p.x * sin(p.φ) - p.y * cos(p.φ), -p.φ)
 end
 

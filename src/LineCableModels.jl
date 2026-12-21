@@ -34,7 +34,7 @@ using .DataModel: AbstractShape, AbstractPrimitive, Circular, Tubular, Rectangul
                   r_ex,
                   placements, overlength, pitch, PerforatedShape, ArcPolygon,
                   AbstractCablePart, Region,
-                  Stack, Terminal, Repeat, Lay, Group, Enclosure, Assembly, CablePart,
+                  Stack, Terminal, Repeat, Group, Enclosure, Assembly, CablePart,
                   Packing, PowerDiagram,
                   CableDesign,
                   CableSystem, CableData, @design, @terminal, @at,
@@ -62,7 +62,7 @@ export AbstractLayoutPattern, CircularPattern, LinearPattern, Helix, LayRatio, P
 export area, perimeter, centroid, support, distance, far, boundary, r_in, r_ex, placements,
        overlength,
        pitch
-export AbstractCablePart, Region, Stack, Terminal, Repeat, Lay, Group, Enclosure, Assembly,
+export AbstractCablePart, Region, Stack, Terminal, Repeat, Group, Enclosure, Assembly,
        Packing, PowerDiagram,
        CableDesign,
        CableSystem, CableData, build
@@ -83,6 +83,7 @@ public admittivity, domain, impedance!, potential!, evaluate!,
        initialize_buffers, BundleReduction, KronReduction, factorize!, transposition!,
        SommerfeldIntegral, integrate, nominal, tolerance, Λ
 
+include("map.jl")
 include("workload.jl")
 
 end

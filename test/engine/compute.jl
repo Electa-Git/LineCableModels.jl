@@ -495,10 +495,7 @@ end
             EarthModel((air, stratifications[3]...));
             frequencies = [912010.8393559096, 1.0e6, 1.096478196143185e6])
         result = @test_logs (:warn,
-            r"the equivalent earth of :xue2021 has a resistivity that is not positive at 3 of 3 frequencies") (
-            :warn,
-            "the series impedance Z is not passive at 3 of 3 frequencies, from " *
-            "912010.8393559096 Hz to 1.096478196143185e6 Hz; the results may be nonphysical") compute(
+            r"the equivalent earth of :xue2021 has a resistivity that is not positive at 3 of 3 frequencies") compute(
             buried, formulation)
         @test all(isfinite, result.Z)
         @test all(isfinite, result.Y)
@@ -517,7 +514,8 @@ end
         end
         fem = FEM()
         presented = keys(Engine.domain(reference, fem.options))
-        for family in unique(map(parentmodule ∘ typeof, fem.formulas)), id in family.FORMULAS
+        for family in unique(map(parentmodule ∘ typeof, fem.formulas)),
+            id in family.FORMULAS
 
             @test keys(Engine.domain(family.Formula(Val(id)))) ⊆ presented
         end

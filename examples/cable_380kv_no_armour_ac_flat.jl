@@ -55,12 +55,12 @@ strand_area = π * strand_radius^2 # [m²]
 rings = [strand_radius * sqrt(1 + 3k * (k + 1)) for k in 0:6] # [m]
 
 # Layers of rectangular strands, laid on helices around the central wire:
-courses = [Lay(Helix(LayRatio(15.0)), # core_lay_ratio
-               Repeat(CircularPattern(6k; r = Offset(0)),
-                   Region(Symbol(:core_strands_, k),
-                       Rectangular(strand_area / (rings[k + 1] - rings[k]),
-                           rings[k + 1] - rings[k]),
-                       core_metal)))
+courses = [Repeat(CircularPattern(6k; r = Offset(0),
+                   lay = Helix(LayRatio(15.0))), # core_lay_ratio
+               Region(Symbol(:core_strands_, k),
+                   Rectangular(strand_area / (rings[k + 1] - rings[k]),
+                       rings[k + 1] - rings[k]),
+                   core_metal))
            for k in 1:6]
 rings[end] # [m]
 
@@ -106,7 +106,7 @@ map(1:6) do k
     strand = first(filter(
         placed -> placed.source.tag == Symbol(:core_strands_, k), design.regions))
     radius = hypot(centroid(strand.shape)...)
-    helix = courses[k].helix
+    helix = courses[k].pattern.lay
     (radius = radius, pitch = pitch(helix, radius), overlength = overlength(helix, radius))
 end # [m], [m], [dimensionless]
 
