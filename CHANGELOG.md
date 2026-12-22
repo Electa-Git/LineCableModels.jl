@@ -15,6 +15,28 @@ meets. The version numbers follow [Semantic Versioning](https://semver.org/spec/
 
 ### Changed
 
+- A cable is declared by functions that act on its cross-sections and parts, in place of types
+  that described the operation:
+
+  | 0.1.1 | Now |
+  | --- | --- |
+  | `Region(tag, shape, material)` | `CablePart(tag, shape, material)` |
+  | `Region(tag, Offset(t), material)` | `CablePart(tag, offset(inner, t), material)` |
+  | `Repeat(pattern, part)` | `repeat(part, pattern)` |
+  | `Lay(Helix(lay; dir), part)` | `helical(part, lay, r; dir, axis)`, with the radius `r` of the course |
+  | `Packing(part)` and `Packing(layout, part)` | `pack(layout, container, wires)` |
+  | `Group(Region(tag, shape, material), content)` | `Group(tag, shape, material, parts)`, with a vector of parts |
+  | `Enclosure(Region(tag, shape, material), components...)` | `Enclosure(tag, shape, material, parts)`, with a vector of parts |
+  | `Assembly(parts...)` | `Stack(parts...)` |
+  | `make_blueprint(design)` | `CableData(design)` |
+
+  The functions that build a layer, `insulation`, `screen`, `sheath`, `bedding`, `jacket`,
+  `wires` and `tape`, take the part inside the layer as their first argument, as in
+  `insulation(conductor, xlpe; t = 8.0e-3)`. In a block of `@design` or `@terminal`, that part
+  is `below`. The function `cores(members; r)` takes the parts that it places, where it took one
+  part and their `names`.
+- `GetDP_jll` 3.5.2 is required for the FEM backend. With 3.5.1, each GetDP process left a file
+  of 1 MB in `/dev/shm`, the shared memory of Linux, until the next restart of the computer.
 - `support(x)` of a shape, a contour or a curve, the distance of its farthest point from the
   origin, is `far(x)`. `support(x, φ)`, the support function in the direction `φ`, is
   unchanged.
@@ -55,6 +77,8 @@ meets. The version numbers follow [Semantic Versioning](https://semver.org/spec/
 
 ### Removed
 
+- The type `EquivalentEarthLayer`. The equivalent earth is a `Medium`.
+- The warning of `LineParameters` for a series impedance that is not passive.
 - `centroid(shapes)` of a vector of shapes. The centroid of their union, when they do not
   overlap, is `sum(area.(shapes) .* centroid.(shapes)) / sum(area.(shapes))`.
 - The abstract types of the families of formulas: `AbstractInternalImpedance`,

@@ -820,30 +820,60 @@ end
     moment(curve, o)
 
 Return the first moment of area \\[m³\\] of the region that the closed `path` bounds, about
-the origin, as a coordinate pair: ``\\mathbf M = \\mathbf M_o + A\\,\\mathbf o``. Here
-``\\mathbf M_o`` is the sum of `moment(curve, o)` over the curves of `path` about its first
-point ``\\mathbf o``, and ``A`` is the area of `path`.
+the origin, as the complex number ``M_x+\\mathrm{i}M_y``:
+``\\mathbf M = \\mathbf M_o + A\\,\\mathbf o``. Here ``\\mathbf M_o`` is the sum of
+`moment(curve, o)` over the curves of `path` about its first point ``\\mathbf o``, and ``A``
+is the area of `path`.
 
 `moment(curve, o)` is the first moment about the point `o` \\[m\\] of the region that the
 segments from `o` to `curve` sweep. In the formulas below, every point and center is
 measured from ``\\mathbf o``. A segment from ``P`` to ``Q`` contributes
-``(P+Q)(P\\times Q)/6``. The moment of an arc is that chord moment plus the circular
-segment's moment:
-``c ρ^2(Δ-\\sin Δ)/2 + ρ^3(\\sin θ_2-\\sin θ_1,\\cos θ_1-\\cos θ_2)/3
--ρ^2\\sin Δ(P+Q-2c)/6``, where ``Δ=θ_2-θ_1``.
+``(P+Q)(P\\times Q)/6``. The moment of an arc of radius ``ρ`` about the center ``c`` is that
+chord moment plus the moment of the circular segment,
 
-For an elliptic arc, let ``L=R(at.φ)diag(a,b)``, ``u_i=(cos θ_i,sin θ_i)``,
-and ``B=ab(Δ-sin Δ)/2``. Its Green moment is the chord moment plus
-``cB+abL((sin θ_2-sin θ_1,cos θ_1-cos θ_2)/3-sin Δ(u_1+u_2)/6)``.
-With an offset ``d``, the terms added are the band's moment
-``d∫p ds+(d²/2)∫p dα+(d²/2)[(p_y,-p_x)]+(d³/3)[(sin α,-cos α)]``
-and the segment moments from ``p_2`` to ``p_2+dn_2`` and from ``p_1+dn_1`` to ``p_1``.
-The integrals are evaluated with ``∫p ds=cL+R(a[G(sin θ)],-b[H(cos θ)])`` and
-``∫p dα=cΔα+R(a²b[J(sin θ)],-ab²[K(cos θ)])``, with
-``G′(u)=√(b²+(a²-b²)u²)``, ``H′(v)=√(a²+(b²-a²)v²)``,
-``J′(u)=1/(b²+(a²-b²)u²)``, and ``K′(v)=1/(a²+(b²-a²)v²)``.
-These primitives are expressed with inverse hyperbolic and trigonometric functions
-that depend on the order of the semi-axes, and polynomials for equal axes.
+```math
+\\frac{cρ^2(Δ-\\sin Δ)}{2}
++ \\frac{ρ^3}{3}\\,(\\sin θ_2-\\sin θ_1,\\; \\cos θ_1-\\cos θ_2)
+- \\frac{ρ^2\\sin Δ}{6}\\,(P+Q-2c), \\qquad Δ=θ_2-θ_1.
+```
+
+An elliptic arc has the semi-axes ``a`` and ``b`` and the rotation ``φ``. With
+``L=R(φ)\\,\\mathrm{diag}(a,b)``, ``u_i=(\\cos θ_i,\\sin θ_i)`` and
+``B=ab(Δ-\\sin Δ)/2``, its moment is the chord moment plus
+
+```math
+cB + ab\\,L\\left(\\frac{(\\sin θ_2-\\sin θ_1,\\; \\cos θ_1-\\cos θ_2)}{3}
+- \\frac{\\sin Δ\\,(u_1+u_2)}{6}\\right).
+```
+
+An offset ``d`` along the normal ``n=(\\cos α,\\sin α)`` adds the moment of the band,
+
+```math
+d\\int p\\,\\mathrm ds + \\frac{d^2}{2}\\int p\\,\\mathrm dα
++ \\frac{d^2}{2}\\,\\bigl[(p_y,-p_x)\\bigr] + \\frac{d^3}{3}\\,\\bigl[(\\sin α,-\\cos α)\\bigr],
+```
+
+and the moments of the segments from ``p_2`` to ``p_2+dn_2`` and from ``p_1+dn_1`` to
+``p_1``. Square brackets denote the difference between the ends of the arc. The integrals are
+
+```math
+\\begin{aligned}
+\\int p\\,\\mathrm ds &= cL_s + R(φ)\\bigl(a[G(\\sin θ)],\\; -b[H(\\cos θ)]\\bigr), \\\\
+\\int p\\,\\mathrm dα &= c\\,Δα + R(φ)\\bigl(a^2b[J(\\sin θ)],\\; -ab^2[K(\\cos θ)]\\bigr),
+\\end{aligned}
+```
+
+where ``L_s`` is the length of the arc of the ellipse, without its offset, and
+
+```math
+\\begin{aligned}
+G'(u) &= \\sqrt{b^2+(a^2-b^2)u^2}, & H'(v) &= \\sqrt{a^2+(b^2-a^2)v^2}, \\\\
+J'(u) &= \\frac{1}{b^2+(a^2-b^2)u^2}, & K'(v) &= \\frac{1}{a^2+(b^2-a^2)v^2}.
+\\end{aligned}
+```
+
+These primitives are inverse hyperbolic and trigonometric functions that depend on the order
+of the semi-axes, and polynomials for equal axes.
 """
 function moment end
 
