@@ -20,9 +20,11 @@ finite-element computation is tested on Linux, macOS and Windows.
 
 ## GetDP executable
 
-GetDP's release candidate `getdp_4_0_0_rc2` (`c6c73876`) is provided by `GetDP_jll` 3.5.1 for
-the platforms of its Yggdrasil recipe. That GetDP is linked against Yggdrasil's `gmsh_jll` and
-`PETSc_jll`, with PETSc in complex arithmetic and MUMPS. On a platform without a `GetDP_jll` build, the finite-element backend
+GetDP's release candidate `getdp_4_0_0_rc2` (`c6c73876`) is provided by `GetDP_jll` 3.5.2 for
+the platforms of its Yggdrasil recipe. The recipe adds GetDP's commit `cba70083`, which finalizes
+MPI in a serial run. Without it, each run leaves a file of 1 MB in the shared memory of Linux. That
+GetDP is linked against Yggdrasil's `gmsh_jll` and `PETSc_jll`, with PETSc in complex arithmetic
+and MUMPS. On a platform without a `GetDP_jll` build, the finite-element backend
 is unavailable.
 
 The backend runs `GetDP_jll`'s GetDP through `GetDP_jll.getdp()`. A build of your own is

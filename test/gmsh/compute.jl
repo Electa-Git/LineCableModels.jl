@@ -274,8 +274,9 @@ using LineCableModels.Engine: GmshBackend
             end
         end
     end
-    # One build computed the frozen fem rows: GetDP_jll 3.5.1, GetDP's release candidate
-    # `getdp_4_0_0_rc2` at its commit `c6c73876`, and Gmsh 4.15.2 on x86_64 Linux.
+    # One build computed the frozen fem rows: GetDP_jll 3.5.2, GetDP's release candidate
+    # `getdp_4_0_0_rc2` at its commit `c6c73876` with its commit `cba70083`, and Gmsh 4.15.2
+    # on x86_64 Linux.
     # Gmsh's meshing decisions depend on floating point, so a build is the platform and the
     # versions of Gmsh and GetDP together. A second run of this build with one BLAS thread reproduces
     # every entry exactly when its run directory's path has the same length. The references' testset
@@ -290,7 +291,7 @@ using LineCableModels.Engine: GmshBackend
     # rows and the known status runs on every build and is the physics check. The bent
     # tape's testset below shares this build check and skips its impedance comparison on
     # another build too.
-    record = "x86_64 Linux, Gmsh 4.15.2, GetDP 3.5.1"
+    record = "x86_64 Linux, Gmsh 4.15.2, GetDP 3.5.2"
     version = pkgversion(GetDP_jll)
     found = "$(Sys.ARCH) $(Sys.KERNEL), Gmsh $(gmsh.GMSH_API_VERSION), " *
             "GetDP $(version.major).$(version.minor).$(version.patch)"
