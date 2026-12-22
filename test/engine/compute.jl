@@ -201,7 +201,7 @@ end
         end
         # The FEM deviations are the README's status of the file, at its printed precision.
         for (quantity, computed, status) in
-            (("Z", result.Z, 0.000174), ("Y", result.Y, 0.000652))
+            (("Z", result.Z, 0.000208), ("Y", result.Y, 0.00072))
             analytical = rows[("analytical", quantity)]
             scale = maximum(abs(analytical[i, i]) for i in 1:2)
             @test maximum(abs, computed[:, :, 1] - analytical) <= 1e-9 * scale
