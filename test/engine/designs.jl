@@ -94,7 +94,7 @@ using LineCableModels: resolve
         wire = Terminal(:core, CablePart(:core_metal, Circular(0.0425), copper))
         straight = build(CableDesign, "straight_wire", wire,
             CablePart(:core_insulation, offset(wire, 1.0e-3), polymer))
-        @test first(laid.regions).N == 0
+        @test isempty(first(laid.regions).helices)
         input, expected = CableData(laid), CableData(straight)
         @test only(conductors(input)).material.rho ==
               only(conductors(expected)).material.rho

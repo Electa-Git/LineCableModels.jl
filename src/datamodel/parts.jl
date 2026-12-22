@@ -26,9 +26,10 @@ $(TYPEDEF)
 
 Represent one physical region of a cable: a cross-section of one material. The
 cross-section is the actual one, in the frame in which the region lies. A region follows the
-cable straight, or on a helix. Its overlength ``ℓ`` is the length of its path per unit
-length of the cable, and ``N`` is the signed number of turns of its path per unit length
-about the axis of its conductor. A straight region has ``ℓ = 1`` and ``N = 0``.
+cable straight, or on one helix or more: the wire of a stranded core that is laid with other
+cores follows a helix about the axis of its core and one about the axis of the cable. Its
+overlength ``ℓ`` is the length of its path per unit length of the cable. A straight region
+has ``ℓ = 1`` and no helix.
 
 $(TYPEDFIELDS)
 """
@@ -41,10 +42,15 @@ struct CablePart{T <: Real, S <: AbstractShape{T}, M <: Material{T}} <: Abstract
     material::M
     "Overlength \\[dimensionless\\]."
     ℓ::T
-    "Turns per unit length \\[1/m\\], positive for a right-hand helix."
-    N::T
-    function CablePart{T}(tag::Symbol, shape::S, material::M, ℓ, N) where {T <: Real, S, M}
-        return new{T, S, M}(tag, shape, material, ℓ, N)
+    """
+    Helices that the region follows, each as `axis => N`: the point of its axis \\[m\\], in the
+    frame of `shape`, and its turns per unit length \\[1/m\\], positive for a right-hand helix.
+    """
+    helices::Vector{Pair{Complex{T}, T}}
+    function CablePart{T}(
+            tag::Symbol, shape::S, material::M, ℓ, helices) where {
+            T <: Real, S, M}
+        return new{T, S, M}(tag, shape, material, ℓ, helices)
     end
 end
 
@@ -52,22 +58,29 @@ end
 $(TYPEDSIGNATURES)
 
 Return the region `tag` of the cross-section `shape` and of `material`, with the overlength
-`ℓ` and the turns per unit length `N` \\[1/m\\]. The numbers are brought to the type they
-promote to.
+`ℓ`. With `N`, it makes `N` turns per unit length \\[1/m\\] about the axis of its frame. With
+`helices`, it follows each of them, given as `axis => N`. A helix of no turns is a straight
+path, and is left out. The numbers are brought to the type they promote to.
 
 # Errors
 
-- Throws `DomainError` when `ℓ` is below one or not finite, or `N` is not finite.
+- Throws `DomainError` when `ℓ` is below one or not finite, or the turns of a helix are not
+  finite.
 """
-function CablePart(tag::Symbol, shape::AbstractShape, material::Material,
-        ℓ::Real = true, N::Real = false)
-    T = promote_type(eltype(shape), eltype(material), typeof(ℓ), typeof(N))
+function CablePart(tag::Symbol, shape::AbstractShape, material::Material, ℓ::Real,
+        helices::AbstractVector{Pair{O, R}}) where {O <: Number, R <: Real}
+    T = promote_type(eltype(shape), eltype(material), typeof(ℓ), real(O), R)
     isfinite(ℓ) && ℓ >= one(ℓ) ||
         throw(DomainError(ℓ, "CablePart.ℓ must be at least one and finite"))
-    isfinite(N) || throw(DomainError(N, "CablePart.N must be finite"))
+    all(isfinite ∘ last, helices) || throw(DomainError(
+        last.(helices), "the turns of CablePart.helices must be finite"))
     return CablePart{T}(tag,
         shape isa AbstractShape{T} ? shape : map(Base.Fix1(convert, T), shape),
-        convert(Material{T}, material), ℓ, N)
+        convert(Material{T}, material), ℓ, filter(!iszero ∘ last, helices))
+end
+function CablePart(tag::Symbol, shape::AbstractShape, material::Material,
+        ℓ::Real = true, N::Real = false)
+    return CablePart(tag, shape, material, ℓ, [0 => N])
 end
 
 """
@@ -234,8 +247,7 @@ promote to.
 # Errors
 
 - Throws `DomainError` when a region of `parts` does not lie within `container`.
-- Throws `DomainError` when two parts overlap. Two single regions are tested where one of
-  them is round: beside a circle the test is exact.
+- Throws `DomainError` when two parts overlap.
 - Throws `ArgumentError` when a part of a group contains a terminal.
 """
 function (::Type{G})(tag::Symbol, container::AbstractShape, material::Material,
@@ -260,7 +272,7 @@ function (::Type{G})(tag::Symbol, container::AbstractShape, material::Material,
     G <: Group && foreach(part -> validate(Group, part, tag), inside)
     C = container isa AbstractShape{T} ? container : map(Base.Fix1(convert, T), container)
     # Inference knows the outline of each region only as an `AbstractShape{T}`, and
-    # `issubset` is called through a `Ref{Any}` for the reason given above.
+    # `issubset` and `isdisjoint` are called through a `Ref{Any}` for the reason given above.
     foreach(inside) do part
         foreach(part) do region
             Ref{Any}(issubset)[](region.shape, C)::Bool || throw(DomainError(
@@ -268,16 +280,9 @@ function (::Type{G})(tag::Symbol, container::AbstractShape, material::Material,
         end
     end
     holes = AbstractShape{T}[boundary(part) for part in inside]
-    # `isdisjoint` is exact beside a circle given as its second argument and sufficient
-    # beside another outline, so two parts lie apart when it holds in either order. Two
-    # single regions of which neither is round, such as two bent strips of neighboring
-    # courses, are not tested: no chord separates them, and the test would refuse them.
     for j in eachindex(inside), k in (j + 1):lastindex(inside)
 
-        inside[j] isa CablePart && inside[k] isa CablePart &&
-            !(holes[j] isa Circular || holes[k] isa Circular) && continue
         Ref{Any}(isdisjoint)[](holes[j], holes[k])::Bool ||
-            Ref{Any}(isdisjoint)[](holes[k], holes[j])::Bool ||
             throw(DomainError(holes[k], "a part inside :$tag must not overlap another part"))
     end
     fill = CablePart(tag, PerforatedShape(C, holes), convert(Material{T}, material))
@@ -312,12 +317,15 @@ validate(group::Union{Group, Enclosure}, inner::AbstractShape) = validate(group.
 """
 $(TYPEDSIGNATURES)
 
-Return the part `part` at the placement `at`: each of its regions keeps its tag, its
-material, its overlength and its turns, and its cross-section is placed.
+Return the part `part` at the placement `at`. The cross-section of each of its regions is
+placed, and the axis of each helix with it. The region keeps its tag, material, overlength
+and turns.
 """
 function resolve(at::Placement{S}, part::CablePart{T}) where {S, T}
-    shape = resolve(at, part.shape)::AbstractShape{promote_type(S, T)}
-    return CablePart(part.tag, shape, part.material, part.ℓ, part.N)
+    R = promote_type(S, T)
+    shape = resolve(at, part.shape)::AbstractShape{R}
+    return CablePart(part.tag, shape, part.material, part.ℓ,
+        Pair{Complex{R}, R}[at(axis) => N for (axis, N) in part.helices])
 end
 resolve(at::Placement, stack::Stack) = Stack(map(item -> resolve(at, item), stack.items)...)
 function resolve(at::Placement, terminal::Terminal)
@@ -344,17 +352,16 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Return the copies of the region `part` at the places of `pattern`, in their order. A
-rectangular region on a circle is bent, as its cross-section is. A copy keeps the
-overlength of `part`. It keeps the turns of `part` at the center of the pattern, and has
-none elsewhere: the turns of `part` are turns about its own axis.
+Return the copies of `part` at the places of `pattern`, in their order, each the part that
+[`resolve`](@ref) gives at its place. The regions of a bare strand are copied as one member.
+A rectangular region on a circle is bent, as its cross-section is.
 """
 function Base.repeat(part::CablePart, pattern::AbstractLayoutPattern)
     T = promote_type(eltype(part), eltype(pattern))
     member = convert(AbstractCablePart{T}, part)::CablePart{T}
     course = map(Base.Fix1(convert, T), pattern)
     return [CablePart(member.tag, shape, member.material, member.ℓ,
-                iszero(nominal(distance(at))) ? member.N : zero(member.N))
+                Pair{Complex{T}, T}[at(axis) => N for (axis, N) in member.helices])
             for (shape, at) in zip(repeat(member.shape, course),
         placements(course, member.shape))]
 end
@@ -364,7 +371,7 @@ function Base.repeat(parts::Vector{<:CablePart}, pattern::AbstractLayoutPattern)
     members = CablePart{T}[convert(AbstractCablePart{T}, part) for part in parts]
     circle = Circular{T}(maximum(part -> far(part.shape)::T, members), Placement{T}(0, 0, 0))
     course = placements(validate(map(Base.Fix1(convert, T), pattern), circle), circle)
-    return [repeat(members, at) for at in course]
+    return [[resolve(at, part) for part in members] for at in course]
 end
 
 function Base.repeat(part::Union{Stack, Group, Enclosure, Terminal}, pattern::AbstractLayoutPattern)
@@ -380,80 +387,87 @@ function Base.repeat(part::Union{Stack, Group, Enclosure, Terminal}, pattern::Ab
     # through a `Ref{Any}`.
     course = Ref{Any}(placements)[](
         Ref{Any}(validate)[](map(Base.Fix1(convert, T), pattern), seat), seat)
-    return AbstractCablePart{T}[repeat(member, at)
+    return AbstractCablePart{T}[resolve(at, member)
                                 for at in course::Vector{Placement{T}}]
 end
 
 """
 $(TYPEDSIGNATURES)
 
-Return the copy of `x` at the place `at` of a course. The turns of a region are turns about
-the axis of its conductor. A copy off the origin lies about another axis: its regions keep
-their overlength and lose their turns. The regions of a [`Terminal`](@ref) inside `x` keep
-theirs: their conductor moves with them.
-"""
-function Base.repeat(part::CablePart{T}, at::Placement{S}) where {S, T}
-    shape = resolve(at, part.shape)::AbstractShape{promote_type(S, T)}
-    return CablePart(part.tag, shape, part.material, part.ℓ,
-        iszero(nominal(distance(at))) ? part.N : zero(part.N))
-end
-function Base.repeat(parts::Vector{<:CablePart}, at::Placement)
-    [repeat(part, at) for part in parts]
-end
-function Base.repeat(stack::Stack, at::Placement)
-    Stack(map(item -> repeat(item, at), stack.items)...)
-end
-Base.repeat(terminal::Terminal, at::Placement) = resolve(at, terminal)
-function Base.repeat(group::Union{Group, Enclosure}, at::Placement)
-    fill = repeat(group.fill, at)
-    T = eltype(fill)
-    parts = AbstractCablePart{T}[convert(AbstractCablePart{T}, repeat(part, at))
-                                 for part in group.parts]
-    return group isa Group ? Group{T}(fill, parts) : Enclosure{T}(fill, parts)
-end
+Return `x` on a helix of the lay `lay` and of the radius `r` \\[m\\]: a region, a member or the
+regions of a bare strand. The helix is about the point `axis` \\[m\\] of the frame of `x`, its
+origin where no axis is given. The radius is that of the course on which `x` lies, such as
+`pattern.r` of the [`CircularPattern`](@ref) that places it. For a layer that stands for laid
+tapes, it is the mean radius of the layer. `dir` is `1` for a right-hand helix and `-1` for a
+left-hand one. Each region takes the overlength of the helix, by [`overlength`](@ref), times
+its own, and one helix more, of ``1/(\\mathrm{dir}\\,p)`` turns per unit length for the pitch
+``p`` by [`pitch`](@ref). At the radius zero the path is straight, and `x` is returned as it
+is given.
 
-"""
-$(TYPEDSIGNATURES)
-
-Return `x` on a helix of the lay `lay` and of the radius `r` \\[m\\] about the axis of its
-frame: a region, a member or the regions of a bare strand. The radius is that of the course
-on which `x` lies, such as `pattern.r` of the [`CircularPattern`](@ref) that places it. For a
-layer that stands for laid tapes, it is the mean radius of the layer. `dir` is `1` for a
-right-hand helix and `-1` for a left-hand one. Each region takes the overlength of the
-helix, by [`overlength`](@ref), times its own, and its turns ``1/(\\mathrm{dir}\\,p)`` for
-the pitch ``p`` by [`pitch`](@ref). At the radius zero the path is straight, and `x` is
-returned with its overlength and its turns.
+The axis of a conductor is its centroid. On a helix about that axis, its current has an axial
+field. A helix about another axis only lengthens it. The centroid of a layer around a sector
+lies beside the origin. Its axis is then given: `axis = centroid(layer)` for tapes wound around
+the sector, and `axis = 0` for a layer laid with its core about the axis of the cable.
 
 # Errors
 
 - Throws `DomainError` when `dir` is neither `1` nor `-1`.
+- Throws `DomainError` when `r` is zero and the centroid of the part `x` is not on the axis.
+- Throws `DomainError` when `x` is a conductive layer, no axis is given, and the origin lies
+  beside the centroid of `x` and within the circle about that centroid that contains `x`.
 """
 function helical(x::Union{AbstractCablePart, AbstractVector},
-        lay::Union{LayRatio, Pitch, LayAngle}, r::Real; dir::Integer = 1)
+        lay::Union{LayRatio, Pitch, LayAngle}, r::Real; dir::Integer = 1,
+        axis::Union{Nothing, Number} = nothing)
     abs(dir) == 1 || throw(DomainError(dir, "dir must be 1 or -1"))
-    return helical(x, overlength(lay, r), inv(dir * pitch(lay, r)))
+    if iszero(nominal(r)) && x isa AbstractCablePart
+        d = abs(nominal(centroid(x) - something(axis, 0)))
+        d <= tolerance(1.0) || throw(DomainError(r,
+            "a part whose centroid is at $d m from the axis of its helix must be laid at " *
+            "the radius of its course, and the radius given is zero"))
+    end
+    return helical(x, overlength(lay, r), inv(dir * pitch(lay, r)); axis)
 end
 
 """
 $(TYPEDSIGNATURES)
 
-Return `x` on a helix of the overlength `ℓ` and of `N` turns per unit length \\[1/m\\]: each
-region has `ℓ` times its overlength and `N` more turns. The regions of a terminal inside `x`
-keep their turns: their conductor has its own axis, and the helix only lengthens it.
+Return `x` on a helix of the overlength `ℓ` and of `N` turns per unit length \\[1/m\\] about
+the point `axis` \\[m\\] of its frame, its origin where no axis is given: each region has `ℓ`
+times its overlength and follows one helix more. The parts of a stack, a group or an enclosure
+follow the helix of the whole.
 """
-function helical(part::CablePart, ℓ::Real, N::Real)
-    return CablePart(part.tag, part.shape, part.material, ℓ * part.ℓ, part.N + N)
+function helical(part::CablePart, ℓ::Real, N::Real; axis::Union{Nothing, Number} = nothing)
+    S = part.shape
+    if axis === nothing && part.material isa CONDUCTOR &&
+       S isa Union{Tubular, PerforatedShape}
+        o = centroid(S)
+        tolerance(1.0) < abs(nominal(o)) < nominal(far(S, o)) - tolerance(1.0) &&
+            throw(DomainError(o,
+                "the axis of the lay of the layer :$(part.tag) must be given, since its " *
+                "centroid is not the origin: `axis = centroid(layer)` for tapes wound " *
+                "around it, `axis = 0` for a layer laid with its core about the axis of " *
+                "the cable"))
+    end
+    return CablePart(part.tag, S, part.material, ℓ * part.ℓ,
+        [part.helices; something(axis, 0) => N])
 end
-helical(parts::AbstractVector, ℓ::Real, N::Real) = [helical(part, ℓ, N) for part in parts]
-helical(stack::Stack, ℓ::Real, N::Real) = Stack(helical(stack.items, ℓ, N)...)
-function helical(terminal::Terminal, ℓ::Real, N::Real)
-    return Terminal(terminal.name, helical(terminal.part, ℓ, zero(N)))
+function helical(terminal::Terminal, ℓ::Real, N::Real; axis::Union{Nothing, Number} = nothing)
+    return Terminal(terminal.name, helical(terminal.part, ℓ, N; axis))
 end
-function helical(group::Union{Group, Enclosure}, ℓ::Real, N::Real)
-    fill = helical(group.fill, ℓ, N)
+function helical(parts::AbstractVector, ℓ::Real, N::Real;
+        axis::Union{Nothing, Number} = nothing)
+    return [helical(part, ℓ, N; axis = something(axis, 0)) for part in parts]
+end
+function helical(stack::Stack, ℓ::Real, N::Real; axis::Union{Nothing, Number} = nothing)
+    return Stack(helical(stack.items, ℓ, N; axis)...)
+end
+function helical(group::Union{Group, Enclosure}, ℓ::Real, N::Real;
+        axis::Union{Nothing, Number} = nothing)
+    fill = helical(group.fill, ℓ, N; axis = something(axis, 0))
     T = eltype(fill)
-    parts = AbstractCablePart{T}[convert(AbstractCablePart{T}, helical(part, ℓ, N))
-                                 for part in group.parts]
+    parts = AbstractCablePart{T}[convert(AbstractCablePart{T}, part)
+                                 for part in helical(group.parts, ℓ, N; axis)]
     return group isa Group ? Group{T}(fill, parts) : Enclosure{T}(fill, parts)
 end
 
@@ -466,29 +480,15 @@ function boundary(group::Union{Group{T}, Enclosure{T}}) where {T}
     return boundary(group.fill.shape)::AbstractShape{T}
 end
 
-# A part equals another of its node when their fields are equal, and equal parts have one
-# hash.
-function Base.:(==)(a::CablePart, b::CablePart)
-    return a.tag == b.tag && a.shape == b.shape && a.material == b.material &&
-           a.ℓ == b.ℓ && a.N == b.N
-end
-Base.:(==)(a::Stack, b::Stack) = a.items == b.items
-Base.:(==)(a::Terminal, b::Terminal) = a.name == b.name && a.part == b.part
-function Base.:(==)(a::Union{Group, Enclosure}, b::Union{Group, Enclosure})
-    return nameof(typeof(a)) === nameof(typeof(b)) && a.fill == b.fill && a.parts == b.parts
-end
-function Base.hash(part::CablePart, h::UInt)
-    return hash(
-        part.N, hash(part.ℓ,
-            hash(part.material, hash(part.shape, hash(part.tag, hash(:CablePart, h))))))
-end
-Base.hash(stack::Stack, h::UInt) = hash(stack.items, hash(:Stack, h))
-function Base.hash(terminal::Terminal, h::UInt)
-    return hash(terminal.part, hash(terminal.name, hash(:Terminal, h)))
-end
-function Base.hash(group::Union{Group, Enclosure}, h::UInt)
-    return hash(group.parts, hash(group.fill, hash(nameof(typeof(group)), h)))
-end
+"""
+$(TYPEDSIGNATURES)
+
+Return the centroid ``x+\\mathrm{i}y`` of the cross-section of `part` \\[m\\]: that of a
+region, and that of the outline of any other part. It is the axis of the conductor `part`.
+"""
+centroid(part::AbstractCablePart) = centroid(boundary(part))
+centroid(part::CablePart) = centroid(part.shape)
+centroid(terminal::Terminal) = centroid(terminal.part)
 
 # A region is empty when its cross-section has no width. A terminal is empty when its part
 # is, a stack when each of its parts is, and a group when its filler is.

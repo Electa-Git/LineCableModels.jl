@@ -139,7 +139,7 @@ A cable is a tree of parts, and each kind of node has one meaning.
 
 | Node | Meaning |
 | --- | --- |
-| `CablePart(tag, shape, material, ℓ, N)` | one region: one material in one cross-section, named by its tag, with the overlength `ℓ` and the turns per unit length `N` of its helix |
+| `CablePart(tag, shape, material, ℓ, helices)` | one region: one material in one cross-section, named by its tag, with the overlength `ℓ` and the helices of its path, each as `axis => N`: its axis in the frame of the cross-section and its turns per unit length |
 | `Stack(parts...)` | a pile from the inside out, each part around the part inside it. A design is one, and so is a cable that lies apart inside an enclosure |
 | `Group(tag, container, material, parts)` | parts of one kind side by side in a fill region, whose cross-section is the container without the outlines of the parts: the wires of one conductor or the inclusions of one dielectric layer. One material stands for them, and none of them contains a terminal |
 | `Enclosure(tag, container, material, parts)` | cables side by side in a fill region of the same form: the cores inside a common covering, the cables of a pipe or of a duct. Each keeps its conductors and its layers |
@@ -153,7 +153,8 @@ is called.
 | --- | --- |
 | `offset(inner, t)` | the cross-section of the layer of thickness `t` around a cross-section or a part |
 | `repeat(x, pattern)` | the copies of a cross-section or of a part at the places of a pattern, such as `CircularPattern`, as a vector: methods of `Base.repeat` |
-| `helical(x, lay, r; dir)` | `x` on a helix of a `LayRatio`, a `Pitch` or a `LayAngle` at the radius `r` of its course about the axis of its frame: each region takes the overlength and the turns of the helix |
+| `helical(x, lay, r; dir, axis)` | `x` on a helix of a `LayRatio`, a `Pitch` or a `LayAngle` at the radius `r` of its course about `axis`, the origin of its frame by default: each region takes the overlength of the helix and lists the helix |
+| `resolve(at, x)` | `x` at the placement `at`: the cross-sections and the axes of the helices are moved. Each copy that `repeat` returns is one |
 | `pack(layout, container, wires)` | the round wires of a strand inside a container, moved as round wires or pressed by a `PowerDiagram` |
 | `Group(tag, container, material, layout, wires)` | the group of the wires that `pack` places in the container, in its filler |
 | `resolve(at, part)` | the part at a `Placement` in the frame around it |
@@ -180,7 +181,10 @@ region of its equivalent material, an enclosure keeps its cables, and a terminal
 conductor.
 
 The fills and the cables inside an enclosure are nodes of the tree. The lay of a region is its
-overlength and its turns.
+overlength and its helices. An axis is a point of the frame of the region and is moved with it,
+so a conductor that is moved, repeated, laid or named in any order has the same helices. The
+helices that turn the current of a conductor are selected in the reduction alone. Their axis
+is the centroid of its tube.
 
 The design's number type `T` is the promotion of the number types of its cross-sections and
 its materials. An uncertain material promotes `T` to its number type. `build` checks the

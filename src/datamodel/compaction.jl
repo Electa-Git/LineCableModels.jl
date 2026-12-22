@@ -46,10 +46,11 @@ function pack(::PowerDiagram,
         "below $(sqrt(Ω / metal)) times theirs, or in a container of more area than theirs"))
     try
         pressed = compact(PowerDiagram(), outline, discs)
+        axis = centroid(outline)
         return [CablePart{T}(wire.tag,
                     PackedShape{T}(shape.outer,
                         Circular(wire.shape.r, Placement(centroid(shape)::Complex{T}))),
-                    wire.material, wire.ℓ, wire.N)
+                    wire.material, wire.ℓ, [axis => N for (_, N) in wire.helices])
                 for (wire, shape) in zip(wires, pressed)]
     catch failure
         failure isa DomainError || rethrow()

@@ -99,6 +99,8 @@ potential!(formulation::CoaxialFormulation, Pg::AbstractMatrix, buffers, cables,
 SommerfeldIntegral
 SommerfeldIntegral(κ::NTuple{2, Number}, y::Number, terms::Vararg{NamedTuple, N}) where {N}
 a
+envelope
+poles
 integrate
 initialize_buffers(::Type{SommerfeldIntegral}, ::Val{:quad}, ::Type{T}, buffers) where {T}
 ```

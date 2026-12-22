@@ -6,10 +6,12 @@
 $(TYPEDSIGNATURES)
 
 Place the round `wires` of a strand inside `container` as round wires, and return them with
-their outlines there. Each wire keeps its radius, its material, its overlength and its turns. Where each
-wire lies within `container` and apart from the other wires as it is given, the wires are
-not moved. Where one wire crosses `container` or another wire, each wire is moved to a new
-place, and no wire crosses another wire or `container`. The wires have the number type to which the container and the wires promote.
+their outlines there. Each wire keeps its radius, material, overlength and turns, and its
+turns are about the centroid of `container`. Where each wire lies within `container` and
+apart from the other wires as it is given, the wires are not moved. Where one wire crosses
+`container` or another wire, each wire is moved to a new place, and no wire crosses another
+wire or `container`. The wires have the number type to which the container and the wires
+promote.
 
 Wires that are not round, and the wires of a container with a bore, are returned as they
 are given.
@@ -28,13 +30,14 @@ function pack(::Type{Circular},
     outline = map(Base.Fix1(convert, T), container)
     wires = [map(Base.Fix1(convert, T), wire) for wire in wires]
     discs = [wire.shape for wire in wires]
-    all(disc -> disc ⊆ outline, discs) &&
-        all(k -> all(j -> isdisjoint(discs[j], discs[k]), 1:(k - 1)), eachindex(discs)) &&
-        return wires
+    fits = all(disc -> disc ⊆ outline, discs) &&
+           all(k -> all(j -> isdisjoint(discs[j], discs[k]), 1:(k - 1)), eachindex(discs))
     tags = unique(wire.tag for wire in wires)
     try
-        places = pack(Contour(outline), discs)
-        return [CablePart{T}(wire.tag, shape, wire.material, wire.ℓ, wire.N)
+        places = fits ? discs : pack(Contour(outline), discs)
+        axis = centroid(outline)
+        return [CablePart(wire.tag, shape, wire.material, wire.ℓ,
+                    Pair{Complex{T}, T}[axis => N for (_, N) in wire.helices])
                 for (wire, shape) in zip(wires, places)]
     catch failure
         failure isa DomainError || rethrow()

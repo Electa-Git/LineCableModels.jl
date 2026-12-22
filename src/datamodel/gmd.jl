@@ -1,11 +1,13 @@
 """
 $(TYPEDSIGNATURES)
 
-Return what [`LogEnergyIntegral`](@ref) reads of the shape `S` for all its pairs. A
-[`Circular`](@ref) or a [`Tubular`](@ref) region is its own: its integrals are closed, or read
-its radii. Any other shape is the data of its contour.
+Return what [`LogEnergyIntegral`](@ref) reads of the shape `S` for all its pairs: of a
+[`Circular`](@ref) or a [`Tubular`](@ref) region, its center `o` and its outer radius `b`, and
+of any other shape, the data of its contour.
 """
-initialize_buffers(::Type{LogEnergyIntegral}, S::Union{Circular, Tubular}, section) = S
+function initialize_buffers(::Type{LogEnergyIntegral}, S::Union{Circular, Tubular}, section)
+    return (o = S.at(0), b = r_ex(S))
+end
 
 function initialize_buffers(::Type{LogEnergyIntegral}, S::AbstractShape, section)
     return initialize_buffers(LogEnergyIntegral, Contour(S), section)
@@ -122,8 +124,11 @@ end
 
 function integrate(
         I::LogEnergyIntegral{<:Union{Tubular, Circular}, <:Union{Tubular, Circular}},
-        section, buffers)
+        section, (p, q))
     A, B = I.A, I.B
+    # Discs that lie apart act as their centers.
+    r² = abs2(p.o - q.o)
+    nominal(r²) >= nominal(p.b + q.b)^2 && return -log(r²) / 2
     A === B && return δ(A) - log(r_ex(A))
     cA, cB = A.at(0), B.at(0)
     d = abs(cA - cB)
@@ -159,6 +164,32 @@ function integrate(I::LogEnergyIntegral{<:Rectangular, <:Rectangular}, section, 
     return -(log(hypot(w, h)) - w^2 / (12h^2) * log1p(h^2 / w^2) -
              h^2 / (12w^2) * log1p(w^2 / h^2) + 2w / (3h) * atan(h / w) +
              2h / (3w) * atan(w / h) - 25 / 12)
+end
+
+"""
+    integrate(integral::LogEnergyIntegral, section, (P, w, b))
+
+Return the sum over the pairs of the cross-sections ``S_i`` of one conductor, each with its
+part ``w_i`` of the current,
+
+```math
+\\sum_{i<j} w_i w_j (b - \\log \\operatorname{gmd}(S_i,S_j)),
+```
+
+where `P[i]` is the data of ``S_i`` for all its pairs and `b` the logarithm of a
+radius near their distances.
+"""
+function integrate(I::LogEnergyIntegral{<:AbstractVector, <:AbstractVector}, section,
+        (P, w, b))
+    S = I.A
+    s = zero(b)
+    for i in eachindex(S), j in (i + 1):lastindex(S)
+
+        s += w[i] * w[j] *
+             (b +
+              integrate(LogEnergyIntegral(S[i], S[j]), section, (P[i], P[j]))::typeof(b))
+    end
+    return s
 end
 
 """

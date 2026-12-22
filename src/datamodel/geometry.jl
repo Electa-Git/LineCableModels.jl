@@ -467,11 +467,11 @@ made on `nominal` values. Each test of a perforated `B` reads its outer path, ex
 ``distance(B,c)``, whose nearest point can lie on a hole.
 """
 function Base.issubset(B::AbstractShape, A::Union{Circular, Tubular})
-    C, c = Contour(B), A.at(0)
+    c = A.at(0)
     outer = nominal(r_ex(A))
     inner = nominal(r_in(A))
-    return nominal(far(C, c)) <= outer + tolerance(outer) &&
-           nominal(distance(C, c)) + tolerance(inner) >= inner
+    return nominal(far(B, c)) <= outer + tolerance(outer) &&
+           (iszero(inner) || nominal(distance(B, c)) + tolerance(inner) >= inner)
 end
 
 """
@@ -499,11 +499,16 @@ end
     area(shape)
 
 Return the cross-sectional area of `shape` \\[m²\\]: the area of its contour by Green's
-theorem, that of its outer path less those of its holes. The area of a layer is the area
-inside its outer parallel less that of the wrapped outline: ``Pt+πt²`` for a convex outline
-of perimeter ``P``.
+theorem, or in closed form for a circle and an annulus. The area of a perforated
+cross-section is that of its outer cross-section less those of its holes. The area of a layer
+is then ``Pt+πt²`` for a convex outline of perimeter ``P``.
 """
 area(shape::AbstractShape) = area(Contour(shape))
+area(circle::Circular) = π * circle.r^2
+area(annulus::Tubular) = π * (annulus.ro - annulus.ri) * (annulus.ro + annulus.ri)
+function area(shape::PerforatedShape{T}) where {T}
+    return area(shape.outer)::T - sum(hole -> area(hole)::T, shape.holes; init = zero(T))
+end
 
 """
     centroid(shape)
@@ -527,6 +532,10 @@ origin.
 function distance(shape::AbstractShape, m::Complex = zero(Complex{eltype(shape)}))
     return distance(Contour(shape), m)
 end
+function distance(shape::Union{Circular, Tubular}, m::Complex = zero(Complex{eltype(shape)}))
+    d = distance(shape.at(0) - m)
+    return max(zero(d), d - r_ex(shape), r_in(shape) - d)
+end
 
 """
     far(shape, m)
@@ -537,6 +546,9 @@ sector it is that of the convex hull. Without `m`, the point is the origin.
 """
 function far(shape::AbstractShape, m::Complex = zero(Complex{eltype(shape)}))
     return far(Contour(shape), m)
+end
+function far(shape::Union{Circular, Tubular}, m::Complex = zero(Complex{eltype(shape)}))
+    return distance(shape.at(0) - m) + r_ex(shape)
 end
 
 """
@@ -600,20 +612,6 @@ function resolve(at::Placement, shape::PerforatedShape)
     outer = resolve(at, shape.outer)
     return PerforatedShape(outer,
         AbstractShape{eltype(outer)}[resolve(at, hole) for hole in shape.holes])
-end
-
-# The line of an offset in the printed tree of a part.
-# A perforated cross-section or a polygon equals another when their fields are equal, and
-# equal ones have one hash.
-function Base.:(==)(a::PerforatedShape, b::PerforatedShape)
-    a.outer == b.outer && a.holes == b.holes
-end
-function Base.hash(shape::PerforatedShape, h::UInt)
-    return hash(shape.holes, hash(shape.outer, hash(:PerforatedShape, h)))
-end
-Base.:(==)(a::Polygonal, b::Polygonal) = a.vertices == b.vertices && a.at == b.at
-function Base.hash(polygon::Polygonal, h::UInt)
-    return hash(polygon.at, hash(polygon.vertices, hash(:Polygonal, h)))
 end
 
 """

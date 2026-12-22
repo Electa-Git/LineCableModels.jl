@@ -1202,6 +1202,31 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
         @test !isdisjoint(Circular(0.5e-3, Placement(2e-3, 0.0)), Circular(2e-3))
         @test isdisjoint(Circular(0.5e-3, Placement(5e-3, 0.0)), Rectangular(2e-3, 2e-3))
         @test !isdisjoint(Circular(0.5e-3, Placement(1e-3, 0.0)), Rectangular(2e-3, 2e-3))
+        # No line separates a square from the angle around its corner, nor two bent strips
+        # of neighboring courses. An outline inside another overlaps it.
+        angle = Polygonal([(0, 0), (3e-3, 0), (3e-3, 1e-3), (1e-3, 1e-3), (1e-3, 3e-3),
+            (0, 3e-3)])
+        square(x) = Rectangular(1e-3, 1e-3, Placement(x, x))
+        strip(r, φ) = only(repeat(Rectangular(8e-3, 1e-3),
+            CircularPattern(1; r, start_angle = φ)))
+        drawn(shape) = LineCableModels.DataModel.ArcPolygon(first(Contour(shape).paths))
+        disc(x) = Circular(0.5e-3, Placement(x, x))
+        for (A, B, apart) in (
+            (square(1.5e-3), angle, true), (square(1.4e-3), angle, false),
+            (square(0.5e-3), angle, false), (disc(1.5e-3), angle, true),
+            (disc(1.4e-3), angle, false),
+            (Rectangular(1e-3, 1e-3), Rectangular(3e-3, 3e-3), false),
+            (Elliptic(3e-3, 1e-3), drawn(Circular(5e-3)), false),
+            (Elliptic(3e-3, 1e-3), Elliptic(3e-3, 1e-3, Placement(6e-3, 0)), true),
+            (Elliptic(3e-3, 1e-3), Elliptic(1e-3, 3e-3, Placement(4e-3, 0)), true),
+            (strip(10e-3, 0), strip(11e-3, 0.1), true),
+            (strip(10e-3, 0), strip(10e-3, 0.1), false),
+            (strip(10e-3, 0), strip(10.9e-3, 0.1), false),
+            (drawn(strip(10e-3, 0)), drawn(strip(11e-3, 0.1)), true),
+            (drawn(strip(10e-3, 0)), drawn(strip(10e-3, 0.1)), false),
+            (drawn(strip(10e-3, 0)), drawn(strip(10.9e-3, 0.1)), false))
+            @test isdisjoint(A, B) == isdisjoint(B, A) == apart
+        end
     end
 
     # A margin k places a content k tolerances clear of the circle, or into it when negative.

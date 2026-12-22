@@ -38,16 +38,6 @@ struct CableData{T <: Real}
     members::Vector{CableData{T}}
 end
 
-# The data of two cables are equal when their fields are equal, and have one hash then.
-function Base.:(==)(a::CableData, b::CableData)
-    return all(field -> getfield(a, field) == getfield(b, field),
-        fieldnames(CableData))
-end
-function Base.hash(data::CableData, h::UInt)
-    return foldl((seed, field) -> hash(getfield(data, field), seed),
-        fieldnames(CableData); init = hash(:CableData, h))
-end
-
 # The regions are drawn as those of a design are, each through its contour, the members first.
 function draw(canvas, data::CableData)
     return [draw(canvas, node) for node in PostOrderDFS(data) if node isa CablePart]

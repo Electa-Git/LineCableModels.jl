@@ -10,6 +10,31 @@ using SpecialFunctions: besselix, besselkx, besseljx, besselk
         @test Measurements.value(d) == 0 && Measurements.uncertainty(d) == 0
     end
 
+    @testset "two dielectrics of equal and independent permittivities stay two" begin
+        layer() = Material(:insulator, 1.0e14, 2.3 ± 0.1)
+        medium = layer()
+        spread(media) = Measurements.uncertainty(
+            LineCableModels.DataModel.equivalent_material(media, [0.5, 0.5]).eps_r)
+        @test layer() == layer()
+        @test spread([medium, medium]) ≈ 0.1
+        @test spread([layer(), layer()]) ≈ 0.1 / sqrt(2)
+    end
+
+    @testset "two strips of equal and independent widths have independent radii" begin
+        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
+        air = Material(:insulator, Inf)
+        strip(x, w) = CablePart(:strip, Rectangular(w, 1.0e-3, Placement(x, 0.0)), copper)
+        function spread(a, b)
+            pair = Group(:fill, Circular(5.0e-3), air, [
+                strip(-2.0e-3, a), strip(2.0e-3, b)])
+            one, other = LineCableModels.DataModel.strands(pair)
+            return Measurements.uncertainty(one.g - other.g)
+        end
+        w = 2.0e-3 ± 1.0e-5
+        @test spread(w, w) == 0
+        @test spread(w, 2.0e-3 ± 1.0e-5) > 0
+    end
+
     exact_outlines = (
         "sector" => SectorShaped(
             0, 10.0e-3, 2π / 3, 2.0e-3 / sqrt(3), 1.5e-3, Placement(0, 0)),

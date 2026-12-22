@@ -1,7 +1,8 @@
-# A strand of a conductor is one conductive region, with its overlength `ℓ`, its turns per unit
-# length `N` and its geometric mean radius `g`.
+# A strand of a conductor is one conductive region, with its overlength `ℓ`, its `helices` and
+# its geometric mean radius `g`.
 const Strand{T} = @NamedTuple{
-    S::AbstractShape{T}, material::Material{T, :conductor}, ℓ::T, N::T, g::T}
+    S::AbstractShape{T}, material::Material{T, :conductor}, ℓ::T,
+    helices::Vector{Pair{Complex{T}, T}}, g::T}
 
 # The annulus from the outline `inner` of the part inside a conductor to its own outline `O`.
 Tubular(inner::Circular, O::Circular) = Tubular(inner.r, O.r, O.at)
@@ -46,8 +47,8 @@ end
 $(TYPEDSIGNATURES)
 
 Return the lumped circuit quantities, at direct current, of the conductors of one terminal
-in parallel. Each of the `strands` has its cross-section `S`, its `material`, its overlength `ℓ`
-along its helix, its turns per unit length `N` and its geometric mean radius `g`. `tube` is the
+in parallel. Each of the `strands` has its cross-section `S`, its `material`, its overlength
+`ℓ`, the `helices` that it follows and its geometric mean radius `g`. `tube` is the
 cross-section of the one conductor that represents them.
 
 A conductor ``i`` of resistivity ``\\rho_i`` has the conductance
@@ -67,8 +68,9 @@ for a thin tube.
 
 The path of their current has ``N = \\sum_i w_i N_i`` turns per unit length. ``N_i`` is the
 sum of the inverse pitches of the helices that conductor ``i`` follows about the axis of
-`tube`, signed by their direction. On a helix about another axis, the conductor is only
-lengthened. The strand lay of a rope member off the axis of the rope is such a helix.
+`tube`, its centroid, signed by their direction. On a helix about another axis, the conductor
+is only lengthened. The strand lay of a rope member off the axis of the rope is such a helix,
+and so is the lay of a core about the axis of its cable.
 
 # Returns
 
@@ -84,19 +86,22 @@ function equivalent_circuit(
     # The sums take the differences from a radius near `g`, the strand's where there is one,
     # else the tube's.
     b = log(length(S) == 1 ? only(strands).g : gmr(tube, 0)::T)
-    # Each strand is prepared once for all its pairs.
-    section = defaults(LogEnergyIntegral)
-    P = Any[initialize_buffers(LogEnergyIntegral, s, section) for s in S]
-    gap = sum(w[i]^2 * (b - log(strands[i].g)) for i in eachindex(S)) +
-          2sum(
-        (w[i] * w[j] *
-         (b + integrate(LogEnergyIntegral(S[i], S[j]), section,
-             (P[i], P[j]))::T)
-        for i in eachindex(S) for j in (i + 1):length(S));
-        init = zero(T))
+    gap = sum(w[i]^2 * (b - log(strands[i].g)) for i in eachindex(S))
+    if length(S) > 1
+        # Each strand is prepared once for all its pairs.
+        section = defaults(LogEnergyIntegral)
+        P = [initialize_buffers(LogEnergyIntegral, s, section) for s in S]
+        # Julia compiles the sum over the pairs for the union of the types in `S`. With the
+        # element type `AbstractShape`, it would dispatch at each pair.
+        A = convert(Vector{Union{map(typeof, S)...}}, S)
+        gap += 2integrate(LogEnergyIntegral(A, A), section, (P, w, b))::T
+    end
+    axis = centroid(tube)::Complex{T}
+    N = T[sum(N for (o, N) in strand.helices if abs(nominal(o - axis)) <= tolerance(1.0);
+              init = zero(T)) for strand in strands]
     return (R = 1 / sum(G), g = exp(b - gap),
         alpha = sum(w[i] * strands[i].material.alpha for i in eachindex(w)),
-        solenoid_correction(tube, w, T[strand.N for strand in strands], S)...)
+        solenoid_correction(tube, w, N, S)...)
 end
 
 """
@@ -144,10 +149,11 @@ its fraction `f` of the area \\[dimensionless\\]. Under a radial field they are 
 
 The other properties are those of the last material. The result is an insulator when each
 material is one, and a semicon otherwise. Regions of one material have that material as
-their equivalent, whatever their fractions.
+their equivalent, whatever their fractions. Materials of equal but independent uncertain
+properties are not one material.
 """
 function equivalent_material(media::AbstractVector{<:Material}, f::AbstractVector{<:Real})
-    allequal(media) && return first(media)
+    all(medium -> medium === first(media), media) && return first(media)
     eps_r = sum(f .* [medium.eps_r for medium in media])
     base = last(media)
     values = (
@@ -215,26 +221,30 @@ function equivalent_material(tube::Union{Circular, Tubular}, placed::CablePart, 
 end
 
 # The strands of a part: its conductive regions, each in the frame of the part, with its
-# overlength `ℓ`, its turns per unit length `N` and its geometric mean radius `g`.
+# overlength `ℓ`, its `helices` and its geometric mean radius `g`.
 function strands(part::CablePart{
         T, <:AbstractShape{T}, <:Material{T, :conductor}}) where {T <: Real}
-    return Strand{T}[(S = part.shape, material = part.material, ℓ = part.ℓ, N = part.N,
-        g = gmr(part.shape, part.material.mu_r))]
+    return Strand{T}[(S = part.shape, material = part.material, ℓ = part.ℓ,
+        helices = part.helices, g = gmr(part.shape, part.material.mu_r))]
 end
 
 strands(::CablePart{T}) where {T <: Real} = Strand{T}[]
+# Inference does not know which method a part of a stack or a group calls, so its return type
+# is stated.
 function strands(stack::Stack{T}) where {T <: Real}
-    return mapreduce(strands, append!, stack.items; init = Strand{T}[])
+    return mapreduce(part -> strands(part)::Vector{Strand{T}}, append!, stack.items;
+        init = Strand{T}[])
 end
 
 # The parts of a group that follow one another are often one wire at the places of a
 # course. The geometric mean radius of a cross-section does not depend on where it lies: a
 # wire that is the primitive of the strand before it in `table`, at another place, has its
-# radius.
+# radius. Its numbers are then those of that strand, with their derivatives and correlations,
+# and not only equal to them.
 function strands(group::Group{T}) where {T <: Real}
     table = Strand{T}[]
     for part in group.parts
-        append!(table, strands(part, table))
+        append!(table, strands(part, table)::Vector{Strand{T}})
     end
     return table
 end
@@ -246,10 +256,10 @@ function strands(part::CablePart{T, P, <:Material{T, :conductor}},
     (; shape, material) = part
     wire = last(table)
     S = wire.S
-    S isa P && nominal(wire.material.mu_r) == nominal(material.mu_r) &&
-    all(k -> getfield(S, k) == getfield(shape, k), 1:(fieldcount(P) - 1)) ||
+    S isa P && wire.material.mu_r === material.mu_r &&
+    all(k -> getfield(S, k) === getfield(shape, k), 1:(fieldcount(P) - 1)) ||
         return strands(part)
-    return Strand{T}[(S = shape, material, ℓ = part.ℓ, N = part.N, g = wire.g)]
+    return Strand{T}[(S = shape, material, ℓ = part.ℓ, helices = part.helices, g = wire.g)]
 end
 
 # A wire that `pack` pressed into a container is, among the strands of a conductor, the wire
@@ -259,7 +269,7 @@ end
 function strands(part::CablePart{
         T, <:PackedShape{T}, <:Material{T, :conductor}}) where {T <: Real}
     S = part.shape.primary
-    return Strand{T}[(S, material = part.material, ℓ = part.ℓ, N = part.N,
+    return Strand{T}[(S, material = part.material, ℓ = part.ℓ, helices = part.helices,
         g = gmr(S, part.material.mu_r))]
 end
 strands(terminal::Terminal) = strands(terminal.part)

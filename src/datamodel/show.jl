@@ -48,8 +48,9 @@ function printnode(io::IO, part::CablePart, node::String = "CablePart")
     print(io, "  ")
     printnode(io, part.material)
     isone(part.ℓ) || print(io, ", ℓ = ", part.ℓ)
-    iszero(part.N) || print(io, ", N = ", part.N)
-    return nothing
+    isempty(part.helices) && return nothing
+    print(io, ", N = ")
+    return join(io, last.(part.helices), " + ")
 end
 
 function printnode(io::IO, material::CONDUCTOR)

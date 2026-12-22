@@ -10,6 +10,8 @@ meets. The version numbers follow [Semantic Versioning](https://semver.org/spec/
 - `distance(x, m)` and `far(x, m)` of a shape, a contour or a curve `x` give the radius of
   the largest circle about the point `m` that does not overlap `x`, and of the smallest
   circle about `m` that contains it. The point `m` defaults to the origin.
+- `centroid(part)` of a part of a cable gives the centroid of the cross-section of a region,
+  or that of the outline of any other part.
 
 ### Changed
 
@@ -18,6 +20,9 @@ meets. The version numbers follow [Semantic Versioning](https://semver.org/spec/
   unchanged.
 - `centroid(x)` returns the complex number `x + iy`. In 0.1.1 it returned the tuple
   `(x, y)`.
+- `==`, `isequal` and `hash` read shapes, materials, parts, designs, systems, earth models
+  and problems field by field. In 0.1.1 `==` returned `false` for equal circles in `BigFloat`
+  and for two designs built from the same parts.
 - The models of the equivalent earth, `:bottommost`, `:martins2020` and `:xue2021`, are the
   formulas of the module `Engine.EquivalentEarth`, and the slot `equivalent_earth`
   takes no other. A model built as `EarthProperties.Formula(Val(:xue2021))` is built as

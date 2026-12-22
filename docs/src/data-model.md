@@ -12,7 +12,7 @@ conductor index assigned to each terminal, form a [`CableSystem`](@ref). A probl
 the system, as described in [Line parameters](computing.md).
 
 A design describes the geometry and the materials of a cable. Each region has its
-cross-section, its material, and the overlength and the turns of its helix. The equivalent electric parameters of a design
+cross-section, its material, and the overlength and the helices of its path. The equivalent electric parameters of a design
 are computed by the constructor [`CableData`](@ref). Cables of several kinds, such as segmental and sector-shaped
 conductors, ropes, cores in one jacket, pipes and ducts, are declared and drawn in the
 [Cable gallery](gallery.md).
@@ -96,9 +96,11 @@ and [`perimeter`](@ref) its length.
 A cable is made of parts, subtypes of [`AbstractCablePart`](@ref):
 
 - [`CablePart`](@ref): one region of the cable, which is one material in one cross-section,
-  identified by a tag. A region follows the cable straight or on a helix. Its overlength `ℓ`
-  is the length of its path per unit length of cable, and `N` is the number of turns of its
-  path per unit length. A straight region has `ℓ = 1` and `N = 0`.
+  identified by a tag. A region follows the cable straight or on helices. Its overlength `ℓ`
+  is the length of its path per unit length of cable. Its `helices` are pairs `axis => N` of
+  the axis of a helix and the number of its turns per unit length. The wire of a stranded
+  core that is laid with other cores has two: one about the axis of its core and one about
+  the axis of the cable. A straight region has `ℓ = 1` and no helix.
 - [`Stack`](@ref): parts piled from the inside out, each one around the part inside it, such
   as a core and its layers.
 - [`Group`](@ref): parts of one kind side by side in a container, with the filler between
@@ -117,7 +119,7 @@ or parts:
 - [`offset`](@ref)`(inner, t)`: layer of thickness `t` around the cross-section or the part
   `inner`. The region of the layer is `CablePart(tag, offset(inner, t), material)`.
 - `repeat(x, pattern)`: copies of the cross-section or of the part `x` at the places of a
-  pattern, as a vector. This function is the `repeat` of Julia, with methods for
+  pattern, as a vector. The axes of the helices of a part are moved with it. This function is the `repeat` of Julia, with methods for
   cross-sections and parts. With a [`CircularPattern`](@ref), `n` copies are evenly
   distributed on a circle about the center of their frame. The radius of the circle is
   declared, as in `CircularPattern(n; r)`, or it follows from the outline `inner` on which
@@ -132,7 +134,10 @@ or parts:
   a layer, as in `helical.(repeat(wire, pattern), lay, pattern.r)`. The functions
   [`pitch`](@ref) and [`overlength`](@ref) return the lay length and the length of the helix
   per unit length of cable, respectively. One region about the axis represents a laid
-  layer, such as a tube for helical tapes, with the mean radius of the layer as `r`.
+  layer, such as a tube for helical tapes, with the mean radius of the layer as `r`. The
+  centroid of a layer around a sector lies beside the origin of its frame, and the axis of
+  the helix is then given: `axis = centroid(layer)` for tapes wound around the sector, and
+  `axis = 0` for a layer laid with its core about the axis of the cable.
 - [`pack`](@ref)`(layout, container, wires)`: round wires of a strand placed inside a
   container. With the layout `Circular`, the radius of each wire is unchanged, and the wires
   are moved to new positions inside the container where one of them crosses it. With the
@@ -234,8 +239,8 @@ cable
 The REPL displays a design, and each part of one, as a tree. Each terminal
 contains the group of its conductor. The line of a group contains the tag of its fill region,
 its container with the wires as holes, and the fill material. Each wire of the group is one
-region below that line. The line of a laid wire ends with its overlength `ℓ` and its turns
-per unit length `N`, and the center wire is straight. The insulation and the jacket are the
+region below that line. The line of a laid wire ends with its overlength `ℓ` and the turns
+per unit length `N` of each of its helices, and the center wire is straight. The insulation and the jacket are the
 annuli that [`offset`](@ref) returns.
 
 The cores of a three-core cable lie in a common filler. They are the components of a
@@ -270,7 +275,8 @@ Each terminal contains its conductor alone, and each conductive region of a desi
 inside a terminal. [`Terminal`](@ref) throws an `ArgumentError` for a stack with a
 dielectric layer, and `build` throws one for a conductive region outside every terminal.
 The regions of a design cover its outline: `build` throws a `DomainError` when a part
-overlaps the part inside it or leaves a gap around it.
+overlaps the part inside it or leaves a gap around it. `Group` and `Enclosure` throw one when
+two of their parts overlap or a part crosses the container.
 
 ## Equivalent coaxial representation
 
@@ -278,7 +284,7 @@ In the coaxial formulations, a cable is represented by a set of concentric tubes
 constructor `CableData(design)` computes this representation, the [`CableData`](@ref) of the
 cable. The design contains the parts and their geometry. The data contain the `tubes` of
 the cable from the inside out, each with its radii and its material. A tube is a conductor or
-a dielectric layer. The cross-sections, the overlengths and the turns of the regions of the
+a dielectric layer. The cross-sections, the overlengths and the helices of the regions of the
 design are reduced to these values.
 
 The regions of the equivalent cable are listed in `regions`. Each conductor
@@ -326,8 +332,10 @@ core inside a wire screen. The function
 [`solenoid_correction`](@ref DataModel.solenoid_correction) returns the turns, the flux and the
 linkage of a conductor, with their equations. In the coaxial formulation, the linkage adds to
 the self impedance of the conductor, and the flux to its mutual impedance with each laid
-conductor inside it. The turns are those of the helices about the axis of the conductor. For a
-rope member off that axis, the strand lay increases only the length of its wires.
+conductor inside it. The turns are those of the helices about the axis of the conductor, which
+is the centroid of its tube. A helix about another axis increases only the length of the
+conductor. Examples are the strand lay of a rope member off the axis of the rope, and the lay
+of a core about the axis of its cable.
 
 The cores of a cable can be laid on a helix about its axis. Such cores are longer than the
 cable by the overlength of the helix, which increases the resistivity of their conductors.

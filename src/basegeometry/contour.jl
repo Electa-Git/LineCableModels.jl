@@ -677,6 +677,31 @@ function Base.intersect(A::Contour{T}, B::Contour{T}) where {T}
 end
 
 """
+$(TYPEDSIGNATURES)
+
+Return `true` when the regions that `A` and `B` bound have no region in common: no curve of
+one path runs in the other region, or along a curve of the other path in the same sense. Each
+curve is cut and placed by `clip`, within the tolerance of `intersect`. Regions that touch
+along a curve run against each other there, and lie apart.
+
+# Errors
+
+- Throws `DomainError` for an elliptic arc beside an elliptic arc of another ellipse.
+"""
+function Base.isdisjoint(A::Contour, B::Contour)
+    tol = tolerance(max(far(A), far(B)))
+    return all(((A, B), (B, A))) do (own, other)
+        all(Iterators.flatten(own.paths)) do curve
+            all(clip(curve, other, tol)) do (s, t, place)
+                place in (:outside, :against) ||
+                    max(nominal(abs(curve(t) - curve(s))),
+                        nominal(abs(curve((s + t) / 2) - curve(s)))) <= tol
+            end
+        end
+    end
+end
+
+"""
     power_diagram(outline, y, w)
 
 Return the cells of the power diagram of the sites `y` with the weights `w` in the region

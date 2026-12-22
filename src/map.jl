@@ -3,23 +3,44 @@
 # declaring constructors promote. `f` is defined at zero and returns one type. A count, a name
 # or `nothing` stays. A number maps by `f`, a thing of the package by `map`, a complex point by
 # its coordinates, a pair by its two halves, a vector or a tuple by its elements.
-function Base.map(f::F,
-        x::X) where {F,
-        X <: Union{BaseGeometry.Placement, BaseGeometry.Segment, BaseGeometry.Arc,
-            BaseGeometry.EllipticArc, Earth.EarthLayer, Earth.EarthModel,
-            DataModel.AbstractShape, DataModel.AbstractLayoutPattern,
-            DataModel.AbstractCablePart, DataModel.LayRatio, DataModel.Pitch,
-            DataModel.LayAngle,
-            Engine.LineParametersProblem}}
-    S = promote_type(Float64, typeof(f(zero(eltype(x)))))
-    point = value -> value isa Real ? convert(S, f(value)) :
-                     value isa Complex ?
-                     complex(convert(S, f(real(value))), convert(S, f(imag(value)))) :
-                     value isa Pair ? map(f, value.first) => map(f, value.second) :
-                     map(f, value)
-    fields = map(ntuple(i -> getfield(x, i), Val(fieldcount(X)))) do value
-        return value isa Union{Integer, Symbol, AbstractString, Nothing} ? value :
-               value isa Union{AbstractArray, Tuple} ? map(point, value) : point(value)
+let U = Union{BaseGeometry.Placement, BaseGeometry.Segment, BaseGeometry.Arc,
+        BaseGeometry.EllipticArc, Earth.EarthLayer, Earth.EarthModel,
+        DataModel.AbstractShape, DataModel.AbstractLayoutPattern,
+        DataModel.AbstractCablePart, DataModel.LayRatio, DataModel.Pitch,
+        DataModel.LayAngle, Engine.LineParametersProblem},
+    V = Union{U, BaseGeometry.Contour, Materials.Material, DataModel.CableDesign,
+        DataModel.CableSystem, DataModel.CableData}
+
+    function Base.map(f::F, x::X) where {F, X <: U}
+        S = promote_type(Float64, typeof(f(zero(eltype(x)))))
+        number = value -> convert(S, f(value))
+        point = value -> value isa Real ? number(value) :
+                         value isa Complex ?
+                         complex(number(real(value)), number(imag(value))) : map(f, value)
+        # A function that calls itself here is boxed, and Julia infers none of its calls.
+        entry = value -> value isa Pair ? point(value.first) => point(value.second) :
+                         point(value)
+        fields = map(ntuple(i -> getfield(x, i), Val(fieldcount(X)))) do value
+            return value isa Union{Integer, Symbol, AbstractString, Nothing} ? value :
+                   value isa Union{AbstractArray, Tuple} ? map(entry, value) : point(value)
+        end
+        return getfield(parentmodule(X), nameof(X)){S}(fields...)
     end
-    return getfield(parentmodule(X), nameof(X)){S}(fields...)
+
+    # `==` and `isequal` compare two things of one type field by field, as two tuples, and
+    # `isequal` things have one hash. Without these methods Julia compares the fields by
+    # `===`, for which two equal `BigFloat`s or two equal vectors differ. The equality of two
+    # numbers is that of their type: equal `Measurement`s can be independent, so a method that
+    # needs one and the same material or shape tests `===`.
+    function Base.:(==)(a::X, b::X) where {X <: V}
+        return ntuple(i -> getfield(a, i), Val(fieldcount(X))) ==
+               ntuple(i -> getfield(b, i), Val(fieldcount(X)))
+    end
+    function Base.isequal(a::X, b::X) where {X <: V}
+        return isequal(ntuple(i -> getfield(a, i), Val(fieldcount(X))),
+            ntuple(i -> getfield(b, i), Val(fieldcount(X))))
+    end
+    function Base.hash(x::X, h::UInt) where {X <: V}
+        return hash(ntuple(i -> getfield(x, i), Val(fieldcount(X))), hash(nameof(X), h))
+    end
 end

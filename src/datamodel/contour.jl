@@ -109,29 +109,46 @@ function Base.isdisjoint(B::Circular, hole::Circular)
     radius = hole.r
     return nominal(abs(B.at(0) - hole.at(0)) - B.r) + tolerance(radius) >= nominal(radius)
 end
+Base.isdisjoint(B::Circular, hole::AbstractShape) = isdisjoint(hole, B)
+# Sectors about one center, such as the strips of a screen, lie apart in angle or in radius.
+# A corner that is displaced or rounded lies within the sharp sector.
+function Base.isdisjoint(B::SectorShaped, hole::SectorShaped)
+    r = max(B.ro, hole.ro)
+    θ = abs(rem2pi(nominal(B.at.φ - hole.at.φ), RoundNearest))
+    return abs(nominal(B.at(0) - hole.at(0))) <= tolerance(r) &&
+           (θ + tolerance(θ) >= nominal(B.span + hole.span) / 2 ||
+            nominal(B.ro) <= nominal(hole.ri) + tolerance(r) ||
+            nominal(hole.ro) <= nominal(B.ri) + tolerance(r)) ||
+           invoke(isdisjoint, Tuple{AbstractShape, AbstractShape}, B, hole)
+end
 
 """
 $(TYPEDSIGNATURES)
 
-Return `true` when the interiors of `B` and `hole` are disjoint, by a direction ``ψ`` that
-separates them: ``support(hole,ψ)≤-support(B,ψ+π)+tol``. The directions are the outward
-normals of the chords of the edges of the hole and the reversed normals of the chords of
-the edges of `B`: the chord of a segment is the segment, and the chord of an arc joins its
-ends. The test is exact for convex polygonal outlines. Beside an arc of a hole other than a
-circle, the method returns `true` only where one of these directions separates the two.
+Return `true` when the interiors of `B` and `hole` are disjoint. They are disjoint when a
+direction ``ψ`` separates them: ``support(hole,ψ)≤-support(B,ψ+π)+tol``. The first direction
+goes from the centroid of the hole to that of `B`. The others are the outward normals of the
+chords of the edges of the hole, and the reversed normals of those of `B`. The chord of a
+segment is the segment, and the chord of an arc joins its ends. One of these directions
+separates two convex polygons that lie apart, and two equal strips of one course. Bent strips
+of adjacent courses can lie apart without such a direction, and the method then returns the
+`isdisjoint` of the two contours.
 Lengths are in \\[m\\], angles in \\[rad\\], and the tolerance is that of a circular hole.
+
+# Errors
+
+- Throws `DomainError` for two ellipses that none of the directions separates.
 """
 function Base.isdisjoint(B::AbstractShape, hole::AbstractShape)
     content = Contour(B)
     outline = Contour(hole)
-    directions = [angle(-im * (edge(1) - edge(0))) for edge in first(outline.paths)]
+    directions = [angle(centroid(B) - centroid(hole))]
+    append!(directions, [angle(-im * (edge(1) - edge(0))) for edge in first(outline.paths)])
     append!(directions, [angle(im * (edge(1) - edge(0))) for edge in first(content.paths)])
-    apart = false
-    for ψ in directions
+    return any(directions) do ψ
         radius = support(content, ψ + π)
-        apart |= nominal(support(outline, ψ)) <= -nominal(radius) + tolerance(radius)
-    end
-    return apart
+        nominal(support(outline, ψ)) <= -nominal(radius) + tolerance(radius)
+    end || isdisjoint(content, outline)
 end
 
 """
@@ -163,9 +180,6 @@ function resolve(at::Placement, shape::ArcPolygon)
     T = promote_type(eltype(at), eltype(shape))
     return ArcPolygon{T}(Curve{T}[resolve(at, curve) for curve in shape.outer])
 end
-
-Base.:(==)(a::ArcPolygon, b::ArcPolygon) = a.outer == b.outer
-Base.hash(shape::ArcPolygon, h::UInt) = hash(shape.outer, hash(:ArcPolygon, h))
 
 """
 $(TYPEDEF)
@@ -204,13 +218,6 @@ function resolve(at::Placement, shape::PackedShape)
     T = promote_type(eltype(at), eltype(shape))
     return PackedShape{T}(Curve{T}[resolve(at, curve) for curve in shape.outer],
         resolve(at, shape.primary))
-end
-
-function Base.:(==)(a::PackedShape, b::PackedShape)
-    return a.outer == b.outer && a.primary == b.primary
-end
-function Base.hash(shape::PackedShape, h::UInt)
-    return hash(shape.primary, hash(shape.outer, hash(:PackedShape, h)))
 end
 
 """

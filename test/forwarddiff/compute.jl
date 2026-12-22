@@ -204,7 +204,7 @@ end
     straight = build(CableDesign, "straight_wire", metal,
         CablePart(:core_insulation, offset(metal, 1.0e-3), polymer))
     strand = first(laid.regions)
-    @test strand.N == 0
+    @test isempty(strand.helices)
     @test strand.ℓ == 1
     rho = only(conductors(CableData(laid))).material.rho
     expected = only(conductors(CableData(straight))).material.rho
