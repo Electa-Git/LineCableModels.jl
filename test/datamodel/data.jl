@@ -1136,6 +1136,53 @@ using LineCableModels.Commons: tolerance
                     pack(Circular, Circular(4.2e-3), bars)))) isa CableDesign
     end
 
+    @testset "a round wire is laid at its distance from the axis of its helix" begin
+        # A strand of seven wires in a circle about 5 mm. Its lay about the origin once gave a
+        # conductor without turns.
+        wire = CablePart(:core, Circular(1.0e-3, Placement(5.0e-3, 0.0)), copper)
+        course = [LineCableModels.resolve(Placement(2.0e-3 * cos(θ), 2.0e-3 * sin(θ)), wire)
+                  for θ in range(0, 2π; length = 7)[1:6]]
+        circle = Circular(3.0e-3, Placement(5.0e-3, 0.0))
+        strand(axis) = Group(:fill, circle, air,
+            [wire; helical.(course, LayRatio(12), 2.0e-3; axis)])
+        turns(group) = only(conductors(CableData(build(
+            CableDesign, "strand", Terminal(:core, group))))).turns
+        # Six of the seven wires turn, and each is longer than the straight one by ℓ.
+        N, ℓ = inv(pitch(LayRatio(12), 2.0e-3)), overlength(LayRatio(12), 2.0e-3)
+        @test_throws "must be laid at the radius of its course" strand(0)
+        @test turns(strand(5.0e-3)) ≈ 6N / (ℓ + 6)
+        # The group laid with others about the origin keeps the turns about its own axis.
+        @test turns(helical(strand(5.0e-3), LayRatio(20), 5.0e-3)) ≈ turns(strand(5.0e-3))
+        # The members of a rope have a lay about their own axes, and one about that of the rope.
+        member = LineCableModels.resolve(Placement(-5.0e-3, 0.0), strand(5.0e-3))
+        members(axis) = helical.(
+            repeat(member, CircularPattern(6; r = 6.0e-3)), LayRatio(15), 6.0e-3; axis)
+        rope(axis) = Group(:rope, Circular(9.0e-3), air, [member; members(axis)])
+        @test turns(rope(0)) > 0
+        @test_throws "must be laid at the radius of its course" rope(1.0e-3)
+    end
+
+    @testset "a strand keeps its turns under a layer of its conductor" begin
+        # The centroid of a sector is not that of the sector with a layer around it. The strand
+        # once lost its turns there.
+        sector = LineCableModels.SectorShaped(
+            0, 10.0e-3, 2π / 3, 0.0, 1.5e-3, Placement(0, 0))
+        for container in (sector, Circular(6.0e-3))
+            strand = stranded(copper; shape = Circular(1.05e-3), n = (1, 6, 12),
+                lay = LayRatio(12), boundary = container, fill = air)
+            tape = CablePart(:tape, offset(strand, 0.2e-3), copper)
+            alone,
+            layered = map((strand, Stack(strand, tape))) do part
+                return only(conductors(CableData(build(
+                    CableDesign, "strand", Terminal(:core, part)))))
+            end
+            # The strand carries its part of the current, by the conductances.
+            share = area(tape.shape) * alone.material.rho /
+                    (copper.rho * area(boundary(strand)))
+            @test layered.turns ≈ alone.turns / (1 + share) rtol = 1e-12
+        end
+    end
+
     @testset "a cable of single regions that are not round keeps its cross-sections" begin
         aluminum = Material(:conductor, 2.8264e-8, 1, 1, 20, 0.00429)
         sector = LineCableModels.SectorShaped(

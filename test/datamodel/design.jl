@@ -234,7 +234,7 @@ Base.map(f, s::Stadium) = Stadium(f(s.w), f(s.r), map(f, s.at))
             @test (laid.tag, laid.shape, laid.material) ==
                   (wire.tag, wire.shape, wire.material)
             @test helical(wire, lay, r; dir = -1).helices == [axis => -N]
-            @test helical(wire, lay, r; axis = 1.0e-3im).helices == [1.0e-3im => N]
+            @test helical(wire, lay, r; axis = 2r).helices == [2r => N]
             # A second helix multiplies the overlength and follows the first.
             twice = helical(laid, Pitch(0.5), r; dir = -1)
             @test twice.ℓ ≈ ℓ * sqrt(1 + (2π * r / 0.5)^2) rtol = 1.0e-14

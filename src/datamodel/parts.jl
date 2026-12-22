@@ -413,6 +413,8 @@ the sector, and `axis = 0` for a layer laid with its core about the axis of the 
 
 - Throws `DomainError` when `dir` is neither `1` nor `-1`.
 - Throws `DomainError` when `r` is zero and the centroid of the part `x` is not on the axis.
+- Throws `DomainError` when the outline of the part `x` is round, its center is not on the
+  axis, and the distance between them is not `r`.
 - Throws `DomainError` when `x` is a conductive layer, no axis is given, and the origin lies
   beside the centroid of `x` and within the circle about that centroid that contains `x`.
 """
@@ -420,11 +422,13 @@ function helical(x::Union{AbstractCablePart, AbstractVector},
         lay::Union{LayRatio, Pitch, LayAngle}, r::Real; dir::Integer = 1,
         axis::Union{Nothing, Number} = nothing)
     abs(dir) == 1 || throw(DomainError(dir, "dir must be 1 or -1"))
-    if iszero(nominal(r)) && x isa AbstractCablePart
+    # The course of a round part has the distance of its center from the axis as its radius. A
+    # round part about the axis stands for a laid layer, of any mean radius.
+    if x isa AbstractCablePart && (iszero(nominal(r)) || boundary(x) isa Circular)
         d = abs(nominal(centroid(x) - something(axis, 0)))
-        d <= tolerance(1.0) || throw(DomainError(r,
+        min(d, abs(d - nominal(r))) <= tolerance(1.0) || throw(DomainError(r,
             "a part whose centroid is at $d m from the axis of its helix must be laid at " *
-            "the radius of its course, and the radius given is zero"))
+            "the radius of its course. Give the axis by `axis`, or that distance as the radius"))
     end
     return helical(x, overlength(lay, r), inv(dir * pitch(lay, r)); axis)
 end

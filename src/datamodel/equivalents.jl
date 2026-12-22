@@ -231,9 +231,21 @@ end
 strands(::CablePart{T}) where {T <: Real} = Strand{T}[]
 # Inference does not know which method a part of a stack or a group calls, so its return type
 # is stated.
+#
+# The parts of a stack lie around one axis, its centroid. The centroid of a sector is not that
+# of the sector with a layer around it, so a helix about the centroid of a part is given the
+# axis of the stack.
 function strands(stack::Stack{T}) where {T <: Real}
-    return mapreduce(part -> strands(part)::Vector{Strand{T}}, append!, stack.items;
-        init = Strand{T}[])
+    axis = centroid(stack)::Complex{T}
+    return mapreduce(append!, stack.items; init = Strand{T}[]) do part
+        own = centroid(part)::Complex{T}
+        table = strands(part)::Vector{Strand{T}}
+        own == axis && return table
+        return Strand{T}[(; strand...,
+                             helices = [(abs(nominal(o - own)) <= tolerance(1.0) ? axis :
+                                         o) => N
+                                        for (o, N) in strand.helices]) for strand in table]
+    end
 end
 
 # The parts of a group that follow one another are often one wire at the places of a

@@ -127,7 +127,8 @@ or parts:
   rectangular strand is bent into an annular sector of the same area.
 - [`helical`](@ref)`(x, lay, r)`: region or part `x` on a helix of radius `r` about the axis
   of its frame. The radius is that of the course of `x`, such as `pattern.r` of the pattern
-  that places it. The lay is a [`LayRatio`](@ref), the ratio of the lay
+  that places it. For a round wire beside the axis, it is the distance of its center from the
+  axis, and `helical` throws a `DomainError` for another radius. The lay is a [`LayRatio`](@ref), the ratio of the lay
   length to the mean diameter of the layer. It is otherwise a [`Pitch`](@ref), the lay
   length itself, or a [`LayAngle`](@ref), the angle between the helix and the axis of the
   cable. With `dir = -1`, the helix is left-handed. The call is broadcast over the copies of
