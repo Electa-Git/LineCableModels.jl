@@ -468,5 +468,6 @@ model from the layers of its block, from the top down.
 The earth surface corresponds to the line `y = 0` in the frame of the system. Cables above
 this line are located in air, and cables below it in the earth. A cable can touch the
 interface but cannot cross it. [`LineParametersProblem`](@ref) throws an `ArgumentError` for a
-cable that crosses it. A computation with the earth-return formula `:martins2026` or with the
-finite-element model also rejects a cable that touches the interface.
+cable that crosses it. A computation with the earth-return formula `:martins2026` also rejects a
+cable that touches the interface. In the finite-element model, a film of the medium separates
+that cable from the interface, as described under [Finite element solver](@ref).

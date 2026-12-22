@@ -46,8 +46,6 @@ struct Geometry{M <: FieldModel}
     outlines::Vector{@NamedTuple{loop::Int, curves::Vector{Int}}}
     "Clockwise curve lists of the holes in each medium's main face."
     holes::@NamedTuple{air::Vector{Vector{Int}}, earth::Vector{Vector{Int}}}
-    "Plane surface tags of the enclosed pockets of each medium."
-    pockets::@NamedTuple{air::Vector{Int}, earth::Vector{Int}}
     """
     The measurement line of each terminal: its `vertices` after its start at infinite depth
     \\[m\\], in pairs, the point of the CAD at each, 0 where there is none, and its curves
@@ -62,12 +60,9 @@ struct Geometry{M <: FieldModel}
 
     The vertical is cut where it meets the outlines of the cables, at their `stationary`
     pairs. Cuts nearer than the `tolerance` of the `far` distance of that outline are one
-    cut, and a stretch between two cuts lies in a cable when its middle does. Cables touch
-    where the distance of their centers exceeds the sum of their `far` distances by at most
-    the `tolerance` of that sum, and touching cables form groups. A stretch between the
-    outlines of two cables of one group lies in the cables. Inside its own cable the line
-    ends at the point of the metal of the terminal nearest to where it enters, or there when
-    that point is on the metal.
+    cut, and a stretch between two cuts lies in a cable when its middle does. Inside its own
+    cable the line ends at the point of the metal of the terminal nearest to where it
+    enters, or there when that point is on the metal.
     """
     targets::Vector{@NamedTuple{vertices::Vector{ComplexF64}, points::Vector{Int},
         along::Vector{Int}, against::Vector{Int}}}
@@ -104,7 +99,6 @@ function Geometry(model::FieldModel, options::ComputationOptions{GmshBackend})
             spokes::NTuple{2, Int}, corners::NTuple{4, Int}, depth::Float64}[],
         @NamedTuple{loop::Int, curves::Vector{Int}}[],
         (air = Vector{Int}[], earth = Vector{Int}[]),
-        (air = Int[], earth = Int[]),
         @NamedTuple{vertices::Vector{ComplexF64}, points::Vector{Int},
             along::Vector{Int}, against::Vector{Int}}[],
         segments(options.overrides.ConductorGeometryTolerance))
@@ -1108,20 +1102,8 @@ function build(::Type{Geometry}, model::FieldModel{T},
     for contour in contours
         push!(geometry.outlines, draw(geometry, first(contour.paths)))
     end
-    for (in_air, holes, pockets) in ((true, geometry.holes.air, geometry.pockets.air),
-        (false, geometry.holes.earth, geometry.pockets.earth))
-        append!(holes,
-            [-reverse(outline.curves)
-             for (outline, air) in zip(geometry.outlines, model.air)
-             if air == in_air])
-        points = [Set(p for edge in tags for p in geometry.ends[abs(edge)])
-                  for tags in holes]
-        any(i -> any(j -> !isdisjoint(points[i], points[j]), 1:(i - 1)),
-            eachindex(points)) || continue
-        members, outside = walk!(geometry, holes)
-        append!(pockets, members)
-        empty!(holes)
-        append!(holes, outside)
+    for (outline, air) in zip(geometry.outlines, model.air)
+        push!(air ? geometry.holes.air : geometry.holes.earth, -reverse(outline.curves))
     end
     # Each bridge joins the points of the CAD at its ends, in the face of its region that
     # contains its middle.
@@ -1163,15 +1145,6 @@ function cut!(geometry::Geometry{<:FieldModel{T}}, terminals::AbstractVector{<:N
     system = model.problem.system
     shapes = Contour{T}[Contour(region.shape) for region in system.regions]
     conductor = [model.materials[g].class === :conductor for g in model.material]
-    radii = T[far(design.outer) for design in system.designs]
-    group = collect(eachindex(contours))
-    for k in eachindex(contours), l in (k + 1):length(contours)
-
-        a, b = system.placements[k], system.placements[l]
-        hypot(a.x - b.x, a.y - b.y) - radii[k] - radii[l] <=
-        tolerance(radii[k] + radii[l]) || continue
-        group[group .== group[l]] .= group[k]
-    end
     low::T = minimum(contour -> -support(contour, 3π / 2), contours) - model.scale
     for terminal in terminals
         k = terminal.cable
@@ -1180,19 +1153,16 @@ function cut!(geometry::Geometry{<:FieldModel{T}}, terminals::AbstractVector{<:N
         top::T = support(own, π / 2)
         line = Segment(complex(x, low), complex(x, top))
         ε = tolerance(far(own))
-        crossings = sort!([(imag(line(1)), k);
-                           [(imag(line(s)), c)
-                            for (c, outline) in enumerate(contours)
+        crossings = sort!([imag(line(1));
+                           [imag(line(s)) for outline in contours
                             for curve in first(outline.paths)
                             for (s, _, d) in stationary(line, curve) if d <= ε]])
-        heights, cables = NTuple{2, Float64}[], Vector{Int}[]
-        for (y, c) in crossings
+        heights = NTuple{2, Float64}[]
+        for y in crossings
             if !isempty(heights) && y - first(last(heights)) <= ε
                 heights[end] = (first(last(heights)), y)
-                push!(last(cables), c)
             else
                 push!(heights, (y, y))
-                push!(cables, [c])
             end
         end
         middles = [(lo + hi) / 2 for (lo, hi) in heights]
@@ -1204,8 +1174,7 @@ function cut!(geometry::Geometry{<:FieldModel{T}}, terminals::AbstractVector{<:N
                 inside || push!(vertices, complex(x, middles[i]))
                 break
             end
-            within = any(outline -> m in outline, contours) ||
-                     any(c -> any(e -> group[c] == group[e], cables[i + 1]), cables[i])
+            within = any(outline -> m in outline, contours)
             within == inside && continue
             push!(vertices, complex(x, middles[i]))
             inside = within
@@ -1576,11 +1545,10 @@ Coordinates, radii, thicknesses and arc lengths are in \\[m\\].
 Angular fractions are dimensionless, and the angular match is in \\[rad\\].
 Each patch lists the pairs of circular arcs that touch inside one another at its arcs' ends,
 the larger first, with both fractions. Each medium lists the curves of each hole of its main
-face, clockwise, and its pockets.
+face, clockwise.
 
-Each material lists its surfaces and its class. Each cable lists its outline, the identifier
-of its design and its group: the cables in contact around pockets of earth form one, which
-the first of them numbers.
+Each material lists its surfaces and its class. Each cable lists its outline and the
+identifier of its design.
 
 Each terminal lists its surfaces, the curves around them and its label. It lists its skin:
 the curves around its metal, without those around a void. A
@@ -1688,16 +1656,6 @@ function make_geometry(path::AbstractString, model::FieldModel,
             ConductorSkin = [edge in skins[model.terminal[i]] for edge in edges],
             ConductorBulkSurfaces = setdiff(surfaces, [strip.surface for strip in owned]))
     end
-    # The cables in contact around a pocket of earth form a group, with the cables around
-    # every pocket that shares a cable with it. The first cable of a group gives its number.
-    group = collect(eachindex(cable_curves))
-    for pocket in geometry.pockets.earth
-        edges = abs.(last.(gmsh.model.getBoundary([(2, pocket)], false, false, false)))
-        cables = findall(tags -> !isdisjoint(tags, edges), cable_curves)
-        isempty(cables) && continue
-        merged = group[cables]
-        group[in(merged).(group)] .= minimum(merged)
-    end
     data = (;
         FEMMaterial = [(Surfaces = surfaces, Class = String(material.class))
                        for (surfaces, material) in zip(material_surfaces, model.materials)],
@@ -1726,12 +1684,11 @@ function make_geometry(path::AbstractString, model::FieldModel,
                     for strip in geometry.strips],
         NumStrips = length(geometry.strips),
         FEMAirHole = [(Curves = tags,) for tags in geometry.holes.air],
-        NumAirHoles = length(geometry.holes.air), FEMAirPockets = geometry.pockets.air,
+        NumAirHoles = length(geometry.holes.air),
         FEMEarthHole = [(Curves = tags,) for tags in geometry.holes.earth],
         NumEarthHoles = length(geometry.holes.earth),
-        FEMEarthPockets = geometry.pockets.earth,
-        FEMCable = [(Curves = tags, Label = design.id, Contact = k - 1)
-                    for (tags, design, k) in zip(cable_curves, system.designs, group)],
+        FEMCable = [(Curves = tags, Label = design.id)
+                    for (tags, design) in zip(cable_curves, system.designs)],
         FEMTarget = [(X = real.(target.vertices), Y = imag.(target.vertices),
                          Points = target.points, Along = target.along,
                          Against = target.against) for target in geometry.targets],

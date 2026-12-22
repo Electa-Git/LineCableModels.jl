@@ -51,18 +51,12 @@ Group {
     Terminals += Region[{Terminal~{t}}];
     TerminalContours += Region[{TerminalContour~{t}}];
   EndFor
-  // The outlines of the buried cables in contact around a pocket of earth, one region per group of such cables.
-  // The first cable of a group gives its number. A cable around no pocket has no such region.
-  Contacts = Region[{}];
-  For k In {1:NumCables}
-    Contacts += Region[{(CONTACT + k - 1)}];
-  EndFor
   Sur_Dirichlet_Mag = Region[{OUTBND_EM}];
   Sur_Dirichlet_Ele = Region[{OUTBND_EM}];
   // Complete the gauge tree on every conductor and outer boundary with prescribed bt circulation.
   // Omitting the electrode contours would constrain physical loop degrees of
   // freedom also to the potential gauge.
-  GaugeBoundary = Region[{Sur_Dirichlet_Mag, TerminalContours, Contacts}];
+  GaugeBoundary = Region[{Sur_Dirichlet_Mag, TerminalContours}];
 }
 
 Include "materials.pro";
@@ -90,7 +84,7 @@ Group {
   Else
     PhaseEarth = Region[{}];
   EndIf
-  ChargeBoundary = Region[{CHARGE_BOUNDARY,TerminalContours,Contacts}];
+  ChargeBoundary = Region[{CHARGE_BOUNDARY,TerminalContours}];
 }
 
 Function {
@@ -127,8 +121,7 @@ Constraint {
   }
   { Name FEMTransverseBoundary; Type Assign;
     Case { { Region Sur_Dirichlet_Mag; Value 0.; }
-           { Region TerminalContours; Value 0.; }
-           { Region Contacts; Value 0.; } }
+           { Region TerminalContours; Value 0.; } }
   }
   { Name FEMTransverseGauge; Type Assign;
     Case {
@@ -196,15 +189,9 @@ FunctionSpace {
         Support EvaluationMedia; Entity FacetsOf[PhaseEarth]; }
       { Name se3; NameOfCoef ve3; Function BF_GradNode_3E;
         Support EvaluationMedia; Entity EdgesOf[PhaseEarth, Not {CHARGE_EARTH,Air,EarthPml,Terminals,PassiveMaterialRegions}]; }
-      { Name sn; NameOfCoef vn; Function BF_GradNode; Support EvaluationMedia; Entity NodesOf[ChargeMedia, Not {ConductingEarth,Terminals,Contacts}]; }
+      { Name sn; NameOfCoef vn; Function BF_GradNode; Support EvaluationMedia; Entity NodesOf[ChargeMedia, Not {ConductingEarth,Terminals}]; }
       // All the metal of a terminal has the coefficient vf.
       { Name sf; NameOfCoef vf; Function BF_GradGroupOfNodes; Support EvaluationMedia; Entity GroupsOfNodesOf[Terminals]; }
-      // Jackets in contact close a pocket of earth that joins the earth outside at the contact points alone. The
-      // current of the pocket has no path of finite width there. The outlines of the cables of one group have one
-      // potential, as under a conducting film on the jackets. The pocket then has the potential of the earth
-      // around the group.
-      { Name sk; NameOfCoef vk; Function BF_GradGroupOfNodes;
-        Support EvaluationMedia; Entity GroupsOfNodesOf[Contacts]; }
       { Name sn2; NameOfCoef vn2; Function BF_GradNode_2E;
         Support EvaluationMedia; Entity EdgesOf[ConductingEarth, Not Terminals]; }
     }

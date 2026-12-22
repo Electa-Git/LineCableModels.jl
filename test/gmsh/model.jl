@@ -94,7 +94,9 @@ using LineCableModels.Engine: admittivity, μ₀
         connections = [[:core => 1], [:core => 2]], id = "two_bare_wires", line_length = 1.0)
     problem = LineParametersProblem(system, reference.earth;
         frequencies = reference.frequencies[1:10:end])
-    @test_throws DomainError FieldModel(problem, formulation)
+    # The wire that touches the ground surface lies 1e-3 of its radius under it in the model.
+    @test first(FieldModel(problem, formulation).problem.system.placements).y ≈
+          -1.001far(reference.system.designs[1].outer) rtol = 1e-12
     # The frequency, the wavenumbers and the equivalent earth of a sample are on the command
     # line of its processes, not in the model data. One model serves every sample of a
     # computation, with or without transverse wavenumbers.

@@ -215,7 +215,7 @@ For medium In {0:1}
     // its own wave size, below. The second-order size covers the rest of the medium.
     FEMThirdOrder = medium == 1 && FEMKappaA~{1} > 0 && #FEMChargeSurfaces() > 0;
     FEMOrder = 2; FEMWaveSurfaces() = {FEMSurfaces()};
-    If(FEMThirdOrder) FEMWaveSurfaces() = {FEMEarthPml(),FEMChargeSurfaces(),FEMEarthPockets()}; EndIf
+    If(FEMThirdOrder) FEMWaveSurfaces() = {FEMEarthPml(),FEMChargeSurfaces()}; EndIf
     Call FEMWaveSize;
     FEMMeasurementSources~{medium}() += {FEMWaveField};
     If(FEMThirdOrder)
@@ -755,7 +755,7 @@ For cable In {0:NumCables-1}
   For other In {0:NumCables-1}
     If(other != cable)
       FEMGap = Sqrt((CableX(other)-FEMCX)^2+(CableY(other)-FEMCY)^2)-FEMR-CableRadius(other);
-      FEMNear = Min(FEMNear,FEMR+Max(0,FEMGap)/2);
+      FEMNear = Min(FEMNear,FEMR+FEMGap/2);
     EndIf
   EndFor
   If(FEMNear > FEMR && FEMR > 0)
@@ -790,7 +790,7 @@ For cable In {0:NumCables-1}
     FEMAngular = 2*Pi/Max(FEMCircleSegments/Mesh.ElementOrder, Max(FEMCurvedIntervals,FEMIntervals));
     // Around a buried cable the direct earth has functions of the third order (helmholtz.pro) and its own size, below.
     FEMOrder = 2; FEMRadialSurfaces() = {FEMAirSurfaces(),FEMEarthSurfaces()};
-    If(FEMBuriedIndex > 0) FEMRadialSurfaces() = {FEMAirSurfaces(),FEMChargeSurfaces(),FEMEarthPockets()}; EndIf
+    If(FEMBuriedIndex > 0) FEMRadialSurfaces() = {FEMAirSurfaces(),FEMChargeSurfaces()}; EndIf
     Call FEMLogSize;
     If(FEMBuriedIndex > 0)
       FEMOrder = 3; FEMRadialSurfaces() = {FEMEarthSurface()};

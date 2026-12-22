@@ -113,7 +113,7 @@ function make_getdp(path::AbstractString, model::FieldModel,
         TERMINAL_CONTOUR = TAGS.terminal_contour_base + 1,
         CABLE_CONTOUR = TAGS.cable_contour_base + 1,
         MEASUREMENT_LINE = TAGS.measurement_line_base + 1,
-        CONTACT = TAGS.contact_base + 1, MATERIAL = TAGS.material_base + 1,
+        MATERIAL = TAGS.material_base + 1,
         Material = [(Constitutive = String(material.constitutive),)
                     for material in materials],
         MaterialIsConductor = [material.class === :conductor for material in materials],
@@ -288,6 +288,7 @@ call on the directory continues the count.
   elements exceeds `options.max_elements`. Gmsh then does not write the mesh.
 - Throws `ErrorException` for a failed process. The error gives the frequency, run
   directory, log path, and last twenty log lines.
+- Throws `ErrorException` for a mesh in which a surface has no elements.
 - Rethrows `InterruptException` after all processes stop.
 """
 function run_gmsh(path::AbstractString, samples, options::ComputationOptions{GmshBackend})
@@ -321,7 +322,7 @@ function run_gmsh(path::AbstractString, samples, options::ComputationOptions{Gms
         mkpath(folder)
         # Gmsh writes the mesh in the folder of the process.
         return Cmd(
-            `$(Gmsh.gmsh_jll.gmsh()) ../../input/getdp/model.geo $arguments -2 -o model.msh -v $(options.gmsh_verbosity)`;
+            `$(Gmsh.gmsh_jll.gmsh()) ../../input/getdp/model.geo $arguments -2 -o model.msh -v $(max(2, options.gmsh_verbosity))`;
             dir = folder)
     end
     logs = [joinpath(path, "logs", mesh.stem * "-gmsh.log") for mesh in meshes]
@@ -334,6 +335,9 @@ function run_gmsh(path::AbstractString, samples, options::ComputationOptions{Gms
         isfile(msh) || throw(DomainError(sample.Γ,
             "$message: the native files estimate more than max_elements = " *
             "$(options.max_elements) elements for its mesh, log $log"))
+        # Gmsh only warns of a surface that it leaves without elements, and writes the mesh.
+        occursin("No elements in surface", read(log, String)) &&
+            throw(ErrorException("$message: Gmsh left a surface without elements, log $log"))
         mv(msh, joinpath(path, "mesh", mesh.stem * ".msh"))
     end
     return meshes

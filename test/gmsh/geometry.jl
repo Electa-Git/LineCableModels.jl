@@ -558,64 +558,39 @@ end
         end
     end
 
-    @testset "Touching trefoil" begin
+    # Outlines that touch each other or the ground surface lie 1e-3 of their radii apart in the
+    # model, by one factor on the placements about the ground surface. Each is then one hole
+    # of its medium.
+    @testset "a film separates $case" for (case, y, air) in (
+        ("a buried trefoil", -1.0, 0), ("a buried row", -1.0, 0),
+        ("wires in a row on the ground", 43.5e-3, 3),
+        ("wires in a row under the ground surface", -43.5e-3, 0))
         reference = last(REFERENCES[2])
         design = first(reference.system.designs)
-        R = 0.0425 + 1.0e-3
-        placements = [Placement(-R, -1), Placement(R, -1),
-            Placement(0, -1 + sqrt(3) * R)]
+        R = 43.5e-3
+        placements = case == "a buried trefoil" ?
+                     trefoil(design; spacing = 2R, at = Placement(0.3, y)) :
+                     flat(design; n = 3, spacing = 2R, at = Placement(0.3, y))
         system = build(CableSystem, fill(design, 3), placements;
-            connections = [[:core => 1], [:core => 2], [:core => 3]],
-            id = "touching_trefoil", line_length = 1.0)
-        problem = LineParametersProblem(system, reference.earth;
-            temperature = reference.temperature,
-            frequencies = reference.frequencies[1:10:end])
+            connections = [[:core => k] for k in 1:3], id = "film", line_length = 1.0)
+        problem = LineParametersProblem(system, reference.earth; frequencies = [1.0e3])
+        model = FieldModel(problem, FEM())
+        at = model.problem.system.placements
+        @test [p.x for p in at] ≈ [0.3 + 1.001 * (p.x - 0.3) for p in placements] rtol = 1e-12
+        @test [p.y for p in at] ≈ [1.001 * p.y for p in placements] rtol = 1e-12
+        @test problem.system.placements == placements
         gmsh.initialize()
         try
-            geometry = build(Geometry, FieldModel(problem, FEM()), options)
-            @test isempty(geometry.holes.air)
-            @test isempty(geometry.pockets.air)
-            @test length(geometry.holes.earth) == 1
-            @test length(geometry.pockets.earth) == 1
-            # The three cables around the pocket form one group, numbered by the first.
-            mktempdir() do directory
-                mkpath(joinpath(directory, "input"))
-                data = extension.make_geometry(directory, FieldModel(problem, FEM()), options)
-                @test [cable.Contact for cable in data.FEMCable] == [0, 0, 0]
-            end
+            geometry = build(Geometry, model, options)
+            @test length.((geometry.holes.air, geometry.holes.earth)) == (air, 3 - air)
         finally
             gmsh.model.remove()
             gmsh.finalize()
         end
     end
-
-    @testset "Flat row" begin
-        reference = last(REFERENCES[2])
-        design = first(reference.system.designs)
-        R = 0.0425 + 1.0e-3
-        placements = [Placement(-2R, -1), Placement(0, -1), Placement(2R, -1)]
-        system = build(CableSystem, fill(design, 3), placements;
-            connections = [[:core => 1], [:core => 2], [:core => 3]],
-            id = "touching_row", line_length = 1.0)
-        problem = LineParametersProblem(system, reference.earth;
-            temperature = reference.temperature,
-            frequencies = reference.frequencies[1:10:end])
-        gmsh.initialize()
-        try
-            geometry = build(Geometry, FieldModel(problem, FEM()), options)
-            @test isempty(geometry.holes.air)
-            @test isempty(geometry.pockets.air)
-            @test length(geometry.holes.earth) == 1
-            @test isempty(geometry.pockets.earth)
-            # Cables in contact that enclose no pocket do not form a group.
-            mktempdir() do directory
-                mkpath(joinpath(directory, "input"))
-                data = extension.make_geometry(directory, FieldModel(problem, FEM()), options)
-                @test [cable.Contact for cable in data.FEMCable] == [0, 1, 2]
-            end
-        finally
-            gmsh.model.remove()
-            gmsh.finalize()
+    @testset "cables apart keep their placements" begin
+        for (_, problem) in REFERENCES
+            @test FieldModel(problem, FEM()).problem.system === problem.system
         end
     end
 end

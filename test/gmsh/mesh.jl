@@ -24,13 +24,11 @@ using LineCableModels.Engine: GmshBackend
 end
 
 # The mesh of the first frequency of each reference, of three insulated wires touching in
-# trefoil around a pocket of earth, and of an elliptical duct with a wall of 3 mm. Gmsh's
-# homology does not find a hole, and no element is inverted. Gmsh had left the pocket of a
-# trefoil without elements, a hole. Each material covers the area of the shapes of its
+# trefoil, and of an elliptical duct with a wall of 3 mm. Gmsh's
+# homology does not find a hole, and no element is inverted. Each material covers the area of the shapes of its
 # regions within `ConductorGeometryTolerance`, the relative error of area that the drawing
 # of a curve through points allows. The references were within 2.9e-5 and the wall within
-# 2.4e-4. A wall meshed too coarse was 6.5 % short. The outlines of the cables in contact
-# around a pocket of earth are one group: those of the trefoil, and of no other case.
+# 2.4e-4. A wall meshed too coarse was 6.5 % short.
 @testset "Gmsh mesh" begin
     extension = Base.get_extension(LineCableModels, :LineCableModelsGmshExt)
     options = ComputationOptions(GmshBackend, FEM; workers = 4)
@@ -88,12 +86,30 @@ end
                     @test report.groups[1, extension.TAGS.cable_contour_base + c].name ==
                           "LCM/cable_contour/$(lpad(c, 4, '0'))/$(design.id)"
                 end
-                groups = collect(values(report.groups))
-                cables = filter(group -> startswith(group.name, "LCM/cable_contour/"), groups)
-                contacts = filter(group -> startswith(group.name, "LCM/contact/"), groups)
-                contours = sort(reduce(vcat, [group.entities for group in cables]))
-                @test [sort(group.entities) for group in contacts] ==
-                      (case == "touching_trefoil" ? [contours] : [])
+            end
+        end
+    end
+    # Gmsh leaves a wire 0.9 µm under the ground surface without elements and only warns. The
+    # result was a Y of 1e-18 S/m. The model keeps such a wire 1e-3 of its radius deep, so its
+    # placement and regions are set here in a model of the wire at 1 m.
+    @testset "a mesh with an empty surface throws" begin
+        design = first(reference.system.designs)
+        system(y) = build(CableSystem, [design], [Placement(0.0, y)];
+            connections = [[:core => 1]], id = "wire", line_length = 1.0)
+        model = extension.FieldModel(
+            LineParametersProblem(
+                system(-1.0), reference.earth; frequencies = [1.0e4]),
+            FEM())
+        near = system(-R * (1 + 2e-5))
+        copyto!(model.problem.system.placements, near.placements)
+        copyto!(model.problem.system.regions, near.regions)
+        sample = (; f = 1.0e4, media = reference.earth.layers, Γ = 0.0im, κ = ())
+        mktempdir() do folder
+            cd(folder) do
+                extension.directory(model, options) do path
+                    @test_throws "a surface without elements" extension.run_gmsh(
+                        path, [sample], options)
+                end
             end
         end
     end

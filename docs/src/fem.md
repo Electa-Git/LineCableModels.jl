@@ -158,23 +158,29 @@ The charge patch of a buried cable of radius ``r`` is the part of the earth insi
 of radius ``\sqrt{r(r + c)}`` around it, where ``c`` is the smaller of ``1/a_e`` and half
 the clear distance ``g`` from the cable to the interface and to the other buried cables, and
 ``a_e`` is the real part of the transverse wavenumber of the earth, defined in the next
-section, with ``1/a_e`` omitted for ``a_e \leq 0``. Where two buried cables touch, the buried
-cables share one rectangular patch around them. The outline of a patch has a point of the
+section, with ``1/a_e`` omitted for ``a_e \leq 0``. The outline of a patch has a point of the
 geometry where a measurement line crosses it, as described under
 [Line parameters from the fields](@ref).
 
-Buried cables whose outlines share a point are in contact, and round cables in contact can
-enclose a pocket of earth, as the three cables of a trefoil formation do. In the plane of the
-cross-section, the pocket joins the earth around the cables only at the contact points. The
-current that the cables inject into the pocket has no path of finite width there. With a
-potential at each node of the outlines, the conductance of the screens to the earth has no
-limit as the mesh becomes finer.
+Cables can be declared in contact with each other and with the ground surface. Round cables in
+contact can enclose a pocket of earth or air, as the three cables of a trefoil formation do.
+The pocket joins the rest of the medium only at the points of contact. A current through such a
+point has no path of finite width, and its computed value would depend on the size of the
+elements there. In the finite-element model a film of the medium lies between the outlines. The
+distance ``d_{ij}`` between the centers of two cables of outer radii ``r_i`` and ``r_j`` is at
+least ``1.001\,(r_i + r_j)``, and the distance ``|y_i|`` of a center from the ground surface at
+least ``1.001\,r_i``. Where the declared centers ``(x_i, y_i)`` are closer, all of them are
+scaled by one factor about the point of the ground surface at their mean abscissa ``\bar x``:
 
-The outlines of the cables around a pocket have one potential, as under a conducting film on
-their jackets. The pocket then has the potential of the earth around those cables. In
-``\mathbf E`` and in the correction ``p``, all nodes of those outlines have one coefficient.
-Cables around pockets that share a cable form one group. Cables that enclose no pocket keep
-the nodal potentials of their outlines.
+```math
+(x_i, y_i) \mapsto (\bar x + s\,(x_i - \bar x),\; s\,y_i), \qquad
+s = 1.001 \max\left(\max_{i \neq j} \frac{r_i + r_j}{d_{ij}},\;
+    \max_i \frac{r_i}{|y_i|}\right).
+```
+
+The cables keep their dimensions, and the coaxial computation takes the declared placements. At
+low frequency, the current of a pocket passes through the films, and the ``\mathbf Y`` of cables
+in contact depends on their thickness.
 
 At a prescribed ``\Gamma = 0``, the axial equation contains no transverse unknown. The axial
 system is then solved first, and the transverse system after it with ``a`` as its source. Each
@@ -240,9 +246,7 @@ point where it enters one. Inside the cables the line is the shortest chain of c
 cross-section from each point where it enters a cable to the point where it leaves it, and from
 ``A_i`` to the metal of the terminal. On the contour of a terminal ``\mathbf b`` vanishes and
 ``v`` and ``p`` each have one coefficient, so that the field has no component along the contour.
-The chain crosses a metal from any point of its contour to any other. Cables whose outlines
-lie within the tolerance of the sum of their radii are in contact, and a part of the line
-between the outlines of two cables of one group in contact lies inside the cables.
+The chain crosses a metal from any point of its contour to any other.
 
 The line is a chain of edges of the mesh. The layers have a column at the abscissa of each line,
 and the points where a line enters and leaves a cable, crosses the outline of a charge patch and
@@ -266,9 +270,7 @@ frequency, of the air. Under the tree gauge, ``\mathbf b`` on an edge of the co-
 circulation of the field around the loop that the edge closes in the tree, and that loop can
 enclose the field of the earth. Across an insulation, the integral of ``\mathbf b`` is then a
 part of the mutual voltages of the terminals. The readout replaces no part of the line, inside
-the cables or outside them, by the difference of ``v + p`` between its ends. On the outlines of a
-group of buried cables around a pocket of earth, ``\mathbf b`` vanishes and ``v`` and ``p`` each
-have one coefficient, and the integral along a chain on them is zero.
+the cables or outside them, by the difference of ``v + p`` between its ends.
 
 The transverse wavenumbers of the two media can be given in a sample, as described in the next
 section. The
@@ -309,7 +311,6 @@ the following from the sample, the materials and the geometry:
 | Third-order functions of ``a`` in the earth | a cable lies in the earth | none |
 | Waves of the air resolved in the layers | a cable in the air, a buried cable within ``6/a_e`` of the interface, or ``a_e = 0`` | none |
 | One stretch for each half of a side layer | arguments of ``\kappa_a`` and ``\kappa_e`` more than about 168.5° apart | none |
-| One potential on the outlines of a group of buried cables | the cables enclose a pocket of earth | none |
 | Graded layer of a conductor | skin depth below the width of the conductor | `ConductorSkinDepths`, `ConductorSkinDepthElements` |
 | Rows of triangles in the earth under the interface | ``h_{w,e} < h_{r,e}`` and ``b \geq 2 h_{w,e}`` | none |
 

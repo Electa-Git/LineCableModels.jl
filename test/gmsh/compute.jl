@@ -354,6 +354,25 @@ using LineCableModels.Engine: GmshBackend
             end
         end
     end
+    # Three insulated wires laid together in air, which the model keeps 1e-3 of their diameter
+    # apart. The potential around each wire is a series of cylindrical harmonics, and the
+    # conditions on the three metals give the charges. With 50 to 400 harmonics and the image of
+    # each charge in the ground, 20 m away, the capacitances agree to six digits. The computed
+    # entries were within 1.2e-4 of them.
+    @testset "a touching trefoil has the capacitances of the harmonic series" begin
+        design = first(Dict(REFERENCES)["two_insulated_wires"].system.designs)
+        diameter = 2LineCableModels.BaseGeometry.far(design.outer)
+        system = build(CableSystem, fill(design, 3),
+            trefoil(design; spacing = diameter, at = Placement(0.0, 10.0));
+            connections = [[:core => k] for k in 1:3], id = "trefoil", line_length = 1.0)
+        problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
+            frequencies = [1.0e4])
+        result = mktempdir(folder -> cd(() -> compute(problem, FEM()), folder))
+        for i in 1:3, j in 1:3
+
+            @test imag(result.Y[i, j, 1]) ≈ (i == j ? 2.16013e-5 : -1.06949e-5) rtol = 1e-3
+        end
+    end
     @testset "$case" for (case, reference) in REFERENCES
         problem = LineParametersProblem(reference.system, reference.earth;
             temperature = reference.temperature, frequencies = reference.frequencies[1:10:end])

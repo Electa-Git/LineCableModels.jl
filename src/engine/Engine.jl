@@ -13,7 +13,7 @@ module Engine
 using DocStringExtensions: TYPEDEF, TYPEDFIELDS, TYPEDSIGNATURES
 import CommonSolve: init, solve!, step!
 import ..Commons: compute, defaults, select, validate, integrate, initialize_buffers
-using ..Commons: nominal
+using ..Commons: nominal, tolerance
 using ..Commons: AbstractFormulation, AbstractBackend, FormulationOptions,
                  ComputationOptions
 using ..Materials: Material

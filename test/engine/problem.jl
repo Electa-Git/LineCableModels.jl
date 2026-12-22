@@ -61,5 +61,12 @@
             connections = [[:core => 1]], id = "touching", line_length = 1.0)
         @test LineParametersProblem(touching, earth; frequencies = [50.0]).system ===
               touching
+        # The outer radius of 42.5 mm of metal and 1 mm of insulation is 43.5 mm plus one unit
+        # in the last place.
+        insulated = first(Dict(REFERENCES)["two_insulated_wires"].system.designs)
+        @test far(insulated.outer) > 0.0435
+        rounded = build(CableSystem, [insulated], [Placement(0.0, -0.0435)];
+            connections = [[:core => 1]], id = "rounded", line_length = 1.0)
+        @test LineParametersProblem(rounded, earth; frequencies = [50.0]).system === rounded
     end
 end

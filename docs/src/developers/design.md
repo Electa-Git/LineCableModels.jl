@@ -559,7 +559,6 @@ Before it runs, the backend throws an error for:
 
 - A conductive region whose conductivity at the reference temperature is not finite and
   positive.
-- A cable whose outer circle touches the ground surface.
 - A sample whose earth conductivity is negative or not finite.
 - A native path argument of 256 bytes or more.
 

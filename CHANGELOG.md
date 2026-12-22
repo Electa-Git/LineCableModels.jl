@@ -23,6 +23,20 @@ meets. The version numbers follow [Semantic Versioning](https://semver.org/spec/
 - `==`, `isequal` and `hash` read shapes, materials, parts, designs, systems, earth models
   and problems field by field. In 0.1.1 `==` returned `false` for equal circles in `BigFloat`
   and for two designs built from the same parts.
+- In the FEM backend, a film of the medium around the cables separates the outlines of cables
+  in contact. Its thickness is 1e-3 of the sum of their radii. In 0.1.1 the outlines shared
+  their points of contact, and those around a pocket of earth had one potential, which left out
+  the impedance of the earth between the cables. The `Y` of three 18/30 kV cables in a touching
+  trefoil changes by 38 % of its largest diagonal entry at 10 MHz, and by less than 1 % at
+  6.3 kHz.
+- The FEM backend computes a cable that touches the ground surface, with a film of 1e-3 of its
+  radius between them. In 0.1.1 it threw `DomainError`.
+- The FEM backend throws `ErrorException` for a mesh in which a region has no elements. In
+  0.1.1 a wire less than about 1 µm from the ground surface could have such a mesh, and the
+  result was wrong without an error.
+- A cable whose declared distance from the ground surface equals its outer radius within
+  rounding touches the ground. In 0.1.1 `LineParametersProblem` could refuse it with an
+  `ArgumentError`.
 - The models of the equivalent earth, `:bottommost`, `:martins2020` and `:xue2021`, are the
   formulas of the module `Engine.EquivalentEarth`, and the slot `equivalent_earth`
   takes no other. A model built as `EarthProperties.Formula(Val(:xue2021))` is built as

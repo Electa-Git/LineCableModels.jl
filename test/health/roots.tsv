@@ -1,12 +1,12 @@
 BaseGeometry.apsides	3	3
-BaseGeometry.area	6	6
-BaseGeometry.centroid	4	3
+BaseGeometry.area	9	7
+BaseGeometry.centroid	7	4
 BaseGeometry.circle	4	4
 BaseGeometry.derivative	3	3
 BaseGeometry.dimension	6	3
-BaseGeometry.distance	10	8
+BaseGeometry.distance	12	8
 BaseGeometry.draw	7	7
-BaseGeometry.far	8	6
+BaseGeometry.far	10	6
 BaseGeometry.folds	2	2
 BaseGeometry.foot	3	3
 BaseGeometry.istangent	2	2
@@ -24,7 +24,7 @@ Commons.build	3	2
 Commons.compute	3	3
 Commons.defaults	51	6
 Commons.initialize_buffers	16	6
-Commons.integrate	19	13
+Commons.integrate	20	14
 Commons.nominal	2	2
 Commons.resolve	18	18
 Commons.select	28	6

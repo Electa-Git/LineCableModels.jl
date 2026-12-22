@@ -4,19 +4,15 @@
 // the discrete field E of helmholtz.pro leaves a residual in the equation of the charge, s y_z a - div(y E) = 0.
 // The scalar p solves the Helmholtz problem that this residual drives, with the mass y_z (s mu y - q), and the
 // corrected field is E + grad(p). The exact solution has p = 0 at every Gamma. All the metal of a terminal has one
-// coefficient of p, its correcting voltage D. The outlines of a group of cables in contact have one coefficient of
-// p, as they have one potential in E. A coefficient at each of their nodes would restore the current of each
-// node and undo that potential.
+// coefficient of p, its correcting voltage D.
 
 FunctionSpace {
   { Name Hgrad_defect; Type Form0;
     BasisFunction {
       { Name sn; NameOfCoef dn; Function BF_Node; Support EvaluationMedia;
-        Entity NodesOf[DomainMedia_Ele, Not {Terminals, Contacts}]; }
+        Entity NodesOf[DomainMedia_Ele, Not Terminals]; }
       { Name sf; NameOfCoef df; Function BF_GroupOfNodes; Support EvaluationMedia;
         Entity GroupsOfNodesOf[Terminals]; }
-      { Name sk; NameOfCoef dk; Function BF_GroupOfNodes; Support EvaluationMedia;
-        Entity GroupsOfNodesOf[Contacts]; }
     }
     GlobalQuantity { { Name D; Type AliasOf; NameOfCoef df; } }
     Constraint {

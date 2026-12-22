@@ -15,7 +15,6 @@ const TAGS = (air = 1_001,
     conductors = 6_001,
     passive = 6_002,
     measurement_line_base = 7_000,
-    contact_base = 8_000,
     charge_earth = 1_006,
     direct_earth = 1_007,
     charge_boundary = 2_006,
@@ -48,10 +47,13 @@ The native files evaluate the law at the frequency of a process. The air is the 
 the earth model of the problem. Each sample of a run has its frequency and its wavenumbers,
 with the equivalent earth of that frequency, and the model depends on none of them.
 
+The cables of a line can touch each other and the ground surface. In the model they do not:
+a film of the medium around them separates the outlines, as the constructor states.
+
 $(TYPEDFIELDS)
 """
 struct FieldModel{T <: Real, P <: LineParametersProblem{T}}
-    "Problem that supplies the cable system, earth, temperature, and frequencies."
+    "Problem of the cables at their placements in the model, with its earth, temperature and frequencies."
     problem::P
     """
     The groups of regions that share a material. `class` is the class of the material,
@@ -94,6 +96,25 @@ struct FieldModel{T <: Real, P <: LineParametersProblem{T}}
     files compute the admittivity and the permeability of the two media from the resistivity,
     the relative permittivity and the relative permeability of each.
 
+    Outlines that touch can enclose a pocket of the medium around them, which joins the rest of
+    the medium only at the points of contact. A current through such a point has no path of
+    finite width, and its computed value depends on the size of the elements there. The model
+    keeps a film of the medium between the outlines. The distance ``d_{ij}`` between the centers
+    of two cables of outer radii ``r_i`` and ``r_j`` is at least ``1.001\\,(r_i + r_j)``, and the
+    distance ``|y_i|`` of a center from the ground surface at least ``1.001\\,r_i``. Where the
+    declared placements ``(x_i, y_i)`` are closer, all of them are scaled by one factor ``s``
+    about the point of the ground surface at their mean abscissa ``\\bar x``:
+
+    ```math
+    (x_i, y_i) \\mapsto (\\bar x + s\\,(x_i - \\bar x),\\; s\\,y_i), \\qquad
+    s = 1.001 \\max\\left(\\max_{i \\neq j} \\frac{r_i + r_j}{d_{ij}},\\;
+        \\max_i \\frac{r_i}{|y_i|}\\right).
+    ```
+
+    The cables of a [`CableSystem`](@ref) do not overlap, and those of a problem do not cross
+    the ground surface, so that ``s \\leq 1.001``. The placements of cables farther apart are
+    those declared.
+
     # Arguments
 
     - `problem`: cable system, earth, temperature \\[°C\\], and frequencies \\[Hz\\].
@@ -107,12 +128,20 @@ struct FieldModel{T <: Real, P <: LineParametersProblem{T}}
 
     - Throws `DomainError` when a conductive region's conductivity is not finite and
       positive.
-    - Throws `DomainError` when a cable's outer circle touches the ground surface.
     """
     function FieldModel(problem::LineParametersProblem{T}, formulation::FEM) where {T <:
                                                                                     Real}
-        sources = [convert(Material{T}, region.material)
-                   for region in problem.system.regions]
+        system, at = problem.system, problem.system.placements
+        R = [far(design.outer) for design in system.designs]
+        s = max(1, maximum(1.001R[i] / abs(at[i].y) for i in eachindex(at)),
+            maximum(
+                (1.001(R[i] + R[j]) / hypot(at[i].x - at[j].x, at[i].y - at[j].y)
+                for i in eachindex(at) for j in 1:(i - 1)); init = 1.0))
+        o = sum(p.x for p in at) / length(at)
+        placed = s == 1 ? system :
+                 typeof(system)(system.id, system.line_length, system.designs,
+            [typeof(p)(o + s * (p.x - o), s * p.y, p.φ) for p in at], system.terminals)
+        sources = [convert(Material{T}, region.material) for region in placed.regions]
         class = map(function (material::Material{<:Real, K}) where {K}
                 return K
             end, sources)
@@ -133,11 +162,11 @@ struct FieldModel{T <: Real, P <: LineParametersProblem{T}}
             material[r] = something(found, length(materials))
         end
         terminal = zeros(Int, length(sources))
-        for (t, connected) in enumerate(problem.system.terminals)
+        for (t, connected) in enumerate(placed.terminals)
             terminal[connected.regions] .= t
         end
         construction = Union{Strand, Solid}[]
-        for design in problem.system.designs
+        for design in placed.designs
             strand = falses(length(design.regions))
             for row in design.terminals
                 length(row.regions) > 1 && (strand[row.regions] .= true)
@@ -146,25 +175,23 @@ struct FieldModel{T <: Real, P <: LineParametersProblem{T}}
         end
         layer = fill(false, length(sources))
         for r in findall(
-            i -> problem.system.regions[i].shape isa Tubular &&
+            i -> placed.regions[i].shape isa Tubular &&
                  materials[material[i]].class !== :conductor,
-            eachindex(problem.system.regions))
+            eachindex(placed.regions))
             layer[r] = true
         end
-        air = [at.y > 0 for at in problem.system.placements]
-        center = convert(T, sum(at.x for at in problem.system.placements) /
-                            length(problem.system.placements))
-        scale = convert(T, minimum(design -> far(design.outer), problem.system.designs))
         return validate(new{T, typeof(problem)}(
-            problem, materials, material, terminal, construction, layer, air, center,
-            scale))
+            LineParametersProblem{T}(placed, problem.earth, problem.temperature,
+                problem.frequencies),
+            materials, material, terminal, construction, layer, [p.y > 0 for p in at], o,
+            minimum(R)))
     end
 end
 
 """
 $(TYPEDSIGNATURES)
 
-Check the regions' conductivity and the cables' contact with the ground surface.
+Check the conductivity of the conductive regions.
 
 # Arguments
 
@@ -178,10 +205,8 @@ Check the regions' conductivity and the cables' contact with the ground surface.
 
 - Throws `DomainError` when a conductive region's conductivity \\[S/m\\] at the reference
   temperature is not finite and positive.
-- Throws `DomainError` when a cable's outer circle touches the ground surface.
 
-The error for a cable contains its index, and the error for a conductive region also its
-tag.
+The error contains the index of the cable and the tag of the region.
 """
 function validate(model::FieldModel)
     offset = 0
@@ -194,10 +219,6 @@ function validate(model::FieldModel)
                     "($(design.id)) must have finite positive conductivity"))
             end
         end
-        at = model.problem.system.placements[k]
-        R = far(design.outer)
-        abs(at.y) == R && throw(DomainError(at.y,
-            "cable $k ($(design.id)) touches the ground surface at outer radius $R m"))
         offset += length(design.regions)
     end
     return model
