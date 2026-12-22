@@ -533,6 +533,9 @@ and ``\min(w, h_\square)/2`` for a rectangular strand. A sector of radii ``r_i``
 and angle ``\varphi`` has the size of the rectangle of width ``r_o - r_i`` and height
 ``\varphi (r_o + r_i)/2``.
 
+A strand is a conductive region of a conductor that has several conductive regions. Every
+other region is laid alone.
+
 An ellipse has the size ``m_h r/5`` laid alone and ``m_h r`` as a strand, where ``r`` is
 half its distance across. A polygon or arc polygon has the size ``m_h d/5`` laid alone and
 ``m_h d/2`` as a strand, where ``d`` is its distance across. A layer around another outline has
@@ -613,11 +616,11 @@ piece.
 
 A point of the geometry divides a circle where an arc of another circle touches or crosses it,
 and each such point is a node of the mesh. Where an outline draws only a part of a circle, as
-that of a round wire pressed by its group, the rest of the circle divides no other one.
+that of a round wire pressed into a sector, the rest of the circle divides no other one.
 
 Ellipses have no strips.
 
-A round wire pressed by its group into a sector or another outline has the width and the
+A round wire pressed into a sector or another outline has the width and the
 sizes of the round wire before pressing. Its outline has corners and shares faces with the wires
 beside it. Gmsh cannot extrude the graded layer from such an outline, and strips do not
 fit its short faces. When its width ``w`` exceeds ``\delta``, the size inside it grows
@@ -787,7 +790,7 @@ Build the system and compute its line parameters:
 using LineCableModels, Gmsh
 copper = Material(:conductor, 1.7241e-8, 1, 0.999994, 20, 0.00393) # [Ω·m], [°C], [1/°C]
 wire = build(CableDesign, "bare_wire",
-    Terminal(:core, Region(:core_metal, Circular(0.0425), copper))) # [m]
+    Terminal(:core, CablePart(:core_metal, Circular(0.0425), copper))) # [m]
 system = build(CableSystem, [wire, wire], [Placement(0.0, -1.0), Placement(1.0, -1.0)];
     connections = [[:core => 1], [:core => 2]], id = "two_bare_wires", line_length = 1.0)
 frequencies = (10.0 .^ range(-1, 7; length = 101))[[1, 51, 101]] # [Hz]

@@ -52,7 +52,6 @@ DataModel.AbstractLayoutPattern
 DataModel.AbstractPrimitive
 DataModel.AbstractShape
 DataModel.ArcPolygon
-DataModel.Assembly
 DataModel.CONDUCTOR
 DataModel.CableData
 DataModel.CableDesign
@@ -63,19 +62,15 @@ DataModel.CircularPattern
 DataModel.Elliptic
 DataModel.Enclosure
 DataModel.Group
-DataModel.Helix
 DataModel.LayAngle
 DataModel.LayRatio
 DataModel.LinearPattern
-DataModel.Offset
-DataModel.Packing
+DataModel.PackedShape
 DataModel.PerforatedShape
 DataModel.Pitch
 DataModel.Polygonal
 DataModel.PowerDiagram
 DataModel.Rectangular
-DataModel.Region
-DataModel.Repeat
 DataModel.SectorShaped
 DataModel.Stack
 DataModel.Terminal
@@ -91,9 +86,12 @@ DataModel.equivalent_tubular
 DataModel.filler
 DataModel.flat
 DataModel.gmr
+DataModel.helical
 DataModel.insulation
 DataModel.jacket
+DataModel.offset
 DataModel.overlength
+DataModel.pack
 DataModel.pitch
 DataModel.placements
 DataModel.r_ex
@@ -199,7 +197,6 @@ LineCableModels.AbstractLayoutPattern
 LineCableModels.AbstractPrimitive
 LineCableModels.AbstractShape
 LineCableModels.ArcPolygon
-LineCableModels.Assembly
 LineCableModels.BaseGeometry
 LineCableModels.BundleReduction
 LineCableModels.CableData
@@ -222,7 +219,6 @@ LineCableModels.FEM
 LineCableModels.FormulationOptions
 LineCableModels.GmshBackend
 LineCableModels.Group
-LineCableModels.Helix
 LineCableModels.KronReduction
 LineCableModels.LCMBackend
 LineCableModels.LayAngle
@@ -232,8 +228,7 @@ LineCableModels.LineParametersProblem
 LineCableModels.LinearPattern
 LineCableModels.Material
 LineCableModels.Materials
-LineCableModels.Offset
-LineCableModels.Packing
+LineCableModels.PackedShape
 LineCableModels.PerforatedShape
 LineCableModels.Pitch
 LineCableModels.Placement
@@ -241,8 +236,6 @@ LineCableModels.Polygonal
 LineCableModels.PowerDiagram
 LineCableModels.PropagationParameters
 LineCableModels.Rectangular
-LineCableModels.Region
-LineCableModels.Repeat
 LineCableModels.SectorShaped
 LineCableModels.SommerfeldIntegral
 LineCableModels.Stack
@@ -269,6 +262,7 @@ LineCableModels.factorize!
 LineCableModels.far
 LineCableModels.filler
 LineCableModels.flat
+LineCableModels.helical
 LineCableModels.homogeneous
 LineCableModels.impedance!
 LineCableModels.initialize_buffers
@@ -279,7 +273,9 @@ LineCableModels.jacket
 LineCableModels.material
 LineCableModels.meshreport
 LineCableModels.nominal
+LineCableModels.offset
 LineCableModels.overlength
+LineCableModels.pack
 LineCableModels.perimeter
 LineCableModels.pitch
 LineCableModels.placements

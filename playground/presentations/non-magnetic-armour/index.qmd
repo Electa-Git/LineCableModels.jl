@@ -275,12 +275,13 @@ has no voltage along it. Bonded at one end, it has no current, and $I_s = 0$.
 [The cores, their sheaths and the armour]{.lcm-panel-title}
 
 ```{.julia .lcm-cell autorun="true"}
-phase(k) = Stack(
-    Terminal(Symbol(:core_, k), core(aluminium; r = params.rc)),
-    insulation(xlpe; t = 25.9e-3),
-    bedding(tape; t = 0.8e-3),
-    Terminal(Symbol(:sheath_, k), sheath(lead; t = params.ts)),
-    jacket(pe; t = 2.5e-3))
+function phase(k)
+    conductor = Terminal(Symbol(:core_, k), core(aluminium; r = params.rc))
+    main = insulation(conductor, xlpe; t = 25.9e-3)
+    swelling = bedding(main, tape; t = 0.8e-3)
+    cover = Terminal(Symbol(:sheath_, k), sheath(swelling, lead; t = params.ts))
+    return Stack(conductor, main, swelling, cover, jacket(cover, pe; t = 2.5e-3))
+end
 c = params.s / sqrt(3) # [m], the cores touch
 # The wires as a tube of the permeability μₜ across them that conducts no current along the cable:
 # its resistivity of 1e6 Ω·m makes it the pipe whose interior the engine solves.
@@ -296,7 +297,7 @@ function cable(μₜ; df = params.df, N = params.N)
         end
         bedding(pp; t = g, tag = :armour_fill)
         @terminal :armour begin
-            Region(:armour, Offset(t), Material(:conductor, 1.0e6, 1.0, μₜ, 20.0, 0.0))
+            sheath(Material(:conductor, 1.0e6, 1.0, μₜ, 20.0, 0.0); t, tag = :armour)
         end
         bedding(pp; t = g, tag = :armour_fill)
         jacket(pp; t = 4.0e-3)

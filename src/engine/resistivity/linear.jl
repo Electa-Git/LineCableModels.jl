@@ -38,7 +38,7 @@ domain(::Formula{:linear}) = (Δθ = 0.0 .. 150.0,)
 # The factor 1 + α (θ − T0) of each conductor at the operating temperature is positive and
 # finite.
 function validate(problem::LineParametersProblem, formula::Formula{:linear})
-    materials = (region.source.material for region in problem.system.regions)
+    materials = (region.material for region in problem.system.regions)
     factors = [1 + material.alpha * (problem.temperature - material.T0)
                for material in materials
                if material isa Material{eltype(problem.system), :conductor}]

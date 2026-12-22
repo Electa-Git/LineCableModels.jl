@@ -60,11 +60,11 @@ end
     end
 end
 
-# An offset declares a layer around a cross-section, and the layer has two outlines. The
+# `offset` returns the layer around a cross-section, and the layer has two outlines. The
 # inner one is the outline of the cross-section inside it. The outer one is the parallel of
 # that outline at the thickness. Each point of an outline of the layer lies on its curve,
-# whatever method resolves the layer. Each point of the curve lies on the outline. The
-# distance across the layer is its thickness.
+# whatever method of `offset` returns the layer. Each point of the curve lies on the
+# outline. The distance across the layer is its thickness.
 #
 # A placement moves a point to the origin. The distance between the point and a path is
 # then the least `distance` of the curves of the path. Every point lies within 0.05 m of
@@ -75,7 +75,7 @@ end
         t in (1.0e-4, 7.0e-4)
 
         outline = Contour(boundary(shape))
-        layer = Contour(LineCableModels.resolve(shape, Offset(t)))
+        layer = Contour(offset(shape, t))
         @test length(layer.paths[2:end]) == 1
         for (drawn, expected) in ((first(layer.paths), first(parallel(outline, t).paths)),
             (only(layer.paths[2:end]), first(outline.paths)))
@@ -86,7 +86,7 @@ end
                 for p in (curve(s) for curve in path for s in 0:(1 / 8):1)) <= bound
             end
         end
-        @test dimension(LineCableModels.resolve(shape, Offset(t))) ≈ t atol = bound
+        @test dimension(offset(shape, t)) ≈ t atol = bound
     end
 end
 

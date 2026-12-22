@@ -15,11 +15,11 @@
             @terminal :core begin
                 core(copper; r = 0.0425)
             end
-            insulation(polymer; t = 1.0e-3)
+            insulation(below, polymer; t = 1.0e-3)
         end
         @test [(row.name, row.regions) for row in bare.terminals] == [(:core, [1])]
         @test r_ex(bare.outer) == 0.0425
-        @test [(placed.source.tag, placed.source.material) for placed in insulated.regions] ==
+        @test [(placed.tag, placed.material) for placed in insulated.regions] ==
               [(:core, copper), (:insulation, polymer)]
         @test [(row.name, row.regions) for row in insulated.terminals] == [(:core, [1])]
         @test r_ex(insulated.outer) ≈ 0.0435
@@ -31,40 +31,40 @@
             design = @design "coaxial" begin
                 @terminal :core begin
                     core(copper; r = 1.5e-3)
-                    stranded(copper; shape = strand, n = (6, 12, 18), lay = LayRatio(12),
+                    stranded(
+                        below, copper; shape = strand, n = (6, 12, 18), lay = LayRatio(12),
                         boundary = Tubular(1.5e-3, 10.5e-3), fill = air)
                 end
-                screen(semicon; t = 1.0e-3)
-                insulation(polymer; t = 8.0e-3)
-                screen(semicon; t = 1.0e-3)
+                screen(below, semicon; t = 1.0e-3)
+                insulation(below, polymer; t = 8.0e-3)
+                screen(below, semicon; t = 1.0e-3)
                 @terminal :sheath begin
-                    sheath(copper; t = 1.0e-3)
+                    sheath(below, copper; t = 1.0e-3)
                 end
-                bedding(polymer; t = 3.0e-3)
+                bedding(below, polymer; t = 3.0e-3)
                 @terminal :armour begin
-                    wires(steel; shape = Circular(2.0e-3), n = 40, lay = LayRatio(10),
+                    wires(
+                        below, steel; shape = Circular(2.0e-3), n = 40, lay = LayRatio(10),
                         fill = air, tag = :armor)
                 end
-                jacket(polymer; t = 4.0e-3)
+                jacket(below, polymer; t = 4.0e-3)
             end
             # The reference cable declares its central wire inside the fill of its core, with
             # the radii of its courses and its sheath.
             reference = first(Dict(REFERENCES)[case].system.designs)
 
-            @test [placed.source.material for placed in design.regions] ==
-                  [placed.source.material for placed in reference.regions]
+            @test [placed.material for placed in design.regions] ==
+                  [placed.material for placed in reference.regions]
             @test all(isapprox(f(a.shape), f(b.shape); rtol = 1.0e-12, atol = 1.0e-15)
             for (a, b) in zip(design.regions, reference.regions)
             for f in (area, far, distance, shape -> real(centroid(shape)),
                 shape -> imag(centroid(shape))))
-            @test [placed.source.tag
+            @test [placed.tag
                    for placed in design.regions
                    if placed.shape isa LineCableModels.PerforatedShape] ==
                   [:stranded_fill, :armor_fill]
-            @test [(row.name, row.scope, row.regions) for row in design.terminals] ==
-                  [(row.name, row.scope, row.regions) for row in reference.terminals]
-            @test [row.copies for row in design.repeats] ==
-                  [row.copies for row in reference.repeats]
+            @test [(row.name, row.regions) for row in design.terminals] ==
+                  [(row.name, row.regions) for row in reference.terminals]
 
             input, expected = CableData(design), CableData(reference)
             @test all(isapprox(getfield(a, name), getfield(b, name);
@@ -84,23 +84,39 @@
     end
 
     @testset "a tape, a course of wires and the formations of cables" begin
-        @test tape(copper; w = 10.0e-3, t = 0.1e-3, lay = LayRatio(10)) ==
-              Group(Region(:tape_fill, Offset(0.1e-3), Material(:insulator, Inf)),
-            Repeat(CircularPattern(1; r = Offset(0), lay = Helix(LayRatio(10))),
-                Region(:tape, Rectangular(10.0e-3, 0.1e-3), copper)))
-        @test tape(semicon; w = 23.0e-3, t = 0.5e-3, n = 2, lay = LayRatio(10)) ==
-              Group(Region(:tape_fill, Offset(0.5e-3), Material(:insulator, Inf)),
-            Repeat(CircularPattern(2; r = Offset(0), lay = Helix(LayRatio(10))),
-                Region(:tape, Rectangular(23.0e-3, 0.5e-3), semicon)))
-        @test wires(copper; shape = Circular(1.0e-3), n = 12, lay = LayRatio(8)) ==
-              Group(Region(:wires_fill, Offset(2.0e-3), Material(:insulator, Inf)),
-            Repeat(CircularPattern(12; r = Offset(0), lay = Helix(LayRatio(8))),
-                Region(:wires, Circular(1.0e-3), copper)))
+        # A tape and a course of wires on a rod of 10 mm. The strips lie at the mean radius
+        # of their layer, and the wires one radius from the rod. Each is on its helix.
+        rod = Circular(10.0e-3)
+        @test tape(rod, copper; w = 10.0e-3, t = 0.1e-3, lay = LayRatio(10)) ==
+              Group(
+            :tape_fill, Tubular(10.0e-3, 10.0e-3 + 0.1e-3), Material(:insulator, Inf),
+            helical.(
+                repeat(CablePart(:tape, Rectangular(10.0e-3, 0.1e-3), copper),
+                    CircularPattern(1; r = 10.0e-3 + 0.1e-3 / 2)), LayRatio(10), 10.0e-3 +
+                                                                                 0.1e-3 / 2))
+        @test tape(rod, semicon; w = 23.0e-3, t = 0.5e-3, n = 2, lay = LayRatio(10)) ==
+              Group(
+            :tape_fill, Tubular(10.0e-3, 10.0e-3 + 0.5e-3), Material(:insulator, Inf),
+            helical.(
+                repeat(CablePart(:tape, Rectangular(23.0e-3, 0.5e-3), semicon),
+                    CircularPattern(2; r = 10.0e-3 + 0.5e-3 / 2)), LayRatio(10), 10.0e-3 +
+                                                                                 0.5e-3 / 2))
+        @test wires(rod, copper; shape = Circular(1.0e-3), n = 12, lay = LayRatio(8)) ==
+              Group(
+            :wires_fill, Tubular(10.0e-3, 10.0e-3 + 2.0e-3), Material(:insulator, Inf),
+            helical.(
+                repeat(CablePart(:wires, Circular(1.0e-3), copper),
+                    CircularPattern(12; r = 10.0e-3 + 1.0e-3)), LayRatio(8), 10.0e-3 +
+                                                                             1.0e-3))
+        # A builder of a layer takes a part as it takes its outline.
+        @test insulation(CablePart(:rod, rod, copper), polymer; t = 1.0e-3) ==
+              insulation(rod, polymer; t = 1.0e-3) ==
+              CablePart(:insulation, Tubular(10.0e-3, 10.0e-3 + 1.0e-3), polymer)
         wire = @design "insulated_wire" begin
             @terminal :core begin
                 core(copper; r = 0.0425)
             end
-            insulation(polymer; t = 1.0e-3)
+            insulation(below, polymer; t = 1.0e-3)
         end
         R = r_ex(wire.outer)
         formation = trefoil(wire; spacing = 2R, at = Placement(0.0, -1.0))
@@ -126,43 +142,15 @@
     @testset "the courses of a stranded conductor lie on the part inside it" begin
         oil = Material(:insulator, 1.0e12, 2.2)
         wire = Circular(1.5e-3)
-        # A course of one wire with no part inside it is the wire on the center. The same
-        # conductor with its central wire declared before its courses has the same coaxial
-        # input.
+        # A course of one wire with no part inside it is the wire on the center.
         centered = @design "centered" begin
             @terminal :core begin
                 stranded(copper; shape = wire, n = (1, 6, 12, 18), lay = LayRatio(12),
                     boundary = Circular(10.5e-3), fill = air)
-                insulation(polymer; t = 8.0e-3)
             end
+            insulation(below, polymer; t = 8.0e-3)
         end
         @test centroid(first(centered.regions).shape) == 0.0
-        composed = @design "composed" begin
-            @terminal :core begin
-                core(copper; r = 1.5e-3)
-                stranded(copper; shape = wire, n = (6, 12, 18), lay = LayRatio(12),
-                    boundary = Tubular(1.5e-3, 10.5e-3), fill = air)
-                insulation(polymer; t = 8.0e-3)
-            end
-        end
-        input, expected = CableData(centered), CableData(composed)
-        @test first(dielectrics(input)).r_ex ≈ first(dielectrics(expected)).r_ex rtol = 1.0e-12
-        a, b = only(conductors(input)), only(conductors(expected))
-        @test all(isapprox(f(a), f(b); rtol = 1.0e-12)
-        for f in (row -> row.r_ex, row -> row.material.rho, row -> row.material.mu_r,
-            row -> row.turns, row -> row.flux, row -> row.linkage))
-        # Courses around a filler have no wire on the center.
-        hollow = @design "hollow" begin
-            Region(:duct, Circular(6.0e-3), oil)
-            @terminal :core begin
-                stranded(copper; shape = wire, n = (12, 18), lay = LayRatio(12),
-                    boundary = Tubular(6.0e-3, 12.0e-3), fill = oil)
-            end
-            insulation(polymer; t = 8.0e-3)
-        end
-        input = CableData(hollow)
-        @test [only(conductors(input)).r_in, only(conductors(input)).r_ex] ≈
-              [6.0e-3, 12.0e-3]
         # The wires of a first course of three touch each other about the center.
         r = 1.5e-3 / sinpi(1 / 3)
         three = build(CableDesign, "three",
@@ -175,6 +163,34 @@
             Terminal(:core,
                 stranded(copper; shape = Rectangular(3.0e-3, 3.0e-3), n = (6,),
                     lay = LayRatio(12), boundary = Circular(4.5e-3))))
+        # The same conductor with its central wire declared before its courses has the same
+        # coaxial input.
+        composed = @design "composed" begin
+            @terminal :core begin
+                core(copper; r = 1.5e-3)
+                stranded(below, copper; shape = wire, n = (6, 12, 18), lay = LayRatio(12),
+                    boundary = Tubular(1.5e-3, 10.5e-3), fill = air)
+            end
+            insulation(below, polymer; t = 8.0e-3)
+        end
+        input, expected = CableData(centered), CableData(composed)
+        @test first(dielectrics(input)).r_ex ≈ first(dielectrics(expected)).r_ex rtol = 1.0e-12
+        a, b = only(conductors(input)), only(conductors(expected))
+        @test all(isapprox(f(a), f(b); rtol = 1.0e-12)
+        for f in (row -> row.r_ex, row -> row.material.rho, row -> row.material.mu_r,
+            row -> row.turns, row -> row.flux, row -> row.linkage))
+        # Courses around a filler have no wire on the center.
+        hollow = @design "hollow" begin
+            CablePart(:duct, Circular(6.0e-3), oil)
+            @terminal :core begin
+                stranded(below, copper; shape = wire, n = (12, 18), lay = LayRatio(12),
+                    boundary = Tubular(6.0e-3, 12.0e-3), fill = oil)
+            end
+            insulation(below, polymer; t = 8.0e-3)
+        end
+        input = CableData(hollow)
+        @test [only(conductors(input)).r_in, only(conductors(input)).r_ex] ≈
+              [6.0e-3, 12.0e-3]
     end
 
     @testset "a course declared by its lay ratio, its lay length or its lay angle" begin
@@ -186,9 +202,10 @@
                 @terminal :core begin
                     core(copper; r = 1.0e-3)
                 end
-                insulation(polymer; t = 1.0e-3)
+                insulation(below, polymer; t = 1.0e-3)
                 @terminal :screen begin
-                    wires(copper; shape = Circular(0.5e-3), n = 12, lay, tag = :screen)
+                    wires(
+                        below, copper; shape = Circular(0.5e-3), n = 12, lay, tag = :screen)
                 end
             end
             return CableData(design)
@@ -202,16 +219,31 @@
 
     @testset "a tube around a filler, a sector and a pipe" begin
         oil = Material(:insulator, 1.0e12, 2.2)
-        @test solid(copper; shape = Offset(5.0e-3)) == Region(:core, Offset(5.0e-3), copper)
-        @test filler(oil; shape = Circular(5.0e-3)) ==
-              Region(:filler, Circular(5.0e-3), oil)
+        bore = filler(oil; shape = Circular(5.0e-3))
+        @test bore == CablePart(:filler, Circular(5.0e-3), oil)
+        @test solid(copper; shape = offset(bore, 5.0e-3)) ==
+              CablePart(:core, Tubular(5.0e-3, 10.0e-3), copper)
+        # In a block, a conductive layer around the part before it is a sheath under the tag
+        # of its conductor.
         hollow = @design "hollow" begin
             filler(oil; shape = Circular(5.0e-3))
             @terminal :core begin
-                solid(copper; shape = Offset(5.0e-3))
-                insulation(polymer; t = 8.0e-3)
+                sheath(below, copper; t = 5.0e-3, tag = :core)
             end
+            insulation(below, polymer; t = 8.0e-3)
         end
+        @test hollow.regions[2] == solid(copper; shape = offset(bore, 5.0e-3))
+        # A filler between two parts has its own shape, and the layer after it lies around it.
+        gap = @design "gap" begin
+            @terminal :core begin
+                solid(copper; shape = Circular(4.0e-3))
+            end
+            filler(oil; shape = Tubular(4.0e-3, 5.0e-3))
+            insulation(below, polymer; t = 1.0e-3)
+        end
+        @test [(placed.tag, placed.shape) for placed in gap.regions] == [
+            (:core, Circular(4.0e-3)), (:filler, Tubular(4.0e-3, 5.0e-3)),
+            (:insulation, Tubular(5.0e-3, 6.0e-3))]
         input = CableData(hollow)
         @test [only(conductors(input)).r_in, only(conductors(input)).r_ex] ≈
               [5.0e-3, 10.0e-3]
@@ -229,9 +261,9 @@
         single = @design "insulated_sector" begin
             @terminal :core begin
                 solid(aluminum; shape = sector)
-                insulation(pvc; t, tag = :core_insulation)
             end
-            jacket(pvc; t = 3.0e-3)
+            insulation(below, pvc; t, tag = :core_insulation)
+            jacket(below, pvc; t = 3.0e-3)
         end
         reference = designs["one_insulated_sector"]
         @test single.regions == reference.regions
@@ -243,38 +275,51 @@
         pipe_steel = Material(:conductor, 7.0e-8, 1, 10, 20, 0.0045)
         at = Placement(2 * 28.0e-3 / sqrt(3), 0.0)
         function round_core(name)
-            return Assembly(
-                Terminal(name, solid(pipe_aluminum; shape = Circular(19.5e-3, at), tag = name)),
-                insulation(xlpe; t = 8.5e-3, tag = Symbol(name, :_insulation)))
+            conductor = Terminal(name,
+                solid(pipe_aluminum; shape = Circular(19.5e-3, at), tag = name))
+            return Stack(conductor,
+                insulation(conductor, xlpe; t = 8.5e-3, tag = Symbol(name, :_insulation)))
         end
         pipe = @design "pipe_type_3x1000" begin
             duct(xlpe; shape = Circular(62.0e-3), tag = :filler,
-                components = (@at(round_core(:a), (0.0, 0.0, 0.0)),
+                components = [@at(round_core(:a), (0.0, 0.0, 0.0)),
                     @at(round_core(:b), (0.0, 0.0, 2π / 3)),
-                    @at(round_core(:c), (0.0, 0.0, 4π / 3))))
-            Terminal(:pipe, sheath(pipe_steel; t = 3.0e-3, tag = :pipe))
-            jacket(pe; t = 5.0e-3)
+                    @at(round_core(:c), (0.0, 0.0, 4π / 3))])
+            @terminal :pipe begin
+                sheath(below, pipe_steel; t = 3.0e-3, tag = :pipe)
+            end
+            jacket(below, pe; t = 5.0e-3)
         end
         reference = designs["three_cores_steel_pipe"]
-        @test pipe.tree == reference.tree
         @test pipe.regions == reference.regions
         @test pipe.terminals == reference.terminals
+        # Outside a block, a builder of a layer takes the part inside it first. The terminal
+        # of the pipe is then declared around its one region, as the reference declares it.
+        bundle = duct(xlpe; shape = Circular(62.0e-3), tag = :filler,
+            components = [@at(round_core(:a), (0.0, 0.0, 0.0)),
+                @at(round_core(:b), (0.0, 0.0, 2π / 3)),
+                @at(round_core(:c), (0.0, 0.0, 4π / 3))])
+        shell = Terminal(:pipe, sheath(bundle, pipe_steel; t = 3.0e-3, tag = :pipe))
+        plain = build(CableDesign, "pipe_type_3x1000", bundle, shell,
+            jacket(shell, pe; t = 5.0e-3))
+        @test plain.tree == reference.tree
+        @test CableData(pipe) == CableData(plain)
     end
 
     @testset "equal cores under a name each, and a rope" begin
         # The cores on a circle are conductors of their own, each with its insulation.
-        member = @terminal :core begin
-            core(copper; r = 5.0e-3)
-            insulation(polymer; t = 3.0e-3)
-        end
+        wire = core(copper; r = 5.0e-3)
+        phase(name) = Stack(Terminal(name, wire), insulation(wire, polymer; t = 3.0e-3))
         r = 9.3e-3
-        trio = cores(member; r, names = (:a, :b, :c))
-        @test trio[1] == (Placement(r, 0.0, 0.0) => Terminal(:a, member.part))
-        @test [first(pair).φ for pair in trio] ≈ [0, 2π / 3, 4π / 3]
-        @test [last(pair).name for pair in trio] == [:a, :b, :c]
+        trio = cores(phase.((:a, :b, :c)); r)
+        @test trio[1] == LineCableModels.resolve(Placement(r, 0.0, 0.0), phase(:a))
+        @test [centroid(boundary(member)) for member in trio] ≈
+              r .* cis.([0, 2π / 3, 4π / 3])
+        @test [first(member.items).part.shape.at.φ for member in trio] ≈ [0, 2π / 3, 4π / 3]
+        @test [first(member.items).name for member in trio] == [:a, :b, :c]
         design = @design "three_cores" begin
             duct(polymer; shape = Circular(20.0e-3), components = trio)
-            jacket(polymer; t = 2.0e-3)
+            jacket(below, polymer; t = 2.0e-3)
         end
         @test [(row.name, length(row.regions)) for row in design.terminals] ==
               [(:a, 1), (:b, 1), (:c, 1)]
@@ -283,12 +328,12 @@
             boundary = Circular(4.5e-3))
         laid = rope(strand; n = (1, 6), lay = LayRatio(14), boundary = Circular(13.5e-3))
         @test laid ==
-              Group(Region(:rope_fill, Circular(13.5e-3), Material(:insulator, Inf)),
-            Stack(
-                Repeat(CircularPattern(1; r = Offset(0), lay = Helix(LayRatio(14))), strand),
-                Repeat(CircularPattern(6; r = Offset(0), lay = Helix(LayRatio(14))), strand)))
-        roped = build(CableDesign, "rope", Terminal(:core, laid),
-            Region(:insulation, Offset(4.0e-3), polymer))
+              Group(:rope_fill, Circular(13.5e-3), Material(:insulator, Inf),
+            [strand;
+             helical.(repeat(strand, CircularPattern(6; r = 9.0e-3)), LayRatio(14), 9.0e-3)])
+        conductor = Terminal(:core, laid)
+        roped = build(CableDesign, "rope", conductor,
+            CablePart(:insulation, offset(conductor, 4.0e-3), polymer))
         @test only(roped.terminals).name == :core
         @test length(only(roped.terminals).regions) == 49
         @test r_ex(roped.outer) ≈ 17.5e-3
@@ -298,8 +343,8 @@
         wire = @design "insulated_wire" begin
             @terminal :core begin
                 core(copper; r = 0.0425)
-                insulation(polymer; t = 1.0e-3)
             end
+            insulation(below, polymer; t = 1.0e-3)
         end
         system = @system "pair" line_length = 1000.0 begin
             @at wire (0.0, -1.0) core = 1
@@ -319,12 +364,12 @@
             @terminal :core begin
                 core(copper; r = 1.0e-3)
             end
-            insulation(polymer; t = 1.0e-3)
+            insulation(below, polymer; t = 1.0e-3)
             @terminal :screen begin
-                tape(copper; w = 2.0e-3, t = 0.1e-3, lay = LayRatio(10))
+                tape(below, copper; w = 2.0e-3, t = 0.1e-3, lay = LayRatio(10))
             end
         end
-        @test [placed.source.tag
+        @test [placed.tag
                for placed in taped.regions
                if placed.shape isa LineCableModels.PerforatedShape] == [:tape_fill]
         input = CableData(taped)
@@ -332,50 +377,56 @@
               [2.0e-3, 2.1e-3]
         # A strip as wide as the turn of its course covers the course: its fill is empty.
         R, t = 2.0e-3, 0.5e-3
-        full = build(CableDesign, "full_turn", Region(:center, Circular(R), polymer),
+        center = CablePart(:center, Circular(R), polymer)
+        full = build(CableDesign, "full_turn", center,
             Terminal(:screen,
-                tape(copper; w = 2π * (R + t / 2), t, lay = LayRatio(12), fill = polymer)))
-        fill = only(placed.shape
+                tape(center, copper; w = 2π * (R + t / 2), t, lay = LayRatio(12),
+                    fill = polymer)))
+        gap = only(placed.shape
         for placed in full.regions
         if placed.shape isa LineCableModels.PerforatedShape)
-        @test area(fill) ≈ 0 atol = 1.0e-20
+        @test area(gap) ≈ 0 atol = 1.0e-20
+        # A strand is the group of its wires: the wire on the center, and each course on the
+        # course inside it, with its lay and the angle of its first wire.
         conductor = stranded(copper; shape = Circular(1.5e-3), n = (1, 6, 12),
             lay = (LayRatio(10), LayRatio(10), LayRatio(12)), boundary = Circular(7.5e-3),
             start_angle = (0, 0, π / 12))
-        @test conductor.contents isa Packing
-        @test (conductor.fill, conductor.contents.part.items) ==
-              (Region(:stranded_fill, Circular(7.5e-3), Material(:insulator, Inf)),
-            [
-                Repeat(CircularPattern(1; r = Offset(0), lay = Helix(LayRatio(10))),
-                    Region(:stranded, Circular(1.5e-3), copper)),
-                Repeat(CircularPattern(6; r = Offset(0), lay = Helix(LayRatio(10))),
-                    Region(:stranded, Circular(1.5e-3), copper)),
-                Repeat(
-                    CircularPattern(12; r = Offset(0), start_angle = π / 12, lay = Helix(LayRatio(12))),
-                    Region(:stranded, Circular(1.5e-3), copper))])
+        wire = CablePart(:stranded, Circular(1.5e-3), copper)
+        @test conductor ==
+              Group(:stranded_fill, Circular(7.5e-3), Material(:insulator, Inf),
+            [wire;
+             helical.(repeat(wire, CircularPattern(6; r = 3.0e-3)), LayRatio(10), 3.0e-3);
+             helical.(repeat(wire, CircularPattern(12; r = 6.0e-3, start_angle = π / 12)),
+                 LayRatio(12), 6.0e-3)])
     end
 
     @testset "the terminal of a conductor stands around its group" begin
-        # A group is the primitives of one conductor, and it contains no terminal. The
-        # copies of a part with a terminal are sub-cables, which an enclosure contains.
-        pair = Group(Region(:fill, Circular(10.0e-3), air),
-            Stack(Region(:a, Circular(1.0e-3), copper),
-                Repeat(CircularPattern(6; r = Offset(0)),
-                    Terminal(:b, Region(:b, Circular(1.0e-3), copper)))))
-        @test_throws "ArgumentError: the group :fill contains the terminal :b" build(
-            CableDesign, "pair", Terminal(:a, pair))
+        # A terminal is the parts of one conductor, and it contains no terminal. The copies
+        # of a part with a terminal are cables of their own, which a group contains beside a
+        # conductor under its terminal.
+        around = repeat(Terminal(:b, CablePart(:b, Circular(1.0e-3), copper)),
+            CircularPattern(6, Circular(1.0e-3), Circular(1.0e-3)))
+        pair = Enclosure(:fill, Circular(10.0e-3), air,
+            [CablePart(:a, Circular(1.0e-3), copper); around])
+        @test_throws "ArgumentError: the terminal :a contains the terminal :b" Terminal(:a, pair)
+        cables = build(CableDesign, "pair",
+            Enclosure(:fill, Circular(10.0e-3), air,
+                [Terminal(:a, CablePart(:a, Circular(1.0e-3), copper)); around]))
+        @test [(row.name, row.regions) for row in cables.terminals] ==
+              [(name, [k]) for (k, name) in enumerate([:a; fill(:b, 6)])]
         # The group of each builder inside one terminal. The wires and the tape lie on a core.
         strand = stranded(copper; shape = Circular(1.5e-3), n = (1, 6), lay = LayRatio(12),
             boundary = Circular(4.5e-3))
+        wire = core(copper; r = 2.0e-3)
         for (id, part) in (("stranded", strand),
             ("rope",
                 rope(strand; n = (1, 6), lay = LayRatio(14), boundary = Circular(13.5e-3))),
             ("wires",
-                Stack(core(copper; r = 2.0e-3),
-                    wires(copper; shape = Circular(0.5e-3), n = 12, lay = LayRatio(10)))),
+                Stack(wire,
+                    wires(
+                        wire, copper; shape = Circular(0.5e-3), n = 12, lay = LayRatio(10)))),
             ("tape",
-                Stack(core(copper; r = 2.0e-3),
-                    tape(copper; w = 2.0e-3, t = 0.1e-3, lay = LayRatio(10)))))
+                Stack(wire, tape(wire, copper; w = 2.0e-3, t = 0.1e-3, lay = LayRatio(10)))))
             design = build(CableDesign, id, Terminal(:core, part))
             @test design isa CableDesign
             @test unique(row.name for row in design.terminals) == [:core]
@@ -386,45 +437,51 @@
         aluminum = Material(:conductor, 2.8264e-8, 1, 1, 20, 0.00429)
         pvc = Material(:insulator, Inf, 8.0)
 
-        # @duct in a @design block, against the plain enclosure of the three sectors.
+        # @duct in a @design block, against the plain group of the three sectors.
         span, t = deg2rad(119.0), 1.1e-3
         sector = SectorShaped(0, 10.24e-3, span, t / sind(60), 1.02e-3, Placement(0, 0))
-        insulated(name) = Stack(Terminal(name, Region(name, sector, aluminum)),
-            Region(Symbol(name, :_insulation), Offset(t), pvc))
-        plain = build(CableDesign, "three_sectors",
-            Enclosure(Region(:filler, Circular(13.57e-3), pvc),
-                (Placement(0.0, 0.0, 0.0) => insulated(:a),
-                    Placement(0.0, 0.0, 2π / 3) => insulated(:b),
-                    Placement(0.0, 0.0, 4π / 3) => insulated(:c))),
-            Region(:jacket, Offset(2.1e-3), pvc))
+        function insulated(name)
+            conductor = Terminal(name, CablePart(name, sector, aluminum))
+            return Stack(conductor,
+                CablePart(Symbol(name, :_insulation), offset(conductor, t), pvc))
+        end
+        bundle = Enclosure(:filler, Circular(13.57e-3), pvc,
+            [LineCableModels.resolve(Placement(0.0, 0.0, 0.0), insulated(:a)),
+                LineCableModels.resolve(Placement(0.0, 0.0, 2π / 3), insulated(:b)),
+                LineCableModels.resolve(Placement(0.0, 0.0, 4π / 3), insulated(:c))])
+        plain = build(CableDesign, "three_sectors", bundle,
+            CablePart(:jacket, offset(bundle, 2.1e-3), pvc))
         block = @design "three_sectors" begin
             @duct pvc shape=Circular(13.57e-3) tag=:filler begin
                 @at insulated(:a) (0.0, 0.0, 0.0)
                 @at insulated(:b) (0.0, 0.0, 2π / 3)
                 @at insulated(:c) (0.0, 0.0, 4π / 3)
             end
-            jacket(pvc; t = 2.1e-3)
+            jacket(below, pvc; t = 2.1e-3)
         end
+        @test block.tree == plain.tree
         @test sprint(show, MIME"text/plain"(), block) ==
               sprint(show, MIME"text/plain"(), plain)
 
         # A line of the block that gives several parts, as cores does.
-        phase = Terminal(:core, Stack(core(copper; r = 2.0e-3), insulation(polymer; t = 1.0e-3)))
+        metal = core(copper; r = 2.0e-3)
+        phase(name) = Stack(Terminal(name, metal), insulation(metal, polymer; t = 1.0e-3))
         plain = build(CableDesign, "cores",
             duct(pvc; shape = Circular(8.0e-3),
-                components = cores(phase; r = 3.6e-3, names = (:a, :b, :c))))
+                components = cores(phase.((:a, :b, :c)); r = 3.6e-3)))
         block = build(CableDesign, "cores",
             @duct pvc shape = Circular(8.0e-3) begin
-                cores(phase; r = 3.6e-3, names = (:a, :b, :c))...
+                cores(phase.((:a, :b, :c)); r = 3.6e-3)...
             end)
+        @test block.tree == plain.tree
         @test sprint(show, MIME"text/plain"(), block) ==
               sprint(show, MIME"text/plain"(), plain)
 
         # The docstring example of @duct.
         pair = @design "pair" begin
             @duct polymer shape=Circular(7.0e-3) tag=:filler begin
-                @at Terminal(:a, phase.part) (-3.5e-3, 0.0)
-                @at Terminal(:b, phase.part) (3.5e-3, 0.0)
+                @at phase(:a) (-3.5e-3, 0.0)
+                @at phase(:b) (3.5e-3, 0.0)
             end
         end
         @test r_ex(pair.outer) ≈ 7.0e-3
@@ -434,13 +491,13 @@
             @terminal :core begin
                 core(aluminum; r = 14.16e-3)
             end
-            screen(semicon; t = 0.8e-3, tag = :semicon_inner)
-            insulation(polymer; t = 8.0e-3)
-            screen(semicon; t = 0.8e-3, tag = :semicon_outer)
+            screen(below, semicon; t = 0.8e-3, tag = :semicon_inner)
+            insulation(below, polymer; t = 8.0e-3)
+            screen(below, semicon; t = 0.8e-3, tag = :semicon_outer)
             @terminal :sheath begin
-                sheath(copper; t = 0.3e-3, tag = :screen)
+                sheath(below, copper; t = 0.3e-3, tag = :screen)
             end
-            jacket(polymer; t = 2.5e-3)
+            jacket(below, polymer; t = 2.5e-3)
         end
         s = 2r_ex(cable.outer)
         plain = build(CableSystem, fill(cable, 3),

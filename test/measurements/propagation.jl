@@ -10,10 +10,10 @@ function cases(; r_wire = 0.0425, t_ins = 1.0e-3, eps_ins = 2.3, rho_cu = 1.7241
     semicon = Material(:semicon, 1000.0, 1000.0)
     steel = Material(:conductor, 1.7475e-7, 1.0, mu_steel, 20.0, 0.0045)
     air = material(kind = :insulator, rho = Inf)
-    metal = Terminal(:core, Region(:core_metal, Circular(r_wire), library_copper))
+    metal = Terminal(:core, CablePart(:core_metal, Circular(r_wire), library_copper))
     metal2 = split_wire ?
              Terminal(:core,
-        Region(:core_metal,
+        CablePart(:core_metal,
             Circular(measurement(nominal(r_wire), Measurements.uncertainty(r_wire))),
             library_copper)) : metal
     wires = [
@@ -21,9 +21,9 @@ function cases(; r_wire = 0.0425, t_ins = 1.0e-3, eps_ins = 2.3, rho_cu = 1.7241
             build(CableDesign, "bare_wire", metal2)),
         "two_insulated_wires" => (
             build(CableDesign, "insulated_wire", metal,
-                Region(:core_insulation, Offset(t_ins), insulation)),
+                CablePart(:core_insulation, offset(metal, t_ins), insulation)),
             build(CableDesign, "insulated_wire", metal2,
-                Region(:core_insulation, Offset(t_ins), insulation)))]
+                CablePart(:core_insulation, offset(metal2, t_ins), insulation)))]
     result = Pair{String, LineParametersProblem}[case => LineParametersProblem(
                                                      build(CableSystem, [a, b],
                                                          [Placement(0.0, -1.0),
@@ -33,22 +33,29 @@ function cases(; r_wire = 0.0425, t_ins = 1.0e-3, eps_ins = 2.3, rho_cu = 1.7241
                                                  for (case, (a, b)) in wires]
     for (case, strand) in (("coaxial_circular_strands", Circular(r_strand)),
         ("coaxial_rectangular_strands", Rectangular(w_strand, w_strand)))
-        courses = [Repeat(CircularPattern(n; r = 3.0e-3k, lay = Helix(LayRatio(12))),
-                       Region(Symbol(:core_strands_, k), strand, copper))
+        courses = [helical.(
+                       repeat(CablePart(Symbol(:core_strands_, k), strand, copper),
+                           CircularPattern(n; r = 3.0e-3k)),
+                       LayRatio(12), 3.0e-3k)
                    for (k, n) in enumerate((6, 12, 18))]
-        armour = Repeat(CircularPattern(40; r = 26.5e-3, lay = Helix(LayRatio(10))),
-            Region(:armour_wires, Circular(2.0e-3), steel))
-        design = build(CableDesign, "coaxial",
-            Terminal(:core,
-                Group(Region(:core_fill, Circular(10.5e-3), air),
-                    Stack(Region(:core_centre, Circular(1.5e-3), copper), courses...))),
-            Region(:core_semicon_inner, Offset(1.0e-3), semicon),
-            Region(:core_insulation, Offset(t_xlpe), polymer),
-            Region(:core_semicon_outer, Offset(1.0e-3), semicon),
-            Terminal(:sheath, Region(:sheath_copper, Tubular(20.5e-3, 21.5e-3), copper)),
-            Region(:sheath_bedding, Offset(3.0e-3), polymer),
-            Terminal(:armour, Group(Region(:armour_fill, Offset(4.0e-3), air), armour)),
-            Region(:armour_jacket, Offset(4.0e-3), polymer))
+        conductor = Terminal(:core,
+            Group(:core_fill, Circular(10.5e-3), air,
+                [CablePart(:core_centre, Circular(1.5e-3), copper); courses...]))
+        semicon_inner = CablePart(:core_semicon_inner, offset(conductor, 1.0e-3), semicon)
+        main = CablePart(:core_insulation, offset(semicon_inner, t_xlpe), polymer)
+        semicon_outer = CablePart(:core_semicon_outer, offset(main, 1.0e-3), semicon)
+        shield = Terminal(:sheath,
+            CablePart(:sheath_copper, Tubular(20.5e-3, 21.5e-3), copper))
+        layer = CablePart(:sheath_bedding, offset(shield, 3.0e-3), polymer)
+        armour = Terminal(:armour,
+            Group(:armour_fill, offset(layer, 4.0e-3), air,
+                helical.(
+                    repeat(CablePart(:armour_wires, Circular(2.0e-3), steel),
+                        CircularPattern(40; r = 26.5e-3)),
+                    LayRatio(10), 26.5e-3)))
+        design = build(CableDesign, "coaxial", conductor, semicon_inner, main,
+            semicon_outer, shield, layer, armour,
+            CablePart(:armour_jacket, offset(armour, 4.0e-3), polymer))
         system = build(CableSystem, [design], [Placement(0.0, -1.0)];
             connections = [[:core => 1, :sheath => 2, :armour => 3]], id = case,
             line_length = 1000.0)
@@ -203,13 +210,15 @@ end
         air = material(kind = :insulator, rho = Inf)
         designs = map((ForwardDiff.Dual(v, 1.0), source,
             (v + o * δ for o in (0, -1, -2))...)) do rw
-            build(CableDesign, "bare",
-                Terminal(:core, Region(:core, Circular(5.0e-3), copper)),
-                Region(:ins, Offset(2.0e-3), polymer),
+            metal = Terminal(:core, CablePart(:core, Circular(5.0e-3), copper))
+            ins = CablePart(:ins, offset(metal, 2.0e-3), polymer)
+            build(CableDesign, "bare", metal, ins,
                 Terminal(:sheath,
-                    Group(Region(:sheath_fill, Offset(2.0e-3), air),
-                        Repeat(CircularPattern(20; r = 8.0e-3, lay = Helix(LayRatio(10))),
-                            Region(:w, Circular(rw), copper)))))
+                    Group(:sheath_fill, offset(ins, 2.0e-3), air,
+                        helical.(
+                            repeat(CablePart(:w, Circular(rw), copper),
+                                CircularPattern(20; r = 8.0e-3)),
+                            LayRatio(10), 8.0e-3))))
         end
         results = map(designs) do design
             system = build(CableSystem, [design], [Placement(0.0, -1.0)];
@@ -257,11 +266,12 @@ end
             (v + o * δ for o in (0, -1, -2))...)) do rw
             design = build(CableDesign, "bare_stranded",
                 Terminal(:core,
-                    Group(Region(:fill, Circular(4.5e-3), air),
-                        Stack(Region(:centre, Circular(1.5e-3), copper),
-                            Repeat(
-                                CircularPattern(6; r = 3.0e-3, lay = Helix(LayRatio(12))),
-                                Region(:w, Circular(rw), copper))))))
+                    Group(:fill, Circular(4.5e-3), air,
+                        [CablePart(:centre, Circular(1.5e-3), copper);
+                         helical.(
+                             repeat(CablePart(:w, Circular(rw), copper),
+                                 CircularPattern(6; r = 3.0e-3)),
+                             LayRatio(12), 3.0e-3)])))
             system = build(CableSystem, [design], [Placement(0.0, 10.0)];
                 connections = [[:core => 1]], id = "bare_stranded", line_length = 1.0)
             problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
@@ -329,16 +339,18 @@ end
         copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
         polymer = Material(:insulator, 1.0e14, 2.5)
         steel = Material(:conductor, 7.0e-8, 1.0, 10.0, 20.0, 0.0045)
-        offset = 2 * 28.0e-3 / sqrt(3)
-        members = [Placement(offset * cos(θ),
-                       offset * sin(θ)) => Stack(
-                       Terminal(n, Region(n, Circular(r), copper)),
-                       Region(Symbol(n, :_insulation), Offset(28.0e-3 - r), polymer))
-                   for (n, θ) in zip((:a, :b, :c), (0.0, 2π / 3, 4π / 3))]
-        design = build(CableDesign, "pipe",
-            Enclosure(Region(:fill, Circular(62.0e-3), polymer), Tuple(members)),
-            Terminal(:pipe, Region(:pipe, Offset(3.0e-3), steel)),
-            Region(:coating, Offset(5.0e-3), polymer))
+        d = 2 * 28.0e-3 / sqrt(3)
+        members = map(zip((:a, :b, :c), (0.0, 2π / 3, 4π / 3))) do (n, θ)
+            conductor = Terminal(n, CablePart(n, Circular(r), copper))
+            return LineCableModels.resolve(Placement(d * cos(θ), d * sin(θ)),
+                Stack(conductor,
+                    CablePart(Symbol(n, :_insulation), offset(conductor, 28.0e-3 - r),
+                        polymer)))
+        end
+        bundle = Enclosure(:fill, Circular(62.0e-3), polymer, members)
+        pipe = Terminal(:pipe, CablePart(:pipe, offset(bundle, 3.0e-3), steel))
+        design = build(CableDesign, "pipe", bundle, pipe,
+            CablePart(:coating, offset(pipe, 5.0e-3), polymer))
         input = CableData(design)
         @test all(isfinite(Measurements.uncertainty(radius))
         for radii in
@@ -370,17 +382,18 @@ end
         polymer = Material(:insulator, 1.0e14, 2.5)
         steel = Material(:conductor, 7.0e-8, 1.0, 10.0, 20.0, 0.0045)
         function stranded(r, θ; order)
-            member = Stack(
-                Terminal(:a,
-                    Group(Region(:a_fill, Circular(3r), polymer),
-                        Stack(Region(:a_centre, Circular(r), copper),
-                            Repeat(CircularPattern(6; r = 2r), Region(:a_wires, Circular(r), copper))))),
-                Region(:a_insulation, Offset(3.0e-3), polymer))
-            design = build(CableDesign, "stranded",
-                Enclosure(Region(:fill, Circular(45.0e-3), polymer),
-                    (Placement(22.0e-3 * cos(θ), 22.0e-3 * sin(θ)) => member,)),
-                Terminal(:pipe, Region(:pipe, Offset(3.0e-3), steel)),
-                Region(:coating, Offset(5.0e-3), polymer))
+            strand = Terminal(:a,
+                Group(:a_fill, Circular(3r), polymer,
+                    [CablePart(:a_centre, Circular(r), copper);
+                     repeat(CablePart(:a_wires, Circular(r), copper),
+                         CircularPattern(6; r = 2r))]))
+            member = Stack(strand, CablePart(:a_insulation, offset(strand, 3.0e-3), polymer))
+            bundle = Enclosure(:fill, Circular(45.0e-3), polymer,
+                [LineCableModels.resolve(
+                    Placement(22.0e-3 * cos(θ), 22.0e-3 * sin(θ)), member)])
+            pipe = Terminal(:pipe, CablePart(:pipe, offset(bundle, 3.0e-3), steel))
+            design = build(CableDesign, "stranded", bundle, pipe,
+                CablePart(:coating, offset(pipe, 5.0e-3), polymer))
             system = build(CableSystem, [design], [Placement(0.0, -1.0)];
                 connections = [[:a => 1, :pipe => 2]], id = "stranded", line_length = 1.0)
             problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);

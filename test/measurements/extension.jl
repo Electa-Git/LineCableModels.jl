@@ -18,8 +18,8 @@ using SpecialFunctions: besselix, besselkx, besseljx, besselk
     @testset "a layer of measured thickness lies around an exact $name" for (name, shape) in
                                                                             exact_outlines
 
-        layer = LineCableModels.resolve(shape, Offset(0.5e-3 ± 1.0e-6))
-        exact = LineCableModels.resolve(shape, Offset(0.5e-3))
+        layer = offset(shape, 0.5e-3 ± 1.0e-6)
+        exact = offset(shape, 0.5e-3)
         @test eltype(layer) == Measurement{Float64}
         @test Measurements.value(area(layer)) ≈ area(exact)
         @test Measurements.uncertainty(area(layer)) > 0
@@ -30,10 +30,11 @@ using SpecialFunctions: besselix, besselkx, besseljx, besselk
 
         function wired(fill, wire)
             return Terminal(:core,
-                Group(Region(:fill, Circular(fill), air),
-                    Repeat(CircularPattern(6; r = 2.0e-3), Region(:wire, Circular(wire), copper))))
+                Group(:fill, Circular(fill), air,
+                    repeat(CablePart(:wire, Circular(wire), copper),
+                        CircularPattern(6; r = 2.0e-3))))
         end
-        rod(tag, r) = Terminal(tag, Region(tag, Circular(r), copper))
+        rod(tag, r) = Terminal(tag, CablePart(tag, Circular(r), copper))
         r, w, x = 3.0e-3, 0.9e-3, 10.0e-3
         a, b = Placement(x, 0.0), Placement(-x, 0.0)
         cases = (
@@ -43,12 +44,13 @@ using SpecialFunctions: besselix, besselkx, besseljx, besselk
             "a core at a measured placement" => (Placement(x + δ, 0.0) => wired(r, w),),
             "an exact core and a core at a measured placement" => (
                 a => rod(:a, r), Placement(-x + δ, 0.0) => rod(:b, r)))
-        @testset "an enclosure of $name has the measured type in each of its regions" for (
+        @testset "a filler around $name has the measured type in each of its regions" for (
             name,
             components) in cases
 
             design = build(CableDesign, name,
-                Enclosure(Region(:filler, Circular(30.0e-3), air), components...))
+                Enclosure(:filler, Circular(30.0e-3), air,
+                    [LineCableModels.resolve(at, part) for (at, part) in components]))
             @test eltype(design) == typeof(δ)
             @test all(placed -> eltype(placed.shape) == typeof(δ), design.regions)
             @test LineCableModels.CableData(design) isa LineCableModels.CableData
@@ -89,13 +91,13 @@ using SpecialFunctions: besselix, besselkx, besseljx, besselk
 
     copper = Material(:conductor, 1.7241e-8 ± 1.7241e-10, 1, 1, 20, 0.00393)
     design = build(CableDesign, "bare_wire",
-        Terminal(:core, Region(:core_metal, Circular(0.0425), copper)))
+        Terminal(:core, CablePart(:core_metal, Circular(0.0425), copper)))
     @test eltype(design) === Measurement{Float64}
 
     reference = last(first(REFERENCES))
     copper = Material(:conductor, 1.7241e-8, 1, 0.999994, 20, 0.00393)
     wire = build(CableDesign, "bare_wire",
-        Terminal(:core, Region(:core_metal, Circular(0.0425 ± 1e-4), copper)))
+        Terminal(:core, CablePart(:core_metal, Circular(0.0425 ± 1e-4), copper)))
     system = build(CableSystem, [wire, wire],
         [Placement(0.0, -1.0), Placement(1.0, -1.0)];
         connections = [[:core => 1], [:core => 2]], id = "two_bare_wires", line_length = 1.0)
@@ -112,8 +114,8 @@ using SpecialFunctions: besselix, besselkx, besseljx, besselk
     end
     @test length(mapped.system.designs) == length(deterministic.system.designs)
     for (actual, expected) in zip(mapped.system.designs, deterministic.system.designs)
-        @test actual.tree.parts == expected.tree.parts
-        for name in (:id, :regions, :outer, :terminals, :repeats)
+        @test actual.tree.items == expected.tree.items
+        for name in (:id, :regions, :outer, :terminals)
             @test getfield(actual, name) == getfield(expected, name)
         end
     end

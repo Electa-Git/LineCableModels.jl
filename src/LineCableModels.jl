@@ -27,21 +27,16 @@ using .Materials: Material, material
 using .Earth: EarthLayer, EarthModel, homogeneous, @layers
 using .BaseGeometry: Placement, area, perimeter, centroid, support, distance, far, istangent
 using .DataModel: AbstractShape, AbstractPrimitive, Circular, Tubular, Rectangular,
-                  Offset, SectorShaped, Elliptic, Polygonal, AbstractLayoutPattern,
-                  CircularPattern,
-                  LinearPattern, Helix,
-                  LayRatio, Pitch, LayAngle, boundary, r_in,
-                  r_ex,
-                  placements, overlength, pitch, PerforatedShape, ArcPolygon,
-                  AbstractCablePart, Region,
-                  Stack, Terminal, Repeat, Group, Enclosure, Assembly, CablePart,
-                  Packing, PowerDiagram,
-                  CableDesign,
-                  CableSystem, CableData, @design, @terminal, @at,
-                  @system, @duct, @trefoil, @flat, core,
-                  solid, filler, insulation, screen,
-                  sheath, bedding,
-                  jacket, stranded, rope, wires, tape, cores, duct, trefoil, flat
+                  SectorShaped, Elliptic, Polygonal, AbstractLayoutPattern,
+                  CircularPattern, LinearPattern, LayRatio, Pitch, LayAngle, boundary, r_in,
+                  r_ex, placements, overlength, pitch, offset, helical, pack,
+                  PerforatedShape, ArcPolygon, PackedShape, AbstractCablePart, CablePart,
+                  Stack,
+                  Terminal, Group, Enclosure, PowerDiagram, CableDesign, CableSystem,
+                  CableData,
+                  @design, @terminal, @at, @system, @duct, @trefoil, @flat, core, solid,
+                  filler, insulation, screen, sheath, bedding, jacket, stranded, rope,
+                  wires, tape, cores, duct, trefoil, flat
 using .Engine: ε₀, μ₀, AbstractFormula, admittivity, domain,
                impedance!, potential!, evaluate!, initialize_buffers,
                LineParametersProblem, CoaxialFormulation, FEM, LCMBackend,
@@ -56,21 +51,19 @@ using PrecompileTools: @setup_workload, @compile_workload
 export Material, material, EarthLayer, EarthModel, homogeneous,
        @layers
 export Placement, AbstractShape, AbstractPrimitive, Circular, Tubular, Rectangular,
-       SectorShaped, Elliptic, Polygonal, Offset
-export AbstractLayoutPattern, CircularPattern, LinearPattern, Helix, LayRatio, Pitch,
-       LayAngle
+       SectorShaped, Elliptic, Polygonal
+export AbstractLayoutPattern, CircularPattern, LinearPattern, LayRatio, Pitch, LayAngle
 export area, perimeter, centroid, support, distance, far, boundary, r_in, r_ex, placements,
-       overlength,
-       pitch
-export AbstractCablePart, Region, Stack, Terminal, Repeat, Group, Enclosure, Assembly,
-       Packing, PowerDiagram,
+       overlength, pitch, offset, helical, pack
+export AbstractCablePart, CablePart, Stack, Terminal, Group, Enclosure, PowerDiagram,
        CableDesign,
        CableSystem, CableData, build
 export @design, @terminal, @at, @system, @duct, @trefoil, @flat, core, solid, filler,
        insulation, screen,
        sheath, bedding, jacket, stranded, rope, wires, tape, cores, duct, trefoil, flat
-public Commons, Materials, Earth, DataModel, validate, resolve, PerforatedShape, ArcPolygon
-public CablePart, istangent
+public Commons, Materials, Earth, DataModel, validate, resolve, PerforatedShape, ArcPolygon,
+       PackedShape
+public istangent
 export compute, LineParametersProblem, CoaxialFormulation, FEM, LineParameters,
        PropagationParameters, alpha, beta, velocity
 export @formulation, @air, @earth, @mixed

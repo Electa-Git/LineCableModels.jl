@@ -12,19 +12,23 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
         circle = map(x -> 2x, Circular(1.5e-3, placement))
         @test circle.r == 3.0e-3
         @test (circle.at.x, circle.at.y, circle.at.φ) == (2.0, -4.0, 0.5)
-        pattern = CircularPattern(6; r = Offset(1.0e-3), start_angle = 0.25, span = π,
+        pattern = CircularPattern(6; r = 1.0e-3, start_angle = 0.25, span = π,
             gap_frac = 0.1)
         mapped = map(x -> 2x, pattern)
-        @test (mapped.n, mapped.r.t, mapped.start_angle, mapped.span, mapped.gap_frac) ==
+        @test (mapped.n, mapped.r, mapped.start_angle, mapped.span, mapped.gap_frac) ==
               (6, 2.0e-3, 0.5, 2π, 0.2)
     end
 
-    @testset "an offset around a part is an annulus" begin
-        insulation = LineCableModels.resolve(Circular(1.5e-3), Offset(1.0e-3))
-        @test (r_in(insulation), r_ex(insulation)) == (1.5e-3, 2.5e-3)
-        jacket = LineCableModels.resolve(insulation, Offset(2.0e-3))
-        @test r_ex(jacket) ≈ 4.5e-3
-        @test_throws DomainError LineCableModels.resolve(insulation, Tubular(2.0e-3, 3.0e-3))
+    @testset "the layer around a circle or an annulus is an annulus" begin
+        inner = offset(Circular(1.5e-3), 1.0e-3)
+        @test (r_in(inner), r_ex(inner)) == (1.5e-3, 2.5e-3)
+        outer = offset(inner, 2.0e-3)
+        @test r_ex(outer) ≈ 4.5e-3
+        # The layer around a part is the layer around its outline.
+        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
+        @test offset(CablePart(:core, Circular(1.5e-3), copper), 1.0e-3) == inner
+        @test_throws DomainError offset(Circular(1.5e-3), -1.0e-3)
+        @test_throws DomainError offset(Circular(1.5e-3), Inf)
     end
 
     @testset "a circular layer has the outline of the generic offset" begin
@@ -32,9 +36,8 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
         probed = (Circular(2.0e-3), Circular(2.0e-3, place), Tubular(1.0e-3, 3.0e-3, place))
         for inner in probed, t in (1.0e-4, 7.0e-4, 2.5e-3)
 
-            layer = LineCableModels.resolve(inner, Offset(t))
-            general = invoke(LineCableModels.resolve,
-                Tuple{LineCableModels.AbstractShape, Offset}, inner, Offset(t))
+            layer = offset(inner, t)
+            general = invoke(offset, Tuple{LineCableModels.AbstractShape, Real}, inner, t)
             @test layer isa Tubular
             a, b = Contour(layer), Contour(general)
             @test length.(a.paths) == length.(b.paths) == [4, 4]
@@ -60,59 +63,85 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
     end
 
     @testset "the generic offset rests on the outer boundary" begin
-        layer = invoke(
-            LineCableModels.resolve, Tuple{LineCableModels.AbstractShape, Offset},
-            Tubular(1.0e-3, 3.0e-3), Offset(2.5e-3))
+        layer = invoke(offset, Tuple{LineCableModels.AbstractShape, Real},
+            Tubular(1.0e-3, 3.0e-3), 2.5e-3)
         @test area(layer) ≈ π * ((3.0e-3 + 2.5e-3)^2 - (3.0e-3)^2) rtol = 1.0e-12
         bar = LineCableModels.PerforatedShape(Rectangular(12.0e-3, 6.0e-3),
             [Circular(0.5e-3, Placement(2.0e-3, 0))])
         for t in (0.4e-3, 1.0e-3)
-            layer = LineCableModels.resolve(bar, Offset(t))
+            layer = offset(bar, t)
             @test area(layer) ≈ 36.0e-3 * t + π * t^2 rtol = 1.0e-12
         end
     end
 
     @testset "a circular pattern lays round wires on its circle" begin
         course = placements(CircularPattern(6; r = 3.0e-3), Circular(1.5e-3))
-        @test length(course.placements) == 6
-        @test all(placement -> hypot(placement.x, placement.y) ≈ 3.0e-3, course.placements)
+        @test length(course) == 6
+        @test all(placement -> hypot(placement.x, placement.y) ≈ 3.0e-3, course)
         @test_throws DomainError LineCableModels.validate(CircularPattern(7; r = 3.0e-3),
             Circular(1.5e-3))
+        # `repeat` returns the wire at each place, and refuses wires that do not fit.
+        copies = repeat(Circular(1.5e-3), CircularPattern(6; r = 3.0e-3))
+        @test all(copy -> copy.r == 1.5e-3, copies)
+        @test centroid.(copies) ≈ 3.0e-3 .* cis.((0:5) .* (π / 3))
+        @test_throws DomainError repeat(Circular(1.5e-3), CircularPattern(7; r = 3.0e-3))
+        # Two wires on a line lie a pitch apart about the center, and touch at the least.
+        @test centroid.(repeat(Circular(1.0e-3), LinearPattern(2, 4.0e-3, π / 2))) ≈
+              [-2.0e-3im, 2.0e-3im]
+        @test_throws DomainError repeat(Circular(1.0e-3), LinearPattern(2, 1.9e-3))
     end
 
-    @testset "a circular pattern at an offset lies against the outline inside" begin
-        pattern = CircularPattern(6; r = Offset(0))
-        @test LineCableModels.resolve(Circular(1.5e-3), pattern, Circular(1.5e-3)).r ≈
-              3.0e-3
-        @test LineCableModels.resolve(Circular(1.5e-3), pattern, Rectangular(3.0e-3, 3.0e-3)).r ≈
-              3.0e-3
-        clearance = CircularPattern(12; r = Offset(1.0e-3))
-        @test LineCableModels.resolve(Circular(4.5e-3), clearance, Circular(1.5e-3)).r ≈
+    @testset "a circular pattern on an outline lies against it" begin
+        @test CircularPattern(6, Circular(1.5e-3), Circular(1.5e-3)).r ≈ 3.0e-3
+        @test CircularPattern(6, Circular(1.5e-3), Rectangular(3.0e-3, 3.0e-3)).r ≈ 3.0e-3
+        @test CircularPattern(12, Circular(4.5e-3), Circular(1.5e-3); gap = 1.0e-3).r ≈
               7.0e-3
-        @test_throws DomainError Offset(-1.0e-3)
+        # A negative gap would put the members inside the outline.
+        @test_throws DomainError CircularPattern(
+            12, Circular(4.5e-3), Circular(1.5e-3); gap = -1.0e-3)
+        # The outline of a shape that is not round is taken at its far distance.
+        bar = Rectangular(6.0e-3, 8.0e-3)
+        @test CircularPattern(12, bar, Circular(1.0e-3)).r ≈ 6.0e-3
+        # With no part inside, one wire lies on the center and more wires touch each other.
+        @test CircularPattern(1, Circular(1.0e-3)).r == 0
+        @test CircularPattern(5, Circular(1.0e-3)).r ≈ 1.0e-3 / sin(π / 5)
+        ring = repeat(Circular(1.0e-3), CircularPattern(5, Circular(1.0e-3)))
+        @test abs(centroid(ring[1]) - centroid(ring[2])) ≈ 2.0e-3
     end
 
     @testset "a circular pattern bends rectangular strands into annular sectors of their area" begin
         strand = Rectangular(3.0e-3, 3.0e-3)
-        sector = placements(CircularPattern(12; r = 6.0e-3), strand).shape
+        sector = only(repeat(strand, CircularPattern(1; r = 6.0e-3)))
         @test r_in(sector) ≈ 4.5e-3 && r_ex(sector) ≈ 7.5e-3
         @test sector.span ≈ 0.5
         @test area(sector) ≈ area(strand)
-        annulus = placements(CircularPattern(1; r = 3.0e-3), Rectangular(6π * 1.0e-3, 1.0e-3)).shape
+        annulus = only(
+            repeat(Rectangular(6π * 1.0e-3, 1.0e-3), CircularPattern(1; r = 3.0e-3)))
         @test annulus.span ≈ 2π
         @test all(abs.(centroid(annulus)) .< 1.0e-15)
+        # `repeat` returns the bent strand at each angle, and refuses strands that do not
+        # fit along the circle.
+        copies = repeat(strand, CircularPattern(12; r = 6.0e-3))
+        @test all(
+            copy -> (copy.ri, copy.ro, copy.span) == (sector.ri, sector.ro, sector.span),
+            copies)
+        @test [copy.at.φ for copy in copies] ≈ (0:11) .* (π / 6)
+        @test_throws DomainError repeat(strand, CircularPattern(13; r = 6.0e-3))
     end
 
     @testset "a circular pattern of radius zero turns a sector about its center" begin
         segment = SectorShaped(0, 31.15e-3, π / 3, 0, 1.25e-3, Placement(0, 0))
         course = placements(CircularPattern(6; r = 0.0), segment)
-        @test course.shape === segment
-        @test all(placement -> placement.x == 0 && placement.y == 0, course.placements)
-        @test [placement.φ for placement in course.placements] ≈ (0:5) .* (π / 3)
+        @test all(placement -> placement.x == 0 && placement.y == 0, course)
+        @test [placement.φ for placement in course] ≈ (0:5) .* (π / 3)
         @test_throws DomainError LineCableModels.validate(CircularPattern(6; r = 1.0e-3), segment)
         @test_throws DomainError LineCableModels.validate(CircularPattern(7; r = 0.0), segment)
         wide = SectorShaped(0, 31.15e-3, π / 3 + 1.0e-9, 0, 0, Placement(0, 0))
-        @test length(placements(CircularPattern(6; r = 0.0), wide).placements) == 6
+        @test length(placements(CircularPattern(6; r = 0.0), wide)) == 6
+        copies = repeat(segment, CircularPattern(6; r = 0.0))
+        @test [copy.at.φ for copy in copies] ≈ (0:5) .* (π / 3)
+        @test_throws DomainError repeat(segment, CircularPattern(6; r = 1.0e-3))
+        @test_throws DomainError repeat(segment, CircularPattern(7; r = 0.0))
     end
 
     @testset "a placement locates a cross-section in its frame" begin
@@ -134,7 +163,7 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
         @test distance(Circular(1.0e-3, Placement(3.0e-3, 0))) ≈ 2.0e-3
         @test distance(Circular(1.0e-3)) == 0
         @test distance(Tubular(2.0e-3, 3.0e-3)) == 2.0e-3
-        sector = placements(CircularPattern(18; r = 9.0e-3), Rectangular(3.0e-3, 3.0e-3)).shape
+        sector = first(repeat(Rectangular(3.0e-3, 3.0e-3), CircularPattern(18; r = 9.0e-3)))
         @test distance(sector) ≈ 7.5e-3
         @test distance(Elliptic(3e-3, 2e-3, Placement(0, 10e-3))) ≈ 8e-3 rtol = 1e-12
         @test distance(Elliptic(3e-3, 2e-3, Placement(0, 10e-3, π / 2))) ≈ 7e-3 rtol = 1e-12
@@ -193,24 +222,25 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
     end
 
     @testset "a lay lengthens the helical path" begin
-        helix = Helix(LayRatio(12))
-        @test overlength(helix, 3.0e-3) ≈ sqrt(1 + (π / 12)^2)
-        @test overlength(helix, 0.0) == 1
-        @test pitch(helix, 3.0e-3) ≈ 72.0e-3
-        @test pitch(helix, 0.0) === Inf
+        ratio = LayRatio(12)
+        @test overlength(ratio, 3.0e-3) ≈ sqrt(1 + (π / 12)^2)
+        @test overlength(ratio, 0.0) == 1
+        @test pitch(ratio, 3.0e-3) ≈ 72.0e-3
+        @test pitch(ratio, 0.0) === Inf
         # A lay length and a lay angle that describe that helix at the radius 3 mm.
         r = 3.0e-3
         for lay in (Pitch(72.0e-3), LayAngle(atan(2π * r, 72.0e-3)))
-            @test pitch(Helix(lay), r) ≈ pitch(helix, r) rtol = 1.0e-14
-            @test overlength(Helix(lay), r) ≈ overlength(helix, r) rtol = 1.0e-14
-            @test overlength(Helix(lay), 0.0) == 1
-            @test pitch(Helix(lay), 0.0) === Inf
+            @test pitch(lay, r) ≈ pitch(ratio, r) rtol = 1.0e-14
+            @test overlength(lay, r) ≈ overlength(ratio, r) rtol = 1.0e-14
+            @test overlength(lay, 0.0) == 1
+            @test pitch(lay, 0.0) === Inf
         end
         # A lay length is the same at every radius, and so is a lay angle.
-        @test pitch(Helix(Pitch(72.0e-3)), 2r) == 72.0e-3
-        @test overlength(Helix(Pitch(72.0e-3)), 2r) ≈ sqrt(1 + (4π * r / 72.0e-3)^2)
-        @test pitch(Helix(LayAngle(π / 12)), 2r) ≈ 4π * r / tan(π / 12)
-        @test overlength(Helix(LayAngle(π / 12)), 2r) ≈ sec(π / 12)
+        @test pitch(Pitch(72.0e-3), 2r) == 72.0e-3
+        @test overlength(Pitch(72.0e-3), 2r) ≈ sqrt(1 + (4π * r / 72.0e-3)^2)
+        @test pitch(LayAngle(π / 12), 2r) ≈ 4π * r / tan(π / 12)
+        @test overlength(LayAngle(π / 12), 2r) ≈ sec(π / 12)
+        @test_throws DomainError LayRatio(0.0)
         @test_throws DomainError Pitch(0.0)
         @test_throws DomainError LayAngle(π / 2)
     end
@@ -269,7 +299,7 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
             @test_throws "fillet (csc(span / 2) - 1) + apex < ri" SectorShaped(
                 1.0e-3, sector.ro, 0.2, 0, 1.0e-3, at)
             t = sector.apex * sin(sector.span / 2) + 1.0e-3
-            layer = LineCableModels.resolve(sector, Offset(t))
+            layer = offset(sector, t)
             @test area(layer) ≈ perimeter(sector) * t + π * t^2 rtol = 1e-12
             @test perimeter(boundary(layer)) ≈ perimeter(sector) + 2π * t rtol = 1e-12
         end
@@ -369,7 +399,7 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
     @testset "a wedge offset satisfies Steiner's formula" begin
         S3 = SectorShaped(0, 10.0e-3, 2π / 3, 1.0e-3 / sin(π / 3), 1.5e-3, Placement(0, 0))
         t = 0.5e-3
-        layer = LineCableModels.resolve(S3, Offset(t))
+        layer = offset(S3, t)
         @test layer.outer isa ArcPolygon
         @test area(layer) ≈ perimeter(S3) * t + π * t^2 rtol = 1e-12
         @test perimeter(boundary(layer)) ≈ perimeter(S3) + 2π * t rtol = 1e-12
@@ -381,22 +411,19 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
             (SectorShaped(0, 31.15e-3, π / 3, 0, 1.25e-3, at), 0.1e-3),
             (SectorShaped(10.0e-3, 10.2e-3, π, 0, 0, at), 0.5e-3),
             (SectorShaped(10.0e-3, 10.2e-3, 2π - 0.1, 0, 0, at), 0.3e-3))
-            layer = LineCableModels.resolve(shape, Offset(t))
+            layer = offset(shape, t)
             @test layer.outer isa ArcPolygon
             @test area(layer) ≈ perimeter(shape) * t + π * t^2 rtol = 1e-12
             @test perimeter(boundary(layer)) ≈ perimeter(shape) + 2π * t rtol = 1e-12
             @test @inferred(parallel(Contour(shape), t)) isa Contour{Float64}
         end
         strand = SectorShaped(8.5e-3, 11.5e-3, 0.3, 0, 0, at)
-        @test LineCableModels.resolve(strand, Offset(0.99 * 8.5e-3)) isa
-              LineCableModels.PerforatedShape
-        @test_throws DomainError LineCableModels.resolve(strand, Offset(8.5e-3))
-        @test_throws "the parallel at 0.0085 m has degenerated" LineCableModels.resolve(
-            strand, Offset(8.5e-3))
+        @test offset(strand, 0.99 * 8.5e-3) isa LineCableModels.PerforatedShape
+        @test_throws DomainError offset(strand, 8.5e-3)
+        @test_throws "the parallel at 0.0085 m has degenerated" offset(strand, 8.5e-3)
         tape = SectorShaped(10.0e-3, 10.2e-3, 2π - 0.1, 0, 0, at)
-        @test_throws DomainError LineCableModels.resolve(tape, Offset(1.0e-3))
-        @test_throws "the parallel at 0.001 m has degenerated" LineCableModels.resolve(
-            tape, Offset(1.0e-3))
+        @test_throws DomainError offset(tape, 1.0e-3)
+        @test_throws "the parallel at 0.001 m has degenerated" offset(tape, 1.0e-3)
     end
 
     @testset "a placement preserves rounded sector moments" begin
@@ -528,12 +555,12 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
             (0.0, 0.0), (0.004, 0.0), (0.005, 0.003), (0.002, 0.005), (-0.001, 0.003)])
         for (shape, A, P) in ((Rectangular(4.0e-3, 2.0e-3), 8.0e-6, 0.012),
             (pentagon, 21.0e-6, (4 + 2sqrt(10) + 2sqrt(13)) * 1.0e-3))
-            layer = LineCableModels.resolve(shape, Offset(0.5e-3))
+            layer = offset(shape, 0.5e-3)
             @test layer isa LineCableModels.PerforatedShape
             @test area(layer) ≈ P * 0.5e-3 + π * 0.5e-3^2 rtol = 1e-12
             @test perimeter(boundary(layer)) ≈ P + 2π * 0.5e-3 rtol = 1e-12
             @test area(boundary(layer)) ≈ A + P * 0.5e-3 + π * 0.5e-3^2 rtol = 1e-12
-            second = LineCableModels.resolve(boundary(layer), Offset(0.25e-3))
+            second = offset(boundary(layer), 0.25e-3)
             @test area(boundary(second)) ≈ A + P * 0.75e-3 + π * 0.75e-3^2 rtol = 1e-12
         end
         # Each of the five convex right corners of the L adds π t² / 4, and its reflex corner
@@ -541,7 +568,7 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
         L = Polygonal([(0.0, 0.0), (0.004, 0.0), (0.004, 0.001),
             (0.001, 0.001), (0.001, 0.003), (0.0, 0.003)])
         t = 0.5e-3
-        layer = LineCableModels.resolve(L, Offset(t))
+        layer = offset(L, t)
         @test area(boundary(layer)) ≈ 6.0e-6 + 0.014 * t + (5π / 4 - 1) * t^2 rtol = 1e-12
         # The rectangle less the upper half of an ellipse has cusps at its two lower corners.
         # Its parallel is simple, and a count of 400 000 random points gives the area of the
@@ -551,7 +578,7 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
         Segment(complex(3.0e-3, 3.0e-3), complex(-3.0e-3, 3.0e-3)),
         Segment(complex(-3.0e-3, 3.0e-3), complex(-3.0e-3, 0.0)),
         EllipticArc(Placement(0, 0), 3.0e-3, 2.0e-3, π, -π)])
-        layer = LineCableModels.resolve(clockwise, Offset(t))
+        layer = offset(clockwise, t)
         P = 12.0e-3 + perimeter(Elliptic(3.0e-3, 2.0e-3)) / 2
         @test area(boundary(layer)) ≈ (18 - 3π) * 1.0e-6 + P * t + π * t^2 rtol = 1e-12
         @test abs(area(boundary(layer)) - 1.932462e-5) <= 3 * 2.0e-8
@@ -575,7 +602,7 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
         for (a, b, P) in ((3.0e-3, 2.0e-3, 0.012 * 1.3221199657742158),
             (2.0e-3, 3.0e-3, 0.012 * 1.3221199657742158),
             (2.0e-3, 2.0e-3, 4π * 1.0e-3))
-            layer = LineCableModels.resolve(Elliptic(a, b, at), Offset(t))
+            layer = offset(Elliptic(a, b, at), t)
             @test layer isa LineCableModels.PerforatedShape
             parallel = boundary(layer)
             @test parallel isa ArcPolygon
@@ -615,7 +642,7 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
             half = ArcPolygon(Curve{Float64}[
             EllipticArc(Placement(0, 0), a, b, 0, π), Segment(
                 complex(-a, 0.0), complex(a, 0.0))])
-            parallel = boundary(LineCableModels.resolve(half, Offset(t)))
+            parallel = boundary(offset(half, t))
             @test area(parallel) ≈ π * a * b / 2 + (2a + P / 2) * t + π * t^2 rtol = 1e-12
             @test perimeter(parallel) ≈ 2a + P / 2 + 2π * t rtol = 1e-12
             points = Tuple{Float64, Float64}[]
@@ -641,16 +668,15 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
 
     @testset "a second offset adds the distances" begin
         E = Elliptic(3.0e-3, 2.0e-3, Placement(0.01, -0.02, π / 7))
-        second = boundary(LineCableModels.resolve(
-            boundary(LineCableModels.resolve(E, Offset(0.3e-3))), Offset(0.2e-3)))
-        single = boundary(LineCableModels.resolve(E, Offset(0.5e-3)))
+        second = boundary(offset(boundary(offset(E, 0.3e-3)), 0.2e-3))
+        single = boundary(offset(E, 0.5e-3))
         @test area(second) ≈ area(single) rtol = 1e-15
         @test [curve.offset for curve in second.outer] ==
               [curve.offset for curve in single.outer]
     end
 
     @testset "a layer contains what lies in its band" begin
-        band = LineCableModels.resolve(Rectangular(4.0e-3, 2.0e-3), Offset(1.0e-3))
+        band = offset(Rectangular(4.0e-3, 2.0e-3), 1.0e-3)
         @test Circular(0.4e-3, Placement(0, 1.5e-3)) ⊆ band
         @test !(Circular(0.4e-3, Placement(0, 1.2e-3)) ⊆ band)
         @test !(Circular(0.4e-3, Placement(0, 1.8e-3)) ⊆ band)
@@ -681,16 +707,16 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
             @test (wire ⊆ outline) == inside
             @test (wire ⊆ segment) == inside
         end
-        # A design refuses a wire in the notch of its group.
+        # A group refuses a wire in the notch of its container.
         air = Material(:insulator, Inf)
         copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
         inside,
         pocket = map((Placement(5.0e-3, 5.0e-3), Placement(13.0e-3, 13.0e-3))) do at
-            Terminal(:core,
-                Group(Region(:fill, L, air), Region(:wire, Circular(2.0e-3, at), copper)))
+            [CablePart(:wire, Circular(2.0e-3, at), copper)]
         end
-        @test build(CableDesign, "wire", inside) isa CableDesign
-        @test_throws DomainError build(CableDesign, "wire", pocket)
+        @test build(CableDesign, "wire", Terminal(:core, Group(:fill, L, air, inside))) isa
+              CableDesign
+        @test_throws DomainError Group(:fill, L, air, pocket)
     end
 
     @testset "an ellipse contains what its outline of elliptic arcs contains" begin
@@ -996,7 +1022,7 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
             ("ellipse", Elliptic(3.0e-3, 2.0e-3), 2 * 2.0e-3^2 / 3.0e-3),
             ("round ellipse", Elliptic(2.1e-3, 2.0e-3), 2 * 2.0e-3^2 / 2.1e-3),
             ("duct wall",
-                LineCableModels.resolve(Elliptic(30.0e-3, 20.0e-3), Offset(3.0e-3)),
+                offset(Elliptic(30.0e-3, 20.0e-3), 3.0e-3),
                 3.0e-3))
         @testset "at y = $y m" for y in (0.0, 10.0)
             place = Placement(0.0, y)
@@ -1022,7 +1048,7 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
             (ellipse, -3.0e-3im),
             (Elliptic(9.0e-3, 3.0e-3, Placement(0, 0, π / 2)), -9.0e-3im),
             (Elliptic(9.0e-3, 3.0e-3, Placement(0, 10)), complex(0, 10 - 3.0e-3)),
-            (LineCableModels.resolve(ellipse, Offset(1.0e-3)), -4.0e-3im))
+            (offset(ellipse, 1.0e-3), -4.0e-3im))
             @test support(Contour(shape), 3π / 2) ≈ -imag(low) atol = 1e-15
         end
         quarter = EllipticArc(Placement(0, 0), 9.0e-3, 3.0e-3, 0, π / 2)
@@ -1032,15 +1058,15 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
     @testset "the downward support of a strand of a course in a fill" begin
         copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
         polymer = Material(:insulator, Inf)
-        design = build(CableDesign, "mixed_courses",
-            Terminal(:core, Region(:core_metal, Circular(0.01), copper)),
-            Terminal(:screen,
-                Group(Region(:fill, Offset(0.004), polymer),
-                    Stack(
-                        Repeat(CircularPattern(6; r = Offset(0)),
-                            Region(:wires, Circular(0.001), copper)),
-                        Repeat(CircularPattern(3; r = Offset(0)),
-                            Region(:strands, Rectangular(0.004, 0.002), copper))))))
+        core = Terminal(:core, CablePart(:core_metal, Circular(0.01), copper))
+        wire, strand = Circular(0.001), Rectangular(0.004, 0.002)
+        # The wires lie on the core, and the strands on the circle around the wires.
+        course = repeat(CablePart(:wires, wire, copper),
+            CircularPattern(6, boundary(core), wire))
+        bent = repeat(CablePart(:strands, strand, copper),
+            CircularPattern(3, Circular(far(first(course).shape)), strand))
+        design = build(CableDesign, "mixed_courses", core,
+            Terminal(:screen, Group(:fill, offset(core, 0.004), polymer, [course; bent])))
         system = build(CableSystem, [design], [Placement(0.0, -1.0)];
             connections = [[:core => 1, :screen => 2]], id = "mixed_courses", line_length = 1.0)
         sector = system.regions[8].shape
@@ -1090,7 +1116,7 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
     @testset "the area and centroid of a layer infer" begin
         t = 0.5e-3
         inner = Rectangular(4.0e-3, 2.0e-3, Placement(0.01, 0.02))
-        layer = LineCableModels.resolve(inner, Offset(t))
+        layer = offset(inner, t)
         @test @inferred(area(layer)) ≈ 2 * (4.0e-3 + 2.0e-3) * t + π * t^2 rtol = 1e-12
         @test @inferred(centroid(layer)) ≈ complex(0.01, 0.02) rtol = 1e-12
     end
@@ -1163,7 +1189,7 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
         m = (arc(1 / 2) + (arc(0) + arc(1)) / 2) / 2
         u, v = arc(0) - m, arc(1) - m
         @test winding(arc, m) ≈ (angle(conj(u) * v) + 2π) / 2π
-        duct = LineCableModels.resolve(Elliptic(30e-3, 20e-3), Offset(3e-3))
+        duct = offset(Elliptic(30e-3, 20e-3), 3e-3)
         @test complex(31.5e-3) ∈ Contour(duct)
         @test complex(0.0) ∉ Contour(duct)
         @test complex(34e-3) ∉ Contour(duct)
@@ -1245,8 +1271,8 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
             0, 10e-3, 2π / 3, 1e-3 / sin(π / 3), 1.5e-3, Placement(0.0, 10.0))
         @test area(S10) ≈ area(S0) rtol = 1e-12
         @test abs(centroid(S10) - 10.0im - centroid(S0)) <= 1e-14
-        C0 = Contour(LineCableModels.resolve(S0, Offset(0.5e-3)))
-        C10 = Contour(LineCableModels.resolve(S10, Offset(0.5e-3)))
+        C0 = Contour(offset(S0, 0.5e-3))
+        C10 = Contour(offset(S10, 0.5e-3))
         @test area(C10) ≈ area(C0) rtol = 1e-12
         @test abs(centroid(C10) - 10.0im - centroid(C0)) <= 1e-14
     end
@@ -1264,7 +1290,7 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
         at = Placement(1.0e-3, -2.0e-3, 0.3)
         sector = SectorShaped(
             0, 10.0e-3, 2π / 3, 1.0e-3 / sin(π / 3), 1.5e-3, Placement(0, 0))
-        outline = LineCableModels.resolve(sector, Offset(0.5e-3)).outer
+        outline = offset(sector, 0.5e-3).outer
         polygon = Polygonal([(0.0, 0.0), (4.0e-3, 0.0), (4.0e-3, 3.0e-3), (0.0, 3.0e-3)])
         arc = EllipticArc(Placement(0, 0, 0.2), 4.0e-3, 2.0e-3, 0.1, 1.5, 0.3e-3)
         for shape in (outline, LineCableModels.resolve(at, outline))

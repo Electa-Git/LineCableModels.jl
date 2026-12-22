@@ -37,9 +37,9 @@ using LineCableModels.DataModel: CONDUCTOR, PerforatedShape
         @test [design.id
                for (design, data) in built
                if length(conductors(data)) != length(design.terminals) ||
-                  [placed.source.tag
+                  [placed.tag
                    for placed in regions(data)
-                   if placed.source.material isa CONDUCTOR] !=
+                   if placed.material isa CONDUCTOR] !=
                   [row.name for row in design.terminals]] == String[]
     end
 
@@ -53,11 +53,11 @@ using LineCableModels.DataModel: CONDUCTOR, PerforatedShape
 
             k = 0
             for placed in cable.regions
-                placed.source.material isa CONDUCTOR && continue
+                placed.material isa CONDUCTOR && continue
                 k = findnext(
-                    region -> region.source.tag == placed.source.tag &&
+                    region -> region.tag == placed.tag &&
                               (region.shape == placed.shape &&
-                               region.source.material == placed.source.material ||
+                               region.material == placed.material ||
                                region.shape isa PerforatedShape &&
                                region.shape.outer == placed.shape),
                     design.regions, k + 1)
@@ -69,11 +69,7 @@ using LineCableModels.DataModel: CONDUCTOR, PerforatedShape
         @test violating == String[]
     end
 
-    @testset "No region of the data is declared by an Offset, and no field but its regions holds a part" begin
-        @test [design.id
-               for (design, data) in built
-               if any(placed -> placed.source.primitive isa Offset, regions(data))] ==
-              String[]
+    @testset "No field of the data but its regions holds a part" begin
         # The types of the fields are those of the data, each type once. An empty
         # vector of dielectric layers has the element type `Union{}`, a subtype of every
         # type. The check intersects each type with that of a part.
@@ -97,9 +93,7 @@ using LineCableModels.DataModel: CONDUCTOR, PerforatedShape
                 eltype(mapped) == eltype(design) && mapped.tree == design.tree &&
                     mapped.regions == design.regions && mapped.outer == design.outer &&
                     mapped.terminals == design.terminals &&
-                    mapped.repeats == design.repeats &&
-                    [placed.source for placed in visited] ==
-                    [placed.source for placed in design.regions] && continue
+                    visited == design.regions && continue
             catch
             end
             push!(violating, design.id)

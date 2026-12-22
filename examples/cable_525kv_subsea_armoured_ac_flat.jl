@@ -57,20 +57,20 @@ design = @design "cable_525kv_subsea_armoured" begin
     @terminal :core begin
         core(copper; r = 0.06 / 2, tag = :core_conductor) # core_diameter / 2 [m]
     end
-    screen(semicon_inner; t = 2.0e-3, tag = :core_semicon_inner) # inner_semicon_thickness [m]
-    insulation(xlpe; t = 26.0e-3, tag = :core_insulation) # insulation_thickness [m]
-    screen(semicon_outer; t = 1.8e-3, tag = :core_semicon_outer) # outer_semicon_thickness [m]
-    screen(semicon_outer; t = 0.6e-3, tag = :core_water_blocking) # water_blocking_thickness [m]
+    screen(below, semicon_inner; t = 2.0e-3, tag = :core_semicon_inner) # inner_semicon_thickness [m]
+    insulation(below, xlpe; t = 26.0e-3, tag = :core_insulation) # insulation_thickness [m]
+    screen(below, semicon_outer; t = 1.8e-3, tag = :core_semicon_outer) # outer_semicon_thickness [m]
+    screen(below, semicon_outer; t = 0.6e-3, tag = :core_water_blocking) # water_blocking_thickness [m]
     @terminal :sheath begin
-        sheath(lead; t = 3.2e-3, tag = :sheath_lead) # lead_sheath_thickness [m]
+        sheath(below, lead; t = 3.2e-3, tag = :sheath_lead) # lead_sheath_thickness [m]
     end
-    jacket(pe; t = 3.3e-3, tag = :sheath_inner_pe) # inner_pe_thickness [m]
-    bedding(pp; t = 1.0e-3, tag = :sheath_bedding) # bedding_thickness [m]
+    jacket(below, pe; t = 3.3e-3, tag = :sheath_inner_pe) # inner_pe_thickness [m]
+    bedding(below, pp; t = 1.0e-3, tag = :sheath_bedding) # bedding_thickness [m]
     @terminal :armor begin
-        wires(steel; shape = Circular(6.0e-3 / 2), n = 68, # armor_wire_diameter / 2 [m]
+        wires(below, steel; shape = Circular(6.0e-3 / 2), n = 68, # armor_wire_diameter / 2 [m]
             lay = LayRatio(10.019920548139554), tag = :armor_wires) # armor_lay_ratio
     end
-    jacket(pp; t = 6.6e-3, tag = :armor_jacket) # jacket_thickness [m]
+    jacket(below, pp; t = 6.6e-3, tag = :armor_jacket) # jacket_thickness [m]
 end
 r_ex(design.outer) # [m]
 
@@ -84,7 +84,7 @@ the resistance of the wires along their helices.
 
 # Equivalent tubes of the cable from the inside out, with radii in m and resistivity in Ω·m:
 equivalent = CableData(design)
-tubes = [(region = region.source.tag, r_in = tube.r_in, r_ex = tube.r_ex,
+tubes = [(region = region.tag, r_in = tube.r_in, r_ex = tube.r_ex,
              rho = tube.material.rho, eps_r = tube.material.eps_r, mu_r = tube.material.mu_r)
          for (region, tube) in zip(equivalent.regions, equivalent.tubes)] # [m], [m], [Ω·m], [dimensionless], [dimensionless]
 

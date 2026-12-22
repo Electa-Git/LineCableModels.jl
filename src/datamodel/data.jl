@@ -12,8 +12,8 @@ Each terminal of the design is one region and one tube. The region is the cross-
 conductor, and the tube is its [`equivalent_tubular`](@ref). The material of each gives it the
 resistance and the geometric mean radius of the conductor.
 
-The data contain cross-sections, radii and materials. They contain no `Repeat`, `Offset`,
-`Packing` or helix of the design.
+The data contain cross-sections, radii and materials. The overlength and the turns of the
+regions of the design are in the materials and in the tubes.
 
 $(TYPEDFIELDS)
 """
@@ -56,12 +56,11 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Reduce a cable design to its [`CableData`](@ref), in one walk of its resolved parts, from the
-inside out. Each component of an [`Enclosure`](@ref) that has a conductor is a member, a cable
-about the centroid of its first conductor. A component without a conductor is no member: its
-regions and its own members belong to the cable around it. The copies of a laid repeat follow its helix at the
-distance of their axes from its center. The resistivity of their conductors is multiplied by
-the overlength of the helix.
+Reduce a cable design to its [`CableData`](@ref), in one walk of its parts, from the
+inside out. Each part of an [`Enclosure`](@ref) that has a conductor is a member, a cable about
+the centroid of its first conductor. A part without a conductor is no member: its regions
+and its own members belong to the cable around it. The overlength of a region on a helix
+multiplies its resistivity.
 
 Each terminal is represented by one region under its name. The conductive regions of the
 terminal carry direct current in parallel, and [`equivalent_circuit`](@ref) returns their
@@ -71,8 +70,8 @@ it is a circle, or an annulus that begins where the part inside it ends. Any oth
 is the cross-section itself.
 
 The material of the region is the [`equivalent_material`](@ref) of that cross-section for
-those quantities. One conductive region that fills the cross-section and lies straight is
-the conductor itself, with its own material. The fill of the group of a conductor lies
+those quantities. One conductive region that fills the cross-section is the conductor
+itself, with its own material at the resistivity of its overlength. The fill of the group of a conductor lies
 inside its region and is no layer.
 
 The tube of the conductor is the [`equivalent_tubular`](@ref) of the region. Its material
@@ -84,22 +83,22 @@ circle or an annulus, such as a tape and its fill. The region of the group has t
 any other dielectric region is unchanged.
 
 Each dielectric region outside the members is one tube. The tube of a circle or an annulus has
-its radii. The cross-section of a region declared by an offset around an outline other than a
-circle is unchanged. Its tube, dielectric or conductor, is Ametani's cylinder of its own
+its radii. The cross-section of a layer around an outline other than a circle is
+unchanged. Its tube, dielectric or conductor, is Ametani's cylinder of its own
 cross-section. For an outline with no reflex corner, that cylinder is the annulus of the
 thickness of the offset outside the tube before it.
 
 The current of a laid conductor also has an axial field, described by
 [`solenoid_correction`](@ref).
 
-The fill of an enclosure is a region as the design places it. The enclosure is one tube, the
-filler, from the axis to its container. A container that is not round ends at the outer radius
-of Ametani's cylinder, ``l / 2\\pi`` for its perimeter ``l``.
+An enclosure is one tube, the filler, from the axis to its container. Its
+fill is a region as the design places it. A container that is not round ends at the outer
+radius of Ametani's cylinder, ``l / 2\\pi`` for its perimeter ``l``.
 
-The dielectric regions inside the enclosure that belong to no member are regions of the data as
-the design places them. The filler then has the composite [`Material`](@ref) of its own material
-and theirs, each with its fraction of the area. The parts around the enclosure are the tubes
-after the filler.
+The dielectric regions inside an enclosure that belong to no member are regions of the data
+as the design places them. The filler then has the composite [`Material`](@ref) of its own
+material and theirs, each with its fraction of the area. The parts around the enclosure are
+the tubes after the filler.
 
 # Returns
 
@@ -121,11 +120,11 @@ after the filler.
   of some width between them.
 - Throws `ArgumentError` when the conductive regions of a terminal have different
   reference temperatures.
-- Throws `ArgumentError` when a terminal encloses the components of an enclosure.
 - Throws `ArgumentError` when several conductive regions of a terminal lie around a part,
   and their outline or the outline of that part is not a circle.
-- Throws `ArgumentError` when a stack contains a part other than a terminal, a region, an
-  enclosure, or a group in a circle or an annulus.
+- Throws `ArgumentError` when a conductive region belongs to no terminal.
+- Throws `ArgumentError` when a group without a conductor lies in a container other than a
+  circle or an annulus, or an enclosure lies around a conductor of its stack.
 """
 CableData(design::CableDesign) = CableData(design.id, design.tree)
 
@@ -166,43 +165,70 @@ end
 # it has no conductor.
 function centroid(data::CableData{T}) where {T <: Real}
     core = something(
-        findfirst(placed -> placed.source.material isa CONDUCTOR, data.regions),
+        findfirst(placed -> placed.material isa CONDUCTOR, data.regions),
         lastindex(data.regions))
     return centroid(boundary(data.regions[core].shape))::Complex{T}
 end
 
 Base.push!(data::CableData, stack::Stack) = foldl(push!, stack.items; init = data)
-Base.push!(data::CableData, assembly::Assembly) = foldl(push!, assembly.parts; init = data)
 
-# A dielectric part is one region and one tube around the others.
-function Base.push!(data::CableData{T}, part::AbstractCablePart{T}) where {T <: Real}
-    region = CablePart(part)
-    tube = equivalent_tubular(region.shape)
-    push!(data.regions, region)
+# A dielectric region is one region and one tube around the others.
+function Base.push!(data::CableData{T}, part::CablePart{T}) where {T <: Real}
+    part.material isa CONDUCTOR && throw(ArgumentError(
+        "the conductive region :$(part.tag) belongs to no terminal; CableData reads each " *
+        "conductor from a Terminal"))
+    tube = equivalent_tubular(part.shape)
+    push!(data.regions, CablePart(part.tag, part.shape, part.material))
     push!(data.tubes,
-        (r_in = r_in(tube), r_ex = r_ex(tube), material = region.source.material,
+        (r_in = r_in(tube), r_ex = r_ex(tube), material = part.material,
             turns = zero(T), flux = zero(T), linkage = zero(T)))
     return data
 end
 
-# An enclosure makes one tube, the filler, of every dielectric inside its container. The
-# filler reaches from the axis to the circle that stands for the container.
+# A group outside a terminal is the pieces of one dielectric layer. Its regions tile its
+# container, a circle or an annulus, and are one region of their equivalent material.
+function Base.push!(data::CableData{T}, group::Group{T}) where {T <: Real}
+    (; fill) = group
+    container = fill.shape.outer::AbstractShape{T}
+    container isa Union{Circular, Tubular} || throw(ArgumentError(
+        "CableData forms a dielectric tube from a region or from a group in a circle " *
+        "or an annulus; the container of :$(fill.tag) is a " *
+        "$(nameof(typeof(container)))"))
+    pieces = CablePart{T}[]
+    foreach(placed -> push!(pieces, placed), group)
+    return push!(data, CablePart(fill.tag, container, equivalent_material(pieces)))
+end
+
+# An enclosure makes one tube, the filler, of every dielectric inside its container. Each
+# part that has a conductor is a member. The filler reaches from the axis to the circle
+# that stands for the container.
 function Base.push!(data::CableData{T}, enclosure::Enclosure{T}) where {T <: Real}
     (; regions, tubes) = data
+    (; fill) = enclosure
     any(tube -> tube.material isa CONDUCTOR, tubes) && throw(ArgumentError(
-        "an enclosure lies around a conductor of its own stack; CableData places the conductors inside an enclosure as its components"))
-    append!(data, enclosure.components)
-    push!(regions, CablePart(enclosure.fill))
+        "the enclosure :$(fill.tag) lies around a conductor of its own stack; CableData places the conductors inside an enclosure as its parts"))
+    for part in enclosure.parts
+        member = CableData(data.id, part)
+        if any(tube -> tube.material isa CONDUCTOR, member.tubes)
+            push!(data.members, member)
+        else
+            append!(regions, member.regions)
+            append!(data.members, member.members)
+        end
+    end
+    push!(regions, CablePart(fill.tag, fill.shape, fill.material))
     empty!(tubes)
     push!(tubes,
-        (r_in = zero(T), r_ex = r_ex(equivalent_tubular(enclosure.fill.shape.outer)),
+        (r_in = zero(T),
+            r_ex = r_ex(equivalent_tubular(fill.shape.outer::AbstractShape{T})),
             material = equivalent_material(regions),
             turns = zero(T), flux = zero(T), linkage = zero(T)))
     return data
 end
 
-# A terminal is one region and one tube around the others. One straight region that fills the
-# cross-section of the terminal has the material of that region.
+# A terminal is one region and one tube around the others. One region that fills the
+# cross-section of the terminal has the material of that region, at the resistivity of its
+# overlength.
 #
 # The one material stands for metals of one relative permeability. With several, it keeps
 # their shares of the direct current. It leaves out the flux of the current of one metal in
@@ -210,8 +236,7 @@ end
 function Base.push!(data::CableData{T}, terminal::Terminal{T}) where {T <: Real}
     (; regions, tubes) = data
     (; name, part) = terminal
-    metal = Symbol[placed.source.tag
-                   for placed in regions if placed.source.material isa CONDUCTOR]
+    metal = Symbol[placed.tag for placed in regions if placed.material isa CONDUCTOR]
     name in metal && throw(ArgumentError(
         "a terminal is declared in two parts of one stack, whose terminals are $([metal; name]); " *
         "CableData reads the conductor of a terminal from one Terminal"))
@@ -220,7 +245,7 @@ function Base.push!(data::CableData{T}, terminal::Terminal{T}) where {T <: Real}
                 nominal(tube.r_ex) >= nominal(last(tubes).r_ex), tubes) &&
         throw(ArgumentError(
             "the terminals :$(last(metal)) and :$name are in contact with no dielectric between them and cannot be two terminals. A dielectric between two terminals is a region of the design between them. Metal of one phase in contact is one terminal."))
-    table = strands(part)
+    table = strands(terminal)
     media = Material{T, :conductor}[strand.material for strand in table]
     T0 = first(media).T0
     all(m -> nominal(m.T0) == nominal(T0), media) || throw(ArgumentError(
@@ -229,9 +254,13 @@ function Base.push!(data::CableData{T}, terminal::Terminal{T}) where {T <: Real}
         @warn "the terminal :$name merges metals of different relative permeability into one region; the region keeps their shares of the direct current and leaves out the flux of the current of one metal in another"
     S = cross_section(part, regions)::AbstractShape{T}
     (; R, g, alpha, turns, flux, linkage) = equivalent_circuit(S, table)
-    whole = length(table) == 1 && only(table).S == S && isone(nominal(only(table).ℓ))
-    region = CablePart(
-        name, S, whole ? only(media) : equivalent_material(S, R, g, T0, alpha))
+    m = first(media)
+    region = CablePart(name, S,
+        length(table) == 1 && only(table).S == S ?
+        (isone(nominal(only(table).ℓ)) ? m :
+         Material(Val(:conductor), only(table).ℓ * m.rho, m.eps_r, m.mu_r, m.T0, m.alpha,
+            m.rho_thermal, m.theta_max, m.tan_delta, m.sigma_solar)) :
+        equivalent_material(S, R, g, T0, alpha))
     tube = equivalent_tubular(S)
     push!(regions, region)
     push!(tubes,
@@ -240,24 +269,13 @@ function Base.push!(data::CableData{T}, terminal::Terminal{T}) where {T <: Real}
     return data
 end
 
-# The components of an enclosure or of a system: placed parts, or the copies of a repeat. The
-# data of a component are made once, in its own frame, and each copy of it is placed. A copy
-# of a laid repeat follows the helix at the distance of its axis from the center of the lay. A
-# component without a conductor is no member: its regions and its members join those of `data`.
-function Base.append!(data::CableData, repeat::Repeat{T}) where {T}
-    return append!(data, [at => repeat.part for at in placements(repeat).placements])
-end
-function Base.append!(data::CableData, repeat::Repeat{
-        T, <:CircularPattern{T, T, <:Helix}}) where {T}
-    return append!(data, [at => repeat.part for at in placements(repeat).placements], repeat.pattern.lay)
-end
-function Base.append!(data::CableData{T}, components::Union{Tuple, Vector{<:Pair}},
-        helix::Union{Nothing, Helix} = nothing) where {T <: Real}
+# The cables of a system, each at its placement. The data of a design are made once, in its
+# own frame, and each copy of it is placed. A cable without a conductor is no member: its
+# regions and its members join those of `data`.
+function Base.append!(data::CableData{T}, components::Vector{<:Pair}) where {T <: Real}
     made = IdDict{Any, CableData{T}}()
     for (at, component) in components
-        own = get!(() -> CableData(data.id, component), made, component)
-        ℓ = helix === nothing ? one(T) : overlength(helix, distance(at(centroid(own))))
-        member = resolve(at, own, ℓ)
+        member = resolve(at, get!(() -> CableData(data.id, component), made, component))
         if any(tube -> tube.material isa CONDUCTOR, member.tubes)
             push!(data.members, member)
         else
@@ -268,18 +286,12 @@ function Base.append!(data::CableData{T}, components::Union{Tuple, Vector{<:Pair
     return data
 end
 
-# A copy of the data of a component in the frame around it. A copy on a helix has the overlength
-# `ℓ`, which multiplies the resistivity of its conductors. The helix lies about another axis
-# than theirs and does not turn their current.
-function resolve(at::Placement{T}, data::CableData{T}, ℓ::Real) where {T <: Real}
-    laid(medium::Material) = medium
-    laid(m::CONDUCTOR) = Material(Val(:conductor), ℓ * m.rho, m.eps_r, m.mu_r, m.T0,
-        m.alpha, m.rho_thermal, m.theta_max, m.tan_delta, m.sigma_solar)
+# A copy of the data of a cable in the frame around it.
+function resolve(at::Placement{T}, data::CableData{T}) where {T <: Real}
     return CableData{T}(data.id,
-        CablePart{T}[CablePart(placed.source.tag, resolve(at, placed.shape),
-                         laid(placed.source.material)) for placed in data.regions],
-        [(; tube..., material = laid(tube.material)) for tube in data.tubes],
-        CableData{T}[resolve(at, member, ℓ) for member in data.members])
+        CablePart{T}[resolve(at, placed) for placed in data.regions],
+        copy(data.tubes),
+        CableData{T}[resolve(at, member) for member in data.members])
 end
 
 # The numbers of the data under `f`, such as a conversion to another number type, promoted

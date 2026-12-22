@@ -18,7 +18,7 @@
         problems = [LineParametersProblem(
                         build(CableSystem,
                             [build(CableDesign, "bare_wire",
-                                Terminal(:core, Region(:core_metal, Circular(0.0425), metal)))],
+                                Terminal(:core, CablePart(:core_metal, Circular(0.0425), metal)))],
                             [Placement(0.0, -1.0)]; connections = [[:core => 1]],
                             id = "bare_wire", line_length = 1.0),
                         homogeneous(rho = 0.1); frequencies = [50.0], temperature)
@@ -33,10 +33,13 @@
     # The tube of a terminal of copper and a layer of infinite resistivity takes its conductance
     # from the copper alone.
     @testset "a terminal with one region of finite resistivity computes" begin
-        core = Stack(Region(:core_metal, Circular(10.0e-3), copper),
-            Region(:core_layer, Offset(1.0e-3), Material(:conductor, Inf)))
-        design = build(CableDesign, "wire", Terminal(:core, core),
-            Region(:core_insulation, Offset(2.0e-3), Material(:insulator, 1.0e14, 2.3)))
+        metal = CablePart(:core_metal, Circular(10.0e-3), copper)
+        core = Terminal(:core,
+            Stack(metal,
+                CablePart(:core_layer, offset(metal, 1.0e-3), Material(:conductor, Inf))))
+        design = build(CableDesign, "wire", core,
+            CablePart(:core_insulation, offset(core, 2.0e-3),
+                Material(:insulator, 1.0e14, 2.3)))
         system = build(CableSystem, [design], [Placement(0.0, -1.0)];
             connections = [[:core => 1]], id = "wire", line_length = 1.0)
         result = compute(
@@ -123,9 +126,9 @@
 
     @testset "a lossy insulation gives the shunt admittance its conductance" begin
         polymer = Material(:insulator, 1.0e14, 2.3; tan_delta = 1.0e-3)
-        design = build(CableDesign, "insulated_wire",
-            Terminal(:core, Region(:core_metal, Circular(0.0425), copper)),
-            Region(:core_insulation, Offset(1.0e-3), polymer))
+        core = Terminal(:core, CablePart(:core_metal, Circular(0.0425), copper))
+        design = build(CableDesign, "insulated_wire", core,
+            CablePart(:core_insulation, offset(core, 1.0e-3), polymer))
         system = build(CableSystem, [design, design],
             [Placement(0.0, -1.0), Placement(1.0, -1.0)];
             connections = [[:core => 1], [:core => 2]], id = "two_insulated_wires",
@@ -333,7 +336,7 @@
 
     @testset "soil laws and the range of a scan" begin
         design = build(CableDesign, "bare_wire",
-            Terminal(:core, Region(:core_metal, Circular(0.0425), copper)))
+            Terminal(:core, CablePart(:core_metal, Circular(0.0425), copper)))
         system = build(CableSystem, [design, design],
             [Placement(0.0, -1.0), Placement(1.0, -1.0)];
             connections = [[:core => 1], [:core => 2]], id = "two_bare_wires",
@@ -424,7 +427,7 @@
 
     @testset "soil laws through compute" begin
         design = build(CableDesign, "bare_wire",
-            Terminal(:core, Region(:core_metal, Circular(0.0425), copper)))
+            Terminal(:core, CablePart(:core_metal, Circular(0.0425), copper)))
         system = build(CableSystem, [design, design],
             [Placement(0.0, -1.0), Placement(1.0, -1.0)];
             connections = [[:core => 1], [:core => 2]], id = "two_bare_wires",
@@ -440,7 +443,7 @@
 
     @testset "the bottommost equivalent preserves the matrices" begin
         design = build(CableDesign, "bare_wire",
-            Terminal(:core, Region(:core_metal, Circular(0.0425), copper)))
+            Terminal(:core, CablePart(:core_metal, Circular(0.0425), copper)))
         system = build(CableSystem, [design, design],
             [Placement(0.0, -1.0), Placement(1.0, -1.0)];
             connections = [[:core => 1], [:core => 2]], id = "two_bare_wires",
@@ -578,7 +581,7 @@
 
     @testset "the equivalent earths on a magnetic upper layer" begin
         design = build(CableDesign, "bare_wire",
-            Terminal(:core, Region(:core_metal, Circular(0.0425), copper)))
+            Terminal(:core, CablePart(:core_metal, Circular(0.0425), copper)))
         system = build(CableSystem, [design, design],
             [Placement(0.0, -1.0), Placement(1.0, -1.0)];
             connections = [[:core => 1], [:core => 2]], id = "two_bare_wires",
@@ -596,7 +599,7 @@
 
     @testset "the law describes the layers before the equivalent earth" begin
         design = build(CableDesign, "bare_wire",
-            Terminal(:core, Region(:core_metal, Circular(0.0425), copper)))
+            Terminal(:core, CablePart(:core_metal, Circular(0.0425), copper)))
         system = build(CableSystem, [design, design],
             [Placement(0.0, -1.0), Placement(1.0, -1.0)];
             connections = [[:core => 1], [:core => 2]], id = "two_bare_wires",
@@ -630,7 +633,7 @@
 
     @testset "the equivalent earths through compute" begin
         design = build(CableDesign, "bare_wire",
-            Terminal(:core, Region(:core_metal, Circular(0.0425), copper)))
+            Terminal(:core, CablePart(:core_metal, Circular(0.0425), copper)))
         system = build(CableSystem, [design, design],
             [Placement(0.0, -1.0), Placement(1.0, -1.0)];
             connections = [[:core => 1], [:core => 2]], id = "two_bare_wires",

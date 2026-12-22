@@ -41,13 +41,11 @@ end
         connections = [[:core => 1], [:core => 2], [:core => 3]],
         id = "touching_trefoil", line_length = 1.0)
     copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
-    duct = build(CableDesign, "elliptical-duct-wall",
-        Stack(
-            Enclosure(
-                Region(:duct, LineCableModels.Elliptic(30e-3, 20e-3),
-                    Material(:insulator, Inf)),
-                Placement(0.0, 0.0) => Terminal(:core, Region(:core, Circular(0.01), copper))),
-            Region(:wall, Offset(3e-3), Material(:insulator, Inf, 3))))
+    bore = Enclosure(
+        :duct, LineCableModels.Elliptic(30e-3, 20e-3), Material(:insulator, Inf),
+        [Terminal(:core, CablePart(:core, Circular(0.01), copper))])
+    duct = build(CableDesign, "elliptical-duct-wall", bore,
+        CablePart(:wall, offset(bore, 3e-3), Material(:insulator, Inf, 3)))
     wall = build(CableSystem, [duct], [Placement(0, -1)];
         connections = [[:core => 1]], id = "elliptical-duct-wall", line_length = 1.0)
     problems = [[case => LineParametersProblem(reference.system, reference.earth;

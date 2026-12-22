@@ -49,7 +49,7 @@ design = @design "solid_1000mm2" begin
     @terminal :core begin
         core(aluminum; r = core_radius, tag = :core_metal)
     end
-    insulation(xlpe; t = 8.3e-3, tag = :core_insulation) # insulation_thickness [m]
+    insulation(below, xlpe; t = 8.3e-3, tag = :core_insulation) # insulation_thickness [m]
 end
 r_ex(design.outer) # [m]
 
@@ -64,7 +64,7 @@ of this cable consists of one solid conductor and one insulation layer.
 
 # Equivalent tubes of the cable from the inside out, with radii in m and resistivity in Ω·m:
 equivalent = CableData(design)
-tubes = [(region = region.source.tag, r_in = tube.r_in, r_ex = tube.r_ex,
+tubes = [(region = region.tag, r_in = tube.r_in, r_ex = tube.r_ex,
              rho = tube.material.rho, eps_r = tube.material.eps_r, mu_r = tube.material.mu_r)
          for (region, tube) in zip(equivalent.regions, equivalent.tubes)] # [m], [m], [Ω·m], [dimensionless], [dimensionless]
 

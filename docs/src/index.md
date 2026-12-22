@@ -68,7 +68,7 @@ A cable is written in code as it is described in a datasheet, from the inside ou
 macro `@design` and the builders of its parts: `core`, `stranded`, `screen`, `insulation`,
 `wires`, `tape`, `sheath`, `bedding`, `jacket`, `cores` and `duct`. The declaration of a layer
 is its material and thickness, and that of a course of wires is their number, diameter and lay.
-The radius of each part is resolved from the outline of the part inside it. Solid,
+The radius of each part follows from the outline of the part inside it. Solid,
 sector-shaped and segmented conductors, round wires and rectangular strands laid on helices,
 semicon screens, insulation layers, sheaths, beddings, armors of round wires, tapes, jackets
 and fillers are declared in this way. The round wires of a strand can be pressed into their
@@ -163,7 +163,7 @@ The capabilities below are loaded with their packages, in the same session:
 In the example below, a 132 kV single-core cable is declared as it is described in a datasheet,
 from the inside out. The conductor is given by the number, the diameter and the lay of its
 wires and by its diameter after compaction, and each layer around it by its material and
-thickness. The radius of each layer, up to the outer radius of the cable, is resolved from the
+thickness. The radius of each layer, up to the outer radius of the cable, follows from the
 outline of the part inside it. The 61 wires of the conductor are pressed into the diameter
 after compaction, with the area of each wire preserved.
 
@@ -187,17 +187,17 @@ cable = @design "132kV_1x630Cu" begin
         stranded(copper; shape = Circular(1.83e-3), n = (1, 6, 12, 18, 24),
             lay = LayRatio(13), boundary = Circular(15.0e-3), packing = PowerDiagram()) # [m]
     end
-    screen(semicon; t = 1.0e-3) # conductor screen [m]
-    insulation(xlpe; t = 16.0e-3) # [m]
-    screen(semicon; t = 1.0e-3) # insulation screen [m]
+    screen(below, semicon; t = 1.0e-3) # conductor screen [m]
+    insulation(below, xlpe; t = 16.0e-3) # [m]
+    screen(below, semicon; t = 1.0e-3) # insulation screen [m]
     @terminal :screen begin # 40 copper wires of 1.3 mm
-        wires(copper; shape = Circular(0.65e-3), n = 40, lay = LayRatio(10)) # [m]
+        wires(below, copper; shape = Circular(0.65e-3), n = 40, lay = LayRatio(10)) # [m]
     end
-    screen(semicon; t = 1.0e-3) # water-blocking tape [m]
+    screen(below, semicon; t = 1.0e-3) # water-blocking tape [m]
     @terminal :laminate begin
-        sheath(aluminum; t = 0.2e-3) # [m]
+        sheath(below, aluminum; t = 0.2e-3) # [m]
     end
-    jacket(polyethylene; t = 4.0e-3) # [m]
+    jacket(below, polyethylene; t = 4.0e-3) # [m]
 end
 r_ex(cable.outer) # [m]
 ```

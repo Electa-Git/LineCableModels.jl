@@ -1,11 +1,14 @@
 @testset "Plated bar permeability spread" begin
     copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
     polymer = Material(:insulator, 1e14, 2.5)
-    μ(width) = only(conductors(CableData(build(CableDesign, "plated",
-        Terminal(:core,
-            Stack(Region(:core_bar, Rectangular(width, 5e-3), copper),
-                Region(:core_plating, Offset(0.5e-3), copper))),
-        Region(:core_insulation, Offset(1e-3), polymer))))).material.mu_r
+    function μ(width)
+        bar = CablePart(:core_bar, Rectangular(width, 5e-3), copper)
+        plated = Terminal(:core,
+            Stack(bar, CablePart(:core_plating, offset(bar, 0.5e-3), copper)))
+        design = build(CableDesign, "plated", plated,
+            CablePart(:core_insulation, offset(plated, 1e-3), polymer))
+        return only(conductors(CableData(design))).material.mu_r
+    end
     w, σ = 10e-3, 1e-5
     mu = μ(Measurements.measurement(w, σ))
     ∂ = only(ForwardDiff.partials(μ(ForwardDiff.Dual(w, 1.0))))

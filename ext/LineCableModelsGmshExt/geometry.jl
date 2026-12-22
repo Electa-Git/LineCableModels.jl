@@ -1372,8 +1372,7 @@ outer circle ``r_o``, for ``τ`` the `ConductorGeometryTolerance` \\[m\\].
 """
 function section(model::FieldModel, i::Integer, controls::NamedTuple)
     region = model.problem.system.regions[i]
-    parameters = section(
-        region.source.primitive, region.shape, model.construction[i], controls)
+    parameters = section(region.shape, region.shape, model.construction[i], controls)
     model.layer[i] && controls.ThinLayerStrips == 1 || return parameters
     bound = 2π * region.shape.ro / segments(controls.ConductorGeometryTolerance)
     return merge(parameters, (h = max(parameters.h, bound),))
@@ -1382,8 +1381,8 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Return the mesh parameters of the perforated primitive `x`: the parameters of its outer,
-with the resolved `shape`.
+Return the mesh parameters of the region `shape` by its outline `x` with parts inside it,
+such as the fill of a group: those of the outer of `x`, the container, with `shape`.
 """
 function section(x::PerforatedShape, shape::AbstractShape,
         construction::Union{Strand, Solid}, controls::NamedTuple)
@@ -1393,45 +1392,18 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Return the mesh parameters of an offset by its resolved `shape`.
+Return the mesh parameters of the layer `x` around one outline that is not round, of the
+thickness ``w`` \\[m\\]. The size is ``h = w/2``, with the width ``w``,
+`ConductorThicknessElements` divisions, the fraction ``0.45`` and no strips. The thickness
+is the difference of the `far` distances of the two outlines of the layer. An arc polygon
+around several parts is their container, and its parameters are those of a fill.
 """
-function section(::Offset, shape::AbstractShape, construction::Union{Strand, Solid},
-        controls::NamedTuple)
-    return section(shape, shape, construction, controls)
-end
-
-"""
-$(TYPEDSIGNATURES)
-
-Return the mesh parameters of `offset` with the perforated resolved `shape`, through the
-outer of `shape`.
-"""
-function section(
-        offset::Offset, shape::PerforatedShape, construction::Union{Strand, Solid},
-        controls::NamedTuple)
-    return section(offset, shape, shape.outer, construction, controls)
-end
-
-"""
-$(TYPEDSIGNATURES)
-
-Return the mesh parameters of an offset fill whose container is the annulus `outer`: the
-parameters of the annulus.
-"""
-function section(::Offset, ::PerforatedShape, outer::Tubular,
-        construction::Union{Strand, Solid}, controls::NamedTuple)
-    return section(outer, outer, construction, controls)
-end
-
-"""
-$(TYPEDSIGNATURES)
-
-Return the mesh parameters of an offset fill whose container is the layer `outer`: the
-parameters of the layer.
-"""
-function section(offset::Offset, ::PerforatedShape, outer::PerforatedShape,
-        construction::Union{Strand, Solid}, controls::NamedTuple)
-    return section(offset, outer, construction, controls)
+function section(x::PerforatedShape{T, <:ArcPolygon}, shape::AbstractShape,
+        construction::Union{Strand, Solid}, controls::NamedTuple) where {T <: Real}
+    length(x.holes) == 1 || return section(x.outer, shape, construction, controls)
+    w = far(x.outer)::T - far(only(x.holes))::T
+    return (h = w / 2, width = w,
+        divisions = controls.ConductorThicknessElements, fraction = 0.45, depth = zero(w))
 end
 
 """
@@ -1441,39 +1413,53 @@ Return the mesh parameters of the round strand `x`, a circle of radius ``r`` \\[
 size is ``h = r``, with the width ``r``, five divisions, the fraction ``0.5`` and no strips.
 """
 function section(x::Circular, ::AbstractShape, ::Strand, ::NamedTuple)
-    return (h = x.r, width = x.r, divisions = 5, fraction = 0.5, depth = zero(x.r))
+    r = x.r
+    return (h = r, width = r, divisions = 5, fraction = 0.5, depth = zero(r))
 end
 
 """
 $(TYPEDSIGNATURES)
 
 Return the mesh parameters of the pressed strand `x`, a round wire of radius ``r`` \\[m\\]
-whose resolved `shape` is the outline that its group pressed it into. They are those of the
-round strand, with the fraction zero. The outline has corners and shares faces with the
-wires beside it, and Gmsh extrudes no layer from it.
+with the outline into which it was pressed. They are those of the round strand, with the
+fraction zero. The outline has corners and shares faces with the wires beside it, and Gmsh
+extrudes no layer from it.
 """
-function section(x::Circular, ::ArcPolygon, ::Strand, ::NamedTuple)
-    return (
-        h = x.r, width = x.r, divisions = 5, fraction = zero(x.r), depth = zero(x.r))
+function section(x::PackedShape{T, Circular{T}}, ::AbstractShape, ::Strand,
+        ::NamedTuple) where {T <: Real}
+    r = x.primary.r
+    return (h = r, width = r, divisions = 5, fraction = zero(r), depth = zero(r))
 end
 
 """
 $(TYPEDSIGNATURES)
 
-Return the mesh parameters of the round region `x` laid alone, a circle. They are those of
-a round strand, with the size ``h = r/5``.
+Return the mesh parameters of the pressed wire `x` laid alone: those of its round wire
+laid alone.
+"""
+function section(x::PackedShape, shape::AbstractShape, construction::Solid,
+        controls::NamedTuple)
+    return section(x.primary, shape, construction, controls)
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Return the mesh parameters of the round region `x` laid alone, a circle. They are those
+of a round strand, with the size ``h = r/5``.
 """
 function section(x::Circular, ::AbstractShape, ::Solid, ::NamedTuple)
-    return (h = x.r / 5, width = x.r, divisions = 5, fraction = 0.5, depth = zero(x.r))
+    r = x.r
+    return (h = r / 5, width = r, divisions = 5, fraction = 0.5, depth = zero(r))
 end
 
 """
 $(TYPEDSIGNATURES)
 
-Return the mesh parameters of the round strand `x`, an ellipse of radius ``r`` \\[m\\]. The
-size is ``h = r``, with the width ``r``, five divisions, the fraction ``0.5`` and no strips.
-The radius ``r`` is half the `dimension` of the ellipse: the depth at which its inward
-parallel first degenerates, as for a circle.
+Return the mesh parameters of the round strand `x`, an ellipse of radius ``r`` \\[m\\].
+The size is ``h = r``, with the width ``r``, five divisions, the fraction ``0.5`` and no
+strips. The radius ``r`` is half the `dimension` of the ellipse: the depth at which its
+inward parallel first degenerates, as for a circle.
 """
 function section(x::Elliptic, ::AbstractShape, ::Strand, ::NamedTuple)
     r = dimension(x) / 2
@@ -1483,8 +1469,8 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Return the mesh parameters of the round region `x` laid alone, an ellipse. They are those
-of a round strand, with the size ``h = r/5``.
+Return the mesh parameters of the round region `x` laid alone, an ellipse. They are
+those of a round strand, with the size ``h = r/5``.
 """
 function section(x::Elliptic, ::AbstractShape, ::Solid, ::NamedTuple)
     r = dimension(x) / 2
@@ -1494,27 +1480,14 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Return the mesh parameters of the annular region `x`, with the thickness
-``w = dimension(shape)`` \\[m\\] of its resolved `shape`. The size is ``h = w/2``, with the width ``w``,
-`ConductorThicknessElements` divisions, the fraction ``0.45`` and no strips.
+Return the mesh parameters of a region in the annulus `x`, the annulus itself or a fill
+with parts inside it, with the thickness ``w = dimension(x)`` \\[m\\] of the annulus. The
+size is ``h = w/2``, with the width ``w``, `ConductorThicknessElements` divisions, the
+fraction ``0.45`` and no strips.
 """
-function section(x::Tubular, shape::AbstractShape, ::Union{Strand, Solid}, controls::NamedTuple)
-    w = dimension(shape)
-    return (h = w / 2, width = w,
-        divisions = controls.ConductorThicknessElements, fraction = 0.45, depth = zero(w))
-end
-
-"""
-$(TYPEDSIGNATURES)
-
-Return the mesh parameters of the layer that `offset` declares, of the thickness
-``w = offset.t`` \\[m\\]. The size is ``h = w/2``, with the width ``w``,
-`ConductorThicknessElements` divisions, the fraction ``0.45`` and no strips.
-"""
-function section(
-        offset::Offset, ::PerforatedShape, ::AbstractShape, ::Union{Strand, Solid},
+function section(x::Tubular, ::AbstractShape, ::Union{Strand, Solid},
         controls::NamedTuple)
-    w = offset.t
+    w = dimension(x)
     return (h = w / 2, width = w,
         divisions = controls.ConductorThicknessElements, fraction = 0.45, depth = zero(w))
 end
@@ -1522,8 +1495,8 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Return the mesh parameters of the strip strand `x`, a sector with the sides ``a`` and ``b``
-\\[m\\] of the rectangle that it bends. The size is ``h = \\min(a, b)/2``. Its resolved
+Return the mesh parameters of the strip strand `x`, a sector with the sides ``a`` and
+``b`` \\[m\\] of the rectangle that it bends. The size is ``h = \\min(a, b)/2``. The region
 `shape` gives the width ``d = dimension(shape)`` \\[m\\], with five divisions, the fraction
 ``0.45`` and strips at the depth ``0.45 d``. The sides are
 
@@ -1545,8 +1518,8 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Return the mesh parameters of the strip region `x` laid alone, a sector. They are those of
-a strip strand, with the size ``h = \\min(a, b)/5``.
+Return the mesh parameters of the strip region `x` laid alone, a sector. They are those
+of a strip strand, with the size ``h = \\min(a, b)/5``.
 """
 function section(x::SectorShaped, shape::AbstractShape, ::Solid, ::NamedTuple)
     a, b = x.ro - x.ri, x.span * (x.ro + x.ri) / 2
@@ -1559,14 +1532,13 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Return the mesh parameters of the strip strand `x`, a rectangle, a polygon or an arc polygon
-of `dimension` ``d_x`` \\[m\\]. A rectangle's `dimension` is its smaller side. The size is
-``h = d_x/2``. Its resolved `shape` gives the width ``d = dimension(shape)`` \\[m\\], with five
+Return the mesh parameters of the strip strand `x`, a rectangle, a polygon or an arc
+polygon of `dimension` ``d_x`` \\[m\\]. A rectangle's `dimension` is its smaller side. The size is
+``h = d_x/2``. The region `shape` gives the width ``d = dimension(shape)`` \\[m\\], with five
 divisions, the fraction ``0.45`` and strips at the depth ``0.45 d``.
 """
-function section(
-        x::Union{Rectangular, Polygonal, ArcPolygon}, shape::AbstractShape, ::Strand,
-        ::NamedTuple)
+function section(x::Union{Rectangular, Polygonal, ArcPolygon}, shape::AbstractShape,
+        ::Strand, ::NamedTuple)
     d = dimension(x)
     width = dimension(shape)
     fraction = 0.45
@@ -1577,12 +1549,11 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Return the mesh parameters of the strip region `x` laid alone, a rectangle, a polygon or an
-arc polygon. They are those of a strip strand, with the size ``h = d_x/5``.
+Return the mesh parameters of the strip region `x` laid alone, a rectangle, a polygon or
+an arc polygon. They are those of a strip strand, with the size ``h = d_x/5``.
 """
-function section(
-        x::Union{Rectangular, Polygonal, ArcPolygon}, shape::AbstractShape, ::Solid,
-        ::NamedTuple)
+function section(x::Union{Rectangular, Polygonal, ArcPolygon}, shape::AbstractShape,
+        ::Solid, ::NamedTuple)
     d = dimension(x)
     width = dimension(shape)
     fraction = 0.45

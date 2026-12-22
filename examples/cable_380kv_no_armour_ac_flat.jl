@@ -45,8 +45,10 @@ wire and six layers of 6, 12, 18, 24, 30 and 36 wires, all with a lay ratio of 1
 actual cable, the wires are compacted to fill a circle with the total area of the 127 wires.
 This compacted core is represented with rectangular strands: layer `k` occupies a ring
 between two radii, and each of its `6k` rectangular strands has the area of one wire. The
-[`CircularPattern`](@ref) bends each rectangle into an annular sector of the same area, so
-that the central wire and the sectors tile the full cross-section of the conductor.
+[`CircularPattern`](@ref) of a layer lies on the outer circle of the layer inside it. The
+function `repeat` bends each rectangle into an annular sector of the same area, so that the
+central wire and the sectors tile the full cross-section of the conductor. The function
+[`helical`](@ref) lays each strand on its helix.
 =#
 
 # Strand radius, strand area and outer radius of each layer:
@@ -55,40 +57,44 @@ strand_area = π * strand_radius^2 # [m²]
 rings = [strand_radius * sqrt(1 + 3k * (k + 1)) for k in 0:6] # [m]
 
 # Layers of rectangular strands, laid on helices around the central wire:
-courses = [Repeat(CircularPattern(6k; r = Offset(0),
-                   lay = Helix(LayRatio(15.0))), # core_lay_ratio
-               Region(Symbol(:core_strands_, k),
-                   Rectangular(strand_area / (rings[k + 1] - rings[k]),
-                       rings[k + 1] - rings[k]),
-                   core_metal))
-           for k in 1:6]
+core_lay = LayRatio(15.0) # core_lay_ratio
+courses = map(1:6) do k
+    strip = Rectangular(strand_area / (rings[k + 1] - rings[k]), rings[k + 1] - rings[k])
+    strand = CablePart(Symbol(:core_strands_, k), strip, core_metal)
+    pattern = CircularPattern(6k, Circular(rings[k]), strip)
+    helical.(repeat(strand, pattern), core_lay, pattern.r)
+end
 rings[end] # [m]
+
+# Central wire and strand layers, side by side in the circle of the conductor:
+conductor = Group(:core_fill, Circular(rings[end]), Material(:insulator, Inf),
+    [core(core_metal; r = strand_radius, tag = :core_center); courses...])
 
 #=
 ## Cable design
 
-The central wire is declared with the [`core`](@ref) builder, followed by the strand
-layers in the same [`@terminal`](@ref) block. The [`screen`](@ref) builder declares the
-semicon screens and the water-blocking layer, the [`sheath`](@ref) builder declares the lead
-sheath, and the [`jacket`](@ref) builder declares the inner polyethylene and the outer
-jacket.
+The central wire, declared with the [`core`](@ref) builder, and the strand layers are the
+parts of one [`Group`](@ref), which the [`@terminal`](@ref) block assigns to the core. The
+filler of the group has no area, since the wire and the sectors tile the circle of the
+conductor. The [`screen`](@ref) builder declares the semicon screens and the water-blocking
+layer, the [`sheath`](@ref) builder declares the lead sheath, and the [`jacket`](@ref)
+builder declares the inner polyethylene and the outer jacket.
 =#
 
 # Build the cable design and inspect its outer radius:
 design = @design "cable_380kv_no_armour" begin
     @terminal :core begin
-        core(core_metal; r = strand_radius, tag = :core_center)
-        courses...
+        conductor
     end
-    screen(semicon_inner; t = 2.0e-3, tag = :core_semicon_inner) # inner_semicon_thickness [m]
-    insulation(xlpe; t = 20.0e-3, tag = :core_insulation) # insulation_thickness [m]
-    screen(semicon_outer; t = 1.5e-3, tag = :core_semicon_outer) # outer_semicon_thickness [m]
-    screen(semicon_outer; t = 0.3e-3, tag = :core_water_blocking) # water_blocking_thickness [m]
+    screen(below, semicon_inner; t = 2.0e-3, tag = :core_semicon_inner) # inner_semicon_thickness [m]
+    insulation(below, xlpe; t = 20.0e-3, tag = :core_insulation) # insulation_thickness [m]
+    screen(below, semicon_outer; t = 1.5e-3, tag = :core_semicon_outer) # outer_semicon_thickness [m]
+    screen(below, semicon_outer; t = 0.3e-3, tag = :core_water_blocking) # water_blocking_thickness [m]
     @terminal :sheath begin
-        sheath(lead; t = 3.3e-3, tag = :sheath_lead) # lead_sheath_thickness [m]
+        sheath(below, lead; t = 3.3e-3, tag = :sheath_lead) # lead_sheath_thickness [m]
     end
-    jacket(pe; t = 3.0e-3, tag = :sheath_inner_pe) # inner_pe_thickness [m]
-    jacket(pp; t = 10.0e-3, tag = :sheath_outer_jacket) # jacket_thickness [m]
+    jacket(below, pe; t = 3.0e-3, tag = :sheath_inner_pe) # inner_pe_thickness [m]
+    jacket(below, pp; t = 10.0e-3, tag = :sheath_outer_jacket) # jacket_thickness [m]
 end
 r_ex(design.outer) # [m]
 
@@ -96,18 +102,18 @@ r_ex(design.outer) # [m]
 ## Lay parameters of the core
 
 Each strand layer follows its helix at the lay radius of its rectangular strands, the
-distance of their centroids from the axis. The helix gives the pitch and the overlength,
-defined as the length of a strand per unit length of cable. For a constant lay ratio, the
-overlength is the same for all layers.
+distance of their centroids from the axis. The lay gives the pitch and the overlength at
+that radius. The overlength is the length of a strand per unit length of cable. For a
+constant lay ratio, the overlength is the same for all layers.
 =#
 
-# Lay radius, pitch and overlength of each layer, from the helix of its declaration:
+# Lay radius, pitch and overlength of each layer, from the lay of its declaration:
 map(1:6) do k
     strand = first(filter(
-        placed -> placed.source.tag == Symbol(:core_strands_, k), design.regions))
+        region -> region.tag == Symbol(:core_strands_, k), design.regions))
     radius = hypot(centroid(strand.shape)...)
-    helix = courses[k].pattern.lay
-    (radius = radius, pitch = pitch(helix, radius), overlength = overlength(helix, radius))
+    (radius = radius, pitch = pitch(core_lay, radius),
+        overlength = overlength(core_lay, radius))
 end # [m], [m], [dimensionless]
 
 #=
@@ -127,7 +133,7 @@ contribution to the potential coefficient of the core is small compared to that 
 
 # Equivalent tubes of the cable from the inside out, with radii in m and resistivity in Ω·m:
 equivalent = CableData(design)
-tubes = [(region = region.source.tag, r_in = tube.r_in, r_ex = tube.r_ex,
+tubes = [(region = region.tag, r_in = tube.r_in, r_ex = tube.r_ex,
              rho = tube.material.rho, eps_r = tube.material.eps_r, mu_r = tube.material.mu_r)
          for (region, tube) in zip(equivalent.regions, equivalent.tubes)] # [m], [m], [Ω·m], [dimensionless], [dimensionless]
 
@@ -167,7 +173,7 @@ lay, and its three quantities are zero.
 =#
 
 # Turns, axial flux and linkage of each tube, zero for a dielectric:
-[(region = region.source.tag, turns = tube.turns, flux = tube.flux, linkage = tube.linkage)
+[(region = region.tag, turns = tube.turns, flux = tube.flux, linkage = tube.linkage)
  for (region, tube) in zip(equivalent.regions, equivalent.tubes)] # [1/m], [m], [dimensionless]
 
 #=

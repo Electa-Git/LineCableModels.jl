@@ -201,7 +201,7 @@ has the color of the region's material. The stroke is black, of width 0.5. Coord
 in \\[m\\].
 """
 function Makie.convert_arguments(P::Type{<:Poly}, placed::CablePart)
-    return PlotSpec(:Poly, draw(P, placed); color = placed.source.material,
+    return PlotSpec(:Poly, draw(P, placed); color = placed.material,
         strokecolor = :black, strokewidth = 0.5)
 end
 
@@ -219,7 +219,7 @@ function Makie.convert_arguments(
     perforated = findall(placed -> placed.shape isa PerforatedShape, regions)
     order = [perforated; setdiff(eachindex(regions), perforated)]
     return PlotSpec(:Poly, [draw(P, shapes[k], R, shapes) for k in order];
-        color = [regions[k].source.material for k in order],
+        color = [regions[k].material for k in order],
         strokecolor = :black, strokewidth = 0.5)
 end
 

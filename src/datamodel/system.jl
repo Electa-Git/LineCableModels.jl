@@ -36,7 +36,7 @@ struct CableSystem{T <: Real}
                 cable::Int, terminal::Int, label::String, connection::Int,
                 regions::Vector{Int}}}
     ) where {T <: Real}
-        regions = CablePart{T}[CablePart(placed.source, resolve(placements[k], placed.shape))
+        regions = CablePart{T}[resolve(placements[k], placed)
                                for k in eachindex(designs, placements)
                                for placed in designs[k].regions]
         return new{T}(id, line_length, designs, placements, regions, terminals)

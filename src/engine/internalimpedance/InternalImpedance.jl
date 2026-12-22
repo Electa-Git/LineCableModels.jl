@@ -67,7 +67,7 @@ Formula(::Val{ID}; kw...) where {ID} = Formula{ID}(FormulationOptions(Formula{ID
 function validate(problem::LineParametersProblem, formula::Formula)
     (; designs, regions, terminals) = problem.system
     for row in terminals
-        materials = (region.source.material for region in regions[row.regions])
+        materials = (region.material for region in regions[row.regions])
         rho = [material.rho
                for material in materials
                if material isa Material{eltype(problem.system), :conductor}]

@@ -112,17 +112,19 @@ end
         copper = Material(:conductor, 1.7241e-8)
         polymer = Material(:insulator, 1.0e14, 2.3)
         air = material(kind = :insulator, rho = Inf)
-        strands = Repeat(CircularPattern(6; r = 1.0e-3, lay = Helix(LayRatio(12))),
-            Region(:core_wires, Circular(0.5e-3), copper))
-        core = Stack(
-            Terminal(:core,
-                Group(Region(:core_fill, Circular(1.5e-3), air),
-                    Stack(Region(:core_centre, Circular(0.5e-3), copper), strands))),
-            Region(:core_insulation, Offset(1.0e-3), polymer),
-            Terminal(:screen, Region(:core_screen, Offset(0.5e-3), copper)))
-        cores = Repeat(CircularPattern(3; r = 3.5e-3), core)
-        pipe = Region(:pipe_fill, Circular(6.5e-3), polymer)
-        design = build(CableDesign, "three_cores", Enclosure(pipe, cores))
+        strands = helical.(
+            repeat(CablePart(:core_wires, Circular(0.5e-3), copper),
+                CircularPattern(6; r = 1.0e-3)),
+            LayRatio(12), 1.0e-3)
+        conductor = Terminal(:core,
+            Group(:core_fill, Circular(1.5e-3), air,
+                [CablePart(:core_centre, Circular(0.5e-3), copper); strands]))
+        main = CablePart(:core_insulation, offset(conductor, 1.0e-3), polymer)
+        member = Stack(conductor, main,
+            Terminal(:screen, CablePart(:core_screen, offset(main, 0.5e-3), copper)))
+        design = build(CableDesign, "three_cores",
+            Enclosure(:pipe_fill, Circular(6.5e-3), polymer,
+                repeat(member, CircularPattern(3; r = 3.5e-3))))
         fill = last(design.regions).shape
         contour = Contour(fill)
         @test first(contour.paths) == first(Contour(fill.outer).paths)
@@ -197,16 +199,16 @@ end
     end
 
     @testset "a circular layer of a reference adds its thickness to the radius inside" begin
-        layers = [(name, placed.source.tag, placed.shape, placed.source.primitive.t)
+        layers = [(name, placed.tag, placed.shape)
                   for (name, problem) in REFERENCES
                   for placed in problem.system.regions
-                  if placed.source.primitive isa Offset && placed.shape isa Tubular]
+                  if placed.shape isa Tubular]
         coaxial = (:core_semicon_inner, :core_insulation, :core_semicon_outer,
-            :sheath_bedding, :armour_jacket)
+            :sheath_copper, :sheath_bedding, :armour_jacket)
         milliken = (:binder, :semicon_inner, :xlpe, :semicon_outer, :bedding_inner,
             :bedding_outer, :foil, :jacket)
         pipe = (:a_insulation, :b_insulation, :c_insulation, :pipe, :jacket)
-        @test [(name, tag) for (name, tag, _, _) in layers] ==
+        @test [(name, tag) for (name, tag, _) in layers] ==
               [("two_insulated_wires", :core_insulation),
             ("two_insulated_wires", :core_insulation),
             (("coaxial_circular_strands", tag) for tag in coaxial)...,
@@ -214,7 +216,9 @@ end
             (("milliken_solid_segments", tag) for tag in milliken)...,
             ("three_insulated_sectors", :jacket),
             (("three_cores_steel_pipe", tag) for tag in pipe)...]
-        @test all(r_ex(shape) === r_in(shape) + t for (_, _, shape, t) in layers)
+        # A layer around each of them starts at its outer radius, at two thicknesses.
+        @test all(offset(shape, t) == Tubular(r_ex(shape), r_ex(shape) + t, shape.at)
+        for (_, _, shape) in layers, t in (0.2e-3, 20.3e-3))
     end
 
     @testset "draw a design and a system" begin

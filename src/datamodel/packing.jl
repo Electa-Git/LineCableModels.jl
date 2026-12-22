@@ -1,177 +1,73 @@
-# A group packs the wires of its strand into its container where the declaration says so,
-# by a `Packing` around the wires. This file has the node, every method on it and the rule
-# that places round wires. A layout that gives the wires other outlines has a file of its
-# own, such as `compaction.jl`.
-
-"""
-$(TYPEDEF)
-
-Declare that the wires of the strand of a group are placed inside its container. The packing
-is the contents of the [`Group`](@ref), around the round regions and the courses of round
-wires of the strand. `pack` assigns each wire its outline in the container, and the regions
-of the wires have these outlines. In the resolved part each wire is the round wire at the
-centroid of its outline, with its lay of the round strand.
-
-The parameter `L` is the kind of outline of the wires. `Packing(part)` has `Circular`, and
-each wire has its own radius. Where each wire lies within the container at the place of its
-course, the wires are not moved. Where one wire crosses the container, each wire is moved to
-a new place, and no wire crosses another wire or the container. `Packing(layout, part)` has
-the type of a layout, such as [`PowerDiagram`](@ref), with which the wires have other
-outlines.
-
-In a group without a packing, the contents are as declared and lie within its container.
-
-$(TYPEDFIELDS)
-"""
-struct Packing{L, T <: Real, P <: AbstractCablePart{T}} <: AbstractCablePart{T}
-    "Wires of the strand: round regions and courses of round wires."
-    part::P
-    """
-    Placement of each resolved wire from its course to the centroid of its outline, in their
-    order. It is empty where the wires lie on their courses.
-    """
-    places::Vector{Placement{T}}
-    function Packing{L}(part::P,
-            places::Vector{Placement{T}} = Placement{T}[]) where {
-            L, T <: Real, P <: AbstractCablePart{T}}
-        return new{L, T, P}(part, places)
-    end
-end
-
-Packing(part::AbstractCablePart) = Packing{Circular}(part)
-
-# The fill of the group declares the container, and the packing is its contents.
-function resolve(::Union{EmptyBoundary, AbstractShape}, ::Packing, ::NamedTuple)
-    throw(ArgumentError(
-        "a Packing is the contents of a Group, whose fill declares the container of the wires"))
-end
+# `pack` places the round wires of a strand inside a container. This file has the rule that
+# moves round wires. A layout that gives the wires other outlines has a file of its own, such
+# as `compaction.jl`.
 
 """
 $(TYPEDSIGNATURES)
 
-Resolve a group with the wires of its strand packed into its container. The wires are
-resolved as they lie in the round strand, and `pack` assigns each its outline in the
-container. Where `pack` returns other outlines than their own, the regions of the
-wires have those outlines. The fill occupies the container minus the outlines, and it
-follows the wires in `regions`.
+Place the round `wires` of a strand inside `container` as round wires, and return them with
+their outlines there. Each wire keeps its radius, its material, its overlength and its turns. Where each
+wire lies within `container` and apart from the other wires as it is given, the wires are
+not moved. Where one wire crosses `container` or another wire, each wire is moved to a new
+place, and no wire crosses another wire or `container`. The wires have the number type to which the container and the wires promote.
 
-# Returns
-
-- The pair of the resolved group and the outline of its fill. Its contents are the packing
-  of the resolved wires, each round at the centroid of its outline.
-"""
-function resolve(outline::Union{EmptyBoundary, AbstractShape},
-        group::Group{T, <:Region{T}, <:Packing{L, T}}, tables::NamedTuple) where {
-        T <: Real, L}
-    (; regions, outermost) = tables
-    container = resolve(outline, group.fill.primitive)
-    start, courses = length(regions), length(tables.repeats)
-    wires = resolve(outline, group.contents.part, tables).first
-    shapes = [regions[index].shape for index in (start + 1):length(regions)]
-    # Inference knows the container and the outlines of the wires only as
-    # `AbstractShape{T}`. A direct call makes Julia compile `pack` for those abstract types.
-    # That code calls functions of Base, such as `float`, on numbers of abstract type. A
-    # package such as StaticArrays or Makie adds methods to them, and Julia then discards
-    # that code and its precompiled copy. Julia infers no call of a function read from a
-    # `Ref{Any}`, so it compiles `pack` at run time for the concrete types alone.
-    # `test/workload.jl` fails on a recompiled method of the package.
-    outlines = Ref{Any}(pack)[](
-        group.contents, container, shapes, group.fill)::Vector{<:AbstractShape{T}}
-    if outlines !== shapes
-        for (k, shape) in enumerate(outlines)
-            regions[start + k] = CablePart(regions[start + k].source, shape)
-        end
-        # A course keeps its wires, each at the centroid of its new outline.
-        for c in (courses + 1):length(tables.repeats)
-            (; copies) = tables.repeats[c]
-            tables.repeats[c] = (
-                placements = Placement{T}[Placement(
-                                              centroid(regions[only(copy)].shape)::Complex{T})
-                                          for copy in copies],
-                copies = copies)
-        end
-    end
-    packing = outlines === shapes ? Packing{L}(wires) :
-              validate(
-        Packing{L}(wires,
-            Placement{T}[Placement((centroid(shape)::Complex{T}) -
-                                   (centroid(wire)::Complex{T}))
-                         for (shape, wire) in zip(outlines, shapes)]),
-        wires)
-    holes = AbstractShape{T}[boundary(regions[k].shape)
-                             for k in (start + 1):length(regions) if outermost[k]]
-    push!(regions, CablePart(group.fill, PerforatedShape(container, holes)))
-    push!(fill!(outermost, false), true)
-    return Pair{AbstractCablePart{T}, AbstractShape{T}}(
-        validate(Group(last(regions), packing), tables, start),
-        boundary(container))
-end
-
-# A resolved packing is its wires for the strands of a terminal and for the walks of a part.
-# The lay of a packed wire is that of its course. Its strand is the round wire at its place, which
-# its center gives alone.
-function strands(packing::Packing{L, T}) where {L, T <: Real}
-    table = strands(packing.part)
-    isempty(packing.places) && return table
-    metal = Bool[]
-    foreach(wire -> push!(metal, wire.source.material isa CONDUCTOR), packing.part)
-    return Strand{T}[merge(strand,
-                         (S = Circular((strand.S::Circular{T}).r,
-                             Placement(at(centroid(strand.S::Circular{T})))),))
-                     for (strand, at) in zip(table, packing.places[metal])]
-end
-boundary(packing::Packing) = boundary(packing.part)
-Base.foreach(f, packing::Packing) = foreach(f, packing.part)
-Base.isempty(packing::Packing) = isempty(packing.part)
-function Base.map(f::F, packing::Packing{L}) where {F, L}
-    part = map(f, packing.part)
-    return Packing{L}(part, Placement{eltype(part)}[map(f, at) for at in packing.places])
-end
-function Base.:(==)(a::Packing{L}, b::Packing{L}) where {L}
-    return a.part == b.part && a.places == b.places
-end
-function Base.hash(packing::Packing{L}, h::UInt) where {L}
-    return hash(packing.places, hash(packing.part, hash(L, hash(:Packing, h))))
-end
-
-"""
-$(TYPEDSIGNATURES)
-
-Place the round `wires` of a strand inside `container`, and return the outline of each wire,
-a circle of its radius. Where each wire lies within `container` at the place of its course,
-the method returns `wires` itself. Where one wire crosses `container`, each wire is moved to
-a new place, and no wire crosses another wire or `container`. The new outlines have the
-number type to which the container and the wires promote. `fill` is the fill region of the
-group, and its tag is part of the error messages.
+Wires that are not round, and the wires of a container with a bore, are returned as they
+are given.
 
 # Errors
 
-- Throws `DomainError` with the tag of `fill` when the method does not find places for the
-  wires. Its message contains the reason, either the size at which the wires lie apart or
+- Throws `DomainError` with the tags of the wires when the method does not find places for
+  them. Its message contains the reason, either the size at which the wires lie apart or
   the centroid of `container` outside it.
 """
-function pack(::Packing{Circular},
+function pack(::Type{Circular},
         container::Union{
             Circular, SectorShaped, Elliptic, Rectangular, Polygonal, ArcPolygon},
-        wires::Vector{<:Circular}, fill::Region)
-    all(wire -> wire ⊆ container, wires) && return wires
+        wires::AbstractVector{<:CablePart{<:Real, <:Circular}})
     T = mapreduce(eltype, promote_type, wires; init = eltype(container))
+    outline = map(Base.Fix1(convert, T), container)
+    wires = [map(Base.Fix1(convert, T), wire) for wire in wires]
+    discs = [wire.shape for wire in wires]
+    all(disc -> disc ⊆ outline, discs) &&
+        all(k -> all(j -> isdisjoint(discs[j], discs[k]), 1:(k - 1)), eachindex(discs)) &&
+        return wires
+    tags = unique(wire.tag for wire in wires)
     try
-        return pack(Contour(map(x -> convert(T, x), container)),
-            [map(x -> convert(T, x), wire) for wire in wires])
+        places = pack(Contour(outline), discs)
+        return [CablePart{T}(wire.tag, shape, wire.material, wire.ℓ, wire.N)
+                for (wire, shape) in zip(wires, places)]
     catch failure
         failure isa DomainError || rethrow()
-        throw(DomainError(fill.tag,
-            "the wires inside :$(fill.tag) take no places in its container: $(failure.msg)"))
+        throw(DomainError(tags,
+            "the wires $tags take no places in their container: $(failure.msg)"))
     end
 end
 
-# A packing moves round wires alone. Other contents, and the contents of a container with
-# a bore, lie within the container as their declaration places them.
-function pack(::Packing{Circular}, container::AbstractShape, shapes::Vector,
-        fill::Region)
-    foreach(shape -> validate(shape, fill, container), shapes)
-    return shapes
+pack(::Type{Circular}, ::AbstractShape, wires::AbstractVector{<:CablePart}) = wires
+
+"""
+    Group(tag, container, material, layout, wires)
+
+Return the group of the `wires` of a strand that [`pack`](@ref) places in `container` by
+`layout`, in the filler `tag` of `material`. `pack` returns round wires inside a container
+without a bore, or throws: these wires are not tested against the container again. Any
+other wires are tested as those of a group are.
+"""
+function Group(tag::Symbol,
+        container::Union{
+            Circular, SectorShaped, Elliptic, Rectangular, Polygonal, ArcPolygon},
+        material::Material, layout, wires::AbstractVector{<:CablePart{<:Real, <:Circular}})
+    placed = pack(layout, container, wires)
+    T = promote_type(eltype(first(placed)), eltype(material))
+    inside = AbstractCablePart{T}[convert(AbstractCablePart{T}, wire) for wire in placed]
+    holes = AbstractShape{T}[boundary(wire) for wire in inside]
+    C = container isa AbstractShape{T} ? container : map(Base.Fix1(convert, T), container)
+    return Group{T}(
+        CablePart(tag, PerforatedShape(C, holes), convert(Material{T}, material)), inside)
+end
+function Group(tag::Symbol, container::AbstractShape, material::Material, layout,
+        wires::AbstractVector{<:CablePart})
+    return Group(tag, container, material, pack(layout, container, wires))
 end
 
 """
@@ -332,18 +228,4 @@ function pack(outline::Contour{T}, places::Vector{Complex{T}},
         all(in(outline), places) || break
     end
     return nothing
-end
-
-# The packed wires are regions and the copies of the courses of a strand.
-function validate(packing::Packing,
-        ::Union{CablePart{T, <:Region{T}, <:Circular{T}},
-            Repeat{T, <:AbstractLayoutPattern{T}, <:CablePart{T}}}) where {T <:
-                                                                           Real}
-    return packing
-end
-validate(packing::Packing, stack::Stack) = foldl(validate, stack.items; init = packing)
-function validate(::Packing, part::AbstractCablePart)
-    throw(DomainError(nameof(typeof(part)),
-        "the wires that a group packs into its container are regions and the copies of the courses of a strand; " *
-        "a part of another kind must lie within the container"))
 end

@@ -58,7 +58,7 @@ The package is six modules in one load order, and five extensions.
 | `Materials` | `Material{T, K}`, the properties of a material with its class `K` as a type parameter |
 | `Earth` | `EarthLayer`, `EarthModel`, `homogeneous`: the air and the earth as a stack of layers. |
 | `BaseGeometry` | the plane geometry of the placement, the segments, arcs and elliptic arcs, the contour and every method on them, and the verb `draw`, which draws each curve of a contour on a canvas |
-| `DataModel` | the cross-sections with their contours, the declared parts, the cable design, the cable system, the equivalent of a cable in `CableData` and the builders of the surface syntax |
+| `DataModel` | the cross-sections with their contours, the parts of a cable, the cable design, the cable system, the equivalent of a cable in `CableData` and the builders of the surface syntax |
 | `Engine` | the problem, the formulations, the backends, the formula families, `Medium`, the air or the equivalent earth at a frequency, the numerical input, the buffers, the loop, the reductions, the spectral tools and the result |
 | `LineCableModelsGmshExt` | the finite-element backend, with its model, geometry, meshes, run and result |
 | `LineCableModelsMeasurementsExt` | the propagation of input uncertainty: methods only |
@@ -84,7 +84,7 @@ The test run checks the imports of each module with ExplicitImports.
 | Function | Meaning |
 | --- | --- |
 | `validate(subject, context...)` | reject an invalid input before its consumer uses it, and return `subject` unchanged |
-| `resolve(context, declaration)` | give a declared part or layer its geometry in its context, place a cross-section in a frame, or list the rows of a resolved part |
+| `resolve(at, x)` | place a curve, a cross-section, a part or the data of a cable at a `Placement` in the frame around it |
 | `build(T, declarations...)` | construct one completed object of `T` from its declarations |
 | `compute(problem, formulation; kw...)` | run one computation of a problem by a formulation on the backend that runs it |
 | `defaults(owner)` | the declared option keys and default values of a formula, a formulation or a backend |
@@ -106,9 +106,10 @@ compiles one specialization.
 
 ## Data model
 
-The data model has three layers. A cable is encoded as a declaration and described as the
-tree of its resolved parts. The equivalents used by the formulations are computed from that
-description. A physically valid design is never rejected for a missing formula. A formula
+The data model has three layers. A cable is declared as a tree of parts, and each region of
+the tree has its cross-section when it is made. The design describes that tree by its
+regions and its terminals. The equivalents used by the formulations are computed from the
+design. A physically valid design is never rejected for a missing formula. A formula
 that cannot treat an input throws when it is called.
 
 ### Cross-sections
@@ -120,11 +121,16 @@ those of its contour. The centroid of a `Circular`, a `Tubular`, a `Rectangular`
 `r_in` and `r_ex` exist on circular cross-sections only. No method takes two cross-sections.
 The primitives are `Circular`, `Tubular`, `Rectangular`, `SectorShaped`, `Elliptic`, `Polygonal` and
 `ArcPolygon`, the region inside a closed path of segments and of circular or elliptic
-arcs. `Offset(t)` is an operator: a layer declared by
-its thickness, resolved on the outline of the part inside it. The layer is a `Tubular`
-around a circle and a `PerforatedShape` around another outline. `PerforatedShape` is the
+arcs. A `PackedShape` is the cross-section of a pressed wire: its pressed outline and
+`primary`, the wire before it was pressed, at the centroid of the outline. The reduction
+of a conductor and the mesh of a pressed wire read `primary`. `offset(inner, t)` returns the layer of thickness `t` around the outline of `inner`.
+The layer is a `Tubular`
+around a circle or an annulus and a `PerforatedShape` around another outline. `PerforatedShape` is the
 cross-section of a fill, a container without the outlines of its contents, or of such a
-layer. A new kind of
+layer. `repeat(shape, pattern)` returns the copies of a cross-section at the places of a
+pattern, and `repeat` bends a rectangle on a circle into the `SectorShaped` of its area. A
+geometric operation is a function that takes cross-sections and returns cross-sections. No
+type represents an operation. A new kind of
 cross-section is one type and its methods. The structure above it does not change.
 
 ### Declaration
@@ -133,14 +139,24 @@ A cable is a tree of parts, and each kind of node has one meaning.
 
 | Node | Meaning |
 | --- | --- |
-| `Region(tag, primitive, material)` | one material in one cross-section, named by its tag |
-| `Stack(parts...)` | outward layering: each part is resolved against the outline of the part inside it |
+| `CablePart(tag, shape, material, ℓ, N)` | one region: one material in one cross-section, named by its tag, with the overlength `ℓ` and the turns per unit length `N` of its helix |
+| `Stack(parts...)` | a pile from the inside out, each part around the part inside it. A design is one, and so is a cable that lies apart inside an enclosure |
+| `Group(tag, container, material, parts)` | parts of one kind side by side in a fill region, whose cross-section is the container without the outlines of the parts: the wires of one conductor or the inclusions of one dielectric layer. One material stands for them, and none of them contains a terminal |
+| `Enclosure(tag, container, material, parts)` | cables side by side in a fill region of the same form: the cores inside a common covering, the cables of a pipe or of a duct. Each keeps its conductors and its layers |
 | `Terminal(name, part)` | every conductive region of `part` belongs to the terminal `name` |
-| `Repeat(pattern, part)` | copies of `part` at the placements of a pattern, such as `CircularPattern` |
-| `CircularPattern(n; r, lay = helix)` | with `lay`, each copy follows a `Helix` of a `LayRatio` about the center of the repeat |
-| `Group(fill, contents)` | the primitives of one conductor or of one dielectric layer, in a fill region whose primitive is their container |
-| `Enclosure(fill, components...)` | a fill region, whose primitive is the container, around the parts placed in it, each as `Placement => part` |
-| `Assembly(parts...)` | one unit of cable, its parts from the inside out. A design is one, and so is a cable that lies apart inside an enclosure |
+
+The geometry of a part exists when the part is made. Each function below takes
+cross-sections or parts and returns cross-sections or parts, and its operands exist when it
+is called.
+
+| Function | Meaning |
+| --- | --- |
+| `offset(inner, t)` | the cross-section of the layer of thickness `t` around a cross-section or a part |
+| `repeat(x, pattern)` | the copies of a cross-section or of a part at the places of a pattern, such as `CircularPattern`, as a vector: methods of `Base.repeat` |
+| `helical(x, lay, r; dir)` | `x` on a helix of a `LayRatio`, a `Pitch` or a `LayAngle` at the radius `r` of its course about the axis of its frame: each region takes the overlength and the turns of the helix |
+| `pack(layout, container, wires)` | the round wires of a strand inside a container, moved as round wires or pressed by a `PowerDiagram` |
+| `Group(tag, container, material, layout, wires)` | the group of the wires that `pack` places in the container, in its filler |
+| `resolve(at, part)` | the part at a `Placement` in the frame around it |
 
 The material's class determines whether a region conducts. A conductive region lies in a
 terminal. A region of an insulator or a semicon belongs to no terminal. A terminal name
@@ -149,31 +165,33 @@ connections of the system.
 
 ### Description
 
-`build(CableDesign, id, parts...)` resolves the tree into a `CableDesign`. Each resolved
-node has the type of its declaration and its geometry. A region becomes a `CablePart`, and a
-repeat stores one copy in its own frame with the placements of the copies. The design stores
-this tree and the outline.
+`build(CableDesign, id, parts...)` makes a `CableDesign` from the parts, which are one
+stack. The design stores this tree and its regions from the inside out, with its outline and
+the table of the terminals. The regions and the table are computed in one walk of the tree. A
+row of the table is one `Terminal` node with its conductive regions.
 
-The resolved tree has one form for each cable. A stack inside a stack is merged into it. A
-terminal contains its conductor alone: its conductive parts that follow one another. The
-dielectric layers declared in the terminal lie beside it in the stack. A group contains no
-terminal, and `build` throws for a terminal without a conductive region. The type of a
-resolved part then determines how `CableData` reduces it.
+The tree has one form for each cable. A stack inside a stack is merged into it. A
+terminal contains its conductor alone: its conductive parts that follow one another.
+`Terminal` throws for a part without a conductive region, for a terminal inside another and
+for a stack with a dielectric layer, which lies beside the terminal in the stack of the
+cable. `Group` throws for a part that contains a terminal or an enclosure. The type of a
+part determines how `CableData` reduces it: each part of a stack is a tube, a group is one
+region of its equivalent material, an enclosure keeps its cables, and a terminal is one
+conductor.
 
-The placed regions, from the inside out, and the tables of terminals and repeats are
-computed in one walk of the tree. A table has a row only for a fact that exists, and the
-lays, the fills and the sub-cables are nodes of the tree.
+The fills and the cables inside an enclosure are nodes of the tree. The lay of a region is its
+overlength and its turns.
 
 The design's number type `T` is the promotion of the number types of its cross-sections and
 its materials. An uncertain material promotes `T` to its number type. `build` checks the
 design once, when it makes it. The regions cover the outline without gaps or overlaps. Every
-region of a group or an enclosure lies inside its container. Every conductive region belongs
-to a terminal.
+conductive region belongs to a terminal. `Group` and `Enclosure` check that every region of their parts lies
+inside the container.
 
 ### Equivalence
 
 `CableData(design)` reduces a design to its equivalent for the coaxial formulations, in one
-walk of the resolved tree. The design is the declaration and its geometry. The data are a
+walk of the tree. The design is the parts and their geometry. The data are a
 cable again: its regions, its concentric tubes from the inside out, and its members, the
 cables inside its first tube. A member is a `CableData`, so that a computation on a cable is
 one method that calls itself on the members.
@@ -206,7 +224,9 @@ finite-element model throws for a cable that touches it.
 
 `@design`, `@terminal` and `@at` and the builders `core`, `solid`, `filler`,
 `insulation`, `screen`, `sheath`, `bedding`, `jacket`, `stranded`, `rope`, `wires`, `tape`,
-`cores` and `duct` lower to the nodes above. `trefoil` and `flat` return the placements of
+`cores` and `duct` return the parts above. In a block of `@design` or `@terminal`, `below`
+in each line after the first is the part of the line before it, the part on
+which its layer lies. `trefoil` and `flat` return the placements of
 the cables of a system, and `@system` lowers to its `build`.
 
 ```julia
@@ -216,7 +236,7 @@ wire = @design "insulated_wire" begin
     @terminal :core begin
         core(copper; r = 4.0e-3)
     end
-    insulation(polyethylene; t = 1.0e-3)
+    insulation(below, polyethylene; t = 1.0e-3)
 end
 ```
 
@@ -502,7 +522,7 @@ the `MethodError` of the first call.
 `using Gmsh, GetDP_jll` loads `LineCableModelsGmshExt`. Its triggers are Gmsh, `GetDP_jll`,
 `OpenBLAS32_jll` and `OpenBLAS_jll`, and both OpenBLAS packages are loaded automatically.
 The methods of the extension read the engine's problem, the laws of `FEM` and the reduction
-plan of `reductions`. From the data model they read the placed regions, their cross-sections
+plan of `reductions`. From the data model they read the regions, their cross-sections
 and the curves of their outlines. It defines the methods of `defaults` and `compute` of
 `GmshBackend` for `FEM` and for `FEM` with modes, the constructor of `Computation` and the
 `solve!` of `FEM`, and the methods of `stepfrequency!` and `modal!`, and the call of the state
@@ -584,6 +604,6 @@ that canvas, `draw` returns the vertices of a curve after its start, and for a c
 polygon whose interiors are its holes.
 
 `plot` calls the methods of the extension on Makie's `plottype`, `convert_arguments`,
-`preferred_axis_attributes` and `to_color`. It draws a contour, an `AbstractShape`, a placed
+`preferred_axis_attributes` and `to_color`. It draws a contour, an `AbstractShape`, a
 region, a design or a system as filled polygons in the colors of its materials. Both axes
 have equal scale.

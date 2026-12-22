@@ -14,11 +14,13 @@ using TOML: TOML
     manifest = TOML.parsefile(joinpath(dirname(Base.active_project()), "Manifest.toml"))
     uuid = only(manifest["deps"][name])["uuid"]
     # In this module, `@setup_workload` and `@compile_workload` run their block, as those of
-    # PrecompileTools do while the package precompiles.
+    # PrecompileTools do while the package precompiles. The workload calls `resolve`, which
+    # the package declares public and does not export.
     script = """
         Base.require(Base.PkgId(Base.UUID("$uuid"), "$name"))
         module Workload
         using LineCableModels
+        using LineCableModels: resolve
         macro setup_workload(block)
             return esc(block)
         end

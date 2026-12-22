@@ -1,6 +1,5 @@
-# Compaction: the round wires of a strand pressed into the container of their group. A
-# group presses its strand where the declaration says so, by the layout `PowerDiagram` of
-# the `Packing` around the wires. This file has the layout and the rule that presses.
+# Compaction: the round wires of a strand pressed into a container. `pack` presses them by
+# the layout `PowerDiagram`. This file has the layout and the rule that presses.
 
 """
 $(TYPEDEF)
@@ -9,61 +8,61 @@ Lay out the pressed wires of a strand as the cells of a power diagram of their p
 round strand. The area of each wire is preserved, and its outline extends into its share of
 the voids of the round strand. A wire is flat beside another wire or a straight side of the
 container, and round elsewhere. The rule is that of `compact`.
-
-A layout applied to a part is the declaration of the [`Packing`](@ref) of that part by this
-layout.
 """
 struct PowerDiagram
     PowerDiagram() = new()
 end
 
-Packing(::PowerDiagram, part::AbstractCablePart) = Packing{PowerDiagram}(part)
-(layout::PowerDiagram)(part::AbstractCablePart) = Packing(layout, part)
-
 """
 $(TYPEDSIGNATURES)
 
 Press the round `wires` of a strand into `container` by the power diagram of their packing,
-and return the outline of each pressed wire. The area of each wire is preserved. The
-outlines have the number type to which the container and the wires promote. `fill` is the
-fill region of the group, and its tag is part of the error messages.
+and return them, each with a [`PackedShape`](@ref): its pressed outline and the round wire
+at the centroid of that outline. The area of each wire is preserved, with its material, its
+overlength and its turns. The wires have the number type to which the
+container and the wires promote.
 
 # Errors
 
 - Throws `DomainError` when the wires have the area of the container within the tolerance,
   or more. The error message contains both areas and the radii that fit.
-- Throws `DomainError` with the tag of `fill` when the method does not find the pressed
-  outlines. The error with the reason is attached to it as its cause.
-- Throws `ArgumentError` for contents other than round wires, and for a container with a
-  bore.
+- Throws `DomainError` with the tags of the wires when the method does not find the pressed
+  outlines.
+- Throws `ArgumentError` for wires that are not round, and for a container with a bore.
 """
-function pack(::Packing{PowerDiagram},
+function pack(::PowerDiagram,
         container::Union{
             Circular, SectorShaped, Elliptic, Rectangular, Polygonal, ArcPolygon},
-        wires::Vector{<:Circular}, fill::Region)
+        wires::AbstractVector{<:CablePart{<:Real, <:Circular}})
     T = mapreduce(eltype, promote_type, wires; init = eltype(container))
-    outline = Contour(map(x -> convert(T, x), container))
-    discs = [map(x -> convert(T, x), wire) for wire in wires]
+    outline = Contour(map(Base.Fix1(convert, T), container))
+    wires = [map(Base.Fix1(convert, T), wire) for wire in wires]
+    discs = [wire.shape for wire in wires]
+    tags = unique(wire.tag for wire in wires)
     Ω, metal = area(outline), sum(area, discs)
     nominal(1 - metal / Ω) > tolerance(one(T)) || throw(DomainError(metal,
-        "the $(length(wires)) wires inside :$(fill.tag) have the area $metal m², and " *
-        "its container has $Ω m². Pressed wires keep their area. They fit with radii below " *
-        "$(sqrt(Ω / metal)) times theirs, or in a container of more area than theirs"))
+        "the $(length(wires)) wires $tags have the area $metal m², and " *
+        "their container has $Ω m². Pressed wires keep their area. They fit with radii " *
+        "below $(sqrt(Ω / metal)) times theirs, or in a container of more area than theirs"))
     try
-        return compact(PowerDiagram(), outline, discs)
+        pressed = compact(PowerDiagram(), outline, discs)
+        return [CablePart{T}(wire.tag,
+                    PackedShape{T}(shape.outer,
+                        Circular(wire.shape.r, Placement(centroid(shape)::Complex{T}))),
+                    wire.material, wire.ℓ, wire.N)
+                for (wire, shape) in zip(wires, pressed)]
     catch failure
         failure isa DomainError || rethrow()
-        throw(DomainError(fill.tag,
-            "the wires inside :$(fill.tag) take no pressed outlines in its container"))
+        throw(DomainError(tags, "the wires $tags take no pressed outlines in their container"))
     end
 end
 
-function pack(::Packing{PowerDiagram}, container::AbstractShape, shapes::Vector,
-        fill::Region)
+function pack(::PowerDiagram, container::AbstractShape, wires::AbstractVector{<:CablePart})
     throw(ArgumentError(
-        "the compaction inside :$(fill.tag) presses round wires into a circle, a sector, an ellipse, a rectangle, " *
-        "a polygon or an arc polygon; it has $(length(shapes)) regions of the types " *
-        "$(unique(nameof.(typeof.(shapes)))) in a container of the type $(nameof(typeof(container)))"))
+        "a compaction presses round wires into a circle, a sector, an ellipse, a rectangle, " *
+        "a polygon or an arc polygon; it has $(length(wires)) regions of the types " *
+        "$(unique(nameof(typeof(wire.shape)) for wire in wires)) in a container of the " *
+        "type $(nameof(typeof(container)))"))
 end
 
 """

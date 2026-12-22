@@ -62,7 +62,7 @@ using LineCableModels.Engine: GmshBackend
             LineCableModels.SectorShaped(0, 10.0e-3, 2π / 3, 0, 0, Placement(0, 0)),
             2, 10.0e-3 / 5, 2 * 10.0e-3 * sin(π / 3) / (1 + sin(π / 3))))
         copper = Material(:conductor, 1.7241e-8, 1.0, 0.999994, 20.0, 0.00393)
-        design = build(CableDesign, id, Terminal(:core, Region(:core, shape, copper)))
+        design = build(CableDesign, id, Terminal(:core, CablePart(:core, shape, copper)))
         system = build(CableSystem, [design], [Placement(0.0, 10.0)];
             connections = [[:core => 1]], id = id, line_length = 1.0)
         problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
@@ -110,7 +110,7 @@ using LineCableModels.Engine: GmshBackend
     @testset "a mesh above max_elements is refused" begin
         copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
         design = build(CableDesign, "refused",
-            Terminal(:core, Region(:core, Circular(1.0e-2), copper)))
+            Terminal(:core, CablePart(:core, Circular(1.0e-2), copper)))
         system = build(CableSystem, [design], [Placement(0, -1)];
             connections = [[:core => 1]], id = "refused", line_length = 1.0)
         problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
@@ -126,7 +126,7 @@ using LineCableModels.Engine: GmshBackend
     @testset "a failed factorization throws" begin
         copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
         design = build(CableDesign, "unfactorized",
-            Terminal(:core, Region(:core, Circular(1.0e-2), copper)))
+            Terminal(:core, CablePart(:core, Circular(1.0e-2), copper)))
         system = build(CableSystem, [design], [Placement(0, -1)];
             connections = [[:core => 1]], id = "unfactorized", line_length = 1.0)
         problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
@@ -143,7 +143,7 @@ using LineCableModels.Engine: GmshBackend
     @testset "a conducting ellipse meshes and solves" begin
         copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
         design = build(CableDesign, "conducting-ellipse",
-            Terminal(:core, Region(:core, LineCableModels.Elliptic(9.0e-3, 3.0e-3), copper)))
+            Terminal(:core, CablePart(:core, LineCableModels.Elliptic(9.0e-3, 3.0e-3), copper)))
         system = build(CableSystem, [design], [Placement(0, -1)];
             connections = [[:core => 1]], id = "conducting-ellipse", line_length = 1.0)
         problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
@@ -164,7 +164,7 @@ using LineCableModels.Engine: GmshBackend
         copper = Material(:conductor, 1.7241e-8, 1.0, 0.999994, 20.0, 0.00393)
         shape = LineCableModels.Polygonal([(0.0, 0.0), (0.01, 0.0), (0.01, 0.004),
             (0.004, 0.004), (0.004, 0.01), (0.0, 0.01)])
-        design = build(CableDesign, "reflex", Terminal(:core, Region(:core, shape, copper)))
+        design = build(CableDesign, "reflex", Terminal(:core, CablePart(:core, shape, copper)))
         system = build(CableSystem, [design], [Placement(0.0, 10.0)];
             connections = [[:core => 1]], id = "reflex", line_length = 1.0)
         problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
@@ -177,31 +177,29 @@ using LineCableModels.Engine: GmshBackend
     end
     @testset "a $id meshes and solves" for (id, part, connections, n) in (
         ("duct-bank",
-            Enclosure(Region(:bank, Rectangular(0.3, 0.2), Material(:insulator, Inf, 9)),
-                Repeat(LinearPattern(2, 0.12),
-                    Enclosure(Region(:hole, Circular(0.05), Material(:insulator, Inf)),
-                        Placement(0.0,
-                            0.0) => Terminal(:core,
-                            Region(:core, Circular(0.01),
-                                Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)))))),
+            Enclosure(:bank, Rectangular(0.3, 0.2), Material(:insulator, Inf, 9),
+                repeat(
+                    Enclosure(:hole, Circular(0.05), Material(:insulator, Inf),
+                        [Terminal(:core,
+                            CablePart(:core, Circular(0.01),
+                                Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)))]),
+                    LinearPattern(2, 0.12))),
             [[:core => 1]], 2),
         ("elliptical-duct",
             Enclosure(
-                Region(:duct, LineCableModels.Elliptic(30e-3, 20e-3), Material(:insulator, Inf)),
-                Placement(0.0,
-                    0.0) => Terminal(:core,
-                    Region(:core, Circular(0.01),
-                        Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)))),
+                :duct, LineCableModels.Elliptic(30e-3, 20e-3), Material(:insulator, Inf),
+                [Terminal(:core,
+                    CablePart(:core, Circular(0.01),
+                        Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)))]),
             [[:core => 1]], 1),
         ("elliptical-duct-wall",
-            Stack(
-                Enclosure(
-                    Region(:duct, LineCableModels.Elliptic(30e-3, 20e-3), Material(:insulator, Inf)),
-                    Placement(0.0,
-                        0.0) => Terminal(:core,
-                        Region(:core, Circular(0.01),
-                            Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)))),
-                Region(:wall, Offset(3e-3), Material(:insulator, Inf, 3))),
+            let bore = Enclosure(:duct, LineCableModels.Elliptic(30e-3, 20e-3),
+                    Material(:insulator, Inf),
+                    [Terminal(:core,
+                        CablePart(:core, Circular(0.01),
+                            Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)))])
+                Stack(bore, CablePart(:wall, offset(bore, 3e-3), Material(:insulator, Inf, 3)))
+            end,
             [[:core => 1]], 1))
         design = build(CableDesign, id, part)
         system = build(CableSystem, [design], [Placement(0, -1)];
@@ -228,8 +226,9 @@ using LineCableModels.Engine: GmshBackend
         ("bent-tape-layer",
             LineCableModels.SectorShaped(10.0e-3, 10.2e-3, π, 0, 0, Placement(0, 0)), 0.5e-3))
         copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
-        design = build(CableDesign, id, Terminal(:core, Region(:core, shape, copper)),
-            Region(:layer, Offset(t), Material(:insulator, Inf, 3)))
+        metal = Terminal(:core, CablePart(:core, shape, copper))
+        design = build(CableDesign, id, metal,
+            CablePart(:layer, offset(metal, t), Material(:insulator, Inf, 3)))
         system = build(CableSystem, [design], [Placement(0, -1)];
             connections = [[:core => 1]], id = id, line_length = 1.0)
         problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
@@ -246,21 +245,21 @@ using LineCableModels.Engine: GmshBackend
     @testset "three coaxials in a pipe mesh and solve" begin
         copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
         polymer = Material(:insulator, 1.0e14, 2.3)
-        coax = Stack(Terminal(:core, Region(:core, Circular(0.01), copper)),
-            Region(:insulation, Offset(8.0e-3), polymer),
-            Terminal(:screen, Region(:screen, Offset(1.0e-3), copper)),
-            Region(:jacket, Offset(3.0e-3), polymer))
+        metal = Terminal(:core, CablePart(:core, Circular(0.01), copper))
+        main = CablePart(:insulation, offset(metal, 8.0e-3), polymer)
+        shield = Terminal(:screen, CablePart(:screen, offset(main, 1.0e-3), copper))
+        coax = Stack(metal, main, shield,
+            CablePart(:jacket, offset(shield, 3.0e-3), polymer))
         d = 2 * 22.0e-3 / sqrt(3)
-        design = build(CableDesign, "pipe",
-            Stack(
-                Enclosure(
-                    Region(:fill, Circular(22.0e-3 * (1 + 2 / sqrt(3))), Material(:insulator, Inf)),
-                    Tuple(Placement(d * cos(θ), d * sin(θ)) => coax
-                    for θ in (π / 2, 7π / 6, 11π / 6))),
-                Terminal(:pipe,
-                    Region(:pipe, Offset(8.0e-3),
-                        Material(:conductor, 1.7475e-7, 1.0, 36.6326, 20.0, 0.0045))),
-                Region(:coating, Offset(3.0e-3), polymer)))
+        bundle = Enclosure(:fill, Circular(22.0e-3 * (1 + 2 / sqrt(3))),
+            Material(:insulator, Inf),
+            [LineCableModels.resolve(Placement(d * cos(θ), d * sin(θ)), coax)
+             for θ in (π / 2, 7π / 6, 11π / 6)])
+        pipe = Terminal(:pipe,
+            CablePart(:pipe, offset(bundle, 8.0e-3),
+                Material(:conductor, 1.7475e-7, 1.0, 36.6326, 20.0, 0.0045)))
+        design = build(CableDesign, "pipe", bundle, pipe,
+            CablePart(:coating, offset(pipe, 3.0e-3), polymer))
         system = build(CableSystem, [design], [Placement(0, -1)];
             connections = [[:core => 1, :screen => 2, :pipe => 3]], id = "pipe", line_length = 1.0)
         problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
@@ -303,7 +302,7 @@ using LineCableModels.Engine: GmshBackend
         copper = Material(:conductor, 1.7241e-8, 1.0, 0.999994, 20.0, 0.00393)
         shape = LineCableModels.SectorShaped(
             14.95e-3, 15.05e-3, 5π / 3, 0, 0, Placement(0, 0))
-        design = build(CableDesign, "bent-tape", Terminal(:core, Region(:core, shape, copper)))
+        design = build(CableDesign, "bent-tape", Terminal(:core, CablePart(:core, shape, copper)))
         system = build(CableSystem, [design], [Placement(0.0, 10.0)];
             connections = [[:core => 1]], id = "bent-tape", line_length = 1.0)
         problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
@@ -331,12 +330,12 @@ using LineCableModels.Engine: GmshBackend
         aluminum = Material(:conductor, 2.8264e-8, 1, 1, 20, 0.00429)
         wedge = LineCableModels.SectorShaped(
             0, 10.24e-3, deg2rad(119.0), 1.1e-3 / sind(60), 1.02e-3, Placement(0, 0))
-        design = build(CableDesign, "pressed-strand",
-            Terminal(:core,
-                stranded(aluminum; shape = Circular(1.14e-3), n = (1, 6, 12),
-                    lay = LayRatio(12), boundary = wedge, packing = PowerDiagram(),
-                    fill = Material(:insulator, Inf), start_angle = π / 6, tag = :wires)),
-            Region(:insulation, Offset(1.1e-3), Material(:insulator, Inf, 8.0)))
+        strand = Terminal(:core,
+            stranded(aluminum; shape = Circular(1.14e-3), n = (1, 6, 12),
+                lay = LayRatio(12), boundary = wedge, packing = PowerDiagram(),
+                fill = Material(:insulator, Inf), start_angle = π / 6, tag = :wires))
+        design = build(CableDesign, "pressed-strand", strand,
+            CablePart(:insulation, offset(strand, 1.1e-3), Material(:insulator, Inf, 8.0)))
         system = build(CableSystem, [design], [Placement(0, -1)];
             connections = [[:core => 1]], id = "pressed-strand", line_length = 1.0)
         problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
@@ -478,7 +477,7 @@ using LineCableModels.Engine: GmshBackend
     @testset "the derivatives with respect to Γ² are the central differences" begin
         copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
         wire = build(CableDesign, "bare_wire",
-            Terminal(:core, Region(:core_metal, Circular(0.01), copper)))
+            Terminal(:core, CablePart(:core_metal, Circular(0.01), copper)))
         system = build(CableSystem, [wire, wire],
             [Placement(0.0, -1.0), Placement(1.0, -1.0)];
             connections = [[:core => 1], [:core => 2]], id = "buried_pair", line_length = 1.0)
@@ -597,7 +596,7 @@ using LineCableModels.Engine: GmshBackend
         reference = last(first(REFERENCES))
         copper = Material(:conductor, 1.7241e-8, 1, 0.999994, 20, 0.00393)
         wire = build(CableDesign, "bare_wire",
-            Terminal(:core, Region(:core_metal, Circular(0.0425 ± 1e-4), copper)))
+            Terminal(:core, CablePart(:core_metal, Circular(0.0425 ± 1e-4), copper)))
         system = build(CableSystem, [wire, wire],
             [Placement(0.0, -1.0), Placement(1.0, -1.0)];
             connections = [[:core => 1], [:core => 2]], id = "two_bare_wires", line_length = 1.0)
@@ -624,11 +623,11 @@ using LineCableModels.Engine: GmshBackend
     @testset "Conductor reductions" begin
         copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
         polymer = Material(:insulator, 1.0e14, 2.3)
-        design = build(CableDesign, "coaxial",
-            Terminal(:core, Region(:core_metal, Circular(10e-3), copper)),
-            Region(:core_insulation, Offset(10e-3), polymer),
-            Terminal(:sheath, Region(:sheath_copper, Tubular(20e-3, 21e-3), copper)),
-            Region(:sheath_jacket, Offset(3e-3), polymer))
+        metal = Terminal(:core, CablePart(:core_metal, Circular(10e-3), copper))
+        shield = Terminal(:sheath, CablePart(:sheath_copper, Tubular(20e-3, 21e-3), copper))
+        design = build(CableDesign, "coaxial", metal,
+            CablePart(:core_insulation, offset(metal, 10e-3), polymer), shield,
+            CablePart(:sheath_jacket, offset(shield, 3e-3), polymer))
         system = build(CableSystem, [design, design],
             [Placement(0.0, -1.0), Placement(1.0, -1.0)];
             connections = [[:core => 1, :sheath => 0], [:core => 1, :sheath => 2]],
@@ -659,11 +658,11 @@ using LineCableModels.Engine: GmshBackend
     @testset "FEM transposition" begin
         copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
         polymer = Material(:insulator, 1.0e14, 2.3)
-        design = build(CableDesign, "coaxial",
-            Terminal(:core, Region(:core_metal, Circular(10e-3), copper)),
-            Region(:core_insulation, Offset(10e-3), polymer),
-            Terminal(:sheath, Region(:sheath_copper, Tubular(20e-3, 21e-3), copper)),
-            Region(:sheath_jacket, Offset(3e-3), polymer))
+        metal = Terminal(:core, CablePart(:core_metal, Circular(10e-3), copper))
+        shield = Terminal(:sheath, CablePart(:sheath_copper, Tubular(20e-3, 21e-3), copper))
+        design = build(CableDesign, "coaxial", metal,
+            CablePart(:core_insulation, offset(metal, 10e-3), polymer), shield,
+            CablePart(:sheath_jacket, offset(shield, 3e-3), polymer))
         system = build(CableSystem, [design, design],
             [Placement(0.0, -1.0), Placement(1.0, -1.0)];
             connections = [[:core => 1, :sheath => 0], [:core => 1, :sheath => 2]],

@@ -24,15 +24,16 @@ const TAGS = (air = 1_001,
 """
 $(TYPEDEF)
 
-The construction of a region that is a copy of a repeat, such as a strand of a conductor or
-a wire of a screen.
+The construction of a conductive region of a conductor that has several, such as a wire of
+a course, a segment of a core or a strip of a tape.
 """
 struct Strand end
 
 """
 $(TYPEDEF)
 
-The construction of a region laid alone, such as a solid conductor or a dielectric layer.
+The construction of any other region: the one conductive region of a conductor, such as a
+solid core, a fill or a dielectric layer.
 """
 struct Solid end
 
@@ -68,7 +69,7 @@ struct FieldModel{T <: Real, P <: LineParametersProblem{T}}
     material::Vector{Int}
     "Terminal of each region, in system order, or 0 for a region of no terminal."
     terminal::Vector{Int}
-    "Construction of each region, in system order: a copy of a repeat or a region laid alone."
+    "Construction of each region, in system order: one of the regions of a conductor or a region alone."
     construction::Vector{Union{Strand, Solid}}
     "Whether each region is a passive annulus, partitioned into thin-layer strips."
     layer::Vector{Bool}
@@ -110,7 +111,7 @@ struct FieldModel{T <: Real, P <: LineParametersProblem{T}}
     """
     function FieldModel(problem::LineParametersProblem{T}, formulation::FEM) where {T <:
                                                                                     Real}
-        sources = [convert(Material{T}, region.source.material)
+        sources = [convert(Material{T}, region.material)
                    for region in problem.system.regions]
         class = map(function (material::Material{<:Real, K}) where {K}
                 return K
@@ -135,13 +136,13 @@ struct FieldModel{T <: Real, P <: LineParametersProblem{T}}
         for (t, connected) in enumerate(problem.system.terminals)
             terminal[connected.regions] .= t
         end
-        construction = Union{Strand, Solid}[Solid() for _ in sources]
-        offset = 0
+        construction = Union{Strand, Solid}[]
         for design in problem.system.designs
-            for row in design.repeats, indices in row.copies, r in indices
-                construction[offset + r] = Strand()
+            strand = falses(length(design.regions))
+            for row in design.terminals
+                length(row.regions) > 1 && (strand[row.regions] .= true)
             end
-            offset += length(design.regions)
+            append!(construction, (among ? Strand() : Solid() for among in strand))
         end
         layer = fill(false, length(sources))
         for r in findall(
@@ -189,7 +190,7 @@ function validate(model::FieldModel)
             group = model.materials[model.material[offset + r]]
             if group.class === :conductor && !(isfinite(group.σ) && group.σ > 0)
                 throw(DomainError(group.σ,
-                    "conductive region $(design.regions[r].source.tag) of cable $k " *
+                    "conductive region $(design.regions[r].tag) of cable $k " *
                     "($(design.id)) must have finite positive conductivity"))
             end
         end

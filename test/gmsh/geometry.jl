@@ -60,18 +60,19 @@ end
             @test s.width ≈ 1.0e-3 rtol = 1e-12
             @test (s.divisions, s.fraction, s.depth) == (3, 0.45, 0)
         end
-        band = LineCableModels.resolve(Rectangular(4.0e-3, 2.0e-3), Offset(0.5e-3))
+        band = offset(Rectangular(4.0e-3, 2.0e-3), 0.5e-3)
         fill = LineCableModels.PerforatedShape(band,
             LineCableModels.AbstractShape{Float64}[Circular(0.2e-3, Placement(0, 1.25e-3))])
         for shape in (band, fill)
-            s = @inferred extension.section(Offset(0.5e-3), shape, Solid(), controls)
+            s = @inferred extension.section(shape, shape, Solid(), controls)
             @test s.h ≈ 0.25e-3 rtol = 1e-12
             @test s.width ≈ 0.5e-3 rtol = 1e-12
             @test (s.divisions, s.fraction, s.depth) == (3, 0.45, 0)
         end
-        # A strip's size h reads its declared sides, and its width the `dimension` of
-        # `resolve(at, x)`. The band's outer is 1 mm across, the band 0.5 mm thick. At the
-        # placement 1.2 m away, the rectangle's `dimension` is 2.9e-15 m off its 2 mm.
+        # A strip's size h reads the sides of `resolve(at, x)`, and its width the `dimension`
+        # of that shape. At the placement 1.2 m away, the rectangle's `dimension` is
+        # 2.9e-15 m off its 2 mm. The band is a layer by its two outlines, as above, however
+        # it is declared.
         sector = LineCableModels.SectorShaped(2.0e-3, 5.0e-3, π / 3, 0, 0, Placement(0, 0))
         polygon = LineCableModels.Polygonal([
             (0.0, 0.0), (0.004, 0.0), (0.005, 0.003), (0.002, 0.005), (-0.001, 0.003)])
@@ -79,11 +80,11 @@ end
             [(-5.0e-3, -5.0e-3), (5.0e-3, -5.0e-3), (5.0e-3, 5.0e-3), (-5.0e-3, 5.0e-3)])
         for (x, side, width) in ((Rectangular(4.0e-3, 2.0e-3), 2.0e-3, 2.0e-3),
             (sector, 3.0e-3, dimension(sector)), (square, 10.0e-3, 10.0e-3),
-            (polygon, dimension(polygon), dimension(polygon)), (band, 1.0e-3, 0.5e-3))
+            (polygon, dimension(polygon), dimension(polygon)))
             for at in (Placement(0, 0), Placement(0, 10.0), Placement(0.3, -1.2, 0.7))
                 shape = LineCableModels.resolve(at, x)
                 for (construction, n) in ((Solid(), 5), (Strand(), 2))
-                    s = @inferred extension.section(x, shape, construction, controls)
+                    s = @inferred extension.section(shape, shape, construction, controls)
                     @test s.h ≈ side / n rtol = 1e-12
                     @test s.width === dimension(shape)
                     @test s.width ≈ width atol = 1e-14
@@ -193,16 +194,16 @@ end
         pvc = Material(:insulator, Inf, 8.0)
         wedge = LineCableModels.SectorShaped(
             0, 10.24e-3, deg2rad(119.0), 1.1e-3 / sind(60), 1.02e-3, Placement(0, 0))
-        member = Terminal(:core,
-            Stack(
+        names = (:a, :b, :c)[1:n]
+        members = map(names) do name
+            strand = Terminal(name,
                 stranded(aluminum; shape = Circular(1.14e-3), n = (1, 6, 12),
                     lay = LayRatio(12), boundary = wedge, packing = PowerDiagram(),
-                    fill = Material(:insulator, Inf), start_angle = π / 6, tag = :wires),
-                Region(:insulation, Offset(1.1e-3), pvc)))
-        names = (:a, :b, :c)[1:n]
+                    fill = Material(:insulator, Inf), start_angle = π / 6, tag = :wires))
+            return Stack(strand, CablePart(:insulation, offset(strand, 1.1e-3), pvc))
+        end
         design = build(CableDesign, "pressed",
-            Enclosure(Region(:filler, Circular(13.57e-3), pvc),
-                cores(member; r = 0, names = names)))
+            Enclosure(:filler, Circular(13.57e-3), pvc, cores(members; r = 0)))
         system = build(CableSystem, [design], [Placement(0.0, -1.0)];
             connections = [[name => k for (k, name) in enumerate(names)]], id = "pressed", line_length = 1.0)
         problem = LineParametersProblem(system, homogeneous(rho = 100); frequencies = [50.0])
@@ -329,11 +330,10 @@ end
         copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
         air = Material(:insulator, Inf)
         pvc = Material(:insulator, Inf, 3)
-        design = build(CableDesign, "duct_wall",
-            Stack(
-                Enclosure(Region(:duct, LineCableModels.Elliptic(30e-3, 20e-3), air),
-                    Placement(0.0, 0.0) => Terminal(:core, Region(:core, Circular(0.01), copper))),
-                Region(:wall, Offset(3e-3), pvc)))
+        bore = Enclosure(:duct, LineCableModels.Elliptic(30e-3, 20e-3), air,
+            [Terminal(:core, CablePart(:core, Circular(0.01), copper))])
+        design = build(CableDesign, "duct_wall", bore,
+            CablePart(:wall, offset(bore, 3e-3), pvc))
         system = build(CableSystem, [design], [Placement(0, -1)];
             connections = [[:core => 1]], id = "duct_wall", line_length = 1.0)
         arc = LineCableModels.BaseGeometry.EllipticArc(
@@ -383,15 +383,15 @@ end
     @testset "an annular fill around round and rectangular courses" begin
         copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
         polymer = Material(:insulator, Inf)
-        design = build(CableDesign, "mixed_courses",
-            Terminal(:core, Region(:core_metal, Circular(0.01), copper)),
-            Terminal(:screen,
-                Group(Region(:fill, Offset(0.004), polymer),
-                    Stack(
-                        Repeat(CircularPattern(6; r = Offset(0)),
-                            Region(:wires, Circular(0.001), copper)),
-                        Repeat(CircularPattern(3; r = Offset(0)),
-                            Region(:strands, Rectangular(0.004, 0.002), copper))))))
+        metal = Terminal(:core, CablePart(:core_metal, Circular(0.01), copper))
+        wire, strip = Circular(0.001), Rectangular(0.004, 0.002)
+        course = repeat(CablePart(:wires, wire, copper),
+            CircularPattern(6, boundary(metal), wire))
+        strips = repeat(CablePart(:strands, strip, copper),
+            CircularPattern(3, Circular(maximum(part -> far(part.shape), course)), strip))
+        design = build(CableDesign, "mixed_courses", metal,
+            Terminal(:screen, Group(:fill, offset(metal, 0.004), polymer, [course;
+                                                                           strips])))
         system = build(CableSystem, [design], [Placement(0.0, -1.0)];
             connections = [[:core => 1, :screen => 2]], id = "mixed_courses", line_length = 1.0)
         problem = LineParametersProblem(system, homogeneous(rho = 100); frequencies = [50.0])
@@ -427,15 +427,16 @@ end
         steel = Material(:conductor, 1.7475e-7, 1.0, 36.6326, 20.0, 0.0045)
         moves = (-1.5e-9, -1e-10, 1e-12, 1e-10, 1.5e-9)
         @testset "the pattern radius moved by $δ m" for δ in moves
-            armour = Repeat(
-                CircularPattern(40; r = 26.5e-3 + δ, lay = Helix(LayRatio(10))),
-                Region(:armour_wires, Circular(2.0e-3), steel))
-            design = build(CableDesign, "armour",
-                Terminal(:core, Region(:core, Circular(21.5e-3), copper)),
-                Region(:bedding, Offset(3.0e-3), polymer),
-                Terminal(:armour,
-                    Group(Region(:armour_fill, Offset(4.0e-3), polymer), armour)),
-                Region(:jacket, Offset(4.0e-3), polymer))
+            metal = Terminal(:core, CablePart(:core, Circular(21.5e-3), copper))
+            layer = CablePart(:bedding, offset(metal, 3.0e-3), polymer)
+            armour = Terminal(:armour,
+                Group(:armour_fill, offset(layer, 4.0e-3), polymer,
+                    helical.(
+                        repeat(CablePart(:armour_wires, Circular(2.0e-3), steel),
+                            CircularPattern(40; r = 26.5e-3 + δ)),
+                        LayRatio(10), 26.5e-3 + δ)))
+            design = build(CableDesign, "armour", metal, layer, armour,
+                CablePart(:jacket, offset(armour, 4.0e-3), polymer))
             system = build(CableSystem, [design], [Placement(0.0, -1.0)];
                 connections = [[:core => 1, :armour => 2]], id = "armour", line_length = 1.0)
             problem = LineParametersProblem(system, homogeneous(rho = 100);

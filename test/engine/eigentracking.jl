@@ -41,11 +41,11 @@ using LinearAlgebra: norm, normalize
         @terminal :core begin
             core(copper; r = 10e-3)
         end
-        insulation(xlpe; t = 5.0e-3)
+        insulation(below, xlpe; t = 5.0e-3)
         @terminal :sheath begin
-            sheath(copper; t = 0.5e-3)
+            sheath(below, copper; t = 0.5e-3)
         end
-        jacket(xlpe; t = 2e-3)
+        jacket(below, xlpe; t = 2e-3)
     end
     system = build(
         CableSystem, [design, design], [Placement(0.0, -1.0), Placement(0.2, -1.0)];

@@ -51,14 +51,18 @@ strand_area = π * strand_radius^2 # [m²]
 rings = [strand_radius * sqrt(1 + 3k * (k + 1)) for k in 0:6] # [m]
 
 # Layers of rectangular strands, laid on helices around the central wire:
-courses = [Repeat(CircularPattern(6k; r = Offset(0),
-                   lay = Helix(LayRatio(15.0))), # core_lay_ratio
-               Region(Symbol(:core_strands_, k),
-                   Rectangular(strand_area / (rings[k + 1] - rings[k]),
-                       rings[k + 1] - rings[k]),
-                   core_metal))
-           for k in 1:6]
+core_lay = LayRatio(15.0) # core_lay_ratio
+courses = map(1:6) do k
+    strip = Rectangular(strand_area / (rings[k + 1] - rings[k]), rings[k + 1] - rings[k])
+    strand = CablePart(Symbol(:core_strands_, k), strip, core_metal)
+    pattern = CircularPattern(6k, Circular(rings[k]), strip)
+    helical.(repeat(strand, pattern), core_lay, pattern.r)
+end
 rings[end] # [m]
+
+# Central wire and strand layers, side by side in the circle of the conductor:
+conductor = Group(:core_fill, Circular(rings[end]), Material(:insulator, Inf),
+    [core(core_metal; r = strand_radius, tag = :core_center); courses...])
 
 #=
 ## Cable design with armor
@@ -69,44 +73,42 @@ is completed with an insulating filler. The thickness of the bedding is chosen s
 68 wires fit side by side in their layer.
 =#
 
-# Armor of 68 steel wires:
-armor = wires(steel; shape = Circular(5.82e-3 / 2), n = 68, # armor_wire_diameter / 2 [m]
-    lay = LayRatio(15.0), tag = :armor_wires) # armor_lay_ratio
+# Lay of the 68 steel wires of the armor:
+armor_lay = LayRatio(15.0) # armor_lay_ratio
 
 # Build the cable design and inspect its outer radius:
 design = @design "cable_320kv_armoured" begin
     @terminal :core begin
-        core(core_metal; r = strand_radius, tag = :core_center)
-        courses...
+        conductor
     end
-    screen(semicon_inner; t = 2.0e-3, tag = :core_semicon_inner) # inner_semicon_thickness [m]
-    insulation(xlpe; t = 20.0e-3, tag = :core_insulation) # insulation_thickness [m]
-    screen(semicon_outer; t = 1.5e-3, tag = :core_semicon_outer) # outer_semicon_thickness [m]
-    screen(semicon_outer; t = 0.3e-3, tag = :core_water_blocking) # water_blocking_thickness [m]
+    screen(below, semicon_inner; t = 2.0e-3, tag = :core_semicon_inner) # inner_semicon_thickness [m]
+    insulation(below, xlpe; t = 20.0e-3, tag = :core_insulation) # insulation_thickness [m]
+    screen(below, semicon_outer; t = 1.5e-3, tag = :core_semicon_outer) # outer_semicon_thickness [m]
+    screen(below, semicon_outer; t = 0.3e-3, tag = :core_water_blocking) # water_blocking_thickness [m]
     @terminal :sheath begin
-        sheath(lead; t = 3.3e-3, tag = :sheath_lead) # lead_sheath_thickness [m]
+        sheath(below, lead; t = 3.3e-3, tag = :sheath_lead) # lead_sheath_thickness [m]
     end
-    jacket(pe; t = 3.0e-3, tag = :sheath_inner_pe) # inner_pe_thickness [m]
-    bedding(pp; t = 0.009376520171274612, tag = :sheath_bedding) # bedding_thickness [m]
+    jacket(below, pe; t = 3.0e-3, tag = :sheath_inner_pe) # inner_pe_thickness [m]
+    bedding(below, pp; t = 0.009376520171274612, tag = :sheath_bedding) # bedding_thickness [m]
     @terminal :armor begin
-        armor
+        wires(below, steel; shape = Circular(5.82e-3 / 2), n = 68, # armor_wire_diameter / 2 [m]
+            lay = armor_lay, tag = :armor_wires)
     end
-    jacket(pp; t = 10.0e-3, tag = :armor_jacket) # jacket_thickness [m]
+    jacket(below, pp; t = 10.0e-3, tag = :armor_jacket) # jacket_thickness [m]
 end
 r_ex(design.outer) # [m]
 
 #=
 The armor wires follow a helix at the radius of their centers. The [`wires`](@ref) builder
-returns the group of the fill around the lay of the wires, and the helix of that lay gives
-their pitch and overlength.
+returns the group of the fill around the wires, each on its helix, and the lay gives their
+pitch and overlength at that radius.
 =#
 
 # Lay radius, pitch and overlength of the armor wires:
-armor_helix = armor.contents.pattern.lay
-armor_wire = first(filter(placed -> placed.source.tag == :armor_wires, design.regions))
+armor_wire = first(filter(region -> region.tag == :armor_wires, design.regions))
 armor_radius = hypot(centroid(armor_wire.shape)...)
-(radius = armor_radius, pitch = pitch(armor_helix, armor_radius),
-    overlength = overlength(armor_helix, armor_radius)) # [m], [m], [dimensionless]
+(radius = armor_radius, pitch = pitch(armor_lay, armor_radius),
+    overlength = overlength(armor_lay, armor_radius)) # [m], [m], [dimensionless]
 
 #=
 ## Equivalent coaxial representation
@@ -119,7 +121,7 @@ differs from the permeability of steel.
 
 # Equivalent tubes of the cable from the inside out, with radii in m and resistivity in Ω·m:
 equivalent = CableData(design)
-tubes = [(region = region.source.tag, r_in = tube.r_in, r_ex = tube.r_ex,
+tubes = [(region = region.tag, r_in = tube.r_in, r_ex = tube.r_ex,
              rho = tube.material.rho, eps_r = tube.material.eps_r, mu_r = tube.material.mu_r)
          for (region, tube) in zip(equivalent.regions, equivalent.tubes)] # [m], [m], [Ω·m], [dimensionless], [dimensionless]
 

@@ -99,7 +99,7 @@ using LineCableModels.DataModel: ArcPolygon, gmr
             ((6e-3, 4e-3, 0.5e-3, -5.2375357182395, -5.2580743178493),
             (10e-3, 0.5e-3, 0.05e-3, -5.3407982475920, -5.3917066695903))
             ellipse = Elliptic(a, b)
-            outer = LineCableModels.resolve(ellipse, Offset(d))
+            outer = offset(ellipse, d)
             @test abs(log(gmd(outer, outer)) - plated) <= 1e-10
             @test abs(log(gmd(ellipse, outer)) - pair) <= 1e-12
         end
@@ -107,12 +107,13 @@ using LineCableModels.DataModel: ArcPolygon, gmr
 
     copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
     polymer = Material(:insulator, 1e14, 2.5)
-    bar = Region(:core_bar, Rectangular(10e-3, 5e-3), copper)
-    plated = build(CableDesign, "plated",
-        Terminal(:core, Stack(bar, Region(:core_plating, Offset(0.5e-3), copper))),
-        Region(:core_insulation, Offset(1e-3), polymer))
+    bar = CablePart(:core_bar, Rectangular(10e-3, 5e-3), copper)
+    core = Terminal(:core,
+        Stack(bar, CablePart(:core_plating, offset(bar, 0.5e-3), copper)))
+    plated = build(CableDesign, "plated", core,
+        CablePart(:core_insulation, offset(core, 1e-3), polymer))
     bare = build(CableDesign, "bare", Terminal(:core, bar),
-        Region(:core_insulation, Offset(1.5e-3), polymer))
+        CablePart(:core_insulation, offset(bar, 1.5e-3), polymer))
     @test only(conductors(CableData(plated))).material.mu_r ≈ 2.050 rtol = 1e-3
     @test only(conductors(CableData(bare))).material.mu_r ≈ 2.423 rtol = 1e-3
     shapes = [plated.regions[i].shape for i in only(plated.terminals).regions]
@@ -140,12 +141,15 @@ end
     end
     @test gmr(Tubular(a, b), 1.0) ≈ gmd(Tubular(a, b), Tubular(a, b))
     # Each copy of a strand is a rigid image of the first copy of its course, with the same
-    # radius. On Julia 1.12.7, x86_64 Linux, the bent rectangular strands differ by 1.3e-14
-    # at most, relative.
+    # radius. The copies of a course have one tag. On Julia 1.12.7, x86_64 Linux, the bent
+    # rectangular strands differ by 1.3e-14 at most, relative.
     design = only(Dict(REFERENCES)["coaxial_rectangular_strands"].system.designs)
-    for row in design.repeats
-        copies = [design.regions[only(copy)] for copy in row.copies]
-        g = [gmr(placed.shape, placed.source.material.mu_r) for placed in copies]
+    for (tag, n) in (
+        (:core_strands_1, 6), (:core_strands_2, 12), (:core_strands_3, 18), (
+            :armour_wires, 40))
+        copies = [placed for placed in design.regions if placed.tag == tag]
+        @test length(copies) == n
+        g = [gmr(placed.shape, placed.material.mu_r) for placed in copies]
         @test g ≈ fill(first(g), length(g)) rtol = 1e-12
     end
 end
@@ -169,10 +173,10 @@ end
             regions = design.regions[terminal.regions]
             shapes = [LineCableModels.resolve(inv(axis), region.shape)
                       for region in regions]
-            μ = [region.source.material.mu_r for region in regions]
+            μ = [region.material.mu_r for region in regions]
             # A region laid at the ratio q is longer than the cable by √(1 + (π/q)²).
-            ℓ = [sqrt(1 + (π / get(q, region.source.tag, Inf))^2) for region in regions]
-            G = [area(shapes[i]) / (regions[i].source.material.rho * ℓ[i])
+            ℓ = [sqrt(1 + (π / get(q, region.tag, Inf))^2) for region in regions]
+            G = [area(shapes[i]) / (regions[i].material.rho * ℓ[i])
                  for i in eachindex(regions)]
             w = G ./ sum(G)
             # The own term of a circle or an annulus is Maxwell's, in closed form. A region

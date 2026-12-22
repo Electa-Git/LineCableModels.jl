@@ -514,7 +514,7 @@ function domain(problem::LineParametersProblem{T},
         options::FormulationOptions{<:Union{CoaxialFormulation, FEM}}) where {T <: Real}
     N = typeof(nominal(zero(T)))
     (; system, earth, frequencies, temperature) = problem
-    materials = (region.source.material for region in system.regions)
+    materials = (region.material for region in system.regions)
     return (
         frequencies = ClosedInterval(nominal(first(frequencies)), nominal(last(frequencies))),
         mu_r_earth = ClosedInterval(extrema(layer -> nominal(layer.mu_r), Base.tail(earth.layers))...),

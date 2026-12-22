@@ -39,11 +39,8 @@ function validate end
 """
     resolve(context, declaration)
 
-Complete `declaration` with what `context` determines. The geometry of a declared part or
-layer follows from the outline of the part inside it. A cross-section is located in its
-frame by a placement. The rows of the tables of a design are derived from its resolved
-parts, and a terminal is assigned the conductive regions of its resolved part. A fill is
-assigned the outermost regions of its resolved contents.
+Complete `declaration` with what `context` determines. A cross-section is located in a
+frame by a placement, and so is a part, with every part inside it and the data of a cable.
 """
 function resolve end
 

@@ -111,14 +111,6 @@ function Tubular(ri::Real, ro::Real, at::Placement)
     return annulus
 end
 
-# An annulus that follows a part begins at or outside the part's outer radius.
-function validate(annulus::Tubular, inner::Union{Circular, Tubular})
-    radius = r_ex(inner)
-    annulus.ri + tolerance(radius) >= radius || throw(DomainError(annulus.ri,
-        "Tubular.ri must not be less than $radius m, the outer radius of the part inside it"))
-    return annulus
-end
-
 """
 $(TYPEDEF)
 
@@ -173,38 +165,36 @@ function Rectangular(w::Real, h::Real, at::Placement)
 end
 
 """
-$(TYPEDEF)
-
-Declare a distance outward from the outline of the part inside, against which the offset is
-resolved. As the cross-section of a region, it is a layer of that thickness around the
-outline, such as an insulation, a semiconducting screen or a jacket. As the radius of a
-[`CircularPattern`](@ref), it is the clearance between the outline and the members.
-
-$(TYPEDFIELDS)
-"""
-struct Offset{T <: Real}
-    "Distance outward from the outline \\[m\\]."
-    t::T
-    function Offset{T}(t::T) where {T <: Real}
-        return new{T}(t)
-    end
-end
-
-"""
 $(TYPEDSIGNATURES)
 
-Declare the distance `t` \\[m\\] outward from the outline of the part inside.
+Return the layer of thickness `t` \\[m\\] around the outline of `inner`. Around a circle or an
+annulus it is the annulus from the outer radius of `inner` to that radius plus `t`, at the
+placement of `inner`. Around another shape it is `PerforatedShape(parallel, [boundary(inner)])`.
+Its outer outline is the parallel of the contour of `boundary(inner)` at the distance `t`,
+and its one hole is `boundary(inner)`, whatever the holes of `inner`.
 
 # Errors
 
 - Throws `DomainError` when `t` is negative or not finite.
+- Throws `DomainError`, as `parallel(contour, d)` does, where the outward parallel of the
+  contour self-intersects.
 """
-function Offset(t::Real)
-    T = promote_type(Float64, typeof(t))
-    offset = Offset{T}(convert(T, t))
-    isfinite(offset.t) && offset.t >= zero(offset.t) ||
-        throw(DomainError(offset.t, "Offset.t must be nonnegative and finite"))
-    return offset
+function offset(inner::Union{Circular, Tubular}, t::Real)
+    isfinite(t) && t >= zero(t) ||
+        throw(DomainError(t, "the thickness of an offset must be nonnegative and finite"))
+    T = promote_type(eltype(inner), Float64, typeof(t))
+    x = eltype(inner) === T ? inner : map(Base.Fix1(convert, T), inner)
+    arc = first(first(parallel(Contour(boundary(x)), convert(T, t)).paths))::Arc
+    return Tubular{T}(r_ex(x), arc.r, x.at)
+end
+function offset(inner::AbstractShape, t::Real)
+    isfinite(t) && t >= zero(t) ||
+        throw(DomainError(t, "the thickness of an offset must be nonnegative and finite"))
+    T = promote_type(eltype(inner), Float64, typeof(t))
+    x = eltype(inner) === T ? inner : map(Base.Fix1(convert, T), inner)
+    return PerforatedShape(
+        ArcPolygon{T}(first(parallel(Contour(boundary(x)), convert(T, t)).paths)),
+        AbstractShape{T}[boundary(x)])
 end
 
 """
@@ -451,18 +441,7 @@ function PerforatedShape(outer::AbstractShape, holes::AbstractVector)
         AbstractShape{T}[map(x -> convert(T, x), hole) for hole in holes])
 end
 
-"""
-$(TYPEDEF)
-
-Represent the outline at the center of a cable, before its first part. The cross-section of
-the first part is the declared one.
-"""
-struct EmptyBoundary
-    EmptyBoundary() = new()
-end
-
 Base.eltype(::AbstractShape{T}) where {T} = T
-Base.eltype(::Offset{T}) where {T} = T
 
 """
     issubset(B::AbstractShape, A::AbstractShape)
@@ -596,27 +575,12 @@ r_ex(circle::Circular) = circle.r
 r_ex(annulus::Tubular) = annulus.ro
 r_ex(sector::SectorShaped) = sector.ro
 
-# An annulus whose radii tie has no width, and neither has an offset of no thickness, each
-# decided on `nominal` within `tolerance`. They are empty. Any other primitive has a width.
+# An annulus whose radii tie has no width, decided on `nominal` within `tolerance`. It is
+# empty. Any other shape has a width.
 function Base.isempty(annulus::Tubular)
     return nominal(annulus.ro) - nominal(annulus.ri) <= tolerance(annulus.ro)
 end
-Base.isempty(offset::Offset) = nominal(offset.t) <= tolerance(offset.t)
-Base.isempty(::AbstractPrimitive) = false
-
-# The first part of a cable keeps its declared cross-section.
-resolve(::EmptyBoundary, primitive::AbstractPrimitive) = primitive
-
-# An offset around a circle or an annulus is an annulus: its outer radius is the parallel's.
-function resolve(inner::Union{Circular, Tubular}, offset::Offset)
-    arc = first(first(parallel(Contour(boundary(inner)), offset.t).paths))::Arc
-    return Tubular{eltype(arc)}(r_ex(inner), arc.r, inner.at)
-end
-
-# A declared annulus keeps its radii and takes the placement of the part inside it.
-function resolve(inner::Union{Circular, Tubular}, annulus::Tubular)
-    return Tubular(validate(annulus, inner).ri, annulus.ro, inner.at)
-end
+Base.isempty(::AbstractShape) = false
 
 # Each method composes `at` with the placement of the part that it places.
 function resolve(at::Placement, circle::Circular)
@@ -639,7 +603,6 @@ function resolve(at::Placement, shape::PerforatedShape)
 end
 
 # The line of an offset in the printed tree of a part.
-printnode(io::IO, offset::Offset) = print(io, "Offset(", offset.t, ")")
 # A perforated cross-section or a polygon equals another when their fields are equal, and
 # equal ones have one hash.
 function Base.:(==)(a::PerforatedShape, b::PerforatedShape)
@@ -706,30 +669,4 @@ function resolve(at::Placement, polygon::Polygonal)
     placed = at * polygon.at
     T = promote_type(eltype(placed), eltype(polygon))
     return Polygonal{T}(convert(Vector{Complex{T}}, polygon.vertices), convert(Placement{T}, placed))
-end
-
-"""
-$(TYPEDSIGNATURES)
-
-Map the semi-axes \\[m\\] and placement of `ellipse` by ``x\\mapsto f(x)``.
-"""
-
-"""
-$(TYPEDSIGNATURES)
-
-Resolve a distance ``t`` \\[m\\] outward over the outer boundary of `shape`.
-Return the layer of thickness `t`, ``PerforatedShape(parallel,[boundary(shape)])``.
-The outer outline of the layer is the parallel of the contour of `boundary(shape)`, which
-is its `boundary`. Its one hole is `boundary(shape)`, whatever the holes of `shape`.
-
-# Errors
-
-Throws `DomainError`, as `parallel(contour, d)` does, where the outward parallel of the
-contour self-intersects.
-"""
-function resolve(shape::AbstractShape, offset::Offset)
-    T = promote_type(eltype(shape), typeof(offset.t))
-    return PerforatedShape(
-        ArcPolygon{T}(first(parallel(Contour(boundary(shape)), offset.t).paths)),
-        AbstractShape{eltype(shape)}[boundary(shape)])
 end

@@ -346,10 +346,11 @@ end
     @testset "two terminals in contact are refused before computation" begin
         copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
         polymer = Material(:insulator, 1.0e14, 2.3)
+        screen = Terminal(:screen,
+            CablePart(:screen_metal, Tubular(10.0e-3, 11.0e-3), copper))
         design = build(CableDesign, "contact",
-            Terminal(:core, Region(:core_metal, Circular(10.0e-3), copper)),
-            Terminal(:screen, Region(:screen_metal, Tubular(10.0e-3, 11.0e-3), copper)),
-            Region(:insulation, Offset(2.0e-3), polymer))
+            Terminal(:core, CablePart(:core_metal, Circular(10.0e-3), copper)), screen,
+            CablePart(:insulation, offset(screen, 2.0e-3), polymer))
         system = build(CableSystem, [design], [Placement(0.0, -1.0)];
             connections = [[:core => 1, :screen => 2]], id = "contact", line_length = 1.0)
         problem = LineParametersProblem(system, homogeneous(rho = 100); frequencies = [50.0])
@@ -361,12 +362,12 @@ end
     @testset "two terminals with a dielectric between them compute" begin
         copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
         polymer = Material(:insulator, 1.0e14, 2.3)
+        screen = Terminal(:screen,
+            CablePart(:screen_metal, Tubular(10.0e-3 + 1.0e-6, 11.0e-3 + 1.0e-6), copper))
         design = build(CableDesign, "gap",
-            Terminal(:core, Region(:core_metal, Circular(10.0e-3), copper)),
-            Region(:core_insulation, Tubular(10.0e-3, 10.0e-3 + 1.0e-6), polymer),
-            Terminal(:screen,
-                Region(:screen_metal, Tubular(10.0e-3 + 1.0e-6, 11.0e-3 + 1.0e-6), copper)),
-            Region(:insulation, Offset(2.0e-3), polymer))
+            Terminal(:core, CablePart(:core_metal, Circular(10.0e-3), copper)),
+            CablePart(:core_insulation, Tubular(10.0e-3, 10.0e-3 + 1.0e-6), polymer),
+            screen, CablePart(:insulation, offset(screen, 2.0e-3), polymer))
         system = build(CableSystem, [design], [Placement(0.0, -1.0)];
             connections = [[:core => 1, :screen => 2]], id = "gap", line_length = 1.0)
         problem = LineParametersProblem(system, homogeneous(rho = 100); frequencies = [50.0])
@@ -378,7 +379,7 @@ end
     @testset "the finite-element computation needs the Gmsh extension" begin
         copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
         wire = build(CableDesign, "bare_wire",
-            Terminal(:core, Region(:core_metal, Circular(0.0425), copper)))
+            Terminal(:core, CablePart(:core_metal, Circular(0.0425), copper)))
         system = build(
             CableSystem, [wire, wire], [Placement(0.0, -1.0), Placement(1.0, -1.0)];
             connections = [[:core => 1], [:core => 2]], id = "two_wires", line_length = 1.0)

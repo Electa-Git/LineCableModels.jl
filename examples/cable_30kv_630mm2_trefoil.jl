@@ -47,13 +47,13 @@ design = @design "xlpe_18_30kv_1x630al" begin
     @terminal :core begin
         core(aluminum; r = 14.16e-3, tag = :core) # [m]
     end
-    screen(semicon; t = 0.8e-3, tag = :semicon_inner) # [m]
-    insulation(xlpe; t = 8.0e-3, tag = :insulation) # [m]
-    screen(semicon; t = 0.8e-3, tag = :semicon_outer) # [m]
+    screen(below, semicon; t = 0.8e-3, tag = :semicon_inner) # [m]
+    insulation(below, xlpe; t = 8.0e-3, tag = :insulation) # [m]
+    screen(below, semicon; t = 0.8e-3, tag = :semicon_outer) # [m]
     @terminal :sheath begin
-        sheath(copper; t = 0.3e-3, tag = :screen) # [m]
+        sheath(below, copper; t = 0.3e-3, tag = :screen) # [m]
     end
-    jacket(polyethylene; t = 2.5e-3, tag = :jacket) # [m]
+    jacket(below, polyethylene; t = 2.5e-3, tag = :jacket) # [m]
 end
 r_ex(design.outer) # [m]
 

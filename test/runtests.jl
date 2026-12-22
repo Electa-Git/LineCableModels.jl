@@ -7,8 +7,7 @@ using ForwardDiff
 
 # Each design that a test builds joins `DESIGNS` once, in the order of its first build.
 # `datamodel/invariants.jl` checks the invariants of a design and of its data on each.
-# Each method calls the package's own and returns its design. The second keeps a design of
-# one assembly from an ambiguity between the first and the package's method.
+# The method calls the package's own and returns its design.
 const DESIGNS = Pair{UInt, CableDesign}[]
 function LineCableModels.Commons.build(
         ::Type{CableDesign}, id::String, parts::AbstractCablePart...)
@@ -18,10 +17,6 @@ function LineCableModels.Commons.build(
     key = hash(typeof(design), hash(design.tree, hash(id)))
     any(entry -> entry.first == key, DESIGNS) || push!(DESIGNS, key => design)
     return design
-end
-function LineCableModels.Commons.build(::Type{CableDesign}, id::String, assembly::Assembly)
-    return invoke(build, Tuple{Type{CableDesign}, AbstractString, Assembly},
-        CableDesign, id, assembly)
 end
 
 # The data of a cable and of its members, each after its own members, as the rows of its

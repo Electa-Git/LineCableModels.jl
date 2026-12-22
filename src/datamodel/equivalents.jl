@@ -133,26 +133,6 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Declare the region of the cross-section `S` that represents a conductor of the resistance
-`R` per unit length and the geometric mean radius `g`. Its material is the
-[`equivalent_material`](@ref) of `S` for `R` and `g`.
-
-# Arguments
-
-- `tag`: name of the region within the cable.
-- `S`: cross-section of the region.
-- `R`: resistance of the conductor at `T0` \\[Ω/m\\].
-- `g`: geometric mean radius of the conductor \\[m\\].
-- `T0`: reference temperature of the resistance \\[°C\\].
-- `alpha`: temperature coefficient of the resistance \\[1/°C\\].
-"""
-function Region(tag::Symbol, S::AbstractPrimitive, R::Real, g::Real, T0::Real, alpha::Real)
-    return Region(tag, S, equivalent_material(S, R, g, T0, alpha))
-end
-
-"""
-$(TYPEDSIGNATURES)
-
 Return the material of one layer in which the dielectrics `media` lie side by side, each with
 its fraction `f` of the area \\[dimensionless\\]. Under a radial field they are in parallel:
 
@@ -216,7 +196,7 @@ end
 function equivalent_material(regions::AbstractVector{CablePart{T}}) where {T <: Real}
     A = T[area(placed.shape) for placed in regions]
     return equivalent_material(
-        Union{Material{T, :insulator}, Material{T, :semicon}}[placed.source.material
+        Union{Material{T, :insulator}, Material{T, :semicon}}[placed.material
                                                               for placed in regions],
         A ./ sum(A))
 end
@@ -224,103 +204,62 @@ end
 # The tube `tube` stands for the conductor `placed`. Its material gives it the resistance and
 # the geometric mean radius of that conductor. A conductor that is its own tube keeps its
 # material.
-function equivalent_material(
-        ::Union{Circular, Tubular}, placed::CablePart{T, <:Region{T},
-            <:Union{Circular{T}, Tubular{T}}},
-        g::Real) where {T <: Real}
-    return placed.source.material
+function equivalent_material(::Union{Circular, Tubular},
+        placed::CablePart{T, <:Union{Circular{T}, Tubular{T}}}, g::Real) where {T <: Real}
+    return placed.material
 end
 function equivalent_material(tube::Union{Circular, Tubular}, placed::CablePart, g::Real)
-    S, medium = placed.shape, placed.source.material
+    S, medium = placed.shape, placed.material
     return equivalent_material(
         tube, medium.rho / area(S), g, medium.T0, medium.alpha)
 end
 
-# A region of the data of a cable is its cross-section: it declares that cross-section, or its
-# outline where the parts inside it perforate it.
-function CablePart(tag::Symbol, S::AbstractPrimitive, medium::Material)
-    return CablePart(Region(tag, S, medium), S)
-end
-function CablePart(tag::Symbol, S::PerforatedShape, medium::Material)
-    return CablePart(Region(tag, boundary(S), medium), S)
-end
-
-# The one region that represents a dielectric part of a cable. The regions of a group tile its
-# container, a circle or an annulus, and are one region of their equivalent material.
-function CablePart(placed::CablePart)
-    return CablePart(placed.source.tag, placed.shape, placed.source.material)
-end
-function CablePart(group::Group{T,
-        <:CablePart{T,
-            <:Region{T}, <:PerforatedShape{T, <:Union{Circular{T}, Tubular{T}}}}}) where {T <:
-                                                                                          Real}
-    pieces = CablePart{T}[]
-    foreach(placed -> push!(pieces, placed), group)
-    return CablePart(group.fill.source.tag, group.fill.shape.outer,
-        equivalent_material(pieces))
-end
-function CablePart(part::AbstractCablePart)
-    throw(ArgumentError(
-        "CableData forms a dielectric tube from a region or from a group in a circle or " *
-        "an annulus; a $(nameof(typeof(part))) is neither"))
+# The strands of a part: its conductive regions, each in the frame of the part, with its
+# overlength `ℓ`, its turns per unit length `N` and its geometric mean radius `g`.
+function strands(part::CablePart{
+        T, <:AbstractShape{T}, <:Material{T, :conductor}}) where {T <: Real}
+    return Strand{T}[(S = part.shape, material = part.material, ℓ = part.ℓ, N = part.N,
+        g = gmr(part.shape, part.material.mu_r))]
 end
 
-# The strands of a resolved part: its conductive regions, each in the frame of the part,
-# with its overlength `ℓ`, its turns per unit length `N` and its geometric mean radius `g`.
-function strands(placed::CablePart{T,
-        <:Region{T, <:Union{AbstractPrimitive{T}, Offset{T}},
-            <:Material{T, :conductor}}}) where {T <: Real}
-    # A region that represents a laid conductor: its helix gives the turns of its current at
-    # the outer radius of its tube.
-    (; source, shape) = placed
-    helix = source.lay
-    N = helix === nothing ? zero(T) :
-        convert(T, inv(helix.dir * pitch(helix, r_ex(equivalent_tubular(shape)))))
-    return Strand{T}[(S = shape, material = source.material, ℓ = T(1), N,
-        g = gmr(shape, source.material.mu_r))]
-end
 strands(::CablePart{T}) where {T <: Real} = Strand{T}[]
 function strands(stack::Stack{T}) where {T <: Real}
     return mapreduce(strands, append!, stack.items; init = Strand{T}[])
 end
-strands(terminal::Terminal) = strands(terminal.part)
-strands(group::Group) = strands(group.contents)
 
-# The sub-cables of an enclosure or an assembly are no strands of one conductor.
-function strands(part::Union{Enclosure, Assembly})
-    throw(ArgumentError(
-        "CableData reduces the conductive regions of one conductor; " *
-        "a terminal around the sub-cables of a $(nameof(typeof(part))) is no such conductor"))
-end
-
-# The part of a repeat lists its strands once, in its own frame, and each copy places them.
-# The turns of the part are turns about its own axis. They count for a copy on the axis of
-# the repeat, and a helix about another axis only lengthens its strands.
-function strands(repeat::Repeat{T}) where {T <: Real}
-    own = strands(repeat.part)
-    return Strand{T}[(S = resolve(at, S), material, ℓ,
-                         N = iszero(nominal(distance(at))) ? N : zero(T), g)
-                     for at in placements(repeat).placements
-                     for (; S, material, ℓ, N, g) in own]
-end
-
-# The members of a laid course follow the helix of its pattern at the lay radius `r`, and so
-# does each of their strands. The overlengths of nested lays multiply, and the turns of the
-# lay add to those of the member on its axis. `r` is the distance of the centroid of the
-# member's outline.
-function strands(repeat::Repeat{T, <:CircularPattern{T, T, <:Helix}}) where {T <: Real}
-    helix = repeat.pattern.lay
-    c = centroid(boundary(repeat.part))
-    own = strands(repeat.part)
+# The parts of a group that follow one another are often one wire at the places of a
+# course. The geometric mean radius of a cross-section does not depend on where it lies: a
+# wire that is the primitive of the strand before it in `table`, at another place, has its
+# radius.
+function strands(group::Group{T}) where {T <: Real}
     table = Strand{T}[]
-    for at in placements(repeat).placements
-        r = distance(at(c))
-        for (; S, material, ℓ, N, g) in own
-            push!(table,
-                (S = resolve(at, S), material, ℓ = overlength(helix, r) * ℓ,
-                    N = inv(helix.dir * pitch(helix, r)) +
-                        (iszero(nominal(distance(at))) ? N : zero(T)), g))
-        end
+    for part in group.parts
+        append!(table, strands(part, table))
     end
     return table
 end
+strands(part::AbstractCablePart{T}, ::Vector{Strand{T}}) where {T <: Real} = strands(part)
+function strands(part::CablePart{T, P, <:Material{T, :conductor}},
+        table::Vector{Strand{T}}) where {
+        T <: Real, P <: Union{Rectangular{T}, SectorShaped{T}, Elliptic{T}, Polygonal{T}}}
+    isempty(table) && return strands(part)
+    (; shape, material) = part
+    wire = last(table)
+    S = wire.S
+    S isa P && nominal(wire.material.mu_r) == nominal(material.mu_r) &&
+    all(k -> getfield(S, k) == getfield(shape, k), 1:(fieldcount(P) - 1)) ||
+        return strands(part)
+    return Strand{T}[(S = shape, material, ℓ = part.ℓ, N = part.N, g = wire.g)]
+end
+
+# A wire that `pack` pressed into a container is, among the strands of a conductor, the wire
+# before it was pressed, at the centroid of its pressed outline. The sums of
+# `equivalent_circuit` over the pairs of pressed outlines take minutes for the hundreds of
+# wires of one conductor.
+function strands(part::CablePart{
+        T, <:PackedShape{T}, <:Material{T, :conductor}}) where {T <: Real}
+    S = part.shape.primary
+    return Strand{T}[(S, material = part.material, ℓ = part.ℓ, N = part.N,
+        g = gmr(S, part.material.mu_r))]
+end
+strands(terminal::Terminal) = strands(terminal.part)

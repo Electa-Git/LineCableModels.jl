@@ -20,19 +20,19 @@ let
                 lay = LayRatio(13.0), boundary = Circular(26.9e-3), fill = matrix, tag = :core,
                 packing = PowerDiagram())
         end
-        screen(polyacrylate; t = 0.3e-3, tag = :core_semicon_tape_inner)
-        screen(semicon1; t = 0.768e-3, tag = :core_semicon_inner)
-        insulation(xlpe; t = 32.0e-3, tag = :core_insulation)
-        screen(semicon2; t = 0.472e-3, tag = :core_semicon_outer)
-        screen(polyacrylate; t = 0.3e-3, tag = :core_semicon_tape_outer)
+        screen(below, polyacrylate; t = 0.3e-3, tag = :core_semicon_tape_inner)
+        screen(below, semicon1; t = 0.768e-3, tag = :core_semicon_inner)
+        insulation(below, xlpe; t = 32.0e-3, tag = :core_insulation)
+        screen(below, semicon2; t = 0.472e-3, tag = :core_semicon_outer)
+        screen(below, polyacrylate; t = 0.3e-3, tag = :core_semicon_tape_outer)
         @terminal :sheath begin
-            sheath(lead; t = 3.3e-3, tag = :sheath_lead_screen)
+            sheath(below, lead; t = 3.3e-3, tag = :sheath_lead_screen)
         end
-        jacket(pe; t = 3.0e-3, tag = :sheath_inner)
+        jacket(below, pe; t = 3.0e-3, tag = :sheath_inner)
         @terminal :jacket begin
-            sheath(aluminum; t = 0.15e-3, tag = :jacket_aluminum_tape)
+            sheath(below, aluminum; t = 0.15e-3, tag = :jacket_aluminum_tape)
         end
-        jacket(pe; t = 6.05e-3, tag = :jacket_insulation)
+        jacket(below, pe; t = 6.05e-3, tag = :jacket_insulation)
     end
 
     system = build(

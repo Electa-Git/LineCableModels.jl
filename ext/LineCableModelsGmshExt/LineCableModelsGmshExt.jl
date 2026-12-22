@@ -24,9 +24,8 @@ import LineCableModels.Commons: build, compute, defaults, validate
 using LineCableModels.Commons: ComputationOptions, resolve, nominal, tolerance
 using LineCableModels.Materials: Material
 import LineCableModels.BaseGeometry: direction, draw
-using LineCableModels.DataModel: AbstractShape, Circular, Tubular,
-                                 Rectangular, Offset, SectorShaped, Elliptic, Polygonal,
-                                 ArcPolygon,
+using LineCableModels.DataModel: AbstractShape, Circular, Tubular, Rectangular,
+                                 SectorShaped, Elliptic, Polygonal, ArcPolygon, PackedShape,
                                  PerforatedShape
 using LineCableModels.BaseGeometry: Placement, support, far, Segment, Arc, EllipticArc,
                                     Curve, Contour,

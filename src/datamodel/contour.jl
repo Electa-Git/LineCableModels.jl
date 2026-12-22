@@ -103,25 +103,29 @@ function Base.isdisjoint(B::AbstractShape, hole::Circular)
     radius = hole.r
     return nominal(distance(B, hole.at(0))) + tolerance(radius) >= nominal(radius)
 end
+# Two circles: the distance of the circle `B` from a point outside it is the distance of
+# its center less its radius.
+function Base.isdisjoint(B::Circular, hole::Circular)
+    radius = hole.r
+    return nominal(abs(B.at(0) - hole.at(0)) - B.r) + tolerance(radius) >= nominal(radius)
+end
 
 """
 $(TYPEDSIGNATURES)
 
 Return `true` when the interiors of `B` and `hole` are disjoint, by a direction ``ψ`` that
 separates them: ``support(hole,ψ)≤-support(B,ψ+π)+tol``. The directions are the outward
-normals of the segments of the hole and the reversed normals of the segments of `B`. The
-test is exact for polygonal outlines. The directions are those of segments alone: beside an
-arc of a hole other than a circle, the method returns `false`. Lengths are in \\[m\\],
-angles in \\[rad\\], and the tolerance is that of a circular hole.
+normals of the chords of the edges of the hole and the reversed normals of the chords of
+the edges of `B`: the chord of a segment is the segment, and the chord of an arc joins its
+ends. The test is exact for convex polygonal outlines. Beside an arc of a hole other than a
+circle, the method returns `true` only where one of these directions separates the two.
+Lengths are in \\[m\\], angles in \\[rad\\], and the tolerance is that of a circular hole.
 """
 function Base.isdisjoint(B::AbstractShape, hole::AbstractShape)
     content = Contour(B)
     outline = Contour(hole)
-    directions = [angle(-im * (edge.q - edge.p))
-                  for edge in first(outline.paths) if edge isa Segment]
-    append!(directions,
-        [angle(im * (edge.q - edge.p))
-         for edge in first(content.paths) if edge isa Segment])
+    directions = [angle(-im * (edge(1) - edge(0))) for edge in first(outline.paths)]
+    append!(directions, [angle(im * (edge(1) - edge(0))) for edge in first(content.paths)])
     apart = false
     for ψ in directions
         radius = support(content, ψ + π)
@@ -162,6 +166,52 @@ end
 
 Base.:(==)(a::ArcPolygon, b::ArcPolygon) = a.outer == b.outer
 Base.hash(shape::ArcPolygon, h::UInt) = hash(shape.outer, hash(:ArcPolygon, h))
+
+"""
+$(TYPEDEF)
+
+Represent a wire that was pressed into a container: the region inside its pressed outline,
+with the wire before it was pressed. `pack` returns it with a layout such as
+[`PowerDiagram`](@ref).
+
+$(TYPEDFIELDS)
+"""
+struct PackedShape{T <: Real, P <: AbstractPrimitive{T}} <: AbstractPrimitive{T}
+    "Closed path of curves that bounds the pressed wire, counterclockwise, in the frame of the cable."
+    outer::Vector{Curve{T}}
+    "Wire before it was pressed, at the centroid of the pressed outline."
+    primary::P
+    function PackedShape{T}(outer, primary::P) where {T <: Real, P <: AbstractPrimitive{T}}
+        return new{T, P}(outer, primary)
+    end
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Return `shape.outer` as the one path.
+Coordinates are in \\[m\\] and angles in \\[rad\\].
+"""
+Contour(shape::PackedShape{T}) where {T} = Contour{T}([shape.outer])
+
+"""
+$(TYPEDSIGNATURES)
+
+Place the pressed outline and its wire by `at`. Coordinates are in \\[m\\] and rotations
+in \\[rad\\].
+"""
+function resolve(at::Placement, shape::PackedShape)
+    T = promote_type(eltype(at), eltype(shape))
+    return PackedShape{T}(Curve{T}[resolve(at, curve) for curve in shape.outer],
+        resolve(at, shape.primary))
+end
+
+function Base.:(==)(a::PackedShape, b::PackedShape)
+    return a.outer == b.outer && a.primary == b.primary
+end
+function Base.hash(shape::PackedShape, h::UInt)
+    return hash(shape.primary, hash(shape.outer, hash(:PackedShape, h)))
+end
 
 """
 $(TYPEDSIGNATURES)

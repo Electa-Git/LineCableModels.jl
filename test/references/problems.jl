@@ -12,11 +12,11 @@ const REFERENCES = let
     steel = Material(:conductor, 1.7475e-7, 1.0, 36.6326, 20.0, 0.0045)
     air = material(kind = :insulator, rho = Inf)
     frequencies = 10.0 .^ range(-1, 7; length = 101)
-    metal = Terminal(:core, Region(:core_metal, Circular(0.0425), library_copper))
+    metal = Terminal(:core, CablePart(:core_metal, Circular(0.0425), library_copper))
     wires = [
         "two_bare_wires" => build(CableDesign, "bare_wire", metal),
         "two_insulated_wires" => build(CableDesign, "insulated_wire", metal,
-            Region(:core_insulation, Offset(1.0e-3), insulation))]
+            CablePart(:core_insulation, offset(metal, 1.0e-3), insulation))]
     cases = [case => LineParametersProblem(
                  build(CableSystem, [design, design],
                      [Placement(0.0, -1.0), Placement(1.0, -1.0)];
@@ -25,22 +25,29 @@ const REFERENCES = let
              for (case, design) in wires]
     for (case, strand) in (("coaxial_circular_strands", Circular(1.5e-3)),
         ("coaxial_rectangular_strands", Rectangular(3.0e-3, 3.0e-3)))
-        courses = [Repeat(CircularPattern(n; r = 3.0e-3k, lay = Helix(LayRatio(12))),
-                       Region(Symbol(:core_strands_, k), strand, copper))
+        courses = [helical.(
+                       repeat(CablePart(Symbol(:core_strands_, k), strand, copper),
+                           CircularPattern(n; r = 3.0e-3k)),
+                       LayRatio(12), 3.0e-3k)
                    for (k, n) in enumerate((6, 12, 18))]
-        armour = Repeat(CircularPattern(40; r = 26.5e-3, lay = Helix(LayRatio(10))),
-            Region(:armour_wires, Circular(2.0e-3), steel))
-        design = build(CableDesign, "coaxial",
-            Terminal(:core,
-                Group(Region(:core_fill, Circular(10.5e-3), air),
-                    Stack(Region(:core_centre, Circular(1.5e-3), copper), courses...))),
-            Region(:core_semicon_inner, Offset(1.0e-3), semicon),
-            Region(:core_insulation, Offset(8.0e-3), polymer),
-            Region(:core_semicon_outer, Offset(1.0e-3), semicon),
-            Terminal(:sheath, Region(:sheath_copper, Tubular(20.5e-3, 21.5e-3), copper)),
-            Region(:sheath_bedding, Offset(3.0e-3), polymer),
-            Terminal(:armour, Group(Region(:armour_fill, Offset(4.0e-3), air), armour)),
-            Region(:armour_jacket, Offset(4.0e-3), polymer))
+        core = Terminal(:core,
+            Group(:core_fill, Circular(10.5e-3), air,
+                [CablePart(:core_centre, Circular(1.5e-3), copper); courses...]))
+        semicon_inner = CablePart(:core_semicon_inner, offset(core, 1.0e-3), semicon)
+        main = CablePart(:core_insulation, offset(semicon_inner, 8.0e-3), polymer)
+        semicon_outer = CablePart(:core_semicon_outer, offset(main, 1.0e-3), semicon)
+        sheath = Terminal(:sheath,
+            CablePart(:sheath_copper, Tubular(20.5e-3, 21.5e-3), copper))
+        bedding = CablePart(:sheath_bedding, offset(sheath, 3.0e-3), polymer)
+        armour = Terminal(:armour,
+            Group(:armour_fill, offset(bedding, 4.0e-3), air,
+                helical.(
+                    repeat(CablePart(:armour_wires, Circular(2.0e-3), steel),
+                        CircularPattern(40; r = 26.5e-3)),
+                    LayRatio(10), 26.5e-3)))
+        design = build(CableDesign, "coaxial", core, semicon_inner, main, semicon_outer,
+            sheath, bedding, armour,
+            CablePart(:armour_jacket, offset(armour, 4.0e-3), polymer))
         system = build(CableSystem, [design], [Placement(0.0, -1.0)];
             connections = [[:core => 1, :sheath => 2, :armour => 3]], id = case,
             line_length = 1000.0)
@@ -68,10 +75,10 @@ const REFERENCES = let
     span, t = deg2rad(119.0), 1.1e-3
     sector = LineCableModels.SectorShaped(
         0, 10.24e-3, span, t / sind(60), 1.02e-3, Placement(0, 0))
-    single = build(CableDesign, "insulated_sector",
-        Terminal(:core, Region(:core, sector, aluminum)),
-        Region(:core_insulation, Offset(t), pvc),
-        Region(:jacket, Offset(3.0e-3), pvc))
+    sector_core = Terminal(:core, CablePart(:core, sector, aluminum))
+    sector_insulation = CablePart(:core_insulation, offset(sector_core, t), pvc)
+    single = build(CableDesign, "insulated_sector", sector_core, sector_insulation,
+        CablePart(:jacket, offset(sector_insulation, 3.0e-3), pvc))
     system = build(CableSystem, [single], [Placement(0.0, -1.0)];
         connections = [[:core => 1]], id = "one_insulated_sector", line_length = 1.0)
     push!(cases,
@@ -81,62 +88,68 @@ const REFERENCES = let
     xlpe = material(kind = :insulator, rho = 1.97e14, eps_r = 2.5, tan_delta = 1.0e-3)
     semiconductive = Material(:semicon, 0.06, 1000.0)
     # A 220 kV single core whose conductor is six solid aluminum segments in a PE fill.
-    segment = Region(:segment,
+    segment = CablePart(:segment,
         LineCableModels.SectorShaped(0, 31.15e-3, π / 3, 0, 1.25e-3, Placement(0, 0)), aluminum)
-    milliken = build(CableDesign, "milliken_220kv",
-        Terminal(:core,
-            Group(Region(:core_fill, Circular(31.15e-3), pe),
-                Repeat(CircularPattern(6; r = 0.0), segment))),
-        Region(:binder, Offset(0.5e-3), pe),
-        Region(:semicon_inner, Offset(1.6e-3), semiconductive),
-        Region(:xlpe, Offset(20.3e-3), xlpe),
-        Region(:semicon_outer, Offset(1.3e-3), semiconductive),
-        Region(:bedding_inner, Offset(0.3e-3), pe),
+    milliken = let
+        core = Terminal(:core,
+            Group(:core_fill, Circular(31.15e-3), pe, repeat(segment, CircularPattern(6; r = 0.0))))
+        binder = CablePart(:binder, offset(core, 0.5e-3), pe)
+        semicon_inner = CablePart(:semicon_inner, offset(binder, 1.6e-3), semiconductive)
+        main = CablePart(:xlpe, offset(semicon_inner, 20.3e-3), xlpe)
+        semicon_outer = CablePart(:semicon_outer, offset(main, 1.3e-3), semiconductive)
+        bedding_inner = CablePart(:bedding_inner, offset(semicon_outer, 0.3e-3), pe)
         # The package's builder `wires`, since the local `wires` above is a list of designs.
         # The copper tape over the wires is 24 strips of 14.5 mm side by side, 96 % of the
         # circumference. With the wires, it closes the screen around the insulation.
-        Terminal(:sheath,
-            Stack(
-                LineCableModels.wires(copper; shape = Circular(1.11e-3), n = 65,
-                    lay = LayRatio(5.5012442232492), fill = pe, tag = :screen),
-                LineCableModels.tape(copper; w = 14.5e-3, t = 0.1e-3, n = 24,
-                    lay = LayRatio(5.5012442232492), fill = pe, tag = :tape))),
-        Region(:bedding_outer, Offset(0.73e-3), pe),
-        Terminal(:foil, Region(:foil, Offset(0.2e-3), aluminum)),
-        Region(:jacket, Offset(4.8e-3), pe))
+        screen = LineCableModels.wires(bedding_inner, copper; shape = Circular(1.11e-3),
+            n = 65, lay = LayRatio(5.5012442232492), fill = pe, tag = :screen)
+        tape = LineCableModels.tape(screen, copper; w = 14.5e-3, t = 0.1e-3, n = 24,
+            lay = LayRatio(5.5012442232492), fill = pe, tag = :tape)
+        sheath = Terminal(:sheath, Stack(screen, tape))
+        bedding_outer = CablePart(:bedding_outer, offset(sheath, 0.73e-3), pe)
+        foil = Terminal(:foil, CablePart(:foil, offset(bedding_outer, 0.2e-3), aluminum))
+        build(CableDesign, "milliken_220kv", core, binder, semicon_inner, main,
+            semicon_outer, bedding_inner, sheath, bedding_outer, foil,
+            CablePart(:jacket, offset(foil, 4.8e-3), pe))
+    end
     # A 1 kV cable of three such sectors, each with its insulation, and a neutral of 30 wires.
     function insulated(name, θ)
-        member = Stack(Terminal(name, Region(name, sector, aluminum)),
-            Region(Symbol(name, :_insulation), Offset(t), pvc))
-        return Placement(0.0, 0.0, θ) => member
+        conductor = Terminal(name, CablePart(name, sector, aluminum))
+        return LineCableModels.resolve(Placement(0.0, 0.0, θ),
+            Stack(conductor,
+                CablePart(Symbol(name, :_insulation), offset(conductor, t), pvc)))
     end
     r_wire, r_center, r_outer = 0.79e-3, 14.36e-3, 17.25e-3
-    three = build(CableDesign, "NAYCWY_3x95_30x2_5",
-        Enclosure(Region(:filler, Circular(r_center - r_wire), pvc),
-            (insulated(:a, 0.0), insulated(:b, 2π / 3),
-                insulated(:c, 4π / 3))),
-        Terminal(:neutral,
-            Group(Region(:neutral_fill, Offset(2r_wire), pvc),
-                Repeat(CircularPattern(30; r = Offset(0)),
-                    Region(:neutral_wires, Circular(r_wire), copper)))),
-        Region(:jacket, Offset(r_outer - r_center - r_wire), pvc))
+    three = let
+        bundle = Enclosure(:filler, Circular(r_center - r_wire), pvc,
+            [insulated(:a, 0.0), insulated(:b, 2π / 3), insulated(:c, 4π / 3)])
+        strand = Circular(r_wire)
+        neutral = Terminal(:neutral,
+            Group(:neutral_fill, offset(bundle, 2r_wire), pvc,
+                repeat(CablePart(:neutral_wires, strand, copper),
+                    CircularPattern(30, boundary(bundle), strand))))
+        build(CableDesign, "NAYCWY_3x95_30x2_5", bundle, neutral,
+            CablePart(:jacket, offset(neutral, r_outer - r_center - r_wire), pvc))
+    end
     # A 36 kV pipe-type cable of three round cores, after Høidalen 2013, Table 1. Each core
     # lies 2 × 28 mm / √3 from the center of the pipe, so that the insulations touch.
     pipe_aluminum = Material(:conductor, 3.365e-8, 1, 1, 20, 0.00429)
     pipe_steel = Material(:conductor, 7.0e-8, 1, 10, 20, 0.0045)
-    offset = 2 * 28.0e-3 / sqrt(3)
+    a = 2 * 28.0e-3 / sqrt(3)
     function round_core(name, θ)
-        conductor = Region(name, Circular(19.5e-3, Placement(offset, 0.0)), pipe_aluminum)
-        member = Assembly(Terminal(name, conductor),
-            Region(Symbol(name, :_insulation), Offset(8.5e-3), xlpe))
-        return Placement(0.0, 0.0, θ) => member
+        conductor = Terminal(name,
+            CablePart(name, Circular(19.5e-3, Placement(a, 0.0)), pipe_aluminum))
+        return LineCableModels.resolve(Placement(0.0, 0.0, θ),
+            Stack(conductor,
+                CablePart(Symbol(name, :_insulation), offset(conductor, 8.5e-3), xlpe)))
     end
-    pipe = build(CableDesign, "pipe_type_3x1000",
-        Enclosure(Region(:filler, Circular(62.0e-3), xlpe),
-            (round_core(:a, 0.0), round_core(:b, 2π / 3),
-                round_core(:c, 4π / 3))),
-        Terminal(:pipe, Region(:pipe, Offset(3.0e-3), pipe_steel)),
-        Region(:jacket, Offset(5.0e-3), pe))
+    pipe = let
+        bundle = Enclosure(:filler, Circular(62.0e-3), xlpe,
+            [round_core(:a, 0.0), round_core(:b, 2π / 3), round_core(:c, 4π / 3)])
+        steel_pipe = Terminal(:pipe, CablePart(:pipe, offset(bundle, 3.0e-3), pipe_steel))
+        build(CableDesign, "pipe_type_3x1000", bundle, steel_pipe,
+            CablePart(:jacket, offset(steel_pipe, 5.0e-3), pe))
+    end
     for (case, design, connections) in (
         ("milliken_solid_segments", milliken, [[:core => 1, :sheath => 2, :foil => 3]]),
         ("three_insulated_sectors", three, [[:a => 1, :b => 2, :c => 3, :neutral => 4]]),

@@ -98,121 +98,63 @@ end
 """
 $(TYPEDEF)
 
-Represent the helical path of the members of a course along the cable. Its lay is a
-[`LayRatio`](@ref), a [`Pitch`](@ref) or a [`LayAngle`](@ref).
-
-$(TYPEDFIELDS)
-"""
-struct Helix{T <: Real, L <: Union{LayRatio{T}, Pitch{T}, LayAngle{T}}}
-    "Lay of the helix."
-    lay::L
-    "Handedness of the lay, `1` or `-1` \\[dimensionless\\]."
-    dir::Int
-    function Helix{T}(lay::L, dir) where {
-            T <: Real, L <: Union{LayRatio{T}, Pitch{T}, LayAngle{T}}}
-        return new{T, L}(lay, dir)
-    end
-end
-
-"""
-$(TYPEDSIGNATURES)
-
-Construct the helix of `lay`. The keyword is the field `dir` of [`Helix`](@ref): by default,
-the handedness is `1`.
-
-# Errors
-
-- Throws `ArgumentError` when `dir` is not `1` or `-1`.
-"""
-function Helix(lay::Union{LayRatio, Pitch, LayAngle}; dir::Integer = 1)
-    helix = Helix{eltype(lay)}(lay, Int(dir))
-    helix.dir in (-1, 1) || throw(ArgumentError("Helix.dir must be 1 or -1"))
-    return helix
-end
-
-"""
-$(TYPEDEF)
-
-Supertype of the patterns at whose placements the copies of a [`Repeat`](@ref) lie. A
-pattern is resolved against the outline inside its members, and [`placements`](@ref) returns
-the placement of each member and the cross-section that the members share. The parameter `T`
-is the number type of the pattern. `map` converts the numbers of any pattern whose type takes
-`T` as its first parameter.
+Supertype of the patterns at whose places `repeat` puts the copies of a shape or of a part.
+[`placements`](@ref) returns the placement of each member and the cross-section that the
+members share. The parameter `T` is the number type of the pattern. `map` converts the
+numbers of any pattern whose type takes `T` as its first parameter.
 """
 abstract type AbstractLayoutPattern{T <: Real} end
 
 """
 $(TYPEDEF)
 
-Place `n` members evenly on a circle about the center of the enclosing part. The circle has
-a declared radius, or it lies at an [`Offset`](@ref) from the outline of the part inside the
-members, against which the pattern is resolved with its members. With the offset ``t``, the
-radius is
-
-```math
-R = S + t + \\delta,
-```
-
-where ``S`` is the [`far`](@ref) distance of that outline \\[m\\], and ``\\delta`` is the
-radial half extent of a member: the radius of a circle, or half the height of a rectangle
-\\[m\\].
+Place `n` members evenly on a circle of radius `r` about the origin of their frame.
 
 $(TYPEDFIELDS)
 """
-struct CircularPattern{T <: Real, R <: Union{T, Offset{T}},
-    H <: Union{Nothing, Helix{T}}} <:
-       AbstractLayoutPattern{T}
+struct CircularPattern{T <: Real} <: AbstractLayoutPattern{T}
     "Number of members \\[dimensionless\\]."
     n::Int
-    """
-    Radius of the circle through the member centers \\[m\\], or the offset of the members from
-    the outline of the part inside them.
-    """
-    r::R
+    "Radius of the circle through the member centers \\[m\\]."
+    r::T
     "Angle of the first member \\[rad\\]."
     start_angle::T
     "Counterclockwise angular span of the members \\[rad\\]."
     span::T
     "Clearance between adjacent members, as a fraction of their width \\[dimensionless\\]."
     gap_frac::T
-    "Helix that the members follow along the cable, or `nothing` for straight members."
-    lay::H
-    function CircularPattern{T}(n::Int, r::R, start_angle::T, span::T,
-            gap_frac::T, lay::H) where {T <: Real, R <: Union{T, Offset{T}}, H}
+    function CircularPattern{T}(n::Int, r::T, start_angle::T, span::T,
+            gap_frac::T) where {T <: Real}
         # The full turn of Float64, such as the default, is the full turn of `T`, with the
         # derivatives of `span`.
         if nominal(span) == 2π
             span = 2T(π) + (span - nominal(span))
         end
-        return new{T, R, H}(n, r, start_angle, span, gap_frac, lay)
+        return new{T}(n, r, start_angle, span, gap_frac)
     end
 end
 
 """
 $(TYPEDSIGNATURES)
 
-Construct the circular pattern of `n` members on the circle of radius `r` \\[m\\], or with
-the members at the [`Offset`](@ref) `r` from the outline of the part inside them. The
-keywords are the fields of [`CircularPattern`](@ref): by default, the first member lies at
-angle zero and the members fill the full circle without clearance. A `span` of ``2π`` in
-`Float64` is the full turn ``2π`` in the number type of the pattern.
+Construct the pattern of `n` members on the circle of radius `r` \\[m\\]. The keywords are
+the fields of [`CircularPattern`](@ref): by default, the first member lies at the angle zero,
+the members span the full turn and have no clearance.
 
 # Errors
 
-- Throws `DomainError` when `n` is not positive, when a radius `r` is negative or not finite,
-  when `span` is outside (0, 2π\\], or when `start_angle` or `gap_frac` is not finite or `gap_frac` is
-  negative.
+- Throws `DomainError` when `n` is not positive, when `r` is negative or not finite, when
+  `start_angle` is not finite, when `span` lies outside ``(0, 2π]``, or when `gap_frac` is
+  negative or not finite.
 """
 function CircularPattern(
-        n::Integer; r::Union{Real, Offset}, start_angle::Real = 0, span::Real = 2π,
-        gap_frac::Real = 0, lay::Union{Nothing, Helix} = nothing)
-    values = promote(start_angle, span, gap_frac)
-    T = promote_type(
-        Float64, eltype(r), eltype(values), lay === nothing ? Float64 : eltype(lay))
-    pattern = CircularPattern{T}(Int(n), map(x -> convert(T, x), r),
-        convert.(T, values)..., lay === nothing ? nothing : map(x -> convert(T, x), lay))
+        n::Integer; r::Real, start_angle::Real = 0, span::Real = 2π, gap_frac::Real = 0)
+    values = promote(r, start_angle, span, gap_frac)
+    T = promote_type(Float64, eltype(values))
+    pattern = CircularPattern{T}(Int(n), convert.(T, values)...)
     pattern.n > 0 || throw(DomainError(pattern.n, "CircularPattern.n must be positive"))
-    validate(pattern.r, pattern)
+    isfinite(pattern.r) && pattern.r >= zero(pattern.r) ||
+        throw(DomainError(pattern.r, "CircularPattern.r must be nonnegative and finite"))
     isfinite(pattern.start_angle) ||
         throw(DomainError(pattern.start_angle, "CircularPattern.start_angle must be finite"))
     zero(pattern.span) < pattern.span <= 2T(π) ||
@@ -223,18 +165,55 @@ function CircularPattern(
     return pattern
 end
 
-# A declared radius must be nonnegative and finite, as the constructor of an offset
-# requires.
-function validate(r::Real, ::CircularPattern)
-    isfinite(r) && r >= zero(r) ||
-        throw(DomainError(r, "CircularPattern.r must be nonnegative and finite"))
-    return r
+"""
+$(TYPEDSIGNATURES)
+
+Construct the pattern of `n` round wires `member` about the origin, with no part inside
+them. One wire lies on the origin, and more wires touch each other at the clearance
+`gap_frac`. The keywords are those of [`CircularPattern`](@ref).
+"""
+function CircularPattern(n::Integer, member::Circular; start_angle::Real = 0,
+        span::Real = 2π, gap_frac::Real = 0)
+    intervals = abs(nominal(span) - 2π) <= tolerance(2π) ? n : n - 1
+    r = n == 1 ? zero(member.r) : member.r * (1 + gap_frac) / sin(span / intervals / 2)
+    return CircularPattern(n; r, start_angle, span, gap_frac)
 end
 
-validate(offset::Offset, ::CircularPattern) = offset
+"""
+$(TYPEDSIGNATURES)
+
+Construct the pattern of `n` members `member` laid on the outline `inner`, at the clearance
+`gap` \\[m\\] from it. The radius of the circle is
+
+```math
+R = S + t + \\delta,
+```
+
+where ``S`` is the [`far`](@ref) distance of `inner` \\[m\\], ``t`` is `gap`, and ``\\delta``
+is the radial half extent of the member: the radius of a circle, or half the height of a
+rectangle \\[m\\]. The other keywords are those of [`CircularPattern`](@ref).
+
+# Errors
+
+- Throws `DomainError` when `gap` is negative or not finite.
+"""
+function CircularPattern(n::Integer, inner::AbstractShape{T}, member::Circular;
+        gap::Real = 0, start_angle::Real = 0, span::Real = 2π, gap_frac::Real = 0) where {T}
+    isfinite(gap) && gap >= zero(gap) || throw(DomainError(
+        gap, "the gap of a pattern from the outline inside it must be nonnegative and finite"))
+    return CircularPattern(
+        n; r = far(inner)::T + gap + member.r, start_angle, span, gap_frac)
+end
+function CircularPattern(n::Integer, inner::AbstractShape{T}, member::Rectangular;
+        gap::Real = 0, start_angle::Real = 0, span::Real = 2π, gap_frac::Real = 0) where {T}
+    isfinite(gap) && gap >= zero(gap) || throw(DomainError(
+        gap, "the gap of a pattern from the outline inside it must be nonnegative and finite"))
+    return CircularPattern(
+        n; r = far(inner)::T + gap + member.h / 2, start_angle, span, gap_frac)
+end
 
 # Round wires on a circle keep the requested clearance along the chord between neighbors.
-function validate(pattern::CircularPattern{T, T}, circle::Circular) where {T}
+function validate(pattern::CircularPattern{T}, circle::Circular) where {T}
     pattern.n == 1 && return pattern
     intervals = abs(nominal(pattern.span) - 2π) <= tolerance(2π) ? pattern.n :
                 pattern.n - 1
@@ -247,7 +226,7 @@ function validate(pattern::CircularPattern{T, T}, circle::Circular) where {T}
 end
 
 # Rectangular strands on a circle fit along its arc, with the requested clearance.
-function validate(pattern::CircularPattern{T, T}, rectangle::Rectangular) where {T}
+function validate(pattern::CircularPattern{T}, rectangle::Rectangular) where {T}
     occupied = pattern.n * rectangle.w * (1 + pattern.gap_frac)
     available = pattern.r * pattern.span
     occupied <= available + tolerance(available) || throw(DomainError(pattern.n,
@@ -257,7 +236,7 @@ function validate(pattern::CircularPattern{T, T}, rectangle::Rectangular) where 
 end
 
 # A pattern of radius zero turns copies of a sector about their common center, one in each step.
-function validate(pattern::CircularPattern{T, T}, sector::SectorShaped) where {T}
+function validate(pattern::CircularPattern{T}, sector::SectorShaped) where {T}
     iszero(pattern.r) || throw(DomainError(pattern.r,
         "a sector is laid about the center it is declared about: CircularPattern.r must " *
         "be zero"))
@@ -268,80 +247,33 @@ function validate(pattern::CircularPattern{T, T}, sector::SectorShaped) where {T
     return pattern
 end
 
-# A circular pattern with a declared radius keeps it in any context.
-function resolve(::Union{EmptyBoundary, AbstractShape}, pattern::CircularPattern{T, T},
-        ::AbstractShape) where {T}
-    return pattern
-end
-
-# A course of wires with no part inside it lies about the center of the cable. One wire lies
-# on the center, and more wires touch each other at the clearance of the pattern.
-function resolve(::EmptyBoundary, pattern::CircularPattern{T, Offset{T}},
-        circle::Circular) where {T}
-    intervals = abs(nominal(pattern.span) - 2π) <= tolerance(2π) ? pattern.n :
-                pattern.n - 1
-    r = pattern.n == 1 ? zero(T) :
-        circle.r * (1 + pattern.gap_frac) / sin(pattern.span / intervals / 2)
-    return CircularPattern{T}(
-        pattern.n, r, pattern.start_angle, pattern.span, pattern.gap_frac, pattern.lay)
-end
-
-# A circular pattern bends a rectangular strand around the part inside it.
-function resolve(::EmptyBoundary, pattern::CircularPattern{T, Offset{T}},
-        rectangle::Rectangular) where {T}
-    throw(DomainError(rectangle.h,
-        "a rectangular strand bends around the part inside its course; " *
-        "declare that part, such as a central wire, before the rectangular strands"))
-end
-
-# The members' centers lie at the far distance of the outline plus the clearance and the
-# member's radial half extent. That radius is the far distance of the parallel of the
-# outline at that distance.
-function resolve(outline::AbstractShape, pattern::CircularPattern{T, Offset{T}},
-        circle::Circular) where {T}
-    return CircularPattern{T}(pattern.n, far(outline) + pattern.r.t + circle.r,
-        pattern.start_angle, pattern.span, pattern.gap_frac, pattern.lay)
-end
-
-function resolve(outline::AbstractShape, pattern::CircularPattern{T, Offset{T}},
-        rectangle::Rectangular) where {T}
-    return CircularPattern{T}(pattern.n, far(outline) + pattern.r.t + rectangle.h / 2,
-        pattern.start_angle, pattern.span, pattern.gap_frac, pattern.lay)
-end
-
 """
     placements(pattern, member)
 
-Return the course of the copies of `member` in `pattern`, as `(placements, shape)`: the
-placement of each member in the frame of the enclosing part, and the cross-section that the
-members share. In a circular pattern of radius ``R``, first angle ``\\phi_0`` and span
+Return the placement of each copy of `member` in `pattern`, in the frame of the enclosing
+part. In a circular pattern of radius ``R``, first angle ``\\phi_0`` and span
 ``\\Delta\\phi``, member ``k = 0, \\ldots, n - 1`` is placed at the angle
 ``\\phi_k = \\phi_0 + k \\delta``.
 
-A circle is placed unchanged, centered at ``(R \\cos\\phi_k, R \\sin\\phi_k)``, with the
-step ``\\delta = \\Delta\\phi / n`` for a full turn, ``\\delta = \\Delta\\phi / (n - 1)`` for a
-partial span, and ``\\delta = 0`` for one member. A rectangle of width ``w`` and height ``h``
-becomes a [`SectorShaped`](@ref) of the same area about the center of the part, rotated by
-``\\phi_k``, with ``\\delta = \\Delta\\phi / n`` and
-
-```math
-r_i = \\max\\left(0, R - \\frac{h}{2}\\right), \\qquad r_o = r_i + h, \\qquad
-\\Delta\\phi_\\mathrm{sector} = \\frac{2 w h}{r_o^2 - r_i^2}.
-```
+A circle is centered at ``(R \\cos\\phi_k, R \\sin\\phi_k)``, with the step
+``\\delta = \\Delta\\phi / n`` for a full turn, ``\\delta = \\Delta\\phi / (n - 1)`` for a
+partial span, and ``\\delta = 0`` for one member. A rectangle lies on the circle as the
+sector into which `repeat` bends it, about the center of the part: its copy ``k`` is turned
+by ``\\phi_k`` about that center, with ``\\delta = \\Delta\\phi / n``.
 
 The pattern of a [`SectorShaped`](@ref) has the radius ``R = 0``. Member ``k`` is the sector
 turned by ``\\phi_k`` about the center of the part, with ``\\delta = \\Delta\\phi / n``.
 
 Radii, widths and heights are in \\[m\\], and angles in \\[rad\\].
 
-In a [`LinearPattern`](@ref), a circle is placed unchanged at each of its points.
+In a [`LinearPattern`](@ref), a circle is placed at each of its points.
 
-The placements are computed and not checked: whether the members fit on the pattern is checked
-where the pattern first meets its member, when a [`Repeat`](@ref) resolves.
+The placements are computed and not checked: `repeat` checks whether the members fit on the
+pattern, by `validate`.
 """
 function placements end
 
-function placements(pattern::CircularPattern{T, T}, circle::Circular) where {T}
+function placements(pattern::CircularPattern{T}, circle::Circular) where {T}
     step = pattern.n == 1 ? zero(pattern.span) :
            abs(nominal(pattern.span) - 2π) <= tolerance(2π) ?
            pattern.span / pattern.n :
@@ -350,27 +282,14 @@ function placements(pattern::CircularPattern{T, T}, circle::Circular) where {T}
                    pattern.r * sin(pattern.start_angle + k * step), pattern.start_angle +
                                                                     k * step)
                for k in 0:(pattern.n - 1)]
-    return (placements = members, shape = circle)
+    return members
 end
 
-function placements(pattern::CircularPattern{T, T}, rectangle::Rectangular) where {T}
-    inner = max(zero(pattern.r), pattern.r - rectangle.h / 2)
-    outer = inner + rectangle.h
-    span = 2area(rectangle) / (outer^2 - inner^2)
-    S = typeof(span)
-    step = pattern.n == 1 ? zero(pattern.span) : pattern.span / pattern.n
-    members = [Placement{S}(zero(span), zero(span), pattern.start_angle + k * step)
-               for k in 0:(pattern.n - 1)]
-    return (placements = members,
-        shape = SectorShaped{S}(inner, outer, span, zero(span), zero(span),
-            Placement{S}(zero(span), zero(span), zero(span))))
-end
-
-function placements(pattern::CircularPattern{T, T}, sector::SectorShaped) where {T}
+function placements(pattern::CircularPattern{T},
+        ::Union{Rectangular, SectorShaped}) where {T}
     step = pattern.span / pattern.n
-    members = [Placement{T}(zero(step), zero(step), pattern.start_angle + k * step)
-               for k in 0:(pattern.n - 1)]
-    return (placements = members, shape = sector)
+    return [Placement{T}(zero(step), zero(step), pattern.start_angle + k * step)
+            for k in 0:(pattern.n - 1)]
 end
 
 """
@@ -434,23 +353,16 @@ function validate(pattern::LinearPattern, circle::Circular)
     return pattern
 end
 
-# A linear pattern keeps its pitch and direction in any context.
-function resolve(::Union{EmptyBoundary, AbstractShape}, pattern::LinearPattern,
-        ::AbstractShape)
-    return pattern
-end
-
 function placements(pattern::LinearPattern{T}, circle::Circular) where {T}
     offsets = [(k - (pattern.n - 1) / 2) * pattern.pitch for k in 0:(pattern.n - 1)]
-    members = [Placement{T}(offset * cos(pattern.φ), offset * sin(pattern.φ), zero(T))
-               for offset in offsets]
-    return (placements = members, shape = circle)
+    return [Placement{T}(offset * cos(pattern.φ), offset * sin(pattern.φ), zero(T))
+            for offset in offsets]
 end
 
 """
 $(TYPEDSIGNATURES)
 
-Return the ratio of the length of `helix` to the length of the cable, at the lay radius
+Return the ratio of the length of a helix of the lay `lay` to the length of the cable, at the lay radius
 `radius` \\[m\\]:
 
 ```math
@@ -459,15 +371,15 @@ Return the ratio of the length of `helix` to the length of the cable, at the lay
 
 where ``q`` is the lay ratio. A path at zero radius lies straight along the axis, with ratio 1.
 """
-function overlength(helix::Helix{<:Real, <:LayRatio}, radius::Real)
-    factor = sqrt(1 + (π / helix.lay.q)^2)
+function overlength(lay::LayRatio, radius::Real)
+    factor = sqrt(1 + (π / lay.q)^2)
     return iszero(radius) ? one(factor) : factor
 end
 
 """
 $(TYPEDSIGNATURES)
 
-Return the ratio of the length of `helix` to the length of the cable, at the lay radius
+Return the ratio of the length of a helix of the lay `lay` to the length of the cable, at the lay radius
 `radius` \\[m\\]:
 
 ```math
@@ -476,14 +388,14 @@ Return the ratio of the length of `helix` to the length of the cable, at the lay
 
 where ``p`` is the lay length \\[m\\] and ``r`` the radius \\[m\\].
 """
-function overlength(helix::Helix{<:Real, <:Pitch}, radius::Real)
-    sqrt(1 + (2radius * π / helix.lay.p)^2)
+function overlength(lay::Pitch, radius::Real)
+    sqrt(1 + (2radius * π / lay.p)^2)
 end
 
 """
 $(TYPEDSIGNATURES)
 
-Return the ratio of the length of `helix` to the length of the cable, at the lay radius
+Return the ratio of the length of a helix of the lay `lay` to the length of the cable, at the lay radius
 `radius` \\[m\\]:
 
 ```math
@@ -493,15 +405,15 @@ Return the ratio of the length of `helix` to the length of the cable, at the lay
 where ``\\beta`` is the lay angle \\[rad\\]. A path at zero radius lies straight along the
 axis, with ratio 1.
 """
-function overlength(helix::Helix{<:Real, <:LayAngle}, radius::Real)
-    factor = inv(cos(helix.lay.β))
+function overlength(lay::LayAngle, radius::Real)
+    factor = inv(cos(lay.β))
     return iszero(radius) ? one(factor) : factor
 end
 
 """
 $(TYPEDSIGNATURES)
 
-Return the lay length of `helix` at the lay radius `radius` \\[m\\]:
+Return the lay length of a helix of the lay `lay` at the lay radius `radius` \\[m\\]:
 
 ```math
 p = 2 q r,
@@ -510,27 +422,27 @@ p = 2 q r,
 where ``q`` is the lay ratio \\[dimensionless\\] and ``r`` the radius \\[m\\]. A path at
 zero radius lies straight along the axis, with an infinite lay length.
 """
-function pitch(helix::Helix{<:Real, <:LayRatio}, radius::Real)
-    p = 2helix.lay.q * radius
+function pitch(lay::LayRatio, radius::Real)
+    p = 2lay.q * radius
     return iszero(radius) ? oftype(p, Inf) : p
 end
 
 """
 $(TYPEDSIGNATURES)
 
-Return the lay length of `helix` at the lay radius `radius` \\[m\\], which is its declared
+Return the lay length of a helix of the lay `lay` at the lay radius `radius` \\[m\\], which is its declared
 lay length ``p`` \\[m\\]. A path at zero radius lies straight along the axis, with an
 infinite lay length.
 """
-function pitch(helix::Helix{<:Real, <:Pitch}, radius::Real)
-    p = helix.lay.p
+function pitch(lay::Pitch, radius::Real)
+    p = lay.p
     return iszero(radius) ? oftype(p, Inf) : p
 end
 
 """
 $(TYPEDSIGNATURES)
 
-Return the lay length of `helix` at the lay radius `radius` \\[m\\]:
+Return the lay length of a helix of the lay `lay` at the lay radius `radius` \\[m\\]:
 
 ```math
 p = \\frac{2 \\pi r}{\\tan\\beta},
@@ -539,8 +451,8 @@ p = \\frac{2 \\pi r}{\\tan\\beta},
 where ``\\beta`` is the lay angle \\[rad\\] and ``r`` the radius \\[m\\]. A path at zero
 radius lies straight along the axis, with an infinite lay length.
 """
-function pitch(helix::Helix{<:Real, <:LayAngle}, radius::Real)
-    p = 2radius * π / tan(helix.lay.β)
+function pitch(lay::LayAngle, radius::Real)
+    p = 2radius * π / tan(lay.β)
     return iszero(radius) ? oftype(p, Inf) : p
 end
 
@@ -549,4 +461,49 @@ Base.broadcastable(lay::Union{LayRatio, Pitch, LayAngle}) = Ref(lay)
 
 Base.eltype(::AbstractLayoutPattern{T}) where {T} = T
 Base.eltype(::Union{LayRatio{T}, Pitch{T}, LayAngle{T}}) where {T} = T
-Base.eltype(::Helix{T}) where {T} = T
+
+"""
+$(TYPEDSIGNATURES)
+
+Return the copies of `shape` at the places of `pattern`, in their order, by
+[`placements`](@ref).
+
+# Errors
+
+- Throws `DomainError` when the copies do not fit on the pattern.
+"""
+function Base.repeat(shape::AbstractShape, pattern::AbstractLayoutPattern)
+    T = promote_type(eltype(shape), eltype(pattern))
+    member = map(Base.Fix1(convert, T), shape)
+    course = validate(map(Base.Fix1(convert, T), pattern), member)
+    return [resolve(at, member) for at in placements(course, member)]
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Return the copies of the strip `rectangle` on the circle of `pattern`, in their order. A
+strip of width ``w`` and height ``h`` on a circle of radius ``R`` is bent into the
+[`SectorShaped`](@ref) of its area about the center of the part, with
+
+```math
+r_i = \\max\\left(0, R - \\frac{h}{2}\\right), \\qquad r_o = r_i + h, \\qquad
+\\Delta\\phi_\\mathrm{sector} = \\frac{2 w h}{r_o^2 - r_i^2}.
+```
+
+Lengths are in \\[m\\] and the span in \\[rad\\].
+
+# Errors
+
+- Throws `DomainError` when the strips do not fit along the circle.
+"""
+function Base.repeat(rectangle::Rectangular, pattern::CircularPattern)
+    T = promote_type(eltype(rectangle), eltype(pattern))
+    strip = map(Base.Fix1(convert, T), rectangle)
+    course = validate(map(Base.Fix1(convert, T), pattern), strip)
+    inner = max(zero(T), course.r - strip.h / 2)
+    outer = inner + strip.h
+    sector = SectorShaped{T}(inner, outer, 2area(strip) / (outer^2 - inner^2), zero(T),
+        zero(T), Placement{T}(zero(T), zero(T), zero(T)))
+    return [resolve(at, sector) for at in placements(course, strip)]
+end

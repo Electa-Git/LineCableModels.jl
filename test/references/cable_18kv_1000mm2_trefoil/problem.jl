@@ -13,39 +13,45 @@ let
     matrix = Material(:insulator, Inf)
 
     r = 4.19e-3 / 2 # radius of a core wire [m]
-    design = @design "18kV_1000mm2" begin
-        @terminal :core begin
-            # The central wire is a strand at the radius 0. The courses start at the angle 0,
-            # and the even ones half a pitch further.
-            Group(Region(:core_fill, Circular(9r), matrix),
-                Stack(
-                    Repeat(CircularPattern(1; r = 0.0), Region(:core, Circular(r), aluminum)),
-                    (Repeat(
-                         CircularPattern(n; r = Offset(0), start_angle = φ0, lay = Helix(LayRatio(q))),
-                         Region(:core, Circular(r), aluminum))
-                    for (n, q, φ0) in zip((6, 12, 18, 24), (15.0, 13.5, 12.5, 11.0),
-                        (0.0, π / 12, 0.0, π / 24)))...))
-        end
-        screen(polyacrylate; t = 0.3e-3, tag = :core_semicon_tape_inner)
-        screen(semicon1; t = 0.768e-3, tag = :core_semicon_inner)
-        insulation(xlpe; t = 8.3e-3, tag = :core_insulation)
-        screen(semicon2; t = 0.472e-3, tag = :core_semicon_outer)
-        screen(polyacrylate; t = 0.3e-3, tag = :core_semicon_tape_outer)
-        @terminal :sheath begin
-            Group(Region(:screen_matrix, Offset(0.94e-3 + 0.1e-3), matrix),
-                Stack(
-                    Repeat(CircularPattern(49; r = Offset(0), lay = Helix(LayRatio(10.0))),
-                        Region(:sheath_wires, Circular(0.47e-3), copper)),
-                    Repeat(CircularPattern(1; r = Offset(0), lay = Helix(LayRatio(10.0))),
-                        Region(:sheath_copper_tape, Rectangular(10.0e-3, 0.1e-3), copper))))
-        end
-        screen(polyacrylate; t = 0.94e-3, tag = :sheath_water_blocking)
-        @terminal :jacket begin
-            sheath(aluminum; t = 0.15e-3, tag = :jacket_aluminum_tape)
-        end
-        jacket(pe; t = 5.0e-5, tag = :jacket_pe_face)
-        jacket(pe; t = 3.4e-3, tag = :jacket_insulation)
+    # The central wire lies on the axis, and each course on the course inside it. The
+    # courses start at the angle 0, and the even ones half a pitch further.
+    wire = CablePart(:core, Circular(r), aluminum)
+    strand = [wire]
+    for (n, q, φ0) in zip((6, 12, 18, 24), (15.0, 13.5, 12.5, 11.0),
+        (0.0, π / 12, 0.0, π / 24))
+        inner = Circular(maximum(part -> far(part.shape), strand))
+        pattern = CircularPattern(n, inner, wire.shape; start_angle = φ0)
+        append!(strand, helical.(repeat(wire, pattern), LayRatio(q), pattern.r))
     end
+    conductor = Terminal(:core, Group(:core_fill, Circular(9r), matrix, strand))
+    tape_inner = screen(conductor, polyacrylate; t = 0.3e-3, tag = :core_semicon_tape_inner)
+    semicon_inner = screen(tape_inner, semicon1; t = 0.768e-3, tag = :core_semicon_inner)
+    main = insulation(semicon_inner, xlpe; t = 8.3e-3, tag = :core_insulation)
+    semicon_outer = screen(main, semicon2; t = 0.472e-3, tag = :core_semicon_outer)
+    tape_outer = screen(
+        semicon_outer, polyacrylate; t = 0.3e-3, tag = :core_semicon_tape_outer)
+    # The screen wires lie on the tape under them, and the copper tape on the wires.
+    pattern = CircularPattern(49, boundary(tape_outer), Circular(0.47e-3))
+    screen_wires = helical.(
+        repeat(CablePart(:sheath_wires, Circular(0.47e-3), copper), pattern),
+        LayRatio(10.0), pattern.r)
+    strip = Rectangular(10.0e-3, 0.1e-3)
+    pattern = CircularPattern(
+        1, Circular(maximum(part -> far(part.shape), screen_wires)), strip)
+    copper_tape = helical.(
+        repeat(CablePart(:sheath_copper_tape, strip, copper), pattern),
+        LayRatio(10.0), pattern.r)
+    wire_screen = Terminal(:sheath,
+        Group(:screen_matrix, offset(tape_outer, 0.94e-3 + 0.1e-3), matrix,
+            [screen_wires; copper_tape]))
+    water_blocking = screen(
+        wire_screen, polyacrylate; t = 0.94e-3, tag = :sheath_water_blocking)
+    aluminum_tape = Terminal(:jacket,
+        sheath(water_blocking, aluminum; t = 0.15e-3, tag = :jacket_aluminum_tape))
+    pe_face = jacket(aluminum_tape, pe; t = 5.0e-5, tag = :jacket_pe_face)
+    design = build(CableDesign, "18kV_1000mm2", conductor, tape_inner, semicon_inner, main,
+        semicon_outer, tape_outer, wire_screen, water_blocking, aluminum_tape, pe_face,
+        jacket(pe_face, pe; t = 3.4e-3, tag = :jacket_insulation))
 
     placements = trefoil(design; spacing = 2.2r_ex(design.outer), at = Placement(0.0, -1.0))
     system = build(CableSystem, fill(design, 3), placements;

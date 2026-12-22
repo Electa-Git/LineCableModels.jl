@@ -8,8 +8,8 @@ function Base.map(f::F,
         X <: Union{BaseGeometry.Placement, BaseGeometry.Segment, BaseGeometry.Arc,
             BaseGeometry.EllipticArc, Earth.EarthLayer, Earth.EarthModel,
             DataModel.AbstractShape, DataModel.AbstractLayoutPattern,
-            DataModel.AbstractCablePart, DataModel.Offset, DataModel.LayRatio,
-            DataModel.Pitch, DataModel.LayAngle, DataModel.Helix,
+            DataModel.AbstractCablePart, DataModel.LayRatio, DataModel.Pitch,
+            DataModel.LayAngle,
             Engine.LineParametersProblem}}
     S = promote_type(Float64, typeof(f(zero(eltype(x)))))
     point = value -> value isa Real ? convert(S, f(value)) :

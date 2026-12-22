@@ -61,7 +61,7 @@ A cable is written in code as it is described in a datasheet, from the inside ou
 macro `@design` and the builders of its parts: `core`, `stranded`, `screen`, `insulation`,
 `wires`, `tape`, `sheath`, `bedding`, `jacket`, `cores` and `duct`. The declaration of a layer
 is its material and thickness, and that of a course of wires is their number, diameter and lay.
-The radius of each part is resolved from the outline of the part inside it. Solid,
+The radius of each part follows from the outline of the part inside it. Solid,
 sector-shaped and segmented conductors, round wires and rectangular strands laid on helices,
 semicon screens, insulation layers, sheaths, beddings, armors of round wires, tapes, jackets
 and fillers are declared in this way. The round wires of a strand can be pressed into their
@@ -156,7 +156,7 @@ The capabilities below are loaded with their packages, in the same session:
 In the example below, a 132 kV single-core cable is declared as it is described in a datasheet,
 from the inside out. The conductor is given by the number, the diameter and the lay of its
 wires and by its diameter after compaction, and each layer around it by its material and
-thickness. The radius of each layer, up to the outer radius of the cable, is resolved from the
+thickness. The radius of each layer, up to the outer radius of the cable, follows from the
 outline of the part inside it. The 61 wires of the conductor are pressed into the diameter
 after compaction, with the area of each wire preserved.
 

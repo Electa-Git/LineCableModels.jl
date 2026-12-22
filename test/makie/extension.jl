@@ -49,7 +49,7 @@ include("../datamodel/shape_gallery.jl")
                                                                 PerforatedShape)
                                                               for placed in subject.regions])]
             @test spec.kwargs[:color] ==
-                  [Makie.to_color(placed.source.material) for placed in drawn]
+                  [Makie.to_color(placed.material) for placed in drawn]
         end
         # In the design, the outermost circle takes 128 chords and a wire max(32, 128√(r/R)).
         # The fill between the wires has no interior left, and an annulus keeps its one hole.
@@ -57,7 +57,7 @@ include("../datamodel/shape_gallery.jl")
         polygons = only(Makie.convert_arguments(Poly, design).args)
         drawn = design.regions[sortperm([!(placed.shape isa PerforatedShape)
                                                         for placed in design.regions])]
-        tagged = Dict(placed.source.tag => polygon
+        tagged = Dict(placed.tag => polygon
         for (placed, polygon) in zip(drawn, polygons))
         @test length(tagged[:armour_jacket].exterior) == 128
         @test length(tagged[:core_centre].exterior) ==
