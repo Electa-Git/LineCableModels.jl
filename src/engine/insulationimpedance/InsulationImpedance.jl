@@ -9,7 +9,7 @@ the formula `:id` and its callables are documented in the docstring of `Formula(
 module InsulationImpedance
 
 using DocStringExtensions: TYPEDEF, TYPEDFIELDS, TYPEDSIGNATURES
-import ...Commons: defaults, validate
+import ...Commons: defaults
 using ...Commons: FormulationOptions
 using ..Engine: AbstractFormula
 

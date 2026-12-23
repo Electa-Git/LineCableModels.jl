@@ -92,7 +92,7 @@ function Geometry(model::FieldModel, options::ComputationOptions{GmshBackend})
         Dict{Tuple{NTuple{3, Float64}, Float64},
             @NamedTuple{z::ComplexF64, tangent::Vector{NTuple{3, Float64}}}}(),
         Dict{Vector{Int}, @NamedTuple{loop::Int, curves::Vector{Int}}}(),
-        [Int[] for _ in model.problem.system.regions],
+        [Int[] for _ in model.regions],
         @NamedTuple{region::Int, surface::Int, arcs::NTuple{2, Int},
             spokes::NTuple{2, Int}, corners::NTuple{4, Int}, fraction::Float64}[],
         @NamedTuple{region::Int, surface::Int, curves::NTuple{2, Vector{Int}},
@@ -1075,10 +1075,10 @@ function build(::Type{Geometry}, model::FieldModel{T},
     system = model.problem.system
     gmsh.model.add(system.id)
     geometry = Geometry(model, options)
-    for region in system.regions
+    for region in model.regions
         cut!(geometry, region.shape)
     end
-    contours = Contour{T}[Contour(resolve(at, design.outer))
+    contours = Contour{T}[Contour(resolve(at, boundary(design)))
                           for (at, design) in zip(system.placements, system.designs)]
     for contour in contours
         cut!(geometry, contour)
@@ -1089,9 +1089,9 @@ function build(::Type{Geometry}, model::FieldModel{T},
     bridges = cut!(geometry, system.terminals, contours, strips)
     annuli = findall(model.layer)
     if strips
-        cut!(geometry, Tubular[system.regions[i].shape for i in annuli])
+        cut!(geometry, Tubular[model.regions[i].shape for i in annuli])
     end
-    for (i, region) in enumerate(system.regions)
+    for (i, region) in enumerate(model.regions)
         depth = section(model, i, options.overrides).depth
         geometry.surfaces[i] = strips && model.layer[i] ?
                                patches!(geometry, region.shape, i) :
@@ -1142,13 +1142,11 @@ the region. A break of a circle within the `tolerance` of a point along it is th
 function cut!(geometry::Geometry{<:FieldModel{T}}, terminals::AbstractVector{<:NamedTuple},
         contours::AbstractVector{<:Contour}, strips::Bool) where {T}
     model = geometry.model
-    system = model.problem.system
-    shapes = Contour{T}[Contour(region.shape) for region in system.regions]
+    shapes = Contour{T}[Contour(region.shape) for region in model.regions]
     conductor = [model.materials[g].class === :conductor for g in model.material]
     low::T = minimum(contour -> -support(contour, 3π / 2), contours) - model.scale
-    for terminal in terminals
-        k = terminal.cable
-        own = contours[k]
+    for (t, terminal) in enumerate(terminals)
+        own = contours[terminal.cable]
         x::T = (support(own, 0) - support(own, π)) / 2
         top::T = support(own, π / 2)
         line = Segment(complex(x, low), complex(x, top))
@@ -1182,7 +1180,7 @@ function cut!(geometry::Geometry{<:FieldModel{T}}, terminals::AbstractVector{<:N
         entry = last(vertices)
         near = argmin(point -> abs(point - entry),
             [curve(apsides(curve, entry).near)
-             for i in terminal.regions if conductor[i]
+             for i in eachindex(shapes) if model.terminal[i] == t
              for path in shapes[i].paths
              for curve in path])::ComplexF64
         push!(vertices, abs(near - entry) > ε ? near : entry)
@@ -1251,15 +1249,16 @@ outline. Lengths are in \\[m\\]. Return `geometry`.
 function walk!(
         geometry::Geometry, targets::AbstractVector{<:NamedTuple{
             (:vertices, :points, :along, :against)}})
-    system = geometry.model.problem.system
     adjacent = Dict{Int, Vector{Tuple{Int, Int, Float64}}}()
     for (edge, (p, q)) in geometry.ends
         ds = perimeter(geometry.curves[edge])
         push!(get!(adjacent, p, Tuple{Int, Int, Float64}[]), (edge, q, ds))
         push!(get!(adjacent, q, Tuple{Int, Int, Float64}[]), (-edge, p, ds))
     end
-    for (s, terminal) in enumerate(system.terminals)
-        outline = curves(reduce(vcat, geometry.surfaces[terminal.regions]; init = Int[]))
+    model = geometry.model
+    for s in eachindex(model.problem.system.terminals)
+        outline = curves(reduce(
+            vcat, geometry.surfaces[findall(==(s), model.terminal)]; init = Int[]))
         for p in Set(p for edge in outline for p in geometry.ends[edge])
             push!(get!(adjacent, p, Tuple{Int, Int, Float64}[]), (0, -s, 0.0))
             push!(get!(adjacent, -s, Tuple{Int, Int, Float64}[]), (0, p, 0.0))
@@ -1340,7 +1339,7 @@ annulus, a region of `model.layer` under `ThinLayerStrips` 1, takes at least the
 outer circle ``r_o``, for ``τ`` the `ConductorGeometryTolerance` \\[m\\].
 """
 function section(model::FieldModel, i::Integer, controls::NamedTuple)
-    region = model.problem.system.regions[i]
+    region = model.regions[i]
     parameters = section(region.shape, region.shape, model.construction[i], controls)
     model.layer[i] && controls.ThinLayerStrips == 1 || return parameters
     bound = 2π * region.shape.ro / segments(controls.ConductorGeometryTolerance)
@@ -1569,8 +1568,10 @@ function make_geometry(path::AbstractString, model::FieldModel,
     for (i, g) in enumerate(model.material)
         append!(material_surfaces[g], geometry.surfaces[i])
     end
-    terminal_surfaces = [reduce(vcat, geometry.surfaces[terminal.regions]; init = Int[])
-                         for terminal in system.terminals]
+    terminal_surfaces = [reduce(
+                             vcat, geometry.surfaces[findall(==(t), model.terminal)];
+                             init = Int[])
+                         for t in eachindex(system.terminals)]
     cable_curves = [abs.(outline.curves) for outline in geometry.outlines]
     passive_boundaries = [curves([surface])
                           for (i, g) in enumerate(model.material)
@@ -1585,10 +1586,10 @@ function make_geometry(path::AbstractString, model::FieldModel,
         return setdiff!(skin, voids)
     end
     layers = [(shape = region.shape, curves = curves(geometry.surfaces[i]))
-              for (i, region) in enumerate(system.regions)
+              for (i, region) in enumerate(model.regions)
               if model.layer[i]]
     conductor_boundaries = [curves(geometry.surfaces[i])
-                            for i in eachindex(system.regions)
+                            for i in eachindex(model.regions)
                             if model.materials[model.material[i]].class === :conductor]
     conductor_curves = reduce(vcat, conductor_boundaries; init = Int[])
     layer_boundaries = reduce(vcat, [layer.curves for layer in layers]; init = Int[])
@@ -1667,7 +1668,7 @@ function make_geometry(path::AbstractString, model::FieldModel,
         FEMLayerBoundary = [(Points = boundary.points, Cables = boundary.cables)
                             for boundary in boundaries],
         FEMAnnular = map(enumerate(geometry.patches)) do (i, patch)
-            shape = system.regions[patch.region].shape
+            shape = model.regions[patch.region].shape
             return (Arcs = patch.arcs, Spokes = patch.spokes, Corners = patch.corners,
                 Surface = patch.surface, Region = patch.region - 1,
                 Fraction = patch.fraction, Radius = shape.ro, Thickness = dimension(shape),

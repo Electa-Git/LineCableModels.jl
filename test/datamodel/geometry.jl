@@ -26,7 +26,7 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
         @test r_ex(outer) ≈ 4.5e-3
         # The layer around a part is the layer around its outline.
         copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
-        @test offset(CablePart(:core, Circular(1.5e-3), copper), 1.0e-3) == inner
+        @test offset(Solid(:core, Circular(1.5e-3), copper), 1.0e-3) == inner
         @test_throws DomainError offset(Circular(1.5e-3), -1.0e-3)
         @test_throws DomainError offset(Circular(1.5e-3), Inf)
     end
@@ -707,16 +707,16 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
             @test (wire ⊆ outline) == inside
             @test (wire ⊆ segment) == inside
         end
-        # A group refuses a wire in the notch of its container.
+        # A stranded part refuses a wire in the notch of its container.
         air = Material(:insulator, Inf)
         copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
         inside,
         pocket = map((Placement(5.0e-3, 5.0e-3), Placement(13.0e-3, 13.0e-3))) do at
-            [CablePart(:wire, Circular(2.0e-3, at), copper)]
+            [Solid(:wire, Circular(2.0e-3, at), copper)]
         end
-        @test build(CableDesign, "wire", Terminal(:core, Group(:fill, L, air, inside))) isa
+        @test build(CableDesign, "wire", Terminal(:core, Stranded(:fill, L, air, inside))) isa
               CableDesign
-        @test_throws DomainError Group(:fill, L, air, pocket)
+        @test_throws DomainError Stranded(:fill, L, air, pocket)
     end
 
     @testset "an ellipse contains what its outline of elliptic arcs contains" begin
@@ -1058,18 +1058,19 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
     @testset "the downward support of a strand of a course in a fill" begin
         copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
         polymer = Material(:insulator, Inf)
-        core = Terminal(:core, CablePart(:core_metal, Circular(0.01), copper))
+        core = Terminal(:core, Solid(:core_metal, Circular(0.01), copper))
         wire, strand = Circular(0.001), Rectangular(0.004, 0.002)
         # The wires lie on the core, and the strands on the circle around the wires.
-        course = repeat(CablePart(:wires, wire, copper),
+        course = repeat(Solid(:wires, wire, copper),
             CircularPattern(6, boundary(core), wire))
-        bent = repeat(CablePart(:strands, strand, copper),
+        bent = repeat(Solid(:strands, strand, copper),
             CircularPattern(3, Circular(far(first(course).shape)), strand))
         design = build(CableDesign, "mixed_courses", core,
-            Terminal(:screen, Group(:fill, offset(core, 0.004), polymer, [course; bent])))
+            Terminal(:screen,
+                Stranded(:fill, offset(core, 0.004), polymer, [course; bent])))
         system = build(CableSystem, [design], [Placement(0.0, -1.0)];
             connections = [[:core => 1, :screen => 2]], id = "mixed_courses", line_length = 1.0)
-        sector = system.regions[8].shape
+        sector = regions(system)[8].shape
         @test support(Contour(sector), 3π / 2) ≈ 1.0 + 0.014sin(2 / 13)
     end
 

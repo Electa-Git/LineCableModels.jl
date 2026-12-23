@@ -75,9 +75,9 @@ Define the materials and the cable design with the uncertain inputs:
 using LineCableModels, Measurements
 copper = Material(:conductor, 1.7241e-8 ± 1.0e-10, 1, 0.999994, 20, 0.00393) # [Ω·m], [°C], [1/°C]
 insulation = Material(:insulator, 1.97e14, 2.3) # [Ω·m]
-metal = Terminal(:core, CablePart(:core_metal, Circular(0.0425 ± 0.0005), copper)) # [m]
+metal = Terminal(:core, Solid(:core_metal, Circular(0.0425 ± 0.0005), copper)) # [m]
 design = build(CableDesign, "insulated_wire", metal,
-    CablePart(:core_insulation, offset(metal, 1.0e-3), insulation)) # [m]
+    Solid(:core_insulation, offset(metal, 1.0e-3), insulation)) # [m]
 nothing # hide
 ```
 

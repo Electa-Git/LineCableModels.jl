@@ -43,7 +43,8 @@ A computation warns outside 100 Hz to 4 MHz.
 Formula(::Val{:alipio2014})
 
 function defaults(::Type{Formula{:alipio2014}})
-    (exponent = 0.54, epsilon_high = 12.0, scale = 1.26, sigma_exponent = -0.73)
+    (exponent = (default = 0.54, range = Interval{:closed, :open}(0.0, 1.0)),
+        epsilon_high = 12.0, scale = 1.26, sigma_exponent = -0.73)
 end
 domain(::Formula{:alipio2014}) = (frequencies = 100.0 .. 4.0e6,)
 
@@ -62,29 +63,4 @@ function (formula::Formula{:alipio2014})(layer::EarthLayer{T}, f::T) where {T <:
     σ = σ_low * (one(T) + D * (f / convert(T, 1e6))^γ)
     ρ = convert(T, 1000) / σ
     return EarthLayer{T}(ρ, ε_r, layer.mu_r, layer.thickness)
-end
-
-"""
-$(TYPEDSIGNATURES)
-
-Check the options of the law.
-
-# Arguments
-
-- `options`: options of `Formula{:alipio2014}`.
-
-# Returns
-
-- `options`, unchanged.
-
-# Errors
-
-- Throws `ArgumentError` for an odd integer exponent.
-"""
-function validate(options::FormulationOptions{Formula{:alipio2014}})
-    exponent = options.exponent
-    isinteger(exponent) && isodd(exponent) &&
-        throw(ArgumentError(
-            "Alipio–Visacro exponent must not be an odd integer (tangent pole)"))
-    return options
 end

@@ -93,31 +93,34 @@ and [`perimeter`](@ref) its length.
 
 ## Cable parts
 
-A cable is made of parts, subtypes of [`AbstractCablePart`](@ref):
+A cable is made of parts, subtypes of [`AbstractCablePart`](@ref). A `Solid` is one piece.
+A `Group`, a `Stranded` and an `Enclosure` are collections, which differ in how their parts
+lie and act:
 
-- [`CablePart`](@ref): one region of the cable, which is one material in one cross-section,
-  identified by a tag. A region follows the cable straight or on helices. Its overlength `ℓ`
+- [`Solid`](@ref): one solid piece, a region: one material in one cross-section, identified
+  by a tag. A region follows the cable straight or on helices. Its overlength `ℓ`
   is the length of its path per unit length of cable. Its `helices` are pairs `axis => N` of
   the axis of a helix and the number of its turns per unit length. The wire of a stranded
   core that is laid with other cores has two: one about the axis of its core and one about
   the axis of the cable. A straight region has `ℓ = 1` and no helix.
-- [`Stack`](@ref): parts piled from the inside out, each one around the part inside it, such
-  as a core and its layers.
-- [`Group`](@ref): parts of one kind side by side in a container, with the filler between
-  them, such as the wires of a conductor or the strips of a tape. One material stands for
-  them.
-- [`Enclosure`](@ref): cables side by side in a container, with the filler between them,
-  such as the cores inside a common covering or the cables of a pipe. Each keeps its
-  conductors and its layers.
-- [`Terminal`](@ref): conductive regions of a part bound to one conductor, which is one
-  node of the circuit.
+- [`Group`](@ref): parts around one another, from the inside out, such as an insulated core
+  or the whole cable.
+- [`Stranded`](@ref): parts side by side in a container that act as one, with the filler
+  between them, such as the wires of a conductor, the segments of a Milliken core or the
+  strips of a tape. One material stands for them.
+- [`Enclosure`](@ref): cables side by side in a container, each on its own, with the filler
+  between them, such as the cores inside a common covering or the cables of a pipe. Each
+  keeps its conductors and its layers. The enclosure is the space inside the covering. The
+  covering is the next part of the cable.
+- [`Terminal`](@ref): the metal of a part as one conductor, which is one node of the
+  circuit. It is no piece of the cable.
 
 The parts are declared from the inside out, so that each part exists when the part around it
 is declared. The following functions take cross-sections or parts and return cross-sections
 or parts:
 
 - [`offset`](@ref)`(inner, t)`: layer of thickness `t` around the cross-section or the part
-  `inner`. The region of the layer is `CablePart(tag, offset(inner, t), material)`.
+  `inner`. The region of the layer is `Solid(tag, offset(inner, t), material)`.
 - `repeat(x, pattern)`: copies of the cross-section or of the part `x` at the places of a
   pattern, as a vector. The axes of the helices of a part are moved with it. This function is the `repeat` of Julia, with methods for
   cross-sections and parts. With a [`CircularPattern`](@ref), `n` copies are evenly
@@ -143,12 +146,12 @@ or parts:
   container. With the layout `Circular`, the radius of each wire is unchanged, and the wires
   are moved to new positions inside the container where one of them crosses it. With the
   layout [`PowerDiagram`](@ref)`()`, the wires are pressed into the container, and the area
-  of each wire is preserved. `Group(tag, container, material, layout, wires)` returns the group of
-  the wires that `pack` places in the container.
+  of each wire is preserved. `Stranded(tag, container, material, layout, wires)` returns the
+  wires that `pack` places in the container, in their filler.
 
-The core of the cable below has a central wire and six wires laid around it, in a group
-whose container is a circle. An insulation lies around the core. The screen has 30 wires
-laid on the insulation, in a group whose container is the layer that the wires occupy. Each
+The core of the cable below has a central wire and six wires laid around it, in a container
+that is a circle. An insulation lies around the core. The screen has 30 wires laid on the
+insulation, in a container that is the layer that the wires occupy. Each
 of the two conductors is a terminal, and a jacket lies around the screen:
 
 ```@example data-model
@@ -156,29 +159,29 @@ using LineCableModels
 copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
 polyethylene = Material(:insulator, 1.0e14, 2.3)
 air = Material(:insulator, Inf)
-wire = CablePart(:core, Circular(1.0e-3), copper) # [m]
+wire = Solid(:core, Circular(1.0e-3), copper) # [m]
 layer = helical.(repeat(wire, CircularPattern(6; r = 2.0e-3)), LayRatio(12), 2.0e-3) # [m]
-conductor = Terminal(:core, Group(:core_fill, Circular(3.0e-3), air, [wire; layer])) # [m]
-main = CablePart(:insulation, offset(conductor, 4.0e-3), polyethylene) # [m]
-strand = CablePart(:screen, Circular(0.5e-3), copper) # [m]
+conductor = Terminal(:core, Stranded(:core_fill, Circular(3.0e-3), air, [wire; layer])) # [m]
+main = Solid(:insulation, offset(conductor, 4.0e-3), polyethylene) # [m]
+strand = Solid(:screen, Circular(0.5e-3), copper) # [m]
 pattern = CircularPattern(30, boundary(main), strand.shape)
 laid = helical.(repeat(strand, pattern), LayRatio(10), pattern.r)
-wire_screen = Terminal(:screen, Group(:screen_fill, offset(main, 1.0e-3), air, laid)) # [m]
+wire_screen = Terminal(:screen, Stranded(:screen_fill, offset(main, 1.0e-3), air, laid)) # [m]
 declared = build(CableDesign, "screened_cable", conductor, main, wire_screen,
-    CablePart(:jacket, offset(wire_screen, 2.0e-3), polyethylene)) # [m]
-r_ex(declared.outer) # [m]
+    Solid(:jacket, offset(wire_screen, 2.0e-3), polyethylene)) # [m]
+r_ex(boundary(declared)) # [m]
 ```
 
-A part of a group or of an enclosure lies at its own place in the container. It is a copy
-that `repeat` returns, or a part that [`@at`](@ref) places at its coordinates. A design is
-one stack. Inside an enclosure, a cable that lies apart from the others is a stack among
-its parts. Examples are a cable of a pipe and a core of a cable.
+Each part in a container lies at its own place. It is a copy that `repeat` returns, or a
+part that [`@at`](@ref) places at its coordinates. A design is one group. Inside an
+enclosure, each cable is a group among its parts, such as a cable of a pipe or a core of a
+cable.
 
-A terminal contains the parts of one conductor: a region, a group such as the wires of a
-strand in their filler, or a stack of conductive layers. In the stack of the cable, a
-dielectric layer lies beside the terminal. A group contains no terminal: the terminal of a
-conductor stands around its group. The parts of an enclosure contain the terminals of their
-cables, such as the cores inside a pipe.
+A terminal contains the parts of one conductor: a region, a stranded part such as the wires
+of a core in their filler, or a group of conductive layers. In the group of the cable, a
+dielectric layer lies beside the terminal. A stranded part contains no terminal: the terminal
+of a conductor stands around its strands. The parts of an enclosure contain the terminals of
+their cables, such as the cores inside a pipe.
 
 In a [`LinearPattern`](@ref), `n` copies are placed on a line at a pitch, centered on the
 center of the part that contains them. Both patterns are subtypes of [`AbstractLayoutPattern`](@ref),
@@ -188,22 +191,33 @@ and [`placements`](@ref) returns the placement of each copy.
 
 The call `build(CableDesign, id, parts...)` builds a design from its parts, from the inside
 out. The conductive regions of the part of a [`Terminal`](@ref) are assigned to one terminal.
-The builders below return the parts of the usual cable layers. The builder of a layer takes
-the part inside it as its first argument:
+The builders below return the parts of the usual cables. The builder of a layer takes
+the part inside it as its first argument.
 
-- [`core`](@ref): solid conductor of radius `r`.
-- [`solid`](@ref): solid conductor in the cross-section `shape`, such as a sector or a tube
-  around a filler.
-- [`filler`](@ref): filler in the cross-section `shape`, such as the oil duct of a hollow
-  conductor.
-- [`insulation`](@ref), [`screen`](@ref), [`sheath`](@ref), [`bedding`](@ref) and
-  [`jacket`](@ref): layer of thickness `t` around the part inside it.
-- [`stranded`](@ref): layers of round wires or rectangular strands on helices, with the
-  filler of the conductor.
-- [`wires`](@ref): one layer of round wires on a helix, placed directly on the part inside
-  them and completed by the filler of the layer.
-- [`tape`](@ref): strips on a helix on the part inside them, each bent into an annular
-  sector of its area.
+The builders of a form accept a material of any class:
+
+- [`solid`](@ref)`(material, shape)`: one piece in the cross-section `shape`.
+- [`shell`](@ref)`(inner, material; t)`: one layer of thickness `t` around the part `inner`.
+
+The builders of a role accept a material of the classes of that role. A call with another
+class throws a `MethodError`:
+
+| Builder | Part | Class of the material |
+| --- | --- | --- |
+| [`core`](@ref) | solid conductor, a circle of radius `r` or the cross-section `shape`, such as a sector or a tube around a filler | `:conductor` |
+| [`filler`](@ref) | filler in the cross-section `shape`, such as the oil duct of a hollow conductor | `:insulator` |
+| [`insulation`](@ref), [`bedding`](@ref), [`jacket`](@ref) | layer of thickness `t` | `:insulator` |
+| [`screen`](@ref) | layer of thickness `t` | `:semicon` or `:conductor` |
+| [`sheath`](@ref) | layer of thickness `t` | `:conductor` |
+| [`stranded`](@ref) | layers of round wires or rectangular strands on helices, with the filler of the conductor | `:conductor` |
+| [`wires`](@ref) | one layer of round wires on a helix, placed directly on the part inside them and completed by the filler of the layer | `:conductor` |
+| [`tape`](@ref) | strips on a helix on the part inside them, each bent into an annular sector of its area | any |
+
+A layer whose material is of another class than its role is a `shell` under the tag of that
+role, such as a semiconducting bedding: `shell(below, semicon; t, tag = :bedding)`.
+
+The last builders place parts that are already declared:
+
 - [`rope`](@ref): layers of a stranded conductor or of another part on helices, with the
   filler between them.
 - [`cores`](@ref): cores placed on a circle, each one with the terminals of its own.
@@ -238,26 +252,26 @@ cable
 ```
 
 The REPL displays a design, and each part of one, as a tree. Each terminal
-contains the group of its conductor. The line of a group contains the tag of its fill region,
-its container with the wires as holes, and the fill material. Each wire of the group is one
+contains the strands of its conductor. The line of a `Stranded` contains the tag of its fill
+region, its container with the wires as holes, and the fill material. Each wire is one
 region below that line. The line of a laid wire ends with its overlength `ℓ` and the turns
 per unit length `N` of each of its helices, and the center wire is straight. The insulation and the jacket are the
 annuli that [`offset`](@ref) returns.
 
 The cores of a three-core cable lie in a common filler. They are the components of a
-[`duct`](@ref), and [`cores`](@ref) places them on a circle. Each core is a stack of its
+[`duct`](@ref), and [`cores`](@ref) places them on a circle. Each core is a group of its
 conductor, under a terminal with a name of its own, and its insulation:
 
 ```@example data-model
 function phase(name)
     metal = Terminal(name, core(copper; r = 2.0e-3)) # [m]
-    return Stack(metal, insulation(metal, polyethylene; t = 1.0e-3)) # [m]
+    return Group(metal, insulation(metal, polyethylene; t = 1.0e-3)) # [m]
 end
 bundle = duct(polyethylene; shape = Circular(7.0e-3), tag = :filler,
     components = cores(phase.((:a, :b, :c)); r = 3.5e-3)) # [m]
 three_cores = build(CableDesign, "three_cores", bundle,
     jacket(bundle, polyethylene; t = 1.5e-3)) # [m]
-three_cores.terminals
+terminals(three_cores)
 ```
 
 The cross-sections of further cables are drawn in the [Cable gallery](gallery.md), each with
@@ -266,17 +280,18 @@ its declaration.
 ## Cable designs
 
 The call `build(CableDesign, id, parts...)` builds a [`CableDesign`](@ref) from the parts.
-The design contains the parts as one stack, the regions from the inside out and the table of
-the terminals, which lists the conductive regions of each terminal. Each region is a
-[`CablePart`](@ref) with its cross-section in the frame of the cable. The
-values are stored in the floating-point type `T` of the design. The numbers of the
-cross-sections and the materials are promoted to `T` together with `Float64`.
+The design contains the parts as one group, each with its cross-section in the frame of the
+cable. The function [`regions`](@ref) returns the regions from the inside out, each a
+[`Solid`](@ref), [`terminals`](@ref) returns the terminals with their parts, and
+[`boundary`](@ref) returns the outline. The values are stored in the floating-point type `T`
+of the design. The numbers of the cross-sections and the materials are promoted to `T`
+together with `Float64`.
 
 Each terminal contains its conductor alone, and each conductive region of a design lies
-inside a terminal. [`Terminal`](@ref) throws an `ArgumentError` for a stack with a
+inside a terminal. [`Terminal`](@ref) throws an `ArgumentError` for a group with a
 dielectric layer, and `build` throws one for a conductive region outside every terminal.
 The regions of a design cover its outline: `build` throws a `DomainError` when a part
-overlaps the part inside it or leaves a gap around it. `Group` and `Enclosure` throw one when
+overlaps the part inside it or leaves a gap around it. `Stranded` and `Enclosure` throw one when
 two of their parts overlap or a part crosses the container.
 
 ## Equivalent coaxial representation
@@ -380,7 +395,7 @@ from the inside out, in a block of `@terminal`. In
 each line after the first, `below` is the part of the line before it, so the builder of a
 layer takes `below` as the part inside it. The
 block expands to a
-[`Terminal`](@ref) of the [`Stack`](@ref) of its parts:
+[`Terminal`](@ref) of the [`Group`](@ref) of its parts:
 
 ```@example data-model
 @macroexpand @terminal :core begin
@@ -407,7 +422,7 @@ end
 
 With the macro `@at`, a part is placed at the coordinates `x` and `y`, turned by the angle
 `φ`. The macro expands to the call of `resolve` with a [`Placement`](@ref) and the part, which
-returns the part at that place, as a [`Group`](@ref) accepts each of its parts:
+returns the part at that place, as an [`Enclosure`](@ref) accepts each of its parts:
 
 ```@example data-model
 @macroexpand @at member (0.0, 5.0e-3, π / 2)
@@ -449,8 +464,8 @@ label and the conductor index of each terminal are given in its table of termina
 
 ```@example data-model
 circuits = @system "two_circuits" line_length = 1000.0 begin
-    @trefoil cable (-0.5, -1.0) spacing = 2r_ex(cable.outer) core = (1, 2, 3) screen = 0 # [m]
-    @trefoil cable (0.5, -1.0) spacing = 2r_ex(cable.outer) core = (4, 5, 6) screen = 0 # [m]
+    @trefoil cable (-0.5, -1.0) spacing = 2r_ex(boundary(cable)) core = (1, 2, 3) screen = 0 # [m]
+    @trefoil cable (0.5, -1.0) spacing = 2r_ex(boundary(cable)) core = (4, 5, 6) screen = 0 # [m]
 end
 circuits.terminals
 ```

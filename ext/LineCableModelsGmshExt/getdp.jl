@@ -94,15 +94,15 @@ function make_getdp(path::AbstractString, model::FieldModel,
         Eps0 = ε₀, Mu0 = μ₀,
         CableX = [at.x for at in system.placements],
         CableY = [at.y for at in system.placements],
-        CableRadius = [far(design.outer) for design in system.designs],
-        NumPhysicalRegions = length(system.regions),
-        Region = map(eachindex(system.regions)) do i
+        CableRadius = [far(boundary(design)) for design in system.designs],
+        NumPhysicalRegions = length(model.regions),
+        Region = map(eachindex(model.regions)) do i
             s = section(model, i, controls)
             return (AnnularPassive = model.layer[i], H = s.h, Width = s.width,
                 Divisions = s.divisions, Fraction = s.fraction)
         end,
         Cable = [(SizingRegions = [r - 1],)
-                 for r in cumsum([length(design.regions) for design in system.designs])],
+                 for r in cumsum([length(regions(design)) for design in system.designs])],
         AIR_EM = TAGS.air, EARTH_EM = TAGS.earth, AIR_PML = TAGS.air_pml,
         EARTH_PML = TAGS.earth_pml, PASSIVE_CABLE = TAGS.passive, METAL = TAGS.conductors,
         CHARGE_EARTH = TAGS.charge_earth, DIRECT_EARTH = TAGS.direct_earth,

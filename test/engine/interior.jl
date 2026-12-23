@@ -9,9 +9,9 @@ using LineCableModels: resolve
 function piped_design(id, members, fill, steel, coating)
     bore = Enclosure(:fill, Circular(30.0e-3), fill,
         [resolve(place, member) for (place, member) in members])
-    pipe = Terminal(:pipe, CablePart(:pipe, offset(bore, 3.0e-3), steel))
+    pipe = Terminal(:pipe, Solid(:pipe, offset(bore, 3.0e-3), steel))
     return build(CableDesign, id, bore, pipe,
-        CablePart(:coating, offset(pipe, 2.0e-3), coating))
+        Solid(:coating, offset(pipe, 2.0e-3), coating))
 end
 
 # The result of a system on a homogeneous earth at four frequencies, with its matrices inside
@@ -44,16 +44,16 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
     # Measured: 1.44e-20 for Z and 3.13e-17 for Y at order 20.
     @testset "a sub-cable before a core gives the pipe matrices of its wires declared directly" begin
         wires = map((:w1, :w2)) do name
-            metal = Terminal(name, CablePart(name, Circular(1.5e-3), copper))
-            Stack(metal,
-                CablePart(Symbol(name, :_insulation), offset(metal, 0.5e-3), polymer))
+            metal = Terminal(name, Solid(name, Circular(1.5e-3), copper))
+            Group(metal,
+                Solid(Symbol(name, :_insulation), offset(metal, 0.5e-3), polymer))
         end
         bundle = Enclosure(:t_fill, Circular(6.0e-3), air,
             [resolve(Placement(3.0e-3, 0.0), wires[1]),
                 resolve(Placement(-3.0e-3, 0.0), wires[2])])
-        cable = Stack(bundle, CablePart(:t_jacket, offset(bundle, 1.0e-3), air))
-        metal = Terminal(:core, CablePart(:core, Circular(6.0e-3), copper))
-        core = Stack(metal, CablePart(:core_insulation, offset(metal, 2.0e-3), polymer))
+        cable = Group(bundle, Solid(:t_jacket, offset(bundle, 1.0e-3), air))
+        metal = Terminal(:core, Solid(:core, Circular(6.0e-3), copper))
+        core = Group(metal, Solid(:core_insulation, offset(metal, 2.0e-3), polymer))
         members = ([Placement(-12.0e-3, 0.0) => cable,
                 Placement(14.0e-3, 0.0) => core],
             [Placement(-9.0e-3, 0.0) => wires[1],
@@ -74,16 +74,16 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
     # Measured: 1.22e-20 for Z and 0 for Y at order 0.
     @testset "a sub-cable before a core in a jacket gives the matrices of its wires declared directly" begin
         wires = map((:w1, :w2)) do name
-            metal = Terminal(name, CablePart(name, Circular(1.5e-3), copper))
-            Stack(metal,
-                CablePart(Symbol(name, :_insulation), offset(metal, 0.5e-3), polymer))
+            metal = Terminal(name, Solid(name, Circular(1.5e-3), copper))
+            Group(metal,
+                Solid(Symbol(name, :_insulation), offset(metal, 0.5e-3), polymer))
         end
         bundle = Enclosure(:t_fill, Circular(6.0e-3), air,
             [resolve(Placement(3.0e-3, 0.0), wires[1]),
                 resolve(Placement(-3.0e-3, 0.0), wires[2])])
-        cable = Stack(bundle, CablePart(:t_jacket, offset(bundle, 1.0e-3), air))
-        metal = Terminal(:core, CablePart(:core, Circular(6.0e-3), copper))
-        core = Stack(metal, CablePart(:core_insulation, offset(metal, 2.0e-3), polymer))
+        cable = Group(bundle, Solid(:t_jacket, offset(bundle, 1.0e-3), air))
+        metal = Terminal(:core, Solid(:core, Circular(6.0e-3), copper))
+        core = Group(metal, Solid(:core_insulation, offset(metal, 2.0e-3), polymer))
         members = ([Placement(-12.0e-3, 0.0) => cable,
                 Placement(14.0e-3, 0.0) => core],
             [Placement(-9.0e-3, 0.0) => wires[1],
@@ -93,7 +93,7 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
             room = Enclosure(:fill, Circular(30.0e-3), air,
                 [resolve(place, member) for (place, member) in rows])
             build(CableDesign, "jacketed",
-                Stack(room, CablePart(:jacket, offset(room, 2.0e-3), polymer)))
+                Group(room, Solid(:jacket, offset(room, 2.0e-3), polymer)))
         end
         results = [interior_result([design], [Placement(0, -1)],
                        [[:w1 => 1, :w2 => 2, :core => 3]]) for design in designs]
@@ -107,8 +107,8 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
     # has the filler's medium. Measured: 4.4e-16 at 12 mm and order 20, 6.0e-15 at 17 mm and
     # order 40.
     @testset "the potential of a member off its bore's axis is exact" begin
-        metal = Terminal(:a, CablePart(:a, Circular(10.0e-3), copper))
-        core = Stack(metal, CablePart(:a_insulation, offset(metal, 1.0e-3), polymer))
+        metal = Terminal(:a, Solid(:a, Circular(10.0e-3), copper))
+        core = Group(metal, Solid(:a_insulation, offset(metal, 1.0e-3), polymer))
         axis = interior_result(
             [piped_design("axis", [Placement(0.0, 0.0) => core], polymer, steel, polymer)],
             [Placement(0, -1)], [single])
@@ -125,14 +125,14 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
     # On its bore's axis a member returns no field above order 0, and its cable is the same
     # cable declared concentric. Measured with a coaxial member: 1.3e-17 for Z, 4.5e-16 for Y.
     @testset "a member on its bore's axis is the concentric cable" begin
-        metal = Terminal(:a, CablePart(:a, Circular(10.0e-3), copper))
-        main = CablePart(:a_insulation, offset(metal, 2.0e-3), polymer)
-        room = CablePart(:fill, offset(main, 18.0e-3), air)
-        pipe = Terminal(:pipe, CablePart(:pipe, offset(room, 3.0e-3), steel))
+        metal = Terminal(:a, Solid(:a, Circular(10.0e-3), copper))
+        main = Solid(:a_insulation, offset(metal, 2.0e-3), polymer)
+        room = Solid(:fill, offset(main, 18.0e-3), air)
+        pipe = Terminal(:pipe, Solid(:pipe, offset(room, 3.0e-3), steel))
         concentric = build(CableDesign, "axis", metal, main, room, pipe,
-            CablePart(:coating, offset(pipe, 2.0e-3), polymer))
+            Solid(:coating, offset(pipe, 2.0e-3), polymer))
         expected = interior_result([concentric], [Placement(0, -1)], [single])
-        core = Stack(metal, main)
+        core = Group(metal, main)
         design = piped_design("axis", [Placement(0.0, 0.0) => core], air, steel, polymer)
         for order in (0, 1, 20)
             result = interior_result([design], [Placement(0, -1)], [single]; order)
@@ -146,12 +146,12 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
     @testset "a layer of the filler's medium is transparent" begin
         results = map((true, false)) do jacketed
             members = map(((14.0e-3, :a), (-14.0e-3, :b))) do (x, name)
-                metal = Terminal(name, CablePart(name, Circular(8.0e-3), copper))
-                main = CablePart(Symbol(name, :_insulation), offset(metal, 3.0e-3), paper)
+                metal = Terminal(name, Solid(name, Circular(8.0e-3), copper))
+                main = Solid(Symbol(name, :_insulation), offset(metal, 3.0e-3), paper)
                 Placement(x,
-                    0.0) => Stack(metal, main,
+                    0.0) => Group(metal, main,
                     (jacketed ?
-                     (CablePart(Symbol(name, :_jacket), offset(main, 2.0e-3), oil),) :
+                     (Solid(Symbol(name, :_jacket), offset(main, 2.0e-3), oil),) :
                      ())...)
             end
             interior_result([piped_design("jacket", members, oil, steel, polymer)],
@@ -171,9 +171,9 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
         solid = map(((8.0e-3, :_jacket, 4.0e-3, perfect),
             (12.0e-3, :_film, 1.0e-6, oil))) do (r, layer, t, medium)
             map(((13.0e-3, :a), (-13.0e-3, :b))) do (x, name)
-                metal = Terminal(name, CablePart(name, Circular(r), copper))
-                Placement(x, 0.0) => Stack(metal,
-                    CablePart(Symbol(name, layer), offset(metal, t), medium))
+                metal = Terminal(name, Solid(name, Circular(r), copper))
+                Placement(x, 0.0) => Group(metal,
+                    Solid(Symbol(name, layer), offset(metal, t), medium))
             end
         end
         connections = [:a => 1, :b => 2, :pipe => 3]
@@ -228,15 +228,15 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
         c, order = 30.0e-3, 20
         d = (complex(18.0e-3), 12.0e-3 * cis(1.9))
         members = map(d, (:a, :b)) do z, name
-            metal = Terminal(name, CablePart(name, Circular(1.0e-3), wire))
+            metal = Terminal(name, Solid(name, Circular(1.0e-3), wire))
             resolve(Placement(reim(z)...),
-                Stack(metal,
-                    CablePart(Symbol(name, :_insulation), offset(metal, 1.0e-3), polymer)))
+                Group(metal,
+                    Solid(Symbol(name, :_insulation), offset(metal, 1.0e-3), polymer)))
         end
         room = Enclosure(:fill, Circular(c), air, collect(members))
-        pipe = Terminal(:pipe, CablePart(:pipe, offset(room, 100.0e-3), steel))
+        pipe = Terminal(:pipe, Solid(:pipe, offset(room, 100.0e-3), steel))
         design = build(CableDesign, "thick", room, pipe,
-            CablePart(:coating, offset(pipe, 2.0e-3), polymer))
+            Solid(:coating, offset(pipe, 2.0e-3), polymer))
         result = interior_result(
             [design], [Placement(0, -1)], [[:a => 1, :b => 2, :pipe => 3]]; order)
         # The sums stop at the order of the computation.
@@ -270,7 +270,7 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
     # terminals in contact. The potential coefficient between the two is zero there, and the
     # images of the contact do not converge to it. Order 0 computes the cable.
     @testset "a bare member in contact with metal is refused above order 0" begin
-        wires = [Stack(Terminal(name, CablePart(name, Circular(5.0e-3), copper)))
+        wires = [Group(Terminal(name, Solid(name, Circular(5.0e-3), copper)))
                  for name in (:a, :b)]
         on_bore = piped_design("bore", [Placement(25.0e-3, 0.0) => wires[1]], air, steel,
             polymer)
@@ -291,15 +291,15 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
     @testset "members whose bodies touch compute" begin
         d = 2 * 28.0e-3 / sqrt(3)
         members = map([:a, :b, :c], [0.0, 2π / 3, 4π / 3]) do name, θ
-            metal = Terminal(name, CablePart(name, Circular(19.5e-3), copper))
+            metal = Terminal(name, Solid(name, Circular(19.5e-3), copper))
             resolve(Placement(d * cos(θ), d * sin(θ)),
-                Stack(metal,
-                    CablePart(Symbol(name, :_insulation), offset(metal, 8.5e-3), paper)))
+                Group(metal,
+                    Solid(Symbol(name, :_insulation), offset(metal, 8.5e-3), paper)))
         end
         room = Enclosure(:fill, Circular(62.0e-3), oil, members)
-        pipe = Terminal(:pipe, CablePart(:pipe, offset(room, 3.0e-3), steel))
+        pipe = Terminal(:pipe, Solid(:pipe, offset(room, 3.0e-3), steel))
         design = build(CableDesign, "touching", room, pipe,
-            CablePart(:coating, offset(pipe, 5.0e-3), polymer))
+            Solid(:coating, offset(pipe, 5.0e-3), polymer))
         result = interior_result([design], [Placement(0, -1)],
             [[:a => 1, :b => 2, :c => 3, :pipe => 4]]; order = 20)
         @test all(isapprox(result.Y[:, :, k], transpose(result.Y[:, :, k]); rtol = 1.0e-14)
@@ -320,14 +320,14 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
             0, 10.0e-3, 2π / 3, 1.0e-3 / sin(π / 3), 1.5e-3, Placement(-c, 0))
         designs = map((paper, oil)) do filler
             members = map([0, 2π / 3, 4π / 3], [:a, :b, :c]) do φ, name
-                metal = Terminal(name, CablePart(:core, core, copper))
+                metal = Terminal(name, Solid(:core, core, copper))
                 resolve(Placement(7.0e-3 * cos(φ), 7.0e-3 * sin(φ), φ),
-                    Stack(metal, CablePart(:insulation, offset(metal, 0.7e-3), paper)))
+                    Group(metal, Solid(:insulation, offset(metal, 0.7e-3), paper)))
             end
             room = Enclosure(:fill, Tubular(0.3e-3, 25.0e-3), filler, members)
-            pipe = Terminal(:pipe, CablePart(:pipe, offset(room, 3.0e-3), steel))
-            build(CableDesign, "sectors", CablePart(:center, Circular(0.3e-3), filler),
-                room, pipe, CablePart(:coating, offset(pipe, 5.0e-3), polymer))
+            pipe = Terminal(:pipe, Solid(:pipe, offset(room, 3.0e-3), steel))
+            build(CableDesign, "sectors", Solid(:center, Circular(0.3e-3), filler),
+                room, pipe, Solid(:coating, offset(pipe, 5.0e-3), polymer))
         end
         connections = [:a => 1, :b => 2, :c => 3, :pipe => 4]
         @test size(interior_result(
@@ -341,15 +341,15 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
     let
         angles, names = (0, 2π / 3, 4π / 3), (:a, :b, :c)
         cores = map(names) do name
-            metal = Terminal(name, CablePart(name, Circular(3.0e-3), copper))
-            Stack(metal,
-                CablePart(Symbol(name, :_insulation), offset(metal, 1.0e-3), polymer))
+            metal = Terminal(name, Solid(name, Circular(3.0e-3), copper))
+            Group(metal,
+                Solid(Symbol(name, :_insulation), offset(metal, 1.0e-3), polymer))
         end
         room = Enclosure(:fill, Circular(13.0e-3), air,
             [resolve(Placement(8.0e-3 * cos(φ), 8.0e-3 * sin(φ)), core)
              for (φ, core) in zip(angles, cores)])
         design = build(CableDesign, "three_cores",
-            Stack(room, CablePart(:jacket, offset(room, 2.0e-3), polymer)))
+            Group(room, Solid(:jacket, offset(room, 2.0e-3), polymer)))
         @testset "members that no conductor surrounds are cables of their own" begin
             problem = LineParametersProblem(
                 build(CableSystem, [design], [Placement(0, -1)];
@@ -396,12 +396,12 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
             0, 10.0e-3, 2π / 3, 1.0e-3 / sin(π / 3), 1.5e-3, Placement(-c, 0))
         room = Enclosure(:fill, Circular(11.0e-3), air,
             map([0, 2π / 3, 4π / 3], [:phase_a, :phase_b, :phase_c]) do φ, name
-                metal = Terminal(name, CablePart(:core, core, copper))
+                metal = Terminal(name, Solid(:core, core, copper))
                 resolve(Placement(c * cos(φ), c * sin(φ), φ),
-                    Stack(metal, CablePart(:insulation, offset(metal, 1.0e-3), polymer)))
+                    Group(metal, Solid(:insulation, offset(metal, 1.0e-3), polymer)))
             end)
         design = build(CableDesign, "three_sector_cores",
-            Stack(room, CablePart(:jacket, offset(room, 3.0e-3), polymer)))
+            Group(room, Solid(:jacket, offset(room, 3.0e-3), polymer)))
         result = interior_result([design], [Placement(0, -1)],
             [[:phase_a => 1, :phase_b => 2, :phase_c => 3]])
         @test size(result.trace.Zg) == (3, 3, 4)
@@ -416,9 +416,9 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
             [[:phase_a => 1, :phase_b => 2, :phase_c => 3]]; earth...)
         wires = interior_result(
             map([:a, :b, :c]) do name
-                metal = Terminal(name, CablePart(name, Circular(1.0e-3), copper))
+                metal = Terminal(name, Solid(name, Circular(1.0e-3), copper))
                 build(CableDesign, string(name), metal,
-                    CablePart(:insulation, offset(metal, 1.0e-3), polymer))
+                    Solid(:insulation, offset(metal, 1.0e-3), polymer))
             end,
             [Placement(c * cos(φ), -1 + c * sin(φ)) for φ in (0, 2π / 3, 4π / 3)],
             [[:a => 1], [:b => 2], [:c => 3]]; earth...)
@@ -434,20 +434,20 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
     # impedances of the cable alone. Measured: 2.8e-16 at order 20.
     @testset "a member with members of its own computes at every order" begin
         wires = map([(3.5e-3, :w1), (-3.5e-3, :w2)]) do (x, name)
-            metal = Terminal(name, CablePart(name, Circular(2.0e-3), copper))
+            metal = Terminal(name, Solid(name, Circular(2.0e-3), copper))
             resolve(Placement(x, 0.0),
-                Stack(metal,
-                    CablePart(Symbol(name, :_insulation), offset(metal, 1.0e-3), polymer)))
+                Group(metal,
+                    Solid(Symbol(name, :_insulation), offset(metal, 1.0e-3), polymer)))
         end
         bundle = Enclosure(:inner_fill, Circular(8.0e-3), polymer, wires)
-        shield = Terminal(:sheath, CablePart(:sheath, offset(bundle, 1.0e-3), copper))
-        inner = Stack(bundle, shield,
-            CablePart(:inner_jacket, offset(shield, 1.0e-3), polymer))
-        metal = Terminal(:b, CablePart(:b, Circular(6.0e-3), copper))
-        main = CablePart(:b_insulation, offset(metal, 3.0e-3), polymer)
-        earthed = Terminal(:b_screen, CablePart(:b_screen, offset(main, 1.0e-3), copper))
-        b = Stack(metal, main, earthed,
-            CablePart(:b_jacket, offset(earthed, 2.0e-3), polymer))
+        shield = Terminal(:sheath, Solid(:sheath, offset(bundle, 1.0e-3), copper))
+        inner = Group(bundle, shield,
+            Solid(:inner_jacket, offset(shield, 1.0e-3), polymer))
+        metal = Terminal(:b, Solid(:b, Circular(6.0e-3), copper))
+        main = Solid(:b_insulation, offset(metal, 3.0e-3), polymer)
+        earthed = Terminal(:b_screen, Solid(:b_screen, offset(main, 1.0e-3), copper))
+        b = Group(metal, main, earthed,
+            Solid(:b_jacket, offset(earthed, 2.0e-3), polymer))
         nested = piped_design("nested",
             [Placement(-14.0e-3, 0.0) => inner, Placement(15.0e-3, 0.0) => b], air, steel,
             polymer)
@@ -484,14 +484,14 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
     @testset "a pipe inside a pipe is the inner cable alone and its pipe as a tube" begin
         phases = map((:a, :b, :c)) do name
             metal = core(copper; r = 2.0e-3)
-            Stack(Terminal(name, metal), insulation(metal, polymer; t = 1.0e-3))
+            Group(Terminal(name, metal), insulation(metal, polymer; t = 1.0e-3))
         end
         bundle = duct(oil; shape = Circular(8.0e-3), tag = :inner_fill,
             components = cores(phases; r = 3.6e-3))
         pipe = Terminal(:inner_pipe, sheath(bundle, steel; t = 1.0e-3, tag = :inner_pipe))
         wall = (pipe, jacket(pipe, polymer; t = 1.0e-3, tag = :inner_jacket))
-        inner = Stack(bundle, wall...)
-        tube = Stack(filler(oil; shape = Circular(8.0e-3)), wall...)
+        inner = Group(bundle, wall...)
+        tube = Group(filler(oil, Circular(8.0e-3)), wall...)
         place, at = Placement(12.0e-3, 5.0e-3), [Placement(0, -1)]
         shielded = (:warn,
             "the coaxial formulation computes the impedances and potentials above order 0 of the interior of cable:1:inner_pipe as shielded by that conductor from the interior around it: the field that crosses that conductor is left out")

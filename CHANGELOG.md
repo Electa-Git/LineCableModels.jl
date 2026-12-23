@@ -12,6 +12,13 @@ meets. The version numbers follow [Semantic Versioning](https://semver.org/spec/
   circle about `m` that contains it. The point `m` defaults to the origin.
 - `centroid(part)` of a part of a cable gives the centroid of the cross-section of a region,
   or that of the outline of any other part.
+- `regions(x)` of a part, a design, a system or the data of a cable returns its regions, and
+  `terminals(design)` returns the terminals of a design, each with its name and its part.
+- `solid(material, shape; tag)` and `shell(inner, material; t, tag)` declare one piece and one
+  layer of a material of any class.
+- A `Stranded` of dielectric regions can have a container of any outline, such as a tape and its
+  fill around a sector core. In 0.1.1 the coaxial formulation threw `ArgumentError` for a
+  container other than a circle or an annulus.
 
 ### Changed
 
@@ -20,14 +27,16 @@ meets. The version numbers follow [Semantic Versioning](https://semver.org/spec/
 
   | 0.1.1 | Now |
   | --- | --- |
-  | `Region(tag, shape, material)` | `CablePart(tag, shape, material)` |
-  | `Region(tag, Offset(t), material)` | `CablePart(tag, offset(inner, t), material)` |
+  | `Region(tag, shape, material)` | `Solid(tag, shape, material)` |
+  | `Region(tag, Offset(t), material)` | `Solid(tag, offset(inner, t), material)` |
   | `Repeat(pattern, part)` | `repeat(part, pattern)` |
   | `Lay(Helix(lay; dir), part)` | `helical(part, lay, r; dir, axis)`, with the radius `r` of the course |
   | `Packing(part)` and `Packing(layout, part)` | `pack(layout, container, wires)` |
-  | `Group(Region(tag, shape, material), content)` | `Group(tag, shape, material, parts)`, with a vector of parts |
+  | `Group(Region(tag, shape, material), content)` | `Stranded(tag, shape, material, parts)`, with a vector of parts |
   | `Enclosure(Region(tag, shape, material), components...)` | `Enclosure(tag, shape, material, parts)`, with a vector of parts |
-  | `Assembly(parts...)` | `Stack(parts...)` |
+  | `Assembly(parts...)` | `Group(parts...)` |
+  | `solid(material; shape)` | `core(material, shape)` |
+  | `filler(material; shape)` | `filler(material, shape)` |
   | `make_blueprint(design)` | `CableData(design)` |
 
   The functions that build a layer, `insulation`, `screen`, `sheath`, `bedding`, `jacket`,
@@ -35,6 +44,23 @@ meets. The version numbers follow [Semantic Versioning](https://semver.org/spec/
   `insulation(conductor, xlpe; t = 8.0e-3)`. In a block of `@design` or `@terminal`, that part
   is `below`. The function `cores(members; r)` takes the parts that it places, where it took one
   part and their `names`.
+- The builders of a role accept only the material classes of that role, and throw `MethodError`
+  for another: a conductor for `core`, `stranded`, `wires` and `sheath`, an insulator for
+  `insulation`, `bedding`, `jacket` and `filler`, a semicon or a conductor for `screen`. In
+  0.1.1 `core` accepted polyethylene and `insulation` accepted copper.
+- A design and a system store the parts of the cables, and what follows from them is computed
+  when it is asked for:
+
+  | 0.1.1 | Now |
+  | --- | --- |
+  | `design.regions`, `system.regions` | `regions(design)`, `regions(system)` |
+  | `design.outer` | `boundary(design)` |
+  | `design.terminals` | `terminals(design)`, a vector of `Terminal` |
+
+  A row of `system.terminals` contains the cable, the label and the conductor index.
+- An option outside its range throws `DomainError` with the name of the option and its range.
+  In 0.1.1 some options threw `ArgumentError`. The exponent of the soil laws `:alipio2014` and
+  `:portela1999` lies in [0, 1).
 - `GetDP_jll` 3.5.2 is required for the FEM backend. With 3.5.1, each GetDP process left a file
   of 1 MB in `/dev/shm`, the shared memory of Linux, until the next restart of the computer.
 - `support(x)` of a shape, a contour or a curve, the distance of its farthest point from the

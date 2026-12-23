@@ -73,7 +73,7 @@ using LinearAlgebra: Diagonal, norm, opnorm
     @testset "the modes of a reduced and transposed line" begin
         copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
         wire = build(CableDesign, "bare_wire",
-            Terminal(:core, CablePart(:core_metal, Circular(0.0425), copper)))
+            Terminal(:core, Solid(:core_metal, Circular(0.0425), copper)))
         system = build(CableSystem, fill(wire, 5),
             [Placement(0.0, 1.0), Placement(1.0, 1.0), Placement(2.0, 1.0),
                 Placement(2.0, 1.5), Placement(1.0, 2.0)];
@@ -102,7 +102,7 @@ using LinearAlgebra: Diagonal, norm, opnorm
     @testset "the modes of a reduced buried line" begin
         copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
         wire = build(CableDesign, "bare_wire",
-            Terminal(:core, CablePart(:core_metal, Circular(0.0425), copper)))
+            Terminal(:core, Solid(:core_metal, Circular(0.0425), copper)))
         system = build(CableSystem, fill(wire, 5),
             [Placement(0.0, -1.0), Placement(1.0, -1.0), Placement(2.0, -1.0),
                 Placement(2.0, -1.5), Placement(1.0, -2.0)];

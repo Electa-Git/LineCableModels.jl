@@ -35,7 +35,10 @@ MHz.
 """
 Formula(::Val{:visacro2012})
 
-defaults(::Type{Formula{:visacro2012}}) = (frequency_boundary = 100.0,)
+function defaults(::Type{Formula{:visacro2012}})
+    (frequency_boundary = (
+        default = 100.0, range = OpenInterval(0.0, Inf)),)
+end
 domain(::Formula{:visacro2012}) = (frequencies = 100.0 .. 4.0e6,)
 
 function (formula::Formula{:visacro2012})(layer::EarthLayer{T}, f::T) where {T <: Real}
@@ -47,27 +50,4 @@ function (formula::Formula{:visacro2012})(layer::EarthLayer{T}, f::T) where {T <
                 (f_e - f_0)^convert(T, 0.65)
     ρ = inv(σ)
     return EarthLayer{T}(ρ, ε_r, layer.mu_r, layer.thickness)
-end
-
-"""
-$(TYPEDSIGNATURES)
-
-Check the options of the law.
-
-# Arguments
-
-- `options`: options of `Formula{:visacro2012}`.
-
-# Returns
-
-- `options`, unchanged.
-
-# Errors
-
-- Throws `ArgumentError` for a nonpositive `frequency_boundary`.
-"""
-function validate(options::FormulationOptions{Formula{:visacro2012}})
-    options.frequency_boundary > 0 || throw(ArgumentError(
-        "Visacro–Alipio frequency_boundary must be positive [Hz]"))
-    return options
 end

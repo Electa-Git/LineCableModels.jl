@@ -68,14 +68,7 @@ equipotential.
 """
 Formula(::Val{:series})
 
-defaults(::Type{Formula{:series}}) = (order = 0,)
-
-# The highest order is a nonnegative integer.
-function validate(options::FormulationOptions{<:Formula{:series}})
-    options.order >= 0 || throw(DomainError(options.order,
-        "the option order must be a nonnegative integer: the highest harmonic order of the field around a member that the recipes keep"))
-    return options
-end
+defaults(::Type{Formula{:series}}) = (order = (default = 0, range = 0:typemax(Int)),)
 
 function (::Formula{:series})(
         r_in::T, r_ex::T, ŷ::Complex{T}, ẑ::Complex{T}, s::Complex{T}) where {T <: Real}

@@ -642,12 +642,12 @@
         for (row, kind) in zip(layers, record.kinds))
         # The records contain the axes in the frame of each cable of the system, whose own
         # axis is the origin.
-        piles = [(node, centroid(node) - centroid(cable))
-                 for cable in data.members for node in nodes(cable)]
+        placed = [(node, centroid(node) - centroid(cable))
+                  for cable in data.members for node in nodes(cable)]
         # Each coordinate lies within 1e-12 of the largest coordinate of record, since a
         # coordinate on an axis of the frame is a rounding residue.
         for (computed, target) in (
-            ([f(axis) for (_, axis) in piles, f in (real, imag)], record.positions),
+            ([f(axis) for (_, axis) in placed, f in (real, imag)], record.positions),
             ([getfield(row, name) for row in cables, name in (:x, :y)], record.centers))
             @test size(computed) == size(target) &&
                   all(isapprox.(computed, target;
@@ -655,8 +655,8 @@
         end
         @test cable == record.cable
         @test [findall(tube -> tube.material isa Material{Float64, :conductor}, node.tubes)
-               for (node, _) in piles] == record.places
-        @test [length(node.members) for (node, _) in piles] == record.members
+               for (node, _) in placed] == record.places
+        @test [length(node.members) for (node, _) in placed] == record.members
         @test [row.earth_layer for row in cables] == record.earth_layer
         (; bundle, kron) = initialize_buffers(Float64, problem.system, options)
         @test bundle.kron.kept[kron.kept] == record.kept

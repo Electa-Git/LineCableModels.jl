@@ -84,7 +84,8 @@ function compute end
 """
     defaults(owner)
 
-Return the declared option keys and default values of an owner.
+Return the declared option keys and default values of an owner. An option whose values lie
+in a range is declared with it, as `(default = value, range = values)`.
 
 # Arguments
 

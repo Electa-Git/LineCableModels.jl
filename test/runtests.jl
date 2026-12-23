@@ -23,7 +23,6 @@ end
 # matrices.
 nodes(data) = [mapreduce(nodes, vcat, data.members; init = empty(data.members)); data]
 tubes(data) = mapreduce(node -> node.tubes, vcat, nodes(data))
-regions(data) = mapreduce(node -> node.regions, vcat, nodes(data))
 function conductors(data)
     filter(tube -> tube.material isa Material{<:Any, :conductor}, tubes(data))
 end

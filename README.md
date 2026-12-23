@@ -180,19 +180,19 @@ cable = @design "132kV_1x630Cu" begin
         stranded(copper; shape = Circular(1.83e-3), n = (1, 6, 12, 18, 24),
             lay = LayRatio(13), boundary = Circular(15.0e-3), packing = PowerDiagram()) # [m]
     end
-    screen(semicon; t = 1.0e-3) # conductor screen [m]
-    insulation(xlpe; t = 16.0e-3) # [m]
-    screen(semicon; t = 1.0e-3) # insulation screen [m]
+    screen(below, semicon; t = 1.0e-3) # conductor screen [m]
+    insulation(below, xlpe; t = 16.0e-3) # [m]
+    screen(below, semicon; t = 1.0e-3) # insulation screen [m]
     @terminal :screen begin # 40 copper wires of 1.3 mm
-        wires(copper; shape = Circular(0.65e-3), n = 40, lay = LayRatio(10)) # [m]
+        wires(below, copper; shape = Circular(0.65e-3), n = 40, lay = LayRatio(10)) # [m]
     end
-    screen(semicon; t = 1.0e-3) # water-blocking tape [m]
+    screen(below, semicon; t = 1.0e-3) # water-blocking tape [m]
     @terminal :laminate begin
-        sheath(aluminum; t = 0.2e-3) # [m]
+        sheath(below, aluminum; t = 0.2e-3) # [m]
     end
-    jacket(polyethylene; t = 4.0e-3) # [m]
+    jacket(below, polyethylene; t = 4.0e-3) # [m]
 end
-r_ex(cable.outer) # [m]
+r_ex(boundary(cable)) # [m]
 
 system = @system "132kV_flat" line_length = 1000.0 begin
     @at cable (-0.25, -1.0) core = 1 screen = 0 laminate = 0 # [m]

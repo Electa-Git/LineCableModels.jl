@@ -20,12 +20,12 @@ The equations of the formula `:id` and its callables are documented in the docst
 module EarthProperties
 
 using DocStringExtensions: TYPEDEF, TYPEDFIELDS, TYPEDSIGNATURES
-import ...Commons: defaults, validate
+import ...Commons: defaults
 using ...Commons: FormulationOptions
 using ..Engine: AbstractFormula, ε₀
 import ..Engine: domain
 using ...Earth: EarthLayer
-using IntervalSets: (..)
+using IntervalSets: (..), Interval, OpenInterval
 
 export Formula, FORMULAS
 

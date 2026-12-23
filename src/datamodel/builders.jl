@@ -28,7 +28,7 @@ wire = @design "insulated_wire" begin
     end
     insulation(below, polyethylene; t = 1.0e-3) # [m]
 end
-@assert r_ex(wire.outer) ≈ 5.0e-3
+@assert r_ex(boundary(wire)) ≈ 5.0e-3
 # output
 ```
 """
@@ -54,7 +54,7 @@ end
     end
 
 Assign the conductive regions of the parts of the block to the terminal `name`, as
-[`Terminal`](@ref)`(name, Stack(parts...))` does. In each line after the first, `below` is
+[`Terminal`](@ref)`(name, Group(parts...))` does. In each line after the first, `below` is
 the part of the line before it, as in [`@design`](@ref). In the first line of a terminal
 inside a block of [`@design`](@ref), `below` is the part before the terminal.
 
@@ -77,7 +77,7 @@ macro terminal(name, block)
     end
     return esc(:(let
         $((:($part = $line) for (part, line) in zip(parts, lines))...)
-        $Terminal($name, $Stack($(parts...)))
+        $Terminal($name, $Group($(parts...)))
     end))
 end
 
@@ -139,14 +139,14 @@ gives them.
 copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
 polyethylene = Material(:insulator, 1.0e14, 2.3)
 wire = core(copper; r = 2.0e-3) # [m]
-phase(name) = Stack(Terminal(name, wire), insulation(wire, polyethylene; t = 1.0e-3)) # [m]
+phase(name) = Group(Terminal(name, wire), insulation(wire, polyethylene; t = 1.0e-3)) # [m]
 pair = @design "pair" begin
     @duct polyethylene shape = Circular(7.0e-3) tag = :filler begin # [m]
         @at phase(:a) (-3.5e-3, 0.0)
         @at phase(:b) (3.5e-3, 0.0)
     end
 end
-@assert r_ex(pair.outer) ≈ 7.0e-3
+@assert r_ex(boundary(pair)) ≈ 7.0e-3
 # output
 ```
 """
@@ -327,44 +327,75 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Declare a solid round conductor of `material` at the center of the cable.
+Declare one solid piece of `material` in the cross-section `shape`. The material is of any
+class. A builder of a role, such as [`core`](@ref) or [`filler`](@ref), accepts only the
+classes of that role.
 
 # Keywords
 
-- `r`: radius \\[m\\].
-- `tag`: name of the region. Default: `:core`.
+- `tag`: name of the region. Default: `:solid`.
 
 # Returns
 
-- A [`CablePart`](@ref) with a [`Circular`](@ref) of radius `r`.
+- A [`Solid`](@ref) of `material` in `shape`.
 """
-core(material::Material; r, tag = :core) = CablePart(tag, Circular(r), material)
+function solid(material::Material, shape::AbstractShape; tag = :solid)
+    return Solid(tag, shape, material)
+end
 
 """
 $(TYPEDSIGNATURES)
 
-Declare a solid conductor of `material` in the cross-section `shape`, such as a sector or a
-tube around a filler.
+Declare one layer of `material` around the part inside it. The material is of any class. The
+builders of a role, such as [`insulation`](@ref) or [`sheath`](@ref), accept only the classes
+of that role.
 
 # Keywords
 
-- `shape`: cross-section of the conductor.
+- `t`: thickness \\[m\\].
+- `tag`: name of the region. Default: `:shell`.
+
+# Returns
+
+- A [`Solid`](@ref) whose cross-section is the [`offset`](@ref) of `inner` by `t`.
+"""
+function shell(inner::Union{AbstractShape, AbstractCablePart}, material::Material;
+        t, tag = :shell)
+    return Solid(tag, offset(inner, t), material)
+end
+
+"""
+    core(material, shape; tag = :core)
+    core(material; r, tag = :core)
+
+Declare the solid core of a cable, of a conductor `material`. Its cross-section is `shape`,
+such as a sector or a tube around a filler, or the circle of radius `r` at the center of the
+cable. The material is of the class `:conductor`: there is no method for another class.
+
+# Keywords
+
+- `r`: radius of a round core \\[m\\].
 - `tag`: name of the region. Default: `:core`.
 
 # Returns
 
-- A [`CablePart`](@ref) of `material` in `shape`.
+- A [`Solid`](@ref) of `material`.
 """
-solid(material::Material; shape, tag = :core) = CablePart(tag, shape, material)
+function core(material::CONDUCTOR, shape::AbstractShape; tag = :core)
+    return solid(material, shape; tag)
+end
+core(material::CONDUCTOR; r, tag = :core) = core(material, Circular(r); tag)
 
 """
 $(TYPEDSIGNATURES)
 
 Declare a filler of `material` in the cross-section `shape`, such as the oil duct at the
-center of a hollow conductor. It accepts the keywords of [`solid`](@ref), with the default
-tag `:filler`.
+center of a hollow conductor. The material is of the class `:insulator`. It accepts the
+keyword of [`solid`](@ref), with the default tag `:filler`.
 """
-filler(material::Material; shape, tag = :filler) = CablePart(tag, shape, material)
+function filler(material::Material{<:Real, :insulator}, shape::AbstractShape; tag = :filler)
+    return solid(material, shape; tag)
+end
 
 """
 $(TYPEDSIGNATURES)
@@ -396,7 +427,8 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Declare an insulation layer of `material` around the part inside it.
+Declare an insulation layer of `material` around the part inside it. The material is of the
+class `:insulator`: there is no method for another class.
 
 # Keywords
 
@@ -405,63 +437,67 @@ Declare an insulation layer of `material` around the part inside it.
 
 # Returns
 
-- A [`CablePart`](@ref) whose cross-section is the [`offset`](@ref) of `inner` by `t`.
+- A [`Solid`](@ref) whose cross-section is the [`offset`](@ref) of `inner` by `t`.
 """
-function insulation(inner::Union{AbstractShape, AbstractCablePart}, material::Material;
-        t, tag = :insulation)
-    return CablePart(tag, offset(inner, t), material)
+function insulation(inner::Union{AbstractShape, AbstractCablePart},
+        material::Material{<:Real, :insulator}; t, tag = :insulation)
+    return shell(inner, material; t, tag)
 end
 
 """
 $(TYPEDSIGNATURES)
 
-Declare a screen layer of `material` around the part inside it, such as a semiconducting
-screen. It accepts the keywords of [`insulation`](@ref), with the default tag `:screen`.
+Declare a screen layer of `material` around the part inside it. The material is of the class
+`:semicon` or `:conductor`. It accepts the keywords of [`insulation`](@ref), with the default
+tag `:screen`.
 """
-function screen(inner::Union{AbstractShape, AbstractCablePart}, material::Material;
-        t, tag = :screen)
-    return CablePart(tag, offset(inner, t), material)
+function screen(inner::Union{AbstractShape, AbstractCablePart},
+        material::Union{CONDUCTOR, Material{<:Real, :semicon}}; t, tag = :screen)
+    return shell(inner, material; t, tag)
 end
 
 """
 $(TYPEDSIGNATURES)
 
-Declare a sheath layer of `material` around the part inside it. It accepts the keywords of
-[`insulation`](@ref), with the default tag `:sheath`.
+Declare a sheath layer of `material` around the part inside it. The material is of the class
+`:conductor`. It accepts the keywords of [`insulation`](@ref), with the default tag
+`:sheath`.
 """
-function sheath(inner::Union{AbstractShape, AbstractCablePart}, material::Material;
-        t, tag = :sheath)
-    return CablePart(tag, offset(inner, t), material)
+function sheath(inner::Union{AbstractShape, AbstractCablePart},
+        material::CONDUCTOR; t, tag = :sheath)
+    return shell(inner, material; t, tag)
 end
 
 """
 $(TYPEDSIGNATURES)
 
-Declare a bedding layer of `material` around the part inside it. It accepts the keywords of
-[`insulation`](@ref), with the default tag `:bedding`.
+Declare a bedding layer of `material` around the part inside it. The material is of the class
+`:insulator`. It accepts the keywords of [`insulation`](@ref), with the default tag
+`:bedding`.
 """
-function bedding(inner::Union{AbstractShape, AbstractCablePart}, material::Material;
-        t, tag = :bedding)
-    return CablePart(tag, offset(inner, t), material)
+function bedding(inner::Union{AbstractShape, AbstractCablePart},
+        material::Material{<:Real, :insulator}; t, tag = :bedding)
+    return shell(inner, material; t, tag)
 end
 
 """
 $(TYPEDSIGNATURES)
 
-Declare a jacket layer of `material` around the part inside it. It accepts the keywords of
-[`insulation`](@ref), with the default tag `:jacket`.
+Declare a jacket layer of `material` around the part inside it. The material is of the class
+`:insulator`. It accepts the keywords of [`insulation`](@ref), with the default tag
+`:jacket`.
 """
-function jacket(inner::Union{AbstractShape, AbstractCablePart}, material::Material;
-        t, tag = :jacket)
-    return CablePart(tag, offset(inner, t), material)
+function jacket(inner::Union{AbstractShape, AbstractCablePart},
+        material::Material{<:Real, :insulator}; t, tag = :jacket)
+    return shell(inner, material; t, tag)
 end
 
 """
 $(TYPEDSIGNATURES)
 
-Declare a stranded conductor of `material`: courses of round wires or rectangular strands
-inside the outline declared by `boundary`. A fill occupies `boundary` outside the wires
-and sectors, and its region is named `<tag>_fill`.
+Declare a stranded conductor of `material`, of the class `:conductor`: courses of round wires
+or rectangular strands inside the outline declared by `boundary`. A fill occupies `boundary`
+outside the wires and sectors, and its region is named `<tag>_fill`.
 
 The first course lies on the part inside the conductor, such as a central wire, a tube or a
 filler. With no part inside, it lies about the center of the cable. A course of one wire is
@@ -500,7 +536,7 @@ bore.
 
 # Returns
 
-- A [`Group`](@ref) of the fill region around the wires of the courses, each on its helix.
+- A [`Stranded`](@ref) part: the wires of the courses, each on its helix, in their fill.
 
 # Errors
 
@@ -513,11 +549,11 @@ bore.
   around.
 """
 function stranded(inner::Union{Nothing, AbstractShape},
-        material::Material; shape,
+        material::CONDUCTOR; shape,
         n::Union{Tuple{Vararg{Integer}}, AbstractVector{<:Integer}}, lay, boundary,
         fill = Material(:insulator, Inf), start_angle = 0, tag = :stranded,
         packing = Circular)
-    wire = CablePart(tag, shape, material)
+    wire = Solid(tag, shape, material)
     strand = typeof(wire)[]
     # The outline on which the next course lies: that of the part inside the conductor,
     # then the circle around the courses declared so far.
@@ -533,12 +569,12 @@ function stranded(inner::Union{Nothing, AbstractShape},
         strand = [strand; helical.(course, ratio, pattern.r)]
         seat = Circular(maximum(part -> far(part.shape), strand))
     end
-    return Group(Symbol(tag, "_fill"), boundary, fill, packing, strand)
+    return Stranded(Symbol(tag, "_fill"), boundary, fill, packing, strand)
 end
-function stranded(inner::AbstractCablePart, material::Material; keywords...)
+function stranded(inner::AbstractCablePart, material::CONDUCTOR; keywords...)
     return stranded(boundary(inner), material; keywords...)
 end
-stranded(material::Material; keywords...) = stranded(nothing, material; keywords...)
+stranded(material::CONDUCTOR; keywords...) = stranded(nothing, material; keywords...)
 
 """
 $(TYPEDSIGNATURES)
@@ -567,8 +603,7 @@ apply to the conductor only for the member on the center of the cable.
 
 # Returns
 
-- A [`Group`](@ref) of the fill region around the members of the courses, each on its
-  helix.
+- A [`Stranded`](@ref) part: the members of the courses, each on its helix, in their fill.
 
 # Errors
 
@@ -589,7 +624,7 @@ function rope(outline::AbstractShape, member::AbstractCablePart;
         append!(members, helical.(course, ratio, pattern.r))
         R = pattern.r + far(outline)
     end
-    return Group(Symbol(tag, "_fill"), boundary, fill, members)
+    return Stranded(Symbol(tag, "_fill"), boundary, fill, members)
 end
 
 """
@@ -619,10 +654,10 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Declare a course of round wires of `material` laid on the part inside it. The wires lie at
-no offset from the outline of that part. The layer that they occupy is completed by a fill,
-as thick as their diameter. Its region is named `<tag>_fill`. The tag is the role of the
-course, such as `:screen` or `:armor`.
+Declare a course of round wires of `material`, of the class `:conductor`, laid on the part
+inside it. The wires lie at no offset from the outline of that part. The layer that they
+occupy is completed by a fill, as thick as their diameter. Its region is named `<tag>_fill`.
+The tag is the role of the course, such as `:screen` or `:armor`.
 
 # Keywords
 
@@ -635,24 +670,24 @@ course, such as `:screen` or `:armor`.
 
 # Returns
 
-- A [`Group`](@ref) of the fill region around the wires, each on its helix.
+- A [`Stranded`](@ref) part: the wires, each on its helix, in their fill.
 
 # Errors
 
 - Throws `DomainError` when the wires do not fit on their course.
 """
-function wires(inner::Union{AbstractShape, AbstractCablePart}, material::Material;
+function wires(inner::Union{AbstractShape, AbstractCablePart}, material::CONDUCTOR;
         shape::Circular, n::Integer, lay, fill = Material(:insulator, Inf), tag = :wires)
     pattern = CircularPattern(n, boundary(inner), shape)
-    course = repeat(CablePart(tag, shape, material), pattern)
-    return Group(Symbol(tag, "_fill"), offset(inner, 2shape.r), fill,
+    course = repeat(Solid(tag, shape, material), pattern)
+    return Stranded(Symbol(tag, "_fill"), offset(inner, 2shape.r), fill,
         helical.(course, lay, pattern.r))
 end
 
 """
 $(TYPEDSIGNATURES)
 
-Declare a tape of `material` wound on the part inside it, as `n` strips side by side on one
+Declare a tape of `material`, of any class, wound on the part inside it, as `n` strips side by side on one
 course. The cross-section of a strip is a rectangle of width `w` and thickness `t`. Each
 strip is bent by a circular pattern of `n` members into an annular sector of the same area
 on the outline of that part. The layer that the tape occupies is completed by a fill, as
@@ -670,7 +705,7 @@ thick as the tape. Its region is named `<tag>_fill`.
 
 # Returns
 
-- A [`Group`](@ref) of the fill region around the `n` strips, each on its helix.
+- A [`Stranded`](@ref) part: the `n` strips, each on its helix, in their fill.
 
 # Errors
 
@@ -680,8 +715,8 @@ function tape(inner::Union{AbstractShape, AbstractCablePart}, material::Material
         w, t, n::Integer = 1, lay, fill = Material(:insulator, Inf), tag = :tape)
     strip = Rectangular(w, t)
     pattern = CircularPattern(n, boundary(inner), strip)
-    course = repeat(CablePart(tag, strip, material), pattern)
-    return Group(Symbol(tag, "_fill"), offset(inner, t), fill,
+    course = repeat(Solid(tag, strip, material), pattern)
+    return Stranded(Symbol(tag, "_fill"), offset(inner, t), fill,
         helical.(course, lay, pattern.r))
 end
 
@@ -708,7 +743,7 @@ centers lie on the vertices of an equilateral triangle of side `spacing`, at ``9
 - Throws `DomainError` when `spacing` is less than the outer diameter of `design`.
 """
 function trefoil(design::CableDesign{T}; spacing::Real, at::Placement = Placement(0, 0)) where {T}
-    radius = far(design.outer)
+    radius = far(boundary(design))
     spacing + tolerance(radius) >= 2radius || throw(DomainError(spacing,
         "a trefoil of the cable $(design.id) takes a spacing of at least its outer " *
         "diameter, $(2radius) m"))
@@ -743,6 +778,6 @@ has the rotation of `at`.
 """
 function flat(design::CableDesign; n::Integer, spacing::Real, angle::Real = 0,
         at::Placement = Placement(0, 0))
-    pattern, member = LinearPattern(n, spacing, angle), Circular(far(design.outer))
+    pattern, member = LinearPattern(n, spacing, angle), Circular(far(boundary(design)))
     return [at * place for place in placements(validate(pattern, member), member)]
 end

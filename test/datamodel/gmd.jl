@@ -107,16 +107,16 @@ using LineCableModels.DataModel: ArcPolygon, gmr
 
     copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
     polymer = Material(:insulator, 1e14, 2.5)
-    bar = CablePart(:core_bar, Rectangular(10e-3, 5e-3), copper)
+    bar = Solid(:core_bar, Rectangular(10e-3, 5e-3), copper)
     core = Terminal(:core,
-        Stack(bar, CablePart(:core_plating, offset(bar, 0.5e-3), copper)))
+        Group(bar, Solid(:core_plating, offset(bar, 0.5e-3), copper)))
     plated = build(CableDesign, "plated", core,
-        CablePart(:core_insulation, offset(core, 1e-3), polymer))
+        Solid(:core_insulation, offset(core, 1e-3), polymer))
     bare = build(CableDesign, "bare", Terminal(:core, bar),
-        CablePart(:core_insulation, offset(bar, 1.5e-3), polymer))
+        Solid(:core_insulation, offset(bar, 1.5e-3), polymer))
     @test only(conductors(CableData(plated))).material.mu_r ≈ 2.050 rtol = 1e-3
     @test only(conductors(CableData(bare))).material.mu_r ≈ 2.423 rtol = 1e-3
-    shapes = [plated.regions[i].shape for i in only(plated.terminals).regions]
+    shapes = [region.shape for region in regions(only(terminals(plated)))]
     shares = area.(shapes) ./ sum(area, shapes)
     weighted = sum(shares[i] * shares[j] * log(gmd(shapes[i], shapes[j]))
     for i in eachindex(shapes), j in eachindex(shapes))
@@ -147,7 +147,7 @@ end
     for (tag, n) in (
         (:core_strands_1, 6), (:core_strands_2, 12), (:core_strands_3, 18), (
             :armour_wires, 40))
-        copies = [placed for placed in design.regions if placed.tag == tag]
+        copies = [placed for placed in regions(design) if placed.tag == tag]
         @test length(copies) == n
         g = [gmr(placed.shape, placed.material.mu_r) for placed in copies]
         @test g ≈ fill(first(g), length(g)) rtol = 1e-12
@@ -167,17 +167,17 @@ end
         # The cable of each conductor, whose axis is that of its tube.
         cables = [node for node in nodes(input)
                   for tube in node.tubes if tube in conductors(input)]
-        for (k, terminal) in enumerate(design.terminals)
+        for (k, terminal) in enumerate(terminals(design))
             tube = conductors(input)[k].material
             axis = Placement(centroid(cables[k])...)
-            regions = design.regions[terminal.regions]
+            metal = regions(terminal)
             shapes = [LineCableModels.resolve(inv(axis), region.shape)
-                      for region in regions]
-            μ = [region.material.mu_r for region in regions]
+                      for region in metal]
+            μ = [region.material.mu_r for region in metal]
             # A region laid at the ratio q is longer than the cable by √(1 + (π/q)²).
-            ℓ = [sqrt(1 + (π / get(q, region.tag, Inf))^2) for region in regions]
-            G = [area(shapes[i]) / (regions[i].material.rho * ℓ[i])
-                 for i in eachindex(regions)]
+            ℓ = [sqrt(1 + (π / get(q, region.tag, Inf))^2) for region in metal]
+            G = [area(shapes[i]) / (metal[i].material.rho * ℓ[i])
+                 for i in eachindex(metal)]
             w = G ./ sum(G)
             # The own term of a circle or an annulus is Maxwell's, in closed form. A region
             # that is not round takes its geometric mean distance from itself, with 1/4 inside.

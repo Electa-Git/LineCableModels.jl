@@ -378,10 +378,10 @@ end
 
     copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
     polymer = Material(:insulator, 1.0e14, 2.3)
-    core = Terminal(:core, CablePart(:core_metal, Circular(9.0e-3), copper))
+    core = Terminal(:core, Solid(:core_metal, Circular(9.0e-3), copper))
     thick = build(CableDesign, "thick_tube", core,
-        CablePart(:core_insulation, offset(core, 1.0e-3), polymer),
-        Terminal(:sheath, CablePart(:sheath_copper, Tubular(10.0e-3, 21.0e-3), copper)))
+        Solid(:core_insulation, offset(core, 1.0e-3), polymer),
+        Terminal(:sheath, Solid(:sheath_copper, Tubular(10.0e-3, 21.0e-3), copper)))
     system = build(CableSystem, [thick], [Placement(0.0, -1.0)];
         connections = [[:core => 1, :sheath => 2]], id = "thick_tube", line_length = 1.0)
     problem = LineParametersProblem(system, homogeneous(rho = 100);
@@ -392,10 +392,10 @@ end
         problem, formulation)
     @test result isa LineParameters
 
-    core = Terminal(:core, CablePart(:core_metal, Circular(19.0e-3), copper))
+    core = Terminal(:core, Solid(:core_metal, Circular(19.0e-3), copper))
     thin = build(CableDesign, "thin_tube", core,
-        CablePart(:core_insulation, offset(core, 1.0e-3), polymer),
-        Terminal(:sheath, CablePart(:sheath_copper, Tubular(20.0e-3, 21.0e-3), copper)))
+        Solid(:core_insulation, offset(core, 1.0e-3), polymer),
+        Terminal(:sheath, Solid(:sheath_copper, Tubular(20.0e-3, 21.0e-3), copper)))
     system = build(CableSystem, [thin], [Placement(0.0, -1.0)];
         connections = [[:core => 1, :sheath => 2]], id = "thin_tube", line_length = 1.0)
     problem = LineParametersProblem(system, homogeneous(rho = 100);
@@ -403,7 +403,7 @@ end
     @test_logs compute(problem, formulation)
 
     solid = build(CableDesign, "solid_conductor",
-        Terminal(:core, CablePart(:core_metal, Circular(10.5e-3), copper)))
+        Terminal(:core, Solid(:core_metal, Circular(10.5e-3), copper)))
     system = build(CableSystem, [solid], [Placement(0.0, -1.0)];
         connections = [[:core => 1]], id = "solid_conductor", line_length = 1.0)
     problem = LineParametersProblem(system, homogeneous(rho = 100);

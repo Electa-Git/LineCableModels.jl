@@ -72,7 +72,7 @@ design = @design "cable_525kv_subsea_armoured" begin
     end
     jacket(below, pp; t = 6.6e-3, tag = :armor_jacket) # jacket_thickness [m]
 end
-r_ex(design.outer) # [m]
+r_ex(boundary(design)) # [m]
 
 #=
 ## Equivalent coaxial representation

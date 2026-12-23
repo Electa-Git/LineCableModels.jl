@@ -278,9 +278,9 @@ has no voltage along it. Bonded at one end, it has no current, and $I_s = 0$.
 function phase(k)
     conductor = Terminal(Symbol(:core_, k), core(aluminium; r = params.rc))
     main = insulation(conductor, xlpe; t = 25.9e-3)
-    swelling = bedding(main, tape; t = 0.8e-3)
+    swelling = screen(main, tape; t = 0.8e-3, tag = :swelling)
     cover = Terminal(Symbol(:sheath_, k), sheath(swelling, lead; t = params.ts))
-    return Stack(conductor, main, swelling, cover, jacket(cover, pe; t = 2.5e-3))
+    return Group(conductor, main, swelling, cover, jacket(cover, pe; t = 2.5e-3))
 end
 c = params.s / sqrt(3) # [m], the cores touch
 # The wires as a tube of the permeability μₜ across them that conducts no current along the cable:
@@ -295,12 +295,12 @@ function cable(μₜ; df = params.df, N = params.N)
             @at phase(:b) (c * cos(2π / 3), c * sin(2π / 3), 2π / 3)
             @at phase(:c) (c * cos(4π / 3), c * sin(4π / 3), 4π / 3)
         end
-        bedding(pp; t = g, tag = :armour_fill)
+        bedding(below, pp; t = g, tag = :armour_fill)
         @terminal :armour begin
-            sheath(Material(:conductor, 1.0e6, 1.0, μₜ, 20.0, 0.0); t, tag = :armour)
+            sheath(below, Material(:conductor, 1.0e6, 1.0, μₜ, 20.0, 0.0); t, tag = :armour)
         end
-        bedding(pp; t = g, tag = :armour_fill)
-        jacket(pp; t = 4.0e-3)
+        bedding(below, pp; t = g, tag = :armour_fill)
+        jacket(below, pp; t = 4.0e-3)
     end
 end
 μₜ = map(w -> real(Zₐ(params; ρA = w.rho, μr = w.mu_r).μₜ), (; steel, stainless))

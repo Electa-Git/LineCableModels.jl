@@ -134,7 +134,7 @@ end
     @test_throws "unknown options (:Γ,)" CoaxialFormulation(
         earth_impedance = :papadopoulos2010 => (Γ = 1e-3im,),
         earth_admittance = :papadopoulos2010 => (Γ = 1e-3im,))
-    @test_throws ArgumentError CoaxialFormulation(
+    @test_throws DomainError CoaxialFormulation(
         earth_impedance = :papadopoulos2010 => (integral = (rtol = -1.0,),))
 
     reference = Dict(REFERENCES)["two_bare_wires"]

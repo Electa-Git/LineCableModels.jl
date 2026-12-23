@@ -68,6 +68,7 @@ end
     @testset "unknown formula identifiers name the available formulas" begin
         # The slots of a formula, and their families, read from the formulations.
         for constructor in (CoaxialFormulation, FEM), slot in fieldnames(constructor)
+
             Formula = typeintersect(
                 fieldtype(constructor, slot), LineCableModels.AbstractFormula)
             Formula === Union{} && continue
@@ -187,7 +188,7 @@ end
         @testset "the order of :$id" for (slot, id) in
                                          ((:internal_impedance, :schelkunoff1934),
             (:insulation_impedance, :ametani1980), (:shunt, :series))
-            @test_throws "the option order must be a nonnegative integer" CoaxialFormulation(;
+            @test_throws "the option order must be in 0:" CoaxialFormulation(;
                 slot => id => (order = -1,))
         end
         # A formulation called in the form of a formula has no method: it is no formula.
@@ -347,10 +348,10 @@ end
         copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
         polymer = Material(:insulator, 1.0e14, 2.3)
         screen = Terminal(:screen,
-            CablePart(:screen_metal, Tubular(10.0e-3, 11.0e-3), copper))
+            Solid(:screen_metal, Tubular(10.0e-3, 11.0e-3), copper))
         design = build(CableDesign, "contact",
-            Terminal(:core, CablePart(:core_metal, Circular(10.0e-3), copper)), screen,
-            CablePart(:insulation, offset(screen, 2.0e-3), polymer))
+            Terminal(:core, Solid(:core_metal, Circular(10.0e-3), copper)), screen,
+            Solid(:insulation, offset(screen, 2.0e-3), polymer))
         system = build(CableSystem, [design], [Placement(0.0, -1.0)];
             connections = [[:core => 1, :screen => 2]], id = "contact", line_length = 1.0)
         problem = LineParametersProblem(system, homogeneous(rho = 100); frequencies = [50.0])
@@ -363,11 +364,11 @@ end
         copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
         polymer = Material(:insulator, 1.0e14, 2.3)
         screen = Terminal(:screen,
-            CablePart(:screen_metal, Tubular(10.0e-3 + 1.0e-6, 11.0e-3 + 1.0e-6), copper))
+            Solid(:screen_metal, Tubular(10.0e-3 + 1.0e-6, 11.0e-3 + 1.0e-6), copper))
         design = build(CableDesign, "gap",
-            Terminal(:core, CablePart(:core_metal, Circular(10.0e-3), copper)),
-            CablePart(:core_insulation, Tubular(10.0e-3, 10.0e-3 + 1.0e-6), polymer),
-            screen, CablePart(:insulation, offset(screen, 2.0e-3), polymer))
+            Terminal(:core, Solid(:core_metal, Circular(10.0e-3), copper)),
+            Solid(:core_insulation, Tubular(10.0e-3, 10.0e-3 + 1.0e-6), polymer),
+            screen, Solid(:insulation, offset(screen, 2.0e-3), polymer))
         system = build(CableSystem, [design], [Placement(0.0, -1.0)];
             connections = [[:core => 1, :screen => 2]], id = "gap", line_length = 1.0)
         problem = LineParametersProblem(system, homogeneous(rho = 100); frequencies = [50.0])
@@ -379,7 +380,7 @@ end
     @testset "the finite-element computation needs the Gmsh extension" begin
         copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
         wire = build(CableDesign, "bare_wire",
-            Terminal(:core, CablePart(:core_metal, Circular(0.0425), copper)))
+            Terminal(:core, Solid(:core_metal, Circular(0.0425), copper)))
         system = build(
             CableSystem, [wire, wire], [Placement(0.0, -1.0), Placement(1.0, -1.0)];
             connections = [[:core => 1], [:core => 2]], id = "two_wires", line_length = 1.0)

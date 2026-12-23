@@ -3,11 +3,11 @@
     values = map((ForwardDiff.Dual(w, 1.0), w + h, w - h)) do width
         copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
         polymer = Material(:insulator, 1e14, 2.5)
-        bar = CablePart(:core_bar, Rectangular(width, 5e-3), copper)
+        bar = Solid(:core_bar, Rectangular(width, 5e-3), copper)
         plated = Terminal(:core,
-            Stack(bar, CablePart(:core_plating, offset(bar, 0.5e-3), copper)))
+            Group(bar, Solid(:core_plating, offset(bar, 0.5e-3), copper)))
         design = build(CableDesign, "plated", plated,
-            CablePart(:core_insulation, offset(plated, 1e-3), polymer))
+            Solid(:core_insulation, offset(plated, 1e-3), polymer))
         only(conductors(CableData(design))).material.mu_r
     end
     fine = (values[2] - values[3]) / (2h)

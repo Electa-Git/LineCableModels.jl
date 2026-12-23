@@ -51,7 +51,7 @@ design = @design "solid_1000mm2" begin
     end
     insulation(below, xlpe; t = 8.3e-3, tag = :core_insulation) # insulation_thickness [m]
 end
-r_ex(design.outer) # [m]
+r_ex(boundary(design)) # [m]
 
 #=
 ## Equivalent coaxial representation

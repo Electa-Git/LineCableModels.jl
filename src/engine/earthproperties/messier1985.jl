@@ -35,7 +35,10 @@ A computation warns outside 100 Hz to 1 MHz [Messier1985, Pascoalato2022](@cite)
 """
 Formula(::Val{:messier1985})
 
-defaults(::Type{Formula{:messier1985}}) = (epsilon_high = 8.0,)
+function defaults(::Type{Formula{:messier1985}})
+    (epsilon_high = (
+        default = 8.0, range = Interval{:closed, :open}(0.0, Inf)),)
+end
 domain(::Formula{:messier1985}) = (frequencies = 100.0 .. 1.0e6,)
 
 function (formula::Formula{:messier1985})(layer::EarthLayer{T}, f::T) where {T <: Real}
@@ -47,27 +50,4 @@ function (formula::Formula{:messier1985})(layer::EarthLayer{T}, f::T) where {T <
                      convert(T, ε₀) * ε_high)
     ρ = inv(σ)
     return EarthLayer{T}(ρ, ε_r, layer.mu_r, layer.thickness)
-end
-
-"""
-$(TYPEDSIGNATURES)
-
-Check the options of the law.
-
-# Arguments
-
-- `options`: options of `Formula{:messier1985}`.
-
-# Returns
-
-- `options`, unchanged.
-
-# Errors
-
-- Throws `ArgumentError` for a negative `epsilon_high`.
-"""
-function validate(options::FormulationOptions{Formula{:messier1985}})
-    options.epsilon_high >= 0 || throw(ArgumentError(
-        "Messier epsilon_high must be nonnegative for the real square roots"))
-    return options
 end

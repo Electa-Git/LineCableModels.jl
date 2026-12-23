@@ -5,7 +5,7 @@ BaseGeometry.circle	4	4
 BaseGeometry.derivative	3	3
 BaseGeometry.dimension	6	3
 BaseGeometry.distance	12	8
-BaseGeometry.draw	7	7
+BaseGeometry.draw	5	5
 BaseGeometry.far	10	6
 BaseGeometry.folds	2	2
 BaseGeometry.foot	3	3
@@ -27,13 +27,14 @@ Commons.initialize_buffers	16	6
 Commons.integrate	20	14
 Commons.nominal	2	2
 Commons.resolve	18	18
-Commons.select	28	6
-Commons.validate	91	38
+Commons.select	30	6
+Commons.validate	78	34
 DataModel.@at	2	2
-DataModel.boundary	7	5
+DataModel.boundary	8	6
 DataModel.compact	2	2
+DataModel.core	2	2
 DataModel.cross_section	2	1
-DataModel.equivalent_material	5	4
+DataModel.equivalent_material	6	5
 DataModel.equivalent_tubular	2	1
 DataModel.gmr	2	1
 DataModel.helical	6	6

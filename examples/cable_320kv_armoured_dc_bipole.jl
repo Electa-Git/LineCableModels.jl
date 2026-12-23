@@ -54,14 +54,14 @@ rings = [strand_radius * sqrt(1 + 3k * (k + 1)) for k in 0:6] # [m]
 core_lay = LayRatio(15.0) # core_lay_ratio
 courses = map(1:6) do k
     strip = Rectangular(strand_area / (rings[k + 1] - rings[k]), rings[k + 1] - rings[k])
-    strand = CablePart(Symbol(:core_strands_, k), strip, core_metal)
+    strand = Solid(Symbol(:core_strands_, k), strip, core_metal)
     pattern = CircularPattern(6k, Circular(rings[k]), strip)
     helical.(repeat(strand, pattern), core_lay, pattern.r)
 end
 rings[end] # [m]
 
 # Central wire and strand layers, side by side in the circle of the conductor:
-conductor = Group(:core_fill, Circular(rings[end]), Material(:insulator, Inf),
+conductor = Stranded(:core_fill, Circular(rings[end]), Material(:insulator, Inf),
     [core(core_metal; r = strand_radius, tag = :core_center); courses...])
 
 #=
@@ -96,16 +96,16 @@ design = @design "cable_320kv_armoured" begin
     end
     jacket(below, pp; t = 10.0e-3, tag = :armor_jacket) # jacket_thickness [m]
 end
-r_ex(design.outer) # [m]
+r_ex(boundary(design)) # [m]
 
 #=
 The armor wires follow a helix at the radius of their centers. The [`wires`](@ref) builder
-returns the group of the fill around the wires, each on its helix, and the lay gives their
-pitch and overlength at that radius.
+returns the wires in their fill, each on its helix, and the lay gives their pitch and
+overlength at that radius.
 =#
 
 # Lay radius, pitch and overlength of the armor wires:
-armor_wire = first(filter(region -> region.tag == :armor_wires, design.regions))
+armor_wire = first(filter(region -> region.tag == :armor_wires, regions(design)))
 armor_radius = hypot(centroid(armor_wire.shape)...)
 (radius = armor_radius, pitch = pitch(armor_lay, armor_radius),
     overlength = overlength(armor_lay, armor_radius)) # [m], [m], [dimensionless]

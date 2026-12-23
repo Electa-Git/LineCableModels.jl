@@ -128,7 +128,7 @@ end
     # The formula does not read the longitudinal wavenumber and has no option `Γ`.
     @test_throws "unknown options (:Γ,)" CoaxialFormulation(
         earth_impedance = :pollaczek1926 => (Γ = 1e-3im,))
-    @test_throws ArgumentError CoaxialFormulation(
+    @test_throws DomainError CoaxialFormulation(
         earth_impedance = :pollaczek1926 => (integral = (rtol = -1.0,),))
 
     buffers = Engine.initialize_buffers(classical, reference, input)

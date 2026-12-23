@@ -160,7 +160,7 @@ using LinearAlgebra: Diagonal, Eigen, diag, dot, eigen, norm, normalize, opnorm,
     # earth is below −2.5. There the record keeps both roots and leaves out the pair.
     copper = Material(:conductor, 1.7241e-8, 1, 0.999994, 20, 0.00393)
     wire = build(CableDesign, "bare_wire",
-        Terminal(:core, CablePart(:core_metal, Circular(1.0e-3), copper)))
+        Terminal(:core, Solid(:core_metal, Circular(1.0e-3), copper)))
     thin = LineParametersProblem(
         build(CableSystem, [wire, wire], [Placement(0.0, -1.0), Placement(1.0, -1.0)];
             connections = [[:core => 1], [:core => 2]], id = "thin_bare_wires",
@@ -198,11 +198,11 @@ using LinearAlgebra: Diagonal, Eigen, diag, dot, eigen, norm, normalize, opnorm,
     # insulation, of relative permittivity 8, is slower than the wave of the earth. The
     # imaginary part of its Γ² over γ₂² is positive, and the mode forms its pair at every
     # frequency.
-    core = Terminal(:core, CablePart(:core_metal, Circular(10.0e-3), copper))
-    main = CablePart(:core_insulation, offset(core, 8.0e-3), Material(:insulator, 1.0e14, 8.0))
-    sheath = Terminal(:sheath, CablePart(:sheath_copper, offset(main, 1.0e-3), copper))
+    core = Terminal(:core, Solid(:core_metal, Circular(10.0e-3), copper))
+    main = Solid(:core_insulation, offset(core, 8.0e-3), Material(:insulator, 1.0e14, 8.0))
+    sheath = Terminal(:sheath, Solid(:sheath_copper, offset(main, 1.0e-3), copper))
     cable = build(CableDesign, "grounded_screen", core, main, sheath,
-        CablePart(:jacket, offset(sheath, 3.0e-3), Material(:insulator, 1.0e14, 2.3)))
+        Solid(:jacket, offset(sheath, 3.0e-3), Material(:insulator, 1.0e14, 2.3)))
     slow = LineParametersProblem(
         build(CableSystem, [cable], [Placement(0.0, -1.0)];
             connections = [[:core => 1, :sheath => 0]], id = "grounded_screen",

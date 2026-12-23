@@ -162,7 +162,7 @@ end
         LineParametersProblem(Dict(REFERENCES)["two_bare_wires"].system,
             homogeneous(rho = 0.1, mu_r = 2.0);
             frequencies = Dict(REFERENCES)["two_bare_wires"].frequencies), formulation)
-    @test_throws ArgumentError CoaxialFormulation(
+    @test_throws DomainError CoaxialFormulation(
         earth_impedance = :xue2018 => (integral = (rtol = -1.0,),))
 
     frequencies = [0.1, 10.0, 100.0]
@@ -171,7 +171,7 @@ end
     for radius in (0.0425, 0.00425)
         copper = Material(:conductor, 1.7241e-8, 1, 0.999994, 20, 0.00393)
         design = build(CableDesign, "bare_wire",
-            Terminal(:core, CablePart(:core_metal, Circular(radius), copper)))
+            Terminal(:core, Solid(:core_metal, Circular(radius), copper)))
         system = build(CableSystem, [design, design],
             [Placement(0.0, -1.0), Placement(1.0, -1.0)];
             connections = [[:core => 1], [:core => 2]], id = "two_bare_wires", line_length = 1.0)

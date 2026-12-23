@@ -139,13 +139,8 @@ arguments are those of the first form. At `n = 0` it returns
 """
 Formula(::Val{:schelkunoff1934})
 
-defaults(::Type{Formula{:schelkunoff1934}}) = (order = 0,)
-
-# The highest order is a nonnegative integer.
-function validate(options::FormulationOptions{<:Formula{:schelkunoff1934}})
-    options.order >= 0 || throw(DomainError(options.order,
-        "the option order must be a nonnegative integer: the highest harmonic order of the field around a member that the recipes keep"))
-    return options
+function defaults(::Type{Formula{:schelkunoff1934}})
+    (order = (default = 0, range = 0:typemax(Int)),)
 end
 
 # The internal and the insulation impedance have one order.

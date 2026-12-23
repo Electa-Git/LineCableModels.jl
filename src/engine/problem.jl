@@ -73,7 +73,7 @@ function LineParametersProblem(system::CableSystem, earth::EarthModel;
     # A cable at height `y` with outer radius `R` crosses the interface between the air and
     # the earth when |y| < R, within the tolerance of R.
     for (k, design) in enumerate(system.designs)
-        y, R = system.placements[k].y, far(design.outer)::eltype(system)
+        y, R = system.placements[k].y, far(boundary(design))::eltype(system)
         abs(y) + tolerance(R) < R && throw(ArgumentError(
             "the cable $k of $(system.id) crosses the interface between the air and the " *
             "earth: its center lies $(abs(y)) m from it, closer than its outer radius $R m"))

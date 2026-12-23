@@ -13,6 +13,7 @@ using ..Engine: AbstractFormula, LineParametersProblem
 import ..Engine: domain
 using IntervalSets: (..)
 using ...Materials: Material
+using ...DataModel: regions
 
 export Formula, FORMULAS
 

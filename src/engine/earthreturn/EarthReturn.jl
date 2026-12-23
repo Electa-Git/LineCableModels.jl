@@ -15,6 +15,7 @@ using DocStringExtensions: TYPEDEF, TYPEDFIELDS, TYPEDSIGNATURES
 import ...Commons: defaults, validate
 using ...Commons: FormulationOptions, nominal
 using ...BaseGeometry: far
+using ...DataModel: boundary
 using ..Engine: AbstractFormula, LineParametersProblem,
                 SommerfeldIntegral,
                 factorize!, i0m1, integrate, ε₀, μ₀

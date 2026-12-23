@@ -126,7 +126,7 @@ end
     # The formula does not read the longitudinal wavenumber and has no option `Γ`.
     @test_throws "unknown options (:Γ,)" CoaxialFormulation(
         earth_impedance = :wise1934 => (Γ = 1e-3im,))
-    @test_throws ArgumentError CoaxialFormulation(
+    @test_throws DomainError CoaxialFormulation(
         earth_impedance = :wise1934 => (integral = (rtol = -1.0,),))
     state = Engine.init(reference, formulation,
         LineCableModels.ComputationOptions(Engine.LCMBackend, typeof(formulation)))

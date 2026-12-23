@@ -9,12 +9,12 @@
     options = FormulationOptions(CoaxialFormulation)
 
     @testset "the wires of the references" begin
-        metal = Terminal(:core, CablePart(:core_metal, Circular(0.0425), copper))
+        metal = Terminal(:core, Solid(:core_metal, Circular(0.0425), copper))
         for (design, outer) in (
             (build(CableDesign, "bare_wire", metal), 0.0425),
             (
                 build(CableDesign, "insulated_wire", metal,
-                    CablePart(:core_insulation, offset(metal, 1.0e-3), polymer)),
+                    Solid(:core_insulation, offset(metal, 1.0e-3), polymer)),
                 0.0435))
             system = build(CableSystem, [design, design],
                 [Placement(0.0, -1.0), Placement(1.0, -1.0)];
@@ -45,28 +45,28 @@
             (Rectangular(3.0e-3, 3.0e-3),
                 (1.8631839650067386e-8, 1.0034147138283984)))
             courses = [helical.(
-                           repeat(CablePart(Symbol(:core_strands_, k), strand, copper),
+                           repeat(Solid(Symbol(:core_strands_, k), strand, copper),
                                CircularPattern(n; r = 3.0e-3k)),
                            LayRatio(12), 3.0e-3k)
                        for (k, n) in enumerate((6, 12, 18))]
             conductor = Terminal(:core,
-                Group(:core_fill, Circular(10.5e-3), air,
-                    [CablePart(:core_centre, Circular(1.5e-3), copper); courses...]))
-            semicon_inner = CablePart(:core_semicon_inner, offset(conductor, 1.0e-3), semicon)
-            main = CablePart(:core_insulation, offset(semicon_inner, 8.0e-3), polymer)
-            semicon_outer = CablePart(:core_semicon_outer, offset(main, 1.0e-3), semicon)
+                Stranded(:core_fill, Circular(10.5e-3), air,
+                    [Solid(:core_centre, Circular(1.5e-3), copper); courses...]))
+            semicon_inner = Solid(:core_semicon_inner, offset(conductor, 1.0e-3), semicon)
+            main = Solid(:core_insulation, offset(semicon_inner, 8.0e-3), polymer)
+            semicon_outer = Solid(:core_semicon_outer, offset(main, 1.0e-3), semicon)
             sheath = Terminal(:sheath,
-                CablePart(:sheath_copper, Tubular(20.5e-3, 21.5e-3), copper))
-            bedding = CablePart(:sheath_bedding, offset(sheath, 3.0e-3), polymer)
+                Solid(:sheath_copper, Tubular(20.5e-3, 21.5e-3), copper))
+            bedding = Solid(:sheath_bedding, offset(sheath, 3.0e-3), polymer)
             armour = Terminal(:armour,
-                Group(:armour_fill, offset(bedding, 4.0e-3), air,
+                Stranded(:armour_fill, offset(bedding, 4.0e-3), air,
                     helical.(
-                        repeat(CablePart(:armour_wires, Circular(2.0e-3), steel),
+                        repeat(Solid(:armour_wires, Circular(2.0e-3), steel),
                             CircularPattern(40; r = 26.5e-3)),
                         LayRatio(10), 26.5e-3)))
             design = build(CableDesign, "coaxial", conductor, semicon_inner, main,
                 semicon_outer, sheath, bedding, armour,
-                CablePart(:armour_jacket, offset(armour, 4.0e-3), polymer))
+                Solid(:armour_jacket, offset(armour, 4.0e-3), polymer))
             system = build(CableSystem, [design], [Placement(0.0, -1.0)];
                 connections = [[:core => 1, :sheath => 2, :armour => 3]], id = "coaxial",
                 line_length = 1.0)
@@ -86,7 +86,7 @@
             # per unit length. A rectangular strand bends around its course, and its centroid
             # moves inwards, to the radius r at which its current flows.
             laid = [first(placed
-                    for placed in design.regions
+                    for placed in regions(design)
                     if placed.tag == Symbol(:core_strands_, k)).shape for k in 1:3]
             r = [abs(centroid(shape)) for shape in laid]
             a = area.(laid) ./ (π * 1.5e-3^2) ./ sqrt(1 + (π / 12)^2)
@@ -107,7 +107,7 @@
             @test getproperty.(dielectrics(data), :r_ex) ≈
                   [11.5e-3, 19.5e-3, 20.5e-3, 24.5e-3, 32.5e-3]
             @test only(cables).x == 0.0 && only(cables).y == -1.0
-            @test only(cables).radius == far(design.outer) &&
+            @test only(cables).radius == far(boundary(design)) &&
                   length(only(data.members)) == 3
             @test bundle.kron.kept == kron.kept == [1, 2, 3]
             @test kron.terminals == ["cable:1:core", "cable:1:sheath", "cable:1:armour"]
@@ -120,26 +120,26 @@
         span, t = deg2rad(119.0), 1.1e-3
         sector = LineCableModels.SectorShaped(
             0, 10.24e-3, span, t / sind(60), 1.02e-3, Placement(0, 0))
-        core = Terminal(:core, CablePart(:core, sector, aluminum))
-        main = CablePart(:core_insulation, offset(core, t), pvc)
+        core = Terminal(:core, Solid(:core, sector, aluminum))
+        main = Solid(:core_insulation, offset(core, t), pvc)
         design = build(CableDesign, "insulated_sector", core, main,
-            CablePart(:jacket, offset(main, 3.0e-3), pvc))
+            Solid(:jacket, offset(main, 3.0e-3), pvc))
         system = build(CableSystem, [design], [Placement(0.0, -1.0)];
             connections = [[:core => 1]], id = "one_insulated_sector", line_length = 1.0)
         problem = LineParametersProblem(system, homogeneous(rho = 100, eps_r = 10);
             frequencies = 10.0 .^ range(-1, 7; length = 101))
         (; radius) = only(coaxial_input(problem).cables)
         @test radius ≈ 9.949e-3 rtol = 1e-3
-        @test radius < far(design.outer)
+        @test radius < far(boundary(design))
     end
 
     @testset "the rows of the reductions" begin
-        core = Terminal(:core, CablePart(:core_metal, Circular(10.0e-3), copper))
-        main = CablePart(:core_insulation, offset(core, 10.0e-3), polymer)
-        sheath = Terminal(:sheath, CablePart(:sheath_copper, offset(main, 1.0e-3), copper))
-        bedding = CablePart(:sheath_bedding, offset(sheath, 3.0e-3), polymer)
+        core = Terminal(:core, Solid(:core_metal, Circular(10.0e-3), copper))
+        main = Solid(:core_insulation, offset(core, 10.0e-3), polymer)
+        sheath = Terminal(:sheath, Solid(:sheath_copper, offset(main, 1.0e-3), copper))
+        bedding = Solid(:sheath_bedding, offset(sheath, 3.0e-3), polymer)
         design = build(CableDesign, "three_tubes", core, main, sheath, bedding,
-            Terminal(:armour, CablePart(:armour_steel, offset(bedding, 4.0e-3), steel)))
+            Terminal(:armour, Solid(:armour_steel, offset(bedding, 4.0e-3), steel)))
         earth = homogeneous(rho = 100, eps_r = 10)
         bonded = build(CableSystem, [design], [Placement(0.0, -1.0)];
             connections = [[:core => 1, :sheath => 0, :armour => 1]], id = "bonded",

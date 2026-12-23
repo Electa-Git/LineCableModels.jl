@@ -16,14 +16,14 @@ let
     r_screen = 0.0025881867280128637 / 2 # radius of a screen wire [m]
     # The central wire lies on the axis, and each course on the course inside it. The
     # courses start at the angle 0, and the even ones half a pitch further.
-    wire = CablePart(:core, Circular(r), copper)
+    wire = Solid(:core, Circular(r), copper)
     strand = [wire]
     for (n, φ0) in zip((6, 12, 18, 24), (0.0, π / 12, 0.0, π / 24))
         inner = Circular(maximum(part -> far(part.shape), strand))
         pattern = CircularPattern(n, inner, wire.shape; start_angle = φ0)
         append!(strand, helical.(repeat(wire, pattern), LayRatio(13.0), pattern.r))
     end
-    conductor = Terminal(:core, Group(:core_fill, Circular(9r), matrix, strand))
+    conductor = Terminal(:core, Stranded(:core_fill, Circular(9r), matrix, strand))
     tape_inner = screen(conductor, polyacrylate; t = 0.3e-3, tag = :core_semicon_tape_inner)
     semicon_inner = screen(tape_inner, semicon1; t = 0.768e-3, tag = :core_semicon_inner)
     main = insulation(semicon_inner, xlpe; t = 16.0e-3, tag = :core_insulation)
@@ -33,16 +33,16 @@ let
     # The screen wires lie on the tape under them, and the copper tape on the wires.
     pattern = CircularPattern(19, boundary(tape_outer), Circular(r_screen))
     screen_wires = helical.(
-        repeat(CablePart(:sheath_wires, Circular(r_screen), copper), pattern),
+        repeat(Solid(:sheath_wires, Circular(r_screen), copper), pattern),
         LayRatio(10.0), pattern.r)
     strip = Rectangular(10.0e-3, 0.1e-3)
     pattern = CircularPattern(
         1, Circular(maximum(part -> far(part.shape), screen_wires)), strip)
     copper_tape = helical.(
-        repeat(CablePart(:sheath_copper_tape, strip, copper), pattern),
+        repeat(Solid(:sheath_copper_tape, strip, copper), pattern),
         LayRatio(10.0), pattern.r)
     wire_screen = Terminal(:sheath,
-        Group(:screen_matrix, offset(tape_outer, 2r_screen + 0.1e-3), matrix,
+        Stranded(:screen_matrix, offset(tape_outer, 2r_screen + 0.1e-3), matrix,
             [screen_wires; copper_tape]))
     water_blocking = screen(
         wire_screen, polyacrylate; t = 0.94e-3, tag = :sheath_water_blocking)

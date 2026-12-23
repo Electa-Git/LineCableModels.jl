@@ -4,15 +4,6 @@ const Strand{T} = @NamedTuple{
     S::AbstractShape{T}, material::Material{T, :conductor}, ℓ::T,
     helices::Vector{Pair{Complex{T}, T}}, g::T}
 
-# The annulus from the outline `inner` of the part inside a conductor to its own outline `O`.
-Tubular(inner::Circular, O::Circular) = Tubular(inner.r, O.r, O.at)
-function Tubular(inner::AbstractShape, O::AbstractShape)
-    throw(ArgumentError(
-        "CableData merges the conductive regions of a terminal around a part into an " *
-        "annulus about a circle; here a $(nameof(typeof(O))) lies around a " *
-        "$(nameof(typeof(inner))). Declare such a conductor as one region"))
-end
-
 """
 $(TYPEDSIGNATURES)
 
@@ -35,12 +26,18 @@ function equivalent_tubular(S::AbstractShape{T}) where {T}
     return iszero(nominal(r_i)) ? Circular{T}(r_e, at) : Tubular{T}(r_i, r_e, at)
 end
 
-# The cross-section of the part of a terminal around `regions`: that of its one region, or its
-# outline from the region inside it.
-cross_section(placed::CablePart, ::Vector) = placed.shape
-function cross_section(part::AbstractCablePart, regions::Vector)
-    return isempty(regions) ? boundary(part) :
-           Tubular(boundary(last(regions)), boundary(part))
+# The cross-section of the part of a terminal around the regions `inside`: that of its one
+# region, or its outline without that of the region inside it. Between two circles about one
+# center it is an annulus.
+cross_section(region::Solid, ::Vector) = region.shape
+function cross_section(part::AbstractCablePart{T}, inside::Vector) where {T}
+    outline = boundary(part)
+    isempty(inside) && return outline
+    hole = boundary(last(inside))
+    return hole isa Circular && outline isa Circular &&
+           nominal(abs(hole.at(0) - outline.at(0))) <= tolerance(outline.r) ?
+           Tubular{T}(hole.r, outline.r, outline.at) :
+           PerforatedShape{T}(outline, AbstractShape{T}[hole])
 end
 
 """
@@ -199,7 +196,7 @@ function solenoid_correction(tube::AbstractShape, w::Vector{T}, N::Vector{T},
 end
 
 # The composite of the dielectric `regions`, each with its fraction of their area.
-function equivalent_material(regions::AbstractVector{CablePart{T}}) where {T <: Real}
+function equivalent_material(regions::AbstractVector{Solid{T}}) where {T <: Real}
     A = T[area(placed.shape) for placed in regions]
     return equivalent_material(
         Union{Material{T, :insulator}, Material{T, :semicon}}[placed.material
@@ -207,14 +204,27 @@ function equivalent_material(regions::AbstractVector{CablePart{T}}) where {T <: 
         A ./ sum(A))
 end
 
+# The material of the one region `S` of a conductor of the `strands` of the lumped quantities
+# `circuit`. One strand that fills `S` is the conductor itself, with its own material at the
+# resistivity of its overlength.
+function equivalent_material(S::AbstractShape, strands::Vector{<:Strand}, circuit::NamedTuple)
+    (; material, ℓ) = first(strands)
+    length(strands) == 1 && only(strands).S == S || return equivalent_material(
+        S, circuit.R, circuit.g, material.T0, circuit.alpha)
+    isone(nominal(ℓ)) && return material
+    return Material(Val(:conductor), ℓ * material.rho, material.eps_r, material.mu_r,
+        material.T0, material.alpha, material.rho_thermal, material.theta_max,
+        material.tan_delta, material.sigma_solar)
+end
+
 # The tube `tube` stands for the conductor `placed`. Its material gives it the resistance and
 # the geometric mean radius of that conductor. A conductor that is its own tube keeps its
 # material.
 function equivalent_material(::Union{Circular, Tubular},
-        placed::CablePart{T, <:Union{Circular{T}, Tubular{T}}}, g::Real) where {T <: Real}
+        placed::Solid{T, <:Union{Circular{T}, Tubular{T}}}, g::Real) where {T <: Real}
     return placed.material
 end
-function equivalent_material(tube::Union{Circular, Tubular}, placed::CablePart, g::Real)
+function equivalent_material(tube::Union{Circular, Tubular}, placed::Solid, g::Real)
     S, medium = placed.shape, placed.material
     return equivalent_material(
         tube, medium.rho / area(S), g, medium.T0, medium.alpha)
@@ -222,22 +232,22 @@ end
 
 # The strands of a part: its conductive regions, each in the frame of the part, with its
 # overlength `ℓ`, its `helices` and its geometric mean radius `g`.
-function strands(part::CablePart{
+function strands(part::Solid{
         T, <:AbstractShape{T}, <:Material{T, :conductor}}) where {T <: Real}
     return Strand{T}[(S = part.shape, material = part.material, ℓ = part.ℓ,
         helices = part.helices, g = gmr(part.shape, part.material.mu_r))]
 end
 
-strands(::CablePart{T}) where {T <: Real} = Strand{T}[]
-# Inference does not know which method a part of a stack or a group calls, so its return type
-# is stated.
+strands(::Solid{T}) where {T <: Real} = Strand{T}[]
+# Inference does not know which method a part of a collection calls, so its return type is
+# stated.
 #
-# The parts of a stack lie around one axis, its centroid. The centroid of a sector is not that
+# The parts of a group lie around one axis, its centroid. The centroid of a sector is not that
 # of the sector with a layer around it, so a helix about the centroid of a part is given the
-# axis of the stack.
-function strands(stack::Stack{T}) where {T <: Real}
-    axis = centroid(stack)::Complex{T}
-    return mapreduce(append!, stack.items; init = Strand{T}[]) do part
+# axis of the group.
+function strands(group::Group{T}) where {T <: Real}
+    axis = centroid(group)::Complex{T}
+    return mapreduce(append!, group.parts; init = Strand{T}[]) do part
         own = centroid(part)::Complex{T}
         table = strands(part)::Vector{Strand{T}}
         own == axis && return table
@@ -248,20 +258,20 @@ function strands(stack::Stack{T}) where {T <: Real}
     end
 end
 
-# The parts of a group that follow one another are often one wire at the places of a
+# The strands that follow one another are often one wire at the places of a
 # course. The geometric mean radius of a cross-section does not depend on where it lies: a
 # wire that is the primitive of the strand before it in `table`, at another place, has its
 # radius. Its numbers are then those of that strand, with their derivatives and correlations,
 # and not only equal to them.
-function strands(group::Group{T}) where {T <: Real}
+function strands(stranded::Stranded{T}) where {T <: Real}
     table = Strand{T}[]
-    for part in group.parts
+    for part in stranded.parts
         append!(table, strands(part, table)::Vector{Strand{T}})
     end
     return table
 end
 strands(part::AbstractCablePart{T}, ::Vector{Strand{T}}) where {T <: Real} = strands(part)
-function strands(part::CablePart{T, P, <:Material{T, :conductor}},
+function strands(part::Solid{T, P, <:Material{T, :conductor}},
         table::Vector{Strand{T}}) where {
         T <: Real, P <: Union{Rectangular{T}, SectorShaped{T}, Elliptic{T}, Polygonal{T}}}
     isempty(table) && return strands(part)
@@ -278,7 +288,7 @@ end
 # before it was pressed, at the centroid of its pressed outline. The sums of
 # `equivalent_circuit` over the pairs of pressed outlines take minutes for the hundreds of
 # wires of one conductor.
-function strands(part::CablePart{
+function strands(part::Solid{
         T, <:PackedShape{T}, <:Material{T, :conductor}}) where {T <: Real}
     S = part.shape.primary
     return Strand{T}[(S, material = part.material, ℓ = part.ℓ, helices = part.helices,

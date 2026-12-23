@@ -47,7 +47,10 @@ function meshreport end
 defaults(::Type{LCMBackend}, ::Type{<:CoaxialFormulation}) = (trace = false,)
 function defaults(::Type{LCMBackend}, ::Type{<:CoaxialFormulation{<:Modes.Formula}})
     return merge(defaults(LCMBackend, CoaxialFormulation),
-        (max_evals = 40, rtol = 1e-10, step_rtol = 0.25, max_halvings = 12))
+        (max_evals = (default = 40, range = 1:typemax(Int)),
+            rtol = (default = 1e-10, range = OpenInterval(0.0, Inf)),
+            step_rtol = (default = 0.25, range = OpenInterval(0.0, Inf)),
+            max_halvings = (default = 12, range = 0:typemax(Int))))
 end
 
 """

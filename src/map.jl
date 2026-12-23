@@ -2,27 +2,28 @@
 # its type at the number type that `f` gives promoted with `Float64`, `X{S}(fields...)`, as the
 # declaring constructors promote. `f` is defined at zero and returns one type. A count, a name
 # or `nothing` stays. A number maps by `f`, a thing of the package by `map`, a complex point by
-# its coordinates, a pair by its two halves, a vector or a tuple by its elements.
+# its coordinates. A vector or a tuple maps by its elements, and an element that is a pair or a
+# named tuple by its own.
 let U = Union{BaseGeometry.Placement, BaseGeometry.Segment, BaseGeometry.Arc,
         BaseGeometry.EllipticArc, Earth.EarthLayer, Earth.EarthModel,
         DataModel.AbstractShape, DataModel.AbstractLayoutPattern,
         DataModel.AbstractCablePart, DataModel.LayRatio, DataModel.Pitch,
-        DataModel.LayAngle, Engine.LineParametersProblem},
-    V = Union{U, BaseGeometry.Contour, Materials.Material, DataModel.CableDesign,
-        DataModel.CableSystem, DataModel.CableData}
+        DataModel.LayAngle, DataModel.CableDesign, DataModel.CableSystem,
+        DataModel.CableData, Engine.LineParametersProblem},
+    V = Union{U, BaseGeometry.Contour, Materials.Material}
 
     function Base.map(f::F, x::X) where {F, X <: U}
         S = promote_type(Float64, typeof(f(zero(eltype(x)))))
         number = value -> convert(S, f(value))
-        point = value -> value isa Real ? number(value) :
+        point = value -> value isa Union{Integer, Symbol, AbstractString, Nothing} ? value :
+                         value isa Real ? number(value) :
                          value isa Complex ?
                          complex(number(real(value)), number(imag(value))) : map(f, value)
         # A function that calls itself here is boxed, and Julia infers none of its calls.
         entry = value -> value isa Pair ? point(value.first) => point(value.second) :
-                         point(value)
+                         value isa NamedTuple ? map(point, value) : point(value)
         fields = map(ntuple(i -> getfield(x, i), Val(fieldcount(X)))) do value
-            return value isa Union{Integer, Symbol, AbstractString, Nothing} ? value :
-                   value isa Union{AbstractArray, Tuple} ? map(entry, value) : point(value)
+            return value isa Union{AbstractArray, Tuple} ? map(entry, value) : point(value)
         end
         return getfield(parentmodule(X), nameof(X)){S}(fields...)
     end

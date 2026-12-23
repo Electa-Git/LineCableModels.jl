@@ -41,7 +41,9 @@ A computation warns outside 5 Hz to 30 GHz.
 Formula(::Val{:longmire1975})
 
 function defaults(::Type{Formula{:longmire1975}})
-    (epsilon_high = 5.0, corner_scale = 125.0, corner_exponent = 0.8312)
+    (epsilon_high = 5.0,
+        corner_scale = (default = 125.0, range = OpenInterval(0.0, Inf)),
+        corner_exponent = 0.8312)
 end
 domain(::Formula{:longmire1975}) = (frequencies = 5.0 .. 3.0e10,)
 
@@ -67,27 +69,4 @@ function (formula::Formula{:longmire1975})(layer::EarthLayer{T}, f::T) where {T 
     σ = σ_low + convert(T, 2) * convert(T, π) * f * convert(T, ε₀) * Σσ
     ρ = inv(σ)
     return EarthLayer{T}(ρ, ε_r, layer.mu_r, layer.thickness)
-end
-
-"""
-$(TYPEDSIGNATURES)
-
-Check the options of the law.
-
-# Arguments
-
-- `options`: options of `Formula{:longmire1975}`.
-
-# Returns
-
-- `options`, unchanged.
-
-# Errors
-
-- Throws `ArgumentError` for a nonpositive `corner_scale`.
-"""
-function validate(options::FormulationOptions{Formula{:longmire1975}})
-    options.corner_scale > 0 || throw(ArgumentError(
-        "Longmire–Smith corner_scale must be positive"))
-    return options
 end

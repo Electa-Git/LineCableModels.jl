@@ -39,8 +39,9 @@ struct Solid end
 """
 $(TYPEDEF)
 
-Store the material groups, the terminal and the construction of each region, the cable
-media, and the geometric scales of a finite-element computation.
+Store the placed regions of the cables, the material groups, the terminal and the
+construction of each region, the cable media, and the geometric scales of a finite-element
+computation.
 
 A material group has the name of its constitutive law and the properties of its material.
 The native files evaluate the law at the frequency of a process. The air is the first layer of
@@ -55,6 +56,8 @@ $(TYPEDFIELDS)
 struct FieldModel{T <: Real, P <: LineParametersProblem{T}}
     "Problem of the cables at their placements in the model, with its earth, temperature and frequencies."
     problem::P
+    "Regions of the cables, each at its place in the model, in system order."
+    regions::Vector{Region{T}}
     """
     The groups of regions that share a material. `class` is the class of the material,
     `:conductor`, `:insulator` or `:semicon`. `constitutive` is the name of the constitutive
@@ -132,7 +135,7 @@ struct FieldModel{T <: Real, P <: LineParametersProblem{T}}
     function FieldModel(problem::LineParametersProblem{T}, formulation::FEM) where {T <:
                                                                                     Real}
         system, at = problem.system, problem.system.placements
-        R = [far(design.outer) for design in system.designs]
+        R = [far(boundary(design)) for design in system.designs]
         s = max(1, maximum(1.001R[i] / abs(at[i].y) for i in eachindex(at)),
             maximum(
                 (1.001(R[i] + R[j]) / hypot(at[i].x - at[j].x, at[i].y - at[j].y)
@@ -141,7 +144,8 @@ struct FieldModel{T <: Real, P <: LineParametersProblem{T}}
         placed = s == 1 ? system :
                  typeof(system)(system.id, system.line_length, system.designs,
             [typeof(p)(o + s * (p.x - o), s * p.y, p.φ) for p in at], system.terminals)
-        sources = [convert(Material{T}, region.material) for region in placed.regions]
+        listed = regions(placed)
+        sources = [region.material for region in listed]
         class = map(function (material::Material{<:Real, K}) where {K}
                 return K
             end, sources)
@@ -161,30 +165,27 @@ struct FieldModel{T <: Real, P <: LineParametersProblem{T}}
             found === nothing && push!(materials, group)
             material[r] = something(found, length(materials))
         end
-        terminal = zeros(Int, length(sources))
-        for (t, connected) in enumerate(placed.terminals)
-            terminal[connected.regions] .= t
-        end
-        construction = Union{Strand, Solid}[]
+        # The terminals of the line follow those of its designs, cable by cable.
+        terminal, t = Int[], 0
         for design in placed.designs
-            strand = falses(length(design.regions))
-            for row in design.terminals
-                length(row.regions) > 1 && (strand[row.regions] .= true)
+            owner = IdDict{Region{T}, Int}()
+            for own in terminals(design)
+                t += 1
+                for region in regions(own)
+                    region.material isa CONDUCTOR && (owner[region] = t)
+                end
             end
-            append!(construction, (among ? Strand() : Solid() for among in strand))
+            append!(terminal, get(owner, region, 0) for region in regions(design))
         end
-        layer = fill(false, length(sources))
-        for r in findall(
-            i -> placed.regions[i].shape isa Tubular &&
-                 materials[material[i]].class !== :conductor,
-            eachindex(placed.regions))
-            layer[r] = true
-        end
+        construction = Union{Strand, Solid}[t > 0 && count(==(t), terminal) > 1 ? Strand() :
+                                            Solid() for t in terminal]
+        layer = [region.shape isa Tubular && !(region.material isa CONDUCTOR)
+                 for region in listed]
+        air = [p.y > 0 for p in at]
         return validate(new{T, typeof(problem)}(
             LineParametersProblem{T}(placed, problem.earth, problem.temperature,
                 problem.frequencies),
-            materials, material, terminal, construction, layer, [p.y > 0 for p in at], o,
-            minimum(R)))
+            listed, materials, material, terminal, construction, layer, air, o, minimum(R)))
     end
 end
 
@@ -206,20 +207,16 @@ Check the conductivity of the conductive regions.
 - Throws `DomainError` when a conductive region's conductivity \\[S/m\\] at the reference
   temperature is not finite and positive.
 
-The error contains the index of the cable and the tag of the region.
+The error contains the tag of the region and the label of its terminal.
 """
 function validate(model::FieldModel)
-    offset = 0
-    for (k, design) in enumerate(model.problem.system.designs)
-        for r in eachindex(design.regions)
-            group = model.materials[model.material[offset + r]]
-            if group.class === :conductor && !(isfinite(group.σ) && group.σ > 0)
-                throw(DomainError(group.σ,
-                    "conductive region $(design.regions[r].tag) of cable $k " *
-                    "($(design.id)) must have finite positive conductivity"))
-            end
-        end
-        offset += length(design.regions)
+    for (region, g, t) in zip(model.regions, model.material, model.terminal)
+        (; class, σ) = model.materials[g]
+        class !== :conductor || isfinite(σ) && σ > 0 ||
+            throw(DomainError(σ,
+                "the conductive region $(region.tag) of the terminal " *
+                "$(model.problem.system.terminals[t].label) must have finite positive " *
+                "conductivity"))
     end
     return model
 end

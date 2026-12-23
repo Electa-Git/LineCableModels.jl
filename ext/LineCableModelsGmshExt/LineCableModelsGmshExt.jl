@@ -14,7 +14,7 @@ module LineCableModelsGmshExt
 
 using DocStringExtensions: TYPEDEF, TYPEDFIELDS, TYPEDSIGNATURES
 using Gmsh: Gmsh, gmsh
-using IntervalSets: Interval
+using IntervalSets: Interval, OpenInterval
 using Printf: @sprintf
 using LinearAlgebra: ldiv!
 using OpenBLAS32_jll: OpenBLAS32_jll
@@ -26,7 +26,8 @@ using LineCableModels.Materials: Material
 import LineCableModels.BaseGeometry: direction, draw
 using LineCableModels.DataModel: AbstractShape, Circular, Tubular, Rectangular,
                                  SectorShaped, Elliptic, Polygonal, ArcPolygon, PackedShape,
-                                 PerforatedShape
+                                 PerforatedShape, CONDUCTOR, regions, terminals, boundary
+using LineCableModels.DataModel: Solid as Region
 using LineCableModels.BaseGeometry: Placement, support, far, Segment, Arc, EllipticArc,
                                     Curve, Contour,
                                     turn, perimeter, parallel, centroid,
@@ -81,17 +82,17 @@ formulation.
   [`OVERRIDES`](@ref).
 """
 function defaults(::Type{GmshBackend}, ::Type{<:FEM})
-    return (mesh_size_factor = 1.0,
-        domain_size_factor = 2.0,
-        pml_reflection = 1e-3,
-        max_elements = 10^7,
-        workers = clamp(Sys.CPU_THREADS ÷ 4, 1, 8),
-        solver_threads = 1,
+    return (mesh_size_factor = (default = 1.0, range = OpenInterval(0.0, Inf)),
+        domain_size_factor = (default = 2.0, range = OpenInterval(0.0, Inf)),
+        pml_reflection = (default = 1e-3, range = OpenInterval(0.0, 1.0)),
+        max_elements = (default = 10^7, range = 1:typemax(Int)),
+        workers = (default = clamp(Sys.CPU_THREADS ÷ 4, 1, 8), range = 1:typemax(Int)),
+        solver_threads = (default = 1, range = 1:typemax(Int)),
         keep_run_directory = false,
         trace = false,
-        gmsh_verbosity = 2,
-        getdp_verbosity = 2,
-        overrides = map(entry -> entry.default, OVERRIDES))
+        gmsh_verbosity = (default = 2, range = 0:5),
+        getdp_verbosity = (default = 2, range = 0:5),
+        overrides = OVERRIDES)
 end
 
 """
@@ -120,7 +121,10 @@ formulation without modes and the controls of the loop of the modes.
 """
 function defaults(::Type{GmshBackend}, ::Type{<:FEM{<:Modes.Formula}})
     return merge(defaults(GmshBackend, FEM),
-        (max_evals = 40, rtol = 1e-5, step_rtol = 0.25, max_halvings = 4))
+        (max_evals = (default = 40, range = 1:typemax(Int)),
+            rtol = (default = 1e-5, range = OpenInterval(0.0, Inf)),
+            step_rtol = (default = 0.25, range = OpenInterval(0.0, Inf)),
+            max_halvings = (default = 4, range = 0:typemax(Int))))
 end
 
 """

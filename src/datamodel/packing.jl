@@ -25,7 +25,7 @@ are given.
 function pack(::Type{Circular},
         container::Union{
             Circular, SectorShaped, Elliptic, Rectangular, Polygonal, ArcPolygon},
-        wires::AbstractVector{<:CablePart{<:Real, <:Circular}})
+        wires::AbstractVector{<:Solid{<:Real, <:Circular}})
     T = mapreduce(eltype, promote_type, wires; init = eltype(container))
     outline = map(Base.Fix1(convert, T), container)
     wires = [map(Base.Fix1(convert, T), wire) for wire in wires]
@@ -36,7 +36,7 @@ function pack(::Type{Circular},
     try
         places = fits ? discs : pack(Contour(outline), discs)
         axis = centroid(outline)
-        return [CablePart(wire.tag, shape, wire.material, wire.ℓ,
+        return [Solid(wire.tag, shape, wire.material, wire.ℓ,
                     Pair{Complex{T}, T}[axis => N for (_, N) in wire.helices])
                 for (wire, shape) in zip(wires, places)]
     catch failure
@@ -46,31 +46,31 @@ function pack(::Type{Circular},
     end
 end
 
-pack(::Type{Circular}, ::AbstractShape, wires::AbstractVector{<:CablePart}) = wires
+pack(::Type{Circular}, ::AbstractShape, wires::AbstractVector{<:Solid}) = wires
 
 """
-    Group(tag, container, material, layout, wires)
+    Stranded(tag, container, material, layout, wires)
 
-Return the group of the `wires` of a strand that [`pack`](@ref) places in `container` by
+Return the stranded part of the `wires` that [`pack`](@ref) places in `container` by
 `layout`, in the filler `tag` of `material`. `pack` returns round wires inside a container
 without a bore, or throws: these wires are not tested against the container again. Any
-other wires are tested as those of a group are.
+other wires are tested as the parts of any stranded part are.
 """
-function Group(tag::Symbol,
+function Stranded(tag::Symbol,
         container::Union{
             Circular, SectorShaped, Elliptic, Rectangular, Polygonal, ArcPolygon},
-        material::Material, layout, wires::AbstractVector{<:CablePart{<:Real, <:Circular}})
+        material::Material, layout, wires::AbstractVector{<:Solid{<:Real, <:Circular}})
     placed = pack(layout, container, wires)
     T = promote_type(eltype(first(placed)), eltype(material))
     inside = AbstractCablePart{T}[convert(AbstractCablePart{T}, wire) for wire in placed]
     holes = AbstractShape{T}[boundary(wire) for wire in inside]
     C = container isa AbstractShape{T} ? container : map(Base.Fix1(convert, T), container)
-    return Group{T}(
-        CablePart(tag, PerforatedShape(C, holes), convert(Material{T}, material)), inside)
+    return Stranded{T}(
+        Solid(tag, PerforatedShape(C, holes), convert(Material{T}, material)), inside)
 end
-function Group(tag::Symbol, container::AbstractShape, material::Material, layout,
-        wires::AbstractVector{<:CablePart})
-    return Group(tag, container, material, pack(layout, container, wires))
+function Stranded(tag::Symbol, container::AbstractShape, material::Material, layout,
+        wires::AbstractVector{<:Solid})
+    return Stranded(tag, container, material, pack(layout, container, wires))
 end
 
 """

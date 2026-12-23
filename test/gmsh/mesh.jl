@@ -33,7 +33,7 @@ end
     extension = Base.get_extension(LineCableModels, :LineCableModelsGmshExt)
     options = ComputationOptions(GmshBackend, FEM; workers = 4)
     reference = Dict(REFERENCES)["two_insulated_wires"]
-    R = LineCableModels.BaseGeometry.far(first(reference.system.designs).outer)
+    R = LineCableModels.BaseGeometry.far(boundary(first(reference.system.designs)))
     trefoil = build(CableSystem, fill(first(reference.system.designs), 3),
         [Placement(-R, -1), Placement(R, -1), Placement(0, -1 + sqrt(3) * R)];
         connections = [[:core => 1], [:core => 2], [:core => 3]],
@@ -41,9 +41,9 @@ end
     copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
     bore = Enclosure(
         :duct, LineCableModels.Elliptic(30e-3, 20e-3), Material(:insulator, Inf),
-        [Terminal(:core, CablePart(:core, Circular(0.01), copper))])
+        [Terminal(:core, Solid(:core, Circular(0.01), copper))])
     duct = build(CableDesign, "elliptical-duct-wall", bore,
-        CablePart(:wall, offset(bore, 3e-3), Material(:insulator, Inf, 3)))
+        Solid(:wall, offset(bore, 3e-3), Material(:insulator, Inf, 3)))
     wall = build(CableSystem, [duct], [Placement(0, -1)];
         connections = [[:core => 1]], id = "elliptical-duct-wall", line_length = 1.0)
     problems = [[case => LineParametersProblem(reference.system, reference.earth;
@@ -73,8 +73,8 @@ end
                 @test (report.components, report.holes) == (1, 0)
                 @test all(surface -> surface.minDetJac > 0, values(report.surfaces))
                 for g in eachindex(model.materials)
-                    regions = findall(==(g), model.material)
-                    expected = sum(r -> area(problem.system.regions[r].shape), regions)
+                    expected = sum(i -> area(model.regions[i].shape),
+                        findall(==(g), model.material))
                     group = report.groups[2, extension.TAGS.material_base + g]
                     @test group.measure ≈ expected rtol = tolerance
                 end
@@ -102,7 +102,7 @@ end
             FEM())
         near = system(-R * (1 + 2e-5))
         copyto!(model.problem.system.placements, near.placements)
-        copyto!(model.problem.system.regions, near.regions)
+        copyto!(model.regions, regions(near))
         sample = (; f = 1.0e4, media = reference.earth.layers, Γ = 0.0im, κ = ())
         mktempdir() do folder
             cd(folder) do

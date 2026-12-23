@@ -566,54 +566,6 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Check the controls of the loop of the modes in the options of a computation by a formulation
-with modes. The caps `max_evals` and `max_halvings` are the largest numbers of evaluations
-of the modal matrix in one search and of halvings of one frequency step. The tolerances
-`rtol` and `step_rtol` are relative, of a solved root and of a frequency step. Where no
-``\\Gamma`` is prescribed in the formulation, the method also checks that the formula of its
-slot `modes` applies to the loop by which it is solved (see [`Modes`](@ref)).
-
-# Arguments
-
-- `options`: computation options of the backend, with the controls of the loop.
-- `formulation`: formulation with a formula of [`Modes`](@ref) in its slot `modes`.
-
-# Returns
-
-- `options`, unchanged.
-
-# Errors
-
-- Throws `ArgumentError` for `max_evals` below 1 or `max_halvings` below 0.
-- Throws `ArgumentError` for an `rtol` or a `step_rtol` that is not finite and positive.
-- Throws `DomainError` for a formula other than `:fan2009` in the slot `modes` where no
-  ``\\Gamma`` is prescribed in the formulation.
-"""
-function validate(options::ComputationOptions,
-        formulation::Union{CoaxialFormulation{<:Modes.Formula}, FEM{<:Modes.Formula}})
-    options.max_evals >= 1 || throw(ArgumentError(
-        "max_evals must be at least 1; received $(options.max_evals)"))
-    options.max_halvings >= 0 || throw(ArgumentError(
-        "max_halvings must be at least 0; received $(options.max_halvings)"))
-    isfinite(options.rtol) && options.rtol > 0 || throw(ArgumentError(
-        "rtol must be finite and positive; received $(options.rtol)"))
-    isfinite(options.step_rtol) && options.step_rtol > 0 || throw(ArgumentError(
-        "step_rtol must be finite and positive; received $(options.step_rtol)"))
-    Γx(formulation) === () && validate(formulation.modes, ())
-    return options
-end
-
-"""
-$(TYPEDSIGNATURES)
-
-Return `options` unchanged: a coaxial formulation without modes has no loop of the modes, and
-none of its controls applies.
-"""
-validate(options::ComputationOptions, ::CoaxialFormulation{Tuple{}}) = options
-
-"""
-$(TYPEDSIGNATURES)
-
 Return the line parameters of the problem of `state` with its modes, the last step of
 [`compute`](@ref) on either backend. The slot `modes` of the formulation contains the formula
 by which the modes are continued from one frequency to the next. [`step!`](@ref) computes the

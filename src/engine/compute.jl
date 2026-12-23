@@ -438,14 +438,12 @@ the [`domain`](@ref) of a formula of the formulation.
 
 # Errors
 
-- Throws the errors of [`validate(options, formulation)`](@ref validate) on the controls of
-  the loop of the modes, [`validate(problem, formulation)`](@ref validate),
-  the [`CableData`](@ref) constructor, [`validate(cables, formulation)`](@ref validate) and
+- Throws the errors of [`validate(problem, formulation)`](@ref validate), the
+  [`CableData`](@ref) constructor, [`validate(cables, formulation)`](@ref validate) and
   [`validate(data, formulation, problem)`](@ref validate).
 """
 function init(problem::LineParametersProblem, formulation::CoaxialFormulation,
         options::ComputationOptions{LCMBackend})
-    validate(options, formulation)
     validate(problem, formulation)
     T = typeof(problem.temperature)
     data = CableData(problem.system)

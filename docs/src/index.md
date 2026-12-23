@@ -199,7 +199,7 @@ cable = @design "132kV_1x630Cu" begin
     end
     jacket(below, polyethylene; t = 4.0e-3) # [m]
 end
-r_ex(cable.outer) # [m]
+r_ex(boundary(cable)) # [m]
 ```
 
 ```@example home

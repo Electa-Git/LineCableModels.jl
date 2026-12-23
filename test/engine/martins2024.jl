@@ -97,6 +97,6 @@ using SpecialFunctions: besselk
         @test_throws "treats no pair of a target conductor in the earth and a source in the earth" compute(
             Dict(REFERENCES)["two_bare_wires"], CoaxialFormulation(; slot => :martins2024))
     end
-    @test_throws ArgumentError CoaxialFormulation(
+    @test_throws DomainError CoaxialFormulation(
         earth_impedance = (mixed = :martins2024 => (integral = (rtol = -1.0,),)))
 end

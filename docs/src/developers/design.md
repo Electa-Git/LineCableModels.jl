@@ -139,10 +139,10 @@ A cable is a tree of parts, and each kind of node has one meaning.
 
 | Node | Meaning |
 | --- | --- |
-| `CablePart(tag, shape, material, ℓ, helices)` | one region: one material in one cross-section, named by its tag, with the overlength `ℓ` and the helices of its path, each as `axis => N`: its axis in the frame of the cross-section and its turns per unit length |
-| `Stack(parts...)` | a pile from the inside out, each part around the part inside it. A design is one, and so is a cable that lies apart inside an enclosure |
-| `Group(tag, container, material, parts)` | parts of one kind side by side in a fill region, whose cross-section is the container without the outlines of the parts: the wires of one conductor or the inclusions of one dielectric layer. One material stands for them, and none of them contains a terminal |
-| `Enclosure(tag, container, material, parts)` | cables side by side in a fill region of the same form: the cores inside a common covering, the cables of a pipe or of a duct. Each keeps its conductors and its layers |
+| `Solid(tag, shape, material, ℓ, helices)` | one solid piece, a region: one material in one cross-section, named by its tag, with the overlength `ℓ` and the helices of its path, each as `axis => N`: its axis in the frame of the cross-section and its turns per unit length |
+| `Group(parts...)` | parts around one another, from the inside out. A design is one, and so is each cable inside an enclosure |
+| `Stranded(tag, container, material, parts)` | parts side by side that act as one, in a fill region, whose cross-section is the container without the outlines of the parts: the wires of one conductor or the inclusions of one dielectric layer. One material stands for them, and none of them contains a terminal |
+| `Enclosure(tag, container, material, parts)` | cables side by side, each on its own, in a fill region of the same form: the cores inside a common covering, the cables of a pipe or of a duct. Each keeps its conductors and its layers |
 | `Terminal(name, part)` | every conductive region of `part` belongs to the terminal `name` |
 
 The geometry of a part exists when the part is made. Each function below takes
@@ -156,7 +156,7 @@ is called.
 | `helical(x, lay, r; dir, axis)` | `x` on a helix of a `LayRatio`, a `Pitch` or a `LayAngle` at the radius `r` of its course about `axis`, the origin of its frame by default: each region takes the overlength of the helix and lists the helix |
 | `resolve(at, x)` | `x` at the placement `at`: the cross-sections and the axes of the helices are moved. Each copy that `repeat` returns is one |
 | `pack(layout, container, wires)` | the round wires of a strand inside a container, moved as round wires or pressed by a `PowerDiagram` |
-| `Group(tag, container, material, layout, wires)` | the group of the wires that `pack` places in the container, in its filler |
+| `Stranded(tag, container, material, layout, wires)` | the wires that `pack` places in the container, in its filler |
 | `resolve(at, part)` | the part at a `Placement` in the frame around it |
 
 The material's class determines whether a region conducts. A conductive region lies in a
@@ -167,17 +167,17 @@ connections of the system.
 ### Description
 
 `build(CableDesign, id, parts...)` makes a `CableDesign` from the parts, which are one
-stack. The design stores this tree and its regions from the inside out, with its outline and
-the table of the terminals. The regions and the table are computed in one walk of the tree. A
-row of the table is one `Terminal` node with its conductive regions.
+group. The design stores this tree alone. The functions `regions`, `terminals` and
+`boundary` compute from it the regions from the inside out, the `Terminal` nodes and the
+outline.
 
-The tree has one form for each cable. A stack inside a stack is merged into it. A
+The tree has one form for each cable. A group inside a group is merged into it. A
 terminal contains its conductor alone: its conductive parts that follow one another.
 `Terminal` throws for a part without a conductive region, for a terminal inside another and
-for a stack with a dielectric layer, which lies beside the terminal in the stack of the
-cable. `Group` throws for a part that contains a terminal or an enclosure. The type of a
-part determines how `CableData` reduces it: each part of a stack is a tube, a group is one
-region of its equivalent material, an enclosure keeps its cables, and a terminal is one
+for a group with a dielectric layer, which lies beside the terminal in the group of the
+cable. `Stranded` throws for a part that contains a terminal or an enclosure. The type of a
+part determines how `CableData` reduces it: each part of a group is a tube, a stranded part is
+one region of its equivalent material, an enclosure keeps its cables, and a terminal is one
 conductor.
 
 The fills and the cables inside an enclosure are nodes of the tree. The lay of a region is its
@@ -189,7 +189,7 @@ is the centroid of its tube.
 The design's number type `T` is the promotion of the number types of its cross-sections and
 its materials. An uncertain material promotes `T` to its number type. `build` checks the
 design once, when it makes it. The regions cover the outline without gaps or overlaps. Every
-conductive region belongs to a terminal. `Group` and `Enclosure` check that every region of their parts lies
+conductive region belongs to a terminal. `Stranded` and `Enclosure` check that every region of their parts lies
 inside the container.
 
 ### Equivalence

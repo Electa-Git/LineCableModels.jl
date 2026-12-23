@@ -15,8 +15,12 @@ using LineCableModels.DataModel: SectorShaped
         @test all(
             at -> ForwardDiff.derivative(r -> distance(Tubular(r, 2e-2, at)), 0.01) == 1,
             turns)
-        @test all(at -> isapprox(ForwardDiff.derivative(
-                r -> far(SectorShaped(5e-3, r, 2π / 3, 0, 0, at)), 0.01), 1; rtol = 4eps()),
+        @test all(
+            at -> isapprox(
+                ForwardDiff.derivative(
+                    r -> far(SectorShaped(5e-3, r, 2π / 3, 0, 0, at)), 0.01),
+                1;
+                rtol = 4eps()),
             turns)
     end
 
@@ -58,8 +62,8 @@ using LineCableModels.DataModel: SectorShaped
         solid,
         tube = map((Circular(10e-3), Tubular(ForwardDiff.Dual(0.0, 1.0), 10e-3))) do shape
             design = build(CableDesign, "solid_tube",
-                Terminal(:core, CablePart(:core_metal, shape, copper)),
-                CablePart(:ins, offset(shape, 8e-3), polymer))
+                Terminal(:core, Solid(:core_metal, shape, copper)),
+                Solid(:ins, offset(shape, 8e-3), polymer))
             system = build(CableSystem, [design], [Placement(0.0, -1.0)];
                 connections = [[:core => 1]], id = "solid_tube", line_length = 1000.0)
             return compute(
@@ -89,8 +93,8 @@ using LineCableModels.DataModel: SectorShaped
                 (r + h, 20e-3 + r + h), (r - h, 20e-3 + r - h))) do (radius, x)
                 metal = Circular(radius, Placement(x, 0.0))
                 design = build(CableDesign, "solid_core",
-                    Terminal(:core, CablePart(:core_metal, metal, copper)),
-                    CablePart(:ins, offset(metal, 8e-3), polymer))
+                    Terminal(:core, Solid(:core_metal, metal, copper)),
+                    Solid(:ins, offset(metal, 8e-3), polymer))
                 system = build(CableSystem, [design], [Placement(0.0, -1.0)];
                     connections = [[:core => 1]], id = "solid_core", line_length = 1000.0)
                 return compute(
@@ -111,11 +115,11 @@ using LineCableModels.DataModel: SectorShaped
 
         function wired(fill, wire)
             return Terminal(:core,
-                Group(:fill, Circular(fill), air,
-                    repeat(CablePart(:wire, Circular(wire), copper),
+                Stranded(:fill, Circular(fill), air,
+                    repeat(Solid(:wire, Circular(wire), copper),
                         CircularPattern(6; r = 2.0e-3))))
         end
-        rod(tag, r) = Terminal(tag, CablePart(tag, Circular(r), copper))
+        rod(tag, r) = Terminal(tag, Solid(tag, Circular(r), copper))
         r, w, x = 3.0e-3, 0.9e-3, 10.0e-3
         a, b = Placement(x, 0.0), Placement(-x, 0.0)
         cases = (
@@ -133,7 +137,7 @@ using LineCableModels.DataModel: SectorShaped
                 Enclosure(:filler, Circular(30.0e-3), air,
                     [LineCableModels.resolve(at, part) for (at, part) in components]))
             @test eltype(design) == typeof(δ)
-            @test all(placed -> eltype(placed.shape) == typeof(δ), design.regions)
+            @test all(placed -> eltype(placed.shape) == typeof(δ), regions(design))
             @test LineCableModels.CableData(design) isa LineCableModels.CableData
         end
     end

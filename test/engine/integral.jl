@@ -11,8 +11,6 @@
     # The lift checks the section it builds: two zero tolerances target nothing.
     @test_throws ArgumentError("at least one integration tolerance must be positive") select(
         integrate => :quad, (rtol = 0.0,))
-    untargeted = (method = Val(:quad), rtol = 0.0, atol = 0.0, maxevals = 10^7)
-    @test_throws ArgumentError LineCableModels.validate(untargeted, integrate, Val(:quad))
     # A formula with an integration section has no check of its own: its lift checks it.
     @testset "the integration section of $id" for id in (:carson1926, :pollaczek1926,
         :papadopoulos2010, :wise1934, :wise1948, :xue2018, :martins2026)

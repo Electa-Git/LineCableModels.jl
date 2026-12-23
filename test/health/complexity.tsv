@@ -18,6 +18,7 @@ cognitive	25	Proximity	src/engine/proximity.jl
 cognitive	23	Base.intersect	src/basegeometry/contour.jl
 cognitive	23	compact	src/datamodel/compaction.jl
 cognitive	23	Polygonal	src/datamodel/geometry.jl
+cognitive	22	Base.map	src/map.jl
 cognitive	21	strips!	ext/LineCableModelsGmshExt/geometry.jl
 cognitive	21	pack	src/datamodel/packing.jl
 cognitive	20	dimension	src/basegeometry/parallel.jl
@@ -26,7 +27,6 @@ cognitive	19	build	ext/LineCableModelsGmshExt/geometry.jl
 cognitive	18	pack	src/datamodel/packing.jl
 cognitive	18	modal!	src/engine/earthreturn/martins2026.jl
 cognitive	17	compact	src/datamodel/compaction.jl
-cognitive	17	Base.map	src/map.jl
 cognitive	16	breakpoints!	src/engine/integral.jl
 cognitive	16	Material	src/materials/Materials.jl
 cyclomatic	32	compartments	ext/LineCableModelsGmshExt/geometry.jl
@@ -52,7 +52,6 @@ cyclomatic	14	compact	src/datamodel/compaction.jl
 cyclomatic	14	pack	src/datamodel/packing.jl
 cyclomatic	14	breakpoints!	src/engine/integral.jl
 cyclomatic	13	build	ext/LineCableModelsGmshExt/geometry.jl
-cyclomatic	13	validate	ext/LineCableModelsGmshExt/options.jl
 cyclomatic	13	Base.intersect	src/basegeometry/contour.jl
 cyclomatic	13	zeros_of	src/basegeometry/parallel.jl
 cyclomatic	12	draw	ext/LineCableModelsGmshExt/geometry.jl

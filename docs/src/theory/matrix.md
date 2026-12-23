@@ -167,7 +167,7 @@ the proximity. The option `order` of the
 formulas is the highest order retained.
 
 The members of a cable that has no conductor around them are cables of their own, each with
-its own earth return.
+its own earth return. The filler and the covering around them are not included in ``\mathbf Y``.
 
 ```@meta
 CurrentModule = LineCableModels.Engine

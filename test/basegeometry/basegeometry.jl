@@ -113,19 +113,19 @@ end
         polymer = Material(:insulator, 1.0e14, 2.3)
         air = material(kind = :insulator, rho = Inf)
         strands = helical.(
-            repeat(CablePart(:core_wires, Circular(0.5e-3), copper),
+            repeat(Solid(:core_wires, Circular(0.5e-3), copper),
                 CircularPattern(6; r = 1.0e-3)),
             LayRatio(12), 1.0e-3)
         conductor = Terminal(:core,
-            Group(:core_fill, Circular(1.5e-3), air,
-                [CablePart(:core_centre, Circular(0.5e-3), copper); strands]))
-        main = CablePart(:core_insulation, offset(conductor, 1.0e-3), polymer)
-        member = Stack(conductor, main,
-            Terminal(:screen, CablePart(:core_screen, offset(main, 0.5e-3), copper)))
+            Stranded(:core_fill, Circular(1.5e-3), air,
+                [Solid(:core_centre, Circular(0.5e-3), copper); strands]))
+        main = Solid(:core_insulation, offset(conductor, 1.0e-3), polymer)
+        member = Group(conductor, main,
+            Terminal(:screen, Solid(:core_screen, offset(main, 0.5e-3), copper)))
         design = build(CableDesign, "three_cores",
             Enclosure(:pipe_fill, Circular(6.5e-3), polymer,
                 repeat(member, CircularPattern(3; r = 3.5e-3))))
-        fill = last(design.regions).shape
+        fill = last(regions(design)).shape
         contour = Contour(fill)
         @test first(contour.paths) == first(Contour(fill.outer).paths)
         @test length(contour.paths[2:end]) == 3
@@ -201,7 +201,7 @@ end
     @testset "a circular layer of a reference adds its thickness to the radius inside" begin
         layers = [(name, placed.tag, placed.shape)
                   for (name, problem) in REFERENCES
-                  for placed in problem.system.regions
+                  for placed in regions(problem.system)
                   if placed.shape isa Tubular]
         coaxial = (:core_semicon_inner, :core_insulation, :core_semicon_outer,
             :sheath_copper, :sheath_bedding, :armour_jacket)
@@ -228,10 +228,10 @@ end
         for subject in (only(problem.system.designs), problem.system)
             target = RecordingTarget(Union{Segment, Arc}[])
             result = draw(target, subject)
-            contours = [Contour(placed.shape) for placed in subject.regions]
+            contours = [Contour(placed.shape) for placed in regions(subject)]
             expected = [curve for contour in contours
                         for path in contour.paths for curve in path]
-            @test length(result) == length(subject.regions)
+            @test length(result) == length(regions(subject))
             @test target.curves == expected
             @test length(target.curves) ==
                   sum(sum(length, contour.paths) for contour in contours)

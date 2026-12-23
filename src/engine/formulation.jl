@@ -444,7 +444,9 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Check the problem against each formula of the formulation.
+Check the problem against each formula of the formulation. Where the formulation has modes
+and prescribes no ``\\Gamma``, the method also checks that the formula of its slot `modes`
+applies to the loop by which they are solved (see [`Modes`](@ref)).
 
 # Arguments
 
@@ -464,10 +466,13 @@ Check the problem against each formula of the formulation.
   resistivity.
 - Throws `DomainError` when the factor `1 + α (θ − T0)` of the linear law is not positive
   and finite.
+- Throws `DomainError` for a formula other than `:fan2009` in the slot `modes` where no
+  ``\\Gamma`` is prescribed in the formulation.
 """
 function validate(problem::LineParametersProblem,
         formulation::Union{CoaxialFormulation, FEM})
     map(formula -> validate(problem, formula), formulation.formulas)
+    formulation.modes === () || Γx(formulation) !== () || validate(formulation.modes, ())
     return problem
 end
 
@@ -514,7 +519,7 @@ function domain(problem::LineParametersProblem{T},
         options::FormulationOptions{<:Union{CoaxialFormulation, FEM}}) where {T <: Real}
     N = typeof(nominal(zero(T)))
     (; system, earth, frequencies, temperature) = problem
-    materials = (region.material for region in system.regions)
+    materials = (region.material for design in system.designs for region in regions(design))
     return (
         frequencies = ClosedInterval(nominal(first(frequencies)), nominal(last(frequencies))),
         mu_r_earth = ClosedInterval(extrema(layer -> nominal(layer.mu_r), Base.tail(earth.layers))...),

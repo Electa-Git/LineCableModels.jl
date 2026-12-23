@@ -34,19 +34,19 @@ using LineCableModels.Engine: admittivity, μ₀
         "milliken_solid_segments" => [:segment => 6, :screen => 65, :tape => 24],
         "three_insulated_sectors" => [:neutral_wires => 30])
     @testset "$case" for (case, reference) in REFERENCES
-        regions, groups, layers, expected_layers, air = facts[case]
+        placed, groups, layers, expected_layers, air = facts[case]
         problem = LineParametersProblem(reference.system, reference.earth;
             temperature = reference.temperature,
             frequencies = reference.frequencies[1:10:end])
         model = FieldModel(problem, formulation)
-        @test length(model.material) == length(problem.system.regions) == regions
+        @test length(model.material) == length(model.regions) == placed
         @test model.air == air
         @test length(model.materials) == groups
         @test count(model.layer) == layers
-        @test [region.tag for region in problem.system.regions[findall(model.layer)]] ==
+        @test [region.tag for region in regions(problem.system)[findall(model.layer)]] ==
               expected_layers
         copies = findall(==(Strand()), model.construction)
-        tags = [region.tag for region in problem.system.regions[copies]]
+        tags = [region.tag for region in regions(problem.system)[copies]]
         @test [tag => count(==(tag), tags) for tag in unique(tags)] ==
               get(strands, case, Pair{Symbol, Int}[])
     end
@@ -61,13 +61,13 @@ using LineCableModels.Engine: admittivity, μ₀
         xlpe = Material(:insulator, 1.97e14, 2.3)
         cores = map((:a, :b, :c), tags, (0, 2π / 3, 4π / 3)) do name, tag, θ
             core = Terminal(name,
-                CablePart(tag, Circular(5.0e-3, Placement(18.0e-3 / sqrt(3), 0.0)), aluminium))
+                Solid(tag, Circular(5.0e-3, Placement(18.0e-3 / sqrt(3), 0.0)), aluminium))
             return LineCableModels.resolve(Placement(0.0, 0.0, θ),
-                Stack(core,
-                    CablePart(Symbol(name, :_insulation), offset(core, 2.0e-3), xlpe)))
+                Group(core,
+                    Solid(Symbol(name, :_insulation), offset(core, 2.0e-3), xlpe)))
         end
         bundle = Enclosure(:filler, Circular(20.0e-3), xlpe, collect(cores))
-        pipe = Terminal(:pipe, CablePart(:pipe, offset(bundle, 3.0e-3), steel))
+        pipe = Terminal(:pipe, Solid(:pipe, offset(bundle, 3.0e-3), steel))
         design = build(CableDesign, "pipe", bundle, pipe)
         system = build(CableSystem, [design], [Placement(0.0, -1.0)];
             connections = [[:a => 1, :b => 2, :c => 3, :pipe => 4]], id = "pipe",
@@ -79,7 +79,7 @@ using LineCableModels.Engine: admittivity, μ₀
 
     copper = Material(:conductor, Inf)
     design = build(CableDesign, "wire",
-        Terminal(:core, CablePart(:core_metal, Circular(0.0425), copper)))
+        Terminal(:core, Solid(:core_metal, Circular(0.0425), copper)))
     system = build(CableSystem, [design, design],
         [Placement(0.0, -1.0), Placement(1.0, -1.0)];
         connections = [[:core => 1], [:core => 2]], id = "two_bare_wires", line_length = 1.0)
@@ -89,14 +89,14 @@ using LineCableModels.Engine: admittivity, μ₀
 
     reference = last(first(REFERENCES))
     system = build(CableSystem, reference.system.designs,
-        [Placement(0.0, -far(reference.system.designs[1].outer)),
+        [Placement(0.0, -far(boundary(reference.system.designs[1]))),
             reference.system.placements[2]];
         connections = [[:core => 1], [:core => 2]], id = "two_bare_wires", line_length = 1.0)
     problem = LineParametersProblem(system, reference.earth;
         frequencies = reference.frequencies[1:10:end])
     # The wire that touches the ground surface lies 1e-3 of its radius under it in the model.
     @test first(FieldModel(problem, formulation).problem.system.placements).y ≈
-          -1.001far(reference.system.designs[1].outer) rtol = 1e-12
+          -1.001far(boundary(reference.system.designs[1])) rtol = 1e-12
     # The frequency, the wavenumbers and the equivalent earth of a sample are on the command
     # line of its processes, not in the model data. One model serves every sample of a
     # computation, with or without transverse wavenumbers.
@@ -150,7 +150,7 @@ using LineCableModels.Engine: admittivity, μ₀
                               [medium.ŷ for medium in media]
                         @test gmsh.parser.getNumber("FEMMediumMu") ==
                               [μ₀ * medium.mu_r for medium in media]
-                        for (r, region) in enumerate(problem.system.regions)
+                        for (r, region) in enumerate(regions(problem.system))
                             g = model.material[r]
                             ŷ = complex(only(gmsh.parser.getNumber("MaterialYRe_$g")),
                                 only(gmsh.parser.getNumber("MaterialYIm_$g")))
@@ -168,9 +168,9 @@ using LineCableModels.Engine: admittivity, μ₀
     end
     @testset "a magnetic earth and a scan outside a law warn" begin
         polymer = Material(:insulator, 1.0e14, 2.3; tan_delta = 1.0e-3)
-        metal = CablePart(:core_metal, Circular(0.0425), Material(:conductor, 1.7241e-8))
+        metal = Solid(:core_metal, Circular(0.0425), Material(:conductor, 1.7241e-8))
         design = build(CableDesign, "insulated_wire", Terminal(:core, metal),
-            CablePart(:core_insulation, offset(metal, 1.0e-3), polymer))
+            Solid(:core_insulation, offset(metal, 1.0e-3), polymer))
         system = build(CableSystem, [design, design],
             [Placement(0.0, -1.0), Placement(1.0, -1.0)];
             connections = [[:core => 1], [:core => 2]], id = "two_insulated_wires",

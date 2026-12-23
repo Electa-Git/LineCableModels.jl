@@ -39,24 +39,26 @@ include("../datamodel/shape_gallery.jl")
         data = CableData(design)
         # The data have one region per conductor and per layer, where the design has
         # one per wire.
-        @test length(data.regions) == 8 < length(design.regions)
+        @test length(data.regions) == 8 < length(regions(design))
         for subject in (design, problem.system, data)
             spec = Makie.convert_arguments(Poly, subject)
             polygons = only(spec.args)
-            @test length(polygons) == length(subject.regions)
+            @test length(polygons) == length(regions(subject))
             # The perforated regions come first, then the others, each in the subject's order.
-            drawn = subject.regions[sortperm([!(placed.shape isa
-                                                                PerforatedShape)
-                                                              for placed in subject.regions])]
+            drawn = regions(subject)[sortperm([!(placed.shape isa
+                                                                  PerforatedShape)
+                                                                for placed in
+                                                                    regions(subject)])]
             @test spec.kwargs[:color] ==
                   [Makie.to_color(placed.material) for placed in drawn]
         end
         # In the design, the outermost circle takes 128 chords and a wire max(32, 128√(r/R)).
         # The fill between the wires has no interior left, and an annulus keeps its one hole.
-        R = far(design.outer)
+        R = far(boundary(design))
         polygons = only(Makie.convert_arguments(Poly, design).args)
-        drawn = design.regions[sortperm([!(placed.shape isa PerforatedShape)
-                                                        for placed in design.regions])]
+        drawn = regions(design)[sortperm([!(placed.shape isa
+                                                            PerforatedShape)
+                                                          for placed in regions(design)])]
         tagged = Dict(placed.tag => polygon
         for (placed, polygon) in zip(drawn, polygons))
         @test length(tagged[:armour_jacket].exterior) == 128
@@ -80,8 +82,9 @@ include("../datamodel/shape_gallery.jl")
         if name == "three_cores_steel_pipe")
         design = only(unique(problem.system.designs))
         polygons = only(Makie.convert_arguments(Poly, design).args)
-        drawn = design.regions[sortperm([!(placed.shape isa PerforatedShape)
-                                                        for placed in design.regions])]
+        drawn = regions(design)[sortperm([!(placed.shape isa
+                                                            PerforatedShape)
+                                                          for placed in regions(design)])]
         @test [length(polygon.interiors) for polygon in polygons] ==
               [length(Contour(placed.shape).paths[2:end]) for placed in drawn]
         @test length(first(polygons).interiors) == 3

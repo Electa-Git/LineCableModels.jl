@@ -13,6 +13,7 @@ import ...Commons: defaults, validate
 using ...Commons: FormulationOptions, nominal
 using ..Engine: AbstractFormula, InsulationImpedance, LineParametersProblem
 using ...Materials: Material
+using ...DataModel: regions, terminals
 import ..Engine: domain
 using IntervalSets: (..)
 using SpecialFunctions: besselix, besselkx
@@ -65,16 +66,13 @@ Formula(::Val{ID}; kw...) where {ID} = Formula{ID}(FormulationOptions(Formula{ID
 # A computation refuses a terminal whose conductor regions all have infinite resistivity. Its
 # tube has no conductance, and a material admits an infinite resistivity.
 function validate(problem::LineParametersProblem, formula::Formula)
-    (; designs, regions, terminals) = problem.system
-    for row in terminals
-        materials = (region.material for region in regions[row.regions])
-        rho = [material.rho
-               for material in materials
-               if material isa Material{eltype(problem.system), :conductor}]
-        any(isfinite, rho) && continue
-        design = designs[row.cable]
-        throw(DomainError(rho,
-            "the internal-impedance formula :$(nameof(formula)) computes the surfaces of a tube of finite resistivity; the terminal $(design.terminals[row.terminal].name) of the cable $(design.id) has no region of finite resistivity"))
+    for design in problem.system.designs, terminal in terminals(design)
+
+        rho = [region.material.rho
+               for region in regions(terminal)
+               if region.material isa Material{eltype(problem.system), :conductor}]
+        any(isfinite, rho) || throw(DomainError(rho,
+            "the internal-impedance formula :$(nameof(formula)) computes the surfaces of a tube of finite resistivity; the terminal $(terminal.name) of the cable $(design.id) has no region of finite resistivity"))
     end
     return problem
 end

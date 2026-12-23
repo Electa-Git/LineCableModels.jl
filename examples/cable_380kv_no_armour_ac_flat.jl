@@ -60,25 +60,25 @@ rings = [strand_radius * sqrt(1 + 3k * (k + 1)) for k in 0:6] # [m]
 core_lay = LayRatio(15.0) # core_lay_ratio
 courses = map(1:6) do k
     strip = Rectangular(strand_area / (rings[k + 1] - rings[k]), rings[k + 1] - rings[k])
-    strand = CablePart(Symbol(:core_strands_, k), strip, core_metal)
+    strand = Solid(Symbol(:core_strands_, k), strip, core_metal)
     pattern = CircularPattern(6k, Circular(rings[k]), strip)
     helical.(repeat(strand, pattern), core_lay, pattern.r)
 end
 rings[end] # [m]
 
 # Central wire and strand layers, side by side in the circle of the conductor:
-conductor = Group(:core_fill, Circular(rings[end]), Material(:insulator, Inf),
+conductor = Stranded(:core_fill, Circular(rings[end]), Material(:insulator, Inf),
     [core(core_metal; r = strand_radius, tag = :core_center); courses...])
 
 #=
 ## Cable design
 
 The central wire, declared with the [`core`](@ref) builder, and the strand layers are the
-parts of one [`Group`](@ref), which the [`@terminal`](@ref) block assigns to the core. The
-filler of the group has no area, since the wire and the sectors tile the circle of the
-conductor. The [`screen`](@ref) builder declares the semicon screens and the water-blocking
-layer, the [`sheath`](@ref) builder declares the lead sheath, and the [`jacket`](@ref)
-builder declares the inner polyethylene and the outer jacket.
+parts of one [`Stranded`](@ref), which the [`@terminal`](@ref) block assigns to the core. The
+filler has no area, since the wire and the sectors tile the circle of the conductor. The
+[`screen`](@ref) builder declares the semicon screens and the water-blocking layer, the
+[`sheath`](@ref) builder declares the lead sheath, and the [`jacket`](@ref) builder declares
+the inner polyethylene and the outer jacket.
 =#
 
 # Build the cable design and inspect its outer radius:
@@ -96,7 +96,7 @@ design = @design "cable_380kv_no_armour" begin
     jacket(below, pe; t = 3.0e-3, tag = :sheath_inner_pe) # inner_pe_thickness [m]
     jacket(below, pp; t = 10.0e-3, tag = :sheath_outer_jacket) # jacket_thickness [m]
 end
-r_ex(design.outer) # [m]
+r_ex(boundary(design)) # [m]
 
 #=
 ## Lay parameters of the core
@@ -110,7 +110,7 @@ constant lay ratio, the overlength is the same for all layers.
 # Lay radius, pitch and overlength of each layer, from the lay of its declaration:
 map(1:6) do k
     strand = first(filter(
-        region -> region.tag == Symbol(:core_strands_, k), design.regions))
+        region -> region.tag == Symbol(:core_strands_, k), regions(design)))
     radius = hypot(centroid(strand.shape)...)
     (radius = radius, pitch = pitch(core_lay, radius),
         overlength = overlength(core_lay, radius))

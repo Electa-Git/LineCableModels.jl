@@ -33,7 +33,10 @@ A computation warns outside 40 Hz to 2 MHz [Visacro1987, Pascoalato2021](@cite).
 """
 Formula(::Val{:visacro1987})
 
-defaults(::Type{Formula{:visacro1987}}) = (normalization_frequency = 100.0,)
+function defaults(::Type{Formula{:visacro1987}})
+    (normalization_frequency = (
+        default = 100.0, range = OpenInterval(0.0, Inf)),)
+end
 domain(::Formula{:visacro1987}) = (frequencies = 40.0 .. 2.0e6,)
 
 function (formula::Formula{:visacro1987})(layer::EarthLayer{T}, f::T) where {T <: Real}
@@ -43,27 +46,4 @@ function (formula::Formula{:visacro1987})(layer::EarthLayer{T}, f::T) where {T <
     σ = σ_low * (f / f_0)^convert(T, 0.072)
     ρ = inv(σ)
     return EarthLayer{T}(ρ, ε_r, layer.mu_r, layer.thickness)
-end
-
-"""
-$(TYPEDSIGNATURES)
-
-Check the options of the law.
-
-# Arguments
-
-- `options`: options of `Formula{:visacro1987}`.
-
-# Returns
-
-- `options`, unchanged.
-
-# Errors
-
-- Throws `ArgumentError` for a nonpositive `normalization_frequency`.
-"""
-function validate(options::FormulationOptions{Formula{:visacro1987}})
-    options.normalization_frequency > 0 || throw(ArgumentError(
-        "Visacro–Portela normalization_frequency must be positive [Hz]"))
-    return options
 end

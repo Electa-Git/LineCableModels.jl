@@ -30,13 +30,12 @@ using .DataModel: AbstractShape, AbstractPrimitive, Circular, Tubular, Rectangul
                   SectorShaped, Elliptic, Polygonal, AbstractLayoutPattern,
                   CircularPattern, LinearPattern, LayRatio, Pitch, LayAngle, boundary, r_in,
                   r_ex, placements, overlength, pitch, offset, helical, pack,
-                  PerforatedShape, ArcPolygon, PackedShape, AbstractCablePart, CablePart,
-                  Stack,
-                  Terminal, Group, Enclosure, PowerDiagram, CableDesign, CableSystem,
-                  CableData,
-                  @design, @terminal, @at, @system, @duct, @trefoil, @flat, core, solid,
-                  filler, insulation, screen, sheath, bedding, jacket, stranded, rope,
-                  wires, tape, cores, duct, trefoil, flat
+                  PerforatedShape, ArcPolygon, PackedShape, AbstractCablePart, Solid,
+                  Group, Stranded, Enclosure, Terminal, PowerDiagram, CableDesign,
+                  CableSystem, CableData, regions, terminals,
+                  @design, @terminal, @at, @system, @duct, @trefoil, @flat, solid, shell,
+                  core, filler, insulation, screen, sheath, bedding, jacket, stranded,
+                  rope, wires, tape, cores, duct, trefoil, flat
 using .Engine: ε₀, μ₀, AbstractFormula, admittivity, domain,
                impedance!, potential!, evaluate!, initialize_buffers,
                LineParametersProblem, CoaxialFormulation, FEM, LCMBackend,
@@ -55,12 +54,11 @@ export Placement, AbstractShape, AbstractPrimitive, Circular, Tubular, Rectangul
 export AbstractLayoutPattern, CircularPattern, LinearPattern, LayRatio, Pitch, LayAngle
 export area, perimeter, centroid, support, distance, far, boundary, r_in, r_ex, placements,
        overlength, pitch, offset, helical, pack
-export AbstractCablePart, CablePart, Stack, Terminal, Group, Enclosure, PowerDiagram,
-       CableDesign,
-       CableSystem, CableData, build
-export @design, @terminal, @at, @system, @duct, @trefoil, @flat, core, solid, filler,
-       insulation, screen,
-       sheath, bedding, jacket, stranded, rope, wires, tape, cores, duct, trefoil, flat
+export AbstractCablePart, Solid, Group, Stranded, Enclosure, Terminal, PowerDiagram,
+       CableDesign, CableSystem, CableData, regions, terminals, build
+export @design, @terminal, @at, @system, @duct, @trefoil, @flat
+export solid, shell, core, filler, insulation, screen, sheath, bedding, jacket, stranded,
+       rope, wires, tape, cores, duct, trefoil, flat
 public Commons, Materials, Earth, DataModel, validate, resolve, PerforatedShape, ArcPolygon,
        PackedShape
 public istangent

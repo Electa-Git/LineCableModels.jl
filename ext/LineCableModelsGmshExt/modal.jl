@@ -31,7 +31,6 @@ the loop is one sample on the run directory of the computation. For any number t
 """
 function compute(::GmshBackend, problem::LineParametersProblem,
         formulation::FEM{<:Modes.Formula}, options::ComputationOptions{GmshBackend})
-    validate(options, formulation)
     mapped = map(x -> Float64(nominal(x)), problem)
     validate(mapped, formulation)
     validate(domain(mapped, formulation.options), formulation)

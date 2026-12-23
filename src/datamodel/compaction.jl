@@ -33,7 +33,7 @@ container and the wires promote.
 function pack(::PowerDiagram,
         container::Union{
             Circular, SectorShaped, Elliptic, Rectangular, Polygonal, ArcPolygon},
-        wires::AbstractVector{<:CablePart{<:Real, <:Circular}})
+        wires::AbstractVector{<:Solid{<:Real, <:Circular}})
     T = mapreduce(eltype, promote_type, wires; init = eltype(container))
     outline = Contour(map(Base.Fix1(convert, T), container))
     wires = [map(Base.Fix1(convert, T), wire) for wire in wires]
@@ -47,7 +47,7 @@ function pack(::PowerDiagram,
     try
         pressed = compact(PowerDiagram(), outline, discs)
         axis = centroid(outline)
-        return [CablePart{T}(wire.tag,
+        return [Solid{T}(wire.tag,
                     PackedShape{T}(shape.outer,
                         Circular(wire.shape.r, Placement(centroid(shape)::Complex{T}))),
                     wire.material, wire.ℓ, [axis => N for (_, N) in wire.helices])
@@ -58,7 +58,7 @@ function pack(::PowerDiagram,
     end
 end
 
-function pack(::PowerDiagram, container::AbstractShape, wires::AbstractVector{<:CablePart})
+function pack(::PowerDiagram, container::AbstractShape, wires::AbstractVector{<:Solid})
     throw(ArgumentError(
         "a compaction presses round wires into a circle, a sector, an ellipse, a rectangle, " *
         "a polygon or an arc polygon; it has $(length(wires)) regions of the types " *

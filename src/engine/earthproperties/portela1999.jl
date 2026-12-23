@@ -37,7 +37,9 @@ A computation warns outside 100 Hz to 2 MHz [Portela1999, Pascoalato2022](@cite)
 """
 Formula(::Val{:portela1999})
 
-defaults(::Type{Formula{:portela1999}}) = (beta = 0.1, exponent = 0.72)
+function defaults(::Type{Formula{:portela1999}})
+    (beta = 0.1, exponent = (default = 0.72, range = Interval{:closed, :open}(0.0, 1.0)))
+end
 domain(::Formula{:portela1999}) = (frequencies = 100.0 .. 2.0e6,)
 
 function (formula::Formula{:portela1999})(layer::EarthLayer{T}, f::T) where {T <: Real}
@@ -50,29 +52,4 @@ function (formula::Formula{:portela1999})(layer::EarthLayer{T}, f::T) where {T <
           ω^(α - one(T)) / convert(T, ε₀)
     ρ = inv(σ)
     return EarthLayer{T}(ρ, ε_r, layer.mu_r, layer.thickness)
-end
-
-"""
-$(TYPEDSIGNATURES)
-
-Check the options of the law.
-
-# Arguments
-
-- `options`: options of `Formula{:portela1999}`.
-
-# Returns
-
-- `options`, unchanged.
-
-# Errors
-
-- Throws `ArgumentError` for an odd integer exponent.
-"""
-function validate(options::FormulationOptions{Formula{:portela1999}})
-    exponent = options.exponent
-    isinteger(exponent) && isodd(exponent) &&
-        throw(ArgumentError(
-            "Portela exponent must not be an odd integer (tangent pole)"))
-    return options
 end

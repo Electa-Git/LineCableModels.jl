@@ -55,7 +55,7 @@ design = @design "xlpe_18_30kv_1x630al" begin
     end
     jacket(below, polyethylene; t = 2.5e-3, tag = :jacket) # [m]
 end
-r_ex(design.outer) # [m]
+r_ex(boundary(design)) # [m]
 
 #=
 ## Trefoil formation
@@ -69,7 +69,7 @@ the two lower cables lie at 1 m depth.
 =#
 
 # Touching cables, the lower two at 1 m depth:
-spacing = 2r_ex(design.outer) # [m]
+spacing = 2r_ex(boundary(design)) # [m]
 placements = trefoil(design; spacing, at = Placement(0.0, -1.0 + spacing / (2sqrt(3)))) # [m]
 
 #=

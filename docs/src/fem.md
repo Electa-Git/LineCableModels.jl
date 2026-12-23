@@ -740,8 +740,8 @@ options. With modes and `trace = true`, the field `trace` of the record stores t
 the loop by mode and frequency: `relative_step`, `evaluations`, `halvings` and `accepted`.
 
 The factors must be finite and positive, and `workers` and `solver_threads` must be at
-least 1. Each native control must lie inside its range. Otherwise, `validate` throws an
-`ArgumentError`. The native controls accepted by `overrides` are:
+least 1. Each native control must lie inside its range. A value outside its range throws a
+`DomainError`. The native controls accepted by `overrides` are:
 
 ```@docs
 Main.GmshExt.OVERRIDES
@@ -793,7 +793,7 @@ Build the system and compute its line parameters:
 using LineCableModels, Gmsh
 copper = Material(:conductor, 1.7241e-8, 1, 0.999994, 20, 0.00393) # [Ω·m], [°C], [1/°C]
 wire = build(CableDesign, "bare_wire",
-    Terminal(:core, CablePart(:core_metal, Circular(0.0425), copper))) # [m]
+    Terminal(:core, Solid(:core_metal, Circular(0.0425), copper))) # [m]
 system = build(CableSystem, [wire, wire], [Placement(0.0, -1.0), Placement(1.0, -1.0)];
     connections = [[:core => 1], [:core => 2]], id = "two_bare_wires", line_length = 1.0)
 frequencies = (10.0 .^ range(-1, 7; length = 101))[[1, 51, 101]] # [Hz]

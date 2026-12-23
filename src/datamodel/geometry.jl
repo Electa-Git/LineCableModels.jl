@@ -557,7 +557,7 @@ end
 Return the outline of `shape`. A shape with no hole is its own outline. The outline of an
 annulus is the circle of its outer radius. The outline of a [`PerforatedShape`](@ref) is the
 outline of its outer cross-section. The next part is resolved against the outline, and the
-outline is removed from the fill of a group or an enclosure.
+outline is removed from the fill of a stranded part or an enclosure.
 """
 function boundary end
 

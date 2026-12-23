@@ -1,19 +1,19 @@
 # A design and each of its parts print as a tree: one line for a node, and its parts
 # below it. The data of a cable print as their regions below their name.
 
-children(design::CableDesign) = design.tree.items
+children(design::CableDesign) = design.tree.parts
 children(data::CableData) = [data.members; data.regions]
-children(stack::Stack) = stack.items
+children(group::Group) = group.parts
 children(node::Terminal) = (node.part,)
-children(::CablePart) = ()
+children(::Solid) = ()
 
-# The parts of a group print in their order. Consecutive regions whose lines are equal but
+# The parts in a filler print in their order. Consecutive regions whose lines are equal but
 # for the place of their cross-section, the wires of a course, print as one line: their
 # count before the line of the first.
-function children(node::Union{Group, Enclosure})
+function children(node::Union{Stranded, Enclosure})
     rows, lines = Any[], String[]
     for part in node.parts
-        line = part isa CablePart ?
+        line = part isa Solid ?
                sprint(printnode, part; context = (:compact => true, :place => false)) : ""
         if !isempty(line) && !isempty(lines) && line == last(lines)
             row = last(rows)
@@ -25,8 +25,8 @@ function children(node::Union{Group, Enclosure})
     end
     return rows
 end
-children(::Pair{Int, <:CablePart}) = ()
-function printnode(io::IO, row::Pair{Int, <:CablePart})
+children(::Pair{Int, <:Solid}) = ()
+function printnode(io::IO, row::Pair{Int, <:Solid})
     print(io, row.first, " × ")
     return printnode(io, row.second)
 end
@@ -35,14 +35,14 @@ printnode(io::IO, design::CableDesign) = print(io, "CableDesign \"", design.id, 
 function printnode(io::IO, data::CableData)
     return print(io, "CableData \"", data.id, "\"")
 end
-printnode(io::IO, ::Stack) = print(io, "Stack")
+printnode(io::IO, ::Group) = print(io, "Group")
 printnode(io::IO, terminal::Terminal) = print(io, "Terminal :", terminal.name)
-printnode(io::IO, node::Group) = printnode(io, node.fill, "Group")
+printnode(io::IO, node::Stranded) = printnode(io, node.fill, "Stranded")
 printnode(io::IO, node::Enclosure) = printnode(io, node.fill, "Enclosure")
 
 # The line of a region gives its tag, its cross-section and its material after the word of
 # its node, then its overlength and its turns per unit length where it lies on a helix.
-function printnode(io::IO, part::CablePart, node::String = "CablePart")
+function printnode(io::IO, part::Solid, node::String = "Solid")
     print(io, node, "  :", part.tag, "  ")
     printnode(io, part.shape)
     print(io, "  ")

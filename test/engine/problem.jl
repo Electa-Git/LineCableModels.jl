@@ -1,7 +1,7 @@
 @testset "Engine problems" begin
     copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
     wire = build(CableDesign, "bare_wire",
-        Terminal(:core, CablePart(:core_metal, Circular(0.0425), copper)))
+        Terminal(:core, Solid(:core_metal, Circular(0.0425), copper)))
     earth = homogeneous(rho = 100, eps_r = 10)
     system = build(CableSystem, [wire, wire], [Placement(0.0, -1.0), Placement(1.0, -1.0)];
         connections = [[:core => 1], [:core => 2]], id = "two_wires", line_length = 1.0)
@@ -18,16 +18,7 @@
         @test mapped.temperature == problem.temperature
         @test mapped.frequencies == problem.frequencies
         @test mapped.earth.layers == problem.earth.layers
-        for name in (:id, :line_length, :placements, :regions, :terminals)
-            @test getfield(mapped.system, name) == getfield(problem.system, name)
-        end
-        @test length(mapped.system.designs) == length(problem.system.designs)
-        for (actual, expected) in zip(mapped.system.designs, problem.system.designs)
-            @test actual.tree.items == expected.tree.items
-            for name in (:id, :regions, :outer, :terminals)
-                @test getfield(actual, name) == getfield(expected, name)
-            end
-        end
+        @test mapped.system == problem.system
     end
 
     @testset "a problem mapped to Float32 takes Float64, as a declared one" begin
@@ -64,7 +55,7 @@
         # The outer radius of 42.5 mm of metal and 1 mm of insulation is 43.5 mm plus one unit
         # in the last place.
         insulated = first(Dict(REFERENCES)["two_insulated_wires"].system.designs)
-        @test far(insulated.outer) > 0.0435
+        @test far(boundary(insulated)) > 0.0435
         rounded = build(CableSystem, [insulated], [Placement(0.0, -0.0435)];
             connections = [[:core => 1]], id = "rounded", line_length = 1.0)
         @test LineParametersProblem(rounded, earth; frequencies = [50.0]).system === rounded

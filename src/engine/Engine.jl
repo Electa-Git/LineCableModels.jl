@@ -19,10 +19,10 @@ using ..Commons: AbstractFormulation, AbstractBackend, FormulationOptions,
 using ..Materials: Material
 using ..Earth: EarthLayer, EarthModel
 using ..BaseGeometry: Placement, far, istangent, centroid
-using ..DataModel: CableSystem, Circular, CableData, CONDUCTOR,
-                   solenoid_correction
+using ..DataModel: CableSystem, Circular, CableData, CONDUCTOR, regions, terminals,
+                   boundary, solenoid_correction
 using FastLapackInterface: EigenWs
-using IntervalSets: ClosedInterval
+using IntervalSets: ClosedInterval, Interval, OpenInterval
 using LinearAlgebra: BlasFloat, BlasInt, Diagonal, Eigen, I, LAPACK, LU,
                      SingularException, checksquare, dot, eigen,
                      ldiv!, lu!, mul!, norm

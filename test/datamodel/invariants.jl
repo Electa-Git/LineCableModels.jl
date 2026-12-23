@@ -1,4 +1,4 @@
-using LineCableModels: CableData, CablePart
+using LineCableModels: CableData, Solid
 using LineCableModels.DataModel: CONDUCTOR, PerforatedShape
 
 # `DESIGNS`, of `runtests.jl`, lists each design that the tests before this file built. A
@@ -29,25 +29,25 @@ using LineCableModels.DataModel: CONDUCTOR, PerforatedShape
         @test [design.id
                for (design, data) in built
                if !isapprox(sum(placed -> area(placed.shape), regions(data)),
-            area(design.outer); rtol = sqrt(eps(float(area(design.outer)))))] ==
+            area(boundary(design)); rtol = sqrt(eps(float(area(boundary(design))))))] ==
               String[]
     end
 
     @testset "The conductors of the data are the terminals of its design, in their order" begin
         @test [design.id
                for (design, data) in built
-               if length(conductors(data)) != length(design.terminals) ||
+               if length(conductors(data)) != length(terminals(design)) ||
                   [placed.tag
                    for placed in regions(data)
                    if placed.material isa CONDUCTOR] !=
-                  [row.name for row in design.terminals]] == String[]
+                  [t.name for t in terminals(design)]] == String[]
     end
 
     @testset "A region that the data keep is a region of its design, with its cross-section and its material" begin
         # The dielectric regions of each cable of the data follow the regions of its design in
         # their order. Each is a region of the design with its tag, its cross-section and its
-        # material. A dielectric group gives instead one region, in the outline of the fill
-        # of the group.
+        # material. A stranded dielectric gives instead one region, in the outline of its
+        # fill.
         violating = String[]
         for (design, data) in built, cable in nodes(data)
 
@@ -60,7 +60,7 @@ using LineCableModels.DataModel: CONDUCTOR, PerforatedShape
                                region.material == placed.material ||
                                region.shape isa PerforatedShape &&
                                region.shape.outer == placed.shape),
-                    design.regions, k + 1)
+                    regions(design), k + 1)
                 k === nothing || continue
                 push!(violating, design.id)
                 break
@@ -88,12 +88,13 @@ using LineCableModels.DataModel: CONDUCTOR, PerforatedShape
         for design in designs
             try
                 mapped = map(float, design)
-                visited = CablePart[]
+                visited = Solid[]
                 foreach(placed -> push!(visited, placed), design.tree)
                 eltype(mapped) == eltype(design) && mapped.tree == design.tree &&
-                    mapped.regions == design.regions && mapped.outer == design.outer &&
-                    mapped.terminals == design.terminals &&
-                    visited == design.regions && continue
+                    regions(mapped) == regions(design) &&
+                    boundary(mapped) == boundary(design) &&
+                    terminals(mapped) == terminals(design) &&
+                    visited == regions(design) && continue
             catch
             end
             push!(violating, design.id)

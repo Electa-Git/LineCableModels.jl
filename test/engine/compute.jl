@@ -20,11 +20,11 @@ end
     Engine = LineCableModels.Engine
     copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
     polymer = Material(:insulator, 1.0e14, 2.3)
-    core = Terminal(:core, CablePart(:core_metal, Circular(10e-3), copper))
-    sheath = Terminal(:sheath, CablePart(:sheath_copper, Tubular(20e-3, 21e-3), copper))
+    core = Terminal(:core, Solid(:core_metal, Circular(10e-3), copper))
+    sheath = Terminal(:sheath, Solid(:sheath_copper, Tubular(20e-3, 21e-3), copper))
     design = build(CableDesign, "coaxial", core,
-        CablePart(:core_insulation, offset(core, 10e-3), polymer), sheath,
-        CablePart(:sheath_jacket, offset(sheath, 3e-3), polymer))
+        Solid(:core_insulation, offset(core, 10e-3), polymer), sheath,
+        Solid(:sheath_jacket, offset(sheath, 3e-3), polymer))
     system = build(CableSystem, [design, design],
         [Placement(0.0, -1.0), Placement(1.0, -1.0)];
         connections = [[:core => 1, :sheath => 0], [:core => 1, :sheath => 2]],
@@ -157,7 +157,7 @@ end
         script = "using LineCableModels; " *
                  "copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393); " *
                  "wire = build(CableDesign, \"wire\", " *
-                 "Terminal(:core, CablePart(:core_metal, Circular(0.01), copper))); " *
+                 "Terminal(:core, Solid(:core_metal, Circular(0.01), copper))); " *
                  "system = build(CableSystem, [wire], [Placement(0.0, 10.0)]; " *
                  "connections = [[:core => 1]], id = \"wire\", line_length = 1.0); " *
                  "problem = LineParametersProblem(system, homogeneous(rho = 100.0); " *
@@ -410,12 +410,12 @@ end
     copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
     polymer = Material(:insulator, 1.0e14, 2.3)
     wire = build(CableDesign, "cable",
-        Terminal(:core, CablePart(:core_metal, Circular(0.01), copper)))
-    core = Terminal(:core, CablePart(:core_metal, Circular(5.0e-3), copper))
-    sheath = Terminal(:sheath, CablePart(:sheath_copper, Tubular(10.0e-3, 20.0e-3), copper))
+        Terminal(:core, Solid(:core_metal, Circular(0.01), copper)))
+    core = Terminal(:core, Solid(:core_metal, Circular(5.0e-3), copper))
+    sheath = Terminal(:sheath, Solid(:sheath_copper, Tubular(10.0e-3, 20.0e-3), copper))
     tube = build(CableDesign, "coaxial", core,
-        CablePart(:core_insulation, offset(core, 5.0e-3), polymer), sheath,
-        CablePart(:sheath_jacket, offset(sheath, 3.0e-3), polymer))
+        Solid(:core_insulation, offset(core, 5.0e-3), polymer), sheath,
+        Solid(:sheath_jacket, offset(sheath, 3.0e-3), polymer))
     wires = [[:core => 1], [:core => 2]]
     sheathed = [[:core => 1, :sheath => 0], [:core => 2, :sheath => 0]]
 
@@ -464,7 +464,7 @@ end
             (first(problem.frequencies), last(problem.frequencies)))
         @test isapprox(minimum(presented), m_low * input.cables[1].radius; rtol = 1.0e-12)
         @test isapprox(maximum(presented), m_high * input.cables[1].radius; rtol = 1.0e-12)
-        radius = LineCableModels.far(first(problem.system.designs).outer)
+        radius = LineCableModels.far(boundary(first(problem.system.designs)))
         @test minimum(presented) < m_low * radius
         @test maximum(presented) < m_high * radius
     end

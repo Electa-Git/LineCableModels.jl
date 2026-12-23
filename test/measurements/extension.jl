@@ -23,9 +23,9 @@ using SpecialFunctions: besselix, besselkx, besseljx, besselk
     @testset "two strips of equal and independent widths have independent radii" begin
         copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
         air = Material(:insulator, Inf)
-        strip(x, w) = CablePart(:strip, Rectangular(w, 1.0e-3, Placement(x, 0.0)), copper)
+        strip(x, w) = Solid(:strip, Rectangular(w, 1.0e-3, Placement(x, 0.0)), copper)
         function spread(a, b)
-            pair = Group(:fill, Circular(5.0e-3), air, [
+            pair = Stranded(:fill, Circular(5.0e-3), air, [
                 strip(-2.0e-3, a), strip(2.0e-3, b)])
             one, other = LineCableModels.DataModel.strands(pair)
             return Measurements.uncertainty(one.g - other.g)
@@ -55,11 +55,11 @@ using SpecialFunctions: besselix, besselkx, besseljx, besselk
 
         function wired(fill, wire)
             return Terminal(:core,
-                Group(:fill, Circular(fill), air,
-                    repeat(CablePart(:wire, Circular(wire), copper),
+                Stranded(:fill, Circular(fill), air,
+                    repeat(Solid(:wire, Circular(wire), copper),
                         CircularPattern(6; r = 2.0e-3))))
         end
-        rod(tag, r) = Terminal(tag, CablePart(tag, Circular(r), copper))
+        rod(tag, r) = Terminal(tag, Solid(tag, Circular(r), copper))
         r, w, x = 3.0e-3, 0.9e-3, 10.0e-3
         a, b = Placement(x, 0.0), Placement(-x, 0.0)
         cases = (
@@ -77,7 +77,7 @@ using SpecialFunctions: besselix, besselkx, besseljx, besselk
                 Enclosure(:filler, Circular(30.0e-3), air,
                     [LineCableModels.resolve(at, part) for (at, part) in components]))
             @test eltype(design) == typeof(δ)
-            @test all(placed -> eltype(placed.shape) == typeof(δ), design.regions)
+            @test all(placed -> eltype(placed.shape) == typeof(δ), regions(design))
             @test LineCableModels.CableData(design) isa LineCableModels.CableData
         end
     end
@@ -116,13 +116,13 @@ using SpecialFunctions: besselix, besselkx, besseljx, besselk
 
     copper = Material(:conductor, 1.7241e-8 ± 1.7241e-10, 1, 1, 20, 0.00393)
     design = build(CableDesign, "bare_wire",
-        Terminal(:core, CablePart(:core_metal, Circular(0.0425), copper)))
+        Terminal(:core, Solid(:core_metal, Circular(0.0425), copper)))
     @test eltype(design) === Measurement{Float64}
 
     reference = last(first(REFERENCES))
     copper = Material(:conductor, 1.7241e-8, 1, 0.999994, 20, 0.00393)
     wire = build(CableDesign, "bare_wire",
-        Terminal(:core, CablePart(:core_metal, Circular(0.0425 ± 1e-4), copper)))
+        Terminal(:core, Solid(:core_metal, Circular(0.0425 ± 1e-4), copper)))
     system = build(CableSystem, [wire, wire],
         [Placement(0.0, -1.0), Placement(1.0, -1.0)];
         connections = [[:core => 1], [:core => 2]], id = "two_bare_wires", line_length = 1.0)
@@ -134,16 +134,7 @@ using SpecialFunctions: besselix, besselkx, besseljx, besselk
     @test mapped.temperature == deterministic.temperature
     @test mapped.frequencies == deterministic.frequencies
     @test mapped.earth.layers == deterministic.earth.layers
-    for name in (:id, :line_length, :placements, :regions, :terminals)
-        @test getfield(mapped.system, name) == getfield(deterministic.system, name)
-    end
-    @test length(mapped.system.designs) == length(deterministic.system.designs)
-    for (actual, expected) in zip(mapped.system.designs, deterministic.system.designs)
-        @test actual.tree.items == expected.tree.items
-        for name in (:id, :regions, :outer, :terminals)
-            @test getfield(actual, name) == getfield(expected, name)
-        end
-    end
+    @test mapped.system == deterministic.system
 
     reference = last(REFERENCES[2])
     problem = LineParametersProblem(reference.system, homogeneous(rho = 0.1 ± 0.01);

@@ -346,7 +346,7 @@ function integrate(integral::SommerfeldIntegral, ::Val{:quad}, section::NamedTup
                 weight = (exp(exponent - (H + im * y) * λ + g) +
                           exp(exponent - (H - im * y) * λ + g)) / 2
                 mean = if iszero(abs(nominal(weight))) ||
-                              !(haskey(term, :r) || haskey(term, :Δr))
+                          !(haskey(term, :r) || haskey(term, :Δr))
                     one(weight)
                 elseif !haskey(term, :Δr)
                     besseljx(0, z)
@@ -426,43 +426,15 @@ Return the declared controls of adaptive Gauss–Kronrod quadrature.
 - `maxevals`: evaluation limit, `10^7`.
 """
 function defaults(::typeof(integrate), ::Val{:quad})
-    return (method = :quad, rtol = 1e-8, atol = 0.0, maxevals = 10^7)
+    return (method = :quad,
+        rtol = (default = 1e-8, range = Interval{:closed, :open}(0.0, Inf)),
+        atol = (default = 0.0, range = Interval{:closed, :open}(0.0, Inf)),
+        maxevals = (default = 10^7, range = 1:typemax(Int)))
 end
 
 # A method without a tag of its own has no section.
 function defaults(::typeof(integrate), ::Val{M}) where {M}
     throw(ArgumentError("unknown integration method :$M; the methods are (:quad,)"))
-end
-
-"""
-$(TYPEDSIGNATURES)
-
-Check the quadrature controls before an integral evaluation.
-
-# Arguments
-
-- `section`: integration controls.
-- `integrate`: function that uses the controls.
-- `Val(:quad)`: adaptive quadrature method tag.
-
-# Returns
-
-- `section`, unchanged.
-
-# Errors
-
-- Throws `ArgumentError` for a negative or nonfinite tolerance, two zero tolerances, or a
-  nonpositive evaluation limit.
-"""
-function validate(section::NamedTuple, ::typeof(integrate), ::Val{:quad})
-    isfinite(section.rtol) && section.rtol >= 0 ||
-        throw(ArgumentError("rtol must be finite and nonnegative"))
-    isfinite(section.atol) && section.atol >= 0 ||
-        throw(ArgumentError("atol must be finite and nonnegative"))
-    section.rtol > 0 || section.atol > 0 ||
-        throw(ArgumentError("at least one integration tolerance must be positive"))
-    section.maxevals > 0 || throw(ArgumentError("maxevals must be positive"))
-    return section
 end
 
 """
@@ -511,13 +483,15 @@ method identifier with a `Val` tag, and check the section for its method.
 # Errors
 
 - Throws `ArgumentError` for an unknown method or an unknown control key.
-- Throws `ArgumentError` for a negative or nonfinite tolerance, two zero tolerances, or a
-  nonpositive evaluation limit.
+- Throws `ArgumentError` for two zero tolerances.
+- Throws `DomainError` for a control outside its range.
 """
 function select(default::Pair{typeof(integrate), Symbol}, given::NamedTuple)
     tag = Val(merge((method = last(default),), given).method)
     section = merge(select(defaults(integrate, tag), given), (method = tag,))
-    return validate(section, integrate, tag)
+    section.rtol > 0 || section.atol > 0 ||
+        throw(ArgumentError("at least one integration tolerance must be positive"))
+    return section
 end
 
 # The declared default stands for a section that the user did not give.

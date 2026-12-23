@@ -37,13 +37,12 @@ module LineCableModelsMakieExt
 using DocStringExtensions: TYPEDSIGNATURES
 using Makie: Makie, Poly, Axis, PlotSpec
 using GeometryBasics: Point2d, Polygon
-using AbstractTrees: PostOrderDFS
 using LineCableModels.Commons: nominal
 using LineCableModels.Materials: Material
 import LineCableModels.BaseGeometry: draw
 using LineCableModels.BaseGeometry: Segment, Arc, EllipticArc, Curve, Contour, turn, far
-using LineCableModels.DataModel: AbstractShape, PerforatedShape, CablePart, CableDesign,
-                                 CableSystem, CableData
+using LineCableModels.DataModel: AbstractShape, PerforatedShape, Solid, CableDesign,
+                                 CableSystem, CableData, regions, boundary
 
 """
 $(TYPEDSIGNATURES)
@@ -179,7 +178,7 @@ Return `Poly`, the plot type of a contour, an `AbstractShape`, a placed region, 
 design, the data of a cable and a cable system. `plot(subject)` draws filled polygons.
 """
 function Makie.plottype(::Union{
-        Contour, AbstractShape, CablePart, CableDesign, CableSystem, CableData})
+        Contour, AbstractShape, Solid, CableDesign, CableSystem, CableData})
     return Poly
 end
 
@@ -200,7 +199,7 @@ Return the `PlotSpec` of the placed region `placed`. Its polygon is computed by 
 has the color of the region's material. The stroke is black, of width 0.5. Coordinates are
 in \\[m\\].
 """
-function Makie.convert_arguments(P::Type{<:Poly}, placed::CablePart)
+function Makie.convert_arguments(P::Type{<:Poly}, placed::Solid)
     return PlotSpec(:Poly, draw(P, placed); color = placed.material,
         strokecolor = :black, strokewidth = 0.5)
 end
@@ -214,7 +213,7 @@ others, each in the order of `regions`. Each polygon has the color of its region
 material. The strokes are black, of width 0.5. Coordinates are in \\[m\\].
 """
 function Makie.convert_arguments(
-        P::Type{<:Poly}, regions::AbstractVector{<:CablePart}, R::Real)
+        P::Type{<:Poly}, regions::AbstractVector{<:Solid}, R::Real)
     shapes = [placed.shape for placed in regions]
     perforated = findall(placed -> placed.shape isa PerforatedShape, regions)
     order = [perforated; setdiff(eachindex(regions), perforated)]
@@ -227,10 +226,10 @@ end
 $(TYPEDSIGNATURES)
 
 Return the `PlotSpec` of the regions of `design`, from `convert_arguments` of its placed
-regions. The extent is the far distance of `design.outer` \\[m\\].
+regions. The extent is the far distance of its outline \\[m\\].
 """
 function Makie.convert_arguments(P::Type{<:Poly}, design::CableDesign)
-    return Makie.convert_arguments(P, design.regions, nominal(far(design.outer)))
+    return Makie.convert_arguments(P, regions(design), nominal(far(boundary(design))))
 end
 
 """
@@ -240,9 +239,9 @@ Return the `PlotSpec` of the regions of `data`, from `convert_arguments` of its 
 regions. The extent is the largest far distance of their cross-sections \\[m\\].
 """
 function Makie.convert_arguments(P::Type{<:Poly}, data::CableData)
-    regions = [node for node in PostOrderDFS(data) if node isa CablePart]
-    return Makie.convert_arguments(P, regions,
-        maximum(placed -> nominal(far(placed.shape)), regions))
+    placed = regions(data)
+    return Makie.convert_arguments(P, placed,
+        maximum(region -> nominal(far(region.shape)), placed))
 end
 
 """
@@ -253,8 +252,8 @@ regions. The extent is the largest far distance of the outlines of its designs \
 Each cable then has the chords of its design.
 """
 function Makie.convert_arguments(P::Type{<:Poly}, system::CableSystem)
-    return Makie.convert_arguments(P, system.regions,
-        maximum(design -> nominal(far(design.outer)), system.designs))
+    return Makie.convert_arguments(P, regions(system),
+        maximum(design -> nominal(far(boundary(design))), system.designs))
 end
 
 """
@@ -265,7 +264,7 @@ axes have equal scale, and the limits are widened until the axis fills its place
 figure.
 """
 function Makie.preferred_axis_attributes(
-        ::Type{Axis}, ::Union{Contour, AbstractShape, CablePart})
+        ::Type{Axis}, ::Union{Contour, AbstractShape, Solid})
     return (autolimitaspect = 1,)
 end
 
