@@ -1448,8 +1448,8 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Return the mesh parameters of a region in the annulus `x`, the annulus itself or a fill
-with parts inside it, with the thickness ``w = dimension(x)`` \\[m\\] of the annulus. The
+Return the mesh parameters of a region in the annulus `x`, which is the annulus itself or a
+fill with parts inside it. The thickness of the annulus is ``w = dimension(x)`` \\[m\\]. The
 size is ``h = w/2``, with the width ``w``, `ConductorThicknessElements` divisions, the
 fraction ``0.45`` and no strips.
 """

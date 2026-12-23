@@ -26,7 +26,7 @@ struct CableSystem{T <: Real}
     index.
     """
     terminals::Vector{@NamedTuple{cable::Int, label::String, connection::Int}}
-    # `build` checks a system; a system derived from a checked one, such as its map, takes no
+    # `build` checks a system. A system derived from a checked one, such as its map, takes no
     # check.
     function CableSystem{T}(
             id::String, line_length, designs, placements, terminals) where {

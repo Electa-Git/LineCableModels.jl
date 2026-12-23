@@ -727,8 +727,8 @@ using LineCableModels.Commons: tolerance
         for i in 1:19 for j in (i + 1):19))
         @test gmr(region.shape, region.material.mu_r) ≈ g rtol = 1e-9
 
-        # The round strand lies in the circle around it. In a smaller circle its wires
-        # find no round places, and a stranded part refuses the wires that cross it as they are
+        # The round strand lies in the circle around it. In a smaller circle its wires do not
+        # fit as circles, and a stranded part refuses the wires that cross it as they are
         # declared. Pressed, the strand lies in that circle about its center.
         function seven(R; kw...)
             core = Terminal(:core,
@@ -1444,7 +1444,7 @@ using LineCableModels.Commons: tolerance
         @test cable(drawn).tubes == cable(sector).tubes
         @test cable(drawn).members == cable(sector).members
         # The sector under a screen and a jacket. The screen is one region or a group of
-        # layers of one thickness in all, the sector is given by its dimensions or by its
+        # layers of one thickness in all. The sector is given by its dimensions or by its
         # curves, and the cable lies about the origin or moved and turned.
         function screened(shape, thicknesses, at)
             core = Terminal(:core, Solid(:core, shape, copper))

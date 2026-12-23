@@ -48,8 +48,8 @@ The native files evaluate the law at the frequency of a process. The air is the 
 the earth model of the problem. Each sample of a run has its frequency and its wavenumbers,
 with the equivalent earth of that frequency, and the model depends on none of them.
 
-The cables of a line can touch each other and the ground surface. In the model they do not:
-a film of the medium around them separates the outlines, as the constructor states.
+The cables of a line can touch each other and the ground surface. In the model, a film of the
+medium around them separates the outlines, as the constructor states.
 
 $(TYPEDFIELDS)
 """

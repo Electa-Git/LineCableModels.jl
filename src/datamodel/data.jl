@@ -49,8 +49,8 @@ end
     draw(canvas, subject)
 
 Draw the [`regions`](@ref) of a design, a system or the data of a cable on `canvas`, each
-through the contour of its `shape`, and return a vector of the results. For a region, the
-result is that for its `shape`, and for an `AbstractShape` that for its contour.
+through the contour of its `shape`, and return a vector of the results. A region is drawn as
+its `shape`, and an `AbstractShape` as its contour.
 """
 function draw(canvas, subject::Union{CableDesign, CableSystem, CableData})
     return [draw(canvas, region) for region in regions(subject)]

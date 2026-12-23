@@ -224,7 +224,7 @@ $(TYPEDEF)
 Represent cables that lie side by side in a filler, each on its own: the cores of a cable
 under a common covering, the cables of a pipe or of a duct. It is the space inside the
 covering, without the covering. The filler is the region `fill`: its cross-section is the
-container with the outline of each part as a hole. Each part keeps its own conductors and its
+container with the outline of each part as a hole. Each part has its own conductors and its
 own layers, and no material stands for them together.
 
 $(TYPEDFIELDS)
@@ -383,12 +383,13 @@ function Base.repeat(part::Union{Group, Stranded, Enclosure, Terminal}, pattern:
     T = promote_type(eltype(part), eltype(pattern))
     member = convert(AbstractCablePart{T}, part)
     outline = boundary(member)
-    # A member moves rigidly: it lies on the pattern as the circle around its outline does.
+    # A member moves as a rigid body and lies on the pattern as the circle around its outline
+    # does.
     # A sector about the center of the part is turned about that center. A pattern bends
     # the cross-section of a rectangular region alone, never the outline of a member.
     seat = outline isa Union{Circular, SectorShaped} ? outline :
            Circular{T}(far(outline)::T, Placement{T}(0, 0, 0))
-    # Inference knows the seat only as an `AbstractShape{T}`; see `Stranded` for the call
+    # Inference knows the seat only as an `AbstractShape{T}`. See `Stranded` for the call
     # through a `Ref{Any}`.
     course = Ref{Any}(placements)[](
         Ref{Any}(validate)[](map(Base.Fix1(convert, T), pattern), seat), seat)

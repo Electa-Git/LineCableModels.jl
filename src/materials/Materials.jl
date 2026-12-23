@@ -149,7 +149,7 @@ function material(;
 end
 
 # A material maps field by field into its storing constructor, at the number type that `f`
-# gives promoted with `Float64`; its class is a parameter of its type and stays.
+# gives promoted with `Float64`. Its class is a parameter of its type and stays.
 function Base.map(f, value::Material{T, K}) where {T, K}
     S = promote_type(Float64, typeof(f(zero(T))))
     return Material{S, K}(

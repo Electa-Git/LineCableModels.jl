@@ -1,0 +1,18 @@
+extends: ai-tells.CataphoricForecasting
+exceptions:
+  # A count of things that the package draws or computes, as the subject of its sentence. "Two reasons"
+  # and "Three factors" announce a list. "Two wires" counts wires.
+  - '(?i)^(?:the )?(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve) (?:[a-z]+ )?(?:wires?|strands?|cables?|cores?|conductors?|terminals?|strips?|layers?|tubes?|regions?|designs?|circles?|rings?|arcs?|ellipses|curves?|contours?|rectangles?|points?|lengths?|turns?|frequencies|modes?)\b'
+tests:
+  - name: count of wires
+    input: "Two wires on a line lie a pitch apart about the center."
+    want: ""
+  - name: count of qualified cores
+    input: "Three solid cores in one pipe are three conductors."
+    want: ""
+  - name: announced list
+    input: "Two reasons explain the choice of the size."
+    contains: Project.CataphoricForecasting
+  - name: announced factors
+    input: "Three factors drive the cost of a mesh."
+    contains: Project.CataphoricForecasting

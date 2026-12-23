@@ -155,7 +155,7 @@ by Maxwell, §692 (6) [maxwell1881treatise](@cite):
 + \\frac{2h}{3w}\\arctan\\frac{w}{h} - \\frac{25}{12},
 ```
 
-each logarithm of one plus a ratio taken by `log1p`, which keeps the digits of a thin
+each logarithm of one plus a ratio taken by `log1p`, to full precision for a thin
 rectangle. Of two rectangles, the term is that of their contours.
 """
 function integrate(I::LogEnergyIntegral{<:Rectangular, <:Rectangular}, section, (a, b))

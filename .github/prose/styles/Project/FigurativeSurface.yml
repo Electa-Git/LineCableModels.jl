@@ -1,0 +1,25 @@
+extends: existence
+message: "AI figurative noun: '%s'. Say what concrete thing it stands for."
+level: error
+nonword: true
+ignorecase: true
+# The token of ai-tells.FigurativeNouns for the word "surface", apart. In the Gmsh extension the word stands for an
+# entity of Gmsh, and vale.ini switches this rule off there. Project.FigurativeNouns still reads the word after "documented"
+# or "visible" there.
+exceptions:
+  # Physical material interfaces and the equations evaluated on them.
+  - '(?i)(?:the|its|each|an\s+explicit)\s+(?:conductor\s+)?surface[-\s]+(?:terms|impedances?|equations?|recipe|current|approximations|designation|and\s+transfer)'
+  - '(?i)(?:its\s+plane|a\s+wire|same\s+separating)\s+surface'
+  - '(?i)the\s+surface\s+z'
+tokens:
+  - "\\b(?:the|a|an|its|their|this|that|each|every|one|same|whole|entire|full|new|old|current|final) (?!(?:api|public|attack|testable|exposed|exported|external|internal|control|planar|flat|curved|solid|hard|smooth|rough|top|bottom|upper|lower|outer|inner|back|front|work|working|table|desk|road|sea|water|ocean|earth|moon|lunar|planetary|land|ground|metal|glass|rust) )(?:[a-z-]+ )?surface\\b(?! (?:area|areas|api|apis|syntax|syntaxes|language|languages|grammar|form|forms|complexity|representation|rust|roughness|finish|tension|treatment|mount|mounts|layer|layers|water|temperature|temperatures|level|levels|texture|textures|normal|normals|type|types|of (?:the|a|an|its) (?:sphere|earth|moon|planet|sun|disk|disc|window|screen|image|glyph|water|sea|ocean|lake|lens|cell|body|object|solid|cube|polygon|mesh|skin|table|board|plate|wafer|chip|die|metal|liquid|material))\\b)"
+tests:
+  - name: figurative interface
+    input: "This change widens the surface."
+    contains: Project.FigurativeSurface
+  - name: surface impedance
+    input: "Compute the surface impedance of the tube."
+    want: ""
+  - name: material interface
+    input: "Two media share the same separating surface."
+    want: ""

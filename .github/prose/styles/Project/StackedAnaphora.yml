@@ -1,0 +1,11 @@
+extends: ai-tells.StackedAnaphora
+exceptions:
+  # A pair of sentences that define two cases, in a Julia source alone. Three in a row stay a finding.
+  - '^An? [^.]+\. An? [^.]+$'
+tests:
+  - name: two cases of a definition
+    input: "A region is empty when its shape has no width. A terminal is empty when its part is."
+    want: ""
+  - name: three in a row
+    input: "A hook wants to count failures. A subagent wants to record a result. A skill wants to stash a value."
+    contains: Project.StackedAnaphora

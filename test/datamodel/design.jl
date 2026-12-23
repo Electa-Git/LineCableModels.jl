@@ -754,7 +754,7 @@ Base.map(f, s::Stadium) = Stadium(f(s.w), f(s.r), map(f, s.at))
         straight = Solid(:strand, Circular(1.0e-3, Placement(3.0e-3, 0.0)), copper)
         @test first(strands()) != straight
         @test helical(straight, LayRatio(12), 3.0e-3) == first(strands())
-        # The trees of designs: a fill has the outlines of its contents as holes, and the
+        # In the trees of designs, a fill has the outlines of its contents as holes, and the
         # insulation of a bar has the arcs of its outline.
         bar() = Terminal(:core, Solid(:bar, Rectangular(10.0e-3, 5.0e-3), copper))
         trees() = (

@@ -90,10 +90,10 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Return the height ``h`` and the reach ``x`` of the geometric weight
+Return the height ``h`` and the horizontal distance ``x`` of the geometric weight
 ``e^{-h\\lambda}\\cos(x\\lambda)`` that bounds the weight of every term of a
 [`SommerfeldIntegral`](@ref). The height is the least ``\\sum_t h_{kt}`` of the terms, and the
-reach is ``y`` plus the largest radius ``r_k`` or ``\\Delta r_k``. In the complex plane the
+distance is ``y`` plus the largest radius ``r_k`` or ``\\Delta r_k``. In the complex plane the
 weight is at most ``e^{x|\\operatorname{Im}\\lambda| - h\\operatorname{Re}\\lambda}``. Nominal
 values are used.
 
@@ -105,7 +105,7 @@ values are used.
 # Returns
 
 - The height ``h`` \\[m\\].
-- The reach ``x`` \\[m\\].
+- The horizontal distance ``x`` \\[m\\].
 """
 function envelope(y, terms)
     height = minimum(map(term -> nominal(sum(term.h)), terms))
@@ -163,11 +163,13 @@ $(TYPEDSIGNATURES)
 Write into `points` the breakpoints of the quadrature of a [`SommerfeldIntegral`](@ref), in the
 coordinate ``t = u / (1 + u)`` of [`integrate`](@ref). In ``u``, they are:
 
-- for each scale ``s``, the points ``s/2``, ``s`` and ``2s``. The scales are the
-  magnitudes ``|\\kappa_t|`` over ``|\\zeta|``; for each factor of a denominator with two
-  nonzero coefficients and ``d_1^2 \\neq d_2^2``, ``|\\kappa_2 d_2 / d_1|`` and
-  ``|\\kappa_1 d_1 / d_2|`` over ``|\\zeta|``; and the reciprocal decay of the geometric weight;
-- the knee ``u_0 = |\\lambda_0| / |\\zeta|``;
+- for each scale ``s``, the points ``s/2``, ``s`` and ``2s``. The scales are:
+    - the magnitudes ``|\\kappa_t|`` over ``|\\zeta|``,
+    - for each factor of a denominator with two nonzero coefficients and
+      ``d_1^2 \\neq d_2^2``, ``|\\kappa_2 d_2 / d_1|`` and ``|\\kappa_1 d_1 / d_2|`` over
+      ``|\\zeta|``,
+    - the reciprocal decay of the geometric weight.
+- the knee ``u_0 = |\\lambda_0| / |\\zeta|``.
 - for each branch point ``\\pm\\mathrm{j}\\kappa_t`` and each nonzero pole ``p`` of
   [`poles`](@ref), up to five positive points ``c + o w``, ``o \\in \\{-4, -1, 0, 1, 4\\}``,
   around the point of the leg from the knee nearest to ``p``. With
@@ -175,7 +177,7 @@ coordinate ``t = u / (1 + u)`` of [`integrate`](@ref). In ``u``, they are:
   and the width ``w = |\\operatorname{Im}\\omega|``. For a ``p`` behind the knee they lie on the
   leg to the knee: with ``\\omega = p\\, u_0 / \\lambda_0``, ``c`` is
   ``\\operatorname{Re}\\omega`` clamped to ``[0, u_0]`` and ``w = |\\omega - c|``. The width is
-  at least ``64 \\epsilon c``;
+  at least ``64 \\epsilon c``.
 - zero and one.
 
 Gaps between the points are bridged by factors of four. Nominal values are used.
@@ -252,7 +254,7 @@ QuadGK. Substitute ``\\lambda = \\zeta u`` for ``u \\geq 0`` and transform ``u``
 Here ``g`` is the integrand of [`SommerfeldIntegral`](@ref) and ``\\zeta`` the step of its
 path. On a path with a knee ``\\lambda_0``, the leg to the knee is
 ``\\lambda = \\lambda_0 u / u_0`` for ``u < u_0 = |\\lambda_0| / |\\zeta|``, and the leg from the
-knee is ``\\lambda = \\lambda_0 + \\zeta (u - u_0)``; ``|\\zeta| u`` is the length along the path.
+knee is ``\\lambda = \\lambda_0 + \\zeta (u - u_0)``. The length along the path is ``|\\zeta| u``.
 Each leg has its own Jacobian. The quadrature starts from one segment between each two
 adjacent points of [`breakpoints!`](@ref). The error norm is the magnitude of the nominal
 value.
@@ -513,7 +515,7 @@ R = \\max\\!\\left(\\max_t |\\kappa_t|,\\frac{1}{h}\\right), \\qquad
 h\\cos\\theta-x|\\sin\\theta| > 0.
 ```
 
-Here ``h`` and ``x`` are the height and the reach of [`envelope`](@ref). The angle is
+Here ``h`` and ``x`` are the height and the distance of [`envelope`](@ref). The angle is
 
 ```math
 \\theta = \\min\\left(\\frac{\\pi}{6},

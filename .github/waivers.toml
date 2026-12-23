@@ -19,43 +19,11 @@
 
 [[waiver]]
 tool = "vale"
-rule = "ai-tells.CataphoricForecasting"
-file = "test/datamodel/invariants.jl"
-text = "Two designs are the same when their number types are"
-kind = "misfire"
-reason = "the count names the two operands of an equality definition and leads in no list of items or figures"
-
-[[waiver]]
-tool = "vale"
-rule = "Project.FigurativeNouns"
-file = "ext/LineCableModelsGmshExt/mesh.jl"
-text = "`surfaces`: for the tag of each surface, its number of `elements`"
-kind = "misfire"
-reason = "The rule reads 'each surface' as a figure for an abstract thing, but here it is the literal Gmsh entity of dimension 2, named by its tag and measured in elements and area."
-
-[[waiver]]
-tool = "vale"
-rule = "ai-tells.CataphoricForecasting"
-file = "test/gmsh/geometry.jl"
-text = "# The three cables around the pocket form one group, numbered by the first."
-kind = "misfire"
-reason = "Pattern F of the rule read the sentence-initial 'The three cables' as a numbered lead-in, but the text is a comment on the assertion below it (the trefoil's three cables share one contact group), and no list or figures follow the count."
-
-[[waiver]]
-tool = "vale"
-rule = "Project.VerbTricolon"
-file = "ext/LineCableModelsGmshExt/mesh.jl"
-text = "its dimension and tag, its `name`, its `entities` and its `measure`"
-kind = "misfire"
-reason = "The rule read the possessive 'its' as a verb ending in s in three parallel items; the text lists three noun phrases, the fields name, entities and measure of the record of a physical group, and has no verb in series."
-
-[[waiver]]
-tool = "vale"
-rule = "Project.FigurativeNouns"
+rule = "Project.FigurativeSurface"
 file = "src/engine/backends.jl"
 text = "each surface"
 kind = "misfire"
-reason = "The rule reads 'surface' as a figure for the set of things a caller sees, and here it is the dimension-2 entity of the Gmsh mesh, whose elements, area and quality the function measures."
+reason = "The rule reads 'surface' as a figure for something abstract, and here it is each dimension-2 entity of the Gmsh mesh, whose elements, area and quality `meshreport` returns."
 
 [[waiver]]
 tool = "vale"
@@ -67,14 +35,6 @@ reason = "the sentence splitter does not end the sentence at the period after th
 
 [[waiver]]
 tool = "vale"
-rule = "ai-tells.CataphoricForecasting"
-file = "ext/LineCableModelsGmshExt/geometry.jl"
-text = "Two arcs that leave a tangent contact on the same side enclose a cusp."
-kind = "misfire"
-reason = "The rule read a sentence-initial count as a lead-in to a list, but the sentence defines a cusp, which two arcs enclose by the geometry of a tangent contact, and no enumeration follows it."
-
-[[waiver]]
-tool = "vale"
 rule = "ai-tells.ConclusionMarkers"
 file = "test/engine/eigentracking.jl"
 text = "on the whole list"
@@ -83,91 +43,11 @@ reason = "The rule read the closer 'on the whole'; the text is 'on the whole lis
 
 [[waiver]]
 tool = "vale"
-rule = "ai-tells.CataphoricForecasting"
-file = "test/engine/eigentracking.jl"
-text = "Two cables buried"
-kind = "misfire"
-reason = "The rule read a sentence-initial cardinal followed by two words as a count that announces a list, but 'Two cables buried 0.2 m apart' is the subject of a comment that states the physical test case, and no enumerated items follow."
-
-[[waiver]]
-tool = "vale"
 rule = "ai-tells.BareReaches"
 file = "test/engine/eigentracking.jl"
 text = "Each mode reaches"
 kind = "misfire"
 reason = "The rule reads a transport figure that hides which step handles a record; here the sentence names the step (the mode is continued to the next frequency by its own step halvings), and the parameter value that the continuation arrives at is the continuation vocabulary of the domain."
-
-[[waiver]]
-tool = "vale"
-rule = "ai-tells.CataphoricForecasting"
-file = "test/engine/eigentracking.jl"
-text = "Two frequencies one"
-kind = "misfire"
-reason = "Pattern G read a sentence-initial cardinal as a lead-in to a list, but the comment states the setup of the test (two frequencies one ulp apart) and no list of items or figures follows it."
-
-[[waiver]]
-tool = "vale"
-rule = "Project.VerbTricolon"
-file = "test/engine/eigentracking.jl"
-text = "frequencies one ulp apart, as a list joined with a `range` holds them: each mode keeps one point there, and its roots are those of the list without the first"
-kind = "misfire"
-reason = "The rule read 'frequencies', 'as' and 'its' as the openers of three parallel verb phrases, but the text is one setup noun phrase followed by two clauses ('each mode keeps one point there', 'its roots are those of the list without the first'), with no series of three verbs."
-
-[[waiver]]
-tool = "vale"
-rule = "Project.VerbTricolon"
-file = "src/datamodel/system.jl"
-text = "terminal in the terminals of its design, its label `cable:<i>:<terminal>` with the cable"
-kind = "misfire"
-reason = "The rule read the plural noun 'terminals' and the possessive 'its' as the verbs of three parallel clauses, but the sentence has one verb, 'contains', and its objects are the five columns of a row, all noun phrases."
-
-[[waiver]]
-tool = "vale"
-rule = "Project.VerbTricolon"
-file = "docs/src/examples/cable_380kv_no_armour_ac_flat.md"
-text = "contains the net turns of each conductor per unit length, its axial"
-kind = "misfire"
-reason = "The rule read 'contains', 'its' and 'returns' as three verbs in series, but the sentence has one verb, 'contains', and its object lists three noun phrases: the net turns, the axial flux and the linkage of that flux."
-
-[[waiver]]
-tool = "vale"
-rule = "Project.VerbTricolon"
-file = "examples/cable_380kv_no_armour_ac_flat.jl"
-text = "contains the net turns of each conductor per unit length, its axial"
-kind = "misfire"
-reason = "The rule read 'contains', 'its' and 'returns' as three verbs in series, but the sentence has one verb, 'contains', and 'its' is a possessive that opens the second noun phrase of its object."
-
-[[waiver]]
-tool = "vale"
-rule = "Project.VerbTricolon"
-file = "docs/src/developers/design.md"
-text = "numbers of the conductor, its `turns`, its `flux` and its `linkage`, which"
-kind = "misfire"
-reason = "The rule read 'is described by three numbers of the conductor, its turns, its flux and its linkage' as three parallel verbs in series, but the sentence has one verb and the series lists three nouns, the fields of the conductor's row."
-
-[[waiver]]
-tool = "vale"
-rule = "Project.VerbTricolon"
-file = "docs/src/developers/design.md"
-text = "its regions, its concentric tubes from the inside out"
-kind = "misfire"
-reason = "The pattern for three verbs ending in s read the possessive 'its' as a third-person verb in 'its regions, its concentric tubes from the inside out, and its members'; the sentence has one verb, 'are', and the series is three noun phrases, the fields of CableData."
-
-[[waiver]]
-tool = "vale"
-rule = "Project.VerbTricolon"
-file = "src/datamodel/equivalents.jl"
-text = "has its cross-section `S`, its `material`"
-kind = "misfire"
-reason = "The rule read 'has', 'its' and 'its' as three verbs ending in s, but the sentence has one verb, 'has', whose object lists five fields of a strand as possessive noun phrases."
-
-[[waiver]]
-tool = "vale"
-rule = "Project.VerbTricolon"
-file = "docs/build/reference.html"
-text = "row of the terminal in the terminals of its design, its label"
-kind = "misfire"
-reason = "The rule read the plural noun 'terminals' and the possessive 'its' as the verbs of three parallel clauses, but the sentence has one verb, 'contains', and its objects are the five columns of a row, all noun phrases."
 
 [[waiver]]
 tool = "vale"
@@ -195,51 +75,11 @@ reason = "The rule read 'boundary' of 'boundary form' as software use, but the t
 
 [[waiver]]
 tool = "vale"
-rule = "Project.FigurativeShape"
-file = "docs/build/reference.html"
-text = "or by a shape of the data model"
-kind = "misfire"
-reason = "The rule reads 'a shape' as a figure of speech for a form or a model's definition, but here it names a region of the plane given by a geometric type of the data model (AbstractShape: Circular, Rectangular and the others), which is literal geometry."
-
-[[waiver]]
-tool = "vale"
-rule = "Project.VerbTricolon"
-file = "src/basegeometry/gmd.jl"
-text = "its curves cut in pieces on which the normal turns"
-kind = "misfire"
-reason = "The rule read the possessives 'its' as third-person verbs ending in s, but the sentence has one verb, 'Return', and the three items after the colon are noun phrases that list the data of a region."
-
-[[waiver]]
-tool = "vale"
-rule = "Project.FigurativeShape"
-file = "docs/build/reference.html"
-text = "or a shape of the data model"
-kind = "misfire"
-reason = "The rule reads 'a shape' as a figure of speech, but here it is a region of the plane (a Contour or a geometric shape of the data model) whose geometric mean distance gmd returns, so the word is literal geometry."
-
-[[waiver]]
-tool = "vale"
 rule = "ai-tells.ConclusionMarkers"
 file = "src/basegeometry/parallel.jl"
 text = "on the whole line, circle or ellipse of each"
 kind = "misfire"
 reason = "The rule read 'on the whole' as a closing marker, but here 'whole' modifies 'line, circle or ellipse' (the full carrier curve beyond its ends) and the comment concludes nothing."
-
-[[waiver]]
-tool = "vale"
-rule = "ai-tells.CataphoricForecasting"
-file = "src/basegeometry/parallel.jl"
-text = "Two curves at one distance all along give the middles"
-kind = "misfire"
-reason = "The rule read a sentence-initial count as a lead-in to a list, but 'Two curves' is the subject of a finished statement about a pair of curves at constant distance, and it announces no item or figure for a later line."
-
-[[waiver]]
-tool = "vale"
-rule = "ai-tells.CataphoricForecasting"
-file = "src/basegeometry/parallel.jl"
-text = "Two lengths of the contour are equal within the rounding"
-kind = "misfire"
-reason = "The rule reads a sentence-initial count as a lead-in to an enumeration, but 'Two lengths of the contour' is the subject of a tolerance statement about the two quantities compared, and the list that follows enumerates the roundings, not the two lengths."
 
 [[waiver]]
 tool = "vale"
@@ -251,43 +91,11 @@ reason = "The rule reads the word boundary outside its listed geometric phrases,
 
 [[waiver]]
 tool = "vale"
-rule = "Project.FigurativeNouns"
-file = "ext/LineCableModelsGmshExt/geometry.jl"
-text = "the plane surface"
-kind = "misfire"
-reason = "The rule reads 'surface' as the set of things a reader or caller sees, but 'the plane surface' here is the Gmsh entity that addPlaneSurface adds on the loops of the contour, a literal surface of the geometry."
-
-[[waiver]]
-tool = "vale"
-rule = "Project.FigurativeShape"
-file = "docs/build/reference.html"
-text = "A shape"
-kind = "misfire"
-reason = "The rule reads 'A shape' as a stand-in for a skipped noun, but in the docstring of boundary the word is the literal geometric region of the cross-section whose outline is returned, with an annulus and a perforated shape as its cases."
-
-[[waiver]]
-tool = "vale"
-rule = "ai-tells.CataphoricForecasting"
-file = "test/basegeometry/basegeometry.jl"
-text = "Two circles that"
-kind = "misfire"
-reason = "The rule read a sentence-initial count as a lead-in to a list, but 'Two circles that touch' is the geometric subject of a one-line comment on the single test below it, which enumerates nothing."
-
-[[waiver]]
-tool = "vale"
 rule = "ai-tells.UniversalSubject"
 file = "test/basegeometry/basegeometry.jl"
 text = "Every pair has the"
 kind = "misfire"
 reason = "The rule reads a universal subject that sweeps an unnamed universe, but here 'every pair' ranges over the pairs that stationary returns for the one small-and-large circle case named in the previous sentence, and the sentence gives the measured gap (2.2e-13 of the small radius) that the test below asserts."
-
-[[waiver]]
-tool = "vale"
-rule = "ai-tells.CataphoricForecasting"
-file = "test/basegeometry/basegeometry.jl"
-text = "Two rings about"
-kind = "misfire"
-reason = "The rule read a sentence-initial count as a lead-in to a list, but the comment states the geometry of two concentric rings and a disk under test, and no list of items or figures follows it."
 
 [[waiver]]
 tool = "vale"
@@ -299,43 +107,11 @@ reason = "The rule reads 'reaches' as the arrival of a record or task at a step,
 
 [[waiver]]
 tool = "vale"
-rule = "ai-tells.CataphoricForecasting"
-file = "test/datamodel/geometry.jl"
-text = "Two arcs of"
-kind = "misfire"
-reason = "The rule reads a sentence-initial count as a lead-in to an enumeration; here 'Two arcs of different ellipses' is the literal subject of a one-line test comment, and no list or figures follow it."
-
-[[waiver]]
-tool = "vale"
-rule = "ai-tells.CataphoricForecasting"
-file = "test/datamodel/geometry.jl"
-text = "Two ellipses that"
-kind = "misfire"
-reason = "the rule read a sentence-initial cardinal as a numbered lead-in, but the comment states the geometry of the two tests below (two ellipses not offset from one another, and two elliptic holes), a literal count of operands and no announced list of items or figures."
-
-[[waiver]]
-tool = "vale"
 rule = "Project.ColonUsage"
 file = "src/basegeometry/contour.jl"
 text = "not real(cis(-φ) * z): Base's sine of the"
 kind = "misfire"
 reason = "The rule read a capitalised word after a colon as a sentence start, but Base here is the name of Julia's standard module, a proper noun that keeps its capital, which the rule's own message exempts."
-
-[[waiver]]
-tool = "vale"
-rule = "Project.FigurativeShape"
-file = "docs/build/reference.html"
-text = "reads of the shape"
-kind = "misfire"
-reason = "The rule read 'the shape' as a figure of speech, but in this docstring it is the AbstractShape S, the geometric region of the cross-section whose contour the integral reads, which is the geometry the rule allows."
-
-[[waiver]]
-tool = "vale"
-rule = "Project.FigurativeShape"
-file = "docs/build/reference.html"
-text = "logarithmic energy of two shapes"
-kind = "misfire"
-reason = "The rule read 'two shapes' as a figure of speech, but the text is the docstring of the logarithmic energy of two regions of the cross-section, whose next sentences speak of round regions, discs, holes and contours, so the word names geometry."
 
 [[waiver]]
 tool = "vale"
@@ -384,11 +160,3 @@ file = "CHANGELOG.md"
 text = "far(x, m)` of a shape"
 kind = "misfire"
 reason = "the rule read a determiner and the noun shape as a stand-in for a skipped noun, but here a shape is the geometric outline, listed beside a contour and a curve, whose distance and far radii the entry gives."
-
-[[waiver]]
-tool = "vale"
-rule = "Project.FigurativeNouns"
-file = "docs/src/fem.md"
-text = "and the quality of each surface. For each physical group"
-kind = "misfire"
-reason = "The rule reads 'each surface' as a figure for the set of things a caller sees, and here it is the dimension-2 entity of the Gmsh mesh, whose elements, area and quality meshreport measures."

@@ -1,0 +1,23 @@
+extends: existence
+message: "'%s' uses a shape for code. In this package a shape is a cross-section. Name what the code has or does."
+level: error
+nonword: true
+ignorecase: true
+# On everywhere, and above all in the folders where Project.FigurativeShape is off because the word is geometry there.
+tokens:
+  - "\\bshapes? of (?:the|a|an|its|their|this|that|each|every) (?:[a-z-]+ )?(?:code|function|method|type|struct|constructor|signature|call|api|interface|tree|record|table|message|error|test|check|loop|algorithm|design|package|module|change|review|solution|problem|answer|output|result|data(?! model)|name|docstring|rule)s?\\b"
+  - "\\b(?:code|api|call|type|method|function|signature|tree|record|data|message|output|test|rule|solution|problem)[ -]shapes?\\b"
+  - "\\b(?:takes?|has|have|gives?|keeps?) (?:the |its |their )?(?:right|same|final|current|new|old|wrong|usual) shape\\b(?= (?:in|of) (?:code|the code|julia))"
+tests:
+  - name: shape of code
+    input: "The shape of the constructor changes with the class."
+    contains: Project.CodeShape
+  - name: tree of a design
+    input: "The builders fix the shape of the tree."
+    contains: Project.CodeShape
+  - name: cross-section
+    input: "The shape of the region is a circle, and that shape is resolved at the placement."
+    want: ""
+  - name: cross-section of the data model
+    input: "A region is given by a contour or by a shape of the data model."
+    want: ""
