@@ -59,7 +59,7 @@ Write the native model data of `model` to `input/model_data.pro` of the run dire
 `path`, with the mesh and solver controls in `options`. Write also the vacuum permittivity
 and permeability of the package.
 Write ``FEMCircleSegments=segments(τ)``, where ``τ=ConductorGeometryTolerance``.
-Each region's mesh parameters come from `section`, and passive annuli from `model.layer`.
+Each region's mesh parameters come from `section`.
 The data have no frequency, and one file serves every frequency of the model.
 
 A material group gives the name of its constitutive law as `MaterialConstitutive~{<index
@@ -95,11 +95,12 @@ function make_getdp(path::AbstractString, model::FieldModel,
         CableX = [at.x for at in system.placements],
         CableY = [at.y for at in system.placements],
         CableRadius = [far(boundary(design)) for design in system.designs],
-        NumPhysicalRegions = length(model.regions),
+        NumRegions = length(model.regions),
         Region = map(eachindex(model.regions)) do i
-            s = section(model, i, controls)
-            return (AnnularPassive = model.layer[i], H = s.h, Width = s.width,
-                Divisions = s.divisions, Fraction = s.fraction)
+            (; shape) = model.regions[i]
+            s = section(shape, shape, controls)
+            return (
+                H = s.h, Width = s.width, Divisions = s.divisions, Fraction = s.fraction)
         end,
         Cable = [(SizingRegions = [r - 1],)
                  for r in cumsum([length(regions(design)) for design in system.designs])],

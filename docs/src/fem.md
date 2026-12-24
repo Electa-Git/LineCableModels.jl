@@ -263,10 +263,15 @@ and ``B`` is
 = (v + p)(B) - (v + p)(A) + \int_A^B \mathbf b \cdot \mathrm{d}\boldsymbol\ell.
 ```
 
-The left side is integrated along the edges of the line, by a Gauss rule of three points on
-each. On an edge, the components along it of ``\mathbf b``, of ``\nabla_t v`` and of
-``\nabla_t p`` are those of the functions of the edge and of its nodes, the same in every
-element that shares the edge. The rule integrates them exactly, and the integral is that of the
+The left side is integrated along the edges of the line. On an edge, the components along it of
+``\mathbf b``, of ``\nabla_t v`` and of ``\nabla_t p`` are those of the functions of the edge
+and of its nodes, the same in every element that shares the edge. In the coordinate
+``u \in [-1, 1]`` of a second-order edge ``\mathbf x(u)``, the product
+``\mathbf b \cdot \mathbf x'(u)`` is constant, and the products of the gradients are linear up to
+the second order of ``v`` and ``p``. The gradients of the third order have a zero integral along
+an edge, and the integrand leaves them out. At ``u = 0`` the tangent ``\mathbf x'`` is half the
+vector between the ends of the edge, for any position of its middle node. The rule of one point
+at ``u = 0`` is then exact on a curved edge as on a straight one, and the integral is that of the
 discrete field. Outside the cables ``\mathbf b`` has the voltage of the earth and, at high
 frequency, of the air. Under the tree gauge, ``\mathbf b`` on an edge of the co-tree is the
 circulation of the field around the loop that the edge closes in the tree, and that loop can
@@ -517,51 +522,33 @@ field does not decay in the medium and its decay radius is ``2 R_r``. In a domai
 radius, the wave size ``h_{w,m}`` is the remote size of the medium, and ``N`` grows as
 ``|\kappa_m|^2``.
 
-A circular arc of radius ``R`` has at least ``\max(n_q, 2\pi R/h_t)`` elements per turn,
-with ``h_t`` the tangential size of its region and
-``n_q = 4\lceil(\pi/2)/\tau^{1/4}\rceil``, where ``\tau`` is the override
+Gmsh meshes the curves before the faces, from the size fields alone, and a curve takes the
+smallest size of the fields on it. A curve has the smallest size ``h`` of the regions that it
+bounds. A circular arc of radius ``R`` on the outline of a conductor has at least ``n_q`` elements
+per turn, with ``n_q = 4\lceil(\pi/2)/\tau^{1/4}\rceil``, where ``\tau`` is the override
 `ConductorGeometryTolerance`: the energy error of a second-order element of width ``h`` at the
-radius ``r`` of a logarithmic potential is ``(h/r)^4``. On an arc of a conductor next to the
-air or the earth, ``n_q`` is multiplied by ``\sqrt{1 + R|\kappa_m|}`` of that medium. The
-tangential size ``h_t`` is ``2h`` for a circular annulus of metal with no jump of
-permeability on its outline, and the size ``h`` of the region otherwise. The count
-``n_c = 12 \cdot 2^{\max(0, \lceil \log_2(\sqrt{2\pi^2/(3\tau)}/12) \rceil)}`` bounds
-the relative error of the area of a circle of straight segments by ``\tau``. It sizes the thin
-passive annuli below. A straight side of length ``L`` of a conductor has
-at least ``\lceil L/h \rceil`` intervals. When the skin depth is below the conductor's width, Gmsh grades
-toward the corners as described below. Each region has the size ``h`` equal to ``m_h`` times
-``r/5`` for a solid circle of radius ``r``, ``r`` for a round strand, ``(r_o - r_i)/2`` for an
-annulus, ``\min(w, h_\square)/5`` for a rectangle of width ``w`` and height ``h_\square``,
-and ``\min(w, h_\square)/2`` for a rectangular strand. A sector of radii ``r_i`` and ``r_o``
+radius ``r`` of a logarithmic potential is ``(h/r)^4``. On an arc next to the
+air or the earth, ``n_q`` is multiplied by ``\sqrt{1 + R|\kappa_m|}`` of that medium. At the
+distance ``d`` from the curves of a region of size ``h``, any curve has at most the size
+``h + 0.2 m_h d``. The outline of a wire that touches a thin layer has the size of that layer at the
+contact, and grows from it.
+
+Each region has a size ``h``, which its cross-section determines. It is ``m_h`` times ``r``
+for a circle of radius ``r``, ``(r_o - r_i)/2`` for an annulus and ``\min(w, h_\square)/2``
+for a rectangle of width ``w`` and height ``h_\square``. A sector of radii ``r_i`` and ``r_o``
 and angle ``\varphi`` has the size of the rectangle of width ``r_o - r_i`` and height
-``\varphi (r_o + r_i)/2``.
-
-A strand is a conductive region of a conductor that has several conductive regions. Every
-other region is laid alone.
-
-An ellipse has the size ``m_h r/5`` laid alone and ``m_h r`` as a strand, where ``r`` is
-half its distance across. A polygon or arc polygon has the size ``m_h d/5`` laid alone and
-``m_h d/2`` as a strand, where ``d`` is its distance across. A layer around another outline has
-the size ``m_h`` times half its thickness.
+``\varphi (r_o + r_i)/2``. An ellipse has the size ``m_h r``, where ``r`` is half its distance
+across. A polygon or arc polygon has the size ``m_h d/2``, where ``d`` is its distance across. A
+layer around another outline has the size ``m_h`` times half its thickness.
 
 A passive region has its size ``h`` in its faces. Outside a cable, the size grows from the size
-``h`` of its outermost region by ``0.2 m_h`` per unit of distance from its outline. Gmsh meshes
-the curves before the faces, from the size fields alone. At the distance
-``d`` from the curves of a region of size ``h``, a curve has at most ``h + 0.2 m_h d``, the
-growth of the faces around that region.
-
-A thin passive annulus has the size of its region at least ``2\pi r_o/n_c``. Its thickness
-``t`` has ``\max(2, \lceil 2/m_h \rceil)`` radial intervals. Where such an interval is below
-the spacing of its arcs, the annulus is a strip of these intervals whose arcs share the larger
-count. Otherwise an arc of radius ``R`` of the annulus has at least
-``\max(n_q, n_t)`` elements per turn. Here ``n_t = 12 \cdot 2^k`` is the least such count
-with ``\pi^2 R/(3 n_t^2 t) \leq \tau``, and the chords leave out of the annulus at most the
-part ``\tau`` of its area. Where a circle touches the inside of a larger one and either
-bounds a passive annulus, the smaller interval angle is used for the arc of the larger circle.
+``h`` of its outermost region by ``0.2 m_h`` per unit of distance from its outline.
 
 The parallel of an ellipse is a spline through points at equal steps of the angle of its
-normal. The spline has ``n_c`` intervals per turn and at least two in
-each quarter of the ellipse.
+normal. The spline has
+``n_c = 12 \cdot 2^{\max(0, \lceil \log_2(\sqrt{2\pi^2/(3\tau)}/12) \rceil)}`` intervals per
+turn, which bound the relative error of the area of a circle of straight segments by ``\tau``,
+and at least two in each quarter of the ellipse.
 
 In a conductor, the width ``w`` of a circle is its radius, that of an ellipse half its distance
 across the metal, and that of an annulus or a layer around another outline its thickness. For
@@ -581,8 +568,8 @@ h_1^\ast = \min\left(\frac{2 m_h\delta}{n_\delta}, \frac{2 m_h w}{n_t}\right),
 where ``n_s``, ``n_\delta``, ``g`` and, for an annulus, ``n_t`` are the overrides
 `ConductorSkinDepths`, `ConductorSkinDepthElements`, `ConductorMeshGrowth` and
 `ConductorThicknessElements`. For every other outline, ``n_t = 5``. The factors 2 are the two
-intervals between nodes of a second-order element. A conductor with strips has
-``m_h w/n_t`` in place of ``2 m_h w/n_t``, the divisions of its strips. A circle, an ellipse, an annulus or a layer has the graded layer when its width ``w`` exceeds ``\delta``.
+intervals between nodes of a second-order element. A conductor with patches has
+``m_h w/n_t`` in place of ``2 m_h w/n_t``, the divisions of its patches. A circle, an ellipse, an annulus or a layer has the graded layer when its width ``w`` exceeds ``\delta``.
 Gmsh extrudes it inward from the contour. For circles and ellipses ``f = 0.5``, and for annuli
 and layers ``f = 0.45``.
 
@@ -590,79 +577,81 @@ An element of the first layer on a circular arc of the contour has that arc as a
 edges of the layers beneath it are chords. Over the height ``h_1`` of that element, the
 Jacobian of its second-order map varies by ``1 + 2s/h_1``, where ``s = R(\pi/n)^2/2`` is the
 sagitta of the arc of radius ``R`` with ``n`` elements per turn. A circular arc of a conductor
-with the graded layer, or with the strips described below, has at least
+with the graded layer, extruded or in the patches described below, has at least
 ``\pi\sqrt{R/(2h_1)}`` elements per turn, for which ``s \leq h_1``.
 
-A cusp lies between two arcs that leave a tangent contact on the same side, as between two round
-wires that touch. The element at the tip of the cusp has an edge on each arc. On an arc of
-radius ``r``, a second-order edge of span ``\theta`` leaves the tangent of the contact by
-``\theta^3/32`` toward the center of the arc. Its chord leaves that tangent by ``\theta/2``.
-The corner of the element opens by the sum of the two departures when the centers lie on
-opposite sides of the tangent.
-
-Gmsh sets the midside node of an edge where the two halves of the edge have equal lengths. It
-measures a length from differences of the curve over ``10^{-8}`` of its parameter. On a piece
-of length ``r\theta`` whose coordinates have the spacing ``\varepsilon`` in double precision,
-the node lies within ``\varepsilon/(2\cdot 10^{-8}\,r\theta)`` of the span from its middle.
-The edge then turns at its end by up to twice that part of ``\theta``. The extension draws a
-piece that encloses a cusp as its chord when
+Two arcs that leave a tangent contact on the same side enclose a cusp, as the outlines of two
+round wires that touch. The element at the tip of the cusp has an edge on each arc. A
+second-order edge of span ``\theta`` leaves the tangent of the contact by only
+``\theta^3/32``. Between two such edges the corner of the element has almost no opening, and
+the rounding of the coordinates can invert it. A chord of the span ``\theta`` leaves the
+tangent by ``\theta/2``. To keep the corner open, each arc ends at the contact in a chord. The
+chords of a contact have one length,
 
 ```math
-r\theta^3 \leq 3.2\cdot 10^{9}\,\varepsilon,
+s = \min\left(\frac{2\pi r}{n_c}, h\right),
 ```
 
-for which the turn of the edge can exceed ``\theta^3/32``. The corner at the tip then opens
-by ``\theta/2``. The chord replaces the piece only where it opens every such corner at the
-ends of the piece. A circle that touches the circle of the piece at an end lies outside it or
-encloses it. At each end that another circle touches, an arc of that circle runs beside the
-piece.
+where ``r`` is the radius of the smallest circle that has the contact and ``h`` the smallest
+size of the regions with an arc at the cusp. Where a round wire lies on a thin layer, Gmsh can
+fail to extrude the graded layer of the wire from chords longer than ``h``. The part of an arc
+between two contacts or corners is divided equally where it is shorter than its chords and one
+more.
+
+Beside the tip, an element has an edge on the arc of one circle and a corner on the other. At the
+distance ``d`` from the contact of circles of the radii ``r < R``, the gap between them is
+``g = \frac{d^2}{2}\left(\frac{1}{r} \pm \frac{1}{R}\right)``, with the minus where one lies
+inside the other. The element is valid for an edge of the arc of ``r`` shorter than
+``\sqrt{2 r g} = d\sqrt{1 \pm r/R}``. A chord has two edges, and beyond it any curve has at most
+the size ``d/2``. That is within the limit for circles that touch from outside and, where one
+lies inside the other, for ``r/R \leq 3/4``. For circles closer in radius, the elements beside
+the contact rely on the optimization of the high-order nodes by Gmsh.
 
 A point of the geometry divides a circle where an arc of another circle touches or crosses it,
 and each such point is a node of the mesh. Where an outline draws only a part of a circle, as
 that of a round wire pressed into a sector, the rest of the circle divides no other one.
 
-Ellipses have no strips.
+Ellipses have no patches.
 
 A round wire pressed into a sector or another outline has the width and the
 sizes of the round wire before pressing. Its outline has corners and shares faces with the wires
-beside it. Gmsh cannot extrude the graded layer from such an outline, and strips do not
+beside it. Gmsh cannot extrude the graded layer from such an outline, and patches do not
 fit its short faces. When its width ``w`` exceeds ``\delta``, the size inside it grows
 with the distance ``d`` to the skin of its terminal as ``\min(h, h_1^\ast + (g - 1) d)``.
 
 The skin consists of the curves between the metal of the terminal and the materials around it.
 It excludes the faces between two wires of the terminal and the outlines of the voids that
 its metal encloses, in which no current flows. The size starts from ``h_1^\ast`` on the
-skin and ends at the size ``h`` of the interior. Each curve of the skin has intervals
-of at most ``h_1^\ast``, and the other curves of the wire are spaced by the size alone.
+skin and ends at the size ``h`` of the interior. Each curve of the skin has at most
+the size ``h_1^\ast``. The other curves of the wire have the size inside it.
 
-In sectors, rectangles, polygons and arc polygons other than pressed wires, four-sided strips of
-depth ``e = 0.45 w`` are used at every frequency. Each curve of each path of the contour
-bounds one strip with the piece of its parallel inside the metal. A straight line joins each
-junction of the contour to the junction of the parallels. These lines have the ``N``
+In sectors, rectangles, polygons and arc polygons other than pressed wires, the graded layer
+consists of four-sided patches of depth ``e = 0.45 w``, used at every frequency. Each curve of
+each path of the contour bounds one patch with the piece of its parallel inside the metal. A
+straight line joins each junction of the contour to the junction of the parallels. These lines have the ``N``
 intervals of the layer, which grow by the ratio ``g`` from the contour.
+Gmsh meshes a patch from equal counts on its opposite sides, so a curve of such a contour, of
+length ``L`` and size ``h_s``, has ``\lceil L/h_s \rceil`` equal intervals.
 
 Each arc parallel is cut at the junction angles of its outline, and where the outline and the
 parallel have as many pieces, a piece of the parallel has the interval count and grading of its
 outline piece. Otherwise the parallel has as many intervals as its
 outline. Its pieces share those intervals in proportion to their lengths. An outline with a
-corner whose interior angle exceeds ``\pi`` has no strips, and the computation stops with an
+corner whose interior angle exceeds ``\pi`` has no graded layer, and the computation stops with an
 error.
 
-When a conductor region has strips and ``\delta < w``, a vertex is identified by each straight
-line between junctions that exceeds the strip depth. Let ``h_1`` be the smallest first layer at the
-vertices of a conductor curve. Where ``h_1`` is below the uniform spacing of the curve, the curve
+When a conducting region has patches and ``\delta < w``, a vertex is identified by each straight
+line between junctions that exceeds the depth of the patches. Let ``h_1`` be the smallest first layer at the
+vertices of a curve of the contour. Where ``h_1`` is below the uniform spacing of the curve, the curve
 is graded from ``h_1`` to that spacing. The grading is a Bump for two vertices and a Progression
-for one. A
-curve of two conductor regions has the larger of their
-interval counts. Outside the region, the size
-grows from each vertex with distance ``d`` as
+for one. At the distance ``d`` from a vertex the curve has at most the size ``h_1 + d/2``, so
+the spacing is at most ``h_1 + L/8`` for a Bump and ``(2h_1 + L)/3`` for a Progression.
+The ends of a chord are such vertices, with ``s/2`` in place of ``h_1``. Outside the
+region, the size grows from each vertex of the patches with distance ``d`` as
 ``\min(\mathtt{MeshRemoteMax}, h_1 + \mathtt{MeshGrowthSlope}\,d)``.
 
-An arc of the structured
-patch of a thin layer has the uniform count of the patch, shared by its paired arcs.
-
-The interior of a conductor, inside the parallels where it has strips, has the size
-``\min(2h, 2 m_h w / n_t)``, with ``m_h w/n_t`` for a conductor with strips. That size is at
+The interior of a conductor, inside the parallels where it has patches, has the size
+``\min(2h, 2 m_h w / n_t)``, with ``m_h w/n_t`` for a conductor with patches. That size is at
 most ``4\pi m_h / (12\beta)`` when ``w / \delta \leq n_s``.
 
 The measurement lines are curves of the mesh. The outer layers and the band of the earth have a
@@ -682,7 +671,7 @@ the region. Such a hole gets a bridge when it encloses metal of a terminal absen
 holes. The bridge is a segment embedded in the face, on the ray from the centroid of the outer
 outline through the centroid of the hole, or straight down when the two coincide. It starts where
 the ray leaves the hole and ends on the next curve of the region. The curves that a bridge ends
-on are cut there, and the annuli around the hole have a spoke at its end.
+on are cut there.
 
 ## Modes
 

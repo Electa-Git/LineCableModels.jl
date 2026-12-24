@@ -197,6 +197,9 @@ FunctionSpace {
     }
     SubSpace {
       { Name circulation; NameOfBasisFunction {sec,se,sfa,sfb}; }
+      // Along an edge the component of the field is linear without the gradients of the third order, whose integral
+      // along the edge is zero (voltage.pro).
+      { Name linear_trace; NameOfBasisFunction {sec,se,sfa,sfb,sn,sf,sn2}; }
     }
     Constraint {
       { NameOfCoef bc; EntityType EdgesOf; NameOfConstraint FEMTransverseBoundary; }

@@ -17,12 +17,6 @@ Mesh.HighOrderThresholdMax = 1/Sqrt(2^-52);
 // For a logarithmic potential the P2 energy error scales as (h/r)^4.
 // A quadrant contains an integer number of intervals.
 FEMCurvedIntervals = 4*Ceil((Pi/2)/ConductorGeometryTolerance^(1./4.));
-// The chords of N segments per turn on the outer arc of radius R of a layer of thickness t leave out of the layer
-// the relative area Pi^2 R/(3 N^2 t). N = 12 2^k bounds it by ConductorGeometryTolerance: FEMLayerSegments from
-// FEMLayerRadius and FEMLayerThickness.
-Macro FEMLayerSegments
-  FEMLayerSegments = 12*2^Max(0,Ceil(Log(Pi*Sqrt(FEMLayerRadius/(3*ConductorGeometryTolerance*FEMLayerThickness))/12)/Log(2)));
-Return
 // The estimate of the mesh before it exists: the triangles of each medium meshed at its remote size over the domain.
 // Above MaxElements, Gmsh warns with the estimate and exits before meshing, without a mesh.
 FEMElements = 16/Sqrt(3)*2*DomainHalfwidth^2*(1/MeshRemoteAir^2+1/MeshRemoteEarth^2);
@@ -32,44 +26,20 @@ If(FEMElements > MaxElements)
 EndIf
 // Delaunay resolves the large conductor/earth size gradients.
 Mesh.Algorithm = 5;
-// A jump in permeability preserves nu*dA/dn but changes the normal
-// derivative of the longitudinal potential. Keep the declared metal
-// contour interval on each annulus with such a transmission interface.
-FEMUniformMu = FEMMediumMu(0) == FEMMediumMu(1);
-For mediumMaterial In {1:NumMaterialGroups}
-  If(MaterialMu~{mediumMaterial} != FEMMediumMu(0)) FEMUniformMu = 0; EndIf
-EndFor
 // A copper curve on the boundary of a host uses that host's radial wave scale.
 For medium In {0:1}
   If(medium == 0) FEMSideCurves() = CombinedBoundary{ Surface{FEMAirSurfaces()}; };
   Else FEMSideCurves() = CombinedBoundary{ Surface{FEMEarthSurfaces()}; }; EndIf
   For member In {0:#FEMSideCurves()-1}
     FEMSideCurve = Abs(FEMSideCurves(member)); FEMExteriorHost~{FEMSideCurve} = medium;
-    If(!FEMUniformMu) FEMContourMu~{FEMSideCurve} = FEMMediumMu(medium); EndIf
   EndFor
 EndFor
-If(!FEMUniformMu)
-  For mediumMaterial In {1:NumMaterialGroups}
-    FEMMagneticSurfaces() = Physical Surface{MATERIAL+mediumMaterial-1};
-    FEMMagneticBoundary() = CombinedBoundary{ Surface{FEMMagneticSurfaces()}; };
-    For member In {0:#FEMMagneticBoundary()-1}
-      FEMMagneticCurve = Abs(FEMMagneticBoundary(member));
-      If(Exists(FEMContourMu~{FEMMagneticCurve}))
-        If(FEMContourMu~{FEMMagneticCurve} != MaterialMu~{mediumMaterial})
-          FEMMuJump~{FEMMagneticCurve} = 1;
-        EndIf
-      Else
-        FEMContourMu~{FEMMagneticCurve} = MaterialMu~{mediumMaterial};
-      EndIf
-    EndFor
-  EndFor
-EndIf
-// The size of a point is the smallest size of the regions that it bounds.
-For region In {0:NumPhysicalRegions-1}
-  For member In {0:#FEMRegionPoints~{region}()-1}
-    FEMPoint = FEMRegionPoints~{region}(member);
-    If(!Exists(FEMPointSize~{FEMPoint})) FEMPointSize~{FEMPoint} = RegionSize~{region};
-    Else FEMPointSize~{FEMPoint} = Min(FEMPointSize~{FEMPoint},RegionSize~{region}); EndIf
+// A curve has the smallest size of the regions that it bounds.
+For region In {0:NumRegions-1}
+  For member In {0:#FEMRegionCurves~{region}()-1}
+    FEMCurve = FEMRegionCurves~{region}(member);
+    If(!Exists(FEMCurveSize~{FEMCurve})) FEMCurveSize~{FEMCurve} = RegionSize~{region};
+    Else FEMCurveSize~{FEMCurve} = Min(FEMCurveSize~{FEMCurve},RegionSize~{region}); EndIf
   EndFor
 EndFor
 // The transfinite law of the curve FEMCurve: FEMCurveNodes~{FEMCurve} nodes, uniform (FEMCurveLaw~{FEMCurve} 0), in a
@@ -159,13 +129,13 @@ FEMBackground() = {};
 // faces, from the size fields alone. At the distance d from the curves of a region of size h,
 // a curve has at most h + MeshGrowthSlope d, the growth of the faces around that region.
 FEMSizes() = {};
-For region In {0:NumPhysicalRegions-1}
+For region In {0:NumRegions-1}
   FEMSizes() += {RegionSize~{region}};
 EndFor
 FEMSizes() = Unique(FEMSizes()); FEMAllCurves() = Curve{:}; FEMAllSurfaces() = Surface{:};
 For size In {0:#FEMSizes()-1}
   FEMSizeCurves() = {}; FEMSizeSurfaces() = {};
-  For region In {0:NumPhysicalRegions-1}
+  For region In {0:NumRegions-1}
     If(RegionSize~{region} == FEMSizes(size))
       FEMSizeCurves() += {FEMRegionCurves~{region}()};
       If(!FEMConductor~{region}) FEMSizeSurfaces() += {FEMRegionSurfaces~{region}()}; EndIf
@@ -229,12 +199,12 @@ For medium In {0:1}
   EndIf
 EndFor
 // The skin of a conductor. Its skin depth delta and its phase rate beta follow from sqrt(z y) = 1/delta + j beta. A
-// graded layer of elements along its contour, of depth e = min(n_s delta, f w) or the depth of its strips, has N
+// graded layer of elements along its contour, of depth e = min(n_s delta, f w) or the depth of its patches, has N
 // elements that grow by the ratio g from the first size h1. h1 resolves the skin depth with n_delta elements, and is
 // at most FEMCap, the width w divided among the elements across it: two intervals between the nodes of a
-// second-order edge, one in strips. Gmsh extrudes the layer inward from the contour where the skin depth is below
-// the width and the conductor has no strips.
-For region In {0:NumPhysicalRegions-1}
+// second-order edge, one in patches. Gmsh extrudes the layer inward from the contour where the skin depth is below
+// the width and the conductor has no patches.
+For region In {0:NumRegions-1}
   If(FEMConductor~{region})
     material = FEMConductorMaterial~{region};
     FEMSigma = MaterialYRe~{material};
@@ -246,9 +216,9 @@ For region In {0:NumPhysicalRegions-1}
     FEMDelta~{region} = 1e300; If(FEMDecay~{region} > 0) FEMDelta~{region} = 1/FEMDecay~{region}; EndIf
     FEMWidth = RegionWidth~{region};
     FEMCap~{region} = 2*MeshSizeFactor*FEMWidth/RegionDivisions~{region};
-    If(FEMConductorStrips~{region}) FEMCap~{region} = MeshSizeFactor*FEMWidth/RegionDivisions~{region}; EndIf
-    FEMExtent = Min(ConductorSkinDepths*FEMDelta~{region},RegionFraction~{region}*FEMWidth);
-    If(FEMConductorStrips~{region}) FEMExtent = FEMStripDepth~{region}; EndIf
+    If(FEMConductorPatches~{region}) FEMCap~{region} = MeshSizeFactor*FEMWidth/RegionDivisions~{region}; EndIf
+    FEMExtent = RegionFraction~{region}*FEMWidth;
+    If(!FEMConductorPatches~{region}) FEMExtent = Min(ConductorSkinDepths*FEMDelta~{region},FEMExtent); EndIf
     FEMFirst = Min(MeshSizeFactor*2*FEMDelta~{region}/ConductorSkinDepthElements,FEMCap~{region});
     FEMLayers = 0;
     If(FEMExtent > 0)
@@ -260,7 +230,7 @@ For region In {0:NumPhysicalRegions-1}
       EndIf
     EndIf
     FEMExtent~{region} = FEMExtent; FEMFirst~{region} = FEMFirst; FEMConductorLayers~{region} = FEMLayers;
-    If(FEMDelta~{region} < FEMWidth && !FEMConductorStrips~{region} && FEMExtent > 0)
+    If(FEMDelta~{region} < FEMWidth && !FEMConductorPatches~{region} && FEMExtent > 0)
       FEMLayer = newf; Field[FEMLayer] = BoundaryLayer;
       Field[FEMLayer].CurvesList = {FEMRegionCurves~{region}()};
       Field[FEMLayer].Size = FEMFirst; Field[FEMLayer].Ratio = ConductorMeshGrowth;
@@ -270,13 +240,39 @@ For region In {0:NumPhysicalRegions-1}
     EndIf
   EndIf
 EndFor
-// The bulk of a conductor. Its interior, inside the parallels where it has strips, has the size min(2h, FEMCap), and
+// A curve with counts (below) starts at the points FEMVertices with edges of at most the size FEMFirst.
+Macro FEMVertexSize
+  For member In {0:#FEMVertices()-1}
+    FEMPoint = FEMVertices(member);
+    If(Exists(FEMVertexFirst~{FEMPoint})) FEMVertexFirst~{FEMPoint} = Min(FEMVertexFirst~{FEMPoint},FEMFirst);
+    Else FEMVertexFirst~{FEMPoint} = FEMFirst; EndIf
+  EndFor
+Return
+// The arcs of a tangent contact end there in chords (geometry.jl). An element beside the contact has an edge on the arc
+// of one circle and a corner on the other. At the distance d from the contact of circles of the radii r < R, the gap g
+// between them is at least d^2/2 (1/r-1/R), and the element is valid for an edge of the arc of r shorter than
+// Sqrt(2 r g), at least d Sqrt(1-r/R). A chord has two edges, and beyond it a curve has at most the size d/2.
+For chord In {0:NumChords-1}
+  FEMFirst = FEMChordLength~{chord}/2;
+  FEMVertices() = Unique(Abs(Boundary{ Curve{FEMChordCurves~{chord}()}; })); Call FEMVertexSize;
+  For member In {0:#FEMChordCurves~{chord}()-1}
+    FEMCurve = FEMChordCurves~{chord}(member); FEMCurveVisited~{FEMCurve} = 1; FEMCurveSize~{FEMCurve} = FEMFirst;
+    FEMCurveNodes~{FEMCurve} = 3; FEMCurveLaw~{FEMCurve} = 0; Call FEMCurveLaw;
+  EndFor
+  FEMDistance = newf; Field[FEMDistance] = Distance; Field[FEMDistance].CurvesList = {FEMChordCurves~{chord}()};
+  FEMExtension = newf; Field[FEMExtension] = Threshold; Field[FEMExtension].InField = FEMDistance;
+  Field[FEMExtension].SizeMin = FEMFirst; Field[FEMExtension].SizeMax = MeshRemoteMax;
+  Field[FEMExtension].DistMin = 0; Field[FEMExtension].DistMax = 2*(MeshRemoteMax-FEMFirst);
+  FEMField = newf; Field[FEMField] = Restrict; Field[FEMField].InField = FEMExtension;
+  Field[FEMField].CurvesList = {FEMAllCurves()}; FEMBackground() += {FEMField};
+EndFor
+// The bulk of a conductor. Its interior, inside the parallels where it has patches, has the size min(2h, FEMCap), and
 // where w/delta <= n_s at most two intervals of a second-order edge for twelve elements per wavelength 2 pi/beta of
 // the field in the metal. A region without layers whose skin depth is below its width, a pressed wire, grows instead
 // from h1 on the skin of its terminal to that size by the ratio g for each element crossed. Regions of equal sizes
 // share one field, and the graded regions of one terminal share the distance to its skin.
 FEMSkinGroups = 0; FEMBulkGroups = 0;
-For region In {0:NumPhysicalRegions-1}
+For region In {0:NumRegions-1}
   If(FEMConductor~{region})
     FEMBulk = Min(2*RegionSize~{region},FEMCap~{region});
     If(FEMDecay~{region}*RegionWidth~{region} <= ConductorSkinDepths && FEMPhase~{region} > 0)
@@ -326,97 +322,50 @@ For group In {0:FEMSkinGroups-1}
   Field[FEMField].InField = FEMGraded; Field[FEMField].IncludeBoundary = 1;
   Field[FEMField].SurfacesList = {FEMSkinGroupSurfaces~{group}()}; FEMBackground() += {FEMField};
 EndFor
-// The contours of a conductor. Two full turns, one at each radius, identify a circular conducting annulus. Its
-// normal skin-depth grid and its tangential interpolation grid are independent, and two linear tangential intervals
-// fit one P2 edge: with no jump of permeability on its outline its tangential size is 2h.
-For region In {0:NumPhysicalRegions-1}
+// The outline of a conductor. FEMFieldSize is the size that the field around a curve asks, and FEMCurveSize the smaller
+// one where a graded layer lies beneath the curve.
+For region In {0:NumRegions-1}
   If(FEMConductor~{region})
-    FEMWidth = RegionWidth~{region};
-    FEMMetalTurns = 0; FEMRingArcs = 1; FEMContinuousMu = 1;
-    FEMSmallRadius = 0; FEMLargeRadius = 0;
-    For arc In {0:#FEMRegionCurves~{region}()-1}
-      FEMMetalCurve = Abs(FEMRegionCurves~{region}(arc));
-      If(Exists(FEMMuJump~{FEMMetalCurve})) FEMContinuousMu = 0; EndIf
-      FEMArcTurn = FEMConductorArcFractions~{region}(arc);
-      If(FEMArcTurn > 0)
-        FEMArcRadius = FEMConductorArcLengths~{region}(arc)/(2*Pi*FEMArcTurn);
-        If(FEMMetalTurns == 0) FEMSmallRadius = FEMArcRadius; EndIf
-        FEMSmallRadius = Min(FEMSmallRadius,FEMArcRadius);
-        FEMLargeRadius = Max(FEMLargeRadius,FEMArcRadius);
-        FEMMetalTurns += FEMArcTurn;
-      Else
-        FEMRingArcs = 0;
-      EndIf
-    EndFor
-    FEMTangential~{region} = RegionSize~{region};
-    If(FEMContinuousMu && FEMRingArcs && Abs(FEMMetalTurns-2) < #FEMRegionCurves~{region}()*Sqrt(2^-52) && FEMLargeRadius-FEMSmallRadius > CADGeometryTolerance && Abs(FEMLargeRadius-FEMSmallRadius-FEMWidth) <= CADGeometryTolerance)
-      FEMTangential~{region} = Mesh.ElementOrder*RegionSize~{region};
-    EndIf
-    FEMFirst = FEMFirst~{region}; FEMLayers = FEMConductorLayers~{region};
-    FEMSide = FEMTangential~{region};
-    If(FEMSkinGraded~{region}) FEMSide = Min(FEMSide,FEMFirst); EndIf
+    FEMFirst = FEMFirst~{region};
     For arc In {0:#FEMRegionCurves~{region}()-1}
       FEMCurve = FEMRegionCurves~{region}(arc);
-      // The size field alone spaces a curve of a graded region inside the metal of its
-      // terminal. Its count is the one of the ungraded region, for the sizes around it.
-      If(FEMSkinGraded~{region} && !FEMConductorSkin~{region}(arc))
-      If(!Exists(FEMCurveNodes~{FEMCurve}))
-        FEMCurveNodes~{FEMCurve} = Ceil(FEMConductorArcLengths~{region}(arc)/RegionSize~{region})+1;
+      FEMSize = FEMCurveSize~{FEMCurve}; FEMMetalCurve~{FEMCurve} = FEMConductorArcFractions~{region}(arc);
+      If(FEMMetalCurve~{FEMCurve} > 0)
+        FEMRadius = FEMConductorArcLengths~{region}(arc)/(2*Pi*FEMMetalCurve~{FEMCurve});
+        FEMMetalRadius~{FEMCurve} = FEMRadius;
       EndIf
-      Else
-      FEMLocal = Ceil(FEMConductorArcLengths~{region}(arc)/FEMSide)+1;
-      If(FEMConductorArcFractions~{region}(arc) > 0)
-        FEMLayerSegments = 0;
-        If(!ThinLayerStrips)
-          FEMLayerThickness = FEMConductorLayerThickness~{region}(arc);
-          If(FEMLayerThickness > 0)
-            FEMLayerRadius = FEMConductorArcLengths~{region}(arc)/(2*Pi*FEMConductorArcFractions~{region}(arc));
-            Call FEMLayerSegments;
-          EndIf
+      If(FEMSkinGraded~{region} && FEMConductorSkin~{region}(arc)) FEMSize = Min(FEMSize,FEMFirst); EndIf
+      // The curvature of an arc and, next to the air or the earth, the wave of that medium around it.
+      If(FEMMetalCurve~{FEMCurve} > 0)
+        FEMSegments = FEMCurvedIntervals;
+        If(Exists(FEMExteriorHost~{FEMCurve}))
+          FEMHost = FEMExteriorHost~{FEMCurve};
+          FEMSegments = FEMCurvedIntervals*Sqrt(1+FEMRadius*FEMKappaMagnitude~{FEMHost});
         EndIf
-        // The chord displaces a circular boundary by O(R/N²). In the
-        // host medium the fractional field perturbation also contains
-        // |kappa| times this displacement. Preserve the CAD's fractional
-        // geometry error over the radial spreading and propagation terms.
-        FEMRadius = FEMConductorArcLengths~{region}(arc)/(2*Pi*FEMConductorArcFractions~{region}(arc));
-        FEMWaveSegments = FEMCurvedIntervals;
-        FEMHost = -1;
-        If(Exists(FEMExteriorHost~{FEMCurve})) FEMHost = FEMExteriorHost~{FEMCurve}; EndIf
-        If(FEMHost >= 0)
-          FEMWaveSegments = FEMCurvedIntervals*Sqrt(1+FEMRadius*FEMKappaMagnitude~{FEMHost});
-        EndIf
-        FEMAngularIntervals = Max(FEMWaveSegments,FEMLayerSegments)*FEMConductorArcFractions~{region}(arc);
-        FEMAngular = Ceil(FEMAngularIntervals)+1;
-        FEMArcNodes = Max(2,Max(FEMAngular,FEMLocal));
-        FEMCurveSegments~{FEMCurve} = Max(FEMCurvedIntervals,2*Pi*FEMRadius/FEMTangential~{region});
-        // An edge of the contour is an arc, and the edges of the skin layers beneath it are chords. Over the
-        // height t of the element between them the Jacobian of the second-order map varies by 1+2s/t, with
-        // s = R (Pi/N)^2/2 the sagitta of the arc for N edges per turn. N keeps s at most t.
-        FEMFieldNodes~{FEMCurve} = FEMArcNodes;
-        If(FEMLayers > 0)
-          FEMSkinSegments = Pi*Sqrt(FEMRadius/(2*FEMFirst));
-          FEMArcNodes = Max(FEMArcNodes,Ceil(FEMSkinSegments*FEMConductorArcFractions~{region}(arc))+1);
-          FEMCurveSegments~{FEMCurve} = Max(FEMCurveSegments~{FEMCurve},FEMSkinSegments);
-        EndIf
-      Else FEMArcNodes = FEMLocal; EndIf
-      // A curve of two conductor regions takes the larger count.
-      If(Exists(FEMCurveNodes~{FEMCurve})) FEMArcNodes = Max(FEMArcNodes,FEMCurveNodes~{FEMCurve}); EndIf
-      FEMCurveNodes~{FEMCurve} = FEMArcNodes; FEMCurveLaw~{FEMCurve} = 0; Call FEMCurveLaw;
+        FEMSize = Min(FEMSize,2*Pi*FEMRadius/FEMSegments);
       EndIf
+      FEMFieldSize~{FEMCurve} = FEMSize;
+      // An edge of the outline is an arc, and the edges of the skin layers beneath it are chords. Over the
+      // height t of the element between them the Jacobian of the second-order map varies by 1+2s/t, with
+      // s = l^2/(8 R) the sagitta of an edge of length l. The length 2 Sqrt(2 R t) keeps s at most t.
+      If(FEMMetalCurve~{FEMCurve} > 0 && FEMConductorLayers~{region} > 0)
+        FEMSize = Min(FEMSize,2*Sqrt(2*FEMRadius*FEMFirst));
+      EndIf
+      FEMCurveSize~{FEMCurve} = FEMSize;
     EndFor
   EndIf
 EndFor
-// The corners of a conductor with strips whose skin depth is below its width. A spoke longer than the strip depth
+// The corners of a conductor with patches whose skin depth is below its width. A spoke longer than the patch depth
 // ends at a corner of the contour, where the field of the skin turns. The corner keeps the smallest first layer h1
 // of the conductors that meet there, and outside the region the size grows from it by MeshGrowthSlope.
-For region In {0:NumPhysicalRegions-1}
+For region In {0:NumRegions-1}
   If(FEMConductor~{region})
-  If(FEMConductorStrips~{region} > 0 && FEMDelta~{region} < RegionWidth~{region})
+  If(FEMConductorPatches~{region} > 0 && FEMDelta~{region} < RegionWidth~{region})
     FEMVertices() = {};
-    For strip In {0:NumStrips-1}
-      If(FEMStripRegion~{strip} == region)
-        For member In {0:#FEMStripSpokes~{strip}()-1}
-          FEMCurve = Abs(FEMStripSpokes~{strip}(member));
+    For patch In {0:NumConductorPatches-1}
+      If(FEMConductorPatchRegion~{patch} == region)
+        For member In {0:#FEMConductorPatchSpokes~{patch}()-1}
+          FEMCurve = Abs(FEMConductorPatchSpokes~{patch}(member));
           FEMEnds() = Boundary{ Curve{FEMCurve}; };
           FEMP() = Point{Abs(FEMEnds(0))}; FEMQ() = Point{Abs(FEMEnds(1))};
           FEMLength = Sqrt((FEMP(0)-FEMQ(0))^2+(FEMP(1)-FEMQ(1))^2+(FEMP(2)-FEMQ(2))^2);
@@ -431,13 +380,7 @@ For region In {0:NumPhysicalRegions-1}
         EndFor
       EndIf
     EndFor
-    FEMVertices() = Unique(FEMVertices());
-    FEMFirst = FEMFirst~{region};
-    For member In {0:#FEMVertices()-1}
-      FEMPoint = FEMVertices(member);
-      If(Exists(FEMVertexFirst~{FEMPoint})) FEMVertexFirst~{FEMPoint} = Min(FEMVertexFirst~{FEMPoint},FEMFirst);
-      Else FEMVertexFirst~{FEMPoint} = FEMFirst; EndIf
-    EndFor
+    FEMVertices() = Unique(FEMVertices()); FEMFirst = FEMFirst~{region}; Call FEMVertexSize;
     If(#FEMVertices())
       FEMDistance = newf; Field[FEMDistance] = Distance;
       Field[FEMDistance].PointsList = {FEMVertices()};
@@ -448,29 +391,37 @@ For region In {0:NumPhysicalRegions-1}
       FEMExcluded() = {FEMAllSurfaces()}; FEMExcluded() -= {FEMRegionSurfaces~{region}()};
       FEMField = newf; Field[FEMField] = Restrict;
       Field[FEMField].InField = FEMExtension; Field[FEMField].IncludeBoundary = 0;
-      Field[FEMField].SurfacesList = {FEMExcluded()}; FEMBackground() += {FEMField};
+      Field[FEMField].SurfacesList = {FEMExcluded()}; Field[FEMField].CurvesList = {FEMAllCurves()};
+      FEMBackground() += {FEMField};
     EndIf
   EndIf
   EndIf
 EndFor
-// A conductor curve that ends at a corner is graded from the smallest first layer there to its uniform spacing: a
-// bump for two corners, a progression for one.
-For region In {0:NumPhysicalRegions-1}
+// Gmsh meshes a patch from equal counts on its opposite sides, so the outline of a conductor with patches has counts.
+// The spacing is uniform, and graded from the size h of a corner or of a chord where the curve ends at one: a bump for
+// two such ends, a progression for one. At the distance d from such an end the curve has at most the size h+d/2, as
+// beyond a chord (above). In a curve of length L the size of a bump is a parabola with the slope 4 (s-h)/L at its ends,
+// for the spacing s in the middle, and the ratio of a progression that ends at s is (L-h)/(L-s).
+For region In {0:NumRegions-1}
   If(FEMConductor~{region})
+  If(FEMConductorPatches~{region})
     For arc In {0:#FEMRegionCurves~{region}()-1}
       FEMCurve = FEMRegionCurves~{region}(arc);
       If(!Exists(FEMCurveVisited~{FEMCurve}))
         FEMCurveVisited~{FEMCurve} = 1;
         FEMLength = FEMConductorArcLengths~{region}(arc);
-        FEMIntervals = FEMCurveNodes~{FEMCurve}-1; FEMSpacing = FEMLength/FEMIntervals;
-        FEMEnds() = Boundary{ Curve{FEMCurve}; };
+        FEMSize = FEMCurveSize~{FEMCurve}; FEMEnds() = Boundary{ Curve{FEMCurve}; };
         FEMVertex() = {0,0}; FEMFirst = 1e300;
         For point In {0:1}
           If(Exists(FEMVertexFirst~{Abs(FEMEnds(point))}))
             FEMVertex(point) = 1; FEMFirst = Min(FEMFirst,FEMVertexFirst~{Abs(FEMEnds(point))});
           EndIf
         EndFor
-        If((FEMVertex(0) || FEMVertex(1)) && FEMFirst < FEMSpacing)
+        If(FEMVertex(0) && FEMVertex(1)) FEMSize = Min(FEMSize,FEMFirst+FEMLength/8);
+        Else FEMSize = Min(FEMSize,(2*FEMFirst+FEMLength)/3); EndIf
+        FEMIntervals = Ceil(FEMLength/FEMSize); FEMSpacing = FEMLength/FEMIntervals;
+        FEMArcNodes = FEMIntervals+1; FEMCurveLaw~{FEMCurve} = 0;
+        If(FEMFirst < FEMSpacing)
           If(FEMVertex(0) && FEMVertex(1))
             FEMBump = FEMFirst/FEMSpacing;
             FEMGrading = 4*(1-FEMBump)/FEMIntervals;
@@ -478,132 +429,28 @@ For region In {0:NumPhysicalRegions-1}
             FEMArcNodes = Ceil(FEMIntervals*Log((1+FEMRoot)/(1-FEMRoot))/(2*FEMRoot))+1;
             FEMCurveLaw~{FEMCurve} = 2; FEMCurveCoefficient~{FEMCurve} = FEMBump;
           Else
-            FEMIntervals = Max(2,FEMIntervals); FEMSpacing = FEMLength/FEMIntervals;
             FEMGrading = (FEMLength-FEMFirst)/(FEMLength-FEMSpacing);
             FEMArcNodes = Ceil(1+Log(FEMSpacing/FEMFirst)/Log(FEMGrading))+1;
             If(FEMVertex(1)) FEMGrading = 1/FEMGrading; EndIf
             FEMCurveLaw~{FEMCurve} = 1; FEMCurveCoefficient~{FEMCurve} = FEMGrading;
           EndIf
-          FEMCurveNodes~{FEMCurve} = FEMArcNodes; Call FEMCurveLaw;
         EndIf
+        FEMCurveNodes~{FEMCurve} = FEMArcNodes; Call FEMCurveLaw;
+        FEMCurveSize~{FEMCurve} = FEMLength/(FEMArcNodes-1);
       EndIf
     EndFor
   EndIf
-EndFor
-If(ThinLayerStrips)
-// A thin passive annulus, a patch, has max(2, Ceil(2/m_h)) radial intervals across its thickness. Each of its arcs
-// has at least max(n_q, 2 Pi R/h) elements per turn, with h the size of its region, and keeps FEMAnnularGapSegments,
-// the count whose chords leave out of the patch at most the part tau of its area. An arc shared by two patches takes
-// the counts of both, so each count stays a real number of elements per turn until every law has raised it.
-For patch In {0:NumAnnularPatches-1}
-  region = FEMAnnularRegion~{patch};
-  FEMAnnularRadialNodes~{patch} = Max(2,Ceil(2/MeshSizeFactor))+1;
-  FEMAnnularGapSegments~{patch}() = {};
-  For member In {0:1}
-    FEMRadius = FEMAnnularRadius~{patch}-member*FEMAnnularThickness~{patch};
-    FEMLayerRadius = FEMRadius; FEMLayerThickness = FEMAnnularThickness~{patch}; Call FEMLayerSegments;
-    FEMAnnularGapSegments~{patch}() += {Max(FEMCurvedIntervals,FEMLayerSegments)};
-    FEMSegments = Max(FEMCurvedIntervals,2*Pi*FEMRadius/RegionSize~{region});
-    FEMCurve = FEMAnnularArcs~{patch}(member); FEMAnnularCurve~{FEMCurve} = 1;
-    If(Exists(FEMCurveSegments~{FEMCurve})) FEMSegments = Max(FEMCurveSegments~{FEMCurve},FEMSegments); EndIf
-    FEMCurveSegments~{FEMCurve} = FEMSegments;
-  EndFor
-EndFor
-// A chain cannot contain more annular layers than are present in the CAD.
-// The second sweep carries the raises at internal contacts along the chains.
-For sweep In {0:1}
-  For pass In {0:FEMAnnularLayers-1}
-    For patch In {0:NumAnnularPatches-1}
-      FEMOuter = FEMAnnularArcs~{patch}(0); FEMInner = FEMAnnularArcs~{patch}(1);
-      FEMSpacing = 2*Pi*Min(FEMAnnularRadius~{patch}/FEMCurveSegments~{FEMOuter},(FEMAnnularRadius~{patch}-FEMAnnularThickness~{patch})/FEMCurveSegments~{FEMInner});
-      FEMAnnularThin~{patch} = FEMAnnularThickness~{patch}/(FEMAnnularRadialNodes~{patch}-1) < FEMSpacing;
-      If(FEMAnnularThin~{patch})
-        FEMSegments = Max(FEMCurveSegments~{FEMOuter},FEMCurveSegments~{FEMInner});
-        FEMCurveSegments~{FEMOuter} = FEMSegments; FEMCurveSegments~{FEMInner} = FEMSegments;
-      Else
-        // Unaligned layers retain their independent boundary chord-sag bounds.
-        FEMCurveSegments~{FEMOuter} = Max(FEMCurveSegments~{FEMOuter},FEMAnnularGapSegments~{patch}(0));
-        FEMCurveSegments~{FEMInner} = Max(FEMCurveSegments~{FEMInner},FEMAnnularGapSegments~{patch}(1));
-      EndIf
-    EndFor
-  EndFor
-  If(sweep == 0)
-    // Where a circle touches the inside of a larger circle, the larger arc's first chord
-    // leaves the contact strictly inside the smaller arc's first chord.
-    For patch In {0:NumAnnularPatches-1}
-      FEMPairs = #FEMAnnularContacts~{patch}()/2;
-      For pair In {0:FEMPairs-1}
-        FEMLarger = FEMAnnularContacts~{patch}(2*pair); FEMSmaller = FEMAnnularContacts~{patch}(2*pair+1);
-        FEMLargerFraction = FEMAnnularContactFractions~{patch}(2*pair);
-        FEMSmallerFraction = FEMAnnularContactFractions~{patch}(2*pair+1);
-        // The smaller arc's count: a patch arc's from its segments, else its declared count,
-        // else a circle's base count, declared here.
-        If(Exists(FEMAnnularCurve~{FEMSmaller}))
-          FEMIntervals = FEMCurveSegments~{FEMSmaller}*FEMSmallerFraction;
-          FEMSmallerIntervals = Ceil(FEMIntervals);
-        Else
-          If(!Exists(FEMCurveNodes~{FEMSmaller}))
-            FEMIntervals = FEMCurvedIntervals*FEMSmallerFraction;
-            FEMCurveNodes~{FEMSmaller} = Ceil(FEMIntervals)+1;
-            FEMCurve = FEMSmaller; FEMCurveLaw~{FEMCurve} = 0; Call FEMCurveLaw;
-          EndIf
-          FEMSmallerIntervals = FEMCurveNodes~{FEMSmaller}-1;
-        EndIf
-        FEMSmallerAngle = 2*Pi*FEMSmallerFraction/FEMSmallerIntervals;
-        FEMLeast = Floor(2*Pi*FEMLargerFraction/(FEMSmallerAngle-2*FEMAngularMatch))+1;
-        // The larger arc takes the least count that meets the order: a patch arc through its
-        // segments, any other arc through its declared count, a circle's base count first.
-        If(Exists(FEMAnnularCurve~{FEMLarger}))
-          FEMIntervals = FEMCurveSegments~{FEMLarger}*FEMLargerFraction;
-          If(Ceil(FEMIntervals) < FEMLeast)
-            FEMCurveSegments~{FEMLarger} = FEMLeast/FEMLargerFraction;
-          EndIf
-        Else
-          If(!Exists(FEMCurveNodes~{FEMLarger}))
-            FEMIntervals = FEMCurvedIntervals*FEMLargerFraction;
-            FEMCurveNodes~{FEMLarger} = Ceil(FEMIntervals)+1;
-          EndIf
-          If(FEMCurveNodes~{FEMLarger}-1 < FEMLeast) FEMCurveNodes~{FEMLarger} = FEMLeast+1; EndIf
-          FEMCurve = FEMLarger; FEMCurveLaw~{FEMCurve} = 0; Call FEMCurveLaw;
-        EndIf
-      EndFor
-    EndFor
   EndIf
 EndFor
-For patch In {0:NumAnnularPatches-1}
-  For member In {0:1}
-    FEMCurve = FEMAnnularArcs~{patch}(member);
-    FEMIntervals = FEMCurveSegments~{FEMCurve}*FEMAnnularFraction~{patch};
-    FEMCurveNodes~{FEMCurve} = Ceil(FEMIntervals)+1;
-    FEMCurveLaw~{FEMCurve} = 0; Call FEMCurveLaw;
-  EndFor
-  If(FEMAnnularThin~{patch})
-    Transfinite Curve {FEMAnnularSpokes~{patch}()} = FEMAnnularRadialNodes~{patch};
-    Transfinite Surface {FEMAnnularSurface~{patch}} = {FEMAnnularCorners~{patch}()} AlternateLeft;
-  EndIf
-EndFor
-// Every recorded contact meets the order once every count is declared.
-For patch In {0:NumAnnularPatches-1}
-  FEMPairs = #FEMAnnularContacts~{patch}()/2;
-  For pair In {0:FEMPairs-1}
-    FEMLarger = FEMAnnularContacts~{patch}(2*pair); FEMSmaller = FEMAnnularContacts~{patch}(2*pair+1);
-    FEMLargerAngle = 2*Pi*FEMAnnularContactFractions~{patch}(2*pair)/(FEMCurveNodes~{FEMLarger}-1);
-    FEMSmallerAngle = 2*Pi*FEMAnnularContactFractions~{patch}(2*pair+1)/(FEMCurveNodes~{FEMSmaller}-1);
-    If(FEMLargerAngle >= FEMSmallerAngle-2*FEMAngularMatch)
-      Error("Curve %g touches the inside of curve %g with intervals the mesh does not order", FEMSmaller, FEMLarger);
-    EndIf
-  EndFor
-EndFor
-EndIf
-// Each strip's parallel takes the intervals of its outline: piece by piece with the outline's
-// law where both have as many pieces, so the strip's layers stay normal to the outline; else
+// The parallel of each conductor patch takes the intervals of its outline: piece by piece with the outline's
+// law where both have as many pieces, so the layers of the patch stay normal to the outline; else
 // shared among its pieces by their lengths, each piece keeping one interval for every piece
 // after it. Its spokes take the layer count of its region, graded from the outline.
-For strip In {0:NumStrips-1}
-  region = FEMStripRegion~{strip};
-  If(#FEMStripOuterCurves~{strip}() == #FEMStripInnerCurves~{strip}())
-  For member In {0:#FEMStripOuterCurves~{strip}()-1}
-    FEMCurve = FEMStripOuterCurves~{strip}(member); FEMPiece = FEMStripInnerCurves~{strip}(member);
+For patch In {0:NumConductorPatches-1}
+  region = FEMConductorPatchRegion~{patch};
+  If(#FEMConductorPatchOuterCurves~{patch}() == #FEMConductorPatchInnerCurves~{patch}())
+  For member In {0:#FEMConductorPatchOuterCurves~{patch}()-1}
+    FEMCurve = FEMConductorPatchOuterCurves~{patch}(member); FEMPiece = FEMConductorPatchInnerCurves~{patch}(member);
     FEMCurveNodes~{FEMPiece} = FEMCurveNodes~{FEMCurve}; FEMCurveLaw~{FEMPiece} = 0;
     If(Exists(FEMCurveLaw~{FEMCurve})) FEMCurveLaw~{FEMPiece} = FEMCurveLaw~{FEMCurve}; EndIf
     If(FEMCurveLaw~{FEMPiece}) FEMCurveCoefficient~{FEMPiece} = FEMCurveCoefficient~{FEMCurve}; EndIf
@@ -619,112 +466,53 @@ For strip In {0:NumStrips-1}
   EndFor
   Else
   FEMIntervals = 0;
-  For member In {0:#FEMStripOuterCurves~{strip}()-1}
-    FEMCurve = FEMStripOuterCurves~{strip}(member);
+  For member In {0:#FEMConductorPatchOuterCurves~{patch}()-1}
+    FEMCurve = FEMConductorPatchOuterCurves~{patch}(member);
     FEMIntervals += FEMCurveNodes~{FEMCurve}-1;
   EndFor
   FEMLength = 0;
-  For member In {0:#FEMStripInnerCurves~{strip}()-1}
-    FEMLength += FEMStripInnerLengths~{strip}(member);
+  For member In {0:#FEMConductorPatchInnerCurves~{patch}()-1}
+    FEMLength += FEMConductorPatchInnerLengths~{patch}(member);
   EndFor
   FEMRemainder = FEMIntervals;
-  For member In {0:#FEMStripInnerCurves~{strip}()-2}
-    FEMCurve = FEMStripInnerCurves~{strip}(member);
-    FEMCurveNodes~{FEMCurve} = Max(1,Min(Round(FEMIntervals*FEMStripInnerLengths~{strip}(member)/FEMLength),FEMRemainder-(#FEMStripInnerCurves~{strip}()-1-member)))+1;
+  For member In {0:#FEMConductorPatchInnerCurves~{patch}()-2}
+    FEMCurve = FEMConductorPatchInnerCurves~{patch}(member);
+    FEMCurveNodes~{FEMCurve} = Max(1,Min(Round(FEMIntervals*FEMConductorPatchInnerLengths~{patch}(member)/FEMLength),FEMRemainder-(#FEMConductorPatchInnerCurves~{patch}()-1-member)))+1;
     FEMCurveLaw~{FEMCurve} = 0; Call FEMCurveLaw;
     FEMRemainder -= FEMCurveNodes~{FEMCurve}-1;
   EndFor
   If(FEMRemainder < 1)
-    Error("Strip %g of region %g has fewer outline intervals than parallel pieces", strip, region);
+    Error("Patch %g of region %g has fewer outline intervals than parallel pieces", patch, region);
   EndIf
-  FEMCurve = FEMStripInnerCurves~{strip}(#FEMStripInnerCurves~{strip}()-1);
+  FEMCurve = FEMConductorPatchInnerCurves~{patch}(#FEMConductorPatchInnerCurves~{patch}()-1);
   FEMCurveNodes~{FEMCurve} = FEMRemainder+1; FEMCurveLaw~{FEMCurve} = 0; Call FEMCurveLaw;
   EndIf
-  Transfinite Curve {FEMStripSpokes~{strip}()} = FEMConductorLayers~{region}+1 Using Progression ConductorMeshGrowth;
-  Transfinite Surface {FEMStripSurface~{strip}} = {FEMStripCorners~{strip}()} AlternateLeft;
+  Transfinite Curve {FEMConductorPatchSpokes~{patch}()} = FEMConductorLayers~{region}+1 Using Progression ConductorMeshGrowth;
+  Transfinite Surface {FEMConductorPatchSurface~{patch}} = {FEMConductorPatchCorners~{patch}()} AlternateLeft;
 EndFor
-// A curve between two layers of a cable keeps the spacing of the chords of its layer, FEMLayerSegments per turn or
-// the count of the arc of its patch, where that spacing is below the size of the points and the cables on it. The
-// size grows from it by MeshGrowthSlope into the faces around. Curves of one spacing share one field, since the field
-// of the union of curves is the minimum of their fields.
-FEMLayerGroups = 0;
-For boundary In {0:#FEMLayerBoundaryCurves()-1}
-  FEMLayerRadius = FEMLayerBoundaryRadii(boundary);
-  FEMLayerCurve = FEMLayerBoundaryCurves(boundary);
-  If(ThinLayerStrips)
-    FEMLayerSegments = FEMCurveSegments~{FEMLayerCurve};
-    FEMLayerFraction = FEMLayerBoundaryFractions(boundary);
-  Else
-    FEMLayerThickness = FEMLayerBoundaryThicknesses(boundary);
-    Call FEMLayerSegments;
-    FEMLayerFraction = 1;
-  EndIf
-  FEMLayerSpacing = 2*Pi*FEMLayerRadius/FEMLayerSegments;
-  FEMExistingSpacing = 1e300;
-  For member In {0:#FEMLayerBoundaryPoints~{boundary}()-1}
-    FEMPoint = FEMLayerBoundaryPoints~{boundary}(member);
-    FEMExistingSpacing = Min(FEMExistingSpacing,FEMPointSize~{FEMPoint});
-  EndFor
-  For member In {0:#FEMLayerBoundaryCables~{boundary}()-1}
-    cable = FEMLayerBoundaryCables~{boundary}(member);
-    FEMExistingSpacing = Min(FEMExistingSpacing,CableSize~{cable});
-  EndFor
-  If(FEMLayerSpacing < FEMExistingSpacing)
-    FEMGroup = -1;
-    For group In {0:FEMLayerGroups-1}
-      If(Abs(FEMLayerGroupSpacing~{group}-FEMLayerSpacing) <= 1e-12*FEMLayerSpacing) FEMGroup = group; EndIf
-    EndFor
-    If(FEMGroup < 0)
-      FEMGroup = FEMLayerGroups; FEMLayerGroups += 1;
-      FEMLayerGroupSpacing~{FEMGroup} = FEMLayerSpacing; FEMLayerGroupIntervals~{FEMGroup} = FEMLayerSegments*FEMLayerFraction;
-      FEMLayerGroupCurves~{FEMGroup}() = {};
-    EndIf
-    FEMLayerGroupSpacing~{FEMGroup} = Min(FEMLayerGroupSpacing~{FEMGroup},FEMLayerSpacing);
-    FEMLayerGroupIntervals~{FEMGroup} = Max(FEMLayerGroupIntervals~{FEMGroup},FEMLayerSegments*FEMLayerFraction);
-    FEMLayerGroupCurves~{FEMGroup}() += {FEMLayerCurve};
-  EndIf
-EndFor
-For group In {0:FEMLayerGroups-1}
-  // Sampling is per CAD curve, so use arc intervals rather than a full turn.
-  FEMSizeCurves() = {FEMLayerGroupCurves~{group}()}; FEMSize = FEMLayerGroupSpacing~{group};
-  FEMSampling = Max(100,Ceil(16*FEMLayerGroupIntervals~{group})); Call FEMGrowth;
-  FEMBackground() += {FEMField};
-EndFor
-// The size grows from the spacing of the final counts on the contour of each conductor, for the measurement lines
-// (below). Gmsh meshes their curves before the faces, when an Extend field of the contour has no mesh to read, so the
-// spacing is declared from the counts. Contours of one spacing share one field.
-FEMContourGroups = 0;
-For region In {0:NumPhysicalRegions-1}
+// The outline of each conductor has the size of its curves, and from it the size grows for the measurement lines (below).
+// Gmsh meshes the curves before the faces, when an Extend field has no mesh to read. Curves of one size share one field.
+FEMOutlines = 0;
+For region In {0:NumRegions-1}
   If(FEMConductor~{region})
-    FEMContourSize = FEMTangential~{region};
     For arc In {0:#FEMRegionCurves~{region}()-1}
-      FEMCurve = FEMRegionCurves~{region}(arc);
-      // Keep finer angular currents on copper that touches the exterior medium.
-      // Internal layer matching can subdivide a smooth dielectric jacket without
-      // adding any angular variation to its exterior monopole.
-      FEMMetalCurve~{FEMCurve} = FEMConductorArcFractions~{region}(arc);
-      If(FEMMetalCurve~{FEMCurve} > 0)
-        FEMMetalRadius~{FEMCurve} = FEMConductorArcLengths~{region}(arc)/(2*Pi*FEMMetalCurve~{FEMCurve});
+      FEMCurve = FEMRegionCurves~{region}(arc); FEMSize = FEMCurveSize~{FEMCurve};
+      FEMGroup = -1;
+      For group In {0:FEMOutlines-1}
+        If(Abs(FEMOutlineSize~{group}-FEMSize) <= 1e-12*FEMSize) FEMGroup = group; EndIf
+      EndFor
+      If(FEMGroup < 0)
+        FEMGroup = FEMOutlines; FEMOutlines += 1;
+        FEMOutlineSize~{FEMGroup} = FEMSize; FEMOutlineCurves~{FEMGroup}() = {};
       EndIf
-      If(ThinLayerStrips && Exists(FEMAnnularCurve~{FEMCurve}))
-        FEMRadius = FEMConductorArcLengths~{region}(arc)/(2*Pi*FEMConductorArcFractions~{region}(arc));
-        FEMContourSize = Min(FEMContourSize,2*Pi*FEMRadius/FEMCurveSegments~{FEMCurve});
-      Else FEMContourSize = Min(FEMContourSize,FEMConductorArcLengths~{region}(arc)/(FEMCurveNodes~{FEMCurve}-1)); EndIf
+      FEMOutlineCurves~{FEMGroup}() += {FEMCurve};
     EndFor
-    FEMGroup = -1;
-    For group In {0:FEMContourGroups-1}
-      If(Abs(FEMContourGroupSize~{group}-FEMContourSize) <= 1e-12*FEMContourSize) FEMGroup = group; EndIf
-    EndFor
-    If(FEMGroup < 0)
-      FEMGroup = FEMContourGroups; FEMContourGroups += 1;
-      FEMContourGroupSize~{FEMGroup} = FEMContourSize; FEMContourGroupCurves~{FEMGroup}() = {};
-    EndIf
-    FEMContourGroupSize~{FEMGroup} = Min(FEMContourGroupSize~{FEMGroup},FEMContourSize);
-    FEMContourGroupCurves~{FEMGroup}() += {FEMRegionCurves~{region}()};
   EndIf
 EndFor
-For group In {0:FEMContourGroups-1}
-  FEMSizeCurves() = {FEMContourGroupCurves~{group}()}; FEMSize = FEMContourGroupSize~{group}; FEMSampling = 200;
+For group In {0:FEMOutlines-1}
+  FEMField = newf; Field[FEMField] = Constant; Field[FEMField].VIn = FEMOutlineSize~{group};
+  Field[FEMField].CurvesList = {FEMOutlineCurves~{group}()}; FEMBackground() += {FEMField};
+  FEMSizeCurves() = {FEMOutlineCurves~{group}()}; FEMSize = FEMOutlineSize~{group}; FEMSampling = 200;
   Call FEMGrowth;
   FEMMeasurementSources~{0}() += {FEMField}; FEMMeasurementSources~{1}() += {FEMField};
 EndFor
@@ -737,7 +525,7 @@ Macro FEMLogSize
   FEMLog = newf; Field[FEMLog] = MathEval;
   FEMLogExpr = StrCat[Sprintf("%.17g*Max(%.17g,Min(%.17g,",FEMLocalAngular,FEMR,FEMNear),FEMDistanceExpr,
     Sprintf("))+%.17g*Max(0,",FEMLocalSlope),FEMDistanceExpr,Sprintf("-%.17g)",FEMNear)];
-  If(FEMSkinIntervals > 0)
+  If(FEMEdge < 2*Pi*FEMR/FEMIntervals)
     FEMLogExpr = StrCat["Min(",FEMLogExpr,Sprintf(",%.17g+%.17g*Max(0,",FEMEdge,FEMLocalSlope),
       FEMDistanceExpr,Sprintf("-%.17g))",FEMR)];
   EndIf
@@ -759,7 +547,7 @@ For cable In {0:NumCables-1}
     EndIf
   EndFor
   If(FEMNear > FEMR && FEMR > 0)
-    FEMIntervals = 0; FEMSkinIntervals = 0; FEMTurns = 0; FEMRound = 1;
+    FEMIntervals = 0; FEMEdges = 0; FEMTurns = 0; FEMRound = 1;
     For member In {0:#FEMCableCurves~{cable}()-1}
       FEMArc = FEMCableCurves~{cable}(member);
       If(Exists(FEMMetalRadius~{FEMArc}))
@@ -769,8 +557,8 @@ For cable In {0:NumCables-1}
           FEMRound = 0;
         EndIf
         FEMTurns += FEMMetalCurve~{FEMArc};
-        If(Exists(FEMCurveNodes~{FEMArc})) FEMIntervals += FEMCurveNodes~{FEMArc}-1; EndIf
-        If(Exists(FEMFieldNodes~{FEMArc})) FEMSkinIntervals += FEMCurveNodes~{FEMArc}-FEMFieldNodes~{FEMArc}; EndIf
+        FEMLength = 2*Pi*FEMMetalRadius~{FEMArc}*FEMMetalCurve~{FEMArc};
+        FEMIntervals += FEMLength/FEMFieldSize~{FEMArc}; FEMEdges += FEMLength/FEMCurveSize~{FEMArc};
       Else
         FEMRound = 0;
       EndIf
@@ -780,11 +568,11 @@ For cable In {0:NumCables-1}
     If(!FEMRound || Abs(FEMTurns-1) > #FEMCableCurves~{cable}()*Sqrt(2^-52))
       // On a jacket or an open metal outline the outer trace is independent
       // of the circular metal count. Retain both interpolation nodes per P2 edge.
-      FEMIntervals = FEMCircleSegments/Mesh.ElementOrder; FEMSkinIntervals = 0;
+      FEMIntervals = FEMCircleSegments/Mesh.ElementOrder; FEMEdges = FEMIntervals;
     EndIf
     // The edges that the skin layers add to the outline resolve no variation of the field around the cable.
     // The medium keeps the angular width of the field's own edges and grows to it from the outline's edge.
-    FEMEdge = 2*Pi*FEMR/FEMIntervals; FEMIntervals -= FEMSkinIntervals;
+    FEMEdge = 2*Pi*FEMR/FEMEdges;
     // Even a bare circle has a logarithmic near field. Preserve the pristine
     // resolution in nodal intervals per turn in the surrounding medium.
     FEMAngular = 2*Pi/Max(FEMCircleSegments/Mesh.ElementOrder, Max(FEMCurvedIntervals,FEMIntervals));
@@ -799,7 +587,7 @@ For cable In {0:NumCables-1}
   EndIf
 EndFor
 // Each passive region grades from its own boundary to its own size.
-For region In {0:NumPhysicalRegions-1}
+For region In {0:NumRegions-1}
   If(!FEMConductor~{region} && #FEMRegionSurfaces~{region}())
     FEMExtension = newf; Field[FEMExtension] = Extend;
     Field[FEMExtension].CurvesList = {FEMRegionCurves~{region}()};

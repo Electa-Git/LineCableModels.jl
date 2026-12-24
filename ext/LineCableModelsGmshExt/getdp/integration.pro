@@ -62,12 +62,12 @@ Integration {
       }
     }
   }
-  // The integral along a measurement line (voltage.pro). On a straight edge the tangential component of a function
-  // of the third order is a polynomial of the third order, which three points integrate exactly.
+  // The integral along a measurement line (voltage.pro), at the middle of each edge: the one point of a curved edge
+  // where its tangent is that of its chord.
   { Name I2;
     Case {
       { Type Gauss;
-        Case { { GeoElement Line; NumberOfPoints 3; } { GeoElement Line2; NumberOfPoints 3; } }
+        Case { { GeoElement Line; NumberOfPoints 1; } { GeoElement Line2; NumberOfPoints 1; } }
       }
     }
   }

@@ -79,6 +79,21 @@ meets. The version numbers follow [Semantic Versioning](https://semver.org/spec/
   6.3 kHz.
 - The FEM backend computes a cable that touches the ground surface, with a film of 1e-3 of its
   radius between them. In 0.1.1 it threw `DomainError`.
+- In the FEM backend, the cross-section of a region alone determines its size `h`: that of the
+  elements of a passive region, of the outline of a conductor and of the medium next to it. In
+  0.1.1 `h` was 2.5 to 5 times smaller for a circle, an ellipse, a sector, a rectangle or a
+  polygon, except in a conductor of several regions. The elements in the interior of a
+  conductor have the size that they had.
+- In the FEM backend, a curve of the mesh has the smallest size of the regions that it bounds,
+  and the size of an insulation, a semiconducting layer or a jacket is half its thickness. In
+  0.1.1 the elements of a round layer were as long as 1/96 of its circumference where that is
+  more, and those along a flat side of a conductor had the size of the metal alone. Both are
+  too long for the field between two conductors whose distance is about the thickness of the
+  layer.
+- In the FEM backend, every circular arc ends in a chord where it touches another, and the
+  elements along the arcs grow with the distance from the contact. In 0.1.1 a chord replaced
+  only a piece of an arc that was too short for a curved element, and Gmsh could refuse the mesh
+  of a cable whose wires or rounded segments touch.
 - The FEM backend throws `ErrorException` for a mesh in which a region has no elements. In
   0.1.1 a wire less than about 1 µm from the ground surface could have such a mesh, and the
   result was wrong without an error.
@@ -105,6 +120,8 @@ meets. The version numbers follow [Semantic Versioning](https://semver.org/spec/
 
 - The type `EquivalentEarthLayer`. The equivalent earth is a `Medium`.
 - The warning of `LineParameters` for a series impedance that is not passive.
+- The override `ThinLayerStrips` of the FEM backend, and the structured mesh of round layers
+  that it selected.
 - `centroid(shapes)` of a vector of shapes. The centroid of their union, when they do not
   overlap, is `sum(area.(shapes) .* centroid.(shapes)) / sum(area.(shapes))`.
 - The abstract types of the families of formulas: `AbstractInternalImpedance`,

@@ -3,38 +3,22 @@ using LineCableModels.Engine: admittivity, μ₀
 
 @testset "Gmsh field model" begin
     extension = Base.get_extension(LineCableModels, :LineCableModelsGmshExt)
-    FieldModel, Strand = extension.FieldModel, extension.Strand
+    FieldModel = extension.FieldModel
     formulation = FEM()
     facts = Dict(
-        "two_bare_wires" => (2, 1, 0, Symbol[], [false, false]),
-        "two_insulated_wires" => (4, 2, 2,
-            [:core_insulation, :core_insulation], [false, false]),
-        "coaxial_circular_strands" => (85, 5, 5,
-            [:core_semicon_inner, :core_insulation, :core_semicon_outer,
-                :sheath_bedding, :armour_jacket], [false]),
-        "coaxial_rectangular_strands" => (85, 5, 5,
-            [:core_semicon_inner, :core_insulation, :core_semicon_outer,
-                :sheath_bedding, :armour_jacket], [false]),
-        "overhead_bare_wires" => (2, 1, 0, Symbol[], [true, true]),
-        "mixed_bare_wires" => (2, 1, 0, Symbol[], [true, false]),
-        "one_bare_wire" => (1, 1, 0, Symbol[], [true]),
-        "one_insulated_sector" => (3, 2, 0, Symbol[], [false]),
-        "milliken_solid_segments" => (106, 5, 7,
-            [:binder, :semicon_inner, :xlpe, :semicon_outer, :bedding_inner,
-                :bedding_outer, :jacket], [false]),
-        "three_insulated_sectors" => (39, 3, 1, [:jacket], [false]),
-        "three_cores_steel_pipe" => (9, 4, 4,
-            [:a_insulation, :b_insulation, :c_insulation, :jacket], [false]))
-    # Per case, the regions whose construction is a `Strand`, by tag and count: the conductive
-    # regions of a conductor that has several.
-    coaxial = [:core_centre => 1, :core_strands_1 => 6, :core_strands_2 => 12,
-        :core_strands_3 => 18, :armour_wires => 40]
-    strands = Dict("coaxial_circular_strands" => coaxial,
-        "coaxial_rectangular_strands" => coaxial,
-        "milliken_solid_segments" => [:segment => 6, :screen => 65, :tape => 24],
-        "three_insulated_sectors" => [:neutral_wires => 30])
+        "two_bare_wires" => (2, 1, [false, false]),
+        "two_insulated_wires" => (4, 2, [false, false]),
+        "coaxial_circular_strands" => (85, 5, [false]),
+        "coaxial_rectangular_strands" => (85, 5, [false]),
+        "overhead_bare_wires" => (2, 1, [true, true]),
+        "mixed_bare_wires" => (2, 1, [true, false]),
+        "one_bare_wire" => (1, 1, [true]),
+        "one_insulated_sector" => (3, 2, [false]),
+        "milliken_solid_segments" => (106, 5, [false]),
+        "three_insulated_sectors" => (39, 3, [false]),
+        "three_cores_steel_pipe" => (9, 4, [false]))
     @testset "$case" for (case, reference) in REFERENCES
-        placed, groups, layers, expected_layers, air = facts[case]
+        placed, groups, air = facts[case]
         problem = LineParametersProblem(reference.system, reference.earth;
             temperature = reference.temperature,
             frequencies = reference.frequencies[1:10:end])
@@ -42,39 +26,6 @@ using LineCableModels.Engine: admittivity, μ₀
         @test length(model.material) == length(model.regions) == placed
         @test model.air == air
         @test length(model.materials) == groups
-        @test count(model.layer) == layers
-        @test [region.tag for region in regions(problem.system)[findall(model.layer)]] ==
-              expected_layers
-        copies = findall(==(Strand()), model.construction)
-        tags = [region.tag for region in regions(problem.system)[copies]]
-        @test [tag => count(==(tag), tags) for tag in unique(tags)] ==
-              get(strands, case, Pair{Symbol, Int}[])
-    end
-
-    # Three solid cores in one pipe are three conductors of one region each. Each core is
-    # laid alone, whether the three have one tag or three.
-    @testset "the solid cores of a pipe under $(length(unique(tags))) tags" for tags in
-                                                                                (
-        (:core, :core, :core), (:a, :b, :c))
-        aluminium = Material(:conductor, 3.365e-8, 1, 1, 20, 0.00429)
-        steel = Material(:conductor, 7.0e-8, 1, 10, 20, 0.0045)
-        xlpe = Material(:insulator, 1.97e14, 2.3)
-        cores = map((:a, :b, :c), tags, (0, 2π / 3, 4π / 3)) do name, tag, θ
-            core = Terminal(name,
-                Solid(tag, Circular(5.0e-3, Placement(18.0e-3 / sqrt(3), 0.0)), aluminium))
-            return LineCableModels.resolve(Placement(0.0, 0.0, θ),
-                Group(core,
-                    Solid(Symbol(name, :_insulation), offset(core, 2.0e-3), xlpe)))
-        end
-        bundle = Enclosure(:filler, Circular(20.0e-3), xlpe, collect(cores))
-        pipe = Terminal(:pipe, Solid(:pipe, offset(bundle, 3.0e-3), steel))
-        design = build(CableDesign, "pipe", bundle, pipe)
-        system = build(CableSystem, [design], [Placement(0.0, -1.0)];
-            connections = [[:a => 1, :b => 2, :c => 3, :pipe => 4]], id = "pipe",
-            line_length = 1.0)
-        problem = LineParametersProblem(system, homogeneous(rho = 100, eps_r = 10);
-            frequencies = [50.0])
-        @test !any(==(Strand()), FieldModel(problem, formulation).construction)
     end
 
     copper = Material(:conductor, Inf)

@@ -16,7 +16,11 @@
 // grad(p) has no component along it. The chain crosses a metal from any point of its contour to any other.
 //
 // On an edge the tangential components of b, of grad(v) and of grad(p) are those of the functions of the edge and of
-// its nodes, the same in every element that shares the edge. The integral is that of the discrete field itself.
+// its nodes, the same in every element that shares the edge. In the coordinate u of a second-order edge, from -1 to 1,
+// that of b is constant and those of the gradients are linear, but for the gradients of the third order. The integral of
+// the latter along an edge is zero, and El leaves them out. Normal[] is the normal of the chord between the ends of the
+// edge. A curved edge has that normal at u = 0 alone, wherever its middle node lies. The rule of one point at u = 0
+// (integration.pro) integrates a linear component exactly. The integral is that of the discrete field itself.
 // The circulation part b of E = b + grad(v) has the voltage of the earth and, at high frequency, of the air, so that
 // no potential gives it. Under the tree gauge b on an edge of the co-tree is the circulation of E around the loop that
 // the edge closes in the tree, and that loop can enclose the field of the earth. Across an insulation, the integral
@@ -39,7 +43,7 @@ Function {
 PostProcessing {
   { Name FEMFields; NameOfFormulation ChargeCorrection; NameOfSystem Correct;
     PostQuantity {
-      { Name voltage; Value { Integral { [FEMSense[]*({E}+{d p})*(Vector[0,0,1] /\ Normal[])];
+      { Name voltage; Value { Integral { [FEMSense[]*({El}+{d p})*(Vector[0,0,1] /\ Normal[])];
         In MeasurementLines; Jacobian VoltageLine; Integration I2; } } }
     }
   }

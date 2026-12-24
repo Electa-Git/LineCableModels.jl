@@ -489,10 +489,9 @@ since ``distance(B,c)`` is zero there. For a circle `B`, `istangent(A, B)` finds
 content that they accept within that tolerance of the circle touches it.
 """
 function istangent(B::AbstractShape, A::Circular)
-    C, c = Contour(B), A.at(0)
-    radius = nominal(A.r)
-    return abs(nominal(far(C, c)) - radius) <= tolerance(radius) ||
-           abs(nominal(distance(C, c)) - radius) <= tolerance(radius)
+    c, radius = A.at(0), nominal(A.r)
+    return abs(nominal(far(B, c)) - radius) <= tolerance(radius) ||
+           abs(nominal(distance(B, c)) - radius) <= tolerance(radius)
 end
 
 """

@@ -23,25 +23,11 @@ const TAGS = (air = 1_001,
 """
 $(TYPEDEF)
 
-The construction of a conductive region of a conductor that has several, such as a wire of
-a course, a segment of a core or a strip of a tape.
-"""
-struct Strand end
+Store the placed regions of the cables, the material groups, the terminal of each region,
+the cable media, and the geometric scales of a finite-element computation.
 
-"""
-$(TYPEDEF)
-
-The construction of any other region: the one conductive region of a conductor, such as a
-solid core, a fill or a dielectric layer.
-"""
-struct Solid end
-
-"""
-$(TYPEDEF)
-
-Store the placed regions of the cables, the material groups, the terminal and the
-construction of each region, the cable media, and the geometric scales of a finite-element
-computation.
+A region of a conductor is a conducting region, a part of the domain `DomainC` of the native
+files. Every other region of a cable is a passive region, a part of `DomainCC`.
 
 A material group has the name of its constitutive law and the properties of its material.
 The native files evaluate the law at the frequency of a process. The air is the first layer of
@@ -74,10 +60,6 @@ struct FieldModel{T <: Real, P <: LineParametersProblem{T}}
     material::Vector{Int}
     "Terminal of each region, in system order, or 0 for a region of no terminal."
     terminal::Vector{Int}
-    "Construction of each region, in system order: one of the regions of a conductor or a region alone."
-    construction::Vector{Union{Strand, Solid}}
-    "Whether each region is a passive annulus, partitioned into thin-layer strips."
-    layer::Vector{Bool}
     "Whether each cable lies in the air."
     air::Vector{Bool}
     "Mean horizontal placement of the cables \\[m\\]."
@@ -129,7 +111,7 @@ struct FieldModel{T <: Real, P <: LineParametersProblem{T}}
 
     # Errors
 
-    - Throws `DomainError` when a conductive region's conductivity is not finite and
+    - Throws `DomainError` when the conductivity of a conducting region is not finite and
       positive.
     """
     function FieldModel(problem::LineParametersProblem{T}, formulation::FEM) where {T <:
@@ -177,22 +159,18 @@ struct FieldModel{T <: Real, P <: LineParametersProblem{T}}
             end
             append!(terminal, get(owner, region, 0) for region in regions(design))
         end
-        construction = Union{Strand, Solid}[t > 0 && count(==(t), terminal) > 1 ? Strand() :
-                                            Solid() for t in terminal]
-        layer = [region.shape isa Tubular && !(region.material isa CONDUCTOR)
-                 for region in listed]
         air = [p.y > 0 for p in at]
         return validate(new{T, typeof(problem)}(
             LineParametersProblem{T}(placed, problem.earth, problem.temperature,
                 problem.frequencies),
-            listed, materials, material, terminal, construction, layer, air, o, minimum(R)))
+            listed, materials, material, terminal, air, o, minimum(R)))
     end
 end
 
 """
 $(TYPEDSIGNATURES)
 
-Check the conductivity of the conductive regions.
+Check the conductivity of the conducting regions.
 
 # Arguments
 
@@ -204,7 +182,7 @@ Check the conductivity of the conductive regions.
 
 # Errors
 
-- Throws `DomainError` when a conductive region's conductivity \\[S/m\\] at the reference
+- Throws `DomainError` when the conductivity of a conducting region \\[S/m\\] at the reference
   temperature is not finite and positive.
 
 The error contains the tag of the region and the label of its terminal.
@@ -214,7 +192,7 @@ function validate(model::FieldModel)
         (; class, σ) = model.materials[g]
         class !== :conductor || isfinite(σ) && σ > 0 ||
             throw(DomainError(σ,
-                "the conductive region $(region.tag) of the terminal " *
+                "the conducting region $(region.tag) of the terminal " *
                 "$(model.problem.system.terminals[t].label) must have finite positive " *
                 "conductivity"))
     end

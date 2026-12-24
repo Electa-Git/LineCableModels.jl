@@ -28,6 +28,7 @@ Formulation {
       { Name ur; Type Local; NameOfSpace Hregion_u_FEM_2D; }
       { Name U; Type Global; NameOfSpace Hregion_u_FEM_2D [U]; }
       { Name E; Type Local; NameOfSpace Hcurl_E; }
+      { Name El; Type Local; NameOfSpace Hcurl_E[linear_trace]; }
       { Name p; Type Local; NameOfSpace Hgrad_defect; }
       { Name D; Type Global; NameOfSpace Hgrad_defect [D]; }
     }

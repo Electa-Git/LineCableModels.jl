@@ -38,29 +38,29 @@ using LineCableModels.Engine: GmshBackend
     # Each conductor takes the conductor mesh controls on its arcs and its straight sides.
     # At 0.1 Hz, the real part of Z is the direct-current resistance plus ωμ₀/8, the earth
     # return resistance. Each of these outlines has straight sides or several arcs. The mesh
-    # gives each piece of its contour one transfinite strip at every frequency. The strip's
-    # depth is 0.45 of the distance across the metal. The measurement line enters the outline
-    # at its lowest point and divides a straight side there into two straight curves.
-    @testset "a $id meshes as a conductor" for (id, shape, straight, h, across) in (
+    # gives each piece of its contour one transfinite patch at every frequency. The measurement
+    # line enters the outline at its lowest point and divides a straight side there into two
+    # straight curves.
+    @testset "a $id meshes as a conductor" for (id, shape, straight, h) in (
         ("rounded-wedge",
             LineCableModels.SectorShaped(0, 10.0e-3, 2π / 3,
-                1.0e-3 / sin(π / 3), 1.5e-3, Placement(0, 0)), 2, 10.0e-3 / 5, 3.0e-3),
-        ("straight-bar", Rectangular(30.0e-3, 12.0e-3), 5, 12.0e-3 / 5, 12.0e-3),
+                1.0e-3 / sin(π / 3), 1.5e-3, Placement(0, 0)), 2, 10.0e-3 / 2),
+        ("straight-bar", Rectangular(30.0e-3, 12.0e-3), 5, 12.0e-3 / 2),
         ("bent-strand",
             LineCableModels.SectorShaped(8.5e-3, 11.5e-3, 0.3, 0, 0, Placement(0, 0)),
-            3, 3.0e-3 / 5, 2 * 8.5e-3 * sin(0.15) / (1 - sin(0.15))),
+            3, 3.0e-3 / 2),
         ("bent-tape",
             LineCableModels.SectorShaped(14.95e-3, 15.05e-3, 5π / 3, 0, 0, Placement(0, 0)), 2,
-            0.1e-3 / 5, 0.1e-3),
+            0.1e-3 / 2),
         ("milliken-segment",
             LineCableModels.SectorShaped(0, 31.15e-3, π / 3, 0, 1.25e-3, Placement(0, 0)), 3,
-            π / 3 * 31.15e-3 / 2 / 5, 2.5e-3),
+            π / 3 * 31.15e-3 / 2 / 2),
         ("sharp-quarter",
             LineCableModels.SectorShaped(0, 10.0e-3, π / 2, 0, 0, Placement(0, 0)),
-            3, π / 2 * 10.0e-3 / 2 / 5, 2 * 10.0e-3 * sin(π / 4) / (1 + sin(π / 4))),
+            3, π / 2 * 10.0e-3 / 2 / 2),
         ("sharp-third",
             LineCableModels.SectorShaped(0, 10.0e-3, 2π / 3, 0, 0, Placement(0, 0)),
-            2, 10.0e-3 / 5, 2 * 10.0e-3 * sin(π / 3) / (1 + sin(π / 3))))
+            2, 10.0e-3 / 2))
         copper = Material(:conductor, 1.7241e-8, 1.0, 0.999994, 20.0, 0.00393)
         design = build(CableDesign, id, Terminal(:core, Solid(:core, shape, copper)))
         system = build(CableSystem, [design], [Placement(0.0, 10.0)];
@@ -86,8 +86,7 @@ using LineCableModels.Engine: GmshBackend
                         ComputationOptions(GmshBackend, FEM)).FEM)
                     @test region.Conductor
                     @test count(iszero, region.ConductorArcFractions) == straight
-                    @test region.ConductorStrips == length(first(Contour(shape).paths))
-                    @test region.StripDepth ≈ 0.45 * across rtol = 1e-12
+                    @test region.ConductorPatches == length(first(Contour(shape).paths))
                     # The native files size the region from the model data of the run.
                     for (name, number) in (("FrequencyHz", 0.1), ("GammaRe", 0.0),
                         ("GammaIm", 0.0), ("EarthSigma", 0.01), ("EarthEpsR", 10.0),
@@ -159,8 +158,8 @@ using LineCableModels.Engine: GmshBackend
         end
     end
     # An L-shaped polygon has a corner whose interior angle is 3π/2. The inward parallel
-    # of its outline gains a curve there, so the outline has no strips.
-    @testset "a reflex corner has no strips" begin
+    # of its outline gains a curve there, so the outline has no graded layer.
+    @testset "a reflex corner has no graded layer" begin
         copper = Material(:conductor, 1.7241e-8, 1.0, 0.999994, 20.0, 0.00393)
         shape = LineCableModels.Polygonal([(0.0, 0.0), (0.01, 0.0), (0.01, 0.004),
             (0.004, 0.004), (0.004, 0.01), (0.0, 0.01)])
@@ -360,6 +359,20 @@ using LineCableModels.Engine: GmshBackend
     # conditions on the three metals give the charges. With 50 to 400 harmonics and the image of
     # each charge in the ground, 20 m away, the capacitances agree to six digits. The computed
     # entries were within 1.2e-4 of them.
+    # The measurement lines of two of the cores run along the arcs of the insulations. At
+    # 1 kHz the matrix is symmetric, and the three mutual entries are equal by the symmetry of
+    # the bundle. With the normal of the chords along the curved edges they were 0.2 % apart.
+    @testset "the voltage along the curved edges of a line" begin
+        reference = Dict(REFERENCES)["three_cores_steel_pipe"]
+        problem = LineParametersProblem(reference.system, reference.earth;
+            temperature = reference.temperature, frequencies = [1.0e3])
+        formulation = FEM(; bundle = false, kron = false, transposition = false)
+        result = mktempdir(folder -> cd(() -> compute(problem, formulation), folder))
+        Y = result.Y[:, :, 1]
+        @test Y ≈ transpose(Y) rtol = 1e-9
+        @test Y[1, 2] ≈ Y[1, 3] rtol = 1e-4
+        @test Y[1, 2] ≈ Y[2, 3] rtol = 1e-4
+    end
     @testset "a touching trefoil has the capacitances of the harmonic series" begin
         design = first(Dict(REFERENCES)["two_insulated_wires"].system.designs)
         diameter = 2LineCableModels.BaseGeometry.far(boundary(design))

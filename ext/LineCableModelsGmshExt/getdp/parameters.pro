@@ -297,9 +297,7 @@ If(FEMWaveBoxRadius <= MeshDecayEarth)
 EndIf
 If(!FEMAirExcited) MeshWaveAir = MeshRemoteAir; EndIf
 MeshRemoteMax = Max[MeshBulk,Max[MeshRemoteAir,MeshRemoteEarth]];
-FEMAnnularLayers = 0;
-For region In {0:NumPhysicalRegions-1}
-  FEMAnnularLayers += RegionAnnularPassive~{region};
+For region In {0:NumRegions-1}
   RegionSize~{region} = MeshSizeFactor*RegionH~{region};
 EndFor
 // CableSize is the exterior neighbourhood size. Passive interiors use RegionSize.

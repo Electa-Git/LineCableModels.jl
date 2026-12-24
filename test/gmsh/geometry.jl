@@ -2,7 +2,6 @@ function geometry_entities(path)
     points = Dict{Int, NTuple{3, Float64}}()
     entities = Dict(name => Dict{Int, Vector{Int}}()
     for name in ("Line", "Circle", "Curve Loop", "Plane Surface"))
-    patches = 0
     for line in eachline(path)
         entity = match(r"^(Point|Line|Circle|Curve Loop|Plane Surface)\((\d+)\)\s*=\s*\{([^}]*)\};", line)
         if entity !== nothing
@@ -14,62 +13,45 @@ function geometry_entities(path)
                 entities[name][parse(Int, tag)] = parse.(Int, values)
             end
         end
-        count = match(r"^NumAnnularPatches = (\d+);", line)
-        count === nothing || (patches = parse(Int, count[1]))
     end
-    return (; points, entities, patches)
+    return (; points, entities)
 end
 
 @testset "Gmsh geometry" begin
     extension = Base.get_extension(LineCableModels, :LineCableModelsGmshExt)
     Geometry, FieldModel = extension.Geometry, extension.FieldModel
-    Strand = extension.Strand
     options = ComputationOptions(GmshBackend, FEM)
     @testset "the circle rule counts segments" begin
         for (τ, count) in ((1e-3, 96), (1e-2, 48), (1e-4, 384), (2.0, 12))
             @test extension.segments(τ) == count
         end
     end
-    @testset "the mesh parameters of round, annular and strip sections" begin
+    @testset "the mesh parameters of round, annular and cornered sections" begin
         dimension = LineCableModels.BaseGeometry.dimension
         controls = merge(options.overrides, (ConductorThicknessElements = 3,))
         for (x, radius) in ((LineCableModels.Elliptic(3.0e-3, 2.0e-3), 2.0e-3^2 / 3.0e-3),
             (LineCableModels.Elliptic(9.0e-3, 3.0e-3), 1.0e-3),
             (LineCableModels.Elliptic(3.0e-3, 3.0e-3), 3.0e-3), (Circular(2.0e-3), 2.0e-3))
-            for (construction, h) in ((extension.Solid(), radius / 5), (Strand(), radius))
-                s = @inferred extension.section(x, x, construction, controls)
-                @test s.h ≈ h atol = 1e-15
-                @test s.width ≈ radius atol = 1e-15
-                @test (s.divisions, s.fraction, s.depth) == (5, 0.5, 0)
-            end
+            s = @inferred extension.section(x, x, controls)
+            @test s.h ≈ radius atol = 1e-15
+            @test s.width ≈ radius atol = 1e-15
+            @test (s.divisions, s.fraction, s.depth) == (5, 0.5, 0)
         end
         annulus = Tubular(1.0e-3, 3.0e-3)
-        for construction in (extension.Solid(), Strand())
-            s = @inferred extension.section(annulus, annulus, construction, controls)
-            @test s.h ≈ 1.0e-3 rtol = 1e-12
-            @test s.width ≈ 2.0e-3 rtol = 1e-12
-            @test (s.divisions, s.fraction, s.depth) == (3, 0.45, 0)
-        end
-        # The insulated wire's layer, 1 mm thick at the radius 43.5 mm, region 2 of its model.
-        insulated = FieldModel(Dict(REFERENCES)["two_insulated_wires"], FEM())
-        for (patches, τ, h) in ((0, 1e-3, 0.5e-3), (1, 1e-3, 2π * 43.5e-3 / 96),
-            (1, 1e-2, 2π * 43.5e-3 / 48))
-            override = (ThinLayerStrips = patches, ConductorGeometryTolerance = τ)
-            s = extension.section(insulated, 2, merge(controls, override))
-            @test s.h ≈ h rtol = 1e-12
-            @test s.width ≈ 1.0e-3 rtol = 1e-12
-            @test (s.divisions, s.fraction, s.depth) == (3, 0.45, 0)
-        end
+        s = @inferred extension.section(annulus, annulus, controls)
+        @test s.h ≈ 1.0e-3 rtol = 1e-12
+        @test s.width ≈ 2.0e-3 rtol = 1e-12
+        @test (s.divisions, s.fraction, s.depth) == (3, 0.45, 0)
         band = offset(Rectangular(4.0e-3, 2.0e-3), 0.5e-3)
         fill = LineCableModels.PerforatedShape(band,
             LineCableModels.AbstractShape{Float64}[Circular(0.2e-3, Placement(0, 1.25e-3))])
         for shape in (band, fill)
-            s = @inferred extension.section(shape, shape, extension.Solid(), controls)
+            s = @inferred extension.section(shape, shape, controls)
             @test s.h ≈ 0.25e-3 rtol = 1e-12
             @test s.width ≈ 0.5e-3 rtol = 1e-12
             @test (s.divisions, s.fraction, s.depth) == (3, 0.45, 0)
         end
-        # A strip's size h reads the sides of `resolve(at, x)`, and its width the `dimension`
+        # The size h reads the sides of `resolve(at, x)`, and the width the `dimension`
         # of that shape. At the placement 1.2 m away, the rectangle's `dimension` is
         # 2.9e-15 m off its 2 mm. The band is a layer by its two outlines, as above, however
         # it is declared.
@@ -83,14 +65,12 @@ end
             (polygon, dimension(polygon), dimension(polygon)))
             for at in (Placement(0, 0), Placement(0, 10.0), Placement(0.3, -1.2, 0.7))
                 shape = LineCableModels.resolve(at, x)
-                for (construction, n) in ((extension.Solid(), 5), (Strand(), 2))
-                    s = @inferred extension.section(shape, shape, construction, controls)
-                    @test s.h ≈ side / n rtol = 1e-12
-                    @test s.width === dimension(shape)
-                    @test s.width ≈ width atol = 1e-14
-                    @test s.depth === 0.45 * dimension(shape)
-                    @test (s.divisions, s.fraction) == (5, 0.45)
-                end
+                s = @inferred extension.section(shape, shape, controls)
+                @test s.h ≈ side / 2 rtol = 1e-12
+                @test s.width === dimension(shape)
+                @test s.width ≈ width atol = 1e-14
+                @test s.depth === 0.45 * dimension(shape)
+                @test (s.divisions, s.fraction) == (5, 0.45)
             end
         end
     end
@@ -171,8 +151,8 @@ end
             Segment(complex(2.0, 0.0), complex(2.0, 2.0)),
             Segment(complex(2.0, 2.0), complex(0.0, 2.0)),
             Segment(complex(0.0, 2.0), complex(0.0, 0.0))]])
-            extension.cut!(geometry, rectangle)
-            extension.cut!(geometry, neighbor)
+            extension.cut!(geometry, rectangle, Inf)
+            extension.cut!(geometry, neighbor, Inf)
             @test isempty(geometry.points)
             rectangle = draw(geometry, first(rectangle.paths))
             neighbor = draw(geometry, first(neighbor.paths))
@@ -180,6 +160,73 @@ end
             @test length(intersect(abs.(rectangle.curves), abs.(neighbor.curves))) == 1
         finally
             gmsh.model.remove()
+            gmsh.finalize()
+        end
+    end
+
+    # Two circles touch from outside or one inside the other, where each also has a quarter
+    # cut. At x = 50 m, the spacing of the coordinates is 7e-12 rad on the smaller circle.
+    # The chords have the size of the region, or a part of a turn of the smaller circle.
+    @testset "two circles in contact end in chords of one length, x = $x m, $side, h = $h m" for x in
+                                                                                                 (
+            0.0, 50.0),
+        (side, distance) in (("outside", 3.5e-3), ("inside", 1.5e-3)), h in (20.0e-6, 1.0)
+
+        r, R = 1.0e-3, 2.5e-3
+        contact = complex(x, -1.0) + R * cis(0.3)
+        circles = (Circular(r, Placement(complex(x, -1.0) + distance * cis(0.3), 0.3)),
+            Circular(R, Placement(complex(x, -1.0), 0.3)))
+        gmsh.initialize()
+        try
+            gmsh.model.add("contact")
+            geometry = Geometry(FieldModel(last(first(REFERENCES)), FEM()), options)
+            contours = Contour.(circles)
+            foreach(contour -> extension.cut!(geometry, contour, h), contours)
+            extension.cut!(geometry)
+            drawn = [draw(geometry, only(contour.paths)).curves for contour in contours]
+            gmsh.model.geo.synchronize()
+            for tags in drawn
+                chords = filter(tag -> gmsh.model.getType(1, tag) == "Line", abs.(tags))
+                @test length(tags) == 6
+                @test length(chords) == 2
+                for chord in chords
+                    lengths = [abs(geometry.positions[p] - contact)
+                               for p in geometry.ends[chord]]
+                    @test minimum(lengths) <= 1e-12
+                    @test maximum(lengths) ≈ min(h, 2π * r / geometry.segments) rtol = 1e-3
+                end
+            end
+        finally
+            gmsh.model.remove()
+            gmsh.finalize()
+        end
+    end
+
+    # A wire touches a layer of 50 µm, whose elements have half its thickness. The chords of
+    # that contact are as long as an element, in a refined mesh too. With chords of 25 µm,
+    # Gmsh refused such a mesh at a quarter of the size.
+    @testset "the chords of a contact have the size of the elements, factor $m" for m in
+                                                                                    (
+        1.0, 0.25)
+        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
+        polymer = Material(:insulator, Inf, 2.3)
+        core = Terminal(:core, Solid(:core, Circular(5.0e-3), copper))
+        wire = Solid(:wire, Circular(1.0e-3, Placement(6.0e-3, 0)), copper)
+        screen = Terminal(
+            :screen, Stranded(:bed, offset(core, 2.0e-3), polymer, [wire]))
+        design = build(CableDesign, "wire-on-layer", core, screen,
+            Solid(:layer, offset(screen, 50.0e-6), polymer))
+        system = build(CableSystem, [design], [Placement(0, -1)];
+            connections = [[:core => 1, :screen => 2]], id = "wire-on-layer",
+            line_length = 1.0)
+        problem = LineParametersProblem(
+            system, homogeneous(rho = 100.0, eps_r = 10.0); frequencies = [50.0])
+        refined = ComputationOptions(GmshBackend, FEM; mesh_size_factor = m)
+        gmsh.initialize()
+        try
+            geometry = build(Geometry, FieldModel(problem, FEM()), refined)
+            @test minimum(values(geometry.chords)) ≈ m * 25.0e-6 rtol = 1e-9
+        finally
             gmsh.finalize()
         end
     end
@@ -346,8 +393,8 @@ end
               0.003 * 1.3221199657742158 rtol = 1e-12
         problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
             frequencies = [0.1])
-        wall = extension.section(FieldModel(problem, FEM()), length(regions(system)),
-            options.overrides)
+        (; shape) = last(regions(system))
+        wall = extension.section(shape, shape, options.overrides)
         @test wall.h ≈ 1.5e-3 rtol = 1e-12
         @test wall.width ≈ 3e-3 rtol = 1e-12
         gmsh.initialize()
@@ -395,26 +442,18 @@ end
         system = build(CableSystem, [design], [Placement(0.0, -1.0)];
             connections = [[:core => 1, :screen => 2]], id = "mixed_courses", line_length = 1.0)
         problem = LineParametersProblem(system, homogeneous(rho = 100); frequencies = [50.0])
-        plan = extension.compartments(last(regions(system)).shape)
-        @test (
-            plan.center, plan.inner_radius, plan.outer_radius, plan.shell_outer_radius) ==
-              (complex(0.0, -1.0), 0.01, 0.012, 0.014)
-        @test plan.angles ≈ collect(0:5) .* (π / 3)
-        @test length(plan.holes) == 6
-        @test length(plan.outer_spans) == 3
-        @test first.(plan.outer_spans) ≈ [2 / 13 + k * 2π / 3 for k in 0:2]
-        @test last.(plan.outer_spans) ≈ fill(2π / 3 - 4 / 13, 3)
-        model = FieldModel(problem, FEM())
-        strand = extension.section(model, 8, options.overrides)
+        strand, container = map((8, length(regions(system)))) do i
+            (; shape) = regions(system)[i]
+            return extension.section(shape, shape, options.overrides)
+        end
         @test [strand.h, strand.width, strand.depth] ≈ [0.001, 0.002, 0.45 * 0.002] rtol = 1e-12
-        container = extension.section(model, length(regions(system)), options.overrides)
         @test container.h ≈ 0.002 rtol = 1e-12
         @test container.width ≈ 0.004 rtol = 1e-12
         gmsh.initialize()
         try
             geometry = build(Geometry, FieldModel(problem, FEM()), options)
-            @test length.(geometry.surfaces) == [fill(1, 7); fill(5, 3); 9]
-            @test length(gmsh.model.getEntities(2)) == 31
+            @test length.(geometry.surfaces) == [fill(1, 7); fill(5, 3); 3]
+            @test length(gmsh.model.getEntities(2)) == 25
         finally
             gmsh.model.remove()
             gmsh.finalize()
@@ -443,9 +482,6 @@ end
                 frequencies = [50.0])
             index = findfirst(region -> region.shape isa LineCableModels.PerforatedShape,
                 regions(system))
-            plan = extension.compartments(regions(system)[index].shape)
-            @test length(plan.holes) == 40
-            @test plan.outer_radius == plan.shell_outer_radius
             gmsh.initialize()
             try
                 geometry = build(Geometry, FieldModel(problem, FEM()), options)
@@ -468,7 +504,6 @@ end
             geometry = build(Geometry, FieldModel(problem, FEM()), options)
             @test length(geometry.surfaces) == length(regions(problem.system))
             @test length(geometry.outlines) == length(problem.system.designs)
-            @test length(geometry.patches) == frozen.patches
             mktempdir() do directory
                 path = joinpath(directory, "physical.geo_unrolled")
                 gmsh.write(path)
@@ -526,23 +561,6 @@ end
             gmsh.initialize()
             try
                 geometry = build(Geometry, FieldModel(problem, FEM()), options)
-                # Calls to draw visit two conductors and two outlines: four paths. Each of
-                # the eight patches makes its own loop outside the registry.
-                @test length(geometry.loops) == 4
-            finally
-                gmsh.model.remove()
-                gmsh.finalize()
-            end
-        end
-        @testset "Insulated wires without strips" begin
-            reference = last(REFERENCES[2])
-            problem = LineParametersProblem(reference.system, reference.earth;
-                temperature = reference.temperature,
-                frequencies = reference.frequencies[1:10:end])
-            gmsh.initialize()
-            try
-                geometry = build(Geometry, FieldModel(problem, FEM()),
-                    ComputationOptions(GmshBackend, FEM; overrides = (ThinLayerStrips = 0,)))
                 # Calls to draw visit two conductors and two insulations with an outer path
                 # and a hole each. With the two outlines, there are eight paths.
                 # Each insulation's outer circle serves the outline. The hole of an

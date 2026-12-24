@@ -24,8 +24,7 @@ const OVERRIDES = (
     MumpsErrorAnalysis = (default = 2, range = (0, 1, 2)),
     MumpsRefinementMax = (default = 0, range = 0:typemax(Cint)),
     MumpsBackwardErrorTolerance = (
-        default = 1e-9, range = OpenInterval(0.0, Inf)),
-    ThinLayerStrips = (default = 1, range = (0, 1)))
+        default = 1e-9, range = OpenInterval(0.0, Inf)))
 
 """
 $(TYPEDSIGNATURES)
