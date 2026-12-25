@@ -416,3 +416,61 @@ end
           NamedTuple
     @test @inferred(wedepohl(0.0, 10.5e-3, complex(inv(ρ)), s * (μ₀ * μ_r))) isa NamedTuple
 end
+
+# `impedance!` adds the loops of a cable of n conductors by a recursion. In (8) to (13) of his
+# paper of 1980, Ametani writes the matrices entry by entry: of a core, of a core and a sheath,
+# and of a core, a sheath and an armour. The list (1) to (10) after them gives the terms of the
+# entries. The names and the expressions below are his, and none is from the package.
+@testset "the recursion over the loops gives the matrices of Ametani" begin
+    μ₀ = LineCableModels.Engine.μ₀
+    # The radii r₁ to r₇ of his Fig. 1 in m: a hollow core, a sheath and an armour, each with
+    # the insulation around it.
+    r = (5.0e-3, 19.5e-3, 37.5e-3, 40.0e-3, 44.0e-3, 50.0e-3, 55.0e-3)
+    names = (:core, :sheath, :armour)
+    metals = (Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393),
+        Material(:conductor, 2.14e-7, 1, 1, 20, 0.004),
+        Material(:conductor, 1.38e-7, 1, 100, 20, 0.0045))
+    polymer = Material(:insulator, 1.0e14, 2.3)
+    frequencies = [50.0, 1.0e3, 1.0e4]
+    computed = map(1:3) do n
+        layers = mapreduce(vcat, 1:n) do k
+            [Terminal(names[k], Solid(names[k], Tubular(r[2k - 1], r[2k]), metals[k])),
+                Solid(Symbol(names[k], :_insulation), Tubular(r[2k], r[2k + 1]), polymer)]
+        end
+        design = build(
+            CableDesign, "loops_$n", Solid(:bore, Circular(r[1]), polymer), layers...)
+        system = build(CableSystem, [design], [Placement(0.0, -1.0)];
+            connections = [[names[k] => k for k in 1:n]], id = design.id, line_length = 1.0)
+        problem = LineParametersProblem(system, homogeneous(rho = 100.0); frequencies)
+        compute(problem, CoaxialFormulation(); trace = true).trace.Zin
+    end
+    for (k, f) in enumerate(frequencies)
+        s = im * 2π * f
+        # The impedances of the inner surface, between the surfaces and of the outer surface.
+        function tube(r_in, r_ex, (; rho, mu_r))
+            a, b = (r_in, r_ex) .* sqrt(s * μ₀ * mu_r / rho)
+            D = besseli(1, b) * besselk(1, a) - besseli(1, a) * besselk(1, b)
+            inner = besseli(0, a) * besselk(1, b) + besselk(0, a) * besseli(1, b)
+            outer = besseli(0, b) * besselk(1, a) + besselk(0, b) * besseli(1, a)
+            z = s * μ₀ * mu_r / 2π
+            return z / (a * D) * inner, rho / (2π * r_in * r_ex * D), z / (b * D) * outer
+        end
+        _, _, z11 = tube(r[1], r[2], metals[1])
+        z2i, z2m, z20 = tube(r[3], r[4], metals[2])
+        z3i, z3m, z30 = tube(r[5], r[6], metals[3])
+        z12, z23, z34 = (s * μ₀ / 2π) .* log.((r[3] / r[2], r[5] / r[4], r[7] / r[6]))
+        zcs, zsa, za4 = z11 + z12 + z2i, z20 + z23 + z3i, z30 + z34 # (10)
+        zs3 = z20 + z23 # (12)
+        Zcc = zcs + zsa + za4 - 2z2m - 2z3m # (9)
+        Zss = zsa + za4 - 2z3m
+        Zaa = za4
+        Zcs = zsa + za4 - z2m - 2z3m
+        Zca = Zsa = za4 - z3m
+        matrices = ([z11 + z12;;], # (13)
+            [zcs+zs3-2z2m zs3-z2m; zs3-z2m zs3], # (11), (12)
+            [Zcc Zcs Zca; Zcs Zss Zsa; Zca Zsa Zaa]) # (8)
+        for (Zin, Z) in zip(computed, matrices)
+            @test all(isapprox.(Zin[:, :, k], Z; rtol = 1.0e-12))
+        end
+    end
+end
