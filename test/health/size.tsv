@@ -1,7 +1,7 @@
 module	tokens	definitions	functions	types	constants	cognitive	cyclomatic	imported
 BaseGeometry	13420	138	47	6	3	254	275	7
 Commons	765	25	12	4	0	5	29	0
-DataModel	25533	308	85	27	2	465	596	32
+DataModel	25526	308	85	27	2	465	596	32
 Earth	863	12	5	2	0	15	27	1
 EarthProperties	2626	31	4	1	1	1	32	6
 EarthReturn	9334	112	11	1	1	98	172	22
@@ -21,4 +21,4 @@ Modes	2891	13	3	1	1	86	67	6
 Resistivity	373	6	4	1	1	4	9	8
 SemiconAdmittance	310	6	2	1	1	0	6	5
 Shunt	247	4	2	1	1	2	5	3
-total	104575	965	282	66	30	1874	2097	361
+total	104568	965	282	66	30	1874	2097	361

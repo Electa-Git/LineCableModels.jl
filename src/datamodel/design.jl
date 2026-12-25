@@ -51,7 +51,7 @@ function validate(design::CableDesign{T}) where {T <: Real}
     bound = mapreduce(metal, vcat, terminals(design); init = Solid{T}[])
     length(metal(design)) == length(bound) || throw(ArgumentError(
         "the conductive regions $(unique(region.tag for region in metal(design)
-        if !any(===(region), bound))) of the cable $(design.id) must lie inside a " *
+        if region ∉ bound)) of the cable $(design.id) must lie inside a " *
         "Terminal, which names their terminal"))
     return design
 end

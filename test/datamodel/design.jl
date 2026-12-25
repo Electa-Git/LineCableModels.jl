@@ -335,7 +335,8 @@ Base.map(f, s::Stadium) = Stadium(f(s.w), f(s.r), map(f, s.at))
     @testset "the checks of a design" begin
         wire = Solid(:core_metal, Circular(1.5e-3), copper)
         course = repeat(wire, CircularPattern(6; r = 3.0e-3))
-        @test_throws ArgumentError build(CableDesign, "loose", wire)
+        @test_throws "the conductive regions [:core_metal] of the cable loose" build(
+            CableDesign, "loose", wire)
         @test_throws DomainError build(CableDesign, "gap", Terminal(:core, wire),
             Solid(:core_insulation, Tubular(2.0e-3, 3.0e-3), polymer))
         @test_throws DomainError build(CableDesign, "overlap",
@@ -353,7 +354,8 @@ Base.map(f, s::Stadium) = Stadium(f(s.w), f(s.r), map(f, s.at))
             Enclosure(:core_fill, Circular(4.0e-3), air, [Terminal(:core, wire)]))
         @test [t.name => regions(t) for t in terminals(inside)] ==
               [:core => regions(inside)[[1]]]
-        @test_throws ArgumentError build(CableDesign, "beside",
+        @test_throws "the conductive regions [:earth] of the cable beside" build(
+            CableDesign, "beside",
             Enclosure(:core_fill, Circular(8.0e-3), air,
                 [Terminal(:core, wire),
                     Solid(:earth, Circular(1.0e-3, Placement(5.0e-3, 0.0)), copper)]))
