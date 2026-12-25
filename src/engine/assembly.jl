@@ -1,10 +1,10 @@
 """
 $(TYPEDSIGNATURES)
 
-Write into `Zin` the series impedances inside the cables, conductor by conductor, by the
-loop recursion of Ametani. In each cable, the current of a conductor returns
-through the conductor outside it, from the outermost conductor inward. Conductor ``k`` has
-the loop impedance
+Write into `Zin` the series impedances inside the cables, conductor by conductor, by a
+recursion over the loops of Ametani's analysis [Ametani1980](@cite). In each cable, the
+current of a conductor returns through the conductor outside it, from the outermost conductor
+inward. Conductor ``k`` has the loop impedance
 
 ```math
 z_k = z_{\\mathrm{outer}, k} + z_{\\mathrm{inner}, k + 1} + z_{\\mathrm{insulation}, k},
