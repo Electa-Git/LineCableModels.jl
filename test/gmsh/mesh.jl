@@ -186,28 +186,4 @@ end
             end
         end
     end
-    # Gmsh leaves a wire 0.04 µm under the ground surface without elements and only warns. The
-    # result was a Y of 1e-18 S/m. The model keeps such a wire 1e-3 of its radius deep, so its
-    # placement and regions are set here in a model of the wire at 1 m.
-    @testset "a mesh with an empty surface throws" begin
-        design = first(reference.system.designs)
-        system(y) = build(CableSystem, [design], [Placement(0.0, y)];
-            connections = [[:core => 1]], id = "wire", line_length = 1.0)
-        model = extension.FieldModel(
-            LineParametersProblem(
-                system(-1.0), reference.earth; frequencies = [1.0e4]),
-            FEM())
-        near = system(-R * (1 + 1e-6))
-        copyto!(model.problem.system.placements, near.placements)
-        copyto!(model.regions, regions(near))
-        sample = (; f = 1.0e4, media = reference.earth.layers, Γ = 0.0im, κ = ())
-        mktempdir() do folder
-            cd(folder) do
-                extension.directory(model, options) do path
-                    @test_throws "a surface without elements" extension.run_gmsh(
-                        path, [sample], options)
-                end
-            end
-        end
-    end
 end

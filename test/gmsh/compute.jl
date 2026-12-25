@@ -387,6 +387,18 @@ using LineCableModels.Engine: GmshBackend
             @test imag(result.Y[i, j, 1]) ≈ (i == j ? 2.16013e-5 : -1.06949e-5) rtol = 1e-3
         end
     end
+    # Gmsh leaves a wire 0.04 µm under the ground surface without elements and only warns. In
+    # 0.1.1 its Y was 1e-18 S/m. The admittance is that of the insulation in series with the
+    # earth, as in the coaxial computation.
+    @testset "an insulated wire 0.04 µm under the ground surface" begin
+        design = first(Dict(REFERENCES)["two_insulated_wires"].system.designs)
+        depth = LineCableModels.BaseGeometry.far(boundary(design)) + 0.04e-6
+        system = build(CableSystem, [design], [Placement(0.0, -depth)];
+            connections = [[:core => 1]], id = "shallow_wire", line_length = 1.0)
+        problem = LineParametersProblem(system, homogeneous(rho = 0.1); frequencies = [1.0e4])
+        result = mktempdir(folder -> cd(() -> compute(problem, FEM()), folder))
+        @test result.Y ≈ compute(problem, CoaxialFormulation()).Y rtol = 1e-4
+    end
     @testset "$case" for (case, reference) in REFERENCES
         problem = LineParametersProblem(reference.system, reference.earth;
             temperature = reference.temperature, frequencies = reference.frequencies[1:10:end])

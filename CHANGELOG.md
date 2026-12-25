@@ -104,9 +104,6 @@ meets. The version numbers follow [Semantic Versioning](https://semver.org/spec/
   that side in both regions beside it. In 0.1.1 it divided the side in one of them alone where
   the wire was declared after the insulation. The mutual entry of `Y` between a bare wire and an
   insulated bar was then 20 to 60 times too small, without an error.
-- The FEM backend throws `ErrorException` for a mesh in which a region has no elements. In
-  0.1.1 a wire less than about 1 µm from the ground surface could have such a mesh, and the
-  result was wrong without an error.
 - A cable whose declared distance from the ground surface equals its outer radius within
   rounding touches the ground. In 0.1.1 `LineParametersProblem` could refuse it with an
   `ArgumentError`.

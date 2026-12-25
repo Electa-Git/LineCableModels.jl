@@ -216,3 +216,11 @@ file = "CHANGELOG.md"
 text = "with the other laid conductors of the cable. In 0.1.1 the relative permeability"
 kind = "misfire"
 reason = "The pattern for a chain of three 'with ..., by ..., and by ...' phrases read across three sentences ('with the other laid conductors', 'by the sum of the turns', 'and by 0.6 %'), which are no stacked parallel openings but an ordinary account of the coupling, of the 0.1.1 behaviour and of the changes in `Z`."
+
+[[waiver]]
+tool = "vale"
+rule = "Project.StackedAnaphora"
+file = "docs/build/fem.html"
+text = "of the regions that it bounds. A circular arc of radius"
+kind = "misfire"
+reason = "The pattern for a mirrored pair of 'A ... has' example sentences matched two different rules of the mesh, the size of a curve from the regions that it bounds and the minimum count of elements per turn on a conductor's arc, which are ordinary specification and no stacked parallel openings."

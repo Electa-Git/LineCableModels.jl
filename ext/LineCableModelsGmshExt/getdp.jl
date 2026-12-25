@@ -289,7 +289,6 @@ call on the directory continues the count.
   elements exceeds `options.max_elements`. Gmsh then does not write the mesh.
 - Throws `ErrorException` for a failed process. The error gives the frequency, run
   directory, log path, and last twenty log lines.
-- Throws `ErrorException` for a mesh in which a surface has no elements.
 - Rethrows `InterruptException` after all processes stop.
 """
 function run_gmsh(path::AbstractString, samples, options::ComputationOptions{GmshBackend})
@@ -336,18 +335,6 @@ function run_gmsh(path::AbstractString, samples, options::ComputationOptions{Gms
         isfile(msh) || throw(DomainError(sample.Γ,
             "$message: the native files estimate more than max_elements = " *
             "$(options.max_elements) elements for its mesh, log $log"))
-        # Gmsh writes the mesh also where it leaves a surface without elements. As it reads the
-        # mesh, it warns of the curves of the measurement lines, which lie inside the surfaces.
-        gmsh.option.setNumber("General.Verbosity", min(1, options.gmsh_verbosity))
-        gmsh.model.add(mesh.stem)
-        gmsh.merge(msh)
-        empty = filter(gmsh.model.getEntities(2)) do (dim, surface)
-            return isempty(gmsh.model.mesh.getElementTypes(dim, surface))
-        end
-        gmsh.model.remove()
-        gmsh.option.setNumber("General.Verbosity", options.gmsh_verbosity)
-        isempty(empty) ||
-            throw(ErrorException("$message: Gmsh left a surface without elements, log $log"))
         mv(msh, joinpath(path, "mesh", mesh.stem * ".msh"))
     end
     return meshes
