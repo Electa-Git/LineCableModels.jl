@@ -164,6 +164,42 @@ end
         end
     end
 
+    # The lowest point of the wire lies on the upper side of the insulation of the bar. The two
+    # regions beside that side, the insulation and the filler, share its two pieces.
+    @testset "a wire on a flat side splits it in both regions, $order" for order in
+                                                                           (1:2, 2:-1:1)
+        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
+        polymer = Material(:insulator, Inf, 2.3)
+        bar = Terminal(:bar, Solid(:bar, Rectangular(20.0e-3, 5.0e-3), copper))
+        insulated = Group(bar, Solid(:insulation, offset(bar, 1.1e-3), polymer))
+        wire = Terminal(:wire,
+            Solid(:wire, Circular(1.5e-3, Placement(4.0e-3, 5.1e-3)), copper))
+        filler = Enclosure(:filler, Circular(17.0e-3), polymer, [insulated, wire][order])
+        design = build(CableDesign, "flat", filler)
+        system = build(CableSystem, [design], [Placement(0.0, -1.0)];
+            connections = [[:bar => 1, :wire => 2]], id = "flat", line_length = 1.0)
+        model = FieldModel(
+            LineParametersProblem(system, homogeneous(rho = 100.0); frequencies = [50.0]), FEM())
+        gmsh.initialize()
+        try
+            gmsh.option.setNumber("General.Verbosity", 0)
+            geometry = build(Geometry, model, options)
+            sides = map((:insulation, :filler)) do tag
+                i = findfirst(region -> region.tag === tag, model.regions)
+                return filter(extension.curves(geometry.surfaces[i])) do c
+                    curve = geometry.curves[c]
+                    return curve isa Segment &&
+                           imag(curve(0)) ≈ imag(curve(1)) ≈ -1 + 3.6e-3
+                end
+            end
+            @test length(first(sides)) == 2
+            @test allequal(sides)
+        finally
+            gmsh.model.remove()
+            gmsh.finalize()
+        end
+    end
+
     # Two circles touch from outside or one inside the other, where each also has a quarter
     # cut. At x = 50 m, the spacing of the coordinates is 7e-12 rad on the smaller circle.
     # The chords have the size of the region, or a part of a turn of the smaller circle.

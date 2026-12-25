@@ -180,9 +180,9 @@ end
 $(TYPEDSIGNATURES)
 
 Draw `segment`, whose endpoints are in \\[m\\]. Split it at the registered coordinate pairs
-on it: the points drawn before it and the ends of the segments cut before it. A cut end has
-the tag of the drawn point that it matches. Return oriented line tags. Reuse each
-sorted endpoint pair.
+on it: the points drawn before it, the ends of the segments cut before it and, in `build`,
+the points of every circle. A cut end has the tag of the drawn point that it matches. Return
+oriented line tags. Reuse each sorted endpoint pair.
 """
 function draw(geometry::Geometry, segment::Segment)
     a, b = segment(0), segment(1)
@@ -822,6 +822,13 @@ function build(::Type{Geometry}, model::FieldModel{T},
     cut!(geometry)
     conductor = [model.materials[g].class === :conductor for g in model.material]
     bridges = cut!(geometry, system.terminals, contours)
+    # The points of the circles are registered before a segment is drawn. A segment on which one
+    # of them lies is then split there in both regions that share it.
+    for ((x, y, r), angles) in geometry.breaks, a in angles
+
+        z = get(geometry.contacts, ((x, y, r), a), complex(x, y) + r * cis(a))
+        cut!(geometry, Segment(complex(x, y), z), Inf)
+    end
     for (i, region) in enumerate(model.regions)
         (; depth) = section(region.shape, region.shape, options.overrides)
         geometry.surfaces[i] = conductor[i] && depth > 0 ?

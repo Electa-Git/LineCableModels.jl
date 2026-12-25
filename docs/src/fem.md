@@ -612,6 +612,8 @@ the contact rely on the optimization of the high-order nodes by Gmsh.
 A point of the geometry divides a circle where an arc of another circle touches or crosses it,
 and each such point is a node of the mesh. Where an outline draws only a part of a circle, as
 that of a round wire pressed into a sector, the rest of the circle divides no other one.
+A point of a circle that lies on a straight side divides the side in the two regions that it
+separates.
 
 Ellipses have no patches.
 
