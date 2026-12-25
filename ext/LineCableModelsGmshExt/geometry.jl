@@ -1179,7 +1179,8 @@ geometry beside it, write each point by its coordinates alone, append the native
 `define`, and remove the unrolled file. Return the native lists. The native sources define
 the physical groups from them.
 
-The geometry has no frequency, and one file serves every sample of a run.
+The geometry does not depend on the frequency, and the same file is read for every sample of
+a run.
 Coordinates, radii, thicknesses and arc lengths are in \\[m\\].
 Fractions of a turn are dimensionless.
 Each patch lists its region, its surface, its outer and inner curves with the lengths of the

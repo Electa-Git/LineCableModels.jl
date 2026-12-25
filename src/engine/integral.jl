@@ -496,7 +496,7 @@ function select(default::Pair{typeof(integrate), Symbol}, given::NamedTuple)
     return section
 end
 
-# The declared default stands for a section that the user did not give.
+# Where the user does not give a section, the second argument is the declared default.
 function select(default::Pair{typeof(integrate), Symbol},
         ::Pair{typeof(integrate), Symbol})
     return select(default, (;))

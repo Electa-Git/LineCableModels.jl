@@ -60,7 +60,8 @@ Write the native model data of `model` to `input/model_data.pro` of the run dire
 and permeability of the package.
 Write ``FEMCircleSegments=segments(τ)``, where ``τ=ConductorGeometryTolerance``.
 Each region's mesh parameters come from `section`.
-The data have no frequency, and one file serves every frequency of the model.
+The data do not depend on the frequency, and the same file is read at every frequency of the
+model.
 
 A material group gives the name of its constitutive law as `MaterialConstitutive~{<index
 from 0>}`.
@@ -422,7 +423,8 @@ files `dZ` and `dP`. A row of a file contains the sample, its frequency, the res
 basis terminals, and the real and imaginary parts of the entry.
 
 Report the earth domain ceiling and exact transverse cutoff from the native PML row of each
-sample as warnings. Warn also of a layer meshed with fewer intervals than its design asks.
+sample as warnings. Warn also of an absorbing layer meshed with fewer intervals than were
+computed for it.
 Under the control `MumpsErrorAnalysis`, warn of a solve whose backward error in the log of
 the solver exceeds `MumpsBackwardErrorTolerance`.
 
@@ -494,7 +496,7 @@ function post_process!(primitives, path::AbstractString, model::FieldModel, mesh
         end
         asked, meshed = entries[9:11], entries[5:7]
         if any(asked .> meshed)
-            @warn "PML layer meshed with fewer intervals than its design asks; result retained" frequency_hz=frequency (
+            @warn "PML layer meshed with fewer intervals than were computed for it; result retained" frequency_hz=frequency (
                 layer => (asked = asked[direction], meshed = meshed[direction])
             for (direction, layer) in enumerate((:side, :top, :bottom))
             if asked[direction] > meshed[direction])...

@@ -353,8 +353,9 @@ function FEM(; insulation_admittance = :default, semicon_admittance = :default,
         select(FEM, Val(:modes), modes), FormulationOptions(FEM; kw...))
 end
 
-# A Symbol lifts to its tag and a pair to its tag with options. A formula stands, and so does
-# none, `()`, which the struct admits only in a slot whose bound includes `Tuple{}`.
+# A `Symbol` is converted to its `Val`, and a `Pair` to its `Val` with options. A formula is
+# returned as it is, and so is `()`, which means no formula. Only a field whose type bound
+# includes `Tuple{}` accepts `()`.
 function select(
         ::Type{F}, slot::Val, id::Symbol) where {F <: Union{CoaxialFormulation, FEM}}
     return select(F, slot, Val(id))

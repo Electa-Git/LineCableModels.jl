@@ -41,10 +41,10 @@ I = \\int\\int \\log\\frac{1}{|x-y|}\\,dμ_A(x)\\,dμ_B(y),
 
 with ``μ`` the uniform unit measure of a region, or the unit mass of a point. Their geometric
 mean distance is ``\\log g = -I`` [grover1981inductance](@cite). A region is given by its
-[`Contour`](@ref), or by a shape of the data model. A curve `B` stands for its term in the
-boundary form of the integral over its region's area. With a curve `A`, it is the term of the
-two curves in the double contour form. With a round region `A`, it is the term of its measure
-against the curve.
+[`Contour`](@ref), or by a shape of the data model. For a curve `B`, ``I`` is the term of
+that curve in the boundary form of the integral over its region's area. With a curve `A`, it
+is the term of the two curves in the double contour form. With a round region `A`, it is the
+term of its measure against the curve.
 
 [`integrate`](@ref) evaluates it, with the controls of [`defaults`](@ref) and the data of
 each region that [`initialize_buffers`](@ref) prepared.

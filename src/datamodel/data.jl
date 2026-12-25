@@ -198,8 +198,9 @@ function CableData(inside::CableData, stranded::Stranded)
         Solid(fill.tag, fill.shape.outer, equivalent_material(regions(stranded))))
 end
 
-# The filler reaches from the axis to the circle that stands for the container. Its material
-# is that of every dielectric in the container that belongs to no member.
+# The tube of the filler has the inner radius zero and the outer radius of the equivalent
+# tube of the container. Its material is the equivalent of the dielectrics in the container
+# that are not part of a member.
 function CableData(inside::CableData{T}, enclosure::Enclosure{T}) where {T <: Real}
     (; fill, parts) = enclosure
     any(tube -> tube.material isa CONDUCTOR, inside.tubes) && throw(ArgumentError(
@@ -215,10 +216,10 @@ function CableData(inside::CableData{T}, enclosure::Enclosure{T}) where {T <: Re
     return data
 end
 
-# The material of the one region of a conductor stands for metals of one relative
-# permeability. With several, it keeps their shares of the direct current. It leaves out the
-# flux of the current of one metal in another, and the exchange of current between them above
-# DC.
+# The metals of a conductor become one region of one material, under the assumption that
+# they have one relative permeability. With several, the region keeps their shares of the
+# direct current. It leaves out the flux of the current of one metal in another, and the
+# exchange of current between them above DC.
 function CableData(inside::CableData{T}, terminal::Terminal{T}) where {T <: Real}
     (; name) = terminal
     metal = Symbol[region.tag for region in inside.regions if region.material isa CONDUCTOR]

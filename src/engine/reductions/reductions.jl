@@ -79,9 +79,9 @@ end
 $(TYPEDEF)
 
 The reduction of the conductors of each bundle to one. The conductors of a bundle are at one
-voltage, and the current of the bundle is the sum of their currents. The first conductor of a
-bundle stands for it, and the voltages of the others less that of the first are zero, so that
-a [`KronReduction`](@ref) eliminates them.
+voltage, and the current of the bundle is the sum of their currents. The row of the first
+conductor of a bundle becomes the row of the bundle. The voltages of the others less that of
+the first are zero, and a [`KronReduction`](@ref) eliminates their rows.
 
 `BundleReduction{T}(connection, label, options)` bundles the conductors of each connection
 index `k ≥ 1`. The kept rows start with the first conductor of each index, in the order of

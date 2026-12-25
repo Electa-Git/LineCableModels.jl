@@ -226,8 +226,8 @@ function equivalent_material(S::AbstractShape, strands::Vector{<:Strand}, circui
         material.tan_delta, material.sigma_solar)
 end
 
-# The tube `tube` stands for the conductor `placed`. Its material gives it the resistance and
-# the geometric mean radius of that conductor. A conductor that is its own tube keeps its
+# Return the material with which `tube` has the resistance and the geometric mean radius of
+# the conductor `placed`. A circular or a tubular conductor is its own tube and keeps its
 # material.
 function equivalent_material(::Union{Circular, Tubular},
         placed::Solid{T, <:Union{Circular{T}, Tubular{T}}}, g::Real) where {T <: Real}

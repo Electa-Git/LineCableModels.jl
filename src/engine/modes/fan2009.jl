@@ -49,8 +49,9 @@ Formula(::Val{:fan2009})
 
 defaults(::Type{Formula{:fan2009}}) = (;)
 
-# The formula serves the loop that solves Γ, where the earth formulas prescribe none, since
-# its match reads the vectors.
+# `:fan2009` is accepted where the earth formulas prescribe no Γ, because it matches the
+# eigenvectors. The other formulas continue eigenvalues, which can give two modes parallel
+# vectors, and `validate` throws for them.
 validate(formula::Formula{:fan2009}, ::Tuple{}) = formula
 
 function (::Formula{:fan2009})(A, predicted::Eigen, s)

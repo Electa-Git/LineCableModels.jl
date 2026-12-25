@@ -496,8 +496,9 @@ Return the regular pair of the frequency `f`, the series impedances and the shun
 at ``\\Gamma_x = 0``, with the inverse of the admittances, and leave `state` at `f`. The pair
 is computed once for each frequency, into the arrays of the search, `search` in the buffers.
 Their first slot stores the pair of the frequency of index `state.k` of the problem, and the
-second that of a halving. The first serves the returns to its frequency after each halving,
-where the state takes the frequency again by [`stepfrequency!`](@ref).
+second that of a halving. When the search returns from a halving to the frequency of the
+first slot, the stored pair is returned, and [`stepfrequency!`](@ref) sets `state` to that
+frequency.
 
 # Arguments
 

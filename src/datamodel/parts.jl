@@ -164,8 +164,8 @@ Return the terminal `name` of the conductor `part`.
 # Errors
 
 - Throws `ArgumentError` when `part` contains no conductive region.
-- Throws `ArgumentError` when `part` is a group with a dielectric part. A dielectric layer
-  stands beside the terminal in the group of the cable.
+- Throws `ArgumentError` when `part` is a group with a dielectric part. The dielectric is
+  declared as a part of its own, as in `Group(Terminal(:core, conductor), insulation)`.
 """
 function Terminal(name::Symbol, part::AbstractCablePart{T}) where {T}
     # A group of one part is that part: one conductor has one tree, with or without the group.
@@ -181,9 +181,9 @@ function validate(group::Group, name::Symbol)
     for part in group.parts
         validate(part, name)
         any(region -> region.material isa CONDUCTOR, regions(part)) || throw(ArgumentError(
-            "the terminal :$name contains a dielectric part of its group; a Terminal is " *
-            "the parts of one conductor, and a dielectric layer stands beside it in the " *
-            "group of the cable"))
+            "the terminal :$name contains a dielectric part of its group; a Terminal " *
+            "contains the parts of one conductor. Declare the dielectric as a part of " *
+            "its own, as in Group(Terminal(:$name, conductor), insulation)"))
     end
     return group
 end
@@ -200,10 +200,10 @@ $(TYPEDEF)
 
 Represent parts of one kind that lie side by side in a filler and act as one: the wires of
 one conductor, the segments of a Milliken core, the strips of a tape, or the pieces of one
-dielectric layer. One material stands for them. The filler is the region `fill`: its
-cross-section is the container with the outline of each part as a hole. The
-[`Terminal`](@ref) of a conductor stands around its strands, and a stranded part contains no
-terminal.
+dielectric layer. In [`CableData`](@ref) they are one region of one equivalent material.
+The filler is the region `fill`: its cross-section is the container with the outline of each
+part as a hole. A stranded conductor is declared as `Terminal(name, stranded)`. A stranded
+part does not contain a [`Terminal`](@ref).
 
 $(TYPEDFIELDS)
 """
@@ -224,7 +224,7 @@ Represent cables that lie side by side in a filler, each on its own: the cores o
 under a common covering, the cables of a pipe or of a duct. It is the space inside the
 covering, without the covering. The filler is the region `fill`: its cross-section is the
 container with the outline of each part as a hole. Each part has its own conductors and its
-own layers, and no material stands for them together.
+own layers, and the parts are not reduced to one region.
 
 $(TYPEDFIELDS)
 """
@@ -299,9 +299,10 @@ function validate(::Type{Stranded}, group::Group, tag::Symbol)
 end
 function validate(::Type{Stranded}, terminal::Terminal, tag::Symbol)
     throw(ArgumentError(
-        "the stranded part :$tag contains the terminal :$(terminal.name); a Stranded is the " *
-        "parts of one conductor or of one dielectric layer, and the Terminal of a conductor " *
-        "stands around its strands. Cables side by side in a filler are an Enclosure"))
+        "the stranded part :$tag contains the terminal :$(terminal.name); a Stranded " *
+        "contains the parts of one conductor or of one dielectric layer. Declare a " *
+        "stranded conductor as Terminal(:$(terminal.name), stranded), and cables side by " *
+        "side in a filler as an Enclosure"))
 end
 function validate(::Type{Stranded}, enclosure::Enclosure, tag::Symbol)
     throw(ArgumentError(
@@ -402,7 +403,7 @@ $(TYPEDSIGNATURES)
 Return `x` on a helix of the lay `lay`, which winds on the circle of the radius `r` \\[m\\]
 about the point `axis` \\[m\\] of the frame of `x`: a region, a member or the regions of a bare
 strand. The radius is that of the course on which `x` lies, such as `pattern.r` of the
-[`CircularPattern`](@ref) that places it. For a layer that stands for laid tapes, it is the
+[`CircularPattern`](@ref) that places it. For laid tapes declared as one layer, it is the
 mean radius of the layer. `dir` is `1` for a right-hand helix and `-1` for a left-hand one.
 Each region follows this helix after its own. The circle and the lay give the overlength, by
 [`overlength`](@ref), and ``1/p`` turns per unit length for the pitch ``p`` by [`pitch`](@ref),
