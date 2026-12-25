@@ -89,6 +89,16 @@ if grep -Fq 'Project.ProcedureLength' "$scratch/items.jl.json" "$scratch/items.h
     exit 1
 fi
 
+# "Therefore" is accepted on a page of physics or mathematics alone. "Moreover" is refused on every page.
+mkdir "$scratch/theory"
+for input in fem.md theory/earth.md computing.md; do
+    printf 'The field outside is therefore zero.\n\nMoreover, the screen is thin.\n' > "$scratch/$input"
+    vale "${vale_args[@]}" "$scratch/$input" > "$scratch/$input.json" || true
+done
+test "$(grep -c '"Check": "Project.FormalTransitions"' "$scratch/fem.md.json")" -eq 1
+test "$(grep -c '"Check": "Project.FormalTransitions"' "$scratch/theory/earth.md.json")" -eq 1
+test "$(grep -c '"Check": "ai-tells.FormalTransitions"' "$scratch/computing.md.json")" -eq 2
+
 cat > "$scratch/signature.jl" <<'JULIA'
 """
     f(x; contract=1)

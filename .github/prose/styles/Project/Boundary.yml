@@ -7,7 +7,7 @@ tokens:
 exceptions:
   # Geometric surfaces and prescribed conditions in field equations.
   - '(?i)(?:physical|geometric|material|conductor|domain|outer|inner|earth|air|far|surface|mesh)\s+boundar(?:y|ies)'
-  - '(?i)boundar(?:y|ies)\s+(?:conditions?|values?|elements?|integrals?|charges?|surfaces?|curves?|edges?|nodes?|facets?|segments?|loops?)'
+  - '(?i)boundar(?:y|ies)\s+(?:conditions?|values?|elements?|integrals?|charges?|surfaces?|curves?|edges?|nodes?|facets?|segments?|loops?|layers?)'
   - '(?i)boundary[- ]value\s+problems?'
   # Cross-sectional outlines, mesh topology, and local field discretizations.
   - '(?i)(?:core|cable|cell|disk|sector|enclosure|layer|dielectric|metal|host|source|hole|filler|polygon|polygonal|circular|curved|parallel|outward|formation|Robin)\s+boundar(?:y|ies)'
@@ -18,6 +18,9 @@ tests:
     contains: Project.Boundary
   - name: geometry
     input: "Apply the boundary conditions at the outer boundary."
+    want: ""
+  - name: a layer of a mesh or of a field
+    input: "The boundary layer of the conductor starts at the first size, and boundary layers resolve the skin depth."
     want: ""
   - name: adjacent software use still fails
     input: "The boundary conditions are fixed. The API boundary validates input."

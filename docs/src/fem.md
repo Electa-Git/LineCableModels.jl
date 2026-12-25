@@ -318,7 +318,7 @@ the following from the sample, the materials and the geometry:
 | Third-order functions of ``a`` in the earth | a cable lies in the earth | none |
 | Waves of the air resolved in the layers | a cable in the air, a buried cable within ``6/a_e`` of the interface, or ``a_e = 0`` | none |
 | One stretch for each half of a side layer | arguments of ``\kappa_a`` and ``\kappa_e`` more than about 168.5° apart | none |
-| Graded layer of a conductor | skin depth below the width of the conductor | `ConductorSkinDepths`, `ConductorSkinDepthElements` |
+| Boundary layer of a conductor | skin depth below the width of the conductor | `ConductorSkinDepths`, `ConductorSkinDepthElements` |
 | Rows of triangles in the earth under the interface | ``h_{w,e} < h_{r,e}`` and ``b \geq 2 h_{w,e}`` | none |
 
 The sections below define each criterion.
@@ -556,7 +556,7 @@ In a conductor, the width ``w`` of a circle is its radius, that of an ellipse ha
 across the metal, and that of an annulus or a layer around another outline its thickness. For
 sectors, rectangles, polygons and arc polygons, ``w`` is the distance across the metal, except
 for a pressed wire, described below. The skin depth ``\delta`` and the phase rate ``\beta`` follow from
-``\sqrt{\hat{z}\hat{y}} = 1/\delta + \mathrm{j}\beta``. A graded layer of
+``\sqrt{\hat{z}\hat{y}} = 1/\delta + \mathrm{j}\beta``. A boundary layer of
 elements along the contour of the conductor, of depth ``e`` and ``N`` intervals growing by
 the ratio ``g``, starts at the first size ``h_1``:
 
@@ -571,7 +571,7 @@ where ``n_s``, ``n_\delta``, ``g`` and, for an annulus, ``n_t`` are the override
 `ConductorSkinDepths`, `ConductorSkinDepthElements`, `ConductorMeshGrowth` and
 `ConductorThicknessElements`. For every other outline, ``n_t = 5``. The factors 2 are the two
 intervals between nodes of a second-order element. A conductor with patches has
-``m_h w/n_t`` in place of ``2 m_h w/n_t``, the divisions of its patches. A circle, an ellipse, an annulus or a layer has the graded layer when its width ``w`` exceeds ``\delta``.
+``m_h w/n_t`` in place of ``2 m_h w/n_t``, the divisions of its patches. A circle, an ellipse, an annulus or a layer has the boundary layer when its width ``w`` exceeds ``\delta``.
 Gmsh extrudes it inward from the contour. For circles and ellipses ``f = 0.5``, and for annuli
 and layers ``f = 0.45``.
 
@@ -579,7 +579,7 @@ An element of the first layer on a circular arc of the contour has that arc as a
 edges of the layers beneath it are chords. Over the height ``h_1`` of that element, the
 Jacobian of its second-order map varies by ``1 + 2s/h_1``, where ``s = R(\pi/n)^2/2`` is the
 sagitta of the arc of radius ``R`` with ``n`` elements per turn. A circular arc of a conductor
-with the graded layer, extruded or in the patches described below, has at least
+with the boundary layer, extruded or in the patches described below, has at least
 ``\pi\sqrt{R/(2h_1)}`` elements per turn, for which ``s \leq h_1``.
 
 Two arcs that leave a tangent contact on the same side enclose a cusp, as the outlines of two
@@ -596,7 +596,7 @@ s = \min\left(\frac{2\pi r}{n_c}, h\right),
 
 where ``r`` is the radius of the smallest circle that has the contact and ``h`` the smallest
 size of the regions with an arc at the cusp. Where a round wire lies on a thin layer, Gmsh can
-fail to extrude the graded layer of the wire from chords longer than ``h``. The part of an arc
+fail to extrude the boundary layer of the wire from chords longer than ``h``. The part of an arc
 between two contacts or corners is divided equally where it is shorter than its chords and one
 more.
 
@@ -619,7 +619,7 @@ Ellipses have no patches.
 
 A round wire pressed into a sector or another outline has the width and the
 sizes of the round wire before pressing. Its outline has corners and shares faces with the wires
-beside it. Gmsh cannot extrude the graded layer from such an outline, and patches do not
+beside it. Gmsh cannot extrude the boundary layer from such an outline, and patches do not
 fit its short faces. When its width ``w`` exceeds ``\delta``, the size inside it grows
 with the distance ``d`` to the skin of its terminal as ``\min(h, h_1^\ast + (g - 1) d)``.
 
@@ -629,7 +629,7 @@ its metal encloses, in which no current flows. The size starts from ``h_1^\ast``
 skin and ends at the size ``h`` of the interior. Each curve of the skin has at most
 the size ``h_1^\ast``. The other curves of the wire have the size inside it.
 
-In sectors, rectangles, polygons and arc polygons other than pressed wires, the graded layer
+In sectors, rectangles, polygons and arc polygons other than pressed wires, the boundary layer
 consists of four-sided patches of depth ``e = 0.45 w``, used at every frequency. Each curve of
 each path of the contour bounds one patch with the piece of its parallel inside the metal. A
 straight line joins each junction of the contour to the junction of the parallels. These lines have the ``N``
@@ -641,7 +641,7 @@ Each arc parallel is cut at the junction angles of its outline, and where the ou
 parallel have as many pieces, a piece of the parallel has the interval count and grading of its
 outline piece. Otherwise the parallel has as many intervals as its
 outline. Its pieces share those intervals in proportion to their lengths. An outline with a
-corner whose interior angle exceeds ``\pi`` has no graded layer, and the computation stops with an
+corner whose interior angle exceeds ``\pi`` has no boundary layer, and the computation stops with an
 error.
 
 When a conducting region has patches and ``\delta < w``, a vertex is identified by each straight

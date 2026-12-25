@@ -39,7 +39,7 @@ struct Geometry{M <: FieldModel}
     loops::Dict{Vector{Int}, @NamedTuple{loop::Int, curves::Vector{Int}}}
     "Plane surface tags of each region in system order."
     surfaces::Vector{Vector{Int}}
-    "Four-sided patches of the graded layers of the conductors, each with its outer and inner `curves`."
+    "Four-sided patches of the boundary layers of the conductors, each with its outer and inner `curves`."
     patches::Vector{@NamedTuple{region::Int, surface::Int, curves::NTuple{2, Vector{Int}},
         spokes::NTuple{2, Int}, corners::NTuple{4, Int}}}
     "Outline loop and oriented curves of each cable, counterclockwise."
@@ -740,7 +740,7 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Partition the conducting region `i` of `shape` into the four-sided patches of its graded
+Partition the conducting region `i` of `shape` into the four-sided patches of its boundary
 layer and a core. The layer lies between the contour and its `parallel` at the depth ``e``
 \\[m\\] inside the metal, the depth of its region's [`section`](@ref). Each curve of each
 path of the contour bounds one patch. Its outer side is the curve's drawn pieces, and its
@@ -764,7 +764,7 @@ function patches!(geometry::Geometry, shape::AbstractShape, i::Int, depth::Real)
         length(innerpath) > length(path) &&
             throw(DomainError(shape,
                 "region $i has a reflex corner: the inward parallel of its outline " *
-                "gains a curve there, so the outline has no graded layer"))
+                "gains a curve there, so the outline has no boundary layer"))
     end
     surfaces = Int[]
     loops = Int[]
@@ -1064,8 +1064,8 @@ the native `controls`. The parameters are a named tuple of five numbers:
 - `h`, the element size in the region \\[m\\], before `MeshSizeFactor`.
 - `width`, the width of the law of its conductor \\[m\\].
 - `divisions`, the number of parts of that width in the bulk cap.
-- `fraction`, the part of that width that the graded layer can take.
-- `depth`, the depth of the patches of its graded layer \\[m\\], zero without patches.
+- `fraction`, the part of that width that the boundary layer can take.
+- `depth`, the depth of the patches of its boundary layer \\[m\\], zero without patches.
 
 The type of `x` selects them. `ConductorThicknessElements` gives the divisions of an annular
 region.

@@ -1,0 +1,11 @@
+extends: ai-tells.FormalTransitions
+exceptions:
+  # On a page of physics or mathematics, these three words state that a result follows.
+  - '(?i)^(?:therefore|thus|hence)$'
+tests:
+  - name: a result that follows
+    input: "The current of the core returns in the screen. The field outside is therefore zero. Hence the mutual entry is zero, and thus the voltage."
+    want: ""
+  - name: another transition
+    input: "Moreover, the field outside is zero."
+    contains: Project.FormalTransitions
