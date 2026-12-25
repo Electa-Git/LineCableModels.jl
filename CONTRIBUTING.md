@@ -20,7 +20,7 @@ from its declaration and a problem is computed by a formulation on a backend. Th
 changed for a feature that does not fit it, and the structure before and after the change is
 shown in the pull request.
 
-The health report, `julia --project=test/health test/health/report.jl`, writes three files
+The health report, `julia --project=test/health test/health/report.jl`, writes four files
 in `test/health/`:
 
 - `complexity.tsv` lists each definition over a limit of
@@ -28,6 +28,8 @@ in `test/health/`:
 - `roots.tsv` gives the methods and the roots of each function with more than one method. A
   root is a method that specializes no other method of its function.
 - `public.tsv` lists the public names of each module.
+- `size.tsv` gives the counts of each module, such as its tokens, definitions, functions and
+  types, and their sums.
 
 A change that moves one of these files includes the new file, so that the pull request shows
 what moved. The report fails no test.
