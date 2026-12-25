@@ -152,7 +152,7 @@ function initialize_buffers(
     reductions = initialize_buffers(T, problem.system, formulation.options)
     m = length(reductions.kron.kept)
     base = merge(
-        (; solenoid = solenoid_correction(data).L,
+        (; solenoid = solenoid_correction(data),
             proximity = (Z = Proximity{T}(data, insulation_impedance.options.order),
                 P = Proximity{T}(data, shunt.options.order)),
             Zin = Matrix{Complex{T}}(undef, n, n),

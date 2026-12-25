@@ -12,7 +12,7 @@ conductor index assigned to each terminal, form a [`CableSystem`](@ref). A probl
 the system, as described in [Line parameters](computing.md).
 
 A design describes the geometry and the materials of a cable. Each region has its
-cross-section, its material, and the overlength and the helices of its path. The equivalent electric parameters of a design
+cross-section, its material and the helices of its path. The equivalent electric parameters of a design
 are computed by the constructor [`CableData`](@ref). Cables of several kinds, such as segmental and sector-shaped
 conductors, ropes, cores in one jacket, pipes and ducts, are declared and drawn in the
 [Cable gallery](gallery.md).
@@ -98,11 +98,11 @@ A `Group`, a `Stranded` and an `Enclosure` are collections, which differ in how 
 lie and act:
 
 - [`Solid`](@ref): one solid piece, a region: one material in one cross-section, identified
-  by a tag. A region follows the cable straight or on helices. Its overlength `ℓ`
-  is the length of its path per unit length of cable. Its `helices` are pairs `axis => N` of
-  the axis of a helix and the number of its turns per unit length. The wire of a stranded
-  core that is laid with other cores has two: one about the axis of its core and one about
-  the axis of the cable. A straight region has `ℓ = 1` and no helix.
+  by a tag. A region follows the cable straight or on helices. Its `helices` are pairs
+  `circle => lay` of the circle on which a helix winds and its lay there, negative for a
+  left-hand helix. The wire of a stranded core that is laid with other cores has two: one about
+  the axis of its core and one about the axis of the cable. A straight region has no helix.
+  The call `overlength(region)` returns the length of the path per unit length of cable.
 - [`Group`](@ref): parts around one another, from the inside out, such as an insulated core
   or the whole cable.
 - [`Stranded`](@ref): parts side by side in a container that act as one, with the filler
@@ -122,7 +122,7 @@ or parts:
 - [`offset`](@ref)`(inner, t)`: layer of thickness `t` around the cross-section or the part
   `inner`. The region of the layer is `Solid(tag, offset(inner, t), material)`.
 - `repeat(x, pattern)`: copies of the cross-section or of the part `x` at the places of a
-  pattern, as a vector. The axes of the helices of a part are moved with it. This function is the `repeat` of Julia, with methods for
+  pattern, as a vector. The circles of the helices of a part are moved with it. This function is the `repeat` of Julia, with methods for
   cross-sections and parts. With a [`CircularPattern`](@ref), `n` copies are evenly
   distributed on a circle about the center of their frame. The radius of the circle is
   declared, as in `CircularPattern(n; r)`, or it follows from the outline `inner` on which
@@ -131,23 +131,24 @@ or parts:
 - [`helical`](@ref)`(x, lay, r)`: region or part `x` on a helix of radius `r` about the axis
   of its frame. The radius is that of the course of `x`, such as `pattern.r` of the pattern
   that places it. For a round wire beside the axis, it is the distance of its center from the
-  axis, and `helical` throws a `DomainError` for another radius. The lay is a [`LayRatio`](@ref), the ratio of the lay
+  axis. The lay is a [`LayRatio`](@ref), the ratio of the lay
   length to the mean diameter of the layer. It is otherwise a [`Pitch`](@ref), the lay
   length itself, or a [`LayAngle`](@ref), the angle between the helix and the axis of the
   cable. With `dir = -1`, the helix is left-handed. The call is broadcast over the copies of
   a layer, as in `helical.(repeat(wire, pattern), lay, pattern.r)`. The functions
   [`pitch`](@ref) and [`overlength`](@ref) return the lay length and the length of the helix
   per unit length of cable, respectively. One region about the axis represents a laid
-  layer, such as a tube for helical tapes, with the mean radius of the layer as `r`. The
-  centroid of a layer around a sector lies beside the origin of its frame, and the axis of
-  the helix is then given: `axis = centroid(layer)` for tapes wound around the sector, and
-  `axis = 0` for a layer laid with its core about the axis of the cable.
+  layer, such as a tube for helical tapes, with the mean radius of the layer as `r`. Tapes
+  around an outline that is not round have the perimeter of the middle of their layer over
+  ``2\pi`` as `r`. With `axis`, the helix winds about another point of the frame of `x`, such
+  as `axis = centroid(layer)` for tapes wound around a sector.
 - [`pack`](@ref)`(layout, container, wires)`: round wires of a strand placed inside a
   container. With the layout `Circular`, the radius of each wire is unchanged, and the wires
   are moved to new positions inside the container where one of them crosses it. With the
   layout [`PowerDiagram`](@ref)`()`, the wires are pressed into the container, and the area
-  of each wire is preserved. `Stranded(tag, container, material, layout, wires)` returns the
-  wires that `pack` places in the container, in their filler.
+  of each wire is preserved. The circles of the helices are moved with the wires, and the
+  declared lay holds on the moved circle. `Stranded(tag, container, material, layout, wires)`
+  returns the wires that `pack` places in the container, in their filler.
 
 The core of the cable below has a central wire and six wires laid around it, in a container
 that is a circle. An insulation lies around the core. The screen has 30 wires laid on the
@@ -300,7 +301,7 @@ In the coaxial formulations, a cable is represented by a set of concentric tubes
 constructor `CableData(design)` computes this representation, the [`CableData`](@ref) of the
 cable. The design contains the parts and their geometry. The data contain the `tubes` of
 the cable from the inside out, each with its radii and its material. A tube is a conductor or
-a dielectric layer. The cross-sections, the overlengths and the helices of the regions of the
+a dielectric layer. The cross-sections and the helices of the regions of the
 design are reduced to these values.
 
 The regions of the equivalent cable are listed in `regions`. Each conductor
@@ -342,19 +343,17 @@ other than a circle, such as a rectangular duct, ends at the circle of the duct'
 layer around such a duct is the annulus of its thickness outside that circle.
 
 The current of a laid conductor follows the helices of its wires and has an axial field, as
-in a solenoid. The field of each wire layer fills the space inside its helix. It links the
-turns of the layer itself and the turns of every laid conductor inside it, such as a stranded
-core inside a wire screen. The function
-[`solenoid_correction`](@ref DataModel.solenoid_correction) returns the turns, the flux and the
-linkage of a conductor, with their equations. In the coaxial formulation, the linkage adds to
-the self impedance of the conductor, and the flux to its mutual impedance with each laid
-conductor inside it. The turns are those of the helices about the axis of the conductor, which
-is the centroid of its tube. A helix about another axis increases only the length of the
-conductor. Examples are the strand lay of a rope member off the axis of the rope, and the lay
-of a core about the axis of its cable.
+in a solenoid. The field of each helix fills the circle on which it winds. Two helices are
+linked over the area that their circles share, whether they belong to one conductor or to two,
+such as a stranded core and the wire screen around it. The function
+[`solenoid_correction`](@ref DataModel.solenoid_correction) returns this linkage, with its
+equation. In the coaxial formulation, it adds to the self and the mutual impedances of the
+conductors.
 
 The cores of a cable can be laid on a helix about its axis. Such cores are longer than the
-cable by the overlength of the helix, which increases the resistivity of their conductors.
+cable by the overlength of the helix, which increases the resistivity of their conductors. The
+helix is common to the cores, and its axial field links them. The field is zero where their
+currents sum to zero.
 
 A cable can contain other cables, such as three cores in a steel pipe. Each part of an
 [`Enclosure`](@ref) that has a conductor of its own is then reduced to a `CableData` of its own, about the centroid of its first

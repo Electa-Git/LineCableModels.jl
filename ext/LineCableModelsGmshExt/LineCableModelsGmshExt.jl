@@ -75,8 +75,7 @@ formulation.
 - `keep_run_directory`: whether to keep the run directory.
 - `trace`: whether the result stores `Z` \\[Ω/m\\] and `P` \\[m/F\\] by terminal, as they
   are before the reductions.
-- `gmsh_verbosity`: Gmsh's `-v` level, from 0 to 5. The log of a mesh has at least the
-  warnings, level 2.
+- `gmsh_verbosity`: Gmsh's `-v` level, from 0 to 5.
 - `getdp_verbosity`: GetDP's `-v` level, from 0 to 5.
 - `overrides`: native expert controls by native name, each at its default in
   [`OVERRIDES`](@ref).

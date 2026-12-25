@@ -130,8 +130,4 @@ z ↦ x_0 + \\mathrm{i} y_0 + e^{\\mathrm{i}\\phi} z,
 where ``(x_0, y_0)`` is the position of `at` \\[m\\] and ``\\phi`` its rotation \\[rad\\].
 A point is the complex number of its coordinates, and the position of `at` is `at(0)`.
 """
-function (at::Placement)(z::Number)
-    # The rotation leaves the origin where it is.
-    z isa Integer && iszero(z) && return complex(at.x, at.y)
-    return complex(at.x, at.y) + cis(at.φ) * z
-end
+(at::Placement)(z::Number) = complex(at.x, at.y) + cis(at.φ) * z

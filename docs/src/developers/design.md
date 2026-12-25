@@ -139,7 +139,7 @@ A cable is a tree of parts, and each kind of node has one meaning.
 
 | Node | Meaning |
 | --- | --- |
-| `Solid(tag, shape, material, ℓ, helices)` | one solid piece, a region: one material in one cross-section, named by its tag, with the overlength `ℓ` and the helices of its path, each as `axis => N`: its axis in the frame of the cross-section and its turns per unit length |
+| `Solid(tag, shape, material, helices)` | one solid piece, a region: one material in one cross-section, named by its tag, with the helices of its path, each as `circle => lay`: the circle on which it winds, in the frame of the cross-section, and its lay there |
 | `Group(parts...)` | parts around one another, from the inside out. A design is one, and so is each cable inside an enclosure |
 | `Stranded(tag, container, material, parts)` | parts side by side that act as one, in a fill region, whose cross-section is the container without the outlines of the parts: the wires of one conductor or the inclusions of one dielectric layer. One material stands for them, and none of them contains a terminal |
 | `Enclosure(tag, container, material, parts)` | cables side by side, each on its own, in a fill region of the same form: the cores inside a common covering, the cables of a pipe or of a duct. Each keeps its conductors and its layers |
@@ -153,8 +153,8 @@ is called.
 | --- | --- |
 | `offset(inner, t)` | the cross-section of the layer of thickness `t` around a cross-section or a part |
 | `repeat(x, pattern)` | the copies of a cross-section or of a part at the places of a pattern, such as `CircularPattern`, as a vector: methods of `Base.repeat` |
-| `helical(x, lay, r; dir, axis)` | `x` on a helix of a `LayRatio`, a `Pitch` or a `LayAngle` at the radius `r` of its course about `axis`, the origin of its frame by default: each region takes the overlength of the helix and lists the helix |
-| `resolve(at, x)` | `x` at the placement `at`: the cross-sections and the axes of the helices are moved. Each copy that `repeat` returns is one |
+| `helical(x, lay, r; dir, axis)` | `x` on a helix of a `LayRatio`, a `Pitch` or a `LayAngle` at the radius `r` of its course about `axis`, the origin of its frame by default: each region lists the circle and the lay of the helix after its own |
+| `resolve(at, x)` | `x` at the placement `at`: the cross-sections and the circles of the helices are moved. Each copy that `repeat` returns is one |
 | `pack(layout, container, wires)` | the round wires of a strand inside a container, moved as round wires or pressed by a `PowerDiagram` |
 | `Stranded(tag, container, material, layout, wires)` | the wires that `pack` places in the container, in its filler |
 | `resolve(at, part)` | the part at a `Placement` in the frame around it |
@@ -180,11 +180,12 @@ part determines how `CableData` reduces it: each part of a group is a tube, a st
 one region of its equivalent material, an enclosure keeps its cables, and a terminal is one
 conductor.
 
-The fills and the cables inside an enclosure are nodes of the tree. The lay of a region is its
-overlength and its helices. An axis is a point of the frame of the region and is moved with it,
-so a conductor that is moved, repeated, laid or named in any order has the same helices. The
-helices that turn the current of a conductor are selected in the reduction alone. Their axis
-is the centroid of its tube.
+The fills and the cables inside an enclosure are nodes of the tree. A region stores each helix
+as declared, by its circle and its lay. `overlength(region)` and the turns per unit length are
+computed from them. The circle of a helix lies in the frame of the region and is moved with it,
+so a conductor that is moved, repeated, laid or named in any order has the same turns and the
+same linkage. `pack` scales the circle with the strand, and the declared lay holds on the new
+circle.
 
 The design's number type `T` is the promotion of the number types of its cross-sections and
 its materials. An uncertain material promotes `T` to its number type. `build` checks the
@@ -207,9 +208,9 @@ matrices, those of its members first, in their order.
 
 A course of laid wires is reduced to a tube whose material has the direct-current
 resistance and the geometric mean radius of the wires. The overlength of the helix is
-included in the resistivity. The axial field of the helical current is described by three
-numbers of the conductor, its `turns`, its `flux` and its `linkage`, which
-`solenoid_correction` computes. `impedance!` adds their terms to the matrix inside the cables.
+included in the resistivity. The tube keeps the `helices` of its current, the turns of each
+course on its circle. `solenoid_correction` computes from them the linkage of the axial fields
+of each two conductors, which `impedance!` adds to the matrix inside the cables.
 
 `CableData(system)` places the data of each design, computed once for a design placed several
 times, and its cables are the members of data without a tube. The earth-return formulas do not depend on the lay correction.

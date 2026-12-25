@@ -7,11 +7,14 @@ A run on the tree of the commit that records them computed the FEM rows of every
 the variants below, and the FEM rows of `two_bare_wires/xue2021.csv`, are those of `a440c6f04`.
 
 The analytical rows come from `compute(problem, CoaxialFormulation())` at the 101 frequencies
-of the problem, computed at `2cb64e1b9`. In the nine cases with a laid conductor whose axial field
-changes `Z`, the rows of `Z` come from `4dd7ac684`. The rows of `Z` of `one_insulated_sector`,
-`milliken_solid_segments` and `three_insulated_sectors`, and those of `Zin` of
-`coaxial_rectangular_strands`, come from the commit that records the exact curves of the
-outlines with the geometric mean distance of their contours by a fixed rule.
+of the problem, computed at `2cb64e1b9`. Later commits computed these rows of `Z` again:
+
+- `coaxial_circular_strands` and `cable_220kv_milliken_1x2500_252_trefoil`: `4dd7ac684`.
+- `one_insulated_sector` and `three_insulated_sectors`: the commit that records the exact curves
+  of the outlines with the geometric mean distance of their contours by a fixed rule.
+- The other seven cases with a laid conductor, and `Zin` of `coaxial_rectangular_strands`: the
+  commit in which each helix of a region keeps the circle on which it winds.
+
 The case `three_cores_steel_pipe` computes its interior at order 20, the option `order` of
 `:schelkunoff1934`, `:ametani1980` and `:series`. The FEM rows come from the formulation of
 the FEM test of the suite, `FEM(; bundle = false, kron = false, transposition = false)`. They
@@ -111,7 +114,8 @@ and `Y`, at the same 101 frequencies:
   surfaces in m/F.
 
 The reference problems of `problems.jl` computed them at `2cb64e1b9`, with the formulation of
-the analytical rows of `matrices.csv`. The rows of `Zin` in the two coaxial cases come from `4dd7ac684`.
+the analytical rows of `matrices.csv`. The rows of `Zin` in the two coaxial cases come from the
+commits of their rows of `Z`.
 With the keyword `trace = true`, `compute` returns these
 four matrices in `result.trace`.
 
@@ -267,7 +271,7 @@ entry of each maximum and the RMS over the frequencies:
 | `cable_18kv_1000mm2_trefoil` | 7.97 % | 10 MHz, (2,2) | 4.48 % | 87.3 % | 10 MHz, (5,5) | 86.4 % |
 | `cable_380kv_2000mm2_flatver` | 2.21 % | 158 Hz, (4,4) | 1.16 % | 95.0 % | 10 MHz, (5,5) | 94.1 % |
 | `cable_220kv_milliken_1x2500_252_trefoil` | 8.55 % | 251 kHz, (2,2) | 5.14 % | 37.4 % | 251 kHz, (5,5) | 36.9 % |
-| `cable_640kv_2000mm2_bipole` | 0.537 % | 10 MHz, (4,5) | 0.217 % | 0.0410 % | 10 MHz, (2,3) | 0.0168 % |
+| `cable_640kv_2000mm2_bipole` | 0.537 % | 10 MHz, (4,5) | 0.239 % | 0.0410 % | 10 MHz, (2,3) | 0.0168 % |
 
 The coaxial formulation takes a screen of wires with its copper tape as one tube. The tube shields the field between
 the wires. The capacitance of the wires surrounded by the tape stays out of the analytical `Y`, while the FEM
@@ -303,7 +307,7 @@ proximity of the cables and from the axial field of the screen, which the FEM mo
 terms, e_Z is at most 5.96 %, at 251 kHz in (3,3). Without them and with the cables five diameters apart, e_Z is at most
 0.484 % at 158 Hz, 1 kHz, 39.8 kHz and 251 kHz.
 
-For `cable_640kv_2000mm2_bipole`, e_Z stays below 0.24 % up to 1.58 MHz. With a straight lay in the analytical rows
+For `cable_640kv_2000mm2_bipole`, e_Z stays below 0.30 % up to 1.58 MHz. With a straight lay in the analytical rows
 (lay ratio 10⁶), e_Z is at most 0.780 %, at 10 MHz in the core. Its RMS is 0.240 %.
 
 For `cable_30kv_630mm2_trefoil`, the script also compares the positive-sequence parameters `z1 = zs - zm` and
@@ -412,7 +416,7 @@ rows of `matrices.csv`. The last column compares with the `fem` rows over the 11
 | `:pollaczek1926` | `two_bare_wires` | 0.568 | 0.126 | 0.568 |
 | `:pollaczek1926` | `two_insulated_wires` | 0.565 | 0.126 | 0.565 |
 | `:pollaczek1926` | `coaxial_circular_strands` | 0.0633 | 0.0116 | 0.0683 |
-| `:pollaczek1926` | `coaxial_rectangular_strands` | 0.0633 | 0.0116 | 0.0682 |
+| `:pollaczek1926` | `coaxial_rectangular_strands` | 0.0633 | 0.0116 | 0.0683 |
 
 Each deviation follows from the approximation of the formula:
 

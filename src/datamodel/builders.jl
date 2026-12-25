@@ -585,9 +585,7 @@ The member is a part such as a stranded conductor. The courses lie as those of
 center of the cable. A fill occupies `boundary` outside the members, and its region is
 named `<tag>_fill`.
 
-A wire is lengthened by the lay of its course and by the lays inside its member. The turns
-of the lay of a course apply to each wire of its members. The turns of a lay inside a member
-apply to the conductor only for the member on the center of the cable.
+A wire follows the lay of its course and the lays inside its member, which each lengthen it.
 
 # Keywords
 

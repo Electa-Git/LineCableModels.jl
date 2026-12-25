@@ -12,8 +12,8 @@ Each terminal of the design is one region and one tube. The region is the cross-
 conductor, and the tube is its [`equivalent_tubular`](@ref). The material of each gives it the
 resistance and the geometric mean radius of the conductor.
 
-The data contain cross-sections, radii and materials. The overlength and the turns of the
-regions of the design are in the materials and in the tubes.
+The data contain cross-sections, radii and materials. The lay of the regions of the design is
+in them as the overlength in the resistivity of the materials and as the turns of the tubes.
 
 $(TYPEDFIELDS)
 """
@@ -26,14 +26,14 @@ struct CableData{T <: Real}
     """
     regions::Vector{Solid{T}}
     """
-    Tubes from the inside out, each as `(r_in, r_ex, material, turns, flux, linkage)`: its
-    radii \\[m\\], its material, and the `turns` \\[1/m\\], `flux` \\[m\\] and `linkage` of
-    the axial field of its current by [`solenoid_correction`](@ref), zero for a dielectric.
+    Tubes from the inside out, each as `(r_in, r_ex, material, helices)`: its radii \\[m\\],
+    its material, and the helices of its current, each a circle with its turns \\[1/m\\],
+    none for a dielectric.
     """
     tubes::Vector{@NamedTuple{r_in::T, r_ex::T,
         material::Union{
             Material{T, :conductor}, Material{T, :insulator}, Material{T, :semicon}},
-        turns::T, flux::T, linkage::T}}
+        helices::Vector{Pair{Circular{T}, T}}}}
     "Cables in the first tube, or the cables of a system."
     members::Vector{CableData{T}}
 end
@@ -93,8 +93,8 @@ unchanged. Its tube, dielectric or conductor, is Ametani's cylinder of its own
 cross-section. For an outline with no reflex corner, that cylinder is the annulus of the
 thickness of the offset outside the tube before it.
 
-The current of a laid conductor also has an axial field, described by
-[`solenoid_correction`](@ref).
+The current of a laid conductor also has an axial field. Its tube keeps the helices of the
+current, from which [`solenoid_correction`](@ref) computes the inductance of that field.
 
 An enclosure is one tube, the filler, from the axis to its container. Its
 fill is a region as the design places it. A container that is not round ends at the outer
@@ -150,7 +150,7 @@ end
 
 # The data of a cable without a part.
 function CableData{T}(id::String) where {T <: Real}
-    return CableData{T}(id, Solid{T}[], [], CableData{T}[])
+    return CableData{T}(id, Solid{T}[], fieldtype(CableData{T}, :tubes)(), CableData{T}[])
 end
 
 # A cable beside the others is a member where it has a conductor. A cable without one gives
@@ -186,7 +186,7 @@ function CableData(inside::CableData{T}, layer::Solid{T}) where {T <: Real}
         [inside.regions; Solid(layer.tag, layer.shape, layer.material)],
         push!(copy(inside.tubes),
             (r_in = r_in(tube), r_ex = r_ex(tube), material = layer.material,
-                turns = zero(T), flux = zero(T), linkage = zero(T))),
+                helices = Pair{Circular{T}, T}[])),
         inside.members)
 end
 
@@ -211,7 +211,7 @@ function CableData(inside::CableData{T}, enclosure::Enclosure{T}) where {T <: Re
         (r_in = zero(T),
             r_ex = r_ex(equivalent_tubular(fill.shape.outer::AbstractShape{T})),
             material = equivalent_material(data.regions),
-            turns = zero(T), flux = zero(T), linkage = zero(T)))
+            helices = Pair{Circular{T}, T}[]))
     return data
 end
 
@@ -243,7 +243,7 @@ function CableData(inside::CableData{T}, terminal::Terminal{T}) where {T <: Real
         push!(copy(inside.tubes),
             (r_in = r_in(tube), r_ex = r_ex(tube),
                 material = equivalent_material(tube, region, circuit.g),
-                turns = circuit.turns, flux = circuit.flux, linkage = circuit.linkage)),
+                helices = circuit.helices)),
         inside.members)
 end
 
@@ -272,38 +272,24 @@ end
 function resolve(at::Placement{T}, data::CableData{T}) where {T <: Real}
     return CableData{T}(data.id,
         Solid{T}[resolve(at, placed) for placed in data.regions],
-        copy(data.tubes),
+        map(data.tubes) do tube
+            (; tube...,
+                helices = Pair{Circular{T}, T}[resolve(at, circle) => N
+                                               for (circle, N) in tube.helices])
+        end,
         CableData{T}[resolve(at, member) for member in data.members])
 end
 
 """
 $(TYPEDSIGNATURES)
 
-Return the axial field of every conductor of a cable, its members' first, as `(L, Φ)`. The
-field of the conductor ``i`` crosses the conductors inside it. With its turns ``N_i``, its flux
-``\\Phi_i`` \\[m\\] and its linkage ``\\Lambda_i``, the matrix has the entries
-
-```math
-L_{ii} = \\Lambda_i, \\qquad L_{ij} = L_{ji} = N_i \\Phi_j
-```
-
-for each conductor ``j`` inside ``i``, dimensionless, and zero for two conductors of which
-neither is inside the other. The inductance per unit length is ``\\mu_0 \\pi L``.
+Return the matrix ``L`` of the axial fields of the conductors of a cable or a system,
+dimensionless. The conductors are the rows, those of the members first. The entry of two
+conductors is the linkage of their helices, and their inductance per unit length is
+``\\mu_0 \\pi L``.
 """
 function solenoid_correction(data::CableData{T}) where {T <: Real}
-    inside = @NamedTuple{L::Matrix{T}, Φ::Vector{T}}[solenoid_correction(member)
-                                                     for member in data.members]
-    Φ = reduce(vcat, Vector{T}[own.Φ for own in inside]; init = T[])
-    L = zeros(T, length(Φ), length(Φ))
-    k = 0
-    for (own, _) in inside
-        block = (k + 1):(k += size(own, 1))
-        L[block, block] = own
-    end
-    for tube in data.tubes
-        tube.material isa CONDUCTOR || continue
-        L = [L tube.turns .* Φ; tube.turns .* Φ' tube.linkage]
-        push!(Φ, tube.flux)
-    end
-    return (; L, Φ)
+    helices = [tube.helices for cable in PostOrderDFS(data) if cable isa CableData{T}
+               for tube in cable.tubes if tube.material isa CONDUCTOR]
+    return T[solenoid_correction(p, q) for p in helices, q in helices]
 end

@@ -165,16 +165,19 @@ problem = LineParametersProblem(system, earth; temperature = 70.0, frequencies) 
 The current in a stranded core follows the helices of its rectangular strands and also
 circulates around the cable axis, like the current in a solenoid. The axial field of this
 current lies inside the helices and increases the internal inductance of the core. The
-equivalent of the cable contains the net turns of each conductor per unit length, its axial
-flux and the linkage of that flux with its own turns, as
-[`solenoid_correction`](@ref LineCableModels.DataModel.solenoid_correction) returns them.
+equivalent of the cable contains the helices of each conductor. Each is a circle, on which one
+layer of strands winds, with the turns per unit length that the layer gives to the current.
 The layers of the core are laid in one direction, so that their turns add. The sheath has no
-lay, and its three quantities are zero.
+lay and no helix.
 =#
 
-# Turns, axial flux and linkage of each tube, zero for a dielectric:
-[(region = region.tag, turns = tube.turns, flux = tube.flux, linkage = tube.linkage)
- for (region, tube) in zip(equivalent.regions, equivalent.tubes)] # [1/m], [m], [dimensionless]
+# Radius and turns per unit length of each helix of the tubes, none for a dielectric:
+[(region = region.tag, helices = [(circle.r, N) for (circle, N) in tube.helices])
+ for (region, tube) in zip(equivalent.regions, equivalent.tubes)] # [m], [1/m]
+
+# Linkage of the axial fields of the core and the sheath, as
+# [`solenoid_correction`](@ref LineCableModels.DataModel.solenoid_correction) returns it:
+LineCableModels.DataModel.solenoid_correction(equivalent) # [dimensionless]
 
 #=
 ## Line parameters at power frequency

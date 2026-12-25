@@ -18,9 +18,10 @@ $(TYPEDSIGNATURES)
 
 Press the round `wires` of a strand into `container` by the power diagram of their packing,
 and return them, each with a [`PackedShape`](@ref): its pressed outline and the round wire
-at the centroid of that outline. The area of each wire is preserved, with its material, its
-overlength and its turns. The wires have the number type to which the
-container and the wires promote.
+at the centroid of that outline. The area of each wire is preserved, with its material and the
+lay of its helices. The circles of the helices are moved with the wires, and the declared lay
+holds on the moved circle. The wires have the number type to which the container and the wires
+promote.
 
 # Errors
 
@@ -46,12 +47,10 @@ function pack(::PowerDiagram,
         "below $(sqrt(Ω / metal)) times theirs, or in a container of more area than theirs"))
     try
         pressed = compact(PowerDiagram(), outline, discs)
-        axis = centroid(outline)
-        return [Solid{T}(wire.tag,
-                    PackedShape{T}(shape.outer,
-                        Circular(wire.shape.r, Placement(centroid(shape)::Complex{T}))),
-                    wire.material, wire.ℓ, [axis => N for (_, N) in wire.helices])
-                for (wire, shape) in zip(wires, pressed)]
+        return pack(outline, wires,
+            [PackedShape{T}(shape.outer,
+                 Circular(disc.r, Placement(centroid(shape)::Complex{T})))
+             for (disc, shape) in zip(discs, pressed)])
     catch failure
         failure isa DomainError || rethrow()
         throw(DomainError(tags, "the wires $tags take no pressed outlines in their container"))

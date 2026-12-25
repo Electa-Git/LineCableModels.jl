@@ -160,3 +160,59 @@ file = "CHANGELOG.md"
 text = "far(x, m)` of a shape"
 kind = "misfire"
 reason = "the rule read a determiner and the noun shape as a stand-in for a skipped noun, but here a shape is the geometric outline, listed beside a contour and a curve, whose distance and far radii the entry gives."
+
+[[waiver]]
+tool = "vale"
+rule = "Project.FigurativeNouns"
+file = "test/datamodel/data.jl"
+text = "shares a lens with that of the rope lay"
+kind = "misfire"
+reason = "The rule reads 'a lens' as a figure for a point of view, and here it is the plane region common to two discs whose circles cross (a course in a member and the rope lay), whose area the next statement computes as `lens`."
+
+[[waiver]]
+tool = "vale"
+rule = "Project.FigurativeNouns"
+file = "test/datamodel/data.jl"
+text = "and a lens for two that cross"
+kind = "misfire"
+reason = "The rule reads 'a lens' as a figure for a point of view, and here it is the geometric lens, the common area of two discs whose circles cross, which the test integrates by quadrature."
+
+[[waiver]]
+tool = "vale"
+rule = "Project.CataphoricForecasting"
+file = "test/datamodel/data.jl"
+text = "Two helices are linked over the area that their circles share, by quadrature"
+kind = "misfire"
+reason = "The rule read the sentence-initial 'Two helices are' as a count that announces a list, but it counts the two physical helices under test, and the cases after the colon are three relative positions of their circles, not the two items counted."
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.FigurativeKeeps"
+file = "src/datamodel/data.jl"
+text = "Its tube keeps the helices of the current, from which"
+kind = "misfire"
+reason = "The rule reads `current` as the state in which something is kept, and here it is the noun for the electric current: the tube stores in its field `helices` the helices that this current follows."
+
+[[waiver]]
+tool = "vale"
+rule = "Project.CataphoricForecasting"
+file = "src/datamodel/equivalents.jl"
+text = "Two helices are linked over the area that"
+kind = "misfire"
+reason = "The rule read \"Two helices are\" as a count that announces a list, but the two helices are the subject of a statement of physics (their fields link over the area their circles share), and the colon leads into its equation."
+
+[[waiver]]
+tool = "vale"
+rule = "Project.CataphoricForecasting"
+file = "docs/src/data-model.md"
+text = "Two helices are linked over the area that their circles share"
+kind = "misfire"
+reason = "The rule reads 'Two helices are' as a count that announces a list, and the sentence announces none: it takes any two helices of laid wires, whose circles the package computes, and states over which area their fields are linked."
+
+[[waiver]]
+tool = "vale"
+rule = "ai-tells.StackedAnaphora"
+file = "CHANGELOG.md"
+text = "with the other laid conductors of the cable. In 0.1.1 the relative permeability"
+kind = "misfire"
+reason = "The pattern for a chain of three 'with ..., by ..., and by ...' phrases read across three sentences ('with the other laid conductors', 'by the sum of the turns', 'and by 0.6 %'), which are no stacked parallel openings but an ordinary account of the coupling, of the 0.1.1 behaviour and of the changes in `Z`."

@@ -1068,26 +1068,17 @@ function section end
 """
 $(TYPEDSIGNATURES)
 
-Return the mesh parameters of the region `shape` by its outline `x` with parts inside it,
-such as the fill of a stranded part: those of the outer of `x`, the container, with `shape`.
+Return the mesh parameters of the region `x` with parts inside it. A region between two
+outlines, such as a layer, has the thickness ``w = 2A/P`` \\[m\\], with its area ``A`` and the
+length ``P`` of its two outlines together. The size is ``h = w/2``, with the width ``w``,
+`ConductorThicknessElements` divisions, the fraction ``0.45`` and no patches. A region around
+several parts, such as the fill of a stranded part, has the parameters of its container, the
+outer of `x`.
 """
-function section(x::PerforatedShape, shape::AbstractShape, controls::NamedTuple)
-    return section(x.outer, shape, controls)
-end
-
-"""
-$(TYPEDSIGNATURES)
-
-Return the mesh parameters of the layer `x` around one outline that is not round, of the
-thickness ``w`` \\[m\\]. The size is ``h = w/2``, with the width ``w``,
-`ConductorThicknessElements` divisions, the fraction ``0.45`` and no patches. The thickness
-is the difference of the `far` distances of the two outlines of the layer. An arc polygon
-around several parts is their container, and its parameters are those of a fill.
-"""
-function section(x::PerforatedShape{T, <:ArcPolygon}, shape::AbstractShape,
+function section(x::PerforatedShape{T}, shape::AbstractShape,
         controls::NamedTuple) where {T <: Real}
-    length(x.holes) == 1 || return section(x.outer, shape, controls)
-    w = far(x.outer)::T - far(only(x.holes))::T
+    length(Contour(x).paths) == 2 || return section(x.outer, shape, controls)
+    w = 2area(x)::T / perimeter(x)::T
     return (h = w / 2, width = w,
         divisions = controls.ConductorThicknessElements, fraction = 0.45, depth = zero(w))
 end

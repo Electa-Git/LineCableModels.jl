@@ -27,12 +27,12 @@ using SpecialFunctions: besselix, besselkx, besseljx, besselk
         function spread(a, b)
             pair = Stranded(:fill, Circular(5.0e-3), air, [
                 strip(-2.0e-3, a), strip(2.0e-3, b)])
-            one, other = LineCableModels.DataModel.strands(pair)
-            return Measurements.uncertainty(one.g - other.g)
+            return Measurements.uncertainty(LineCableModels.DataModel.equivalent_circuit(
+                LineCableModels.boundary(pair), LineCableModels.DataModel.strands(pair)).g)
         end
+        # The radius of the pair depends on the two widths alike.
         w = 2.0e-3 ± 1.0e-5
-        @test spread(w, w) == 0
-        @test spread(w, 2.0e-3 ± 1.0e-5) > 0
+        @test spread(w, 2.0e-3 ± 1.0e-5) ≈ spread(w, w) / sqrt(2)
     end
 
     exact_outlines = (

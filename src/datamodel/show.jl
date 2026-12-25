@@ -41,16 +41,15 @@ printnode(io::IO, node::Stranded) = printnode(io, node.fill, "Stranded")
 printnode(io::IO, node::Enclosure) = printnode(io, node.fill, "Enclosure")
 
 # The line of a region gives its tag, its cross-section and its material after the word of
-# its node, then its overlength and its turns per unit length where it lies on a helix.
+# its node, then its overlength and the turns per unit length of each helix that it follows.
 function printnode(io::IO, part::Solid, node::String = "Solid")
     print(io, node, "  :", part.tag, "  ")
     printnode(io, part.shape)
     print(io, "  ")
     printnode(io, part.material)
-    isone(part.ℓ) || print(io, ", ℓ = ", part.ℓ)
     isempty(part.helices) && return nothing
-    print(io, ", N = ")
-    return join(io, last.(part.helices), " + ")
+    print(io, ", ℓ = ", overlength(part), ", N = ")
+    return join(io, [inv(pitch(lay, circle.r)) for (circle, lay) in part.helices], " + ")
 end
 
 function printnode(io::IO, material::CONDUCTOR)

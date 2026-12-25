@@ -83,20 +83,19 @@
             for (row, targets) in zip(values, expected)
             for (value, target) in zip(row, targets))
             # At the lay ratio q, the strands of a course of radius R have 1 / (2 q R) turns
-            # per unit length. A rectangular strand bends around its course, and its centroid
-            # moves inwards, to the radius r at which its current flows.
+            # per unit length, and their field fills the circle of the course.
             laid = [first(placed
                     for placed in regions(design)
                     if placed.tag == Symbol(:core_strands_, k)).shape for k in 1:3]
-            r = [abs(centroid(shape)) for shape in laid]
+            r = 3.0e-3 .* (1:3)
             a = area.(laid) ./ (π * 1.5e-3^2) ./ sqrt(1 + (π / 12)^2)
             w = 6 .* (1:3) .* a ./ (1 + 6sum((1:3) .* a))
             N = inv.(24 .* 3.0e-3 .* (1:3))
-            @test [row.turns for row in conductors(data)] ≈
+            @test [axial(row).turns for row in conductors(data)] ≈
                   [sum(w .* N), 0, 1 / (20 * 26.5e-3)]
-            @test [row.flux for row in conductors(data)] ≈
+            @test [axial(row).flux for row in conductors(data)] ≈
                   [sum(w .* N .* r .^ 2), 0, 26.5e-3 / 20]
-            @test [row.linkage for row in conductors(data)] ≈ [
+            @test [axial(row).linkage for row in conductors(data)] ≈ [
                 sum(w[i] * w[j] * N[i] * N[j] * min(r[i], r[j])^2
                 for i in 1:3, j in 1:3), 0, 1 / 20^2]
             @test indexin(conductors(data), only(data.members).tubes) == [1, 5, 7]

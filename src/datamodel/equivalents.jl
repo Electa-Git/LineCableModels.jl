@@ -1,8 +1,7 @@
-# A strand of a conductor is one conductive region, with its overlength `ℓ`, its `helices` and
-# its geometric mean radius `g`.
+# A strand of a conductor is one conductive region, with its overlength `ℓ` and its `helices`.
 const Strand{T} = @NamedTuple{
     S::AbstractShape{T}, material::Material{T, :conductor}, ℓ::T,
-    helices::Vector{Pair{Complex{T}, T}}, g::T}
+    helices::Vector{Pair{Circular{T}, T}}}
 
 """
 $(TYPEDSIGNATURES)
@@ -45,8 +44,8 @@ $(TYPEDSIGNATURES)
 
 Return the lumped circuit quantities, at direct current, of the conductors of one terminal
 in parallel. Each of the `strands` has its cross-section `S`, its `material`, its overlength
-`ℓ`, the `helices` that it follows and its geometric mean radius `g`. `tube` is the
-cross-section of the one conductor that represents them.
+`ℓ` and the `helices` that it follows. `tube` is the cross-section of the one conductor that
+represents them.
 
 A conductor ``i`` of resistivity ``\\rho_i`` has the conductance
 ``G_i = A(S_i) / (\\rho_i \\ell_i)`` per unit length. Its share of the current is
@@ -58,32 +57,34 @@ Their inductance is determined by their geometric mean radius ``g``, which follo
 \\log g = \\sum_i w_i^2 \\log g_i + 2 \\sum_{i < j} w_i w_j \\log \\operatorname{gmd}(S_i,S_j).
 ```
 
+The geometric mean radius ``g_i`` of conductor ``i`` is the [`gmr`](@ref) of ``S_i`` at its
+relative permeability. It does not depend on the place of ``S_i``.
+
 The method sums the differences ``\\log \\operatorname{gmr}(S, 0) - \\log g_i`` and
 ``\\log \\operatorname{gmr}(S, 0) - \\log \\operatorname{gmd}(S_i,S_j)`` for the
 cross-section ``S`` of `tube`, because ``g`` lies close to ``\\operatorname{gmr}(S, 0)``
 for a thin tube.
 
-The path of their current has ``N = \\sum_i w_i N_i`` turns per unit length. ``N_i`` is the
-sum of the inverse pitches of the helices that conductor ``i`` follows about the axis of
-`tube`, its centroid, signed by their direction. On a helix about another axis, the conductor
-is only lengthened. The strand lay of a rope member off the axis of the rope is such a helix,
-and so is the lay of a core about the axis of its cable.
+The current of the terminal follows the helices of its conductors. The conductors of one
+course wind on one circle, and their shares of the current give it ``\\sum_i w_i N_i`` turns
+per unit length.
 
 # Returns
 
 - The resistance `R` \\[Ω/m\\], the geometric mean radius `g` \\[m\\], the temperature
-  coefficient `alpha` \\[1/°C\\], and the `turns`, `flux` and `linkage` of
-  [`solenoid_correction`](@ref), as a named tuple.
+  coefficient `alpha` \\[1/°C\\], and the `helices` of the current, each circle with its
+  turns, as a named tuple.
 """
 function equivalent_circuit(
         tube::AbstractShape, strands::Vector{Strand{T}}) where {T <: Real}
     S = AbstractShape{T}[strand.S for strand in strands]
     G = T[area(strand.S)::T / (strand.material.rho * strand.ℓ) for strand in strands]
     w = G ./ sum(G)
+    g = T[gmr(strand.S, strand.material.mu_r) for strand in strands]
     # The sums take the differences from a radius near `g`, the strand's where there is one,
     # else the tube's.
-    b = log(length(S) == 1 ? only(strands).g : gmr(tube, 0)::T)
-    gap = sum(w[i]^2 * (b - log(strands[i].g)) for i in eachindex(S))
+    b = log(length(S) == 1 ? only(g) : gmr(tube, 0)::T)
+    gap = sum(w[i]^2 * (b - log(g[i])) for i in eachindex(S))
     if length(S) > 1
         # Each strand is prepared once for all its pairs.
         section = defaults(LogEnergyIntegral)
@@ -93,12 +94,19 @@ function equivalent_circuit(
         A = convert(Vector{Union{map(typeof, S)...}}, S)
         gap += 2integrate(LogEnergyIntegral(A, A), section, (P, w, b))::T
     end
-    axis = centroid(tube)::Complex{T}
-    N = T[sum(N for (o, N) in strand.helices if abs(nominal(o - axis)) <= tolerance(1.0);
-              init = zero(T)) for strand in strands]
-    return (R = 1 / sum(G), g = exp(b - gap),
-        alpha = sum(w[i] * strands[i].material.alpha for i in eachindex(w)),
-        solenoid_correction(tube, w, N, S)...)
+    # The strands of a course wind on one circle. Their turns are summed on it.
+    helices = Pair{Circular{T}, T}[]
+    for (i, strand) in enumerate(strands), (circle, N) in strand.helices
+
+        k = findfirst(helix -> first(helix) === circle, helices)
+        if k === nothing
+            push!(helices, circle => w[i] * N)
+        else
+            helices[k] = circle => last(helices[k]) + w[i] * N
+        end
+    end
+    return (; R = 1 / sum(G), g = exp(b - gap),
+        alpha = sum(w[i] * strands[i].material.alpha for i in eachindex(w)), helices)
 end
 
 """
@@ -164,35 +172,36 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Return the axial field of a conductor of cross-section `tube`, whose strands follow helices
-about the centroid of `tube`. Strand `i` has the cross-section `S[i]`, the part `w[i]` of the
-current and `N[i]` signed turns per unit length \\[1/m\\]. Its radius ``r_i`` \\[m\\] is the
-distance of its centroid from that of `tube`, or the outer radius of a tube around it. Its
-axial field is ``H_z = N_i w_i I`` inside its helix and zero outside
-[Gudmundsdottir2010, Gudmundsdottir2011](@cite). Per unit current and over ``\\mu_0 \\pi``,
-the flux of the conductor and its linkage with its own turns are
+Return the linkage of the axial fields of two conductors, or of one with itself, per unit
+currents and over ``\\mu_0 \\pi``, dimensionless. Their currents follow the helices `p` and `q`,
+each a circle ``D`` with its turns ``N`` per unit length \\[1/m\\]. The axial field of a helix is
+``H_z = N I`` inside its circle and zero outside
+[Gudmundsdottir2010, Gudmundsdottir2011](@cite). Two helices are linked over the area that
+their circles share:
 
 ```math
-\\Phi = \\sum_i w_i N_i r_i^2, \\qquad
-\\Lambda = \\sum_{i, j} w_i w_j N_i N_j \\min(r_i, r_j)^2.
+L = \\frac{1}{\\pi} \\sum_{i \\in p} \\sum_{j \\in q} N_i N_j \\, |D_i \\cap D_j|.
 ```
 
-# Returns
-
-- The `turns` ``\\sum_i w_i N_i`` \\[1/m\\], the `flux` ``\\Phi`` \\[m\\] and the `linkage`
-  ``\\Lambda``, dimensionless, as a named tuple.
+For two helices about one axis, ``|D_i \\cap D_j| = \\pi \\min(r_i, r_j)^2``.
 """
-function solenoid_correction(tube::AbstractShape, w::Vector{T}, N::Vector{T},
-        S::Vector{<:AbstractShape}) where {T <: Real}
-    axis = centroid(tube)::Complex{T}
-    r = map(S) do s
-        offset = abs((centroid(s)::Complex{T}) - axis)
-        iszero(nominal(offset)) || return offset
-        return r_ex(Ref{Any}(equivalent_tubular)[](s)::Union{Circular{T}, Tubular{T}})
+function solenoid_correction(
+        p::Vector{Pair{Circular{T}, T}}, q::Vector{Pair{Circular{T}, T}}) where {T <: Real}
+    L = zero(T)
+    for (D, N) in p, (E, M) in q
+
+        r, R = minmax(D.r, E.r)
+        d = abs(D.at(0) - E.at(0))
+        if nominal(d) <= nominal(R - r)
+            L += N * M * r^2
+        elseif nominal(d) < nominal(R + r)
+            # The common chord has the half length `h` and lies `x` from the center of `r`.
+            x = (d^2 + r^2 - R^2) / 2d
+            h = sqrt((d - (R - r)) * (R + r - d) * (d + (R - r)) * (d + (R + r))) / 2d
+            L += N * M * (r^2 * atan(h, x) + R^2 * atan(h, d - x) - d * h) / π
+        end
     end
-    return (turns = sum(w .* N), flux = sum(w .* N .* r .^ 2),
-        linkage = sum(w[i] * w[j] * N[i] * N[j] * min(r[i], r[j])^2
-        for i in eachindex(w), j in eachindex(w)))
+    return L
 end
 
 # The composite of the dielectric `regions`, each with its fraction of their area.
@@ -231,57 +240,19 @@ function equivalent_material(tube::Union{Circular, Tubular}, placed::Solid, g::R
 end
 
 # The strands of a part: its conductive regions, each in the frame of the part, with its
-# overlength `ℓ`, its `helices` and its geometric mean radius `g`.
+# overlength `ℓ` and its `helices`.
 function strands(part::Solid{
         T, <:AbstractShape{T}, <:Material{T, :conductor}}) where {T <: Real}
-    return Strand{T}[(S = part.shape, material = part.material, ℓ = part.ℓ,
-        helices = part.helices, g = gmr(part.shape, part.material.mu_r))]
+    return Strand{T}[(S = part.shape, material = part.material, ℓ = overlength(part),
+        helices = [circle => inv(pitch(lay, circle.r)) for (circle, lay) in part.helices])]
 end
 
 strands(::Solid{T}) where {T <: Real} = Strand{T}[]
 # Inference does not know which method a part of a collection calls, so its return type is
 # stated.
-#
-# The parts of a group lie around one axis, its centroid. The centroid of a sector is not that
-# of the sector with a layer around it, so a helix about the centroid of a part is given the
-# axis of the group.
-function strands(group::Group{T}) where {T <: Real}
-    axis = centroid(group)::Complex{T}
-    return mapreduce(append!, group.parts; init = Strand{T}[]) do part
-        own = centroid(part)::Complex{T}
-        table = strands(part)::Vector{Strand{T}}
-        own == axis && return table
-        return Strand{T}[(; strand...,
-                             helices = [(abs(nominal(o - own)) <= tolerance(1.0) ? axis :
-                                         o) => N
-                                        for (o, N) in strand.helices]) for strand in table]
-    end
-end
-
-# The strands that follow one another are often one wire at the places of a
-# course. The geometric mean radius of a cross-section does not depend on where it lies: a
-# wire that is the primitive of the strand before it in `table`, at another place, has its
-# radius. Its numbers are then those of that strand, with their derivatives and correlations,
-# and not only equal to them.
-function strands(stranded::Stranded{T}) where {T <: Real}
-    table = Strand{T}[]
-    for part in stranded.parts
-        append!(table, strands(part, table)::Vector{Strand{T}})
-    end
-    return table
-end
-strands(part::AbstractCablePart{T}, ::Vector{Strand{T}}) where {T <: Real} = strands(part)
-function strands(part::Solid{T, P, <:Material{T, :conductor}},
-        table::Vector{Strand{T}}) where {
-        T <: Real, P <: Union{Rectangular{T}, SectorShaped{T}, Elliptic{T}, Polygonal{T}}}
-    isempty(table) && return strands(part)
-    (; shape, material) = part
-    wire = last(table)
-    S = wire.S
-    S isa P && wire.material.mu_r === material.mu_r &&
-    all(k -> getfield(S, k) === getfield(shape, k), 1:(fieldcount(P) - 1)) ||
-        return strands(part)
-    return Strand{T}[(S = shape, material, ℓ = part.ℓ, helices = part.helices, g = wire.g)]
+function strands(part::Union{Group{T}, Stranded{T}}) where {T <: Real}
+    return mapreduce(part -> strands(part)::Vector{Strand{T}}, append!, part.parts;
+        init = Strand{T}[])
 end
 
 # A wire that `pack` pressed into a container is, among the strands of a conductor, the wire
@@ -290,8 +261,6 @@ end
 # wires of one conductor.
 function strands(part::Solid{
         T, <:PackedShape{T}, <:Material{T, :conductor}}) where {T <: Real}
-    S = part.shape.primary
-    return Strand{T}[(S, material = part.material, ℓ = part.ℓ, helices = part.helices,
-        g = gmr(S, part.material.mu_r))]
+    return strands(Solid{T}(part.tag, part.shape.primary, part.material, part.helices))
 end
 strands(terminal::Terminal) = strands(terminal.part)

@@ -6,12 +6,12 @@
 $(TYPEDSIGNATURES)
 
 Place the round `wires` of a strand inside `container` as round wires, and return them with
-their outlines there. Each wire keeps its radius, material, overlength and turns, and its
-turns are about the centroid of `container`. Where each wire lies within `container` and
-apart from the other wires as it is given, the wires are not moved. Where one wire crosses
-`container` or another wire, each wire is moved to a new place, and no wire crosses another
-wire or `container`. The wires have the number type to which the container and the wires
-promote.
+their outlines there. Each wire keeps its radius, its material and the lay of its helices.
+Where each wire lies within `container` and apart from the other wires as it is given, the
+wires are not moved. Where one wire crosses `container` or another wire, each wire is moved to
+a new place, and no wire crosses another wire or `container`. The circles of the helices are
+then moved with the wires, and the declared lay holds on the moved circle. The wires have the
+number type to which the container and the wires promote.
 
 Wires that are not round, and the wires of a container with a bore, are returned as they
 are given.
@@ -34,11 +34,7 @@ function pack(::Type{Circular},
            all(k -> all(j -> isdisjoint(discs[j], discs[k]), 1:(k - 1)), eachindex(discs))
     tags = unique(wire.tag for wire in wires)
     try
-        places = fits ? discs : pack(Contour(outline), discs)
-        axis = centroid(outline)
-        return [Solid(wire.tag, shape, wire.material, wire.ℓ,
-                    Pair{Complex{T}, T}[axis => N for (_, N) in wire.helices])
-                for (wire, shape) in zip(wires, places)]
+        return fits ? wires : pack(outline, wires, pack(Contour(outline), discs))
     catch failure
         failure isa DomainError || rethrow()
         throw(DomainError(tags,
@@ -47,6 +43,20 @@ function pack(::Type{Circular},
 end
 
 pack(::Type{Circular}, ::AbstractShape, wires::AbstractVector{<:Solid}) = wires
+
+# The `wires` of a strand with their cross-sections `shapes` in the region of `outline`. A
+# layout maps the circle around the round strand to the region: the center to the centroid,
+# and each length by the root of the ratio of the two areas. The circles of the helices are
+# mapped with it, so that the path of a wire encloses the same part of the area.
+function pack(outline::Union{AbstractShape{T}, Contour{T}}, wires::Vector{<:Solid{T}},
+        shapes::Vector{<:AbstractShape{T}}) where {T <: Real}
+    o = centroid(outline)::Complex{T}
+    s = sqrt(area(outline)::T / T(π)) / maximum(wire -> far(wire.shape), wires)
+    return [Solid{T}(wire.tag, shape, wire.material,
+                (Circular(s * circle.r, Placement(o + s * circle.at(0))) => lay
+                for (circle, lay) in wire.helices))
+            for (wire, shape) in zip(wires, shapes)]
+end
 
 """
     Stranded(tag, container, material, layout, wires)

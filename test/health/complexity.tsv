@@ -12,10 +12,10 @@ cognitive	26	zeros_of	src/basegeometry/parallel.jl
 cognitive	26	step!	src/engine/eigentracking.jl
 cognitive	25	walk!	ext/LineCableModelsGmshExt/geometry.jl
 cognitive	25	Proximity	src/engine/proximity.jl
+cognitive	24	Base.map	src/map.jl
 cognitive	23	Base.intersect	src/basegeometry/contour.jl
 cognitive	23	compact	src/datamodel/compaction.jl
 cognitive	23	Polygonal	src/datamodel/geometry.jl
-cognitive	22	Base.map	src/map.jl
 cognitive	21	patches!	ext/LineCableModelsGmshExt/geometry.jl
 cognitive	21	pack	src/datamodel/packing.jl
 cognitive	20	dimension	src/basegeometry/parallel.jl

@@ -205,7 +205,7 @@ end
         Solid(:core_insulation, offset(metal, 1.0e-3), polymer))
     strand = first(regions(laid))
     @test isempty(strand.helices)
-    @test strand.ℓ == 1
+    @test overlength(strand) == 1
     rho = only(conductors(CableData(laid))).material.rho
     expected = only(conductors(CableData(straight))).material.rho
     @test ForwardDiff.value(rho) == ForwardDiff.value(expected)

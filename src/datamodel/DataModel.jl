@@ -15,7 +15,7 @@ import ..Commons: build, resolve, validate, defaults, integrate, initialize_buff
 using ..Materials: Material
 using ..Commons: nominal, tolerance
 import AbstractTrees: children, printnode
-using AbstractTrees: PreOrderDFS, print_tree
+using AbstractTrees: PostOrderDFS, PreOrderDFS, print_tree
 import ..BaseGeometry: Contour, area, perimeter, centroid, support, distance, far,
                        dimension, draw, istangent, gmd
 using ..BaseGeometry: Placement, Segment, Arc, EllipticArc, Curve, parallel, direction,

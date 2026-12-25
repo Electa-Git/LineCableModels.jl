@@ -29,6 +29,14 @@ end
 function dielectrics(data)
     filter(tube -> !(tube.material isa Material{<:Any, :conductor}), tubes(data))
 end
+# The turns of the current of a tube, the area over π that they enclose, each turn that of its
+# circle, and the linkage of its axial field with itself.
+function axial(tube)
+    (; helices) = tube
+    return (turns = sum(last, helices; init = 0.0),
+        flux = sum(N * circle.r^2 for (circle, N) in helices; init = 0.0),
+        linkage = LineCableModels.DataModel.solenoid_correction(helices, helices))
+end
 
 @testset "LineCableModels" begin
     # The FEM workflow sets LINECABLEMODELS_FEM to run the tests that mesh and solve, and

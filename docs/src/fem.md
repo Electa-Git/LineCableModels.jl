@@ -539,7 +539,9 @@ for a rectangle of width ``w`` and height ``h_\square``. A sector of radii ``r_i
 and angle ``\varphi`` has the size of the rectangle of width ``r_o - r_i`` and height
 ``\varphi (r_o + r_i)/2``. An ellipse has the size ``m_h r``, where ``r`` is half its distance
 across. A polygon or arc polygon has the size ``m_h d/2``, where ``d`` is its distance across. A
-layer around another outline has the size ``m_h`` times half its thickness.
+region between two outlines, such as a layer, has the size ``m_h`` times half its thickness,
+which is its area over the mean length of its two outlines. The filler around several parts has
+the size of its container.
 
 A passive region has its size ``h`` in its faces. Outside a cable, the size grows from the size
 ``h`` of its outermost region by ``0.2 m_h`` per unit of distance from its outline.

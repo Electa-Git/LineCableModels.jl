@@ -77,6 +77,12 @@ meets. The version numbers follow [Semantic Versioning](https://semver.org/spec/
   the impedance of the earth between the cables. The `Y` of three 18/30 kV cables in a touching
   trefoil changes by 38 % of its largest diagonal entry at 10 MHz, and by less than 1 % at
   6.3 kHz.
+- The current of laid wires follows their helices, and its axial field adds to `Z` in the
+  coaxial formulation. The field of each course of wires fills the circle on which the course
+  winds, and it links that course with the other laid conductors of the cable. In 0.1.1 the
+  relative permeability of the insulation around the conductor was changed instead, by the sum
+  of the turns of all courses. The `Z` of the nine reference cables with laid wires changes by
+  1.9 % to 7.6 % of its largest diagonal entry at 10 MHz, and by 0.6 % to 2.4 % at 50 Hz.
 - The FEM backend computes a cable that touches the ground surface, with a film of 1e-3 of its
   radius between them. In 0.1.1 it threw `DomainError`.
 - In the FEM backend, the cross-section of a region alone determines its size `h`: that of the

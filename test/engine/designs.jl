@@ -149,20 +149,19 @@ using LineCableModels: resolve
             for (row, targets) in zip(values, expected)
             for (value, target) in zip(row, targets))
             # At the lay ratio q, the strands of a course of radius R have 1 / (2 q R) turns
-            # per unit length. A rectangular strand bends around its course, and its centroid
-            # moves inwards, to the radius r at which its current flows.
+            # per unit length, and their field fills the circle of the course.
             laid = [first(placed
                     for placed in regions(design)
                     if placed.tag == Symbol(:core_strands_, k)).shape for k in 1:3]
-            r = [abs(centroid(shape)) for shape in laid]
+            r = 3.0e-3 .* (1:3)
             a = area.(laid) ./ (π * 1.5e-3^2) ./ sqrt(1 + (π / 12)^2)
             w = 6 .* (1:3) .* a ./ (1 + 6sum((1:3) .* a))
             N = inv.(24 .* 3.0e-3 .* (1:3))
-            @test [row.turns for row in conductors(input)] ≈
+            @test [axial(row).turns for row in conductors(input)] ≈
                   [sum(w .* N), 0, 1 / (20 * 26.5e-3)]
-            @test [row.flux for row in conductors(input)] ≈
+            @test [axial(row).flux for row in conductors(input)] ≈
                   [sum(w .* N .* r .^ 2), 0, 26.5e-3 / 20]
-            @test [row.linkage for row in conductors(input)] ≈ [
+            @test [axial(row).linkage for row in conductors(input)] ≈ [
                 sum(w[i] * w[j] * N[i] * N[j] * min(r[i], r[j])^2
                 for i in 1:3, j in 1:3), 0, 1 / 20^2]
             @test [row.material.alpha for row in conductors(input)] ≈
@@ -290,7 +289,7 @@ using LineCableModels: resolve
                     [Solid(:core_centre, Circular(1.5e-3), copper); courses...]))
             core = CableData(build(CableDesign, "core", conductor,
                 Solid(:core_insulation, offset(conductor, 8.0e-3), polymer)))
-            return only(conductors(core))
+            return axial(only(conductors(core)))
         end
         @test abs(opposed.turns) < aligned.turns
         @test opposed.linkage < aligned.linkage
@@ -307,7 +306,7 @@ using LineCableModels: resolve
             Solid(:insulation, offset(core, 1.0e-3), polymer))
         ℓ = hypot(1, π / 14)
         N = 6 / ℓ / (1 + 6 / ℓ) / (2 * 2a * 14)
-        @test only(conductors(CableData(design))).turns ≈ N rtol = 1e-12
+        @test axial(only(conductors(CableData(design)))).turns ≈ N rtol = 1e-12
     end
 
     @testset "designs without coaxial tubes" begin
@@ -1186,8 +1185,8 @@ using LineCableModels: resolve
                  Terminal(placed.tag, placed) : placed
                 for placed in input.regions)...)
             again = CableData(declared)
-            axial = (; turns = 0.0, flux = 0.0, linkage = 0.0)
-            @test conductors(again) == [(; row..., axial...) for row in conductors(input)]
+            @test conductors(again) ==
+                  [(; row..., helices = empty(row.helices)) for row in conductors(input)]
             @test dielectrics(again) == dielectrics(input) && again.regions == input.regions
             @test [getproperty.(conductors(input), :r_in) getproperty.(conductors(input), :r_ex)] ≈
                   tubes rtol = 1e-12

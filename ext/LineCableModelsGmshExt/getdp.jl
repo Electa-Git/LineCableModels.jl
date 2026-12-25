@@ -323,7 +323,7 @@ function run_gmsh(path::AbstractString, samples, options::ComputationOptions{Gms
         mkpath(folder)
         # Gmsh writes the mesh in the folder of the process.
         return Cmd(
-            `$(Gmsh.gmsh_jll.gmsh()) ../../input/getdp/model.geo $arguments -2 -o model.msh -v $(max(2, options.gmsh_verbosity))`;
+            `$(Gmsh.gmsh_jll.gmsh()) ../../input/getdp/model.geo $arguments -2 -o model.msh -v $(options.gmsh_verbosity)`;
             dir = folder)
     end
     logs = [joinpath(path, "logs", mesh.stem * "-gmsh.log") for mesh in meshes]
@@ -336,8 +336,17 @@ function run_gmsh(path::AbstractString, samples, options::ComputationOptions{Gms
         isfile(msh) || throw(DomainError(sample.Γ,
             "$message: the native files estimate more than max_elements = " *
             "$(options.max_elements) elements for its mesh, log $log"))
-        # Gmsh only warns of a surface that it leaves without elements, and writes the mesh.
-        occursin("No elements in surface", read(log, String)) &&
+        # Gmsh writes the mesh also where it leaves a surface without elements. As it reads the
+        # mesh, it warns of the curves of the measurement lines, which lie inside the surfaces.
+        gmsh.option.setNumber("General.Verbosity", min(1, options.gmsh_verbosity))
+        gmsh.model.add(mesh.stem)
+        gmsh.merge(msh)
+        empty = filter(gmsh.model.getEntities(2)) do (dim, surface)
+            return isempty(gmsh.model.mesh.getElementTypes(dim, surface))
+        end
+        gmsh.model.remove()
+        gmsh.option.setNumber("General.Verbosity", options.gmsh_verbosity)
+        isempty(empty) ||
             throw(ErrorException("$message: Gmsh left a surface without elements, log $log"))
         mv(msh, joinpath(path, "mesh", mesh.stem * ".msh"))
     end

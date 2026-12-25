@@ -72,7 +72,10 @@
             @test all(isapprox(getfield(a, name), getfield(b, name);
                           rtol = 1.0e-12, atol = 1.0e-15)
             for (a, b) in zip(conductors(input), conductors(expected))
-            for name in (:r_in, :r_ex, :turns, :flux, :linkage))
+            for name in (:r_in, :r_ex))
+            @test all(isapprox(f(axial(a)), f(axial(b)); rtol = 1.0e-12)
+            for (a, b) in zip(conductors(input), conductors(expected))
+            for f in (first, row -> row.flux, last))
             @test all(isapprox(getfield(a.material, name), getfield(b.material, name);
                           rtol = 1.0e-12, atol = 1.0e-15)
             for (a, b) in zip(conductors(input), conductors(expected))
@@ -180,7 +183,7 @@
         a, b = only(conductors(input)), only(conductors(expected))
         @test all(isapprox(f(a), f(b); rtol = 1.0e-12)
         for f in (row -> row.r_ex, row -> row.material.rho, row -> row.material.mu_r,
-            row -> row.turns, row -> row.flux, row -> row.linkage))
+            row -> axial(row).turns, row -> axial(row).flux, row -> axial(row).linkage))
         # Courses around a filler have no wire on the center.
         hollow = @design "hollow" begin
             Solid(:duct, Circular(6.0e-3), oil)
@@ -215,8 +218,8 @@
         @test all(isapprox(f(a), f(b); rtol = 1.0e-12)
         for input in inputs[2:3]
         for (a, b) in zip(conductors(input), conductors(first(inputs)))
-        for f in (row -> row.material.rho, row -> row.material.mu_r, row -> row.turns,
-            row -> row.flux, row -> row.linkage))
+        for f in (row -> row.material.rho, row -> row.material.mu_r,
+            row -> axial(row).turns, row -> axial(row).flux, row -> axial(row).linkage))
     end
 
     # A form takes a material of any class, and a role the classes of its physics.

@@ -427,6 +427,37 @@ end
         end
     end
 
+    # One core in a duct: the filler of an enclosure, and a layer of a group. The size depends
+    # on the cross-section alone.
+    @testset "a layer and a filler of one cross-section have one size, the core at $at" for (
+        duct, at) in (
+        (Circular(12.0e-3), 0.0im), (Circular(12.0e-3), -8.0e-3im),
+        (Rectangular(36.0e-3, 26.0e-3), 13.0e-3 + 0.0im),
+        (boundary(offset(Rectangular(30.0e-3, 20.0e-3), 3.0e-3)), -9.0e-3im))
+        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
+        polymer = Material(:insulator, Inf, 2.3)
+        core = Circular(4.0e-3, Placement(at))
+        metal = Terminal(:core, Solid(:core, core, copper))
+        sizes = map(((Enclosure(:fill, duct, polymer, [metal]),),
+            (metal, Solid(:fill, LineCableModels.PerforatedShape(duct, [core]), polymer)))) do parts
+            design = build(CableDesign, "duct", parts...)
+            (; shape) = only(r for r in regions(design) if r.tag === :fill)
+            return extension.section(shape, shape, options.overrides)
+        end
+        @test allequal(sizes)
+        gap = 2 * (area(duct) - area(core)) / (perimeter(duct) + perimeter(core))
+        @test first(sizes).width ≈ gap rtol = 1e-12
+    end
+
+    @testset "a layer of $t m around a sector has half its thickness" for t in
+                                                                          (1.0e-4, 3.0e-3)
+        sector = boundary(offset(
+            SectorShaped(0, 10.0e-3, 2π / 3, 1.0e-3, 1.5e-3,
+                Placement(0, 0)), 1.0e-3))
+        layer = offset(sector, t)
+        @test extension.section(layer, layer, options.overrides).h ≈ t / 2 rtol = 1e-10
+    end
+
     @testset "an annular fill around round and rectangular courses" begin
         copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
         polymer = Material(:insulator, Inf)

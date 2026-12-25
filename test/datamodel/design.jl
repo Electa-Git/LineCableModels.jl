@@ -174,8 +174,8 @@ Base.map(f, s::Stadium) = Stadium(f(s.w), f(s.r), map(f, s.at))
             moved = LineCableModels.DataModel.strands(first(member.parts))
             @test [(strand.ℓ, last.(strand.helices)) for strand in moved] ==
                   [(strand.ℓ, last.(strand.helices)) for strand in own]
-            @test all(first(only(strand.helices)) == centroid(first(moved).S)
-            for strand in moved[2:end])
+            @test all(first(only(strand.helices)).at(0) == centroid(first(moved).S) &&
+                      first(only(strand.helices)).r == 1.0e-3 for strand in moved[2:end])
             # The copy lies on the circle of the pattern, turned by its angle: its centre
             # wire at 3.5 mm, and its first wire 1 mm farther.
             centre, wire = regions(separate)[10k - 9], regions(separate)[10k - 8]
@@ -215,65 +215,70 @@ Base.map(f, s::Stadium) = Stadium(f(s.w), f(s.r), map(f, s.at))
         @test all(isapprox(centroid(regions(design)[2k - 1].shape), 6.0e-3 * cis(φ);
                       atol = 1.0e-15)
         for (k, φ) in enumerate((0, 2π / 3, 4π / 3)))
-        @test all(placed -> placed.ℓ ≈ sqrt(1 + (π / 12)^2), regions(design)[1:6])
+        @test all(placed -> overlength(placed) ≈ sqrt(1 + (π / 12)^2), regions(design)[1:6])
         # The wire of a terminal and the layer around it follow one helix, about the axis of
-        # the cable. That axis is not the axis of the conductor, which has no turns.
-        for placed in regions(design)[1:6]
-            axis, N = only(placed.helices)
-            @test axis == 0 && inv(N) ≈ 2 * 12 * 6.0e-3
-        end
-        @test all(iszero(tube.turns) for tube in conductors(CableData(design)))
-        @test last(regions(design)).ℓ == 1 && isempty(last(regions(design)).helices)
+        # the cable. The three conductors have it in common, and its field links them.
+        @test all(placed -> placed.helices == [Circular(6.0e-3) => LayRatio(12.0)],
+            regions(design)[1:6])
+        data = CableData(design)
+        @test all(tube.helices == [Circular(6.0e-3) => inv(pitch(LayRatio(12), 6.0e-3))]
+        for tube in conductors(data))
+        @test LineCableModels.DataModel.solenoid_correction(data) ≈ fill(1 / 24^2, 3, 3)
+        @test isempty(last(regions(design)).helices) &&
+              overlength(last(regions(design))) == 1
         @test length(last(regions(design)).shape.holes) == 3
     end
 
-    @testset "a helix gives a region its overlength and its turns" begin
+    @testset "a region stores each helix by its circle and its lay" begin
         r = 6.0e-3
         wire = Solid(:wire, Circular(1.0e-3, Placement(r, 0.0)), copper)
         for (lay, p, ℓ) in ((LayRatio(12), 2 * 12 * r, sqrt(1 + (π / 12)^2)),
             (Pitch(0.2), 0.2, sqrt(1 + (2π * r / 0.2)^2)),
             (LayAngle(0.1), 2π * r / tan(0.1), sec(0.1)))
             laid = helical(wire, lay, r)
-            @test laid.ℓ ≈ ℓ rtol = 1.0e-14
-            axis, N = only(laid.helices)
-            @test axis == 0 && isapprox(N, 1 / p; rtol = 1.0e-14)
+            @test overlength(laid) ≈ ℓ rtol = 1.0e-14
+            circle, own = only(laid.helices)
+            @test circle == Circular(r) && own == map(float, lay)
+            @test pitch(own, circle.r) ≈ p rtol = 1.0e-14
             @test (laid.tag, laid.shape, laid.material) ==
                   (wire.tag, wire.shape, wire.material)
-            @test helical(wire, lay, r; dir = -1).helices == [axis => -N]
-            @test helical(wire, lay, r; axis = 2r).helices == [2r => N]
+            # A left-hand helix has the length of the right-hand one, and its turns are negative.
+            left = helical(wire, lay, r; dir = -1)
+            @test left.helices == [circle => -own] && overlength(left) == overlength(laid)
+            @test pitch(-own, circle.r) == -pitch(own, circle.r)
+            @test helical(wire, lay, r; axis = 2r).helices ==
+                  [Circular(r, Placement(2r, 0.0)) => own]
             # A second helix multiplies the overlength and follows the first.
             twice = helical(laid, Pitch(0.5), r; dir = -1)
-            @test twice.ℓ ≈ ℓ * sqrt(1 + (2π * r / 0.5)^2) rtol = 1.0e-14
-            @test last.(twice.helices) ≈ [1 / p, -1 / 0.5] rtol = 1.0e-14
-            # A placement moves the region with the axis of its helix, and keeps its
-            # overlength and its turns.
+            @test overlength(twice) ≈ ℓ * sqrt(1 + (2π * r / 0.5)^2) rtol = 1.0e-14
+            @test twice.helices == [circle => own, circle => -Pitch(0.5)]
+            # A placement moves the region with the circle of its helix, and keeps the lay.
             moved = LineCableModels.resolve(Placement(1.0e-3, 0.0), laid)
-            @test moved.ℓ == laid.ℓ && moved.helices == [1.0e-3 => N]
+            @test moved.helices == [Circular(r, Placement(1.0e-3, 0.0)) => own]
+            # The compiler knows the type of each region, straight or laid, from its arguments.
+            @test (@inferred Solid(:wire, wire.shape, copper)) == wire
+            @test (@inferred helical(wire, lay, r)) == laid
+            @test (@inferred LineCableModels.resolve(Placement(1.0e-3, 0.0), laid)) == moved
         end
         @test_throws DomainError helical(wire, LayRatio(12), r; dir = 2)
+        @testset "the radius $bad m" for bad in (-r, Inf, NaN)
+            @test_throws DomainError helical(wire, LayRatio(12), bad)
+        end
         # A tube about the axis stands for a laid layer: it has the overlength and the
-        # turns of the helix at the radius given, here its mean radius.
+        # pitch of the helix at the radius given, here its mean radius.
         tape = helical(Solid(:tape, Tubular(5.0e-3, 5.2e-3), copper), LayRatio(10),
             5.1e-3)
-        @test tape.ℓ ≈ sqrt(1 + (π / 10)^2) rtol = 1.0e-14
-        @test inv(last(only(tape.helices))) ≈ 2 * 10 * 5.1e-3
-        # At the radius zero the path is straight, and the part lies on the axis. A part
-        # beside the axis has the radius of its course.
+        @test overlength(tape) ≈ sqrt(1 + (π / 10)^2) rtol = 1.0e-14
+        @test tape.helices == [Circular(5.1e-3) => LayRatio(10.0)]
+        # At the radius zero the path is straight.
         centre = Solid(:wire, Circular(1.0e-3), copper)
         @test helical(centre, LayRatio(12), 0.0) == centre
-        @test helical(wire, LayRatio(12), 0.0; axis = r) == wire
-        @test_throws "at the radius of its course" helical(wire, LayRatio(12), 0.0)
-        segments = CircularPattern(6; r = 0)
-        segment = Solid(:segment,
-            SectorShaped(0, 10.0e-3, deg2rad(58), 0, 0, Placement(0, 0)), copper)
-        @test_throws "at the radius of its course" helical.(
-            repeat(segment, segments), LayRatio(14), segments.r)
         # The wires of a bare strand follow one helix, at the radius given.
         pair = helical(
             [Solid(:wire, Circular(1.0e-3, Placement(r + x, 0.0)), copper)
              for x in (-1.0e-3, 1.0e-3)], Pitch(0.2), r)
-        @test all(part -> part.ℓ ≈ sqrt(1 + (2π * r / 0.2)^2), pair)
-        @test all(part -> part.helices == [0 => 5], pair)
+        @test all(part -> overlength(part) ≈ sqrt(1 + (2π * r / 0.2)^2), pair)
+        @test all(part -> part.helices == [Circular(r) => Pitch(0.2)], pair)
         # The regions of a member follow one helix, at the radius given: a duct at 6 mm,
         # with its wire nearer to the axis.
         duct = helical(
@@ -281,16 +286,17 @@ Base.map(f, s::Stadium) = Stadium(f(s.w), f(s.r), map(f, s.at))
                 [Terminal(:core,
                     Solid(:wire, Circular(0.5e-3, Placement(5.3e-3, 0.0)), copper))]),
             Pitch(0.2), r)
-        @test duct.fill.ℓ ≈ sqrt(1 + (2π * r / 0.2)^2) rtol = 1.0e-14
-        @test only(duct.parts).part.ℓ == duct.fill.ℓ
-        @test duct.fill.helices == only(duct.parts).part.helices == [0 => 5]
+        @test overlength(duct.fill) ≈ sqrt(1 + (2π * r / 0.2)^2) rtol = 1.0e-14
+        @test duct.fill.helices == only(duct.parts).part.helices ==
+              [Circular(r) => Pitch(0.2)]
     end
 
     @testset "a copy follows the helices of its part about its own axis" begin
-        twisted = Solid(:wire, Circular(1.0e-3), copper, 1.05, 4.0)
+        circle = Circular(0.5e-3)
+        twisted = Solid(:wire, Circular(1.0e-3), copper, [circle => Pitch(0.25)])
         @test repeat(twisted, CircularPattern(1; r = 0.0)) == [twisted]
         for part in repeat(twisted, CircularPattern(3; r = 5.0e-3))
-            @test part.ℓ == 1.05 && part.helices == [centroid(part) => 4]
+            @test part.helices == [Circular(circle.r, part.shape.at) => Pitch(0.25)]
         end
         # A bare strand is copied as one member, each of its wires moved with it.
         strand = [twisted; repeat(twisted, CircularPattern(6; r = 2.0e-3))]
@@ -300,7 +306,8 @@ Base.map(f, s::Stadium) = Stadium(f(s.w), f(s.r), map(f, s.at))
               3.0e-3 / sin(π / 3) .* cis.((0:2) .* (2π / 3))
         for member in ring, (part, own) in zip(member, strand)
 
-            @test part.ℓ == own.ℓ && last.(part.helices) == last.(own.helices)
+            @test last.(part.helices) == last.(own.helices)
+            @test first(only(part.helices)).r == circle.r
         end
         @test_throws DomainError repeat(strand, CircularPattern(3; r = 3.4e-3))
     end
@@ -355,8 +362,6 @@ Base.map(f, s::Stadium) = Stadium(f(s.w), f(s.r), map(f, s.at))
             CableDesign, "off_center", Terminal(:core, wire),
             Solid(:core_insulation, Tubular(1.5e-3, 3.0e-3, Placement(0.5e-3, 0.0)),
                 polymer))
-        # The path of a region is no shorter than the cable.
-        @test_throws DomainError Solid(:core_metal, Circular(1.5e-3), copper, 0.9, 0.0)
         # A terminal contains metal, and no dielectric layer of a group.
         layer = Solid(:core_insulation, offset(wire, 1.0e-3), polymer)
         @test_throws "the terminal :screen does not contain a conductive region" Terminal(

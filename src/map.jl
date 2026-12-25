@@ -3,7 +3,7 @@
 # declaring constructors promote. `f` is defined at zero and returns one type. A count, a name
 # or `nothing` stays. A number maps by `f`, a thing of the package by `map`, a complex point by
 # its coordinates. A vector or a tuple maps by its elements, and an element that is a pair or a
-# named tuple by its own.
+# named tuple by its own, among them the vectors of numbers or of pairs in a named tuple.
 let U = Union{BaseGeometry.Placement, BaseGeometry.Segment, BaseGeometry.Arc,
         BaseGeometry.EllipticArc, Earth.EarthLayer, Earth.EarthModel,
         DataModel.AbstractShape, DataModel.AbstractLayoutPattern,
@@ -20,10 +20,13 @@ let U = Union{BaseGeometry.Placement, BaseGeometry.Segment, BaseGeometry.Arc,
                          value isa Complex ?
                          complex(number(real(value)), number(imag(value))) : map(f, value)
         # A function that calls itself here is boxed, and Julia infers none of its calls.
-        entry = value -> value isa Pair ? point(value.first) => point(value.second) :
-                         value isa NamedTuple ? map(point, value) : point(value)
+        pair = value -> value isa Pair ? point(value.first) => point(value.second) :
+                        point(value)
+        entries = value -> value isa Union{AbstractArray, Tuple} ? map(pair, value) :
+                           point(value)
+        row = value -> value isa NamedTuple ? map(entries, value) : pair(value)
         fields = map(ntuple(i -> getfield(x, i), Val(fieldcount(X)))) do value
-            return value isa Union{AbstractArray, Tuple} ? map(entry, value) : point(value)
+            return value isa Union{AbstractArray, Tuple} ? map(row, value) : point(value)
         end
         return getfield(parentmodule(X), nameof(X)){S}(fields...)
     end

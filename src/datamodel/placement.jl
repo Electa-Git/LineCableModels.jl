@@ -456,6 +456,11 @@ function pitch(lay::LayAngle, radius::Real)
     return iszero(radius) ? oftype(p, Inf) : p
 end
 
+# The lay of the helix of the other hand: its lay length and its angle change sign.
+Base.:-(lay::LayRatio{T}) where {T} = LayRatio{T}(-lay.q)
+Base.:-(lay::Pitch{T}) where {T} = Pitch{T}(-lay.p)
+Base.:-(lay::LayAngle{T}) where {T} = LayAngle{T}(-lay.β)
+
 # A lay broadcasts as one value, as a number does.
 Base.broadcastable(lay::Union{LayRatio, Pitch, LayAngle}) = Ref(lay)
 

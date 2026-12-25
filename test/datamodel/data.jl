@@ -24,23 +24,38 @@ using LineCableModels.Commons: tolerance
         end
     end
 
-    # A sector that is laid on its own lies on its axis, and its current flows at the radius of
-    # its perimeter. The derivatives of the terms of two courses are those of their sums.
-    @testset "the axial terms of a sector and their derivatives" begin
-        sector = LineCableModels.SectorShaped(
-            0, 10.24e-3, deg2rad(119.0), 1.27e-3, 1.02e-3, Placement(0, 0))
-        r = perimeter(sector) / 2π
-        @test collect(solenoid_correction(sector, [1.0], [2.0], [sector])) ≈
-              [2.0, 2r^2, 4r^2] rtol = 1e-12
-        function terms(a)
-            wires = [Circular(a, Placement(k * 2a, zero(a))) for k in 1:2]
-            return collect(solenoid_correction(
-                Circular(5a), [one(a) / 3, 2one(a) / 3], [one(a), -2one(a)], wires))
+    # Two helices are linked over the area that their circles share, by quadrature: none for
+    # circles apart, that of the smaller one inside the other, and a lens for two that cross.
+    @testset "the axial fields of two helices share the area of their circles" begin
+        r, R, N, M = 2.0e-3, 3.0e-3, 2.0, -5.0
+        linkage(d) = solenoid_correction(
+            [Circular(oftype(d, r), Placement(d, zero(d))) => oftype(d, N)],
+            [Circular(oftype(d, R), Placement(zero(d), zero(d))) => oftype(d, M)])
+        function shared(d)
+            low, high = max(d - r, -R), min(d + r, R)
+            low < high || return 0.0
+            return first(quadgk(
+                x -> 2sqrt(max(0, min(r^2 - (x - d)^2, R^2 - x^2))), low,
+                clamp((d^2 + R^2 - r^2) / 2d, low, high), high; rtol = 1e-10)) / π
         end
-        a = 1.5e-3
-        Φ, Λ = 4 / 3 - 64 / 3, 4 / 9 + 2 * (-4 / 9) * 4 + 16 / 9 * 16
-        @test terms(a) ≈ [-1, Φ * a^2, Λ * a^2] rtol = 1e-12
-        @test ForwardDiff.derivative(terms, a) ≈ [0, 2Φ * a, 2Λ * a] rtol = 1e-12
+        for d in (0.3e-3, 1.0e-3, 1.0e-3 + 1.0e-9, 2.0e-3, 3.0e-3, 4.9e-3, 5.0e-3, 7.0e-3)
+            @test linkage(d)≈N*M*shared(d) rtol=1e-8 atol=1e-16
+        end
+        @test linkage(0.0) == N * M * r^2
+        # Its derivative by the distance is the length of the common chord.
+        d = 2.0e-3
+        chord = 2sqrt(R^2 - ((d^2 + R^2 - r^2) / 2d)^2)
+        @test ForwardDiff.derivative(linkage, d) ≈
+              -N * M * chord / π rtol = 1e-12
+        # The derivative of the linkage of two courses is that of its sum.
+        function courses(a)
+            helices = [Circular(2a, Placement(zero(a), zero(a))) => one(a) / 3,
+                Circular(4a, Placement(zero(a), zero(a))) => -4one(a) / 3]
+            return solenoid_correction(helices, helices)
+        end
+        a, Λ = 1.5e-3, 4 / 9 + 2 * (-4 / 9) * 4 + 16 / 9 * 16
+        @test courses(a) ≈ Λ * a^2 rtol = 1e-12
+        @test ForwardDiff.derivative(courses, a) ≈ 2Λ * a rtol = 1e-12
     end
 
     @testset "a terminal over one circle or annulus is its own equivalent" begin
@@ -225,12 +240,12 @@ using LineCableModels.Commons: tolerance
         # unit length.
         turns = [0; fill(inv(2 * 2a * 12), 6);
                  repeat([fill(inv(2 * 4.7e-3 * 14), 2); fill(inv(2 * 6.7e-3 * 14), 3)], 6)]
-        axial = (
+        field = (
             w = G ./ sum(G), N = turns, r = [abs(centroid(wire)) for wire in wires])
-        conductor = only(conductors(data))
-        @test conductor.turns ≈ sum(axial.w .* axial.N) rtol = 1e-12
-        @test conductor.flux ≈ sum(axial.w .* axial.N .* axial.r .^ 2) rtol = 1e-12
-        @test conductor.linkage ≈ linked(axial...) rtol = 1e-12
+        conductor = axial(only(conductors(data)))
+        @test conductor.turns ≈ sum(field.w .* field.N) rtol = 1e-12
+        @test conductor.flux ≈ sum(field.w .* field.N .* field.r .^ 2) rtol = 1e-12
+        @test conductor.linkage ≈ linked(field...) rtol = 1e-12
         # The turns leave the permeability of the layer around the core as declared.
         @test only(dielectrics(data)).material.mu_r == 1
         # The core computes as the solid conductor of that resistance and that geometric
@@ -255,23 +270,22 @@ using LineCableModels.Commons: tolerance
 
     # A rope has seven members of seven wires each. One member lies on the axis of the rope
     # and six lie around it. A wire is the center of its member or one of the six around it.
-    # The overlengths of the strand lay and of the rope lay multiply. The rope lay gives its
-    # turns to every wire of a member around the axis. The strand lay gives turns in the
-    # member on the axis alone, since in any other member it winds about the axis of that
-    # member.
-    @testset "the lays of a rope multiply their overlengths and add their turns about its axis" begin
+    # The overlengths of the strand lay and of the rope lay multiply. Each wire of a member
+    # around the axis follows both lays, the strand lay on the circle of its course in the
+    # member and the rope lay on that of the members.
+    @testset "the lays of a rope multiply their overlengths and add their fields" begin
         a = 1.5e-3
         member = stranded(copper; shape = Circular(a), n = (1, 6), lay = LayRatio(12),
             boundary = Circular(3a))
         around = repeat(member, CircularPattern(6, boundary(member), boundary(member)))
         ℓ_s, ℓ_r = hypot(1, π / 12), hypot(1, π / 14)
         N_s, N_r = inv(2 * 2a * 12), inv(2 * 6a * 14)
-        # Each case gives the members around the axis. Then come the overlengths and the
-        # turns of the wires, for the member on the axis and for a member around it.
-        for (course, lengths, turns) in (
+        # Each case gives the members around the axis. Then come the overlengths of the wires,
+        # for the member on the axis and for a member around it, and the turns of the rope lay.
+        for (course, lengths, N_r) in (
             (helical.(around, LayRatio(14), 6a),
-                [1; fill(ℓ_s, 6); ℓ_r; fill(ℓ_s * ℓ_r, 6)], [0; fill(N_s, 6); fill(N_r, 7)]),
-            (around, [1; fill(ℓ_s, 6); 1; fill(ℓ_s, 6)], [0; fill(N_s, 6); zeros(7)]))
+                [1; fill(ℓ_s, 6); ℓ_r; fill(ℓ_s * ℓ_r, 6)], N_r),
+            (around, [1; fill(ℓ_s, 6); 1; fill(ℓ_s, 6)], 0.0))
             strand = Terminal(:core,
                 Stranded(:rope_fill, Circular(9a), air, [member; course]))
             design = build(CableDesign, "rope", strand,
@@ -293,12 +307,18 @@ using LineCableModels.Commons: tolerance
                             abs(centroid(wires[i]) - centroid(wires[j])))
             for i in eachindex(wires), j in eachindex(wires))
             @test log(gmr(region.shape, region.material.mu_r)) ≈ log_g rtol = 1e-12
-            N = [turns[1:7]; repeat(turns[8:14], 6)]
-            r = [abs(centroid(wire)) for wire in wires]
-            conductor = only(conductors(data))
-            @test conductor.turns ≈ sum(w .* N) rtol = 1e-12
-            @test conductor.flux ≈ sum(w .* N .* r .^ 2) rtol = 1e-12
-            @test conductor.linkage ≈ linked(w, N, r) rtol = 1e-12
+            # The shares of the current in the course of the center member, in that of a
+            # member around it, and in the six members around it. The circle of a course in
+            # one of them shares a lens with that of the rope lay, on which its center lies.
+            center, outer, rope = sum(w[2:7]), sum(w[9:14]), sum(w[8:49])
+            r, R = 2a, 6a
+            lens = (r^2 * acos(r / 2R) + R^2 * acos(1 - r^2 / 2R^2) -
+                    r * sqrt(4R^2 - r^2) / 2) / π
+            conductor = axial(only(conductors(data)))
+            @test conductor.turns ≈ N_s * (center + 6outer) + N_r * rope rtol = 1e-12
+            @test conductor.linkage ≈
+                  (N_s^2 * (center^2 + 6outer^2) + 2N_s * N_r * rope * center) * r^2 +
+                  2N_s * N_r * rope * 6outer * lens + (N_r * rope * R)^2 rtol = 1e-12
         end
     end
 
@@ -327,7 +347,7 @@ using LineCableModels.Commons: tolerance
         @test region.material.rho / area(region.shape) ≈
               copper.rho / (π * a^2 * sum(G)) rtol = 1e-12
         N = sum(G[2:end]) / sum(G) * inv(2 * abs(centroid(wedge)) * 14)
-        @test only(conductors(data)).turns ≈ N rtol = 1e-12
+        @test axial(only(conductors(data))).turns ≈ N rtol = 1e-12
     end
 
     @testset "a terminal is the parts of one conductor, with its layers beside it" begin
@@ -397,8 +417,8 @@ using LineCableModels.Commons: tolerance
             helical(Solid(:core, Circular(5e-3), copper), Pitch(0.2), 5e-3))
         laid = build(CableDesign, "cable", rod,
             Solid(:insulation, offset(rod, 1e-3), polymer))
-        (; turns, flux, linkage) = only(conductors(CableData(laid)))
-        @test [turns, flux, linkage] ≈ [1 / 0.2, 5e-3^2 / 0.2, 5e-3^2 / 0.2^2] rtol = 1e-12
+        @test collect(axial(only(conductors(CableData(laid))))) ≈
+              [1 / 0.2, 5e-3^2 / 0.2, 5e-3^2 / 0.2^2] rtol = 1e-12
         # A screen around the insulation of the bar has in the data the cross-section that
         # it has in the design.
         screen = Terminal(:screen, Solid(:screen, offset(layer, 0.2e-3), copper))
@@ -514,12 +534,11 @@ using LineCableModels.Commons: tolerance
              fill(inv(overlength(lay, radii[2])), 12)]
         turns = [0; fill(inv(pitch(lay, radii[1])), 6); fill(inv(pitch(lay, radii[2])), 12)]
         w, r = G ./ sum(G), [0; fill(radii[1], 6); fill(radii[2], 12)]
-        @test conductors(data)[1].turns ≈ sum(w .* turns) rtol = 1e-12
-        @test conductors(data)[1].flux ≈ sum(w .* turns .* r .^ 2) rtol = 1e-12
-        @test conductors(data)[1].linkage ≈ linked(w, turns, r) rtol = 1e-12
+        @test collect(axial(conductors(data)[1])) ≈
+              [sum(w .* turns), sum(w .* turns .* r .^ 2), linked(w, turns, r)] rtol = 1e-12
         @test insulation.material === polymer
-        # A tube of one annulus has no turns.
-        @test iszero(conductors(data)[2].turns) && iszero(conductors(data)[2].linkage)
+        # A tube of one annulus has no helix.
+        @test isempty(conductors(data)[2].helices)
         @test sheath.material === copper
         @test jacket.material === polymer
 
@@ -986,7 +1005,8 @@ using LineCableModels.Commons: tolerance
         @test [centroid(placed.shape) for placed in regions(packed)] ≈
               [centroid(placed.shape) for placed in regions(declared)]
         for (a, b) in zip(CableData(packed).tubes, CableData(declared).tubes)
-            @test all(a[k] ≈ b[k] for k in (:r_in, :r_ex, :turns, :flux, :linkage))
+            @test all(a[k] ≈ b[k] for k in (:r_in, :r_ex))
+            @test collect(axial(a)) ≈ collect(axial(b))
             @test a.material.rho ≈ b.material.rho && a.material.mu_r ≈ b.material.mu_r
         end
     end
@@ -996,8 +1016,7 @@ using LineCableModels.Commons: tolerance
     @testset "a conductor has one result, however it is declared" begin
         a = 1.5e-3
         tube(design) = only(conductors(CableData(design)))
-        numbers(x) = [x.r_in, x.r_ex, x.turns, x.flux, x.linkage, x.material.rho,
-            x.material.mu_r]
+        numbers(x) = [x.r_in, x.r_ex, axial(x)..., x.material.rho, x.material.mu_r]
         same(x, y) = all(isapprox.(numbers(x), numbers(y); rtol = 1e-12))
         strand = stranded(copper; shape = Circular(a), n = (1, 6), lay = LayRatio(12),
             boundary = Circular(3a), fill = air)
@@ -1012,23 +1031,27 @@ using LineCableModels.Commons: tolerance
         lay(course) = helical.(course, LayRatio(14), pattern.r)
         repeated = repeat(strand, pattern)
         placed = [LineCableModels.resolve(at, strand) for at in places]
-        # The lay of a member off the axis of the rope gives the rope no turns: the center
-        # strand alone turns the current of a rope whose members lie straight.
         @test same(tube(rope(repeated)), tube(rope(placed)))
         @test same(tube(rope(lay(repeated))), tube(rope(lay(placed))))
         alone = tube(build(CableDesign, "strand", Terminal(:core, strand),
             Solid(:insulation, offset(strand, 4.0e-3), polymer)))
-        @test tube(rope(repeated)).turns ≈ alone.turns / 7 rtol = 1e-12
-        # A core moved off the axis of its cable, and laid about it, has its own turns.
+        # The members of a rope that lie straight carry a seventh of the current each. Their
+        # fields lie in circles apart.
+        straight = axial(tube(rope(repeated)))
+        @test straight.turns ≈ axial(alone).turns rtol = 1e-12
+        @test straight.linkage ≈ axial(alone).linkage / 7 rtol = 1e-12
+        # A core moved off the axis of its cable has the field of its own helices. Laid about
+        # that axis, it has also that of its lay.
         at = Placement(6a, 0.0, 0.3)
         for core in (LineCableModels.resolve(at, Terminal(:core, strand)),
             Terminal(:core, LineCableModels.resolve(at, strand)),
             Terminal(:core, only(repeat(strand, CircularPattern(1; r = 6a)))))
-            for part in (core, helical(core, 1.0, 3.0))
+            for (part, N) in ((core, 0), (helical(core, Pitch(0.2), 6a), 5))
                 duct = build(CableDesign, "duct",
                     Enclosure(:duct, Circular(12a), polymer, [part]))
-                @test tube(duct).turns ≈ alone.turns rtol = 1e-12
-                @test tube(duct).linkage ≈ alone.linkage rtol = 1e-12
+                circles = [(circle.r, circle.at(0)) for (circle, _) in tube(duct).helices]
+                @test issetequal(circles, N > 0 ? [(2a, 6a), (6a, 0)] : [(2a, 6a)])
+                @test axial(tube(duct)).turns ≈ axial(alone).turns + N rtol = 1e-12
             end
         end
         # A screen of wires is laid and then named, or named and then laid.
@@ -1039,15 +1062,17 @@ using LineCableModels.Commons: tolerance
             Solid(:jacket, offset(screen, 2.0e-3), polymer))
         laid = tube(screened(Terminal(:screen, helical(wires, LayRatio(12), 11.0e-3))))
         @test same(laid, tube(screened(helical(Terminal(:screen, wires), LayRatio(12), 11.0e-3))))
-        @test laid.turns ≈ inv(2 * 12 * 11.0e-3) rtol = 1e-12
-        # A strand turns about the centroid of its container, where that is not the origin.
+        @test axial(laid).turns ≈ inv(2 * 12 * 11.0e-3) rtol = 1e-12
+        # Wires that lie in a container beside their axis keep their helices, whether they
+        # are packed there or declared.
         beside = Circular(3.6a, Placement(0.4a, 0.0))
         wire = Solid(:wire, Circular(a), copper)
         course = helical.(repeat(wire, CircularPattern(6; r = 2a)), LayRatio(12), 2a)
-        inside = pack(Circular, beside, [wire; course])
-        @test all(wire -> all(helix -> first(helix) == 0.4a, wire.helices), inside)
-        @test tube(build(CableDesign, "beside", Terminal(:core,
-            Stranded(:fill, beside, air, inside)))).turns ≈ alone.turns rtol = 1e-12
+        @test pack(Circular, beside, [wire; course]) == [wire; course]
+        @test collect(axial(tube(build(
+            CableDesign, "beside", Terminal(:core,
+                Stranded(:fill, beside, air, [wire; course])))))) ≈
+              collect(axial(alone)) rtol = 1e-12
     end
 
     @testset "a packing places wires of two radii, and regions beside their courses" begin
@@ -1143,30 +1168,47 @@ using LineCableModels.Commons: tolerance
                     pack(Circular, Circular(4.2e-3), bars)))) isa CableDesign
     end
 
-    @testset "a round wire is laid at its distance from the axis of its helix" begin
-        # A strand of seven wires in a circle about 5 mm. Its lay about the origin once gave a
-        # conductor without turns.
+    @testset "a strand off the origin has the field of its lay and of the lays around it" begin
+        # A strand of seven wires in a circle about 5 mm.
         wire = Solid(:core, Circular(1.0e-3, Placement(5.0e-3, 0.0)), copper)
         course = [LineCableModels.resolve(Placement(2.0e-3 * cos(θ), 2.0e-3 * sin(θ)), wire)
                   for θ in range(0, 2π; length = 7)[1:6]]
         circle = Circular(3.0e-3, Placement(5.0e-3, 0.0))
-        strand(axis) = Stranded(:fill, circle, air,
-            [wire; helical.(course, LayRatio(12), 2.0e-3; axis)])
-        turns(part) = only(conductors(CableData(build(
-            CableDesign, "strand", Terminal(:core, part))))).turns
+        strand = Stranded(:fill, circle, air,
+            [wire; helical.(course, LayRatio(12), 2.0e-3; axis = 5.0e-3)])
+        turns(part) = axial(only(conductors(CableData(build(
+            CableDesign, "strand", Terminal(:core, part)))))).turns
         # Six of the seven wires turn, and each is longer than the straight one by ℓ.
         N, ℓ = inv(pitch(LayRatio(12), 2.0e-3)), overlength(LayRatio(12), 2.0e-3)
-        @test_throws "must be laid at the radius of its course" strand(0)
-        @test turns(strand(5.0e-3)) ≈ 6N / (ℓ + 6)
-        # The strand laid with others about the origin keeps the turns about its own axis.
-        @test turns(helical(strand(5.0e-3), LayRatio(20), 5.0e-3)) ≈ turns(strand(5.0e-3))
-        # The members of a rope have a lay about their own axes, and one about that of the rope.
-        member = LineCableModels.resolve(Placement(-5.0e-3, 0.0), strand(5.0e-3))
-        members(axis) = helical.(
-            repeat(member, CircularPattern(6; r = 6.0e-3)), LayRatio(15), 6.0e-3; axis)
-        rope(axis) = Stranded(:rope, Circular(9.0e-3), air, [member; members(axis)])
-        @test turns(rope(0)) > 0
-        @test_throws "must be laid at the radius of its course" rope(1.0e-3)
+        @test turns(strand) ≈ 6N / (ℓ + 6)
+        # The strand laid with others about the origin has the turns of that lay too.
+        @test turns(helical(strand, LayRatio(20), 5.0e-3)) ≈
+              turns(strand) + inv(pitch(LayRatio(20), 5.0e-3))
+    end
+
+    # The layouts map the circle around the round strand to the container. The circles of the
+    # helices go with it: one center, and one part of the area. The lay of the wires is the
+    # declared one on the moved circle, as a ratio or as a length.
+    @testset "the circle of a helix moves with the wires that a container moves" begin
+        a = 1.05e-3
+        sector = LineCableModels.SectorShaped(
+            0, 10.0e-3, 2π / 3, 0.0, 1.5e-3, Placement(0, 0))
+        wire = Solid(:wire, Circular(a), copper)
+        strand = [wire;
+                  helical.(repeat(wire, CircularPattern(6; r = 2a)), LayRatio(12), 2a);
+                  helical.(repeat(wire, CircularPattern(12; r = 4a)), Pitch(0.1), 4a; dir = -1)]
+        for (layout, container) in
+            ((Circular, sector), (LineCableModels.PowerDiagram(), sector),
+            (LineCableModels.PowerDiagram(), Circular(4.8a, Placement(1.0e-3, 2.0e-3))))
+            placed = pack(layout, container, strand)
+            @test isempty(first(placed).helices)
+            for (before, after) in zip(strand[2:end], placed[2:end])
+                (own, declared), (circle, lay) = only(before.helices), only(after.helices)
+                @test lay == declared && circle.at(0) ≈ centroid(container)
+                @test area(circle) / area(container) ≈ (own.r / 5a)^2 rtol = 1e-12
+                @test overlength(after) == overlength(lay, circle.r)
+            end
+        end
     end
 
     @testset "a strand keeps its turns under a layer of its conductor" begin
@@ -1186,7 +1228,7 @@ using LineCableModels.Commons: tolerance
             # The strand carries its part of the current, by the conductances.
             share = area(tape.shape) * alone.material.rho /
                     (copper.rho * area(boundary(strand)))
-            @test layered.turns ≈ alone.turns / (1 + share) rtol = 1e-12
+            @test axial(layered).turns ≈ axial(alone).turns / (1 + share) rtol = 1e-12
         end
     end
 
@@ -1197,18 +1239,13 @@ using LineCableModels.Commons: tolerance
         core = Terminal(:core, Solid(:sector, sector, aluminum))
         layer = Solid(:insulation, offset(core, 1.1e-3), polymer)
         tube = Solid(:screen_tube, offset(layer, 0.2e-3), copper)
-        # The centroid of a layer around a sector lies beside the center of the sector. The
-        # axis of its lay is given. It is that centroid for tapes around the sector, and the
-        # origin for a layer laid with its core, which has no turns of its own.
-        for part in (tube, Terminal(:screen, tube))
-            @test_throws "the axis of the lay of the layer :screen_tube must be given" helical(
-                part, LayRatio(12), 8.0e-3)
-        end
+        # A layer laid with its core and one laid alone follow one helix.
         together = helical(Group(core, layer, Terminal(:screen, tube)), LayRatio(12), 6.0e-3)
-        apart = helical(Terminal(:screen, tube), LayRatio(12), 6.0e-3; axis = 0)
-        @test last(together.parts) == apart
+        @test last(together.parts) == helical(Terminal(:screen, tube), LayRatio(12), 6.0e-3)
+        circle = Circular(7.0e-3, Placement(centroid(tube)))
         straight,
-        laid = map((tube, helical(tube, 1.0, 5.0; axis = centroid(tube)))) do part
+        laid = map((
+            tube, Solid(:screen_tube, tube.shape, copper, [circle => Pitch(0.2)]))) do part
             screen = Terminal(:screen, part)
             return build(CableDesign, "screened_sector", core, layer, screen,
                 Solid(:jacket, offset(screen, 2.0e-3), polymer))
@@ -1222,14 +1259,31 @@ using LineCableModels.Commons: tolerance
               [:core, :insulation, :screen, :jacket]
         @test [placed.material for placed in data.regions] ==
               [aluminum, polymer, copper, polymer]
-        # A lay over the screen turns its current. Each other value of the data is that of
-        # the straight screen.
+        # A lay over the screen turns its current and lengthens its path. Each other value of
+        # the data is that of the straight screen.
         turned = CableData(laid)
-        @test iszero(conductors(data)[2].turns)
-        @test conductors(turned)[2].turns == 5
-        axial = (; turns = 0.0, flux = 0.0, linkage = 0.0)
-        @test [(; row..., axial...) for row in conductors(turned)] == conductors(data)
-        @test dielectrics(turned) == dielectrics(data) && turned.regions == data.regions
+        (bare, screen), (alone, wound) = conductors(data), conductors(turned)
+        @test isempty(screen.helices) && wound.helices == [circle => 5.0]
+        @test wound.material.rho ≈ overlength(Pitch(0.2), 7.0e-3) * screen.material.rho rtol = 1e-14
+        @test all(getfield(wound.material, name) ≈ getfield(screen.material, name)
+        for name in (:eps_r, :mu_r, :T0, :alpha))
+        @test (wound.r_in, wound.r_ex) == (screen.r_in, screen.r_ex)
+        @test alone == bare && dielectrics(turned) == dielectrics(data)
+        @test [placed.shape for placed in turned.regions] ==
+              [placed.shape for placed in data.regions]
+        # Tapes wound around the sector in one layer or in two carry their current on one
+        # helix. The centroids of the two layers and of the whole differ.
+        thin = Solid(:screen_tube, offset(layer, 0.1e-3), copper)
+        around = Solid(:screen_tube, offset(thin, 0.1e-3), copper)
+        one,
+        two = map((tube, Group(thin, around))) do part
+            screen = Terminal(:screen,
+                helical(part, LayRatio(12), 7.0e-3; axis = centroid(tube)))
+            return axial(last(conductors(CableData(
+                build(CableDesign, "taped_sector", core, layer, screen)))))
+        end
+        @test collect(one) ≈ collect(two) rtol = 1e-12
+        @test one.linkage ≈ inv(24)^2 rtol = 1e-12
     end
 
     @testset "an enclosure keeps its fill around the regions of its members" begin
@@ -1355,7 +1409,8 @@ using LineCableModels.Commons: tolerance
         tube = Circular(d / 2 + a)
         strands(lengths,
             turns) = LineCableModels.DataModel.Strand{Float64}[(; S, material = copper, ℓ,
-                                                                   helices = [0 => N], g)
+                                                                   helices = [Circular(d /
+                                                                                       2) => N])
                                                                for (S, ℓ, N) in
                                                                    zip(wires, lengths, turns)]
         lumped = LineCableModels.DataModel.equivalent_circuit(
@@ -1365,12 +1420,12 @@ using LineCableModels.Commons: tolerance
         @test lumped.R ≈ copper.rho / (2π * a^2) rtol = 1e-14
         @test lumped.g ≈ sqrt(g * d) rtol = 1e-13
         @test lumped.alpha ≈ copper.alpha rtol = 1e-14
-        @test lumped.turns ≈ 1.0 rtol = 1e-14
+        @test sum(last, lumped.helices) ≈ 1.0 rtol = 1e-14
         # A wire of twice the length takes a third of the current.
         longer = LineCableModels.DataModel.equivalent_circuit(
             tube, strands((1.0, 2.0), (0.0, 3.0)))
         @test longer.R ≈ copper.rho / (1.5π * a^2) rtol = 1e-14
-        @test longer.turns ≈ 1.0 rtol = 1e-14
+        @test sum(last, longer.helices) ≈ 1.0 rtol = 1e-14
         # The material gives the tube that resistance and that radius.
         medium = equivalent_material(
             tube, lumped.R, lumped.g, copper.T0, lumped.alpha)
@@ -1506,7 +1561,7 @@ using LineCableModels.Commons: tolerance
         # The tube of the core, the turns of its current and one layer.
         tube = only(conductors(first(equivalents)))
         @test tube.r_ex == 3.5e-3
-        @test tube.turns > 0
+        @test axial(tube).turns > 0
         @test length(dielectrics(first(equivalents))) == 1
     end
 
@@ -1523,12 +1578,14 @@ using LineCableModels.Commons: tolerance
             @test ℓ > 1
             @test [row.material.rho for row in conductors(laid)] ≈
                   ℓ .* [row.material.rho for row in conductors(straight)] rtol = 1e-14
-            # The helix lies about the axis of the cable and does not turn the current of
-            # the cores. Every other value of the data is that of the straight cores.
+            # The cores have the helix in common. Every other value of the data is that of
+            # the straight cores.
+            helix = Circular(6.0e-3) => inv(dir * pitch(lay, 6.0e-3))
+            @test all(row.helices == [helix] for row in conductors(laid))
             @test [row.material.mu_r for row in conductors(laid)] ==
                   [row.material.mu_r for row in conductors(straight)]
-            @test [(; row..., material = copper) for row in conductors(laid)] ==
-                  [(; row..., material = copper) for row in conductors(straight)]
+            @test [(row.r_in, row.r_ex) for row in conductors(laid)] ==
+                  [(row.r_in, row.r_ex) for row in conductors(straight)]
             @test dielectrics(laid) == dielectrics(straight)
             @test centroid.(laid.members) == centroid.(straight.members)
             # The region of each core has the resistivity of its tube, and each region its

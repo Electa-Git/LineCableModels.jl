@@ -25,17 +25,16 @@ Z_{\\mathrm{in}, ij} = \\sum_{k = \\max(i, j)}^{n}
 where ``[\\cdot]`` is 1 when its condition holds and 0 otherwise. The impedance terms are in
 \\[Ω/m\\].
 
-The axial field of a conductor whose strands follow helices crosses the conductors inside it.
-With its turns ``N_i``, its flux ``\\Phi_i`` and its linkage ``\\Lambda_i`` from
-[`solenoid_correction`](@ref LineCableModels.DataModel.solenoid_correction), it adds
+The current of a conductor whose strands follow helices has an axial field inside them. With
+the matrix ``L`` of
+[`solenoid_correction`](@ref LineCableModels.DataModel.solenoid_correction), the field adds
 
 ```math
-\\Delta Z_{\\mathrm{in}, ii} = s \\mu_0 \\pi \\Lambda_i, \\qquad
-\\Delta Z_{\\mathrm{in}, ij} = \\Delta Z_{\\mathrm{in}, ji} = s \\mu_0 \\pi N_i \\Phi_j
+\\Delta Z_{\\mathrm{in}, ij} = s \\mu_0 \\pi L_{ij}.
 ```
 
-for each conductor ``j`` inside ``i``. The term leaves out the eddy currents of that field in
-solid metal and the flux along wires of magnetic metal.
+The term leaves out the eddy currents of that field in solid metal and the flux along wires of
+magnetic metal.
 
 In a cable whose bore contains members, their loops are added, and each loop of its chain
 also includes the currents of the members. Inside such a loop, the conductors begin at the
