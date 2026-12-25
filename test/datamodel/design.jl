@@ -335,6 +335,9 @@ Base.map(f, s::Stadium) = Stadium(f(s.w), f(s.r), map(f, s.at))
     @testset "the checks of a design" begin
         wire = Solid(:core_metal, Circular(1.5e-3), copper)
         course = repeat(wire, CircularPattern(6; r = 3.0e-3))
+        # The test reads the message, since before febdd46c8 the line that writes it failed.
+        # Someone who forgot a `Terminal` saw an error of `===`. That is an `ArgumentError` too,
+        # so a test of the type alone passed.
         @test_throws "the conductive regions [:core_metal] of the cable loose" build(
             CableDesign, "loose", wire)
         @test_throws DomainError build(CableDesign, "gap", Terminal(:core, wire),

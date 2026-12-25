@@ -166,6 +166,10 @@ end
 
     # The lowest point of the wire lies on the upper side of the insulation of the bar. The two
     # regions beside that side, the insulation and the filler, share its two pieces.
+    #
+    # What it guards: before 279799199, a wire declared after the bar split that side in the
+    # filler alone. No field crossed the side, and Y between the wire and the bar was 20 to 60
+    # times too small, without an error.
     @testset "a wire on a flat side splits it in both regions, $order" for order in
                                                                            (1:2, 2:-1:1)
         copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)

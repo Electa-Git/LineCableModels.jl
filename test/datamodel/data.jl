@@ -1013,6 +1013,10 @@ using LineCableModels.Commons: tolerance
 
     # A copy is placed by a pattern or at its coordinates, and a conductor is named before or
     # after it is moved or laid. The data are those of the cable, whatever the order.
+    #
+    # What it guards: before 55e656aa3, a wire stored its turns without the axis that they are
+    # about. The turns of one and the same conductor then depended on the order of its
+    # declaration, without an error.
     @testset "a conductor has one result, however it is declared" begin
         a = 1.5e-3
         tube(design) = only(conductors(CableData(design)))
@@ -1212,8 +1216,9 @@ using LineCableModels.Commons: tolerance
     end
 
     @testset "a strand keeps its turns under a layer of its conductor" begin
-        # The centroid of a sector is not that of the sector with a layer around it. The strand
-        # once lost its turns there.
+        # What it guards: before 1d9d8bca7, a strand pressed into a sector lost its turns under a
+        # layer of the same conductor, without an error. The centroid of a sector is not that of
+        # the sector with a layer around it, and only helices about the second one counted.
         sector = LineCableModels.SectorShaped(
             0, 10.0e-3, 2π / 3, 0.0, 1.5e-3, Placement(0, 0))
         for container in (sector, Circular(6.0e-3))
