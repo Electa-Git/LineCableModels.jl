@@ -394,6 +394,34 @@ end
         JET.@test_opt target_modules=(LineCableModels,) state(Z, Y, principal)
         JET.@test_opt target_modules=(LineCableModels,) state(Z, Y, sample)
     end
+
+    # What it guards: `integrate` skips a term of the integrand whose geometric weight is zero.
+    #
+    # How it fails: `computing.md` shows a prescribed Γ that is one number at every frequency.
+    # Such a Γ puts a breakpoint of the potential integrals at |Γ| σ / (ω ε₀), with σ the
+    # conductivity of the earth. Here that is 1.8e8 1/m. The quadrature then evaluates J₀(r λ) at
+    # |r λ| = 3.6e9, where the weight is zero, and SpecialFunctions refuses an argument above
+    # about 1e9. Without the skip, a bare wire in the air stops at 3 Hz and below with
+    # "AmosException with id 4: input argument magnitude too large". It does not stop with Γ = 0
+    # or with the Γ of the air.
+    #
+    # History: no commit had the fault. The skip came with the first integrals of this form, in
+    # 7eb4ed19b. A review of 053a53ea0 took it out, and every other test of the engine passed.
+    #
+    # The targets come from 256-bit arithmetic without the code of the package. It integrates the
+    # equations of `:martins2026` for one wire on the real axis. Z loses digits: its two terms in
+    # Γ are 1e9 times larger than their sum.
+    @testset "a prescribed wavenumber at a low frequency" begin
+        bare = Dict(REFERENCES)["one_bare_wire"]
+        earth = :martins2026 => (Γ = 1e-3im,)
+        result = compute(
+            LineParametersProblem(bare.system, bare.earth; frequencies = [1.0]),
+            CoaxialFormulation(; earth_impedance = earth, earth_admittance = earth))
+        @test isapprox(only(result.Z),
+            complex(3.972221966599642e-6, 1.1104157055219582e-5); rtol = 1e-5)
+        @test isapprox(only(result.Y),
+            complex(1.843642721416306e-22, 5.6805138527898983e-11); rtol = 1e-10)
+    end
 end
 
 # Two cables 1 m apart at the height y, of one design, over an earth of 10 Ω·m, scanned from 10 Hz
