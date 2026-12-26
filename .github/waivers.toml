@@ -27,11 +27,11 @@ reason = "The rule reads 'surface' as a figure for something abstract, and here 
 
 [[waiver]]
 tool = "vale"
-rule = "Project.SentenceLength"
-file = "docs/src/computing.md"
-text = "earth is below −2.5. A mode"
+rule = "ai-tells.ParallelStaccato"
+file = "src/engine/Engine.jl"
+text = "For a formula that does not depend on the longitudinal wavenumber, return"
 kind = "misfire"
-reason = "the sentence splitter does not end the sentence at the period after the decimal number −2.5 and counts two sentences of 21 and 24 words as one of 44"
+reason = "The rule read 'For a formula that' as the subject and 'does not' as the main verb of a clipped second sentence, but 'does not depend' stands in a relative clause that says for which formulas `nothing` is returned, and the two sentences state different return values with no parallel between them."
 
 [[waiver]]
 tool = "vale"
