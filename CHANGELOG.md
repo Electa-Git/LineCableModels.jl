@@ -69,6 +69,8 @@ against the analytical formulas.
 - An option outside its range throws `DomainError` with the name of the option and its range.
   In 0.1.0 some options threw `ArgumentError`. The exponent of the soil laws `:alipio2014` and
   `:portela1999` lies in [0, 1).
+- `EarthModel` throws `DomainError` when the relative permittivity of a layer is below 1. In
+  0.1.0 it threw `ArgumentError`.
 - `support(x)` of a shape, a contour or a curve, the distance of its farthest point from the
   origin, is `far(x)`. `support(x, φ)`, the support function in the direction `φ`, is
   unchanged.

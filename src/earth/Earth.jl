@@ -105,8 +105,8 @@ Construct an earth model from its layers, semi-infinite air first.
 
 - Throws `ArgumentError` unless the first layer is semi-infinite air, the last is semi-infinite
   and each layer between has a finite thickness.
-- Throws `ArgumentError` when a layer below the air has an infinite resistivity.
-- Throws `ArgumentError` when the relative permittivity of a layer is below 1.
+- Throws `DomainError` when a layer below the air has an infinite resistivity.
+- Throws `DomainError` when the relative permittivity of a layer is below 1.
 """
 function EarthModel(layers::Tuple{EarthLayer{T}, Vararg{EarthLayer{T}}}) where {T <: Real}
     length(layers) >= 2 || throw(ArgumentError(
@@ -121,10 +121,10 @@ function EarthModel(layers::Tuple{EarthLayer{T}, Vararg{EarthLayer{T}}}) where {
         "EarthModel.layers between the air and the last layer must have a finite thickness"))
     for (k, layer) in enumerate(layers)
         k == 1 || isfinite(layer.rho) ||
-            throw(ArgumentError(
-                "EarthModel.layers[$k].rho must be finite below the air; received $(layer.rho)"))
-        layer.eps_r >= 1 || throw(ArgumentError(
-            "EarthModel.layers[$k].eps_r must be at least 1; received $(layer.eps_r)"))
+            throw(DomainError(
+                layer.rho, "EarthModel.layers[$k].rho must be finite below the air"))
+        layer.eps_r >= 1 || throw(DomainError(
+            layer.eps_r, "EarthModel.layers[$k].eps_r must be at least 1"))
     end
     return EarthModel{T}(layers)
 end

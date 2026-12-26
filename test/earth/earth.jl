@@ -37,12 +37,14 @@
             air, EarthLayer(100.0, 0.5, 1.0)))
         @test_throws "EarthModel.layers[1].eps_r must be at least 1" EarthModel((
             EarthLayer(Inf, 0.5, 1.0), EarthLayer(100.0, 10.0, 1.0)))
+        @test_throws DomainError EarthModel((air, low))
         @test_throws DomainError EarthLayer(100.0, Inf, 1.0)
         @test_throws DomainError EarthLayer(100.0, NaN, 1.0)
     end
     @testset "a declared earth model takes a finite resistivity below the air" begin
         air = EarthLayer(Inf, 1.0, 1.0)
-        @test_throws "EarthModel.layers[2].rho must be finite below the air" EarthModel((
-            air, EarthLayer(Inf, 5.0, 1.0, 2.0), EarthLayer(100.0, 10.0, 1.0)))
+        layers = (air, EarthLayer(Inf, 5.0, 1.0, 2.0), EarthLayer(100.0, 10.0, 1.0))
+        @test_throws "EarthModel.layers[2].rho must be finite below the air" EarthModel(layers)
+        @test_throws DomainError EarthModel(layers)
     end
 end
