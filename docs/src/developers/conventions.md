@@ -14,11 +14,15 @@ structure of the code is given in the [package design](design.md).
 LineCableModels follows the SciML formatter style, set in `.JuliaFormatter.toml`. Run
 
 ```julia
+using Pkg
+Pkg.activate(; temp = true)
+Pkg.add(name = "JuliaFormatter", version = "2.3.0")
 using JuliaFormatter
 format(".")
 ```
 
-before committing Julia source.
+before committing Julia source. The CI runs this version, and another one can give another
+layout.
 
 A comment states why a line that is not obvious is needed: the physics it encodes, the
 failure it avoids or the property of a dependency it relies on. A later reader of the line
@@ -35,6 +39,8 @@ An exception has the meaning that Julia gives its type:
   an options record or two terminals of one cable in contact.
 - `DimensionMismatch(message)`: two sizes that must agree differ, such as the number of indices
   of a terminal in [`@trefoil`](@ref) and its three cables.
+- `error(message)`: a step fails for a reason outside the input, such as a Gmsh or GetDP
+  process that ends with an error, or a machine for which GetDP has no build.
 
 The message states the quantity, the value or the parts involved and the condition, in the
 terms of the domain: `a trefoil of the cable … takes a spacing of at least its outer diameter,
@@ -46,8 +52,11 @@ judges, as in these cases:
 - a quantity outside the [`domain`](@ref) of a formula
 - a result that is not physical, such as an equivalent earth of negative resistivity
 - a numerical tolerance that was not met
+- an effect that is left out for this input, such as the flux between two metals of different
+  permeability in one terminal
 
-The message gives the quantity and the condition, with the frequencies where it occurs.
+The message gives the quantity and the condition. A condition that occurs at some frequencies
+only, such as the negative resistivity above, is reported with those frequencies.
 
 ## Documentation language
 
@@ -132,18 +141,19 @@ where ``R`` is resistance, ``L`` is inductance, and ``f`` is frequency.
 Accessors, forwarding methods, and bookkeeping functions do not need a
 mathematical section unless they evaluate the documented expression.
 
-The equations of a formula of a family, `Formula{:id}`, are given in one docstring, at the
-top of the file of the formula and beside its code. The docstring precedes the bare call
-`Formula(::Val{:id})`. Julia files it under `Formula` with the key `Tuple{Val{:id}}`, one
-key per formula, and the call defines no method. A callable of the formula has no docstring
-of its own, because Julia keys such a docstring by the argument types alone and two formulas
-of one family would share it. Document a programmatic method of the formula by what it
-returns, with a link to that docstring, without repeating the equations.
+The equations of a formula of a family, `Formula{:id}`, are given in one docstring, at the top
+of the file of the formula and beside its code. The docstring precedes the bare call
+`Formula(::Val{:id})`. Julia files it under `Formula` with the key `Tuple{Val{:id}}`, one key
+per formula, and the call defines no method. A callable of the formula has no docstring of its
+own, because Julia keys such a docstring by the argument types alone and two formulas of one
+family would share it. A callable that all formulas of a family share has one. Document a
+programmatic method of the formula by what it returns, with a link to that docstring, without
+repeating the equations.
 
 The docstring of a formula has five parts, in this order:
 
-1. The signature, `Formula(Val(:id); options...)`, or `Formula(Val(:id))` for a formula
-   without options.
+1. The signature, `Formula(Val(:id))`, or `Formula(Val(:id); options...)` for a formula
+   with options.
 2. A summary of one sentence, with the citation of the source: the computed quantity, the
    configuration and the method by which it is computed. This sentence is shown in the index
    of the family on the theory pages.
@@ -160,7 +170,7 @@ pages where it is derived.
 
 ````julia
 """
-    Formula(Val(:id); options...)
+    Formula(Val(:id))
 
 Earth-return impedance of conductors in the air over a homogeneous earth, by the
 approximation of its author [Author2000](@cite).
@@ -185,7 +195,7 @@ The displacement current of the earth is neglected.
 """
 Formula(::Val{:id})
 
-defaults(::Type{Formula{:id}}) = (integral = integrate => :quad,)
+defaults(::Type{Formula{:id}}) = (;)
 ````
 
 The docstring of the family module describes the quantity computed by the formulas of the
@@ -199,7 +209,13 @@ of the formulas follow, in the order of `FORMULAS`.
 - `$(TYPEDEF)` inserts the declaration of a type.
 - `$(TYPEDFIELDS)` inserts the fields of a type, their declared types and their docstrings.
 
-Do not repeat generated text by hand.
+Do not repeat generated text by hand. The abbreviations do not give the call in these cases,
+and the signature is typed there:
+
+- a macro
+- the callable of a type
+- a function declared without methods, such as `function domain end`
+- a docstring that describes several methods
 
 ### Function structure
 
@@ -256,13 +272,13 @@ end
 ```
 ````
 
-Examples requiring an external executable, graphical interaction, network access, or
-repository fixtures belong in the developer guides.
+An example that requires an external program, a graphical backend, network access or files of
+the repository is given on a page of the documentation, not in a docstring.
 
 ### Type and module structure
 
-Use `$(TYPEDEF)` and `$(TYPEDFIELDS)` for a type. Put a concise docstring above
-each field:
+Use `$(TYPEDEF)` for a type, and `$(TYPEDFIELDS)` for a type with fields. Put a concise
+docstring above each field:
 
 ````julia
 """
@@ -288,18 +304,21 @@ finding is fixed by rewriting the sentence, never by altering the spelling of a 
 adding a disable directive. Only the maintainers add a word to the dictionary or change a
 rule.
 
-Where a rule of Vale misreads a sentence, or is right in general and wrong for that
-sentence, the finding is accepted instead by a waiver in `.github/waivers.toml`. A waiver
-contains the rule, the file and a part of the paragraph, and by that text it is tied to the
-paragraph, in the file and in the page built from it. Once the rule finds nothing in a
-paragraph of the file with that text, the check reports the waiver as stale and fails.
+Where a rule of Vale misreads a sentence, or is right in general and wrong for that sentence,
+the finding is accepted instead by a waiver in `.github/waivers.toml`. A waiver contains the
+tool, the rule, the file, a part of the paragraph, its kind (`misfire` or `exception`) and the
+reason. It applies to the paragraph with that part, in the file and in the page built from it.
+Once the rule finds nothing in a paragraph of the file with that text, the check reports the
+waiver as stale and fails.
 
 ## Tests
 
-Every test calls feature code and checks a feature result. It asserts only what the code
-under test can produce. It does not test what a constructor or `validate` already throws
-for, and it does not branch to defend against a failure that cannot occur. A test compares
-quantities, never the fields of a structure that happens to contain them.
+A test calls code of the package and checks its result. It asserts only what the code under
+test can produce, and it has no branch for a failure that cannot occur. An input that a
+constructor or `validate` refuses is tested there, with `@test_throws`, and not again on the
+functions that take the constructed value. A test compares quantities, never the fields of a
+structure that happens to contain them. Aqua and ExplicitImports check the package as a whole
+in the same suite.
 
 A property of a computation that the package states, such as a frequency loop free of
 allocations, is tested. The computation runs once. Then `@allocated` measures its loop of
@@ -315,17 +334,17 @@ state.k = 0
     end), (state,))) == 0
 ```
 
-An inferred return type is tested with `@inferred`, and a warning with `@test_logs`.
+An inferred return type is tested with `@inferred`, the inference inside a call with
+`JET.@test_opt`, and a warning with `@test_logs`.
 
 ## Symbols and identifiers
 
 A formula's expression is written with the symbols of its docstring and its source, in its
-locals, positional arguments, buffer keys and tags. A decorated symbol is a base
-letter and a Unicode mark. The symbol `K̃` is U+004B and the tilde U+0303, and `P̃`
-and `Z̃` have the same form. A symbol used as the name of a
-function, a field or a keyword is a term of the lexicon. Its case counts: `Γ` and
-`γ` are two terms. The recipe and programmatic verbs, the slots and the keywords
-of a formulation are plain words, because a user types them.
+locals, positional arguments, buffer keys and tags. A decorated symbol is a base letter and a
+Unicode mark: `K̃` is U+004B and the tilde U+0303, and `P̃` has the same form. Where Unicode
+has the marked letter as one character, that character is used: `ŷ` is U+0177 and `ẑ` is
+U+1E91. The case of a symbol counts: `Γ` and `γ` are two quantities. The functions and macros
+that a user calls and the keywords of a formulation are plain words, because a user types them.
 
 Wherever an equation is given in a docstring, an argument or a local for which the equation has
 a symbol is named by that symbol. The arguments `κ`, `r`, `D` and `D′` of `Λ` are the symbols
@@ -344,18 +363,19 @@ dependency: `maxevals` of the option `integral` is the keyword of QuadGK.
 A function that modifies one of its arguments ends in `!`, as the functions of Julia do:
 `evaluate!`, `solve!`, `factorize!`.
 
-Within a module, one letter is one quantity: `p` and `q` are points, `a`, `b`, `r`, `t`,
-`w` and `h` are lengths, and `φ` and `span` are angles. Fields use the subscripts of
-the mathematics, such as `ri` and `ro` of a `Tubular`. Public functions use the
-spelling of the API, such as `r_in` and `r_ex`.
+Within a type or a function, one letter is one quantity. The fields of a cross-section are the
+letters of its geometry: `r` is a radius, `ri` and `ro` are the inner and outer radii of a
+`Tubular`, `w` and `h` are the width and the height of a `Rectangular`, `a` and `b` are the
+semi-axes of an `Elliptic`, and `φ` and `span` are angles. The exported functions of the radii
+are `r_in` and `r_ex`.
 
-A physical element is named by a physical noun: `CircularPattern`, `LayRatio`. A primitive
-cross-section is named by an adjective of the cable trade: `Circular`, `Tubular`,
-`SectorShaped`. An operation on an element is a function named after its action: `offset`,
-`helical`, `pack`. A selector symbol denotes a definite act, law or source, such as
-`:martins2026` or `:schelkunoff1934`, and never a vague quality such as `:auto`.
-`:default` is not a formula: the formulation's constructor resolves it to the default
-formula of the slot.
+A physical element is named by a physical noun: `CircularPattern`, `LayRatio`. A cross-section
+with a name in the cable trade has that adjective: `Circular`, `Tubular`, `SectorShaped`. A
+cross-section made of arcs, or of another one, is named by a noun: `ArcPolygon`,
+`PerforatedShape`. An operation on an element is a function named after its action: `offset`,
+`repeat`, `pack`. A selector symbol denotes a definite act, law or source, such as
+`:martins2026` or `:schelkunoff1934`, and never a vague quality such as `:auto`. `:default` is
+not a formula: the formulation's constructor resolves it to the default formula of the slot.
 
 A formula is named by the short identifier that best says what it is. Plain physics
 is named by its plain name: `:lossless`, `:ideal`, `:series`. A formula of the literature
