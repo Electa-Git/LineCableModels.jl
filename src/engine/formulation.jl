@@ -150,9 +150,10 @@ at the order of the shunt formula. At order 0 the field is uniform around each c
 and the proximity effect between the members and between each member and its bore is
 neglected.
 
-The orders apply to the interior of a bore alone. Between separate cables, each cable is
-represented in the earth formulas by a current on its axis, and their proximity effect is
-neglected at every order.
+The orders apply to the interior of a cable alone. In the earth-return impedances, each outermost
+metal has its current on its axis: the screen of a single-core cable, or each core of a cable
+without metal around its cores. In the earth-return potential coefficients, each cable has its
+charge on its axis. The proximity effect between the cables is neglected at every order.
 
 # Errors
 

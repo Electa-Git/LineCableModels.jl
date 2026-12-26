@@ -15,21 +15,23 @@ function domain(data::CableData{T}) where {T <: Real}
     return (wall = ClosedInterval{N}(wall...),)
 end
 
-# The walls of the conductors, and m·D from the centers and the radii of buried cables.
+# The walls of the conductors, and m·D of the buried cables, from the radius of each and from the
+# distances between the outermost metals of two.
 function domain(input::NamedTuple, problem::LineParametersProblem{T}) where {T <: Real}
-    (; data, cables) = input
+    (; data, cables, metals, rows) = input
     N = typeof(nominal(zero(T)))
-    none = (typemax(N), typemin(N))
+    reach = (typemax(N), typemin(N))
     (; earth, frequencies) = problem
     deepest = last(earth.layers)
     buried = findall(cable -> nominal(cable.y) < 0, cables)
-    reach = extrema(
-        (i == j ? nominal(cables[i].radius) :
-         nominal(hypot(cables[i].x - cables[j].x, cables[i].y - cables[j].y))
-        for i in buried, j in buried); init = none)
+    for k in buried, l in buried, i in rows[k], j in rows[l]
+        D = nominal(k == l ? cables[k].radius :
+                    hypot(metals[i].x - metals[j].x, metals[i].y - metals[j].y))
+        reach = (min(first(reach), D), max(last(reach), D))
+    end
     m = map(f -> nominal(sqrt(2π * f * μ₀ * deepest.mu_r / deepest.rho)),
         (first(frequencies), last(frequencies)))
     return (; domain(data)...,
-        mD = isempty(buried) ? ClosedInterval(none...) :
+        mD = isempty(buried) ? ClosedInterval(reach...) :
              ClosedInterval(first(m) * first(reach), last(m) * last(reach)))
 end

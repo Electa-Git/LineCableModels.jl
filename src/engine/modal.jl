@@ -21,9 +21,9 @@ Write the modal matrix of the line at the `sample` into `M`:
 M = Z - \\Gamma_x^2 Y^{-1}.
 ```
 
-For the conductors of an untransposed line, with one earth formula for all pairs in both
-earth slots, the matrix is the cable-internal term plus the formula's earth-return term by
-[`modal!`](@ref):
+For the conductors of an untransposed line of cables with metal around their members, with one
+earth formula for all pairs in both earth slots, the matrix is the cable-internal term plus the
+formula's earth-return term by [`modal!`](@ref):
 
 ```math
 M_{ij} = Z_{\\mathrm{in},ij} - \\frac{\\Gamma_x^2}{s} P_{\\mathrm{in},ij} + M_{g,c_i c_j},
@@ -64,7 +64,8 @@ function modal!(state::Computation{<:CoaxialFormulation, T}, M::AbstractMatrix,
     try
         # The map over the tuple of formulas unrolls, where `allequal` dispatches on each
         # formula at run time.
-        if isempty(bundle.kron.eliminated) && isempty(kron.eliminated) &&
+        if input.metals === input.cables &&
+           isempty(bundle.kron.eliminated) && isempty(kron.eliminated) &&
            !formulation.options.transposition &&
            all(map(isequal(first(formulas)), formulas))
             modal!(first(formulas), Mg, buffers, input.cables, sample, s)

@@ -199,7 +199,8 @@ inside the container.
 walk of the tree. The design is the parts and their geometry. The data are a
 cable again: its regions, its concentric tubes from the inside out, and its members, the
 cables inside its first tube. A member is a `CableData`, so that a computation on a cable is
-one method that calls itself on the members.
+one method that calls itself on the members. `magnetic` returns the same data for the magnetic
+field, which passes a member without metal in a filler of its own permeability.
 
 Each terminal is reduced to one region of one material and one tube. A conductor that is not
 round is represented by Ametani's cylinder. Each dielectric layer is one tube, and the filler
@@ -388,13 +389,13 @@ a parametric study, calls it per point, never the reverse. Its steps are fixed.
 
 1. `validate(options, formulation)` on the controls of the loop of the modes, and
    `validate(problem, formulation)`: `validate(problem, formula)` for each formula.
-2. `CableData(problem.system)` gives the data of every cable.
-   The circle of each cable and the earth layer at its center follow from them, as the earth
-   formulas take them.
+2. `CableData(problem.system)` gives the data of every cable, and `magnetic(data)` those for the
+   magnetic field. The circles of the cables and of their outermost metals, with the earth layer
+   at the center of each, follow from them, as the earth formulas take them.
 3. `validate(cables, formulation)`: the formula of each earth place against the pairs of layers
    of the cables.
-4. `validate(data, formulation, problem)`: interior media at the orders of the formulas, with
-   body separation above order 0.
+4. `validate(input, formulation, problem)`: interior media at the orders of the formulas, with
+   body separation for each field whose order is above 0.
 5. `validate(presented, formulation)`: one warning for each quantity of the problem and the
    input outside the `domain` of a formula.
 6. `initialize_buffers(formulation, problem, input)`: every array once, before the loop, and

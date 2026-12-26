@@ -86,9 +86,11 @@ DataModel.equivalent_tubular
 DataModel.filler
 DataModel.flat
 DataModel.gmr
+DataModel.hasconductor
 DataModel.helical
 DataModel.insulation
 DataModel.jacket
+DataModel.magnetic
 DataModel.offset
 DataModel.overlength
 DataModel.pack

@@ -90,6 +90,7 @@ Filter = f -> Base.ispublic(parentmodule(f), nameof(f))
 ```@docs
 Λ
 impedance!(formulation::CoaxialFormulation, Zg::AbstractMatrix, buffers, cables, media, s)
+impedance!(formulation::CoaxialFormulation, Zg::AbstractMatrix, buffers, input::NamedTuple, sample, s)
 potential!(formulation::CoaxialFormulation, Pg::AbstractMatrix, buffers, cables, media, s)
 ```
 

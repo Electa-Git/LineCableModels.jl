@@ -39,9 +39,8 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
     oil = Material(:insulator, 1.0e14, 2.2)
     single = [:a => 1, :pipe => 2]
 
-    # A sub-cable declared before a core gives the same pipe matrices as its wires declared directly.
-    # Measured: 0 for Z and 1.66e-17 for Y at order 0.
-    # Measured: 1.44e-20 for Z and 3.13e-17 for Y at order 20.
+    # A sub-cable whose fill and jacket are of the pipe's own air has no surface in it, and gives
+    # the pipe matrices of its wires declared directly.
     @testset "a sub-cable before a core gives the pipe matrices of its wires declared directly" begin
         wires = map((:w1, :w2)) do name
             metal = Terminal(name, Solid(name, Circular(1.5e-3), copper))
@@ -70,8 +69,7 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
         end
     end
 
-    # In a jacket without metal, the sub-cable's wires and the core compute as three cables.
-    # Measured: 1.22e-20 for Z and 0 for Y at order 0.
+    # The same in a jacket without metal.
     @testset "a sub-cable before a core in a jacket gives the matrices of its wires declared directly" begin
         wires = map((:w1, :w2)) do name
             metal = Terminal(name, Solid(name, Circular(1.5e-3), copper))
@@ -95,11 +93,13 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
             build(CableDesign, "jacketed",
                 Group(room, Solid(:jacket, offset(room, 2.0e-3), polymer)))
         end
-        results = [interior_result([design], [Placement(0, -1)],
-                       [[:w1 => 1, :w2 => 2, :core => 3]]) for design in designs]
-        @test size(results[1].trace.Zg) == (3, 3, 4)
-        @test isapprox(results[1].Z, results[2].Z; rtol = 1.0e-15)
-        @test isapprox(results[1].Y, results[2].Y; rtol = 1.0e-15)
+        for order in (0, 20)
+            results = [interior_result([design], [Placement(0, -1)],
+                           [[:w1 => 1, :w2 => 2, :core => 3]]; order) for design in designs]
+            @test size(results[1].trace.Zg) == (3, 3, 4)
+            @test isapprox(results[1].Z, results[2].Z; rtol = 1.0e-15)
+            @test isapprox(results[1].Y, results[2].Y; rtol = 1.0e-15)
+        end
     end
 
     # A core of radius `a` lies at `b` from the axis of a bore of radius `c`, in one dielectric.
@@ -262,7 +262,7 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
     @testset "the sector cable computes at order 0 and is refused above it" begin
         problem = Dict(REFERENCES)["three_insulated_sectors"]
         @test size(compute(problem, CoaxialFormulation()).Z) == (4, 4, 101)
-        @test_throws "the expansions about their axes diverge above order 0; `order = 0` in the insulation-impedance formula and in the shunt formula computes them" compute(
+        @test_throws "the expansions about their axes diverge above order 0; `order = 0` in the shunt formula computes them" compute(
             problem, CoaxialFormulation(shunt = :series => (order = 1,)))
     end
 
@@ -281,9 +281,9 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
         @test size(interior_result(
             [on_member], [Placement(0, -1)], [[:a => 1, :b => 2, :pipe => 3]]).Z) ==
               (3, 3, 4)
-        @test_throws ArgumentError("the conductor cable:1:a, of radius 0.005 m at 0.025 m from the axis, touches its bore cable:1:pipe, of inner radius 0.03 m: the expansions about their axes diverge above order 0; `order = 0` in the insulation-impedance formula and in the shunt formula computes them") interior_result(
+        @test_throws ArgumentError("the conductor cable:1:a, of radius 0.005 m at 0.025 m from the axis, touches its bore cable:1:pipe, of inner radius 0.03 m: the expansions about their axes diverge above order 0; `order = 0` in the insulation-impedance formula computes them") interior_result(
             [on_bore], [Placement(0, -1)], [single]; order = 20)
-        @test_throws ArgumentError("the conductor cable:1:a, of radius 0.005 m, touches the conductor cable:1:b, of radius 0.005 m, at 0.01 m between their axes in the interior of cable:1:pipe: the expansions about their axes diverge above order 0; `order = 0` in the insulation-impedance formula and in the shunt formula computes them") interior_result(
+        @test_throws ArgumentError("the conductor cable:1:a, of radius 0.005 m, touches the conductor cable:1:b, of radius 0.005 m, at 0.01 m between their axes in the interior of cable:1:pipe: the expansions about their axes diverge above order 0; `order = 0` in the insulation-impedance formula computes them") interior_result(
             [on_member], [Placement(0, -1)], [[:a => 1, :b => 2, :pipe => 3]]; order = 20)
     end
 
@@ -336,8 +336,9 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
             [designs[2]], [Placement(0, -1)], [connections]; order = 1)
     end
 
-    # Insulated cores in a common jacket, with no conductor around them, are cables of the
-    # system. Each has its own earth return.
+    # Insulated cores in a common jacket, with no conductor around them, are the members of one
+    # cable, and the earth begins at the outer surface of that cable. Up to be00c7e57 each core
+    # was a cable of its own in the earth.
     let
         angles, names = (0, 2π / 3, 4π / 3), (:a, :b, :c)
         cores = map(names) do name
@@ -350,13 +351,15 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
              for (φ, core) in zip(angles, cores)])
         design = build(CableDesign, "three_cores",
             Group(room, Solid(:jacket, offset(room, 2.0e-3), polymer)))
-        @testset "members that no conductor surrounds are cables of their own" begin
+        @testset "members that no conductor surrounds have the earth return of their cable" begin
             problem = LineParametersProblem(
                 build(CableSystem, [design], [Placement(0, -1)];
                     connections = [[:a => 1, :b => 2, :c => 3]], id = "interior", line_length = 1.0),
                 homogeneous(rho = 100.0, eps_r = 10.0); frequencies = [50.0])
-            (; data, cables) = coaxial_input(problem)
-            @test length(cables) == 3 && length.(data.members) == [1, 1, 1]
+            (; data, cables, metals) = coaxial_input(problem)
+            @test length.(data.members) == [3]
+            @test only(cables).radius ≈ 15.0e-3 &&
+                  getproperty.(metals, :radius) ≈ fill(4.0e-3, 3)
             result = interior_result([design], [Placement(0, -1)], [[
                 :a => 1, :b => 2, :c => 3]])
             apart = interior_result(
@@ -364,31 +367,50 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
                  for (name, core) in zip(names, cores)],
                 [Placement(8.0e-3 * cos(φ), -1 + 8.0e-3 * sin(φ)) for φ in angles],
                 [[name => k] for (k, name) in enumerate(names)])
-            @test size(result.trace.Zg) == (3, 3, 4)
-            @test result.trace.Zg == apart.trace.Zg && result.trace.Pg == apart.trace.Pg
-            @test result.Z == apart.Z && result.Y == apart.Y
+            # One wire in insulation out to the outer radius of the cable.
+            metal = Terminal(:wire, Solid(:wire, Circular(3.0e-3), copper))
+            alone = interior_result(
+                [build(CableDesign, "alone", metal,
+                    Solid(:insulation, offset(metal, 12.0e-3), polymer))],
+                [Placement(0, -1)], [[:wire => 1]])
+            @test size(result.trace.Zg) == (3, 3, 4) && size(result.trace.Pg) == (1, 1, 4)
+            @test all(result.trace.Zg .== alone.trace.Zg)
+            @test result.trace.Pg == alone.trace.Pg
+            # Laid apart, the cores have earth where the cable has its filler and its jacket. The
+            # difference is 1.1e-6 at 50 Hz and 2.0e-4 at 1 MHz.
+            for (k, bound) in ((1, 1.0e-5), (4, 1.0e-3))
+                @test result.Z[:, :, k] ≈ apart.Z[:, :, k] rtol = bound
+            end
         end
 
-        @testset "the buried members present mD on their centers and tube radii" begin
-            system = build(CableSystem, [design], [Placement(0, -1)];
-                connections = [[:a => 1, :b => 2, :c => 3]], id = "interior", line_length = 1.0)
+        # The distances between the cores of one cable are in its interior, and the earth formulas
+        # do not take them.
+        @testset "the buried cables present mD on their radii and the distances between their cores" begin
+            system = build(CableSystem, [design, design],
+                [Placement(-0.02, -1), Placement(0.02, -1)];
+                connections = [[:a => 1, :b => 2, :c => 3], [:a => 4, :b => 5, :c => 6]],
+                id = "interior", line_length = 1.0)
             problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
                 frequencies = [50.0, 1.0e3, 1.0e5, 1.0e6])
             input = coaxial_input(problem)
-            (; cables) = input
+            (; metals) = input
             presented = LineCableModels.Engine.domain(input, problem).mD
             deepest = last(problem.earth.layers)
-            m_high = sqrt(2π * last(problem.frequencies) * LineCableModels.μ₀ *
-                          deepest.mu_r / deepest.rho)
-            reach = maximum([getproperty.(cables, :radius);
-                             [hypot(cables[i].x - cables[j].x, cables[i].y - cables[j].y)
-                              for i in eachindex(cables) for j in 1:(i - 1)]])
+            m_low,
+            m_high = (sqrt(2π * f * LineCableModels.μ₀ * deepest.mu_r / deepest.rho)
+            for f in extrema(problem.frequencies))
+            reach = maximum(hypot(metals[i].x - metals[j].x, metals[i].y - metals[j].y)
+            for i in 1:3, j in 4:6)
             @test isapprox(maximum(presented), m_high * reach; rtol = 1.0e-12)
+            @test isapprox(minimum(presented), m_low * 15.0e-3; rtol = 1.0e-12)
         end
     end
 
-    # Construction 10: sector cores with no conductor around them.
-    @testset "the sector cores of a cable without metal compute as cables" begin
+    # Construction 10: sector cores with no conductor around them. The terms between two cores are
+    # those of the air and of the jacket, from the distance between their axes to the outer
+    # radius of the cable. The equal circles of two sectors overlap, so an order above 0 is
+    # refused, as it is with a screen around the sectors.
+    @testset "the sector cores of a cable without metal compute at order 0" begin
         sector = LineCableModels.SectorShaped(
             0, 10.0e-3, 2π / 3, 1.0e-3 / sin(π / 3), 1.5e-3, Placement(0, 0))
         c = real(LineCableModels.centroid(sector))
@@ -405,27 +427,192 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
         result = interior_result([design], [Placement(0, -1)],
             [[:phase_a => 1, :phase_b => 2, :phase_c => 3]])
         @test size(result.trace.Zg) == (3, 3, 4)
-        @test all(iszero, result.trace.Zin[1, 2:3, :]) &&
-              all(iszero, result.trace.Pin[1, 2:3, :])
-        # The earth terms between two cores are those of the earth formulas between their
-        # axes. The mutual terms of Papadopoulos read the axes alone, so wires on the axes of
-        # the cores have the same. An axis 1 m deep is known within 1.1e-16 m, which is 1e-14 of
-        # the distance between two axes. Measured: 1.7e-15 for Zg and 1.0e-15 for Pg.
-        earth = (earth_impedance = :papadopoulos2010, earth_admittance = :papadopoulos2010)
-        cores = interior_result([design], [Placement(0, -1)],
-            [[:phase_a => 1, :phase_b => 2, :phase_c => 3]]; earth...)
-        wires = interior_result(
-            map([:a, :b, :c]) do name
-                metal = Terminal(name, Solid(name, Circular(1.0e-3), copper))
-                build(CableDesign, string(name), metal,
-                    Solid(:insulation, offset(metal, 1.0e-3), polymer))
-            end,
-            [Placement(c * cos(φ), -1 + c * sin(φ)) for φ in (0, 2π / 3, 4π / 3)],
-            [[:a => 1], [:b => 2], [:c => 3]]; earth...)
-        for j in 1:3, i in 1:(j - 1), k in 1:4
-            @test isapprox(cores.trace.Zg[i, j, k], wires.trace.Zg[i, j, k]; rtol = 1.0e-14)
-            @test isapprox(cores.trace.Pg[i, j, k], wires.trace.Pg[i, j, k]; rtol = 1.0e-14)
+        coefficient(material) = 1 / (2π * LineCableModels.ε₀ * material.eps_r)
+        P = coefficient(air) * log(11.0e-3 / (sqrt(3) * c)) +
+            coefficient(polymer) * log(14 / 11)
+        for (k, f) in enumerate((50.0, 1.0e3, 1.0e5, 1.0e6))
+            Z = im * f * LineCableModels.μ₀ * log(14.0e-3 / (sqrt(3) * c))
+            @test all(z -> isapprox(z, Z; rtol = 1.0e-12), result.trace.Zin[1, 2:3, k])
+            @test all(p -> isapprox(p, P; rtol = 1.0e-9), result.trace.Pin[1, 2:3, k])
         end
+        @test_throws "the body of the member cable:1:phase_a" interior_result(
+            [design], [Placement(0, -1)],
+            [[:phase_a => 1, :phase_b => 2, :phase_c => 3]]; order = 1)
+    end
+
+    # A three-core cable without metal around its cores, 1 m deep: cores of 2 mm radius, each in
+    # 1 mm of PVC, in a filler and a jacket of PVC of 8.8 mm radius. Up to be00c7e57 each core
+    # was alone in the earth. The capacitance to positive-sequence voltages was 686 pF/m, for
+    # 354.6 pF/m in a finite element solution, and the cable had two capacitances in a duct, one
+    # for each way to declare it there.
+    let
+        pvc = Material(:insulator, 1.0e14, 5.0)
+        round_cable = function (names)
+            wires = map(names, (0, 2π / 3, 4π / 3)) do name, φ
+                metal = Terminal(name, Solid(name, Circular(2.0e-3), copper))
+                resolve(Placement(3.5e-3 * cos(φ), 3.5e-3 * sin(φ)),
+                    Group(metal, Solid(Symbol(name, :_insulation), offset(metal, 1.0e-3), pvc)))
+            end
+            room = Enclosure(:filler, Circular(7.0e-3), pvc, collect(wires))
+            return Group(room, Solid(:jacket, offset(room, 1.8e-3), pvc))
+        end
+        names = (:a, :b, :c)
+        cable = round_cable(names)
+        design = build(CableDesign, "three_cores", cable)
+
+        # The finite element solution has 284.099 pF/m on the diagonal and -70.545 pF/m between
+        # two cores.
+        @testset "a cable without metal has the capacitance of its filler and its jacket" begin
+            result = interior_result([design], [Placement(0, -1)],
+                [[:a => 1, :b => 2, :c => 3]]; order = 10)
+            C = imag.(result.Y[:, :, 1]) ./ (2π * 50.0)
+            @test C[1, 1] ≈ 284.099e-12 rtol = 1.0e-4
+            @test C[1, 2] ≈ -70.545e-12 rtol = 1.0e-4
+        end
+
+        @testset "a cable without metal is the same in a duct as its part and as its layers" begin
+            wall(room) = Terminal(:pipe, Solid(:pipe, offset(room, 2.0e-3), steel))
+            around = Solid(:room, offset(cable, 1.2e-3), air)
+            room = Enclosure(:room, Circular(10.0e-3), air, [cable])
+            designs = [build(CableDesign, "layers", cable, around, wall(around)),
+                build(CableDesign, "part", room, wall(room))]
+            for order in (0, 10)
+                layers,
+                part = (interior_result([duct], [Placement(0, -1)],
+                            [[:a => 1, :b => 2, :c => 3, :pipe => 4]]; order)
+                for duct in designs)
+                @test layers.Z ≈ part.Z rtol = 1.0e-12
+                @test layers.Y ≈ part.Y rtol = 1.0e-12
+            end
+        end
+
+        # A cable of two three-core cables in one PVC sheath, whose filler is the PVC of their
+        # jackets. No surface bounds the two cables there, so the sheath has six cores. A user who
+        # enters the six cores gets the `Y` and the `Z` of one who enters the two cables.
+        @testset "two cables in a sheath of their own jackets are its six cores" begin
+            others = (:d, :e, :f)
+            wires(x, names) =
+                map(names, (0, 2π / 3, 4π / 3)) do name, φ
+                    metal = Terminal(name, Solid(name, Circular(2.0e-3), copper))
+                    resolve(Placement(x + 3.5e-3 * cos(φ), 3.5e-3 * sin(φ)),
+                        Group(metal, Solid(Symbol(name, :_insulation), offset(metal, 1.0e-3), pvc)))
+                end
+            pair = [resolve(Placement(-9.0e-3, 0.0), cable),
+                resolve(Placement(9.0e-3, 0.0), round_cable(others))]
+            cores = [wires(-9.0e-3, names)..., wires(9.0e-3, others)...]
+            connections = [[name => k for (k, name) in enumerate((names..., others...))]]
+            for order in (0, 10)
+                cables,
+                single = map((pair, cores)) do parts
+                    room = Enclosure(:room, Circular(19.0e-3), pvc, parts)
+                    sheathed = build(CableDesign, "sheathed", room,
+                        Solid(:sheath, offset(room, 2.0e-3), pvc))
+                    interior_result([sheathed], [Placement(0, -1)], connections; order)
+                end
+                @test cables.Z ≈ single.Z rtol = 1.0e-14
+                @test cables.Y ≈ single.Y rtol = 1.0e-14
+            end
+        end
+
+        # The currents of one cable induce in the cores of another, 20 mm away, what they would
+        # without the fillers and the jackets, because these do not change the magnetic field.
+        # With the currents of each cable on its axis, in place of its cores, these entries would
+        # be 2.6 % away from the finite element solution. Balanced currents would induce nothing.
+        @testset "the cores of two cables without metal couple from their own places" begin
+            others = (:d, :e, :f)
+            places = [Placement(-10.0e-3, -1.0), Placement(10.0e-3, -1.0)]
+            connections = [[:a => 1, :b => 2, :c => 3], [:d => 4, :e => 5, :f => 6]]
+            pair = [design, build(CableDesign, "others", round_cable(others))]
+            wires = [build(CableDesign, string(name),
+                         Terminal(name, Solid(name, Circular(2.0e-3), copper)),
+                         Solid(:insulation, offset(Circular(2.0e-3), 1.0e-3), pvc))
+                     for name in (names..., others...)]
+            apart = interior_result(wires,
+                [Placement(at.x + 3.5e-3 * cos(φ), at.y + 3.5e-3 * sin(φ))
+                 for at in places for φ in (0, 2π / 3, 4π / 3)],
+                [[name => k] for (k, name) in enumerate((names..., others...))])
+            for order in (0, 10)
+                result = interior_result(pair, places, connections; order)
+                @test result.Z[1:3, 4:6, :] ≈ apart.Z[1:3, 4:6, :] rtol = 1.0e-12
+            end
+        end
+
+        # The charges of a cable lie on its axis for the other cable, because its cores screen
+        # each other. With the charge of each core at its own place, as its current is for `Z`,
+        # the capacitance between the cores a and d of these two cables was 65 pF/m at order 0 in
+        # the duct, where no capacitance between two conductors is positive. In the air, that of
+        # the core a was 293 pF/m at order 12, for 199 pF/m in the converged solution of a wide
+        # duct. At the orders 1 to 4, the truncated series leaves up to 1.8 pF/m between two cores
+        # in the duct.
+        @testset "the charges of a cable without metal lie on its axis for the cable beside it" begin
+            others = round_cable((:d, :e, :f))
+            room = Enclosure(:room, Circular(20.0e-3), air,
+                [resolve(Placement(-9.5e-3, 0.0), cable),
+                    resolve(Placement(9.5e-3, 0.0), others)])
+            wall = Terminal(:pipe, Solid(:pipe, offset(room, 2.0e-3), steel))
+            connection = [:a => 1, :b => 2, :c => 3, :d => 4, :e => 5, :f => 6, :pipe => 7]
+            overhead = [Placement(-10.0e-3, 0.5), Placement(10.0e-3, 0.5)]
+            for order in (0, 12)
+                duct = interior_result(
+                    [build(CableDesign, "duct", room, wall)], [Placement(0, -1)], [connection]; order)
+                lines = interior_result(
+                    [design, build(CableDesign, "others", others)], overhead,
+                    [connection[1:3], connection[4:6]]; order)
+                for result in (duct, lines)
+                    C = imag.(result.Y[1:6, 1:6, 1]) ./ (2π * 50.0)
+                    @test all(C[i, j] < 0 for i in 1:6, j in 1:6 if i != j)
+                end
+                order == 12 &&
+                    @test imag(lines.Y[1, 1, 1]) / (2π * 50.0) ≈ 199.3e-12 rtol = 0.06
+            end
+        end
+    end
+
+    # A single-core cable with a screen, on the axis of a plastic duct filled with air. The air and
+    # the duct are entered as two layers around the cable, or the cable as a part of the duct.
+    # Neither has metal around the screen, so the screen is the outermost metal for the earth in
+    # both, and the two have one `Z` and one `Y`.
+    @testset "a screened cable is the same in a plastic duct as its part and as its layers" begin
+        metal = Terminal(:core, Solid(:core, Circular(8.0e-3), copper))
+        layer = Solid(:insulation, offset(metal, 5.0e-3), polymer)
+        shield = Terminal(:screen, Solid(:screen, offset(layer, 0.5e-3), copper))
+        cable = Group(metal, layer, shield, Solid(:jacket, offset(shield, 2.0e-3), polymer))
+        around = Solid(:room, offset(cable, 10.0e-3), air)
+        room = Enclosure(:room, Circular(25.5e-3), air, [cable])
+        layers = build(CableDesign, "layers", cable, around,
+            Solid(:duct, offset(around, 3.0e-3), polymer))
+        part = build(CableDesign, "part", room, Solid(:duct, offset(room, 3.0e-3), polymer))
+        for order in (0, 10)
+            a,
+            b = (interior_result([design], [Placement(0, -1)],
+                     [[:core => 1, :screen => 2]]; order) for design in (layers, part))
+            @test a.Z ≈ b.Z rtol = 1.0e-14
+            @test a.Y ≈ b.Y rtol = 1.0e-14
+        end
+    end
+
+    # Two flat cables of two cores lie on each other in a steel pipe. The circle around a flat
+    # jacket reaches into the other cable. The jackets change the electric field and not the
+    # magnetic one. The orders above 0 are refused for `Y` alone.
+    @testset "a jacket limits the orders of the potentials and not those of the impedances" begin
+        flat = function (names, y)
+            wires = map(names, (-3.5e-3, 3.5e-3)) do name, x
+                metal = Terminal(name, Solid(name, Circular(2.0e-3), copper))
+                resolve(Placement(x, 0.0),
+                    Group(metal, Solid(Symbol(name, :_insulation), offset(metal, 1.0e-3), paper)))
+            end
+            room = Enclosure(:filler, Rectangular(14.0e-3, 7.0e-3), polymer, collect(wires))
+            return Placement(0.0, y) => Group(room, Solid(:jacket, offset(room, 1.0e-3), polymer))
+        end
+        design = piped_design(
+            "flat", [flat((:a, :b), 5.0e-3), flat((:c, :d), -5.0e-3)], air,
+            steel, polymer)
+        connections = [[:a => 1, :b => 2, :c => 3, :d => 4, :pipe => 5]]
+        shunt(order) = interior_result(
+            [design], [Placement(0, -1)], connections; order = 10,
+            shunt = :series => (; order))
+        @test size(shunt(0).Z) == (5, 5, 4)
+        @test_throws "`order = 0` in the shunt formula computes them" shunt(10)
     end
 
     # A cable of two insulated wires in a sheath is a member of a pipe, beside a coaxial cable.
@@ -455,7 +642,7 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
             :w1 => 1, :w2 => 2, :sheath => 3, :b => 4, :b_screen => 5, :pipe => 6]
         @test_logs interior_result([nested], [Placement(0, -1)], [connections])
         result = @test_logs (:warn,
-            "the coaxial formulation computes the impedances and potentials above order 0 of the interior of cable:1:sheath as shielded by that conductor from the interior around it: the field that crosses that conductor is left out") interior_result(
+            "the coaxial formulation computes the impedances above order 0 of the interior of cable:1:sheath as shielded by that conductor from the interior around it: the field that crosses that conductor is left out") interior_result(
             [nested], [Placement(0, -1)], [connections]; order = 20)
         alone = interior_result([build(CableDesign, "alone", inner)], [Placement(0, -1)],
             [[:w1 => 1, :w2 => 2, :sheath => 3]]; order = 20)
@@ -494,15 +681,13 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
         tube = Group(filler(oil, Circular(8.0e-3)), wall...)
         place, at = Placement(12.0e-3, 5.0e-3), [Placement(0, -1)]
         shielded = (:warn,
-            "the coaxial formulation computes the impedances and potentials above order 0 of the interior of cable:1:inner_pipe as shielded by that conductor from the interior around it: the field that crosses that conductor is left out")
-        # Under a shunt of order 20 and impedances of order 0, the warning states that the
-        # formulation computes the potentials alone above order 0.
+            "the coaxial formulation computes the impedances above order 0 of the interior of cable:1:inner_pipe as shielded by that conductor from the interior around it: the field that crosses that conductor is left out")
+        # The electric field does not cross metal. A shunt of order 20 alone does not warn.
         system = build(CableSystem,
             [piped_design("nested", [place => inner], air, steel, polymer)], at;
             connections = [[:a => 1, :b => 2, :c => 3, :inner_pipe => 4, :pipe => 5]], id = "interior",
             line_length = 1.0)
-        @test_logs (:warn,
-            "the coaxial formulation computes the potentials above order 0 of the interior of cable:1:inner_pipe as shielded by that conductor from the interior around it: the field that crosses that conductor is left out") compute(
+        @test_logs compute(
             LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
                 frequencies = [50.0]),
             CoaxialFormulation(; shunt = :series => (order = 20,)))

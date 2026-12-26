@@ -155,19 +155,30 @@ terms of the dielectric layers are assembled into ``\mathbf B_j`` by the loop re
 ``\mathbf D_j`` is computed with the formula
 [`:series`](@ref LineCableModels.Engine.Shunt.Formula(::Val{:series})), by the series chain
 of the potential coefficients of the layers. ``\mathbf Z_{\mathrm{env}}`` and
-``\mathbf P_{\mathrm{env}}``, the matrices `Zg` and `Pg` by cable, are given by the
-earth-return formula, as described in [Earth return](earth.md).
+``\mathbf P_{\mathrm{env}}``, the matrices `Zg` and `Pg`, are given by the earth-return
+formula, as described in [Earth return](earth.md).
 
-A cable can contain cables in the bore of a conductor, such as three cores in a steel pipe.
-Each loop of the chain of the bore then includes the currents of these members, and the gap
-around each member contributes its own terms. At order 0 they are the logarithms of the distances between the axes.
-Above order 0, the image fields of each member and of the bore, induced by the field of the
-other currents around them, are included [Hoidalen2025](@cite). These image fields account for
-the proximity. The option `order` of the
-formulas is the highest order retained.
+A cable can contain cables, such as three cores in a steel pipe or in one jacket. Each loop of
+the chain around them then includes the currents of these members, and the gap around each
+member contributes its own terms. At order 0 they are the logarithms of the distances between
+the axes. Above order 0, the image fields of each member, of the bore and of the medium around
+the cable, induced by the field of the other currents, are included [Hoidalen2025](@cite). These
+image fields account for the proximity. The option `order` of the formulas is the highest order
+retained.
 
-The members of a cable that has no conductor around them are cables of their own, each with
-its own earth return. The filler and the covering around them are not included in ``\mathbf Y``.
+The air or the earth begins at the outer surface of each cable. Two conductors of one cable have
+the earth-return impedance and potential coefficient of that cable.
+
+A cable with metal around its cores acts on the others as one current and one charge on its
+axis. It has one row in `Zg` and one in `Pg`. A cable without that metal has one row in `Zg` for
+each core, because the magnetic field of the core passes the filler and the jacket. The impedance
+between the cores of two such cables is that between their own places. The cable has one row in
+`Pg`, with its charge on its axis, because the cores screen each other's electric field.
+
+Dielectrics of one relative permeability are one medium for the magnetic field. For the
+impedances, the cores of a cable without metal are then members of the pipe or of the sheath
+around that cable. The method [`magnetic`](@ref LineCableModels.DataModel.magnetic) returns
+these members.
 
 ```@meta
 CurrentModule = LineCableModels.Engine
@@ -175,10 +186,10 @@ CurrentModule = LineCableModels.Engine
 
 ```@docs
 impedance!(internal::InternalImpedance.Formula, insulation::InsulationImpedance.Formula, Zin::AbstractMatrix, state)
-assemble!(M::AbstractMatrix, conductor::F, dielectric::Union{InsulationImpedance.Formula, Shunt.Formula}, cable::CableData, proximity::Proximity, around::Complex, state) where {F}
+assemble!(M::AbstractMatrix, conductor::F, dielectric::Union{InsulationImpedance.Formula, Shunt.Formula}, cable::CableData, proximity::Proximity, state) where {F}
 Proximity
 evaluate!(proximity::Proximity)
-evaluate!(proximity::Proximity, conductor::F, dielectric, cable::CableData, around::Complex, state) where {F}
+assemble!(proximity::Proximity, conductor::F, dielectric, cable::CableData, around::Complex, state) where {F}
 across
 ```
 

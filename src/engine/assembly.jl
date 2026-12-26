@@ -36,26 +36,29 @@ the matrix ``L`` of
 The term leaves out the eddy currents of that field in solid metal and the flux along wires of
 magnetic metal.
 
-In a cable whose bore contains members, their loops are added, and each loop of its chain
-also includes the currents of the members. Inside such a loop, the conductors begin at the
-first conductor of the first member. Between the conductors of the members ``m`` and ``m'``,
-each with its members' conductors, the entries are increased by
+In a cable with members, their loops are added, and each loop of its chain also includes the
+currents of the members. Inside such a loop, the conductors begin at the first conductor of the
+first member. Between the conductors ``i`` and ``j`` of the members ``m`` and ``m'``, each with
+its members' conductors, the entries are increased by
 
 ```math
-z_{mm'} = z_\\mathrm{insulation}(d_{mm'}, c) + \\sum_l z_{\\mathrm{insulation}, l}
-    + z_{\\mathrm{inner}, \\beta} + \\frac{\\hat{z}_f}{2 \\pi} A_{mm'},
+z_{ij} = z_\\mathrm{insulation}(d_{ij}, c) + \\sum_l z_{\\mathrm{insulation}, l}
+    + z_{\\mathrm{inner}, \\beta} + A_{ij},
 ```
 
-where ``c`` is the outer radius of the filler, the region around the members, and ``\\hat{z}_f``
-its impedivity \\[Ω/m\\]. The radius ``d_{mm'}`` is the distance between the axes of two
-members, and ``d_{mm}`` is the outer radius of ``m``. The sum runs over the
-annuli between the filler and the bore ``\\beta``, whose inner surface impedance at order 0 is
-``z_{\\mathrm{inner}, \\beta}``.
+where ``c`` is the outer radius of the filler, the region around the members. The radius
+``d_{ij}`` is the distance between the axes of the members, or the outer radius of the member
+where ``m = m'``. The sum runs over the annuli outside the filler, out to the bore ``\\beta`` of a
+conductor of the cable. The inner surface impedance of that conductor at order 0 is
+``z_{\\mathrm{inner}, \\beta}``. In a cable without metal around its members, the sum runs out to
+the outer surface of the cable, and ``z_{\\mathrm{inner}, \\beta}`` is zero. The members are those
+of the data for the magnetic field, from
+[`magnetic`](@ref LineCableModels.DataModel.magnetic).
 
-The image matrix ``A`` contains the fields reflected by the members and the bore at the
-orders 1 to the option `order` of the insulation-impedance formula [Hoidalen2025](@cite). It
-is the value of the [`Proximity`](@ref) of the cable, computed by [`evaluate!`](@ref). At order
-0 it is zero.
+The image matrix ``A`` \\[Ω/m\\] contains the fields reflected by the members, the bore and the
+medium around the cable at the orders 1 to the option `order` of the insulation-impedance
+formula [Hoidalen2025](@cite). It is the value of the [`Proximity`](@ref) of the cable, computed
+by [`evaluate!`](@ref). At order 0 it is zero.
 
 # Arguments
 
@@ -74,7 +77,7 @@ function impedance!(internal::InternalImpedance.Formula,
     s = eltype(Zin)(im * (2 * π * state.f))
     Zin .= (s * μ₀ * π) .* buffers.solenoid
     return assemble!(
-        Zin, internal, insulation, input.data, buffers.proximity.Z, s * μ₀, state)
+        Zin, internal, insulation, input.magnetic, buffers.proximity.Z, state)
 end
 
 """
@@ -99,8 +102,8 @@ function potential!(shunt::Shunt.Formula{:series}, Pin::AbstractMatrix, state)
     # The surfaces of a conductor are at one potential.
     none = zero(eltype(Pin))
     conductor = Returns((inner = none, outer = none, transfer = none))
-    return assemble!(fill!(Pin, none), conductor, shunt, input.data, buffers.proximity.P,
-        eltype(Pin)(im * (2 * π * state.f)) * μ₀, state)
+    return assemble!(
+        fill!(Pin, none), conductor, shunt, input.data, buffers.proximity.P, state)
 end
 
 """
@@ -110,7 +113,8 @@ Add to `M` the terms of the tubes of `cable` and of its members: the impedances 
 the potential coefficients \\[m/F\\]. The field in a tube is that of the current or the charge
 of every conductor inside it, so the term of the tube is added to all their entries. The
 members of the cable are the first rows of `M`, in their order, and its own conductors follow
-from the inside out.
+from the inside out. For each cable of the system and each member with metal, the method then
+adds the image matrix of its interior.
 
 # Arguments
 
@@ -119,8 +123,7 @@ from the inside out.
   the potential coefficients.
 - `dielectric`: formula of a dielectric layer, the insulation impedance or the shunt.
 - `cable`: the cable or the system.
-- `proximity`: proximity effect in the filler of the cable.
-- `around`: impedivity of the medium around the cable \\[Ω/m\\].
+- `proximity`: proximity effect inside the cable.
 - `state`: computation at the frequency.
 
 # Returns
@@ -129,9 +132,9 @@ from the inside out.
 """
 function assemble!(M::AbstractMatrix, conductor::F,
         dielectric::Union{InsulationImpedance.Formula, Shunt.Formula}, cable::CableData,
-        proximity::Proximity, around::Complex, state) where {F}
+        proximity::Proximity, state) where {F}
     (; tubes, members) = cable
-    s = typeof(around)(im * (2 * π * state.f))
+    s = eltype(M)(im * (2 * π * state.f))
     i = size(M, 1)
     for (; r_in, r_ex, material) in Iterators.reverse(tubes)
         ŷ, ẑ = admittivity(state, material), s * (μ₀ * material.mu_r)
@@ -146,26 +149,36 @@ function assemble!(M::AbstractMatrix, conductor::F,
             @views M[1:i, 1:i] .+= dielectric(r_in, r_ex, ŷ, ẑ, s)
         end
     end
-    ẑ_f = isempty(tubes) ? around : s * (μ₀ * first(tubes).material.mu_r)
     k = 0
     for (member, inside) in zip(members, proximity.members)
-        own = (k + 1):(k += length(member))
-        assemble!(view(M, own, own), conductor, dielectric, member, inside, ẑ_f, state)
+        rows = (k + 1):(k += length(member))
+        own = view(M, rows, rows)
+        assemble!(own, conductor, dielectric, member, inside, state)
+        # The faces inside a member without metal are among those of the cable around it.
+        isempty(tubes) || hasconductor(member) || continue
+        # A cable of the system lies in the air or in the equivalent earth.
+        ŷ, ẑ = if isempty(tubes)
+            (; input, media) = state
+            medium = media[min(input.cables[input.cable[k]].earth_layer, 2)]
+            medium.ŷ, medium.ẑ
+        else
+            (; material) = first(tubes)
+            admittivity(state, material), s * (μ₀ * material.mu_r)
+        end
+        own .+= evaluate!(assemble!(
+            inside, conductor, dielectric, member, dielectric(1, ŷ, ẑ, s), state))
     end
     (isempty(tubes) || isempty(members)) && return M
-    # The gap between each pair of members and the bore, and the fields that the bodies reflect.
-    A = evaluate!(proximity, conductor, dielectric, cable, around, state)
-    ŷ_f = admittivity(state, first(tubes).material)
-    z = dielectric(1, ŷ_f, ẑ_f, s)
+    # The gap between each pair of members and the bore.
+    (; r_ex, material) = first(tubes)
+    ŷ, ẑ = admittivity(state, material), s * (μ₀ * material.mu_r)
     l = 0
     for (κ, source) in enumerate(members)
         columns = (l + 1):(l += length(source))
         k = 0
         for (β, member) in enumerate(members)
             rows = (k + 1):(k += length(member))
-            @views M[rows, columns] .+= z * A[β, κ] +
-                                        dielectric(
-                proximity.d[β, κ], first(tubes).r_ex, ŷ_f, ẑ_f, s)
+            @views M[rows, columns] .+= dielectric(proximity.d[β, κ], r_ex, ŷ, ẑ, s)
         end
     end
     return M
@@ -195,6 +208,49 @@ the slot `earth_impedance` for the media of each pair. The recipe alone writes t
 function impedance!(formulation::CoaxialFormulation, Zg::AbstractMatrix, buffers,
         cables, sample, s)
     return assemble!(Zg, formulation.earth_impedance, Val(:Z), buffers, cables, sample, s)
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Write into `Zg` the earth-return impedances of the outermost metals. The metals of one cable
+have the impedance of the cable from its outer surface, because `Zin` contains the layers inside
+the cable. The metals of different cables have the impedance between their own places, because the
+magnetic field passes a cable without metal around its members.
+
+# Arguments
+
+- `formulation`: coaxial formulation with its earth-return formulas.
+- `Zg`: destination matrix, one row and one column per metal \\[Ω/m\\].
+- `buffers`: preallocated computation arrays, with those for the metals in `metals`.
+- `input`: numerical input of [`init`](@ref).
+- `sample`: the frequency `f` \\[Hz\\] and the `media` of the point of the evaluation, with
+  its longitudinal wavenumber `Γ` \\[1/m\\] and its transverse wavenumbers `κ` \\[1/m\\].
+- `s`: complex frequency, `j 2π f`, in \\[1/s\\].
+
+# Returns
+
+- `Zg`, its entries in \\[Ω/m\\].
+"""
+function impedance!(formulation::CoaxialFormulation, Zg::AbstractMatrix, buffers,
+        input::NamedTuple, sample, s)
+    (; cables, metals, rows) = input
+    metals === cables && return impedance!(formulation, Zg, buffers, cables, sample, s)
+    slot = formulation.earth_impedance
+    for (l, sources) in pairs(rows), (k, targets) in pairs(rows)
+
+        if k == l
+            Zg[targets, sources] .= earth_return(
+                slot, Val(:Z), k, k, buffers, cables, sample, s)
+        else
+            for j in sources, i in targets
+
+                Zg[i, j] = earth_return(
+                    slot, Val(:Z), i, j, buffers.metals, metals, sample, s)
+            end
+        end
+    end
+    return Zg
 end
 
 """
@@ -253,17 +309,23 @@ medium of its cable is applied.
 """
 function assemble!(M::AbstractMatrix, slot, quantity::Val, buffers, cables,
         sample, s)
-    (; air, earth, mixed) = slot
     for j in eachindex(cables), i in eachindex(cables)
 
-        above_i, above_j = cables[i].earth_layer == 1, cables[j].earth_layer == 1
-        M[i, j] = if above_i && above_j
-            air(quantity, i, j, buffers, cables, sample, s)
-        elseif !above_i && !above_j
-            earth(quantity, i, j, buffers, cables, sample, s)
-        else
-            mixed(quantity, i, j, buffers, cables, sample, s)
-        end
+        M[i, j] = earth_return(slot, quantity, i, j, buffers, cables, sample, s)
     end
     return M
+end
+
+# The earth-return term of the target `i` and the source `j`, by the formula of the slot for the
+# media of the two.
+function earth_return(slot, quantity::Val, i, j, buffers, cables, sample, s)
+    (; air, earth, mixed) = slot
+    above_i, above_j = cables[i].earth_layer == 1, cables[j].earth_layer == 1
+    return if above_i && above_j
+        air(quantity, i, j, buffers, cables, sample, s)
+    elseif !above_i && !above_j
+        earth(quantity, i, j, buffers, cables, sample, s)
+    else
+        mixed(quantity, i, j, buffers, cables, sample, s)
+    end
 end

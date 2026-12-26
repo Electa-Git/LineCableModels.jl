@@ -108,8 +108,7 @@ formulation.
 
 - `formulation`: formulas and reduction controls.
 - `problem`: line-parameters problem.
-- `input`: numerical input, with the [`CableData`](@ref) of the system in `data`, the
-  `cables` as the earth formulas take them, and the `cable` of each conductor.
+- `input`: numerical input of [`init`](@ref).
 
 # Returns
 
@@ -118,8 +117,9 @@ formulation.
 - The same tuple contains `proximity`, the [`Proximity`](@ref) of the system in `Z`, at the
   order of the insulation impedance, and in `P`, at the order of the shunt.
 - The same tuple contains `Zin`, `Zg` \\[Ω/m\\], `Pin`, `Pg` \\[m/F\\], the reductions
-  `bundle` and `kron` with the arrays of the inversions after them, and formula-specific
-  arrays.
+  `bundle` and `kron` with the arrays of the inversions after them, and the arrays of the
+  earth formulas for the `cables`. The arrays of these formulas for the `metals` are in
+  `metals`, the same arrays where the two lists are one.
 - The same tuple contains `Z` \\[Ω/m\\] and `P` \\[m/F\\], the conductor matrices before the
   reductions.
 - The same tuple contains `M` \\[Ω/m\\] and `∂M` \\[Ω\\], the modal matrix of the kept
@@ -136,7 +136,7 @@ These terms are read by the formulas, and every other term is derived within eac
 | Term | Where it is read | When it is computed |
 | --- | --- | --- |
 | `s` | the argument | the loop |
-| geometry and layer map | `cables[i]`, with `x`, `y`, `radius` and `earth_layer`, and `data`, the [`CableData`](@ref) of the system | once, in `init` |
+| geometry and layer map | `cables[i]`, the cables for the potential coefficients and the metals for the impedances, with `x`, `y`, `radius` and `earth_layer`, and `data`, the [`CableData`](@ref) of the system | once, in `init` |
 | `ŷ`, the admittivity of a tube by the law of its material, and `ẑ = s μ₀ μ_r`, its impedivity | the arguments of the formulas of the interior | per frequency and tube, by [`assemble!`](@ref) |
 | media, as described by the law and reduced by the model | `sample.media[t]`, a [`Medium`](@ref) with `rho`, `eps_r`, `mu_r` | per frequency, by the model of the slot `equivalent_earth` |
 | `ŷ_t = 1/ρ_t + s ε₀ ε_r,t`, the admittivity of medium `t`, `ẑ_t = s μ₀ μ_r,t`, its impedivity, and `γ_t² = ẑ_t ŷ_t` | `sample.media[t].ŷ`, `sample.media[t].ẑ`, `sample.media[t].γ²` | with the medium |
@@ -146,18 +146,19 @@ These terms are read by the formulas, and every other term is derived within eac
 function initialize_buffers(
         formulation::CoaxialFormulation, problem::LineParametersProblem{T},
         input::NamedTuple) where {T <: Real}
-    (; data, cables) = input
+    (; data, magnetic, cables, metals) = input
     (; insulation_impedance, shunt) = formulation
-    n, c = length(data), length(cables)
+    n, c, l = length(data), length(cables), length(metals)
     reductions = initialize_buffers(T, problem.system, formulation.options)
     m = length(reductions.kron.kept)
     base = merge(
         (; solenoid = solenoid_correction(data),
-            proximity = (Z = Proximity{T}(data, insulation_impedance.options.order),
+            proximity = (
+                Z = Proximity{T}(magnetic, insulation_impedance.options.order),
                 P = Proximity{T}(data, shunt.options.order)),
             Zin = Matrix{Complex{T}}(undef, n, n),
             Pin = Matrix{Complex{T}}(undef, n, n),
-            Zg = Matrix{Complex{T}}(undef, c, c),
+            Zg = Matrix{Complex{T}}(undef, l, l),
             Pg = Matrix{Complex{T}}(undef, c, c),
             Z = Matrix{Complex{T}}(undef, n, n),
             P = Matrix{Complex{T}}(undef, n, n),
@@ -166,9 +167,11 @@ function initialize_buffers(
             Y = Matrix{Complex{T}}(undef, m, m),
             Mg = Matrix{Complex{T}}(undef, c, c)),
         reductions)
-    return foldl(
-        (buffers, formula) -> initialize_buffers(formula, cables, buffers),
-        formulation.formulas; init = base)
+    arrays(list) = foldl(
+        (buffers, formula) -> initialize_buffers(formula, list, buffers),
+        formulation.formulas; init = (;))
+    own = arrays(cables)
+    return merge(base, own, (; metals = metals === cables ? own : arrays(metals)))
 end
 
 """
@@ -330,10 +333,10 @@ function step!(state::Computation{<:CoaxialFormulation{Tuple{}}, T}) where {T <:
         copyto!(view(trace.Zg,:,:,k), Zg)
         copyto!(view(trace.Pg,:,:,k), Pg)
         # The conductor matrices before the reductions, which overwrite them in the buffers.
-        (; cable) = input
+        (; cable, metal) = input
         for j in eachindex(cable), i in eachindex(cable)
 
-            trace.Z[i, j, k] = Zin[i, j] + Zg[cable[i], cable[j]]
+            trace.Z[i, j, k] = Zin[i, j] + Zg[metal[i], metal[j]]
             trace.P[i, j, k] = Pin[i, j] + Pg[cable[i], cable[j]]
         end
     end
@@ -357,12 +360,12 @@ Write the constants of each formula at the sample into its block, and write the 
 matrices. The conductor matrices are their sums with the matrices inside the cables,
 
 ```math
-Z_{ij} = Z_{\\mathrm{in}, ij} + Z_{g, c_i c_j}, \\qquad
+Z_{ij} = Z_{\\mathrm{in}, ij} + Z_{g, m_i m_j}, \\qquad
 P_{ij} = P_{\\mathrm{in}, ij} + P_{g, c_i c_j},
 ```
 
-where ``c_i`` is the cable of conductor ``i``. Apply the bundle and Kron reductions. The
-admittance is
+where ``m_i`` is the outermost metal around conductor ``i`` and ``c_i`` its cable. Apply the
+bundle and Kron reductions. The admittance is
 
 ```math
 Y = s P_{\\mathrm{r}}^{-1},
@@ -397,13 +400,14 @@ function (state::Computation{<:CoaxialFormulation, T})(Z::AbstractMatrix{Complex
     κ = sample.κ === () ? map(medium -> sqrt(medium.γ² - Γ^2), media) : sample.κ
     sample = merge(sample, (; κ))
     s = Complex{T}(im * (2 * π * sample.f))
-    (; cables, cable) = input
+    (; cables, cable, metals, metal) = input
     evaluate!(formulation, buffers, cables, sample, s)
-    impedance!(formulation, Zg, buffers, cables, sample, s)
+    metals === cables || evaluate!(formulation, buffers.metals, metals, sample, s)
+    impedance!(formulation, Zg, buffers, input, sample, s)
     potential!(formulation, Pg, buffers, cables, sample, s)
     for j in eachindex(cable), i in eachindex(cable)
 
-        buffers.Z[i, j] = Zin[i, j] + Zg[cable[i], cable[j]]
+        buffers.Z[i, j] = Zin[i, j] + Zg[metal[i], metal[j]]
         buffers.P[i, j] = Pin[i, j] + Pg[cable[i], cable[j]]
     end
     # The reduced matrix is a view of the reduction, so Z is copied before P reduces.
@@ -425,6 +429,12 @@ Validate the problem for the coaxial formulation and its formulas, and return it
 before the first frequency, with its numerical input, its buffers and the destinations of its
 record. Before it, warn once for each quantity whose values in the computation lie outside
 the [`domain`](@ref) of a formula of the formulation.
+
+The numerical input has the [`CableData`](@ref) of the system in `data`. In `cables` and
+`metals` it has the circles that the earth formulas take: each cable of the system for the
+potential coefficients, and each outermost metal for the impedances. The outermost metal is the
+cable itself where it has metal around its members, and each member where it has none. `cable`
+and `metal` are the indices of the two for each conductor.
 
 # Arguments
 
@@ -448,21 +458,31 @@ function init(problem::LineParametersProblem, formulation::CoaxialFormulation,
     T = typeof(problem.temperature)
     data = CableData(problem.system)
     data isa CableData{T} || (data = map(Base.Fix1(convert, T), data))
-    # The cables as the earth formulas take them: the circle of each, the layer of the earth
-    # at its center, 1 for the air. `cable` is the cable of each conductor.
+    field = magnetic(data)
+    # The circles that the earth formulas take, each with the layer of the earth at its center,
+    # 1 for the air.
     depths = cumsum([layer.thickness for layer in Base.tail(problem.earth.layers)])
-    cables = map(data.members) do member
+    function circle(member)
         x, y = reim(centroid(member))
         return (; x, y, radius = last(member.tubes).r_ex,
             earth_layer = y > 0 ? 1 : 1 + searchsortedfirst(depths, -y))
     end
-    ends = cumsum(Int[length(member) for member in data.members])
-    cable = [searchsortedfirst(ends, i) for i in 1:length(data)]
-    input = (; data, cables, cable)
+    # The outermost metals of each cable: the cable, or its members where it has no metal around
+    # them.
+    outermost = [hasconductor(cable) ? [cable] : cable.members for cable in field.members]
+    cables = map(circle, data.members)
+    metals = all(hasconductor, field.members) ? cables :
+             map(circle, reduce(vcat, outermost))
+    owner(list) = [k for (k, member) in pairs(list) for _ in 1:length(member)]
+    cable, metal = owner(field.members), owner(reduce(vcat, outermost))
+    # The rows of the metals of each cable.
+    ends = cumsum(length.(outermost))
+    rows = [(stop - length(list) + 1):stop for (stop, list) in zip(ends, outermost)]
+    input = (; data, magnetic = field, cables, cable, metals, metal, rows)
     validate(cables, formulation)
     validate(merge(domain(problem, formulation.options), domain(input, problem)), formulation)
     buffers = initialize_buffers(formulation, problem, input)
-    validate(data, formulation, problem)
+    validate(input, formulation, problem)
     media = [formulation.equivalent_earth(problem.earth, formulation.earth_properties, f)
              for f in problem.frequencies]
     validate(media, formulation.equivalent_earth, problem.frequencies)
@@ -508,8 +528,7 @@ earth return, or six empty arrays.
 # Arguments
 
 - `problem`: cable system, earth, temperature, and frequencies.
-- `input`: numerical input, with the [`CableData`](@ref) of the system in `data`, the
-  `cables` as the earth formulas take them, and the `cable` of each conductor.
+- `input`: numerical input of [`init`](@ref).
 - `formulation`: coaxial formulas and formulation controls, without modes.
 - `buffers`: preallocated material, matrix, and formula arrays.
 - `options`: backend controls. With the option `trace` set to `true`, the intermediate
@@ -522,12 +541,12 @@ earth return, or six empty arrays.
 function Computation(problem::LineParametersProblem{T}, input::NamedTuple,
         formulation::CoaxialFormulation{Tuple{}}, buffers,
         options::ComputationOptions{LCMBackend}) where {T <: Real}
-    n, c = length(input.data), length(input.cables)
+    n, c, l = length(input.data), length(input.cables), length(input.metals)
     m = length(buffers.kron.kept)
     nf = length(problem.frequencies)
     Z = Array{Complex{T}, 3}(undef, m, m, nf)
     Y = Array{Complex{T}, 3}(undef, m, m, nf)
-    sizes = options.trace ? (n, n, n, n, c, c) : (0, 0, 0, 0, 0, 0)
+    sizes = options.trace ? (n, n, n, n, l, c) : (0, 0, 0, 0, 0, 0)
     trace = NamedTuple{(:Z, :P, :Zin, :Pin, :Zg, :Pg)}(map(
         order -> Array{Complex{T}, 3}(undef, order, order, options.trace ? nf : 0), sizes))
     return Computation(

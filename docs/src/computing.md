@@ -101,9 +101,11 @@ CoaxialFormulation(internal_impedance = :schelkunoff1934 => (order = 20,),
 ```
 
 The formula `:wedepohl1973` is limited to order 0 and has no option `order`. The harmonic
-orders apply to the interior of a bore alone. Between separate cables, such as three single
-cores in trefoil, each cable is represented in the earth formulas by a current on its axis,
-and the proximity effect between the cables is omitted at every order.
+orders apply to the interior of a cable alone. The earth-return impedances have the current of
+each outermost metal on its axis: the screen of a single-core cable, or each core of a
+three-core cable without metal around the cores. The earth-return potential coefficients have
+the charge of each cable on its axis. The proximity effect between separate cables, such as
+three single cores in trefoil, is omitted at every order.
 
 The current and the charge of each conductor are then symmetric about its axis. Their crowding
 toward the other conductors and toward the earth is computed by the finite-element formulation.
@@ -168,7 +170,8 @@ the following steps:
 3. Computation of the potential coefficients inside the cables, `Pin`, by the series
    combination of their layers.
 4. Computation of the earth-return impedance `Zg` and potential coefficients `Pg` of the
-   cables, from their outer surfaces.
+   cables, from their outer surfaces. Between two cables, `Zg` is computed for their outermost
+   metals.
 5. Addition of the entries of `Zg` and `Pg` for each pair of cables, including each cable
    with itself, to every pair of their conductors.
 6. Bundle and Kron reductions of the impedance and potential matrices.
@@ -200,8 +203,8 @@ terminals joined with `+`.
 With `trace = true`, the trace contains six arrays, each with one slice per frequency. `Z`
 in Ω/m and `P` in m/F are the matrices per conductor before the bundle and Kron reductions.
 `Zin` in Ω/m and `Pin` in m/F are the matrices inside the cables, per conductor. `Zg` in Ω/m
-and `Pg` in m/F are the matrices of the earth return, per cable. [`GmshBackend`](@ref) stores
-`Z` and `P` alone. With `trace = false`, the six arrays are empty.
+and `Pg` in m/F are the matrices of the earth return, per cable. For a cable without metal
+around its cores, `Zg` has one row per core. [`GmshBackend`](@ref) stores `Z` and `P` alone. With `trace = false`, the six arrays are empty.
 
 With a formula in the slot `modes`, the result is a [`PropagationParameters`](@ref) object,
 the description of the line by its modes:

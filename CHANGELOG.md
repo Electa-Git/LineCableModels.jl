@@ -83,6 +83,16 @@ meets. The version numbers follow [Semantic Versioning](https://semver.org/spec/
   relative permeability of the insulation around the conductor was changed instead, by the sum
   of the turns of all courses. The `Z` of the nine reference cables with laid wires changes by
   1.9 % to 7.6 % of its largest diagonal entry at 10 MHz, and by 0.6 % to 2.4 % at 50 Hz.
+- In the coaxial formulation, a cable without metal around its cores, such as a three-core
+  low-voltage cable, has its filler and its jacket in `Y`. The option `order` applies between
+  its cores. In 0.1.1 each core lay alone in the earth, in the air or in the fill of the pipe
+  around the cable. The positive-sequence capacitance of three cores of 2 mm radius in a PVC
+  cable of 8.8 mm radius in the earth was 686 pF/m. It is now 355 pF/m at order 10, as in the
+  FEM backend, and 251 pF/m at order 0, the default. The earth begins at the outer surface of
+  the cable, which changes `Z` at order 0 by 3e-7 of its largest entry at 50 Hz and by 8e-5 at
+  1 MHz. In the trace, `Zg` has one row for each core of such a cable and `Pg` one row for the
+  cable. Sector cores in such a cable are computed at order 0 alone, as in a cable with a screen
+  around them. Above it, an `ArgumentError` names the two cores.
 - The FEM backend computes a cable that touches the ground surface, with a film of 1e-3 of its
   radius between them. In 0.1.1 it threw `DomainError`.
 - In the FEM backend, the cross-section of a region alone determines its size `h`: that of the

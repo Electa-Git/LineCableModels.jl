@@ -32,7 +32,8 @@ struct LineParameters{T <: Real, F <: AbstractFormulation, N <: NamedTuple}
 
     - `Z` \\[Ω/m\\] and `P` \\[m/F\\]: by conductor, before the bundle and Kron reductions.
     - `Zin` \\[Ω/m\\] and `Pin` \\[m/F\\]: inside the cables, by conductor.
-    - `Zg` \\[Ω/m\\] and `Pg` \\[m/F\\]: of the earth return, by cable.
+    - `Zg` \\[Ω/m\\] and `Pg` \\[m/F\\]: of the earth return, by cable. For a cable without metal
+      around its members, `Zg` has one row per member.
 
     [`GmshBackend`](@ref) records `Z` and `P`, and its other four arrays are empty.
     """

@@ -356,10 +356,13 @@ helix is common to the cores, and its axial field links them. The field is zero 
 currents sum to zero.
 
 A cable can contain other cables, such as three cores in a steel pipe. Each part of an
-[`Enclosure`](@ref) that has a conductor of its own is then reduced to a `CableData` of its own, about the centroid of its first
-conductor. These data are the `members` of the cable around them, and the first tube of that
-cable is the filler around the members. The members and the regions of a part without a
-conductor of its own, such as three cores in one jacket, belong to the cable around it. In the
+[`Enclosure`](@ref) that has a conductor is then reduced to a `CableData` of its own, about the
+centroid of its first conductor. A part whose conductors are those of its own members, such as
+three cores in one jacket, lies about the centroid of its outermost region. These data are the
+`members` of the cable around them, and the first tube of that cable is the filler around the
+members. The regions of a part without a conductor belong to the cable around it. So do the
+regions and the members of a part whose filler and layers all have the material of the fill of
+the enclosure, because no surface bounds that part. In the
 coaxial formulation, each member is represented about its own axis inside the filler. In the
 finite element model, each region is represented as declared.
 

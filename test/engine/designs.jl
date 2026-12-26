@@ -1,3 +1,4 @@
+using LinearAlgebra: Diagonal
 using LineCableModels: resolve
 
 @testset "Cable data of designs" begin
@@ -451,7 +452,7 @@ using LineCableModels: resolve
         problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
             frequencies = [50.0, 1.0e4])
         @test size(compute(problem, CoaxialFormulation()).Z) == (4, 4, 2)
-        @test_throws "the expansions about their axes diverge above order 0; `order = 0` in the insulation-impedance formula and in the shunt formula computes them" compute(
+        @test_throws "the expansions about their axes diverge above order 0; `order = 0` in the shunt formula computes them" compute(
             problem, CoaxialFormulation(shunt = :series => (order = 1,)))
     end
 
@@ -792,15 +793,15 @@ using LineCableModels: resolve
         @test binder == polymer
     end
 
-    # Construction 18: a three-core cable without a metallic layer inside a steel duct. The
-    # cable is a member of the duct's group, off the duct's axis and then on it. It has no
-    # terminal, so its cores are members of the duct's group at their own centers. Its fill
-    # and jacket join the duct's filler. The filler weighs the air, 102π mm², and the jacket,
-    # 15π mm², equal to the bit on Julia 1.12.7.
+    # Construction 18: a three-core cable without a metallic layer inside a steel duct, off the
+    # duct's axis and then on it. The cable is one member of the duct, and its cores are its own
+    # members. Its fill and its jacket are its own tubes, and the duct's filler is the air alone.
+    # Up to be00c7e57 the cores were members of the duct, and the jacket was mixed into the air
+    # of the duct. The capacitance of the same cable then depended on how it was declared.
     #
     # The same cable on the duct's axis, declared as the layers of one group, has its fill as
     # the filler. Its jacket and the duct's fill are then annuli outside the filler.
-    @testset "a sub-cable with no conductor of its own gives its members and regions to its container" begin
+    @testset "a cable with no conductor of its own is a member of its container" begin
         d = 2 * 3.0e-3 / sqrt(3)
         angles = (π / 2, 7π / 6, 11π / 6)
         wire = Terminal(:core, Solid(:core, Circular(2.0e-3), copper))
@@ -814,13 +815,17 @@ using LineCableModels: resolve
             wall = Terminal(:duct, Solid(:duct, offset(room, 2.0e-3), steel))
             input = CableData(build(CableDesign, "duct", room, wall,
                 Solid(:coating, offset(wall, 1.0e-3), polymer)))
-            @test length.(input.members) == [1, 1, 1]
-            @test [centroid(member) for member in input.members] ≈
+            inside = only(input.members)
+            @test centroid(inside) ≈ x atol = 1e-15
+            @test length.(inside.members) == [1, 1, 1]
+            @test [centroid(member) for member in inside.members] ≈
                   [x + d * cis(θ) for θ in angles] rtol = 1e-12
+            @test [getproperty.(inside.tubes, :r_in) getproperty.(inside.tubes, :r_ex)] ≈
+                  [0 7.0e-3; 7.0e-3 8.0e-3] rtol = 1e-12
+            @test getproperty.(inside.tubes, :material) == [air, polymer]
             filler = first(input.tubes)
             @test [filler.r_in, filler.r_ex] ≈ [0, 12.0e-3] rtol = 1e-12
-            @test filler.material.eps_r ≈
-                  (102 * air.eps_r + 15 * polymer.eps_r) / 117 rtol = 1e-14
+            @test filler.material == air
         end
         room = Solid(:duct_fill, offset(cable, 4.0e-3), air)
         wall = Terminal(:duct, Solid(:duct, offset(room, 2.0e-3), steel))
@@ -833,7 +838,8 @@ using LineCableModels: resolve
               [air.eps_r, polymer.eps_r, air.eps_r] rtol = 1e-14
     end
 
-    # A sub-cable before a core gives the pipe's members in conductor order.
+    # A sub-cable before a core gives the pipe's members in conductor order. The fill and the
+    # jacket of the sub-cable are of the pipe's own air, so no surface bounds it.
     @testset "a sub-cable before a core gives its container members in conductor order" begin
         pair = [Group(Terminal(name, Solid(name, Circular(1.5e-3), copper)),
                     Solid(Symbol(name, :_insulation),
@@ -917,7 +923,13 @@ using LineCableModels: resolve
     # around them. The flexible cable has three phase cores that touch each other and three
     # earth cores in the gaps between them. The second cable has six cores around a pilot
     # wire. The control cable has 8 and 16 cores in two layers.
-    @testset "the cores of one jacket compute as cables of their own at their places" begin
+    #
+    # The insulation, the filler and the jacket are one lossless polymer of the permeability of
+    # vacuum. The impedances and the potential coefficients have the logarithms of the same
+    # distances, out to the outer radius of the cable. The earth begins at that radius. `Z` differs
+    # from that of the cores laid alone in the earth by up to 1.8e-5 at 10 kHz. Up to be00c7e57 the
+    # polymer of the filler and of the jacket was missing from `Y`.
+    @testset "the cores of one jacket have the medium of the jacket and its surface in the earth" begin
         pvc = Material(:insulator, 1.0e13, 4.0)
         # Each kind of core is its wire and the insulation around it. A member is the wire
         # under the name of its terminal, with that insulation, at its place.
@@ -965,17 +977,37 @@ using LineCableModels: resolve
                 return compute(
                     LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
                         frequencies = [50.0, 1.0e4]),
-                    CoaxialFormulation())
+                    CoaxialFormulation(); trace = true)
             end
             @test size(first(results).Z) == (length(names), length(names), 2)
-            @test first(results).Z ≈ last(results).Z rtol = 1e-12
-            @test first(results).Y ≈ last(results).Y rtol = 1e-12
+            @test first(results).Z ≈ last(results).Z rtol = 1e-4
+            places = first.(members)
+            wires = [far(first(member.parts).part.shape) for (place, member) in members]
+            r = [i == j ? wires[i] :
+                 hypot(places[i].x - places[j].x, places[i].y - places[j].y)
+                 for i in eachindex(members), j in eachindex(members)]
+            (; Y, trace) = first(results)
+            # The term of a core laid alone ends at the radius of its insulation.
+            layers = [log(far(last(member.parts).shape) / a)
+                      for ((place, member), a) in zip(members, wires)]
+            for (k, f) in enumerate((50.0, 1.0e4))
+                L = log.((container + 1.5e-3) ./ r)
+                P = L ./ (2π * LineCableModels.ε₀ * 4.0)
+                @test 2im * π * f * inv(Y[:, :, k]) ≈ P .+ only(trace.Pg[:, :, k]) rtol = 1e-9
+                Z = im * f * LineCableModels.μ₀ .* (L .- Diagonal(layers))
+                @test trace.Zin[:, :, k] ≈
+                      Diagonal(last(results).trace.Zin[:, :, k]) .+ Z rtol = 1e-12
+                @test allequal(trace.Zg[:, :, k])
+            end
         end
     end
 
-    # A rectangular duct of 60 mm by 30 mm contains three insulated cores side by side. With
-    # a wall of polymer, or with none, no conductor surrounds the cores, and they compute as
-    # cables of their own at their places.
+    # A rectangular duct of 60 mm by 30 mm contains three insulated cores side by side. Where
+    # the wall is of polymer, or there is none, the cores have no conductor around them. Their
+    # potential coefficients are those of the insulation, of the air out to the radius of
+    # Ametani's cylinder and of the wall, and that of the duct in the earth. Their `Z` differs from
+    # that of cores laid alone in the earth at their places by 2.2e-6 at 10 kHz, because the earth
+    # begins outside the duct.
     #
     # A wall of aluminum makes the duct a pipe. Its filler ends at the outer radius of
     # Ametani's cylinder of the rectangle, which is 180 mm / 2π. The tube of the wall begins
@@ -1034,11 +1066,18 @@ using LineCableModels: resolve
             return compute(
                 LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
                     frequencies = [50.0, 1.0e4]),
-                CoaxialFormulation())
+                CoaxialFormulation(); trace = true)
         end
-        for result in (walled, bare)
-            @test result.Z ≈ cables.Z rtol = 1e-12
-            @test result.Y ≈ cables.Y rtol = 1e-12
+        for (result, wall) in ((walled, t), (bare, 0.0))
+            @test result.Z ≈ cables.Z rtol = 1e-5
+            r = [i == j ? 8.0e-3 : 18.0e-3 * abs(i - j) for i in 1:3, j in 1:3]
+            p(material) = 1 / (2π * LineCableModels.ε₀ * material.eps_r)
+            P = p(polymer) * log(8 / 5) .* (r .== 8.0e-3) .+ p(air) .* log.(c ./ r) .+
+                p(polymer) * log((c + wall) / c)
+            for (k, f) in enumerate((50.0, 1.0e4))
+                @test 2im * π * f * inv(result.Y[:, :, k]) ≈
+                      P .+ only(result.trace.Pg[:, :, k]) rtol = 1e-9
+            end
         end
         @test size(piped.Z) == (4, 4, 2)
         @test piped.Z ≈ expected.Z rtol = 1e-12

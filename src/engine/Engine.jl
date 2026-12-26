@@ -20,7 +20,7 @@ using ..Materials: Material
 using ..Earth: EarthLayer, EarthModel
 using ..BaseGeometry: Placement, far, istangent, centroid
 using ..DataModel: CableSystem, Circular, CableData, CONDUCTOR, regions, terminals,
-                   boundary, solenoid_correction
+                   boundary, solenoid_correction, magnetic, hasconductor
 using FastLapackInterface: EigenWs
 using IntervalSets: ClosedInterval, Interval, OpenInterval
 using LinearAlgebra: BlasFloat, BlasInt, Diagonal, Eigen, I, LAPACK, LU,
@@ -175,7 +175,7 @@ function potential! end
 """
     evaluate!(formula, buffers, cables, sample, s)
     evaluate!(reduction, M)
-    evaluate!(proximity, …)
+    evaluate!(proximity)
 
 Compute the value of an operation or of a formula's constants, and write it into the arrays
 allocated for it. A [`BundleReduction`](@ref) or a [`KronReduction`](@ref) writes the reduced

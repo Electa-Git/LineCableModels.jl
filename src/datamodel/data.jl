@@ -63,9 +63,10 @@ $(TYPEDSIGNATURES)
 
 Reduce a cable design to its [`CableData`](@ref), in one walk of its parts, from the
 inside out. Each part of an [`Enclosure`](@ref) that has a conductor is a member, a cable about
-the centroid of its first conductor. A part without a conductor is no member: its regions
-and its own members belong to the cable around it. The overlength of a region on a helix
-multiplies its resistivity.
+the centroid of its first conductor, or of its outermost region where its conductors are those
+of its members. A part without a conductor is no member: its regions belong to the cable
+around it. So do the regions and the members of a part whose tubes all have the material of the
+fill. The overlength of a region on a helix multiplies its resistivity.
 
 Each terminal is represented by one region under its name. The conductive regions of the
 terminal carry direct current in parallel, and [`equivalent_circuit`](@ref) returns their
@@ -135,8 +136,7 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Return the data of a system. Its members are the cables. A cable without a conductor around
-its members gives them to the system.
+Return the data of a system. Its members are the cables.
 """
 function CableData(system::CableSystem{T}) where {T <: Real}
     data = CableData{T}(system.id)
@@ -153,15 +153,21 @@ function CableData{T}(id::String) where {T <: Real}
     return CableData{T}(id, Solid{T}[], fieldtype(CableData{T}, :tubes)(), CableData{T}[])
 end
 
-# A cable beside the others is a member where it has a conductor. A cable without one gives
-# its regions and its members to the data.
+# Add a cable beside the others. A cable with a conductor, its own or that of a member, is a
+# member. A cable without one gives its regions to the data.
 function Base.push!(data::CableData{T}, cable::CableData{T}) where {T <: Real}
-    if any(tube -> tube.material isa CONDUCTOR, cable.tubes)
-        push!(data.members, cable)
-    else
+    if iszero(length(cable))
         append!(data.regions, cable.regions)
-        append!(data.members, cable.members)
+    else
+        push!(data.members, cable)
     end
+    return data
+end
+
+# Add what a cable contains, its regions and its members, and not the cable.
+function Base.append!(data::CableData{T}, cable::CableData{T}) where {T <: Real}
+    append!(data.regions, cable.regions)
+    append!(data.members, cable.members)
     return data
 end
 
@@ -205,8 +211,15 @@ function CableData(inside::CableData{T}, enclosure::Enclosure{T}) where {T <: Re
     (; fill, parts) = enclosure
     any(tube -> tube.material isa CONDUCTOR, inside.tubes) && throw(ArgumentError(
         "the enclosure :$(fill.tag) lies around a conductor of its own group; CableData places the conductors inside an enclosure as its parts"))
-    data = push!(CableData{T}(inside.id), inside)
-    foreach(part -> push!(data, CableData(CableData{T}(inside.id), part)), parts)
+    data = CableData{T}(inside.id)
+    for cable in [inside; [CableData(CableData{T}(inside.id), part) for part in parts]]
+        # No surface bounds a cable whose tubes all have the material of the fill.
+        if all(tube -> tube.material === fill.material, cable.tubes)
+            append!(data, cable)
+        else
+            push!(data, cable)
+        end
+    end
     push!(data.regions, Solid(fill.tag, fill.shape, fill.material))
     push!(data.tubes,
         (r_in = zero(T),
@@ -246,6 +259,42 @@ function CableData(inside::CableData{T}, terminal::Terminal{T}) where {T <: Real
                 material = equivalent_material(tube, region, circuit.g),
                 helices = circuit.helices)),
         inside.members)
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Return `true` when the cable has a conductor of its own, around its members. The conductors of
+its members do not count.
+"""
+hasconductor(data::CableData) = any(tube -> tube.material isa CONDUCTOR, data.tubes)
+
+"""
+$(TYPEDSIGNATURES)
+
+Return the data of a cable or a system for the magnetic field. Dielectrics of one relative
+permeability are one medium for that field. A member without a conductor of its own, whose
+tubes have the permeability of the filler around it, is replaced by its members. The cables of
+a system are not replaced.
+
+# Arguments
+
+- `data`: the data of the cable or the system.
+
+# Returns
+
+- A [`CableData`](@ref) with the regions, the tubes and the conductors of `data`, in their order.
+"""
+function magnetic(data::CableData{T}) where {T <: Real}
+    (; id, regions, tubes) = data
+    members = CableData{T}[]
+    for member in data.members
+        cable = magnetic(member)
+        passed = !isempty(tubes) && !hasconductor(cable) &&
+                 all(tube -> tube.material.mu_r == first(tubes).material.mu_r, cable.tubes)
+        passed ? append!(members, cable.members) : push!(members, cable)
+    end
+    return CableData{T}(id, regions, tubes, members)
 end
 
 # The number of conductors of a cable, with those of its members.

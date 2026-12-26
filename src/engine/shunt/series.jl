@@ -26,30 +26,30 @@ where
 The calculation returns zero at ``a_l = 0`` and evaluates the expression otherwise.
 Conductors of different cables have no entry in ``\\mathbf P_\\mathrm{in}``.
 
-In a cable whose bore contains members, the coefficients of the gap between them are added.
-The entries between the conductors of the members ``m`` and ``m'``, each with the conductors
-of its own members, are increased by
+In a cable with members, the coefficients of the gap between them are added. The entries between
+the conductors ``i`` and ``j`` of the members ``m`` and ``m'``, each with the conductors of its own
+members, are increased by
 
 ```math
-p_{mm'} = \\frac{s \\ln(c / d_{mm'})}{2 \\pi \\hat{y}_f} + \\sum_l p_l + P_\\beta
-    + \\frac{s}{2 \\pi \\hat{y}_f} A_{mm'},
+p_{ij} = \\frac{s \\ln(c / d_{ij})}{2 \\pi \\hat{y}_f} + \\sum_l p_l + P_\\beta + A_{ij},
 ```
 
 where
 
 - ``c`` is the outer radius of the filler, the region around the members \\[m\\],
 - ``\\hat{y}_f`` is the admittivity of the filler \\[S/m\\],
-- ``d_{mm'}`` is the distance between the axes of the members ``m`` and ``m'``, and
-  ``d_{mm}`` is the outer radius of ``m`` \\[m\\],
-- ``\\sum_l p_l`` is the sum over the annuli between the filler and the bore \\[m/F\\],
+- ``d_{ij}`` is the outer radius of the member for two conductors of one member, and the distance
+  between the axes of the two members for conductors of two \\[m\\],
+- ``\\sum_l p_l`` is the sum over the annuli outside the filler, out to the bore of a conductor
+  or to the outer surface of the cable \\[m/F\\],
 - ``P_\\beta`` is the sum of the own coefficients from the bore outward \\[m/F\\], and
-- ``A_{mm'}`` is the entry of the image matrix ``A``.
+- ``A_{ij}`` is the entry of the image matrix ``A`` \\[m/F\\].
 
 # Harmonic orders
 
-The image matrix ``A`` contains the image fields of the members and the bore at the orders 1
-to the option `order`. It is solved as for the impedances, with each conductor an
-equipotential.
+The image matrix ``A`` contains the image fields of the members, the bore and the medium around
+the cable at the orders 1 to the option `order`. It is solved as for the impedances, with each
+conductor an equipotential.
 
 # Options
 
