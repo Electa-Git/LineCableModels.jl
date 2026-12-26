@@ -45,7 +45,6 @@ end
 @testset "the centroid and the dimension of a shape are its contour's" begin
     @testset "$(nameof(typeof(shape)))" for shape in filter(
         shape -> shape isa Union{Circular, Tubular, Rectangular, Elliptic}, shape_gallery())
-
         contour = Contour(shape)
         @test maximum(abs, centroid(shape) .- centroid(contour)) <= 8eps(1 / 16)
         shape isa Elliptic || @test dimension(shape) ≈ dimension(contour) rtol = 1.0e-14
@@ -55,7 +54,7 @@ end
     @testset "$(nameof(typeof(shape))) from a point" for shape in shape_gallery()
         m = complex(4.0e-3, -3.0e-3)
         moved = LineCableModels.resolve(Placement(-real(m), -imag(m)), shape)
-        @test distance(shape, m) ≈ distance(moved) rtol = 1.0e-12 atol = 1.0e-15
+        @test distance(shape, m)≈distance(moved) rtol=1.0e-12 atol=1.0e-15
         @test far(shape, m) ≈ far(moved) rtol = 1.0e-12
     end
 end

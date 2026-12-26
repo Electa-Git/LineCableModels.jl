@@ -109,7 +109,9 @@ for file in files
     text = read(file, String)
     tree = parseall(SyntaxNode, text; ignore_errors = true)
     docs = UnitRange{Int}[]
-    functions, types, constants, imported = get!(vocabulary, owner) do
+    functions, types,
+    constants,
+    imported = get!(vocabulary, owner) do
         return (Set{String}(), Set{String}(), Set{String}(), Set{String}())
     end
     stack = [tree]
@@ -130,7 +132,8 @@ for file in files
                 push!(k == K"const" ? constants : types, string(head.val))
         elseif k in (K"using", K"import") && kind(first(kids)) == K":"
             path, names... = JuliaSyntax.children(first(kids))
-            source = string(last([leaf.val for leaf in JuliaSyntax.children(path)
+            source = string(last([leaf.val
+                                  for leaf in JuliaSyntax.children(path)
                                   if kind(leaf) == K"Identifier"]))
             source in modulenames && source != owner &&
                 foreach(names) do name
@@ -146,8 +149,10 @@ for file in files
         append!(stack, kids)
     end
     row = get!(() -> zeros(Int, 4), counts, owner)
-    row[1] += count(t -> !(kind(t) in (K"Whitespace", K"Comment", K"NewlineWs")) &&
-                         !any(d -> first(t.range) in d, docs), JuliaSyntax.tokenize(text))
+    row[1] += count(
+        t -> !(kind(t) in (K"Whitespace", K"Comment", K"NewlineWs")) &&
+             !any(d -> first(t.range) in d, docs),
+        JuliaSyntax.tokenize(text))
     cognitive = measure_file(CognitiveComplexity(), file)
     for definition in cognitive.functions
         occursin("anonymous", definition.name) && continue
@@ -161,8 +166,10 @@ table = [Any[name; counts[name][1:2]; collect(length.(vocabulary[name][1:3]));
              counts[name][3:4]; length(vocabulary[name][4])]
          for name in sort!(collect(keys(counts)))]
 push!(table, ["total"; [sum(row[i] for row in table) for i in 2:9]])
-header = join(("module", "tokens", "definitions", "functions", "types", "constants",
-        "cognitive", "cyclomatic", "imported"), '\t')
+header = join(
+    ("module", "tokens", "definitions", "functions", "types", "constants",
+        "cognitive", "cyclomatic", "imported"),
+    '\t')
 lines = [header; [join(row, '\t') for row in table]]
 write(joinpath(@__DIR__, "size.tsv"), join(lines, "\n"), "\n")
 
