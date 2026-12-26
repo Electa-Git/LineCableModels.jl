@@ -387,9 +387,9 @@ using LineCableModels.Engine: GmshBackend
             @test imag(result.Y[i, j, 1]) ≈ (i == j ? 2.16013e-5 : -1.06949e-5) rtol = 1e-3
         end
     end
-    # Gmsh leaves a wire 0.04 µm under the ground surface without elements and only warns. In
-    # 0.1.1 its Y was 1e-18 S/m. The admittance is that of the insulation in series with the
-    # earth, as in the coaxial computation.
+    # Without a film between them, Gmsh leaves a wire 0.04 µm under the ground surface without
+    # elements and only warns, and its Y was 1e-18 S/m. The admittance is that of the insulation
+    # in series with the earth, as in the coaxial computation.
     @testset "an insulated wire 0.04 µm under the ground surface" begin
         design = first(Dict(REFERENCES)["two_insulated_wires"].system.designs)
         depth = LineCableModels.BaseGeometry.far(boundary(design)) + 0.04e-6

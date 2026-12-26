@@ -3,7 +3,13 @@
 This file lists the changes of each release of LineCableModels.jl that a user of the package
 meets. The version numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased
+## 0.2.0
+
+A cable is declared by functions that act on its cross-sections and parts, and the mesh of the
+finite-element computation has curved elements of the second order. The entries compare this
+release with 0.1.0. The page [Finite element solver](docs/src/fem.md) describes the
+computation, and [test/references/README.md](test/references/README.md) gives its results
+against the analytical formulas.
 
 ### Added
 
@@ -17,27 +23,30 @@ meets. The version numbers follow [Semantic Versioning](https://semver.org/spec/
 - `solid(material, shape; tag)` and `shell(inner, material; t, tag)` declare one piece and one
   layer of a material of any class.
 - A `Stranded` of dielectric regions can have a container of any outline, such as a tape and its
-  fill around a sector core. In 0.1.1 the coaxial formulation threw `ArgumentError` for a
-  container other than a circle or an annulus.
+  fill around a sector core.
+- `meshreport(path)` counts the elements of a mesh that a run of the FEM backend kept, and gives
+  their quality.
 
 ### Changed
 
 - A cable is declared by functions that act on its cross-sections and parts, in place of types
   that described the operation:
 
-  | 0.1.1 | Now |
+  | 0.1.0 | 0.2.0 |
   | --- | --- |
   | `Region(tag, shape, material)` | `Solid(tag, shape, material)` |
   | `Region(tag, Offset(t), material)` | `Solid(tag, offset(inner, t), material)` |
+  | `Stack(parts...)` | `Group(parts...)` |
+  | `Assembly(parts...)` | `Group(parts...)` |
   | `Repeat(pattern, part)` | `repeat(part, pattern)` |
   | `Lay(Helix(lay; dir), part)` | `helical(part, lay, r; dir, axis)`, with the radius `r` of the course |
   | `Packing(part)` and `Packing(layout, part)` | `pack(layout, container, wires)` |
   | `Group(Region(tag, shape, material), content)` | `Stranded(tag, shape, material, parts)`, with a vector of parts |
   | `Enclosure(Region(tag, shape, material), components...)` | `Enclosure(tag, shape, material, parts)`, with a vector of parts |
-  | `Assembly(parts...)` | `Group(parts...)` |
   | `solid(material; shape)` | `core(material, shape)` |
   | `filler(material; shape)` | `filler(material, shape)` |
-  | `make_blueprint(design)` | `CableData(design)` |
+  | `make_blueprint(design)`, a `CableBlueprint` | `CableData(design)` |
+  | `DataModel.equivalent_rlcg` | `DataModel.equivalent_circuit` |
 
   The functions that build a layer, `insulation`, `screen`, `sheath`, `bedding`, `jacket`,
   `wires` and `tape`, take the part inside the layer as their first argument, as in
@@ -47,11 +56,11 @@ meets. The version numbers follow [Semantic Versioning](https://semver.org/spec/
 - The builders of a role accept only the material classes of that role, and throw `MethodError`
   for another: a conductor for `core`, `stranded`, `wires` and `sheath`, an insulator for
   `insulation`, `bedding`, `jacket` and `filler`, a semicon or a conductor for `screen`. In
-  0.1.1 `core` accepted polyethylene and `insulation` accepted copper.
+  0.1.0 `core` accepted polyethylene and `insulation` accepted copper.
 - A design and a system store the parts of the cables, and what follows from them is computed
   when it is asked for:
 
-  | 0.1.1 | Now |
+  | 0.1.0 | 0.2.0 |
   | --- | --- |
   | `design.regions`, `system.regions` | `regions(design)`, `regions(system)` |
   | `design.outer` | `boundary(design)` |
@@ -59,33 +68,25 @@ meets. The version numbers follow [Semantic Versioning](https://semver.org/spec/
 
   A row of `system.terminals` contains the cable, the label and the conductor index.
 - An option outside its range throws `DomainError` with the name of the option and its range.
-  In 0.1.1 some options threw `ArgumentError`. The exponent of the soil laws `:alipio2014` and
+  In 0.1.0 some options threw `ArgumentError`. The exponent of the soil laws `:alipio2014` and
   `:portela1999` lies in [0, 1).
-- `GetDP_jll` 3.5.2 is required for the FEM backend. With 3.5.1, each GetDP process left a file
-  of 1 MB in `/dev/shm`, the shared memory of Linux, until the next restart of the computer.
 - `support(x)` of a shape, a contour or a curve, the distance of its farthest point from the
   origin, is `far(x)`. `support(x, φ)`, the support function in the direction `φ`, is
   unchanged.
-- `centroid(x)` returns the complex number `x + iy`. In 0.1.1 it returned the tuple
+- `centroid(x)` returns the complex number `x + iy`. In 0.1.0 it returned the tuple
   `(x, y)`.
 - `==`, `isequal` and `hash` read shapes, materials, parts, designs, systems, earth models
-  and problems field by field. In 0.1.1 `==` returned `false` for equal circles in `BigFloat`
+  and problems field by field. In 0.1.0 `==` returned `false` for equal circles in `BigFloat`
   and for two designs built from the same parts.
-- In the FEM backend, a film of the medium around the cables separates the outlines of cables
-  in contact. Its thickness is 1e-3 of the sum of their radii. In 0.1.1 the outlines shared
-  their points of contact, and those around a pocket of earth had one potential, which left out
-  the impedance of the earth between the cables. The `Y` of three 18/30 kV cables in a touching
-  trefoil changes by 38 % of its largest diagonal entry at 10 MHz, and by less than 1 % at
-  6.3 kHz.
 - The current of laid wires follows their helices, and its axial field adds to `Z` in the
   coaxial formulation. The field of each course of wires fills the circle on which the course
-  winds, and it links that course with the other laid conductors of the cable. In 0.1.1 the
+  winds, and it links that course with the other laid conductors of the cable. In 0.1.0 the
   relative permeability of the insulation around the conductor was changed instead, by the sum
   of the turns of all courses. The `Z` of the nine reference cables with laid wires changes by
   1.9 % to 7.6 % of its largest diagonal entry at 10 MHz, and by 0.6 % to 2.4 % at 50 Hz.
 - In the coaxial formulation, a cable without metal around its cores, such as a three-core
   low-voltage cable, has its filler and its jacket in `Y`. The option `order` applies between
-  its cores. In 0.1.1 each core lay alone in the earth, in the air or in the fill of the pipe
+  its cores. In 0.1.0 each core lay alone in the earth, in the air or in the fill of the pipe
   around the cable. The positive-sequence capacitance of three cores of 2 mm radius in a PVC
   cable of 8.8 mm radius in the earth was 686 pF/m. It is now 355 pF/m at order 10, as in the
   FEM backend, and 251 pF/m at order 0, the default. The earth begins at the outer surface of
@@ -93,30 +94,6 @@ meets. The version numbers follow [Semantic Versioning](https://semver.org/spec/
   1 MHz. In the trace, `Zg` has one row for each core of such a cable and `Pg` one row for the
   cable. Sector cores in such a cable are computed at order 0 alone, as in a cable with a screen
   around them. Above it, an `ArgumentError` names the two cores.
-- The FEM backend computes a cable that touches the ground surface, with a film of 1e-3 of its
-  radius between them. In 0.1.1 it threw `DomainError`.
-- In the FEM backend, the cross-section of a region alone determines its size `h`: that of the
-  elements of a passive region, of the outline of a conductor and of the medium next to it. In
-  0.1.1 `h` was 2.5 to 5 times smaller for a circle, an ellipse, a sector, a rectangle or a
-  polygon, except in a conductor of several regions. The elements in the interior of a
-  conductor have the size that they had.
-- In the FEM backend, a curve of the mesh has the smallest size of the regions that it bounds,
-  and the size of an insulation, a semiconducting layer or a jacket is half its thickness. In
-  0.1.1 the elements of a round layer were as long as 1/96 of its circumference where that is
-  more, and those along a flat side of a conductor had the size of the metal alone. Both are
-  too long for the field between two conductors whose distance is about the thickness of the
-  layer.
-- In the FEM backend, every circular arc ends in a chord where it touches another, and the
-  elements along the arcs grow with the distance from the contact. In 0.1.1 a chord replaced
-  only a piece of an arc that was too short for a curved element, and Gmsh could refuse the mesh
-  of a cable whose wires or rounded segments touch.
-- In the FEM backend, a wire that touches a horizontal or vertical side of an insulation divides
-  that side in both regions beside it. In 0.1.1 it divided the side in one of them alone where
-  the wire was declared after the insulation. The mutual entry of `Y` between a bare wire and an
-  insulated bar was then 20 to 60 times too small, without an error.
-- A cable whose declared distance from the ground surface equals its outer radius within
-  rounding touches the ground. In 0.1.1 `LineParametersProblem` could refuse it with an
-  `ArgumentError`.
 - The models of the equivalent earth, `:bottommost`, `:martins2020` and `:xue2021`, are the
   formulas of the module `Engine.EquivalentEarth`, and the slot `equivalent_earth`
   takes no other. A model built as `EarthProperties.Formula(Val(:xue2021))` is built as
@@ -128,19 +105,70 @@ meets. The version numbers follow [Semantic Versioning](https://semver.org/spec/
   `ArgumentError` with the message `unknown <family> formula :id; the formulas are (...)`,
   where `<family>` is the name of the module of the family. The identifier of a law in the
   slot `equivalent_earth`, or of a model in the slot `earth_properties`, is such an
-  identifier. In 0.1.1 it threw `DomainError`.
+  identifier. In 0.1.0 it threw `DomainError`.
 - A built law in the slot `equivalent_earth`, or a built model in the slot
   `earth_properties`, throws `MethodError`, because the type of the slot does not admit a
-  formula of the other family. In 0.1.1 it threw `DomainError`.
+  formula of the other family. In 0.1.0 it threw `DomainError`.
+- A formula writes its constants at a sample in a method of `evaluate!`, in place of
+  `to_buffer!` and `from_buffer`. The functions `bundle!` and `eliminate!` are
+  `evaluate!(reduction, M)`, where `reduction` is a `BundleReduction` or a `KronReduction`. These
+  two types replace the function `reductions`.
+- `GetDP_jll` 3.5.2 is required for the FEM backend. With 3.5.1, each GetDP process left a file
+  of 1 MB in `/dev/shm`, the shared memory of Linux, until the next restart of the computer.
+- In the FEM backend, the elements of the mesh are of the second order, and their edges follow
+  the curves of the geometry. In 0.1.0 the edges were straight. A circular arc ends in a chord
+  where it touches another, because a curved element at the tip of the cusp between two arcs is
+  not valid.
+- In the FEM backend, Gmsh takes every size of the mesh from its size fields, with one law for
+  each size. The cross-section of a region alone determines its size `h`, and half the thickness
+  is the size of an insulation, a semiconducting layer or a jacket. A curve has the smallest size
+  of the regions that it bounds.
+- In the FEM backend, a film of the medium around the cables separates the outlines of cables
+  in contact. Its thickness is 1e-3 of the sum of their radii. In 0.1.0 the outlines shared
+  their points of contact.
+- The FEM backend computes a cable that touches the ground surface, with a film of 1e-3 of its
+  radius between them. In 0.1.0 it threw `DomainError`.
+- The FEM rows of the reference systems are computed with this release. Except for
+  `milliken_solid_segments`, whose screen now has a copper tape, they differ from those of 0.1.0
+  by at most 0.16 % of the largest diagonal entry in `Z` and 3.3 % in `Y`.
+
+### Fixed
+
+- In the FEM backend, the voltage of a terminal is the integral of the transverse field along its
+  measurement line. GetDP first corrects that field for its residual of Gauss's law. Outside the
+  cables, the line is the vertical under the middle of the cable of the terminal. Inside the
+  cables, it is the shortest chain of curves of the cross-section through them, up to the metal of
+  the terminal. The whole line is a chain of edges of the mesh, and GetDP integrates the field
+  along those edges. In 0.1.0 the line crossed the elements.
+- The FEM `Y` of the reference cable with a sheath and an armor is symmetric. In 0.1.0 two of its
+  entries differed.
+- In the FEM backend, a wire that touches a horizontal or vertical side of an insulation divides
+  that side in both regions beside it. In 0.1.0 the mutual entry of `Y` between a bare wire and an
+  insulated bar was wrong, without an error, where the wire was declared after the bar. Between a
+  wire of 1 mm radius and a bar of 20 mm by 5 mm in 0.3 mm of polyethylene, it gave a capacitance
+  of −8.1e5 pF/m at 50 Hz. The capacitance is now 108 pF/m in both orders.
+- In the FEM backend, a circular arc of a conductor has enough elements to keep its sagitta within
+  the first layer of elements along the contour. The internal impedance of a thin magnetic wire is
+  then resolved at high frequencies.
+- A cable whose declared distance from the ground surface equals its outer radius within
+  rounding touches the ground. In 0.1.0 `LineParametersProblem` could refuse it with an
+  `ArgumentError`.
 
 ### Removed
 
+- The type `CablePart` of the entries of `design.regions`. A region is a `Solid` with the fields
+  `tag`, `shape` and `material`. In 0.1.0 the tag and the material were those of `region.source`.
 - The type `EquivalentEarthLayer`. The equivalent earth is a `Medium`.
 - The warning of `LineParameters` for a series impedance that is not passive.
-- The override `ThinLayerStrips` of the FEM backend, and the structured mesh of round layers
-  that it selected.
+- The overrides `ExteriorMeshSizeFactor` and `ThinLayerStrips` of the FEM backend. The first left
+  the mesh unchanged, and the second selected a structured mesh of round layers.
+- The values 5 and 7 of the override `MumpsOrdering`. GetDP ended with a memory fault at both.
 - `centroid(shapes)` of a vector of shapes. The centroid of their union, when they do not
   overlap, is `sum(area.(shapes) .* centroid.(shapes)) / sum(area.(shapes))`.
+- `clearance`, `overlap`, `vertex` and `lowest` of the module `BaseGeometry`. The nearest points
+  of two curves are among those of `BaseGeometry.stationary`.
+- `CoaxialInput`, `solve`, `roots`, `secant`, `newton` and `source_wavenumber` of the module
+  `Engine`. `solve!(init(problem, formulation, options))` computes a problem in two steps.
 - The abstract types of the families of formulas: `AbstractInternalImpedance`,
   `AbstractInsulationImpedance`, `AbstractInsulationAdmittance`, `AbstractSemiconAdmittance`,
   `AbstractEarthReturn`, `AbstractShunt`, `AbstractResistivity` and `AbstractEarthProperties`.
@@ -148,45 +176,3 @@ meets. The version numbers follow [Semantic Versioning](https://semver.org/spec/
   it, as `EarthReturn.Formula`. A method of every formula dispatches on `AbstractFormula`,
   the supertype of the formulas of every family, whose parameter is the identifier of the
   formula.
-
-## 0.1.1 (2026-12-09)
-
-This release repairs the mesh of the finite-element computation. The page
-[Finite element solver](docs/src/fem.md) describes the computation, and
-[test/references/README.md](test/references/README.md) gives its results against the
-analytical formulas.
-
-### Fixed
-
-- The elements of the mesh are of the second order, and their edges follow the curves of the
-  geometry. In 0.1.0 the edges were straight.
-- A circular arc of a conductor has enough elements to keep its sagitta within the first layer
-  of elements along the contour. The internal impedance of a thin magnetic wire is then
-  resolved at high frequencies.
-- Where two circular arcs touch, a piece of an arc too short for Gmsh to place its midside
-  node is drawn as its chord. The curved element at the tip of the cusp between the two arcs
-  is then valid, as in a core of segments whose rounded corners touch.
-- A circle of the geometry is divided only where an arc of another circle meets it. The part
-  of a circle that pressing removes from a round wire divides no other circle. Pieces of some
-  nanometers between such divisions left curved elements that Gmsh could not make valid.
-- The voltage of a terminal is the integral of the transverse field along its measurement
-  line. GetDP first corrects that field for its residual of Gauss's law. Outside the cables,
-  the line is the vertical under the middle of the cable of the terminal. Inside the cables,
-  it is the shortest chain of curves of the cross-section through them, up to the metal of the
-  terminal. The whole line is a chain of edges of the mesh, and GetDP integrates the field
-  along those edges.
-- The admittance matrix of the reference cable with a sheath and an armor is symmetric. In 0.1.0
-  two of its entries differed.
-
-### Changed
-
-- The outlines of buried cables in contact around a pocket of earth have one potential. The
-  pocket joins the earth around the cables only at the contact points. In 0.1.0, the
-  conductance of the screens of such cables to the earth grew with every refinement of the mesh.
-- Gmsh takes every size of the mesh from its size fields, with one law for each size. It
-  grades a conductor curve of a stranded core from the first layer at its corner to its uniform
-  spacing. The mesh then has fewer elements at the same accuracy. The native option
-  `ExteriorMeshSizeFactor` left the mesh unchanged, and the package drops it.
-- The FEM rows of the eleven systems of `test/references/problems.jl` are computed with this
-  release. The admittances of the cables with stranded cores, sectors or armor wires differ most
-  from those of 0.1.0.

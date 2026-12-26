@@ -213,9 +213,9 @@ reason = "The rule reads 'Two helices are' as a count that announces a list, and
 tool = "vale"
 rule = "ai-tells.StackedAnaphora"
 file = "CHANGELOG.md"
-text = "with the other laid conductors of the cable. In 0.1.1 the relative permeability"
+text = "with the other laid conductors of the cable. In 0.1.0 the relative permeability"
 kind = "misfire"
-reason = "The pattern for a chain of three 'with ..., by ..., and by ...' phrases read across three sentences ('with the other laid conductors', 'by the sum of the turns', 'and by 0.6 %'), which are no stacked parallel openings but an ordinary account of the coupling, of the 0.1.1 behaviour and of the changes in `Z`."
+reason = "The rule read a chain of three parallel phrases 'with ..., by ..., and by ...'; the text is three separate sentences, where 'with' names the conductors that the field links, the first 'by' the sum that changed the permeability in 0.1.0, and 'and by' the second of two measured ranges of `Z`."
 
 [[waiver]]
 tool = "vale"
