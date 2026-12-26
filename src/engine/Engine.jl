@@ -268,9 +268,10 @@ function Λ end
 
 Return the longitudinal wavenumber ``\\Gamma_x`` that an earth-return formula or a
 formulation prescribes: `()` for none, a number \\[1/m\\], or the [`EarthLayer`](@ref) of a
-medium. A formula that does not depend on the longitudinal wavenumber prescribes none. The
-``\\Gamma_x`` of a coaxial formulation is that of its earth formulas, and that of a
-finite-element formulation is the value of its option `Γ`.
+medium. For a formula that does not depend on the longitudinal wavenumber, return `nothing`.
+The ``\\Gamma_x`` of a coaxial formulation is that of its earth formulas that depend on it, and
+zero where none of them does. That of a finite-element formulation is the value of its option
+`Γ`.
 
 With a complex frequency `s`, return the value at `s` of the prescribed `Γ`. Where none is
 prescribed it is zero. Under a value it is that value, and under a medium the propagation

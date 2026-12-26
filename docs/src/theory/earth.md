@@ -14,12 +14,20 @@ circumferential currents on its exterior circle, which lies wholly in one medium
 cables lies in the air, in the earth or across the interface, a mixed pair.
 
 The earth-return impedance `Zg`, the earth-return potential coefficients `Pg`, or both, are
-given by an earth-return formula, from the exterior surfaces of the cables. `Pg` has one row
-for each cable. `Zg` has one row for each cable with metal around its cores, and one for each
-core of a cable without that metal. They are the matrices ``\mathbf Z_{\mathrm{env}}`` and
-``\mathbf P_{\mathrm{env}}`` of the [matrix formulation](matrix.md), whose entries are added to
-those of the conductors of each row and column. The pairs to which each formula applies are
-listed in [Line parameters](../computing.md).
+given by an earth-return formula, from the exterior surfaces of the cables. They are the
+matrices ``\mathbf Z_{\mathrm{ext}}`` and ``\mathbf P_{\mathrm{ext}}`` of the
+[matrix formulation](matrix.md), whose entries are added to those of the conductors of each row
+and column. The pairs to which each formula applies are listed in
+[Line parameters](../computing.md).
+
+The air or the earth begins at the outer surface of each cable. Two conductors of one cable have
+the earth-return impedance and potential coefficient of that cable.
+
+A cable with metal around its cores acts on the others as one current and one charge on its
+axis. It has one row in `Zg` and one in `Pg`. A cable without that metal has one row in `Zg` for
+each core, because the magnetic field of the core passes the filler and the jacket. The impedance
+between the cores of two such cables is that between their own places. The cable has one row in
+`Pg`, with its charge on its axis, because the cores screen each other's electric field.
 
 The default formula, `:martins2026`, applies to all pairs, for both quantities. The
 circumferential currents of the cables are accounted for in full through its current matrix

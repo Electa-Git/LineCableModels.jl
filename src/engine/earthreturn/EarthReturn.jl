@@ -49,8 +49,8 @@ struct Formula{ID, O <: FormulationOptions} <: AbstractFormula{ID}
     end
 end
 
-# A formula that does not read the longitudinal wavenumber prescribes none.
-Γx(::Formula) = ()
+# A formula without the option `Γ` does not depend on the longitudinal wavenumber.
+Γx(::Formula) = nothing
 
 """
 $(TYPEDSIGNATURES)

@@ -90,7 +90,8 @@ of the air, `jω/c`.
 
 The same wavenumber is prescribed for the earth formulas of one formulation. Where none is
 prescribed, the computation uses `Γ = 0`. With a formula in the slot `modes`, the computation
-solves the modal equation for the `Γ` of each mode instead, as described in [Results](@ref).
+solves the modal equation for the `Γ` of each mode instead, as described in
+[Modal analysis](theory/modes.md).
 
 Cores inside a pipe are close to each other and to its wall. The field around each core then
 varies around its axis, and that variation is described by harmonic orders above 0. In the
@@ -151,7 +152,8 @@ nothing # hide
 
 The formulas are described in the theory pages [Matrix formulation](theory/matrix.md),
 [Conductors](theory/conductors.md), [Dielectrics](theory/dielectrics.md),
-[Earth return](theory/earth.md) and [Earth properties](theory/earth-properties.md).
+[Earth return](theory/earth.md), [Earth properties](theory/earth-properties.md) and
+[Modal analysis](theory/modes.md).
 
 ## Computation
 
@@ -223,70 +225,16 @@ the description of the line by its modes:
 | `Yc` | characteristic admittance by row, column and frequency of `parameters` | S |
 | `H` | propagation of the currents over the length, by row, column and frequency of `parameters` | |
 
-The modal condition depends on the wavenumber prescribed in the earth formulas. Under a
-prescribed `Γ`, `Z` and `Y` are evaluated at that `Γ` at each frequency, and the modes are the
-eigenpairs of `Y Z`. Where no wavenumber is prescribed, the modal equation is solved for the
-`Γ` of each mode. `Z` and `Y` are then computed from the solved modes wherever these form a
-pair, and the other frequencies are omitted from `parameters`. At those frequencies, `roots` stores the roots that the search found. An entry is
-NaN where its search did not find a root. The finite-element formulation has the slot `modes`
-too, and the wavenumber is prescribed by its own option `Γ` in the same way.
+The field `roots` contains the modes of the line, one per conductor, and `Yc`, `H`,
+[`alpha`](@ref), [`beta`](@ref) and [`velocity`](@ref) are computed from them. The modes are the
+eigenpairs of `Y Z`, or the roots of the modal equation where the earth-return formulas depend on
+`Γ` and none is prescribed. Both solutions and the formulas of the slot `modes` that apply to
+each are described in [Modal analysis](theory/modes.md).
 
-Where `Γ` is solved by the loop, `:fan2009` is the one formula of the slot, and its eigenpairs
-are matched by their vectors. In the other three formulas, the eigenvalues of `Y Z` are
-continued, and these formulas apply to a prescribed `Γ` alone. A computation that solves `Γ` refuses them before it runs.
-
-`roots` contains the modes of the line, one per conductor, and `Yc`, `H`, [`alpha`](@ref),
-[`beta`](@ref) and [`velocity`](@ref) are computed from them. The modes are described in
-[Matrix formulation](theory/matrix.md).
-
-The current of the pair formed by the solved modes is a sum of the currents of the modes. The
-current of the line also has a part that flows in the field of the air and of the earth,
-outside the modes. That part grows where the root of a mode lies near the propagation constant
-of the air or of the earth. There the pair differs from the line.
-
-On an infinite line of two conductors excited at one point by a series source, the relative
-difference between the current of the pair and the current of the line grows with the frequency.
-For the mode with net current of a bare conductor in the earth, it does not vanish at any
-frequency.
-
-Along the line, the radiation of a source of finite length decays algebraically and eventually
-dominates its field [Kuester1978](@cite). At low frequency, the current of the conductors is
-given by the discrete modes [Bridges1988](@cite). At higher frequencies the current also
-includes the other parts of the spectrum. At 100 MHz the current of a wire 0.125 λ above the earth has
-four parts of comparable size [Olsen1976](@cite). Two of them nearly cancel in phase.
-
-A mode whose root lies close to the branch point of the air is a mode of guided radiation
-[Olsen2000](@cite). As the height grows, its root approaches that branch point and is no longer
-a pole in the limit [Olsen1978](@cite). For the band from 1 MHz to 10 MHz, only criteria of
-validity are available in these references.
-
-Pawlik studies a bare wire 1.2 m deep in an earth of 50 Ω·m [Pawlik2021](@cite). At 100 Hz the
-line mode is within 5 % of the total current up to 65 m from the source. It is within 10 % up
-to 750 m. At 100 kHz the total current includes the other parts of the spectrum at every
-distance. These figures are ratios of magnitudes.
-
-For a bare cable, the root of the discrete mode approaches the branch point of the earth as the
-depth grows [Bridges1992](@cite). For a bare conductor in the earth, the continuous spectrum is
-part of the current at every frequency [Pawlik2020](@cite). Theethayi and coworkers excite bare
-wires 2 m deep with a pulse [Theethayi2008](@cite). On wires of 200 m and 600 m, the currents of
-the line model and of a full-wave model differ little. On a wire of 40 m the current of the
-line model is 30 % larger.
-
-For a covered conductor in the same earth, the line mode is within 2 % up to 1.3 km at 1 MHz
-[Pawlik2021](@cite). At 100 MHz it is valid up to 4.2 m from the source. For
-an insulated conductor, the continuous spectrum is part of the current at high frequencies
-[Pawlik2020](@cite). Away from the source, most of the current of an insulated cable is that of
-its discrete mode [Bridges1995](@cite), [Bridges1992](@cite). The mode without net current of a
-bare pair alone is studied in none of these references.
-
-A bare conductor in the earth at low frequency is a case where the solved modes do not form a
-pair. Its current flows out radially along the line. The current of a mode with net current returns
-through remote earth, and its decay rate changes along the line. Its root is then not a propagation constant of the line.
-
-At that root, the imaginary part of `Γ²` over the square of the propagation constant of the
-earth is below −2.5. A mode
-without net current, such as the odd mode of a symmetric pair, is a mode of the line, with its
-field confined between the conductors. The test is stated in the docstring of `phase!`.
+With the eigenpairs of `Y Z`, `parameters` contains `Z` and `Y` at all frequencies. With the
+roots of the modal equation, `Z` and `Y` are computed from the modes wherever these form a pair,
+and the other frequencies are omitted from `parameters`. At those frequencies, `roots` stores the
+roots that the search found. An entry is NaN where its search did not find a root.
 
 [`LCMBackend`](@ref) reads four controls of the loop. They are keywords of `compute` for a
 formulation with a formula in the slot `modes`. Without one, `compute` refuses them as unknown

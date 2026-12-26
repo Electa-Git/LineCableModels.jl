@@ -694,7 +694,7 @@ follows the modes along the frequencies is the one of the coaxial formulation. T
 condition is set by the option `Γ` of the formulation. Under a value or a medium, the line parameters are those of the
 regular computation at that wavenumber, and the modes are the eigenpairs of
 ``\mathbf Y \mathbf Z``. Where `Γ` is `()`, the modal equation is solved for the ``\Gamma`` of
-each mode.
+each mode. Both solutions are described in [Modal analysis](theory/modes.md).
 
 Each evaluation of the modal matrix ``\mathbf M = \mathbf Z - \Gamma^2 \mathbf P`` of the
 reduced matrices is one sample in the run directory of the computation. The longitudinal

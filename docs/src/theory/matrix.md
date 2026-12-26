@@ -123,13 +123,13 @@ Angular current or charge distributions, omitted in the cylindrical approximatio
 
 ### Complete matrices
 
-Let ``\mathbf Z_{\mathrm{env}}`` and ``\mathbf P_{\mathrm{env}}`` be the matrices of the shared medium outside the individual cable boundaries. The complete matrices are
+Let ``\mathbf Z_{\mathrm{ext}}`` and ``\mathbf P_{\mathrm{ext}}`` be the matrices of the shared medium outside the individual cable boundaries. The complete matrices are
 
 ```math
 \boxed{
 \begin{aligned}
-\mathbf Z&=\mathbf B+\mathbf S\mathbf Z_{\mathrm{env}}\mathbf S^{\mathsf T},\\
-\mathbf P&=\mathbf D+\mathbf S\mathbf P_{\mathrm{env}}\mathbf S^{\mathsf T}.
+\mathbf Z&=\mathbf B+\mathbf S\mathbf Z_{\mathrm{ext}}\mathbf S^{\mathsf T},\\
+\mathbf P&=\mathbf D+\mathbf S\mathbf P_{\mathrm{ext}}\mathbf S^{\mathsf T}.
 \end{aligned}
 }
 ```
@@ -141,21 +141,21 @@ Under the lossless potential-coefficient convention,
 ```math
 \boxed{
 \mathbf Y=j\omega
-\left(\mathbf D+\mathbf S\mathbf P_{\mathrm{env}}\mathbf S^{\mathsf T}\right)^{-1}.
+\left(\mathbf D+\mathbf S\mathbf P_{\mathrm{ext}}\mathbf S^{\mathsf T}\right)^{-1}.
 }
 ```
 
 Inversion applies to the full sum. In general, independently inverting the local and external potential blocks and adding their admittances does not recover ``\mathbf Y``.
 
-## Assembly
+## Local blocks of a cable
 
 In the coaxial formulation, the local blocks ``\mathbf B_j`` and ``\mathbf D_j`` of each
 cable are computed by two methods. The surface impedances of the conductors and the magnetic
 terms of the dielectric layers are assembled into ``\mathbf B_j`` by the loop recursion.
 ``\mathbf D_j`` is computed with the formula
 [`:series`](@ref LineCableModels.Engine.Shunt.Formula(::Val{:series})), by the series chain
-of the potential coefficients of the layers. ``\mathbf Z_{\mathrm{env}}`` and
-``\mathbf P_{\mathrm{env}}``, the matrices `Zg` and `Pg`, are given by the earth-return
+of the potential coefficients of the layers. ``\mathbf Z_{\mathrm{ext}}`` and
+``\mathbf P_{\mathrm{ext}}``, the matrices `Zg` and `Pg`, are given by the earth-return
 formula, as described in [Earth return](earth.md).
 
 A cable can contain cables, such as three cores in a steel pipe or in one jacket. Each loop of
@@ -165,15 +165,6 @@ the axes. Above order 0, the image fields of each member, of the bore and of the
 the cable, induced by the field of the other currents, are included [Hoidalen2025](@cite). These
 image fields account for the proximity. The option `order` of the formulas is the highest order
 retained.
-
-The air or the earth begins at the outer surface of each cable. Two conductors of one cable have
-the earth-return impedance and potential coefficient of that cable.
-
-A cable with metal around its cores acts on the others as one current and one charge on its
-axis. It has one row in `Zg` and one in `Pg`. A cable without that metal has one row in `Zg` for
-each core, because the magnetic field of the core passes the filler and the jacket. The impedance
-between the cores of two such cables is that between their own places. The cable has one row in
-`Pg`, with its charge on its axis, because the cores screen each other's electric field.
 
 Dielectrics of one relative permeability are one medium for the magnetic field. For the
 impedances, the cores of a cable without metal are then members of the pipe or of the sheath
@@ -248,105 +239,7 @@ Computation(Z::AbstractMatrix{Complex{T}}, Y::AbstractMatrix{Complex{T}}, sample
 solve!(state::Computation{<:CoaxialFormulation{Tuple{}}, T}) where {T <: Real}
 ```
 
-At a sample of the modal solve, the engine writes the modal matrix of the line. The term of each
-earth-return formula in the modal equation is written by its method of `modal!`:
-
-```@docs
-modal!
-modal!(state::Computation{<:CoaxialFormulation, T}, M::AbstractMatrix, sample::NamedTuple) where {T <: Real}
-modal!(state::Computation{<:CoaxialFormulation}, M::AbstractMatrix, ∂M::AbstractMatrix, sample::NamedTuple)
-```
-
-From one frequency to the next, the modes are continued with a formula of the slot `modes`.
-Each formula returns the eigenpairs of ``\mathbf Y \mathbf Z`` in the order of those of the last
-accepted points:
-
-```@docs
-Modes
-```
-
-```@eval
-Main.formulas(Main.LineCableModels.Engine.Modes)
-```
-
-```@autodocs
-Modules = [Modes]
-Pages = ["modes/$(id).jl" for id in Modes.FORMULAS]
-Order = [:type]
-```
-
-```@autodocs
-Modules = [Modes]
-Pages = ["modes/Modes.jl"]
-Order = [:constant, :type, :function]
-Private = false
-```
-
-With a formula in the slot `modes`, `compute` follows the modes along the frequencies. Where no
-``\Gamma_x`` is prescribed, the formula of `modes` orders the eigenpairs of
-``\mathbf Y \mathbf Z`` at ``\Gamma_x = 0``. From these eigenpairs and the accepted points of a
-mode, `predictor` returns the start of its search, and `root!` returns its root. `Z` and `Y` are
-then computed from the modes by `phase!`. Under a prescribed ``\Gamma_x``, the modes are the
-eigenpairs of ``\mathbf Y \mathbf Z`` at that ``\Gamma_x``. The frequencies are computed one
-after the other by `step!`, and `solve!` returns the record.
-
-### Roots of the modal equation
-
-Where the loop solves ``\Gamma_x``, ``\Gamma_x = \Gamma``, and the modal equation of the line
-[Wait1972](@cite), [Bridges1988](@cite) is
-
-```math
-\det\left(\mathbf Z(\Gamma) - \Gamma^2 \mathbf Y(\Gamma)^{-1}\right) = 0.
-```
-
-The modes of the line are stored in the field `roots` of [`PropagationParameters`](@ref), one
-per conductor. Their field decays fast
-away from the conductors [Olsen2000](@cite), and their currents return through the earth. At low frequency, where
-``\Gamma^2`` is small against ``\gamma_2^2`` in the earth, they reduce to the quasi-TEM modes
-of Carson's line [Carson1926](@cite), [Wait1972](@cite), [Olsen2000](@cite). The loop
-continues them from the eigenpairs of ``\mathbf Y \mathbf Z`` at ``\Gamma_x = 0``. On a
-symmetric pair they are the ground mode and the metallic mode [Bridges1988](@cite). `Z`, `Y`,
-`Yc` and `H` are computed from these roots.
-
-The modal equation has other roots. One lies near the pole of the reflection coefficient of the air-earth
-interface for TM waves, at
-
-```math
-\Gamma^2 = b = \frac{\gamma_1^2 \gamma_2^2}{\gamma_1^2 + \gamma_2^2}.
-```
-
-That pole corresponds to the Zenneck wave of a flat interface [Zenneck1907](@cite),
-[Sommerfeld1909](@cite), [Wait1970](@cite). Near it the modal matrix grows as
-``1/\sqrt{b - \Gamma^2}`` [Olsen1978](@cite). Above a lossy earth, a discrete root attached to
-the interface lies near the pole [Olsen1978](@cite), [Bridges1988](@cite). Its attenuation is
-much less than that of the modes of the line, and a gap source excites it weakly
-[Bridges1988](@cite).
-
-A suitable source can excite any discrete mode [Kuester1978](@cite). For a pair of wires, two
-roots lie near the pole [Bridges1988](@cite). One of them is proper over a small band of
-frequencies alone. Elsewhere it lies on an improper Riemann sheet, where its field grows away
-from the line. Its residue contributes little to the current [Bridges1988](@cite). For a conductor in the earth, Bridges expects a source to excite such
-roots weakly [Bridges1995](@cite).
-
-The loop does not seek the roots near the pole. As the height or the frequency changes, a mode
-of the line and the root near the pole can exchange their character [Olsen1978](@cite),
-[Bridges1988](@cite). The loop follows each mode by continuity from low frequency.
-
-The functions of the loop:
-
-```@docs
-Computation(problem::LineParametersProblem{T}, input, formulation::Union{CoaxialFormulation{<:Modes.Formula}, FEM{<:Modes.Formula}}, buffers, options::ComputationOptions) where {T <: Real}
-step!(state::Computation{<:Union{CoaxialFormulation{<:Modes.Formula}, FEM{<:Modes.Formula}}, T}) where {T <: Real}
-step!(state::Computation{<:Any, T}, mode::Integer, f::Real, media, depth::Integer) where {T <: Real}
-solve!(state::Computation{<:Union{CoaxialFormulation{<:Modes.Formula}, FEM{<:Modes.Formula}}, T}) where {T <: Real}
-roots!
-regular!
-predictor
-root!
-atsheet
-objective!
-phase!(state::Computation{<:Any, T}) where {T <: Real}
-```
+The modes of the line are described in [Modal analysis](modes.md).
 
 The recipes of the formulation and the programmatic methods of the formulas are methods of these
 functions of the engine. A method of a formula has the formula as its first argument.

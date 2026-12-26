@@ -88,13 +88,14 @@ makedocs(;
             "Finite element solver" => "fem.md",
             "Uncertainty quantification" => "uncertainty.md"
         ],
-        "Theory" => Any[
+        "Theoretical foundations" => Any[
             "Contents" => "theory/contents.md",
             "Matrix formulation" => "theory/matrix.md",
             "Conductors" => "theory/conductors.md",
             "Dielectrics" => "theory/dielectrics.md",
-            "Earth return" => "theory/earth.md",
-            "Earth properties" => "theory/earth-properties.md"
+            "Earth-return impedance" => "theory/earth.md",
+            "Earth properties" => "theory/earth-properties.md",
+            "Modal analysis" => "theory/modes.md"
         ],
         "API reference" => "reference.md",
         "Developers" => Any[

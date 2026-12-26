@@ -168,8 +168,8 @@ end
         @test_throws MethodError prescribed((Inf, 1.0, 1.0))
         @test_throws MethodError prescribed([0.1im])
         # `Γx` gives the longitudinal wavenumber that each formula and formulation prescribes.
-        # A formula that does not read it prescribes none, and that of a formulation is that of
-        # its earth formulas.
+        # That of a formulation is that of its earth formulas with the option `Γ`, and zero
+        # where none has it.
         @test Engine.Γx(prescribed(1.0e-3im).earth_impedance.air) ===
               complex(0.0, 1.0e-3)
         @test Engine.Γx(prescribed(1.0e-3im)) === complex(0.0, 1.0e-3)
@@ -177,8 +177,11 @@ end
               EarthLayer(Inf, 1.0, 1.0)
         @test Engine.Γx(CoaxialFormulation()) === ()
         @test Engine.Γx(CoaxialFormulation().earth_impedance.air) === ()
-        # A formula that does not read the longitudinal wavenumber, here the ideal earth of the
-        # admittance, prescribes none and leaves the Γx of the formulation as it is.
+        @test Engine.Γx(CoaxialFormulation(;
+            earth_impedance = :carson1926, earth_admittance = :ideal)) === 0
+        # A formula that does not depend on the longitudinal wavenumber, here the ideal earth of
+        # the admittance, leaves the Γx of the formulation as it is.
+        @test Engine.Γx(CoaxialFormulation(; earth_admittance = :ideal)) === ()
         @test Engine.Γx(CoaxialFormulation(;
             earth_impedance = :xue2018 => (Γ = 2.0e-3im,), earth_admittance = :ideal)) ===
               complex(0.0, 2.0e-3)

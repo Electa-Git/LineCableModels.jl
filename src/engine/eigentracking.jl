@@ -376,8 +376,8 @@ the propagation constants and the current vectors of the modes into the roots of
 Each current vector takes a largest entry of one. Where entries share the largest modulus, as
 on a symmetric line, the first of them is the one.
 
-Under a ``\\Gamma_x`` prescribed to the earth formulas, `Z` and `Y` are the pair of the state
-there, and the pair does not depend on the labels of the modes. Where none is prescribed, the
+Under a prescribed ``\\Gamma_x``, or with earth formulas that do not depend on it, `Z` and `Y`
+are the pair of the state there, and the pair does not depend on the labels of the modes. Where none is prescribed, the
 modes form the pair, by [`phase!`](@ref).
 
 # Arguments
@@ -443,8 +443,8 @@ of the formula on the basis of `state.eigentracking` (see [`Modes`](@ref)).
 
 - `state`: computation of the coaxial or the finite-element formulation, with a formula of
   [`Modes`](@ref) in its slot `modes`.
-- `prescribed`: the ``\\Gamma_x`` of the formulation: `()` for none, a number \\[1/m\\], or
-  the medium whose propagation constant it is.
+- `prescribed`: the ``\\Gamma_x`` of the formulation (see [`Γx`](@ref)): `()` for none, a
+  number \\[1/m\\], or the medium whose propagation constant it is.
 - `f`: frequency \\[Hz\\] of index `state.k` of the problem.
 - `media`: the air and the equivalent earth at `f`.
 

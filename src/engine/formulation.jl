@@ -133,7 +133,9 @@ An earth-return formula that depends on the longitudinal wavenumber has the pres
 wavenumber as its option `Γ`. The option is one value \\[1/m\\], or a medium as an
 [`EarthLayer`](@ref), whose propagation constant at each frequency is the wavenumber. The
 earth formulas of one formulation have the same prescribed wavenumber. Where none is
-prescribed, `Γ = 0` is used.
+prescribed, `Γ = 0` is used without a formula in `modes`. With one, the `Γ` of each mode is the
+solution of the modal equation. Where no earth formula has the option `Γ`, the modes are the
+eigenpairs of `Y Z`.
 
 # Returns
 
@@ -299,12 +301,12 @@ function defaults(::Type{FEM})
     return (Γ = (), bundle = true, kron = true, transposition = false)
 end
 
-# The Γx of a coaxial formulation is that of its earth formulas, one value or none. That of a
-# finite-element formulation is the value of its option.
+# The Γx of a coaxial formulation is that of its earth formulas with the option `Γ`, which have
+# one value. Without such a formula, `Z` and `Y` are the same at every Γx, and it is zero. That
+# of a finite-element formulation is the value of its option.
 function Γx(formulation::CoaxialFormulation)
-    return foldl((a, b) -> a === () ? b : a,
-        map(Γx,
-            (Tuple(formulation.earth_impedance)..., Tuple(formulation.earth_admittance)...)))
+    earth = (Tuple(formulation.earth_impedance)..., Tuple(formulation.earth_admittance)...)
+    return something(map(Γx, earth)..., 0)
 end
 Γx(formulation::FEM) = formulation.options.Γ
 
@@ -446,8 +448,8 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Check the problem against each formula of the formulation. Where the formulation has modes
-and prescribes no ``\\Gamma``, the method also checks that the formula of its slot `modes`
+Check the problem against each formula of the formulation. Where the formulation has modes,
+depends on ``\\Gamma`` and prescribes none, the method also checks that the formula of its slot `modes`
 applies to the loop by which they are solved (see [`Modes`](@ref)).
 
 # Arguments
@@ -468,8 +470,8 @@ applies to the loop by which they are solved (see [`Modes`](@ref)).
   resistivity.
 - Throws `DomainError` when the factor `1 + α (θ − T0)` of the linear law is not positive
   and finite.
-- Throws `DomainError` for a formula other than `:fan2009` in the slot `modes` where no
-  ``\\Gamma`` is prescribed in the formulation.
+- Throws `DomainError` for a formula other than `:fan2009` in the slot `modes` where the
+  formulation depends on ``\\Gamma`` and none is prescribed.
 """
 function validate(problem::LineParametersProblem,
         formulation::Union{CoaxialFormulation, FEM})

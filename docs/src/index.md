@@ -20,8 +20,8 @@ by the finite-element method on the actual cross-section of the cables.
 - [Line parameters](computing.md): problems, formulations, computations and results.
 - [Finite element solver](fem.md): finite-element backend of the Gmsh extension and its options.
 - [Uncertainty quantification](uncertainty.md): propagation of input uncertainties to the line parameters.
-- [Theory](theory/contents.md): matrix formulation and formulas of each physical
-  contribution.
+- [Theoretical foundations](theory/contents.md): matrix formulation, formulas of each physical
+  contribution and modal analysis.
 - [API reference](reference.md): public names of the package.
 - [Developers](developers/design.md): design and conventions of the package.
 

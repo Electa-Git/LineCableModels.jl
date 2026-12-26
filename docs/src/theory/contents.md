@@ -4,6 +4,13 @@
 CurrentModule = LineCableModels.Engine
 ```
 
+The series-impedance and shunt-admittance matrices of a line or cable system combine the
+contributions of the conductors, the dielectrics, the air and the earth. The theory pages are
+organized according to these contributions. The first page describes the transmission-line
+equations and the assembly of the matrices. The following pages describe the formulas of each
+contribution, from the conductors outward to the earth, and the material properties on which
+they depend. The last page describes the modes of the line. The available formulas are listed by family in the [Formulation index](@ref).
+
 - [Matrix formulation](matrix.md): transmission-line equations, block assembly of the
   conductor matrices, reductions and scan over the frequencies.
 - [Conductors](conductors.md): internal impedance of a tubular conductor and resistivity at the
@@ -12,10 +19,12 @@ CurrentModule = LineCableModels.Engine
   of insulators and semicons.
 - [Earth return](earth.md): earth-return formulas of cables in two half-spaces and their
   spectral integrals.
-- [Earth properties](earth-properties.md): soil laws of the frequency dependence of an earth
+- [Frequency-dependent earth properties](earth-properties.md): soil laws of the frequency dependence of an earth
   layer and equivalent earth of a layered model.
+- [Modal analysis](modes.md): eigenvalues of the matrix product, roots of the modal equation
+  and mode tracking.
 
-## Formulas
+## Formulation index
 
 The formulas of each family below are selected in the slots of a formulation by their
 identifiers. The equations, the assumptions and the source of each formula are documented in
@@ -27,7 +36,7 @@ its docstring.
 Main.formulas(Main.LineCableModels.Engine.InternalImpedance)
 ```
 
-### Resistivity laws
+### Resistivity relations
 
 ```@eval
 Main.formulas(Main.LineCableModels.Engine.Resistivity)
@@ -39,13 +48,13 @@ Main.formulas(Main.LineCableModels.Engine.Resistivity)
 Main.formulas(Main.LineCableModels.Engine.InsulationImpedance)
 ```
 
-### Insulation-admittance laws
+### Insulation-admittance relations
 
 ```@eval
 Main.formulas(Main.LineCableModels.Engine.InsulationAdmittance)
 ```
 
-### Semicon-admittance laws
+### Semicon-admittance relations
 
 ```@eval
 Main.formulas(Main.LineCableModels.Engine.SemiconAdmittance)
@@ -63,19 +72,19 @@ Main.formulas(Main.LineCableModels.Engine.Shunt)
 Main.formulas(Main.LineCableModels.Engine.EarthReturn)
 ```
 
-### Soil laws
+### Frequency-dependent earth properties
 
 ```@eval
 Main.formulas(Main.LineCableModels.Engine.EarthProperties)
 ```
 
-### Models of the equivalent earth
+### Equivalent homogeneous earth models
 
 ```@eval
 Main.formulas(Main.LineCableModels.Engine.EquivalentEarth)
 ```
 
-### Modal formulas
+### Mode-tracking algorithms
 
 ```@eval
 Main.formulas(Main.LineCableModels.Engine.Modes)

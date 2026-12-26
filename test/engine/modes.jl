@@ -71,6 +71,22 @@ using LinearAlgebra: Diagonal, Eigen, diag, dot, eigen, norm, normalize, opnorm,
         Γ = guided.roots.Γ[:, k]
         @test norm(A * Ti - Ti * Diagonal(Γ .^ 2)) <= 1e-10 * opnorm(A) * norm(Ti)
     end
+    # Carson's formula and the ideal earth do not depend on Γ. The modes are the eigenpairs of
+    # `Y Z` with each formula of the slot, and the pair is that of the formulas. Without the
+    # method of `Γx` for these formulas, the loop solved the modal equation for them: it refused
+    # three formulas of the slot and rebuilt the pair from the modes.
+    classical = (earth_impedance = :carson1926, earth_admittance = :ideal)
+    carson = compute(overhead, CoaxialFormulation(; classical...))
+    for id in Engine.Modes.FORMULAS
+        tracked = compute(overhead, CoaxialFormulation(; classical..., modes = id))
+        @test tracked.parameters.Z == carson.Z && tracked.parameters.Y == carson.Y
+        for k in (1, 51, 101)
+            A = carson.Y[:, :, k] * carson.Z[:, :, k]
+            Ti = tracked.roots.Ti[:, :, k]
+            Γ = tracked.roots.Γ[:, k]
+            @test norm(A * Ti - Ti * Diagonal(Γ .^ 2)) <= 1e-10 * opnorm(A) * norm(Ti)
+        end
+    end
     # Where the loop solves Γ, the slot takes `:fan2009` alone. The other formulas continue
     # eigenvalues, and the computation refuses them before it runs.
     for id in (:chrysochos2014, :vieira2026, :wedepohl1996)
