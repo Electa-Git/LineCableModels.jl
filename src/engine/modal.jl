@@ -254,7 +254,7 @@ end
 Return the point predicted for one mode at the frequency of `state`, from the accepted points
 of the mode, the last two at most: the sample there, with the current vector of the mode and
 its eigenvalue ``\\lambda^0`` of `Y Z`, where `Y` and `Z` are the pair at
-``\\Gamma_x = 0``. The search of the mode starts there (see [`root`](@ref)).
+``\\Gamma_x = 0``. The search of the mode starts there (see [`root!`](@ref)).
 
 - With no point, the mode is its eigenpair of `Y Z`, the eigenvalue ``\\lambda^0`` with its
   vector. The transverse wavenumbers are continued from ``\\Gamma_x = 0`` around the branch

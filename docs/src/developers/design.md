@@ -461,7 +461,7 @@ and `predictor` returns each mode at the next frequency from its accepted points
   at that ``\Gamma_x``. The formula of the slot puts them in the order of those of the frequency
   before, and `Z` and `Y` are the matrices at that ``\Gamma_x``.
 - Where none is prescribed, the root of each mode is a zero of the modal matrix of the
-  formulation, which `modal!` writes. `root` seeks it from the predictor of the mode by the
+  formulation, which `modal!` writes. `root!` seeks it from the predictor of the mode by the
   secant method on the coaxial formulation. On `FEM` it uses the Newton method, because each
   run also returns the derivative in ``\Gamma^2``. The formula of the slot is `:fan2009`,
   the one that tracks the vectors.

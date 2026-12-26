@@ -160,10 +160,10 @@ Engine.initialize_buffers
 Engine.integrate
 Engine.meshreport
 Engine.modal!
-Engine.objective
+Engine.objective!
 Engine.potential!
 Engine.regular!
-Engine.root
+Engine.root!
 Engine.roots!
 Engine.solve!
 Engine.step!

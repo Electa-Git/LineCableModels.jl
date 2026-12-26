@@ -285,7 +285,7 @@ Private = false
 With a formula in the slot `modes`, `compute` follows the modes along the frequencies. Where no
 ``\Gamma_x`` is prescribed, the formula of `modes` orders the eigenpairs of
 ``\mathbf Y \mathbf Z`` at ``\Gamma_x = 0``. From these eigenpairs and the accepted points of a
-mode, `predictor` returns the start of its search, and `root` returns its root. `Z` and `Y` are
+mode, `predictor` returns the start of its search, and `root!` returns its root. `Z` and `Y` are
 then computed from the modes by `phase!`. Under a prescribed ``\Gamma_x``, the modes are the
 eigenpairs of ``\mathbf Y \mathbf Z`` at that ``\Gamma_x``. The frequencies are computed one
 after the other by `step!`, and `solve!` returns the record.
@@ -342,9 +342,9 @@ solve!(state::Computation{<:Union{CoaxialFormulation{<:Modes.Formula}, FEM{<:Mod
 roots!
 regular!
 predictor
-root
+root!
 atsheet
-objective
+objective!
 phase!(state::Computation{<:Any, T}) where {T <: Real}
 ```
 

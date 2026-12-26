@@ -74,8 +74,8 @@ using LinearAlgebra: norm, normalize
     state.buffers.search.direction .= normalize(p.q)
     sample = (; p.f, p.media, p.Γ, p.κ)
     bytes = (state,
-        sample) -> @allocated LineCableModels.Engine.objective(state, sample, nothing)
-    @test abs(first(Engine.objective(state, sample, nothing))) <=
+        sample) -> @allocated LineCableModels.Engine.objective!(state, sample, nothing)
+    @test abs(first(Engine.objective!(state, sample, nothing))) <=
           1e-9 * maximum(abs, view(state.Z,:,:,1))
     bytes(state, sample)
     @test bytes(state, sample) == 0

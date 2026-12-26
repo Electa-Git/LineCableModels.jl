@@ -61,7 +61,7 @@ and its right vector, of unit norm, in `search.direction`.
 
 - ``\\mu`` \\[Ω/m\\].
 """
-function objective(M::AbstractMatrix, search::NamedTuple)
+function objective!(M::AbstractMatrix, search::NamedTuple)
     (; A, eigen, direction, index) = search
     copyto!(A, M)
     LAPACK.geevx!(eigen, 'B', 'V', 'V', 'N', A)
@@ -80,8 +80,8 @@ $(TYPEDSIGNATURES)
 
 Return the value whose zero the search of a mode seeks at `sample`: the eigenvalue ``\\mu``
 of the modal matrix whose right vector is nearest to that of the evaluation before (see
-[`objective(::AbstractMatrix, ::NamedTuple)`](@ref)), with the slope of its line there. The
-search of the [`root`](@ref) then steps toward the zero of that line.
+[`objective!(::AbstractMatrix, ::NamedTuple)`](@ref)), with the slope of its line there. The
+search of [`root!`](@ref) then steps toward the zero of that line.
 
 The coaxial formulation returns the slope of the line through this point and the one before,
 and the search is the secant method. The run of the finite-element formulation also returns
@@ -111,18 +111,18 @@ with ``\\mathbf q`` and ``\\boldsymbol\\ell`` the right and left vectors of ``\\
 - ``\\mu`` \\[Ω/m\\] and the slope \\[Ω\\], which is `nothing` on the coaxial formulation at
   the first point. Where the modal matrix is not available, `nothing`.
 """
-function objective(state::Computation{<:CoaxialFormulation}, sample::NamedTuple, before)
+function objective!(state::Computation{<:CoaxialFormulation}, sample::NamedTuple, before)
     (; M, search) = state.buffers
     modal!(state, M, sample) === nothing && return nothing
-    μ = objective(M, search)
+    μ = objective!(M, search)
     return μ, before === nothing ? nothing : (μ - before.μ) / (sample.Γ - before.Γ)
 end
 
-function objective(state::Computation{<:FEM}, sample::NamedTuple, _)
+function objective!(state::Computation{<:FEM}, sample::NamedTuple, _)
     (; M, ∂M, search) = state.buffers
     (; eigen, index) = search
     modal!(state, M, ∂M, sample) === nothing && return nothing
-    μ = objective(M, search)
+    μ = objective!(M, search)
     # LAPACK's left vector u has uᴴ M = μ uᴴ, so that ℓ = conj(u).
     q, u = view(eigen.VR, :, index[]), view(eigen.VL, :, index[])
     slope = overlap = zero(μ)
@@ -139,7 +139,7 @@ end
 $(TYPEDSIGNATURES)
 
 Return the root of the modal equation for one mode at one frequency, sought from `start` on
-the eigenvalue ``\\mu`` followed by its vector. [`objective`](@ref) returns ``\\mu`` at each
+the eigenvalue ``\\mu`` followed by its vector. [`objective!`](@ref) returns ``\\mu`` at each
 point with the slope ``m`` of its line, and the line vanishes at
 
 ```math
@@ -168,7 +168,7 @@ step has no path, or after `max_evals` evaluations. The vector of the root is th
 of the predicted vector on the vectors of the modal matrix there whose eigenvalues are roots
 within ``\\sqrt{\\mathrm{rtol}}``, by the same residual. The modal matrix and its
 eigendecomposition at the root are those of the last evaluation, which stay in the buffers of
-`state` (see [`objective`](@ref)).
+`state` (see [`objective!`](@ref)).
 
 # Arguments
 
@@ -188,7 +188,7 @@ eigendecomposition at the root are those of the last evaluation, which stay in t
   - `miss`: the relative step at the point, or `Inf` where no point had a slope.
   - `evaluations`: the number of evaluations of the modal matrix.
 """
-function root(state::Computation{<:Any, T}, start::NamedTuple; rtol,
+function root!(state::Computation{<:Any, T}, start::NamedTuple; rtol,
         max_evals) where {T <: Real}
     (; f, media) = start
     (; M, search) = state.buffers
@@ -200,7 +200,7 @@ function root(state::Computation{<:Any, T}, start::NamedTuple; rtol,
     trial = point = (; f, media, start.Γ, start.κ)
     before, miss, converged, evaluations = nothing, T(Inf), false, 0
     while trial !== nothing && evaluations < max_evals
-        value = objective(state, trial, before)
+        value = objective!(state, trial, before)
         evaluations += 1
         value === nothing && break
         point = trial
@@ -227,7 +227,7 @@ end
 """
     atsheet(p, y, bulk)
 
-Return the sample of a step of the search of a [`root`](@ref) from the point `p` toward the
+Return the sample of a step of the search of [`root!`](@ref) from the point `p` toward the
 longitudinal wavenumber `y`, at the same frequency. With ``\\Delta = \\Gamma_x (y - \\Gamma_x)``
 at `p`, the step goes in ``\\Gamma_x^2`` by ``2 \\Delta`` where ``|\\kappa|`` of both media is
 at least ``|\\Gamma_x|``. Otherwise it goes by ``-\\Delta / \\kappa`` in the signed
@@ -273,8 +273,8 @@ end
 $(TYPEDSIGNATURES)
 
 Continue one mode of `state` to the frequency `f` from its accepted points in
-`state.eigentracking.previous`, and add its root there to them on acceptance. The
-[`root`](@ref) is sought from the point of the [`predictor`](@ref) of the mode.
+`state.eigentracking.previous`, and add its root there to them on acceptance.
+[`root!`](@ref) seeks the root from the point of the [`predictor`](@ref) of the mode.
 
 A root that converged is accepted where its vector is independent of those of the modes
 accepted at `f` whose roots lie within ``\\sqrt{\\mathrm{rtol}}`` of it: the largest entry of
@@ -325,7 +325,7 @@ function step!(state::Computation{<:Any, T}, mode::Integer, f::Real, media,
     eigenpairs = formulation.modes(Y₀ * Z₀, eigentracking.eigenpairs[],
         C(im * (2 * π * f)))
     start = predictor(state, previous[mode], eigenpairs, mode)
-    found = start === nothing ? nothing : root(state, start; rtol, max_evals)
+    found = start === nothing ? nothing : root!(state, start; rtol, max_evals)
     if options.trace
         found === nothing || (trace.evaluations[mode, k] += found.evaluations)
         trace.halvings[mode, k] = max(trace.halvings[mode, k], depth)

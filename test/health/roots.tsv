@@ -60,7 +60,7 @@ Engine.evaluate!	6	5
 Engine.factorize!	2	1
 Engine.impedance!	3	2
 Engine.modal!	4	3
-Engine.objective	3	3
+Engine.objective!	3	3
 Engine.potential!	2	2
 Engine.predictor	3	3
 Engine.roots!	2	1

@@ -71,6 +71,9 @@ against the analytical formulas.
   `:portela1999` lies in [0, 1).
 - `EarthModel` throws `DomainError` when the relative permittivity of a layer is below 1. In
   0.1.0 it threw `ArgumentError`.
+- The functions `root` and `objective` of the module `Engine` are `root!` and `objective!`,
+  because they write into the buffers of the computation. Their docstrings give their
+  arguments, which differ from those of 0.1.0.
 - `support(x)` of a shape, a contour or a curve, the distance of its farthest point from the
   origin, is `far(x)`. `support(x, φ)`, the support function in the direction `φ`, is
   unchanged.

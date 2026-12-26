@@ -38,7 +38,7 @@ export @formulation, @air, @earth, @mixed
 export BundleReduction, KronReduction, factorize!, transposition!
 export SommerfeldIntegral, integrate
 public Medium, Proximity, Computation, domain, init, solve!, step!, meshreport,
-       stepfrequency!, modal!, root, roots!, regular!, objective,
+       stepfrequency!, modal!, root!, roots!, regular!, objective!,
        Λ,
        i0m1, Γx
 public InternalImpedance, InsulationImpedance, InsulationAdmittance, SemiconAdmittance,
