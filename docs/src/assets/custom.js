@@ -31,3 +31,18 @@
 //     });
 // });
 // ```
+
+// A previous or next link to another section of the menu shows the name of that section.
+document.addEventListener("DOMContentLoaded", function () {
+    const section = (item) => item.closest("ul.docs-menu > li");
+    const current = document.querySelector("ul.docs-menu li.is-active");
+    if (!current) return;
+    const items = [...document.querySelectorAll("ul.docs-menu a.tocitem")];
+    document.querySelectorAll(".docs-footer-prevpage, .docs-footer-nextpage").forEach((link) => {
+        const item = items.find((a) => a.href === link.href);
+        if (!item || section(item) === section(current)) return;
+        const name = section(item).querySelector(".tocitem").textContent;
+        link.title = item.textContent;
+        link.textContent = link.matches(".docs-footer-prevpage") ? `« ${name}` : `${name} »`;
+    });
+});
