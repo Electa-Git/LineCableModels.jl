@@ -16,8 +16,7 @@ against the analytical formulas.
 - `distance(x, m)` and `far(x, m)` of a shape, a contour or a curve `x` give the radius of
   the largest circle about the point `m` that does not overlap `x`, and of the smallest
   circle about `m` that contains it. The point `m` defaults to the origin.
-- `centroid(part)` of a part of a cable gives the centroid of the cross-section of a region,
-  or that of the outline of any other part.
+- `centroid(region)` of a region of a cable gives the centroid of its cross-section.
 - `regions(x)` of a part, a design, a system or the data of a cable returns its regions, and
   `terminals(design)` returns the terminals of a design, each with its name and its part.
 - `solid(material, shape; tag)` and `shell(inner, material; t, tag)` declare one piece and one

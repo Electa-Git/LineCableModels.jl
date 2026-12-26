@@ -21,8 +21,8 @@ indices = 1:10:101
 fem_problem = LineParametersProblem(problem.system, problem.earth;
     temperature = problem.temperature,
     frequencies = problem.frequencies[indices])
-# With `workers = 1`, the run meshes and solves one frequency at a time. The frequency of
-# 10 MHz takes 21 GB.
+# With `workers = 1`, the run meshes and solves one frequency at a time. The largest
+# process takes 41 GB.
 fem = compute(fem_problem, FEM(bundle = false, kron = false, transposition = false);
     keep_run_directory = true, workers = 1)
 

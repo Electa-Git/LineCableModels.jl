@@ -20,7 +20,7 @@ where
 - ``\\lambda`` is the computed eigenvalue, and
 - ``\\lambda_p`` is the predicted eigenvalue.
 
-The trend of the eigenvalues is given by the predictor of the modal solve.
+The predicted pairs are those of the last accepted point of each mode.
 
 # Evaluation
 

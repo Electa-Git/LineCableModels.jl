@@ -4,8 +4,7 @@
 Compute linear propagation of uncertainty. With a `Measurement` input, the series impedances
 `Z` \\[Ω/m\\] and the shunt admittances `Y` \\[S/m\\] have uncertain real and imaginary
 parts. Define the `nominal` method and four methods of SpecialFunctions Bessel functions on
-an uncertain complex argument. The engine calls these functions for Schelkunoff surface
-impedances and the integrals of `:martins2026`.
+an uncertain complex argument.
 
 For ``z = x + iy``, write the scaled functions as
 ``I^s_\\nu(z) = \\mathrm{e}^{-|x|} I_\\nu(z)`` (`besselix`),
@@ -35,6 +34,11 @@ The absolute value has a cusp at ``x = 0`` for ``I^s_\\nu`` and at ``y = 0`` for
 `besselix` and `besseljx` evaluate the absolute value through the number type's own `abs`.
 A scaled function times the factor that removes its scaling has the derivative of the
 unscaled function.
+
+These functions are called with a complex argument in the internal impedance
+`:schelkunoff1934`, in the direct and image means of the earth-return formulas, in the cable
+states and the integrals of `:martins2026` and in the closed forms of `:pollaczek1926`,
+`:papadopoulos2010`, `:saad1996`, `:pettersson1999` and `:xue2018`.
 """
 module LineCableModelsMeasurementsExt
 

@@ -85,11 +85,11 @@ Return the closed interval of each quantity by its key: the interval where a for
 valid, or the interval of the values that a computation passes to the formulas of its
 formulation.
 
-The bounds of a formula valid within bounds are declared in its own file. Any other formula
-holds for every value of every quantity, `(;)`. For each quantity, the interval passed by a
-computation spans from its least to its greatest nominal value, and it is empty when the
-quantity has no value. `validate(presented, formulation)` warns once for each quantity
-outside the domain of a formula of the formulation.
+The bounds of a formula valid within bounds are declared in its own file. For a formula
+without a declaration, the result is `(;)`, and no computation warns for it. For each
+quantity, the interval passed by a computation spans from its least to its greatest nominal
+value, and it is empty when the quantity has no value. `validate(presented, formulation)`
+warns once for each quantity outside the domain of a formula of the formulation.
 
 | Key | Quantity | Unit | Read from |
 | --- | --- | --- | --- |

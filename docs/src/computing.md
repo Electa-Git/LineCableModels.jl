@@ -33,8 +33,8 @@ of the slot are:
 | `insulation_impedance` | `InsulationImpedance` | `:ametani1980` | | magnetic series term of a dielectric layer |
 | `insulation_admittance` | `InsulationAdmittance` | `:lossless` | `:lossy` | admittivity of insulator layers |
 | `semicon_admittance` | `SemiconAdmittance` | `:lossless` | `:lossy` | admittivity of semicon layers |
-| `earth_impedance` | `EarthReturn` | `:martins2026` | `:gary1976`, `:wedepohl1973`, `:saad1996`, `:lucca1994`, `:ametani2009`, `:carson1926`, `:pollaczek1926`, `:papadopoulos2010`, `:wise1934`, `:xue2018` | earth-return impedance |
-| `earth_admittance` | `EarthReturn` | `:martins2026` | `:ideal`, `:papadopoulos2010`, `:wise1948`, `:xue2018` | earth-return potential coefficients |
+| `earth_impedance` | `EarthReturn` | `:martins2026` | `:gary1976`, `:wedepohl1973`, `:saad1996`, `:lucca1994`, `:martins2024`, `:ametani2009`, `:carson1926`, `:pollaczek1926`, `:papadopoulos2010`, `:wise1934`, `:pettersson1999`, `:xue2018` | earth-return impedance |
+| `earth_admittance` | `EarthReturn` | `:martins2026` | `:ideal`, `:martins2024`, `:papadopoulos2010`, `:wise1948`, `:pettersson1999`, `:xue2018` | earth-return potential coefficients |
 | `shunt` | `Shunt` | `:series` | | potential coefficients inside the cables |
 | `resistivity` | `Resistivity` | `:linear` | | resistivity of the conductors at the temperature |
 | `earth_properties` | `EarthProperties` | `:constant` | `:alipio2014`, `:cigre2019`, `:datsios2019`, `:longmire1975`, `:messier1985`, `:portela1999`, `:scott1967`, `:visacro1987`, `:visacro2012` | properties of each earth layer |
@@ -61,10 +61,12 @@ The pairs and the quantities of the earth-return formulas are:
 | `:ideal` | air, earth, mixed | `Pg`, zero for a pair in the earth or across the interface |
 | `:carson1926`, `:gary1976`, `:wise1934` | air | `Zg` |
 | `:wise1948` | air | `Pg` |
+| `:pettersson1999` | air | `Zg`, `Pg` |
 | `:pollaczek1926` | earth, mixed | `Zg` |
 | `:saad1996`, `:wedepohl1973` | earth | `Zg` |
 | `:papadopoulos2010`, `:xue2018` | earth | `Zg`, `Pg` |
 | `:ametani2009`, `:lucca1994` | mixed | `Zg` |
+| `:martins2024` | mixed | `Zg`, `Pg` |
 
 A computation refuses a formula placed under a key whose pairs it does not apply to when the
 system has such a pair. So an overhead system is computed with
@@ -72,9 +74,11 @@ system has such a pair. So an overhead system is computed with
 keywords are the options of the formulation, `bundle`, `kron` and `transposition`, described
 with their defaults in the docstring of [`CoaxialFormulation`](@ref).
 
-The range of validity of a formula is declared for each quantity: `:carson1926` applies to an
-earth of relative permeability 1. A computation with a value outside a range warns once for
-each formula and quantity, and proceeds.
+Some formulas declare a range of validity for a quantity: `:carson1926` applies to an earth of
+relative permeability 1. A computation with a value outside a declared range warns once for
+each formula and quantity, and proceeds. The default formula, `:martins2026`, declares none.
+Its ranges are given in [Validity of the default formula](@ref), and a computation outside them
+proceeds without a warning.
 
 The formulas `:martins2026`, `:martins2024`, `:xue2018` and `:pettersson1999` depend on the
 longitudinal wavenumber Γ of the fields along the line, in 1/m. The prescribed wavenumber is
@@ -152,11 +156,13 @@ The formulas are described in the theory pages [Matrix formulation](theory/matri
 ## Computation
 
 The call `compute(problem, formulation; kw...)` runs the default backend of the formulation
-type, given by the trait [`backend`](@ref): [`LCMBackend`](@ref), the analytical
-computation of this package, for [`CoaxialFormulation`](@ref), and [`GmshBackend`](@ref) for
-[`FEM`](@ref). Another backend is selected by passing it as the first argument,
+type, given by the trait [`backend`](@ref): [`LCMBackend`](@ref), the analytical computation of
+this package, for [`CoaxialFormulation`](@ref), and [`GmshBackend`](@ref) for [`FEM`](@ref).
+Another backend is selected by passing it as the first argument,
 `compute(backend, problem, formulation; kw...)`. The keywords are the computation options of
-the backend, and [`LCMBackend`](@ref) has one option, `trace`, equal to `false` by default.
+the backend. [`LCMBackend`](@ref) has the option `trace`, `false` by default. With a formula in
+the slot `modes`, it also has the four controls of the loop of the modes, described in
+[Results](@ref).
 
 At each frequency `f`, with `s = j2πf`, the computation of [`LCMBackend`](@ref) consists of
 the following steps:
@@ -172,8 +178,8 @@ the following steps:
 4. Computation of the earth-return impedance `Zg` and potential coefficients `Pg` of the
    cables, from their outer surfaces. Between two cables, `Zg` is computed for their outermost
    metals.
-5. Addition of the entries of `Zg` and `Pg` for each pair of cables, including each cable
-   with itself, to every pair of their conductors.
+5. Addition, to the entries of each pair of conductors in `Zin` and `Pin`, of the entry of
+   `Zg` for their outermost metals and of the entry of `Pg` for their cables.
 6. Bundle and Kron reductions of the impedance and potential matrices.
 7. Computation of the admittance `Y = s P⁻¹` from the reduced potential matrix `P`.
 8. Ideal transposition of `Z` and `Y`, when `transposition` is `true`.
@@ -256,9 +262,8 @@ validity are available in these references.
 
 Pawlik studies a bare wire 1.2 m deep in an earth of 50 Ω·m [Pawlik2021](@cite). At 100 Hz the
 line mode is within 5 % of the total current up to 65 m from the source. It is within 10 % up
-to 750 m. At 100 kHz the total current includes the other parts of the spectrum at every distance.
-These figures are ratios of magnitudes, whereas the departures of the table include amplitude
-and phase.
+to 750 m. At 100 kHz the total current includes the other parts of the spectrum at every
+distance. These figures are ratios of magnitudes.
 
 For a bare cable, the root of the discrete mode approaches the branch point of the earth as the
 depth grows [Bridges1992](@cite). For a bare conductor in the earth, the continuous spectrum is
@@ -283,17 +288,20 @@ earth is below −2.5. A mode
 without net current, such as the odd mode of a symmetric pair, is a mode of the line, with its
 field confined between the conductors. The test is stated in the docstring of `phase!`.
 
-[`LCMBackend`](@ref) reads four controls of the loop. They are options of a formulation with
-modes, and a computation without modes refuses them as unknown options:
+[`LCMBackend`](@ref) reads four controls of the loop. They are keywords of `compute` for a
+formulation with a formula in the slot `modes`. Without one, `compute` refuses them as unknown
+options:
 
-- `max_evals`: the largest number of evaluations of the modal matrix in one search,
-- `rtol`: the largest relative distance of a solved `Γ²` from its root, and the largest
-  relative residual of an accepted mode,
-- `step_rtol`: the largest distance of a mode from its predictor in an accepted step,
-- `max_halvings`: the largest number of halvings of the step of a mode.
+- `max_evals`: the largest number of evaluations of the modal matrix in one search, 40 by
+  default,
+- `rtol`: the largest step of the search at an accepted `Γ`, relative to `|Γ|`, and the
+  largest relative residual of the modal equation there, `1e-10` by default,
+- `step_rtol`: the largest distance of a mode from its predictor in an accepted step, 0.25
+  by default,
+- `max_halvings`: the largest number of halvings of the step of a mode, 12 by default.
 
-The distance of a solved `Γ²` from its root is relative to its distance from the nearer of the
-`γ²` of the air and of the earth.
+The distance of a mode from its predictor in `Γ²` is relative to the distance of the predictor
+from the nearer of the `γ²` of the air and of the earth.
 
 With `trace = true`, the field `trace` of the record stores the steps of the loop by mode and
 frequency: `relative_step`, `evaluations`, `halvings` and `accepted`.
@@ -304,12 +312,13 @@ other frequency, they return those parts of the root.
 
 ## Options
 
-The options of each owner are declared by [`defaults`](@ref), where the owner is a formula or
-a formulation type for [`FormulationOptions`](@ref), and a backend type for
-[`ComputationOptions`](@ref). The record of options is built once, from the defaults and the
-keywords given. An unknown key throws an `ArgumentError`. Each value is converted to the type
-of its default, and the record is checked by [`validate`](@ref). The defaults of the coaxial
-formulation are:
+The options of each owner are declared by [`defaults`](@ref), where the owner is a formula or a
+formulation type for [`FormulationOptions`](@ref). For [`ComputationOptions`](@ref), they are
+declared for a backend type and a formulation type, as in
+`defaults(LCMBackend, CoaxialFormulation)`. The record of options is built once, from the
+defaults and the keywords given. An unknown key throws an `ArgumentError`. Each value is
+converted to the type of its default by [`select`](@ref), which throws a `DomainError` for a
+value outside the range of its option. The defaults of the coaxial formulation are:
 
 ```@example computing
 LineCableModels.defaults(CoaxialFormulation)

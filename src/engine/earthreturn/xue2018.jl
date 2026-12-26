@@ -46,10 +46,10 @@ A diagonal entry is evaluated at ``y_{ii} = r_i``, ``D_{ii} = r_i`` and
 longitudinal wavenumber ``\\Gamma_x`` replaces the modal constant of Xue and coauthors,
 ``\\Gamma_x = \\mathrm{j} k_v``. At ``\\Gamma_x = 0`` the formula is the quasi-TEM form of
 their equations (33) and (34), and the diagonal entry is the prescription of that form. Xue
-and coauthors solve a modal equation for ``k_v``. Here ``\\Gamma_x`` is used instead: the
-value of the option `Γ`, or, without one, a root of the modal equation of the line. Each
-cable is represented by a filament of its exterior radius. A computation warns for a
-magnetic earth layer.
+and coauthors solve a modal equation for ``k_v``. Here ``\\Gamma_x`` is the value of the
+option `Γ`. Without one, it is zero or, with a formula in the slot `modes`, a root of the
+modal equation of the line. Each cable is represented by a filament of its exterior radius.
+A computation warns for a magnetic earth layer.
 
 # Evaluation
 

@@ -43,10 +43,8 @@ higher order follow.
 
 These functions are called with a complex argument in the internal impedance
 `:schelkunoff1934`, in the direct and image means of the earth-return formulas, in the cable
-states of `:martins2026` and in the closed forms of `:pollaczek1926`, `:papadopoulos2010`,
-`:saad1996` and `:xue2018`. In the integrals of `:martins2026`, `besseljx` is called with
-the real argument ``r \\lambda``, for which the rules that ForwardDiff defines for these
-functions on a real dual apply.
+states and the integrals of `:martins2026` and in the closed forms of `:pollaczek1926`,
+`:papadopoulos2010`, `:saad1996`, `:pettersson1999` and `:xue2018`.
 """
 module LineCableModelsForwardDiffExt
 

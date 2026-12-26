@@ -198,8 +198,9 @@ round.(real(bundled_result.Z[:, :, k]) .* 1e3; digits = 4) # [Ω/km]
 ## Internal and earth-return matrices
 
 The computation of the [`LCMBackend`](@ref LineCableModels.LCMBackend) accepts the option
-`trace`. With `trace = true`, the result retains the four matrices from which `Z` and `Y`
-are assembled at each frequency:
+`trace`. With `trace = true`, the result retains six matrices at each frequency. `Z` in Ω/m
+and `P` in m/F are those of all conductors, before the bundle and Kron reductions. They are
+assembled from the other four:
 
 - `Zin`, the series impedance in Ω/m inside each cable, from its conductors to its outer
   surface, per conductor.

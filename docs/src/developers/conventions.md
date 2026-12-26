@@ -44,7 +44,7 @@ A warning is issued with `@warn` where a computation continues with a result tha
 judges, as in these cases:
 
 - a quantity outside the [`domain`](@ref) of a formula
-- a result that is not physical, such as a series impedance that is not passive
+- a result that is not physical, such as an equivalent earth of negative resistivity
 - a numerical tolerance that was not met
 
 The message gives the quantity and the condition, with the frequencies where it occurs.
@@ -327,9 +327,9 @@ function, a field or a keyword is a term of the lexicon. Its case counts: `Γ` a
 `γ` are two terms. The recipe and programmatic verbs, the slots and the keywords
 of a formulation are plain words, because a user types them.
 
-Wherever an equation is given in a docstring, an argument or a local for which the equation
-has a symbol is named by that symbol. The arguments `κ`, `r`, `h`, `D` and `D′` of
-`Λ` are the symbols of its equation.
+Wherever an equation is given in a docstring, an argument or a local for which the equation has
+a symbol is named by that symbol. The arguments `κ`, `r`, `D` and `D′` of `Λ` are the symbols
+of its equation.
 
 A printed display writes a quantity with its symbol, as `ρ`, `μr` and `εr` in the display of
 a material. A keyword that a user types is a word, such as `start_angle`, because a Greek

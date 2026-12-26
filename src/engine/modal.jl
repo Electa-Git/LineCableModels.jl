@@ -387,8 +387,8 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Write the series impedances and shunt admittances of the frequency of `state`, built from its
-solved modes `step`: the modes transformed to the phase domain. With ``\\mathbf T`` the current
+Write the series impedances and shunt admittances of the frequency of `state`, computed from
+its modes, the roots of that frequency in `state.roots`. With ``\\mathbf T`` the current
 vectors, ``\\boldsymbol\\Lambda`` the propagation constants and ``\\mathbf N`` the residues
 of the modes,
 
@@ -578,11 +578,12 @@ are those kept by the reductions of the formulation.
 - `state`: computation of the coaxial or the finite-element formulation, with a formula
   of [`Modes`](@ref) in its slot `modes`. The loop of the modes reads five of its options.
   - `max_evals`: the largest number of evaluations of the modal matrix in one search.
-  - `rtol`: the largest relative step of a solved ``\\Gamma^2`` at its root. The step is
-    relative to its distance from the nearer of the ``\\gamma^2`` of the air and of the earth.
-    It is also the largest residual of the modal equation at an accepted mode, relative to
-    its terms.
-  - `step_rtol`: the largest distance of a mode from its predictor in an accepted step.
+  - `rtol`: the largest step of the search at an accepted ``\\Gamma``, relative to
+    ``|\\Gamma|``. It is also the largest residual of the modal equation at an accepted mode,
+    relative to its terms.
+  - `step_rtol`: the largest distance of a mode from its predictor in an accepted step. The
+    distance in ``\\Gamma^2`` is relative to that of the predictor from the nearer of the
+    ``\\gamma^2`` of the air and of the earth.
   - `max_halvings`: the largest number of halvings of the step of a mode.
   - `trace`: whether the record includes the steps of the loop.
 
@@ -590,10 +591,10 @@ are those kept by the reductions of the formulation.
 
 - A [`PropagationParameters`](@ref) record. Its `roots` cover every frequency of `problem`,
   with the roots that the loop accepted, and NaN for a mode that it did not. Under a
-  prescribed ``\\Gamma_x`` every mode is an eigenpair of `Y Z`, accepted or not. Its `parameters`,
-  `Yc` and `H` cover the frequencies where the modes form the pair, all of them under a
-  prescribed ``\\Gamma_x``. The arrays of the trace of `parameters` are empty. Under the
-  option `trace`, the steps of the loop are recorded in its own trace.
+  prescribed ``\\Gamma_x`` every mode is an eigenpair of `Y Z`, and all are accepted. Its
+  `parameters`, `Yc` and `H` cover the frequencies where the modes form the pair, all of
+  them under a prescribed ``\\Gamma_x``. The arrays of the trace of `parameters` are empty.
+  Under the option `trace`, the steps of the loop are recorded in its own trace.
 """
 function solve!(state::Computation{
         <:Union{CoaxialFormulation{<:Modes.Formula}, FEM{<:Modes.Formula}}, T}) where {T <:

@@ -139,7 +139,7 @@ plot(design)
 ### 220 kV cable with a segmental core
 
 A core of six aluminum segments under an XLPE insulation between semiconductive screens, a
-screen of 65 copper wires, an aluminum foil and a jacket.
+screen of 65 copper wires under a copper tape of 24 strips, an aluminum foil and a jacket.
 
 ```@example gallery
 design = let
@@ -154,13 +154,15 @@ design = let
     main = Solid(:xlpe, offset(semicon_inner, 20.3e-3), xlpe)
     semicon_outer = Solid(:semicon_outer, offset(main, 1.3e-3), semiconductive)
     bedding_inner = Solid(:bedding_inner, offset(semicon_outer, 0.3e-3), pe)
-    wire_screen = Terminal(:sheath,
-        wires(bedding_inner, copper; shape = Circular(1.11e-3), n = 65,
-            lay = LayRatio(5.5012442232492), fill = pe, tag = :screen))
-    bedding_outer = Solid(:bedding_outer, offset(wire_screen, 0.73e-3), pe)
+    screen_wires = wires(bedding_inner, copper; shape = Circular(1.11e-3), n = 65,
+        lay = LayRatio(5.5012442232492), fill = pe, tag = :screen)
+    screen_tape = tape(screen_wires, copper; w = 14.5e-3, t = 0.1e-3, n = 24,
+        lay = LayRatio(5.5012442232492), fill = pe, tag = :tape)
+    sheath = Terminal(:sheath, Group(screen_wires, screen_tape))
+    bedding_outer = Solid(:bedding_outer, offset(sheath, 0.73e-3), pe)
     foil = Terminal(:foil, Solid(:foil, offset(bedding_outer, 0.2e-3), aluminum))
     build(CableDesign, "milliken_220kv", conductor, binder, semicon_inner, main,
-        semicon_outer, bedding_inner, wire_screen, bedding_outer, foil,
+        semicon_outer, bedding_inner, sheath, bedding_outer, foil,
         Solid(:jacket, offset(foil, 4.8e-3), pe))
 end
 plot(design)

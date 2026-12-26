@@ -69,7 +69,8 @@ Compute line parameters with the default backend from [`backend`](@ref).
 
 # Returns
 
-- A [`LineParameters`](@ref) record.
+- A [`LineParameters`](@ref) record, or a [`PropagationParameters`](@ref) record for a
+  formulation with a formula in the slot `modes`.
 
 # Errors
 
@@ -97,7 +98,8 @@ Build the computation options once and compute line parameters on the supplied b
 
 # Returns
 
-- A [`LineParameters`](@ref) record.
+- A [`LineParameters`](@ref) record, or a [`PropagationParameters`](@ref) record for a
+  formulation with a formula in the slot `modes`.
 
 # Errors
 

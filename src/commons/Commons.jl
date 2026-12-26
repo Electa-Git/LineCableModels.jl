@@ -83,13 +83,17 @@ function compute end
 
 """
     defaults(owner)
+    defaults(backend, formulation)
+    defaults(integrate, method)
 
 Return the declared option keys and default values of an owner. An option whose values lie
 in a range is declared with it, as `(default = value, range = values)`.
 
 # Arguments
 
-- `owner`: formula, formulation, backend or integral type.
+- `owner`: formula or formulation type.
+- `backend` and `formulation`: backend type and formulation type of a computation.
+- `method`: tag of an integration method, such as `Val(:quad)`.
 
 # Returns
 
@@ -149,10 +153,11 @@ abstract type AbstractFormulation end
 $(TYPEDEF)
 
 Represent the common supertype of backend singletons that execute a formulation. The
-computation options of a backend `B` are declared by `defaults(::Type{B})`, and the
-computation is executed by its method `compute(::B, problem, formulation,
-options::ComputationOptions{B})`. For every backend, `compute(backend, problem, formulation;
-kw...)` builds the options once and calls that method.
+computation options of a backend `B` for a formulation type `F` are declared by
+`defaults(::Type{B}, ::Type{F})`, and the computation is executed by its method
+`compute(::B, problem, formulation, options::ComputationOptions{B})`. For every backend,
+`compute(backend, problem, formulation; kw...)` builds the options once and calls that
+method.
 """
 abstract type AbstractBackend end
 

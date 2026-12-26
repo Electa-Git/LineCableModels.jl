@@ -111,11 +111,12 @@ formulation without modes and the controls of the loop of the modes.
 - The options of `defaults(GmshBackend, FEM)` and these controls.
 - `max_evals`: the largest number of evaluations of the modal matrix in one search of the
   loop of the modes. Each evaluation is a finite-element run.
-- `rtol`: the relative tolerance of a solved root, the largest relative step of Newton's
-  method at a solved ``\\Gamma^2``. The step is relative to the distance of ``\\Gamma^2`` from
-  the nearest of zero and the ``\\gamma^2`` of each medium.
+- `rtol`: the relative tolerance of a solved root, the largest step of Newton's method at an
+  accepted ``\\Gamma``, relative to ``|\\Gamma|``, and the largest relative residual of the
+  modal equation there.
 - `step_rtol`: the relative tolerance of a frequency step, the largest distance of a mode
-  from its predictor in an accepted step.
+  from its predictor in an accepted step. The distance in ``\\Gamma^2`` is relative to that of
+  the predictor from the nearer of the ``\\gamma^2`` of the air and of the earth.
 - `max_halvings`: the largest number of halvings of a frequency step.
 """
 function defaults(::Type{GmshBackend}, ::Type{<:FEM{<:Modes.Formula}})

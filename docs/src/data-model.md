@@ -83,13 +83,15 @@ a sector with fillets or with sides that meet off its center.
 
 The parallel of a curve lies at a distance along its outward normal, positive outward and
 negative into the region. The function [`parallel`](@ref BaseGeometry.parallel) returns the
-parallel of a curve or of a whole contour. At the junction of two curves, it returns the ends
-of their two parallels. The distance across the metal of a cross-section,
+parallel of a curve or of a whole contour. In the parallel of a contour, the parallels of two
+adjacent curves are cut where they meet. At a corner that turns away from the side of the
+parallel, an arc about the corner joins them. The distance across the metal of a cross-section,
 [`dimension`](@ref BaseGeometry.dimension), is twice the depth at which the inward parallel of
 its outline first degenerates. The function [`stationary`](@ref BaseGeometry.stationary)
-returns the points of two curves where their distance is stationary, the nearest among them.
-[`turn`](@ref BaseGeometry.turn) returns the turn of a curve as a fraction of a revolution,
-and [`perimeter`](@ref) its length.
+returns the parameters of two curves at which their distance is stationary, with that distance.
+The least of these distances is the distance of the two curves.
+[`turn`](@ref BaseGeometry.turn) returns the turn of a curve as a fraction of a revolution, and
+[`perimeter`](@ref) its length.
 
 ## Cable parts
 
@@ -226,9 +228,11 @@ The last builders place parts that are already declared:
   as the inside of a pipe.
 
 The function [`stranded`](@ref) accepts a lay and an angle of the first member for each layer,
-or one value of each for all layers. The first layer lies about the center of the conductor.
-With one wire, it is the wire at the center. The wires of a larger first layer touch each
-other. Each next layer lies on the layer inside it. The layer of a [`tape`](@ref) is completed by a filler.
+or one value of each for all layers. In a conductor with no part inside, the first layer lies
+about the center: one wire is the wire at the center, and the wires of a larger first layer
+touch each other. In a conductor around a part, such as the channel of a hollow conductor, the
+first layer lies on the outline of that part. Each next layer lies on the layer inside it. The
+layer of a [`tape`](@ref) is completed by a filler.
 
 The placement of the wires inside `boundary` is declared with the keyword `packing` of
 [`stranded`](@ref), which is the layout of [`pack`](@ref). With the default, `Circular`, each wire is round. With `PowerDiagram()`,
@@ -252,12 +256,13 @@ cable = build(CableDesign, "screened_cable", conductor, main, wire_screen,
 cable
 ```
 
-The REPL displays a design, and each part of one, as a tree. Each terminal
-contains the strands of its conductor. The line of a `Stranded` contains the tag of its fill
-region, its container with the wires as holes, and the fill material. Each wire is one
-region below that line. The line of a laid wire ends with its overlength `ℓ` and the turns
-per unit length `N` of each of its helices, and the center wire is straight. The insulation and the jacket are the
-annuli that [`offset`](@ref) returns.
+The REPL displays a design, and each part of one, as a tree. Each terminal contains the strands
+of its conductor. The line of a `Stranded` contains the tag of its fill region, its container
+with the wires as holes, and the fill material. The wires are the regions below that line.
+Consecutive wires that differ only in their place share one line, with their number, such as
+`6 × Solid`. The line of a laid wire ends with its overlength `ℓ` and the turns per unit length
+`N` of each of its helices, and the center wire is straight. The insulation and the jacket are
+the annuli that [`offset`](@ref) returns.
 
 The cores of a three-core cable lie in a common filler. They are the components of a
 [`duct`](@ref), and [`cores`](@ref) places them on a circle. Each core is a group of its
@@ -299,10 +304,11 @@ two of their parts overlap or a part crosses the container.
 
 In the coaxial formulations, a cable is represented by a set of concentric tubes. The
 constructor `CableData(design)` computes this representation, the [`CableData`](@ref) of the
-cable. The design contains the parts and their geometry. The data contain the `tubes` of
-the cable from the inside out, each with its radii and its material. A tube is a conductor or
-a dielectric layer. The cross-sections and the helices of the regions of the
-design are reduced to these values.
+cable. The design contains the parts and their geometry. The data contain the `tubes` of the
+cable from the inside out, each with its radii, its material and the helices of its current.
+Each helix is given by its circle and its turns per unit length. A tube is a conductor or a
+dielectric layer. The cross-sections and the helices of the regions of the design are reduced
+to these values.
 
 The regions of the equivalent cable are listed in `regions`. Each conductor
 is one region of one material, under the name of its terminal, and each dielectric layer is
@@ -326,13 +332,14 @@ fill and because the six laid wires are longer than the cable. With its relative
 of 1.29, the circle has the geometric mean radius of the seven wires. The annulus `:screen`
 has ``3.61 \times 10^{-8}`` Ω·m and 1.20 for the same reasons.
 
-Each terminal is one conductor. Its tube spans its conductive regions and the fillers
-between them. With its material, the tube has the DC resistance and the geometric mean radius
-of those regions. The function [`equivalent_circuit`](@ref DataModel.equivalent_circuit)
-returns these two quantities for the regions in parallel. The function
-[`equivalent_material`](@ref DataModel.equivalent_material) returns the material with which
-the cross-section of the conductor has them. A strand laid on a helix is longer than the cable by its overlength,
-which increases the resistivity of the tube.
+Each terminal is one conductor. Its tube spans its conductive regions and the fillers between
+them. With its material, the tube has the DC resistance and the geometric mean radius of those
+regions. The function [`equivalent_circuit`](@ref DataModel.equivalent_circuit) returns these
+two quantities for the regions in parallel, with the temperature coefficient of the resistance
+and the helices of the current. The function
+[`equivalent_material`](@ref DataModel.equivalent_material) returns the material with which the
+cross-section of the conductor has them. A strand laid on a helix is longer than the cable by
+its overlength, which increases the resistivity of the tube.
 
 The tube has the outline declared for the conductor, such as the container of the fill
 of a stranded conductor. Inside a round container it is a circle, or a tube that begins where

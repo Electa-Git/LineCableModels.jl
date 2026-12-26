@@ -14,10 +14,12 @@ circumferential currents on its exterior circle, which lies wholly in one medium
 cables lies in the air, in the earth or across the interface, a mixed pair.
 
 The earth-return impedance `Zg`, the earth-return potential coefficients `Pg`, or both, are
-given by an earth-return formula, per pair of cables and from their exterior surfaces. They are
-the matrices ``\mathbf Z_{\mathrm{env}}`` and ``\mathbf P_{\mathrm{env}}`` of the
-[matrix formulation](matrix.md), added to every pair of conductors of each pair of cables.
-The pairs to which each formula applies are listed in [Line parameters](../computing.md).
+given by an earth-return formula, from the exterior surfaces of the cables. `Pg` has one row
+for each cable. `Zg` has one row for each cable with metal around its cores, and one for each
+core of a cable without that metal. They are the matrices ``\mathbf Z_{\mathrm{env}}`` and
+``\mathbf P_{\mathrm{env}}`` of the [matrix formulation](matrix.md), whose entries are added to
+those of the conductors of each row and column. The pairs to which each formula applies are
+listed in [Line parameters](../computing.md).
 
 The default formula, `:martins2026`, applies to all pairs, for both quantities. The
 circumferential currents of the cables are accounted for in full through its current matrix
@@ -55,6 +57,8 @@ The default formula, `:martins2026`, holds within two ranges.
 
 In air at ``\Gamma = 0``, ``\kappa \approx k_0``, and a conductor of radius 20 mm has
 ``\kappa r \approx 0.13`` at 300 MHz, outside the range of a solid thin target.
+
+A computation outside either range proceeds without a warning.
 
 ## Earth-return formulas
 

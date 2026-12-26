@@ -530,7 +530,7 @@ function domain(problem::LineParametersProblem{T},
                                       if material isa Material{eltype(system), :conductor}])...))
 end
 
-# A formula without a declaration holds for every value.
+# No computation warns for a formula without a declaration.
 domain(::AbstractFormulation) = (;)
 
 """

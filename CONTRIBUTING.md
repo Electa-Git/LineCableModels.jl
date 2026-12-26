@@ -15,10 +15,10 @@ and the form of docstrings, pages, symbols and tests in the
 ## Structure of a change
 
 Each feature is placed in the structure described in the
-[package design](docs/src/developers/design.md), where the description of a cable is resolved
-from its declaration and a problem is computed by a formulation on a backend. The structure is
-changed for a feature that does not fit it, and the structure before and after the change is
-shown in the pull request.
+[package design](docs/src/developers/design.md), where a cable is declared as a tree of parts
+and a problem is computed by a formulation on a backend. The structure is changed for a feature
+that does not fit it, and the structure before and after the change is shown in the pull
+request.
 
 The health report, `julia --project=test/health test/health/report.jl`, writes four files
 in `test/health/`:
@@ -46,13 +46,13 @@ in order:
    function, where its own meaning holds for the type, such as `Base.convert` of a material or
    an earth model to another number type.
 2. Is the concept a function of the package? Then the change is a method of it, where its
-   meaning holds: `validate` checks an input and returns it or throws, `resolve` gives a
-   declared part its geometry, `compute` runs one computation. A method is the same act on
+   meaning holds: `validate` checks an input and returns it or throws, `resolve` places
+   a part at a `Placement`, `compute` runs one computation. A method is the same act on
    another type, with arguments of the same kinds. A change that takes other arguments is
    another function, and it adds a root to `test/health/roots.tsv`.
 3. Does the equation have a symbol? Then the symbol is the name: `Γ`, `κ`, `Λ`.
 4. Otherwise the term of the cable and electromagnetic literature is proposed, such as `gmr` or
-   `Offset`, with its meaning, in the pull request. The maintainers confirm it.
+   `overlength`, with its meaning, in the pull request. The maintainers confirm it.
 
 A name is the word of the domain for the thing, as a cable engineer would say it. Generic
 words, such as `data`, `info`, `state`, `role`, `record` or `handler`, are not names. In a
@@ -123,9 +123,10 @@ These are then computed again in the same pull request.
 In the finite-element extension, each native expression and each constitutive law is written
 once in the GetDP library under `ext/LineCableModelsGmshExt/getdp/`. From Julia, the data of
 the model are written: its numbers and lists, the name of the law of each material group and
-the physical groups of the geometry. A change of the mesh or of the solver rests on the
-documentation of Gmsh and GetDP and is checked on the reference systems. The files of a
-computation are written under `.linecablemodels/` in the working directory.
+the entities of the geometry, from which the native file `geometry.geo` declares the physical
+groups. A change of the mesh or of the solver rests on the documentation of Gmsh and GetDP and
+is checked on the reference systems. The files of a computation are written under
+`.linecablemodels/` in the working directory.
 
 ## Tests
 
@@ -134,10 +135,6 @@ the [conventions](docs/src/developers/conventions.md) describe. Where a test che
 an earlier design instead, it is changed in the pull request that improves the design, with the
 reason. A test is not loosened to make a change pass. The version or the wiring of an external
 program belongs to the package that provides it, and the text of a page is not a test result.
-
-When an architectural test reports, it prints the failure that its form causes and what is
-asked of the change. The change removes that failure. Where the test checks a form rather than
-its stated failure, the argument is given in the pull request, and the maintainers decide.
 
 The checks are scaled to the change. During the work, the test files of the modules that the
 change touches are run. Before a pull request, the whole suite is run. The finite-element tests

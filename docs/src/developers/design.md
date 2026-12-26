@@ -31,12 +31,12 @@ default backend of a formulation type and nothing more.
 
 ```julia
 result = compute(problem, CoaxialFormulation())               # on LCMBackend, the default
-result = compute(problem, FEM(); workers = 4)                  # on GmshBackend, after `using Gmsh`
-result = compute(LCMBackend(), problem, CoaxialFormulation(); trace = true)
+result = compute(problem, FEM(); workers = 4)                  # on GmshBackend, after `using Gmsh, GetDP_jll`
+result = compute(LineCableModels.LCMBackend(), problem, CoaxialFormulation(); trace = true)
 ```
 
-Before it runs, a backend throws an error for a formula without a route on it and for an
-option that it cannot apply. Its result contains only a computation that took place.
+Before it runs, a backend throws an error for a formulation that it does not compute and for an
+option that it does not declare. Its result contains only a computation that took place.
 
 A control is an option of a formula, of a formulation or of a backend. A formula's numerical
 controls belong to the formula. A methodology's controls belong to the formulation. A
@@ -54,7 +54,7 @@ The package is six modules in one load order, and five extensions.
 
 | Module | Owns |
 | --- | --- |
-| `Commons` | the grammar: `validate`, `resolve`, `build`, `compute`, `defaults`, `select`, the abstract types `AbstractFormulation` and `AbstractBackend`, the option records |
+| `Commons` | the grammar: `validate`, `resolve`, `build`, `compute`, `defaults`, `select`, `integrate`, `initialize_buffers`, the abstract types `AbstractFormulation` and `AbstractBackend`, the option records |
 | `Materials` | `Material{T, K}`, the properties of a material with its class `K` as a type parameter |
 | `Earth` | `EarthLayer`, `EarthModel`, `homogeneous`: the air and the earth as a stack of layers. |
 | `BaseGeometry` | the plane geometry of the placement, the segments, arcs and elliptic arcs, the contour and every method on them, and the verb `draw`, which draws each curve of a contour on a canvas |
@@ -70,10 +70,11 @@ The formula families are the ten child modules of `Engine`: `InternalImpedance`,
 `InsulationImpedance`, `InsulationAdmittance`, `SemiconAdmittance`, `EarthReturn`, `Shunt`,
 `Resistivity`, `EarthProperties`, `EquivalentEarth` and `Modes`.
 
-The root module `LineCableModels` defines nothing. It includes the modules and imports
-their names, and it exports or declares public the names that users see. A module references
-the modules before it, its ancestors and its descendants. Each concept has one owner, one
-name and one implementation, and each name has one meaning.
+The root module `LineCableModels` defines no name. It includes the modules and imports
+their names, and it exports or declares public the names that users see. Its file `map.jl`
+contains the methods of `map`, `==`, `isequal` and `hash` for the types of all modules. A
+module references the modules before it, its ancestors and its descendants. Each concept has
+one owner, one name and one implementation, and each name has one meaning.
 
 The test run checks the imports of each module with ExplicitImports.
 
@@ -87,22 +88,26 @@ The test run checks the imports of each module with ExplicitImports.
 | `resolve(at, x)` | place a curve, a cross-section, a part or the data of a cable at a `Placement` in the frame around it |
 | `build(T, declarations...)` | construct one completed object of `T` from its declarations |
 | `compute(problem, formulation; kw...)` | run one computation of a problem by a formulation on the backend that runs it |
-| `defaults(owner)` | the declared option keys and default values of a formula, a formulation or a backend |
+| `defaults(owner)`, `defaults(B, F)` | the declared option keys and default values of a formula or a formulation, or of the backend `B` for the formulation type `F` |
 | `select(default, value)` | convert an option to its declared type, or lift a formula selection into its slot |
+| `integrate(integral, method, section, buffers)` | evaluate an integral by the method of a tag |
+| `initialize_buffers(owner, data..., buffers)` | prepare once, before a loop of evaluations, what each evaluation reads |
 
-The grammar belongs to `Commons` however many modules extend it. What else `Commons`
-contains is stated in the guard `Commons admission`.
+The grammar belongs to `Commons` however many modules extend it. `Commons` also defines
+`nominal`, the value of a number without its uncertainty or its derivatives, and `tolerance`,
+the absolute tolerance of a comparison at the scale of the compared quantity.
 
-The options are stored in records of two types. `FormulationOptions{O, NT}` is the record of
-a formula or a formulation `O`. `ComputationOptions{B, NT}` is the record of a backend `B`.
-Each record is built once, at construction, from `defaults(O)` and the keywords given. An
-unknown key throws. Each value is converted to the type of its default, and `validate`
-checks the values.
+The options are stored in records of two types. `FormulationOptions{O, NT}` is the record of a
+formula or a formulation `O`. `ComputationOptions{B, NT}` is the record of a backend `B`. The
+record of a formula or a formulation is built once, at its construction, from `defaults(O)` and
+the keywords given. That of a backend is built once for each call of `compute`, from
+`defaults(B, F)`. An unknown key throws. `select` converts each value to the type of its
+default, and a value outside the range declared for its option throws.
 
-An option whose default is none, `()`, has the type of the value that the caller gives.
-The option `Γ` is none, a number or the earth layer of a medium. Apart from such an option,
-the type of a record does not depend on which keys the caller passed, so one computation
-compiles one specialization.
+An option whose default is none, `()`, stores a number as a `ComplexF64`. The option `Γ` is
+none, a number or the earth layer of a medium. Apart from such an option, the type of a record
+does not depend on which keys the caller passed, so one computation compiles one
+specialization.
 
 ## Data model
 
@@ -114,24 +119,24 @@ that cannot treat an input throws when it is called.
 
 ### Cross-sections
 
-A cross-section is one type with its exact outline, `Contour`, its placement by `resolve`,
-and its `boundary`. Its `area`, `centroid`, `perimeter`, `support`, `distance` and `far` are
-those of its contour. The centroid of a `Circular`, a `Tubular`, a `Rectangular` or an
-`Elliptic` is its center.
-`r_in` and `r_ex` exist on circular cross-sections only. No method takes two cross-sections.
-The primitives are `Circular`, `Tubular`, `Rectangular`, `SectorShaped`, `Elliptic`, `Polygonal` and
-`ArcPolygon`, the region inside a closed path of segments and of circular or elliptic
-arcs. A `PackedShape` is the cross-section of a pressed wire: its pressed outline and
-`primary`, the wire before it was pressed, at the centroid of the outline. The reduction
-of a conductor and the mesh of a pressed wire read `primary`. `offset(inner, t)` returns the layer of thickness `t` around the outline of `inner`.
-The layer is a `Tubular`
-around a circle or an annulus and a `PerforatedShape` around another outline. `PerforatedShape` is the
-cross-section of a fill, a container without the outlines of its contents, or of such a
-layer. `repeat(shape, pattern)` returns the copies of a cross-section at the places of a
-pattern, and `repeat` bends a rectangle on a circle into the `SectorShaped` of its area. A
-geometric operation is a function that takes cross-sections and returns cross-sections. No
-type represents an operation. A new kind of
-cross-section is one type and its methods. The structure above it does not change.
+A cross-section is one type with its exact outline, `Contour`, its placement by `resolve`, and
+its `boundary`. Its `area`, `centroid`, `perimeter`, `support`, `distance` and `far` are those
+of its contour. The centroid of a `Circular`, a `Tubular`, a `Rectangular` or an `Elliptic` is
+its center. `r_in` and `r_ex` exist on `Circular`, `Tubular` and `SectorShaped` only. The
+functions `⊆` and `isdisjoint` compare two cross-sections, and `istangent` compares a
+cross-section with a circle. The primitives are `Circular`, `Tubular`, `Rectangular`,
+`SectorShaped`, `Elliptic`, `Polygonal`, `ArcPolygon` and `PackedShape`. An `ArcPolygon` is the
+region inside a closed path of segments and of circular or elliptic arcs. A `PackedShape` is
+the cross-section of a pressed wire: its pressed outline and `primary`, the wire before it was
+pressed, at the centroid of the outline. The reduction of a conductor and the mesh of a pressed
+wire read `primary`. `offset(inner, t)` returns the layer of thickness `t` around the outline
+of `inner`. The layer is a `Tubular` around a circle or an annulus and a `PerforatedShape`
+around another outline. `PerforatedShape` is the cross-section of a fill, a container without
+the outlines of its contents, or of such a layer. `repeat(shape, pattern)` returns the copies
+of a cross-section at the places of a pattern, and `repeat` bends a rectangle on a circle into
+the `SectorShaped` of its area. A geometric operation is a function that takes cross-sections
+and returns cross-sections. No type represents an operation. A new kind of cross-section is one
+type and its methods. The structure above it does not change.
 
 ### Declaration
 
@@ -154,10 +159,9 @@ is called.
 | `offset(inner, t)` | the cross-section of the layer of thickness `t` around a cross-section or a part |
 | `repeat(x, pattern)` | the copies of a cross-section or of a part at the places of a pattern, such as `CircularPattern`, as a vector: methods of `Base.repeat` |
 | `helical(x, lay, r; dir, axis)` | `x` on a helix of a `LayRatio`, a `Pitch` or a `LayAngle` at the radius `r` of its course about `axis`, the origin of its frame by default: each region lists the circle and the lay of the helix after its own |
-| `resolve(at, x)` | `x` at the placement `at`: the cross-sections and the circles of the helices are moved. Each copy that `repeat` returns is one |
+| `resolve(at, x)` | `x` at the `Placement` `at` in the frame around it: the cross-sections and the circles of the helices are moved. Each copy that `repeat` returns is one |
 | `pack(layout, container, wires)` | the round wires of a strand inside a container, moved as round wires or pressed by a `PowerDiagram` |
 | `Stranded(tag, container, material, layout, wires)` | the wires that `pack` places in the container, in its filler |
-| `resolve(at, part)` | the part at a `Placement` in the frame around it |
 
 The material's class determines whether a region conducts. A conductive region lies in a
 terminal. A region of an insulator or a semicon belongs to no terminal. A terminal name
@@ -166,10 +170,9 @@ connections of the system.
 
 ### Description
 
-`build(CableDesign, id, parts...)` makes a `CableDesign` from the parts, which are one
-group. The design stores this tree alone. The functions `regions`, `terminals` and
-`boundary` compute from it the regions from the inside out, the `Terminal` nodes and the
-outline.
+`build(CableDesign, id, parts...)` makes a `CableDesign` from the parts, which are one group.
+The design stores its name and this tree. The functions `regions`, `terminals` and `boundary`
+compute from it the regions from the inside out, the `Terminal` nodes and the outline.
 
 The tree has one form for each cable. A group inside a group is merged into it. A
 terminal contains its conductor alone: its conductive parts that follow one another.
@@ -219,21 +222,22 @@ times, and its cables are the members of data without a tube. The earth-return f
 ### System
 
 `build(CableSystem, designs, placements; connections, id, line_length)` places cables in one
-cross-section. `connections` is one vector of pairs per cable, from each terminal name to
-its index. An index `k ≥ 1` is a live conductor, a repeated index bundles conductors, and
-`0` eliminates one. Every terminal name must appear once. `build` throws for overlapping
-cables, and the system stores the declared placements. A cable may touch the interface
-between air and earth and may never cross it. A computation with `:martins2026` or with the
-finite-element model throws for a cable that touches it.
+cross-section. `connections` is one vector of pairs per cable, from each terminal name to its
+index. An index `k ≥ 1` is a live conductor, a repeated index bundles conductors, and `0`
+eliminates one. Every terminal name must appear once. `build` throws for overlapping cables,
+and the system stores the declared placements. A cable may touch the interface between air and
+earth and may never cross it. A computation with `:martins2026` throws for a cable that touches
+it. In the finite-element model, a film of the medium lies between that cable and the
+interface.
 
 ### Surface syntax
 
-`@design`, `@terminal` and `@at` and the builders `core`, `solid`, `filler`,
+`@design`, `@terminal`, `@at` and `@duct` and the builders `core`, `solid`, `shell`, `filler`,
 `insulation`, `screen`, `sheath`, `bedding`, `jacket`, `stranded`, `rope`, `wires`, `tape`,
-`cores` and `duct` return the parts above. In a block of `@design` or `@terminal`, `below`
-in each line after the first is the part of the line before it, the part on
-which its layer lies. `trefoil` and `flat` return the placements of
-the cables of a system, and `@system` lowers to its `build`.
+`cores` and `duct` return the parts above. In a block of `@design` or `@terminal`, `below` in
+each line after the first is the part of the line before it, the part on which its layer lies.
+`trefoil` and `flat` return the placements of the cables of a system. `@system` lowers to its
+`build`, and its lines place the cables with `@at`, `@trefoil` and `@flat`.
 
 ```julia
 copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
@@ -257,11 +261,11 @@ family module is the namespace: `EarthReturn.Formula{:martins2026}` and
 family exports `Formula` and `FORMULAS`, the tuple of its identifiers. The
 unknown-identifier error prints that tuple.
 
-A new formula is three parts and nothing else. Its identifier is in
-`FORMULAS`, and it has a `defaults` method for its options and its physics methods.
-`:default` is never an
-identifier: it is the one router symbol, which `select` resolves at construction to the slot's
-default formula.
+A new formula is its identifier in `FORMULAS`, a `defaults` method for its options and its
+physics methods. An earth-return formula also declares, by methods of `validate`, the
+quantities that it computes and the pairs of layers that it treats. A law of `FEM` also has its
+native file. `:default` is never an identifier: it is the one router symbol, which `select`
+resolves at construction to the slot's default formula.
 
 The physics of a formula is its callable. Each mathematical expression is a method of the
 formula's own type. The expression is selected by a literal tag when the formula has more
@@ -272,17 +276,19 @@ Each formula has a file of its own in the folder of its family. The equations of
 are given in one docstring, that of `Formula(::Val{:id})` at the top of its file, in the
 form given in the [conventions](conventions.md).
 
-A formula's programmatic methods take the formula object first: `defaults`, `domain`,
-`validate`, `initialize_buffers` and `evaluate!`. `evaluate!` writes the formula's constants
+The programmatic methods of a formula are `defaults` on its type, and `domain`, `validate`,
+`initialize_buffers` and `evaluate!` on the formula. `evaluate!` writes the formula's constants
 at a sample into its block of the buffers. It does nothing by default. The block is the field
 of the buffers named by the formula's identifier, such as `buffers.martins2026`. An
-earth-return formula with a term of its own in the modal equation, `:martins2026`, also
-defines `modal!`, which writes that term. The formulation's
-methods of `impedance!` and `potential!` assemble the matrices of a computation. A formula
-does not write a matrix of the computation.
+earth-return formula with a term of its own in the modal equation, `:martins2026`, also defines
+`modal!`, which writes that term. The matrices of a computation are assembled by `impedance!`
+and `potential!`. Their methods on the formulas of the interior write `Zin` and `Pin`, and
+their methods on the formulation write `Zg` and `Pg` from the terms that the earth-return
+formulas return for each pair.
 
 `domain` returns, by key, the closed interval of each quantity inside the formula's range of
-validity. The fallback `(;)` in `Engine` is the domain of a formula without bounds.
+validity. The fallback `(;)` in `Engine` is the domain of a formula that does not declare
+bounds, and no computation warns for that formula.
 
 The callables of a formula, with their arguments and returns, are listed in the section
 "Callables" of its docstring. The formulas of each family are indexed on the
@@ -373,33 +379,31 @@ added. For a
 formulation that the backend does not compute, the fallback of `defaults(B, F)` in `Commons`
 throws.
 
-`LCMBackend` computes a `CoaxialFormulation` in process. Without Gmsh, a computation on
-`GmshBackend` throws: `defaults(::Type{<:GmshBackend}, ::Type{<:FEM})` throws in `Engine`.
-The Gmsh extension defines `defaults(::Type{GmshBackend}, ::Type{<:FEM})`, more
+`LCMBackend` computes a `CoaxialFormulation` in process. Without the Gmsh extension, a
+computation on `GmshBackend` throws: `defaults(::Type{<:GmshBackend}, ::Type{<:FEM})` throws in
+`Engine`. The Gmsh extension defines `defaults(::Type{GmshBackend}, ::Type{<:FEM})`, more
 specific than the refusal, and the `compute` method of `GmshBackend` for `FEM`, each with a
-second method for `FEM` with modes. Loading Gmsh
-replaces an error by a computation without overwriting a method. A later backend is a
-singleton, a `defaults` method, a `compute` method and its refusals. The formulation types
-are unchanged.
+second method for `FEM` with modes. Loading Gmsh and `GetDP_jll` replaces the error by a
+computation without overwriting a method. A later backend is a singleton, a `defaults` method,
+a `compute` method and its refusals. The formulation types are unchanged.
 
 ### One computation
 
 The scalar `compute` of `LCMBackend` depends on nothing above it. A caller above it, such as
 a parametric study, calls it per point, never the reverse. Its steps are fixed.
 
-1. `validate(options, formulation)` on the controls of the loop of the modes, and
-   `validate(problem, formulation)`: `validate(problem, formula)` for each formula.
+1. `validate(problem, formulation)`: `validate(problem, formula)` for each formula.
 2. `CableData(problem.system)` gives the data of every cable, and `magnetic(data)` those for the
    magnetic field. The circles of the cables and of their outermost metals, with the earth layer
    at the center of each, follow from them, as the earth formulas take them.
 3. `validate(cables, formulation)`: the formula of each earth place against the pairs of layers
    of the cables.
-4. `validate(input, formulation, problem)`: interior media at the orders of the formulas, with
-   body separation for each field whose order is above 0.
-5. `validate(presented, formulation)`: one warning for each quantity of the problem and the
+4. `validate(presented, formulation)`: one warning for each quantity of the problem and the
    input outside the `domain` of a formula.
-6. `initialize_buffers(formulation, problem, input)`: every array once, before the loop, and
+5. `initialize_buffers(formulation, problem, input)`: every array once, before the loop, and
    the `BundleReduction` and the `KronReduction` under the options of the formulation.
+6. `validate(input, formulation, problem)`: interior media at the orders of the formulas, with
+   body separation for each field whose order is above 0.
 7. `validate(media, formulation.equivalent_earth, problem.frequencies)`, with the media of
    every frequency: one warning if the equivalent earth has nonpositive resistivity at any
    frequency.
@@ -430,7 +434,8 @@ these steps in order.
    has none.
 5. `evaluate!` of the formulation at the sample, then `impedance!` and `potential!`, which fill
    `Zg` and `Pg` pair by pair.
-6. The earth matrices added to every pair of conductors, in the conductor matrices `Z` and `P`.
+6. The conductor matrices `Z` and `P`. To the entry of two conductors in `Zin`, that of their
+   outermost metals in `Zg` is added, and to the entry in `Pin`, that of their cables in `Pg`.
 7. The bundle and Kron reductions.
 8. `Y = s P⁻¹` from the reduced potential matrix.
 9. The ideal transposition, when selected.
@@ -453,20 +458,22 @@ and `predictor` returns each mode at the next frequency from its accepted points
 
 - Under a prescribed ``\Gamma_x``, by the earth formulas of the coaxial formulation or by the
   option `Γ` of `FEM`, the modes of a frequency are the eigenpairs of ``\mathbf Y \mathbf Z``
-  at that ``\Gamma_x``. They are put in the order of the predicted ones by the formula of
-  the slot.
+  at that ``\Gamma_x``. The formula of the slot puts them in the order of those of the frequency
+  before, and `Z` and `Y` are the matrices at that ``\Gamma_x``.
 - Where none is prescribed, the root of each mode is a zero of the modal matrix of the
   formulation, which `modal!` writes. `root` seeks it from the predictor of the mode by the
   secant method on the coaxial formulation. On `FEM` it uses the Newton method, because each
   run also returns the derivative in ``\Gamma^2``. The formula of the slot is `:fan2009`,
   the one that tracks the vectors.
 
-The loop accepts a step where each mode lies within `step_rtol` of its predictor and its
-root satisfies the modal equation within `rtol` of its terms. Otherwise it halves the step
-of the mode, at most `max_halvings` times. A search uses at most `max_evals` evaluations of
-the modal matrix. At the frequencies where the accepted modes form the line, `phase!`
-returns ``\mathbf Z`` and ``\mathbf Y`` from the roots, the vectors and their
-residues, and `nothing` at a frequency where they do not.
+Where no ``\Gamma_x`` is prescribed, each mode is continued on its own. A search ends at a root
+where its last relative step and the residual of the modal equation, relative to its terms, are
+at most `rtol`. It uses at most `max_evals` evaluations of the modal matrix. The root is
+accepted where it and its vector lie within `step_rtol` of the predicted ones, and where its
+vector is independent of those of the other modes on the same root. Otherwise the step of the
+mode is halved, at most `max_halvings` times. At the frequencies where the accepted modes form
+the line, `phase!` returns ``\mathbf Z`` and ``\mathbf Y`` from the roots, the vectors and
+their residues, and `nothing` at a frequency where they do not.
 
 The controls are options of the backend, with the defaults of each: `max_evals` 40 on both,
 `rtol` ``10^{-10}`` in process and ``10^{-5}`` under Gmsh, `step_rtol` 0.25 on both,
@@ -526,25 +533,25 @@ the `MethodError` of the first call.
 ### Finite-element backend
 
 `using Gmsh, GetDP_jll` loads `LineCableModelsGmshExt`. Its triggers are Gmsh, `GetDP_jll`,
-`OpenBLAS32_jll` and `OpenBLAS_jll`, and both OpenBLAS packages are loaded automatically.
-The methods of the extension read the engine's problem, the laws of `FEM` and the reduction
-plan of `reductions`. From the data model they read the regions, their cross-sections
+`OpenBLAS32_jll` and `OpenBLAS_jll`, and both OpenBLAS packages are loaded automatically. The
+methods of the extension read the engine's problem, the laws of `FEM` and the reductions that
+`initialize_buffers` returns. From the data model they read the regions, their cross-sections
 and the curves of their outlines. It defines the methods of `defaults` and `compute` of
 `GmshBackend` for `FEM` and for `FEM` with modes, the constructor of `Computation` and the
 `solve!` of `FEM`, and the methods of `stepfrequency!` and `modal!`, and the call of the state
 at a sample, for `FEM` that the loop of the modes calls.
 
-Its files follow the steps of the computation. In `options.jl`, the record is validated and
-the table of native controls is defined. In `model.jl`, the field model of a problem is
-built: the material groups and the medium of each cable. In `geometry.jl`, the Gmsh geometry
-is built through `draw`, and `physical.geo` is written. In `mesh.jl`, the native processes
-are run, `options.workers` at once, and `meshreport` measures a mesh that a run kept. In `getdp.jl`, the model data are
-written and the run directory of a computation is prepared. The samples of the computation
-are run there: each sample is one
-mesh by Gmsh and one solve by GetDP, whose primitive matrices are then read. In `result.jl`,
-the run directory of a problem is named, and the state called on a batch of samples meshes,
-solves and reduces them. `modal.jl` contains the `compute` of `FEM` with modes and the
-methods of the loop of the modes. The result is built by the two `compute` methods.
+Its files follow the steps of the computation. In `options.jl`, the table of native controls is
+defined, each with its default and its range. In `model.jl`, the field model of a problem is
+built: the material groups and the medium of each cable. In `geometry.jl`, the Gmsh geometry is
+built through `draw`, and `physical.geo` is written. In `mesh.jl`, the native processes are
+run, `options.workers` at once, and `meshreport` measures a mesh that a run kept. In
+`getdp.jl`, the model data are written and the run directory of a computation is prepared. The
+samples of the computation are run there: each sample is one mesh by Gmsh and one solve by
+GetDP, whose primitive matrices are then read. In `result.jl`, the run directory of a problem
+is named, and the state called on a batch of samples meshes, solves and reduces them.
+`modal.jl` contains the `compute` of `FEM` with modes and the methods of the loop of the modes.
+The result is built by `solve!`.
 
 The native sources under `getdp/` are the library of the field problem: eleven GetDP files
 and three Gmsh files. The folder `getdp/constitutive/` contains one file for each
@@ -562,26 +569,27 @@ Before it runs, the backend throws an error for:
 - A conductive region whose conductivity at the reference temperature is not finite and
   positive.
 - A sample whose earth conductivity is negative or not finite.
-- A native path argument of 256 bytes or more.
+- A platform without a build of GetDP, or a path of its executable of 256 bytes or more.
 
-The files of a run are written under `.linecablemodels/fem/` of the working directory,
-removed after the run unless `keep_run_directory` is set. The result is a
-`LineParameters{Float64, FEM, N}`, or with modes a `PropagationParameters` that contains
-one. For any number type of the problem, the backend computes the nominal problem in
-`Float64` and returns no uncertainty.
+The files of a run are written under `.linecablemodels/fem/` of the working directory. They are
+removed at the end of the run, unless the run throws or `keep_run_directory` is set. The result
+is a `LineParameters{Float64, <:FEM}`, or with modes a `PropagationParameters` that contains
+one. For any number type of the problem, the backend computes the nominal problem in `Float64`
+and returns no uncertainty.
 
 The extension is the owner of the native data. The string comparisons that decode Gmsh's and
 GetDP's outputs are in it and nowhere else.
 
 ### Uncertainty propagation
 
-`using Measurements` loads `LineCableModelsMeasurementsExt`. The extension is methods only.
-It defines `nominal` on a `Measurement` and four methods of the SpecialFunctions Bessel
-functions on an uncertain complex argument, with their derivative identities. It defines no
-name of its own. Everything else is the parametric `T` of the package. A `Measurement` is
-not accepted for Γ or for any other option, because a control is not a physical input. The
-tests check the nominal parts against the deterministic engine and the sensitivities against
-finite differences.
+`using Measurements` loads `LineCableModelsMeasurementsExt`. The extension is methods only. It
+defines `nominal` on a `Measurement` and four methods of the SpecialFunctions Bessel functions
+on an uncertain complex argument, with their derivative identities. It defines no name of its
+own. Everything else is the parametric `T` of the package. The number of an option is
+deterministic: a `Measurement` given as one throws a `MethodError`. The option `Γ` also takes
+the `EarthLayer` of a medium, and the uncertainty of its properties is propagated. The tests
+check the nominal parts against the deterministic engine and the sensitivities against finite
+differences.
 
 ### Derivatives
 
@@ -609,6 +617,6 @@ that canvas, `draw` returns the vertices of a curve after its start, and for a c
 polygon whose interiors are its holes.
 
 `plot` calls the methods of the extension on Makie's `plottype`, `convert_arguments`,
-`preferred_axis_attributes` and `to_color`. It draws a contour, an `AbstractShape`, a
-region, a design or a system as filled polygons in the colors of its materials. Both axes
-have equal scale.
+`preferred_axis_attributes` and `to_color`. It draws a contour, an `AbstractShape`, a region, a
+design, a `CableData` or a system as filled polygons, each region in the color of its material.
+Both axes have equal scale.

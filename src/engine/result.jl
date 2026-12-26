@@ -126,7 +126,8 @@ where ``\\ell`` is the length of the line.
 - `parameters`: series impedance and shunt admittance of the line, at the frequencies where
   they are built from its modes.
 - `frequencies`: frequencies of the modes \\[Hz\\]. They include those of `parameters`.
-- `roots`: the roots of the modal equation in two sets, each with `Γ` \\[1/m\\] and `Ti`.
+- `roots`: the modes, `Γ` \\[1/m\\] by mode and frequency and the current vectors `Ti` by
+  conductor, mode and frequency.
 - `trace`: the steps of the loop of the modes by mode and frequency. The arrays are empty
   where the computation did not record them.
 

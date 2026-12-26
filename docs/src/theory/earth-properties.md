@@ -15,8 +15,9 @@ deepest layer, and with `:martins2020` and `:xue2021` all the layers are reduced
 equivalent layer.
 
 Both reductions are validated on overhead conductors in their sources. Where the resistivity of
-a model is not positive, the computation warns once, listing the frequencies. The analytical
-computation then proceeds, and the finite-element computation throws `DomainError`.
+a model is not positive, the computation warns once, with the number of these frequencies, the
+first and the last. The analytical computation then proceeds, and the finite-element
+computation throws `DomainError`.
 
 ## Media of the line
 

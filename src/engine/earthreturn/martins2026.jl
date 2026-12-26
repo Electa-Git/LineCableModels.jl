@@ -165,9 +165,10 @@ not in ``\\mathbf Z_g``.
 
 # Evaluation
 
-The buffers store the admittivity ``\\hat{y}_t``, the impedivity ``\\hat{z}_t`` and the
-wavenumber ``\\kappa_t`` of each medium. [`integrate`](@ref) evaluates the integrals along
-the complex path of each [`SommerfeldIntegral`](@ref). The kernel ``\\widetilde\\Phi_{ij}``
+The admittivity ``\\hat{y}_t`` and the impedivity ``\\hat{z}_t`` of each medium are those of
+`sample.media`, and its wavenumber ``\\kappa_t`` is that of `sample.κ`.
+[`integrate`](@ref) evaluates the integrals along the complex path of each
+[`SommerfeldIntegral`](@ref). The kernel ``\\widetilde\\Phi_{ij}``
 contributes only for ``\\Gamma_x \\neq 0``. With ``\\xi = \\kappa_t r_i``, the ratio
 ``I_1(\\xi) / (\\xi I_0(\\xi))`` in ``F_{ii}`` is the series
 

@@ -16,6 +16,7 @@ by the finite-element method on the actual cross-section of the cables.
 - [Examples](examples.md): construction of five cable systems and computation of their line
   parameters.
 - [Cable data model](data-model.md): materials, shapes, cable parts, designs and systems.
+- [Cable gallery](gallery.md): cross-sections of cables, each with its declaration.
 - [Line parameters](computing.md): problems, formulations, computations and results.
 - [Finite element solver](fem.md): finite-element backend of the Gmsh extension and its options.
 - [Uncertainty quantification](uncertainty.md): propagation of input uncertainties to the line parameters.
@@ -38,9 +39,9 @@ executed.
 In process, the coaxial formulation is computed analytically, with the closed-form internal
 impedances of tubular conductors combined with the earth-return integrals. With Gmsh and GetDP,
 the field equations of the formulation `FEM` are solved by the finite-element method on a mesh
-of the actual cross-section. Both computations return a `LineParameters` record, so two
-formulas, two formulations or two backends are compared on one problem by changing one argument
-of `compute`.
+of the actual cross-section. Both computations return the same record, `LineParameters`, or
+`PropagationParameters` where the modes are computed, so two formulas, two formulations or two
+backends are compared on one problem by changing one argument of `compute`.
 
 ### Formulas
 
@@ -49,9 +50,9 @@ Ametani [Ametani1980](@cite), with the surface impedances of Schelkunoff
 [Schelkunoff1934](@cite) or of Wedepohl and Wilcox [Wedepohl1973](@cite) and resistivities that
 follow the operating temperature. The admittivity of an insulation or semicon layer includes
 its conduction and polarization loss when the lossy law is selected. The classical earth-return
-formulas of Carson, Pollaczek, Wise, Gary, Wedepohl and Wilcox, Saad, Papadopoulos, Xue, Lucca
-and Ametani are selected separately for the pairs of cables in the air, in the earth and across
-the interface. Such a selection is written as a block with the macro `@formulation`.
+formulas of Carson, Pollaczek, Wise, Gary, Wedepohl and Wilcox, Saad, Papadopoulos, Pettersson,
+Xue, Lucca and Ametani are selected separately for the pairs of cables in the air, in the earth
+and across the interface. Such a selection is written as a block with the macro `@formulation`.
 
 Underground, overhead and mixed systems are also computed by one unified formulation of the
 earth-return impedances and potential coefficients, at a prescribed longitudinal wavenumber.
@@ -60,20 +61,22 @@ mixed overhead and underground case [MartinsBritto2024](@cite). Where no wavenum
 prescribed, the modal equation is solved for the propagation constant of each mode, with its
 current eigenvector, the characteristic admittance and the propagation of the currents along
 the line. The earth is a stack of layers, with a soil law for the frequency dependence of each
-layer and two models of an equivalent homogeneous earth [MartinsBritto2020, Xue2021](@cite).
+layer. The equivalent homogeneous earth is the deepest layer, or is computed from all layers by
+one of two models [MartinsBritto2020, Xue2021](@cite).
 
 ### Cable geometry
 
 A cable is written in code as it is described in a datasheet, from the inside out, with the
 macro `@design` and the builders of its parts: `core`, `stranded`, `screen`, `insulation`,
-`wires`, `tape`, `sheath`, `bedding`, `jacket`, `cores` and `duct`. The declaration of a layer
-is its material and thickness, and that of a course of wires is their number, diameter and lay.
-The radius of each part follows from the outline of the part inside it. Solid,
-sector-shaped and segmented conductors, round wires and rectangular strands laid on helices,
-semicon screens, insulation layers, sheaths, beddings, armors of round wires, tapes, jackets
-and fillers are declared in this way. The round wires of a strand can be pressed into their
-container, with the area of each wire preserved. A design with overlapping regions, or with
-wires that do not fit on their course, is refused with an error.
+`wires`, `tape`, `sheath`, `bedding`, `jacket`, `filler`, `rope`, `cores` and `duct`, with
+`solid` and `shell` for a piece and a layer of any material. The declaration of a layer is its
+material and thickness, and that of a course of wires is their number, diameter and lay. The
+radius of each part follows from the outline of the part inside it. Solid, sector-shaped and
+segmented conductors, round wires and rectangular strands laid on helices, semicon screens,
+insulation layers, sheaths, beddings, armors of round wires, tapes, jackets and fillers are
+declared in this way. The round wires of a strand can be pressed into their container, with the
+area of each wire preserved. A design with overlapping regions, or with wires that do not fit
+on their course, is refused with an error.
 
 In a block of `@system`, the cables of a line are placed with `@at`, `@trefoil` or `@flat`,
 with the conductor index of each terminal. Conductors with the same index are bundled, and
@@ -102,12 +105,12 @@ with an error.
 
 The type of the options record of a computation does not depend on which options are given, so
 one computation is compiled as one specialization. The arrays of a computation are allocated
-once, before the frequency loop, and each distinct formula is evaluated once per frequency.
-After the first call, the frequency loop of the line parameters in `Float64` does not allocate,
-which is measured in the tests. The computations of stranded-core, armored, sector-shaped,
-segmented and pipe-type cables are precompiled when the package is installed. The samples of a
-finite-element computation are meshed and solved in parallel processes, whose number is set by
-the option `workers`.
+once, before the frequency loop, and a formula selected in several slots is evaluated for all
+of them at once. After the first call, the frequency loop of the line parameters in `Float64`
+does not allocate, which is measured in the tests. The computations of stranded-core, armored,
+sector-shaped, segmented and pipe-type cables are precompiled when the package is installed.
+The samples of a finite-element computation are meshed and solved in parallel processes, whose
+number is set by the option `workers`.
 
 ### Uncertainty, derivatives and enclosures
 
@@ -127,12 +130,12 @@ stranded cores and armors, sector-shaped and segmented cores and a pipe-type cab
 cores. They include single-core cables of 18 kV to 640 kV in trefoil, flat and bipole
 arrangements. Their line parameters are computed by the analytical and finite-element
 formulations, and the results of each formulation and of each earth-return formula on the
-systems that it treats are documented with the [reference
-results](https://github.com/Electa-Git/LineCableModels.jl/tree/main/test/references). The
-surface impedances are checked against their values in arbitrary precision, and the interval
-enclosures against the definition in Arb. The propagated uncertainties and derivatives are
-checked against finite differences. In continuous integration, the reference systems are meshed
-and solved with the finite-element backend.
+systems that it treats are documented with the
+[reference results](https://github.com/Electa-Git/LineCableModels.jl/tree/main/test/references).
+The surface impedances are checked against their values in arbitrary precision, and the
+interval enclosures against the definition in Arb. The propagated uncertainties and derivatives
+are checked against finite differences. In continuous integration, the eleven smaller reference
+systems are meshed and solved with the finite-element backend.
 
 ## Installation
 

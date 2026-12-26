@@ -258,8 +258,8 @@ modal!(state::Computation{<:CoaxialFormulation}, M::AbstractMatrix, ∂M::Abstra
 ```
 
 From one frequency to the next, the modes are continued with a formula of the slot `modes`.
-Each formula returns the eigenpairs of ``\mathbf Y \mathbf Z`` in the order of the predicted
-ones:
+Each formula returns the eigenpairs of ``\mathbf Y \mathbf Z`` in the order of those of the last
+accepted points:
 
 ```@docs
 Modes
@@ -282,10 +282,13 @@ Order = [:constant, :type, :function]
 Private = false
 ```
 
-With a formula in the slot `modes`, `compute` follows the modes along the frequencies. At each
-frequency of the scan, `predictor` predicts each mode from its accepted points, and `modes`
-returns the candidates from the predicted ones. `root` finds each solved mode. The methods of
-`solve!` on the modes compute `Z` and `Y` at the frequency.
+With a formula in the slot `modes`, `compute` follows the modes along the frequencies. Where no
+``\Gamma_x`` is prescribed, the formula of `modes` orders the eigenpairs of
+``\mathbf Y \mathbf Z`` at ``\Gamma_x = 0``. From these eigenpairs and the accepted points of a
+mode, `predictor` returns the start of its search, and `root` returns its root. `Z` and `Y` are
+then computed from the modes by `phase!`. Under a prescribed ``\Gamma_x``, the modes are the
+eigenpairs of ``\mathbf Y \mathbf Z`` at that ``\Gamma_x``. The frequencies are computed one
+after the other by `step!`, and `solve!` returns the record.
 
 ### Roots of the modal equation
 

@@ -58,9 +58,14 @@ correlated.
 
 ## Deterministic controls
 
-- Γ and the other options are controls of the formulation or of the backend, and only
-  deterministic values are accepted for them. A `Measurement` value given to an option throws a `MethodError` when
-  the record of options is built.
+- The options are controls of the formulation or of the backend, and their numbers are
+  deterministic, `Γ` included. A `Measurement` given as the number of an option throws a
+  `MethodError` when the record of options is built. Where `Γ` is given by a medium, as an
+  [`EarthLayer`](@ref), its properties can be uncertain in a problem with uncertain values, and
+  their uncertainty is propagated.
+- A formulation with a formula in the slot `modes` computes a problem of `Float64` numbers. With
+  a `Measurement` or a dual number in the problem, the coaxial computation throws a
+  `MethodError`.
 - The finite-element backend computes the nominal problem and returns a result without
   uncertainty, as described in [Finite element solver](fem.md).
 
@@ -113,13 +118,14 @@ Measurements.uncertainty(real(result.Z[1, 1, k])) # [Ω/m]
 
 ## Tests of the propagation
 
-The tests in `test/measurements/propagation.jl` compute the reference cases with uncertain
-inputs and check that:
+The tests in `test/measurements/propagation.jl` compute the reference cases of two buried wires
+and of the coaxial cable with uncertain inputs and check that:
 
 - The nominal values of `Z` and `Y` equal the deterministic results within 1e-14 of the
   largest diagonal entry.
-- The derivatives with respect to each input equal the central finite differences of the
-  deterministic computation with a step of 1e-5, within 1e-5.
+- The derivatives with respect to each input equal the finite differences of the deterministic
+  computation within a relative 1e-5. The step is 1e-5 of the input, backward for the size of
+  a strand and central for the other inputs.
 - The uncertainties of independent inputs add as the root sum of squares. With one uncertain
   input shared by two wires, the uncertainty is √2 times that obtained with two independent
   inputs of the same value. Both hold within 1e-12.

@@ -4,17 +4,17 @@
 Continue the modes of a line from one frequency to the next. The call
 `formula(A, predicted, s)` of a formula returns the eigenpairs of the matrix
 ``\\mathbf A = \\mathbf Y \\mathbf Z`` of a frequency in the order of the eigenpairs
-`predicted` that the modal solve predicts there, so that the index of each mode is the same
-through the scan. At the first frequency, `formula(A, basis)` returns the eigenpairs from
-which the modes are continued. They are those on the columns of `basis`, or, where it has no
-column, those of `A` in the order of the modulus of their eigenvalue. The eigenpairs
-`predicted` are a `LinearAlgebra.Eigen`, and `s` is the complex frequency \\[1/s\\]. The
+`predicted`, those of the last accepted point of each mode, so that the index of each mode is
+the same through the scan. At the first frequency, `formula(A, basis)` returns the
+eigenpairs from which the modes are continued. They are those on the columns of `basis`, or,
+where it has no column, those of `A` in the order of the modulus of their eigenvalue. The
+eigenpairs `predicted` are a `LinearAlgebra.Eigen`, and `s` is the complex frequency \\[1/s\\]. The
 equations of the formula `:id` and its callables are documented in the docstring of
 `Formula(Val(:id))`.
 
 Where no ``\\Gamma`` is prescribed to the earth formulas, the loop of the modes solves the
-modal equation for the ``\\Gamma`` of each mode. A search then passes the modal matrix and
-the predicted vectors to the formula, with zeros for the predicted eigenvalues. With
+modal equation for the ``\\Gamma`` of each mode. The formula then orders the eigenpairs of
+``\\mathbf Y \\mathbf Z`` at ``\\Gamma_x = 0``, from which the search of each mode starts. With
 `:fan2009`, eigenpairs are matched by their vectors, and the formula applies in both cases.
 With the other formulas, eigenvalues are continued, and `validate` throws for them where no
 ``\\Gamma`` is prescribed to the earth formulas.

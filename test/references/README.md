@@ -15,6 +15,10 @@ of the problem, computed at `2cb64e1b9`. Later commits computed these rows of `Z
 - The other seven cases with a laid conductor, and `Zin` of `coaxial_rectangular_strands`: the
   commit in which each helix of a region keeps the circle on which it winds.
 
+The commit `ff7cebabb` computed these rows of `Y` again: `coaxial_rectangular_strands`,
+`milliken_solid_segments`, `cable_18kv_1000mm2_trefoil`, `cable_30kv_na2xs2y_630mm2_trefoil`,
+`cable_132kv_630mm2_flathor` and `cable_380kv_2000mm2_flatver`.
+
 The case `three_cores_steel_pipe` computes its interior at order 20, the option `order` of
 `:schelkunoff1934`, `:ametani1980` and `:series`. The FEM rows come from the formulation of
 the FEM test of the suite, `FEM(; bundle = false, kron = false, transposition = false)`. They
@@ -222,11 +226,11 @@ within the FEM accuracy level of 1 %.
 ## Cable systems of the case scripts
 
 The files `<case>/problem.jl` declare seven more cable systems, and the scripts in `test/manual/cases/` compute them.
-Each script writes `<case>/matrices.csv` in the columns above. Six of them hold `analytical` rows of
-`CoaxialFormulation(bundle = false, kron = false, transposition = false)`
-at the 101 frequencies and `fem` rows of `FEM` with the same options at 11 of them. Each conductor of a cable is a
-terminal of its own. The suite compares the `analytical` rows of the seven systems with the package, at 1e-12 of the
-largest diagonal entry.
+Each script writes a `matrices.csv` in the columns above, under `.linecablemodels/cases/<case>/<yyyymmdd-HHMMSS>/` in
+the current directory. The files `<case>/matrices.csv` hold those rows. Six of them hold `analytical` rows of
+`CoaxialFormulation(bundle = false, kron = false, transposition = false)` at the 101 frequencies and `fem` rows of `FEM`
+with the same options at 11 of them. Each conductor of a cable is a terminal of its own. The suite compares the
+`analytical` rows of the seven systems with the package, at 1e-12 of the largest diagonal entry.
 
 The `fem` rows of `cable_220kv_milliken_1x2500_252_trefoil` stop at the ninth of the 11 frequencies, 251 kHz. The solution
 on the mesh of its 1098 pressed wires takes 30 GB there. On the coarser mesh of `a440c6f04` it took 41 GB at 1.58 MHz.
@@ -247,8 +251,9 @@ root as `julia --project=docs test/manual/cases/<case>.jl`.
 | `cable_220kv_milliken_1x2500_252_trefoil` | three 220 kV cables with a segmental aluminum core of 2500 mm², a screen of 65 copper wires and an aluminum foil, in trefoil about 1 m deep |
 | `cable_640kv_2000mm2_bipole` | two 640 kV cables with a stranded copper core of 2000 mm², a lead screen and an aluminum tape, 1 m apart, 1 m deep |
 
-Each stranded core has a central wire and courses of 6, 12, 18 and 24 wires. The courses of 12 and 24 wires start half
-a pitch from the others.
+Each stranded core has a central wire and courses of 6, 12, 18 and 24 wires. In the core of
+`cable_640kv_2000mm2_bipole`, every course starts at the same angle. In the other cores, the courses of 12 and 24 wires
+start half a pitch from the others.
 
 The core of `cable_220kv_milliken_1x2500_252_trefoil` is the core of `milliken_solid_segments`
 with 61 wires in each of its six segments. The sector of a segment presses its wires, and each wire keeps its area.
@@ -279,9 +284,9 @@ keeps it. Up to 1 kHz, this limitation of the coaxial formulation gives e_Y of 1
 `cable_30kv_na2xs2y_630mm2_trefoil`. In the three cases with an aluminum tape over the screen, it gives 90.6 %, 86.2 %
 and 93.9 %.
 
-In the two cases with the cables in contact, the FEM model separates the outlines by a film of earth of 1e-3 of the
-sum of their radii, 0.06 mm, as [Finite element solver](../../docs/src/fem.md) describes. The analytical rows take the
-declared placements.
+In the two cases with the cables in contact, the FEM model separates the outlines by a film of earth of 1e-3 of the sum
+of their radii, 0.053 mm and 0.058 mm, as [Finite element solver](../../docs/src/fem.md) describes. The analytical rows
+take the declared placements.
 
 The analytical rows correct the impedance of the helical core and screen wires for their lays, and the two-dimensional
 FEM model has no lay. With every lay straight in the analytical rows (lay ratio 10⁶), the maximum e_Z of the two flat
@@ -340,9 +345,10 @@ control.
 | 1 MHz | 0.438 % | 0.443 % | 0.00123 % | 0.00118 % |
 
 The core and the tube agree within the FEM accuracy level at every frequency. The mesh of the core
-has the node counts of its curves and the interior target of a conductor, with strips along
-its outline. At 0.1 Hz, the resistance of the core is 0.0001 % above `ρ/A` plus the earth return
-resistance `ωμ₀/8`. Each computation ran once.
+has the node counts of its curves and the interior size of a conductor, with four-sided patches
+along its outline, as [Finite element solver](../../docs/src/fem.md) describes. At 0.1 Hz, the
+resistance of the core is 0.0001 % above `ρ/A` plus the earth return resistance `ωμ₀/8`. Each
+computation ran once.
 
 ## Internal approximation
 
@@ -477,8 +483,8 @@ last two columns compare with the `fem` rows over the 11 FEM frequencies:
 | `coaxial_rectangular_strands` | 0.0822 | 0.017 | 0.0668 | 0.0249 | 0.0871 | 0.124 |
 
 `e_Z` follows from the filament and from the longitudinal constant. `e_Y` follows from the term `G` of
-equation (6c) of the source. On `two_bare_wires`, that term of a diagonal entry is 8 to 9 times the rest
-of the entry below 1 kHz. On `coaxial_circular_strands` it is 2.4 times the rest at 0.1 Hz. The source
+equation (6c) of the source. On `two_bare_wires`, that term of a diagonal entry is 5 to 6 times the rest
+of the entry below 1 kHz. On `coaxial_circular_strands` it is 2.0 times the rest at 0.1 Hz. The source
 writes the direct and image term as a spectral integral. Its cosine converges only conditionally at
 equal depths, so the formula takes that term in closed form.
 

@@ -47,7 +47,7 @@ below 4 % from 1 Hz to 5 MHz on overhead conductors.
 
 # Callables
 
-`formula(layers, f)` returns one semi-infinite layer.
+`formula(layers, f)` returns a [`Medium`](@ref).
 
 - `layers`: the layers below the air, as described by the law at `f`.
 - `f`: frequency \\[Hz\\].
