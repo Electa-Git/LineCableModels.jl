@@ -13,13 +13,14 @@ coverage:
         only_pulls: true
     patch: off
 
-# CI.yml uploads four reports. FEM.yml uploads four more, when a file of the package or of its FEM tests changes.
+# CI.yml uploads four reports. When a file of the package or of its FEM tests changes, FEM.yml uploads three more and
+# FEM-intel.yml one.
 codecov:
   notify:
     after_n_builds: 4
     wait_for_ci: true
 
-# On a commit where FEM.yml does not run, the coverage of the extension comes from the last commit where it ran.
+# On a commit where the FEM tests do not run, the coverage of the extension comes from the last commit where it ran.
 flag_management:
   default_rules:
     carryforward: true

@@ -1,42 +1,76 @@
 name: FEM
-# The tests that mesh and solve, when a file that they read changes. They take one to four hours on each
-# system, so a change of this file alone does not start them: run the workflow by hand.
+# The tests that mesh and solve, when a file that they read changes. They take one to three hours on each system.
+# They run on Linux, macOS and Windows for a pull request, in the merge queue, on `main` and by hand.
+# FEM-intel.yml calls this workflow for Intel Mac. FEM-result.yml restarts the jobs that did not get a machine and
+# reports the commit status `Finite elements`.
 on:
   push:
     branches:
       - main
-    paths:
-      - 'src/**'
-      - 'ext/**'
-      - 'Project.toml'
-      - 'test/runtests.jl'
-      - 'test/references/**'
-      - '!test/references/**/*.md'
-      - 'test/gmsh/**'
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-    paths:
-      - 'src/**'
-      - 'ext/**'
-      - 'Project.toml'
-      - 'test/runtests.jl'
-      - 'test/references/**'
-      - '!test/references/**/*.md'
-      - 'test/gmsh/**'
+  merge_group:
+    types: [checks_requested]
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      systems:
+        description: The runners, a JSON list
+        required: true
+        type: string
+# A new push to a pull request cancels the run of the push before it. Every other run goes to its end.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
+permissions:
+  contents: read
 jobs:
-  fem:
+  changes:
+    name: Changed files
     if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      statuses: read
+    outputs:
+      fem: ${{ steps.files.outputs.fem }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Look for a changed file that the tests read
+        id: files
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # The first parent of the merge commit of a pull request is its base.
+          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.merge_group.base_sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          fem=true
+          if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ] && git diff --quiet "$BASE" HEAD -- src ext Project.toml \
+            test/runtests.jl test/gmsh test/references ':(exclude,glob)test/references/**/*.md'; then
+            fem=false
+          fi
+          # A commit that the merge queue tested reaches `main` with its status.
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            state=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/status" \
+              --jq '.statuses[] | select(.context == "Finite elements") | .state')
+            if [ "$state" = success ]; then fem=false; fi
+          fi
+          echo "fem=$fem" | tee -a "$GITHUB_OUTPUT"
+  fem:
+    needs: changes
+    if: ${{ needs.changes.outputs.fem == 'true' }}
     name: FEM - Julia 1.12 - ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 300
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, macos-15-intel, windows-latest]
+        os: ${{ fromJSON(inputs.systems || '["ubuntu-latest", "macos-latest", "windows-latest"]') }}
     permissions: # The Julia cache step deletes the old caches that it created.
       actions: write
       contents: read
