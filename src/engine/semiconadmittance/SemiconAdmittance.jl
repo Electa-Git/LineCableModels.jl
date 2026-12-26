@@ -21,7 +21,7 @@ const FORMULAS = (:lossless, :lossy)
 """
 $(TYPEDEF)
 
-Represent an admittivity law for a semicon layer.
+Represent an admittivity relation for a semicon layer.
 Its options form a record of type `FormulationOptions{Formula{ID}}`, with `ID` the formula
 identifier. Formulas of one identifier are equal when their options are equal.
 

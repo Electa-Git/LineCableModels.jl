@@ -120,13 +120,13 @@ A correction is made where it is proven, for overhead, underground and mixed sys
 every construction that the data model declares, even when it moves the reference results.
 These are then computed again in the same pull request.
 
-In the finite-element extension, each native expression and each constitutive law is written
-once in the GetDP library under `ext/LineCableModelsGmshExt/getdp/`. From Julia, the data of
-the model are written: its numbers and lists, the name of the law of each material group and
-the entities of the geometry, from which the native file `geometry.geo` declares the physical
-groups. A change of the mesh or of the solver rests on the documentation of Gmsh and GetDP and
-is checked on the reference systems. The files of a computation are written under
-`.linecablemodels/` in the working directory.
+In the finite-element extension, each native expression and each constitutive relation is
+written once in the GetDP library under `ext/LineCableModelsGmshExt/getdp/`. From Julia, the
+data of the model are written: its numbers and lists, the name of the relation of each
+material group and the entities of the geometry, from which the native file `geometry.geo`
+declares the physical groups. A change of the mesh or of the solver rests on the
+documentation of Gmsh and GetDP and is checked on the reference systems. The files of a
+computation are written under `.linecablemodels/` in the working directory.
 
 ## Tests
 
@@ -137,8 +137,9 @@ reason. A test is not loosened to make a change pass. The version or the wiring 
 program belongs to the package that provides it, and the text of a page is not a test result.
 
 The checks are scaled to the change. During the work, the test files of the modules that the
-change touches are run. Before a pull request, the whole suite is run. The finite-element tests
-are run when a change modifies the geometry, the mesh or the material laws of the field solve.
+change touches are run. Before a pull request, the whole suite is run. The finite-element
+tests are run when a change modifies the geometry, the mesh or the constitutive relations of
+the field solve.
 
 ## Documentation
 

@@ -25,9 +25,9 @@ argument, unchanged.
 
 `subject` is user input or an input derived from it. The optional context is what the
 subject is checked for: its consumer, such as the problem, formulation, physical model or
-result being built, or, for the result of a law or record, the function that produced it.
-The data required by the check follow the context. A method can warn on a value that it can
-compute but that is questionable, such as one outside a formula's range of validity.
+result being built, or, for the result of a relation or record, the function that produced
+it. The data required by the check follow the context. A method can warn on a value that it
+can compute but that is questionable, such as one outside a formula's range of validity.
 
 # Errors
 

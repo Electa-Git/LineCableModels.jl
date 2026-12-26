@@ -1,19 +1,19 @@
-@testset "Engine laws" begin
+@testset "Engine relations" begin
     Engine = LineCableModels.Engine
     select = LineCableModels.select
     copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
 
-    @testset "the linear resistivity law" begin
-        law = Engine.Resistivity.Formula(Val(:linear))
-        @test law(copper, copper.T0) == copper.rho
-        @test law(copper, copper.T0 + 70) ≈
+    @testset "the linear resistivity relation" begin
+        relation = Engine.Resistivity.Formula(Val(:linear))
+        @test relation(copper, copper.T0) == copper.rho
+        @test relation(copper, copper.T0 + 70) ≈
               copper.rho * (1 + 70 * copper.alpha) rtol = 1.0e-15
-        @test law(copper, copper.T0 + 180) ≈
+        @test relation(copper, copper.T0 + 180) ≈
               copper.rho * (1 + 180 * copper.alpha) rtol = 1.0e-15
     end
 
-    # The coaxial formulation refuses a negative factor of the linear law, and a terminal whose
-    # conductor regions all have infinite resistivity.
+    # The coaxial formulation refuses a negative factor of the linear relation, and a
+    # terminal whose conductor regions all have infinite resistivity.
     @testset "the coaxial formulation refuses a conductor that it cannot compute" begin
         problems = [LineParametersProblem(
                         build(CableSystem,
@@ -24,7 +24,7 @@
                         homogeneous(rho = 0.1); frequencies = [50.0], temperature)
                     for (metal, temperature) in
                         ((copper, copper.T0 - 300), (Material(:conductor, Inf), 20.0))]
-        @test_throws "the factor 1 + α (θ − T0) of the linear law must be positive and finite" compute(
+        @test_throws "the factor 1 + α (θ − T0) of the linear relation must be positive and finite" compute(
             problems[1], CoaxialFormulation())
         @test_throws "the internal-impedance formula :schelkunoff1934 computes the surfaces of a tube of finite resistivity; the terminal core of the cable bare_wire has no region of finite resistivity" compute(
             problems[2], CoaxialFormulation())
@@ -51,8 +51,8 @@
 
     @testset "the constant properties of the earth" begin
         layer = last(homogeneous(rho = 100, eps_r = 10, mu_r = 2).layers)
-        law = Engine.EarthProperties.Formula(Val(:constant))
-        @test law(layer, 50.0) == layer
+        relation = Engine.EarthProperties.Formula(Val(:constant))
+        @test relation(layer, 50.0) == layer
     end
 
     @testset "the deepest layer of a stack" begin
@@ -104,11 +104,11 @@
         polymer = Material(:insulator, 1.0e14, 2.3; tan_delta = 1.0e-3)
         semicon = Material(:semicon, 1000.0, 1000.0; tan_delta = 0.05)
         for f in (50.0, 1.0e3, 1.0e6),
-            (law, material) in ((insulating, polymer), (semiconducting, semicon))
+            (relation, material) in ((insulating, polymer), (semiconducting, semicon))
 
             ω = 2π * f
             ε = 8.8541878128e-12 * material.eps_r
-            @test @inferred(law(material, f)) ≈
+            @test @inferred(relation(material, f)) ≈
                   complex(1 / material.rho + ω * ε * material.tan_delta, ω * ε) rtol = 1.0e-15
         end
     end
@@ -143,17 +143,17 @@
 
     @testset "a slot takes an identifier, an identifier with options or a formula" begin
         Formula = Engine.Resistivity.Formula
-        law = Formula(Val(:linear))
-        @test select(CoaxialFormulation, Val(:resistivity), :linear) === law
-        @test select(CoaxialFormulation, Val(:resistivity), :linear => (;)) === law
-        @test select(CoaxialFormulation, Val(:resistivity), law) === law
+        relation = Formula(Val(:linear))
+        @test select(CoaxialFormulation, Val(:resistivity), :linear) === relation
+        @test select(CoaxialFormulation, Val(:resistivity), :linear => (;)) === relation
+        @test select(CoaxialFormulation, Val(:resistivity), relation) === relation
         @test_throws "the formulas are (:linear,)" select(CoaxialFormulation, Val(:resistivity), :quadratic)
         @test_throws "the formulas are (:martins2026, :ideal, :gary1976, :wedepohl1973, :saad1996, :lucca1994, :martins2024, :ametani2009, :carson1926, :pollaczek1926, :papadopoulos2010, :wise1934, :wise1948, :pettersson1999, :xue2018)" select(
             CoaxialFormulation, Val(:earth_impedance), :nonexistent)
         @test_throws ArgumentError select(CoaxialFormulation, Val(:resistivity), :linear => (rate = 1.0,))
     end
 
-    @testset "soil laws against 9676ae6c" begin
+    @testset "soil relations against 9676ae6c" begin
         for (id, rho, f, ρ, ε_r) in (
             (:alipio2014, 1.0, 10.0, 0.9999837683191205, 33106.910159656065),
             (:alipio2014, 1.0, 100.0, 0.999943721034889, 11487.224914768634),
@@ -291,14 +291,14 @@
             (:visacro2012, 10000.0, 100000.0, 3605.1935793666357, 77.29999999999997),
             (:visacro2012, 10000.0, 1.0e7, 274.61753619048676, 13.34518826270446)
         )
-            law = Engine.EarthProperties.Formula(Val(id))
-            described = law(EarthLayer(rho, 10.0, 1.0), f)
+            relation = Engine.EarthProperties.Formula(Val(id))
+            described = relation(EarthLayer(rho, 10.0, 1.0), f)
             @test described.rho ≈ ρ rtol = 1.0e-12
             @test described.eps_r ≈ ε_r rtol = 1.0e-12
         end
     end
 
-    @testset "soil laws against the survey fixture" begin
+    @testset "soil relations against the survey fixture" begin
         for (id, f, ρ, ε_r) in (
             (:alipio2014, 100.0, 99.83794360552434, 3321.4910132744126),
             (:alipio2014, 3000.0, 98.99164245386598, 704.2858086003167),
@@ -327,14 +327,14 @@
             (:visacro2012, 100.0, 100.0, 1205.8188262704462),
             (:visacro2012, 3000.0, 99.3875481910401, 310.3047037316234),
             (:visacro2012, 1000000.0, 78.43837052811071, 31.556144962065787))
-            law = Engine.EarthProperties.Formula(Val(id))
-            described = law(EarthLayer(100.0, 10.0, 1.0), f)
+            relation = Engine.EarthProperties.Formula(Val(id))
+            described = relation(EarthLayer(100.0, 10.0, 1.0), f)
             @test described.rho ≈ ρ rtol = 2.0e-9
             @test described.eps_r ≈ ε_r rtol = 2.0e-9
         end
     end
 
-    @testset "soil laws and the range of a scan" begin
+    @testset "soil relations and the range of a scan" begin
         design = build(CableDesign, "bare_wire",
             Terminal(:core, Solid(:core_metal, Circular(0.0425), copper)))
         system = build(CableSystem, [design, design],
@@ -415,7 +415,7 @@
         end
     end
 
-    @testset "soil laws refuse options outside their domains" begin
+    @testset "soil relations refuse options outside their domains" begin
         @test_throws DomainError Engine.EarthProperties.Formula(Val(:alipio2014); exponent = 1.0)
         @test_throws DomainError Engine.EarthProperties.Formula(Val(:portela1999); exponent = 1.0)
         @test_throws DomainError Engine.EarthProperties.Formula(Val(:longmire1975); corner_scale = 0.0)
@@ -425,7 +425,7 @@
         @test_throws DomainError Engine.EarthProperties.Formula(Val(:visacro2012); frequency_boundary = 0.0)
     end
 
-    @testset "soil laws through compute" begin
+    @testset "soil relations through compute" begin
         design = build(CableDesign, "bare_wire",
             Terminal(:core, Solid(:core_metal, Circular(0.0425), copper)))
         system = build(CableSystem, [design, design],
@@ -597,7 +597,7 @@
         @test result isa Engine.LineParameters
     end
 
-    @testset "the law describes the layers before the equivalent earth" begin
+    @testset "the relation describes the layers before the equivalent earth" begin
         design = build(CableDesign, "bare_wire",
             Terminal(:core, Solid(:core_metal, Circular(0.0425), copper)))
         system = build(CableSystem, [design, design],
@@ -608,13 +608,13 @@
         layers = (EarthLayer(100.0, 10.0, 1.0, 5.0),
             EarthLayer(500.0, 20.0, 1.0, 10.0), EarthLayer(50.0, 5.0, 1.0))
         f = 1.0e3
-        law = Engine.EarthProperties.Formula(Val(:alipio2014))
+        relation = Engine.EarthProperties.Formula(Val(:alipio2014))
         formula = Engine.EquivalentEarth.Formula(Val(:martins2020))
         problem = LineParametersProblem(system, EarthModel((air, layers...)); frequencies = [f])
         result = compute(problem,
             CoaxialFormulation(earth_properties = :alipio2014,
                 equivalent_earth = :martins2020))
-        composed = formula(map(layer -> law(layer, f), layers), f)
+        composed = formula(map(layer -> relation(layer, f), layers), f)
         expected = compute(
             LineParametersProblem(system,
                 EarthModel((air, EarthLayer(composed.rho, composed.eps_r, composed.mu_r)));

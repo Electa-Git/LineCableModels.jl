@@ -4,15 +4,15 @@
 Compute the resistivity, relative permittivity and relative permeability of the earth
 layers.
 
-A soil law, in the slot `earth_properties`, is the expression of the resistivity
-``\\rho(f)`` \\[Ω·m\\] and the relative permittivity ``\\varepsilon_r(f)``
+A constitutive relation of the soil, in the slot `earth_properties`, expresses the
+resistivity ``\\rho(f)`` \\[Ω·m\\] and the relative permittivity ``\\varepsilon_r(f)``
 \\[dimensionless\\] of one earth layer at the frequency ``f`` \\[Hz\\]. They depend on the
 resistivity ``\\rho_\\mathrm{low}`` \\[Ω·m\\] of the layer and its conductivity
 ``\\sigma_\\mathrm{low} = 1 / \\rho_\\mathrm{low}`` \\[S/m\\], and
-``\\rho(f) = 1 / \\sigma(f)`` unless the law defines it otherwise. The described layer has
-the relative permeability and the thickness of `layer`. The constant ``\\varepsilon_0`` is
-[`ε₀`](@ref). The layers that a law describes are reduced to one medium by a model of
-[`EquivalentEarth`](@ref LineCableModels.Engine.EquivalentEarth).
+``\\rho(f) = 1 / \\sigma(f)`` unless the relation defines it otherwise. The described layer
+has the relative permeability and the thickness of `layer`. The constant ``\\varepsilon_0``
+is [`ε₀`](@ref). The layers that a relation describes are reduced to one medium by a model
+of [`EquivalentEarth`](@ref LineCableModels.Engine.EquivalentEarth).
 
 The equations of the formula `:id` and its callables are documented in the docstring of
 `Formula(Val(:id))`.
@@ -37,9 +37,9 @@ const FORMULAS = (
 """
 $(TYPEDEF)
 
-Represent a law of the properties of an earth layer. Its options form a record of type
-`FormulationOptions{Formula{ID}}`, with `ID` the formula identifier. Formulas of one
-identifier are equal when their options are equal.
+Represent a relation for the frequency-dependent properties of an earth layer. Its options
+form a record of type `FormulationOptions{Formula{ID}}`, with `ID` the formula identifier.
+Formulas of one identifier are equal when their options are equal.
 
 $(TYPEDFIELDS)
 """

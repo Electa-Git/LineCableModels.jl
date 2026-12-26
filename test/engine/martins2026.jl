@@ -18,7 +18,7 @@ using SpecialFunctions: besseli, besselk
     Engine = LineCableModels.Engine
     EarthReturn = Engine.EarthReturn
     formula = EarthReturn.Formula(Val(:martins2026))
-    law = LineCableModels.Engine.EarthProperties.Formula(Val(:constant))
+    relation = LineCableModels.Engine.EarthProperties.Formula(Val(:constant))
     model = LineCableModels.Engine.EquivalentEarth.Formula(Val(:bottommost))
     copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
     # Each case gives the outer radius of each cable in m, the placements and the earth. A row
@@ -134,7 +134,7 @@ using SpecialFunctions: besseli, besselk
         Zg = zeros(ComplexF64, length(case.radii), length(case.radii))
         Pg = zeros(ComplexF64, length(case.radii), length(case.radii))
         for (k, f) in enumerate(problem.frequencies)
-            media = model(problem.earth, law, f)
+            media = model(problem.earth, relation, f)
             sample = (; f, media, Γ = zero(ComplexF64),
                 κ = map(medium -> sqrt(medium.γ²), media))
             Engine.evaluate!(formula, buffers, cables, sample, im * (2 * π * f))
@@ -207,7 +207,7 @@ using SpecialFunctions: besseli, besselk
         Zg = zeros(ComplexF64, c, c)
         Pg = zeros(ComplexF64, c, c)
         for (k, f) in enumerate(frequencies)
-            media = model(problem.earth, law, f)
+            media = model(problem.earth, relation, f)
             Γ = gamma[k]
             sample = (; f, media, Γ, κ = map(medium -> sqrt(medium.γ² - Γ^2), media))
             Engine.evaluate!(formula, buffers, cables, sample, im * (2 * π * f))
@@ -248,7 +248,7 @@ using SpecialFunctions: besseli, besselk
     contact = LineCableModels.Engine.EarthReturn.Formula(Val(:martins2026))
     (; cables) = coaxial_input(buried)
     buffers = LineCableModels.initialize_buffers(contact, cables, (;))
-    media = model(buried.earth, law, 1.0e3)
+    media = model(buried.earth, relation, 1.0e3)
     s = im * (2 * π * 1.0e3)
     sample = (; f = 1.0e3, media, Γ = zero(s), κ = map(medium -> sqrt(medium.γ²), media))
     LineCableModels.evaluate!(contact, buffers, cables, sample, s)

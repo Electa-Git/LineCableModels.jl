@@ -5,21 +5,12 @@ CurrentModule = LineCableModels.Engine
 ```
 
 The resistivity, the relative permittivity and the relative permeability of each earth layer at
-each frequency are given by the law of the slot `earth_properties`. The properties of the air
-are its declared values at every frequency. The layers below the air are then reduced to one
-earth, used in the earth-return formulas, by the model of the slot `equivalent_earth`. With
-the default law, `:constant`, the properties of each layer are its static values at every
-frequency, and with the nine soil laws of `EarthProperties` they vary with the frequency. With
-the default model of `EquivalentEarth`, `:bottommost`, the equivalent earth is the
-deepest layer, and with `:martins2020` and `:xue2021` all the layers are reduced to one
-equivalent layer.
+each frequency are given by the constitutive relation of the slot `earth_properties`. The
+properties of the air are its declared values at every frequency. The layers below the air are
+then reduced to one homogeneous earth, used in the earth-return formulas, by the model of the
+slot `equivalent_earth`.
 
-Both reductions are validated on overhead conductors in their sources. Where the resistivity of
-a model is not positive, the computation warns once, with the number of these frequencies, the
-first and the last. The analytical computation then proceeds, and the finite-element
-computation throws `DomainError`.
-
-## Media of the line
+## Problem media
 
 The air and the equivalent earth at a frequency are the two media of the earth-return formulas.
 
@@ -27,7 +18,12 @@ The air and the equivalent earth at a frequency are the two media of the earth-r
 Medium
 ```
 
-## Soil laws
+### Frequency-dependent earth properties
+
+The soil relations describe the variation of the resistivity and of the relative permittivity
+of an earth layer with the frequency. With the default relation, `:constant`, the properties of
+each layer are its static values at every frequency. With the other relations of
+`EarthProperties`, they are functions of the frequency.
 
 ```@docs
 EarthProperties
@@ -50,7 +46,16 @@ Order = [:constant, :type, :function]
 Private = false
 ```
 
-## Equivalent earth
+### Homogeneous equivalent earth models
+
+A layered earth is replaced by one homogeneous medium in the earth-return formulas. With the
+default model, `:bottommost`, the equivalent earth is the deepest layer. With `:martins2020` and
+`:xue2021`, it is computed from the properties of all the layers.
+
+The reductions of `:martins2020` and `:xue2021` are validated on overhead conductors in their
+sources. Where the resistivity of a model is not positive, the computation warns once, with the
+number of these frequencies, the first and the last. The analytical computation then proceeds,
+and the finite-element computation throws `DomainError`.
 
 ```@docs
 EquivalentEarth

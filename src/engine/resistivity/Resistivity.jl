@@ -23,7 +23,7 @@ const FORMULAS = (:linear,)
 """
 $(TYPEDEF)
 
-Represent a temperature law for conductor resistivity.
+Represent a relation of the conductor resistivity to the temperature.
 Its options form a record of type `FormulationOptions{Formula{ID}}`, with `ID` the formula
 identifier. Formulas of one identifier are equal when their options are equal.
 

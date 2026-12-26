@@ -2,7 +2,7 @@
     Formula(Val(:alipio2014); options...)
 
 Conductivity and relative permittivity of an earth layer as functions of the frequency, by
-the causal soil law of Alipio and Visacro [Alipio2014](@cite).
+the causal relations of Alipio and Visacro [Alipio2014](@cite).
 
 The conductivity and the relative permittivity of the layer at the frequency ``f`` are
 
@@ -22,7 +22,8 @@ where
 - ``\\rho_\\mathrm{low}`` is the resistivity of the layer \\[Ω·m\\],
 - ``f`` is the frequency \\[Hz\\],
 - ``\\varepsilon_0`` is [`ε₀`](@ref), and
-- ``\\gamma``, ``\\varepsilon_\\mathrm{high}``, ``a`` and ``b`` are the options of the law.
+- ``\\gamma``, ``\\varepsilon_\\mathrm{high}``, ``a`` and ``b`` are the options of the
+  relation.
 
 A computation warns outside 100 Hz to 4 MHz.
 
@@ -35,7 +36,7 @@ A computation warns outside 100 Hz to 4 MHz.
 
 # Callables
 
-`formula(layer, f)` returns the layer described by the law at `f`.
+`formula(layer, f)` returns the layer described by the relation at `f`.
 
 - `layer`: earth layer.
 - `f`: frequency \\[Hz\\].

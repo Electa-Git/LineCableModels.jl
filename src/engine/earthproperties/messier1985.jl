@@ -2,7 +2,7 @@
     Formula(Val(:messier1985); options...)
 
 Conductivity and relative permittivity of an earth layer as functions of the frequency, by
-the square-root law of Messier [Messier1985](@cite).
+the square-root relations of Messier [Messier1985](@cite).
 
 The relative permittivity and the conductivity of the layer at the frequency ``f`` are
 
@@ -28,7 +28,7 @@ A computation warns outside 100 Hz to 1 MHz [Messier1985, Pascoalato2022](@cite)
 
 # Callables
 
-`formula(layer, f)` returns the layer described by the law at `f`.
+`formula(layer, f)` returns the layer described by the relation at `f`.
 
 - `layer`: earth layer.
 - `f`: frequency \\[Hz\\].

@@ -46,7 +46,7 @@ function evaluate!(formulation::CoaxialFormulation, buffers, cables, sample::Nam
     return buffers
 end
 
-# A conductor takes its resistivity at the temperature by the resistivity law of the
+# A conductor takes its resistivity at the temperature by the resistivity relation of the
 # formulation.
 function admittivity(formulation::Union{CoaxialFormulation, FEM},
         material::Material{T, :conductor}, f, θ) where {T <: Real}
@@ -57,12 +57,12 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Evaluate the admittivity law of insulators in the formulation, which depends on the
+Evaluate the admittivity relation of insulators in the formulation, which depends on the
 frequency and not on the temperature.
 
 # Arguments
 
-- `formulation`: coaxial or finite-element formulation with the material laws.
+- `formulation`: coaxial or finite-element formulation with the constitutive relations.
 - `material`: insulator material.
 - `f`: frequency \\[Hz\\].
 - `θ`: temperature \\[°C\\].
@@ -76,7 +76,8 @@ function admittivity(formulation::Union{CoaxialFormulation, FEM},
     return formulation.insulation_admittance(material, f)
 end
 
-# A semicon layer takes the semicon admittivity law, which does not depend on the temperature.
+# A semicon layer takes the semicon admittivity relation, which does not depend on the
+# temperature.
 function admittivity(formulation::Union{CoaxialFormulation, FEM},
         material::Material{T, :semicon}, f, θ) where {T <: Real}
     return formulation.semicon_admittance(material, f)
@@ -137,8 +138,8 @@ These terms are read by the formulas, and every other term is derived within eac
 | --- | --- | --- |
 | `s` | the argument | the loop |
 | geometry and layer map | `cables[i]`, the cables for the potential coefficients and the metals for the impedances, with `x`, `y`, `radius` and `earth_layer`, and `data`, the [`CableData`](@ref) of the system | once, in `init` |
-| `ŷ`, the admittivity of a tube by the law of its material, and `ẑ = s μ₀ μ_r`, its impedivity | the arguments of the formulas of the interior | per frequency and tube, by [`assemble!`](@ref) |
-| media, as described by the law and reduced by the model | `sample.media[t]`, a [`Medium`](@ref) with `rho`, `eps_r`, `mu_r` | per frequency, by the model of the slot `equivalent_earth` |
+| `ŷ`, the admittivity of a tube by the relation of its material, and `ẑ = s μ₀ μ_r`, its impedivity | the arguments of the formulas of the interior | per frequency and tube, by [`assemble!`](@ref) |
+| media, as described by the relation and reduced by the model | `sample.media[t]`, a [`Medium`](@ref) with `rho`, `eps_r`, `mu_r` | per frequency, by the model of the slot `equivalent_earth` |
 | `ŷ_t = 1/ρ_t + s ε₀ ε_r,t`, the admittivity of medium `t`, `ẑ_t = s μ₀ μ_r,t`, its impedivity, and `γ_t² = ẑ_t ŷ_t` | `sample.media[t].ŷ`, `sample.media[t].ẑ`, `sample.media[t].γ²` | with the medium |
 | `Γ_x`, the longitudinal wavenumber | `sample.Γ` | per sample. At the prescribed wave, from the option `Γ` of the earth formulas |
 | `κ_t = sqrt(γ_t² − Γ_x²)`, the transverse wavenumber of medium `t`. At the prescribed wave it is the root with a positive real part. At a point of the loop of the modes it is the root that continues the mode's | `sample.κ[t]` | per sample |

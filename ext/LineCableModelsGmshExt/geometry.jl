@@ -1062,7 +1062,7 @@ Return the mesh parameters of a region of cross-section `shape`, by its outline 
 the native `controls`. The parameters are a named tuple of five numbers:
 
 - `h`, the element size in the region \\[m\\], before `MeshSizeFactor`.
-- `width`, the width of the law of its conductor \\[m\\].
+- `width`, the width that determines the sizes in its conductor \\[m\\].
 - `divisions`, the number of parts of that width in the bulk cap.
 - `fraction`, the part of that width that the boundary layer can take.
 - `depth`, the depth of the patches of its boundary layer \\[m\\], zero without patches.

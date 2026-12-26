@@ -19,7 +19,7 @@ where
 
 - ``\\sigma_\\mathrm{low}`` is the conductivity of the layer \\[S/m\\],
 - ``\\varepsilon_0`` is [`ε₀`](@ref), and
-- ``\\beta`` and ``\\alpha`` are the options of the law.
+- ``\\beta`` and ``\\alpha`` are the options of the relation.
 
 A computation warns outside 100 Hz to 2 MHz [Portela1999, Pascoalato2022](@cite).
 
@@ -30,7 +30,7 @@ A computation warns outside 100 Hz to 2 MHz [Portela1999, Pascoalato2022](@cite)
 
 # Callables
 
-`formula(layer, f)` returns the layer described by the law at `f`.
+`formula(layer, f)` returns the layer described by the relation at `f`.
 
 - `layer`: earth layer.
 - `f`: frequency \\[Hz\\].

@@ -270,18 +270,18 @@ its eigenvalue ``\\lambda^0`` of `Y Z`, where `Y` and `Z` are the pair at
 
   where no other eigenvalue of `Y Z` lies within ``10^{-3}`` of ``\\lambda^0(f)``. Where one
   does, ``\\Gamma^2 = \\lambda^0(f)``. The vector is that of the point.
-- With two points, at ``f_1 < f_2``, the law is that of the medium whose ``\\gamma^2`` lies
-  nearer to ``\\Gamma^2`` at the second point. Near the ``\\gamma_2^2`` of the earth, the
-  distance at each point is ``d = \\kappa^2 = \\gamma_2^2 - \\Gamma^2``, from its transverse
-  wavenumber, and it obeys a power law of the frequency through the two points,
+- With two points, at ``f_1 < f_2``, the relation is that of the medium whose ``\\gamma^2``
+  lies nearer to ``\\Gamma^2`` at the second point. Near the ``\\gamma_2^2`` of the earth,
+  the distance at each point is ``d = \\kappa^2 = \\gamma_2^2 - \\Gamma^2``, from its
+  transverse wavenumber, and it obeys a power law of the frequency through the two points,
 
   ```math
   \\Gamma^2 = \\gamma_2^2 - d_2 \\left(\\frac{d_2}{d_1}\\right)^{\\log(f / f_2) / \\log(f_2 / f_1)},
   ```
 
   with ``\\gamma_2`` the propagation constant of the earth at ``f``. Across a decade the
-  ratio of the law of one point can miss ``\\kappa^2`` by less. From points a fraction of a
-  decade apart, as after a halving, it misses ``\\kappa^2`` by more than this law.
+  ratio of the relation of one point can miss ``\\kappa^2`` by less. From points a fraction
+  of a decade apart, as after a halving, it misses ``\\kappa^2`` by more than this relation.
 
   Near the ``\\gamma_1^2`` of the air, the distance ``\\kappa^2 = \\gamma_1^2 - \\Gamma^2`` of
   ``\\Gamma^2`` from it, over its value at ``\\Gamma^2 = \\lambda^0``,
@@ -296,9 +296,9 @@ its eigenvalue ``\\lambda^0`` of `Y Z`, where `Y` and `Z` are the pair at
   with ``\\kappa`` the transverse wavenumber of the air at each point and ``\\gamma_1`` the
   propagation constant of the air at its frequency. Far from the wavenumber of the air,
   ``c`` is the ratio of ``\\Gamma^2`` to ``\\lambda^0``. Near it, ``c`` varies with the
-  departure of ``\\Gamma^2`` from ``\\gamma_1^2``. The law applies where no other eigenvalue of
-  `Y Z` lies within ``10^{-3}`` of ``\\lambda^0(f)``. In a cluster, ``\\Gamma^2``
-  itself follows the power law,
+  departure of ``\\Gamma^2`` from ``\\gamma_1^2``. The relation applies where no other
+  eigenvalue of `Y Z` lies within ``10^{-3}`` of ``\\lambda^0(f)``. In a cluster,
+  ``\\Gamma^2`` itself follows the power law,
   ``\\Gamma_2^2 (\\Gamma_2^2 / \\Gamma_1^2)^{\\log(f / f_2) / \\log(f_2 / f_1)}``.
 
   The vector is extrapolated along the line through the two,

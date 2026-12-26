@@ -1,4 +1,4 @@
-// Bind the constitutive law of each material group to its primary mesh material region.
+// Bind the constitutive relation of each material group to its primary mesh material region.
 Group {
   ConductorMaterialRegions = Region[{}];
   PassiveMaterialRegions = Region[{}];
@@ -19,7 +19,7 @@ Group {
 Function {
   For material In {1:NumMaterialGroups}
     nu[MaterialRegion~{material}] = 1. / MaterialMu~{material};
-    // The admittivity includes the losses of the constitutive law. Do not add a second
+    // The admittivity includes the losses of the constitutive relation. Do not add a second
     // tan(delta) contribution.
     se[MaterialRegion~{material}] = Complex[MaterialYRe~{material}, MaterialYIm~{material}];
   EndFor

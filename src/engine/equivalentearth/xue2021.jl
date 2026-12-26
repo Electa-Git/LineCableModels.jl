@@ -49,7 +49,7 @@ below 4 % from 1 Hz to 5 MHz on overhead conductors.
 
 `formula(layers, f)` returns a [`Medium`](@ref).
 
-- `layers`: the layers below the air, as described by the law at `f`.
+- `layers`: the layers below the air, as described by the relation at `f`.
 - `f`: frequency \\[Hz\\].
 """
 Formula(::Val{:xue2021})

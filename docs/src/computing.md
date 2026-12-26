@@ -38,7 +38,7 @@ of the slot are:
 | `shunt` | `Shunt` | `:series` | | potential coefficients inside the cables |
 | `resistivity` | `Resistivity` | `:linear` | | resistivity of the conductors at the temperature |
 | `earth_properties` | `EarthProperties` | `:constant` | `:alipio2014`, `:cigre2019`, `:datsios2019`, `:longmire1975`, `:messier1985`, `:portela1999`, `:scott1967`, `:visacro1987`, `:visacro2012` | properties of each earth layer |
-| `equivalent_earth` | `EquivalentEarth` | `:bottommost` | `:martins2020`, `:xue2021` | equivalent earth of the layers below the air |
+| `equivalent_earth` | `EquivalentEarth` | `:bottommost` | `:martins2020`, `:xue2021` | homogeneous equivalent earth of the layers below the air |
 | `modes` | `Modes` | none, `()` | `:chrysochos2014`, `:fan2009`, `:vieira2026`, `:wedepohl1996` | tracking of the modes from one frequency to the next |
 
 An earth slot contains three formulas, one under each key:
@@ -137,10 +137,10 @@ end
 nothing # hide
 ```
 
-For a layered earth, the law of the layers is selected in the slot `earth_properties` and the
-model of the equivalent earth in `equivalent_earth`, as described in
-[Earth properties](theory/earth-properties.md). Here the air lies over a layer 5 m thick and a semi-infinite
-layer:
+For a layered earth, the relation for the frequency-dependent properties of the layers is
+selected in the slot `earth_properties` and the homogeneous equivalent earth model in
+`equivalent_earth`, as described in [Earth properties](theory/earth-properties.md). Here the
+air lies over a layer 5 m thick and a semi-infinite layer:
 
 ```@example computing
 earth = EarthModel((EarthLayer(Inf, 1.0, 1.0), EarthLayer(100.0, 10.0, 1.0, 5.0),
@@ -169,9 +169,9 @@ the slot `modes`, it also has the four controls of the loop of the modes, descri
 At each frequency `f`, with `s = j2πf`, the computation of [`LCMBackend`](@ref) consists of
 the following steps:
 
-1. Evaluation of the material laws for the resistivity of each conductor at the operating
-   temperature, the admittivity of each dielectric layer and the properties of the air and the
-   earth.
+1. Evaluation of the constitutive relations for the resistivity of each conductor at the
+   operating temperature, the admittivity of each dielectric layer and the properties of the
+   air and the earth.
 2. Computation of the surface impedances of the conductors and of the magnetic terms of the
    dielectric layers, which are assembled by the loop recursion into the impedance matrix
    inside the cables, `Zin`.

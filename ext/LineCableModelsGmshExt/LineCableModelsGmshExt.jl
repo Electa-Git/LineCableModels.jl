@@ -141,7 +141,7 @@ formulation.
 
 - `GmshBackend`: backend that runs Gmsh and GetDP.
 - `problem`: cables, earth, temperature \\[°C\\], and frequencies \\[Hz\\].
-- `formulation`: finite-element material laws and reduction controls.
+- `formulation`: finite-element constitutive relations and reduction controls.
 - `options`: mesh, solver, trace, and run-directory controls.
 
 # Returns
@@ -185,7 +185,7 @@ terminal matrices whole.
 
 - `problem`: cables, earth, temperature \\[°C\\], and frequencies \\[Hz\\], in `Float64`.
 - `model`: the field model of the computation.
-- `formulation`: finite-element material laws and reduction controls.
+- `formulation`: finite-element constitutive relations and reduction controls.
 - `buffers`: the reductions and the arrays of the inversions after them, and the run
   directory.
 - `options`: mesh, solver, trace, and run-directory controls.

@@ -9,12 +9,12 @@ conductor outward is added to the loop impedance of the conductor [Ametani1980](
 a laid conductor is a separate term of the [matrix formulation](matrix.md).
 
 Each layer also has an admittivity ``\hat{y}``. The potential coefficients inside the cable
-are computed from these admittivities with the shunt formula, by the series chain of the layers
-given on the [matrix formulation](matrix.md) page. The admittivity of an insulator follows the law of
-`insulation_admittance`, and that of a semicon the law of `semicon_admittance`, by the class of
-its material. The law `:lossless`, the default of both slots, omits conduction and polarization
-loss. In the law `:lossy`, they are included from the fields `rho` and `tan_delta` of the
-material.
+are computed from these admittivities with the shunt formula, by the series chain of the
+layers given on the [matrix formulation](matrix.md) page. The admittivity of an insulator
+follows the relation of `insulation_admittance`, and that of a semicon the relation of
+`semicon_admittance`, by the class of its material. The relation `:lossless`, the default of
+both slots, omits conduction and polarization loss. In the relation `:lossy`, they are
+included from the fields `rho` and `tan_delta` of the material.
 
 ## Insulation impedance
 

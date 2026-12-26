@@ -56,11 +56,11 @@ end
             end
         end
         section = (integral = (rtol = 1e-10,),)
-        law = Engine.EarthReturn.Formula(Val(:martins2026); section...)
+        relation = Engine.EarthReturn.Formula(Val(:martins2026); section...)
         formulation = CoaxialFormulation(; earth_impedance = :martins2026 => section,
             earth_admittance = :martins2026 => section)
-        @test formulation == CoaxialFormulation(; earth_impedance = law,
-            earth_admittance = law)
+        @test formulation == CoaxialFormulation(; earth_impedance = relation,
+            earth_admittance = relation)
         @test formulation.earth_impedance.earth.options.integral.rtol == 1e-10
         @test formulation.earth_admittance.earth.options.integral.rtol == 1e-10
     end
@@ -147,7 +147,7 @@ end
         @test CoaxialFormulation(; earth_impedance = :default => section,
             earth_admittance = :default => section) === shared
         @test CoaxialFormulation(; earth_admittance = ideal) === beside
-        # A law describes a layer, and a model reduces the layers: each slot takes the
+        # A relation describes a layer, and a model reduces the layers: each slot takes the
         # formulas of its own family.
         @test_throws "unknown EarthProperties formula :bottommost" CoaxialFormulation(;
             earth_properties = :bottommost)

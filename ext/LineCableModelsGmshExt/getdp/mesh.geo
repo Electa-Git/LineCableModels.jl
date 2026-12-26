@@ -1,4 +1,4 @@
-// The mesh of a sample. One background field, the minimum of the fields of the laws below, gives the size of every
+// The mesh of a sample. One background field, the minimum of the size fields below, gives the size of every
 // element. Gmsh takes no size from the points, from the curvature or from the mesh of the curves around a face (Gmsh
 // manual 1.2.2, tutorial t10).
 Mesh.MeshSizeFromPoints = 0; Mesh.MeshSizeFromCurvature = 0; Mesh.MeshSizeExtendFromBoundary = 0;
@@ -42,7 +42,7 @@ For region In {0:NumRegions-1}
     Else FEMCurveSize~{FEMCurve} = Min(FEMCurveSize~{FEMCurve},RegionSize~{region}); EndIf
   EndFor
 EndFor
-// The transfinite law of the curve FEMCurve: FEMCurveNodes~{FEMCurve} nodes, uniform (FEMCurveLaw~{FEMCurve} 0), in a
+// The transfinite spacing of the curve FEMCurve: FEMCurveNodes~{FEMCurve} nodes, uniform (FEMCurveLaw~{FEMCurve} 0), in a
 // progression (1) or a bump (2) of the coefficient FEMCurveCoefficient~{FEMCurve}.
 Macro FEMCurveLaw
   If(FEMCurveLaw~{FEMCurve} == 2)
@@ -443,7 +443,7 @@ For region In {0:NumRegions-1}
   EndIf
 EndFor
 // The parallel of each conductor patch takes the intervals of its outline: piece by piece with the outline's
-// law where both have as many pieces, so the layers of the patch stay normal to the outline; else
+// spacing where both have as many pieces, so the layers of the patch stay normal to the outline; else
 // shared among its pieces by their lengths, each piece keeping one interval for every piece
 // after it. Its spokes take the layer count of its region, graded from the outline.
 For patch In {0:NumConductorPatches-1}
@@ -617,7 +617,7 @@ EndIf
 // continued below it. In the air it has the size at the interface. A line also has the wave size of its medium for
 // elements of the second order, and keeps it in an earth meshed for the third order. With the third-order size
 // alone, the mutual entry of two buried wires at 10 MHz lay 4.4e-4 of itself from the mesh of half the size, and
-// 3.6e-4 with it. The lines through the outer layers keep the transfinite law of the layers.
+// 3.6e-4 with it. The lines through the outer layers keep the transfinite spacing of the layers.
 For medium In {0:1}
   If(#FEMMeasurementPhysical~{medium}() > 0)
     FEMLocal = newf; Field[FEMLocal] = Min;

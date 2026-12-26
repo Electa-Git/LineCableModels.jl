@@ -9,18 +9,19 @@ contributions of the conductors, the dielectrics, the air and the earth. The the
 organized according to these contributions. The first page describes the transmission-line
 equations and the assembly of the matrices. The following pages describe the formulas of each
 contribution, from the conductors outward to the earth, and the material properties on which
-they depend. The last page describes the modes of the line. The available formulas are listed by family in the [Formulation index](@ref).
+they depend. The last page describes the modes of the line. The available formulas are listed by
+family in the [Formulation index](@ref).
 
 - [Matrix formulation](matrix.md): transmission-line equations, block assembly of the
-  conductor matrices, reductions and scan over the frequencies.
+  conductor matrices, reductions and frequency scan.
 - [Conductors](conductors.md): internal impedance of a tubular conductor and resistivity at the
   operating temperature.
 - [Dielectrics](dielectrics.md): magnetic series term of a dielectric interval and admittivity
   of insulators and semicons.
 - [Earth return](earth.md): earth-return formulas of cables in two half-spaces and their
   spectral integrals.
-- [Frequency-dependent earth properties](earth-properties.md): soil laws of the frequency dependence of an earth
-  layer and equivalent earth of a layered model.
+- [Earth properties](earth-properties.md): frequency-dependent properties of an earth layer and
+  homogeneous equivalent earth models of a layered earth.
 - [Modal analysis](modes.md): eigenvalues of the matrix product, roots of the modal equation
   and mode tracking.
 
@@ -78,7 +79,7 @@ Main.formulas(Main.LineCableModels.Engine.EarthReturn)
 Main.formulas(Main.LineCableModels.Engine.EarthProperties)
 ```
 
-### Equivalent homogeneous earth models
+### Homogeneous equivalent earth models
 
 ```@eval
 Main.formulas(Main.LineCableModels.Engine.EquivalentEarth)

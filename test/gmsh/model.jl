@@ -63,18 +63,19 @@ using LineCableModels.Engine: admittivity, μ₀
             @test !any(contains(r"Frequenc|Gamma|Kappa|Continued|Earth"), lines)
         end
     end
-    # The native file of a constitutive law and the formula of the package are one law. Gmsh's
-    # parser evaluates the file from the model data, at a temperature away from the reference.
-    # It evaluates the admittivity and the permeability of the air and of the earth from the
-    # numbers of a process.
-    @testset "the native files evaluate the laws of the formulation: $case" for (
+    # The native file of a constitutive relation and the formula of the package are one
+    # relation. Gmsh's parser evaluates the file from the model data, at a temperature away
+    # from the reference. It evaluates the admittivity and the permeability of the air and
+    # of the earth from the numbers of a process.
+    @testset "the native files evaluate the relations of the formulation: $case" for (
         case, reference) in REFERENCES
 
         problem = LineParametersProblem(reference.system, reference.earth;
             temperature = 65.0, frequencies = reference.frequencies[1:25:end])
         library = joinpath(pkgdir(LineCableModels), "ext", "LineCableModelsGmshExt", "getdp")
-        @testset "$law" for law in (:lossless, :lossy)
-            formulation = FEM(insulation_admittance = law, semicon_admittance = law)
+        @testset "$relation" for relation in (:lossless, :lossy)
+            formulation = FEM(
+                insulation_admittance = relation, semicon_admittance = relation)
             model = FieldModel(problem, formulation)
             mktempdir() do directory
                 mkpath(joinpath(directory, "input"))
@@ -117,7 +118,7 @@ using LineCableModels.Engine: admittivity, μ₀
             end
         end
     end
-    @testset "a magnetic earth and a scan outside a law warn" begin
+    @testset "a magnetic earth and a scan outside a relation warn" begin
         polymer = Material(:insulator, 1.0e14, 2.3; tan_delta = 1.0e-3)
         metal = Solid(:core_metal, Circular(0.0425), Material(:conductor, 1.7241e-8))
         design = build(CableDesign, "insulated_wire", Terminal(:core, metal),

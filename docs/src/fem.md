@@ -44,16 +44,16 @@ The executable path must be shorter than 256 bytes, a limit of the native path a
 
 ## Finite-element formulation
 
-A [`FEM`](@ref) formulation contains the material laws of a finite-element computation. Its
-keywords are:
+A [`FEM`](@ref) formulation contains the constitutive relations of a finite-element
+computation. Its keywords are:
 
 | Keyword | Default | Meaning |
 | --- | --- | --- |
-| `insulation_admittance` | `:lossless` | admittivity law for insulator layers |
-| `semicon_admittance` | `:lossless` | admittivity law for semicon layers |
-| `resistivity` | `:linear` | conductor resistivity law |
-| `earth_properties` | `:constant` | frequency law of each earth layer |
-| `equivalent_earth` | `:bottommost` | model of the equivalent earth of the layers below the air |
+| `insulation_admittance` | `:lossless` | admittivity relation for insulator layers |
+| `semicon_admittance` | `:lossless` | admittivity relation for semicon layers |
+| `resistivity` | `:linear` | conductor resistivity relation |
+| `earth_properties` | `:constant` | relation for the frequency-dependent properties of each earth layer |
+| `equivalent_earth` | `:bottommost` | homogeneous equivalent earth model of the layers below the air |
 | `modes` | `()` | formula for the tracking of the modes from one frequency to the next |
 | `Γ` | `()` | longitudinal wavenumber in 1/m: one value, or the propagation constant of a medium |
 | `bundle` | `true` | merge the conductors that share a positive connection index |
@@ -69,20 +69,20 @@ In the finite-element model, the fields of the cross-section are solved with the
 ``e^{\mathrm{j}\omega t - \Gamma z}``, where ``z`` is the axial coordinate, ``x`` and ``y``
 are the horizontal and vertical coordinates of the cross-section, and the interface between
 air and earth lies at ``y = 0``. Each region has the admittivity
-``\hat{y} = \sigma + \mathrm{j}\omega\varepsilon`` and the reluctivity
-``\nu = 1/\mu``. A conductor has the admittivity
-``\hat{y} = 1/\rho(\theta) + \mathrm{j}\omega\varepsilon_0\varepsilon_r``, with ``\rho(\theta)``
-from the resistivity law at the operating temperature, and a dielectric the admittivity of its
-law. The air and the earth have the admittivity
-``\hat{y} = 1/\rho + \mathrm{j}\omega\varepsilon_0\varepsilon_r`` from the law of the earth
-properties. Each region has the permeability ``\mu = \mu_0\mu_r`` and the impedivity
-``\hat{z} = \mathrm{j}\omega\mu``.
+``\hat{y} = \sigma + \mathrm{j}\omega\varepsilon`` and the reluctivity ``\nu = 1/\mu``. A
+conductor has the admittivity
+``\hat{y} = 1/\rho(\theta) + \mathrm{j}\omega\varepsilon_0\varepsilon_r``, with
+``\rho(\theta)`` from the resistivity relation at the operating temperature, and a
+dielectric the admittivity of its relation. The air and the earth have the admittivity
+``\hat{y} = 1/\rho + \mathrm{j}\omega\varepsilon_0\varepsilon_r`` from the relation of the
+slot `earth_properties`. Each region has the permeability ``\mu = \mu_0\mu_r`` and the
+impedivity ``\hat{z} = \mathrm{j}\omega\mu``.
 
-The native files include one file for each constitutive law of a material, named after its
-formula. In that file, the law is evaluated from the properties of the material, the
-temperature and the frequency. ``\hat{y}`` and ``\mu`` of the air and of the equivalent earth
-are computed in the native files from the conductivity, the relative permittivity and the
-relative permeability of each.
+The native files include one file for each constitutive relation of a material, named after
+its formula. In that file, the relation is evaluated from the properties of the material,
+the temperature and the frequency. ``\hat{y}`` and ``\mu`` of the air and of the equivalent
+earth are computed in the native files from the conductivity, the relative permittivity and
+the relative permeability of each.
 
 The fields are expressed by the axial potential ``a`` and the normalized transverse field
 ``\mathbf e``. With the potentials ``A_z``,
@@ -671,12 +671,12 @@ The measurement lines are curves of the mesh. The outer layers and the band of t
 column at the abscissa of each line, whose side is the line. Elsewhere a line is a curve
 embedded in the earth, in a charge patch or in the air.
 
-Gmsh meshes the curves before the faces,
-before the sizes that the faces give their curves are known. A curve of a line has the smallest
-of the sizes of the faces next to it, declared from the same laws. In an earth of the third
-order, it keeps the wave size ``h_{w,e}`` of the second order and its growth. Below the band, the size
-of a curve at the depth ``d`` is also at most the height of a row continued,
-``h_{w,e} + (r - 1) \min(d, b)``, growing by ``0.2 m_h`` per unit of depth below ``b``.
+Gmsh meshes the curves before the faces, before the sizes that the faces give their curves
+are known. A curve of a line has the smallest of the sizes of the faces next to it, declared
+from the same relations. In an earth of the third order, it keeps the wave size ``h_{w,e}``
+of the second order and its growth. Below the band, the size of a curve at the depth ``d``
+is also at most the height of a row continued, ``h_{w,e} + (r - 1) \min(d, b)``, growing by
+``0.2 m_h`` per unit of depth below ``b``.
 
 Inside the cables the curves of a line are curves of the cables. A hole of a passive region drawn
 as faces floats in the face when no chain of holes in contact joins it to the outer outline of

@@ -2,7 +2,7 @@
     Formula(Val(:cigre2019); options...)
 
 Conductivity and relative permittivity of an earth layer as functions of the frequency, by
-the soil law of CIGRE Technical Brochure 781 [CIGRE2019](@cite).
+the relations of CIGRE Technical Brochure 781 [CIGRE2019](@cite).
 
 The relative permittivity and the conductivity of the layer at the frequency ``f`` are
 
@@ -18,7 +18,7 @@ where
 - ``\\sigma_\\mathrm{low}`` is the conductivity of the layer \\[S/m\\],
 - ``f`` is the frequency \\[Hz\\], and
 - ``\\varepsilon_\\mathrm{high}``, ``a``, ``b``, ``c``, ``d`` and ``e`` are the options of
-  the law.
+  the relations.
 
 A computation warns outside 100 Hz to 4 MHz.
 
@@ -33,7 +33,7 @@ A computation warns outside 100 Hz to 4 MHz.
 
 # Callables
 
-`formula(layer, f)` returns the layer described by the law at `f`.
+`formula(layer, f)` returns the layer described by the relation at `f`.
 
 - `layer`: earth layer.
 - `f`: frequency \\[Hz\\].

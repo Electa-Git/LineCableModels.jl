@@ -562,12 +562,13 @@ using LineCableModels.Engine: GmshBackend
                   1e-4 * norm(difference)
         end
     end
-    # The runs of a layered earth take its equivalent earth, with the laws of its layers. The
-    # runs of a homogeneous earth with the properties of that equivalent give the same matrices.
-    # On macOS and Windows, Gmsh numbers the nodes of one mesh differently on each run. The
-    # round-off of the solve changes with that order, and there the two runs differed by up to
-    # 1.1e-8 of the norm. An equivalent resistivity 1 % off moves Z by 1.6e-3 of its norm and Y
-    # by 6.9e-3. The bound is the 1e-6 of the references, which lies between the two.
+    # The runs of a layered earth take its equivalent earth, with the relations of its
+    # layers. The runs of a homogeneous earth with the properties of that equivalent give
+    # the same matrices. On macOS and Windows, Gmsh numbers the nodes of one mesh
+    # differently on each run. The round-off of the solve changes with that order, and there
+    # the two runs differed by up to 1.1e-8 of the norm. An equivalent resistivity 1 % off
+    # moves Z by 1.6e-3 of its norm and Y by 6.9e-3. The bound is the 1e-6 of the
+    # references, which lies between the two.
     @testset "the runs of a layered earth take its equivalent earth" begin
         reference = Dict(REFERENCES)["two_insulated_wires"]
         air = first(reference.earth.layers)

@@ -63,12 +63,11 @@ Each region's mesh parameters come from `section`.
 The data do not depend on the frequency, and the same file is read at every frequency of the
 model.
 
-A material group gives the name of its constitutive law as `MaterialConstitutive~{<index
-from 0>}`.
-It gives the properties of its material as lists by group, and the writer writes them as
-the model stores them. The native file of the law, under `getdp/constitutive`, evaluates the
-admittivity ``\\hat{y}`` \\[S/m\\] of the group from them, the temperature of the problem and
-the frequency.
+A material group gives the name of its constitutive relation as
+`MaterialConstitutive~{<index from 0>}`. It gives the properties of its material as lists by
+group, and the writer writes them as the model stores them. The native file of the relation,
+under `getdp/constitutive`, evaluates the admittivity ``\\hat{y}`` \\[S/m\\] of the group
+from them, the temperature of the problem and the frequency.
 
 The data of the air are its conductivity \\[S/m\\], its relative permittivity and its
 relative permeability \\[dimensionless\\]. They come from the first layer of the earth model.

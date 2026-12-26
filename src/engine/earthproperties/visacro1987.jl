@@ -2,7 +2,7 @@
     Formula(Val(:visacro1987); options...)
 
 Conductivity and relative permittivity of an earth layer as functions of the frequency, by
-the empirical law of Visacro and Portela [Visacro1987](@cite).
+the empirical relations of Visacro and Portela [Visacro1987](@cite).
 
 The relative permittivity and the conductivity of the layer at the frequency ``f`` are
 
@@ -26,7 +26,7 @@ A computation warns outside 40 Hz to 2 MHz [Visacro1987, Pascoalato2021](@cite).
 
 # Callables
 
-`formula(layer, f)` returns the layer described by the law at `f`.
+`formula(layer, f)` returns the layer described by the relation at `f`.
 
 - `layer`: earth layer.
 - `f`: frequency \\[Hz\\].

@@ -3,11 +3,12 @@
 
 Reduce the earth layers below the air to one homogeneous medium, the equivalent earth.
 
-By a model of the equivalent earth, in the slot `equivalent_earth`, the layers below the air
-are reduced to one medium. The layers are those described at the frequency by the law of the
-slot `earth_properties`, a formula of [`EarthProperties`](@ref). A model applied to an earth
-model, a law and a frequency, `model(earth, law, f)`, returns the two media of the line at
-that frequency, the air and the equivalent earth, each a [`Medium`](@ref).
+By a homogeneous equivalent earth model, in the slot `equivalent_earth`, the layers below
+the air are reduced to one medium. The layers are those described at the frequency by the
+relation of the slot `earth_properties`, a formula of [`EarthProperties`](@ref). A model
+applied to an earth model, a relation and a frequency, `model(earth, relation, f)`, returns
+the two media of the line at that frequency, the air and the equivalent earth, each a
+[`Medium`](@ref).
 
 The equations of the formula `:id` and its callables are documented in the docstring of
 `Formula(Val(:id))`.
@@ -24,7 +25,7 @@ using IntervalSets: (..)
 
 export Formula, FORMULAS
 
-"Identifiers of the models of the equivalent earth."
+"Identifiers of the homogeneous equivalent earth models."
 const FORMULAS = (:bottommost, :martins2020, :xue2021)
 
 """
@@ -72,12 +73,12 @@ include("martins2020.jl")
 include("xue2021.jl")
 
 # The media of the line at the frequency: the air as declared, and the layers below it as the
-# law describes them, reduced by the model.
+# relation describes them, reduced by the model.
 function (model::Formula)(
-        earth::EarthModel{T}, law::EarthProperties.Formula, f::T) where {T <: Real}
+        earth::EarthModel{T}, relation::EarthProperties.Formula, f::T) where {T <: Real}
     air, layers... = earth.layers
     return (Medium{T}(air.rho, air.eps_r, air.mu_r, f),
-        model(map(layer -> law(layer, f), layers), f))
+        model(map(layer -> relation(layer, f), layers), f))
 end
 
 """

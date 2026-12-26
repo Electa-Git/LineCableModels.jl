@@ -10,7 +10,7 @@
 Continued = Exists(KappaRe_0);
 
 FEMOmega = 2*Pi*FrequencyHz;
-// The constitutive law of each material group, by its name in the formulation. Its file gives the admittivity
+// The constitutive relation of each material group, by its name in the formulation. Its file gives the admittivity
 // of the group [S/m] at the frequency from the properties of the material. Both parsers read it.
 For material In {1:NumMaterialGroups}
   Include StrCat["constitutive/", MaterialConstitutive~{material-1}, ".pro"];

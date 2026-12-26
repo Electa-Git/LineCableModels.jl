@@ -40,21 +40,21 @@ backends are compared on one problem by changing one argument of `compute`.
 ### Formulas
 
 The internal impedances of multilayered coaxial cables follow the general formulation of
-Ametani, with the surface impedances of Schelkunoff or of Wedepohl and Wilcox and resistivities
-that follow the operating temperature. The admittivity of an insulation or semicon layer
-includes its conduction and polarization loss when the lossy law is selected. The classical
-earth-return formulas of Carson, Pollaczek, Wise, Gary, Wedepohl and Wilcox, Saad,
-Papadopoulos, Pettersson, Xue, Lucca and Ametani are selected separately for the pairs of
-cables in the air, in the earth and across the interface. Such a selection is written as a
-block with the macro `@formulation`.
+Ametani, with the surface impedances of Schelkunoff or of Wedepohl and Wilcox and
+resistivities that follow the operating temperature. The admittivity of an insulation or
+semicon layer includes its conduction and polarization loss when the lossy relation is
+selected. The classical earth-return formulas of Carson, Pollaczek, Wise, Gary, Wedepohl and
+Wilcox, Saad, Papadopoulos, Pettersson, Xue, Lucca and Ametani are selected separately for
+the pairs of cables in the air, in the earth and across the interface. Such a selection is
+written as a block with the macro `@formulation`.
 
 Underground, overhead and mixed systems are also computed by one unified formulation of the
 earth-return impedances and potential coefficients, at a prescribed longitudinal wavenumber.
-Where no wavenumber is prescribed, the modal equation is solved for the propagation constant of
-each mode, with its current eigenvector, the characteristic admittance and the propagation of
-the currents along the line. The earth is a stack of layers, with a soil law for the frequency
-dependence of each layer. The equivalent homogeneous earth is the deepest layer, or is computed
-from all layers by one of two models.
+Where no wavenumber is prescribed, the modal equation is solved for the propagation constant
+of each mode, with its current eigenvector, the characteristic admittance and the
+propagation of the currents along the line. The earth is a stack of layers, with a
+constitutive relation for the frequency-dependent properties of each layer. The homogeneous
+equivalent earth is the deepest layer, or is computed from all layers by one of two models.
 
 ### Cable geometry
 

@@ -55,17 +55,17 @@ abstract type AbstractFormula{ID} <: AbstractFormulation end
 """
     admittivity(formulation, material, f, θ)
 
-Return the admittivity of a material at a frequency and a temperature, by the law of its
-class in the formulation. The admittivity of a conductor depends on its resistivity at the
-temperature, by the resistivity law, and on its relative permittivity. The admittivity of an
-insulator or a semicon follows the law of its class, which does not depend on the
-temperature. The medium's forms, `admittivity(layer, s)` for an earth layer and
-`admittivity(rho, eps_r, s)` for a resistivity and a relative permittivity, return the
+Return the admittivity of a material at a frequency and a temperature, by the relation of
+its class in the formulation. The admittivity of a conductor depends on its resistivity at
+the temperature, by the resistivity relation, and on its relative permittivity. The
+admittivity of an insulator or a semicon follows the relation of its class, which does not
+depend on the temperature. The medium's forms, `admittivity(layer, s)` for an earth layer
+and `admittivity(rho, eps_r, s)` for a resistivity and a relative permittivity, return the
 conductivity plus the complex frequency times the permittivity.
 
 # Arguments
 
-- `formulation`: formulation that contains the material laws.
+- `formulation`: formulation that contains the constitutive relations.
 - `material`: material of a conductor or a dielectric layer.
 - `f`: frequency \\[Hz\\].
 - `θ`: temperature \\[°C\\].

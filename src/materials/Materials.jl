@@ -13,8 +13,8 @@ export Material, material
 $(TYPEDEF)
 
 Store the electromagnetic and thermal properties of one material. Its class, `:conductor`,
-`:insulator` or `:semicon`, is the type parameter `K`, so that dispatch selects the laws and
-the formulations by it.
+`:insulator` or `:semicon`, is the type parameter `K`, so that dispatch selects the
+relations and the formulations by it.
 
 $(TYPEDFIELDS)
 """

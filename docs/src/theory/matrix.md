@@ -205,7 +205,7 @@ Order = [:constant, :type, :function]
 Private = false
 ```
 
-## Reductions
+## Bundle reductiom and Kron elimination
 
 The reductions are applied to the assembled matrices in order. The conductors that share a
 connection index are first merged by the bundle, and the conductors at zero voltage are then
@@ -223,7 +223,7 @@ initialize_buffers(::Type{T}, system::CableSystem, options::FormulationOptions) 
 transposition!
 ```
 
-## Scan
+## Frequency scan
 
 The computation of [`LCMBackend`](@ref) is one state, from [`init`](@ref) to its record. At
 each frequency, [`step!`](@ref) evaluates the formulas and writes `Z` and `Y`, and

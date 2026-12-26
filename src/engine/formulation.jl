@@ -27,9 +27,9 @@ struct CoaxialFormulation{
     internal_impedance::I
     "Formula for the magnetic series-impedance term across each dielectric layer."
     insulation_impedance::D
-    "Admittivity law for insulator layers."
+    "Admittivity relation for insulator layers."
     insulation_admittance::K
-    "Admittivity law for semicon layers."
+    "Admittivity relation for semicon layers."
     semicon_admittance::S
     """
     Earth-return impedance formulas `(air, earth, mixed)` of the pairs in the air, in the
@@ -43,9 +43,9 @@ struct CoaxialFormulation{
     earth_admittance::Y
     "Formula for potential coefficients inside each cable."
     shunt::U
-    "Temperature law for conductor resistivity."
+    "Relation of the conductor resistivity to the temperature."
     resistivity::R
-    "Frequency law for the properties of each earth layer."
+    "Relation for the frequency-dependent properties of each earth layer."
     earth_properties::P
     "Model of the equivalent earth of the layers below the air."
     equivalent_earth::E
@@ -110,16 +110,17 @@ equal formulas.
 
 - `internal_impedance`: conductor surface-impedance formula. Default: `:schelkunoff1934`.
 - `insulation_impedance`: magnetic formula of a dielectric layer. Default: `:ametani1980`.
-- `insulation_admittance`: admittivity law for insulator layers. Default: `:lossless`.
-- `semicon_admittance`: admittivity law for semicon layers. Default: `:lossless`.
+- `insulation_admittance`: admittivity relation for insulator layers. Default: `:lossless`.
+- `semicon_admittance`: admittivity relation for semicon layers. Default: `:lossless`.
 - `earth_impedance`: earth-return impedance formula, or a record `(air, earth, mixed)` of them.
   A key left out has the default formula. Default: `:martins2026`.
 - `earth_admittance`: earth-return potential-coefficient formula, or a record
   `(air, earth, mixed)` of them. A key left out has the default formula. Default:
   `:martins2026`.
 - `shunt`: formula for potential coefficients inside cables. Default: `:series`.
-- `resistivity`: conductor resistivity law. Default: `:linear`.
-- `earth_properties`: frequency law of each earth layer. Default: `:constant`.
+- `resistivity`: conductor resistivity relation. Default: `:linear`.
+- `earth_properties`: relation for the frequency-dependent properties of each earth layer.
+  Default: `:constant`.
 - `equivalent_earth`: model of the equivalent earth of the layers below the air. Default:
   `:bottommost`.
 - `modes`: formula by which the modes are continued from one frequency to the next, a
@@ -243,7 +244,7 @@ end
 """
 $(TYPEDEF)
 
-Select the material laws for a finite-element line-parameters computation, with the
+Select the constitutive relations for a finite-element line-parameters computation, with the
 longitudinal wavenumber `Γ` \\[1/m\\] and matrix reductions as options. The field solver is
 defined in the Gmsh extension. With a formula in the slot `modes`, the line is computed in
 its modes.
@@ -260,13 +261,13 @@ struct FEM{
     L <: Tuple{Vararg{AbstractFormula}},
     O <: FormulationOptions
 } <: AbstractFormulation
-    "Admittivity law for insulator layers."
+    "Admittivity relation for insulator layers."
     insulation_admittance::K
-    "Admittivity law for semicon layers."
+    "Admittivity relation for semicon layers."
     semicon_admittance::S
-    "Temperature law for conductor resistivity."
+    "Relation of the conductor resistivity to the temperature."
     resistivity::R
-    "Frequency law for the properties of each earth layer."
+    "Relation for the frequency-dependent properties of each earth layer."
     earth_properties::P
     "Model of the equivalent earth of the layers below the air."
     equivalent_earth::E
@@ -287,10 +288,11 @@ struct FEM{
             M <: Union{Tuple{}, Modes.Formula},
             O <: FormulationOptions{FEM}
     }
-        # The laws, of five families, and the formula of the modes where the slot has one.
-        laws = (insulation_admittance, semicon_admittance, resistivity,
+        # The relations, of five families, and the formula of the modes where the slot has
+        # one.
+        relations = (insulation_admittance, semicon_admittance, resistivity,
             earth_properties, equivalent_earth)
-        formulas = modes === () ? laws : (laws..., modes)
+        formulas = modes === () ? relations : (relations..., modes)
         return new{M, K, S, R, P, E, typeof(formulas), O}(
             insulation_admittance, semicon_admittance, resistivity,
             earth_properties, equivalent_earth, modes, formulas, options)
@@ -319,10 +321,11 @@ Other keywords set the formulation options.
 
 # Keywords
 
-- `insulation_admittance`: admittivity law for insulator layers. Default: `:lossless`.
-- `semicon_admittance`: admittivity law for semicon layers. Default: `:lossless`.
-- `resistivity`: conductor resistivity law. Default: `:linear`.
-- `earth_properties`: frequency law of each earth layer. Default: `:constant`.
+- `insulation_admittance`: admittivity relation for insulator layers. Default: `:lossless`.
+- `semicon_admittance`: admittivity relation for semicon layers. Default: `:lossless`.
+- `resistivity`: conductor resistivity relation. Default: `:linear`.
+- `earth_properties`: relation for the frequency-dependent properties of each earth layer.
+  Default: `:constant`.
 - `equivalent_earth`: model of the equivalent earth of the layers below the air. Default:
   `:bottommost`.
 - `modes`: formula by which the modes are continued from one frequency to the next, a
@@ -338,7 +341,7 @@ Other keywords set the formulation options.
 
 # Returns
 
-- An [`FEM`](@ref) formulation with typed material laws and options.
+- An [`FEM`](@ref) formulation with typed constitutive relations and options.
 
 # Errors
 
@@ -468,8 +471,8 @@ applies to the loop by which they are solved (see [`Modes`](@ref)).
 - Throws `DomainError` when a terminal has no conductor region of finite resistivity. The
   surface impedances of the internal-impedance formula are those of a tube of finite
   resistivity.
-- Throws `DomainError` when the factor `1 + α (θ − T0)` of the linear law is not positive
-  and finite.
+- Throws `DomainError` when the factor `1 + α (θ − T0)` of the linear relation is not
+  positive and finite.
 - Throws `DomainError` for a formula other than `:fan2009` in the slot `modes` where the
   formulation depends on ``\\Gamma`` and none is prescribed.
 """

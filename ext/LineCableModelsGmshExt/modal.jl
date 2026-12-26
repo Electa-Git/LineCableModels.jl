@@ -14,7 +14,8 @@ the loop is one sample on the run directory of the computation. For any number t
 
 - `GmshBackend`: backend that runs Gmsh and GetDP.
 - `problem`: cables, earth, temperature \\[°C\\], and frequencies \\[Hz\\].
-- `formulation`: finite-element material laws, with a formula of `Modes` in its slot `modes`.
+- `formulation`: finite-element constitutive relations, with a formula of `Modes` in its
+  slot `modes`.
 - `options`: mesh, solver and run-directory controls, and the controls of the loop of the
   modes.
 

@@ -18,10 +18,10 @@ where
 - ``\\alpha`` is the temperature coefficient `alpha` \\[1/K\\], and
 - ``\\theta`` is the conductor temperature \\[°C\\].
 
-The law holds within 150 K of ``T_0``, and an infinite resistivity is returned unchanged. A
-computation throws a `DomainError` for a conductor whose factor in brackets is nonpositive
-or nonfinite at the operating temperature. It warns for a temperature more than 150 K from
-`T0`.
+The relation holds within 150 K of ``T_0``, and an infinite resistivity is returned
+unchanged. A computation throws a `DomainError` for a conductor whose factor in brackets is
+nonpositive or nonfinite at the operating temperature. It warns for a temperature more than
+150 K from `T0`.
 
 # Callables
 
@@ -45,7 +45,7 @@ function validate(problem::LineParametersProblem, formula::Formula{:linear})
                if material isa Material{eltype(problem.system), :conductor}]
     all(factor -> isfinite(factor) && factor > 0, factors) ||
         throw(DomainError(factors,
-            "the factor 1 + α (θ − T0) of the linear law must be positive and finite"))
+            "the factor 1 + α (θ − T0) of the linear relation must be positive and finite"))
     return problem
 end
 

@@ -18,7 +18,7 @@ The problem, the formulation and the backend are orthogonal.
   an earth model, the operating temperature and the frequencies of the scan.
 - **The formulation defines how.** It is a methodology: one formula for each step, with the
   controls of the methodology. `CoaxialFormulation` is the methodology of concentric tubes.
-  `FEM` is the methodology of a field solve with the material laws.
+  `FEM` is the methodology of a field solve with the constitutive relations.
 - **The backend executes the computation.** `LCMBackend` is this package's own
   implementation, in process. `GmshBackend` runs the Gmsh and GetDP processes of the
   extension.
@@ -263,9 +263,9 @@ unknown-identifier error prints that tuple.
 
 A new formula is its identifier in `FORMULAS`, a `defaults` method for its options and its
 physics methods. An earth-return formula also declares, by methods of `validate`, the
-quantities that it computes and the pairs of layers that it treats. A law of `FEM` also has its
-native file. `:default` is never an identifier: it is the one router symbol, which `select`
-resolves at construction to the slot's default formula.
+quantities that it computes and the pairs of layers that it treats. A relation of `FEM` also
+has its native file. `:default` is never an identifier: it is the one router symbol, which
+`select` resolves at construction to the slot's default formula.
 
 The physics of a formula is its callable. Each mathematical expression is a method of the
 formula's own type. The expression is selected by a literal tag when the formula has more
@@ -343,17 +343,16 @@ sample. A formula that depends on the longitudinal wavenumber has the option `Γ
 prescribed one. The constructor throws for two earth formulas whose options `Γ` differ,
 because a computation has one point.
 
-The slot `earth_properties` contains a law of `EarthProperties`, and the slot
+The slot `earth_properties` contains a relation of `EarthProperties`, and the slot
 `equivalent_earth` a model of `EquivalentEarth`. The properties of each layer of the earth
-model at a frequency are given by the law.
-The described layers below the air are then reduced by the model to the one medium used by
-the earth-return formulas. The model applied to the earth model, the law and a frequency
-returns the air, as declared, and the equivalent earth. Each is a `Medium`, with its
-resistivity, relative permittivity, relative permeability, admittivity, impedivity and
-`γ² = ẑ ŷ` at that frequency. Every step of both backends takes the two media from that call,
-the halved steps of the loop of the modes included. The constructor refuses a formula of the
-other family in either slot, because the type parameter of each slot is bounded by the
-`Formula` of its family.
+model at a frequency are given by the relation. The described layers below the air are then
+reduced by the model to the one medium used by the earth-return formulas. The model applied
+to the earth model, the relation and a frequency returns the air, as declared, and the
+equivalent earth. Each is a `Medium`, with its resistivity, relative permittivity, relative
+permeability, admittivity, impedivity and `γ² = ẑ ŷ` at that frequency. Every step of both
+backends takes the two media from that call, the halved steps of the loop of the modes
+included. The constructor refuses a formula of the other family in either slot, because the
+type parameter of each slot is bounded by the `Formula` of its family.
 
 `FEM` is the formulation of the field solve. It has the five slots used by the field solve,
 `insulation_admittance`, `semicon_admittance`, `resistivity`, `earth_properties` and
@@ -533,13 +532,13 @@ the `MethodError` of the first call.
 ### Finite-element backend
 
 `using Gmsh, GetDP_jll` loads `LineCableModelsGmshExt`. Its triggers are Gmsh, `GetDP_jll`,
-`OpenBLAS32_jll` and `OpenBLAS_jll`, and both OpenBLAS packages are loaded automatically. The
-methods of the extension read the engine's problem, the laws of `FEM` and the reductions that
-`initialize_buffers` returns. From the data model they read the regions, their cross-sections
-and the curves of their outlines. It defines the methods of `defaults` and `compute` of
-`GmshBackend` for `FEM` and for `FEM` with modes, the constructor of `Computation` and the
-`solve!` of `FEM`, and the methods of `stepfrequency!` and `modal!`, and the call of the state
-at a sample, for `FEM` that the loop of the modes calls.
+`OpenBLAS32_jll` and `OpenBLAS_jll`, and both OpenBLAS packages are loaded automatically.
+The methods of the extension read the engine's problem, the relations of `FEM` and the
+reductions that `initialize_buffers` returns. From the data model they read the regions,
+their cross-sections and the curves of their outlines. It defines the methods of `defaults`
+and `compute` of `GmshBackend` for `FEM` and for `FEM` with modes, the constructor of
+`Computation` and the `solve!` of `FEM`, and the methods of `stepfrequency!` and `modal!`,
+and the call of the state at a sample, for `FEM` that the loop of the modes calls.
 
 Its files follow the steps of the computation. In `options.jl`, the table of native controls is
 defined, each with its default and its range. In `model.jl`, the field model of a problem is
@@ -555,14 +554,13 @@ The result is built by `solve!`.
 
 The native sources under `getdp/` are the library of the field problem: eleven GetDP files
 and three Gmsh files. The folder `getdp/constitutive/` contains one file for each
-constitutive law of a material, named as the formula of the package. A run copies the
-library as it is, and the library defines each native expression and law once. Only the
+constitutive relation of a material, named as the formula of the package. A run copies the
+library as it is, and the library defines each native expression and relation once. Only the
 model data are written from Julia: the numbers and lists of the model and the name of the
-law of each material group in `model_data.pro`, and the lists of entities of the geometry in
-`physical.geo`. The native file `geometry.geo` declares the physical groups from these
-lists. The numbers of each sample,
-the frequency, the wavenumbers and the equivalent earth, are evaluated in Julia and passed
-on the command line of its process.
+relation of each material group in `model_data.pro`, and the lists of entities of the
+geometry in `physical.geo`. The native file `geometry.geo` declares the physical groups from
+these lists. The numbers of each sample, the frequency, the wavenumbers and the equivalent
+earth, are evaluated in Julia and passed on the command line of its process.
 
 Before it runs, the backend throws an error for:
 

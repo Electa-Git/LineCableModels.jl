@@ -62,7 +62,7 @@ end
         include("references/problems.jl")
         include("datamodel/builders.jl")
         include("engine/problem.jl")
-        include("engine/laws.jl")
+        include("engine/relations.jl")
         include("engine/impedance.jl")
         include("engine/input.jl")
         include("engine/designs.jl")

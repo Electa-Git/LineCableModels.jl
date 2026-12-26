@@ -106,7 +106,7 @@ impedance!(formulation::CoaxialFormulation, Zg::AbstractMatrix, buffers, input::
 potential!(formulation::CoaxialFormulation, Pg::AbstractMatrix, buffers, cables, media, s)
 ```
 
-## Spectral integrals
+## Generalized Sommerfeld kernel
 
 ```@docs
 SommerfeldIntegral

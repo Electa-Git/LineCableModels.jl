@@ -85,9 +85,9 @@ page or a docstring, because it changes with the code. The page refers to the
 instead. A warning to the reader is written where it prevents a mistake in the use of the
 package, and the text does not qualify its own method or coverage.
 
-Headings are noun phrases for the object or the operation of the section, with that noun as the
-first word: "Scan", "Roots of the modal equation". They open with no article and mention no
-release or version.
+Headings are noun phrases for the object or the operation of the section, with that noun as
+the first word: "Frequency scan", "Roots of the modal equation". They open with no article
+and mention no release or version.
 
 ## Docstrings
 
@@ -373,7 +373,7 @@ A physical element is named by a physical noun: `CircularPattern`, `LayRatio`. A
 with a name in the cable trade has that adjective: `Circular`, `Tubular`, `SectorShaped`. A
 cross-section made of arcs, or of another one, is named by a noun: `ArcPolygon`,
 `PerforatedShape`. An operation on an element is a function named after its action: `offset`,
-`repeat`, `pack`. A selector symbol denotes a definite act, law or source, such as
+`repeat`, `pack`. A selector symbol denotes a definite act, relation or source, such as
 `:martins2026` or `:schelkunoff1934`, and never a vague quality such as `:auto`. `:default` is
 not a formula: the formulation's constructor resolves it to the default formula of the slot.
 

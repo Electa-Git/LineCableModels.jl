@@ -347,8 +347,9 @@ function step!(state::Computation{<:Any, T}, mode::Integer, f::Real, media,
             norm(q - start.q, Inf) <= step_rtol * norm(start.q, Inf)) &&
            norm(q - V * (V \ q), Inf) > sqrt(rtol) * norm(q, Inf)
             point = found.point
-            # A point at the frequency of the last one, to rounding, replaces it: the law of
-            # the predictor divides by the logarithm of the ratio of their frequencies.
+            # A point at the frequency of the last one, to rounding, replaces it: the
+            # relation of the predictor divides by the logarithm of the ratio of their
+            # frequencies.
             previous[mode] = isempty(previous[mode]) ? (point,) :
                              isapprox(last(previous[mode]).f, point.f) ?
                              (Base.front(previous[mode])..., point) :

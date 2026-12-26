@@ -66,9 +66,9 @@ against the analytical formulas.
   | `design.terminals` | `terminals(design)`, a vector of `Terminal` |
 
   A row of `system.terminals` contains the cable, the label and the conductor index.
-- An option outside its range throws `DomainError` with the name of the option and its range.
-  In 0.1.0 some options threw `ArgumentError`. The exponent of the soil laws `:alipio2014` and
-  `:portela1999` lies in [0, 1).
+- An option outside its range throws `DomainError` with the name of the option and its
+  range. In 0.1.0 some options threw `ArgumentError`. The exponent of the soil relations
+  `:alipio2014` and `:portela1999` lies in [0, 1).
 - `EarthModel` throws `DomainError` when the relative permittivity of a layer is below 1. In
   0.1.0 it threw `ArgumentError`.
 - The functions `root` and `objective` of the module `Engine` are `root!` and `objective!`,
@@ -103,14 +103,15 @@ against the analytical formulas.
   takes no other. A model built as `EarthProperties.Formula(Val(:xue2021))` is built as
   `EquivalentEarth.Formula(Val(:xue2021))`. A selection by identifier,
   `equivalent_earth = :xue2021`, is unchanged.
-- The module `EarthProperties` holds the soil laws alone. A method that took the models
-  through `AbstractEarthProperties` dispatches on `EquivalentEarth.Formula`.
+- The module `EarthProperties` holds the relations for the frequency-dependent earth
+  properties alone. A method that took the models through `AbstractEarthProperties`
+  dispatches on `EquivalentEarth.Formula`.
 - An identifier that a family of formulas does not have, with or without options, throws
   `ArgumentError` with the message `unknown <family> formula :id; the formulas are (...)`,
-  where `<family>` is the name of the module of the family. The identifier of a law in the
-  slot `equivalent_earth`, or of a model in the slot `earth_properties`, is such an
+  where `<family>` is the name of the module of the family. The identifier of a relation in
+  the slot `equivalent_earth`, or of a model in the slot `earth_properties`, is such an
   identifier. In 0.1.0 it threw `DomainError`.
-- A built law in the slot `equivalent_earth`, or a built model in the slot
+- A built relation in the slot `equivalent_earth`, or a built model in the slot
   `earth_properties`, throws `MethodError`, because the type of the slot does not admit a
   formula of the other family. In 0.1.0 it threw `DomainError`.
 - A formula writes its constants at a sample in a method of `evaluate!`, in place of
@@ -123,10 +124,10 @@ against the analytical formulas.
   the curves of the geometry. In 0.1.0 the edges were straight. A circular arc ends in a chord
   where it touches another, because a curved element at the tip of the cusp between two arcs is
   not valid.
-- In the FEM backend, Gmsh takes every size of the mesh from its size fields, with one law for
-  each size. The cross-section of a region alone determines its size `h`, and half the thickness
-  is the size of an insulation, a semiconducting layer or a jacket. A curve has the smallest size
-  of the regions that it bounds.
+- In the FEM backend, Gmsh takes every size of the mesh from its size fields, with one
+  relation for each size. The cross-section of a region alone determines its size `h`, and
+  half the thickness is the size of an insulation, a semiconducting layer or a jacket. A
+  curve has the smallest size of the regions that it bounds.
 - In the FEM backend, a film of the medium around the cables separates the outlines of cables
   in contact. Its thickness is 1e-3 of the sum of their radii. In 0.1.0 the outlines shared
   their points of contact.

@@ -34,7 +34,7 @@ overlength, so the resistance of the tube includes it, as described in
 [Cable data model](../data-model.md).
 
 The resistivity of each conductor follows from its material at the operating temperature of
-the problem by the resistivity law, before the surface impedances are computed. The
+the problem by the resistivity relation, before the surface impedances are computed. The
 admittivity of the conductor is ``\hat{y} = 1/\rho(\theta) + s \varepsilon_0 \varepsilon_r``,
 with its relative permittivity ``\varepsilon_r`` and the complex frequency
 ``s = \mathrm{j} 2 \pi f``.

@@ -20,8 +20,9 @@ conductors, ropes, cores in one jacket, pipes and ducts, are declared and drawn 
 ## Materials
 
 A [`Material`](@ref) contains the properties of one material. The class of the material,
-`:conductor`, `:insulator` or `:semicon`, is the type parameter `K`, so that the methods of the
-material laws and of the formulations are dispatched on it. The properties of a material are, in order:
+`:conductor`, `:insulator` or `:semicon`, is the type parameter `K`, so that the methods of
+the constitutive relations and of the formulations are dispatched on it. The properties of a
+material are, in order:
 
 | Field | Meaning | Unit |
 | --- | --- | --- |

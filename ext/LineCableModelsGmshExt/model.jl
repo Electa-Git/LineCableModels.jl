@@ -29,10 +29,11 @@ the cable media, and the geometric scales of a finite-element computation.
 A region of a conductor is a conducting region, a part of the domain `DomainC` of the native
 files. Every other region of a cable is a passive region, a part of `DomainCC`.
 
-A material group has the name of its constitutive law and the properties of its material.
-The native files evaluate the law at the frequency of a process. The air is the first layer of
-the earth model of the problem. Each sample of a run has its frequency and its wavenumbers,
-with the equivalent earth of that frequency, and the model depends on none of them.
+A material group has the name of its constitutive relation and the properties of its
+material. The native files evaluate the relation at the frequency of a process. The air is
+the first layer of the earth model of the problem. Each sample of a run has its frequency
+and its wavenumbers, with the equivalent earth of that frequency, and the model depends on
+none of them.
 
 The cables of a line can touch each other and the ground surface. In the model, a film of the
 medium around them separates the outlines, as the constructor states.
@@ -47,7 +48,8 @@ struct FieldModel{T <: Real, P <: LineParametersProblem{T}}
     """
     The groups of regions that share a material. `class` is the class of the material,
     `:conductor`, `:insulator` or `:semicon`. `constitutive` is the name of the constitutive
-    law of the group, the identifier of the formula that the formulation has for its class.
+    relation of the group, the identifier of the formula that the formulation has for its
+    class.
 
     The properties of the material are the conductivity `σ` \\[S/m\\] at the reference
     temperature `T0` \\[°C\\], the relative permittivity `εr` and the relative permeability
@@ -70,12 +72,13 @@ struct FieldModel{T <: Real, P <: LineParametersProblem{T}}
     @doc """
     $(TYPEDSIGNATURES)
 
-    Group the regions of one material class that have equal properties. The constitutive law
-    of each group has the identifier of the formula of the formulation for its class. A
-    conductor group has the resistivity law, an insulator group the insulator admittivity
-    law, and a semicon group the semicon admittivity law. No law of a material is evaluated
-    in the model. The native files contain one file for each law, and they evaluate it from
-    the properties of the group, the temperature and the frequency.
+    Group the regions of one material class that have equal properties. The constitutive
+    relation of each group has the identifier of the formula of the formulation for its
+    class. A conductor group has the resistivity relation, an insulator group the insulator
+    admittivity relation, and a semicon group the semicon admittivity relation. No relation
+    of a material is evaluated in the model. The native files contain one file for each
+    relation, and they evaluate it from the properties of the group, the temperature and the
+    frequency.
 
     The air has the declared properties of the first layer of the earth model. The native
     files compute the admittivity and the permeability of the two media from the resistivity,
@@ -103,7 +106,7 @@ struct FieldModel{T <: Real, P <: LineParametersProblem{T}}
     # Arguments
 
     - `problem`: cable system, earth, temperature \\[°C\\], and frequencies \\[Hz\\].
-    - `formulation`: material laws and formulation options.
+    - `formulation`: constitutive relations and formulation options.
 
     # Returns
 

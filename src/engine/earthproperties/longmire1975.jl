@@ -2,7 +2,7 @@
     Formula(Val(:longmire1975); options...)
 
 Conductivity and relative permittivity of an earth layer as functions of the frequency, by
-the thirteen-term relaxation law of Longmire and Smith [Longmire1975](@cite).
+the thirteen-term relaxation expansion of Longmire and Smith [Longmire1975](@cite).
 
 The relative permittivity and the conductivity of the layer at the frequency ``f`` are
 
@@ -21,7 +21,7 @@ where
 - ``f_c`` is the corner frequency \\[Hz\\],
 - ``\\sigma_\\mathrm{low}`` is the conductivity of the layer \\[S/m\\],
 - ``\\varepsilon_0`` is [`ε₀`](@ref), and
-- ``\\varepsilon_\\mathrm{high}``, ``a`` and ``b`` are the options of the law.
+- ``\\varepsilon_\\mathrm{high}``, ``a`` and ``b`` are the options of the relation.
 
 A computation warns outside 5 Hz to 30 GHz.
 
@@ -33,7 +33,7 @@ A computation warns outside 5 Hz to 30 GHz.
 
 # Callables
 
-`formula(layer, f)` returns the layer described by the law at `f`.
+`formula(layer, f)` returns the layer described by the relation at `f`.
 
 - `layer`: earth layer.
 - `f`: frequency \\[Hz\\].
