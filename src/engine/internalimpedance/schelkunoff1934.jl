@@ -101,16 +101,19 @@ the impedances at order ``n`` are
 
 ```math
 \\begin{aligned}
-\\mathrm{den} &= (\\beta_\\mathrm{in} + n)(\\alpha_\\mathrm{ex} - n)
+\\Delta_n &= (\\beta_\\mathrm{in} + n)(\\alpha_\\mathrm{ex} - n)
     - \\lambda_n (\\alpha_\\mathrm{in} - n)(\\beta_\\mathrm{ex} + n), \\\\
 z_\\mathrm{inner} &= \\frac{\\hat{z}}{2 \\pi}
-    \\frac{(\\alpha_\\mathrm{ex} - n) + \\lambda_n (\\beta_\\mathrm{ex} + n)}{\\mathrm{den}}, \\\\
+    \\frac{(\\alpha_\\mathrm{ex} - n) + \\lambda_n (\\beta_\\mathrm{ex} + n)}{\\Delta_n}, \\\\
 z_\\mathrm{outer} &= \\frac{\\hat{z}}{2 \\pi}
-    \\frac{(\\beta_\\mathrm{in} + n) + \\lambda_n (\\alpha_\\mathrm{in} - n)}{\\mathrm{den}}, \\\\
-z_\\mathrm{transfer} &= \\frac{\\hat{z}}{2 \\pi \\Pi_n \\mathrm{den}}, \\\\
-z_\\mathrm{outer}\\big|_{r_\\mathrm{in}=0} &= \\frac{\\hat{z}}{2 \\pi (\\alpha_\\mathrm{ex} - n)}.
+    \\frac{(\\beta_\\mathrm{in} + n) + \\lambda_n (\\alpha_\\mathrm{in} - n)}{\\Delta_n}, \\\\
+z_\\mathrm{transfer} &= \\frac{\\hat{z}}{2 \\pi \\Pi_n \\Delta_n}, \\\\
+z_\\mathrm{outer}\\big|_{r_\\mathrm{in}=0} &= \\frac{\\hat{z}}{2 \\pi (\\alpha_\\mathrm{ex} - n)},
 \\end{aligned}
 ```
+
+where ``\\Delta_n = w_\\mathrm{in} w_\\mathrm{ex} D_n / \\Pi_n`` is the determinant ``D_n`` in
+dimensionless form.
 
 # Options
 
@@ -218,9 +221,9 @@ function (f::Formula{:schelkunoff1934})(
         λ *= αk_ex * β_in / (αk_in * β_ex)
         Π *= w_ex * w_in / (αk_ex * β_in)
     end
-    den = (β_in + n) * (α_ex - n) - λ * (α_in - n) * (β_ex + n)
-    inner = (ẑ / 2π) * ((α_ex - n) + λ * (β_ex + n)) / den
-    outer = (ẑ / 2π) * ((β_in + n) + λ * (α_in - n)) / den
-    transfer = (ẑ / 2π) * exp(w_in - abs(real(w_ex))) / (Π * den)
+    Δ = (β_in + n) * (α_ex - n) - λ * (α_in - n) * (β_ex + n)
+    inner = (ẑ / 2π) * ((α_ex - n) + λ * (β_ex + n)) / Δ
+    outer = (ẑ / 2π) * ((β_in + n) + λ * (α_in - n)) / Δ
+    transfer = (ẑ / 2π) * exp(w_in - abs(real(w_ex))) / (Π * Δ)
     return (; inner, outer, transfer)
 end

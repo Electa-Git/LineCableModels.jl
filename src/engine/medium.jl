@@ -3,7 +3,8 @@ $(TYPEDEF)
 
 Store a semi-infinite medium of the line at one frequency: the air, or the equivalent earth
 computed for the layers by the model of the formulation's slot `equivalent_earth`. Its
-admittivity, its impedivity and the square of its propagation constant are
+admittivity and its impedivity, in the terms of Harrington [Harrington2001](@cite), and the
+square of its propagation constant are
 
 ```math
 \\hat{y} = \\frac{1}{\\rho} + s \\varepsilon_0 \\varepsilon_r, \\qquad

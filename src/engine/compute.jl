@@ -1,8 +1,8 @@
 """
 $(TYPEDSIGNATURES)
 
-Return the admittivity of a medium from its resistivity and its relative permittivity at a
-complex frequency:
+Return the admittivity [Harrington2001](@cite) of a medium from its resistivity and its
+relative permittivity at a complex frequency:
 
 ```math
 \\hat{y} = \\frac{1}{\\rho} + s \\varepsilon_0 \\varepsilon_r,
