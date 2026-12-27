@@ -35,9 +35,8 @@ Main.ForwardDiffExt
 
 With the IntervalArithmetic extension, the Bessel functions on an interval argument are
 enclosed with the ball arithmetic of [Arblib.jl](https://github.com/kalmarek/Arblib.jl).
-`using IntervalArithmetic, Arblib` loads the extension. The branch of each kernel and the
-breakpoints of each integration are those of the computation at the midpoints of the interval
-inputs.
+`using IntervalArithmetic, Arblib` loads the extension. A line-parameter problem with an interval
+input throws an error.
 
 ```@docs
 Main.IntervalArithmeticExt

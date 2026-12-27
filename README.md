@@ -151,7 +151,7 @@ The capabilities below are loaded with their packages, in the same session:
 | `using Gmsh, GetDP_jll` | finite-element backend, `compute(problem, FEM())` | [finite-element solver](https://electa-git.github.io/LineCableModels.jl/dev/fem/) |
 | `using Measurements` | linear propagation of input uncertainties | [uncertainty quantification](https://electa-git.github.io/LineCableModels.jl/dev/uncertainty/) |
 | `using ForwardDiff` | derivatives of the line parameters | [uncertainty quantification](https://electa-git.github.io/LineCableModels.jl/dev/uncertainty/) |
-| `using IntervalArithmetic, Arblib` | interval inputs | [uncertainty quantification](https://electa-git.github.io/LineCableModels.jl/dev/uncertainty/) |
+| `using IntervalArithmetic, Arblib` | enclosures of the Bessel functions on interval arguments | [uncertainty quantification](https://electa-git.github.io/LineCableModels.jl/dev/uncertainty/) |
 | `using Arblib` | extended precision, with inputs in `BigFloat` | [line parameters](https://electa-git.github.io/LineCableModels.jl/dev/computing/) |
 | a Makie backend, such as `using CairoMakie` | `plot` of designs, their equivalents and systems | [cable gallery](https://electa-git.github.io/LineCableModels.jl/dev/gallery/) |
 
