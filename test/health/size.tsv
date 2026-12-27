@@ -11,6 +11,7 @@ InsulationAdmittance	310	6	2	1	1	0	6	5
 InsulationImpedance	246	4	2	1	1	1	5	3
 InternalImpedance	1599	11	5	1	1	11	21	12
 LineCableModels	2661	4	0	0	0	24	13	112
+LineCableModelsArblibExt	259	5	1	0	0	2	7	0
 LineCableModelsForwardDiffExt	400	5	1	0	0	1	5	1
 LineCableModelsGmshExt	18190	71	31	2	2	442	318	67
 LineCableModelsIntervalArithmeticExt	312	6	1	0	0	0	6	1
@@ -21,4 +22,4 @@ Modes	2891	13	3	1	1	86	67	6
 Resistivity	373	6	4	1	1	4	9	8
 SemiconAdmittance	310	6	2	1	1	0	6	5
 Shunt	247	4	2	1	1	2	5	3
-total	105894	970	285	66	30	1911	2132	363
+total	106153	975	286	66	30	1913	2139	363

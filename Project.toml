@@ -29,6 +29,7 @@ OpenBLAS32_jll = "656ef2d0-ae68-5445-9ca0-591084a874a2"
 OpenBLAS_jll = "4536629a-c528-5b80-bd46-f80d51c5b363"
 
 [extensions]
+LineCableModelsArblibExt = "Arblib"
 LineCableModelsForwardDiffExt = "ForwardDiff"
 LineCableModelsGmshExt = ["Gmsh", "GetDP_jll", "OpenBLAS32_jll", "OpenBLAS_jll"]
 LineCableModelsIntervalArithmeticExt = ["IntervalArithmetic", "Arblib"]

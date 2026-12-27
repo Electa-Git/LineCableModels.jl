@@ -102,6 +102,7 @@ end
         include("forwarddiff/gmd.jl")
         include("measurements/gmd.jl")
         include("intervals/extension.jl")
+        include("arblib/extension.jl")
         include("makie/extension.jl")
         include("gmsh/options.jl")
         include("gmsh/model.jl")
@@ -119,7 +120,7 @@ end
             # An extension is one file `ext/<name>.jl` or a folder `ext/<name>/<name>.jl`.
             for name in (:LineCableModelsGmshExt, :LineCableModelsMeasurementsExt,
                 :LineCableModelsForwardDiffExt, :LineCableModelsIntervalArithmeticExt,
-                :LineCableModelsMakieExt)
+                :LineCableModelsArblibExt, :LineCableModelsMakieExt)
                 E = Base.get_extension(LineCableModels, name)
                 E isa Module || continue
                 path = joinpath(pkgdir(LineCableModels), "ext", string(name))

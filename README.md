@@ -113,7 +113,8 @@ the line parameters. With [ForwardDiff.jl](https://github.com/JuliaDiff/ForwardD
 derivatives of the line parameters with respect to any of these inputs are computed with dual
 numbers. With [IntervalArithmetic.jl](https://github.com/JuliaIntervals/IntervalArithmetic.jl),
 the Bessel functions on an interval argument are enclosed with the ball arithmetic of
-[Arblib.jl](https://github.com/kalmarek/Arblib.jl).
+[Arblib.jl](https://github.com/kalmarek/Arblib.jl). With Arblib.jl alone, the line parameters
+of a problem in `BigFloat` are computed in extended precision.
 
 ### Validation
 
@@ -151,6 +152,7 @@ The capabilities below are loaded with their packages, in the same session:
 | `using Measurements` | linear propagation of input uncertainties | [uncertainty quantification](https://electa-git.github.io/LineCableModels.jl/dev/uncertainty/) |
 | `using ForwardDiff` | derivatives of the line parameters | [uncertainty quantification](https://electa-git.github.io/LineCableModels.jl/dev/uncertainty/) |
 | `using IntervalArithmetic, Arblib` | interval inputs | [uncertainty quantification](https://electa-git.github.io/LineCableModels.jl/dev/uncertainty/) |
+| `using Arblib` | extended precision, with inputs in `BigFloat` | [line parameters](https://electa-git.github.io/LineCableModels.jl/dev/computing/) |
 | a Makie backend, such as `using CairoMakie` | `plot` of designs, their equivalents and systems | [cable gallery](https://electa-git.github.io/LineCableModels.jl/dev/gallery/) |
 
 ## Example

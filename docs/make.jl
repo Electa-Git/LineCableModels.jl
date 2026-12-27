@@ -7,6 +7,7 @@ const MeasurementsExt = Base.get_extension(LineCableModels, :LineCableModelsMeas
 const ForwardDiffExt = Base.get_extension(LineCableModels, :LineCableModelsForwardDiffExt)
 const IntervalArithmeticExt = Base.get_extension(LineCableModels,
     :LineCableModelsIntervalArithmeticExt)
+const ArblibExt = Base.get_extension(LineCableModels, :LineCableModelsArblibExt)
 const MakieExt = Base.get_extension(LineCableModels, :LineCableModelsMakieExt)
 const REPOSITORY_URL = "https://github.com/Electa-Git/LineCableModels.jl"
 const SITE_URL = "https://electa-git.github.io/LineCableModels.jl"
@@ -50,7 +51,7 @@ bibliography = CitationBibliography(joinpath(@__DIR__, "src", "bibliography.bib"
 makedocs(;
     modules = [
         LineCableModels, GmshExt, MeasurementsExt, ForwardDiffExt, IntervalArithmeticExt,
-        MakieExt],
+        ArblibExt, MakieExt],
     authors = join(project["authors"], ", "),
     sitename = "LineCableModels.jl",
     format = Documenter.HTML(;

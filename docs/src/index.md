@@ -123,7 +123,8 @@ the line parameters. With [ForwardDiff.jl](https://github.com/JuliaDiff/ForwardD
 derivatives of the line parameters with respect to any of these inputs are computed with dual
 numbers. With [IntervalArithmetic.jl](https://github.com/JuliaIntervals/IntervalArithmetic.jl),
 the Bessel functions on an interval argument are enclosed with the ball arithmetic of
-[Arblib.jl](https://github.com/kalmarek/Arblib.jl).
+[Arblib.jl](https://github.com/kalmarek/Arblib.jl). With Arblib.jl alone, the line parameters
+of a problem in `BigFloat` are computed in extended precision.
 
 ### Validation
 
@@ -161,6 +162,7 @@ The capabilities below are loaded with their packages, in the same session:
 | `using Measurements` | linear propagation of input uncertainties | [uncertainty quantification](uncertainty.md) |
 | `using ForwardDiff` | derivatives of the line parameters | [uncertainty quantification](uncertainty.md) |
 | `using IntervalArithmetic, Arblib` | interval inputs | [uncertainty quantification](uncertainty.md) |
+| `using Arblib` | extended precision, with inputs in `BigFloat` | [line parameters](computing.md) |
 | a Makie backend, such as `using CairoMakie` | `plot` of designs, their equivalents and systems | [cable gallery](gallery.md) |
 
 ## Example

@@ -50,7 +50,7 @@ throws an error for them.
 
 ## Modules and ownership
 
-The package is six modules in one load order, and five extensions.
+The package is six modules in one load order, and six extensions.
 
 | Module | Owns |
 | --- | --- |
@@ -64,6 +64,7 @@ The package is six modules in one load order, and five extensions.
 | `LineCableModelsMeasurementsExt` | the propagation of input uncertainty: methods only |
 | `LineCableModelsForwardDiffExt` | the derivatives with respect to the inputs: methods only |
 | `LineCableModelsIntervalArithmeticExt` | the enclosures of the Bessel functions on an interval argument: methods only |
+| `LineCableModelsArblibExt` | the Bessel functions on a `BigFloat` argument: methods only |
 | `LineCableModelsMakieExt` | the drawing of contours, shapes, designs and systems with Makie: methods only |
 
 The formula families are the ten child modules of `Engine`: `InternalImpedance`,
@@ -524,8 +525,10 @@ the attenuation, the phase constant and the velocity of the modes.
 ### Numbers
 
 The type of a `Measurement` input is preserved through the data model and the engine.
-`BigFloat` is unsupported: SpecialFunctions has no Bessel methods for it, and the error is
-the `MethodError` of the first call.
+So is `BigFloat`, with the Bessel functions of `LineCableModelsArblibExt`. `ε₀`, `μ₀` and the
+factor `2π` of the angular frequency have their `Float64` values in every number type. The modes
+are computed in `Float64` alone, because `EigenWs` of FastLapackInterface has methods for the
+types of LAPACK only.
 
 ## Extensions
 
@@ -605,6 +608,13 @@ is methods only. It defines `nominal` on an `Interval`, its midpoint, and five m
 SpecialFunctions Bessel functions on an interval argument. Each method converts to and from
 Arb with the conversions of IntervalArithmetic. It defines no name of its own. The tests
 check each enclosure against the definition in Arb at 256 bits.
+
+### Extended precision
+
+`using Arblib` loads `LineCableModelsArblibExt`. The extension defines four methods of the
+SpecialFunctions Bessel functions on a `Complex{BigFloat}` argument, evaluated in Arb, and no
+public name. The tests check the relations between the four functions at 128 and at 512 bits,
+and the line parameters against those of the `Float64` problem.
 
 ### Plots
 

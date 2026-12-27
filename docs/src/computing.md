@@ -272,6 +272,37 @@ value outside the range of its option. The defaults of the coaxial formulation a
 LineCableModels.defaults(CoaxialFormulation)
 ```
 
+## Extended precision
+
+`Z` and `Y` are computed in `BigFloat` when any number of the problem is a `BigFloat`.
+`using Arblib` loads the extension with the Bessel functions of this type. The precision is that
+of `setprecision`, 256 bits by default:
+
+```@example computing
+using Arblib
+copper = Material(:conductor, 1.7241e-8, 1.0, 1.0, 20.0, 0.00393) # [Ω·m], [°C], [1/°C]
+wire = build(CableDesign, "bare_wire",
+    Terminal(:core, Solid(:core_metal, Circular(10.0e-3), copper))) # [m]
+system = build(CableSystem, [wire], [Placement(0.0, -1.0)];
+    connections = [[:core => 1]], id = "bare_wire", line_length = 1.0) # [m]
+problem = LineParametersProblem(system, homogeneous(rho = big"100.0"); frequencies = [50.0])
+compute(problem, CoaxialFormulation()).Z[1, 1, 1] # [Ω/m]
+```
+
+The rounding errors of a computation in `Float64` are then absent. They are largest, relative to
+the entry, in the mutual impedances of screened cables at high frequency, which are small against
+the self impedances.
+
+The constants, such as the permeability of vacuum and the factor `2π`, have their `Float64`
+values, and a result agrees with the exact value of the formulas to about 16 digits. The
+integrals of the earth return are computed to the tolerance `rtol` of the formula, as in
+`:martins2026 => (integral = (rtol = 1.0e-16,),)`. A formulation with a formula in the slot
+`modes` throws a `MethodError`, and the finite-element backend computes in `Float64`.
+
+```@docs
+Main.ArblibExt
+```
+
 ## Reference systems
 
 The test suite includes eighteen reference systems, whose line parameters computed by the
