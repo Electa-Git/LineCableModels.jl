@@ -20,8 +20,8 @@ is the layer around that part.
 # Examples
 
 ```jldoctest
-copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
-polyethylene = Material(:insulator, 1.0e14, 2.3)
+copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
+polyethylene = Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.3))
 wire = @design "insulated_wire" begin
     @terminal :core begin
         core(copper; r = 4.0e-3) # [m]
@@ -136,8 +136,8 @@ gives them.
 # Examples
 
 ```jldoctest
-copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
-polyethylene = Material(:insulator, 1.0e14, 2.3)
+copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
+polyethylene = Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.3))
 wire = core(copper; r = 2.0e-3) # [m]
 phase(name) = Group(Terminal(name, wire), insulation(wire, polyethylene; t = 1.0e-3)) # [m]
 pair = @design "pair" begin
@@ -179,7 +179,7 @@ Each line of the block is a design that [`@at`](@ref) places, or the cables of a
 # Examples
 
 ```jldoctest
-copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
+copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
 wire = @design "bare_wire" begin
     @terminal :core begin
         core(copper; r = 4.0e-3) # [m]
@@ -235,7 +235,7 @@ three cables, or one per cable, such as `(1, 2, 3)` or `1:3`.
 # Examples
 
 ```jldoctest
-copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
+copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
 wire = @design "bare_wire" begin
     @terminal :core begin
         core(copper; r = 4.0e-3) # [m]
@@ -295,7 +295,7 @@ for the `n` cables, or one per cable, such as `(1, 2, 3)` or `1:3`.
 # Examples
 
 ```jldoctest
-copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
+copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
 wire = @design "bare_wire" begin
     @terminal :core begin
         core(copper; r = 4.0e-3) # [m]
@@ -551,7 +551,7 @@ bore.
 function stranded(inner::Union{Nothing, AbstractShape},
         material::CONDUCTOR; shape,
         n::Union{Tuple{Vararg{Integer}}, AbstractVector{<:Integer}}, lay, boundary,
-        fill = Material(:insulator, Inf), start_angle = 0, tag = :stranded,
+        fill = Material(:insulator; electric = (; rho = Inf)), start_angle = 0, tag = :stranded,
         packing = Circular)
     wire = Solid(tag, shape, material)
     strand = typeof(wire)[]
@@ -613,7 +613,7 @@ rope(member::AbstractCablePart; keywords...) = rope(boundary(member), member; ke
 # The outline of the member is taken before the keyword `boundary` hides the function.
 function rope(outline::AbstractShape, member::AbstractCablePart;
         n::Union{Tuple{Vararg{Integer}}, AbstractVector{<:Integer}}, lay, boundary,
-        fill = Material(:insulator, Inf), start_angle = 0, tag = :rope)
+        fill = Material(:insulator; electric = (; rho = Inf)), start_angle = 0, tag = :rope)
     members, R = AbstractCablePart[], far(outline)
     for (count, ratio, angle) in broadcast(tuple, n, lay, start_angle)
         pattern = isempty(members) ? CircularPattern(count, outline; start_angle = angle) :
@@ -677,7 +677,8 @@ The tag is the role of the course, such as `:screen` or `:armor`.
 - Throws `DomainError` when the wires do not fit on their course.
 """
 function wires(inner::Union{AbstractShape, AbstractCablePart}, material::CONDUCTOR;
-        shape::Circular, n::Integer, lay, fill = Material(:insulator, Inf), tag = :wires)
+        shape::Circular, n::Integer, lay,
+        fill = Material(:insulator; electric = (; rho = Inf)), tag = :wires)
     pattern = CircularPattern(n, boundary(inner), shape)
     course = repeat(Solid(tag, shape, material), pattern)
     return Stranded(Symbol(tag, "_fill"), offset(inner, 2shape.r), fill,
@@ -712,7 +713,8 @@ thick as the tape. Its region is named `<tag>_fill`.
 - Throws `DomainError` when the strips do not fit on their course.
 """
 function tape(inner::Union{AbstractShape, AbstractCablePart}, material::Material;
-        w, t, n::Integer = 1, lay, fill = Material(:insulator, Inf), tag = :tape)
+        w, t, n::Integer = 1, lay,
+        fill = Material(:insulator; electric = (; rho = Inf)), tag = :tape)
     strip = Rectangular(w, t)
     pattern = CircularPattern(n, boundary(inner), strip)
     course = repeat(Solid(tag, strip, material), pattern)

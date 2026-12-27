@@ -12,22 +12,22 @@ The resistivity at the temperature ``\\theta`` is
 
 where
 
-- ``\\rho_0`` is the resistivity `rho` of the material at the reference temperature
+- ``\\rho_0`` is the resistivity `ρ` of the material at the reference temperature
   \\[Ω·m\\],
-- ``T_0`` is the reference temperature, the field `T0` \\[°C\\],
-- ``\\alpha`` is the temperature coefficient `alpha` \\[1/K\\], and
+- ``T_0`` is the reference temperature, the field `T₀` \\[°C\\],
+- ``\\alpha`` is the temperature coefficient `α` \\[1/K\\], and
 - ``\\theta`` is the conductor temperature \\[°C\\].
 
 The relation holds within 150 K of ``T_0``, and an infinite resistivity is returned
 unchanged. A computation throws a `DomainError` for a conductor whose factor in brackets is
 nonpositive or nonfinite at the operating temperature. It warns for a temperature more than
-150 K from `T0`.
+150 K from `T₀`.
 
 # Callables
 
-`formula(material, θ)` returns ``\\rho(\\theta)`` \\[Ω·m\\].
+`formula(electric, θ)` returns ``\\rho(\\theta)`` \\[Ω·m\\].
 
-- `material`: material of the conductor.
+- `electric`: electrical properties of the conductor, an [`Electric`](@ref).
 - `θ`: temperature of the conductor \\[°C\\].
 """
 Formula(::Val{:linear})
@@ -40,7 +40,7 @@ domain(::Formula{:linear}) = (Δθ = 0.0 .. 150.0,)
 function validate(problem::LineParametersProblem, formula::Formula{:linear})
     materials = (region.material
     for design in problem.system.designs for region in regions(design))
-    factors = [1 + material.alpha * (problem.temperature - material.T0)
+    factors = [1 + material.electric.α * (problem.temperature - material.electric.T₀)
                for material in materials
                if material isa Material{eltype(problem.system), :conductor}]
     all(factor -> isfinite(factor) && factor > 0, factors) ||
@@ -49,8 +49,6 @@ function validate(problem::LineParametersProblem, formula::Formula{:linear})
     return problem
 end
 
-function (::Formula{:linear})(material::Material{T}, θ::T) where {T <: Real}
-    difference = θ - material.T0
-    factor = 1 + material.alpha * difference
-    return isinf(material.rho) ? material.rho : material.rho * factor
+function (::Formula{:linear})((; ρ, α, T₀)::Electric{T}, θ::T) where {T <: Real}
+    return isinf(ρ) ? ρ : ρ * (1 + α * (θ - T₀))
 end

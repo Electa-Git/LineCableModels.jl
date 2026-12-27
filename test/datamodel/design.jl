@@ -94,7 +94,7 @@ Base.map(f, s::Stadium) = Stadium(f(s.w), f(s.r), map(f, s.at))
                 regions(contextual)))
             @test length(regions(design)) == 85
             @test [t.name for t in terminals(design)] == [:core, :sheath, :armour]
-            @test [count(region -> region.material.rho < 1.0, regions(t))
+            @test [count(region -> region.material.electric.ρ < 1.0, regions(t))
                    for t in terminals(design)] == [37, 1, 40]
             @test r_ex(boundary(design)) ≈ 32.5e-3
             @test [count(placed -> placed.tag === tag, regions(design))

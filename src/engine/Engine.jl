@@ -16,7 +16,7 @@ import ..Commons: compute, defaults, select, validate, integrate, initialize_buf
 using ..Commons: nominal, tolerance
 using ..Commons: AbstractFormulation, AbstractBackend, FormulationOptions,
                  ComputationOptions
-using ..Materials: Material
+using ..Materials: Material, resistivity
 using ..Earth: EarthLayer, EarthModel
 using ..BaseGeometry: Placement, far, istangent, centroid
 using ..DataModel: CableSystem, Circular, CableData, CONDUCTOR, regions, terminals,
@@ -96,7 +96,7 @@ warns once for each quantity outside the domain of a formula of the formulation.
 | `frequencies` | the frequencies of the scan | \\[Hz\\] | `problem` |
 | `mu_r_earth` | the relative permeability of each earth layer below the air | \\[dimensionless\\] | `problem` |
 | `mD` | the product ``m D`` of the deepest layer | \\[dimensionless\\] | `input`, `problem` |
-| `Δθ` | the distance of the temperature from `T0` of each conductor material | \\[K\\] | `problem` |
+| `Δθ` | the distance of the temperature from `T₀` of each conductor material | \\[K\\] | `problem` |
 | `wall` | ``(r_\\mathrm{ex} - r_\\mathrm{in}) / (r_\\mathrm{ex} + r_\\mathrm{in})`` of each tube with a hole | \\[dimensionless\\] | `input` |
 
 The quantity of the key `mD` is the product ``m D``, where

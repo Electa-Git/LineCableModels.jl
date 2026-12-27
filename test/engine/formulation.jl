@@ -271,16 +271,16 @@ end
         layer = EarthLayer(100.0, 10.0, 1.0, 5.0)
         @test Engine.admittivity(layer, s) === Engine.admittivity(layer.rho, layer.eps_r, s)
         for formulation in (CoaxialFormulation(), FEM())
-            ρ = formulation.resistivity(copper, 70.0)
+            ρ = formulation.resistivity(copper.electric, 70.0)
             for f in (0.0, 50.0, 1.0e6)
                 κ = Engine.admittivity(formulation, copper, f, 70.0)
-                @test κ === Engine.admittivity(ρ, copper.eps_r, complex(0.0, 2π * f))
+                @test κ === Engine.admittivity(ρ, copper.electric.εᵣ, complex(0.0, 2π * f))
                 @test real(κ) === inv(ρ)
                 for θ in (20.0, 90.0)
                     @test Engine.admittivity(formulation, polymer, f, θ) ===
-                          formulation.insulation_admittance(polymer, f)
+                          formulation.insulation_admittance(polymer.electric, f)
                     @test Engine.admittivity(formulation, semicon, f, θ) ===
-                          formulation.semicon_admittance(semicon, f)
+                          formulation.semicon_admittance(semicon.electric, f)
                 end
             end
             @test Engine.admittivity(formulation, copper, 0.0, 70.0) === complex(inv(ρ))

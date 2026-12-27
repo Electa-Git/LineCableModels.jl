@@ -206,8 +206,8 @@ end
     strand = first(regions(laid))
     @test isempty(strand.helices)
     @test overlength(strand) == 1
-    rho = only(conductors(CableData(laid))).material.rho
-    expected = only(conductors(CableData(straight))).material.rho
+    rho = only(conductors(CableData(laid))).material.electric.ρ
+    expected = only(conductors(CableData(straight))).material.electric.ρ
     @test ForwardDiff.value(rho) == ForwardDiff.value(expected)
     @test ForwardDiff.partials(rho) == ForwardDiff.partials(expected)
     @test iszero(ForwardDiff.partials(rho)[1])

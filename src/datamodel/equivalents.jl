@@ -78,9 +78,9 @@ per unit length.
 function equivalent_circuit(
         tube::AbstractShape, strands::Vector{Strand{T}}) where {T <: Real}
     S = AbstractShape{T}[strand.S for strand in strands]
-    G = T[area(strand.S)::T / (strand.material.rho * strand.ℓ) for strand in strands]
+    G = T[area(strand.S)::T / (strand.material.electric.ρ * strand.ℓ) for strand in strands]
     w = G ./ sum(G)
-    g = T[gmr(strand.S, strand.material.mu_r) for strand in strands]
+    g = T[gmr(strand.S, strand.material.electric.μᵣ) for strand in strands]
     # The sums take the differences from a radius near `g`, the strand's where there is one,
     # else the tube's.
     b = log(length(S) == 1 ? only(g) : gmr(tube, 0)::T)
@@ -106,7 +106,7 @@ function equivalent_circuit(
         end
     end
     return (; R = 1 / sum(G), g = exp(b - gap),
-        alpha = sum(w[i] * strands[i].material.alpha for i in eachindex(w)), helices)
+        alpha = sum(w[i] * strands[i].material.electric.α for i in eachindex(w)), helices)
 end
 
 """
@@ -123,7 +123,8 @@ permeability with which ``S`` has the radius ``g``:
 
 where ``\\operatorname{gmr}(S, \\mu)`` is the [`gmr`](@ref) of `S` at the relative
 permeability ``\\mu``, and ``δ(S) = \\log \\operatorname{gmr}(S, 0) -
-\\log \\operatorname{gmr}(S, 1)`` its internal term.
+\\log \\operatorname{gmr}(S, 1)`` its internal term. The thermal properties of the material are
+not given.
 
 # Arguments
 
@@ -136,8 +137,8 @@ permeability ``\\mu``, and ``δ(S) = \\log \\operatorname{gmr}(S, 0) -
 function equivalent_material(S::AbstractShape{T}, R::Real, g::Real, T0::Real,
         alpha::Real) where {T <: Real}
     b = log(gmr(S, 0)::T)
-    return Material(Val(:conductor), R * area(S)::T, 1, (b - log(g)) / δ(S)::T, T0, alpha,
-        0, 90, 0, 0)
+    return Material(Val(:conductor);
+        electric = (; rho = R * area(S)::T, mu_r = (b - log(g)) / δ(S)::T, T0, alpha))
 end
 
 """
@@ -152,21 +153,22 @@ its fraction `f` of the area \\[dimensionless\\]. Under a radial field they are 
 \\varepsilon_r \\tan\\delta = \\sum_k f_k \\varepsilon_k \\tan\\delta_k.
 ```
 
-The other properties are those of the last material. The result is an insulator when each
+The other electrical properties are those of the last material, and the thermal properties are
+not given. The result is an insulator when each
 material is one, and a semicon otherwise. Regions of one material have that material as
 their equivalent, whatever their fractions. Materials of equal but independent uncertain
 properties are not one material.
 """
 function equivalent_material(media::AbstractVector{<:Material}, f::AbstractVector{<:Real})
     all(medium -> medium === first(media), media) && return first(media)
-    eps_r = sum(f .* [medium.eps_r for medium in media])
-    base = last(media)
-    values = (
-        inv(sum(f ./ [medium.rho for medium in media])), eps_r, base.mu_r, base.T0,
-        base.alpha, base.rho_thermal, base.theta_max,
-        sum(f .* [medium.eps_r * medium.tan_delta for medium in media]) / eps_r,
-        base.sigma_solar)
-    return foldl((merged, medium) -> Material(merged, medium, values...), media)
+    eps_r = sum(f .* [medium.electric.εᵣ for medium in media])
+    base = last(media).electric
+    electric = (;
+        rho = inv(sum(f ./ [medium.electric.ρ for medium in media])), eps_r,
+        mu_r = base.μᵣ, T0 = base.T₀, alpha = base.α,
+        tan_delta = sum(f .* [medium.electric.εᵣ * medium.electric.tanδ
+                         for medium in media]) / eps_r)
+    return foldl((merged, medium) -> Material(merged, medium; electric), media)
 end
 
 """
@@ -219,11 +221,13 @@ end
 function equivalent_material(S::AbstractShape, strands::Vector{<:Strand}, circuit::NamedTuple)
     (; material, ℓ) = first(strands)
     length(strands) == 1 && only(strands).S == S || return equivalent_material(
-        S, circuit.R, circuit.g, material.T0, circuit.alpha)
+        S, circuit.R, circuit.g, material.electric.T₀, circuit.alpha)
     isone(nominal(ℓ)) && return material
-    return Material(Val(:conductor), ℓ * material.rho, material.eps_r, material.mu_r,
-        material.T0, material.alpha, material.rho_thermal, material.theta_max,
-        material.tan_delta, material.sigma_solar)
+    (; ρ, εᵣ, μᵣ, T₀, α, tanδ) = material.electric
+    return Material(Val(:conductor);
+        electric = (;
+            rho = ℓ * ρ, eps_r = εᵣ, mu_r = μᵣ, T0 = T₀, alpha = α, tan_delta = tanδ),
+        material.thermal)
 end
 
 # Return the material with which `tube` has the resistance and the geometric mean radius of
@@ -234,9 +238,8 @@ function equivalent_material(::Union{Circular, Tubular},
     return placed.material
 end
 function equivalent_material(tube::Union{Circular, Tubular}, placed::Solid, g::Real)
-    S, medium = placed.shape, placed.material
-    return equivalent_material(
-        tube, medium.rho / area(S), g, medium.T0, medium.alpha)
+    (; ρ, T₀, α) = placed.material.electric
+    return equivalent_material(tube, ρ / area(placed.shape), g, T₀, α)
 end
 
 # The strands of a part: its conductive regions, each in the frame of the part, with its

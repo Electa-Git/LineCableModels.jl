@@ -7,7 +7,7 @@
             Group(bar, Solid(:core_plating, offset(bar, 0.5e-3), copper)))
         design = build(CableDesign, "plated", plated,
             Solid(:core_insulation, offset(plated, 1e-3), polymer))
-        return only(conductors(CableData(design))).material.mu_r
+        return only(conductors(CableData(design))).material.electric.μᵣ
     end
     w, σ = 10e-3, 1e-5
     mu = μ(Measurements.measurement(w, σ))

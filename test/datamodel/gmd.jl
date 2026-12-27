@@ -114,8 +114,8 @@ using LineCableModels.DataModel: ArcPolygon, gmr
         Solid(:core_insulation, offset(core, 1e-3), polymer))
     bare = build(CableDesign, "bare", Terminal(:core, bar),
         Solid(:core_insulation, offset(bar, 1.5e-3), polymer))
-    @test only(conductors(CableData(plated))).material.mu_r ≈ 2.050 rtol = 1e-3
-    @test only(conductors(CableData(bare))).material.mu_r ≈ 2.423 rtol = 1e-3
+    @test only(conductors(CableData(plated))).material.electric.μᵣ ≈ 2.050 rtol = 1e-3
+    @test only(conductors(CableData(bare))).material.electric.μᵣ ≈ 2.423 rtol = 1e-3
     shapes = [region.shape for region in regions(only(terminals(plated)))]
     shares = area.(shapes) ./ sum(area, shapes)
     weighted = sum(shares[i] * shares[j] * log(gmd(shapes[i], shapes[j]))
@@ -149,7 +149,7 @@ end
             :armour_wires, 40))
         copies = [placed for placed in regions(design) if placed.tag == tag]
         @test length(copies) == n
-        g = [gmr(placed.shape, placed.material.mu_r) for placed in copies]
+        g = [gmr(placed.shape, placed.material.electric.μᵣ) for placed in copies]
         @test g ≈ fill(first(g), length(g)) rtol = 1e-12
     end
 end
@@ -173,10 +173,10 @@ end
             metal = regions(terminal)
             shapes = [LineCableModels.resolve(inv(axis), region.shape)
                       for region in metal]
-            μ = [region.material.mu_r for region in metal]
+            μ = [region.material.electric.μᵣ for region in metal]
             # A region laid at the ratio q is longer than the cable by √(1 + (π/q)²).
             ℓ = [sqrt(1 + (π / get(q, region.tag, Inf))^2) for region in metal]
-            G = [area(shapes[i]) / (metal[i].material.rho * ℓ[i])
+            G = [area(shapes[i]) / (metal[i].material.electric.ρ * ℓ[i])
                  for i in eachindex(metal)]
             w = G ./ sum(G)
             # The own term of a circle or an annulus is Maxwell's, in closed form. A region
@@ -191,8 +191,8 @@ end
                 init = 0.0)
             r_i, r_e = conductors(input)[k].r_in, conductors(input)[k].r_ex
             # Both sides evaluate `gmd` on the same centered shapes of the regions. Each copy of a strand has its own term here, where the tube takes one per course. The summation order and the own terms differ, with roundoff far below the default `≈` tolerance. A chain fault moves either quantity by 1e-3 or more.
-            @test tube.rho / (π * (r_e^2 - r_i^2)) ≈ inv(sum(G))
-            @test log(r_e) - tube.mu_r * internal(r_i, r_e) ≈ log_g
+            @test tube.electric.ρ / (π * (r_e^2 - r_i^2)) ≈ inv(sum(G))
+            @test log(r_e) - tube.electric.μᵣ * internal(r_i, r_e) ≈ log_g
         end
     end
 end

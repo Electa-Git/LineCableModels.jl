@@ -14,7 +14,7 @@ using LineCableModels: resolve
             Solid(:core_insulation, offset(core, 1.0e-3), polymer)))
         tube = only(conductors(wire)).material
         @test [only(conductors(wire)).r_in, only(conductors(wire)).r_ex] ≈ [0.0, 0.0425]
-        @test tube.rho ≈ copper.rho && tube.mu_r ≈ 1
+        @test tube.electric.ρ ≈ copper.electric.ρ && tube.electric.μᵣ ≈ 1
         @test [only(dielectrics(wire)).r_in, only(dielectrics(wire)).r_ex] ≈
               [0.0425, 0.0435]
     end
@@ -48,7 +48,7 @@ using LineCableModels: resolve
                 Solid(:bore, Circular(a), polymer), wall,
                 Solid(:jacket, offset(wall, 1e-3), polymer))
             tube = only(conductors(CableData(design))).material
-            @test abs(tube.mu_r - metal.mu_r) <= 2eps(metal.mu_r)
+            @test abs(tube.electric.μᵣ - metal.electric.μᵣ) <= 2eps(metal.electric.μᵣ)
         end
         a = b * (1 - 1e-5)
         wall = Terminal(:core,
@@ -57,7 +57,7 @@ using LineCableModels: resolve
             Solid(:bore, Circular(a), polymer), wall,
             Solid(:jacket, offset(wall, 1e-3), polymer))
         tube = only(conductors(CableData(design))).material
-        @test abs(only(ForwardDiff.partials(tube.mu_r))) < 1e-20
+        @test abs(only(ForwardDiff.partials(tube.electric.μᵣ))) < 1e-20
     end
 
     @testset "a wire inside a tube of its copper is a solid conductor" begin
@@ -67,7 +67,7 @@ using LineCableModels: resolve
                 Group(wire, Solid(:core_tube, offset(wire, 1.0e-3), copper)))))
         tube = only(conductors(core)).material
         @test [only(conductors(core)).r_in, only(conductors(core)).r_ex] ≈ [0.0, 2.0e-3]
-        @test tube.rho ≈ copper.rho && tube.mu_r ≈ 1
+        @test tube.electric.ρ ≈ copper.electric.ρ && tube.electric.μᵣ ≈ 1
     end
 
     # On Julia 1.12.7, x86_64 Linux, the residue outer^2 - sum(area, shapes) / π
@@ -81,7 +81,7 @@ using LineCableModels: resolve
             core = CableData(design)
             tube = only(conductors(core)).material
             @test only(conductors(core)).r_in == 0
-            @test tube.rho ≈ copper.rho && tube.mu_r ≈ 1
+            @test tube.electric.ρ ≈ copper.electric.ρ && tube.electric.μᵣ ≈ 1
         end
     end
 
@@ -97,8 +97,8 @@ using LineCableModels: resolve
             Solid(:core_insulation, offset(wire, 1.0e-3), polymer))
         @test isempty(first(regions(laid)).helices)
         input, expected = CableData(laid), CableData(straight)
-        @test only(conductors(input)).material.rho ==
-              only(conductors(expected)).material.rho
+        @test only(conductors(input)).material.electric.ρ ==
+              only(conductors(expected)).material.electric.ρ
         @test dielectrics(input) == dielectrics(expected)
     end
 
@@ -143,8 +143,9 @@ using LineCableModels: resolve
                   [10.5e-3, 11.5e-3, 19.5e-3, 21.5e-3, 28.5e-3]
             @test getproperty.(dielectrics(input), :r_ex) ≈
                   [11.5e-3, 19.5e-3, 20.5e-3, 24.5e-3, 32.5e-3]
-            values = [(row.material.rho, row.material.mu_r) for row in conductors(input)]
-            expected = [core, (copper.rho, 1.0),
+            values = [(row.material.electric.ρ, row.material.electric.μᵣ)
+                      for row in conductors(input)]
+            expected = [core, (copper.electric.ρ, 1.0),
                 (2.4270115498150639e-7, 5.8715848278702119)]
             @test all(isapprox(value, target; rtol = 1.0e-12)
             for (row, targets) in zip(values, expected)
@@ -165,12 +166,12 @@ using LineCableModels: resolve
             @test [axial(row).linkage for row in conductors(input)] ≈ [
                 sum(w[i] * w[j] * N[i] * N[j] * min(r[i], r[j])^2
                 for i in 1:3, j in 1:3), 0, 1 / 20^2]
-            @test [row.material.alpha for row in conductors(input)] ≈
+            @test [row.material.electric.α for row in conductors(input)] ≈
                   [0.00393, 0.00393, 0.0045]
             @test isempty(input.members) && centroid(input) == 0.0
         end
         # 37 round wires in parallel, the 36 laid ones longer by their overlength.
-        wire = copper.rho / (π * 1.5e-3^2)
+        wire = copper.electric.ρ / (π * 1.5e-3^2)
         resistance = wire / (1 + 36 / sqrt(1 + (π / 12)^2))
         @test resistance * π * 10.5e-3^2 ≈ 2.3580693965940444e-8
     end
@@ -205,8 +206,8 @@ using LineCableModels: resolve
         @test [conductors(input)[1].r_in, conductors(input)[1].r_ex] ≈ [0.0, 10.5e-3]
         @test [input.tubes[2].r_in, input.tubes[2].r_ex] ≈ [10.5e-3, 11.5e-3]
         @test input.tubes[2].material == semicon
-        wire = copper.rho / π
-        @test conductors(input)[1].material.rho / (π * 10.5e-3^2) ≈
+        wire = copper.electric.ρ / π
+        @test conductors(input)[1].material.electric.ρ / (π * 10.5e-3^2) ≈
               1 / (1.5e-3^2 / wire + 36 * 1.4e-3^2 / (wire * sqrt(1 + (π / 12)^2))) rtol = 1e-12
     end
 
@@ -230,7 +231,7 @@ using LineCableModels: resolve
             @test indexin(conductors(input), input.tubes) == [1, 3]
             @test [getproperty.(dielectrics(input), :r_in) getproperty.(dielectrics(input), :r_ex)] ≈
                   [0.006 0.008; 0.0085 0.0105] rtol = 1e-12
-            @test [row.material.eps_r for row in dielectrics(input)] == [2.5, 2.5]
+            @test [row.material.electric.εᵣ for row in dielectrics(input)] == [2.5, 2.5]
         end
     end
 
@@ -254,7 +255,7 @@ using LineCableModels: resolve
         @test indexin(conductors(input), input.tubes) == [1, 3]
         @test [getproperty.(dielectrics(input), :r_in) getproperty.(dielectrics(input), :r_ex)] ≈
               [0.004 0.006; 0.006500000000000001 0.0085] rtol = 1e-12
-        @test [row.material.eps_r for row in dielectrics(input)] == [2.5, 2.5]
+        @test [row.material.electric.εᵣ for row in dielectrics(input)] == [2.5, 2.5]
     end
 
     # A wire of 5 mm radius lies 5 mm inside a square fill of 20 mm. The conductor is the
@@ -270,10 +271,11 @@ using LineCableModels: resolve
         r_e = 80.0e-3 / 2π
         r_i = sqrt(r_e^2 - 400.0e-6 / π)
         @test [only(conductors(input)).r_in, only(conductors(input)).r_ex] ≈ [r_i, r_e] rtol = 1e-12
-        @test only(conductors(input)).material.rho / 400.0e-6 ≈ copper.rho / (π * 5.0e-3^2) rtol = 1e-12
+        @test only(conductors(input)).material.electric.ρ / 400.0e-6 ≈
+              copper.electric.ρ / (π * 5.0e-3^2) rtol = 1e-12
         @test [getproperty.(dielectrics(input), :r_in) getproperty.(dielectrics(input), :r_ex)] ≈
               [r_e r_e+2.0e-3] rtol = 1e-12
-        @test [row.material.eps_r for row in dielectrics(input)] == [2.5]
+        @test [row.material.electric.εᵣ for row in dielectrics(input)] == [2.5]
     end
 
     @testset "opposite lays cancel turns" begin
@@ -347,7 +349,7 @@ using LineCableModels: resolve
         @test [r_i, r_e] ≈ [2.3105861599593243e-3, 5.652135443739411e-3] rtol = 1e-12
         @test π * (r_e^2 - r_i^2) ≈ 83.59095280005376e-6 rtol = 1e-12
         @test 2π * r_e ≈ 35.51341437429244e-3 rtol = 1e-12
-        @test only(conductors(input)).material.rho ≈ copper.rho rtol = 1e-12
+        @test only(conductors(input)).material.electric.ρ ≈ copper.electric.ρ rtol = 1e-12
         @test [only(dielectrics(input)).r_in, only(dielectrics(input)).r_ex] ≈
               [r_e, r_e + 1.0e-3] rtol = 1e-12
     end
@@ -370,8 +372,9 @@ using LineCableModels: resolve
               [2.584596240685967e-3, 6.948789605543471e-3] rtol = 1e-12
         @test getproperty.(conductors(input), :r_ex) ≈
               [5.84878960554347e-3, 7.1487896055434695e-3] rtol = 1e-12
-        @test [row.material.rho for row in conductors(input)] ≈ [2.8264e-8, 1.7241e-8] rtol = 1e-12
-        @test [row.material.mu_r for row in conductors(input)] ≈
+        @test [row.material.electric.ρ for row in conductors(input)] ≈
+              [2.8264e-8, 1.7241e-8] rtol = 1e-12
+        @test [row.material.electric.μᵣ for row in conductors(input)] ≈
               [1.749196663688495, 5.401337489441598] atol = 4e-6
     end
 
@@ -388,8 +391,8 @@ using LineCableModels: resolve
             Solid(:insulation, offset(core, 1.0e-3), polymer)))
         r_e = perimeter(container) / 2π
         @test only(conductors(input)).r_ex ≈ r_e rtol = 1e-12
-        @test only(conductors(input)).material.rho / area(container) ≈
-              copper.rho / area(sector) rtol = 1e-12
+        @test only(conductors(input)).material.electric.ρ / area(container) ≈
+              copper.electric.ρ / area(sector) rtol = 1e-12
         @test [getproperty.(dielectrics(input), :r_in) getproperty.(dielectrics(input), :r_ex)] ≈
               [r_e r_e+1.0e-3] rtol = 1e-12
     end
@@ -417,9 +420,9 @@ using LineCableModels: resolve
             input = CableData(build(CableDesign, "sector", core,
                 Solid(:insulation, offset(core, 1.1e-3), pvc)))
             @test [only(conductors(input)).r_in, only(conductors(input)).r_ex] ≈ [r_i, r_e] rtol = 1e-9
-            @test only(conductors(input)).material.rho /
+            @test only(conductors(input)).material.electric.ρ /
                   (π * (only(conductors(input)).r_ex^2 - only(conductors(input)).r_in^2)) ≈
-                  aluminum.rho / (17π * a^2) rtol = 1e-12
+                  aluminum.electric.ρ / (17π * a^2) rtol = 1e-12
             @test [getproperty.(dielectrics(input), :r_in) getproperty.(dielectrics(input), :r_ex)] ≈
                   [r_e r_e+1.1e-3] rtol = 1e-9
             @test getproperty.(dielectrics(input), :material) == [pvc]
@@ -584,14 +587,14 @@ using LineCableModels: resolve
         f = 10.0e-3 * 0.2e-3 / (π * (10.2e-3^2 - 10.0e-3^2))
         @test layer isa Material{Float64, :insulator}
         @test [dielectrics(input)[1].r_in, dielectrics(input)[1].r_ex] ≈ [10.0e-3, 10.2e-3] rtol = 1e-12
-        @test 1 / layer.rho ≈ f / 1.0e15 + (1 - f) / 1.0e13 rtol = 1e-12
-        @test layer.eps_r ≈ f * 3.3 + (1 - f) * 2.2 rtol = 1e-12
-        @test layer.eps_r * layer.tan_delta ≈
+        @test 1 / layer.electric.ρ ≈ f / 1.0e15 + (1 - f) / 1.0e13 rtol = 1e-12
+        @test layer.electric.εᵣ ≈ f * 3.3 + (1 - f) * 2.2 rtol = 1e-12
+        @test layer.electric.εᵣ * layer.electric.tanδ ≈
               f * 3.3 * 2.0e-3 + (1 - f) * 2.2 * 5.0e-4 rtol = 1e-12
         for ω in 2π .* (50.0, 1.0e3, 1.0e6)
-            @test 1 / layer.rho +
-                  ω * LineCableModels.ε₀ * layer.eps_r *
-                  (layer.tan_delta + im) ≈
+            @test 1 / layer.electric.ρ +
+                  ω * LineCableModels.ε₀ * layer.electric.εᵣ *
+                  (layer.electric.tanδ + im) ≈
                   f * (1 / 1.0e15 + ω * LineCableModels.ε₀ * 3.3 * (2.0e-3 + im)) +
                   (1 - f) * (1 / 1.0e13 + ω * LineCableModels.ε₀ * 2.2 * (5.0e-4 + im)) rtol = 1e-12
         end
@@ -626,23 +629,22 @@ using LineCableModels: resolve
         expected = layer.material
         f = 10.0e-3 * 0.2e-3 / (π * (7.2e-3^2 - 7.0e-3^2))
         @test [layer.r_in, layer.r_ex] ≈ [7.0e-3, 7.2e-3] rtol = 1e-12
-        @test expected.eps_r ≈ f * 3.3 + (1 - f) * 2.2 rtol = 1e-12
-        @test 1 / expected.rho ≈ f / 1.0e15 + (1 - f) / 1.0e13 rtol = 1e-12
+        @test expected.electric.εᵣ ≈ f * 3.3 + (1 - f) * 2.2 rtol = 1e-12
+        @test 1 / expected.electric.ρ ≈ f / 1.0e15 + (1 - f) / 1.0e13 rtol = 1e-12
         for input in (interior, hosted)
             (; r_in, r_ex, material) = input.tubes[2]
             @test r_in == layer.r_in && r_ex == layer.r_ex
-            @test material.eps_r == expected.eps_r && material.rho == expected.rho
+            @test material.electric.εᵣ == expected.electric.εᵣ &&
+                  material.electric.ρ == expected.electric.ρ
         end
     end
 
     @testset "two dielectrics combine into the class of their merged material" begin
-        values = (
-            1.0e13, 2.4, polymer.mu_r, polymer.T0, polymer.alpha, polymer.rho_thermal,
-            polymer.theta_max, 1.0e-4, polymer.sigma_solar)
-        @test Material(polymer, air, values...) === Material(Val(:insulator), values...)
-        @test Material(polymer, semicon, values...) === Material(Val(:semicon), values...)
-        @test Material(semicon, semicon, values...) === Material(Val(:semicon), values...)
-        @test_throws MethodError Material(copper, polymer, values...)
+        electric = (; rho = 1.0e13, eps_r = 2.4, tan_delta = 1.0e-4)
+        @test Material(polymer, air; electric) === Material(:insulator; electric)
+        @test Material(polymer, semicon; electric) === Material(:semicon; electric)
+        @test Material(semicon, semicon; electric) === Material(:semicon; electric)
+        @test_throws MethodError Material(copper, polymer; electric)
     end
 
     # Construction 10. The cores lie at their centroids. The root has no conductor, so its fill
@@ -788,8 +790,9 @@ using LineCableModels: resolve
         filler, binder = getproperty.(input.tubes, :material)
         @test [getproperty.(input.tubes, :r_in) getproperty.(input.tubes, :r_ex)] ≈
               [0 4.0e-3; 4.0e-3 4.2e-3] rtol = 1e-12
-        @test filler.eps_r ≈ (polymer.eps_r + 13.3125 * air.eps_r) / 14.3125 rtol = 1e-14
-        @test filler.rho ≈ 14.3125 * polymer.rho rtol = 1e-14
+        @test filler.electric.εᵣ ≈
+              (polymer.electric.εᵣ + 13.3125 * air.electric.εᵣ) / 14.3125 rtol = 1e-14
+        @test filler.electric.ρ ≈ 14.3125 * polymer.electric.ρ rtol = 1e-14
         @test binder == polymer
     end
 
@@ -834,8 +837,8 @@ using LineCableModels: resolve
         inside = centered.tubes[1:3]
         @test [getproperty.(inside, :r_in) getproperty.(inside, :r_ex)] ≈
               [0 7.0e-3; 7.0e-3 8.0e-3; 8.0e-3 12.0e-3] rtol = 1e-12
-        @test [row.material.eps_r for row in inside] ≈
-              [air.eps_r, polymer.eps_r, air.eps_r] rtol = 1e-14
+        @test [row.material.electric.εᵣ for row in inside] ≈
+              [air.electric.εᵣ, polymer.electric.εᵣ, air.electric.εᵣ] rtol = 1e-14
     end
 
     # A sub-cable before a core gives the pipe's members in conductor order. The fill and the
@@ -879,8 +882,8 @@ using LineCableModels: resolve
         input = CableData(build(CableDesign, "rod", core,
             Solid(:insulation, offset(core, 3.0e-3), polymer)))
         @test [only(conductors(input)).r_in, only(conductors(input)).r_ex] ≈ [0, 7.5e-3] rtol = 1e-12
-        resistance = copper.rho * sqrt(1 + (π / 12)^2) / (18π * 1.5e-3^2)
-        @test only(conductors(input)).material.rho / (π * 7.5e-3^2) ≈ resistance rtol = 1e-12
+        resistance = copper.electric.ρ * sqrt(1 + (π / 12)^2) / (18π * 1.5e-3^2)
+        @test only(conductors(input)).material.electric.ρ / (π * 7.5e-3^2) ≈ resistance rtol = 1e-12
     end
 
     # Construction 21: one insulated core in a steel pipe, on its axis and 6 mm off it. The
@@ -1041,9 +1044,9 @@ using LineCableModels: resolve
         pipe = Terminal(:trunk,
             Solid(:trunk, Tubular(c, c + t),
                 LineCableModels.DataModel.equivalent_material(
-                    Tubular(c, c + t), aluminum.rho / area(wall.shape),
-                    LineCableModels.DataModel.gmr(wall.shape, aluminum.mu_r),
-                    aluminum.T0, aluminum.alpha)))
+                    Tubular(c, c + t), aluminum.electric.ρ / area(wall.shape),
+                    LineCableModels.DataModel.gmr(wall.shape, aluminum.electric.μᵣ),
+                    aluminum.electric.T₀, aluminum.electric.α)))
         tube = build(CableDesign, "tube", duct(air; shape = Circular(c), components), pipe,
             jacket(pipe, polymer; t = 2.0e-3))
         at = Placement(0.0, -1.0)
@@ -1071,7 +1074,7 @@ using LineCableModels: resolve
         for (result, wall) in ((walled, t), (bare, 0.0))
             @test result.Z ≈ cables.Z rtol = 1e-5
             r = [i == j ? 8.0e-3 : 18.0e-3 * abs(i - j) for i in 1:3, j in 1:3]
-            p(material) = 1 / (2π * LineCableModels.ε₀ * material.eps_r)
+            p(material) = 1 / (2π * LineCableModels.ε₀ * material.electric.εᵣ)
             P = p(polymer) * log(8 / 5) .* (r .== 8.0e-3) .+ p(air) .* log.(c ./ r) .+
                 p(polymer) * log((c + wall) / c)
             for (k, f) in enumerate((50.0, 1.0e4))
@@ -1193,26 +1196,29 @@ using LineCableModels: resolve
         # Each cable with the radii of its tubes, the radii of its layers and the resistance
         # of each conductor. The wires of a conductor carry its current in parallel. `wire`
         # is the resistance of one wire and `ℓ` the overlength of its lay.
-        wire = copper.rho / (π * a^2)
+        wire = copper.electric.ρ / (π * a^2)
         ℓ = hypot(1, π / 12)
+        R_screen = copper.electric.ρ * hypot(1, π / 10) / (40π * b^2 + w * t)
         cases = [
-            (solid_wire, [0.0 4.0e-3], zeros(0, 2), [copper.rho / (π * 4.0e-3^2)]),
-            (insulated_wire, [0.0 4.0e-3], [4.0e-3 5.0e-3], [copper.rho / (π * 4.0e-3^2)]),
+            (solid_wire, [0.0 4.0e-3], zeros(0, 2), [copper.electric.ρ / (π * 4.0e-3^2)]),
+            (insulated_wire, [0.0 4.0e-3], [4.0e-3 5.0e-3],
+                [copper.electric.ρ / (π * 4.0e-3^2)]),
             (core_and_tubes, [0.0 10.0e-3; 20.0e-3 21.0e-3; 23.0e-3 26.0e-3],
                 [10.0e-3 11.0e-3; 11.0e-3 19.0e-3; 19.0e-3 20.0e-3; 21.0e-3 23.0e-3;
                  26.0e-3 30.0e-3],
-                [copper.rho / (π * 10.0e-3^2), copper.rho / (π * 41.0e-6),
-                    steel.rho / (π * 147.0e-6)]),
+                [copper.electric.ρ / (π * 10.0e-3^2), copper.electric.ρ / (π * 41.0e-6),
+                    steel.electric.ρ / (π * 147.0e-6)]),
             (tube_and_filler, [5.0e-3 10.0e-3], [0.0 5.0e-3; 10.0e-3 18.0e-3],
-                [copper.rho / (π * 75.0e-6)]),
+                [copper.electric.ρ / (π * 75.0e-6)]),
             (bare_strands, [0.0 5a], zeros(0, 2), [wire / (1 + 18 / ℓ)]),
-            (bare_rods, [0.0 5a], zeros(0, 2), [copper.rho / (π * a^2 + 18 * 4a^2 / ℓ)]),
+            (bare_rods, [0.0 5a], zeros(0, 2),
+                [copper.electric.ρ / (π * a^2 + 18 * 4a^2 / ℓ)]),
             (strands_and_filler, [4a 8a], [0.0 4a], [wire * ℓ / 30]),
             (insulated_strands, [0.0 5a], [5a 5a+8.0e-3], [wire / (1 + 18 / ℓ)]),
             (insulated_hollow, [4a 8a], [0.0 4a; 8a 8a+8.0e-3], [wire * ℓ / 30]),
             (screened_strands, [0.0 5a; 16.0e-3 17.1e-3],
                 [5a 8.0e-3; 8.0e-3 16.0e-3; 17.1e-3 19.1e-3],
-                [wire / (1 + 18 / ℓ), copper.rho * hypot(1, π / 10) / (40π * b^2 + w * t)])]
+                [wire / (1 + 18 / ℓ), R_screen])]
         for (design, tubes, layers, R) in cases
             # The regions of the data of a round cable are circles and annuli.
             input = CableData(design)
@@ -1232,7 +1238,7 @@ using LineCableModels: resolve
             @test [[row.r_in for row in dielectrics(input)] [row.r_ex
                                                              for row in dielectrics(input)]] ≈
                   layers rtol = 1e-12
-            @test [row.material.rho / (π * (row.r_ex^2 - row.r_in^2))
+            @test [row.material.electric.ρ / (π * (row.r_ex^2 - row.r_in^2))
                    for row in conductors(input)] ≈ R rtol = 1e-12
             names = Tuple(t.name for t in terminals(design))
             system = build(CableSystem, [design], [Placement(0.0, -1.0)];
@@ -1266,8 +1272,8 @@ using LineCableModels: resolve
         r = 30.0e-3 / 2π
         hole = sqrt(r^2 - 10.0e-3 * 5.0e-3 / π)
         @test [only(conductors(input)).r_in, only(conductors(input)).r_ex] ≈ [r, r + 1.0e-3] rtol = 1e-12
-        @test only(conductors(input)).material.rho / (π * ((r + 1.0e-3)^2 - r^2)) ≈
-              copper.rho / area(regions(design)[2].shape) rtol = 1e-12
+        @test only(conductors(input)).material.electric.ρ / (π * ((r + 1.0e-3)^2 - r^2)) ≈
+              copper.electric.ρ / area(regions(design)[2].shape) rtol = 1e-12
         @test [getproperty.(dielectrics(input), :r_in) getproperty.(dielectrics(input), :r_ex)] ≈
               [hole r; r+1.0e-3 r+3.0e-3] rtol = 1e-12
         liner = insulation(bar, polymer; t = 0.5e-3, tag = :liner)

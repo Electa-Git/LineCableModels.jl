@@ -168,7 +168,7 @@ using LineCableModels.DataModel: SectorShaped
                     stranded(copper; shape = Circular(a), n = (1, 6), lay = LayRatio(12),
                         boundary = Circular(R), fill = air,
                         packing = PowerDiagram())))
-            return first(conductors(LineCableModels.CableData(design))).material.mu_r
+            return first(conductors(LineCableModels.CableData(design))).material.electric.μᵣ
         end
         a, R = 1.05e-3, 2.8 * 1.05e-3
         for (f, x) in ((x -> μ(x, R), a), (x -> μ(a, x), R))
@@ -193,7 +193,7 @@ using LineCableModels.DataModel: SectorShaped
                     stranded(
                         copper; shape = Circular(a), n = (1, 6, 12), lay = LayRatio(12),
                         boundary = sector, fill = air)))
-            return first(conductors(LineCableModels.CableData(design))).material.mu_r
+            return first(conductors(LineCableModels.CableData(design))).material.electric.μᵣ
         end
         a, R = 1.0e-3, 10.24e-3
         for (f, x) in ((x -> μ(x, R), a), (x -> μ(a, x), R))

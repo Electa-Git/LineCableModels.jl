@@ -199,12 +199,13 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
         c = conductors(input)[4].r_in
         for (k, f) in enumerate(problem.frequencies)
             s = im * (2π * f)
-            ŷ = [LineCableModels.admittivity(tube.rho, tube.eps_r, s) for tube in tubes]
+            ŷ = [LineCableModels.admittivity(tube.electric.ρ, tube.electric.εᵣ, s)
+                 for tube in tubes]
             bore = schelkunoff(c, conductors(input)[4].r_ex, ŷ[4],
-                s * (LineCableModels.μ₀ * tubes[4].mu_r)).inner
+                s * (LineCableModels.μ₀ * tubes[4].electric.μᵣ)).inner
             expected = [bore + (i == j ?
                          schelkunoff(0.0, conductors(input)[i].r_ex, ŷ[i],
-                            s * (LineCableModels.μ₀ * tubes[i].mu_r)).outer +
+                            s * (LineCableModels.μ₀ * tubes[i].electric.μᵣ)).outer +
                          s * LineCableModels.μ₀ / 2π * log(c / conductors(input)[i].r_ex) :
                          s * LineCableModels.μ₀ / 2π *
                          log(c / abs(centers[i] - centers[j])))
@@ -244,12 +245,12 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
         Q = log(c / abs(d[1] - d[2])) - sum(C[n] / n for n in 1:order)
         for (k, f) in enumerate(result.frequencies)
             s = im * (2π * f)
-            x = c * sqrt(s * LineCableModels.μ₀ * steel.mu_r *
-                     LineCableModels.admittivity(steel.rho, steel.eps_r, s))
+            x = c * sqrt(s * LineCableModels.μ₀ * steel.electric.μᵣ *
+                     LineCableModels.admittivity(steel.electric.ρ, steel.electric.εᵣ, s))
             expected = s * LineCableModels.μ₀ / 2π *
-                       (steel.mu_r * besselkx(0, x) / (x * besselkx(1, x)) + Q +
-                        2 * steel.mu_r *
-                        sum(C[n] / (n * (1 + steel.mu_r) +
+                       (steel.electric.μᵣ * besselkx(0, x) / (x * besselkx(1, x)) + Q +
+                        2 * steel.electric.μᵣ *
+                        sum(C[n] / (n * (1 + steel.electric.μᵣ) +
                              x * besselkx(n - 1, x) / besselkx(n, x))
                         for n in 1:order))
             @test isapprox(looped(result.trace.Zin[:, :, k], 3, 1:2)[1, 2], expected;
@@ -427,7 +428,7 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
         result = interior_result([design], [Placement(0, -1)],
             [[:phase_a => 1, :phase_b => 2, :phase_c => 3]])
         @test size(result.trace.Zg) == (3, 3, 4)
-        coefficient(material) = 1 / (2π * LineCableModels.ε₀ * material.eps_r)
+        coefficient(material) = 1 / (2π * LineCableModels.ε₀ * material.electric.εᵣ)
         P = coefficient(air) * log(11.0e-3 / (sqrt(3) * c)) +
             coefficient(polymer) * log(14 / 11)
         for (k, f) in enumerate((50.0, 1.0e3, 1.0e5, 1.0e6))

@@ -66,3 +66,5 @@ Engine.predictor	3	3
 Engine.roots!	2	1
 Engine.Γx	10	6
 Engine.Λ	5	1
+LineCableModels.stored	4	1
+Materials.resistivity	2	2

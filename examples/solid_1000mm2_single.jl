@@ -65,7 +65,9 @@ of this cable consists of one solid conductor and one insulation layer.
 # Equivalent tubes of the cable from the inside out, with radii in m and resistivity in Ω·m:
 equivalent = CableData(design)
 tubes = [(region = region.tag, r_in = tube.r_in, r_ex = tube.r_ex,
-             rho = tube.material.rho, eps_r = tube.material.eps_r, mu_r = tube.material.mu_r)
+             rho = resistivity(tube.material.electric),
+             eps_r = permittivity(tube.material.electric),
+             mu_r = permeability(tube.material.electric))
          for (region, tube) in zip(equivalent.regions, equivalent.tubes)] # [m], [m], [Ω·m], [dimensionless], [dimensionless]
 
 #=
@@ -140,7 +142,8 @@ resistance.
 =#
 
 # DC resistance of the core and loop resistance at 0.1 Hz, 50 Hz and 10 MHz:
-(R_dc = aluminum.rho / (π * core_radius^2), R_first = real(result.Z[1, 1, 1]),
+(R_dc = resistivity(aluminum.electric) / (π * core_radius^2),
+    R_first = real(result.Z[1, 1, 1]),
     R_50Hz = real(result.Z[1, 1, k]), R_last = real(result.Z[1, 1, end])) # [Ω/m]
 
 # Size of the impedance array and number of frequencies:

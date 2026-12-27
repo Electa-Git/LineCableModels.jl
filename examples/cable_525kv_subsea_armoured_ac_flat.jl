@@ -85,7 +85,9 @@ the resistance of the wires along their helices.
 # Equivalent tubes of the cable from the inside out, with radii in m and resistivity in Ω·m:
 equivalent = CableData(design)
 tubes = [(region = region.tag, r_in = tube.r_in, r_ex = tube.r_ex,
-             rho = tube.material.rho, eps_r = tube.material.eps_r, mu_r = tube.material.mu_r)
+             rho = resistivity(tube.material.electric),
+             eps_r = permittivity(tube.material.electric),
+             mu_r = permeability(tube.material.electric))
          for (region, tube) in zip(equivalent.regions, equivalent.tubes)] # [m], [m], [Ω·m], [dimensionless], [dimensionless]
 
 #=

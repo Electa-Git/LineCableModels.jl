@@ -14,7 +14,7 @@ using SpecialFunctions: besselix, besselkx, besseljx, besselk
         layer() = Material(:insulator, 1.0e14, 2.3 ± 0.1)
         medium = layer()
         spread(media) = Measurements.uncertainty(
-            LineCableModels.DataModel.equivalent_material(media, [0.5, 0.5]).eps_r)
+            LineCableModels.DataModel.equivalent_material(media, [0.5, 0.5]).electric.εᵣ)
         @test layer() == layer()
         @test spread([medium, medium]) ≈ 0.1
         @test spread([layer(), layer()]) ≈ 0.1 / sqrt(2)

@@ -1,7 +1,7 @@
 @testset "Coaxial input of the references" begin
     # The coaxial input of each case, computed on Julia 1.12.7, x86_64
     # Linux. A row of `tubes` or of `layers` is the inner radius, the outer radius, and
-    # `rho`, `eps_r`, `mu_r`, `T0`, `alpha` and `tan_delta` of the material. A row of
+    # `ρ`, `εᵣ`, `μᵣ`, `T₀`, `α` and `tanδ` of the material. A row of
     # `positions` is the axis of a cable or of a member, each member before the cable around
     # it. A row of `centers` is the center of a cable, the centroid of its first conductor. Of
     # each cable and member, `places` has the positions of the conductors among the tubes, and
@@ -617,7 +617,6 @@
     options = LineCableModels.FormulationOptions(CoaxialFormulation)
     (; initialize_buffers) = LineCableModels.Engine
     references = Dict(REFERENCES)
-    properties = (:rho, :eps_r, :mu_r, :T0, :alpha, :tan_delta)
 
     @testset "$case" for (case, record) in records
         problem = haskey(references, case) ? references[case] :
@@ -627,7 +626,7 @@
         values(tubes) = Float64[f(tube)
                                 for tube in tubes,
         f in (tube -> tube.r_in, tube -> tube.r_ex,
-            (tube -> getfield(tube.material, name) for name in properties)...)]
+            (tube -> getfield(tube.material.electric, k) for k in 1:6)...)]
         fields = [getfield(axial(row), name)
                   for row in metals, name in (:turns, :flux, :linkage)]
         # Every value lies within 1e-12 of that of record, in an array of the size of record.

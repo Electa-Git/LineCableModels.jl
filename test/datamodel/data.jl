@@ -18,9 +18,9 @@ using LineCableModels.Commons: tolerance
     @testset "a material stands for a conductor of a resistance and a geometric mean radius" begin
         for S in (Circular(3.0e-3), Tubular(1.0e-3, 3.0e-3), Rectangular(10.0e-3, 5.0e-3))
             medium = equivalent_material(S, 2.5e-4, 1.1e-3, 20.0, 0.004)
-            @test medium.rho / area(S) ≈ 2.5e-4 rtol = 1e-12
-            @test gmr(S, medium.mu_r) ≈ 1.1e-3 rtol = 1e-12
-            @test (medium.T0, medium.alpha) == (20.0, 0.004)
+            @test medium.electric.ρ / area(S) ≈ 2.5e-4 rtol = 1e-12
+            @test gmr(S, medium.electric.μᵣ) ≈ 1.1e-3 rtol = 1e-12
+            @test (medium.electric.T₀, medium.electric.α) == (20.0, 0.004)
         end
     end
 
@@ -125,9 +125,9 @@ using LineCableModels.Commons: tolerance
         @test core.shape == square
         # The square has the resistance and the geometric mean radius of the wire.
         medium = core.material
-        @test medium.rho / area(square) ≈ copper.rho / (π * 5.0e-3^2) rtol = 1e-12
-        @test gmr(square, medium.mu_r) ≈ gmr(Circular(5.0e-3), 1.0) rtol = 1e-12
-        @test medium.alpha ≈ copper.alpha
+        @test medium.electric.ρ / area(square) ≈ copper.electric.ρ / (π * 5.0e-3^2) rtol = 1e-12
+        @test gmr(square, medium.electric.μᵣ) ≈ gmr(Circular(5.0e-3), 1.0) rtol = 1e-12
+        @test medium.electric.α ≈ copper.electric.α
         @test insulation.tag == :insulation
         @test insulation.shape == last(regions(design)).shape
     end
@@ -144,8 +144,8 @@ using LineCableModels.Commons: tolerance
         metal = regions(design)[1:2]
         outline = core.shape
         @test area(outline) ≈ sum(placed -> area(placed.shape), metal) rtol = 1e-12
-        @test area(outline) / core.material.rho ≈
-              sum(placed -> area(placed.shape) / placed.material.rho, metal) rtol = 1e-12
+        @test area(outline) / core.material.electric.ρ ≈
+              sum(placed -> area(placed.shape) / placed.material.electric.ρ, metal) rtol = 1e-12
         @test insulation.shape == last(regions(design)).shape
         # The one material of the conductor has one reference temperature.
         warm = Material(:conductor, 1.7241e-8, 1, 1, 25, 0.00393)
@@ -174,9 +174,9 @@ using LineCableModels.Commons: tolerance
         @test r_ex(region.shape) ≈ 7.5e-3
         # The centre wire lies straight, and each of the 18 laid wires is longer by its
         # overlength.
-        conductance = (1 + 18 / sqrt(1 + (π / 12)^2)) * π * 1.5e-3^2 / copper.rho
-        @test region.material.rho / (π * 7.5e-3^2) ≈ inv(conductance) rtol = 1e-12
-        @test region.material.alpha ≈ copper.alpha
+        conductance = (1 + 18 / sqrt(1 + (π / 12)^2)) * π * 1.5e-3^2 / copper.electric.ρ
+        @test region.material.electric.ρ / (π * 7.5e-3^2) ≈ inv(conductance) rtol = 1e-12
+        @test region.material.electric.α ≈ copper.electric.α
         # Equal wires of unit permeability have the geometric mean radius of their
         # distances, with the weights of their conductances.
         wires = [placed.shape for placed in regions(design)[1:19]]
@@ -186,7 +186,7 @@ using LineCableModels.Commons: tolerance
                     log(i == j ? gmr(wires[i], 1.0) :
                         abs(centroid(wires[i]) - centroid(wires[j])))
         for i in eachindex(wires), j in eachindex(wires))
-        @test log(7.5e-3) - region.material.mu_r / 4 ≈ log_g
+        @test log(7.5e-3) - region.material.electric.μᵣ / 4 ≈ log_g
     end
 
     # The core of a Milliken cable is one stranded part around seven others. One of them is
@@ -219,8 +219,8 @@ using LineCableModels.Commons: tolerance
         wires = [placed.shape for placed in regions(design) if placed.material === copper]
         members = [[1:7]; [(8 + 5k):(12 + 5k) for k in 0:5]]
         G = [1; fill(inv(hypot(1, π / 12)), 6); fill(inv(hypot(1, π / 14)), 30)]
-        R = copper.rho / (π * a^2 * sum(G))
-        @test region.material.rho / area(region.shape) ≈ R rtol = 1e-12
+        R = copper.electric.ρ / (π * a^2 * sum(G))
+        @test region.material.electric.ρ / area(region.shape) ≈ R rtol = 1e-12
         # The geometric mean distance of two members weighs the distances between their
         # wires by the shares of the wires in each member. A member with itself gives its
         # geometric mean radius: one value for the center and one for the six segments.
@@ -235,7 +235,7 @@ using LineCableModels.Commons: tolerance
         log_g = sum(w .^ 2 .* own) +
                 2sum(w[k] * w[l] * mutual(members[k], members[l])
         for k in 1:7 for l in (k + 1):7)
-        @test log(gmr(region.shape, region.material.mu_r)) ≈ log_g rtol = 1e-12
+        @test log(gmr(region.shape, region.material.electric.μᵣ)) ≈ log_g rtol = 1e-12
         # A wire at the radius r of a course of lay ratio q makes 1 / (2 r q) turns per
         # unit length.
         turns = [0; fill(inv(2 * 2a * 12), 6);
@@ -247,12 +247,12 @@ using LineCableModels.Commons: tolerance
         @test conductor.flux ≈ sum(field.w .* field.N .* field.r .^ 2) rtol = 1e-12
         @test conductor.linkage ≈ linked(field...) rtol = 1e-12
         # The turns leave the permeability of the layer around the core as declared.
-        @test only(dielectrics(data)).material.mu_r == 1
+        @test only(dielectrics(data)).material.electric.μᵣ == 1
         # The core computes as the solid conductor of that resistance and that geometric
         # mean radius does, with the axial energy of its own helices.
         rod = Terminal(:core,
             Solid(:core, Circular(7.9e-3),
-                equivalent_material(Circular(7.9e-3), R, exp(log_g), 20, copper.alpha)))
+                equivalent_material(Circular(7.9e-3), R, exp(log_g), 20, copper.electric.α)))
         solid = build(CableDesign, "solid", rod,
             Solid(:insulation, offset(rod, 10.0e-3), polymer))
         results = map((design, solid)) do cable
@@ -299,14 +299,14 @@ using LineCableModels.Commons: tolerance
             wires = [placed.shape
                      for placed in regions(design) if placed.material === copper]
             G = inv.([lengths[1:7]; repeat(lengths[8:14], 6)])
-            @test region.material.rho / area(region.shape) ≈
-                  copper.rho / (π * a^2 * sum(G)) rtol = 1e-12
+            @test region.material.electric.ρ / area(region.shape) ≈
+                  copper.electric.ρ / (π * a^2 * sum(G)) rtol = 1e-12
             w = G ./ sum(G)
             log_g = sum(w[i] * w[j] *
                         log(i == j ? gmr(wires[i], 1.0) :
                             abs(centroid(wires[i]) - centroid(wires[j])))
             for i in eachindex(wires), j in eachindex(wires))
-            @test log(gmr(region.shape, region.material.mu_r)) ≈ log_g rtol = 1e-12
+            @test log(gmr(region.shape, region.material.electric.μᵣ)) ≈ log_g rtol = 1e-12
             # The shares of the current in the course of the center member, in that of a
             # member around it, and in the six members around it. The circle of a course in
             # one of them shares a lens with that of the rope lay, on which its center lies.
@@ -344,8 +344,8 @@ using LineCableModels.Commons: tolerance
         # The center is one wire of 3 mm, straight on the axis. Each of the 30 wires of the
         # segments is longer by the overlength of the lay.
         G = [9; fill(inv(hypot(1, π / 14)), 30)]
-        @test region.material.rho / area(region.shape) ≈
-              copper.rho / (π * a^2 * sum(G)) rtol = 1e-12
+        @test region.material.electric.ρ / area(region.shape) ≈
+              copper.electric.ρ / (π * a^2 * sum(G)) rtol = 1e-12
         N = sum(G[2:end]) / sum(G) * inv(2 * abs(centroid(wedge)) * 14)
         @test axial(only(conductors(data))).turns ≈ N rtol = 1e-12
     end
@@ -385,7 +385,7 @@ using LineCableModels.Commons: tolerance
             Terminal(:core, Stranded(:fill, Circular(6e-3), polymer, [wire])))
         conductor = only(CableData(grouped).regions)
         @test conductor.shape == Circular(6e-3)
-        @test conductor.material.rho / 6e-3^2 ≈ copper.rho / 5e-3^2 rtol = 1e-12
+        @test conductor.material.electric.ρ / 6e-3^2 ≈ copper.electric.ρ / 5e-3^2 rtol = 1e-12
         # One region that fills a container other than a circle is that region in the
         # data too.
         for shape in
@@ -571,9 +571,9 @@ using LineCableModels.Commons: tolerance
         @test layer.tag == :tape_fill
         @test medium isa Material{Float64, :insulator}
         @test [r_in(layer.shape), r_ex(layer.shape)] ≈ [10.0e-3, 10.2e-3] rtol = 1e-12
-        @test 1 / medium.rho ≈ f / 1.0e15 + (1 - f) / 1.0e13 rtol = 1e-12
-        @test medium.eps_r ≈ f * 3.3 + (1 - f) * 2.2 rtol = 1e-12
-        @test medium.eps_r * medium.tan_delta ≈
+        @test 1 / medium.electric.ρ ≈ f / 1.0e15 + (1 - f) / 1.0e13 rtol = 1e-12
+        @test medium.electric.εᵣ ≈ f * 3.3 + (1 - f) * 2.2 rtol = 1e-12
+        @test medium.electric.εᵣ * medium.electric.tanδ ≈
               f * 3.3 * 2.0e-3 + (1 - f) * 2.2 * 5.0e-4 rtol = 1e-12
         @test insulation.material === polymer
         # The composite is the material of the first layer of the interval of the core.
@@ -591,7 +591,7 @@ using LineCableModels.Commons: tolerance
         core, insulation, screen = CableData(filled).regions
         @test core.tag == :core
         @test core.shape == Circular(16.0e-3)
-        @test core.material.rho / 16.0e-3^2 ≈ copper.rho / 10.0e-3^2 rtol = 1e-12
+        @test core.material.electric.ρ / 16.0e-3^2 ≈ copper.electric.ρ / 10.0e-3^2 rtol = 1e-12
         @test screen.shape == Tubular(20.0e-3, 21.0e-3)
         # A fill around a rod and the wires of a terminal gives a tube from the axis.
         courses = [helical.(
@@ -606,8 +606,8 @@ using LineCableModels.Commons: tolerance
         tube, insulation = CableData(rod).regions
         @test tube.tag == :core
         @test [r_in(tube.shape), r_ex(tube.shape)] ≈ [0, 7.5e-3] rtol = 1e-12
-        resistance = copper.rho * sqrt(1 + (π / 12)^2) / (18π * 1.5e-3^2)
-        @test tube.material.rho / (π * 7.5e-3^2) ≈ resistance rtol = 1e-12
+        resistance = copper.electric.ρ * sqrt(1 + (π / 12)^2) / (18π * 1.5e-3^2)
+        @test tube.material.electric.ρ / (π * 7.5e-3^2) ≈ resistance rtol = 1e-12
     end
 
     @testset "foreach visits the regions of a part from the inside out" begin
@@ -726,7 +726,8 @@ using LineCableModels.Commons: tolerance
         region = first(CableData(design).regions)
         @test region.shape == sector
         ℓ = sqrt(1 + (π / 12)^2)
-        @test region.material.rho / area(sector) ≈ aluminum.rho / (π * a^2 * (1 + 18 / ℓ)) rtol = 1e-7
+        @test region.material.electric.ρ / area(sector) ≈
+              aluminum.electric.ρ / (π * a^2 * (1 + 18 / ℓ)) rtol = 1e-7
         w = [1; fill(1 / ℓ, 18)] ./ (1 + 18 / ℓ)
         # Round wires that overlap at their places have the geometric mean distance of
         # their disks: the mean over one disk of the potential of the other, log ρ outside
@@ -744,7 +745,7 @@ using LineCableModels.Commons: tolerance
         g = exp(sum(w .^ 2) * log(a * exp(-1 / 4)) +
                 2sum(w[i] * w[j] * radial(abs(centers[i] - centers[j]))
         for i in 1:19 for j in (i + 1):19))
-        @test gmr(region.shape, region.material.mu_r) ≈ g rtol = 1e-9
+        @test gmr(region.shape, region.material.electric.μᵣ) ≈ g rtol = 1e-9
 
         # The round strand lies in the circle around it. In a smaller circle its wires do not
         # fit as circles, and a stranded part refuses the wires that cross it as they are
@@ -809,7 +810,8 @@ using LineCableModels.Commons: tolerance
         # Each wire lies within a hundred thousandth of its radius of its round place.
         @test all(abs(centroid(wire.shape) - centroid(disk.shape)) <= 1e-5 * a
         for (wire, disk) in zip(regions(pressed)[1:19], regions(round)[1:19]))
-        μ = [first(CableData(design).regions).material.mu_r for design in (round, pressed)]
+        μ = [first(CableData(design).regions).material.electric.μᵣ
+             for design in (round, pressed)]
         @test μ[2] ≈ μ[1] rtol = 1e-5
     end
 
@@ -910,8 +912,8 @@ using LineCableModels.Commons: tolerance
         # lay ratio.
         region = first(CableData(design).regions)
         ℓ = sqrt(1 + (π / 12)^2)
-        @test region.material.rho / area(circle) ≈
-              copper.rho / (π * a^2 * (1 + 6 / ℓ)) rtol = 1e-7
+        @test region.material.electric.ρ / area(circle) ≈
+              copper.electric.ρ / (π * a^2 * (1 + 6 / ℓ)) rtol = 1e-7
         # A course of one copy with no part inside it is the wire on the center.
         @test repeat(centre, CircularPattern(1, centre.shape)) == [centre]
         # A sector does not contain the central wire where its declaration places it. The
@@ -969,13 +971,14 @@ using LineCableModels.Commons: tolerance
         region = first(CableData(design).regions)
         @test region.shape == sector
         ℓ = sqrt(1 + (π / 12)^2)
-        @test region.material.rho / area(sector) ≈ aluminum.rho / (π * a^2 * (1 + 18 / ℓ)) rtol = 1e-9
+        @test region.material.electric.ρ / area(sector) ≈
+              aluminum.electric.ρ / (π * a^2 * (1 + 18 / ℓ)) rtol = 1e-9
         w = [1; fill(1 / ℓ, 18)] ./ (1 + 18 / ℓ)
         # Disks apart lie at the distance of their centers.
         g = exp(sum(w .^ 2) * log(a * exp(-1 / 4)) +
                 2sum(w[i] * w[j] * log(abs(wires[j].at(0) - wires[i].at(0)))
         for i in 1:19 for j in (i + 1):19))
-        @test gmr(region.shape, region.material.mu_r) ≈ g rtol = 1e-9
+        @test gmr(region.shape, region.material.electric.μᵣ) ≈ g rtol = 1e-9
         # A stranded part refuses the same wires as the round strand declares them.
         wire = Solid(:stranded, Circular(a), aluminum)
         @test_throws "a region inside :stranded_fill must lie within its container" Stranded(
@@ -1007,7 +1010,8 @@ using LineCableModels.Commons: tolerance
         for (a, b) in zip(CableData(packed).tubes, CableData(declared).tubes)
             @test all(a[k] ≈ b[k] for k in (:r_in, :r_ex))
             @test collect(axial(a)) ≈ collect(axial(b))
-            @test a.material.rho ≈ b.material.rho && a.material.mu_r ≈ b.material.mu_r
+            @test a.material.electric.ρ ≈ b.material.electric.ρ &&
+                  a.material.electric.μᵣ ≈ b.material.electric.μᵣ
         end
     end
 
@@ -1020,7 +1024,8 @@ using LineCableModels.Commons: tolerance
     @testset "a conductor has one result, however it is declared" begin
         a = 1.5e-3
         tube(design) = only(conductors(CableData(design)))
-        numbers(x) = [x.r_in, x.r_ex, axial(x)..., x.material.rho, x.material.mu_r]
+        numbers(x) = [
+            x.r_in, x.r_ex, axial(x)..., x.material.electric.ρ, x.material.electric.μᵣ]
         same(x, y) = all(isapprox.(numbers(x), numbers(y); rtol = 1e-12))
         strand = stranded(copper; shape = Circular(a), n = (1, 6), lay = LayRatio(12),
             boundary = Circular(3a), fill = air)
@@ -1101,8 +1106,8 @@ using LineCableModels.Commons: tolerance
         # lay ratio.
         region = first(CableData(design).regions)
         ℓ = sqrt(1 + (π / 12)^2)
-        @test region.material.rho / area(container) ≈
-              copper.rho / (π * (0.95e-3^2 + 6 * 0.85e-3^2 / ℓ)) rtol = 1e-9
+        @test region.material.electric.ρ / area(container) ≈
+              copper.electric.ρ / (π * (0.95e-3^2 + 6 * 0.85e-3^2 / ℓ)) rtol = 1e-9
     end
 
     @testset "wires that find no places are refused with the radii that fit" begin
@@ -1231,8 +1236,8 @@ using LineCableModels.Commons: tolerance
                     CableDesign, "strand", Terminal(:core, part)))))
             end
             # The strand carries its part of the current, by the conductances.
-            share = area(tape.shape) * alone.material.rho /
-                    (copper.rho * area(boundary(strand)))
+            share = area(tape.shape) * alone.material.electric.ρ /
+                    (copper.electric.ρ * area(boundary(strand)))
             @test axial(layered).turns ≈ axial(alone).turns / (1 + share) rtol = 1e-12
         end
     end
@@ -1269,9 +1274,11 @@ using LineCableModels.Commons: tolerance
         turned = CableData(laid)
         (bare, screen), (alone, wound) = conductors(data), conductors(turned)
         @test isempty(screen.helices) && wound.helices == [circle => 5.0]
-        @test wound.material.rho ≈ overlength(Pitch(0.2), 7.0e-3) * screen.material.rho rtol = 1e-14
-        @test all(getfield(wound.material, name) ≈ getfield(screen.material, name)
-        for name in (:eps_r, :mu_r, :T0, :alpha))
+        @test wound.material.electric.ρ ≈
+              overlength(Pitch(0.2), 7.0e-3) * screen.material.electric.ρ rtol = 1e-14
+        @test all(f(wound.material.electric) ≈ f(screen.material.electric)
+        for f in
+            (permittivity, permeability, reference_temperature, temperature_coefficient))
         @test (wound.r_in, wound.r_ex) == (screen.r_in, screen.r_ex)
         @test alone == bare && dielectrics(turned) == dielectrics(data)
         @test [placed.shape for placed in turned.regions] ==
@@ -1410,7 +1417,7 @@ using LineCableModels.Commons: tolerance
     @testset "wires in parallel have the lumped quantities of one conductor" begin
         a, d = 1.0e-3, 5.0e-3
         wires = [Circular(a, Placement(-d / 2, 0.0)), Circular(a, Placement(d / 2, 0.0))]
-        g = LineCableModels.DataModel.gmr(first(wires), copper.mu_r)
+        g = LineCableModels.DataModel.gmr(first(wires), copper.electric.μᵣ)
         tube = Circular(d / 2 + a)
         strands(lengths,
             turns) = LineCableModels.DataModel.Strand{Float64}[(; S, material = copper, ℓ,
@@ -1422,21 +1429,21 @@ using LineCableModels.Commons: tolerance
             tube, strands((1.0, 1.0), (0.0, 2.0)))
         # Equal wires share the current. Their resistance is half that of one wire. Their
         # radius is the geometric mean of the radius of one wire and of their distance.
-        @test lumped.R ≈ copper.rho / (2π * a^2) rtol = 1e-14
+        @test lumped.R ≈ copper.electric.ρ / (2π * a^2) rtol = 1e-14
         @test lumped.g ≈ sqrt(g * d) rtol = 1e-13
-        @test lumped.alpha ≈ copper.alpha rtol = 1e-14
+        @test lumped.alpha ≈ copper.electric.α rtol = 1e-14
         @test sum(last, lumped.helices) ≈ 1.0 rtol = 1e-14
         # A wire of twice the length takes a third of the current.
         longer = LineCableModels.DataModel.equivalent_circuit(
             tube, strands((1.0, 2.0), (0.0, 3.0)))
-        @test longer.R ≈ copper.rho / (1.5π * a^2) rtol = 1e-14
+        @test longer.R ≈ copper.electric.ρ / (1.5π * a^2) rtol = 1e-14
         @test sum(last, longer.helices) ≈ 1.0 rtol = 1e-14
         # The material gives the tube that resistance and that radius.
         medium = equivalent_material(
-            tube, lumped.R, lumped.g, copper.T0, lumped.alpha)
-        @test medium.rho ≈ lumped.R * area(tube) rtol = 1e-14
-        @test LineCableModels.DataModel.gmr(tube, medium.mu_r) ≈ lumped.g rtol = 1e-12
-        @test medium.alpha == lumped.alpha
+            tube, lumped.R, lumped.g, copper.electric.T₀, lumped.alpha)
+        @test medium.electric.ρ ≈ lumped.R * area(tube) rtol = 1e-14
+        @test LineCableModels.DataModel.gmr(tube, medium.electric.μᵣ) ≈ lumped.g rtol = 1e-12
+        @test medium.electric.α == lumped.alpha
     end
 
     # A strand of a wire and a course of six in a fill, with its insulation. The course is
@@ -1537,10 +1544,10 @@ using LineCableModels.Commons: tolerance
             for (a, b) in zip(data.tubes, whole.tubes)
                 @test a.r_in ≈ b.r_in rtol = 1e-13
                 @test a.r_ex ≈ b.r_ex rtol = 1e-13
-                @test a.material.rho ≈ b.material.rho rtol = 1e-13
-                @test a.material.eps_r == b.material.eps_r
+                @test a.material.electric.ρ ≈ b.material.electric.ρ rtol = 1e-13
+                @test a.material.electric.εᵣ == b.material.electric.εᵣ
                 # The geometric mean distances are integrals to a relative 1e-9.
-                @test a.material.mu_r ≈ b.material.mu_r rtol = 1e-9
+                @test a.material.electric.μᵣ ≈ b.material.electric.μᵣ rtol = 1e-9
             end
         end
         # A wire is the core of a cable in a pipe that lies in a pipe. The wire alone has
@@ -1581,14 +1588,14 @@ using LineCableModels.Commons: tolerance
                 Enclosure(:cores_fill, Circular(7.5e-3), air, helical.(members, lay, 6.0e-3; dir))))
             ℓ = overlength(lay, 6.0e-3)
             @test ℓ > 1
-            @test [row.material.rho for row in conductors(laid)] ≈
-                  ℓ .* [row.material.rho for row in conductors(straight)] rtol = 1e-14
+            @test [row.material.electric.ρ for row in conductors(laid)] ≈
+                  ℓ .* [row.material.electric.ρ for row in conductors(straight)] rtol = 1e-14
             # The cores have the helix in common. Every other value of the data is that of
             # the straight cores.
             helix = Circular(6.0e-3) => inv(dir * pitch(lay, 6.0e-3))
             @test all(row.helices == [helix] for row in conductors(laid))
-            @test [row.material.mu_r for row in conductors(laid)] ==
-                  [row.material.mu_r for row in conductors(straight)]
+            @test [row.material.electric.μᵣ for row in conductors(laid)] ==
+                  [row.material.electric.μᵣ for row in conductors(straight)]
             @test [(row.r_in, row.r_ex) for row in conductors(laid)] ==
                   [(row.r_in, row.r_ex) for row in conductors(straight)]
             @test dielectrics(laid) == dielectrics(straight)
@@ -1604,15 +1611,32 @@ using LineCableModels.Commons: tolerance
         end
     end
 
+    # The overlength multiplies the electrical resistivity alone.
+    @testset "a laid wire keeps the other properties of its material" begin
+        metal = Material(:conductor;
+            electric = (; rho = 1.7241e-8, eps_r = 2, mu_r = 36, T0 = 25, alpha = 0.0045,
+                tan_delta = 1.0e-3),
+            thermal = (; rho = 2.5e-3))
+        core = Terminal(:core, helical(Solid(:core, Circular(5.0e-3), metal), Pitch(0.2), 5.0e-3))
+        laid = only(conductors(CableData(build(CableDesign, "laid", core)))).material
+        @test laid.electric.ρ ≈ overlength(Pitch(0.2), 5.0e-3) * metal.electric.ρ
+        @test all(getfield(laid.electric, k) === getfield(metal.electric, k) for k in 2:6)
+        @test laid.thermal === metal.thermal
+    end
+
     @testset "dielectrics side by side combine by their fractions of the area" begin
         polyester = material(kind = :insulator, rho = 1.0e15, eps_r = 3.3, tan_delta = 2.0e-3)
         compound = material(kind = :insulator, rho = 1.0e13, eps_r = 2.2, tan_delta = 5.0e-4)
         semicon = Material(:semicon, 1000.0, 1000.0)
         composite = equivalent_material([polyester, compound], [0.25, 0.75])
+        # The mixture has the thermal properties of none of its materials.
+        filled = material(kind = :insulator, rho = 1.0e13, eps_r = 2.2, rho_thermal = 3.5)
+        @test equivalent_material([polyester, filled], [0.25, 0.75]).thermal ==
+              LineCableModels.Thermal()
         @test composite isa Material{Float64, :insulator}
-        @test 1 / composite.rho ≈ 0.25 / 1.0e15 + 0.75 / 1.0e13
-        @test composite.eps_r ≈ 0.25 * 3.3 + 0.75 * 2.2
-        @test composite.eps_r * composite.tan_delta ≈
+        @test 1 / composite.electric.ρ ≈ 0.25 / 1.0e15 + 0.75 / 1.0e13
+        @test composite.electric.εᵣ ≈ 0.25 * 3.3 + 0.75 * 2.2
+        @test composite.electric.εᵣ * composite.electric.tanδ ≈
               0.25 * 3.3 * 2.0e-3 + 0.75 * 2.2 * 5.0e-4
         @test equivalent_material([polyester, semicon], [0.5, 0.5]) isa
               Material{Float64, :semicon}

@@ -85,4 +85,12 @@ Order = [:constant, :type, :function]
 Private = false
 ```
 
+```@autodocs
+Modules = [Resistivity]
+Order = [:type, :function]
+Public = false
+Private = true
+Filter = f -> Base.ispublic(parentmodule(f), nameof(f))
+```
+
 [Back to Contents](contents.md)

@@ -19,26 +19,58 @@ conductors, ropes, cores in one jacket, pipes and ducts, are declared and drawn 
 
 ## Materials
 
-A [`Material`](@ref) contains the properties of one material. The class of the material,
-`:conductor`, `:insulator` or `:semicon`, is the type parameter `K`, so that the methods of
-the constitutive relations and of the formulations are dispatched on it. The properties of a
-material are, in order:
+A [`Material`](@ref) contains the electrical properties of one material in its field `electric`,
+an [`Electric`](@ref), and the thermal ones in its field `thermal`, a [`Thermal`](@ref). The
+class of the material, `:conductor`, `:insulator` or `:semicon`, is the type parameter `K`, so
+that the methods of the constitutive relations and of the formulations are dispatched on it.
 
-| Field | Meaning | Unit |
-| --- | --- | --- |
-| `rho` | electrical resistivity at the reference temperature `T0` | Ω·m |
-| `eps_r` | relative permittivity | dimensionless |
-| `mu_r` | relative permeability | dimensionless |
-| `T0` | reference temperature | °C |
-| `alpha` | temperature coefficient of the resistivity | 1/°C |
-| `rho_thermal` | thermal resistivity | K·m/W |
-| `theta_max` | maximum continuous operating temperature | °C |
-| `tan_delta` | polarization loss tangent, apart from the conduction given by `rho` | dimensionless |
-| `sigma_solar` | solar-absorption coefficient | dimensionless |
+```@example material
+using LineCableModels
+copper = Material(:conductor; electric = (; rho = 1.72e-8, alpha = 0.00393),
+    thermal = (; rho = 1 / 401))
+nothing # hide
+```
 
-The constructor `Material(kind, rho, eps_r, mu_r, T0, alpha, …)` takes the properties by
-position after the class, whereas [`material`](@ref) takes the same values as keywords, with
-the same defaults.
+Each property has a symbol, the name of its field, and a keyword in plain letters. A function
+returns the property by its name. The electrical properties are:
+
+| Property | Field | Keyword | Default | Function | Unit |
+| --- | --- | --- | --- | --- | --- |
+| electrical resistivity at the reference temperature | `ρ` | `rho` | none | [`resistivity`](@ref) | Ω·m |
+| relative permittivity | `εᵣ` | `eps_r` | 1 | [`permittivity`](@ref) | dimensionless |
+| relative permeability | `μᵣ` | `mu_r` | 1 | [`permeability`](@ref) | dimensionless |
+| reference temperature | `T₀` | `T0` | 20 | [`reference_temperature`](@ref) | °C |
+| temperature coefficient of the resistivity | `α` | `alpha` | 0 | [`temperature_coefficient`](@ref) | 1/K |
+| polarization loss tangent, apart from the conduction given by `ρ` | `tanδ` | `tan_delta` | 0 | [`loss_tangent`](@ref) | dimensionless |
+
+The thermal properties are:
+
+| Property | Field | Keyword | Function | Unit |
+| --- | --- | --- | --- | --- |
+| thermal resistivity | `ρ` | `rho` | [`resistivity`](@ref) | K·m/W |
+| heat capacity per unit volume | `c` | `c` | [`heat_capacity`](@ref) | J/(m³·K) |
+| emissivity | `ε` | `eps` | [`emissivity`](@ref) | dimensionless |
+| absorptivity of the solar radiation | `σ` | `sigma` | [`absorptivity`](@ref) | dimensionless |
+| kinematic viscosity | `ν` | `nu` | [`viscosity`](@ref) | m²/s |
+| coefficient of thermal expansion | `β` | `beta` | [`expansion`](@ref) | 1/K |
+
+A thermal property that is not given is `nothing`.
+
+These functions take a record and not the material, because a material has two resistivities.
+With the [resistivity relation](theory/conductors.md#Resistivity) of a formulation and a
+temperature, [`resistivity`](@ref) returns the electrical resistivity at that temperature:
+
+```@example material
+relation = CoaxialFormulation().resistivity
+(resistivity(copper.electric), resistivity(copper.thermal),
+    resistivity(relation, copper.electric, 90)) # [Ω·m], [K·m/W], [Ω·m]
+```
+
+The record of a material can be given to another, as in `thermal = copper.thermal`. The
+constructor `Material(kind, rho, eps_r, mu_r, T0, alpha)` takes the electrical properties by
+position after the class, whereas [`material`](@ref) takes them as keywords. Both have the
+defaults of the table and the keywords `tan_delta`, `rho_thermal` and `sigma_solar`. The last
+two are `rho` and `sigma` of the thermal properties.
 
 ## Shapes
 

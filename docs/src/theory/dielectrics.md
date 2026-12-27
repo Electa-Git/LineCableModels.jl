@@ -14,7 +14,8 @@ layers given on the [matrix formulation](matrix.md) page. The admittivity of an 
 follows the relation of `insulation_admittance`, and that of a semicon the relation of
 `semicon_admittance`, by the class of its material. The relation `:lossless`, the default of
 both slots, omits conduction and polarization loss. In the relation `:lossy`, they are
-included from the fields `rho` and `tan_delta` of the material.
+included from the electrical resistivity `ρ` and the loss tangent `tanδ` of the material, two
+fields of [`Electric`](@ref LineCableModels.Materials.Electric).
 
 ## Insulation impedance
 

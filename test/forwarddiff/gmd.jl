@@ -8,7 +8,7 @@
             Group(bar, Solid(:core_plating, offset(bar, 0.5e-3), copper)))
         design = build(CableDesign, "plated", plated,
             Solid(:core_insulation, offset(plated, 1e-3), polymer))
-        only(conductors(CableData(design))).material.mu_r
+        only(conductors(CableData(design))).material.electric.μᵣ
     end
     fine = (values[2] - values[3]) / (2h)
     partial = only(ForwardDiff.partials(values[1]))

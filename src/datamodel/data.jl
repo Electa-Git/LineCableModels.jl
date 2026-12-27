@@ -245,9 +245,10 @@ function CableData(inside::CableData{T}, terminal::Terminal{T}) where {T <: Real
         throw(ArgumentError(
             "the terminals :$(last(metal)) and :$name are in contact with no dielectric between them and cannot be two terminals. A dielectric between two terminals is a region of the design between them. Metal of one phase in contact is one terminal."))
     table = strands(terminal)
-    allequal(nominal(strand.material.T0) for strand in table) || throw(ArgumentError(
-        "the materials of the terminal :$name must share one reference temperature"))
-    allequal(nominal(strand.material.mu_r) for strand in table) ||
+    allequal(nominal(strand.material.electric.T₀) for strand in table) ||
+        throw(ArgumentError(
+            "the materials of the terminal :$name must share one reference temperature"))
+    allequal(nominal(strand.material.electric.μᵣ) for strand in table) ||
         @warn "the terminal :$name merges metals of different relative permeability into one region; the region keeps their shares of the direct current and leaves out the flux of the current of one metal in another"
     S = cross_section(terminal.part, inside.regions)::AbstractShape{T}
     circuit = equivalent_circuit(S, table)
@@ -291,7 +292,9 @@ function magnetic(data::CableData{T}) where {T <: Real}
     for member in data.members
         cable = magnetic(member)
         passed = !isempty(tubes) && !hasconductor(cable) &&
-                 all(tube -> tube.material.mu_r == first(tubes).material.mu_r, cable.tubes)
+                 all(
+                     tube -> tube.material.electric.μᵣ == first(tubes).material.electric.μᵣ,
+                     cable.tubes)
         passed ? append!(members, cable.members) : push!(members, cable)
     end
     return CableData{T}(id, regions, tubes, members)
