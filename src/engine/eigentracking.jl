@@ -323,7 +323,7 @@ function step!(state::Computation{<:Any, T}, mode::Integer, f::Real, media,
     k = state.k
     Z₀, Y₀ = regular!(state, f, media)
     eigenpairs = formulation.modes(Y₀ * Z₀, eigentracking.eigenpairs[],
-        C(im * (2 * π * f)))
+        C(im * (2T(π) * f)))
     start = predictor(state, previous[mode], eigenpairs, mode)
     found = start === nothing ? nothing : root!(state, start; rtol, max_evals)
     if options.trace
@@ -477,7 +477,7 @@ end
 
 function roots!(state::Computation{<:Any, T}, prescribed, f, media) where {T <: Real}
     (; formulation, roots, trace, options, eigentracking, k) = state
-    s = Complex{T}(im * (2 * π * f))
+    s = Complex{T}(im * (2T(π) * f))
     Z, Y = view(state.Z,:,:,k), view(state.Y,:,:,k)
     state(Z, Y, (; f, media, Γ = Complex{T}(Γx(prescribed, s)), κ = ()))
     A = Y * Z

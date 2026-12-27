@@ -57,7 +57,7 @@ function modal!(state::Computation{<:CoaxialFormulation, T}, M::AbstractMatrix,
     sample.f == state.f || stepfrequency!(state, sample.f, sample.media)
     (; formulation, buffers, input) = state
     (; Zin, Pin, Mg, bundle, kron) = buffers
-    s = Complex{T}(im * (2 * π * sample.f))
+    s = Complex{T}(im * (2T(π) * sample.f))
     w = sample.Γ^2
     formulas = (Tuple(formulation.earth_impedance)...,
         Tuple(formulation.earth_admittance)...)
@@ -550,7 +550,7 @@ function Computation(problem::LineParametersProblem{T}, input,
     basis = zeros(T, m, formulation.options.transposition ? m : 0)
     for (column, q) in enumerate(eachcol(basis))
         j = column ÷ 2
-        q .= (column > 1 && isodd(column) ? sin : cos).(2π * j .* (0:(m - 1)) ./ m)
+        q .= (column > 1 && isodd(column) ? sin : cos).(2T(π) * j .* (0:(m - 1)) ./ m)
         q ./= norm(q)
     end
     eigentracking = (; basis, eigenpairs = Ref{Eigen{C, C, Matrix{C}, Vector{C}}}(),

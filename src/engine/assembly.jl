@@ -72,9 +72,10 @@ by [`evaluate!`](@ref). At order 0 it is zero.
 - `Zin`, its entries in \\[Ω/m\\].
 """
 function impedance!(internal::InternalImpedance.Formula,
-        insulation::InsulationImpedance.Formula, Zin::AbstractMatrix, state)
+        insulation::InsulationImpedance.Formula, Zin::AbstractMatrix{Complex{T}},
+        state) where {T}
     (; buffers, input) = state
-    s = eltype(Zin)(im * (2 * π * state.f))
+    s = Complex{T}(im * (2T(π) * state.f))
     Zin .= (s * μ₀ * π) .* buffers.solenoid
     return assemble!(
         Zin, internal, insulation, input.magnetic, buffers.proximity.Z, state)
@@ -130,11 +131,11 @@ adds the image matrix of its interior.
 
 - `M`, in the unit of the quantity.
 """
-function assemble!(M::AbstractMatrix, conductor::F,
+function assemble!(M::AbstractMatrix{Complex{T}}, conductor::F,
         dielectric::Union{InsulationImpedance.Formula, Shunt.Formula}, cable::CableData,
-        proximity::Proximity, state) where {F}
+        proximity::Proximity, state) where {F, T}
     (; tubes, members) = cable
-    s = eltype(M)(im * (2 * π * state.f))
+    s = Complex{T}(im * (2T(π) * state.f))
     i = size(M, 1)
     for (; r_in, r_ex, material) in Iterators.reverse(tubes)
         ŷ, ẑ = admittivity(state, material), s * (μ₀ * material.mu_r)

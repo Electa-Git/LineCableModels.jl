@@ -524,11 +524,12 @@ the attenuation, the phase constant and the velocity of the modes.
 
 ### Numbers
 
-The type of a `Measurement` input is preserved through the data model and the engine.
-So is `BigFloat`, with the Bessel functions of `LineCableModelsArblibExt`. `ε₀`, `μ₀` and the
-factor `2π` of the angular frequency have their `Float64` values in every number type. The modes
-are computed in `Float64` alone, because `EigenWs` of FastLapackInterface has methods for the
-types of LAPACK only.
+The type of a `Measurement` input is preserved through the data model and the engine. So is
+`BigFloat`, with the Bessel functions of `LineCableModelsArblibExt`. A formula takes a
+mathematical constant in the number type `T` of the problem, as `2T(π)`, `sqrt(T(3))` or
+`2 // 3`, because Julia rounds `2π`, `sqrt(3)` and `2 / 3` to `Float64`. `ε₀` and `μ₀` have their
+`Float64` values in every number type. The modes are computed in `Float64` alone, because
+`EigenWs` of FastLapackInterface has methods for the types of LAPACK only.
 
 ## Extensions
 

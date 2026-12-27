@@ -105,7 +105,8 @@ function Λ(::Formula{:pettersson1999}, κ, r, D, D′)
 end
 
 # The diagonal takes D_ii = r_i and D′_ii = 2h_i.
-function (f::Formula{:pettersson1999})(::Val{:Z}, i, j, buffers, cables, sample, s)
+function (f::Formula{:pettersson1999})(
+        ::Val{:Z}, i, j, buffers, cables, sample, s::Complex{T}) where {T}
     Γ = sample.Γ
     ŷ = map(medium -> medium.ŷ, sample.media)
     (; κ) = sample
@@ -131,11 +132,12 @@ function (f::Formula{:pettersson1999})(::Val{:Z}, i, j, buffers, cables, sample,
             (c = -Γ^2, d = (Δŷ,), h = (H, 0)),
             (c = -Γ^2, n = a₂, d = (a₁, Δŷ), h = (h_j, 0), Δh = (h_i, 0))),
         section.method, section, buffers))
-    return s * μ₀ / (2π) * Λij + Z / π
+    return s * μ₀ / (2T(π)) * Λij + Z / π
 end
 
 # The diagonal takes D_ii = r_i and D′_ii = 2h_i.
-function (f::Formula{:pettersson1999})(::Val{:P}, i, j, buffers, cables, sample, s)
+function (f::Formula{:pettersson1999})(
+        ::Val{:P}, i, j, buffers, cables, sample, s::Complex{T}) where {T}
     ŷ = map(medium -> medium.ŷ, sample.media)
     (; κ) = sample
     h_i, h_j = cables[i].y, cables[j].y
@@ -153,5 +155,5 @@ function (f::Formula{:pettersson1999})(::Val{:P}, i, j, buffers, cables, sample,
         SommerfeldIntegral((κ[1], κ[2]), y,
             (c = ŷ[1], n = a₂, d = (a₁, Δŷ), h = (h_j, 0), Δh = (h_i, 0))),
         section.method, section, buffers))
-    return s / (2π * ŷ[1]) * (Λij - 2Θ)
+    return s / (2T(π) * ŷ[1]) * (Λij - 2Θ)
 end

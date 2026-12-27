@@ -51,7 +51,7 @@ end
 function admittivity(formulation::Union{CoaxialFormulation, FEM},
         material::Material{T, :conductor}, f, θ) where {T <: Real}
     return admittivity(formulation.resistivity(material, θ), material.eps_r,
-        Complex{T}(im * (2 * π * f)))
+        Complex{T}(im * (2T(π) * f)))
 end
 
 """
@@ -219,8 +219,12 @@ function (::Union{InsulationImpedance.Formula, Shunt.Formula})(
 end
 
 # The constant of a medium at the order `n`, by which a layer transforms its load: `z` above.
-(::InsulationImpedance.Formula)(n::Int, ŷ::Complex, ẑ::Complex, s::Complex) = ẑ / (2π * n)
-(::Shunt.Formula)(n::Int, ŷ::Complex, ẑ::Complex, s::Complex) = s / (2π * n * ŷ)
+function (::InsulationImpedance.Formula)(n::Int, ŷ::Complex, ẑ::Complex, s::Complex{T}) where {T}
+    return ẑ / (2T(π) * n)
+end
+function (::Shunt.Formula)(n::Int, ŷ::Complex, ẑ::Complex, s::Complex{T}) where {T}
+    return s / (2T(π) * n * ŷ)
+end
 
 """
 $(TYPEDEF)
@@ -327,7 +331,7 @@ function step!(state::Computation{<:CoaxialFormulation{Tuple{}}, T}) where {T <:
         (; f,
             media = formulation.equivalent_earth(
                 problem.earth, formulation.earth_properties, f),
-            Γ = Complex{T}(Γx(Γx(formulation), Complex{T}(im * (2 * π * f)))), κ = ()))
+            Γ = Complex{T}(Γx(Γx(formulation), Complex{T}(im * (2T(π) * f)))), κ = ()))
     if options.trace
         copyto!(view(trace.Zin,:,:,k), Zin)
         copyto!(view(trace.Pin,:,:,k), Pin)
@@ -400,7 +404,7 @@ function (state::Computation{<:CoaxialFormulation, T})(Z::AbstractMatrix{Complex
     (; media, Γ) = sample
     κ = sample.κ === () ? map(medium -> sqrt(medium.γ² - Γ^2), media) : sample.κ
     sample = merge(sample, (; κ))
-    s = Complex{T}(im * (2 * π * sample.f))
+    s = Complex{T}(im * (2T(π) * sample.f))
     (; cables, cable, metals, metal) = input
     evaluate!(formulation, buffers, cables, sample, s)
     metals === cables || evaluate!(formulation, buffers.metals, metals, sample, s)

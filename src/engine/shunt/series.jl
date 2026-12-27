@@ -72,5 +72,5 @@ defaults(::Type{Formula{:series}}) = (order = (default = 0, range = 0:typemax(In
 
 function (::Formula{:series})(
         r_in::T, r_ex::T, ŷ::Complex{T}, ẑ::Complex{T}, s::Complex{T}) where {T <: Real}
-    return iszero(r_in) ? zero(s) : s * log(r_ex / r_in) / (2π * ŷ)
+    return iszero(r_in) ? zero(s) : s * log(r_ex / r_in) / (2T(π) * ŷ)
 end

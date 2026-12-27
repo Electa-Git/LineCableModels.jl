@@ -163,7 +163,7 @@ function integrate(I::LogEnergyIntegral{<:Rectangular, <:Rectangular}, section, 
     w, h = I.A.w, I.A.h
     return -(log(hypot(w, h)) - w^2 / (12h^2) * log1p(h^2 / w^2) -
              h^2 / (12w^2) * log1p(w^2 / h^2) + 2w / (3h) * atan(h / w) +
-             2h / (3w) * atan(w / h) - 25 / 12)
+             2h / (3w) * atan(w / h) - 25 // 12)
 end
 
 """

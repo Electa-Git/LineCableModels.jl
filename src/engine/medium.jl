@@ -32,7 +32,7 @@ struct Medium{T <: Real}
     "Square of the propagation constant \\[1/m²\\]."
     γ²::Complex{T}
     function Medium{T}(rho::T, eps_r::T, mu_r::T, f::T) where {T <: Real}
-        s = Complex{T}(im * (2 * π * f))
+        s = Complex{T}(im * (2T(π) * f))
         ŷ = admittivity(rho, eps_r, s)
         ẑ = s * (μ₀ * mu_r)
         return new{T}(rho, eps_r, mu_r, ŷ, ẑ, ẑ * ŷ)

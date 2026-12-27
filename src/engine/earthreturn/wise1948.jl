@@ -67,7 +67,8 @@ function initialize_buffers(
 end
 
 # The diagonal takes y_ii = 0 and H_ii = 2h_i, and D_ii = 0 gives Λ_ii.
-function (f::Formula{:wise1948})(::Val{:P}, i, j, buffers, cables, sample, s)
+function (f::Formula{:wise1948})(
+        ::Val{:P}, i, j, buffers, cables, sample, s::Complex{T}) where {T}
     ε₁ = ε₀ * sample.media[1].eps_r
     ŷ₁ = sample.media[1].ŷ
     ŷ₂ = sample.media[2].ŷ
@@ -86,5 +87,5 @@ function (f::Formula{:wise1948})(::Val{:P}, i, j, buffers, cables, sample, s)
         SommerfeldIntegral(
             (zero(s), sqrt(κ₂² - κ₁²)), y, (c = ŷ₁, d = ((ŷ₂, ŷ₁),), h = (H, 0))),
         section.method, section, buffers))
-    return (Λ(f, zero(s), r_i, D, D′) + 2P̃) / (2π * ε₁)
+    return (Λ(f, zero(s), r_i, D, D′) + 2P̃) / (2T(π) * ε₁)
 end

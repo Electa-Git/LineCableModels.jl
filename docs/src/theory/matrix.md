@@ -176,8 +176,8 @@ CurrentModule = LineCableModels.Engine
 ```
 
 ```@docs
-impedance!(internal::InternalImpedance.Formula, insulation::InsulationImpedance.Formula, Zin::AbstractMatrix, state)
-assemble!(M::AbstractMatrix, conductor::F, dielectric::Union{InsulationImpedance.Formula, Shunt.Formula}, cable::CableData, proximity::Proximity, state) where {F}
+impedance!(internal::InternalImpedance.Formula, insulation::InsulationImpedance.Formula, Zin::AbstractMatrix{Complex{T}}, state) where {T}
+assemble!(M::AbstractMatrix{Complex{T}}, conductor::F, dielectric::Union{InsulationImpedance.Formula, Shunt.Formula}, cable::CableData, proximity::Proximity, state) where {F, T}
 Proximity
 evaluate!(proximity::Proximity)
 assemble!(proximity::Proximity, conductor::F, dielectric, cable::CableData, around::Complex, state) where {F}

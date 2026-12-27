@@ -29,7 +29,7 @@ function domain(input::NamedTuple, problem::LineParametersProblem{T}) where {T <
                     hypot(metals[i].x - metals[j].x, metals[i].y - metals[j].y))
         reach = (min(first(reach), D), max(last(reach), D))
     end
-    m = map(f -> nominal(sqrt(2π * f * μ₀ * deepest.mu_r / deepest.rho)),
+    m = map(f -> nominal(sqrt(2T(π) * f * μ₀ * deepest.mu_r / deepest.rho)),
         (first(frequencies), last(frequencies)))
     return (; domain(data)...,
         mD = isempty(buried) ? ClosedInterval(reach...) :

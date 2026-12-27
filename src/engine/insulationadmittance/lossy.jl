@@ -34,6 +34,6 @@ defaults(::Type{Formula{:lossy}}) = (;)
 function (::Formula{:lossy})(material::Material{T}, f::T) where {T <: Real}
     return complex(
         inv(material.rho) +
-        2π * f * ε₀ * material.eps_r * material.tan_delta,
-        2π * f * ε₀ * material.eps_r)
+        2T(π) * f * ε₀ * material.eps_r * material.tan_delta,
+        2T(π) * f * ε₀ * material.eps_r)
 end

@@ -101,7 +101,8 @@ end
 Λ(::Formula{:xue2018}, κ, r, D, D′) = besselk(0, κ * D) - besselk(0, κ * D′)
 
 # The diagonal takes y_ii = r_i, so that D_ii = r_i and D′_ii = hypot(r_i, 2h_i).
-function (f::Formula{:xue2018})(::Val{:Z}, i, j, buffers, cables, sample, s)
+function (f::Formula{:xue2018})(
+        ::Val{:Z}, i, j, buffers, cables, sample, s::Complex{T}) where {T}
     Γ = sample.Γ
     ŷ = map(medium -> medium.ŷ, sample.media)
     (; κ) = sample
@@ -124,12 +125,13 @@ function (f::Formula{:xue2018})(::Val{:Z}, i, j, buffers, cables, sample, s)
         SommerfeldIntegral(
             (κ[1], κ[2]), y, (c = ŷ[2] - ŷ[1], d = (a₂, (1, 1), Δŷ), h = (0, H))),
         section.method, section, buffers))
-    return s * μ₀ / (2π) *
+    return s * μ₀ / (2T(π)) *
            (Λ(f, κ[2], cables[i].radius, D, D′) + 2J - 2Γ^2 * M)
 end
 
 # The diagonal takes y_ii = r_i, so that D_ii = r_i and D′_ii = hypot(r_i, 2h_i).
-function (f::Formula{:xue2018})(::Val{:P}, i, j, buffers, cables, sample, s)
+function (f::Formula{:xue2018})(
+        ::Val{:P}, i, j, buffers, cables, sample, s::Complex{T}) where {T}
     ŷ = map(medium -> medium.ŷ, sample.media)
     (; κ) = sample
     h_i = abs(cables[i].y)
@@ -146,5 +148,5 @@ function (f::Formula{:xue2018})(::Val{:P}, i, j, buffers, cables, sample, s)
         SommerfeldIntegral(
             (κ[1], κ[2]), y, (c = ŷ[2], n = a₁, d = (a₂, Δŷ), h = (0, H))),
         section.method, section, buffers))
-    return s / (2π * ŷ[2]) * (Λ(f, κ[2], cables[i].radius, D, D′) + 2P̃)
+    return s / (2T(π) * ŷ[2]) * (Λ(f, κ[2], cables[i].radius, D, D′) + 2P̃)
 end

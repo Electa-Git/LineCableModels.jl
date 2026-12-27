@@ -41,7 +41,7 @@ defaults(::Type{Formula{:ametani1980}}) = (order = (default = 0, range = 0:typem
 
 function (::Formula{:ametani1980})(
         r_in::T, r_ex::T, ŷ::Complex{T}, ẑ::Complex{T}, s::Complex{T}) where {T <: Real}
-    factor = ẑ / 2π
+    factor = ẑ / 2T(π)
     iszero(r_in) && return zero(factor)
     return factor * log(r_ex / r_in)
 end

@@ -293,11 +293,13 @@ The rounding errors of a computation in `Float64` are then absent. They are larg
 the entry, in the mutual impedances of screened cables at high frequency, which are small against
 the self impedances.
 
-The constants, such as the permeability of vacuum and the factor `2π`, have their `Float64`
-values, and a result agrees with the exact value of the formulas to about 16 digits. The
-integrals of the earth return are computed to the tolerance `rtol` of the formula, as in
-`:martins2026 => (integral = (rtol = 1.0e-16,),)`. A formulation with a formula in the slot
-`modes` throws a `MethodError`, and the finite-element backend computes in `Float64`.
+A number of the problem given in `Float64`, such as the radius `10.0e-3` above, is converted
+with its `Float64` value. The permittivity `ε₀` and the permeability `μ₀` of vacuum are
+`Float64` constants. The integrals of the earth return are computed to the tolerance `rtol` of
+the formula, as in `:martins2026 => (integral = (rtol = 1.0e-16,),)` in both `earth_impedance`
+and `earth_admittance`. A geometric mean distance without a closed form, such as that of a
+sector, is integrated by a Gauss rule with `Float64` nodes. A formulation with a formula in the
+slot `modes` throws a `MethodError`, and the finite-element backend computes in `Float64`.
 
 ```@docs
 Main.ArblibExt

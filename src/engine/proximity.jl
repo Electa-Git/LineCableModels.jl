@@ -182,9 +182,10 @@ With the shunt as `dielectric`, the constants are potential coefficients \\[m/F\
 currents are charges. A dielectric transforms the load as a line, and a conductor by its surface
 terms.
 """
-function across(n::Int, conductor::F, dielectric, state, tubes, z::Complex, far::Complex,
-        outward::Bool) where {F}
-    s = typeof(z)(im * (2 * π * state.f))
+function across(
+        n::Int, conductor::F, dielectric, state, tubes, z::Complex{T}, far::Complex,
+        outward::Bool) where {F, T}
+    s = Complex{T}(im * (2T(π) * state.f))
     Z, J = far / n, one(z)
     for (; r_in, r_ex, material) in tubes
         ŷ, ẑ = admittivity(state, material), s * (μ₀ * material.mu_r)
@@ -234,11 +235,11 @@ by the ground surface and by the other cables is left out above order 0. The fie
 member with metal is left out too, and the interior of that member is computed by itself.
 """
 function assemble!(proximity::Proximity, conductor::F, dielectric, cable::CableData,
-        around::Complex, state) where {F}
+        around::Complex{S}, state) where {F, S}
     (; R, t, x) = proximity
     isempty(R) && return proximity
     (; tubes, members) = cable
-    s = typeof(around)(im * (2 * π * state.f))
+    s = Complex{S}(im * (2S(π) * state.f))
     filler = first(tubes).material
     z = dielectric(1, admittivity(state, filler), s * (μ₀ * filler.mu_r), s)
     x .= z .* t

@@ -86,7 +86,8 @@ end
 # A pair in the earth takes the Green function of (20b), and the diagonal takes y_ii = 0,
 # H_ii = 2h_i and D_ii = r_i. A pair across the interface takes that of (19a) and (20a),
 # with H = h_a + h_g.
-function (f::Formula{:pollaczek1926})(::Val{:Z}, i, j, buffers, cables, sample, s)
+function (f::Formula{:pollaczek1926})(
+        ::Val{:Z}, i, j, buffers, cables, sample, s::Complex{T}) where {T}
     h_i = abs(cables[i].y)
     h_j = abs(cables[j].y)
     y = abs(cables[i].x - cables[j].x)
@@ -100,7 +101,7 @@ function (f::Formula{:pollaczek1926})(::Val{:Z}, i, j, buffers, cables, sample, 
         J = first(integrate(
             SommerfeldIntegral((zero(s), sqrt(γ²)), y, (d = ((1, 1),), h = (0, H))),
             section.method, section, buffers))
-        return s * μ₀ / (2π) * (Λ(f, sqrt(γ²), cables[i].radius, D, D′) + 2J)
+        return s * μ₀ / (2T(π)) * (Λ(f, sqrt(γ²), cables[i].radius, D, D′) + 2J)
     else
         h_a = max(cables[i].y, cables[j].y)
         h_g = -min(cables[i].y, cables[j].y)
@@ -109,6 +110,6 @@ function (f::Formula{:pollaczek1926})(::Val{:Z}, i, j, buffers, cables, sample, 
             SommerfeldIntegral(
                 (zero(s), sqrt(γ²)), y, (d = ((1, 1),), h = (h_a, h_g))),
             section.method, section, buffers))
-        return s * μ₀ / (2π) * 2J
+        return s * μ₀ / (2T(π)) * 2J
     end
 end

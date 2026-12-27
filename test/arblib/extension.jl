@@ -43,4 +43,58 @@ using SpecialFunctions: besselix, besselkx, besseljx, besselk
             for k in axes(b, 3))
         end
     end
+
+    # Julia rounds 2π, sqrt(3) and 2 / 3 to Float64 before they meet a BigFloat. The results
+    # then had 16 digits.
+    @testset "the constants have the precision of the problem" begin
+        copper = Material(:conductor, 1.7241e-8, 1.0, 1.0, 20.0, 0.00393)
+        f, ω, rtol = 50, 100big(π), 64eps(BigFloat)
+        core = Terminal(:core, Solid(:core_metal, Circular(big"10.0e-3"), copper))
+        polymer = insulation(core, Material(:insulator, Inf, 2.3); t = big"5.0e-3", tag = :main)
+        screen = Terminal(:screen, sheath(polymer, copper; t = big"1.0e-3", tag = :tube))
+        cable = build(CableDesign, "cable", core, polymer, screen)
+        system = build(CableSystem, [cable], [Placement(0.0, -1.0)];
+            connections = [[:core => 1, :screen => 0]], id = "cable", line_length = 1.0)
+        problem = LineParametersProblem(system, homogeneous(rho = 100.0); frequencies = [f])
+        C = 2big(π) * LineCableModels.ε₀ * big(2.3) / log(big"1.5")
+        @test only(compute(problem, CoaxialFormulation()).Y) ≈ im * ω * C rtol = rtol
+
+        # Two wires 1 m apart and 1 m above the ground, with the complex depth of Gary.
+        wire = build(CableDesign, "wire", core)
+        system = build(
+            CableSystem, [wire, wire], [Placement(0.0, 1.0), Placement(1.0, 1.0)];
+            connections = [[:core => 1], [:core => 2]], id = "wires", line_length = 1.0)
+        problem = LineParametersProblem(system, homogeneous(rho = 100.0); frequencies = [f])
+        Z = compute(problem, CoaxialFormulation(earth_impedance = :gary1976)).Z
+        p = sqrt(100 / (im * ω * LineCableModels.μ₀))
+        @test Z[1, 2, 1] ≈
+              im * ω * LineCableModels.μ₀ / 2big(π) * log(sqrt(1 + (2 + 2p)^2)) rtol = rtol
+
+        # The same wires in the earth by Wedepohl, and one above and one below by Lucca.
+        for (id, y₁, y₂) in ((:wedepohl1973, -1.0, -1.0), (:lucca1994, 1.0, -1.0))
+            system = build(
+                CableSystem, [wire, wire], [Placement(0.0, y₁), Placement(1.0, y₂)];
+                connections = [[:core => 1], [:core => 2]], id = "wires", line_length = 1.0)
+            problem = LineParametersProblem(
+                system, homogeneous(rho = 100.0); frequencies = [f])
+            formula = id == :lucca1994 ? (@mixed :lucca1994) : id
+            Z = compute(problem, CoaxialFormulation(earth_impedance = formula)).Z
+            H = 2 + 2p
+            term = id == :lucca1994 ?
+                   log(sqrt(H^2 + 1) / sqrt(big(5))) -
+                   2 * (p / (H^2 + 1))^3 * H * (H^2 - 3) / 3 :
+                   -log(exp(big(MathConstants.γ)) / 2p) + 1 // 2 - 4 / 3p
+            @test Z[1, 2, 1] ≈ im * ω * LineCableModels.μ₀ / 2big(π) * term rtol = rtol
+        end
+
+        # The sides of a trefoil, the angles of three cores, and the mean distance of a square.
+        a, b, c = trefoil(wire; spacing = big"0.1")
+        @test all(≈(big"0.1"; rtol), (hypot(p.x - q.x, p.y - q.y)
+        for (p, q) in ((a, b), (b, c), (c, a))))
+        a, b, c = (core.part.shape.at for core in cores((core, core, core); r = big"0.1"))
+        @test hypot(b.x - c.x, b.y - c.y) ≈ big"0.1" * sqrt(big(3)) rtol = rtol
+        square = LineCableModels.Rectangular(big"0.1", big"0.1", Placement(big(0.0), big(0.0)))
+        @test LineCableModels.BaseGeometry.gmd(square, square) ≈
+              big"0.1" * exp((log(big(2)) + big(π)) / 3 - 25 // 12) rtol = rtol
+    end
 end

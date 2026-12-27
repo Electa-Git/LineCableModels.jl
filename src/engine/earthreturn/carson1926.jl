@@ -75,7 +75,8 @@ function initialize_buffers(
 end
 
 # The diagonal takes y_ii = 0 and H_ii = 2h_i, and D_ii = 0 gives Λ_ii.
-function (f::Formula{:carson1926})(::Val{:Z}, i, j, buffers, cables, sample, s)
+function (f::Formula{:carson1926})(
+        ::Val{:Z}, i, j, buffers, cables, sample, s::Complex{T}) where {T}
     r_i = cables[i].radius
     h_i = abs(cables[i].y)
     h_j = abs(cables[j].y)
@@ -89,5 +90,5 @@ function (f::Formula{:carson1926})(::Val{:Z}, i, j, buffers, cables, sample, s)
     J = first(integrate(
         SommerfeldIntegral((zero(s), sqrt(γ²)), y, (d = ((1, 1),), h = (H, 0))),
         section.method, section, buffers))
-    return s * μ₀ / (2π) * (Λ(f, zero(s), r_i, D, D′) + 2J)
+    return s * μ₀ / (2T(π)) * (Λ(f, zero(s), r_i, D, D′) + 2J)
 end

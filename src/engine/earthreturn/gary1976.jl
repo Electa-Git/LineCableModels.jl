@@ -49,7 +49,8 @@ function validate(formula::Formula{:gary1976}, t::Int, s::Int)
 end
 
 # The diagonal takes y_ii = 0 and H_ii = 2h_i, so that D_ii = 0 gives Λ_ii.
-function (f::Formula{:gary1976})(::Val{:Z}, i, j, buffers, cables, sample, s)
+function (f::Formula{:gary1976})(
+        ::Val{:Z}, i, j, buffers, cables, sample, s::Complex{T}) where {T}
     r_i = cables[i].radius
     h_i = abs(cables[i].y)
     h_j = abs(cables[j].y)
@@ -59,5 +60,5 @@ function (f::Formula{:gary1976})(::Val{:Z}, i, j, buffers, cables, sample, s)
     D′ = hypot(y, H)
     σ₂ = inv(sample.media[2].rho)
     p = inv(sqrt(s * μ₀ * σ₂))
-    return s * μ₀ / (2π) * (Λ(f, zero(s), r_i, D, D′) + log(sqrt(y^2 + (H + 2p)^2) / D′))
+    return s * μ₀ / (2T(π)) * (Λ(f, zero(s), r_i, D, D′) + log(sqrt(y^2 + (H + 2p)^2) / D′))
 end

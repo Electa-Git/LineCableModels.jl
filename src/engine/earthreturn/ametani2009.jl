@@ -44,7 +44,8 @@ function validate(formula::Formula{:ametani2009}, t::Int, s::Int)
     return formula
 end
 
-function (f::Formula{:ametani2009})(::Val{:Z}, i, j, buffers, cables, sample, s)
+function (f::Formula{:ametani2009})(
+        ::Val{:Z}, i, j, buffers, cables, sample, s::Complex{T}) where {T}
     h_a = max(cables[i].y, cables[j].y)
     h_g = -min(cables[i].y, cables[j].y)
     y = abs(cables[i].x - cables[j].x)
@@ -52,5 +53,5 @@ function (f::Formula{:ametani2009})(::Val{:Z}, i, j, buffers, cables, sample, s)
     p = inv(m)
     S = sqrt((h_a + h_g + 2p)^2 + y^2)
     D = hypot(h_a + h_g, y)
-    return s * μ₀ / (2π) * exp(-h_g / p) * log(S / D)
+    return s * μ₀ / (2T(π)) * exp(-h_g / p) * log(S / D)
 end

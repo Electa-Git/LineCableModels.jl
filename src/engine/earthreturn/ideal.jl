@@ -37,10 +37,11 @@ domain(::Formula{:ideal}) = (;)
 validate(formula::Formula{:ideal}, ::typeof(potential!)) = formula
 validate(formula::Formula{:ideal}, ::Int, ::Int) = formula
 
-function (f::Formula{:ideal})(::Val{:P}, i, j, buffers, cables, sample, s)
+function (f::Formula{:ideal})(
+        ::Val{:P}, i, j, buffers, cables, sample, s::Complex{T}) where {T}
     ε₁ = ε₀ * sample.media[1].eps_r
     cables[i].earth_layer == 1 && cables[j].earth_layer == 1 || return zero(complex(ε₁))
     D = hypot(cables[i].x - cables[j].x, cables[i].y - cables[j].y)
     D′ = hypot(cables[i].x - cables[j].x, cables[i].y + cables[j].y)
-    return Λ(f, zero(s), cables[i].radius, D, D′) / (2π * ε₁)
+    return Λ(f, zero(s), cables[i].radius, D, D′) / (2T(π) * ε₁)
 end

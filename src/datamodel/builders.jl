@@ -644,7 +644,9 @@ angle.
 - A vector of the cores, each at its place. They are the components of a [`duct`](@ref).
 """
 function cores(members::Union{Tuple, AbstractVector}; r::Real, start_angle::Real = 0)
-    angles = start_angle .+ 2π .* (0:(length(members) - 1)) ./ length(members)
+    T = float(mapreduce(eltype, promote_type, members;
+        init = promote_type(typeof(r), typeof(start_angle))))
+    angles = start_angle .+ 2T(π) .* (0:(length(members) - 1)) ./ length(members)
     return [resolve(Placement(r * cos(φ), r * sin(φ), φ), member)
             for (member, φ) in zip(members, angles)]
 end
@@ -745,7 +747,9 @@ function trefoil(design::CableDesign{T}; spacing::Real, at::Placement = Placemen
     spacing + tolerance(radius) >= 2radius || throw(DomainError(spacing,
         "a trefoil of the cable $(design.id) takes a spacing of at least its outer " *
         "diameter, $(2radius) m"))
-    course = placements(CircularPattern(3; r = spacing / sqrt(3), start_angle = T(π) / 2),
+    S = promote_type(T, typeof(spacing))
+    course = placements(
+        CircularPattern(3; r = spacing / sqrt(S(3)), start_angle = S(π) / 2),
         Circular(radius))
     return [at * Placement(member.x, member.y) for member in course]
 end

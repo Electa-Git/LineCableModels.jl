@@ -46,7 +46,8 @@ function validate(formula::Formula{:wedepohl1973}, t::Int, s::Int)
 end
 
 # The diagonal takes D_ii = r_i and H_ii = 2h_i.
-function (f::Formula{:wedepohl1973})(::Val{:Z}, i, j, buffers, cables, sample, s)
+function (f::Formula{:wedepohl1973})(
+        ::Val{:Z}, i, j, buffers, cables, sample, s::Complex{T}) where {T}
     h_i = abs(cables[i].y)
     h_j = abs(cables[j].y)
     y = abs(cables[i].x - cables[j].x)
@@ -54,6 +55,6 @@ function (f::Formula{:wedepohl1973})(::Val{:Z}, i, j, buffers, cables, sample, s
     D = i == j ? cables[i].radius : hypot(y, h_i - h_j)
     μ₂ = μ₀ * sample.media[2].mu_r
     m = sqrt(s * μ₂ / sample.media[2].rho)
-    return s * μ₂ / (2π) *
-           (-log(exp(MathConstants.γ) * m * D / 2) + 1 / 2 - 2m * H / 3)
+    return s * μ₂ / (2T(π)) *
+           (-log(exp(T(MathConstants.γ)) * m * D / 2) + 1 / 2 - 2m * H / 3)
 end

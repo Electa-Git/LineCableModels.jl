@@ -161,7 +161,7 @@ function (::Formula{:schelkunoff1934})(
     if iszero(nominal(r_in))
         numerator = besselix(0, w_ex)
         denominator = besselix(1, w_ex)
-        outer = (ẑ / 2π) * (1 / w_ex) * (numerator / denominator)
+        outer = (ẑ / 2T(π)) * (1 / w_ex) * (numerator / denominator)
         return (inner = zero(outer), outer, transfer = zero(outer))
     end
 
@@ -179,13 +179,13 @@ function (::Formula{:schelkunoff1934})(
     k1_ex = besselkx(1, w_ex)
     numerator = k0_in * i1_ex + sc * i0_in * k1_ex
     denominator = k1_in * i1_ex - sc * i1_in * k1_ex
-    inner = (ẑ / 2π) * (1 / w_in) * (numerator / denominator)
+    inner = (ẑ / 2T(π)) * (1 / w_in) * (numerator / denominator)
     numerator = i0_ex * k1_in + sc * k0_ex * i1_in
     denominator = i1_ex * k1_in - sc * k1_ex * i1_in
-    outer = (ẑ / 2π) * (1 / w_ex) * (numerator / denominator)
+    outer = (ẑ / 2T(π)) * (1 / w_ex) * (numerator / denominator)
     numerator = one(sc_ex) / sc_ex
     denominator = i1_ex * k1_in - sc * i1_in * k1_ex
-    transfer = (1 / (2π * r_in * r_ex * ŷ)) * (numerator / denominator)
+    transfer = (1 / (2T(π) * r_in * r_ex * ŷ)) * (numerator / denominator)
     return (; inner, outer, transfer)
 end
 
@@ -202,7 +202,7 @@ function (f::Formula{:schelkunoff1934})(
         α_ex = 2k + w_ex^2 / α_ex
     end
     if iszero(nominal(r_in))
-        outer = (ẑ / 2π) / (α_ex - n)
+        outer = (ẑ / 2T(π)) / (α_ex - n)
         return (inner = zero(outer), outer, transfer = zero(outer))
     end
     λ = besselix(0, w_in) * besselkx(0, w_ex) / (besselix(0, w_ex) * besselkx(0, w_in)) *
@@ -222,8 +222,8 @@ function (f::Formula{:schelkunoff1934})(
         Π *= w_ex * w_in / (αk_ex * β_in)
     end
     Δ = (β_in + n) * (α_ex - n) - λ * (α_in - n) * (β_ex + n)
-    inner = (ẑ / 2π) * ((α_ex - n) + λ * (β_ex + n)) / Δ
-    outer = (ẑ / 2π) * ((β_in + n) + λ * (α_in - n)) / Δ
-    transfer = (ẑ / 2π) * exp(w_in - abs(real(w_ex))) / (Π * Δ)
+    inner = (ẑ / 2T(π)) * ((α_ex - n) + λ * (β_ex + n)) / Δ
+    outer = (ẑ / 2T(π)) * ((β_in + n) + λ * (α_in - n)) / Δ
+    transfer = (ẑ / 2T(π)) * exp(w_in - abs(real(w_ex))) / (Π * Δ)
     return (; inner, outer, transfer)
 end

@@ -113,7 +113,8 @@ function Λ(::Formula{:papadopoulos2010}, κ, r, D, D′)
 end
 
 # The diagonal takes y_ii = r_i, so that D_ii = r_i and D′_ii = hypot(r_i, 2h_i).
-function (f::Formula{:papadopoulos2010})(::Val{:Z}, i, j, buffers, cables, sample, s)
+function (f::Formula{:papadopoulos2010})(
+        ::Val{:Z}, i, j, buffers, cables, sample, s::Complex{T}) where {T}
     κ₁, κ₂ = κ(f, sample.media, s)
     μ₂ = μ₀ * sample.media[2].mu_r
     h_i = abs(cables[i].y)
@@ -128,11 +129,12 @@ function (f::Formula{:papadopoulos2010})(::Val{:Z}, i, j, buffers, cables, sampl
         SommerfeldIntegral(
             (κ₁, κ₂), y, (c = μ₀, d = ((μ₂, μ₀),), h = (0, H))),
         section.method, section, buffers))
-    return s * μ₂ / (2π) * (Λ(f, κ₂, cables[i].radius, D, D′) + 2J)
+    return s * μ₂ / (2T(π)) * (Λ(f, κ₂, cables[i].radius, D, D′) + 2J)
 end
 
 # The diagonal takes y_ii = r_i, so that D_ii = r_i and D′_ii = hypot(r_i, 2h_i).
-function (f::Formula{:papadopoulos2010})(::Val{:P}, i, j, buffers, cables, sample, s)
+function (f::Formula{:papadopoulos2010})(
+        ::Val{:P}, i, j, buffers, cables, sample, s::Complex{T}) where {T}
     κ₁, κ₂ = κ(f, sample.media, s)
     γ² = map(medium -> medium.γ², sample.media)
     μ₂ = μ₀ * sample.media[2].mu_r
@@ -150,5 +152,5 @@ function (f::Formula{:papadopoulos2010})(::Val{:P}, i, j, buffers, cables, sampl
             (c = μ₀ * γ²[2], n = (μ₀, μ₂),
                 d = ((μ₂, μ₀), (γ²[2] * μ₀, γ²[1] * μ₂)), h = (0, H))),
         section.method, section, buffers))
-    return s / (2π * ŷ₂) * (Λ(f, κ₂, cables[i].radius, D, D′) + 2P̃)
+    return s / (2T(π) * ŷ₂) * (Λ(f, κ₂, cables[i].radius, D, D′) + 2P̃)
 end

@@ -62,15 +62,15 @@ function (::Formula{:wedepohl1973})(
     ρ = inv(ŷ)
     m = sqrt(ẑ * ŷ)
     if iszero(r_in)
-        outer = (ρ * m / (2π * r_ex)) * coth(0.777 * m * r_ex) +
+        outer = (ρ * m / (2T(π) * r_ex)) * coth(0.777 * m * r_ex) +
                 0.356 * ρ / (π * r_ex^2)
         return (inner = zero(outer), outer, transfer = zero(outer))
     end
     Δ = r_ex - r_in
-    inner = (ρ * m / (2π * r_in)) * coth(m * Δ) -
-            ρ / (2π * r_in * (r_in + r_ex))
-    outer = (ρ * m / (2π * r_ex)) * coth(m * Δ) +
-            ρ / (2π * r_ex * (r_in + r_ex))
+    inner = (ρ * m / (2T(π) * r_in)) * coth(m * Δ) -
+            ρ / (2T(π) * r_in * (r_in + r_ex))
+    outer = (ρ * m / (2T(π) * r_ex)) * coth(m * Δ) +
+            ρ / (2T(π) * r_ex * (r_in + r_ex))
     transfer = (ρ * m / (π * (r_in + r_ex))) * csch(m * Δ)
     return (; inner, outer, transfer)
 end
