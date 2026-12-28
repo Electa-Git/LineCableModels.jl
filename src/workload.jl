@@ -10,7 +10,7 @@
     xlpe = Material(:insulator; electric = (; rho = 1.97e14, eps_r = 2.5))
     pvc = Material(:insulator; electric = (; rho = Inf, eps_r = 8.0))
     air = Material(:insulator; electric = (; rho = Inf))
-    earth = homogeneous(rho = 100.0)
+    earth = homogeneous(electric = (; rho = 100.0))
     @compile_workload begin
         cables = Pair{<:CableDesign, Vector{Pair{Symbol, Int}}}[]
         # A bare wire, then the wire with its insulation.

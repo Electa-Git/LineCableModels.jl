@@ -515,11 +515,24 @@ circuits.terminals
 ## Earth model
 
 An [`EarthModel`](@ref) consists of a semi-infinite air layer above the layers of the earth.
-Each layer is an [`EarthLayer`](@ref) with its resistivity, relative permittivity and
-relative permeability. The last earth layer is semi-infinite, and each layer above it has a
-finite thickness. The function [`homogeneous`](@ref) builds the model of an air layer, with relative permittivity
-and permeability equal to 1, above a homogeneous earth. The macro [`@layers`](@ref) builds a
-model from the layers of its block, from the top down.
+Each layer is an [`EarthLayer`](@ref). It contains its electrical and its thermal properties in
+the fields `electric` and `thermal`, as a [`Material`](@ref) does, and its thickness in the
+field `thickness`. The last earth layer is semi-infinite, and each layer above it has a
+finite thickness. The function [`homogeneous`](@ref) builds the model of an air layer, with
+relative permittivity and permeability equal to 1, above a homogeneous earth:
+
+```@example material
+soil = homogeneous(electric = (; rho = 100, eps_r = 10), thermal = (; rho = 1.0))
+layer = last(soil.layers)
+(resistivity(layer.electric), resistivity(layer.thermal), layer.thickness) # [Ω·m], [K·m/W], [m]
+```
+
+The macro [`@layers`](@ref) builds a model from the layers of its block, from the top down. The
+calls `EarthLayer(rho, eps_r, mu_r, thickness)` and `homogeneous(; rho, eps_r, mu_r)` take the
+electrical properties alone. In the first one, a layer without `thickness` is semi-infinite.
+
+The computation of the line parameters reads the electrical resistivity, the relative
+permittivity and the relative permeability of a layer, and none of its other properties.
 
 ## Interface between air and earth
 

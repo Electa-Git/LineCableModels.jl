@@ -55,7 +55,7 @@ using SpecialFunctions: besselk
         buffers = Engine.initialize_buffers(formulation, low, input)
         f = only(low.frequencies)
         s = im * (2π * f)
-        media = map(layer -> Engine.Medium(layer.rho, 0.0, layer.mu_r, f), low.earth.layers)
+        media = map(l -> Engine.Medium(l.electric.ρ, 0.0, l.electric.μᵣ, f), low.earth.layers)
         sample = (; f, media, Γ = zero(s), κ = map(medium -> sqrt(medium.γ²), media))
         Z = formulation.earth_impedance.mixed(Val(:Z), 1, 2, buffers, cables, sample, s)
         Z₀ = classical.earth_impedance.mixed(Val(:Z), 1, 2, buffers, cables, sample, s)

@@ -53,8 +53,8 @@ function (f::Formula{:wedepohl1973})(
     y = abs(cables[i].x - cables[j].x)
     H = h_i + h_j
     D = i == j ? cables[i].radius : hypot(y, h_i - h_j)
-    μ₂ = μ₀ * sample.media[2].mu_r
-    m = sqrt(s * μ₂ / sample.media[2].rho)
+    μ₂ = μ₀ * sample.media[2].μᵣ
+    m = sqrt(s * μ₂ / sample.media[2].ρ)
     return s * μ₂ / (2T(π)) *
            (-log(exp(T(MathConstants.γ)) * m * D / 2) + 1 / 2 - 2m * H / 3)
 end

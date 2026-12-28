@@ -45,15 +45,14 @@ end
     for problem in (reference, wet)
         result = @inferred compute(problem, formulation; trace = true)
         @test result isa Engine.LineParameters
+        air, soil = map(layer -> layer.electric, problem.earth.layers)
         for (k, frequency) in enumerate(problem.frequencies)
             s = im * (2π * frequency)
-            ε₁ = ε₀ * problem.earth.layers[1].eps_r
+            ε₁ = ε₀ * air.εᵣ
             ŷ₁ = s * ε₁
-            ŷ₂ = inv(problem.earth.layers[2].rho) + s * ε₀ * problem.earth.layers[2].eps_r
+            ŷ₂ = inv(soil.ρ) + s * ε₀ * soil.εᵣ
             a = ŷ₂ / ŷ₁
-            β² = s * μ₀ *
-                 (inv(problem.earth.layers[2].rho) +
-                  s * ε₀ * (problem.earth.layers[2].eps_r - problem.earth.layers[1].eps_r))
+            β² = s * μ₀ * (inv(soil.ρ) + s * ε₀ * (soil.εᵣ - air.εᵣ))
             for i in 1:n, j in 1:n
 
                 h_i = abs(cables[i].y)

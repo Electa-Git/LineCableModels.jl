@@ -269,7 +269,8 @@ end
             @test Engine.admittivity(rho, eps_r, s) === inv(rho) + s * (Engine.ε₀ * eps_r)
         end
         layer = EarthLayer(100.0, 10.0, 1.0, 5.0)
-        @test Engine.admittivity(layer, s) === Engine.admittivity(layer.rho, layer.eps_r, s)
+        @test Engine.admittivity(layer, s) ===
+              Engine.admittivity(layer.electric.ρ, layer.electric.εᵣ, s)
         for formulation in (CoaxialFormulation(), FEM())
             ρ = formulation.resistivity(copper.electric, 70.0)
             for f in (0.0, 50.0, 1.0e6)

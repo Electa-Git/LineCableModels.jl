@@ -48,7 +48,7 @@ end
             @test (@inferred compute(reference, formulation)) isa Engine.LineParameters
             for (k, frequency) in enumerate(reference.frequencies)
                 s = im * (2π * frequency)
-                γ² = s * μ₀ / reference.earth.layers[2].rho
+                γ² = s * μ₀ / reference.earth.layers[2].electric.ρ
                 γ = sqrt(γ²)
                 for i in 1:n, j in 1:n
 
@@ -93,7 +93,7 @@ end
     @test (@inferred compute(reference, classical)) isa Engine.LineParameters
     for (k, frequency) in enumerate(reference.frequencies)
         s = im * (2π * frequency)
-        γ² = s * μ₀ / reference.earth.layers[2].rho
+        γ² = s * μ₀ / reference.earth.layers[2].electric.ρ
         target[1, 2, k] = target[2, 1, k] = s * μ₀ / π *
                                             pollaczek_mixed(1.0, 1.0, 1.0, γ²)
     end

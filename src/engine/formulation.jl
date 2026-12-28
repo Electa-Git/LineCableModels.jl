@@ -529,7 +529,7 @@ function domain(problem::LineParametersProblem{T},
     materials = (region.material for design in system.designs for region in regions(design))
     return (
         frequencies = ClosedInterval(nominal(first(frequencies)), nominal(last(frequencies))),
-        mu_r_earth = ClosedInterval(extrema(layer -> nominal(layer.mu_r), Base.tail(earth.layers))...),
+        mu_r_earth = ClosedInterval(extrema(layer -> nominal(layer.electric.μᵣ), Base.tail(earth.layers))...),
         Δθ = ClosedInterval(extrema(N[nominal(abs(temperature - material.electric.T₀))
                                       for material in materials
                                       if material isa Material{eltype(system), :conductor}])...))

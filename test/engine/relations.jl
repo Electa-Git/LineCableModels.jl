@@ -53,7 +53,17 @@
     @testset "the constant properties of the earth" begin
         layer = last(homogeneous(rho = 100, eps_r = 10, mu_r = 2).layers)
         relation = Engine.EarthProperties.Formula(Val(:constant))
-        @test relation(layer, 50.0) == layer
+        @test relation(layer.electric, 50.0) == layer.electric
+    end
+
+    # The other properties of the layer are those that the user entered.
+    @testset "a soil relation gives a new resistivity and relative permittivity alone" begin
+        soil = LineCableModels.Electric(;
+            rho = 100, eps_r = 10, mu_r = 2, T0 = 15, alpha = 0.02, tan_delta = 0.1)
+        for id in Engine.EarthProperties.FORMULAS
+            described = Engine.EarthProperties.Formula(Val(id))(soil, 1.0e6)
+            @test all(k -> getfield(described, k) === getfield(soil, k), 3:6)
+        end
     end
 
     @testset "the deepest layer of a stack" begin
@@ -67,17 +77,17 @@
     @testset "a computed medium takes any resistivity but NaN" begin
         @test Engine.Medium(-393, 333 // 2, 1, 50) ===
               Engine.Medium{Float64}(-393.0, 166.5, 1.0, 50.0)
-        @test Engine.Medium(Inf, 1.0, 1.0, 50.0).rho == Inf
-        @test Engine.Medium(52.4, -300334.5, 1.0, 50.0).eps_r == -300334.5
-        @test_throws "Medium.rho must not be NaN" Engine.Medium(
+        @test Engine.Medium(Inf, 1.0, 1.0, 50.0).ρ == Inf
+        @test Engine.Medium(52.4, -300334.5, 1.0, 50.0).εᵣ == -300334.5
+        @test_throws "Medium.ρ must not be NaN" Engine.Medium(
             NaN, 1.0, 1.0, 50.0)
-        @test_throws "Medium.eps_r must be finite" Engine.Medium(
+        @test_throws "Medium.εᵣ must be finite" Engine.Medium(
             100.0, Inf, 1.0, 50.0)
-        @test_throws "Medium.eps_r must be finite" Engine.Medium(
+        @test_throws "Medium.εᵣ must be finite" Engine.Medium(
             100.0, NaN, 1.0, 50.0)
-        @test_throws "Medium.mu_r must be positive and finite" Engine.Medium(
+        @test_throws "Medium.μᵣ must be positive and finite" Engine.Medium(
             100.0, 1.0, 0.0, 50.0)
-        @test_throws "Medium.mu_r must be positive and finite" Engine.Medium(
+        @test_throws "Medium.μᵣ must be positive and finite" Engine.Medium(
             100.0, 1.0, Inf, 50.0)
     end
 
@@ -293,9 +303,9 @@
             (:visacro2012, 10000.0, 1.0e7, 274.61753619048676, 13.34518826270446)
         )
             relation = Engine.EarthProperties.Formula(Val(id))
-            described = relation(EarthLayer(rho, 10.0, 1.0), f)
-            @test described.rho ≈ ρ rtol = 1.0e-12
-            @test described.eps_r ≈ ε_r rtol = 1.0e-12
+            described = relation(EarthLayer(rho, 10.0, 1.0).electric, f)
+            @test described.ρ ≈ ρ rtol = 1.0e-12
+            @test described.εᵣ ≈ ε_r rtol = 1.0e-12
         end
     end
 
@@ -329,9 +339,9 @@
             (:visacro2012, 3000.0, 99.3875481910401, 310.3047037316234),
             (:visacro2012, 1000000.0, 78.43837052811071, 31.556144962065787))
             relation = Engine.EarthProperties.Formula(Val(id))
-            described = relation(EarthLayer(100.0, 10.0, 1.0), f)
-            @test described.rho ≈ ρ rtol = 2.0e-9
-            @test described.eps_r ≈ ε_r rtol = 2.0e-9
+            described = relation(EarthLayer(100.0, 10.0, 1.0).electric, f)
+            @test described.ρ ≈ ρ rtol = 2.0e-9
+            @test described.εᵣ ≈ ε_r rtol = 2.0e-9
         end
     end
 
@@ -475,8 +485,8 @@
             formula = Engine.EquivalentEarth.Formula(Val(id))
             value = formula(layers, f)
             @test value isa Engine.Medium{Float64}
-            @test value.rho ≈ ρ rtol = 2.0e-13
-            @test value.eps_r ≈ ε_r rtol = 2.0e-13
+            @test value.ρ ≈ ρ rtol = 2.0e-13
+            @test value.εᵣ ≈ ε_r rtol = 2.0e-13
         end
     end
 
@@ -521,8 +531,8 @@
         )
             formula = Engine.EquivalentEarth.Formula(Val(id))
             value = formula(stratifications[index], f)
-            @test value.rho ≈ ρ rtol = 1.0e-12
-            @test value.eps_r ≈ ε_r rtol = 1.0e-12
+            @test value.ρ ≈ ρ rtol = 1.0e-12
+            @test value.εᵣ ≈ ε_r rtol = 1.0e-12
         end
     end
 
@@ -552,9 +562,9 @@
                                  sqrt(Float64(π) * frequency * mu0 * magnetic[k] / rho[k]))
                         expected = (q * (b + q * t) / (q + b * t))^2
                     end
-                    @test inv(value.rho) ≈ expected rtol = 200eps(Float64)
-                    @test value.eps_r == epsilon[end]
-                    @test value.mu_r == magnetic[end]
+                    @test inv(value.ρ) ≈ expected rtol = 200eps(Float64)
+                    @test value.εᵣ == epsilon[end]
+                    @test value.μᵣ == magnetic[end]
                 else
                     air = s^2 * mu0 * eps0
                     q = sqrt.(s * mu0 .* (inv.(rho) .+ s * eps0 .* epsilon) .- air)
@@ -563,7 +573,7 @@
                         t = tanh(depths[k] * q[k])
                         expected = q[k] * (expected + q[k] * t) / (q[k] + expected * t)
                     end
-                    recovered = s * mu0 * (inv(value.rho) + s * eps0 * value.eps_r) - air
+                    recovered = s * mu0 * (inv(value.ρ) + s * eps0 * value.εᵣ) - air
                     @test recovered ≈ expected^2 rtol = 200eps(Float64)
                 end
             end
@@ -575,7 +585,7 @@
         bounds = [1000 / formula(
                       (EarthLayer(1000 / (2.68 + ds1), 1.0, 1.0, 2.69 + dh),
                           EarthLayer(1000 / (6.88 + ds2), 1.0, 1.0)),
-                      50.0).rho
+                      50.0).ρ
                   for ds1 in (-0.005, 0.005), ds2 in (-0.005, 0.005), dh in (-0.005, 0.005)]
         @test minimum(bounds) <= 6.8580 <= maximum(bounds)
     end
@@ -615,16 +625,19 @@
         result = compute(problem,
             CoaxialFormulation(earth_properties = :alipio2014,
                 equivalent_earth = :martins2020))
-        composed = formula(map(layer -> relation(layer, f), layers), f)
+        described = map(layers) do (; electric, thickness)
+            return EarthLayer(; electric = relation(electric, f), thickness)
+        end
+        composed = formula(described, f)
         expected = compute(
             LineParametersProblem(system,
-                EarthModel((air, EarthLayer(composed.rho, composed.eps_r, composed.mu_r)));
+                EarthModel((air, EarthLayer(composed.ρ, composed.εᵣ, composed.μᵣ)));
                 frequencies = [f]),
             CoaxialFormulation())
         reduced = formula(layers, f)
         raw = compute(
             LineParametersProblem(system,
-                EarthModel((air, EarthLayer(reduced.rho, reduced.eps_r, reduced.mu_r)));
+                EarthModel((air, EarthLayer(reduced.ρ, reduced.εᵣ, reduced.μᵣ)));
                 frequencies = [f]),
             CoaxialFormulation())
         @test isequal(result.Z, expected.Z)

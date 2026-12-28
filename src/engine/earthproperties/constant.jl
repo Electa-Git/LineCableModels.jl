@@ -18,15 +18,15 @@ where
 
 # Callables
 
-`formula(layer, f)` returns `layer`, whose properties hold at every frequency.
+`formula(electric, f)` returns `electric`, whose properties hold at every frequency.
 
-- `layer`: earth layer.
+- `electric`: electrical properties of the layer, an [`Electric`](@ref).
 - `f`: frequency \\[Hz\\].
 """
 Formula(::Val{:constant})
 
 defaults(::Type{Formula{:constant}}) = (;)
 
-function (::Formula{:constant})(layer::EarthLayer{T}, f::T) where {T <: Real}
-    return layer
+function (::Formula{:constant})(electric::Electric{T}, f::T) where {T <: Real}
+    return electric
 end

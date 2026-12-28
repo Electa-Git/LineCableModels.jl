@@ -9,10 +9,11 @@ resistivity ``\\rho(f)`` \\[Ω·m\\] and the relative permittivity ``\\varepsilo
 \\[dimensionless\\] of one earth layer at the frequency ``f`` \\[Hz\\]. They depend on the
 resistivity ``\\rho_\\mathrm{low}`` \\[Ω·m\\] of the layer and its conductivity
 ``\\sigma_\\mathrm{low} = 1 / \\rho_\\mathrm{low}`` \\[S/m\\], and
-``\\rho(f) = 1 / \\sigma(f)`` unless the relation defines it otherwise. The described layer
-has the relative permeability and the thickness of `layer`. The constant ``\\varepsilon_0``
-is [`ε₀`](@ref). The layers that a relation describes are reduced to one medium by a model
-of [`EquivalentEarth`](@ref LineCableModels.Engine.EquivalentEarth).
+``\\rho(f) = 1 / \\sigma(f)`` unless the relation defines it otherwise. A relation takes the
+electrical properties of the layer, an [`Electric`](@ref), and returns them with this
+resistivity and this relative permittivity. The constant ``\\varepsilon_0`` is [`ε₀`](@ref).
+The layers that a relation describes are reduced to one medium by a model of
+[`EquivalentEarth`](@ref LineCableModels.Engine.EquivalentEarth).
 
 The equations of the formula `:id` and its callables are documented in the docstring of
 `Formula(Val(:id))`.
@@ -24,7 +25,7 @@ import ...Commons: defaults
 using ...Commons: FormulationOptions
 using ..Engine: AbstractFormula, ε₀
 import ..Engine: domain
-using ...Earth: EarthLayer
+using ...Materials: Electric
 using IntervalSets: (..), Interval, OpenInterval
 
 export Formula, FORMULAS

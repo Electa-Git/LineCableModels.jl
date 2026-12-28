@@ -44,7 +44,7 @@
         end
         for (k, frequency) in enumerate(problem.frequencies)
             s = im * (2π * frequency)
-            m = sqrt(s * μ₀ / last(problem.earth.layers).rho)
+            m = sqrt(s * μ₀ / last(problem.earth.layers).electric.ρ)
             for i in eachindex(cables), j in eachindex(cables)
 
                 r = cables[i].radius

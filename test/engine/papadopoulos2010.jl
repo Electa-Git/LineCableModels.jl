@@ -11,14 +11,14 @@ end
 function papadopoulos_entries(cables, earth, s)
     μ₀ = 4π * 1e-7
     ε₀ = 8.8541878128e-12
-    air, layer = earth.layers
-    μ₂ = μ₀ * layer.mu_r
-    ŷ₁ = s * ε₀ * air.eps_r
-    ŷ₂ = 1 / layer.rho + s * ε₀ * layer.eps_r
+    air, layer = map(l -> l.electric, earth.layers)
+    μ₂ = μ₀ * layer.μᵣ
+    ŷ₁ = s * ε₀ * air.εᵣ
+    ŷ₂ = 1 / layer.ρ + s * ε₀ * layer.εᵣ
     γ₁² = s * μ₀ * ŷ₁
     γ₂² = s * μ₂ * ŷ₂
-    kx² = -s^2 * μ₂ * ε₀ * layer.eps_r
-    κ₁² = -s^2 * μ₀ * ε₀ * (layer.mu_r * layer.eps_r - air.eps_r)
+    kx² = -s^2 * μ₂ * ε₀ * layer.εᵣ
+    κ₁² = -s^2 * μ₀ * ε₀ * (layer.μᵣ * layer.εᵣ - air.εᵣ)
     κ₂² = γ₂² + kx²
     c = sqrt(κ₂²) * ŷ₁ / ŷ₂
     n = length(cables)

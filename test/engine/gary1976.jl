@@ -29,7 +29,7 @@
         result = compute(problem, formulation; trace = true)
         for (k, frequency) in enumerate(problem.frequencies)
             s = im * (2π * frequency)
-            σ = inv(last(problem.earth.layers).rho)
+            σ = inv(last(problem.earth.layers).electric.ρ)
             p = 1 / sqrt(s * μ₀ * σ)
             for i in eachindex(cables), j in eachindex(cables)
 

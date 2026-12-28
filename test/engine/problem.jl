@@ -12,6 +12,19 @@
         @test problem.temperature === 20.0
     end
 
+    @testset "a layer keeps its thermal properties in the number type of the problem" begin
+        soil = homogeneous(electric = (; rho = 100), thermal = (; rho = 1.2, c = 2.0e6))
+        problem = LineParametersProblem(system, soil; frequencies = [big"50.0"])
+        for (T, earth) in ((BigFloat, problem.earth), (BigFloat, map(BigFloat, soil)),
+            (Measurement{Float64}, map(x -> x ± 0.0, soil)))
+            layer = last(earth.layers)
+            @test layer isa EarthLayer{T}
+            @test resistivity(layer.thermal) == T(1.2)
+            @test heat_capacity(layer.thermal) == T(2.0e6)
+            @test emissivity(layer.thermal) === nothing
+        end
+    end
+
     @testset "mapping preserves the two-wire problem" begin
         problem = LineParametersProblem(system, earth; frequencies = [50.0, 1000.0])
         mapped = map(identity, problem)

@@ -486,9 +486,9 @@ end
         problem = Dict(REFERENCES)["one_insulated_sector"]
         input = coaxial_input(problem)
         presented = Engine.domain(input, problem).mD
-        deepest = last(problem.earth.layers)
+        deepest = last(problem.earth.layers).electric
         m_low,
-        m_high = map(f -> sqrt(2π * f * LineCableModels.μ₀ * deepest.mu_r / deepest.rho),
+        m_high = map(f -> sqrt(2π * f * LineCableModels.μ₀ * deepest.μᵣ / deepest.ρ),
             (first(problem.frequencies), last(problem.frequencies)))
         @test isapprox(minimum(presented), m_low * input.cables[1].radius; rtol = 1.0e-12)
         @test isapprox(maximum(presented), m_high * input.cables[1].radius; rtol = 1.0e-12)

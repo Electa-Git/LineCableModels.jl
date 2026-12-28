@@ -70,11 +70,10 @@ end
     for problem in (reference, wet)
         result = @inferred compute(problem, formulation; trace = true)
         @test result isa Engine.LineParameters
+        air, soil = map(layer -> layer.electric, problem.earth.layers)
         for (k, frequency) in enumerate(problem.frequencies)
             s = im * (2π * frequency)
-            β² = s * μ₀ *
-                 (inv(problem.earth.layers[2].rho) +
-                  s * ε₀ * (problem.earth.layers[2].eps_r - problem.earth.layers[1].eps_r))
+            β² = s * μ₀ * (inv(soil.ρ) + s * ε₀ * (soil.εᵣ - air.εᵣ))
             for i in 1:n, j in 1:n
 
                 h_i = abs(cables[i].y)
@@ -94,13 +93,13 @@ end
     end
 
     σ = 0.01
+    soil = last(wet.earth.layers).electric
     for r in (0.25, 1.0, 2.0, 5.0)
         α = r^2 / 5
         frequency = α / (2π * μ₀ * σ)
         ω = 2π * frequency
         s = im * ω
-        S = sqrt(1 +
-                 im * (wet.earth.layers[2].eps_r - 1) * ω * ε₀ * wet.earth.layers[2].rho)
+        S = sqrt(1 + im * (soil.εᵣ - 1) * ω * ε₀ * soil.ρ)
         problem = LineParametersProblem(wet.system, wet.earth; frequencies = [frequency])
         Zg = compute(problem, formulation; trace = true).trace.Zg[:, :, 1]
         mutual = s * μ₀ / (2π) * log(sqrt(5)) +

@@ -92,8 +92,8 @@ using LineCableModels.Engine: admittivity, μ₀
                             problem.earth, formulation.earth_properties, f)
                         earth = last(media)
                         for (name, number) in (("FrequencyHz", f), ("GammaRe", 0.0),
-                            ("GammaIm", 0.0), ("EarthSigma", inv(earth.rho)),
-                            ("EarthEpsR", earth.eps_r), ("EarthMuR", earth.mu_r))
+                            ("GammaIm", 0.0), ("EarthSigma", inv(earth.ρ)),
+                            ("EarthEpsR", earth.εᵣ), ("EarthMuR", earth.μᵣ))
                             gmsh.parser.setNumber(name, [number])
                         end
                         gmsh.parser.parse(entry)
@@ -101,7 +101,7 @@ using LineCableModels.Engine: admittivity, μ₀
                             gmsh.parser.getNumber("FEMMediumYIm")) ==
                               [medium.ŷ for medium in media]
                         @test gmsh.parser.getNumber("FEMMediumMu") ==
-                              [μ₀ * medium.mu_r for medium in media]
+                              [μ₀ * medium.μᵣ for medium in media]
                         for (r, region) in enumerate(regions(problem.system))
                             g = model.material[r]
                             ŷ = complex(only(gmsh.parser.getNumber("MaterialYRe_$g")),

@@ -581,7 +581,7 @@ using LineCableModels.Engine: GmshBackend
             layered.earth, formulation.earth_properties, 1.0e6))
         homogeneous = LineParametersProblem(reference.system,
             EarthModel((
-                air, EarthLayer(equivalent.rho, equivalent.eps_r, equivalent.mu_r)));
+                air, EarthLayer(equivalent.ρ, equivalent.εᵣ, equivalent.μᵣ)));
             frequencies = [1.0e6])
         mktempdir() do folder
             cd(folder) do

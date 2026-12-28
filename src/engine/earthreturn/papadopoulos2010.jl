@@ -102,9 +102,9 @@ end
 # displacement terms of γ_t² and k_x² are differenced before they meet s², so that they cancel
 # exactly where μ_t ε_t = μ₂ ε₂.
 function κ(::Formula{:papadopoulos2010}, media, s)
-    με(medium) = (μ₀ * medium.mu_r) * (ε₀ * medium.eps_r)
+    με(medium) = (μ₀ * medium.μᵣ) * (ε₀ * medium.εᵣ)
     return map(media) do medium
-        sqrt(medium.ẑ * inv(medium.rho) + s^2 * (με(medium) - με(last(media))))
+        sqrt(medium.ẑ * inv(medium.ρ) + s^2 * (με(medium) - με(last(media))))
     end
 end
 
@@ -116,7 +116,7 @@ end
 function (f::Formula{:papadopoulos2010})(
         ::Val{:Z}, i, j, buffers, cables, sample, s::Complex{T}) where {T}
     κ₁, κ₂ = κ(f, sample.media, s)
-    μ₂ = μ₀ * sample.media[2].mu_r
+    μ₂ = μ₀ * sample.media[2].μᵣ
     h_i = abs(cables[i].y)
     h_j = abs(cables[j].y)
     y = i == j ? cables[i].radius : abs(cables[i].x - cables[j].x)
@@ -137,7 +137,7 @@ function (f::Formula{:papadopoulos2010})(
         ::Val{:P}, i, j, buffers, cables, sample, s::Complex{T}) where {T}
     κ₁, κ₂ = κ(f, sample.media, s)
     γ² = map(medium -> medium.γ², sample.media)
-    μ₂ = μ₀ * sample.media[2].mu_r
+    μ₂ = μ₀ * sample.media[2].μᵣ
     ŷ₂ = sample.media[2].ŷ
     h_i = abs(cables[i].y)
     h_j = abs(cables[j].y)

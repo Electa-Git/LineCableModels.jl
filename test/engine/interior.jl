@@ -396,9 +396,9 @@ looped(M, k, rows) = [M[i, j] - M[i, k] - M[k, j] + M[k, k] for i in rows, j in 
             input = coaxial_input(problem)
             (; metals) = input
             presented = LineCableModels.Engine.domain(input, problem).mD
-            deepest = last(problem.earth.layers)
+            deepest = last(problem.earth.layers).electric
             m_low,
-            m_high = (sqrt(2π * f * LineCableModels.μ₀ * deepest.mu_r / deepest.rho)
+            m_high = (sqrt(2π * f * LineCableModels.μ₀ * deepest.μᵣ / deepest.ρ)
             for f in extrema(problem.frequencies))
             reach = maximum(hypot(metals[i].x - metals[j].x, metals[i].y - metals[j].y)
             for i in 1:3, j in 4:6)

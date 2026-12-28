@@ -11,9 +11,9 @@ end
 function xue_entries(cables, earth, s, Γ)
     μ₀ = 4π * 1e-7
     ε₀ = 8.8541878128e-12
-    air, layer = earth.layers
-    ŷ₁ = s * ε₀ * air.eps_r
-    ŷ₂ = 1 / layer.rho + s * ε₀ * layer.eps_r
+    air, layer = map(l -> l.electric, earth.layers)
+    ŷ₁ = s * ε₀ * air.εᵣ
+    ŷ₂ = 1 / layer.ρ + s * ε₀ * layer.εᵣ
     k_a² = -s * μ₀ * ŷ₁
     k_e² = -s * μ₀ * ŷ₂
     k_v² = -Γ^2

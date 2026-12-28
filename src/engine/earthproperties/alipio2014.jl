@@ -36,9 +36,9 @@ A computation warns outside 100 Hz to 4 MHz.
 
 # Callables
 
-`formula(layer, f)` returns the layer described by the relation at `f`.
+`formula(electric, f)` returns the electrical properties described by the relation at `f`.
 
-- `layer`: earth layer.
+- `electric`: electrical properties of the layer, an [`Electric`](@ref).
 - `f`: frequency \\[Hz\\].
 """
 Formula(::Val{:alipio2014})
@@ -49,12 +49,12 @@ function defaults(::Type{Formula{:alipio2014}})
 end
 domain(::Formula{:alipio2014}) = (frequencies = 100.0 .. 4.0e6,)
 
-function (formula::Formula{:alipio2014})(layer::EarthLayer{T}, f::T) where {T <: Real}
+function (formula::Formula{:alipio2014})(electric::Electric{T}, f::T) where {T <: Real}
     γ = convert(T, formula.options.exponent)
     ε_high = convert(T, formula.options.epsilon_high)
     a = convert(T, formula.options.scale)
     b = convert(T, formula.options.sigma_exponent)
-    σ_low = convert(T, 1000) / layer.rho
+    σ_low = convert(T, 1000) / electric.ρ
     D = a * σ_low^b
     ε_r = ε_high +
           tan(convert(T, π) * γ / convert(T, 2)) *
@@ -63,5 +63,5 @@ function (formula::Formula{:alipio2014})(layer::EarthLayer{T}, f::T) where {T <:
            convert(T, 10)^(convert(T, 6) * γ))
     σ = σ_low * (one(T) + D * (f / convert(T, 1e6))^γ)
     ρ = convert(T, 1000) / σ
-    return EarthLayer{T}(ρ, ε_r, layer.mu_r, layer.thickness)
+    return Electric{T}(ρ, ε_r, electric.μᵣ, electric.T₀, electric.α, electric.tanδ)
 end

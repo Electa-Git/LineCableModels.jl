@@ -58,7 +58,7 @@ function (f::Formula{:gary1976})(
     H = h_i + h_j
     D = hypot(y, h_i - h_j)
     D′ = hypot(y, H)
-    σ₂ = inv(sample.media[2].rho)
+    σ₂ = inv(sample.media[2].ρ)
     p = inv(sqrt(s * μ₀ * σ₂))
     return s * μ₀ / (2T(π)) * (Λ(f, zero(s), r_i, D, D′) + log(sqrt(y^2 + (H + 2p)^2) / D′))
 end
