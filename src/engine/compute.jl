@@ -50,8 +50,8 @@ end
 # formulation.
 function admittivity(formulation::Union{CoaxialFormulation, FEM},
         material::Material{T, :conductor}, f, θ) where {T <: Real}
-    return admittivity(formulation.resistivity(material, θ), material.eps_r,
-        Complex{T}(im * (2T(π) * f)))
+    return admittivity(resistivity(formulation.resistivity, material.electric, θ),
+        material.electric.εᵣ, Complex{T}(im * (2T(π) * f)))
 end
 
 """
@@ -73,14 +73,14 @@ frequency and not on the temperature.
 """
 function admittivity(formulation::Union{CoaxialFormulation, FEM},
         material::Material{T, :insulator}, f, θ) where {T <: Real}
-    return formulation.insulation_admittance(material, f)
+    return formulation.insulation_admittance(material.electric, f)
 end
 
 # A semicon layer takes the semicon admittivity relation, which does not depend on the
 # temperature.
 function admittivity(formulation::Union{CoaxialFormulation, FEM},
         material::Material{T, :semicon}, f, θ) where {T <: Real}
-    return formulation.semicon_admittance(material, f)
+    return formulation.semicon_admittance(material.electric, f)
 end
 
 """

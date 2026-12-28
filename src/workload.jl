@@ -2,13 +2,14 @@
 # them with the package. The loop at the end makes the data of each cable and computes its line
 # parameters at one frequency.
 @setup_workload begin
-    copper = Material(:conductor, 1.7241e-8, 1.0, 1.0, 20.0, 0.00393)
-    aluminum = Material(:conductor, 2.8264e-8, 1.0, 1.0, 20.0, 0.00429)
-    steel = Material(:conductor, 1.7475e-7, 1.0, 36.6326, 20.0, 0.0045)
-    semicon = Material(:semicon, 1000.0, 1000.0)
-    xlpe = Material(:insulator, 1.97e14, 2.5)
-    pvc = Material(:insulator, Inf, 8.0)
-    air = Material(:insulator, Inf)
+    copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
+    aluminum = Material(:conductor; electric = (; rho = 2.8264e-8, alpha = 0.00429))
+    steel = Material(:conductor;
+        electric = (; rho = 1.7475e-7, mu_r = 36.6326, alpha = 0.0045))
+    semicon = Material(:semicon; electric = (; rho = 1000.0, eps_r = 1000.0))
+    xlpe = Material(:insulator; electric = (; rho = 1.97e14, eps_r = 2.5))
+    pvc = Material(:insulator; electric = (; rho = Inf, eps_r = 8.0))
+    air = Material(:insulator; electric = (; rho = Inf))
     earth = homogeneous(rho = 100.0)
     @compile_workload begin
         cables = Pair{<:CableDesign, Vector{Pair{Symbol, Int}}}[]

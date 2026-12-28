@@ -23,7 +23,10 @@ include("engine/Engine.jl")
 using .Commons: build, resolve, validate, compute, defaults, select, nominal, tolerance,
                 AbstractFormulation,
                 AbstractBackend, FormulationOptions, ComputationOptions
-using .Materials: Material, material
+using .Materials: Material, material, Electric, Thermal, resistivity, permittivity,
+                  permeability, reference_temperature, temperature_coefficient,
+                  loss_tangent, heat_capacity, emissivity, absorptivity, viscosity,
+                  expansion
 using .Earth: EarthLayer, EarthModel, homogeneous, @layers
 using .BaseGeometry: Placement, area, perimeter, centroid, support, distance, far, istangent
 using .DataModel: AbstractShape, AbstractPrimitive, Circular, Tubular, Rectangular,
@@ -49,6 +52,9 @@ using PrecompileTools: @setup_workload, @compile_workload
 
 export Material, material, EarthLayer, EarthModel, homogeneous,
        @layers
+export resistivity, permittivity, permeability, reference_temperature,
+       temperature_coefficient, loss_tangent, heat_capacity, emissivity, absorptivity,
+       viscosity, expansion
 export Placement, AbstractShape, AbstractPrimitive, Circular, Tubular, Rectangular,
        SectorShaped, Elliptic, Polygonal
 export AbstractLayoutPattern, CircularPattern, LinearPattern, LayRatio, Pitch, LayAngle
@@ -59,8 +65,8 @@ export AbstractCablePart, Solid, Group, Stranded, Enclosure, Terminal, PowerDiag
 export @design, @terminal, @at, @system, @duct, @trefoil, @flat
 export solid, shell, core, filler, insulation, screen, sheath, bedding, jacket, stranded,
        rope, wires, tape, cores, duct, trefoil, flat
-public Commons, Materials, Earth, DataModel, validate, resolve, PerforatedShape, ArcPolygon,
-       PackedShape
+public Commons, Materials, Earth, DataModel, validate, resolve, Electric, Thermal,
+       PerforatedShape, ArcPolygon, PackedShape
 public istangent
 export compute, LineParametersProblem, CoaxialFormulation, FEM, LineParameters,
        PropagationParameters, alpha, beta, velocity

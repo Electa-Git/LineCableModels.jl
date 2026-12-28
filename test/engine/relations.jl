@@ -5,16 +5,17 @@
 
     @testset "the linear resistivity relation" begin
         relation = Engine.Resistivity.Formula(Val(:linear))
-        @test relation(copper, copper.T0) == copper.rho
-        @test relation(copper, copper.T0 + 70) ≈
-              copper.rho * (1 + 70 * copper.alpha) rtol = 1.0e-15
-        @test relation(copper, copper.T0 + 180) ≈
-              copper.rho * (1 + 180 * copper.alpha) rtol = 1.0e-15
+        @test relation(copper.electric, copper.electric.T₀) == copper.electric.ρ
+        @test relation(copper.electric, copper.electric.T₀ + 70) ≈
+              copper.electric.ρ * (1 + 70 * copper.electric.α) rtol = 1.0e-15
+        @test relation(copper.electric, copper.electric.T₀ + 180) ≈
+              copper.electric.ρ * (1 + 180 * copper.electric.α) rtol = 1.0e-15
     end
 
     # The coaxial formulation refuses a negative factor of the linear relation, and a
     # terminal whose conductor regions all have infinite resistivity.
     @testset "the coaxial formulation refuses a conductor that it cannot compute" begin
+        cold = copper.electric.T₀ - 300
         problems = [LineParametersProblem(
                         build(CableSystem,
                             [build(CableDesign, "bare_wire",
@@ -23,7 +24,7 @@
                             id = "bare_wire", line_length = 1.0),
                         homogeneous(rho = 0.1); frequencies = [50.0], temperature)
                     for (metal, temperature) in
-                        ((copper, copper.T0 - 300), (Material(:conductor, Inf), 20.0))]
+                        ((copper, cold), (Material(:conductor, Inf), 20.0))]
         @test_throws "the factor 1 + α (θ − T0) of the linear relation must be positive and finite" compute(
             problems[1], CoaxialFormulation())
         @test_throws "the internal-impedance formula :schelkunoff1934 computes the surfaces of a tube of finite resistivity; the terminal core of the cable bare_wire has no region of finite resistivity" compute(
@@ -91,11 +92,11 @@
         polymer = Material(:insulator, 1.0e14, 2.3)
         semicon = Material(:semicon, 1000.0, 1000.0)
         insulation = Engine.InsulationAdmittance.Formula(Val(:lossless))
-        @test insulation(polymer, f) ==
-              im * 2π * f * 8.8541878128e-12 * polymer.eps_r
+        @test insulation(polymer.electric, f) ==
+              im * 2π * f * 8.8541878128e-12 * polymer.electric.εᵣ
         semiconducting = Engine.SemiconAdmittance.Formula(Val(:lossless))
-        @test semiconducting(semicon, f) ==
-              im * 2π * f * 8.8541878128e-12 * semicon.eps_r
+        @test semiconducting(semicon.electric, f) ==
+              im * 2π * f * 8.8541878128e-12 * semicon.electric.εᵣ
     end
 
     @testset "the lossy admittivity of insulators and semicons" begin
@@ -107,9 +108,9 @@
             (relation, material) in ((insulating, polymer), (semiconducting, semicon))
 
             ω = 2π * f
-            ε = 8.8541878128e-12 * material.eps_r
-            @test @inferred(relation(material, f)) ≈
-                  complex(1 / material.rho + ω * ε * material.tan_delta, ω * ε) rtol = 1.0e-15
+            ε = 8.8541878128e-12 * material.electric.εᵣ
+            @test @inferred(relation(material.electric, f)) ≈
+                  complex(1 / material.electric.ρ + ω * ε * material.electric.tanδ, ω * ε) rtol = 1.0e-15
         end
     end
 
@@ -117,10 +118,10 @@
         insulator = Material(:insulator, Inf, 2.3)
         semicon = Material(:semicon, Inf, 1000.0)
         for f in (50.0, 1.0e3, 1.0e6)
-            @test Engine.InsulationAdmittance.Formula(Val(:lossy))(insulator, f) ===
-                  Engine.InsulationAdmittance.Formula(Val(:lossless))(insulator, f)
-            @test Engine.SemiconAdmittance.Formula(Val(:lossy))(semicon, f) ===
-                  Engine.SemiconAdmittance.Formula(Val(:lossless))(semicon, f)
+            @test Engine.InsulationAdmittance.Formula(Val(:lossy))(insulator.electric, f) ===
+                  Engine.InsulationAdmittance.Formula(Val(:lossless))(insulator.electric, f)
+            @test Engine.SemiconAdmittance.Formula(Val(:lossy))(semicon.electric, f) ===
+                  Engine.SemiconAdmittance.Formula(Val(:lossless))(semicon.electric, f)
         end
     end
 

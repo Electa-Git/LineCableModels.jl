@@ -11,8 +11,9 @@ import ...Commons: defaults, validate
 using ...Commons: FormulationOptions
 using ..Engine: AbstractFormula, LineParametersProblem
 import ..Engine: domain
+import ...Materials: resistivity
 using IntervalSets: (..)
-using ...Materials: Material
+using ...Materials: Electric, Material
 using ...DataModel: regions
 
 export Formula, FORMULAS
@@ -59,6 +60,27 @@ Build the formula named by `ID` with its declared defaults and supplied options.
 - Throws `ArgumentError` for an unknown identifier or option.
 """
 Formula(::Val{ID}; kw...) where {ID} = Formula{ID}(FormulationOptions(Formula{ID}; kw...))
+
+"""
+$(TYPEDSIGNATURES)
+
+Return the electrical resistivity at a temperature, by the constitutive relation of a
+formulation, its formula of the slot `resistivity`.
+
+# Arguments
+
+- `relation`: relation of the resistivity to the temperature.
+- `electric`: electrical properties of the conductor.
+- `θ`: temperature of the conductor \\[°C\\].
+
+# Returns
+
+- Resistivity at the temperature `θ` \\[Ω·m\\].
+"""
+function resistivity(relation::Formula, electric::Electric, θ::Real)
+    T = promote_type(eltype(electric), typeof(θ))
+    return relation(convert(Electric{T}, electric), convert(T, θ))
+end
 
 include("linear.jl")
 

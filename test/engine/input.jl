@@ -25,8 +25,9 @@
             @test cable == [1, 2] && kron.terminals == ["cable:1:core", "cable:2:core"]
             @test getproperty.(conductors(data), :r_in) == [0.0, 0.0] &&
                   getproperty.(conductors(data), :r_ex) == [0.0425, 0.0425]
-            @test [row.material.rho for row in conductors(data)] ≈ [copper.rho, copper.rho]
-            @test [row.material.mu_r for row in conductors(data)] ≈ [1, 1]
+            @test [row.material.electric.ρ for row in conductors(data)] ≈
+                  [copper.electric.ρ, copper.electric.ρ]
+            @test [row.material.electric.μᵣ for row in conductors(data)] ≈ [1, 1]
             @test getproperty.(cables, :radius) ≈ [outer, outer]
             @test getproperty.(cables, :x) == [0.0, 1.0] &&
                   getproperty.(cables, :y) == [-1.0, -1.0]
@@ -76,8 +77,9 @@
             (; bundle, kron) = initialize_buffers(Float64, system, options)
             @test getproperty.(conductors(data), :r_in) ≈ [0.0, 20.5e-3, 24.5e-3]
             @test getproperty.(conductors(data), :r_ex) ≈ [10.5e-3, 21.5e-3, 28.5e-3]
-            values = [(row.material.rho, row.material.mu_r) for row in conductors(data)]
-            expected = [core, (copper.rho, 1.0),
+            values = [(row.material.electric.ρ, row.material.electric.μᵣ)
+                      for row in conductors(data)]
+            expected = [core, (copper.electric.ρ, 1.0),
                 (2.4270115498150639e-7, 5.8715848278702119)]
             @test all(isapprox(value, target; rtol = 1.0e-12)
             for (row, targets) in zip(values, expected)

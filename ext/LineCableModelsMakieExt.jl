@@ -284,36 +284,36 @@ end
 $(TYPEDSIGNATURES)
 
 Return the color of a conductor: the colormap of `#C88743`, `#CCBAA1` and `#8C99A8` at the
-logarithm of its resistivity `rho` \\[Ω·m\\], from 1.72e-8 Ω·m to 2.5e-7 Ω·m.
+logarithm of its resistivity `ρ` \\[Ω·m\\], from 1.72e-8 Ω·m to 2.5e-7 Ω·m.
 """
 function Makie.to_color(material::Material{<:Real, :conductor})
     return Makie.interpolated_getindex(
         Makie.to_colormap(["#C88743", "#CCBAA1", "#8C99A8"]),
-        log10(nominal(material.rho)), (log10(1.72e-8), log10(2.5e-7)))
+        log10(nominal(material.electric.ρ)), (log10(1.72e-8), log10(2.5e-7)))
 end
 
 """
 $(TYPEDSIGNATURES)
 
 Return the color of an insulator: the colormap of `#FFFFFF`, `#F8F5E8` and `#EBCF99` at its
-relative permittivity `eps_r` \\[dimensionless\\], from 1 to 10.
+relative permittivity `εᵣ` \\[dimensionless\\], from 1 to 10.
 """
 function Makie.to_color(material::Material{<:Real, :insulator})
     return Makie.interpolated_getindex(
         Makie.to_colormap(["#FFFFFF", "#F8F5E8", "#EBCF99"]),
-        nominal(material.eps_r), (1.0, 10.0))
+        nominal(material.electric.εᵣ), (1.0, 10.0))
 end
 
 """
 $(TYPEDSIGNATURES)
 
 Return the color of a semicon: the colormap of `#596466` and `#997859` at the logarithm
-of its resistivity `rho` \\[Ω·m\\], from 1e-2 Ω·m to 1e4 Ω·m.
+of its resistivity `ρ` \\[Ω·m\\], from 1e-2 Ω·m to 1e4 Ω·m.
 """
 function Makie.to_color(material::Material{<:Real, :semicon})
     return Makie.interpolated_getindex(
         Makie.to_colormap(["#596466", "#997859"]),
-        log10(nominal(material.rho)), (-2.0, 4.0))
+        log10(nominal(material.electric.ρ)), (-2.0, 4.0))
 end
 
 end

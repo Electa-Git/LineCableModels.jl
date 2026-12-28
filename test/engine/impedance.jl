@@ -447,17 +447,17 @@ end
     for (k, f) in enumerate(frequencies)
         s = im * 2π * f
         # The impedances of the inner surface, between the surfaces and of the outer surface.
-        function tube(r_in, r_ex, (; rho, mu_r))
-            a, b = (r_in, r_ex) .* sqrt(s * μ₀ * mu_r / rho)
+        function tube(r_in, r_ex, (; ρ, μᵣ))
+            a, b = (r_in, r_ex) .* sqrt(s * μ₀ * μᵣ / ρ)
             D = besseli(1, b) * besselk(1, a) - besseli(1, a) * besselk(1, b)
             inner = besseli(0, a) * besselk(1, b) + besselk(0, a) * besseli(1, b)
             outer = besseli(0, b) * besselk(1, a) + besselk(0, b) * besseli(1, a)
-            z = s * μ₀ * mu_r / 2π
-            return z / (a * D) * inner, rho / (2π * r_in * r_ex * D), z / (b * D) * outer
+            z = s * μ₀ * μᵣ / 2π
+            return z / (a * D) * inner, ρ / (2π * r_in * r_ex * D), z / (b * D) * outer
         end
-        _, _, z11 = tube(r[1], r[2], metals[1])
-        z2i, z2m, z20 = tube(r[3], r[4], metals[2])
-        z3i, z3m, z30 = tube(r[5], r[6], metals[3])
+        _, _, z11 = tube(r[1], r[2], metals[1].electric)
+        z2i, z2m, z20 = tube(r[3], r[4], metals[2].electric)
+        z3i, z3m, z30 = tube(r[5], r[6], metals[3].electric)
         z12, z23, z34 = (s * μ₀ / 2π) .* log.((r[3] / r[2], r[5] / r[4], r[7] / r[6]))
         zcs, zsa, za4 = z11 + z12 + z2i, z20 + z23 + z3i, z30 + z34 # (10)
         zs3 = z20 + z23 # (12)

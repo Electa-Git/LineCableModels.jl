@@ -78,10 +78,10 @@ using LineCableModels.BaseGeometry: Contour
             @test all(isapprox(f(axial(a)), f(axial(b)); rtol = 1.0e-12)
             for (a, b) in zip(conductors(input), conductors(expected))
             for f in (first, row -> row.flux, last))
-            @test all(isapprox(getfield(a.material, name), getfield(b.material, name);
+            @test all(isapprox(f(a.material.electric), f(b.material.electric);
                           rtol = 1.0e-12, atol = 1.0e-15)
             for (a, b) in zip(conductors(input), conductors(expected))
-            for name in (:rho, :mu_r, :alpha))
+            for f in (resistivity, permeability, temperature_coefficient))
             @test indexin(conductors(input), input.tubes) ==
                   indexin(conductors(expected), expected.tubes)
             @test all(isapprox(a.r_in, b.r_in; rtol = 1.0e-12) &&
@@ -184,7 +184,8 @@ using LineCableModels.BaseGeometry: Contour
         @test first(dielectrics(input)).r_ex ≈ first(dielectrics(expected)).r_ex rtol = 1.0e-12
         a, b = only(conductors(input)), only(conductors(expected))
         @test all(isapprox(f(a), f(b); rtol = 1.0e-12)
-        for f in (row -> row.r_ex, row -> row.material.rho, row -> row.material.mu_r,
+        for f in (row -> row.r_ex, row -> row.material.electric.ρ,
+            row -> row.material.electric.μᵣ,
             row -> axial(row).turns, row -> axial(row).flux, row -> axial(row).linkage))
         # Courses around a filler have no wire on the center.
         hollow = @design "hollow" begin
@@ -220,7 +221,7 @@ using LineCableModels.BaseGeometry: Contour
         @test all(isapprox(f(a), f(b); rtol = 1.0e-12)
         for input in inputs[2:3]
         for (a, b) in zip(conductors(input), conductors(first(inputs)))
-        for f in (row -> row.material.rho, row -> row.material.mu_r,
+        for f in (row -> row.material.electric.ρ, row -> row.material.electric.μᵣ,
             row -> axial(row).turns, row -> axial(row).flux, row -> axial(row).linkage))
     end
 

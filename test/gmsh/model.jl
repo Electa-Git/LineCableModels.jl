@@ -109,7 +109,7 @@ using LineCableModels.Engine: admittivity, μ₀
                             @test ŷ ≈
                                   admittivity(formulation, region.material, f, 65.0) rtol=4eps()
                             @test only(gmsh.parser.getNumber("MaterialMu_$g")) ==
-                                  μ₀ * region.material.mu_r
+                                  μ₀ * region.material.electric.μᵣ
                         end
                     end
                 finally

@@ -55,7 +55,7 @@ The package is six modules in one load order, and six extensions.
 | Module | Owns |
 | --- | --- |
 | `Commons` | the grammar: `validate`, `resolve`, `build`, `compute`, `defaults`, `select`, `integrate`, `initialize_buffers`, the abstract types `AbstractFormulation` and `AbstractBackend`, the option records |
-| `Materials` | `Material{T, K}`, the properties of a material with its class `K` as a type parameter |
+| `Materials` | `Material{T, K}`, a material of the class `K` with its properties in two records, `Electric` and `Thermal`, and the functions that return a property by its name |
 | `Earth` | `EarthLayer`, `EarthModel`, `homogeneous`: the air and the earth as a stack of layers. |
 | `BaseGeometry` | the plane geometry of the placement, the segments, arcs and elliptic arcs, the contour and every method on them, and the verb `draw`, which draws each curve of a contour on a canvas |
 | `DataModel` | the cross-sections with their contours, the parts of a cable, the cable design, the cable system, the equivalent of a cable in `CableData` and the builders of the surface syntax |
@@ -71,7 +71,7 @@ The formula families are the ten child modules of `Engine`: `InternalImpedance`,
 `InsulationImpedance`, `InsulationAdmittance`, `SemiconAdmittance`, `EarthReturn`, `Shunt`,
 `Resistivity`, `EarthProperties`, `EquivalentEarth` and `Modes`.
 
-The root module `LineCableModels` defines no name. It includes the modules and imports
+The root module `LineCableModels` defines no public name. It includes the modules and imports
 their names, and it exports or declares public the names that users see. Its file `map.jl`
 contains the methods of `map`, `==`, `isequal` and `hash` for the types of all modules. A
 module references the modules before it, its ancestors and its descendants. Each concept has

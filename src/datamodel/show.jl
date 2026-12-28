@@ -53,12 +53,16 @@ function printnode(io::IO, part::Solid, node::String = "Solid")
 end
 
 function printnode(io::IO, material::CONDUCTOR)
-    return print(io, "conductor, ρ = ", material.rho, ", μr = ", material.mu_r)
+    return print(io, "conductor, ρ = ", material.electric.ρ, ", μr = ",
+        material.electric.μᵣ)
 end
 function printnode(io::IO, material::Material{<:Real, :semicon})
-    return print(io, "semicon, ρ = ", material.rho, ", εr = ", material.eps_r)
+    return print(io, "semicon, ρ = ", material.electric.ρ, ", εr = ",
+        material.electric.εᵣ)
 end
-printnode(io::IO, material::Material) = print(io, "insulator, εr = ", material.eps_r)
+function printnode(io::IO, material::Material)
+    return print(io, "insulator, εr = ", material.electric.εᵣ)
+end
 
 # A primitive prints as its constructor without the type parameters, followed by its
 # placement when that lies off the origin.

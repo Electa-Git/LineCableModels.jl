@@ -138,7 +138,7 @@ function assemble!(M::AbstractMatrix{Complex{T}}, conductor::F,
     s = Complex{T}(im * (2T(π) * state.f))
     i = size(M, 1)
     for (; r_in, r_ex, material) in Iterators.reverse(tubes)
-        ŷ, ẑ = admittivity(state, material), s * (μ₀ * material.mu_r)
+        ŷ, ẑ = admittivity(state, material), s * (μ₀ * material.electric.μᵣ)
         if material isa CONDUCTOR
             (; inner, outer, transfer) = conductor(r_in, r_ex, ŷ, ẑ)
             @views M[1:i, 1:i] .+= outer
@@ -164,7 +164,7 @@ function assemble!(M::AbstractMatrix{Complex{T}}, conductor::F,
             medium.ŷ, medium.ẑ
         else
             (; material) = first(tubes)
-            admittivity(state, material), s * (μ₀ * material.mu_r)
+            admittivity(state, material), s * (μ₀ * material.electric.μᵣ)
         end
         own .+= evaluate!(assemble!(
             inside, conductor, dielectric, member, dielectric(1, ŷ, ẑ, s), state))
@@ -172,7 +172,7 @@ function assemble!(M::AbstractMatrix{Complex{T}}, conductor::F,
     (isempty(tubes) || isempty(members)) && return M
     # The gap between each pair of members and the bore.
     (; r_ex, material) = first(tubes)
-    ŷ, ẑ = admittivity(state, material), s * (μ₀ * material.mu_r)
+    ŷ, ẑ = admittivity(state, material), s * (μ₀ * material.electric.μᵣ)
     l = 0
     for (κ, source) in enumerate(members)
         columns = (l + 1):(l += length(source))

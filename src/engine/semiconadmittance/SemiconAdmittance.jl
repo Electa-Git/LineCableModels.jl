@@ -11,7 +11,7 @@ import ...Commons: defaults
 using ...Commons: FormulationOptions
 using ..Engine: AbstractFormula
 using ..Engine: ε₀
-using ...Materials: Material
+using ...Materials: Electric
 
 export Formula, FORMULAS
 

@@ -142,8 +142,8 @@ struct FieldModel{T <: Real, P <: LineParametersProblem{T}}
             tanδ::T}[]
         material = Vector{Int}(undef, length(sources))
         for (r, source) in enumerate(sources)
-            properties = (σ = inv(source.rho), εr = source.eps_r, μr = source.mu_r,
-                T0 = source.T0, α = source.alpha, tanδ = source.tan_delta)
+            (; ρ, εᵣ, μᵣ, T₀, α, tanδ) = source.electric
+            properties = (; σ = inv(ρ), εr = εᵣ, μr = μᵣ, T0 = T₀, α, tanδ)
             group = (class = class[r], constitutive = constitutive[class[r]],
                 properties...)
             found = findfirst(==(group), materials)

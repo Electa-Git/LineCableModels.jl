@@ -188,7 +188,7 @@ function across(
     s = Complex{T}(im * (2T(π) * state.f))
     Z, J = far / n, one(z)
     for (; r_in, r_ex, material) in tubes
-        ŷ, ẑ = admittivity(state, material), s * (μ₀ * material.mu_r)
+        ŷ, ẑ = admittivity(state, material), s * (μ₀ * material.electric.μᵣ)
         if material isa CONDUCTOR
             (; inner, outer, transfer) = conductor(n, r_in, r_ex, ŷ, ẑ)
             loaded, open = outward ? (inner, outer) : (outer, inner)
@@ -241,7 +241,7 @@ function assemble!(proximity::Proximity, conductor::F, dielectric, cable::CableD
     (; tubes, members) = cable
     s = Complex{S}(im * (2S(π) * state.f))
     filler = first(tubes).material
-    z = dielectric(1, admittivity(state, filler), s * (μ₀ * filler.mu_r), s)
+    z = dielectric(1, admittivity(state, filler), s * (μ₀ * filler.electric.μᵣ), s)
     x .= z .* t
     for n in axes(R, 1)
         # The bore, crossed inward from the medium around the cable.
@@ -266,7 +266,7 @@ function assemble!(proximity::Proximity, conductor::F, dielectric, cable::CableD
         (; material) = first(member.tubes)
         hollow = material isa CONDUCTOR
         axis = hollow ? dielectric(1, s * ε₀, s * μ₀, s) :
-               dielectric(1, admittivity(state, material), s * (μ₀ * material.mu_r), s)
+               dielectric(1, admittivity(state, material), s * (μ₀ * material.electric.μᵣ), s)
         for n in axes(R, 1)
             R[n, β, β],
             T = across(n, conductor, dielectric, state,
@@ -320,7 +320,7 @@ function validate(input::NamedTuple, formulation::CoaxialFormulation,
         problem::LineParametersProblem)
     (; frequencies, temperature) = problem
     labels = [row.label for row in problem.system.terminals]
-    permeability(material) = [nominal(material.mu_r)]
+    permeability(material) = [nominal(material.electric.μᵣ)]
     dielectric(material) = [nominal(admittivity(formulation, material, f, temperature))
                             for f in frequencies]
     for (quantity, formula, system, medium) in (

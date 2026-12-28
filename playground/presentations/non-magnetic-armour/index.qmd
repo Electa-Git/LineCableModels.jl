@@ -225,7 +225,7 @@ function losses(p; Ic, f = 50.0, ρs, ρA, μr, lay = 1, bonded = true)
     return (Wc = 3Ic^2 * (real(Zskin) + real(Zprox) * g * k),
         Ws = 3Ic^2 * (Rs * abs2(Is / Ic) + real(k * Zpsc) * g), WA = 3Ic^2 * real(ZA) * g, Is, ZA)
 end
-let w = losses(params; Ic = 1000.0, ρs = lead.rho, ρA = steel.rho, μr = steel.mu_r)
+let w = losses(params; Ic = 1000.0, ρs = lead.electric.ρ, ρA = steel.rho, μr = steel.mu_r)
     map(W -> round(W; digits = 2), (; w.Wc, w.Ws, w.WA)) # [W/m], grade 34, contralay
 end
 ```
@@ -351,7 +351,7 @@ bonded(Z) = Z[cores, cores] - Z[cores, sheaths] * (Z[sheaths, sheaths] \ Z[sheat
 Z50 = map(μ -> parameters(cable(μ), [50.0]).Z[:, :, 1], μₜ) # [Ω/m]
 for (name, w) in pairs((; steel, stainless)), both in (false, true)
     Z = both ? bonded(Z50[name]) : Z50[name][cores, cores]
-    m = losses(params; Ic = 1000.0, ρs = lead.rho, ρA = w.rho, μr = w.mu_r, lay = -1, bonded = both)
+    m = losses(params; Ic = 1000.0, ρs = lead.electric.ρ, ρA = w.rho, μr = w.mu_r, lay = -1, bonded = both)
     println(rpad(name, 10), rpad(both ? "both ends" : "single point", 13), "package ",
         round(real(I' * Z * I); digits = 1), "   Method 1 ", round(m.Wc + m.Ws + m.WA; digits = 1), " W/m")
 end
@@ -448,7 +448,7 @@ end
 for (name, w) in pairs((; steel, stainless))
     Is = -Z50[name][sheaths, sheaths] \ (Z50[name][sheaths, cores] * I) # [A], no voltage along the sheaths
     V = Z50[name][sheaths, cores] * I # [V/m], no current in the sheaths
-    lays = map(lay -> losses(params; Ic = 1000.0, ρs = lead.rho, ρA = w.rho, μr = w.mu_r, lay).Is, (1, -1))
+    lays = map(lay -> losses(params; Ic = 1000.0, ρs = lead.electric.ρ, ρA = w.rho, μr = w.mu_r, lay).Is, (1, -1))
     println(rpad(name, 10), "|Is| package ", round.(Int, abs.(Is)), " A, Method 1 ", round.(Int, abs.(lays)),
         " A (contralay, unilay)")
     println(rpad("", 10), "single point ", round.(Int, 1e3 .* abs.(V)), " V/km")
@@ -470,7 +470,7 @@ let figure = Figure()
         xticks = (1:3, ["package", "Method 1\nunilay", "Method 1\ncontralay"]))
     for (g, (name, w)) in enumerate(pairs((; steel, stainless)))
         package = abs(first(-Z50[name][sheaths, sheaths] \ (Z50[name][sheaths, cores] * I)))
-        method = [abs(losses(params; Ic = 1000.0, ρs = lead.rho, ρA = w.rho, μr = w.mu_r, lay).Is) for lay in (-1, 1)]
+        method = [abs(losses(params; Ic = 1000.0, ρs = lead.electric.ρ, ρA = w.rho, μr = w.mu_r, lay).Is) for lay in (-1, 1)]
         barplot!(axis, 1:3, [package; method]; dodge = fill(g, 3), n_dodge = 2, color = hues[name],
             label = name == :steel ? "steel wires, 600 − j350" : "stainless steel wires")
     end
@@ -494,7 +494,7 @@ cases = [("stainless", stainless.rho, stainless.mu_r, 1), ("grade 65, contralay"
 for bonded in (true, false)
     println(bonded ? "sheaths bonded at both ends" : "sheaths bonded at a single point")
     for (name, ρA, μr, lay) in cases
-        w = losses(params; Ic = 1000.0, ρs = lead.rho, ρA, μr, lay, bonded)
+        w = losses(params; Ic = 1000.0, ρs = lead.electric.ρ, ρA, μr, lay, bonded)
         println("  ", rpad(name, 21), "Wc ", round(w.Wc; digits = 1), "   Ws ", round(w.Ws; digits = 1),
             "   WA ", round(w.WA; digits = 2), " W/m")
     end
@@ -507,7 +507,7 @@ end
 
 ```{.julia .lcm-cell autorun="true" echo="false"}
 let figure = Figure()
-    W = [losses(params; Ic = 1000.0, ρs = lead.rho, ρA, μr, lay) for (_, ρA, μr, lay) in cases]
+    W = [losses(params; Ic = 1000.0, ρs = lead.electric.ρ, ρA, μr, lay) for (_, ρA, μr, lay) in cases]
     axis = Axis(figure[1, 1]; ylabel = "W/m", xticks = (1:4, [replace(first(w), ", " => "\n") for w in cases]))
     barplot!(axis, repeat(1:4, 3), [[w.Wc for w in W]; [w.Ws for w in W]; [w.WA for w in W]];
         stack = repeat(1:3; inner = 4),
@@ -544,7 +544,7 @@ let diameter = Bonito.Slider(4.0:0.1:6.0; value = 5.0), number = Bonito.Slider(6
     end
     # the cable with N wires of diameter df on the filler
     p(df, N) = (; params..., df, N, dA = params.dA - params.df + df)
-    at(df, N, μr, lay, wire, bonded) = losses(p(df, N); Ic = 1000.0, ρs = lead.rho, ρA = wire.rho, μr, lay, bonded)
+    at(df, N, μr, lay, wire, bonded) = losses(p(df, N); Ic = 1000.0, ρs = lead.electric.ρ, ρA = wire.rho, μr, lay, bonded)
     grid = exp10.(range(0, log10(700); length = 25))
     state = map(diameter.value, number.value, real_part.value, loss_part.value, lay.value) do d, N, μ′, μ″, l
         df = d / 1000
@@ -618,8 +618,8 @@ let ρ(m, T) = m.rho * (1 + m.alpha * (T - 20))
         ("7.5, grade 65, contralay", 991.0, 150.0 - 50.0im, 1, 74, 71, (105.7, 29.6, 6.5)),
         ("7.6, grade 34, unilay", 1025.0, 600.0 - 350.0im, -1, 73, 70, (112.1, 26.8, 0.12))]) do (name, Ic, μr, lay, θs, θa, tb)
         # the conductor at 90 °C, the sheath and the armour at the temperatures of the tables
-        w = losses((; params..., Rdc = ρ((rho = params.Rdc, alpha = aluminium.alpha), 90)); Ic, μr, lay,
-            ρs = ρ((rho = lead.rho, alpha = lead.alpha), θs), ρA = ρ(steel, θa))
+        w = losses((; params..., Rdc = ρ((rho = params.Rdc, alpha = aluminium.electric.α), 90)); Ic, μr, lay,
+            ρs = ρ((rho = lead.electric.ρ, alpha = lead.electric.α), θs), ρA = ρ(steel, θa))
         DOM.tr(DOM.th(name; style = "text-align: left"),
             [DOM.td("$(round(v; digits = 2)) / $t") for (v, t) in zip((w.Wc, w.Ws, w.WA), tb)]...)
     end

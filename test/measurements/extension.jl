@@ -19,7 +19,7 @@ using SpecialFunctions: besselix, besselkx, besseljx, besselk
             stranded(copper; shape = Circular(a), n = (1, 6), lay = LayRatio(q),
                 boundary = Circular(2.8a), packing = PowerDiagram()))
         region = first(LineCableModels.CableData(build(CableDesign, "pressed", core)).regions)
-        resistance = region.material.rho / area(region.shape)
+        resistance = resistivity(region.material.electric) / area(region.shape)
         expected = 1.7241e-8 / (π * a^2 * (1 + 6 / sqrt(1 + (π / q)^2)))
         @test Measurements.value(resistance) ≈ Measurements.value(expected) rtol = 1e-7
         @test Measurements.uncertainty(resistance) ≈ Measurements.uncertainty(expected) rtol = 1e-6
@@ -29,7 +29,7 @@ using SpecialFunctions: besselix, besselkx, besseljx, besselk
         layer() = Material(:insulator, 1.0e14, 2.3 ± 0.1)
         medium = layer()
         spread(media) = Measurements.uncertainty(
-            LineCableModels.DataModel.equivalent_material(media, [0.5, 0.5]).eps_r)
+            LineCableModels.DataModel.equivalent_material(media, [0.5, 0.5]).electric.εᵣ)
         @test layer() == layer()
         @test spread([medium, medium]) ≈ 0.1
         @test spread([layer(), layer()]) ≈ 0.1 / sqrt(2)
