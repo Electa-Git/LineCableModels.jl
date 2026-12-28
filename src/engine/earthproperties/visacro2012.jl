@@ -49,5 +49,5 @@ function (formula::Formula{:visacro2012})(electric::Electric{T}, f::T) where {T 
     σ = σ_low + convert(T, 1.2e-6) * σ_low^convert(T, 0.27) *
                 (f_e - f_0)^convert(T, 0.65)
     ρ = inv(σ)
-    return Electric{T}(ρ, ε_r, electric.μᵣ, electric.T₀, electric.α, electric.tanδ)
+    return Electric{T}(ρ, ε_r, electric.μᵣ, electric.T₀, electric.α, zero(T))
 end

@@ -11,7 +11,9 @@ resistivity ``\\rho_\\mathrm{low}`` \\[Ω·m\\] of the layer and its conductivit
 ``\\sigma_\\mathrm{low} = 1 / \\rho_\\mathrm{low}`` \\[S/m\\], and
 ``\\rho(f) = 1 / \\sigma(f)`` unless the relation defines it otherwise. A relation takes the
 electrical properties of the layer, an [`Electric`](@ref), and returns them with this
-resistivity and this relative permittivity. The constant ``\\varepsilon_0`` is [`ε₀`](@ref).
+resistivity and this relative permittivity. The returned loss tangent is zero, because
+``\\sigma(f)`` contains the polarization loss. The relation `:constant` leaves that loss out.
+The constant ``\\varepsilon_0`` is [`ε₀`](@ref).
 The layers that a relation describes are reduced to one medium by a model of
 [`EquivalentEarth`](@ref LineCableModels.Engine.EquivalentEarth).
 
@@ -32,8 +34,8 @@ export Formula, FORMULAS
 
 "Identifiers of the earth-properties formulas."
 const FORMULAS = (
-    :constant, :alipio2014, :cigre2019, :datsios2019, :longmire1975, :messier1985,
-    :portela1999, :scott1967, :visacro1987, :visacro2012)
+    :constant, :lossy, :alipio2014, :cigre2019, :datsios2019, :longmire1975,
+    :messier1985, :portela1999, :scott1967, :visacro1987, :visacro2012)
 
 """
 $(TYPEDEF)
@@ -76,6 +78,7 @@ Build the formula named by `ID` with its declared defaults and supplied options.
 Formula(::Val{ID}; kw...) where {ID} = Formula{ID}(FormulationOptions(Formula{ID}; kw...))
 
 include("constant.jl")
+include("lossy.jl")
 include("alipio2014.jl")
 include("cigre2019.jl")
 include("datsios2019.jl")

@@ -27,9 +27,11 @@ function admittivity(rho::Real, eps_r::Real, s::Complex)
     return inv(rho) + s * (ε₀ * eps_r)
 end
 
-# An earth layer takes the admittivity of its resistivity and its relative permittivity.
+# The admittivity of a layer has its conduction, its polarization loss and its displacement
+# current. A layer that a relation of the soil describes has its loss in the resistivity.
 function admittivity(layer::EarthLayer, s::Complex)
-    return admittivity(layer.electric.ρ, layer.electric.εᵣ, s)
+    (; ρ, εᵣ, tanδ) = layer.electric
+    return admittivity(ρ, εᵣ, s) + abs(s) * (ε₀ * εᵣ * tanδ)
 end
 
 Γx(::Tuple{}, s::Complex) = zero(s)

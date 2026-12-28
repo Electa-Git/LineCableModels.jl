@@ -58,5 +58,5 @@ function (formula::Formula{:cigre2019})(electric::Electric{T}, f::T) where {T <:
     ε_r = ε_high + a * σ_low^b * f^c
     σ = σ_low + d * σ_low^b * f^e
     ρ = inv(σ)
-    return Electric{T}(ρ, ε_r, electric.μᵣ, electric.T₀, electric.α, electric.tanδ)
+    return Electric{T}(ρ, ε_r, electric.μᵣ, electric.T₀, electric.α, zero(T))
 end

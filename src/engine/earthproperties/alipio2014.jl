@@ -63,5 +63,5 @@ function (formula::Formula{:alipio2014})(electric::Electric{T}, f::T) where {T <
            convert(T, 10)^(convert(T, 6) * γ))
     σ = σ_low * (one(T) + D * (f / convert(T, 1e6))^γ)
     ρ = convert(T, 1000) / σ
-    return Electric{T}(ρ, ε_r, electric.μᵣ, electric.T₀, electric.α, electric.tanδ)
+    return Electric{T}(ρ, ε_r, electric.μᵣ, electric.T₀, electric.α, zero(T))
 end

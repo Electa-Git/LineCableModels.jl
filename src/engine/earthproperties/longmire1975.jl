@@ -68,5 +68,5 @@ function (formula::Formula{:longmire1975})(electric::Electric{T}, f::T) where {T
     ε_r = ε_high + Σε
     σ = σ_low + convert(T, 2) * convert(T, π) * f * convert(T, ε₀) * Σσ
     ρ = inv(σ)
-    return Electric{T}(ρ, ε_r, electric.μᵣ, electric.T₀, electric.α, electric.tanδ)
+    return Electric{T}(ρ, ε_r, electric.μᵣ, electric.T₀, electric.α, zero(T))
 end

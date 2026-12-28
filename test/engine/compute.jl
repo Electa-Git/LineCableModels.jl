@@ -121,7 +121,7 @@ end
                 (:earth_properties => id
                 for id in
                     (:alipio2014, :cigre2019, :constant, :datsios2019, :longmire1975,
-                    :messier1985, :portela1999, :scott1967, :visacro1987, :visacro2012))...,
+                    :lossy, :messier1985, :portela1999, :scott1967, :visacro1987, :visacro2012))...,
                 (:equivalent_earth => id
                 for id in (:bottommost, :martins2020, :xue2021))...],
             "coaxial_circular_strands" => [

@@ -51,5 +51,5 @@ function (formula::Formula{:portela1999})(electric::Electric{T}, f::T) where {T 
     ε_r = β * convert(T, 1e-6) * tan(convert(T, π) * α / convert(T, 2)) *
           ω^(α - one(T)) / convert(T, ε₀)
     ρ = inv(σ)
-    return Electric{T}(ρ, ε_r, electric.μᵣ, electric.T₀, electric.α, electric.tanδ)
+    return Electric{T}(ρ, ε_r, electric.μᵣ, electric.T₀, electric.α, zero(T))
 end

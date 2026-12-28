@@ -59,5 +59,5 @@ function (formula::Formula{:datsios2019})(electric::Electric{T}, f::T) where {T 
         (convert(T, 42) - convert(T, 42) * (f - convert(T, 42)) * convert(T, 1e-6)) *
         (σ_low / convert(T, 42) - σ_high * convert(T, 1e-6))
     ρ = convert(T, 1e4) / σ
-    return Electric{T}(ρ, ε_r, electric.μᵣ, electric.T₀, electric.α, electric.tanδ)
+    return Electric{T}(ρ, ε_r, electric.μᵣ, electric.T₀, electric.α, zero(T))
 end

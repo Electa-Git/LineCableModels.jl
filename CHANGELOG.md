@@ -25,6 +25,8 @@ against the analytical formulas.
   fill around a sector core.
 - A problem in `BigFloat` is computed by the coaxial formulation once Arblib is loaded, in the
   precision of `setprecision`. In 0.1.0 it threw a `MethodError`.
+- The relation `:lossy` of the slot `earth_properties` adds the polarization loss of a soil, given
+  by its loss tangent, to its conductivity. The default, `:constant`, leaves the loss out.
 - `meshreport(path)` counts the elements of a mesh that a run of the FEM backend kept, and gives
   their quality.
 

@@ -532,7 +532,9 @@ calls `EarthLayer(rho, eps_r, mu_r, thickness)` and `homogeneous(; rho, eps_r, m
 electrical properties alone. In the first one, a layer without `thickness` is semi-infinite.
 
 The computation of the line parameters reads the electrical resistivity, the relative
-permittivity and the relative permeability of a layer, and none of its other properties.
+permittivity and the relative permeability of a layer, and none of its other properties. The
+loss tangent is read under the relation `:lossy` of the slot `earth_properties`, and for a
+medium prescribed as the option `Γ`.
 
 ## Interface between air and earth
 

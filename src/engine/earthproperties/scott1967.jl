@@ -46,5 +46,5 @@ function (formula::Formula{:scott1967})(electric::Electric{T}, f::T) where {T <:
              convert(T, 0.068) * x + convert(T, 0.036) * u^convert(T, 2) -
              convert(T, 0.046) * u * x + convert(T, 0.018) * x^convert(T, 2))
     ρ = convert(T, 1000) / σ
-    return Electric{T}(ρ, ε_r, electric.μᵣ, electric.T₀, electric.α, electric.tanδ)
+    return Electric{T}(ρ, ε_r, electric.μᵣ, electric.T₀, electric.α, zero(T))
 end

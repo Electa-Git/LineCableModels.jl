@@ -49,5 +49,5 @@ function (formula::Formula{:messier1985})(electric::Electric{T}, f::T) where {T 
     σ = σ_low + sqrt(convert(T, 4) * convert(T, π) * f * σ_low *
                      convert(T, ε₀) * ε_high)
     ρ = inv(σ)
-    return Electric{T}(ρ, ε_r, electric.μᵣ, electric.T₀, electric.α, electric.tanδ)
+    return Electric{T}(ρ, ε_r, electric.μᵣ, electric.T₀, electric.α, zero(T))
 end

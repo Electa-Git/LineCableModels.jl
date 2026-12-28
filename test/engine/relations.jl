@@ -56,14 +56,34 @@
         @test relation(layer.electric, 50.0) == layer.electric
     end
 
-    # The other properties of the layer are those that the user entered.
+    # The resistivity at the frequency has the loss that a relation counts, so the loss tangent
+    # beside it is zero. The other properties of the layer are those that the user entered.
     @testset "a soil relation gives a new resistivity and relative permittivity alone" begin
         soil = LineCableModels.Electric(;
             rho = 100, eps_r = 10, mu_r = 2, T0 = 15, alpha = 0.02, tan_delta = 0.1)
         for id in Engine.EarthProperties.FORMULAS
             described = Engine.EarthProperties.Formula(Val(id))(soil, 1.0e6)
-            @test all(k -> getfield(described, k) === getfield(soil, k), 3:6)
+            @test all(k -> getfield(described, k) === getfield(soil, k), 3:5)
+            @test loss_tangent(described) == 0
         end
+    end
+
+    # The two slots `earth_properties` and `insulation_admittance` have one equation for a lossy
+    # dielectric. The medium of the line has the admittivity of that equation.
+    @testset "a lossy soil has the admittivity of a lossy insulator" begin
+        electric = (; rho = 1000, eps_r = 15, tan_delta = 0.1)
+        soil = LineCableModels.Electric(; electric...)
+        relation = Engine.EarthProperties.Formula(Val(:lossy))
+        model = Engine.EquivalentEarth.Formula(Val(:bottommost))
+        for f in (50.0, 1.0e6)
+            medium = last(model(homogeneous(; electric), relation, f))
+            ŷ = Engine.InsulationAdmittance.Formula(Val(:lossy))(soil, f)
+            @test medium.ŷ ≈ ŷ
+            # So has the medium that a user prescribes as the wavenumber of the line.
+            s = 2im * π * f
+            @test Engine.Γx(EarthLayer(; electric), s) ≈ sqrt(s * LineCableModels.μ₀ * ŷ)
+        end
+        @test resistivity(relation(LineCableModels.Electric(; rho = 1000), 1.0e6)) ≈ 1000
     end
 
     @testset "the deepest layer of a stack" begin

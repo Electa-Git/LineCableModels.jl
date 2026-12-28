@@ -37,7 +37,7 @@ of the slot are:
 | `earth_admittance` | `EarthReturn` | `:martins2026` | `:ideal`, `:martins2024`, `:papadopoulos2010`, `:wise1948`, `:pettersson1999`, `:xue2018` | earth-return potential coefficients |
 | `shunt` | `Shunt` | `:series` | | potential coefficients inside the cables |
 | `resistivity` | `Resistivity` | `:linear` | | resistivity of the conductors at the temperature |
-| `earth_properties` | `EarthProperties` | `:constant` | `:alipio2014`, `:cigre2019`, `:datsios2019`, `:longmire1975`, `:messier1985`, `:portela1999`, `:scott1967`, `:visacro1987`, `:visacro2012` | properties of each earth layer |
+| `earth_properties` | `EarthProperties` | `:constant` | `:lossy`, `:alipio2014`, `:cigre2019`, `:datsios2019`, `:longmire1975`, `:messier1985`, `:portela1999`, `:scott1967`, `:visacro1987`, `:visacro2012` | properties of each earth layer |
 | `equivalent_earth` | `EquivalentEarth` | `:bottommost` | `:martins2020`, `:xue2021` | homogeneous equivalent earth of the layers below the air |
 | `modes` | `Modes` | none, `()` | `:chrysochos2014`, `:fan2009`, `:vieira2026`, `:wedepohl1996` | tracking of the modes from one frequency to the next |
 
@@ -84,9 +84,9 @@ The formulas `:martins2026`, `:martins2024`, `:xue2018` and `:pettersson1999` de
 longitudinal wavenumber Γ of the fields along the line, in 1/m. The prescribed wavenumber is
 their option `Γ`. A number is used as the wavenumber at every frequency, as in
 `earth_impedance = :martins2026 => (Γ = 1e-3im,)` with the same formula in `earth_admittance`.
-For a medium, written as the [`EarthLayer`](@ref) of its resistivity, relative permittivity and
-relative permeability, the wavenumber is its propagation constant at each frequency. `Γ = EarthLayer(Inf, 1.0, 1.0)` is the wavenumber
-of the air, `jω/c`.
+For a medium, written as an [`EarthLayer`](@ref), the wavenumber is its propagation constant at
+each frequency, with its loss tangent. `Γ = EarthLayer(Inf, 1.0, 1.0)` is the wavenumber of the
+air, `jω/c`.
 
 The same wavenumber is prescribed for the earth formulas of one formulation. Where none is
 prescribed, the computation uses `Γ = 0`. With a formula in the slot `modes`, the computation
