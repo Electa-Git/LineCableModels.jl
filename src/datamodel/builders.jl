@@ -646,9 +646,10 @@ angle.
 function cores(members::Union{Tuple, AbstractVector}; r::Real, start_angle::Real = 0)
     T = float(mapreduce(eltype, promote_type, members;
         init = promote_type(typeof(r), typeof(start_angle))))
-    angles = start_angle .+ 2T(π) .* (0:(length(members) - 1)) ./ length(members)
-    return [resolve(Placement(r * cos(φ), r * sin(φ), φ), member)
-            for (member, φ) in zip(members, angles)]
+    pattern = CircularPattern(length(members); r = convert(T, r), start_angle)
+    # A core moves as a rigid body and is placed as a circle is, whatever its outline.
+    places = placements(pattern, Circular(one(T)))
+    return [resolve(at, member) for (at, member) in zip(places, members)]
 end
 
 """

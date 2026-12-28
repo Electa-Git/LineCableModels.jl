@@ -96,7 +96,8 @@ The test run checks the imports of each module with ExplicitImports.
 
 The grammar belongs to `Commons` however many modules extend it. `Commons` also defines
 `nominal`, the value of a number without its uncertainty or its derivatives, and `tolerance`,
-the absolute tolerance of a comparison at the scale of the compared quantity.
+the absolute tolerance of a comparison at the scale of the compared quantity, such as the length
+within which two parts of a cable touch.
 
 The options are stored in records of two types. `FormulationOptions{O, NT}` is the record of a
 formula or a formulation `O`. `ComputationOptions{B, NT}` is the record of a backend `B`. The
@@ -528,8 +529,10 @@ The type of a `Measurement` input is preserved through the data model and the en
 `BigFloat`, with the Bessel functions of `LineCableModelsArblibExt`. A formula takes a
 mathematical constant in the number type `T` of the problem, as `2T(π)`, `sqrt(T(3))` or
 `2 // 3`, because Julia rounds `2π`, `sqrt(3)` and `2 / 3` to `Float64`. `ε₀` and `μ₀` have their
-`Float64` values in every number type. The modes are computed in `Float64` alone, because
-`EigenWs` of FastLapackInterface has methods for the types of LAPACK only.
+`Float64` values in every number type. A decision on the geometry, such as whether two parts
+touch, is made within `tolerance`, which has its `Float64` value in every number type. The modes
+are computed in `Float64` alone, because `EigenWs` of FastLapackInterface has methods for the
+types of LAPACK only.
 
 ## Extensions
 

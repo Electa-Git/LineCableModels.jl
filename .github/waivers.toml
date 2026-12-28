@@ -211,6 +211,30 @@ reason = "The rule reads 'Two helices are' as a count that announces a list, and
 
 [[waiver]]
 tool = "vale"
+rule = "Project.FigurativeShape"
+file = "docs/src/computing.md"
+text = "A shape whose numbers are all `Float64` is computed in `Float64`"
+kind = "misfire"
+reason = "The rule read 'A shape' as a figure of speech for code or a model, but here it is the geometric cross-section of a cable part, such as a circle or a sector, whose dimensions and placement are the numbers in `Float64`."
+
+[[waiver]]
+tool = "vale"
+rule = "Project.CataphoricForecasting"
+file = "docs/src/computing.md"
+text = "Two parts touch when they lie within one length of each other"
+kind = "misfire"
+reason = "The rule read 'Two parts touch' as a count that announces a list, but the sentence announces none: it takes any two parts of a cable and states the condition under which the package counts them as touching."
+
+[[waiver]]
+tool = "vale"
+rule = "Project.CataphoricForecasting"
+file = "src/commons/Commons.jl"
+text = "Two parts of a cable touch when they lie within this length of each other"
+kind = "misfire"
+reason = "The rule read the sentence-initial 'Two parts of' as a count that announces a list, but the sentence states when any two parts of a cable touch, a relation that needs two bodies, and no list of parts follows."
+
+[[waiver]]
+tool = "vale"
 rule = "ai-tells.StackedAnaphora"
 file = "CHANGELOG.md"
 text = "with the other laid conductors of the cable. In 0.1.0 the relative permeability"

@@ -1,3 +1,5 @@
+using LineCableModels.BaseGeometry: Contour
+
 @testset "DataModel builders" begin
     copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
     polymer = Material(:insulator, 1.0e14, 2.3)
@@ -426,6 +428,15 @@
         for placed in regions(full)
         if placed.shape isa LineCableModels.PerforatedShape)
         @test area(gap) ≈ 0 atol = 1.0e-20
+        # The strip is a ring, with an outer and an inner circle. Its span is the full turn within
+        # rounding, on either side of it, and the ring was drawn as a sector with a slit.
+        for R in (7.0e-3, 10.0e-3, 12.0e-3, 15.5e-3, 20.0e-3, 31.0e-3),
+            t in (0.1e-3, 0.2e-3)
+
+            strip = first(tape(Circular(R), copper; w = 2π * (R + t / 2), t,
+                lay = LayRatio(12)).parts).shape
+            @test length(Contour(strip).paths) == 2
+        end
         # A strand is its wires in one fill: the wire on the center, and each course on the
         # course inside it, with its lay and the angle of its first wire.
         conductor = stranded(copper; shape = Circular(1.5e-3), n = (1, 6, 12),

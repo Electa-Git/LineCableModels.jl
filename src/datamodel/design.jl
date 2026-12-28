@@ -43,7 +43,7 @@ end
 function validate(design::CableDesign{T}) where {T <: Real}
     covered = sum(region -> area(region.shape)::T, regions(design))
     outline = area(boundary(design))::T
-    isapprox(covered, outline; rtol = sqrt(eps(float(outline)))) ||
+    isapprox(covered, outline; rtol = tolerance(outline)) ||
         throw(DomainError(covered,
             "the regions of the cable $(design.id) must cover its outline of " *
             "$outline m²: a gap or an overlap lies between its parts"))

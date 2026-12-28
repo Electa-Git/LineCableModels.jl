@@ -335,7 +335,11 @@ function Contour(sector::SectorShaped{T}) where {T}
             Segment{T}(upper_back(1), tip_arc(0)), tip_arc,
             Segment{T}(tip_arc(1), lower_back(0)), lower_back]])
     end
-    if sector.span == 2π
+    # The sector is a ring when its two sides touch. The span of a tape as wide as its circle is
+    # the full turn within rounding. A span with an uncertainty or a derivative keeps its sides,
+    # because they move with it.
+    if sector.span == nominal(sector.span) &&
+       (2π - nominal(sector.span)) * nominal(sector.ro) <= tolerance(sector.ro)
         if iszero(nominal(sector.ri))
             return Contour(Circular{T}(sector.ro, c))
         end

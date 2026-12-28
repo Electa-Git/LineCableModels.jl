@@ -294,12 +294,20 @@ the entry, in the mutual impedances of screened cables at high frequency, which 
 the self impedances.
 
 A number of the problem given in `Float64`, such as the radius `10.0e-3` above, is converted
-with its `Float64` value. The permittivity `ε₀` and the permeability `μ₀` of vacuum are
-`Float64` constants. The integrals of the earth return are computed to the tolerance `rtol` of
-the formula, as in `:martins2026 => (integral = (rtol = 1.0e-16,),)` in both `earth_impedance`
-and `earth_admittance`. A geometric mean distance without a closed form, such as that of a
-sector, is integrated by a Gauss rule with `Float64` nodes. A formulation with a formula in the
-slot `modes` throws a `MethodError`, and the finite-element backend computes in `Float64`.
+with its `Float64` value. A shape whose numbers are all `Float64` is computed in `Float64`, and so
+are the places of the wires on it. Two parts touch when they lie within one length of each other,
+the same in both number types. A cable that `Float64` accepts is accepted in `BigFloat`.
+
+The permittivity `ε₀` and the permeability `μ₀` of vacuum are `Float64` constants. The integrals
+of the earth return are computed to the tolerance `rtol` of the formula, as in
+`:martins2026 => (integral = (rtol = 1.0e-16,),)` in both `earth_impedance` and
+`earth_admittance`. A geometric mean distance without a closed form, such as that of a sector, is
+integrated by a Gauss rule with `Float64` nodes. The area of a wire that a
+[`PowerDiagram`](@ref) presses equals that of the round wire within a relative error of 1.5e-8,
+in every number type.
+
+A formulation with a formula in the slot `modes` throws a `MethodError`, and the finite-element
+backend computes in `Float64`.
 
 ```@docs
 Main.ArblibExt

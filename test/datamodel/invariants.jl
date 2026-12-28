@@ -29,7 +29,7 @@ using LineCableModels.DataModel: CONDUCTOR, PerforatedShape
         @test [design.id
                for (design, data) in built
                if !isapprox(sum(placed -> area(placed.shape), regions(data)),
-            area(boundary(design)); rtol = sqrt(eps(float(area(boundary(design))))))] ==
+            area(boundary(design)); rtol = LineCableModels.tolerance(area(boundary(design))))] ==
               String[]
     end
 

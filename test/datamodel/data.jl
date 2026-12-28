@@ -768,6 +768,12 @@ using LineCableModels.Commons: tolerance
         @test abs(centroid(pressed[1])) <= 1e-9
         @test all(abs(centroid(pressed[k])) ≈ abs(centroid(pressed[2]))
         for k in 3:7)
+        # Wires in a vector of any type of `Solid` are the same strand. They were refused as wires
+        # that are not round.
+        course = repeat(wire, CircularPattern(6, wire.shape, wire.shape))
+        parts(wires) = Stranded(
+            :stranded_fill, Circular(2.8a), air, PowerDiagram(), wires).parts
+        @test parts(append!(Solid[wire], course)) == parts([wire; course])
         # Wires of more area than their container do not fit in it. Wires of the area of
         # their container leave their fill no area, and do not fit either.
         @test_throws DomainError seven(2.5a; packing = PowerDiagram())

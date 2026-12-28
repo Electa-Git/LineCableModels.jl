@@ -1,5 +1,6 @@
 using Arblib: Arblib
 using LinearAlgebra: norm
+using LineCableModels.BaseGeometry: Arc, Curve, Segment, perimeter
 using SpecialFunctions: besselix, besselkx, besseljx, besselk
 
 @testset "Arblib extension" begin
@@ -42,6 +43,99 @@ using SpecialFunctions: besselix, besselkx, besseljx, besselk
             @test all(norm(a[:, :, k] - b[:, :, k]) < 1.0e-13 * norm(b[:, :, k])
             for k in axes(b, 3))
         end
+    end
+
+    # A cable with one number in BigFloat was refused where its parts touch. The tolerance of a
+    # contact followed the number type, and was 1e-40 m for a wire. The Float64 numbers 1.5e-3 and
+    # 4.5e-3 of a wire and its container are 1e-19 m off a ratio of three.
+    @testset "a cable whose parts touch in Float64 builds in BigFloat" begin
+        polymer = Material(:insulator, 1.0e14, 2.3)
+        copper(rho) = Material(:conductor, rho, 1.0, 1.0, 20.0, 0.00393)
+        function impedances(cable, connection)
+            system = build(CableSystem, [cable], [Placement(0.0, -1.0)];
+                connections = [connection], id = "cable", line_length = 1.0)
+            problem = LineParametersProblem(
+                system, homogeneous(rho = 100.0); frequencies = [50.0, 1.0e5])
+            (; Z, Y) = compute(problem, CoaxialFormulation(earth_impedance = :saad1996))
+            return Z, Y
+        end
+        function agree(cable, connection, rtol)
+            standard = impedances(cable(1.7241e-8), connection)
+            extended = impedances(cable(big(1.7241e-8)), connection)
+            return all(b isa Array{Complex{BigFloat}, 3} && norm(a - b) <= rtol * norm(b)
+            for (a, b) in zip(standard, extended))
+        end
+        insulated(core) = build(
+            CableDesign, "cable", core, insulation(core, polymer; t = 5.0e-3))
+
+        # Seven wires that touch each other and their container.
+        function strand(rho; boundary = 4.5e-3, packing = Circular)
+            return stranded(copper(rho); shape = Circular(1.5e-3), n = (1, 6),
+                lay = LayRatio(12.0), boundary = Circular(boundary), packing)
+        end
+        @test agree(rho -> insulated(Terminal(:core, strand(rho))), [:core => 1], 1.0e-13)
+
+        # Three cores that touch each other, in a pipe. The radius of the circle of their centers,
+        # 56 mm / √3, is given with its Float64 digits.
+        function phase(name, rho)
+            conductor = Terminal(name, core(copper(rho); r = 19.5e-3))
+            return Group(conductor, insulation(conductor, polymer; t = 8.5e-3))
+        end
+        function pipe(rho)
+            bundle = duct(polymer; shape = Circular(62.0e-3),
+                components = cores([phase(name, rho) for name in (:a, :b, :c)];
+                    r = 32.331615074619044e-3))
+            return build(CableDesign, "pipe", bundle,
+                Terminal(:pipe, sheath(bundle, copper(1.7241e-8); t = 3.0e-3)))
+        end
+        @test agree(pipe, [:a => 1, :b => 2, :c => 3, :pipe => 0], 1.0e-13)
+
+        # A sheath given by its radii, whose bore is the outer radius of the insulation in decimals.
+        function radii(rho)
+            conductor = Terminal(:core, core(copper(rho); r = 5.6e-3))
+            return build(CableDesign, "radii", conductor,
+                insulation(conductor, polymer; t = 5.5e-3),
+                Terminal(:sheath,
+                    Solid(:sheath, Tubular(11.1e-3, 11.3e-3), copper(1.7241e-8))))
+        end
+        @test agree(radii, [:core => 1, :sheath => 0], 1.0e-13)
+
+        # Seven wires pressed into a circle.
+        pressed(rho) = strand(rho; boundary = 4.2e-3, packing = PowerDiagram())
+        @test agree(rho -> insulated(Terminal(:core, pressed(rho))), [:core => 1], 1.0e-13)
+
+        # A bar with rounded ends and two layers, its coordinates in twelve decimals of a metre. Its
+        # curves meet within 4e-13 m. The bar was accepted, and its insulation was refused in
+        # both number types.
+        function bar(rho)
+            decimals(x) = round(x; digits = 12)
+            x, y = decimals.((6.0e-3 * cos(0.3), 6.0e-3 * sin(0.3)))
+            right = Arc(Placement(x, y, 0.3 - π / 2), 3.0e-3, π)
+            left = Arc(Placement(-x, -y, 0.3 + π / 2), 3.0e-3, π)
+            ends = [complex(decimals.(reim(z))...)
+                    for z in (right(1), left(0), left(1), right(0))]
+            outline = LineCableModels.ArcPolygon(Curve{Float64}[
+            right, Segment(ends[1], ends[2]), left, Segment(ends[3], ends[4])])
+            conductor = Terminal(:core, core(copper(rho), outline))
+            inner = insulation(conductor, polymer; t = 2.0e-3)
+            return build(
+                CableDesign, "bar", conductor, inner, jacket(inner, polymer; t = 1.0e-3))
+        end
+        @test agree(bar, [:core => 1], 1.0e-13)
+    end
+
+    # The arc length of an ellipse was integrated with Float64 nodes, and did not end.
+    @testset "the perimeter of an ellipse in BigFloat" begin
+        a, b = big"8.0e-3", big"5.0e-3"
+        # The series of the perimeter in h = ((a - b) / (a + b))².
+        h = ((a - b) / (a + b))^2
+        series, c = big(1.0), big(1.0)
+        for n in 1:60
+            c *= (3 // 2 - n) / big(n)
+            series += c^2 * h^n
+        end
+        @test perimeter(LineCableModels.Elliptic(a, b)) ≈ big(π) * (a + b) * series rtol = eps(BigFloat)^(3 /
+                                                                                                          4)
     end
 
     # Julia rounds 2π, sqrt(3) and 2 / 3 to Float64 before they meet a BigFloat. The results

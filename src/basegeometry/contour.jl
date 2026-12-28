@@ -1010,11 +1010,16 @@ end
 perimeter(segment::Segment) = abs(segment.q - segment.p)
 perimeter(arc::Arc) = abs(arc.span) * arc.r
 # The length on the parameter u ∈ (0, 1): the limits are numbers, and the variations of the
-# arc ride in the integrand.
+# arc ride in the integrand. QuadGK computes its nodes in the type of the limits. The order is
+# the default of QuadGK, 7, in Float64 and grows with the precision. At 256 bits, order 7 takes
+# 400 times as many points as order 34.
 function perimeter(arc::EllipticArc{T}) where {T}
     a, b, θ, Δ = arc.a, arc.b, arc.φ0, arc.span
-    L = Δ * first(quadgk(u -> hypot(a * sin(θ + Δ * u), b * cos(θ + Δ * u)), 0.0, 1.0;
-        rtol = eps(float(nominal(one(T))))^(3 / 4), norm = x -> abs(nominal(x))))
+    R = typeof(nominal(one(T)))
+    L = Δ *
+        first(quadgk(u -> hypot(a * sin(θ + Δ * u), b * cos(θ + Δ * u)), zero(R), one(R);
+        rtol = eps(R)^(3 / 4), order = cld(7precision(R), precision(Float64)),
+        norm = x -> abs(nominal(x))))
     return abs(L + arc.offset * (normal(arc, θ + Δ) - normal(arc, θ)))
 end
 

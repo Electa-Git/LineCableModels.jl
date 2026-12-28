@@ -10,6 +10,21 @@ using SpecialFunctions: besselix, besselkx, besseljx, besselk
         @test Measurements.value(d) == 0 && Measurements.uncertainty(d) == 0
     end
 
+    # The wires had two number types, that of the lay and that of the bare wire. The strand was
+    # refused with the message that its wires are not round.
+    @testset "a pressed strand takes a lay ratio with an uncertainty" begin
+        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
+        q, a = 12.0 ± 0.5, 1.5e-3
+        core = Terminal(:core,
+            stranded(copper; shape = Circular(a), n = (1, 6), lay = LayRatio(q),
+                boundary = Circular(2.8a), packing = PowerDiagram()))
+        region = first(LineCableModels.CableData(build(CableDesign, "pressed", core)).regions)
+        resistance = region.material.rho / area(region.shape)
+        expected = 1.7241e-8 / (π * a^2 * (1 + 6 / sqrt(1 + (π / q)^2)))
+        @test Measurements.value(resistance) ≈ Measurements.value(expected) rtol = 1e-7
+        @test Measurements.uncertainty(resistance) ≈ Measurements.uncertainty(expected) rtol = 1e-6
+    end
+
     @testset "two dielectrics of equal and independent permittivities stay two" begin
         layer() = Material(:insulator, 1.0e14, 2.3 ± 0.1)
         medium = layer()
