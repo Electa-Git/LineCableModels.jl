@@ -163,10 +163,12 @@ the chain around them then includes the currents of these members, and the gap a
 member contributes its own terms. At order 0 they are the logarithms of the distances between
 the axes. Above order 0, the image fields of each member, of the bore and of the medium around
 the cable, induced by the field of the other currents or charges, are included
-[Hoidalen2025](@cite). In the impedances, these image fields represent the
-[`Proximity`](@ref LineCableModels.Engine.Proximity) effect. In the potential coefficients, they
-represent the [`BoundaryCharge`](@ref LineCableModels.Engine.BoundaryCharge) of each conductor,
-which is an equipotential.
+[Hoidalen2025](@cite). In the impedances, their sources are the
+[`SurfaceCurrent`](@ref LineCableModels.Engine.SurfaceCurrent) of each conductor, which is the proximity
+effect. In the potential coefficients, they are the
+[`BoundaryCharge`](@ref LineCableModels.Engine.BoundaryCharge) of each conductor, which is an
+equipotential. The same Green's function [`Λ`](@ref LineCableModels.Engine.Λ) relates the sources on the
+outlines in both cases.
 
 The number of orders is determined by the surfaces that reflect the field. An interface between two
 media with the constants ``\kappa`` and ``\kappa'`` reflects the fraction
@@ -195,7 +197,7 @@ of the formulas replaces the numbers that it returns.
 
 A conductor whose outline is not a circle is represented by an equivalent circle, with the current
 or the charge on the axis. The capacitances of sector-shaped cores in a round enclosure are obtained in closed
-form [Dickinson1997](@cite) with [`Sectors`](@ref LineCableModels.Engine.Sectors).
+form [Dickinson1997](@cite).
 
 Dielectrics of one relative permeability are one medium for the magnetic field. For the
 impedances, the cores of a cable without metal are then members of the pipe or of the sheath
@@ -209,13 +211,17 @@ CurrentModule = LineCableModels.Engine
 ```@docs
 impedance!(internal::InternalImpedance.Formula, insulation::InsulationImpedance.Formula, Zin::AbstractMatrix{Complex{T}}, state) where {T}
 potential!(shunt::Shunt.Formula{:series}, Pin::AbstractMatrix, state)
-assemble!(M::AbstractMatrix{Complex{T}}, field::Union{Proximity{T}, BoundaryCharge{T}}, formulas::Tuple, cable::CableData{T}, around::Complex{T}, state) where {T <: Real}
-Proximity
+assemble!(M::AbstractMatrix{Complex{T}}, source::Union{SurfaceCurrent{T}, BoundaryCharge{T}}, formulas::Tuple, cable::CableData{T}, around::Complex{T}, state) where {T <: Real}
+SurfaceCurrent
 BoundaryCharge
-Harmonics
-evaluate!(M::AbstractMatrix, harmonics::Harmonics, y::Matrix, field, formulas::Tuple, cable::CableData, z::Complex, around::Complex, state)
-Sectors
-evaluate!(M::AbstractMatrix, sectors::Sectors{T}, y::Matrix, charge, formulas::Tuple{Shunt.Formula}, cable::CableData, z::Complex, around::Complex, state) where {T <: Real}
+BoundaryCharge(filler::PerforatedShape{T, Circular{T}, SectorShaped{T}}, cable::CableData{T}, order, N::Int) where {T <: Real}
+Λ(target::Circular, source::Circular, bore::Circular)
+Λ(n::Int, target::Circular, source::Circular, bore::Circular)
+Λ(n::Int, target::Circular, m::Int, source::Circular, bore::Circular)
+Λ(circles::Vector{Circular{T}}, bore::Circular{T}, N::Vector{Int}) where {T <: Real}
+evaluate!(M::AbstractMatrix, source::Union{SurfaceCurrent, BoundaryCharge}, formulas::Tuple, cable::CableData, z::Complex, around::Complex, state)
+evaluate!(M::AbstractMatrix, source::Union{SurfaceCurrent, BoundaryCharge}, formulas::Tuple, cable::CableData, around::Complex, state)
+series!
 gaps
 across
 loaded

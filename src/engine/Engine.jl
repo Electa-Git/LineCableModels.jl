@@ -22,7 +22,7 @@ using ..BaseGeometry: Placement, far, centroid
 import ..DataModel: equivalent_tubular
 using ..DataModel: AbstractShape, CableSystem, Solid, Circular, Tubular, SectorShaped,
                    PerforatedShape, CableData,
-                   CONDUCTOR, regions, terminals, boundary, r_ex,
+                   CONDUCTOR, regions, terminals, boundary, r_in, r_ex,
                    solenoid_correction,
                    magnetic, hasconductor
 using FastLapackInterface: EigenWs
@@ -41,7 +41,7 @@ export LineParametersProblem, CoaxialFormulation, FEM, LCMBackend, GmshBackend,
 export @formulation, @air, @earth, @mixed
 export BundleReduction, KronReduction, factorize!, transposition!
 export SommerfeldIntegral, integrate
-public Medium, Harmonics, Sectors, Proximity, BoundaryCharge, Computation, domain, init,
+public Medium, SurfaceCurrent, BoundaryCharge, Computation, domain, init,
        solve!, step!, meshreport,
        stepfrequency!, modal!, root!, roots!, regular!, objective!,
        Λ,
@@ -180,11 +180,11 @@ function potential! end
 """
     evaluate!(formula, buffers, cables, sample, s)
     evaluate!(reduction, M)
-    evaluate!(M, field, formulas, cable, z, around, state)
+    evaluate!(M, source, formulas, cable, z, around, state)
 
 Compute the value of an operation or of a formula's constants, and write it into the arrays
 allocated for it. A [`BundleReduction`](@ref) or a [`KronReduction`](@ref) writes the reduced
-matrix of `M` into its own arrays. A [`Proximity`](@ref) or a [`BoundaryCharge`](@ref) adds its term to `M`. The constants
+matrix of `M` into its own arrays. A [`SurfaceCurrent`](@ref) or a [`BoundaryCharge`](@ref) adds its term to `M`. The constants
 of a formula at a `sample` are written into its block of `buffers`, where the formula reads
 them. For a formula without constants, the method on the formula families returns `buffers`
 unchanged. The method on a formulation writes the constants of each of its formulas.
@@ -234,9 +234,14 @@ function modal! end
 
 """
     Λ(formula, κ, r, D, D′)
+    Λ(target, source, bore)
+    Λ(n, target, source, bore)
+    Λ(n, target, m, source, bore)
 
-Return the circumferential mean of the direct and image fields of a source on a target
-conductor in one medium. For a source on the axis of the target conductor, the mean of the
+Return the Green's function of a source, averaged over the target: the direct field of the source in one medium
+and that of its image in an interface.
+
+The first form is for two conductors beside the surface of the earth. For a source on the axis of the target conductor, the mean of the
 direct field over the circumference of the target conductor is ``K_0(\\kappa r)``. For a
 source outside it, the mean is ``I_0(\\kappa r) K_0(\\kappa D)``. With ``h`` the distance
 from the target conductor to the interface and ``D'_{ii} = 2 h``, the two means are
@@ -246,6 +251,9 @@ from the target conductor to the interface and ``D'_{ii} = 2 h``, the two means 
 \\Lambda_{ij} = I_0(\\kappa r) \\left[K_0(\\kappa D) - K_0(\\kappa D')\\right].
 ```
 
+The other forms are for the outlines of two conductors inside a cable, with the `bore` around them. There ``\\kappa = 0``, and ``K_0`` is the
+logarithm. With `n` and `m`, they are the values at these harmonic orders of the target and of the source.
+
 # Arguments
 
 - `formula`: earth-return formula.
@@ -254,6 +262,8 @@ from the target conductor to the interface and ``D'_{ii} = 2 h``, the two means 
 - `D`: distance from the center of the target conductor to the source, zero for the
   conductor itself \\[m\\].
 - `D′`: distance from the center of the target conductor to the image of the source \\[m\\].
+- `target`, `source`, `bore`: shapes of the outlines.
+- `n`, `m`: harmonic orders.
 
 # Returns
 
@@ -262,7 +272,7 @@ from the target conductor to the interface and ``D'_{ii} = 2 h``, the two means 
 # Notes
 
 One method is defined for the formulas of the earth-return family, and a formula with other
-direct and image terms has a method of its own.
+direct and image terms has a method of its own. Inside a cable, the shapes select the method.
 """
 function Λ end
 
@@ -323,10 +333,10 @@ include("formulation.jl")
 include("backends.jl")
 include("result.jl")
 include("compute.jl")
+include("surfacecurrent.jl")
+include("boundarycharge.jl")
 include("harmonics.jl")
 include("sectors.jl")
-include("proximity.jl")
-include("boundarycharge.jl")
 include("assembly.jl")
 include("modal.jl")
 include("eigentracking.jl")

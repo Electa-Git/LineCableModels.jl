@@ -115,9 +115,9 @@ formulation.
 
 - A named tuple with `solenoid`, the matrix of the axial fields of the conductors, from
   [`solenoid_correction`](@ref LineCableModels.DataModel.solenoid_correction).
-- The same tuple contains the [`Proximity`](@ref) and the [`BoundaryCharge`](@ref) of each cable, in
-  `proximity` and in `charge`. Its `filler` has the `matrix` of the largest filler of a cable, the part
-  `reflected` of each order at its bore and the `pivots` of its LU decomposition, in which one
+- The same tuple contains the [`SurfaceCurrent`](@ref) and the [`BoundaryCharge`](@ref) of each cable, in
+  `current` and in `charge`. Its `filler` has the `matrix` of the largest filler of a cable, the part
+  `returned` by each order at its bore and the `pivots` of its LU decomposition, in which one
   filler is solved at a time.
 - The same tuple contains `Zin`, `Zg` \\[Ω/m\\], `Pin`, `Pg` \\[m/F\\], the reductions
   `bundle` and `kron` with the arrays of the inversions after them, and the arrays of the
@@ -154,17 +154,17 @@ function initialize_buffers(
     # A formula without the option `order` has the surface impedances of the order 0 alone.
     (; options) = internal_impedance
     order = hasproperty(options, :order) ? options.order : 0
-    proximity = [Proximity(cable, order) for cable in magnetic.members]
+    current = [SurfaceCurrent(cable, order) for cable in magnetic.members]
     charge = [BoundaryCharge(cable, shunt.options.order) for cable in data.members]
-    rows, columns = max.(unknowns(proximity), unknowns(charge))
+    rows, columns = max.(unknowns(current), unknowns(charge))
     n, c, l = length(data), length(cables), length(metals)
     reductions = initialize_buffers(T, problem.system, formulation.options)
     m = length(reductions.kron.kept)
     base = merge(
         (; solenoid = solenoid_correction(data),
-            proximity, charge,
+            current, charge,
             filler = (matrix = Matrix{Complex{T}}(undef, rows, columns),
-                reflected = Vector{Complex{T}}(undef, columns),
+                returned = Vector{Complex{T}}(undef, columns),
                 pivots = Vector{BlasInt}(undef, columns)),
             Zin = Matrix{Complex{T}}(undef, n, n),
             Pin = Matrix{Complex{T}}(undef, n, n),

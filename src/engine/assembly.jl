@@ -55,7 +55,7 @@ the outer surface of the cable, and ``z_{\\mathrm{inner}, \\beta}`` is zero. The
 of the data for the magnetic field, from
 [`magnetic`](@ref LineCableModels.DataModel.magnetic).
 
-The term ``A`` \\[Ω/m\\] is that of the redistributed currents, the [`Proximity`](@ref) effect of the cable, computed by
+The term ``A`` \\[Ω/m\\] is that of the currents that move on the surfaces of the conductors, the [`SurfaceCurrent`](@ref) of the cable, computed by
 [`evaluate!`](@ref) at the harmonic orders above 0 [Hoidalen2025](@cite). At the order 0 it is zero.
 
 # Arguments
@@ -76,7 +76,7 @@ function impedance!(internal::InternalImpedance.Formula,
     s = Complex{T}(im * (2T(π) * state.f))
     Zin .= (s * μ₀ * π) .* buffers.solenoid
     return assemble!(
-        Zin, buffers.proximity, (internal, insulation), input.magnetic.members, state)
+        Zin, buffers.current, (internal, insulation), input.magnetic.members, state)
 end
 
 """
@@ -191,20 +191,22 @@ potential coefficients \\[m/F\\] for `(shunt,)`. The field in a layer is that of
 conductor inside it, so its term is added to all their entries. The members of the cable are the first rows of `M`, in
 their order, and its own conductors follow from the inside out.
 
-In a cable with members, `evaluate!` then adds the terms of its filler and of the members, by the solution of the
-`field`. It writes what they show at the bore into `R` and `S` of the `field`. The layers around the filler change both
-by their reflection and transmission, from [`across`](@ref):
+In a cable with members, `evaluate!` then adds the terms of its filler and of the members, and writes what they show at
+the bore into `R` and `S` of the `source`. The layers around the filler change both by their reflection ``\\rho_n`` and
+transmission ``T_n``, from [`across`](@ref), with the constant ``z`` of the filler and ``z'`` of the medium around the cable:
 
 ```math
-R_n = R_{\\mathrm{out}, n} + T_n R_{\\mathrm{bore}, n} T'_n, \\qquad S_n = T'_n S_{\\mathrm{bore}, n}.
+R_{nm} = n \\rho_n \\delta_{nm} + \\frac{z'}{z}\\, n T_n \\, R^\\mathrm{bore}_{nm} \\, m T_m, \\qquad
+S_n = n T_n \\, S^\\mathrm{bore}_n .
 ```
 
-A cable without members shows the reflection of its layers alone.
+A cable without members shows the reflection of its layers alone. A cable with an outline that is no circle shows the sources that
+move between the parts of the outline.
 
 # Arguments
 
 - `M`: destination matrix, one row and one column per conductor of the cable.
-- `field`: [`Proximity`](@ref) or [`BoundaryCharge`](@ref) of the cable.
+- `source`: [`SurfaceCurrent`](@ref) or [`BoundaryCharge`](@ref) of the cable.
 - `formulas`: formulas of the quantity.
 - `cable`: data of the cable.
 - `around`: constant of the medium around the cable at the harmonic order 1, in the unit of `M`.
@@ -215,10 +217,10 @@ A cable without members shows the reflection of its layers alone.
 - `M`, in the unit of the quantity.
 """
 function assemble!(
-        M::AbstractMatrix{Complex{T}}, field::Union{Proximity{T}, BoundaryCharge{T}},
+        M::AbstractMatrix{Complex{T}}, source::Union{SurfaceCurrent{T}, BoundaryCharge{T}},
         formulas::Tuple, cable::CableData{T}, around::Complex{T}, state) where {T <: Real}
     (; tubes, members) = cable
-    (; R, S) = field
+    (; w, R, S) = source
     assemble!(M, formulas, cable, eachindex(tubes), state)
     # The medium on the axis: the innermost dielectric, or free space inside a conductor.
     (; material) = first(tubes)
@@ -229,43 +231,30 @@ function assemble!(
         dielectric(1, medium(state, material)...)
     fill!(R, zero(z))
     fill!(S, zero(z))
-    isempty(members) || evaluate!(M, field, formulas, cable, z, around, state)
+    isempty(members) || evaluate!(M, source, formulas, cable, z, around, state)
+    isempty(w) || return evaluate!(M, source, formulas, cable, around, state)
     layers = (hollow ? 1 : 2):length(tubes)
     for n in 1:(size(R, 1) ÷ 2)
-        reflected, passed = across(n, formulas, cable, layers, around, z, true, state)
+        reflected, passed = n .* across(n, formulas, cable, layers, around, z, true, state)
         for l in (2n - 1, 2n)
-            @views S[l, :] .*= passed * around / z
-            @views R[l, :] .*= passed * around / z
-            @views R[:, l] .*= passed
+            @views S[l, :] .*= passed
+            @views R[l, :] .*= passed
+            @views R[:, l] .*= passed * around / z
             R[l, l] += reflected
         end
     end
     return M
 end
 
-# The solution of the filler of a cable writes the currents or the charges.
-function evaluate!(
-        M::AbstractMatrix, field::Proximity, formulas::Tuple, cable::CableData, z::Complex,
-        around::Complex, state)
-    return evaluate!(
-        M, field.solution, field.currents, field, formulas, cable, z, around, state)
-end
-function evaluate!(M::AbstractMatrix, field::BoundaryCharge,
-        formulas::Tuple, cable::CableData, z::Complex,
-        around::Complex, state)
-    return evaluate!(
-        M, field.solution, field.charges, field, formulas, cable, z, around, state)
-end
-
 # The terms inside each cable of a system. A cable lies in the air or in the equivalent earth.
-function assemble!(M::AbstractMatrix{Complex{T}}, fields::Vector, formulas::Tuple,
+function assemble!(M::AbstractMatrix{Complex{T}}, sources::Vector, formulas::Tuple,
         cables::Vector{CableData{T}}, state) where {T <: Real}
     s = Complex{T}(im * (2T(π) * state.f))
     k = 0
-    for (place, cable, field) in zip(state.input.cables, cables, fields)
+    for (place, cable, source) in zip(state.input.cables, cables, sources)
         (; ŷ, ẑ) = state.media[min(place.earth_layer, 2)]
         rows = (k + 1):(k += length(cable))
-        assemble!(view(M, rows, rows), field, formulas, cable,
+        assemble!(view(M, rows, rows), source, formulas, cable,
             last(formulas)(1, ŷ, ẑ, s), state)
     end
     return M

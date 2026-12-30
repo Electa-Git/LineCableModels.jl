@@ -144,7 +144,7 @@ eigenpairs of `Y Z`.
 # Notes
 
 The option `order` of the internal-impedance formula `:schelkunoff1934` is the highest harmonic order of the
-currents in a cable with several conductors, the [`Proximity`](@ref LineCableModels.Engine.Proximity) effect. That of the
+currents in a cable with several conductors, the [`SurfaceCurrent`](@ref LineCableModels.Engine.SurfaceCurrent). That of the
 shunt formula `:series` is the highest order of the charges, the
 [`BoundaryCharge`](@ref LineCableModels.Engine.BoundaryCharge). By default the distances between the surfaces in the cable and the
 materials on their two sides determine the [`orders`](@ref LineCableModels.Engine.orders) of each. At the order 0 the current or the charge of each conductor is on its

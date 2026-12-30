@@ -1,77 +1,130 @@
 """
-$(TYPEDEF)
+$(TYPEDSIGNATURES)
 
-The solution of the field between circles in a circle, for the currents of a [`Proximity`](@ref) or the charges
-of a [`BoundaryCharge`](@ref). It is the geometry alone, computed once. The field between the
-circles is that of a source on the axis of each, of the harmonic order 0, and of the harmonics of the orders 1 to
-``N`` that leave each circle and the bore.
+Return the Green's function of the Laplace equation from a `source` to a `target`, two circles in a circular `bore`. It
+is the potential on the target, averaged over it, for a unit source spread evenly over the source, a unit constant of the
+medium and zero potential on the bore at the order 0. The orders above it give the rest of the image in the bore:
 
-`Harmonics(filler, N, n)` takes a filler whose holes and outline are circles, the number of orders `N` of each
-hole and then of the bore, and the number of conductors `n` in each hole.
+```math
+\\Lambda = \\ln \\frac{c}{d},
+```
 
-Each order has two rows, the amplitudes of its cosine and of its sine. An amplitude is the value of its field
-on the circle. The conductors of one hole have equal columns.
-
-$(TYPEDFIELDS)
+with the radius ``c`` of the bore and the distance ``d`` between the axes. From a circle to itself, ``d`` is its radius.
 """
-struct Harmonics{T <: Real}
-    "Rows of the orders of each hole, and then those of the bore."
-    rows::Vector{UnitRange{Int}}
-    "Columns of the conductors of each hole."
-    columns::Vector{UnitRange{Int}}
-    """
-    Term ``\\ln(c / d)`` of the order 0 between two holes, with the radius ``c`` of the bore. The distance
-    ``d`` is that of their axes, or the radius of a hole on the diagonal.
-    """
-    Λ::Matrix{T}
-    "Translation ``\\mathbf K`` of the field that leaves each circle onto the others."
-    K::Matrix{T}
-    "Field ``\\mathbf t`` of the source of each conductor on the circles of the others."
-    t::Matrix{T}
-    "Value ``\\mathbf o`` of the field that leaves each circle on the axis of each conductor."
-    o::Matrix{T}
+function Λ(target::Circular, source::Circular, bore::Circular)
+    return log(bore.r / (target === source ? target.r : abs(target.at(0) - source.at(0))))
 end
 
-function Harmonics(filler::PerforatedShape{T, Circular{T}, Circular{T}}, N::Vector{Int},
-        n::Vector{Int}) where {T <: Real}
-    (; outer, holes) = filler
-    ranges(counts) = [(stop - n + 1):stop for (stop, n) in zip(cumsum(counts), counts)]
-    rows, columns = ranges(2N), ranges(n)
-    P, U, c = length(holes), 2sum(N), outer.r
-    # The axis of each hole from that of the bore, and its radius.
-    q,
-    b = Complex{T}[hole.at(0) - outer.at(0) for hole in holes], T[hole.r for hole in holes]
-    Λ = T[log(c / (β == κ ? b[β] : abs(q[β] - q[κ]))) for β in 1:P, κ in 1:P]
-    K, t, o = zeros(T, U, U), zeros(T, U, sum(n)), zeros(T, U, sum(n))
-    pair(β, ν) = rows[β][(2ν - 1):2ν]
+"""
+$(TYPEDSIGNATURES)
+
+Return the cosine and the sine of the order `n` that a unit source spread evenly over the circle `source` gives on the
+`target`. The target is a circle outside the source, or the `bore` around it:
+
+```math
+\\Lambda_n = \\frac{1}{n} \\left( \\frac{b}{q' - q} \\right)^{*n}, \\qquad
+\\Lambda_n = \\frac{1}{n} \\left( \\frac{q'}{c} \\right)^n,
+```
+
+with the axis ``q`` and the radius ``b`` of the target, the axis ``q'`` of the source, and the radius ``c`` of the bore.
+The real part belongs to the cosine, and the imaginary part to the sine.
+"""
+function Λ(n::Int, target::Circular, source::Circular, bore::Circular)
+    δ = source.at(0) - target.at(0)
+    return reim((target === bore ? (δ / bore.r)^n : conj((target.r / δ)^n)) / n)
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Return the cosine and the sine of the order `n` on the `target`, in the rows, for the cosine and the sine of the order `m`
+on the circle `source`, in the columns. A unit source of the order ``m`` has the potential ``1 / m`` on its own circle.
+With ``\\delta`` from the axis of the source to that of the target,
+
+```math
+\\Lambda_{nm} = \\frac{(n + m - 1)!}{n!\\, m!} \\left( \\frac{b}{\\delta} \\right)^m \\left( \\frac{b'}{-\\delta} \\right)^n, \\qquad
+\\Lambda_{nm} = \\frac{1}{m} \\binom{n - 1}{m - 1} \\left( \\frac{b}{c} \\right)^m \\left( \\frac{q}{c} \\right)^{n - m},
+```
+
+with the radii ``b`` of the source and ``b'`` of the target. The second is that from a circle at ``q`` to the `bore`, and is
+zero for ``n < m``. The matrix from the target to the source is the transpose.
+"""
+function Λ(n::Int, target::Circular, m::Int, source::Circular, bore::Circular)
     # A binomial coefficient has the type of its nominal value.
-    choose(n, k) = binomial(oftype(nominal(c), n), k)
-    for β in eachindex(rows), ν in 1:N[β]
+    choose(n, k) = binomial(oftype(nominal(bore.r), n), k)
+    b, δ = source.r, target.at(0) - source.at(0)
+    if target === bore
+        z = n < m ? zero(δ) :
+            choose(n - 1, m - 1) / m * (b / bore.r)^m * (-δ / bore.r)^(n - m)
+        return [real(z) -imag(z); imag(z) real(z)]
+    end
+    z = choose(n + m - 1, n) / m * (b / δ)^m * (target.r / -δ)^n
+    return [real(z) -imag(z); -imag(z) -real(z)]
+end
 
-        for κ in eachindex(rows), μ in 1:N[κ]
+"""
+$(TYPEDSIGNATURES)
 
-            if β == κ
-                continue
-            elseif β <= P && κ <= P
-                δ = q[β] - q[κ]
-                z = choose(ν + μ - 1, μ) * (b[β] / -δ)^ν * (b[κ] / δ)^μ
-                K[pair(κ, μ), pair(β, ν)] .= [real(z) -imag(z); -imag(z) -real(z)]
-            elseif β <= P && μ >= ν
-                z = choose(μ - 1, ν - 1) * (b[β] / c)^ν * (q[β] / c)^(μ - ν)
-                K[pair(κ, μ), pair(β, ν)] .= [real(z) -imag(z); imag(z) real(z)]
-            elseif β > P && μ <= ν
-                z = choose(ν, μ) * (q[κ] / c)^(ν - μ) * (b[κ] / c)^μ
-                K[pair(κ, μ), pair(β, ν)] .= [real(z) imag(z); -imag(z) real(z)]
-            end
-        end
+Return the matrix ``\\Lambda`` between the sources of the `circles` in a `bore` at zero potential, and the rows of the moved sources. `N` has the
+number of orders of each circle and then of the bore. The first rows of the matrix are the evenly spread sources of the circles. The orders of
+each circle follow, and then those of the bore, each with a cosine and a sine. The matrix is symmetric, and the orders of the bore do not act on
+one another.
+
+The image of a source ``j`` in the bore is the sum over the orders ``b`` of the bore, up to their number:
+
+```math
+\\Lambda_{ij} = \\Lambda^\\mathrm{direct}_{ij} - \\sum_b n_b \\Lambda_{ib} \\Lambda_{bj} .
+```
+"""
+function Λ(circles::Vector{Circular{T}}, bore::Circular{T}, N::Vector{Int}) where {T <: Real}
+    P = length(circles)
+    rows = [(stop - 2n + 1):stop for (stop, n) in zip(cumsum(2N), N)]
+    places = [circles; bore]
+    matrix = zeros(T, P + 2sum(N), P + 2sum(N))
+    pair(k, n) = P .+ rows[k][(2n - 1):2n]
+    for j in 1:P, i in 1:P
+
+        matrix[i, j] = Λ(circles[i], circles[j], bore)
+    end
+    for k in eachindex(places), n in 1:N[k]
+
         for j in 1:P
-            j == β && continue
-            ζ = β <= P ? conj((b[β] / (q[j] - q[β]))^ν) : (q[j] / c)^ν
-            o[pair(β, ν), columns[j]] .= (real(ζ), imag(ζ))
-            t[pair(β, ν), columns[j]] .= (real(ζ) / ν, imag(ζ) / ν)
+            j == k && continue
+            matrix[pair(k, n), j] .= matrix[j, pair(k, n)] .= Λ(n, places[k], circles[j], bore)
+        end
+        for l in 1:(k - 1), m in 1:N[l]
+
+            block = Λ(n, places[k], m, places[l], bore)
+            matrix[pair(k, n), pair(l, m)] = block
+            matrix[pair(l, m), pair(k, n)] = transpose(block)
         end
     end
-    return Harmonics{T}(rows, columns, Λ, K, t, o)
+    around, inside = last(rows), 1:(P + 2sum(N[1:P]))
+    to = matrix[P .+ around, inside]
+    n = T[(l + 1) ÷ 2 for l in eachindex(around)]
+    matrix[inside, inside] .-= transpose(to) * (n .* to)
+    return matrix, rows
+end
+
+# The sources of a cable from their matrix and the `members`. `N` is the number of orders of the field around the cable.
+function (Source::Type{<:Union{SurfaceCurrent, BoundaryCharge}})(
+        matrix::Matrix{T}, rows::Vector{UnitRange{Int}}, members::Vector,
+        cable::CableData{T}, N::Int) where {T <: Real}
+    n, moved = length(cable), isempty(rows) ? 0 : last(last(rows))
+    # A field of an order that the bore has not does not enter.
+    entering = isempty(rows) ? 0 : min(2N, length(last(rows)))
+    return Source{T}(matrix, rows,
+        zeros(Complex{T}, moved, sum(length, cable.members; init = 0) + entering),
+        T[], zeros(T, 0, 0), zeros(Complex{T}, 2N, 2N), zeros(Complex{T}, 2N, n), members)
+end
+
+# The same sources, with an outline that is no circle.
+function (Source::Type{<:Union{SurfaceCurrent, BoundaryCharge}})(
+        source, w::Vector{T}, outline::Matrix{T}) where {T <: Real}
+    (; Λ, rows, S, members) = source
+    n = length(w) - 1
+    return Source{T}(Λ, rows, sources(source), w, outline,
+        zeros(Complex{T}, n, n), zeros(Complex{T}, n, size(S, 2)), members)
 end
 
 """
@@ -95,7 +148,7 @@ circle stays.
 
 # Arguments
 
-- `quantity`: [`Proximity`](@ref) or [`BoundaryCharge`](@ref).
+- `quantity`: [`SurfaceCurrent`](@ref) or [`BoundaryCharge`](@ref).
 - `filler`: region between the conductors of the `cable`, from [`outlines`](@ref).
 - `circles`: the same region with the [`equivalent_tubular`](@ref) of each hole and of the outline.
 - `cable`: data of the cable.
@@ -280,10 +333,51 @@ function outermost(cables::Vector{<:CableData})
     end
 end
 
-# The rows and the columns of the matrix in which a solution is computed.
-unknowns(::Nothing) = (0, 0)
-# The bore has columns only, because `evaluate!` eliminates its orders.
-unknowns((; rows, K)::Harmonics) = (first(last(rows)) - 1, size(K, 2))
+"""
+$(TYPEDSIGNATURES)
+
+Return the sources of a member with the parts `w` of its outline, from those `inside` it. Of the matrix `Λ` of the cable, the
+`places` are the rows of these parts, and the last of them is that of the evenly spread source.
+
+The method changes the sources on the parts to the evenly spread one, which has the share ``w_i / \\sum w`` on each part, and to those
+that a part has in excess of its share. The Green's function between them goes into `outline`, and `Λ` keeps that of the evenly spread
+source alone. The layers around the conductor, of the term ``L = \\sum \\ln(r_\\mathrm{ex} / r_\\mathrm{in})``, are no part of the
+filler, and ``L / w_i`` is subtracted for each part.
+"""
+function spread!(Λ::Matrix{T}, places::Vector{Int}, w::Vector{T}, L::T, inside) where {T <: Real}
+    even, moved = last(places), places[1:(end - 1)]
+    for (l, part) in zip(places, w)
+        Λ[l, l] -= L / part
+    end
+    for A in (Λ, transpose(Λ))
+        mean = transpose(w) * A[places, :] ./ sum(w)
+        A[moved, :] .-= mean
+        A[even, :] = mean
+    end
+    own = [even; moved]
+    outline = Λ[own, own]
+    Λ[own, own] .= zero(T)
+    Λ[even, even] = first(outline)
+    return Base.typename(typeof(inside)).wrapper(inside, w, outline)
+end
+
+# The orders of the bore do not act on one another. The closed form for sectors has the sources that they move on the sectors in
+# their entries, and these act on every order.
+eliminated((; Λ, rows)::Union{SurfaceCurrent, BoundaryCharge}) = !isempty(last(rows)) && iszero(Λ[end, end])
+
+# The rows and the columns of the matrix in which each filler of the cables is solved. Where the orders of the bore do not act
+# on one another, `evaluate!` eliminates them, and they have columns only.
+function unknowns(source::Union{SurfaceCurrent, BoundaryCharge})
+    (; rows, w, members) = source
+    outline = length(w), length(w)
+    isempty(rows) && return outline
+    bore = last(rows)
+    filler = last(bore) - (eliminated(source) ? length(bore) : 0), last(bore)
+    return max.(outline, filler, unknowns(members))
+end
+function unknowns(sources::Vector{<:Union{SurfaceCurrent, BoundaryCharge}})
+    return mapfoldl(unknowns, (a, b) -> max.(a, b), sources; init = (0, 0))
+end
 
 """
 $(TYPEDSIGNATURES)
@@ -354,115 +448,196 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Add to `M` the terms of the members of a cable and of the field in its filler. Write what they show at the bore into
-`R` and `S` of the `field`, a [`Proximity`](@ref) or a [`BoundaryCharge`](@ref).
+Add to `M` the terms of the members of a cable and of the field in its filler, and write into `R` and `S` of the `source` what
+they show at the bore.
 
-The amplitudes ``\\mathbf y`` of the orders that leave the circles, for a unit current or charge of each
-conductor, are the solution of
+# Equations
+
+Every conductor is at one potential along its outline. The sources ``\\mathbf q`` that move on the outlines, for a unit current or charge of
+each conductor, are the solution of
 
 ```math
-(\\mathbf I - \\mathbf R \\mathbf K) \\, \\mathbf y = \\mathbf S + z \\, \\mathbf R \\, \\mathbf t, \\qquad
-\\mathbf x = \\mathbf K \\mathbf y + z \\, \\mathbf t,
+\\mathbf q = \\mathbf S + \\mathbf R\\, \\mathbf x, \\qquad
+\\mathbf x = \\boldsymbol\\Lambda_0 + \\boldsymbol\\Lambda\\, \\mathbf q,
 ```
 
-where ``\\mathbf R`` and ``\\mathbf S`` are those of the members. The bore returns the field that the layers around the
-filler reflect, by [`across`](@ref). ``\\mathbf x`` is the field incident on each circle, and ``z`` the constant of the
-filler. The entries of `M` are increased by
+where ``\\mathbf R`` and ``\\mathbf S`` are those of the members. ``z\\mathbf x`` is the field that reaches each outline from the others, with the constant ``z`` of the
+filler. ``\\boldsymbol\\Lambda_0`` has the columns of the Green's function [`Λ`](@ref) for the evenly spread sources, and ``\\boldsymbol\\Lambda`` those for the moved ones. In
+both, the bore is at zero potential. The layers around the filler leave a potential on it, and the sources at the bore have ``R_n = n (1 + \\rho_n)`` at the order ``n``, with the
+reflection ``\\rho_n`` of [`across`](@ref). For the charges it is zero under a screen. The entries of `M` are increased by
 
 ```math
-z \\, \\Lambda + \\mathbf o^\\mathsf{T} \\mathbf y + \\frac{1}{z} \\, \\mathbf S^\\mathsf{T} \\mathbf N \\, \\mathbf x .
+z \\left( \\boldsymbol\\Lambda_{00} + \\boldsymbol\\Lambda_0^\\mathsf{T} \\mathbf q
+    + \\mathbf S^\\mathsf{T} \\mathbf x \\right) .
 ```
 
-The first term is that of the order 0. The second is the field on the axis of each member. By reciprocity, the third
-is the field that the conductors inside a member receive through its layers [Hoidalen2025](@cite). The diagonal matrix
-``\\mathbf N`` has the order of each row.
+The first two terms are the mean potential on the outline of each member. By reciprocity, the third is what the
+conductors of a member receive through its own sources ``\\mathbf S`` [Hoidalen2025](@cite).
 
-A unit field of each order that enters through the bore gives the other columns of ``\\mathbf y``, and with them `R`.
+A field that enters through the bore is that of a unit source of each order at the bore. It gives the other columns of ``\\mathbf q``, and with them `R`.
 
-The bore ``b`` has no field on itself, and ``\\mathbf K_{bb} = 0``. Its amplitudes are eliminated, and the matrix that is
-factorized has the rows of the holes ``h`` alone:
+The orders of the bore do not act on one another, except in the closed form for sectors. They are then eliminated, and the matrix that is factorized has the rows of
+the members ``h`` alone, with the bore ``b``:
 
 ```math
-\\begin{aligned}
-\\mathbf y_b &= \\mathbf R_b \\left( \\mathbf K_{bh} \\mathbf y_h + z \\, \\mathbf t_b \\right), \\\\
-\\left( \\mathbf I - \\mathbf R_h \\left( \\mathbf K_{hh} + \\mathbf K_{hb} \\mathbf R_b \\mathbf K_{bh} \\right) \\right) \\mathbf y_h
-    &= \\mathbf S + z \\, \\mathbf R_h \\left( \\mathbf t_h + \\mathbf K_{hb} \\mathbf R_b \\mathbf t_b \\right) .
-\\end{aligned}
+\\left( \\mathbf I - \\mathbf R_h \\left( \\boldsymbol\\Lambda_{hh}
+    + \\boldsymbol\\Lambda_{hb} \\mathbf R_b \\boldsymbol\\Lambda_{bh} \\right) \\right) \\mathbf q_h
+    = \\mathbf S + \\mathbf R_h \\left( \\boldsymbol\\Lambda_{h0}
+    + \\boldsymbol\\Lambda_{hb} \\mathbf R_b \\boldsymbol\\Lambda_{b0} \\right) .
 ```
 
 # Arguments
 
 - `M`: matrix of the conductors of the cable, in \\[Ω/m\\] or \\[m/F\\]. The conductors around the filler have
   no field in it.
-- `harmonics`: geometry of the circles.
-- `y`: the amplitudes, a field of `field`.
-- `field`: `Proximity` or `BoundaryCharge` of the cable.
+- `source`: `SurfaceCurrent` or `BoundaryCharge` of the cable.
 - `formulas`: formulas of the quantity.
 - `cable`: data of the cable.
 - `z`, `around`: constants of the filler and of the medium around the cable at the order 1.
 - `state`: computation at the frequency.
 """
-function evaluate!(
-        M::AbstractMatrix, harmonics::Harmonics, y::Matrix, field, formulas::Tuple,
-        cable::CableData, z::Complex, around::Complex, state)
-    (; rows, columns, Λ, K, t, o) = harmonics
-    (; R, S, members) = field
-    (; matrix, reflected, pivots) = state.buffers.filler
-    # The layers around the filler, from the outside in.
-    layers = length(cable.tubes):-1:2
-    for (own, member, inside) in zip(columns, cable.members, members)
+function evaluate!(M::AbstractMatrix, source::Union{SurfaceCurrent, BoundaryCharge},
+        formulas::Tuple, cable::CableData, z::Complex, around::Complex, state)
+    (; rows, R, S, members) = source
+    (; matrix, returned, pivots) = state.buffers.filler
+    q, P, U, bore = sources(source), length(members), last(last(rows)), last(rows)
+    even, moved = 1:P, (P + 1):(P + U)
+    @views Λ₀₀, Λ₀, Λ = source.Λ[even, even], source.Λ[moved, even], source.Λ[moved, moved]
+    n = sum(length, cable.members)
+    entering = (n + 1):size(q, 2)
+    gate = bore[1:length(entering)]
+    k = 0
+    for (member, inside) in zip(cable.members, members)
+        own = (k + 1):(k += length(member))
         assemble!(view(M, own, own), inside, formulas, member, z, state)
     end
-    for κ in eachindex(columns), β in eachindex(columns)
-
-        @views M[columns[β], columns[κ]] .+= z * Λ[β, κ]
-    end
-    U = size(t, 1)
-    conductors, entering = axes(t, 2), (size(t, 2) + 1):size(y, 2)
-    bore = last(rows)
-    holes, gate = 1:(first(bore) - 1), bore[1:length(entering)]
-    A = view(matrix, holes, 1:U)
-    for (β, member) in enumerate(members)
-        own = rows[β]
-        @views mul!(A[own, :], member.R, K[own, :], -1, 0)
-        @views mul!(y[own, conductors], member.R, t[own, :], z, 0)
-        @views y[own, columns[β]] .+= member.S
-        @views mul!(y[own, entering], member.R, K[own, gate])
-    end
+    # The layers around the filler, from the outside in.
+    layers = length(cable.tubes):-1:2
     for n in 1:(length(bore) ÷ 2)
-        reflected[n], _ = across(n, formulas, cable, layers, z, around, false, state)
-        @views A[:, bore[(2n - 1):2n]] .*= reflected[n]
+        returned[n] = n * (1 + first(across(n, formulas, cable, layers, z, around, false, state)))
     end
-    if !isempty(holes)
-        # The field that the bore returns to the holes.
-        @views mul!(y[holes, conductors], A[:, bore], t[bore, :], -z, true)
-        @views mul!(A[:, holes], A[:, bore], K[bore, holes], true, true)
-        for l in holes
-            A[l, l] += 1
-        end
-        @views ldiv!(factorize!(A[:, holes], pivots), y[holes, :])
-    end
-    @views mul!(y[bore, :], K[bore, holes], y[holes, :])
-    @views y[bore, conductors] .+= z .* t[bore, :]
-    for (l, row) in enumerate(bore)
-        @views y[row, :] .*= reflected[(l + 1) ÷ 2]
-    end
-    @views mul!(M[conductors, conductors], transpose(o), y[:, conductors], true, true)
-    for (β, member) in enumerate(members)
-        # The current or the charge of a cable without members is on its axis.
-        isempty(member.members) && continue
-        for j in conductors, (l, row) in enumerate(rows[β])
+    alone = eliminated(source)
+    held = 1:(alone ? U - length(bore) : U)
+    A = view(matrix, held, 1:U)
+    for (β, inside) in enumerate(members)
+        own, k = rows[β], 0
+        @views mul!(A[own, :], inside.R, Λ[own, :], -1, 0)
+        @views mul!(q[own, entering], inside.R, Λ[own, gate])
+        for (κ, member) in enumerate(cable.members), j in (k + 1):(k += length(member))
 
-            x = z * t[row, j]
-            for k in 1:U
-                x += K[row, k] * y[k, j]
+            @views mul!(q[own, j], inside.R, Λ₀[own, κ])
+            κ == β && (@views q[own, j] .+= inside.S[:, j - k + length(member)])
+        end
+    end
+    if alone
+        # The field of the sources at the bore on the members.
+        for (l, row) in enumerate(bore)
+            @views A[:, row] .*= returned[(l + 1) ÷ 2]
+        end
+        k = 0
+        for (κ, member) in enumerate(cable.members), j in (k + 1):(k += length(member))
+
+            @views mul!(q[held, j], A[:, bore], Λ₀[bore, κ], -1, true)
+        end
+        @views mul!(A[:, held], A[:, bore], Λ[bore, held], true, true)
+    else
+        for (l, row) in enumerate(bore)
+            r, k = returned[(l + 1) ÷ 2], 0
+            @views A[row, :] .= .-r .* Λ[row, :]
+            @views q[row, entering] .= r .* Λ[row, gate]
+            for (κ, member) in enumerate(cable.members), j in (k + 1):(k += length(member))
+
+                q[row, j] = r * Λ₀[row, κ]
             end
-            @views M[columns[β], j] .+= ((l + 1) ÷ 2 * x / z) .* member.S[l, :]
+        end
+    end
+    for l in held
+        A[l, l] += 1
+    end
+    isempty(held) || @views ldiv!(factorize!(A[:, held], pivots), q[held, :])
+    if alone
+        @views mul!(q[bore, :], Λ[bore, held], q[held, :])
+        k = 0
+        for (κ, member) in enumerate(cable.members), j in (k + 1):(k += length(member))
+
+            @views q[bore, j] .+= Λ₀[bore, κ]
+        end
+        for (l, row) in enumerate(bore)
+            @views q[row, :] .*= returned[(l + 1) ÷ 2]
+        end
+    end
+    k = 0
+    for (κ, member) in enumerate(cable.members), j in (k + 1):(k += length(member))
+
+        i = 0
+        for (β, (target, inside)) in enumerate(zip(cable.members, members))
+            own = (i + 1):(i += length(target))
+            mean = complex(Λ₀₀[β, κ])
+            for l in 1:U
+                mean += Λ₀[l, β] * q[l, j]
+            end
+            @views M[own, j] .+= z * mean
+            # A round conductor without members has its evenly spread source alone.
+            isempty(target.members) && isempty(inside.w) && continue
+            for (m, row) in enumerate(rows[β])
+                x = complex(Λ₀[row, κ])
+                for l in 1:U
+                    x += Λ[l, row] * q[l, j]
+                end
+                @views M[own, j] .+= z * x .* inside.S[m, :]
+            end
+        end
+        for (m, row) in enumerate(gate)
+            S[m, j] = Λ₀[row, κ]
         end
     end
     inside = 1:length(entering)
-    @views mul!(S[inside, conductors], K[gate, :], y[:, conductors])
-    @views S[inside, conductors] .+= z .* t[gate, :]
-    @views mul!(R[inside, inside], K[gate, :], y[:, entering])
+    @views mul!(S[inside, 1:n], Λ[gate, :], q[:, 1:n], true, true)
+    @views R[inside, inside] .= Λ[gate, gate]
+    @views mul!(R[inside, inside], Λ[gate, :], q[:, entering], true, true)
+    return M
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Compute what a cable with an outline that is no circle shows around it, into `R` and `S` of the `source`, and add to `M` the
+term of its own moved sources.
+
+The parts of the outline are at one potential. With the matrix ``\\mathbf B`` of their potentials over the constant ``z`` of the medium
+`around` the cable, the evenly spread source 0 and the moved ones ``m`` give
+
+```math
+\\mathbf R = -\\mathbf B_{mm}^{-1}, \\qquad \\mathbf S = \\mathbf R\\, \\mathbf B_{m0}, \\qquad
+M \\leftarrow M + z \\left( D_{00} / z + \\mathbf B_{0m} \\mathbf S \\right) .
+```
+
+``\\mathbf B`` is the sum of the Green's function `outline` and of ``\\mathbf D / z``, the terms in [`series!`](@ref) with each part.
+"""
+function evaluate!(M::AbstractMatrix, source::Union{SurfaceCurrent, BoundaryCharge},
+        formulas::Tuple, cable::CableData, around::Complex, state)
+    (; outline, R, S) = source
+    (; matrix, pivots) = state.buffers.filler
+    n = length(source.w)
+    B = view(matrix, 1:n, 1:n)
+    series!(B, source, formulas, cable, state)
+    B .= B ./ around .+ outline
+    moved = 2:n
+    @views S .= .-B[moved, 1]
+    fill!(R, 0)
+    for l in axes(R, 1)
+        R[l, l] = -1
+    end
+    factor = @views factorize!(B[moved, moved], pivots)
+    ldiv!(factor, S)
+    ldiv!(factor, R)
+    for j in axes(M, 2)
+        # `Λ` has the potential of the evenly spread source, and `M` that of its layers.
+        own = B[1, 1] - outline[1, 1]
+        for l in moved
+            own += B[1, l] * S[l - 1, j]
+        end
+        @views M[:, j] .+= around * own
+    end
     return M
 end

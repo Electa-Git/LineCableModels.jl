@@ -403,7 +403,7 @@ a parametric study, calls it per point, never the reverse. Its steps are fixed.
    input outside the `domain` of a formula.
 5. `initialize_buffers(formulation, problem, input)`: every array once, before the loop, and
    the `BundleReduction` and the `KronReduction` under the options of the formulation. The
-   `Proximity` and the `BoundaryCharge` of each cable are built here, with their numbers of orders and
+   `SurfaceCurrent` and the `BoundaryCharge` of each cable are built here, with their numbers of orders and
    their warnings.
 6. `validate(media, formulation.equivalent_earth, problem.frequencies)`, with the media of
    every frequency: one warning if the equivalent earth has nonpositive resistivity at any
