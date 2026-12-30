@@ -100,7 +100,7 @@
             @test [axial(row).linkage for row in conductors(data)] ≈ [
                 sum(w[i] * w[j] * N[i] * N[j] * min(r[i], r[j])^2
                 for i in 1:3, j in 1:3), 0, 1 / 20^2]
-            @test indexin(conductors(data), only(data.members).tubes) == [1, 5, 7]
+            @test indexin(conductors(data), annuli(only(data.members))) == [1, 5, 7]
             @test getproperty.(dielectrics(data), :material) ==
                   [semicon, polymer, semicon, polymer, polymer]
             @test getproperty.(dielectrics(data), :r_in) ≈
@@ -173,7 +173,7 @@
         (; bundle, kron) = initialize_buffers(Float64, two, options)
         @test bundle.kron.kept[kron.kept] == [1, 4]
         @test kron.terminals == ["cable:1:core", "cable:2:core"]
-        @test [indexin(conductors(cable), cable.tubes) for cable in data.members] ==
+        @test [indexin(conductors(cable), annuli(cable)) for cable in data.members] ==
               [[1, 3, 5], [1, 3, 5]]
     end
 end

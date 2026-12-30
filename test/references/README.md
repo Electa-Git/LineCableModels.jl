@@ -10,8 +10,10 @@ The analytical rows come from `compute(problem, CoaxialFormulation())` at the 10
 of the problem, computed at `2cb64e1b9`. Later commits computed these rows of `Z` again:
 
 - `coaxial_circular_strands` and `cable_220kv_milliken_1x2500_252_trefoil`: `4dd7ac684`.
-- `one_insulated_sector` and `three_insulated_sectors`: the commit that records the exact curves
-  of the outlines with the geometric mean distance of their contours by a fixed rule.
+- `one_insulated_sector`: the commit that records the exact curves of the outlines with the
+  geometric mean distance of their contours by a fixed rule.
+- `three_insulated_sectors`, its rows of `Y` included: the commit that adds the closed form of the
+  potential coefficients of sector-shaped cores.
 - The other seven cases with a laid conductor, and `Zin` of `coaxial_rectangular_strands`: the
   commit in which each helix of a region keeps the circle on which it winds.
 
@@ -20,7 +22,7 @@ The commit `ff7cebabb` computed these rows of `Y` again: `coaxial_rectangular_st
 `cable_132kv_630mm2_flathor` and `cable_380kv_2000mm2_flatver`.
 
 The case `three_cores_steel_pipe` computes its interior at order 20, the option `order` of
-`:schelkunoff1934`, `:ametani1980` and `:series`. The FEM rows come from the formulation of
+`:schelkunoff1934` and `:series`. The FEM rows come from the formulation of
 the FEM test of the suite, `FEM(; bundle = false, kron = false, transposition = false)`. They
 hold 11 of the frequencies.
 
@@ -154,7 +156,7 @@ The maxima over the 11 FEM frequencies:
 | `one_bare_wire` | 0.00186 % | 0.00187 % |
 | `one_insulated_sector` | 0.833 % | 1.78 % |
 | `milliken_solid_segments` | 3.39 % | 0.438 % |
-| `three_insulated_sectors` | 5.74 % | 40.3 % |
+| `three_insulated_sectors` | 2.25 % | 11.5 % |
 | `three_cores_steel_pipe` | 0.0495 % | 0.0189 % |
 
 In the two coaxial cases, the two models represent the cable differently:
@@ -195,28 +197,27 @@ screen and tape gives that deviation, and a two-dimensional FEM model has no suc
 the axial terms, e_Z is at most 0.248 % from 1 kHz to 1.58 MHz, and 1.97 % at 10 MHz in Z11.
 
 For `three_insulated_sectors`, e_Z is 0.00276 % at 0.1 Hz, in the self entry of the neutral, and
-0.395 % at 25.1 Hz, in the entries between cores. From 158 Hz it lies in the self entries of the cores. It is 1.09 % at 158 Hz, 3.52 % at 6.31 kHz,
-3.60 % at 39.8 kHz and 5.74 % at 10 MHz. At order 0, the
-analytical model treats each sector as its equivalent tube. The model places each sector's
-current at its centroid for terms between cores and omits the proximity effect.
+0.377 % at 25.1 Hz, in the entries between cores. In the self entries of the cores, it is 0.629 % at 158 Hz and
+1.32 % at 1 kHz. At the higher frequencies it lies in the entries between cores: 1.59 % at 6.31 kHz, 1.44 % at
+39.8 kHz and 2.25 % at 10 MHz. The analytical model treats each sector as its equivalent tube, with the current at
+the centroid of the sector. The neutral reflects the field of that current. The shift of the current inside a
+sector is omitted.
 
-Its e_Y stays at 11.3 % from 0.1 Hz to 6.31 kHz, then reaches 11.5 % at 39.8 kHz. It rises to
-14.2 % at 251 kHz, 28.7 % at 1.58 MHz and 40.3 % at 10 MHz, equal in `Y11`, `Y22` and `Y33`. The largest
-difference is in the self-admittance of a core. With `C_ij = Im Y_ij / ω`, FEM gives `C22` of 1096 pF/m
-against the analytical 592 pF/m at all 11 frequencies. Most of the difference is between
-cores. FEM gives `C21` and `C23` of −309 pF/m, against −122 pF/m analytically at all
-11 frequencies.
+Its e_Y is 11.5 % from 0.1 Hz to 1 kHz, in `Y44` of the neutral. It falls to 8.85 % at 251 kHz and
+5.12 % at 1.58 MHz, and is 6.67 % at 10 MHz. The analytical `Y` of the cores comes from the closed form for
+sectors. With `C_ij = Im Y_ij / ω` at 0.1 Hz, in pF/m:
 
-The analytical model treats the 30 neutral wires as a tube. The insulation, the filler and
-the neutral fill are the same PVC. A FEM run draws the neutral as its tube.
-It gives e_Y of 11.9 % up to 6.31 kHz and 42.6 % at 10 MHz, in `Y11`.
-The variant's analytical rows are those of the case. The sector taken as its tube remains the
-difference between the models.
+| Entry | FEM | Analytical |
+|---|---|---|
+| `C11`, a core | 1096 | 1127 |
+| `C12`, two cores | −309 | −305 |
+| `C14`, a core and the neutral | −476 | −517 |
+| `C44`, the neutral | 4409 | 4980 |
 
-The capacitance difference `|ΔY22| / ω` stays at 504 pF/m at all 11 frequencies, while `|ΔY22|`
-grows with ω. The scale of e_Y is the largest magnitude on the analytical diagonal, here `|Y44|`
-of the neutral. That scale grows with ω at every frequency, in proportion to ω below 1 kHz.
-At high frequency, `|Y44| / ω` falls. This fall raises e_Y.
+The analytical model treats the 30 neutral wires as a tube. The tube closes the gaps between the wires,
+and has a larger capacitance to the cores and to the earth than the wires have. The insulation, the filler and
+the neutral fill are the same PVC. With the neutral drawn as its tube, a solution by charges on the
+outlines gives `C11` of 1124 pF/m and `C44` of 4958 pF/m. With the 30 wires, it gives 1093 pF/m and 4412 pF/m.
 
 For `three_cores_steel_pipe` at order 20, e_Z stays below 0.0014 % up to 1.58 MHz and reaches
 0.0495 % at 10 MHz, in the self entries of the cores. Its e_Y stays below 0.00075 % up to

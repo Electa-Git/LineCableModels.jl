@@ -89,7 +89,6 @@ end
     for (system, earth, formulation) in (
             (pipe.system, pipe.earth,
                 CoaxialFormulation(internal_impedance = :schelkunoff1934 => (order = 20,),
-                    insulation_impedance = :ametani1980 => (order = 20,),
                     shunt = :series => (order = 20,))),
             (system, earth, formulation)),
         nf in (11, 101)
@@ -497,9 +496,15 @@ end
         @test maximum(presented) < m_high * radius
     end
 
+    # No reference is outside the range of a default formula. The three sector cores have circles in their place for
+    # the impedances, and that is the one warning.
     @testset "no warning on the references with the default formulations" begin
         for (case, problem) in REFERENCES
-            @test_logs compute(problem, CoaxialFormulation())
+            warned = case == "three_insulated_sectors" ?
+                     ((:warn,
+                r"computes the impedances of the cable .* with circles in the place of :a, :b, :c$"),) :
+                     ()
+            @test_logs warned... compute(problem, CoaxialFormulation())
             @test_logs LineCableModels.validate(Engine.domain(problem, FEM().options), FEM())
         end
     end

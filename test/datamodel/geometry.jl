@@ -400,9 +400,56 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
         S3 = SectorShaped(0, 10.0e-3, 2π / 3, 1.0e-3 / sin(π / 3), 1.5e-3, Placement(0, 0))
         t = 0.5e-3
         layer = offset(S3, t)
-        @test layer.outer isa ArcPolygon
         @test area(layer) ≈ perimeter(S3) * t + π * t^2 rtol = 1e-12
         @test perimeter(boundary(layer)) ≈ perimeter(S3) + 2π * t rtol = 1e-12
+    end
+
+    # The layer around a sector core has a sector as its outline, with the span and the center of the
+    # core. The model reads the layers of a core from it. A layer thicker than the gap between the
+    # sides and the center has its sides meet on the other side of the center. Its measures are those
+    # of the parallel of the contour. Up to dd8e56f02 the outline was an `ArcPolygon`.
+    @testset "the layer around a sector whose sides meet is a sector" begin
+        at = Placement(3.0e-3, -1.0e-3, 0.7)
+        for (core, t) in
+            ((SectorShaped(0, 10.0e-3, 2π / 3, 1.0e-3 / sin(π / 3), 1.5e-3, at), 0.5e-3),
+            (SectorShaped(0, 10.0e-3, 2π / 3, 1.0e-3 / sin(π / 3), 1.5e-3, at), 1.7e-3),
+            (SectorShaped(0, 31.15e-3, π / 3, 0, 1.25e-3, at), 0.1e-3),
+            (SectorShaped(0, 8.0e-3, π, 0, 1.0e-3, at), 1.0e-3))
+            outline = LineCableModels.DataModel.parallel(core, t)
+            @test (outline.ro, outline.span, outline.at) ==
+                  (core.ro + t, core.span, core.at)
+            @test offset(core, t).outer == outline
+            contour = ArcPolygon(only(parallel(Contour(core), t).paths))
+            @test area(outline) ≈ area(contour) rtol = 1e-12
+            @test perimeter(outline) ≈ perimeter(contour) rtol = 1e-12
+            @test abs(centroid(outline) - centroid(contour)) <= 1e-12 * core.ro
+            @test far(outline) ≈ far(contour) rtol = 1e-12
+            # The inward parallel bounds the skin of a core in the finite element mesh.
+            @test area(ArcPolygon(only(parallel(Contour(core), -0.5e-3).paths))) <
+                  area(core)
+            # Two layers of one thickness in all are the layer.
+            twice = LineCableModels.DataModel.parallel(
+                LineCableModels.DataModel.parallel(core, t / 4), 3t / 4)
+            @test all(isapprox(getfield(twice, k), getfield(outline, k); atol = 1e-15)
+            for k in 1:5)
+        end
+    end
+
+    # Four quadrants with their sides 1 mm from the axes touch each other with insulations of 1 mm,
+    # and overlap with thicker ones. Each pair of neighbors lies in its own angles about the center,
+    # and yet overlaps, because each insulation covers the center.
+    @testset "insulated sectors overlap where their insulations cover the center" begin
+        function quadrant(t, k)
+            at = Placement(0, 0, k * π / 2)
+            sector = SectorShaped(0, 10.0e-3, π / 2, 1.0e-3 / sin(π / 4), 1.0e-3, at)
+            return LineCableModels.DataModel.parallel(sector, t)
+        end
+        for k in 1:3
+            @test isdisjoint(quadrant(0.9e-3, 0), quadrant(0.9e-3, k))
+            @test isdisjoint(quadrant(1.0e-3, 0), quadrant(1.0e-3, k))
+        end
+        @test !isdisjoint(quadrant(1.1e-3, 0), quadrant(1.1e-3, 1))
+        @test !isdisjoint(quadrant(1.1e-3, 0), quadrant(1.1e-3, 3))
     end
 
     @testset "a layer around a sector rests on its contour's parallel" begin
@@ -412,10 +459,17 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
             (SectorShaped(10.0e-3, 10.2e-3, π, 0, 0, at), 0.5e-3),
             (SectorShaped(10.0e-3, 10.2e-3, 2π - 0.1, 0, 0, at), 0.3e-3))
             layer = offset(shape, t)
-            @test layer.outer isa ArcPolygon
             @test area(layer) ≈ perimeter(shape) * t + π * t^2 rtol = 1e-12
             @test perimeter(boundary(layer)) ≈ perimeter(shape) + 2π * t rtol = 1e-12
             @test @inferred(parallel(Contour(shape), t)) isa Contour{Float64}
+        end
+        # The inner boundary of the mesh layer of a half-round conductor. Its two sides are one line. With an
+        # arc of zero length between them, the outline touched itself and had no parallel inside. At a span
+        # of 3.1416, the outline did not have a parallel outside either.
+        for span in (π, π - 1.0e-6, 3.1416, 3.0)
+            half, t = SectorShaped(0, 8.0e-3, span, 0, 1.0e-3, at), 0.5e-3
+            inner = LineCableModels.ArcPolygon(only(parallel(Contour(half), -t).paths))
+            @test area(inner) ≈ area(half) - perimeter(half) * t + π * t^2 rtol = 1.0e-6
         end
         strand = SectorShaped(8.5e-3, 11.5e-3, 0.3, 0, 0, at)
         @test offset(strand, 0.99 * 8.5e-3) isa LineCableModels.PerforatedShape
@@ -1314,9 +1368,8 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
     @testset "a placed shape and an offset layer hold against the check they do not take" begin
         validate = LineCableModels.validate
         at = Placement(1.0e-3, -2.0e-3, 0.3)
-        sector = SectorShaped(
-            0, 10.0e-3, 2π / 3, 1.0e-3 / sin(π / 3), 1.5e-3, Placement(0, 0))
-        outline = offset(sector, 0.5e-3).outer
+        strand = SectorShaped(8.5e-3, 11.5e-3, 0.3, 0, 0, Placement(0, 0))
+        outline = offset(strand, 0.5e-3).outer
         polygon = Polygonal([(0.0, 0.0), (4.0e-3, 0.0), (4.0e-3, 3.0e-3), (0.0, 3.0e-3)])
         arc = EllipticArc(Placement(0, 0, 0.2), 4.0e-3, 2.0e-3, 0.1, 1.5, 0.3e-3)
         for shape in (outline, LineCableModels.resolve(at, outline))

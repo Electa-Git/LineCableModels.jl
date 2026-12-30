@@ -18,16 +18,20 @@ using ..Commons: AbstractFormulation, AbstractBackend, FormulationOptions,
                  ComputationOptions
 using ..Materials: Material, resistivity
 using ..Earth: EarthLayer, EarthModel
-using ..BaseGeometry: Placement, far, istangent, centroid
-using ..DataModel: CableSystem, Circular, CableData, CONDUCTOR, regions, terminals,
-                   boundary, solenoid_correction, magnetic, hasconductor
+using ..BaseGeometry: Placement, far, centroid
+import ..DataModel: equivalent_tubular
+using ..DataModel: AbstractShape, CableSystem, Solid, Circular, Tubular, SectorShaped,
+                   PerforatedShape, CableData,
+                   CONDUCTOR, regions, terminals, boundary, r_ex,
+                   solenoid_correction,
+                   magnetic, hasconductor
 using FastLapackInterface: EigenWs
 using IntervalSets: ClosedInterval, Interval, OpenInterval
 using LinearAlgebra: BlasFloat, BlasInt, Diagonal, Eigen, I, LAPACK, LU,
                      SingularException, checksquare, dot, eigen,
                      ldiv!, lu!, mul!, norm
 using QuadGK: Segment, alloc_segbuf, quadgk
-using SpecialFunctions: besselix, besseljx
+using SpecialFunctions: besselix, besseljx, digamma
 
 export ε₀, μ₀
 export AbstractFormula
@@ -37,7 +41,8 @@ export LineParametersProblem, CoaxialFormulation, FEM, LCMBackend, GmshBackend,
 export @formulation, @air, @earth, @mixed
 export BundleReduction, KronReduction, factorize!, transposition!
 export SommerfeldIntegral, integrate
-public Medium, Proximity, Computation, domain, init, solve!, step!, meshreport,
+public Medium, Harmonics, Sectors, Proximity, BoundaryCharge, Computation, domain, init,
+       solve!, step!, meshreport,
        stepfrequency!, modal!, root!, roots!, regular!, objective!,
        Λ,
        i0m1, Γx
@@ -175,11 +180,11 @@ function potential! end
 """
     evaluate!(formula, buffers, cables, sample, s)
     evaluate!(reduction, M)
-    evaluate!(proximity)
+    evaluate!(M, field, formulas, cable, z, around, state)
 
 Compute the value of an operation or of a formula's constants, and write it into the arrays
 allocated for it. A [`BundleReduction`](@ref) or a [`KronReduction`](@ref) writes the reduced
-matrix of `M` into its own arrays, and a [`Proximity`](@ref) its image matrix. The constants
+matrix of `M` into its own arrays. A [`Proximity`](@ref) or a [`BoundaryCharge`](@ref) adds its term to `M`. The constants
 of a formula at a `sample` are written into its block of `buffers`, where the formula reads
 them. For a formula without constants, the method on the formula families returns `buffers`
 unchanged. The method on a formulation writes the constants of each of its formulas.
@@ -318,7 +323,10 @@ include("formulation.jl")
 include("backends.jl")
 include("result.jl")
 include("compute.jl")
+include("harmonics.jl")
+include("sectors.jl")
 include("proximity.jl")
+include("boundarycharge.jl")
 include("assembly.jl")
 include("modal.jl")
 include("eigentracking.jl")

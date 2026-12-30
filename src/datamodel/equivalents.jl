@@ -7,8 +7,9 @@ const Strand{T} = @NamedTuple{
 $(TYPEDSIGNATURES)
 
 Return the circle or the annulus that represents the cross-section `S` of a conductor in the
-coaxial formulations. A circle or an annulus represents itself. Any other cross-section has
-Ametani's cylinder, of the same area ``A`` and the same perimeter ``l``:
+coaxial formulations. A circle or an annulus represents itself, and an annulus without a bore is a
+circle. Any other cross-section has Ametani's cylinder about the centroid of its outline, of the same
+area ``A`` and the same perimeter ``l``:
 
 ```math
 r_e = \\frac{l}{2\\pi}, \\qquad r_i = \\sqrt{r_e^2 - \\frac{A}{\\pi}}.
@@ -16,12 +17,16 @@ r_e = \\frac{l}{2\\pi}, \\qquad r_i = \\sqrt{r_e^2 - \\frac{A}{\\pi}}.
 
 An inner radius within `tolerance(r_e)` of zero, decided on `nominal`, is zero.
 """
-equivalent_tubular(S::Union{Circular, Tubular}) = S
+equivalent_tubular(S::Circular) = S
+function equivalent_tubular(S::Tubular{T}) where {T}
+    return iszero(nominal(S.ri)) ? Circular{T}(S.ro, S.at) : S
+end
 function equivalent_tubular(S::AbstractShape{T}) where {T}
-    r_e = perimeter(boundary(S)) / 2T(π)
+    outline = boundary(S)
+    r_e = perimeter(outline) / 2T(π)
     r_i = nominal(r_e^2 - area(S) / π) <= tolerance(r_e)^2 ? zero(r_e) :
           sqrt(r_e^2 - area(S) / π)
-    at = Placement{T}(zero(T), zero(T), zero(T))
+    at = Placement{T}(reim(centroid(outline))..., zero(T))
     return iszero(nominal(r_i)) ? Circular{T}(r_e, at) : Tubular{T}(r_i, r_e, at)
 end
 

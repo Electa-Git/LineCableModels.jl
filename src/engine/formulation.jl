@@ -75,7 +75,6 @@ struct CoaxialFormulation{
     }
         map(formula -> validate(formula, impedance!), earth_impedance)
         map(formula -> validate(formula, potential!), earth_admittance)
-        validate(internal_impedance, insulation_impedance)
         validate((Tuple(earth_impedance)..., Tuple(earth_admittance)...), CoaxialFormulation)
         # The distinct formulas of the slots, without none, `()`.
         formulas = foldl(
@@ -144,14 +143,12 @@ eigenpairs of `Y Z`.
 
 # Notes
 
-A formula evaluated at a harmonic order has the option `order`, default 0, the highest order
-of the field around each member of an interior. The option is defined for the
-internal-impedance formula `:schelkunoff1934` and for the insulation-impedance and shunt
-formulas. The impedances are computed at the order of the internal-impedance and the
-insulation-impedance formulas, which must be equal. The potential coefficients are computed
-at the order of the shunt formula. At order 0 the field is uniform around each conductor,
-and the proximity effect between the members and between each member and its bore is
-neglected.
+The option `order` of the internal-impedance formula `:schelkunoff1934` is the highest harmonic order of the
+currents in a cable with several conductors, the [`Proximity`](@ref LineCableModels.Engine.Proximity) effect. That of the
+shunt formula `:series` is the highest order of the charges, the
+[`BoundaryCharge`](@ref LineCableModels.Engine.BoundaryCharge). By default the distances between the surfaces in the cable and the
+materials on their two sides determine the [`orders`](@ref LineCableModels.Engine.orders) of each. At the order 0 the current or the charge of each conductor is on its
+axis.
 
 The orders apply to the interior of a cable alone. In the earth-return impedances, each outermost
 metal has its current on its axis: the screen of a single-core cable, or each core of a cable
@@ -167,8 +164,6 @@ charge on its axis. The proximity effect between the cables is neglected at ever
   slot.
 - Throws `DomainError` when the option `Γ` of an earth formula is nonfinite.
 - Throws `ArgumentError` when the options `Γ` of two earth formulas differ.
-- Throws `ArgumentError` when the internal-impedance and the insulation-impedance formulas
-  have different orders.
 - Throws `DomainError` when the option `order` of a formula is negative.
 """
 function CoaxialFormulation(;

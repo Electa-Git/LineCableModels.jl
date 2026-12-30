@@ -93,17 +93,26 @@ prescribed, the computation uses `Γ = 0`. With a formula in the slot `modes`, t
 solves the modal equation for the `Γ` of each mode instead, as described in
 [Modal analysis](theory/modes.md).
 
-Cores inside a pipe are close to each other and to its wall. The field around each core then
-varies around its axis, and that variation is described by harmonic orders above 0. In the
-formulas with harmonic orders, the option `order` is the highest order, 0 by default. The
-impedances are computed at the order of `internal_impedance` and of `insulation_impedance`,
-which are equal. The potential coefficients are computed at the order of `shunt`, whose series
-converges more slowly:
+Cores inside a pipe are close to each other and to its wall. The current and the charge of each
+core then vary around its axis, and that variation is described by harmonic orders above 0. The
+number of orders of each core and of the wall is determined by the distances between their
+surfaces and by the materials inside and outside each of them, as described in
+[Local blocks of a cable](@ref). A conductor whose outline is no circle has order 0.
+
+The option `order` gives every core and the wall the same number of orders. The option of
+`internal_impedance` applies to the impedances, and that of `shunt` to the potential coefficients:
 
 ```julia
 CoaxialFormulation(internal_impedance = :schelkunoff1934 => (order = 20,),
-    insulation_impedance = :ametani1980 => (order = 20,), shunt = :series => (order = 40,))
+    shunt = :series => (order = 40,))
 ```
+
+With `order = 0`, the current and the charge of each core are on its axis.
+
+Without the option, two conductors that touch are computed at 60 orders, and a warning names them. The
+capacitance between them grows with every order. Cores that touch and whose insulation has a
+high permittivity can also need more than 60 orders. The warning then gives the number that they need, and
+the option `order` sets it.
 
 The formula `:wedepohl1973` is limited to order 0 and has no option `order`. The harmonic
 orders apply to the interior of a cable alone. The earth-return impedances have the current of

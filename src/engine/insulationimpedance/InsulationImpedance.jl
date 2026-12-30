@@ -11,6 +11,7 @@ module InsulationImpedance
 using DocStringExtensions: TYPEDEF, TYPEDFIELDS, TYPEDSIGNATURES
 import ...Commons: defaults
 using ...Commons: FormulationOptions
+using ...DataModel: Circular, Tubular
 using ..Engine: AbstractFormula
 
 export Formula, FORMULAS

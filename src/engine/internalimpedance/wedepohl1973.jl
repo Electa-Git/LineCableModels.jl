@@ -43,12 +43,11 @@ order 0 alone, and the formula has no option `order`.
 
 # Callables
 
-`formula(r_in, r_ex, ŷ, ẑ)` returns the record `(; inner, outer, transfer)`, the
-impedances of the inner and outer surfaces and the transfer impedance between them
-\\[Ω/m\\].
+`formula(shape, ŷ, ẑ)` returns the record `(; inner, outer, transfer)`, the impedances of the
+inner and outer surfaces and the transfer impedance between them \\[Ω/m\\].
 
-- `r_in`: inner radius \\[m\\].
-- `r_ex`: outer radius \\[m\\].
+- `shape`: cross-section of the conductor, a [`Circular`](@ref LineCableModels.DataModel.Circular) for a
+  solid conductor or a [`Tubular`](@ref LineCableModels.DataModel.Tubular), with its radii in \\[m\\].
 - `ŷ`: admittivity of the conductor \\[S/m\\].
 - `ẑ`: impedivity of the conductor \\[Ω/m\\].
 """
@@ -58,14 +57,19 @@ defaults(::Type{Formula{:wedepohl1973}}) = (;)
 domain(::Formula{:wedepohl1973}) = (wall = 0.0 .. 0.125,)
 
 function (::Formula{:wedepohl1973})(
-        r_in::T, r_ex::T, ŷ::Complex{T}, ẑ::Complex{T}) where {T <: Real}
+        shape::Circular{T}, ŷ::Complex{T}, ẑ::Complex{T}) where {T <: Real}
+    (; r) = shape
     ρ = inv(ŷ)
     m = sqrt(ẑ * ŷ)
-    if iszero(r_in)
-        outer = (ρ * m / (2T(π) * r_ex)) * coth(0.777 * m * r_ex) +
-                0.356 * ρ / (π * r_ex^2)
-        return (inner = zero(outer), outer, transfer = zero(outer))
-    end
+    outer = (ρ * m / (2T(π) * r)) * coth(0.777 * m * r) + 0.356 * ρ / (π * r^2)
+    return (inner = zero(outer), outer, transfer = zero(outer))
+end
+
+function (::Formula{:wedepohl1973})(
+        shape::Tubular{T}, ŷ::Complex{T}, ẑ::Complex{T}) where {T <: Real}
+    r_in, r_ex = shape.ri, shape.ro
+    ρ = inv(ŷ)
+    m = sqrt(ẑ * ŷ)
     Δ = r_ex - r_in
     inner = (ρ * m / (2T(π) * r_in)) * coth(m * Δ) -
             ρ / (2T(π) * r_in * (r_in + r_ex))

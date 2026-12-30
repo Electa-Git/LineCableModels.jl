@@ -17,8 +17,8 @@ using ..Commons: nominal, tolerance
 import AbstractTrees: children, printnode
 using AbstractTrees: PostOrderDFS, PreOrderDFS, print_tree
 import ..BaseGeometry: Contour, area, perimeter, centroid, support, distance, far,
-                       dimension, draw, istangent, gmd
-using ..BaseGeometry: Placement, Segment, Arc, EllipticArc, Curve, parallel, direction,
+                       dimension, draw, istangent, gmd, parallel
+using ..BaseGeometry: Placement, Segment, Arc, EllipticArc, Curve, direction,
                       apsides, power_diagram, clip, meets, LogEnergyIntegral
 
 export AbstractShape, AbstractPrimitive, Circular, Tubular, Rectangular, SectorShaped,

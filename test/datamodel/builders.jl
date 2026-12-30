@@ -82,8 +82,8 @@ using LineCableModels.BaseGeometry: Contour
                           rtol = 1.0e-12, atol = 1.0e-15)
             for (a, b) in zip(conductors(input), conductors(expected))
             for f in (resistivity, permeability, temperature_coefficient))
-            @test indexin(conductors(input), input.tubes) ==
-                  indexin(conductors(expected), expected.tubes)
+            @test indexin(conductors(input), annuli(input)) ==
+                  indexin(conductors(expected), annuli(expected))
             @test all(isapprox(a.r_in, b.r_in; rtol = 1.0e-12) &&
                       isapprox(a.r_ex, b.r_ex; rtol = 1.0e-12) && a.material == b.material
             for (a, b) in zip(dielectrics(input), dielectrics(expected)))

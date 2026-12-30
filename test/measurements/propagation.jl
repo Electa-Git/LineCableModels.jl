@@ -228,7 +228,7 @@ end
             compute(problem, CoaxialFormulation())
         end
         # No layer lies around the screen, which is the last part of the cable.
-        @test all(last(data.tubes) == last(conductors(data))
+        @test all(last(annuli(data)) == last(conductors(data))
         for data in CableData.(designs[1:3]))
         @test all(isfinite(ForwardDiff.value(part(q))) &&
                   isfinite(ForwardDiff.partials(part(q))[1])
@@ -368,7 +368,6 @@ end
         for order in (0, 20)
             result = compute(problem,
                 CoaxialFormulation(internal_impedance = :schelkunoff1934 => (; order),
-                    insulation_impedance = :ametani1980 => (; order),
                     shunt = :series => (; order)))
             @test all(isfinite(Measurements.uncertainty(part(q)))
             for Q in (result.Z, result.Y) for q in Q for part in (real, imag))
@@ -400,7 +399,6 @@ end
                 frequencies = [50.0])
             return compute(problem,
                 CoaxialFormulation(internal_impedance = :schelkunoff1934 => (; order),
-                    insulation_impedance = :ametani1980 => (; order),
                     shunt = :series => (; order)))
         end
         for θ in (0.0, 2π / 3, 4π / 3), order in (0, 20)

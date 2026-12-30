@@ -506,7 +506,7 @@ Base.map(f, s::Stadium) = Stadium(f(s.w), f(s.r), map(f, s.at))
                     Terminal(:core, Solid(:core, shape, copper)))]))
         drawn = LineCableModels.DataModel.ArcPolygon(
             only(LineCableModels.BaseGeometry.Contour(s).paths))
-        @test CableData(within(s)).tubes == CableData(within(drawn)).tubes
+        @test tubes(CableData(within(s))) == tubes(CableData(within(drawn)))
         holds(wire) = build(CableDesign, "holds",
             Enclosure(:container, s, air,
                 [LineCableModels.resolve(Placement(0.0, 0.0),
@@ -939,15 +939,15 @@ Base.map(f, s::Stadium) = Stadium(f(s.w), f(s.r), map(f, s.at))
               │  ├─ Group
               │  │  ├─ Terminal :a
               │  │  │  └─ Solid  :a  SectorShaped(0.0, 0.01024, 2.07694, 0.00127017, 0.00102)  conductor, ρ = 2.8264e-8, μr = 1.0
-              │  │  └─ Solid  :a_insulation  ArcPolygon of 6 curves with 1 hole  insulator, εr = 8.0
+              │  │  └─ Solid  :a_insulation  SectorShaped(0.0, 0.01134, 2.07694, -6.48072e-6, 0.00212) with 1 hole  insulator, εr = 8.0
               │  ├─ Group
               │  │  ├─ Terminal :b
               │  │  │  └─ Solid  :b  SectorShaped(0.0, 0.01024, 2.07694, 0.00127017, 0.00102) at (0.0, 0.0), φ = 2.0944  conductor, ρ = 2.8264e-8, μr = 1.0
-              │  │  └─ Solid  :b_insulation  ArcPolygon of 6 curves with 1 hole  insulator, εr = 8.0
+              │  │  └─ Solid  :b_insulation  SectorShaped(0.0, 0.01134, 2.07694, -6.48072e-6, 0.00212) at (0.0, 0.0), φ = 2.0944 with 1 hole  insulator, εr = 8.0
               │  └─ Group
               │     ├─ Terminal :c
               │     │  └─ Solid  :c  SectorShaped(0.0, 0.01024, 2.07694, 0.00127017, 0.00102) at (0.0, 0.0), φ = 4.18879  conductor, ρ = 2.8264e-8, μr = 1.0
-              │     └─ Solid  :c_insulation  ArcPolygon of 6 curves with 1 hole  insulator, εr = 8.0
+              │     └─ Solid  :c_insulation  SectorShaped(0.0, 0.01134, 2.07694, -6.48072e-6, 0.00212) at (0.0, 0.0), φ = 4.18879 with 1 hole  insulator, εr = 8.0
               ├─ Terminal :neutral
               │  └─ Stranded  :neutral_fill  Tubular(0.01357, 0.01515) with 30 holes  insulator, εr = 8.0
               │     └─ 30 × Solid  :neutral_wires  Circular(0.00079) at (0.01436, 0.0)  conductor, ρ = 1.7241e-8, μr = 1.0
@@ -957,19 +957,19 @@ Base.map(f, s::Stadium) = Stadium(f(s.w), f(s.r), map(f, s.at))
               Group
               ├─ Terminal :b
               │  └─ Solid  :b  SectorShaped(0.0, 0.01024, 2.07694, 0.00127017, 0.00102) at (0.0, 0.0), φ = 2.0944  conductor, ρ = 2.8264e-8, μr = 1.0
-              └─ Solid  :b_insulation  ArcPolygon of 6 curves with 1 hole  insulator, εr = 8.0"""
+              └─ Solid  :b_insulation  SectorShaped(0.0, 0.01134, 2.07694, -6.48072e-6, 0.00212) at (0.0, 0.0), φ = 2.0944 with 1 hole  insulator, εr = 8.0"""
         @test sprint(show, MIME"text/plain"(), CableData(three)) ==
               """
               CableData "NAYCWY_3x95_30x2_5"
               ├─ CableData "NAYCWY_3x95_30x2_5"
               │  ├─ Solid  :a  SectorShaped(0.0, 0.01024, 2.07694, 0.00127017, 0.00102)  conductor, ρ = 2.8264e-8, μr = 1.0
-              │  └─ Solid  :a_insulation  ArcPolygon of 6 curves with 1 hole  insulator, εr = 8.0
+              │  └─ Solid  :a_insulation  SectorShaped(0.0, 0.01134, 2.07694, -6.48072e-6, 0.00212) with 1 hole  insulator, εr = 8.0
               ├─ CableData "NAYCWY_3x95_30x2_5"
               │  ├─ Solid  :b  SectorShaped(0.0, 0.01024, 2.07694, 0.00127017, 0.00102) at (0.0, 0.0), φ = 2.0944  conductor, ρ = 2.8264e-8, μr = 1.0
-              │  └─ Solid  :b_insulation  ArcPolygon of 6 curves with 1 hole  insulator, εr = 8.0
+              │  └─ Solid  :b_insulation  SectorShaped(0.0, 0.01134, 2.07694, -6.48072e-6, 0.00212) at (0.0, 0.0), φ = 2.0944 with 1 hole  insulator, εr = 8.0
               ├─ CableData "NAYCWY_3x95_30x2_5"
               │  ├─ Solid  :c  SectorShaped(0.0, 0.01024, 2.07694, 0.00127017, 0.00102) at (0.0, 0.0), φ = 4.18879  conductor, ρ = 2.8264e-8, μr = 1.0
-              │  └─ Solid  :c_insulation  ArcPolygon of 6 curves with 1 hole  insulator, εr = 8.0
+              │  └─ Solid  :c_insulation  SectorShaped(0.0, 0.01134, 2.07694, -6.48072e-6, 0.00212) at (0.0, 0.0), φ = 4.18879 with 1 hole  insulator, εr = 8.0
               ├─ Solid  :filler  Circular(0.01357) with 3 holes  insulator, εr = 8.0
               ├─ Solid  :neutral  Tubular(0.01357, 0.01515)  conductor, ρ = 4.17858e-8, μr = 1.30136
               └─ Solid  :jacket  Tubular(0.01515, 0.01725)  insulator, εr = 8.0"""

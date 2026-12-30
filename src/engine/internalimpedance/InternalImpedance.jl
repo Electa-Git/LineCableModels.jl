@@ -11,9 +11,9 @@ module InternalImpedance
 using DocStringExtensions: TYPEDEF, TYPEDFIELDS, TYPEDSIGNATURES
 import ...Commons: defaults, validate
 using ...Commons: FormulationOptions, nominal
-using ..Engine: AbstractFormula, InsulationImpedance, LineParametersProblem
+using ..Engine: AbstractFormula, LineParametersProblem
 using ...Materials: Material
-using ...DataModel: regions, terminals
+using ...DataModel: Circular, Tubular, regions, terminals
 import ..Engine: domain
 using IntervalSets: (..)
 using SpecialFunctions: besselix, besselkx
@@ -75,14 +75,6 @@ function validate(problem::LineParametersProblem, formula::Formula)
             "the internal-impedance formula :$(nameof(formula)) computes the surfaces of a tube of finite resistivity; the terminal $(terminal.name) of the cable $(design.id) has no region of finite resistivity"))
     end
     return problem
-end
-
-# The impedances of an interior take the surfaces and the layers at one order. A formula
-# without the option `order` computes at order 0 alone.
-function validate(internal::Formula, insulation::InsulationImpedance.Formula)
-    iszero(insulation.options.order) || throw(ArgumentError(
-        "the internal-impedance formula :$(nameof(internal)) has order 0 and the insulation-impedance formula :$(nameof(insulation)) has order $(insulation.options.order); the impedances of an interior take the surfaces and the layers at one order"))
-    return internal
 end
 
 include("schelkunoff1934.jl")

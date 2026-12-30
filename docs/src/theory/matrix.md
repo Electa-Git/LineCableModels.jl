@@ -162,9 +162,40 @@ A cable can contain cables, such as three cores in a steel pipe or in one jacket
 the chain around them then includes the currents of these members, and the gap around each
 member contributes its own terms. At order 0 they are the logarithms of the distances between
 the axes. Above order 0, the image fields of each member, of the bore and of the medium around
-the cable, induced by the field of the other currents, are included [Hoidalen2025](@cite). These
-image fields account for the proximity. The option `order` of the formulas is the highest order
-retained.
+the cable, induced by the field of the other currents or charges, are included
+[Hoidalen2025](@cite). In the impedances, these image fields represent the
+[`Proximity`](@ref LineCableModels.Engine.Proximity) effect. In the potential coefficients, they
+represent the [`BoundaryCharge`](@ref LineCableModels.Engine.BoundaryCharge) of each conductor,
+which is an equipotential.
+
+The number of orders is determined by the surfaces that reflect the field. An interface between two
+media with the constants ``\kappa`` and ``\kappa'`` reflects the fraction
+
+```math
+\rho = \frac{\left| \kappa - \kappa' \right|}{\kappa + \kappa'}
+```
+
+of the field, where the constant is the relative permeability for the currents and the relative
+permittivity for the charges. For a conductor, ``\rho = 1``. For two surfaces of the
+radii ``a`` and ``b``, with their axes at the distance ``\delta``, the image that both have reflected
+``k`` times has the amplitude ``(\rho_a \rho_b)^k``. On the circle of the radius ``a``, its harmonics
+decrease with the order ``n`` as ``q_k^n``, where
+
+```math
+q_k \le e^{-\eta}, \qquad
+\cosh \eta = \frac{\left| \delta^2 + a^2 - b^2 \right|}{2 \delta a}.
+```
+
+The number of orders of that circle is the least ``N`` that satisfies ``(\rho_a \rho_b)^k q_k^N \le 10^{-3}``
+for every ``k``. As the gap between two conductors decreases to zero, ``\eta`` vanishes and ``N``
+increases without limit. For two dielectric surfaces in contact, ``N`` is finite, because the amplitude of
+the images decreases with ``k``. The function [`orders`](@ref LineCableModels.Engine.orders) evaluates this
+condition for each pair of surfaces of different members, and of a member and the bore. The option `order`
+of the formulas replaces the numbers that it returns.
+
+A conductor whose outline is not a circle is represented by an equivalent circle, with the current
+or the charge on the axis. The capacitances of sector-shaped cores in a round enclosure are obtained in closed
+form [Dickinson1997](@cite) with [`Sectors`](@ref LineCableModels.Engine.Sectors).
 
 Dielectrics of one relative permeability are one medium for the magnetic field. For the
 impedances, the cores of a cable without metal are then members of the pipe or of the sheath
@@ -177,11 +208,29 @@ CurrentModule = LineCableModels.Engine
 
 ```@docs
 impedance!(internal::InternalImpedance.Formula, insulation::InsulationImpedance.Formula, Zin::AbstractMatrix{Complex{T}}, state) where {T}
-assemble!(M::AbstractMatrix{Complex{T}}, conductor::F, dielectric::Union{InsulationImpedance.Formula, Shunt.Formula}, cable::CableData, proximity::Proximity, state) where {F, T}
+potential!(shunt::Shunt.Formula{:series}, Pin::AbstractMatrix, state)
+assemble!(M::AbstractMatrix{Complex{T}}, field::Union{Proximity{T}, BoundaryCharge{T}}, formulas::Tuple, cable::CableData{T}, around::Complex{T}, state) where {T <: Real}
 Proximity
-evaluate!(proximity::Proximity)
-assemble!(proximity::Proximity, conductor::F, dielectric, cable::CableData, around::Complex, state) where {F}
+BoundaryCharge
+Harmonics
+evaluate!(M::AbstractMatrix, harmonics::Harmonics, y::Matrix, field, formulas::Tuple, cable::CableData, z::Complex, around::Complex, state)
+Sectors
+evaluate!(M::AbstractMatrix, sectors::Sectors{T}, y::Matrix, charge, formulas::Tuple{Shunt.Formula}, cable::CableData, z::Complex, around::Complex, state) where {T <: Real}
+gaps
 across
+loaded
+```
+
+```@docs
+orders
+surfaces
+reflection
+between
+ends
+constant
+electrode
+reach
+outlines
 ```
 
 ```@docs

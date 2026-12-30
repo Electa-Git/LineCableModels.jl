@@ -123,6 +123,7 @@ Engine.@earth
 Engine.@formulation
 Engine.@mixed
 Engine.AbstractFormula
+Engine.BoundaryCharge
 Engine.BundleReduction
 Engine.CoaxialFormulation
 Engine.Computation
@@ -131,6 +132,7 @@ Engine.EarthReturn
 Engine.EquivalentEarth
 Engine.FEM
 Engine.GmshBackend
+Engine.Harmonics
 Engine.InsulationAdmittance
 Engine.InsulationImpedance
 Engine.InternalImpedance
@@ -143,6 +145,7 @@ Engine.Modes
 Engine.PropagationParameters
 Engine.Proximity
 Engine.Resistivity
+Engine.Sectors
 Engine.SemiconAdmittance
 Engine.Shunt
 Engine.SommerfeldIntegral

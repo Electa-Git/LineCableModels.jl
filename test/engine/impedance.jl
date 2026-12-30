@@ -64,7 +64,7 @@ using IntervalArithmetic: interval, in_interval, inf, sup
         for (part, f, inner, outer, transfer) in surfaces
             r_in, r_ex, ρ, μ_r = tubes[part]
             s = im * (2π * f)
-            surface = schelkunoff(r_in, r_ex, complex(inv(ρ)), s * (μ₀ * μ_r))
+            surface = schelkunoff(ring(r_in, r_ex), complex(inv(ρ)), s * (μ₀ * μ_r))
             @test isapprox(surface.inner, inner; rtol = 1.0e-13)
             @test isapprox(surface.outer, outer; rtol = 1.0e-13)
             @test isapprox(surface.transfer, transfer; rtol = 1.0e-13)
@@ -75,20 +75,20 @@ using IntervalArithmetic: interval, in_interval, inf, sup
         for (part, f, term) in terms
             r_in, r_ex, μ_r = layers[part]
             s = im * (2π * f)
-            @test isapprox(ametani(r_in, r_ex, 1.0e-9 + s, s * (μ₀ * μ_r), s), term;
+            @test isapprox(ametani(ring(r_in, r_ex), 1.0e-9 + s, s * (μ₀ * μ_r), s), term;
                 rtol = 1.0e-13)
         end
         s = im * (2π * 50.0)
-        @test iszero(ametani(10.5e-3, 10.5e-3, 1.0e-9 + s, s * μ₀, s))
+        @test iszero(ametani(ring(10.5e-3, 10.5e-3), 1.0e-9 + s, s * μ₀, s))
     end
 
     @testset "the impedances are inferred" begin
         s = im * (2π * 50.0)
         r_in, r_ex, ρ, μ_r = tubes["sheath"]
         ŷ, ẑ = complex(inv(ρ)), s * (μ₀ * μ_r)
-        @test @inferred(schelkunoff(r_in, r_ex, ŷ, ẑ)).outer isa ComplexF64
+        @test @inferred(schelkunoff(ring(r_in, r_ex), ŷ, ẑ)).outer isa ComplexF64
         r_in, r_ex, μ_r = layers["insulation"]
-        @test @inferred(ametani(r_in, r_ex, ŷ, s * (μ₀ * μ_r), s)) isa ComplexF64
+        @test @inferred(ametani(ring(r_in, r_ex), ŷ, s * (μ₀ * μ_r), s)) isa ComplexF64
     end
 
     # With SpecialFunctions 2.9.1 on Julia 1.12.7, the bounds below hold against the surfaces at
@@ -108,7 +108,8 @@ using IntervalArithmetic: interval, in_interval, inf, sup
             s = im * (2π * f)
             r_in, r_ex, ρ, μ_r = tubes[part]
             ŷ, ẑ = complex(inv(ρ)), s * (μ₀ * μ_r)
-            @test schelkunoff(0, r_in, r_ex, ŷ, ẑ) == schelkunoff(r_in, r_ex, ŷ, ẑ)
+            @test schelkunoff(0, ring(r_in, r_ex), ŷ, ẑ) ==
+                  schelkunoff(ring(r_in, r_ex), ŷ, ẑ)
         end
     end
 
@@ -118,7 +119,7 @@ using IntervalArithmetic: interval, in_interval, inf, sup
         s = im * (2π * 1.0e-6)
         for (r_in, r_ex, ρ, μ_r) in walls, n in (1, 2, 3, 5, 10, 20, 40)
 
-            surface = schelkunoff(n, r_in, r_ex, complex(inv(ρ)), s * (μ₀ * μ_r))
+            surface = schelkunoff(n, ring(r_in, r_ex), complex(inv(ρ)), s * (μ₀ * μ_r))
             ϱ = (r_in / r_ex)^n
             z = s * μ₀ * μ_r / (2π * n)
             @test isapprox(surface.inner, z * (1 + ϱ^2) / (1 - ϱ^2); rtol = 1.0e-4)
@@ -128,7 +129,7 @@ using IntervalArithmetic: interval, in_interval, inf, sup
         for (r_ex, ρ, μ_r) in solids, n in (1, 2, 3, 5, 10, 20, 40)
 
             @test isapprox(
-                schelkunoff(n, 0.0, r_ex, complex(inv(ρ)), s * (μ₀ * μ_r)).outer,
+                schelkunoff(n, ring(0.0, r_ex), complex(inv(ρ)), s * (μ₀ * μ_r)).outer,
                 s * μ₀ * μ_r / (2π * n); rtol = 1.0e-6)
         end
     end
@@ -140,7 +141,7 @@ using IntervalArithmetic: interval, in_interval, inf, sup
             s = im * (2π * f)
             w = 20.0e-3 * sqrt(s * μ₀ / 1.7e-8)
             @test isapprox(
-                schelkunoff(n, 20.0e-3, 600.0e-3, complex(inv(1.7e-8)), s * μ₀).inner,
+                schelkunoff(n, ring(20.0e-3, 600.0e-3), complex(inv(1.7e-8)), s * μ₀).inner,
                 s * μ₀ / 2π * besselkx(n, w) /
                 (w * besselkx(n - 1, w) + n * besselkx(n, w));
                 rtol = 1.0e-13)
@@ -173,7 +174,7 @@ using IntervalArithmetic: interval, in_interval, inf, sup
             B_n = -m / (2π * Δ) * (P_n + Q_n) * (μ_r * n / v * besseli(n, v) + dI_v)
             printed = (b_j / c₁)^n * cos(n * θ) *
                       (A_n * besseli(n, u) + B_n * besselk(n, u)) / σ
-            wall = schelkunoff(n, c₁, c₂, complex(σ), s * (μ₀ * μ_r))
+            wall = schelkunoff(n, ring(c₁, c₂), complex(σ), s * (μ₀ * μ_r))
             Z = wall.inner - wall.transfer^2 / (wall.outer + z)
             @test isapprox(
                 2 * (b_i * b_j / c₁^2)^n * cos(n * θ) * Z * z / (Z + z), printed;
@@ -182,7 +183,7 @@ using IntervalArithmetic: interval, in_interval, inf, sup
             dI_k = besseli(n - 1, a * m_k) - n / (a * m_k) * besseli(n, a * m_k)
             printed = (s * μ₀ * σ_k * a^(n - 1) / π) * (a / d)^n * (1 / d)^n *
                       besseli(n, a * m_k) / (n / a * besseli(n, a * m_k) + m_k * dI_k) / σ_k
-            core = schelkunoff(n, 0.0, a, complex(σ_k), s * μ₀).outer
+            core = schelkunoff(n, ring(0.0, a), complex(σ_k), s * μ₀).outer
             @test isapprox(2 * (a / d)^(2n) * core * z / (core + z), printed; rtol = 1.0e-12)
         end
     end
@@ -220,7 +221,7 @@ using IntervalArithmetic: interval, in_interval, inf, sup
         ]
         for (r_in, r_ex, ρ, μ_r, n, f, inner, outer, transfer) in values
             s = im * (2π * f)
-            surface = schelkunoff(n, r_in, r_ex, complex(inv(ρ)), s * (μ₀ * μ_r))
+            surface = schelkunoff(n, ring(r_in, r_ex), complex(inv(ρ)), s * (μ₀ * μ_r))
             @test isapprox(surface.inner, inner; rtol = 1.0e-12)
             @test isapprox(surface.outer, outer; rtol = 1.0e-12)
             @test isapprox(surface.transfer, transfer; rtol = 1.0e-12)
@@ -231,7 +232,7 @@ using IntervalArithmetic: interval, in_interval, inf, sup
         s = im * (2π * 50.0)
         r_in, r_ex, ρ, μ_r = walls[1]
         ŷ, ẑ = complex(inv(ρ)), s * (μ₀ * μ_r)
-        @test @inferred(schelkunoff(20, r_in, r_ex, ŷ, ẑ)).transfer isa ComplexF64
+        @test @inferred(schelkunoff(20, ring(r_in, r_ex), ŷ, ẑ)).transfer isa ComplexF64
     end
 
     # A dielectric layer at an order is a line of the harmonic field. Layers in a row join as
@@ -244,14 +245,14 @@ using IntervalArithmetic: interval, in_interval, inf, sup
         s = im * (2π * 50.0)
         κ = 1.0e-14 + s * LineCableModels.ε₀ * 2.3
         for n in (1, 2, 5, 20, 40)
-            core = schelkunoff(n, 0.0, 5.0e-3, complex(inv(1.7241e-8)), s * μ₀).outer
+            core = schelkunoff(n, ring(0.0, 5.0e-3), complex(inv(1.7241e-8)), s * μ₀).outer
             for (formula, z, load) in ((ametani, s * μ₀ * 2.0 / (2π * n), core),
                 (series, s / (2π * n * κ), zero(s)))
-                inner = formula(n, 5.0e-3, 8.0e-3, z, load)
-                outer = formula(n, 8.0e-3, 12.0e-3, z, inner)
-                whole = formula(n, 5.0e-3, 12.0e-3, z, load)
+                inner = first(formula(n, ring(5.0e-3, 8.0e-3), z, load))
+                outer = first(formula(n, ring(8.0e-3, 12.0e-3), z, inner))
+                whole = first(formula(n, ring(5.0e-3, 12.0e-3), z, load))
                 @test isapprox(outer, whole; rtol = 2.0e-15)
-                @test isapprox(formula(n, 8.0e-3, 8.0e-3, z, load), load; rtol = 2.0e-15)
+                @test isapprox(first(formula(n, ring(8.0e-3, 8.0e-3), z, load)), load; rtol = 2.0e-15)
             end
         end
     end
@@ -277,25 +278,27 @@ using IntervalArithmetic: interval, in_interval, inf, sup
             end
             reference = references[2]
             scale = iszero(reference) ? abs(big(z)) : abs(reference)
-            result = formula(n, r, r_ex, z, Z)
+            result = first(formula(n, ring(r, r_ex), z, Z))
             @test isfinite(result)
             @test abs(result - reference) <= 3.0e-16 * scale
 
             d = ForwardDiff.Dual(r_ex, 1.0)
             T = typeof(d)
-            dual = formula(n, T(r), d, Complex{T}(z), Complex{T}(Z))
+            dual = first(formula(n, ring(T(r), d), Complex{T}(z), Complex{T}(Z)))
             value = complex(ForwardDiff.value(real(dual)), ForwardDiff.value(imag(dual)))
             @test isfinite(value)
             @test abs(value - reference) <= 3.0e-16 * scale
 
             m = measurement(r_ex, 1.0e-6)
             T = typeof(m)
-            measured = formula(n, T(r), m, Complex{T}(z), Complex{T}(Z))
+            measured = first(formula(n, ring(T(r), m), Complex{T}(z), Complex{T}(Z)))
             value = complex(Measurements.value(real(measured)), Measurements.value(imag(measured)))
             @test isfinite(value)
             @test abs(value - reference) <= 3.0e-16 * scale
 
-            enclosed = formula(n, interval(r), interval(prevfloat(r_ex), nextfloat(r_ex)),
+            enclosed,
+            _ = formula(
+                n, ring(interval(r), interval(prevfloat(r_ex), nextfloat(r_ex))),
                 complex(interval(real(z)), interval(imag(z))),
                 complex(interval(real(Z)), interval(imag(Z))))
             @test all(isfinite,
@@ -324,10 +327,11 @@ using IntervalArithmetic: interval, in_interval, inf, sup
         s = im * (2π * 50.0)
         for n in (1, 2, 5, 20)
             z = s * μ₀ * 2.0 / (2π * n)
-            load = schelkunoff(n, 0.0, 5.0e-3, complex(inv(1.7241e-8)), s * μ₀).outer
-            layer = ametani(n, 8.0e-3, 12.0e-3, z, load)
+            load = schelkunoff(n, ring(0.0, 5.0e-3), complex(inv(1.7241e-8)), s * μ₀).outer
+            layer, _ = ametani(n, ring(8.0e-3, 12.0e-3), z, load)
             for (ρ, bound) in ((1.0e2, 1.0e-9), (1.0e8, 3.0e-15))
-                wall = schelkunoff(n, 8.0e-3, 12.0e-3, complex(inv(ρ)), s * (μ₀ * 2.0))
+                ẑ = s * (μ₀ * 2.0)
+                wall = schelkunoff(n, ring(8.0e-3, 12.0e-3), complex(inv(ρ)), ẑ)
                 @test isapprox(wall.outer - wall.transfer^2 / (wall.inner + load), layer;
                     rtol = bound)
                 @test isapprox(wall.inner - wall.transfer^2 / (wall.outer + load), layer;
@@ -352,13 +356,13 @@ end
             transfer = (ρ * m / (π * (r2 + r3))) * (1 / sinh(x))
             outer = (ρ * m / (2π * r3)) * (cosh(x) / sinh(x)) +
                     ρ / (2π * r3 * (r2 + r3))
-            surface = wedepohl(r2, r3, complex(inv(ρ)), s * (μ₀ * μ_r))
+            surface = wedepohl(ring(r2, r3), complex(inv(ρ)), s * (μ₀ * μ_r))
             @test isapprox(surface.inner, inner; rtol = 1.0e-12)
             @test isapprox(surface.outer, outer; rtol = 1.0e-12)
             @test isapprox(surface.transfer, transfer; rtol = 1.0e-12)
         end
         resistance = ρ / (π * Δ * (r2 + r3))
-        surface = wedepohl(r2, r3, complex(inv(ρ)), im * 2π * 1.0e-6 * (μ₀ * μ_r))
+        surface = wedepohl(ring(r2, r3), complex(inv(ρ)), im * 2π * 1.0e-6 * (μ₀ * μ_r))
         @test isapprox(surface.inner, resistance; rtol = 1.0e-6)
         @test isapprox(surface.outer, resistance; rtol = 1.0e-6)
         @test isapprox(surface.transfer, resistance; rtol = 1.0e-6)
@@ -370,7 +374,7 @@ end
         x = 0.777 * m * r_ex
         outer = (ρ * m / (2π * r_ex)) * (cosh(x) / sinh(x)) +
                 0.356 * ρ / (π * r_ex^2)
-        surface = wedepohl(0.0, r_ex, complex(inv(ρ)), s * (μ₀ * μ_r))
+        surface = wedepohl(ring(0.0, r_ex), complex(inv(ρ)), s * (μ₀ * μ_r))
         @test isapprox(surface.outer, outer; rtol = 1.0e-12)
         @test iszero(surface.inner)
         @test iszero(surface.transfer)
@@ -412,9 +416,10 @@ end
     @test result isa LineParameters
 
     s = im * 2π * 50.0
-    @test @inferred(wedepohl(20.0e-3, 21.0e-3, complex(inv(ρ)), s * (μ₀ * μ_r))) isa
+    @test @inferred(wedepohl(ring(20.0e-3, 21.0e-3), complex(inv(ρ)), s * (μ₀ * μ_r))) isa
           NamedTuple
-    @test @inferred(wedepohl(0.0, 10.5e-3, complex(inv(ρ)), s * (μ₀ * μ_r))) isa NamedTuple
+    @test @inferred(wedepohl(ring(0.0, 10.5e-3), complex(inv(ρ)), s * (μ₀ * μ_r))) isa
+          NamedTuple
 end
 
 # `impedance!` adds the loops of a cable of n conductors by a recursion. In (8) to (13) of his

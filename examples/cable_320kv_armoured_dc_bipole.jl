@@ -121,7 +121,7 @@ differs from the permeability of steel.
 
 # Equivalent tubes of the cable from the inside out, with radii in m and resistivity in Ω·m:
 equivalent = CableData(design)
-tubes = [(region = region.tag, r_in = tube.r_in, r_ex = tube.r_ex,
+tubes = [(region = region.tag, r_in = r_in(tube.shape), r_ex = r_ex(tube.shape),
              rho = resistivity(tube.material.electric),
              eps_r = permittivity(tube.material.electric),
              mu_r = permeability(tube.material.electric))
