@@ -6,7 +6,8 @@ form for their charge is not valid.
 
 It is valid where each member is one core without a bore, all its outlines from the electrode outward are sectors, and
 each flat side has that of a neighbor beside it, within 30° of parallel. The closed form takes the field between two sides
-as that between two planes. Each electrode lies apart from the bore and from those of its neighbors, because the
+as that between two planes. The inner ends of the two sides are level, within a quarter of the gap between them. A core of 45° beside cores of
+105° ends farther from the axis, where these two have a field between them, and its capacitance would be 7 to 25 % too large. Each electrode lies apart from the bore and from those of its neighbors, because the
 capacitance between metals in contact has no limit. The sides have no rounded corners.
 
 No layer around an electrode has a higher permittivity than the filler. The layers are in series with each side and each back as a whole.
@@ -53,10 +54,10 @@ function gaps(filler::PerforatedShape{T, Circular{T}, SectorShaped{T}},
         p[2, k] = p[1, j] = imag((tip[j] - tip[k] + rims[1, j] - rims[2, k]) / gap[k]) *
                             abs(gap[k]) / 4
     end
-    valid = nominal(c - back) > tolerance(c) &&
-            all(eachindex(next)) do k
-        abs(angle(nominal(side[1, next[k]] / side[2, k]))) <= π / 6 &&
-        nominal(p[2, k]) > tolerance(c)
+    valid = nominal(c - back) > tolerance(c) && all(enumerate(next)) do (k, j)
+        abs(angle(nominal(side[1, j] / side[2, k]))) <= π / 6 &&
+            nominal(p[2, k]) > tolerance(c) &&
+            abs(nominal(real((tip[j] - tip[k]) / gap[k]) * abs(gap[k]))) <= nominal(p[2, k]) / 2
     end
     return valid ? (; next, ℓ, rims, gap, p, back) : nothing
 end
@@ -77,6 +78,7 @@ capacitances between the parts, for a unit permittivity:
 |---|---|---|
 | a side | the side beside it | ``(L / p + \\lambda) / 4`` |
 | a side | the back beside it | ``\\kappa(p, h) / 8`` |
+| a side | a side of a core that is no neighbor | ``g / 4`` |
 | the back | the bore | ``\\alpha / H - \\gamma(w / h) / 2``, on each side of the core |
 | the back | the back beside it | ``-\\left( (\\alpha - \\theta) / \\ln(c / r') - \\gamma(w / h) / 2 \\right) / 4`` |
 
@@ -90,13 +92,16 @@ gaps, by conformal mapping:
 \\gamma(x) &= \\frac{4}{\\pi} \\left( x \\arctan x - \\tfrac{1}{2} \\ln(1 + x^2) \\right), \\\\
 \\kappa(p, h) &= \\frac{2}{\\pi} \\left( \\ln \\frac{p^2 + h^2}{4 p h} + \\frac{h}{p} \\arctan \\frac{p}{h}
     + \\frac{p}{h} \\arctan \\frac{h}{p} \\right), \\\\
-\\lambda &= \\frac{1}{\\pi} \\left( \\psi(1 - \\beta / 2\\pi) + \\gamma_\\mathrm{E} + 2 \\ln 2 \\right).
+\\lambda &= \\frac{1}{\\pi} \\left( \\psi(1 - \\beta / 2\\pi) + \\gamma_\\mathrm{E} + 2 \\ln 2 \\right), \\\\
+g &= \\frac{1}{\\pi} \\ln \\left| \\frac{(q_1 - q_1')(q_2 - q_2')}{(q_1 - q_2')(q_2 - q_1')} \\right|.
 \\end{aligned}
 ```
 
 ``\\gamma`` is Carter's coefficient of the slot of the half width ``w`` between two backs. ``\\kappa`` is the term of the right
 angle between a side and the back. ``\\lambda`` is the term of the angle ``\\beta`` of the core at the axis, with the digamma
-function ``\\psi`` and Euler's constant ``\\gamma_\\mathrm{E}``. For ``r' = r``, the terms ``L / p`` and ``\\theta / H`` alone are the parallel
+function ``\\psi`` and Euler's constant ``\\gamma_\\mathrm{E}``. ``g`` is the capacitance between two arcs of a circle, for the field that crosses the
+middle of the cable. The arc of a core extends between the directions ``q_1`` and ``q_2`` of the gaps on its two sides, and that of the other core
+between ``q_1'`` and ``q_2'``. For ``r' = r``, the terms ``L / p`` and ``\\theta / H`` alone are the parallel
 plates and the share of the coaxial cylinder of [Dickinson1997](@cite), who give them for three cores in one dielectric.
 
 # Field at the bore
@@ -122,8 +127,7 @@ s_{nk} = \\frac{\\sigma_{nk}}{2 \\sinh n H_k} .
 # Notes
 
 The layers around an electrode have the thickness ``t`` and are in series with each part. A side has the length ``L + \\lambda p``. The back has the
-radius ``r + t / 2`` and the angle over which it has its capacitance to the bore. The direct charge between two cores that are not
-neighbors is left out.
+radius ``r + t / 2`` and the angle over which it has its capacitance to the bore.
 """
 function BoundaryCharge(filler::PerforatedShape{T, Circular{T}, SectorShaped{T}},
         cable::CableData{T}, order, N::Int) where {T <: Real}
@@ -132,9 +136,9 @@ function BoundaryCharge(filler::PerforatedShape{T, Circular{T}, SectorShaped{T}}
         BoundaryCharge, Tuple{PerforatedShape{T}, CableData{T}, Any, Int}, filler, cable, order, N)
     (; next, ℓ, rims, gap, p) = sides
     (; members) = cable
-    # A screen around the filler is at one potential, and the bore has no orders. Elsewhere the farthest back determines
-    # their number, as the image of its charge.
-    images = ceil(Int, log(1.0e6) / 2log(nominal(filler.outer.r / sides.back)))
+    # A screen around the filler is at one potential, and the bore has no orders. Elsewhere their number depends on the filler
+    # alone, because a cable in a duct has the same capacitances as a member of the duct and as its innermost layers.
+    images = min(LAST_ORDER, ceil(Int, orders(nominal(filler.outer.r), nominal(sides.back), 1.0)))
     Nb = screened(BoundaryCharge, cable) ? 0 : max(N, order === () ? images : order)
     metals, c, P = filler.holes, filler.outer.r, length(members)
     φ = T[metal.at.φ for metal in metals]
@@ -185,6 +189,16 @@ function BoundaryCharge(filler::PerforatedShape{T, Circular{T}, SectorShaped{T}}
                 (im * T(π) * n^2)
             s[(2n - 1):(2n), a] .+= n / sinh(n * H[a]) .* reim(σ)
             e[(2n - 1):(2n)] .+= α[i, a] / 2T(π) * n * coth(n * H[a])
+        end
+    end
+    # The field between two cores that are not neighbors crosses the middle, between the gaps on both sides of each.
+    q = gap ./ abs.(gap)
+    for (i, k) in enumerate(next), (j, l) in enumerate(next)
+
+        (k >= l || k == j || i == l) && continue
+        g = log(abs((q[i] - q[j]) * (q[k] - q[l]) / ((q[i] - q[l]) * (q[k] - q[j])))) / T(π)
+        for a in 1:2, b in 1:2
+            join!(side(a, k), side(b, l), g / 4)
         end
     end
     n = T[(l + 1) ÷ 2 for l in 1:2Nb]

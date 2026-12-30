@@ -335,9 +335,12 @@ end
         diagonal(C) = [C[k, k] for k in axes(C, 1)]
         quarters = (90.0, 90.0, 90.0, 90.0)
 
+        # The backs have 2.4 % more capacitance to the bore than the outlines, and the first capacitance is 1 % high.
         @testset "sector cores have the capacitances of their outlines" begin
             C = capacitances(bundle(quarters), Circular(15.8e-3), pvc, names)
-            @test C[1, 1:2] ≈ [1088.9, -245.8] rtol = 0.005
+            @test C[1, 1:3] ≈ [1089.5, -246.0, -15.6] rtol = 0.015
+            @test C[1, 2] ≈ -246.0 rtol = 0.005
+            @test C[1, 3] ≈ -15.6 rtol = 0.05
             C = capacitances(bundle(quarters; around = xlpe), Circular(15.8e-3), rubber, names)
             @test C[1, 1:2] ≈ [372.4, -73.3] rtol = 0.025
             halves = map(names[1:2], (0.0, Float64(π))) do name, φ
@@ -355,12 +358,12 @@ end
             @test diagonal(C) ≈ [1076.2, 964.4, 889.4, 964.4] rtol = 0.02
             C = capacitances(bundle((150.0, 105.0, 105.0)), Circular(15.8e-3), pvc, names[1:3])
             @test C[1, 1:3] ≈ [1532.1, -269.5, -269.5] rtol = 0.01
-            # The core of 45° is next to two cores that lie face to face behind it. Their direct charge
-            # is left out.
+            # Two cores have a field between them beyond the inner end of the core of 45°. Without it the capacitance of
+            # this core was 11 % too large.
             C = capacitances(
                 bundle((105.0, 105.0, 105.0, 45.0)), Circular(15.8e-3), pvc, names)
-            @test C[1, 1:2] ≈ [1185.4, -260.0] rtol = 0.03
-            @test C[4, 4] ≈ 656.9 rtol = 0.1
+            @test C[1, 1:4] ≈ [1186.4, -260.3, -50.8, -190.6] rtol = 0.005
+            @test C[4, 4] ≈ 657.2 rtol = 0.005
         end
 
         # The jacket is no equipotential: the wall of the duct is nearer to one core. On the axis, the cable

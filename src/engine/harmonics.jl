@@ -222,6 +222,11 @@ function (Source::Type{<:Union{SurfaceCurrent, BoundaryCharge}})(
         zeros(Complex{T}, 2N, 2N), zeros(Complex{T}, 2N, n), members)
 end
 
+# The largest number of orders without the option `order`. No number is the last for two conductors in contact. With 60, the
+# capacitances of insulated cores beside a bare wire on a screen are within 1e-9 of those with 240. Those of cores whose
+# semicons touch are 1 % below.
+const LAST_ORDER = 60
+
 """
 $(TYPEDSIGNATURES)
 
@@ -255,9 +260,7 @@ function orders(quantity::Type, places::Vector, filler::PerforatedShape{T},
         cable::CableData{T}, order, N::Int) where {T <: Real}
     order === () || return Int[outline isa Circular ? order : 0
                for outline in AbstractShape{T}[filler.holes; filler.outer]]
-    # No number is the last for two conductors in contact. With 60, the capacitances of insulated cores beside a bare
-    # wire on a screen are within 1e-9 of those with 240. Those of cores whose semicons touch are 1 % below.
-    limit = 60
+    limit = LAST_ORDER
     (; id, regions, tubes, members) = cable
     met = surfaces(quantity, places, filler, cable)
     # The bore follows the members, on its own axis.

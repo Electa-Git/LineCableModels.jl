@@ -152,7 +152,7 @@ inside the outline.
 
 For the [`SurfaceCurrent`](@ref) it is the impedance of the metal between the segments, from the formula `internal`. For the [`BoundaryCharge`](@ref)
 they are the potential coefficients of the layers around the [`electrode`](@ref). A layer has the potential ``P / w_i`` under a unit charge on the part ``i``,
-with the term ``P`` of its equivalent tube and the length ``w_i`` of the part over the circumference of that tube.
+with the term ``P`` of its equivalent tube and the share ``w_i`` of the part in the length of the outline.
 """
 function series!(D::AbstractMatrix, M::AbstractMatrix, current::SurfaceCurrent,
         (internal, _)::Tuple, ::CableData{T}, around::Complex, state) where {T <: Real}

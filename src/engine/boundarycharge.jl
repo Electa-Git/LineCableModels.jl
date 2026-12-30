@@ -34,8 +34,7 @@ struct BoundaryCharge{T <: Real}
     """
     charges::Matrix{Complex{T}}
     """
-    Length of the part of the outline on which each charge lies, over the circumference of the equivalent tubes of the layers
-    around it. It is empty for a circle.
+    Length of the part of the outline on which each charge lies, over that of the whole outline. It is empty for a circle.
     """
     w::Vector{T}
     "Green's function between the evenly spread charge of the outline and those moved on it. It is empty for a circle."
@@ -64,15 +63,11 @@ function BoundaryCharge(Λ::Matrix{T}, places::Vector{Int}, lengths::Vector{T},
         cable::CableData{T}, filler::Material, order) where {T <: Real}
     k = electrode(BoundaryCharge, cable)
     inner, outer = r_ex(cable.tubes[k].shape), r_ex(last(cable.tubes).shape)
-    t, L = outer - inner, log(outer / inner)
-    bare = iszero(nominal(t))
-    w = lengths ./ (2T(π) * (bare ? inner : t / L))
+    w = lengths ./ sum(lengths)
     # The layers outside the charge are no filler, and `series!` has their terms.
-    if !bare
-        rest = L * (1 - displacement(cable, filler) / t)
-        for (place, part) in zip(places, w)
-            Λ[place, place] -= rest / part
-        end
+    rest = log(outer / (inner + displacement(cable, filler)))
+    for (place, part) in zip(places, w)
+        Λ[place, place] -= rest / part
     end
     inside, n = BoundaryCharge(cable, order, 0), length(w) - 1
     return BoundaryCharge{T}(inside.Λ, inside.rows, inside.charges, w, outline!(Λ, places, w),
