@@ -58,9 +58,10 @@ function BoundaryCharge(Λ::Matrix{T}, rows, charges, R, S, members) where {T <:
     return BoundaryCharge{T}(Λ, rows, charges, T[], zeros(T, 0, 0), R, S, members)
 end
 
-# The charge of a `cable` on parts of its outline of the `lengths`, in the `places` of the matrix `Λ` of the `filler`.
-function BoundaryCharge(Λ::Matrix{T}, places::Vector{Int}, lengths::Vector{T},
-        cable::CableData{T}, filler::Material, order) where {T <: Real}
+# The charge of a `cable` on parts of its outline of the `lengths`, in the `places` of the matrix `Λ` of the `filler`, with the charge
+# `inside` the cable.
+function BoundaryCharge(inside::BoundaryCharge{T}, Λ::Matrix{T}, places::Vector{Int}, lengths::Vector{T},
+        cable::CableData{T}, filler::Material) where {T <: Real}
     k = electrode(BoundaryCharge, cable)
     inner, outer = r_ex(cable.tubes[k].shape), r_ex(last(cable.tubes).shape)
     w = lengths ./ sum(lengths)
@@ -69,13 +70,13 @@ function BoundaryCharge(Λ::Matrix{T}, places::Vector{Int}, lengths::Vector{T},
     for (place, part) in zip(places, w)
         Λ[place, place] -= rest / part
     end
-    inside, n = BoundaryCharge(cable, order, 0), length(w) - 1
+    n = length(w) - 1
     return BoundaryCharge{T}(inside.Λ, inside.rows, inside.charges, w, outline!(Λ, places, w),
         zeros(Complex{T}, n, n), zeros(Complex{T}, n, length(cable)), inside.members)
 end
-function BoundaryCharge(Λ::Matrix{T}, places::Vector{Int}, outline::Vector{Segment{T}},
-        cable::CableData{T}, filler::Material, order, ::IdDict) where {T <: Real}
-    return BoundaryCharge(Λ, places, T[perimeter(segment) for segment in outline], cable, filler, order)
+function BoundaryCharge(inside::BoundaryCharge{T}, Λ::Matrix{T}, places::Vector{Int}, outline::Vector{Segment{T}},
+        cable::CableData{T}, filler::Material, ::IdDict) where {T <: Real}
+    return BoundaryCharge(inside, Λ, places, T[perimeter(segment) for segment in outline], cable, filler)
 end
 
 """

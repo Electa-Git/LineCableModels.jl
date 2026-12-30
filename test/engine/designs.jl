@@ -454,8 +454,7 @@ using LineCableModels: resolve
             line_length = 1.0)
         problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
             frequencies = [50.0, 1.0e4])
-        result = @test_logs (:warn, r"computes the impedances of the cable .* :a, :b, :c$") compute(
-            problem, CoaxialFormulation())
+        result = @test_logs compute(problem, CoaxialFormulation())
         @test size(result.Z) == (4, 4, 2)
     end
 

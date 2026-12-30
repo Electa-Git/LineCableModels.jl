@@ -209,12 +209,15 @@ function BoundaryCharge(filler::PerforatedShape{T, Circular{T}, SectorShaped{T}}
     matrix[bore, parts] = s * matrix[parts, parts]
     matrix[parts, bore] = transpose(matrix[bore, parts])
     matrix[bore, bore] = s * matrix[parts, bore] + Diagonal((n .- e) ./ 2n .^ 2)
-    rows = [[(2k - 1):2k for k in 1:P]; [(2P + 1):(2P + 2Nb)]]
-    sources = map(enumerate(members)) do (k, core)
+    rows = UnitRange{Int}[(2k - 1):2k for k in 1:P]
+    push!(rows, (2P + 1):(2P + 2Nb))
+    sources = BoundaryCharge{T}[]
+    for (k, core) in enumerate(members)
         # The angle of the back is that of its charge to the bore, at the middle of the layers around the electrode.
         t = r_ex(last(core.tubes).shape) - r_ex(core.tubes[electrode(BoundaryCharge, core)].shape)
         lengths = [H[k] * sum(view(C, k, parts)) * (r[k] + t / 2), plate[1, k], plate[2, k]]
-        return BoundaryCharge(matrix, [k, side(1, k), side(2, k)], lengths, core, first(cable.tubes).material, order)
+        push!(sources, BoundaryCharge(BoundaryCharge(core, order), matrix, [k, side(1, k), side(2, k)], lengths, core,
+            first(cable.tubes).material))
     end
     return BoundaryCharge(matrix, rows, sources, cable, N)
 end

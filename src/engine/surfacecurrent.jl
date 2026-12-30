@@ -72,10 +72,10 @@ function SurfaceCurrent(Λ::Matrix{T}, rows, currents, R, S, members) where {T <
         T[], zeros(T, 0, 0), R, S, members)
 end
 
-# The current of one solid conductor on the segments of its `outline`, in the `places` of the matrix `Λ` of the filler. `metals` has the impedances of
-# the metal of the conductors before it.
-function SurfaceCurrent(Λ::Matrix{T}, places::Vector{Int}, outline::Vector{Segment{T}},
-        cable::CableData{T}, ::Material, order, metals::IdDict) where {T <: Real}
+# The current of one solid conductor on the segments of its `outline`, in the `places` of the matrix `Λ` of the filler. It has no current
+# `inside`. `metals` has the impedances of the metal of the conductors before it.
+function SurfaceCurrent(inside::SurfaceCurrent{T}, Λ::Matrix{T}, places::Vector{Int}, outline::Vector{Segment{T}},
+        cable::CableData{T}, ::Material, metals::IdDict) where {T <: Real}
     # The equivalent tube has another permeability, with which it gets the inductance of the outline.
     (; shape, material) = first(cable.regions)
     dimensions = [getfield(shape, name) for name in fieldnames(typeof(shape)) if name !== :at]
@@ -84,8 +84,8 @@ function SurfaceCurrent(Λ::Matrix{T}, places::Vector{Int}, outline::Vector{Segm
     w = T[perimeter(segment) for segment in outline]
     n = length(w)
     D = get!(() -> zeros(Complex{T}, n, n), metals, section)::Matrix{Complex{T}}
-    return SurfaceCurrent{T}(zeros(T, 0, 0), UnitRange{Int}[], zeros(Complex{T}, 0, 0), outline, D, metal, w,
-        outline!(Λ, places, w), zeros(Complex{T}, n - 1, n - 1), zeros(Complex{T}, n - 1, 1), SurfaceCurrent{T}[])
+    return SurfaceCurrent{T}(inside.Λ, inside.rows, inside.currents, outline, D, metal, w,
+        outline!(Λ, places, w), zeros(Complex{T}, n - 1, n - 1), zeros(Complex{T}, n - 1, 1), inside.members)
 end
 
 function primitive(::Type{SurfaceCurrent}, outline::AbstractShape{T}, member::CableData{T}, filler::Material) where {T <:

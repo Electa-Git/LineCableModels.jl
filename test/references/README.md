@@ -13,7 +13,8 @@ of the problem, computed at `2cb64e1b9`. Later commits computed these rows of `Z
 - `one_insulated_sector`: the commit that records the exact curves of the outlines with the
   geometric mean distance of their contours by a fixed rule.
 - `three_insulated_sectors`, its rows of `Y` included: the commit that adds the closed form of the
-  potential coefficients of sector-shaped cores.
+  potential coefficients of sector-shaped cores. A later commit, which puts the current of a conductor that is not
+  round on the segments of its outline, computed the entries of `Z` between the cores.
 - The other seven cases with a laid conductor, and `Zin` of `coaxial_rectangular_strands`: the
   commit in which each helix of a region keeps the circle on which it winds.
 
@@ -156,7 +157,7 @@ The maxima over the 11 FEM frequencies:
 | `one_bare_wire` | 0.00186 % | 0.00187 % |
 | `one_insulated_sector` | 0.833 % | 1.78 % |
 | `milliken_solid_segments` | 3.39 % | 0.438 % |
-| `three_insulated_sectors` | 2.25 % | 11.5 % |
+| `three_insulated_sectors` | 0.795 % | 11.5 % |
 | `three_cores_steel_pipe` | 0.0495 % | 0.0189 % |
 
 In the two coaxial cases, the two models represent the cable differently:
@@ -196,12 +197,10 @@ From 158 Hz to 10 MHz, e_Z rises from 1.71 % to 3.39 % in Z22. The axial field o
 screen and tape gives that deviation, and a two-dimensional FEM model has no such field. Without
 the axial terms, e_Z is at most 0.248 % from 1 kHz to 1.58 MHz, and 1.97 % at 10 MHz in Z11.
 
-For `three_insulated_sectors`, e_Z is 0.00276 % at 0.1 Hz, in the self entry of the neutral, and
-0.377 % at 25.1 Hz, in the entries between cores. In the self entries of the cores, it is 0.629 % at 158 Hz and
-1.32 % at 1 kHz. At the higher frequencies it lies in the entries between cores: 1.59 % at 6.31 kHz, 1.44 % at
-39.8 kHz and 2.25 % at 10 MHz. The analytical model treats each sector as its equivalent tube, with the current at
-the centroid of the sector. The neutral reflects the field of that current. The shift of the current inside a
-sector is omitted.
+For `three_insulated_sectors`, e_Z lies in the self entries of the cores: 0.309 % at 0.1 Hz, 0.356 % at 1 kHz,
+0.369 % at 39.8 kHz and 0.795 % at 10 MHz. The analytical model has the current of each core on the segments of its
+outline. At low frequency the resistance of a core is 0.31 % above that of its cross-section, because the outline has
+34 segments. With 128 segments it is 0.03 % above.
 
 Its e_Y is 11.5 % from 0.1 Hz to 1 kHz, in `Y44` of the neutral. It falls to 8.85 % at 251 kHz and
 5.12 % at 1.58 MHz, and is 6.67 % at 10 MHz. The analytical `Y` of the cores comes from the closed form for

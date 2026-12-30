@@ -118,7 +118,7 @@ The image of a source ``j`` in the bore is the sum over the orders ``b`` of the 
 """
 function Λ(shapes::Vector, bore::Circular{T}, N::Vector{Int}) where {T <: Real}
     P = length(shapes)
-    rows = [(stop - 2n + 1):stop for (stop, n) in zip(cumsum(2N), N)]
+    rows = UnitRange{Int}[(stop - 2n + 1):stop for (stop, n) in zip(cumsum(2N), N)]
     matrix = zeros(T, P + 2sum(N), P + 2sum(N))
     pair(k, n) = P .+ rows[k][(2n - 1):2n]
     for j in 1:P, i in 1:j
@@ -130,7 +130,9 @@ function Λ(shapes::Vector, bore::Circular{T}, N::Vector{Int}) where {T <: Real}
         place = k > P ? bore : shapes[k]
         for j in 1:P
             j == k && continue
-            matrix[pair(k, n), j] .= matrix[j, pair(k, n)] .= Λ(n, place, shapes[j], bore)
+            for (row, value) in zip(pair(k, n), Λ(n, place, shapes[j], bore))
+                matrix[row, j] = matrix[j, row] = value
+            end
         end
         for l in 1:(k - 1), m in 1:N[l]
 
@@ -176,8 +178,8 @@ function (Source::Type{<:Union{SurfaceCurrent, BoundaryCharge}})(
         filler::PerforatedShape{T}, cable::CableData{T}, order, N::Int) where {T <: Real}
     (; id, regions, tubes, members) = cable
     bore, medium = first(tubes).shape::Circular{T}, first(tubes).material
-    places = [primitive(Source, outline, member, medium)
-              for (outline, member) in zip(filler.holes, members)]
+    places = Union{Circular{T}, Vector{Segment{T}}}[primitive(Source, outline, member, medium)
+                                                    for (outline, member) in zip(filler.holes, members)]
     replaced = outermost(members[Bool[place isa Circular && !(outline isa Circular)
                                       for (place, outline) in zip(places, filler.holes)]])
     filler.outer isa Circular || push!(replaced, ":$(first(regions).tag)")
@@ -187,25 +189,26 @@ function (Source::Type{<:Union{SurfaceCurrent, BoundaryCharge}})(
     # The first segment of an outline stands for its member in the first rows, and the others follow.
     P = length(members)
     shapes = Union{Circular{T}, Segment{T}}[place isa Circular ? place : first(place) for place in places]
-    others = map(places) do place
-        place isa Circular && return 1:0
+    others = fill(1:0, P)
+    for (k, place) in enumerate(places)
+        place isa Circular && continue
+        others[k] = (length(shapes) + 1):(length(shapes) + length(place) - 1)
         append!(shapes, view(place, 2:length(place)))
-        return (length(shapes) - length(place) + 2):length(shapes)
     end
-    matrix, found = Λ(shapes, bore, [counts[1:P]; zeros(Int, length(shapes) - P); counts[end]])
-    offset = length(shapes) - P
-    rows = [[place isa Circular ? found[k] .+ offset : others[k] .- P for (k, place) in enumerate(places)];
-            [last(found) .+ offset]]
-    if screened(Source, cable)
-        # The layers around the filler return nothing to the image, and the orders of the bore have no source.
-        inside = 1:(size(matrix, 1) - length(last(rows)))
-        matrix, rows[end] = matrix[inside, inside], (length(inside) - P + 1):(length(inside) - P)
-    end
+    numbers = zeros(Int, length(shapes) + 1)
+    numbers[1:P], numbers[end] = counts[1:P], counts[end]
+    whole, found = Λ(shapes, bore, numbers)
+    # The layers around the filler of a screened bore return nothing to the image, and the orders of the bore have no source.
+    inside = 1:(size(whole, 1) - (screened(Source, cable) ? length(last(found)) : 0))
+    matrix, offset = whole[inside, inside], length(shapes) - P
+    rows = UnitRange{Int}[place isa Circular ? found[k] .+ offset : others[k] .- P
+                          for (k, place) in enumerate(places)]
+    push!(rows, (first(last(found)) + offset):(last(inside) - P))
     metals = IdDict{Any, Matrix{Complex{T}}}()
-    sources = map(enumerate(members)) do (k, member)
-        place = places[k]
-        place isa Circular && return Source(member, order, counts[k])
-        return Source(matrix, [k; P .+ rows[k]], place, member, medium, order, metals)
+    sources = Source{T}[Source(member, order, counts[k]) for (k, member) in enumerate(members)]
+    for (k, place) in enumerate(places)
+        place isa Circular && continue
+        sources[k] = Source(sources[k], matrix, pushfirst!(collect(P .+ rows[k]), k), place, members[k], medium, metals)
     end
     return Source(matrix, rows, sources, cable, N)
 end
@@ -264,9 +267,10 @@ function orders(quantity::Type, places::Vector, filler::PerforatedShape{T},
     (; id, regions, tubes, members) = cable
     met = surfaces(quantity, places, filler, cable)
     # The bore follows the members, on its own axis.
-    axes = [[place isa Circular ? nominal(place.at(0)) : zero(Complex{typeof(nominal(zero(T)))}) for place in places];
-            nominal(first(tubes).shape.at(0))]
-    counts = [zeros(Int, length(members)); filler.outer isa Circular ? N : 0]
+    axes = Complex{typeof(nominal(zero(T)))}[place isa Circular ? nominal(place.at(0)) : 0 for place in places]
+    push!(axes, nominal(first(tubes).shape.at(0)))
+    counts = zeros(Int, length(members) + 1)
+    counts[end] = filler.outer isa Circular ? N : 0
     needed, touching = limit, Tuple{Int, Int}[]
     for j in eachindex(met), i in 1:(j - 1)
 
@@ -305,8 +309,8 @@ function orders(quantity::Type, places::Vector, filler::PerforatedShape{T},
     terms, formula = computed(quantity)
     if !isempty(touching)
         bore = findfirst(region -> ends(quantity, region.material), regions)
-        names = [[join(outermost([member]), ", ") for member in members];
-                 ":$(regions[something(bore, end)].tag)"]
+        names = push!(String[join(outermost([member]), ", ") for member in members],
+            ":$(regions[something(bore, end)].tag)")
         pairs = join(("$(names[k]) and $(names[l])" for (k, l) in touching), ", ")
         @warn "the coaxial formulation computes the $terms of the cable $id at $limit harmonic orders, because $pairs touch or nearly touch"
     elseif needed > limit
@@ -339,7 +343,7 @@ function surfaces(quantity::Type, places::Vector, filler::PerforatedShape{T},
         round = filler.holes[k] isa Circular
         r = !round ? zero(F) :
             metal === nothing ?
-            nominal(maximum(hole -> far(hole, places[k].at(0)), outlines(quantity, member).holes)) :
+            nominal(maximum(hole -> far(hole, places[k].at(0)), outlines(quantity, member).holes)::T) :
             nominal(r_ex(layers[metal].shape))
         push!(met, (; k, r, ρ = one(F), open = metal === nothing))
         round || continue

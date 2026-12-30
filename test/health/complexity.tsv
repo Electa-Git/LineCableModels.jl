@@ -23,9 +23,9 @@ cognitive	21	pack	src/datamodel/packing.jl
 cognitive	20	dimension	src/basegeometry/parallel.jl
 cognitive	20	SectorShaped	src/datamodel/geometry.jl
 cognitive	19	draw	ext/LineCableModelsGmshExt/geometry.jl
+cognitive	19	BoundaryCharge	src/engine/sectors.jl
 cognitive	18	pack	src/datamodel/packing.jl
 cognitive	18	modal!	src/engine/earthreturn/martins2026.jl
-cognitive	18	BoundaryCharge	src/engine/sectors.jl
 cognitive	17	compact	src/datamodel/compaction.jl
 cognitive	17	Contour	src/datamodel/contour.jl
 cognitive	16	breakpoints!	src/engine/integral.jl
@@ -46,11 +46,11 @@ cyclomatic	17	cut!	ext/LineCableModelsGmshExt/geometry.jl
 cyclomatic	17	post_process!	ext/LineCableModelsGmshExt/getdp.jl
 cyclomatic	16	walk!	ext/LineCableModelsGmshExt/geometry.jl
 cyclomatic	16	Thermal	src/materials/Materials.jl
+cyclomatic	15	BoundaryCharge	src/engine/sectors.jl
 cyclomatic	14	dimension	src/basegeometry/parallel.jl
 cyclomatic	14	compact	src/datamodel/compaction.jl
 cyclomatic	14	pack	src/datamodel/packing.jl
 cyclomatic	14	breakpoints!	src/engine/integral.jl
-cyclomatic	14	BoundaryCharge	src/engine/sectors.jl
 cyclomatic	13	Base.intersect	src/basegeometry/contour.jl
 cyclomatic	13	zeros_of	src/basegeometry/parallel.jl
 cyclomatic	13	greens!	src/engine/internalimpedance/InternalImpedance.jl
@@ -61,6 +61,7 @@ cyclomatic	12	surfaces	src/engine/harmonics.jl
 cyclomatic	11	EllipticArc	src/basegeometry/contour.jl
 cyclomatic	11	Base.issubset	src/datamodel/contour.jl
 cyclomatic	11	Contour	src/datamodel/contour.jl
+cyclomatic	11	Source	src/engine/harmonics.jl
 cyclomatic	11	phase!	src/engine/modal.jl
 cyclomatic	11	Electric	src/materials/Materials.jl
 arguments	12	CoaxialFormulation	src/engine/formulation.jl
