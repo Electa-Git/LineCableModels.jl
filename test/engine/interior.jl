@@ -1192,6 +1192,38 @@ end
         end
     end
 
+    # The potential coefficients are computed at the first frequency alone where they do not change: metal around every cable,
+    # and lossless dielectrics. A leaky insulation or a cable without a screen in the earth has others at each frequency.
+    @testset "a frequency of a scan has the admittances of that frequency alone" begin
+        leaky = Material(:insulator, 1.0e6, 5.0)
+        function twin(around, wall)
+            cores = map((:a, :b), (-3.5e-3, 3.5e-3)) do name, x
+                metal = Terminal(name, Solid(name, Circular(2.0e-3), copper))
+                resolve(Placement(x, 0.0),
+                    Group(metal, Solid(Symbol(name, :_insulation), offset(metal, 1.0e-3), around)))
+            end
+            room = Enclosure(:filler, Circular(7.0e-3), around, collect(cores))
+            return build(CableDesign, "twin", room, wall(room))
+        end
+        screen(room) = Terminal(:screen, Solid(:screen, offset(room, 0.5e-3), copper))
+        jacket(room) = Solid(:jacket, offset(room, 1.0e-3), polymer)
+        frequencies = [50.0, 1.0e4, 1.0e6]
+        for (design, names, relation) in ((twin(polymer, screen), [:a, :b, :screen], :lossless),
+            (twin(leaky, screen), [:a, :b, :screen], :lossy),
+            (twin(polymer, jacket), [:a, :b], :lossless))
+            system = build(CableSystem, [design], [Placement(0, -1)];
+                connections = [[name => k for (k, name) in enumerate(names)]], id = "scan",
+                line_length = 1.0)
+            earth = homogeneous(rho = 100.0, eps_r = 10.0)
+            formulation = CoaxialFormulation(insulation_admittance = relation)
+            at(f) = compute(LineParametersProblem(system, earth; frequencies = f), formulation).Y
+            scan = at(frequencies)
+            for (k, f) in enumerate(frequencies)
+                @test scan[:, :, k] ≈ at([f])[:, :, 1] rtol = 1.0e-13
+            end
+        end
+    end
+
     # The orders enter the interior of a bore alone. Separate cables compute alike at every
     # order, since the earth formulas take each cable as a current on its axis.
     @testset "separate cables compute alike at every order" begin

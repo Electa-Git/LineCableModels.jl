@@ -293,6 +293,9 @@ Set the computation at one frequency and write the matrices inside the cables, `
 [`impedance!`](@ref) of the internal and insulation impedances and `Pin` by
 [`potential!`](@ref) of the shunt. The materials are at the temperature of the problem.
 
+The charges of a cable with metal around its members do not depend on the medium around the cable. If all the cables have such metal and
+the admittivities are lossless, `Pin` is the same at every frequency, and is computed at the first one alone.
+
 # Arguments
 
 - `state`: computation of the coaxial formulation.
@@ -306,12 +309,16 @@ Set the computation at one frequency and write the matrices inside the cables, `
 """
 function stepfrequency!(state::Computation{<:CoaxialFormulation}, f::Real,
         media::NTuple{2, Medium})
-    (; formulation, buffers) = state
+    (; formulation, buffers, input) = state
     (; internal_impedance, insulation_impedance, shunt) = formulation
+    known = !iszero(state.f) && all(hasconductor, input.data.members) &&
+            shunt isa Shunt.Formula{:series} &&
+            formulation.insulation_admittance isa InsulationAdmittance.Formula{:lossless} &&
+            formulation.semicon_admittance isa SemiconAdmittance.Formula{:lossless}
     state.f = f
     state.media = media
     impedance!(internal_impedance, insulation_impedance, buffers.Zin, state)
-    potential!(shunt, buffers.Pin, state)
+    known || potential!(shunt, buffers.Pin, state)
     return state
 end
 
