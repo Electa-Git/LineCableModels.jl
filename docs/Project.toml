@@ -20,8 +20,8 @@ Measurements = "eff96d63-e80a-5855-80a2-b1b0885c5ab7"
 OpenBLAS32_jll = "656ef2d0-ae68-5445-9ca0-591084a874a2"
 OpenBLAS_jll = "4536629a-c528-5b80-bd46-f80d51c5b363"
 
-[sources]
-LineCableModels = {path = ".."}
+[sources.LineCableModels]
+path = ".."
 
 [compat]
 Arblib = "1"
@@ -35,7 +35,7 @@ ForwardDiff = "1"
 GeoInterface = "1.5"
 GeoJSON = "0.8"
 GetDP_jll = "3.5.1"
-Gmsh = "0.3.1"
+Gmsh = "0.3.1, 0.4"
 IntervalArithmetic = "1.0.10"
 JuliaSyntax = "1"
 LineCableModels = "0.1"
