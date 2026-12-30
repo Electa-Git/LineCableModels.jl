@@ -191,8 +191,8 @@ potential coefficients \\[m/F\\] for `(shunt,)`. The field in a layer is that of
 conductor inside it, so its term is added to all their entries. The members of the cable are the first rows of `M`, in
 their order, and its own conductors follow from the inside out.
 
-In a cable with members, `evaluate!` then adds the terms of its filler and of the members, and writes what they show at
-the bore into `R` and `S` of the `source`. The layers around the filler change both by their reflection ``\\rho_n`` and
+The terms of a cable whose outline is no circle come from [`series!`](@ref) instead. In a cable with members, `evaluate!`
+then adds the terms of its filler and of the members, and writes what they show at the bore into `R` and `S` of the `source`. The layers around the filler change both by their reflection ``\\rho_n`` and
 transmission ``T_n``, from [`across`](@ref), with the constant ``z`` of the filler and ``z'`` of the medium around the cable:
 
 ```math
@@ -220,8 +220,8 @@ function assemble!(
         M::AbstractMatrix{Complex{T}}, source::Union{SurfaceCurrent{T}, BoundaryCharge{T}},
         formulas::Tuple, cable::CableData{T}, around::Complex{T}, state) where {T <: Real}
     (; tubes, members) = cable
-    (; w, R, S) = source
-    assemble!(M, formulas, cable, eachindex(tubes), state)
+    (; own, R, S) = source
+    isempty(own) && assemble!(M, formulas, cable, eachindex(tubes), state)
     # The medium on the axis: the innermost dielectric, or free space inside a conductor.
     (; material) = first(tubes)
     s = Complex{T}(im * (2T(π) * state.f))
@@ -232,7 +232,7 @@ function assemble!(
     fill!(R, zero(z))
     fill!(S, zero(z))
     isempty(members) || evaluate!(M, source, formulas, cable, z, around, state)
-    isempty(w) || return evaluate!(M, source, formulas, cable, around, state)
+    isempty(own) || return evaluate!(M, source, formulas, cable, around, state)
     layers = (hollow ? 1 : 2):length(tubes)
     for n in 1:(size(R, 1) ÷ 2)
         reflected, passed = n .* across(n, formulas, cable, layers, around, z, true, state)

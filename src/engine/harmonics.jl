@@ -63,12 +63,52 @@ function Λ(n::Int, target::Circular, m::Int, source::Circular, bore::Circular)
 end
 
 """
+    Λ(target::Segment, source::Segment, bore)
+    Λ(target::Circular, source::Segment, bore)
+    Λ(n, target::Circular, source::Segment, bore)
+
+Return the same Green's function for the segments of an outline, each with its source spread evenly over it. The mean over the
+segments from ``p_1`` to ``p_2`` and from ``q_1`` to ``q_2`` has a closed form. With the vector ``d`` between their middles,
+
+```math
+\\Lambda = \\ln \\frac{c}{|d|} + \\frac{3}{2} - \\operatorname{Re}
+    \\frac{F(p_1 - q_2) + F(p_2 - q_1) - F(p_1 - q_1) - F(p_2 - q_2)}{2 (p_2 - p_1)(q_2 - q_1)}, \\qquad
+F(z) = z^2 \\ln \\frac{z}{d} .
+```
+
+From a segment of the length ``\\ell`` to itself it is ``\\ln(c / \\ell) + 3/2``. A circle outside the source has the
+potential at its axis as its mean, and the mean of ``\\ln |z|`` and of ``z^{\\pm n}`` over a segment follows from their integrals.
+"""
+function Λ(target::Segment, source::Segment, bore::Circular)
+    p, q = target.q - target.p, source.q - source.p
+    target === source && return log(bore.r / abs(p)) + 3 // 2
+    d = (target.p + target.q - source.p - source.q) / 2
+    F(z) = iszero(nominal(z)) ? zero(z) : z^2 * log(z / d)
+    ends = F(target.p - source.q) + F(target.q - source.p) -
+           F(target.p - source.p) - F(target.q - source.q)
+    return log(bore.r / abs(d)) + 3 // 2 - real(ends / (2p * q))
+end
+function Λ(target::Circular, source::Segment, bore::Circular)
+    a, b = source.p - target.at(0), source.q - target.at(0)
+    d = (a + b) / 2
+    return log(bore.r / abs(d)) + 1 - real((b * log(b / d) - a * log(a / d)) / (b - a))
+end
+Λ(target::Segment, source::Circular, bore::Circular) = Λ(source, target, bore)
+function Λ(n::Int, target::Circular, source::Segment, bore::Circular)
+    a, b = (source.p - target.at(0)) / target.r, (source.q - target.at(0)) / target.r
+    # The exponent plus 1 of the power whose integral is taken.
+    m = target === bore ? n + 1 : 1 - n
+    mean = (iszero(m) ? log(b / a) : (b^m - a^m) / m) / (b - a)
+    return reim((target === bore ? mean : conj(mean)) / n)
+end
+
+"""
 $(TYPEDSIGNATURES)
 
-Return the matrix ``\\Lambda`` between the sources of the `circles` in a `bore` at zero potential, and the rows of the moved sources. `N` has the
-number of orders of each circle and then of the bore. The first rows of the matrix are the evenly spread sources of the circles. The orders of
-each circle follow, and then those of the bore, each with a cosine and a sine. The matrix is symmetric, and the orders of the bore do not act on
-one another.
+Return the matrix ``\\Lambda`` between the sources on the `shapes`, circles and segments, in a `bore` at zero potential, and the rows of
+the orders of each shape. `N` has the number of orders of each shape and then of the bore. A segment has none. The first rows of the matrix are the
+sources spread evenly over each shape. The orders of each circle follow, and then those of the bore, each with a cosine and a sine. The matrix is
+symmetric, and the orders of the bore do not act on one another.
 
 The image of a source ``j`` in the bore is the sum over the orders ``b`` of the bore, up to their number:
 
@@ -76,25 +116,25 @@ The image of a source ``j`` in the bore is the sum over the orders ``b`` of the 
 \\Lambda_{ij} = \\Lambda^\\mathrm{direct}_{ij} - \\sum_b n_b \\Lambda_{ib} \\Lambda_{bj} .
 ```
 """
-function Λ(circles::Vector{Circular{T}}, bore::Circular{T}, N::Vector{Int}) where {T <: Real}
-    P = length(circles)
+function Λ(shapes::Vector, bore::Circular{T}, N::Vector{Int}) where {T <: Real}
+    P = length(shapes)
     rows = [(stop - 2n + 1):stop for (stop, n) in zip(cumsum(2N), N)]
-    places = [circles; bore]
     matrix = zeros(T, P + 2sum(N), P + 2sum(N))
     pair(k, n) = P .+ rows[k][(2n - 1):2n]
-    for j in 1:P, i in 1:P
+    for j in 1:P, i in 1:j
 
-        matrix[i, j] = Λ(circles[i], circles[j], bore)
+        matrix[i, j] = matrix[j, i] = Λ(shapes[i], shapes[j], bore)
     end
-    for k in eachindex(places), n in 1:N[k]
+    for k in 1:(P + 1), n in 1:N[k]
 
+        place = k > P ? bore : shapes[k]
         for j in 1:P
             j == k && continue
-            matrix[pair(k, n), j] .= matrix[j, pair(k, n)] .= Λ(n, places[k], circles[j], bore)
+            matrix[pair(k, n), j] .= matrix[j, pair(k, n)] .= Λ(n, place, shapes[j], bore)
         end
         for l in 1:(k - 1), m in 1:N[l]
 
-            block = Λ(n, places[k], m, places[l], bore)
+            block = Λ(n, place, m, shapes[l], bore)
             matrix[pair(k, n), pair(l, m)] = block
             matrix[pair(l, m), pair(k, n)] = transpose(block)
         end
@@ -106,6 +146,70 @@ function Λ(circles::Vector{Circular{T}}, bore::Circular{T}, N::Vector{Int}) whe
     return matrix, rows
 end
 
+"""
+    primitive(quantity, outline, member, filler)
+
+Return the primitive shapes on which the [`SurfaceCurrent`](@ref) or the [`BoundaryCharge`](@ref) of a `member` lies in the material
+`filler`. A round `outline` gives the circle of the outermost tube of the member. Any other outline gives its
+[`segments`](@ref LineCableModels.DataModel.segments), in these cases:
+
+- The current of one solid conductor. The insulation around it is a part of the filler for the magnetic field.
+- The charge of a member with an [`electrode`](@ref). An insulation whose permittivity ``\\varepsilon`` is above that of the filler,
+  ``\\varepsilon_f``, attracts the field almost as metal does. The segments then lie outside the electrode by
+  ``t (1 - \\varepsilon_f / \\varepsilon)`` for each layer of the thickness ``t``. The rest of the layer has the capacitance of the same
+  thickness of filler.
+
+In any other case the member has the circle too, which is Ametani's cylinder, with its current or its charge on the axis.
+"""
+function primitive(::Type, ::AbstractShape{T}, member::CableData{T}, ::Material) where {T <: Real}
+    at = Placement{T}(reim(centroid(member))..., zero(T))
+    return Circular{T}(r_ex(last(member.tubes).shape), at)
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Return the sources of a `cable` with members, on the circles and the segments of their outlines in the `filler`. `N` is the number of
+orders of the field around the cable. The method warns where a circle replaces a conductor or a bore of another outline.
+"""
+function (Source::Type{<:Union{SurfaceCurrent, BoundaryCharge}})(
+        filler::PerforatedShape{T}, cable::CableData{T}, order, N::Int) where {T <: Real}
+    (; id, regions, tubes, members) = cable
+    bore, medium = first(tubes).shape::Circular{T}, first(tubes).material
+    places = [primitive(Source, outline, member, medium)
+              for (outline, member) in zip(filler.holes, members)]
+    replaced = outermost(members[Bool[place isa Circular && !(outline isa Circular)
+                                      for (place, outline) in zip(places, filler.holes)]])
+    filler.outer isa Circular || push!(replaced, ":$(first(regions).tag)")
+    isempty(replaced) ||
+        @warn "the coaxial formulation computes the $(first(computed(Source))) of the cable $id with circles in the place of $(join(replaced, ", "))"
+    counts = orders(Source, places, filler, cable, order, N)
+    # The first segment of an outline stands for its member in the first rows, and the others follow.
+    P = length(members)
+    shapes = Union{Circular{T}, Segment{T}}[place isa Circular ? place : first(place) for place in places]
+    others = map(places) do place
+        place isa Circular && return 1:0
+        append!(shapes, view(place, 2:length(place)))
+        return (length(shapes) - length(place) + 2):length(shapes)
+    end
+    matrix, found = Λ(shapes, bore, [counts[1:P]; zeros(Int, length(shapes) - P); counts[end]])
+    offset = length(shapes) - P
+    rows = [[place isa Circular ? found[k] .+ offset : others[k] .- P for (k, place) in enumerate(places)];
+            [last(found) .+ offset]]
+    if screened(Source, cable)
+        # The layers around the filler return nothing to the image, and the orders of the bore have no source.
+        inside = 1:(size(matrix, 1) - length(last(rows)))
+        matrix, rows[end] = matrix[inside, inside], (length(inside) - P + 1):(length(inside) - P)
+    end
+    metals = IdDict{Any, Matrix{Complex{T}}}()
+    sources = map(enumerate(members)) do (k, member)
+        place = places[k]
+        place isa Circular && return Source(member, order, counts[k])
+        return Source(matrix, [k; P .+ rows[k]], place, member, medium, order, metals)
+    end
+    return Source(matrix, rows, sources, cable, N)
+end
+
 # The sources of a cable from their matrix and the `members`. `N` is the number of orders of the field around the cable.
 function (Source::Type{<:Union{SurfaceCurrent, BoundaryCharge}})(
         matrix::Matrix{T}, rows::Vector{UnitRange{Int}}, members::Vector,
@@ -113,69 +217,63 @@ function (Source::Type{<:Union{SurfaceCurrent, BoundaryCharge}})(
     n, moved = length(cable), isempty(rows) ? 0 : last(last(rows))
     # A field of an order that the bore has not does not enter.
     entering = isempty(rows) ? 0 : min(2N, length(last(rows)))
-    return Source{T}(matrix, rows,
+    return Source(matrix, rows,
         zeros(Complex{T}, moved, sum(length, cable.members; init = 0) + entering),
-        T[], zeros(T, 0, 0), zeros(Complex{T}, 2N, 2N), zeros(Complex{T}, 2N, n), members)
-end
-
-# The same sources, with an outline that is no circle.
-function (Source::Type{<:Union{SurfaceCurrent, BoundaryCharge}})(
-        source, w::Vector{T}, outline::Matrix{T}) where {T <: Real}
-    (; Λ, rows, S, members) = source
-    n = length(w) - 1
-    return Source{T}(Λ, rows, sources(source), w, outline,
-        zeros(Complex{T}, n, n), zeros(Complex{T}, n, size(S, 2)), members)
+        zeros(Complex{T}, 2N, 2N), zeros(Complex{T}, 2N, n), members)
 end
 
 """
 $(TYPEDSIGNATURES)
 
-Return the number of harmonic orders of each hole of a `filler`, and then of its bore, for the `quantity`.
+Return the number of harmonic orders of each member of a cable, and then of the bore, for the `quantity`.
 
-Each number is the largest that [`between`](@ref) returns for the [`surfaces`](@ref) of the member, or of the bore, with
-those of the others.
+Each number is the largest for the [`surfaces`](@ref) of the member, or of the bore, with those of the others.
 
 Of two circles, the smaller one needs fewer orders, about in proportion to the radii. Both have 60 where the smaller one
 needs more, and the method then warns once. For two conductors this is so at a gap below 0.4 % to 1.3 % of the smaller radius.
 No number of orders is enough for the capacitance between conductors in contact, and the warning gives their names. For
 insulations it gives the number of orders that they need.
 
-A conductor whose outline is no circle has its current or its charge on its axis. Its order is 0, and it is a point for
-the others. A bore of another outline has the order 0 too.
+The segments of an outline have no orders. They determine those of the circles beside them and of the bore by the distance ``d`` of the nearest
+segment from the axis of the circle, ``N = \\ln(100 \\rho) / 2 \\left| \\ln(d / a) \\right|`` with its radius ``a``. The image of a charge in a
+[`screened`](@ref) bore adds no unknown, and has up to 6000 orders. A conductor with a circle in the place of its outline has the order 0, and is
+a point for the others. A bore of another outline has the order 0 too.
 
-An `order` that the caller gives replaces these numbers without a warning, and the order 0 of an outline that is no
-circle stays.
+An `order` that the caller gives replaces the numbers of the circles without a warning.
 
 # Arguments
 
 - `quantity`: [`SurfaceCurrent`](@ref) or [`BoundaryCharge`](@ref).
+- `places`: circle or segments of each member, from [`primitive`](@ref).
 - `filler`: region between the conductors of the `cable`, from [`outlines`](@ref).
-- `circles`: the same region with the [`equivalent_tubular`](@ref) of each hole and of the outline.
 - `cable`: data of the cable.
 - `order`: the option of the formula, `()` without a value.
 - `N`: number of orders of the external field at the outer surface of the cable. The bore has at least as
   many, because each order passes the layers around the filler by itself.
 """
-function orders(quantity::Type{Q}, filler::PerforatedShape{T},
-        circles::PerforatedShape{T, Circular{T}, Circular{T}},
-        cable::CableData{T}, order, N::Int) where {Q, T <: Real}
+function orders(quantity::Type, places::Vector, filler::PerforatedShape{T},
+        cable::CableData{T}, order, N::Int) where {T <: Real}
     order === () || return Int[outline isa Circular ? order : 0
                for outline in AbstractShape{T}[filler.holes; filler.outer]]
     # No number is the last for two conductors in contact. With 60, the capacitances of insulated cores beside a bare
     # wire on a screen are within 1e-9 of those with 240. Those of cores whose semicons touch are 1 % below.
     limit = 60
-    (; id, regions, members) = cable
-    met = surfaces(quantity, filler, cable)
-    # The bore follows the holes, on its own axis.
-    q = [[nominal(hole.at(0) - circles.outer.at(0)) for hole in circles.holes]; 0]
+    (; id, regions, tubes, members) = cable
+    met = surfaces(quantity, places, filler, cable)
+    # The bore follows the members, on its own axis.
+    axes = [[place isa Circular ? nominal(place.at(0)) : zero(Complex{typeof(nominal(zero(T)))}) for place in places];
+            nominal(first(tubes).shape.at(0))]
     counts = [zeros(Int, length(members)); filler.outer isa Circular ? N : 0]
     needed, touching = limit, Tuple{Int, Int}[]
     for j in eachindex(met), i in 1:(j - 1)
 
         here, there = met[i], met[j]
         here.k == there.k && continue
-        δ, ρ, open = abs(q[here.k] - q[there.k]), here.ρ * there.ρ, here.open || there.open
-        n, n′ = between(here.r, there.r, δ, ρ, open), between(there.r, here.r, δ, ρ, open)
+        δ, ρ, open = abs(axes[here.k] - axes[there.k]), here.ρ * there.ρ, here.open || there.open
+        # With `open`, the conductors lie anywhere in one of the circles.
+        n, n′ = map(((here.r, there.r), (there.r, here.r))) do (a, b)
+            return open ? orders(a, abs(δ - sign(a) * abs(b)), ρ) : orders(a, b, δ, ρ)
+        end
         if min(n, n′) > limit
             if isone(ρ) && (!open || isinf(n))
                 push!(touching, (here.k, there.k))
@@ -186,6 +284,20 @@ function orders(quantity::Type{Q}, filler::PerforatedShape{T},
         end
         counts[here.k] = max(counts[here.k], ceil(Int, n))
         counts[there.k] = max(counts[there.k], ceil(Int, n′))
+    end
+    for (l, place) in enumerate(places), (; k, r, ρ) in met
+
+        place isa Circular && continue
+        near, far = extrema(segment -> abs(nominal(segment.p) - axes[k]), place)
+        # A segment sends and receives its field through the circle, and the part above the order n falls as (r / d)^2n. With
+        # 1 % of it at the nearest segment, Z and Y are within 3e-4 of those with 150 orders.
+        n = max(zero(r), log(100ρ) / 2abs(log((r < 0 ? far : near) / abs(r))))
+        most = r < 0 && screened(quantity, cable) ? 100limit : limit
+        if n > most
+            isone(ρ) ? push!(touching, (l, k)) : (needed = max(needed, ceil(Int, n)))
+            n = oftype(n, limit)
+        end
+        counts[k] = max(counts[k], ceil(Int, n))
     end
     terms, formula = computed(quantity)
     if !isempty(touching)
@@ -203,25 +315,29 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Return the circles in and around a `filler` that reflect a part of the field of the `quantity`. Each has the number `k` of
-its hole, or of the bore after the holes, its nominal radius `r` \\[m\\] and the reflected part `ρ`. The radius of a
-circle around the holes is negative.
+Return the circles in and around the filler of a cable that reflect a part of the field of the `quantity`. Each has the number `k` of
+its member, or of the bore after the members, its nominal radius `r` \\[m\\] and the reflected part `ρ`. The radius of a
+circle around the members is negative.
 
-A member has the circle around its metal ([`reach`](@ref)) with ``\\rho = 1``, and the outer surface of each tube outside
+A member has the circle around its metal with ``\\rho = 1``, and the outer surface of each tube outside
 it. In a member without metal of its own, the conductors lie anywhere in the first circle, and `open` is `true`. The bore
 has the outer surface of each tube from the filler to the first conductor. The medium around the cable is not known here,
-and the outer surface of its last tube has ``\\rho = 1``. A hole that is no circle is a point, and a bore that is no circle
+and the outer surface of its last tube has ``\\rho = 1``. A member with a circle in the place of its outline is a point. A bore that is no circle
 is left out.
 """
-function surfaces(quantity::Type{Q}, filler::PerforatedShape{T},
-        cable::CableData{T}) where {Q, T <: Real}
+function surfaces(quantity::Type, places::Vector, filler::PerforatedShape{T},
+        cable::CableData{T}) where {T <: Real}
     (; tubes, members) = cable
     F = typeof(nominal(zero(T)))
     met = @NamedTuple{k::Int, r::F, ρ::F, open::Bool}[]
     for (k, member) in enumerate(members)
+        places[k] isa Circular || continue
         layers, metal = member.tubes, electrode(quantity, member)
         round = filler.holes[k] isa Circular
-        r = round ? reach(quantity, member) : zero(F)
+        r = !round ? zero(F) :
+            metal === nothing ?
+            nominal(maximum(hole -> far(hole, places[k].at(0)), outlines(quantity, member).holes)) :
+            nominal(r_ex(layers[metal].shape))
         push!(met, (; k, r, ρ = one(F), open = metal === nothing))
         round || continue
         for l in (something(metal, 0) + 1):lastindex(layers)
@@ -243,25 +359,8 @@ function surfaces(quantity::Type{Q}, filler::PerforatedShape{T},
 end
 
 """
-$(TYPEDSIGNATURES)
-
-Return the part of a field of the `quantity` that the outer surface of a tube reflects, from the materials `inside` and
-`outside` it,
-
-```math
-\\rho = \\frac{\\left| \\kappa - \\kappa' \\right|}{\\kappa + \\kappa'},
-```
-
-with the [`constant`](@ref) ``\\kappa`` of each. It is 1 where one of them [`ends`](@ref) the field.
-"""
-function reflection(quantity::Type{Q}, inside::Material, outside::Material) where {Q}
-    κ, κ′ = nominal(constant(quantity, inside)), nominal(constant(quantity, outside))
-    return ends(quantity, inside) || ends(quantity, outside) ? one(κ) :
-           abs(κ - κ′) / (κ + κ′)
-end
-
-"""
-$(TYPEDSIGNATURES)
+    orders(a, b, δ, ρ)
+    orders(a, d, ρ)
 
 Return the number of harmonic orders on a circle of the radius `a` for the images between it and a circle of the
 radius `b`, with the axes `δ` apart. The two reflect together the part `ρ` of the field, the product of their
@@ -278,37 +377,23 @@ q_k \\le \\frac{k + 1}{k + 1 + w}, \\quad w = \\frac{\\left| b \\right|}{\\left|
 
 The first limit alone gives ``N = \\ln(10^3 \\rho) / \\eta``, and it is the only one of two metals. The second is that of
 circles in contact. With ``m = \\ln(10^3 \\rho)`` and ``L = -\\ln \\rho`` it gives the largest value of
-``(m - (k - 1) L)(k + 1 + w) / w`` over ``k``. `between` returns the smaller of the two numbers.
+``(m - (k - 1) L)(k + 1 + w) / w`` over ``k``. The method returns the smaller of the two numbers.
 
-With `open`, the conductors lie anywhere in one of the circles, and ``\\eta = \\left| \\ln (d / a) \\right|``. The distance ``d``
-is that from the center of the circle `a` to the nearest metal of the other, or from the center of the bore to the farthest.
+With the distance `d` from the center of the circle to a source, ``\\eta = \\left| \\ln (d / a) \\right|``.
 """
-function between(a, b, δ, ρ, open::Bool)
+function orders(a, b, δ, ρ)
     m = log(1000ρ)
-    m <= 0 && return zero(m)
-    open && return m / abs(log(abs(δ - sign(a) * abs(b)) / abs(a)))
     # Concentric circles have no image above the order 0.
-    iszero(δ) && return zero(m)
+    (m <= 0 || iszero(δ)) && return zero(m)
     η = acosh(max(one(m), abs(δ^2 + a^2 - b^2) / (2δ * abs(a))))
     isone(ρ) && return m / η
     L, w = -log(ρ), abs(b / (a + b))
     contact = m <= (2 + w) * L ? m * (1 + 2 / w) : (m + (2 + w) * L)^2 / (4w * L)
     return min(m / η, contact)
 end
-
-"""
-$(TYPEDSIGNATURES)
-
-Return the nominal radius of the circle about the axis of a cable around its metal \\[m\\]: the outer radius of its
-[`electrode`](@ref) for the `quantity`, or the circle around those of its members where it has none of its own.
-"""
-function reach(quantity::Type, cable::CableData)
-    (; tubes, members) = cable
-    l = electrode(quantity, cable)
-    l === nothing || return nominal(r_ex(tubes[l].shape))
-    axis = centroid(cable)
-    return maximum(
-        member -> nominal(abs(centroid(member) - axis)) + reach(quantity, member), members)
+function orders(a, d, ρ)
+    m = log(1000ρ)
+    return m <= 0 ? zero(m) : m / abs(log(d / abs(a)))
 end
 
 """
@@ -336,29 +421,37 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Return the sources of a member with the parts `w` of its outline, from those `inside` it. Of the matrix `Λ` of the cable, the
-`places` are the rows of these parts, and the last of them is that of the evenly spread source.
-
-The method changes the sources on the parts to the evenly spread one, which has the share ``w_i / \\sum w`` on each part, and to those
-that a part has in excess of its share. The Green's function between them goes into `outline`, and `Λ` keeps that of the evenly spread
-source alone. The layers around the conductor, of the term ``L = \\sum \\ln(r_\\mathrm{ex} / r_\\mathrm{in})``, are no part of the
-filler, and ``L / w_i`` is subtracted for each part.
+Change a symmetric matrix `A` between the parts of an outline, in the rows and columns `places`, to the evenly spread source and those
+that move on the outline. The evenly spread source has the share ``w_i / \\sum w`` on each part, and takes the first of the `places`. The others
+are a unit source on a part and its opposite spread evenly.
 """
-function spread!(Λ::Matrix{T}, places::Vector{Int}, w::Vector{T}, L::T, inside) where {T <: Real}
-    even, moved = last(places), places[1:(end - 1)]
-    for (l, part) in zip(places, w)
-        Λ[l, l] -= L / part
+function spread!(A::AbstractMatrix, places::AbstractVector{Int}, w::Vector)
+    whole, even = sum(w), first(places)
+    for c in axes(A, 2)
+        mean = sum(l -> w[l] * A[places[l], c], eachindex(w)) / whole
+        for place in places
+            A[place, c] -= mean
+        end
+        A[even, c] = mean
     end
-    for A in (Λ, transpose(Λ))
-        mean = transpose(w) * A[places, :] ./ sum(w)
-        A[moved, :] .-= mean
-        A[even, :] = mean
+    for r in axes(A, 1)
+        mean = sum(l -> w[l] * A[r, places[l]], eachindex(w)) / whole
+        for place in places
+            A[r, place] -= mean
+        end
+        A[r, even] = mean
     end
-    own = [even; moved]
-    outline = Λ[own, own]
-    Λ[own, own] .= zero(T)
-    Λ[even, even] = first(outline)
-    return Base.typename(typeof(inside)).wrapper(inside, w, outline)
+    return A
+end
+
+# Take the Green's function between the parts of one outline out of the matrix `Λ` of the cable. The evenly spread source of the
+# member keeps its entry.
+function outline!(Λ::Matrix, places::Vector{Int}, w::Vector)
+    spread!(Λ, places, w)
+    own = Λ[places, places]
+    Λ[places, places] .= 0
+    Λ[first(places), first(places)] = first(own)
+    return own
 end
 
 # The orders of the bore do not act on one another. The closed form for sectors has the sources that they move on the sectors in
@@ -366,10 +459,10 @@ end
 eliminated((; Λ, rows)::Union{SurfaceCurrent, BoundaryCharge}) = !isempty(last(rows)) && iszero(Λ[end, end])
 
 # The rows and the columns of the matrix in which each filler of the cables is solved. Where the orders of the bore do not act
-# on one another, `evaluate!` eliminates them, and they have columns only.
+# on one another, `evaluate!` eliminates them, and they have columns only. The impedance of the metal in an outline takes two more matrices.
 function unknowns(source::Union{SurfaceCurrent, BoundaryCharge})
-    (; rows, w, members) = source
-    outline = length(w), length(w)
+    (; rows, own, members) = source
+    outline = size(own) .* (1, source isa SurfaceCurrent ? 3 : 1)
     isempty(rows) && return outline
     bore = last(rows)
     filler = last(bore) - (eliminated(source) ? length(bore) : 0), last(bore)
@@ -578,7 +671,7 @@ function evaluate!(M::AbstractMatrix, source::Union{SurfaceCurrent, BoundaryChar
             end
             @views M[own, j] .+= z * mean
             # A round conductor without members has its evenly spread source alone.
-            isempty(target.members) && isempty(inside.w) && continue
+            isempty(target.members) && isempty(inside.own) && continue
             for (m, row) in enumerate(rows[β])
                 x = complex(Λ₀[row, κ])
                 for l in 1:U
@@ -602,26 +695,28 @@ end
 $(TYPEDSIGNATURES)
 
 Compute what a cable with an outline that is no circle shows around it, into `R` and `S` of the `source`, and add to `M` the
-term of its own moved sources.
+terms of the cable inside its outline and those in series with its sources.
 
 The parts of the outline are at one potential. With the matrix ``\\mathbf B`` of their potentials over the constant ``z`` of the medium
 `around` the cable, the evenly spread source 0 and the moved ones ``m`` give
 
 ```math
 \\mathbf R = -\\mathbf B_{mm}^{-1}, \\qquad \\mathbf S = \\mathbf R\\, \\mathbf B_{m0}, \\qquad
-M \\leftarrow M + z \\left( D_{00} / z + \\mathbf B_{0m} \\mathbf S \\right) .
+M \\leftarrow M + D_{00} + z\\, \\mathbf B_{0m} \\mathbf S .
 ```
 
-``\\mathbf B`` is the sum of the Green's function `outline` and of ``\\mathbf D / z``, the terms in [`series!`](@ref) with each part.
+``\\mathbf B`` is the sum of the Green's function `own` and of ``\\mathbf D / z``, the terms of [`series!`](@ref) with each part.
 """
 function evaluate!(M::AbstractMatrix, source::Union{SurfaceCurrent, BoundaryCharge},
         formulas::Tuple, cable::CableData, around::Complex, state)
-    (; outline, R, S) = source
+    (; w, own, R, S) = source
     (; matrix, pivots) = state.buffers.filler
-    n = length(source.w)
+    n = length(w)
     B = view(matrix, 1:n, 1:n)
-    series!(B, source, formulas, cable, state)
-    B .= B ./ around .+ outline
+    series!(B, M, source, formulas, cable, around, state)
+    spread!(B, 1:n, w)
+    M .+= B[1, 1]
+    B .= B ./ around .+ own
     moved = 2:n
     @views S .= .-B[moved, 1]
     fill!(R, 0)
@@ -632,12 +727,11 @@ function evaluate!(M::AbstractMatrix, source::Union{SurfaceCurrent, BoundaryChar
     ldiv!(factor, S)
     ldiv!(factor, R)
     for j in axes(M, 2)
-        # `Λ` has the potential of the evenly spread source, and `M` that of its layers.
-        own = B[1, 1] - outline[1, 1]
+        mean = zero(around)
         for l in moved
-            own += B[1, l] * S[l - 1, j]
+            mean += B[1, l] * S[l - 1, j]
         end
-        @views M[:, j] .+= around * own
+        @views M[:, j] .+= around * mean
     end
     return M
 end

@@ -18,10 +18,9 @@ using ..Commons: AbstractFormulation, AbstractBackend, FormulationOptions,
                  ComputationOptions
 using ..Materials: Material, resistivity
 using ..Earth: EarthLayer, EarthModel
-using ..BaseGeometry: Placement, far, centroid
-import ..DataModel: equivalent_tubular
+using ..BaseGeometry: Placement, Segment, far, centroid, parallel, perimeter
 using ..DataModel: AbstractShape, CableSystem, Solid, Circular, Tubular, SectorShaped,
-                   PerforatedShape, CableData,
+                   PerforatedShape, CableData, segments,
                    CONDUCTOR, regions, terminals, boundary, r_in, r_ex,
                    solenoid_correction,
                    magnetic, hasconductor
@@ -30,7 +29,7 @@ using IntervalSets: ClosedInterval, Interval, OpenInterval
 using LinearAlgebra: BlasFloat, BlasInt, Diagonal, Eigen, I, LAPACK, LU,
                      SingularException, checksquare, dot, eigen,
                      ldiv!, lu!, mul!, norm
-using QuadGK: Segment, alloc_segbuf, quadgk
+using QuadGK: QuadGK, alloc_segbuf, quadgk
 using SpecialFunctions: besselix, besseljx, digamma
 
 export ε₀, μ₀

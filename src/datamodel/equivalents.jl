@@ -30,6 +30,30 @@ function equivalent_tubular(S::AbstractShape{T}) where {T}
     return iszero(nominal(r_i)) ? Circular{T}(r_e, at) : Tubular{T}(r_i, r_e, at)
 end
 
+"""
+$(TYPEDSIGNATURES)
+
+Return the `outline` of a cross-section as about `n` straight segments, counterclockwise. The coaxial formulation computes
+the current and the charge on them for a conductor that is no circle.
+
+Each curve of the outline has a number of segments in proportion to its length, and at least two. They are shorter toward the ends of
+the curve, because the current and the charge are densest at a corner. The segments of an arc enclose the same area as the arc.
+"""
+function segments(outline::AbstractShape{T}, n::Int = 32) where {T <: Real}
+    curves = first(Contour(outline).paths)
+    l = perimeter(outline)
+    return mapreduce(vcat, curves; init = Segment{T}[]) do curve
+        m = max(2, round(Int, nominal(n * perimeter(curve) / l)))
+        t = T[(1 - cospi(T(j) / m)) / 2 for j in 0:m]
+        return map(view(t, 1:m), view(t, 2:(m + 1))) do t₁, t₂
+            p, q = curve(t₁), curve(t₂)
+            # The mean height of an arc over its chord is 2/3 of the largest.
+            δ = 2 * (curve((t₁ + t₂) / 2) - (p + q) / 2) / 3
+            return Segment{T}(p + δ, q + δ)
+        end
+    end
+end
+
 # The cross-section of the part of a terminal around the regions `inside`: that of its one
 # region, or its outline without that of the region inside it. Between two circles about one
 # center it is an annulus.

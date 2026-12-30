@@ -9,6 +9,10 @@ each flat side has that of a neighbor beside it, within 30° of parallel. The cl
 as that between two planes. Each electrode lies apart from the bore and from those of its neighbors, because the
 capacitance between metals in contact has no limit. The sides have no rounded corners.
 
+No layer around an electrode has a higher permittivity than the filler. The layers are in series with each side and each back as a whole.
+With the higher permittivity, the field at the corners starts from the surface of the insulation, and the capacitances of cores in PVC with air
+between them would be 8 % too large.
+
 # Returns
 
 - `next`: number of the counterclockwise neighbor of each sector.
@@ -20,7 +24,7 @@ capacitance between metals in contact has no limit. The sides have no rounded co
 function gaps(filler::PerforatedShape{T, Circular{T}, SectorShaped{T}},
         cable::CableData{T}) where {T <: Real}
     all(cable.members) do core
-        isempty(core.members) &&
+        isempty(core.members) && iszero(nominal(displacement(core, first(cable.tubes).material))) &&
             all(view(core.regions,
                 electrode(BoundaryCharge, core):length(core.regions))) do region
                 outline = boundary(region.shape)
@@ -130,9 +134,8 @@ function BoundaryCharge(filler::PerforatedShape{T, Circular{T}, SectorShaped{T}}
     (; members) = cable
     # A screen around the filler is at one potential, and the bore has no orders. Elsewhere the farthest back determines
     # their number, as the image of its charge.
-    screened = length(cable.tubes) > 1 && ends(BoundaryCharge, cable.tubes[2].material)
     images = ceil(Int, log(1.0e6) / 2log(nominal(filler.outer.r / sides.back)))
-    Nb = screened ? 0 : max(N, order === () ? images : order)
+    Nb = screened(BoundaryCharge, cable) ? 0 : max(N, order === () ? images : order)
     metals, c, P = filler.holes, filler.outer.r, length(members)
     φ = T[metal.at.φ for metal in metals]
     z = Complex{T}[metal.at(0) - filler.outer.at(0) for metal in metals]
@@ -193,15 +196,11 @@ function BoundaryCharge(filler::PerforatedShape{T, Circular{T}, SectorShaped{T}}
     matrix[parts, bore] = transpose(matrix[bore, parts])
     matrix[bore, bore] = s * matrix[parts, bore] + Diagonal((n .- e) ./ 2n .^ 2)
     rows = [[(2k - 1):2k for k in 1:P]; [(2P + 1):(2P + 2Nb)]]
-    inside = map(enumerate(members)) do (k, core)
-        # The layers around the electrode have the thickness `t`. The angle of the back is that of its charge to the bore.
-        t = boundary(last(core.regions).shape).ro - metals[k].ro
-        lengths = [plate[1, k], plate[2, k], H[k] * sum(view(C, k, parts)) * (r[k] + t / 2)]
-        L = sum(tube -> log(r_ex(tube.shape) / r_in(tube.shape)),
-            view(core.tubes, (electrode(BoundaryCharge, core) + 1):length(core.tubes)); init = zero(T))
-        circumference = iszero(nominal(t)) ? sum(lengths) : 2T(π) * t / L
-        spread!(matrix, [side(1, k), side(2, k), k], lengths ./ circumference, L,
-            BoundaryCharge(core, order, 0))
+    sources = map(enumerate(members)) do (k, core)
+        # The angle of the back is that of its charge to the bore, at the middle of the layers around the electrode.
+        t = r_ex(last(core.tubes).shape) - r_ex(core.tubes[electrode(BoundaryCharge, core)].shape)
+        lengths = [H[k] * sum(view(C, k, parts)) * (r[k] + t / 2), plate[1, k], plate[2, k]]
+        return BoundaryCharge(matrix, [k, side(1, k), side(2, k)], lengths, core, first(cable.tubes).material, order)
     end
-    return BoundaryCharge(matrix, rows, inside, cable, N)
+    return BoundaryCharge(matrix, rows, sources, cable, N)
 end

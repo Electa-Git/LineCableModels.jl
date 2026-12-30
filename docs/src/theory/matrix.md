@@ -195,9 +195,35 @@ the images decreases with ``k``. The function [`orders`](@ref LineCableModels.En
 condition for each pair of surfaces of different members, and of a member and the bore. The option `order`
 of the formulas replaces the numbers that it returns.
 
-A conductor whose outline is not a circle is represented by an equivalent circle, with the current
-or the charge on the axis. The capacitances of sector-shaped cores in a round enclosure are obtained in closed
-form [Dickinson1997](@cite).
+The outline of a flat bar or of a sector-shaped core is not a circle. Its current and its charge are
+computed on straight segments of the outline, with a uniform density on each. The function
+[`segments`](@ref LineCableModels.DataModel.segments) returns them, with the shortest ones at the corners,
+where the density is highest. The coefficient between two segments is the mean of the same Green's function
+over both, which has a closed form. All the segments of a conductor are at one potential, and the solution
+satisfies
+
+```math
+\left( z \boldsymbol\Lambda + \mathbf D \right) \mathbf q = \mathbf v, \qquad
+\sum_i q_i = Q,
+```
+
+where ``\mathbf q`` is the vector of the currents or the charges of the segments; ``z`` is the constant of the
+medium between the conductors; ``\boldsymbol\Lambda`` is the matrix of the Green's function; ``\mathbf v`` has one
+value for all the segments of a conductor; and ``Q`` is the total current or charge of a conductor. For the
+charges, ``\mathbf D`` contains the potential coefficients of the insulation of each conductor. For the currents,
+it is the impedance of the metal between the segments, which is derived from the Green's function of the metal
+in [Conductors](conductors.md). In a circle beside these segments, the number of orders is
+
+```math
+N = \frac{\ln (100\, \rho)}{2 \left| \ln (d / a) \right|},
+```
+
+where ``a`` is the radius of the circle and ``d`` is the distance from its axis to the nearest segment.
+
+The capacitances of sector-shaped cores side by side in a round enclosure are obtained in closed
+form [Dickinson1997](@cite). In the impedances, a conductor of another outline that has a bore is represented by
+an equivalent circle, with the current on the axis. An enclosure that is not round is represented by an
+equivalent circle in both matrices.
 
 Dielectrics of one relative permeability are one medium for the magnetic field. For the
 impedances, the cores of a cable without metal are then members of the pipe or of the sheath
@@ -218,7 +244,12 @@ BoundaryCharge(filler::PerforatedShape{T, Circular{T}, SectorShaped{T}}, cable::
 Λ(target::Circular, source::Circular, bore::Circular)
 Λ(n::Int, target::Circular, source::Circular, bore::Circular)
 Λ(n::Int, target::Circular, m::Int, source::Circular, bore::Circular)
-Λ(circles::Vector{Circular{T}}, bore::Circular{T}, N::Vector{Int}) where {T <: Real}
+Λ(target::Segment, source::Segment, bore::Circular)
+Λ(shapes::Vector, bore::Circular{T}, N::Vector{Int}) where {T <: Real}
+primitive
+LineCableModels.DataModel.segments
+displacement
+spread!
 evaluate!(M::AbstractMatrix, source::Union{SurfaceCurrent, BoundaryCharge}, formulas::Tuple, cable::CableData, z::Complex, around::Complex, state)
 evaluate!(M::AbstractMatrix, source::Union{SurfaceCurrent, BoundaryCharge}, formulas::Tuple, cable::CableData, around::Complex, state)
 series!
@@ -231,11 +262,9 @@ loaded
 orders
 surfaces
 reflection
-between
 ends
-constant
+screened
 electrode
-reach
 outlines
 ```
 

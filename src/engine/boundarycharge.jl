@@ -9,11 +9,10 @@ charge that the other conductors move from one place of the outline to another. 
 zero. This type contains the moved charge of the members of a cable:
 
 - On a circle it follows the cosine and the sine of each harmonic order.
-- On another outline it lies on the parts `w` of the outline, each with the charge that it has in excess of its share.
+- On another outline it lies on parts of the outline, each with the charge that it has in excess of its share.
 
 `BoundaryCharge(cable, order, N)` allocates it for the data of a cable. `order` is the option of the shunt formula, and `N` the
-number of orders of the field around the cable. The shapes of the outlines from [`outlines`](@ref) select the method that
-computes `Λ`. A cable without members has no moved charge inside it.
+number of orders of the field around the cable. A cable without members has no moved charge inside it.
 
 `R` and `S` are the whole effect of the cable on the field around it. The electric field ends on metal, so a cable under a screen shows only the
 screen.
@@ -40,7 +39,7 @@ struct BoundaryCharge{T <: Real}
     """
     w::Vector{T}
     "Green's function between the evenly spread charge of the outline and those moved on it. It is empty for a circle."
-    outline::Matrix{T}
+    own::Matrix{T}
     "Moved charge on the outline of the cable for a unit field that reaches it, over the constant of the medium around it."
     R::Matrix{Complex{T}}
     "Moved charge on the outline of the cable for a unit charge of each conductor."
@@ -55,89 +54,84 @@ function BoundaryCharge(cable::CableData{T}, order, N::Int = 0) where {T <: Real
     return BoundaryCharge(outlines(BoundaryCharge, cable), cable, order, N)::BoundaryCharge{T}
 end
 
-function BoundaryCharge(filler::PerforatedShape{T}, cable::CableData{T}, order, N::Int) where {T <:
-                                                                                               Real}
-    circles = equivalent_tubular(BoundaryCharge, filler, cable)
-    counts = orders(BoundaryCharge, filler, circles, cable, order, N)
-    matrix, rows = Λ(circles.holes, circles.outer, counts)
-    members = [BoundaryCharge(member, order, k) for (member, k) in zip(cable.members, counts)]
-    return BoundaryCharge(matrix, rows, members, cable, N)
+# The charge of a cable with a circle, or without members.
+function BoundaryCharge(Λ::Matrix{T}, rows, charges, R, S, members) where {T <: Real}
+    return BoundaryCharge{T}(Λ, rows, charges, T[], zeros(T, 0, 0), R, S, members)
 end
 
-sources((; charges)::BoundaryCharge) = charges
+# The charge of a `cable` on parts of its outline of the given `lengths`, in the `places` of the matrix `Λ` of the `filler`.
+function BoundaryCharge(Λ::Matrix{T}, places::Vector{Int}, lengths::Vector{T},
+        cable::CableData{T}, filler::Material, order) where {T <: Real}
+    k = electrode(BoundaryCharge, cable)
+    inner, outer = r_ex(cable.tubes[k].shape), r_ex(last(cable.tubes).shape)
+    t, L = outer - inner, log(outer / inner)
+    bare = iszero(nominal(t))
+    w = lengths ./ (2T(π) * (bare ? inner : t / L))
+    # The layers outside the charge are no filler, and `series!` has their terms.
+    if !bare
+        rest = L * (1 - displacement(cable, filler) / t)
+        for (place, part) in zip(places, w)
+            Λ[place, place] -= rest / part
+        end
+    end
+    inside, n = BoundaryCharge(cable, order, 0), length(w) - 1
+    return BoundaryCharge{T}(inside.Λ, inside.rows, inside.charges, w, outline!(Λ, places, w),
+        zeros(Complex{T}, n, n), zeros(Complex{T}, n, length(cable)), inside.members)
+end
+function BoundaryCharge(Λ::Matrix{T}, places::Vector{Int}, outline::Vector{Segment{T}},
+        cable::CableData{T}, filler::Material, order, ::IdDict) where {T <: Real}
+    return BoundaryCharge(Λ, places, T[perimeter(segment) for segment in outline], cable, filler, order)
+end
 
 """
 $(TYPEDSIGNATURES)
 
-Write into `D` the potential coefficients of the layers in series with the charges on an outline, in \\[m/F\\]. A layer has the potential
-``P / w_i`` under a unit charge on the part ``i``, with the term ``P`` of its equivalent tube and the length ``w_i`` of the part over the
-circumference of that tube. The first row and column are those of the evenly spread charge, in excess of the term ``P``, which
-`assemble!` adds. The layers do not couple it to the moved charges. Between two of these they have
-
-```math
-D_{00} = P \\left( \\frac{1}{W} - 1 \\right), \\qquad
-D_{ij} = P \\left( \\frac{\\delta_{ij}}{w_i} - \\frac{1}{W} \\right), \\qquad W = \\sum_i w_i .
-```
+Return the distance \\[m\\] from the [`electrode`](@ref) of a `member` to its charge, in the material `filler`: the sum of
+``t (1 - \\varepsilon_f / \\varepsilon)`` over the layers of the thickness ``t`` whose permittivity ``\\varepsilon`` is above that of the filler, ``\\varepsilon_f``.
 """
-function series!(D::AbstractMatrix, charge::BoundaryCharge, (shunt,)::Tuple,
-        cable::CableData, state)
+function displacement(member::CableData{T}, filler::Material) where {T <: Real}
+    (; tubes) = member
+    layers = view(tubes, (electrode(BoundaryCharge, member) + 1):length(tubes))
+    return sum(layers; init = zero(T)) do (; shape, material)
+        return (r_ex(shape) - r_in(shape)) *
+               max(zero(T), 1 - filler.electric.εᵣ / material.electric.εᵣ)
+    end
+end
+
+function primitive(::Type{BoundaryCharge}, outline::AbstractShape{T}, member::CableData{T},
+        filler::Material) where {T <: Real}
+    round = outline isa Circular || electrode(BoundaryCharge, member) === nothing
+    round && return invoke(primitive,
+        Tuple{Type, AbstractShape{T}, CableData{T}, Material}, BoundaryCharge, outline, member, filler)
+    δ = displacement(member, filler)
+    return segments(iszero(nominal(δ)) ? outline : parallel(outline, δ))
+end
+
+sources((; charges)::BoundaryCharge) = charges
+
+function series!(D::AbstractMatrix, M::AbstractMatrix, charge::BoundaryCharge, (shunt,)::Tuple,
+        cable::CableData, ::Complex, state)
     (; regions, tubes) = cable
+    k = electrode(BoundaryCharge, cable)
+    assemble!(M, (shunt,), cable, 1:k, state)
     P = zero(eltype(D))
-    for l in (electrode(BoundaryCharge, cable) + 1):length(tubes)
+    for l in (k + 1):length(tubes)
         P += shunt(regions[l], tubes[l], state)
     end
-    (; w) = charge
-    even = P / sum(w)
     fill!(D, zero(P))
-    D[1, 1] = even - P
-    moved = 2:size(D, 1)
-    for j in moved, i in moved
-
-        D[i, j] = i == j ? P / w[i - 1] - even : -even
+    for (i, w) in pairs(charge.w)
+        D[i, i] = P / w
     end
     return D
 end
 
 ends(::Type{BoundaryCharge}, ::Material) = true
 ends(::Type{BoundaryCharge}, ::Material{<:Real, :insulator}) = false
-constant(::Type{BoundaryCharge}, material::Material) = material.electric.εᵣ
 computed(::Type{BoundaryCharge}) = "potential coefficients", :shunt
-
-function equivalent_tubular(::Type{BoundaryCharge}, outline::Circular{T}, k::Int,
-        filler::PerforatedShape{T}, cable::CableData{T}) where {T <: Real}
-    return equivalent_tubular(SurfaceCurrent, outline, k, filler, cable)
+function reflection(::Type{BoundaryCharge}, inside::Material, outside::Material)
+    ε, ε′ = nominal(inside.electric.εᵣ), nominal(outside.electric.εᵣ)
+    return ends(BoundaryCharge, inside) || ends(BoundaryCharge, outside) ? one(ε) : abs(ε - ε′) / (ε + ε′)
 end
-
-"""
-$(TYPEDSIGNATURES)
-
-For the charges, the circle of a member that is not round is smaller than that of the proximity effect where the
-metal in it would cross other metal or the bore. It is smaller by the factor at which they touch. The potential of
-a charge at the distance of another conductor is then below that on its own conductor, as it is between
-the outlines.
-
-# Errors
-
-- Throws `ArgumentError` when the axis of the member lies in another conductor, as that of a half shell around a core.
-"""
-function equivalent_tubular(::Type{BoundaryCharge}, outline::AbstractShape{T}, k::Int,
-        filler::PerforatedShape{T}, cable::CableData{T}) where {T <: Real}
-    (; id, tubes, members) = cable
-    circle = equivalent_tubular(SurfaceCurrent, outline, k, filler, cable)
-    # The radii are those of the metal. With those of a semicon around it, the circles would be smaller, and the
-    # capacitances of screened sector cores farther below those of their outlines.
-    bore, axis, a = first(tubes).shape, circle.at(0), reach(SurfaceCurrent, members[k])
-    room = filler.outer isa Circular ? nominal(r_ex(bore) - abs(axis - bore.at(0))) / a :
-           one(a)
-    for (j, member) in enumerate(members)
-        j == k && continue
-        δ, b = nominal(abs(centroid(member) - axis)), reach(SurfaceCurrent, member)
-        beside = filler.holes[j] isa Circular ? (δ - b) / a : δ / (a + b)
-        if beside <= 0
-            shell, core = (join(outermost([members[l]]), ", ") for l in (k, j))
-            throw(ArgumentError("the conductor $shell of the cable $id lies around $core, and the coaxial formulation has no circle for it; declare the metal around $core as one terminal with a round outline, or compute the cable with the formulation FEM"))
-        end
-        room = min(room, beside)
-    end
-    return Circular{T}(min(room, one(room)) * circle.r, circle.at)
+function screened(::Type{BoundaryCharge}, (; tubes)::CableData)
+    return length(tubes) > 1 && ends(BoundaryCharge, tubes[2].material)
 end

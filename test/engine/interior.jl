@@ -281,21 +281,19 @@ end
         end
     end
 
-    # Three sectors of 120° in a round neutral. In `Z` the current of each is on its axis, and the neutral has
-    # the harmonics of the three. The loop of two cores has 247.2 nH/m at 1 kHz in the finite element
-    # solution. With the neutral at order 0, it has 45 % more. In `Y`, the finite elements have the 30 wires of
-    # the neutral, and the model a tube.
+    # Three sectors of 120° in a round neutral. The loop of two cores has 247.2 nH/m at 1 kHz in the finite element
+    # solution. With a circle in the place of each core it had 4 % more, and with the neutral at order 0 it has 27 % more.
+    # In `Y`, the finite elements have the 30 wires of the neutral, and the model a tube.
     @testset "the sector cable has the images of its cores in the neutral" begin
         problem = Dict(REFERENCES)["three_insulated_sectors"]
         problem = LineParametersProblem(problem.system, problem.earth; frequencies = [1.0e3])
         at(order) = compute(
             problem, CoaxialFormulation(internal_impedance = :schelkunoff1934 => (; order)))
         loop(result) = 1e9 * imag(looped(result.Z[:, :, 1], 2, 1:1)[1, 1]) / (2π * 1.0e3)
-        warned = circles("impedances", ":a, :b, :c\$")
-        default = @test_logs warned compute(problem, CoaxialFormulation())
-        @test loop(default) ≈ 247.2 rtol = 0.05
-        @test loop(@test_logs warned at(0)) > 350
-        @test (@test_logs warned at(20)).Z ≈ default.Z rtol = 1.0e-6
+        default = @test_logs compute(problem, CoaxialFormulation())
+        @test loop(default) ≈ 247.2 rtol = 0.01
+        @test loop(at(0)) > 300
+        @test at(20).Z ≈ default.Z rtol = 1.0e-6
         C = 1e12 .* imag.(default.Y[:, :, 1]) ./ (2π * 1.0e3)
         for ((i, j), fem, bound) in (
             ((1, 1), 1096.2, 0.03), ((1, 2), -308.7, 0.02), ((1, 4), -475.7, 0.09))
@@ -324,9 +322,7 @@ end
                 φ = deg2rad(sum(spans[1:k]) - (spans[k] + spans[1]) / 2)
                 insulated(names[k], sector(spans[k]), Placement(x, 0.0, φ); around)
             end
-        # The impedances have circles in the place of the cores, and the closed form has the outlines.
-        function capacitances(parts, bore, filler, conductors; order = (),
-                warned = (circles("impedances"),))
+        function capacitances(parts, bore, filler, conductors; order = (), warned = ())
             room = Enclosure(:filler, bore, filler, parts)
             wall = Terminal(:screen, Solid(:screen, offset(room, 1.0e-3), copper))
             design = build(CableDesign, "sectors", room, wall,
@@ -381,7 +377,7 @@ end
             wall = Terminal(:screen, Solid(:screen, offset(around, 1.0e-3), copper))
             layers = build(CableDesign, "layers", cable, around, wall,
                 Solid(:coating, offset(wall, 2.0e-3), polymer))
-            result = @test_logs circles("impedances") interior_result(
+            result = @test_logs interior_result(
                 [layers], [Placement(0, -1)],
                 [[name => k for (k, name) in enumerate([names; :screen])]];
                 shunt = :series => NamedTuple())
@@ -416,20 +412,19 @@ end
         end
 
         # A wire between the backs is no sector, a sector without a neighbor has no flat gap, and a flat bar is no
-        # sector. The charges are then on the axes of circles, with a warning. The circles of the bars cross. With
-        # their own radii, the matrix of the bars has a negative eigenvalue, and no passive cable has one.
-        @testset "conductors to which the closed form does not apply have circles and a warning" begin
+        # sector. The charges are then on the segments of the outlines, and the references in pF/m have them too. With
+        # circles in the place of the bars, the matrix had a negative eigenvalue.
+        @testset "conductors to which the closed form does not apply have their outlines" begin
             bars = [insulated(name, Rectangular(6.0e-3, 1.0e-3), Placement(0.0, y); t = 0.3e-3)
                     for (name, y) in ((:a, 0.9e-3), (:b, -0.9e-3))]
             pilot = insulated(:d, Circular(0.5e-3),
                 Placement(17.0e-3 * cosd(60), 17.0e-3 * sind(60)); t = 0.5e-3)
-            for (parts, bore, conductors, replaced) in (
-                ([bundle((120.0, 120.0, 120.0)); pilot], 18.5e-3, names, ":a, :b, :c"),
-                (bundle(quarters)[1:3], 15.8e-3, names[1:3], ":a, :b, :c"),
-                (bars, 5.0e-3, names[1:2], ":a, :b"))
-                C = capacitances(parts, Circular(bore), pvc, conductors;
-                    warned = (circles("impedances", "$replaced\$"),
-                        circles("potential coefficients", "$replaced\$")))
+            for (parts, bore, conductors, row) in (
+                ([bundle((120.0, 120.0, 120.0)); pilot], 18.5e-3, names, [990.8, -275.9, -279.5, -28.5]),
+                (bundle(quarters)[1:3], 15.8e-3, names[1:3], [960.9, -252.3, -56.0]),
+                (bars, 5.0e-3, names[1:2], [918.8, -580.4]))
+                C = capacitances(parts, Circular(bore), pvc, conductors)
+                @test C[1, :] ≈ row rtol = 0.005
                 @test minimum(eigvals(Symmetric(C))) > 0
             end
         end
@@ -451,10 +446,11 @@ end
                 end
             conductors = [:a, :a_screen, :b, :b_screen, :c, :c_screen]
             C = capacitances(cable(0.0), Circular(17.6e-3), paper, conductors;
-                warned = (circles("impedances"), circles("potential coefficients")))
+                warned = (circles("impedances"),))
             @test C[1, 1] ≈ 456.5 rtol = 0.02
             @test abs(C[1, 3]) < 1.0e-6
-            near() = capacitances(cable(0.3e-3), Circular(17.62e-3), paper, conductors)
+            near() = capacitances(cable(0.3e-3), Circular(17.62e-3), paper, conductors;
+                warned = (circles("impedances"),))
             @test near()[1, 1] ≈ 456.5 rtol = 0.02
             @test (@allocated near()) < 2^28
         end
@@ -509,20 +505,45 @@ end
         @test given.Y ≈ default.Y rtol = 1.0e-5
     end
 
-    # A core with two half shells around it. The axis of a shell lies in the core, and its circle has no room there.
-    # The computation stopped with "log was called with a negative real argument".
-    @testset "a conductor around another is refused by name" begin
+    # A core with two half shells around it, in pF/m by charges on the outlines. The axis of a shell lies in the core, where a
+    # circle has no room. The computation stopped with "log was called with a negative real argument".
+    @testset "two half shells around a core compute" begin
+        xlpe, pvc = Material(:insulator, Inf, 2.4), Material(:insulator, Inf, 5.0)
         metal = Terminal(:core, Solid(:core, Circular(4.0e-3), copper))
         shells = map(((:n, 0.0), (:e, π))) do (name, φ)
             shape = LineCableModels.SectorShaped(
                 5.2e-3, 6.2e-3, deg2rad(170.0), 0, 0, Placement(0, 0))
             resolve(Placement(0, 0, φ), Group(Terminal(name, Solid(name, shape, copper))))
         end
-        room = Enclosure(:filler, Circular(6.3e-3), polymer,
-            [Group(metal, Solid(:insulation, offset(metal, 1.0e-3), polymer)); shells...])
-        design = build(CableDesign, "split", room, Solid(:jacket, offset(room, 1.5e-3), polymer))
-        @test_logs circles("impedances", ":n, :e\$") @test_throws "the conductor :n of the cable split lies around :core" interior_result(
+        room = Enclosure(:filler, Circular(6.3e-3), pvc,
+            [Group(metal, Solid(:insulation, offset(metal, 1.0e-3), xlpe)); shells...])
+        design = build(CableDesign, "split", room, Solid(:jacket, offset(room, 1.5e-3), pvc))
+        result = @test_logs interior_result(
             [design], [Placement(0, -1)], [[:core => 1, :n => 2, :e => 3]]; order = ())
+        C = capacitance(result, 1:3)
+        @test C[1, 1:2] ≈ [550.0, -274.9] rtol = 0.002
+        @test C[2, 3] ≈ -125.7 rtol = 0.01
+    end
+
+    # Two bars of 10 by 2 mm, 2.2 mm apart, against the current resolved in their sections. With circles in their place
+    # the loop had 179.1 nH/m at every frequency. Below 50 Hz the current is uniform, and the loop has one inductance.
+    # With `K₀` alone as the Green's function of the metal, it has -75 nH/m at 10 mHz.
+    @testset "two bars have the impedance of their sections" begin
+        bars = map(((:a, 2.1e-3), (:b, -2.1e-3))) do (name, y)
+            Terminal(name, Solid(name, Rectangular(10.0e-3, 2.0e-3, Placement(0.0, y, 0.0)), copper))
+        end
+        room = Enclosure(:room, Circular(9.0e-3), air, collect(bars))
+        system = build(CableSystem, [build(CableDesign, "bars", room)], [Placement(0, -1)];
+            connections = [[:a => 1, :b => 2]], id = "bars", line_length = 1.0)
+        frequencies = [0.01, 50.0, 1.0e3, 1.0e6]
+        result = @test_logs compute(
+            LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0); frequencies),
+            CoaxialFormulation())
+        for (k, R, L) in ((1, 1.7241e-3, 284.2), (2, 1.7243e-3, 284.2), (3, 1.786e-3, 282.0), (4, 35.32e-3, 198.0))
+            Z = looped(result.Z[:, :, k], 2, 1:1)[1, 1]
+            @test real(Z) ≈ R rtol = 0.03
+            @test 1e9 * imag(Z) / (2π * frequencies[k]) ≈ L rtol = 0.01
+        end
     end
 
     # Three round cores under a foil, with a bare drain wire on the foil. The wire and the foil are
@@ -638,10 +659,9 @@ end
         end
     end
 
-    # Construction 10: sector cores with no conductor around them. The impedances between two cores are
-    # those of the distance between their axes to the outer radius of the cable, because no layer reflects the
-    # magnetic field.
-    @testset "the impedances of sector cores without metal have the terms of their axes" begin
+    # Construction 10: sector cores with no conductor around them. No layer reflects the magnetic field, and the loop of
+    # two cores is that of the current resolved in their sections, in mΩ/m and nH/m.
+    @testset "the impedances of sector cores without metal are those of their sections" begin
         sector = LineCableModels.SectorShaped(
             0, 10.0e-3, 2π / 3, 1.0e-3 / sin(π / 3), 1.5e-3, Placement(0, 0))
         c = real(LineCableModels.centroid(sector))
@@ -655,13 +675,14 @@ end
             end)
         design = build(CableDesign, "three_sector_cores",
             Group(room, Solid(:jacket, offset(room, 3.0e-3), polymer)))
-        result = @test_logs circles("impedances") interior_result(
+        result = @test_logs interior_result(
             [design], [Placement(0, -1)],
             [[:phase_a => 1, :phase_b => 2, :phase_c => 3]]; order = ())
         @test size(result.trace.Zg) == (3, 3, 4)
-        for (k, f) in enumerate((50.0, 1.0e3, 1.0e5, 1.0e6))
-            Z = im * f * LineCableModels.μ₀ * log(14.0e-3 / (sqrt(3) * c))
-            @test all(z -> isapprox(z, Z; rtol = 1.0e-12), result.trace.Zin[1, 2:3, k])
+        for (k, f, R, L) in ((1, 50.0, 0.4169, 380.2), (2, 1.0e3, 0.8625, 282.2))
+            Z = looped(result.Z[:, :, k], 2, 1:1)[1, 1]
+            @test 1e3 * real(Z) ≈ R rtol = 0.01
+            @test 1e9 * imag(Z) / (2π * f) ≈ L rtol = 0.01
         end
     end
 
@@ -1122,8 +1143,7 @@ end
 
     # Three round cores of 4 mm radius and a bare flat strip under a screen. The loop of two cores has
     # 162.3 nH/m at 10 MHz in a solution by currents on the outlines, without the depth of penetration.
-    # The current and the charge of the strip alone are on its axis. Where one flat outline took the
-    # proximity effect from every core, the loop had 355 nH/m.
+    # Where one flat outline took the proximity effect from every core, the loop had 355 nH/m.
     @testset "a flat conductor leaves the harmonics of the round cores beside it" begin
         parts = map(enumerate((:a, :b, :c))) do (k, name)
             metal = Terminal(name, Solid(name, Circular(4.0e-3), copper))
@@ -1140,7 +1160,7 @@ end
                 connections = [[:a => 1, :b => 2, :c => 3, :strip => 4, :screen => 5]],
                 id = "strip", line_length = 1.0),
             homogeneous(rho = 100.0, eps_r = 10.0); frequencies = [1.0e7])
-        result = @test_logs circles("impedances", ":strip\$") circles("potential coefficients", ":strip\$") compute(
+        result = @test_logs compute(
             problem, CoaxialFormulation())
         @test 1e9 * imag(looped(result.Z[:, :, 1], 2, 1:1)[1, 1]) / (2π * 1.0e7) ≈ 162.3 rtol = 0.04
     end

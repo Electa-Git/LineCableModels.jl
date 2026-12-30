@@ -10,12 +10,11 @@ current that the other conductors move from one place of the outline to another.
 zero. This type contains the moved current of the members of a cable:
 
 - On a circle it follows the cosine and the sine of each harmonic order.
-- On another outline it lies on the parts `w` of the outline, each with the current that it has in excess of its share.
+- On another outline it lies on the segments of the outline, each with the current that it has in excess of its share.
 
 `SurfaceCurrent(cable, order, N)` allocates it for the data of a cable. `order` is the option of the internal-impedance
 formula, and `N` the
-number of orders of the field around the cable. The shapes of the outlines from [`outlines`](@ref) select the method that
-computes `Λ`. A cable without members has no moved current inside it.
+number of orders of the field around the cable. A cable without members has no moved current inside it.
 
 `R` and `S` are the whole effect of the cable on the field around it. The magnetic field passes metal by its transfer impedance. Outside a
 thin screen it has a part from the currents under the screen.
@@ -36,10 +35,22 @@ struct SurfaceCurrent{T <: Real}
     order at the bore, from the field around the cable.
     """
     currents::Matrix{Complex{T}}
-    "Part of the outline of the cable on which each current lies, with the sum 1. It is empty for a circle."
+    """
+    Segments of the outline of the cable, of which the first stands for the evenly spread current. It is empty for a cable with a
+    circle, whose field around it is that of its harmonic orders.
+    """
+    outline::Vector{Segment{T}}
+    """
+    Impedance of the metal between the segments at the present frequency \\[Ω/m\\]. The conductors of one shape and one metal in
+    a filler have one matrix.
+    """
+    D::Matrix{Complex{T}}
+    "Material of the metal, with which this conductor computes `D`. It is empty where a conductor before it does."
+    metal::Vector{Material{T, :conductor}}
+    "Length of each segment \\[m\\]."
     w::Vector{T}
-    "Green's function between the evenly spread current of the outline and those moved on it. It is empty for a circle."
-    outline::Matrix{T}
+    "Green's function between the evenly spread current of the outline and those moved on it, for the segments."
+    own::Matrix{T}
     "Moved current on the outline of the cable for a unit field that reaches it, over the constant of the medium around it."
     R::Matrix{Complex{T}}
     "Moved current on the outline of the cable for a unit current of each conductor."
@@ -54,13 +65,35 @@ function SurfaceCurrent(cable::CableData{T}, order, N::Int = 0) where {T <: Real
     return SurfaceCurrent(outlines(SurfaceCurrent, cable), cable, order, N)::SurfaceCurrent{T}
 end
 
-function SurfaceCurrent(filler::PerforatedShape{T}, cable::CableData{T}, order, N::Int) where {T <:
-                                                                                               Real}
-    circles = equivalent_tubular(SurfaceCurrent, filler, cable)
-    counts = orders(SurfaceCurrent, filler, circles, cable, order, N)
-    matrix, rows = Λ(circles.holes, circles.outer, counts)
-    members = [SurfaceCurrent(member, order, k) for (member, k) in zip(cable.members, counts)]
-    return SurfaceCurrent(matrix, rows, members, cable, N)
+# The current of a cable with a circle, or without members.
+function SurfaceCurrent(Λ::Matrix{T}, rows, currents, R, S, members) where {T <: Real}
+    return SurfaceCurrent{T}(
+        Λ, rows, currents, Segment{T}[], zeros(Complex{T}, 0, 0), Material{T, :conductor}[],
+        T[], zeros(T, 0, 0), R, S, members)
+end
+
+# The current of one solid conductor on the segments of its `outline`, in the `places` of the matrix `Λ` of the filler. `metals` has the impedances of
+# the metal of the conductors before it.
+function SurfaceCurrent(Λ::Matrix{T}, places::Vector{Int}, outline::Vector{Segment{T}},
+        cable::CableData{T}, ::Material, order, metals::IdDict) where {T <: Real}
+    # The equivalent tube has another permeability, with which it gets the inductance of the outline.
+    (; shape, material) = first(cable.regions)
+    dimensions = [getfield(shape, name) for name in fieldnames(typeof(shape)) if name !== :at]
+    section = (material, typeof(shape), dimensions...)
+    metal = haskey(metals, section) ? Material{T, :conductor}[] : Material{T, :conductor}[material]
+    w = T[perimeter(segment) for segment in outline]
+    n = length(w)
+    D = get!(() -> zeros(Complex{T}, n, n), metals, section)::Matrix{Complex{T}}
+    return SurfaceCurrent{T}(zeros(T, 0, 0), UnitRange{Int}[], zeros(Complex{T}, 0, 0), outline, D, metal, w,
+        outline!(Λ, places, w), zeros(Complex{T}, n - 1, n - 1), zeros(Complex{T}, n - 1, 1), SurfaceCurrent{T}[])
+end
+
+function primitive(::Type{SurfaceCurrent}, outline::AbstractShape{T}, member::CableData{T}, filler::Material) where {T <:
+                                                                                                                       Real}
+    (; shape, material) = first(member.regions)
+    solid = length(member) == 1 && material isa CONDUCTOR && !(shape isa PerforatedShape)
+    return solid && !(outline isa Circular) ? segments(outline) :
+           invoke(primitive, Tuple{Type, AbstractShape{T}, CableData{T}, Material}, SurfaceCurrent, outline, member, filler)
 end
 
 sources((; currents)::SurfaceCurrent) = currents
@@ -74,12 +107,29 @@ the [`BoundaryCharge`](@ref) it is a metal or a semicon, because the charge move
 ends(::Type{SurfaceCurrent}, material::Material) = material isa CONDUCTOR
 
 """
-    constant(quantity, material)
+$(TYPEDSIGNATURES)
 
-Return the constant of a `material` in the field of the `quantity`: the relative permeability for the
-[`SurfaceCurrent`](@ref), and the relative permittivity for the [`BoundaryCharge`](@ref).
+Return the part of the field that the surface between the materials `inside` and `outside` it reflects,
+
+```math
+\\rho = \\frac{\\left| \\mu_r - \\mu_r' \\right|}{\\mu_r + \\mu_r'}, \\qquad
+\\rho = \\frac{\\left| \\varepsilon_r - \\varepsilon_r' \\right|}{\\varepsilon_r + \\varepsilon_r'},
+```
+
+for the [`SurfaceCurrent`](@ref) and for the [`BoundaryCharge`](@ref). It is 1 where one of them [`ends`](@ref) the field.
 """
-constant(::Type{SurfaceCurrent}, material::Material) = material.electric.μᵣ
+function reflection(::Type{SurfaceCurrent}, inside::Material, outside::Material)
+    μ, μ′ = nominal(inside.electric.μᵣ), nominal(outside.electric.μᵣ)
+    return ends(SurfaceCurrent, inside) || ends(SurfaceCurrent, outside) ? one(μ) : abs(μ - μ′) / (μ + μ′)
+end
+
+"""
+    screened(quantity, cable)
+
+Return `true` where the layer around the filler of a `cable` has one potential for the `quantity`. The image in the bore is then
+the whole field of the [`BoundaryCharge`](@ref) there. No layer is that for the [`SurfaceCurrent`](@ref), because its field enters metal.
+"""
+screened(::Type{SurfaceCurrent}, ::CableData) = false
 
 # The terms of the matrices that the quantity is part of, and the formula with its option `order`, for a message.
 computed(::Type{SurfaceCurrent}) = "impedances", :internal_impedance
@@ -95,34 +145,23 @@ function electrode(quantity::Type, cable::CableData)
 end
 
 """
-    equivalent_tubular(quantity, filler, cable)
-    equivalent_tubular(quantity, outline, k, filler, cable)
+    series!(D, M, source, formulas, cable, around, state)
 
-Return the `filler` of a `cable` with a circle in the place of its outline and of each hole, for the `quantity`
-[`SurfaceCurrent`](@ref) or [`BoundaryCharge`](@ref). The circle of the outline is the first tube of the cable. The method warns
-where a conductor or the bore is no circle, because its current or its charge is then on its axis.
+Write into `D` the terms in series with the current or the charge on each part of the outline of a cable, in the unit of `M`, and add to `M` the terms of the layers
+inside the outline.
 
-With the `outline` of the member `k`, return the circle of that member. This is the adapter for the shape of the outline, and
-each quantity can have its own. The circle is that of the outermost tube of the member, about its axis. It is
-Ametani's cylinder where the member is not round. The cylinder has the resistance and the geometric mean radius of the
-conductor.
+For the [`SurfaceCurrent`](@ref) it is the impedance of the metal between the segments, from the formula `internal`. For the [`BoundaryCharge`](@ref)
+they are the potential coefficients of the layers around the [`electrode`](@ref). A layer has the potential ``P / w_i`` under a unit charge on the part ``i``,
+with the term ``P`` of its equivalent tube and the length ``w_i`` of the part over the circumference of that tube.
 """
-function equivalent_tubular(
-        quantity::Type, filler::PerforatedShape{T}, cable::CableData{T}) where {T <: Real}
-    (; id, regions, tubes, members) = cable
-    circles = Circular{T}[equivalent_tubular(quantity, outline, k, filler, cable)
-                          for (k, outline) in enumerate(filler.holes)]
-    replaced = outermost(members[Bool[!(outline isa Circular) for outline in filler.holes]])
-    filler.outer isa Circular || push!(replaced, ":$(first(regions).tag)")
-    terms, _ = computed(quantity)
-    isempty(replaced) ||
-        @warn "the coaxial formulation computes the $terms of the cable $id with circles in the place of $(join(replaced, ", "))"
-    return PerforatedShape{T}(
-        first(tubes).shape, circles)::PerforatedShape{T, Circular{T}, Circular{T}}
-end
-function equivalent_tubular(::Type{SurfaceCurrent}, ::AbstractShape{T}, k::Int,
-        ::PerforatedShape{T}, cable::CableData{T}) where {T <: Real}
-    member = cable.members[k]
-    at = Placement{T}(reim(centroid(member))..., zero(T))
-    return Circular{T}(r_ex(last(member.tubes).shape), at)
+function series!(D::AbstractMatrix, M::AbstractMatrix, current::SurfaceCurrent,
+        (internal, _)::Tuple, ::CableData{T}, around::Complex, state) where {T <: Real}
+    (; matrix, returned, pivots) = state.buffers.filler
+    n = size(D, 1)
+    for metal in current.metal
+        ŷ, ẑ, _ = medium(state, metal)
+        V, H = view(matrix, 1:n, (n + 1):2n), view(matrix, 1:n, (2n + 1):3n)
+        internal(current.D, V, H, returned, pivots, current.outline, ŷ, ẑ, 2T(π) * around)
+    end
+    return copyto!(D, current.D)
 end
