@@ -655,6 +655,45 @@ end
 """
 $(TYPEDSIGNATURES)
 
+Place equal cores on a circle about the center of the part that encloses them: one copy of
+`core` for each of the `names`, in their order. `core` has one terminal, such as
+`Group(Terminal(:core, conductor), insulation)`, and the terminal of each copy has the name of that
+copy. The places are those of the method for a list of cores.
+
+# Keywords
+
+- `r`: radius of the circle through the centers of the cores \\[m\\]. A core declared about
+  the center, such as a sector, has `r = 0`.
+- `start_angle`: angle of the first core \\[rad\\]. Default: `0`.
+
+# Returns
+
+- A vector of the cores, each at its place. They are the components of a [`duct`](@ref).
+
+# Errors
+
+- Throws `ArgumentError` when `core` does not have one terminal.
+"""
+function cores(core::AbstractCablePart, names::Union{Tuple, AbstractVector};
+        r::Real, start_angle::Real = 0)
+    parts = core isa Group ? core.parts : [core]
+    terminal = findall(part -> part isa Terminal, parts)
+    length(terminal) == 1 &&
+    all(part -> part isa Union{Terminal, Solid, Stranded}, parts) ||
+        throw(ArgumentError(
+            "cores repeats a core of one terminal, such as Group(Terminal(:core, conductor), " *
+            "insulation); give a list of the cores where each has several"))
+    copies = map(names) do name
+        copy = AbstractCablePart{eltype(core)}[parts...]
+        copy[only(terminal)] = Terminal(name, parts[only(terminal)].part)
+        return Group(copy...)
+    end
+    return cores(copies; r, start_angle)
+end
+
+"""
+$(TYPEDSIGNATURES)
+
 Declare a course of round wires of `material`, of the class `:conductor`, laid on the part
 inside it. The wires lie at no offset from the outline of that part. The layer that they
 occupy is completed by a fill, as thick as their diameter. Its region is named `<tag>_fill`.

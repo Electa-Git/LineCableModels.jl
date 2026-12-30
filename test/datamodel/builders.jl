@@ -360,6 +360,20 @@ using LineCableModels.BaseGeometry: Contour
               r .* cis.([0, 2π / 3, 4π / 3])
         @test [first(member.parts).part.shape.at.φ for member in trio] ≈ [0, 2π / 3, 4π / 3]
         @test [first(member.parts).name for member in trio] == [:a, :b, :c]
+        # One core and the names of its copies declare the same cores.
+        @test cores(phase(:core), (:a, :b, :c); r) == trio
+        sector = Terminal(:core,
+            Solid(:core,
+                LineCableModels.SectorShaped(
+                    0, 10.0e-3, 2π / 3, 0, 1.0e-3, Placement(0, 0)), copper))
+        turned = cores(sector, [:a, :b, :c]; r = 0, start_angle = π / 2)
+        @test [only(member.parts).name for member in turned] == [:a, :b, :c]
+        @test [boundary(member).at.φ for member in turned] ≈ π / 2 .+ [0, 2π / 3, 4π / 3]
+        @test all(member -> area(boundary(member)) ≈ area(boundary(sector)), turned)
+        screened = Group(phase(:core).parts..., Terminal(:screen, sheath(phase(:core), copper; t = 1.0e-3)))
+        for several in (screened, insulation(wire, polymer; t = 3.0e-3))
+            @test_throws ArgumentError cores(several, (:a, :b); r)
+        end
         design = @design "three_cores" begin
             duct(polymer; shape = Circular(20.0e-3), components = trio)
             jacket(below, polymer; t = 2.0e-3)

@@ -52,8 +52,9 @@ against the analytical formulas.
   The functions that build a layer, `insulation`, `screen`, `sheath`, `bedding`, `jacket`,
   `wires` and `tape`, take the part inside the layer as their first argument, as in
   `insulation(conductor, xlpe; t = 8.0e-3)`. In a block of `@design` or `@terminal`, that part
-  is `below`. The function `cores(members; r)` takes the parts that it places, where it took one
-  part and their `names`.
+  is `below`. The function `cores(core, names; r)` takes the `names` after the part that it repeats,
+  in place of the keyword `names`, and the part can have its insulation. The function
+  `cores(members; r)` takes a list of different parts.
 - The builders of a role accept only the material classes of that role, and throw `MethodError`
   for another: a conductor for `core`, `stranded`, `wires` and `sheath`, an insulator for
   `insulation`, `bedding`, `jacket` and `filler`, a semicon or a conductor for `screen`. In
