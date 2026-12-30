@@ -83,7 +83,7 @@ end
     internal(D, V, H, flux, pivots, outline, ŷ, ẑ, ẑ′)
 
 Write into `D` the impedance \\[Ω/m\\] of a solid conductor of any cross-section between the segments of its `outline`: the axial electric field on each segment for
-a unit surface current on each. The current on the surface replaces the metal by the medium of the impedivity `ẑ′` around it. Every formula has
+a unit current on each. This current replaces the metal by the medium of the impedivity `ẑ′` around it. Every formula has
 this method, because no closed form is known for these cross-sections.
 
 # Equations

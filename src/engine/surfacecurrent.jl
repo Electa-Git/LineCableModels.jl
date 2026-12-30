@@ -1,8 +1,8 @@
 """
 $(TYPEDEF)
 
-The current on the surface of the conductors of a cable: the proximity effect. The field around a conductor is that of a
-current on its surface, at every frequency. The depth of the current in the metal determines the
+The surface current of the conductors of a cable: the proximity effect. The field around a conductor is that of
+such a current, at every frequency. The depth of the current in the metal determines the
 internal impedance. It is a term of the series impedance.
 
 Each conductor has its current spread evenly over its outline, which is the term of its equivalent tube, and the
@@ -41,7 +41,7 @@ struct SurfaceCurrent{T <: Real}
     """
     outline::Vector{Segment{T}}
     """
-    Impedance of the metal between the segments at the present frequency \\[Ω/m\\]. The conductors of one shape and one metal in
+    Impedance of the metal between the segments at the present frequency \\[Ω/m\\]. The conductors of one metal with equal outlines in
     a filler have one matrix.
     """
     D::Matrix{Complex{T}}
@@ -109,7 +109,7 @@ ends(::Type{SurfaceCurrent}, material::Material) = material isa CONDUCTOR
 """
 $(TYPEDSIGNATURES)
 
-Return the part of the field that the surface between the materials `inside` and `outside` it reflects,
+Return the part of the field that is reflected where the material `inside` meets the material `outside`,
 
 ```math
 \\rho = \\frac{\\left| \\mu_r - \\mu_r' \\right|}{\\mu_r + \\mu_r'}, \\qquad

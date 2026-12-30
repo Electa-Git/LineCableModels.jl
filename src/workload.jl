@@ -108,6 +108,18 @@
                     Solid(:jacket, offset(pipe, 5.0e-3), xlpe)) => [
                     :a => 1, :b => 2, :c => 3, :pipe => 4])
         end
+        # Two insulated flat bars in a sheath.
+        let
+            bars = map((:a, :b), (-1.7e-3, 1.7e-3)) do name, y
+                bar = Terminal(name, Solid(name, Rectangular(10.0e-3, 2.0e-3), copper))
+                return resolve(Placement(0.0, y, 0.0),
+                    Group(bar, Solid(:insulation, offset(bar, 0.6e-3), pvc)))
+            end
+            filler = Enclosure(:filler, Circular(8.0e-3), pvc, collect(bars))
+            sheath = Terminal(:sheath, Solid(:sheath, offset(filler, 1.0e-3), copper))
+            push!(cables,
+                build(CableDesign, "bars", filler, sheath) => [:a => 1, :b => 2, :sheath => 3])
+        end
         # A cable that the builders declare, with a screen of wires under a tape.
         r = 1.8e-3
         push!(cables,
@@ -131,16 +143,12 @@
                 bedding(below, xlpe; t = 0.5e-3)
                 jacket(below, xlpe; t = 2.5e-3)
             end) => [:core => 1, :sheath => 2])
-        # The sector cores have circles in their place for the impedances, and the user who installs the package
-        # does not get that warning.
-        Base.CoreLogging.with_logger(Base.CoreLogging.NullLogger()) do
-            for (design, connection) in cables
-                CableData(design)
-                system = build(CableSystem, [design], [Placement(0.0, -1.0)];
-                    connections = [connection], id = design.id, line_length = 1.0)
-                compute(LineParametersProblem(system, earth; frequencies = [50.0]),
-                    CoaxialFormulation())
-            end
+        for (design, connection) in cables
+            CableData(design)
+            system = build(CableSystem, [design], [Placement(0.0, -1.0)];
+                connections = [connection], id = design.id, line_length = 1.0)
+            compute(LineParametersProblem(system, earth; frequencies = [50.0]),
+                CoaxialFormulation())
         end
     end
 end

@@ -106,8 +106,8 @@ end
 $(TYPEDSIGNATURES)
 
 Return the matrix ``\\Lambda`` between the sources on the `shapes`, circles and segments, in a `bore` at zero potential, and the rows of
-the orders of each shape. `N` has the number of orders of each shape and then of the bore. A segment has none. The first rows of the matrix are the
-sources spread evenly over each shape. The orders of each circle follow, and then those of the bore, each with a cosine and a sine. The matrix is
+their orders. `N` has the number of orders of each of the `shapes` and then of the bore. A segment has none. The first rows of the matrix are the
+sources spread evenly over each circle or segment. The orders of each circle follow, and then those of the bore, each with a cosine and a sine. The matrix is
 symmetric, and the orders of the bore do not act on one another.
 
 The image of a source ``j`` in the bore is the sum over the orders ``b`` of the bore, up to their number:
@@ -241,7 +241,7 @@ insulations it gives the number of orders that they need.
 
 The segments of an outline have no orders. They determine those of the circles beside them and of the bore by the distance ``d`` of the nearest
 segment from the axis of the circle, ``N = \\ln(100 \\rho) / 2 \\left| \\ln(d / a) \\right|`` with its radius ``a``. The image of a charge in a
-[`screened`](@ref) bore adds no unknown, and has up to 6000 orders. A conductor with a circle in the place of its outline has the order 0, and is
+[`screened`](@ref) bore does not add an unknown, and has up to 6000 orders. A conductor with a circle in the place of its outline has the order 0, and is
 a point for the others. A bore of another outline has the order 0 too.
 
 An `order` that the caller gives replaces the numbers of the circles without a warning.
@@ -557,7 +557,7 @@ each conductor, are the solution of
 \\mathbf x = \\boldsymbol\\Lambda_0 + \\boldsymbol\\Lambda\\, \\mathbf q,
 ```
 
-where ``\\mathbf R`` and ``\\mathbf S`` are those of the members. ``z\\mathbf x`` is the field that reaches each outline from the others, with the constant ``z`` of the
+where ``\\mathbf R`` and ``\\mathbf S`` are those of the members. ``z\\mathbf x`` is the field of the others at each outline, with the constant ``z`` of the
 filler. ``\\boldsymbol\\Lambda_0`` has the columns of the Green's function [`Λ`](@ref) for the evenly spread sources, and ``\\boldsymbol\\Lambda`` those for the moved ones. In
 both, the bore is at zero potential. The layers around the filler leave a potential on it, and the sources at the bore have ``R_n = n (1 + \\rho_n)`` at the order ``n``, with the
 reflection ``\\rho_n`` of [`across`](@ref). For the charges it is zero under a screen. The entries of `M` are increased by

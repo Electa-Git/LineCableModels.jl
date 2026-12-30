@@ -271,7 +271,7 @@ logarithm. With `n` and `m`, they are the values at these harmonic orders of the
 # Notes
 
 One method is defined for the formulas of the earth-return family, and a formula with other
-direct and image terms has a method of its own. Inside a cable, the shapes select the method.
+direct and image terms has a method of its own. Inside a cable, each pair of types of `target` and `source` has a method.
 """
 function Λ end
 

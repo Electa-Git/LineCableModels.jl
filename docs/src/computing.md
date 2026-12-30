@@ -97,9 +97,10 @@ Cores inside a pipe are close to each other and to its wall. The current and the
 core then vary around its axis, and that variation is described by harmonic orders above 0. The
 number of orders of each core and of the wall is determined by the distances between their
 surfaces and by the materials inside and outside each of them, as described in
-[Local blocks of a cable](@ref). A conductor whose outline is no circle has order 0.
+[Local blocks of a cable](@ref). The current and the charge of a conductor of another outline, such as
+a flat bar or a sector-shaped core, are computed on segments of that outline.
 
-The option `order` gives every core and the wall the same number of orders. The option of
+The option `order` gives every round core and the wall the same number of orders. The option of
 `internal_impedance` applies to the impedances, and that of `shunt` to the potential coefficients:
 
 ```julia
@@ -107,7 +108,7 @@ CoaxialFormulation(internal_impedance = :schelkunoff1934 => (order = 20,),
     shunt = :series => (order = 40,))
 ```
 
-With `order = 0`, the current and the charge of each core are on its axis.
+With `order = 0`, the current and the charge of each round core are on its axis.
 
 Without the option, two conductors that touch are computed at 60 orders, and a warning names them. The
 capacitance between them grows with every order. Cores that touch and whose insulation has a

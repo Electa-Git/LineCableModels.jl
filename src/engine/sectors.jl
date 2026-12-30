@@ -11,7 +11,7 @@ as that between two planes. The inner ends of the two sides are level, within a 
 capacitance between metals in contact has no limit. The sides have no rounded corners.
 
 No layer around an electrode has a higher permittivity than the filler. The layers are in series with each side and each back as a whole.
-With the higher permittivity, the field at the corners starts from the surface of the insulation, and the capacitances of cores in PVC with air
+With the higher permittivity, the field at the corners starts from the outline of the insulation, and the capacitances of cores in PVC with air
 between them would be 8 % too large.
 
 # Returns

@@ -195,21 +195,22 @@ the images decreases with ``k``. The function [`orders`](@ref LineCableModels.En
 condition for each pair of surfaces of different members, and of a member and the bore. The option `order`
 of the formulas replaces the numbers that it returns.
 
-The outline of a flat bar or of a sector-shaped core is not a circle. Its current and its charge are
-computed on straight segments of the outline, with a uniform density on each. The function
+The current and the charge of a conductor whose outline is not a circle, such as a flat bar or a
+sector-shaped core, are computed on straight segments of the outline, with a uniform density on each. The function
 [`segments`](@ref LineCableModels.DataModel.segments) returns them, with the shortest ones at the corners,
 where the density is highest. The coefficient between two segments is the mean of the same Green's function
-over both, which has a closed form. All the segments of a conductor are at one potential, and the solution
-satisfies
+over both, which has a closed form. Equivalent surface currents are used for the
+series impedance of round conductors in [PatelGustavsen2013](@cite), and of conductors of any cross-section in
+[PatelTriverio2016](@cite). All the segments of a conductor are at one potential, and the solution satisfies
 
 ```math
 \left( z \boldsymbol\Lambda + \mathbf D \right) \mathbf q = \mathbf v, \qquad
 \sum_i q_i = Q,
 ```
 
-where ``\mathbf q`` is the vector of the currents or the charges of the segments; ``z`` is the constant of the
-medium between the conductors; ``\boldsymbol\Lambda`` is the matrix of the Green's function; ``\mathbf v`` has one
-value for all the segments of a conductor; and ``Q`` is the total current or charge of a conductor. For the
+where ``\mathbf q`` is the vector of the currents or the charges of the segments, ``z`` is the constant of the
+medium between the conductors, ``\boldsymbol\Lambda`` is the matrix of the Green's function, ``\mathbf v`` has one
+value for all the segments of a conductor, and ``Q`` is the total current or charge of a conductor. For the
 charges, ``\mathbf D`` contains the potential coefficients of the insulation of each conductor. For the currents,
 it is the impedance of the metal between the segments, which is derived from the Green's function of the metal
 in [Conductors](conductors.md). In a circle beside these segments, the number of orders is
@@ -247,7 +248,6 @@ BoundaryCharge(filler::PerforatedShape{T, Circular{T}, SectorShaped{T}}, cable::
 Λ(target::Segment, source::Segment, bore::Circular)
 Λ(shapes::Vector, bore::Circular{T}, N::Vector{Int}) where {T <: Real}
 primitive
-LineCableModels.DataModel.segments
 displacement
 spread!
 evaluate!(M::AbstractMatrix, source::Union{SurfaceCurrent, BoundaryCharge}, formulas::Tuple, cable::CableData, z::Complex, around::Complex, state)

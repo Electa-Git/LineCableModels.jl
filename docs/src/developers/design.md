@@ -308,7 +308,8 @@ The options are the reductions `bundle`, `kron` and `transposition`. A quantity 
 computation that a formula depends on is an option of that formula. The earth formulas that
 depend on the longitudinal wavenumber have the option `Γ`. The formulas that compute at harmonic
 orders have the option `order`, the number of orders of every circle in a cable. Its default is none,
-`()`, and `orders` then returns a number for each circle.
+`()`, and `orders` then returns a number for each circle. An outline that is not a circle has
+segments, on which the option has no effect.
 
 ```julia
 CoaxialFormulation(; internal_impedance = :default, insulation_impedance = :default,

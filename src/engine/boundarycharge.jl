@@ -58,7 +58,7 @@ function BoundaryCharge(Λ::Matrix{T}, rows, charges, R, S, members) where {T <:
     return BoundaryCharge{T}(Λ, rows, charges, T[], zeros(T, 0, 0), R, S, members)
 end
 
-# The charge of a `cable` on parts of its outline of the given `lengths`, in the `places` of the matrix `Λ` of the `filler`.
+# The charge of a `cable` on parts of its outline of the `lengths`, in the `places` of the matrix `Λ` of the `filler`.
 function BoundaryCharge(Λ::Matrix{T}, places::Vector{Int}, lengths::Vector{T},
         cable::CableData{T}, filler::Material, order) where {T <: Real}
     k = electrode(BoundaryCharge, cable)

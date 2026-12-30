@@ -101,6 +101,7 @@ DataModel.r_in
 DataModel.regions
 DataModel.rope
 DataModel.screen
+DataModel.segments
 DataModel.sheath
 DataModel.shell
 DataModel.solenoid_correction
@@ -132,7 +133,6 @@ Engine.EarthReturn
 Engine.EquivalentEarth
 Engine.FEM
 Engine.GmshBackend
-Engine.Harmonics
 Engine.InsulationAdmittance
 Engine.InsulationImpedance
 Engine.InternalImpedance
@@ -143,12 +143,11 @@ Engine.LineParametersProblem
 Engine.Medium
 Engine.Modes
 Engine.PropagationParameters
-Engine.Proximity
 Engine.Resistivity
-Engine.Sectors
 Engine.SemiconAdmittance
 Engine.Shunt
 Engine.SommerfeldIntegral
+Engine.SurfaceCurrent
 Engine.admittivity
 Engine.alpha
 Engine.backend
