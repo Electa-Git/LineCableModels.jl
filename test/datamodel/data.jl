@@ -140,6 +140,8 @@ using LineCableModels.Commons: tolerance
         # The plating is magnetic and the bar is not, and `CableData` warns of the merge.
         data = @test_logs (
             :warn, r"merges metals of different relative permeability") CableData(design)
+        # An uncertainty study of a steel-cored line printed the warning over 17,000 times.
+        @test_logs (:warn, r"the terminal :core merges metals") foreach(_ -> CableData(design), 1:3)
         core, insulation = data.regions
         metal = regions(design)[1:2]
         outline = core.shape

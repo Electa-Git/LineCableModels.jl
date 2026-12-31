@@ -184,6 +184,8 @@ against the analytical formulas.
 - A cable whose declared distance from the ground surface equals its outer radius within
   rounding touches the ground. In 0.1.0 `LineParametersProblem` could refuse it with an
   `ArgumentError`.
+- The warning of a conductor whose metals have different relative permeabilities, such as aluminum on
+  a steel core, is printed once for each name of a terminal. In 0.1.0 every computation printed it.
 
 ### Removed
 

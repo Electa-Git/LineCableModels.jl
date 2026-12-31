@@ -234,7 +234,8 @@ end
 # The metals of a conductor become one region of one material, under the assumption that
 # they have one relative permeability. With several, the region keeps their shares of the
 # direct current. It leaves out the flux of the current of one metal in another, and the
-# exchange of current between them above DC.
+# exchange of current between them above DC. The warning is printed once for each name of a
+# terminal, because a study computes the same conductor thousands of times.
 function CableData(inside::CableData{T}, terminal::Terminal{T}) where {T <: Real}
     (; name) = terminal
     metal = Symbol[region.tag for region in inside.regions if region.material isa CONDUCTOR]
@@ -252,7 +253,8 @@ function CableData(inside::CableData{T}, terminal::Terminal{T}) where {T <: Real
         throw(ArgumentError(
             "the materials of the terminal :$name must share one reference temperature"))
     allequal(nominal(strand.material.electric.μᵣ) for strand in table) ||
-        @warn "the terminal :$name merges metals of different relative permeability into one region; the region keeps their shares of the direct current and leaves out the flux of the current of one metal in another"
+        @warn "the terminal :$name merges metals of different relative permeability into one region; the region keeps their shares of the direct current and leaves out the flux of the current of one metal in another" maxlog=1 _id=Symbol(
+            :merged_, name)
     S = cross_section(terminal.part, inside.regions)::AbstractShape{T}
     circuit = equivalent_circuit(S, table)
     region = Solid(name, S, equivalent_material(S, table, circuit))
