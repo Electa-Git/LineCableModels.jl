@@ -157,7 +157,7 @@ The maxima over the 11 FEM frequencies:
 | `one_bare_wire` | 0.00186 % | 0.00187 % |
 | `one_insulated_sector` | 0.833 % | 1.78 % |
 | `milliken_solid_segments` | 3.39 % | 0.438 % |
-| `three_insulated_sectors` | 0.795 % | 11.5 % |
+| `three_insulated_sectors` | 0.783 % | 11.5 % |
 | `three_cores_steel_pipe` | 0.0495 % | 0.0189 % |
 
 In the two coaxial cases, the two models represent the cable differently:
@@ -197,10 +197,9 @@ From 158 Hz to 10 MHz, e_Z rises from 1.71 % to 3.39 % in Z22. The axial field o
 screen and tape gives that deviation, and a two-dimensional FEM model has no such field. Without
 the axial terms, e_Z is at most 0.248 % from 1 kHz to 1.58 MHz, and 1.97 % at 10 MHz in Z11.
 
-For `three_insulated_sectors`, e_Z lies in the self entries of the cores: 0.309 % at 0.1 Hz, 0.356 % at 1 kHz,
-0.369 % at 39.8 kHz and 0.795 % at 10 MHz. The analytical model has the current of each core on the segments of its
-outline. At low frequency the resistance of a core is 0.31 % above that of its cross-section, because the outline has
-34 segments. With 128 segments it is 0.03 % above.
+For `three_insulated_sectors`, e_Z lies in the self entries of the cores: 0.0556 % at 0.1 Hz, 0.341 % at 1 kHz,
+0.370 % at 39.8 kHz and 0.783 % at 10 MHz. The analytical model has the current of each core on the segments of its
+outline.
 
 Its e_Y is 11.5 % from 0.1 Hz to 1 kHz, in `Y44` of the neutral. It falls to 8.85 % at 251 kHz and
 5.12 % at 1.58 MHz, and is 6.67 % at 10 MHz. The analytical `Y` of the cores comes from the closed form for

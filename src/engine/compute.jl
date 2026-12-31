@@ -312,7 +312,6 @@ function stepfrequency!(state::Computation{<:CoaxialFormulation}, f::Real,
     (; formulation, buffers, input) = state
     (; internal_impedance, insulation_impedance, shunt) = formulation
     known = !iszero(state.f) && all(hasconductor, input.data.members) &&
-            shunt isa Shunt.Formula{:series} &&
             formulation.insulation_admittance isa InsulationAdmittance.Formula{:lossless} &&
             formulation.semicon_admittance isa SemiconAdmittance.Formula{:lossless}
     state.f = f

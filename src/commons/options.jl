@@ -118,14 +118,11 @@ select(default, value) = convert(typeof(default), value)
 
 # An option declared with its range takes its default unless the caller supplies a value.
 select(option::O, ::O) where {O <: NamedTuple{(:default, :range)}} = option.default
+# The value has the type of the range.
 function select(option::NamedTuple{(:default, :range)}, value::Number)
-    select(option.default, value)
-end
-
-# An option without a default and with a range takes a value of the type of that range, or none.
-function select(option::NamedTuple{(:default, :range), <:Tuple{Tuple{}, Any}}, value::Number)
     return convert(eltype(option.range), value)
 end
+# An option without a default takes none too.
 function select(option::NamedTuple{(:default, :range), <:Tuple{Tuple{}, Any}}, ::Tuple{})
     option.default
 end

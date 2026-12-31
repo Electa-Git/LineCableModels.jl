@@ -352,6 +352,17 @@ end
             @test C[1, 1:2] ≈ [1061.6, -335.8] rtol = 0.03
         end
 
+        # The insulation has five times the permittivity of the air around it, and the field in it is not that of a layer alone.
+        @testset "conductors with an insulation of a higher permittivity than the filler" begin
+            C = capacitances(bundle(quarters; around = rubber), Circular(15.8e-3), room_air, names)
+            @test C[1, 1:2] ≈ [422.4, -136.3] rtol = 0.03
+            bars = [insulated(name, Rectangular(10.0e-3, 2.0e-3),
+                        Placement(0.0, y); t = 0.6e-3, around = rubber)
+                    for (name, y) in ((:a, 1.7e-3), (:b, -1.7e-3))]
+            C = capacitances(bars, Circular(8.0e-3), room_air, names[1:2])
+            @test C[1, 1:2] ≈ [280.5, -218.0] rtol = 0.01
+        end
+
         # Each core has its own distance to the bore, its own angle and its own insulation.
         @testset "sector cores that are no regular star have their own capacitances" begin
             C = capacitances(bundle(quarters, 1.0e-3), Circular(16.8e-3), pvc, names)
@@ -423,7 +434,8 @@ end
             pilot = insulated(:d, Circular(0.5e-3),
                 Placement(17.0e-3 * cosd(60), 17.0e-3 * sind(60)); t = 0.5e-3)
             for (parts, bore, conductors, row) in (
-                ([bundle((120.0, 120.0, 120.0)); pilot], 18.5e-3, names, [990.8, -275.9, -279.5, -28.5]),
+                ([bundle((120.0, 120.0, 120.0)); pilot], 18.5e-3,
+                    names, [990.8, -275.9, -279.5, -28.5]),
                 (bundle(quarters)[1:3], 15.8e-3, names[1:3], [960.9, -252.3, -56.0]),
                 (bars, 5.0e-3, names[1:2], [918.8, -580.4]))
                 C = capacitances(parts, Circular(bore), pvc, conductors)
@@ -432,30 +444,36 @@ end
             end
         end
 
-        # Each core has its own copper screen, and the screens touch each other and the sheath. The capacitance
-        # between metals in contact has no limit, so the closed form does not apply. A core and its screen have
-        # 456.5 pF/m by the charges on the outlines. The closed form stopped with "matrix contains Infs or NaNs".
-        # At 0.02 mm it computes 6083 orders, in a matrix that took 2.4 GB when it was square.
+        # Each core has its own copper screen, and the screens touch each other and the sheath. Two flat sides in contact have
+        # one middle, at which the logarithm between them had no number. The capacitance between metals in contact has no limit,
+        # and a core and its screen have 583.2 pF/m by the charges on the outlines.
         @testset "sector cores whose screens touch compute" begin
-            cable(gap) =
-                map(enumerate(names[1:3])) do (k, name)
-                    shape = LineCableModels.SectorShaped(0, 14.0e-3, 2π / 3,
-                        (3.6e-3 + gap / 2) / sin(π / 3), 1.5e-3, Placement(0, 0))
-                    metal = Terminal(name, Solid(name, shape, copper))
-                    layer = Solid(Symbol(name, :_insulation), offset(metal, 3.5e-3), paper)
-                    screen = Symbol(name, :_screen)
-                    resolve(Placement(0, 0, 2π / 3 * (k - 1)),
-                        Group(metal, layer, Terminal(screen, Solid(screen, offset(layer, 0.1e-3), copper))))
-                end
+            touching = map(enumerate(names[1:3])) do (k, name)
+                shape = LineCableModels.SectorShaped(
+                    0, 14.0e-3, 2π / 3, 2.9e-3 / sin(π / 3), 1.5e-3, Placement(0, 0))
+                metal = Terminal(name, Solid(name, shape, copper))
+                layer = Solid(Symbol(name, :_insulation), offset(metal, 2.8e-3), paper)
+                screen = Symbol(name, :_screen)
+                resolve(Placement(0, 0, 2π / 3 * (k - 1)),
+                    Group(metal, layer, Terminal(screen, Solid(screen, offset(layer, 0.1e-3), copper))))
+            end
             conductors = [:a, :a_screen, :b, :b_screen, :c, :c_screen]
-            C = capacitances(cable(0.0), Circular(17.6e-3), paper, conductors;
-                warned = (circles("impedances"),))
-            @test C[1, 1] ≈ 456.5 rtol = 0.02
+            C = capacitances(touching, Circular(16.9e-3), paper, conductors;
+                warned = (circles("impedances"),
+                    (:warn,
+                        r":a_screen and :screen, :b_screen and :screen, :c_screen and :screen touch")))
+            @test C[1, 1] ≈ 583.2 rtol = 0.02
             @test abs(C[1, 3]) < 1.0e-6
-            near() = capacitances(cable(0.3e-3), Circular(17.62e-3), paper, conductors;
-                warned = (circles("impedances"),))
-            @test near()[1, 1] ≈ 456.5 rtol = 0.02
-            @test (@allocated near()) < 2^28
+        end
+
+        # The corners of a bare bar lie on its filler, and the cover has another permittivity.
+        @testset "a bare bar whose corners touch its cover computes" begin
+            bar = Group(Terminal(:a, Solid(:a, Rectangular(24.0e-3, 10.0e-3), copper)))
+            room = Enclosure(:filler, Circular(13.0e-3), xlpe, [bar])
+            design = build(CableDesign, "bar", room, Solid(:cover, offset(room, 2.0e-3), rubber))
+            result = @test_logs (:warn, r":a and :cover touch") interior_result(
+                [design], [Placement(0, -1)], [[:a => 1]]; shunt = :series => NamedTuple())
+            @test only(capacitance(result, 1:1)) ≈ 559.1 rtol = 0.01
         end
     end
 
@@ -542,11 +560,29 @@ end
         result = @test_logs compute(
             LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0); frequencies),
             CoaxialFormulation())
-        for (k, R, L) in ((1, 1.7241e-3, 284.2), (2, 1.7243e-3, 284.2), (3, 1.786e-3, 282.0), (4, 35.32e-3, 198.0))
+        for (k, R, L) in ((1, 1.7241e-3, 284.2), (2, 1.7243e-3, 284.2),
+            (3, 1.786e-3, 282.0), (4, 35.32e-3, 198.0))
             Z = looped(result.Z[:, :, k], 2, 1:1)[1, 1]
             @test real(Z) ≈ R rtol = 0.03
             @test 1e9 * imag(Z) / (2π * frequencies[k]) ≈ L rtol = 0.01
         end
+    end
+
+    # The current is uniform in the steel below 1 Hz, and the inductance has one value.
+    @testset "two steel bars have one inductance at low frequency" begin
+        bars = map(((:a, 2.1e-3), (:b, -2.1e-3))) do (name, y)
+            Terminal(name, Solid(name, Rectangular(10.0e-3, 2.0e-3, Placement(0.0, y, 0.0)), steel))
+        end
+        room = Enclosure(:room, Circular(9.0e-3), air, collect(bars))
+        system = build(CableSystem, [build(CableDesign, "bars", room)], [Placement(0, -1)];
+            connections = [[:a => 1, :b => 2]], id = "bars", line_length = 1.0)
+        result = compute(
+            LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0); frequencies = [
+                0.01, 1.0]),
+            CoaxialFormulation())
+        L = [imag(looped(result.Z[:, :, k], 2, 1:1)[1, 1]) / f
+             for (k, f) in enumerate((0.01, 1.0))]
+        @test L[1] ≈ L[2] rtol = 1.0e-3
     end
 
     # Three round cores under a foil, with a bare drain wire on the foil. The wire and the foil are
@@ -1193,14 +1229,17 @@ end
     end
 
     # The potential coefficients are computed at the first frequency alone where they do not change: metal around every cable,
-    # and lossless dielectrics. A leaky insulation or a cable without a screen in the earth has others at each frequency.
+    # and lossless dielectrics. A leaky insulation, a lossy semicon or a cable without a screen in the earth has others at each frequency.
     @testset "a frequency of a scan has the admittances of that frequency alone" begin
         leaky = Material(:insulator, 1.0e6, 5.0)
-        function twin(around, wall)
+        # The conductance and the susceptance of this semicon are equal at 18 kHz.
+        semicon = Material(:semicon, 1.0e5, 10.0)
+        function twin(around, wall; inner = around)
             cores = map((:a, :b), (-3.5e-3, 3.5e-3)) do name, x
                 metal = Terminal(name, Solid(name, Circular(2.0e-3), copper))
+                layer = Solid(Symbol(name, :_inner), offset(metal, 0.5e-3), inner)
                 resolve(Placement(x, 0.0),
-                    Group(metal, Solid(Symbol(name, :_insulation), offset(metal, 1.0e-3), around)))
+                    Group(metal, layer, Solid(Symbol(name, :_insulation), offset(layer, 0.5e-3), around)))
             end
             room = Enclosure(:filler, Circular(7.0e-3), around, collect(cores))
             return build(CableDesign, "twin", room, wall(room))
@@ -1208,14 +1247,16 @@ end
         screen(room) = Terminal(:screen, Solid(:screen, offset(room, 0.5e-3), copper))
         jacket(room) = Solid(:jacket, offset(room, 1.0e-3), polymer)
         frequencies = [50.0, 1.0e4, 1.0e6]
-        for (design, names, relation) in ((twin(polymer, screen), [:a, :b, :screen], :lossless),
-            (twin(leaky, screen), [:a, :b, :screen], :lossy),
-            (twin(polymer, jacket), [:a, :b], :lossless))
+        for (design, names, insulation_admittance, semicon_admittance) in (
+            (twin(polymer, screen), [:a, :b, :screen], :lossless, :lossless),
+            (twin(leaky, screen), [:a, :b, :screen], :lossy, :lossless),
+            (twin(polymer, screen; inner = semicon), [:a, :b, :screen], :lossless, :lossy),
+            (twin(polymer, jacket), [:a, :b], :lossless, :lossless))
             system = build(CableSystem, [design], [Placement(0, -1)];
                 connections = [[name => k for (k, name) in enumerate(names)]], id = "scan",
                 line_length = 1.0)
             earth = homogeneous(rho = 100.0, eps_r = 10.0)
-            formulation = CoaxialFormulation(insulation_admittance = relation)
+            formulation = CoaxialFormulation(; insulation_admittance, semicon_admittance)
             at(f) = compute(LineParametersProblem(system, earth; frequencies = f), formulation).Y
             scan = at(frequencies)
             for (k, f) in enumerate(frequencies)

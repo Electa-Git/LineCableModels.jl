@@ -27,7 +27,7 @@ Commons.initialize_buffers	16	6
 Commons.integrate	20	14
 Commons.nominal	2	2
 Commons.resolve	18	18
-Commons.select	32	6
+Commons.select	31	6
 Commons.validate	74	31
 DataModel.@at	2	2
 DataModel.boundary	8	6
@@ -58,8 +58,8 @@ Engine.assemble!	6	6
 Engine.atsheet	7	6
 Engine.backend	2	2
 Engine.computed	2	2
+Engine.conducts	3	2
 Engine.domain	30	4
-Engine.ends	3	2
 Engine.evaluate!	7	6
 Engine.factorize!	2	1
 Engine.impedance!	3	2

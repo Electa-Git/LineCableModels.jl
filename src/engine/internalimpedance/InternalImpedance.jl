@@ -13,7 +13,7 @@ import ...Commons: defaults, validate
 using ...Commons: FormulationOptions, nominal
 using ..Engine: AbstractFormula, LineParametersProblem, factorize!
 using ...Materials: Material
-using ...BaseGeometry: Segment
+using ...BaseGeometry: Segment, perimeter
 using ...DataModel: Circular, Tubular, regions, terminals
 import ..Engine: domain
 using IntervalSets: (..)
@@ -123,10 +123,11 @@ outline (Gauss's law), and a constant field has no flux in ``\\mathbf H_0 \\math
 - `ŷ`, `ẑ`: admittivity \\[S/m\\] and impedivity \\[Ω/m\\] of the metal.
 - `ẑ′`: impedivity of the medium around it \\[Ω/m\\].
 """
-function (::Formula)(D::AbstractMatrix, V::AbstractMatrix, H::AbstractMatrix, flux::AbstractVector,
+function (::Formula)(
+        D::AbstractMatrix, V::AbstractMatrix, H::AbstractMatrix, flux::AbstractVector,
         pivots::AbstractVector, outline::Vector{Segment{T}}, ŷ::Complex{T}, ẑ::Complex{T},
         ẑ′::Complex{T}) where {T <: Real}
-    ℓ(i) = abs(outline[i].q - outline[i].p)
+    ℓ(i) = perimeter(outline[i])
     segments, n = eachindex(outline), length(outline)
     whole = sum(ℓ, segments)
     net, uneven = view(flux, 1:n), view(flux, (n + 1):2n)
@@ -152,6 +153,7 @@ function (::Formula)(D::AbstractMatrix, V::AbstractMatrix, H::AbstractMatrix, fl
     end
     # The exact matrix is symmetric.
     for j in segments, i in 1:(j - 1)
+
         D[i, j] = D[j, i] = (D[i, j] + D[j, i]) / 2
     end
     fill!(V, zero(ẑ))
@@ -164,12 +166,14 @@ end
 
 # The field `V[j, i]` at the middle of the segment `i`, and its normal derivative `H[j, i]`, for a unit source spread evenly over the
 # segment `j`, with the Green's function that is zero at the distance `a`.
-function greens!(V::AbstractMatrix, H::AbstractMatrix, outline::Vector{Segment{T}}, κ::Complex{T}, a::T) where {T <: Real}
+function greens!(V::AbstractMatrix, H::AbstractMatrix, outline::Vector{Segment{T}},
+        κ::Complex{T}, a::T) where {T <: Real}
     # Gauss's rule of three points on (-1, 1), with weights of the sum 1.
     rule = ((-sqrt(T(3) / 5), T(5) / 18), (zero(T), T(4) / 9), (sqrt(T(3) / 5), T(5) / 18))
     # No field is left at 40 penetration depths from a source.
     reach = iszero(κ) ? T(Inf) : 40 / real(κ)
-    image = iszero(κ) || 2a > reach ? zero(κ) : exp(-κ * a) * besselkx(0, κ * a) / besselix(0, κ * a)
+    image = iszero(κ) || 2a > reach ? zero(κ) :
+            exp(-κ * a) * besselkx(0, κ * a) / besselix(0, κ * a)
     # The Green's function and its derivative at the distance `d`.
     function Λ(d)
         iszero(κ) && return complex(log(a / d)), complex(-1 / d)
@@ -190,7 +194,8 @@ function greens!(V::AbstractMatrix, H::AbstractMatrix, outline::Vector{Segment{T
                 # The mean over a segment so far away is the value at its middle, to about 0.5 %.
                 v, ∂v = Λ(d)
                 V[j, i] = V[i, j] = v
-                H[j, i], H[i, j] = ∂v * real(δ * conj(normal)) / d, -∂v * real(δ * conj(outward)) / d
+                H[j, i],
+                H[i, j] = ∂v * real(δ * conj(normal)) / d, -∂v * real(δ * conj(outward)) / d
                 continue
             end
             V[j, i] = V[i, j] = H[j, i] = H[i, j] = zero(κ)

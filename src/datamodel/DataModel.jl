@@ -28,7 +28,8 @@ export boundary, r_in, r_ex, placements, overlength, pitch, offset, helical, pac
 export PerforatedShape, ArcPolygon, PackedShape
 export AbstractCablePart, Solid, Group, Stranded, Enclosure, Terminal, PowerDiagram
 export CableDesign, CableSystem, CableData, regions, terminals
-public gmr, CONDUCTOR, equivalent_circuit, equivalent_material, equivalent_tubular, segments,
+public gmr, CONDUCTOR, equivalent_circuit, equivalent_material, equivalent_tubular,
+       segments,
        solenoid_correction, magnetic, hasconductor
 export @design, @terminal, @at, @system, @duct, @trefoil, @flat
 export solid, shell, core, filler, insulation, screen, sheath, bedding, jacket, stranded,

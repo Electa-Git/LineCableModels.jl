@@ -37,21 +37,23 @@ Return the `outline` of a cross-section as about `n` straight segments, counterc
 the current and the charge on them for a conductor that is no circle.
 
 Each curve of the outline has a number of segments in proportion to its length, and at least two. They are shorter toward the ends of
-the curve, because the current and the charge are densest at a corner. The segments of an arc enclose the same area as the arc.
+the curve, because the current and the charge are densest at a corner. A chord of an arc moves outward by 2/3 of its height, and
+then encloses the area of the arc. Two neighbors meet halfway between their ends, so that the outline is closed.
 """
 function segments(outline::AbstractShape{T}, n::Int = 32) where {T <: Real}
-    parts, l = Segment{T}[], perimeter(outline)
+    corners, moves, l = Complex{T}[], Complex{T}[], perimeter(outline)
     for curve in first(Contour(outline).paths)
         m = max(2, round(Int, nominal(n * perimeter(curve) / l)))
         t = T[(1 - cospi(T(j) / m)) / 2 for j in 0:m]
         for j in 1:m
             p, q = curve(t[j]), curve(t[j + 1])
+            push!(corners, p)
             # The mean height of an arc over its chord is 2/3 of the largest.
-            δ = 2 * (curve((t[j] + t[j + 1]) / 2) - (p + q) / 2) / 3
-            push!(parts, Segment{T}(p + δ, q + δ))
+            push!(moves, 2 * (curve((t[j] + t[j + 1]) / 2) - (p + q) / 2) / 3)
         end
     end
-    return parts
+    corners .+= (moves .+ circshift(moves, 1)) ./ 2
+    return Segment{T}[Segment{T}(p, q) for (p, q) in zip(corners, circshift(corners, -1))]
 end
 
 # The cross-section of the part of a terminal around the regions `inside`: that of its one

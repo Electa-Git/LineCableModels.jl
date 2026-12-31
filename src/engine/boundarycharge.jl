@@ -49,7 +49,8 @@ end
 
 function BoundaryCharge(cable::CableData{T}, order, N::Int = 0) where {T <: Real}
     isempty(cable.members) &&
-        return BoundaryCharge(zeros(T, 0, 0), UnitRange{Int}[], BoundaryCharge{T}[], cable, N)
+        return BoundaryCharge(
+            zeros(T, 0, 0), UnitRange{Int}[], BoundaryCharge{T}[], cable, N)
     return BoundaryCharge(outlines(BoundaryCharge, cable), cable, order, N)::BoundaryCharge{T}
 end
 
@@ -60,7 +61,8 @@ end
 
 # The charge of a `cable` on parts of its outline of the `lengths`, in the `places` of the matrix `Λ` of the `filler`, with the charge
 # `inside` the cable.
-function BoundaryCharge(inside::BoundaryCharge{T}, Λ::Matrix{T}, places::Vector{Int}, lengths::Vector{T},
+function BoundaryCharge(
+        inside::BoundaryCharge{T}, Λ::Matrix{T}, places::Vector{Int}, lengths::Vector{T},
         cable::CableData{T}, filler::Material) where {T <: Real}
     k = electrode(BoundaryCharge, cable)
     inner, outer = r_ex(cable.tubes[k].shape), r_ex(last(cable.tubes).shape)
@@ -71,12 +73,15 @@ function BoundaryCharge(inside::BoundaryCharge{T}, Λ::Matrix{T}, places::Vector
         Λ[place, place] -= rest / part
     end
     n = length(w) - 1
-    return BoundaryCharge{T}(inside.Λ, inside.rows, inside.charges, w, outline!(Λ, places, w),
+    return BoundaryCharge{T}(
+        inside.Λ, inside.rows, inside.charges, w, outline!(Λ, places, w),
         zeros(Complex{T}, n, n), zeros(Complex{T}, n, length(cable)), inside.members)
 end
-function BoundaryCharge(inside::BoundaryCharge{T}, Λ::Matrix{T}, places::Vector{Int}, outline::Vector{Segment{T}},
+function BoundaryCharge(inside::BoundaryCharge{T}, Λ::Matrix{T},
+        places::Vector{Int}, outline::Vector{Segment{T}},
         cable::CableData{T}, filler::Material, ::IdDict) where {T <: Real}
-    return BoundaryCharge(inside, Λ, places, T[perimeter(segment) for segment in outline], cable, filler)
+    return BoundaryCharge(
+        inside, Λ, places, T[perimeter(segment) for segment in outline], cable, filler)
 end
 
 """
@@ -105,7 +110,8 @@ end
 
 sources((; charges)::BoundaryCharge) = charges
 
-function series!(D::AbstractMatrix, M::AbstractMatrix, charge::BoundaryCharge, (shunt,)::Tuple,
+function series!(
+        D::AbstractMatrix, M::AbstractMatrix, charge::BoundaryCharge, (shunt,)::Tuple,
         cable::CableData, ::Complex, state)
     (; regions, tubes) = cable
     k = electrode(BoundaryCharge, cable)
@@ -121,13 +127,14 @@ function series!(D::AbstractMatrix, M::AbstractMatrix, charge::BoundaryCharge, (
     return D
 end
 
-ends(::Type{BoundaryCharge}, ::Material) = true
-ends(::Type{BoundaryCharge}, ::Material{<:Real, :insulator}) = false
+conducts(::Type{BoundaryCharge}, ::Material) = true
+conducts(::Type{BoundaryCharge}, ::Material{<:Real, :insulator}) = false
 computed(::Type{BoundaryCharge}) = "potential coefficients", :shunt
 function reflection(::Type{BoundaryCharge}, inside::Material, outside::Material)
     ε, ε′ = nominal(inside.electric.εᵣ), nominal(outside.electric.εᵣ)
-    return ends(BoundaryCharge, inside) || ends(BoundaryCharge, outside) ? one(ε) : abs(ε - ε′) / (ε + ε′)
+    return conducts(BoundaryCharge, inside) || conducts(BoundaryCharge, outside) ? one(ε) :
+           abs(ε - ε′) / (ε + ε′)
 end
 function screened(::Type{BoundaryCharge}, (; tubes)::CableData)
-    return length(tubes) > 1 && ends(BoundaryCharge, tubes[2].material)
+    return length(tubes) > 1 && conducts(BoundaryCharge, tubes[2].material)
 end

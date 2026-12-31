@@ -25,7 +25,8 @@ between them would be 8 % too large.
 function gaps(filler::PerforatedShape{T, Circular{T}, SectorShaped{T}},
         cable::CableData{T}) where {T <: Real}
     all(cable.members) do core
-        isempty(core.members) && iszero(nominal(displacement(core, first(cable.tubes).material))) &&
+        isempty(core.members) &&
+            iszero(nominal(displacement(core, first(cable.tubes).material))) &&
             all(view(core.regions,
                 electrode(BoundaryCharge, core):length(core.regions))) do region
                 outline = boundary(region.shape)
@@ -56,8 +57,8 @@ function gaps(filler::PerforatedShape{T, Circular{T}, SectorShaped{T}},
     end
     valid = nominal(c - back) > tolerance(c) && all(enumerate(next)) do (k, j)
         abs(angle(nominal(side[1, j] / side[2, k]))) <= π / 6 &&
-            nominal(p[2, k]) > tolerance(c) &&
-            abs(nominal(real((tip[j] - tip[k]) / gap[k]) * abs(gap[k]))) <= nominal(p[2, k]) / 2
+        nominal(p[2, k]) > tolerance(c) &&
+        abs(nominal(real((tip[j] - tip[k]) / gap[k]) * abs(gap[k]))) <= nominal(p[2, k]) / 2
     end
     return valid ? (; next, ℓ, rims, gap, p, back) : nothing
 end
@@ -198,6 +199,7 @@ function BoundaryCharge(filler::PerforatedShape{T, Circular{T}, SectorShaped{T}}
         (k >= l || k == j || i == l) && continue
         g = log(abs((q[i] - q[j]) * (q[k] - q[l]) / ((q[i] - q[l]) * (q[k] - q[j])))) / T(π)
         for a in 1:2, b in 1:2
+
             join!(side(a, k), side(b, l), g / 4)
         end
     end
@@ -214,10 +216,13 @@ function BoundaryCharge(filler::PerforatedShape{T, Circular{T}, SectorShaped{T}}
     sources = BoundaryCharge{T}[]
     for (k, core) in enumerate(members)
         # The angle of the back is that of its charge to the bore, at the middle of the layers around the electrode.
-        t = r_ex(last(core.tubes).shape) - r_ex(core.tubes[electrode(BoundaryCharge, core)].shape)
+        t = r_ex(last(core.tubes).shape) -
+            r_ex(core.tubes[electrode(BoundaryCharge, core)].shape)
         lengths = [H[k] * sum(view(C, k, parts)) * (r[k] + t / 2), plate[1, k], plate[2, k]]
-        push!(sources, BoundaryCharge(BoundaryCharge(core, order), matrix, [k, side(1, k), side(2, k)], lengths, core,
-            first(cable.tubes).material))
+        push!(sources,
+            BoundaryCharge(BoundaryCharge(core, order), matrix,
+                [k, side(1, k), side(2, k)], lengths, core,
+                first(cable.tubes).material))
     end
     return BoundaryCharge(matrix, rows, sources, cable, N)
 end

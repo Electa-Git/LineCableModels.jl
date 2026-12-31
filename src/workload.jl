@@ -118,7 +118,8 @@
             filler = Enclosure(:filler, Circular(8.0e-3), pvc, collect(bars))
             sheath = Terminal(:sheath, Solid(:sheath, offset(filler, 1.0e-3), copper))
             push!(cables,
-                build(CableDesign, "bars", filler, sheath) => [:a => 1, :b => 2, :sheath => 3])
+                build(CableDesign, "bars", filler, sheath) => [
+                    :a => 1, :b => 2, :sheath => 3])
         end
         # A cable that the builders declare, with a screen of wires under a tape.
         r = 1.8e-3

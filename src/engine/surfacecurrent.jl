@@ -61,7 +61,8 @@ end
 
 function SurfaceCurrent(cable::CableData{T}, order, N::Int = 0) where {T <: Real}
     isempty(cable.members) &&
-        return SurfaceCurrent(zeros(T, 0, 0), UnitRange{Int}[], SurfaceCurrent{T}[], cable, N)
+        return SurfaceCurrent(
+            zeros(T, 0, 0), UnitRange{Int}[], SurfaceCurrent{T}[], cable, N)
     return SurfaceCurrent(outlines(SurfaceCurrent, cable), cable, order, N)::SurfaceCurrent{T}
 end
 
@@ -74,13 +75,16 @@ end
 
 # The current of one solid conductor on the segments of its `outline`, in the `places` of the matrix `Λ` of the filler. It has no current
 # `inside`. `metals` has the impedances of the metal of the conductors before it.
-function SurfaceCurrent(inside::SurfaceCurrent{T}, Λ::Matrix{T}, places::Vector{Int}, outline::Vector{Segment{T}},
+function SurfaceCurrent(inside::SurfaceCurrent{T}, Λ::Matrix{T},
+        places::Vector{Int}, outline::Vector{Segment{T}},
         cable::CableData{T}, ::Material, metals::IdDict) where {T <: Real}
     # The equivalent tube has another permeability, with which it gets the inductance of the outline.
     (; shape, material) = first(cable.regions)
-    dimensions = [getfield(shape, name) for name in fieldnames(typeof(shape)) if name !== :at]
+    dimensions = [getfield(shape, name)
+                  for name in fieldnames(typeof(shape)) if name !== :at]
     section = (material, typeof(shape), dimensions...)
-    metal = haskey(metals, section) ? Material{T, :conductor}[] : Material{T, :conductor}[material]
+    metal = haskey(metals, section) ? Material{T, :conductor}[] :
+            Material{T, :conductor}[material]
     w = T[perimeter(segment) for segment in outline]
     n = length(w)
     D = get!(() -> zeros(Complex{T}, n, n), metals, section)::Matrix{Complex{T}}
@@ -88,23 +92,25 @@ function SurfaceCurrent(inside::SurfaceCurrent{T}, Λ::Matrix{T}, places::Vector
         outline!(Λ, places, w), zeros(Complex{T}, n - 1, n - 1), zeros(Complex{T}, n - 1, 1), inside.members)
 end
 
-function primitive(::Type{SurfaceCurrent}, outline::AbstractShape{T}, member::CableData{T}, filler::Material) where {T <:
-                                                                                                                       Real}
+function primitive(::Type{SurfaceCurrent}, outline::AbstractShape{T},
+        member::CableData{T}, filler::Material) where {T <:
+                                                       Real}
     (; shape, material) = first(member.regions)
     solid = length(member) == 1 && material isa CONDUCTOR && !(shape isa PerforatedShape)
     return solid && !(outline isa Circular) ? segments(outline) :
-           invoke(primitive, Tuple{Type, AbstractShape{T}, CableData{T}, Material}, SurfaceCurrent, outline, member, filler)
+           invoke(primitive, Tuple{Type, AbstractShape{T}, CableData{T}, Material},
+        SurfaceCurrent, outline, member, filler)
 end
 
 sources((; currents)::SurfaceCurrent) = currents
 
 """
-    ends(quantity, material)
+    conducts(quantity, material)
 
-Return `true` for a `material` at which the field of the `quantity` ends. For the [`SurfaceCurrent`](@ref) it is a metal. For
-the [`BoundaryCharge`](@ref) it is a metal or a semicon, because the charge moves along a semicon as along metal.
+Return `true` for a `material` along which the `quantity` moves. For the [`SurfaceCurrent`](@ref) it is a metal. For
+the [`BoundaryCharge`](@ref) it is a metal or a semicon.
 """
-ends(::Type{SurfaceCurrent}, material::Material) = material isa CONDUCTOR
+conducts(::Type{SurfaceCurrent}, material::Material) = material isa CONDUCTOR
 
 """
 $(TYPEDSIGNATURES)
@@ -116,11 +122,12 @@ Return the part of the field that is reflected where the material `inside` meets
 \\rho = \\frac{\\left| \\varepsilon_r - \\varepsilon_r' \\right|}{\\varepsilon_r + \\varepsilon_r'},
 ```
 
-for the [`SurfaceCurrent`](@ref) and for the [`BoundaryCharge`](@ref). It is 1 where one of them [`ends`](@ref) the field.
+for the [`SurfaceCurrent`](@ref) and for the [`BoundaryCharge`](@ref). It is 1 where one of them [`conducts`](@ref) the quantity.
 """
 function reflection(::Type{SurfaceCurrent}, inside::Material, outside::Material)
     μ, μ′ = nominal(inside.electric.μᵣ), nominal(outside.electric.μᵣ)
-    return ends(SurfaceCurrent, inside) || ends(SurfaceCurrent, outside) ? one(μ) : abs(μ - μ′) / (μ + μ′)
+    return conducts(SurfaceCurrent, inside) || conducts(SurfaceCurrent, outside) ? one(μ) :
+           abs(μ - μ′) / (μ + μ′)
 end
 
 """
@@ -137,11 +144,11 @@ computed(::Type{SurfaceCurrent}) = "impedances", :internal_impedance
 """
 $(TYPEDSIGNATURES)
 
-Return the number of the outermost layer of a cable that [`ends`](@ref) the field of the `quantity`, or `nothing` in a
+Return the number of the outermost layer of a cable that [`conducts`](@ref) the `quantity`, or `nothing` in a
 cable without one.
 """
 function electrode(quantity::Type, cable::CableData)
-    return findlast(tube -> ends(quantity, tube.material), cable.tubes)
+    return findlast(tube -> conducts(quantity, tube.material), cable.tubes)
 end
 
 """

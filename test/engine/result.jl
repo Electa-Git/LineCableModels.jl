@@ -32,7 +32,7 @@
                 "one_bare_wire" => (Z = 1.86e-5, Y = 1.87e-5),
                 "one_insulated_sector" => (Z = 0.00832, Y = 0.0178),
                 "milliken_solid_segments" => (Z = 0.034, Y = 0.00415),
-                "three_insulated_sectors" => (Z = 0.00795, Y = 0.115),
+                "three_insulated_sectors" => (Z = 0.00784, Y = 0.115),
                 "three_cores_steel_pipe" => (Z = 0.000495, Y = 0.00019))
             for quantity in ("Z", "Y")
                 fem = matrices[("fem", quantity)]
