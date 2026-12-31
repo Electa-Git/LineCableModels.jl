@@ -258,6 +258,64 @@ At a frequency of `parameters`, [`alpha`](@ref) returns the attenuation constant
 mode, [`beta`](@ref) its phase constant and [`velocity`](@ref) its phase velocity. At any
 other frequency, they return those parts of the root.
 
+## Line models
+
+A result contains the impedances and admittances per unit length. A π circuit represents the line
+between its two ends at each frequency, by a series admittance `Yseries` and a shunt admittance
+`Yshunt`, in S. Each has a matrix `first` in the current into the first end and a matrix `last` in that
+into the last end. [`ExactPi`](@ref) satisfies the transmission-line equations over the length, and
+[`NominalPi`](@ref) is its limit for a short line:
+
+```julia
+line = compute(problem, CoaxialFormulation())
+circuit = ExactPi(line)                       # over the length of the system
+longer = ExactPi(line; line_length = 12.0e3)  # the same line over 12 km
+```
+
+The conductors of `line` are the rows of the circuit. For a cable with a connection index for each
+core and each sheath, the bonding of the sheaths is a choice of the circuit. The conductors are named by
+their terminal in the cable design, and the lengths are in m:
+
+```julia
+bothends(line, 1500, :sheath)                    # grounded at both ends
+singlepoint(line, 500, :sheath)                  # grounded at the first end, open at the last
+crossbonded(line, (500, 500, 500), :sheath)      # exchanged at two joints, grounded at both ends
+transposed(line, (40e3, 40e3, 40e3), :phase)     # phases exchanged at two joints
+```
+
+Each of these calls returns a route, a vector of [`Section`](@ref). Routes are repeated and joined as
+other vectors, and the circuit is that of the whole route:
+
+```julia
+major = crossbonded(line, (500, 500, 500), :sheath)
+circuit = ExactPi(repeat(major, 8))              # 12 km
+```
+
+The rows of this circuit are the three cores. The function [`fortescue`](@ref) transforms a circuit to
+its symmetrical components. For three phases they are the zero, the positive and the negative
+sequence, in this order. The elements of the circuit are then the data of a branch in a program for
+balanced networks:
+
+```julia
+sequences = fortescue(circuit)
+impedance(sequences).first[2, 2, :]      # R + jX of the positive sequence, by frequency [Ω]
+admittance(sequences).first[2, 2, :]     # G + jB at the first end [S]
+admittance(sequences).last[2, 2, :]      # G + jB at the last end [S]
+```
+
+The real and the imaginary parts are returned by [`resistance`](@ref) and [`reactance`](@ref), and by
+[`conductance`](@ref) and [`susceptance`](@ref).
+
+For more than three rows, as in a double circuit, the rows of each circuit are given in the order of its
+phases. The entries between the blocks are the couplings between the circuits:
+
+```julia
+sequences = fortescue(circuit, [[1, 2, 3], [4, 5, 6]])
+sequences.Yseries.first[2, 5, :]     # between the positive sequences of the two circuits [S]
+```
+
+The equations are described in [Line models](theory/line-models.md).
+
 ## Options
 
 The options of each owner are declared by [`defaults`](@ref), where the owner is a formula or a

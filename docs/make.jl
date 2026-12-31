@@ -96,7 +96,8 @@ makedocs(;
             "Dielectrics" => "theory/dielectrics.md",
             "Earth-return impedance" => "theory/earth.md",
             "Earth properties" => "theory/earth-properties.md",
-            "Modal analysis" => "theory/modes.md"
+            "Modal analysis" => "theory/modes.md",
+            "Line models" => "theory/line-models.md"
         ],
         "API reference" => "reference.md",
         "Developers" => Any[

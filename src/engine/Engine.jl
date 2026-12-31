@@ -42,7 +42,7 @@ public Medium, Proximity, Computation, domain, init, solve!, step!, meshreport,
        Λ,
        i0m1, Γx
 public InternalImpedance, InsulationImpedance, InsulationAdmittance, SemiconAdmittance,
-       EarthReturn, Shunt, Resistivity, EarthProperties, EquivalentEarth, Modes
+       EarthReturn, Shunt, Resistivity, EarthProperties, EquivalentEarth, Modes, LineModels
 
 """
 $(TYPEDEF)
@@ -322,6 +322,7 @@ include("proximity.jl")
 include("assembly.jl")
 include("modal.jl")
 include("eigentracking.jl")
+include("linemodels/LineModels.jl")
 
 # The fallbacks of a formula. A formulation has methods of its own.
 evaluate!(::AbstractFormula, buffers, cables, ::NamedTuple, s) = buffers
