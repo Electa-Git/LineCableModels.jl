@@ -835,15 +835,12 @@ are documented with the [reference results](https://github.com/Electa-Git/LineCa
 
 ## Continuous integration
 
-The finite-element test files mesh and solve the reference cases. They run when a change touches
-the package, the reference cases or these test files. The workflows are in `.github/workflows/`:
+The finite-element test files mesh and solve cables. They run when a change touches the package,
+the reference cases or these test files. The workflows are in `.github/workflows/`:
 
-- `FEM.yml` runs them on Linux, macOS and Windows, on a pull request that is not a draft, in the
-  merge queue and on `main`.
-- `FEM-intel.yml` runs them on Intel Mac, in the merge queue and on `main`. A push to a pull
-  request does not start it, because the tests take twice the time there.
-- `FEM-result.yml` restarts the jobs for which GitHub had no machine, up to three times, and
-  reports the result as the commit status `Finite elements`.
+- `FEM.yml` runs all of them on Linux. On macOS, on Intel Mac and on Windows it solves four small
+  reference systems and compares them with their stored results. It runs on a pull request that is
+  not a draft and on `main`.
 - `CI.yml` runs the other test files.
 
 ## Uncertain inputs

@@ -190,7 +190,10 @@ Pkg.test()
 ```
 
 Set `LINECABLEMODELS_FEM=true` to run the finite-element tests instead of the others. They
-download GetDP on first use. Build the documentation with `julia --project=docs docs/make.jl`.
+download GetDP on first use. A test that compares the package with another model has no
+tolerance of its own: its error is a row of `test/references/accuracy.tsv`. Set
+`LINECABLEMODELS_ACCURACY=record` to run these tests alone and write the new rows and the
+smaller errors, and `accept` to write the larger errors too. Build the documentation with `julia --project=docs docs/make.jl`.
 
 Before a pull request:
 

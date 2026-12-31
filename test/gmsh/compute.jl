@@ -277,31 +277,6 @@ using LineCableModels.Engine: GmshBackend
             end
         end
     end
-    # One build computed the frozen fem rows: GetDP_jll 3.5.2, GetDP's release candidate
-    # `getdp_4_0_0_rc2` at its commit `c6c73876` with its commit `cba70083`, and Gmsh 4.15.2
-    # on x86_64 Linux.
-    # Gmsh's meshing decisions depend on floating point, so a build is the platform and the
-    # versions of Gmsh and GetDP together. A second run of this build with one BLAS thread reproduces
-    # every entry exactly when its run directory's path has the same length. The references' testset
-    # compares them at 1e-6.
-    #
-    # Another build meshes the same geometry slightly differently. Pull request 67 measured
-    # deviations up to 6e-4 of the diagonal on Apple silicon, Intel macOS and Windows. With
-    # Gmsh 4.13.1 on x86_64 Linux, they reach 2.7e-4.
-    #
-    # On such a build, the references' testset skips the comparison with the fem rows. The
-    # build check below warns once and names both builds. The comparison with the analytical
-    # rows and the known status runs on every build and is the physics check. The bent
-    # tape's testset below shares this build check and skips its impedance comparison on
-    # another build too.
-    record = "x86_64 Linux, Gmsh 4.15.2, GetDP 3.5.2"
-    version = pkgversion(GetDP_jll)
-    found = "$(Sys.ARCH) $(Sys.KERNEL), Gmsh $(gmsh.GMSH_API_VERSION), " *
-            "GetDP $(version.major).$(version.minor).$(version.patch)"
-    recorded = found == record
-    recorded ||
-        @warn "The build $record computed the fem rows of the references. This build is " *
-              "$found, and the suite skips their comparison."
     @testset "a bent tape meshes and solves at high frequencies" begin
         copper = Material(:conductor, 1.7241e-8, 1.0, 0.999994, 20.0, 0.00393)
         shape = LineCableModels.SectorShaped(
@@ -314,14 +289,12 @@ using LineCableModels.Engine: GmshBackend
         mktempdir() do folder
             cd(folder) do
                 result = compute(problem, FEM())
-                # The bound is the references' 1e-6 of the entry's modulus.
-                # On the build of record, the run folders under `.linecablemodels/fem` had
-                # paths of 134 to 179 characters.
-                # Across those runs, Z moved by at most 1.3e-11 of its modulus.
+                # From GetDP 3.5.2 and Gmsh 4.15.2 on x86_64 Linux. Another build meshes the tape
+                # differently, and the bound is that of `gmsh/references.jl`.
                 expected = [0.88508359111020452 + 15.01983809682225im,
                     24.386208631787682 + 72.160934293557148im]
                 for k in 1:2
-                    @test abs(result.Z[1, 1, k] - expected[k]) <= 1e-6 * abs(expected[k]) skip = !recorded
+                    @test abs(result.Z[1, 1, k] - expected[k]) <= 1e-3 * abs(expected[k])
                 end
             end
         end
@@ -351,10 +324,9 @@ using LineCableModels.Engine: GmshBackend
                 resistance = 2.8264e-8 / (19 * π * 1.14e-3^2) +
                              2π * 0.1 * LineCableModels.μ₀ / 8
                 @test abs(real(result.Z[1, 1, 1]) / resistance - 1) <= 2e-3
-                # The bound is the references' 1e-6 of the entry's modulus, on the build
-                # of record. That build gave the same digits in a second run.
+                # From the same build as the impedances of the bent tape, with the same bound.
                 expected = 0.11107129473032816 + 1.0273456264052625im
-                @test abs(result.Z[1, 1, 2] - expected) <= 1e-6 * abs(expected) skip = !recorded
+                @test abs(result.Z[1, 1, 2] - expected) <= 1e-3 * abs(expected)
             end
         end
     end
@@ -402,118 +374,6 @@ using LineCableModels.Engine: GmshBackend
         problem = LineParametersProblem(system, homogeneous(rho = 0.1); frequencies = [1.0e4])
         result = mktempdir(folder -> cd(() -> compute(problem, FEM()), folder))
         @test result.Y ≈ compute(problem, CoaxialFormulation()).Y rtol = 1e-4
-    end
-    @testset "$case" for (case, reference) in REFERENCES
-        problem = LineParametersProblem(reference.system, reference.earth;
-            temperature = reference.temperature, frequencies = reference.frequencies[1:10:end])
-        formulation = FEM(; bundle = false, kron = false, transposition = false)
-        n = length(problem.system.terminals)
-        matrices = Dict((source, quantity) => zeros(ComplexF64, n, n, 11)
-        for source in ("fem", "analytical"), quantity in ("Z", "Y"))
-        for line in eachline(joinpath(@__DIR__, "..", "references", case, "matrices.csv"))
-            fields = split(line, ',')
-            haskey(matrices, (fields[1], get(fields, 3, ""))) || continue
-            f = parse(Float64, fields[2])
-            k = findfirst(==(f), problem.frequencies)
-            k === nothing && continue
-            row = parse(Int, fields[4])
-            column = parse(Int, fields[5])
-            value = complex(parse(Float64, fields[6]), parse(Float64, fields[7]))
-            matrices[(fields[1], fields[3])][row, column, k] = value
-        end
-        mktempdir() do folder
-            cd(folder) do
-                path = extension.directory(problem)
-                @test dirname(path) == joinpath(pwd(), ".linecablemodels", "fem", case)
-                @test occursin(r"^\d{8}-\d{6}-[a-z0-9]{4}$", basename(path))
-                @test !ispath(path)
-                result = compute(
-                    problem, formulation; trace = true, keep_run_directory = true)
-                root = dirname(path)
-                retained = only(readdir(root; join = true))
-                @test result.frequencies == problem.frequencies
-                @test result.terminals ==
-                      ["cable:$k:$(terminal.name)"
-                       for (k, design) in enumerate(problem.system.designs)
-                       for terminal in terminals(design)]
-                @test result.line_length == problem.system.line_length
-                for (quantity, computed) in (("Z", result.Z), ("Y", result.Y))
-                    fem = matrices[("fem", quantity)]
-                    @testset "$quantity k=$k f=$(problem.frequencies[k]) Hz" for k in
-                                                                                 eachindex(problem.frequencies)
-                        bound = 1e-6 * maximum(abs(fem[i, i, k]) for i in 1:n)
-                        @test maximum(abs, real.(computed[:, :, k] - fem[:, :, k])) <=
-                              bound skip = !recorded
-                        @test maximum(abs, imag.(computed[:, :, k] - fem[:, :, k])) <=
-                              bound skip = !recorded
-                        @test maximum(abs, computed[:, :, k] - fem[:, :, k]) <=
-                              bound skip = !recorded
-                    end
-                    analytical = matrices[("analytical", quantity)]
-                    errors = [maximum(abs, computed[:, :, k] - analytical[:, :, k]) /
-                              maximum(abs(analytical[i, i, k]) for i in 1:n)
-                              for k in eachindex(problem.frequencies)]
-                    stored = [maximum(abs, fem[:, :, k] - analytical[:, :, k]) /
-                              maximum(abs(analytical[i, i, k]) for i in 1:n)
-                              for k in eachindex(problem.frequencies)]
-                    @test abs(maximum(errors) - maximum(stored)) <= 0.002
-                end
-                @test size(result.trace.Z) == (n, n, 11)
-                @test size(result.trace.P) == (n, n, 11)
-                # Without reductions, the trace has the series impedances of the result and
-                # the potential coefficients in m/F, with Y = s P⁻¹.
-                @test result.trace.Z == result.Z
-                for (k, f) in enumerate(problem.frequencies)
-                    s = ComplexF64(im * (2 * π * f))
-                    @test norm(result.Y[:, :, k] - s * inv(result.trace.P[:, :, k])) <=
-                          1e-12 * norm(result.Y[:, :, k])
-                end
-                # The backend does not split the finite-element solution into the matrices
-                # inside the cables and those of the earth return.
-                @test all(isempty,
-                    (result.trace.Zin, result.trace.Pin, result.trace.Zg, result.trace.Pg))
-                for name in
-                    (joinpath("input", "getdp"), "mesh", joinpath("results", "jobs"),
-                    "logs", "work")
-                    @test isdir(joinpath(retained, name))
-                end
-                sources = readdir(joinpath(@__DIR__, "..", "..", "ext",
-                    "LineCableModelsGmshExt", "getdp"))
-                @test readdir(joinpath(retained, "input", "getdp")) == sources
-                for name in ("model_data.pro", "physical.geo")
-                    @test isfile(joinpath(retained, "input", name))
-                end
-                # The run of samples without transverse wavenumbers does not write a derivative.
-                @test readdir(joinpath(retained, "results")) == ["P.tsv", "Z.tsv", "jobs"]
-                @test !any(endswith(r"-d[ZP]\.tsv"),
-                    readdir(joinpath(retained, "results", "jobs")))
-                for k in eachindex(problem.frequencies)
-                    index = lpad(k, 4, '0')
-                    @test isfile(joinpath(retained, "mesh", "sample-$index.msh"))
-                    @test isfile(joinpath(retained, "logs", "sample-$index-gmsh.log"))
-                    @test isfile(joinpath(retained, "logs", "sample-$index-getdp.log"))
-                    for b in 1:n, suffix in ("-Z.tsv", "-P.tsv")
-
-                        basis = lpad(b, 4, '0')
-                        @test isfile(joinpath(retained, "results", "jobs",
-                            "getdp-s$index-b$basis$suffix"))
-                    end
-                end
-                @test isempty(readdir(joinpath(retained, "work")))
-            end
-        end
-        mktempdir() do folder
-            cd(folder) do
-                single = LineParametersProblem(reference.system, reference.earth;
-                    temperature = reference.temperature,
-                    frequencies = problem.frequencies[1:1])
-                result = compute(
-                    single, formulation; trace = false, keep_run_directory = false)
-                @test size(result.trace.Z) == (0, 0, 0)
-                @test size(result.trace.P) == (0, 0, 0)
-                @test isempty(readdir(joinpath(folder, ".linecablemodels", "fem")))
-            end
-        end
     end
     # A sample with transverse wavenumbers fixes the layers and the mesh of its run. The run
     # returns the derivatives of Z and P with respect to Γ² at those wavenumbers. Two more runs
@@ -571,8 +431,7 @@ using LineCableModels.Engine: GmshBackend
     # the same matrices. On macOS and Windows, Gmsh numbers the nodes of one mesh
     # differently on each run. The round-off of the solve changes with that order, and there
     # the two runs differed by up to 1.1e-8 of the norm. An equivalent resistivity 1 % off
-    # moves Z by 1.6e-3 of its norm and Y by 6.9e-3. The bound is the 1e-6 of the
-    # references, which lies between the two.
+    # moves Z by 1.6e-3 of its norm and Y by 6.9e-3. The bound of 1e-6 lies between the two.
     @testset "the runs of a layered earth take its equivalent earth" begin
         reference = Dict(REFERENCES)["two_insulated_wires"]
         air = first(reference.earth.layers)

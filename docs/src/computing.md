@@ -384,8 +384,8 @@ Main.ArblibExt
 ## Reference systems
 
 The test suite includes eighteen reference systems, whose line parameters computed by the
-analytical and finite-element formulations are stored in `test/references/`. Eleven of them
-are defined in the file `test/references/problems.jl`:
+finite-element formulation are stored in `test/references/`. Eleven of them are defined in the
+file `test/references/problems.jl`:
 
 - `two_bare_wires`: two copper wires with a radius of 42.5 mm, buried at 1 m depth with a
   horizontal spacing of 1 m, in a homogeneous earth of 0.1 Ω·m.
@@ -428,6 +428,6 @@ the file `problem.jl` of its folder. The last one has two cables, and the others
 The 132 kV, 18 kV, 380 kV and 640 kV cables have an aluminum tape under the jacket. Each
 system is described with the [reference results](https://github.com/Electa-Git/LineCableModels.jl/tree/main/test/references).
 
-The analytical and finite-element formulations are compared on these systems. The results of
-each formulation, and those of each earth-return formula on the systems that it treats, are
+The analytical and finite-element formulations are compared on these systems. The deviations
+between the two, and those of each earth-return formula on the systems that it treats, are
 documented with the [reference results](https://github.com/Electa-Git/LineCableModels.jl/tree/main/test/references).
