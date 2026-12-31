@@ -178,15 +178,11 @@ design = let
     span, t = deg2rad(119.0), 1.1e-3
     sector = SectorShaped(
         0, 10.24e-3, span, t / sind(60), 1.02e-3, Placement(0, 0))
-    function insulated(name, θ)
-        conductor = Terminal(name, Solid(name, sector, aluminum))
-        member = Group(conductor,
-            Solid(Symbol(name, :_insulation), offset(conductor, t), pvc))
-        return @at member (0.0, 0.0, θ)
-    end
+    conductor = Terminal(:core, Solid(:core, sector, aluminum))
+    phase = Group(conductor, Solid(:insulation, offset(conductor, t), pvc))
     r_wire, r_center, r_outer = 0.79e-3, 14.36e-3, 17.25e-3
-    bundle = Enclosure(:filler, Circular(r_center - r_wire), pvc,
-        [insulated(:a, 0.0), insulated(:b, 2π / 3), insulated(:c, 4π / 3)])
+    bundle = Enclosure(
+        :filler, Circular(r_center - r_wire), pvc, cores(phase, (:a, :b, :c); r = 0))
     strand = Circular(r_wire)
     neutral = Terminal(:neutral,
         Stranded(:neutral_fill, offset(bundle, 2r_wire), pvc,

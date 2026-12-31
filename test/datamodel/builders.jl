@@ -1,3 +1,5 @@
+using LineCableModels.BaseGeometry: Contour
+
 @testset "DataModel builders" begin
     copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
     polymer = Material(:insulator, 1.0e14, 2.3)
@@ -80,8 +82,8 @@
                           rtol = 1.0e-12, atol = 1.0e-15)
             for (a, b) in zip(conductors(input), conductors(expected))
             for f in (resistivity, permeability, temperature_coefficient))
-            @test indexin(conductors(input), input.tubes) ==
-                  indexin(conductors(expected), expected.tubes)
+            @test indexin(conductors(input), annuli(input)) ==
+                  indexin(conductors(expected), annuli(expected))
             @test all(isapprox(a.r_in, b.r_in; rtol = 1.0e-12) &&
                       isapprox(a.r_ex, b.r_ex; rtol = 1.0e-12) && a.material == b.material
             for (a, b) in zip(dielectrics(input), dielectrics(expected)))
@@ -358,6 +360,20 @@
               r .* cis.([0, 2π / 3, 4π / 3])
         @test [first(member.parts).part.shape.at.φ for member in trio] ≈ [0, 2π / 3, 4π / 3]
         @test [first(member.parts).name for member in trio] == [:a, :b, :c]
+        # One core and the names of its copies declare the same cores.
+        @test cores(phase(:core), (:a, :b, :c); r) == trio
+        sector = Terminal(:core,
+            Solid(:core,
+                LineCableModels.SectorShaped(
+                    0, 10.0e-3, 2π / 3, 0, 1.0e-3, Placement(0, 0)), copper))
+        turned = cores(sector, [:a, :b, :c]; r = 0, start_angle = π / 2)
+        @test [only(member.parts).name for member in turned] == [:a, :b, :c]
+        @test [boundary(member).at.φ for member in turned] ≈ π / 2 .+ [0, 2π / 3, 4π / 3]
+        @test all(member -> area(boundary(member)) ≈ area(boundary(sector)), turned)
+        screened = Group(phase(:core).parts..., Terminal(:screen, sheath(phase(:core), copper; t = 1.0e-3)))
+        for several in (screened, insulation(wire, polymer; t = 3.0e-3))
+            @test_throws ArgumentError cores(several, (:a, :b); r)
+        end
         design = @design "three_cores" begin
             duct(polymer; shape = Circular(20.0e-3), components = trio)
             jacket(below, polymer; t = 2.0e-3)
@@ -427,6 +443,15 @@
         for placed in regions(full)
         if placed.shape isa LineCableModels.PerforatedShape)
         @test area(gap) ≈ 0 atol = 1.0e-20
+        # The strip is a ring, with an outer and an inner circle. Its span is the full turn within
+        # rounding, on either side of it, and the ring was drawn as a sector with a slit.
+        for R in (7.0e-3, 10.0e-3, 12.0e-3, 15.5e-3, 20.0e-3, 31.0e-3),
+            t in (0.1e-3, 0.2e-3)
+
+            strip = first(tape(Circular(R), copper; w = 2π * (R + t / 2), t,
+                lay = LayRatio(12)).parts).shape
+            @test length(Contour(strip).paths) == 2
+        end
         # A strand is its wires in one fill: the wire on the center, and each course on the
         # course inside it, with its lay and the angle of its first wire.
         conductor = stranded(copper; shape = Circular(1.5e-3), n = (1, 6, 12),

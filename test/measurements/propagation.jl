@@ -228,7 +228,7 @@ end
             compute(problem, CoaxialFormulation())
         end
         # No layer lies around the screen, which is the last part of the cable.
-        @test all(last(data.tubes) == last(conductors(data))
+        @test all(last(annuli(data)) == last(conductors(data))
         for data in CableData.(designs[1:3]))
         @test all(isfinite(ForwardDiff.value(part(q))) &&
                   isfinite(ForwardDiff.partials(part(q))[1])
@@ -368,7 +368,6 @@ end
         for order in (0, 20)
             result = compute(problem,
                 CoaxialFormulation(internal_impedance = :schelkunoff1934 => (; order),
-                    insulation_impedance = :ametani1980 => (; order),
                     shunt = :series => (; order)))
             @test all(isfinite(Measurements.uncertainty(part(q)))
             for Q in (result.Z, result.Y) for q in Q for part in (real, imag))
@@ -400,7 +399,6 @@ end
                 frequencies = [50.0])
             return compute(problem,
                 CoaxialFormulation(internal_impedance = :schelkunoff1934 => (; order),
-                    insulation_impedance = :ametani1980 => (; order),
                     shunt = :series => (; order)))
         end
         for θ in (0.0, 2π / 3, 4π / 3), order in (0, 20)
@@ -455,6 +453,25 @@ end
             h = 1e-7 * x
             @test Measurements.uncertainty(f(measurement(x, 1e-3 * x))) ≈
                   abs(f(x + h) - f(x - h)) / 2h * 1e-3 * x rtol = 1e-6
+        end
+    end
+
+    @testset "the circuits of a line of measured length" begin
+        line = compute(
+            flat_problem(; frequencies = [50.0, 1.0e3], grounded = false), CoaxialFormulation())
+        # One of three minor sections has a measured length.
+        sequences(M, ℓ) = fortescue(M(crossbonded(line, [ℓ, 500.0, 500.0], :sheath)))
+        for model in (ExactPi, NominalPi)
+            circuit = @inferred sequences(model, measurement(600.0, 10.0))
+            at, up, down = (sequences(model, 600.0 + h) for h in (0, 1, -1))
+            for quantity in (first ∘ resistance, last ∘ reactance, last ∘ susceptance),
+                i in 1:3
+
+                value = quantity(circuit)[i, i, :]
+                @test nominal.(value) ≈ quantity(at)[i, i, :]
+                @test Measurements.uncertainty.(value) ≈
+                      10 .* abs.(quantity(up) - quantity(down))[i, i, :] ./ 2 rtol = 1e-6
+            end
         end
     end
 

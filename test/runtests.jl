@@ -22,7 +22,13 @@ end
 # The data of a cable and of its members, each after its own members, as the rows of its
 # matrices.
 nodes(data) = [mapreduce(nodes, vcat, data.members; init = empty(data.members)); data]
-tubes(data) = mapreduce(node -> node.tubes, vcat, nodes(data))
+# The tubes of a cable without those of its members: the radii of the circle or the annulus of each, its
+# material and the helices of its current.
+function annuli(data)
+    return [(r_in = r_in(tube.shape), r_ex = r_ex(tube.shape), tube.material, tube.helices)
+            for tube in data.tubes]
+end
+tubes(data) = mapreduce(annuli, vcat, nodes(data))
 function conductors(data)
     filter(tube -> tube.material isa Material{<:Any, :conductor}, tubes(data))
 end
@@ -38,14 +44,33 @@ function axial(tube)
         linkage = LineCableModels.DataModel.solenoid_correction(helices, helices))
 end
 
+# The circle or the annulus about the origin that a formula takes.
+function ring(r_in, r_ex)
+    T = promote_type(typeof(r_in), typeof(r_ex))
+    at = Placement{T}(zero(T), zero(T), zero(T))
+    return iszero(LineCableModels.nominal(r_in)) ? Circular{T}(r_ex, at) :
+           Tubular{T}(r_in, r_ex, at)
+end
+
 @testset "LineCableModels" begin
+    include("accuracy.jl")
     # The FEM workflow sets LINECABLEMODELS_FEM to run the tests that mesh and solve, and
-    # those alone. They take the reference problems. The plain run has every other file.
+    # those alone. With `small` they are four of the reference systems, which every system
+    # solves. The plain run has every other file.
     if haskey(ENV, "LINECABLEMODELS_FEM")
         include("references/problems.jl")
-        include("gmsh/mesh.jl")
-        include("gmsh/compute.jl")
-        include("gmsh/modes.jl")
+        include("gmsh/references.jl")
+        if ENV["LINECABLEMODELS_FEM"] != "small"
+            include("gmsh/mesh.jl")
+            include("gmsh/compute.jl")
+            include("gmsh/modes.jl")
+        end
+    elseif haskey(ENV, "LINECABLEMODELS_ACCURACY")
+        # The tests with a row in `references/accuracy.tsv`, alone, which write the file.
+        include("references/problems.jl")
+        include("engine/references.jl")
+        include("engine/interior.jl")
+        write_accuracy()
     else
         @testset "Aqua" begin
             Aqua.test_all(LineCableModels)
@@ -70,7 +95,7 @@ end
         include("basegeometry/gmd.jl")
         include("datamodel/gmd.jl")
         include("datamodel/data.jl")
-        include("engine/stages.jl")
+        include("engine/references.jl")
         include("references/input.jl")
         include("engine/reductions.jl")
         include("engine/integral.jl")
@@ -94,7 +119,8 @@ end
         include("engine/modes.jl")
         include("engine/eigentracking.jl")
         include("engine/interior.jl")
-        include("engine/result.jl")
+        include("engine/fortescue.jl")
+        include("engine/linemodels.jl")
         include("measurements/extension.jl")
         include("measurements/propagation.jl")
         include("forwarddiff/extension.jl")

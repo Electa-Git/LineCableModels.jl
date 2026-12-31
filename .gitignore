@@ -4,6 +4,7 @@
 /docs/build/
 /docs/Manifest.toml
 /test/health/Manifest.toml
+/test/harmonicpowermodels/Manifest.toml
 /docs/src/examples/
 # Vale packages that the prose job downloads.
 /.github/prose/styles/ai-tells/

@@ -15,7 +15,7 @@ end
         @test nominal(complex(1.0, -2.0)) === complex(1.0, -2.0)
     end
 
-    @testset "tolerance at a scale, from the floating-point spacing at its nominal value" begin
+    @testset "tolerance at a scale, from the Float64 spacing at its nominal value" begin
         tolerance = LineCableModels.tolerance
         @test tolerance(1.0) === sqrt(eps(1.0))
         @test tolerance(3.0e-3) === sqrt(eps(3.0e-3))

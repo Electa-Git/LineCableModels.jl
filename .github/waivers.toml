@@ -179,14 +179,6 @@ reason = "The rule reads 'a lens' as a figure for a point of view, and here it i
 
 [[waiver]]
 tool = "vale"
-rule = "Project.CataphoricForecasting"
-file = "test/datamodel/data.jl"
-text = "Two helices are linked over the area that their circles share, by quadrature"
-kind = "misfire"
-reason = "The rule read the sentence-initial 'Two helices are' as a count that announces a list, but it counts the two physical helices under test, and the cases after the colon are three relative positions of their circles, not the two items counted."
-
-[[waiver]]
-tool = "vale"
 rule = "ai-tells.FigurativeKeeps"
 file = "src/datamodel/data.jl"
 text = "Its tube keeps the helices of the current, from which"
@@ -195,19 +187,11 @@ reason = "The rule reads `current` as the state in which something is kept, and 
 
 [[waiver]]
 tool = "vale"
-rule = "Project.CataphoricForecasting"
-file = "src/datamodel/equivalents.jl"
-text = "Two helices are linked over the area that"
+rule = "Project.FigurativeShape"
+file = "docs/src/computing.md"
+text = "A shape whose numbers are all `Float64` is computed in `Float64`"
 kind = "misfire"
-reason = "The rule read \"Two helices are\" as a count that announces a list, but the two helices are the subject of a statement of physics (their fields link over the area their circles share), and the colon leads into its equation."
-
-[[waiver]]
-tool = "vale"
-rule = "Project.CataphoricForecasting"
-file = "docs/src/data-model.md"
-text = "Two helices are linked over the area that their circles share"
-kind = "misfire"
-reason = "The rule reads 'Two helices are' as a count that announces a list, and the sentence announces none: it takes any two helices of laid wires, whose circles the package computes, and states over which area their fields are linked."
+reason = "The rule read 'A shape' as a figure of speech for code or a model, but here it is the geometric cross-section of a cable part, such as a circle or a sector, whose dimensions and placement are the numbers in `Float64`."
 
 [[waiver]]
 tool = "vale"

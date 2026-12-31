@@ -197,7 +197,11 @@ $(TYPEDSIGNATURES)
 
 Return the absolute tolerance at the scale `x`, in the unit of `x`:
 ``\\sqrt{\\operatorname{eps}(x)}\\,\\max(1, x)``. Here ``\\operatorname{eps}(x)`` is the
-spacing of floating-point numbers at the nominal value of `x`.
+spacing of the `Float64` numbers at the nominal value of `x`.
+
+Two parts of a cable touch when they lie within this length of each other. It is the same in
+every number type. The dimensions of a cable are decimal numbers, and `4.5e-3` in `Float64`
+differs from three times `1.5e-3` in `BigFloat` by the rounding of `Float64`.
 
 # Arguments
 
@@ -205,9 +209,12 @@ spacing of floating-point numbers at the nominal value of `x`.
 
 # Returns
 
-- The tolerance, a real number of the nominal type of `x`, in the unit of `x`.
+- The tolerance, a `Float64`, in the unit of `x`.
 """
-tolerance(x::Real) = sqrt(eps(float(nominal(x)))) * max(one(nominal(x)), nominal(x))
+function tolerance(x::Real)
+    scale = Float64(nominal(x))
+    return sqrt(eps(scale)) * max(1.0, scale)
+end
 
 include("options.jl")
 

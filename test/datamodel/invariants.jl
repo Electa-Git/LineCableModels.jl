@@ -29,7 +29,7 @@ using LineCableModels.DataModel: CONDUCTOR, PerforatedShape
         @test [design.id
                for (design, data) in built
                if !isapprox(sum(placed -> area(placed.shape), regions(data)),
-            area(boundary(design)); rtol = sqrt(eps(float(area(boundary(design))))))] ==
+            area(boundary(design)); rtol = LineCableModels.tolerance(area(boundary(design))))] ==
               String[]
     end
 
@@ -47,7 +47,8 @@ using LineCableModels.DataModel: CONDUCTOR, PerforatedShape
         # The dielectric regions of each cable of the data follow the regions of its design in
         # their order. Each is a region of the design with its tag, its cross-section and its
         # material. A stranded dielectric gives instead one region, in the outline of its
-        # fill.
+        # fill. The filler of an enclosure is one region too, in the outline of the fill. Its holes are
+        # the members, or it is an annulus around a cable on its axis.
         violating = String[]
         for (design, data) in built, cable in nodes(data)
 
@@ -59,7 +60,7 @@ using LineCableModels.DataModel: CONDUCTOR, PerforatedShape
                               (region.shape == placed.shape &&
                                region.material == placed.material ||
                                region.shape isa PerforatedShape &&
-                               region.shape.outer == placed.shape),
+                               boundary(region.shape) == boundary(placed.shape)),
                     regions(design), k + 1)
                 k === nothing || continue
                 push!(violating, design.id)

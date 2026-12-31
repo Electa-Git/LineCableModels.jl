@@ -89,7 +89,6 @@ end
     for (system, earth, formulation) in (
             (pipe.system, pipe.earth,
                 CoaxialFormulation(internal_impedance = :schelkunoff1934 => (order = 20,),
-                    insulation_impedance = :ametani1980 => (order = 20,),
                     shunt = :series => (order = 20,))),
             (system, earth, formulation)),
         nf in (11, 101)
@@ -179,35 +178,6 @@ end
         expected = compute(reference, CoaxialFormulation())
         @test reinterpret(UInt64, result.Z) == reinterpret(UInt64, expected.Z)
         @test reinterpret(UInt64, result.Y) == reinterpret(UInt64, expected.Y)
-    end
-
-    @testset "a layered earth under the equivalent earth of Xue, against its FEM row" begin
-        reference = Dict(REFERENCES)["two_bare_wires"]
-        earth = EarthModel((EarthLayer(Inf, 1.0, 1.0), EarthLayer(100.0, 10.0, 1.0, 5.0),
-            EarthLayer(500.0, 20.0, 1.0, 10.0), EarthLayer(50.0, 5.0, 1.0)))
-        problem = LineParametersProblem(reference.system, earth;
-            temperature = reference.temperature, frequencies = [1000.0])
-        result = compute(problem, CoaxialFormulation(equivalent_earth = :xue2021))
-        rows = Dict((source, quantity) => zeros(ComplexF64, 2, 2)
-        for source in ("analytical", "fem"), quantity in ("Z", "Y"))
-        path = joinpath(@__DIR__, "..", "references", "two_bare_wires", "xue2021.csv")
-        for line in eachline(path)
-            fields = split(line, ',')
-            haskey(rows, (fields[1], get(fields, 3, ""))) || continue
-            row = parse(Int, fields[4])
-            column = parse(Int, fields[5])
-            value = complex(parse(Float64, fields[6]), parse(Float64, fields[7]))
-            rows[(fields[1], fields[3])][row, column] = value
-        end
-        # The FEM deviations are the README's status of the file, at its printed precision.
-        for (quantity, computed, status) in
-            (("Z", result.Z, 0.000208), ("Y", result.Y, 0.00072))
-            analytical = rows[("analytical", quantity)]
-            scale = maximum(abs(analytical[i, i]) for i in 1:2)
-            @test maximum(abs, computed[:, :, 1] - analytical) <= 1e-9 * scale
-            @test round(maximum(abs, rows[("fem", quantity)] - analytical) / scale;
-                sigdigits = 3) == status
-        end
     end
 
     @testset "the layer map and the media terms" begin
@@ -314,16 +284,18 @@ end
         Y = similar(Z)
         # At the sample of the prescribed wave, the matrices are the slice of the scan. The
         # sample of another frequency than that of the state computes the frequency first.
+        # The scan has the potential coefficients inside the cables from its first frequency, with
+        # another last digit.
         principal = (; f, media, Γ = zero(s), κ = ())
         state(Z, Y, principal)
         @test state.f == f
-        @test Z == scan.Z[:, :, k] && Y == scan.Y[:, :, k]
+        @test Z == scan.Z[:, :, k] && isapprox(Y, scan.Y[:, :, k]; rtol = 1e-14)
         # A second sample of the frequency, with the principal roots at its Γx.
         γ² = map(medium -> medium.γ², media)
         point = (sqrt(γ²[1] - Γ^2), sqrt(γ²[2] - Γ^2))
         sample = (; f, media, Γ, κ = point)
         state(Z, Y, sample)
-        @test Z == prescribed.Z[:, :, k] && Y == prescribed.Y[:, :, k]
+        @test Z == prescribed.Z[:, :, k] && isapprox(Y, prescribed.Y[:, :, k]; rtol = 1e-14)
         @test Z != scan.Z[:, :, k]
         # At that sample, the modal matrix of a line without reductions under one earth formula
         # is the cable-internal term plus the formula's earth-return term. It equals
@@ -385,7 +357,7 @@ end
         # The matrices inside the cables are as the frequency has them, and the first sample
         # gives the first matrices again.
         state(Z, Y, principal)
-        @test Z == scan.Z[:, :, k] && Y == scan.Y[:, :, k]
+        @test Z == scan.Z[:, :, k] && isapprox(Y, scan.Y[:, :, k]; rtol = 1e-14)
         # The arguments pass through an anonymous function, where their types are concrete.
         @test only(map((c, z, y, x) -> @allocated(c(z, y, x)),
             (state,), (Z,), (Y,), (principal,))) == 0
@@ -497,6 +469,7 @@ end
         @test maximum(presented) < m_high * radius
     end
 
+    # No reference is outside the range of a default formula.
     @testset "no warning on the references with the default formulations" begin
         for (case, problem) in REFERENCES
             @test_logs compute(problem, CoaxialFormulation())

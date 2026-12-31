@@ -108,6 +108,19 @@
                     Solid(:jacket, offset(pipe, 5.0e-3), xlpe)) => [
                     :a => 1, :b => 2, :c => 3, :pipe => 4])
         end
+        # Two insulated flat bars in a sheath.
+        let
+            bars = map((:a, :b), (-1.7e-3, 1.7e-3)) do name, y
+                bar = Terminal(name, Solid(name, Rectangular(10.0e-3, 2.0e-3), copper))
+                return resolve(Placement(0.0, y, 0.0),
+                    Group(bar, Solid(:insulation, offset(bar, 0.6e-3), pvc)))
+            end
+            filler = Enclosure(:filler, Circular(8.0e-3), pvc, collect(bars))
+            sheath = Terminal(:sheath, Solid(:sheath, offset(filler, 1.0e-3), copper))
+            push!(cables,
+                build(CableDesign, "bars", filler, sheath) => [
+                    :a => 1, :b => 2, :sheath => 3])
+        end
         # A cable that the builders declare, with a screen of wires under a tape.
         r = 1.8e-3
         push!(cables,

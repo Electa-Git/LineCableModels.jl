@@ -9,7 +9,8 @@ contributions of the conductors, the dielectrics, the air and the earth. The the
 organized according to these contributions. The first page describes the transmission-line
 equations and the assembly of the matrices. The following pages describe the formulas of each
 contribution, from the conductors outward to the earth, and the material properties on which
-they depend. The last page describes the modes of the line. The available formulas are listed by
+they depend. The last two pages describe the modes of the line and the models of a line between
+its two ends. The available formulas are listed by
 family in the [Formulation index](@ref).
 
 - [Matrix formulation](matrix.md): transmission-line equations, block assembly of the
@@ -24,6 +25,8 @@ family in the [Formulation index](@ref).
   homogeneous equivalent earth models of a layered earth.
 - [Modal analysis](modes.md): eigenvalues of the matrix product, roots of the modal equation
   and mode tracking.
+- [Line models](line-models.md): exact and nominal π circuits of a line in sections, with the
+  bonding of its sheaths, its transposition and its symmetrical components.
 
 ## Formulation index
 

@@ -111,11 +111,13 @@ function Base.isdisjoint(B::Circular, hole::Circular)
 end
 Base.isdisjoint(B::Circular, hole::AbstractShape) = isdisjoint(hole, B)
 # Sectors about one center, such as the strips of a screen, lie apart in angle or in radius.
-# A corner that is displaced or rounded lies within the sharp sector.
+# A corner that is displaced or rounded lies within the sharp sector. The insulation of a sector can
+# reach beyond it: its sides then meet on the other side of the center, at a negative `apex`.
 function Base.isdisjoint(B::SectorShaped, hole::SectorShaped)
     r = max(B.ro, hole.ro)
     θ = abs(rem2pi(nominal(B.at.φ - hole.at.φ), RoundNearest))
-    return abs(nominal(B.at(0) - hole.at(0))) <= tolerance(r) &&
+    return min(nominal(B.apex), nominal(hole.apex)) >= 0 &&
+           abs(nominal(B.at(0) - hole.at(0))) <= tolerance(r) &&
            (θ + tolerance(θ) >= nominal(B.span + hole.span) / 2 ||
             nominal(B.ro) <= nominal(hole.ri) + tolerance(r) ||
             nominal(hole.ro) <= nominal(B.ri) + tolerance(r)) ||
@@ -328,6 +330,14 @@ function Contour(sector::SectorShaped{T}) where {T}
                 Segment{T}(upper_back(1), upper_base(0)), upper_base, inner, lower_base,
                 Segment{T}(lower_base(1), lower_back(0)), lower_back]])
         end
+        # The sides meet in a corner that is not convex from the half-round on, or whose arc has no
+        # length within the tolerance at which an outline closes.
+        if nominal(ρ) * (π - nominal(sector.span)) <= tolerance(sector.ro)
+            tip = c(sector.apex)
+            return Contour{T}([
+                Curve{T}[outer, upper_back, Segment{T}(upper_back(1), tip),
+                Segment{T}(tip, lower_back(0)), lower_back]])
+        end
         tip = c(sector.apex + ρ / sin(α))
         tip_arc = Arc{T}(Placement{T}(reim(tip)..., c.φ + α + T(π) / 2), ρ, π - sector.span)
         return Contour{T}([
@@ -335,7 +345,11 @@ function Contour(sector::SectorShaped{T}) where {T}
             Segment{T}(upper_back(1), tip_arc(0)), tip_arc,
             Segment{T}(tip_arc(1), lower_back(0)), lower_back]])
     end
-    if sector.span == 2π
+    # The sector is a ring when its two sides touch. The span of a tape as wide as its circle is
+    # the full turn within rounding. A span with an uncertainty or a derivative keeps its sides,
+    # because they move with it.
+    if sector.span == nominal(sector.span) &&
+       (2π - nominal(sector.span)) * nominal(sector.ro) <= tolerance(sector.ro)
         if iszero(nominal(sector.ri))
             return Contour(Circular{T}(sector.ro, c))
         end

@@ -191,8 +191,8 @@ end
         @test Engine.Γx(FEM()) === ()
         # The order of each formula that has the option is a nonnegative integer.
         @testset "the order of :$id" for (slot, id) in
-                                         ((:internal_impedance, :schelkunoff1934),
-            (:insulation_impedance, :ametani1980), (:shunt, :series))
+                                         (
+            (:internal_impedance, :schelkunoff1934), (:shunt, :series))
             @test_throws "the option order must be in 0:" CoaxialFormulation(;
                 slot => id => (order = -1,))
         end

@@ -1,32 +1,43 @@
 # Reference results
 
-Per-unit-length line parameters of the eleven cable systems of this release, computed with the
-earth-return formula `:martins2026` and with FEM. The tests compare the package against them.
+Per-unit-length line parameters of eighteen cable systems by finite elements (FEM), and the
+errors of the package against them.
+
+The file `accuracy.tsv` has one row for each error: the case, the quantity, the reference and the
+largest relative error in percent.
+
+- In the rows of the reference systems, the reference is the FEM. `engine/references.jl` computes the
+  default formulation at the FEM frequencies. It compares `R`, `X` and `Y` between two conductors
+  with the others open. The two are a conductor and the earth, two conductors of a cable, or the same
+  conductor of two cables. Each quantity has a row up to 100 Hz, one from there to 10 kHz and one
+  above.
+- In the other rows, the test computes the reference for the inside of a cable. It is the solution by
+  charges on the outlines of the regions (`outlines.jl`) or by the current resolved in the sections of
+  the conductors (`sections.jl`).
+
+A test passes when its error is at most that of its row plus the accuracy of the reference. That
+accuracy is 1 % for FEM, 0.1 % for the charges on the outlines and 0.5 % for the resolved current.
+This command writes the rows:
+
+```sh
+LINECABLEMODELS_ACCURACY=record julia --project=. -e 'using Pkg; Pkg.test()'
+```
+
+It runs these tests alone. It writes the new rows and the smaller errors. It prints a larger error and
+leaves the row as it is. With `accept` in the place of `record`, it writes the larger errors too.
 
 A run on the tree of the commit that records them computed the FEM rows of every case. The FEM runs of
 the variants below, and the FEM rows of `two_bare_wires/xue2021.csv`, are those of `a440c6f04`.
 
-The analytical rows come from `compute(problem, CoaxialFormulation())` at the 101 frequencies
-of the problem, computed at `2cb64e1b9`. Later commits computed these rows of `Z` again:
-
-- `coaxial_circular_strands` and `cable_220kv_milliken_1x2500_252_trefoil`: `4dd7ac684`.
-- `one_insulated_sector` and `three_insulated_sectors`: the commit that records the exact curves
-  of the outlines with the geometric mean distance of their contours by a fixed rule.
-- The other seven cases with a laid conductor, and `Zin` of `coaxial_rectangular_strands`: the
-  commit in which each helix of a region keeps the circle on which it winds.
-
-The commit `ff7cebabb` computed these rows of `Y` again: `coaxial_rectangular_strands`,
-`milliken_solid_segments`, `cable_18kv_1000mm2_trefoil`, `cable_30kv_na2xs2y_630mm2_trefoil`,
-`cable_132kv_630mm2_flathor` and `cable_380kv_2000mm2_flatver`.
-
 The case `three_cores_steel_pipe` computes its interior at order 20, the option `order` of
-`:schelkunoff1934`, `:ametani1980` and `:series`. The FEM rows come from the formulation of
-the FEM test of the suite, `FEM(; bundle = false, kron = false, transposition = false)`. They
-hold 11 of the frequencies.
+`:schelkunoff1934` and `:series`. The FEM rows come from the formulation of
+the FEM test of the suite, `FEM(; bundle = false, kron = false, transposition = false)`.
 
 The build of record is `GetDP_jll` 3.5.2, GetDP's release candidate `getdp_4_0_0_rc2` at its commit
-`c6c73876` with its commit `cba70083`, and Gmsh 4.15.2 on x86_64 Linux. The suite compares the FEM rows at 1e-6 on it.
-On another build, the suite skips that comparison and warns with both builds.
+`c6c73876` with its commit `cba70083`, and Gmsh 4.15.2 on x86_64 Linux. Another build meshes the same
+geometry slightly differently, and its results were at most 6e-4 of the largest diagonal entry away. The FEM tests of
+the suite solve the eleven systems of `problems.jl` at 0.1 Hz, 1 kHz and 1.58 MHz, and
+`milliken_solid_segments` at 1 kHz alone. They compare the results with the rows within 1e-3.
 
 | Case | System |
 |---|---|
@@ -60,7 +71,7 @@ meet 1.27 mm from its center. It measures 86.5 mm², against the nominal section
 cable's designation. A PVC layer of 1.1 mm follows its outline, and a PVC jacket of 3 mm follows
 that layer.
 
-The analytical rows of that case come from the equivalent tube of the sector: 2.585 mm to
+The coaxial formulation takes the equivalent tube of that sector: 2.585 mm to
 5.849 mm, of the same area. Its resistivity gives the sector's conductance, and its
 permeability gives the sector's own geometric mean distance from its outline. So the case compares
 that equivalent section of a sector with FEM.
@@ -93,16 +104,13 @@ permeability 10. A PE jacket of 5 mm follows, and each core and the pipe is a te
 
 Each case folder holds `matrices.csv`. Its comment lines give the
 conductors in row and column order, and the units. Each row is one entry of one matrix:
-`source` (`analytical` or `fem`), `frequency_hz`, `quantity` (`Z` in Ω/m or `Y` in S/m), `row`,
-`column`, `real`, `imaginary`. The analytical rows hold 101 frequencies from 0.1 Hz to 10 MHz,
-evenly spaced on a logarithmic scale. The FEM rows hold 11 of them, one per 0.8 decade.
+`source` (`fem`), `frequency_hz`, `quantity` (`Z` in Ω/m or `Y` in S/m), `row`, `column`, `real`,
+`imaginary`. The rows hold 11 of the 101 frequencies of the problem, from 0.1 Hz to 10 MHz, one per 0.8 decade.
 
 Each case folder also holds `physical.geo`, the geometry file of the FEM run of its case. The
 geometry tests compare against these files.
 
-Computing a case again with OpenBLAS on one thread (`OPENBLAS_NUM_THREADS=1`)
-gives analytical values identical to the bit. FEM meshes depend on
-incidental state such as the length of the run directory's path.
+FEM meshes depend on incidental state such as the length of the run directory's path.
 
 ## Intermediate matrices
 
@@ -117,9 +125,9 @@ and `Y`, at the same 101 frequencies:
 - `Pg`, per cable: the earth-return potential coefficients of the cables from their outer
   surfaces in m/F.
 
-The reference problems of `problems.jl` computed them at `2cb64e1b9`, with the formulation of
-the analytical rows of `matrices.csv`. The rows of `Zin` in the two coaxial cases come from the
-commits of their rows of `Z`.
+The reference problems of `problems.jl` computed them with the default formulation at `2cb64e1b9`. The rows
+of `Zin` in `coaxial_circular_strands` come from `4dd7ac684`, and those in `coaxial_rectangular_strands` from the
+commit in which each helix of a region keeps the circle on which it winds.
 With the keyword `trace = true`, `compute` returns these
 four matrices in `result.trace`.
 
@@ -128,17 +136,16 @@ row is one entry of one matrix: `source` (`analytical`), `frequency_hz`, `matrix
 `real`, `imaginary`.
 
 `Z` is `Zin` plus `Zg`, whose entry for two cables adds to every pair of their conductors, and `Y`
-is `jω (Pin + Pg)⁻¹`, with `Pg` added in the same way. Rebuilt so, each `stages.csv` gives the
-analytical rows of its `matrices.csv` within 6e-15 of the largest diagonal entry.
+is `jω (Pin + Pg)⁻¹`, with `Pg` added in the same way.
 
-`stages.csv` uses `Γ = 0`, as `matrices.csv` does. `stages-gamma.csv` prescribes the longitudinal
+`stages.csv` uses `Γ = 0`, the default. `stages-gamma.csv` prescribes the longitudinal
 wavenumber `Γ_k = j·1.01·2π·f_k/c` on both earth matrices, with `c = 299792458` m/s. It changes
 `Zg` and `Pg` by up to 7.5e-4 of their values and leaves `Zin` and `Pin` unchanged. A second
 computation gives every data row again, byte for byte.
 
 ## Status
 
-FEM against the analytical results, per FEM frequency, as e_Z = max|ΔZ_ij| / max|Z_ii| and
+FEM against the coaxial formulation, per FEM frequency, as e_Z = max|ΔZ_ij| / max|Z_ii| and
 e_Y = max|ΔY_ij| / max|Y_ii|. The FEM accuracy level is 1 %.
 
 The maxima over the 11 FEM frequencies:
@@ -154,7 +161,7 @@ The maxima over the 11 FEM frequencies:
 | `one_bare_wire` | 0.00186 % | 0.00187 % |
 | `one_insulated_sector` | 0.833 % | 1.78 % |
 | `milliken_solid_segments` | 3.39 % | 0.438 % |
-| `three_insulated_sectors` | 5.74 % | 40.3 % |
+| `three_insulated_sectors` | 0.783 % | 11.5 % |
 | `three_cores_steel_pipe` | 0.0495 % | 0.0189 % |
 
 In the two coaxial cases, the two models represent the cable differently:
@@ -166,19 +173,18 @@ In the two coaxial cases, the two models represent the cable differently:
   correction of the armor, and the two-dimensional model has none.
 - e_Z from 25 Hz to 40 kHz: the magnetic armor wires compared with the equivalent tube.
 
-The analytical rows include the axial fields of the helical core and armor. Above 40 kHz, e_Z is at
+The coaxial formulation includes the axial fields of the helical core and armor. Above 40 kHz, e_Z is at
 most 1.13 % in both cases. Without the axial terms it is at most 1.60 %.
 
-The file `two_bare_wires/xue2021.csv` gives `analytical` and `fem` rows of `Z` and `Y` at 1 kHz
+The file `two_bare_wires/xue2021.csv` gives the `fem` rows of `Z` and `Y` at 1 kHz
 for the wires of `two_bare_wires` on a layered earth. The upper layer is 100 Ω·m and 5 m thick
-with εr 10. Below it lie 10 m of 500 Ω·m with εr 20 and a half-space of 50 Ω·m with εr 5. Both
-rows use the equivalent earth `:xue2021`, of 62.05 Ω·m and relative permittivity −48 962 at that
+with εr 10. Below it lie 10 m of 500 Ω·m with εr 20 and a half-space of 50 Ω·m with εr 5. They
+use the equivalent earth `:xue2021`, of 62.05 Ω·m and relative permittivity −48 962 at that
 frequency.
 
 The FEM row deviates by e_Z 0.0208 % and e_Y 0.0720 %, and the pair by 0.0376 % and 0.0732 % on its
 homogeneous earth. So the field solve computes with the negative permittivity of the equivalent
-layer within the FEM accuracy level. Both computations ran once.
-The test suite repeats the analytical one alone.
+layer within the FEM accuracy level. The FEM ran once.
 
 For `one_insulated_sector`, e_Z rises from 4.90e-6 % at 0.1 Hz to 0.0947 % at 1 kHz and 0.833 %
 at 10 MHz. Its e_Y is 1.78 % up to 6.31 kHz, then falls to 1.71 % at 251 kHz, 1.35 % at 1.58 MHz
@@ -194,29 +200,25 @@ From 158 Hz to 10 MHz, e_Z rises from 1.71 % to 3.39 % in Z22. The axial field o
 screen and tape gives that deviation, and a two-dimensional FEM model has no such field. Without
 the axial terms, e_Z is at most 0.248 % from 1 kHz to 1.58 MHz, and 1.97 % at 10 MHz in Z11.
 
-For `three_insulated_sectors`, e_Z is 0.00276 % at 0.1 Hz, in the self entry of the neutral, and
-0.395 % at 25.1 Hz, in the entries between cores. From 158 Hz it lies in the self entries of the cores. It is 1.09 % at 158 Hz, 3.52 % at 6.31 kHz,
-3.60 % at 39.8 kHz and 5.74 % at 10 MHz. At order 0, the
-analytical model treats each sector as its equivalent tube. The model places each sector's
-current at its centroid for terms between cores and omits the proximity effect.
+For `three_insulated_sectors`, e_Z lies in the self entries of the cores: 0.0556 % at 0.1 Hz, 0.341 % at 1 kHz,
+0.370 % at 39.8 kHz and 0.783 % at 10 MHz. The analytical model has the current of each core on the segments of its
+outline.
 
-Its e_Y stays at 11.3 % from 0.1 Hz to 6.31 kHz, then reaches 11.5 % at 39.8 kHz. It rises to
-14.2 % at 251 kHz, 28.7 % at 1.58 MHz and 40.3 % at 10 MHz, equal in `Y11`, `Y22` and `Y33`. The largest
-difference is in the self-admittance of a core. With `C_ij = Im Y_ij / ω`, FEM gives `C22` of 1096 pF/m
-against the analytical 592 pF/m at all 11 frequencies. Most of the difference is between
-cores. FEM gives `C21` and `C23` of −309 pF/m, against −122 pF/m analytically at all
-11 frequencies.
+Its e_Y is 11.5 % from 0.1 Hz to 1 kHz, in `Y44` of the neutral. It falls to 8.85 % at 251 kHz and
+5.12 % at 1.58 MHz, and is 6.67 % at 10 MHz. The analytical `Y` of the cores comes from the closed form for
+sectors. With `C_ij = Im Y_ij / ω` at 0.1 Hz, in pF/m:
 
-The analytical model treats the 30 neutral wires as a tube. The insulation, the filler and
-the neutral fill are the same PVC. A FEM run draws the neutral as its tube.
-It gives e_Y of 11.9 % up to 6.31 kHz and 42.6 % at 10 MHz, in `Y11`.
-The variant's analytical rows are those of the case. The sector taken as its tube remains the
-difference between the models.
+| Entry | FEM | Analytical |
+|---|---|---|
+| `C11`, a core | 1096 | 1127 |
+| `C12`, two cores | −309 | −305 |
+| `C14`, a core and the neutral | −476 | −517 |
+| `C44`, the neutral | 4409 | 4980 |
 
-The capacitance difference `|ΔY22| / ω` stays at 504 pF/m at all 11 frequencies, while `|ΔY22|`
-grows with ω. The scale of e_Y is the largest magnitude on the analytical diagonal, here `|Y44|`
-of the neutral. That scale grows with ω at every frequency, in proportion to ω below 1 kHz.
-At high frequency, `|Y44| / ω` falls. This fall raises e_Y.
+The analytical model treats the 30 neutral wires as a tube. The tube closes the gaps between the wires,
+and has a larger capacitance to the cores and to the earth than the wires have. The insulation, the filler and
+the neutral fill are the same PVC. With the neutral drawn as its tube, a solution by charges on the
+outlines gives `C11` of 1124 pF/m and `C44` of 4958 pF/m. With the 30 wires, it gives 1093 pF/m and 4412 pF/m.
 
 For `three_cores_steel_pipe` at order 20, e_Z stays below 0.0014 % up to 1.58 MHz and reaches
 0.0495 % at 10 MHz, in the self entries of the cores. Its e_Y stays below 0.00075 % up to
@@ -227,16 +229,15 @@ within the FEM accuracy level of 1 %.
 
 The files `<case>/problem.jl` declare seven more cable systems, and the scripts in `test/manual/cases/` compute them.
 Each script writes a `matrices.csv` in the columns above, under `.linecablemodels/cases/<case>/<yyyymmdd-HHMMSS>/` in
-the current directory. The files `<case>/matrices.csv` hold those rows. Six of them hold `analytical` rows of
-`CoaxialFormulation(bundle = false, kron = false, transposition = false)` at the 101 frequencies and `fem` rows of `FEM`
-with the same options at 11 of them. Each conductor of a cable is a terminal of its own. The suite compares the
-`analytical` rows of the seven systems with the package, at 1e-12 of the largest diagonal entry.
+the current directory, and prints the deviations from the coaxial formulation. The files `<case>/matrices.csv` hold
+those rows. Six of them come from `FEM(bundle = false, kron = false, transposition = false)` at 11 of the 101
+frequencies, where each conductor of a cable is a terminal of its own.
 
 The `fem` rows of `cable_220kv_milliken_1x2500_252_trefoil` stop at the ninth of the 11 frequencies, 251 kHz. The solution
 on the mesh of its 1098 pressed wires takes 30 GB there. On the coarser mesh of `a440c6f04` it took 41 GB at 1.58 MHz.
 
 The seventh, `cable_30kv_630mm2_trefoil`, computes the cables of the example `examples/cable_30kv_630mm2_trefoil.jl` at
-the 50 multiples of 50 Hz up to 2500 Hz. Both formulations remove its grounded screens by Kron reduction and transpose its phases.
+the 50 multiples of 50 Hz up to 2500 Hz. The formulation removes its grounded screens by Kron reduction and transposes its phases.
 Every system lies in earth of 100 Ω·m (εr 10). The problem and the FEM formulation of each script gave the
 FEM rows, with Gmsh 4.15.2 and `GetDP_jll` 3.5.2 on x86_64 Linux. Run each script from the repository
 root as `julia --project=docs test/manual/cases/<case>.jl`.
@@ -265,7 +266,7 @@ Table 20 of the ABB user's guide of XLPE land cable systems (revision 5) gives t
 conductors of 630 mm² and 1000 mm² have diameters of 30.2 mm and 37.9 mm. Its conductors of 2000 mm² have a diameter
 of 54.4 mm.
 
-FEM against the analytical rows gives these maxima of e_Z and e_Y over the FEM frequencies, with the frequency and the
+FEM against the coaxial formulation gives these maxima of e_Z and e_Y over the FEM frequencies, with the frequency and the
 entry of each maximum and the RMS over the frequencies:
 
 | Case | e_Z | At | RMS | e_Y | At | RMS |
@@ -285,17 +286,17 @@ keeps it. Up to 1 kHz, this limitation of the coaxial formulation gives e_Y of 1
 and 93.9 %.
 
 In the two cases with the cables in contact, the FEM model separates the outlines by a film of earth of 1e-3 of the sum
-of their radii, 0.053 mm and 0.058 mm, as [Finite element solver](../../docs/src/fem.md) describes. The analytical rows
-take the declared placements.
+of their radii, 0.053 mm and 0.058 mm, as [Finite element solver](../../docs/src/fem.md) describes. The coaxial
+formulation takes the declared placements.
 
-The analytical rows correct the impedance of the helical core and screen wires for their lays, and the two-dimensional
-FEM model has no lay. With every lay straight in the analytical rows (lay ratio 10⁶), the maximum e_Z of the two flat
+The coaxial formulation corrects the impedance of the helical core and screen wires for their lays, and the two-dimensional
+FEM model has no lay. With every lay straight in the coaxial formulation (lay ratio 10⁶), the maximum e_Z of the two flat
 formations is 1.71 % and 2.18 %. It lies in core entries at 10 MHz. The maximum e_Z of the two
 trefoils is 7.28 % for `cable_18kv_1000mm2_trefoil` and 8.62 % for `cable_30kv_na2xs2y_630mm2_trefoil`, at 10 MHz. A FEM run of
 `cable_132kv_630mm2_flathor` with straight lays gives its `fem` rows again within 7.5e-10 of the largest diagonal entry,
 at 0.1 Hz and 10 MHz.
 
-In an analytical run of `cable_132kv_630mm2_flathor` with straight lays, the 61 core wires become one solid copper core
+In a coaxial run of `cable_132kv_630mm2_flathor` with straight lays, the 61 core wires become one solid copper core
 of their area, inside the same fill. Its e_Z exceeds the stranded core's at every FEM frequency from 0.1 Hz to
 39.8 kHz, at most 1.81 % at 158 Hz.
 
@@ -312,14 +313,14 @@ proximity of the cables and from the axial field of the screen, which the FEM mo
 terms, e_Z is at most 5.96 %, at 251 kHz in (3,3). Without them and with the cables five diameters apart, e_Z is at most
 0.484 % at 158 Hz, 1 kHz, 39.8 kHz and 251 kHz.
 
-For `cable_640kv_2000mm2_bipole`, e_Z stays below 0.30 % up to 1.58 MHz. With a straight lay in the analytical rows
+For `cable_640kv_2000mm2_bipole`, e_Z stays below 0.30 % up to 1.58 MHz. With a straight lay in the coaxial formulation
 (lay ratio 10⁶), e_Z is at most 0.780 %, at 10 MHz in the core. Its RMS is 0.240 %.
 
 For `cable_30kv_630mm2_trefoil`, the script also compares the positive-sequence parameters `z1 = zs - zm` and
-`y1 = ys - ym`. FEM against the analytical rows, the resistance `R1` deviates by +5.58 % at 50 Hz, -12.6 % at 650 Hz and
+`y1 = ys - ym`. FEM against the coaxial formulation, the resistance `R1` deviates by +5.58 % at 50 Hz, -12.6 % at 650 Hz and
 -5.63 % at 2500 Hz. The reactance `X1` deviates by -7.83 % at 250 Hz to +1.43 % at 2000 Hz, and the susceptance `B1` by
 less than 0.0001 % at every frequency. These deviations come from the proximity of the touching cables. With the cables five
-diameters apart, e_Z is at most 0.0549 %, and `R1` and `X1` lie within 0.11 % and 0.094 % of the analytical values.
+diameters apart, e_Z is at most 0.0549 %, and `R1` and `X1` lie within 0.11 % and 0.094 % of the coaxial values.
 
 ## Sector core against its equivalent tube
 
@@ -354,7 +355,7 @@ computation ran once.
 
 The formula `:wedepohl1973` approximates the surface impedances of `:schelkunoff1934` by the closed
 forms of its paper. The copper sheath of the coaxial cases has inner radius 20.5 mm and outer radius
-21.5 mm. Its relative deviation over the 101 frequencies of the analytical rows is:
+21.5 mm. Its relative deviation over the 101 frequencies of the reference problems is:
 
 | Surface | Maximum | At | RMS |
 | --- | --- | --- | --- |
@@ -403,8 +404,8 @@ gives it, in the form of `stages.csv`, at the same 101 frequencies. The referenc
 | `ametani2009.csv` of `mixed_bare_wires` | `earth_impedance = (air = :gary1976, earth = :saad1996, mixed = :ametani2009)` |
 
 These formulas give `Zg` alone, so each `Pg` and `Y` is that of the reference. The table gives the
-deviation e_Z of `Z`. Its maximum and RMS over the 101 frequencies compare with the `analytical`
-rows of `matrices.csv`. The last column compares with the `fem` rows over the 11 FEM frequencies:
+deviation e_Z of `Z`. Its maximum and RMS over the 101 frequencies compare with the default
+formulation. The last column compares with the `fem` rows over the 11 FEM frequencies:
 
 | Formula | Case | Maximum | RMS | Maximum against FEM |
 | --- | --- | --- | --- | --- |
@@ -472,7 +473,7 @@ differs by at most 0.0258, at 2.51 kHz. At commit `88f5de54` the buried integral
 at 9.12 kHz.
 
 `:papadopoulos2010` gives `Zg` and `Pg`, so `Z` and `Y` both follow from it. The table gives e_Z and e_Y.
-Their maximum and RMS over the 101 frequencies compare with the `analytical` rows of `matrices.csv`. The
+Their maximum and RMS over the 101 frequencies compare with the default formulation. The
 last two columns compare with the `fem` rows over the 11 FEM frequencies:
 
 | Case | e_Z maximum | e_Z RMS | e_Y maximum | e_Y RMS | e_Z against FEM | e_Y against FEM |
@@ -504,7 +505,7 @@ At commit `88f5de54` the integral of `Zg` stops at `λ = 1` 1/m, and the direct 
 | `coaxial_rectangular_strands` | 0.0539 | 10 MHz | 0.0589 | 10 MHz |
 
 `:wise1948` gives `Pg` alone, so `Z` is that of the reference. The table gives the deviation e_Y of `Y`.
-Its maximum and RMS over the 101 frequencies compare with the `analytical` rows of `matrices.csv`. The
+Its maximum and RMS over the 101 frequencies compare with the default formulation. The
 last column compares with the `fem` rows over the 11 FEM frequencies:
 
 | Case | Maximum | RMS | Maximum against FEM |

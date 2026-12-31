@@ -87,7 +87,8 @@ makedocs(;
             "Cable gallery" => "gallery.md",
             "Line parameters" => "computing.md",
             "Finite element solver" => "fem.md",
-            "Uncertainty quantification" => "uncertainty.md"
+            "Uncertainty quantification" => "uncertainty.md",
+            "Harmonic studies" => "harmonics.md"
         ],
         "Theoretical foundations" => Any[
             "Contents" => "theory/contents.md",
@@ -96,7 +97,8 @@ makedocs(;
             "Dielectrics" => "theory/dielectrics.md",
             "Earth-return impedance" => "theory/earth.md",
             "Earth properties" => "theory/earth-properties.md",
-            "Modal analysis" => "theory/modes.md"
+            "Modal analysis" => "theory/modes.md",
+            "Line models" => "theory/line-models.md"
         ],
         "API reference" => "reference.md",
         "Developers" => Any[

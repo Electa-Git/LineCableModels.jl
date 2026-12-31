@@ -10,6 +10,21 @@ using SpecialFunctions: besselix, besselkx, besseljx, besselk
         @test Measurements.value(d) == 0 && Measurements.uncertainty(d) == 0
     end
 
+    # The wires had two number types, that of the lay and that of the bare wire. The strand was
+    # refused with the message that its wires are not round.
+    @testset "a pressed strand takes a lay ratio with an uncertainty" begin
+        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
+        q, a = 12.0 ± 0.5, 1.5e-3
+        core = Terminal(:core,
+            stranded(copper; shape = Circular(a), n = (1, 6), lay = LayRatio(q),
+                boundary = Circular(2.8a), packing = PowerDiagram()))
+        region = first(LineCableModels.CableData(build(CableDesign, "pressed", core)).regions)
+        resistance = resistivity(region.material.electric) / area(region.shape)
+        expected = 1.7241e-8 / (π * a^2 * (1 + 6 / sqrt(1 + (π / q)^2)))
+        @test Measurements.value(resistance) ≈ Measurements.value(expected) rtol = 1e-7
+        @test Measurements.uncertainty(resistance) ≈ Measurements.uncertainty(expected) rtol = 1e-6
+    end
+
     @testset "two dielectrics of equal and independent permittivities stay two" begin
         layer() = Material(:insulator, 1.0e14, 2.3 ± 0.1)
         medium = layer()
@@ -173,10 +188,10 @@ using SpecialFunctions: besselix, besselkx, besseljx, besselk
             (20.5e-3, 21.5e-3, 1.7241e-8, 1.0))
         for (r_in, r_ex, ρ, μ_r) in cases, n in (1, 3, 20), f in (50.0, 1.0e5)
             s = complex(measurement(0.0, 0.0), measurement(2π * f, 0.0))
-            surface = formula(n, measurement(r_in, 0.0), measurement(r_ex, 1.0e-5),
+            surface = formula(n, ring(measurement(r_in, 0.0), measurement(r_ex, 1.0e-5)),
                 complex(inv(measurement(ρ, 1.0e-9))),
                 s * (LineCableModels.μ₀ * measurement(μ_r, 0.0)))
-            reference = formula(n, r_in, r_ex, complex(inv(ρ)),
+            reference = formula(n, ring(r_in, r_ex), complex(inv(ρ)),
                 im * (2π * f) * (LineCableModels.μ₀ * μ_r))
             @test isapprox(nominal(surface.outer), reference.outer; rtol = 1.0e-14)
             @test Measurements.uncertainty(real(surface.outer)) > 0

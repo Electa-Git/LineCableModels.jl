@@ -23,7 +23,7 @@ where
 - ``\\hat{y}_l`` is the admittivity of layer ``l`` \\[S/m\\], and
 - ``p_l``, ``p_i`` and ``P_{\\mathrm{in}, ij}`` are in \\[m/F\\].
 
-The calculation returns zero at ``a_l = 0`` and evaluates the expression otherwise.
+A dielectric that fills a circle has no coefficient, because no charge lies inside it.
 Conductors of different cables have no entry in ``\\mathbf P_\\mathrm{in}``.
 
 In a cable with members, the coefficients of the gap between them are added. The entries between
@@ -38,39 +38,43 @@ where
 
 - ``c`` is the outer radius of the filler, the region around the members \\[m\\],
 - ``\\hat{y}_f`` is the admittivity of the filler \\[S/m\\],
-- ``d_{ij}`` is the outer radius of the member for two conductors of one member, and the distance
-  between the axes of the two members for conductors of two \\[m\\],
+- ``d_{ij}`` is the radius of the circle of the member for two conductors of one member, and the
+  distance between the axes of the two members for conductors of two \\[m\\],
 - ``\\sum_l p_l`` is the sum over the annuli outside the filler, out to the bore of a conductor
   or to the outer surface of the cable \\[m/F\\],
 - ``P_\\beta`` is the sum of the own coefficients from the bore outward \\[m/F\\], and
-- ``A_{ij}`` is the entry of the image matrix ``A`` \\[m/F\\].
+- ``A_{ij}`` is the term of the charges that shift along the outlines \\[m/F\\].
 
 # Harmonic orders
 
-The image matrix ``A`` contains the image fields of the members, the bore and the medium around
-the cable at the orders 1 to the option `order`. It is solved as for the impedances, with each
-conductor an equipotential.
+The term ``A`` is that of the [`BoundaryCharge`](@ref LineCableModels.Engine.BoundaryCharge) of the
+cable, with each conductor an equipotential.
 
 # Options
 
-- `order`: highest harmonic order of the field around each member of an interior, for the
-  potential coefficients \\[dimensionless\\]. Default: 0.
+- `order`: highest harmonic order of the charge on each conductor \\[dimensionless\\]. Default: none,
+  and the surfaces in the cable determine the [`orders`](@ref LineCableModels.Engine.orders).
 
 # Callables
 
-`formula(r_in, r_ex, ŷ, ẑ, s)` returns ``p_l`` \\[m/F\\].
+`formula(shape, ŷ, ẑ, s)` returns ``p_l`` \\[m/F\\].
 
-- `r_in`: inner radius of the layer \\[m\\].
-- `r_ex`: outer radius of the layer \\[m\\].
+- `shape`: cross-section of the layer, a [`Tubular`](@ref LineCableModels.DataModel.Tubular), or a
+  [`Circular`](@ref LineCableModels.DataModel.Circular) for a dielectric without a bore, with its radii in
+  \\[m\\].
 - `ŷ`: admittivity of the layer \\[S/m\\].
 - `ẑ`: impedivity of the layer \\[Ω/m\\], of which ``p_l`` is independent.
 - `s`: complex frequency \\[1/s\\].
 """
 Formula(::Val{:series})
 
-defaults(::Type{Formula{:series}}) = (order = (default = 0, range = 0:typemax(Int)),)
+defaults(::Type{Formula{:series}}) = (order = (default = (), range = 0:typemax(Int)),)
 
 function (::Formula{:series})(
-        r_in::T, r_ex::T, ŷ::Complex{T}, ẑ::Complex{T}, s::Complex{T}) where {T <: Real}
-    return iszero(r_in) ? zero(s) : s * log(r_ex / r_in) / (2T(π) * ŷ)
+        ::Circular{T}, ŷ::Complex{T}, ẑ::Complex{T}, s::Complex{T}) where {T <: Real}
+    return zero(s)
+end
+function (::Formula{:series})(
+        shape::Tubular{T}, ŷ::Complex{T}, ẑ::Complex{T}, s::Complex{T}) where {T <: Real}
+    return s * log(shape.ro / shape.ri) / (2T(π) * ŷ)
 end

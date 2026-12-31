@@ -93,17 +93,27 @@ prescribed, the computation uses `Γ = 0`. With a formula in the slot `modes`, t
 solves the modal equation for the `Γ` of each mode instead, as described in
 [Modal analysis](theory/modes.md).
 
-Cores inside a pipe are close to each other and to its wall. The field around each core then
-varies around its axis, and that variation is described by harmonic orders above 0. In the
-formulas with harmonic orders, the option `order` is the highest order, 0 by default. The
-impedances are computed at the order of `internal_impedance` and of `insulation_impedance`,
-which are equal. The potential coefficients are computed at the order of `shunt`, whose series
-converges more slowly:
+Cores inside a pipe are close to each other and to its wall. The current and the charge of each
+core then vary around its axis, and that variation is described by harmonic orders above 0. The
+number of orders of each core and of the wall is determined by the distances between their
+surfaces and by the materials inside and outside each of them, as described in
+[Local blocks of a cable](@ref). The current and the charge of a conductor of another outline, such as
+a flat bar or a sector-shaped core, are computed on segments of that outline.
+
+The option `order` gives every round core and the wall the same number of orders. The option of
+`internal_impedance` applies to the impedances, and that of `shunt` to the potential coefficients:
 
 ```julia
 CoaxialFormulation(internal_impedance = :schelkunoff1934 => (order = 20,),
-    insulation_impedance = :ametani1980 => (order = 20,), shunt = :series => (order = 40,))
+    shunt = :series => (order = 40,))
 ```
+
+With `order = 0`, the current and the charge of each round core are on its axis.
+
+Without the option, two conductors that touch are computed at 60 orders, and a warning names them. The
+capacitance between them grows with every order. Cores that touch and whose insulation has a
+high permittivity can also need more than 60 orders. The warning then gives the number that they need, and
+the option `order` sets it.
 
 The formula `:wedepohl1973` is limited to order 0 and has no option `order`. The harmonic
 orders apply to the interior of a cable alone. The earth-return impedances have the current of
@@ -112,8 +122,8 @@ three-core cable without metal around the cores. The earth-return potential coef
 the charge of each cable on its axis. The proximity effect between separate cables, such as
 three single cores in trefoil, is omitted at every order.
 
-The current and the charge of each conductor are then symmetric about its axis. Their crowding
-toward the other conductors and toward the earth is computed by the finite-element formulation.
+Between separate cables, the current and the charge of each cable are then symmetric about its axis.
+Their crowding toward the other cables and toward the earth is computed by the finite-element formulation.
 The difference between its results and the coaxial ones grows with the frequency, and as the
 radius grows relative to the spacing and to the height or depth. These differences are
 documented with the [reference results](https://github.com/Electa-Git/LineCableModels.jl/tree/main/test/references).
@@ -258,6 +268,64 @@ At a frequency of `parameters`, [`alpha`](@ref) returns the attenuation constant
 mode, [`beta`](@ref) its phase constant and [`velocity`](@ref) its phase velocity. At any
 other frequency, they return those parts of the root.
 
+## Line models
+
+A result contains the impedances and admittances per unit length. A π circuit represents the line
+between its two ends at each frequency, by a series admittance `Yseries` and a shunt admittance
+`Yshunt`, in S. Each has a matrix `first` in the current into the first end and a matrix `last` in that
+into the last end. [`ExactPi`](@ref) satisfies the transmission-line equations over the length, and
+[`NominalPi`](@ref) is its limit for a short line:
+
+```julia
+line = compute(problem, CoaxialFormulation())
+circuit = ExactPi(line)                       # over the length of the system
+longer = ExactPi(line; line_length = 12.0e3)  # the same line over 12 km
+```
+
+The conductors of `line` are the rows of the circuit. For a cable with a connection index for each
+core and each sheath, the bonding of the sheaths is a choice of the circuit. The conductors are named by
+their terminal in the cable design, and the lengths are in m:
+
+```julia
+bothends(line, 1500, :sheath)                    # grounded at both ends
+singlepoint(line, 500, :sheath)                  # grounded at the first end, open at the last
+crossbonded(line, (500, 500, 500), :sheath)      # exchanged at two joints, grounded at both ends
+transposed(line, (40e3, 40e3, 40e3), :phase)     # phases exchanged at two joints
+```
+
+Each of these calls returns a route, a vector of [`Section`](@ref). Routes are repeated and joined as
+other vectors, and the circuit is that of the whole route:
+
+```julia
+major = crossbonded(line, (500, 500, 500), :sheath)
+circuit = ExactPi(repeat(major, 8))              # 12 km
+```
+
+The rows of this circuit are the three cores. The function [`fortescue`](@ref) transforms a circuit to
+its symmetrical components. For three phases they are the zero, the positive and the negative
+sequence, in this order. The elements of the circuit are then the data of a branch in a program for
+balanced networks:
+
+```julia
+sequences = fortescue(circuit)
+impedance(sequences).first[2, 2, :]      # R + jX of the positive sequence, by frequency [Ω]
+admittance(sequences).first[2, 2, :]     # G + jB at the first end [S]
+admittance(sequences).last[2, 2, :]      # G + jB at the last end [S]
+```
+
+The real and the imaginary parts are returned by [`resistance`](@ref) and [`reactance`](@ref), and by
+[`conductance`](@ref) and [`susceptance`](@ref).
+
+For more than three rows, as in a double circuit, the rows of each circuit are given in the order of its
+phases. The entries between the blocks are the couplings between the circuits:
+
+```julia
+sequences = fortescue(circuit, [[1, 2, 3], [4, 5, 6]])
+sequences.Yseries.first[2, 5, :]     # between the positive sequences of the two circuits [S]
+```
+
+The equations are described in [Line models](theory/line-models.md).
+
 ## Options
 
 The options of each owner are declared by [`defaults`](@ref), where the owner is a formula or a
@@ -294,12 +362,20 @@ the entry, in the mutual impedances of screened cables at high frequency, which 
 the self impedances.
 
 A number of the problem given in `Float64`, such as the radius `10.0e-3` above, is converted
-with its `Float64` value. The permittivity `ε₀` and the permeability `μ₀` of vacuum are
-`Float64` constants. The integrals of the earth return are computed to the tolerance `rtol` of
-the formula, as in `:martins2026 => (integral = (rtol = 1.0e-16,),)` in both `earth_impedance`
-and `earth_admittance`. A geometric mean distance without a closed form, such as that of a
-sector, is integrated by a Gauss rule with `Float64` nodes. A formulation with a formula in the
-slot `modes` throws a `MethodError`, and the finite-element backend computes in `Float64`.
+with its `Float64` value. A shape whose numbers are all `Float64` is computed in `Float64`, and so
+are the places of the wires on it. Two parts touch when they lie within one length of each other,
+the same in both number types. A cable that `Float64` accepts is accepted in `BigFloat`.
+
+The permittivity `ε₀` and the permeability `μ₀` of vacuum are `Float64` constants. The integrals
+of the earth return are computed to the tolerance `rtol` of the formula, as in
+`:martins2026 => (integral = (rtol = 1.0e-16,),)` in both `earth_impedance` and
+`earth_admittance`. A geometric mean distance without a closed form, such as that of a sector, is
+integrated by a Gauss rule with `Float64` nodes. The area of a wire that a
+[`PowerDiagram`](@ref) presses equals that of the round wire within a relative error of 1.5e-8,
+in every number type.
+
+A formulation with a formula in the slot `modes` throws a `MethodError`, and the finite-element
+backend computes in `Float64`.
 
 ```@docs
 Main.ArblibExt
@@ -308,8 +384,8 @@ Main.ArblibExt
 ## Reference systems
 
 The test suite includes eighteen reference systems, whose line parameters computed by the
-analytical and finite-element formulations are stored in `test/references/`. Eleven of them
-are defined in the file `test/references/problems.jl`:
+finite-element formulation are stored in `test/references/`. Eleven of them are defined in the
+file `test/references/problems.jl`:
 
 - `two_bare_wires`: two copper wires with a radius of 42.5 mm, buried at 1 m depth with a
   horizontal spacing of 1 m, in a homogeneous earth of 0.1 Ω·m.
@@ -352,6 +428,6 @@ the file `problem.jl` of its folder. The last one has two cables, and the others
 The 132 kV, 18 kV, 380 kV and 640 kV cables have an aluminum tape under the jacket. Each
 system is described with the [reference results](https://github.com/Electa-Git/LineCableModels.jl/tree/main/test/references).
 
-The analytical and finite-element formulations are compared on these systems. The results of
-each formulation, and those of each earth-return formula on the systems that it treats, are
+The analytical and finite-element formulations are compared on these systems. The deviations
+between the two, and those of each earth-return formula on the systems that it treats, are
 documented with the [reference results](https://github.com/Electa-Git/LineCableModels.jl/tree/main/test/references).

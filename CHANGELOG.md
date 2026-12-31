@@ -25,6 +25,26 @@ against the analytical formulas.
   fill around a sector core.
 - A problem in `BigFloat` is computed by the coaxial formulation once Arblib is loaded, in the
   precision of `setprecision`. In 0.1.0 it threw a `MethodError`.
+- `ExactPi(line; line_length)` and `NominalPi(line; line_length)` give the exact and the nominal π
+  circuit of a line at each frequency, by the admittances `Yseries` and `Yshunt` in S. The length is
+  that of the line by default. `impedance`, `resistance` and `reactance` return the series elements of the
+  circuit in Ω, and `admittance`, `conductance` and `susceptance` the shunt elements in S. Each has a
+  matrix for the `first` and for the `last` end, as in `impedance(circuit).first[2, 2, :]`.
+- `ExactPi(route)` and `NominalPi(route)` give the circuit of a route of sections with unlike line
+  parameters, lengths and connections. `bothends(line, 12e3, :sheath)` grounds the sheaths at the two
+  ends, `singlepoint` at one end, and `crossbonded(line, (500, 500, 500), :sheath)` exchanges them at
+  the joints. `transposed` exchanges the phases. A `Section` contains the node of each conductor at
+  its two ends, for any other connection.
+- `fortescue(circuit)` transforms a π circuit of any number of phases to its symmetrical components.
+  For three phases they are the zero, the positive and the negative sequence.
+  `fortescue(circuit, [[1, 2, 3], [4, 5, 6]])` transforms two circuits of three phases. The result
+  contains the couplings between the sequences.
+- The lines and cables of a harmonic study in HarmonicPowerModels are computed by the extension that
+  `using HarmonicPowerModels` loads. `UncertainLines(branches, formulation, box)` takes the problem, the
+  route and the impedance base of each branch, so a cable of the study has the bonding of its sheaths.
+  It replaces the extension in HarmonicPowerModels 0.4.0, which takes a length in place of the route.
+  That release can be installed with version 0.1 of this package only, and the extension requires a
+  later one.
 - The relation `:lossy` of the slot `earth_properties` adds the polarization loss of a soil, given
   by its loss tangent, to its conductivity. The default, `:constant`, leaves the loss out.
 - `meshreport(path)` counts the elements of a mesh that a run of the FEM backend kept, and gives
@@ -54,8 +74,9 @@ against the analytical formulas.
   The functions that build a layer, `insulation`, `screen`, `sheath`, `bedding`, `jacket`,
   `wires` and `tape`, take the part inside the layer as their first argument, as in
   `insulation(conductor, xlpe; t = 8.0e-3)`. In a block of `@design` or `@terminal`, that part
-  is `below`. The function `cores(members; r)` takes the parts that it places, where it took one
-  part and their `names`.
+  is `below`. The function `cores(core, names; r)` takes the `names` after the part that it repeats,
+  in place of the keyword `names`, and the part can have its insulation. The function
+  `cores(members; r)` takes a list of different parts.
 - The builders of a role accept only the material classes of that role, and throw `MethodError`
   for another: a conductor for `core`, `stranded`, `wires` and `sheath`, an insulator for
   `insulation`, `bedding`, `jacket` and `filler`, a semicon or a conductor for `screen`. In
@@ -92,16 +113,25 @@ against the analytical formulas.
   relative permeability of the insulation around the conductor was changed instead, by the sum
   of the turns of all courses. The `Z` of the nine reference cables with laid wires changes by
   1.9 % to 7.6 % of its largest diagonal entry at 10 MHz, and by 0.6 % to 2.4 % at 50 Hz.
+- In the coaxial formulation, the distances between the conductors of a cable and the materials
+  between them determine the number of harmonic orders of each round conductor. In 0.1.0 the default
+  was `order = 0`, with the current and the charge of each core on its axis. The option `order` gives
+  every round conductor the same number, as in 0.1.0. For three cores in a steel pipe,
+  `three_cores_steel_pipe`, the positive-sequence inductance at 1 kHz is
+  147 nH/m, for 226 nH/m at order 0, and the positive-sequence capacitance is 250 pF/m, for
+  132 pF/m.
+- In the coaxial formulation, the current and the charge of a flat bar, a sector-shaped core or
+  another conductor whose outline is not a circle are computed on segments of that outline, where
+  other conductors lie beside it in one cable. In 0.1.0 a circle replaced the outline.
 - In the coaxial formulation, a cable without metal around its cores, such as a three-core
-  low-voltage cable, has its filler and its jacket in `Y`. The option `order` applies between
-  its cores. In 0.1.0 each core lay alone in the earth, in the air or in the fill of the pipe
-  around the cable. The positive-sequence capacitance of three cores of 2 mm radius in a PVC
-  cable of 8.8 mm radius in the earth was 686 pF/m. It is now 355 pF/m at order 10, as in the
-  FEM backend, and 251 pF/m at order 0, the default. The earth begins at the outer surface of
-  the cable, which changes `Z` at order 0 by 3e-7 of its largest entry at 50 Hz and by 8e-5 at
-  1 MHz. In the trace, `Zg` has one row for each core of such a cable and `Pg` one row for the
-  cable. Sector cores in such a cable are computed at order 0 alone, as in a cable with a screen
-  around them. Above it, an `ArgumentError` names the two cores.
+  low-voltage cable, has its filler and its jacket in `Y`. In 0.1.0 each core lay alone in the
+  earth, in the air or in the fill of the pipe around the cable. The positive-sequence capacitance
+  of three cores of 2 mm radius in a PVC cable of 8.8 mm radius in the earth was 686 pF/m. It is now
+  355 pF/m, as in the FEM backend. The earth begins at the outer surface of the cable, which changes
+  `Z` at order 0 by 3e-7 of its largest entry at 50 Hz and by 8e-5 at 1 MHz. In the trace, `Zg` has
+  one row for each core of such a cable and `Pg` one row for the cable.
+- The formula `:ametani1980` of the slot `insulation_impedance` has no option `order`. That of
+  `internal_impedance` applies to all the impedances of a cable.
 - The models of the equivalent earth, `:bottommost`, `:martins2020` and `:xue2021`, are the
   formulas of the module `Engine.EquivalentEarth`, and the slot `equivalent_earth`
   takes no other. A model built as `EarthProperties.Formula(Val(:xue2021))` is built as
@@ -159,9 +189,13 @@ against the analytical formulas.
 - In the FEM backend, a circular arc of a conductor has enough elements to keep its sagitta within
   the first layer of elements along the contour. The internal impedance of a thin magnetic wire is
   then resolved at high frequencies.
+- Both backends compute a half-round conductor, a `SectorShaped` with a span of 180° and rounded
+  corners. In 0.1.0 it threw `DomainError`.
 - A cable whose declared distance from the ground surface equals its outer radius within
   rounding touches the ground. In 0.1.0 `LineParametersProblem` could refuse it with an
   `ArgumentError`.
+- The warning of a conductor whose metals have different relative permeabilities, such as aluminum on
+  a steel core, is printed once for each name of a terminal. In 0.1.0 every computation printed it.
 
 ### Removed
 

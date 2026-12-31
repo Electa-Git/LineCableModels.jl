@@ -51,16 +51,17 @@ function height(c, z)
     (real(conj(n) * (z - c(t))), n)
 end
 
-# The zeros of f between knots where it is monotone. Each call of f gives its value and its
-# slope.
+# The zeros of f between knots where it is monotone, in the number type T. Each call of f gives
+# its value and its slope.
 function zeros_of(f, knots, T)
     found = T[]
+    R = typeof(nominal(zero(T)))
     for k in 1:(length(knots) - 1)
-        lo, hi = knots[k], knots[k + 1]
+        lo, hi = R(knots[k]), R(knots[k + 1])
         l, h = nominal(f(lo)[1]), nominal(f(hi)[1])
         hi > lo && l * h <= 0 || continue
         x = iszero(l) ? lo : iszero(h) ? hi : (lo + hi) / 2
-        # The parameter runs over [0, 2]: a step of two spacings of the floats at one is all
+        # The parameter runs over [0, 2]: a step of two spacings of the numbers at one is all
         # it resolves. The bracket loses a float at every step, which bounds the steps.
         while true
             v, slope = nominal.(f(x))
@@ -68,7 +69,7 @@ function zeros_of(f, knots, T)
             v * l > 0 ? (lo = x) : (hi = x)
             y = x - v / slope
             y = lo < y < hi ? y : (lo + hi) / 2
-            abs(y - x) <= 2eps(1.0) && break
+            abs(y - x) <= 2eps(R) && break
             x = y
         end
         v, slope = f(x)
@@ -265,10 +266,8 @@ function dimension(C::Contour{T}) where {T}
     next = reduce(vcat,
         [[(k + 1):(k + length(p) - 1); k]
          for (p, k) in zip(C.paths, cumsum([1; length.(C.paths[1:(end - 1)])]))])
-    # Two lengths of the contour are equal within the rounding of a foot, a difference and a
-    # modulus, each a few spacings of the floats at the scale of its points and its
-    # tangents.
-    slack = 64eps(maximum(c -> nominal(abs(c(0)) + abs(derivative(c, 0))), curves))
+    # Two curves of the contour meet within the tolerance at which its paths are closed.
+    slack = tolerance(far(C))
     touching = [(circle(c)..., i, i) for (i, c) in enumerate(curves)]
     for (i, j) in enumerate(next)
         k = next[j]

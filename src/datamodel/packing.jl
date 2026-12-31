@@ -62,24 +62,35 @@ end
     Stranded(tag, container, material, layout, wires)
 
 Return the stranded part of the `wires` that [`pack`](@ref) places in `container` by
-`layout`, in the filler `tag` of `material`. `pack` returns round wires inside a container
+`layout`, in the filler `tag` of `material`. The wires are first brought to the number type to
+which the container and the wires promote. `pack` returns round wires inside a container
 without a bore, or throws: these wires are not tested against the container again. Any
 other wires are tested as the parts of any stranded part are.
 """
-function Stranded(tag::Symbol,
+function Stranded(tag::Symbol, container::AbstractShape, material::Material, layout,
+        wires::AbstractVector{<:Solid})
+    # The wire on the center has no helix, and its number type can differ from that of the
+    # wires around it. The new vector has the type of its wires, by which `pack` selects its
+    # method for round wires.
+    T = mapreduce(eltype, promote_type, wires; init = eltype(container))
+    strand = [convert(AbstractCablePart{T}, wire) for wire in wires]
+    return Stranded{promote_type(T, eltype(material))}(
+        tag, container, material, layout, strand)
+end
+function Stranded{T}(tag::Symbol,
         container::Union{
             Circular, SectorShaped, Elliptic, Rectangular, Polygonal, ArcPolygon},
-        material::Material, layout, wires::AbstractVector{<:Solid{<:Real, <:Circular}})
+        material::Material, layout,
+        wires::AbstractVector{<:Solid{<:Real, <:Circular}}) where {T <: Real}
     placed = pack(layout, container, wires)
-    T = promote_type(eltype(first(placed)), eltype(material))
     inside = AbstractCablePart{T}[convert(AbstractCablePart{T}, wire) for wire in placed]
     holes = AbstractShape{T}[boundary(wire) for wire in inside]
     C = container isa AbstractShape{T} ? container : map(Base.Fix1(convert, T), container)
     return Stranded{T}(
         Solid(tag, PerforatedShape(C, holes), convert(Material{T}, material)), inside)
 end
-function Stranded(tag::Symbol, container::AbstractShape, material::Material, layout,
-        wires::AbstractVector{<:Solid})
+function Stranded{T}(tag::Symbol, container::AbstractShape, material::Material, layout,
+        wires::AbstractVector{<:Solid}) where {T <: Real}
     return Stranded(tag, container, material, pack(layout, container, wires))
 end
 

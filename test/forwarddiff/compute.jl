@@ -77,6 +77,28 @@ end
     end
 end
 
+# The circuit of the sequences of the overhead line, of phase radius, earth-wire radius, earth
+# resistivity and length of the first section p.
+@testset "the circuit of the sequences has the derivatives of its inputs" begin
+    function elements(p)
+        line = compute(overhead_problem(p[1:3]), CoaxialFormulation())
+        circuit = fortescue(ExactPi([Section(line, ℓ) for ℓ in (p[4], 5.0e4)]))
+        return reduce(vcat,
+            [M[i, i, :]
+             for M in (resistance(circuit).first, reactance(circuit).last,
+                susceptance(circuit).last)
+             for i in 1:3])
+    end
+    p0 = [12.0e-3, 5.0e-3, 100.0, 1.0e5]
+    J = ForwardDiff.jacobian(elements, p0)
+    for i in 1:4, rows in (1:6, 7:9)
+
+        h = [k == i ? 1.0e-4 * p0[k] : 0.0 for k in 1:4]
+        central = (elements(p0 + h) - elements(p0 - h))[rows] / 2h[i]
+        @test norm(J[rows, i] - central) <= 1.0e-6 * norm(central)
+    end
+end
+
 # The trefoil over a layered earth whose upper resistivity is p, at 1 MHz, where the
 # equivalent resistivity of :xue2021 is negative.
 function layered_problem(p)
@@ -94,6 +116,40 @@ end
     J = @test_logs (:warn, r"the equivalent earth of :xue2021") ForwardDiff.jacobian(
         p -> line_parameters(layered_problem, formulation, p), [50.0])
     @test all(isfinite, J)
+end
+
+# Two half-round cores with 1.6 mm of insulation under a screen. The inputs are the span of the cores and
+# the relative permittivity of the insulation of each. The closed form of the sectors took that of the
+# first core for both, without the derivative of the other. A half-round span threw a `DomainError`.
+function half_round_problem(p)
+    span, permittivities... = p
+    copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
+    pvc = Material(:insulator, Inf, 8.0)
+    parts = map((:a, :b), permittivities, (0.0, Float64(π))) do name, ε, φ
+        shape = LineCableModels.SectorShaped(0, 8.0e-3, span, 0, 1.0e-3, Placement(0, 0))
+        metal = Terminal(name, Solid(name, shape, copper))
+        LineCableModels.resolve(Placement(1.65e-3 * cos(φ), 0.0, φ),
+            Group(metal,
+                Solid(Symbol(name, :_insulation), offset(metal, 1.6e-3),
+                    Material(:insulator, Inf, ε))))
+    end
+    room = Enclosure(:filler, Circular(12.25e-3), pvc, collect(parts))
+    design = build(CableDesign, "half_round", room,
+        Terminal(:screen, Solid(:screen, offset(room, 1.0e-3), copper)))
+    system = build(CableSystem, [design], [Placement(0, -1)];
+        connections = [[:a => 1, :b => 2, :screen => 3]], id = "half_round", line_length = 1.0)
+    return LineParametersProblem(system, homogeneous(rho = 100.0); frequencies = [50.0])
+end
+
+@testset "half-round cores have the derivatives of their span and of each insulation" begin
+    at(p) = imag(compute(half_round_problem(p), CoaxialFormulation()).Y[1, 1, 1])
+    p0 = [Float64(π), 2.4, 2.4]
+    J = ForwardDiff.gradient(at, p0)
+    for (i, h) in ((1, 1.0e-4), (2, 1.0e-4), (3, 1.0e-4))
+        step(k) = at([j == i ? p0[j] + k * h : p0[j] for j in 1:3])
+        @test J[i] ≈ (step(1) - step(-1)) / 2h rtol = 1.0e-3
+    end
+    @test J[2] > 2J[3] > 0
 end
 
 # The segments of Milliken's conductor touch. The fit is checked when the design is built, and

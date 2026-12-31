@@ -117,54 +117,47 @@ dimensionless form.
 
 # Options
 
-- `order`: highest harmonic order of the field around each member of an interior, for the
-  impedances \\[dimensionless\\]. Default: 0.
+- `order`: highest harmonic order of the field around each round conductor of a cable with several
+  \\[dimensionless\\]. Default: none, and the surfaces in the cable determine the
+  [`orders`](@ref LineCableModels.Engine.orders).
 
 # Callables
 
-`formula(r_in, r_ex, ŷ, ẑ)` returns the record `(; inner, outer, transfer)`, the
-impedances of the inner and outer surfaces and the transfer impedance between them
-\\[Ω/m\\].
+`formula(shape, ŷ, ẑ)` returns the record `(; inner, outer, transfer)`, the impedances of the
+inner and outer surfaces and the transfer impedance between them \\[Ω/m\\].
 
-- `r_in`: inner radius \\[m\\].
-- `r_ex`: outer radius \\[m\\].
+- `shape`: cross-section of the conductor, a [`Circular`](@ref LineCableModels.DataModel.Circular) for a
+  solid conductor or a [`Tubular`](@ref LineCableModels.DataModel.Tubular), with its radii in \\[m\\].
 - `ŷ`: admittivity of the conductor \\[S/m\\].
 - `ẑ`: impedivity of the conductor \\[Ω/m\\].
 
-The radii are finite with `0 ≤ r_in < r_ex`, and `ŷ` and `ẑ` are finite and nonzero. A
-computation throws a `DomainError` for a terminal whose conductor regions all have infinite
-resistivity.
+`ŷ` and `ẑ` are finite and nonzero. A computation throws a `DomainError` for a terminal whose
+conductor regions all have infinite resistivity.
 
-`formula(n, r_in, r_ex, ŷ, ẑ)` returns that record at the harmonic order `n`
-\\[Ω/m\\]. The order `n` \\[dimensionless\\] is a nonnegative integer, and the other
-arguments are those of the first form. At `n = 0` it returns
-`formula(r_in, r_ex, ŷ, ẑ)`.
+`formula(n, shape, ŷ, ẑ)` returns that record at the harmonic order `n` \\[Ω/m\\]. The order
+`n` \\[dimensionless\\] is a nonnegative integer, and the other arguments are those of the first
+form. At `n = 0` it returns `formula(shape, ŷ, ẑ)`.
 """
 Formula(::Val{:schelkunoff1934})
 
 function defaults(::Type{Formula{:schelkunoff1934}})
-    (order = (default = 0, range = 0:typemax(Int)),)
-end
-
-# The internal and the insulation impedance have one order.
-function validate(internal::Formula{:schelkunoff1934},
-        insulation::InsulationImpedance.Formula)
-    internal.options.order == insulation.options.order || throw(ArgumentError(
-        "the internal-impedance formula :$(nameof(internal)) has order $(internal.options.order) and the insulation-impedance formula :$(nameof(insulation)) has order $(insulation.options.order); the impedances of an interior take the surfaces and the layers at one order"))
-    return internal
+    (order = (default = (), range = 0:typemax(Int)),)
 end
 
 function (::Formula{:schelkunoff1934})(
-        r_in::T, r_ex::T, ŷ::Complex{T}, ẑ::Complex{T}) where {T <: Real}
+        shape::Circular{T}, ŷ::Complex{T}, ẑ::Complex{T}) where {T <: Real}
+    w_ex = sqrt(ẑ * ŷ) * shape.r
+    numerator = besselix(0, w_ex)
+    denominator = besselix(1, w_ex)
+    outer = (ẑ / 2T(π)) * (1 / w_ex) * (numerator / denominator)
+    return (inner = zero(outer), outer, transfer = zero(outer))
+end
+
+function (::Formula{:schelkunoff1934})(
+        shape::Tubular{T}, ŷ::Complex{T}, ẑ::Complex{T}) where {T <: Real}
+    r_in, r_ex = shape.ri, shape.ro
     m = sqrt(ẑ * ŷ)
     w_ex = m * r_ex
-    if iszero(nominal(r_in))
-        numerator = besselix(0, w_ex)
-        denominator = besselix(1, w_ex)
-        outer = (ẑ / 2T(π)) * (1 / w_ex) * (numerator / denominator)
-        return (inner = zero(outer), outer, transfer = zero(outer))
-    end
-
     w_in = m * r_in
     sc_in = exp(abs(real(w_in)) - w_ex)
     sc_ex = exp(abs(real(w_ex)) - w_in)
@@ -189,22 +182,31 @@ function (::Formula{:schelkunoff1934})(
     return (; inner, outer, transfer)
 end
 
-function (f::Formula{:schelkunoff1934})(
-        n::Int, r_in::T, r_ex::T, ŷ::Complex{T}, ẑ::Complex{T}) where {T <: Real}
-    iszero(n) && return f(r_in, r_ex, ŷ, ẑ)
-    m = sqrt(ẑ * ŷ)
-    w_in = m * r_in
-    w_ex = m * r_ex
-    N = n + ceil(Int, nominal(abs(w_ex))) + 80
-    α_in = α_ex = complex(T(2N))
+# The ratio α of the order `n` at the argument `w`, from the order `N` down.
+function ratio(n::Int, N::Int, w::Complex{T}) where {T <: Real}
+    α = complex(T(2N))
     for k in (N - 1):-1:n
-        α_in = 2k + w_in^2 / α_in
-        α_ex = 2k + w_ex^2 / α_ex
+        α = 2k + w^2 / α
     end
-    if iszero(nominal(r_in))
-        outer = (ẑ / 2T(π)) / (α_ex - n)
-        return (inner = zero(outer), outer, transfer = zero(outer))
-    end
+    return α
+end
+
+function (f::Formula{:schelkunoff1934})(
+        n::Int, shape::Circular{T}, ŷ::Complex{T}, ẑ::Complex{T}) where {T <: Real}
+    iszero(n) && return f(shape, ŷ, ẑ)
+    w_ex = sqrt(ẑ * ŷ) * shape.r
+    outer = (ẑ / 2T(π)) / (ratio(n, n + ceil(Int, nominal(abs(w_ex))) + 80, w_ex) - n)
+    return (inner = zero(outer), outer, transfer = zero(outer))
+end
+
+function (f::Formula{:schelkunoff1934})(
+        n::Int, shape::Tubular{T}, ŷ::Complex{T}, ẑ::Complex{T}) where {T <: Real}
+    iszero(n) && return f(shape, ŷ, ẑ)
+    m = sqrt(ẑ * ŷ)
+    w_in = m * shape.ri
+    w_ex = m * shape.ro
+    N = n + ceil(Int, nominal(abs(w_ex))) + 80
+    α_in, α_ex = ratio(n, N, w_in), ratio(n, N, w_ex)
     λ = besselix(0, w_in) * besselkx(0, w_ex) / (besselix(0, w_ex) * besselkx(0, w_in)) *
         exp(abs(real(w_in)) - abs(real(w_ex)) + w_in - w_ex)
     Π = besselix(0, w_ex) * besselkx(0, w_in)

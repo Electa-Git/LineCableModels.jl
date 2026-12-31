@@ -646,9 +646,49 @@ angle.
 function cores(members::Union{Tuple, AbstractVector}; r::Real, start_angle::Real = 0)
     T = float(mapreduce(eltype, promote_type, members;
         init = promote_type(typeof(r), typeof(start_angle))))
-    angles = start_angle .+ 2T(π) .* (0:(length(members) - 1)) ./ length(members)
-    return [resolve(Placement(r * cos(φ), r * sin(φ), φ), member)
-            for (member, φ) in zip(members, angles)]
+    pattern = CircularPattern(length(members); r = convert(T, r), start_angle)
+    # A core moves as a rigid body and is placed as a circle is, whatever its outline.
+    places = placements(pattern, Circular(one(T)))
+    return [resolve(at, member) for (at, member) in zip(places, members)]
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Place equal cores on a circle about the center of the part that encloses them: one copy of
+`core` for each of the `names`, in their order. `core` has one terminal, such as
+`Group(Terminal(:core, conductor), insulation)`, and the terminal of each copy has the name of that
+copy. The places are those of the method for a list of cores.
+
+# Keywords
+
+- `r`: radius of the circle through the centers of the cores \\[m\\]. A core declared about
+  the center, such as a sector, has `r = 0`.
+- `start_angle`: angle of the first core \\[rad\\]. Default: `0`.
+
+# Returns
+
+- A vector of the cores, each at its place. They are the components of a [`duct`](@ref).
+
+# Errors
+
+- Throws `ArgumentError` when `core` does not have one terminal.
+"""
+function cores(core::AbstractCablePart, names::Union{Tuple, AbstractVector};
+        r::Real, start_angle::Real = 0)
+    parts = core isa Group ? core.parts : [core]
+    terminal = findall(part -> part isa Terminal, parts)
+    length(terminal) == 1 &&
+    all(part -> part isa Union{Terminal, Solid, Stranded}, parts) ||
+        throw(ArgumentError(
+            "cores repeats a core of one terminal, such as Group(Terminal(:core, conductor), " *
+            "insulation); give a list of the cores where each has several"))
+    copies = map(names) do name
+        copy = AbstractCablePart{eltype(core)}[parts...]
+        copy[only(terminal)] = Terminal(name, parts[only(terminal)].part)
+        return Group(copy...)
+    end
+    return cores(copies; r, start_angle)
 end
 
 """

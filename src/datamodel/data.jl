@@ -26,11 +26,11 @@ struct CableData{T <: Real}
     """
     regions::Vector{Solid{T}}
     """
-    Tubes from the inside out, each as `(r_in, r_ex, material, helices)`: its radii \\[m\\],
-    its material, and the helices of its current, each a circle with its turns \\[1/m\\],
-    none for a dielectric.
+    Tubes from the inside out, each as `(shape, material, helices)`: its circle or annulus, its
+    material, and the helices of its current, each a circle with its turns \\[1/m\\], none for a
+    dielectric.
     """
-    tubes::Vector{@NamedTuple{r_in::T, r_ex::T,
+    tubes::Vector{@NamedTuple{shape::Union{Circular{T}, Tubular{T}},
         material::Union{
             Material{T, :conductor}, Material{T, :insulator}, Material{T, :semicon}},
         helices::Vector{Pair{Circular{T}, T}}}}
@@ -64,9 +64,9 @@ $(TYPEDSIGNATURES)
 Reduce a cable design to its [`CableData`](@ref), in one walk of its parts, from the
 inside out. Each part of an [`Enclosure`](@ref) that has a conductor is a member, a cable about
 the centroid of its first conductor, or of its outermost region where its conductors are those
-of its members. A part without a conductor is no member: its regions belong to the cable
-around it. So do the regions and the members of a part whose tubes all have the material of the
-fill. The overlength of a region on a helix multiplies its resistivity.
+of its members. A part without a conductor is no member: its regions belong to the filler. So do
+the regions and the members of a part whose tubes all have the material of the fill. The
+overlength of a region on a helix multiplies its resistivity.
 
 Each terminal is represented by one region under its name. The conductive regions of the
 terminal carry direct current in parallel, and [`equivalent_circuit`](@ref) returns their
@@ -97,14 +97,13 @@ thickness of the offset outside the tube before it.
 The current of a laid conductor also has an axial field. Its tube keeps the helices of the
 current, from which [`solenoid_correction`](@ref) computes the inductance of that field.
 
-An enclosure is one tube, the filler, from the axis to its container. Its
-fill is a region as the design places it. A container that is not round ends at the outer
+An enclosure is one region, the filler: its container with the outline of each member as a hole. It is
+one tube, from the axis to the container. A container that is not round ends at the outer
 radius of Ametani's cylinder, ``l / 2\\pi`` for its perimeter ``l``.
 
-The dielectric regions inside an enclosure that belong to no member are regions of the data
-as the design places them. The filler then has the composite [`Material`](@ref) of its own
-material and theirs, each with its fraction of the area. The parts around the enclosure are
-the tubes after the filler.
+The dielectric regions inside an enclosure that belong to no member are a part of the filler. The
+filler then has the composite [`Material`](@ref) of its own material and theirs, each with its
+fraction of the area. The parts around the enclosure are the tubes after the filler.
 
 # Returns
 
@@ -191,8 +190,7 @@ function CableData(inside::CableData{T}, layer::Solid{T}) where {T <: Real}
     return CableData{T}(inside.id,
         [inside.regions; Solid(layer.tag, layer.shape, layer.material)],
         push!(copy(inside.tubes),
-            (r_in = r_in(tube), r_ex = r_ex(tube), material = layer.material,
-                helices = Pair{Circular{T}, T}[])),
+            (shape = tube, material = layer.material, helices = Pair{Circular{T}, T}[])),
         inside.members)
 end
 
@@ -204,9 +202,9 @@ function CableData(inside::CableData, stranded::Stranded)
         Solid(fill.tag, fill.shape.outer, equivalent_material(regions(stranded))))
 end
 
-# The tube of the filler has the inner radius zero and the outer radius of the equivalent
-# tube of the container. Its material is the equivalent of the dielectrics in the container
-# that are not part of a member.
+# The filler is one region, the container with the outline of each member as a hole. Its material is
+# the equivalent of the dielectrics in the container that are not part of a member. Its tube is a
+# circle with the outer radius of the equivalent tube of the container.
 function CableData(inside::CableData{T}, enclosure::Enclosure{T}) where {T <: Real}
     (; fill, parts) = enclosure
     any(tube -> tube.material isa CONDUCTOR, inside.tubes) && throw(ArgumentError(
@@ -221,18 +219,23 @@ function CableData(inside::CableData{T}, enclosure::Enclosure{T}) where {T <: Re
         end
     end
     push!(data.regions, Solid(fill.tag, fill.shape, fill.material))
-    push!(data.tubes,
-        (r_in = zero(T),
-            r_ex = r_ex(equivalent_tubular(fill.shape.outer::AbstractShape{T})),
-            material = equivalent_material(data.regions),
-            helices = Pair{Circular{T}, T}[]))
-    return data
+    material = equivalent_material(data.regions)
+    container = boundary(fill.shape)::AbstractShape{T}
+    tube = equivalent_tubular(container)
+    holes = AbstractShape{T}[boundary(last(member.regions)) for member in data.members]
+    return CableData{T}(data.id,
+        Solid{T}[Solid(fill.tag, PerforatedShape{T}(container, holes), material)],
+        push!(data.tubes,
+            (shape = Circular{T}(r_ex(tube), tube.at), material,
+                helices = Pair{Circular{T}, T}[])),
+        data.members)
 end
 
 # The metals of a conductor become one region of one material, under the assumption that
 # they have one relative permeability. With several, the region keeps their shares of the
 # direct current. It leaves out the flux of the current of one metal in another, and the
-# exchange of current between them above DC.
+# exchange of current between them above DC. The warning is printed once for each name of a
+# terminal, because a study computes the same conductor thousands of times.
 function CableData(inside::CableData{T}, terminal::Terminal{T}) where {T <: Real}
     (; name) = terminal
     metal = Symbol[region.tag for region in inside.regions if region.material isa CONDUCTOR]
@@ -241,7 +244,8 @@ function CableData(inside::CableData{T}, terminal::Terminal{T}) where {T <: Real
         "CableData reads the conductor of a terminal from one Terminal"))
     any(
         tube -> tube.material isa CONDUCTOR &&
-                nominal(tube.r_ex) >= nominal(last(inside.tubes).r_ex), inside.tubes) &&
+                nominal(r_ex(tube.shape)) >= nominal(r_ex(last(inside.tubes).shape)),
+        inside.tubes) &&
         throw(ArgumentError(
             "the terminals :$(last(metal)) and :$name are in contact with no dielectric between them and cannot be two terminals. A dielectric between two terminals is a region of the design between them. Metal of one phase in contact is one terminal."))
     table = strands(terminal)
@@ -249,15 +253,15 @@ function CableData(inside::CableData{T}, terminal::Terminal{T}) where {T <: Real
         throw(ArgumentError(
             "the materials of the terminal :$name must share one reference temperature"))
     allequal(nominal(strand.material.electric.μᵣ) for strand in table) ||
-        @warn "the terminal :$name merges metals of different relative permeability into one region; the region keeps their shares of the direct current and leaves out the flux of the current of one metal in another"
+        @warn "the terminal :$name merges metals of different relative permeability into one region; the region keeps their shares of the direct current and leaves out the flux of the current of one metal in another" maxlog=1 _id=Symbol(
+            :merged_, name)
     S = cross_section(terminal.part, inside.regions)::AbstractShape{T}
     circuit = equivalent_circuit(S, table)
     region = Solid(name, S, equivalent_material(S, table, circuit))
     tube = equivalent_tubular(S)
     return CableData{T}(inside.id, [inside.regions; region],
         push!(copy(inside.tubes),
-            (r_in = r_in(tube), r_ex = r_ex(tube),
-                material = equivalent_material(tube, region, circuit.g),
+            (shape = tube, material = equivalent_material(tube, region, circuit.g),
                 helices = circuit.helices)),
         inside.members)
 end
@@ -325,10 +329,9 @@ end
 function resolve(at::Placement{T}, data::CableData{T}) where {T <: Real}
     return CableData{T}(data.id,
         Solid{T}[resolve(at, placed) for placed in data.regions],
-        map(data.tubes) do tube
-            (; tube...,
-                helices = Pair{Circular{T}, T}[resolve(at, circle) => N
-                                               for (circle, N) in tube.helices])
+        map(data.tubes) do (; shape, material, helices)
+            return eltype(data.tubes)((resolve(at, shape), material,
+                Pair{Circular{T}, T}[resolve(at, circle) => N for (circle, N) in helices]))
         end,
         CableData{T}[resolve(at, member) for member in data.members])
 end

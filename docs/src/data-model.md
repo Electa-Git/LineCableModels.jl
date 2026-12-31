@@ -256,7 +256,8 @@ The last builders place parts that are already declared:
 
 - [`rope`](@ref): layers of a stranded conductor or of another part on helices, with the
   filler between them.
-- [`cores`](@ref): cores placed on a circle, each one with the terminals of its own.
+- [`cores`](@ref): cores placed on a circle, each one with the terminals of its own, or copies of
+  one core under the names of their terminals.
 - [`duct`](@ref): container filled with a material around the components inside it, such
   as the inside of a pipe.
 

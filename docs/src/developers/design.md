@@ -50,7 +50,7 @@ throws an error for them.
 
 ## Modules and ownership
 
-The package is six modules in one load order, and six extensions.
+The package is six modules in one load order, and seven extensions.
 
 | Module | Owns |
 | --- | --- |
@@ -59,13 +59,14 @@ The package is six modules in one load order, and six extensions.
 | `Earth` | `EarthLayer`, `EarthModel`, `homogeneous`: the air and the earth as a stack of layers, each with an `Electric`, a `Thermal` and a thickness |
 | `BaseGeometry` | the plane geometry of the placement, the segments, arcs and elliptic arcs, the contour and every method on them, and the verb `draw`, which draws each curve of a contour on a canvas |
 | `DataModel` | the cross-sections with their contours, the parts of a cable, the cable design, the cable system, the equivalent of a cable in `CableData` and the builders of the surface syntax |
-| `Engine` | the problem, the formulations, the backends, the formula families, `Medium`, the air or the equivalent earth at a frequency, the numerical input, the buffers, the loop, the reductions, the spectral tools and the result |
+| `Engine` | the problem, the formulations, the backends, the formula families, `Medium`, the air or the equivalent earth at a frequency, the numerical input, the buffers, the loop, the reductions, the spectral tools, the result and the line models |
 | `LineCableModelsGmshExt` | the finite-element backend, with its model, geometry, meshes, run and result |
 | `LineCableModelsMeasurementsExt` | the propagation of input uncertainty: methods only |
 | `LineCableModelsForwardDiffExt` | the derivatives with respect to the inputs: methods only |
 | `LineCableModelsIntervalArithmeticExt` | the enclosures of the Bessel functions on an interval argument: methods only |
 | `LineCableModelsArblibExt` | the Bessel functions on a `BigFloat` argument: methods only |
 | `LineCableModelsMakieExt` | the drawing of contours, shapes, designs and systems with Makie: methods only |
+| `LineCableModelsHarmonicPowerModelsExt` | the branches of a harmonic study in HarmonicPowerModels, each with the π circuit of its route |
 
 The formula families are the ten child modules of `Engine`: `InternalImpedance`,
 `InsulationImpedance`, `InsulationAdmittance`, `SemiconAdmittance`, `EarthReturn`, `Shunt`,
@@ -96,7 +97,8 @@ The test run checks the imports of each module with ExplicitImports.
 
 The grammar belongs to `Commons` however many modules extend it. `Commons` also defines
 `nominal`, the value of a number without its uncertainty or its derivatives, and `tolerance`,
-the absolute tolerance of a comparison at the scale of the compared quantity.
+the absolute tolerance of a comparison at the scale of the compared quantity, such as the length
+within which two parts of a cable touch.
 
 The options are stored in records of two types. `FormulationOptions{O, NT}` is the record of a
 formula or a formulation `O`. `ComputationOptions{B, NT}` is the record of a backend `B`. The
@@ -305,9 +307,10 @@ has no default formula: it accepts `()` for none, or a formula of `Modes`.
 
 The options are the reductions `bundle`, `kron` and `transposition`. A quantity of the
 computation that a formula depends on is an option of that formula. The earth formulas that
-depend on the longitudinal wavenumber have the option `Γ`. The highest harmonic order of the
-field around each member of an interior is the option `order` of the formulas that compute
-at an order.
+depend on the longitudinal wavenumber have the option `Γ`. The formulas that compute at harmonic
+orders have the option `order`, the number of orders of every circle in a cable. Its default is none,
+`()`, and `orders` then returns a number for each circle. An outline that is not a circle has
+segments, on which the option has no effect.
 
 ```julia
 CoaxialFormulation(; internal_impedance = :default, insulation_impedance = :default,
@@ -401,21 +404,21 @@ a parametric study, calls it per point, never the reverse. Its steps are fixed.
 4. `validate(presented, formulation)`: one warning for each quantity of the problem and the
    input outside the `domain` of a formula.
 5. `initialize_buffers(formulation, problem, input)`: every array once, before the loop, and
-   the `BundleReduction` and the `KronReduction` under the options of the formulation.
-6. `validate(input, formulation, problem)`: interior media at the orders of the formulas, with
-   body separation for each field whose order is above 0.
-7. `validate(media, formulation.equivalent_earth, problem.frequencies)`, with the media of
+   the `BundleReduction` and the `KronReduction` under the options of the formulation. The
+   `SurfaceCurrent` and the `BoundaryCharge` of each cable are built here, with their numbers of orders and
+   their warnings.
+6. `validate(media, formulation.equivalent_earth, problem.frequencies)`, with the media of
    every frequency: one warning if the equivalent earth has nonpositive resistivity at any
    frequency.
-8. `Computation(problem, input, formulation, buffers, options)`: the state of the computation,
+7. `Computation(problem, input, formulation, buffers, options)`: the state of the computation,
    with the destinations of its record. With modes, it also holds the tracking of the modes,
    the flags of the frequencies where they form the pair, and the arrays of the search of a
    root in its buffers.
-9. `solve!(state)`: `step!(state)` at each frequency in order, then `LineParameters` from the
+8. `solve!(state)`: `step!(state)` at each frequency in order, then `LineParameters` from the
    filled arrays, validated once, or with modes a `PropagationParameters`.
 
 `compute` of `LCMBackend` is `solve!(init(problem, formulation, options))`, and `init` runs
-the steps 1 to 8. The functions `init`, `solve!` and `step!` are those of CommonSolve.jl.
+the steps 1 to 7. The functions `init`, `solve!` and `step!` are those of CommonSolve.jl.
 
 At each frequency the step of a formulation without modes builds the sample of the prescribed
 wave, a named tuple of the frequency, the air and the equivalent earth of the frequency, the longitudinal
@@ -522,14 +525,45 @@ of the line, at the frequencies of its `parameters`. Its own trace contains the 
 loop by mode and frequency, under the option `trace`. `alpha`, `beta` and `velocity` return
 the attenuation, the phase constant and the velocity of the modes.
 
+### Line models
+
+The child module `LineModels` derives the models of a line between its two ends. A `LineParameters`
+contains what is the same at each cross-section of a line. The length, the connections at the joints
+and the conditions at the ends belong to the line model.
+
+A route is a vector of `Section`, and each section contains a `LineParameters`, a length and one node
+per conductor at each of its two ends. Conductors with the same node at a joint are connected, and the
+node 0 is the earth. `bothends`, `singlepoint`, `crossbonded` and `transposed` return routes. Each has
+a method for a line with its lengths and one for a route, by which the connections of two terminals are
+combined.
+
+A model is one type. `PiModel{K, T}` is the π circuit, with the aliases `ExactPi` and `NominalPi` for
+the two kinds `K`. The kind is in the type, and the type of the model is inferred from the types of
+the arguments. `circuit` has the equations of each kind for one section, and `cascade` connects the
+sections. The current into an end for equal voltages at the two ends is computed beside the nodal
+admittances, because their difference loses the conductance of the insulation on a short line. The
+circuit of equal sections is computed once per frequency.
+
+The model stores its admittances, because the inverse of its series impedance loses the modes of low
+attenuation on a long line. The series admittance is stored for each end. Between conductors the two are
+transposes of each other, and between sequences they are not. `impedance`, `resistance` and `reactance`
+compute the series elements when they are called, and `admittance`, `conductance` and `susceptance`
+return the shunt elements. Each returns the matrices of the `first` and of the `last` end.
+
+`fortescue` transforms a `PiModel` to the symmetrical components of its circuits. It is a change of
+coordinates of the rows, and the result is a `PiModel` with full matrices.
+
 ### Numbers
 
 The type of a `Measurement` input is preserved through the data model and the engine. So is
 `BigFloat`, with the Bessel functions of `LineCableModelsArblibExt`. A formula takes a
 mathematical constant in the number type `T` of the problem, as `2T(π)`, `sqrt(T(3))` or
 `2 // 3`, because Julia rounds `2π`, `sqrt(3)` and `2 / 3` to `Float64`. `ε₀` and `μ₀` have their
-`Float64` values in every number type. The modes are computed in `Float64` alone, because
-`EigenWs` of FastLapackInterface has methods for the types of LAPACK only.
+`Float64` values in every number type. A decision on the geometry, such as whether two parts
+touch, is made within `tolerance`, which has its `Float64` value in every number type. The modes
+of a formulation are computed in `Float64` alone, because `EigenWs` of FastLapackInterface has
+methods for the types of LAPACK only. `fortescue` and the line models have no eigenvalue
+computation and are computed in every number type.
 
 ## Extensions
 
@@ -616,6 +650,20 @@ check each enclosure against the definition in Arb at 256 bits.
 SpecialFunctions Bessel functions on a `Complex{BigFloat}` argument, evaluated in Arb, and no
 public name. The tests check the relations between the four functions at 128 and at 512 bits,
 and the line parameters against those of the `Float64` problem.
+
+### Harmonic studies
+
+`using HarmonicPowerModels` loads `LineCableModelsHarmonicPowerModelsExt`. The extension adds
+methods to functions of HarmonicPowerModels. `UncertainLines(branches, formulation, box)` returns
+the branches of a case, and `line_parameters` the per-unit π section of one branch at a harmonic
+order and in a sequence. The latter is a method on `RoutedLine`, the subtype of
+`AbstractLineModel` for a branch with a route. The branches of one design share a `StoredLine`, which
+contains the line parameters by point and frequency in a `Base.Lockable`, because HarmonicPowerModels
+evaluates points on several threads. `RobustSetup` throws for lines computed by `FEM`, because Gmsh
+has one session per process.
+
+The tests of the extension are a project of their own, `test/harmonicpowermodels`, with a job in the
+CI, because HarmonicPowerModels requires a later version of Julia than this package.
 
 ### Plots
 

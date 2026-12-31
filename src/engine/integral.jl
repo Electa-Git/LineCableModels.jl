@@ -318,7 +318,7 @@ function integrate(integral::SommerfeldIntegral, ::Val{:quad}, section::NamedTup
     points = breakpoints!(block.points, integral, decay)
     seeds = empty!(block.seeds)
     for i in 1:(length(points) - 1)
-        push!(seeds, Segment(points[i], points[i + 1]))
+        push!(seeds, QuadGK.Segment(points[i], points[i + 1]))
     end
     κ² = map(k -> k^2, κ)
     u₀ = R(abs(λ₀)) / R(abs(ζ))
@@ -464,7 +464,7 @@ function initialize_buffers(
         (integral = (
             points = sizehint!(R[], 128),
             segments = alloc_segbuf(R, Complex{T}, R; size = 128),
-            seeds = sizehint!(Segment{R, Nothing, Nothing}[], 128)),))
+            seeds = sizehint!(QuadGK.Segment{R, Nothing, Nothing}[], 128)),))
 end
 
 """
