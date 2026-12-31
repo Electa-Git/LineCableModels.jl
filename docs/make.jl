@@ -88,7 +88,8 @@ makedocs(;
             "Line parameters" => "computing.md",
             "Finite element solver" => "fem.md",
             "Uncertainty quantification" => "uncertainty.md",
-            "Harmonic studies" => "harmonics.md"
+            "Harmonic studies" => "harmonics.md",
+            "Power-system dynamics" => "dynamics.md"
         ],
         "Theoretical foundations" => Any[
             "Contents" => "theory/contents.md",

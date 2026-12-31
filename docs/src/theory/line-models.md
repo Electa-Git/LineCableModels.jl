@@ -305,7 +305,8 @@ with the other sequences short-circuited, and differs from that of the positive 
 current in the others.
 
 The branches of a harmonic study in HarmonicPowerModels.jl are obtained from these elements, as
-described in [Harmonic studies](../harmonics.md).
+described in [Harmonic studies](../harmonics.md), and so is a line of a network in PowerDynamics.jl, as
+described in [Power-system dynamics](../dynamics.md).
 
 The elements per unit length are those of `NominalPi(line; line_length = 1)`, with one half of the shunt
 admittance at each end.

@@ -50,7 +50,7 @@ throws an error for them.
 
 ## Modules and ownership
 
-The package is six modules in one load order, and seven extensions.
+The package is six modules in one load order, and eight extensions.
 
 | Module | Owns |
 | --- | --- |
@@ -67,6 +67,7 @@ The package is six modules in one load order, and seven extensions.
 | `LineCableModelsArblibExt` | the Bessel functions on a `BigFloat` argument: methods only |
 | `LineCableModelsMakieExt` | the drawing of contours, shapes, designs and systems with Makie: methods only |
 | `LineCableModelsHarmonicPowerModelsExt` | the branches of a harmonic study in HarmonicPowerModels, each with the π circuit of its route |
+| `LineCableModelsPowerDynamicsExt` | the line of a π circuit in PowerDynamics: methods only |
 
 The formula families are the ten child modules of `Engine`: `InternalImpedance`,
 `InsulationImpedance`, `InsulationAdmittance`, `SemiconAdmittance`, `EarthReturn`, `Shunt`,
@@ -666,6 +667,17 @@ has one session per process.
 
 The tests of the extension are a project of their own, `test/harmonicpowermodels`, with a job in the
 CI, because HarmonicPowerModels requires a later version of Julia than this package.
+
+### Power-system dynamics
+
+`using PowerDynamics` loads `LineCableModelsPowerDynamicsExt`. The extension adds a method to `PiLine` of
+`PowerDynamics.Library` and one to `compile_line`, both on `PiModel`. The voltage base is a keyword of
+both. It is not read from the buses, because PowerDynamics solves the power flow with the models given
+as `pf`, which do not receive the `Vbase` of their bus. `compile_line` stores the base in `src₊Vbase` and
+`dst₊Vbase` too, from which PowerDynamics computes the voltages in kV and the currents in kA at the ends.
+
+The tests of the extension are a project of their own, `test/powerdynamics`, with a job in the CI,
+because PowerDynamics installs more than 200 packages.
 
 ### Plots
 
