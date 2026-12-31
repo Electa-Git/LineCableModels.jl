@@ -50,7 +50,7 @@ throws an error for them.
 
 ## Modules and ownership
 
-The package is six modules in one load order, and six extensions.
+The package is six modules in one load order, and seven extensions.
 
 | Module | Owns |
 | --- | --- |
@@ -66,6 +66,7 @@ The package is six modules in one load order, and six extensions.
 | `LineCableModelsIntervalArithmeticExt` | the enclosures of the Bessel functions on an interval argument: methods only |
 | `LineCableModelsArblibExt` | the Bessel functions on a `BigFloat` argument: methods only |
 | `LineCableModelsMakieExt` | the drawing of contours, shapes, designs and systems with Makie: methods only |
+| `LineCableModelsHarmonicPowerModelsExt` | the branches of a harmonic study in HarmonicPowerModels, each with the π circuit of its route |
 
 The formula families are the ten child modules of `Engine`: `InternalImpedance`,
 `InsulationImpedance`, `InsulationAdmittance`, `SemiconAdmittance`, `EarthReturn`, `Shunt`,
@@ -649,6 +650,20 @@ check each enclosure against the definition in Arb at 256 bits.
 SpecialFunctions Bessel functions on a `Complex{BigFloat}` argument, evaluated in Arb, and no
 public name. The tests check the relations between the four functions at 128 and at 512 bits,
 and the line parameters against those of the `Float64` problem.
+
+### Harmonic studies
+
+`using HarmonicPowerModels` loads `LineCableModelsHarmonicPowerModelsExt`. The extension adds
+methods to functions of HarmonicPowerModels. `UncertainLines(branches, formulation, box)` returns
+the branches of a case, and `line_parameters` the per-unit π section of one branch at a harmonic
+order and in a sequence. The latter is a method on `RoutedLine`, the subtype of
+`AbstractLineModel` for a branch with a route. The branches of one design share a `StoredLine`, which
+contains the line parameters by point and frequency in a `Base.Lockable`, because HarmonicPowerModels
+evaluates points on several threads. `RobustSetup` throws for lines computed by `FEM`, because Gmsh
+has one session per process.
+
+The tests of the extension are a project of their own, `test/harmonicpowermodels`, with a job in the
+CI, because HarmonicPowerModels requires a later version of Julia than this package.
 
 ### Plots
 

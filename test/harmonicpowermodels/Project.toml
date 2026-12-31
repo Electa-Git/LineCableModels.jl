@@ -1,0 +1,14 @@
+[deps]
+ExplicitImports = "7d51a73a-1435-4ff3-83d9-f097790105c7"
+HarmonicPowerModels = "56365af1-a032-4c1d-861b-3c9f15bdb54e"
+LineCableModels = "dffb7669-8cd4-4628-99dd-7694e356ba37"
+LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
+Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+
+[sources]
+HarmonicPowerModels = {url = "https://github.com/amaurigmartins/HarmonicPowerModels.jl", rev = "refactor/linecablemodels-extension"}
+LineCableModels = {path = "../.."}
+
+[compat]
+ExplicitImports = "1.15"
+HarmonicPowerModels = "0.4, 0.5"

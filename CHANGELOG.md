@@ -39,6 +39,12 @@ against the analytical formulas.
   For three phases they are the zero, the positive and the negative sequence.
   `fortescue(circuit, [[1, 2, 3], [4, 5, 6]])` transforms two circuits of three phases. The result
   contains the couplings between the sequences.
+- The lines and cables of a harmonic study in HarmonicPowerModels are computed by the extension that
+  `using HarmonicPowerModels` loads. `UncertainLines(branches, formulation, box)` takes the problem, the
+  route and the impedance base of each branch, so a cable of the study has the bonding of its sheaths.
+  It replaces the extension in HarmonicPowerModels 0.4.0, which takes a length in place of the route.
+  That release can be installed with version 0.1 of this package only, and the extension requires a
+  later one.
 - `meshreport(path)` counts the elements of a mesh that a run of the FEM backend kept, and gives
   their quality.
 
