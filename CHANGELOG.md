@@ -181,6 +181,8 @@ against the analytical formulas.
 - In the FEM backend, a circular arc of a conductor has enough elements to keep its sagitta within
   the first layer of elements along the contour. The internal impedance of a thin magnetic wire is
   then resolved at high frequencies.
+- Both backends compute a half-round conductor, a `SectorShaped` with a span of 180° and rounded
+  corners. In 0.1.0 it threw `DomainError`.
 - A cable whose declared distance from the ground surface equals its outer radius within
   rounding touches the ground. In 0.1.0 `LineParametersProblem` could refuse it with an
   `ArgumentError`.

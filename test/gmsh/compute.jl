@@ -55,6 +55,10 @@ using LineCableModels.Engine: GmshBackend
         ("milliken-segment",
             LineCableModels.SectorShaped(0, 31.15e-3, π / 3, 0, 1.25e-3, Placement(0, 0)), 3,
             π / 3 * 31.15e-3 / 2 / 2),
+        # The two sides of a half-round conductor lie on one line.
+        ("half-round",
+            LineCableModels.SectorShaped(0, 10.0e-3, π, 0, 1.0e-3, Placement(0, 0)),
+            2, 10.0e-3 / 2),
         ("sharp-quarter",
             LineCableModels.SectorShaped(0, 10.0e-3, π / 2, 0, 0, Placement(0, 0)),
             3, π / 2 * 10.0e-3 / 2 / 2),
