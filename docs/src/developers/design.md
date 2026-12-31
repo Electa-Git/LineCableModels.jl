@@ -50,7 +50,7 @@ throws an error for them.
 
 ## Modules and ownership
 
-The package is six modules in one load order, and seven extensions.
+The package is six modules in one load order, and eight extensions.
 
 | Module | Owns |
 | --- | --- |
@@ -67,6 +67,7 @@ The package is six modules in one load order, and seven extensions.
 | `LineCableModelsArblibExt` | the Bessel functions on a `BigFloat` argument: methods only |
 | `LineCableModelsMakieExt` | the drawing of contours, shapes, designs and systems with Makie: methods only |
 | `LineCableModelsHarmonicPowerModelsExt` | the branches of a harmonic study in HarmonicPowerModels, each with the π circuit of its route |
+| `LineCableModelsPowerDynamicsExt` | the line of a π circuit in PowerDynamics: methods only |
 
 The formula families are the ten child modules of `Engine`: `InternalImpedance`,
 `InsulationImpedance`, `InsulationAdmittance`, `SemiconAdmittance`, `EarthReturn`, `Shunt`,
@@ -537,7 +538,7 @@ node 0 is the earth. `bothends`, `singlepoint`, `crossbonded` and `transposed` r
 a method for a line with its lengths and one for a route, by which the connections of two terminals are
 combined.
 
-A model is one type. `PiModel{K, T}` is the π circuit, with the aliases `ExactPi` and `NominalPi` for
+A model is one type. `PiModel{K, T, R}` is the π circuit, with the aliases `ExactPi` and `NominalPi` for
 the two kinds `K`. The kind is in the type, and the type of the model is inferred from the types of
 the arguments. `circuit` has the equations of each kind for one section, and `cascade` connects the
 sections. The current into an end for equal voltages at the two ends is computed beside the nodal
@@ -551,7 +552,9 @@ compute the series elements when they are called, and `admittance`, `conductance
 return the shunt elements. Each returns the matrices of the `first` and of the `last` end.
 
 `fortescue` transforms a `PiModel` to the symmetrical components of its circuits. It is a change of
-coordinates of the rows, and the result is a `PiModel` with full matrices.
+coordinates of the rows, and the result is a `PiModel` with full matrices. The parameter `R` is
+`:conductors` before it and `:sequences` after it, because the matrices do not show which of the two
+they are. A second transformation has no method.
 
 ### Numbers
 
@@ -664,6 +667,17 @@ has one session per process.
 
 The tests of the extension are a project of their own, `test/harmonicpowermodels`, with a job in the
 CI, because HarmonicPowerModels requires a later version of Julia than this package.
+
+### Power-system dynamics
+
+`using PowerDynamics` loads `LineCableModelsPowerDynamicsExt`. The extension adds a method to `PiLine` of
+`PowerDynamics.Library` and one to `compile_line`, both on `PiModel`. The voltage base is a keyword of
+both. It is not read from the buses, because PowerDynamics solves the power flow with the models given
+as `pf`, which do not receive the `Vbase` of their bus. `compile_line` stores the base in `src₊Vbase` and
+`dst₊Vbase` too, from which PowerDynamics computes the voltages in kV and the currents in kA at the ends.
+
+The tests of the extension are a project of their own, `test/powerdynamics`, with a job in the CI,
+because PowerDynamics installs more than 200 packages.
 
 ### Plots
 

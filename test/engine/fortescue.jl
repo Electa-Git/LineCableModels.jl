@@ -20,6 +20,9 @@ using LinearAlgebra: Diagonal, norm
               ["$name:cable:1:core,cable:2:core,cable:3:core"
                for name in ("zero", "positive", "negative")]
         @test sequences.line_length == model.line_length
+        # The result had the type of `model`, so a second transformation gave other numbers without a
+        # message: a resistance of 0.2186 per unit for one of 0.0622, in a cross-bonded cable of 12 km.
+        @test_throws MethodError fortescue(sequences)
     end
 
     # For equal couplings each sequence is a line of its own, with s - m or s + 2m of Z and Y.

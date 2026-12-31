@@ -164,6 +164,7 @@ The capabilities below are loaded with their packages, in the same session:
 | `using IntervalArithmetic, Arblib` | enclosures of the Bessel functions on interval arguments | [uncertainty quantification](uncertainty.md) |
 | `using Arblib` | extended precision, with inputs in `BigFloat` | [line parameters](computing.md) |
 | `using HarmonicPowerModels` | lines and cables of a harmonic study | [harmonic studies](harmonics.md) |
+| `using PowerDynamics` | lines and cables of a network in PowerDynamics | [power-system dynamics](dynamics.md) |
 | a Makie backend, such as `using CairoMakie` | `plot` of designs, their equivalents and systems | [cable gallery](gallery.md) |
 
 ## Example
