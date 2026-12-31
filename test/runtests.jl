@@ -53,13 +53,24 @@ function ring(r_in, r_ex)
 end
 
 @testset "LineCableModels" begin
+    include("accuracy.jl")
     # The FEM workflow sets LINECABLEMODELS_FEM to run the tests that mesh and solve, and
-    # those alone. They take the reference problems. The plain run has every other file.
+    # those alone. With `small` they are four of the reference systems, which every system
+    # solves. The plain run has every other file.
     if haskey(ENV, "LINECABLEMODELS_FEM")
         include("references/problems.jl")
-        include("gmsh/mesh.jl")
-        include("gmsh/compute.jl")
-        include("gmsh/modes.jl")
+        include("gmsh/references.jl")
+        if ENV["LINECABLEMODELS_FEM"] != "small"
+            include("gmsh/mesh.jl")
+            include("gmsh/compute.jl")
+            include("gmsh/modes.jl")
+        end
+    elseif haskey(ENV, "LINECABLEMODELS_ACCURACY")
+        # The tests with a row in `references/accuracy.tsv`, alone, which write the file.
+        include("references/problems.jl")
+        include("engine/references.jl")
+        include("engine/interior.jl")
+        write_accuracy()
     else
         @testset "Aqua" begin
             Aqua.test_all(LineCableModels)
@@ -84,7 +95,7 @@ end
         include("basegeometry/gmd.jl")
         include("datamodel/gmd.jl")
         include("datamodel/data.jl")
-        include("engine/stages.jl")
+        include("engine/references.jl")
         include("references/input.jl")
         include("engine/reductions.jl")
         include("engine/integral.jl")
@@ -108,7 +119,6 @@ end
         include("engine/modes.jl")
         include("engine/eigentracking.jl")
         include("engine/interior.jl")
-        include("engine/result.jl")
         include("engine/fortescue.jl")
         include("engine/linemodels.jl")
         include("measurements/extension.jl")

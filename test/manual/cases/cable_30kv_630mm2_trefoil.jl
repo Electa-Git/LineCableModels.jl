@@ -1,7 +1,8 @@
 # The cables of the example `examples/cable_30kv_630mm2_trefoil.jl`, computed with FEM at
 # the 50 frequencies of the example, with the screens eliminated and the phases transposed
-# as there. The script writes the coaxial and FEM matrices to `matrices.csv` in the format
-# of `test/references/`, and prints the deviations of the positive-sequence parameters.
+# as there. The script writes the FEM matrices to `matrices.csv` in the format of
+# `test/references/`, and prints the deviations of the coaxial matrices and of the
+# positive-sequence parameters.
 #
 # Run from the repository root:
 #     `julia --project=docs test/manual/cases/cable_30kv_630mm2_trefoil.jl`
@@ -25,17 +26,14 @@ open(joinpath(folder, "matrices.csv"), "w") do io
     println(io, "# Conductors in row/column order: ",
         join(("$i = $label" for (i, label) in enumerate(result.terminals)), ", "))
     println(io, "# Units: frequency in Hz; Z in ohm/m and Y in S/m, per unit length")
-    println(io, "# Sources: analytical = CoaxialFormulation(transposition = true), ",
-        "50 frequencies")
-    println(io, "#          fem = FEM(transposition = true), 50 frequencies")
+    println(io, "# Source: fem = FEM(transposition = true), 50 frequencies")
     println(io, "source,frequency_hz,quantity,row,column,real,imaginary")
-    for (source, parameters) in (("analytical", result), ("fem", fem)),
-        k in eachindex(parameters.frequencies),
-        (quantity, matrices) in (("Z", parameters.Z), ("Y", parameters.Y)),
+    for k in eachindex(fem.frequencies),
+        (quantity, matrices) in (("Z", fem.Z), ("Y", fem.Y)),
         row in axes(matrices, 1), column in axes(matrices, 2)
         value = matrices[row, column, k]
-        @printf(io, "%s,%.17g,%s,%d,%d,%.17g,%.17g\n", source, parameters.frequencies[k],
-            quantity, row, column, real(value), imag(value))
+        @printf(io, "fem,%.17g,%s,%d,%d,%.17g,%.17g\n", fem.frequencies[k], quantity,
+            row, column, real(value), imag(value))
     end
 end
 

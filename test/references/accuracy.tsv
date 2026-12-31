@@ -1,0 +1,936 @@
+case	quantity	reference	error_percent
+bare bar under a cover	capacitance to earth	outlines	1.4
+cable_132kv_630mm2_flathor	R of core and core of another cable, 100 Hz to 10 kHz	finite_elements	210.0
+cable_132kv_630mm2_flathor	R of core and core of another cable, above 10 kHz	finite_elements	180.0
+cable_132kv_630mm2_flathor	R of core and core of another cable, up to 100 Hz	finite_elements	2.8
+cable_132kv_630mm2_flathor	R of core and earth, 100 Hz to 10 kHz	finite_elements	9.8
+cable_132kv_630mm2_flathor	R of core and earth, above 10 kHz	finite_elements	4.0
+cable_132kv_630mm2_flathor	R of core and earth, up to 100 Hz	finite_elements	2.8
+cable_132kv_630mm2_flathor	R of core and jacket, 100 Hz to 10 kHz	finite_elements	61.0
+cable_132kv_630mm2_flathor	R of core and jacket, above 10 kHz	finite_elements	140.0
+cable_132kv_630mm2_flathor	R of core and jacket, up to 100 Hz	finite_elements	0.097
+cable_132kv_630mm2_flathor	R of core and sheath, 100 Hz to 10 kHz	finite_elements	41.0
+cable_132kv_630mm2_flathor	R of core and sheath, above 10 kHz	finite_elements	65.0
+cable_132kv_630mm2_flathor	R of core and sheath, up to 100 Hz	finite_elements	4.5
+cable_132kv_630mm2_flathor	R of jacket and earth, 100 Hz to 10 kHz	finite_elements	0.15
+cable_132kv_630mm2_flathor	R of jacket and earth, above 10 kHz	finite_elements	1.0
+cable_132kv_630mm2_flathor	R of jacket and earth, up to 100 Hz	finite_elements	0.0063
+cable_132kv_630mm2_flathor	R of jacket and jacket of another cable, 100 Hz to 10 kHz	finite_elements	1.2
+cable_132kv_630mm2_flathor	R of jacket and jacket of another cable, above 10 kHz	finite_elements	1.9
+cable_132kv_630mm2_flathor	R of jacket and jacket of another cable, up to 100 Hz	finite_elements	0.0074
+cable_132kv_630mm2_flathor	R of sheath and earth, 100 Hz to 10 kHz	finite_elements	2.4
+cable_132kv_630mm2_flathor	R of sheath and earth, above 10 kHz	finite_elements	0.96
+cable_132kv_630mm2_flathor	R of sheath and earth, up to 100 Hz	finite_elements	4.8
+cable_132kv_630mm2_flathor	R of sheath and jacket, 100 Hz to 10 kHz	finite_elements	15.0
+cable_132kv_630mm2_flathor	R of sheath and jacket, above 10 kHz	finite_elements	50.0
+cable_132kv_630mm2_flathor	R of sheath and jacket, up to 100 Hz	finite_elements	0.86
+cable_132kv_630mm2_flathor	R of sheath and sheath of another cable, 100 Hz to 10 kHz	finite_elements	62.0
+cable_132kv_630mm2_flathor	R of sheath and sheath of another cable, above 10 kHz	finite_elements	30.0
+cable_132kv_630mm2_flathor	R of sheath and sheath of another cable, up to 100 Hz	finite_elements	4.8
+cable_132kv_630mm2_flathor	X of core and core of another cable, 100 Hz to 10 kHz	finite_elements	4.6
+cable_132kv_630mm2_flathor	X of core and core of another cable, above 10 kHz	finite_elements	1.4
+cable_132kv_630mm2_flathor	X of core and core of another cable, up to 100 Hz	finite_elements	4.5
+cable_132kv_630mm2_flathor	X of core and earth, 100 Hz to 10 kHz	finite_elements	1.7
+cable_132kv_630mm2_flathor	X of core and earth, above 10 kHz	finite_elements	1.3
+cable_132kv_630mm2_flathor	X of core and earth, up to 100 Hz	finite_elements	1.4
+cable_132kv_630mm2_flathor	X of core and jacket, 100 Hz to 10 kHz	finite_elements	16.0
+cable_132kv_630mm2_flathor	X of core and jacket, above 10 kHz	finite_elements	5.2
+cable_132kv_630mm2_flathor	X of core and jacket, up to 100 Hz	finite_elements	15.0
+cable_132kv_630mm2_flathor	X of core and sheath, 100 Hz to 10 kHz	finite_elements	5.2
+cable_132kv_630mm2_flathor	X of core and sheath, above 10 kHz	finite_elements	1.9
+cable_132kv_630mm2_flathor	X of core and sheath, up to 100 Hz	finite_elements	5.0
+cable_132kv_630mm2_flathor	X of jacket and earth, 100 Hz to 10 kHz	finite_elements	0.14
+cable_132kv_630mm2_flathor	X of jacket and earth, above 10 kHz	finite_elements	0.23
+cable_132kv_630mm2_flathor	X of jacket and earth, up to 100 Hz	finite_elements	0.0046
+cable_132kv_630mm2_flathor	X of jacket and jacket of another cable, 100 Hz to 10 kHz	finite_elements	0.37
+cable_132kv_630mm2_flathor	X of jacket and jacket of another cable, above 10 kHz	finite_elements	0.4
+cable_132kv_630mm2_flathor	X of jacket and jacket of another cable, up to 100 Hz	finite_elements	0.016
+cable_132kv_630mm2_flathor	X of sheath and earth, 100 Hz to 10 kHz	finite_elements	0.67
+cable_132kv_630mm2_flathor	X of sheath and earth, above 10 kHz	finite_elements	0.48
+cable_132kv_630mm2_flathor	X of sheath and earth, up to 100 Hz	finite_elements	0.47
+cable_132kv_630mm2_flathor	X of sheath and jacket, 100 Hz to 10 kHz	finite_elements	51.0
+cable_132kv_630mm2_flathor	X of sheath and jacket, above 10 kHz	finite_elements	21.0
+cable_132kv_630mm2_flathor	X of sheath and jacket, up to 100 Hz	finite_elements	51.0
+cable_132kv_630mm2_flathor	X of sheath and sheath of another cable, 100 Hz to 10 kHz	finite_elements	2.0
+cable_132kv_630mm2_flathor	X of sheath and sheath of another cable, above 10 kHz	finite_elements	0.89
+cable_132kv_630mm2_flathor	X of sheath and sheath of another cable, up to 100 Hz	finite_elements	1.9
+cable_132kv_630mm2_flathor	Y of core and core of another cable, 100 Hz to 10 kHz	finite_elements	5.3
+cable_132kv_630mm2_flathor	Y of core and core of another cable, above 10 kHz	finite_elements	5.3
+cable_132kv_630mm2_flathor	Y of core and core of another cable, up to 100 Hz	finite_elements	5.3
+cable_132kv_630mm2_flathor	Y of core and earth, 100 Hz to 10 kHz	finite_elements	5.3
+cable_132kv_630mm2_flathor	Y of core and earth, above 10 kHz	finite_elements	5.3
+cable_132kv_630mm2_flathor	Y of core and earth, up to 100 Hz	finite_elements	5.3
+cable_132kv_630mm2_flathor	Y of core and jacket, 100 Hz to 10 kHz	finite_elements	6.5
+cable_132kv_630mm2_flathor	Y of core and jacket, above 10 kHz	finite_elements	6.5
+cable_132kv_630mm2_flathor	Y of core and jacket, up to 100 Hz	finite_elements	6.5
+cable_132kv_630mm2_flathor	Y of core and sheath, 100 Hz to 10 kHz	finite_elements	3.4
+cable_132kv_630mm2_flathor	Y of core and sheath, above 10 kHz	finite_elements	3.5
+cable_132kv_630mm2_flathor	Y of core and sheath, up to 100 Hz	finite_elements	3.4
+cable_132kv_630mm2_flathor	Y of jacket and earth, 100 Hz to 10 kHz	finite_elements	0.0012
+cable_132kv_630mm2_flathor	Y of jacket and earth, above 10 kHz	finite_elements	0.76
+cable_132kv_630mm2_flathor	Y of jacket and earth, up to 100 Hz	finite_elements	4.7e-6
+cable_132kv_630mm2_flathor	Y of jacket and jacket of another cable, 100 Hz to 10 kHz	finite_elements	0.0013
+cable_132kv_630mm2_flathor	Y of jacket and jacket of another cable, above 10 kHz	finite_elements	0.55
+cable_132kv_630mm2_flathor	Y of jacket and jacket of another cable, up to 100 Hz	finite_elements	5.0e-6
+cable_132kv_630mm2_flathor	Y of sheath and earth, 100 Hz to 10 kHz	finite_elements	16.0
+cable_132kv_630mm2_flathor	Y of sheath and earth, above 10 kHz	finite_elements	16.0
+cable_132kv_630mm2_flathor	Y of sheath and earth, up to 100 Hz	finite_elements	16.0
+cable_132kv_630mm2_flathor	Y of sheath and jacket, 100 Hz to 10 kHz	finite_elements	1100.0
+cable_132kv_630mm2_flathor	Y of sheath and jacket, above 10 kHz	finite_elements	1100.0
+cable_132kv_630mm2_flathor	Y of sheath and jacket, up to 100 Hz	finite_elements	1100.0
+cable_132kv_630mm2_flathor	Y of sheath and sheath of another cable, 100 Hz to 10 kHz	finite_elements	16.0
+cable_132kv_630mm2_flathor	Y of sheath and sheath of another cable, above 10 kHz	finite_elements	16.0
+cable_132kv_630mm2_flathor	Y of sheath and sheath of another cable, up to 100 Hz	finite_elements	16.0
+cable_18kv_1000mm2_trefoil	R of core and core of another cable, 100 Hz to 10 kHz	finite_elements	49.0
+cable_18kv_1000mm2_trefoil	R of core and core of another cable, above 10 kHz	finite_elements	150.0
+cable_18kv_1000mm2_trefoil	R of core and core of another cable, up to 100 Hz	finite_elements	3.2
+cable_18kv_1000mm2_trefoil	R of core and earth, 100 Hz to 10 kHz	finite_elements	9.3
+cable_18kv_1000mm2_trefoil	R of core and earth, above 10 kHz	finite_elements	2.6
+cable_18kv_1000mm2_trefoil	R of core and earth, up to 100 Hz	finite_elements	3.2
+cable_18kv_1000mm2_trefoil	R of core and jacket, 100 Hz to 10 kHz	finite_elements	7.6
+cable_18kv_1000mm2_trefoil	R of core and jacket, above 10 kHz	finite_elements	130.0
+cable_18kv_1000mm2_trefoil	R of core and jacket, up to 100 Hz	finite_elements	0.11
+cable_18kv_1000mm2_trefoil	R of core and sheath, 100 Hz to 10 kHz	finite_elements	7.8
+cable_18kv_1000mm2_trefoil	R of core and sheath, above 10 kHz	finite_elements	64.0
+cable_18kv_1000mm2_trefoil	R of core and sheath, up to 100 Hz	finite_elements	4.7
+cable_18kv_1000mm2_trefoil	R of jacket and earth, 100 Hz to 10 kHz	finite_elements	6.0
+cable_18kv_1000mm2_trefoil	R of jacket and earth, above 10 kHz	finite_elements	2.3
+cable_18kv_1000mm2_trefoil	R of jacket and earth, up to 100 Hz	finite_elements	0.13
+cable_18kv_1000mm2_trefoil	R of jacket and jacket of another cable, 100 Hz to 10 kHz	finite_elements	23.0
+cable_18kv_1000mm2_trefoil	R of jacket and jacket of another cable, above 10 kHz	finite_elements	170.0
+cable_18kv_1000mm2_trefoil	R of jacket and jacket of another cable, up to 100 Hz	finite_elements	0.1
+cable_18kv_1000mm2_trefoil	R of sheath and earth, 100 Hz to 10 kHz	finite_elements	6.4
+cable_18kv_1000mm2_trefoil	R of sheath and earth, above 10 kHz	finite_elements	2.3
+cable_18kv_1000mm2_trefoil	R of sheath and earth, up to 100 Hz	finite_elements	4.8
+cable_18kv_1000mm2_trefoil	R of sheath and jacket, 100 Hz to 10 kHz	finite_elements	2.7
+cable_18kv_1000mm2_trefoil	R of sheath and jacket, above 10 kHz	finite_elements	74.0
+cable_18kv_1000mm2_trefoil	R of sheath and jacket, up to 100 Hz	finite_elements	1.6
+cable_18kv_1000mm2_trefoil	R of sheath and sheath of another cable, 100 Hz to 10 kHz	finite_elements	32.0
+cable_18kv_1000mm2_trefoil	R of sheath and sheath of another cable, above 10 kHz	finite_elements	130.0
+cable_18kv_1000mm2_trefoil	R of sheath and sheath of another cable, up to 100 Hz	finite_elements	4.8
+cable_18kv_1000mm2_trefoil	X of core and core of another cable, 100 Hz to 10 kHz	finite_elements	30.0
+cable_18kv_1000mm2_trefoil	X of core and core of another cable, above 10 kHz	finite_elements	30.0
+cable_18kv_1000mm2_trefoil	X of core and core of another cable, up to 100 Hz	finite_elements	5.4
+cable_18kv_1000mm2_trefoil	X of core and earth, 100 Hz to 10 kHz	finite_elements	4.6
+cable_18kv_1000mm2_trefoil	X of core and earth, above 10 kHz	finite_elements	7.7
+cable_18kv_1000mm2_trefoil	X of core and earth, up to 100 Hz	finite_elements	0.82
+cable_18kv_1000mm2_trefoil	X of core and jacket, 100 Hz to 10 kHz	finite_elements	12.0
+cable_18kv_1000mm2_trefoil	X of core and jacket, above 10 kHz	finite_elements	6.5
+cable_18kv_1000mm2_trefoil	X of core and jacket, up to 100 Hz	finite_elements	11.0
+cable_18kv_1000mm2_trefoil	X of core and sheath, 100 Hz to 10 kHz	finite_elements	6.3
+cable_18kv_1000mm2_trefoil	X of core and sheath, above 10 kHz	finite_elements	4.1
+cable_18kv_1000mm2_trefoil	X of core and sheath, up to 100 Hz	finite_elements	5.9
+cable_18kv_1000mm2_trefoil	X of jacket and earth, 100 Hz to 10 kHz	finite_elements	4.1
+cable_18kv_1000mm2_trefoil	X of jacket and earth, above 10 kHz	finite_elements	9.3
+cable_18kv_1000mm2_trefoil	X of jacket and earth, up to 100 Hz	finite_elements	0.11
+cable_18kv_1000mm2_trefoil	X of jacket and jacket of another cable, 100 Hz to 10 kHz	finite_elements	46.0
+cable_18kv_1000mm2_trefoil	X of jacket and jacket of another cable, above 10 kHz	finite_elements	52.0
+cable_18kv_1000mm2_trefoil	X of jacket and jacket of another cable, up to 100 Hz	finite_elements	0.95
+cable_18kv_1000mm2_trefoil	X of sheath and earth, 100 Hz to 10 kHz	finite_elements	4.7
+cable_18kv_1000mm2_trefoil	X of sheath and earth, above 10 kHz	finite_elements	10.0
+cable_18kv_1000mm2_trefoil	X of sheath and earth, up to 100 Hz	finite_elements	0.58
+cable_18kv_1000mm2_trefoil	X of sheath and jacket, 100 Hz to 10 kHz	finite_elements	83.0
+cable_18kv_1000mm2_trefoil	X of sheath and jacket, above 10 kHz	finite_elements	74.0
+cable_18kv_1000mm2_trefoil	X of sheath and jacket, up to 100 Hz	finite_elements	79.0
+cable_18kv_1000mm2_trefoil	X of sheath and sheath of another cable, 100 Hz to 10 kHz	finite_elements	49.0
+cable_18kv_1000mm2_trefoil	X of sheath and sheath of another cable, above 10 kHz	finite_elements	53.0
+cable_18kv_1000mm2_trefoil	X of sheath and sheath of another cable, up to 100 Hz	finite_elements	6.6
+cable_18kv_1000mm2_trefoil	Y of core and core of another cable, 100 Hz to 10 kHz	finite_elements	6.5
+cable_18kv_1000mm2_trefoil	Y of core and core of another cable, above 10 kHz	finite_elements	11.0
+cable_18kv_1000mm2_trefoil	Y of core and core of another cable, up to 100 Hz	finite_elements	6.5
+cable_18kv_1000mm2_trefoil	Y of core and earth, 100 Hz to 10 kHz	finite_elements	6.5
+cable_18kv_1000mm2_trefoil	Y of core and earth, above 10 kHz	finite_elements	7.9
+cable_18kv_1000mm2_trefoil	Y of core and earth, up to 100 Hz	finite_elements	6.5
+cable_18kv_1000mm2_trefoil	Y of core and jacket, 100 Hz to 10 kHz	finite_elements	8.6
+cable_18kv_1000mm2_trefoil	Y of core and jacket, above 10 kHz	finite_elements	8.7
+cable_18kv_1000mm2_trefoil	Y of core and jacket, up to 100 Hz	finite_elements	8.6
+cable_18kv_1000mm2_trefoil	Y of core and sheath, 100 Hz to 10 kHz	finite_elements	4.2
+cable_18kv_1000mm2_trefoil	Y of core and sheath, above 10 kHz	finite_elements	4.2
+cable_18kv_1000mm2_trefoil	Y of core and sheath, up to 100 Hz	finite_elements	4.2
+cable_18kv_1000mm2_trefoil	Y of jacket and earth, 100 Hz to 10 kHz	finite_elements	0.061
+cable_18kv_1000mm2_trefoil	Y of jacket and earth, above 10 kHz	finite_elements	7.7
+cable_18kv_1000mm2_trefoil	Y of jacket and earth, up to 100 Hz	finite_elements	0.00024
+cable_18kv_1000mm2_trefoil	Y of jacket and jacket of another cable, 100 Hz to 10 kHz	finite_elements	0.033
+cable_18kv_1000mm2_trefoil	Y of jacket and jacket of another cable, above 10 kHz	finite_elements	14.0
+cable_18kv_1000mm2_trefoil	Y of jacket and jacket of another cable, up to 100 Hz	finite_elements	0.00013
+cable_18kv_1000mm2_trefoil	Y of sheath and earth, 100 Hz to 10 kHz	finite_elements	15.0
+cable_18kv_1000mm2_trefoil	Y of sheath and earth, above 10 kHz	finite_elements	15.0
+cable_18kv_1000mm2_trefoil	Y of sheath and earth, up to 100 Hz	finite_elements	15.0
+cable_18kv_1000mm2_trefoil	Y of sheath and jacket, 100 Hz to 10 kHz	finite_elements	730.0
+cable_18kv_1000mm2_trefoil	Y of sheath and jacket, above 10 kHz	finite_elements	730.0
+cable_18kv_1000mm2_trefoil	Y of sheath and jacket, up to 100 Hz	finite_elements	730.0
+cable_18kv_1000mm2_trefoil	Y of sheath and sheath of another cable, 100 Hz to 10 kHz	finite_elements	15.0
+cable_18kv_1000mm2_trefoil	Y of sheath and sheath of another cable, above 10 kHz	finite_elements	23.0
+cable_18kv_1000mm2_trefoil	Y of sheath and sheath of another cable, up to 100 Hz	finite_elements	15.0
+cable_220kv_milliken_1x2500_252_trefoil	R of core and core of another cable, 100 Hz to 10 kHz	finite_elements	46.0
+cable_220kv_milliken_1x2500_252_trefoil	R of core and core of another cable, above 10 kHz	finite_elements	27.0
+cable_220kv_milliken_1x2500_252_trefoil	R of core and core of another cable, up to 100 Hz	finite_elements	16.0
+cable_220kv_milliken_1x2500_252_trefoil	R of core and earth, 100 Hz to 10 kHz	finite_elements	11.0
+cable_220kv_milliken_1x2500_252_trefoil	R of core and earth, above 10 kHz	finite_elements	0.45
+cable_220kv_milliken_1x2500_252_trefoil	R of core and earth, up to 100 Hz	finite_elements	7.4
+cable_220kv_milliken_1x2500_252_trefoil	R of core and foil, 100 Hz to 10 kHz	finite_elements	19.0
+cable_220kv_milliken_1x2500_252_trefoil	R of core and foil, above 10 kHz	finite_elements	44.0
+cable_220kv_milliken_1x2500_252_trefoil	R of core and foil, up to 100 Hz	finite_elements	0.013
+cable_220kv_milliken_1x2500_252_trefoil	R of core and sheath, 100 Hz to 10 kHz	finite_elements	16.0
+cable_220kv_milliken_1x2500_252_trefoil	R of core and sheath, above 10 kHz	finite_elements	25.0
+cable_220kv_milliken_1x2500_252_trefoil	R of core and sheath, up to 100 Hz	finite_elements	13.0
+cable_220kv_milliken_1x2500_252_trefoil	R of foil and earth, 100 Hz to 10 kHz	finite_elements	4.1
+cable_220kv_milliken_1x2500_252_trefoil	R of foil and earth, above 10 kHz	finite_elements	0.88
+cable_220kv_milliken_1x2500_252_trefoil	R of foil and earth, up to 100 Hz	finite_elements	0.74
+cable_220kv_milliken_1x2500_252_trefoil	R of foil and foil of another cable, 100 Hz to 10 kHz	finite_elements	24.0
+cable_220kv_milliken_1x2500_252_trefoil	R of foil and foil of another cable, above 10 kHz	finite_elements	45.0
+cable_220kv_milliken_1x2500_252_trefoil	R of foil and foil of another cable, up to 100 Hz	finite_elements	0.65
+cable_220kv_milliken_1x2500_252_trefoil	R of sheath and earth, 100 Hz to 10 kHz	finite_elements	5.3
+cable_220kv_milliken_1x2500_252_trefoil	R of sheath and earth, above 10 kHz	finite_elements	0.59
+cable_220kv_milliken_1x2500_252_trefoil	R of sheath and earth, up to 100 Hz	finite_elements	15.0
+cable_220kv_milliken_1x2500_252_trefoil	R of sheath and foil, 100 Hz to 10 kHz	finite_elements	7.8
+cable_220kv_milliken_1x2500_252_trefoil	R of sheath and foil, above 10 kHz	finite_elements	30.0
+cable_220kv_milliken_1x2500_252_trefoil	R of sheath and foil, up to 100 Hz	finite_elements	2.3
+cable_220kv_milliken_1x2500_252_trefoil	R of sheath and sheath of another cable, 100 Hz to 10 kHz	finite_elements	40.0
+cable_220kv_milliken_1x2500_252_trefoil	R of sheath and sheath of another cable, above 10 kHz	finite_elements	36.0
+cable_220kv_milliken_1x2500_252_trefoil	R of sheath and sheath of another cable, up to 100 Hz	finite_elements	15.0
+cable_220kv_milliken_1x2500_252_trefoil	X of core and core of another cable, 100 Hz to 10 kHz	finite_elements	27.0
+cable_220kv_milliken_1x2500_252_trefoil	X of core and core of another cable, above 10 kHz	finite_elements	27.0
+cable_220kv_milliken_1x2500_252_trefoil	X of core and core of another cable, up to 100 Hz	finite_elements	4.2
+cable_220kv_milliken_1x2500_252_trefoil	X of core and earth, 100 Hz to 10 kHz	finite_elements	4.6
+cable_220kv_milliken_1x2500_252_trefoil	X of core and earth, above 10 kHz	finite_elements	6.1
+cable_220kv_milliken_1x2500_252_trefoil	X of core and earth, up to 100 Hz	finite_elements	0.82
+cable_220kv_milliken_1x2500_252_trefoil	X of core and foil, 100 Hz to 10 kHz	finite_elements	2.4
+cable_220kv_milliken_1x2500_252_trefoil	X of core and foil, above 10 kHz	finite_elements	3.0
+cable_220kv_milliken_1x2500_252_trefoil	X of core and foil, up to 100 Hz	finite_elements	2.3
+cable_220kv_milliken_1x2500_252_trefoil	X of core and sheath, 100 Hz to 10 kHz	finite_elements	26.0
+cable_220kv_milliken_1x2500_252_trefoil	X of core and sheath, above 10 kHz	finite_elements	25.0
+cable_220kv_milliken_1x2500_252_trefoil	X of core and sheath, up to 100 Hz	finite_elements	20.0
+cable_220kv_milliken_1x2500_252_trefoil	X of foil and earth, 100 Hz to 10 kHz	finite_elements	4.9
+cable_220kv_milliken_1x2500_252_trefoil	X of foil and earth, above 10 kHz	finite_elements	7.2
+cable_220kv_milliken_1x2500_252_trefoil	X of foil and earth, up to 100 Hz	finite_elements	0.69
+cable_220kv_milliken_1x2500_252_trefoil	X of foil and foil of another cable, 100 Hz to 10 kHz	finite_elements	57.0
+cable_220kv_milliken_1x2500_252_trefoil	X of foil and foil of another cable, above 10 kHz	finite_elements	61.0
+cable_220kv_milliken_1x2500_252_trefoil	X of foil and foil of another cable, up to 100 Hz	finite_elements	6.1
+cable_220kv_milliken_1x2500_252_trefoil	X of sheath and earth, 100 Hz to 10 kHz	finite_elements	7.2
+cable_220kv_milliken_1x2500_252_trefoil	X of sheath and earth, above 10 kHz	finite_elements	10.0
+cable_220kv_milliken_1x2500_252_trefoil	X of sheath and earth, up to 100 Hz	finite_elements	2.3
+cable_220kv_milliken_1x2500_252_trefoil	X of sheath and foil, 100 Hz to 10 kHz	finite_elements	500.0
+cable_220kv_milliken_1x2500_252_trefoil	X of sheath and foil, above 10 kHz	finite_elements	620.0
+cable_220kv_milliken_1x2500_252_trefoil	X of sheath and foil, up to 100 Hz	finite_elements	490.0
+cable_220kv_milliken_1x2500_252_trefoil	X of sheath and sheath of another cable, 100 Hz to 10 kHz	finite_elements	81.0
+cable_220kv_milliken_1x2500_252_trefoil	X of sheath and sheath of another cable, above 10 kHz	finite_elements	86.0
+cable_220kv_milliken_1x2500_252_trefoil	X of sheath and sheath of another cable, up to 100 Hz	finite_elements	25.0
+cable_220kv_milliken_1x2500_252_trefoil	Y of core and core of another cable, 100 Hz to 10 kHz	finite_elements	3.4
+cable_220kv_milliken_1x2500_252_trefoil	Y of core and core of another cable, above 10 kHz	finite_elements	3.4
+cable_220kv_milliken_1x2500_252_trefoil	Y of core and core of another cable, up to 100 Hz	finite_elements	3.4
+cable_220kv_milliken_1x2500_252_trefoil	Y of core and earth, 100 Hz to 10 kHz	finite_elements	3.4
+cable_220kv_milliken_1x2500_252_trefoil	Y of core and earth, above 10 kHz	finite_elements	3.5
+cable_220kv_milliken_1x2500_252_trefoil	Y of core and earth, up to 100 Hz	finite_elements	3.4
+cable_220kv_milliken_1x2500_252_trefoil	Y of core and foil, 100 Hz to 10 kHz	finite_elements	4.0
+cable_220kv_milliken_1x2500_252_trefoil	Y of core and foil, above 10 kHz	finite_elements	4.0
+cable_220kv_milliken_1x2500_252_trefoil	Y of core and foil, up to 100 Hz	finite_elements	4.0
+cable_220kv_milliken_1x2500_252_trefoil	Y of core and sheath, 100 Hz to 10 kHz	finite_elements	2.5
+cable_220kv_milliken_1x2500_252_trefoil	Y of core and sheath, above 10 kHz	finite_elements	2.5
+cable_220kv_milliken_1x2500_252_trefoil	Y of core and sheath, up to 100 Hz	finite_elements	2.5
+cable_220kv_milliken_1x2500_252_trefoil	Y of foil and earth, 100 Hz to 10 kHz	finite_elements	0.084
+cable_220kv_milliken_1x2500_252_trefoil	Y of foil and earth, above 10 kHz	finite_elements	3.0
+cable_220kv_milliken_1x2500_252_trefoil	Y of foil and earth, up to 100 Hz	finite_elements	0.00034
+cable_220kv_milliken_1x2500_252_trefoil	Y of foil and foil of another cable, 100 Hz to 10 kHz	finite_elements	0.044
+cable_220kv_milliken_1x2500_252_trefoil	Y of foil and foil of another cable, above 10 kHz	finite_elements	1.7
+cable_220kv_milliken_1x2500_252_trefoil	Y of foil and foil of another cable, up to 100 Hz	finite_elements	0.00017
+cable_220kv_milliken_1x2500_252_trefoil	Y of sheath and earth, 100 Hz to 10 kHz	finite_elements	10.0
+cable_220kv_milliken_1x2500_252_trefoil	Y of sheath and earth, above 10 kHz	finite_elements	10.0
+cable_220kv_milliken_1x2500_252_trefoil	Y of sheath and earth, up to 100 Hz	finite_elements	10.0
+cable_220kv_milliken_1x2500_252_trefoil	Y of sheath and foil, 100 Hz to 10 kHz	finite_elements	73.0
+cable_220kv_milliken_1x2500_252_trefoil	Y of sheath and foil, above 10 kHz	finite_elements	73.0
+cable_220kv_milliken_1x2500_252_trefoil	Y of sheath and foil, up to 100 Hz	finite_elements	73.0
+cable_220kv_milliken_1x2500_252_trefoil	Y of sheath and sheath of another cable, 100 Hz to 10 kHz	finite_elements	10.0
+cable_220kv_milliken_1x2500_252_trefoil	Y of sheath and sheath of another cable, above 10 kHz	finite_elements	10.0
+cable_220kv_milliken_1x2500_252_trefoil	Y of sheath and sheath of another cable, up to 100 Hz	finite_elements	10.0
+cable_30kv_630mm2_trefoil	R of core and core of another cable, 100 Hz to 10 kHz	finite_elements	14.0
+cable_30kv_630mm2_trefoil	R of core and core of another cable, up to 100 Hz	finite_elements	6.6
+cable_30kv_630mm2_trefoil	R of core and earth, 100 Hz to 10 kHz	finite_elements	8.5
+cable_30kv_630mm2_trefoil	R of core and earth, up to 100 Hz	finite_elements	1.8
+cable_30kv_630mm2_trefoil	X of core and core of another cable, 100 Hz to 10 kHz	finite_elements	8.5
+cable_30kv_630mm2_trefoil	X of core and core of another cable, up to 100 Hz	finite_elements	5.4
+cable_30kv_630mm2_trefoil	X of core and earth, 100 Hz to 10 kHz	finite_elements	6.4
+cable_30kv_630mm2_trefoil	X of core and earth, up to 100 Hz	finite_elements	3.9
+cable_30kv_630mm2_trefoil	Y of core and core of another cable, 100 Hz to 10 kHz	finite_elements	4.2e-6
+cable_30kv_630mm2_trefoil	Y of core and core of another cable, up to 100 Hz	finite_elements	4.2e-6
+cable_30kv_630mm2_trefoil	Y of core and earth, 100 Hz to 10 kHz	finite_elements	4.2e-6
+cable_30kv_630mm2_trefoil	Y of core and earth, up to 100 Hz	finite_elements	4.2e-6
+cable_30kv_na2xs2y_630mm2_trefoil	R of core and core of another cable, 100 Hz to 10 kHz	finite_elements	54.0
+cable_30kv_na2xs2y_630mm2_trefoil	R of core and core of another cable, above 10 kHz	finite_elements	130.0
+cable_30kv_na2xs2y_630mm2_trefoil	R of core and core of another cable, up to 100 Hz	finite_elements	2.1
+cable_30kv_na2xs2y_630mm2_trefoil	R of core and earth, 100 Hz to 10 kHz	finite_elements	12.0
+cable_30kv_na2xs2y_630mm2_trefoil	R of core and earth, above 10 kHz	finite_elements	2.0
+cable_30kv_na2xs2y_630mm2_trefoil	R of core and earth, up to 100 Hz	finite_elements	2.1
+cable_30kv_na2xs2y_630mm2_trefoil	R of core and sheath, 100 Hz to 10 kHz	finite_elements	5.3
+cable_30kv_na2xs2y_630mm2_trefoil	R of core and sheath, above 10 kHz	finite_elements	51.0
+cable_30kv_na2xs2y_630mm2_trefoil	R of core and sheath, up to 100 Hz	finite_elements	2.2
+cable_30kv_na2xs2y_630mm2_trefoil	R of sheath and earth, 100 Hz to 10 kHz	finite_elements	9.5
+cable_30kv_na2xs2y_630mm2_trefoil	R of sheath and earth, above 10 kHz	finite_elements	1.6
+cable_30kv_na2xs2y_630mm2_trefoil	R of sheath and earth, up to 100 Hz	finite_elements	2.2
+cable_30kv_na2xs2y_630mm2_trefoil	R of sheath and sheath of another cable, 100 Hz to 10 kHz	finite_elements	49.0
+cable_30kv_na2xs2y_630mm2_trefoil	R of sheath and sheath of another cable, above 10 kHz	finite_elements	150.0
+cable_30kv_na2xs2y_630mm2_trefoil	R of sheath and sheath of another cable, up to 100 Hz	finite_elements	2.2
+cable_30kv_na2xs2y_630mm2_trefoil	X of core and core of another cable, 100 Hz to 10 kHz	finite_elements	44.0
+cable_30kv_na2xs2y_630mm2_trefoil	X of core and core of another cable, above 10 kHz	finite_elements	45.0
+cable_30kv_na2xs2y_630mm2_trefoil	X of core and core of another cable, up to 100 Hz	finite_elements	4.2
+cable_30kv_na2xs2y_630mm2_trefoil	X of core and earth, 100 Hz to 10 kHz	finite_elements	5.2
+cable_30kv_na2xs2y_630mm2_trefoil	X of core and earth, above 10 kHz	finite_elements	9.5
+cable_30kv_na2xs2y_630mm2_trefoil	X of core and earth, up to 100 Hz	finite_elements	0.59
+cable_30kv_na2xs2y_630mm2_trefoil	X of core and sheath, 100 Hz to 10 kHz	finite_elements	3.2
+cable_30kv_na2xs2y_630mm2_trefoil	X of core and sheath, above 10 kHz	finite_elements	2.0
+cable_30kv_na2xs2y_630mm2_trefoil	X of core and sheath, up to 100 Hz	finite_elements	3.0
+cable_30kv_na2xs2y_630mm2_trefoil	X of sheath and earth, 100 Hz to 10 kHz	finite_elements	5.3
+cable_30kv_na2xs2y_630mm2_trefoil	X of sheath and earth, above 10 kHz	finite_elements	12.0
+cable_30kv_na2xs2y_630mm2_trefoil	X of sheath and earth, up to 100 Hz	finite_elements	0.29
+cable_30kv_na2xs2y_630mm2_trefoil	X of sheath and sheath of another cable, 100 Hz to 10 kHz	finite_elements	89.0
+cable_30kv_na2xs2y_630mm2_trefoil	X of sheath and sheath of another cable, above 10 kHz	finite_elements	99.0
+cable_30kv_na2xs2y_630mm2_trefoil	X of sheath and sheath of another cable, up to 100 Hz	finite_elements	4.5
+cable_30kv_na2xs2y_630mm2_trefoil	Y of core and core of another cable, 100 Hz to 10 kHz	finite_elements	6.6
+cable_30kv_na2xs2y_630mm2_trefoil	Y of core and core of another cable, above 10 kHz	finite_elements	12.0
+cable_30kv_na2xs2y_630mm2_trefoil	Y of core and core of another cable, up to 100 Hz	finite_elements	6.6
+cable_30kv_na2xs2y_630mm2_trefoil	Y of core and earth, 100 Hz to 10 kHz	finite_elements	6.6
+cable_30kv_na2xs2y_630mm2_trefoil	Y of core and earth, above 10 kHz	finite_elements	9.7
+cable_30kv_na2xs2y_630mm2_trefoil	Y of core and earth, up to 100 Hz	finite_elements	6.6
+cable_30kv_na2xs2y_630mm2_trefoil	Y of core and sheath, 100 Hz to 10 kHz	finite_elements	0.41
+cable_30kv_na2xs2y_630mm2_trefoil	Y of core and sheath, above 10 kHz	finite_elements	0.43
+cable_30kv_na2xs2y_630mm2_trefoil	Y of core and sheath, up to 100 Hz	finite_elements	0.41
+cable_30kv_na2xs2y_630mm2_trefoil	Y of sheath and earth, 100 Hz to 10 kHz	finite_elements	29.0
+cable_30kv_na2xs2y_630mm2_trefoil	Y of sheath and earth, above 10 kHz	finite_elements	35.0
+cable_30kv_na2xs2y_630mm2_trefoil	Y of sheath and earth, up to 100 Hz	finite_elements	29.0
+cable_30kv_na2xs2y_630mm2_trefoil	Y of sheath and sheath of another cable, 100 Hz to 10 kHz	finite_elements	29.0
+cable_30kv_na2xs2y_630mm2_trefoil	Y of sheath and sheath of another cable, above 10 kHz	finite_elements	39.0
+cable_30kv_na2xs2y_630mm2_trefoil	Y of sheath and sheath of another cable, up to 100 Hz	finite_elements	29.0
+cable_380kv_2000mm2_flatver	R of core and core of another cable, 100 Hz to 10 kHz	finite_elements	190.0
+cable_380kv_2000mm2_flatver	R of core and core of another cable, above 10 kHz	finite_elements	120.0
+cable_380kv_2000mm2_flatver	R of core and core of another cable, up to 100 Hz	finite_elements	2.8
+cable_380kv_2000mm2_flatver	R of core and earth, 100 Hz to 10 kHz	finite_elements	13.0
+cable_380kv_2000mm2_flatver	R of core and earth, above 10 kHz	finite_elements	1.8
+cable_380kv_2000mm2_flatver	R of core and earth, up to 100 Hz	finite_elements	2.8
+cable_380kv_2000mm2_flatver	R of core and jacket, 100 Hz to 10 kHz	finite_elements	55.0
+cable_380kv_2000mm2_flatver	R of core and jacket, above 10 kHz	finite_elements	110.0
+cable_380kv_2000mm2_flatver	R of core and jacket, up to 100 Hz	finite_elements	0.1
+cable_380kv_2000mm2_flatver	R of core and sheath, 100 Hz to 10 kHz	finite_elements	41.0
+cable_380kv_2000mm2_flatver	R of core and sheath, above 10 kHz	finite_elements	57.0
+cable_380kv_2000mm2_flatver	R of core and sheath, up to 100 Hz	finite_elements	4.5
+cable_380kv_2000mm2_flatver	R of jacket and earth, 100 Hz to 10 kHz	finite_elements	0.3
+cable_380kv_2000mm2_flatver	R of jacket and earth, above 10 kHz	finite_elements	1.1
+cable_380kv_2000mm2_flatver	R of jacket and earth, up to 100 Hz	finite_elements	0.077
+cable_380kv_2000mm2_flatver	R of jacket and jacket of another cable, 100 Hz to 10 kHz	finite_elements	5.1
+cable_380kv_2000mm2_flatver	R of jacket and jacket of another cable, above 10 kHz	finite_elements	5.8
+cable_380kv_2000mm2_flatver	R of jacket and jacket of another cable, up to 100 Hz	finite_elements	0.092
+cable_380kv_2000mm2_flatver	R of sheath and earth, 100 Hz to 10 kHz	finite_elements	2.9
+cable_380kv_2000mm2_flatver	R of sheath and earth, above 10 kHz	finite_elements	1.1
+cable_380kv_2000mm2_flatver	R of sheath and earth, up to 100 Hz	finite_elements	4.8
+cable_380kv_2000mm2_flatver	R of sheath and jacket, 100 Hz to 10 kHz	finite_elements	6.6
+cable_380kv_2000mm2_flatver	R of sheath and jacket, above 10 kHz	finite_elements	13.0
+cable_380kv_2000mm2_flatver	R of sheath and jacket, up to 100 Hz	finite_elements	0.37
+cable_380kv_2000mm2_flatver	R of sheath and sheath of another cable, 100 Hz to 10 kHz	finite_elements	63.0
+cable_380kv_2000mm2_flatver	R of sheath and sheath of another cable, above 10 kHz	finite_elements	23.0
+cable_380kv_2000mm2_flatver	R of sheath and sheath of another cable, up to 100 Hz	finite_elements	4.8
+cable_380kv_2000mm2_flatver	X of core and core of another cable, 100 Hz to 10 kHz	finite_elements	7.2
+cable_380kv_2000mm2_flatver	X of core and core of another cable, above 10 kHz	finite_elements	1.9
+cable_380kv_2000mm2_flatver	X of core and core of another cable, up to 100 Hz	finite_elements	6.9
+cable_380kv_2000mm2_flatver	X of core and earth, 100 Hz to 10 kHz	finite_elements	2.2
+cable_380kv_2000mm2_flatver	X of core and earth, above 10 kHz	finite_elements	1.7
+cable_380kv_2000mm2_flatver	X of core and earth, up to 100 Hz	finite_elements	2.0
+cable_380kv_2000mm2_flatver	X of core and jacket, 100 Hz to 10 kHz	finite_elements	21.0
+cable_380kv_2000mm2_flatver	X of core and jacket, above 10 kHz	finite_elements	7.4
+cable_380kv_2000mm2_flatver	X of core and jacket, up to 100 Hz	finite_elements	20.0
+cable_380kv_2000mm2_flatver	X of core and sheath, 100 Hz to 10 kHz	finite_elements	5.2
+cable_380kv_2000mm2_flatver	X of core and sheath, above 10 kHz	finite_elements	3.6
+cable_380kv_2000mm2_flatver	X of core and sheath, up to 100 Hz	finite_elements	5.4
+cable_380kv_2000mm2_flatver	X of jacket and earth, 100 Hz to 10 kHz	finite_elements	0.49
+cable_380kv_2000mm2_flatver	X of jacket and earth, above 10 kHz	finite_elements	0.85
+cable_380kv_2000mm2_flatver	X of jacket and earth, up to 100 Hz	finite_elements	0.091
+cable_380kv_2000mm2_flatver	X of jacket and jacket of another cable, 100 Hz to 10 kHz	finite_elements	1.5
+cable_380kv_2000mm2_flatver	X of jacket and jacket of another cable, above 10 kHz	finite_elements	1.5
+cable_380kv_2000mm2_flatver	X of jacket and jacket of another cable, up to 100 Hz	finite_elements	0.37
+cable_380kv_2000mm2_flatver	X of sheath and earth, 100 Hz to 10 kHz	finite_elements	0.83
+cable_380kv_2000mm2_flatver	X of sheath and earth, above 10 kHz	finite_elements	1.1
+cable_380kv_2000mm2_flatver	X of sheath and earth, up to 100 Hz	finite_elements	0.58
+cable_380kv_2000mm2_flatver	X of sheath and jacket, 100 Hz to 10 kHz	finite_elements	45.0
+cable_380kv_2000mm2_flatver	X of sheath and jacket, above 10 kHz	finite_elements	16.0
+cable_380kv_2000mm2_flatver	X of sheath and jacket, up to 100 Hz	finite_elements	46.0
+cable_380kv_2000mm2_flatver	X of sheath and sheath of another cable, 100 Hz to 10 kHz	finite_elements	3.0
+cable_380kv_2000mm2_flatver	X of sheath and sheath of another cable, above 10 kHz	finite_elements	1.9
+cable_380kv_2000mm2_flatver	X of sheath and sheath of another cable, up to 100 Hz	finite_elements	2.6
+cable_380kv_2000mm2_flatver	Y of core and core of another cable, 100 Hz to 10 kHz	finite_elements	5.9
+cable_380kv_2000mm2_flatver	Y of core and core of another cable, above 10 kHz	finite_elements	5.9
+cable_380kv_2000mm2_flatver	Y of core and core of another cable, up to 100 Hz	finite_elements	5.9
+cable_380kv_2000mm2_flatver	Y of core and earth, 100 Hz to 10 kHz	finite_elements	5.9
+cable_380kv_2000mm2_flatver	Y of core and earth, above 10 kHz	finite_elements	5.9
+cable_380kv_2000mm2_flatver	Y of core and earth, up to 100 Hz	finite_elements	5.9
+cable_380kv_2000mm2_flatver	Y of core and jacket, 100 Hz to 10 kHz	finite_elements	6.6
+cable_380kv_2000mm2_flatver	Y of core and jacket, above 10 kHz	finite_elements	6.7
+cable_380kv_2000mm2_flatver	Y of core and jacket, up to 100 Hz	finite_elements	6.6
+cable_380kv_2000mm2_flatver	Y of core and sheath, 100 Hz to 10 kHz	finite_elements	3.5
+cable_380kv_2000mm2_flatver	Y of core and sheath, above 10 kHz	finite_elements	3.6
+cable_380kv_2000mm2_flatver	Y of core and sheath, up to 100 Hz	finite_elements	3.5
+cable_380kv_2000mm2_flatver	Y of jacket and earth, 100 Hz to 10 kHz	finite_elements	0.0046
+cable_380kv_2000mm2_flatver	Y of jacket and earth, above 10 kHz	finite_elements	1.2
+cable_380kv_2000mm2_flatver	Y of jacket and earth, up to 100 Hz	finite_elements	1.8e-5
+cable_380kv_2000mm2_flatver	Y of jacket and jacket of another cable, 100 Hz to 10 kHz	finite_elements	0.0055
+cable_380kv_2000mm2_flatver	Y of jacket and jacket of another cable, above 10 kHz	finite_elements	0.99
+cable_380kv_2000mm2_flatver	Y of jacket and jacket of another cable, up to 100 Hz	finite_elements	2.2e-5
+cable_380kv_2000mm2_flatver	Y of sheath and earth, 100 Hz to 10 kHz	finite_elements	27.0
+cable_380kv_2000mm2_flatver	Y of sheath and earth, above 10 kHz	finite_elements	27.0
+cable_380kv_2000mm2_flatver	Y of sheath and earth, up to 100 Hz	finite_elements	27.0
+cable_380kv_2000mm2_flatver	Y of sheath and jacket, 100 Hz to 10 kHz	finite_elements	2000.0
+cable_380kv_2000mm2_flatver	Y of sheath and jacket, above 10 kHz	finite_elements	2000.0
+cable_380kv_2000mm2_flatver	Y of sheath and jacket, up to 100 Hz	finite_elements	2000.0
+cable_380kv_2000mm2_flatver	Y of sheath and sheath of another cable, 100 Hz to 10 kHz	finite_elements	27.0
+cable_380kv_2000mm2_flatver	Y of sheath and sheath of another cable, above 10 kHz	finite_elements	27.0
+cable_380kv_2000mm2_flatver	Y of sheath and sheath of another cable, up to 100 Hz	finite_elements	27.0
+cable_640kv_2000mm2_bipole	R of core and core of another cable, 100 Hz to 10 kHz	finite_elements	2.5
+cable_640kv_2000mm2_bipole	R of core and core of another cable, above 10 kHz	finite_elements	1.3
+cable_640kv_2000mm2_bipole	R of core and core of another cable, up to 100 Hz	finite_elements	2.8
+cable_640kv_2000mm2_bipole	R of core and earth, 100 Hz to 10 kHz	finite_elements	0.32
+cable_640kv_2000mm2_bipole	R of core and earth, above 10 kHz	finite_elements	1.3
+cable_640kv_2000mm2_bipole	R of core and earth, up to 100 Hz	finite_elements	2.8
+cable_640kv_2000mm2_bipole	R of core and jacket, 100 Hz to 10 kHz	finite_elements	0.26
+cable_640kv_2000mm2_bipole	R of core and jacket, above 10 kHz	finite_elements	0.11
+cable_640kv_2000mm2_bipole	R of core and jacket, up to 100 Hz	finite_elements	0.066
+cable_640kv_2000mm2_bipole	R of core and sheath, 100 Hz to 10 kHz	finite_elements	0.59
+cable_640kv_2000mm2_bipole	R of core and sheath, above 10 kHz	finite_elements	0.14
+cable_640kv_2000mm2_bipole	R of core and sheath, up to 100 Hz	finite_elements	0.17
+cable_640kv_2000mm2_bipole	R of jacket and earth, 100 Hz to 10 kHz	finite_elements	0.072
+cable_640kv_2000mm2_bipole	R of jacket and earth, above 10 kHz	finite_elements	1.1
+cable_640kv_2000mm2_bipole	R of jacket and earth, up to 100 Hz	finite_elements	0.0046
+cable_640kv_2000mm2_bipole	R of jacket and jacket of another cable, 100 Hz to 10 kHz	finite_elements	0.48
+cable_640kv_2000mm2_bipole	R of jacket and jacket of another cable, above 10 kHz	finite_elements	1.4
+cable_640kv_2000mm2_bipole	R of jacket and jacket of another cable, up to 100 Hz	finite_elements	0.0049
+cable_640kv_2000mm2_bipole	R of sheath and earth, 100 Hz to 10 kHz	finite_elements	0.11
+cable_640kv_2000mm2_bipole	R of sheath and earth, above 10 kHz	finite_elements	1.1
+cable_640kv_2000mm2_bipole	R of sheath and earth, up to 100 Hz	finite_elements	0.011
+cable_640kv_2000mm2_bipole	R of sheath and jacket, 100 Hz to 10 kHz	finite_elements	0.00024
+cable_640kv_2000mm2_bipole	R of sheath and jacket, above 10 kHz	finite_elements	0.024
+cable_640kv_2000mm2_bipole	R of sheath and jacket, up to 100 Hz	finite_elements	6.9e-9
+cable_640kv_2000mm2_bipole	R of sheath and sheath of another cable, 100 Hz to 10 kHz	finite_elements	1.1
+cable_640kv_2000mm2_bipole	R of sheath and sheath of another cable, above 10 kHz	finite_elements	1.3
+cable_640kv_2000mm2_bipole	R of sheath and sheath of another cable, up to 100 Hz	finite_elements	0.013
+cable_640kv_2000mm2_bipole	X of core and core of another cable, 100 Hz to 10 kHz	finite_elements	0.45
+cable_640kv_2000mm2_bipole	X of core and core of another cable, above 10 kHz	finite_elements	0.46
+cable_640kv_2000mm2_bipole	X of core and core of another cable, up to 100 Hz	finite_elements	0.52
+cable_640kv_2000mm2_bipole	X of core and earth, 100 Hz to 10 kHz	finite_elements	0.2
+cable_640kv_2000mm2_bipole	X of core and earth, above 10 kHz	finite_elements	0.31
+cable_640kv_2000mm2_bipole	X of core and earth, up to 100 Hz	finite_elements	0.18
+cable_640kv_2000mm2_bipole	X of core and jacket, 100 Hz to 10 kHz	finite_elements	1.4
+cable_640kv_2000mm2_bipole	X of core and jacket, above 10 kHz	finite_elements	1.4
+cable_640kv_2000mm2_bipole	X of core and jacket, up to 100 Hz	finite_elements	1.7
+cable_640kv_2000mm2_bipole	X of core and sheath, 100 Hz to 10 kHz	finite_elements	1.6
+cable_640kv_2000mm2_bipole	X of core and sheath, above 10 kHz	finite_elements	1.5
+cable_640kv_2000mm2_bipole	X of core and sheath, up to 100 Hz	finite_elements	1.9
+cable_640kv_2000mm2_bipole	X of jacket and earth, 100 Hz to 10 kHz	finite_elements	0.061
+cable_640kv_2000mm2_bipole	X of jacket and earth, above 10 kHz	finite_elements	0.44
+cable_640kv_2000mm2_bipole	X of jacket and earth, up to 100 Hz	finite_elements	0.0046
+cable_640kv_2000mm2_bipole	X of jacket and jacket of another cable, 100 Hz to 10 kHz	finite_elements	0.16
+cable_640kv_2000mm2_bipole	X of jacket and jacket of another cable, above 10 kHz	finite_elements	0.55
+cable_640kv_2000mm2_bipole	X of jacket and jacket of another cable, up to 100 Hz	finite_elements	0.016
+cable_640kv_2000mm2_bipole	X of sheath and earth, 100 Hz to 10 kHz	finite_elements	0.06
+cable_640kv_2000mm2_bipole	X of sheath and earth, above 10 kHz	finite_elements	0.46
+cable_640kv_2000mm2_bipole	X of sheath and earth, up to 100 Hz	finite_elements	0.0046
+cable_640kv_2000mm2_bipole	X of sheath and jacket, 100 Hz to 10 kHz	finite_elements	0.00047
+cable_640kv_2000mm2_bipole	X of sheath and jacket, above 10 kHz	finite_elements	0.011
+cable_640kv_2000mm2_bipole	X of sheath and jacket, up to 100 Hz	finite_elements	8.4e-6
+cable_640kv_2000mm2_bipole	X of sheath and sheath of another cable, 100 Hz to 10 kHz	finite_elements	0.16
+cable_640kv_2000mm2_bipole	X of sheath and sheath of another cable, above 10 kHz	finite_elements	0.56
+cable_640kv_2000mm2_bipole	X of sheath and sheath of another cable, up to 100 Hz	finite_elements	0.016
+cable_640kv_2000mm2_bipole	Y of core and core of another cable, 100 Hz to 10 kHz	finite_elements	0.11
+cable_640kv_2000mm2_bipole	Y of core and core of another cable, above 10 kHz	finite_elements	0.56
+cable_640kv_2000mm2_bipole	Y of core and core of another cable, up to 100 Hz	finite_elements	0.11
+cable_640kv_2000mm2_bipole	Y of core and earth, 100 Hz to 10 kHz	finite_elements	0.11
+cable_640kv_2000mm2_bipole	Y of core and earth, above 10 kHz	finite_elements	0.64
+cable_640kv_2000mm2_bipole	Y of core and earth, up to 100 Hz	finite_elements	0.11
+cable_640kv_2000mm2_bipole	Y of core and jacket, 100 Hz to 10 kHz	finite_elements	0.13
+cable_640kv_2000mm2_bipole	Y of core and jacket, above 10 kHz	finite_elements	0.21
+cable_640kv_2000mm2_bipole	Y of core and jacket, up to 100 Hz	finite_elements	0.13
+cable_640kv_2000mm2_bipole	Y of core and sheath, 100 Hz to 10 kHz	finite_elements	0.13
+cable_640kv_2000mm2_bipole	Y of core and sheath, above 10 kHz	finite_elements	0.21
+cable_640kv_2000mm2_bipole	Y of core and sheath, up to 100 Hz	finite_elements	0.13
+cable_640kv_2000mm2_bipole	Y of jacket and earth, 100 Hz to 10 kHz	finite_elements	0.00093
+cable_640kv_2000mm2_bipole	Y of jacket and earth, above 10 kHz	finite_elements	0.71
+cable_640kv_2000mm2_bipole	Y of jacket and earth, up to 100 Hz	finite_elements	3.7e-6
+cable_640kv_2000mm2_bipole	Y of jacket and jacket of another cable, 100 Hz to 10 kHz	finite_elements	0.00073
+cable_640kv_2000mm2_bipole	Y of jacket and jacket of another cable, above 10 kHz	finite_elements	0.57
+cable_640kv_2000mm2_bipole	Y of jacket and jacket of another cable, up to 100 Hz	finite_elements	2.9e-6
+cable_640kv_2000mm2_bipole	Y of sheath and earth, 100 Hz to 10 kHz	finite_elements	0.00061
+cable_640kv_2000mm2_bipole	Y of sheath and earth, above 10 kHz	finite_elements	0.73
+cable_640kv_2000mm2_bipole	Y of sheath and earth, up to 100 Hz	finite_elements	2.4e-6
+cable_640kv_2000mm2_bipole	Y of sheath and jacket, 100 Hz to 10 kHz	finite_elements	5.0e-9
+cable_640kv_2000mm2_bipole	Y of sheath and jacket, above 10 kHz	finite_elements	0.011
+cable_640kv_2000mm2_bipole	Y of sheath and jacket, up to 100 Hz	finite_elements	5.0e-9
+cable_640kv_2000mm2_bipole	Y of sheath and sheath of another cable, 100 Hz to 10 kHz	finite_elements	0.00048
+cable_640kv_2000mm2_bipole	Y of sheath and sheath of another cable, above 10 kHz	finite_elements	0.59
+cable_640kv_2000mm2_bipole	Y of sheath and sheath of another cable, up to 100 Hz	finite_elements	1.9e-6
+coaxial_circular_strands	R of armour and earth, 100 Hz to 10 kHz	finite_elements	4.7
+coaxial_circular_strands	R of armour and earth, above 10 kHz	finite_elements	3.2
+coaxial_circular_strands	R of armour and earth, up to 100 Hz	finite_elements	4.8
+coaxial_circular_strands	R of core and armour, 100 Hz to 10 kHz	finite_elements	15.0
+coaxial_circular_strands	R of core and armour, above 10 kHz	finite_elements	41.0
+coaxial_circular_strands	R of core and armour, up to 100 Hz	finite_elements	4.6
+coaxial_circular_strands	R of core and earth, 100 Hz to 10 kHz	finite_elements	6.0
+coaxial_circular_strands	R of core and earth, above 10 kHz	finite_elements	4.9
+coaxial_circular_strands	R of core and earth, up to 100 Hz	finite_elements	3.3
+coaxial_circular_strands	R of core and sheath, 100 Hz to 10 kHz	finite_elements	5.5
+coaxial_circular_strands	R of core and sheath, above 10 kHz	finite_elements	5.9
+coaxial_circular_strands	R of core and sheath, up to 100 Hz	finite_elements	1.1
+coaxial_circular_strands	R of sheath and armour, 100 Hz to 10 kHz	finite_elements	20.0
+coaxial_circular_strands	R of sheath and armour, above 10 kHz	finite_elements	50.0
+coaxial_circular_strands	R of sheath and armour, up to 100 Hz	finite_elements	3.5
+coaxial_circular_strands	R of sheath and earth, 100 Hz to 10 kHz	finite_elements	7.0
+coaxial_circular_strands	R of sheath and earth, above 10 kHz	finite_elements	5.1
+coaxial_circular_strands	R of sheath and earth, up to 100 Hz	finite_elements	0.095
+coaxial_circular_strands	X of armour and earth, 100 Hz to 10 kHz	finite_elements	1.8
+coaxial_circular_strands	X of armour and earth, above 10 kHz	finite_elements	0.58
+coaxial_circular_strands	X of armour and earth, up to 100 Hz	finite_elements	1.7
+coaxial_circular_strands	X of core and armour, 100 Hz to 10 kHz	finite_elements	11.0
+coaxial_circular_strands	X of core and armour, above 10 kHz	finite_elements	3.0
+coaxial_circular_strands	X of core and armour, up to 100 Hz	finite_elements	11.0
+coaxial_circular_strands	X of core and earth, 100 Hz to 10 kHz	finite_elements	2.0
+coaxial_circular_strands	X of core and earth, above 10 kHz	finite_elements	1.5
+coaxial_circular_strands	X of core and earth, up to 100 Hz	finite_elements	1.7
+coaxial_circular_strands	X of core and sheath, 100 Hz to 10 kHz	finite_elements	2.5
+coaxial_circular_strands	X of core and sheath, above 10 kHz	finite_elements	0.51
+coaxial_circular_strands	X of core and sheath, up to 100 Hz	finite_elements	2.5
+coaxial_circular_strands	X of sheath and armour, 100 Hz to 10 kHz	finite_elements	27.0
+coaxial_circular_strands	X of sheath and armour, above 10 kHz	finite_elements	23.0
+coaxial_circular_strands	X of sheath and armour, up to 100 Hz	finite_elements	27.0
+coaxial_circular_strands	X of sheath and earth, 100 Hz to 10 kHz	finite_elements	2.2
+coaxial_circular_strands	X of sheath and earth, above 10 kHz	finite_elements	1.7
+coaxial_circular_strands	X of sheath and earth, up to 100 Hz	finite_elements	2.1
+coaxial_circular_strands	Y of armour and earth, 100 Hz to 10 kHz	finite_elements	14.0
+coaxial_circular_strands	Y of armour and earth, above 10 kHz	finite_elements	14.0
+coaxial_circular_strands	Y of armour and earth, up to 100 Hz	finite_elements	14.0
+coaxial_circular_strands	Y of core and armour, 100 Hz to 10 kHz	finite_elements	3.0
+coaxial_circular_strands	Y of core and armour, above 10 kHz	finite_elements	3.0
+coaxial_circular_strands	Y of core and armour, up to 100 Hz	finite_elements	3.0
+coaxial_circular_strands	Y of core and earth, 100 Hz to 10 kHz	finite_elements	4.8
+coaxial_circular_strands	Y of core and earth, above 10 kHz	finite_elements	4.8
+coaxial_circular_strands	Y of core and earth, up to 100 Hz	finite_elements	4.8
+coaxial_circular_strands	Y of core and sheath, 100 Hz to 10 kHz	finite_elements	0.23
+coaxial_circular_strands	Y of core and sheath, above 10 kHz	finite_elements	0.26
+coaxial_circular_strands	Y of core and sheath, up to 100 Hz	finite_elements	0.23
+coaxial_circular_strands	Y of sheath and armour, 100 Hz to 10 kHz	finite_elements	14.0
+coaxial_circular_strands	Y of sheath and armour, above 10 kHz	finite_elements	14.0
+coaxial_circular_strands	Y of sheath and armour, up to 100 Hz	finite_elements	14.0
+coaxial_circular_strands	Y of sheath and earth, 100 Hz to 10 kHz	finite_elements	14.0
+coaxial_circular_strands	Y of sheath and earth, above 10 kHz	finite_elements	14.0
+coaxial_circular_strands	Y of sheath and earth, up to 100 Hz	finite_elements	14.0
+coaxial_rectangular_strands	R of armour and earth, 100 Hz to 10 kHz	finite_elements	4.7
+coaxial_rectangular_strands	R of armour and earth, above 10 kHz	finite_elements	3.2
+coaxial_rectangular_strands	R of armour and earth, up to 100 Hz	finite_elements	4.8
+coaxial_rectangular_strands	R of core and armour, 100 Hz to 10 kHz	finite_elements	17.0
+coaxial_rectangular_strands	R of core and armour, above 10 kHz	finite_elements	42.0
+coaxial_rectangular_strands	R of core and armour, up to 100 Hz	finite_elements	4.6
+coaxial_rectangular_strands	R of core and earth, 100 Hz to 10 kHz	finite_elements	6.7
+coaxial_rectangular_strands	R of core and earth, above 10 kHz	finite_elements	5.0
+coaxial_rectangular_strands	R of core and earth, up to 100 Hz	finite_elements	3.3
+coaxial_rectangular_strands	R of core and sheath, 100 Hz to 10 kHz	finite_elements	1.3
+coaxial_rectangular_strands	R of core and sheath, above 10 kHz	finite_elements	1.2
+coaxial_rectangular_strands	R of core and sheath, up to 100 Hz	finite_elements	0.94
+coaxial_rectangular_strands	R of sheath and armour, 100 Hz to 10 kHz	finite_elements	20.0
+coaxial_rectangular_strands	R of sheath and armour, above 10 kHz	finite_elements	50.0
+coaxial_rectangular_strands	R of sheath and armour, up to 100 Hz	finite_elements	3.5
+coaxial_rectangular_strands	R of sheath and earth, 100 Hz to 10 kHz	finite_elements	7.0
+coaxial_rectangular_strands	R of sheath and earth, above 10 kHz	finite_elements	5.1
+coaxial_rectangular_strands	R of sheath and earth, up to 100 Hz	finite_elements	0.095
+coaxial_rectangular_strands	X of armour and earth, 100 Hz to 10 kHz	finite_elements	1.8
+coaxial_rectangular_strands	X of armour and earth, above 10 kHz	finite_elements	0.58
+coaxial_rectangular_strands	X of armour and earth, up to 100 Hz	finite_elements	1.7
+coaxial_rectangular_strands	X of core and armour, 100 Hz to 10 kHz	finite_elements	12.0
+coaxial_rectangular_strands	X of core and armour, above 10 kHz	finite_elements	4.5
+coaxial_rectangular_strands	X of core and armour, up to 100 Hz	finite_elements	11.0
+coaxial_rectangular_strands	X of core and earth, 100 Hz to 10 kHz	finite_elements	1.8
+coaxial_rectangular_strands	X of core and earth, above 10 kHz	finite_elements	1.3
+coaxial_rectangular_strands	X of core and earth, up to 100 Hz	finite_elements	1.7
+coaxial_rectangular_strands	X of core and sheath, 100 Hz to 10 kHz	finite_elements	3.3
+coaxial_rectangular_strands	X of core and sheath, above 10 kHz	finite_elements	3.5
+coaxial_rectangular_strands	X of core and sheath, up to 100 Hz	finite_elements	2.6
+coaxial_rectangular_strands	X of sheath and armour, 100 Hz to 10 kHz	finite_elements	27.0
+coaxial_rectangular_strands	X of sheath and armour, above 10 kHz	finite_elements	23.0
+coaxial_rectangular_strands	X of sheath and armour, up to 100 Hz	finite_elements	27.0
+coaxial_rectangular_strands	X of sheath and earth, 100 Hz to 10 kHz	finite_elements	2.2
+coaxial_rectangular_strands	X of sheath and earth, above 10 kHz	finite_elements	1.7
+coaxial_rectangular_strands	X of sheath and earth, up to 100 Hz	finite_elements	2.1
+coaxial_rectangular_strands	Y of armour and earth, 100 Hz to 10 kHz	finite_elements	14.0
+coaxial_rectangular_strands	Y of armour and earth, above 10 kHz	finite_elements	14.0
+coaxial_rectangular_strands	Y of armour and earth, up to 100 Hz	finite_elements	14.0
+coaxial_rectangular_strands	Y of core and armour, 100 Hz to 10 kHz	finite_elements	2.8
+coaxial_rectangular_strands	Y of core and armour, above 10 kHz	finite_elements	2.8
+coaxial_rectangular_strands	Y of core and armour, up to 100 Hz	finite_elements	2.8
+coaxial_rectangular_strands	Y of core and earth, 100 Hz to 10 kHz	finite_elements	4.6
+coaxial_rectangular_strands	Y of core and earth, above 10 kHz	finite_elements	4.6
+coaxial_rectangular_strands	Y of core and earth, up to 100 Hz	finite_elements	4.6
+coaxial_rectangular_strands	Y of core and sheath, 100 Hz to 10 kHz	finite_elements	6.3e-5
+coaxial_rectangular_strands	Y of core and sheath, above 10 kHz	finite_elements	0.03
+coaxial_rectangular_strands	Y of core and sheath, up to 100 Hz	finite_elements	4.2e-5
+coaxial_rectangular_strands	Y of sheath and armour, 100 Hz to 10 kHz	finite_elements	14.0
+coaxial_rectangular_strands	Y of sheath and armour, above 10 kHz	finite_elements	14.0
+coaxial_rectangular_strands	Y of sheath and armour, up to 100 Hz	finite_elements	14.0
+coaxial_rectangular_strands	Y of sheath and earth, 100 Hz to 10 kHz	finite_elements	14.0
+coaxial_rectangular_strands	Y of sheath and earth, above 10 kHz	finite_elements	14.0
+coaxial_rectangular_strands	Y of sheath and earth, up to 100 Hz	finite_elements	14.0
+core in two half shells	capacitances	outlines	0.84
+four sector cores	between neighbors	outlines	0.21
+four sector cores	between opposite cores	outlines	0.003
+four sector cores	self capacitance	outlines	0.96
+four sector cores beside the axis	between neighbors	outlines	0.27
+four sector cores beside the axis	self capacitances	outlines	1.3
+four sector cores, XLPE in rubber	between neighbors	outlines	0.63
+four sector cores, XLPE in rubber	between opposite cores	outlines	13.0
+four sector cores, XLPE in rubber	self capacitance	outlines	0.2
+four sector cores, rubber in air	between neighbors	outlines	4.1
+four sector cores, rubber in air	between opposite cores	outlines	58.0
+four sector cores, rubber in air	self capacitance	outlines	3.6
+milliken_solid_segments	R of core and earth, 100 Hz to 10 kHz	finite_elements	0.85
+milliken_solid_segments	R of core and earth, above 10 kHz	finite_elements	3.5
+milliken_solid_segments	R of core and earth, up to 100 Hz	finite_elements	0.039
+milliken_solid_segments	R of core and foil, 100 Hz to 10 kHz	finite_elements	9.1
+milliken_solid_segments	R of core and foil, above 10 kHz	finite_elements	32.0
+milliken_solid_segments	R of core and foil, up to 100 Hz	finite_elements	0.0034
+milliken_solid_segments	R of core and sheath, 100 Hz to 10 kHz	finite_elements	11.0
+milliken_solid_segments	R of core and sheath, above 10 kHz	finite_elements	22.0
+milliken_solid_segments	R of core and sheath, up to 100 Hz	finite_elements	13.0
+milliken_solid_segments	R of foil and earth, 100 Hz to 10 kHz	finite_elements	0.0018
+milliken_solid_segments	R of foil and earth, above 10 kHz	finite_elements	3.2
+milliken_solid_segments	R of foil and earth, up to 100 Hz	finite_elements	0.00011
+milliken_solid_segments	R of sheath and earth, 100 Hz to 10 kHz	finite_elements	4.2
+milliken_solid_segments	R of sheath and earth, above 10 kHz	finite_elements	3.2
+milliken_solid_segments	R of sheath and earth, up to 100 Hz	finite_elements	15.0
+milliken_solid_segments	R of sheath and foil, 100 Hz to 10 kHz	finite_elements	2.0
+milliken_solid_segments	R of sheath and foil, above 10 kHz	finite_elements	46.0
+milliken_solid_segments	R of sheath and foil, up to 100 Hz	finite_elements	2.0
+milliken_solid_segments	X of core and earth, 100 Hz to 10 kHz	finite_elements	0.1
+milliken_solid_segments	X of core and earth, above 10 kHz	finite_elements	1.7
+milliken_solid_segments	X of core and earth, up to 100 Hz	finite_elements	0.087
+milliken_solid_segments	X of core and foil, 100 Hz to 10 kHz	finite_elements	1.4
+milliken_solid_segments	X of core and foil, above 10 kHz	finite_elements	1.8
+milliken_solid_segments	X of core and foil, up to 100 Hz	finite_elements	1.1
+milliken_solid_segments	X of core and sheath, 100 Hz to 10 kHz	finite_elements	26.0
+milliken_solid_segments	X of core and sheath, above 10 kHz	finite_elements	26.0
+milliken_solid_segments	X of core and sheath, up to 100 Hz	finite_elements	19.0
+milliken_solid_segments	X of foil and earth, 100 Hz to 10 kHz	finite_elements	0.00022
+milliken_solid_segments	X of foil and earth, above 10 kHz	finite_elements	1.4
+milliken_solid_segments	X of foil and earth, up to 100 Hz	finite_elements	0.00055
+milliken_solid_segments	X of sheath and earth, 100 Hz to 10 kHz	finite_elements	2.2
+milliken_solid_segments	X of sheath and earth, above 10 kHz	finite_elements	4.0
+milliken_solid_segments	X of sheath and earth, up to 100 Hz	finite_elements	1.6
+milliken_solid_segments	X of sheath and foil, 100 Hz to 10 kHz	finite_elements	590.0
+milliken_solid_segments	X of sheath and foil, above 10 kHz	finite_elements	1200.0
+milliken_solid_segments	X of sheath and foil, up to 100 Hz	finite_elements	530.0
+milliken_solid_segments	Y of core and earth, 100 Hz to 10 kHz	finite_elements	1.4
+milliken_solid_segments	Y of core and earth, above 10 kHz	finite_elements	2.3
+milliken_solid_segments	Y of core and earth, up to 100 Hz	finite_elements	1.4
+milliken_solid_segments	Y of core and foil, 100 Hz to 10 kHz	finite_elements	1.7
+milliken_solid_segments	Y of core and foil, above 10 kHz	finite_elements	1.8
+milliken_solid_segments	Y of core and foil, up to 100 Hz	finite_elements	1.7
+milliken_solid_segments	Y of core and sheath, 100 Hz to 10 kHz	finite_elements	1.7
+milliken_solid_segments	Y of core and sheath, above 10 kHz	finite_elements	1.9
+milliken_solid_segments	Y of core and sheath, up to 100 Hz	finite_elements	1.7
+milliken_solid_segments	Y of foil and earth, 100 Hz to 10 kHz	finite_elements	0.0001
+milliken_solid_segments	Y of foil and earth, above 10 kHz	finite_elements	1.8
+milliken_solid_segments	Y of foil and earth, up to 100 Hz	finite_elements	4.1e-7
+milliken_solid_segments	Y of sheath and earth, 100 Hz to 10 kHz	finite_elements	0.055
+milliken_solid_segments	Y of sheath and earth, above 10 kHz	finite_elements	1.8
+milliken_solid_segments	Y of sheath and earth, up to 100 Hz	finite_elements	0.055
+milliken_solid_segments	Y of sheath and foil, 100 Hz to 10 kHz	finite_elements	0.4
+milliken_solid_segments	Y of sheath and foil, above 10 kHz	finite_elements	0.41
+milliken_solid_segments	Y of sheath and foil, up to 100 Hz	finite_elements	0.4
+mixed_bare_wires	R of core and core of another cable, 100 Hz to 10 kHz	finite_elements	0.06
+mixed_bare_wires	R of core and core of another cable, above 10 kHz	finite_elements	0.025
+mixed_bare_wires	R of core and core of another cable, up to 100 Hz	finite_elements	0.05
+mixed_bare_wires	R of core and earth, 100 Hz to 10 kHz	finite_elements	0.046
+mixed_bare_wires	R of core and earth, above 10 kHz	finite_elements	0.13
+mixed_bare_wires	R of core and earth, up to 100 Hz	finite_elements	0.011
+mixed_bare_wires	X of core and core of another cable, 100 Hz to 10 kHz	finite_elements	0.0083
+mixed_bare_wires	X of core and core of another cable, above 10 kHz	finite_elements	0.013
+mixed_bare_wires	X of core and core of another cable, up to 100 Hz	finite_elements	0.0065
+mixed_bare_wires	X of core and earth, 100 Hz to 10 kHz	finite_elements	0.0087
+mixed_bare_wires	X of core and earth, above 10 kHz	finite_elements	0.014
+mixed_bare_wires	X of core and earth, up to 100 Hz	finite_elements	0.004
+mixed_bare_wires	Y of core and core of another cable, 100 Hz to 10 kHz	finite_elements	0.012
+mixed_bare_wires	Y of core and core of another cable, above 10 kHz	finite_elements	0.015
+mixed_bare_wires	Y of core and core of another cable, up to 100 Hz	finite_elements	0.012
+mixed_bare_wires	Y of core and earth, 100 Hz to 10 kHz	finite_elements	0.014
+mixed_bare_wires	Y of core and earth, above 10 kHz	finite_elements	0.015
+mixed_bare_wires	Y of core and earth, up to 100 Hz	finite_elements	0.012
+one_bare_wire	R of core and earth, 100 Hz to 10 kHz	finite_elements	0.081
+one_bare_wire	R of core and earth, above 10 kHz	finite_elements	0.45
+one_bare_wire	R of core and earth, up to 100 Hz	finite_elements	0.0036
+one_bare_wire	X of core and earth, 100 Hz to 10 kHz	finite_elements	0.00079
+one_bare_wire	X of core and earth, above 10 kHz	finite_elements	0.0011
+one_bare_wire	X of core and earth, up to 100 Hz	finite_elements	0.00066
+one_bare_wire	Y of core and earth, 100 Hz to 10 kHz	finite_elements	0.0015
+one_bare_wire	Y of core and earth, above 10 kHz	finite_elements	0.0019
+one_bare_wire	Y of core and earth, up to 100 Hz	finite_elements	0.00064
+one_insulated_sector	R of core and earth, 100 Hz to 10 kHz	finite_elements	1.7
+one_insulated_sector	R of core and earth, above 10 kHz	finite_elements	0.84
+one_insulated_sector	R of core and earth, up to 100 Hz	finite_elements	0.00051
+one_insulated_sector	X of core and earth, 100 Hz to 10 kHz	finite_elements	0.26
+one_insulated_sector	X of core and earth, above 10 kHz	finite_elements	0.85
+one_insulated_sector	X of core and earth, up to 100 Hz	finite_elements	0.00051
+one_insulated_sector	Y of core and earth, 100 Hz to 10 kHz	finite_elements	1.8
+one_insulated_sector	Y of core and earth, above 10 kHz	finite_elements	1.8
+one_insulated_sector	Y of core and earth, up to 100 Hz	finite_elements	1.8
+overhead_bare_wires	R of core and core of another cable, 100 Hz to 10 kHz	finite_elements	0.33
+overhead_bare_wires	R of core and core of another cable, above 10 kHz	finite_elements	0.55
+overhead_bare_wires	R of core and core of another cable, up to 100 Hz	finite_elements	0.26
+overhead_bare_wires	R of core and earth, 100 Hz to 10 kHz	finite_elements	0.025
+overhead_bare_wires	R of core and earth, above 10 kHz	finite_elements	0.28
+overhead_bare_wires	R of core and earth, up to 100 Hz	finite_elements	0.049
+overhead_bare_wires	X of core and core of another cable, 100 Hz to 10 kHz	finite_elements	0.054
+overhead_bare_wires	X of core and core of another cable, above 10 kHz	finite_elements	0.048
+overhead_bare_wires	X of core and core of another cable, up to 100 Hz	finite_elements	0.038
+overhead_bare_wires	X of core and earth, 100 Hz to 10 kHz	finite_elements	0.038
+overhead_bare_wires	X of core and earth, above 10 kHz	finite_elements	0.055
+overhead_bare_wires	X of core and earth, up to 100 Hz	finite_elements	0.018
+overhead_bare_wires	Y of core and core of another cable, 100 Hz to 10 kHz	finite_elements	0.039
+overhead_bare_wires	Y of core and core of another cable, above 10 kHz	finite_elements	0.041
+overhead_bare_wires	Y of core and core of another cable, up to 100 Hz	finite_elements	0.039
+overhead_bare_wires	Y of core and earth, 100 Hz to 10 kHz	finite_elements	0.05
+overhead_bare_wires	Y of core and earth, above 10 kHz	finite_elements	0.056
+overhead_bare_wires	Y of core and earth, up to 100 Hz	finite_elements	0.05
+sector cable beside the axis of a duct	between neighbors	outlines	0.32
+sector cable beside the axis of a duct	self capacitances	outlines	0.87
+sector cable on the axis of a duct	between neighbors	outlines	0.24
+sector cable on the axis of a duct	self capacitances	outlines	0.77
+sector cable, neutral as a tube	capacitances of a core	outlines	1.4
+sector cores in screens that touch	capacitance of a core and its screen	outlines	1.0
+sector cores of 150°, 105° and 105°	between neighbors	outlines	3.2
+sector cores of 150°, 105° and 105°	self capacitances	outlines	0.35
+sector cores of unequal insulations in air	capacitances	outlines	4.2
+three cores and a drain wire	self capacitance of a core	outlines	0.051
+three cores beside a flat strip	X of the loop of two cores at 10 MHz	outlines	0.89
+three sector cores and a pilot wire	capacitances of a conductor	outlines	0.22
+three sector cores of 105° and one of 45°	between neighbors	outlines	0.22
+three sector cores of 105° and one of 45°	self capacitances	outlines	0.19
+three sector cores of 90°	capacitances of a conductor	outlines	0.21
+three sector cores without metal	R of the loop	sections	0.57
+three sector cores without metal	X of the loop	sections	0.49
+three_cores_steel_pipe	R of a and b, 100 Hz to 10 kHz	finite_elements	0.0076
+three_cores_steel_pipe	R of a and b, above 10 kHz	finite_elements	0.04
+three_cores_steel_pipe	R of a and b, up to 100 Hz	finite_elements	0.00063
+three_cores_steel_pipe	R of a and c, 100 Hz to 10 kHz	finite_elements	0.0078
+three_cores_steel_pipe	R of a and c, above 10 kHz	finite_elements	0.039
+three_cores_steel_pipe	R of a and c, up to 100 Hz	finite_elements	0.00062
+three_cores_steel_pipe	R of a and earth, 100 Hz to 10 kHz	finite_elements	0.0016
+three_cores_steel_pipe	R of a and earth, above 10 kHz	finite_elements	0.1
+three_cores_steel_pipe	R of a and earth, up to 100 Hz	finite_elements	0.0011
+three_cores_steel_pipe	R of a and pipe, 100 Hz to 10 kHz	finite_elements	0.0062
+three_cores_steel_pipe	R of a and pipe, above 10 kHz	finite_elements	0.033
+three_cores_steel_pipe	R of a and pipe, up to 100 Hz	finite_elements	0.00041
+three_cores_steel_pipe	R of b and c, 100 Hz to 10 kHz	finite_elements	0.0076
+three_cores_steel_pipe	R of b and c, above 10 kHz	finite_elements	0.039
+three_cores_steel_pipe	R of b and c, up to 100 Hz	finite_elements	0.00063
+three_cores_steel_pipe	R of b and earth, 100 Hz to 10 kHz	finite_elements	0.0032
+three_cores_steel_pipe	R of b and earth, above 10 kHz	finite_elements	0.1
+three_cores_steel_pipe	R of b and earth, up to 100 Hz	finite_elements	0.0019
+three_cores_steel_pipe	R of b and pipe, 100 Hz to 10 kHz	finite_elements	0.0058
+three_cores_steel_pipe	R of b and pipe, above 10 kHz	finite_elements	0.034
+three_cores_steel_pipe	R of b and pipe, up to 100 Hz	finite_elements	0.00042
+three_cores_steel_pipe	R of c and earth, 100 Hz to 10 kHz	finite_elements	0.00093
+three_cores_steel_pipe	R of c and earth, above 10 kHz	finite_elements	0.1
+three_cores_steel_pipe	R of c and earth, up to 100 Hz	finite_elements	0.0003
+three_cores_steel_pipe	R of c and pipe, 100 Hz to 10 kHz	finite_elements	0.0062
+three_cores_steel_pipe	R of c and pipe, above 10 kHz	finite_elements	0.031
+three_cores_steel_pipe	R of c and pipe, up to 100 Hz	finite_elements	0.00042
+three_cores_steel_pipe	R of pipe and earth, 100 Hz to 10 kHz	finite_elements	0.0044
+three_cores_steel_pipe	R of pipe and earth, above 10 kHz	finite_elements	0.097
+three_cores_steel_pipe	R of pipe and earth, up to 100 Hz	finite_elements	0.00076
+three_cores_steel_pipe	X of a and b, 100 Hz to 10 kHz	finite_elements	0.0018
+three_cores_steel_pipe	X of a and b, above 10 kHz	finite_elements	0.0024
+three_cores_steel_pipe	X of a and b, up to 100 Hz	finite_elements	0.00043
+three_cores_steel_pipe	X of a and c, 100 Hz to 10 kHz	finite_elements	0.0018
+three_cores_steel_pipe	X of a and c, above 10 kHz	finite_elements	0.0024
+three_cores_steel_pipe	X of a and c, up to 100 Hz	finite_elements	0.00045
+three_cores_steel_pipe	X of a and earth, 100 Hz to 10 kHz	finite_elements	0.00061
+three_cores_steel_pipe	X of a and earth, above 10 kHz	finite_elements	0.04
+three_cores_steel_pipe	X of a and earth, up to 100 Hz	finite_elements	0.00052
+three_cores_steel_pipe	X of a and pipe, 100 Hz to 10 kHz	finite_elements	0.002
+three_cores_steel_pipe	X of a and pipe, above 10 kHz	finite_elements	0.0023
+three_cores_steel_pipe	X of a and pipe, up to 100 Hz	finite_elements	0.00036
+three_cores_steel_pipe	X of b and c, 100 Hz to 10 kHz	finite_elements	0.0018
+three_cores_steel_pipe	X of b and c, above 10 kHz	finite_elements	0.0024
+three_cores_steel_pipe	X of b and c, up to 100 Hz	finite_elements	0.00044
+three_cores_steel_pipe	X of b and earth, 100 Hz to 10 kHz	finite_elements	0.00095
+three_cores_steel_pipe	X of b and earth, above 10 kHz	finite_elements	0.04
+three_cores_steel_pipe	X of b and earth, up to 100 Hz	finite_elements	0.00051
+three_cores_steel_pipe	X of b and pipe, 100 Hz to 10 kHz	finite_elements	0.0019
+three_cores_steel_pipe	X of b and pipe, above 10 kHz	finite_elements	0.0023
+three_cores_steel_pipe	X of b and pipe, up to 100 Hz	finite_elements	0.00036
+three_cores_steel_pipe	X of c and earth, 100 Hz to 10 kHz	finite_elements	0.00025
+three_cores_steel_pipe	X of c and earth, above 10 kHz	finite_elements	0.04
+three_cores_steel_pipe	X of c and earth, up to 100 Hz	finite_elements	0.00053
+three_cores_steel_pipe	X of c and pipe, 100 Hz to 10 kHz	finite_elements	0.0018
+three_cores_steel_pipe	X of c and pipe, above 10 kHz	finite_elements	0.0023
+three_cores_steel_pipe	X of c and pipe, up to 100 Hz	finite_elements	0.00038
+three_cores_steel_pipe	X of pipe and earth, 100 Hz to 10 kHz	finite_elements	0.00022
+three_cores_steel_pipe	X of pipe and earth, above 10 kHz	finite_elements	0.044
+three_cores_steel_pipe	X of pipe and earth, up to 100 Hz	finite_elements	0.00055
+three_cores_steel_pipe	Y of a and b, 100 Hz to 10 kHz	finite_elements	0.0006
+three_cores_steel_pipe	Y of a and b, above 10 kHz	finite_elements	0.0006
+three_cores_steel_pipe	Y of a and b, up to 100 Hz	finite_elements	0.0006
+three_cores_steel_pipe	Y of a and c, 100 Hz to 10 kHz	finite_elements	0.00059
+three_cores_steel_pipe	Y of a and c, above 10 kHz	finite_elements	0.00059
+three_cores_steel_pipe	Y of a and c, up to 100 Hz	finite_elements	0.00059
+three_cores_steel_pipe	Y of a and earth, 100 Hz to 10 kHz	finite_elements	0.00053
+three_cores_steel_pipe	Y of a and earth, above 10 kHz	finite_elements	0.034
+three_cores_steel_pipe	Y of a and earth, up to 100 Hz	finite_elements	0.00053
+three_cores_steel_pipe	Y of a and pipe, 100 Hz to 10 kHz	finite_elements	0.0006
+three_cores_steel_pipe	Y of a and pipe, above 10 kHz	finite_elements	0.0011
+three_cores_steel_pipe	Y of a and pipe, up to 100 Hz	finite_elements	0.0006
+three_cores_steel_pipe	Y of b and c, 100 Hz to 10 kHz	finite_elements	0.00059
+three_cores_steel_pipe	Y of b and c, above 10 kHz	finite_elements	0.00059
+three_cores_steel_pipe	Y of b and c, up to 100 Hz	finite_elements	0.00059
+three_cores_steel_pipe	Y of b and earth, 100 Hz to 10 kHz	finite_elements	0.00053
+three_cores_steel_pipe	Y of b and earth, above 10 kHz	finite_elements	0.034
+three_cores_steel_pipe	Y of b and earth, up to 100 Hz	finite_elements	0.00053
+three_cores_steel_pipe	Y of b and pipe, 100 Hz to 10 kHz	finite_elements	0.00059
+three_cores_steel_pipe	Y of b and pipe, above 10 kHz	finite_elements	0.0011
+three_cores_steel_pipe	Y of b and pipe, up to 100 Hz	finite_elements	0.00059
+three_cores_steel_pipe	Y of c and earth, 100 Hz to 10 kHz	finite_elements	0.00055
+three_cores_steel_pipe	Y of c and earth, above 10 kHz	finite_elements	0.034
+three_cores_steel_pipe	Y of c and earth, up to 100 Hz	finite_elements	0.00055
+three_cores_steel_pipe	Y of c and pipe, 100 Hz to 10 kHz	finite_elements	0.00061
+three_cores_steel_pipe	Y of c and pipe, above 10 kHz	finite_elements	0.0011
+three_cores_steel_pipe	Y of c and pipe, up to 100 Hz	finite_elements	0.00061
+three_cores_steel_pipe	Y of pipe and earth, 100 Hz to 10 kHz	finite_elements	0.00013
+three_cores_steel_pipe	Y of pipe and earth, above 10 kHz	finite_elements	0.066
+three_cores_steel_pipe	Y of pipe and earth, up to 100 Hz	finite_elements	2.4e-6
+three_insulated_sectors	R of a and b, 100 Hz to 10 kHz	finite_elements	1.7
+three_insulated_sectors	R of a and b, above 10 kHz	finite_elements	5.9
+three_insulated_sectors	R of a and b, up to 100 Hz	finite_elements	0.06
+three_insulated_sectors	R of a and c, 100 Hz to 10 kHz	finite_elements	1.7
+three_insulated_sectors	R of a and c, above 10 kHz	finite_elements	5.9
+three_insulated_sectors	R of a and c, up to 100 Hz	finite_elements	0.06
+three_insulated_sectors	R of a and earth, 100 Hz to 10 kHz	finite_elements	2.4
+three_insulated_sectors	R of a and earth, above 10 kHz	finite_elements	2.4
+three_insulated_sectors	R of a and earth, up to 100 Hz	finite_elements	0.056
+three_insulated_sectors	R of a and neutral, 100 Hz to 10 kHz	finite_elements	3.7
+three_insulated_sectors	R of a and neutral, above 10 kHz	finite_elements	14.0
+three_insulated_sectors	R of a and neutral, up to 100 Hz	finite_elements	0.029
+three_insulated_sectors	R of b and c, 100 Hz to 10 kHz	finite_elements	1.7
+three_insulated_sectors	R of b and c, above 10 kHz	finite_elements	5.9
+three_insulated_sectors	R of b and c, up to 100 Hz	finite_elements	0.06
+three_insulated_sectors	R of b and earth, 100 Hz to 10 kHz	finite_elements	2.4
+three_insulated_sectors	R of b and earth, above 10 kHz	finite_elements	2.4
+three_insulated_sectors	R of b and earth, up to 100 Hz	finite_elements	0.056
+three_insulated_sectors	R of b and neutral, 100 Hz to 10 kHz	finite_elements	3.7
+three_insulated_sectors	R of b and neutral, above 10 kHz	finite_elements	14.0
+three_insulated_sectors	R of b and neutral, up to 100 Hz	finite_elements	0.029
+three_insulated_sectors	R of c and earth, 100 Hz to 10 kHz	finite_elements	2.4
+three_insulated_sectors	R of c and earth, above 10 kHz	finite_elements	2.4
+three_insulated_sectors	R of c and earth, up to 100 Hz	finite_elements	0.056
+three_insulated_sectors	R of c and neutral, 100 Hz to 10 kHz	finite_elements	3.7
+three_insulated_sectors	R of c and neutral, above 10 kHz	finite_elements	14.0
+three_insulated_sectors	R of c and neutral, up to 100 Hz	finite_elements	0.029
+three_insulated_sectors	R of neutral and earth, 100 Hz to 10 kHz	finite_elements	0.63
+three_insulated_sectors	R of neutral and earth, above 10 kHz	finite_elements	0.66
+three_insulated_sectors	R of neutral and earth, up to 100 Hz	finite_elements	0.0031
+three_insulated_sectors	X of a and b, 100 Hz to 10 kHz	finite_elements	0.8
+three_insulated_sectors	X of a and b, above 10 kHz	finite_elements	1.6
+three_insulated_sectors	X of a and b, up to 100 Hz	finite_elements	0.86
+three_insulated_sectors	X of a and c, 100 Hz to 10 kHz	finite_elements	0.8
+three_insulated_sectors	X of a and c, above 10 kHz	finite_elements	1.6
+three_insulated_sectors	X of a and c, up to 100 Hz	finite_elements	0.86
+three_insulated_sectors	X of a and earth, 100 Hz to 10 kHz	finite_elements	0.34
+three_insulated_sectors	X of a and earth, above 10 kHz	finite_elements	0.8
+three_insulated_sectors	X of a and earth, up to 100 Hz	finite_elements	0.31
+three_insulated_sectors	X of a and neutral, 100 Hz to 10 kHz	finite_elements	0.61
+three_insulated_sectors	X of a and neutral, above 10 kHz	finite_elements	4.1
+three_insulated_sectors	X of a and neutral, up to 100 Hz	finite_elements	0.63
+three_insulated_sectors	X of b and c, 100 Hz to 10 kHz	finite_elements	0.8
+three_insulated_sectors	X of b and c, above 10 kHz	finite_elements	1.6
+three_insulated_sectors	X of b and c, up to 100 Hz	finite_elements	0.86
+three_insulated_sectors	X of b and earth, 100 Hz to 10 kHz	finite_elements	0.34
+three_insulated_sectors	X of b and earth, above 10 kHz	finite_elements	0.8
+three_insulated_sectors	X of b and earth, up to 100 Hz	finite_elements	0.31
+three_insulated_sectors	X of b and neutral, 100 Hz to 10 kHz	finite_elements	0.61
+three_insulated_sectors	X of b and neutral, above 10 kHz	finite_elements	4.1
+three_insulated_sectors	X of b and neutral, up to 100 Hz	finite_elements	0.63
+three_insulated_sectors	X of c and earth, 100 Hz to 10 kHz	finite_elements	0.34
+three_insulated_sectors	X of c and earth, above 10 kHz	finite_elements	0.8
+three_insulated_sectors	X of c and earth, up to 100 Hz	finite_elements	0.31
+three_insulated_sectors	X of c and neutral, 100 Hz to 10 kHz	finite_elements	0.61
+three_insulated_sectors	X of c and neutral, above 10 kHz	finite_elements	4.1
+three_insulated_sectors	X of c and neutral, up to 100 Hz	finite_elements	0.63
+three_insulated_sectors	X of neutral and earth, 100 Hz to 10 kHz	finite_elements	0.025
+three_insulated_sectors	X of neutral and earth, above 10 kHz	finite_elements	0.44
+three_insulated_sectors	X of neutral and earth, up to 100 Hz	finite_elements	0.00052
+three_insulated_sectors	Y of a and b, 100 Hz to 10 kHz	finite_elements	1.9
+three_insulated_sectors	Y of a and b, above 10 kHz	finite_elements	1.9
+three_insulated_sectors	Y of a and b, up to 100 Hz	finite_elements	1.9
+three_insulated_sectors	Y of a and c, 100 Hz to 10 kHz	finite_elements	1.9
+three_insulated_sectors	Y of a and c, above 10 kHz	finite_elements	1.9
+three_insulated_sectors	Y of a and c, up to 100 Hz	finite_elements	1.9
+three_insulated_sectors	Y of a and earth, 100 Hz to 10 kHz	finite_elements	7.0
+three_insulated_sectors	Y of a and earth, above 10 kHz	finite_elements	7.0
+three_insulated_sectors	Y of a and earth, up to 100 Hz	finite_elements	7.0
+three_insulated_sectors	Y of a and neutral, 100 Hz to 10 kHz	finite_elements	5.5
+three_insulated_sectors	Y of a and neutral, above 10 kHz	finite_elements	5.5
+three_insulated_sectors	Y of a and neutral, up to 100 Hz	finite_elements	5.5
+three_insulated_sectors	Y of b and c, 100 Hz to 10 kHz	finite_elements	1.9
+three_insulated_sectors	Y of b and c, above 10 kHz	finite_elements	1.9
+three_insulated_sectors	Y of b and c, up to 100 Hz	finite_elements	1.9
+three_insulated_sectors	Y of b and earth, 100 Hz to 10 kHz	finite_elements	7.0
+three_insulated_sectors	Y of b and earth, above 10 kHz	finite_elements	7.0
+three_insulated_sectors	Y of b and earth, up to 100 Hz	finite_elements	7.0
+three_insulated_sectors	Y of b and neutral, 100 Hz to 10 kHz	finite_elements	5.5
+three_insulated_sectors	Y of b and neutral, above 10 kHz	finite_elements	5.5
+three_insulated_sectors	Y of b and neutral, up to 100 Hz	finite_elements	5.5
+three_insulated_sectors	Y of c and earth, 100 Hz to 10 kHz	finite_elements	7.0
+three_insulated_sectors	Y of c and earth, above 10 kHz	finite_elements	7.0
+three_insulated_sectors	Y of c and earth, up to 100 Hz	finite_elements	7.0
+three_insulated_sectors	Y of c and neutral, 100 Hz to 10 kHz	finite_elements	5.5
+three_insulated_sectors	Y of c and neutral, above 10 kHz	finite_elements	5.5
+three_insulated_sectors	Y of c and neutral, up to 100 Hz	finite_elements	5.5
+three_insulated_sectors	Y of neutral and earth, 100 Hz to 10 kHz	finite_elements	15.0
+three_insulated_sectors	Y of neutral and earth, above 10 kHz	finite_elements	14.0
+three_insulated_sectors	Y of neutral and earth, up to 100 Hz	finite_elements	15.0
+two bars in PVC	capacitances of a conductor	outlines	0.19
+two bars in air	R of the loop	sections	1.9
+two bars in air	X of the loop	sections	0.63
+two bars, rubber in air	capacitances of a bar	outlines	1.5
+two half-round cores	capacitances of a core	outlines	1.9
+two_bare_wires	R of core and core of another cable, 100 Hz to 10 kHz	finite_elements	0.39
+two_bare_wires	R of core and core of another cable, above 10 kHz	finite_elements	0.1
+two_bare_wires	R of core and core of another cable, up to 100 Hz	finite_elements	0.26
+two_bare_wires	R of core and earth, 100 Hz to 10 kHz	finite_elements	0.082
+two_bare_wires	R of core and earth, above 10 kHz	finite_elements	0.066
+two_bare_wires	R of core and earth, up to 100 Hz	finite_elements	0.046
+two_bare_wires	X of core and core of another cable, 100 Hz to 10 kHz	finite_elements	0.052
+two_bare_wires	X of core and core of another cable, above 10 kHz	finite_elements	0.0069
+two_bare_wires	X of core and core of another cable, up to 100 Hz	finite_elements	0.038
+two_bare_wires	X of core and earth, 100 Hz to 10 kHz	finite_elements	0.035
+two_bare_wires	X of core and earth, above 10 kHz	finite_elements	0.007
+two_bare_wires	X of core and earth, up to 100 Hz	finite_elements	0.018
+two_bare_wires	Y of core and core of another cable, 100 Hz to 10 kHz	finite_elements	0.08
+two_bare_wires	Y of core and core of another cable, above 10 kHz	finite_elements	0.023
+two_bare_wires	Y of core and core of another cable, up to 100 Hz	finite_elements	0.08
+two_bare_wires	Y of core and earth, 100 Hz to 10 kHz	finite_elements	0.065
+two_bare_wires	Y of core and earth, above 10 kHz	finite_elements	0.03
+two_bare_wires	Y of core and earth, up to 100 Hz	finite_elements	0.037
+two_bare_wires, layered earth	R of core and core of another cable, 100 Hz to 10 kHz	finite_elements	0.35
+two_bare_wires, layered earth	R of core and earth, 100 Hz to 10 kHz	finite_elements	0.0088
+two_bare_wires, layered earth	X of core and core of another cable, 100 Hz to 10 kHz	finite_elements	0.055
+two_bare_wires, layered earth	X of core and earth, 100 Hz to 10 kHz	finite_elements	0.021
+two_bare_wires, layered earth	Y of core and core of another cable, 100 Hz to 10 kHz	finite_elements	0.08
+two_bare_wires, layered earth	Y of core and earth, 100 Hz to 10 kHz	finite_elements	0.029
+two_insulated_wires	R of core and core of another cable, 100 Hz to 10 kHz	finite_elements	0.39
+two_insulated_wires	R of core and core of another cable, above 10 kHz	finite_elements	0.1
+two_insulated_wires	R of core and core of another cable, up to 100 Hz	finite_elements	0.25
+two_insulated_wires	R of core and earth, 100 Hz to 10 kHz	finite_elements	0.082
+two_insulated_wires	R of core and earth, above 10 kHz	finite_elements	0.066
+two_insulated_wires	R of core and earth, up to 100 Hz	finite_elements	0.045
+two_insulated_wires	X of core and core of another cable, 100 Hz to 10 kHz	finite_elements	0.052
+two_insulated_wires	X of core and core of another cable, above 10 kHz	finite_elements	0.007
+two_insulated_wires	X of core and core of another cable, up to 100 Hz	finite_elements	0.038
+two_insulated_wires	X of core and earth, 100 Hz to 10 kHz	finite_elements	0.034
+two_insulated_wires	X of core and earth, above 10 kHz	finite_elements	0.0072
+two_insulated_wires	X of core and earth, up to 100 Hz	finite_elements	0.018
+two_insulated_wires	Y of core and core of another cable, 100 Hz to 10 kHz	finite_elements	6.9e-7
+two_insulated_wires	Y of core and core of another cable, above 10 kHz	finite_elements	0.00014
+two_insulated_wires	Y of core and core of another cable, up to 100 Hz	finite_elements	2.6e-8
+two_insulated_wires	Y of core and earth, 100 Hz to 10 kHz	finite_elements	1.0e-6
+two_insulated_wires	Y of core and earth, above 10 kHz	finite_elements	0.00014
+two_insulated_wires	Y of core and earth, up to 100 Hz	finite_elements	2.6e-8
