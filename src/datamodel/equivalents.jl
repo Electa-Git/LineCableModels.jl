@@ -7,8 +7,9 @@ const Strand{T} = @NamedTuple{
 $(TYPEDSIGNATURES)
 
 Return the circle or the annulus that represents the cross-section `S` of a conductor in the
-coaxial formulations. A circle or an annulus represents itself. Any other cross-section has
-Ametani's cylinder, of the same area ``A`` and the same perimeter ``l``:
+coaxial formulations. A circle or an annulus represents itself, and an annulus without a bore is a
+circle. Any other cross-section has Ametani's cylinder about the centroid of its outline, of the same
+area ``A`` and the same perimeter ``l``:
 
 ```math
 r_e = \\frac{l}{2\\pi}, \\qquad r_i = \\sqrt{r_e^2 - \\frac{A}{\\pi}}.
@@ -16,13 +17,43 @@ r_e = \\frac{l}{2\\pi}, \\qquad r_i = \\sqrt{r_e^2 - \\frac{A}{\\pi}}.
 
 An inner radius within `tolerance(r_e)` of zero, decided on `nominal`, is zero.
 """
-equivalent_tubular(S::Union{Circular, Tubular}) = S
+equivalent_tubular(S::Circular) = S
+function equivalent_tubular(S::Tubular{T}) where {T}
+    return iszero(nominal(S.ri)) ? Circular{T}(S.ro, S.at) : S
+end
 function equivalent_tubular(S::AbstractShape{T}) where {T}
-    r_e = perimeter(boundary(S)) / 2T(π)
+    outline = boundary(S)
+    r_e = perimeter(outline) / 2T(π)
     r_i = nominal(r_e^2 - area(S) / π) <= tolerance(r_e)^2 ? zero(r_e) :
           sqrt(r_e^2 - area(S) / π)
-    at = Placement{T}(zero(T), zero(T), zero(T))
+    at = Placement{T}(reim(centroid(outline))..., zero(T))
     return iszero(nominal(r_i)) ? Circular{T}(r_e, at) : Tubular{T}(r_i, r_e, at)
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Return the `outline` of a cross-section as about `n` straight segments, counterclockwise. The coaxial formulation computes
+the current and the charge on them for a conductor that is no circle.
+
+Each curve of the outline has a number of segments in proportion to its length, and at least two. They are shorter toward the ends of
+the curve, because the current and the charge are densest at a corner. A chord of an arc moves outward by 2/3 of its height, and
+then encloses the area of the arc. Two neighbors meet halfway between their ends, so that the outline is closed.
+"""
+function segments(outline::AbstractShape{T}, n::Int = 32) where {T <: Real}
+    corners, moves, l = Complex{T}[], Complex{T}[], perimeter(outline)
+    for curve in first(Contour(outline).paths)
+        m = max(2, round(Int, nominal(n * perimeter(curve) / l)))
+        t = T[(1 - cospi(T(j) / m)) / 2 for j in 0:m]
+        for j in 1:m
+            p, q = curve(t[j]), curve(t[j + 1])
+            push!(corners, p)
+            # The mean height of an arc over its chord is 2/3 of the largest.
+            push!(moves, 2 * (curve((t[j] + t[j + 1]) / 2) - (p + q) / 2) / 3)
+        end
+    end
+    corners .+= (moves .+ circshift(moves, 1)) ./ 2
+    return Segment{T}[Segment{T}(p, q) for (p, q) in zip(corners, circshift(corners, -1))]
 end
 
 # The cross-section of the part of a terminal around the regions `inside`: that of its one

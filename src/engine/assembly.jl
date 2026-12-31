@@ -55,10 +55,8 @@ the outer surface of the cable, and ``z_{\\mathrm{inner}, \\beta}`` is zero. The
 of the data for the magnetic field, from
 [`magnetic`](@ref LineCableModels.DataModel.magnetic).
 
-The image matrix ``A`` \\[Ω/m\\] contains the fields reflected by the members, the bore and the
-medium around the cable at the orders 1 to the option `order` of the insulation-impedance
-formula [Hoidalen2025](@cite). It is the value of the [`Proximity`](@ref) of the cable, computed
-by [`evaluate!`](@ref). At order 0 it is zero.
+The term ``A`` \\[Ω/m\\] is that of the currents that move on the surfaces of the conductors, the [`SurfaceCurrent`](@ref) of the cable, computed by
+[`evaluate!`](@ref) at the harmonic orders above 0 [Hoidalen2025](@cite). At the order 0 it is zero.
 
 # Arguments
 
@@ -78,7 +76,7 @@ function impedance!(internal::InternalImpedance.Formula,
     s = Complex{T}(im * (2T(π) * state.f))
     Zin .= (s * μ₀ * π) .* buffers.solenoid
     return assemble!(
-        Zin, internal, insulation, input.magnetic, buffers.proximity.Z, state)
+        Zin, buffers.current, (internal, insulation), input.magnetic.members, state)
 end
 
 """
@@ -100,89 +98,175 @@ the formula `Formula{:series}`, whose equations are in the docstring of
 """
 function potential!(shunt::Shunt.Formula{:series}, Pin::AbstractMatrix, state)
     (; buffers, input) = state
-    # The surfaces of a conductor are at one potential.
-    none = zero(eltype(Pin))
-    conductor = Returns((inner = none, outer = none, transfer = none))
     return assemble!(
-        fill!(Pin, none), conductor, shunt, input.data, buffers.proximity.P, state)
+        fill!(Pin, zero(eltype(Pin))), buffers.charge, (shunt,), input.data.members, state)
+end
+
+"""
+    assemble!(M, i, internal, insulation, region, tube, state)
+    assemble!(M, i, shunt, region, tube, state)
+
+Add to the matrix `M` the terms of one layer of a cable, a `region` with its equivalent `tube`. It has `i` conductors
+inside its outer surface. The method returns the number of conductors inside its inner surface.
+
+In the impedances, metal has the outer, inner and transfer impedances of the formula `internal`: the outer one for the
+currents inside its outer surface, its own included, and the inner and the transfer ones for those in its bore. In the
+potential coefficients, metal has no term, because it is at one potential. An insulator or a
+semicon has one term in both, by the formula `insulation` or `shunt`, for every conductor inside it.
+"""
+@inline function assemble!(Z::AbstractMatrix, i::Int, internal::InternalImpedance.Formula,
+        insulation::InsulationImpedance.Formula, region::Solid, tube, state)
+    if tube.material isa CONDUCTOR
+        (; inner, outer, transfer) = internal(region, tube, state)
+        @views Z[1:i, 1:i] .+= outer
+        i -= 1
+        @views Z[1:i, i + 1] .-= transfer
+        @views Z[i + 1, 1:i] .-= transfer
+        @views Z[1:i, 1:i] .+= inner - 2transfer
+    else
+        @views Z[1:i, 1:i] .+= insulation(region, tube, state)
+    end
+    return i
+end
+@inline function assemble!(
+        P::AbstractMatrix, i::Int, shunt::Shunt.Formula, region::Solid, tube, state)
+    tube.material isa CONDUCTOR && return i - 1
+    @views P[1:i, 1:i] .+= shunt(region, tube, state)
+    return i
+end
+
+# Add the terms of the concentric `layers` of a cable, given by their numbers, to the matrix `M` of the conductors inside
+# their outer surface.
+function assemble!(M::AbstractMatrix, formulas::Tuple, cable::CableData,
+        layers::AbstractUnitRange, state)
+    (; regions, tubes) = cable
+    i = size(M, 1)
+    for l in reverse(layers)
+        i = assemble!(M, i, formulas..., regions[l], tubes[l], state)
+    end
+    return M
+end
+
+"""
+    formula(region, tube, state)
+    formula(n, region, tube, state)
+
+Return the value of a formula for one layer of a cable, at the harmonic order `n` or at 0. This is the adapter of
+the cross-section of the layer: the formula is evaluated on the equivalent `tube` of the `region`, with the material of the
+tube. A circle and an annulus are their own tubes.
+
+A formula that is known for a sector has a method for the `region` of a sector,
+`(::Formula{:schelkunoff1934})(region::Solid{T, SectorShaped{T}, Material{T, :conductor}}, tube, state) where {T}`. It
+replaces the tube for the sectors alone. `medium(state, region.material)` returns the admittivity and the impedivity of the
+material of the region.
+
+The regions of a cable have different types. The methods here are inlined, because the compiler then selects the method
+without an allocation. It does so for a signature with every parameter of the `Solid`, and for three methods of a formula.
+
+# Arguments
+
+- `region`: the layer, with its cross-section and its material.
+- `tube`: its equivalent, `(shape, material, helices)`, from
+  [`equivalent_tubular`](@ref LineCableModels.DataModel.equivalent_tubular).
+- `state`: computation at the frequency.
+"""
+@inline function (internal::InternalImpedance.Formula)(::Solid, tube, state)
+    ŷ, ẑ, _ = medium(state, tube.material)
+    return internal(tube.shape, ŷ, ẑ)
+end
+@inline function (internal::InternalImpedance.Formula)(n::Int, ::Solid, tube, state)
+    ŷ, ẑ, _ = medium(state, tube.material)
+    return internal(n, tube.shape, ŷ, ẑ)
+end
+@inline function (dielectric::Union{InsulationImpedance.Formula, Shunt.Formula})(
+        ::Solid, tube, state)
+    return dielectric(tube.shape, medium(state, tube.material)...)
 end
 
 """
 $(TYPEDSIGNATURES)
 
-Add to `M` the terms of the tubes of `cable` and of its members: the impedances \\[Ω/m\\], or
-the potential coefficients \\[m/F\\]. The field in a tube is that of the current or the charge
-of every conductor inside it, so the term of the tube is added to all their entries. The
-members of the cable are the first rows of `M`, in their order, and its own conductors follow
-from the inside out. For each cable of the system and each member with metal, the method then
-adds the image matrix of its interior.
+Add to `M` the terms inside a cable: the impedances \\[Ω/m\\] for the formulas `(internal, insulation)`, or the
+potential coefficients \\[m/F\\] for `(shunt,)`. The field in a layer is that of the current or the charge of every
+conductor inside it, so its term is added to all their entries. The members of the cable are the first rows of `M`, in
+their order, and its own conductors follow from the inside out.
+
+The terms of a cable whose outline is no circle come from [`series!`](@ref) instead. In a cable with members, `evaluate!`
+then adds the terms of its filler and of the members, and writes what they show at the bore into `R` and `S` of the `source`. The layers around the filler change both by their reflection ``\\rho_n`` and
+transmission ``T_n``, from [`across`](@ref), with the constant ``z`` of the filler and ``z'`` of the medium around the cable:
+
+```math
+R_{nm} = n \\rho_n \\delta_{nm} + \\frac{z'}{z}\\, n T_n \\, R^\\mathrm{bore}_{nm} \\, m T_m, \\qquad
+S_n = n T_n \\, S^\\mathrm{bore}_n .
+```
+
+A cable without members shows the reflection of its layers alone. A cable with an outline that is no circle shows the sources that
+move between the parts of the outline.
 
 # Arguments
 
-- `M`: destination matrix, one row and one column per conductor.
-- `conductor`: formula of the surface terms of a conductor, the internal impedance, or zeros for
-  the potential coefficients.
-- `dielectric`: formula of a dielectric layer, the insulation impedance or the shunt.
-- `cable`: the cable or the system.
-- `proximity`: proximity effect inside the cable.
+- `M`: destination matrix, one row and one column per conductor of the cable.
+- `source`: [`SurfaceCurrent`](@ref) or [`BoundaryCharge`](@ref) of the cable.
+- `formulas`: formulas of the quantity.
+- `cable`: data of the cable.
+- `around`: constant of the medium around the cable at the harmonic order 1, in the unit of `M`.
 - `state`: computation at the frequency.
 
 # Returns
 
 - `M`, in the unit of the quantity.
 """
-function assemble!(M::AbstractMatrix{Complex{T}}, conductor::F,
-        dielectric::Union{InsulationImpedance.Formula, Shunt.Formula}, cable::CableData,
-        proximity::Proximity, state) where {F, T}
+function assemble!(
+        M::AbstractMatrix{Complex{T}}, source::Union{SurfaceCurrent{T}, BoundaryCharge{T}},
+        formulas::Tuple, cable::CableData{T}, around::Complex{T}, state) where {T <: Real}
     (; tubes, members) = cable
+    (; own, R, S) = source
+    isempty(own) && assemble!(M, formulas, cable, eachindex(tubes), state)
+    # The medium on the axis: the innermost dielectric, or free space inside a conductor.
+    (; material) = first(tubes)
     s = Complex{T}(im * (2T(π) * state.f))
-    i = size(M, 1)
-    for (; r_in, r_ex, material) in Iterators.reverse(tubes)
-        ŷ, ẑ = admittivity(state, material), s * (μ₀ * material.electric.μᵣ)
-        if material isa CONDUCTOR
-            (; inner, outer, transfer) = conductor(r_in, r_ex, ŷ, ẑ)
-            @views M[1:i, 1:i] .+= outer
-            i -= 1
-            @views M[1:i, i + 1] .-= transfer
-            @views M[i + 1, 1:i] .-= transfer
-            @views M[1:i, 1:i] .+= inner - 2transfer
-        else
-            @views M[1:i, 1:i] .+= dielectric(r_in, r_ex, ŷ, ẑ, s)
-        end
-    end
-    k = 0
-    for (member, inside) in zip(members, proximity.members)
-        rows = (k + 1):(k += length(member))
-        own = view(M, rows, rows)
-        assemble!(own, conductor, dielectric, member, inside, state)
-        # The faces inside a member without metal are among those of the cable around it.
-        isempty(tubes) || hasconductor(member) || continue
-        # A cable of the system lies in the air or in the equivalent earth.
-        ŷ, ẑ = if isempty(tubes)
-            (; input, media) = state
-            medium = media[min(input.cables[input.cable[k]].earth_layer, 2)]
-            medium.ŷ, medium.ẑ
-        else
-            (; material) = first(tubes)
-            admittivity(state, material), s * (μ₀ * material.electric.μᵣ)
-        end
-        own .+= evaluate!(assemble!(
-            inside, conductor, dielectric, member, dielectric(1, ŷ, ẑ, s), state))
-    end
-    (isempty(tubes) || isempty(members)) && return M
-    # The gap between each pair of members and the bore.
-    (; r_ex, material) = first(tubes)
-    ŷ, ẑ = admittivity(state, material), s * (μ₀ * material.electric.μᵣ)
-    l = 0
-    for (κ, source) in enumerate(members)
-        columns = (l + 1):(l += length(source))
-        k = 0
-        for (β, member) in enumerate(members)
-            rows = (k + 1):(k += length(member))
-            @views M[rows, columns] .+= dielectric(proximity.d[β, κ], r_ex, ŷ, ẑ, s)
+    hollow = material isa CONDUCTOR
+    dielectric = last(formulas)
+    z = hollow ? dielectric(1, s * ε₀, s * μ₀, s) :
+        dielectric(1, medium(state, material)...)
+    fill!(R, zero(z))
+    fill!(S, zero(z))
+    isempty(members) || evaluate!(M, source, formulas, cable, z, around, state)
+    isempty(own) || return evaluate!(M, source, formulas, cable, around, state)
+    layers = (hollow ? 1 : 2):length(tubes)
+    for n in 1:(size(R, 1) ÷ 2)
+        reflected, passed = n .* across(n, formulas, cable, layers, around, z, true, state)
+        for l in (2n - 1, 2n)
+            @views S[l, :] .*= passed
+            @views R[l, :] .*= passed
+            @views R[:, l] .*= passed * around / z
+            R[l, l] += reflected
         end
     end
     return M
+end
+
+# The terms inside each cable of a system. A cable lies in the air or in the equivalent earth.
+function assemble!(M::AbstractMatrix{Complex{T}}, sources::Vector, formulas::Tuple,
+        cables::Vector{CableData{T}}, state) where {T <: Real}
+    s = Complex{T}(im * (2T(π) * state.f))
+    k = 0
+    for (place, cable, source) in zip(state.input.cables, cables, sources)
+        (; ŷ, ẑ) = state.media[min(place.earth_layer, 2)]
+        rows = (k + 1):(k += length(cable))
+        assemble!(view(M, rows, rows), source, formulas, cable,
+            last(formulas)(1, ŷ, ẑ, s), state)
+    end
+    return M
+end
+
+# The admittivity and the impedivity of a material and the complex frequency, at the frequency and
+# the temperature of the computation.
+function medium(state::Computation{<:CoaxialFormulation, T}, material::Material) where {T <:
+                                                                                        Real}
+    s = Complex{T}(im * (2T(π) * state.f))
+    ŷ = admittivity(state.formulation, material, state.f, state.problem.temperature)::Complex{T}
+    return ŷ, s * (μ₀ * material.electric.μᵣ), s
 end
 
 """

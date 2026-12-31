@@ -162,9 +162,70 @@ A cable can contain cables, such as three cores in a steel pipe or in one jacket
 the chain around them then includes the currents of these members, and the gap around each
 member contributes its own terms. At order 0 they are the logarithms of the distances between
 the axes. Above order 0, the image fields of each member, of the bore and of the medium around
-the cable, induced by the field of the other currents, are included [Hoidalen2025](@cite). These
-image fields account for the proximity. The option `order` of the formulas is the highest order
-retained.
+the cable, induced by the field of the other currents or charges, are included
+[Hoidalen2025](@cite). In the impedances, their sources are the
+[`SurfaceCurrent`](@ref LineCableModels.Engine.SurfaceCurrent) of each conductor, which is the proximity
+effect. In the potential coefficients, they are the
+[`BoundaryCharge`](@ref LineCableModels.Engine.BoundaryCharge) of each conductor, which is an
+equipotential. The same Green's function [`Λ`](@ref LineCableModels.Engine.Λ) relates the sources on the
+outlines in both cases.
+
+The number of orders is determined by the surfaces that reflect the field. An interface between two
+media with the constants ``\kappa`` and ``\kappa'`` reflects the fraction
+
+```math
+\rho = \frac{\left| \kappa - \kappa' \right|}{\kappa + \kappa'}
+```
+
+of the field, where the constant is the relative permeability for the currents and the relative
+permittivity for the charges. For a conductor, ``\rho = 1``. For two surfaces of the
+radii ``a`` and ``b``, with their axes at the distance ``\delta``, the image that both have reflected
+``k`` times has the amplitude ``(\rho_a \rho_b)^k``. On the circle of the radius ``a``, its harmonics
+decrease with the order ``n`` as ``q_k^n``, where
+
+```math
+q_k \le e^{-\eta}, \qquad
+\cosh \eta = \frac{\left| \delta^2 + a^2 - b^2 \right|}{2 \delta a}.
+```
+
+The number of orders of that circle is the least ``N`` that satisfies ``(\rho_a \rho_b)^k q_k^N \le 10^{-3}``
+for every ``k``. As the gap between two conductors decreases to zero, ``\eta`` vanishes and ``N``
+increases without limit. For two dielectric surfaces in contact, ``N`` is finite, because the amplitude of
+the images decreases with ``k``. The function [`orders`](@ref LineCableModels.Engine.orders) evaluates this
+condition for each pair of surfaces of different members, and of a member and the bore. The option `order`
+of the formulas replaces the numbers that it returns.
+
+The current and the charge of a conductor whose outline is not a circle, such as a flat bar or a
+sector-shaped core, are computed on straight segments of the outline, with a uniform density on each. The function
+[`segments`](@ref LineCableModels.DataModel.segments) returns them, with the shortest ones at the corners,
+where the density is highest. The coefficient between two segments is the mean of the same Green's function
+over both, which has a closed form. Equivalent surface currents are used for the
+series impedance of round conductors in [PatelGustavsen2013](@cite), and of conductors of any cross-section in
+[PatelTriverio2016](@cite). All the segments of a conductor are at one potential, and the solution satisfies
+
+```math
+\left( z \boldsymbol\Lambda + \mathbf D \right) \mathbf q = \mathbf v, \qquad
+\sum_i q_i = Q,
+```
+
+where ``\mathbf q`` is the vector of the currents or the charges of the segments, ``z`` is the constant of the
+medium between the conductors, ``\boldsymbol\Lambda`` is the matrix of the Green's function, ``\mathbf v`` has one
+value for all the segments of a conductor, and ``Q`` is the total current or charge of a conductor. For the
+charges, ``\mathbf D`` contains the potential coefficients of the insulation of each conductor. For the currents,
+it is the impedance of the metal between the segments, which is derived from the Green's function of the metal
+in [Conductors](conductors.md). In a circle beside these segments, the number of orders is
+
+```math
+N = \frac{\ln (100\, \rho)}{2 \left| \ln (d / a) \right|},
+```
+
+where ``a`` is the radius of the circle and ``d`` is the distance from its axis to the nearest segment.
+
+The capacitances of sector-shaped cores side by side in a round enclosure are obtained in closed
+form [Dickinson1997](@cite), under the conditions of [`gaps`](@ref LineCableModels.Engine.gaps). Other sector-shaped
+cores have their charge on segments. In the impedances, a conductor of another outline that has a bore is represented by
+an equivalent circle, with the current on the axis. An enclosure that is not round is represented by an
+equivalent circle in both matrices.
 
 Dielectrics of one relative permeability are one medium for the magnetic field. For the
 impedances, the cores of a cable without metal are then members of the pipe or of the sheath
@@ -177,11 +238,35 @@ CurrentModule = LineCableModels.Engine
 
 ```@docs
 impedance!(internal::InternalImpedance.Formula, insulation::InsulationImpedance.Formula, Zin::AbstractMatrix{Complex{T}}, state) where {T}
-assemble!(M::AbstractMatrix{Complex{T}}, conductor::F, dielectric::Union{InsulationImpedance.Formula, Shunt.Formula}, cable::CableData, proximity::Proximity, state) where {F, T}
-Proximity
-evaluate!(proximity::Proximity)
-assemble!(proximity::Proximity, conductor::F, dielectric, cable::CableData, around::Complex, state) where {F}
+potential!(shunt::Shunt.Formula{:series}, Pin::AbstractMatrix, state)
+assemble!(M::AbstractMatrix{Complex{T}}, source::Union{SurfaceCurrent{T}, BoundaryCharge{T}}, formulas::Tuple, cable::CableData{T}, around::Complex{T}, state) where {T <: Real}
+SurfaceCurrent
+BoundaryCharge
+BoundaryCharge(filler::PerforatedShape{T, Circular{T}, SectorShaped{T}}, cable::CableData{T}, order, N::Int) where {T <: Real}
+Λ(target::Circular, source::Circular, bore::Circular)
+Λ(n::Int, target::Circular, source::Circular, bore::Circular)
+Λ(n::Int, target::Circular, m::Int, source::Circular, bore::Circular)
+Λ(target::Segment, source::Segment, bore::Circular)
+Λ(places::Vector, bore::Circular{T}, N::Vector{Int}) where {T <: Real}
+primitive
+displacement
+spread!
+evaluate!(M::AbstractMatrix, source::Union{SurfaceCurrent, BoundaryCharge}, formulas::Tuple, cable::CableData, z::Complex, around::Complex, state)
+evaluate!(M::AbstractMatrix, source::Union{SurfaceCurrent, BoundaryCharge}, formulas::Tuple, cable::CableData, around::Complex, state)
+series!
+gaps
 across
+loaded
+```
+
+```@docs
+orders
+surfaces
+reflection
+conducts
+screened
+electrode
+outlines
 ```
 
 ```@docs

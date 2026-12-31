@@ -138,7 +138,7 @@ using LineCableModels: resolve
             @test getproperty.(conductors(input), :r_ex) ≈ [10.5e-3, 21.5e-3, 28.5e-3]
             @test getproperty.(dielectrics(input), :material) ==
                   [semicon, polymer, semicon, polymer, polymer]
-            @test indexin(conductors(input), input.tubes) == [1, 5, 7]
+            @test indexin(conductors(input), annuli(input)) == [1, 5, 7]
             @test getproperty.(dielectrics(input), :r_in) ≈
                   [10.5e-3, 11.5e-3, 19.5e-3, 21.5e-3, 28.5e-3]
             @test getproperty.(dielectrics(input), :r_ex) ≈
@@ -204,8 +204,8 @@ using LineCableModels: resolve
             semicon_inner, main, semicon_outer, sheath, bedding, armour,
             Solid(:armour_jacket, offset(armour, 4.0e-3), polymer)))
         @test [conductors(input)[1].r_in, conductors(input)[1].r_ex] ≈ [0.0, 10.5e-3]
-        @test [input.tubes[2].r_in, input.tubes[2].r_ex] ≈ [10.5e-3, 11.5e-3]
-        @test input.tubes[2].material == semicon
+        @test [annuli(input)[2].r_in, annuli(input)[2].r_ex] ≈ [10.5e-3, 11.5e-3]
+        @test annuli(input)[2].material == semicon
         wire = copper.electric.ρ / π
         @test conductors(input)[1].material.electric.ρ / (π * 10.5e-3^2) ≈
               1 / (1.5e-3^2 / wire + 36 * 1.4e-3^2 / (wire * sqrt(1 + (π / 12)^2))) rtol = 1e-12
@@ -228,7 +228,7 @@ using LineCableModels: resolve
                 Solid(:jacket, offset(metal, 2.0e-3), polymer)))
             @test [getproperty.(conductors(input), :r_in) getproperty.(conductors(input), :r_ex)] ≈
                   [0.0 0.006; 0.008 0.0085] rtol = 1e-12
-            @test indexin(conductors(input), input.tubes) == [1, 3]
+            @test indexin(conductors(input), annuli(input)) == [1, 3]
             @test [getproperty.(dielectrics(input), :r_in) getproperty.(dielectrics(input), :r_ex)] ≈
                   [0.006 0.008; 0.0085 0.0105] rtol = 1e-12
             @test [row.material.electric.εᵣ for row in dielectrics(input)] == [2.5, 2.5]
@@ -252,7 +252,7 @@ using LineCableModels: resolve
             Solid(:jacket, offset(metal, 2.0e-3), polymer)))
         @test [getproperty.(conductors(input), :r_in) getproperty.(conductors(input), :r_ex)] ≈
               [0.0 0.004; 0.006 0.006500000000000001] rtol = 1e-12
-        @test indexin(conductors(input), input.tubes) == [1, 3]
+        @test indexin(conductors(input), annuli(input)) == [1, 3]
         @test [getproperty.(dielectrics(input), :r_in) getproperty.(dielectrics(input), :r_ex)] ≈
               [0.004 0.006; 0.006500000000000001 0.0085] rtol = 1e-12
         @test [row.material.electric.εᵣ for row in dielectrics(input)] == [2.5, 2.5]
@@ -327,7 +327,7 @@ using LineCableModels: resolve
         three = CableData(build(CableDesign, "three_cores",
             Enclosure(:pipe_fill, Circular(6.5e-3), polymer, members)))
         @test length.(three.members) == [2, 2, 2] && centroid(three) == 0.0
-        @test getproperty.(three.tubes, :material) == [polymer]
+        @test getproperty.(annuli(three), :material) == [polymer]
         @test_throws ArgumentError CableData(build(CableDesign, "bonded",
             Terminal(:phase, Enclosure(:pipe_fill, Circular(6.5e-3), polymer, members))))
         warm = Material(:conductor, 1.7241e-8, 1, 1, 25, 0.00393)
@@ -429,8 +429,8 @@ using LineCableModels: resolve
         end
         # A cable has such a core for each phase, under a neutral of 30 wires. Each core
         # has the tube of the core alone and lies about the centroid of its sector. The
-        # tubes of the cores overlap. Order 0 computes the cable, and a higher order
-        # refuses it.
+        # tubes of the cores overlap, and the cable computes at the default orders. The impedances
+        # have circles in the place of the cores, with a warning.
         r_wire, r_center = 0.79e-3, 14.36e-3
         phases = map((:a, :b, :c)) do name
             conductor = Terminal(name, strands(1.05e-3))
@@ -454,9 +454,8 @@ using LineCableModels: resolve
             line_length = 1.0)
         problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
             frequencies = [50.0, 1.0e4])
-        @test size(compute(problem, CoaxialFormulation()).Z) == (4, 4, 2)
-        @test_throws "the expansions about their axes diverge above order 0; `order = 0` in the shunt formula computes them" compute(
-            problem, CoaxialFormulation(shunt = :series => (order = 1,)))
+        result = @test_logs compute(problem, CoaxialFormulation())
+        @test size(result.Z) == (4, 4, 2)
     end
 
     # A circle is its own tube, and a solid ellipse takes Ametani's cylinder. The impedance
@@ -624,15 +623,15 @@ using LineCableModels: resolve
         wall = Terminal(:duct, Solid(:duct, offset(room, 2.0e-3), steel))
         hosted = CableData(build(CableDesign, "hosted_tape", cable, room, wall,
             Solid(:coating, offset(wall, 1.0e-3), polymer)))
-        @test length.((interval.tubes, interior.tubes, hosted.tubes)) == (3, 3, 6)
-        layer = interval.tubes[2]
+        @test length.((annuli(interval), annuli(interior), annuli(hosted))) == (3, 3, 6)
+        layer = annuli(interval)[2]
         expected = layer.material
         f = 10.0e-3 * 0.2e-3 / (π * (7.2e-3^2 - 7.0e-3^2))
         @test [layer.r_in, layer.r_ex] ≈ [7.0e-3, 7.2e-3] rtol = 1e-12
         @test expected.electric.εᵣ ≈ f * 3.3 + (1 - f) * 2.2 rtol = 1e-12
         @test 1 / expected.electric.ρ ≈ f / 1.0e15 + (1 - f) / 1.0e13 rtol = 1e-12
         for input in (interior, hosted)
-            (; r_in, r_ex, material) = input.tubes[2]
+            (; r_in, r_ex, material) = annuli(input)[2]
             @test r_in == layer.r_in && r_ex == layer.r_ex
             @test material.electric.εᵣ == expected.electric.εᵣ &&
                   material.electric.ρ == expected.electric.ρ
@@ -669,9 +668,9 @@ using LineCableModels: resolve
         for row in conductors(input))
         @test [centroid(node) for node in nodes(input)] ≈
               [[c * cis(φ) for φ in angles]; 0] rtol = 1e-12
-        @test [getproperty.(member.tubes, :material)[2:end] for member in input.members] ==
+        @test [getproperty.(annuli(member), :material)[2:end] for member in input.members] ==
               [[polymer], [polymer], [polymer]]
-        @test getproperty.(input.tubes, :material) == [air, polymer]
+        @test getproperty.(annuli(input), :material) == [air, polymer]
         @test getproperty.(dielectrics(input), :material) ==
               [polymer, polymer, polymer, air, polymer]
         @test all(isapprox(dielectrics(input)[l].r_ex, dielectrics(input)[l].r_in + 1.0e-3;
@@ -702,7 +701,7 @@ using LineCableModels: resolve
             [0.010, 0.018], [0.019, 0.022], [0, R], [R + 0.008, R + 0.011]] rtol = 1e-12
         @test getproperty.(dielectrics(input), :material) ==
               [polymer, polymer, polymer, polymer, polymer, polymer, air, polymer]
-        @test [findall(in(conductors(input)), node.tubes) for node in nodes(input)] ==
+        @test [findall(in(conductors(input)), annuli(node)) for node in nodes(input)] ==
               [[1, 3], [1, 3], [1, 3], [2]]
         @test [centroid(node) for node in nodes(input)] ≈
               [[d * cis(θ) for θ in θs]; 0] rtol = 1e-12
@@ -716,7 +715,6 @@ using LineCableModels: resolve
         results = Dict(order => compute(problem,
                            CoaxialFormulation(
                                internal_impedance = :schelkunoff1934 => (; order),
-                               insulation_impedance = :ametani1980 => (; order),
                                shunt = :series => (; order)); trace = true)
         for order in (20, 40, 80))
         (; Zin, Pin) = results[80].trace
@@ -727,7 +725,6 @@ using LineCableModels: resolve
         # Each field at its own order computes what each computes at that order alone.
         mixed = compute(problem,
             CoaxialFormulation(internal_impedance = :schelkunoff1934 => (order = 20,),
-                insulation_impedance = :ametani1980 => (order = 20,),
                 shunt = :series => (order = 40,)); trace = true)
         @test mixed.trace.Zin == results[20].trace.Zin
         @test mixed.trace.Pin == results[40].trace.Pin
@@ -768,7 +765,7 @@ using LineCableModels: resolve
         @test [getproperty.(dielectrics(pipe), :r_in) getproperty.(dielectrics(pipe), :r_ex)] ≈
               [19.5e-3 28.0e-3; 19.5e-3 28.0e-3; 19.5e-3 28.0e-3; 0 62.0e-3;
                65.0e-3 70.0e-3] rtol = 1e-12
-        @test [findall(in(conductors(pipe)), node.tubes) for node in nodes(pipe)] ==
+        @test [findall(in(conductors(pipe)), annuli(node)) for node in nodes(pipe)] ==
               [[1], [1], [1], [2]]
         @test tubes(own) == tubes(pipe)
         @test centroid.(nodes(own)) == centroid.(nodes(pipe))
@@ -787,8 +784,8 @@ using LineCableModels: resolve
              for θ in (0.0, 2π / 3, 4π / 3)])
         input = CableData(build(CableDesign, "rod", rod, bundle,
             Solid(:binder, offset(bundle, 0.2e-3), polymer)))
-        filler, binder = getproperty.(input.tubes, :material)
-        @test [getproperty.(input.tubes, :r_in) getproperty.(input.tubes, :r_ex)] ≈
+        filler, binder = getproperty.(annuli(input), :material)
+        @test [getproperty.(annuli(input), :r_in) getproperty.(annuli(input), :r_ex)] ≈
               [0 4.0e-3; 4.0e-3 4.2e-3] rtol = 1e-12
         @test filler.electric.εᵣ ≈
               (polymer.electric.εᵣ + 13.3125 * air.electric.εᵣ) / 14.3125 rtol = 1e-14
@@ -823,10 +820,10 @@ using LineCableModels: resolve
             @test length.(inside.members) == [1, 1, 1]
             @test [centroid(member) for member in inside.members] ≈
                   [x + d * cis(θ) for θ in angles] rtol = 1e-12
-            @test [getproperty.(inside.tubes, :r_in) getproperty.(inside.tubes, :r_ex)] ≈
+            @test [getproperty.(annuli(inside), :r_in) getproperty.(annuli(inside), :r_ex)] ≈
                   [0 7.0e-3; 7.0e-3 8.0e-3] rtol = 1e-12
-            @test getproperty.(inside.tubes, :material) == [air, polymer]
-            filler = first(input.tubes)
+            @test getproperty.(annuli(inside), :material) == [air, polymer]
+            filler = first(annuli(input))
             @test [filler.r_in, filler.r_ex] ≈ [0, 12.0e-3] rtol = 1e-12
             @test filler.material == air
         end
@@ -834,7 +831,7 @@ using LineCableModels: resolve
         wall = Terminal(:duct, Solid(:duct, offset(room, 2.0e-3), steel))
         centered = CableData(build(CableDesign, "duct", cable, room, wall,
             Solid(:coating, offset(wall, 1.0e-3), polymer)))
-        inside = centered.tubes[1:3]
+        inside = annuli(centered)[1:3]
         @test [getproperty.(inside, :r_in) getproperty.(inside, :r_ex)] ≈
               [0 7.0e-3; 7.0e-3 8.0e-3; 8.0e-3 12.0e-3] rtol = 1e-12
         @test [row.material.electric.εᵣ for row in inside] ≈
@@ -898,7 +895,7 @@ using LineCableModels: resolve
                 Solid(:coating, offset(pipe, 2.0e-3), polymer)))
             @test [getproperty.(conductors(input), :r_in) getproperty.(conductors(input), :r_ex)] ≈
                   [0.0 10.0e-3; 30.0e-3 33.0e-3] rtol = 1e-12
-            filler = first(input.tubes)
+            filler = first(annuli(input))
             @test [filler.r_in, filler.r_ex] ≈ [0, 30.0e-3] rtol = 1e-12
             @test filler.material == air
             @test centroid(only(input.members)) ≈ x rtol = 1e-12
@@ -917,7 +914,7 @@ using LineCableModels: resolve
             pipe = Terminal(:pipe, Solid(:pipe, offset(room, 8.0e-3), steel))
             input = CableData(build(CableDesign, "pipe",
                 Group(room, pipe, Solid(:coating, offset(pipe, 3.0e-3), polymer))))
-            filler = first(input.tubes)
+            filler = first(annuli(input))
             @test [filler.r_in, filler.r_ex] ≈ [0, 30.0e-3] rtol = 1e-12
         end
     end
@@ -928,8 +925,8 @@ using LineCableModels: resolve
     # wire. The control cable has 8 and 16 cores in two layers.
     #
     # The insulation, the filler and the jacket are one lossless polymer of the permeability of
-    # vacuum. The impedances and the potential coefficients have the logarithms of the same
-    # distances, out to the outer radius of the cable. The earth begins at that radius. `Z` differs
+    # vacuum. At order 0 the impedances and the potential coefficients have the logarithms of the
+    # same distances, out to the outer radius of the cable. The earth begins at that radius. `Z` differs
     # from that of the cores laid alone in the earth by up to 1.8e-5 at 10 kHz. Up to be00c7e57 the
     # polymer of the filler and of the jacket was missing from `Y`.
     @testset "the cores of one jacket have the medium of the jacket and its surface in the earth" begin
@@ -980,7 +977,9 @@ using LineCableModels: resolve
                 return compute(
                     LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
                         frequencies = [50.0, 1.0e4]),
-                    CoaxialFormulation(); trace = true)
+                    CoaxialFormulation(
+                        internal_impedance = :schelkunoff1934 => (order = 0,),
+                        shunt = :series => (order = 0,)); trace = true)
             end
             @test size(first(results).Z) == (length(names), length(names), 2)
             @test first(results).Z ≈ last(results).Z rtol = 1e-4
@@ -1007,7 +1006,7 @@ using LineCableModels: resolve
 
     # A rectangular duct of 60 mm by 30 mm contains three insulated cores side by side. Where
     # the wall is of polymer, or there is none, the cores have no conductor around them. Their
-    # potential coefficients are those of the insulation, of the air out to the radius of
+    # potential coefficients at order 0 are those of the insulation, of the air out to the radius of
     # Ametani's cylinder and of the wall, and that of the duct in the earth. Their `Z` differs from
     # that of cores laid alone in the earth at their places by 2.2e-6 at 10 kHz, because the earth
     # begins outside the duct.
@@ -1033,7 +1032,7 @@ using LineCableModels: resolve
         trunk = build(CableDesign, "trunk", box, metal, jacket(metal, polymer; t = 2.0e-3))
         input = CableData(trunk)
         c = (w + h) / π
-        @test [first(input.tubes).r_in, first(input.tubes).r_ex] ≈ [0, c] rtol = 1e-12
+        @test [first(annuli(input)).r_in, first(annuli(input)).r_ex] ≈ [0, c] rtol = 1e-12
         @test [conductors(input)[4].r_in, conductors(input)[4].r_ex] ≈ [c, c + t] rtol = 1e-12
         @test [dielectrics(input)[end].r_in, dielectrics(input)[end].r_ex] ≈
               [c + t, c + t + 2.0e-3] rtol = 1e-12
@@ -1069,7 +1068,8 @@ using LineCableModels: resolve
             return compute(
                 LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
                     frequencies = [50.0, 1.0e4]),
-                CoaxialFormulation(); trace = true)
+                CoaxialFormulation(internal_impedance = :schelkunoff1934 => (order = 0,),
+                    shunt = :series => (order = 0,)); trace = true)
         end
         for (result, wall) in ((walled, t), (bare, 0.0))
             @test result.Z ≈ cables.Z rtol = 1e-5

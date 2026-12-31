@@ -166,7 +166,7 @@ end
         input = CableData(design)
         # The cable of each conductor, whose axis is that of its tube.
         cables = [node for node in nodes(input)
-                  for tube in node.tubes if tube in conductors(input)]
+                  for tube in annuli(node) if tube in conductors(input)]
         for (k, terminal) in enumerate(terminals(design))
             tube = conductors(input)[k].material
             axis = Placement(centroid(cables[k])...)

@@ -5,7 +5,6 @@
     keywords = Dict(
         "three_cores_steel_pipe" => (
             internal_impedance = :schelkunoff1934 => (order = 20,),
-            insulation_impedance = :ametani1980 => (order = 20,),
             shunt = :series => (order = 20,)),
         "cable_30kv_630mm2_trefoil" => (transposition = true,),
         ("cable_$case" => (bundle = false, kron = false)

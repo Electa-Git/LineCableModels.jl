@@ -115,8 +115,10 @@ formulation.
 
 - A named tuple with `solenoid`, the matrix of the axial fields of the conductors, from
   [`solenoid_correction`](@ref LineCableModels.DataModel.solenoid_correction).
-- The same tuple contains `proximity`, the [`Proximity`](@ref) of the system in `Z`, at the
-  order of the insulation impedance, and in `P`, at the order of the shunt.
+- The same tuple contains the [`SurfaceCurrent`](@ref) and the [`BoundaryCharge`](@ref) of each cable, in
+  `current` and in `charge`. Its `filler` has the `matrix` of the largest filler of a cable, the part
+  `returned` by each order at its bore and the `pivots` of its LU decomposition, in which one
+  filler is solved at a time.
 - The same tuple contains `Zin`, `Zg` \\[Ω/m\\], `Pin`, `Pg` \\[m/F\\], the reductions
   `bundle` and `kron` with the arrays of the inversions after them, and the arrays of the
   earth formulas for the `cables`. The arrays of these formulas for the `metals` are in
@@ -148,15 +150,22 @@ function initialize_buffers(
         formulation::CoaxialFormulation, problem::LineParametersProblem{T},
         input::NamedTuple) where {T <: Real}
     (; data, magnetic, cables, metals) = input
-    (; insulation_impedance, shunt) = formulation
+    (; internal_impedance, shunt) = formulation
+    # A formula without the option `order` has the surface impedances of the order 0 alone.
+    (; options) = internal_impedance
+    order = hasproperty(options, :order) ? options.order : 0
+    current = [SurfaceCurrent(cable, order) for cable in magnetic.members]
+    charge = [BoundaryCharge(cable, shunt.options.order) for cable in data.members]
+    rows, columns = max.(unknowns(current), unknowns(charge))
     n, c, l = length(data), length(cables), length(metals)
     reductions = initialize_buffers(T, problem.system, formulation.options)
     m = length(reductions.kron.kept)
     base = merge(
         (; solenoid = solenoid_correction(data),
-            proximity = (
-                Z = Proximity{T}(magnetic, insulation_impedance.options.order),
-                P = Proximity{T}(data, shunt.options.order)),
+            current, charge,
+            filler = (matrix = Matrix{Complex{T}}(undef, rows, columns),
+                returned = Vector{Complex{T}}(undef, columns),
+                pivots = Vector{BlasInt}(undef, columns)),
             Zin = Matrix{Complex{T}}(undef, n, n),
             Pin = Matrix{Complex{T}}(undef, n, n),
             Zg = Matrix{Complex{T}}(undef, l, l),
@@ -178,12 +187,13 @@ end
 """
 $(TYPEDSIGNATURES)
 
-Return the impedance that a dielectric layer presents to a harmonic field at one radius
-with a load at the other radius:
+Return the impedance ``Z'`` that a dielectric layer presents to a harmonic field at one radius
+with a load at the other radius, and the part ``J`` of the current or of the charge that passes to the load:
 
 ```math
-Z' = z \\frac{Z + z \\tau}{z + Z \\tau}, \\qquad
-\\tau = \\tanh\\left(n \\ln\\frac{r_\\mathrm{ex}}{r_\\mathrm{in}}\\right).
+Z' = z \\frac{Z + z \\tanh\\theta}{z + Z \\tanh\\theta}, \\qquad
+J = \\frac{z \\, \\mathrm{sech}\\, \\theta}{z + Z \\tanh\\theta}, \\qquad
+\\theta = n \\ln\\frac{r_\\mathrm{ex}}{r_\\mathrm{in}}.
 ```
 
 For the magnetic field, ``z = \\hat{z} / (2\\pi n)`` \\[Ω/m\\] is the medium's
@@ -195,15 +205,14 @@ and ``\\hat{y}`` its admittivity \\[S/m\\].
 # Arguments
 
 - `n`: positive harmonic order \\[dimensionless\\].
-- `r_in`: positive inner radius \\[m\\].
-- `r_ex`: positive outer radius \\[m\\].
+- `shape`: cross-section of the layer, with its radii in \\[m\\].
 - `z`: medium impedance \\[Ω/m\\] or potential coefficient \\[m/F\\] at order `n`.
 - `Z`: load at the opposite radius, in the same units as `z`.
 
 # Returns
 
 - Impedance or potential coefficient at the layer's opposite radius, in the same
-  units as `z`.
+  units as `z`, and the part of the current or of the charge in the load \\[dimensionless\\].
 
 # Notes
 
@@ -213,9 +222,10 @@ the load, with outer-radius derivative ``n(z^2 - Z^2)/(zr)`` at the common radiu
 ``Z + \\hat{z} \\ln(r_\\mathrm{ex}/r_\\mathrm{in})/(2\\pi)``.
 """
 function (::Union{InsulationImpedance.Formula, Shunt.Formula})(
-        n::Int, r_in::T, r_ex::T, z::Complex{T}, Z::Complex{T}) where {T <: Real}
-    τ = tanh(n * log1p((r_ex - r_in) / r_in))
-    return z * (Z + z * τ) / (z + Z * τ)
+        n::Int, shape::Tubular{T}, z::Complex{T}, Z::Complex{T}) where {T <: Real}
+    θ = n * log1p((shape.ro - shape.ri) / shape.ri)
+    τ = tanh(θ)
+    return z * (Z + z * τ) / (z + Z * τ), z * sech(θ) / (z + Z * τ)
 end
 
 # The constant of a medium at the order `n`, by which a layer transforms its load: `z` above.
@@ -283,6 +293,9 @@ Set the computation at one frequency and write the matrices inside the cables, `
 [`impedance!`](@ref) of the internal and insulation impedances and `Pin` by
 [`potential!`](@ref) of the shunt. The materials are at the temperature of the problem.
 
+The charges of a cable with metal around its members do not depend on the medium around the cable. If all the cables have such metal and
+the admittivities are lossless, `Pin` is the same at every frequency, and is computed at the first one alone.
+
 # Arguments
 
 - `state`: computation of the coaxial formulation.
@@ -296,12 +309,15 @@ Set the computation at one frequency and write the matrices inside the cables, `
 """
 function stepfrequency!(state::Computation{<:CoaxialFormulation}, f::Real,
         media::NTuple{2, Medium})
-    (; formulation, buffers) = state
+    (; formulation, buffers, input) = state
     (; internal_impedance, insulation_impedance, shunt) = formulation
+    known = !iszero(state.f) && all(hasconductor, input.data.members) &&
+            formulation.insulation_admittance isa InsulationAdmittance.Formula{:lossless} &&
+            formulation.semicon_admittance isa SemiconAdmittance.Formula{:lossless}
     state.f = f
     state.media = media
     impedance!(internal_impedance, insulation_impedance, buffers.Zin, state)
-    potential!(shunt, buffers.Pin, state)
+    known || potential!(shunt, buffers.Pin, state)
     return state
 end
 
@@ -454,8 +470,7 @@ and `metal` are the indices of the two for each conductor.
 # Errors
 
 - Throws the errors of [`validate(problem, formulation)`](@ref validate), the
-  [`CableData`](@ref) constructor, [`validate(cables, formulation)`](@ref validate) and
-  [`validate(data, formulation, problem)`](@ref validate).
+  [`CableData`](@ref) constructor and [`validate(cables, formulation)`](@ref validate).
 """
 function init(problem::LineParametersProblem, formulation::CoaxialFormulation,
         options::ComputationOptions{LCMBackend})
@@ -469,7 +484,7 @@ function init(problem::LineParametersProblem, formulation::CoaxialFormulation,
     depths = cumsum([layer.thickness for layer in Base.tail(problem.earth.layers)])
     function circle(member)
         x, y = reim(centroid(member))
-        return (; x, y, radius = last(member.tubes).r_ex,
+        return (; x, y, radius = r_ex(last(member.tubes).shape),
             earth_layer = y > 0 ? 1 : 1 + searchsortedfirst(depths, -y))
     end
     # The outermost metals of each cable: the cable, or its members where it has no metal around
@@ -487,7 +502,6 @@ function init(problem::LineParametersProblem, formulation::CoaxialFormulation,
     validate(cables, formulation)
     validate(merge(domain(problem, formulation.options), domain(input, problem)), formulation)
     buffers = initialize_buffers(formulation, problem, input)
-    validate(input, formulation, problem)
     media = [formulation.equivalent_earth(problem.earth, formulation.earth_properties, f)
              for f in problem.frequencies]
     validate(media, formulation.equivalent_earth, problem.frequencies)

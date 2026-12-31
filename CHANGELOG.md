@@ -66,8 +66,9 @@ against the analytical formulas.
   The functions that build a layer, `insulation`, `screen`, `sheath`, `bedding`, `jacket`,
   `wires` and `tape`, take the part inside the layer as their first argument, as in
   `insulation(conductor, xlpe; t = 8.0e-3)`. In a block of `@design` or `@terminal`, that part
-  is `below`. The function `cores(members; r)` takes the parts that it places, where it took one
-  part and their `names`.
+  is `below`. The function `cores(core, names; r)` takes the `names` after the part that it repeats,
+  in place of the keyword `names`, and the part can have its insulation. The function
+  `cores(members; r)` takes a list of different parts.
 - The builders of a role accept only the material classes of that role, and throw `MethodError`
   for another: a conductor for `core`, `stranded`, `wires` and `sheath`, an insulator for
   `insulation`, `bedding`, `jacket` and `filler`, a semicon or a conductor for `screen`. In
@@ -104,16 +105,25 @@ against the analytical formulas.
   relative permeability of the insulation around the conductor was changed instead, by the sum
   of the turns of all courses. The `Z` of the nine reference cables with laid wires changes by
   1.9 % to 7.6 % of its largest diagonal entry at 10 MHz, and by 0.6 % to 2.4 % at 50 Hz.
+- In the coaxial formulation, the distances between the conductors of a cable and the materials
+  between them determine the number of harmonic orders of each round conductor. In 0.1.0 the default
+  was `order = 0`, with the current and the charge of each core on its axis. The option `order` gives
+  every round conductor the same number, as in 0.1.0. For three cores in a steel pipe,
+  `three_cores_steel_pipe`, the positive-sequence inductance at 1 kHz is
+  147 nH/m, for 226 nH/m at order 0, and the positive-sequence capacitance is 250 pF/m, for
+  132 pF/m.
+- In the coaxial formulation, the current and the charge of a flat bar, a sector-shaped core or
+  another conductor whose outline is not a circle are computed on segments of that outline, where
+  other conductors lie beside it in one cable. In 0.1.0 a circle replaced the outline.
 - In the coaxial formulation, a cable without metal around its cores, such as a three-core
-  low-voltage cable, has its filler and its jacket in `Y`. The option `order` applies between
-  its cores. In 0.1.0 each core lay alone in the earth, in the air or in the fill of the pipe
-  around the cable. The positive-sequence capacitance of three cores of 2 mm radius in a PVC
-  cable of 8.8 mm radius in the earth was 686 pF/m. It is now 355 pF/m at order 10, as in the
-  FEM backend, and 251 pF/m at order 0, the default. The earth begins at the outer surface of
-  the cable, which changes `Z` at order 0 by 3e-7 of its largest entry at 50 Hz and by 8e-5 at
-  1 MHz. In the trace, `Zg` has one row for each core of such a cable and `Pg` one row for the
-  cable. Sector cores in such a cable are computed at order 0 alone, as in a cable with a screen
-  around them. Above it, an `ArgumentError` names the two cores.
+  low-voltage cable, has its filler and its jacket in `Y`. In 0.1.0 each core lay alone in the
+  earth, in the air or in the fill of the pipe around the cable. The positive-sequence capacitance
+  of three cores of 2 mm radius in a PVC cable of 8.8 mm radius in the earth was 686 pF/m. It is now
+  355 pF/m, as in the FEM backend. The earth begins at the outer surface of the cable, which changes
+  `Z` at order 0 by 3e-7 of its largest entry at 50 Hz and by 8e-5 at 1 MHz. In the trace, `Zg` has
+  one row for each core of such a cable and `Pg` one row for the cable.
+- The formula `:ametani1980` of the slot `insulation_impedance` has no option `order`. That of
+  `internal_impedance` applies to all the impedances of a cable.
 - The models of the equivalent earth, `:bottommost`, `:martins2020` and `:xue2021`, are the
   formulas of the module `Engine.EquivalentEarth`, and the slot `equivalent_earth`
   takes no other. A model built as `EarthProperties.Formula(Val(:xue2021))` is built as

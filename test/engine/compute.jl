@@ -89,7 +89,6 @@ end
     for (system, earth, formulation) in (
             (pipe.system, pipe.earth,
                 CoaxialFormulation(internal_impedance = :schelkunoff1934 => (order = 20,),
-                    insulation_impedance = :ametani1980 => (order = 20,),
                     shunt = :series => (order = 20,))),
             (system, earth, formulation)),
         nf in (11, 101)
@@ -314,16 +313,18 @@ end
         Y = similar(Z)
         # At the sample of the prescribed wave, the matrices are the slice of the scan. The
         # sample of another frequency than that of the state computes the frequency first.
+        # The scan has the potential coefficients inside the cables from its first frequency, with
+        # another last digit.
         principal = (; f, media, Γ = zero(s), κ = ())
         state(Z, Y, principal)
         @test state.f == f
-        @test Z == scan.Z[:, :, k] && Y == scan.Y[:, :, k]
+        @test Z == scan.Z[:, :, k] && isapprox(Y, scan.Y[:, :, k]; rtol = 1e-14)
         # A second sample of the frequency, with the principal roots at its Γx.
         γ² = map(medium -> medium.γ², media)
         point = (sqrt(γ²[1] - Γ^2), sqrt(γ²[2] - Γ^2))
         sample = (; f, media, Γ, κ = point)
         state(Z, Y, sample)
-        @test Z == prescribed.Z[:, :, k] && Y == prescribed.Y[:, :, k]
+        @test Z == prescribed.Z[:, :, k] && isapprox(Y, prescribed.Y[:, :, k]; rtol = 1e-14)
         @test Z != scan.Z[:, :, k]
         # At that sample, the modal matrix of a line without reductions under one earth formula
         # is the cable-internal term plus the formula's earth-return term. It equals
@@ -385,7 +386,7 @@ end
         # The matrices inside the cables are as the frequency has them, and the first sample
         # gives the first matrices again.
         state(Z, Y, principal)
-        @test Z == scan.Z[:, :, k] && Y == scan.Y[:, :, k]
+        @test Z == scan.Z[:, :, k] && isapprox(Y, scan.Y[:, :, k]; rtol = 1e-14)
         # The arguments pass through an anonymous function, where their types are concrete.
         @test only(map((c, z, y, x) -> @allocated(c(z, y, x)),
             (state,), (Z,), (Y,), (principal,))) == 0
@@ -497,6 +498,7 @@ end
         @test maximum(presented) < m_high * radius
     end
 
+    # No reference is outside the range of a default formula.
     @testset "no warning on the references with the default formulations" begin
         for (case, problem) in REFERENCES
             @test_logs compute(problem, CoaxialFormulation())

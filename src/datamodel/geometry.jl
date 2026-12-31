@@ -170,8 +170,9 @@ $(TYPEDSIGNATURES)
 Return the layer of thickness `t` \\[m\\] around the outline of `inner`. Around a circle or an
 annulus it is the annulus from the outer radius of `inner` to that radius plus `t`, at the
 placement of `inner`. Around another shape it is `PerforatedShape(parallel, [boundary(inner)])`.
-Its outer outline is the parallel of the contour of `boundary(inner)` at the distance `t`,
-and its one hole is `boundary(inner)`, whatever the holes of `inner`.
+Its outer outline is the [`parallel`](@ref) of `boundary(inner)` at the distance `t`, and its
+one hole is `boundary(inner)`, whatever the holes of `inner`. The layer around a sector whose
+sides meet has a sector as its outer outline.
 
 # Errors
 
@@ -192,9 +193,8 @@ function offset(inner::AbstractShape, t::Real)
         throw(DomainError(t, "the thickness of an offset must be nonnegative and finite"))
     T = promote_type(eltype(inner), Float64, typeof(t))
     x = eltype(inner) === T ? inner : map(Base.Fix1(convert, T), inner)
-    return PerforatedShape(
-        ArcPolygon{T}(first(parallel(Contour(boundary(x)), convert(T, t)).paths)),
-        AbstractShape{T}[boundary(x)])
+    outline = boundary(x)
+    return PerforatedShape(parallel(outline, convert(T, t)), AbstractShape{T}[outline])
 end
 
 """
@@ -219,7 +219,10 @@ struct SectorShaped{T <: Real} <: AbstractPrimitive{T}
     ro::T
     "Angular span \\[rad\\]."
     span::T
-    "Distance \\[m\\] from the center to the meeting point of the sides, zero if radial."
+    """
+    Distance \\[m\\] from the center to the meeting point of the sides, zero if radial. It is negative for the
+    [`offset`](@ref) of a sector whose sides then meet behind the center.
+    """
     apex::T
     "Radius \\[m\\] of the arc that rounds each convex corner, zero for sharp corners."
     fillet::T
@@ -291,6 +294,25 @@ function SectorShaped(
         end
     end
     return sector
+end
+
+"""
+$(TYPEDSIGNATURES)
+
+Return the outline at the distance `t` \\[m\\] outside `outline`. The parallel of a sector whose
+sides meet is a sector with the same angular span and center: its outer radius and its fillet
+are larger by ``t``, and its sides meet ``t / \\sin(\\mathrm{span} / 2)`` before those of
+`outline`, or on the other side of the center. The parallel of any other outline is that of its
+contour.
+"""
+function parallel(outline::AbstractShape{T}, t::T) where {T <: Real}
+    return ArcPolygon{T}(first(parallel(Contour(outline), t).paths))
+end
+function parallel(outline::SectorShaped{T}, t::T) where {T <: Real}
+    (; ri, ro, span, apex, fillet, at) = outline
+    iszero(nominal(ri)) ||
+        return invoke(parallel, Tuple{AbstractShape{T}, T}, outline, t)
+    return SectorShaped{T}(ri, ro + t, span, apex - t / sin(span / 2), fillet + t, at)
 end
 
 """
@@ -421,17 +443,21 @@ $(TYPEDEF)
 
 Represent a cross-section with holes: the outer cross-section without the cross-sections
 inside it, such as the fill between the wires of a course. `PerforatedShape(outer, holes)`
-constructs it in the type that `outer` and `holes` promote to.
+constructs it in the type that `outer` and `holes` promote to. The type of the holes is their
+common type: `Circular{T}` where each of them is a circle.
 
 $(TYPEDFIELDS)
 """
-struct PerforatedShape{T <: Real, O <: AbstractShape{T}} <: AbstractShape{T}
+struct PerforatedShape{T <: Real, O <: AbstractShape{T}, H <: AbstractShape{T}} <:
+       AbstractShape{T}
     "Outer cross-section."
     outer::O
     "Outlines removed from the outer one. They lie inside it, and each lies outside the others."
-    holes::Vector{AbstractShape{T}}
+    holes::Vector{H}
     function PerforatedShape{T}(outer::O, holes::AbstractVector) where {T <: Real, O}
-        return new{T, O}(outer, holes)
+        # `map` gives the vector the type of its elements.
+        typed = isempty(holes) ? AbstractShape{T}[] : map(identity, holes)
+        return new{T, O, eltype(typed)}(outer, typed)
     end
 end
 

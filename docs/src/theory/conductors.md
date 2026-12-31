@@ -33,6 +33,10 @@ and the geometric mean radius of the region. A strand on a helix is longer than 
 overlength, so the resistance of the tube includes it, as described in
 [Cable data model](../data-model.md).
 
+A solid conductor of another outline that lies beside other conductors in one cable has the impedance of
+its own cross-section. It is computed between the segments of the outline, as described in
+[Matrix formulation](matrix.md), from the Green's function of the field in the metal.
+
 The resistivity of each conductor follows from its material at the operating temperature of
 the problem by the resistivity relation, before the surface impedances are computed. The
 admittivity of the conductor is ``\hat{y} = 1/\rho(\theta) + s \varepsilon_0 \varepsilon_r``,

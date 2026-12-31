@@ -22,7 +22,13 @@ end
 # The data of a cable and of its members, each after its own members, as the rows of its
 # matrices.
 nodes(data) = [mapreduce(nodes, vcat, data.members; init = empty(data.members)); data]
-tubes(data) = mapreduce(node -> node.tubes, vcat, nodes(data))
+# The tubes of a cable without those of its members: the radii of the circle or the annulus of each, its
+# material and the helices of its current.
+function annuli(data)
+    return [(r_in = r_in(tube.shape), r_ex = r_ex(tube.shape), tube.material, tube.helices)
+            for tube in data.tubes]
+end
+tubes(data) = mapreduce(annuli, vcat, nodes(data))
 function conductors(data)
     filter(tube -> tube.material isa Material{<:Any, :conductor}, tubes(data))
 end
@@ -36,6 +42,14 @@ function axial(tube)
     return (turns = sum(last, helices; init = 0.0),
         flux = sum(N * circle.r^2 for (circle, N) in helices; init = 0.0),
         linkage = LineCableModels.DataModel.solenoid_correction(helices, helices))
+end
+
+# The circle or the annulus about the origin that a formula takes.
+function ring(r_in, r_ex)
+    T = promote_type(typeof(r_in), typeof(r_ex))
+    at = Placement{T}(zero(T), zero(T), zero(T))
+    return iszero(LineCableModels.nominal(r_in)) ? Circular{T}(r_ex, at) :
+           Tubular{T}(r_in, r_ex, at)
 end
 
 @testset "LineCableModels" begin

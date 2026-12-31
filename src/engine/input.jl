@@ -3,9 +3,9 @@
 function domain(data::CableData{T}) where {T <: Real}
     N = typeof(nominal(zero(T)))
     wall = (typemax(N), typemin(N))
-    for (; r_in, r_ex, material) in data.tubes
-        material isa CONDUCTOR && !iszero(r_in) || continue
-        t = nominal((r_ex - r_in) / (r_ex + r_in))
+    for (; shape, material) in data.tubes
+        material isa CONDUCTOR && shape isa Tubular || continue
+        t = nominal((shape.ro - shape.ri) / (shape.ro + shape.ri))
         wall = (min(first(wall), t), max(last(wall), t))
     end
     for member in data.members

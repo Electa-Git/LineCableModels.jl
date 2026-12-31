@@ -306,9 +306,10 @@ has no default formula: it accepts `()` for none, or a formula of `Modes`.
 
 The options are the reductions `bundle`, `kron` and `transposition`. A quantity of the
 computation that a formula depends on is an option of that formula. The earth formulas that
-depend on the longitudinal wavenumber have the option `Γ`. The highest harmonic order of the
-field around each member of an interior is the option `order` of the formulas that compute
-at an order.
+depend on the longitudinal wavenumber have the option `Γ`. The formulas that compute at harmonic
+orders have the option `order`, the number of orders of every circle in a cable. Its default is none,
+`()`, and `orders` then returns a number for each circle. An outline that is not a circle has
+segments, on which the option has no effect.
 
 ```julia
 CoaxialFormulation(; internal_impedance = :default, insulation_impedance = :default,
@@ -402,21 +403,21 @@ a parametric study, calls it per point, never the reverse. Its steps are fixed.
 4. `validate(presented, formulation)`: one warning for each quantity of the problem and the
    input outside the `domain` of a formula.
 5. `initialize_buffers(formulation, problem, input)`: every array once, before the loop, and
-   the `BundleReduction` and the `KronReduction` under the options of the formulation.
-6. `validate(input, formulation, problem)`: interior media at the orders of the formulas, with
-   body separation for each field whose order is above 0.
-7. `validate(media, formulation.equivalent_earth, problem.frequencies)`, with the media of
+   the `BundleReduction` and the `KronReduction` under the options of the formulation. The
+   `SurfaceCurrent` and the `BoundaryCharge` of each cable are built here, with their numbers of orders and
+   their warnings.
+6. `validate(media, formulation.equivalent_earth, problem.frequencies)`, with the media of
    every frequency: one warning if the equivalent earth has nonpositive resistivity at any
    frequency.
-8. `Computation(problem, input, formulation, buffers, options)`: the state of the computation,
+7. `Computation(problem, input, formulation, buffers, options)`: the state of the computation,
    with the destinations of its record. With modes, it also holds the tracking of the modes,
    the flags of the frequencies where they form the pair, and the arrays of the search of a
    root in its buffers.
-9. `solve!(state)`: `step!(state)` at each frequency in order, then `LineParameters` from the
+8. `solve!(state)`: `step!(state)` at each frequency in order, then `LineParameters` from the
    filled arrays, validated once, or with modes a `PropagationParameters`.
 
 `compute` of `LCMBackend` is `solve!(init(problem, formulation, options))`, and `init` runs
-the steps 1 to 8. The functions `init`, `solve!` and `step!` are those of CommonSolve.jl.
+the steps 1 to 7. The functions `init`, `solve!` and `step!` are those of CommonSolve.jl.
 
 At each frequency the step of a formulation without modes builds the sample of the prescribed
 wave, a named tuple of the frequency, the air and the equivalent earth of the frequency, the longitudinal

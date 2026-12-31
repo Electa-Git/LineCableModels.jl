@@ -1013,7 +1013,7 @@ using LineCableModels.Commons: tolerance
         end
         @test [centroid(placed.shape) for placed in regions(packed)] ≈
               [centroid(placed.shape) for placed in regions(declared)]
-        for (a, b) in zip(CableData(packed).tubes, CableData(declared).tubes)
+        for (a, b) in zip(annuli(CableData(packed)), annuli(CableData(declared)))
             @test all(a[k] ≈ b[k] for k in (:r_in, :r_ex))
             @test collect(axial(a)) ≈ collect(axial(b))
             @test a.material.electric.ρ ≈ b.material.electric.ρ &&
@@ -1347,16 +1347,15 @@ using LineCableModels.Commons: tolerance
             Solid(:binder, offset(layer, 0.2e-3), polymer))
         placed = regions(CableData(rod))
         @test [region.tag for region in placed] ==
-              [:core, :insulation, :core, :insulation, :core, :insulation, :rod, :fill,
-            :binder]
+              [:core, :insulation, :core, :insulation, :core, :insulation, :fill, :binder]
         @test [region.shape for region in placed[1:2:5]] ==
               [Circular(0.5e-3, at) for at in places]
-        # The fill of the layer around the rod has the outline of the layer, the circle of
+        # The rod is a part of the filler, one region out to the outline of the layer, the circle of
         # 4 mm.
-        @test placed[8].tag == :fill && placed[8].material == air
-        @test boundary(placed[8].shape) == Circular(1.0e-3 + 3.0e-3)
-        @test placed[8].shape == regions(rod)[8].shape
-        @test placed[9] ==
+        @test placed[7].tag == :fill
+        @test boundary(placed[7].shape) == Circular(1.0e-3 + 3.0e-3)
+        @test area(placed[7].shape) ≈ π * (4.0e-3^2 - 3 * 0.75e-3^2) rtol = 1e-12
+        @test placed[8] ==
               Solid(:binder, Tubular(1.0e-3 + 3.0e-3, 1.0e-3 + 3.0e-3 + 0.2e-3), polymer)
     end
 
@@ -1381,7 +1380,7 @@ using LineCableModels.Commons: tolerance
         @test area(last(placed).shape) ≈ π * (6.5e-3^2 - 3 * 1.5e-3^2) rtol = 1e-12
         # The cable has no conductor around its cores. Each core is a member about its axis.
         @test length.(data.members) == [1, 1, 1]
-        @test isempty(conductors(data) ∩ data.tubes)
+        @test isempty(conductors(data) ∩ annuli(data))
         @test centroid.(data.members) == [at(0) for at in places]
     end
 
@@ -1514,7 +1513,7 @@ using LineCableModels.Commons: tolerance
         # core: the tubes of the two cables are equal.
         drawn = LineCableModels.DataModel.ArcPolygon(
             only(LineCableModels.BaseGeometry.Contour(sector).paths))
-        @test cable(drawn).tubes == cable(sector).tubes
+        @test annuli(cable(drawn)) == annuli(cable(sector))
         @test cable(drawn).members == cable(sector).members
         # The sector under a screen and a jacket. The screen is one region or a group of
         # layers of one thickness in all. The sector is given by its dimensions or by its
@@ -1546,8 +1545,8 @@ using LineCableModels.Commons: tolerance
         for shape in (sector, drawn), at in (origin, Placement(0.3, -1.0, 0.7)),
             thicknesses in ((0.3e-3,), (0.15e-3, 0.15e-3), (0.05e-3, 0.1e-3, 0.15e-3))
             data = screened(shape, thicknesses, at)
-            @test length(data.tubes) == length(whole.tubes) == 4
-            for (a, b) in zip(data.tubes, whole.tubes)
+            @test length(annuli(data)) == length(annuli(whole)) == 4
+            for (a, b) in zip(annuli(data), annuli(whole))
                 @test a.r_in ≈ b.r_in rtol = 1e-13
                 @test a.r_ex ≈ b.r_ex rtol = 1e-13
                 @test a.material.electric.ρ ≈ b.material.electric.ρ rtol = 1e-13

@@ -17,8 +17,8 @@ using ..Commons: nominal, tolerance
 import AbstractTrees: children, printnode
 using AbstractTrees: PostOrderDFS, PreOrderDFS, print_tree
 import ..BaseGeometry: Contour, area, perimeter, centroid, support, distance, far,
-                       dimension, draw, istangent, gmd
-using ..BaseGeometry: Placement, Segment, Arc, EllipticArc, Curve, parallel, direction,
+                       dimension, draw, istangent, gmd, parallel
+using ..BaseGeometry: Placement, Segment, Arc, EllipticArc, Curve, direction,
                       apsides, power_diagram, clip, meets, LogEnergyIntegral
 
 export AbstractShape, AbstractPrimitive, Circular, Tubular, Rectangular, SectorShaped,
@@ -29,6 +29,7 @@ export PerforatedShape, ArcPolygon, PackedShape
 export AbstractCablePart, Solid, Group, Stranded, Enclosure, Terminal, PowerDiagram
 export CableDesign, CableSystem, CableData, regions, terminals
 public gmr, CONDUCTOR, equivalent_circuit, equivalent_material, equivalent_tubular,
+       segments,
        solenoid_correction, magnetic, hasconductor
 export @design, @terminal, @at, @system, @duct, @trefoil, @flat
 export solid, shell, core, filler, insulation, screen, sheath, bedding, jacket, stranded,

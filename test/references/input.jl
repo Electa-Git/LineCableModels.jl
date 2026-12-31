@@ -653,7 +653,7 @@
                 rtol = 0, atol = 1.0e-12 * maximum(abs, target)))
         end
         @test cable == record.cable
-        @test [findall(tube -> tube.material isa Material{Float64, :conductor}, node.tubes)
+        @test [findall(tube -> tube.material isa Material{Float64, :conductor}, annuli(node))
                for (node, _) in placed] == record.places
         @test [length(node.members) for (node, _) in placed] == record.members
         @test [row.earth_layer for row in cables] == record.earth_layer

@@ -118,8 +118,13 @@ select(default, value) = convert(typeof(default), value)
 
 # An option declared with its range takes its default unless the caller supplies a value.
 select(option::O, ::O) where {O <: NamedTuple{(:default, :range)}} = option.default
+# The value has the type of the range.
 function select(option::NamedTuple{(:default, :range)}, value::Number)
-    select(option.default, value)
+    return convert(eltype(option.range), value)
+end
+# An option without a default takes none too.
+function select(option::NamedTuple{(:default, :range), <:Tuple{Tuple{}, Any}}, ::Tuple{})
+    option.default
 end
 
 # An option whose default is none takes one finite value as a complex number.
@@ -133,7 +138,8 @@ $(TYPEDSIGNATURES)
 
 Merge supplied options into their defaults, then convert each value through
 [`select`](@ref). An option is declared by its default, or by its default and the range that
-contains its values, `(default = 0, range = 0:typemax(Int))`.
+contains its values, `(default = 0, range = 0:typemax(Int))`. The default is none, `()`, where the
+computation determines the value that the caller does not give.
 
 # Arguments
 
@@ -157,7 +163,8 @@ function select(declared::NamedTuple, supplied::NamedTuple)
     merged = merge(declared, supplied)
     values = map(select, Tuple(declared), Tuple(merged))
     map(keys(declared), Tuple(declared), values) do key, option, value
-        option isa NamedTuple{(:default, :range)} && !(value in option.range) &&
+        option isa NamedTuple{(:default, :range)} && value !== option.default &&
+            !(value in option.range) &&
             throw(DomainError(value, "the option $key must be in $(option.range)"))
     end
     return NamedTuple{keys(declared)}(values)
