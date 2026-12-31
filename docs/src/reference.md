@@ -6,7 +6,8 @@ CurrentModule = LineCableModels
 
 The public names of the package are listed below, module by module. The formula families of the
 engine, the reductions, the scan and the functions that the families extend are documented on
-the [theory pages](theory/contents.md).
+the [theory pages](theory/contents.md). The line models are documented in
+[Line models](theory/line-models.md).
 
 ## LineCableModels
 

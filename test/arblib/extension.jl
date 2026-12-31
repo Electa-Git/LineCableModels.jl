@@ -45,6 +45,26 @@ using SpecialFunctions: besselix, besselkx, besseljx, besselk
         end
     end
 
+    # The circuit is computed by a series and cascades. For a transposed line, that of each
+    # sequence is given by hyperbolic functions.
+    @testset "the circuits in BigFloat" begin
+        (; system) = Dict(REFERENCES)["overhead_bare_wires"]
+        problem = LineParametersProblem(
+            system, homogeneous(rho = big(100.0)); frequencies = [50.0, 1.6e5])
+        line = compute(problem, CoaxialFormulation(transposition = true))
+        circuit = fortescue(ExactPi([Section(line, ℓ) for ℓ in (4.0e4, 6.0e4)]))
+        @test circuit isa ExactPi{BigFloat}
+        for (row, side) in ((1, 1), (2, -1))
+            z = line.Z[1, 1, :] + side * line.Z[1, 2, :]
+            y = line.Y[1, 1, :] + side * line.Y[1, 2, :]
+            zc, x = sqrt.(z ./ y), sqrt.(z .* y) .* 100000
+            for side in (:first, :last)
+                @test circuit.Yseries[side][row, row, :] ≈ 1 ./ (zc .* sinh.(x)) rtol = 1.0e-65
+                @test circuit.Yshunt[side][row, row, :] ≈ tanh.(x ./ 2) ./ zc rtol = 1.0e-65
+            end
+        end
+    end
+
     # A cable with one number in BigFloat was refused where its parts touch. The tolerance of a
     # contact followed the number type, and was 1e-40 m for a wire. The Float64 numbers 1.5e-3 and
     # 4.5e-3 of a wire and its container are 1e-19 m off a ratio of three.

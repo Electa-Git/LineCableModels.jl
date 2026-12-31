@@ -48,6 +48,9 @@ using .Engine: ε₀, μ₀, AbstractFormula, admittivity, domain,
                transposition!,
                SommerfeldIntegral, integrate, Λ,
                @formulation, @air, @earth, @mixed
+using .Engine.LineModels: Section, bothends, singlepoint, crossbonded, transposed, PiModel,
+                          ExactPi, NominalPi, fortescue, impedance, admittance, resistance,
+                          reactance, conductance, susceptance
 using PrecompileTools: @setup_workload, @compile_workload
 
 export Material, material, EarthLayer, EarthModel, homogeneous,
@@ -70,11 +73,14 @@ public Commons, Materials, Earth, DataModel, validate, resolve, Electric, Therma
 public istangent
 export compute, LineParametersProblem, CoaxialFormulation, FEM, LineParameters,
        PropagationParameters, alpha, beta, velocity
+export Section, bothends, singlepoint, crossbonded, transposed, ExactPi, NominalPi,
+       fortescue,
+       impedance, admittance, resistance, reactance, conductance, susceptance
 export @formulation, @air, @earth, @mixed
 public Engine, BaseGeometry, defaults, select, AbstractFormulation, AbstractBackend,
        FormulationOptions,
        ComputationOptions
-public ε₀, μ₀, LCMBackend, GmshBackend, backend, meshreport
+public ε₀, μ₀, LCMBackend, GmshBackend, backend, meshreport, PiModel
 public AbstractFormula
 public admittivity, domain, impedance!, potential!, evaluate!,
        initialize_buffers, BundleReduction, KronReduction, factorize!, transposition!,

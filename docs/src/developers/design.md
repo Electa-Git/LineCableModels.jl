@@ -59,7 +59,7 @@ The package is six modules in one load order, and six extensions.
 | `Earth` | `EarthLayer`, `EarthModel`, `homogeneous`: the air and the earth as a stack of layers. |
 | `BaseGeometry` | the plane geometry of the placement, the segments, arcs and elliptic arcs, the contour and every method on them, and the verb `draw`, which draws each curve of a contour on a canvas |
 | `DataModel` | the cross-sections with their contours, the parts of a cable, the cable design, the cable system, the equivalent of a cable in `CableData` and the builders of the surface syntax |
-| `Engine` | the problem, the formulations, the backends, the formula families, `Medium`, the air or the equivalent earth at a frequency, the numerical input, the buffers, the loop, the reductions, the spectral tools and the result |
+| `Engine` | the problem, the formulations, the backends, the formula families, `Medium`, the air or the equivalent earth at a frequency, the numerical input, the buffers, the loop, the reductions, the spectral tools, the result and the line models |
 | `LineCableModelsGmshExt` | the finite-element backend, with its model, geometry, meshes, run and result |
 | `LineCableModelsMeasurementsExt` | the propagation of input uncertainty: methods only |
 | `LineCableModelsForwardDiffExt` | the derivatives with respect to the inputs: methods only |
@@ -523,6 +523,34 @@ of the line, at the frequencies of its `parameters`. Its own trace contains the 
 loop by mode and frequency, under the option `trace`. `alpha`, `beta` and `velocity` return
 the attenuation, the phase constant and the velocity of the modes.
 
+### Line models
+
+The child module `LineModels` derives the models of a line between its two ends. A `LineParameters`
+contains what is the same at each cross-section of a line. The length, the connections at the joints
+and the conditions at the ends belong to the line model.
+
+A route is a vector of `Section`, and each section contains a `LineParameters`, a length and one node
+per conductor at each of its two ends. Conductors with the same node at a joint are connected, and the
+node 0 is the earth. `bothends`, `singlepoint`, `crossbonded` and `transposed` return routes. Each has
+a method for a line with its lengths and one for a route, by which the connections of two terminals are
+combined.
+
+A model is one type. `PiModel{K, T}` is the π circuit, with the aliases `ExactPi` and `NominalPi` for
+the two kinds `K`. The kind is in the type, and the type of the model is inferred from the types of
+the arguments. `circuit` has the equations of each kind for one section, and `cascade` connects the
+sections. The current into an end for equal voltages at the two ends is computed beside the nodal
+admittances, because their difference loses the conductance of the insulation on a short line. The
+circuit of equal sections is computed once per frequency.
+
+The model stores its admittances, because the inverse of its series impedance loses the modes of low
+attenuation on a long line. The series admittance is stored for each end. Between conductors the two are
+transposes of each other, and between sequences they are not. `impedance`, `resistance` and `reactance`
+compute the series elements when they are called, and `admittance`, `conductance` and `susceptance`
+return the shunt elements. Each returns the matrices of the `first` and of the `last` end.
+
+`fortescue` transforms a `PiModel` to the symmetrical components of its circuits. It is a change of
+coordinates of the rows, and the result is a `PiModel` with full matrices.
+
 ### Numbers
 
 The type of a `Measurement` input is preserved through the data model and the engine. So is
@@ -531,8 +559,9 @@ mathematical constant in the number type `T` of the problem, as `2T(π)`, `sqrt(
 `2 // 3`, because Julia rounds `2π`, `sqrt(3)` and `2 / 3` to `Float64`. `ε₀` and `μ₀` have their
 `Float64` values in every number type. A decision on the geometry, such as whether two parts
 touch, is made within `tolerance`, which has its `Float64` value in every number type. The modes
-are computed in `Float64` alone, because `EigenWs` of FastLapackInterface has methods for the
-types of LAPACK only.
+of a formulation are computed in `Float64` alone, because `EigenWs` of FastLapackInterface has
+methods for the types of LAPACK only. `fortescue` and the line models have no eigenvalue
+computation and are computed in every number type.
 
 ## Extensions
 

@@ -25,6 +25,20 @@ against the analytical formulas.
   fill around a sector core.
 - A problem in `BigFloat` is computed by the coaxial formulation once Arblib is loaded, in the
   precision of `setprecision`. In 0.1.0 it threw a `MethodError`.
+- `ExactPi(line; line_length)` and `NominalPi(line; line_length)` give the exact and the nominal π
+  circuit of a line at each frequency, by the admittances `Yseries` and `Yshunt` in S. The length is
+  that of the line by default. `impedance`, `resistance` and `reactance` return the series elements of the
+  circuit in Ω, and `admittance`, `conductance` and `susceptance` the shunt elements in S. Each has a
+  matrix for the `first` and for the `last` end, as in `impedance(circuit).first[2, 2, :]`.
+- `ExactPi(route)` and `NominalPi(route)` give the circuit of a route of sections with unlike line
+  parameters, lengths and connections. `bothends(line, 12e3, :sheath)` grounds the sheaths at the two
+  ends, `singlepoint` at one end, and `crossbonded(line, (500, 500, 500), :sheath)` exchanges them at
+  the joints. `transposed` exchanges the phases. A `Section` contains the node of each conductor at
+  its two ends, for any other connection.
+- `fortescue(circuit)` transforms a π circuit of any number of phases to its symmetrical components.
+  For three phases they are the zero, the positive and the negative sequence.
+  `fortescue(circuit, [[1, 2, 3], [4, 5, 6]])` transforms two circuits of three phases. The result
+  contains the couplings between the sequences.
 - `meshreport(path)` counts the elements of a mesh that a run of the FEM backend kept, and gives
   their quality.
 

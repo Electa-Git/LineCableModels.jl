@@ -163,6 +163,24 @@ const REFERENCES = let
     cases
 end
 
+# Three single-core cables in a flat formation 1 m deep, of 18/30 kV and 630 mm². The sheaths
+# are grounded, or retained as the conductors 4 to 6.
+function flat_problem(; frequencies, line_length = 1.0e4, grounded = true)
+    aluminium = Material(:conductor, 2.8264e-8, 1.0, 1.0, 20.0, 0.00403)
+    copper = Material(:conductor, 1.7241e-8, 1.0, 1.0, 20.0, 0.00393)
+    polymer = Material(:insulator, 1.0e14, 2.3)
+    conductor = Terminal(:core, core(aluminium; r = 14.16e-3))
+    main = insulation(conductor, polymer; t = 9.6e-3)
+    shield = Terminal(:sheath, sheath(main, copper; t = 0.3e-3))
+    design = build(CableDesign, "single_core", conductor, main, shield,
+        jacket(shield, polymer; t = 2.5e-3))
+    system = build(
+        CableSystem, fill(design, 3), [Placement(x, -1.0) for x in (-0.2, 0.0, 0.2)];
+        connections = [[:core => k, :sheath => grounded ? 0 : k + 3] for k in 1:3],
+        id = "flat", line_length)
+    return LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0); frequencies)
+end
+
 # The numerical input of a problem in the computation of the coaxial formulation. It contains
 # the data of the system, the circle of each cable and the cable of each conductor.
 function coaxial_input(problem::LineParametersProblem)

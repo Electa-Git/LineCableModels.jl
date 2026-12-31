@@ -77,6 +77,28 @@ end
     end
 end
 
+# The circuit of the sequences of the overhead line, of phase radius, earth-wire radius, earth
+# resistivity and length of the first section p.
+@testset "the circuit of the sequences has the derivatives of its inputs" begin
+    function elements(p)
+        line = compute(overhead_problem(p[1:3]), CoaxialFormulation())
+        circuit = fortescue(ExactPi([Section(line, ℓ) for ℓ in (p[4], 5.0e4)]))
+        return reduce(vcat,
+            [M[i, i, :]
+             for M in (resistance(circuit).first, reactance(circuit).last,
+                susceptance(circuit).last)
+             for i in 1:3])
+    end
+    p0 = [12.0e-3, 5.0e-3, 100.0, 1.0e5]
+    J = ForwardDiff.jacobian(elements, p0)
+    for i in 1:4, rows in (1:6, 7:9)
+
+        h = [k == i ? 1.0e-4 * p0[k] : 0.0 for k in 1:4]
+        central = (elements(p0 + h) - elements(p0 - h))[rows] / 2h[i]
+        @test norm(J[rows, i] - central) <= 1.0e-6 * norm(central)
+    end
+end
+
 # The trefoil over a layered earth whose upper resistivity is p, at 1 MHz, where the
 # equivalent resistivity of :xue2021 is negative.
 function layered_problem(p)

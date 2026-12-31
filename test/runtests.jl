@@ -95,6 +95,8 @@ end
         include("engine/eigentracking.jl")
         include("engine/interior.jl")
         include("engine/result.jl")
+        include("engine/fortescue.jl")
+        include("engine/linemodels.jl")
         include("measurements/extension.jl")
         include("measurements/propagation.jl")
         include("forwarddiff/extension.jl")

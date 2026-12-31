@@ -67,4 +67,10 @@ Engine.roots!	2	1
 Engine.Γx	10	6
 Engine.Λ	5	1
 LineCableModels.stored	4	1
+LineModels.bothends	2	2
+LineModels.circuit	2	2
+LineModels.crossbonded	3	3
+LineModels.fortescue	2	2
+LineModels.singlepoint	2	2
+LineModels.transposed	3	3
 Materials.resistivity	2	2
