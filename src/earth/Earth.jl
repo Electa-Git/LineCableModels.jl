@@ -61,17 +61,6 @@ function EarthLayer(; electric, thermal = (;), thickness::Real = Inf)
     return layer
 end
 
-"""
-$(TYPEDSIGNATURES)
-
-Construct one layer from the keywords `rho`, `eps_r` and `mu_r` of [`Electric`](@ref) by
-position, and its thickness \\[m\\].
-"""
-function EarthLayer(rho::Real, eps_r::Real, mu_r::Real, thickness::Real = Inf)
-    # To be removed, as are the keywords `rho`, `eps_r` and `mu_r` of `homogeneous`.
-    return EarthLayer(; electric = (; rho, eps_r, mu_r), thickness)
-end
-
 Base.eltype(::EarthLayer{T}) where {T} = T
 
 function Base.convert(::Type{EarthLayer{T}}, layer::EarthLayer) where {T <: Real}
@@ -182,9 +171,7 @@ Build the [`EarthModel`](@ref) of semi-infinite air, of relative permittivity an
 
 # Keywords
 
-- `electric`: electrical properties of the earth, as in [`EarthLayer`](@ref). The keywords
-  `rho`, `eps_r` and `mu_r` of [`Electric`](@ref) can also be given alone in its place, as in
-  `homogeneous(rho = 100, eps_r = 10)`.
+- `electric`: electrical properties of the earth, as in [`EarthLayer`](@ref).
 - `thermal`: thermal properties of the earth, as in [`EarthLayer`](@ref). Default: `(;)`.
 
 # Returns
@@ -192,11 +179,9 @@ Build the [`EarthModel`](@ref) of semi-infinite air, of relative permittivity an
 - An `EarthModel{T, 2}`, where `T` is the type that the earth's properties promote to with
   `Float64`.
 """
-function homogeneous(; electric = nothing, thermal = (;), properties...)
-    earth = electric === nothing ?
-            EarthLayer(; electric = values(properties), thermal) :
-            EarthLayer(; electric, thermal, properties...)
-    return EarthModel((EarthLayer(; electric = (; rho = Inf)), earth))
+function homogeneous(; electric, thermal = (;))
+    return EarthModel((
+        EarthLayer(; electric = (; rho = Inf)), EarthLayer(; electric, thermal)))
 end
 
 end

@@ -27,20 +27,6 @@
         @test_throws MethodError resistivity(copper)
     end
 
-    @testset "the positional call and `material` build the material of the two records" begin
-        expected = Material(:insulator;
-            electric = (;
-                rho = 1.0e14, eps_r = 2.3, T0 = 25, alpha = 1.0e-4, tan_delta = 4.0e-4),
-            thermal = (; rho = 3.5, sigma = 0.4))
-        @test Material(:insulator, 1.0e14, 2.3, 1, 25, 1.0e-4;
-            rho_thermal = 3.5, tan_delta = 4.0e-4, sigma_solar = 0.4) === expected
-        @test material(kind = :insulator, rho = 1.0e14, eps_r = 2.3, T0 = 25,
-            alpha = 1.0e-4, rho_thermal = 3.5, tan_delta = 4.0e-4, sigma_solar = 0.4) ===
-              expected
-        @test Material(:insulator, Inf, 2.3) ===
-              Material(:insulator; electric = (; rho = Inf, eps_r = 2.3))
-    end
-
     @testset "a thermal property that is not given is nothing" begin
         @test heat_capacity(copper.thermal) === nothing
         bare = Material(:conductor; electric = (; rho = 1.72e-8))

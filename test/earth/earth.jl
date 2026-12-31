@@ -11,14 +11,6 @@
               air
     end
 
-    @testset "the properties by position or alone build the layer of the two records" begin
-        electric = (; rho = 100, eps_r = 10, mu_r = 2)
-        @test EarthLayer(100, 10, 2, 5) === EarthLayer(; electric, thickness = 5)
-        @test EarthLayer(100, 10, 2) === EarthLayer(; electric)
-        @test homogeneous(; electric...) === homogeneous(; electric)
-        @test_throws MethodError homogeneous(; electric, mu_r = 2)
-    end
-
     @testset "a layered earth is a stack from the air to a semi-infinite layer" begin
         air = EarthLayer(electric = (; rho = Inf))
         upper = EarthLayer(electric = (; rho = 100, eps_r = 10), thickness = 5.0)

@@ -66,11 +66,7 @@ relation = CoaxialFormulation().resistivity
     resistivity(relation, copper.electric, 90)) # [Ω·m], [K·m/W], [Ω·m]
 ```
 
-The record of a material can be given to another, as in `thermal = copper.thermal`. The
-constructor `Material(kind, rho, eps_r, mu_r, T0, alpha)` takes the electrical properties by
-position after the class, whereas [`material`](@ref) takes them as keywords. Both have the
-defaults of the table and the keywords `tan_delta`, `rho_thermal` and `sigma_solar`. The last
-two are `rho` and `sigma` of the thermal properties.
+The record of a material can be given to another, as in `thermal = copper.thermal`.
 
 ## Shapes
 
@@ -528,9 +524,8 @@ layer = last(soil.layers)
 (resistivity(layer.electric), resistivity(layer.thermal), layer.thickness) # [Ω·m], [K·m/W], [m]
 ```
 
-The macro [`@layers`](@ref) builds a model from the layers of its block, from the top down. The
-calls `EarthLayer(rho, eps_r, mu_r, thickness)` and `homogeneous(; rho, eps_r, mu_r)` take the
-electrical properties alone. In the first one, a layer without `thickness` is semi-infinite.
+The macro [`@layers`](@ref) builds a model from the layers of its block, from the top down. A
+layer without `thickness` is semi-infinite.
 
 The computation of the line parameters reads the electrical resistivity, the relative
 permittivity and the relative permeability of a layer, and none of its other properties. The

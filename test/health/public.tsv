@@ -295,7 +295,6 @@ LineCableModels.integrate
 LineCableModels.istangent
 LineCableModels.jacket
 LineCableModels.loss_tangent
-LineCableModels.material
 LineCableModels.meshreport
 LineCableModels.nominal
 LineCableModels.offset
@@ -362,7 +361,6 @@ Materials.emissivity
 Materials.expansion
 Materials.heat_capacity
 Materials.loss_tangent
-Materials.material
 Materials.permeability
 Materials.permittivity
 Materials.reference_temperature

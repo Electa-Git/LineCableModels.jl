@@ -69,8 +69,6 @@ arguments	12	CoaxialFormulation	src/engine/formulation.jl
 arguments	12	CoaxialFormulation	src/engine/formulation.jl
 arguments	10	stranded	src/datamodel/builders.jl
 arguments	9	Formula	src/engine/internalimpedance/InternalImpedance.jl
-arguments	9	Material	src/materials/Materials.jl
-arguments	9	material	src/materials/Materials.jl
 arguments	8	rope	src/datamodel/builders.jl
 arguments	8	tape	src/datamodel/builders.jl
 arguments	8	earth_return	src/engine/assembly.jl
