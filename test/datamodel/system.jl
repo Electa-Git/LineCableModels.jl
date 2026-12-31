@@ -1,9 +1,9 @@
 using LineCableModels.DataModel: SectorShaped
 
 @testset "DataModel systems" begin
-    copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
-    polymer = Material(:insulator, 1.0e14, 2.3)
-    air = material(kind = :insulator, rho = Inf)
+    copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
+    polymer = Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.3))
+    air = Material(:insulator; electric = (; rho = Inf))
     metal = Terminal(:core, Solid(:core_metal, Circular(0.0425), copper))
     bare = build(CableDesign, "bare_wire", metal)
     wire = build(CableDesign, "insulated_wire", metal,
@@ -23,8 +23,8 @@ using LineCableModels.DataModel: SectorShaped
     end
 
     @testset "a sector cable beside a cable of another number type" begin
-        aluminum = Material(:conductor, 2.8264e-8, 1, 1, 20, 0.00429)
-        pvc = Material(:insulator, Inf, 8.0)
+        aluminum = Material(:conductor; electric = (; rho = 2.8264e-8, alpha = 0.00429))
+        pvc = Material(:insulator; electric = (; rho = Inf, eps_r = 8.0))
         sector = SectorShaped(0, 10.24e-3, deg2rad(119.0), 1.1e-3 / sind(60), 1.02e-3,
             Placement(0, 0))
         single = build(CableDesign, "insulated_sector",
@@ -44,8 +44,9 @@ using LineCableModels.DataModel: SectorShaped
     end
 
     @testset "the coaxial cables of the references" begin
-        semicon = Material(:semicon, 1000.0, 1000.0)
-        steel = Material(:conductor, 1.7475e-7, 1.0, 36.6326, 20.0, 0.0045)
+        semicon = Material(:semicon; electric = (; rho = 1000.0, eps_r = 1000.0))
+        steel = Material(:conductor;
+            electric = (; rho = 1.7475e-7, mu_r = 36.6326, alpha = 0.0045))
         for strand in (Circular(1.5e-3), Rectangular(3.0e-3, 3.0e-3))
             courses = [helical.(
                            repeat(Solid(Symbol(:core_strands_, k), strand, copper),

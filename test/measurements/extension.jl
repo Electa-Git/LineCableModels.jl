@@ -13,7 +13,7 @@ using SpecialFunctions: besselix, besselkx, besseljx, besselk
     # The wires had two number types, that of the lay and that of the bare wire. The strand was
     # refused with the message that its wires are not round.
     @testset "a pressed strand takes a lay ratio with an uncertainty" begin
-        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
+        copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
         q, a = 12.0 ± 0.5, 1.5e-3
         core = Terminal(:core,
             stranded(copper; shape = Circular(a), n = (1, 6), lay = LayRatio(q),
@@ -26,7 +26,7 @@ using SpecialFunctions: besselix, besselkx, besseljx, besselk
     end
 
     @testset "two dielectrics of equal and independent permittivities stay two" begin
-        layer() = Material(:insulator, 1.0e14, 2.3 ± 0.1)
+        layer() = Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.3 ± 0.1))
         medium = layer()
         spread(media) = Measurements.uncertainty(
             LineCableModels.DataModel.equivalent_material(media, [0.5, 0.5]).electric.εᵣ)
@@ -36,8 +36,8 @@ using SpecialFunctions: besselix, besselkx, besseljx, besselk
     end
 
     @testset "two strips of equal and independent widths have independent radii" begin
-        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
-        air = Material(:insulator, Inf)
+        copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
+        air = Material(:insulator; electric = (; rho = Inf))
         strip(x, w) = Solid(:strip, Rectangular(w, 1.0e-3, Placement(x, 0.0)), copper)
         function spread(a, b)
             pair = Stranded(:fill, Circular(5.0e-3), air, [
@@ -65,8 +65,8 @@ using SpecialFunctions: besselix, besselkx, besseljx, besselk
         @test Measurements.uncertainty(area(layer)) > 0
     end
 
-    let copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393),
-        air = Material(:insulator, 1.0e14, 1, 1, 20, 0), δ = 0.0 ± 1.0e-6
+    let copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393)),
+        air = Material(:insulator; electric = (; rho = 1.0e14)), δ = 0.0 ± 1.0e-6
 
         function wired(fill, wire)
             return Terminal(:core,
@@ -129,20 +129,22 @@ using SpecialFunctions: besselix, besselkx, besseljx, besselk
         end
     end
 
-    copper = Material(:conductor, 1.7241e-8 ± 1.7241e-10, 1, 1, 20, 0.00393)
+    copper = Material(:conductor;
+        electric = (; rho = 1.7241e-8 ± 1.7241e-10, alpha = 0.00393))
     design = build(CableDesign, "bare_wire",
         Terminal(:core, Solid(:core_metal, Circular(0.0425), copper)))
     @test eltype(design) === Measurement{Float64}
 
     reference = last(first(REFERENCES))
-    copper = Material(:conductor, 1.7241e-8, 1, 0.999994, 20, 0.00393)
+    copper = Material(:conductor;
+        electric = (; rho = 1.7241e-8, mu_r = 0.999994, alpha = 0.00393))
     wire = build(CableDesign, "bare_wire",
         Terminal(:core, Solid(:core_metal, Circular(0.0425 ± 1e-4), copper)))
     system = build(CableSystem, [wire, wire],
         [Placement(0.0, -1.0), Placement(1.0, -1.0)];
         connections = [[:core => 1], [:core => 2]], id = "two_bare_wires", line_length = 1.0)
     frequencies = reference.frequencies[1:2]
-    problem = LineParametersProblem(system, homogeneous(rho = 0.1 ± 0.01); frequencies)
+    problem = LineParametersProblem(system, homogeneous(electric = (; rho = 0.1 ± 0.01)); frequencies)
     deterministic = LineParametersProblem(reference.system, reference.earth; frequencies)
     mapped = map(x -> Float64(nominal(x)), problem)
     @test mapped isa LineParametersProblem{Float64}
@@ -152,16 +154,19 @@ using SpecialFunctions: besselix, besselkx, besseljx, besselk
     @test mapped.system == deterministic.system
 
     reference = last(REFERENCES[2])
-    problem = LineParametersProblem(reference.system, homogeneous(rho = 0.1 ± 0.01);
+    problem = LineParametersProblem(
+        reference.system, homogeneous(electric = (; rho = 0.1 ± 0.01));
         frequencies = reference.frequencies[1:50:end])
     result = @inferred compute(problem, CoaxialFormulation())
     @test result isa LineParameters{Measurement{Float64}}
 
     layered = LineParametersProblem(reference.system,
         EarthModel((
-            EarthLayer(measurement(Inf), 1.0, 1.0), EarthLayer(50.0 ± 1.0, 4.0, 1.0, 1.0),
-            EarthLayer(2000.0 ± 0.0, 30.0, 1.0, 20.0), EarthLayer(10.0 ± 0.0, 60.0, 1.0, 3.0),
-            EarthLayer(300.0 ± 0.0, 8.0, 1.0))); frequencies = [1.0e6])
+            EarthLayer(electric = (; rho = measurement(Inf))), EarthLayer(
+                electric = (; rho = 50.0 ± 1.0, eps_r = 4.0), thickness = 1.0),
+            EarthLayer(electric = (; rho = 2000.0 ± 0.0, eps_r = 30.0), thickness = 20.0), EarthLayer(
+                electric = (; rho = 10.0 ± 0.0, eps_r = 60.0), thickness = 3.0),
+            EarthLayer(electric = (; rho = 300.0 ± 0.0, eps_r = 8.0)))); frequencies = [1.0e6])
     result = @test_logs (:warn, r"the equivalent earth of :xue2021") compute(
         layered, CoaxialFormulation(equivalent_earth = :xue2021))
     @test result isa LineParameters{Measurement{Float64}}

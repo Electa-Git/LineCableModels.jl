@@ -85,8 +85,8 @@ longitudinal wavenumber Γ of the fields along the line, in 1/m. The prescribed 
 their option `Γ`. A number is used as the wavenumber at every frequency, as in
 `earth_impedance = :martins2026 => (Γ = 1e-3im,)` with the same formula in `earth_admittance`.
 For a medium, written as an [`EarthLayer`](@ref), the wavenumber is its propagation constant at
-each frequency, with its loss tangent. `Γ = EarthLayer(Inf, 1.0, 1.0)` is the wavenumber of the
-air, `jω/c`.
+each frequency, with its loss tangent. `Γ = EarthLayer(electric = (; rho = Inf))` is the
+wavenumber of the air, `jω/c`.
 
 The same wavenumber is prescribed for the earth formulas of one formulation. Where none is
 prescribed, the computation uses `Γ = 0`. With a formula in the slot `modes`, the computation
@@ -153,8 +153,9 @@ selected in the slot `earth_properties` and the homogeneous equivalent earth mod
 air lies over a layer 5 m thick and a semi-infinite layer:
 
 ```@example computing
-earth = EarthModel((EarthLayer(Inf, 1.0, 1.0), EarthLayer(100.0, 10.0, 1.0, 5.0),
-    EarthLayer(1000.0, 10.0, 1.0)))
+earth = EarthModel((EarthLayer(electric = (; rho = Inf)),
+    EarthLayer(electric = (; rho = 100.0, eps_r = 10.0), thickness = 5.0),
+    EarthLayer(electric = (; rho = 1000.0, eps_r = 10.0))))
 layered = CoaxialFormulation(earth_properties = :alipio2014,
     equivalent_earth = :martins2020)
 nothing # hide
@@ -348,12 +349,14 @@ of `setprecision`, 256 bits by default:
 
 ```@example computing
 using Arblib
-copper = Material(:conductor, 1.7241e-8, 1.0, 1.0, 20.0, 0.00393) # [Ω·m], [°C], [1/°C]
+copper = Material(:conductor;
+    electric = (; rho = 1.7241e-8, alpha = 0.00393)) # [Ω·m], [1/°C]
 wire = build(CableDesign, "bare_wire",
     Terminal(:core, Solid(:core_metal, Circular(10.0e-3), copper))) # [m]
 system = build(CableSystem, [wire], [Placement(0.0, -1.0)];
     connections = [[:core => 1]], id = "bare_wire", line_length = 1.0) # [m]
-problem = LineParametersProblem(system, homogeneous(rho = big"100.0"); frequencies = [50.0])
+problem = LineParametersProblem(system, homogeneous(electric = (; rho = big"100.0"));
+    frequencies = [50.0])
 compute(problem, CoaxialFormulation()).Z[1, 1, 1] # [Ω/m]
 ```
 

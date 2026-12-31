@@ -4,11 +4,14 @@
 # foil under the oversheath are terminals of each cable. The problem has 101 frequencies
 # from 0.1 Hz to 10 MHz.
 let
-    aluminum = Material(:conductor, 2.8264e-8, 1.0, 1.000022, 20.0, 0.00429)
-    copper = Material(:conductor, 1.7241e-8, 1.0, 0.999994, 20.0, 0.00393)
-    pe = Material(:insulator, 1.97e14, 2.3)
-    xlpe = material(kind = :insulator, rho = 1.97e14, eps_r = 2.5, tan_delta = 1.0e-3)
-    carbon_pe = Material(:semicon, 0.06, 1000.0)
+    aluminum = Material(:conductor;
+        electric = (; rho = 2.8264e-8, mu_r = 1.000022, alpha = 0.00429))
+    copper = Material(:conductor;
+        electric = (; rho = 1.7241e-8, mu_r = 0.999994, alpha = 0.00393))
+    pe = Material(:insulator; electric = (; rho = 1.97e14, eps_r = 2.3))
+    xlpe = Material(:insulator;
+        electric = (; rho = 1.97e14, eps_r = 2.5, tan_delta = 1.0e-3))
+    carbon_pe = Material(:semicon; electric = (; rho = 0.06, eps_r = 1000.0))
 
     R = 31.15e-3 # radius of the core [m]
     # The sector of a segment spans 60° from the center of the cable, with corners rounded
@@ -45,6 +48,6 @@ let
     system = build(CableSystem, fill(design, 3), placements;
         connections = [[:core => 3k - 2, :sheath => 3k - 1, :foil => 3k] for k in 1:3],
         id = "cable_220kv_milliken_1x2500_252_trefoil", line_length = 1000.0)
-    LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
+    LineParametersProblem(system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
         temperature = 20.0, frequencies = 10.0 .^ range(-1, 7; length = 101))
 end

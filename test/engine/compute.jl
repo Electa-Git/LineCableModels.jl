@@ -18,8 +18,8 @@ end
 
 @testset "Engine coaxial computation" begin
     Engine = LineCableModels.Engine
-    copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
-    polymer = Material(:insulator, 1.0e14, 2.3)
+    copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
+    polymer = Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.3))
     core = Terminal(:core, Solid(:core_metal, Circular(10e-3), copper))
     sheath = Terminal(:sheath, Solid(:sheath_copper, Tubular(20e-3, 21e-3), copper))
     design = build(CableDesign, "coaxial", core,
@@ -29,7 +29,7 @@ end
         [Placement(0.0, -1.0), Placement(1.0, -1.0)];
         connections = [[:core => 1, :sheath => 0], [:core => 1, :sheath => 2]],
         id = "two_cables", line_length = 1.0)
-    earth = homogeneous(rho = 100)
+    earth = homogeneous(electric = (; rho = 100))
     problem = LineParametersProblem(system, earth; frequencies = [50.0, 1e4, 1e6])
     formulation = CoaxialFormulation()
     result = compute(problem, formulation; trace = true)
@@ -154,12 +154,12 @@ end
     # Without the Gmsh extension, the options of the Gmsh backend refuse the computation.
     @testset "the Gmsh backend refused in a process without Gmsh" begin
         script = "using LineCableModels; " *
-                 "copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393); " *
+                 "copper = Material(:conductor; electric = (; rho = 1.7241e-8)); " *
                  "wire = build(CableDesign, \"wire\", " *
                  "Terminal(:core, Solid(:core_metal, Circular(0.01), copper))); " *
                  "system = build(CableSystem, [wire], [Placement(0.0, 10.0)]; " *
                  "connections = [[:core => 1]], id = \"wire\", line_length = 1.0); " *
-                 "problem = LineParametersProblem(system, homogeneous(rho = 100.0); " *
+                 "problem = LineParametersProblem(system, homogeneous(electric = (; rho = 100.0)); " *
                  "frequencies = [50.0]); " *
                  "try compute(problem, FEM()) catch err; println(sprint(showerror, err)) end"
         command = `$(Base.julia_cmd()) --startup-file=no --project=$(Base.active_project()) -e $script`
@@ -172,7 +172,8 @@ end
         reference = Dict(REFERENCES)["two_bare_wires"]
         air, bottom = reference.earth.layers
         layered = LineParametersProblem(reference.system,
-            EarthModel((air, EarthLayer(100.0, 1.0, 1.0, 5.0), bottom));
+            EarthModel((
+                air, EarthLayer(electric = (; rho = 100.0), thickness = 5.0), bottom));
             temperature = reference.temperature, frequencies = reference.frequencies)
         result = compute(layered, CoaxialFormulation())
         expected = compute(reference, CoaxialFormulation())
@@ -190,7 +191,8 @@ end
             [Placement(0.0, -1.0), Placement(1.0, -6.0)];
             connections = [[:core => 1], [:core => 2]], id = "two_bare_wires", line_length = 1.0)
         problem = LineParametersProblem(system,
-            EarthModel((air, EarthLayer(100.0, 1.0, 1.0, 5.0), bottom));
+            EarthModel((
+                air, EarthLayer(electric = (; rho = 100.0), thickness = 5.0), bottom));
             frequencies = [50.0, 1.0e4])
         formulation = CoaxialFormulation()
         @test getproperty.(coaxial_input(problem).cables, :earth_layer) == [2, 3]
@@ -202,7 +204,7 @@ end
         @test isequal(result.Z, expected.Z)
         @test isequal(result.Y, expected.Y)
         problem = LineParametersProblem(
-            reference.system, homogeneous(rho = 0.1, mu_r = 2.0);
+            reference.system, homogeneous(electric = (; rho = 0.1, mu_r = 2.0));
             frequencies = [50.0])
         state = Engine.init(problem, formulation,
             LineCableModels.ComputationOptions(Engine.LCMBackend, typeof(formulation)))
@@ -401,14 +403,15 @@ end
 function bounded_pair(design, y, connections; id, mu_r = 1.0, temperature = 20.0)
     system = build(CableSystem, [design, design], [Placement(0.0, y), Placement(1.0, y)];
         connections, id, line_length = 1.0)
-    return LineParametersProblem(system, homogeneous(; rho = 10.0, mu_r); temperature,
+    return LineParametersProblem(
+        system, homogeneous(electric = (; rho = 10.0, mu_r)); temperature,
         frequencies = 10.0 .^ range(1, 6; length = 11))
 end
 
 @testset "the domain of each formula and the check that reads it" begin
     Engine = LineCableModels.Engine
-    copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
-    polymer = Material(:insulator, 1.0e14, 2.3)
+    copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
+    polymer = Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.3))
     wire = build(CableDesign, "cable",
         Terminal(:core, Solid(:core_metal, Circular(0.01), copper)))
     core = Terminal(:core, Solid(:core_metal, Circular(5.0e-3), copper))
@@ -481,11 +484,15 @@ end
         reference = Dict(REFERENCES)["two_insulated_wires"]
         air = first(reference.earth.layers)
         stratifications = (
-            (EarthLayer(100.0, 10.0, 1.0, 5.0), EarthLayer(500.0, 20.0, 1.0, 10.0),
-                EarthLayer(50.0, 5.0, 1.0)),
-            (EarthLayer(1000.0, 5.0, 1.0, 2.0), EarthLayer(100.0, 15.0, 1.0)),
-            (EarthLayer(50.0, 4.0, 1.0, 1.0), EarthLayer(2000.0, 30.0, 1.0, 20.0),
-                EarthLayer(10.0, 60.0, 1.0, 3.0), EarthLayer(300.0, 8.0, 1.0)))
+            (EarthLayer(electric = (; rho = 100.0, eps_r = 10.0), thickness = 5.0),
+                EarthLayer(electric = (; rho = 500.0, eps_r = 20.0), thickness = 10.0),
+                EarthLayer(electric = (; rho = 50.0, eps_r = 5.0))),
+            (EarthLayer(electric = (; rho = 1000.0, eps_r = 5.0), thickness = 2.0),
+                EarthLayer(electric = (; rho = 100.0, eps_r = 15.0))),
+            (EarthLayer(electric = (; rho = 50.0, eps_r = 4.0), thickness = 1.0),
+                EarthLayer(electric = (; rho = 2000.0, eps_r = 30.0), thickness = 20.0),
+                EarthLayer(electric = (; rho = 10.0, eps_r = 60.0), thickness = 3.0),
+                EarthLayer(electric = (; rho = 300.0, eps_r = 8.0))))
         formulation = CoaxialFormulation(equivalent_earth = :xue2021)
         problems = [LineParametersProblem(reference.system, EarthModel((air, layers...));
                         frequencies = [1.0e6]) for layers in stratifications]

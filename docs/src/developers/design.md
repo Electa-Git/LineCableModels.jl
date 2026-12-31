@@ -243,8 +243,8 @@ each line after the first is the part of the line before it, the part on which i
 `build`, and its lines place the cables with `@at`, `@trefoil` and `@flat`.
 
 ```julia
-copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
-polyethylene = Material(:insulator, 1.0e14, 2.3)
+copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
+polyethylene = Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.3))
 wire = @design "insulated_wire" begin
     @terminal :core begin
         core(copper; r = 4.0e-3)

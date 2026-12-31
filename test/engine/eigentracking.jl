@@ -35,8 +35,8 @@ using LinearAlgebra: norm, normalize
     # Two cables buried 0.2 m apart, at 50 Hz, 10 kHz and 1 MHz. Each mode reaches
     # the next frequency by its own halvings, and every root lies within 1e-9 of the roots on
     # 25 frequencies per decade.
-    copper = Material(:conductor, 1.7241e-8, 1.0, 1.0, 20.0, 0.00393)
-    xlpe = Material(:insulator, 1.0e14, 2.3)
+    copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
+    xlpe = Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.3))
     design = @design "s208" begin
         @terminal :core begin
             core(copper; r = 10e-3)
@@ -51,7 +51,7 @@ using LinearAlgebra: norm, normalize
         CableSystem, [design, design], [Placement(0.0, -1.0), Placement(0.2, -1.0)];
         connections = [[:core => 1, :sheath => 0], [:core => 2, :sheath => 0]], id = "s208",
         line_length = 1.0)
-    earth = homogeneous(rho = 100.0, eps_r = 10.0)
+    earth = homogeneous(electric = (; rho = 100.0, eps_r = 10.0))
     frequencies = [50.0, 1e4, 1e6]
     grid = sort(unique([frequencies; 10.0 .^ range(log10(50.0), 6; length = 108)]))
     dense = compute(LineParametersProblem(system, earth; frequencies = grid), formulation)

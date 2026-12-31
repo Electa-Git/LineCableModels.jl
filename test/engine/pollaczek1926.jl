@@ -121,7 +121,7 @@ end
         Dict(REFERENCES)["overhead_bare_wires"], formulation)
     @test_throws "gives no potential!" CoaxialFormulation(earth_admittance = :pollaczek1926)
     magnetic = LineParametersProblem(Dict(REFERENCES)["two_bare_wires"].system,
-        homogeneous(rho = 0.1, mu_r = 2.0); frequencies = [10.0, 100.0])
+        homogeneous(electric = (; rho = 0.1, mu_r = 2.0)); frequencies = [10.0, 100.0])
     @test_logs (:warn,
         "the formula :pollaczek1926 holds for mu_r_earth in 1.0 .. 1.0; " *
         "the computation has mu_r_earth in 2.0 .. 2.0") compute(magnetic, formulation)

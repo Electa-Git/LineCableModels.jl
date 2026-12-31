@@ -105,8 +105,8 @@ using LineCableModels.DataModel: ArcPolygon, gmr
         end
     end
 
-    copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
-    polymer = Material(:insulator, 1e14, 2.5)
+    copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
+    polymer = Material(:insulator; electric = (; rho = 1e14, eps_r = 2.5))
     bar = Solid(:core_bar, Rectangular(10e-3, 5e-3), copper)
     core = Terminal(:core,
         Group(bar, Solid(:core_plating, offset(bar, 0.5e-3), copper)))

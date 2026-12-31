@@ -37,14 +37,17 @@ of the armor has a relative permeability of 10.
 =#
 
 # Conductor, semicon, insulation and armor materials:
-copper = Material(:conductor, core_rho, 1.0, 1.0, 20.0, 0.00393) # [Ω·m], [°C], [1/°C]
-semicon_inner = Material(:semicon, 1_000.0, 1_000.0) # [Ω·m]
-semicon_outer = Material(:semicon, 500.0, 1_000.0) # [Ω·m]
-xlpe = Material(:insulator, 1.0e14, 2.4) # [Ω·m]
-lead = Material(:conductor, 2.14e-7, 1.0, 0.999983, 20.0, 0.004) # [Ω·m], [°C], [1/°C]
-pe = Material(:insulator, 1.97e14, 2.5) # [Ω·m]
-pp = Material(:insulator, 1.0e15, 2.8) # [Ω·m]
-steel = Material(:conductor, 1.38e-7, 1.0, 10.0, 20.0, 0.0045) # [Ω·m], [°C], [1/°C]
+copper = Material(:conductor;
+    electric = (; rho = core_rho, alpha = 0.00393)) # [Ω·m], [1/°C]
+semicon_inner = Material(:semicon; electric = (; rho = 1_000.0, eps_r = 1_000.0)) # [Ω·m]
+semicon_outer = Material(:semicon; electric = (; rho = 500.0, eps_r = 1_000.0)) # [Ω·m]
+xlpe = Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.4)) # [Ω·m]
+lead = Material(:conductor;
+    electric = (; rho = 2.14e-7, mu_r = 0.999983, alpha = 0.004)) # [Ω·m], [1/°C]
+pe = Material(:insulator; electric = (; rho = 1.97e14, eps_r = 2.5)) # [Ω·m]
+pp = Material(:insulator; electric = (; rho = 1.0e15, eps_r = 2.8)) # [Ω·m]
+steel = Material(:conductor;
+    electric = (; rho = 1.38e-7, mu_r = 10.0, alpha = 0.0045)) # [Ω·m], [1/°C]
 
 #=
 ## Cable design
@@ -98,7 +101,7 @@ The core, sheath and armor of cable `i` are connected to conductors `3i − 2`, 
 =#
 
 # Homogeneous earth model and frequency range:
-earth = homogeneous(rho = 1_000.0, eps_r = 10.0) # [Ω·m]
+earth = homogeneous(electric = (; rho = 1_000.0, eps_r = 10.0)) # [Ω·m]
 frequencies = 10.0 .^ range(-1, 7; length = 101) # [Hz]
 
 # Cable positions and cable system for a line 20 km long:
@@ -173,7 +176,7 @@ computed again with it.
 =#
 
 # The air as the prescribed medium, and the resulting series impedance of the cores:
-Γ = EarthLayer(Inf, 1.0, 1.0) # ρ [Ω·m], εr, μr
+Γ = EarthLayer(electric = (; rho = Inf)) # [Ω·m]
 gamma_result = compute(problem,
     CoaxialFormulation(earth_impedance = :martins2026 => (; Γ),
         earth_admittance = :martins2026 => (; Γ)))

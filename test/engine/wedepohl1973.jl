@@ -64,7 +64,8 @@
         Dict(REFERENCES)["overhead_bare_wires"], formulation)
     @test_throws "gives no potential!" CoaxialFormulation(earth_admittance = :wedepohl1973)
     reference = Dict(REFERENCES)["two_bare_wires"]
-    magnetic = LineParametersProblem(reference.system, homogeneous(rho = 0.1, mu_r = 2.0);
+    magnetic = LineParametersProblem(
+        reference.system, homogeneous(electric = (; rho = 0.1, mu_r = 2.0));
         frequencies = [10.0, 100.0])
     result = @test_logs compute(magnetic, formulation; trace = true)
     (; cables) = coaxial_input(magnetic)

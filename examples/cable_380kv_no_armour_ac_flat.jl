@@ -29,13 +29,15 @@ relative permeability of 1.
 =#
 
 # Conductor, semicon and insulation materials:
-core_metal = Material(:conductor, 2.3853e-8, 1.0, 1.01663, 20.0, 0.00393) # [Ω·m]
-semicon_inner = Material(:semicon, 1_000.0, 1_000.0) # [Ω·m]
-semicon_outer = Material(:semicon, 500.0, 1_000.0) # [Ω·m]
-xlpe = Material(:insulator, 1.0e14, 2.77781) # [Ω·m]
-lead = Material(:conductor, 2.14e-7, 1.0, 0.999983, 20.0, 0.004) # [Ω·m], [°C], [1/°C]
-pe = Material(:insulator, 1.97e14, 2.51862) # [Ω·m]
-pp = Material(:insulator, 1.0e15, 2.8) # [Ω·m]
+core_metal = Material(:conductor;
+    electric = (; rho = 2.3853e-8, mu_r = 1.01663, alpha = 0.00393)) # [Ω·m]
+semicon_inner = Material(:semicon; electric = (; rho = 1_000.0, eps_r = 1_000.0)) # [Ω·m]
+semicon_outer = Material(:semicon; electric = (; rho = 500.0, eps_r = 1_000.0)) # [Ω·m]
+xlpe = Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.77781)) # [Ω·m]
+lead = Material(:conductor;
+    electric = (; rho = 2.14e-7, mu_r = 0.999983, alpha = 0.004)) # [Ω·m], [1/°C]
+pe = Material(:insulator; electric = (; rho = 1.97e14, eps_r = 2.51862)) # [Ω·m]
+pp = Material(:insulator; electric = (; rho = 1.0e15, eps_r = 2.8)) # [Ω·m]
 
 #=
 ## Stranded core with rectangular strands
@@ -67,7 +69,8 @@ end
 rings[end] # [m]
 
 # Central wire and strand layers, side by side in the circle of the conductor:
-conductor = Stranded(:core_fill, Circular(rings[end]), Material(:insulator, Inf),
+conductor = Stranded(
+    :core_fill, Circular(rings[end]), Material(:insulator; electric = (; rho = Inf)),
     [core(core_metal; r = strand_radius, tag = :core_center); courses...])
 
 #=
@@ -151,7 +154,7 @@ respectively.
 =#
 
 # Homogeneous earth model and frequency range:
-earth = homogeneous(rho = 1_000.0, eps_r = 10.0) # [Ω·m]
+earth = homogeneous(electric = (; rho = 1_000.0, eps_r = 10.0)) # [Ω·m]
 frequencies = 10.0 .^ range(-1, 7; length = 101) # [Hz]
 
 # Cable positions and cable system for a line 20 km long:

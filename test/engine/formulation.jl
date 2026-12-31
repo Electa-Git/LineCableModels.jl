@@ -161,11 +161,11 @@ end
             earth_admittance = :martins2026 => (; Γ))
         @test prescribed(1.0e-3im).earth_impedance.air.options.Γ === complex(0.0, 1.0e-3)
         @test prescribed(1).earth_admittance.earth.options.Γ === complex(1.0)
-        @test prescribed(EarthLayer(Inf, 1, 1)).earth_admittance.mixed.options.Γ ===
-              EarthLayer(Inf, 1.0, 1.0)
+        @test prescribed(EarthLayer(electric = (; rho = Inf))).earth_admittance.mixed.options.Γ ===
+              EarthLayer(electric = (; rho = Inf))
         @test prescribed(1.0e-3im) === prescribed(1.0e-3im)
-        @test prescribed(EarthLayer(100, 10, 1)) ===
-              prescribed(EarthLayer(100.0, 10.0, 1.0))
+        @test prescribed(EarthLayer(electric = (; rho = 100, eps_r = 10))) ===
+              prescribed(EarthLayer(electric = (; rho = 100.0, eps_r = 10.0)))
         @test_throws DomainError prescribed(complex(Inf))
         @test_throws MethodError prescribed((Inf, 1.0, 1.0))
         @test_throws MethodError prescribed([0.1im])
@@ -175,8 +175,8 @@ end
         @test Engine.Γx(prescribed(1.0e-3im).earth_impedance.air) ===
               complex(0.0, 1.0e-3)
         @test Engine.Γx(prescribed(1.0e-3im)) === complex(0.0, 1.0e-3)
-        @test Engine.Γx(prescribed(EarthLayer(Inf, 1, 1))) ===
-              EarthLayer(Inf, 1.0, 1.0)
+        @test Engine.Γx(prescribed(EarthLayer(electric = (; rho = Inf)))) ===
+              EarthLayer(electric = (; rho = Inf))
         @test Engine.Γx(CoaxialFormulation()) === ()
         @test Engine.Γx(CoaxialFormulation().earth_impedance.air) === ()
         @test Engine.Γx(CoaxialFormulation(;
@@ -239,8 +239,9 @@ end
         @test_throws "unknown EquivalentEarth formula :constant" FEM(;
             equivalent_earth = :constant)
         for material in
-            (Material(:insulator, 1.0e14, 2.3), Material(:semicon, 1000.0, 1000.0),
-            Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393))
+            (Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.3)),
+            Material(:semicon; electric = (; rho = 1000.0, eps_r = 1000.0)),
+            Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393)))
             @test Engine.admittivity(FEM(), material, 50.0, 70.0) ==
                   Engine.admittivity(CoaxialFormulation(), material, 50.0, 70.0)
         end
@@ -248,7 +249,8 @@ end
         # or a medium, as theirs does.
         @test fem.options.Γ === ()
         @test FEM(; Γ = 1.0e-3im).options.Γ === complex(0.0, 1.0e-3)
-        @test FEM(; Γ = EarthLayer(Inf, 1, 1)).options.Γ === EarthLayer(Inf, 1, 1)
+        @test FEM(; Γ = EarthLayer(electric = (; rho = Inf))).options.Γ ===
+              EarthLayer(electric = (; rho = Inf))
         @test_throws MethodError FEM(; Γ = [0.1im])
         # The slot `modes` is none by default. A formula there enters the formulas.
         @test fem.modes === ()
@@ -261,16 +263,17 @@ end
     end
 
     @testset "the admittivity of a medium in one home" begin
-        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
-        polymer = Material(:insulator, 1.0e14, 2.3; tan_delta = 1.0e-3)
-        semicon = Material(:semicon, 1000.0, 1000.0)
+        copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
+        polymer = Material(:insulator;
+            electric = (; rho = 1.0e14, eps_r = 2.3, tan_delta = 1.0e-3))
+        semicon = Material(:semicon; electric = (; rho = 1000.0, eps_r = 1000.0))
         s = complex(0.0, 2π * 50.0)
         # The air, an earth layer, an equivalent earth of negative permittivity and a metal.
         for (rho, eps_r) in
             ((Inf, 1.0), (100.0, 10.0), (62.05, -48961.76), (1.7241e-8, 1.0))
             @test Engine.admittivity(rho, eps_r, s) === inv(rho) + s * (Engine.ε₀ * eps_r)
         end
-        layer = EarthLayer(100.0, 10.0, 1.0, 5.0)
+        layer = EarthLayer(electric = (; rho = 100.0, eps_r = 10.0), thickness = 5.0)
         @test Engine.admittivity(layer, s) ===
               Engine.admittivity(layer.electric.ρ, layer.electric.εᵣ, s)
         for formulation in (CoaxialFormulation(), FEM())
@@ -351,8 +354,8 @@ end
     end
 
     @testset "two terminals in contact are refused before computation" begin
-        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
-        polymer = Material(:insulator, 1.0e14, 2.3)
+        copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
+        polymer = Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.3))
         screen = Terminal(:screen,
             Solid(:screen_metal, Tubular(10.0e-3, 11.0e-3), copper))
         design = build(CableDesign, "contact",
@@ -360,15 +363,15 @@ end
             Solid(:insulation, offset(screen, 2.0e-3), polymer))
         system = build(CableSystem, [design], [Placement(0.0, -1.0)];
             connections = [[:core => 1, :screen => 2]], id = "contact", line_length = 1.0)
-        problem = LineParametersProblem(system, homogeneous(rho = 100); frequencies = [50.0])
+        problem = LineParametersProblem(system, homogeneous(electric = (; rho = 100)); frequencies = [50.0])
         @test_throws ArgumentError compute(problem, CoaxialFormulation())
         @test_throws "the terminals :core and :screen are in contact with no dielectric between them" compute(
             problem, CoaxialFormulation())
     end
 
     @testset "two terminals with a dielectric between them compute" begin
-        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
-        polymer = Material(:insulator, 1.0e14, 2.3)
+        copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
+        polymer = Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.3))
         screen = Terminal(:screen,
             Solid(:screen_metal, Tubular(10.0e-3 + 1.0e-6, 11.0e-3 + 1.0e-6), copper))
         design = build(CableDesign, "gap",
@@ -377,20 +380,20 @@ end
             screen, Solid(:insulation, offset(screen, 2.0e-3), polymer))
         system = build(CableSystem, [design], [Placement(0.0, -1.0)];
             connections = [[:core => 1, :screen => 2]], id = "gap", line_length = 1.0)
-        problem = LineParametersProblem(system, homogeneous(rho = 100); frequencies = [50.0])
+        problem = LineParametersProblem(system, homogeneous(electric = (; rho = 100)); frequencies = [50.0])
         result = compute(problem, CoaxialFormulation())
         @test all(isfinite, result.Z)
         @test all(isfinite, result.Y)
     end
 
     @testset "the finite-element computation needs the Gmsh extension" begin
-        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
+        copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
         wire = build(CableDesign, "bare_wire",
             Terminal(:core, Solid(:core_metal, Circular(0.0425), copper)))
         system = build(
             CableSystem, [wire, wire], [Placement(0.0, -1.0), Placement(1.0, -1.0)];
             connections = [[:core => 1], [:core => 2]], id = "two_wires", line_length = 1.0)
-        problem = LineParametersProblem(system, homogeneous(rho = 100); frequencies = [50.0])
+        problem = LineParametersProblem(system, homogeneous(electric = (; rho = 100)); frequencies = [50.0])
         @test_throws "using Gmsh, GetDP_jll" compute(problem, FEM())
     end
 end

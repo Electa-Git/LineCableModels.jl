@@ -38,12 +38,14 @@ end
         [Placement(-R, -1), Placement(R, -1), Placement(0, -1 + sqrt(3) * R)];
         connections = [[:core => 1], [:core => 2], [:core => 3]],
         id = "touching_trefoil", line_length = 1.0)
-    copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
+    copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
     bore = Enclosure(
-        :duct, LineCableModels.Elliptic(30e-3, 20e-3), Material(:insulator, Inf),
+        :duct, LineCableModels.Elliptic(30e-3, 20e-3),
+        Material(:insulator; electric = (; rho = Inf)),
         [Terminal(:core, Solid(:core, Circular(0.01), copper))])
     duct = build(CableDesign, "elliptical-duct-wall", bore,
-        Solid(:wall, offset(bore, 3e-3), Material(:insulator, Inf, 3)))
+        Solid(:wall, offset(bore, 3e-3), Material(:insulator;
+            electric = (; rho = Inf, eps_r = 3))))
     wall = build(CableSystem, [duct], [Placement(0, -1)];
         connections = [[:core => 1]], id = "elliptical-duct-wall", line_length = 1.0)
     problems = [[case => LineParametersProblem(reference.system, reference.earth;
@@ -52,7 +54,8 @@ end
                 "touching_trefoil" => LineParametersProblem(trefoil, reference.earth;
                     temperature = reference.temperature, frequencies = reference.frequencies[1:1]);
                 "elliptical-duct-wall" => LineParametersProblem(
-                    wall, homogeneous(rho = 100.0, eps_r = 10.0); frequencies = [0.1])]
+                    wall, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
+                    frequencies = [0.1])]
     mktempdir() do folder
         cd(folder) do
             tolerance = options.overrides.ConductorGeometryTolerance
@@ -94,7 +97,8 @@ end
     @testset "a curve has the smallest size of the regions that it bounds" begin
         bar = Terminal(:core, Solid(:core, Rectangular(20.0e-3, 5.0e-3), copper))
         design = build(CableDesign, "insulated-bar", bar,
-            Solid(:insulation, offset(bar, 0.3e-3), Material(:insulator, Inf, 2.3)))
+            Solid(:insulation, offset(bar, 0.3e-3),
+                Material(:insulator; electric = (; rho = Inf, eps_r = 2.3))))
         system = build(CableSystem, [design], [Placement(0, -1)];
             connections = [[:core => 1]], id = "insulated-bar", line_length = 1.0)
         problem = LineParametersProblem(system, reference.earth; frequencies = [0.1])
@@ -122,7 +126,7 @@ end
     # and it keeps an inverse condition number near 1e-2. With a curved edge longer than its
     # distance from the contact, that of an element beside it was 1e-5.
     @testset "the elements beside a contact of four circles" begin
-        polymer = Material(:insulator, Inf, 2.3)
+        polymer = Material(:insulator; electric = (; rho = Inf, eps_r = 2.3))
         r, w = 8.0e-3, 1.0e-3
         d = 2 * (r + 2w) / sqrt(3)
         cores = map((:a, :b, :c), (0, 2π / 3, 4π / 3)) do name, θ

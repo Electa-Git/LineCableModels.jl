@@ -192,9 +192,9 @@ of the two conductors is a terminal, and a jacket lies around the screen:
 
 ```@example data-model
 using LineCableModels
-copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
-polyethylene = Material(:insulator, 1.0e14, 2.3)
-air = Material(:insulator, Inf)
+copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
+polyethylene = Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.3))
+air = Material(:insulator; electric = (; rho = Inf))
 wire = Solid(:core, Circular(1.0e-3), copper) # [m]
 layer = helical.(repeat(wire, CircularPattern(6; r = 2.0e-3)), LayRatio(12), 2.0e-3) # [m]
 conductor = Terminal(:core, Stranded(:core_fill, Circular(3.0e-3), air, [wire; layer])) # [m]
@@ -276,8 +276,8 @@ The cable below is the cable of the section [Cable parts](@ref), declared with t
 
 ```@example data-model
 using LineCableModels
-copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
-polyethylene = Material(:insulator, 1.0e14, 2.3)
+copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
+polyethylene = Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.3))
 conductor = Terminal(:core,
     stranded(copper; shape = Circular(1.0e-3), n = (1, 6), lay = LayRatio(12),
         boundary = Circular(3.0e-3), tag = :core)) # [m]

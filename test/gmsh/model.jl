@@ -28,13 +28,13 @@ using LineCableModels.Engine: admittivity, μ₀
         @test length(model.materials) == groups
     end
 
-    copper = Material(:conductor, Inf)
+    copper = Material(:conductor; electric = (; rho = Inf))
     design = build(CableDesign, "wire",
         Terminal(:core, Solid(:core_metal, Circular(0.0425), copper)))
     system = build(CableSystem, [design, design],
         [Placement(0.0, -1.0), Placement(1.0, -1.0)];
         connections = [[:core => 1], [:core => 2]], id = "two_bare_wires", line_length = 1.0)
-    problem = LineParametersProblem(system, homogeneous(rho = 0.1);
+    problem = LineParametersProblem(system, homogeneous(electric = (; rho = 0.1));
         frequencies = last(first(REFERENCES)).frequencies[1:10:end])
     @test_throws DomainError FieldModel(problem, formulation)
 
@@ -119,16 +119,19 @@ using LineCableModels.Engine: admittivity, μ₀
         end
     end
     @testset "a magnetic earth and a scan outside a relation warn" begin
-        polymer = Material(:insulator, 1.0e14, 2.3; tan_delta = 1.0e-3)
-        metal = Solid(:core_metal, Circular(0.0425), Material(:conductor, 1.7241e-8))
+        polymer = Material(:insulator;
+            electric = (; rho = 1.0e14, eps_r = 2.3, tan_delta = 1.0e-3))
+        metal = Solid(:core_metal, Circular(0.0425), Material(:conductor;
+            electric = (; rho = 1.7241e-8)))
         design = build(CableDesign, "insulated_wire", Terminal(:core, metal),
             Solid(:core_insulation, offset(metal, 1.0e-3), polymer))
         system = build(CableSystem, [design, design],
             [Placement(0.0, -1.0), Placement(1.0, -1.0)];
             connections = [[:core => 1], [:core => 2]], id = "two_insulated_wires",
             line_length = 1.0)
-        earth = EarthModel((EarthLayer(Inf, 1.0, 1.0), EarthLayer(100.0, 10.0, 2.0, 5.0),
-            EarthLayer(50.0, 5.0, 1.0)))
+        earth = EarthModel((EarthLayer(electric = (; rho = Inf)),
+            EarthLayer(electric = (; rho = 100.0, eps_r = 10.0, mu_r = 2.0), thickness = 5.0),
+            EarthLayer(electric = (; rho = 50.0, eps_r = 5.0))))
         problem = LineParametersProblem(system, earth; frequencies = [1.0, 1.0e3])
         formulation = FEM(earth_properties = :alipio2014, equivalent_earth = :xue2021)
         @test_logs (:warn,

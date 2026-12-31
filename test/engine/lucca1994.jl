@@ -51,7 +51,8 @@
     @test_throws "treats no pair of a target conductor in the earth and a source in the earth" compute(
         Dict(REFERENCES)["two_bare_wires"], CoaxialFormulation(earth_impedance = :lucca1994))
     @test_throws "gives no potential!" CoaxialFormulation(earth_admittance = :lucca1994)
-    magnetic = LineParametersProblem(reference.system, homogeneous(rho = 0.1, mu_r = 2.0);
+    magnetic = LineParametersProblem(
+        reference.system, homogeneous(electric = (; rho = 0.1, mu_r = 2.0));
         frequencies = [10.0, 100.0])
     @test_logs (:warn,
         "the formula :lucca1994 holds for mu_r_earth in 1.0 .. 1.0; " *

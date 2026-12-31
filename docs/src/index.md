@@ -184,11 +184,11 @@ with Pollaczek's earth-return impedance:
 ```@example home
 using LineCableModels
 
-copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
-aluminum = Material(:conductor, 2.8264e-8, 1, 1, 20, 0.00429)
-semicon = Material(:semicon, 1000.0, 1000.0)
-xlpe = Material(:insulator, 1.97e14, 2.5)
-polyethylene = Material(:insulator, 1.97e14, 2.3)
+copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
+aluminum = Material(:conductor; electric = (; rho = 2.8264e-8, alpha = 0.00429))
+semicon = Material(:semicon; electric = (; rho = 1000.0, eps_r = 1000.0))
+xlpe = Material(:insulator; electric = (; rho = 1.97e14, eps_r = 2.5))
+polyethylene = Material(:insulator; electric = (; rho = 1.97e14, eps_r = 2.3))
 
 cable = @design "132kV_1x630Cu" begin
     @terminal :core begin # 61 wires of 3.66 mm, compacted to 30 mm
@@ -216,7 +216,7 @@ system = @system "132kV_flat" line_length = 1000.0 begin
     @at cable (0.0, -1.0) core = 2 screen = 0 laminate = 0 # [m]
     @at cable (0.25, -1.0) core = 3 screen = 0 laminate = 0 # [m]
 end
-problem = LineParametersProblem(system, homogeneous(rho = 100.0);
+problem = LineParametersProblem(system, homogeneous(electric = (; rho = 100.0));
     frequencies = [50.0, 1e3, 1e5]) # [Hz]
 
 result = compute(problem, CoaxialFormulation())

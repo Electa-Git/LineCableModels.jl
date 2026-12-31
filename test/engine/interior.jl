@@ -24,7 +24,8 @@ end
 function interior_result(designs, placements, connections; order = 0, kw...)
     system = build(CableSystem, designs, placements; connections, id = "interior",
         line_length = 1.0)
-    problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
+    problem = LineParametersProblem(
+        system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
         frequencies = [50.0, 1.0e3, 1.0e5, 1.0e6])
     formulation = CoaxialFormulation(; internal_impedance = :schelkunoff1934 => (; order),
         shunt = :series => (; order), kw...)
@@ -44,12 +45,13 @@ function circles(terms, names = "")
 end
 
 @testset "Engine interiors" begin
-    copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
-    polymer = Material(:insulator, 1.0e14, 2.3)
-    steel = Material(:conductor, 1.7475e-7, 1.0, 36.6326, 20.0, 0.0045)
-    air = material(kind = :insulator, rho = Inf)
-    paper = Material(:insulator, 1.0e14, 3.5)
-    oil = Material(:insulator, 1.0e14, 2.2)
+    copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
+    polymer = Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.3))
+    steel = Material(:conductor;
+        electric = (; rho = 1.7475e-7, mu_r = 36.6326, alpha = 0.0045))
+    air = Material(:insulator; electric = (; rho = Inf))
+    paper = Material(:insulator; electric = (; rho = 1.0e14, eps_r = 3.5))
+    oil = Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.2))
     single = [:a => 1, :pipe => 2]
 
     # A sub-cable whose fill and jacket are of the pipe's own air has no surface in it, and gives
@@ -190,7 +192,7 @@ end
     # This is the physical difference between the perfect jacket and the solid conductor
     # with its 1 µm film (2.3149e-12 at 512 bits).
     @testset "a jacket of a perfect dielectric is the equipotential at its outer radius" begin
-        perfect = Material(:insulator, 1.0e14, 1.0e12)
+        perfect = Material(:insulator; electric = (; rho = 1.0e14, eps_r = 1.0e12))
         layered,
         solid = map(((8.0e-3, :_jacket, 4.0e-3, perfect),
             (12.0e-3, :_film, 1.0e-6, oil))) do (r, layer, t, medium)
@@ -250,7 +252,7 @@ end
     # over the four frequencies. With copper wires the two differ by 0.36 % at 1 MHz, the
     # proximity effect that he leaves out.
     @testset "the impedance between two filaments in a thick pipe is Ametani's" begin
-        wire = Material(:conductor, 1.0e8, 0, 1, 20, 0.0)
+        wire = Material(:conductor; electric = (; rho = 1.0e8, eps_r = 0))
         c, order = 30.0e-3, 20
         d = (complex(18.0e-3), 12.0e-3 * cis(1.9))
         members = map(d, (:a, :b)) do z, name
@@ -304,7 +306,8 @@ end
     let
         t = 1.6e-3
         pvc, rubber,
-        xlpe, room_air = (Material(:insulator, Inf, ε)
+        xlpe,
+        room_air = (Material(:insulator; electric = (; rho = Inf, eps_r = ε))
         for ε in (8.0, 5.0, 2.4, 1.0))
         names = [:a, :b, :c, :d]
         sector(span) = LineCableModels.SectorShaped(
@@ -433,7 +436,7 @@ end
         # The charge of a core moves along a semicon as along metal. With the semicon as a layer of the flat sides,
         # the capacitances were 18 to 22 % too small.
         @testset "the semicon over the insulation of a sector is its outline" begin
-            semicon = Material(:semicon, 0.01, 1000.0)
+            semicon = Material(:semicon; electric = (; rho = 0.01, eps_r = 1000.0))
             shape = boundary(last(insulated(:a, sector(90.0), Placement(0, 0); t = 0.8e-3).parts))
             screened = map(enumerate(names)) do (k, name)
                 metal = Terminal(name, Solid(name, sector(90.0), copper))
@@ -518,7 +521,9 @@ end
     # between the semicons. With those between the metals, C is 348.3 pF/m where the semicons touch. All of them
     # are then at the potential of the screen, and each core has the 369.0 pF/m of its own insulation.
     @testset "the harmonic orders of screened cores are those of their semicons" begin
-        semicon, xlpe = Material(:semicon, 1.0, 1000.0), Material(:insulator, Inf, 2.4)
+        semicon,
+        xlpe = Material(:semicon; electric = (; rho = 1.0, eps_r = 1000.0)),
+        Material(:insulator; electric = (; rho = Inf, eps_r = 2.4))
         for (gap, own, mutual) in ((0.0, 369.0, 0.0), (0.3e-3, 323.6, -12.65))
             r = (11.8e-3 + gap / 2) / sin(π / 3)
             cores = map((:a, :b, :c), (0, 2π / 3, 4π / 3)) do name, φ
@@ -529,7 +534,9 @@ end
                     Group(metal, inner, layer, Solid(:outer, offset(layer, 0.6e-3), semicon)))
             end
             room = Enclosure(
-                :filler, Circular(r + 11.8e-3 + gap), Material(:insulator, Inf, 5.0), collect(cores))
+                :filler, Circular(r + 11.8e-3 + gap),
+                Material(:insulator; electric = (; rho = Inf, eps_r = 5.0)),
+                collect(cores))
             design = build(CableDesign, "screened", room,
                 Terminal(:screen, Solid(:screen, offset(room, 0.3e-3), copper)))
             contact = iszero(gap) ? ((:warn,),) : ()
@@ -566,7 +573,9 @@ end
     # A core with two half shells around it. The axis of a shell lies in the core, where a
     # circle has no room. The computation stopped with "log was called with a negative real argument".
     @testset "two half shells around a core compute" begin
-        xlpe, pvc = Material(:insulator, Inf, 2.4), Material(:insulator, Inf, 5.0)
+        xlpe,
+        pvc = Material(:insulator; electric = (; rho = Inf, eps_r = 2.4)),
+        Material(:insulator; electric = (; rho = Inf, eps_r = 5.0))
         metal = Terminal(:core, Solid(:core, Circular(4.0e-3), copper))
         shells = map(((:n, 0.0), (:e, π))) do (name, φ)
             shape = LineCableModels.SectorShaped(
@@ -596,7 +605,9 @@ end
             connections = [[:a => 1, :b => 2]], id = "bars", line_length = 1.0)
         frequencies = [0.01, 50.0, 1.0e3, 1.0e6]
         result = @test_logs compute(
-            LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0); frequencies),
+            LineParametersProblem(
+                system,
+                homogeneous(electric = (; rho = 100.0, eps_r = 10.0)); frequencies),
             CoaxialFormulation())
         shapes = [bar.part.shape for bar in bars]
         for (k, f) in enumerate(frequencies)
@@ -619,8 +630,10 @@ end
         system = build(CableSystem, [build(CableDesign, "bars", room)], [Placement(0, -1)];
             connections = [[:a => 1, :b => 2]], id = "bars", line_length = 1.0)
         result = compute(
-            LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0); frequencies = [
-                0.01, 1.0]),
+            LineParametersProblem(
+                system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
+                frequencies = [
+                    0.01, 1.0]),
             CoaxialFormulation())
         L = [imag(looped(result.Z[:, :, k], 2, 1:1)[1, 1]) / f
              for (k, f) in enumerate((0.01, 1.0))]
@@ -690,7 +703,7 @@ end
             problem = LineParametersProblem(
                 build(CableSystem, [design], [Placement(0, -1)];
                     connections = [[:a => 1, :b => 2, :c => 3]], id = "interior", line_length = 1.0),
-                homogeneous(rho = 100.0, eps_r = 10.0); frequencies = [50.0])
+                homogeneous(electric = (; rho = 100.0, eps_r = 10.0)); frequencies = [50.0])
             (; data, cables, metals) = coaxial_input(problem)
             @test length.(data.members) == [3]
             @test only(cables).radius ≈ 15.0e-3 &&
@@ -725,7 +738,8 @@ end
                 [Placement(-0.02, -1), Placement(0.02, -1)];
                 connections = [[:a => 1, :b => 2, :c => 3], [:a => 4, :b => 5, :c => 6]],
                 id = "interior", line_length = 1.0)
-            problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
+            problem = LineParametersProblem(
+                system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
                 frequencies = [50.0, 1.0e3, 1.0e5, 1.0e6])
             input = coaxial_input(problem)
             (; metals) = input
@@ -780,7 +794,7 @@ end
     # 354.6 pF/m in a finite element solution, and the cable had two capacitances in a duct, one
     # for each way to declare it there.
     let
-        pvc = Material(:insulator, 1.0e14, 5.0)
+        pvc = Material(:insulator; electric = (; rho = 1.0e14, eps_r = 5.0))
         round_cable = function (names)
             wires = map(names, (0, 2π / 3, 4π / 3)) do name, φ
                 metal = Terminal(name, Solid(name, Circular(2.0e-3), copper))
@@ -1026,7 +1040,8 @@ end
         @test apart(1) > 1.0e-4 > 1.0e-8 > apart(4)
         problem = LineParametersProblem(
             build(CableSystem, [nested], [Placement(0, -1)]; connections = [connections],
-                id = "nested", line_length = 1.0), homogeneous(rho = 100.0, eps_r = 10.0);
+                id = "nested", line_length = 1.0),
+            homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
             frequencies = [50.0])
         cable = only(coaxial_input(problem).data.members)
         @test length(cable) == 6 && length.(cable.members) == [3, 2]
@@ -1169,7 +1184,9 @@ end
             names = names) = interior_result([design], [Placement(0, -1)],
             [names]; order).Y[:, :, 1]
         off(a, b) = maximum(abs, a - b) / maximum(abs, b)
-        rubber, alumina = Material(:insulator, Inf, 8.0), Material(:insulator, Inf, 9.8)
+        rubber,
+        alumina = Material(:insulator; electric = (; rho = Inf, eps_r = 8.0)),
+        Material(:insulator; electric = (; rho = Inf, eps_r = 9.8))
 
         d = 6.0e-3 / sqrt(3)
         for (medium, warned, high, bound) in ((polymer, (), 60, 1.0e-6),
@@ -1204,9 +1221,9 @@ end
     # µΩ/m, are those of a solution of the field by series, one for each filler, without the package. Up to
     # dd8e56f02 any metal around the two cores made it zero, at every frequency.
     @testset "the magnetic field passes a thin screen" begin
-        pvc = Material(:insulator, Inf, 5.0)
-        foil = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.0)
-        wall = Material(:conductor, 1.38e-7, 1, 1, 20, 0.0)
+        pvc = Material(:insulator; electric = (; rho = Inf, eps_r = 5.0))
+        foil = Material(:conductor; electric = (; rho = 1.7241e-8))
+        wall = Material(:conductor; electric = (; rho = 1.38e-7))
         core(name) = (metal = Terminal(name, Solid(name, Circular(2.0e-3), foil));
             Group(metal, Solid(Symbol(name, :_insulation), offset(metal, 1.0e-3), pvc)))
         pair = Enclosure(:filler, Circular(7.0e-3), pvc,
@@ -1247,7 +1264,7 @@ end
                 [Placement(0, -1)];
                 connections = [[:a => 1, :b => 2, :c => 3, :strip => 4, :screen => 5]],
                 id = "strip", line_length = 1.0),
-            homogeneous(rho = 100.0, eps_r = 10.0); frequencies = [1.0e7])
+            homogeneous(electric = (; rho = 100.0, eps_r = 10.0)); frequencies = [1.0e7])
         result = @test_logs compute(
             problem, CoaxialFormulation())
         L = LineCableModels.μ₀ * LineCableModels.ε₀ * polymer.electric.εᵣ *
@@ -1286,9 +1303,9 @@ end
     # The potential coefficients are computed at the first frequency alone where they do not change: metal around every cable,
     # and lossless dielectrics. A leaky insulation, a lossy semicon or a cable without a screen in the earth has others at each frequency.
     @testset "a frequency of a scan has the admittances of that frequency alone" begin
-        leaky = Material(:insulator, 1.0e6, 5.0)
+        leaky = Material(:insulator; electric = (; rho = 1.0e6, eps_r = 5.0))
         # The conductance and the susceptance of this semicon are equal at 18 kHz.
-        semicon = Material(:semicon, 1.0e5, 10.0)
+        semicon = Material(:semicon; electric = (; rho = 1.0e5, eps_r = 10.0))
         function twin(around, wall; inner = around)
             cores = map((:a, :b), (-3.5e-3, 3.5e-3)) do name, x
                 metal = Terminal(name, Solid(name, Circular(2.0e-3), copper))
@@ -1310,7 +1327,7 @@ end
             system = build(CableSystem, [design], [Placement(0, -1)];
                 connections = [[name => k for (k, name) in enumerate(names)]], id = "scan",
                 line_length = 1.0)
-            earth = homogeneous(rho = 100.0, eps_r = 10.0)
+            earth = homogeneous(electric = (; rho = 100.0, eps_r = 10.0))
             formulation = CoaxialFormulation(; insulation_admittance, semicon_admittance)
             at(f) = compute(LineParametersProblem(system, earth; frequencies = f), formulation).Y
             scan = at(frequencies)

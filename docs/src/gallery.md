@@ -9,17 +9,18 @@ it is declared on that name, and `build` is called with the parts.
 
 ```@setup gallery
 using LineCableModels, CairoMakie
-copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
-library_copper = Material(:conductor, 1.7241e-8, 1, 0.999994, 20, 0.00393)
-aluminum = Material(:conductor, 2.8264e-8, 1, 1, 20, 0.00429)
-steel = Material(:conductor, 1.7475e-7, 1.0, 36.6326, 20.0, 0.0045)
-polymer = Material(:insulator, 1.0e14, 2.3)
-pvc = Material(:insulator, Inf, 8.0)
-pe = material(kind = :insulator, rho = 1.0e15, eps_r = 2.3)
-xlpe = material(kind = :insulator, rho = 1.97e14, eps_r = 2.5, tan_delta = 1.0e-3)
-oil = Material(:insulator, 1.0e12, 2.2)
-semicon = Material(:semicon, 1000.0, 1000.0)
-air = material(kind = :insulator, rho = Inf)
+copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
+library_copper = Material(:conductor;
+    electric = (; rho = 1.7241e-8, mu_r = 0.999994, alpha = 0.00393))
+aluminum = Material(:conductor; electric = (; rho = 2.8264e-8, alpha = 0.00429))
+steel = Material(:conductor; electric = (; rho = 1.7475e-7, mu_r = 36.6326, alpha = 0.0045))
+polymer = Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.3))
+pvc = Material(:insulator; electric = (; rho = Inf, eps_r = 8.0))
+pe = Material(:insulator; electric = (; rho = 1.0e15, eps_r = 2.3))
+xlpe = Material(:insulator; electric = (; rho = 1.97e14, eps_r = 2.5, tan_delta = 1.0e-3))
+oil = Material(:insulator; electric = (; rho = 1.0e12, eps_r = 2.2))
+semicon = Material(:semicon; electric = (; rho = 1000.0, eps_r = 1000.0))
+air = Material(:insulator; electric = (; rho = Inf))
 ```
 
 ## Cables of the reference systems
@@ -44,7 +45,7 @@ The copper wire of 42.5 mm radius under an insulation of 1 mm.
 
 ```@example gallery
 design = let
-    insulation = Material(:insulator, 1.97e14, 2.3)
+    insulation = Material(:insulator; electric = (; rho = 1.97e14, eps_r = 2.3))
     metal = Terminal(:core, Solid(:core_metal, Circular(0.0425), library_copper))
     build(CableDesign, "insulated_wire", metal,
         Solid(:core_insulation, offset(metal, 1.0e-3), insulation))
@@ -143,7 +144,7 @@ screen of 65 copper wires under a copper tape of 24 strips, an aluminum foil and
 
 ```@example gallery
 design = let
-    semiconductive = Material(:semicon, 0.06, 1000.0)
+    semiconductive = Material(:semicon; electric = (; rho = 0.06, eps_r = 1000.0))
     segment = Solid(:segment,
         SectorShaped(0, 31.15e-3, π / 3, 0, 1.25e-3, Placement(0, 0)), aluminum)
     conductor = Terminal(:core,
@@ -201,8 +202,9 @@ filler inside a steel pipe under a polyethylene jacket.
 
 ```@example gallery
 design = let
-    pipe_aluminum = Material(:conductor, 3.365e-8, 1, 1, 20, 0.00429)
-    pipe_steel = Material(:conductor, 7.0e-8, 1, 10, 20, 0.0045)
+    pipe_aluminum = Material(:conductor; electric = (; rho = 3.365e-8, alpha = 0.00429))
+    pipe_steel = Material(:conductor;
+        electric = (; rho = 7.0e-8, mu_r = 10, alpha = 0.0045))
     a = 2 * 28.0e-3 / sqrt(3)
     function round_core(name, θ)
         conductor = Terminal(name,
@@ -227,9 +229,10 @@ screens, then a copper sheath under a polyethylene jacket.
 
 ```@example gallery
 cable_30kv = let
-    aluminum = Material(:conductor, 2.8264e-8, 1.0, 1.0, 20.0, 0.00403) # [Ω·m], [°C], [1/°C]
-    xlpe = Material(:insulator, 1.0e14, 2.3) # [Ω·m]
-    polyethylene = Material(:insulator, 1.0e14, 2.3) # [Ω·m]
+    aluminum = Material(:conductor;
+        electric = (; rho = 2.8264e-8, alpha = 0.00403)) # [Ω·m], [1/°C]
+    xlpe = Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.3)) # [Ω·m]
+    polyethylene = Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.3)) # [Ω·m]
     @design "xlpe_18_30kv_1x630al" begin
         @terminal :core begin
             core(aluminum; r = 14.16e-3, tag = :core) # [m]
@@ -253,12 +256,14 @@ screen of 60 copper wires with a tape under a jacket.
 
 ```@example gallery
 cable_30kv_na2xs2y = let
-    aluminum = Material(:conductor, 2.8264e-8, 1.0, 1.000022, 20.0, 0.00429)
-    copper = Material(:conductor, 1.7241e-8, 1.0, 0.999994, 20.0, 0.00393)
-    xlpe = Material(:insulator, 1.97e14, 2.5)
-    pe = Material(:insulator, 1.97e14, 2.3)
-    semicon1 = Material(:semicon, 1000.0, 1000.0)
-    semicon2 = Material(:semicon, 500.0, 1000.0)
+    aluminum = Material(:conductor;
+        electric = (; rho = 2.8264e-8, mu_r = 1.000022, alpha = 0.00429))
+    copper = Material(:conductor;
+        electric = (; rho = 1.7241e-8, mu_r = 0.999994, alpha = 0.00393))
+    xlpe = Material(:insulator; electric = (; rho = 1.97e14, eps_r = 2.5))
+    pe = Material(:insulator; electric = (; rho = 1.97e14, eps_r = 2.3))
+    semicon1 = Material(:semicon; electric = (; rho = 1000.0, eps_r = 1000.0))
+    semicon2 = Material(:semicon; electric = (; rho = 500.0, eps_r = 1000.0))
 
     r = 3.65e-3 / 2 # radius of a core wire [m]
     r_screen = 0.85e-3 / 2 # radius of a screen wire [m]
@@ -295,14 +300,16 @@ aluminum tape under the jacket.
 
 ```@example gallery
 cable_132kv = let
-    aluminum = Material(:conductor, 2.8264e-8, 1.0, 1.000022, 20.0, 0.00429)
-    copper = Material(:conductor, 1.7241e-8, 1.0, 0.999994, 20.0, 0.00393)
-    xlpe = Material(:insulator, 1.97e14, 2.5)
-    pe = Material(:insulator, 1.97e14, 2.3)
-    semicon1 = Material(:semicon, 1000.0, 1000.0)
-    semicon2 = Material(:semicon, 500.0, 1000.0)
-    polyacrylate = Material(:semicon, 5.3e3, 32.3)
-    matrix = Material(:insulator, Inf)
+    aluminum = Material(:conductor;
+        electric = (; rho = 2.8264e-8, mu_r = 1.000022, alpha = 0.00429))
+    copper = Material(:conductor;
+        electric = (; rho = 1.7241e-8, mu_r = 0.999994, alpha = 0.00393))
+    xlpe = Material(:insulator; electric = (; rho = 1.97e14, eps_r = 2.5))
+    pe = Material(:insulator; electric = (; rho = 1.97e14, eps_r = 2.3))
+    semicon1 = Material(:semicon; electric = (; rho = 1000.0, eps_r = 1000.0))
+    semicon2 = Material(:semicon; electric = (; rho = 500.0, eps_r = 1000.0))
+    polyacrylate = Material(:semicon; electric = (; rho = 5.3e3, eps_r = 32.3))
+    matrix = Material(:insulator; electric = (; rho = Inf))
 
     r = 0.0036648500338805653 / 2 # radius of a core wire [m]
     r_screen = 0.0025881867280128637 / 2 # radius of a screen wire [m]
@@ -348,14 +355,16 @@ an aluminum tape under the jacket.
 
 ```@example gallery
 cable_18kv = let
-    aluminum = Material(:conductor, 2.8264e-8, 1.0, 1.000022, 20.0, 0.00429)
-    copper = Material(:conductor, 1.7241e-8, 1.0, 0.999994, 20.0, 0.00393)
-    xlpe = Material(:insulator, 1.97e14, 2.5)
-    pe = Material(:insulator, 1.97e14, 2.3)
-    semicon1 = Material(:semicon, 1000.0, 1000.0)
-    semicon2 = Material(:semicon, 500.0, 1000.0)
-    polyacrylate = Material(:semicon, 5.3e3, 32.3)
-    matrix = Material(:insulator, Inf)
+    aluminum = Material(:conductor;
+        electric = (; rho = 2.8264e-8, mu_r = 1.000022, alpha = 0.00429))
+    copper = Material(:conductor;
+        electric = (; rho = 1.7241e-8, mu_r = 0.999994, alpha = 0.00393))
+    xlpe = Material(:insulator; electric = (; rho = 1.97e14, eps_r = 2.5))
+    pe = Material(:insulator; electric = (; rho = 1.97e14, eps_r = 2.3))
+    semicon1 = Material(:semicon; electric = (; rho = 1000.0, eps_r = 1000.0))
+    semicon2 = Material(:semicon; electric = (; rho = 500.0, eps_r = 1000.0))
+    polyacrylate = Material(:semicon; electric = (; rho = 5.3e3, eps_r = 32.3))
+    matrix = Material(:insulator; electric = (; rho = Inf))
 
     r = 4.19e-3 / 2 # radius of a core wire [m]
     # The central wire lies on the axis, and course k of the core on the circle of radius
@@ -402,14 +411,16 @@ aluminum tape under the jacket.
 
 ```@example gallery
 cable_380kv = let
-    aluminum = Material(:conductor, 2.8264e-8, 1.0, 1.000022, 20.0, 0.00429)
-    copper = Material(:conductor, 1.7241e-8, 1.0, 0.999994, 20.0, 0.00393)
-    xlpe = Material(:insulator, 1.97e14, 2.5)
-    pe = Material(:insulator, 1.97e14, 2.3)
-    semicon1 = Material(:semicon, 1000.0, 1000.0)
-    semicon2 = Material(:semicon, 500.0, 1000.0)
-    polyacrylate = Material(:semicon, 5.3e3, 32.3)
-    matrix = Material(:insulator, Inf)
+    aluminum = Material(:conductor;
+        electric = (; rho = 2.8264e-8, mu_r = 1.000022, alpha = 0.00429))
+    copper = Material(:conductor;
+        electric = (; rho = 1.7241e-8, mu_r = 0.999994, alpha = 0.00393))
+    xlpe = Material(:insulator; electric = (; rho = 1.97e14, eps_r = 2.5))
+    pe = Material(:insulator; electric = (; rho = 1.97e14, eps_r = 2.3))
+    semicon1 = Material(:semicon; electric = (; rho = 1000.0, eps_r = 1000.0))
+    semicon2 = Material(:semicon; electric = (; rho = 500.0, eps_r = 1000.0))
+    polyacrylate = Material(:semicon; electric = (; rho = 5.3e3, eps_r = 32.3))
+    matrix = Material(:insulator; electric = (; rho = Inf))
 
     r = 0.006543707496202785 / 2 # radius of a core wire and of a screen wire [m]
     # The central wire lies on the axis, and course k of the core on the circle of radius
@@ -455,15 +466,18 @@ of it, and each pressed wire has the area of the round wire.
 
 ```@example gallery
 cable_640kv = let
-    aluminum = Material(:conductor, 2.8264e-8, 1.0, 1.000022, 20.0, 0.00429)
-    copper = Material(:conductor, 1.7241e-8, 1.0, 0.999994, 20.0, 0.00393)
-    lead = Material(:conductor, 21.4e-8, 1.0, 0.999983, 20.0, 0.00400)
-    xlpe = Material(:insulator, 1.97e14, 2.5)
-    pe = Material(:insulator, 1.97e14, 2.3)
-    semicon1 = Material(:semicon, 1000.0, 1000.0)
-    semicon2 = Material(:semicon, 500.0, 1000.0)
-    polyacrylate = Material(:semicon, 5.3e3, 32.3)
-    matrix = Material(:insulator, Inf)
+    aluminum = Material(:conductor;
+        electric = (; rho = 2.8264e-8, mu_r = 1.000022, alpha = 0.00429))
+    copper = Material(:conductor;
+        electric = (; rho = 1.7241e-8, mu_r = 0.999994, alpha = 0.00393))
+    lead = Material(:conductor;
+        electric = (; rho = 21.4e-8, mu_r = 0.999983, alpha = 0.00400))
+    xlpe = Material(:insulator; electric = (; rho = 1.97e14, eps_r = 2.5))
+    pe = Material(:insulator; electric = (; rho = 1.97e14, eps_r = 2.3))
+    semicon1 = Material(:semicon; electric = (; rho = 1000.0, eps_r = 1000.0))
+    semicon2 = Material(:semicon; electric = (; rho = 500.0, eps_r = 1000.0))
+    polyacrylate = Material(:semicon; electric = (; rho = 5.3e3, eps_r = 32.3))
+    matrix = Material(:insulator; electric = (; rho = Inf))
 
     r = 0.0032718537481013924 # radius of a core wire [m]
     @design "640kV_2000mm2" begin
@@ -498,11 +512,14 @@ into its sector, and each pressed wire has the area of the round wire. The wires
 
 ```@example gallery
 cable_220kv = let
-    aluminum = Material(:conductor, 2.8264e-8, 1.0, 1.000022, 20.0, 0.00429)
-    copper = Material(:conductor, 1.7241e-8, 1.0, 0.999994, 20.0, 0.00393)
-    pe = Material(:insulator, 1.97e14, 2.3)
-    xlpe = material(kind = :insulator, rho = 1.97e14, eps_r = 2.5, tan_delta = 1.0e-3)
-    carbon_pe = Material(:semicon, 0.06, 1000.0)
+    aluminum = Material(:conductor;
+        electric = (; rho = 2.8264e-8, mu_r = 1.000022, alpha = 0.00429))
+    copper = Material(:conductor;
+        electric = (; rho = 1.7241e-8, mu_r = 0.999994, alpha = 0.00393))
+    pe = Material(:insulator; electric = (; rho = 1.97e14, eps_r = 2.3))
+    xlpe = Material(:insulator;
+        electric = (; rho = 1.97e14, eps_r = 2.5, tan_delta = 1.0e-3))
+    carbon_pe = Material(:semicon; electric = (; rho = 0.06, eps_r = 1000.0))
 
     R = 31.15e-3 # radius of the core [m]
     wedge = SectorShaped(0, R, π / 3, 0, 0.04R, Placement(0, 0))
@@ -555,7 +572,7 @@ wires fill 92 % of a segment.
 
 ```@example gallery
 design = let
-    paper = Material(:insulator, 1.0e12, 3.5)
+    paper = Material(:insulator; electric = (; rho = 1.0e12, eps_r = 3.5))
     center = stranded(copper; shape = Circular(5.6e-3 / 9), n = (1, 6, 12, 18, 24),
         lay = LayRatio(12), boundary = Circular(5.6e-3), fill = air, tag = :center)
     wedge = SectorShaped(
@@ -581,7 +598,7 @@ a PVC filler under a PVC jacket.
 
 ```@example gallery
 design = let
-    pvc = Material(:insulator, 1.0e13, 4.0)
+    pvc = Material(:insulator; electric = (; rho = 1.0e13, eps_r = 4.0))
     function insulated(name, a, t)
         wire = Terminal(name, core(copper; r = a))
         return Group(wire, insulation(wire, pvc; t))
@@ -608,7 +625,7 @@ under a PVC jacket.
 
 ```@example gallery
 design = let
-    pvc = Material(:insulator, 1.0e13, 4.0)
+    pvc = Material(:insulator; electric = (; rho = 1.0e13, eps_r = 4.0))
     function signal(name)
         wire = Terminal(name, core(copper; r = 0.7e-3))
         return Group(wire, insulation(wire, pvc; t = 0.5e-3))
@@ -629,7 +646,7 @@ Insulated copper cores in two rings of 8 and 16, in a PVC filler under a PVC jac
 
 ```@example gallery
 design = let
-    pvc = Material(:insulator, 1.0e13, 4.0)
+    pvc = Material(:insulator; electric = (; rho = 1.0e13, eps_r = 4.0))
     function signal(name)
         wire = Terminal(name, core(copper; r = 0.7e-3))
         return Group(wire, insulation(wire, pvc; t = 0.5e-3))
@@ -654,7 +671,7 @@ a larger pipe with a coating.
 
 ```@example gallery
 design = let
-    oil = Material(:insulator, 1.0e14, 2.2)
+    oil = Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.2))
     function phase(name)
         wire = Terminal(name, core(copper; r = 2.0e-3))
         return Group(wire, insulation(wire, polymer; t = 1.0e-3))

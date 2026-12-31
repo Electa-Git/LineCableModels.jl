@@ -28,8 +28,9 @@ their default values.
 =#
 
 # Aluminum conductor and XLPE insulation:
-aluminum = Material(:conductor, 2.8264e-8, 1.0, 1.000022, 20.0, 0.00429) # [Ω·m], [°C], [1/°C]
-xlpe = Material(:insulator, 1.97e14, 2.5) # [Ω·m]
+aluminum = Material(:conductor;
+    electric = (; rho = 2.8264e-8, mu_r = 1.000022, alpha = 0.00429)) # [Ω·m], [1/°C]
+xlpe = Material(:insulator; electric = (; rho = 1.97e14, eps_r = 2.5)) # [Ω·m]
 
 #=
 ## Cable design
@@ -81,7 +82,7 @@ of interest.
 =#
 
 # Homogeneous earth model:
-earth = homogeneous(rho = 100.0, eps_r = 10.0) # [Ω·m]
+earth = homogeneous(electric = (; rho = 100.0, eps_r = 10.0)) # [Ω·m]
 
 # Cable buried at 1 m depth, in a line 1 km long:
 system = build(CableSystem, [design], [Placement(0.0, -1.0)]; # [m]

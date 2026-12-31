@@ -44,7 +44,8 @@ end
     ε₀ = 8.8541878128e-12
     formulation = CoaxialFormulation(earth_impedance = :wise1934)
     reference = Dict(REFERENCES)["overhead_bare_wires"]
-    wet = LineParametersProblem(reference.system, homogeneous(rho = 100.0, eps_r = 10.0);
+    wet = LineParametersProblem(
+        reference.system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
         frequencies = reference.frequencies)
     (; cables) = coaxial_input(reference)
     n = length(cables)
@@ -117,7 +118,8 @@ end
         CoaxialFormulation(earth_impedance =
         (air = :wise1934, earth = :saad1996, mixed = :wise1934)))
     @test_throws "gives no potential!" CoaxialFormulation(earth_admittance = :wise1934)
-    magnetic = LineParametersProblem(reference.system, homogeneous(rho = 0.1, mu_r = 2.0);
+    magnetic = LineParametersProblem(
+        reference.system, homogeneous(electric = (; rho = 0.1, mu_r = 2.0));
         frequencies = [10.0, 100.0])
     @test_logs (:warn,
         "the formula :wise1934 holds for mu_r_earth in 1.0 .. 1.0; " *

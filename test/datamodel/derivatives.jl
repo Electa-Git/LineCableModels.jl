@@ -57,8 +57,8 @@ using LineCableModels.DataModel: SectorShaped
     # 1.2e-15 at 50 Hz. Base divides a ComplexF64 by its own algorithm and a complex of dual
     # numbers by the generic one. Their quotients differ by up to 2.2e-16.
     @testset "a tube at zero inner radius has the solid value and zero derivative" begin
-        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
-        polymer = Material(:insulator, 1.0e14, 2.3)
+        copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
+        polymer = Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.3))
         solid,
         tube = map((Circular(10e-3), Tubular(ForwardDiff.Dual(0.0, 1.0), 10e-3))) do shape
             design = build(CableDesign, "solid_tube",
@@ -67,7 +67,7 @@ using LineCableModels.DataModel: SectorShaped
             system = build(CableSystem, [design], [Placement(0.0, -1.0)];
                 connections = [[:core => 1]], id = "solid_tube", line_length = 1000.0)
             return compute(
-                LineParametersProblem(system, homogeneous(rho = 100.0);
+                LineParametersProblem(system, homogeneous(electric = (; rho = 100.0));
                     frequencies = [50.0]), CoaxialFormulation())
         end
         for (Q, Q0) in ((tube.Z, solid.Z), (tube.Y, solid.Y)), part in (real, imag)
@@ -81,8 +81,8 @@ using LineCableModels.DataModel: SectorShaped
     # residues in the 400-radius scan. ForwardDiff 1.4.7 at 50 Hz and h = 1e-5r
     # gave a maximum relative error of 8.90e-10 against central differences.
     @testset "a solid core off the origin carries its radius derivative" begin
-        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
-        polymer = Material(:insulator, 1.0e14, 2.3)
+        copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
+        polymer = Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.3))
         for r in range(1e-3, 60e-3; length = 400)[[1, 2, 3, 37, 204, 399, 400]]
             h = 1e-5 * r
             zr, zx,
@@ -98,7 +98,7 @@ using LineCableModels.DataModel: SectorShaped
                 system = build(CableSystem, [design], [Placement(0.0, -1.0)];
                     connections = [[:core => 1]], id = "solid_core", line_length = 1000.0)
                 return compute(
-                    LineParametersProblem(system, homogeneous(rho = 100.0);
+                    LineParametersProblem(system, homogeneous(electric = (; rho = 100.0));
                         frequencies = [50.0]),
                     CoaxialFormulation()).Z[1, 1, 1]
             end
@@ -110,8 +110,9 @@ using LineCableModels.DataModel: SectorShaped
         end
     end
 
-    let copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393),
-        air = Material(:insulator, 1.0e14, 1, 1, 20, 0), δ = ForwardDiff.Dual(0.0, 1.0)
+    let copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393)),
+        air = Material(:insulator; electric = (; rho = 1.0e14)),
+        δ = ForwardDiff.Dual(0.0, 1.0)
 
         function wired(fill, wire)
             return Terminal(:core,
@@ -158,8 +159,8 @@ using LineCableModels.DataModel: SectorShaped
     # Julia 1.12.7 with ForwardDiff 1.4.7 on x86_64 Linux gave relative differences of at
     # most 5.0e-9 against central differences at h = 1e-5 of the radius.
     @testset "a pressed strand carries the derivatives of its wires and its container" begin
-        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
-        air = Material(:insulator, Inf)
+        copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
+        air = Material(:insulator; electric = (; rho = Inf))
         # The relative permeability in the data of the strand reads the places of the
         # pressed wires.
         function μ(a, R)
@@ -181,8 +182,8 @@ using LineCableModels.DataModel: SectorShaped
     # most 1.2e-8 against central differences at h = 1e-7 of the radius. At h = 1e-5 they
     # were 5.1e-4. The central difference converges to the derivative as h falls.
     @testset "a packed strand carries the derivatives of its wires and its container" begin
-        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
-        air = Material(:insulator, Inf)
+        copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
+        air = Material(:insulator; electric = (; rho = Inf))
         # The relative permeability in the data of the strand reads the places of the
         # packed wires.
         function μ(a, R)

@@ -102,9 +102,10 @@ end
     end
 
     for (earth, frequencies) in (
-        (homogeneous(rho = 100.0, eps_r = 10.0),
+        (homogeneous(electric = (; rho = 100.0, eps_r = 10.0)),
             Dict(REFERENCES)["two_bare_wires"].frequencies),
-        (homogeneous(rho = 100.0, eps_r = 10.0, mu_r = 2.0), [50.0, 1.0e4, 1.0e6]))
+        (homogeneous(electric = (; rho = 100.0, eps_r = 10.0, mu_r = 2.0)),
+            [50.0, 1.0e4, 1.0e6]))
         reference = LineParametersProblem(Dict(REFERENCES)["two_bare_wires"].system,
             earth; frequencies)
         (; cables) = coaxial_input(reference)

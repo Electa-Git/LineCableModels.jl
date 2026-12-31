@@ -2,13 +2,15 @@
 # trefoil formation 1 m deep. Each cable has two terminals: the core and the screen of
 # copper wires with its copper tape. The problem has 101 frequencies from 0.1 Hz to 10 MHz.
 let
-    aluminum = Material(:conductor, 2.8264e-8, 1.0, 1.000022, 20.0, 0.00429)
-    copper = Material(:conductor, 1.7241e-8, 1.0, 0.999994, 20.0, 0.00393)
-    xlpe = Material(:insulator, 1.97e14, 2.5)
-    pe = Material(:insulator, 1.97e14, 2.3)
-    semicon1 = Material(:semicon, 1000.0, 1000.0)
-    semicon2 = Material(:semicon, 500.0, 1000.0)
-    air = Material(:insulator, Inf)
+    aluminum = Material(:conductor;
+        electric = (; rho = 2.8264e-8, mu_r = 1.000022, alpha = 0.00429))
+    copper = Material(:conductor;
+        electric = (; rho = 1.7241e-8, mu_r = 0.999994, alpha = 0.00393))
+    xlpe = Material(:insulator; electric = (; rho = 1.97e14, eps_r = 2.5))
+    pe = Material(:insulator; electric = (; rho = 1.97e14, eps_r = 2.3))
+    semicon1 = Material(:semicon; electric = (; rho = 1000.0, eps_r = 1000.0))
+    semicon2 = Material(:semicon; electric = (; rho = 500.0, eps_r = 1000.0))
+    air = Material(:insulator; electric = (; rho = Inf))
 
     r = 3.65e-3 / 2 # radius of a core wire [m]
     r_screen = 0.85e-3 / 2 # radius of a screen wire [m]
@@ -46,6 +48,6 @@ let
     system = build(CableSystem, fill(design, 3), placements;
         connections = [[:core => 2k - 1, :sheath => 2k] for k in 1:3], id = "cable_30kv_na2xs2y_630mm2_trefoil",
         line_length = 1000.0)
-    LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
+    LineParametersProblem(system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
         temperature = 20.0, frequencies = 10.0 .^ range(-1, 7; length = 101))
 end

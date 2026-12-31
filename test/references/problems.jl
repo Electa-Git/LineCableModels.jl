@@ -3,14 +3,16 @@
 # Cables with sector-shaped conductors follow, then a pipe-type cable. The first two entries
 # keep their positions.
 const REFERENCES = let
-    copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
+    copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
     # The wire cases take the copper of the materials library that their scripts read.
-    library_copper = Material(:conductor, 1.7241e-8, 1, 0.999994, 20, 0.00393)
-    insulation = Material(:insulator, 1.97e14, 2.3)
-    polymer = Material(:insulator, 1.0e14, 2.3)
-    semicon = Material(:semicon, 1000.0, 1000.0)
-    steel = Material(:conductor, 1.7475e-7, 1.0, 36.6326, 20.0, 0.0045)
-    air = material(kind = :insulator, rho = Inf)
+    library_copper = Material(:conductor;
+        electric = (; rho = 1.7241e-8, mu_r = 0.999994, alpha = 0.00393))
+    insulation = Material(:insulator; electric = (; rho = 1.97e14, eps_r = 2.3))
+    polymer = Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.3))
+    semicon = Material(:semicon; electric = (; rho = 1000.0, eps_r = 1000.0))
+    steel = Material(:conductor;
+        electric = (; rho = 1.7475e-7, mu_r = 36.6326, alpha = 0.0045))
+    air = Material(:insulator; electric = (; rho = Inf))
     frequencies = 10.0 .^ range(-1, 7; length = 101)
     metal = Terminal(:core, Solid(:core_metal, Circular(0.0425), library_copper))
     wires = [
@@ -21,7 +23,7 @@ const REFERENCES = let
                  build(CableSystem, [design, design],
                      [Placement(0.0, -1.0), Placement(1.0, -1.0)];
                      connections = [[:core => 1], [:core => 2]], id = case, line_length = 1.0),
-                 homogeneous(rho = 0.1); frequencies)
+                 homogeneous(electric = (; rho = 0.1)); frequencies)
              for (case, design) in wires]
     for (case, strand) in (("coaxial_circular_strands", Circular(1.5e-3)),
         ("coaxial_rectangular_strands", Rectangular(3.0e-3, 3.0e-3)))
@@ -52,7 +54,8 @@ const REFERENCES = let
             connections = [[:core => 1, :sheath => 2, :armour => 3]], id = case,
             line_length = 1000.0)
         push!(cases,
-            case => LineParametersProblem(system, homogeneous(rho = 100, eps_r = 10);
+            case => LineParametersProblem(
+                system, homogeneous(electric = (; rho = 100, eps_r = 10));
                 frequencies))
     end
     design = build(CableDesign, "bare_wire", metal)
@@ -62,14 +65,16 @@ const REFERENCES = let
         system = build(CableSystem, [design, design], placements;
             connections = [[:core => 1], [:core => 2]], id = case, line_length = 1.0)
         push!(cases,
-            case => LineParametersProblem(system, homogeneous(rho = 0.1); frequencies))
+            case => LineParametersProblem(system, homogeneous(electric = (; rho = 0.1)); frequencies))
     end
     system = build(CableSystem, [design], [Placement(0.0, 10.0)];
         connections = [[:core => 1]], id = "one_bare_wire", line_length = 1.0)
     push!(cases,
-        "one_bare_wire" => LineParametersProblem(system, homogeneous(rho = 0.1); frequencies))
-    aluminum = Material(:conductor, 2.8264e-8, 1, 1, 20, 0.00429)
-    pvc = Material(:insulator, Inf, 8.0)
+        "one_bare_wire" => LineParametersProblem(
+            system,
+            homogeneous(electric = (; rho = 0.1)); frequencies))
+    aluminum = Material(:conductor; electric = (; rho = 2.8264e-8, alpha = 0.00429))
+    pvc = Material(:insulator; electric = (; rho = Inf, eps_r = 8.0))
     # The sector of a 1 kV cable of three cores. Its sides meet 1.1 mm / sin(60°) from its
     # center, where the insulations of three such cores touch.
     span, t = deg2rad(119.0), 1.1e-3
@@ -83,10 +88,11 @@ const REFERENCES = let
         connections = [[:core => 1]], id = "one_insulated_sector", line_length = 1.0)
     push!(cases,
         "one_insulated_sector" => LineParametersProblem(system,
-            homogeneous(rho = 100, eps_r = 10); frequencies))
-    pe = material(kind = :insulator, rho = 1.0e15, eps_r = 2.3)
-    xlpe = material(kind = :insulator, rho = 1.97e14, eps_r = 2.5, tan_delta = 1.0e-3)
-    semiconductive = Material(:semicon, 0.06, 1000.0)
+            homogeneous(electric = (; rho = 100, eps_r = 10)); frequencies))
+    pe = Material(:insulator; electric = (; rho = 1.0e15, eps_r = 2.3))
+    xlpe = Material(:insulator;
+        electric = (; rho = 1.97e14, eps_r = 2.5, tan_delta = 1.0e-3))
+    semiconductive = Material(:semicon; electric = (; rho = 0.06, eps_r = 1000.0))
     # A 220 kV single core whose conductor is six solid aluminum segments in a PE fill.
     segment = Solid(:segment,
         LineCableModels.SectorShaped(0, 31.15e-3, π / 3, 0, 1.25e-3, Placement(0, 0)), aluminum)
@@ -133,8 +139,9 @@ const REFERENCES = let
     end
     # A 36 kV pipe-type cable of three round cores, after Høidalen 2013, Table 1. Each core
     # lies 2 × 28 mm / √3 from the center of the pipe, so that the insulations touch.
-    pipe_aluminum = Material(:conductor, 3.365e-8, 1, 1, 20, 0.00429)
-    pipe_steel = Material(:conductor, 7.0e-8, 1, 10, 20, 0.0045)
+    pipe_aluminum = Material(:conductor; electric = (; rho = 3.365e-8, alpha = 0.00429))
+    pipe_steel = Material(:conductor;
+        electric = (; rho = 7.0e-8, mu_r = 10, alpha = 0.0045))
     a = 2 * 28.0e-3 / sqrt(3)
     function round_core(name, θ)
         conductor = Terminal(name,
@@ -157,7 +164,8 @@ const REFERENCES = let
         system = build(CableSystem, [design], [Placement(0.0, -1.0)]; connections,
             id = case, line_length = 1.0)
         push!(cases,
-            case => LineParametersProblem(system, homogeneous(rho = 100, eps_r = 10);
+            case => LineParametersProblem(
+                system, homogeneous(electric = (; rho = 100, eps_r = 10));
                 frequencies))
     end
     cases
@@ -166,9 +174,9 @@ end
 # Three single-core cables in a flat formation 1 m deep, of 18/30 kV and 630 mm². The sheaths
 # are grounded, or retained as the conductors 4 to 6.
 function flat_problem(; frequencies, line_length = 1.0e4, grounded = true)
-    aluminium = Material(:conductor, 2.8264e-8, 1.0, 1.0, 20.0, 0.00403)
-    copper = Material(:conductor, 1.7241e-8, 1.0, 1.0, 20.0, 0.00393)
-    polymer = Material(:insulator, 1.0e14, 2.3)
+    aluminium = Material(:conductor; electric = (; rho = 2.8264e-8, alpha = 0.00403))
+    copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
+    polymer = Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.3))
     conductor = Terminal(:core, core(aluminium; r = 14.16e-3))
     main = insulation(conductor, polymer; t = 9.6e-3)
     shield = Terminal(:sheath, sheath(main, copper; t = 0.3e-3))
@@ -178,7 +186,9 @@ function flat_problem(; frequencies, line_length = 1.0e4, grounded = true)
         CableSystem, fill(design, 3), [Placement(x, -1.0) for x in (-0.2, 0.0, 0.2)];
         connections = [[:core => k, :sheath => grounded ? 0 : k + 3] for k in 1:3],
         id = "flat", line_length)
-    return LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0); frequencies)
+    return LineParametersProblem(
+        system,
+        homogeneous(electric = (; rho = 100.0, eps_r = 10.0)); frequencies)
 end
 
 # The numerical input of a problem in the computation of the coaxial formulation. It contains

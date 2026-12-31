@@ -1,6 +1,6 @@
 @testset "Plated bar permeability spread" begin
-    copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
-    polymer = Material(:insulator, 1e14, 2.5)
+    copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
+    polymer = Material(:insulator; electric = (; rho = 1e14, eps_r = 2.5))
     function μ(width)
         bar = Solid(:core_bar, Rectangular(width, 5e-3), copper)
         plated = Terminal(:core,

@@ -77,8 +77,9 @@ Define the materials and the cable design with the uncertain inputs:
 
 ```@example uncertainty
 using LineCableModels, Measurements
-copper = Material(:conductor, 1.7241e-8 ± 1.0e-10, 1, 0.999994, 20, 0.00393) # [Ω·m], [°C], [1/°C]
-insulation = Material(:insulator, 1.97e14, 2.3) # [Ω·m]
+copper = Material(:conductor;
+    electric = (; rho = 1.7241e-8 ± 1.0e-10, mu_r = 0.999994, alpha = 0.00393)) # [Ω·m], [1/°C]
+insulation = Material(:insulator; electric = (; rho = 1.97e14, eps_r = 2.3)) # [Ω·m]
 metal = Terminal(:core, Solid(:core_metal, Circular(0.0425 ± 0.0005), copper)) # [m]
 design = build(CableDesign, "insulated_wire", metal,
     Solid(:core_insulation, offset(metal, 1.0e-3), insulation)) # [m]
@@ -91,7 +92,8 @@ Build the system of two wires and compute its line parameters:
 system = build(CableSystem, [design, design], [Placement(0.0, -1.0), Placement(1.0, -1.0)];
     connections = [[:core => 1], [:core => 2]], id = "two_insulated_wires", line_length = 1.0)
 frequencies = 10.0 .^ range(-1, 7; length = 101) # [Hz]
-problem = LineParametersProblem(system, homogeneous(rho = 0.1); frequencies) # [Ω·m]
+problem = LineParametersProblem(system, homogeneous(electric = (; rho = 0.1)); # [Ω·m]
+    frequencies)
 result = compute(problem, CoaxialFormulation())
 k = argmin(abs.(result.frequencies .- 50.0))
 Measurements.value(result.frequencies[k]) # [Hz]

@@ -25,7 +25,7 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
         outer = offset(inner, 2.0e-3)
         @test r_ex(outer) ≈ 4.5e-3
         # The layer around a part is the layer around its outline.
-        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
+        copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
         @test offset(Solid(:core, Circular(1.5e-3), copper), 1.0e-3) == inner
         @test_throws DomainError offset(Circular(1.5e-3), -1.0e-3)
         @test_throws DomainError offset(Circular(1.5e-3), Inf)
@@ -762,8 +762,8 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
             @test (wire ⊆ segment) == inside
         end
         # A stranded part refuses a wire in the notch of its container.
-        air = Material(:insulator, Inf)
-        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
+        air = Material(:insulator; electric = (; rho = Inf))
+        copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
         inside,
         pocket = map((Placement(5.0e-3, 5.0e-3), Placement(13.0e-3, 13.0e-3))) do at
             [Solid(:wire, Circular(2.0e-3, at), copper)]
@@ -1110,8 +1110,8 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
     end
 
     @testset "the downward support of a strand of a course in a fill" begin
-        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
-        polymer = Material(:insulator, Inf)
+        copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
+        polymer = Material(:insulator; electric = (; rho = Inf))
         core = Terminal(:core, Solid(:core_metal, Circular(0.01), copper))
         wire, strand = Circular(0.001), Rectangular(0.004, 0.002)
         # The wires lie on the core, and the strands on the circle around the wires.

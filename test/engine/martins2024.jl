@@ -10,7 +10,8 @@ using SpecialFunctions: besselk
             mixed = :martins2024 => section),
         earth_admittance = (air = :wise1948, earth = :xue2018,
             mixed = :martins2024 => section))
-    problem = LineParametersProblem(reference.system, homogeneous(rho = 100, eps_r = 10);
+    problem = LineParametersProblem(
+        reference.system, homogeneous(electric = (; rho = 100, eps_r = 10));
         frequencies = [1e3, 1e6])
     result = compute(problem, formulation; trace = true)
     for k in eachindex(problem.frequencies)
@@ -38,7 +39,8 @@ using SpecialFunctions: besselk
 
     @testset "Pollaczek limit" begin
         # At 1 Hz and 0.1 Ω m, ω ε₀ / σ₂ is 5.56e-12 for both displacement terms (εr = 1).
-        low = LineParametersProblem(reference.system, homogeneous(rho = 0.1);
+        low = LineParametersProblem(
+            reference.system, homogeneous(electric = (; rho = 0.1));
             frequencies = [1.0])
         classical = CoaxialFormulation(
             earth_impedance = (air = :wise1934, earth = :pollaczek1926 => section,

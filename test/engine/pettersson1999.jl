@@ -3,20 +3,21 @@ using SpecialFunctions: besselk
 
 @testset "Engine pettersson1999 earth" begin
     Engine = LineCableModels.Engine
-    copper = Material(:conductor, 1.7241e-8, 1, 0.999994, 20, 0.00393)
+    copper = Material(:conductor;
+        electric = (; rho = 1.7241e-8, mu_r = 0.999994, alpha = 0.00393))
     wire = build(CableDesign, "wire",
         Terminal(:core, Solid(:core_metal, Circular(1e-3), copper)))
     frequencies = [1e3, 1e6]
     section = (integral = (rtol = 1e-11,),)
     formula = Engine.EarthReturn.Formula(Val(:pettersson1999); section...)
-    earth = homogeneous(rho = 100, eps_r = 1, mu_r = 1)
+    earth = homogeneous(electric = (; rho = 100))
 
     @testset "equal-height mutual symmetry" begin
         system = build(
             CableSystem, [wire, wire], [Placement(0.0, 1.0), Placement(1.0, 1.0)];
             connections = [[:core => 1], [:core => 2]], id = "overhead", line_length = 1.0)
         problem = LineParametersProblem(system, earth; frequencies)
-        for gamma in (0, EarthLayer(Inf, 1.0201, 1.0))
+        for gamma in (0, EarthLayer(electric = (; rho = Inf, eps_r = 1.0201)))
             prescribed = Engine.EarthReturn.Formula(
                 Val(:pettersson1999); section..., Γ = gamma)
             formulation = CoaxialFormulation(earth_impedance = prescribed,
@@ -34,7 +35,7 @@ using SpecialFunctions: besselk
             connections = [[:core => 1]], id = "filament", line_length = 1.0)
         problem = LineParametersProblem(system, earth; frequencies)
         h, r = 1.0, 1e-3
-        for gamma in (0, EarthLayer(Inf, 1.0201, 1.0))
+        for gamma in (0, EarthLayer(electric = (; rho = Inf, eps_r = 1.0201)))
             prescribed = Engine.EarthReturn.Formula(
                 Val(:pettersson1999); section..., Γ = gamma)
             formulation = CoaxialFormulation(earth_impedance = prescribed,
@@ -97,7 +98,8 @@ using SpecialFunctions: besselk
             CableSystem, [wire, wire], [Placement(0.0, 1.0), Placement(1.0, 2.0)];
             connections = [[:core => 1], [:core => 2]], id = "uneven", line_length = 1.0)
         prescribed = Engine.EarthReturn.Formula(
-            Val(:pettersson1999); section..., Γ = EarthLayer(Inf, 1.0201, 1.0))
+            Val(:pettersson1999); section..., Γ = EarthLayer(electric = (;
+                rho = Inf, eps_r = 1.0201)))
         result = compute(LineParametersProblem(system, earth; frequencies),
             CoaxialFormulation(earth_impedance = prescribed, earth_admittance = prescribed);
             trace = true)
