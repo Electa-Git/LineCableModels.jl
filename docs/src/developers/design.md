@@ -537,7 +537,7 @@ node 0 is the earth. `bothends`, `singlepoint`, `crossbonded` and `transposed` r
 a method for a line with its lengths and one for a route, by which the connections of two terminals are
 combined.
 
-A model is one type. `PiModel{K, T}` is the π circuit, with the aliases `ExactPi` and `NominalPi` for
+A model is one type. `PiModel{K, T, R}` is the π circuit, with the aliases `ExactPi` and `NominalPi` for
 the two kinds `K`. The kind is in the type, and the type of the model is inferred from the types of
 the arguments. `circuit` has the equations of each kind for one section, and `cascade` connects the
 sections. The current into an end for equal voltages at the two ends is computed beside the nodal
@@ -551,7 +551,9 @@ compute the series elements when they are called, and `admittance`, `conductance
 return the shunt elements. Each returns the matrices of the `first` and of the `last` end.
 
 `fortescue` transforms a `PiModel` to the symmetrical components of its circuits. It is a change of
-coordinates of the rows, and the result is a `PiModel` with full matrices.
+coordinates of the rows, and the result is a `PiModel` with full matrices. The parameter `R` is
+`:conductors` before it and `:sequences` after it, because the matrices do not show which of the two
+they are. A second transformation has no method.
 
 ### Numbers
 

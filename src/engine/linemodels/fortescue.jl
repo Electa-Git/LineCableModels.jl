@@ -18,15 +18,16 @@ diagonal are the couplings between the sequences, of one circuit and of differen
 
 # Arguments
 
-- `model`: line model with the phases as rows.
+- `model`: line model with the phases as rows. The result of `fortescue` is not accepted.
 - `circuits`: phases of each circuit, as rows of `model` in order. Each row is in one circuit, and a
   row alone in its circuit is not transformed. Default: one circuit, for up to three rows.
 
 # Returns
 
-- A [`PiModel`](@ref) of the same kind. The rows are the sequences of the first circuit, then those
-  of the next. For a circuit of three phases they are the zero, the positive and the negative
-  sequence. The labels in `terminals` contain the sequence and the labels of its conductors.
+- A [`PiModel`](@ref) of the same kind, with `:sequences` as its last type parameter. The rows are
+  the sequences of the first circuit, then those of the next. For a circuit of three phases they are
+  the zero, the positive and the negative sequence. The labels in `terminals` contain the sequence
+  and the labels of its conductors.
 
 # Errors
 
@@ -43,7 +44,7 @@ sequences = fortescue(circuit, [[1, 2, 3], [4, 5, 6]])  # two circuits of three 
 sequences.Yseries.first[2, 5, :]                        # between their positive sequences [S]
 ```
 """
-function fortescue(model::PiModel{K, T},
+function fortescue(model::PiModel{K, T, :conductors},
         circuits::AbstractVector{<:AbstractVector{<:Integer}} = singlecircuit(
             length(model.terminals))) where {K, T <: Real}
     n = length(model.terminals)
@@ -62,6 +63,7 @@ function fortescue(model::PiModel{K, T},
         append!(labels, n == 1 ? [conductors] : names .* ":" .* conductors)
     end
     sequences(Y) = stack(M -> A' * M * A, eachslice(Y; dims = 3))
-    return PiModel{K, T}(map(sequences, model.Yseries), map(sequences, model.Yshunt),
+    return PiModel{K, T, :sequences}(
+        map(sequences, model.Yseries), map(sequences, model.Yshunt),
         model.frequencies, model.line_length, labels)
 end

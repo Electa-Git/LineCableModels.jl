@@ -3,7 +3,8 @@ $(TYPEDEF)
 
 Represent a line between its two ends by a π circuit at each frequency: a series admittance between
 the ends and a shunt admittance at each end. The kind `K` of the circuit is `:exact` for
-[`ExactPi`](@ref) and `:nominal` for [`NominalPi`](@ref).
+[`ExactPi`](@ref) and `:nominal` for [`NominalPi`](@ref). The parameter `R` states what the rows
+are: `:conductors`, or `:sequences` after [`fortescue`](@ref).
 
 With ``\\mathbf V_1``, ``\\mathbf V_2`` the voltages at the two ends and ``\\mathbf I_1``,
 ``\\mathbf I_2`` the currents into the line there, the circuit is
@@ -26,7 +27,7 @@ The elements of the circuit are returned by [`impedance`](@ref), [`resistance`](
 
 $(TYPEDFIELDS)
 """
-struct PiModel{K, T <: Real}
+struct PiModel{K, T <: Real, R}
     """
     Series admittance between the two ends \\[S\\], with one matrix per frequency:
     ``\\mathbf Y_{\\mathrm{series},1}`` in the current into the `first` end and
@@ -112,8 +113,8 @@ the earth. The nodes of the joints and the open nodes are eliminated.
 
 # Returns
 
-- A [`PiModel`](@ref). Its number type is promoted from those of the line parameters and of the
-  lengths.
+- A [`PiModel`](@ref) with the conductors as rows. Its number type is promoted from those of the
+  line parameters and of the lengths.
 
 # Errors
 
@@ -142,7 +143,7 @@ function PiModel{K}(route::AbstractVector{<:Section}) where {K}
     Yshunt = (first = stack(x -> x.Yshunt.first, circuits),
         last = stack(x -> x.Yshunt.last, circuits))
     terminals = [join(labels[nodes .== row], "+") for row in rows]
-    return PiModel{K, T}(
+    return PiModel{K, T, :conductors}(
         Yseries, Yshunt, frequencies, sum(x -> x.line_length, route), terminals)
 end
 

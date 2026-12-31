@@ -219,7 +219,7 @@ using LinearAlgebra: Diagonal, I
                 flat_problem(; frequencies = [f], grounded = false), CoaxialFormulation())
             return fortescue(ExactPi(repeat(crossbonded(line, lengths, :sheath), 2)))
         end
-        @test map(sequence_circuits, [50.0, 100.0]) isa Vector{ExactPi{Float64}}
+        @test map(sequence_circuits, [50.0, 100.0]) isa Vector{ExactPi{Float64, :sequences}}
         for lengths in (Tuple{Int, Float64, Int}, Vector{Float64}, Vector{Int})
             @test isconcretetype(Base.promote_op(sequence_circuits, Float64, lengths))
         end
