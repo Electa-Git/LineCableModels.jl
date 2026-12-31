@@ -102,7 +102,8 @@ end
         system = build(CableSystem, [design], [Placement(0, -1)];
             connections = [[:core => 1]], id = "insulated-bar", line_length = 1.0)
         problem = LineParametersProblem(system, reference.earth; frequencies = [0.1])
-        sample = (; f = 0.1, media = reference.earth.layers, Γ = 0.0im, κ = ())
+        sample = (; f = 0.1, media = map(layer -> layer.electric, reference.earth.layers),
+            Γ = 0.0im, κ = ())
         lengths = mktempdir() do folder
             cd(folder) do
                 extension.directory(extension.FieldModel(problem, FEM()), options) do path
@@ -147,7 +148,8 @@ end
             connections = [[t.name => k for (k, t) in enumerate(terminals(design))]],
             id = "screened-cores", line_length = 1.0)
         problem = LineParametersProblem(system, reference.earth; frequencies = [0.1])
-        sample = (; f = 0.1, media = reference.earth.layers, Γ = 0.0im, κ = ())
+        sample = (; f = 0.1, media = map(layer -> layer.electric, reference.earth.layers),
+            Γ = 0.0im, κ = ())
         report = mktempdir() do folder
             cd(folder) do
                 extension.directory(extension.FieldModel(problem, FEM()), options) do path
@@ -166,7 +168,8 @@ end
         coarse = ComputationOptions(GmshBackend, FEM; workers = 1, mesh_size_factor = 2.0)
         problem = LineParametersProblem(
             milliken.system, milliken.earth; frequencies = [1.0e5])
-        sample = (; f = 1.0e5, media = milliken.earth.layers, Γ = 0.0im, κ = ())
+        sample = (; f = 1.0e5, media = map(layer -> layer.electric, milliken.earth.layers),
+            Γ = 0.0im, κ = ())
         mktempdir() do folder
             cd(folder) do
                 extension.directory(extension.FieldModel(problem, FEM()), coarse) do path
