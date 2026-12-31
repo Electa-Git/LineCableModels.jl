@@ -16,7 +16,8 @@
 
 using LineCableModels, Gmsh, GetDP_jll, Dates, Printf
 
-copper = Material(:conductor, 1.7241e-8, 1.0, 0.999994, 20.0, 0.00393) # [Ω·m], [°C], [1/°C]
+copper = Material(:conductor;
+    electric = (; rho = 1.7241e-8, mu_r = 0.999994, alpha = 0.00393)) # [Ω·m], [1/°C]
 frequencies = 10.0 .^ range(-1.0, 6.0; length = 71) # [Hz]
 heights = (overhead = (1.0, 1.0), underground = (-1.0, -1.0), mixed = (1.0, -1.0)) # [m]
 radii = [0.1, 1.0, 4.25, 8.5] # [cm]
@@ -99,7 +100,7 @@ foreach(cases) do (; placement, radius, earth)
     system = build(CableSystem, [wire, wire], [Placement(0.0, y1), Placement(1.0, y2)];
         connections = [[:core => 1], [:core => 2]], id = "copper_wire_pair",
         line_length = 1000.0) # [m]
-    problem = LineParametersProblem(system, homogeneous(; earth...);
+    problem = LineParametersProblem(system, homogeneous(electric = earth);
         temperature = 20.0, frequencies)
     results = map(sources) do (name, formulation)
         options = formulation isa FEM ? (; overrides) : (;)

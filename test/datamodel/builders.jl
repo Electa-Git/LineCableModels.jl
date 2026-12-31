@@ -1,11 +1,12 @@
 using LineCableModels.BaseGeometry: Contour
 
 @testset "DataModel builders" begin
-    copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
-    polymer = Material(:insulator, 1.0e14, 2.3)
-    semicon = Material(:semicon, 1000.0, 1000.0)
-    steel = Material(:conductor, 1.7475e-7, 1.0, 36.6326, 20.0, 0.0045)
-    air = material(kind = :insulator, rho = Inf)
+    copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
+    polymer = Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.3))
+    semicon = Material(:semicon; electric = (; rho = 1000.0, eps_r = 1000.0))
+    steel = Material(:conductor;
+        electric = (; rho = 1.7475e-7, mu_r = 36.6326, alpha = 0.0045))
+    air = Material(:insulator; electric = (; rho = Inf))
 
     @testset "the wires of the references" begin
         bare = @design "bare_wire" begin
@@ -96,21 +97,24 @@ using LineCableModels.BaseGeometry: Contour
         rod = Circular(10.0e-3)
         @test tape(rod, copper; w = 10.0e-3, t = 0.1e-3, lay = LayRatio(10)) ==
               Stranded(
-            :tape_fill, Tubular(10.0e-3, 10.0e-3 + 0.1e-3), Material(:insulator, Inf),
+            :tape_fill, Tubular(10.0e-3, 10.0e-3 + 0.1e-3),
+            Material(:insulator; electric = (; rho = Inf)),
             helical.(
                 repeat(Solid(:tape, Rectangular(10.0e-3, 0.1e-3), copper),
                     CircularPattern(1; r = 10.0e-3 + 0.1e-3 / 2)), LayRatio(10), 10.0e-3 +
                                                                                  0.1e-3 / 2))
         @test tape(rod, semicon; w = 23.0e-3, t = 0.5e-3, n = 2, lay = LayRatio(10)) ==
               Stranded(
-            :tape_fill, Tubular(10.0e-3, 10.0e-3 + 0.5e-3), Material(:insulator, Inf),
+            :tape_fill, Tubular(10.0e-3, 10.0e-3 + 0.5e-3),
+            Material(:insulator; electric = (; rho = Inf)),
             helical.(
                 repeat(Solid(:tape, Rectangular(23.0e-3, 0.5e-3), semicon),
                     CircularPattern(2; r = 10.0e-3 + 0.5e-3 / 2)), LayRatio(10), 10.0e-3 +
                                                                                  0.5e-3 / 2))
         @test wires(rod, copper; shape = Circular(1.0e-3), n = 12, lay = LayRatio(8)) ==
               Stranded(
-            :wires_fill, Tubular(10.0e-3, 10.0e-3 + 2.0e-3), Material(:insulator, Inf),
+            :wires_fill, Tubular(10.0e-3, 10.0e-3 + 2.0e-3),
+            Material(:insulator; electric = (; rho = Inf)),
             helical.(
                 repeat(Solid(:wires, Circular(1.0e-3), copper),
                     CircularPattern(12; r = 10.0e-3 + 1.0e-3)), LayRatio(8), 10.0e-3 +
@@ -147,7 +151,7 @@ using LineCableModels.BaseGeometry: Contour
     end
 
     @testset "the courses of a stranded conductor lie on the part inside it" begin
-        oil = Material(:insulator, 1.0e12, 2.2)
+        oil = Material(:insulator; electric = (; rho = 1.0e12, eps_r = 2.2))
         wire = Circular(1.5e-3)
         # A course of one wire with no part inside it is the wire on the center.
         centered = @design "centered" begin
@@ -261,7 +265,7 @@ using LineCableModels.BaseGeometry: Contour
     end
 
     @testset "a tube around a filler, a sector and a pipe" begin
-        oil = Material(:insulator, 1.0e12, 2.2)
+        oil = Material(:insulator; electric = (; rho = 1.0e12, eps_r = 2.2))
         bore = filler(oil, Circular(5.0e-3))
         @test bore == Solid(:filler, Circular(5.0e-3), oil)
         @test core(copper, offset(bore, 5.0e-3)) ==
@@ -296,8 +300,8 @@ using LineCableModels.BaseGeometry: Contour
         # The sector cable and the pipe of the references, declared with the builders.
         designs = Dict(first(case) => first(last(case).system.designs)
         for case in REFERENCES)
-        aluminum = Material(:conductor, 2.8264e-8, 1, 1, 20, 0.00429)
-        pvc = Material(:insulator, Inf, 8.0)
+        aluminum = Material(:conductor; electric = (; rho = 2.8264e-8, alpha = 0.00429))
+        pvc = Material(:insulator; electric = (; rho = Inf, eps_r = 8.0))
         t = 1.1e-3
         sector = LineCableModels.SectorShaped(
             0, 10.24e-3, deg2rad(119.0), t / sind(60), 1.02e-3, Placement(0, 0))
@@ -312,10 +316,12 @@ using LineCableModels.BaseGeometry: Contour
         @test regions(single) == regions(reference)
         @test terminals(single) == terminals(reference)
 
-        pe = material(kind = :insulator, rho = 1.0e15, eps_r = 2.3)
-        xlpe = material(kind = :insulator, rho = 1.97e14, eps_r = 2.5, tan_delta = 1.0e-3)
-        pipe_aluminum = Material(:conductor, 3.365e-8, 1, 1, 20, 0.00429)
-        pipe_steel = Material(:conductor, 7.0e-8, 1, 10, 20, 0.0045)
+        pe = Material(:insulator; electric = (; rho = 1.0e15, eps_r = 2.3))
+        xlpe = Material(:insulator;
+            electric = (; rho = 1.97e14, eps_r = 2.5, tan_delta = 1.0e-3))
+        pipe_aluminum = Material(:conductor; electric = (; rho = 3.365e-8, alpha = 0.00429))
+        pipe_steel = Material(:conductor;
+            electric = (; rho = 7.0e-8, mu_r = 10, alpha = 0.0045))
         at = Placement(2 * 28.0e-3 / sqrt(3), 0.0)
         function round_core(name)
             conductor = Terminal(name,
@@ -385,7 +391,8 @@ using LineCableModels.BaseGeometry: Contour
             boundary = Circular(4.5e-3))
         laid = rope(strand; n = (1, 6), lay = LayRatio(14), boundary = Circular(13.5e-3))
         @test laid ==
-              Stranded(:rope_fill, Circular(13.5e-3), Material(:insulator, Inf),
+              Stranded(
+            :rope_fill, Circular(13.5e-3), Material(:insulator; electric = (; rho = Inf)),
             [strand;
              helical.(repeat(strand, CircularPattern(6; r = 9.0e-3)), LayRatio(14), 9.0e-3)])
         conductor = Terminal(:core, laid)
@@ -459,7 +466,8 @@ using LineCableModels.BaseGeometry: Contour
             start_angle = (0, 0, π / 12))
         wire = Solid(:stranded, Circular(1.5e-3), copper)
         @test conductor ==
-              Stranded(:stranded_fill, Circular(7.5e-3), Material(:insulator, Inf),
+              Stranded(:stranded_fill, Circular(7.5e-3),
+            Material(:insulator; electric = (; rho = Inf)),
             [wire;
              helical.(repeat(wire, CircularPattern(6; r = 3.0e-3)), LayRatio(10), 3.0e-3);
              helical.(repeat(wire, CircularPattern(12; r = 6.0e-3, start_angle = π / 12)),
@@ -500,8 +508,8 @@ using LineCableModels.BaseGeometry: Contour
     end
 
     @testset "a duct and the formations of a system written as blocks" begin
-        aluminum = Material(:conductor, 2.8264e-8, 1, 1, 20, 0.00429)
-        pvc = Material(:insulator, Inf, 8.0)
+        aluminum = Material(:conductor; electric = (; rho = 2.8264e-8, alpha = 0.00429))
+        pvc = Material(:insulator; electric = (; rho = Inf, eps_r = 8.0))
 
         # @duct in a @design block, against the plain enclosure of the three sectors.
         span, t = deg2rad(119.0), 1.1e-3

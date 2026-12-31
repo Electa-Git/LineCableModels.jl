@@ -1,8 +1,8 @@
 @testset "Engine problems" begin
-    copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
+    copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
     wire = build(CableDesign, "bare_wire",
         Terminal(:core, Solid(:core_metal, Circular(0.0425), copper)))
-    earth = homogeneous(rho = 100, eps_r = 10)
+    earth = homogeneous(electric = (; rho = 100, eps_r = 10))
     system = build(CableSystem, [wire, wire], [Placement(0.0, -1.0), Placement(1.0, -1.0)];
         connections = [[:core => 1], [:core => 2]], id = "two_wires", line_length = 1.0)
 
@@ -10,6 +10,19 @@
         problem = LineParametersProblem(system, earth; frequencies = [50, 1000])
         @test problem isa LineParametersProblem{Float64}
         @test problem.temperature === 20.0
+    end
+
+    @testset "a layer keeps its thermal properties in the number type of the problem" begin
+        soil = homogeneous(electric = (; rho = 100), thermal = (; rho = 1.2, c = 2.0e6))
+        problem = LineParametersProblem(system, soil; frequencies = [big"50.0"])
+        for (T, earth) in ((BigFloat, problem.earth), (BigFloat, map(BigFloat, soil)),
+            (Measurement{Float64}, map(x -> x ± 0.0, soil)))
+            layer = last(earth.layers)
+            @test layer isa EarthLayer{T}
+            @test resistivity(layer.thermal) == T(1.2)
+            @test heat_capacity(layer.thermal) == T(2.0e6)
+            @test emissivity(layer.thermal) === nothing
+        end
     end
 
     @testset "mapping preserves the two-wire problem" begin

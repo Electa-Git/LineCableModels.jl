@@ -82,7 +82,7 @@ function make_getdp(path::AbstractString, model::FieldModel,
     system = model.problem.system
     controls = options.overrides
     materials = model.materials
-    air = first(model.problem.earth.layers)
+    air = first(model.problem.earth.layers).electric
     data = (; NumTerminals = length(system.terminals), NumCables = length(system.designs),
         NumMaterialGroups = length(materials), CADGeometryTolerance = 1e-8,
         # The divisions of each region give ConductorThicknessElements to the native files.
@@ -124,8 +124,8 @@ function make_getdp(path::AbstractString, model::FieldModel,
         MaterialT0 = [material.T0 for material in materials],
         MaterialAlpha = [material.α for material in materials],
         MaterialTanDelta = [material.tanδ for material in materials],
-        Temperature = model.problem.temperature, AirSigma = inv(air.rho),
-        AirEpsR = air.eps_r, AirMuR = air.mu_r, Xcenter = model.center)
+        Temperature = model.problem.temperature, AirSigma = inv(air.ρ),
+        AirEpsR = air.εᵣ, AirMuR = air.μᵣ, Xcenter = model.center)
     open(joinpath(path, "input", "model_data.pro"), "w") do io
         println(io, "// Resolved LineCableModels FEM inputs; solver logic lives in getdp/*.pro")
         define(io, "", data)
@@ -297,14 +297,14 @@ function run_gmsh(path::AbstractString, samples, options::ComputationOptions{Gms
     labels = length(readdir(joinpath(path, "mesh"))) .+ eachindex(samples)
     meshes = map(labels, samples) do k, sample
         earth = last(sample.media)
-        σ = inv(earth.rho)
+        σ = inv(earth.ρ)
         isfinite(σ) && σ >= 0 || throw(DomainError(σ,
             "earth conductivity must be finite and at least zero at frequency $(sample.f) Hz"))
         all(isfinite, sample.κ) ||
             throw(DomainError(sample.κ, "the transverse wavenumbers must be finite"))
         numbers = Pair{String, Float64}["SampleIndex" => k, "FrequencyHz" => sample.f,
         "GammaRe" => real(sample.Γ), "GammaIm" => imag(sample.Γ), "EarthSigma" => σ,
-        "EarthEpsR" => earth.eps_r, "EarthMuR" => earth.mu_r]
+        "EarthEpsR" => earth.εᵣ, "EarthMuR" => earth.μᵣ]
         # A sample without transverse wavenumbers has no medium to give.
         for (medium, κ) in enumerate(sample.κ),
             (name, part) in (("KappaRe", real), ("KappaIm", imag))

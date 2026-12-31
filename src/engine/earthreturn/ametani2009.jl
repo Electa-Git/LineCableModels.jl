@@ -49,7 +49,7 @@ function (f::Formula{:ametani2009})(
     h_a = max(cables[i].y, cables[j].y)
     h_g = -min(cables[i].y, cables[j].y)
     y = abs(cables[i].x - cables[j].x)
-    m = sqrt(s * μ₀ / sample.media[2].rho)
+    m = sqrt(s * μ₀ / sample.media[2].ρ)
     p = inv(m)
     S = sqrt((h_a + h_g + 2p)^2 + y^2)
     D = hypot(h_a + h_g, y)

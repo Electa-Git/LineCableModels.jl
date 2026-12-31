@@ -23,7 +23,7 @@ include("engine/Engine.jl")
 using .Commons: build, resolve, validate, compute, defaults, select, nominal, tolerance,
                 AbstractFormulation,
                 AbstractBackend, FormulationOptions, ComputationOptions
-using .Materials: Material, material, Electric, Thermal, resistivity, permittivity,
+using .Materials: Material, Electric, Thermal, resistivity, permittivity,
                   permeability, reference_temperature, temperature_coefficient,
                   loss_tangent, heat_capacity, emissivity, absorptivity, viscosity,
                   expansion
@@ -53,7 +53,7 @@ using .Engine.LineModels: Section, bothends, singlepoint, crossbonded, transpose
                           reactance, conductance, susceptance
 using PrecompileTools: @setup_workload, @compile_workload
 
-export Material, material, EarthLayer, EarthModel, homogeneous,
+export Material, EarthLayer, EarthModel, homogeneous,
        @layers
 export resistivity, permittivity, permeability, reference_temperature,
        temperature_coefficient, loss_tangent, heat_capacity, emissivity, absorptivity,

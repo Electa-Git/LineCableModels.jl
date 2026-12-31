@@ -72,13 +72,17 @@ include("bottommost.jl")
 include("martins2020.jl")
 include("xue2021.jl")
 
-# The media of the line at the frequency: the air as declared, and the layers below it as the
-# relation describes them, reduced by the model.
+# The media of the line at the frequency: the air as declared, and the layers below it reduced by
+# the model. The relation describes the electrical properties of a layer, and its thermal
+# properties and its thickness stay.
 function (model::Formula)(
         earth::EarthModel{T}, relation::EarthProperties.Formula, f::T) where {T <: Real}
     air, layers... = earth.layers
-    return (Medium{T}(air.rho, air.eps_r, air.mu_r, f),
-        model(map(layer -> relation(layer, f), layers), f))
+    described = map(layers) do (; electric, thermal, thickness)
+        return EarthLayer{T}(relation(electric, f), thermal, thickness)
+    end
+    (; ρ, εᵣ, μᵣ) = air.electric
+    return (Medium{T}(ρ, εᵣ, μᵣ, f), model(described, f))
 end
 
 """
@@ -99,7 +103,7 @@ is not positive at some frequency. The models hold for overhead conductors.
 """
 function validate(media::AbstractVector{<:NTuple{2, Medium}}, formula::Formula{ID},
         frequencies::AbstractVector{<:Real}) where {ID}
-    negative = findall(((_, earth),) -> nominal(earth.rho) <= 0, media)
+    negative = findall(((_, earth),) -> nominal(earth.ρ) <= 0, media)
     isempty(negative) ||
         @warn "the equivalent earth of :$ID has a resistivity that is not " *
               "positive at $(length(negative)) of $(length(media)) frequencies, " *

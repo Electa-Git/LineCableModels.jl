@@ -45,6 +45,8 @@ against the analytical formulas.
   It replaces the extension in HarmonicPowerModels 0.4.0, which takes a length in place of the route.
   That release can be installed with version 0.1 of this package only, and the extension requires a
   later one.
+- The relation `:lossy` of the slot `earth_properties` adds the polarization loss of a soil, given
+  by its loss tangent, to its conductivity. The default, `:constant`, leaves the loss out.
 - `meshreport(path)` counts the elements of a mesh that a run of the FEM backend kept, and gives
   their quality.
 
@@ -75,6 +77,22 @@ against the analytical formulas.
   is `below`. The function `cores(core, names; r)` takes the `names` after the part that it repeats,
   in place of the keyword `names`, and the part can have its insulation. The function
   `cores(members; r)` takes a list of different parts.
+- A material and an earth layer have their electrical and their thermal properties in the two
+  records `electric` and `thermal`, and are declared by them:
+
+  | 0.1.0 | 0.2.0 |
+  | --- | --- |
+  | `Material(:conductor, 1.72e-8, 1, 1, 20, 0.00393)` | `Material(:conductor; electric = (; rho = 1.72e-8, alpha = 0.00393))` |
+  | `material(kind = :insulator, rho = 1e14, eps_r = 2.3)` | `Material(:insulator; electric = (; rho = 1e14, eps_r = 2.3))` |
+  | the keywords `rho_thermal` and `sigma_solar` | `thermal = (; rho, sigma)` |
+  | `EarthLayer(100, 10, 1, 5)` | `EarthLayer(electric = (; rho = 100, eps_r = 10), thickness = 5)` |
+  | `homogeneous(rho = 100, eps_r = 10)` | `homogeneous(electric = (; rho = 100, eps_r = 10))` |
+  | `copper.rho`, `copper.rho_thermal` | `resistivity(copper.electric)`, `resistivity(copper.thermal)` |
+  | `layer.rho`, `layer.eps_r`, `layer.mu_r` | `layer.electric.ρ`, `layer.electric.εᵣ`, `layer.electric.μᵣ` |
+
+  The names of `electric` are those of 0.1.0, with the same defaults: `rho`, `eps_r`, `mu_r`, `T0`,
+  `alpha` and `tan_delta`. A thermal property that is not given is `nothing`. In 0.1.0 it was 0. The
+  property `theta_max`, which no computation read, is removed.
 - The builders of a role accept only the material classes of that role, and throw `MethodError`
   for another: a conductor for `core`, `stranded`, `wires` and `sheath`, an insulator for
   `insulation`, `bedding`, `jacket` and `filler`, a semicon or a conductor for `screen`. In

@@ -20,22 +20,22 @@ $(TYPEDFIELDS)
 """
 struct Medium{T <: Real}
     "Electrical resistivity, negative where the equivalent conductivity is negative \\[Ω·m\\]."
-    rho::T
+    ρ::T
     "Relative permittivity, negative where the layers are inductive \\[dimensionless\\]."
-    eps_r::T
+    εᵣ::T
     "Relative permeability, that of the deepest layer for the earth \\[dimensionless\\]."
-    mu_r::T
+    μᵣ::T
     "Admittivity \\[S/m\\]."
     ŷ::Complex{T}
     "Impedivity \\[Ω/m\\]."
     ẑ::Complex{T}
     "Square of the propagation constant \\[1/m²\\]."
     γ²::Complex{T}
-    function Medium{T}(rho::T, eps_r::T, mu_r::T, f::T) where {T <: Real}
+    function Medium{T}(ρ::T, εᵣ::T, μᵣ::T, f::T) where {T <: Real}
         s = Complex{T}(im * (2T(π) * f))
-        ŷ = admittivity(rho, eps_r, s)
-        ẑ = s * (μ₀ * mu_r)
-        return new{T}(rho, eps_r, mu_r, ŷ, ẑ, ẑ * ŷ)
+        ŷ = admittivity(ρ, εᵣ, s)
+        ẑ = s * (μ₀ * μᵣ)
+        return new{T}(ρ, εᵣ, μᵣ, ŷ, ẑ, ẑ * ŷ)
     end
 end
 
@@ -47,18 +47,18 @@ with `Float64`. The other arguments are the first fields of [`Medium`](@ref).
 
 # Errors
 
-- Throws `DomainError` when `rho` is `NaN`, when `eps_r` is not finite, or when `mu_r` is not
+- Throws `DomainError` when `ρ` is `NaN`, when `εᵣ` is not finite, or when `μᵣ` is not
   positive and finite.
 """
-function Medium(rho::Real, eps_r::Real, mu_r::Real, f::Real)
-    values = promote(rho, eps_r, mu_r, f)
+function Medium(ρ::Real, εᵣ::Real, μᵣ::Real, f::Real)
+    values = promote(ρ, εᵣ, μᵣ, f)
     T = promote_type(Float64, eltype(values))
     medium = Medium{T}(convert.(T, values)...)
     # The checks refuse only the values that break the formulas.
-    isnan(medium.rho) && throw(DomainError(medium.rho, "Medium.rho must not be NaN"))
-    isfinite(medium.eps_r) ||
-        throw(DomainError(medium.eps_r, "Medium.eps_r must be finite"))
-    isfinite(medium.mu_r) && medium.mu_r > zero(medium.mu_r) ||
-        throw(DomainError(medium.mu_r, "Medium.mu_r must be positive and finite"))
+    isnan(medium.ρ) && throw(DomainError(medium.ρ, "Medium.ρ must not be NaN"))
+    isfinite(medium.εᵣ) ||
+        throw(DomainError(medium.εᵣ, "Medium.εᵣ must be finite"))
+    isfinite(medium.μᵣ) && medium.μᵣ > zero(medium.μᵣ) ||
+        throw(DomainError(medium.μᵣ, "Medium.μᵣ must be positive and finite"))
     return medium
 end

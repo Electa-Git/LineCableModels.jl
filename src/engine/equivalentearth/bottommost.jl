@@ -33,6 +33,6 @@ defaults(::Type{Formula{:bottommost}}) = (;)
 
 function (::Formula{:bottommost})(layers::Tuple{Vararg{EarthLayer{T}}}, f::T) where {T <:
                                                                                      Real}
-    deepest = last(layers)
-    return Medium{T}(deepest.rho, deepest.eps_r, deepest.mu_r, f)
+    deepest = last(layers).electric
+    return Medium{T}(deepest.ρ, deepest.εᵣ, deepest.μᵣ, f)
 end

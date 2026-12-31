@@ -99,7 +99,8 @@ end
         CoaxialFormulation(earth_impedance =
         (air = :carson1926, earth = :saad1996, mixed = :carson1926)))
     @test_throws "gives no potential!" CoaxialFormulation(earth_admittance = :carson1926)
-    magnetic = LineParametersProblem(reference.system, homogeneous(rho = 0.1, mu_r = 2.0);
+    magnetic = LineParametersProblem(
+        reference.system, homogeneous(electric = (; rho = 0.1, mu_r = 2.0));
         frequencies = [10.0, 100.0])
     @test_logs (:warn,
         "the formula :carson1926 holds for mu_r_earth in 1.0 .. 1.0; " *

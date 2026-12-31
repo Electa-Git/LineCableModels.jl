@@ -1,11 +1,12 @@
 @testset "Engine numerical input" begin
     (; initialize_buffers) = LineCableModels.Engine
     FormulationOptions = LineCableModels.FormulationOptions
-    copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
-    polymer = Material(:insulator, 1.0e14, 2.3)
-    semicon = Material(:semicon, 1000.0, 1000.0)
-    steel = Material(:conductor, 1.7475e-7, 1.0, 36.6326, 20.0, 0.0045)
-    air = material(kind = :insulator, rho = Inf)
+    copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
+    polymer = Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.3))
+    semicon = Material(:semicon; electric = (; rho = 1000.0, eps_r = 1000.0))
+    steel = Material(:conductor;
+        electric = (; rho = 1.7475e-7, mu_r = 36.6326, alpha = 0.0045))
+    air = Material(:insulator; electric = (; rho = Inf))
     options = FormulationOptions(CoaxialFormulation)
 
     @testset "the wires of the references" begin
@@ -19,7 +20,7 @@
             system = build(CableSystem, [design, design],
                 [Placement(0.0, -1.0), Placement(1.0, -1.0)];
                 connections = [[:core => 1], [:core => 2]], id = design.id, line_length = 1.0)
-            problem = LineParametersProblem(system, homogeneous(rho = 0.1); frequencies = [50.0])
+            problem = LineParametersProblem(system, homogeneous(electric = (; rho = 0.1)); frequencies = [50.0])
             (; data, cables, cable) = coaxial_input(problem)
             (; bundle, kron) = initialize_buffers(Float64, system, options)
             @test cable == [1, 2] && kron.terminals == ["cable:1:core", "cable:2:core"]
@@ -71,7 +72,8 @@
             system = build(CableSystem, [design], [Placement(0.0, -1.0)];
                 connections = [[:core => 1, :sheath => 2, :armour => 3]], id = "coaxial",
                 line_length = 1.0)
-            problem = LineParametersProblem(system, homogeneous(rho = 100, eps_r = 10);
+            problem = LineParametersProblem(
+                system, homogeneous(electric = (; rho = 100, eps_r = 10));
                 frequencies = [50.0])
             (; data, cables, cable) = coaxial_input(problem)
             (; bundle, kron) = initialize_buffers(Float64, system, options)
@@ -116,8 +118,8 @@
     end
 
     @testset "the insulated sector's earth radius" begin
-        aluminum = Material(:conductor, 2.8264e-8, 1, 1, 20, 0.00429)
-        pvc = Material(:insulator, Inf, 8.0)
+        aluminum = Material(:conductor; electric = (; rho = 2.8264e-8, alpha = 0.00429))
+        pvc = Material(:insulator; electric = (; rho = Inf, eps_r = 8.0))
         span, t = deg2rad(119.0), 1.1e-3
         sector = LineCableModels.SectorShaped(
             0, 10.24e-3, span, t / sind(60), 1.02e-3, Placement(0, 0))
@@ -127,7 +129,8 @@
             Solid(:jacket, offset(main, 3.0e-3), pvc))
         system = build(CableSystem, [design], [Placement(0.0, -1.0)];
             connections = [[:core => 1]], id = "one_insulated_sector", line_length = 1.0)
-        problem = LineParametersProblem(system, homogeneous(rho = 100, eps_r = 10);
+        problem = LineParametersProblem(
+            system, homogeneous(electric = (; rho = 100, eps_r = 10));
             frequencies = 10.0 .^ range(-1, 7; length = 101))
         (; radius) = only(coaxial_input(problem).cables)
         @test radius ≈ 9.949e-3 rtol = 1e-3
@@ -141,7 +144,7 @@
         bedding = Solid(:sheath_bedding, offset(sheath, 3.0e-3), polymer)
         design = build(CableDesign, "three_tubes", core, main, sheath, bedding,
             Terminal(:armour, Solid(:armour_steel, offset(bedding, 4.0e-3), steel)))
-        earth = homogeneous(rho = 100, eps_r = 10)
+        earth = homogeneous(electric = (; rho = 100, eps_r = 10))
         bonded = build(CableSystem, [design], [Placement(0.0, -1.0)];
             connections = [[:core => 1, :sheath => 0, :armour => 1]], id = "bonded",
             line_length = 1.0)

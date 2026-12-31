@@ -34,8 +34,10 @@ using SpecialFunctions: besselix, besselkx, besseljx, besselk
         "coaxial_circular_strands", "overhead_bare_wires")
         (; system) = Dict(REFERENCES)[case]
         frequencies = [50.0, 1.6e5]
-        problem = LineParametersProblem(system, homogeneous(rho = 100.0); frequencies)
-        extended = LineParametersProblem(system, homogeneous(rho = big(100.0)); frequencies)
+        problem = LineParametersProblem(system, homogeneous(electric = (; rho = 100.0)); frequencies)
+        extended = LineParametersProblem(
+            system,
+            homogeneous(electric = (; rho = big(100.0))); frequencies)
         standard = compute(problem, CoaxialFormulation())
         result = compute(extended, CoaxialFormulation())
         for (a, b) in ((standard.Z, result.Z), (standard.Y, result.Y))
@@ -50,7 +52,8 @@ using SpecialFunctions: besselix, besselkx, besseljx, besselk
     @testset "the circuits in BigFloat" begin
         (; system) = Dict(REFERENCES)["overhead_bare_wires"]
         problem = LineParametersProblem(
-            system, homogeneous(rho = big(100.0)); frequencies = [50.0, 1.6e5])
+            system, homogeneous(electric = (; rho = big(100.0))); frequencies = [
+                50.0, 1.6e5])
         line = compute(problem, CoaxialFormulation(transposition = true))
         circuit = fortescue(ExactPi([Section(line, ℓ) for ℓ in (4.0e4, 6.0e4)]))
         @test circuit isa ExactPi{BigFloat}
@@ -69,13 +72,14 @@ using SpecialFunctions: besselix, besselkx, besseljx, besselk
     # contact followed the number type, and was 1e-40 m for a wire. The Float64 numbers 1.5e-3 and
     # 4.5e-3 of a wire and its container are 1e-19 m off a ratio of three.
     @testset "a cable whose parts touch in Float64 builds in BigFloat" begin
-        polymer = Material(:insulator, 1.0e14, 2.3)
-        copper(rho) = Material(:conductor, rho, 1.0, 1.0, 20.0, 0.00393)
+        polymer = Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.3))
+        copper(rho) = Material(:conductor; electric = (; rho, alpha = 0.00393))
         function impedances(cable, connection)
             system = build(CableSystem, [cable], [Placement(0.0, -1.0)];
                 connections = [connection], id = "cable", line_length = 1.0)
             problem = LineParametersProblem(
-                system, homogeneous(rho = 100.0); frequencies = [50.0, 1.0e5])
+                system, homogeneous(electric = (; rho = 100.0)); frequencies = [
+                    50.0, 1.0e5])
             (; Z, Y) = compute(problem, CoaxialFormulation(earth_impedance = :saad1996))
             return Z, Y
         end
@@ -161,15 +165,17 @@ using SpecialFunctions: besselix, besselkx, besseljx, besselk
     # Julia rounds 2π, sqrt(3) and 2 / 3 to Float64 before they meet a BigFloat. The results
     # then had 16 digits.
     @testset "the constants have the precision of the problem" begin
-        copper = Material(:conductor, 1.7241e-8, 1.0, 1.0, 20.0, 0.00393)
+        copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
         f, ω, rtol = 50, 100big(π), 64eps(BigFloat)
         core = Terminal(:core, Solid(:core_metal, Circular(big"10.0e-3"), copper))
-        polymer = insulation(core, Material(:insulator, Inf, 2.3); t = big"5.0e-3", tag = :main)
+        polymer = insulation(
+            core, Material(:insulator; electric = (; rho = Inf, eps_r = 2.3));
+            t = big"5.0e-3", tag = :main)
         screen = Terminal(:screen, sheath(polymer, copper; t = big"1.0e-3", tag = :tube))
         cable = build(CableDesign, "cable", core, polymer, screen)
         system = build(CableSystem, [cable], [Placement(0.0, -1.0)];
             connections = [[:core => 1, :screen => 0]], id = "cable", line_length = 1.0)
-        problem = LineParametersProblem(system, homogeneous(rho = 100.0); frequencies = [f])
+        problem = LineParametersProblem(system, homogeneous(electric = (; rho = 100.0)); frequencies = [f])
         C = 2big(π) * LineCableModels.ε₀ * big(2.3) / log(big"1.5")
         @test only(compute(problem, CoaxialFormulation()).Y) ≈ im * ω * C rtol = rtol
 
@@ -178,7 +184,7 @@ using SpecialFunctions: besselix, besselkx, besseljx, besselk
         system = build(
             CableSystem, [wire, wire], [Placement(0.0, 1.0), Placement(1.0, 1.0)];
             connections = [[:core => 1], [:core => 2]], id = "wires", line_length = 1.0)
-        problem = LineParametersProblem(system, homogeneous(rho = 100.0); frequencies = [f])
+        problem = LineParametersProblem(system, homogeneous(electric = (; rho = 100.0)); frequencies = [f])
         Z = compute(problem, CoaxialFormulation(earth_impedance = :gary1976)).Z
         p = sqrt(100 / (im * ω * LineCableModels.μ₀))
         @test Z[1, 2, 1] ≈
@@ -190,7 +196,7 @@ using SpecialFunctions: besselix, besselkx, besseljx, besselk
                 CableSystem, [wire, wire], [Placement(0.0, y₁), Placement(1.0, y₂)];
                 connections = [[:core => 1], [:core => 2]], id = "wires", line_length = 1.0)
             problem = LineParametersProblem(
-                system, homogeneous(rho = 100.0); frequencies = [f])
+                system, homogeneous(electric = (; rho = 100.0)); frequencies = [f])
             formula = id == :lucca1994 ? (@mixed :lucca1994) : id
             Z = compute(problem, CoaxialFormulation(earth_impedance = formula)).Z
             H = 2 + 2p

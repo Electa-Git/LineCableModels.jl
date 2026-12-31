@@ -56,7 +56,7 @@ The package is six modules in one load order, and seven extensions.
 | --- | --- |
 | `Commons` | the grammar: `validate`, `resolve`, `build`, `compute`, `defaults`, `select`, `integrate`, `initialize_buffers`, the abstract types `AbstractFormulation` and `AbstractBackend`, the option records |
 | `Materials` | `Material{T, K}`, a material of the class `K` with its properties in two records, `Electric` and `Thermal`, and the functions that return a property by its name |
-| `Earth` | `EarthLayer`, `EarthModel`, `homogeneous`: the air and the earth as a stack of layers. |
+| `Earth` | `EarthLayer`, `EarthModel`, `homogeneous`: the air and the earth as a stack of layers, each with an `Electric`, a `Thermal` and a thickness |
 | `BaseGeometry` | the plane geometry of the placement, the segments, arcs and elliptic arcs, the contour and every method on them, and the verb `draw`, which draws each curve of a contour on a canvas |
 | `DataModel` | the cross-sections with their contours, the parts of a cable, the cable design, the cable system, the equivalent of a cable in `CableData` and the builders of the surface syntax |
 | `Engine` | the problem, the formulations, the backends, the formula families, `Medium`, the air or the equivalent earth at a frequency, the numerical input, the buffers, the loop, the reductions, the spectral tools, the result and the line models |
@@ -243,8 +243,8 @@ each line after the first is the part of the line before it, the part on which i
 `build`, and its lines place the cables with `@at`, `@trefoil` and `@flat`.
 
 ```julia
-copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
-polyethylene = Material(:insulator, 1.0e14, 2.3)
+copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
+polyethylene = Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.3))
 wire = @design "insulated_wire" begin
     @terminal :core begin
         core(copper; r = 4.0e-3)
@@ -348,11 +348,11 @@ prescribed one. The constructor throws for two earth formulas whose options `Γ`
 because a computation has one point.
 
 The slot `earth_properties` contains a relation of `EarthProperties`, and the slot
-`equivalent_earth` a model of `EquivalentEarth`. The properties of each layer of the earth
-model at a frequency are given by the relation. The described layers below the air are then
-reduced by the model to the one medium used by the earth-return formulas. The model applied
-to the earth model, the relation and a frequency returns the air, as declared, and the
-equivalent earth. Each is a `Medium`, with its resistivity, relative permittivity, relative
+`equivalent_earth` a model of `EquivalentEarth`. The relation takes the electrical properties
+of a layer and returns those at a frequency. The described layers below the air, with their
+thermal properties and thicknesses as declared, are then reduced by the model to the one medium
+used by the earth-return formulas. The model applied to the earth model, the relation and a
+frequency returns the air, as declared, and the equivalent earth. Each is a `Medium`, with its resistivity, relative permittivity, relative
 permeability, admittivity, impedivity and `γ² = ẑ ŷ` at that frequency. Every step of both
 backends takes the two media from that call, the halved steps of the loop of the modes
 included. The constructor refuses a formula of the other family in either slot, because the

@@ -810,13 +810,15 @@ Build the system and compute its line parameters:
 
 ```@example fem
 using LineCableModels, Gmsh, GetDP_jll
-copper = Material(:conductor, 1.7241e-8, 1, 0.999994, 20, 0.00393) # [Ω·m], [°C], [1/°C]
+copper = Material(:conductor;
+    electric = (; rho = 1.7241e-8, mu_r = 0.999994, alpha = 0.00393)) # [Ω·m], [1/°C]
 wire = build(CableDesign, "bare_wire",
     Terminal(:core, Solid(:core_metal, Circular(0.0425), copper))) # [m]
 system = build(CableSystem, [wire, wire], [Placement(0.0, -1.0), Placement(1.0, -1.0)];
     connections = [[:core => 1], [:core => 2]], id = "two_bare_wires", line_length = 1.0)
 frequencies = (10.0 .^ range(-1, 7; length = 101))[[1, 51, 101]] # [Hz]
-problem = LineParametersProblem(system, homogeneous(rho = 0.1); frequencies) # [Ω·m]
+problem = LineParametersProblem(system, homogeneous(electric = (; rho = 0.1)); # [Ω·m]
+    frequencies)
 result = compute(problem, FEM())
 result.Z[1, 1, :] # [Ω/m]
 ```

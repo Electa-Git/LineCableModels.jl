@@ -2,11 +2,12 @@ using LinearAlgebra: Diagonal
 using LineCableModels: resolve
 
 @testset "Cable data of designs" begin
-    copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
-    polymer = Material(:insulator, 1.0e14, 2.3)
-    semicon = Material(:semicon, 1000.0, 1000.0)
-    steel = Material(:conductor, 1.7475e-7, 1.0, 36.6326, 20.0, 0.0045)
-    air = material(kind = :insulator, rho = Inf)
+    copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
+    polymer = Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.3))
+    semicon = Material(:semicon; electric = (; rho = 1000.0, eps_r = 1000.0))
+    steel = Material(:conductor;
+        electric = (; rho = 1.7475e-7, mu_r = 36.6326, alpha = 0.0045))
+    air = Material(:insulator; electric = (; rho = Inf))
 
     @testset "a wire is its own tube" begin
         core = Terminal(:core, Solid(:core_metal, Circular(0.0425), copper))
@@ -27,10 +28,11 @@ using LineCableModels: resolve
             inner = Solid(:inner, offset(core, 2.0e-3), polymer)
             design = build(CableDesign, "layers", core, inner,
                 Solid(:outer, offset(inner, 3.0e-3),
-                    Material(:insulator, 1.0e14, 2.3, mu_r)))
+                    Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.3, mu_r))))
             system = build(CableSystem, [design], [Placement(0.0, -1.0)];
                 connections = [[:core => 1]], id = "layers", line_length = 1.0)
-            problem = LineParametersProblem(system, homogeneous(rho = 100.0);
+            problem = LineParametersProblem(
+                system, homogeneous(electric = (; rho = 100.0));
                 frequencies = [f])
             only(compute(problem, CoaxialFormulation(); trace = true).trace.Zin)
         end
@@ -212,10 +214,10 @@ using LineCableModels: resolve
     end
 
     @testset "the fills of two wire courses lie inside the conductor" begin
-        local polymer = Material(:insulator, 1.0e14, 2.5)
-        local air = Material(:insulator, 1.0e14, 1.0)
+        local polymer = Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.5))
+        local air = Material(:insulator; electric = (; rho = 1.0e14))
         for eps_r in (1.0, 4.0)
-            compound = Material(:insulator, 1.0e14, eps_r)
+            compound = Material(:insulator; electric = (; rho = 1.0e14, eps_r))
             centre = Solid(:centre, Circular(2.0e-3), copper)
             inner = wires(centre, copper; shape = Circular(1.0e-3), n = 6,
                 lay = LayRatio(12), fill = air, tag = :inner)
@@ -236,8 +238,8 @@ using LineCableModels: resolve
     end
 
     @testset "a fill under metal of its terminal stays inside the tube" begin
-        local polymer = Material(:insulator, 1.0e14, 2.5)
-        compound = Material(:insulator, 1.0e14, 4.0)
+        local polymer = Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.5))
+        compound = Material(:insulator; electric = (; rho = 1.0e14, eps_r = 4.0))
         strand = Stranded(:fill, Circular(3.0e-3), compound,
             [Solid(:centre, Circular(1.0e-3), copper);
              helical.(
@@ -262,7 +264,7 @@ using LineCableModels: resolve
     # square of the fill, which takes Ametani's cylinder of its area and its perimeter, with
     # the resistance of the wire. The fill is no layer.
     @testset "a wire in a rectangular fill is the rectangle of the fill" begin
-        local polymer = Material(:insulator, 1.0e14, 2.5)
+        local polymer = Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.5))
         core = Terminal(:core,
             Stranded(:fill, Rectangular(20.0e-3, 20.0e-3), polymer,
                 [Solid(:wire, Circular(5.0e-3), copper)]))
@@ -330,7 +332,8 @@ using LineCableModels: resolve
         @test getproperty.(annuli(three), :material) == [polymer]
         @test_throws ArgumentError CableData(build(CableDesign, "bonded",
             Terminal(:phase, Enclosure(:pipe_fill, Circular(6.5e-3), polymer, members))))
-        warm = Material(:conductor, 1.7241e-8, 1, 1, 25, 0.00393)
+        warm = Material(:conductor;
+            electric = (; rho = 1.7241e-8, T0 = 25, alpha = 0.00393))
         wire = Solid(:core_wire, Circular(1.0e-3), copper)
         @test_throws ArgumentError CableData(build(CableDesign, "two_temperatures",
             Terminal(:core,
@@ -360,7 +363,7 @@ using LineCableModels: resolve
     # permeability is four times that logarithm's difference, so it holds to 4e-6. The
     # values are those of the commit 3e15c5a1b.
     @testset "a screen around a sector core is the tube of its thickness" begin
-        aluminum = Material(:conductor, 2.8264e-8, 1, 1, 20, 0.00429)
+        aluminum = Material(:conductor; electric = (; rho = 2.8264e-8, alpha = 0.00429))
         sector = LineCableModels.SectorShaped(
             0, 10.24e-3, deg2rad(119.0), 1.1e-3 / sind(60), 1.02e-3, Placement(0, 0))
         core = Terminal(:core, Solid(:core, sector, aluminum))
@@ -402,8 +405,8 @@ using LineCableModels: resolve
     # sector and the resistance of the wires. Wires 0.1 mm smaller at the same places leave
     # the tube where it is. The fill is no layer.
     @testset "the conductor of a stranded sector is the sector" begin
-        aluminum = Material(:conductor, 2.8264e-8, 1, 1, 20, 0.00429)
-        pvc = Material(:insulator, Inf, 8.0)
+        aluminum = Material(:conductor; electric = (; rho = 2.8264e-8, alpha = 0.00429))
+        pvc = Material(:insulator; electric = (; rho = Inf, eps_r = 8.0))
         wedge = LineCableModels.SectorShaped(
             0, 10.24e-3, deg2rad(119.0), 1.1e-3 / sind(60), 1.02e-3, Placement(0, 0))
         function strands(a)
@@ -452,7 +455,8 @@ using LineCableModels: resolve
         system = build(CableSystem, [cable], [Placement(0.0, -1.0)];
             connections = [[:a => 1, :b => 2, :c => 3, :neutral => 4]], id = "three_sectors",
             line_length = 1.0)
-        problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
+        problem = LineParametersProblem(
+            system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
             frequencies = [50.0, 1.0e4])
         result = @test_logs compute(problem, CoaxialFormulation())
         @test size(result.Z) == (4, 4, 2)
@@ -473,7 +477,8 @@ using LineCableModels: resolve
             system = build(CableSystem, [design], [Placement(0.0, -1.0)];
                 connections = [[:core => 1, :sheath => 2]], id = "core", line_length = 1.0)
             return compute(
-                LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
+                LineParametersProblem(
+                    system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
                     frequencies = [50.0, 1.0e3, 1.0e5]),
                 CoaxialFormulation())
         end
@@ -508,7 +513,8 @@ using LineCableModels: resolve
             system = build(CableSystem, [design], [Placement(0.0, -1.0)];
                 connections = [[:core => 1, :sheath => 2]], id = "core", line_length = 1.0)
             return compute(
-                LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
+                LineParametersProblem(
+                    system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
                     frequencies = [50.0, 1.0e3, 1.0e5]),
                 CoaxialFormulation())
         end
@@ -534,7 +540,8 @@ using LineCableModels: resolve
                 connections = [[:core => 1, :tube => 2, :screen => 3]], id = design.id,
                 line_length = 1.0)
             return compute(
-                LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
+                LineParametersProblem(
+                    system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
                     frequencies), CoaxialFormulation(); trace = true).trace.Zin
         end
         for dir in (1, -1)
@@ -574,8 +581,10 @@ using LineCableModels: resolve
     # An open tape and its fill tile one layer. Under a radial field the two carry their
     # currents in parallel, and the admittivity of the layer is the area-weighted sum of theirs.
     @testset "an open dielectric tape is one layer of the composite material" begin
-        polyester = material(kind = :insulator, rho = 1.0e15, eps_r = 3.3, tan_delta = 2.0e-3)
-        compound = material(kind = :insulator, rho = 1.0e13, eps_r = 2.2, tan_delta = 5.0e-4)
+        polyester = Material(:insulator;
+            electric = (; rho = 1.0e15, eps_r = 3.3, tan_delta = 2.0e-3))
+        compound = Material(:insulator;
+            electric = (; rho = 1.0e13, eps_r = 2.2, tan_delta = 5.0e-4))
         core = Terminal(:core, Solid(:core, Circular(10.0e-3), copper))
         binder = tape(
             core, polyester; w = 10.0e-3, t = 0.2e-3, lay = LayRatio(10), fill = compound)
@@ -603,8 +612,10 @@ using LineCableModels: resolve
     # interior. The interior is that of a cable without a conductor, alone and under the fill
     # and the wall of a duct.
     @testset "a tiled tape has the same layer in an interval and an interior" begin
-        polyester = material(kind = :insulator, rho = 1.0e15, eps_r = 3.3, tan_delta = 2.0e-3)
-        compound = material(kind = :insulator, rho = 1.0e13, eps_r = 2.2, tan_delta = 5.0e-4)
+        polyester = Material(:insulator;
+            electric = (; rho = 1.0e15, eps_r = 3.3, tan_delta = 2.0e-3))
+        compound = Material(:insulator;
+            electric = (; rho = 1.0e13, eps_r = 2.2, tan_delta = 5.0e-4))
         part = tape(Circular(7.0e-3), polyester; w = 10.0e-3, t = 0.2e-3,
             lay = LayRatio(10), fill = compound)
         interval = CableData(build(CableDesign, "interval_tape",
@@ -707,7 +718,8 @@ using LineCableModels: resolve
               [[d * cis(θ) for θ in θs]; 0] rtol = 1e-12
         system = build(CableSystem, [design], [Placement(0, -1)];
             connections = [[:core => 1, :screen => 0, :pipe => 0]], id = "pipe", line_length = 1.0)
-        problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
+        problem = LineParametersProblem(
+            system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
             frequencies = [50.0])
         # The jackets touch each other and the pipe, in air. Measured against order 80, as the
         # largest entry, Zin differs by 4.2e-13 at order 20 and Pin by 5.6e-8 at order 40. The
@@ -930,7 +942,7 @@ using LineCableModels: resolve
     # from that of the cores laid alone in the earth by up to 1.8e-5 at 10 kHz. Up to be00c7e57 the
     # polymer of the filler and of the jacket was missing from `Y`.
     @testset "the cores of one jacket have the medium of the jacket and its surface in the earth" begin
-        pvc = Material(:insulator, 1.0e13, 4.0)
+        pvc = Material(:insulator; electric = (; rho = 1.0e13, eps_r = 4.0))
         # Each kind of core is its wire and the insulation around it. A member is the wire
         # under the name of its terminal, with that insulation, at its place.
         phase, earth,
@@ -975,7 +987,8 @@ using LineCableModels: resolve
                 id = "apart", line_length = 1.0)
             results = map((whole, apart)) do system
                 return compute(
-                    LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
+                    LineParametersProblem(
+                        system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
                         frequencies = [50.0, 1.0e4]),
                     CoaxialFormulation(
                         internal_impedance = :schelkunoff1934 => (order = 0,),
@@ -1018,7 +1031,7 @@ using LineCableModels: resolve
     # tube, with the resistance and the geometric mean radius of the wall. Each pair of
     # results is equal to the bit on Julia 1.12.7.
     @testset "a rectangular duct is the pipe of its perimeter" begin
-        aluminum = Material(:conductor, 2.8264e-8, 1, 1, 20, 0.00429)
+        aluminum = Material(:conductor; electric = (; rho = 2.8264e-8, alpha = 0.00429))
         wire = core(copper; r = 5.0e-3)
         layer = insulation(wire, polymer; t = 3.0e-3)
         members = [Placement(x, 0.0) => Group(Terminal(name, wire), layer)
@@ -1066,7 +1079,8 @@ using LineCableModels: resolve
         piped,
         expected = map(systems) do system
             return compute(
-                LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
+                LineParametersProblem(
+                    system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
                     frequencies = [50.0, 1.0e4]),
                 CoaxialFormulation(internal_impedance = :schelkunoff1934 => (order = 0,),
                     shunt = :series => (order = 0,)); trace = true)
@@ -1095,7 +1109,7 @@ using LineCableModels: resolve
     # reduces to circles and annuli. The cable that declares the regions of its data has the
     # same data.
     @testset "the cables of one core reduce to circles and annuli" begin
-        oil = Material(:insulator, 1.0e12, 2.2)
+        oil = Material(:insulator; electric = (; rho = 1.0e12, eps_r = 2.2))
         a, b, w, t = 1.5e-3, 0.5e-3, 10.0e-3, 0.1e-3
         strands = stranded(copper; shape = Circular(a), n = (1, 6, 12), lay = LayRatio(12),
             boundary = Circular(5a), fill = air)
@@ -1245,7 +1259,8 @@ using LineCableModels: resolve
                 connections = [[name => k for (k, name) in enumerate(names)]],
                 id = design.id, line_length = 1.0)
             result = compute(
-                LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
+                LineParametersProblem(
+                    system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
                     frequencies = [50.0, 1.0e4]),
                 CoaxialFormulation())
             @test size(result.Z) == (length(names), length(names), 2)
@@ -1294,7 +1309,8 @@ using LineCableModels: resolve
             system = build(CableSystem, [hollow], [Placement(0.0, -1.0)];
                 connections = [[:core => 1, :sheath => 2]], id = "hollow", line_length = 1.0)
             return compute(
-                LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
+                LineParametersProblem(
+                    system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
                     frequencies = [50.0, 1.0e3, 1.0e5]),
                 CoaxialFormulation())
         end
@@ -1314,9 +1330,9 @@ using LineCableModels: resolve
     # shields it. At 50 Hz the merged region has less than a tenth of the resistance of the
     # layers, and `CableData` warns.
     @testset "one region stands for metals of one permeability" begin
-        aluminum = Material(:conductor, 2.8264e-8, 1, 1, 20, 0.00429)
-        lead = Material(:conductor, 2.14e-7, 1, 1, 20, 0.004)
-        iron = Material(:conductor, 1.0e-7, 1, 300, 20, 0.005)
+        aluminum = Material(:conductor; electric = (; rho = 2.8264e-8, alpha = 0.00429))
+        lead = Material(:conductor; electric = (; rho = 2.14e-7, alpha = 0.004))
+        iron = Material(:conductor; electric = (; rho = 1.0e-7, mu_r = 300, alpha = 0.005))
         function results(rod, tube)
             inner = Solid(:rod, Circular(10.0e-3), rod)
             outer = Solid(:tube, offset(inner, 2.0e-3), tube)
@@ -1330,7 +1346,8 @@ using LineCableModels: resolve
                 system = build(CableSystem, [first(case)], [Placement(0.0, -1.0)];
                     connections = [last(case)], id = first(case).id, line_length = 1.0)
                 return compute(
-                    LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
+                    LineParametersProblem(
+                        system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
                         frequencies = [50.0, 1.0e3]),
                     CoaxialFormulation()).Z[1, 1, :]
             end

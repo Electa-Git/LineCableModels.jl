@@ -172,8 +172,8 @@ end
     # times too small, without an error.
     @testset "a wire on a flat side splits it in both regions, $order" for order in
                                                                            (1:2, 2:-1:1)
-        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
-        polymer = Material(:insulator, Inf, 2.3)
+        copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
+        polymer = Material(:insulator; electric = (; rho = Inf, eps_r = 2.3))
         bar = Terminal(:bar, Solid(:bar, Rectangular(20.0e-3, 5.0e-3), copper))
         insulated = Group(bar, Solid(:insulation, offset(bar, 1.1e-3), polymer))
         wire = Terminal(:wire,
@@ -183,7 +183,7 @@ end
         system = build(CableSystem, [design], [Placement(0.0, -1.0)];
             connections = [[:bar => 1, :wire => 2]], id = "flat", line_length = 1.0)
         model = FieldModel(
-            LineParametersProblem(system, homogeneous(rho = 100.0); frequencies = [50.0]), FEM())
+            LineParametersProblem(system, homogeneous(electric = (; rho = 100.0)); frequencies = [50.0]), FEM())
         gmsh.initialize()
         try
             gmsh.option.setNumber("General.Verbosity", 0)
@@ -248,8 +248,8 @@ end
     @testset "the chords of a contact have the size of the elements, factor $m" for m in
                                                                                     (
         1.0, 0.25)
-        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
-        polymer = Material(:insulator, Inf, 2.3)
+        copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
+        polymer = Material(:insulator; electric = (; rho = Inf, eps_r = 2.3))
         core = Terminal(:core, Solid(:core, Circular(5.0e-3), copper))
         wire = Solid(:wire, Circular(1.0e-3, Placement(6.0e-3, 0)), copper)
         screen = Terminal(
@@ -260,7 +260,7 @@ end
             connections = [[:core => 1, :screen => 2]], id = "wire-on-layer",
             line_length = 1.0)
         problem = LineParametersProblem(
-            system, homogeneous(rho = 100.0, eps_r = 10.0); frequencies = [50.0])
+            system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0)); frequencies = [50.0])
         refined = ComputationOptions(GmshBackend, FEM; mesh_size_factor = m)
         gmsh.initialize()
         try
@@ -277,8 +277,8 @@ end
     # shared stretch is one curve of the drawing. The curves that bound the surfaces of
     # the cable together are then the curves of its outline.
     @testset "the regions of $n pressed strands tile the outline" for n in (1, 3)
-        aluminum = Material(:conductor, 2.8264e-8, 1, 1, 20, 0.00429)
-        pvc = Material(:insulator, Inf, 8.0)
+        aluminum = Material(:conductor; electric = (; rho = 2.8264e-8, alpha = 0.00429))
+        pvc = Material(:insulator; electric = (; rho = Inf, eps_r = 8.0))
         wedge = LineCableModels.SectorShaped(
             0, 10.24e-3, deg2rad(119.0), 1.1e-3 / sind(60), 1.02e-3, Placement(0, 0))
         names = (:a, :b, :c)[1:n]
@@ -286,14 +286,15 @@ end
             strand = Terminal(name,
                 stranded(aluminum; shape = Circular(1.14e-3), n = (1, 6, 12),
                     lay = LayRatio(12), boundary = wedge, packing = PowerDiagram(),
-                    fill = Material(:insulator, Inf), start_angle = π / 6, tag = :wires))
+                    fill = Material(:insulator; electric = (; rho = Inf)), start_angle = π /
+                                                                                         6, tag = :wires))
             return Group(strand, Solid(:insulation, offset(strand, 1.1e-3), pvc))
         end
         design = build(CableDesign, "pressed",
             Enclosure(:filler, Circular(13.57e-3), pvc, cores(members; r = 0)))
         system = build(CableSystem, [design], [Placement(0.0, -1.0)];
             connections = [[name => k for (k, name) in enumerate(names)]], id = "pressed", line_length = 1.0)
-        problem = LineParametersProblem(system, homogeneous(rho = 100); frequencies = [50.0])
+        problem = LineParametersProblem(system, homogeneous(electric = (; rho = 100)); frequencies = [50.0])
         gmsh.initialize()
         try
             geometry = build(Geometry, FieldModel(problem, FEM()), options)
@@ -414,9 +415,9 @@ end
     end
 
     @testset "the parallel of an elliptical duct is drawn within the tolerance" begin
-        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
-        air = Material(:insulator, Inf)
-        pvc = Material(:insulator, Inf, 3)
+        copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
+        air = Material(:insulator; electric = (; rho = Inf))
+        pvc = Material(:insulator; electric = (; rho = Inf, eps_r = 3))
         bore = Enclosure(:duct, LineCableModels.Elliptic(30e-3, 20e-3), air,
             [Terminal(:core, Solid(:core, Circular(0.01), copper))])
         design = build(CableDesign, "duct_wall", bore,
@@ -431,7 +432,8 @@ end
         @test LineCableModels.BaseGeometry.perimeter(LineCableModels.BaseGeometry.EllipticArc(
             Placement(0, 0), 3.0e-3, 2.0e-3, 0, π / 2, 0)) ≈
               0.003 * 1.3221199657742158 rtol = 1e-12
-        problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
+        problem = LineParametersProblem(
+            system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
             frequencies = [0.1])
         (; shape) = last(regions(system))
         wall = extension.section(shape, shape, options.overrides)
@@ -474,8 +476,8 @@ end
         (Circular(12.0e-3), 0.0im), (Circular(12.0e-3), -8.0e-3im),
         (Rectangular(36.0e-3, 26.0e-3), 13.0e-3 + 0.0im),
         (boundary(offset(Rectangular(30.0e-3, 20.0e-3), 3.0e-3)), -9.0e-3im))
-        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
-        polymer = Material(:insulator, Inf, 2.3)
+        copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
+        polymer = Material(:insulator; electric = (; rho = Inf, eps_r = 2.3))
         core = Circular(4.0e-3, Placement(at))
         metal = Terminal(:core, Solid(:core, core, copper))
         sizes = map(((Enclosure(:fill, duct, polymer, [metal]),),
@@ -499,8 +501,8 @@ end
     end
 
     @testset "an annular fill around round and rectangular courses" begin
-        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
-        polymer = Material(:insulator, Inf)
+        copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
+        polymer = Material(:insulator; electric = (; rho = Inf))
         metal = Terminal(:core, Solid(:core_metal, Circular(0.01), copper))
         wire, strip = Circular(0.001), Rectangular(0.004, 0.002)
         course = repeat(Solid(:wires, wire, copper),
@@ -512,7 +514,7 @@ end
                 Stranded(:fill, offset(metal, 0.004), polymer, [course; strips])))
         system = build(CableSystem, [design], [Placement(0.0, -1.0)];
             connections = [[:core => 1, :screen => 2]], id = "mixed_courses", line_length = 1.0)
-        problem = LineParametersProblem(system, homogeneous(rho = 100); frequencies = [50.0])
+        problem = LineParametersProblem(system, homogeneous(electric = (; rho = 100)); frequencies = [50.0])
         strand, container = map((8, length(regions(system)))) do i
             (; shape) = regions(system)[i]
             return extension.section(shape, shape, options.overrides)
@@ -532,9 +534,10 @@ end
     end
 
     @testset "an armour moved within the tolerance of containment keeps its fill" begin
-        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
-        polymer = Material(:insulator, Inf)
-        steel = Material(:conductor, 1.7475e-7, 1.0, 36.6326, 20.0, 0.0045)
+        copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
+        polymer = Material(:insulator; electric = (; rho = Inf))
+        steel = Material(:conductor;
+            electric = (; rho = 1.7475e-7, mu_r = 36.6326, alpha = 0.0045))
         moves = (-1.5e-9, -1e-10, 1e-12, 1e-10, 1.5e-9)
         @testset "the pattern radius moved by $δ m" for δ in moves
             metal = Terminal(:core, Solid(:core, Circular(21.5e-3), copper))
@@ -549,7 +552,7 @@ end
                 Solid(:jacket, offset(armour, 4.0e-3), polymer))
             system = build(CableSystem, [design], [Placement(0.0, -1.0)];
                 connections = [[:core => 1, :armour => 2]], id = "armour", line_length = 1.0)
-            problem = LineParametersProblem(system, homogeneous(rho = 100);
+            problem = LineParametersProblem(system, homogeneous(electric = (; rho = 100));
                 frequencies = [50.0])
             index = findfirst(region -> region.shape isa LineCableModels.PerforatedShape,
                 regions(system))

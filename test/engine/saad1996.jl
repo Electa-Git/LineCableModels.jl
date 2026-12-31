@@ -32,7 +32,7 @@ using SpecialFunctions: besselk
         result = compute(problem, formulation; trace = true)
         for (k, frequency) in enumerate(problem.frequencies)
             s = im * (2π * frequency)
-            m = sqrt(s * μ₀ / last(problem.earth.layers).rho)
+            m = sqrt(s * μ₀ / last(problem.earth.layers).electric.ρ)
             for i in eachindex(cables), j in eachindex(cables)
 
                 r = cables[i].radius
@@ -52,7 +52,8 @@ using SpecialFunctions: besselk
         Dict(REFERENCES)["overhead_bare_wires"], formulation)
     @test_throws "gives no potential!" CoaxialFormulation(earth_admittance = :saad1996)
     reference = Dict(REFERENCES)["two_bare_wires"]
-    magnetic = LineParametersProblem(reference.system, homogeneous(rho = 0.1, mu_r = 2.0);
+    magnetic = LineParametersProblem(
+        reference.system, homogeneous(electric = (; rho = 0.1, mu_r = 2.0));
         frequencies = [10.0, 100.0])
     @test_logs (:warn,
         "the formula :saad1996 holds for mu_r_earth in 1.0 .. 1.0; " *

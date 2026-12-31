@@ -92,7 +92,7 @@ function (f::Formula{:pollaczek1926})(
     h_j = abs(cables[j].y)
     y = abs(cables[i].x - cables[j].x)
     H = h_i + h_j
-    γ² = s * μ₀ * inv(sample.media[2].rho)
+    γ² = s * μ₀ * inv(sample.media[2].ρ)
     section = f.options.integral
     if (cables[i].earth_layer == 1) == (cables[j].earth_layer == 1)
         D = i == j ? cables[i].radius : hypot(y, h_i - h_j)

@@ -28,11 +28,13 @@ have a resistivity of 1000 Ω·m and a relative permittivity of 1000.
 =#
 
 # Conductors, semiconducting screens and insulators:
-aluminum = Material(:conductor, 2.8264e-8, 1.0, 1.0, 20.0, 0.00403) # [Ω·m], [°C], [1/°C]
-copper = Material(:conductor, 1.7241e-8, 1.0, 1.0, 20.0, 0.00393) # [Ω·m], [°C], [1/°C]
-semicon = Material(:semicon, 1000.0, 1000.0) # [Ω·m]
-xlpe = Material(:insulator, 1.0e14, 2.3) # [Ω·m]
-polyethylene = Material(:insulator, 1.0e14, 2.3) # [Ω·m]
+aluminum = Material(:conductor;
+    electric = (; rho = 2.8264e-8, alpha = 0.00403)) # [Ω·m], [1/°C]
+copper = Material(:conductor;
+    electric = (; rho = 1.7241e-8, alpha = 0.00393)) # [Ω·m], [1/°C]
+semicon = Material(:semicon; electric = (; rho = 1000.0, eps_r = 1000.0)) # [Ω·m]
+xlpe = Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.3)) # [Ω·m]
+polyethylene = Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.3)) # [Ω·m]
 
 #=
 ## Cable design
@@ -89,7 +91,7 @@ system = build(CableSystem, fill(design, 3), placements;
     line_length = 1.0) # [m]
 
 # Homogeneous earth and the harmonics of 50 Hz up to the 50th:
-earth = homogeneous(rho = 100.0, eps_r = 10.0) # [Ω·m]
+earth = homogeneous(electric = (; rho = 100.0, eps_r = 10.0)) # [Ω·m]
 frequencies = 50.0:50.0:2500.0 # [Hz]
 problem = LineParametersProblem(system, earth; temperature = 20.0, frequencies) # [°C]
 length(problem.frequencies)

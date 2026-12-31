@@ -24,7 +24,8 @@ end
     ε₀ = 8.8541878128e-12
     formulation = CoaxialFormulation(earth_admittance = :wise1948)
     reference = Dict(REFERENCES)["overhead_bare_wires"]
-    wet = LineParametersProblem(reference.system, homogeneous(rho = 100.0, eps_r = 10.0);
+    wet = LineParametersProblem(
+        reference.system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
         frequencies = reference.frequencies)
     (; cables) = coaxial_input(reference)
     n = length(cables)
@@ -45,15 +46,14 @@ end
     for problem in (reference, wet)
         result = @inferred compute(problem, formulation; trace = true)
         @test result isa Engine.LineParameters
+        air, soil = map(layer -> layer.electric, problem.earth.layers)
         for (k, frequency) in enumerate(problem.frequencies)
             s = im * (2π * frequency)
-            ε₁ = ε₀ * problem.earth.layers[1].eps_r
+            ε₁ = ε₀ * air.εᵣ
             ŷ₁ = s * ε₁
-            ŷ₂ = inv(problem.earth.layers[2].rho) + s * ε₀ * problem.earth.layers[2].eps_r
+            ŷ₂ = inv(soil.ρ) + s * ε₀ * soil.εᵣ
             a = ŷ₂ / ŷ₁
-            β² = s * μ₀ *
-                 (inv(problem.earth.layers[2].rho) +
-                  s * ε₀ * (problem.earth.layers[2].eps_r - problem.earth.layers[1].eps_r))
+            β² = s * μ₀ * (inv(soil.ρ) + s * ε₀ * (soil.εᵣ - air.εᵣ))
             for i in 1:n, j in 1:n
 
                 h_i = abs(cables[i].y)
@@ -83,7 +83,8 @@ end
         h = g / (2abs(sqrt(β²)))
         system = build(CableSystem, [reference.system.designs[1]], [Placement(0.0, h)];
             connections = [[:core => 1]], id = "wise", line_length = 1.0)
-        problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 15.0);
+        problem = LineParametersProblem(
+            system, homogeneous(electric = (; rho = 100.0, eps_r = 15.0));
             frequencies = [ω / (2π)])
         Pg = compute(problem, formulation; trace = true).trace.Pg
         MN = (2π * ε₀ * Pg[1, 1, 1] - log(2h / 0.0425)) / 2
@@ -101,7 +102,8 @@ end
         CoaxialFormulation(earth_admittance =
         (air = :wise1948, earth = :ideal, mixed = :wise1948)))
     @test_throws "gives no impedance!" CoaxialFormulation(earth_impedance = :wise1948)
-    magnetic = LineParametersProblem(reference.system, homogeneous(rho = 0.1, mu_r = 2.0);
+    magnetic = LineParametersProblem(
+        reference.system, homogeneous(electric = (; rho = 0.1, mu_r = 2.0));
         frequencies = [10.0, 100.0])
     @test_logs (:warn,
         "the formula :wise1948 holds for mu_r_earth in 1.0 .. 1.0; " *

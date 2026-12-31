@@ -30,9 +30,9 @@ A computation warns outside 100 Hz to 2 MHz [Portela1999, Pascoalato2022](@cite)
 
 # Callables
 
-`formula(layer, f)` returns the layer described by the relation at `f`.
+`formula(electric, f)` returns the electrical properties described by the relation at `f`.
 
-- `layer`: earth layer.
+- `electric`: electrical properties of the layer, an [`Electric`](@ref).
 - `f`: frequency \\[Hz\\].
 """
 Formula(::Val{:portela1999})
@@ -42,14 +42,14 @@ function defaults(::Type{Formula{:portela1999}})
 end
 domain(::Formula{:portela1999}) = (frequencies = 100.0 .. 2.0e6,)
 
-function (formula::Formula{:portela1999})(layer::EarthLayer{T}, f::T) where {T <: Real}
+function (formula::Formula{:portela1999})(electric::Electric{T}, f::T) where {T <: Real}
     β = convert(T, formula.options.beta)
     α = convert(T, formula.options.exponent)
-    σ_low = inv(layer.rho)
+    σ_low = inv(electric.ρ)
     ω = convert(T, 2) * convert(T, π) * f
     σ = σ_low + β * convert(T, 1e-6) * ω^α
     ε_r = β * convert(T, 1e-6) * tan(convert(T, π) * α / convert(T, 2)) *
           ω^(α - one(T)) / convert(T, ε₀)
     ρ = inv(σ)
-    return EarthLayer{T}(ρ, ε_r, layer.mu_r, layer.thickness)
+    return Electric{T}(ρ, ε_r, electric.μᵣ, electric.T₀, electric.α, zero(T))
 end

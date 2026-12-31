@@ -66,11 +66,7 @@ relation = CoaxialFormulation().resistivity
     resistivity(relation, copper.electric, 90)) # [Ω·m], [K·m/W], [Ω·m]
 ```
 
-The record of a material can be given to another, as in `thermal = copper.thermal`. The
-constructor `Material(kind, rho, eps_r, mu_r, T0, alpha)` takes the electrical properties by
-position after the class, whereas [`material`](@ref) takes them as keywords. Both have the
-defaults of the table and the keywords `tan_delta`, `rho_thermal` and `sigma_solar`. The last
-two are `rho` and `sigma` of the thermal properties.
+The record of a material can be given to another, as in `thermal = copper.thermal`.
 
 ## Shapes
 
@@ -192,9 +188,9 @@ of the two conductors is a terminal, and a jacket lies around the screen:
 
 ```@example data-model
 using LineCableModels
-copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
-polyethylene = Material(:insulator, 1.0e14, 2.3)
-air = Material(:insulator, Inf)
+copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
+polyethylene = Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.3))
+air = Material(:insulator; electric = (; rho = Inf))
 wire = Solid(:core, Circular(1.0e-3), copper) # [m]
 layer = helical.(repeat(wire, CircularPattern(6; r = 2.0e-3)), LayRatio(12), 2.0e-3) # [m]
 conductor = Terminal(:core, Stranded(:core_fill, Circular(3.0e-3), air, [wire; layer])) # [m]
@@ -276,8 +272,8 @@ The cable below is the cable of the section [Cable parts](@ref), declared with t
 
 ```@example data-model
 using LineCableModels
-copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
-polyethylene = Material(:insulator, 1.0e14, 2.3)
+copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
+polyethylene = Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.3))
 conductor = Terminal(:core,
     stranded(copper; shape = Circular(1.0e-3), n = (1, 6), lay = LayRatio(12),
         boundary = Circular(3.0e-3), tag = :core)) # [m]
@@ -516,11 +512,25 @@ circuits.terminals
 ## Earth model
 
 An [`EarthModel`](@ref) consists of a semi-infinite air layer above the layers of the earth.
-Each layer is an [`EarthLayer`](@ref) with its resistivity, relative permittivity and
-relative permeability. The last earth layer is semi-infinite, and each layer above it has a
-finite thickness. The function [`homogeneous`](@ref) builds the model of an air layer, with relative permittivity
-and permeability equal to 1, above a homogeneous earth. The macro [`@layers`](@ref) builds a
-model from the layers of its block, from the top down.
+Each layer is an [`EarthLayer`](@ref). It contains its electrical and its thermal properties in
+the fields `electric` and `thermal`, as a [`Material`](@ref) does, and its thickness in the
+field `thickness`. The last earth layer is semi-infinite, and each layer above it has a
+finite thickness. The function [`homogeneous`](@ref) builds the model of an air layer, with
+relative permittivity and permeability equal to 1, above a homogeneous earth:
+
+```@example material
+soil = homogeneous(electric = (; rho = 100, eps_r = 10), thermal = (; rho = 1.0))
+layer = last(soil.layers)
+(resistivity(layer.electric), resistivity(layer.thermal), layer.thickness) # [Ω·m], [K·m/W], [m]
+```
+
+The macro [`@layers`](@ref) builds a model from the layers of its block, from the top down. A
+layer without `thickness` is semi-infinite.
+
+The computation of the line parameters reads the electrical resistivity, the relative
+permittivity and the relative permeability of a layer, and none of its other properties. The
+loss tangent is read under the relation `:lossy` of the slot `earth_properties`, and for a
+medium prescribed as the option `Γ`.
 
 ## Interface between air and earth
 

@@ -29,7 +29,7 @@
         result = compute(problem, formulation; trace = true)
         for (k, frequency) in enumerate(problem.frequencies)
             s = im * (2π * frequency)
-            σ = inv(last(problem.earth.layers).rho)
+            σ = inv(last(problem.earth.layers).electric.ρ)
             p = 1 / sqrt(s * μ₀ * σ)
             for i in eachindex(cables), j in eachindex(cables)
 
@@ -49,7 +49,8 @@
     @test_throws "gives no potential!" CoaxialFormulation(earth_admittance = :gary1976)
     @test_throws DomainError compute(Dict(REFERENCES)["mixed_bare_wires"], formulation)
     reference = Dict(REFERENCES)["overhead_bare_wires"]
-    magnetic = LineParametersProblem(reference.system, homogeneous(rho = 0.1, mu_r = 2.0);
+    magnetic = LineParametersProblem(
+        reference.system, homogeneous(electric = (; rho = 0.1, mu_r = 2.0));
         frequencies = [10.0, 100.0])
     @test_logs (:warn,
         "the formula :gary1976 holds for mu_r_earth in 1.0 .. 1.0; " *

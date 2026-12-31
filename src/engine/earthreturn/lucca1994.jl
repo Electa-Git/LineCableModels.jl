@@ -51,7 +51,7 @@ function (f::Formula{:lucca1994})(
     h_g = -min(cables[i].y, cables[j].y)
     y = abs(cables[i].x - cables[j].x)
     V = h_a + h_g
-    σ₂ = inv(sample.media[2].rho)
+    σ₂ = inv(sample.media[2].ρ)
     p = inv(sqrt(s * μ₀ * σ₂))
     Hc = V + 2p
     S² = Hc^2 + y^2

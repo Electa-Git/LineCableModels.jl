@@ -84,7 +84,7 @@ function (f::Formula{:carson1926})(
     H = h_i + h_j
     D = hypot(y, h_i - h_j)
     D′ = hypot(y, H)
-    γ² = s * μ₀ * inv(sample.media[2].rho)
+    γ² = s * μ₀ * inv(sample.media[2].ρ)
     section = f.options.integral
     # `1 / (a₁ + a₂)` over the height in the air, with `a₁ = λ`
     J = first(integrate(

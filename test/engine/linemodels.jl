@@ -139,12 +139,12 @@ using LinearAlgebra: Diagonal, I
             "wire",
             Terminal(:phase,
                 Solid(:metal, Circular(12.0e-3),
-                    Material(:conductor, 2.8264e-8, 1.0, 1.0, 20.0, 0.00403))))
+                    Material(:conductor; electric = (; rho = 2.8264e-8, alpha = 0.00403)))))
         system = build(CableSystem, fill(wire, length(places)), places;
             connections = [[:phase => k] for k in eachindex(places)], id = "overhead",
             line_length = 1.0)
         return compute(
-            LineParametersProblem(system, homogeneous(rho = 100.0); raw.frequencies),
+            LineParametersProblem(system, homogeneous(electric = (; rho = 100.0)); raw.frequencies),
             CoaxialFormulation())
     end
 

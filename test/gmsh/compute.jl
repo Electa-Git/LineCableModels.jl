@@ -25,7 +25,8 @@ using LineCableModels.Engine: GmshBackend
     end
     @testset "earth sizing ceiling" begin
         reference = last(first(REFERENCES))
-        problem = LineParametersProblem(reference.system, homogeneous(rho = 1e6);
+        problem = LineParametersProblem(
+            reference.system, homogeneous(electric = (; rho = 1e6));
             temperature = reference.temperature, frequencies = reference.frequencies[1:1])
         mktempdir() do folder
             cd(folder) do
@@ -65,11 +66,13 @@ using LineCableModels.Engine: GmshBackend
         ("sharp-third",
             LineCableModels.SectorShaped(0, 10.0e-3, 2π / 3, 0, 0, Placement(0, 0)),
             2, 10.0e-3 / 2))
-        copper = Material(:conductor, 1.7241e-8, 1.0, 0.999994, 20.0, 0.00393)
+        copper = Material(:conductor;
+            electric = (; rho = 1.7241e-8, mu_r = 0.999994, alpha = 0.00393))
         design = build(CableDesign, id, Terminal(:core, Solid(:core, shape, copper)))
         system = build(CableSystem, [design], [Placement(0.0, 10.0)];
             connections = [[:core => 1]], id = id, line_length = 1.0)
-        problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
+        problem = LineParametersProblem(
+            system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
             frequencies = [0.1, 50.0])
         mktempdir() do folder
             cd(folder) do
@@ -111,12 +114,13 @@ using LineCableModels.Engine: GmshBackend
     # Above max_elements, the native files refuse the mesh of a sample before meshing, and a
     # computation without modes throws.
     @testset "a mesh above max_elements is refused" begin
-        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
+        copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
         design = build(CableDesign, "refused",
             Terminal(:core, Solid(:core, Circular(1.0e-2), copper)))
         system = build(CableSystem, [design], [Placement(0, -1)];
             connections = [[:core => 1]], id = "refused", line_length = 1.0)
-        problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
+        problem = LineParametersProblem(
+            system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
             frequencies = [50.0])
         mktempdir() do folder
             cd(folder) do
@@ -127,12 +131,13 @@ using LineCableModels.Engine: GmshBackend
     # A factorization that MUMPS does not complete stops GetDP, and the computation throws
     # its error. A working memory of 1 MB is too small for any factorization.
     @testset "a failed factorization throws" begin
-        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
+        copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
         design = build(CableDesign, "unfactorized",
             Terminal(:core, Solid(:core, Circular(1.0e-2), copper)))
         system = build(CableSystem, [design], [Placement(0, -1)];
             connections = [[:core => 1]], id = "unfactorized", line_length = 1.0)
-        problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
+        problem = LineParametersProblem(
+            system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
             frequencies = [50.0])
         mktempdir() do folder
             cd(folder) do
@@ -144,12 +149,13 @@ using LineCableModels.Engine: GmshBackend
         end
     end
     @testset "a conducting ellipse meshes and solves" begin
-        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
+        copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
         design = build(CableDesign, "conducting-ellipse",
             Terminal(:core, Solid(:core, LineCableModels.Elliptic(9.0e-3, 3.0e-3), copper)))
         system = build(CableSystem, [design], [Placement(0, -1)];
             connections = [[:core => 1]], id = "conducting-ellipse", line_length = 1.0)
-        problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
+        problem = LineParametersProblem(
+            system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
             frequencies = [0.1])
         mktempdir() do folder
             cd(folder) do
@@ -164,13 +170,15 @@ using LineCableModels.Engine: GmshBackend
     # An L-shaped polygon has a corner whose interior angle is 3π/2. The inward parallel
     # of its outline gains a curve there, so the outline has no graded layer.
     @testset "a reflex corner has no graded layer" begin
-        copper = Material(:conductor, 1.7241e-8, 1.0, 0.999994, 20.0, 0.00393)
+        copper = Material(:conductor;
+            electric = (; rho = 1.7241e-8, mu_r = 0.999994, alpha = 0.00393))
         shape = LineCableModels.Polygonal([(0.0, 0.0), (0.01, 0.0), (0.01, 0.004),
             (0.004, 0.004), (0.004, 0.01), (0.0, 0.01)])
         design = build(CableDesign, "reflex", Terminal(:core, Solid(:core, shape, copper)))
         system = build(CableSystem, [design], [Placement(0.0, 10.0)];
             connections = [[:core => 1]], id = "reflex", line_length = 1.0)
-        problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
+        problem = LineParametersProblem(
+            system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
             frequencies = [0.1])
         mktempdir() do folder
             cd(folder) do
@@ -180,34 +188,43 @@ using LineCableModels.Engine: GmshBackend
     end
     @testset "a $id meshes and solves" for (id, part, connections, n) in (
         ("duct-bank",
-            Enclosure(:bank, Rectangular(0.3, 0.2), Material(:insulator, Inf, 9),
+            Enclosure(:bank, Rectangular(0.3, 0.2),
+                Material(:insulator; electric = (; rho = Inf, eps_r = 9)),
                 repeat(
-                    Enclosure(:hole, Circular(0.05), Material(:insulator, Inf),
+                    Enclosure(:hole, Circular(0.05),
+                        Material(:insulator; electric = (; rho = Inf)),
                         [Terminal(:core,
                             Solid(:core, Circular(0.01),
-                                Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)))]),
+                                Material(:conductor;
+                                    electric = (; rho = 1.7241e-8, alpha = 0.00393))))]),
                     LinearPattern(2, 0.12))),
             [[:core => 1]], 2),
         ("elliptical-duct",
             Enclosure(
-                :duct, LineCableModels.Elliptic(30e-3, 20e-3), Material(:insulator, Inf),
+                :duct, LineCableModels.Elliptic(30e-3, 20e-3),
+                Material(:insulator; electric = (; rho = Inf)),
                 [Terminal(:core,
                     Solid(:core, Circular(0.01),
-                        Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)))]),
+                        Material(:conductor;
+                            electric = (; rho = 1.7241e-8, alpha = 0.00393))))]),
             [[:core => 1]], 1),
         ("elliptical-duct-wall",
             let bore = Enclosure(:duct, LineCableModels.Elliptic(30e-3, 20e-3),
-                    Material(:insulator, Inf),
+                    Material(:insulator; electric = (; rho = Inf)),
                     [Terminal(:core,
                         Solid(:core, Circular(0.01),
-                            Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)))])
-                Group(bore, Solid(:wall, offset(bore, 3e-3), Material(:insulator, Inf, 3)))
+                            Material(:conductor;
+                                electric = (; rho = 1.7241e-8, alpha = 0.00393))))])
+                Group(bore,
+                    Solid(:wall, offset(bore, 3e-3),
+                        Material(:insulator; electric = (; rho = Inf, eps_r = 3))))
             end,
             [[:core => 1]], 1))
         design = build(CableDesign, id, part)
         system = build(CableSystem, [design], [Placement(0, -1)];
             connections = connections, id = id, line_length = 1.0)
-        problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
+        problem = LineParametersProblem(
+            system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
             frequencies = [0.1])
         mktempdir() do folder
             cd(folder) do
@@ -228,13 +245,15 @@ using LineCableModels.Engine: GmshBackend
             LineCableModels.SectorShaped(0, 31.15e-3, π / 3, 0, 1.25e-3, Placement(0, 0)), 0.1e-3),
         ("bent-tape-layer",
             LineCableModels.SectorShaped(10.0e-3, 10.2e-3, π, 0, 0, Placement(0, 0)), 0.5e-3))
-        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
+        copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
         metal = Terminal(:core, Solid(:core, shape, copper))
         design = build(CableDesign, id, metal,
-            Solid(:layer, offset(metal, t), Material(:insulator, Inf, 3)))
+            Solid(:layer, offset(metal, t), Material(:insulator;
+                electric = (; rho = Inf, eps_r = 3))))
         system = build(CableSystem, [design], [Placement(0, -1)];
             connections = [[:core => 1]], id = id, line_length = 1.0)
-        problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
+        problem = LineParametersProblem(
+            system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
             frequencies = [0.1])
         mktempdir() do folder
             cd(folder) do
@@ -246,8 +265,8 @@ using LineCableModels.Engine: GmshBackend
         end
     end
     @testset "three coaxials in a pipe mesh and solve" begin
-        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
-        polymer = Material(:insulator, 1.0e14, 2.3)
+        copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
+        polymer = Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.3))
         metal = Terminal(:core, Solid(:core, Circular(0.01), copper))
         main = Solid(:insulation, offset(metal, 8.0e-3), polymer)
         shield = Terminal(:screen, Solid(:screen, offset(main, 1.0e-3), copper))
@@ -255,17 +274,19 @@ using LineCableModels.Engine: GmshBackend
             Solid(:jacket, offset(shield, 3.0e-3), polymer))
         d = 2 * 22.0e-3 / sqrt(3)
         bundle = Enclosure(:fill, Circular(22.0e-3 * (1 + 2 / sqrt(3))),
-            Material(:insulator, Inf),
+            Material(:insulator; electric = (; rho = Inf)),
             [LineCableModels.resolve(Placement(d * cos(θ), d * sin(θ)), coax)
              for θ in (π / 2, 7π / 6, 11π / 6)])
         pipe = Terminal(:pipe,
             Solid(:pipe, offset(bundle, 8.0e-3),
-                Material(:conductor, 1.7475e-7, 1.0, 36.6326, 20.0, 0.0045)))
+                Material(:conductor;
+                    electric = (; rho = 1.7475e-7, mu_r = 36.6326, alpha = 0.0045))))
         design = build(CableDesign, "pipe", bundle, pipe,
             Solid(:coating, offset(pipe, 3.0e-3), polymer))
         system = build(CableSystem, [design], [Placement(0, -1)];
             connections = [[:core => 1, :screen => 2, :pipe => 3]], id = "pipe", line_length = 1.0)
-        problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
+        problem = LineParametersProblem(
+            system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
             frequencies = [0.1])
         mktempdir() do folder
             cd(folder) do
@@ -278,13 +299,15 @@ using LineCableModels.Engine: GmshBackend
         end
     end
     @testset "a bent tape meshes and solves at high frequencies" begin
-        copper = Material(:conductor, 1.7241e-8, 1.0, 0.999994, 20.0, 0.00393)
+        copper = Material(:conductor;
+            electric = (; rho = 1.7241e-8, mu_r = 0.999994, alpha = 0.00393))
         shape = LineCableModels.SectorShaped(
             14.95e-3, 15.05e-3, 5π / 3, 0, 0, Placement(0, 0))
         design = build(CableDesign, "bent-tape", Terminal(:core, Solid(:core, shape, copper)))
         system = build(CableSystem, [design], [Placement(0.0, 10.0)];
             connections = [[:core => 1]], id = "bent-tape", line_length = 1.0)
-        problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
+        problem = LineParametersProblem(
+            system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
             frequencies = [10.0^6.2, 1.0e7])
         mktempdir() do folder
             cd(folder) do
@@ -304,18 +327,21 @@ using LineCableModels.Engine: GmshBackend
     # ωμ₀/8. At 100 kHz the skin depth, 0.27 mm, is below the wire radius. The mesh of the
     # wires then grows from the skin of the strand.
     @testset "a pressed strand meshes and solves" begin
-        aluminum = Material(:conductor, 2.8264e-8, 1, 1, 20, 0.00429)
+        aluminum = Material(:conductor; electric = (; rho = 2.8264e-8, alpha = 0.00429))
         wedge = LineCableModels.SectorShaped(
             0, 10.24e-3, deg2rad(119.0), 1.1e-3 / sind(60), 1.02e-3, Placement(0, 0))
         strand = Terminal(:core,
             stranded(aluminum; shape = Circular(1.14e-3), n = (1, 6, 12),
                 lay = LayRatio(12), boundary = wedge, packing = PowerDiagram(),
-                fill = Material(:insulator, Inf), start_angle = π / 6, tag = :wires))
+                fill = Material(:insulator;
+                    electric = (; rho = Inf)), start_angle = π / 6, tag = :wires))
         design = build(CableDesign, "pressed-strand", strand,
-            Solid(:insulation, offset(strand, 1.1e-3), Material(:insulator, Inf, 8.0)))
+            Solid(:insulation, offset(strand, 1.1e-3),
+                Material(:insulator; electric = (; rho = Inf, eps_r = 8.0))))
         system = build(CableSystem, [design], [Placement(0, -1)];
             connections = [[:core => 1]], id = "pressed-strand", line_length = 1.0)
-        problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
+        problem = LineParametersProblem(
+            system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
             frequencies = [0.1, 1.0e5])
         mktempdir() do folder
             cd(folder) do
@@ -355,7 +381,8 @@ using LineCableModels.Engine: GmshBackend
         system = build(CableSystem, fill(design, 3),
             trefoil(design; spacing = diameter, at = Placement(0.0, 10.0));
             connections = [[:core => k] for k in 1:3], id = "trefoil", line_length = 1.0)
-        problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
+        problem = LineParametersProblem(
+            system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
             frequencies = [1.0e4])
         result = mktempdir(folder -> cd(() -> compute(problem, FEM()), folder))
         for i in 1:3, j in 1:3
@@ -371,7 +398,7 @@ using LineCableModels.Engine: GmshBackend
         depth = LineCableModels.BaseGeometry.far(boundary(design)) + 0.04e-6
         system = build(CableSystem, [design], [Placement(0.0, -depth)];
             connections = [[:core => 1]], id = "shallow_wire", line_length = 1.0)
-        problem = LineParametersProblem(system, homogeneous(rho = 0.1); frequencies = [1.0e4])
+        problem = LineParametersProblem(system, homogeneous(electric = (; rho = 0.1)); frequencies = [1.0e4])
         result = mktempdir(folder -> cd(() -> compute(problem, FEM()), folder))
         @test result.Y ≈ compute(problem, CoaxialFormulation()).Y rtol = 1e-4
     end
@@ -385,13 +412,14 @@ using LineCableModels.Engine: GmshBackend
     # 1e-4 is three times the truncation error. The rest allows Z and P to move by 5e-8 between
     # two meshes of the design, where two runs of one design moved by 4.0e-11.
     @testset "the derivatives with respect to Γ² are the central differences" begin
-        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
+        copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
         wire = build(CableDesign, "bare_wire",
             Terminal(:core, Solid(:core_metal, Circular(0.01), copper)))
         system = build(CableSystem, [wire, wire],
             [Placement(0.0, -1.0), Placement(1.0, -1.0)];
             connections = [[:core => 1], [:core => 2]], id = "buried_pair", line_length = 1.0)
-        problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
+        problem = LineParametersProblem(
+            system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
             frequencies = [1.0e4])
         options = ComputationOptions(GmshBackend, FEM; workers = 1)
         Γ² = (0.014 + 0.014im)^2
@@ -436,15 +464,19 @@ using LineCableModels.Engine: GmshBackend
         reference = Dict(REFERENCES)["two_insulated_wires"]
         air = first(reference.earth.layers)
         layered = LineParametersProblem(reference.system,
-            EarthModel((air, EarthLayer(100.0, 10.0, 1.0, 5.0),
-                EarthLayer(500.0, 20.0, 1.0, 10.0), EarthLayer(50.0, 5.0, 1.0)));
+            EarthModel((
+                air, EarthLayer(electric = (; rho = 100.0, eps_r = 10.0), thickness = 5.0),
+                EarthLayer(electric = (; rho = 500.0, eps_r = 20.0), thickness = 10.0),
+                EarthLayer(electric = (; rho = 50.0, eps_r = 5.0))));
             frequencies = [1.0e6])
         formulation = FEM(earth_properties = :alipio2014, equivalent_earth = :xue2021)
         equivalent = last(formulation.equivalent_earth(
             layered.earth, formulation.earth_properties, 1.0e6))
         homogeneous = LineParametersProblem(reference.system,
             EarthModel((
-                air, EarthLayer(equivalent.rho, equivalent.eps_r, equivalent.mu_r)));
+                air,
+                EarthLayer(electric = (;
+                    rho = equivalent.ρ, eps_r = equivalent.εᵣ, mu_r = equivalent.μᵣ))));
             frequencies = [1.0e6])
         mktempdir() do folder
             cd(folder) do
@@ -460,9 +492,11 @@ using LineCableModels.Engine: GmshBackend
     # have no perfectly matched layer for a negative conductivity.
     @testset "a negative equivalent resistivity warns and is refused" begin
         reference = Dict(REFERENCES)["two_insulated_wires"]
-        earth = EarthModel((first(reference.earth.layers), EarthLayer(50.0, 4.0, 1.0, 1.0),
-            EarthLayer(2000.0, 30.0, 1.0, 20.0), EarthLayer(10.0, 60.0, 1.0, 3.0),
-            EarthLayer(300.0, 8.0, 1.0)))
+        earth = EarthModel((first(reference.earth.layers),
+            EarthLayer(electric = (; rho = 50.0, eps_r = 4.0), thickness = 1.0),
+            EarthLayer(electric = (; rho = 2000.0, eps_r = 30.0), thickness = 20.0), EarthLayer(
+                electric = (; rho = 10.0, eps_r = 60.0), thickness = 3.0),
+            EarthLayer(electric = (; rho = 300.0, eps_r = 8.0))))
         problem = LineParametersProblem(reference.system, earth; frequencies = [1.0e6])
         mktempdir() do folder
             cd(folder) do
@@ -504,7 +538,8 @@ using LineCableModels.Engine: GmshBackend
     end
     @testset "Measurement inputs" begin
         reference = last(first(REFERENCES))
-        copper = Material(:conductor, 1.7241e-8, 1, 0.999994, 20, 0.00393)
+        copper = Material(:conductor;
+            electric = (; rho = 1.7241e-8, mu_r = 0.999994, alpha = 0.00393))
         wire = build(CableDesign, "bare_wire",
             Terminal(:core, Solid(:core_metal, Circular(0.0425 ± 1e-4), copper)))
         system = build(CableSystem, [wire, wire],
@@ -531,8 +566,8 @@ using LineCableModels.Engine: GmshBackend
         end
     end
     @testset "Conductor reductions" begin
-        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
-        polymer = Material(:insulator, 1.0e14, 2.3)
+        copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
+        polymer = Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.3))
         metal = Terminal(:core, Solid(:core_metal, Circular(10e-3), copper))
         shield = Terminal(:sheath, Solid(:sheath_copper, Tubular(20e-3, 21e-3), copper))
         design = build(CableDesign, "coaxial", metal,
@@ -542,7 +577,7 @@ using LineCableModels.Engine: GmshBackend
             [Placement(0.0, -1.0), Placement(1.0, -1.0)];
             connections = [[:core => 1, :sheath => 0], [:core => 1, :sheath => 2]],
             id = "two cables/grounded", line_length = 1.0)
-        problem = LineParametersProblem(system, homogeneous(rho = 100); frequencies = [50.0])
+        problem = LineParametersProblem(system, homogeneous(electric = (; rho = 100)); frequencies = [50.0])
         mktempdir() do folder
             cd(folder) do
                 path = extension.directory(problem)
@@ -566,8 +601,8 @@ using LineCableModels.Engine: GmshBackend
         end
     end
     @testset "FEM transposition" begin
-        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
-        polymer = Material(:insulator, 1.0e14, 2.3)
+        copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
+        polymer = Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.3))
         metal = Terminal(:core, Solid(:core_metal, Circular(10e-3), copper))
         shield = Terminal(:sheath, Solid(:sheath_copper, Tubular(20e-3, 21e-3), copper))
         design = build(CableDesign, "coaxial", metal,
@@ -577,7 +612,7 @@ using LineCableModels.Engine: GmshBackend
             [Placement(0.0, -1.0), Placement(1.0, -1.0)];
             connections = [[:core => 1, :sheath => 0], [:core => 1, :sheath => 2]],
             id = "two cables/grounded", line_length = 1.0)
-        problem = LineParametersProblem(system, homogeneous(rho = 100); frequencies = [50.0])
+        problem = LineParametersProblem(system, homogeneous(electric = (; rho = 100)); frequencies = [50.0])
         mktempdir() do folder
             cd(folder) do
                 untransposed = compute(problem,

@@ -263,9 +263,9 @@ the result and an empty `# output`, as in the docstring of [`@layers`](@ref):
 ````julia
 ```jldoctest
 earth = @layers begin
-    EarthLayer(Inf, 1.0, 1.0)
-    EarthLayer(100.0, 10.0, 1.0, 5.0)
-    EarthLayer(1000.0, 10.0, 1.0)
+    EarthLayer(electric = (; rho = Inf))
+    EarthLayer(electric = (; rho = 100.0, eps_r = 10.0), thickness = 5.0)
+    EarthLayer(electric = (; rho = 1000.0, eps_r = 10.0))
 end
 @assert length(earth.layers) == 3
 # output

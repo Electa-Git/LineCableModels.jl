@@ -44,7 +44,7 @@
         end
         for (k, frequency) in enumerate(problem.frequencies)
             s = im * (2π * frequency)
-            m = sqrt(s * μ₀ / last(problem.earth.layers).rho)
+            m = sqrt(s * μ₀ / last(problem.earth.layers).electric.ρ)
             for i in eachindex(cables), j in eachindex(cables)
 
                 r = cables[i].radius
@@ -64,7 +64,8 @@
         Dict(REFERENCES)["overhead_bare_wires"], formulation)
     @test_throws "gives no potential!" CoaxialFormulation(earth_admittance = :wedepohl1973)
     reference = Dict(REFERENCES)["two_bare_wires"]
-    magnetic = LineParametersProblem(reference.system, homogeneous(rho = 0.1, mu_r = 2.0);
+    magnetic = LineParametersProblem(
+        reference.system, homogeneous(electric = (; rho = 0.1, mu_r = 2.0));
         frequencies = [10.0, 100.0])
     result = @test_logs compute(magnetic, formulation; trace = true)
     (; cables) = coaxial_input(magnetic)

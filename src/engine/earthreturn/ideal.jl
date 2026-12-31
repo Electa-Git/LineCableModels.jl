@@ -39,7 +39,7 @@ validate(formula::Formula{:ideal}, ::Int, ::Int) = formula
 
 function (f::Formula{:ideal})(
         ::Val{:P}, i, j, buffers, cables, sample, s::Complex{T}) where {T}
-    ε₁ = ε₀ * sample.media[1].eps_r
+    ε₁ = ε₀ * sample.media[1].εᵣ
     cables[i].earth_layer == 1 && cables[j].earth_layer == 1 || return zero(complex(ε₁))
     D = hypot(cables[i].x - cables[j].x, cables[i].y - cables[j].y)
     D′ = hypot(cables[i].x - cables[j].x, cables[i].y + cables[j].y)

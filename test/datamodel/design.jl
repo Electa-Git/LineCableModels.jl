@@ -22,9 +22,9 @@ LineCableModels.resolve(at::Placement, s::Stadium) = Stadium(s.w, s.r, at * s.at
 Base.map(f, s::Stadium) = Stadium(f(s.w), f(s.r), map(f, s.at))
 
 @testset "DataModel designs" begin
-    copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
-    polymer = Material(:insulator, 1.0e14, 2.3)
-    air = material(kind = :insulator, rho = Inf)
+    copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
+    polymer = Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.3))
+    air = Material(:insulator; electric = (; rho = Inf))
 
     @testset "a bare wire is one terminal" begin
         wire = build(CableDesign, "bare_wire",
@@ -45,8 +45,9 @@ Base.map(f, s::Stadium) = Stadium(f(s.w), f(s.r), map(f, s.at))
     end
 
     @testset "the coaxial cables of the references" begin
-        semicon = Material(:semicon, 1000.0, 1000.0)
-        steel = Material(:conductor, 1.7475e-7, 1.0, 36.6326, 20.0, 0.0045)
+        semicon = Material(:semicon; electric = (; rho = 1000.0, eps_r = 1000.0))
+        steel = Material(:conductor;
+            electric = (; rho = 1.7475e-7, mu_r = 36.6326, alpha = 0.0045))
         for (strand, metal) in ((Circular(1.5e-3), 37π * 1.5e-3^2),
             (Rectangular(3.0e-3, 3.0e-3), π * 1.5e-3^2 + 36 * 9.0e-6))
             # The courses and the armour at their radii, and on the outline of the part
@@ -397,7 +398,7 @@ Base.map(f, s::Stadium) = Stadium(f(s.w), f(s.r), map(f, s.at))
             Terminal(:core,
                 Stranded(:core_fill, Circular(5.0e-3), polymer,
                     [Solid(:core_metal, Circular(1.5e-3),
-                        material(kind = :conductor, rho = 1.7241e-8))])))
+                        Material(:conductor; electric = (; rho = 1.7241e-8)))])))
         fill = last(regions(filled)).shape
         mapped = map(identity, fill)
         @test eltype(only(fill.holes)) === Float64
@@ -408,13 +409,13 @@ Base.map(f, s::Stadium) = Stadium(f(s.w), f(s.r), map(f, s.at))
             build(CableSystem, [design, design],
                 [Placement(0.0, -1.0), Placement(1.0, -1.0)];
                 connections = [[:core => 1], [:core => 2]], id = "mixed", line_length = 1.0),
-            homogeneous(rho = 100); frequencies = [50.0])
+            homogeneous(electric = (; rho = 100)); frequencies = [50.0])
         result = compute(problem, CoaxialFormulation())
         @test result isa LineParameters
     end
 
     @testset "a cable declared in BigFloat takes π in BigFloat" begin
-        xlpe = Material(:insulator, 1.97e14, 2.5)
+        xlpe = Material(:insulator; electric = (; rho = 1.97e14, eps_r = 2.5))
         for (r, t) in ((big"10.0e-3", 8.0e-3), (10.0e-3, big"8.0e-3"),
             (big"10.0e-3", big"8.0e-3"))
             metal = Terminal(:core, Solid(:core_metal, Circular(r), copper))
@@ -436,8 +437,8 @@ Base.map(f, s::Stadium) = Stadium(f(s.w), f(s.r), map(f, s.at))
         end
         # The sector of `one_insulated_sector`. The parallel of a convex outline of perimeter
         # P at the distance s encloses the area P s + π s² more, by Steiner's formula.
-        aluminum = Material(:conductor, 2.8264e-8, 1, 1, 20, 0.00429)
-        pvc = Material(:insulator, Inf, 8.0)
+        aluminum = Material(:conductor; electric = (; rho = 2.8264e-8, alpha = 0.00429))
+        pvc = Material(:insulator; electric = (; rho = Inf, eps_r = 8.0))
         designs = map((identity, big)) do f
             t = f(1.1e-3)
             sector = SectorShaped(
@@ -488,7 +489,7 @@ Base.map(f, s::Stadium) = Stadium(f(s.w), f(s.r), map(f, s.at))
             connections = [[:core => 1]], id = "known", line_length = 1.0)
         @test system isa CableSystem{Float64}
         problem = @inferred LineParametersProblem(
-            system, homogeneous(rho = 100.0); frequencies = [50.0])
+            system, homogeneous(electric = (; rho = 100.0)); frequencies = [50.0])
         @test (@inferred compute(problem, CoaxialFormulation())) isa LineParameters
     end
     # A shape owes its contour, its placement by `resolve` and its `map`. Its measures, its
@@ -578,7 +579,7 @@ Base.map(f, s::Stadium) = Stadium(f(s.w), f(s.r), map(f, s.at))
     end
 
     @testset "a one-row duct bank" begin
-        concrete = Material(:insulator, Inf, 9)
+        concrete = Material(:insulator; electric = (; rho = Inf, eps_r = 9))
         hole = Enclosure(:hole, Circular(0.05), air,
             [Terminal(:core, Solid(:core, Circular(0.01), copper))])
         design = build(CableDesign, "bank",
@@ -617,8 +618,8 @@ Base.map(f, s::Stadium) = Stadium(f(s.w), f(s.r), map(f, s.at))
             regions(pressed)[1:7])
     end
     @testset "an elliptical duct with its wall builds" begin
-        air = Material(:insulator, Inf)
-        pvc = Material(:insulator, Inf, 3)
+        air = Material(:insulator; electric = (; rho = Inf))
+        pvc = Material(:insulator; electric = (; rho = Inf, eps_r = 3))
         pipe = Enclosure(:duct, Elliptic(30e-3, 20e-3), air,
             [Terminal(:core, Solid(:core, Circular(0.01), copper))])
         design = build(CableDesign, "duct_wall", pipe,
@@ -633,7 +634,7 @@ Base.map(f, s::Stadium) = Stadium(f(s.w), f(s.r), map(f, s.at))
     end
 
     @testset "a duct bank of unequal ducts in two rows" begin
-        concrete = Material(:insulator, Inf, 9)
+        concrete = Material(:insulator; electric = (; rho = Inf, eps_r = 9))
         wire = Terminal(:core, Solid(:core, Circular(0.01), copper))
         design = build(CableDesign, "bank",
             Enclosure(:bank, Rectangular(0.3, 0.3), concrete,
@@ -791,7 +792,8 @@ Base.map(f, s::Stadium) = Stadium(f(s.w), f(s.r), map(f, s.at))
             Tubular(1.0e-3, 2.0e-3), Rectangular(3.0e-3, 2.0e-3), Elliptic(3.0e-3, 2.0e-3),
             outline, offset(outline, 1.0e-3),
             conductor(), cable(), pipe(), trees()..., design, system, CableData(design),
-            EarthModel((EarthLayer(Inf, 1.0, 1.0), EarthLayer(100.0, 10.0, 1.0))))
+            EarthModel((EarthLayer(electric = (; rho = Inf)),
+                EarthLayer(electric = (; rho = 100.0, eps_r = 10.0)))))
         for thing in things
             a, b = map(BigFloat, thing), map(BigFloat, thing)
             @test a == b
@@ -843,10 +845,11 @@ Base.map(f, s::Stadium) = Stadium(f(s.w), f(s.r), map(f, s.at))
     end
 
     @testset "a design and a part print as a tree" begin
-        semicon = Material(:semicon, 1000.0, 1000.0)
-        steel = Material(:conductor, 1.7475e-7, 1.0, 36.6326, 20.0, 0.0045)
-        aluminum = Material(:conductor, 2.8264e-8, 1, 1, 20, 0.00429)
-        pvc = Material(:insulator, Inf, 8.0)
+        semicon = Material(:semicon; electric = (; rho = 1000.0, eps_r = 1000.0))
+        steel = Material(:conductor;
+            electric = (; rho = 1.7475e-7, mu_r = 36.6326, alpha = 0.0045))
+        aluminum = Material(:conductor; electric = (; rho = 2.8264e-8, alpha = 0.00429))
+        pvc = Material(:insulator; electric = (; rho = Inf, eps_r = 8.0))
         # The coaxial cable of the references has a core of 37 wires, a sheath and an armour
         # of 40 wires. The wires of a course print as one line, their count before the line
         # of the first: its overlength and its turns per unit length follow its material.

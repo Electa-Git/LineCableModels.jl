@@ -22,8 +22,11 @@ Medium
 
 The soil relations describe the variation of the resistivity and of the relative permittivity
 of an earth layer with the frequency. With the default relation, `:constant`, the properties of
-each layer are its static values at every frequency. With the other relations of
-`EarthProperties`, they are functions of the frequency.
+each layer are its static values at every frequency, and its loss tangent `tanδ` is left out.
+The relation `:lossy` adds the polarization loss to the conductivity of the layer, from its
+static values. The other relations of `EarthProperties` give the whole conductivity of a soil
+at the frequency, with its polarization loss, and the loss tangent of the layer is left out
+there too.
 
 ```@docs
 EarthProperties

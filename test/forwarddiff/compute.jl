@@ -4,8 +4,8 @@ using LinearAlgebra: norm
 # thickness and earth resistivity p, at 50 Hz.
 function trefoil_problem(p)
     rc, t, ρ = p
-    copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
-    polymer = Material(:insulator, 1.0e14, 2.3)
+    copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
+    polymer = Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.3))
     metal = Terminal(:core, Solid(:core_metal, Circular(rc), copper))
     shield = Terminal(:sheath,
         Solid(:sheath_copper, Tubular(rc + t, rc + t + 1.0e-3), copper))
@@ -18,15 +18,16 @@ function trefoil_problem(p)
             [:core => 1, :sheath => 4], [:core => 2, :sheath => 5], [
                 :core => 3, :sheath => 6]],
         id = "trefoil", line_length = 1000.0)
-    return LineParametersProblem(system, homogeneous(rho = ρ); frequencies = [50.0])
+    return LineParametersProblem(system, homogeneous(electric = (; rho = ρ)); frequencies = [50.0])
 end
 
 # An overhead line of three phases and an earth wire, of phase radius, earth-wire radius
 # and earth resistivity p, at 50 Hz.
 function overhead_problem(p)
     rw, re, ρ = p
-    aluminium = Material(:conductor, 2.8264e-8, 1, 1, 20, 0.00403)
-    steel = Material(:conductor, 1.7475e-7, 1.0, 36.6326, 20.0, 0.0045)
+    aluminium = Material(:conductor; electric = (; rho = 2.8264e-8, alpha = 0.00403))
+    steel = Material(:conductor;
+        electric = (; rho = 1.7475e-7, mu_r = 36.6326, alpha = 0.0045))
     phase = build(CableDesign, "phase",
         Terminal(:core, Solid(:core_metal, Circular(rw), aluminium)))
     shield = build(CableDesign, "earth_wire",
@@ -36,7 +37,7 @@ function overhead_problem(p)
     system = build(CableSystem, [phase, phase, phase, shield], places;
         connections = [[:core => 1], [:core => 2], [:core => 3], [:core => 0]],
         id = "line", line_length = 1000.0)
-    return LineParametersProblem(system, homogeneous(rho = ρ); frequencies = [50.0])
+    return LineParametersProblem(system, homogeneous(electric = (; rho = ρ)); frequencies = [50.0])
 end
 
 # The real and imaginary parts of Z, then of Y.
@@ -104,9 +105,11 @@ end
 function layered_problem(p)
     ρ = only(p)
     T = typeof(ρ)
-    earth = EarthModel((EarthLayer(T(Inf), 1.0, 1.0), EarthLayer(ρ, 4.0, 1.0, 1.0),
-        EarthLayer(T(2000), 30.0, 1.0, 20.0), EarthLayer(T(10), 60.0, 1.0, 3.0),
-        EarthLayer(T(300), 8.0, 1.0)))
+    earth = EarthModel((EarthLayer(electric = (; rho = T(Inf))),
+        EarthLayer(electric = (; rho = ρ, eps_r = 4.0), thickness = 1.0),
+        EarthLayer(electric = (; rho = T(2000), eps_r = 30.0), thickness = 20.0), EarthLayer(
+            electric = (; rho = T(10), eps_r = 60.0), thickness = 3.0),
+        EarthLayer(electric = (; rho = T(300), eps_r = 8.0))))
     return LineParametersProblem(trefoil_problem([10.0e-3, 8.0e-3, 100.0]).system, earth;
         frequencies = [1.0e6])
 end
@@ -123,22 +126,22 @@ end
 # first core for both, without the derivative of the other. A half-round span threw a `DomainError`.
 function half_round_problem(p)
     span, permittivities... = p
-    copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
-    pvc = Material(:insulator, Inf, 8.0)
+    copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
+    pvc = Material(:insulator; electric = (; rho = Inf, eps_r = 8.0))
     parts = map((:a, :b), permittivities, (0.0, Float64(π))) do name, ε, φ
         shape = LineCableModels.SectorShaped(0, 8.0e-3, span, 0, 1.0e-3, Placement(0, 0))
         metal = Terminal(name, Solid(name, shape, copper))
         LineCableModels.resolve(Placement(1.65e-3 * cos(φ), 0.0, φ),
             Group(metal,
                 Solid(Symbol(name, :_insulation), offset(metal, 1.6e-3),
-                    Material(:insulator, Inf, ε))))
+                    Material(:insulator; electric = (; rho = Inf, eps_r = ε)))))
     end
     room = Enclosure(:filler, Circular(12.25e-3), pvc, collect(parts))
     design = build(CableDesign, "half_round", room,
         Terminal(:screen, Solid(:screen, offset(room, 1.0e-3), copper)))
     system = build(CableSystem, [design], [Placement(0, -1)];
         connections = [[:a => 1, :b => 2, :screen => 3]], id = "half_round", line_length = 1.0)
-    return LineParametersProblem(system, homogeneous(rho = 100.0); frequencies = [50.0])
+    return LineParametersProblem(system, homogeneous(electric = (; rho = 100.0)); frequencies = [50.0])
 end
 
 @testset "half-round cores have the derivatives of their span and of each insulation" begin
@@ -180,9 +183,9 @@ end
 # lies on the centroid of its core, which the core radius does not move, and its tube ends at
 # that radius.
 @testset "a member off the origin of its frame has the derivatives of its core radius" begin
-    copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
-    polymer = Material(:insulator, 1.0e14, 2.5)
-    steel = Material(:conductor, 7.0e-8, 1.0, 10.0, 20.0, 0.0045)
+    copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
+    polymer = Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.5))
+    steel = Material(:conductor; electric = (; rho = 7.0e-8, mu_r = 10.0, alpha = 0.0045))
     function input(r)
         members = map(zip((:a, :b, :c), (0.0, 2π / 3, 4π / 3))) do (n, θ)
             conductor = Terminal(n,
@@ -212,9 +215,9 @@ end
 # of them the centre wire lies on the computed axis to the bit. Its distance from the axis then
 # takes the derivative zero.
 @testset "a member of seven wires has the derivatives of its wire radius" begin
-    copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
-    polymer = Material(:insulator, 1.0e14, 2.5)
-    steel = Material(:conductor, 7.0e-8, 1.0, 10.0, 20.0, 0.0045)
+    copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
+    polymer = Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.5))
+    steel = Material(:conductor; electric = (; rho = 7.0e-8, mu_r = 10.0, alpha = 0.0045))
     function stranded(r, θ)
         strand = Terminal(:a,
             Stranded(:a_fill, Circular(3r), polymer,
@@ -229,7 +232,8 @@ end
             Solid(:coating, offset(pipe, 5.0e-3), polymer))
         system = build(CableSystem, [design], [Placement(0.0, -1.0)];
             connections = [[:a => 1, :pipe => 2]], id = "stranded", line_length = 1.0)
-        problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
+        problem = LineParametersProblem(
+            system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
             frequencies = [50.0])
         return compute(problem, CoaxialFormulation())
     end
@@ -250,8 +254,8 @@ end
 # The lay at radius zero preserves the strand's resistivity and its zero partial.
 @testset "a lay over a strand at the radius 0 keeps it straight at a Dual radius" begin
     r = ForwardDiff.Dual(3.0e-3, 1.0)
-    copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
-    polymer = Material(:insulator, 1.0e14, 2.3)
+    copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
+    polymer = Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.3))
     strand = repeat(Solid(:core_metal, Circular(r), copper), CircularPattern(1; r = 0))
     metal = Terminal(:core, only(helical(strand, LayRatio(12), 0)))
     laid = build(CableDesign, "laid_wire", metal,
@@ -272,8 +276,8 @@ end
 # The matrices agree for both declarations of the centre strand.
 # Their values and partials agree separately.
 @testset "seven laid wires agree with a straight centre strand at a Dual radius" begin
-    copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
-    polymer = Material(:insulator, 1.0e14, 2.5)
+    copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
+    polymer = Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.5))
     r = ForwardDiff.Dual(3.0e-3, 1.0)
     results = map((true, false)) do centre_laid
         centre = repeat(Solid(:core_centre, Circular(r), copper),
@@ -288,7 +292,8 @@ end
             Solid(:core_insulation, offset(conductor, 3.0e-3), polymer))
         system = build(CableSystem, [design], [Placement(0.0, -1.0)];
             connections = [[:core => 1]], id = "core", line_length = 1.0)
-        problem = LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
+        problem = LineParametersProblem(
+            system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
             frequencies = [50.0, 1.0e3, 1.0e5])
         compute(problem, CoaxialFormulation())
     end

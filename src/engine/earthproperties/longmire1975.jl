@@ -33,9 +33,9 @@ A computation warns outside 5 Hz to 30 GHz.
 
 # Callables
 
-`formula(layer, f)` returns the layer described by the relation at `f`.
+`formula(electric, f)` returns the electrical properties described by the relation at `f`.
 
-- `layer`: earth layer.
+- `electric`: electrical properties of the layer, an [`Electric`](@ref).
 - `f`: frequency \\[Hz\\].
 """
 Formula(::Val{:longmire1975})
@@ -47,11 +47,11 @@ function defaults(::Type{Formula{:longmire1975}})
 end
 domain(::Formula{:longmire1975}) = (frequencies = 5.0 .. 3.0e10,)
 
-function (formula::Formula{:longmire1975})(layer::EarthLayer{T}, f::T) where {T <: Real}
+function (formula::Formula{:longmire1975})(electric::Electric{T}, f::T) where {T <: Real}
     ε_high = convert(T, formula.options.epsilon_high)
     a = convert(T, formula.options.corner_scale)
     b = convert(T, formula.options.corner_exponent)
-    σ_low = inv(layer.rho)
+    σ_low = inv(electric.ρ)
     f_c = (a * σ_low)^b
     Σε = zero(T)
     Σσ = zero(T)
@@ -68,5 +68,5 @@ function (formula::Formula{:longmire1975})(layer::EarthLayer{T}, f::T) where {T 
     ε_r = ε_high + Σε
     σ = σ_low + convert(T, 2) * convert(T, π) * f * convert(T, ε₀) * Σσ
     ρ = inv(σ)
-    return EarthLayer{T}(ρ, ε_r, layer.mu_r, layer.thickness)
+    return Electric{T}(ρ, ε_r, electric.μᵣ, electric.T₀, electric.α, zero(T))
 end

@@ -380,15 +380,15 @@ end
         @test iszero(surface.transfer)
     end
 
-    copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
-    polymer = Material(:insulator, 1.0e14, 2.3)
+    copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
+    polymer = Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.3))
     core = Terminal(:core, Solid(:core_metal, Circular(9.0e-3), copper))
     thick = build(CableDesign, "thick_tube", core,
         Solid(:core_insulation, offset(core, 1.0e-3), polymer),
         Terminal(:sheath, Solid(:sheath_copper, Tubular(10.0e-3, 21.0e-3), copper)))
     system = build(CableSystem, [thick], [Placement(0.0, -1.0)];
         connections = [[:core => 1, :sheath => 2]], id = "thick_tube", line_length = 1.0)
-    problem = LineParametersProblem(system, homogeneous(rho = 100);
+    problem = LineParametersProblem(system, homogeneous(electric = (; rho = 100));
         frequencies = [50.0, 1.0e4, 1.0e6])
     formulation = CoaxialFormulation(internal_impedance = :wedepohl1973)
     result = @test_logs (:warn,
@@ -402,7 +402,7 @@ end
         Terminal(:sheath, Solid(:sheath_copper, Tubular(20.0e-3, 21.0e-3), copper)))
     system = build(CableSystem, [thin], [Placement(0.0, -1.0)];
         connections = [[:core => 1, :sheath => 2]], id = "thin_tube", line_length = 1.0)
-    problem = LineParametersProblem(system, homogeneous(rho = 100);
+    problem = LineParametersProblem(system, homogeneous(electric = (; rho = 100));
         frequencies = [50.0, 1.0e4, 1.0e6])
     @test_logs compute(problem, formulation)
 
@@ -410,7 +410,7 @@ end
         Terminal(:core, Solid(:core_metal, Circular(10.5e-3), copper)))
     system = build(CableSystem, [solid], [Placement(0.0, -1.0)];
         connections = [[:core => 1]], id = "solid_conductor", line_length = 1.0)
-    problem = LineParametersProblem(system, homogeneous(rho = 100);
+    problem = LineParametersProblem(system, homogeneous(electric = (; rho = 100));
         frequencies = [50.0, 1.0e4, 1.0e6])
     result = @test_logs compute(problem, formulation)
     @test result isa LineParameters
@@ -432,10 +432,10 @@ end
     # the insulation around it.
     r = (5.0e-3, 19.5e-3, 37.5e-3, 40.0e-3, 44.0e-3, 50.0e-3, 55.0e-3)
     names = (:core, :sheath, :armour)
-    metals = (Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393),
-        Material(:conductor, 2.14e-7, 1, 1, 20, 0.004),
-        Material(:conductor, 1.38e-7, 1, 100, 20, 0.0045))
-    polymer = Material(:insulator, 1.0e14, 2.3)
+    metals = (Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393)),
+        Material(:conductor; electric = (; rho = 2.14e-7, alpha = 0.004)),
+        Material(:conductor; electric = (; rho = 1.38e-7, mu_r = 100, alpha = 0.0045)))
+    polymer = Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.3))
     frequencies = [50.0, 1.0e3, 1.0e4]
     computed = map(1:3) do n
         layers = mapreduce(vcat, 1:n) do k
@@ -446,7 +446,7 @@ end
             CableDesign, "loops_$n", Solid(:bore, Circular(r[1]), polymer), layers...)
         system = build(CableSystem, [design], [Placement(0.0, -1.0)];
             connections = [[names[k] => k for k in 1:n]], id = design.id, line_length = 1.0)
-        problem = LineParametersProblem(system, homogeneous(rho = 100.0); frequencies)
+        problem = LineParametersProblem(system, homogeneous(electric = (; rho = 100.0)); frequencies)
         compute(problem, CoaxialFormulation(); trace = true).trace.Zin
     end
     for (k, f) in enumerate(frequencies)

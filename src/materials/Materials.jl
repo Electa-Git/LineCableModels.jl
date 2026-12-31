@@ -8,7 +8,7 @@ module Materials
 
 using DocStringExtensions: TYPEDEF, TYPEDFIELDS, TYPEDSIGNATURES
 
-export Material, material, Electric, Thermal
+export Material, Electric, Thermal
 export resistivity, permittivity, permeability, reference_temperature,
        temperature_coefficient, loss_tangent, heat_capacity, emissivity, absorptivity,
        viscosity, expansion
@@ -309,33 +309,6 @@ end
 function Material(::Union{Material{<:Real, :insulator}, Material{<:Real, :semicon}},
         ::Union{Material{<:Real, :insulator}, Material{<:Real, :semicon}}; properties...)
     return Material(Val(:semicon); properties...)
-end
-
-"""
-$(TYPEDSIGNATURES)
-
-Construct a material of class `kind` with its electrical properties by position. The arguments
-and `tan_delta` are the keywords of [`Electric`](@ref), and `rho_thermal` and `sigma_solar` are
-`rho` and `sigma` of [`Thermal`](@ref).
-"""
-function Material(kind::Symbol, rho::Real, eps_r::Real = 1, mu_r::Real = 1, T0::Real = 20,
-        alpha::Real = 0; rho_thermal::Union{Real, Nothing} = nothing, tan_delta::Real = 0,
-        sigma_solar::Union{Real, Nothing} = nothing)
-    return Material(kind; electric = (; rho, eps_r, mu_r, T0, alpha, tan_delta),
-        thermal = (; rho = rho_thermal, sigma = sigma_solar))
-end
-
-"""
-$(TYPEDSIGNATURES)
-
-Build the [`Material`](@ref) of class `kind` from its properties, given as keywords with the
-names and defaults of the positional constructor.
-"""
-function material(; kind::Symbol, rho::Real, eps_r::Real = 1, mu_r::Real = 1,
-        T0::Real = 20, alpha::Real = 0, rho_thermal::Union{Real, Nothing} = nothing,
-        tan_delta::Real = 0, sigma_solar::Union{Real, Nothing} = nothing)
-    return Material(kind; electric = (; rho, eps_r, mu_r, T0, alpha, tan_delta),
-        thermal = (; rho = rho_thermal, sigma = sigma_solar))
 end
 
 # The class of a material is a parameter of its type that its fields do not give, and it stays.

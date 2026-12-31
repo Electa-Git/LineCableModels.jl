@@ -20,13 +20,13 @@ using SpecialFunctions: besseli, besselk
     formula = EarthReturn.Formula(Val(:martins2026))
     relation = LineCableModels.Engine.EarthProperties.Formula(Val(:constant))
     model = LineCableModels.Engine.EquivalentEarth.Formula(Val(:bottommost))
-    copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
+    copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
     # Each case gives the outer radius of each cable in m, the placements and the earth. A row
     # gives the frequency index, the target conductor, the source, Zg in Ω/m and Pg in m/F.
     cases = [
         (name = "two buried bare wires", radii = [0.0425, 0.0425],
             placements = [Placement(0.0, -1.0), Placement(1.0, -1.0)],
-            earth = homogeneous(rho = 0.1),
+            earth = homogeneous(electric = (; rho = 0.1)),
             targets = [
                 (1, 1, 1, complex(9.902483492522495e-8, 1.2121689433473995e-6),
                     complex(0.015707450050231154, 0.14446167928422662)),
@@ -54,7 +54,7 @@ using SpecialFunctions: besseli, besselk
                     complex(361696.7481463518, 530627.5641232601))]),
         (name = "two buried insulated wires", radii = [0.0435, 0.0435],
             placements = [Placement(0.0, -1.0), Placement(1.0, -1.0)],
-            earth = homogeneous(rho = 0.1),
+            earth = homogeneous(electric = (; rho = 0.1)),
             targets = [
                 (1, 1, 1, complex(9.9024829222127e-8, 1.2092464009386368e-6),
                     complex(0.015707449332148307, 0.14422911081841014)),
@@ -82,7 +82,7 @@ using SpecialFunctions: besseli, besselk
                     complex(356703.4586915006, 520183.3954029397))]),
         (name = "a buried coaxial cable", radii = [0.0325],
             placements = [Placement(0.0, -1.0)],
-            earth = homogeneous(rho = 100, eps_r = 10),
+            earth = homogeneous(electric = (; rho = 100, eps_r = 10)),
             targets = [
                 (1, 1, 1, complex(9.87065668768951e-8, 1.6802290247203666e-6),
                     complex(15.707963959526298, 216.22180652843457)),
@@ -92,7 +92,7 @@ using SpecialFunctions: besseli, besselk
                     complex(2.392128627368856e9, 2.0597539685276818e9))]),
         (name = "an overhead and a buried bare wire", radii = [0.0425, 0.0425],
             placements = [Placement(0.0, 10.0), Placement(1.0, -1.0)],
-            earth = homogeneous(rho = 0.1),
+            earth = homogeneous(electric = (; rho = 0.1)),
             targets = [
                 (1, 1, 1, complex(9.557819741603223e-8, 1.2157922654135523e-6),
                     complex(1.106184904494483e11, 0.05421527595260301)),
@@ -169,17 +169,22 @@ using SpecialFunctions: besseli, besselk
     zero_gamma = zeros(ComplexF64, length(frequencies))
     stages = [
         ("two_bare_wires", "stages.csv", 0.0425,
-            [Placement(0.0, -1.0), Placement(1.0, -1.0)], homogeneous(rho = 0.1), zero_gamma),
+            [Placement(0.0, -1.0), Placement(1.0, -1.0)],
+            homogeneous(electric = (; rho = 0.1)), zero_gamma),
         ("two_insulated_wires", "stages.csv", 0.0435,
-            [Placement(0.0, -1.0), Placement(1.0, -1.0)], homogeneous(rho = 0.1), zero_gamma),
+            [Placement(0.0, -1.0), Placement(1.0, -1.0)],
+            homogeneous(electric = (; rho = 0.1)), zero_gamma),
         ("coaxial_circular_strands", "stages.csv", 0.0325, [Placement(0.0, -1.0)],
-            homogeneous(rho = 100, eps_r = 10), zero_gamma),
+            homogeneous(electric = (; rho = 100, eps_r = 10)), zero_gamma),
         ("overhead_bare_wires", "stages.csv", 0.0425,
-            [Placement(0.0, 1.0), Placement(1.0, 1.0)], homogeneous(rho = 0.1), zero_gamma),
+            [Placement(0.0, 1.0), Placement(1.0, 1.0)],
+            homogeneous(electric = (; rho = 0.1)), zero_gamma),
         ("mixed_bare_wires", "stages.csv", 0.0425,
-            [Placement(0.0, 1.0), Placement(1.0, -1.0)], homogeneous(rho = 0.1), zero_gamma),
+            [Placement(0.0, 1.0), Placement(1.0, -1.0)],
+            homogeneous(electric = (; rho = 0.1)), zero_gamma),
         ("two_insulated_wires", "stages-gamma.csv", 0.0435,
-            [Placement(0.0, -1.0), Placement(1.0, -1.0)], homogeneous(rho = 0.1),
+            [Placement(0.0, -1.0), Placement(1.0, -1.0)],
+            homogeneous(electric = (; rho = 0.1)),
             [im * 1.01 * 2π * f / 299792458 for f in frequencies])]
     @testset "the earth-return matrices of $case, $file" for (
         case, file, radius, placements, earth, gamma) in stages
@@ -233,7 +238,7 @@ using SpecialFunctions: besseli, besselk
     touching = LineParametersProblem(
         build(CableSystem, [wire], [Placement(0.0, -0.0425)]; connections = [[:core => 1]],
             id = "touching", line_length = 1.0),
-        homogeneous(rho = 0.1); frequencies = [1.0e3])
+        homogeneous(electric = (; rho = 0.1)); frequencies = [1.0e3])
     @test_throws DomainError Engine.validate(touching, formula)
     @test_logs (@test_throws "needs the cable 1 of touching in one medium" compute(
         touching,
@@ -242,7 +247,7 @@ using SpecialFunctions: besseli, besselk
     buried = LineParametersProblem(
         build(CableSystem, [wire, wire], [Placement(0.0, -1.0), Placement(0.085, -1.0)];
             connections = [[:core => 1], [:core => 2]], id = "pair", line_length = 1.0),
-        homogeneous(rho = 0.1); frequencies = [1.0e3, 1.0e4, 1.0e5])
+        homogeneous(electric = (; rho = 0.1)); frequencies = [1.0e3, 1.0e4, 1.0e5])
     # The formula computes cables in contact, with no guard between them. After the first call,
     # the preparation does not allocate: its LU decomposition writes into the block's pivots.
     contact = LineCableModels.Engine.EarthReturn.Formula(Val(:martins2026))

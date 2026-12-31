@@ -22,14 +22,14 @@ function domain(input::NamedTuple, problem::LineParametersProblem{T}) where {T <
     N = typeof(nominal(zero(T)))
     reach = (typemax(N), typemin(N))
     (; earth, frequencies) = problem
-    deepest = last(earth.layers)
+    deepest = last(earth.layers).electric
     buried = findall(cable -> nominal(cable.y) < 0, cables)
     for k in buried, l in buried, i in rows[k], j in rows[l]
         D = nominal(k == l ? cables[k].radius :
                     hypot(metals[i].x - metals[j].x, metals[i].y - metals[j].y))
         reach = (min(first(reach), D), max(last(reach), D))
     end
-    m = map(f -> nominal(sqrt(2T(π) * f * μ₀ * deepest.mu_r / deepest.rho)),
+    m = map(f -> nominal(sqrt(2T(π) * f * μ₀ * deepest.μᵣ / deepest.ρ)),
         (first(frequencies), last(frequencies)))
     return (; domain(data)...,
         mD = isempty(buried) ? ClosedInterval(reach...) :

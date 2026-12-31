@@ -40,10 +40,10 @@ they are conductors of the line and the route determines their bonding:
 
 ```julia
 function cable(point, f)
-    aluminum = Material(:conductor, 2.8264e-8, 1.0, 1.0, 20.0, 0.00403)
-    copper = Material(:conductor, 1.7241e-8, 1.0, 1.0, 20.0, 0.00393)
-    xlpe = Material(:insulator, 1.0e14, point.eps_xlpe)
-    polyethylene = Material(:insulator, 1.0e14, 2.3)
+    aluminum = Material(:conductor; electric = (; rho = 2.8264e-8, alpha = 0.00403))
+    copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
+    xlpe = Material(:insulator; electric = (; rho = 1.0e14, eps_r = point.eps_xlpe))
+    polyethylene = Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.3))
     design = @design "18/30 kV, 630 mm² Al" begin
         @terminal :core begin
             core(aluminum; r = 14.16e-3)
@@ -58,7 +58,8 @@ function cable(point, f)
     system = build(CableSystem, fill(design, 3), placements;
         connections = [[:core => k, :sheath => 3 + k] for k in 1:3], id = "trefoil",
         line_length = 1.0)
-    return LineParametersProblem(system, homogeneous(rho = point.rho); frequencies = [f])
+    return LineParametersProblem(system, homogeneous(electric = (; rho = point.rho));
+        frequencies = [f])
 end
 ```
 

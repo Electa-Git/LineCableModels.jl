@@ -51,7 +51,7 @@ function (f::Formula{:saad1996})(
     y = i == j ? cables[i].radius : abs(cables[i].x - cables[j].x)
     H = h_i + h_j
     D = hypot(y, h_i - h_j)
-    m = sqrt(s * μ₀ / sample.media[2].rho)
+    m = sqrt(s * μ₀ / sample.media[2].ρ)
     return s * μ₀ / (2T(π)) *
            (besselk(0, m * D) + 2exp(-m * H) / (4 + m^2 * y^2))
 end

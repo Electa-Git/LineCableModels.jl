@@ -27,15 +27,17 @@ function admittivity(rho::Real, eps_r::Real, s::Complex)
     return inv(rho) + s * (ε₀ * eps_r)
 end
 
-# An earth layer takes the admittivity of its resistivity and its relative permittivity.
+# The admittivity of a layer has its conduction, its polarization loss and its displacement
+# current. A layer that a relation of the soil describes has its loss in the resistivity.
 function admittivity(layer::EarthLayer, s::Complex)
-    return admittivity(layer.rho, layer.eps_r, s)
+    (; ρ, εᵣ, tanδ) = layer.electric
+    return admittivity(ρ, εᵣ, s) + abs(s) * (ε₀ * εᵣ * tanδ)
 end
 
 Γx(::Tuple{}, s::Complex) = zero(s)
 Γx(Γ::Number, ::Complex) = Γ
 function Γx(medium::EarthLayer, s::Complex)
-    sqrt(s * (μ₀ * medium.mu_r) * admittivity(medium, s))
+    sqrt(s * (μ₀ * medium.electric.μᵣ) * admittivity(medium, s))
 end
 
 # At a sample, the coaxial formulation writes the constants of each of its formulas at the
@@ -141,7 +143,7 @@ These terms are read by the formulas, and every other term is derived within eac
 | `s` | the argument | the loop |
 | geometry and layer map | `cables[i]`, the cables for the potential coefficients and the metals for the impedances, with `x`, `y`, `radius` and `earth_layer`, and `data`, the [`CableData`](@ref) of the system | once, in `init` |
 | `ŷ`, the admittivity of a tube by the relation of its material, and `ẑ = s μ₀ μ_r`, its impedivity | the arguments of the formulas of the interior | per frequency and tube, by [`assemble!`](@ref) |
-| media, as described by the relation and reduced by the model | `sample.media[t]`, a [`Medium`](@ref) with `rho`, `eps_r`, `mu_r` | per frequency, by the model of the slot `equivalent_earth` |
+| media, as described by the relation and reduced by the model | `sample.media[t]`, a [`Medium`](@ref) with `ρ`, `εᵣ`, `μᵣ` | per frequency, by the model of the slot `equivalent_earth` |
 | `ŷ_t = 1/ρ_t + s ε₀ ε_r,t`, the admittivity of medium `t`, `ẑ_t = s μ₀ μ_r,t`, its impedivity, and `γ_t² = ẑ_t ŷ_t` | `sample.media[t].ŷ`, `sample.media[t].ẑ`, `sample.media[t].γ²` | with the medium |
 | `Γ_x`, the longitudinal wavenumber | `sample.Γ` | per sample. At the prescribed wave, from the option `Γ` of the earth formulas |
 | `κ_t = sqrt(γ_t² − Γ_x²)`, the transverse wavenumber of medium `t`. At the prescribed wave it is the root with a positive real part. At a point of the loop of the modes it is the root that continues the mode's | `sample.κ[t]` | per sample |

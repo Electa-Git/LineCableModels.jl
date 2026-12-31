@@ -71,7 +71,7 @@ using LinearAlgebra: Diagonal, norm, opnorm
     # have one root. Each run reduces the modal matrix beside its derivative. At 10 kHz the roots differ from those
     # of the coaxial formulation by 1.5e-4, `Z` by 1.2e-3 and `Y` by 1.3e-3.
     @testset "the modes of a reduced and transposed line" begin
-        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
+        copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
         wire = build(CableDesign, "bare_wire",
             Terminal(:core, Solid(:core_metal, Circular(0.0425), copper)))
         system = build(CableSystem, fill(wire, 5),
@@ -80,7 +80,7 @@ using LinearAlgebra: Diagonal, norm, opnorm
             connections = [
                 [:core => 1], [:core => 2], [:core => 3], [:core => 3], [:core => 0]],
             id = "reduced", line_length = 1.0)
-        problem = LineParametersProblem(system, homogeneous(rho = 0.1); frequencies = [1.0e4])
+        problem = LineParametersProblem(system, homogeneous(electric = (; rho = 0.1)); frequencies = [1.0e4])
         mktempdir() do folder
             cd(folder) do
                 solved = compute(problem, FEM(; modes = :fan2009, transposition = true);
@@ -100,7 +100,7 @@ using LinearAlgebra: Diagonal, norm, opnorm
     # wavenumber of the earth. There the derivative of Z weighs in the residue of a mode with net current. At
     # 10 kHz the roots differ from those of the coaxial formulation by 2.8e-4, `Z` by 1.3e-3 and `Y` by 2.0e-3.
     @testset "the modes of a reduced buried line" begin
-        copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
+        copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
         wire = build(CableDesign, "bare_wire",
             Terminal(:core, Solid(:core_metal, Circular(0.0425), copper)))
         system = build(CableSystem, fill(wire, 5),
@@ -109,7 +109,8 @@ using LinearAlgebra: Diagonal, norm, opnorm
             connections = [
                 [:core => 1], [:core => 2], [:core => 3], [:core => 3], [:core => 0]],
             id = "buried-reduced", line_length = 1.0)
-        problem = LineParametersProblem(system, homogeneous(rho = 1000.0, eps_r = 10.0);
+        problem = LineParametersProblem(
+            system, homogeneous(electric = (; rho = 1000.0, eps_r = 10.0));
             frequencies = [1.0e4])
         mktempdir() do folder
             cd(folder) do

@@ -59,7 +59,7 @@ using LinearAlgebra: Diagonal, Eigen, diag, dot, eigen, norm, normalize, opnorm,
     end
     # Where the earth formulas write a medium, Γ is its propagation constant at each
     # frequency. The pair is the one at that point, and its modes are eigenpairs of `Y Z`.
-    medium = EarthLayer(Inf, 1.0201, 1.0)
+    medium = EarthLayer(electric = (; rho = Inf, eps_r = 1.0201))
     within = (earth_impedance = :martins2026 => (Γ = medium,),
         earth_admittance = :martins2026 => (Γ = medium,))
     pair = compute(overhead, CoaxialFormulation(; within...))
@@ -174,14 +174,15 @@ using LinearAlgebra: Diagonal, Eigen, diag, dot, eigen, norm, normalize, opnorm,
     # A pair of bare wires of 1 mm radius at 1 m depth in an earth of 1000 Ω·m. The common
     # mode has net current. Up to 50 Hz, the imaginary part of its Γ² over the γ₂² of the
     # earth is below −2.5. There the record keeps both roots and leaves out the pair.
-    copper = Material(:conductor, 1.7241e-8, 1, 0.999994, 20, 0.00393)
+    copper = Material(:conductor;
+        electric = (; rho = 1.7241e-8, mu_r = 0.999994, alpha = 0.00393))
     wire = build(CableDesign, "bare_wire",
         Terminal(:core, Solid(:core_metal, Circular(1.0e-3), copper)))
     thin = LineParametersProblem(
         build(CableSystem, [wire, wire], [Placement(0.0, -1.0), Placement(1.0, -1.0)];
             connections = [[:core => 1], [:core => 2]], id = "thin_bare_wires",
             line_length = 1.0),
-        homogeneous(rho = 1000, eps_r = 10);
+        homogeneous(electric = (; rho = 1000, eps_r = 10));
         frequencies = 10.0 .^ range(-1, 2; length = 31))
     leaking = compute(thin, formulation)
     @test leaking.parameters.frequencies == thin.frequencies[29:31]
@@ -204,7 +205,7 @@ using LinearAlgebra: Diagonal, Eigen, diag, dot, eigen, norm, normalize, opnorm,
         build(CableSystem, [wire, wire], [Placement(0.0, 1.0), Placement(1.0, 1.0)];
             connections = [[:core => 1], [:core => 2]], id = "raised_bare_wires",
             line_length = 1.0),
-        homogeneous(rho = 1000, eps_r = 1);
+        homogeneous(electric = (; rho = 1000));
         frequencies = 10.0 .^ range(-1, 8; length = 19))
     crossed = compute(raised, formulation)
     @test crossed.parameters.frequencies == raised.frequencies[1:18]
@@ -215,15 +216,18 @@ using LinearAlgebra: Diagonal, Eigen, diag, dot, eigen, norm, normalize, opnorm,
     # imaginary part of its Γ² over γ₂² is positive, and the mode forms its pair at every
     # frequency.
     core = Terminal(:core, Solid(:core_metal, Circular(10.0e-3), copper))
-    main = Solid(:core_insulation, offset(core, 8.0e-3), Material(:insulator, 1.0e14, 8.0))
+    main = Solid(:core_insulation, offset(core, 8.0e-3),
+        Material(:insulator; electric = (; rho = 1.0e14, eps_r = 8.0)))
     sheath = Terminal(:sheath, Solid(:sheath_copper, offset(main, 1.0e-3), copper))
     cable = build(CableDesign, "grounded_screen", core, main, sheath,
-        Solid(:jacket, offset(sheath, 3.0e-3), Material(:insulator, 1.0e14, 2.3)))
+        Solid(:jacket, offset(sheath, 3.0e-3),
+            Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.3))))
     slow = LineParametersProblem(
         build(CableSystem, [cable], [Placement(0.0, -1.0)];
             connections = [[:core => 1, :sheath => 0]], id = "grounded_screen",
             line_length = 1.0),
-        homogeneous(rho = 1.0e4); frequencies = 10.0 .^ range(5, 7; length = 5))
+        homogeneous(electric = (; rho = 1.0e4)); frequencies = 10.0 .^
+                                                               range(5, 7; length = 5))
     @test compute(slow, formulation).parameters.frequencies == slow.frequencies
     # Two of these cables 1 m apart, with the screens on index 0. Without the Kron reduction
     # the first two rows are the cores and the last two the screens. The solved pair is the pair
@@ -233,7 +237,8 @@ using LinearAlgebra: Diagonal, Eigen, diag, dot, eigen, norm, normalize, opnorm,
         build(CableSystem, [cable, cable], apart;
             connections = [[:core => 1, :sheath => 0], [:core => 2, :sheath => 0]],
             id = "grounded_screens", line_length = 1.0),
-        homogeneous(rho = 100, eps_r = 10); frequencies = 10.0 .^ range(2, 3; length = 3))
+        homogeneous(electric = (; rho = 100, eps_r = 10)); frequencies = 10.0 .^
+                                                                         range(2, 3; length = 3))
     numbered = LineParametersProblem(
         build(CableSystem, [cable, cable], apart;
             connections = [[:core => 1, :sheath => 2], [:core => 3, :sheath => 4]],

@@ -11,9 +11,9 @@ end
 function xue_entries(cables, earth, s, Γ)
     μ₀ = 4π * 1e-7
     ε₀ = 8.8541878128e-12
-    air, layer = earth.layers
-    ŷ₁ = s * ε₀ * air.eps_r
-    ŷ₂ = 1 / layer.rho + s * ε₀ * layer.eps_r
+    air, layer = map(l -> l.electric, earth.layers)
+    ŷ₁ = s * ε₀ * air.εᵣ
+    ŷ₂ = 1 / layer.ρ + s * ε₀ * layer.εᵣ
     k_a² = -s * μ₀ * ŷ₁
     k_e² = -s * μ₀ * ŷ₂
     k_v² = -Γ^2
@@ -108,7 +108,7 @@ end
         # The rows hold Γ_k = j·1.01·2π·f_k/c, with c = 299 792 458 m/s. The lossless medium
         # with εr = 1.01² gives j·1.01·2π·f_k·√(μ₀ε₀), with the μ₀ = 4π·10⁻⁷ H/m of the
         # package: 2.7e-10 away. The bound 1e-9 of the comparison takes that difference.
-        medium = EarthLayer(Inf, 1.0201, 1.0)
+        medium = EarthLayer(electric = (; rho = Inf, eps_r = 1.0201))
         Γ_k = [Engine.Γx(medium, im * (2π * f)) for f in frequencies]
         gamma = CoaxialFormulation(earth_impedance = :xue2018 => (Γ = medium,),
             earth_admittance = :xue2018 => (Γ = medium,))
@@ -160,7 +160,7 @@ end
         "the formula :xue2018 holds for mu_r_earth in 1.0 .. 1.0; " *
         "the computation has mu_r_earth in 2.0 .. 2.0") compute(
         LineParametersProblem(Dict(REFERENCES)["two_bare_wires"].system,
-            homogeneous(rho = 0.1, mu_r = 2.0);
+            homogeneous(electric = (; rho = 0.1, mu_r = 2.0));
             frequencies = Dict(REFERENCES)["two_bare_wires"].frequencies), formulation)
     @test_throws DomainError CoaxialFormulation(
         earth_impedance = :xue2018 => (integral = (rtol = -1.0,),))
@@ -169,13 +169,14 @@ end
     Z_delta = Array{ComplexF64, 3}[]
     P_delta = Array{ComplexF64, 3}[]
     for radius in (0.0425, 0.00425)
-        copper = Material(:conductor, 1.7241e-8, 1, 0.999994, 20, 0.00393)
+        copper = Material(:conductor;
+            electric = (; rho = 1.7241e-8, mu_r = 0.999994, alpha = 0.00393))
         design = build(CableDesign, "bare_wire",
             Terminal(:core, Solid(:core_metal, Circular(radius), copper)))
         system = build(CableSystem, [design, design],
             [Placement(0.0, -1.0), Placement(1.0, -1.0)];
             connections = [[:core => 1], [:core => 2]], id = "two_bare_wires", line_length = 1.0)
-        reference = LineParametersProblem(system, homogeneous(rho = 0.1); frequencies)
+        reference = LineParametersProblem(system, homogeneous(electric = (; rho = 0.1)); frequencies)
         candidate = compute(reference, formulation; trace = true)
         baseline = compute(reference, CoaxialFormulation(); trace = true)
         push!(Z_delta, candidate.trace.Zg - baseline.trace.Zg)

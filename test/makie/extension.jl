@@ -91,10 +91,11 @@ include("../datamodel/shape_gallery.jl")
     end
 
     @testset "a conductor's color is graded by its resistivity" begin
-        copper = Material(:conductor, 1.7241e-8, 1.0, 1.0, 20.0, 0.00393)
-        steel = Material(:conductor, 1.7475e-7, 1.0, 36.6326, 20.0, 0.0045)
-        uncertain = Material(:conductor, measurement(1.7241e-8, 1.0e-10), 1.0, 1.0, 20.0,
-            0.00393)
+        copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
+        steel = Material(:conductor;
+            electric = (; rho = 1.7475e-7, mu_r = 36.6326, alpha = 0.0045))
+        uncertain = Material(:conductor;
+            electric = (; rho = measurement(1.7241e-8, 1.0e-10), alpha = 0.00393))
         @test Makie.to_color(copper) != Makie.to_color(steel)
         @test Makie.to_color(uncertain) == Makie.to_color(copper)
     end

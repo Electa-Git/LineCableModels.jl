@@ -23,7 +23,7 @@ function cable(point, f)
     Threads.atomic_add!(CALLS, 1)
     problem = flat_problem(; frequencies = [f], grounded = false)
     return LineParametersProblem(
-        problem.system, homogeneous(rho = point.rho, eps_r = 10.0);
+        problem.system, homogeneous(electric = (; rho = point.rho, eps_r = 10.0));
         temperature = problem.temperature, frequencies = [f])
 end
 solid(line, point) = bothends(line, point.length, :sheath)

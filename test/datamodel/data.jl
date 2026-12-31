@@ -4,10 +4,11 @@ using QuadGK: quadgk
 using LineCableModels.Commons: tolerance
 
 @testset "DataModel CableData" begin
-    copper = Material(:conductor, 1.7241e-8, 1, 1, 20, 0.00393)
-    steel = Material(:conductor, 1.7475e-7, 1.0, 36.6326, 20.0, 0.0045)
-    polymer = Material(:insulator, 1.0e14, 2.3)
-    air = material(kind = :insulator, rho = Inf)
+    copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
+    steel = Material(:conductor;
+        electric = (; rho = 1.7475e-7, mu_r = 36.6326, alpha = 0.0045))
+    polymer = Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.3))
+    air = Material(:insulator; electric = (; rho = Inf))
     # The linkage of the axial field with the turns: strand `i` links the field of strand
     # `j` over the smaller of their two circles.
     linked(w,
@@ -150,7 +151,8 @@ using LineCableModels.Commons: tolerance
               sum(placed -> area(placed.shape) / placed.material.electric.ρ, metal) rtol = 1e-12
         @test insulation.shape == last(regions(design)).shape
         # The one material of the conductor has one reference temperature.
-        warm = Material(:conductor, 1.7241e-8, 1, 1, 25, 0.00393)
+        warm = Material(:conductor;
+            electric = (; rho = 1.7241e-8, T0 = 25, alpha = 0.00393))
         @test_throws "the materials of the terminal :core must share one reference temperature" CableData(
             build(CableDesign, "warm",
             Terminal(:core, Group(bar, Solid(:plating, offset(bar, 0.5e-3), warm)))))
@@ -196,7 +198,7 @@ using LineCableModels.Commons: tolerance
     # the center of the cable, inside a wedge. The conductor is the circle of the fill of
     # paper around the segments.
     @testset "the strands inside a stranded part associate once each, then together" begin
-        paper = Material(:insulator, 1.0e12, 3.5)
+        paper = Material(:insulator; electric = (; rho = 1.0e12, eps_r = 3.5))
         a = 1.0e-3
         center = stranded(copper; shape = Circular(a), n = (1, 6), lay = LayRatio(12),
             boundary = Circular(3a), fill = air, tag = :center)
@@ -261,7 +263,8 @@ using LineCableModels.Commons: tolerance
             system = build(CableSystem, [cable], [Placement(0.0, -1.0)];
                 connections = [[:core => 1]], id = cable.id, line_length = 1.0)
             return compute(
-                LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
+                LineParametersProblem(
+                    system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
                     frequencies = [50.0, 1.0e4]),
                 CoaxialFormulation())
         end
@@ -559,8 +562,10 @@ using LineCableModels.Commons: tolerance
     end
 
     @testset "a tape and its fill are one layer of the composite material" begin
-        polyester = material(kind = :insulator, rho = 1.0e15, eps_r = 3.3, tan_delta = 2.0e-3)
-        compound = material(kind = :insulator, rho = 1.0e13, eps_r = 2.2, tan_delta = 5.0e-4)
+        polyester = Material(:insulator;
+            electric = (; rho = 1.0e15, eps_r = 3.3, tan_delta = 2.0e-3))
+        compound = Material(:insulator;
+            electric = (; rho = 1.0e13, eps_r = 2.2, tan_delta = 5.0e-4))
         wire = Terminal(:core, Solid(:core, Circular(10.0e-3), copper))
         wrap = tape(wire, polyester; w = 10.0e-3, t = 0.2e-3, lay = LayRatio(10),
             fill = compound)
@@ -705,7 +710,7 @@ using LineCableModels.Commons: tolerance
     end
 
     @testset "the wires of a strand that cross their container take pressed outlines" begin
-        aluminum = Material(:conductor, 2.8264e-8, 1, 1, 20, 0.00429)
+        aluminum = Material(:conductor; electric = (; rho = 2.8264e-8, alpha = 0.00429))
         sector = LineCableModels.SectorShaped(
             0, 10.24e-3, deg2rad(119.0), 1.1e-3 / sind(60), 1.02e-3, Placement(0, 0))
         a = 1.05e-3
@@ -956,7 +961,7 @@ using LineCableModels.Commons: tolerance
     end
 
     @testset "the round wires of a strand that cross their container take places in it" begin
-        aluminum = Material(:conductor, 2.8264e-8, 1, 1, 20, 0.00429)
+        aluminum = Material(:conductor; electric = (; rho = 2.8264e-8, alpha = 0.00429))
         sector = LineCableModels.SectorShaped(
             0, 10.24e-3, deg2rad(119.0), 1.1e-3 / sind(60), 1.02e-3, Placement(0, 0))
         a = 1.05e-3
@@ -1251,7 +1256,7 @@ using LineCableModels.Commons: tolerance
     end
 
     @testset "a cable of single regions that are not round keeps its cross-sections" begin
-        aluminum = Material(:conductor, 2.8264e-8, 1, 1, 20, 0.00429)
+        aluminum = Material(:conductor; electric = (; rho = 2.8264e-8, alpha = 0.00429))
         sector = LineCableModels.SectorShaped(
             0, 10.24e-3, deg2rad(119.0), 1.1e-3 / sind(60), 1.02e-3, Placement(0, 0))
         core = Terminal(:core, Solid(:sector, sector, aluminum))
@@ -1632,12 +1637,15 @@ using LineCableModels.Commons: tolerance
     end
 
     @testset "dielectrics side by side combine by their fractions of the area" begin
-        polyester = material(kind = :insulator, rho = 1.0e15, eps_r = 3.3, tan_delta = 2.0e-3)
-        compound = material(kind = :insulator, rho = 1.0e13, eps_r = 2.2, tan_delta = 5.0e-4)
-        semicon = Material(:semicon, 1000.0, 1000.0)
+        polyester = Material(:insulator;
+            electric = (; rho = 1.0e15, eps_r = 3.3, tan_delta = 2.0e-3))
+        compound = Material(:insulator;
+            electric = (; rho = 1.0e13, eps_r = 2.2, tan_delta = 5.0e-4))
+        semicon = Material(:semicon; electric = (; rho = 1000.0, eps_r = 1000.0))
         composite = equivalent_material([polyester, compound], [0.25, 0.75])
         # The mixture has the thermal properties of none of its materials.
-        filled = material(kind = :insulator, rho = 1.0e13, eps_r = 2.2, rho_thermal = 3.5)
+        filled = Material(:insulator; electric = (; rho = 1.0e13, eps_r = 2.2), thermal = (;
+            rho = 3.5))
         @test equivalent_material([polyester, filled], [0.25, 0.75]).thermal ==
               LineCableModels.Thermal()
         @test composite isa Material{Float64, :insulator}

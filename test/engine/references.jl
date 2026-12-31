@@ -71,8 +71,10 @@
     # Four layers, of which the equivalent earth of Xue has a negative permittivity.
     @testset "a layered earth under the equivalent earth of Xue" begin
         reference = Dict(REFERENCES)["two_bare_wires"]
-        earth = EarthModel((EarthLayer(Inf, 1.0, 1.0), EarthLayer(100.0, 10.0, 1.0, 5.0),
-            EarthLayer(500.0, 20.0, 1.0, 10.0), EarthLayer(50.0, 5.0, 1.0)))
+        earth = EarthModel((EarthLayer(electric = (; rho = Inf)),
+            EarthLayer(electric = (; rho = 100.0, eps_r = 10.0), thickness = 5.0),
+            EarthLayer(electric = (; rho = 500.0, eps_r = 20.0), thickness = 10.0),
+            EarthLayer(electric = (; rho = 50.0, eps_r = 5.0))))
         fem = stored(joinpath(folder, "two_bare_wires", "xue2021.csv"))
         problem = LineParametersProblem(reference.system, earth;
             temperature = reference.temperature, fem.frequencies)

@@ -3,14 +3,16 @@
 # the screen of copper wires with its copper tape. The problem has 101 frequencies from
 # 0.1 Hz to 10 MHz.
 let
-    aluminum = Material(:conductor, 2.8264e-8, 1.0, 1.000022, 20.0, 0.00429)
-    copper = Material(:conductor, 1.7241e-8, 1.0, 0.999994, 20.0, 0.00393)
-    xlpe = Material(:insulator, 1.97e14, 2.5)
-    pe = Material(:insulator, 1.97e14, 2.3)
-    semicon1 = Material(:semicon, 1000.0, 1000.0)
-    semicon2 = Material(:semicon, 500.0, 1000.0)
-    polyacrylate = Material(:semicon, 5.3e3, 32.3)
-    matrix = Material(:insulator, Inf)
+    aluminum = Material(:conductor;
+        electric = (; rho = 2.8264e-8, mu_r = 1.000022, alpha = 0.00429))
+    copper = Material(:conductor;
+        electric = (; rho = 1.7241e-8, mu_r = 0.999994, alpha = 0.00393))
+    xlpe = Material(:insulator; electric = (; rho = 1.97e14, eps_r = 2.5))
+    pe = Material(:insulator; electric = (; rho = 1.97e14, eps_r = 2.3))
+    semicon1 = Material(:semicon; electric = (; rho = 1000.0, eps_r = 1000.0))
+    semicon2 = Material(:semicon; electric = (; rho = 500.0, eps_r = 1000.0))
+    polyacrylate = Material(:semicon; electric = (; rho = 5.3e3, eps_r = 32.3))
+    matrix = Material(:insulator; electric = (; rho = Inf))
 
     r = 4.19e-3 / 2 # radius of a core wire [m]
     # The central wire lies on the axis, and each course on the course inside it. The
@@ -57,6 +59,6 @@ let
     system = build(CableSystem, fill(design, 3), placements;
         connections = [[:core => 3k - 2, :sheath => 3k - 1, :jacket => 3k] for k in 1:3], id = "cable_18kv_1000mm2_trefoil",
         line_length = 1000.0)
-    LineParametersProblem(system, homogeneous(rho = 100.0, eps_r = 10.0);
+    LineParametersProblem(system, homogeneous(electric = (; rho = 100.0, eps_r = 10.0));
         temperature = 20.0, frequencies = 10.0 .^ range(-1, 7; length = 101))
 end

@@ -109,9 +109,9 @@ end
         @test contour.paths[2] == Contour(shape.outer).paths[2]
         @test contour.paths[3] == first(reverse(Contour(only(shape.holes))).paths)
 
-        copper = Material(:conductor, 1.7241e-8)
-        polymer = Material(:insulator, 1.0e14, 2.3)
-        air = material(kind = :insulator, rho = Inf)
+        copper = Material(:conductor; electric = (; rho = 1.7241e-8))
+        polymer = Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.3))
+        air = Material(:insulator; electric = (; rho = Inf))
         strands = helical.(
             repeat(Solid(:core_wires, Circular(0.5e-3), copper),
                 CircularPattern(6; r = 1.0e-3)),
