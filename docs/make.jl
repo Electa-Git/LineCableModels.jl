@@ -87,7 +87,8 @@ makedocs(;
             "Cable gallery" => "gallery.md",
             "Line parameters" => "computing.md",
             "Finite element solver" => "fem.md",
-            "Uncertainty quantification" => "uncertainty.md"
+            "Uncertainty quantification" => "uncertainty.md",
+            "Harmonic studies" => "harmonics.md"
         ],
         "Theoretical foundations" => Any[
             "Contents" => "theory/contents.md",

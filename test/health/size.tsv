@@ -14,6 +14,7 @@ LineCableModels	3056	8	1	0	0	12	15	140
 LineCableModelsArblibExt	259	5	1	0	0	2	7	0
 LineCableModelsForwardDiffExt	400	5	1	0	0	1	5	1
 LineCableModelsGmshExt	18193	71	31	2	2	442	318	67
+LineCableModelsHarmonicPowerModelsExt	654	8	6	3	0	4	11	8
 LineCableModelsIntervalArithmeticExt	312	6	1	0	0	0	6	1
 LineCableModelsMakieExt	1253	23	1	0	0	7	23	18
 LineCableModelsMeasurementsExt	341	5	1	0	0	0	5	1
@@ -23,4 +24,4 @@ Modes	2891	13	3	1	1	86	67	6
 Resistivity	431	7	5	1	1	4	10	10
 SemiconAdmittance	319	6	2	1	1	0	6	5
 Shunt	302	5	2	1	1	0	5	5
-total	119947	1095	349	71	33	2147	2407	412
+total	120601	1103	355	74	33	2151	2418	420

@@ -304,6 +304,9 @@ the entry ``(2, 2)`` of ``\mathbf Y_{\mathrm{series},1}`` alone is the impedance
 with the other sequences short-circuited, and differs from that of the positive sequence with no
 current in the others.
 
+The branches of a harmonic study in HarmonicPowerModels.jl are obtained from these elements, as
+described in [Harmonic studies](../harmonics.md).
+
 The elements per unit length are those of `NominalPi(line; line_length = 1)`, with one half of the shunt
 admittance at each end.
 
