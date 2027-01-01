@@ -377,6 +377,10 @@ cross-section made of arcs, or of another one, is named by a noun: `ArcPolygon`,
 `:martins2026` or `:schelkunoff1934`, and never a vague quality such as `:auto`. `:default` is
 not a formula: the formulation's constructor resolves it to the default formula of the slot.
 
+Where another package accepts only subtypes of its own abstract type, the extension defines one
+private subtype, named as that abstract type without `Abstract`: `LineModel <: AbstractLineModel`.
+The module says whose it is, as in the solvers of JuMP.
+
 A formula is named by the short identifier that best says what it is. Plain physics
 is named by its plain name: `:lossless`, `:ideal`, `:series`. A formula of the literature
 is named `:authorYear`: `:carson1926`, `:martins2026`. To formulas of one author and year,

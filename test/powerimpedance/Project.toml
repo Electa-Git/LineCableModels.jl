@@ -1,0 +1,12 @@
+[deps]
+ExplicitImports = "7d51a73a-1435-4ff3-83d9-f097790105c7"
+LineCableModels = "dffb7669-8cd4-4628-99dd-7694e356ba37"
+PowerImpedance = "2b9e73d6-9f99-4895-a28a-fad5d1cd90f9"
+Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+
+[sources]
+LineCableModels = {path = "../.."}
+
+[compat]
+ExplicitImports = "1.15"
+PowerImpedance = "0.4"

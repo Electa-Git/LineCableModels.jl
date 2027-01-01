@@ -49,6 +49,9 @@ against the analytical formulas.
   `compile_line(circuit; Vbase = 30.0, src = 1, dst = 2)` returns the line between two buses, and
   `Library.PiLine(circuit; name = :cable, Vbase = 30.0)` the component. `Vbase` is that of
   the buses in kV.
+- The extension that `using PowerImpedance` loads computes a line of a PowerImpedance network at each
+  frequency of the network. `cable(system, earth, formulation)` returns a cable, and
+  `overhead_line(system, earth, formulation)` an overhead line.
 - The relation `:lossy` of the slot `earth_properties` adds the polarization loss of a soil, given
   by its loss tangent, to its conductivity. The default, `:constant`, leaves the loss out.
 - `meshreport(path)` counts the elements of a mesh that a run of the FEM backend kept, and gives

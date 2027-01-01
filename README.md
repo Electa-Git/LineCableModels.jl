@@ -155,6 +155,7 @@ The capabilities below are loaded with their packages, in the same session:
 | `using Arblib` | extended precision, with inputs in `BigFloat` | [line parameters](https://electa-git.github.io/LineCableModels.jl/dev/computing/) |
 | `using HarmonicPowerModels` | lines and cables of a harmonic study | [harmonic studies](https://electa-git.github.io/LineCableModels.jl/dev/harmonics/) |
 | `using PowerDynamics` | lines and cables of a network in PowerDynamics | [power-system dynamics](https://electa-git.github.io/LineCableModels.jl/dev/dynamics/) |
+| `using PowerImpedance` | lines and cables of a network in PowerImpedance | [impedance-based stability](https://electa-git.github.io/LineCableModels.jl/dev/stability/) |
 | a Makie backend, such as `using CairoMakie` | `plot` of designs, their equivalents and systems | [cable gallery](https://electa-git.github.io/LineCableModels.jl/dev/gallery/) |
 
 ## Example

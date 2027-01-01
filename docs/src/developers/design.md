@@ -50,7 +50,7 @@ throws an error for them.
 
 ## Modules and ownership
 
-The package is six modules in one load order, and eight extensions.
+The package is six modules in one load order, and nine extensions.
 
 | Module | Owns |
 | --- | --- |
@@ -68,6 +68,7 @@ The package is six modules in one load order, and eight extensions.
 | `LineCableModelsMakieExt` | the drawing of contours, shapes, designs and systems with Makie: methods only |
 | `LineCableModelsHarmonicPowerModelsExt` | the branches of a harmonic study in HarmonicPowerModels, each with the π circuit of its route |
 | `LineCableModelsPowerDynamicsExt` | the line of a π circuit in PowerDynamics: methods only |
+| `LineCableModelsPowerImpedanceExt` | the line of a PowerImpedance network, computed at each frequency of the network |
 
 The formula families are the ten child modules of `Engine`: `InternalImpedance`,
 `InsulationImpedance`, `InsulationAdmittance`, `SemiconAdmittance`, `EarthReturn`, `Shunt`,
@@ -570,6 +571,16 @@ computation and are computed in every number type.
 
 ## Extensions
 
+Some packages accept only subtypes of an abstract type of their own. The extension for such a package
+defines one private subtype, named as the [conventions](conventions.md#Symbols-and-identifiers) say:
+
+| Extension | Abstract type | Subtype |
+|---|---|---|
+| `LineCableModelsHarmonicPowerModelsExt` | `AbstractLineModel` | `LineModel` |
+| `LineCableModelsPowerImpedanceExt` | `Transmission_line` | `TransmissionLine` |
+
+For a package that takes numbers or functions, such as PowerDynamics, the extension defines no type.
+
 ### Finite-element backend
 
 `using Gmsh, GetDP_jll` loads `LineCableModelsGmshExt`. Its triggers are Gmsh, `GetDP_jll`,
@@ -659,8 +670,8 @@ and the line parameters against those of the `Float64` problem.
 `using HarmonicPowerModels` loads `LineCableModelsHarmonicPowerModelsExt`. The extension adds
 methods to functions of HarmonicPowerModels. `UncertainLines(branches, formulation, box)` returns
 the branches of a case, and `line_parameters` the per-unit π section of one branch at a harmonic
-order and in a sequence. The latter is a method on `RoutedLine`, the subtype of
-`AbstractLineModel` for a branch with a route. The branches of one design share a `StoredLine`, which
+order and in a sequence. The latter is a method on `LineModel`, the subtype of
+`AbstractLineModel` for a branch with a route. The branches of one design share a `LineFormulation`, which
 contains the line parameters by point and frequency in a `Base.Lockable`, because HarmonicPowerModels
 evaluates points on several threads. `RobustSetup` throws for lines computed by `FEM`, because Gmsh
 has one session per process.
@@ -678,6 +689,17 @@ as `pf`, which do not receive the `Vbase` of their bus. `compile_line` stores th
 
 The tests of the extension are a project of their own, `test/powerdynamics`, with a job in the CI,
 because PowerDynamics installs more than 200 packages.
+
+### Impedance-based stability
+
+`using PowerImpedance` loads `LineCableModelsPowerImpedanceExt`. The extension adds one method to `cable` and one
+to `overhead_line` of PowerImpedance, both on a system, an earth and a formulation. They return a
+`TransmissionLine`, a subtype of `Transmission_line` of that package. The solvers of PowerImpedance call a line by
+`eval_abcd(line, s)`, and choose `s` themselves. The method for a `TransmissionLine` computes the line parameters
+at that frequency and returns the matrix of their `ExactPi`. The number of conductors is that of the
+reductions of the formulation, from `initialize_buffers`.
+
+The tests of the extension are a project of their own, `test/powerimpedance`, with a job in the CI.
 
 ### Plots
 
