@@ -1,5 +1,5 @@
 name: Playground
-# The server and the worker of the playground, when the playground or the package changes.
+# The server, the worker and the cells of the presentations, when the playground or the package changes.
 on:
   push:
     branches:
@@ -60,3 +60,12 @@ jobs:
       - name: Test the worker
         if: ${{ !cancelled() }}
         run: julia --project=playground/worker --color=yes -e 'using Pkg; Pkg.test()'
+      - name: Run the cells of each presentation
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for presentation in playground/presentations/*/; do
+            julia --project="$presentation" --color=yes -e 'using Pkg; Pkg.instantiate()'
+            julia --project="$presentation" --color=yes playground/test/cells.jl "$presentation"
+          done
