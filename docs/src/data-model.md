@@ -416,6 +416,9 @@ cable, a conductor index is assigned to each terminal of its design:
 - Terminals with the same index are bonded and form one conductor, called a bundle.
 - With the index `0`, the terminal is grounded and then eliminated by the Kron reduction.
 
+The index says which terminals form a conductor, and does not order the conductors. The rows of the line
+parameters are the conductors in the order in which `connections` first names them.
+
 The functions [`trefoil`](@ref) and [`flat`](@ref) return the placements of identical cables
 in a formation. In a trefoil, three cables are placed on the vertices of an equilateral
 triangle. In a flat formation, `n` cables are placed on a line in the direction `angle`. The keyword `spacing` is the

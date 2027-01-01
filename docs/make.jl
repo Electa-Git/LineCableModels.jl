@@ -89,7 +89,8 @@ makedocs(;
             "Finite element solver" => "fem.md",
             "Uncertainty quantification" => "uncertainty.md",
             "Harmonic studies" => "harmonics.md",
-            "Power-system dynamics" => "dynamics.md"
+            "Power-system dynamics" => "dynamics.md",
+            "Impedance-based stability" => "stability.md"
         ],
         "Theoretical foundations" => Any[
             "Contents" => "theory/contents.md",
