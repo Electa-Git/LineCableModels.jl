@@ -109,7 +109,7 @@ the earth. The nodes of the joints and the open nodes are eliminated.
 
 # Keywords
 
-- `line_length`: length of the line \\[m\\]. Default: the length stored in `line`.
+- `line_length`: length of the line \\[m\\].
 
 # Returns
 
@@ -147,7 +147,7 @@ function PiModel{K}(route::AbstractVector{<:Section}) where {K}
         Yseries, Yshunt, frequencies, sum(x -> x.line_length, route), terminals)
 end
 
-function PiModel{K}(line::LineParameters; line_length::Real = line.line_length) where {K}
+function PiModel{K}(line::LineParameters; line_length::Real) where {K}
     return PiModel{K}([Section(line, line_length)])
 end
 

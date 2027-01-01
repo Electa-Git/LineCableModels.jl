@@ -12,7 +12,7 @@
         end
         system = build(
             CableSystem, fill(wire, length(at)), [Placement(x, y) for (x, y) in at];
-            connections = [[:core => k] for k in eachindex(at)], id = "wires", line_length = 1.0)
+            connections = [[:core => k] for k in eachindex(at)], id = "wires")
         return LineParametersProblem(system, homogeneous(electric = (; rho));
             temperature = 20.0, frequencies = [f])
     end

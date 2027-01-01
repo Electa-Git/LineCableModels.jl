@@ -80,7 +80,7 @@ for width in (5, 10, 20) # limits of each input [% of its value]
             screen(below, semicon_outer; t = outer_semicon_skin_thickness,
                 tag = :sheath_semicon_skin)
         end
-        system = @system "cable_525kv_land_no_armour_ac_flat" line_length = 20.0e3 begin # [m]
+        system = @system "cable_525kv_land_no_armour_ac_flat" begin # [m]
             @flat design (0.0, -1.0) n=3 spacing=1.0 core=1:2:5 sheath=2:2:6 # [m]
         end
         earth = homogeneous(electric = (; rho = 1000.0, eps_r = 10.0)) # [Ω·m]

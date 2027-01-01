@@ -1123,7 +1123,7 @@ using LineCableModels.BaseGeometry: Curve, Segment, Arc, EllipticArc, Contour, p
             Terminal(:screen,
                 Stranded(:fill, offset(core, 0.004), polymer, [course; bent])))
         system = build(CableSystem, [design], [Placement(0.0, -1.0)];
-            connections = [[:core => 1, :screen => 2]], id = "mixed_courses", line_length = 1.0)
+            connections = [[:core => 1, :screen => 2]], id = "mixed_courses")
         sector = regions(system)[8].shape
         @test support(Contour(sector), 3π / 2) ≈ 1.0 + 0.014sin(2 / 13)
     end

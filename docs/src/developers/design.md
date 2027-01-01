@@ -171,7 +171,7 @@ is called.
 
 The material's class determines whether a region conducts. A conductive region lies in a
 terminal. A region of an insulator or a semicon belongs to no terminal. A terminal name
-is an identification and nothing else. The circuit role of a terminal is set by the
+is an identification and nothing else, and contains no colon. The circuit role of a terminal is set by the
 connections of the system.
 
 ### Description
@@ -227,10 +227,11 @@ times, and its cables are the members of data without a tube. The earth-return f
 
 ### System
 
-`build(CableSystem, designs, placements; connections, id, line_length)` places cables in one
+`build(CableSystem, designs, placements; connections, id)` places cables in one
 cross-section. `connections` is one vector of pairs per cable, from each terminal name to its
-index. An index `k ≥ 1` is a live conductor, a repeated index bundles conductors, and `0`
-eliminates one. Every terminal name must appear once. `build` throws for overlapping cables,
+index `k ≥ 1`. Conductors with one index are connected along the whole line, as a bundle. What is
+connected at the ends and at the joints belongs to the [line model](#Line-models), and so does the
+length. Every terminal name must appear once. `build` throws for overlapping cables,
 and the system stores the declared placements. A cable may touch the interface between air and
 earth and may never cross it. A computation with `:martins2026` throws for a cable that touches
 it. In the finite-element model, a film of the medium lies between that cable and the
@@ -302,14 +303,14 @@ The callables of a formula, with their arguments and returns, are listed in the 
 
 ### Formulation
 
-`CoaxialFormulation` is a struct of eleven typed slots, the tuple of its distinct formulas and
-one options record. A slot accepts `:id`, `:id => (key = value, ...)`, a `Formula` of its family
+`CoaxialFormulation` is a struct of eleven typed slots and the tuple of its distinct formulas.
+A slot accepts `:id`, `:id => (key = value, ...)`, a `Formula` of its family
 or `:default`. The keyword constructor lifts each selection once, through the slot-tagged
 `select`, and one method of `select` per slot returns its default formula. The slot `modes`
 has no default formula: it accepts `()` for none, or a formula of `Modes`.
 
-The options are the reductions `bundle`, `kron` and `transposition`. A quantity of the
-computation that a formula depends on is an option of that formula. The earth formulas that
+The formulation has no options of its own. A quantity of the computation that a formula depends on
+is an option of that formula. The earth formulas that
 depend on the longitudinal wavenumber have the option `Γ`. The formulas that compute at harmonic
 orders have the option `order`, the number of orders of every circle in a cable. Its default is none,
 `()`, and `orders` then returns a number for each circle. An outline that is not a circle has
@@ -320,7 +321,7 @@ CoaxialFormulation(; internal_impedance = :default, insulation_impedance = :defa
     insulation_admittance = :default, semicon_admittance = :default,
     earth_impedance = :default, earth_admittance = :default, shunt = :default,
     resistivity = :default, earth_properties = :default, equivalent_earth = :default,
-    modes = (), bundle = true, kron = true, transposition = false)
+    modes = ())
 ```
 
 Both earth slots are typed by one family, `EarthReturn`. Each contains three
@@ -363,8 +364,8 @@ type parameter of each slot is bounded by the `Formula` of its family.
 
 `FEM` is the formulation of the field solve. It has the five slots used by the field solve,
 `insulation_admittance`, `semicon_admittance`, `resistivity`, `earth_properties` and
-`equivalent_earth`, and the slot `modes`, with the tuple of those formulas. Its options are
-the reductions and `Γ`, the longitudinal wavenumber prescribed to the field solve: `()` for
+`equivalent_earth`, and the slot `modes`, with the tuple of those formulas. Its option is
+`Γ`, the longitudinal wavenumber prescribed to the field solve: `()` for
 none, a number or a medium, as the option `Γ` of an earth formula. Before it runs, the
 computation validates the problem against each formula, as on the coaxial path. Every
 control of the field solve belongs to the Gmsh backend.
@@ -448,7 +449,7 @@ a parametric study, calls it per point, never the reverse. Its steps are fixed.
 4. `validate(presented, formulation)`: one warning for each quantity of the problem and the
    input outside the `domain` of a formula.
 5. `initialize_buffers(formulation, problem, input)`: every array once, before the loop, and
-   the `BundleReduction` and the `KronReduction` under the options of the formulation. The
+   the `BundleReduction` of the connections of the system. The
    `SurfaceCurrent` and the `BoundaryCharge` of each cable are built here, with their numbers of orders and
    their warnings.
 6. `validate(media, formulation.equivalent_earth, problem.frequencies)`, with the media of
@@ -483,9 +484,8 @@ these steps in order.
    `Zg` and `Pg` pair by pair.
 6. The conductor matrices `Z` and `P`. To the entry of two conductors in `Zin`, that of their
    outermost metals in `Zg` is added, and to the entry in `Pin`, that of their cables in `Pg`.
-7. The bundle and Kron reductions.
+7. The bundle reduction.
 8. `Y = s P⁻¹` from the reduced potential matrix.
-9. The ideal transposition, when selected.
 
 After `init`, a computation of the coaxial formulation in `Float64` allocates in two places:
 the record that `solve!` returns, and the tracking of the modes at each frequency. The loop
@@ -554,18 +554,17 @@ of `:martins2026` are written in its method of `evaluate!` at a sample.
 ### Result
 
 `LineParameters{T, F, N}` stores `Z` and `Y` as arrays indexed by row, column and frequency.
-It also stores the frequencies, the label of each retained conductor, the line length, the
-formulation and the trace. The trace `N` has one type on every backend: the conductor
-matrices `Z` and `P` before the reductions, and the stage matrices `Zin`, `Pin`, `Zg` and
-`Pg`, per frequency. `GmshBackend` stores `Z` and `P` alone. An array that the computation
+It also stores the frequencies, the label of each conductor, the formulation and the trace.
+Every conductor of the system has a row, and a bundle is one conductor. The trace `N` has one
+type on every backend: the conductor matrices `Z` and `P` before the bundle reduction, and the
+stage matrices `Zin`, `Pin`, `Zg` and `Pg`, per frequency. `GmshBackend` stores `Z` and `P` alone. An array that the computation
 did not store is empty, never `nothing`.
 
 A formulation with modes returns a `PropagationParameters`. It contains the `LineParameters`
 at the frequencies where the modes form the line, with an empty trace, and the frequencies
 of the problem. Its roots are the modes, with ``\Gamma`` by mode and frequency and the
 current vectors `Ti`. An entry is NaN where its search did not find a root. It also contains
-the characteristic admittance `Yc` and the propagation of the currents `H` over the length
-of the line, at the frequencies of its `parameters`. Its own trace contains the steps of the
+the characteristic admittance `Yc` at the frequencies of its `parameters`. Its own trace contains the steps of the
 loop by mode and frequency, under the option `trace`. `alpha`, `beta` and `velocity` return
 the attenuation, the phase constant and the velocity of the modes.
 
@@ -628,7 +627,7 @@ For a package that takes numbers or functions, such as PowerDynamics, the extens
 `using Gmsh, GetDP_jll` loads `LineCableModelsGmshExt`. Its triggers are Gmsh, `GetDP_jll`,
 `OpenBLAS32_jll` and `OpenBLAS_jll`, and both OpenBLAS packages are loaded automatically.
 The methods of the extension read the engine's problem, the relations of `FEM` and the
-reductions that `initialize_buffers` returns. From the data model they read the regions,
+bundle reduction that `initialize_buffers` returns. From the data model they read the regions,
 their cross-sections and the curves of their outlines. It defines the methods of `defaults`
 and `compute` of `GmshBackend` for `FEM` and for `FEM` with modes, the constructor of
 `Computation` and the `solve!` of `FEM`, and the methods of `stepfrequency!` and `modal!`,
@@ -736,11 +735,12 @@ because PowerDynamics installs more than 200 packages.
 ### Impedance-based stability
 
 `using PowerImpedance` loads `LineCableModelsPowerImpedanceExt`. The extension adds one method to `cable` and one
-to `overhead_line` of PowerImpedance, both on a system, an earth and a formulation. They return a
+to `overhead_line` of PowerImpedance, both on a system, an earth, a formulation and a route. They return a
 `TransmissionLine`, a subtype of `Transmission_line` of that package. The solvers of PowerImpedance call a line by
 `eval_abcd(line, s)`, and choose `s` themselves. The method for a `TransmissionLine` computes the line parameters
-at that frequency and returns the matrix of their `ExactPi`. The number of conductors is that of the
-reductions of the formulation, from `initialize_buffers`.
+at that frequency and returns the matrix of the `ExactPi` of their route. PowerImpedance takes the ports
+of a line before the first frequency. The constructor calls `route` on line parameters with the labels of
+the conductors and zero matrices, and counts the conductors that the route connects at both ends.
 
 The tests of the extension are a project of their own, `test/powerimpedance`, with a job in the CI.
 

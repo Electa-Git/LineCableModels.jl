@@ -84,9 +84,9 @@ of interest.
 # Homogeneous earth model:
 earth = homogeneous(electric = (; rho = 100.0, eps_r = 10.0)) # [Ω·m]
 
-# Cable buried at 1 m depth, in a line 1 km long:
+# Cable buried at 1 m depth:
 system = build(CableSystem, [design], [Placement(0.0, -1.0)]; # [m]
-    connections = [[:core => 1]], id = "solid_1000mm2_single", line_length = 1000.0) # [m]
+    connections = [[:core => 1]], id = "solid_1000mm2_single")
 
 # Frequency range from 0.1 Hz to 10 MHz, logarithmically spaced:
 frequencies = 10.0 .^ range(-1, 7; length = 101) # [Hz]

@@ -14,8 +14,8 @@ per unit length, the lengths and the connections. The module `LineModels` derive
 [`LineParameters`](@ref) of the line.
 
 The parameters per unit length depend neither on the length nor on the connections, and one computation
-gives the models of all cables with the same design and laying. The sheaths are retained as conductors
-of the line, by a connection index of their own in the [`CableSystem`](@ref LineCableModels.DataModel.CableSystem):
+gives the models of all cables with the same design and laying. The sheaths are conductors of the
+line, with a connection index of their own in the [`CableSystem`](@ref LineCableModels.DataModel.CableSystem):
 
 ```julia
 line = compute(problem, CoaxialFormulation())       # cores and sheaths as conductors
@@ -241,8 +241,20 @@ phases are exchanged in the opposite direction:
 route = transposed(line, (40e3, 40e3, 40e3), :phase, [[1, 2, 3], [6, 5, 4]])
 ```
 
-The option `transposition` of a formulation gives the parameters per unit length of the ideal
-transposition, by the mean of ``\mathbf Z`` and ``\mathbf Y`` over the permutations of all conductors.
+The currents in the sheaths depend on where they are grounded. With the cores exchanged and the sheaths
+grounded at the two ends of the three sections, the voltages that the phase currents induce in a sheath
+cancel over the three, as in a cross-bonded cable. With the sheaths grounded at every joint, a current
+flows in each sheath of each section:
+
+```julia
+route = transposed(repeat(bothends(line, 500, :sheath), 3), :core)
+```
+
+An ideal transposition replaces the ``\mathbf Z`` and the ``\mathbf Y`` of the phases by their means over
+the cyclic permutations of the phases. In symmetrical components, the means have the diagonal entries of
+``\mathbf Z`` and ``\mathbf Y`` themselves, and no couplings between the sequences. The impedance of the
+positive sequence of an ideally transposed line is then the entry ``(2, 2)`` of the untransposed line, as
+returned by [`fortescue`](@ref LineModels.fortescue) for its [`NominalPi`](@ref LineModels.NominalPi).
 
 ## Symmetrical components
 
@@ -309,7 +321,7 @@ described in [Harmonic studies](../harmonics.md), and so is a line of a network 
 described in [Power-system dynamics](../dynamics.md).
 
 The elements per unit length are those of `NominalPi(line; line_length = 1)`, with one half of the shunt
-admittance at each end.
+admittance at each end. With grounded sheaths, they are those of `NominalPi(bothends(line, 1, :sheath))`.
 
 ## Types and functions
 

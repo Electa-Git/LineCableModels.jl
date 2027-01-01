@@ -83,7 +83,7 @@ for width in (5, 10, 20) # limits of each input [% of its value]
             jacket(below, pe; t = inner_sheath_thickness, tag = :sheath_inner)
             jacket(below, pp; t = jacket_thickness, tag = :sheath_jacket)
         end
-        system = @system "cable_320kv_no_armour_dc_bipole" line_length = 150.0e3 begin # [m]
+        system = @system "cable_320kv_no_armour_dc_bipole" begin # [m]
             @at design (-0.5, -1.0) core=1 sheath=2 # [m]
             @at design (0.5, -1.0) core=3 sheath=4
         end

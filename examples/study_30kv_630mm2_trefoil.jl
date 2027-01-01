@@ -65,8 +65,8 @@ problem = @parametric begin
         end
         jacket(below, polyethylene; t = 2.5e-3) # [m]
     end
-    system = @system "cable_30kv_630mm2_trefoil" line_length = 1000.0 begin # [m]
-        @trefoil design (0.0, -1.0) spacing=2r_ex(boundary(design)) core=1:3 sheath=0
+    system = @system "cable_30kv_630mm2_trefoil" begin # [m]
+        @trefoil design (0.0, -1.0) spacing=2r_ex(boundary(design)) core=1:3 sheath=4:6
     end
     earth = homogeneous(
         electric = (; rho = 100.0 in limits(10, 1000; scale = :log), eps_r = 10.0)) # [Ω·m]
@@ -88,8 +88,9 @@ nominal = compute(problem, formulation)
 #=
 ## Sequence components
 
-[`ExactPi`](@ref) returns the π circuit of the line, which is 1 km long. [`fortescue`](@ref)
-transforms it to the zero, the positive and the negative sequence, in this order.
+[`bothends`](@ref) returns 1 km of the line with its screens grounded at both ends, and
+[`ExactPi`](@ref) its π circuit. [`fortescue`](@ref) transforms the circuit to the zero, the
+positive and the negative sequence, in this order.
 [`resistance`](@ref) returns the series resistance of the circuit, and [`susceptance`](@ref) the
 shunt susceptance at each of its two ends, with one matrix per frequency. The three quantities
 below are functions of a [`LineParameters`](@ref), and a dot applies them to the results of any
@@ -97,7 +98,7 @@ study.
 =#
 
 # Sequence resistances at 150 Hz, the second frequency, and positive-sequence capacitance:
-sequences(line) = fortescue(ExactPi(line))
+sequences(line) = fortescue(ExactPi(bothends(line, 1000, :sheath)))
 R0(line) = resistance(sequences(line)).first[1, 1, 2] # [Ω]
 R1(line) = resistance(sequences(line)).first[2, 2, 2] # [Ω]
 C1(line) = sum(B -> B[2, 2, 1], susceptance(sequences(line))) / (2π * 50) # [F]

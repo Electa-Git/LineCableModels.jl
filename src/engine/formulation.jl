@@ -1,8 +1,8 @@
 """
 $(TYPEDEF)
 
-Select the formulas for a coaxial line-parameters computation, with the matrix reductions as
-options. One block at each frequency is shared by equal earth formulas.
+Select the formulas for a coaxial line-parameters computation. One block at each frequency is
+shared by equal earth formulas.
 
 $(TYPEDFIELDS)
 """
@@ -20,8 +20,7 @@ struct CoaxialFormulation{
     R <: Resistivity.Formula,
     P <: EarthProperties.Formula,
     E <: EquivalentEarth.Formula,
-    L <: Tuple{Vararg{AbstractFormula}},
-    O <: FormulationOptions
+    L <: Tuple{Vararg{AbstractFormula}}
 } <: AbstractFormulation
     "Formula for the surface impedances of each equivalent conductor."
     internal_impedance::I
@@ -53,13 +52,12 @@ struct CoaxialFormulation{
     modes::M
     "Distinct formulas of the slots, computed once at construction."
     formulas::L
-    "Options: the reductions."
-    options::O
     function CoaxialFormulation(
             internal_impedance::I, insulation_impedance::D, insulation_admittance::K,
             semicon_admittance::S, earth_impedance::Z, earth_admittance::Y, shunt::U,
-            resistivity::R, earth_properties::P, equivalent_earth::E, modes::M,
-            options::O) where {
+            resistivity::R, earth_properties::P,
+            equivalent_earth::E,
+            modes::M) where {
             I <: InternalImpedance.Formula,
             D <: InsulationImpedance.Formula,
             K <: InsulationAdmittance.Formula,
@@ -70,8 +68,7 @@ struct CoaxialFormulation{
             R <: Resistivity.Formula,
             P <: EarthProperties.Formula,
             E <: EquivalentEarth.Formula,
-            M <: Union{Tuple{}, Modes.Formula},
-            O <: FormulationOptions{CoaxialFormulation}
+            M <: Union{Tuple{}, Modes.Formula}
     }
         map(formula -> validate(formula, impedance!), earth_impedance)
         map(formula -> validate(formula, potential!), earth_admittance)
@@ -86,15 +83,11 @@ struct CoaxialFormulation{
                 Tuple(earth_impedance)..., Tuple(earth_admittance)..., shunt, resistivity,
                 earth_properties, equivalent_earth, modes);
             init = ())
-        return new{M, I, D, K, S, Z, Y, U, R, P, E, typeof(formulas), O}(
+        return new{M, I, D, K, S, Z, Y, U, R, P, E, typeof(formulas)}(
             internal_impedance, insulation_impedance, insulation_admittance, semicon_admittance,
             earth_impedance, earth_admittance, shunt, resistivity, earth_properties,
-            equivalent_earth, modes, formulas, options)
+            equivalent_earth, modes, formulas)
     end
-end
-
-function defaults(::Type{CoaxialFormulation})
-    return (bundle = true, kron = true, transposition = false)
 end
 
 """
@@ -102,8 +95,7 @@ $(TYPEDSIGNATURES)
 
 Build a coaxial formulation. Each formula keyword accepts `:id`,
 `:id => (key = value, ...)`, a formula of its family, or `:default`, the default of its slot.
-Other keywords set the formulation options. Earth slots with the same identifier must hold
-equal formulas.
+Earth slots with the same identifier must hold equal formulas.
 
 # Keywords
 
@@ -124,10 +116,6 @@ equal formulas.
   `:bottommost`.
 - `modes`: formula by which the modes are continued from one frequency to the next, a
   formula of [`Modes`](@ref). Default: none, `()`.
-- `bundle`: merge conductors with the same positive connection index. Default: `true`.
-- `kron`: remove conductors with connection index zero by a [`KronReduction`](@ref).
-  Default: `true`.
-- `transposition`: apply ideal cyclic transposition. Default: `false`.
 
 An earth-return formula that depends on the longitudinal wavenumber has the prescribed
 wavenumber as its option `Γ`. The option is one value \\[1/m\\], or a medium as an
@@ -139,7 +127,7 @@ eigenpairs of `Y Z`.
 
 # Returns
 
-- A [`CoaxialFormulation`](@ref) with typed formula slots and options.
+- A [`CoaxialFormulation`](@ref) with typed formula slots.
 
 # Notes
 
@@ -171,7 +159,7 @@ function CoaxialFormulation(;
         insulation_admittance = :default, semicon_admittance = :default,
         earth_impedance = :default, earth_admittance = :default, shunt = :default,
         resistivity = :default, earth_properties = :default, equivalent_earth = :default,
-        modes = (), kw...)
+        modes = ())
     return CoaxialFormulation(
         select(CoaxialFormulation, Val(:internal_impedance), internal_impedance),
         select(CoaxialFormulation, Val(:insulation_impedance), insulation_impedance),
@@ -183,8 +171,7 @@ function CoaxialFormulation(;
         select(CoaxialFormulation, Val(:resistivity), resistivity),
         select(CoaxialFormulation, Val(:earth_properties), earth_properties),
         select(CoaxialFormulation, Val(:equivalent_earth), equivalent_earth),
-        select(CoaxialFormulation, Val(:modes), modes),
-        FormulationOptions(CoaxialFormulation; kw...))
+        select(CoaxialFormulation, Val(:modes), modes))
 end
 
 """
@@ -240,7 +227,7 @@ end
 $(TYPEDEF)
 
 Select the constitutive relations for a finite-element line-parameters computation, with the
-longitudinal wavenumber `Γ` \\[1/m\\] and matrix reductions as options. The field solver is
+longitudinal wavenumber `Γ` \\[1/m\\] as an option. The field solver is
 defined in the Gmsh extension. With a formula in the slot `modes`, the line is computed in
 its modes.
 
@@ -270,7 +257,7 @@ struct FEM{
     modes::M
     "Formulas of the slots, which a computation validates against its problem."
     formulas::L
-    "Options: the longitudinal wavenumber `Γ` \\[1/m\\] and the reductions."
+    "Options: the longitudinal wavenumber `Γ` \\[1/m\\]."
     options::O
     function FEM(insulation_admittance::K, semicon_admittance::S, resistivity::R,
             earth_properties::P, equivalent_earth::E, modes::M,
@@ -295,7 +282,7 @@ struct FEM{
 end
 
 function defaults(::Type{FEM})
-    return (Γ = (), bundle = true, kron = true, transposition = false)
+    return (; Γ = ())
 end
 
 # The Γx of a coaxial formulation is that of its earth formulas with the option `Γ`, which have
@@ -312,7 +299,6 @@ $(TYPEDSIGNATURES)
 
 Build a finite-element formulation. Each formula keyword accepts `:id`,
 `:id => (key = value, ...)`, a formula of its family, or `:default`, the default of its slot.
-Other keywords set the formulation options.
 
 # Keywords
 
@@ -329,10 +315,6 @@ Other keywords set the formulation options.
   medium, whose propagation constant it then is. Default: none, `()`. Without a formula in
   `modes`, `Γ = 0` is used where none is given. With one, the `Γ` of each mode is the
   solution of the modal equation.
-- `bundle`: merge conductors with the same positive connection index. Default: `true`.
-- `kron`: remove conductors with connection index zero by a [`KronReduction`](@ref).
-  Default: `true`.
-- `transposition`: apply ideal cyclic transposition. Default: `false`.
 
 # Returns
 
@@ -516,9 +498,8 @@ function validate(cables::Vector{<:NamedTuple}, formulation::CoaxialFormulation)
 end
 
 # The quantities of a problem are the hull of each one's nominal values, empty where the
-# problem has none. The record of options selects the method, which does not read the options.
-function domain(problem::LineParametersProblem{T},
-        options::FormulationOptions{<:Union{CoaxialFormulation, FEM}}) where {T <: Real}
+# problem has none.
+function domain(problem::LineParametersProblem{T}) where {T <: Real}
     N = typeof(nominal(zero(T)))
     (; system, earth, frequencies, temperature) = problem
     materials = (region.material for design in system.designs for region in regions(design))
@@ -665,11 +646,11 @@ keyword `name` each value of the list, and [`compute`](@ref) takes the formulati
 formulation = @formulation begin
     earth_impedance = @air :gary1976 @earth :saad1996 @mixed :lucca1994
     earth_admittance = :ideal
-    transposition = true
+    shunt = :series => (order = 20,)
 end
 @assert formulation === CoaxialFormulation(;
     earth_impedance = (air = :gary1976, earth = :saad1996, mixed = :lucca1994),
-    earth_admittance = :ideal, transposition = true)
+    earth_admittance = :ideal, shunt = :series => (order = 20,))
 # output
 ```
 """

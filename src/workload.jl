@@ -147,7 +147,7 @@
         for (design, connection) in cables
             CableData(design)
             system = build(CableSystem, [design], [Placement(0.0, -1.0)];
-                connections = [connection], id = design.id, line_length = 1.0)
+                connections = [connection], id = design.id)
             compute(LineParametersProblem(system, earth; frequencies = [50.0]),
                 CoaxialFormulation())
         end

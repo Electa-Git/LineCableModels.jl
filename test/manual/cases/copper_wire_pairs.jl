@@ -19,7 +19,7 @@ problem = @parametric begin
             core(copper; r in [0.1e-2, 1.0e-2, 4.25e-2, 8.5e-2]) # [m]
         end
     end
-    system = @system "copper_wire_pair" line_length = 1000.0 begin # [m]
+    system = @system "copper_wire_pair" begin # [m]
         @at wire (0.0, y1) core = 1 # [m]
         @at wire (1.0, y2) core = 2 # [m]
     end

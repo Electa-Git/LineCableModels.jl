@@ -97,7 +97,7 @@ problem = @parametric begin
         end
         jacket(below, pp; t = jacket_thickness, tag = :armor_jacket)
     end
-    system = @system "cable_525kv_armour_fit_thick_bedding" line_length = 150.0e3 begin # [m]
+    system = @system "cable_525kv_armour_fit_thick_bedding" begin # [m]
         @at design (-0.5, -1.0) core=1 sheath=2 armor=3 # [m]
         @at design (0.5, -1.0) core=4 sheath=5 armor=6
     end

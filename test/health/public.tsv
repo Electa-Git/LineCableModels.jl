@@ -175,7 +175,6 @@ Engine.sobol
 Engine.solve!
 Engine.step!
 Engine.stepfrequency!
-Engine.transposition!
 Engine.velocity
 Engine.Γx
 Engine.Λ
@@ -348,7 +347,6 @@ LineCableModels.temperature_coefficient
 LineCableModels.terminals
 LineCableModels.tolerance
 LineCableModels.transposed
-LineCableModels.transposition!
 LineCableModels.trefoil
 LineCableModels.validate
 LineCableModels.velocity

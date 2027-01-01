@@ -80,7 +80,7 @@ for width in (5, 10, 20) # limits of each input [% of its value]
             screen(below, semicon_outer; t = outer_semicon_skin_thickness,
                 tag = :sheath_semicon_skin)
         end
-        system = @system "cable_525kv_land_no_armour_dc_bipole" line_length = 150.0e3 begin # [m]
+        system = @system "cable_525kv_land_no_armour_dc_bipole" begin # [m]
             @at design (-0.5, -1.0) core=1 sheath=2 # [m]
             @at design (0.5, -1.0) core=3 sheath=4
         end

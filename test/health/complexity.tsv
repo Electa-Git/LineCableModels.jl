@@ -70,8 +70,8 @@ cyclomatic	11	Contour	src/datamodel/contour.jl
 cyclomatic	11	Λ	src/engine/harmonics.jl
 cyclomatic	11	phase!	src/engine/modal.jl
 cyclomatic	11	Electric	src/materials/Materials.jl
-arguments	12	CoaxialFormulation	src/engine/formulation.jl
-arguments	12	CoaxialFormulation	src/engine/formulation.jl
+arguments	11	CoaxialFormulation	src/engine/formulation.jl
+arguments	11	CoaxialFormulation	src/engine/formulation.jl
 arguments	10	stranded	src/datamodel/builders.jl
 arguments	9	Formula	src/engine/internalimpedance/InternalImpedance.jl
 arguments	8	rope	src/datamodel/builders.jl
@@ -110,14 +110,12 @@ arguments	7	FEM	src/engine/formulation.jl
 arguments	7	FEM	src/engine/formulation.jl
 arguments	7	evaluate!	src/engine/harmonics.jl
 arguments	7	loaded	src/engine/harmonics.jl
-arguments	7	LineParameters	src/engine/result.jl
 arguments	7	SurfaceCurrent	src/engine/surfacecurrent.jl
 arguments	7	series!	src/engine/surfacecurrent.jl
 arguments	6	EllipticArc	src/basegeometry/contour.jl
 arguments	6	EllipticArc	src/basegeometry/contour.jl
 arguments	6	SectorShaped	src/datamodel/geometry.jl
 arguments	6	SectorShaped	src/datamodel/geometry.jl
-arguments	6	build	src/datamodel/system.jl
 arguments	6	assemble!	src/engine/assembly.jl
 arguments	6	assemble!	src/engine/assembly.jl
 arguments	6	impedance!	src/engine/assembly.jl
@@ -130,6 +128,7 @@ arguments	6	evaluate!	src/engine/harmonics.jl
 arguments	6	loaded	src/engine/harmonics.jl
 arguments	6	orders	src/engine/harmonics.jl
 arguments	6	modal!	src/engine/modal.jl
+arguments	6	LineParameters	src/engine/result.jl
 arguments	6	SurfaceCurrent	src/engine/surfacecurrent.jl
 arguments	6	Electric	src/materials/Materials.jl
 arguments	6	Electric	src/materials/Materials.jl

@@ -34,7 +34,7 @@ problem = @parametric begin
         end
         insulation(below, xlpe; t)
     end
-    system = @system "solid_1000mm2_single" line_length = 1000.0 begin # [m]
+    system = @system "solid_1000mm2_single" begin # [m]
         @at design (0.0, -1.0) core = 1 # [m]
     end
     earth = homogeneous(electric = (; rho = 100.0, eps_r = 10.0)) # [Ω·m]

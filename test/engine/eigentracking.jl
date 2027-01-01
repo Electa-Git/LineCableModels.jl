@@ -49,8 +49,7 @@ using LinearAlgebra: norm, normalize
     end
     system = build(
         CableSystem, [design, design], [Placement(0.0, -1.0), Placement(0.2, -1.0)];
-        connections = [[:core => 1, :sheath => 0], [:core => 2, :sheath => 0]], id = "s208",
-        line_length = 1.0)
+        connections = [[:core => 1, :sheath => 3], [:core => 2, :sheath => 4]], id = "s208")
     earth = homogeneous(electric = (; rho = 100.0, eps_r = 10.0))
     frequencies = [50.0, 1e4, 1e6]
     grid = sort(unique([frequencies; 10.0 .^ range(log10(50.0), 6; length = 108)]))

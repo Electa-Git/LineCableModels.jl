@@ -8,7 +8,7 @@ using LinearAlgebra: Diagonal, norm
     # The sequences of an untransposed line are coupled, and its matrices are full.
     # Between sequences the series admittance of the last end is not the transpose of that of the first.
     @testset "one circuit" begin
-        model = ExactPi(compute(problem, CoaxialFormulation()))
+        model = ExactPi(bothends(compute(problem, CoaxialFormulation()), 1.0e4, :sheath))
         sequences = @inferred fortescue(model)
         for k in eachindex(model.frequencies), side in (:first, :last)
 
@@ -27,8 +27,8 @@ using LinearAlgebra: Diagonal, norm
 
     # For equal couplings each sequence is a line of its own, with s - m or s + 2m of Z and Y.
     @testset "equal couplings" begin
-        line = compute(problem, CoaxialFormulation(transposition = true))
-        circuit = fortescue(ExactPi(line))
+        line = grounded_cores(compute(problem, CoaxialFormulation()); transposed = true)
+        circuit = fortescue(ExactPi(line; line_length = 1.0e4))
         for (row, m) in ((1, 2), (2, -1), (3, -1))
             z = line.Z[1, 1, :] + m * line.Z[1, 2, :]
             y = line.Y[1, 1, :] + m * line.Y[1, 2, :]
@@ -48,8 +48,9 @@ using LinearAlgebra: Diagonal, norm
     # The rows of a line follow its cables, here the core and the sheath of each, and each
     # circuit is given by its rows.
     @testset "circuits of a line" begin
-        model = NominalPi(compute(flat_problem(; frequencies = [50.0], grounded = false),
-            CoaxialFormulation()))
+        model = NominalPi(
+            compute(flat_problem(; frequencies = [50.0]), CoaxialFormulation());
+            line_length = 1.0e4)
         cores,
         sheaths = (findall(endswith(name), model.terminals) for name in ("core", "sheath"))
         sequences = @inferred fortescue(model, [cores, sheaths])

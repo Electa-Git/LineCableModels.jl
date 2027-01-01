@@ -72,7 +72,7 @@ problem = @parametric begin
         end
         jacket(below, pp; t = jacket_thickness, tag = :armor_jacket)
     end
-    system = @system "cable_525kv_1600mm2_bipole" line_length = 1000.0 begin # [m]
+    system = @system "cable_525kv_1600mm2_bipole" begin # [m]
         @at design (-0.5, -1.0) core=1 sheath=2 armor=3 # [m]
         @at design (0.5, -1.0) core=4 sheath=5 armor=6
     end

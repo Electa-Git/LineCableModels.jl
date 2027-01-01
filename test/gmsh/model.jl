@@ -33,7 +33,7 @@ using LineCableModels.Engine: admittivity, μ₀
         Terminal(:core, Solid(:core_metal, Circular(0.0425), copper)))
     system = build(CableSystem, [design, design],
         [Placement(0.0, -1.0), Placement(1.0, -1.0)];
-        connections = [[:core => 1], [:core => 2]], id = "two_bare_wires", line_length = 1.0)
+        connections = [[:core => 1], [:core => 2]], id = "two_bare_wires")
     problem = LineParametersProblem(system, homogeneous(electric = (; rho = 0.1));
         frequencies = last(first(REFERENCES)).frequencies[1:10:end])
     @test_throws DomainError FieldModel(problem, formulation)
@@ -42,7 +42,7 @@ using LineCableModels.Engine: admittivity, μ₀
     system = build(CableSystem, reference.system.designs,
         [Placement(0.0, -far(boundary(reference.system.designs[1]))),
             reference.system.placements[2]];
-        connections = [[:core => 1], [:core => 2]], id = "two_bare_wires", line_length = 1.0)
+        connections = [[:core => 1], [:core => 2]], id = "two_bare_wires")
     problem = LineParametersProblem(system, reference.earth;
         frequencies = reference.frequencies[1:10:end])
     # The wire that touches the ground surface lies 1e-3 of its radius under it in the model.
@@ -127,8 +127,7 @@ using LineCableModels.Engine: admittivity, μ₀
             Solid(:core_insulation, offset(metal, 1.0e-3), polymer))
         system = build(CableSystem, [design, design],
             [Placement(0.0, -1.0), Placement(1.0, -1.0)];
-            connections = [[:core => 1], [:core => 2]], id = "two_insulated_wires",
-            line_length = 1.0)
+            connections = [[:core => 1], [:core => 2]], id = "two_insulated_wires")
         earth = EarthModel((EarthLayer(electric = (; rho = Inf)),
             EarthLayer(electric = (; rho = 100.0, eps_r = 10.0, mu_r = 2.0), thickness = 5.0),
             EarthLayer(electric = (; rho = 50.0, eps_r = 5.0))))
@@ -139,6 +138,6 @@ using LineCableModels.Engine: admittivity, μ₀
             "the computation has frequencies in 1.0 .. 1000.0") (:warn,
             "the formula :xue2021 holds for mu_r_earth in 1.0 .. 1.0; " *
             "the computation has mu_r_earth in 1.0 .. 2.0") LineCableModels.validate(
-            LineCableModels.domain(problem, formulation.options), formulation)
+            LineCableModels.domain(problem), formulation)
     end
 end

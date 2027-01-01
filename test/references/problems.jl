@@ -22,7 +22,7 @@ const REFERENCES = let
     cases = [case => LineParametersProblem(
                  build(CableSystem, [design, design],
                      [Placement(0.0, -1.0), Placement(1.0, -1.0)];
-                     connections = [[:core => 1], [:core => 2]], id = case, line_length = 1.0),
+                     connections = [[:core => 1], [:core => 2]], id = case),
                  homogeneous(electric = (; rho = 0.1)); frequencies)
              for (case, design) in wires]
     for (case, strand) in (("coaxial_circular_strands", Circular(1.5e-3)),
@@ -51,8 +51,7 @@ const REFERENCES = let
             sheath, bedding, armour,
             Solid(:armour_jacket, offset(armour, 4.0e-3), polymer))
         system = build(CableSystem, [design], [Placement(0.0, -1.0)];
-            connections = [[:core => 1, :sheath => 2, :armour => 3]], id = case,
-            line_length = 1000.0)
+            connections = [[:core => 1, :sheath => 2, :armour => 3]], id = case)
         push!(cases,
             case => LineParametersProblem(
                 system, homogeneous(electric = (; rho = 100, eps_r = 10));
@@ -63,12 +62,12 @@ const REFERENCES = let
         ("overhead_bare_wires", [Placement(0.0, 1.0), Placement(1.0, 1.0)]),
         ("mixed_bare_wires", [Placement(0.0, 1.0), Placement(1.0, -1.0)]))
         system = build(CableSystem, [design, design], placements;
-            connections = [[:core => 1], [:core => 2]], id = case, line_length = 1.0)
+            connections = [[:core => 1], [:core => 2]], id = case)
         push!(cases,
             case => LineParametersProblem(system, homogeneous(electric = (; rho = 0.1)); frequencies))
     end
     system = build(CableSystem, [design], [Placement(0.0, 10.0)];
-        connections = [[:core => 1]], id = "one_bare_wire", line_length = 1.0)
+        connections = [[:core => 1]], id = "one_bare_wire")
     push!(cases,
         "one_bare_wire" => LineParametersProblem(
             system,
@@ -85,7 +84,7 @@ const REFERENCES = let
     single = build(CableDesign, "insulated_sector", sector_core, sector_insulation,
         Solid(:jacket, offset(sector_insulation, 3.0e-3), pvc))
     system = build(CableSystem, [single], [Placement(0.0, -1.0)];
-        connections = [[:core => 1]], id = "one_insulated_sector", line_length = 1.0)
+        connections = [[:core => 1]], id = "one_insulated_sector")
     push!(cases,
         "one_insulated_sector" => LineParametersProblem(system,
             homogeneous(electric = (; rho = 100, eps_r = 10)); frequencies))
@@ -162,7 +161,7 @@ const REFERENCES = let
         ("three_insulated_sectors", three, [[:a => 1, :b => 2, :c => 3, :neutral => 4]]),
         ("three_cores_steel_pipe", pipe, [[:a => 1, :b => 2, :c => 3, :pipe => 4]]))
         system = build(CableSystem, [design], [Placement(0.0, -1.0)]; connections,
-            id = case, line_length = 1.0)
+            id = case)
         push!(cases,
             case => LineParametersProblem(
                 system, homogeneous(electric = (; rho = 100, eps_r = 10));
@@ -172,8 +171,8 @@ const REFERENCES = let
 end
 
 # Three single-core cables in a flat formation 1 m deep, of 18/30 kV and 630 mm². The sheaths
-# are grounded, or retained as the conductors 4 to 6.
-function flat_problem(; frequencies, line_length = 1.0e4, grounded = true)
+# have the indices 4 to 6.
+function flat_problem(; frequencies)
     aluminium = Material(:conductor; electric = (; rho = 2.8264e-8, alpha = 0.00403))
     copper = Material(:conductor; electric = (; rho = 1.7241e-8, alpha = 0.00393))
     polymer = Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.3))
@@ -184,11 +183,24 @@ function flat_problem(; frequencies, line_length = 1.0e4, grounded = true)
         jacket(shield, polymer; t = 2.5e-3))
     system = build(
         CableSystem, fill(design, 3), [Placement(x, -1.0) for x in (-0.2, 0.0, 0.2)];
-        connections = [[:core => k, :sheath => grounded ? 0 : k + 3] for k in 1:3],
-        id = "flat", line_length)
+        connections = [[:core => k, :sheath => k + 3] for k in 1:3], id = "flat")
     return LineParametersProblem(
         system,
         homogeneous(electric = (; rho = 100.0, eps_r = 10.0)); frequencies)
+end
+
+# The line parameters of the cores of three cables, each with a core and a sheath, with the sheaths
+# grounded along the line.
+# With `transposed`, the matrices are their means over the cyclic permutations of the phases, those of
+# an ideal transposition.
+function grounded_cores(line; transposed = false)
+    cores = [1, 3, 5]
+    mean(M) = sum(M[circshift(1:3, j), circshift(1:3, j)] for j in 0:2) / 3
+    phases(M) = transposed ? mean(M) : M
+    Z = stack(M -> phases(inv(inv(M)[cores, cores])), eachslice(line.Z; dims = 3))
+    Y = stack(M -> phases(M[cores, cores]), eachslice(line.Y; dims = 3))
+    return LineParameters{Float64}(
+        Z, Y, line.frequencies, line.terminals[cores], line.formulation, line.trace)
 end
 
 # The numerical input of a problem in the computation of the coaxial formulation. It contains

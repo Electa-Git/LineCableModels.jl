@@ -12,8 +12,8 @@ This example covers:
 2. Examining the equivalent tubular conductor of the stranded core and the axial field of
    its helical current.
 3. Computing the line parameters of the six conductors of the system.
-4. Eliminating the sheaths of a system with sheaths grounded at both ends.
-5. Applying the ideal transposition to the phase conductors.
+4. Computing the series impedance of 10 km of the line with its sheaths grounded at both ends.
+5. Transposing the phases of the line at two joints.
 =#
 
 # Load the package:
@@ -157,11 +157,11 @@ respectively.
 earth = homogeneous(electric = (; rho = 1_000.0, eps_r = 10.0)) # [Ω·m]
 frequencies = 10.0 .^ range(-1, 7; length = 101) # [Hz]
 
-# Cable positions and cable system for a line 20 km long:
+# Cable positions and cable system:
 placements = [Placement(x, -1.0) for x in (-1.0, 0.0, 1.0)] # [m]
 system = build(CableSystem, fill(design, 3), placements;
     connections = [[:core => 2i - 1, :sheath => 2i] for i in 1:3],
-    id = "cable_380kv_no_armour_ac_flat", line_length = 20_000.0) # [m]
+    id = "cable_380kv_no_armour_ac_flat")
 
 # Line parameters problem at 70 °C:
 problem = LineParametersProblem(system, earth; temperature = 70.0, frequencies) # [°C]
@@ -187,9 +187,8 @@ LineCableModels.DataModel.solenoid_correction(equivalent) # [dimensionless]
 #=
 ## Line parameters at power frequency
 
-The bundle and Kron reductions are enabled by default. Since no two terminals share an
-index and no terminal has the index zero, the result retains the six conductors of the
-system. The matrices at the frequency closest to 50 Hz are presented below, with `Z` in Ω/km
+No two terminals share an index, and each of the six conductors of the system has a row in the
+matrices. The matrices at the frequency closest to 50 Hz are presented below, with `Z` in Ω/km
 and `Y` in µS/km, rounded.
 =#
 
@@ -216,38 +215,34 @@ round.(imag(result.Y[:, :, k]) .* 1e9; digits = 1) # [µS/km]
 #=
 ## Sheaths grounded at both ends
 
-Sheaths grounded at both ends of the line are represented by setting their voltage to zero.
-This condition is declared with the index 0, and the Kron reduction eliminates the sheaths
-from the matrices. The resulting system retains the three cores, with the effect of the
-sheath currents included in the reduced matrices.
+The line parameters contain the sheaths as conductors. The length of the line and the grounding of
+the sheaths are given to its π circuit. In the circuit of 10 km below, the voltage of the
+sheaths is zero at the two ends, and the three cores are its rows. The effect of the sheath currents is
+included in the impedance of the cores.
 =#
 
-# Cable system with grounded sheaths:
-grounded = build(CableSystem, fill(design, 3), placements;
-    connections = [[:core => i, :sheath => 0] for i in 1:3],
-    id = "cable_380kv_grounded_sheaths", line_length = 20_000.0) # [m]
-grounded_problem = LineParametersProblem(grounded, earth; temperature = 70.0, frequencies)
-
-# Compute the line parameters and inspect the row labels:
-grounded_result = compute(grounded_problem, CoaxialFormulation())
-grounded_result.terminals
+# π circuit of 10 km with the sheaths grounded at both ends, and its row labels:
+grounded = ExactPi(bothends(result, 10e3, :sheath)) # [m]
+grounded.terminals
 
 # Series impedance of the three cores:
-grounded_result.Z[:, :, k] # [Ω/m]
+impedance(grounded).first[:, :, k] # [Ω]
 
 #=
-## Ideal transposition
+## Transposition
 
-Since the central cable of a flat formation occupies a position different from the outer
-cables, the matrices are not symmetric under a cyclic permutation of the phases. A
-transposed line permutes the positions of the phases along its length. The option
-`transposition = true` replaces each matrix by the mean over the cyclic permutations of its
-rows and columns, so that the entries of each cyclic diagonal become equal.
+The central cable of a flat formation occupies a position different from the outer cables, and
+the matrices are not symmetric under a cyclic permutation of the phases. In a transposed line, the
+phases exchange their positions at the joints. The line below has three sections of equal
+length. Its sheaths are grounded at each joint, and its cores are exchanged there. The entries
+of each cyclic diagonal of the series impedance are then equal, except for the small
+effect of the shunt admittance along the line.
 =#
 
-# Compute the transposed line parameters:
-transposed = compute(grounded_problem, CoaxialFormulation(transposition = true))
-transposed.Z[:, :, k] # [Ω/m]
+# π circuit of 10 km in three sections with the cores transposed:
+section = bothends(result, 10e3 / 3, :sheath) # [m]
+transposed_line = ExactPi(transposed(repeat(section, 3), :core))
+impedance(transposed_line).first[:, :, k] # [Ω]
 
 # Size of the impedance array and number of frequencies:
 size(result.Z), length(result.frequencies)
@@ -261,6 +256,6 @@ This example has demonstrated how to:
 2. Examine the lay parameters, the equivalent resistivity and the solenoid correction of
    the stranded core.
 3. Compute the line parameters of a three-phase system in flat formation.
-4. Eliminate grounded sheaths with the Kron reduction.
-5. Apply the ideal transposition to the reduced matrices.
+4. Ground the sheaths at both ends of the line in its π circuit.
+5. Transpose the phases at the joints of the line.
 =#

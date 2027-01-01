@@ -158,7 +158,7 @@ macro duct(material, arguments...)
 end
 
 """
-    @system id line_length = value begin
+    @system id begin
         cables...
     end
 
@@ -169,7 +169,6 @@ Each line of the block is a design that [`@at`](@ref) places, or the cables of a
 # Arguments
 
 - `id`: name of the system.
-- `line_length`: length of the line \\[m\\].
 - `cables`: the cables, each on its own line of the block.
 
 # Returns
@@ -185,7 +184,7 @@ wire = @design "bare_wire" begin
         core(copper; r = 4.0e-3) # [m]
     end
 end
-pair = @system "pair" line_length = 1000.0 begin
+pair = @system "pair" begin
     @at wire (0.0, -1.0) core = 1
     @at wire (0.1, -1.0) core = 2
 end
@@ -193,15 +192,13 @@ end
 # output
 ```
 """
-macro system(id, line_length, block)
+macro system(id, block)
     lines = [esc(line) for line in block.args if !(line isa LineNumberNode)]
-    keyword = Expr(:kw, line_length.args[1], esc(line_length.args[2]))
     return quote
         let cables = vcat($(lines...))
             $build($CableSystem, [cable.first.second for cable in cables],
                 [cable.first.first for cable in cables];
-                connections = [cable.second for cable in cables], id = $(esc(id)),
-                $keyword)
+                connections = [cable.second for cable in cables], id = $(esc(id)))
         end
     end
 end
@@ -241,7 +238,7 @@ wire = @design "bare_wire" begin
         core(copper; r = 4.0e-3) # [m]
     end
 end
-circuit = @system "circuit" line_length = 1000.0 begin
+circuit = @system "circuit" begin
     @trefoil wire (0.0, -1.0) spacing = 0.1 core = (1, 2, 3) # [m]
 end
 @assert [row.connection for row in circuit.terminals] == [1, 2, 3]
@@ -301,7 +298,7 @@ wire = @design "bare_wire" begin
         core(copper; r = 4.0e-3) # [m]
     end
 end
-pair = @system "pair" line_length = 1000.0 begin
+pair = @system "pair" begin
     @flat wire (0.0, -1.0) n = 2 spacing = 0.1 core = (1, 2) # [m]
 end
 @assert [row.connection for row in pair.terminals] == [1, 2]

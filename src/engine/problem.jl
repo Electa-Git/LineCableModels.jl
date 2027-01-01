@@ -31,7 +31,7 @@ with `Float64` to select the computation type.
 
 # Arguments
 
-- `system`: cables and their connections in a cross-section, with the line length.
+- `system`: cables and their connections in a cross-section.
 - `earth`: air and earth material properties.
 
 # Keywords
@@ -48,7 +48,6 @@ with `Float64` to select the computation type.
 - Throws `DomainError` for an empty frequency vector or a nonfinite temperature.
 - Throws `DomainError` for a nonpositive or nonfinite frequency or frequencies outside
   strict order from low to high.
-- Throws `ArgumentError` when no terminal connects to a conductor index `k ≥ 1`.
 - Throws `ArgumentError` when a cable crosses the interface between air and earth. A cable
   can touch the interface.
 """
@@ -68,8 +67,6 @@ function LineParametersProblem(system::CableSystem, earth::EarthModel;
     isfinite(problem.temperature) || throw(DomainError(problem.temperature,
         "LineParametersProblem.temperature must be finite"))
     system = problem.system
-    any(row -> row.connection >= 1, system.terminals) || throw(ArgumentError(
-        "the system $(system.id) needs a terminal connected to a conductor k ≥ 1"))
     # A cable at height `y` with outer radius `R` crosses the interface between the air and
     # the earth when |y| < R, within the tolerance of R.
     for (k, design) in enumerate(system.designs)

@@ -70,9 +70,7 @@ The pairs and the quantities of the earth-return formulas are:
 
 A computation refuses a formula placed under a key whose pairs it does not apply to when the
 system has such a pair. So an overhead system is computed with
-`earth_impedance = :carson1926`, and a computation on a buried system refuses it. The remaining
-keywords are the options of the formulation, `bundle`, `kron` and `transposition`, described
-with their defaults in the docstring of [`CoaxialFormulation`](@ref).
+`earth_impedance = :carson1926`, and a computation on a buried system refuses it.
 
 Some formulas declare a range of validity for a quantity: `:carson1926` applies to an earth of
 relative permeability 1. A computation with a value outside a declared range warns once for
@@ -139,7 +137,6 @@ using LineCableModels
 formulation = @formulation begin
     earth_impedance = @air :gary1976 @earth :saad1996 @mixed :lucca1994
     earth_admittance = :ideal
-    transposition = true
 end
 fem = @formulation FEM begin
     earth_properties = :alipio2014
@@ -196,9 +193,8 @@ the following steps:
    metals.
 5. Addition, to the entries of each pair of conductors in `Zin` and `Pin`, of the entry of
    `Zg` for their outermost metals and of the entry of `Pg` for their cables.
-6. Bundle and Kron reductions of the impedance and potential matrices.
+6. Bundle reduction of the impedance and potential matrices.
 7. Computation of the admittance `Y = s P⁻¹` from the reduced potential matrix `P`.
-8. Ideal transposition of `Z` and `Y`, when `transposition` is `true`.
 
 The same steps are given in the docstrings of `step!` and of the computation called at a
 point, in the [Matrix formulation](theory/matrix.md) page.
@@ -214,16 +210,16 @@ fields:
 | `Y` | shunt admittance by row, column and frequency | S/m |
 | `frequencies` | frequencies of interest | Hz |
 | `terminals` | label of each row | |
-| `line_length` | length of the line | m |
 | `formulation` | formulation used in the computation | |
 | `trace` | matrices from which the backend assembles `Z` and `Y` | |
 
 Each row is labeled as `cable:<i>:<terminal>`, where `i` is the index of the cable in the
 system and `terminal` is the name of the terminal. The label of a bundle is the labels of its
-terminals joined with `+`.
+terminals joined with `+`. A sheath or an earth wire that is grounded in the
+[line model](theory/line-models.md) has a row too.
 
 With `trace = true`, the trace contains six arrays, each with one slice per frequency. `Z`
-in Ω/m and `P` in m/F are the matrices per conductor before the bundle and Kron reductions.
+in Ω/m and `P` in m/F are the matrices per conductor before the bundle reduction.
 `Zin` in Ω/m and `Pin` in m/F are the matrices inside the cables, per conductor. `Zg` in Ω/m
 and `Pg` in m/F are the matrices of the earth return, per cable. For a cable without metal
 around its cores, `Zg` has one row per core. [`GmshBackend`](@ref) stores `Z` and `P` alone. With `trace = false`, the six arrays are empty.
@@ -237,9 +233,8 @@ the description of the line by its modes:
 | `frequencies` | frequencies of interest | Hz |
 | `roots` | the modes, with `Γ` (1/m) by mode and frequency and `Ti` by conductor, mode and frequency | |
 | `Yc` | characteristic admittance by row, column and frequency of `parameters` | S |
-| `H` | propagation of the currents over the length, by row, column and frequency of `parameters` | |
 
-The field `roots` contains the modes of the line, one per conductor, and `Yc`, `H`,
+The field `roots` contains the modes of the line, one per conductor, and `Yc`,
 [`alpha`](@ref), [`beta`](@ref) and [`velocity`](@ref) are computed from them. The modes are the
 eigenpairs of `Y Z`, or the roots of the modal equation where the earth-return formulas depend on
 `Γ` and none is prescribed. Both solutions and the formulas of the slot `modes` that apply to
@@ -282,13 +277,12 @@ into the last end. [`ExactPi`](@ref) satisfies the transmission-line equations o
 
 ```julia
 line = compute(problem, CoaxialFormulation())
-circuit = ExactPi(line)                       # over the length of the system
-longer = ExactPi(line; line_length = 12.0e3)  # the same line over 12 km
+circuit = ExactPi(line; line_length = 12.0e3)  # over 12 km
 ```
 
-The conductors of `line` are the rows of the circuit. For a cable with a connection index for each
-core and each sheath, the bonding of the sheaths is a choice of the circuit. The conductors are named by
-their terminal in the cable design, and the lengths are in m:
+The conductors of `line` are the rows of the circuit, the sheaths of its cables included. Their bonding
+is a choice of the circuit. The conductors are named by their terminal in the cable design, and the
+lengths are in m:
 
 ```julia
 bothends(line, 1500, :sheath)                    # grounded at both ends
@@ -338,10 +332,11 @@ declared for a backend type and a formulation type, as in
 `defaults(LCMBackend, CoaxialFormulation)`. The record of options is built once, from the
 defaults and the keywords given. An unknown key throws an `ArgumentError`. Each value is
 converted to the type of its default by [`select`](@ref), which throws a `DomainError` for a
-value outside the range of its option. The defaults of the coaxial formulation are:
+value outside the range of its option. The options of a computation with the coaxial
+formulation and their defaults are:
 
 ```@example computing
-LineCableModels.defaults(CoaxialFormulation)
+LineCableModels.defaults(LineCableModels.LCMBackend, CoaxialFormulation)
 ```
 
 ## Extended precision
@@ -357,7 +352,7 @@ copper = Material(:conductor;
 wire = build(CableDesign, "bare_wire",
     Terminal(:core, Solid(:core_metal, Circular(10.0e-3), copper))) # [m]
 system = build(CableSystem, [wire], [Placement(0.0, -1.0)];
-    connections = [[:core => 1]], id = "bare_wire", line_length = 1.0) # [m]
+    connections = [[:core => 1]], id = "bare_wire")
 problem = LineParametersProblem(system, homogeneous(electric = (; rho = big"100.0"));
     frequencies = [50.0])
 compute(problem, CoaxialFormulation()).Z[1, 1, 1] # [Ω/m]

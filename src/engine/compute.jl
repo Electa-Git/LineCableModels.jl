@@ -121,16 +121,16 @@ formulation.
   `current` and in `charge`. Its `filler` has the `matrix` of the largest filler of a cable, the part
   `returned` by each order at its bore and the `pivots` of its LU decomposition, in which one
   filler is solved at a time.
-- The same tuple contains `Zin`, `Zg` \\[Ω/m\\], `Pin`, `Pg` \\[m/F\\], the reductions
-  `bundle` and `kron` with the arrays of the inversions after them, and the arrays of the
+- The same tuple contains `Zin`, `Zg` \\[Ω/m\\], `Pin`, `Pg` \\[m/F\\], the reduction
+  `bundle` with the arrays of the inversions after it, and the arrays of the
   earth formulas for the `cables`. The arrays of these formulas for the `metals` are in
   `metals`, the same arrays where the two lists are one.
 - The same tuple contains `Z` \\[Ω/m\\] and `P` \\[m/F\\], the conductor matrices before the
-  reductions.
-- The same tuple contains `M` \\[Ω/m\\] and `∂M` \\[Ω\\], the modal matrix of the kept
-  conductors and its derivative in ``\\Gamma_x``.
+  bundle reduction.
+- The same tuple contains `M` \\[Ω/m\\] and `∂M` \\[Ω\\], the modal matrix of the
+  bundles and its derivative in ``\\Gamma_x``.
 - The same tuple contains `Y`, where [`modal!`](@ref) writes the shunt admittance \\[S/m\\]
-  of the kept conductors at a point, then its inverse.
+  of the bundles at a point, then its inverse.
 - The same tuple contains `Mg` \\[Ω/m\\], the earth-return term of the modal equation of the
   cables (see [`modal!`](@ref)).
 
@@ -160,8 +160,8 @@ function initialize_buffers(
     charge = [BoundaryCharge(cable, shunt.options.order) for cable in data.members]
     rows, columns = max.(unknowns(current), unknowns(charge))
     n, c, l = length(data), length(cables), length(metals)
-    reductions = initialize_buffers(T, problem.system, formulation.options)
-    m = length(reductions.kron.kept)
+    reduction = initialize_buffers(T, problem.system)
+    m = length(reduction.bundle.bundles)
     base = merge(
         (; solenoid = solenoid_correction(data),
             current, charge,
@@ -178,7 +178,7 @@ function initialize_buffers(
             ∂M = Matrix{Complex{T}}(undef, m, m),
             Y = Matrix{Complex{T}}(undef, m, m),
             Mg = Matrix{Complex{T}}(undef, c, c)),
-        reductions)
+        reduction)
     arrays(list) = foldl(
         (buffers, formula) -> initialize_buffers(formula, list, buffers),
         formulation.formulas; init = (;))
@@ -276,8 +276,8 @@ mutable struct Computation{
     const valid::V
     """
     The tracking of the modes from one frequency to the next, `()` without modes: the
-    eigenpairs of `Y Z`, each mode's at its last accepted point, the last accepted points of
-    each mode, and the basis of the vectors of a transposed line.
+    eigenpairs of `Y Z`, each mode's at its last accepted point, and the last accepted points
+    of each mode.
     """
     const eigentracking::C
     "Index of the last frequency of the problem computed, 0 before the first."
@@ -355,7 +355,7 @@ function step!(state::Computation{<:CoaxialFormulation{Tuple{}}, T}) where {T <:
         copyto!(view(trace.Pin,:,:,k), Pin)
         copyto!(view(trace.Zg,:,:,k), Zg)
         copyto!(view(trace.Pg,:,:,k), Pg)
-        # The conductor matrices before the reductions, which overwrite them in the buffers.
+        # The conductor matrices before the bundle reduction, which overwrites them in the buffers.
         (; cable, metal) = input
         for j in eachindex(cable), i in eachindex(cable)
 
@@ -388,15 +388,14 @@ P_{ij} = P_{\\mathrm{in}, ij} + P_{g, c_i c_j},
 ```
 
 where ``m_i`` is the outermost metal around conductor ``i`` and ``c_i`` its cable. Apply the
-bundle and Kron reductions. The admittance is
+bundle reduction. The admittance is
 
 ```math
 Y = s P_{\\mathrm{r}}^{-1},
 ```
 
 where ``P_{\\mathrm{r}}`` is the reduced potential matrix \\[m/F\\] and
-``s = \\mathrm{j} 2 \\pi f`` the complex frequency \\[1/s\\]. Apply the ideal transposition
-after reduction when selected.
+``s = \\mathrm{j} 2 \\pi f`` the complex frequency \\[1/s\\].
 
 At a sample of the frequency of `state`, the method does not change `Zin` and `Pin`, which
 depend on the frequency alone. The frequency of a sample need not be one of the problem.
@@ -418,7 +417,7 @@ function (state::Computation{<:CoaxialFormulation, T})(Z::AbstractMatrix{Complex
         Y::AbstractMatrix{Complex{T}}, sample::NamedTuple) where {T <: Real}
     sample.f == state.f || stepfrequency!(state, sample.f, sample.media)
     (; formulation, buffers, input) = state
-    (; Zin, Pin, Zg, Pg, bundle, kron, identity, pivots) = buffers
+    (; Zin, Pin, Zg, Pg, bundle, identity, pivots) = buffers
     (; media, Γ) = sample
     κ = sample.κ === () ? map(medium -> sqrt(medium.γ² - Γ^2), media) : sample.κ
     sample = merge(sample, (; κ))
@@ -434,14 +433,10 @@ function (state::Computation{<:CoaxialFormulation, T})(Z::AbstractMatrix{Complex
         buffers.P[i, j] = Pin[i, j] + Pg[cable[i], cable[j]]
     end
     # The reduced matrix is a view of the reduction, so Z is copied before P reduces.
-    copyto!(Z, evaluate!(kron, evaluate!(bundle, buffers.Z)))
-    P_r = evaluate!(kron, evaluate!(bundle, buffers.P))
+    copyto!(Z, evaluate!(bundle, buffers.Z))
+    P_r = evaluate!(bundle, buffers.P)
     ldiv!(Y, factorize!(P_r, pivots), identity)
     Y .*= s
-    if formulation.options.transposition
-        transposition!(Z)
-        transposition!(Y)
-    end
     return Z
 end
 
@@ -502,7 +497,7 @@ function init(problem::LineParametersProblem, formulation::CoaxialFormulation,
     rows = [(stop - length(list) + 1):stop for (stop, list) in zip(ends, outermost)]
     input = (; data, magnetic = field, cables, cable, metals, metal, rows)
     validate(cables, formulation)
-    validate(merge(domain(problem, formulation.options), domain(input, problem)), formulation)
+    validate(merge(domain(problem), domain(input, problem)), formulation)
     buffers = initialize_buffers(formulation, problem, input)
     media = [formulation.equivalent_earth(problem.earth, formulation.earth_properties, f)
              for f in problem.frequencies]
@@ -543,7 +538,7 @@ $(TYPEDSIGNATURES)
 
 Return the computation of `problem` before its first frequency, with the destinations of its
 record allocated: the arrays of `Z` and `Y`, and those of the trace. The trace has the
-conductor matrices before the reductions, the matrices inside the cables and those of the
+conductor matrices before the bundle reduction, the matrices inside the cables and those of the
 earth return, or six empty arrays.
 
 # Arguments
@@ -563,7 +558,7 @@ function Computation(problem::LineParametersProblem{T}, input::NamedTuple,
         formulation::CoaxialFormulation{Tuple{}}, buffers,
         options::ComputationOptions{LCMBackend}) where {T <: Real}
     n, c, l = length(input.data), length(input.cables), length(input.metals)
-    m = length(buffers.kron.kept)
+    m = length(buffers.bundle.bundles)
     nf = length(problem.frequencies)
     Z = Array{Complex{T}, 3}(undef, m, m, nf)
     Y = Array{Complex{T}, 3}(undef, m, m, nf)
@@ -596,6 +591,6 @@ function solve!(state::Computation{<:CoaxialFormulation{Tuple{}}, T}) where {T <
     while state.k < length(problem.frequencies)
         step!(state)
     end
-    return LineParameters{T}(Z, Y, problem.frequencies, buffers.kron.terminals,
-        convert(T, problem.system.line_length), formulation, trace)
+    return LineParameters{T}(Z, Y, problem.frequencies,
+        buffers.bundle.terminals, formulation, trace)
 end

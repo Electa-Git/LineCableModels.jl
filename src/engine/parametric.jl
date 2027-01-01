@@ -116,7 +116,7 @@ problem = @parametric begin
         end
         insulation(below, xlpe; t = 5.0e-3 in percent(-5, 10))
     end
-    system = @system "one" line_length = 1000.0 begin
+    system = @system "one" begin
         @at cable (0.0, -1.0) core = 1
     end
     LineParametersProblem(system, homogeneous(electric = (; rho in [10.0, 100.0]));

@@ -43,7 +43,7 @@ export LineParametersProblem, CoaxialFormulation, FEM, LCMBackend, GmshBackend,
        backend, LineParameters, PropagationParameters, alpha, beta, velocity
 export @parametric, @formulation, @air, @earth, @mixed
 export ParametricResults, draws, sobol
-export BundleReduction, KronReduction, factorize!, transposition!
+export BundleReduction, KronReduction, factorize!
 export SommerfeldIntegral, integrate
 public Medium, SurfaceCurrent, BoundaryCharge, Computation, domain, init,
        solve!, step!, meshreport,
@@ -87,7 +87,7 @@ function admittivity end
 
 """
     domain(formula)
-    domain(problem, options)
+    domain(problem)
     domain(input, problem)
 
 Return the closed interval of each quantity by its key: the interval where a formula is
@@ -123,7 +123,6 @@ radius of its tube are those used by the earth formulas.
 
 - `formula`: formula of a family.
 - `problem`: line-parameters problem.
-- `options`: options of a coaxial or finite-element formulation.
 - `input`: numerical input of a coaxial computation.
 
 # Returns

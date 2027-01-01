@@ -56,9 +56,6 @@ computation. Its keywords are:
 | `equivalent_earth` | `:bottommost` | homogeneous equivalent earth model of the layers below the air |
 | `modes` | `()` | formula for the tracking of the modes from one frequency to the next |
 | `Γ` | `()` | longitudinal wavenumber in 1/m: one value, or the propagation constant of a medium |
-| `bundle` | `true` | merge the conductors that share a positive connection index |
-| `kron` | `true` | remove the conductors of connection index zero |
-| `transposition` | `false` | apply the ideal cyclic transposition |
 
 Since the trait [`backend`](@ref) of [`FEM`](@ref) is [`GmshBackend`](@ref), the call
 `compute(problem, FEM())` runs the extension.
@@ -233,8 +230,8 @@ where ``U_i`` is the axial drive of terminal ``i`` in column ``j``, ``P`` is in 
 ``Z`` in Ω/m, and ``Y`` in S/m. The potential
 coefficients of the coaxial computation correspond to ``\mathrm{j}\omega P``. With
 these starting points, the voltage reference is that of `:martins2026`, infinite depth for every
-conductor. The matrices are then
-reduced by bundling, Kron elimination and ideal transposition, as in the coaxial computation.
+conductor. The conductors of each bundle are then
+reduced to one, as in the coaxial computation.
 
 Outside the cables, the line ``\ell_i`` is the vertical through the middle of the outline of the
 cable of terminal ``i``, up to the point ``A_i`` where it enters that cable. A conductor that floats in the field
@@ -729,7 +726,7 @@ The keywords of `compute(problem, FEM(); kw...)` are the computation options of
 | `workers` | `clamp(Sys.CPU_THREADS ÷ 4, 1, 8)` | number of Gmsh and GetDP processes at once |
 | `solver_threads` | `1` | number of BLAS and OpenMP threads of each GetDP process |
 | `keep_run_directory` | `false` | whether to keep the run directory |
-| `trace` | `false` | whether to keep the matrices `Z` in Ω/m and `P` in m/F by terminal, before the reductions, in the result |
+| `trace` | `false` | whether to keep the matrices `Z` in Ω/m and `P` in m/F by terminal, before the bundle reduction, in the result |
 | `gmsh_verbosity` | `2` | Gmsh's `-v` level, from 0 to 5 |
 | `getdp_verbosity` | `2` | GetDP's `-v` level, from 0 to 5 |
 | `overrides` | each at its default | native expert controls by native name |
@@ -815,7 +812,7 @@ copper = Material(:conductor;
 wire = build(CableDesign, "bare_wire",
     Terminal(:core, Solid(:core_metal, Circular(0.0425), copper))) # [m]
 system = build(CableSystem, [wire, wire], [Placement(0.0, -1.0), Placement(1.0, -1.0)];
-    connections = [[:core => 1], [:core => 2]], id = "two_bare_wires", line_length = 1.0)
+    connections = [[:core => 1], [:core => 2]], id = "two_bare_wires")
 frequencies = (10.0 .^ range(-1, 7; length = 101))[[1, 51, 101]] # [Hz]
 problem = LineParametersProblem(system, homogeneous(electric = (; rho = 0.1)); # [Ω·m]
     frequencies)

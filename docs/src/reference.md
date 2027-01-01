@@ -5,7 +5,7 @@ CurrentModule = LineCableModels
 ```
 
 The public names of the package are listed below, module by module. The formula families of the
-engine, the reductions, the scan and the functions that the families extend are documented on
+engine, the bundle reduction, the scan and the functions that the families extend are documented on
 the [theory pages](theory/contents.md). The line models are documented in
 [Line models](theory/line-models.md).
 
@@ -136,7 +136,7 @@ Modules = [LineCableModels.Engine]
 Order = [:module, :constant, :type, :function, :macro]
 Public = true
 Private = false
-Filter = t -> !(t in (LineCableModels.Engine.impedance!, LineCableModels.Engine.potential!, LineCableModels.Engine.evaluate!, LineCableModels.Engine.Λ, LineCableModels.Engine.initialize_buffers, LineCableModels.Engine.admittivity, LineCableModels.Engine.BundleReduction, LineCableModels.Engine.KronReduction, LineCableModels.Engine.Medium, LineCableModels.Engine.SurfaceCurrent, LineCableModels.Engine.BoundaryCharge, LineCableModels.Engine.factorize!, LineCableModels.Engine.transposition!, LineCableModels.Engine.Computation, LineCableModels.Engine.init, LineCableModels.Engine.solve!, LineCableModels.Engine.step!, LineCableModels.Engine.stepfrequency!, LineCableModels.Engine.modal!, LineCableModels.Engine.roots!, LineCableModels.Engine.regular!, LineCableModels.Engine.objective!, LineCableModels.Engine.SommerfeldIntegral, LineCableModels.Engine.integrate))
+Filter = t -> !(t in (LineCableModels.Engine.impedance!, LineCableModels.Engine.potential!, LineCableModels.Engine.evaluate!, LineCableModels.Engine.Λ, LineCableModels.Engine.initialize_buffers, LineCableModels.Engine.admittivity, LineCableModels.Engine.BundleReduction, LineCableModels.Engine.KronReduction, LineCableModels.Engine.Medium, LineCableModels.Engine.SurfaceCurrent, LineCableModels.Engine.BoundaryCharge, LineCableModels.Engine.factorize!, LineCableModels.Engine.Computation, LineCableModels.Engine.init, LineCableModels.Engine.solve!, LineCableModels.Engine.step!, LineCableModels.Engine.stepfrequency!, LineCableModels.Engine.modal!, LineCableModels.Engine.roots!, LineCableModels.Engine.regular!, LineCableModels.Engine.objective!, LineCableModels.Engine.SommerfeldIntegral, LineCableModels.Engine.integrate))
 ```
 
 ```@autodocs

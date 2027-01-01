@@ -14,7 +14,7 @@ include("../references/problems.jl")
 # The cables of 30 kV laid flat, over 12 km with cross-bonded sheaths. The minor sections are unlike, so
 # the two ends of the circuit differ.
 function cable(frequencies)
-    line = compute(flat_problem(; frequencies, grounded = false), CoaxialFormulation())
+    line = compute(flat_problem(; frequencies), CoaxialFormulation())
     return ExactPi(repeat(crossbonded(line, (500, 480, 520), :sheath), 8))
 end
 const CABLE = cable([50.0, 60.0])
@@ -106,9 +106,9 @@ end
     end
 
     @testset "circuits without a PiLine" begin
-        open = compute(flat_problem(; frequencies = [50.0], grounded = false), CoaxialFormulation())
+        open = compute(flat_problem(; frequencies = [50.0]), CoaxialFormulation())
         @test_throws "with its sheaths grounded in the route" compile_line(
-            ExactPi(open); Vbase = 30.0, src = 1, dst = 2)
+            ExactPi(open; line_length = 1.0e4); Vbase = 30.0, src = 1, dst = 2)
         @test_throws "the circuit has no frequency of 50.0 Hz" compile_line(
             cable([60.0]); Vbase = 30.0, src = 1, dst = 2)
     end

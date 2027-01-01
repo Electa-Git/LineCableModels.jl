@@ -59,8 +59,7 @@ function cable(point, f)
     end
     placements = trefoil(design; spacing = 2r_ex(boundary(design)), at = Placement(0.0, -1.0))
     system = build(CableSystem, fill(design, 3), placements;
-        connections = [[:core => k, :sheath => 3 + k] for k in 1:3], id = "trefoil",
-        line_length = 1.0)
+        connections = [[:core => k, :sheath => 3 + k] for k in 1:3], id = "trefoil")
     return LineParametersProblem(system, homogeneous(electric = (; rho = point.rho));
         frequencies = [f])
 end

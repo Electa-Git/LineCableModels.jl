@@ -93,8 +93,7 @@
         LineParametersProblem(reference.system, reference.earth; frequencies = [1.0e4]),
         formulation)
     system = build(CableSystem, [first(reference.system.designs)],
-        [first(reference.system.placements)]; connections = [[:core => 1]], id = "one_wire",
-        line_length = 1.0)
+        [first(reference.system.placements)]; connections = [[:core => 1]], id = "one_wire")
     @test_logs compute(
         LineParametersProblem(system, reference.earth;
             frequencies = [1.0e4]), formulation)

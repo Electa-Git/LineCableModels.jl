@@ -8,13 +8,8 @@
     # The keywords of the formulation of a case, where they are not the defaults.
     keywords = Dict(
         "three_cores_steel_pipe" => (
-            internal_impedance = :schelkunoff1934 => (order = 20,),
-            shunt = :series => (order = 20,)),
-        "cable_30kv_630mm2_trefoil" => (transposition = true,),
-        ("cable_$case" => (bundle = false, kron = false)
-        for case in ("30kv_na2xs2y_630mm2_trefoil", "132kv_630mm2_flathor",
-            "18kv_1000mm2_trefoil", "380kv_2000mm2_flatver",
-            "220kv_milliken_1x2500_252_trefoil", "640kv_2000mm2_bipole"))...)
+        internal_impedance = :schelkunoff1934 => (order = 20,),
+        shunt = :series => (order = 20,)))
     folder = joinpath(@__DIR__, "..", "references")
     # The frequencies and the matrices of a file.
     function stored(path)
@@ -65,8 +60,11 @@
         fem = stored(joinpath(folder, case, "matrices.csv"))
         problem = LineParametersProblem(reference.system, reference.earth;
             temperature = reference.temperature, fem.frequencies)
-        compared(case,
-            compute(problem, CoaxialFormulation(; get(keywords, case, (;))...)), fem)
+        line = compute(problem, CoaxialFormulation(; get(keywords, case, (;))...))
+        # The rows of this case are those of the cores, with grounded sheaths and transposed phases.
+        case == "cable_30kv_630mm2_trefoil" &&
+            (line = grounded_cores(line; transposed = true))
+        compared(case, line, fem)
     end
     # Four layers, of which the equivalent earth of Xue has a negative permittivity.
     @testset "a layered earth under the equivalent earth of Xue" begin

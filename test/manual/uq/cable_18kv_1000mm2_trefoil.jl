@@ -80,7 +80,7 @@ problem = @parametric begin
         jacket(below, pe; t = jacket_thickness, tag = :jacket_insulation)
     end
     distance = 2.2r_ex(boundary(design)) # [m]
-    system = @system "cable_18kv_1000mm2_trefoil" line_length = 1000.0 begin # [m]
+    system = @system "cable_18kv_1000mm2_trefoil" begin # [m]
         @trefoil design (0.0, -1.0) spacing=distance core=1:3:7 sheath=2:3:8 jacket=3:3:9
     end
     earth = homogeneous(electric = (; rho = 100.0, eps_r = 10.0)) # [Ω·m]

@@ -437,8 +437,8 @@ pair of the state there, which the method writes into the arrays of the record. 
 continued from those of the frequency before by the formula of the slot `modes`. Each
 eigenpair is a mode, accepted.
 
-At the first frequency, the eigenpairs of `Y Z` from which the modes are continued are those
-of the formula on the basis of `state.eigentracking` (see [`Modes`](@ref)).
+At the first frequency, the modes are continued from the eigenpairs of `Y Z` in the order of the
+modulus of their eigenvalue.
 
 # Arguments
 
@@ -459,7 +459,7 @@ function roots!(state::Computation{<:Any, T}, ::Tuple{}, f, media) where {T <: R
     (; formulation, roots, eigentracking, k) = state
     if k == 1
         Z₀, Y₀ = regular!(state, f, media)
-        eigentracking.eigenpairs[] = formulation.modes(Y₀ * Z₀, eigentracking.basis)
+        eigentracking.eigenpairs[] = eigen(Y₀ * Z₀; sortby = abs)
     end
     Γ, Ti = view(roots.Γ, :, k), view(roots.Ti,:,:,k)
     Γ .= Complex{T}(NaN, NaN)
@@ -481,7 +481,7 @@ function roots!(state::Computation{<:Any, T}, prescribed, f, media) where {T <: 
     Z, Y = view(state.Z,:,:,k), view(state.Y,:,:,k)
     state(Z, Y, (; f, media, Γ = Complex{T}(Γx(prescribed, s)), κ = ()))
     A = Y * Z
-    k == 1 && (eigentracking.eigenpairs[] = formulation.modes(A, eigentracking.basis))
+    k == 1 && (eigentracking.eigenpairs[] = eigen(A; sortby = abs))
     modes = formulation.modes(A, eigentracking.eigenpairs[], s)
     eigentracking.eigenpairs[] = modes
     options.trace && (trace.relative_step[:, k] .= 0)

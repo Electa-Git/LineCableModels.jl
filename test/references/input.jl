@@ -282,8 +282,9 @@
             places = [[1, 5], [1, 5], [1, 5]],
             members = [0, 0, 0],
             earth_layer = [2, 2, 2],
-            kept = [1, 3, 5],
-            terminals = ["cable:1:core", "cable:2:core", "cable:3:core"]
+            kept = [1, 2, 3, 4, 5, 6],
+            terminals = ["cable:1:core", "cable:1:sheath", "cable:2:core",
+                "cable:2:sheath", "cable:3:core", "cable:3:sheath"]
         ),
         "cable_30kv_na2xs2y_630mm2_trefoil" => (
             tubes = [0.0 0.016425 3.8331561450900696e-8 1.0 1.03536004322277 20.0 0.004290000000000005 0.0
@@ -614,7 +615,6 @@
                 "cable:2:core", "cable:2:sheath", "cable:2:jacket"]
         )
     ]
-    options = LineCableModels.FormulationOptions(CoaxialFormulation)
     (; initialize_buffers) = LineCableModels.Engine
     references = Dict(REFERENCES)
 
@@ -657,8 +657,8 @@
                for (node, _) in placed] == record.places
         @test [length(node.members) for (node, _) in placed] == record.members
         @test [row.earth_layer for row in cables] == record.earth_layer
-        (; bundle, kron) = initialize_buffers(Float64, problem.system, options)
-        @test bundle.kron.kept[kron.kept] == record.kept
-        @test kron.terminals == record.terminals
+        (; bundle) = initialize_buffers(Float64, problem.system)
+        @test bundle.kron.kept == record.kept
+        @test bundle.terminals == record.terminals
     end
 end

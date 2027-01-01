@@ -38,7 +38,7 @@ import LineCableModels.Engine: Computation, solve!
 import LineCableModels.Engine: modal!, stepfrequency!, meshreport
 using LineCableModels.Engine: GmshBackend, FEM, LineParametersProblem, LineParameters,
                               Medium, Modes, Γx,
-                              BundleReduction, KronReduction, factorize!, transposition!,
+                              BundleReduction, factorize!,
                               domain, evaluate!, initialize_buffers, ε₀, μ₀
 
 include("options.jl")
@@ -74,7 +74,7 @@ formulation.
 - `solver_threads`: number of BLAS and OpenMP threads of each GetDP process.
 - `keep_run_directory`: whether to keep the run directory.
 - `trace`: whether the result stores `Z` \\[Ω/m\\] and `P` \\[m/F\\] by terminal, as they
-  are before the reductions.
+  are before the bundle reduction.
 - `gmsh_verbosity`: Gmsh's `-v` level, from 0 to 5.
 - `getdp_verbosity`: GetDP's `-v` level, from 0 to 5.
 - `overrides`: native expert controls by native name, each at its default in
@@ -131,8 +131,8 @@ end
 $(TYPEDSIGNATURES)
 
 Validate the problem for the formulation and its formulas. Build and mesh its cross-section,
-solve the finite-element problem at every frequency, and apply the selected conductor
-reductions. For any number type of `problem`, the backend computes the nominal problem with
+solve the finite-element problem at every frequency, and reduce the conductors of each
+bundle to one. For any number type of `problem`, the backend computes the nominal problem with
 each number replaced by the `Float64` value of its `nominal`. Before the mesh, warn once for
 each quantity of the computation that lies outside the `domain` of a formula of the
 formulation.
@@ -141,7 +141,7 @@ formulation.
 
 - `GmshBackend`: backend that runs Gmsh and GetDP.
 - `problem`: cables, earth, temperature \\[°C\\], and frequencies \\[Hz\\].
-- `formulation`: finite-element constitutive relations and reduction controls.
+- `formulation`: finite-element constitutive relations.
 - `options`: mesh, solver, trace, and run-directory controls.
 
 # Returns
@@ -160,12 +160,12 @@ function compute(::GmshBackend, problem::LineParametersProblem, formulation::FEM
         options::ComputationOptions{GmshBackend})
     mapped = map(x -> Float64(nominal(x)), problem)
     validate(mapped, formulation)
-    validate(domain(mapped, formulation.options), formulation)
+    validate(domain(mapped), formulation)
     model = FieldModel(mapped, formulation)
     media = [formulation.equivalent_earth(mapped.earth, formulation.earth_properties, f)
              for f in mapped.frequencies]
     validate(media, formulation.equivalent_earth, mapped.frequencies)
-    buffers = initialize_buffers(Float64, mapped.system, formulation.options)
+    buffers = initialize_buffers(Float64, mapped.system)
     return directory(model, options) do path
         return solve!(Computation(mapped, model, formulation,
             merge(buffers, (directory = path,)), options))
@@ -178,15 +178,15 @@ $(TYPEDSIGNATURES)
 Return the computation of `problem` by finite elements without modes, with the destinations
 of its record allocated: the arrays of `Z` and `Y` and those of the trace. Its buffers also
 have the primitive matrices of the run. Of the six arrays of the trace, the backend fills the terminal
-matrices before the reductions. The other four are empty, since one field solution gives the
+matrices before the bundle reduction. The other four are empty, since one field solution gives the
 terminal matrices whole.
 
 # Arguments
 
 - `problem`: cables, earth, temperature \\[°C\\], and frequencies \\[Hz\\], in `Float64`.
 - `model`: the field model of the computation.
-- `formulation`: finite-element constitutive relations and reduction controls.
-- `buffers`: the reductions and the arrays of the inversions after them, and the run
+- `formulation`: finite-element constitutive relations.
+- `buffers`: the bundle reduction and the arrays of the inversions after it, and the run
   directory.
 - `options`: mesh, solver, trace, and run-directory controls.
 
@@ -199,7 +199,7 @@ function Computation(problem::LineParametersProblem{T}, model::FieldModel{T},
         formulation::FEM{Tuple{}}, buffers,
         options::ComputationOptions{GmshBackend}) where {T <: Real}
     n = length(problem.system.terminals)
-    m = length(buffers.kron.kept)
+    m = length(buffers.bundle.bundles)
     nf = length(problem.frequencies)
     Z = Array{Complex{T}, 3}(undef, m, m, nf)
     Y = Array{Complex{T}, 3}(undef, m, m, nf)
@@ -241,8 +241,7 @@ function solve!(state::Computation{<:FEM{Tuple{}}, T}) where {T <: Real}
     state(Z, Y, samples)
     state.k = length(problem.frequencies)
     return LineParameters{T}(Z, Y, problem.frequencies,
-        buffers.kron.terminals, problem.system.line_length,
-        formulation, trace)
+        buffers.bundle.terminals, formulation, trace)
 end
 
 end

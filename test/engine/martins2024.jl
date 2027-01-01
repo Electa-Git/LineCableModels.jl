@@ -24,7 +24,7 @@ using SpecialFunctions: besselk
     placements = [Placement(0.0, 5.0), Placement(1.0, -0.5)]
     results = map((placements, reverse(placements))) do locations
         system = build(CableSystem, [design, design], locations;
-            connections = [[:core => 1], [:core => 2]], id = "uneven", line_length = 1.0)
+            connections = [[:core => 1], [:core => 2]], id = "uneven")
         compute(
             LineParametersProblem(system, problem.earth;
                 frequencies = problem.frequencies),

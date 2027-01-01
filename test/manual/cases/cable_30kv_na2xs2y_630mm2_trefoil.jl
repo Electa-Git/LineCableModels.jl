@@ -17,14 +17,14 @@ description = "Three 18/30 kV NA2XS2Y cables of 630 mm² in a touching trefoil 1
 
 problem = include(joinpath(@__DIR__, "..", "..", "references", case, "problem.jl"))
 analytical = compute(problem,
-    CoaxialFormulation(bundle = false, kron = false, transposition = false))
+    CoaxialFormulation())
 indices = 1:10:101
 
 fem_problem = LineParametersProblem(problem.system, problem.earth;
     temperature = problem.temperature,
     frequencies = problem.frequencies[indices])
 # With `workers = 2`, the run meshes and solves two frequencies at a time.
-fem = compute(fem_problem, FEM(bundle = false, kron = false, transposition = false);
+fem = compute(fem_problem, FEM();
     keep_run_directory = true, workers = 2)
 
 folder = joinpath(pwd(), ".linecablemodels", "cases", case,
@@ -35,8 +35,7 @@ open(joinpath(folder, "matrices.csv"), "w") do io
     println(io, "# Conductors in row/column order: ",
         join(("$i = $label" for (i, label) in enumerate(analytical.terminals)), ", "))
     println(io, "# Units: frequency in Hz; Z in ohm/m and Y in S/m, per unit length")
-    println(io, "# Source: fem = FEM(bundle = false, kron = false, ",
-        "transposition = false), 11 frequencies")
+    println(io, "# Source: fem = FEM(), 11 frequencies")
     println(io, "source,frequency_hz,quantity,row,column,real,imaginary")
     for k in eachindex(fem.frequencies),
         (quantity, matrices) in (("Z", fem.Z), ("Y", fem.Y)),

@@ -42,7 +42,7 @@ end
             Terminal(:core, Solid(:core_metal, Circular(0.0425), copper)))
         system = build(
             CableSystem, [wire, wire], [Placement(0.0, -1.0), Placement(1.0, -1.0)];
-            connections = [[:core => 1], [:core => 2]], id = "two_wires", line_length = 1.0)
+            connections = [[:core => 1], [:core => 2]], id = "two_wires")
         problem = LineParametersProblem(system, homogeneous(electric = (; rho = 100)); frequencies = [50.0])
         @test compute(problem, Routed(); trace = true) ==
               (problem, Routed(), (trace = true,))
@@ -52,10 +52,6 @@ end
         FormulationOptions = LineCableModels.FormulationOptions
         ComputationOptions = LineCableModels.ComputationOptions
         defaults = LineCableModels.defaults
-        reductions = FormulationOptions(CoaxialFormulation; kron = false)
-        @test (reductions.bundle, reductions.kron, reductions.transposition) ==
-              (true, false, false)
-        @test typeof(reductions) === typeof(FormulationOptions(CoaxialFormulation))
         @test propertynames(FormulationOptions(FEM)) == keys(defaults(FEM))
         @test all(getproperty(FormulationOptions(FEM), key) == value
         for (key, value) in pairs(defaults(FEM)))
@@ -63,14 +59,13 @@ end
         @test @inferred((options -> options.Γ)(FormulationOptions(FEM))) === ()
         @test FormulationOptions(FEM; Γ = 0.5im) == FormulationOptions(FEM; Γ = 0.5im)
         @test FormulationOptions(FEM; Γ = 0.5im) != FormulationOptions(FEM)
-        @test propertynames(reductions) == keys(defaults(CoaxialFormulation))
         @test propertynames(ComputationOptions(LineCableModels.LCMBackend, CoaxialFormulation)) ==
               keys(defaults(LineCableModels.LCMBackend, CoaxialFormulation))
         @test ComputationOptions(LineCableModels.LCMBackend, CoaxialFormulation; trace = true) ==
               ComputationOptions(LineCableModels.LCMBackend, CoaxialFormulation; trace = true)
         @test ComputationOptions(LineCableModels.LCMBackend, CoaxialFormulation; trace = true) !=
               ComputationOptions(LineCableModels.LCMBackend, CoaxialFormulation; trace = false)
-        @test_throws ArgumentError FormulationOptions(CoaxialFormulation; bundled = false)
+        @test_throws ArgumentError FormulationOptions(FEM; bundled = false)
         @test_throws DomainError FormulationOptions(FEM; Γ = complex(NaN))
         @test ComputationOptions(LineCableModels.LCMBackend, CoaxialFormulation; trace = true).trace
         @test_throws ArgumentError ComputationOptions(
