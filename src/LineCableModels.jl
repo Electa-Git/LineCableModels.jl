@@ -4,7 +4,8 @@
 Compute the series impedances and shunt admittances of cables per unit length. The parts of
 a cable are declared with the data model, and the cables are placed above or in the earth in
 a problem. The formulas are selected by a formulation, and the computation is executed by a
-backend. The finite-element backend is defined in the Gmsh extension, and the propagation of
+backend. A study over several values of the inputs is declared in a block of
+[`@parametric`](@ref). The finite-element backend is defined in the Gmsh extension, and the propagation of
 input uncertainty in the Measurements extension. The derivatives with respect to the inputs
 are defined in the ForwardDiff extension, and the enclosures of the Bessel functions on an
 interval argument in the IntervalArithmetic extension.
@@ -14,6 +15,7 @@ module LineCableModels
 import SparseArrays
 
 include("commons/Commons.jl")
+include("parametricinputs/ParametricInputs.jl")
 include("materials/Materials.jl")
 include("earth/Earth.jl")
 include("basegeometry/BaseGeometry.jl")
@@ -23,6 +25,8 @@ include("engine/Engine.jl")
 using .Commons: build, resolve, validate, compute, defaults, select, nominal, tolerance,
                 AbstractFormulation,
                 AbstractBackend, FormulationOptions, ComputationOptions
+using .ParametricInputs: limits, percent, Combinatorial, MonteCarlo, LinearError, Grid,
+                         Gridspace, ParametricBuilder, point, points
 using .Materials: Material, Electric, Thermal, resistivity, permittivity,
                   permeability, reference_temperature, temperature_coefficient,
                   loss_tangent, heat_capacity, emissivity, absorptivity, viscosity,
@@ -47,7 +51,8 @@ using .Engine: ε₀, μ₀, AbstractFormula, admittivity, domain,
                velocity, BundleReduction, KronReduction, factorize!,
                transposition!,
                SommerfeldIntegral, integrate, Λ,
-               @formulation, @air, @earth, @mixed
+               ParametricResults, draws, sobol,
+               @parametric, @formulation, @air, @earth, @mixed
 using .Engine.LineModels: Section, bothends, singlepoint, crossbonded, transposed, PiModel,
                           ExactPi, NominalPi, fortescue, impedance, admittance, resistance,
                           reactance, conductance, susceptance
@@ -77,6 +82,9 @@ export Section, bothends, singlepoint, crossbonded, transposed, ExactPi, Nominal
        fortescue,
        impedance, admittance, resistance, reactance, conductance, susceptance
 export @formulation, @air, @earth, @mixed
+export @parametric, limits, percent, Combinatorial, MonteCarlo, LinearError, draws, sobol
+public ParametricInputs, Grid, Gridspace, ParametricBuilder, ParametricResults, point,
+       points
 public Engine, BaseGeometry, defaults, select, AbstractFormulation, AbstractBackend,
        FormulationOptions,
        ComputationOptions

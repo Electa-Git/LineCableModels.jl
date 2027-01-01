@@ -4,6 +4,8 @@ using ExplicitImports: test_explicit_imports
 using LineCableModels
 using Measurements
 using ForwardDiff
+using Random: Xoshiro
+using Statistics: cor, mean, quantile, std
 
 # Each design that a test builds joins `DESIGNS` once, in the order of its first build.
 # `datamodel/invariants.jl` checks the invariants of a design and of its data on each.
@@ -86,6 +88,8 @@ end
         include("datamodel/system.jl")
         include("references/problems.jl")
         include("datamodel/builders.jl")
+        include("parametricinputs/points.jl")
+        include("parametricinputs/builder.jl")
         include("engine/problem.jl")
         include("engine/relations.jl")
         include("engine/impedance.jl")
@@ -116,6 +120,8 @@ end
         include("engine/xue2018.jl")
         include("engine/formulation.jl")
         include("engine/compute.jl")
+        include("engine/parametric.jl")
+        include("engine/sensitivity.jl")
         include("engine/modes.jl")
         include("engine/eigentracking.jl")
         include("engine/interior.jl")

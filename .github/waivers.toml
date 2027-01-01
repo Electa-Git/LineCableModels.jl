@@ -208,3 +208,19 @@ file = "docs/build/fem.html"
 text = "of the regions that it bounds. A circular arc of radius"
 kind = "misfire"
 reason = "The pattern for a mirrored pair of 'A ... has' example sentences matched two different rules of the mesh, the size of a curve from the regions that it bounds and the minimum count of elements per turn on a conductor's arc, which are ordinary specification and no stacked parallel openings."
+
+[[waiver]]
+tool = "vale"
+rule = "Project.VerbTricolon"
+file = "docs/build/theory/matrix.html"
+text = "Moved current, one column for a unit current of each conductor of the members, and one for a unit source"
+kind = "misfire"
+reason = "The rule read 'Moved', 'one' and 'and one' after the colon that the page prints behind the field's name as three parallel verbs, but 'Moved current' is the noun that names what the field `currents` holds, and the two phrases after it say what its two kinds of column stand for."
+
+[[waiver]]
+tool = "vale"
+rule = "Project.VerbTricolon"
+file = "docs/build/theory/matrix.html"
+text = "Moved charge, one column for a unit charge of each conductor of the members, and one for a unit source"
+kind = "misfire"
+reason = "The rule read \"Moved\", \"one\" and \"one\" after the colon as three verbs in series, but the text is the definition of the field `charges`: the noun phrase \"Moved charge\", and the two kinds of column that the matrix has, one per unit charge of a conductor and one per unit source of an order at the bore."

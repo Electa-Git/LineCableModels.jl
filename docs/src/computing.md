@@ -147,6 +147,9 @@ end
 nothing # hide
 ```
 
+Several formulas of one slot are given as a list, `earth_impedance in (:saad1996, :xue2018)`, as
+described in [Parametric studies](parametric.md).
+
 For a layered earth, the relation for the frequency-dependent properties of the layers is
 selected in the slot `earth_properties` and the homogeneous equivalent earth model in
 `equivalent_earth`, as described in [Earth properties](theory/earth-properties.md). Here the

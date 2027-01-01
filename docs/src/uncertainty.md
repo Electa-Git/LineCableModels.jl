@@ -55,6 +55,22 @@ The correlations between results that depend on the same uncertain input are ret
 Measurements. The line parameters of wires that share the same uncertain radius are
 correlated.
 
+## Standard deviation from the limits of an input
+
+For an input that is known by its limits, such as a manufacturing tolerance or the range of the
+earth resistivity, the standard deviation is not given but computed from the limits. The limits
+are declared in a block of [`@parametric`](@ref), as described in
+[Parametric studies](parametric.md), and the study [`LinearError`](@ref) computes the problem
+with the resulting `Measurement` of each input:
+
+```@docs; canonical = false
+LineCableModels.ParametricInputs.deviation
+```
+
+The share of each input in the variance of a result is returned by [`sobol`](@ref), and its
+correlation with the result by `cor` of Statistics, as described in
+[Influence of the inputs](parametric.md#Influence-of-the-inputs).
+
 ## Deterministic controls
 
 - The options are controls of the formulation or of the backend, and their numbers are

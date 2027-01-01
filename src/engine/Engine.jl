@@ -24,6 +24,9 @@ using ..DataModel: AbstractShape, CableSystem, Solid, Circular, Tubular, SectorS
                    CONDUCTOR, regions, terminals, boundary, r_in, r_ex,
                    solenoid_correction,
                    magnetic, hasconductor
+using ..ParametricInputs: Bounded, Grid, Gridspace, AbstractStudy, Combinatorial,
+                          LinearError, MonteCarlo, ParametricBuilder, bounded, parametric,
+                          points
 using FastLapackInterface: EigenWs
 using IntervalSets: ClosedInterval, Interval, OpenInterval
 using LinearAlgebra: BlasFloat, BlasInt, Diagonal, Eigen, I, LAPACK, LU,
@@ -31,13 +34,15 @@ using LinearAlgebra: BlasFloat, BlasInt, Diagonal, Eigen, I, LAPACK, LU,
                      ldiv!, lu!, mul!, norm
 using QuadGK: QuadGK, alloc_segbuf, quadgk
 using SpecialFunctions: besselix, besseljx, digamma
+using Statistics: Statistics, cor, mean
 
 export ε₀, μ₀
 export AbstractFormula
 export admittivity, impedance!, potential!, evaluate!, initialize_buffers
 export LineParametersProblem, CoaxialFormulation, FEM, LCMBackend, GmshBackend,
        backend, LineParameters, PropagationParameters, alpha, beta, velocity
-export @formulation, @air, @earth, @mixed
+export @parametric, @formulation, @air, @earth, @mixed
+export ParametricResults, draws, sobol
 export BundleReduction, KronReduction, factorize!, transposition!
 export SommerfeldIntegral, integrate
 public Medium, SurfaceCurrent, BoundaryCharge, Computation, domain, init,
@@ -332,6 +337,8 @@ include("formulation.jl")
 include("backends.jl")
 include("result.jl")
 include("compute.jl")
+include("parametric.jl")
+include("sensitivity.jl")
 include("surfacecurrent.jl")
 include("boundarycharge.jl")
 include("harmonics.jl")

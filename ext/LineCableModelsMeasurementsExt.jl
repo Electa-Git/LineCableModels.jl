@@ -3,8 +3,10 @@
 
 Compute linear propagation of uncertainty. With a `Measurement` input, the series impedances
 `Z` \\[Ω/m\\] and the shunt admittances `Y` \\[S/m\\] have uncertain real and imaginary
-parts. Define the `nominal` method and four methods of SpecialFunctions Bessel functions on
-an uncertain complex argument.
+parts. Define the `nominal` method, the methods of [`points`](@ref
+LineCableModels.ParametricInputs.points) and [`cor`](@ref Statistics.cor) for the study
+[`LinearError`](@ref LineCableModels.ParametricInputs.LinearError), and four methods of
+SpecialFunctions Bessel functions on an uncertain complex argument.
 
 For ``z = x + iy``, write the scaled functions as
 ``I^s_\\nu(z) = \\mathrm{e}^{-|x|} I_\\nu(z)`` (`besselix`),
@@ -43,10 +45,39 @@ states and the integrals of `:martins2026` and in the closed forms of `:pollacze
 module LineCableModelsMeasurementsExt
 
 import LineCableModels.Commons: nominal
-using Measurements: Measurement, value
+import LineCableModels.ParametricInputs: points
+using LineCableModels.Engine: ParametricResults
+using LineCableModels.ParametricInputs: Gridspace, LinearError, bounded, deviation
+using Measurements: Measurement, derivative, measurement, uncertainty, value
 using SpecialFunctions: SpecialFunctions, besselix, besselkx, besseljx, besselk
+using Statistics: Statistics
 
 nominal(quantity::Measurement) = value(quantity)
+
+"""
+    points(space, study::LinearError)
+
+Return one point per combination of the lists. Each input with limits is a `Measurement`, the
+nominal value with the standard deviation of its limits.
+"""
+function points(space::Gridspace, ::LinearError)
+    return points(space) do quantities
+        return fill(map(quantities) do grid
+            return measurement(grid.values.nominal, deviation(grid.values))
+        end)
+    end
+end
+
+# Each input is one `Measurement` at all points of the study, and Measurements keeps the derivative of
+# a result with respect to it.
+function Statistics.cor(quantity::Function, results::ParametricResults{LinearError})
+    y = stack(collect ∘ quantity, results)
+    inputs = first(results.inputs)
+    return map(bounded(results.space)) do grid
+        x = inputs[only(grid.names)]
+        return derivative.(y, x) .* uncertainty(x) ./ uncertainty.(y)
+    end
+end
 
 function SpecialFunctions.besselix(ν::Real, z::Complex{<:Measurement})
     z₀ = nominal(z)

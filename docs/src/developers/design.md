@@ -50,18 +50,19 @@ throws an error for them.
 
 ## Modules and ownership
 
-The package is six modules in one load order, and nine extensions.
+The package is seven modules in one load order, and nine extensions.
 
 | Module | Owns |
 | --- | --- |
 | `Commons` | the grammar: `validate`, `resolve`, `build`, `compute`, `defaults`, `select`, `integrate`, `initialize_buffers`, the abstract types `AbstractFormulation` and `AbstractBackend`, the option records |
+| `ParametricInputs` | the inputs of a study with several values, `Grid` and `Gridspace`, the studies with their method of `points`, and `ParametricBuilder`, the function that builds an object at a point |
 | `Materials` | `Material{T, K}`, a material of the class `K` with its properties in two records, `Electric` and `Thermal`, and the functions that return a property by its name |
 | `Earth` | `EarthLayer`, `EarthModel`, `homogeneous`: the air and the earth as a stack of layers, each with an `Electric`, a `Thermal` and a thickness |
 | `BaseGeometry` | the plane geometry of the placement, the segments, arcs and elliptic arcs, the contour and every method on them, and the verb `draw`, which draws each curve of a contour on a canvas |
 | `DataModel` | the cross-sections with their contours, the parts of a cable, the cable design, the cable system, the equivalent of a cable in `CableData` and the builders of the surface syntax |
-| `Engine` | the problem, the formulations, the backends, the formula families, `Medium`, the air or the equivalent earth at a frequency, the numerical input, the buffers, the loop, the reductions, the spectral tools, the result and the line models |
+| `Engine` | the problem, the formulations, the backends, the formula families, `Medium`, the air or the equivalent earth at a frequency, the numerical input, the buffers, the loop, the reductions, the spectral tools, the result, the results of a study with the influence of its inputs, and the line models |
 | `LineCableModelsGmshExt` | the finite-element backend, with its model, geometry, meshes, run and result |
-| `LineCableModelsMeasurementsExt` | the propagation of input uncertainty: methods only |
+| `LineCableModelsMeasurementsExt` | the propagation of input uncertainty, and the points and the correlations of `LinearError`: methods only |
 | `LineCableModelsForwardDiffExt` | the derivatives with respect to the inputs: methods only |
 | `LineCableModelsIntervalArithmeticExt` | the enclosures of the Bessel functions on an interval argument: methods only |
 | `LineCableModelsArblibExt` | the Bessel functions on a `BigFloat` argument: methods only |
@@ -368,9 +369,50 @@ none, a number or a medium, as the option `Γ` of an earth formula. Before it ru
 computation validates the problem against each formula, as on the coaxial path. Every
 control of the field solve belongs to the Gmsh backend.
 
+### Parametric studies
+
+A number of the data model or of the problem is a number in every constructor. No constructor
+takes a range or a list of values for it. A study builds the ordinary problem at each point and
+calls the ordinary `compute` on it.
+
+`@parametric` and `@formulation` pass their code to `parametric` of `ParametricInputs`. Code without
+an input is evaluated as it is written. In code with an input, each declaration by `in` is replaced
+by the value of that input at a point `p`, a named tuple:
+
+```julia
+problem = @parametric begin
+    rho = 100.0 in limits(10, 1000)
+    LineParametersProblem(system, homogeneous(electric = (; rho)); frequencies)
+end
+# is lowered to
+problem = ParametricBuilder(Gridspace(Grid((:rho,), 100.0, limits(10, 1000)))) do p
+    rho = p.rho
+    LineParametersProblem(system, homogeneous(electric = (; rho)); frequencies)
+end
+```
+
+A `Grid` is one axis of the study, with the names of the inputs that vary along it. The declaration
+`(rho, eps_r) in list` is one `Grid` with two names, and gives one point per pair of the list.
+
+`name in list` is read as an input on a line of the block, after a semicolon, and among the arguments
+of a function or a macro whose module is `LineCableModels` or one of its submodules. The functions
+and the macros of Julia and of the user keep their tests of membership.
+
+`points(problem.inputs, study)` returns the array of the points, and `compute` maps
+`problem.build` and the ordinary `compute` over it, with the formulations of a `ParametricBuilder`
+from `@formulation`. An option of the computation given as a function is evaluated at each point. A new study is a type of `AbstractStudy` with a method of `points`, and
+`compute` takes it as it is.
+
+`compute` returns a `ParametricResults` for every `ParametricBuilder`, also for one result, because
+`sobol` and `cor` take the study, the inputs and their limits from it. `cor` has a method for the
+draws of `MonteCarlo` and one for `LinearError`. The second is in the Measurements extension, because it
+evaluates the derivatives that Measurements keeps with each result. `draws` returns vectors, and the
+statistics of a vector are those of Statistics or of another package.
+
 ### Backends and dispatch
 
-The backends are singletons of `AbstractBackend`. `compute` has three methods in `Engine`.
+The backends are singletons of `AbstractBackend`. For one problem, `compute` has three methods in
+`Engine`.
 
 ```julia
 compute(problem, formulation; kw...)                       # the default backend of the formulation type
@@ -633,8 +675,9 @@ GetDP's outputs are in it and nowhere else.
 ### Uncertainty propagation
 
 `using Measurements` loads `LineCableModelsMeasurementsExt`. The extension is methods only. It
-defines `nominal` on a `Measurement` and four methods of the SpecialFunctions Bessel functions
-on an uncertain complex argument, with their derivative identities. It defines no name of its
+defines `nominal` on a `Measurement`, `points` of the study `LinearError` and four methods of the
+SpecialFunctions Bessel functions on an uncertain complex argument, with their derivative
+identities. It defines no name of its
 own. Everything else is the parametric `T` of the package. The number of an option is
 deterministic: a `Measurement` given as one throws a `MethodError`. The option `Γ` also takes
 the `EarthLayer` of a medium, and the uncertainty of its properties is propagated. The tests
