@@ -63,12 +63,12 @@ using LineCableModels
 # The cable AL 3x1200 of TB 908, Table 7.1 [m, Ω/m]
 params = (rc = 41.5e-3 / 2, Rdc = 0.0247e-3, d = 99.5e-3 - 2.3e-3, ts = 2.3e-3, s = 104.5e-3,
     dA = 236.2e-3 - 5.0e-3, df = 5.0e-3, N = 133, pc = 3.6, pa = 4.0)
-aluminium = Material(:conductor, params.Rdc * π * params.rc^2, 1.0, 1.0, 20.0, 0.00403)
-lead = Material(:conductor, 21.4e-8, 1.0, 1.0, 20.0, 0.004)
-xlpe = Material(:insulator, 1.0e14, 2.4)
-tape = Material(:semicon, 1_000.0, 1_000.0)
-pe = Material(:insulator, 1.97e14, 2.5)
-pp = Material(:insulator, 1.0e15, 2.8)
+aluminium = Material(:conductor; electric = (; rho = params.Rdc * π * params.rc^2, alpha = 0.00403))
+lead = Material(:conductor; electric = (; rho = 21.4e-8, alpha = 0.004))
+xlpe = Material(:insulator; electric = (; rho = 1.0e14, eps_r = 2.4))
+tape = Material(:semicon; electric = (; rho = 1_000.0, eps_r = 1_000.0))
+pe = Material(:insulator; electric = (; rho = 1.97e14, eps_r = 2.5))
+pp = Material(:insulator; electric = (; rho = 1.0e15, eps_r = 2.8))
 steel = (rho = 13.8e-8, alpha = 0.0045, mu_r = 600.0 - 350.0im)
 stainless = (rho = 70.0e-8, alpha = 0.0, mu_r = 1.0 + 0.0im);
 ```
@@ -297,7 +297,7 @@ function cable(μₜ; df = params.df, N = params.N)
         end
         bedding(below, pp; t = g, tag = :armour_fill)
         @terminal :armour begin
-            sheath(below, Material(:conductor, 1.0e6, 1.0, μₜ, 20.0, 0.0); t, tag = :armour)
+            sheath(below, Material(:conductor; electric = (; rho = 1.0e6, mu_r = μₜ)); t, tag = :armour)
         end
         bedding(below, pp; t = g, tag = :armour_fill)
         jacket(below, pp; t = 4.0e-3)
@@ -337,13 +337,13 @@ end
 [The package's tube against Method 1 with unilay, its two-dimensional part]{.lcm-panel-title}
 
 ```{.julia .lcm-cell autorun="true"}
-earth = homogeneous(rho = 1.0, eps_r = 10.0) # a seabed of sand saturated with sea water
+earth = homogeneous(electric = (; rho = 1.0, eps_r = 10.0)) # a seabed of sand saturated with sea water
 system(design) = @system "one cable" begin
     @at design (0.0, -1.5) core_a = 1 sheath_a = 2 core_b = 3 sheath_b = 4 core_c = 5 sheath_c = 6 armour = 7
 end
 order = 20 # the orders of the field inside the armour: the proximity of cores and sheaths
 formulation = CoaxialFormulation(internal_impedance = :schelkunoff1934 => (; order),
-    insulation_impedance = :ametani1980 => (; order), shunt = :series => (; order))
+    shunt = :series => (; order))
 function parameters(design, f) # per metre, with the armour grounded
     line = compute(LineParametersProblem(system(design), earth; frequencies = f), formulation)
     circuit = NominalPi(bothends(line, 1, :armour))
