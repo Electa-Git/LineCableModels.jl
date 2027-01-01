@@ -571,6 +571,16 @@ computation and are computed in every number type.
 
 ## Extensions
 
+Some packages accept only subtypes of an abstract type of their own. The extension for such a package
+defines one private subtype, named as the [conventions](conventions.md#Symbols-and-identifiers) say:
+
+| Extension | Abstract type | Subtype |
+|---|---|---|
+| `LineCableModelsHarmonicPowerModelsExt` | `AbstractLineModel` | `LineModel` |
+| `LineCableModelsPowerImpedanceExt` | `Transmission_line` | `TransmissionLine` |
+
+For a package that takes numbers or functions, such as PowerDynamics, the extension defines no type.
+
 ### Finite-element backend
 
 `using Gmsh, GetDP_jll` loads `LineCableModelsGmshExt`. Its triggers are Gmsh, `GetDP_jll`,
@@ -660,8 +670,8 @@ and the line parameters against those of the `Float64` problem.
 `using HarmonicPowerModels` loads `LineCableModelsHarmonicPowerModelsExt`. The extension adds
 methods to functions of HarmonicPowerModels. `UncertainLines(branches, formulation, box)` returns
 the branches of a case, and `line_parameters` the per-unit π section of one branch at a harmonic
-order and in a sequence. The latter is a method on `RoutedLine`, the subtype of
-`AbstractLineModel` for a branch with a route. The branches of one design share a `StoredLine`, which
+order and in a sequence. The latter is a method on `LineModel`, the subtype of
+`AbstractLineModel` for a branch with a route. The branches of one design share a `LineFormulation`, which
 contains the line parameters by point and frequency in a `Base.Lockable`, because HarmonicPowerModels
 evaluates points on several threads. `RobustSetup` throws for lines computed by `FEM`, because Gmsh
 has one session per process.
