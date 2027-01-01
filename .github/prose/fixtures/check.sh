@@ -299,8 +299,7 @@ test "$(grep -cxE 'many.md:[0-9]+:[0-9]+:error:Project.BannedTerms:.*' "$scratch
 (cd "$unwrapped_dir" && TMPDIR="$unwrapped_dir/.." julia --startup-file=no \
     "$root/.github/prose/vale-unwrapped.jl" "${unwrapped_args[@]}" docstring.jl 2> /dev/null || true) |
     grep -q '^docstring.jl:6:77:error:Project.StackedAnaphora:'
-grep -Fq 'julia --startup-file=no .github/prose/vale-unwrapped.jl --no-global --config=.github/prose/vale.ini --no-color "${files[@]}"' \
-    "$root/.github/workflows/Docs.yml"
+grep -Fq 'run: bash .github/prose/check.sh "$RUNNER_TEMP/prose-reports"' "$root/.github/workflows/Docs.yml"
 
 # A waiver accepts the alerts of its rule in its file whose paragraph contains its text. The
 # variable WAIVERS points the script at the waiver file of each case. The status of a run
@@ -396,6 +395,15 @@ waiver clean.md Project.BannedTerms 'The result matches, and the value of the re
 waived "$waivers_dir/clean.toml" clean.md
 test "$(cat "$waivers_dir/status.txt")" -eq 1
 test "$(cat "$waivers_dir/out.txt")" = 'clean.md:1:1:error:Waiver.Stale:Project.BannedTerms: no finding of this rule in a paragraph with "The result matches, and the value of the result matches the "'
+# A new worktree lacks the packages of rules, and Vale does not run there. No entry is then
+# stale. On 2027-01-01 a run in such a worktree called each waiver stale and gave no other error.
+sed 's/^StylesPath = .*/StylesPath = absent/' "$root/.github/prose/vale.ini" > "$waivers_dir/vale.ini"
+(cd "$unwrapped_dir" && WAIVERS="$waivers_dir/clean.toml" julia --startup-file=no \
+    "$root/.github/prose/vale-unwrapped.jl" --no-global --config="$waivers_dir/vale.ini" clean.md \
+    > "$waivers_dir/out.txt" 2> "$waivers_dir/err.txt" && echo 0 || echo "$?") > "$waivers_dir/status.txt"
+test "$(cat "$waivers_dir/status.txt")" -eq 2
+test ! -s "$waivers_dir/out.txt"
+grep -Fq 'Vale did not run' "$waivers_dir/err.txt"
 # The script does not judge an entry for a file outside the inputs or an entry of another
 # tool.
 {
@@ -510,11 +518,13 @@ printf 'License CONTRACT\n' > "$scratch/repository/LICENSE"
 printf 'Generated prose.\n' > "$scratch/repository/docs/src/examples/example.md"
 printf '<p>Generated prose.</p>\n' > "$scratch/repository/docs/build/index.html"
 printf 'Maintained prose.\n' > "$scratch/repository/index.qmd"
+printf 'New prose.\n' > "$scratch/repository/new.md"
 git -C "$scratch/repository" add .gitignore LICENSE index.qmd
 git -C "$scratch/repository" add --force test/fixtures/reference/README.md
 (cd "$scratch/repository" && bash "$root/.github/prose/files.sh" "$scratch/selection")
 grep -Fxq test/fixtures/reference/README.md "$scratch/selection/vale-files.txt"
 grep -Fxq index.qmd "$scratch/selection/vale-files.txt"
+grep -Fxq new.md "$scratch/selection/vale-files.txt"
 grep -Fxq index.qmd "$scratch/selection/cspell-files.txt"
 grep -Fxq docs/src/examples/example.md "$scratch/selection/cspell-files.txt"
 grep -Fxq docs/build/index.html "$scratch/selection/vale-files.txt"
@@ -531,7 +541,6 @@ grep -Fq 'Unknown word (recieve)' "$scratch/ignored.log"
 # Both native reports remain readable after independent checker failures.
 test -s "$scratch/invalid.json"
 test -s "$scratch/spelling.log"
-test "$(grep -c 'steps.prose_tools.outcome.*steps.prose_inputs.outcome' "$root/.github/workflows/Docs.yml")" -eq 2
 grep -Fq 'if: ${{ success()' "$root/.github/workflows/Docs.yml"
 grep -Fq 'steps.docs_build.outcome' "$root/.github/workflows/Docs.yml"
 
