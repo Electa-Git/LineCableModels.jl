@@ -1,6 +1,7 @@
 # Runs the cells of one presentation in order, in the presentation's environment. An error in a cell ends the run.
 #
-#     julia --project=playground/presentations/<name> playground/test/cells.jl playground/presentations/<name>
+# Usage:
+# `julia --project=playground/presentations/<name> playground/test/cells.jl playground/presentations/<name>`.
 using REPL
 
 cd(ARGS[1])
