@@ -21,6 +21,7 @@ include("earth/Earth.jl")
 include("basegeometry/BaseGeometry.jl")
 include("datamodel/DataModel.jl")
 include("engine/Engine.jl")
+include("atpdraw/ATPDraw.jl")
 
 using .Commons: build, resolve, validate, compute, defaults, select, nominal, tolerance,
                 AbstractFormulation,
@@ -52,6 +53,7 @@ using .Engine: ε₀, μ₀, AbstractFormula, admittivity, domain,
                SommerfeldIntegral, integrate, Λ,
                ParametricResults, draws, sobol,
                @parametric, @formulation, @air, @earth, @mixed
+using .ATPDraw: ATPDraw
 using .Engine.LineModels: Section, bothends, singlepoint, crossbonded, transposed, PiModel,
                           ExactPi, NominalPi, fortescue, impedance, admittance, resistance,
                           reactance, conductance, susceptance
@@ -81,6 +83,7 @@ export Section, bothends, singlepoint, crossbonded, transposed, ExactPi, Nominal
        fortescue,
        impedance, admittance, resistance, reactance, conductance, susceptance
 export @formulation, @air, @earth, @mixed
+export ATPDraw
 export @parametric, limits, percent, Combinatorial, MonteCarlo, LinearError, draws, sobol
 public ParametricInputs, Grid, Gridspace, ParametricBuilder, ParametricResults, point,
        points

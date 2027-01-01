@@ -91,7 +91,8 @@ makedocs(;
             "Uncertainty quantification" => "uncertainty.md",
             "Harmonic studies" => "harmonics.md",
             "Power-system dynamics" => "dynamics.md",
-            "Impedance-based stability" => "stability.md"
+            "Impedance-based stability" => "stability.md",
+            "Electromagnetic transients" => "transients.md"
         ],
         "Theoretical foundations" => Any[
             "Contents" => "theory/contents.md",
