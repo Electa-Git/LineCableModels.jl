@@ -1,0 +1,38 @@
+name: Citation
+# The version in CITATION.cff is that in Project.toml, when one of the two files changes.
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'Project.toml'
+      - 'CITATION.cff'
+      - '.github/workflows/Citation.yml'
+  pull_request:
+    paths:
+      - 'Project.toml'
+      - 'CITATION.cff'
+      - '.github/workflows/Citation.yml'
+  workflow_dispatch:
+jobs:
+  version:
+    name: Version in CITATION.cff
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Compare the version with that of Project.toml
+        shell: bash
+        run: |
+          set -euo pipefail
+          project=$(sed -n 's/^version = "\(.*\)"$/\1/p' Project.toml)
+          citation=$(sed -n 's/^version: //p' CITATION.cff)
+          if [[ "$citation" != "$project" ]]; then
+            echo "::error file=CITATION.cff::Project.toml has the version $project and CITATION.cff has '$citation'. Write the line 'version: $project' in CITATION.cff."
+            exit 1
+          fi
+          echo "Both files have the version $project."

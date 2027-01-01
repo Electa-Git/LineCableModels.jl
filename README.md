@@ -7,6 +7,7 @@
 [![Documentation](https://img.shields.io/badge/docs-stable-blue.svg)](https://electa-git.github.io/LineCableModels.jl/stable/)
 [![CI](https://github.com/Electa-Git/LineCableModels.jl/actions/workflows/CI.yml/badge.svg?branch=main)](https://github.com/Electa-Git/LineCableModels.jl/actions/workflows/CI.yml?query=branch%3Amain)
 [![License: BSD 3-Clause](https://img.shields.io/badge/License-BSD%203--Clause-blue.svg)](LICENSE)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25867956.svg)](https://doi.org/10.5281/zenodo.25867956)
 
 `LineCableModels.jl` is a Julia package for computing the series impedances and shunt
 admittances per unit length of arbitrary arrangements of underground, overhead and mixed power
